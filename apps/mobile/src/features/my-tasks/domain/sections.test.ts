@@ -1,6 +1,12 @@
 import { makeTask, ts } from '@/features/tasks/__fixtures__/tasks';
 
-import { buildMyTasks, DEFAULT_OPTIONS, myTasksEmptyState, type MyTasksItem } from './sections';
+import {
+  buildMyTasks,
+  DEFAULT_OPTIONS,
+  myTasksEmptyState,
+  toSections,
+  type MyTasksItem,
+} from './sections';
 
 const NOW = new Date(2026, 10, 29, 15, 0).getTime(); // Sun 29 Nov 2026
 const day = (d: number, m = 10, h = 12) => ts(new Date(2026, m, d, h).getTime());
@@ -120,6 +126,44 @@ describe('buildMyTasks', () => {
       }),
     );
     expect(out).toEqual(['# No due date 1', '- mine']);
+  });
+});
+
+describe('archived projects', () => {
+  it('drops tasks of archived projects from every section', () => {
+    const out = summary(
+      buildMyTasks({
+        ...base,
+        tasks: [makeTask({ id: 'keep' }), makeTask({ id: 'gone', projectId: 'old' })],
+        pinned: new Set(['old/gone']),
+        archivedProjects: new Set(['old']),
+      }),
+    );
+    expect(out).toEqual(['# No due date 1', '- keep']);
+  });
+});
+
+describe('toSections', () => {
+  it('binds each header to the rows that follow it', () => {
+    const items = buildMyTasks({
+      ...base,
+      tasks: [
+        makeTask({ id: 'late', dueAt: day(27) }),
+        makeTask({ id: 'up', dueAt: day(30) }),
+        makeTask({
+          id: 'd',
+          statusCategory: 'done',
+          completion: { mode: 'any', doneBy: { me: day(29, 10, 10) } },
+        }),
+      ],
+      completedExpanded: true,
+    });
+    const sections = toSections(items);
+    expect(sections.map((s) => [s.header.key, s.data.map((d) => d.key)])).toEqual([
+      ['h:overdue', ['t:overdue:home/late']],
+      ['h:upcoming', ['d:Tomorrow', 't:upcoming:home/up']],
+      ['completed', ['t:completed:home/d']],
+    ]);
   });
 });
 

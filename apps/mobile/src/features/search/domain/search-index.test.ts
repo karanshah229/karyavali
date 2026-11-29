@@ -60,6 +60,29 @@ describe('searchIndex', () => {
     expect(ids('box')).toEqual([]);
   });
 
+  it('hides tasks of archived projects except in All and Archived', () => {
+    const trip = makeProject({
+      id: 'trip',
+      name: 'Goa trip',
+      key: 'GOA',
+      archived: true,
+      tags: {},
+    });
+    const idx = buildSearchIndex(
+      [home, trip],
+      [
+        makeTask({ id: 'x', projectId: 'trip', number: 3, title: 'Book hotel' }),
+        makeTask({ id: 'y', number: 30, title: 'Book plumber' }),
+      ],
+    );
+    const found = (scope: Parameters<typeof searchIndex>[2]) =>
+      searchIndex(idx, 'book', scope).tasks.map((r) => r.task.id);
+    expect(found('notDone')).toEqual(['y']);
+    expect(found('done')).toEqual([]);
+    expect(found('archived')).toEqual(['x']);
+    expect(found('all').sort()).toEqual(['x', 'y']);
+  });
+
   it('never returns deleted tasks', () => {
     expect(ids('gone', 'all')).toEqual([]);
   });

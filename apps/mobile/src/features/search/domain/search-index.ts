@@ -21,6 +21,8 @@ type IndexedTask = {
   /** All searchable words (title, notes, tags, ID, project name). */
   words: string[];
   updatedMs: number;
+  /** Its project is archived: shown only in the All and Archived scopes. */
+  projectArchived: boolean;
 };
 
 type IndexedProject = { project: ProjectDoc; words: string[] };
@@ -75,6 +77,7 @@ export function buildSearchIndex(
           ...words(project?.name ?? ''),
         ],
         updatedMs: millis(task.updatedAt ?? null) ?? 0,
+        projectArchived: project?.archived === true,
       };
       if (shortId) byShortId.set(foldText(shortId), entry);
       return entry;
@@ -89,10 +92,12 @@ export function buildSearchIndex(
 const matchesAll = (terms: string[], haystack: string[]) =>
   terms.every((term) => haystack.some((w) => w.startsWith(term)));
 
-function inScope(t: TaskDoc, scope: SearchScope): boolean {
+function inScope(e: IndexedTask, scope: SearchScope): boolean {
+  const t = e.task;
   if (scope === 'all') return true;
-  if (scope === 'archived') return t.archived;
-  if (t.archived) return false;
+  const archived = t.archived || e.projectArchived;
+  if (scope === 'archived') return archived;
+  if (archived) return false;
   return scope === 'done' ? t.statusCategory === 'done' : t.statusCategory !== 'done';
 }
 
@@ -111,7 +116,7 @@ export function searchIndex(
   if (terms.length === 0) return EMPTY;
 
   const tasks = index.tasks
-    .filter((e) => inScope(e.task, scope) && matchesAll(terms, e.words))
+    .filter((e) => inScope(e, scope) && matchesAll(terms, e.words))
     .sort((a, b) => {
       const aTitle = matchesAll(terms, a.titleWords) ? 0 : 1;
       const bTitle = matchesAll(terms, b.titleWords) ? 0 : 1;

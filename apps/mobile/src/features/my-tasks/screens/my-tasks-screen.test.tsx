@@ -17,9 +17,6 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
   Stack: { Screen: require('@/features/tasks/__fixtures__/stubs').StackScreenStub },
 }));
-jest.mock('@shopify/flash-list', () =>
-  require('@/features/tasks/__fixtures__/stubs').flashListStub(),
-);
 jest.mock('@/components/navigation/profile-button', () => ({ ProfileButton: () => null }));
 jest.mock('@/features/quick-add', () => ({
   openQuickAdd: (...args: unknown[]) => mockOpenQuickAdd(...args),
@@ -33,6 +30,17 @@ jest.mock('@/data', () => ({
 }));
 
 const m = data as jest.Mocked<typeof data>;
+
+type JsonNode = { props?: { testID?: unknown }; children?: (JsonNode | string)[] | null };
+
+/** testIDs of the rendered host tree, depth-first (= on-screen order). */
+function testIdsInOrder(node: unknown): string[] {
+  if (!node || typeof node !== 'object') return [];
+  if (Array.isArray(node)) return node.flatMap(testIdsInOrder);
+  const n = node as JsonNode;
+  const own = typeof n.props?.testID === 'string' ? [n.props.testID] : [];
+  return [...own, ...(n.children ?? []).flatMap(testIdsInOrder)];
+}
 const project = makeProject();
 
 function setup(tasks: ReturnType<typeof makeTask>[], loading = false) {
@@ -96,6 +104,62 @@ describe('MyTasksScreen (T1)', () => {
     });
     expect(screen.getByText('All done')).toBeOnTheScreen();
     jest.useRealTimers();
+  });
+
+  it('starts with the Overdue header bound to the overdue task (e2e bug)', async () => {
+    setup([
+      makeTask({ id: 'late', title: 'Pay rent', dueAt: ts(new Date(2020, 0, 1, 12).getTime()) }),
+      makeTask({ id: 'up1', title: 'Later one', dueAt: ts(new Date(2099, 0, 1, 12).getTime()) }),
+      makeTask({ id: 'up2', title: 'Later two', dueAt: ts(new Date(2099, 0, 2, 12).getTime()) }),
+    ]);
+    await render(<MyTasksScreen />);
+    // Headers and rows in render order: each header comes right before its own rows.
+    const order = testIdsInOrder(screen.toJSON()).filter((id) =>
+      /^my-tasks.(section|row)-/.test(id),
+    );
+    expect(order).toEqual([
+      TestIds.myTasksList.section('overdue'),
+      TestIds.myTasksList.row('late'),
+      TestIds.myTasksList.section('upcoming'),
+      TestIds.myTasksList.row('up1'),
+      TestIds.myTasksList.row('up2'),
+    ]);
+    expect(screen.getByText('Overdue · 1')).toBeOnTheScreen();
+    expect(screen.getAllByText('Upcoming · 2')).toHaveLength(1);
+  });
+
+  it('hides tasks of archived projects', async () => {
+    m.useMyTasks.mockReturnValue({
+      data: [
+        makeTask({ id: 'keep', title: 'Visible task' }),
+        makeTask({ id: 'gone', projectId: 'old', title: 'Archived project task' }),
+      ],
+      loading: false,
+      error: null,
+    });
+    m.useAllProjects.mockReturnValue({
+      data: [project, makeProject({ id: 'old', name: 'Old trip', archived: true })],
+      loading: false,
+      error: null,
+    });
+    await render(<MyTasksScreen />);
+    expect(screen.getByText('Visible task')).toBeOnTheScreen();
+    expect(screen.queryByText('Archived project task')).toBeNull();
+  });
+
+  it('shows the first-run state when every task is in an archived project', async () => {
+    m.useMyTasks.mockReturnValue({
+      data: [makeTask({ id: 'gone', projectId: 'old' })],
+      loading: false,
+      error: null,
+    });
+    m.useAllProjects.mockReturnValue({
+      data: [makeProject({ id: 'old', archived: true })],
+      loading: false,
+      error: null,
+    });
+    await render(<MyTasksScreen />);
+    expect(screen.getByTestId(TestIds.myTasks.emptyTitle)).toHaveTextContent('Add your first task');
   });
 
   it('changes grouping from the view options menu', async () => {

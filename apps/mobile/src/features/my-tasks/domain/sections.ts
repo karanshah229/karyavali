@@ -40,6 +40,8 @@ type Input = {
   options: MyTasksOptions;
   /** Tasks just completed from a row: kept in place for 1.5 s (ux-spec 9.2). */
   lingering?: ReadonlySet<string>;
+  /** Projects that are archived: their tasks never show in My Tasks (owner decision). */
+  archivedProjects?: ReadonlySet<string>;
   completedExpanded?: boolean;
 };
 
@@ -89,7 +91,10 @@ function pushSection(
 export function buildMyTasks(input: Input): MyTasksItem[] {
   const { pid, nowMs, options, pinned } = input;
   const lingering = input.lingering ?? new Set<string>();
-  const shown = input.tasks.filter((t) => options.show === 'mine' || t.creatorId === pid);
+  const archivedProjects = input.archivedProjects ?? new Set<string>();
+  const shown = input.tasks.filter(
+    (t) => !archivedProjects.has(t.projectId) && (options.show === 'mine' || t.creatorId === pid),
+  );
   const isOpen = (t: TaskDoc) => t.statusCategory !== 'done' || lingering.has(t.id);
   const open = shown.filter(isOpen).sort(compare(options.sort));
   const done = shown
@@ -189,4 +194,27 @@ export function myTasksEmptyState(
   if (tasks.length === 0) return 'firstRun';
   if (options.show === 'created') return 'noneCreated';
   return 'allDone';
+}
+
+/** A list section: its header (section title or the "Completed today" toggle) and its rows. */
+export type MyTasksSection = {
+  key: string;
+  header: Extract<MyTasksItem, { type: 'header' | 'completed' }>;
+  data: Extract<MyTasksItem, { type: 'day' | 'task' }>[];
+};
+
+/**
+ * Groups flat items into sections for a SectionList, so each sticky header is bound to its own
+ * rows by structure (not by index), whatever the data changes.
+ */
+export function toSections(items: readonly MyTasksItem[]): MyTasksSection[] {
+  const out: MyTasksSection[] = [];
+  for (const item of items) {
+    if (item.type === 'header' || item.type === 'completed') {
+      out.push({ key: item.key, header: item, data: [] });
+    } else {
+      out[out.length - 1]?.data.push(item);
+    }
+  }
+  return out;
 }

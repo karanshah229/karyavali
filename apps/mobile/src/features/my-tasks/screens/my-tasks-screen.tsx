@@ -1,4 +1,3 @@
-import { FlashList } from '@shopify/flash-list';
 import { Stack, useRouter } from 'expo-router';
 import {
   ChevronDown,
@@ -9,7 +8,7 @@ import {
   PartyPopper,
 } from 'lucide-react-native';
 import * as React from 'react';
-import { AccessibilityInfo, Pressable, View } from 'react-native';
+import { AccessibilityInfo, Pressable, SectionList, View } from 'react-native';
 
 import { EmptyState } from '@/components/empty-state';
 import { ProfileButton } from '@/components/navigation/profile-button';
@@ -31,7 +30,13 @@ import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
-import { buildMyTasks, myTasksEmptyState, type MyTasksItem } from '../domain/sections';
+import {
+  buildMyTasks,
+  myTasksEmptyState,
+  toSections,
+  type MyTasksItem,
+  type MyTasksSection,
+} from '../domain/sections';
 import { useMyTasksOptions } from '../stores/my-tasks-options';
 import { myTasksStrings as M } from '../strings';
 
@@ -55,6 +60,15 @@ export function MyTasksScreen() {
   const [lingering, setLingering] = React.useState<ReadonlySet<string>>(new Set());
 
   const projectsById = React.useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
+  // Tasks of archived projects never show here (owner decision, M1).
+  const archivedProjects = React.useMemo(
+    () => new Set(projects.filter((p) => p.archived).map((p) => p.id)),
+    [projects],
+  );
+  const visibleTasks = React.useMemo(
+    () => tasks.filter((t) => !archivedProjects.has(t.projectId)),
+    [tasks, archivedProjects],
+  );
   const projectNames = React.useMemo(
     () => Object.fromEntries(projects.map((p) => [p.id, p.name])),
     [projects],
@@ -63,7 +77,7 @@ export function MyTasksScreen() {
   const items = React.useMemo(
     () =>
       buildMyTasks({
-        tasks,
+        tasks: visibleTasks,
         pid,
         projectNames,
         pinned,
@@ -74,9 +88,9 @@ export function MyTasksScreen() {
       }),
     // nowMs refreshes with every data change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [tasks, pid, projectNames, pinned, options, lingering, completedExpanded],
+    [visibleTasks, pid, projectNames, pinned, options, lingering, completedExpanded],
   );
-  const empty = loading ? null : myTasksEmptyState(tasks, items, options);
+  const empty = loading ? null : myTasksEmptyState(visibleTasks, items, options);
 
   const open = React.useCallback(
     (task: TaskDoc) => router.push(taskHref(task.projectId, task.id) as never),
@@ -249,18 +263,16 @@ function List({
   items: MyTasksItem[];
   renderItem: ({ item }: { item: MyTasksItem }) => React.ReactElement;
 }) {
-  const stickyHeaderIndices = React.useMemo(
-    () => items.flatMap((item, i) => (item.type === 'header' ? [i] : [])),
-    [items],
-  );
+  const sections = React.useMemo(() => toSections(items), [items]);
   return (
-    <FlashList
+    <SectionList<MyTasksItem, MyTasksSection>
       testID={TestIds.myTasksList.list}
-      data={items}
-      renderItem={renderItem}
+      sections={sections}
       keyExtractor={(item) => item.key}
-      getItemType={(item) => item.type}
-      stickyHeaderIndices={stickyHeaderIndices}
+      renderItem={renderItem}
+      renderSectionHeader={({ section }) => renderItem({ item: section.header })}
+      // Sticky headers bound to their own section (Android defaults to off).
+      stickySectionHeadersEnabled
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{ paddingBottom: 96 }}
     />
@@ -326,7 +338,7 @@ function Item({
       <Pressable
         testID={TestIds.myTasksList.section('completed')}
         onPress={onToggleCompleted}
-        className="mt-4 min-h-12 flex-row items-center gap-2 px-4 active:bg-accent"
+        className="mt-4 min-h-12 flex-row items-center gap-2 bg-background px-4 active:bg-accent"
         accessibilityRole="button"
         accessibilityState={{ expanded: item.expanded }}
         accessibilityLabel={fmt(M.completedToday, { n: item.count })}
