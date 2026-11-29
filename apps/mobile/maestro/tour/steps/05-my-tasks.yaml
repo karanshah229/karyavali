@@ -14,6 +14,11 @@ appId: com.karyavali.app
           id: 'onboarding-profile.done'
 - extendedWaitUntil:
     visible:
+      id: 'my-tasks.screen|projects.screen|search.screen'
+    timeout: 60000
+- tapOn: 'My Tasks'
+- extendedWaitUntil:
+    visible:
       id: 'my-tasks.screen'
     timeout: 60000
 - waitForAnimationToEnd

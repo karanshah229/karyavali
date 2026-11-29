@@ -13,6 +13,12 @@ appId: com.karyavali.app
     visible:
       id: 'onboarding-phone.number-input'
     timeout: 15000
+- runFlow:
+    file: pick-country.yaml
+    env:
+      BUTTON: 'onboarding-phone.country-button'
+      COUNTRY: ${COUNTRY_NAME}
+      REGION: ${COUNTRY_REGION}
 - tapOn:
     id: 'onboarding-phone.number-input'
 - eraseText: 20
@@ -49,7 +55,14 @@ appId: com.karyavali.app
       - hideKeyboard
       - tapOn:
           id: 'onboarding-profile.done'
+# Any tab root (a returning user may land on another tab; onboarding-new-user checks the
+# landing tab itself), then My Tasks.
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.screen|projects.screen|search.screen'
+    timeout: 60000
+- tapOn: 'My Tasks'
 - extendedWaitUntil:
     visible:
       id: 'my-tasks.screen'
-    timeout: 60000
+    timeout: 15000

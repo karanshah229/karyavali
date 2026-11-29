@@ -31,9 +31,25 @@ tags:
       id: 'onboarding-phone.number-input'
     timeout: 15000
 - assertVisible: 'Your phone number'
+# Send code stays disabled for an invalid number. (hideKeyboard only right after typing: with no
+# keyboard up it presses Back, which leaves the screen.)
+- tapOn:
+    id: 'onboarding-phone.number-input'
+- inputText: '123'
+- hideKeyboard
 - assertVisible:
     id: 'onboarding-phone.continue'
     enabled: false
+- tapOn:
+    id: 'onboarding-phone.number-input'
+- eraseText: 10
+- hideKeyboard
+- runFlow:
+    file: ../subflows/pick-country.yaml
+    env:
+      BUTTON: 'onboarding-phone.country-button'
+      COUNTRY: ${COUNTRY_NAME}
+      REGION: ${COUNTRY_REGION}
 - tapOn:
     id: 'onboarding-phone.number-input'
 - inputText:
@@ -68,12 +84,17 @@ tags:
         id: 'onboarding-profile.screen'
     commands:
       - assertVisible: 'Your profile'
+      - tapOn:
+          id: 'onboarding-profile.name-input'
+      - inputText: ' '
+      - hideKeyboard
       - assertVisible:
           id: 'onboarding-profile.done'
           enabled: false
       - takeScreenshot: onboarding-04-profile
       - tapOn:
           id: 'onboarding-profile.name-input'
+      - eraseText: 5
       - inputText: ${NAME_1}
       - hideKeyboard
       - tapOn:

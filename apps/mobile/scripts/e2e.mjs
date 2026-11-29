@@ -51,8 +51,14 @@ function parseJunit(file) {
   return [...xml.matchAll(/<testcase\b([^>]*?)(\/>|>([\s\S]*?)<\/testcase>)/g)].map((m) => {
     const name = m[1].match(/name="([^"]*)"/)?.[1] ?? '?';
     const time = m[1].match(/time="([^"]*)"/)?.[1] ?? '';
-    const failure = m[3]?.match(/<(failure|error)[^>]*?(?:message="([^"]*)")?/);
-    return { name, time, status: failure ? 'FAILED' : 'PASSED', message: failure?.[2] ?? '' };
+    const failure = m[3]?.match(
+      /<(failure|error)([^>]*)>([\s\S]*?)<\/\1>|<(failure|error)([^>]*)\/>/,
+    );
+    const message = failure
+      ? (failure[3] ?? '').trim() ||
+        ((failure[2] ?? failure[5] ?? '').match(/message="([^"]*)"/)?.[1] ?? '')
+      : '';
+    return { name, time, status: failure ? 'FAILED' : 'PASSED', message };
   });
 }
 

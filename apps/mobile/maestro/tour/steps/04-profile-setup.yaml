@@ -8,7 +8,6 @@ appId: com.karyavali.app
     label: 'Type the sign-in code'
 - extendedWaitUntil:
     visible:
-      id: 'onboarding-profile.screen|my-tasks.screen'
+      id: 'onboarding-profile.screen|my-tasks.screen|projects.screen|search.screen'
     timeout: 60000
-- hideKeyboard
 - waitForAnimationToEnd

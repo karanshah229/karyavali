@@ -7,5 +7,4 @@ appId: com.karyavali.app
     visible:
       id: 'add-person.number-input'
     timeout: 15000
-- hideKeyboard
 - waitForAnimationToEnd

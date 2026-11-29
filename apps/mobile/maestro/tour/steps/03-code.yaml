@@ -1,6 +1,12 @@
 # Tour step: O4 Enter code for the tour user (PHONE_4).
 appId: com.karyavali.app
 ---
+- runFlow:
+    file: ../../subflows/pick-country.yaml
+    env:
+      BUTTON: 'onboarding-phone.country-button'
+      COUNTRY: ${COUNTRY_NAME}
+      REGION: ${COUNTRY_REGION}
 - tapOn:
     id: 'onboarding-phone.number-input'
 - inputText: ${PHONE_4}
@@ -11,5 +17,4 @@ appId: com.karyavali.app
     visible:
       id: 'onboarding-code.code-input'
     timeout: 120000
-- hideKeyboard
 - waitForAnimationToEnd

@@ -1,4 +1,11 @@
 {
   "$comment": "Justified exceptions for npm run a11y:android. Each entry: check (required), screen / id / label (regexes, full match, optional) and reason (required; entries without a reason are ignored).",
-  "allow": []
+  "allow": [
+    {
+      "check": "duplicate-label",
+      "screen": "people",
+      "label": "Add by phone number",
+      "reason": "ux-spec P3: the header person-plus button and the permission card button are both 'Add by phone number' and open the same P4 sheet, so the shared label is accurate."
+    }
+  ]
 }

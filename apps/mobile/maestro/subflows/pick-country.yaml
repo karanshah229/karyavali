@@ -1,0 +1,24 @@
+# Picks the country for a phone field through the O3 Country sheet (the default follows the
+# device region, e.g. +1 on a US emulator). Params: BUTTON (country button testID),
+# COUNTRY (search text, e.g. India), REGION (ISO code, lower case, e.g. in).
+appId: com.karyavali.app
+---
+- tapOn:
+    id: ${BUTTON}
+- extendedWaitUntil:
+    visible:
+      id: 'onboarding-country.search-input'
+    timeout: 15000
+- tapOn:
+    id: 'onboarding-country.search-input'
+- inputText: ${COUNTRY}
+- extendedWaitUntil:
+    visible:
+      id: 'onboarding-country.row-${REGION}'
+    timeout: 10000
+- tapOn:
+    id: 'onboarding-country.row-${REGION}'
+- extendedWaitUntil:
+    notVisible:
+      id: 'onboarding-country.search-input'
+    timeout: 10000

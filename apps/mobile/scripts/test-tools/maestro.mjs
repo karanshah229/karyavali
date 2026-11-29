@@ -3,7 +3,7 @@
  * Windows) and builds the -e values for the dev test users.
  *
  * Test users (dev project karyavali-dev, phone auth test numbers; codes are dev-only):
- *   KV_COUNTRY_CODE           default 91
+ *   KV_COUNTRY_CODE           default 91 (KV_COUNTRY_NAME India, KV_COUNTRY_REGION in: picked in the Country sheet)
  *   KV_PHONE_<n>  n = 1..5    national digits, default 900000000<n>
  *   KV_CODE_<n> / KV_CODE     default 123456
  *   KV_NAME_<n>               profile name used on a first sign-in
@@ -38,7 +38,11 @@ export function testUsers() {
 
 /** Flow variables (-e) every flow and subflow may use. */
 export function flowVars(extra = {}) {
-  const vars = { CONTACTS_PERMISSION: 'allow' };
+  const vars = {
+    CONTACTS_PERMISSION: 'allow',
+    COUNTRY_NAME: process.env.KV_COUNTRY_NAME ?? 'India',
+    COUNTRY_REGION: (process.env.KV_COUNTRY_REGION ?? 'in').toLowerCase(),
+  };
   for (const [n, u] of Object.entries(testUsers())) {
     Object.assign(vars, {
       [`PHONE_${n}`]: u.phone,

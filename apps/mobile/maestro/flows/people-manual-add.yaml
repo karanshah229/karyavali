@@ -30,6 +30,12 @@ tags:
     visible:
       id: 'add-person.number-input'
     timeout: 10000
+- runFlow:
+    file: ../subflows/pick-country.yaml
+    env:
+      BUTTON: 'add-person.country-button'
+      COUNTRY: ${COUNTRY_NAME}
+      REGION: ${COUNTRY_REGION}
 - tapOn:
     id: 'add-person.number-input'
 - inputText: ${PHONE_2}
@@ -74,6 +80,12 @@ tags:
     visible:
       id: 'add-person.number-input'
     timeout: 10000
+- runFlow:
+    file: ../subflows/pick-country.yaml
+    env:
+      BUTTON: 'add-person.country-button'
+      COUNTRY: ${COUNTRY_NAME}
+      REGION: ${COUNTRY_REGION}
 - tapOn:
     id: 'add-person.number-input'
 - inputText: ${PHONE_5}

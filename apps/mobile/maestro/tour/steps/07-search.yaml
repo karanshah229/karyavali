@@ -6,5 +6,4 @@ appId: com.karyavali.app
     visible:
       id: 'search.screen'
     timeout: 15000
-- hideKeyboard
 - waitForAnimationToEnd

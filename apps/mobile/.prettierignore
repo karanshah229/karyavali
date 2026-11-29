@@ -8,3 +8,5 @@ package-lock.json
 expo-env.d.ts
 firebase-config/
 *.md
+maestro/artifacts/
+maestro/screenshots/

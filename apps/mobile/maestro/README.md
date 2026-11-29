@@ -165,6 +165,17 @@ it, refresh it every 5 minutes while running, and release it at the end or on Ct
 another project's lock line. Only `com.karyavali.app` is installed, cleared or stopped; other apps
 are never touched.
 
+## Writing flows: lessons from the first runs
+
+- The phone fields default to the device region (+1 on the US emulator). Every number entry
+  goes through `subflows/pick-country.yaml` (Country sheet → `COUNTRY_NAME` / `COUNTRY_REGION`,
+  default India / in; `KV_COUNTRY_NAME`, `KV_COUNTRY_REGION`).
+- `hideKeyboard` on Android presses Back when no keyboard is up, which leaves the screen (on
+  "Your profile" it leaves the app). Use it only right after `inputText`.
+- The tour runs with the keyboard as the screen leaves it (autofocus), so screenshots include it.
+- Tab bar items are tapped by label ("My Tasks"); the testIDs of the tab roots
+  (`my-tasks.screen` …) tell which tab is showing.
+
 ## Known limits
 
 - Maestro `launchApp` grants all permissions unless told otherwise; flows set `contacts` explicitly.
