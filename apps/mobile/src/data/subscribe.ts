@@ -28,8 +28,20 @@ import type { DocState, ListState, SyncMeta } from './types';
 const LIST_LOADING: ListState<never> = { data: [], loading: true, error: null };
 const DOC_LOADING: DocState<never> = { data: null, loading: true, missing: false, error: null };
 
-/** Delays before re-attaching an errored listener (ms). After the last one the error stands. */
-export const RETRY_DELAYS = [500, 1000, 2000, 4000, 8000, 15000];
+export const RETRY_BASE_MS = 300;
+export const RETRY_MAX_MS = 2000;
+/** Without any data yet, give up after this many retries (about 20 s) and report the error. */
+export const MAX_RETRIES_WITHOUT_DATA = 12;
+
+/**
+ * Delay before re-attaching an errored listener: 300 ms doubling, capped at 2 s. With data (for
+ * example the project from the local write) it keeps retrying; without, it stops after
+ * MAX_RETRIES_WITHOUT_DATA (null = give up).
+ */
+export function retryDelay(attempt: number, hasData: boolean): number | null {
+  if (!hasData && attempt >= MAX_RETRIES_WITHOUT_DATA) return null;
+  return Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** Math.min(attempt, 10));
+}
 
 function codeOf(error: unknown): string {
   return (error as { code?: string }).code ?? 'unknown';
@@ -67,6 +79,8 @@ export function useLiveQuery<T>(
     value: LIST_LOADING,
   });
   const [attempt, retry] = useAttempt(key);
+  // Key whose listener has delivered at least one snapshot with data.
+  const hadData = React.useRef<string | null>(null);
   const makeQuery = React.useEffectEvent(build);
   const mapDoc = React.useEffectEvent(map);
 
@@ -82,12 +96,13 @@ export function useLiveQuery<T>(
           const item = mapDoc(d, metaOf(d));
           if (item !== null) data.push(item);
         }
+        hadData.current = key;
         setState({ key, value: { data, loading: false, error: null } });
       },
       (error) => {
-        const delay = RETRY_DELAYS[attempt];
+        const delay = retryDelay(attempt, hadData.current === key);
         if (__DEV__) console.warn(`[data] listener ${key} failed (${codeOf(error)})`);
-        if (delay !== undefined) {
+        if (delay !== null) {
           timer = setTimeout(retry, delay);
           return;
         }
@@ -121,6 +136,8 @@ export function useLiveDoc<T>(
     value: DOC_LOADING,
   });
   const [attempt, retry] = useAttempt(key);
+  // Key whose listener has delivered at least one snapshot with data.
+  const hadData = React.useRef<string | null>(null);
   const makeRef = React.useEffectEvent(build);
   const mapDoc = React.useEffectEvent(map);
 
@@ -135,12 +152,13 @@ export function useLiveDoc<T>(
         const data = exists ? mapDoc(snap, metaOf(snap)) : null;
         // Not in the cache yet: wait for the server before calling it missing.
         if (data === null && snap.metadata.fromCache) return;
+        if (data !== null) hadData.current = key;
         setState({ key, value: { data, loading: false, missing: data === null, error: null } });
       },
       (error) => {
-        const delay = RETRY_DELAYS[attempt];
+        const delay = retryDelay(attempt, hadData.current === key);
         if (__DEV__) console.warn(`[data] listener ${key} failed (${codeOf(error)})`);
-        if (delay !== undefined) {
+        if (delay !== null) {
           // Keep what we had (e.g. the project from the local write) while re-attaching.
           timer = setTimeout(retry, delay);
           return;

@@ -1,6 +1,12 @@
 import { act, renderHook } from '@testing-library/react-native';
 
-import { RETRY_DELAYS, useLiveDoc, useLiveQuery } from './subscribe';
+import {
+  MAX_RETRIES_WITHOUT_DATA,
+  RETRY_MAX_MS,
+  retryDelay,
+  useLiveDoc,
+  useLiveQuery,
+} from './subscribe';
 
 type Listener = {
   next: (snap: unknown) => void;
@@ -19,12 +25,28 @@ jest.mock('@react-native-firebase/firestore', () => ({
 }));
 
 const meta = { hasPendingWrites: false, fromCache: false };
-const docSnap = (data: Record<string, unknown> | null) => ({
+const docSnap = (data: Record<string, unknown> | null, pending = false) => ({
   exists: () => data !== null,
   data: () => data,
-  metadata: meta,
+  metadata: { ...meta, hasPendingWrites: pending, fromCache: pending },
 });
 const denied = { code: 'firestore/permission-denied' };
+const last = () => listeners[listeners.length - 1];
+
+describe('retryDelay', () => {
+  it('doubles from 300 ms and caps at 2 s', () => {
+    expect(retryDelay(0, false)).toBe(300);
+    expect(retryDelay(1, false)).toBe(600);
+    expect(retryDelay(2, false)).toBe(1200);
+    expect(retryDelay(3, false)).toBe(RETRY_MAX_MS);
+    expect(retryDelay(50, true)).toBe(RETRY_MAX_MS);
+  });
+
+  it('gives up without data, never with data', () => {
+    expect(retryDelay(MAX_RETRIES_WITHOUT_DATA, false)).toBeNull();
+    expect(retryDelay(MAX_RETRIES_WITHOUT_DATA, true)).toBe(RETRY_MAX_MS);
+  });
+});
 
 describe('live listeners re-attach after an error', () => {
   beforeEach(() => {
@@ -37,7 +59,7 @@ describe('live listeners re-attach after an error', () => {
     jest.restoreAllMocks();
   });
 
-  it('a doc denied on first listen (just created, not on the server yet) loads on retry', async () => {
+  it('a doc denied on first listen (not on the server yet) loads on retry', async () => {
     const { result } = await renderHook(() =>
       useLiveDoc(
         'project:p1',
@@ -45,12 +67,10 @@ describe('live listeners re-attach after an error', () => {
         (d) => (d.data() as { name: string }).name,
       ),
     );
-    expect(listeners).toHaveLength(1);
     await act(async () => listeners[0]?.error(denied));
-    // Still loading, never "missing", while the listener is re-attached.
     expect(result.current).toMatchObject({ loading: true, missing: false, data: null });
     await act(async () => {
-      jest.advanceTimersByTime(RETRY_DELAYS[0] ?? 0);
+      jest.advanceTimersByTime(retryDelay(0, false) ?? 0);
     });
     expect(listeners).toHaveLength(2);
     expect(listeners[0]?.unsubscribe).toHaveBeenCalled();
@@ -58,7 +78,7 @@ describe('live listeners re-attach after an error', () => {
     expect(result.current).toMatchObject({ loading: false, missing: false, data: 'Home' });
   });
 
-  it('keeps the last document while retrying, and reports missing only after giving up', async () => {
+  it('keeps retrying every 2 s while the local (pending) document exists', async () => {
     const { result } = await renderHook(() =>
       useLiveDoc(
         'project:p2',
@@ -66,16 +86,34 @@ describe('live listeners re-attach after an error', () => {
         (d) => (d.data() as { name: string }).name,
       ),
     );
-    await act(async () => listeners[0]?.next(docSnap({ name: 'Trip' })));
-    for (const delay of RETRY_DELAYS) {
-      await act(async () => listeners[listeners.length - 1]?.error(denied));
+    await act(async () => listeners[0]?.next(docSnap({ name: 'Trip' }, true)));
+    for (let i = 0; i < MAX_RETRIES_WITHOUT_DATA + 3; i++) {
+      await act(async () => last()?.error(denied));
       expect(result.current.data).toBe('Trip');
       await act(async () => {
-        jest.advanceTimersByTime(delay);
+        jest.advanceTimersByTime(RETRY_MAX_MS);
       });
     }
-    await act(async () => listeners[listeners.length - 1]?.error(denied));
-    expect(result.current).toMatchObject({ data: 'Trip', missing: false, error: denied.code });
+    expect(listeners.length).toBe(MAX_RETRIES_WITHOUT_DATA + 4);
+    expect(result.current).toMatchObject({ data: 'Trip', missing: false });
+  });
+
+  it('without any data, reports the error after the last retry', async () => {
+    const { result } = await renderHook(() =>
+      useLiveDoc(
+        'project:p3',
+        () => ({}) as never,
+        () => 'x',
+      ),
+    );
+    for (let i = 0; i < MAX_RETRIES_WITHOUT_DATA; i++) {
+      await act(async () => last()?.error(denied));
+      await act(async () => {
+        jest.advanceTimersByTime(RETRY_MAX_MS);
+      });
+    }
+    await act(async () => last()?.error(denied));
+    expect(result.current).toMatchObject({ loading: false, missing: true, error: denied.code });
   });
 
   it('a denied query retries and then delivers its documents', async () => {
@@ -89,7 +127,7 @@ describe('live listeners re-attach after an error', () => {
     await act(async () => listeners[0]?.error(denied));
     expect(result.current.loading).toBe(true);
     await act(async () => {
-      jest.advanceTimersByTime(RETRY_DELAYS[0] ?? 0);
+      jest.advanceTimersByTime(retryDelay(0, false) ?? 0);
     });
     await act(async () =>
       listeners[1]?.next({ docs: [{ id: 't1', metadata: meta, data: () => ({}) }] }),

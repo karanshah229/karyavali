@@ -51,6 +51,7 @@ import {
   pinProject,
   unarchiveProject,
   unpinProject,
+  useAllProjects,
   useBoardTasks,
   usePinLookup,
   useProject,
@@ -98,7 +99,10 @@ export function ProjectScreen() {
   const pid = useAuthStore((s) => s.pid);
 
   const projectState = useProject(projectId);
-  const project = projectState.data;
+  // The projects list (also live, also offline-first) usually has the project already, e.g. right
+  // after J2 created it: use it for the header and body until the document listener answers.
+  const listed = useAllProjects().data.find((p) => p.id === projectId) ?? null;
+  const project = projectState.data ?? listed;
   const tasksState = useBoardTasks(projectId);
   const { pins, projects: pinnedProjects, tasks: pinnedTasks } = usePinLookup();
   const failedIds = useWriteErrors((s) => s.errors);
@@ -269,7 +273,10 @@ export function ProjectScreen() {
           ) : null}
         </View>
       </Pressable>
-    ) : null;
+    ) : (
+      // Still loading and not in the list yet: keep a header (back button + placeholder title).
+      <Skeleton className="h-5 w-40" />
+    );
 
   const headerRight = () =>
     project ? (
@@ -298,7 +305,8 @@ export function ProjectScreen() {
   const screenOptions = { title: project?.name ?? '', headerTitle, headerRight };
 
   // ---------- states ----------
-  if (projectState.loading || (project && tasksState.loading && allTasks.length === 0)) {
+  // Skeleton only while there is no project at all; tasks fill in when they arrive.
+  if (!project && projectState.loading) {
     return (
       <View testID={TestIds.project.screen} className="flex-1 bg-background">
         <Stack.Screen options={screenOptions} />
@@ -317,10 +325,10 @@ export function ProjectScreen() {
     );
   }
 
-  if (!project || (projectState.missing && !project)) {
+  if (!project) {
     return (
       <View testID={TestIds.project.screen} className="flex-1 bg-background">
-        <Stack.Screen options={{ title: '' }} />
+        <Stack.Screen options={{ title: '', headerTitle: () => null, headerRight: () => null }} />
         <EmptyState
           testID={TestIds.project.unavailable}
           icon={FolderX}
