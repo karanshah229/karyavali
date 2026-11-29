@@ -1,0 +1,26 @@
+# Local SonarQube Community Build for Karyavali. Started by `npm run sonar`
+# (scripts/sonar.mjs), or by hand:
+#   docker compose -f tools/sonarqube/docker-compose.yml -p karyavali-sonar up -d
+# UI: http://localhost:9000 (port overridable with SONAR_PORT). Data persists in named volumes.
+name: karyavali-sonar
+
+services:
+  sonarqube:
+    image: sonarqube:community
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${SONAR_PORT:-9000}:9000'
+    environment:
+      # Avoids needing vm.max_map_count=262144 on the Docker host (WSL / Rancher Desktop).
+      SONAR_SEARCH_JAVAADDITIONALOPTS: '-Dnode.store.allow_mmap=false'
+      SONAR_TELEMETRY_ENABLE: 'false'
+    volumes:
+      - sonarqube_data:/opt/sonarqube/data
+      - sonarqube_extensions:/opt/sonarqube/extensions
+      - sonarqube_logs:/opt/sonarqube/logs
+    mem_limit: 3g
+
+volumes:
+  sonarqube_data:
+  sonarqube_extensions:
+  sonarqube_logs:

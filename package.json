@@ -3,11 +3,31 @@
   "private": true,
   "description": "Karyavali: open-source collaborative Kanban for phone contacts. Root holds repo-wide tooling only; each app/package has its own package.json.",
   "license": "MIT",
+  "type": "module",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
+    "prepare": "husky",
+    "install:all": "node scripts/run-all.mjs install",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check . && node scripts/run-all.mjs format:check",
+    "lint": "node scripts/run-all.mjs lint",
+    "typecheck": "node scripts/run-all.mjs typecheck",
+    "test": "node scripts/run-all.mjs test",
+    "test:rules": "node scripts/run-all.mjs test:rules",
+    "test:integration": "node scripts/run-all.mjs test:integration",
+    "check": "prettier --check . && node scripts/run-all.mjs format:check lint typecheck test",
+    "sonar": "node scripts/sonar.mjs",
+    "firebase:config": "node scripts/firebase-config.mjs",
+    "provision:dev": "node scripts/provision-firebase.mjs --project karyavali-dev --env dev"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.3",
+    "prettier": "^3.10.1",
+    "sonarqube-scanner": "^5.1.0"
   }
 }

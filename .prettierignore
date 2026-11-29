@@ -1,0 +1,29 @@
+# Sub-projects format themselves with their own prettier config and plugins
+# (npm run format:check runs them via scripts/run-all.mjs).
+apps/
+functions/
+packages/
+
+# lockfiles and generated output
+package-lock.json
+*.lock
+node_modules/
+coverage/
+lib/
+dist/
+build/
+.expo/
+android/
+ios/
+.scannerwork/
+firebase-config/
+
+# archived material, kept as salvaged
+.ai/old/
+
+# Markdown is written by many hands (and agents); prettier's table re-padding causes
+# noisy diffs and merge conflicts, so docs are not auto-formatted.
+*.md
+
+# local SonarQube data
+tools/sonarqube/.env

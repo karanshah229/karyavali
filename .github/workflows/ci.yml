@@ -1,0 +1,146 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  root:
+    name: Root format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npx prettier --check .
+
+  project:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: shared
+            dir: packages/shared
+          - name: functions
+            dir: functions
+          - name: mobile
+            dir: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Detect project
+        id: detect
+        shell: bash
+        run: |
+          if [ -f "${{ matrix.dir }}/package.json" ]; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; echo "::notice::${{ matrix.dir }} does not exist yet; skipping"; fi
+          if [ -f "${{ matrix.dir }}/package-lock.json" ]; then echo "lock=true" >> "$GITHUB_OUTPUT"; else echo "lock=false" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/setup-node@v4
+        if: steps.detect.outputs.lock == 'true'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: ${{ matrix.dir }}/package-lock.json
+      - uses: actions/setup-node@v4
+        if: steps.detect.outputs.exists == 'true' && steps.detect.outputs.lock != 'true'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install
+        if: steps.detect.outputs.exists == 'true'
+        run: node scripts/run-all.mjs install --only ${{ matrix.dir }}
+
+      - name: Format check
+        if: steps.detect.outputs.exists == 'true'
+        run: node scripts/run-all.mjs format:check --only ${{ matrix.dir }}
+
+      - name: Lint
+        if: steps.detect.outputs.exists == 'true'
+        run: node scripts/run-all.mjs lint --only ${{ matrix.dir }}
+
+      - name: Typecheck
+        if: steps.detect.outputs.exists == 'true'
+        run: node scripts/run-all.mjs typecheck --only ${{ matrix.dir }}
+
+      - name: Unit tests (with coverage when the project defines it)
+        if: steps.detect.outputs.exists == 'true'
+        shell: bash
+        run: |
+          if node -e "process.exit(require('./${{ matrix.dir }}/package.json').scripts?.coverage ? 0 : 1)"; then
+            node scripts/run-all.mjs coverage --only ${{ matrix.dir }}
+          else
+            node scripts/run-all.mjs test --only ${{ matrix.dir }}
+          fi
+
+      - name: Upload coverage
+        if: steps.detect.outputs.exists == 'true' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.name }}
+          path: ${{ matrix.dir }}/coverage/lcov.info
+          if-no-files-found: ignore
+          retention-days: 7
+
+  emulator:
+    name: Rules and integration tests (emulator)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Detect functions
+        id: detect
+        shell: bash
+        run: |
+          if [ -f functions/package.json ]; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; echo "::notice::functions does not exist yet; skipping"; fi
+
+      - uses: actions/setup-node@v4
+        if: steps.detect.outputs.exists == 'true'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - uses: actions/setup-java@v4
+        if: steps.detect.outputs.exists == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Cache Firebase emulators
+        if: steps.detect.outputs.exists == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ runner.os }}-${{ hashFiles('functions/package-lock.json') }}
+          restore-keys: firebase-emulators-${{ runner.os }}-
+
+      - name: Install
+        if: steps.detect.outputs.exists == 'true'
+        run: |
+          node scripts/run-all.mjs install --only packages/shared
+          node scripts/run-all.mjs install --only functions
+
+      - name: Rules tests
+        if: steps.detect.outputs.exists == 'true'
+        run: node scripts/run-all.mjs test:rules --only functions
+
+      - name: Integration tests
+        if: steps.detect.outputs.exists == 'true'
+        run: node scripts/run-all.mjs test:integration --only functions

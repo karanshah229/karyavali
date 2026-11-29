@@ -1,0 +1,2 @@
+# --no-stash: never stash unstaged work (parallel agents edit the working tree during commits)
+npx --no -- lint-staged --no-stash
