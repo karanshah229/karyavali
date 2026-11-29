@@ -37,7 +37,7 @@ type ControlledSheetProps = {
 };
 
 /**
- * A @gorhom bottom sheet driven by an `open` prop instead of a ref. `onClose` runs when it is
+ * A bottom sheet driven by an `open` prop instead of a ref. `onClose` runs when it is
  * dismissed by swipe, backdrop, Android back or code.
  */
 export function ControlledSheet({
@@ -131,7 +131,7 @@ export function ActionSheet({
                 onPress={() => {
                   onClose();
                   // Let the sheet start closing so a follow-up dialog/sheet never stacks on it.
-                  setTimeout(action.onPress, 250);
+                  setTimeout(action.onPress, 350);
                 }}
                 className={cn(
                   'min-h-12 flex-row items-center gap-3 px-5 py-3 active:bg-accent',

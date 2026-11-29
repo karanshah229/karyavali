@@ -1,71 +1,195 @@
-import {
-  BottomSheetBackdrop,
-  type BottomSheetBackdropProps,
-  BottomSheetModal,
-  BottomSheetModalProvider,
-  BottomSheetTextInput,
-  BottomSheetView,
-} from '@gorhom/bottom-sheet';
-import { cssInterop } from 'nativewind';
 import * as React from 'react';
+import {
+  Keyboard,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+  useWindowDimensions,
+  type ViewProps,
+} from 'react-native';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { overlay } from '@/theme/tokens';
 
 /**
- * Bottom sheets for quick add, pickers and short confirmations (ux-spec §7), built on
- * @gorhom/bottom-sheet (React Native Reusables has no native bottom sheet). Full-screen places
- * (task detail, settings) are routes, not sheets.
+ * Bottom sheet for quick add, pickers, menus and short forms (ux-spec §7), built on React Native's
+ * own `Modal` (slide up over a scrim). Full-screen places (task detail, settings) are routes.
  *
- * Usage:
+ * It replaced @gorhom/bottom-sheet: on the M1 release build its modal never presented (no error),
+ * while `Modal` (already used by the country picker) is proven on both platforms.
+ *
+ * Usage (unchanged API):
  *   const ref = React.useRef<SheetRef>(null);
- *   <Sheet ref={ref} snapPoints={['50%']} accessibilityLabel="Quick add">
+ *   <Sheet ref={ref} onDismiss={…} accessibilityLabel="Quick add">
  *     <SheetView>…</SheetView>
  *   </Sheet>
  *   ref.current?.present();
  *
- * `SheetProvider` is mounted once in the root layout.
+ * Content pads for the bottom safe area itself (one padding, owned by the content).
+ *
+ * Dismissed by the scrim, Android back / Escape, or `dismiss()`; `onDismiss` runs every time it
+ * closes. The sheet rides on the keyboard. `maxHeight` (or the first `snapPoints` percentage)
+ * caps its height; content that can be taller should scroll inside.
  */
-// unknown data type: the default (never) makes useRef<SheetRef> unassignable to the ref prop.
-type SheetRef = BottomSheetModal<unknown>;
-type SheetProps = React.ComponentProps<typeof BottomSheetModal>;
+type SheetRef = { present(): void; dismiss(): void };
 
-function Sheet({ children, backgroundStyle, handleIndicatorStyle, ...props }: SheetProps) {
+type SheetProps = {
+  ref?: React.Ref<SheetRef>;
+  children?: React.ReactNode;
+  onDismiss?: () => void;
+  accessibilityLabel?: string;
+  /** Kept for call sites written for @gorhom: the largest percentage becomes the max height. */
+  snapPoints?: (string | number)[];
+  /** Fraction of the window height (default 0.92). */
+  maxHeight?: number;
+  testID?: string;
+  // Accepted and ignored (former @gorhom props), so existing call sites keep compiling.
+  enableDynamicSizing?: boolean;
+  keyboardBehavior?: string;
+  keyboardBlurBehavior?: string;
+  android_keyboardInputMode?: string;
+  backgroundStyle?: unknown;
+  handleIndicatorStyle?: unknown;
+};
+
+function maxFraction(snapPoints: SheetProps['snapPoints'], fallback: number): number {
+  const fractions = (snapPoints ?? [])
+    .map((p) => (typeof p === 'string' && p.endsWith('%') ? parseFloat(p) / 100 : NaN))
+    .filter((n) => Number.isFinite(n));
+  return fractions.length > 0 ? Math.max(...fractions) : fallback;
+}
+
+/** Height of the on-screen keyboard (0 when hidden). Works inside a Modal on both platforms. */
+function useKeyboardHeight(active: boolean): number {
+  const [height, setHeight] = React.useState(0);
+  React.useEffect(() => {
+    if (!active) return;
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const show = Keyboard.addListener(showEvent, (e) => setHeight(e.endCoordinates.height));
+    const hide = Keyboard.addListener(hideEvent, () => setHeight(0));
+    return () => {
+      show.remove();
+      hide.remove();
+      setHeight(0);
+    };
+  }, [active]);
+  return height;
+}
+
+function Sheet({
+  ref,
+  children,
+  onDismiss,
+  accessibilityLabel,
+  snapPoints,
+  maxHeight = 0.92,
+  testID,
+}: SheetProps) {
   const { colorScheme, colors } = useColorScheme();
-  const renderBackdrop = React.useCallback(
-    (backdrop: BottomSheetBackdropProps) => (
-      <BottomSheetBackdrop
-        {...backdrop}
-        appearsOnIndex={0}
-        disappearsOnIndex={-1}
-        opacity={1}
-        style={[backdrop.style, { backgroundColor: overlay[colorScheme] }]}
-      />
-    ),
-    [colorScheme],
+  const { height: windowHeight } = useWindowDimensions();
+  const [visible, setVisible] = React.useState(false);
+  const visibleRef = React.useRef(false);
+  const onDismissRef = React.useRef(onDismiss);
+  React.useEffect(() => {
+    onDismissRef.current = onDismiss;
+  }, [onDismiss]);
+  const keyboard = useKeyboardHeight(visible);
+
+  const close = React.useCallback(() => {
+    if (!visibleRef.current) return;
+    visibleRef.current = false;
+    setVisible(false);
+    onDismissRef.current?.();
+  }, []);
+
+  React.useImperativeHandle(
+    ref,
+    () => ({
+      present: () => {
+        visibleRef.current = true;
+        setVisible(true);
+      },
+      dismiss: close,
+    }),
+    [close],
   );
+
+  const fraction = maxFraction(snapPoints, maxHeight);
+  // The system may already resize the modal window for the keyboard (Android adjustResize):
+  // lift only by what the window did not absorb, so the sheet is never lifted twice.
+  const [rootHeight, setRootHeight] = React.useState(0);
+  const [baseHeight, setBaseHeight] = React.useState(0);
+  const absorbed = keyboard > 0 && baseHeight > 0 ? Math.max(0, baseHeight - rootHeight) : 0;
+  const lift = Math.max(0, keyboard - absorbed);
+
   return (
-    <BottomSheetModal
-      backdropComponent={renderBackdrop}
-      backgroundStyle={[{ backgroundColor: colors.card }, backgroundStyle]}
-      handleIndicatorStyle={[{ backgroundColor: colors.input }, handleIndicatorStyle]}
-      enableDynamicSizing
-      keyboardBehavior="interactive"
-      keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize"
-      {...props}
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={close}
     >
-      {children}
-    </BottomSheetModal>
+      <View
+        style={styles.root}
+        onLayout={(e) => {
+          const h = e.nativeEvent.layout.height;
+          setRootHeight(h);
+          // Full height = the largest seen (portrait only); a smaller one means the system resized.
+          setBaseHeight((b) => Math.max(b, h));
+        }}
+      >
+        <Pressable
+          style={[StyleSheet.absoluteFill, { backgroundColor: overlay[colorScheme] }]}
+          onPress={close}
+          accessibilityLabel="Close"
+          role="button"
+        />
+        <View
+          testID={testID}
+          accessibilityViewIsModal
+          accessibilityLabel={accessibilityLabel}
+          style={{
+            backgroundColor: colors.card,
+            maxHeight: windowHeight * fraction - lift,
+            marginBottom: lift,
+            borderTopLeftRadius: 16,
+            borderTopRightRadius: 16,
+          }}
+        >
+          <View style={styles.grabberArea} importantForAccessibility="no">
+            <View style={[styles.grabber, { backgroundColor: colors.input }]} />
+          </View>
+          {children}
+        </View>
+      </View>
+    </Modal>
   );
 }
 
-const SheetView = BottomSheetView;
+/** Content wrapper (kept for the former @gorhom API). */
+function SheetView({ children, ...props }: ViewProps) {
+  return <View {...props}>{children}</View>;
+}
 
-/** Text input inside a sheet (keeps the sheet above the keyboard); takes NativeWind classes. */
-const SheetTextInput = BottomSheetTextInput;
-cssInterop(SheetTextInput, { className: 'style' });
-const SheetProvider = BottomSheetModalProvider;
+/** Text input inside a sheet (plain TextInput; NativeWind classes work). */
+const SheetTextInput = TextInput;
+
+/** No provider is needed any more; kept so the root layout does not change. */
+function SheetProvider({ children }: { children: React.ReactNode }) {
+  return <>{children}</>;
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, justifyContent: 'flex-end' },
+  grabberArea: { alignItems: 'center', paddingTop: 8, paddingBottom: 6 },
+  grabber: { width: 36, height: 5, borderRadius: 3 },
+});
 
 export { Sheet, SheetProvider, SheetTextInput, SheetView };
 export type { SheetProps, SheetRef };

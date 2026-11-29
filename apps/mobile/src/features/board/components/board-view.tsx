@@ -614,10 +614,17 @@ const BoardColumnView = React.memo(function BoardColumnView({
           contentContainerStyle={COLUMN_CONTENT}
         >
           {tasks.length === 0 ? (
-            <View className="items-center gap-3 py-6" testID={TestIds.board.columnEmpty(columnId)}>
+            <View
+              className="items-center gap-3 px-2 py-6"
+              testID={TestIds.board.columnEmpty(columnId)}
+            >
               <Text variant="muted">{BS.emptyColumn}</Text>
               {showAddFirst && canEdit ? (
-                <Button testID={TestIds.board.addFirstTask} onPress={() => onAddTask(columnId)}>
+                <Button
+                  testID={TestIds.board.addFirstTask}
+                  className="self-stretch"
+                  onPress={() => onAddTask(columnId)}
+                >
                   <Text>{BS.addFirstTask}</Text>
                 </Button>
               ) : null}

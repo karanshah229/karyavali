@@ -1,11 +1,6 @@
-import {
-  BottomSheetFooter,
-  BottomSheetScrollView,
-  type BottomSheetFooterProps,
-} from '@gorhom/bottom-sheet';
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, Check } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PRIORITIES, STATUS_CATEGORIES, type Tag } from '@karyavali/shared';
@@ -67,34 +62,12 @@ export function FilterSheet({
         ? BS.filters.showOne
         : fmt(BS.filters.show, { n: count });
 
-  const renderFooter = (props: BottomSheetFooterProps) => (
-    <BottomSheetFooter {...props}>
-      <View
-        className="flex-row items-center gap-3 border-t border-border bg-card px-4 pt-2"
-        style={{ paddingBottom: insets.bottom + 8 }}
-      >
-        <Button variant="ghost" testID={TestIds.filters.reset} onPress={onReset}>
-          <Text>{BS.filters.reset}</Text>
-        </Button>
-        <Button className="flex-1" testID={TestIds.filters.show} onPress={onClose}>
-          <Text accessibilityLiveRegion="polite">{showLabel}</Text>
-        </Button>
-      </View>
-    </BottomSheetFooter>
-  );
-
   return (
-    <Sheet
-      ref={ref}
-      onDismiss={onClose}
-      snapPoints={['60%', '92%']}
-      enableDynamicSizing={false}
-      footerComponent={renderFooter}
-      accessibilityLabel={BS.filters.title}
-    >
-      <BottomSheetScrollView
+    <Sheet ref={ref} onDismiss={onClose} maxHeight={0.85} accessibilityLabel={BS.filters.title}>
+      <ScrollView
         testID={TestIds.filters.sheet}
-        contentContainerStyle={{ paddingBottom: 120, gap: 20, paddingHorizontal: 16 }}
+        style={{ flexShrink: 1 }}
+        contentContainerStyle={{ paddingBottom: 16, gap: 20, paddingHorizontal: 16 }}
       >
         <Text variant="headline" role="heading">
           {BS.filters.title}
@@ -202,7 +175,18 @@ export function FilterSheet({
             </View>
           </Section>
         ) : null}
-      </BottomSheetScrollView>
+      </ScrollView>
+      <View
+        className="flex-row items-center gap-3 border-t border-border bg-card px-4 pt-2"
+        style={{ paddingBottom: insets.bottom + 8 }}
+      >
+        <Button variant="ghost" testID={TestIds.filters.reset} onPress={onReset}>
+          <Text>{BS.filters.reset}</Text>
+        </Button>
+        <Button className="flex-1" testID={TestIds.filters.show} onPress={onClose}>
+          <Text accessibilityLiveRegion="polite">{showLabel}</Text>
+        </Button>
+      </View>
     </Sheet>
   );
 }

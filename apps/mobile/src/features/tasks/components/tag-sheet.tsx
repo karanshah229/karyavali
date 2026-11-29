@@ -1,4 +1,3 @@
-import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { Plus, Square, SquareCheck } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
@@ -8,7 +7,7 @@ import { validateTagName, type Tag } from '@karyavali/shared';
 
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
-import { Sheet, SheetView, type SheetRef } from '@/components/ui/sheet';
+import { Sheet, SheetTextInput, SheetView, type SheetRef } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -106,7 +105,7 @@ export function TagSheet({ ref, tags, canCreate, onCreate, onApply }: TagSheetPr
               <Text className="text-primary">{T.tags.done}</Text>
             </Button>
           </View>
-          <BottomSheetTextInput
+          <SheetTextInput
             testID={TestIds.tagPicker.search}
             value={query}
             onChangeText={setQuery}

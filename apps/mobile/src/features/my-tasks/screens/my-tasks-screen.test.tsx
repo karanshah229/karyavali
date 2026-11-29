@@ -17,7 +17,6 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
   Stack: { Screen: require('@/features/tasks/__fixtures__/stubs').StackScreenStub },
 }));
-jest.mock('@gorhom/bottom-sheet', () => require('@gorhom/bottom-sheet/mock'));
 jest.mock('@shopify/flash-list', () =>
   require('@/features/tasks/__fixtures__/stubs').flashListStub(),
 );
@@ -102,6 +101,7 @@ describe('MyTasksScreen (T1)', () => {
   it('changes grouping from the view options menu', async () => {
     setup([makeTask({ id: 'b', title: 'Water plants' })]);
     await render(<MyTasksScreen />);
+    await fireEvent.press(screen.getByTestId(TestIds.myTasksList.viewOptions));
     await fireEvent.press(screen.getByText('By project'));
     expect(useMyTasksOptions.getState().group).toBe('project');
     expect(screen.getByText('Home setup · 1')).toBeOnTheScreen();

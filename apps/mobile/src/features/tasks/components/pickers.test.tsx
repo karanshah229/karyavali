@@ -9,7 +9,6 @@ import { DescriptionEditor } from './description-editor';
 import { TagSheet, type TagSheetHandle } from './tag-sheet';
 import { useAutosave } from '../hooks/use-autosave';
 
-jest.mock('@gorhom/bottom-sheet', () => require('@gorhom/bottom-sheet/mock'));
 jest.mock(
   '@react-native-community/datetimepicker',
   () => require('../__fixtures__/stubs').dateTimePickerStub,
@@ -26,6 +25,9 @@ describe('DateSheet (T5)', () => {
     await act(async () => ref.current?.present({ kind: 'due', valueMs: null, hasTime: false }));
     await fireEvent.press(screen.getByTestId(TestIds.datePicker.nextWeek));
     expect(onApply).toHaveBeenCalledWith('due', noon(2026, 10, 30), false);
+    await act(async () =>
+      ref.current?.present({ kind: 'due', valueMs: noon(2026, 10, 30), hasTime: false }),
+    );
     await fireEvent.press(screen.getByTestId(TestIds.datePicker.noDate));
     expect(onApply).toHaveBeenLastCalledWith('due', null, false);
   });

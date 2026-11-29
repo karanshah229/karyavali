@@ -26,14 +26,14 @@ export function EmptyState({ icon, title, body, action, testID, titleTestID }: E
       <View className="mb-1 h-14 w-14 items-center justify-center rounded-xl bg-primary-tint">
         <Icon as={icon} size={28} className="text-primary" />
       </View>
-      <Text testID={titleTestID} variant="title3" className="text-center">
+      <Text testID={titleTestID} variant="title3" className="self-stretch text-center">
         {title}
       </Text>
-      <Text variant="muted" className="text-center">
+      <Text variant="muted" className="self-stretch text-center">
         {body}
       </Text>
       {action ? (
-        <Button className="mt-3" testID={action.testID} onPress={action.onPress}>
+        <Button className="mt-3 max-w-full" testID={action.testID} onPress={action.onPress}>
           <Text>{action.label}</Text>
         </Button>
       ) : null}

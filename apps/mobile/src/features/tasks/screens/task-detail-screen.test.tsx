@@ -17,7 +17,6 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, back: mockBack }),
   Stack: { Screen: require('../__fixtures__/stubs').StackScreenStub },
 }));
-jest.mock('@gorhom/bottom-sheet', () => require('@gorhom/bottom-sheet/mock'));
 // The real dialog animates with Reanimated; a plain stand-in keeps the test on behaviour.
 jest.mock('@/components/ui/alert-dialog', () => require('../__fixtures__/stubs').alertDialogStub);
 jest.mock(
@@ -118,6 +117,7 @@ describe('TaskDetailScreen (T3)', () => {
     // Offline (served from cache): the local History entry waits for sync.
     const task = setup({ fromCache: true });
     await render(<Screen />);
+    await fireEvent.press(screen.getByTestId(TestIds.task.statusPill));
     await fireEvent.press(screen.getByTestId(TestIds.task.statusOption('doing')));
     expect(m.setStatus).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'home' }),
@@ -133,8 +133,10 @@ describe('TaskDetailScreen (T3)', () => {
   it('sets priority from the priority menu (None clears it)', async () => {
     setup({ priority: 'low' });
     await render(<Screen />);
+    await fireEvent.press(screen.getByTestId(TestIds.task.priorityRow));
     await fireEvent.press(screen.getByTestId(TestIds.task.priorityOption('urgent')));
     expect(m.updateTask).toHaveBeenCalledWith('home', 't1', { priority: 'urgent' });
+    await fireEvent.press(screen.getByTestId(TestIds.task.priorityRow));
     await fireEvent.press(screen.getByTestId(TestIds.task.priorityOption('none')));
     expect(m.updateTask).toHaveBeenLastCalledWith('home', 't1', { priority: null });
   });
@@ -142,6 +144,7 @@ describe('TaskDetailScreen (T3)', () => {
   it('applies a date preset from the date sheet', async () => {
     setup({});
     await render(<Screen />);
+    await fireEvent.press(screen.getByTestId(TestIds.task.dueRow));
     await fireEvent.press(screen.getByTestId(TestIds.datePicker.tomorrow));
     expect(m.updateTask).toHaveBeenCalledWith(
       'home',
@@ -169,6 +172,7 @@ describe('TaskDetailScreen (T3)', () => {
     setup({});
     await render(<Screen />);
     expect(screen.queryByTestId(TestIds.task.checklistHeader)).toBeNull();
+    await fireEvent.press(screen.getByTestId(TestIds.task.addDetails));
     await fireEvent.press(screen.getByText('Checklist'));
     const input = screen.getByTestId(TestIds.task.addItemInput);
     await fireEvent.changeText(input, 'Check cable');
@@ -222,6 +226,7 @@ describe('TaskDetailScreen (T3)', () => {
   it('deletes after confirmation and goes back', async () => {
     setup({});
     await render(<Screen />);
+    await fireEvent.press(screen.getByTestId(TestIds.task.more));
     await fireEvent.press(screen.getByTestId(TestIds.task.menuDelete));
     await fireEvent.press(await screen.findByTestId(TestIds.task.deleteConfirm));
     expect(m.softDeleteTask).toHaveBeenCalledWith('home', 't1');
@@ -231,6 +236,7 @@ describe('TaskDetailScreen (T3)', () => {
   it('archives from the menu and goes back; archived tasks are read-only with Unarchive', async () => {
     setup({});
     const { unmount } = await render(<Screen />);
+    await fireEvent.press(screen.getByTestId(TestIds.task.more));
     await fireEvent.press(screen.getByTestId(TestIds.task.menuArchive));
     expect(m.archiveTask).toHaveBeenCalledWith('home', 't1');
     expect(mockBack).toHaveBeenCalled();
@@ -247,8 +253,10 @@ describe('TaskDetailScreen (T3)', () => {
   it('pins and copies the task ID from the menu', async () => {
     setup({});
     await render(<Screen />);
+    await fireEvent.press(screen.getByTestId(TestIds.task.more));
     await fireEvent.press(screen.getByTestId(TestIds.task.menuPin));
     expect(m.pinTask).toHaveBeenCalledWith('home', 't1', []);
+    await fireEvent.press(screen.getByTestId(TestIds.task.more));
     await fireEvent.press(screen.getByTestId(TestIds.task.menuCopyId));
     expect(require('expo-clipboard').setStringAsync).toHaveBeenCalledWith('HOME-12');
   });

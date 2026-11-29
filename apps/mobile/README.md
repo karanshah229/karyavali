@@ -80,3 +80,11 @@ against dev).
 - Shell: My Tasks (empty), Projects (live list, Personal project), Search (placeholder), Profile and settings, Edit profile, People, Add by phone number, Appearance, About.
 - Strings: `src/i18n/en.ts`. Test ids: `src/constants/test-ids.ts` (`<screen>.<element>`).
 - Persisted stores use AsyncStorage (`src/lib/persist.ts` explains why not MMKV).
+
+## M1 board (mobile-board)
+
+- Data layer: `src/data/` (live offline-first Firestore hooks + mutations on the shared write contracts). API: `src/data/README.md`.
+- Projects tab: J1 Projects (pinned, archived row), J2 New project (`/new-project`, sheet), J3 Project screen (`/project/[projectId]`: Board and List views, chips, in-project search, J4 Filter and sort), J5 settings, J6 Statuses + J7 sheet, J8 Tags, J9 Archived tasks, J10 Deleted tasks (`/project/[projectId]/{settings,statuses,tags,archived,deleted}`), J11 `/archived-projects`.
+- Board drag: gesture-handler long-press pan + Reanimated on the UI thread (lift 300 ms, auto page at the edges after 400 ms, auto scroll, drop indicator, haptics); release without moving opens the card menu; "Move to…" and screen-reader custom actions are the non-drag path (WCAG 2.5.7).
+- T2 Quick add: `openQuickAdd({ projectId?, columnId? })` / `<QuickAddFab />` from `@/features/quick-add`; the sheet host is mounted in `(app)/_layout.tsx`.
+- Strings live in feature-local `strings.ts` (board, projects, quick-add); test ids in the "M1 board" section of `src/constants/test-ids.ts`.
