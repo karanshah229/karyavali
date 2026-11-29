@@ -12,3 +12,5 @@
 - Cost estimate (architecture/costs.md) and storage growth with unlimited retention.
 
 
+- Follow-up: move ContactMatch type into @karyavali/shared (currently mirrored in apps/mobile/src/lib/firebase/callables.ts and functions/src/people/service.ts).
+- PRIVACY.md and TERMS.md are drafts; revise before any public release.
