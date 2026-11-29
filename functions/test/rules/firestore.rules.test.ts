@@ -233,6 +233,17 @@ describe('peoplePublic and phoneKeys', () => {
 });
 
 describe('projects', () => {
+  it('listeners on a project that is not created yet are allowed and reveal nothing', async () => {
+    // Offline-first create: the app listens before its batch commits.
+    await assertSucceeds(getDoc(doc(as('alice'), 'projects/NEW')));
+    await assertSucceeds(getDocs(collection(as('alice'), 'projects/NEW/tasks')));
+    await assertSucceeds(getDocs(collection(as('alice'), 'projects/NEW/members')));
+    await assertFails(getDoc(doc(anon(), 'projects/NEW')));
+    // Existing projects are unaffected: non-members are still denied.
+    await assertFails(getDocs(collection(as('mallory'), 'projects/P/tasks')));
+    await assertFails(getDocs(collection(as('mallory'), 'projects/P/members')));
+  });
+
   it('members read, others do not; my-projects query works', async () => {
     await assertSucceeds(getDoc(doc(as('vera'), 'projects/P')));
     await assertFails(getDoc(doc(as('mallory'), 'projects/P')));

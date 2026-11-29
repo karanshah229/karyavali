@@ -57,6 +57,12 @@ service cloud.firestore {
     function isE164(v) {
       return v is string && v.matches('^[+][1-9][0-9]{6,14}$');
     }
+    // Listeners attached right after an offline-first project create (before the batch commits)
+    // would otherwise be denied and die. Projects are never hard-deleted, so a missing project
+    // has no members or tasks to reveal.
+    function projectNotCreatedYet(projectId) {
+      return hasPid() && !exists(projectPath(projectId));
+    }
     // Readable by project members, or by an assignee / responsible person.
     function canReadTaskDoc(projectId, task) {
       return isProjectMember(projectId)
@@ -136,7 +142,9 @@ service cloud.firestore {
           && (!('columnMoves' in data()) || data().columnMoves == null || data().columnMoves is map);
       }
 
-      allow read: if hasPid() && pid() in resource.data.memberIds;
+      // `resource == null`: a listener may attach to a project the creator's batch hasn't
+      // committed yet (offline-first create). It only reveals that this id doesn't exist.
+      allow read: if hasPid() && (resource == null || pid() in resource.data.memberIds);
 
       // Created together with the creator's owner member doc in one batch
       // (getAfter sees the member doc written in the same batch).
@@ -173,7 +181,7 @@ service cloud.firestore {
             && data().via in ['invite', 'assignment', 'creator'];
         }
 
-        allow read: if isProjectMember(projectId);
+        allow read: if isProjectMember(projectId) || projectNotCreatedYet(projectId);
 
         allow create: if hasPid() && validMember() && (
           // 1. The creator's own owner doc, in the project-creation batch.
@@ -262,7 +270,7 @@ service cloud.firestore {
           return data().get('deletedAt', null) != null;
         }
 
-        allow read: if canReadTaskDoc(projectId, resource.data);
+        allow read: if canReadTaskDoc(projectId, resource.data) || projectNotCreatedYet(projectId);
 
         allow create: if canEdit(projectId)
           && projectActive()
