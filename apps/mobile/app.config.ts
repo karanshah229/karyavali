@@ -125,6 +125,32 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     'expo-web-browser',
+    [
+      // Android date/time dialogs in the app's colours (design-tokens.md: primary, card,
+      // foreground, muted-foreground; light / dark).
+      '@react-native-community/datetimepicker',
+      {
+        android: {
+          datePicker: {
+            colorAccent: { light: '#0062C4', dark: '#4DA3FF' },
+            colorControlActivated: { light: '#0062C4', dark: '#4DA3FF' },
+            colorControlHighlight: { light: '#E6F0FB', dark: '#0F2740' },
+            textColorPrimary: { light: '#0B1220', dark: '#F2F4F7' },
+            textColorSecondary: { light: '#5B6472', dark: '#A0A7B4' },
+            textColorPrimaryInverse: { light: '#FFFFFF', dark: '#04121F' },
+            windowBackground: { light: '#FFFFFF', dark: '#1A1A1D' },
+          },
+          timePicker: {
+            background: { light: '#FFFFFF', dark: '#1A1A1D' },
+            headerBackground: { light: '#0062C4', dark: '#242428' },
+            numbersBackgroundColor: { light: '#EEF0F3', dark: '#2A2B30' },
+            numbersSelectorColor: { light: '#0062C4', dark: '#4DA3FF' },
+            numbersTextColor: { light: '#0B1220', dark: '#F2F4F7' },
+            numbersInnerTextColor: { light: '#5B6472', dark: '#A0A7B4' },
+          },
+        },
+      },
+    ],
     '@react-native-firebase/app',
     '@react-native-firebase/auth',
     '@react-native-firebase/messaging',

@@ -1,0 +1,97 @@
+import { defaultColumns } from '@karyavali/shared';
+
+import { toTaskDoc } from '@/data/mappers';
+import { suggestDate } from '@/features/quick-add/domain/date-suggestion';
+
+import { cardInfo, childrenByParent, type CardContext } from './card';
+
+const NOW = new Date(2026, 10, 30, 10).getTime(); // Monday
+const DAY = 86_400_000;
+const stamp = (ms: number) => ({ toMillis: () => ms });
+
+const base = (over: Parameters<typeof toTaskDoc>[2] = {}) =>
+  toTaskDoc('home', 't1', {
+    title: 'Buy router',
+    columnId: 'doing',
+    statusCategory: 'in_progress',
+    ...over,
+  });
+
+function ctx(over: Partial<CardContext> = {}): CardContext {
+  return {
+    projectKey: 'HOME',
+    columns: defaultColumns(),
+    tags: {
+      a: { name: 'Errand', color: 'blue' },
+      b: { name: 'Shop', color: 'red' },
+      c: { name: 'Big', color: 'green' },
+    },
+    children: new Map(),
+    pinned: new Set(),
+    failed: new Set(),
+    nowMs: NOW,
+    ...over,
+  };
+}
+
+describe('cardInfo', () => {
+  it('composes the screen-reader label in spec order', () => {
+    const task = base({
+      number: 12,
+      dueAt: stamp(NOW - 2 * DAY),
+      priority: 'high',
+      tagIds: ['a'],
+      checklist: [
+        { id: '1', text: 'x', done: true },
+        { id: '2', text: 'y', done: false },
+      ],
+    });
+    const kids = childrenByParent([
+      toTaskDoc('home', 's1', { parentId: 't1', statusCategory: 'done' }),
+      toTaskDoc('home', 's2', { parentId: 't1', statusCategory: 'open' }),
+      toTaskDoc('home', 's3', { parentId: 't1', statusCategory: 'open' }),
+    ]);
+    const info = cardInfo(task, ctx({ children: kids }));
+    expect(info.shortId).toBe('HOME-12');
+    expect(info.due).toMatchObject({ overdue: true });
+    expect(info.subtasks).toEqual({ done: 1, total: 3 });
+    expect(info.label).toBe(
+      'Buy router. HOME-12. Doing. Due Sat 28 Nov, overdue. High priority. 1 of 3 subtasks done. 1 of 2 checklist items done. Tags Errand',
+    );
+  });
+
+  it('shows Pending, pin, sync failure and caps tags at two', () => {
+    const task = base({ tagIds: ['a', 'b', 'c'] });
+    const info = cardInfo(task, ctx({ pinned: new Set(['home/t1']), failed: new Set(['t1']) }));
+    expect(info.pending).toBe(true);
+    expect(info.pinned).toBe(true);
+    expect(info.failed).toBe(true);
+    expect(info.tags).toHaveLength(2);
+    expect(info.moreTags).toBe(1);
+    expect(info.label).toContain('Not synced yet');
+    expect(info.label).toContain('Not saved');
+  });
+
+  it('never marks a done task overdue', () => {
+    const info = cardInfo(base({ statusCategory: 'done', dueAt: stamp(NOW - 3 * DAY) }), ctx());
+    expect(info.due?.overdue).toBe(false);
+  });
+});
+
+describe('quick add date suggestion', () => {
+  it('suggests and strips date words', () => {
+    expect(suggestDate('Call plumber tomorrow', NOW)).toMatchObject({
+      label: 'Tomorrow',
+      title: 'Call plumber',
+    });
+    expect(suggestDate('Pay rent today', NOW)?.label).toBe('Today');
+    const fri = suggestDate('Submit form fri', NOW);
+    expect(fri?.label).toBe('Fri');
+    expect(new Date(fri?.dueMs ?? 0).getDay()).toBe(5);
+    // Same weekday as today means next week's.
+    expect(Math.round(((suggestDate('gym monday', NOW)?.dueMs ?? 0) - NOW) / DAY)).toBe(7);
+    expect(suggestDate('Plan next week', NOW)?.label).toBe('Next week');
+    expect(suggestDate('Buy milk', NOW)).toBeNull();
+    expect(suggestDate('Fridge repair', NOW)).toBeNull();
+  });
+});

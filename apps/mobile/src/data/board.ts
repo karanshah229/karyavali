@@ -1,0 +1,306 @@
+/**
+ * Pure board logic: filters, sort, grouping, drag ordering, status rules and project keys.
+ * No Firebase here, so all of it is unit-tested (board.test.ts).
+ */
+import {
+  firstColumnOf,
+  isValidOrderKey,
+  keyBetween,
+  type Column,
+  type Priority,
+  type StatusCategory,
+} from '@karyavali/shared';
+
+import { dayOffset, isDueToday, isOverdue } from './dates';
+import { millis } from './mappers';
+
+import type { TaskDoc } from './types';
+
+// ---------- filters and sort (J3 chips, J4 sheet) ----------
+
+export const SORT_KEYS = ['manual', 'dueAt', 'priority', 'createdAt', 'updatedAt'] as const;
+export type SortKey = (typeof SORT_KEYS)[number];
+export const GROUP_KEYS = ['status', 'priority', 'due', 'tag', 'none'] as const;
+export type GroupKey = (typeof GROUP_KEYS)[number];
+export const DUE_FILTERS = ['any', 'overdue', 'today', 'week', 'none'] as const;
+export type DueFilter = (typeof DUE_FILTERS)[number];
+export type PriorityFilter = Priority | 'none';
+export const QUICK_CHIPS = ['dueSoon', 'overdue', 'high'] as const;
+export type QuickChip = (typeof QUICK_CHIPS)[number];
+
+export type BoardFilters = {
+  sort: SortKey;
+  direction: 'asc' | 'desc';
+  /** List view only. */
+  group: GroupKey;
+  /** Status types to show. All three = no filter. */
+  categories: StatusCategory[];
+  /** Empty = all priorities. */
+  priorities: PriorityFilter[];
+  due: DueFilter;
+  /** Tasks must carry every one of these tags (from J4 and tag chips). */
+  tagIds: string[];
+  /** Quick chips under the view switcher, combined with AND. */
+  quick: QuickChip[];
+};
+
+export const DEFAULT_FILTERS: BoardFilters = {
+  sort: 'manual',
+  direction: 'asc',
+  group: 'status',
+  categories: ['open', 'in_progress', 'done'],
+  priorities: [],
+  due: 'any',
+  tagIds: [],
+  quick: [],
+};
+
+/** Number of active filters (badge on the "Filter" chip). Sort and group do not count. */
+export function countActiveFilters(f: BoardFilters): number {
+  let n = 0;
+  if (f.categories.length < 3) n += 1;
+  if (f.priorities.length > 0) n += 1;
+  if (f.due !== 'any') n += 1;
+  n += f.tagIds.length;
+  n += f.quick.length;
+  return n;
+}
+
+export function isFiltered(f: BoardFilters, search = ''): boolean {
+  return countActiveFilters(f) > 0 || search.trim().length > 0;
+}
+
+const DUE_SOON_DAYS = 3;
+
+function normalise(text: string): string {
+  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
+/** True when the task passes the filters, the quick chips and the in-project search text. */
+export function matchesFilters(
+  task: TaskDoc,
+  f: BoardFilters,
+  nowMs: number,
+  search = '',
+  projectKey = '',
+): boolean {
+  if (!f.categories.includes(task.statusCategory)) return false;
+  const priority: PriorityFilter = task.priority ?? 'none';
+  if (f.priorities.length > 0 && !f.priorities.includes(priority)) return false;
+  const due = millis(task.dueAt);
+  const overdue = isOverdue(due, task.dueHasTime, nowMs);
+  switch (f.due) {
+    case 'overdue':
+      if (!overdue) return false;
+      break;
+    case 'today':
+      if (!isDueToday(due, nowMs)) return false;
+      break;
+    case 'week':
+      if (due == null || dayOffset(due, nowMs) < 0 || dayOffset(due, nowMs) > 6) return false;
+      break;
+    case 'none':
+      if (due != null) return false;
+      break;
+    default:
+      break;
+  }
+  if (f.tagIds.some((t) => !task.tagIds.includes(t))) return false;
+  for (const chip of f.quick) {
+    if (chip === 'overdue' && !overdue) return false;
+    if (chip === 'high' && priority !== 'high' && priority !== 'urgent') return false;
+    if (chip === 'dueSoon') {
+      if (due == null || overdue) return false;
+      const days = dayOffset(due, nowMs);
+      if (days < 0 || days > DUE_SOON_DAYS) return false;
+    }
+  }
+  const q = normalise(search.trim());
+  if (q) {
+    const id = task.number ? `${projectKey}-${task.number}` : '';
+    const haystack = normalise(`${task.title} ${task.description ?? ''} ${id}`);
+    if (!q.split(/\s+/).every((word) => haystack.includes(word))) return false;
+  }
+  return true;
+}
+
+export const PRIORITY_RANK: Record<PriorityFilter, number> = {
+  urgent: 4,
+  high: 3,
+  medium: 2,
+  low: 1,
+  none: 0,
+};
+
+function compareOrder(a: TaskDoc, b: TaskDoc): number {
+  if (a.order === b.order) return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  return a.order < b.order ? -1 : 1;
+}
+
+/** Sorts a column / section. Missing values (no due date) always go last. */
+export function sortTasks(tasks: readonly TaskDoc[], sort: SortKey, direction: 'asc' | 'desc') {
+  const dir = direction === 'desc' ? -1 : 1;
+  const list = [...tasks];
+  if (sort === 'manual') return list.sort(compareOrder);
+  const value = (t: TaskDoc): number | null => {
+    switch (sort) {
+      case 'dueAt':
+        return millis(t.dueAt);
+      case 'priority':
+        return PRIORITY_RANK[t.priority ?? 'none'];
+      case 'createdAt':
+        return millis(t.createdAt) ?? Number.MAX_SAFE_INTEGER;
+      case 'updatedAt':
+        return millis(t.updatedAt) ?? Number.MAX_SAFE_INTEGER;
+    }
+  };
+  return list.sort((a, b) => {
+    const va = value(a);
+    const vb = value(b);
+    if (va == null && vb == null) return compareOrder(a, b);
+    if (va == null) return 1;
+    if (vb == null) return -1;
+    if (va === vb) return compareOrder(a, b);
+    return (va - vb) * dir;
+  });
+}
+
+export type BoardColumn = { column: Column; tasks: TaskDoc[]; total: number };
+
+/**
+ * One entry per status in board order, with the visible (filtered, sorted) tasks. Tasks whose
+ * column no longer exists fall into the first status of their type (or the first status), so no
+ * task is ever invisible. `total` is the unfiltered count.
+ */
+export function groupByColumn(
+  columns: readonly Column[],
+  tasks: readonly TaskDoc[],
+  f: BoardFilters,
+  nowMs: number,
+  search = '',
+  projectKey = '',
+): BoardColumn[] {
+  const known = new Set(columns.map((c) => c.id));
+  const buckets = new Map<string, TaskDoc[]>(columns.map((c) => [c.id, []]));
+  const totals = new Map<string, number>(columns.map((c) => [c.id, 0]));
+  for (const task of tasks) {
+    const columnId = known.has(task.columnId)
+      ? task.columnId
+      : (firstColumnOf(columns, task.statusCategory)?.id ?? columns[0]?.id);
+    if (!columnId) continue;
+    totals.set(columnId, (totals.get(columnId) ?? 0) + 1);
+    if (matchesFilters(task, f, nowMs, search, projectKey)) buckets.get(columnId)?.push(task);
+  }
+  return columns.map((column) => ({
+    column,
+    tasks: sortTasks(buckets.get(column.id) ?? [], f.sort, f.direction),
+    total: totals.get(column.id) ?? 0,
+  }));
+}
+
+export type ListSectionGroup = { key: string; title: string; tasks: TaskDoc[]; column?: Column };
+
+const PRIORITY_TITLES: Record<PriorityFilter, string> = {
+  urgent: 'Urgent',
+  high: 'High',
+  medium: 'Medium',
+  low: 'Low',
+  none: 'No priority',
+};
+
+/** List view sections for Group by Priority / Due date / Tag / None (Status uses groupByColumn). */
+export function groupForList(
+  tasks: readonly TaskDoc[],
+  group: Exclude<GroupKey, 'status'>,
+  f: BoardFilters,
+  nowMs: number,
+  tags: Record<string, { name: string }>,
+): ListSectionGroup[] {
+  const sorted = sortTasks(tasks, f.sort, f.direction);
+  if (group === 'none') return [{ key: 'all', title: 'Tasks', tasks: sorted }];
+  const sections = new Map<string, ListSectionGroup>();
+  const add = (key: string, title: string, task: TaskDoc) => {
+    const s = sections.get(key) ?? { key, title, tasks: [] };
+    s.tasks.push(task);
+    sections.set(key, s);
+  };
+  if (group === 'priority') {
+    for (const p of ['urgent', 'high', 'medium', 'low', 'none'] as const) {
+      sections.set(p, { key: p, title: PRIORITY_TITLES[p], tasks: [] });
+    }
+    for (const t of sorted) add(t.priority ?? 'none', PRIORITY_TITLES[t.priority ?? 'none'], t);
+  } else if (group === 'due') {
+    const order = ['overdue', 'today', 'week', 'later', 'none'];
+    const titles: Record<string, string> = {
+      overdue: 'Overdue',
+      today: 'Today',
+      week: 'This week',
+      later: 'Later',
+      none: 'No due date',
+    };
+    for (const k of order) sections.set(k, { key: k, title: titles[k] ?? k, tasks: [] });
+    for (const t of sorted) {
+      const due = millis(t.dueAt);
+      const k =
+        due == null
+          ? 'none'
+          : isOverdue(due, t.dueHasTime, nowMs)
+            ? 'overdue'
+            : isDueToday(due, nowMs)
+              ? 'today'
+              : dayOffset(due, nowMs) <= 6
+                ? 'week'
+                : 'later';
+      add(k, titles[k] ?? k, t);
+    }
+  } else {
+    for (const t of sorted) {
+      if (t.tagIds.length === 0) add('~none', 'No tags', t);
+      for (const id of t.tagIds) add(id, tags[id]?.name ?? 'Tag', t);
+    }
+    const untagged = sections.get('~none');
+    if (untagged) {
+      sections.delete('~none');
+      sections.set('~none', untagged);
+    }
+  }
+  return [...sections.values()].filter((s) => s.tasks.length > 0);
+}
+
+// ---------- drag ordering ----------
+
+/**
+ * Order key for dropping a task at `index` of a column's task list (the list must not contain
+ * the moving task and must be in manual order). Recovers from duplicate or broken keys by
+ * appending after the previous neighbour.
+ */
+export function orderAtIndex(siblings: readonly Pick<TaskDoc, 'order'>[], index: number): string {
+  const i = Math.max(0, Math.min(index, siblings.length));
+  const before = siblings[i - 1]?.order ?? null;
+  const after = siblings[i]?.order ?? null;
+  const b = before !== null && isValidOrderKey(before) ? before : null;
+  const a = after !== null && isValidOrderKey(after) ? after : null;
+  try {
+    return keyBetween(b, a);
+  } catch {
+    return keyBetween(b, null);
+  }
+}
+
+/** Order key that appends to the end of a column (new tasks, moves via "Move to…"). */
+export function orderAtEnd(siblings: readonly Pick<TaskDoc, 'order'>[]): string {
+  let last: string | null = null;
+  for (const s of siblings)
+    if (isValidOrderKey(s.order) && (last === null || s.order > last)) last = s.order;
+  return keyBetween(last, null);
+}
+
+// ---------- project keys (J2, J5) ----------
+
+/** Uppercases and strips anything but A–Z and 0–9 (as typed in the Key field). */
+export function sanitiseKey(input: string): string {
+  return input
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 5);
+}

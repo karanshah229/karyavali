@@ -1,0 +1,252 @@
+import { Check } from 'lucide-react-native';
+import * as React from 'react';
+import { Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import {
+  canChangeColumnCategory,
+  canDeleteColumn,
+  defaultMoveTarget,
+  LIMITS,
+  STATUS_CATEGORIES,
+  validateStatusName,
+  type Column,
+  type StatusCategory,
+} from '@karyavali/shared';
+
+import { ControlledSheet } from '@/components/ui/action-sheet';
+import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Icon } from '@/components/ui/icon';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { SheetTextInput } from '@/components/ui/sheet';
+import { Text } from '@/components/ui/text';
+import { TestIds } from '@/constants/test-ids';
+import { addColumn, deleteColumn, updateColumn, type ProjectDoc } from '@/data';
+import { StatusIcon } from '@/features/board/components/meta-icons';
+import { BS } from '@/features/board/strings';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+import { fmt } from '@/i18n';
+
+import { PS } from '../strings';
+
+export type StatusEditorState =
+  { mode: 'add'; afterId?: string | null } | { mode: 'edit'; column: Column } | null;
+
+type EditStatusSheetProps = {
+  project: ProjectDoc;
+  state: StatusEditorState;
+  onClose(): void;
+  /** "Delete status…" from the sheet. */
+  onDelete(column: Column): void;
+};
+
+/** J7 Edit status (sheet): Name (max 24) and Type, with Save / Add; Delete for existing ones. */
+export function EditStatusSheet({ project, state, onClose, onDelete }: EditStatusSheetProps) {
+  return (
+    <ControlledSheet
+      open={state !== null}
+      onClose={onClose}
+      accessibilityLabel={state?.mode === 'edit' ? PS.editStatus.titleEdit : PS.editStatus.titleNew}
+      testID={TestIds.editStatus.sheet}
+    >
+      {state ? (
+        <EditStatusForm
+          key={state.mode === 'edit' ? state.column.id : `add-${state.afterId ?? ''}`}
+          project={project}
+          state={state}
+          onClose={onClose}
+          onDelete={onDelete}
+        />
+      ) : null}
+    </ControlledSheet>
+  );
+}
+
+function EditStatusForm({
+  project,
+  state,
+  onClose,
+  onDelete,
+}: {
+  project: ProjectDoc;
+  state: Exclude<StatusEditorState, null>;
+  onClose(): void;
+  onDelete(column: Column): void;
+}) {
+  const insets = useSafeAreaInsets();
+  const { colors } = useColorScheme();
+  const editing = state.mode === 'edit' ? state.column : null;
+  const [name, setName] = React.useState(editing?.name ?? '');
+  const [category, setCategory] = React.useState<StatusCategory>(
+    editing?.category ?? 'in_progress',
+  );
+  const nameOk = validateStatusName(name) === null;
+  const typeOk =
+    !editing || canChangeColumnCategory(project.columns, editing.id, category) === null;
+  const deletable = editing ? canDeleteColumn(project.columns, editing.id) === null : false;
+
+  const save = () => {
+    if (!nameOk || !typeOk) return;
+    if (editing) {
+      updateColumn(project, editing.id, {
+        ...(name.trim() !== editing.name ? { name } : {}),
+        ...(category !== editing.category ? { category } : {}),
+      });
+    } else {
+      addColumn(project, { name, category }, state.mode === 'add' ? state.afterId : null);
+    }
+    onClose();
+  };
+
+  return (
+    <View className="gap-4 px-4 pt-1" style={{ paddingBottom: insets.bottom + 12 }}>
+      <Text variant="headline" role="heading">
+        {editing ? PS.editStatus.titleEdit : PS.editStatus.titleNew}
+      </Text>
+      <View className="gap-1.5">
+        <Text variant="subhead" nativeID="status-name-label">
+          {PS.editStatus.name}
+        </Text>
+        <SheetTextInput
+          testID={TestIds.editStatus.nameInput}
+          value={name}
+          onChangeText={setName}
+          autoFocus={!editing}
+          maxLength={LIMITS.statusName}
+          accessibilityLabel={PS.editStatus.name}
+          returnKeyType="done"
+          onSubmitEditing={save}
+          placeholderTextColor={colors.mutedForeground}
+          className="min-h-12 rounded-md border border-input bg-card px-3 text-foreground ios:text-body-ios android:text-body-android"
+        />
+      </View>
+      <View className="gap-1.5">
+        <Text variant="subhead">{PS.editStatus.type}</Text>
+        <SegmentedControl<StatusCategory>
+          accessibilityLabel={PS.editStatus.type}
+          value={category}
+          onChange={setCategory}
+          options={STATUS_CATEGORIES.map((c) => ({
+            value: c,
+            label: BS.status[c],
+            testID: TestIds.editStatus.type(c),
+          }))}
+        />
+        <Text variant="footnote" className="text-muted-foreground">
+          {typeOk ? PS.editStatus.typeHelp : PS.editStatus.cantDelete}
+        </Text>
+      </View>
+      <View className="flex-row gap-3">
+        <Button
+          variant="outline"
+          className="flex-1"
+          testID={TestIds.editStatus.cancel}
+          onPress={onClose}
+        >
+          <Text>{PS.editStatus.cancel}</Text>
+        </Button>
+        <Button
+          className="flex-1"
+          testID={TestIds.editStatus.save}
+          disabled={!nameOk || !typeOk}
+          onPress={save}
+        >
+          <Text>{editing ? PS.editStatus.save : PS.editStatus.add}</Text>
+        </Button>
+      </View>
+      {editing ? (
+        <View className="gap-1">
+          <Button
+            variant="ghost"
+            testID={TestIds.editStatus.delete}
+            disabled={!deletable}
+            onPress={() => {
+              onClose();
+              setTimeout(() => onDelete(editing), 250);
+            }}
+          >
+            <Text className="text-destructive">{PS.editStatus.delete}</Text>
+          </Button>
+          {!deletable ? (
+            <Text variant="footnote" className="text-center text-muted-foreground">
+              {PS.editStatus.cantDelete}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+type DeleteStatusDialogProps = {
+  project: ProjectDoc;
+  column: Column | null;
+  /** Live tasks currently in that status (for the count). */
+  taskCount: number;
+  onClose(): void;
+};
+
+/**
+ * J6 Delete status: "Delete Doing?" / "4 tasks are in Doing. Move them to:" + status picker
+ * (defaults to the previous status) / "Delete and move". The client writes only the project patch;
+ * a Function moves the tasks.
+ */
+export function DeleteStatusDialog({
+  project,
+  column,
+  taskCount,
+  onClose,
+}: DeleteStatusDialogProps) {
+  const [targetId, setTargetId] = React.useState<string | null>(null);
+  const fallback = column ? defaultMoveTarget(project, column.id) : null;
+  const chosen = targetId ?? fallback;
+  const others = project.columns.filter((c) => c.id !== column?.id);
+  const body = column
+    ? taskCount === 0
+      ? PS.statuses.deleteBodyNone
+      : fmt(taskCount === 1 ? PS.statuses.deleteBodyOne : PS.statuses.deleteBody, {
+          n: taskCount,
+          status: column.name,
+        })
+    : '';
+  return (
+    <ConfirmDialog
+      open={column !== null}
+      onClose={() => {
+        setTargetId(null);
+        onClose();
+      }}
+      title={column ? fmt(PS.statuses.deleteTitle, { status: column.name }) : ''}
+      description={body}
+      confirmLabel={PS.statuses.deleteConfirm}
+      destructive
+      confirmTestID={TestIds.statuses.deleteConfirm}
+      onConfirm={() => {
+        if (column && chosen) deleteColumn(project, column.id, chosen);
+        setTargetId(null);
+      }}
+    >
+      <View role="radiogroup" className="overflow-hidden rounded-md border border-border">
+        {others.map((c) => {
+          const checked = c.id === chosen;
+          return (
+            <Pressable
+              key={c.id}
+              testID={TestIds.statuses.deleteTarget(c.id)}
+              onPress={() => setTargetId(c.id)}
+              role="radio"
+              accessibilityLabel={c.name}
+              accessibilityState={{ checked }}
+              className="min-h-12 flex-row items-center gap-3 px-3 active:bg-accent"
+            >
+              <StatusIcon category={c.category} />
+              <Text className="flex-1">{c.name}</Text>
+              {checked ? <Icon as={Check} size={18} className="text-primary" /> : null}
+            </Pressable>
+          );
+        })}
+      </View>
+    </ConfirmDialog>
+  );
+}

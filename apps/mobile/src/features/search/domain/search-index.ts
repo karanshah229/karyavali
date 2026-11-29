@@ -1,0 +1,166 @@
+import { millis } from '@/data/mappers';
+import type { ProjectDoc, TaskDoc } from '@/data/types';
+import { markdownToPlain } from '@/features/tasks/domain/markdown';
+import { taskShortId } from '@/features/tasks/domain/task-view';
+import { foldText } from '@/features/tasks/domain/text';
+
+/**
+ * On-device search (ux-spec X1, data-model "Search: on-device only"). Matching: title,
+ * description, tags, short ID and project name; case- and accent-insensitive; every query word
+ * must prefix-match a word of the task. The index is built once per data change (memoised by the
+ * caller) and queried on each debounced keystroke.
+ */
+
+export type SearchScope = 'all' | 'notDone' | 'done' | 'archived';
+
+type IndexedTask = {
+  task: TaskDoc;
+  shortId: string | null;
+  projectName: string;
+  titleWords: string[];
+  /** All searchable words (title, notes, tags, ID, project name). */
+  words: string[];
+  updatedMs: number;
+};
+
+type IndexedProject = { project: ProjectDoc; words: string[] };
+
+export type SearchIndex = {
+  tasks: IndexedTask[];
+  projects: IndexedProject[];
+  byShortId: Map<string, IndexedTask>;
+};
+
+export type SearchResults = {
+  /** Exact short-ID match ("home-12" → Go to HOME-12). */
+  jump: { task: TaskDoc; shortId: string } | null;
+  projects: ProjectDoc[];
+  tasks: { task: TaskDoc; shortId: string | null; projectName: string }[];
+  /** Folded query words, for bolding matches. */
+  terms: string[];
+};
+
+const EMPTY: SearchResults = { jump: null, projects: [], tasks: [], terms: [] };
+
+/** Splits folded text into words (letters and digits, in any script). */
+export function words(text: string): string[] {
+  return foldText(text)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+}
+
+export function buildSearchIndex(
+  projects: readonly ProjectDoc[],
+  tasks: readonly TaskDoc[],
+): SearchIndex {
+  const projectsById = new Map(projects.map((p) => [p.id, p]));
+  const byShortId = new Map<string, IndexedTask>();
+  const indexed = tasks
+    .filter((t) => !t.deletedAt)
+    .map((task) => {
+      const project = projectsById.get(task.projectId) ?? null;
+      const shortId = taskShortId(task, project);
+      const tagNames = (task.tagIds ?? []).map((id) => project?.tags[id]?.name ?? '');
+      const titleWords = words(task.title);
+      const entry: IndexedTask = {
+        task,
+        shortId,
+        projectName: project?.name ?? '',
+        titleWords,
+        words: [
+          ...titleWords,
+          ...words(markdownToPlain(task.description ?? '')),
+          ...tagNames.flatMap(words),
+          ...(shortId ? [foldText(shortId), ...words(shortId)] : []),
+          ...words(project?.name ?? ''),
+        ],
+        updatedMs: millis(task.updatedAt ?? null) ?? 0,
+      };
+      if (shortId) byShortId.set(foldText(shortId), entry);
+      return entry;
+    });
+  return {
+    tasks: indexed,
+    projects: projects.map((project) => ({ project, words: words(project.name) })),
+    byShortId,
+  };
+}
+
+const matchesAll = (terms: string[], haystack: string[]) =>
+  terms.every((term) => haystack.some((w) => w.startsWith(term)));
+
+function inScope(t: TaskDoc, scope: SearchScope): boolean {
+  if (scope === 'all') return true;
+  if (scope === 'archived') return t.archived;
+  if (t.archived) return false;
+  return scope === 'done' ? t.statusCategory === 'done' : t.statusCategory !== 'done';
+}
+
+const ID_RE = /^[a-z][a-z0-9]{1,4}-\d+$/i;
+
+export function searchIndex(
+  index: SearchIndex,
+  query: string,
+  scope: SearchScope = 'notDone',
+): SearchResults {
+  const q = query.trim();
+  if (!q) return EMPTY;
+  const terms = words(q);
+  const folded = foldText(q);
+  const jumpEntry = ID_RE.test(q) ? index.byShortId.get(folded) : undefined;
+  if (terms.length === 0) return EMPTY;
+
+  const tasks = index.tasks
+    .filter((e) => inScope(e.task, scope) && matchesAll(terms, e.words))
+    .sort((a, b) => {
+      const aTitle = matchesAll(terms, a.titleWords) ? 0 : 1;
+      const bTitle = matchesAll(terms, b.titleWords) ? 0 : 1;
+      return aTitle - bTitle || b.updatedMs - a.updatedMs;
+    })
+    .filter((e) => e !== jumpEntry)
+    .map((e) => ({ task: e.task, shortId: e.shortId, projectName: e.projectName }));
+
+  const projects = index.projects
+    .filter((p) =>
+      scope === 'archived' ? p.project.archived : scope === 'all' || !p.project.archived,
+    )
+    .filter((p) => matchesAll(terms, p.words))
+    .map((p) => p.project);
+
+  return {
+    jump: jumpEntry?.shortId ? { task: jumpEntry.task, shortId: jumpEntry.shortId } : null,
+    projects,
+    tasks,
+    terms,
+  };
+}
+
+export type TitlePart = { text: string; match: boolean };
+
+/** Splits a title into parts, marking words that start with a query term (bold in the UI). */
+export function highlightParts(title: string, terms: readonly string[]): TitlePart[] {
+  if (terms.length === 0) return [{ text: title, match: false }];
+  const parts: TitlePart[] = [];
+  for (const token of title.split(/(\s+)/)) {
+    if (!token) continue;
+    const word = foldText(token).replace(/^[^\p{L}\p{N}]+/u, '');
+    const term = terms.find((t) => word.startsWith(t));
+    if (term && /\S/.test(token)) {
+      // Bold only the matching prefix, keep the rest plain.
+      const lead = token.length - foldText(token).replace(/^[^\p{L}\p{N}]+/u, '').length;
+      const end = lead + term.length;
+      if (lead > 0) parts.push({ text: token.slice(0, lead), match: false });
+      parts.push({ text: token.slice(lead, end), match: true });
+      if (end < token.length) parts.push({ text: token.slice(end), match: false });
+    } else {
+      parts.push({ text: token, match: false });
+    }
+  }
+  // Merge neighbours of the same kind.
+  return parts.reduce<TitlePart[]>((acc, p) => {
+    const last = acc[acc.length - 1];
+    if (last && last.match === p.match) last.text += p.text;
+    else acc.push({ ...p });
+    return acc;
+  }, []);
+}

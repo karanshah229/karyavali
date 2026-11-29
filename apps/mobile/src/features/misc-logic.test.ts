@@ -1,11 +1,11 @@
 /* Small pure helpers across features. */
 import { initialsOf } from '@/components/person-avatar';
+import { sortProjectsForList, toProjectDoc } from '@/data';
 import { buildPeopleItems } from '@/features/contacts/components/people-list';
 import type { PersonRow } from '@/features/contacts/domain/people';
 import { cleanName } from '@/features/profile/data/save-profile';
 import { signOutBlocker } from '@/features/profile/domain/sign-out';
-import { toProjectItems } from '@/features/projects/data/use-projects';
-import { projectInitials } from '@/features/projects/screens/projects-screen';
+import { projectInitials } from '@/features/projects/components/project-icon';
 import { fmt } from '@/i18n';
 import { relativeTime } from '@/lib/time';
 import { trackWrite, usePendingWrites } from '@/stores/pending-writes';
@@ -85,11 +85,11 @@ describe('pending writes', () => {
 describe('projects', () => {
   it('puts Personal first, hides archived, newest next', () => {
     const ts = (ms: number) => ({ toMillis: () => ms });
-    const items = toProjectItems([
-      { id: 'a', data: { name: 'Old', key: 'OLD', archived: false, updatedAt: ts(1) } },
-      { id: 'b', data: { name: 'New', key: 'NEW', archived: false, updatedAt: ts(5) } },
-      { id: 'personal_p1', data: { name: 'Personal', key: 'ME', archived: false } },
-      { id: 'c', data: { name: 'Gone', key: 'GONE', archived: true } },
+    const items = sortProjectsForList([
+      toProjectDoc('a', { name: 'Old', key: 'OLD', archived: false, updatedAt: ts(1) }),
+      toProjectDoc('b', { name: 'New', key: 'NEW', archived: false, updatedAt: ts(5) }),
+      toProjectDoc('personal_p1', { name: 'Personal', key: 'ME', archived: false }),
+      toProjectDoc('c', { name: 'Gone', key: 'GONE', archived: true }),
     ]);
     expect(items.map((i) => i.name)).toEqual(['Personal', 'New', 'Old']);
     expect(items[0]?.personal).toBe(true);

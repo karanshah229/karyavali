@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import * as React from 'react';
 import { Platform } from 'react-native';
 
+import { QuickAddHost } from '@/features/quick-add';
 import { useSignedInEffects } from '@/features/session/use-signed-in-effects';
 import { useTabMemory } from '@/features/session/use-tab-memory';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -15,18 +16,24 @@ export default function AppLayout() {
   // Opens the last-used tab (My Tasks the first time) and remembers tab switches (ux-spec S1).
   useTabMemory();
   return (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        contentStyle: { backgroundColor: colors.background },
-      }}
-    >
-      <Stack.Screen name="(tabs)" />
-      {/* P1: a large sheet on iOS, a push on Android (ux-spec §6). */}
-      <Stack.Screen
-        name="profile"
-        options={{ presentation: Platform.OS === 'ios' ? 'modal' : 'card' }}
-      />
-    </Stack>
+    <>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.background },
+        }}
+      >
+        <Stack.Screen name="(tabs)" />
+        {/* Task detail and History, pushed over the tabs (tab bar hidden). */}
+        <Stack.Screen name="project" />
+        {/* P1: a large sheet on iOS, a push on Android (ux-spec §6). */}
+        <Stack.Screen
+          name="profile"
+          options={{ presentation: Platform.OS === 'ios' ? 'modal' : 'card' }}
+        />
+      </Stack>
+      {/* T2 Quick add, opened from My Tasks and project screens (openQuickAdd). */}
+      <QuickAddHost />
+    </>
   );
 }

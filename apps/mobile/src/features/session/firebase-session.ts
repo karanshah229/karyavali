@@ -5,7 +5,9 @@ import { paths, type Person } from '@karyavali/shared';
 
 import { useOnboardingStore } from '@/features/auth/stores/onboarding';
 import { useContactsStore } from '@/features/contacts/stores/contacts';
+import { useLocalChanges } from '@/features/history';
 import { useLocalProfile } from '@/features/profile/stores/local-profile';
+import { useRecentSearches } from '@/features/search/stores/recent-searches';
 import { auth, clearLocalFirestore, db } from '@/lib/firebase';
 import { useUiStore } from '@/stores/ui';
 
@@ -63,4 +65,7 @@ export async function signOutAndClear(): Promise<void> {
   useOnboardingStore.getState().clear();
   // The next person to sign in on this phone starts on My Tasks.
   useUiStore.getState().reset();
+  // Local History entries and recent searches belong to this account.
+  useLocalChanges.getState().reset();
+  useRecentSearches.getState().clear();
 }

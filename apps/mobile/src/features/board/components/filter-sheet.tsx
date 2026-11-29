@@ -1,0 +1,245 @@
+import {
+  BottomSheetFooter,
+  BottomSheetScrollView,
+  type BottomSheetFooterProps,
+} from '@gorhom/bottom-sheet';
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, Check } from 'lucide-react-native';
+import * as React from 'react';
+import { Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { PRIORITIES, STATUS_CATEGORIES, type Tag } from '@karyavali/shared';
+
+import { Button } from '@/components/ui/button';
+import { Chip } from '@/components/ui/chip';
+import { Icon } from '@/components/ui/icon';
+import { Sheet, type SheetRef } from '@/components/ui/sheet';
+import { Text } from '@/components/ui/text';
+import { TestIds } from '@/constants/test-ids';
+import { DUE_FILTERS, GROUP_KEYS, SORT_KEYS, type BoardFilters, type PriorityFilter } from '@/data';
+import { fmt } from '@/i18n';
+
+import { BS } from '../strings';
+import { PRIORITY_ICON, STATUS_ICON } from './meta-icons';
+
+type FilterSheetProps = {
+  open: boolean;
+  onClose(): void;
+  filters: BoardFilters;
+  onChange(filters: BoardFilters): void;
+  onReset(): void;
+  /** Live count of tasks matching (footer button). */
+  count: number;
+  showGroup: boolean;
+  tags: Record<string, Tag>;
+};
+
+function toggle<T>(list: readonly T[], value: T): T[] {
+  return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+}
+
+/**
+ * J4 Filter and sort (medium detent, expands): sort + direction, group (List view), status type,
+ * priority, due, tags. Changes apply live; the footer shows the live count and closes.
+ */
+export function FilterSheet({
+  open,
+  onClose,
+  filters,
+  onChange,
+  onReset,
+  count,
+  showGroup,
+  tags,
+}: FilterSheetProps) {
+  const ref = React.useRef<SheetRef>(null);
+  const insets = useSafeAreaInsets();
+  React.useEffect(() => {
+    if (open) ref.current?.present();
+    else ref.current?.dismiss();
+  }, [open]);
+
+  const set = (patch: Partial<BoardFilters>) => onChange({ ...filters, ...patch });
+  const showLabel =
+    count === 0
+      ? BS.filters.none
+      : count === 1
+        ? BS.filters.showOne
+        : fmt(BS.filters.show, { n: count });
+
+  const renderFooter = (props: BottomSheetFooterProps) => (
+    <BottomSheetFooter {...props}>
+      <View
+        className="flex-row items-center gap-3 border-t border-border bg-card px-4 pt-2"
+        style={{ paddingBottom: insets.bottom + 8 }}
+      >
+        <Button variant="ghost" testID={TestIds.filters.reset} onPress={onReset}>
+          <Text>{BS.filters.reset}</Text>
+        </Button>
+        <Button className="flex-1" testID={TestIds.filters.show} onPress={onClose}>
+          <Text accessibilityLiveRegion="polite">{showLabel}</Text>
+        </Button>
+      </View>
+    </BottomSheetFooter>
+  );
+
+  return (
+    <Sheet
+      ref={ref}
+      onDismiss={onClose}
+      snapPoints={['60%', '92%']}
+      enableDynamicSizing={false}
+      footerComponent={renderFooter}
+      accessibilityLabel={BS.filters.title}
+    >
+      <BottomSheetScrollView
+        testID={TestIds.filters.sheet}
+        contentContainerStyle={{ paddingBottom: 120, gap: 20, paddingHorizontal: 16 }}
+      >
+        <Text variant="headline" role="heading">
+          {BS.filters.title}
+        </Text>
+
+        <Section title={BS.filters.sortBy}>
+          <View className="overflow-hidden rounded-lg border border-border">
+            {SORT_KEYS.map((key) => (
+              <RadioRow
+                key={key}
+                testID={TestIds.filters.sort(key)}
+                label={BS.filters.sort[key]}
+                checked={filters.sort === key}
+                onPress={() => set({ sort: key })}
+              />
+            ))}
+          </View>
+          {filters.sort !== 'manual' ? (
+            <Chip
+              testID={TestIds.filters.direction}
+              icon={filters.direction === 'asc' ? ArrowUpNarrowWide : ArrowDownWideNarrow}
+              label={filters.direction === 'asc' ? BS.filters.ascending : BS.filters.descending}
+              onPress={() => set({ direction: filters.direction === 'asc' ? 'desc' : 'asc' })}
+              className="self-start"
+            />
+          ) : null}
+        </Section>
+
+        {showGroup ? (
+          <Section title={BS.filters.groupBy}>
+            <View className="flex-row flex-wrap gap-2">
+              {GROUP_KEYS.map((key) => (
+                <Chip
+                  key={key}
+                  testID={TestIds.filters.group(key)}
+                  label={BS.filters.group[key]}
+                  selected={filters.group === key}
+                  onPress={() => set({ group: key })}
+                />
+              ))}
+            </View>
+          </Section>
+        ) : null}
+
+        <Section title={BS.filters.statusType}>
+          <View className="flex-row flex-wrap gap-2">
+            {STATUS_CATEGORIES.map((c) => (
+              <Chip
+                key={c}
+                testID={TestIds.filters.category(c)}
+                icon={STATUS_ICON[c]}
+                label={BS.status[c]}
+                selected={filters.categories.includes(c)}
+                onPress={() => {
+                  const next = toggle(filters.categories, c);
+                  // Never filter out every type: that would hide everything with no way back.
+                  if (next.length > 0) set({ categories: next });
+                }}
+              />
+            ))}
+          </View>
+        </Section>
+
+        <Section title={BS.filters.priority}>
+          <View className="flex-row flex-wrap gap-2">
+            {([...[...PRIORITIES].reverse(), 'none'] as PriorityFilter[]).map((p) => (
+              <Chip
+                key={p}
+                testID={TestIds.filters.priority(p)}
+                icon={p === 'none' ? undefined : PRIORITY_ICON[p]}
+                label={BS.priority[p]}
+                selected={filters.priorities.includes(p)}
+                onPress={() => set({ priorities: toggle(filters.priorities, p) })}
+              />
+            ))}
+          </View>
+        </Section>
+
+        <Section title={BS.filters.due}>
+          <View className="overflow-hidden rounded-lg border border-border">
+            {DUE_FILTERS.map((key) => (
+              <RadioRow
+                key={key}
+                testID={TestIds.filters.due(key)}
+                label={BS.filters.dueOptions[key]}
+                checked={filters.due === key}
+                onPress={() => set({ due: key })}
+              />
+            ))}
+          </View>
+        </Section>
+
+        {Object.keys(tags).length > 0 ? (
+          <Section title={BS.filters.tags}>
+            <View className="flex-row flex-wrap gap-2">
+              {Object.entries(tags).map(([id, tag]) => (
+                <Chip
+                  key={id}
+                  testID={TestIds.filters.tag(id)}
+                  label={tag.name}
+                  selected={filters.tagIds.includes(id)}
+                  onPress={() => set({ tagIds: toggle(filters.tagIds, id) })}
+                />
+              ))}
+            </View>
+          </Section>
+        ) : null}
+      </BottomSheetScrollView>
+    </Sheet>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View className="gap-2">
+      <Text variant="section" role="heading">
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+function RadioRow({
+  label,
+  checked,
+  onPress,
+  testID,
+}: {
+  label: string;
+  checked: boolean;
+  onPress(): void;
+  testID?: string;
+}) {
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      role="radio"
+      accessibilityLabel={label}
+      accessibilityState={{ checked }}
+      className="min-h-12 flex-row items-center px-3 active:bg-accent"
+    >
+      <Text className="flex-1">{label}</Text>
+      {checked ? <Icon as={Check} size={18} className="text-primary" /> : null}
+    </Pressable>
+  );
+}

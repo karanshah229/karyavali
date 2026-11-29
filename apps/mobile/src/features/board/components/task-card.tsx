@@ -1,0 +1,136 @@
+import {
+  CalendarDays,
+  CalendarX,
+  CloudAlert,
+  ListChecks,
+  ListTree,
+  Pin,
+} from 'lucide-react-native';
+import * as React from 'react';
+import { View } from 'react-native';
+
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import { cn } from '@/lib/utils';
+
+import { BS } from '../strings';
+import { PendingChip, PriorityIcon, TagPill } from './meta-icons';
+
+import type { CardInfo } from '../domain/card';
+
+/**
+ * Meta row shared by cards and rows (ux-spec §9.1): pin · ID or Pending · priority · due ·
+ * subtasks · checklist · tags (max 2, then +n) · Not saved. Wraps instead of truncating.
+ * Hidden from screen readers: the parent element carries the composed label.
+ */
+export function TaskMeta({ info }: { info: CardInfo }) {
+  return (
+    <View
+      className="flex-row flex-wrap items-center gap-x-2 gap-y-1"
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+    >
+      {info.pinned ? <Icon as={Pin} size={14} className="text-muted-foreground" /> : null}
+      {info.shortId ? (
+        <Text variant="footnote" className="text-muted-foreground">
+          {info.shortId}
+        </Text>
+      ) : (
+        <PendingChip />
+      )}
+      {info.priority ? <PriorityIcon priority={info.priority} size={16} /> : null}
+      {info.due ? (
+        <View className="flex-row items-center gap-1">
+          <Icon
+            as={info.due.overdue ? CalendarX : CalendarDays}
+            size={14}
+            className={
+              info.due.overdue
+                ? 'text-destructive'
+                : info.due.today
+                  ? 'text-primary'
+                  : 'text-muted-foreground'
+            }
+          />
+          <Text
+            variant="footnote"
+            className={
+              info.due.overdue
+                ? 'text-destructive'
+                : info.due.today
+                  ? 'text-primary'
+                  : 'text-muted-foreground'
+            }
+          >
+            {info.due.label}
+          </Text>
+        </View>
+      ) : null}
+      {info.subtasks ? (
+        <View className="flex-row items-center gap-1">
+          <Icon as={ListTree} size={14} className="text-muted-foreground" />
+          <Text variant="footnote" className="text-muted-foreground">
+            {info.subtasks.done}/{info.subtasks.total}
+          </Text>
+        </View>
+      ) : null}
+      {info.checklist ? (
+        <View className="flex-row items-center gap-1">
+          <Icon as={ListChecks} size={14} className="text-muted-foreground" />
+          <Text variant="footnote" className="text-muted-foreground">
+            {info.checklist.done}/{info.checklist.total}
+          </Text>
+        </View>
+      ) : null}
+      {info.tags.map((t) => (
+        <TagPill key={t.id} name={t.name} color={t.color} />
+      ))}
+      {info.moreTags > 0 ? (
+        <Text variant="footnote" className="text-muted-foreground">
+          +{info.moreTags}
+        </Text>
+      ) : null}
+      {info.failed ? (
+        <View className="flex-row items-center gap-1">
+          <Icon as={CloudAlert} size={14} className="text-destructive" />
+          <Text variant="footnote" className="text-destructive">
+            {BS.card.notSaved}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+type TaskCardBodyProps = {
+  info: CardInfo;
+  /** Large text: up to 5 title lines instead of 3. */
+  largeText?: boolean;
+  lifted?: boolean;
+  className?: string;
+};
+
+/**
+ * Card surface (ux-spec §9.1): `--card`, radius 12, padding 12, 1 pt border in light mode only.
+ * Title muted in a Done status (no strikethrough on the board).
+ */
+export function TaskCardBody({ info, largeText, lifted, className }: TaskCardBodyProps) {
+  return (
+    <View
+      className={cn(
+        'gap-2 rounded-lg border border-border bg-card p-3 dark:border-transparent',
+        lifted && 'border-input bg-card dark:bg-accent',
+        className,
+      )}
+    >
+      <Text
+        variant="callout"
+        numberOfLines={largeText ? 5 : 3}
+        className={cn(info.category === 'done' && 'text-muted-foreground')}
+      >
+        {info.title}
+      </Text>
+      <TaskMeta info={info} />
+    </View>
+  );
+}

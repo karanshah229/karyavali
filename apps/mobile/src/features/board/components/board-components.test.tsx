@@ -1,0 +1,81 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import * as React from 'react';
+
+import { defaultColumns } from '@karyavali/shared';
+
+import { Chip } from '@/components/ui/chip';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { toTaskDoc } from '@/data/mappers';
+
+import { TaskCardBody } from './task-card';
+import { cardInfo } from '../domain/card';
+
+jest.mock('expo-haptics', () => ({
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  impactAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
+  NotificationFeedbackType: { Success: 'success' },
+}));
+
+const ctx = {
+  projectKey: 'HOME',
+  columns: defaultColumns(),
+  tags: { a: { name: 'Errand', color: 'blue' } },
+  children: new Map(),
+  pinned: new Set<string>(),
+  failed: new Set<string>(),
+  nowMs: Date.now(),
+};
+
+describe('TaskCardBody', () => {
+  it('shows the title, Pending chip and tags', async () => {
+    const info = cardInfo(
+      toTaskDoc('home', 't', { title: 'Buy router', columnId: 'todo', tagIds: ['a'] }),
+      ctx,
+    );
+    await render(<TaskCardBody info={info} />);
+    expect(screen.getByText('Buy router')).toBeTruthy();
+    expect(screen.getByText('Pending', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText('Errand', { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it('shows the short id once synced', async () => {
+    const info = cardInfo(toTaskDoc('home', 't', { title: 'X', columnId: 'todo', number: 7 }), ctx);
+    await render(<TaskCardBody info={info} />);
+    expect(screen.getByText('HOME-7', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByText('Pending', { includeHiddenElements: true })).toBeNull();
+  });
+});
+
+describe('Chip and SegmentedControl', () => {
+  it('chip exposes selected state and a badge in its label', async () => {
+    const onPress = jest.fn();
+    await render(<Chip label="Filter" badge={2} selected onPress={onPress} testID="chip" />);
+    const chip = screen.getByTestId('chip');
+    expect(chip.props.accessibilityLabel).toBe('Filter, 2 active');
+    expect(chip.props.accessibilityState).toMatchObject({ selected: true });
+    await fireEvent.press(chip);
+    expect(onPress).toHaveBeenCalled();
+  });
+
+  it('segmented control changes value and marks the selected tab', async () => {
+    const onChange = jest.fn();
+    await render(
+      <SegmentedControl<'board' | 'list'>
+        accessibilityLabel="View"
+        value="board"
+        onChange={onChange}
+        options={[
+          { value: 'board', label: 'Board', testID: 'seg-board' },
+          { value: 'list', label: 'List', testID: 'seg-list' },
+        ]}
+      />,
+    );
+    expect(screen.getByTestId('seg-board').props.accessibilityState).toMatchObject({
+      selected: true,
+    });
+    await fireEvent.press(screen.getByTestId('seg-list'));
+    expect(onChange).toHaveBeenCalledWith('list');
+  });
+});

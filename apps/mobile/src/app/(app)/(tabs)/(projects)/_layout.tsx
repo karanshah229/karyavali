@@ -1,12 +1,46 @@
 import { Stack } from 'expo-router';
 import * as React from 'react';
+import { Platform } from 'react-native';
 
 import { TabStack, tabRootOptions } from '@/components/navigation/tab-stack';
 
+/**
+ * Projects tab stack (ux-spec §5, §6): J1 Projects → J3 Project screen (tab bar visible) →
+ * settings, statuses, tags, archived and deleted tasks; J11 Archived projects; J2 New project as
+ * a sheet (iOS form sheet, Android full-screen dialog).
+ */
 export default function ProjectsLayout() {
   return (
     <TabStack>
       <Stack.Screen name="projects" options={tabRootOptions('Projects')} />
+      <Stack.Screen name="project/[projectId]/index" options={{ headerLargeTitleEnabled: false }} />
+      <Stack.Screen
+        name="project/[projectId]/settings"
+        options={{ headerLargeTitleEnabled: false }}
+      />
+      <Stack.Screen
+        name="project/[projectId]/statuses"
+        options={{ headerLargeTitleEnabled: false }}
+      />
+      <Stack.Screen name="project/[projectId]/tags" options={{ headerLargeTitleEnabled: false }} />
+      <Stack.Screen
+        name="project/[projectId]/archived"
+        options={{ headerLargeTitleEnabled: false }}
+      />
+      <Stack.Screen
+        name="project/[projectId]/deleted"
+        options={{ headerLargeTitleEnabled: false }}
+      />
+      <Stack.Screen name="archived-projects" options={{ headerLargeTitleEnabled: false }} />
+      <Stack.Screen
+        name="new-project"
+        options={{
+          presentation: Platform.OS === 'ios' ? 'formSheet' : 'fullScreenModal',
+          headerLargeTitleEnabled: false,
+          sheetGrabberVisible: true,
+          sheetAllowedDetents: [1],
+        }}
+      />
     </TabStack>
   );
 }

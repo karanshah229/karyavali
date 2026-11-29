@@ -1,1 +1,3 @@
-export { MyTasksScreen } from './screens/my-tasks-screen';
+export { MyTasksScreen } from '@/features/my-tasks';
+export { taskHref } from './navigation';
+export { TaskDetailScreen } from './screens/task-detail-screen';

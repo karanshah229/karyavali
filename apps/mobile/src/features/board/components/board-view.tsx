@@ -1,0 +1,826 @@
+import * as Haptics from 'expo-haptics';
+import { Ellipsis, Plus } from 'lucide-react-native';
+import * as React from 'react';
+import { Pressable, useWindowDimensions, View, type AccessibilityActionEvent } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  measure,
+  useAnimatedReaction,
+  useAnimatedRef,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+  type SharedValue,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+
+import type { Column } from '@karyavali/shared';
+
+import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import { TestIds } from '@/constants/test-ids';
+import type { BoardColumn, TaskDoc } from '@/data';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useReduceMotion } from '@/hooks/use-reduce-motion';
+import { fmt } from '@/i18n';
+import { cn } from '@/lib/utils';
+
+import { BS } from '../strings';
+import { StatusIcon } from './meta-icons';
+import { StatusStrip } from './status-strip';
+import { TaskCardBody } from './task-card';
+
+import type { CardInfo } from '../domain/card';
+
+/** Card actions available from the card itself (menu, screen-reader custom actions). */
+export type CardAction =
+  | { kind: 'open' }
+  | { kind: 'menu' }
+  | { kind: 'move'; columnId: string }
+  | { kind: 'complete' }
+  | { kind: 'up' }
+  | { kind: 'down' };
+
+type BoardViewProps = {
+  groups: readonly BoardColumn[];
+  infos: ReadonlyMap<string, CardInfo>;
+  canEdit: boolean;
+  /** Manual sort: reordering inside a column is allowed. */
+  manual: boolean;
+  /** No tasks at all in the project (first column shows "Add your first task"). */
+  emptyProject: boolean;
+  initialPage?: number;
+  onPageChange?(index: number): void;
+  onAction(task: TaskDoc, action: CardAction): void;
+  /** Drop at `index` of the target column's visible list (without the moving task). */
+  onDrop(task: TaskDoc, columnId: string, index: number): void;
+  onAddTask(columnId: string): void;
+  onAddStatus(): void;
+  onColumnMenu(column: Column): void;
+};
+
+const GUTTER = 16;
+const GAP = 8;
+const PEEK = 32;
+const EDGE = 24;
+const V_EDGE = 48;
+const MOVE_SLOP = 8;
+const COLUMN_CONTENT = { gap: 8, paddingHorizontal: 8, paddingBottom: 16, paddingTop: 4 };
+
+type CardLayout = { y: number; h: number };
+type ColumnLayout = { top: number; height: number };
+
+/**
+ * Board view (ux-spec J3, F3, §14): one column per screen width with a peek of the next, a
+ * status strip to jump between columns, and long-press drag of cards between and within columns.
+ *
+ * Drag runs on the UI thread (gesture-handler + Reanimated): the finger position, the floating
+ * card and the drop indicator never touch React state per frame. React state changes only at
+ * lift, when the target column changes (strip highlight, haptic), at the screen edges (auto page /
+ * auto scroll) and at drop. Releasing a lifted card without moving opens its menu instead.
+ */
+export function BoardView({
+  groups,
+  infos,
+  canEdit,
+  manual,
+  emptyProject,
+  initialPage = 0,
+  onPageChange,
+  onAction,
+  onDrop,
+  onAddTask,
+  onAddStatus,
+  onColumnMenu,
+}: BoardViewProps) {
+  const { width, fontScale } = useWindowDimensions();
+  const largeText = fontScale >= 1.3;
+  const reduceMotion = useReduceMotion();
+  const { colors } = useColorScheme();
+  // At accessibility text sizes: full width, no peek.
+  const colW = largeText ? width - GUTTER * 2 : width - GUTTER - PEEK;
+  const interval = colW + GAP;
+  const pages = groups.length + (canEdit ? 1 : 0);
+
+  const [page, setPage] = React.useState(Math.min(initialPage, Math.max(0, pages - 1)));
+  const [drag, setDrag] = React.useState<{ id: string; w: number } | null>(null);
+  const [dragCol, setDragCol] = React.useState(-1);
+  const [boardH, setBoardH] = React.useState(0);
+
+  const hRef = useAnimatedRef<Animated.ScrollView>();
+  const hScroll = useSharedValue(0);
+  const vScroll = useSharedValue<Record<string, number>>({});
+  const columnLayouts = useSharedValue<Record<string, ColumnLayout>>({});
+  const cardLayouts = useSharedValue<Record<string, CardLayout>>({});
+  const columnIds = useSharedValue<string[]>([]);
+  const columnTaskIds = useSharedValue<Record<string, string[]>>({});
+  const geom = useSharedValue({ interval, pad: GUTTER, colW });
+
+  // Drag state (UI thread).
+  const dragId = useSharedValue<string | null>(null);
+  const origin = useSharedValue({ x: 0, y: 0, pageX: 0, pageY: 0, w: 0, h: 0 });
+  const finger = useSharedValue({ x: 0, y: 0, tx: 0, ty: 0 });
+  const target = useSharedValue({ col: -1, index: -1 });
+  const hEdge = useSharedValue(0);
+  const vEdge = useSharedValue({ col: -1, dir: 0 });
+
+  const columnRefs = React.useRef(new Map<string, Animated.ScrollView | null>());
+  const groupsRef = React.useRef(groups);
+  React.useEffect(() => {
+    groupsRef.current = groups;
+    columnIds.set(groups.map((g) => g.column.id));
+    columnTaskIds.set(
+      Object.fromEntries(groups.map((g) => [g.column.id, g.tasks.map((t) => t.id)])),
+    );
+  }, [groups, columnIds, columnTaskIds]);
+  React.useEffect(() => {
+    geom.set({ interval, pad: GUTTER, colW });
+  }, [interval, colW, geom]);
+
+  const scrollToPage = React.useCallback(
+    (index: number, animated = true) => {
+      const clamped = Math.max(0, Math.min(index, pages - 1));
+      hRef.current?.scrollTo({ x: clamped * interval, animated });
+      setPage(clamped);
+      if (clamped < groupsRef.current.length) onPageChange?.(clamped);
+    },
+    [hRef, interval, pages, onPageChange],
+  );
+
+  // Keep the initial page after layout (e.g. coming back to the screen).
+  const didInit = React.useRef(false);
+  const onContentLayout = () => {
+    if (didInit.current) return;
+    didInit.current = true;
+    if (page > 0) hRef.current?.scrollTo({ x: page * interval, animated: false });
+  };
+
+  const onHScroll = useAnimatedScrollHandler((e) => {
+    hScroll.set(e.contentOffset.x);
+  });
+
+  // ---------- JS side of the drag: lift, target change, edges, drop ----------
+
+  // Floating copy width = card width (column minus its 8 pt inner padding on each side).
+  const lift = React.useCallback(
+    (id: string) => {
+      setDrag({ id, w: colW - 16 });
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    },
+    [colW],
+  );
+
+  const targetChanged = React.useCallback((col: number, prev: number) => {
+    setDragCol(col);
+    if (col >= 0 && prev >= 0 && col !== prev) void Haptics.selectionAsync();
+  }, []);
+
+  // Latest callbacks, read from stable handlers (the drag handlers must not change identity).
+  const callbacks = React.useRef({ onAction, onDrop });
+  React.useEffect(() => {
+    callbacks.current = { onAction, onDrop };
+  }, [onAction, onDrop]);
+
+  const findTask = React.useCallback((id: string): TaskDoc | undefined => {
+    for (const g of groupsRef.current) {
+      const t = g.tasks.find((x) => x.id === id);
+      if (t) return t;
+    }
+    return undefined;
+  }, []);
+
+  const endDrag = React.useCallback(() => {
+    setDrag(null);
+    setDragCol(-1);
+  }, []);
+
+  const drop = React.useCallback(
+    (id: string, col: number, index: number) => {
+      const task = findTask(id);
+      const group = groupsRef.current[col];
+      endDrag();
+      if (!task || !group) return;
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      callbacks.current.onDrop(task, group.column.id, index);
+    },
+    [findTask, endDrag],
+  );
+
+  const openMenu = React.useCallback(
+    (id: string) => {
+      endDrag();
+      const task = findTask(id);
+      if (task) callbacks.current.onAction(task, { kind: 'menu' });
+    },
+    [findTask, endDrag],
+  );
+
+  const openTask = React.useCallback(
+    (id: string) => {
+      const task = findTask(id);
+      if (task) callbacks.current.onAction(task, { kind: 'open' });
+    },
+    [findTask],
+  );
+
+  // Auto page within 24 pt of the screen edge after 400 ms (§14.1).
+  const [edgeDir, setEdgeDir] = React.useState(0);
+  React.useEffect(() => {
+    if (edgeDir === 0) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const step = () => {
+      const current = Math.round(hScroll.get() / interval);
+      const next = Math.max(0, Math.min(current + edgeDir, groupsRef.current.length - 1));
+      if (next !== current) hRef.current?.scrollTo({ x: next * interval, animated: true });
+      timer = setTimeout(step, 700);
+    };
+    timer = setTimeout(step, 400);
+    return () => clearTimeout(timer);
+  }, [edgeDir, hScroll, interval, hRef]);
+
+  // Auto scroll within 48 pt of a column's top/bottom edge.
+  const [vEdgeState, setVEdgeState] = React.useState({ col: -1, dir: 0 });
+  React.useEffect(() => {
+    if (vEdgeState.dir === 0 || vEdgeState.col < 0) return;
+    const columnId = groupsRef.current[vEdgeState.col]?.column.id;
+    if (!columnId) return;
+    const timer = setInterval(() => {
+      const y = vScroll.get()[columnId] ?? 0;
+      columnRefs.current
+        .get(columnId)
+        ?.scrollTo({ y: Math.max(0, y + vEdgeState.dir * 10), animated: false });
+    }, 16);
+    return () => clearInterval(timer);
+  }, [vEdgeState, vScroll]);
+
+  useAnimatedReaction(
+    () => target.get().col,
+    (col, prev) => {
+      if (dragId.get() !== null && col !== prev) scheduleOnRN(targetChanged, col, prev ?? -1);
+    },
+  );
+  useAnimatedReaction(
+    () => hEdge.get(),
+    (dir, prev) => {
+      if (dir !== prev) scheduleOnRN(setEdgeDir, dir);
+    },
+  );
+  useAnimatedReaction(
+    () => vEdge.get(),
+    (v, prev) => {
+      if (!prev || v.dir !== prev.dir || v.col !== prev.col) scheduleOnRN(setVEdgeState, v);
+    },
+  );
+  // Scrolling under a still finger (auto page / auto scroll) moves the target too.
+  useAnimatedReaction(
+    () => [hScroll.get(), vScroll.get()] as const,
+    () => {
+      if (dragId.get() !== null) computeTarget();
+    },
+  );
+
+  /** Target column and index from the finger position. Runs on the UI thread. */
+  function computeTarget() {
+    'worklet';
+    const o = origin.get();
+    const f = finger.get();
+    const g = geom.get();
+    const ids = columnIds.get();
+    const rel = f.x - o.pageX + hScroll.get() - g.pad;
+    let col = Math.floor(rel / g.interval);
+    col = Math.max(0, Math.min(col, ids.length - 1));
+    const columnId = ids[col];
+    if (columnId === undefined) {
+      target.set({ col: -1, index: -1 });
+      return;
+    }
+    // Horizontal edges.
+    const localX = f.x - o.pageX;
+    hEdge.set(localX < EDGE ? -1 : localX > o.w - EDGE ? 1 : 0);
+    const layout = columnLayouts.get()[columnId];
+    if (!layout) {
+      target.set({ col, index: 0 });
+      return;
+    }
+    const localY = f.y - o.pageY - layout.top;
+    vEdge.set({
+      col,
+      dir: localY < V_EDGE ? -1 : localY > layout.height - V_EDGE ? 1 : 0,
+    });
+    const contentY = localY + (vScroll.get()[columnId] ?? 0);
+    const taskIds = (columnTaskIds.get()[columnId] ?? []).filter((id) => id !== dragId.get());
+    const cards = cardLayouts.get();
+    let index = 0;
+    for (const id of taskIds) {
+      const c = cards[id];
+      if (!c) continue;
+      if (contentY > c.y + c.h / 2) index += 1;
+      else break;
+    }
+    const t = target.get();
+    if (t.col !== col || t.index !== index) target.set({ col, index });
+  }
+
+  // ---------- drop indicator and floating card ----------
+
+  const indicatorStyle = useAnimatedStyle(() => {
+    const t = target.get();
+    const ids = columnIds.get();
+    const columnId = ids[t.col];
+    if (dragId.get() === null || t.col < 0 || columnId === undefined) return { opacity: 0 };
+    const g = geom.get();
+    const layout = columnLayouts.get()[columnId] ?? { top: 0, height: 0 };
+    const taskIds = (columnTaskIds.get()[columnId] ?? []).filter((id) => id !== dragId.get());
+    const cards = cardLayouts.get();
+    let y = 0;
+    const next = taskIds[t.index];
+    const prev = taskIds[t.index - 1];
+    if (next && cards[next]) y = cards[next].y - GAP / 2;
+    else if (prev && cards[prev]) y = cards[prev].y + cards[prev].h + GAP / 2;
+    const top = layout.top + y - (vScroll.get()[columnId] ?? 0);
+    return {
+      opacity: 1,
+      transform: [
+        { translateX: g.pad + t.col * g.interval - hScroll.get() + 4 },
+        { translateY: Math.max(layout.top, Math.min(top, layout.top + layout.height)) - 1.5 },
+      ],
+      width: g.colW - 8,
+    };
+  });
+
+  const ghostStyle = useAnimatedStyle(() => {
+    const o = origin.get();
+    const f = finger.get();
+    return {
+      opacity: dragId.get() === null ? 0 : 1,
+      transform: [
+        { translateX: o.x + f.tx },
+        { translateY: o.y + f.ty },
+        { scale: reduceMotion ? 1 : 1.03 },
+      ],
+    };
+  });
+
+  const dragging = drag !== null;
+  const ghostInfo = drag ? infos.get(drag.id) : undefined;
+
+  const shared: DragShared = React.useMemo(
+    () => ({
+      hRef,
+      dragId,
+      origin,
+      finger,
+      target,
+      hEdge,
+      vEdge,
+      cardLayouts,
+      computeTarget,
+      lift,
+      drop,
+      openMenu,
+      openTask,
+      endDrag,
+    }),
+    // Shared values and the animated ref are stable; computeTarget only reads them.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [lift, drop, openMenu, openTask, endDrag],
+  );
+
+  return (
+    <View testID={TestIds.board.view} className="flex-1">
+      <StatusStrip groups={groups} current={page} onSelect={scrollToPage} dragTarget={dragCol} />
+      <View className="flex-1" onLayout={(e) => setBoardH(e.nativeEvent.layout.height)}>
+        <Animated.ScrollView
+          ref={hRef}
+          horizontal
+          scrollEnabled={!dragging}
+          showsHorizontalScrollIndicator={false}
+          snapToInterval={interval}
+          decelerationRate="fast"
+          disableIntervalMomentum
+          onScroll={onHScroll}
+          scrollEventThrottle={16}
+          onMomentumScrollEnd={(e) => {
+            const next = Math.round(e.nativeEvent.contentOffset.x / interval);
+            setPage(next);
+            if (next < groupsRef.current.length) onPageChange?.(next);
+          }}
+          onContentSizeChange={onContentLayout}
+          contentContainerStyle={{
+            paddingLeft: GUTTER,
+            paddingRight: width - colW - GUTTER,
+            gap: GAP,
+          }}
+        >
+          {groups.map((g, i) => (
+            <BoardColumnView
+              key={g.column.id}
+              group={g}
+              index={i}
+              width={colW}
+              height={boardH}
+              infos={infos}
+              canEdit={canEdit}
+              manual={manual}
+              largeText={largeText}
+              showAddFirst={emptyProject && i === 0}
+              highlighted={dragCol === i}
+              draggingId={drag?.id ?? null}
+              columnRefs={columnRefs}
+              vScroll={vScroll}
+              columnLayouts={columnLayouts}
+              groups={groups}
+              shared={shared}
+              onAction={onAction}
+              onAddTask={onAddTask}
+              onColumnMenu={onColumnMenu}
+            />
+          ))}
+          {canEdit ? (
+            <View style={{ width: colW }} className="pt-3">
+              <Pressable
+                testID={TestIds.board.addStatus}
+                onPress={onAddStatus}
+                role="button"
+                accessibilityLabel={BS.addStatus.replace('+ ', '')}
+                className="min-h-24 items-center justify-center rounded-lg border border-dashed border-input active:bg-accent"
+              >
+                <View className="flex-row items-center gap-2">
+                  <Icon as={Plus} size={18} className="text-primary" />
+                  <Text className="text-primary">{BS.addStatus.replace('+ ', '')}</Text>
+                </View>
+              </Pressable>
+            </View>
+          ) : null}
+        </Animated.ScrollView>
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: 'absolute',
+              left: 0,
+              top: 0,
+              height: 3,
+              borderRadius: 2,
+              backgroundColor: manual ? colors.primary : 'transparent',
+            },
+            indicatorStyle,
+          ]}
+        />
+        {ghostInfo && drag ? (
+          <Animated.View
+            testID={TestIds.board.dragGhost}
+            pointerEvents="none"
+            importantForAccessibility="no-hide-descendants"
+            accessibilityElementsHidden
+            style={[
+              {
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                width: drag.w,
+                elevation: 8,
+                shadowColor: '#000',
+                shadowOpacity: 0.18,
+                shadowRadius: 12,
+                shadowOffset: { width: 0, height: 8 },
+              },
+              ghostStyle,
+            ]}
+          >
+            <TaskCardBody info={ghostInfo} largeText={largeText} lifted />
+          </Animated.View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+type DragShared = {
+  hRef: ReturnType<typeof useAnimatedRef<Animated.ScrollView>>;
+  dragId: SharedValue<string | null>;
+  origin: SharedValue<{ x: number; y: number; pageX: number; pageY: number; w: number; h: number }>;
+  finger: SharedValue<{ x: number; y: number; tx: number; ty: number }>;
+  target: SharedValue<{ col: number; index: number }>;
+  hEdge: SharedValue<number>;
+  vEdge: SharedValue<{ col: number; dir: number }>;
+  cardLayouts: SharedValue<Record<string, CardLayout>>;
+  computeTarget(): void;
+  lift(id: string): void;
+  drop(id: string, col: number, index: number): void;
+  openMenu(id: string): void;
+  openTask(id: string): void;
+  endDrag(): void;
+};
+
+type BoardColumnViewProps = {
+  group: BoardColumn;
+  index: number;
+  width: number;
+  /** Columns get the board's height so each scrolls on its own. */
+  height: number;
+  infos: ReadonlyMap<string, CardInfo>;
+  canEdit: boolean;
+  manual: boolean;
+  largeText: boolean;
+  showAddFirst: boolean;
+  highlighted: boolean;
+  draggingId: string | null;
+  columnRefs: React.RefObject<Map<string, Animated.ScrollView | null>>;
+  vScroll: SharedValue<Record<string, number>>;
+  columnLayouts: SharedValue<Record<string, ColumnLayout>>;
+  groups: readonly BoardColumn[];
+  shared: DragShared;
+  onAction(task: TaskDoc, action: CardAction): void;
+  onAddTask(columnId: string): void;
+  onColumnMenu(column: Column): void;
+};
+
+const BoardColumnView = React.memo(function BoardColumnView({
+  group,
+  width,
+  height,
+  infos,
+  canEdit,
+  manual,
+  largeText,
+  showAddFirst,
+  highlighted,
+  draggingId,
+  columnRefs,
+  vScroll,
+  columnLayouts,
+  groups,
+  shared,
+  onAction,
+  onAddTask,
+  onColumnMenu,
+}: BoardColumnViewProps) {
+  const { column, tasks } = group;
+  const columnId = column.id;
+  const onScroll = useAnimatedScrollHandler((e) => {
+    vScroll.modify((v) => {
+      'worklet';
+      v[columnId] = e.contentOffset.y;
+      return v;
+    });
+  });
+  return (
+    <View
+      testID={TestIds.board.column(columnId)}
+      style={{ width, height: height > 0 ? height - 8 : undefined }}
+      className={cn('mt-2 rounded-xl bg-muted pt-1', highlighted && 'bg-primary-tint')}
+    >
+      <View className="min-h-12 flex-row items-center gap-2 pl-3 pr-1">
+        <StatusIcon category={column.category} size={18} />
+        <Text variant="headline" role="heading" className="flex-1" numberOfLines={2}>
+          {column.name}
+          <Text variant="subhead" className="text-muted-foreground">
+            {'  '}
+            {tasks.length}
+          </Text>
+        </Text>
+        {canEdit ? (
+          <Pressable
+            testID={TestIds.board.columnMenu(columnId)}
+            onPress={() => onColumnMenu(column)}
+            role="button"
+            accessibilityLabel={fmt(BS.columnMenu.label, { status: column.name })}
+            className="size-12 items-center justify-center rounded-full active:bg-accent"
+          >
+            <Icon as={Ellipsis} size={20} className="text-muted-foreground" />
+          </Pressable>
+        ) : null}
+      </View>
+      <View
+        className="flex-1"
+        onLayout={(e) => {
+          const { y, height } = e.nativeEvent.layout;
+          columnLayouts.modify((v) => {
+            'worklet';
+            // + 8: the column's top margin inside the horizontal scroll view.
+            v[columnId] = { top: y + 8, height };
+            return v;
+          });
+        }}
+      >
+        <Animated.ScrollView
+          ref={(r: Animated.ScrollView | null) => {
+            columnRefs.current.set(columnId, r);
+          }}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          contentContainerStyle={COLUMN_CONTENT}
+        >
+          {tasks.length === 0 ? (
+            <View className="items-center gap-3 py-6" testID={TestIds.board.columnEmpty(columnId)}>
+              <Text variant="muted">{BS.emptyColumn}</Text>
+              {showAddFirst && canEdit ? (
+                <Button testID={TestIds.board.addFirstTask} onPress={() => onAddTask(columnId)}>
+                  <Text>{BS.addFirstTask}</Text>
+                </Button>
+              ) : null}
+            </View>
+          ) : (
+            tasks.map((task, i) => {
+              const info = infos.get(task.id);
+              if (!info) return null;
+              return (
+                <DraggableCard
+                  key={task.id}
+                  task={task}
+                  info={info}
+                  first={i === 0}
+                  last={i === tasks.length - 1}
+                  canEdit={canEdit}
+                  manual={manual}
+                  largeText={largeText}
+                  dimmed={draggingId === task.id}
+                  groups={groups}
+                  shared={shared}
+                  onAction={onAction}
+                />
+              );
+            })
+          )}
+          {canEdit ? (
+            <Pressable
+              testID={TestIds.board.addTask(columnId)}
+              onPress={() => onAddTask(columnId)}
+              role="button"
+              accessibilityLabel={fmt(BS.addTaskLabel, { status: column.name })}
+              className="min-h-12 flex-row items-center gap-2 rounded-lg px-2 active:bg-accent"
+            >
+              <Icon as={Plus} size={18} className="text-primary" />
+              <Text className="text-primary">{BS.addTask.replace('+ ', '')}</Text>
+            </Pressable>
+          ) : null}
+        </Animated.ScrollView>
+      </View>
+    </View>
+  );
+});
+
+type DraggableCardProps = {
+  task: TaskDoc;
+  info: CardInfo;
+  first: boolean;
+  last: boolean;
+  canEdit: boolean;
+  manual: boolean;
+  largeText: boolean;
+  dimmed: boolean;
+  groups: readonly BoardColumn[];
+  shared: DragShared;
+  onAction(task: TaskDoc, action: CardAction): void;
+};
+
+const DraggableCard = React.memo(function DraggableCard({
+  task,
+  info,
+  first,
+  last,
+  canEdit,
+  manual,
+  largeText,
+  dimmed,
+  groups,
+  shared,
+  onAction,
+}: DraggableCardProps) {
+  const { hRef, dragId, origin, finger, target, hEdge, vEdge, cardLayouts } = shared;
+  const id = task.id;
+  const [pressed, setPressed] = React.useState(false);
+
+  const gesture = React.useMemo(() => {
+    const pan = Gesture.Pan()
+      .enabled(canEdit)
+      .activateAfterLongPress(300)
+      .onStart((e) => {
+        const m = measure(hRef);
+        if (!m) return;
+        const cardX = e.absoluteX - e.x;
+        const cardY = e.absoluteY - e.y;
+        const layout = cardLayouts.get()[id];
+        origin.set({
+          x: cardX - m.pageX,
+          y: cardY - m.pageY,
+          pageX: m.pageX,
+          pageY: m.pageY,
+          w: m.width,
+          h: layout?.h ?? 0,
+        });
+        finger.set({ x: e.absoluteX, y: e.absoluteY, tx: 0, ty: 0 });
+        dragId.set(id);
+        target.set({ col: -1, index: -1 });
+        shared.computeTarget();
+        scheduleOnRN(shared.lift, id);
+      })
+      .onUpdate((e) => {
+        finger.set({ x: e.absoluteX, y: e.absoluteY, tx: e.translationX, ty: e.translationY });
+        shared.computeTarget();
+      })
+      .onEnd((e) => {
+        const moved = Math.hypot(e.translationX, e.translationY) > MOVE_SLOP;
+        const t = target.get();
+        if (!moved) scheduleOnRN(shared.openMenu, id);
+        else if (t.col >= 0) scheduleOnRN(shared.drop, id, t.col, t.index);
+        else scheduleOnRN(shared.endDrag);
+      })
+      .onFinalize(() => {
+        if (dragId.get() === id) {
+          dragId.set(null);
+          target.set({ col: -1, index: -1 });
+          hEdge.set(0);
+          vEdge.set({ col: -1, dir: 0 });
+          scheduleOnRN(shared.endDrag);
+        }
+      });
+
+    const tap = Gesture.Tap()
+      .maxDuration(280)
+      .onBegin(() => {
+        scheduleOnRN(setPressed, true);
+      })
+      .onFinalize((_e, success) => {
+        scheduleOnRN(setPressed, false);
+        if (success) scheduleOnRN(shared.openTask, id);
+      });
+
+    // Viewers: long-press opens the menu (Open only), no drag (F3).
+    const viewerPress = Gesture.LongPress()
+      .enabled(!canEdit)
+      .minDuration(300)
+      .onStart(() => {
+        scheduleOnRN(shared.openMenu, id);
+      });
+
+    return Gesture.Race(pan, viewerPress, tap);
+    // Shared values from shared are stable; setPressed is a state setter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canEdit, id, shared]);
+
+  // Screen-reader custom actions (§17): Open, Move to {status}, Complete, Move up / down.
+  const actions = React.useMemo(() => {
+    const list: { name: string; label: string }[] = [
+      { name: 'activate', label: BS.card.open },
+      { name: 'menu', label: BS.card.moveTo },
+    ];
+    if (canEdit) {
+      for (const g of groups) {
+        if (g.column.id !== task.columnId)
+          list.push({
+            name: `move:${g.column.id}`,
+            label: fmt(BS.card.moveToStatus, { status: g.column.name }),
+          });
+      }
+      list.push({
+        name: 'complete',
+        label: task.statusCategory === 'done' ? BS.card.reopen : BS.card.complete,
+      });
+      if (manual && !first) list.push({ name: 'up', label: BS.card.moveUp });
+      if (manual && !last) list.push({ name: 'down', label: BS.card.moveDown });
+    }
+    return list;
+  }, [canEdit, groups, task.columnId, task.statusCategory, manual, first, last]);
+
+  const onA11yAction = (e: AccessibilityActionEvent) => {
+    const name = e.nativeEvent.actionName;
+    if (name === 'activate') onAction(task, { kind: 'open' });
+    else if (name === 'menu' || name === 'longpress') onAction(task, { kind: 'menu' });
+    else if (name === 'complete') onAction(task, { kind: 'complete' });
+    else if (name === 'up') onAction(task, { kind: 'up' });
+    else if (name === 'down') onAction(task, { kind: 'down' });
+    else if (name.startsWith('move:')) onAction(task, { kind: 'move', columnId: name.slice(5) });
+  };
+
+  return (
+    <GestureDetector gesture={gesture}>
+      <Animated.View
+        testID={TestIds.board.card(id)}
+        accessible
+        role="button"
+        accessibilityLabel={info.label}
+        accessibilityHint={BS.card.hint}
+        accessibilityActions={actions}
+        onAccessibilityAction={onA11yAction}
+        onLayout={(e) => {
+          const { y, height } = e.nativeEvent.layout;
+          cardLayouts.modify((v) => {
+            'worklet';
+            v[id] = { y, h: height };
+            return v;
+          });
+        }}
+        style={{ opacity: dimmed ? 0.35 : 1 }}
+      >
+        <TaskCardBody
+          info={info}
+          largeText={largeText}
+          className={pressed ? 'bg-accent' : undefined}
+        />
+      </Animated.View>
+    </GestureDetector>
+  );
+});

@@ -1,0 +1,23 @@
+/** X1 Search strings (ux-spec §16.2). Feature-local until merged into src/i18n/en.ts. */
+export const searchStrings = {
+  placeholder: 'Tasks, projects, IDs',
+  clear: 'Clear search',
+  scopes: { all: 'All', notDone: 'Not done', done: 'Done', archived: 'Archived' },
+  scopeLabel: 'Show',
+  recent: 'Recent',
+  clearRecent: 'Clear',
+  clearRecentLabel: 'Clear recent searches',
+  projects: 'Projects',
+  tasks: 'Tasks',
+  showAll: 'Show all',
+  goTo: 'Go to {id}',
+  emptyTitle: 'Search your tasks',
+  emptyBody: 'Find tasks and projects on this phone.',
+  noResultsTitle: 'No results for "{q}"',
+  noResultsBody: 'Check the spelling or try another word.',
+  resultsCount: '{n} results',
+  resultsOne: '1 result',
+  recentQueryLabel: 'Search again for {q}',
+  recentTaskLabel: 'Open {title}',
+  projectRowLabel: 'Project {name}',
+} as const;

@@ -1,0 +1,162 @@
+import { Check } from 'lucide-react-native';
+import * as React from 'react';
+import { Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Icon } from '@/components/ui/icon';
+import { Sheet, SheetView, type SheetRef } from '@/components/ui/sheet';
+import { Text } from '@/components/ui/text';
+import { cn } from '@/lib/utils';
+
+import type { LucideIcon } from 'lucide-react-native';
+
+export type SheetAction = {
+  key: string;
+  label: string;
+  icon?: LucideIcon;
+  /** Last, red, with an icon; always followed by a confirmation (ux-spec §7). */
+  destructive?: boolean;
+  disabled?: boolean;
+  /** Muted line under the label (e.g. why it is disabled). */
+  detail?: string;
+  /** Radio-style menus (status picker): current option. */
+  checked?: boolean;
+  onPress(): void;
+  testID?: string;
+};
+
+export type SheetActionSection = { title?: string; actions: SheetAction[] };
+
+type ControlledSheetProps = {
+  open: boolean;
+  onClose(): void;
+  accessibilityLabel: string;
+  children: React.ReactNode;
+  testID?: string;
+  snapPoints?: (string | number)[];
+};
+
+/**
+ * A @gorhom bottom sheet driven by an `open` prop instead of a ref. `onClose` runs when it is
+ * dismissed by swipe, backdrop, Android back or code.
+ */
+export function ControlledSheet({
+  open,
+  onClose,
+  accessibilityLabel,
+  children,
+  testID,
+  snapPoints,
+}: ControlledSheetProps) {
+  const ref = React.useRef<SheetRef>(null);
+  React.useEffect(() => {
+    if (open) ref.current?.present();
+    else ref.current?.dismiss();
+  }, [open]);
+  return (
+    <Sheet
+      ref={ref}
+      onDismiss={onClose}
+      accessibilityLabel={accessibilityLabel}
+      {...(snapPoints ? { snapPoints, enableDynamicSizing: false } : {})}
+    >
+      <SheetView testID={testID}>{children}</SheetView>
+    </Sheet>
+  );
+}
+
+type ActionSheetProps = {
+  open: boolean;
+  onClose(): void;
+  title?: string;
+  /** Flat list of actions, or sections with headers (status picker grouped by type). */
+  actions?: SheetAction[];
+  sections?: SheetActionSection[];
+  testID?: string;
+  /** Optional text under the title (e.g. "You can view this project but not change it."). */
+  message?: string;
+};
+
+/**
+ * Menu as a bottom sheet (ux-spec §7 menus: overflow ⋯, card context menu, Move to…). Each row is
+ * a 48 dp button with icon and label; the sheet closes before the action runs.
+ */
+export function ActionSheet({
+  open,
+  onClose,
+  title,
+  actions,
+  sections,
+  testID,
+  message,
+}: ActionSheetProps) {
+  const insets = useSafeAreaInsets();
+  const groups = sections ?? [{ actions: actions ?? [] }];
+  return (
+    <ControlledSheet
+      open={open}
+      onClose={onClose}
+      accessibilityLabel={title ?? 'Menu'}
+      testID={testID}
+    >
+      <View style={{ paddingBottom: insets.bottom + 8 }} className="pt-1">
+        {title ? (
+          <Text variant="headline" role="heading" className="px-5 pb-1 pt-1">
+            {title}
+          </Text>
+        ) : null}
+        {message ? (
+          <Text variant="muted" className="px-5 pb-2">
+            {message}
+          </Text>
+        ) : null}
+        {groups.map((group, gi) => (
+          <View key={group.title ?? gi}>
+            {group.title ? (
+              <Text variant="section" role="heading" className="px-5 pb-1 pt-3">
+                {group.title}
+              </Text>
+            ) : null}
+            {group.actions.map((action) => (
+              <Pressable
+                key={action.key}
+                testID={action.testID}
+                disabled={action.disabled}
+                role={action.checked !== undefined ? 'radio' : 'button'}
+                accessibilityLabel={[action.label, action.detail].filter(Boolean).join(', ')}
+                accessibilityState={{
+                  disabled: !!action.disabled,
+                  ...(action.checked !== undefined ? { checked: action.checked } : {}),
+                }}
+                onPress={() => {
+                  onClose();
+                  // Let the sheet start closing so a follow-up dialog/sheet never stacks on it.
+                  setTimeout(action.onPress, 250);
+                }}
+                className={cn(
+                  'min-h-12 flex-row items-center gap-3 px-5 py-3 active:bg-accent',
+                  action.disabled && 'opacity-40',
+                )}
+              >
+                {action.icon ? (
+                  <Icon
+                    as={action.icon}
+                    size={20}
+                    className={action.destructive ? 'text-destructive' : 'text-foreground'}
+                  />
+                ) : null}
+                <View className="flex-1">
+                  <Text className={cn(action.destructive && 'text-destructive')}>
+                    {action.label}
+                  </Text>
+                  {action.detail ? <Text variant="muted">{action.detail}</Text> : null}
+                </View>
+                {action.checked ? <Icon as={Check} size={20} className="text-primary" /> : null}
+              </Pressable>
+            ))}
+          </View>
+        ))}
+      </View>
+    </ControlledSheet>
+  );
+}

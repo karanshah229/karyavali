@@ -1,0 +1,160 @@
+import { Plus } from 'lucide-react-native';
+import * as React from 'react';
+import { Pressable, TextInput, View } from 'react-native';
+
+import { LIMITS } from '@karyavali/shared';
+
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import { TestIds } from '@/constants/test-ids';
+import type { ProjectDoc, TaskDoc } from '@/data/types';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+import { fmt } from '@/i18n';
+import { cn } from '@/lib/utils';
+
+import { CompletionCircle, PendingChip, SectionHeader } from './task-bits';
+import { taskShortId } from '../domain/task-view';
+import { taskStrings as T } from '../strings';
+
+type Props = {
+  subtasks: TaskDoc[];
+  project: ProjectDoc | null;
+  /** False at depth 3: subtasks can go 3 levels deep. */
+  canAdd: boolean;
+  readOnly?: boolean;
+  addRequest?: number;
+  onOpen(task: TaskDoc): void;
+  onToggle(task: TaskDoc): void;
+  onAdd(title: string): void;
+};
+
+/**
+ * T3 Subtasks: circles (like tasks), title and ID, drill-in by tapping the row, "Add subtask"
+ * with Return adding the next. At depth 3 adding is replaced by "Subtasks can go 3 levels deep."
+ */
+export function SubtasksSection({
+  subtasks,
+  project,
+  canAdd,
+  readOnly,
+  addRequest,
+  onOpen,
+  onToggle,
+  onAdd,
+}: Props) {
+  const { colors } = useColorScheme();
+  const [adding, setAdding] = React.useState(false);
+  const [draft, setDraft] = React.useState('');
+  const done = subtasks.filter((t) => t.statusCategory === 'done').length;
+
+  // "Add details" bumps addRequest: open the add field (state adjusted during render).
+  const [seenRequest, setSeenRequest] = React.useState(addRequest);
+  if (addRequest !== seenRequest) {
+    setSeenRequest(addRequest);
+    if (addRequest) setAdding(true);
+  }
+
+  const submit = () => {
+    if (draft.trim()) onAdd(draft);
+    setDraft('');
+  };
+
+  // Secondary section: hidden until it has content or is being added (ux-spec change 6).
+  if (subtasks.length === 0 && !adding) return null;
+
+  return (
+    <View>
+      <SectionHeader
+        testID={TestIds.task.subtasksHeader}
+        text={fmt(T.detail.subtasksHeader, { n: done, m: subtasks.length })}
+      />
+      <View className="overflow-hidden rounded-lg bg-card">
+        {subtasks.map((sub) => {
+          const id = taskShortId(sub, project);
+          return (
+            <View key={sub.id} className="min-h-12 flex-row items-center pr-3">
+              <CompletionCircle
+                testID={TestIds.task.subtaskCircle(sub.id)}
+                category={sub.statusCategory}
+                title={sub.title}
+                disabled={readOnly}
+                onPress={() => onToggle(sub)}
+              />
+              <Pressable
+                testID={TestIds.task.subtaskRow(sub.id)}
+                onPress={() => onOpen(sub)}
+                className="min-h-12 flex-1 flex-row flex-wrap items-center gap-x-2 py-2 active:bg-accent"
+                accessibilityRole="button"
+                accessibilityLabel={fmt(T.detail.openSubtaskLabel, {
+                  title: sub.title,
+                  id: id ?? T.detail.pendingLabel,
+                })}
+              >
+                <Text
+                  className={cn('shrink', sub.statusCategory === 'done' && 'text-muted-foreground')}
+                >
+                  {sub.title}
+                </Text>
+                {id ? (
+                  <Text
+                    variant="footnote"
+                    className="text-muted-foreground"
+                    style={{ fontVariant: ['tabular-nums'] }}
+                  >
+                    {id}
+                  </Text>
+                ) : (
+                  <PendingChip />
+                )}
+              </Pressable>
+            </View>
+          );
+        })}
+        {readOnly ? null : !canAdd ? (
+          <Text
+            testID={TestIds.task.depthNote}
+            variant="footnote"
+            className="px-4 py-3 text-muted-foreground"
+          >
+            {T.detail.depthLimit}
+          </Text>
+        ) : adding ? (
+          <View className="min-h-12 flex-row items-center pr-3">
+            <View className="h-12 w-12 items-center justify-center">
+              <View className="h-6 w-6 rounded-full border-2 border-input" />
+            </View>
+            <TextInput
+              testID={TestIds.task.addSubtaskInput}
+              autoFocus
+              value={draft}
+              onChangeText={setDraft}
+              onSubmitEditing={submit}
+              onBlur={() => {
+                submit();
+                setAdding(false);
+              }}
+              submitBehavior="submit"
+              returnKeyType="next"
+              maxLength={LIMITS.taskTitle}
+              placeholder={T.detail.addSubtask}
+              placeholderTextColor={colors.mutedForeground}
+              accessibilityLabel={T.detail.addSubtask}
+              className="min-h-12 flex-1 py-2 text-foreground ios:text-body-ios android:text-body-android"
+            />
+          </View>
+        ) : (
+          <Pressable
+            testID={TestIds.task.addSubtask}
+            onPress={() => setAdding(true)}
+            className="min-h-12 flex-row items-center gap-3 px-3 active:bg-accent"
+            accessibilityRole="button"
+            accessibilityLabel={T.detail.addSubtask}
+          >
+            <Icon as={Plus} size={20} className="text-primary" />
+            <Text className="text-primary">{T.detail.addSubtask}</Text>
+          </Pressable>
+        )}
+      </View>
+    </View>
+  );
+}

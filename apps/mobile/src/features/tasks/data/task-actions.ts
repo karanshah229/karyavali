@@ -1,0 +1,237 @@
+/**
+ * Task edits used by task detail, My Tasks and Search. A thin seam over src/data (owned by
+ * mobile-board): each action calls the data-layer mutation (sync, never awaited) and records the
+ * change locally so History can show it under "Waiting to sync" until the server's audit entry
+ * arrives (ux-spec F8, E6). Recorded shapes mirror the server events (shared history.ts).
+ */
+import type { Priority } from '@karyavali/shared';
+
+import * as data from '@/data';
+import type { Pin, ProjectDoc, TaskDoc } from '@/data/types';
+import {
+  taskKey,
+  useLocalChanges,
+  type LocalChange,
+} from '@/features/history/stores/local-changes';
+
+type Change = Omit<LocalChange, 'id'>;
+
+function record(task: Pick<TaskDoc, 'projectId' | 'id'>, change: Change) {
+  useLocalChanges.getState().record(taskKey(task.projectId, task.id), change);
+}
+
+const field = (
+  name: string,
+  oldValue: unknown,
+  newValue: unknown,
+  meta: LocalChange['meta'] = null,
+): Change => ({
+  type: 'field_changed',
+  field: name,
+  old: oldValue,
+  new: newValue,
+  meta,
+});
+
+export function renameTask(task: TaskDoc, title: string) {
+  const next = title.trim();
+  if (!next || next === task.title) return;
+  data.updateTask(task.projectId, task.id, { title: next });
+  record(task, field('title', task.title, next));
+}
+
+export function setDescription(task: TaskDoc, description: string) {
+  if (description === (task.description ?? '')) return;
+  data.updateTask(task.projectId, task.id, { description });
+  record(task, field('description', task.description ?? '', description));
+}
+
+export function setPriority(task: TaskDoc, priority: Priority | null) {
+  if (priority === (task.priority ?? null)) return;
+  data.updateTask(task.projectId, task.id, { priority });
+  record(task, field('priority', task.priority ?? null, priority));
+}
+
+export function setDate(
+  task: TaskDoc,
+  kind: 'due' | 'start',
+  valueMs: number | null,
+  hasTime: boolean,
+  oldMs: number | null,
+) {
+  const oldHasTime = kind === 'due' ? task.dueHasTime === true : task.startHasTime === true;
+  if (valueMs === oldMs && hasTime === oldHasTime) return;
+  if (kind === 'due')
+    data.updateTask(task.projectId, task.id, { dueAt: valueMs, dueHasTime: hasTime });
+  else data.updateTask(task.projectId, task.id, { startAt: valueMs, startHasTime: hasTime });
+  record(
+    task,
+    field(kind === 'due' ? 'dueAt' : 'startAt', oldMs, valueMs, {
+      oldHasTime,
+      newHasTime: hasTime,
+    }),
+  );
+}
+
+export function setTags(task: TaskDoc, project: ProjectDoc | null, tagIds: string[]) {
+  const before = task.tagIds ?? [];
+  data.updateTask(task.projectId, task.id, { tagIds });
+  const name = (id: string) => project?.tags[id]?.name ?? null;
+  for (const id of tagIds)
+    if (!before.includes(id))
+      record(task, {
+        type: 'tag_added',
+        field: 'tagIds',
+        old: null,
+        new: id,
+        meta: { tagId: id, name: name(id) },
+      });
+  for (const id of before)
+    if (!tagIds.includes(id))
+      record(task, {
+        type: 'tag_removed',
+        field: 'tagIds',
+        old: id,
+        new: null,
+        meta: { tagId: id, name: name(id) },
+      });
+}
+
+function recordMove(task: TaskDoc, project: ProjectDoc, columnId: string) {
+  const oldCol = project.columns.find((c) => c.id === task.columnId);
+  const newCol = project.columns.find((c) => c.id === columnId);
+  if (!newCol || columnId === task.columnId) return;
+  record(task, {
+    type: 'status_moved',
+    field: 'columnId',
+    old: task.columnId,
+    new: columnId,
+    meta: {
+      oldName: oldCol?.name ?? null,
+      newName: newCol.name,
+      oldCategory: oldCol?.category ?? null,
+      newCategory: newCol.category,
+    },
+  });
+}
+
+export function changeStatus(project: ProjectDoc, task: TaskDoc, columnId: string) {
+  if (columnId === task.columnId) return;
+  recordMove(task, project, columnId);
+  data.setStatus(project, task, columnId);
+}
+
+/** Completion circle: first Done status, or back to the first Not started one (9.2). */
+export function toggleTaskComplete(project: ProjectDoc, task: TaskDoc) {
+  const target =
+    task.statusCategory === 'done'
+      ? project.columns.find((c) => c.category === 'open')
+      : project.columns.find((c) => c.category === 'done');
+  if (target) recordMove(task, project, target.id);
+  data.toggleComplete(project, task);
+}
+
+export function createSubtask(
+  project: ProjectDoc,
+  parent: TaskDoc,
+  title: string,
+  siblings: readonly TaskDoc[],
+) {
+  const next = title.trim();
+  if (!next) return null;
+  const id = data.createSubtask(project, parent, next, siblings);
+  record(parent, {
+    type: 'subtask_added',
+    field: null,
+    old: null,
+    new: id,
+    meta: { taskId: id, title: next, reason: 'created' },
+  });
+  return id;
+}
+
+// ---------- checklist ----------
+
+export function addChecklistItem(task: TaskDoc, text: string) {
+  const next = text.trim();
+  if (!next) return null;
+  const id = data.addChecklistItem(task, next);
+  record(task, {
+    type: 'checklist_item_added',
+    field: 'checklist',
+    old: null,
+    new: next,
+    meta: { itemId: id, text: next },
+  });
+  return id;
+}
+
+export function toggleChecklistItem(task: TaskDoc, itemId: string) {
+  const item = task.checklist?.find((i) => i.id === itemId);
+  if (!item) return;
+  data.toggleChecklistItem(task, itemId);
+  record(task, {
+    type: item.done ? 'checklist_item_unchecked' : 'checklist_item_checked',
+    field: 'checklist',
+    old: null,
+    new: item.text,
+    meta: { itemId, text: item.text },
+  });
+}
+
+export function editChecklistItem(task: TaskDoc, itemId: string, text: string) {
+  const item = task.checklist?.find((i) => i.id === itemId);
+  const next = text.trim();
+  if (!item || !next || next === item.text) return;
+  data.editChecklistItem(task, itemId, next);
+  record(task, {
+    type: 'checklist_item_edited',
+    field: 'checklist',
+    old: item.text,
+    new: next,
+    meta: { itemId, text: next },
+  });
+}
+
+export function removeChecklistItem(task: TaskDoc, itemId: string) {
+  const item = task.checklist?.find((i) => i.id === itemId);
+  if (!item) return;
+  data.removeChecklistItem(task, itemId);
+  record(task, {
+    type: 'checklist_item_removed',
+    field: 'checklist',
+    old: item.text,
+    new: null,
+    meta: { itemId, text: item.text },
+  });
+}
+
+// ---------- lifecycle ----------
+
+export function setArchived(task: TaskDoc, archived: boolean) {
+  if (archived === task.archived) return;
+  if (archived) data.archiveTask(task.projectId, task.id);
+  else data.unarchiveTask(task.projectId, task.id);
+  record(task, {
+    type: archived ? 'task_archived' : 'task_unarchived',
+    field: 'archived',
+    old: !archived,
+    new: archived,
+    meta: null,
+  });
+}
+
+/** Soft delete; the backend cascades to subtasks. */
+export function deleteTask(task: TaskDoc) {
+  data.softDeleteTask(task.projectId, task.id);
+}
+
+export function restoreTask(task: TaskDoc) {
+  data.restoreTask(task.projectId, task.id);
+  record(task, { type: 'task_restored', field: 'deletedAt', old: null, new: null, meta: null });
+}
+
+export function setPinned(task: Pick<TaskDoc, 'projectId' | 'id'>, pinned: boolean, pins: Pin[]) {
+  if (pinned) data.pinTask(task.projectId, task.id, pins);
+  else data.unpinTask(task.projectId, task.id);
+}

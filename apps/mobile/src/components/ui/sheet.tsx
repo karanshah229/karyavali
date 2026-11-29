@@ -3,8 +3,10 @@ import {
   type BottomSheetBackdropProps,
   BottomSheetModal,
   BottomSheetModalProvider,
+  BottomSheetTextInput,
   BottomSheetView,
 } from '@gorhom/bottom-sheet';
+import { cssInterop } from 'nativewind';
 import * as React from 'react';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -24,7 +26,8 @@ import { overlay } from '@/theme/tokens';
  *
  * `SheetProvider` is mounted once in the root layout.
  */
-type SheetRef = BottomSheetModal;
+// unknown data type: the default (never) makes useRef<SheetRef> unassignable to the ref prop.
+type SheetRef = BottomSheetModal<unknown>;
 type SheetProps = React.ComponentProps<typeof BottomSheetModal>;
 
 function Sheet({ children, backgroundStyle, handleIndicatorStyle, ...props }: SheetProps) {
@@ -58,7 +61,11 @@ function Sheet({ children, backgroundStyle, handleIndicatorStyle, ...props }: Sh
 }
 
 const SheetView = BottomSheetView;
+
+/** Text input inside a sheet (keeps the sheet above the keyboard); takes NativeWind classes. */
+const SheetTextInput = BottomSheetTextInput;
+cssInterop(SheetTextInput, { className: 'style' });
 const SheetProvider = BottomSheetModalProvider;
 
-export { Sheet, SheetProvider, SheetView };
+export { Sheet, SheetProvider, SheetTextInput, SheetView };
 export type { SheetProps, SheetRef };

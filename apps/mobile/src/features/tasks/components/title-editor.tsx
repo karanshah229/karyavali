@@ -1,0 +1,87 @@
+import * as React from 'react';
+import { Pressable, TextInput, View } from 'react-native';
+
+import { LIMITS, validateTaskTitle } from '@karyavali/shared';
+
+import { ErrorLine } from '@/components/error-line';
+import { Text } from '@/components/ui/text';
+import { TestIds } from '@/constants/test-ids';
+
+import { useAutosave } from '../hooks/use-autosave';
+import { taskStrings as T } from '../strings';
+
+/**
+ * Title, editable in place (ux-spec T3): tap to edit, multiline, Return ends editing. Saves after a
+ * 1 s pause and on blur. An empty title on blur restores the previous one with "A task needs a
+ * title."
+ */
+export function TitleEditor({
+  value,
+  onSave,
+  readOnly,
+}: {
+  value: string;
+  onSave(title: string): void;
+  readOnly?: boolean;
+}) {
+  const [editing, setEditing] = React.useState(false);
+  const [text, setText] = React.useState(value);
+  const [error, setError] = React.useState(false);
+  const autosave = useAutosave(value, (next) => {
+    if (validateTaskTitle(next) === null) onSave(next.trim());
+  });
+
+  const end = () => {
+    if (validateTaskTitle(text) !== null) {
+      autosave.cancel();
+      setText(value);
+      setError(true);
+    } else {
+      autosave.flush();
+    }
+    setEditing(false);
+  };
+
+  return (
+    <View className="flex-1 gap-1">
+      {editing ? (
+        <TextInput
+          testID={TestIds.task.titleInput}
+          autoFocus
+          multiline
+          value={text}
+          onChangeText={(next) => {
+            // Return ends editing: newlines are never kept in a title.
+            const clean = next.replace(/[\r\n]+/g, ' ');
+            setText(clean);
+            setError(false);
+            autosave.change(clean);
+          }}
+          submitBehavior="blurAndSubmit"
+          returnKeyType="done"
+          onBlur={end}
+          maxLength={LIMITS.taskTitle}
+          accessibilityLabel={T.detail.titleLabel}
+          className="py-2 font-semibold text-foreground ios:text-title2-ios android:text-title2-android"
+        />
+      ) : (
+        <Pressable
+          testID={TestIds.task.title}
+          disabled={readOnly}
+          onPress={() => {
+            setText(value);
+            setEditing(true);
+          }}
+          className="min-h-12 justify-center py-1"
+          accessibilityRole="button"
+          accessibilityLabel={`${T.detail.titleLabel}: ${value}`}
+        >
+          <Text variant="title2">{value}</Text>
+        </Pressable>
+      )}
+      {error ? (
+        <ErrorLine testID={TestIds.task.titleError} message={T.detail.titleRequired} />
+      ) : null}
+    </View>
+  );
+}
