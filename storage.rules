@@ -1,8 +1,17 @@
 rules_version = '2';
 
-// Attachments and avatars arrive in M2; until then nothing is readable or writable.
+// Avatars (M0): avatars/{pid}/{file}. Anyone signed in can read; only the owner writes.
+// Attachments arrive in M2; everything else stays closed.
 service firebase.storage {
   match /b/{bucket}/o {
+    match /avatars/{pid}/{file} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && request.auth.token.pid == pid
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if request.auth != null && request.auth.token.pid == pid;
+    }
     match /{allPaths=**} {
       allow read, write: if false;
     }

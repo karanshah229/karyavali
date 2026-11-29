@@ -18,8 +18,8 @@
     "coverage": "vitest run --config vitest.unit.config.mts --coverage",
     "firebase": "node scripts/firebase.mjs",
     "emulators": "npm run build && node scripts/firebase.mjs emulators:start --project demo-karyavali --config ../firebase.test.json",
-    "deploy:dev": "node scripts/firebase.mjs deploy --project dev --only firestore,database,functions",
-    "deploy:dev:dry-run": "node scripts/firebase.mjs deploy --project dev --only firestore,database,functions --dry-run"
+    "deploy:dev": "node scripts/firebase.mjs deploy --project dev --only firestore,database,storage,functions",
+    "deploy:dev:dry-run": "node scripts/firebase.mjs deploy --project dev --only firestore,database,storage,functions --dry-run"
   },
   "dependencies": {
     "firebase-admin": "^14.5.1",
