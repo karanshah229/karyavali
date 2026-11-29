@@ -1,0 +1,13 @@
+{
+  "name": "karyavali-root",
+  "private": true,
+  "description": "Karyavali: open-source collaborative Kanban for phone contacts. Root holds repo-wide tooling only; each app/package has its own package.json.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  }
+}

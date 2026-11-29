@@ -1,0 +1,14 @@
+# Open questions
+
+- Data model open points (mirror snapshot privacy, search index, offline short IDs, retention, cost, naming): see architecture/data-model.md.
+- Audit trail design: write path (Cloud Function triggers vs client batch writes, since clients can forge entries), tamper-resistance via security rules, retention, storage cost, and offline-created changes (use server timestamp on sync, keep device time too).
+- Audit trail for linked mirrors: does the history show on both the source and the mirror?
+- Milestone phasing of v1 (everything chosen so far is IN; decide order after the walkthrough).
+- Presence and share-link need Firestore/RTDB cost and security thinking (share link for non-members: read-only? expiry?).
+- Custom fields: types supported (text, number, date, select?) and whether they appear on cards.
+- Completion modes: exact list and the default (project-level vs global).
+- Linked-mirror semantics: who can edit the mirror, which fields sync, behaviour when source is deleted or the owner removes access.
+- Invite mechanism for unregistered contacts (SMS/share sheet) and what they see before joining.
+- Cost estimate (architecture/costs.md) and storage growth with unlimited retention.
+
+

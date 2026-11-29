@@ -1,0 +1,64 @@
+# Decisions log
+
+Newest last. Format: `date · ID · decision · reason`.
+
+2026-11-28 · setup · Docs live in `.ai/`; scope is governed by `features/jira-inventory.md`.
+2026-11-28 · A1 · IN · Top-level container is called **Project**.
+2026-11-28 · A3/A4 · A3 OUT, A4 IN · Single Task type; any task can have subtasks (nesting depth to settle). Tags for flavor.
+2026-11-28 · L1/G6 · L1 IN, G6 IN · Unregistered contacts can be added/assigned; they see tasks on signup. Invite nudge needed.
+2026-11-28 · K3 · OUT for v1 · Mobile only (React Native iOS+Android); use an RN port of shadcn.
+2026-11-28 · B7/F12/L3 · IN · Multi-assignee. Completion mode is a **per-task setting** (e.g. any-one-completes vs everyone-completes, combined state). A project-level or global **default** applies; exact default and mode list still to settle.
+2026-11-28 · J11/C9/C11 · IN · Cross-board: add another person's task to your project as a **linked mirror** (no clone). Status stays in sync; shows on your board. Mirror semantics (who can edit, what if source is deleted) still to design.
+2026-11-28 · C2/C10 · IN · Blocked-by shows a Blocked badge; completing warns but can be overridden.
+2026-11-28 · G2/G3/L4 · G2 IN, G3 OUT, L4 OUT · Project roles only (Owner/Member/Viewer). No per-assignee permission toggles.
+2026-11-28 · D10/E1/E2 · D10 IN, E1 IN, E2 OUT · Custom columns per project, each mapped to a category (open / in progress / done); no transition rules.
+2026-11-28 · B11/B17/B18/B19 · all IN · Start date, custom fields, attachments, checklists.
+2026-11-28 · D3/D4/D7 · all IN · Table, Calendar and Swimlanes views alongside Kanban and List.
+2026-11-28 · F4/F5/F9/F11 · all IN · Threaded replies, emoji reactions, presence, share-task link.
+2026-11-28 · note · Every optional item in batch 2 was accepted, so v1 is large. Plan: keep all as IN but phase them into milestones once the review ends (M1 core, M2 collaboration, M3 extras such as custom fields, presence, swimlanes).
+2026-11-28 · F6 · IN (upgraded) · Every task keeps a **complete audit trail**, as in Jira: each change records actor, timestamp, field, old and new value. Covers field edits, status moves, assignee and completion changes, links, checklist, attachments, comments (edit/delete included), and moves between projects. Append-only.
+2026-11-28 · F6 · Audit trail is written by **Cloud Functions triggers** (tamper-proof). Consequence: Firebase Blaze plan required, also for anyone self-hosting.
+2026-11-28 · I1/I4/I5/I7 · all IN · Push, in-app inbox, due-date reminders, daily digest.
+2026-11-28 · H1/H2/H4/H5/H6/K8/E5 · all IN · Search, filters, saved filters, sort/group, global search, pin/star, archive done.
+2026-11-28 · E6/L5/J1/J6/J7/G4 · all IN · Recurring tasks, automation rules, import/export, groups of people.
+2026-11-28 · stated · Story points: disliked by the author (leaning OUT, B12, pending confirmation).
+2026-11-28 · A2/A5/A6/A8/B1-B3/B5/B6/B8-B10 · IN · Short IDs, project archive, templates, avatar/colour/description, rich description, priority, tags, show creator, plus assumed basics (title, status, assignee, due date). A7 company/team-managed OUT.
+2026-11-28 · B13 · IN · Time tracking (estimates and logged time) is wanted. Story-point-style estimation stays OUT (B12); how time tracking differs needs a design note.
+2026-11-28 · B4/B12/B14/B15/B16 · OUT · Resolution, story points, components, versions, environment.
+2026-11-28 · B20/C5 · IN · Cover image on card, clones link. C6/C7 OUT.
+2026-11-28 · C3 · IN · Relates-to link. C4 duplicates, C8 web-URL links, C11 move task, C12 copy task left OUT (unticked); revisit if missed. Note: C9 mirrors cover cross-project sharing.
+2026-11-28 · D8/D11/D13 · IN · Board quick filters, drag-and-drop, My Tasks across projects. D5/D6/D9/D12/D14/E4 OUT.
+2026-11-28 · F2/F3 · IN · @mentions, edit/delete own comments. F7 followers and F10 internal comments OUT, so non-assignees are notified only via @mention or creator role.
+2026-11-28 · L2 · IN · WhatsApp-style contact naming.
+2026-11-28 · G9/L7/L8 · OUT (unticked) · Leave/remove/transfer ownership, number-change migration, private organising of assigned tasks. G9 flagged: without leave/remove, membership is incomplete; asked again.
+2026-11-28 · I2/I3/I6/L6/J2/J3/J4/J5/J8/J9/J10/K7/K9 · OUT · Email, mute settings, custom reminders, WhatsApp reminders, webhooks/API, integrations, dashboards, reports, bulk edit, templates, forms, widgets, undo. Revisit post-v1.
+2026-11-28 · G1/G5/K1/K2/E3 · IN (assumed) · Members, contacts directory, offline-first, dark/light theme, automation.
+2026-11-28 · G9 · IN · Leave project, remove member, transfer ownership (reversed earlier OUT).
+2026-11-28 · K4/K5/K6/H3 · OUT · Tablet layout, keyboard shortcuts, localisation, JQL.
+2026-11-28 · milestone · Feature walkthrough COMPLETE. Next: glossary confirmation, v1 milestone phasing, data model.
+2026-11-29 · #1 · Mirror status uses **category sync**: shows the source status label read-only; you place the mirror in any of your own columns; open / in progress / done category stays in sync.
+2026-11-29 · #2/#3 · C11 Move and C12 Copy now IN. Copy creates a Clones link (C5). Moves are recorded in the audit trail.
+2026-11-29 · #4 · F11 redefined: no guest link. **Share = WhatsApp** with a concise prefilled task summary (spec in features/whatsapp-share.md). Guest access G7 stays OUT, so the conflict is gone.
+2026-11-29 · #5 · Assigning someone not yet a member **auto-adds them as Member**; for an unregistered contact it is pending and activates on signup.
+2026-11-29 · #6 · Identity = internal user ID, phone number is an attribute. L7 now IN: on a contact number change, ask which tasks to move (reassign all mine vs keep history under old number).
+2026-11-29 · #7 · Notification recipients for comment/status: assignees and creator, @mentioned people, people who have commented, and the people on a mirrored task's source. No follow button (F7 stays OUT).
+2026-11-29 · #8 · B13 Time tracking = **log time spent only**; no estimate and no remaining time.
+2026-11-29 · #9 · PROPOSED, unobjected: checklist = private to-dos inside one task, no assignee; subtask = its own task with its own assignee; per-person completion = same task, several people. UX must keep these distinct.
+2026-11-29 · #10 · Assign and @mention pickers show phone contacts (registered or invitable) plus current project members, even if not in your contacts (shown by profile name).
+2026-11-29 · #11 · Audit entries use **server time only**; offline edits appear at sync time. Device edit time is not stored.
+2026-11-29 · #13 · Accepted: no undo for card moves; the audit trail shows what happened.
+2026-11-29 · #14 · Presence uses **Realtime Database for presence only**; Firestore holds tasks and projects.
+2026-11-29 · #15 · Blaze plan is an accepted requirement (Cloud Functions, SMS OTP). Document in README and add a cost estimate in architecture/. No lite mode.
+2026-11-29 · #17 · All assumed-IN basics confirmed: title, status, assignee, due date, subtasks, Kanban, List, comments, members, contacts directory, live collaboration, offline-first, dark/light theme.
+2026-11-29 · #12 · **Approved** v1 phasing M0 to M4 as in product/milestones.md. Conflict review complete; no open conflicts.
+2026-11-29 · data model · Subtask depth: model allows unlimited, UI creates and shows up to 3 levels.
+2026-11-29 · data model · Mirror: holder can only place it in their own columns and comment; title, status and fields change only in the source. Mirror comments are a separate thread on the mirror.
+2026-11-29 · data model · Source deleted or holder loses source access: mirror is frozen as a greyed snapshot, removable by the holder.
+2026-11-29 · data model · Default completion mode is "anyone completes" (project can override via defaultCompletionMode).
+2026-11-29 · data model · Draft v0.1 written in architecture/data-model.md; awaiting review.
+2026-11-29 · open 1 · Mirror privacy accepted: holder deliberately shares title, status and due date with their whole project; one-time warning shown.
+2026-11-29 · open 2 · Search is on-device only over cached tasks.
+2026-11-29 · open 3 · Offline-created tasks show a "pending" short ID until sync assigns the number.
+2026-11-29 · open 4 · Retention: audit entries and deleted tasks kept forever (you chose this over the 30-day purge I suggested); purgeDeleted function removed.
+2026-11-29 · open 6 · App name stays Karyavali. Licence: MIT.
+2026-11-29 · glossary · CONFIRMED. View (not Board), Status for columns with types Not started / In progress / Done, History for the audit trail, Linked task for the mirror, Relations for blocked-by/relates-to/clones, People, Owner/Member/Viewer, "Not on Karyavali yet" for dormant people. Other terms accepted by default. See product/glossary.md.

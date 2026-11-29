@@ -1,0 +1,54 @@
+# Glossary — Jira term → our term
+
+Status: **CONFIRMED 2026-11-29**. Terms marked ✅ were chosen by you; terms marked *(default)* are my proposals that you did not object to. Use these words in UI copy, docs, code names and commit messages.
+
+## Core terms
+
+| Jira concept | Our term | Notes |
+|---|---|---|
+| Project | **Project** ✅ | Top-level container. |
+| Issue / ticket | **Task** ✅ | One word everywhere. No issue types. |
+| Sub-task | **Subtask** *(default)* | A task with a parent. Any task can be a parent; there is no Epic. |
+| Board | **View** ✅ | Board view (Kanban), List view, Table view, Calendar view, Swimlane view. |
+| Column / workflow status | **Status** ✅ | A Kanban column. Each status has a type: Not started, In progress, Done. Any status to any status. |
+| Issue links (blocks, relates to, duplicates) | **Relations** ✅ | Blocked by, blocks, relates to, clones, cloned by. |
+| Cross-project clone (our mirror) | **Linked task** ✅ | A task from another project shown on your view. Read-only except where you place it and your comments. |
+| Activity / audit log | **History** ✅ | Tab on every task next to Comments. Complete and append-only. |
+| User | **People** ✅ | Picker title. Includes contacts and project members. |
+| Dormant user | **Not on Karyavali yet** ✅ | Neutral label; never shown as an error. |
+| Project roles | **Owner / Member / Viewer** ✅ | |
+
+## Task fields
+
+| Jira concept | Our term | Notes |
+|---|---|---|
+| Assignee | **Assignee** *(default)* | Can be several. |
+| Reporter | **Creator** *(default)* | |
+| Labels | **Tags** *(default)* | Coloured, per project. |
+| Priority | **Priority** *(default)* | Four fixed levels. |
+| Due date / start date | **Due date / Start date** *(default)* | |
+| Checklist | **Checklist** *(default)* | Private to-dos inside one task. |
+| Work log | **Time spent** *(default)* | Log time only; no estimates. |
+| Comments | **Comments** *(default)* | Threads, reactions, @mentions. |
+| Attachments | **Attachments** *(default)* | |
+
+## Other
+
+| Jira concept | Our term | Notes |
+|---|---|---|
+| Filters | **Saved filters** *(default)* | No query language. |
+| Team / Group | **Group** *(default)* | A named set of people to add at once. |
+| Notification scheme | **Notifications** *(default)* | Simple settings, push and inbox. |
+| Sharing | **Share** *(default)* | Sends a task summary over WhatsApp; not a link to the app. |
+| My work across projects | **My Tasks** *(default)* | |
+
+## Dropped (do not use these words)
+
+Sprint, Backlog, Epic, Story, Bug as a type, Story points, Estimate, Workflow, Transition, Component, Version, Release, Resolution, Watcher, Follower, Dashboard (not in v1), Board as a screen name.
+
+## Watch-outs
+
+- **Linked task** (cross-project card) and **Relations** (blocked by, relates to) are different features on purpose. Do not call either one "link" alone.
+- **Share** means WhatsApp. Do not use it for linked tasks.
+- **Status** is the column; **status type** is Not started / In progress / Done. Say "type" when you mean the second.
+- In code and data (`data-model.md`), the field names use English technical words (`mirror`, `columns`, `audit`). Only user-facing text uses this glossary. A mapping table: mirror → Linked task, columns → Statuses, audit → History, links → Relations, people → People.

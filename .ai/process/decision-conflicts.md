@@ -1,0 +1,27 @@
+# Decision conflicts and rework (review of 2026-11-28)
+
+Severity: **High** = design breaks without a fix. **Med** = gap or inconsistency. **Low** = note.
+
+**Resolved 2026-11-29:** #1 category sync · #2 Copy IN · #3 Move IN · #4 Share via WhatsApp, no guest link (see features/whatsapp-share.md) · #5 assignee auto-added as Member · #6 internal user ID, ask on number change. Medium items resolved the same day: #7 recipients = assignees, creator, @mentioned, past commenters, mirror source people · #8 log time spent only · #9 checklist/subtask/per-person roles defined (proposed, not objected) · #10 pickers = contacts + project members · #11 server time only. Low items #13-#17 resolved 2026-11-29 (no undo, Realtime Database for presence, Blaze accepted, assumed basics confirmed). #12 phasing drafted in product/milestones.md, approved 2026-11-29. All conflicts resolved.
+
+| # | Sev | Items | Problem | Proposed fix |
+|---|---|---|---|---|
+| 1 | High | D10 custom columns vs J11/C9 mirror ("status stays in sync") | A mirrored task has a status in the source project's columns, but your board has different columns. | Map by status category (open / in progress / done, E1) and show the source's real status label as read-only; user may place the mirror in any of their own columns, and category stays in sync. |
+| 2 | High | C5 clones-link IN, C12 copy task OUT | "Is cloned by" exists, but nothing can create a clone. | Either add copy (C12) or drop C5. Recommend IN for C12 and C5 both. |
+| 3 | High | C11 move task OUT, but audit trail text lists "moves between projects" | A task created in the wrong project can't be fixed; audit text mentions a feature that does not exist. | Add C11 (Move), or delete the wording. Recommend IN. |
+| 4 | High | F11 share-task link for non-members vs G7 public/guest OUT vs contacts-only | A link to a non-member is guest access by another name, and the recipient may not be a contact. | Decide: link opens a read-only view after OTP login, no membership, expires; or require membership and drop F11. |
+| 5 | High | L1 assign unregistered contacts, but access is by project membership | Assigning someone implies they can see the project. Is assignment = automatic Member role? Dormant users have no account to hold a membership. | Rule: assigning adds the person as Member (pending for dormant, activates on signup). Document it. |
+| 6 | High | L7 number-change OUT, identity is the phone number | A contact changing number orphans tasks assigned to the old number, in the audit trail and in dormant assignments. Also covers a user changing their own number. | Identity = internal user ID; phone number is an attribute. Dormant placeholders keyed by number get re-pointed on a rename. Decide whether you want the Kamdhenu prompt or silent re-point. |
+| 7 | Med | F7 followers OUT vs I1 push for "comment" and "status" | Who receives comment/status pushes? Only assignees, creator and @mentioned. A project owner or mirror source owner is never told. | Define recipients explicitly. Consider bringing back follow as an automatic rule (creator, assignee, commenter, mirror owner), with no follow button. |
+| 8 | Med | B13 time tracking IN vs B12 story points OUT (disliked estimates) | Jira time tracking is estimates plus remaining time plus work logs, close to what you disliked. | Choose: log time spent only (no estimates), or estimates with no remaining-time maths. |
+| 9 | Med | Checklist (B19), subtasks (C1), multi-assignee per-person completion (F12) | Three overlapping ways to split a task. Users won't know which to use. | Keep, but define roles: checklist = private to-dos inside one task, no assignee; subtask = own task, own assignee; per-person completion = same task, many people. Document in the UX. |
+| 10 | Med | Contacts-only people vs members you don't have saved | A project member added by someone else may not be in your contacts. | L2 naming already covers display (profile name, masked number). Confirm that @mention and assign pickers show only contacts plus current project members. |
+| 11 | Med | Audit trail via Cloud Functions vs offline-first (K1) | Offline edits sync later; the server logs sync time, not the edit time. | Store client edit time as a field on each entry next to the server timestamp. |
+| 12 | Med | Vision "Jira is too much, UI is complex" vs scope | Custom fields, automation, swimlanes, templates, time tracking, table view, threads, reactions, presence together recreate the weight you dislike. | Keep as IN but phase them (M1 core, M2 collaboration, M3 power features) and hide power features behind progressive disclosure. |
+| 13 | Low | D11 drag-and-drop IN, K9 undo OUT | Accidental moves can't be undone, only seen in history. | Accept for v1, or add a "revert this change" action from the audit trail. |
+| 14 | Low | F9 presence vs Firestore cost | Presence is chatty and costly on Firestore. | Use Realtime Database for presence only, or throttle. |
+| 15 | Low | Blaze plan required | Audit trail, push, digests, recurrence and automation all need Cloud Functions, and phone-auth SMS has its own cost. Self-hosters need billing. | Record in README as a known requirement; put cost estimate in `architecture/`. |
+| 16 | Low | G9 flipped OUT to IN | Resolved: IN. Listed so the history is clear. | None. |
+| 17 | Low | Assumed-IN items | B1, B3, B6, B10, C1, D1, D2, F1, F8, G1, G5, K1, K2 were never explicitly confirmed. | Treat as confirmed unless you object. |
+
+

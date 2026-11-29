@@ -1,0 +1,59 @@
+# dependencies
+node_modules/
+
+# Expo / React Native
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+.metro-health-check*
+apps/mobile/android/
+apps/mobile/ios/
+*.apk
+*.aab
+*.ipa
+
+# signing / secrets
+*.jks
+*.keystore
+!debug.keystore
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+.env
+.env.*
+!.env.example
+firebase-config/
+google-services.json
+GoogleService-Info.plist
+service-account*.json
+
+# build output
+lib/
+build/
+coverage/
+*.tsbuildinfo
+.tmp/
+
+# test artifacts
+apps/mobile/maestro/artifacts/
+apps/mobile/maestro/screenshots/current/
+apps/mobile/maestro/screenshots/diff/
+*.log
+firebase-debug*.log
+firestore-debug.log
+database-debug.log
+ui-debug.log
+pubsub-debug.log
+.scannerwork/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+*.swp
+
+# Claude local settings
+.claude/settings.local.json
