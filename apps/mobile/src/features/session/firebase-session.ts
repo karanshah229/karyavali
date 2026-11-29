@@ -7,6 +7,7 @@ import { useOnboardingStore } from '@/features/auth/stores/onboarding';
 import { useContactsStore } from '@/features/contacts/stores/contacts';
 import { useLocalProfile } from '@/features/profile/stores/local-profile';
 import { auth, clearLocalFirestore, db } from '@/lib/firebase';
+import { useUiStore } from '@/stores/ui';
 
 import type { SessionDeps } from './session-controller';
 
@@ -60,4 +61,6 @@ export async function signOutAndClear(): Promise<void> {
   useContactsStore.getState().reset();
   useLocalProfile.getState().reset();
   useOnboardingStore.getState().clear();
+  // The next person to sign in on this phone starts on My Tasks.
+  useUiStore.getState().reset();
 }

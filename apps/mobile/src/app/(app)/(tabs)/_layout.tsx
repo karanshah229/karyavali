@@ -12,6 +12,9 @@ import { S } from '@/i18n';
  *   <NativeTabs.Trigger name="(inbox)"> with sf="tray", md="inbox", label "Inbox" and a Badge.
  * Search stays trailing.
  */
+/** My Tasks is the home tab (ux-spec S1, A1). */
+export const unstable_settings = { initialRouteName: '(my-tasks)' };
+
 export default function TabsLayout() {
   const { colors } = useColorScheme();
   return (
