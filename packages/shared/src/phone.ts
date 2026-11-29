@@ -9,7 +9,7 @@
 export const DEFAULT_COUNTRY_CODE = '91';
 
 const E164_RE = /^\+[1-9]\d{6,14}$/;
-const SEPARATORS_RE = /[\s\-(). ‐-―/]/g;
+const SEPARATORS_RE = /[\s\-().\u00a0\u2010-\u2015/]/g;
 
 /**
  * ITU-T E.164 country calling codes that are one or two digits long. Every

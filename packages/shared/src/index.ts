@@ -4,3 +4,7 @@ export * from './completion';
 export * from './ordering';
 export * from './paths';
 export * from './task';
+export * from './validation';
+export * from './contracts';
+export * from './queries';
+export * from './history';

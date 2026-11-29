@@ -76,6 +76,20 @@ export interface Tag {
   color: string;
 }
 
+/**
+ * A Status that was deleted, kept on the project (server-written) so History
+ * can still name it and late writes into it can be redirected.
+ */
+export interface DeletedColumn {
+  name: string;
+  category: StatusCategory;
+  /** Where its tasks were moved. */
+  movedTo: string;
+}
+
+/** A tag that was deleted, kept (server-written) so History can still name it. */
+export type DeletedTag = Tag;
+
 export interface Project<TS = TimestampLike> {
   name: string;
   description?: string | null;
@@ -95,6 +109,16 @@ export interface Project<TS = TimestampLike> {
   archived: boolean;
   /** True for the Personal project created at sign-up (id personal_<pid>, key ME). */
   personal?: boolean;
+  /**
+   * Status deletion instructions written by the owner together with the new
+   * `columns`: removed column id -> column id its tasks move to. Applied and
+   * cleared by the onProjectWrite Function (see contracts.ts `deleteColumn`).
+   */
+  columnMoves?: Record<string, string> | null;
+  /** Server-written: deleted Statuses (for History names and late writes). */
+  deletedColumns?: Record<string, DeletedColumn>;
+  /** Server-written: deleted tags (for History names). */
+  deletedTags?: Record<string, DeletedTag>;
   createdAt: TS;
   updatedAt: TS;
   lastModifiedBy: PersonId;
@@ -192,7 +216,15 @@ export interface Task<TS = TimestampLike> {
   coverAttachmentId?: string | null;
   recurrence?: Recurrence<TS> | null;
   archived: boolean;
+  /** Soft delete. Always present (null when live) so `deletedAt == null` queries match. */
   deletedAt?: TS | null;
+  /**
+   * Server-written: id of the ancestor whose deletion also deleted this task,
+   * so restoring that ancestor restores exactly these descendants.
+   */
+  deletedWith?: TaskId | null;
+  /** Server-written integrity note, e.g. a rejected parent change that would form a cycle. */
+  serverNote?: { code: 'parent_cycle'; at: TS } | null;
   createdAt: TS;
   updatedAt: TS;
   lastModifiedBy: PersonId;
@@ -222,8 +254,19 @@ export const AUDIT_EVENT_TYPES = [
   'task_created',
   'task_deleted',
   'task_restored',
+  'task_archived',
+  'task_unarchived',
   'field_changed',
   'status_moved',
+  'tag_added',
+  'tag_removed',
+  'checklist_item_added',
+  'checklist_item_checked',
+  'checklist_item_unchecked',
+  'checklist_item_edited',
+  'checklist_item_removed',
+  'subtask_added',
+  'subtask_removed',
   'assignee_added',
   'assignee_removed',
   'completed_by',
@@ -240,22 +283,22 @@ export const AUDIT_EVENT_TYPES = [
 ] as const;
 export type AuditEventType = (typeof AUDIT_EVENT_TYPES)[number];
 
-/** Task fields recorded as `field_changed`. Other fields have their own event or are not audited. */
+/**
+ * Task fields recorded as `field_changed`. Other fields have their own event
+ * (tags, checklist, archive, status, assignees, completion) or are not audited.
+ * `dueAt`/`startAt` events also cover `dueHasTime`/`startHasTime`
+ * (meta `{ oldHasTime, newHasTime }`).
+ */
 export const AUDITED_TASK_FIELDS = [
   'title',
   'description',
   'priority',
-  'tagIds',
   'startAt',
-  'startHasTime',
   'dueAt',
-  'dueHasTime',
   'parentId',
-  'checklist',
   'fields',
   'coverAttachmentId',
   'recurrence',
-  'archived',
   'completion.mode',
 ] as const;
 export type AuditedTaskField = (typeof AUDITED_TASK_FIELDS)[number];
@@ -270,6 +313,19 @@ export interface AuditEvent<TS = TimestampLike> {
   old: unknown;
   new: unknown;
   meta: Record<string, unknown> | null;
+}
+
+export const PIN_KINDS = ['project', 'task'] as const;
+export type PinKind = (typeof PIN_KINDS)[number];
+
+/** people/{personId}/pins/{pinId}: a pinned project or task, private to its owner. */
+export interface PinDoc {
+  kind: PinKind;
+  projectId: ProjectId;
+  /** Set for task pins, null for project pins. */
+  taskId: TaskId | null;
+  /** Fractional order key (user's drag order). */
+  order: string;
 }
 
 /** people/{personId}/contacts/{contactId}: a manually added contact, private to its owner. */

@@ -13,6 +13,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -22,7 +23,19 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
-import { defaultColumns } from '@karyavali/shared';
+import {
+  addChecklistItem,
+  buildNewProject,
+  buildNewTask,
+  buildPin,
+  defaultColumns,
+  editTask,
+  moveTask,
+  pinId,
+  restoreTask,
+  setTaskArchived,
+  softDeleteTask,
+} from '@karyavali/shared';
 
 const PROJECT_ID = 'demo-karyavali';
 let env: RulesTestEnvironment;
@@ -174,7 +187,7 @@ describe('people', () => {
   });
 
   it('user-owned subcollections are owner-only', async () => {
-    for (const sub of ['devices', 'inbox', 'prefs', 'savedFilters', 'pins', 'groups']) {
+    for (const sub of ['devices', 'inbox', 'prefs', 'savedFilters', 'groups']) {
       await assertSucceeds(setDoc(doc(as('alice'), `people/alice/${sub}/x`), { a: 1 }));
       await assertSucceeds(getDoc(doc(as('alice'), `people/alice/${sub}/x`)));
       await assertFails(getDoc(doc(as('bob'), `people/alice/${sub}/x`)));
@@ -617,5 +630,315 @@ describe('audit (History)', () => {
       updateDoc(doc(as('alice'), 'projects/P/tasks/T1/audit/e1'), { actorId: 'bob' }),
     );
     await assertFails(deleteDoc(doc(as('alice'), 'projects/P/tasks/T1/audit/e1')));
+  });
+});
+
+// ---------------------------------------------------------------- M1
+
+describe('M1 projects', () => {
+  function create(db: Firestore, id: string, data: Record<string, unknown>, role = 'owner') {
+    const b = writeBatch(db);
+    b.set(doc(db, `projects/${id}`), data);
+    b.set(doc(db, `projects/${id}/members/mallory`), {
+      role,
+      state: 'active',
+      addedBy: 'mallory',
+      addedAt: serverTimestamp(),
+      via: 'creator',
+    });
+    return b.commit();
+  }
+  const built = (o: Record<string, unknown> = {}) => {
+    const { project: p } = buildNewProject(
+      { name: 'Trip', key: 'TRIP', ownerId: 'mallory' },
+      serverTimestamp(),
+    );
+    return { ...p, ...o };
+  };
+
+  it('the shared builder output is accepted in one batch with the owner member doc', async () => {
+    const db = as('mallory');
+    const { project: p, ownerMember } = buildNewProject(
+      { name: 'Trip', key: 'TRIP', ownerId: 'mallory' },
+      serverTimestamp(),
+    );
+    const b = writeBatch(db);
+    b.set(doc(db, 'projects/M1'), p);
+    b.set(doc(db, 'projects/M1/members/mallory'), ownerMember);
+    await assertSucceeds(b.commit());
+  });
+
+  it('create rejects a non-owner member doc, bad keys, server fields and extra fields', async () => {
+    await assertFails(create(as('mallory'), 'M2', built(), 'member'));
+    await assertFails(create(as('mallory'), 'M3', built({ key: 'TOOLONG' })));
+    await assertFails(create(as('mallory'), 'M4', built({ key: 'T' })));
+    await assertFails(create(as('mallory'), 'M5', built({ columnMoves: { a: 'b' } })));
+    await assertFails(create(as('mallory'), 'M6', built({ deletedColumns: {} })));
+    await assertFails(create(as('mallory'), 'M7', built({ hacker: true })));
+  });
+
+  it('owner edits statuses, tags, archive and columnMoves; never server records', async () => {
+    const p = (db: Firestore) => doc(db, 'projects/P');
+    const cols = defaultColumns().filter((c) => c.id !== 'doing');
+    await assertSucceeds(
+      updateDoc(p(as('alice')), {
+        columns: cols,
+        columnMoves: { doing: 'todo' },
+        lastModifiedBy: 'alice',
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(p(as('alice')), {
+        'tags.t1': { name: 'Red', color: 'red' },
+        lastModifiedBy: 'alice',
+      }),
+    );
+    await assertSucceeds(updateDoc(p(as('alice')), { archived: true, lastModifiedBy: 'alice' }));
+    await assertFails(
+      updateDoc(p(as('alice')), { 'deletedColumns.x': { name: 'X' }, lastModifiedBy: 'alice' }),
+    );
+    await assertFails(updateDoc(p(as('alice')), { deletedTags: {}, lastModifiedBy: 'alice' }));
+    await assertFails(updateDoc(p(as('alice')), { columns: [], lastModifiedBy: 'alice' }));
+    await assertFails(updateDoc(p(as('alice')), { columnMoves: 'x', lastModifiedBy: 'alice' }));
+    await assertFails(updateDoc(p(as('bob')), { columns: cols, lastModifiedBy: 'bob' }));
+    await assertFails(
+      updateDoc(p(as('bob')), { 'tags.t2': { name: 'X', color: 'x' }, lastModifiedBy: 'bob' }),
+    );
+    await assertFails(updateDoc(p(as('bob')), { archived: true, lastModifiedBy: 'bob' }));
+  });
+});
+
+describe('M1 tasks', () => {
+  const built = (o: Record<string, unknown> = {}) => ({
+    ...buildNewTask(
+      {
+        project: { columns: defaultColumns() },
+        title: 'Plan',
+        columnId: 'todo',
+        order: 'a5',
+        creatorId: 'bob',
+      },
+      serverTimestamp(),
+    ),
+    ...o,
+  });
+  const T = (db: Firestore, id = 'T1') => doc(db, `projects/P/tasks/${id}`);
+
+  it('the shared builder output is accepted; subtasks need a parent in the project', async () => {
+    await assertSucceeds(setDoc(T(as('bob'), 'B1'), built()));
+    await assertSucceeds(
+      setDoc(T(as('bob'), 'S1'), built({ parentId: 'T1', ancestorIds: ['T1'] })),
+    );
+    await assertFails(
+      setDoc(T(as('bob'), 'S2'), built({ parentId: 'nope', ancestorIds: ['nope'] })),
+    );
+    await assertFails(setDoc(T(as('bob'), 'S3'), built({ parentId: 'S3' })));
+    await assertFails(setDoc(T(as('bob'), 'S4'), built({ parentId: 5 })));
+  });
+
+  it('create rejects server-only and unknown fields', async () => {
+    await assertFails(setDoc(T(as('bob'), 'X1'), built({ deletedWith: 'T1' })));
+    await assertFails(setDoc(T(as('bob'), 'X2'), built({ serverNote: null })));
+    await assertFails(setDoc(T(as('bob'), 'X3'), built({ openBlockerCount: 0 })));
+    await assertFails(setDoc(T(as('bob'), 'X4'), built({ hacker: 1 })));
+    await assertFails(setDoc(T(as('bob'), 'X5'), built({ title: 'x'.repeat(501) })));
+    await assertFails(
+      setDoc(T(as('bob'), 'X6'), built({ checklist: Array.from({ length: 201 }, () => ({})) })),
+    );
+  });
+
+  it('no task writes in an archived project', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore(), 'projects/P'), { archived: true });
+    });
+    await assertFails(setDoc(T(as('bob'), 'A1'), built()));
+    await assertFails(updateDoc(T(as('bob')), { title: 'x', lastModifiedBy: 'bob' }));
+    await assertSucceeds(getDoc(T(as('bob'))));
+  });
+
+  it('board, archived, deleted and subtask queries are allowed for members', async () => {
+    const tasks = (db: Firestore) => collection(db, 'projects/P/tasks');
+    await assertSucceeds(
+      getDocs(
+        query(
+          tasks(as('vera')),
+          where('archived', '==', false),
+          where('deletedAt', '==', null),
+          orderBy('columnId'),
+          orderBy('order'),
+        ),
+      ),
+    );
+    await assertSucceeds(
+      getDocs(query(tasks(as('bob')), where('archived', '==', true), orderBy('updatedAt', 'desc'))),
+    );
+    await assertSucceeds(
+      getDocs(
+        query(tasks(as('bob')), where('deletedAt', '!=', null), orderBy('deletedAt', 'desc')),
+      ),
+    );
+    await assertSucceeds(getDocs(query(tasks(as('bob')), where('parentId', '==', 'T1'))));
+    await assertFails(getDocs(query(tasks(as('mallory')), where('archived', '==', false))));
+  });
+
+  it('My Tasks queries with the M1 filters are allowed', async () => {
+    await assertSucceeds(
+      getDocs(
+        query(
+          collectionGroup(as('carol'), 'tasks'),
+          where('responsibleIds', 'array-contains', 'carol'),
+          where('archived', '==', false),
+          where('deletedAt', '==', null),
+          where('statusCategory', 'in', ['open', 'in_progress']),
+        ),
+      ),
+    );
+    await assertSucceeds(
+      getDocs(
+        query(
+          collectionGroup(as('bob'), 'tasks'),
+          where('responsibleIds', 'array-contains', 'bob'),
+          where('archived', '==', false),
+          where('deletedAt', '==', null),
+          where('statusCategory', '==', 'done'),
+          orderBy('updatedAt', 'desc'),
+        ),
+      ),
+    );
+  });
+
+  it('soft delete uses server time; deleted tasks are frozen; only the owner restores', async () => {
+    await assertFails(updateDoc(T(as('bob')), { deletedAt: new Date(), lastModifiedBy: 'bob' }));
+    await assertSucceeds(
+      updateDoc(T(as('bob')), { deletedAt: serverTimestamp(), lastModifiedBy: 'bob' }),
+    );
+    await assertFails(updateDoc(T(as('bob')), { title: 'x', lastModifiedBy: 'bob' }));
+    await assertFails(updateDoc(T(as('bob')), { deletedAt: null, lastModifiedBy: 'bob' }));
+    await assertFails(
+      updateDoc(T(as('alice')), { deletedAt: null, title: 'x', lastModifiedBy: 'alice' }),
+    );
+    await assertFails(
+      updateDoc(T(as('alice')), { deletedAt: null, deletedWith: 'x', lastModifiedBy: 'alice' }),
+    );
+    await assertFails(updateDoc(T(as('alice')), { deletedAt: null, lastModifiedBy: 'bob' }));
+    await assertSucceeds(
+      updateDoc(T(as('alice')), { deletedAt: null, deletedWith: null, lastModifiedBy: 'alice' }),
+    );
+  });
+
+  it('archived tasks are read-only until unarchived, but can be deleted', async () => {
+    await assertSucceeds(updateDoc(T(as('bob')), { archived: true, lastModifiedBy: 'bob' }));
+    await assertFails(updateDoc(T(as('bob')), { title: 'x', lastModifiedBy: 'bob' }));
+    await assertFails(
+      updateDoc(doc(as('bob'), 'projects/P/tasks/T1'), {
+        'completion.doneBy.bob': serverTimestamp(),
+        lastModifiedBy: 'bob',
+      }),
+    );
+    await assertSucceeds(updateDoc(T(as('bob')), { archived: false, lastModifiedBy: 'bob' }));
+    await assertSucceeds(updateDoc(T(as('bob')), { archived: true, lastModifiedBy: 'bob' }));
+    await assertSucceeds(
+      updateDoc(T(as('bob')), { deletedAt: serverTimestamp(), lastModifiedBy: 'bob' }),
+    );
+  });
+
+  it('server-only fields stay locked; reparenting needs an existing parent', async () => {
+    await assertFails(updateDoc(T(as('bob')), { deletedWith: 'x', lastModifiedBy: 'bob' }));
+    await assertFails(updateDoc(T(as('bob')), { serverNote: null, lastModifiedBy: 'bob' }));
+    await assertFails(updateDoc(T(as('bob')), { openBlockerCount: 3, lastModifiedBy: 'bob' }));
+    await assertSucceeds(setDoc(T(as('bob'), 'B2'), built()));
+    await assertSucceeds(
+      updateDoc(T(as('bob')), { parentId: 'B2', ancestorIds: ['B2'], lastModifiedBy: 'bob' }),
+    );
+    await assertFails(updateDoc(T(as('bob')), { parentId: 'ghost', lastModifiedBy: 'bob' }));
+    await assertFails(updateDoc(T(as('bob')), { parentId: 'T1', lastModifiedBy: 'bob' }));
+    await assertSucceeds(
+      updateDoc(T(as('bob')), { parentId: null, ancestorIds: [], lastModifiedBy: 'bob' }),
+    );
+  });
+
+  it('contract payloads for checklist, move and edits are accepted', async () => {
+    const t = {
+      statusCategory: 'open' as const,
+      completion: { mode: 'any' as const, doneBy: {} },
+      assigneeIds: ['bob'],
+    };
+    const ts = serverTimestamp();
+    await assertSucceeds(
+      updateDoc(
+        T(as('bob')),
+        addChecklistItem({}, { id: 'i1', text: 'Milk' }, 'bob', undefined, ts),
+      ),
+    );
+    await assertSucceeds(
+      updateDoc(
+        T(as('bob')),
+        moveTask(
+          {
+            project: { columns: defaultColumns() },
+            task: t,
+            columnId: 'done',
+            order: 'b0',
+            actorId: 'bob',
+          },
+          ts,
+        ),
+      ),
+    );
+    await assertSucceeds(
+      updateDoc(
+        T(as('alice')),
+        editTask('alice', { title: 'New', priority: 'high', dueAt: null }, ts),
+      ),
+    );
+    await assertSucceeds(updateDoc(T(as('alice')), setTaskArchived('alice', true, ts)));
+    await assertSucceeds(updateDoc(T(as('alice')), setTaskArchived('alice', false, ts)));
+    await assertSucceeds(updateDoc(T(as('alice')), softDeleteTask('alice', ts)));
+    await assertSucceeds(updateDoc(T(as('alice')), restoreTask('alice', ts)));
+  });
+
+  it('assignees cannot touch deleted tasks', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore(), 'projects/Q/tasks/T2'), { deletedAt: new Date() });
+    });
+    await assertFails(
+      updateDoc(doc(as('carol'), 'projects/Q/tasks/T2'), {
+        columnId: 'doing',
+        statusCategory: 'in_progress',
+        lastModifiedBy: 'carol',
+      }),
+    );
+  });
+});
+
+describe('M1 pins', () => {
+  const pin = (db: Firestore, id: string) => doc(db, `people/alice/pins/${id}`);
+  it('owner writes valid project and task pins', async () => {
+    await assertSucceeds(
+      setDoc(
+        pin(as('alice'), pinId('project', 'P')),
+        buildPin({ kind: 'project', projectId: 'P', order: 'a0' }),
+      ),
+    );
+    await assertSucceeds(
+      setDoc(
+        pin(as('alice'), pinId('task', 'P', 'T1')),
+        buildPin({ kind: 'task', projectId: 'P', taskId: 'T1', order: 'a1' }),
+      ),
+    );
+    await assertSucceeds(updateDoc(pin(as('alice'), 'p_P'), { order: 'a2' }));
+    await assertSucceeds(getDocs(collection(as('alice'), 'people/alice/pins')));
+    await assertSucceeds(deleteDoc(pin(as('alice'), 'p_P')));
+  });
+  it('rejects invalid pins and other people', async () => {
+    const ok = { kind: 'project', projectId: 'P', taskId: null, order: 'a0' };
+    await assertFails(setDoc(pin(as('alice'), 'x1'), { ...ok, kind: 'tag' }));
+    await assertFails(setDoc(pin(as('alice'), 'x2'), { ...ok, kind: 'task' }));
+    await assertFails(setDoc(pin(as('alice'), 'x3'), { ...ok, taskId: 'T1' }));
+    await assertFails(setDoc(pin(as('alice'), 'x4'), { ...ok, extra: 1 }));
+    await assertFails(setDoc(pin(as('alice'), 'x5'), { kind: 'project', projectId: 'P' }));
+    await assertFails(setDoc(pin(as('alice'), 'x6'), { ...ok, order: '' }));
+    await assertFails(setDoc(pin(as('bob'), 'x7'), ok));
+    await assertFails(getDocs(collection(as('bob'), 'people/alice/pins')));
   });
 });

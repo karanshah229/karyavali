@@ -32,7 +32,7 @@ function integerPart(key: string): string {
 
 function assertKey(key: string): void {
   if (typeof key !== 'string' || key.length === 0)
-    throw new Error(`Invalid order key: ${String(key)}`);
+    throw new Error(`Invalid order key: ${JSON.stringify(key)}`);
   for (const ch of key)
     if (!ORDER_DIGITS.includes(ch)) throw new Error(`Invalid order key: ${key}`);
   if (key === SMALLEST_INTEGER) throw new Error(`Invalid order key: ${key}`);

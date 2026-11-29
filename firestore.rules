@@ -86,9 +86,22 @@ service cloud.firestore {
         allow read, delete: if isOwner();
         allow create, update: if isOwner() && validContact();
       }
+      // Pinned projects and tasks (J1, T1): owner only, validated.
+      match /pins/{pinId} {
+        function validPin() {
+          return data().keys().hasOnly(['kind', 'projectId', 'taskId', 'order'])
+            && data().keys().hasAll(['kind', 'projectId', 'order'])
+            && isStringOfSize(data().projectId, 1, 200)
+            && isStringOfSize(data().order, 1, 100)
+            && ((data().kind == 'project' && data().get('taskId', null) == null)
+              || (data().kind == 'task' && isStringOfSize(data().get('taskId', null), 1, 200)));
+        }
+        allow read, delete: if isOwner();
+        allow create, update: if isOwner() && validPin();
+      }
       // Other user-owned data: owner only.
       match /{sub}/{docId} {
-        allow read, write: if isOwner() && sub in ['devices', 'inbox', 'prefs', 'savedFilters', 'pins', 'groups'];
+        allow read, write: if isOwner() && sub in ['devices', 'inbox', 'prefs', 'savedFilters', 'groups'];
       }
     }
 
@@ -105,19 +118,28 @@ service cloud.firestore {
 
     // ---------- projects ----------
     match /projects/{projectId} {
+      // Key: 2–5 chars, A–Z/0–9, starts with a letter (A18). Statuses: 1–30;
+      // "at least one Not started and one Done" and status ids are checked by
+      // the shared validators (rules cannot iterate lists).
       function validProjectFields() {
-        return isStringOfSize(data().name, 1, 100)
-          && data().key is string && data().key.matches('^[A-Z][A-Z0-9]{1,9}$')
+        return data().keys().hasOnly(['name', 'description', 'color', 'avatar', 'key', 'nextNumber',
+            'ownerId', 'memberIds', 'columns', 'tags', 'defaultCompletionMode', 'fieldDefs',
+            'archived', 'personal', 'columnMoves', 'deletedColumns', 'deletedTags',
+            'createdAt', 'updatedAt', 'lastModifiedBy'])
+          && isStringOfSize(data().name, 1, 100)
+          && data().key is string && data().key.matches('^[A-Z][A-Z0-9]{1,4}$')
           && data().columns is list && data().columns.size() >= 1 && data().columns.size() <= 30
-          && data().tags is map
+          && data().tags is map && data().tags.size() <= 100
           && data().defaultCompletionMode in ['any', 'all']
           && data().archived is bool
-          && optionalStringOfSize(data(), 'description', 2000);
+          && optionalStringOfSize(data(), 'description', 2000)
+          && (!('columnMoves' in data()) || data().columnMoves == null || data().columnMoves is map);
       }
 
       allow read: if hasPid() && pid() in resource.data.memberIds;
 
-      // Created together with the creator's owner member doc in one batch.
+      // Created together with the creator's owner member doc in one batch
+      // (getAfter sees the member doc written in the same batch).
       // personal_* ids are reserved for the Personal project made by a Function.
       allow create: if hasPid()
         && !projectId.matches('^personal_.*')
@@ -125,18 +147,21 @@ service cloud.firestore {
         && data().ownerId == pid()
         && data().memberIds == [pid()]
         && data().nextNumber == 1
-        && !('personal' in data())
+        && !data().keys().hasAny(['personal', 'columnMoves', 'deletedColumns', 'deletedTags'])
         && stampedByMe()
-        && existsAfter(memberPath(projectId, pid()));
+        && existsAfter(memberPath(projectId, pid()))
+        && getAfter(memberPath(projectId, pid())).data.role == 'owner';
 
-      // Settings: owner only. Membership and the number counter are server-managed.
+      // Settings (name, key, colour, avatar, Statuses, tags, completion mode,
+      // archived, columnMoves): owner only. Membership, the number counter and
+      // the deleted-Status/tag records are server-managed.
       allow update: if hasRole(projectId, ['owner'])
         && stampedByMe()
         && validProjectFields()
-        && !changedKeys().hasAny(['ownerId', 'memberIds', 'nextNumber', 'createdAt', 'personal']);
+        && !changedKeys().hasAny(['ownerId', 'memberIds', 'nextNumber', 'createdAt', 'personal',
+            'deletedColumns', 'deletedTags']);
 
       allow delete: if false;
-
       // ---------- members ----------
       match /members/{memberId} {
         function validMember() {
@@ -185,6 +210,19 @@ service cloud.firestore {
 
       // ---------- tasks ----------
       match /tasks/{taskId} {
+        // Fields a client may write. Server-only: number, deletedWith,
+        // serverNote, blocker/time/mirror denormalisations.
+        function clientTaskKeys() {
+          return ['kind', 'title', 'description', 'columnId', 'statusCategory', 'order', 'priority',
+            'tagIds', 'assigneeIds', 'responsibleIds', 'completion', 'creatorId', 'startAt',
+            'startHasTime', 'dueAt', 'dueHasTime', 'parentId', 'ancestorIds', 'checklist', 'fields',
+            'coverAttachmentId', 'recurrence', 'archived', 'deletedAt', 'createdAt', 'updatedAt',
+            'lastModifiedBy'];
+        }
+        // columnId must name one of the project's Statuses and statusCategory
+        // must match it: rules cannot search the columns list, so onTaskWrite
+        // enforces both (redirects / corrects) and History uses the project's
+        // names and types.
         function validTask() {
           return data().kind in ['task', 'mirror']
             && isStringOfSize(data().title, 1, 500)
@@ -201,16 +239,38 @@ service cloud.firestore {
             && data().archived is bool
             && data().get('priority', null) in [null, 'low', 'medium', 'high', 'urgent']
             && data().get('dueHasTime', false) is bool
-            && data().get('startHasTime', false) is bool;
+            && data().get('startHasTime', false) is bool
+            && data().get('checklist', []) is list && data().get('checklist', []).size() <= 200
+            && data().get('ancestorIds', []) is list && data().get('ancestorIds', []).size() <= 50;
+        }
+        // A parent must be another task of this project.
+        function validParent() {
+          let p = data().get('parentId', null);
+          return p == null
+            || (p is string && p != taskId && exists(taskPath(projectId, p)));
+        }
+        function parentChanged() {
+          return data().get('parentId', null) != resource.data.get('parentId', null);
+        }
+        function projectActive() {
+          return get(projectPath(projectId)).data.get('archived', false) == false;
+        }
+        function wasDeleted() {
+          return resource.data.get('deletedAt', null) != null;
+        }
+        function isDeleted() {
+          return data().get('deletedAt', null) != null;
         }
 
         allow read: if canReadTaskDoc(projectId, resource.data);
 
         allow create: if canEdit(projectId)
+          && projectActive()
           && stampedByMe()
+          && data().keys().hasOnly(clientTaskKeys())
           && validTask()
+          && validParent()
           && data().creatorId == pid()
-          && !('number' in data())
           && data().get('deletedAt', null) == null;
 
         // Task-only access for assignees / responsible people who are not
@@ -222,6 +282,9 @@ service cloud.firestore {
         }
         function assigneeUpdate() {
           return isTaskPerson()
+            && !wasDeleted()
+            && resource.data.get('archived', false) == false
+            && projectActive()
             && stampedByMe()
             && validTask()
             && changedKeys().hasOnly(['columnId', 'statusCategory', 'order', 'completion', 'checklist', 'lastModifiedBy', 'updatedAt'])
@@ -232,15 +295,37 @@ service cloud.firestore {
             && data().get('checklist', []).size() == resource.data.get('checklist', []).size();
         }
 
-        // Soft delete is an update that sets deletedAt (editors only).
-        allow update: if (canEdit(projectId)
+        // Editors (owner, member) on a live, unarchived task. Soft delete sets
+        // deletedAt to server time. Archived tasks are read-only until
+        // unarchived (A10), except that they can still be deleted.
+        function editorUpdate() {
+          return canEdit(projectId)
+            && projectActive()
             && stampedByMe()
+            && !wasDeleted()
             && validTask()
-            && !changedKeys().hasAny(['number', 'creatorId', 'createdAt', 'kind']))
-          || assigneeUpdate();
+            && changedKeys().hasOnly(clientTaskKeys())
+            && !changedKeys().hasAny(['creatorId', 'createdAt', 'kind'])
+            && (!isDeleted() || data().deletedAt == request.time)
+            && (resource.data.get('archived', false) == false
+              || data().archived == false
+              || changedKeys().hasOnly(['deletedAt', 'lastModifiedBy', 'updatedAt']))
+            && (!parentChanged() || validParent());
+        }
+        // Restore from Deleted tasks: owner only (J10), nothing else changes.
+        function ownerRestore() {
+          return hasRole(projectId, ['owner'])
+            && stampedByMe()
+            && wasDeleted()
+            && !isDeleted()
+            && changedKeys().hasOnly(['deletedAt', 'deletedWith', 'lastModifiedBy', 'updatedAt'])
+            && data().get('deletedWith', null) == null;
+        }
 
+        allow update: if editorUpdate() || ownerRestore() || assigneeUpdate();
+
+        // Hard delete never: History needs the deleter (soft delete only).
         allow delete: if false;
-
         function canReadParentTask() {
           return canReadTaskDoc(projectId, get(taskPath(projectId, taskId)).data);
         }

@@ -65,9 +65,11 @@ describe('diffTask', () => {
       meta: {
         title: 'Buy milk',
         columnId: 'todo',
+        columnName: null,
         statusCategory: 'open',
         assigneeIds: ['alice'],
         kind: 'task',
+        parentId: null,
       },
     });
   });
@@ -196,16 +198,15 @@ describe('diffTask', () => {
         completion: { mode: 'all', doneBy: {} },
       }),
     );
-    expect(d.map((x) => [x.field, x.old, x.new])).toEqual([
-      ['title', 'Buy milk', 'Buy oat milk'],
-      ['priority', null, 'high'],
-      ['tagIds', [], ['x']],
-      ['dueAt', null, t2],
-      ['dueHasTime', null, true],
-      ['checklist', null, [{ id: 'c', text: 'a', done: false }]],
-      ['completion.mode', 'any', 'all'],
+    expect(d.map((x) => [x.type, x.field, x.old, x.new])).toEqual([
+      ['tag_added', 'tagIds', null, 'x'],
+      ['checklist_item_added', 'checklist', null, 'a'],
+      ['field_changed', 'title', 'Buy milk', 'Buy oat milk'],
+      ['field_changed', 'priority', null, 'high'],
+      ['field_changed', 'dueAt', null, t2],
+      ['field_changed', 'completion.mode', 'any', 'all'],
     ]);
-    expect(types(d).every((t) => t === 'field_changed')).toBe(true);
+    expect(d[4]!.meta).toEqual({ oldHasTime: false, newHasTime: true });
   });
 
   it('compares timestamps by value and ignores undefined vs null', () => {

@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest';
+import { PARAM, TASK_QUERIES } from '../src/index';
+
+describe('TASK_QUERIES', () => {
+  it('board filters live tasks and orders by column then order', () => {
+    expect(TASK_QUERIES.board.where).toEqual([
+      ['archived', '==', false],
+      ['deletedAt', '==', null],
+    ]);
+    expect(TASK_QUERIES.board.orderBy).toEqual([
+      ['columnId', 'asc'],
+      ['order', 'asc'],
+    ]);
+  });
+  it('My Tasks queries are collection-group queries on my responsibleIds', () => {
+    for (const q of [TASK_QUERIES.myTasksOpen, TASK_QUERIES.myTasksDone]) {
+      expect(q.scope).toBe('collectionGroup');
+      expect(q.where[0]).toEqual(['responsibleIds', 'array-contains', PARAM]);
+    }
+  });
+  it('every query has a scope', () => {
+    for (const q of Object.values(TASK_QUERIES))
+      expect(['collection', 'collectionGroup']).toContain(q.scope);
+  });
+});

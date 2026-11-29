@@ -190,6 +190,16 @@ Assigning someone not in `memberIds` does **not** make them a member. They get t
 - `recordShare` callable writes the `shared_whatsapp` History event.
 - Known limit: the assignee checklist rule only checks list length; an assignee could change item text (rules cannot compare items).
 
+## M1 additions (backend-m1, 2026-11-30)
+
+- Write contracts, validators, query shapes and History types live in `packages/shared/src/{contracts,validation,queries,history}.ts` — the source of truth for client writes.
+- Project fields: `columnMoves` (client, with a status deletion), `deletedColumns {id: {name, category, movedTo}}` and `deletedTags` (server-only).
+- Task fields: `deletedWith`, `serverNote`; `deletedAt`, `parentId`, `ancestorIds` always present.
+- `onProjectWrite` function: moves tasks out of deleted statuses (History credited to the owner, reason `status_deleted`), rewrites statusCategory when a status changes type, strips deleted tags.
+- `onTaskWrite` maintains ancestorIds (reverts cycles with `serverNote`), cascades soft delete/restore to subtrees, corrects statusCategory.
+- Board query includes subtasks; cards show `parentId == null`. Queries: board, archived, deleted, subtasks, myTasksOpen, myTasksDone (see `TASK_QUERIES`).
+- Restore is owner-only; archived tasks and archived projects are read-only in the rules. Project key is 2–5 characters.
+
 ## Queries and indexes
 
 | Screen | Query |

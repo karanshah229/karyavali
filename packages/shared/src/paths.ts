@@ -8,6 +8,7 @@ export const COL = {
   tasks: 'tasks',
   comments: 'comments',
   audit: 'audit',
+  pins: 'pins',
 } as const;
 
 export const USER_OWNED_SUBCOLLECTIONS = [
@@ -34,6 +35,7 @@ export const paths = {
     `${COL.projects}/${projectId}/${COL.tasks}/${taskId}/${COL.comments}/${commentId}`,
   audit: (projectId: string, taskId: string, eventId: string) =>
     `${COL.projects}/${projectId}/${COL.tasks}/${taskId}/${COL.audit}/${eventId}`,
+  pin: (personId: string, pinId: string) => `${COL.people}/${personId}/${COL.pins}/${pinId}`,
 } as const;
 
 /** Deterministic id of a person's Personal project (created once after sign-up). */

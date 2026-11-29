@@ -48,15 +48,13 @@ beforeAll(async () => {
     archived: false,
     lastModifiedBy: alice.pid,
   });
-  await db
-    .doc(`projects/${P}/members/${alice.pid}`)
-    .set({
-      role: 'owner',
-      state: 'active',
-      addedBy: alice.pid,
-      addedAt: FieldValue.serverTimestamp(),
-      via: 'creator',
-    });
+  await db.doc(`projects/${P}/members/${alice.pid}`).set({
+    role: 'owner',
+    state: 'active',
+    addedBy: alice.pid,
+    addedAt: FieldValue.serverTimestamp(),
+    via: 'creator',
+  });
 });
 afterAll(async () => {
   await cleanup();
@@ -85,29 +83,25 @@ function newTask(overrides: Record<string, unknown> = {}) {
 
 describe('onMemberWrite', () => {
   it('keeps memberIds in sync with the members subcollection', async () => {
-    await db
-      .doc(`projects/${P}/members/${bob.pid}`)
-      .set({
-        role: 'member',
-        state: 'active',
-        addedBy: alice.pid,
-        addedAt: FieldValue.serverTimestamp(),
-        via: 'invite',
-      });
+    await db.doc(`projects/${P}/members/${bob.pid}`).set({
+      role: 'member',
+      state: 'active',
+      addedBy: alice.pid,
+      addedAt: FieldValue.serverTimestamp(),
+      via: 'invite',
+    });
     await waitFor(
       async () =>
         ((await db.doc(`projects/${P}`).get()).get('memberIds') as string[]).includes(bob.pid),
       'bob in memberIds',
     );
-    await db
-      .doc(`projects/${P}/members/ghost`)
-      .set({
-        role: 'viewer',
-        state: 'pending',
-        addedBy: alice.pid,
-        addedAt: FieldValue.serverTimestamp(),
-        via: 'invite',
-      });
+    await db.doc(`projects/${P}/members/ghost`).set({
+      role: 'viewer',
+      state: 'pending',
+      addedBy: alice.pid,
+      addedAt: FieldValue.serverTimestamp(),
+      via: 'invite',
+    });
     await waitFor(
       async () =>
         ((await db.doc(`projects/${P}`).get()).get('memberIds') as string[]).includes('ghost'),
@@ -198,12 +192,10 @@ describe('onTaskWrite', () => {
   it('records completion and soft delete with the right actor', async () => {
     await db.doc(`projects/${P}/tasks/t3`).set(newTask({ assigneeIds: [bob.pid] }));
     await waitForEvents('t3', 1, 't3 created');
-    await db
-      .doc(`projects/${P}/tasks/t3`)
-      .update({
-        'completion.doneBy': { [bob.pid]: FieldValue.serverTimestamp() },
-        lastModifiedBy: bob.pid,
-      });
+    await db.doc(`projects/${P}/tasks/t3`).update({
+      'completion.doneBy': { [bob.pid]: FieldValue.serverTimestamp() },
+      lastModifiedBy: bob.pid,
+    });
     const [, done] = await waitForEvents('t3', 2, 'completed_by');
     expect(done).toMatchObject({
       type: 'completed_by',
@@ -223,14 +215,12 @@ describe('onCommentWrite', () => {
   it('writes comment History on the parent task, attributed to the author', async () => {
     await db.doc(`projects/${P}/tasks/t4`).set(newTask());
     await waitForEvents('t4', 1, 't4 created');
-    await db
-      .doc(`projects/${P}/tasks/t4/comments/c1`)
-      .set({
-        authorId: bob.pid,
-        body: 'On it',
-        lastModifiedBy: bob.pid,
-        createdAt: FieldValue.serverTimestamp(),
-      });
+    await db.doc(`projects/${P}/tasks/t4/comments/c1`).set({
+      authorId: bob.pid,
+      body: 'On it',
+      lastModifiedBy: bob.pid,
+      createdAt: FieldValue.serverTimestamp(),
+    });
     const [, added] = await waitForEvents('t4', 2, 'comment_added');
     expect(added).toMatchObject({
       type: 'comment_added',
