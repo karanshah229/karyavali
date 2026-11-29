@@ -569,6 +569,8 @@ const BoardColumnView = React.memo(function BoardColumnView({
   return (
     <View
       testID={TestIds.board.column(columnId)}
+      // Keep the column in the native tree so tests and a11y tools can find it.
+      collapsable={false}
       style={{ width, height: height > 0 ? height - 8 : undefined }}
       className={cn('mt-2 rounded-xl bg-muted pt-1', highlighted && 'bg-primary-tint')}
     >
