@@ -166,9 +166,17 @@ Server time only (decided): offline edits appear at sync time.
 
 `reassignPerson(fromPersonId, toPersonId, scope)`, callable. If the old number belonged to a dormant person, the record is simply updated. Otherwise assignments and memberships created by the caller move to the other person (`scope: all_mine`) or stay (`keep_history`). Each move is written to the audit trail.
 
-## Assignment adds membership  (M2)
+## Assignment gives task-only access  (M2, revised 2026-11-29)
 
-Assigning someone not in `memberIds` adds them as `member`, `via: assignment` (pending for dormant people). Done in the same client batch, validated by rules (caller must be a member with edit rights), and audited.
+Assigning someone not in `memberIds` does **not** make them a member. They get task-only access through `assigneeIds`/`responsibleIds`: read the task, change status and their own completion, tick the checklist, comment. An explicit "Also add to project" adds them as `member` (`via: assignment`, pending for dormant people). Audited either way.
+
+## Additions from the UX spec (2026-11-29)
+
+- `responsibleIds`: assigneeIds, or [creatorId] when unassigned; drives My Tasks.
+- `priority` nullable (None); `dueHasTime`, `startHasTime` booleans.
+- Personal project id `personal_<pid>`, key `ME`, created once after sign-up.
+- `people/{pid}/contacts/{contactId}`: private manual contacts {name, phoneE164, deviceContactId?, numberLabel?}.
+- Audit: completing with open blockers stores `openBlockerIds` in meta; type `shared_whatsapp`.
 
 ## Queries and indexes
 
@@ -228,3 +236,4 @@ Still open:
 
 5. **Cost estimate:** reads per board open, audit writes per edit, Functions invocations, SMS OTP price; to be written in `architecture/costs.md`.
 7. **Storage growth:** keeping everything forever means audit and deleted data grow without bound; revisit if the cost estimate shows it matters.
+
