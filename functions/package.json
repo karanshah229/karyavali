@@ -1,0 +1,42 @@
+{
+  "name": "karyavali-functions",
+  "private": true,
+  "description": "Cloud Functions, security rules tests and emulator tests for Karyavali",
+  "license": "MIT",
+  "main": "lib/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "build": "node esbuild.config.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test:unit": "vitest run --config vitest.unit.config.mts",
+    "test:rules": "node scripts/firebase.mjs emulators:exec --config ../firebase.test.json --project demo-karyavali --only firestore,database \"vitest run --config vitest.rules.config.mts\"",
+    "test:integration": "npm run build && node scripts/firebase.mjs emulators:exec --config ../firebase.test.json --project demo-karyavali --only auth,firestore,functions \"vitest run --config vitest.integration.config.mts\"",
+    "test": "npm run test:unit && npm run test:rules && npm run test:integration",
+    "coverage": "vitest run --config vitest.unit.config.mts --coverage",
+    "firebase": "node scripts/firebase.mjs",
+    "emulators": "npm run build && node scripts/firebase.mjs emulators:start --project demo-karyavali --config ../firebase.test.json",
+    "deploy:dev": "node scripts/firebase.mjs deploy --project dev --only firestore,database,storage,functions",
+    "deploy:dev:dry-run": "node scripts/firebase.mjs deploy --project dev --only firestore,database,storage,functions --dry-run"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.5.1",
+    "firebase-functions": "^7.4.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@types/node": "^22.20.7",
+    "@vitest/coverage-v8": "^5.1.2",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.16.0",
+    "firebase": "^13.4.0",
+    "firebase-tools": "^15.37.0",
+    "globals": "^17.14.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

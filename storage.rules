@@ -1,0 +1,10 @@
+rules_version = '2';
+
+// Attachments and avatars arrive in M2; until then nothing is readable or writable.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

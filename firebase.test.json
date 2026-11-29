@@ -1,0 +1,80 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "database": {
+    "rules": "database.rules.json"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "runtime": "nodejs22",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.log",
+        "*.local",
+        ".tmp",
+        "coverage",
+        "test",
+        "scripts",
+        "src",
+        "vitest.*.config.mts",
+        "tsconfig*.json",
+        "esbuild.config.mjs",
+        "eslint.config.mjs",
+        "README.md"
+      ]
+    }
+  ],
+  "emulators": {
+    "singleProjectMode": true,
+    "hub": {
+      "host": "127.0.0.1",
+      "port": 24400
+    },
+    "logging": {
+      "host": "127.0.0.1",
+      "port": 24500
+    },
+    "auth": {
+      "host": "127.0.0.1",
+      "port": 29099
+    },
+    "firestore": {
+      "host": "127.0.0.1",
+      "port": 28080,
+      "websocketPort": 29150
+    },
+    "database": {
+      "host": "127.0.0.1",
+      "port": 29000
+    },
+    "functions": {
+      "host": "127.0.0.1",
+      "port": 25001
+    },
+    "storage": {
+      "host": "127.0.0.1",
+      "port": 29199
+    },
+    "eventarc": {
+      "host": "127.0.0.1",
+      "port": 29299
+    },
+    "tasks": {
+      "host": "127.0.0.1",
+      "port": 29499
+    },
+    "ui": {
+      "enabled": false
+    }
+  }
+}

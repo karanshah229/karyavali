@@ -1,0 +1,287 @@
+rules_version = '2';
+
+// Karyavali Firestore rules. Source of truth: .ai/architecture/data-model.md
+// ("Security rules (summary)"). Identity is request.auth.token.pid (personId),
+// set by the beforeUserCreated function. Every client write to projects,
+// tasks and comments must stamp lastModifiedBy == pid; the audit trigger
+// trusts that field as the actor.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function signedIn() {
+      return request.auth != null;
+    }
+    function hasPid() {
+      return signedIn() && request.auth.token.pid is string && request.auth.token.pid.size() > 0;
+    }
+    function pid() {
+      return request.auth.token.pid;
+    }
+    function projectPath(projectId) {
+      return /databases/$(database)/documents/projects/$(projectId);
+    }
+    function memberPath(projectId, personId) {
+      return /databases/$(database)/documents/projects/$(projectId)/members/$(personId);
+    }
+    function taskPath(projectId, taskId) {
+      return /databases/$(database)/documents/projects/$(projectId)/tasks/$(taskId);
+    }
+    function isProjectMember(projectId) {
+      return hasPid() && pid() in get(projectPath(projectId)).data.memberIds;
+    }
+    function hasRole(projectId, roles) {
+      return hasPid()
+        && exists(memberPath(projectId, pid()))
+        && get(memberPath(projectId, pid())).data.role in roles;
+    }
+    // Owner or Member; Viewers are read-only.
+    function canEdit(projectId) {
+      return hasRole(projectId, ['owner', 'member']);
+    }
+    function data() {
+      return request.resource.data;
+    }
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+    function stampedByMe() {
+      return data().lastModifiedBy == pid();
+    }
+    function isStringOfSize(v, min, max) {
+      return v is string && v.size() >= min && v.size() <= max;
+    }
+    function optionalStringOfSize(m, key, max) {
+      return !(key in m) || m[key] == null || isStringOfSize(m[key], 0, max);
+    }
+    function isE164(v) {
+      return v is string && v.matches('^[+][1-9][0-9]{6,14}$');
+    }
+    // Readable by project members, or by an assignee / responsible person.
+    function canReadTaskDoc(projectId, task) {
+      return isProjectMember(projectId)
+        || (hasPid() && (pid() in task.get('assigneeIds', []) || pid() in task.get('responsibleIds', [])));
+    }
+
+    // ---------- people ----------
+    // Private record, written by Functions only. A person may read their own
+    // (phone, prefs); nobody else can.
+    match /people/{personId} {
+      allow read: if hasPid() && pid() == personId;
+      allow write: if false;
+
+      function isOwner() {
+        return hasPid() && pid() == personId;
+      }
+      function validContact() {
+        return data().keys().hasOnly(['name', 'phoneE164', 'deviceContactId', 'numberLabel', 'createdAt', 'updatedAt'])
+          && isStringOfSize(data().name, 1, 100)
+          && isE164(data().phoneE164)
+          && optionalStringOfSize(data(), 'deviceContactId', 200)
+          && optionalStringOfSize(data(), 'numberLabel', 40);
+      }
+
+      // Manual contacts: private aliases, validated.
+      match /contacts/{contactId} {
+        allow read, delete: if isOwner();
+        allow create, update: if isOwner() && validContact();
+      }
+      // Other user-owned data: owner only.
+      match /{sub}/{docId} {
+        allow read, write: if isOwner() && sub in ['devices', 'inbox', 'prefs', 'savedFilters', 'pins', 'groups'];
+      }
+    }
+
+    // Public projection (state, displayName, avatarUrl, phoneMasked).
+    match /peoplePublic/{personId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // Server-only phoneKey -> personId index.
+    match /phoneKeys/{phoneKey} {
+      allow read, write: if false;
+    }
+
+    // ---------- projects ----------
+    match /projects/{projectId} {
+      function validProjectFields() {
+        return isStringOfSize(data().name, 1, 100)
+          && data().key is string && data().key.matches('^[A-Z][A-Z0-9]{1,9}$')
+          && data().columns is list && data().columns.size() >= 1 && data().columns.size() <= 30
+          && data().tags is map
+          && data().defaultCompletionMode in ['any', 'all']
+          && data().archived is bool
+          && optionalStringOfSize(data(), 'description', 2000);
+      }
+
+      allow read: if hasPid() && pid() in resource.data.memberIds;
+
+      // Created together with the creator's owner member doc in one batch.
+      // personal_* ids are reserved for the Personal project made by a Function.
+      allow create: if hasPid()
+        && !projectId.matches('^personal_.*')
+        && validProjectFields()
+        && data().ownerId == pid()
+        && data().memberIds == [pid()]
+        && data().nextNumber == 1
+        && !('personal' in data())
+        && stampedByMe()
+        && existsAfter(memberPath(projectId, pid()));
+
+      // Settings: owner only. Membership and the number counter are server-managed.
+      allow update: if hasRole(projectId, ['owner'])
+        && stampedByMe()
+        && validProjectFields()
+        && !changedKeys().hasAny(['ownerId', 'memberIds', 'nextNumber', 'createdAt', 'personal']);
+
+      allow delete: if false;
+
+      // ---------- members ----------
+      match /members/{memberId} {
+        function validMember() {
+          return data().keys().hasOnly(['role', 'state', 'addedBy', 'addedAt', 'via'])
+            && data().role in ['owner', 'member', 'viewer']
+            && data().state in ['active', 'pending']
+            && data().addedBy == pid()
+            && data().addedAt == request.time
+            && data().via in ['invite', 'assignment', 'creator'];
+        }
+
+        allow read: if isProjectMember(projectId);
+
+        allow create: if hasPid() && validMember() && (
+          // 1. The creator's own owner doc, in the project-creation batch.
+          (memberId == pid()
+            && data().role == 'owner'
+            && data().state == 'active'
+            && data().via == 'creator'
+            && !exists(projectPath(projectId))
+            && getAfter(projectPath(projectId)).data.ownerId == pid())
+          // 2. Owner invites a Member or Viewer.
+          || (memberId != pid()
+            && hasRole(projectId, ['owner'])
+            && data().role in ['member', 'viewer']
+            && data().via == 'invite')
+          // 3. Assigning a non-member adds them as Member (owner or member may do it).
+          || (memberId != pid()
+            && canEdit(projectId)
+            && data().role == 'member'
+            && data().via == 'assignment')
+        );
+
+        // Owner changes another person's role (ownership transfer comes later, M2).
+        allow update: if hasRole(projectId, ['owner'])
+          && memberId != pid()
+          && changedKeys().hasOnly(['role'])
+          && data().role in ['member', 'viewer'];
+
+        // Leave (anyone but the owner) or removal by the owner.
+        allow delete: if hasPid() && (
+          (memberId == pid() && resource.data.role != 'owner')
+          || (memberId != pid() && hasRole(projectId, ['owner']))
+        );
+      }
+
+      // ---------- tasks ----------
+      match /tasks/{taskId} {
+        function validTask() {
+          return data().kind in ['task', 'mirror']
+            && isStringOfSize(data().title, 1, 500)
+            && optionalStringOfSize(data(), 'description', 20000)
+            && data().columnId is string
+            && data().statusCategory in ['open', 'in_progress', 'done']
+            && data().order is string
+            && data().assigneeIds is list && data().assigneeIds.size() <= 50
+            && data().get('responsibleIds', []) is list
+            && data().tagIds is list && data().tagIds.size() <= 50
+            && data().completion is map
+            && data().completion.mode in ['any', 'all']
+            && data().completion.doneBy is map
+            && data().archived is bool
+            && data().get('priority', null) in [null, 'low', 'medium', 'high', 'urgent']
+            && data().get('dueHasTime', false) is bool
+            && data().get('startHasTime', false) is bool;
+        }
+
+        allow read: if canReadTaskDoc(projectId, resource.data);
+
+        allow create: if canEdit(projectId)
+          && stampedByMe()
+          && validTask()
+          && data().creatorId == pid()
+          && !('number' in data())
+          && data().get('deletedAt', null) == null;
+
+        // Task-only access for assignees / responsible people who are not
+        // editors: move status, mark their own completion, tick checklist
+        // items. Nothing else (no reassigning, editing, deleting).
+        function isTaskPerson() {
+          return hasPid()
+            && (pid() in resource.data.get('assigneeIds', []) || pid() in resource.data.get('responsibleIds', []));
+        }
+        function assigneeUpdate() {
+          return isTaskPerson()
+            && stampedByMe()
+            && validTask()
+            && changedKeys().hasOnly(['columnId', 'statusCategory', 'order', 'completion', 'checklist', 'lastModifiedBy', 'updatedAt'])
+            && data().completion.mode == resource.data.completion.mode
+            && data().completion.doneBy.diff(resource.data.completion.doneBy).affectedKeys().hasOnly([pid()])
+            // Checklist: same items (ticking only); item texts cannot be checked
+            // per element in rules, so only the length is enforced.
+            && data().get('checklist', []).size() == resource.data.get('checklist', []).size();
+        }
+
+        // Soft delete is an update that sets deletedAt (editors only).
+        allow update: if (canEdit(projectId)
+            && stampedByMe()
+            && validTask()
+            && !changedKeys().hasAny(['number', 'creatorId', 'createdAt', 'kind']))
+          || assigneeUpdate();
+
+        allow delete: if false;
+
+        function canReadParentTask() {
+          return canReadTaskDoc(projectId, get(taskPath(projectId, taskId)).data);
+        }
+
+        // ---------- comments ----------
+        match /comments/{commentId} {
+          function validBody() {
+            return isStringOfSize(data().body, 1, 10000);
+          }
+          allow read: if canReadParentTask();
+          function isParentTaskPerson() {
+            let task = get(taskPath(projectId, taskId)).data;
+            return hasPid() && (pid() in task.get('assigneeIds', []) || pid() in task.get('responsibleIds', []));
+          }
+          // Editors and the task's assignees comment; Viewers do not.
+          allow create: if (canEdit(projectId) || isParentTaskPerson())
+            && stampedByMe()
+            && data().authorId == pid()
+            && validBody()
+            && data().get('deletedAt', null) == null;
+          // Author edits or soft-deletes their own comment.
+          allow update: if hasPid()
+            && resource.data.authorId == pid()
+            && stampedByMe()
+            && validBody()
+            && !changedKeys().hasAny(['authorId', 'createdAt', 'parentCommentId']);
+          allow delete: if false;
+        }
+
+        // ---------- History (audit) ----------
+        match /audit/{eventId} {
+          allow read: if canReadParentTask();
+          allow write: if false;
+        }
+      }
+    }
+
+    // My Tasks across projects: collection-group query on responsibleIds
+    // (or assigneeIds).
+    match /{path=**}/tasks/{taskId} {
+      allow read: if hasPid() && (pid() in resource.data.responsibleIds || pid() in resource.data.assigneeIds);
+    }
+  }
+}

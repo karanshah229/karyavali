@@ -1,0 +1,17 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "presence": {
+      "$taskId": {
+        ".read": "auth != null",
+        "$personId": {
+          ".write": "auth != null && auth.token.pid === $personId",
+          ".validate": "newData.hasChildren(['at']) && newData.child('at').isNumber()",
+          "at": { ".validate": true },
+          "$other": { ".validate": false }
+        }
+      }
+    }
+  }
+}

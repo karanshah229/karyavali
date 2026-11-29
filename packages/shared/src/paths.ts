@@ -1,0 +1,50 @@
+/** Collection names and document paths, shared by app, functions and rules tests. */
+export const COL = {
+  people: 'people',
+  peoplePublic: 'peoplePublic',
+  phoneKeys: 'phoneKeys',
+  projects: 'projects',
+  members: 'members',
+  tasks: 'tasks',
+  comments: 'comments',
+  audit: 'audit',
+} as const;
+
+export const USER_OWNED_SUBCOLLECTIONS = [
+  'devices',
+  'inbox',
+  'prefs',
+  'savedFilters',
+  'pins',
+  'groups',
+  'contacts',
+] as const;
+export type UserOwnedSubcollection = (typeof USER_OWNED_SUBCOLLECTIONS)[number];
+
+export const paths = {
+  person: (personId: string) => `${COL.people}/${personId}`,
+  personPublic: (personId: string) => `${COL.peoplePublic}/${personId}`,
+  phoneKey: (phoneKey: string) => `${COL.phoneKeys}/${phoneKey}`,
+  project: (projectId: string) => `${COL.projects}/${projectId}`,
+  member: (projectId: string, personId: string) =>
+    `${COL.projects}/${projectId}/${COL.members}/${personId}`,
+  task: (projectId: string, taskId: string) =>
+    `${COL.projects}/${projectId}/${COL.tasks}/${taskId}`,
+  comment: (projectId: string, taskId: string, commentId: string) =>
+    `${COL.projects}/${projectId}/${COL.tasks}/${taskId}/${COL.comments}/${commentId}`,
+  audit: (projectId: string, taskId: string, eventId: string) =>
+    `${COL.projects}/${projectId}/${COL.tasks}/${taskId}/${COL.audit}/${eventId}`,
+} as const;
+
+/** Deterministic id of a person's Personal project (created once after sign-up). */
+export function personalProjectId(personId: string): string {
+  return `personal_${personId}`;
+}
+
+/** Short key of every Personal project. */
+export const PERSONAL_PROJECT_KEY = 'ME';
+
+/** Display id such as "HOME-12", or null while the number is pending. */
+export function shortTaskId(projectKey: string, number: number | null | undefined): string | null {
+  return typeof number === 'number' && number > 0 ? `${projectKey}-${number}` : null;
+}
