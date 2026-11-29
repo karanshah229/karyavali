@@ -1,43 +1,62 @@
 import { useRouter } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { Columns3, type LucideIcon, UsersRound, WifiOff } from 'lucide-react-native';
 import * as React from 'react';
-import { ScrollView, View } from 'react-native';
+import { Image, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
+import { LINKS } from '@/constants/links';
+import { TestIds } from '@/constants/test-ids';
+import { S } from '@/i18n';
 
-const FEATURES: { icon: LucideIcon; title: string; body: string }[] = [
-  {
-    icon: Columns3,
-    title: 'Projects at a glance',
-    body: 'See every task by status, in your own columns.',
-  },
-  {
-    icon: UsersRound,
-    title: 'Your contacts are your team',
-    body: 'Assign tasks to anyone in your phone.',
-  },
-  { icon: WifiOff, title: 'Works offline', body: 'Everything saves on your phone first.' },
-];
+import { isPendingFresh, useOnboardingStore } from '../stores/onboarding';
 
-/** O1 Welcome (ux-spec §10). The Terms and Privacy Policy links arrive with wave 2. */
+const ICONS: LucideIcon[] = [Columns3, UsersRound, WifiOff];
+
+const APP_ICON = require('../../../../assets/images/icon.png') as number;
+
+/** O1 Welcome (ux-spec §10). */
 export function WelcomeScreen() {
   const router = useRouter();
+
+  // App killed while a code was pending: resume at Enter code (ux-spec F1 variants).
+  React.useEffect(() => {
+    const { pending } = useOnboardingStore.getState();
+    if (isPendingFresh(pending)) {
+      router.push('/phone');
+      router.push('/code');
+    }
+  }, [router]);
+
   return (
-    <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
-      <ScrollView contentContainerClassName="grow px-4 pb-6 pt-16">
-        <Text variant="largeTitle" className="text-center">
-          Karyavali
+    <SafeAreaView
+      testID={TestIds.welcome.screen}
+      className="flex-1 bg-background"
+      edges={['top', 'bottom']}
+    >
+      <ScrollView contentContainerClassName="grow px-4 pb-6 pt-12">
+        <View className="items-center">
+          <Image
+            source={APP_ICON}
+            className="h-[88px] w-[88px] rounded-[20px]"
+            accessibilityIgnoresInvertColors
+            accessible={false}
+            importantForAccessibility="no"
+          />
+        </View>
+        <Text testID={TestIds.welcome.title} variant="largeTitle" className="mt-6 text-center">
+          {S.welcome.title}
         </Text>
         <Text variant="body" className="mt-2 text-center text-muted-foreground">
-          Plan tasks and share them with the people in your phone.
+          {S.welcome.subtitle}
         </Text>
         <View className="mt-10 gap-6">
-          {FEATURES.map((f) => (
-            <View key={f.title} className="flex-row gap-4">
-              <Icon as={f.icon} size={28} className="mt-0.5 text-primary" />
+          {S.welcome.features.map((f, i) => (
+            <View key={f.title} className="flex-row gap-4" accessible>
+              <Icon as={ICONS[i] ?? Columns3} size={28} className="mt-0.5 text-primary" />
               <View className="flex-1">
                 <Text variant="headline">{f.title}</Text>
                 <Text variant="subhead" className="text-muted-foreground">
@@ -48,12 +67,35 @@ export function WelcomeScreen() {
           ))}
         </View>
       </ScrollView>
-      <View className="gap-3 px-4 pb-2">
+      <View className="gap-2 px-4 pb-2">
         <Text variant="footnote" className="text-center text-muted-foreground">
-          By continuing, you agree to the Terms and the Privacy Policy.
+          {S.welcome.legalPrefix}
         </Text>
-        <Button size="lg" onPress={() => router.push('/phone')}>
-          <Text>Continue</Text>
+        <View className="flex-row flex-wrap items-center justify-center">
+          <Button
+            variant="link"
+            size="sm"
+            testID={TestIds.welcome.termsLink}
+            accessibilityRole="link"
+            onPress={() => void WebBrowser.openBrowserAsync(LINKS.terms)}
+          >
+            <Text variant="footnote">{S.welcome.terms}</Text>
+          </Button>
+          <Text variant="footnote" className="text-muted-foreground">
+            {S.welcome.legalMiddle.trim()}
+          </Text>
+          <Button
+            variant="link"
+            size="sm"
+            testID={TestIds.welcome.privacyLink}
+            accessibilityRole="link"
+            onPress={() => void WebBrowser.openBrowserAsync(LINKS.privacy)}
+          >
+            <Text variant="footnote">{S.welcome.privacy}</Text>
+          </Button>
+        </View>
+        <Button size="lg" testID={TestIds.welcome.continue} onPress={() => router.push('/phone')}>
+          <Text>{S.welcome.continue}</Text>
         </Button>
       </View>
     </SafeAreaView>

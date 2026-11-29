@@ -1,0 +1,60 @@
+/**
+ * Typed wrappers for the callable Cloud Functions (functions/src/handlers/people.ts).
+ * Request and response shapes follow the deployed functions.
+ */
+import { httpsCallable } from '@react-native-firebase/functions';
+
+import type { PersonId, PersonState } from '@karyavali/shared';
+
+import { functions } from './index';
+
+/**
+ * One matched number, as returned by `matchContacts` (only matches are returned).
+ * TODO(shared): this mirrors `ContactMatch` in functions/src/people/service.ts; move it to
+ * @karyavali/shared so both sides import one type.
+ */
+export type ContactMatch = {
+  phone: string;
+  phoneE164: string;
+  personId: PersonId;
+  state: PersonState;
+  displayName: string | null;
+  avatarUrl: string | null;
+};
+
+export type ProfileUpdate = {
+  displayName?: string;
+  avatarUrl?: string | null;
+  theme?: 'system' | 'light' | 'dark';
+  locale?: string;
+};
+
+/** Which of these numbers belong to people on Karyavali. At most MATCH_BATCH_MAX per call. */
+export async function matchContacts(phones: string[]): Promise<ContactMatch[]> {
+  const call = httpsCallable<{ phones: string[] }, { matches: ContactMatch[] }>(
+    functions(),
+    'matchContacts',
+  );
+  const res = await call({ phones });
+  return res.data.matches;
+}
+
+/** personId for a number, creating a dormant person when needed (M2 assignment). */
+export async function ensureDormantPerson(
+  phone: string,
+): Promise<{ personId: PersonId; state: PersonState }> {
+  const call = httpsCallable<{ phone: string }, { personId: PersonId; state: PersonState }>(
+    functions(),
+    'ensureDormantPerson',
+  );
+  return (await call({ phone })).data;
+}
+
+/** Updates the caller's own profile; peoplePublic follows via onPersonWritten. */
+export async function updateProfile(update: ProfileUpdate): Promise<void> {
+  const call = httpsCallable<ProfileUpdate, { ok: true }>(functions(), 'updateProfile');
+  await call(update);
+}
+
+/** Server cap of matchContacts (functions/src/config.ts MATCH_CONTACTS_MAX). */
+export const MATCH_BATCH_MAX = 500;

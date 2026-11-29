@@ -2,6 +2,7 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import * as React from 'react';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { S } from '@/i18n';
 
 /**
  * App shell tabs (ux-spec §5, S1): native tab bar, icons with always-visible labels.
@@ -26,15 +27,15 @@ export default function TabsLayout() {
     >
       <NativeTabs.Trigger name="(my-tasks)">
         <NativeTabs.Trigger.Icon sf="checklist" md="checklist" />
-        <NativeTabs.Trigger.Label>My Tasks</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{S.shell.tabs.myTasks}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="(projects)">
         <NativeTabs.Trigger.Icon sf={{ default: 'folder', selected: 'folder.fill' }} md="folder" />
-        <NativeTabs.Trigger.Label>Projects</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{S.shell.tabs.projects}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="(search)" role="search">
         <NativeTabs.Trigger.Icon sf="magnifyingglass" md="search" />
-        <NativeTabs.Trigger.Label>Search</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{S.shell.tabs.search}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );

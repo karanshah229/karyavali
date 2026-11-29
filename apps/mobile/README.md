@@ -17,6 +17,8 @@ An independent npm project: run every command from `apps/mobile/`.
 | `npm run doctor`                     | expo-doctor                                                          |
 | `npm run theme:css`                  | Regenerates `global.css` from `src/theme/tokens.ts`                  |
 | `npm run check`                      | typecheck + lint + test                                              |
+| `npm run build:android:release`      | prebuild + release APK (arm64-v8a, x86_64), debug-keystore, dev      |
+| `npm run countries`                  | Regenerates `src/lib/countries.data.ts` from libphonenumber-js       |
 
 ## Environments and Firebase config
 
@@ -48,6 +50,11 @@ its own Firebase app registration when a prod project is created.
 
 ## Android build on Windows
 
+`npm run build:android:release` (scripts/build-android-release.mjs) does all of the below per
+command, without touching global settings, and prints the APK path
+(`android/app/build/outputs/apk/release/app-release.apk`). `plugins/with-gradle-jvm-args.js`
+writes the metaspace setting into `gradle.properties` on every prebuild. Manual steps:
+
 `android/` is generated (`npx expo prebuild --platform android --clean`) and git-ignored. From Git
 Bash in `apps/mobile/`:
 
@@ -60,8 +67,16 @@ echo "cmake.dir=C:/Program Files/Microsoft Visual Studio/18/Community/Common7/ID
 # The JDK fails with "Unable to establish loopback connection" under the 8.3 temp path.
 mkdir -p android/.jtmp && export JAVA_TOOL_OPTIONS="-Djdk.net.unixdomain.tmpdir=$(cygpath -w "$PWD/android/.jtmp")"
 # The generated 512 MB metaspace runs out (D8 OutOfMemoryError: Metaspace); raise it per command.
-(cd android && ./gradlew assembleDebug -PreactNativeArchitectures=arm64-v8a "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m" && ./gradlew --stop)
+(cd android && ./gradlew assembleDebug -PreactNativeArchitectures=arm64-v8a "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m" )  # never run gradlew --stop: it kills other projects' builds
 ```
 
 Use `assembleRelease` for a standalone APK (signed with the debug keystore, so it only works
 against dev).
+
+## M0 features (wave 2)
+
+- Session: `src/features/session` (onAuthStateChanged, pid claim with backoff, people doc, setup error + retry).
+- Onboarding: Welcome, Phone (country sheet, as-you-type, E.164 via @karyavali/shared), Code (6 boxes, autofill, Android SMS auto-retrieval, resend), Your profile (name, photo uploaded to Storage avatars/<pid>/avatar.jpg).
+- Shell: My Tasks (empty), Projects (live list, Personal project), Search (placeholder), Profile and settings, Edit profile, People, Add by phone number, Appearance, About.
+- Strings: `src/i18n/en.ts`. Test ids: `src/constants/test-ids.ts` (`<screen>.<element>`).
+- Persisted stores use AsyncStorage (`src/lib/persist.ts` explains why not MMKV).

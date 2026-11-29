@@ -1,72 +1,96 @@
-import { UserRound } from 'lucide-react-native';
 import * as React from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { ErrorLine } from '@/components/error-line';
+import { FormScreen } from '@/components/form-screen';
 import { Button } from '@/components/ui/button';
-import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
+import { TestIds } from '@/constants/test-ids';
+import { PhotoPicker } from '@/features/profile/components/photo-picker';
+import { cleanName, NAME_MAX, saveProfile } from '@/features/profile/data/save-profile';
+import { S } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
-const NAME_MAX = 40;
-
-/**
- * O5 Your profile (ux-spec §10): name (required) and photo (optional) on one screen, no Back.
- * Placeholder: wave 2 adds the photo picker and saves the person document.
- */
+/** O5 Your profile (ux-spec §10): name (required) and photo (optional), no Back. */
 export function CreateProfileScreen() {
-  const user = useAuthStore((s) => s.user);
-  const setSession = useAuthStore((s) => s.setSession);
+  const pid = useAuthStore((s) => s.pid);
   const [name, setName] = React.useState('');
-  const trimmed = name.trim();
+  const [photo, setPhoto] = React.useState<string | null>(null);
+  const [showError, setShowError] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
+  const valid = cleanName(name).length > 0;
+
+  const done = async () => {
+    if (!valid) {
+      setShowError(true);
+      return;
+    }
+    if (!pid || saving) return;
+    setSaving(true);
+    try {
+      await saveProfile(pid, name, photo ? { kind: 'set', uri: photo } : { kind: 'keep' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
-    <KeyboardAvoidingView
-      className="flex-1 bg-background"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <View className="flex-1 gap-3 px-4 pt-16">
-        <Text variant="title1">Your profile</Text>
-        <Text variant="subhead" className="text-muted-foreground">
-          Your name and photo are shown to people you work with.
-        </Text>
-        <View className="mt-6 items-center">
-          <Avatar alt="" className="size-24">
-            <AvatarFallback>
-              <Icon as={UserRound} size={40} className="text-muted-foreground" />
-            </AvatarFallback>
-          </Avatar>
-        </View>
-        <View className="mt-6 gap-2">
-          <Label nativeID="profile-name">Name</Label>
-          <Input
-            value={name}
-            onChangeText={setName}
-            accessibilityLabelledBy="profile-name"
-            accessibilityLabel="Name"
-            textContentType="name"
-            autoCapitalize="words"
-            maxLength={NAME_MAX}
-            autoFocus
-          />
-        </View>
-      </View>
-      <View className="px-4 pb-6">
+    <FormScreen
+      testID={TestIds.profileSetup.screen}
+      topInset
+      footer={
         <Button
           size="lg"
-          disabled={trimmed.length === 0}
-          onPress={() =>
-            setSession('ready', {
-              uid: user?.uid ?? 'stub',
-              phoneNumber: user?.phoneNumber ?? null,
-              displayName: trimmed,
-            })
-          }
+          testID={TestIds.profileSetup.done}
+          disabled={!valid || saving}
+          accessibilityState={{ disabled: !valid || saving, busy: saving }}
+          onPress={() => void done()}
         >
-          <Text>Done</Text>
+          <Text>{S.profileSetup.done}</Text>
         </Button>
+      }
+    >
+      <Text testID={TestIds.profileSetup.title} variant="title1" className="mt-8">
+        {S.profileSetup.title}
+      </Text>
+      <Text variant="subhead" className="text-muted-foreground">
+        {S.profileSetup.body}
+      </Text>
+      <View className="mt-4">
+        <PhotoPicker
+          name={name}
+          uri={photo}
+          onChange={setPhoto}
+          avatarTestID={TestIds.profileSetup.avatar}
+          buttonTestID={TestIds.profileSetup.photoButton}
+        />
       </View>
-    </KeyboardAvoidingView>
+      <View className="mt-2 gap-2">
+        <Label nativeID="profile-name">{S.profileSetup.name}</Label>
+        <Input
+          testID={TestIds.profileSetup.nameInput}
+          value={name}
+          onChangeText={(text) => {
+            setName(text);
+            if (showError) setShowError(false);
+          }}
+          onSubmitEditing={() => void done()}
+          accessibilityLabelledBy="profile-name"
+          accessibilityLabel={S.profileSetup.name}
+          textContentType="name"
+          autoComplete="name"
+          autoCapitalize="words"
+          returnKeyType="done"
+          maxLength={NAME_MAX}
+          autoFocus
+        />
+        <ErrorLine
+          testID={TestIds.profileSetup.nameError}
+          message={showError ? S.profileSetup.nameRequired : null}
+        />
+      </View>
+    </FormScreen>
   );
 }

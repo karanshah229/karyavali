@@ -115,9 +115,21 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
           'Karyavali matches the phone numbers in your contacts so you can assign tasks to people you know. Your address book is never stored.',
       },
     ],
+    [
+      'expo-image-picker',
+      {
+        // The photo library uses the system picker (no permission). Camera is asked on "Take photo".
+        photosPermission: false,
+        cameraPermission: 'Karyavali uses the camera only when you take a profile photo.',
+        microphonePermission: false,
+      },
+    ],
+    'expo-web-browser',
     '@react-native-firebase/app',
     '@react-native-firebase/auth',
     '@react-native-firebase/messaging',
+    // org.gradle.jvmargs with 4 GB heap and 1 GB metaspace (D8 Metaspace OOM otherwise).
+    './plugins/with-gradle-jvm-args',
     [
       'expo-build-properties',
       {

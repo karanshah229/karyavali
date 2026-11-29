@@ -1,0 +1,63 @@
+import { getIdTokenResult, onAuthStateChanged, signOut } from '@react-native-firebase/auth';
+import { doc, onSnapshot } from '@react-native-firebase/firestore';
+
+import { paths, type Person } from '@karyavali/shared';
+
+import { useOnboardingStore } from '@/features/auth/stores/onboarding';
+import { useContactsStore } from '@/features/contacts/stores/contacts';
+import { useLocalProfile } from '@/features/profile/stores/local-profile';
+import { auth, clearLocalFirestore, db } from '@/lib/firebase';
+
+import type { SessionDeps } from './session-controller';
+
+/** Real Firebase implementation of the session dependencies. */
+export const firebaseSessionDeps: SessionDeps = {
+  onAuthChanged(callback) {
+    return onAuthStateChanged(auth(), (user) => {
+      if (!user) {
+        callback(null);
+        return;
+      }
+      // Signed in: the sent code is used up (same tick as the session update, see code-screen).
+      useOnboardingStore.getState().clear();
+      callback({
+        uid: user.uid,
+        phoneNumber: user.phoneNumber,
+        readClaims: async (force) => {
+          const result = await getIdTokenResult(user, force);
+          return { claims: (result.claims ?? {}) as Record<string, unknown> };
+        },
+      });
+    });
+  },
+  subscribePerson(pid, onData, onError) {
+    return onSnapshot(
+      doc(db(), paths.person(pid)),
+      (snap) => {
+        if (!snap.exists()) {
+          onData(null);
+          return;
+        }
+        const person = snap.data() as Partial<Person>;
+        onData({ displayName: person.displayName ?? null, avatarUrl: person.avatarUrl ?? null });
+      },
+      onError,
+    );
+  },
+};
+
+/**
+ * Signs out and removes this account's data from the phone (Firestore cache, contact matches,
+ * local profile). Callers check for pending writes and connectivity first (ux-spec P1).
+ */
+export async function signOutAndClear(): Promise<void> {
+  await signOut(auth());
+  try {
+    await clearLocalFirestore();
+  } catch {
+    // Clearing can fail if a listener is still attached; the next sign-in's data replaces it.
+  }
+  useContactsStore.getState().reset();
+  useLocalProfile.getState().reset();
+  useOnboardingStore.getState().clear();
+}

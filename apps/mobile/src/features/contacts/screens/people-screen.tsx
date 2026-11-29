@@ -1,0 +1,236 @@
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { RefreshCw, UserPlus, UsersRound } from 'lucide-react-native';
+import * as React from 'react';
+import { Linking, View } from 'react-native';
+
+import { EmptyState } from '@/components/empty-state';
+import { ErrorLine } from '@/components/error-line';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Icon } from '@/components/ui/icon';
+import { Input } from '@/components/ui/input';
+import { Text } from '@/components/ui/text';
+import { TestIds } from '@/constants/test-ids';
+import { useIsOnline } from '@/hooks/use-network';
+import { fmt, S } from '@/i18n';
+
+import { PeopleList } from '../components/people-list';
+import {
+  chooseMoreContacts,
+  matchAll,
+  refreshContacts,
+  requestPermission,
+} from '../data/contacts-service';
+import { filterRows } from '../domain/people';
+import { usePeopleRows } from '../hooks/use-people';
+import { useContactsStore } from '../stores/contacts';
+
+/** P3 People (ux-spec §10): who is on Karyavali, contacts permission in context. */
+export function PeopleScreen() {
+  const router = useRouter();
+  const online = useIsOnline();
+  const rows = usePeopleRows();
+  const permission = useContactsStore((s) => s.permission);
+  const deviceLoaded = useContactsStore((s) => s.deviceLoaded);
+  const matchStatus = useContactsStore((s) => s.matchStatus);
+  const highlight = useContactsStore((s) => s.highlight);
+  const deviceCount = useContactsStore((s) => s.device.length);
+  const [query, setQuery] = React.useState('');
+  const [refreshing, setRefreshing] = React.useState(false);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      void refreshContacts();
+      return () => useContactsStore.getState().set({ highlight: null });
+    }, []),
+  );
+
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      await refreshContacts();
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const addByPhone = () => router.push('/profile/add-person');
+  const granted = permission.status === 'granted';
+  const checking = matchStatus === 'checking';
+  const visible = filterRows(rows, query);
+  const noneOnApp =
+    rows.length > 0 && !checking && matchStatus === 'idle' && !rows.some((r) => r.onKaryavali);
+
+  const header = (
+    <View className="gap-3 px-4 pb-2 pt-3">
+      {rows.length > 0 ? (
+        <Input
+          testID={TestIds.people.searchInput}
+          value={query}
+          onChangeText={setQuery}
+          placeholder={S.people.search}
+          accessibilityLabel={S.people.search}
+          autoCorrect={false}
+          returnKeyType="search"
+        />
+      ) : null}
+      <PermissionCard
+        status={permission.status}
+        canAskAgain={permission.canAskAgain}
+        onAllow={() => void requestPermission()}
+        onAddByPhone={addByPhone}
+      />
+      {granted && permission.limited ? (
+        <Card testID={TestIds.people.limitedRow}>
+          <CardContent className="flex-row flex-wrap items-center gap-2">
+            <Text className="flex-1">
+              {deviceCount === 1 ? S.people.limitedOne : fmt(S.people.limited, { n: deviceCount })}
+            </Text>
+            <Button
+              variant="link"
+              testID={TestIds.people.chooseMore}
+              onPress={() => void chooseMoreContacts()}
+            >
+              <Text>{S.people.chooseMore}</Text>
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+      {!online ? (
+        <ErrorLine testID={TestIds.people.offline} tone="muted" message={S.people.offline} />
+      ) : null}
+      {online && matchStatus === 'failed' ? (
+        <View testID={TestIds.people.matchError} className="flex-row flex-wrap items-center gap-2">
+          <View className="flex-1">
+            <ErrorLine message={S.people.matchFailed} />
+          </View>
+          <Button variant="link" testID={TestIds.people.retry} onPress={() => void matchAll()}>
+            <Text>{S.common.tryAgain}</Text>
+          </Button>
+        </View>
+      ) : null}
+      {noneOnApp ? (
+        <Text testID={TestIds.people.noneOnApp} variant="muted">
+          {S.people.noneOnApp}
+        </Text>
+      ) : null}
+      {query && visible.length === 0 ? (
+        <Text variant="muted" className="py-4 text-center">
+          {fmt(S.people.noResults, { q: query.trim() })}
+        </Text>
+      ) : null}
+    </View>
+  );
+
+  const footer = granted ? (
+    <View className="items-center px-4 py-6">
+      <Button variant="ghost" testID={TestIds.people.refresh} onPress={() => void refresh()}>
+        <Icon as={RefreshCw} size={18} className="text-primary" />
+        <Text className="text-primary">{S.people.refresh}</Text>
+      </Button>
+    </View>
+  ) : null;
+
+  const empty =
+    granted && deviceLoaded && rows.length === 0 ? (
+      <View className="min-h-80">
+        <EmptyState
+          icon={UsersRound}
+          title={S.people.emptyTitle}
+          body={S.people.emptyBody}
+          titleTestID={TestIds.people.emptyTitle}
+          action={{ label: S.people.addByPhone, onPress: addByPhone }}
+        />
+      </View>
+    ) : null;
+
+  return (
+    <View testID={TestIds.people.screen} className="flex-1 bg-background">
+      <Stack.Screen
+        options={{
+          title: S.people.title,
+          headerRight: () => (
+            <Button
+              variant="ghost"
+              size="icon"
+              testID={TestIds.people.addButton}
+              accessibilityLabel={S.people.addLabel}
+              onPress={addByPhone}
+            >
+              <Icon as={UserPlus} size={22} className="text-primary" />
+            </Button>
+          ),
+        }}
+      />
+      <PeopleList
+        rows={visible}
+        checking={checking && online}
+        highlightedKey={highlight}
+        header={header}
+        footer={footer}
+        empty={empty}
+        refreshing={granted ? refreshing : undefined}
+        onRefresh={granted ? () => void refresh() : undefined}
+      />
+    </View>
+  );
+}
+
+function PermissionCard({
+  status,
+  canAskAgain,
+  onAllow,
+  onAddByPhone,
+}: {
+  status: string;
+  canAskAgain: boolean;
+  onAllow(): void;
+  onAddByPhone(): void;
+}) {
+  if (status !== 'undetermined' && status !== 'denied') return null;
+  const denied = status === 'denied';
+  // Android "Don't ask again": the system will not show the dialog, so offer Settings.
+  const settingsInstead = !denied && !canAskAgain;
+  const openSettings = () => void Linking.openSettings();
+  return (
+    <Card testID={TestIds.people.permissionCard}>
+      <CardContent className="gap-3">
+        <Text variant="headline" role="heading">
+          {denied ? S.people.deniedTitle : S.people.notAskedTitle}
+        </Text>
+        <Text variant="muted">{denied ? S.people.deniedBody : S.people.notAskedBody}</Text>
+        <View className="flex-row flex-wrap gap-2">
+          {denied ? (
+            <>
+              <Button testID={TestIds.people.addByPhone} onPress={onAddByPhone}>
+                <Text>{S.people.addByPhone}</Text>
+              </Button>
+              <Button
+                variant="secondary"
+                testID={TestIds.people.openSettings}
+                onPress={openSettings}
+              >
+                <Text>{S.people.openSettings}</Text>
+              </Button>
+            </>
+          ) : (
+            <>
+              {settingsInstead ? (
+                <Button testID={TestIds.people.openSettings} onPress={openSettings}>
+                  <Text>{S.people.openSettings}</Text>
+                </Button>
+              ) : (
+                <Button testID={TestIds.people.allowContacts} onPress={onAllow}>
+                  <Text>{S.people.allow}</Text>
+                </Button>
+              )}
+              <Button variant="secondary" testID={TestIds.people.addByPhone} onPress={onAddByPhone}>
+                <Text>{S.people.addByPhone}</Text>
+              </Button>
+            </>
+          )}
+        </View>
+      </CardContent>
+    </Card>
+  );
+}

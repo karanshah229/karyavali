@@ -6,10 +6,14 @@ import { ThemeProvider } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
 import * as React from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SheetProvider } from '@/components/ui/sheet';
 import { Toaster } from '@/components/ui/toast';
+import { firebaseSessionDeps, signOutAndClear } from '@/features/session/firebase-session';
+import { retrySession, startSession } from '@/features/session/session-controller';
+import { SessionScreen } from '@/features/session/session-screen';
 import { useApplyTheme, useColorScheme } from '@/hooks/use-color-scheme';
 import { selectStatus, useAuthStore } from '@/stores/auth';
 import { NAV_THEME } from '@/theme/navigation';
@@ -22,28 +26,33 @@ export default function RootLayout() {
   useApplyTheme();
   const { colorScheme, isDark } = useColorScheme();
 
+  React.useEffect(() => startSession(firebaseSessionDeps), []);
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
-        <ThemeProvider value={NAV_THEME[colorScheme]}>
-          <SheetProvider>
-            <StatusBar style={isDark ? 'light' : 'dark'} />
-            <RootNavigator />
-            <Toaster />
-            <PortalHost />
-          </SheetProvider>
-        </ThemeProvider>
-      </SafeAreaProvider>
+      <KeyboardProvider>
+        <SafeAreaProvider>
+          <ThemeProvider value={NAV_THEME[colorScheme]}>
+            <SheetProvider>
+              <StatusBar style={isDark ? 'light' : 'dark'} />
+              <RootNavigator />
+              <Toaster />
+              <PortalHost />
+            </SheetProvider>
+          </ThemeProvider>
+        </SafeAreaProvider>
+      </KeyboardProvider>
     </GestureHandlerRootView>
   );
 }
 
 /**
- * Auth gate (Expo Router protected routes), driven by the auth store:
- *   signedOut    → (auth) Welcome → Phone → Code
- *   needsProfile → (auth) Your profile
- *   ready        → (app) tabs
- * The store is stubbed to "signedOut" until wave 2 wires Firebase Auth.
+ * Auth gate (Expo Router protected routes), driven by the auth store (src/stores/auth.ts):
+ *   loading                → splash
+ *   signedOut              → (auth) Welcome → Phone → Code
+ *   settingUp/setupFailed  → session screen (not a route)
+ *   needsProfile           → (auth) Your profile
+ *   ready                  → (app) tabs
  */
 function RootNavigator() {
   const status = useAuthStore(selectStatus);
@@ -53,6 +62,15 @@ function RootNavigator() {
   }, [status]);
 
   if (status === 'loading') return null;
+  if (status === 'settingUp' || status === 'setupFailed') {
+    return (
+      <SessionScreen
+        failed={status === 'setupFailed'}
+        onRetry={retrySession}
+        onSignOut={() => void signOutAndClear()}
+      />
+    );
+  }
 
   return (
     <Stack screenOptions={{ headerShown: false }}>

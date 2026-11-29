@@ -2,22 +2,21 @@ import { Stack } from 'expo-router';
 import * as React from 'react';
 import { Platform } from 'react-native';
 
+import { useSignedInEffects } from '@/features/session/use-signed-in-effects';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
-/** Signed-in area: the tab shell plus screens that cover it (Profile and settings). */
+/** Signed-in area: the tab shell plus Profile and settings (its own stack). */
 export default function AppLayout() {
   const { colors } = useColorScheme();
+  useSignedInEffects();
   return (
     <Stack
       screenOptions={{
-        headerShadowVisible: false,
-        headerTintColor: colors.primary,
-        headerTitleStyle: { color: colors.foreground },
-        headerStyle: { backgroundColor: colors.background },
+        headerShown: false,
         contentStyle: { backgroundColor: colors.background },
       }}
     >
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="(tabs)" />
       {/* P1: a large sheet on iOS, a push on Android (ux-spec §6). */}
       <Stack.Screen
         name="profile"

@@ -1,50 +1,115 @@
 import { useRouter } from 'expo-router';
 import * as React from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
 
+import { ErrorLine } from '@/components/error-line';
+import { FormScreen } from '@/components/form-screen';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
+import { TestIds } from '@/constants/test-ids';
+import { useIsOnline } from '@/hooks/use-network';
+import { S } from '@/i18n';
+import { countryFor, deviceCountry, evaluatePhone, nationalOf, type Country } from '@/lib/phone';
 
-/**
- * O2 Phone number (ux-spec §10). Placeholder with the final structure and copy. Wave 2 adds the
- * country sheet (O3), as-you-type formatting, validation and Firebase phone sign-in.
- */
+import { PhoneField } from '../components/phone-field';
+import { startPhoneVerification } from '../data/phone-auth';
+import { classifyAuthError, phoneErrorMessage } from '../domain/auth-errors';
+import { useOnboardingStore } from '../stores/onboarding';
+
+function initialNumber(): { country: Country; digits: string } {
+  const last = useOnboardingStore.getState().lastNumber;
+  if (last) {
+    const country = countryFor(last.region);
+    return { country, digits: nationalOf(last.e164, country) };
+  }
+  return { country: deviceCountry(), digits: '' };
+}
+
+/** O2 Phone number (ux-spec §10). */
 export function PhoneScreen() {
   const router = useRouter();
-  const [phone, setPhone] = React.useState('');
+  const online = useIsOnline();
+  const [initial] = React.useState(initialNumber);
+  const [country, setCountry] = React.useState(initial.country);
+  const [digits, setDigits] = React.useState(initial.digits);
+  const [blurred, setBlurred] = React.useState(false);
+  const [sending, setSending] = React.useState(false);
+  const [sendError, setSendError] = React.useState<string | null>(null);
+
+  const evaluation = evaluatePhone(digits, country);
+  const lengthError =
+    blurred && evaluation.problem
+      ? evaluation.problem === 'long'
+        ? S.phone.tooLong
+        : evaluation.problem === 'short'
+          ? S.phone.tooShort
+          : S.phone.invalid
+      : null;
+
+  const send = async () => {
+    const e164 = evaluation.e164;
+    if (!e164 || sending) return;
+    if (!online) {
+      setSendError(S.phone.offline);
+      return;
+    }
+    setSending(true);
+    setSendError(null);
+    try {
+      const verificationId = await startPhoneVerification(e164, {
+        onAutoVerified: (_id, code) => useOnboardingStore.getState().setAutoCode(code ?? ''),
+      });
+      useOnboardingStore
+        .getState()
+        .setPending({ e164, region: country.region, verificationId, sentAt: Date.now() });
+      router.push('/code');
+    } catch (error) {
+      setSendError(phoneErrorMessage(classifyAuthError(error)));
+    } finally {
+      setSending(false);
+    }
+  };
+
   return (
-    <KeyboardAvoidingView
-      className="flex-1 bg-background"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <View className="flex-1 gap-3 px-4 pt-4">
-        <Text variant="title1">Your phone number</Text>
-        <Text variant="subhead" className="text-muted-foreground">
-          {"We'll text you a code to confirm it's you. Carrier rates may apply."}
-        </Text>
-        <View className="mt-4 flex-row gap-2">
-          <Button variant="outline" accessibilityLabel="Country code, India, plus 91">
-            <Text>+91</Text>
-          </Button>
-          <Input
-            className="flex-1"
-            value={phone}
-            onChangeText={setPhone}
-            placeholder="Phone number"
-            accessibilityLabel="Phone number"
-            keyboardType="phone-pad"
-            textContentType="telephoneNumber"
-            autoComplete="tel"
-            autoFocus
-          />
-        </View>
-      </View>
-      <View className="px-4 pb-6">
-        <Button size="lg" disabled={phone.trim().length === 0} onPress={() => router.push('/code')}>
-          <Text>Send code</Text>
+    <FormScreen
+      testID={TestIds.phone.screen}
+      footer={
+        <Button
+          size="lg"
+          testID={TestIds.phone.continue}
+          disabled={!evaluation.e164 || sending}
+          accessibilityState={{ disabled: !evaluation.e164 || sending, busy: sending }}
+          onPress={() => void send()}
+        >
+          <Text>{sending ? S.phone.sending : S.phone.sendCode}</Text>
         </Button>
-      </View>
-    </KeyboardAvoidingView>
+      }
+    >
+      <Text testID={TestIds.phone.title} variant="title1">
+        {S.phone.title}
+      </Text>
+      <Text variant="subhead" className="text-muted-foreground">
+        {S.phone.body}
+      </Text>
+      <PhoneField
+        country={country}
+        onCountryChange={(c) => {
+          setCountry(c);
+          setSendError(null);
+        }}
+        digits={digits}
+        onDigitsChange={(d) => {
+          setDigits(d);
+          setSendError(null);
+          if (blurred && evaluatePhone(d, country).e164) setBlurred(false);
+        }}
+        onBlur={() => setBlurred(digits.length > 0)}
+        onSubmit={() => void send()}
+        editable={!sending}
+        autoFocus
+        countryTestID={TestIds.phone.countryButton}
+        inputTestID={TestIds.phone.numberInput}
+      />
+      <ErrorLine testID={TestIds.phone.error} message={sendError ?? lengthError} />
+    </FormScreen>
   );
 }

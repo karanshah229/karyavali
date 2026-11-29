@@ -11,27 +11,29 @@ type EmptyStateProps = {
   icon: LucideIcon;
   title: string;
   body: string;
-  action?: { label: string; onPress(): void };
+  action?: { label: string; onPress(): void; testID?: string };
+  testID?: string;
+  titleTestID?: string;
 };
 
 /**
  * Empty state pattern (ux-spec §9.5): icon in a 56 pt rounded tile tinted with the primary
  * colour, title, body, optional primary button. Centred in the remaining space. No illustrations.
  */
-export function EmptyState({ icon, title, body, action }: EmptyStateProps) {
+export function EmptyState({ icon, title, body, action, testID, titleTestID }: EmptyStateProps) {
   return (
-    <View className="flex-1 items-center justify-center gap-3 px-8 py-8">
+    <View testID={testID} className="flex-1 items-center justify-center gap-3 px-8 py-8">
       <View className="mb-1 h-14 w-14 items-center justify-center rounded-xl bg-primary-tint">
         <Icon as={icon} size={28} className="text-primary" />
       </View>
-      <Text variant="title3" className="text-center">
+      <Text testID={titleTestID} variant="title3" className="text-center">
         {title}
       </Text>
-      <Text variant="muted" className="text-center" numberOfLines={3}>
+      <Text variant="muted" className="text-center">
         {body}
       </Text>
       {action ? (
-        <Button className="mt-3" onPress={action.onPress}>
+        <Button className="mt-3" testID={action.testID} onPress={action.onPress}>
           <Text>{action.label}</Text>
         </Button>
       ) : null}

@@ -1,15 +1,98 @@
-import { deviceRegion, normalizePhone } from './phone';
+import {
+  countryFor,
+  detectInternational,
+  deviceCountry,
+  deviceRegion,
+  evaluatePhone,
+  flagOf,
+  formatInternational,
+  formatNational,
+  INDIA,
+  nationalOf,
+  normalizePhone,
+  searchCountries,
+} from './phone';
 
 jest.mock('expo-localization', () => ({
   getLocales: () => [{ regionCode: 'GB' }],
 }));
+
+const UK = countryFor('GB');
 
 describe('phone (via @karyavali/shared)', () => {
   it('resolves the shared package and normalises an Indian number', () => {
     expect(normalizePhone('98765 43210')).toBe('+919876543210');
   });
 
-  it('reads the device region', () => {
+  it('reads the device region and country, India as fallback', () => {
     expect(deviceRegion()).toBe('GB');
+    expect(deviceCountry().callingCode).toBe('44');
+    expect(countryFor('ZZ')).toBe(INDIA);
+    expect(countryFor(null)).toBe(INDIA);
+  });
+});
+
+describe('evaluatePhone', () => {
+  it('accepts the dev test numbers', () => {
+    expect(evaluatePhone('9000000001', INDIA)).toEqual({ e164: '+919000000001', problem: null });
+    expect(evaluatePhone('90000 00005', INDIA).e164).toBe('+919000000005');
+  });
+
+  it('accepts a trunk zero for India', () => {
+    expect(evaluatePhone('09876543210', INDIA).e164).toBe('+919876543210');
+  });
+
+  it('reports too short and too long', () => {
+    expect(evaluatePhone('98765', INDIA)).toEqual({ e164: null, problem: 'short' });
+    expect(evaluatePhone('987654321012345', INDIA)).toEqual({ e164: null, problem: 'long' });
+  });
+
+  it('is empty without digits', () => {
+    expect(evaluatePhone('', INDIA)).toEqual({ e164: null, problem: null });
+  });
+
+  it('checks length for other countries', () => {
+    expect(evaluatePhone('7700900123', UK).e164).toBe('+447700900123');
+    expect(evaluatePhone('77', UK).problem).toBe('short');
+  });
+});
+
+describe('detectInternational', () => {
+  it('switches country on a pasted international number', () => {
+    const result = detectInternational('+44 7700 900123');
+    expect(result?.country.region).toBe('GB');
+    expect(result?.national).toBe('7700900123');
+  });
+
+  it('understands 00 prefix', () => {
+    expect(detectInternational('0091 98765 43210')?.country.region).toBe('IN');
+  });
+
+  it('ignores national input', () => {
+    expect(detectInternational('98765')).toBeNull();
+  });
+});
+
+describe('country helpers', () => {
+  it('searches by name, alias and code', () => {
+    expect(searchCountries('india').map((c) => c.region)).toContain('IN');
+    expect(searchCountries('uk').map((c) => c.region)).toContain('GB');
+    expect(searchCountries('+44').map((c) => c.region)).toContain('GB');
+    expect(searchCountries('zzzz')).toHaveLength(0);
+    expect(searchCountries('').length).toBeGreaterThan(200);
+  });
+
+  it('builds flags', () => {
+    expect(flagOf('IN')).toBe('🇮🇳');
+    expect(flagOf('bad')).toBe('');
+  });
+
+  it('formats numbers', () => {
+    expect(formatNational('', 'IN')).toBe('');
+    expect(formatNational('9876543210', 'IN').replace(/\D/g, '')).toBe('9876543210');
+    expect(formatInternational('+919876543210')).toBe('+91 98765 43210');
+    expect(formatInternational('nope')).toBe('nope');
+    expect(nationalOf('+919876543210', INDIA)).toBe('9876543210');
+    expect(nationalOf('+447700900123', INDIA)).toBe('447700900123');
   });
 });

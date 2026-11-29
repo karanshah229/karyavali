@@ -1,7 +1,10 @@
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { CircleAlert, Info, Palette, UsersRound } from 'lucide-react-native';
 import * as React from 'react';
-import { Platform, ScrollView, View } from 'react-native';
+import { Platform, Pressable, ScrollView, View } from 'react-native';
 
+import { ListRow, ListSection } from '@/components/list-row';
+import { PersonAvatar } from '@/components/person-avatar';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,99 +14,194 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
+import { TestIds } from '@/constants/test-ids';
+import { loadPermission } from '@/features/contacts/data/contacts-service';
+import { useContactsStore } from '@/features/contacts/stores/contacts';
+import { signOutAndClear } from '@/features/session/firebase-session';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { isOnlineNow } from '@/hooks/use-network';
+import { fmt, S } from '@/i18n';
+import { formatInternational } from '@/lib/phone';
 import { useAuthStore } from '@/stores/auth';
-import type { ThemePreference } from '@/stores/theme';
+import { usePendingWrites } from '@/stores/pending-writes';
 
-const APPEARANCE: { value: ThemePreference; label: string }[] = [
-  { value: 'system', label: 'System' },
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-];
+import { signOutBlocker } from '../domain/sign-out';
+import { useOwnAvatar } from '../hooks/use-own-avatar';
+import { useLocalProfile } from '../stores/local-profile';
 
-/**
- * P1 Profile and settings, M0 subset (ux-spec §10). Wave 2 adds Edit profile, People (contacts)
- * and About. Appearance (P5) is shown inline as a segmented control until its own screen exists.
- */
+type SignOutDialog = { kind: 'confirm' } | { kind: 'blocked'; message: string } | null;
+
+/** P1 Profile and settings, M0 subset (ux-spec §10). */
 export function ProfileScreen() {
   const router = useRouter();
-  const user = useAuthStore((s) => s.user);
-  const signOut = useAuthStore((s) => s.signOut);
-  const { preference, setPreference } = useColorScheme();
+  const profile = useAuthStore((s) => s.profile);
+  const phone = useAuthStore((s) => s.user?.phoneNumber ?? null);
+  const avatar = useOwnAvatar();
+  const photoFailed = useLocalProfile((s) => s.photoState === 'failed');
+  const permission = useContactsStore((s) => s.permission);
+  const { preference } = useColorScheme();
+  const [dialog, setDialog] = React.useState<SignOutDialog>(null);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      void loadPermission().catch(() => undefined);
+    }, []),
+  );
+
+  const contactsSubtitle =
+    permission.status === 'granted'
+      ? permission.limited
+        ? S.profile.contactsLimited
+        : S.profile.contactsOn
+      : permission.status === 'unknown'
+        ? null
+        : S.profile.contactsOff;
+
+  const startSignOut = async () => {
+    const blocker = signOutBlocker(await isOnlineNow(), usePendingWrites.getState().count);
+    setDialog(blocker ? { kind: 'blocked', message: blocker } : { kind: 'confirm' });
+  };
+
+  const name = profile?.displayName ?? '';
 
   return (
     <>
       <Stack.Screen
         options={{
-          title: 'Profile and settings',
+          title: S.profile.title,
           headerRight:
             Platform.OS === 'ios'
               ? () => (
-                  <Button variant="ghost" onPress={() => router.back()}>
-                    <Text className="text-primary">Done</Text>
+                  <Button
+                    variant="ghost"
+                    testID={TestIds.profile.done}
+                    onPress={() => router.back()}
+                  >
+                    <Text className="font-semibold text-primary">{S.common.done}</Text>
                   </Button>
                 )
               : undefined,
         }}
       />
-      <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-4">
-        <Card>
-          <CardContent className="gap-1">
-            <Text variant="headline">{user?.displayName ?? 'Your name'}</Text>
-            <Text variant="subhead" className="text-muted-foreground">
-              {user?.phoneNumber ?? 'Phone number'}
+      <ScrollView
+        testID={TestIds.profile.screen}
+        className="flex-1 bg-background"
+        contentContainerClassName="gap-6 p-4"
+      >
+        <Pressable
+          testID={TestIds.profile.headerCard}
+          onPress={() => router.push('/profile/edit')}
+          className="flex-row items-center gap-4 rounded-xl bg-card p-4 active:bg-accent"
+          accessibilityRole="button"
+          accessibilityLabel={[
+            fmt(S.profile.editProfileLabel, { name }),
+            phone ? formatInternational(phone) : null,
+            photoFailed ? S.profile.photoFailedBadge : null,
+          ]
+            .filter(Boolean)
+            .join(', ')}
+        >
+          <View>
+            <PersonAvatar name={name} uri={avatar} size="lg" />
+            {photoFailed ? (
+              <View className="absolute -right-1 -top-1 rounded-full bg-card">
+                <Icon as={CircleAlert} size={20} className="text-destructive" />
+              </View>
+            ) : null}
+          </View>
+          <View className="flex-1 gap-0.5">
+            <Text testID={TestIds.profile.name} variant="headline">
+              {name}
             </Text>
-          </CardContent>
-        </Card>
+            {phone ? (
+              <Text testID={TestIds.profile.phone} variant="muted">
+                {formatInternational(phone)}
+              </Text>
+            ) : null}
+          </View>
+        </Pressable>
 
-        <View className="gap-2">
-          <Text variant="section" role="heading" className="px-1">
-            Appearance
-          </Text>
-          <Tabs value={preference} onValueChange={(v) => setPreference(v as ThemePreference)}>
-            <TabsList>
-              {APPEARANCE.map((o) => (
-                <TabsTrigger key={o.value} value={o.value}>
-                  <Text>{o.label}</Text>
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-        </View>
+        <ListSection header={S.profile.general}>
+          <ListRow
+            testID={TestIds.profile.peopleRow}
+            icon={UsersRound}
+            title={S.profile.people}
+            subtitle={contactsSubtitle}
+            navigates
+            onPress={() => router.push('/profile/people')}
+          />
+          <ListRow
+            testID={TestIds.profile.appearanceRow}
+            icon={Palette}
+            title={S.profile.appearance}
+            value={S.appearance[preference]}
+            navigates
+            onPress={() => router.push('/profile/appearance')}
+          />
+        </ListSection>
 
-        <Separator />
+        <ListSection>
+          <ListRow
+            testID={TestIds.profile.aboutRow}
+            icon={Info}
+            title={S.profile.about}
+            navigates
+            onPress={() => router.push('/profile/about')}
+          />
+        </ListSection>
 
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button variant="ghost">
-              <Text className="text-destructive">Sign out</Text>
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Sign out?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Your tasks will be removed from this phone. They stay safe in your account.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>
-                <Text>Cancel</Text>
-              </AlertDialogCancel>
-              <AlertDialogAction onPress={signOut} className="bg-destructive">
-                <Text className="text-destructive-foreground">Sign out</Text>
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <Button
+          variant="ghost"
+          testID={TestIds.profile.signOut}
+          className="bg-card"
+          onPress={() => void startSignOut()}
+        >
+          <Text className="text-destructive">{S.profile.signOut}</Text>
+        </Button>
       </ScrollView>
+
+      <AlertDialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
+        <AlertDialogContent>
+          {dialog?.kind === 'blocked' ? (
+            <>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{S.profile.signOutTitle}</AlertDialogTitle>
+                <AlertDialogDescription testID={TestIds.profile.signOutBlocked}>
+                  {dialog.message}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel testID={TestIds.profile.signOutCancel}>
+                  <Text>{S.common.done}</Text>
+                </AlertDialogCancel>
+              </AlertDialogFooter>
+            </>
+          ) : (
+            <>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{S.profile.signOutTitle}</AlertDialogTitle>
+                <AlertDialogDescription>{S.profile.signOutBody}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel testID={TestIds.profile.signOutCancel}>
+                  <Text>{S.common.cancel}</Text>
+                </AlertDialogCancel>
+                <AlertDialogAction
+                  testID={TestIds.profile.signOutConfirm}
+                  className="bg-destructive"
+                  onPress={() => void signOutAndClear()}
+                >
+                  <Text className="text-destructive-foreground">{S.profile.signOut}</Text>
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </>
+          )}
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
