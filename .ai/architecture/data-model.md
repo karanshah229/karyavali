@@ -178,6 +178,18 @@ Assigning someone not in `memberIds` does **not** make them a member. They get t
 - `people/{pid}/contacts/{contactId}`: private manual contacts {name, phoneE164, deviceContactId?, numberLabel?}.
 - Audit: completing with open blockers stores `openBlockerIds` in meta; type `shared_whatsapp`.
 
+## Implementation additions (backend, 2026-11-29)
+
+- `phoneKeys/{phoneKey} → {personId}`: server-only index keeping phone numbers unique.
+- A person can read their own `people/{pid}`; nobody else can.
+- `peoplePublic.phoneMasked` for dormant display (L2).
+- `members.via` gains `creator` for the owner's own member doc.
+- Only the owner edits project settings (including tags). Viewers cannot comment.
+- Reactions, order-only moves and derived fields are not audited.
+- Clients must `update` tasks, never full `set`.
+- `recordShare` callable writes the `shared_whatsapp` History event.
+- Known limit: the assignee checklist rule only checks list length; an assignee could change item text (rules cannot compare items).
+
 ## Queries and indexes
 
 | Screen | Query |
