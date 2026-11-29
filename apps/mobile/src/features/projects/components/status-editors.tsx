@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { SheetTextInput } from '@/components/ui/sheet';
+import { runAfterSheetsClose, SheetTextInput } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { addColumn, deleteColumn, updateColumn, type ProjectDoc } from '@/data';
@@ -163,7 +163,7 @@ function EditStatusForm({
             disabled={!deletable}
             onPress={() => {
               onClose();
-              setTimeout(() => onDelete(editing), 250);
+              runAfterSheetsClose(() => onDelete(editing));
             }}
           >
             <Text className="text-destructive">{PS.editStatus.delete}</Text>

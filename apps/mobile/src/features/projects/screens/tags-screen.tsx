@@ -11,7 +11,7 @@ import { ControlledSheet } from '@/components/ui/action-sheet';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
-import { SheetTextInput } from '@/components/ui/sheet';
+import { runAfterSheetsClose, SheetTextInput } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import {
@@ -118,7 +118,7 @@ export function TagsScreen() {
             onClose={() => setEditing(null)}
             onDelete={(id) => {
               setEditing(null);
-              setTimeout(() => setDeleting(id), 250);
+              runAfterSheetsClose(() => setDeleting(id));
             }}
           />
         ) : null}

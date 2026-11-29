@@ -13,6 +13,11 @@ import { useMyTasksOptions } from '../stores/my-tasks-options';
 
 const mockPush = jest.fn();
 const mockOpenQuickAdd = jest.fn();
+// Menu follow-ups normally wait for the sheet's close animation; run them at once in tests.
+jest.mock('@/components/ui/sheet-queue', () => ({
+  ...jest.requireActual('@/components/ui/sheet-queue'),
+  runAfterSheetsClose: (fn: () => void) => fn(),
+}));
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
   Stack: { Screen: require('@/features/tasks/__fixtures__/stubs').StackScreenStub },

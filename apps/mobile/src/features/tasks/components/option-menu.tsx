@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/ui/icon';
-import { Sheet, SheetView, type SheetRef } from '@/components/ui/sheet';
+import { runAfterSheetsClose, Sheet, SheetView, type SheetRef } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 
@@ -48,7 +48,8 @@ export function OptionMenu({ ref, title, sections, onSelect, testID }: OptionMen
   }));
   const choose = (key: string) => {
     sheet.current?.dismiss();
-    onSelect(key);
+    // After the close animation, so a confirm dialog or sheet it opens is shown (sheet-queue.ts).
+    runAfterSheetsClose(() => onSelect(key));
   };
   return (
     <Sheet ref={sheet} accessibilityLabel={title}>

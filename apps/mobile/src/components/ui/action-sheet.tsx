@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/ui/icon';
-import { Sheet, SheetView, type SheetRef } from '@/components/ui/sheet';
+import { runAfterSheetsClose, Sheet, SheetView, type SheetRef } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 
@@ -130,8 +130,8 @@ export function ActionSheet({
                 }}
                 onPress={() => {
                   onClose();
-                  // Let the sheet start closing so a follow-up dialog/sheet never stacks on it.
-                  setTimeout(action.onPress, 350);
+                  // Runs once the sheet has finished closing, so a dialog or sheet it opens is shown.
+                  runAfterSheetsClose(action.onPress);
                 }}
                 className={cn(
                   'min-h-12 flex-row items-center gap-3 px-5 py-3 active:bg-accent',

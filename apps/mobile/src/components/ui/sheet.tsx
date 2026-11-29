@@ -14,6 +14,8 @@ import {
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { overlay } from '@/theme/tokens';
 
+import { beginSheetClose } from './sheet-queue';
+
 /**
  * Bottom sheet for quick add, pickers, menus and short forms (ux-spec §7), built on React Native's
  * own `Modal` (slide up over a scrim). Full-screen places (task detail, settings) are routes.
@@ -99,9 +101,12 @@ function Sheet({
   }, [onDismiss]);
   const keyboard = useKeyboardHeight(visible);
 
+  const endClose = React.useRef<(() => void) | null>(null);
   const close = React.useCallback(() => {
     if (!visibleRef.current) return;
     visibleRef.current = false;
+    // Follow-ups (dialogs, other sheets) wait for the close animation: see sheet-queue.ts.
+    endClose.current = beginSheetClose();
     setVisible(false);
     onDismissRef.current?.();
   }, []);
@@ -134,6 +139,7 @@ function Sheet({
       statusBarTranslucent
       navigationBarTranslucent
       onRequestClose={close}
+      onDismiss={() => endClose.current?.()}
     >
       <View
         style={styles.root}
@@ -192,4 +198,5 @@ const styles = StyleSheet.create({
 });
 
 export { Sheet, SheetProvider, SheetTextInput, SheetView };
+export { runAfterSheetsClose } from './sheet-queue';
 export type { SheetProps, SheetRef };
