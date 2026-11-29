@@ -6,3 +6,5 @@ expo-env.d.ts
 # @end expo-cli
 # The root .gitignore ignores lib/ (build output); src/lib is source code.
 !/src/lib/
+
+.jest-cache/
