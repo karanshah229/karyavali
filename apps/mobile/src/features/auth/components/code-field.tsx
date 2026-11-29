@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Animated, Pressable, TextInput, View } from 'react-native';
+import { Animated, TextInput, View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
 import { useReduceMotion } from '@/hooks/use-reduce-motion';
@@ -51,11 +51,9 @@ export function CodeField({
   const activeIndex = Math.min(value.length, CODE_LENGTH - 1);
 
   return (
-    <Pressable
-      onPress={() => ref.current?.focus()}
-      accessible={false}
-      importantForAccessibility="no"
-    >
+    // Plain container (not pressable): the transparent input on top receives taps, and the
+    // only TalkBack stop is the input itself ("Verification code, 6 digits").
+    <View>
       <Animated.View
         className="flex-row justify-between gap-2"
         style={{ transform: [{ translateX: shake }] }}
@@ -103,6 +101,6 @@ export function CodeField({
         className="absolute inset-0 text-transparent"
         style={{ color: 'transparent', opacity: 0.02 }}
       />
-    </Pressable>
+    </View>
   );
 }

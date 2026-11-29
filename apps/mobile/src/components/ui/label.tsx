@@ -12,6 +12,25 @@ function Label({
   disabled,
   ...props
 }: React.ComponentProps<typeof LabelPrimitive.Text>) {
+  const textClass = cn(
+    'text-foreground ios:text-subhead-ios android:text-subhead-android font-medium',
+    Platform.select({ web: 'leading-none' }),
+    className,
+  );
+  // A field label above an input that carries its own accessibilityLabel: plain text, not a
+  // control. A pressable label would be a second, unlabelled-size TalkBack stop that repeats the
+  // input's name (WCAG duplicate label, 48 dp target).
+  if (!onPress && !onLongPress && !onPressIn && !onPressOut) {
+    return (
+      <LabelPrimitive.Text
+        className={textClass}
+        accessible={false}
+        importantForAccessibility="no"
+        accessibilityElementsHidden
+        {...props}
+      />
+    );
+  }
   return (
     <LabelPrimitive.Root
       className={cn(
@@ -27,14 +46,7 @@ function Label({
       onPressOut={onPressOut}
       disabled={disabled}
     >
-      <LabelPrimitive.Text
-        className={cn(
-          'text-foreground ios:text-subhead-ios android:text-subhead-android font-medium',
-          Platform.select({ web: 'leading-none' }),
-          className,
-        )}
-        {...props}
-      />
+      <LabelPrimitive.Text className={textClass} {...props} />
     </LabelPrimitive.Root>
   );
 }

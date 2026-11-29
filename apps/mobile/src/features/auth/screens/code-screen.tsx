@@ -161,7 +161,7 @@ export function CodeScreen() {
         <Button
           variant="link"
           size="sm"
-          className="px-1"
+          className="min-h-12 px-2"
           testID={TestIds.code.change}
           accessibilityLabel={S.code.changeLabel}
           onPress={() => router.back()}

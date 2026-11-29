@@ -75,6 +75,7 @@ export function WelcomeScreen() {
           <Button
             variant="link"
             size="sm"
+            className="min-h-12"
             testID={TestIds.welcome.termsLink}
             accessibilityRole="link"
             onPress={() => void WebBrowser.openBrowserAsync(LINKS.terms)}
@@ -87,6 +88,7 @@ export function WelcomeScreen() {
           <Button
             variant="link"
             size="sm"
+            className="min-h-12"
             testID={TestIds.welcome.privacyLink}
             accessibilityRole="link"
             onPress={() => void WebBrowser.openBrowserAsync(LINKS.privacy)}

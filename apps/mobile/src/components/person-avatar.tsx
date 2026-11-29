@@ -56,6 +56,11 @@ export function PersonAvatar({ name, uri, size = 'md', dormant, className }: Per
           {letters ? (
             <Text
               variant={s.text}
+              // Initials must stay inside the circle at 200 % font size; they are decorative
+              // (the row or button carries the name).
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              maxFontSizeMultiplier={1.2}
               className={cn('font-semibold', dormant ? 'text-muted-foreground' : 'text-primary')}
             >
               {letters}

@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import * as React from 'react';
 import { Platform } from 'react-native';
 
+import { renderHeaderTitle } from '@/components/navigation/header-title';
 import { ProfileButton } from '@/components/navigation/profile-button';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
@@ -22,6 +23,7 @@ export function TabStack({ children }: { children?: React.ReactNode }) {
         headerLargeStyle: { backgroundColor: colors.background },
         headerTintColor: colors.primary,
         headerTitleStyle: { color: colors.foreground },
+        headerTitle: renderHeaderTitle,
         headerBackButtonDisplayMode: 'minimal',
         contentStyle: { backgroundColor: colors.background },
       }}

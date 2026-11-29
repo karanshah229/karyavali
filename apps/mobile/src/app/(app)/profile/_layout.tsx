@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import * as React from 'react';
 
+import { renderHeaderTitle } from '@/components/navigation/header-title';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 /**
@@ -15,6 +16,7 @@ export default function ProfileLayout() {
         headerShadowVisible: false,
         headerTintColor: colors.primary,
         headerTitleStyle: { color: colors.foreground },
+        headerTitle: renderHeaderTitle,
         headerStyle: { backgroundColor: colors.background },
         headerBackButtonDisplayMode: 'minimal',
         contentStyle: { backgroundColor: colors.background },

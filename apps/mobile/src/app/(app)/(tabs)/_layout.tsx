@@ -28,15 +28,15 @@ export default function TabsLayout() {
       backgroundColor={colors.card}
       indicatorColor={colors.primaryTint}
     >
-      <NativeTabs.Trigger name="(my-tasks)">
+      <NativeTabs.Trigger name="(my-tasks)" indicatorColor={colors.primaryTint}>
         <NativeTabs.Trigger.Icon sf="checklist" md="checklist" />
         <NativeTabs.Trigger.Label>{S.shell.tabs.myTasks}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="(projects)">
+      <NativeTabs.Trigger name="(projects)" indicatorColor={colors.primaryTint}>
         <NativeTabs.Trigger.Icon sf={{ default: 'folder', selected: 'folder.fill' }} md="folder" />
         <NativeTabs.Trigger.Label>{S.shell.tabs.projects}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="(search)" role="search">
+      <NativeTabs.Trigger name="(search)" role="search" indicatorColor={colors.primaryTint}>
         <NativeTabs.Trigger.Icon sf="magnifyingglass" md="search" />
         <NativeTabs.Trigger.Label>{S.shell.tabs.search}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
