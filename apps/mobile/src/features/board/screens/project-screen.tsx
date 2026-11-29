@@ -465,7 +465,9 @@ export function ProjectScreen() {
   const noTasks = topLevel.length === 0;
   const noResults = !noTasks && matchCount === 0 && isFiltered(filters, search);
   const fabColumn =
-    view === 'board' ? groups[page]?.column.id : (firstColumnOf(columns, 'open')?.id ?? undefined);
+    view === 'board'
+      ? (groups[Math.min(page, groups.length - 1)]?.column.id ?? undefined)
+      : (firstColumnOf(columns, 'open')?.id ?? undefined);
 
   const subHeader = (
     <View className="gap-2 pb-2 pt-1">

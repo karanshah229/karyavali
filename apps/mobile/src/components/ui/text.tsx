@@ -10,7 +10,12 @@ import { cn } from '@/lib/utils';
  * iOS uses the iOS text styles, Android the Material 3 roles. Sizes scale with the system font
  * size (allowFontScaling stays on).
  */
-const textVariants = cva('text-foreground ios:text-body-ios android:text-body-android', {
+// shrink-0: on Android, Yoga can lay a Text out narrower than it measured it when the parent row
+// uses gap (and in some stretch cases). The text then wraps inside a box sized for one line and
+// its last word is clipped with no ellipsis ("Add task" shows "Add"). A Text that does not shrink
+// keeps its measured width; it still wraps to the available width when measured. Opt back in
+// with the shrink or flex-1 classes (truncated titles, fill-the-row labels).
+const textVariants = cva('shrink-0 text-foreground ios:text-body-ios android:text-body-android', {
   variants: {
     variant: {
       default: '',

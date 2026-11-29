@@ -148,6 +148,22 @@ export function BoardView({
     [hRef, interval, pages, onPageChange],
   );
 
+  // Statuses removed (deleted here, in J6 or by another phone): never leave the board on the
+  // ghost "+ Add status" page or past the end. Adjusted during render (no effect round trip).
+  const lastColumn = Math.max(0, groups.length - 1);
+  const [columnCount, setColumnCount] = React.useState(groups.length);
+  if (columnCount !== groups.length) {
+    setColumnCount(groups.length);
+    if (groups.length < columnCount && page > lastColumn) setPage(lastColumn);
+  }
+  const shownPage = Math.min(page, canEdit ? groups.length : lastColumn);
+  React.useEffect(() => {
+    hRef.current?.scrollTo({ x: Math.min(page, lastColumn) * interval, animated: false });
+    onPageChange?.(Math.min(page, lastColumn));
+    // Only when the number of statuses changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groups.length]);
+
   // Keep the initial page after layout (e.g. coming back to the screen).
   const didInit = React.useRef(false);
   const onContentLayout = () => {
@@ -389,7 +405,12 @@ export function BoardView({
 
   return (
     <View testID={TestIds.board.view} className="flex-1">
-      <StatusStrip groups={groups} current={page} onSelect={scrollToPage} dragTarget={dragCol} />
+      <StatusStrip
+        groups={groups}
+        current={shownPage}
+        onSelect={scrollToPage}
+        dragTarget={dragCol}
+      />
       <View className="flex-1" onLayout={(e) => setBoardH(e.nativeEvent.layout.height)}>
         <Animated.ScrollView
           ref={hRef}

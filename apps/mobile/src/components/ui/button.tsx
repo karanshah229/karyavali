@@ -36,7 +36,8 @@ const buttonVariants = cva('group shrink-0 flex-row items-center justify-center 
 });
 
 const buttonTextVariants = cva(
-  'shrink text-center ios:text-label-ios android:text-label-android text-foreground',
+  // shrink-0, not shrink: see text.tsx (labels were clipped to their first words on Android).
+  'shrink-0 text-center ios:text-label-ios android:text-label-android text-foreground',
   {
     variants: {
       variant: {

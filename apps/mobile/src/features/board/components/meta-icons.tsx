@@ -88,8 +88,8 @@ export function TagPill({
 }) {
   const c = TAG_COLOR_CLASSES[color] ?? TAG_COLOR_CLASSES.gray!;
   return (
-    <View className={cn('rounded-full px-2 py-0.5', c.bg, className)}>
-      <Text variant="footnote" className={c.fg} numberOfLines={1}>
+    <View className={cn('shrink rounded-full px-2 py-0.5', c.bg, className)}>
+      <Text variant="footnote" className={cn('shrink', c.fg)} numberOfLines={1}>
         {name}
       </Text>
     </View>
