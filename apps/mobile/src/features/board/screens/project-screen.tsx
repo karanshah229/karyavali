@@ -76,6 +76,7 @@ import { FilterSheet } from '../components/filter-sheet';
 import { ListView, type ListSectionModel } from '../components/list-view';
 import { useTaskActions } from '../components/task-actions';
 import { cardInfo, childrenByParent, type CardInfo } from '../domain/card';
+import { projectViewState } from '../domain/project-view-state';
 import { projectSubHref, PROJECTS_HREF } from '../navigation';
 import { useBoardPrefs, useProjectPrefs } from '../stores/board-prefs';
 import { BS } from '../strings';
@@ -101,8 +102,21 @@ export function ProjectScreen() {
   const projectState = useProject(projectId);
   // The projects list (also live, also offline-first) usually has the project already, e.g. right
   // after J2 created it: use it for the header and body until the document listener answers.
-  const listed = useAllProjects().data.find((p) => p.id === projectId) ?? null;
-  const project = projectState.data ?? listed;
+  const allProjects = useAllProjects().data;
+  const listed = allProjects.find((p) => p.id === projectId) ?? null;
+  const viewState = projectViewState(projectState, listed);
+  // Diagnostics (logcat ReactNativeJS, release builds too): J3 still has no project after 5 s.
+  const allCount = allProjects.length;
+  React.useEffect(() => {
+    if (viewState.kind !== 'loading') return;
+    const timer = setTimeout(() => {
+      console.log(
+        `[karyavali] J3 still loading project=${projectId} docLoading=${projectState.loading} listedProjects=${allCount}`,
+      );
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [viewState.kind, projectId, projectState.loading, allCount]);
+  const project = viewState.kind === 'ready' ? viewState.project : null;
   const tasksState = useBoardTasks(projectId);
   const { pins, projects: pinnedProjects, tasks: pinnedTasks } = usePinLookup();
   const failedIds = useWriteErrors((s) => s.errors);
@@ -306,7 +320,7 @@ export function ProjectScreen() {
 
   // ---------- states ----------
   // Skeleton only while there is no project at all; tasks fill in when they arrive.
-  if (!project && projectState.loading) {
+  if (viewState.kind === 'loading') {
     return (
       <View testID={TestIds.project.screen} className="flex-1 bg-background">
         <Stack.Screen options={screenOptions} />

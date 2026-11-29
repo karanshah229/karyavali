@@ -3,7 +3,6 @@ import {
   collectionGroup,
   doc,
   limit,
-  onSnapshot,
   orderBy,
   query,
   where,
@@ -27,6 +26,7 @@ import {
 import { db } from '@/lib/firebase';
 import { useAuthStore } from '@/stores/auth';
 
+import { useCorpusTasks } from './corpus';
 import {
   millis,
   projectIdFromTaskPath,
@@ -278,9 +278,13 @@ export function usePinLookup(): { projects: Set<string>; tasks: Set<string>; pin
 
 // ---------- search corpus ----------
 
+const corpusQuery = (projectId: string, scope: 'board' | 'archived') =>
+  buildTaskQuery(scope, { projectId });
+
 /**
  * Everything on this phone for on-device Search (X1): my projects (archived included) and, per
  * project, its live tasks (board query) plus archived tasks. Deleted tasks are never included.
+ * Listeners are shared between consumers and added / removed one project at a time (corpus.ts).
  */
 export function useSearchCorpus(): {
   projects: ProjectDoc[];
@@ -288,38 +292,7 @@ export function useSearchCorpus(): {
   loading: boolean;
 } {
   const projects = useAllProjects();
-  const [byKey, setByKey] = React.useState<Record<string, TaskDoc[]>>({});
-  const ids = projects.data.map((p) => p.id).join('|');
-
-  React.useEffect(() => {
-    if (!ids) return;
-    const unsubs = ids.split('|').flatMap((projectId) =>
-      (['board', 'archived'] as const).map((name) =>
-        onSnapshot(
-          buildTaskQuery(name, { projectId }),
-          (snap) =>
-            setByKey((s) => ({
-              ...s,
-              [`${name}:${projectId}`]: snap.docs.map((d) =>
-                toTaskDoc(projectId, d.id, d.data() as Partial<Task<TimestampLike>>, {
-                  pending: d.metadata.hasPendingWrites,
-                  fromCache: d.metadata.fromCache,
-                }),
-              ),
-            })),
-          () => undefined,
-        ),
-      ),
-    );
-    return () => unsubs.forEach((u) => u());
-  }, [ids]);
-
-  const tasks = React.useMemo(() => {
-    const keep = new Set(ids.split('|'));
-    return Object.entries(byKey)
-      .filter(([key]) => keep.has(key.slice(key.indexOf(':') + 1)))
-      .flatMap(([, list]) => list);
-  }, [byKey, ids]);
-
+  const ids = React.useMemo(() => projects.data.map((p) => p.id), [projects.data]);
+  const tasks = useCorpusTasks(ids, corpusQuery);
   return { projects: projects.data, tasks, loading: projects.loading };
 }

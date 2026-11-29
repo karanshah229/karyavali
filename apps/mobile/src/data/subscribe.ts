@@ -101,7 +101,8 @@ export function useLiveQuery<T>(
       },
       (error) => {
         const delay = retryDelay(attempt, hadData.current === key);
-        if (__DEV__) console.warn(`[data] listener ${key} failed (${codeOf(error)})`);
+        // Logged in release too (logcat ReactNativeJS) so field failures can be diagnosed.
+        console.warn(`[karyavali] listener ${key} failed (${codeOf(error)}), attempt ${attempt}`);
         if (delay !== null) {
           timer = setTimeout(retry, delay);
           return;
@@ -157,7 +158,8 @@ export function useLiveDoc<T>(
       },
       (error) => {
         const delay = retryDelay(attempt, hadData.current === key);
-        if (__DEV__) console.warn(`[data] listener ${key} failed (${codeOf(error)})`);
+        // Logged in release too (logcat ReactNativeJS) so field failures can be diagnosed.
+        console.warn(`[karyavali] listener ${key} failed (${codeOf(error)}), attempt ${attempt}`);
         if (delay !== null) {
           // Keep what we had (e.g. the project from the local write) while re-attaching.
           timer = setTimeout(retry, delay);
