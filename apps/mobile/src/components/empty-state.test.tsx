@@ -1,0 +1,28 @@
+import { render, screen } from '@testing-library/react-native';
+import { Folder } from 'lucide-react-native';
+import * as React from 'react';
+
+import { EmptyState } from './empty-state';
+
+describe('EmptyState', () => {
+  it('shows the title as a heading and the body', async () => {
+    await render(
+      <EmptyState icon={Folder} title="No projects yet" body="Projects will show up here." />,
+    );
+    expect(screen.getByRole('heading', { name: 'No projects yet' })).toBeOnTheScreen();
+    expect(screen.getByText('Projects will show up here.')).toBeOnTheScreen();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('renders the optional action as a button', async () => {
+    await render(
+      <EmptyState
+        icon={Folder}
+        title="Add your first task"
+        body="Tasks you create show up here."
+        action={{ label: 'Add your first task', onPress: () => {} }}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Add your first task' })).toBeOnTheScreen();
+  });
+});

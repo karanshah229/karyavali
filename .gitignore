@@ -31,7 +31,8 @@ GoogleService-Info.plist
 service-account*.json
 
 # build output
-lib/
+/functions/lib/
+/packages/*/lib/
 build/
 coverage/
 *.tsbuildinfo

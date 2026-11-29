@@ -1,0 +1,67 @@
+# Karyavali mobile app
+
+Expo SDK 58 · React Native 0.88 (New Architecture) · Expo Router (typed routes) · dev client ·
+NativeWind 4 + React Native Reusables · React Native Firebase 27 · Jest (jest-expo) + RNTL.
+
+An independent npm project: run every command from `apps/mobile/`.
+
+## Commands
+
+| Command                              | What it does                                                         |
+| ------------------------------------ | -------------------------------------------------------------------- |
+| `npm start`                          | Metro for the dev client                                             |
+| `npm run android` / `npm run ios`    | Build and run the dev client locally                                 |
+| `npm run typecheck`                  | `tsc --noEmit` (strict)                                              |
+| `npm run lint`                       | ESLint flat config (expo, react-native-a11y, import order, prettier) |
+| `npm test` / `npm run test:coverage` | Jest; coverage goes to `coverage/lcov.info`                          |
+| `npm run doctor`                     | expo-doctor                                                          |
+| `npm run theme:css`                  | Regenerates `global.css` from `src/theme/tokens.ts`                  |
+| `npm run check`                      | typecheck + lint + test                                              |
+
+## Environments and Firebase config
+
+`APP_ENV` (read by `app.config.ts`) picks the Firebase project: `dev` → `karyavali-dev` (default),
+`prod` → `karyavali-prod` (only with `APP_ENV=prod`, never implicit).
+
+Native config files live in `firebase-config/<env>/google-services.json` and
+`GoogleService-Info.plist` (git-ignored). `GOOGLE_SERVICES_JSON` / `GOOGLE_SERVICE_INFO_PLIST`
+override the paths (EAS file variables, CI). When a file is missing, `expo start`, lint and tests
+still work (with a warning); `expo prebuild` / `expo run:*` stop with a message naming the file.
+
+**App id:** `com.karyavali.app` for both environments (it is the app registered in
+`karyavali-dev`). A side-by-side `.dev` variant is not needed while only dev exists; add one with
+its own Firebase app registration when a prod project is created.
+
+## Layout
+
+| Path                    | Contents                                                                                                                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/app/`              | Routes only. `(auth)` Welcome → Phone → Code → Your profile; `(app)/(tabs)` My Tasks · Projects · Search; `(app)/profile`                                                |
+| `src/features/<slice>/` | Screens and slice code: auth, onboarding, contacts, projects, tasks, inbox (M2), profile, search                                                                         |
+| `src/components/ui/`    | React Native Reusables primitives (added with the RNR CLI, then adapted to the tokens and 48 dp targets) plus `sheet` (@gorhom/bottom-sheet) and `toast` (sonner-native) |
+| `src/theme/`            | Design tokens (source of truth), colour/contrast utilities, navigation theme                                                                                             |
+| `src/lib/`              | Firebase wrappers (lazy, Firestore persistence on), env, phone                                                                                                           |
+| `src/stores/`           | zustand stores: auth (stubbed signed out until wave 2), theme preference                                                                                                 |
+
+`@/` maps to `src/`. `@karyavali/shared` maps to `../../packages/shared/src` (tsconfig paths, Metro
+`watchFolders` + `extraNodeModules`, Jest `moduleNameMapper`).
+
+## Android build on Windows
+
+`android/` is generated (`npx expo prebuild --platform android --clean`) and git-ignored. From Git
+Bash in `apps/mobile/`:
+
+```bash
+export ANDROID_HOME="$LOCALAPPDATA/Android/Sdk"
+# The SDK's CMake 3.22 ninja fails on reanimated's long paths; use Visual Studio's CMake/ninja.
+VSCM="/c/Program Files/Microsoft Visual Studio/18/Community/Common7/IDE/CommonExtensions/Microsoft/CMake"
+export PATH="$VSCM/Ninja:$PATH"
+echo "cmake.dir=C:/Program Files/Microsoft Visual Studio/18/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake" > android/local.properties
+# The JDK fails with "Unable to establish loopback connection" under the 8.3 temp path.
+mkdir -p android/.jtmp && export JAVA_TOOL_OPTIONS="-Djdk.net.unixdomain.tmpdir=$(cygpath -w "$PWD/android/.jtmp")"
+# The generated 512 MB metaspace runs out (D8 OutOfMemoryError: Metaspace); raise it per command.
+(cd android && ./gradlew assembleDebug -PreactNativeArchitectures=arm64-v8a "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m" && ./gradlew --stop)
+```
+
+Use `assembleRelease` for a standalone APK (signed with the debug keystore, so it only works
+against dev).

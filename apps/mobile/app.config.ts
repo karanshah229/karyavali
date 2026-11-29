@@ -1,0 +1,142 @@
+/// <reference types="node" />
+// Runs in Node when Expo reads the config (not in the app bundle).
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+
+import type { ConfigContext, ExpoConfig } from 'expo/config';
+
+/**
+ * Which Firebase project a build talks to (read when the app is bundled or prebuilt):
+ *   dev  → karyavali-dev (the default)
+ *   prod → karyavali-prod (does not exist yet; only ever selected with APP_ENV=prod)
+ *
+ * Config files come from firebase-config/<env>/ (git-ignored), or from the paths in
+ * GOOGLE_SERVICES_JSON / GOOGLE_SERVICE_INFO_PLIST (EAS file variables, CI).
+ */
+const APP_ENV = process.env.APP_ENV || 'dev';
+if (APP_ENV !== 'dev' && APP_ENV !== 'prod') {
+  throw new Error(`APP_ENV must be "dev" or "prod" (got "${APP_ENV}")`);
+}
+
+/**
+ * Android application id and iOS bundle id. One id for both environments: the Firebase app
+ * registered in karyavali-dev is com.karyavali.app. A side-by-side `.dev` variant can be added
+ * once a prod project exists (it needs its own Firebase app registration).
+ */
+const APP_ID = 'com.karyavali.app';
+
+const FILE_ENV_VARS = {
+  'google-services.json': 'GOOGLE_SERVICES_JSON',
+  'GoogleService-Info.plist': 'GOOGLE_SERVICE_INFO_PLIST',
+} as const;
+type FirebaseFile = keyof typeof FILE_ENV_VARS;
+
+/**
+ * Commands that generate or build native projects need the Firebase files. Everything else
+ * (expo start, expo-doctor, expo config, lint tooling) only warns, so the JS side keeps working
+ * on a fresh clone before the files are in place.
+ */
+const NATIVE_COMMANDS = ['prebuild', 'run:android', 'run:ios', 'export:embed'];
+const needsNativeFiles =
+  process.env.EAS_BUILD === 'true' || process.argv.some((arg) => NATIVE_COMMANDS.includes(arg));
+
+const warned = new Set<string>();
+
+/** The env-provided path if that file exists, else firebase-config/<env>/<name>. */
+function firebaseFile(name: FirebaseFile): string | undefined {
+  const envVar = FILE_ENV_VARS[name];
+  // Explicit property access (expo/no-dynamic-env-var).
+  const fromEnv =
+    name === 'google-services.json'
+      ? process.env.GOOGLE_SERVICES_JSON
+      : process.env.GOOGLE_SERVICE_INFO_PLIST;
+  if (fromEnv && existsSync(fromEnv)) return fromEnv;
+  const local = `./firebase-config/${APP_ENV}/${name}`;
+  if (existsSync(path.resolve(__dirname, local))) return local;
+
+  const message =
+    `Missing Firebase config: apps/mobile/firebase-config/${APP_ENV}/${name}. ` +
+    `Download it from the Firebase console (project karyavali-${APP_ENV}, app ${APP_ID}) or with ` +
+    `\`firebase apps:sdkconfig --project karyavali-${APP_ENV}\`, or set ${envVar} to its path.`;
+  if (needsNativeFiles) throw new Error(message);
+  if (!warned.has(name)) {
+    warned.add(name);
+    console.warn(`[app.config] ${message} Native builds will fail until it exists.`);
+  }
+  return undefined;
+}
+
+export default ({ config }: ConfigContext): ExpoConfig => ({
+  ...config,
+  name: APP_ENV === 'prod' ? 'Karyavali' : 'Karyavali Dev',
+  slug: 'karyavali',
+  scheme: 'karyavali',
+  version: '0.1.0',
+  orientation: 'portrait',
+  icon: './assets/images/icon.png',
+  userInterfaceStyle: 'automatic',
+  ios: {
+    bundleIdentifier: APP_ID,
+    supportsTablet: false,
+    googleServicesFile: firebaseFile('GoogleService-Info.plist'),
+    infoPlist: {
+      ITSAppUsesNonExemptEncryption: false,
+    },
+  },
+  android: {
+    package: APP_ID,
+    googleServicesFile: firebaseFile('google-services.json'),
+    adaptiveIcon: {
+      backgroundColor: '#FFFFFF',
+      foregroundImage: './assets/images/adaptive-icon.png',
+    },
+    // expo-contacts also adds WRITE_CONTACTS; Karyavali only reads the address book.
+    blockedPermissions: ['android.permission.WRITE_CONTACTS'],
+  },
+  plugins: [
+    'expo-router',
+    'expo-dev-client',
+    [
+      'expo-splash-screen',
+      {
+        backgroundColor: '#FFFFFF',
+        image: './assets/images/splash-icon.png',
+        imageWidth: 160,
+        dark: { backgroundColor: '#0A0A0A', image: './assets/images/splash-icon.png' },
+      },
+    ],
+    'expo-font',
+    'expo-image',
+    'expo-localization',
+    [
+      'expo-contacts',
+      {
+        contactsPermission:
+          'Karyavali matches the phone numbers in your contacts so you can assign tasks to people you know. Your address book is never stored.',
+      },
+    ],
+    '@react-native-firebase/app',
+    '@react-native-firebase/auth',
+    '@react-native-firebase/messaging',
+    [
+      'expo-build-properties',
+      {
+        // React Native Firebase v27 uses the SPM-only Firebase Apple SDK 13+, which needs
+        // dynamic frameworks (static linkage makes `pod install` fail).
+        ios: { useFrameworks: 'dynamic' },
+        android: {
+          // RNFB v27 pulls Firebase BoM 35 (Kotlin metadata 2.4); RN's default Kotlin 2.2
+          // compiler cannot read it, 2.3 can.
+          kotlinVersion: '2.3.21',
+        },
+      },
+    ],
+  ],
+  experiments: {
+    typedRoutes: true,
+  },
+  extra: {
+    ...config.extra,
+    appEnv: APP_ENV,
+  },
+});

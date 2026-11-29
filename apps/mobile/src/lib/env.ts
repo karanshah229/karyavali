@@ -1,0 +1,14 @@
+import Constants from 'expo-constants';
+
+export type AppEnv = 'dev' | 'prod';
+
+/**
+ * The Firebase environment this build was bundled for (APP_ENV in app.config.ts).
+ * Anything other than an explicit "prod" is treated as dev, matching app.config.ts.
+ */
+export const APP_ENV: AppEnv = Constants.expoConfig?.extra?.appEnv === 'prod' ? 'prod' : 'dev';
+
+export const FIREBASE_PROJECT_ID = `karyavali-${APP_ENV}`;
+
+/** Region of the callable Cloud Functions (functions/src/config.ts REGION). */
+export const FUNCTIONS_REGION = 'asia-south1';

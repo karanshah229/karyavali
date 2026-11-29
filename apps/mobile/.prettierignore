@@ -1,0 +1,10 @@
+android/
+ios/
+.expo/
+coverage/
+dist/
+node_modules/
+package-lock.json
+expo-env.d.ts
+firebase-config/
+*.md
