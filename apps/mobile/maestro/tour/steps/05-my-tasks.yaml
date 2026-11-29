@@ -1,0 +1,19 @@
+# Tour step: S1 shell on My Tasks (M0 empty state).
+appId: com.karyavali.app
+---
+- runFlow:
+    when:
+      visible:
+        id: 'onboarding-profile.screen'
+    commands:
+      - tapOn:
+          id: 'onboarding-profile.name-input'
+      - inputText: ${NAME_4}
+      - hideKeyboard
+      - tapOn:
+          id: 'onboarding-profile.done'
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.screen'
+    timeout: 60000
+- waitForAnimationToEnd

@@ -1,0 +1,55 @@
+# Signs in from the Welcome screen with a dev test number and ends on My Tasks.
+# Params: PHONE (national digits, e.g. 9000000001), CODE (dev test code), NAME (used only when
+# the number has no profile yet: the "Your profile" step; the photo is skipped).
+appId: com.karyavali.app
+---
+- extendedWaitUntil:
+    visible:
+      id: 'onboarding-welcome.continue'
+    timeout: 30000
+- tapOn:
+    id: 'onboarding-welcome.continue'
+- extendedWaitUntil:
+    visible:
+      id: 'onboarding-phone.number-input'
+    timeout: 15000
+- tapOn:
+    id: 'onboarding-phone.number-input'
+- eraseText: 20
+- inputText:
+    text: ${PHONE}
+    label: 'Type the test phone number'
+- hideKeyboard
+- tapOn:
+    id: 'onboarding-phone.continue'
+# Firebase may verify the app in a browser tab first (reCAPTCHA fallback); it comes back by itself.
+- extendedWaitUntil:
+    visible:
+      id: 'onboarding-code.code-input'
+    timeout: 120000
+- tapOn:
+    id: 'onboarding-code.code-input'
+# label keeps the code out of Maestro's console output. A full code submits by itself.
+- inputText:
+    text: ${CODE}
+    label: 'Type the sign-in code'
+- extendedWaitUntil:
+    visible:
+      id: 'onboarding-profile.screen|my-tasks.screen|session.setting-up'
+    timeout: 60000
+# New account: "Your profile". Photo skipped.
+- runFlow:
+    when:
+      visible:
+        id: 'onboarding-profile.screen'
+    commands:
+      - tapOn:
+          id: 'onboarding-profile.name-input'
+      - inputText: ${NAME}
+      - hideKeyboard
+      - tapOn:
+          id: 'onboarding-profile.done'
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.screen'
+    timeout: 60000

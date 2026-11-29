@@ -1,0 +1,20 @@
+# Signs out from Profile (from any tab root) and waits for the Welcome screen.
+appId: com.karyavali.app
+---
+- runFlow: open-profile.yaml
+- scrollUntilVisible:
+    element:
+      id: 'profile.sign-out'
+    direction: DOWN
+- tapOn:
+    id: 'profile.sign-out'
+- extendedWaitUntil:
+    visible:
+      id: 'profile.sign-out-confirm'
+    timeout: 10000
+- tapOn:
+    id: 'profile.sign-out-confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'onboarding-welcome.continue'
+    timeout: 30000

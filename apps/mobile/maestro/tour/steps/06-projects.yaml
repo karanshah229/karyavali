@@ -1,0 +1,9 @@
+# Tour step: J1 Projects with the Personal project.
+appId: com.karyavali.app
+---
+- tapOn: 'Projects'
+- extendedWaitUntil:
+    visible:
+      id: 'projects.row-personal'
+    timeout: 60000
+- waitForAnimationToEnd

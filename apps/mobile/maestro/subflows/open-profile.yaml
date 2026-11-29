@@ -1,0 +1,9 @@
+# Opens P1 Profile from a tab root (header avatar button).
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'header.profile-button'
+- extendedWaitUntil:
+    visible:
+      id: 'profile.screen'
+    timeout: 15000

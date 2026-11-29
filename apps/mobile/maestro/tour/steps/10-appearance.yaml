@@ -1,0 +1,15 @@
+# Tour step: P5 Appearance.
+appId: com.karyavali.app
+---
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'profile.appearance-row'
+    timeout: 15000
+- tapOn:
+    id: 'profile.appearance-row'
+- extendedWaitUntil:
+    visible:
+      id: 'appearance.screen'
+    timeout: 15000
+- waitForAnimationToEnd

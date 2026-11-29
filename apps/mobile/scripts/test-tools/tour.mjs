@@ -1,0 +1,101 @@
+/**
+ * The screen tour: maestro/tour/steps/NN-<screen>.yaml run one by one. Each step leaves the app
+ * on one key screen; after it Maestro has exited, so the screen can be captured with screencap
+ * and uiautomator (uiautomator cannot dump while Maestro's driver is running).
+ *
+ * Steps depend on each other; the tour stops at the first failed step.
+ */
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { maestroDir } from './adb.mjs';
+import { runMaestro } from './maestro.mjs';
+
+export const STEPS_DIR = join(maestroDir, 'tour', 'steps');
+
+/** Step name → testID of the screen it must end on. */
+export const SCREEN_IDS = {
+  welcome: 'onboarding-welcome.screen',
+  phone: 'onboarding-phone.screen',
+  code: 'onboarding-code.screen',
+  'profile-setup': 'onboarding-profile.screen',
+  'my-tasks': 'my-tasks.screen',
+  projects: 'projects.screen',
+  search: 'search.screen',
+  profile: 'profile.screen',
+  'edit-profile': 'edit-profile.screen',
+  appearance: 'appearance.screen',
+  people: 'people.screen',
+  'add-person': 'add-person.screen',
+  about: 'about.screen',
+};
+
+export function listSteps(only) {
+  return readdirSync(STEPS_DIR)
+    .filter((f) => /^\d+-.+\.ya?ml$/.test(f))
+    .sort()
+    .map((f) => ({
+      file: join(STEPS_DIR, f),
+      name: f.replace(/^\d+-/, '').replace(/\.ya?ml$/, ''),
+    }))
+    .filter((s) => !only || only.includes(s.name));
+}
+
+/**
+ * Runs the tour. For each step that ends on its screen, saves <outDir>/<name>.png and .xml and
+ * calls onScreen({ name, png, xml, file }). Returns { results: [{ name, status }], ok }.
+ */
+export async function runTour({ adb, device, outDir, label = '', onScreen, only }) {
+  mkdirSync(outDir, { recursive: true });
+  const results = [];
+  const steps = listSteps();
+  let failed = false;
+  for (const step of steps) {
+    if (failed) {
+      results.push({ name: step.name, status: 'not run' });
+      continue;
+    }
+    process.stdout.write(`[tour${label ? ` ${label}` : ''}] ${step.name} … `);
+    const r = await runMaestro({
+      device,
+      targets: [step.file],
+      outDir: join(outDir, 'maestro', step.name),
+      quiet: true,
+    });
+    if (r.status !== 0) {
+      failed = true;
+      console.log('FAILED');
+      writeFileSync(join(outDir, `${step.name}.maestro.log`), r.out);
+      console.log(
+        r.out
+          .split(/\r?\n/)
+          .filter((l) => /FAILED|Error|not found|Assertion/i.test(l))
+          .slice(0, 6)
+          .join('\n'),
+      );
+      results.push({ name: step.name, status: 'failed' });
+      continue;
+    }
+    const xml = adb.dumpUi();
+    const screenId = SCREEN_IDS[step.name];
+    const onScreen_ = !screenId || !xml || xml.includes(`resource-id="${screenId}"`);
+    if (!onScreen_) {
+      console.log(`skipped (not on ${screenId})`);
+      results.push({ name: step.name, status: 'skipped' });
+      continue;
+    }
+    if (only && !only.includes(step.name)) {
+      console.log('ok');
+      results.push({ name: step.name, status: 'passed' });
+      continue;
+    }
+    const png = adb.screencap();
+    writeFileSync(join(outDir, `${step.name}.png`), png);
+    if (xml) writeFileSync(join(outDir, `${step.name}.xml`), xml);
+    if (!xml) console.log('(no uiautomator dump) ');
+    await onScreen?.({ name: step.name, png, xml });
+    console.log('ok');
+    results.push({ name: step.name, status: 'passed' });
+  }
+  return { results, ok: !failed };
+}

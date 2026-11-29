@@ -1,0 +1,13 @@
+# Opens the app signed in as dev test user 4 on My Tasks (switching accounts if needed).
+# Uses PHONE_4, SHOWN_4, CODE_4, NAME_4 and CONTACTS_PERMISSION, which scripts/e2e.mjs passes
+# as -e values (see maestro/README.md). Callers may override CONTACTS_PERMISSION via runFlow env.
+appId: com.karyavali.app
+---
+- runFlow:
+    file: as-user.yaml
+    env:
+      PHONE: ${PHONE_4}
+      SHOWN: ${SHOWN_4}
+      CODE: ${CODE_4}
+      NAME: ${NAME_4}
+      CONTACTS_PERMISSION: ${CONTACTS_PERMISSION}

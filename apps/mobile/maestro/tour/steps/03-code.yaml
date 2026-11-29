@@ -1,0 +1,15 @@
+# Tour step: O4 Enter code for the tour user (PHONE_4).
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'onboarding-phone.number-input'
+- inputText: ${PHONE_4}
+- hideKeyboard
+- tapOn:
+    id: 'onboarding-phone.continue'
+- extendedWaitUntil:
+    visible:
+      id: 'onboarding-code.code-input'
+    timeout: 120000
+- hideKeyboard
+- waitForAnimationToEnd

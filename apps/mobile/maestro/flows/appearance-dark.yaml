@@ -1,0 +1,56 @@
+# P5 Appearance: choose Dark (applies at once, stays after restarting the app), then back to
+# System. The option rows must expose their checked state (role radio + accessibilityState).
+appId: com.karyavali.app
+name: Appearance - dark
+tags:
+  - profile
+  - appearance
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow: ../subflows/open-profile.yaml
+- tapOn:
+    id: 'profile.appearance-row'
+- extendedWaitUntil:
+    visible:
+      id: 'appearance.screen'
+    timeout: 15000
+- assertVisible:
+    id: 'appearance.option-system'
+    checked: true
+- tapOn:
+    id: 'appearance.option-dark'
+- assertVisible:
+    id: 'appearance.option-dark'
+    checked: true
+- assertNotVisible:
+    id: 'appearance.option-system'
+    checked: true
+- takeScreenshot: appearance-01-dark
+- back
+- takeScreenshot: appearance-02-profile-dark
+
+# Stored per device: still Dark after a restart.
+- stopApp
+- launchApp:
+    appId: com.karyavali.app
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.screen|projects.screen|search.screen'
+    timeout: 60000
+- tapOn: 'My Tasks'
+- takeScreenshot: appearance-03-my-tasks-dark
+- runFlow: ../subflows/open-profile.yaml
+- tapOn:
+    id: 'profile.appearance-row'
+- assertVisible:
+    id: 'appearance.option-dark'
+    checked: true
+
+# Restore System.
+- tapOn:
+    id: 'appearance.option-system'
+- assertVisible:
+    id: 'appearance.option-system'
+    checked: true
+- back
+- back

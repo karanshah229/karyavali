@@ -1,0 +1,10 @@
+# Tour step: X1 Search (M0 placeholder).
+appId: com.karyavali.app
+---
+- tapOn: 'Search'
+- extendedWaitUntil:
+    visible:
+      id: 'search.screen'
+    timeout: 15000
+- hideKeyboard
+- waitForAnimationToEnd

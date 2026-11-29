@@ -1,0 +1,105 @@
+# P3/P4 Add by phone number. Test user 2 signs in first (so that number is on Karyavali), then
+# test user 1 adds:
+#   - user 2 (PHONE_2) → listed under "On Karyavali";
+#   - user 5 (PHONE_5, a dev test number that never signs in) → listed under "Not on Karyavali yet".
+# Adding a number already in People shows "Already in your people as {name}." (reruns): Cancel.
+appId: com.karyavali.app
+name: People - add by phone number
+tags:
+  - people
+  - two-user
+---
+# Make sure user 2 exists.
+- runFlow: ../subflows/as-user-2.yaml
+- runFlow:
+    file: ../subflows/as-user-1.yaml
+    env:
+      CONTACTS_PERMISSION: deny
+- runFlow: ../subflows/open-profile.yaml
+- tapOn:
+    id: 'profile.people-row'
+- extendedWaitUntil:
+    visible:
+      id: 'people.screen'
+    timeout: 15000
+
+# --- User 2: on Karyavali ---
+- tapOn:
+    id: 'people.add-button'
+- extendedWaitUntil:
+    visible:
+      id: 'add-person.number-input'
+    timeout: 10000
+- tapOn:
+    id: 'add-person.number-input'
+- inputText: ${PHONE_2}
+- tapOn:
+    id: 'add-person.name-input'
+- inputText: 'Ravi Contact'
+- hideKeyboard
+- takeScreenshot: people-add-01-filled
+- tapOn:
+    id: 'add-person.add'
+- runFlow:
+    when:
+      visible:
+        id: 'add-person.duplicate'
+    commands:
+      - tapOn:
+          id: 'add-person.cancel'
+- extendedWaitUntil:
+    visible:
+      id: 'people.row-${E164_2}'
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: 'people.row-${E164_2}'
+      below:
+        id: 'people.section-on'
+    timeout: 30000
+- runFlow:
+    when:
+      visible:
+        id: 'people.section-not-on'
+    commands:
+      - assertVisible:
+          id: 'people.row-${E164_2}'
+          above:
+            id: 'people.section-not-on'
+
+# --- User 5: not on Karyavali yet ---
+- tapOn:
+    id: 'people.add-button'
+- extendedWaitUntil:
+    visible:
+      id: 'add-person.number-input'
+    timeout: 10000
+- tapOn:
+    id: 'add-person.number-input'
+- inputText: ${PHONE_5}
+- tapOn:
+    id: 'add-person.name-input'
+- inputText: 'Not Joined Contact'
+- hideKeyboard
+- tapOn:
+    id: 'add-person.add'
+- runFlow:
+    when:
+      visible:
+        id: 'add-person.duplicate'
+    commands:
+      - tapOn:
+          id: 'add-person.cancel'
+- scrollUntilVisible:
+    element:
+      id: 'people.row-${E164_5}'
+    direction: DOWN
+    timeout: 30000
+- assertVisible:
+    id: 'people.row-${E164_5}'
+    below:
+      id: 'people.section-not-on'
+- assertVisible: 'Not on Karyavali yet.*'
+- takeScreenshot: people-add-02-sections
+- back
+- back

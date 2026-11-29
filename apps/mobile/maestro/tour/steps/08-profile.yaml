@@ -1,0 +1,11 @@
+# Tour step: P1 Profile and settings.
+appId: com.karyavali.app
+---
+- tapOn: 'My Tasks'
+- tapOn:
+    id: 'header.profile-button'
+- extendedWaitUntil:
+    visible:
+      id: 'profile.screen'
+    timeout: 15000
+- waitForAnimationToEnd

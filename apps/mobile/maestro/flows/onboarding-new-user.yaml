@@ -1,0 +1,101 @@
+# F1 (M0 part): first launch → Welcome → Phone → Code → Your profile (name, photo skipped) →
+# My Tasks; the Personal project is listed under Projects.
+# App data is cleared first. On the very first run test user 1 is a new account; later runs reach
+# the same end through "returning user" (no profile step), which the flow also accepts.
+appId: com.karyavali.app
+name: Onboarding - new user
+tags:
+  - onboarding
+  - smoke
+---
+- launchApp:
+    appId: com.karyavali.app
+    clearState: true
+    permissions:
+      all: deny
+- extendedWaitUntil:
+    visible:
+      id: 'onboarding-welcome.continue'
+    timeout: 60000
+- assertVisible:
+    id: 'onboarding-welcome.title'
+    text: 'Karyavali'
+- assertVisible: 'Plan tasks and share them with the people in your phone.'
+- takeScreenshot: onboarding-01-welcome
+- tapOn:
+    id: 'onboarding-welcome.continue'
+
+# O2 Phone number: Send code stays disabled until the number is valid.
+- extendedWaitUntil:
+    visible:
+      id: 'onboarding-phone.number-input'
+    timeout: 15000
+- assertVisible: 'Your phone number'
+- assertVisible:
+    id: 'onboarding-phone.continue'
+    enabled: false
+- tapOn:
+    id: 'onboarding-phone.number-input'
+- inputText:
+    text: ${PHONE_1}
+    label: "Type test user 1's number"
+- hideKeyboard
+- takeScreenshot: onboarding-02-phone
+- tapOn:
+    id: 'onboarding-phone.continue'
+
+# O4 Enter code.
+- extendedWaitUntil:
+    visible:
+      id: 'onboarding-code.code-input'
+    timeout: 120000
+- assertVisible: 'Enter the code'
+- takeScreenshot: onboarding-03-code
+- tapOn:
+    id: 'onboarding-code.code-input'
+- inputText:
+    text: ${CODE_1}
+    label: 'Type the sign-in code'
+- extendedWaitUntil:
+    visible:
+      id: 'onboarding-profile.screen|my-tasks.screen|session.setting-up'
+    timeout: 60000
+
+# O5 Your profile (new account only): Done is disabled until a name is typed.
+- runFlow:
+    when:
+      visible:
+        id: 'onboarding-profile.screen'
+    commands:
+      - assertVisible: 'Your profile'
+      - assertVisible:
+          id: 'onboarding-profile.done'
+          enabled: false
+      - takeScreenshot: onboarding-04-profile
+      - tapOn:
+          id: 'onboarding-profile.name-input'
+      - inputText: ${NAME_1}
+      - hideKeyboard
+      - tapOn:
+          id: 'onboarding-profile.done'
+
+# S1: first launch after sign-up lands on My Tasks.
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.screen'
+    timeout: 60000
+- assertVisible: 'My Tasks'
+- takeScreenshot: onboarding-05-my-tasks
+- tapOn: 'Projects'
+- extendedWaitUntil:
+    visible:
+      id: 'projects.row-personal'
+    timeout: 60000
+- assertVisible: 'Personal'
+- takeScreenshot: onboarding-06-projects
+- tapOn: 'Search'
+- extendedWaitUntil:
+    visible:
+      id: 'search.screen'
+    timeout: 15000
+- tapOn: 'My Tasks'

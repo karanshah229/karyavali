@@ -1,0 +1,65 @@
+# P2 Edit profile: change the name, Save, see it on Profile; then put the original name back.
+# Save is disabled until something changed and when the name is empty.
+appId: com.karyavali.app
+name: Profile - edit name
+tags:
+  - profile
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow: ../subflows/open-profile.yaml
+- tapOn:
+    id: 'profile.header-card'
+- extendedWaitUntil:
+    visible:
+      id: 'edit-profile.screen'
+    timeout: 15000
+- assertVisible:
+    id: 'edit-profile.save'
+    enabled: false
+- assertVisible:
+    id: 'edit-profile.phone-row'
+- takeScreenshot: edit-profile-01-open
+
+# Empty name: Save stays disabled.
+- tapOn:
+    id: 'edit-profile.name-input'
+- eraseText: 60
+- assertVisible:
+    id: 'edit-profile.save'
+    enabled: false
+
+# New name.
+- inputText: 'Asha Edited'
+- hideKeyboard
+- assertVisible:
+    id: 'edit-profile.save'
+    enabled: true
+- tapOn:
+    id: 'edit-profile.save'
+- extendedWaitUntil:
+    visible:
+      id: 'profile.name'
+      text: 'Asha Edited'
+    timeout: 20000
+- takeScreenshot: edit-profile-02-saved
+
+# Restore the original name so other flows see it.
+- tapOn:
+    id: 'profile.header-card'
+- extendedWaitUntil:
+    visible:
+      id: 'edit-profile.screen'
+    timeout: 15000
+- tapOn:
+    id: 'edit-profile.name-input'
+- eraseText: 60
+- inputText: ${NAME_1}
+- hideKeyboard
+- tapOn:
+    id: 'edit-profile.save'
+- extendedWaitUntil:
+    visible:
+      id: 'profile.name'
+      text: ${NAME_1}
+    timeout: 20000
+- back

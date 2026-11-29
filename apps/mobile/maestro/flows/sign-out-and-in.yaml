@@ -1,0 +1,55 @@
+# F15-style sign out and back in for a returning user (test user 1): the Sign out alert offers
+# Cancel, signing out returns to Welcome, and signing in again brings back the same profile
+# (no "Your profile" step).
+appId: com.karyavali.app
+name: Sign out and back in
+tags:
+  - auth
+  - smoke
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow: ../subflows/open-profile.yaml
+- assertVisible:
+    id: 'profile.phone'
+    text: ${SHOWN_1}
+- copyTextFrom:
+    id: 'profile.name'
+- evalScript: ${output.nameBefore = maestro.copiedText}
+
+# Cancel keeps you signed in.
+- scrollUntilVisible:
+    element:
+      id: 'profile.sign-out'
+    direction: DOWN
+- tapOn:
+    id: 'profile.sign-out'
+- extendedWaitUntil:
+    visible: 'Sign out?'
+    timeout: 10000
+- assertVisible: 'Your tasks will be removed from this phone. They stay safe in your account.'
+- takeScreenshot: sign-out-01-confirm
+- tapOn:
+    id: 'profile.sign-out-cancel'
+- assertVisible:
+    id: 'profile.screen'
+- back
+
+# Sign out for real.
+- runFlow: ../subflows/sign-out.yaml
+- takeScreenshot: sign-out-02-welcome
+
+# Back in: returning user goes straight to My Tasks.
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      PHONE: ${PHONE_1}
+      CODE: ${CODE_1}
+      NAME: ${NAME_1}
+- runFlow: ../subflows/open-profile.yaml
+- assertVisible:
+    id: 'profile.name'
+    text: ${output.nameBefore}
+- assertVisible:
+    id: 'profile.phone'
+    text: ${SHOWN_1}
+- back

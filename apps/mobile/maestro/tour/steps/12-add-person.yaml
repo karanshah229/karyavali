@@ -1,0 +1,11 @@
+# Tour step: P4 Add by phone number (sheet, empty).
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'people.add-button'
+- extendedWaitUntil:
+    visible:
+      id: 'add-person.number-input'
+    timeout: 15000
+- hideKeyboard
+- waitForAnimationToEnd

@@ -1,0 +1,11 @@
+# Tour step: P2 Edit profile.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'profile.header-card'
+- extendedWaitUntil:
+    visible:
+      id: 'edit-profile.screen'
+    timeout: 15000
+- hideKeyboard
+- waitForAnimationToEnd

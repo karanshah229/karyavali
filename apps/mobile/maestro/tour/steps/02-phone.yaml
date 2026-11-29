@@ -1,0 +1,11 @@
+# Tour step: O2 Phone number (empty, keyboard hidden).
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'onboarding-welcome.continue'
+- extendedWaitUntil:
+    visible:
+      id: 'onboarding-phone.number-input'
+    timeout: 15000
+- hideKeyboard
+- waitForAnimationToEnd

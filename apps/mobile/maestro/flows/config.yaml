@@ -1,0 +1,12 @@
+# `npm run e2e` runs every flow in this folder in this order. Each flow also runs on its own.
+flows:
+  - '*'
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - Onboarding - new user
+    - Sign out and back in
+    - Profile - edit name
+    - Appearance - dark
+    - People - contacts permission denied
+    - People - add by phone number

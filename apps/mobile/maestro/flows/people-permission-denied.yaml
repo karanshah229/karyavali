@@ -1,0 +1,67 @@
+# F7 Contacts permission denied: People asks in context ("Allow contacts"), the system dialog is
+# answered "Don't allow", and the "Contacts are off" card offers "Add by phone number" and
+# "Open Settings". Contacts access is revoked at launch so the system dialog can show.
+appId: com.karyavali.app
+name: People - contacts permission denied
+tags:
+  - people
+---
+- runFlow:
+    file: ../subflows/as-user-1.yaml
+    env:
+      CONTACTS_PERMISSION: deny
+- runFlow: ../subflows/open-profile.yaml
+- tapOn:
+    id: 'profile.people-row'
+- extendedWaitUntil:
+    visible:
+      id: 'people.screen'
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: 'people.permission-card'
+    timeout: 15000
+# Not asked yet: the card explains why before the system dialog.
+- runFlow:
+    when:
+      visible:
+        id: 'people.allow-contacts'
+    commands:
+      - assertVisible: "See who's on Karyavali|See who’s on Karyavali"
+      - assertVisible:
+          id: 'people.add-by-phone'
+      - takeScreenshot: people-01-not-asked
+      - tapOn:
+          id: 'people.allow-contacts'
+      # System dialog (permission controller): deny.
+      - extendedWaitUntil:
+          visible: 'Don.t allow|Deny|DENY'
+          timeout: 15000
+      - tapOn: 'Don.t allow|Deny|DENY'
+- extendedWaitUntil:
+    visible: 'Contacts are off'
+    timeout: 15000
+- assertVisible: 'You can still add people by phone number, or turn on contacts in Settings.'
+- assertVisible:
+    id: 'people.add-by-phone'
+- assertVisible:
+    id: 'people.open-settings'
+- takeScreenshot: people-02-denied
+
+# The manual path opens the Add by phone number sheet.
+- tapOn:
+    id: 'people.add-by-phone'
+- extendedWaitUntil:
+    visible:
+      id: 'add-person.number-input'
+    timeout: 10000
+- assertVisible:
+    id: 'add-person.add'
+    enabled: false
+- takeScreenshot: people-03-add-sheet
+- tapOn:
+    id: 'add-person.cancel'
+- assertVisible:
+    id: 'people.screen'
+- back
+- back

@@ -1,0 +1,83 @@
+# Opens the app signed in as one dev test user (switching accounts if someone else is signed in)
+# and ends on My Tasks.
+# Params: PHONE (national digits), SHOWN (regex matching how Profile shows the number), CODE,
+# NAME (for a first sign-in), CONTACTS_PERMISSION (allow | deny, applied at launch).
+appId: com.karyavali.app
+---
+- launchApp:
+    appId: com.karyavali.app
+    permissions:
+      contacts: ${CONTACTS_PERMISSION}
+      notifications: allow
+- extendedWaitUntil:
+    visible:
+      id: 'onboarding-welcome.continue|onboarding-phone.screen|onboarding-code.screen|onboarding-profile.screen|my-tasks.screen|projects.screen|search.screen|session.setting-up|session.error'
+    timeout: 60000
+# Left half-way through a sign-in: back to Welcome.
+- repeat:
+    while:
+      visible:
+        id: 'onboarding-phone.screen|onboarding-code.screen'
+    times: 3
+    commands:
+      - back
+# Bootstrap failed: sign out from the error screen.
+- runFlow:
+    when:
+      visible:
+        id: 'session.error'
+    commands:
+      - tapOn:
+          id: 'session.sign-out'
+# A profile step left open (signed in, no name yet): finish it.
+- runFlow:
+    when:
+      visible:
+        id: 'onboarding-profile.screen'
+    commands:
+      - tapOn:
+          id: 'onboarding-profile.name-input'
+      - inputText: ${NAME}
+      - hideKeyboard
+      - tapOn:
+          id: 'onboarding-profile.done'
+- extendedWaitUntil:
+    visible:
+      id: 'onboarding-welcome.continue|my-tasks.screen|projects.screen|search.screen'
+    timeout: 60000
+# Signed in: check who, sign out if it is someone else.
+- runFlow:
+    when:
+      notVisible:
+        id: 'onboarding-welcome.continue'
+    commands:
+      - tapOn: 'My Tasks'
+      - runFlow: open-profile.yaml
+      - runFlow:
+          when:
+            notVisible:
+              id: 'profile.phone'
+              text: ${SHOWN}
+          commands:
+            - back
+            - runFlow: sign-out.yaml
+      - runFlow:
+          when:
+            visible:
+              id: 'profile.screen'
+          commands:
+            - back
+- runFlow:
+    when:
+      visible:
+        id: 'onboarding-welcome.continue'
+    file: sign-in.yaml
+    env:
+      PHONE: ${PHONE}
+      CODE: ${CODE}
+      NAME: ${NAME}
+- tapOn: 'My Tasks'
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.screen'
+    timeout: 15000

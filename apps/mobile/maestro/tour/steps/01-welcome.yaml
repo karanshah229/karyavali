@@ -1,0 +1,13 @@
+# Tour step: fresh app (data cleared, permissions revoked) on O1 Welcome.
+appId: com.karyavali.app
+---
+- launchApp:
+    appId: com.karyavali.app
+    clearState: true
+    permissions:
+      all: deny
+- extendedWaitUntil:
+    visible:
+      id: 'onboarding-welcome.continue'
+    timeout: 60000
+- waitForAnimationToEnd

@@ -1,0 +1,15 @@
+# Tour step: P3 People, contacts not asked yet (permission card).
+appId: com.karyavali.app
+---
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'profile.people-row'
+    timeout: 15000
+- tapOn:
+    id: 'profile.people-row'
+- extendedWaitUntil:
+    visible:
+      id: 'people.permission-card'
+    timeout: 20000
+- waitForAnimationToEnd

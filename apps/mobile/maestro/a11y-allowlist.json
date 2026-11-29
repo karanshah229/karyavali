@@ -1,0 +1,4 @@
+{
+  "$comment": "Justified exceptions for npm run a11y:android. Each entry: check (required), screen / id / label (regexes, full match, optional) and reason (required; entries without a reason are ignored).",
+  "allow": []
+}

@@ -1,0 +1,17 @@
+# Tour step: P6 About.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'add-person.cancel'
+- back
+- scrollUntilVisible:
+    element:
+      id: 'profile.about-row'
+    direction: DOWN
+- tapOn:
+    id: 'profile.about-row'
+- extendedWaitUntil:
+    visible:
+      id: 'about.screen'
+    timeout: 15000
+- waitForAnimationToEnd
