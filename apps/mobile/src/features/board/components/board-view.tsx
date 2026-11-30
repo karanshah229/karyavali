@@ -728,6 +728,9 @@ const DraggableCard = React.memo(function DraggableCard({
   const { hRef, dragId, origin, finger, target, hEdge, vEdge, cardLayouts } = shared;
   const id = task.id;
   const [pressed, setPressed] = React.useState(false);
+  // Column under the finger when the drag lifted. Edge auto-paging can carry the card to another
+  // column with the finger held still, so "moved" also means "the target column changed".
+  const startCol = useSharedValue(-1);
 
   const gesture = React.useMemo(() => {
     const pan = Gesture.Pan()
@@ -751,6 +754,7 @@ const DraggableCard = React.memo(function DraggableCard({
         dragId.set(id);
         target.set({ col: -1, index: -1 });
         shared.computeTarget();
+        startCol.set(target.get().col);
         scheduleOnRN(shared.lift, id);
       })
       .onUpdate((e) => {
@@ -758,8 +762,10 @@ const DraggableCard = React.memo(function DraggableCard({
         shared.computeTarget();
       })
       .onEnd((e) => {
-        const moved = Math.hypot(e.translationX, e.translationY) > MOVE_SLOP;
         const t = target.get();
+        const moved =
+          Math.hypot(e.translationX, e.translationY) > MOVE_SLOP ||
+          (t.col >= 0 && t.col !== startCol.get());
         if (!moved) scheduleOnRN(shared.openMenu, id);
         else if (t.col >= 0) scheduleOnRN(shared.drop, id, t.col, t.index);
         else scheduleOnRN(shared.endDrag);
@@ -795,7 +801,7 @@ const DraggableCard = React.memo(function DraggableCard({
     return Gesture.Race(pan, viewerPress, tap);
     // Shared values from shared are stable; setPressed is a state setter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canEdit, id, shared]);
+  }, [canEdit, id, shared, startCol]);
 
   // Screen-reader custom actions (§17): Open, Move to {status}, Complete, Move up / down.
   const actions = React.useMemo(() => {
