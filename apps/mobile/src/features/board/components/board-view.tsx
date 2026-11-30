@@ -66,6 +66,11 @@ const PEEK = 32;
 const EDGE = 24;
 const V_EDGE = 48;
 const MOVE_SLOP = 8;
+
+/** Drag diagnostics, kept in release builds (logcat: "[karyavali] drag"). */
+function logDrag(message: string) {
+  console.log(`[karyavali] drag ${message}`);
+}
 const COLUMN_CONTENT = { gap: 8, paddingHorizontal: 8, paddingBottom: 16, paddingTop: 4 };
 
 type CardLayout = { y: number; h: number };
@@ -248,6 +253,7 @@ export function BoardView({
     const step = () => {
       const current = Math.round(hScroll.get() / interval);
       const next = Math.max(0, Math.min(current + edgeDir, groupsRef.current.length - 1));
+      logDrag(`edge dir=${edgeDir} page ${current} -> ${next}`);
       if (next !== current) hRef.current?.scrollTo({ x: next * interval, animated: true });
       timer = setTimeout(step, 700);
     };
@@ -755,22 +761,30 @@ const DraggableCard = React.memo(function DraggableCard({
         target.set({ col: -1, index: -1 });
         shared.computeTarget();
         startCol.set(target.get().col);
+        scheduleOnRN(logDrag, `start x=${Math.round(e.absoluteX)} col=${target.get().col}`);
         scheduleOnRN(shared.lift, id);
       })
       .onUpdate((e) => {
         finger.set({ x: e.absoluteX, y: e.absoluteY, tx: e.translationX, ty: e.translationY });
         shared.computeTarget();
       })
-      .onEnd((e) => {
+      .onEnd((e, success) => {
         const t = target.get();
         const moved =
           Math.hypot(e.translationX, e.translationY) > MOVE_SLOP ||
           (t.col >= 0 && t.col !== startCol.get());
-        if (!moved) scheduleOnRN(shared.openMenu, id);
+        scheduleOnRN(
+          logDrag,
+          `end success=${success} tx=${Math.round(e.translationX)} ty=${Math.round(e.translationY)} x=${Math.round(e.absoluteX)} startCol=${startCol.get()} col=${t.col} index=${t.index} moved=${moved}`,
+        );
+        // A cancelled pan (another view took the touch) never opens the menu.
+        if (!moved && !success) scheduleOnRN(shared.endDrag);
+        else if (!moved) scheduleOnRN(shared.openMenu, id);
         else if (t.col >= 0) scheduleOnRN(shared.drop, id, t.col, t.index);
         else scheduleOnRN(shared.endDrag);
       })
-      .onFinalize(() => {
+      .onFinalize((_e, success) => {
+        if (dragId.get() === id) scheduleOnRN(logDrag, `finalize success=${success}`);
         if (dragId.get() === id) {
           dragId.set(null);
           target.set({ col: -1, index: -1 });
