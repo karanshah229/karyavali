@@ -562,7 +562,7 @@ function TaskDetail({ task, project }: { task: TaskDoc; project: ProjectDoc | nu
             accessibilityLabel={T.detail.addDetails}
           >
             <Icon as={Plus} size={20} className="text-primary" />
-            <Text className="text-primary">{T.detail.addDetails}</Text>
+            <Text className="flex-1 text-primary">{T.detail.addDetails}</Text>
           </Pressable>
         ) : null}
 

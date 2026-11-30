@@ -151,7 +151,7 @@ export function SubtasksSection({
             accessibilityLabel={T.detail.addSubtask}
           >
             <Icon as={Plus} size={20} className="text-primary" />
-            <Text className="text-primary">{T.detail.addSubtask}</Text>
+            <Text className="flex-1 text-primary">{T.detail.addSubtask}</Text>
           </Pressable>
         )}
       </View>
