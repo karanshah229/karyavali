@@ -689,7 +689,7 @@ const BoardColumnView = React.memo(function BoardColumnView({
               className="min-h-12 flex-row items-center gap-2 rounded-lg px-2 active:bg-accent"
             >
               <Icon as={Plus} size={18} className="text-primary" />
-              <Text className="text-primary">{BS.addTask.replace('+ ', '')}</Text>
+              <Text className="flex-1 text-primary">{BS.addTask.replace('+ ', '')}</Text>
             </Pressable>
           ) : null}
         </Animated.ScrollView>

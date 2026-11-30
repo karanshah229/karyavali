@@ -101,7 +101,7 @@ export function ListView({
             className="mx-4 mb-2 min-h-12 flex-row items-center gap-2 px-2 active:bg-accent"
           >
             <Icon as={Plus} size={18} className="text-primary" />
-            <Text className="text-primary">{BS.addTask.replace('+ ', '')}</Text>
+            <Text className="flex-1 text-primary">{BS.addTask.replace('+ ', '')}</Text>
           </Pressable>
         ) : null
       }
