@@ -14,3 +14,4 @@
 
 - Follow-up: move ContactMatch type into @karyavali/shared (currently mirrored in apps/mobile/src/lib/firebase/callables.ts and functions/src/people/service.ts).
 - PRIVACY.md and TERMS.md are drafts; revise before any public release.
+- Scale: on-device Search and project open-counts attach 2 task listeners per project (shared, ref-counted since 2026-11-30). Fine for personal use; revisit with a denormalised collection-group query (e.g. memberIds on tasks) before projects-per-user grows large. Firestore read cost too.
