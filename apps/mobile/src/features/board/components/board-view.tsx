@@ -288,15 +288,13 @@ export function BoardView({
       if (!prev || v.dir !== prev.dir || v.col !== prev.col) scheduleOnRN(setVEdgeState, v);
     },
   );
-  // Scrolling under a still finger (auto page / auto scroll) moves the target too.
-  useAnimatedReaction(
-    () => [hScroll.get(), vScroll.get()] as const,
-    () => {
-      if (dragId.get() !== null) computeTarget();
-    },
-  );
 
-  /** Target column and index from the finger position. Runs on the UI thread. */
+  /**
+   * Target column and index from the finger position. Runs on the UI thread.
+   * Keep this above every worklet that calls it: the worklets Babel plugin turns a
+   * 'worklet' function declaration into a non-hoisted binding, so a worklet defined
+   * earlier captures `undefined` ("undefined is not a function" on the UI thread).
+   */
   function computeTarget() {
     'worklet';
     const o = origin.get();
@@ -337,6 +335,14 @@ export function BoardView({
     const t = target.get();
     if (t.col !== col || t.index !== index) target.set({ col, index });
   }
+
+  // Scrolling under a still finger (auto page / auto scroll) moves the target too.
+  useAnimatedReaction(
+    () => [hScroll.get(), vScroll.get()] as const,
+    () => {
+      if (dragId.get() !== null) computeTarget();
+    },
+  );
 
   // ---------- drop indicator and floating card ----------
 
