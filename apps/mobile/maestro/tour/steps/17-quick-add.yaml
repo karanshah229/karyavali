@@ -1,0 +1,18 @@
+# Tour step (M1): T2 Quick add on the Board (List view restored first: views are remembered).
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'filters.show'
+- tapOn:
+    id: 'project.view-board'
+- extendedWaitUntil:
+    visible:
+      id: 'board.view'
+    timeout: 15000
+- tapOn:
+    id: 'project.fab'
+- extendedWaitUntil:
+    visible:
+      id: 'quick-add.title-input'
+    timeout: 15000
+- waitForAnimationToEnd

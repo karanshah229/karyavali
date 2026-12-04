@@ -1,0 +1,21 @@
+# Opens the project ⋯ menu and taps ITEM (a testID, e.g. project.menu-pin). Waits for the sheet's
+# open animation first, and retries once if the tap landed while it was still moving.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'project.more-button'
+- extendedWaitUntil:
+    visible:
+      id: ${ITEM}
+    timeout: 10000
+- waitForAnimationToEnd
+- tapOn:
+    id: ${ITEM}
+- runFlow:
+    when:
+      visible:
+        id: ${ITEM}
+    commands:
+      - waitForAnimationToEnd
+      - tapOn:
+          id: ${ITEM}

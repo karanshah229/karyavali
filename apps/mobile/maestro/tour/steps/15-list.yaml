@@ -1,0 +1,10 @@
+# Tour step (M1): J3 List view.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'project.view-list'
+- extendedWaitUntil:
+    visible:
+      id: 'list-view.view'
+    timeout: 15000
+- waitForAnimationToEnd

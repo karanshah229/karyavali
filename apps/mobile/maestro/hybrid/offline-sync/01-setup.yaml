@@ -1,0 +1,10 @@
+# Offline, part 1 (online): a fresh project, board open.
+appId: com.karyavali.app
+---
+- runFlow: ../../subflows/as-user-1.yaml
+- runFlow:
+    file: ../../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Offline ${RUN}'
+      KEY: 'O${RUNKEY}'
+- waitForAnimationToEnd

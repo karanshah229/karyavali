@@ -1,0 +1,23 @@
+# Board drag, part 1: a fresh project with one card in To do, board on the To do column.
+appId: com.karyavali.app
+---
+- runFlow: ../../subflows/as-user-1.yaml
+- runFlow:
+    file: ../../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Drag ${RUN}'
+      KEY: 'D${RUNKEY}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Drag me ${RUN}'
+- runFlow: ../../subflows/m1/close-quick-add.yaml
+- tapOn:
+    id: 'board.strip-todo'
+- extendedWaitUntil:
+    visible:
+      text: 'Drag me ${RUN}..*To do.*'
+    timeout: 15000
+- waitForAnimationToEnd

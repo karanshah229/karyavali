@@ -1,0 +1,16 @@
+# Dismisses the quick-add sheet: Back (hides the keyboard if it is up, otherwise closes the sheet),
+# then Back again only while the sheet is still showing. Never presses Back once the sheet is gone,
+# which would leave the screen underneath.
+appId: com.karyavali.app
+---
+- back
+- runFlow:
+    when:
+      visible:
+        id: 'quick-add.sheet'
+    commands:
+      - back
+- extendedWaitUntil:
+    notVisible:
+      id: 'quick-add.sheet'
+    timeout: 10000

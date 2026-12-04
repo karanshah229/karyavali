@@ -126,6 +126,10 @@ export function makeAdb(serial) {
           const x = shell('cat', '/sdcard/kv-a11y.xml');
           if (x.startsWith('<?xml')) return x;
         }
+        // Maestro's on-device driver can outlive the CLI and keep the UiAutomation connection
+        // ("Killed"): stop it (only ever called between our own Maestro runs, under the lock).
+        shell('am', 'force-stop', 'dev.mobile.maestro');
+        shell('am', 'force-stop', 'dev.mobile.maestro.test');
       }
       return '';
     },

@@ -1,0 +1,15 @@
+# Tour step (M1): J10 Deleted tasks.
+appId: com.karyavali.app
+---
+- back
+- scrollUntilVisible:
+    element:
+      id: 'project-settings.deleted-tasks-row'
+    direction: DOWN
+- tapOn:
+    id: 'project-settings.deleted-tasks-row'
+- extendedWaitUntil:
+    visible:
+      id: 'deleted-tasks.screen'
+    timeout: 15000
+- waitForAnimationToEnd

@@ -1,0 +1,21 @@
+# Tour step (M1): J2 New project (empty form).
+appId: com.karyavali.app
+---
+- back
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'projects.screen'
+    timeout: 15000
+- tapOn:
+    id: 'projects.new-project'
+- extendedWaitUntil:
+    visible:
+      id: 'new-project.screen'
+    timeout: 15000
+- waitForAnimationToEnd

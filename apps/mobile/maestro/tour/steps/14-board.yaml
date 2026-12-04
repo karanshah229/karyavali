@@ -1,0 +1,56 @@
+# Tour step (M1): J3 Board of the tour project "Tour board" (key TOURB). Created with three tasks
+# the first time the tour user runs; reused afterwards.
+appId: com.karyavali.app
+---
+- back
+- back
+- tapOn: 'Projects'
+- extendedWaitUntil:
+    visible:
+      id: 'projects.screen'
+    timeout: 20000
+- runFlow:
+    when:
+      notVisible: 'Tour board.*'
+    commands:
+      - runFlow:
+          file: ../../subflows/m1/create-project.yaml
+          env:
+            NAME: 'Tour board'
+            KEY: 'TOURB'
+      - tapOn:
+          id: 'project.fab'
+      - runFlow:
+          file: ../../subflows/m1/quick-add.yaml
+          env:
+            TITLE: 'Water the plants'
+      - runFlow:
+          file: ../../subflows/m1/quick-add.yaml
+          env:
+            TITLE: 'Book train tickets'
+      - runFlow:
+          file: ../../subflows/m1/quick-add.yaml
+          env:
+            TITLE: 'Pay electricity bill'
+      - runFlow: ../../subflows/m1/close-quick-add.yaml
+      - back
+- tapOn: 'Tour board.*'
+# On a loaded emulator a slow tap can register as a long press and open the project menu
+# (Pin / Project settings / Archive). Close it with Back and tap again; never tap in the menu.
+- runFlow:
+    when:
+      visible:
+        id: 'projects.menu-settings'
+    commands:
+      - back
+      - tapOn: 'Tour board.*'
+- extendedWaitUntil:
+    visible:
+      id: 'board.view'
+    timeout: 20000
+- tapOn:
+    id: 'board.strip-todo'
+- extendedWaitUntil:
+    visible: 'Water the plants.*'
+    timeout: 20000
+- waitForAnimationToEnd

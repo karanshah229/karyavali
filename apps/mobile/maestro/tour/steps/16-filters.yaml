@@ -1,0 +1,10 @@
+# Tour step (M1): J4 Filter and sort sheet.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'project.chip-filter'
+- extendedWaitUntil:
+    visible:
+      id: 'filters.sheet'
+    timeout: 15000
+- waitForAnimationToEnd

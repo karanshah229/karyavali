@@ -130,6 +130,16 @@ export function checkScreen({
     });
 
   const nodes = [...walk(root)].filter((n) => ours(n, appId) && visible(n));
+  // Scrolled partly out of a scroll container (its reported bounds are only the visible part).
+  const cutByScroll = (n) => {
+    for (let p = n.parent; p && p.bounds; p = p.parent) {
+      if (!yes(p.attrs.scrollable)) continue;
+      const b = n.bounds,
+        c = p.bounds;
+      return b.y0 <= c.y0 + 1 || b.y1 >= c.y1 - 1 || b.x0 <= c.x0 + 1 || b.x1 >= c.x1 - 1;
+    }
+    return false;
+  };
 
   for (const n of nodes) {
     if (!actionable(n) && !yes(n.attrs.focusable)) continue;
@@ -160,6 +170,7 @@ export function checkScreen({
         n.bounds.x0 <= 0 ||
         n.bounds.y1 >= screenSize.height ||
         n.bounds.x1 >= screenSize.width);
+    if ((w < 47.5 || h < 47.5) && !cut && cutByScroll(n)) continue; // only partly in view
     if ((w < 47.5 || h < 47.5) && !cut)
       add(
         'touch-target',
@@ -216,7 +227,7 @@ export function checkScreen({
     ))
       base.set(`${nodeId(n)}|${t(n)}`, n);
     for (const n of nodes) {
-      if (!t(n) || /EditText/.test(n.attrs.class ?? '')) continue;
+      if (!t(n) || /EditText/.test(n.attrs.class ?? '') || cutByScroll(n)) continue;
       const b = base.get(`${nodeId(n)}|${t(n)}`);
       if (!b) continue;
       const h1 = b.bounds.y1 - b.bounds.y0;

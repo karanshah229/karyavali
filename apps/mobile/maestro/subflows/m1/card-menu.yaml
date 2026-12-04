@@ -1,0 +1,9 @@
+# Long-press a card (by its title) to open the card menu.
+# Param: TITLE.
+appId: com.karyavali.app
+---
+- longPressOn: '${TITLE}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'task-menu.open'
+    timeout: 10000

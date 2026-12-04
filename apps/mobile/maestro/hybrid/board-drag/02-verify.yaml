@@ -1,0 +1,15 @@
+# Board drag, part 2: the card is now in Doing (not To do); then clean up.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'board.strip-doing'
+- extendedWaitUntil:
+    visible:
+      text: 'Drag me ${RUN}..*Doing.*'
+    timeout: 15000
+- tapOn:
+    id: 'board.strip-todo'
+- assertNotVisible:
+    text: 'Drag me ${RUN}..*To do.*'
+- takeScreenshot: m1-drag-01-in-doing
+- runFlow: ../../subflows/m1/archive-project.yaml

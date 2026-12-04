@@ -1,0 +1,3 @@
+appId: com.karyavali.app
+---
+- runFlow: ../../subflows/m1/archive-project.yaml

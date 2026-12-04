@@ -1,0 +1,11 @@
+# Tour step (M1): T1 My Tasks with the tour tasks (No due date section).
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'search.clear'
+- tapOn: 'My Tasks'
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.list'
+    timeout: 20000
+- waitForAnimationToEnd

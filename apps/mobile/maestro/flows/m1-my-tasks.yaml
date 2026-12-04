@@ -1,0 +1,144 @@
+# T1 My Tasks sections: tasks due yesterday / today / tomorrow / no date land in Overdue / Today /
+# Upcoming / No due date; quick add from the My Tasks "+" goes to the default project.
+# Yesterday is picked in the system date picker ("Pick a date" in quick add).
+appId: com.karyavali.app
+name: M1 - My Tasks sections and quick add
+tags:
+  - m1
+  - task
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Due ${RUN}'
+      KEY: 'U${RUNKEY}'
+- tapOn:
+    id: 'project.fab'
+# Today.
+- tapOn:
+    id: 'quick-add.due-chip'
+- tapOn:
+    id: 'quick-add.option-today'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Today task ${RUN}'
+# Tomorrow.
+- tapOn:
+    id: 'quick-add.due-chip'
+- tapOn:
+    id: 'quick-add.option-tomorrow'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Tomorrow task ${RUN}'
+# No date.
+- tapOn:
+    id: 'quick-add.due-clear'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Nodate task ${RUN}'
+# Yesterday via the system date picker.
+- evalScript: |
+    ${(function () {
+      var d = new Date(Date.now() - 86400000);
+      var months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+      output.yDay = String(d.getDate());
+      output.yMonth = months[d.getMonth()];
+      output.yPrevMonth = new Date().getDate() === 1 ? 'yes' : 'no';
+    })()}
+- tapOn:
+    id: 'quick-add.due-chip'
+- tapOn:
+    id: 'quick-add.option-pick'
+- extendedWaitUntil:
+    visible: 'OK|Set'
+    timeout: 10000
+- runFlow:
+    when:
+      true: ${output.yPrevMonth == 'yes'}
+    commands:
+      - tapOn: 'Previous month'
+- tapOn: '(.*\b${output.yDay} ${output.yMonth}\b.*|.*${output.yMonth} ${output.yDay},.*)'
+- tapOn: 'OK|Set'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Overdue task ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+
+# My Tasks.
+- tapOn: 'My Tasks'
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.list'
+    timeout: 20000
+- extendedWaitUntil:
+    visible: 'Today task ${RUN}.*'
+    timeout: 30000
+- assertVisible:
+    text: 'Overdue task ${RUN}.*'
+    below:
+      id: 'my-tasks.section-overdue'
+    above:
+      id: 'my-tasks.section-today'
+- assertVisible:
+    text: 'Today task ${RUN}.*'
+    below:
+      id: 'my-tasks.section-today'
+- takeScreenshot: m1-mytasks-01-sections
+- scrollUntilVisible:
+    element: 'Tomorrow task ${RUN}.*'
+    direction: DOWN
+    timeout: 60000
+- assertVisible:
+    text: 'Tomorrow task ${RUN}.*'
+    below:
+      id: 'my-tasks.section-upcoming'
+- scrollUntilVisible:
+    element: 'Nodate task ${RUN}.*'
+    direction: DOWN
+    timeout: 60000
+- assertVisible:
+    text: 'Nodate task ${RUN}.*'
+    below:
+      id: 'my-tasks.section-no-date'
+
+# Quick add from My Tasks "+" (default project).
+- tapOn:
+    id: 'my-tasks.fab'
+- assertVisible:
+    id: 'quick-add.project-chip'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'From my tasks ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- scrollUntilVisible:
+    element: 'From my tasks ${RUN}.*'
+    direction: DOWN
+    timeout: 60000
+# Cleanup: delete that task (it lives in the default project), archive the Due project.
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'From my tasks ${RUN}'
+- tapOn:
+    id: 'task.more'
+- tapOn:
+    id: 'task.menu-delete'
+- tapOn:
+    id: 'task.delete-confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.screen'
+    timeout: 15000
+- runFlow: ../subflows/m1/open-projects.yaml
+- tapOn: 'Due ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- runFlow: ../subflows/m1/archive-project.yaml

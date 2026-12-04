@@ -1,0 +1,19 @@
+# Tour step (M1): T3 Task detail of "Water the plants".
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'new-project.cancel'
+- extendedWaitUntil:
+    visible:
+      id: 'projects.screen'
+    timeout: 15000
+- tapOn: 'Tour board.*'
+- extendedWaitUntil:
+    visible: 'Water the plants.*'
+    timeout: 20000
+- tapOn: 'Water the plants.*'
+- extendedWaitUntil:
+    visible:
+      id: 'task.screen'
+    timeout: 20000
+- waitForAnimationToEnd

@@ -1,0 +1,108 @@
+# J1/J2/J3/T2: create a project, empty board, quick add from the "+" and from a column footer,
+# cards land in the right columns with counts in the status strip; pin and unpin the project.
+# Cleanup: the project is archived at the end.
+appId: com.karyavali.app
+name: M1 - Project, quick add and pin
+tags:
+  - m1
+  - board
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Home ${RUN}'
+      KEY: 'H${RUNKEY}'
+# New project: To do / Doing / Done, first column offers "Add your first task".
+- extendedWaitUntil:
+    visible:
+      id: 'board.strip-todo'
+    timeout: 20000
+- assertVisible:
+    id: 'board.strip-doing'
+- assertVisible:
+    id: 'board.strip-done'
+- assertVisible:
+    id: 'board.add-first-task'
+- takeScreenshot: m1-01-empty-board
+
+# Quick add from the project "+": two tasks, sheet stays open with "2 added".
+- runFlow:
+    file: ../subflows/m1/add-tasks.yaml
+    env:
+      TITLE_A: 'Buy milk ${RUN}'
+      TITLE_B: 'Fix tap ${RUN}'
+- assertVisible:
+    text: 'Buy milk ${RUN}..*To do.*'
+- assertVisible:
+    text: 'Fix tap ${RUN}..*To do.*'
+- assertVisible:
+    id: 'board.strip-todo'
+    text: '.*2.*'
+- takeScreenshot: m1-02-board-two-cards
+
+# Quick add from the Doing column footer: status follows the column.
+- tapOn:
+    id: 'board.strip-doing'
+- extendedWaitUntil:
+    visible:
+      id: 'board.add-task-doing'
+    timeout: 10000
+- tapOn:
+    id: 'board.add-task-doing'
+- assertVisible:
+    id: 'quick-add.status-chip'
+    text: '.*Doing.*'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Call plumber ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- assertVisible:
+    text: 'Call plumber ${RUN}..*Doing.*'
+
+# Pin: shows in the Pinned section of Projects; then unpin.
+- runFlow:
+    file: ../subflows/m1/project-menu.yaml
+    env:
+      ITEM: 'project.menu-pin'
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'projects.pinned-section'
+    timeout: 15000
+- assertVisible:
+    text: 'Home ${RUN}.*'
+    below:
+      id: 'projects.pinned-section'
+    above:
+      id: 'projects.projects-section'
+- takeScreenshot: m1-03-projects-pinned
+- tapOn: 'Home ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- runFlow:
+    file: ../subflows/m1/project-menu.yaml
+    env:
+      ITEM: 'project.menu-pin'
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'projects.screen'
+    timeout: 15000
+- assertNotVisible:
+    text: 'Home ${RUN}.*'
+    below:
+      id: 'projects.pinned-section'
+    above:
+      id: 'projects.projects-section'
+
+# Cleanup.
+- tapOn: 'Home ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- runFlow: ../subflows/m1/archive-project.yaml

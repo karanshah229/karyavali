@@ -1,0 +1,15 @@
+# Opens quick add from the project "+" (project.fab) and adds TITLE_A and TITLE_B.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: quick-add.yaml
+    env:
+      TITLE: ${TITLE_A}
+- runFlow:
+    file: quick-add.yaml
+    env:
+      TITLE: ${TITLE_B}
+- assertVisible: '2 added'
+- runFlow: close-quick-add.yaml

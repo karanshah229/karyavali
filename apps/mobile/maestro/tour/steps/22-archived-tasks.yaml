@@ -1,0 +1,15 @@
+# Tour step (M1): J9 Archived tasks.
+appId: com.karyavali.app
+---
+- back
+- scrollUntilVisible:
+    element:
+      id: 'project-settings.archived-tasks-row'
+    direction: DOWN
+- tapOn:
+    id: 'project-settings.archived-tasks-row'
+- extendedWaitUntil:
+    visible:
+      id: 'archived-tasks.screen'
+    timeout: 15000
+- waitForAnimationToEnd

@@ -5,10 +5,11 @@
  *
  * Steps depend on each other; the tour stops at the first failed step.
  */
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { createWriteStream, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { maestroDir } from './adb.mjs';
+import { adbBin, maestroDir } from './adb.mjs';
 import { runMaestro } from './maestro.mjs';
 
 export const STEPS_DIR = join(maestroDir, 'tour', 'steps');
@@ -28,6 +29,21 @@ export const SCREEN_IDS = {
   people: 'people.screen',
   'add-person': 'add-person.screen',
   about: 'about.screen',
+  // M1
+  board: 'board.view',
+  list: 'list-view.view',
+  filters: 'filters.sheet',
+  'quick-add': 'quick-add.sheet',
+  'project-settings': 'project-settings.screen',
+  statuses: 'statuses.screen',
+  'edit-status': 'edit-status.sheet',
+  tags: 'tags.screen',
+  'archived-tasks': 'archived-tasks.screen',
+  'deleted-tasks': 'deleted-tasks.screen',
+  'new-project': 'new-project.screen',
+  task: 'task.screen',
+  'search-results': 'search.tasks-section',
+  'my-tasks-list': 'my-tasks.list',
 };
 
 export function listSteps(only) {
@@ -47,6 +63,37 @@ export function listSteps(only) {
  */
 export async function runTour({ adb, device, outDir, label = '', onScreen, only }) {
   mkdirSync(outDir, { recursive: true });
+  // App log while the tour runs (crashes, app deaths, JS errors), streamed because the phone's
+  // log buffer only holds about a minute.
+  const logcat = spawn(
+    adbBin(),
+    [
+      '-s',
+      device,
+      'logcat',
+      '-T',
+      '1',
+      '-v',
+      'time',
+      'ReactNativeJS:V',
+      'ReactNative:V',
+      'AndroidRuntime:E',
+      'ActivityManager:I',
+      'ActivityTaskManager:W',
+      '*:S',
+    ],
+    { stdio: ['ignore', 'pipe', 'ignore'] },
+  );
+  logcat.stdout.pipe(createWriteStream(join(outDir, 'logcat.txt')));
+  try {
+    return await tourSteps({ adb, device, outDir, label, onScreen, only });
+  } finally {
+    await new Promise((r) => setTimeout(r, 1000));
+    logcat.kill();
+  }
+}
+
+async function tourSteps({ adb, device, outDir, label, onScreen, only }) {
   const results = [];
   const steps = listSteps();
   let failed = false;

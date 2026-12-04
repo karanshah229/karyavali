@@ -1,0 +1,19 @@
+# Tour step (M1): X1 Search with results for "Water".
+appId: com.karyavali.app
+---
+- back
+- back
+- tapOn: 'Search'
+- extendedWaitUntil:
+    visible:
+      id: 'search.input'
+    timeout: 15000
+- tapOn:
+    id: 'search.input'
+- inputText: 'Water'
+- hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: 'search.tasks-section'
+    timeout: 20000
+- waitForAnimationToEnd

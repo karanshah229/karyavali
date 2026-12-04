@@ -13,14 +13,22 @@ appId: com.karyavali.app
     visible:
       id: 'onboarding-welcome.continue|onboarding-phone.screen|onboarding-code.screen|onboarding-profile.screen|my-tasks.screen|projects.screen|search.screen|session.setting-up|session.error'
     timeout: 60000
-# Left half-way through a sign-in: back to Welcome.
-- repeat:
-    while:
+# Left half-way through a sign-in (nobody is signed in yet): start clean.
+- runFlow:
+    when:
       visible:
         id: 'onboarding-phone.screen|onboarding-code.screen'
-    times: 3
     commands:
-      - back
+      - launchApp:
+          appId: com.karyavali.app
+          clearState: true
+          permissions:
+            contacts: ${CONTACTS_PERMISSION}
+            notifications: allow
+      - extendedWaitUntil:
+          visible:
+            id: 'onboarding-welcome.continue'
+          timeout: 60000
 # Bootstrap failed: sign out from the error screen.
 - runFlow:
     when:

@@ -1,0 +1,8 @@
+# Opens a task's detail (T3) by tapping its card/row title. Param: TITLE.
+appId: com.karyavali.app
+---
+- tapOn: '${TITLE}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'task.screen'
+    timeout: 20000

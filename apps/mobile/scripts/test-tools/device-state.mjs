@@ -25,7 +25,9 @@ export function createDeviceState(serial) {
       'cmd',
       'uimode',
       'night',
-      ['yes', 'no', 'auto'].includes(original.night) ? original.night : 'no',
+      ['yes', 'no', 'auto', 'custom_schedule', 'custom_bedtime'].includes(original.night)
+        ? original.night
+        : 'no',
     );
   };
   const onSignal = () => {

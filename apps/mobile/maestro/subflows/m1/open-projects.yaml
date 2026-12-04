@@ -1,0 +1,15 @@
+# Projects tab root (J1). The tab keeps its stack, so a second tap pops to the root (S1).
+appId: com.karyavali.app
+---
+- tapOn: 'Projects'
+- repeat:
+    while:
+      notVisible:
+        id: 'projects.screen'
+    times: 3
+    commands:
+      - tapOn: 'Projects'
+- extendedWaitUntil:
+    visible:
+      id: 'projects.screen'
+    timeout: 20000

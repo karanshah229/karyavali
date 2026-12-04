@@ -1,0 +1,64 @@
+# X1 Search finds a task and its project by name; tapping the result opens the task.
+appId: com.karyavali.app
+name: M1 - Search
+tags:
+  - m1
+  - task
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Find ${RUN}'
+      KEY: 'S${RUNKEY}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Needle ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- tapOn: 'Search'
+- extendedWaitUntil:
+    visible:
+      id: 'search.input'
+    timeout: 15000
+- tapOn:
+    id: 'search.input'
+- inputText: 'Needle ${RUN}'
+- extendedWaitUntil:
+    visible:
+      text: 'Needle ${RUN}.*'
+      below:
+        id: 'search.tasks-section'
+    timeout: 20000
+- takeScreenshot: m1-search-01-task
+- tapOn:
+    id: 'search.clear'
+- inputText: 'Find ${RUN}'
+- extendedWaitUntil:
+    visible:
+      text: 'Find ${RUN}.*'
+      below:
+        id: 'search.projects-section'
+    timeout: 20000
+- tapOn:
+    id: 'search.clear'
+- inputText: 'Needle ${RUN}'
+- hideKeyboard
+- tapOn:
+    text: 'Needle ${RUN}.*'
+    below:
+      id: 'search.tasks-section'
+- extendedWaitUntil:
+    visible:
+      id: 'task.screen'
+    timeout: 15000
+- back
+- runFlow: ../subflows/m1/open-projects.yaml
+- tapOn: 'Find ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- runFlow: ../subflows/m1/archive-project.yaml

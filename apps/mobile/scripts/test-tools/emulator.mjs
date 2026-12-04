@@ -136,6 +136,31 @@ export function ensureAvd(sdk = androidHome()) {
   return AVD_NAME;
 }
 
+/**
+ * A freshly booted (or overloaded) emulator shows "System UI isn't responding"-style dialogs for a
+ * while. This is our own emulator, so answer them with "Wait" until the focus has been free of
+ * them for 30 s (max 5 min). Never used on a physical phone.
+ */
+export async function settle(adb, maxMs = 5 * 60_000) {
+  const start = Date.now();
+  let calmSince = Date.now();
+  while (Date.now() - start < maxMs) {
+    const focus = adb.shell('dumpsys', 'window').match(/mCurrentFocus=[^\n]*/)?.[0] ?? '';
+    if (/Not Responding/.test(focus)) {
+      calmSince = Date.now();
+      const xml = adb.dumpUi();
+      const m = xml.match(
+        /resource-id="android:id\/aerr_wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/,
+      );
+      if (m) {
+        adb.shell('input', 'tap', String((+m[1] + +m[3]) >> 1), String((+m[2] + +m[4]) >> 1));
+        console.log('[emulator] answered an ANR dialog with "Wait"');
+      }
+    } else if (Date.now() - calmSince > 30_000) return;
+    await sleep(3000);
+  }
+}
+
 export async function waitForBoot(serial = EMU_SERIAL, timeoutMs = 6 * 60_000) {
   const adb = makeAdb(serial);
   const start = Date.now();
@@ -151,6 +176,7 @@ export async function waitForBoot(serial = EMU_SERIAL, timeoutMs = 6 * 60_000) {
         'animator_duration_scale',
       ])
         adb.shell('settings', 'put', 'global', k, '0');
+      await settle(adb);
       return adb;
     }
     await sleep(3000);

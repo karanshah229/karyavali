@@ -1,0 +1,19 @@
+# T2 from the open quick-add sheet: types TITLE and taps Add (the sheet stays open for the next
+# task, per spec). Callers open the sheet (a "+" button) and close it with close-quick-add.yaml.
+appId: com.karyavali.app
+---
+- extendedWaitUntil:
+    visible:
+      id: 'quick-add.title-input'
+    timeout: 15000
+- tapOn:
+    id: 'quick-add.title-input'
+- inputText: ${TITLE}
+- tapOn:
+    id: 'quick-add.add'
+# Title clears after add.
+- extendedWaitUntil:
+    notVisible:
+      id: 'quick-add.title-input'
+      text: ${TITLE}
+    timeout: 15000

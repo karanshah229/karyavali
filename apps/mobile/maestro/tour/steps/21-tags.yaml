@@ -1,0 +1,22 @@
+# Tour step (M1): J8 Tags.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'edit-status.cancel'
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.screen'
+    timeout: 15000
+# At 200% font the Tags row is below the fold.
+- scrollUntilVisible:
+    element:
+      id: 'project-settings.tags-row'
+    direction: DOWN
+- tapOn:
+    id: 'project-settings.tags-row'
+- extendedWaitUntil:
+    visible:
+      id: 'tags.screen'
+    timeout: 15000
+- waitForAnimationToEnd

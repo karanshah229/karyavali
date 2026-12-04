@@ -1,0 +1,178 @@
+# J5–J8: add a status (In progress type), rename it, move a task into it, delete it with the
+# fallback status picker (task lands in To do); create, rename and delete a tag.
+appId: com.karyavali.app
+name: M1 - Statuses and tags
+tags:
+  - m1
+  - settings
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Flow ${RUN}'
+      KEY: 'F${RUNKEY}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Status task ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+
+# Settings → Statuses → + Add status "Review" (In progress).
+- runFlow:
+    file: ../subflows/m1/project-menu.yaml
+    env:
+      ITEM: 'project.menu-settings'
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.screen'
+    timeout: 15000
+- tapOn:
+    id: 'project-settings.statuses-row'
+- extendedWaitUntil:
+    visible:
+      id: 'statuses.screen'
+    timeout: 15000
+- assertVisible:
+    id: 'statuses.rule'
+- tapOn:
+    id: 'statuses.add'
+- extendedWaitUntil:
+    visible:
+      id: 'edit-status.name-input'
+    timeout: 10000
+- tapOn:
+    id: 'edit-status.name-input'
+- inputText: 'Review'
+- hideKeyboard
+- tapOn:
+    id: 'edit-status.type-in-progress'
+- tapOn:
+    id: 'edit-status.save'
+- extendedWaitUntil:
+    visible: 'Review'
+    timeout: 15000
+- takeScreenshot: m1-statuses-01-added
+
+# Rename to "QA review".
+- tapOn: 'Review'
+- extendedWaitUntil:
+    visible:
+      id: 'edit-status.name-input'
+    timeout: 10000
+- tapOn:
+    id: 'edit-status.name-input'
+- eraseText: 20
+- inputText: 'QA review'
+- hideKeyboard
+- tapOn:
+    id: 'edit-status.save'
+- extendedWaitUntil:
+    visible: 'QA review'
+    timeout: 15000
+
+# Move the task into QA review from the board.
+- back
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- runFlow:
+    file: ../subflows/m1/card-menu.yaml
+    env:
+      TITLE: 'Status task ${RUN}'
+- tapOn:
+    id: 'task-menu.move-to'
+# The only status that is not a default one (ids todo/doing/done) is the new one.
+- extendedWaitUntil:
+    visible:
+      id: 'task-menu.status-(?!todo|doing|done).*'
+    timeout: 10000
+- tapOn:
+    id: 'task-menu.status-(?!todo|doing|done).*'
+- tapOn:
+    id: 'board.strip-(?!todo|doing|done).*'
+- extendedWaitUntil:
+    visible: 'Status task ${RUN}.*QA review.*'
+    timeout: 15000
+
+# Delete QA review: 1 task must move to the chosen status (To do).
+- runFlow:
+    file: ../subflows/m1/project-menu.yaml
+    env:
+      ITEM: 'project.menu-settings'
+- tapOn:
+    id: 'project-settings.statuses-row'
+- extendedWaitUntil:
+    visible: 'QA review'
+    timeout: 15000
+- tapOn: 'QA review'
+- tapOn:
+    id: 'edit-status.delete'
+- extendedWaitUntil:
+    visible: '1 task is in QA review. Move it to:'
+    timeout: 10000
+- tapOn:
+    id: 'statuses.delete-target-todo'
+- takeScreenshot: m1-statuses-02-delete-fallback
+- tapOn:
+    id: 'statuses.delete-confirm'
+- extendedWaitUntil:
+    notVisible: 'QA review'
+    timeout: 15000
+- back
+
+# Tags: + New tag → name + colour → Save; rename; delete.
+- tapOn:
+    id: 'project-settings.tags-row'
+- extendedWaitUntil:
+    visible:
+      id: 'tags.screen'
+    timeout: 15000
+- tapOn:
+    id: 'tags.new-tag'
+- tapOn:
+    id: 'tags.name-input'
+- inputText: 'garden'
+- hideKeyboard
+- tapOn:
+    id: 'tags.color-green'
+- tapOn:
+    id: 'tags.save'
+- extendedWaitUntil:
+    visible: 'garden'
+    timeout: 15000
+- takeScreenshot: m1-tags-01-created
+- tapOn: 'garden'
+- tapOn:
+    id: 'tags.name-input'
+- eraseText: 20
+- inputText: 'yard'
+- hideKeyboard
+- tapOn:
+    id: 'tags.save'
+- extendedWaitUntil:
+    visible: 'yard'
+    timeout: 15000
+- tapOn: 'yard'
+- tapOn:
+    id: 'tags.delete'
+- tapOn:
+    id: 'tags.delete-confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'tags.empty-title'
+    timeout: 15000
+- back
+- back
+# The task fell back to To do.
+- tapOn:
+    id: 'board.strip-todo'
+- extendedWaitUntil:
+    visible:
+      text: 'Status task ${RUN}..*To do.*'
+    timeout: 15000
+- runFlow: ../subflows/m1/archive-project.yaml

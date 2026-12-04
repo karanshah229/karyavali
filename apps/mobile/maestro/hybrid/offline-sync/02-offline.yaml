@@ -1,0 +1,29 @@
+# Offline, part 2 (network off): create a task and move it; the card shows "Pending" (F8).
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Offline task ${RUN}'
+- runFlow: ../../subflows/m1/close-quick-add.yaml
+- extendedWaitUntil:
+    visible: 'Offline task ${RUN}.*'
+    timeout: 10000
+- assertVisible: 'Pending'
+- takeScreenshot: m1-offline-01-pending
+- runFlow:
+    file: ../../subflows/m1/card-menu.yaml
+    env:
+      TITLE: 'Offline task ${RUN}'
+- tapOn:
+    id: 'task-menu.move-to'
+- tapOn:
+    id: 'task-menu.status-doing'
+- tapOn:
+    id: 'board.strip-doing'
+- extendedWaitUntil:
+    visible:
+      text: 'Offline task ${RUN}..*Doing.*'
+    timeout: 10000

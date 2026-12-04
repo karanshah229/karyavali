@@ -8,11 +8,13 @@
  *   npm run screenshots -- --compare-only            compare what is already in current/ (no device)
  *   npm run screenshots -- --threshold 0.1 --max-diff 0.002
  *   npm run screenshots:approve [-- --device-name pixel-6a]   current → baseline (all devices by default)
+ *   npm run screenshots:approve -- --only board-light,board-dark   only these screens (<screen>-<theme>,
+ *                                                    or a bare <screen> for all its themes)
  *
  * Captures the screen tour (maestro/tour/steps, scripts/test-tools/tour.mjs) into
  * maestro/screenshots/current/<device>/<screen>-<theme>.png, compares with
  * maestro/screenshots/baseline/<device>/ (pixelmatch-style per-pixel YIQ threshold; status bar,
- * navigation bar, focused text fields and the ids in maestro/screenshots/masks.json are masked),
+ * navigation bar, focused text fields and the ids and texts (dates, "updated … ago") in maestro/screenshots/masks.json are masked),
  * writes diff images and report.md / report.html to maestro/screenshots/diff/<device>/, and exits
  * 1 when any screen differs by more than --max-diff (fraction of pixels, default 0.002).
  * Missing baselines are reported (approve them) but do not fail the run.
@@ -39,6 +41,10 @@ import { runTour } from './test-tools/tour.mjs';
 const SHOTS = join(maestroDir, 'screenshots');
 const args = process.argv.slice(2);
 const approve = takeFlag(args, '--approve');
+const only = takeOpt(args, '--only')
+  ?.split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
 const compareOnly = takeFlag(args, '--compare-only');
 const themes = (takeOpt(args, '--themes') ?? 'light,dark,large').split(',').map((s) => s.trim());
 const threshold = Number(takeOpt(args, '--threshold') ?? process.env.KV_SHOT_THRESHOLD ?? 0.1);
@@ -64,7 +70,14 @@ if (approve) {
     const from = join(cur, d);
     const to = join(SHOTS, 'baseline', d);
     mkdirSync(to, { recursive: true });
-    const files = readdirSync(from).filter((f) => f.endsWith('.png') || f.endsWith('.masks.json'));
+    const picked = (f) => {
+      if (!only) return true;
+      const name = f.replace(/\.(png|masks\.json)$/, '');
+      return only.some((o) => name === o || name.replace(/-(light|dark|large)$/, '') === o);
+    };
+    const files = readdirSync(from).filter(
+      (f) => (f.endsWith('.png') || f.endsWith('.masks.json')) && picked(f),
+    );
     for (const f of files) copyFileSync(join(from, f), join(to, f));
     console.log(
       `Approved ${files.filter((f) => f.endsWith('.png')).length} screenshots for ${d} → ${relative(mobileRoot, to)}`,
@@ -74,7 +87,10 @@ if (approve) {
 }
 
 // ---------------------------------------------------------------- capture
-/** Rectangles (px) that must not count: system bars, focused fields, configured ids. */
+/**
+ * Rectangles (px) that must not count: system bars, an open keyboard, focused fields, configured
+ * ids and texts.
+ */
 function masksFor(adb, xml) {
   const rects = [];
   const win = adb.shell('dumpsys', 'window');
@@ -86,13 +102,24 @@ function masksFor(adb, xml) {
   const nb = win.match(/type=navigationBars[^\n]*?frame=\[(\d+),(\d+)\]\[(\d+),(\d+)\]/);
   if (nb && Number(nb[2]) > size.height / 2)
     rects.push({ x: 0, y: Number(nb[2]), w: size.width, h: size.height - Number(nb[2]) });
+  // An open keyboard (Gboard's theme, suggestions and toolbar vary by device and day).
+  const ime = win.match(/type=ime frame=\[(\d+),(\d+)\]\[(\d+),(\d+)\][^\n]*visible=true/);
+  if (ime && Number(ime[2]) < Number(ime[4]))
+    rects.push({ x: 0, y: Number(ime[2]), w: size.width, h: size.height - Number(ime[2]) });
   if (xml) {
     const ids = (config.ids ?? []).map((s) => new RegExp(`^(?:${s})$`));
+    // Text that changes with the day (dates, "updated 4 days ago") and has no testID.
+    const texts = (config.texts ?? []).map((s) => new RegExp(`^(?:${s})$`));
     for (const n of walk(parseHierarchy(xml))) {
       if (!n.bounds) continue;
       const id = n.attrs['resource-id'] ?? '';
       const focusedField = /EditText/.test(n.attrs.class ?? '') && n.attrs.focused === 'true';
-      if (focusedField || (id && ids.some((re) => re.test(id))))
+      const text = n.attrs.text ?? '';
+      if (
+        focusedField ||
+        (id && ids.some((re) => re.test(id))) ||
+        (text && texts.some((re) => re.test(text)))
+      )
         rects.push({
           x: n.bounds.x0,
           y: n.bounds.y0,

@@ -1,0 +1,113 @@
+# J3 List view + J4 Filter and sort: priority filter shows only the High task, the "High priority"
+# chip does the same, sort by Due date shows the "Sorted by" note; Reset clears.
+appId: com.karyavali.app
+name: M1 - List view, filter and sort
+tags:
+  - m1
+  - board
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'List ${RUN}'
+      KEY: 'L${RUNKEY}'
+# Beta (no priority, due tomorrow) first, then Alpha with High priority (chips keep values).
+- tapOn:
+    id: 'project.fab'
+- tapOn:
+    id: 'quick-add.due-chip'
+- tapOn:
+    id: 'quick-add.option-tomorrow'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Beta ${RUN}'
+- tapOn:
+    id: 'quick-add.due-clear'
+- tapOn:
+    id: 'quick-add.priority-chip'
+- tapOn:
+    id: 'quick-add.option-high'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Alpha ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+
+# List view.
+- tapOn:
+    id: 'project.view-list'
+- extendedWaitUntil:
+    visible:
+      id: 'list-view.view'
+    timeout: 10000
+- assertVisible: 'Alpha ${RUN}.*'
+- assertVisible: 'Beta ${RUN}.*'
+- takeScreenshot: m1-list-01-list
+
+# Filter: priority High.
+- tapOn:
+    id: 'project.chip-filter'
+- extendedWaitUntil:
+    visible:
+      id: 'filters.sheet'
+    timeout: 10000
+- takeScreenshot: m1-list-02-filter-sheet
+- tapOn:
+    id: 'filters.priority-high'
+- tapOn:
+    id: 'filters.show'
+- extendedWaitUntil:
+    notVisible: 'Beta ${RUN}.*'
+    timeout: 10000
+- assertVisible: 'Alpha ${RUN}.*'
+# Reset.
+- tapOn:
+    id: 'project.chip-filter'
+- tapOn:
+    id: 'filters.reset'
+- tapOn:
+    id: 'filters.show'
+- extendedWaitUntil:
+    visible: 'Beta ${RUN}.*'
+    timeout: 10000
+
+# Quick chip "High priority".
+- tapOn:
+    id: 'project.chip-high'
+- extendedWaitUntil:
+    notVisible: 'Beta ${RUN}.*'
+    timeout: 10000
+- tapOn:
+    id: 'project.chip-high'
+- extendedWaitUntil:
+    visible: 'Beta ${RUN}.*'
+    timeout: 10000
+
+# Sort by Due date: footnote, Beta (has a date) first.
+- tapOn:
+    id: 'project.chip-filter'
+- tapOn:
+    id: 'filters.sort-dueat'
+- tapOn:
+    id: 'filters.show'
+- extendedWaitUntil:
+    visible:
+      id: 'project.sorted-note'
+    timeout: 10000
+- assertVisible:
+    text: 'Beta ${RUN}.*'
+    above:
+      text: 'Alpha ${RUN}.*'
+- takeScreenshot: m1-list-03-sorted
+# Back to Manual + Board for the next run of this project (remembered per project).
+- tapOn:
+    id: 'project.chip-filter'
+- tapOn:
+    id: 'filters.reset'
+- tapOn:
+    id: 'filters.show'
+- tapOn:
+    id: 'project.view-board'
+- runFlow: ../subflows/m1/archive-project.yaml

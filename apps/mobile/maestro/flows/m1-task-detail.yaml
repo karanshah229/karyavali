@@ -1,0 +1,236 @@
+# T3 task detail: rename, priority (T6), due date (T5), new tag (T7), checklist add + check,
+# subtask add + drill in, History lists each edit (written by Functions, so waits), archive +
+# unarchive from the detail menu.
+appId: com.karyavali.app
+name: M1 - Task detail edits and History
+tags:
+  - m1
+  - task
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Detail ${RUN}'
+      KEY: 'T${RUNKEY}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Detail task ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Detail task ${RUN}'
+- takeScreenshot: m1-detail-01-open
+
+# Title.
+- tapOn:
+    id: 'task.title'
+- tapOn:
+    id: 'task.title-input'
+- eraseText: 60
+- inputText: 'Detail renamed ${RUN}'
+- hideKeyboard
+- extendedWaitUntil:
+    visible: 'Detail renamed ${RUN}.*'
+    timeout: 10000
+
+# Priority → High.
+- tapOn:
+    id: 'task.priority-row'
+- tapOn:
+    id: 'task.priority-option-high'
+- extendedWaitUntil:
+    visible:
+      id: 'task.priority-row'
+      text: '.*High.*'
+    timeout: 10000
+
+# Due → Tomorrow.
+- tapOn:
+    id: 'task.due-row'
+- extendedWaitUntil:
+    visible:
+      id: 'date-picker.sheet'
+    timeout: 10000
+- tapOn:
+    id: 'date-picker.tomorrow'
+- runFlow:
+    when:
+      visible:
+        id: 'date-picker.done'
+    commands:
+      - tapOn:
+          id: 'date-picker.done'
+- extendedWaitUntil:
+    visible:
+      id: 'task.due-row'
+      text: '.*Tomorrow.*'
+    timeout: 10000
+
+# Tag: create "errand" from the picker.
+- tapOn:
+    id: 'task.tags-row'
+- extendedWaitUntil:
+    visible:
+      id: 'tag-picker.sheet'
+    timeout: 10000
+- tapOn:
+    id: 'tag-picker.search'
+- inputText: 'errand'
+# Keyboard down now: left up, it covers the next sheets on a phone.
+- hideKeyboard
+- tapOn:
+    id: 'tag-picker.create'
+- tapOn:
+    id: 'tag-picker.done'
+- extendedWaitUntil:
+    visible:
+      id: 'task.tags-row'
+      text: '.*errand.*'
+    timeout: 10000
+
+# Checklist: add an item, check it.
+- scrollUntilVisible:
+    element:
+      id: 'task.add-details|task.add-item'
+    direction: DOWN
+# Empty sections are hidden: "Add details" → Checklist opens them.
+- runFlow:
+    when:
+      notVisible:
+        id: 'task.add-item|task.add-item-input'
+    commands:
+      - tapOn:
+          id: 'task.add-details'
+      - tapOn: 'Checklist'
+- runFlow:
+    when:
+      notVisible:
+        id: 'task.add-item-input'
+    commands:
+      - tapOn:
+          id: 'task.add-item'
+# The new row's input is focused already; tapping it again can land on the keyboard's
+# toolbar on a phone (it opened Gboard Translate once).
+- inputText: 'Milk ${RUN}'
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: 'Milk ${RUN}.*'
+    timeout: 10000
+- tapOn:
+    id: 'task.checklist-checkbox-.*'
+- assertVisible:
+    id: 'task.checklist-checkbox-.*'
+    checked: true
+
+# Subtask: add, then drill in (parent link shown), back.
+- scrollUntilVisible:
+    element:
+      id: 'task.add-details|task.add-subtask'
+    direction: DOWN
+# Empty sections are hidden: "Add details" → Subtask opens them.
+- runFlow:
+    when:
+      notVisible:
+        id: 'task.add-subtask|task.add-subtask-input'
+    commands:
+      - tapOn:
+          id: 'task.add-details'
+      - tapOn: 'Subtask'
+- runFlow:
+    when:
+      notVisible:
+        id: 'task.add-subtask-input'
+    commands:
+      - tapOn:
+          id: 'task.add-subtask'
+# The new row's input is focused already; tapping it again can land on the keyboard's
+# toolbar on a phone (it opened Gboard Translate once).
+- inputText: 'Sub ${RUN}'
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: 'Sub ${RUN}.*'
+    timeout: 10000
+- takeScreenshot: m1-detail-02-edited
+- tapOn: 'Sub ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'task.parent-link'
+    timeout: 15000
+- assertVisible: 'Sub ${RUN}'
+- assertVisible: 'Subtask of .*Detail renamed ${RUN}.*'
+- back
+- extendedWaitUntil:
+    visible: 'Detail renamed ${RUN}.*'
+    timeout: 15000
+
+# History (§16.3), newest edits written by Functions.
+- scrollUntilVisible:
+    element:
+      id: 'history.section'
+    direction: DOWN
+# Newest first, so older entries need scrolling (and Functions may still be writing).
+- scrollUntilVisible:
+    element: '.*You renamed this from .Detail task ${RUN}..*'
+    direction: DOWN
+    timeout: 60000
+- scrollUntilVisible:
+    element: '.*You changed priority from .* to High.*'
+    direction: DOWN
+    timeout: 30000
+- scrollUntilVisible:
+    element: '.*You set the due date to .*'
+    direction: DOWN
+    timeout: 30000
+- scrollUntilVisible:
+    element: '.*You added the tag errand.*'
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: m1-detail-03-history
+- runFlow:
+    when:
+      visible:
+        id: 'history.show-all'
+    commands:
+      - tapOn:
+          id: 'history.show-all'
+      - extendedWaitUntil:
+          visible:
+            id: 'history.screen'
+          timeout: 15000
+      - scrollUntilVisible:
+          element: '.*You added .Milk ${RUN}. to the checklist.*'
+          direction: DOWN
+          timeout: 30000
+      - scrollUntilVisible:
+          element: '.*You checked .Milk ${RUN}..*'
+          direction: DOWN
+          timeout: 30000
+      - scrollUntilVisible:
+          element: '.*You added the subtask Sub ${RUN}.*'
+          direction: DOWN
+          timeout: 30000
+      - scrollUntilVisible:
+          element: '.*You created this task.*'
+          direction: DOWN
+          timeout: 30000
+      - back
+
+# Archive from the detail menu: no alert, the screen pops back and the card leaves the board
+# (ux-spec T3). Restore is covered by m1-archive-delete.
+- tapOn:
+    id: 'task.more'
+- tapOn:
+    id: 'task.menu-archive'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible: 'Detail renamed ${RUN}.*'
+    timeout: 15000
+- runFlow: ../subflows/m1/archive-project.yaml

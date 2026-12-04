@@ -10,12 +10,12 @@
  * Roles: 1 main user, 2 second user (emulator in two-user runs), 3 spare, 4 screenshot/a11y tour,
  * 5 never signs in (the "Not on Karyavali yet" contact).
  */
-import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
+import { execFile, spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import { isWindows, javaHome, maestroBin, mobileRoot, toolEnv } from './adb.mjs';
+import { adbBin, isWindows, javaHome, maestroBin, mobileRoot, toolEnv } from './adb.mjs';
 
 const NAMES = { 1: 'Asha E2E', 2: 'Ravi E2E', 3: 'Meera E2E', 4: 'Tour E2E', 5: 'Never Joined' };
 
@@ -36,12 +36,36 @@ export function testUsers() {
   return users;
 }
 
+/**
+ * Per-run ids so M1 flows create fresh, findable data: RUN (e.g. "4kq9z", used in titles) and
+ * RUNKEY (4 letters; flows prefix one letter to make a unique 5-letter project key). Computed once
+ * per process, overridable with KV_RUN / KV_RUNKEY.
+ */
+let ids;
+export function runIds() {
+  if (!ids) {
+    const t = Math.floor(Date.now() / 1000);
+    let n = t % 456976;
+    let key = '';
+    for (let i = 0; i < 4; i++) {
+      key = String.fromCharCode(65 + (n % 26)) + key;
+      n = Math.floor(n / 26);
+    }
+    ids = {
+      RUN: process.env.KV_RUN ?? t.toString(36).slice(-5),
+      RUNKEY: process.env.KV_RUNKEY ?? key,
+    };
+  }
+  return ids;
+}
+
 /** Flow variables (-e) every flow and subflow may use. */
 export function flowVars(extra = {}) {
   const vars = {
     CONTACTS_PERMISSION: 'allow',
     COUNTRY_NAME: process.env.KV_COUNTRY_NAME ?? 'India',
     COUNTRY_REGION: (process.env.KV_COUNTRY_REGION ?? 'in').toLowerCase(),
+    ...runIds(),
   };
   for (const [n, u] of Object.entries(testUsers())) {
     Object.assign(vars, {
@@ -79,6 +103,111 @@ function maestroCommand() {
 }
 
 /**
+ * Focus guard: while Maestro runs, the focused window must belong to our app. Other windows are
+ * tolerated only briefly (launcher / no focus during app start, max 2 min) or explicitly
+ * (the permission controller: flows only ever answer "Don't allow"). Anything else — a Gboard
+ * dialog, Play Protect, a system or other-app dialog — stops the run at once so no flow taps
+ * OK / Accept in someone else's window. The window name and a screenshot are reported.
+ */
+// Polls every ~500 ms; physical devices stop on the first foreign sighting, the emulator on the
+// second (load flicker).
+const OWN = /com\.karyavali\.app/;
+const PERMISSION = /com\.(google\.)?android\.permissioncontroller/;
+// IME windows can hold focus for a moment while the keyboard opens; never a target for our taps.
+const TRANSIENT = /nexuslauncher|launcher3|InputMethod|^$|null/i;
+function focusedWindow(device) {
+  return new Promise((res) => {
+    execFile(
+      adbBin(),
+      // Filter on the device: the full dump is large and slow to pull every 500 ms.
+      ['-s', device, 'shell', "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'"],
+      { maxBuffer: 32 * 1024 * 1024, timeout: 8000 },
+      (err, stdout) => {
+        if (err) return res(null);
+        const out = String(stdout);
+        const m =
+          out.match(/mCurrentFocus=Window\{\S+ \S+ ([^}]*)\}/) ?? out.match(/mCurrentFocus=(null)/);
+        const win = m ? m[1].trim() : '';
+        // Untitled windows (e.g. an RN Modal) belong to the focused app.
+        const app = out.match(/mFocusedApp=\S+\{\S+ \S+ ([^\s/}]+)/)?.[1] ?? '';
+        res(win === '' && app ? app : win);
+      },
+    );
+  });
+}
+function startGuard(device, child, outDir, onViolation) {
+  let transientSince = null;
+  let strikes = 0;
+  let stopped = false;
+  const tick = async () => {
+    if (stopped) return;
+    const win = await focusedWindow(device);
+    if (stopped) return;
+    if (win === null) {
+      // dumpsys failed or timed out (wireless adb hiccup): keep watching.
+      timer = setTimeout(tick, 500);
+      return;
+    }
+    if (device.startsWith('emulator-') && /Not Responding/.test(win)) {
+      // Our own overloaded emulator: dismiss the system ANR dialog (Back = "Wait") and go on.
+      // Re-check right before pressing: if the dialog closed by itself meanwhile, Back would land
+      // in the app and move the flow one screen back.
+      const again = await focusedWindow(device);
+      if (again && /Not Responding/.test(again)) {
+        console.error(`
+[guard] emulator: "${win}" dismissed with Back (Wait)`);
+        execFile(adbBin(), ['-s', device, 'shell', 'input', 'keyevent', 'KEYCODE_BACK'], () => {});
+      }
+      timer = setTimeout(tick, 1500);
+      return;
+    }
+    if (OWN.test(win) || PERMISSION.test(win)) {
+      transientSince = null;
+      strikes = 0;
+    } else if (TRANSIENT.test(win)) {
+      transientSince ??= Date.now();
+      // Launcher / no focus: fine while Maestro (re)starts the app. A clearState launch over
+      // wireless adb can keep the launcher in front for over 30 s, so allow 2 min either way;
+      // flows select by id, so nothing in the launcher can be tapped by accident.
+      if (Date.now() - transientSince > 120_000) return violate(win);
+    } else if (++strikes >= (device.startsWith('emulator-') ? 2 : 1)) return violate(win);
+    // Physical devices stop on the first sighting; the emulator keeps 2 strikes because its
+    // focus flickers under load. The guard detects, it cannot prevent: a tap already queued
+    // in the same ~500 ms can still land.
+    timer = setTimeout(tick, 500);
+  };
+  const violate = (win) => {
+    stopped = true;
+    try {
+      child.kill();
+    } catch {
+      /* already gone */
+    }
+    try {
+      const dir = outDir ?? mobileRoot;
+      mkdirSync(dir, { recursive: true });
+      const png = spawnSync(adbBin(), ['-s', device, 'exec-out', 'screencap', '-p'], {
+        maxBuffer: 32 * 1024 * 1024,
+      }).stdout;
+      if (png) writeFileSync(join(dir, 'foreign-window.png'), png);
+      writeFileSync(
+        join(dir, 'foreign-window.txt'),
+        `${win}
+`,
+      );
+    } catch {
+      /* best effort */
+    }
+    onViolation(win);
+  };
+  let timer = setTimeout(tick, 1500);
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+  };
+}
+
+/**
  * maestro [--device d] test -e … [--test-output-dir out] [options] targets
  * Resolves with the exit code. Output streams to the console unless quiet.
  */
@@ -89,6 +218,7 @@ export function runMaestro({
   outDir,
   options = [],
   quiet = false,
+  guard = true,
 }) {
   const [cmd, prefix] = maestroCommand();
   const args = [
@@ -107,6 +237,18 @@ export function runMaestro({
       stdio: ['ignore', quiet ? 'pipe' : 'inherit', quiet ? 'pipe' : 'inherit'],
     });
     let out = '';
+    let foreign = null;
+    const stopGuard =
+      guard && device
+        ? startGuard(device, child, outDir, (win) => {
+            foreign = win;
+            const msg = `
+[guard] STOPPED: focused window is "${win}", not com.karyavali.app. The run was stopped; check foreign-window.png for anything a tap may have reached.
+`;
+            out += msg;
+            if (!quiet) console.error(msg);
+          })
+        : () => {};
     if (quiet) {
       child.stdout.on('data', (d) => (out += d));
       child.stderr.on('data', (d) => (out += d));
@@ -115,7 +257,10 @@ export function runMaestro({
       console.error(`Could not start Maestro: ${e.message}`);
       resolveP({ status: 1, out });
     });
-    child.on('exit', (code) => resolveP({ status: code ?? 1, out }));
+    child.on('exit', (code) => {
+      stopGuard();
+      resolveP({ status: foreign ? 3 : (code ?? 1), out, foreign });
+    });
   });
 }
 

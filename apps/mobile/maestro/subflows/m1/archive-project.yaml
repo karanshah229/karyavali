@@ -1,0 +1,17 @@
+# Cleanup: archive the open project (⋯ → Archive project → confirm). Ends on Projects.
+appId: com.karyavali.app
+---
+- runFlow:
+    file: project-menu.yaml
+    env:
+      ITEM: 'project.menu-archive'
+- extendedWaitUntil:
+    visible:
+      id: 'project.archive-confirm'
+    timeout: 10000
+- tapOn:
+    id: 'project.archive-confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'projects.screen|project.archived-note'
+    timeout: 20000

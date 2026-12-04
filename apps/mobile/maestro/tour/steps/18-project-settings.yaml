@@ -1,0 +1,13 @@
+# Tour step (M1): J5 Project settings.
+appId: com.karyavali.app
+---
+- runFlow: ../../subflows/m1/close-quick-add.yaml
+- runFlow:
+    file: ../../subflows/m1/project-menu.yaml
+    env:
+      ITEM: 'project.menu-settings'
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.screen'
+    timeout: 15000
+- waitForAnimationToEnd

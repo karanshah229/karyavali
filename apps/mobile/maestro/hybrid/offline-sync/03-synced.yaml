@@ -1,0 +1,24 @@
+# Offline, part 3 (network back): "Pending" clears; after clearing app data and signing in again
+# the task is still in Doing, so it reached the server.
+appId: com.karyavali.app
+---
+- extendedWaitUntil:
+    notVisible: 'Pending'
+    timeout: 90000
+- launchApp:
+    appId: com.karyavali.app
+    clearState: true
+- runFlow: ../../subflows/as-user-1.yaml
+- runFlow: ../../subflows/m1/open-projects.yaml
+- tapOn: 'Offline ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 20000
+- tapOn:
+    id: 'board.strip-doing'
+- extendedWaitUntil:
+    visible:
+      text: 'Offline task ${RUN}..*Doing.*'
+    timeout: 30000
+- runFlow: ../../subflows/m1/archive-project.yaml

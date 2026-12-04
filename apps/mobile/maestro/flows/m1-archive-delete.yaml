@@ -1,0 +1,90 @@
+# Archive a task → Archived tasks (J9) → restore; delete a task → Deleted tasks (J10) → restore.
+appId: com.karyavali.app
+name: M1 - Archive and delete with restore
+tags:
+  - m1
+  - board
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Bin ${RUN}'
+      KEY: 'B${RUNKEY}'
+- runFlow:
+    file: ../subflows/m1/add-tasks.yaml
+    env:
+      TITLE_A: 'Archive me ${RUN}'
+      TITLE_B: 'Delete me ${RUN}'
+
+# Archive.
+- runFlow:
+    file: ../subflows/m1/card-menu.yaml
+    env:
+      TITLE: 'Archive me ${RUN}'
+- tapOn:
+    id: 'task-menu.archive'
+- extendedWaitUntil:
+    notVisible: 'Archive me ${RUN}.*'
+    timeout: 15000
+- runFlow:
+    file: ../subflows/m1/project-menu.yaml
+    env:
+      ITEM: 'project.menu-archived-tasks'
+- extendedWaitUntil:
+    visible:
+      id: 'archived-tasks.screen'
+    timeout: 15000
+- extendedWaitUntil:
+    visible: 'Archive me ${RUN}.*'
+    timeout: 20000
+- takeScreenshot: m1-archive-01-archived-list
+- tapOn:
+    id: 'archived-tasks.restore-.*'
+- extendedWaitUntil:
+    notVisible: 'Archive me ${RUN}.*'
+    timeout: 15000
+- back
+- extendedWaitUntil:
+    visible:
+      text: 'Archive me ${RUN}..*To do.*'
+    timeout: 15000
+
+# Delete (with confirmation).
+- runFlow:
+    file: ../subflows/m1/card-menu.yaml
+    env:
+      TITLE: 'Delete me ${RUN}'
+- tapOn:
+    id: 'task-menu.delete'
+- extendedWaitUntil:
+    visible: 'Delete this task?'
+    timeout: 10000
+- tapOn:
+    id: 'task-menu.delete-confirm'
+- extendedWaitUntil:
+    notVisible: 'Delete me ${RUN}.*'
+    timeout: 15000
+- runFlow:
+    file: ../subflows/m1/project-menu.yaml
+    env:
+      ITEM: 'project.menu-deleted-tasks'
+- extendedWaitUntil:
+    visible:
+      id: 'deleted-tasks.screen'
+    timeout: 15000
+- extendedWaitUntil:
+    visible: 'Delete me ${RUN}.*'
+    timeout: 20000
+- takeScreenshot: m1-archive-02-deleted-list
+- tapOn:
+    id: 'deleted-tasks.restore-.*'
+- extendedWaitUntil:
+    notVisible: 'Delete me ${RUN}.*'
+    timeout: 15000
+- back
+- extendedWaitUntil:
+    visible:
+      text: 'Delete me ${RUN}..*To do.*'
+    timeout: 15000
+- runFlow: ../subflows/m1/archive-project.yaml

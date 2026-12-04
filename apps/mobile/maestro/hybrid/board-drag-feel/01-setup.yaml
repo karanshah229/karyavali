@@ -1,0 +1,27 @@
+# Drag feel, setup: project with three cards in To do, board on To do.
+appId: com.karyavali.app
+---
+- runFlow: ../../subflows/as-user-1.yaml
+- runFlow:
+    file: ../../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Feel ${RUN}'
+      KEY: 'G${RUNKEY}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Flick ${RUN}'
+- runFlow:
+    file: ../../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Cancel ${RUN}'
+- runFlow:
+    file: ../../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Edge ${RUN}'
+- runFlow: ../../subflows/m1/close-quick-add.yaml
+- tapOn:
+    id: 'board.strip-todo'
+- waitForAnimationToEnd

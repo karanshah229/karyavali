@@ -1,0 +1,30 @@
+# J2: Projects → New project → name + key → Create. Ends on the new project's screen (J3).
+# Params: NAME, KEY (2–5 letters, unique for the user).
+appId: com.karyavali.app
+---
+- runFlow: open-projects.yaml
+- tapOn:
+    id: 'projects.new-project|projects.empty-new-project'
+- extendedWaitUntil:
+    visible:
+      id: 'new-project.name-input'
+    timeout: 15000
+- tapOn:
+    id: 'new-project.name-input'
+- inputText: ${NAME}
+# The keyboard can cover the Key field on a phone: hide it so the tap lands on the field.
+- hideKeyboard
+- tapOn:
+    id: 'new-project.key-input'
+- eraseText: 10
+- inputText: ${KEY}
+- hideKeyboard
+- tapOn:
+    id: 'new-project.create'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 30000
+- assertVisible:
+    id: 'project.title'
+    text: '.*${NAME}.*'

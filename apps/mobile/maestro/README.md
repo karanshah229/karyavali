@@ -80,6 +80,39 @@ e.g. `-e PHONE_1=9000000001 -e CODE_1=123456 -e NAME_1="Asha E2E" -e SHOWN_1=".*
 | `people-permission-denied.yaml` | people | Contacts revoked; "Allow contacts" → system dialog "Don't allow" → "Contacts are off" with Add by phone number and Open Settings; the Add sheet opens |
 | `people-manual-add.yaml` | people, two-user | User 2 signs in, user 1 adds user 2 (→ "On Karyavali") and user 5 (→ "Not on Karyavali yet"); reruns accept the duplicate message |
 
+### M1 flows (tag `m1`)
+
+Each M1 flow signs in as user 1, creates its own project named `<Name> <RUN>` with key
+`<letter><RUNKEY>` (both from the runner, unique per run), and archives the project at the end, so
+reruns never collide and the Projects list stays short.
+
+| Flow | Tags | Covers |
+|---|---|---|
+| `m1-projects-quick-add.yaml` | m1, board | J2 create, empty board (To do / Doing / Done, "Add your first task"), T2 from "+" (sheet stays open, "2 added"), T2 from the Doing footer (status follows the column), strip counts, pin / unpin (Pinned section) |
+| `m1-move-to.yaml` | m1, board | Long-press card menu → "Move to…" → Doing; "Complete" → Done |
+| `m1-archive-delete.yaml` | m1, board | Archive → J9 Archived tasks → restore; Delete (confirm) → J10 Deleted tasks → restore |
+| `m1-statuses-tags.yaml` | m1, settings | J6/J7 add "Review" (In progress), rename, move a task into it, delete with fallback to To do; J8 tag create / rename / delete |
+| `m1-list-filter.yaml` | m1, board | List view, J4 priority filter, Reset, "High priority" chip, sort by Due date ("Sorted by" note, order) |
+| `m1-task-detail.yaml` | m1, task | T3 rename, priority, due Tomorrow, new tag, checklist add + check, subtask add + drill in, History sentences (§16.3), archive from the menu (pops back, card leaves the board) |
+| `m1-my-tasks.yaml` | m1, task | T1 sections Overdue / Today / Upcoming / No due date (yesterday picked in the system date picker), quick add from the My Tasks "+" |
+| `m1-search.yaml` | m1, task | X1 finds the task and the project; tapping opens T3 |
+
+### Hybrid flows (`maestro/hybrid/<name>/`)
+
+Some steps need adb, which Maestro cannot run: each hybrid is a `hybrid.mjs` that runs its own
+Maestro steps and adb actions in between (`scripts/test-tools/hybrid.mjs`). `npm run e2e` runs them
+after the flows when no flow files are named (filtered by `--include-tags` / `--exclude-tags`);
+`--hybrid board-drag` (or `all`, `none`) picks them explicitly, and with no flow files runs only
+hybrids.
+
+| Hybrid | Tags | Covers |
+|---|---|---|
+| `board-drag` | m1, board | `adb shell input draganddrop` from a To do card into the peeking Doing column (long-press drag, F3) |
+| `offline-sync` | m1, offline | Emulator only (skipped on the phone): `svc wifi/data disable`, create + move a task ("Pending"), network back on (always, also on failure), "Pending" clears, and after clearing app data and signing in again the task is still in Doing (F8) |
+| `board-drag-feel` | m1, board, feel | Raw touch events (`input motionevent`): fast flick (reported only), drag cancelled mid-way (card stays, no ghost), hold at the right edge (board pages, card lands in a later column), hold at the left edge (pages back), app still in the foreground (catches crashes). Edge holds stop 40 px from the screen edge to stay out of the system back-gesture strip |
+
+When a hybrid Maestro step fails, `failure.png` and `failure.xml` (uiautomator dump) are saved next to that step's output, taken at the moment of failure.
+
 `maestro/flows/config.yaml` sets the order and `continueOnFailure`. Subflows:
 
 | Subflow | Does |
@@ -89,6 +122,16 @@ e.g. `-e PHONE_1=9000000001 -e CODE_1=123456 -e NAME_1="Asha E2E" -e SHOWN_1=".*
 | `subflows/sign-in.yaml` | Welcome → … → My Tasks, filling "Your profile" for a new number |
 | `subflows/sign-out.yaml` | Profile → Sign out → confirm → Welcome |
 | `subflows/open-profile.yaml` | Header avatar → Profile |
+| `subflows/pick-country.yaml` | Country sheet → COUNTRY_NAME / COUNTRY_REGION |
+| `subflows/m1/create-project.yaml` | Projects → New project → NAME, KEY → Create → project screen |
+| `subflows/m1/quick-add.yaml`, `add-tasks.yaml`, `close-quick-add.yaml` | T2: type TITLE + Add (sheet stays open); two tasks from the project "+"; dismiss |
+| `subflows/m1/card-menu.yaml` | Long-press a card by TITLE → card menu |
+| `subflows/m1/project-menu.yaml` | Project ⋯ → ITEM (a testID) |
+| `subflows/m1/open-task.yaml`, `open-projects.yaml`, `archive-project.yaml` | Open T3 by title; Projects tab; archive the open project (cleanup) |
+
+Dynamic testIDs (task, tag, status ids) are not known to a flow: cards and rows are found by their
+unique title text, default statuses by their fixed ids (`todo`, `doing`, `done`), and a new status
+by a regex that excludes those (`task-menu.status-(?!todo|doing|done).*`).
 
 Selectors are the testIDs in `src/constants/test-ids.ts` (`<screen>.<element>`); native tabs are
 tapped by label. E2E flows also call `takeScreenshot` at key points; those land in the run's
@@ -103,13 +146,22 @@ possible. The tour uses test user 4 with cleared app data and revoked permission
 screens are deterministic. "Your profile" is only seen while user 4 is new; afterwards that step is
 reported as skipped and its baseline as "missing" (not a failure).
 
+M1 steps 14–27 continue the tour in the project "Tour board" (key TOURB; step 14 seeds three tasks, but the dev account currently holds only TOURB-1 "Water the plants", which is what the baselines show), created by
+step 14 the first time user 4 runs it and reused afterwards: board, list, filters, quick add,
+project settings, statuses, add-status sheet, tags, archived tasks, deleted tasks, new project,
+task detail, search results, My Tasks with tasks. The List view is switched back to Board inside
+the tour, because the view is remembered per project.
+
 Themes: `light`, `dark` (system `cmd uimode night yes`; the app is on Appearance "System"),
 `large` (light at `font_scale 2.0`). Files: `current/<device>/<screen>-<theme>.png`, where device is
 the phone model (`pixel-6a`) or `emu-karyavali-e2e`.
 
-Masked before comparing: status bar and navigation bar (from `dumpsys window` insets), any focused
-text field (cursor blink), and every node whose resource-id matches `maestro/screenshots/masks.json`
-(code countdown, version, loading skeletons). Options: `--threshold` (per-pixel colour tolerance,
+Masked before comparing: status bar and navigation bar (from `dumpsys window` insets), an open
+keyboard (the `ime` inset; Gboard's look varies), any focused text field (cursor blink), every node
+whose resource-id matches `ids` in `maestro/screenshots/masks.json` (code countdown, version,
+loading skeletons) and every text matching `texts` there (today's date on My Tasks, "updated 4 days
+ago", History times). Masks of baseline and current are combined, so a mask added later also covers
+older baselines. Options: `--threshold` (per-pixel colour tolerance,
 default 0.1, env `KV_SHOT_THRESHOLD`), `--max-diff` (fraction of pixels allowed to differ, default
 0.002, env `KV_SHOT_MAX_DIFF`), `--themes light,dark,large`, `--device-name`.
 
@@ -117,7 +169,7 @@ Results: `diff/<device>/report.html` (baseline / current / diff side by side) an
 Exit 1 when a screen differs beyond `--max-diff` or changed size; 3 when the tour failed part-way.
 
 Approving: look at the report, then `npm run screenshots:approve` (all devices in `current/`, or
-`-- --device-name pixel-6a`) and commit `maestro/screenshots/baseline/`. `current/` and `diff/` are
+`-- --device-name pixel-6a`; `-- --only board,task-dark` approves only those screens) and commit `maestro/screenshots/baseline/`. `current/` and `diff/` are
 git-ignored.
 
 ## Device accessibility
@@ -165,6 +217,25 @@ it, refresh it every 5 minutes while running, and release it at the end or on Ct
 another project's lock line. Only `com.karyavali.app` is installed, cleared or stopped; other apps
 are never touched.
 
+## Focus guard
+
+Every Maestro run started by the scripts (flows, tour steps, hybrid steps) is watched about every
+500 ms: the focused window (`dumpsys window` → `mCurrentFocus`) must be `com.karyavali.app`.
+Allowed besides: the permission controller (flows only ever answer "Don't allow"), and the launcher
+or no focus while Maestro starts the app or relaunches it (up to 2 min). Any
+other window (a Gboard dialog, Play Protect, a system dialog, another app) stops the run: on a
+physical device at the first sighting, on the emulator at the second (its focus flickers under
+load; a system "isn't responding" dialog there is dismissed with Back = Wait instead). The run
+fails with `[guard] STOPPED: focused window is "…"` and `foreign-window.png` is saved in the run's
+output folder.
+
+The guard **detects, it does not prevent**: a tap already on its way in the same half second can
+still land in the foreign window (that is how a Gboard notice was once accepted). Flows must
+therefore never tap where the keyboard may be (bottom of the screen while typing): call
+`hideKeyboard` before tapping anything below a text field, and select by id, not by position. The
+only foreign dialog the tooling ever answers is Play Protect's "Don't send" during an APK install
+(`scripts/android-install.mjs`).
+
 ## Writing flows: lessons from the first runs
 
 - The phone fields default to the device region (+1 on the US emulator). Every number entry
@@ -173,6 +244,17 @@ are never touched.
 - `hideKeyboard` on Android presses Back when no keyboard is up, which leaves the screen (on
   "Your profile" it leaves the app). Use it only right after `inputText`.
 - The tour runs with the keyboard as the screen leaves it (autofocus), so screenshots include it.
+- Cards and rows expose a merged accessibility label ("<title>. <KEY-n>. <status>…"), so flows match `<title>.*` and check the status through that label rather than a parent column id.
+- On a phone the keyboard can cover the next field or a sheet: dismiss it right after typing (Key field in J2, tag search in T7).
+- Maestro's on-device driver can outlive the CLI and block `uiautomator dump`; `dumpUi()` stops `dev.mobile.maestro` and retries (only between our own runs, under the lock).
+- At 200% font, rows lower on a screen (Project settings → Statuses, Tags) are below the fold:
+  `scrollUntilVisible` before tapping them.
+- On a loaded emulator a tap can arrive as a long press (project row → project menu). Tour step 14
+  checks for the menu and taps again; it never taps inside the menu.
+- The phone may be attached over wireless debugging (serial `adb-<serial>-…._adb-tls-connect._tcp`).
+  Everything works with that serial; separate `adb shell` calls are slower (~1 s), so timed gestures
+  run as one on-device script (`board-drag-feel`), and the Pixel's log buffer holds only about a
+  minute, so `e2e` and the tour stream `logcat.txt` while they run.
 - Tab bar items are tapped by label ("My Tasks"); the testIDs of the tab roots
   (`my-tasks.screen` …) tell which tab is showing.
 

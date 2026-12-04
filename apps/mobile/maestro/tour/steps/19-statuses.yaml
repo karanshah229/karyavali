@@ -1,0 +1,15 @@
+# Tour step (M1): J6 Statuses.
+appId: com.karyavali.app
+---
+# At 200% font the Statuses row is below the fold.
+- scrollUntilVisible:
+    element:
+      id: 'project-settings.statuses-row'
+    direction: DOWN
+- tapOn:
+    id: 'project-settings.statuses-row'
+- extendedWaitUntil:
+    visible:
+      id: 'statuses.screen'
+    timeout: 15000
+- waitForAnimationToEnd

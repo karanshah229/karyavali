@@ -1,0 +1,56 @@
+# Card menu (long press) → "Move to…" → Doing; then "Complete" moves it to Done (F3, 9.1).
+# Drag between columns is covered by maestro/hybrid/board-drag (needs adb draganddrop).
+appId: com.karyavali.app
+name: M1 - Move to and complete
+tags:
+  - m1
+  - board
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Move ${RUN}'
+      KEY: 'M${RUNKEY}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Move me ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- runFlow:
+    file: ../subflows/m1/card-menu.yaml
+    env:
+      TITLE: 'Move me ${RUN}'
+- takeScreenshot: m1-move-01-menu
+- tapOn:
+    id: 'task-menu.move-to'
+- extendedWaitUntil:
+    visible:
+      id: 'task-menu.status-doing'
+    timeout: 10000
+- tapOn:
+    id: 'task-menu.status-doing'
+- tapOn:
+    id: 'board.strip-doing'
+- extendedWaitUntil:
+    visible:
+      text: 'Move me ${RUN}..*Doing.*'
+    timeout: 15000
+- assertNotVisible:
+    text: 'Move me ${RUN}..*To do.*'
+# Complete from the menu → Done column.
+- runFlow:
+    file: ../subflows/m1/card-menu.yaml
+    env:
+      TITLE: 'Move me ${RUN}'
+- tapOn:
+    id: 'task-menu.complete'
+- tapOn:
+    id: 'board.strip-done'
+- extendedWaitUntil:
+    visible:
+      text: 'Move me ${RUN}..*Done.*'
+    timeout: 15000
+- runFlow: ../subflows/m1/archive-project.yaml
