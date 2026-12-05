@@ -2,7 +2,7 @@ import { isBlocked, shortTaskId, type Column, type Tag } from '@karyavali/shared
 
 import { formatDueDate, isDueToday, isOverdue } from '@/data/dates';
 import { millis } from '@/data/mappers';
-import type { TaskDoc } from '@/data/types';
+import type { ProjectDoc, TaskDoc } from '@/data/types';
 import { fmt } from '@/i18n';
 
 import { BS } from '../strings';
@@ -160,4 +160,44 @@ export function cardInfo(task: TaskDoc, ctx: CardContext): CardInfo {
     progress,
     label: parts.filter(Boolean).join('. '),
   };
+}
+
+/**
+ * Status and completion on a card or row (12.1, F3 variant): editors, or the task's assignees
+ * (an assigned Viewer included). Never in an archived project.
+ */
+export function canWorkOn(
+  task: Pick<TaskDoc, 'assigneeIds'>,
+  project: Pick<ProjectDoc, 'archived'> | null,
+  canEdit: boolean,
+  viewerId: string | null,
+): boolean {
+  if (canEdit) return true;
+  return !!project && !project.archived && !!viewerId && task.assigneeIds.includes(viewerId);
+}
+
+/**
+ * Line under the card menu title (F3 variants, 12.1): an archived project says so; a Viewer on a
+ * card they can't work on reads "You can view this project but not change it."; otherwise none.
+ */
+export function menuNote(
+  project: Pick<ProjectDoc, 'archived'> | null,
+  canEdit: boolean,
+  canWorkOnTask: boolean,
+): string | undefined {
+  if (canEdit || !project) return undefined;
+  if (project.archived) return BS.archivedNote;
+  return canWorkOnTask ? undefined : BS.viewerMenuNote;
+}
+
+/**
+ * J3 footnote for a Viewer (ux-spec §11 Viewer row, 12.1): "You can view this project.". None for
+ * other roles, and none in an archived project (its own note already says it is read-only).
+ */
+export function projectFootnote(
+  project: Pick<ProjectDoc, 'archived'> | null,
+  role: string | null,
+): string | null {
+  if (!project || project.archived || role !== 'viewer') return null;
+  return BS.viewerNote;
 }

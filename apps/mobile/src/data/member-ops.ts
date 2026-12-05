@@ -15,6 +15,10 @@ export type MemberOp = {
   projectId: string;
   /** Row the clock / error shows on. */
   personId: string;
+  /** Name to show while the person has no record yet (queued dormant assignee, ux-spec F2). */
+  name?: string;
+  /** Task the op assigns to (queued dormant assignee). */
+  taskId?: string;
   status: 'pending' | 'failed';
   code: string | null;
 };
@@ -91,7 +95,7 @@ async function attempt(key: string): Promise<void> {
  * pending and runs again when the phone is online.
  */
 export function runMemberCall(
-  op: Pick<MemberOp, 'key' | 'projectId' | 'personId'>,
+  op: Pick<MemberOp, 'key' | 'projectId' | 'personId' | 'name' | 'taskId'>,
   run: () => Promise<unknown>,
 ): void {
   runners.set(op.key, run);
@@ -113,6 +117,12 @@ export function opsByPerson(
   projectId: string,
 ): Map<string, MemberOp> {
   const out = new Map<string, MemberOp>();
-  for (const op of Object.values(ops)) if (op.projectId === projectId) out.set(op.personId, op);
+  for (const op of Object.values(ops))
+    if (op.projectId === projectId && !op.taskId) out.set(op.personId, op);
   return out;
+}
+
+/** Queued assignees of one task that have no record yet (clock badge, ux-spec F2). */
+export function opsForTask(ops: Record<string, MemberOp>, taskId: string): MemberOp[] {
+  return Object.values(ops).filter((op) => op.taskId === taskId);
 }

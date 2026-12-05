@@ -33,6 +33,11 @@ type ListViewProps = {
   infos: ReadonlyMap<string, CardInfo>;
   collapsed: ReadonlySet<string>;
   canEdit: boolean;
+  /**
+   * Completion circle per row: editors, or an assigned Viewer on their own task (12.1, F3
+   * variant). Defaults to `canEdit`.
+   */
+  canComplete?: (task: TaskDoc) => boolean;
   header?: React.ReactElement;
   onToggleSection(key: string, collapse: boolean): void;
   onAction(task: TaskDoc, action: CardAction): void;
@@ -49,6 +54,7 @@ export function ListView({
   infos,
   collapsed,
   canEdit,
+  canComplete,
   header,
   onToggleSection,
   onAction,
@@ -108,7 +114,14 @@ export function ListView({
       renderItem={({ item }) => {
         const info = infos.get(item.id);
         if (!info) return null;
-        return <TaskRow task={item} info={info} canEdit={canEdit} onAction={onAction} />;
+        return (
+          <TaskRow
+            task={item}
+            info={info}
+            canComplete={canComplete ? canComplete(item) : canEdit}
+            onAction={onAction}
+          />
+        );
       }}
     />
   );
@@ -117,7 +130,8 @@ export function ListView({
 type TaskRowProps = {
   task: TaskDoc;
   info: CardInfo;
-  canEdit: boolean;
+  /** Completion circle and the "Complete" screen-reader action. */
+  canComplete: boolean;
   onAction(task: TaskDoc, action: CardAction): void;
 };
 
@@ -125,7 +139,7 @@ type TaskRowProps = {
 export const TaskRow = React.memo(function TaskRow({
   task,
   info,
-  canEdit,
+  canComplete,
   onAction,
 }: TaskRowProps) {
   const done = task.statusCategory === 'done';
@@ -133,22 +147,24 @@ export const TaskRow = React.memo(function TaskRow({
     () => [
       { name: 'activate', label: BS.card.open },
       { name: 'menu', label: BS.card.moveTo },
-      ...(canEdit ? [{ name: 'complete', label: done ? BS.card.reopen : BS.card.complete }] : []),
+      ...(canComplete
+        ? [{ name: 'complete', label: done ? BS.card.reopen : BS.card.complete }]
+        : []),
     ],
-    [canEdit, done],
+    [canComplete, done],
   );
   return (
     <View className="mx-4 flex-row items-start gap-1 border-b border-border bg-card px-1 py-1">
       <Pressable
         testID={TestIds.listView.circle(task.id)}
-        disabled={!canEdit}
+        disabled={!canComplete}
         onPress={() => {
           if (!done) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           onAction(task, { kind: 'complete' });
         }}
         role="checkbox"
         accessibilityLabel={fmt(done ? BS.reopenLabel : BS.completeLabel, { title: task.title })}
-        accessibilityState={{ checked: done, disabled: !canEdit }}
+        accessibilityState={{ checked: done, disabled: !canComplete }}
         className="size-12 items-center justify-center"
       >
         <Icon

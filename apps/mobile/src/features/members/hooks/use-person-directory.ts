@@ -5,11 +5,13 @@ import { usePeopleRows } from '@/features/contacts/hooks/use-people';
 import { useAuthStore } from '@/stores/auth';
 
 import { buildDirectory, type ContactHit, type PersonDirectory } from '../domain/directory';
+import { MS } from '../strings';
 
 export type { PersonDirectory, PersonInfo } from '../domain/directory';
 
 /**
- * Names, avatars and dormant state for people by personId (L2), live. Keeps peoplePublic
+ * Names, avatars and dormant state for people by personId (L2), live. A person with no name yet
+ * reads "Someone" everywhere (History, mentions, Members, facepiles), one fallback for all. Keeps peoplePublic
  * listeners for `personIds` while mounted. Used by J12, the facepiles, T10 and (mobile-task) T3.
  */
 export function usePersonDirectory(personIds: readonly string[]): PersonDirectory {
@@ -32,7 +34,7 @@ export function usePersonDirectory(personIds: readonly string[]): PersonDirector
         contactsByPerson,
         publicPeople,
         viewer: { personId: pid, name: ownName, avatarUrl: ownAvatar },
-        fallbackName: '…',
+        fallbackName: MS.history.someone,
       }),
     [contactsByPerson, publicPeople, pid, ownName, ownAvatar],
   );

@@ -2,6 +2,7 @@ import {
   collection,
   collectionGroup,
   doc,
+  getDoc,
   limit,
   orderBy,
   query,
@@ -169,6 +170,20 @@ export function useTask(
     () => doc(db(), paths.task(projectId as string, taskId as string)),
     taskMapper(projectId ?? ''),
   );
+}
+
+/**
+ * One task read once (not a listener), for queued work that finishes after its screen closed
+ * (offline dormant assignee, ux-spec F2). Pending local writes are included. Null when missing.
+ */
+export async function fetchTask(projectId: string, taskId: string): Promise<TaskDoc | null> {
+  const snap = await getDoc(doc(db(), paths.task(projectId, taskId)));
+  const exists = typeof snap.exists === 'function' ? snap.exists() : Boolean(snap.exists);
+  if (!exists) return null;
+  return taskMapper(projectId)(snap, {
+    pending: snap.metadata.hasPendingWrites,
+    fromCache: snap.metadata.fromCache,
+  });
 }
 
 /** Direct subtasks (TASK_QUERIES.subtasks): not deleted, in order; archived ones included. */

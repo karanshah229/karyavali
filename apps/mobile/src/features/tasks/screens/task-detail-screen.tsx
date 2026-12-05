@@ -43,12 +43,12 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
-import { toast } from '@/components/ui/toast';
 import { TestIds } from '@/constants/test-ids';
 import {
   addMembers,
   addRelation,
   createTag,
+  fetchTask,
   isPermissionDenied,
   removeRelation,
   useComments,
@@ -61,6 +61,7 @@ import {
   useTaskWriteErrors,
   useWriteErrors,
 } from '@/data';
+import { opsForTask, retryMemberOp, useMemberOps } from '@/data/member-ops';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
 import { usePeopleRows } from '@/features/contacts/hooks/use-people';
 import type { SentenceAction } from '@/features/history/domain/history-sentences';
@@ -99,6 +100,7 @@ import { TagPill } from '../components/tag-pill';
 import { TagSheet, type TagSheetHandle } from '../components/tag-sheet';
 import { CompletionCircle, PendingChip } from '../components/task-bits';
 import { TitleEditor } from '../components/title-editor';
+import { assignPicked } from '../data/assign-picked';
 import { copyText } from '../data/clipboard';
 import * as actions from '../data/task-actions';
 import { taskRights, type TaskRights } from '../domain/access';
@@ -239,6 +241,7 @@ function TaskDetail({
   const relationsState = useRelations(task.projectId, task.id);
   const relations = relationsState.data;
   const completion = useTaskCompletion();
+  const memberOps = useMemberOps((st) => st.ops);
 
   const commenterIds = React.useMemo(
     () => [...new Set(comments.data.map((c) => c.authorId))],
@@ -418,25 +421,16 @@ function TaskDetail({
       initialIds: task.assigneeIds,
     });
 
+  const pendingAssignees = opsForTask(memberOps, task.id);
+
   const onPicked = (result: PeoplePickerResult) => {
     if (result.mode !== 'assign') return;
-    resolvePeople(result.selected)
-      .then((people) => {
-        const memberSet = new Set(project?.memberIds ?? []);
-        const addedKeys = new Set(result.added.map((p) => p.key));
-        actions.setAssignees(
-          task,
-          people.map((p) => p.personId),
-          {
-            addToProject: result.alsoAddToProject
-              ? people
-                  .filter((p) => addedKeys.has(p.key) && !memberSet.has(p.personId))
-                  .map((p) => ({ personId: p.personId, state: p.state }))
-              : [],
-          },
-        );
-      })
-      .catch(() => toast.error?.(T.detail.syncFailed));
+    // Known people are written at once; numbers not on Karyavali yet queue until online (F2).
+    assignPicked(task, project?.memberIds ?? [], result, {
+      setAssignees: actions.setAssignees,
+      resolve: resolvePeople,
+      latestTask: () => fetchTask(task.projectId, task.id),
+    });
   };
 
   const showBlockedBy = () => {
@@ -746,6 +740,8 @@ function TaskDetail({
             last={start == null}
             onOpenPicker={openPicker}
             onSetMode={(mode) => project && actions.setCompletionMode(project, task, mode)}
+            pending={pendingAssignees}
+            onRetryPending={retryMemberOp}
             onMarkPart={(isDone) =>
               project &&
               completion.markPart(project, task, isDone, {

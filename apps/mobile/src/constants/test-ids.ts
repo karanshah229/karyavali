@@ -335,6 +335,9 @@ export const TestIds = {
     accessNote: 'task.access-note',
     assigneesRow: 'task.assignees-row',
     assignee: (personId: string) => `task.assignee-${slug(personId)}`,
+    /** Queued dormant assignee (offline, F2); `personKey` is the E.164 number. */
+    pendingAssignee: (personKey: string) => `task.pending-assignee-${slug(personKey)}`,
+    pendingAssigneeRetry: (personKey: string) => `task.pending-assignee-retry-${slug(personKey)}`,
     completionMode: 'task.completion-mode',
     completionModeAny: 'task.completion-mode-any',
     completionModeAll: 'task.completion-mode-all',
@@ -473,6 +476,7 @@ export const TestIds = {
     chipTag: (tagId: string) => `project.chip-tag-${slug(tagId)}`,
     sortedNote: 'project.sorted-note',
     archivedNote: 'project.archived-note',
+    viewerNote: 'project.viewer-note',
     unarchive: 'project.unarchive',
     noResults: 'project.no-results',
     clearFilters: 'project.clear-filters',

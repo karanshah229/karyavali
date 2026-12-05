@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Circle, UsersRound } from 'lucide-react-native';
+import { Check, ChevronDown, Circle, Clock, UsersRound } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -9,7 +9,9 @@ import { ActionSheet } from '@/components/ui/action-sheet';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
+import type { MemberOp } from '@/data/member-ops';
 import type { TaskDoc } from '@/data/types';
+import { MS } from '@/features/members/strings';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 
@@ -33,6 +35,9 @@ type Props = {
   onOpenPicker(): void;
   onSetMode(mode: CompletionMode): void;
   onMarkPart(done: boolean): void;
+  /** Queued dormant assignees not created yet (offline, F2). */
+  pending?: readonly MemberOp[];
+  onRetryPending?(key: string): void;
 };
 
 /**
@@ -48,6 +53,8 @@ export function AssigneesSection({
   onOpenPicker,
   onSetMode,
   onMarkPart,
+  pending = [],
+  onRetryPending,
 }: Props) {
   const [modeMenu, setModeMenu] = React.useState(false);
   const [showAll, setShowAll] = React.useState(false);
@@ -112,6 +119,46 @@ export function AssigneesSection({
           </View>
         </View>
       </Pressable>
+
+      {pending.map((op) => {
+        const first = op.name?.trim().split(/\s+/)[0] || op.personId;
+        const failed = op.status === 'failed';
+        return (
+          <View
+            key={op.key}
+            testID={TestIds.taskCollab.pendingAssignee(op.personId)}
+            className="min-h-12 flex-row items-center gap-3 pl-12 pr-4"
+          >
+            <View>
+              <PersonAvatar name={op.name} dormant size="sm" />
+              {failed ? null : (
+                <View className="absolute -bottom-1 -right-1 rounded-full bg-card p-px">
+                  <Icon as={Clock} size={12} className="text-muted-foreground" />
+                </View>
+              )}
+            </View>
+            <Text
+              variant="subhead"
+              className={cn('flex-1', failed ? 'text-destructive' : 'text-muted-foreground')}
+            >
+              {failed
+                ? `${first} · ${MS.members.errorRow}`
+                : fmt(CS.assignees.pendingAdd, { name: first })}
+            </Text>
+            {failed && onRetryPending ? (
+              <Pressable
+                testID={TestIds.taskCollab.pendingAssigneeRetry(op.personId)}
+                onPress={() => onRetryPending(op.key)}
+                hitSlop={8}
+                className="min-h-12 justify-center px-2"
+                accessibilityRole="button"
+              >
+                <Text className="font-medium text-primary">{MS.members.tryAgain}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        );
+      })}
 
       {people.length >= 2 ? (
         <Pressable

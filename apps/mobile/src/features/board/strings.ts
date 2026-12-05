@@ -30,6 +30,10 @@ export const BS = {
   },
   sortedNote: 'Sorted by {sort}. Drag to reorder is off.',
   archivedNote: 'This project is archived.',
+  /** J3 footnote for a Viewer (§11 Viewer row, 12.1). */
+  viewerNote: 'You can view this project.',
+  /** Card menu for a Viewer (F3 Viewer variant). */
+  viewerMenuNote: 'You can view this project but not change it.',
   unarchive: 'Unarchive',
   unavailable: {
     title: "This project isn't available",

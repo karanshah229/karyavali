@@ -81,6 +81,7 @@ import { BoardView, type CardAction } from '../components/board-view';
 import { FilterSheet } from '../components/filter-sheet';
 import { ListView, type ListSectionModel } from '../components/list-view';
 import { useTaskActions } from '../components/task-actions';
+import { projectFootnote } from '../domain/card';
 import { cardInfo, childrenByParent, type CardInfo } from '../domain/card';
 import { projectViewState } from '../domain/project-view-state';
 import { projectSubHref, PROJECTS_HREF } from '../navigation';
@@ -148,9 +149,10 @@ export function ProjectScreen() {
   const view = prefs.view;
   const manual = filters.sort === 'manual';
   // M2a roles (ux-spec 12.1, 12.15): Viewers only look; status editing stays with the Owner.
-  const { permissions } = useProjectRole(project);
+  const { role, permissions } = useProjectRole(project);
   const canEdit = !!project && !project.archived && permissions.editTasks;
   const isOwner = !!project && project.ownerId === pid;
+  const viewerNote = projectFootnote(project, role);
   const shared = !!project && !project.personal;
   const memberIds = React.useMemo(() => project?.memberIds ?? [], [project?.memberIds]);
 
@@ -665,6 +667,15 @@ export function ProjectScreen() {
           {fmt(BS.sortedNote, { sort: BS.filters.sort[filters.sort] })}
         </Text>
       ) : null}
+      {viewerNote ? (
+        <Text
+          testID={TestIds.project.viewerNote}
+          variant="footnote"
+          className="mx-4 text-muted-foreground"
+        >
+          {viewerNote}
+        </Text>
+      ) : null}
     </View>
   );
 
@@ -732,6 +743,7 @@ export function ProjectScreen() {
           infos={infos}
           collapsed={collapsed}
           canEdit={canEdit}
+          canComplete={actions.canWork}
           header={subHeader}
           onToggleSection={(key, collapse) =>
             useBoardPrefs.getState().toggleSection(projectId, key, collapse)

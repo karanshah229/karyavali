@@ -17,11 +17,13 @@ export type PeopleDirectory = {
   nameOf(personId: string): string;
 };
 
-/** Adds "You" to a person (pure, exported for tests). */
+/**
+ * Adds "You" to a person (pure, exported for tests). The name itself, including the "Someone"
+ * fallback, comes from `usePersonDirectory` so every screen shows the same name.
+ */
 export function withLabel(info: PersonInfo, viewerId: string | null): PersonView {
   const isYou = info.personId === viewerId;
-  const name = info.name === '…' ? CS.assignees.someone : info.name;
-  return { ...info, name, label: isYou ? CS.assignees.you : name, isYou };
+  return { ...info, label: isYou ? CS.assignees.you : info.name, isYou };
 }
 
 /**

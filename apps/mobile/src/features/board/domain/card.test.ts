@@ -3,7 +3,14 @@ import { defaultColumns } from '@karyavali/shared';
 import { toTaskDoc } from '@/data/mappers';
 import { suggestDate } from '@/features/quick-add/domain/date-suggestion';
 
-import { cardInfo, childrenByParent, type CardContext } from './card';
+import {
+  canWorkOn,
+  cardInfo,
+  childrenByParent,
+  menuNote,
+  projectFootnote,
+  type CardContext,
+} from './card';
 
 const NOW = new Date(2026, 10, 30, 10).getTime(); // Monday
 const DAY = 86_400_000;
@@ -93,5 +100,37 @@ describe('quick add date suggestion', () => {
     expect(suggestDate('Plan next week', NOW)?.label).toBe('Next week');
     expect(suggestDate('Buy milk', NOW)).toBeNull();
     expect(suggestDate('Fridge repair', NOW)).toBeNull();
+  });
+});
+
+describe('card rights (12.1, F3 Viewer variants)', () => {
+  const open = { archived: false };
+  const archived = { archived: true };
+  const mine = { assigneeIds: ['me'] };
+  const theirs = { assigneeIds: ['amit'] };
+
+  it('lets an assigned Viewer work on their own task only, never in an archived project', () => {
+    expect(canWorkOn(mine, open, false, 'me')).toBe(true);
+    expect(canWorkOn(theirs, open, false, 'me')).toBe(false);
+    expect(canWorkOn(mine, archived, false, 'me')).toBe(false);
+    expect(canWorkOn(theirs, open, true, 'me')).toBe(true);
+  });
+
+  it('shows the archived note only for archived projects and the Viewer note otherwise', () => {
+    expect(menuNote(archived, false, false)).toBe('This project is archived.');
+    expect(menuNote(open, false, false)).toBe('You can view this project but not change it.');
+    expect(menuNote(open, false, true)).toBeUndefined();
+    expect(menuNote(open, true, true)).toBeUndefined();
+  });
+});
+
+describe('projectFootnote (J3 Viewer)', () => {
+  it('tells Viewers they can view the project, and nobody else', () => {
+    expect(projectFootnote({ archived: false }, 'viewer')).toBe('You can view this project.');
+    expect(projectFootnote({ archived: false }, 'member')).toBeNull();
+    expect(projectFootnote({ archived: false }, 'owner')).toBeNull();
+    expect(projectFootnote({ archived: false }, null)).toBeNull();
+    expect(projectFootnote({ archived: true }, 'viewer')).toBeNull();
+    expect(projectFootnote(null, 'viewer')).toBeNull();
   });
 });

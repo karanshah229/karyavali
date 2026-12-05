@@ -36,6 +36,7 @@ import type { useTaskCompletion } from '@/features/tasks/components/completion-g
 import type { BlockerInfo } from '@/features/tasks/domain/collab-text';
 import { fmt } from '@/i18n';
 
+import { canWorkOn, menuNote } from '../domain/card';
 import { taskHref } from '../navigation';
 import { BS } from '../strings';
 import { STATUS_ICON } from './meta-icons';
@@ -77,8 +78,7 @@ export function useTaskActions({
   completion,
   resolveBlocker,
 }: Options) {
-  /** Status and completion: editors, or the task's assignees (12.1). */
-  const canWork = (t: TaskDoc) => canEdit || (!!viewerId && t.assigneeIds.includes(viewerId));
+  const canWork = (t: TaskDoc) => canWorkOn(t, project, canEdit, viewerId ?? null);
   const router = useRouter();
   const [menuTask, setMenuTask] = React.useState<TaskDoc | null>(null);
   const [moveTaskState, setMoveTask] = React.useState<TaskDoc | null>(null);
@@ -254,7 +254,7 @@ export function useTaskActions({
         open={menuTask !== null}
         onClose={() => setMenuTask(null)}
         title={menuTask?.title}
-        message={canEdit ? undefined : BS.archivedNote}
+        message={menuNote(project, canEdit, menuTask ? canWork(menuTask) : false)}
         actions={menuActions}
       />
       <ActionSheet
@@ -282,5 +282,5 @@ export function useTaskActions({
     </>
   );
 
-  return { element, handle };
+  return { element, handle, canWork };
 }
