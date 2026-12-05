@@ -1,0 +1,26 @@
+# Invite cleanup: back to the project, archive it.
+appId: com.karyavali.app
+---
+- runFlow:
+    when:
+      visible:
+        id: 'task.screen'
+    commands:
+      - back
+- runFlow:
+    when:
+      visible:
+        id: 'members.menu-send-invite'
+    commands:
+      - back
+- runFlow:
+    when:
+      visible:
+        id: 'members.screen'
+    commands:
+      - back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- runFlow: ../../subflows/m1/archive-project.yaml

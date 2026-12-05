@@ -1,0 +1,39 @@
+# B: sees Done live; comments with an @mention of A.
+appId: com.karyavali.app
+---
+- extendedWaitUntil:
+    visible:
+      id: 'task.status-pill'
+      text: '.*Done.*'
+    timeout: 60000
+- scrollUntilVisible:
+    element:
+      id: 'task.activity-comments'
+    direction: DOWN
+- tapOn:
+    id: 'task.activity-comments'
+- tapOn:
+    id: 'composer.field'
+- inputText: '@As'
+- extendedWaitUntil:
+    visible:
+      id: 'composer.mention-list'
+    timeout: 15000
+- takeScreenshot: pair-07-b-mention-list
+- tapOn:
+    id: 'composer.mention-.*'
+    text: 'Asha.*'
+- inputText: 'please check ${RUN}'
+- hideKeyboard
+- tapOn:
+    id: 'composer.send'
+- extendedWaitUntil:
+    visible:
+      id: 'comments.row-.*'
+      text: '.*please check ${RUN}.*'
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible:
+      id: 'comments.sending-.*'
+    timeout: 30000
+- takeScreenshot: pair-07-b-commented

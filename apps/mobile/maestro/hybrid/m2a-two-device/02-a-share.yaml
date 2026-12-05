@@ -1,0 +1,78 @@
+# A (emulator, user 1): new project, J12 -> Add -> T10 picks Ravi Contact (user 2) as Member.
+appId: com.karyavali.app
+---
+- runFlow: ../../subflows/as-user-1.yaml
+- runFlow:
+    file: ../../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Shared ${RUN}'
+      KEY: 'W${RUNKEY}'
+- runFlow:
+    file: ../../subflows/m1/add-tasks.yaml
+    env:
+      TITLE_A: 'Pair task ${RUN}'
+      TITLE_B: 'Pair other ${RUN}'
+- runFlow:
+    file: ../../subflows/m1/project-menu.yaml
+    env:
+      ITEM: 'project.menu-members'
+- extendedWaitUntil:
+    visible:
+      id: 'members.screen'
+    timeout: 15000
+- assertVisible:
+    id: 'members.only-you-hint'
+- tapOn:
+    id: 'members.add'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- runFlow:
+    file: ../../subflows/m2a/pick-person.yaml
+    env:
+      NAME: 'Ravi Contact'
+- assertVisible:
+    id: 'people-picker.selected-.*'
+- assertVisible:
+    id: 'people-picker.role-member'
+- takeScreenshot: pair-02-picker
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible:
+      id: 'members.row-.*'
+      text: 'Ravi Contact, Member'
+    timeout: 30000
+- takeScreenshot: pair-02-members
+# J5 "People": Members (2) and Default completion (Owner only).
+- back
+- runFlow:
+    file: ../../subflows/m1/project-menu.yaml
+    env:
+      ITEM: 'project.menu-settings'
+- scrollUntilVisible:
+    element:
+      id: 'project-settings.default-completion'
+    direction: DOWN
+- assertVisible:
+    id: 'project-settings.members-row'
+    text: '.*Members \(2\).*'
+- tapOn:
+    id: 'project-settings.default-completion'
+- tapOn:
+    id: 'project-settings.default-completion-all'
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.default-completion'
+      text: '.*Everyone completes.*'
+    timeout: 10000
+- tapOn:
+    id: 'project-settings.default-completion'
+- tapOn:
+    id: 'project-settings.default-completion-any'
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.default-completion'
+      text: '.*Anyone completes.*'
+    timeout: 10000

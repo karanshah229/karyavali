@@ -172,6 +172,16 @@ const exitCode = await withTarget(
           if (wanted && !wanted.includes(h.id)) continue;
           if (!wanted && includeTags && !h.tags.some((t) => includeTags.includes(t))) continue;
           if (h.tags.some((t) => excludeTags.includes(t))) continue;
+          if (h.devices === 2) {
+            // Needs the emulator and the phone at once: scripts/e2e-pair.mjs.
+            hybridResults.push({
+              name: h.name,
+              time: '',
+              status: 'SKIPPED',
+              message: 'two devices: npm run e2e:pair',
+            });
+            continue;
+          }
           if (h.emulatorOnly && !isEmulator) {
             hybridResults.push({
               name: h.name,

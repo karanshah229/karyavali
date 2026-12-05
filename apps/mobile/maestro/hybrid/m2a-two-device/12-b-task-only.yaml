@@ -1,0 +1,61 @@
+# B: the task appears in My Tasks; task-only view (access note), comment, status, Unassign me.
+appId: com.karyavali.app
+---
+# B is on T3 (no tab bar there): back to the board first.
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- tapOn: 'My Tasks'
+- extendedWaitUntil:
+    visible: 'Private task ${RUN}.*'
+    timeout: 90000
+- tapOn: 'Private task ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'task.access-note'
+    timeout: 20000
+- assertVisible: "You can see this task because it's assigned to you."
+- takeScreenshot: pair-12-b-task-only
+- scrollUntilVisible:
+    element:
+      id: 'task.activity-comments'
+    direction: DOWN
+- tapOn:
+    id: 'task.activity-comments'
+- runFlow:
+    file: ../../subflows/m2a/send-comment.yaml
+    env:
+      TEXT: 'On it ${RUN}'
+- scrollUntilVisible:
+    element:
+      id: 'task.status-pill'
+    direction: UP
+- tapOn:
+    id: 'task.status-pill'
+- tapOn:
+    id: 'task.status-option-doing'
+- extendedWaitUntil:
+    visible:
+      id: 'task.status-pill'
+      text: '.*Doing.*'
+    timeout: 20000
+- tapOn:
+    id: 'task.more'
+- tapOn:
+    id: 'task.menu-unassign-me'
+- extendedWaitUntil:
+    visible: 'Unassign yourself\?'
+    timeout: 10000
+- assertVisible: "You'll stop seeing this task.*"
+- takeScreenshot: pair-12-b-unassign
+- tapOn:
+    id: 'task.unassign-confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.screen'
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: 'Private task ${RUN}.*'
+    timeout: 30000

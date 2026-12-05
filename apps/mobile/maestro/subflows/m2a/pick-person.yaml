@@ -1,0 +1,18 @@
+# T10 People picker (open): find NAME through the search field and select its row (just under the
+# field, above any keyboard). No scrolling: a swipe that starts on the backdrop can dismiss the sheet.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'people-picker.search'
+- eraseText: 30
+- inputText: ${NAME}
+# No hideKeyboard: the list keeps taps with the keyboard up (keyboardShouldPersistTaps), and on the
+# emulator no soft keyboard shows in the sheet, so hideKeyboard would press Back and close it.
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.row-.*'
+      text: '${NAME}.*'
+    timeout: 30000
+- tapOn:
+    id: 'people-picker.row-.*'
+    text: '${NAME}.*'

@@ -1,0 +1,39 @@
+# A: Ravi back to Member, then Transfer ownership -> Ravi -> Make owner.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'members.row-.*'
+    text: 'Ravi Contact, Viewer'
+- tapOn:
+    id: 'members.menu-role-member'
+- extendedWaitUntil:
+    visible:
+      id: 'members.row-.*'
+      text: 'Ravi Contact, Member'
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: 'members.transfer'
+    direction: DOWN
+- tapOn:
+    id: 'members.transfer'
+- extendedWaitUntil:
+    visible:
+      id: 'members.transfer-row-.*'
+    timeout: 15000
+- tapOn:
+    id: 'members.transfer-row-.*'
+    text: 'Ravi Contact'
+- extendedWaitUntil:
+    visible: 'Make Ravi Contact the owner\?'
+    timeout: 10000
+- tapOn:
+    id: 'members.transfer-confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'members.row-.*'
+      text: 'Ravi Contact, Owner'
+    timeout: 60000
+- assertNotVisible:
+    id: 'members.add'
+- takeScreenshot: pair-17-a-transferred

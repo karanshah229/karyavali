@@ -1,0 +1,56 @@
+# Tour data for the M2a screens (test user 4, once per dev account): project "Tour shared"
+# (key TOURS) with "Plan the trip" assigned to You and one comment. Skipped when it exists.
+# Starts and ends on Projects.
+appId: com.karyavali.app
+---
+- runFlow:
+    when:
+      notVisible: 'Tour shared.*'
+    commands:
+      - runFlow:
+          file: ../m1/create-project.yaml
+          env:
+            NAME: 'Tour shared'
+            KEY: 'TOURS'
+      - tapOn:
+          id: 'project.fab'
+      - runFlow:
+          file: ../m1/quick-add.yaml
+          env:
+            TITLE: 'Plan the trip'
+      - runFlow: ../m1/close-quick-add.yaml
+      - runFlow:
+          file: ../m1/open-task.yaml
+          env:
+            TITLE: 'Plan the trip'
+      - tapOn:
+          id: 'task.assignees-row'
+      - extendedWaitUntil:
+          visible:
+            id: 'people-picker.sheet'
+          timeout: 15000
+      - tapOn:
+          id: 'people-picker.row-.*'
+          text: 'You.*'
+      - tapOn:
+          id: 'people-picker.done'
+      - extendedWaitUntil:
+          visible:
+            id: 'task.assignees-row'
+            text: 'Assignees: You'
+          timeout: 20000
+      - scrollUntilVisible:
+          element:
+            id: 'task.activity-comments'
+          direction: DOWN
+      - tapOn:
+          id: 'task.activity-comments'
+      - runFlow:
+          file: send-comment.yaml
+          env:
+            TEXT: 'Booked the train tickets.'
+      - back
+      - back
+- extendedWaitUntil:
+    visible: 'Tour shared.*'
+    timeout: 20000

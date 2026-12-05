@@ -1,0 +1,9 @@
+# B (phone, user 2): signed in, waiting on Projects.
+appId: com.karyavali.app
+---
+- runFlow: ../../subflows/as-user-2.yaml
+- tapOn: 'Projects'
+- extendedWaitUntil:
+    visible:
+      id: 'projects.screen'
+    timeout: 20000

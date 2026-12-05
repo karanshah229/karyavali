@@ -11,6 +11,14 @@ appId: com.karyavali.app
 - runFlow: ../../subflows/as-user-1.yaml
 - runFlow: ../../subflows/m1/open-projects.yaml
 - tapOn: 'Offline ${RUN}.*'
+# On a loaded emulator a tap can arrive as a long press (project menu): close it and tap again.
+- runFlow:
+    when:
+      visible:
+        id: 'projects.menu-settings'
+    commands:
+      - back
+      - tapOn: 'Offline ${RUN}.*'
 - extendedWaitUntil:
     visible:
       id: 'project.screen'

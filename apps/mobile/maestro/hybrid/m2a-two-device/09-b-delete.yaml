@@ -1,0 +1,24 @@
+# B: the reply, its edit and the reaction arrive live; B deletes their comment (placeholder stays).
+appId: com.karyavali.app
+---
+- extendedWaitUntil:
+    visible:
+      id: 'comments.row-.*'
+      text: '.*Reply edited ${RUN}.*Edited.*'
+    timeout: 60000
+- extendedWaitUntil:
+    visible:
+      id: 'comments.reaction-.*-thumbs-up'
+    timeout: 30000
+- takeScreenshot: pair-09-b-thread
+- longPressOn:
+    id: 'comments.row-.*'
+    text: '.*please check ${RUN}.*'
+- tapOn:
+    id: 'comments.menu-delete'
+- tapOn:
+    id: 'comments.delete-confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'comments.deleted-placeholder-.*'
+    timeout: 20000

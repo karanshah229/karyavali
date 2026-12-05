@@ -1,0 +1,28 @@
+# A: removed while J12 is open -> unavailable; the project leaves Projects.
+appId: com.karyavali.app
+---
+- extendedWaitUntil:
+    visible:
+      id: 'members.unavailable|project.unavailable|projects.screen'
+    timeout: 60000
+- takeScreenshot: pair-19-a-removed
+# Members is a stack screen (no tab bar): back out until Projects shows.
+- runFlow:
+    when:
+      notVisible:
+        id: 'projects.screen'
+    commands:
+      - back
+- runFlow:
+    when:
+      notVisible:
+        id: 'projects.screen'
+    commands:
+      - back
+- extendedWaitUntil:
+    visible:
+      id: 'projects.screen'
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible: 'Shared ${RUN}.*'
+    timeout: 30000

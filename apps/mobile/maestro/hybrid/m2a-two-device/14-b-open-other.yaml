@@ -1,0 +1,28 @@
+# B: open "Pair other" in the shared project (not assigned to B); as a Member B can comment.
+appId: com.karyavali.app
+---
+- tapOn: 'Projects'
+- runFlow:
+    when:
+      visible:
+        id: 'task.screen'
+    commands:
+      - back
+- runFlow:
+    when:
+      visible:
+        id: 'projects.screen'
+    commands:
+      - tapOn: 'Shared ${RUN}.*'
+- runFlow:
+    file: ../../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Pair other ${RUN}'
+- scrollUntilVisible:
+    element:
+      id: 'task.activity-comments'
+    direction: DOWN
+- tapOn:
+    id: 'task.activity-comments'
+- assertVisible:
+    id: 'composer.field'

@@ -1,0 +1,49 @@
+# A: a project B is not in; assign its task to Ravi Contact (task-only access, "Also add to project" off).
+appId: com.karyavali.app
+---
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- runFlow:
+    file: ../../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Private ${RUN}'
+      KEY: 'V${RUNKEY}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Private task ${RUN}'
+- runFlow: ../../subflows/m1/close-quick-add.yaml
+- runFlow:
+    file: ../../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Private task ${RUN}'
+- tapOn:
+    id: 'task.assignees-row'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- runFlow:
+    file: ../../subflows/m2a/pick-person.yaml
+    env:
+      NAME: 'Ravi Contact'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.also-add-toggle'
+    timeout: 10000
+- assertVisible:
+    id: 'people-picker.also-add-toggle'
+    checked: false
+- takeScreenshot: pair-11-a-also-add
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible:
+      id: 'task.assignees-row'
+      text: 'Assignees: Ravi Contact'
+    timeout: 20000

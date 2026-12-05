@@ -1,0 +1,9 @@
+# B: archive the shared project (B is the owner now).
+appId: com.karyavali.app
+---
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- runFlow: ../../subflows/m1/archive-project.yaml

@@ -97,6 +97,27 @@ reruns never collide and the Projects list stays short.
 | `m1-my-tasks.yaml` | m1, task | T1 sections Overdue / Today / Upcoming / No due date (yesterday picked in the system date picker), quick add from the My Tasks "+" |
 | `m1-search.yaml` | m1, task | X1 finds the task and the project; tapping opens T3 |
 
+### M2a flows (tag `m2a`)
+
+Same pattern as M1 (user 1, own project per run, archived at the end). They pick people through
+the picker's search field (`subflows/m2a/pick-person.yaml`): scrolling the sheet can dismiss it.
+User 1's "Ravi Contact" (user 2) and "Not Joined Contact" (user 5) come from `people-manual-add`.
+
+| Flow | Tags | Covers |
+|---|---|---|
+| `m2a-comments.yaml` | m2a, comments | Comments tab, comment, reply ("Replying to You"), react from the long-press menu and toggle the chip off, edit ("Edited"), delete a comment with a reply (placeholder), History "commented / edited / deleted a comment" |
+| `m2a-relations.yaml` | m2a, task | T12 "Blocked by" from Add details, Blocked badge, T13 "Complete while blocked?" Cancel then "Complete anyway", History, remove the relation from its menu |
+| `m2a-assign-filter.yaml` | m2a, members | T10 Assign mode (You; a non-member with "Also add to project" off), History "assigned", "Mine" chip appears and filters, J4 People filter |
+
+| Hybrid | Tags | Covers |
+|---|---|---|
+| `m2a-invite-share` | m2a, members, invite | T3 invite banner for a dormant assignee and J12 pending row → "Send invite" open the system share sheet; the hybrid checks the focused window is the chooser, saves `artifacts/m2a-share-sheets/*.png` and closes it with Back only (nothing is sent). The opening tap is an adb tap on our own button, so the focus guard never meets the sheet mid-run |
+| `m2a-two-device` | m2a, two-device | `devices: 2`, run by `npm run e2e:pair` (skipped by `npm run e2e`): A = user 1 on the emulator, B = user 2 on the phone. Share via J12 → B sees it live; J5 default completion; Everyone completes with both parts (ring, "Waiting on others"); @mention comment, thread reply, reaction, edit, delete seen live; task-only access (access note, comment, status, Unassign me); Viewer read-only live; transfer ownership; Remove and unassign |
+
+`npm run e2e:pair` (`scripts/e2e-pair.mjs`) boots the emulator, takes the phone lock for the whole
+run, optionally installs `--apk` on both, streams `logcat-a.txt` / `logcat-b.txt` and restores both
+devices. `KV_PAIR_FROM=<step file>` resumes the two-device hybrid part-way (debugging).
+
 ### Hybrid flows (`maestro/hybrid/<name>/`)
 
 Some steps need adb, which Maestro cannot run: each hybrid is a `hybrid.mjs` that runs its own
@@ -151,6 +172,13 @@ step 14 the first time user 4 runs it and reused afterwards: board, list, filter
 project settings, statuses, add-status sheet, tags, archived tasks, deleted tasks, new project,
 task detail, search results, My Tasks with tasks. The List view is switched back to Board inside
 the tour, because the view is remembered per project.
+
+M2a steps 28–31 use the project "Tour shared" (key TOURS) with "Plan the trip" assigned to You and
+one comment: J12 Members, T10 People picker (contacts off, so the priming card), T3 scrolled to
+Assignees and Comments, T12 Add relation. The data is created once per dev account by
+`subflows/m2a/tour-seed.yaml` (step 28 runs it when the project is missing); run
+`npm run e2e -- --emulator maestro/tour/seed-m2a.yaml` once before a first M2a tour so that steps
+05/06/27 (which list it) are the same on every run. T13 needs a relation and is not in the tour.
 
 Themes: `light`, `dark` (system `cmd uimode night yes`; the app is on Appearance "System"),
 `large` (light at `font_scale 2.0`). Files: `current/<device>/<screen>-<theme>.png`, where device is

@@ -1,0 +1,30 @@
+# A: sees B's part live, marks own part (the last) -> task Done. History lists both parts.
+appId: com.karyavali.app
+---
+- extendedWaitUntil:
+    visible:
+      id: 'task.completion-mode'
+      text: 'Everyone completes . 1 of 2 done'
+    timeout: 60000
+- tapOn:
+    id: 'task.part-mark-done'
+- extendedWaitUntil:
+    visible:
+      id: 'task.status-pill'
+      text: '.*Done.*'
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: 'task.activity-history'
+    direction: DOWN
+- tapOn:
+    id: 'task.activity-history'
+- scrollUntilVisible:
+    element: '.*marked their part done \(1 of 2\).*'
+    direction: DOWN
+    timeout: 60000
+- scrollUntilVisible:
+    element: '.*You marked their part done \(2 of 2\).*'
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: pair-06-a-done-history

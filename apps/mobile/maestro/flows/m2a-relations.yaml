@@ -1,0 +1,141 @@
+# T12 Add relation and T13 Complete while blocked (ux-spec 12.4.4, 12.7, 12.8): task A "Blocked by"
+# task B → Blocked badge; completing A → "Complete while blocked?" → Cancel keeps it open →
+# again → "Complete anyway" → Done, badge gone, History records it; then the relation is removed
+# from its long-press menu.
+appId: com.karyavali.app
+name: M2a - Relations, blocked and complete anyway
+tags:
+  - m2a
+  - task
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Relations ${RUN}'
+      KEY: 'R${RUNKEY}'
+- runFlow:
+    file: ../subflows/m1/add-tasks.yaml
+    env:
+      TITLE_A: 'Buy router ${RUN}'
+      TITLE_B: 'Configure network ${RUN}'
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Buy router ${RUN}'
+
+# Add details → Relation → T12 (default "Blocked by").
+- scrollUntilVisible:
+    element:
+      id: 'task.add-details'
+    direction: DOWN
+- tapOn:
+    id: 'task.add-details'
+- tapOn: 'Relation'
+- extendedWaitUntil:
+    visible:
+      id: 'add-relation.sheet'
+    timeout: 10000
+- assertVisible: "This task can't be done until the one you pick is done."
+- inputText: 'Configure'
+# No hideKeyboard in a sheet (Back on the emulator closes it); the list keeps taps with the keyboard up.
+- takeScreenshot: m2a-relations-01-sheet
+- tapOn:
+    id: 'add-relation.row-.*'
+    text: 'Configure network ${RUN}.*'
+- extendedWaitUntil:
+    notVisible:
+      id: 'add-relation.sheet'
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: 'task.relations-header'
+    timeout: 10000
+- assertVisible: 'Blocked by'
+- assertVisible:
+    id: 'task.relation-.*'
+    text: 'Configure network ${RUN}.*'
+
+# Blocked badge in the status row (scroll back up).
+- scrollUntilVisible:
+    element:
+      id: 'task.blocked-badge'
+    direction: UP
+    timeout: 20000
+- takeScreenshot: m2a-relations-02-blocked
+
+# T13: Cancel keeps the task open.
+- tapOn:
+    id: 'task.circle'
+- extendedWaitUntil:
+    visible:
+      id: 'complete-blocked.dialog'
+    timeout: 10000
+- assertVisible: 'Complete while blocked\?'
+- assertVisible: 'Buy router ${RUN} is blocked by Configure network ${RUN} .*'
+- takeScreenshot: m2a-relations-03-t13
+- tapOn:
+    id: 'complete-blocked.cancel'
+- extendedWaitUntil:
+    notVisible:
+      id: 'complete-blocked.dialog'
+    timeout: 10000
+- assertVisible:
+    id: 'task.status-pill'
+    text: '.*To do.*'
+- assertVisible:
+    id: 'task.blocked-badge'
+
+# Complete anyway → Done, badge hidden (not shown in a Done status).
+- tapOn:
+    id: 'task.circle'
+- extendedWaitUntil:
+    visible:
+      id: 'complete-blocked.dialog'
+    timeout: 10000
+- tapOn:
+    id: 'complete-blocked.confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'task.status-pill'
+      text: '.*Done.*'
+    timeout: 15000
+- assertNotVisible:
+    id: 'task.blocked-badge'
+
+# History (written by Functions).
+- scrollUntilVisible:
+    element:
+      id: 'task.activity-history'
+    direction: DOWN
+- tapOn:
+    id: 'task.activity-history'
+- scrollUntilVisible:
+    element: '.*You moved this to Done while it was blocked by .*'
+    direction: DOWN
+    timeout: 60000
+- scrollUntilVisible:
+    element: '.*You marked this as blocked by .*'
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: m2a-relations-04-history
+
+# Remove the relation from its long-press menu (no alert).
+- scrollUntilVisible:
+    element:
+      id: 'task.relation-.*'
+    direction: UP
+    timeout: 20000
+- longPressOn:
+    id: 'task.relation-.*'
+    text: 'Configure network ${RUN}.*'
+- extendedWaitUntil:
+    visible: 'Remove relation'
+    timeout: 10000
+- tapOn: 'Remove relation'
+- extendedWaitUntil:
+    notVisible:
+      id: 'task.relations-header'
+    timeout: 15000
+- back
+- runFlow: ../subflows/m1/archive-project.yaml

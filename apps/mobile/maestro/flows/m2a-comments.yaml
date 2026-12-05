@@ -1,0 +1,155 @@
+# T3 "Comments · History" (ux-spec 12.4.6–12.4.8), one person: comment, reply (one level),
+# react from the long-press menu and toggle the chip off, edit ("Edited"), delete a comment with a
+# reply (placeholder stays) and History lists "commented", "edited a comment", "deleted a comment".
+appId: com.karyavali.app
+name: M2a - Comments, reply, react, edit and delete
+tags:
+  - m2a
+  - comments
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Comments ${RUN}'
+      KEY: 'C${RUNKEY}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Fix tap ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Fix tap ${RUN}'
+
+# Activity → Comments (a lone personal task defaults to History).
+- scrollUntilVisible:
+    element:
+      id: 'task.activity-comments'
+    direction: DOWN
+- tapOn:
+    id: 'task.activity-comments'
+- extendedWaitUntil:
+    visible:
+      id: 'comments.empty'
+    timeout: 10000
+- assertVisible: 'No comments yet.'
+- runFlow:
+    file: ../subflows/m2a/send-comment.yaml
+    env:
+      TEXT: 'First note ${RUN}'
+
+# Reply from the row's "Reply" button.
+- tapOn:
+    id: 'comments.reply-.*'
+- extendedWaitUntil:
+    visible:
+      id: 'composer.context-bar'
+    timeout: 10000
+- assertVisible: 'Replying to You'
+- runFlow:
+    file: ../subflows/m2a/send-comment.yaml
+    env:
+      TEXT: 'A reply ${RUN}'
+- assertNotVisible:
+    id: 'composer.context-bar'
+
+# React 👍 from the long-press menu; the chip shows; tapping it removes it again.
+- longPressOn:
+    id: 'comments.row-.*'
+    text: '.*First note ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'comments.react-thumbs-up'
+    timeout: 10000
+- takeScreenshot: m2a-comments-01-menu
+- tapOn:
+    id: 'comments.react-thumbs-up'
+- extendedWaitUntil:
+    visible:
+      id: 'comments.reaction-.*-thumbs-up'
+    timeout: 10000
+- assertVisible:
+    id: 'comments.reaction-.*-thumbs-up'
+    text: 'Thumbs up, 1 person.*'
+- tapOn:
+    id: 'comments.reaction-.*-thumbs-up'
+- extendedWaitUntil:
+    notVisible:
+      id: 'comments.reaction-.*-thumbs-up'
+    timeout: 10000
+- longPressOn:
+    id: 'comments.row-.*'
+    text: '.*First note ${RUN}.*'
+- tapOn:
+    id: 'comments.react-heart'
+- extendedWaitUntil:
+    visible:
+      id: 'comments.reaction-.*-heart'
+    timeout: 10000
+
+# Edit → "Editing comment", save → "Edited".
+- longPressOn:
+    id: 'comments.row-.*'
+    text: '.*First note ${RUN}.*'
+- tapOn:
+    id: 'comments.menu-edit'
+- extendedWaitUntil:
+    visible: 'Editing comment'
+    timeout: 10000
+- tapOn:
+    id: 'composer.field'
+- eraseText: 40
+- inputText: 'First note edited ${RUN}'
+- hideKeyboard
+- tapOn:
+    id: 'composer.send'
+- extendedWaitUntil:
+    visible:
+      id: 'comments.row-.*'
+      text: '.*First note edited ${RUN}.*Edited.*'
+    timeout: 15000
+- takeScreenshot: m2a-comments-02-thread
+
+# Delete the top comment: it has a reply, so a placeholder stays.
+- longPressOn:
+    id: 'comments.row-.*'
+    text: '.*First note edited ${RUN}.*'
+- tapOn:
+    id: 'comments.menu-delete'
+- extendedWaitUntil:
+    visible: 'Delete this comment\?'
+    timeout: 10000
+- assertVisible: 'It will be removed from Comments for everyone. History keeps a copy of the text.'
+- tapOn:
+    id: 'comments.delete-confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'comments.deleted-placeholder-.*'
+    timeout: 15000
+- assertVisible: 'This comment was deleted.'
+- assertVisible:
+    id: 'comments.row-.*'
+    text: '.*A reply ${RUN}.*'
+
+# History (Functions).
+- tapOn:
+    id: 'task.activity-history'
+- scrollUntilVisible:
+    element: '.*You deleted a comment.*'
+    direction: DOWN
+    timeout: 60000
+- scrollUntilVisible:
+    element: '.*You edited a comment.*'
+    direction: DOWN
+    timeout: 30000
+- scrollUntilVisible:
+    element: '.*You commented.*'
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: m2a-comments-03-history
+- back
+- runFlow: ../subflows/m1/archive-project.yaml

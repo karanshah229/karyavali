@@ -39,6 +39,13 @@
       "check": "text-not-scaled",
       "id": "projects\\.icon-letters",
       "reason": "Project icon letters or emoji (src/features/projects/components/project-icon.tsx) are a fixed-size badge sized to the tile (orchestrator decision, M2 phase 0). Decorative and hidden from screen readers; the project name next to it scales."
+    },
+    {
+      "check": "touch-target",
+      "screen": "task-collab",
+      "id": "comments\\.reply-.*",
+      "hitSlop": 8,
+      "reason": "Comment \"Reply\" text button (src/features/tasks/components/comments/comment-row.tsx): 32 dp tall visual with hitSlop 8, so the real target is 48 x 48 dp (ux-spec 12.4.8 footer)."
     }
   ]
 }

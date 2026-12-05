@@ -1,0 +1,11 @@
+# One-off seed for the M2a tour screens (run before the first M2a tour on a dev account):
+#   npm run e2e -- --emulator maestro/tour/seed-m2a.yaml
+appId: com.karyavali.app
+---
+- runFlow: ../subflows/as-user-4.yaml
+- tapOn: 'Projects'
+- extendedWaitUntil:
+    visible:
+      id: 'projects.screen'
+    timeout: 20000
+- runFlow: ../subflows/m2a/tour-seed.yaml

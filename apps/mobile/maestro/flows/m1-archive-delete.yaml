@@ -58,7 +58,7 @@ tags:
 - tapOn:
     id: 'task-menu.delete'
 - extendedWaitUntil:
-    visible: 'Delete this task?'
+    visible: 'Delete this task\?'
     timeout: 10000
 - tapOn:
     id: 'task-menu.delete-confirm'

@@ -11,8 +11,8 @@
  * 5 never signs in (the "Not on Karyavali yet" contact).
  */
 import { execFile, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import { adbBin, isWindows, javaHome, maestroBin, mobileRoot, toolEnv } from './adb.mjs';
@@ -259,9 +259,33 @@ export function runMaestro({
     });
     child.on('exit', (code) => {
       stopGuard();
+      cleanMaestroTemp();
       resolveP({ status: foreign ? 3 : (code ?? 1), out, foreign });
     });
   });
+}
+
+/**
+ * Maestro 2.12 copies its two driver APKs (~12 MB each) into the temp folder on every run and never
+ * deletes them; a day of tours filled C: on the shared machine (2026-12-05). Removes copies older
+ * than 15 minutes (a run in progress keeps its own; on Windows a file in use cannot be deleted).
+ */
+export function cleanMaestroTemp() {
+  const dir = tmpdir();
+  const cutoff = Date.now() - 15 * 60 * 1000;
+  try {
+    for (const name of readdirSync(dir)) {
+      if (!/^maestro-(app|server)\d+\.apk$/.test(name)) continue;
+      const file = join(dir, name);
+      try {
+        if (statSync(file).mtimeMs < cutoff) unlinkSync(file);
+      } catch {
+        /* in use or already gone */
+      }
+    }
+  } catch {
+    /* temp folder unreadable: nothing to do */
+  }
 }
 
 export function maestroVersion() {

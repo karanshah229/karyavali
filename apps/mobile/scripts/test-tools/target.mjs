@@ -63,6 +63,9 @@ export async function withTarget(opts, purpose, fn) {
       if (adb.isLocked())
         throw new Error('The phone is locked. Unlock it, keep the screen on, and run again.');
     }
+    // Another project may hand the lock back with its own app still in front, which the focus
+    // guard (rightly) treats as a foreign window. Home is a key press, nothing in that app is touched.
+    if (!isEmulator) adb.goHome();
     if (opts.apk) installApk(serial, opts.apk);
     const installed = adb.shell('pm', 'list', 'packages', APP_ID).includes(`package:${APP_ID}`);
     if (!installed) throw new Error(`${APP_ID} is not installed on ${serial}. Pass --apk <path>.`);

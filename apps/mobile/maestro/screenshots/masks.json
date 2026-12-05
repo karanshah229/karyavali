@@ -10,6 +10,8 @@
   "texts": [
     "(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), [A-Z][a-z]+ \\d{1,2}",
     ".*updated .* ago",
-    ".*\\b(just now|\\d+ (minutes?|hours?|days?|weeks?) ago)\\b.*"
+    ".*\\b(just now|\\d+ (minutes?|hours?|days?|weeks?) ago)\\b.*",
+    ".*\\bJust now\\b.*",
+    ".*\\b\\d+ (min|h) ago\\b.*"
   ]
 }

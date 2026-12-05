@@ -1,0 +1,43 @@
+# A: assign "Pair task" to You + Ravi Contact, completion "Everyone completes".
+appId: com.karyavali.app
+---
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- runFlow:
+    file: ../../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Pair task ${RUN}'
+- tapOn:
+    id: 'task.assignees-row'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- tapOn:
+    id: 'people-picker.row-.*'
+    text: 'You.*'
+- runFlow:
+    file: ../../subflows/m2a/pick-person.yaml
+    env:
+      NAME: 'Ravi Contact'
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible:
+      id: 'task.completion-mode'
+    timeout: 20000
+- tapOn:
+    id: 'task.completion-mode'
+- tapOn:
+    id: 'task.completion-mode-all'
+- extendedWaitUntil:
+    visible:
+      id: 'task.completion-mode'
+      text: 'Everyone completes . 0 of 2 done'
+    timeout: 20000
+- assertVisible:
+    id: 'task.part-mark-done'
+- takeScreenshot: pair-04-a-assigned

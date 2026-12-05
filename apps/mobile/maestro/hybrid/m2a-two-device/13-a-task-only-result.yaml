@@ -1,0 +1,31 @@
+# A: B's status change, comment and unassign show up; archive the private project.
+appId: com.karyavali.app
+---
+- extendedWaitUntil:
+    visible:
+      id: 'task.status-pill'
+      text: '.*Doing.*'
+    timeout: 60000
+- extendedWaitUntil:
+    visible:
+      id: 'task.assignees-row'
+      text: 'Assignees: None'
+    timeout: 60000
+- scrollUntilVisible:
+    element:
+      id: 'task.activity-comments'
+    direction: DOWN
+- tapOn:
+    id: 'task.activity-comments'
+- assertVisible:
+    id: 'comments.row-.*'
+    text: '.*On it ${RUN}.*'
+- tapOn:
+    id: 'task.activity-history'
+- scrollUntilVisible:
+    element: '.*Ravi Contact unassigned themselves.*'
+    direction: DOWN
+    timeout: 60000
+- takeScreenshot: pair-13-a-task-only-history
+- back
+- runFlow: ../../subflows/m1/archive-project.yaml

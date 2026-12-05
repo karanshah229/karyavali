@@ -1,0 +1,19 @@
+# T3 composer: type TEXT and send; waits until the comment is saved (no "Sending" clock).
+# Comments must be the selected activity tab.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'composer.field'
+- inputText: ${TEXT}
+- hideKeyboard
+- tapOn:
+    id: 'composer.send'
+- extendedWaitUntil:
+    visible:
+      id: 'comments.row-.*'
+      text: '.*${TEXT}.*'
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible:
+      id: 'comments.sending-.*'
+    timeout: 30000

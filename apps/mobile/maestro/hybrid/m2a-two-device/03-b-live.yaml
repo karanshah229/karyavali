@@ -1,0 +1,18 @@
+# B: the shared project appears on Projects without a relaunch; open its board.
+appId: com.karyavali.app
+---
+- extendedWaitUntil:
+    visible: 'Shared ${RUN}.*'
+    timeout: 90000
+- takeScreenshot: pair-03-b-projects
+- tapOn: 'Shared ${RUN}.*'
+- runFlow:
+    when:
+      visible:
+        id: 'projects.menu-settings|projects.menu-members|projects.menu-leave'
+    commands:
+      - back
+      - tapOn: 'Shared ${RUN}.*'
+- extendedWaitUntil:
+    visible: 'Pair task ${RUN}.*'
+    timeout: 30000

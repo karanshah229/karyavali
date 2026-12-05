@@ -1,0 +1,15 @@
+# Tour step (M2a): T12 Add relation from Add details.
+appId: com.karyavali.app
+---
+- scrollUntilVisible:
+    element:
+      id: 'task.add-details'
+    direction: UP
+- tapOn:
+    id: 'task.add-details'
+- tapOn: 'Relation'
+- extendedWaitUntil:
+    visible:
+      id: 'add-relation.sheet'
+    timeout: 15000
+- waitForAnimationToEnd

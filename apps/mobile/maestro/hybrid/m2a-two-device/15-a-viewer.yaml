@@ -1,0 +1,34 @@
+# A: J12 -> Ravi Contact -> Viewer.
+appId: com.karyavali.app
+---
+- tapOn: 'Shared ${RUN}.*'
+- runFlow:
+    when:
+      visible:
+        id: 'projects.menu-settings|projects.menu-members'
+    commands:
+      - back
+      - tapOn: 'Shared ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 20000
+- runFlow:
+    file: ../../subflows/m1/project-menu.yaml
+    env:
+      ITEM: 'project.menu-members'
+- extendedWaitUntil:
+    visible:
+      id: 'members.row-.*'
+      text: 'Ravi Contact, Member'
+    timeout: 20000
+- tapOn:
+    id: 'members.row-.*'
+    text: 'Ravi Contact, Member'
+- tapOn:
+    id: 'members.menu-role-viewer'
+- extendedWaitUntil:
+    visible:
+      id: 'members.row-.*'
+      text: 'Ravi Contact, Viewer'
+    timeout: 20000

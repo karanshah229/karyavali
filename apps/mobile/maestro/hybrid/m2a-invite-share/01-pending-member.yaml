@@ -1,0 +1,46 @@
+# Invite part 1: J12 add "Not Joined Contact" (test user 5, never signs in) as a Member; it is
+# pending; open its row menu ("Send invite" is tapped by the hybrid).
+appId: com.karyavali.app
+---
+- runFlow: ../../subflows/as-user-1.yaml
+- runFlow:
+    file: ../../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Invite ${RUN}'
+      KEY: 'I${RUNKEY}'
+- runFlow:
+    file: ../../subflows/m1/project-menu.yaml
+    env:
+      ITEM: 'project.menu-members'
+- extendedWaitUntil:
+    visible:
+      id: 'members.screen'
+    timeout: 15000
+- tapOn:
+    id: 'members.add'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- runFlow:
+    file: ../../subflows/m2a/pick-person.yaml
+    env:
+      NAME: 'Not Joined Contact'
+- assertVisible:
+    id: 'people-picker.role-member'
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible:
+      id: 'members.row-.*'
+      text: 'Not Joined Contact, not on karyavali yet, Pending'
+    timeout: 30000
+- takeScreenshot: m2a-invite-02-pending
+- tapOn:
+    id: 'members.row-.*'
+    text: 'Not Joined Contact, not on karyavali yet, Pending'
+- extendedWaitUntil:
+    visible:
+      id: 'members.menu-send-invite'
+    timeout: 10000
+- waitForAnimationToEnd

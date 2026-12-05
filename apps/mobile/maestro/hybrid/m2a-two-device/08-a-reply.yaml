@@ -1,0 +1,51 @@
+# A: B's comment arrives live; reply in its thread, react thumbs up, edit the reply.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'task.activity-comments'
+- extendedWaitUntil:
+    visible:
+      id: 'comments.row-.*'
+      text: '.*please check ${RUN}.*'
+    timeout: 60000
+- tapOn:
+    id: 'comments.reply-.*'
+- extendedWaitUntil:
+    visible:
+      id: 'composer.context-bar'
+    timeout: 10000
+- assertVisible: 'Replying to Ravi Contact'
+- runFlow:
+    file: ../../subflows/m2a/send-comment.yaml
+    env:
+      TEXT: 'Reply from A ${RUN}'
+- longPressOn:
+    id: 'comments.row-.*'
+    text: '.*please check ${RUN}.*'
+- tapOn:
+    id: 'comments.react-thumbs-up'
+- extendedWaitUntil:
+    visible:
+      id: 'comments.reaction-.*-thumbs-up'
+    timeout: 15000
+- longPressOn:
+    id: 'comments.row-.*'
+    text: '.*Reply from A ${RUN}.*'
+- tapOn:
+    id: 'comments.menu-edit'
+- extendedWaitUntil:
+    visible: 'Editing comment'
+    timeout: 10000
+- tapOn:
+    id: 'composer.field'
+- eraseText: 40
+- inputText: 'Reply edited ${RUN}'
+- hideKeyboard
+- tapOn:
+    id: 'composer.send'
+- extendedWaitUntil:
+    visible:
+      id: 'comments.row-.*'
+      text: '.*Reply edited ${RUN}.*Edited.*'
+    timeout: 20000
+- takeScreenshot: pair-08-a-thread

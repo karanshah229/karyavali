@@ -1,0 +1,28 @@
+# B (now Owner): Members -> A's row -> Remove from project -> Remove and unassign.
+appId: com.karyavali.app
+---
+- runFlow:
+    file: ../../subflows/m1/project-menu.yaml
+    env:
+      ITEM: 'project.menu-members'
+- extendedWaitUntil:
+    visible:
+      id: 'members.add'
+    timeout: 60000
+- tapOn:
+    id: 'members.row-.*'
+    text: 'Asha.*, Member'
+- tapOn:
+    id: 'members.menu-remove'
+- extendedWaitUntil:
+    visible:
+      id: 'members.remove-unassign'
+    timeout: 10000
+- takeScreenshot: pair-18-b-remove
+- tapOn:
+    id: 'members.remove-unassign'
+- extendedWaitUntil:
+    notVisible:
+      id: 'members.row-.*'
+      text: 'Asha.*, Member'
+    timeout: 30000

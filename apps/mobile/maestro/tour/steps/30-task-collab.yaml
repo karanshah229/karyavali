@@ -1,0 +1,24 @@
+# Tour step (M2a): T3 "Plan the trip" scrolled to Assignees, Activity and the comment composer.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'people-picker.cancel'
+- extendedWaitUntil:
+    visible:
+      id: 'members.screen'
+    timeout: 15000
+- back
+- runFlow:
+    file: ../../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Plan the trip'
+- scrollUntilVisible:
+    element:
+      id: 'task.activity-comments'
+    direction: DOWN
+- tapOn:
+    id: 'task.activity-comments'
+- scrollUntilVisible:
+    element: '.*Booked the train tickets.*'
+    direction: DOWN
+- waitForAnimationToEnd

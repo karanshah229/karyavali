@@ -29,6 +29,11 @@ tags:
     visible:
       id: 'project-settings.screen'
     timeout: 15000
+# J5 has a People section now (M2a): Statuses can be below the fold.
+- scrollUntilVisible:
+    element:
+      id: 'project-settings.statuses-row'
+    direction: DOWN
 - tapOn:
     id: 'project-settings.statuses-row'
 - extendedWaitUntil:
@@ -104,6 +109,11 @@ tags:
     file: ../subflows/m1/project-menu.yaml
     env:
       ITEM: 'project.menu-settings'
+# J5 has a People section now (M2a): Statuses can be below the fold.
+- scrollUntilVisible:
+    element:
+      id: 'project-settings.statuses-row'
+    direction: DOWN
 - tapOn:
     id: 'project-settings.statuses-row'
 - extendedWaitUntil:
@@ -126,6 +136,10 @@ tags:
 - back
 
 # Tags: + New tag → name + colour → Save; rename; delete.
+- scrollUntilVisible:
+    element:
+      id: 'project-settings.tags-row'
+    direction: DOWN
 - tapOn:
     id: 'project-settings.tags-row'
 - extendedWaitUntil:

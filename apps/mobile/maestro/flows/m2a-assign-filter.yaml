@@ -1,0 +1,163 @@
+# Assignment on one device (ux-spec 12.4.2, 12.5, 12.15): T10 in Assign mode, a non-member gets
+# task-only access ("Also add to project" off by default, Owner only), the "Mine" chip appears once
+# two people are involved and filters to my tasks, J4 "People" filter by the other person, the
+# card shows the assignee, and J5 "People" → "Default completion" → Everyone completes.
+appId: com.karyavali.app
+name: M2a - Assign, Mine chip and People filter
+tags:
+  - m2a
+  - members
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Assign ${RUN}'
+      KEY: 'A${RUNKEY}'
+- runFlow:
+    file: ../subflows/m1/add-tasks.yaml
+    env:
+      TITLE_A: 'Mine task ${RUN}'
+      TITLE_B: 'Ravi task ${RUN}'
+# No Mine chip while only one person is involved.
+- assertNotVisible:
+    id: 'project.chip-mine'
+
+# Assign "Mine task" to me.
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Mine task ${RUN}'
+- tapOn:
+    id: 'task.assignees-row'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- assertVisible:
+    id: 'people-picker.section-you'
+- tapOn:
+    id: 'people-picker.row-.*'
+    text: 'You.*'
+- takeScreenshot: m2a-assign-01-picker
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible:
+      id: 'task.assignees-row'
+      text: 'Assignees: You'
+    timeout: 20000
+- back
+
+# Assign "Ravi task" to Ravi Contact (not a member): the "Also add to project" toggle shows, off.
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Ravi task ${RUN}'
+- tapOn:
+    id: 'task.assignees-row'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- runFlow:
+    file: ../subflows/m2a/pick-person.yaml
+    env:
+      NAME: 'Ravi Contact'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.also-add-toggle'
+    timeout: 10000
+- assertVisible:
+    id: 'people-picker.also-add-toggle'
+    checked: false
+# The subtitle "{name} will see all tasks in {project}." shows only while the toggle is on.
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible:
+      id: 'task.assignees-row'
+      text: 'Assignees: Ravi Contact'
+    timeout: 20000
+# History records the assignment (Functions).
+- scrollUntilVisible:
+    element:
+      id: 'task.activity-history'
+    direction: DOWN
+- tapOn:
+    id: 'task.activity-history'
+- scrollUntilVisible:
+    element: '.*You assigned Ravi Contact.*'
+    direction: DOWN
+    timeout: 60000
+- back
+
+# Mine chip: two people involved now.
+- extendedWaitUntil:
+    visible:
+      id: 'project.chip-mine'
+    timeout: 20000
+- tapOn:
+    id: 'project.view-list'
+- tapOn:
+    id: 'project.chip-mine'
+- extendedWaitUntil:
+    notVisible: 'Ravi task ${RUN}.*'
+    timeout: 10000
+- assertVisible: 'Mine task ${RUN}.*'
+- takeScreenshot: m2a-assign-02-mine
+- tapOn:
+    id: 'project.chip-mine'
+- extendedWaitUntil:
+    visible: 'Ravi task ${RUN}.*'
+    timeout: 10000
+
+# J4 People filter: Ravi Contact.
+- tapOn:
+    id: 'project.chip-filter'
+- extendedWaitUntil:
+    visible:
+      id: 'filters.sheet'
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: 'filters.assignee-.*'
+      text: 'Ravi Contact'
+    direction: DOWN
+- tapOn:
+    id: 'filters.assignee-.*'
+    text: 'Ravi Contact'
+- takeScreenshot: m2a-assign-03-filter
+- tapOn:
+    id: 'filters.show'
+- extendedWaitUntil:
+    notVisible: 'Mine task ${RUN}.*'
+    timeout: 10000
+- assertVisible: 'Ravi task ${RUN}.*'
+- tapOn:
+    id: 'project.chip-filter'
+- tapOn:
+    id: 'filters.reset'
+- runFlow:
+    when:
+      visible:
+        id: 'filters.show'
+    commands:
+      - tapOn:
+          id: 'filters.show'
+- tapOn:
+    id: 'project.view-board'
+
+# J5: Project settings does not show People for an unshared project (task-only assignees are not
+# members), so the default-completion row is checked in the two-device run instead.
+- runFlow:
+    file: ../subflows/m1/project-menu.yaml
+    env:
+      ITEM: 'project.menu-settings'
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.screen'
+    timeout: 15000
+- takeScreenshot: m2a-assign-04-settings
+- back
+- runFlow: ../subflows/m1/archive-project.yaml

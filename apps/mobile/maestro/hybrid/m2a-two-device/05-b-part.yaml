@@ -1,0 +1,52 @@
+# B: open the task, mark own part done -> 1 of 2, status unchanged; My Tasks "Waiting on others".
+appId: com.karyavali.app
+---
+- runFlow:
+    file: ../../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Pair task ${RUN}'
+- extendedWaitUntil:
+    visible:
+      id: 'task.completion-mode'
+      text: 'Everyone completes . 0 of 2 done'
+    timeout: 60000
+- tapOn:
+    id: 'task.part-mark-done'
+- extendedWaitUntil:
+    visible:
+      id: 'task.completion-mode'
+      text: 'Everyone completes . 1 of 2 done'
+    timeout: 20000
+- assertVisible:
+    id: 'task.part-mark-not-done'
+- assertVisible:
+    id: 'task.status-pill'
+    text: '.*To do.*'
+- takeScreenshot: pair-05-b-part-done
+# The tab bar is hidden on T3: back to the board, check My Tasks, then return to the task.
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- tapOn: 'My Tasks'
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.section-waiting'
+    timeout: 20000
+- takeScreenshot: pair-05-b-waiting
+- tapOn: 'Projects'
+- runFlow:
+    when:
+      visible:
+        id: 'projects.screen'
+    commands:
+      - tapOn: 'Shared ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- runFlow:
+    file: ../../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Pair task ${RUN}'

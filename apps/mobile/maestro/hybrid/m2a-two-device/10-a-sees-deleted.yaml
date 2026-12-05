@@ -1,0 +1,19 @@
+# A: the placeholder appears live; History says Ravi deleted a comment.
+appId: com.karyavali.app
+---
+- extendedWaitUntil:
+    visible:
+      id: 'comments.deleted-placeholder-.*'
+    timeout: 60000
+- assertVisible: 'This comment was deleted.'
+- tapOn:
+    id: 'task.activity-history'
+- scrollUntilVisible:
+    element: '.*Ravi Contact deleted a comment.*'
+    direction: DOWN
+    timeout: 60000
+- scrollUntilVisible:
+    element: '.*You replied to Ravi Contact.*'
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: pair-10-a-history

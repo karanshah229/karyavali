@@ -24,7 +24,7 @@ tags:
 - tapOn:
     id: 'profile.sign-out'
 - extendedWaitUntil:
-    visible: 'Sign out?'
+    visible: 'Sign out\?'
     timeout: 10000
 - assertVisible: 'Your tasks will be removed from this phone. They stay safe in your account.'
 - takeScreenshot: sign-out-01-confirm

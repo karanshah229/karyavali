@@ -11,6 +11,9 @@ appId: com.karyavali.app
 - waitForAnimationToEnd
 - tapOn:
     id: ${ITEM}
+# Let the sheet finish closing first: a retry during the close animation lands on the alert's
+# backdrop that the item opened, and dismisses it (seen on the emulator with archive-confirm).
+- waitForAnimationToEnd
 - runFlow:
     when:
       visible:

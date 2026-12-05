@@ -1,0 +1,10 @@
+# Tour step (M2a): T10 People picker, Add to project mode (contacts off: priming card).
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'members.add'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- waitForAnimationToEnd

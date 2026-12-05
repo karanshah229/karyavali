@@ -1,0 +1,50 @@
+# Invite part 2: a task assigned to the pending contact shows the T3 invite banner.
+appId: com.karyavali.app
+---
+- runFlow:
+    when:
+      visible:
+        id: 'members.menu-send-invite'
+    commands:
+      - back
+- extendedWaitUntil:
+    visible:
+      id: 'members.screen'
+    timeout: 15000
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Invite task ${RUN}'
+- runFlow: ../../subflows/m1/close-quick-add.yaml
+- runFlow:
+    file: ../../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Invite task ${RUN}'
+- tapOn:
+    id: 'task.assignees-row'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- runFlow:
+    file: ../../subflows/m2a/pick-person.yaml
+    env:
+      NAME: 'Not Joined Contact'
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible:
+      id: 'task.invite-banner'
+    timeout: 30000
+- assertVisible: "Not Joined Contact isn't on Karyavali yet. Send them the task on WhatsApp so they know."
+- assertVisible:
+    id: 'task.invite-send'
+    text: 'Send invite'
+- takeScreenshot: m2a-invite-01-banner

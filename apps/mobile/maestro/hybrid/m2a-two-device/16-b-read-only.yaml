@@ -1,0 +1,18 @@
+# B: rights change live: the composer becomes "You can view this task."; no "+" on the board.
+appId: com.karyavali.app
+---
+- extendedWaitUntil:
+    visible:
+      id: 'composer.viewer-note'
+    timeout: 60000
+- assertVisible: 'You can view this task.'
+- assertNotVisible:
+    id: 'composer.field'
+- takeScreenshot: pair-16-b-viewer
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- assertNotVisible:
+    id: 'project.fab'

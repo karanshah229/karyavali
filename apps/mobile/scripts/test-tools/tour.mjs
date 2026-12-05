@@ -44,6 +44,11 @@ export const SCREEN_IDS = {
   task: 'task.screen',
   'search-results': 'search.tasks-section',
   'my-tasks-list': 'my-tasks.list',
+  // M2a
+  members: 'members.screen',
+  'people-picker': 'people-picker.sheet',
+  'task-collab': 'task.screen',
+  'add-relation': 'add-relation.sheet',
 };
 
 export function listSteps(only) {

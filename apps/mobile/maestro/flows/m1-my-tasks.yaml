@@ -61,7 +61,8 @@ tags:
       true: ${output.yPrevMonth == 'yes'}
     commands:
       - tapOn: 'Previous month'
-- tapOn: '(.*\b${output.yDay} ${output.yMonth}\b.*|.*${output.yMonth} ${output.yDay},.*)'
+# Day cells read "04 December 2026" (zero-padded) on newer Android.
+- tapOn: '(.*\b0?${output.yDay} ${output.yMonth}\b.*|.*${output.yMonth} 0?${output.yDay},.*)'
 - tapOn: 'OK|Set'
 - runFlow:
     file: ../subflows/m1/quick-add.yaml
@@ -75,15 +76,25 @@ tags:
     visible:
       id: 'my-tasks.list'
     timeout: 20000
-- extendedWaitUntil:
-    visible: 'Today task ${RUN}.*'
-    timeout: 30000
-- assertVisible:
+# Earlier interrupted runs can leave many overdue tasks for user 1, so scroll to each one and check
+# it sits under its section header (the next header below it bounds the section).
+- scrollUntilVisible:
+    element: 'Overdue task ${RUN}.*'
+    direction: DOWN
+    timeout: 60000
+- scrollUntilVisible:
+    element:
+      id: 'my-tasks.section-today'
+    direction: DOWN
+    timeout: 60000
+- assertNotVisible:
     text: 'Overdue task ${RUN}.*'
     below:
-      id: 'my-tasks.section-overdue'
-    above:
       id: 'my-tasks.section-today'
+- scrollUntilVisible:
+    element: 'Today task ${RUN}.*'
+    direction: DOWN
+    timeout: 60000
 - assertVisible:
     text: 'Today task ${RUN}.*'
     below:

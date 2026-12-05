@@ -1,0 +1,36 @@
+# Tour step (M2a): J12 Members of "Tour shared" (only you: hint row). Seeds the project the first
+# time (subflows/m2a/tour-seed.yaml).
+appId: com.karyavali.app
+---
+- tapOn: 'Projects'
+- extendedWaitUntil:
+    visible:
+      id: 'projects.screen'
+    timeout: 20000
+- runFlow: ../../subflows/m2a/tour-seed.yaml
+- tapOn: 'Tour shared.*'
+# A slow tap can arrive as a long press (project menu): close it and tap again.
+- runFlow:
+    when:
+      visible:
+        id: 'projects.menu-settings'
+    commands:
+      - back
+      - tapOn: 'Tour shared.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 20000
+- runFlow:
+    file: ../../subflows/m1/project-menu.yaml
+    env:
+      ITEM: 'project.menu-members'
+- extendedWaitUntil:
+    visible:
+      id: 'members.screen'
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible:
+      id: 'members.skeleton'
+    timeout: 15000
+- waitForAnimationToEnd
