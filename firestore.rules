@@ -193,7 +193,38 @@ service cloud.firestore {
             && (data().scope == 'project'
               ? isStringOfSize(data().get('projectId', null), 1, 200)
               : data().get('projectId', null) == null)
-            && data().query is map && data().query.size() <= 20;
+            && validQuery(data().query);
+        }
+        // SavedFilterQuery (packages/shared savedFilters.ts): only its keys, each with its shape.
+        function optionalList(q, key, max) {
+          return q.get(key, null) == null || (q[key] is list && q[key].size() <= max);
+        }
+        function optionalEnumList(q, key, values) {
+          return q.get(key, null) == null
+            || (q[key] is list && q[key].size() <= values.size() && q[key].hasOnly(values));
+        }
+        function optionalBool(q, key) {
+          return q.get(key, null) == null || q[key] is bool;
+        }
+        function validQuery(q) {
+          return q is map
+            && q.keys().hasOnly(['sort', 'group', 'statusTypes', 'priorities', 'due', 'tagIds',
+                'assigneeIds', 'creatorIds', 'mine', 'blockedOnly', 'quick', 'projectIds',
+                'groupBy', 'showCompleted'])
+            && optionalStringOfSize(q, 'sort', 40)
+            && optionalStringOfSize(q, 'group', 40)
+            && optionalEnumList(q, 'statusTypes', ['open', 'in_progress', 'done'])
+            && optionalEnumList(q, 'priorities', ['low', 'medium', 'high', 'urgent', 'none'])
+            && optionalEnumList(q, 'due', ['overdue', 'today', 'this_week', 'no_date'])
+            && optionalEnumList(q, 'quick', ['dueSoon', 'overdue', 'high'])
+            && optionalList(q, 'tagIds', 50)
+            && optionalList(q, 'assigneeIds', 50)
+            && optionalList(q, 'creatorIds', 50)
+            && optionalList(q, 'projectIds', 50)
+            && optionalBool(q, 'mine')
+            && optionalBool(q, 'blockedOnly')
+            && optionalBool(q, 'showCompleted')
+            && (q.get('groupBy', null) == null || q.groupBy == 'project');
         }
         allow read, delete: if isOwner();
         allow create, update: if isOwner() && validSavedFilter();
@@ -509,9 +540,13 @@ service cloud.firestore {
               && data().get('attachmentIds', []) is list && data().get('attachmentIds', []).size() <= 4
               && data().authorId is string
               && data().body is string && data().body.size() <= 10000
-              && (data().body.size() >= 1 || data().get('deletedAt', null) != null)
+              && (hasText() || data().get('deletedAt', null) != null)
               && data().get('mentionIds', []) is list && data().get('mentionIds', []).size() <= 50
               && data().get('reactions', {}) is map;
+          }
+          // Text, or attachments only (12.4.7: Send is enabled with text or an attachment).
+          function hasText() {
+            return data().body.size() >= 1 || data().get('attachmentIds', []).size() >= 1;
           }
           // A reply points at an existing top-level comment of this task.
           function validThread() {
@@ -535,7 +570,7 @@ service cloud.firestore {
             && stampedByMe()
             && validComment()
             && data().authorId == pid()
-            && data().body.size() >= 1
+            && hasText()
             && validThread()
             && data().get('createdAt', request.time) == request.time
             && data().get('editedAt', null) == null
@@ -549,7 +584,7 @@ service cloud.firestore {
               && liveComment()
               && changedKeys().hasOnly(['body', 'mentionIds', 'editedAt', 'deletedAt', 'updatedAt', 'lastModifiedBy'])
               && (data().get('deletedAt', null) == null
-                ? (data().body.size() >= 1 && (!changedKeys().hasAny(['body']) || data().editedAt == request.time))
+                ? (hasText() && (!changedKeys().hasAny(['body']) || data().editedAt == request.time))
                 : (data().deletedAt == request.time && data().body == ''));
           }
           function reactionUpdate() {

@@ -316,6 +316,61 @@ describe('devices, prefs, saved filters', () => {
     await assertFails(setDoc(doc(as('alice'), 'people/alice/savedFilters/f5'), { ...f, name: '' }));
     await assertFails(setDoc(doc(as('bob'), 'people/alice/savedFilters/f6'), f));
   });
+
+  it('saved filters: the query has only known keys with valid shapes', async () => {
+    const base = replaceServerTime(
+      buildSavedFilter({
+        name: 'All',
+        scope: 'project',
+        projectId: 'P',
+        query: {
+          sort: 'dueAt:desc',
+          group: 'tag',
+          statusTypes: ['open', 'in_progress'],
+          priorities: ['high', 'none'],
+          due: ['today'],
+          tagIds: ['t1'],
+          assigneeIds: ['bob'],
+          creatorIds: ['alice'],
+          mine: true,
+          blockedOnly: true,
+          quick: ['overdue', 'dueSoon', 'high'],
+        },
+        existing: [],
+      }),
+      ts,
+    );
+    const mine = replaceServerTime(
+      buildSavedFilter({
+        name: 'My view',
+        scope: 'my_tasks',
+        query: { sort: 'priority', groupBy: 'project', showCompleted: true, projectIds: ['P'] },
+        existing: [],
+      }),
+      ts,
+    );
+    const ref = (id: string) => doc(as('alice'), `people/alice/savedFilters/${id}`);
+    await assertSucceeds(setDoc(ref('q1'), base));
+    await assertSucceeds(setDoc(ref('q2'), mine));
+    const bad: Record<string, unknown>[] = [
+      { extra: true },
+      { quick: ['soon'] },
+      { quick: 'overdue' },
+      { priorities: ['critical'] },
+      { statusTypes: ['blocked'] },
+      { due: ['tomorrow'] },
+      { groupBy: 'status' },
+      { showCompleted: 'yes' },
+      { mine: 1 },
+      { sort: 'x'.repeat(41) },
+      { tagIds: Array.from({ length: 51 }, (_, i) => `t${i}`) },
+      { projectIds: 'P' },
+    ];
+    for (const [i, q] of bad.entries())
+      await assertFails(setDoc(ref(`bad${i}`), { ...base, query: { ...base.query, ...q } }));
+    await assertFails(updateDoc(ref('q1'), { 'query.extra': 1, updatedAt: ts }));
+    await assertSucceeds(updateDoc(ref('q1'), { query: { quick: ['high'] }, updatedAt: ts }));
+  });
 });
 
 describe('attachments', () => {
@@ -427,6 +482,46 @@ describe('attachments', () => {
         attachmentIds: ['a1', 'a2'],
         lastModifiedBy: 'carol',
         updatedAt: ts,
+      }),
+    );
+  });
+
+  it('a comment may have only attachments (empty text), never neither', async () => {
+    const path = (id: string) => `projects/P/tasks/T1/comments/${id}`;
+    const onlyFiles = replaceServerTime(
+      buildNewComment({ authorId: 'carol', body: '', attachmentIds: ['a1'] }),
+      ts,
+    );
+    await assertSucceeds(setDoc(doc(as('carol'), path('e1')), onlyFiles));
+    await assertFails(setDoc(doc(as('carol'), path('e2')), { ...onlyFiles, attachmentIds: [] }));
+    const noFiles: Record<string, unknown> = { ...onlyFiles };
+    delete noFiles.attachmentIds;
+    await assertFails(setDoc(doc(as('carol'), path('e3')), noFiles));
+    // Editing: text may be emptied only on a comment with attachments.
+    await assertSucceeds(
+      updateDoc(doc(as('carol'), path('e1')), {
+        body: 'now with text',
+        editedAt: ts,
+        updatedAt: ts,
+        lastModifiedBy: 'carol',
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(as('carol'), path('e1')), {
+        body: '',
+        editedAt: ts,
+        updatedAt: ts,
+        lastModifiedBy: 'carol',
+      }),
+    );
+    const withText = replaceServerTime(buildNewComment({ authorId: 'carol', body: 'hi' }), ts);
+    await assertSucceeds(setDoc(doc(as('carol'), path('e4')), withText));
+    await assertFails(
+      updateDoc(doc(as('carol'), path('e4')), {
+        body: '',
+        editedAt: ts,
+        updatedAt: ts,
+        lastModifiedBy: 'carol',
       }),
     );
   });

@@ -146,7 +146,8 @@ export function planCommentEvents(
     actorId: string;
     task: DocData;
     memberIds: readonly string[];
-    excerpt: string;
+    /** null for a comment with only attachments (no text). */
+    excerpt: string | null;
     meta: InboxMeta;
   },
 ): NotifyEvent[] {

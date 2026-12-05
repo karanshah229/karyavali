@@ -10,8 +10,10 @@ import {
   buildSavedFilter,
   canDeleteAttachment,
   canSaveFilter,
+  cleanSharePersonIds,
   ContractError,
   dismissCard,
+  editComment,
   excerptOf,
   filtersForPlace,
   formatFileSize,
@@ -22,6 +24,7 @@ import {
   isBeforeClaim,
   isMergeableInboxType,
   localDayKey,
+  M2_HISTORY_SENTENCES,
   numberChangedItemId,
   paths,
   pushCollapseId,
@@ -38,10 +41,12 @@ import {
   setCover,
   setInboxRead,
   setPushPref,
+  SHARE_MAX_PEOPLE,
   softDeleteAttachment,
   sortAttachments,
   updateSavedFilterQuery,
   zonedTimeToUtc,
+  type SavedFilterQuery,
 } from '../src';
 
 const IST = 'Asia/Kolkata';
@@ -366,6 +371,21 @@ describe('attachments', () => {
       buildNewComment({ authorId: 'me', body: 'x', attachmentIds: ['1', '2', '3', '4', '5'] }),
     ).toThrow(ContractError);
   });
+
+  it('a comment may have only attachments, never neither', () => {
+    const c = buildNewComment({ authorId: 'me', body: '  ', attachmentIds: ['a'] });
+    expect(c).toMatchObject({ body: '', mentionIds: [], attachmentIds: ['a'] });
+    expect(() => buildNewComment({ authorId: 'me', body: ' ' })).toThrow(ContractError);
+    expect(() => buildNewComment({ authorId: 'me', body: '', attachmentIds: ['a/b'] })).toThrow(
+      ContractError,
+    );
+    const mine = { authorId: 'me', deletedAt: null };
+    expect(editComment({ ...mine, attachmentIds: ['a'] }, ' ', 'me', 'NOW')).toMatchObject({
+      body: '',
+      editedAt: 'NOW',
+    });
+    expect(() => editComment(mine, ' ', 'me')).toThrow(ContractError);
+  });
 });
 
 describe('saved filters', () => {
@@ -414,6 +434,48 @@ describe('saved filters', () => {
     ).toThrow(ContractError);
   });
 
+  it('keeps only known query keys and valid values, per place', () => {
+    const q = {
+      sort: 'dueAt:desc',
+      group: 'tag',
+      quick: ['overdue', 'nope', 'overdue'],
+      groupBy: 'project',
+      showCompleted: true,
+      priorities: ['high', 'none', 'bogus'],
+      statusTypes: ['open', 'x'],
+      due: ['today'],
+      extra: 1,
+    } as unknown as SavedFilterQuery;
+    expect(updateSavedFilterQuery({ scope: 'project' }, q, 'NOW').query).toEqual({
+      sort: 'dueAt:desc',
+      group: 'tag',
+      statusTypes: ['open'],
+      priorities: ['high', 'none'],
+      due: ['today'],
+      quick: ['overdue'],
+    });
+    expect(updateSavedFilterQuery({ scope: 'my_tasks' }, q, 'NOW').query).toEqual({
+      sort: 'dueAt:desc',
+      statusTypes: ['open'],
+      priorities: ['high', 'none'],
+      due: ['today'],
+      groupBy: 'project',
+      showCompleted: true,
+    });
+    expect(
+      updateSavedFilterQuery(
+        { scope: 'my_tasks' },
+        { groupBy: 'due' as never, showCompleted: false },
+      ).query,
+    ).toEqual({});
+    expect(() =>
+      updateSavedFilterQuery(
+        { scope: 'project' },
+        { assigneeIds: Array.from({ length: 51 }, (_, i) => `p${i}`) },
+      ),
+    ).toThrow(ContractError);
+  });
+
   it('renames, updates and lists per place', () => {
     expect(() => renameSavedFilter(existing[0]!, 'F1', existing)).toThrow(ContractError);
     expect(renameSavedFilter(existing[0]!, 'F0', existing, 'NOW')).toEqual({
@@ -447,5 +509,21 @@ describe('number change', () => {
     expect(reassignCounts(tasks, 'me', 'old')).toEqual({ open: 1, done: 1 });
     expect(replaceAssignee(['a', 'old', 'b'], 'old', 'new')).toEqual(['a', 'new', 'b']);
     expect(replaceAssignee(['new', 'old'], 'old', 'new')).toEqual(['new']);
+  });
+});
+
+describe('recordShare', () => {
+  it('cleans personIds', () => {
+    expect(cleanSharePersonIds(undefined)).toEqual([]);
+    expect(cleanSharePersonIds(['amit', 'rajesh', 'amit'])).toEqual(['amit', 'rajesh']);
+    expect(cleanSharePersonIds('amit')).toBeNull();
+    expect(cleanSharePersonIds(['a/b'])).toBeNull();
+    expect(cleanSharePersonIds([1])).toBeNull();
+    expect(
+      cleanSharePersonIds(Array.from({ length: SHARE_MAX_PEOPLE + 1 }, (_, i) => `p${i}`)),
+    ).toBeNull();
+    expect(M2_HISTORY_SENTENCES.shared_whatsapp).toBe(
+      '{actor} shared this on WhatsApp with {names}',
+    );
   });
 });

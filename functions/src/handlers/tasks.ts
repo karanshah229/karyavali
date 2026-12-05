@@ -2,7 +2,13 @@ import { logger } from 'firebase-functions';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
-import { COL } from '@karyavali/shared';
+import {
+  COL,
+  cleanSharePersonIds,
+  SHARE_MAX_PEOPLE,
+  type HistoryMeta,
+  type RecordShareRequest,
+} from '@karyavali/shared';
 import {
   diffComment,
   diffTask,
@@ -283,16 +289,22 @@ export const onCommentWrite = onDocumentWritten(
   },
 );
 
-/** Record "Shared on WhatsApp" in a task's History (clients cannot write audit). */
+/**
+ * Record "shared this on WhatsApp with {names}" in a task's History (clients
+ * cannot write audit). Request: RecordShareRequest (packages/shared history.ts).
+ */
 export const recordShare = onCall(async (request) => {
   const pid = requirePid(request);
-  const data = request.data as { projectId?: unknown; taskId?: unknown } | null;
+  const data = request.data as Partial<Record<keyof RecordShareRequest, unknown>> | null;
   const projectId = data?.projectId;
   const taskId = data?.taskId;
   const valid = (v: unknown): v is string =>
     typeof v === 'string' && v.length > 0 && v.length <= 128 && !v.includes('/');
   if (!valid(projectId) || !valid(taskId))
     throw new HttpsError('invalid-argument', 'projectId and taskId are required');
+  const personIds = cleanSharePersonIds(data?.personIds);
+  if (!personIds)
+    throw new HttpsError('invalid-argument', `personIds: up to ${SHARE_MAX_PEOPLE} person ids`);
   const firestore = db();
   const projectRef = firestore.collection(COL.projects).doc(projectId);
   const [project, task] = await Promise.all([
@@ -312,7 +324,15 @@ export const recordShare = onCall(async (request) => {
     taskId,
     `share_${Date.now()}_${pid}`,
     { actorId: pid, actorKind: 'user' },
-    [{ type: 'shared_whatsapp', field: null, old: null, new: null, meta: { channel: 'whatsapp' } }],
+    [
+      {
+        type: 'shared_whatsapp',
+        field: null,
+        old: null,
+        new: null,
+        meta: { channel: 'whatsapp', personIds } satisfies HistoryMeta['shared_whatsapp'],
+      },
+    ],
   );
   return { ok: true };
 });

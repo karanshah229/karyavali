@@ -5,30 +5,77 @@
  * (the app checks before writing); the rules validate the shape.
  */
 import { serverTimeOr, type ServerTimeMarker } from './contracts';
-import type { Priority, StatusCategory } from './types';
+import { PRIORITIES, STATUS_CATEGORIES, type Priority, type StatusCategory } from './types';
 import { ContractError } from './validation';
 
 export const SAVED_FILTER_LIMIT = 10;
 export const SAVED_FILTER_NAME_MAX = 60;
 
 export type SavedFilterScope = 'project' | 'my_tasks';
-export type DueFilter = 'overdue' | 'today' | 'this_week' | 'no_date';
+export const SAVED_DUE_FILTERS = ['overdue', 'today', 'this_week', 'no_date'] as const;
+export type DueFilter = (typeof SAVED_DUE_FILTERS)[number];
+/** J3 quick chips ("Due soon", "Overdue", "High"). */
+export const SAVED_QUICK_FILTERS = ['dueSoon', 'overdue', 'high'] as const;
+export type QuickFilter = (typeof SAVED_QUICK_FILTERS)[number];
 
-/** Everything J4 (and its My Tasks variant) can set. Absent = the default. */
+/**
+ * Everything J4 (and its My Tasks variant) can set. Absent = the default.
+ * firestore.rules accept only these keys, with these value shapes and the
+ * list caps in SAVED_FILTER_LIST_MAX.
+ */
 export interface SavedFilterQuery {
+  /** e.g. "dueAt:asc" (project) or "priority" (My Tasks). */
   sort?: string | null;
+  /** Project board grouping (status, priority, due, tag, none). Project only. */
   group?: string | null;
   statusTypes?: StatusCategory[];
   priorities?: (Priority | 'none')[];
   due?: DueFilter[];
+  /** Project only. */
   tagIds?: string[];
   assigneeIds?: string[];
   creatorIds?: string[];
   mine?: boolean;
   blockedOnly?: boolean;
+  /** J3 quick chips. Project only. */
+  quick?: QuickFilter[];
   /** My Tasks only. */
   projectIds?: string[];
+  /** My Tasks grouping ("By project"; absent = by due date). My Tasks only. */
+  groupBy?: 'project' | null;
+  /** My Tasks "Show completed". My Tasks only. */
+  showCompleted?: boolean;
 }
+
+/** Keys a stored query may have (the rules allow no others). */
+export const SAVED_FILTER_QUERY_KEYS = [
+  'sort',
+  'group',
+  'statusTypes',
+  'priorities',
+  'due',
+  'tagIds',
+  'assigneeIds',
+  'creatorIds',
+  'mine',
+  'blockedOnly',
+  'quick',
+  'projectIds',
+  'groupBy',
+  'showCompleted',
+] as const satisfies readonly (keyof SavedFilterQuery)[];
+
+/** Max items in the id lists of a query (tagIds, assigneeIds, creatorIds, projectIds). */
+export const SAVED_FILTER_LIST_MAX = 50;
+/** Max length of `sort` and `group`. */
+export const SAVED_FILTER_KEY_MAX = 40;
+
+const PROJECT_ONLY: readonly (keyof SavedFilterQuery)[] = ['tagIds', 'group', 'quick'];
+const MY_TASKS_ONLY: readonly (keyof SavedFilterQuery)[] = [
+  'projectIds',
+  'groupBy',
+  'showCompleted',
+];
 
 export interface SavedFilter<TS = unknown> {
   name: string;
@@ -75,19 +122,52 @@ export function canSaveFilter(
   return existing.filter((f) => samePlace(f, scope, projectId)).length < SAVED_FILTER_LIMIT;
 }
 
+const ENUMS: Partial<Record<keyof SavedFilterQuery, readonly string[]>> = {
+  statusTypes: STATUS_CATEGORIES,
+  priorities: [...PRIORITIES, 'none'],
+  due: SAVED_DUE_FILTERS,
+  quick: SAVED_QUICK_FILTERS,
+};
+const ID_LISTS: readonly (keyof SavedFilterQuery)[] = [
+  'tagIds',
+  'assigneeIds',
+  'creatorIds',
+  'projectIds',
+];
+const BOOLS: readonly (keyof SavedFilterQuery)[] = ['mine', 'blockedOnly', 'showCompleted'];
+
+/** One value in its stored form, or undefined to leave it out (default or invalid). */
+function cleanValue(k: keyof SavedFilterQuery, v: unknown): unknown {
+  if (v === undefined || v === null || v === false) return undefined;
+  if (BOOLS.includes(k)) return v === true ? true : undefined;
+  if (k === 'groupBy') return v === 'project' ? v : undefined;
+  if (k === 'sort' || k === 'group')
+    return typeof v === 'string' && v && v.length <= SAVED_FILTER_KEY_MAX ? v : undefined;
+  if (!Array.isArray(v)) return undefined;
+  const allowed = ENUMS[k];
+  const list = [
+    ...new Set(
+      v.filter((x): x is string =>
+        allowed ? allowed.includes(x as string) : typeof x === 'string' && x.length > 0,
+      ),
+    ),
+  ];
+  if (ID_LISTS.includes(k) && list.length > SAVED_FILTER_LIST_MAX)
+    throw new ContractError('too_many', k);
+  return list.length ? list : undefined;
+}
+
 function cleanQuery(q: SavedFilterQuery, scope: SavedFilterScope): SavedFilterQuery {
-  const out: SavedFilterQuery = {};
-  for (const [k, v] of Object.entries(q) as [keyof SavedFilterQuery, unknown][]) {
-    if (v === undefined || v === null) continue;
-    if (Array.isArray(v) && v.length === 0) continue;
-    if (v === false) continue;
-    (out as Record<string, unknown>)[k] = v;
+  const out: Record<string, unknown> = {};
+  const drop = scope === 'my_tasks' ? PROJECT_ONLY : MY_TASKS_ONLY;
+  for (const k of SAVED_FILTER_QUERY_KEYS) {
+    if (drop.includes(k)) continue;
+    const v = cleanValue(k, q[k]);
+    if (v !== undefined) out[k] = v;
   }
-  if (scope === 'my_tasks') {
-    delete out.tagIds;
-    delete out.group;
-  } else delete out.projectIds;
-  return out;
+  // Every value was checked against its key's shape by cleanValue.
+  const query: SavedFilterQuery = out;
+  return query;
 }
 
 /** A new saved filter; throws ContractError('too_many') at the limit and ('invalid','name') on duplicates. */

@@ -67,8 +67,14 @@ export function commentPlainText(
     .join('');
 }
 
-function checkedBody(body: string): { body: string; mentionIds: PersonId[] } {
-  ensure(validateCommentBody(body), 'body');
+/**
+ * Trimmed body and its mentions. `allowEmpty`: the comment has attachments,
+ * so a comment with only files and no text is fine (12.4.7 "Send enabled when
+ * text is not empty or an attachment is added").
+ */
+function checkedBody(body: string, allowEmpty = false): { body: string; mentionIds: PersonId[] } {
+  if (!(allowEmpty && typeof body === 'string' && body.trim() === ''))
+    ensure(validateCommentBody(body), 'body');
   const trimmed = body.trim();
   const mentionIds = parseMentions(trimmed);
   if (mentionIds.length > LIMITS.maxMentions) throw new ContractError('too_many', 'mentionIds');
@@ -87,7 +93,8 @@ export interface NewCommentInput {
   replyTo?: { id: string; parentCommentId?: string | null } | null;
   /**
    * M2b: ids of attachment docs created for this comment (`buildAttachment`
-   * with `commentId`), max MAX_COMMENT_ATTACHMENTS.
+   * with `commentId`), max MAX_COMMENT_ATTACHMENTS, set only at creation.
+   * With at least one, `body` may be empty (a comment with only files).
    */
   attachmentIds?: string[];
 }
@@ -107,10 +114,12 @@ export function buildNewComment<TS = ServerTimeMarker>(
 ): Comment<TS> {
   const t = serverTimeOr(now);
   if (!input.authorId) throw new ContractError('required', 'authorId');
-  const { body, mentionIds } = checkedBody(input.body);
   const attachmentIds = [...new Set(input.attachmentIds ?? [])];
   if (attachmentIds.length > MAX_COMMENT_ATTACHMENTS)
     throw new ContractError('too_many', 'attachmentIds');
+  if (attachmentIds.some((id) => !id || id.includes('/')))
+    throw new ContractError('invalid', 'attachmentIds');
+  const { body, mentionIds } = checkedBody(input.body, attachmentIds.length > 0);
   return {
     authorId: input.authorId,
     body,
@@ -126,14 +135,18 @@ export function buildNewComment<TS = ServerTimeMarker>(
   };
 }
 
-type ExistingComment = Pick<Comment<unknown>, 'authorId' | 'deletedAt'>;
+type ExistingComment = Pick<Comment<unknown>, 'authorId' | 'deletedAt'> &
+  Partial<Pick<Comment<unknown>, 'attachmentIds'>>;
 
 function ownLiveComment(comment: ExistingComment, actorId: PersonId): void {
   if (comment.authorId !== actorId) throw new ContractError('not_allowed', 'authorId');
   if (comment.deletedAt != null) throw new ContractError('deleted', 'deletedAt');
 }
 
-/** Author edits their comment (shows "Edited"). */
+/**
+ * Author edits their comment (shows "Edited"). The text may be emptied only
+ * when the comment has attachments (pass `attachmentIds`).
+ */
 export function editComment<TS = ServerTimeMarker>(
   comment: ExistingComment,
   body: string,
@@ -142,7 +155,7 @@ export function editComment<TS = ServerTimeMarker>(
 ): Patch<TS> {
   ownLiveComment(comment, actorId);
   const t = serverTimeOr(now);
-  const checked = checkedBody(body);
+  const checked = checkedBody(body, (comment.attachmentIds?.length ?? 0) > 0);
   return stampPatch(actorId, t, { ...checked, editedAt: t });
 }
 

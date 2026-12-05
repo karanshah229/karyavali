@@ -37,7 +37,7 @@
  * | comment_added            | body         | null / body                   | commentId, parentCommentId, parentAuthorId, mentionIds |
  * | comment_edited           | body         | old / new body                | commentId, mentionIds, addedMentionIds    |
  * | comment_deleted          | body         | null / null (text: author-only store) | commentId                         |
- * | shared_whatsapp          | null         | null / null                   | channel                                   |
+ * | shared_whatsapp          | null         | null / null                   | channel, personIds (M2b; recordShare)     |
  * | attachment_added (M2b)   | attachments  | null / attachmentId           | attachmentId, name, mime, size, commentId |
  * | attachment_removed (M2b) | attachments  | attachmentId / null           | attachmentId, name, mime, size, commentId |
  * | field_changed            | coverAttachmentId | old / new id or null     | oldName, newName (M2b: file names)        |
@@ -147,6 +147,35 @@ export interface HistoryMeta {
   /** field_changed on coverAttachmentId (M2b): file names for "set {file} as the cover". */
   cover_changed: { oldName: string | null; newName: string | null };
   person_reassigned: { fromPersonId: PersonId; toPersonId: PersonId };
+  /** recordShare (M2b): the people WhatsApp was opened for; [] from older apps. */
+  shared_whatsapp: { channel: 'whatsapp'; personIds: PersonId[] };
+}
+
+/** Max people in one recordShare call (T11 sends to the task's assignees). */
+export const SHARE_MAX_PEOPLE = 50;
+
+/**
+ * Request of the `recordShare` callable (ux-spec 12.6): History "shared this
+ * on WhatsApp with {names}". `personIds` are the people WhatsApp was opened
+ * for, in order; the app resolves their names (L2) when it shows History.
+ */
+export interface RecordShareRequest {
+  projectId: ProjectId;
+  taskId: TaskId;
+  personIds: PersonId[];
+}
+
+const PERSON_ID = /^[A-Za-z0-9_-]{1,128}$/;
+
+/**
+ * `RecordShareRequest.personIds` as stored: unique, in order. Missing (older
+ * apps) gives []; a non-list, a bad id or more than SHARE_MAX_PEOPLE gives null.
+ */
+export function cleanSharePersonIds(v: unknown): PersonId[] | null {
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v) || v.length > SHARE_MAX_PEOPLE) return null;
+  if (!v.every((id): id is string => typeof id === 'string' && PERSON_ID.test(id))) return null;
+  return [...new Set(v)];
 }
 
 export interface AttachmentHistoryMeta {
@@ -234,5 +263,7 @@ export const M2_HISTORY_SENTENCES = {
   cover_set: '{actor} set {file} as the cover',
   cover_removed: '{actor} removed the cover',
   person_reassigned: "{actor} moved this from {name}'s old number to the new one",
+  shared_whatsapp: '{actor} shared this on WhatsApp with {names}',
+  shared_whatsapp_no_names: '{actor} shared this on WhatsApp',
 } as const;
 export type M2HistorySentenceKey = keyof typeof M2_HISTORY_SENTENCES;

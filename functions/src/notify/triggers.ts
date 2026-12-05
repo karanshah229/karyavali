@@ -163,7 +163,7 @@ export async function notifyNewComment(
     actorId: authorId,
     task,
     memberIds: strings(projectSnap.get('memberIds')),
-    excerpt: excerptOf(commentPlainText(body, (id) => names.get(id))),
+    excerpt: excerptOf(commentPlainText(body, (id) => names.get(id))) || null,
     meta: taskMeta(task, projectSnap.data() ?? null),
   });
   if (events.length === 0) return 0;
@@ -206,7 +206,7 @@ export async function notifyAddedMentions(
       actorId: authorId,
       task,
       memberIds: strings(projectSnap.get('memberIds')),
-      excerpt: excerptOf(commentPlainText(body, (id) => names.get(id))),
+      excerpt: excerptOf(commentPlainText(body, (id) => names.get(id))) || null,
       meta: taskMeta(task, projectSnap.data() ?? null),
     },
   );

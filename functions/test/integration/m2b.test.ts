@@ -440,6 +440,41 @@ describe('attachments', () => {
       'cover cleared',
     );
     await waitFor(async () => !(await bucket.file(path).exists())[0], 'file deleted');
+    const cleared = await waitFor(async () => {
+      const snap = await db.collection(`projects/${P}/tasks/${T}/audit`).get();
+      return (
+        snap.docs
+          .map((d) => d.data())
+          .find((e) => e.field === 'coverAttachmentId' && e.old === 'att1' && e.new === null) ??
+        null
+      );
+    }, 'cover cleared History');
+    expect(cleared.meta).toMatchObject({ oldName: 'photo.jpg', newName: null });
+  });
+
+  it('a comment with only attachments notifies without an excerpt', async () => {
+    const T2 = 'm2bfiles';
+    await db.doc(`projects/${P}/tasks/${T2}`).set(newTask({ title: 'Fix tap' }));
+    await db.doc(`projects/${P}/tasks/${T2}/comments/f1`).set({
+      authorId: bob.pid,
+      body: '',
+      parentCommentId: null,
+      mentionIds: [],
+      reactions: {},
+      attachmentIds: ['x1'],
+      createdAt: FieldValue.serverTimestamp(),
+      editedAt: null,
+      deletedAt: null,
+      updatedAt: FieldValue.serverTimestamp(),
+      lastModifiedBy: bob.pid,
+    });
+    const row = await waitRow(
+      alice.pid,
+      (r) => r.type === 'commented' && r.taskId === T2,
+      'files-only comment row',
+    );
+    expect(row.excerpt).toBeNull();
+    expect(row.commentId).toBe('f1');
   });
 });
 
