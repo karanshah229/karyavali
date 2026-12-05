@@ -1,6 +1,6 @@
-# Karyavali UX spec — validated IA, flows and M0/M1 screens
+# Karyavali UX spec — validated IA, flows and M0/M1/M2 screens
 
-Status: **v1.0, validated 2026-11-29** by the UX validator. Replaces `design/ia-proposal.md` as the design source of truth. Visual tokens live in [design-tokens.md](design-tokens.md).
+Status: **v1.0, validated 2026-11-29** by the UX validator. **M2 screen specs (section 12) added 2026-12-05**, awaiting the validator review in m2-plan phase 0. Replaces `design/ia-proposal.md` as the design source of truth. Visual tokens live in [design-tokens.md](design-tokens.md).
 
 Words in this file follow `product/glossary.md`. Where this spec conflicts with `features/decisions-log.md`, the decision log wins; my objections are listed in [Decisions I challenge](#20-decisions-i-challenge) and are not applied here unless stated.
 
@@ -19,7 +19,7 @@ Bar: an app Apple could ship as a default iPhone app (Reminders, Notes, Calendar
 9. Shared components and states
 10. M0 screen specs
 11. M1 screen specs
-12. M2 screens needed by the flows (outline)
+12. M2 screen specs
 13. Where M2–M4 features will live
 14. Interaction details
 15. Platform differences (iOS and Android)
@@ -150,6 +150,12 @@ flowchart TD
   TD -. M2 sheet .-> PP[People picker]
   TD -. M2 sheet .-> SH[Share on WhatsApp]
   TD -. M2 sheet .-> RL[Add relation]
+  TD -. M2 .-> AV[Attachment viewer]
+  TD -. M2 alert .-> CB[Complete while blocked]
+  PS -. M2 facepile .-> MEM
+  MEM -. M2 .-> MH[Member history]
+  IN -. M2 .-> P8S[Number changed]
+  SET -. M2 .-> P8S
 ```
 
 Solid lines are M0/M1. Dotted lines arrive in M2 or later.
@@ -160,7 +166,8 @@ Solid lines are M0/M1. Dotted lines arrive in M2 or later.
 |---|---|---|
 | M0 | My Tasks · Projects · Search | All three show empty states; the shell exists so M1 slots in. |
 | M1 | My Tasks · Projects · Search | Full function. |
-| M2 | My Tasks · Projects · Inbox · Search | Inbox inserted third. Search stays trailing (iOS 26 places the search tab apart at the trailing edge), so My Tasks and Projects keep their positions. |
+| M2a | My Tasks · Projects · Search | Shared work ships without push, so no Inbox yet (an empty Inbox for a release breaks verdict change 1). |
+| M2b | My Tasks · Projects · Inbox · Search | Inbox inserted third, with an unread badge (12.2). Search stays trailing (iOS 26 places the search tab apart at the trailing edge), so My Tasks and Projects keep their positions. |
 | M3, M4 | Same as M2 | New features live inside existing screens. No fifth tab. |
 
 ---
@@ -205,14 +212,16 @@ ID prefixes: O onboarding, S shell, P profile, T tasks, J projects, X search, I 
 | T9 | Description editor | Edit description with formatting | T3 description tap | In place (keyboard toolbar) | M1 |
 | X1 | Search | Find projects and tasks on this phone | Tab | Tab root | M0 empty, M1 full |
 | I1 | Inbox | What changed for me | Tab; push notification | Tab root | M2 |
-| T10 | People picker | Choose assignees, mention targets, members | Assignees row; Members; @ in composer | Sheet (large) | M2 |
+| T10 | People picker | Choose assignees and members (mentions use an inline list, 12.4.7) | Assignees row; quick add chip; Members "Add" | Sheet (large) | M2 |
 | T11 | Share on WhatsApp | Pick recipients, preview, send | Task detail Share button | Sheet (medium) | M2 |
-| T12 | Add relation | Blocked by, blocks, relates to | Task detail "Add details" | Sheet (large, search) | M2 |
+| T12 | Add relation | Blocked by, blocks, relates to | Task detail "Add details"; Relations "+ Add relation" | Sheet (large, search) | M2 |
 | T13 | Complete while blocked | Warn and override | Completing a blocked task | Alert (iOS) / dialog (Android) | M2 |
-| J12 | Members | Roles, remove, leave, transfer ownership | Facepile; J5 | Push | M2 |
+| J12 | Members | Roles, remove, leave, transfer ownership | Facepile; J3 ⋯; J5 | Push | M2 |
 | P7 | Notifications | Push toggles, reminder lead time | P1 | Push | M2 |
 | P8 | Number changed | Choose what happens to old-number tasks | Contacts refresh detects change; Inbox item | Sheet (medium, not swipe-dismissable) | M2 |
-| — | Saved filters | Save and reuse filters | J4 "Save filter"; My Tasks filter menu | Inline in menus | M2 |
+| T14 | Attachment viewer | Full-screen photo viewer; files open in the system preview | Attachment tile; comment thumbnail; cover | Full-screen modal | M2 |
+| J13 | Member history | Membership events of one project | J12 "Show all" | Push | M2 |
+| — | Saved filters | Save and reuse filters | J4 "Save filter…"; My Tasks "Save current view…" | Chips in J3; items in the My Tasks menu; name dialog (12.14) | M2 |
 | — | M3/M4 screens | Linked task picker, Table, Calendar, Swimlanes, Time spent, Repeat, Groups, Fields, Rules, Import/Export, Templates | See section 13 | — | M3, M4 |
 
 ---
@@ -274,10 +283,10 @@ Variants:
 2. **T10 People picker** opens. If contacts access was never asked, a priming card sits at the top of the list: "See your contacts here" / "Karyavali checks their numbers to show who's here. Names stay on this phone." / "Allow contacts". Project members and "Add by phone number" are listed below it, so the picker works either way.
 3. Type "Raj". Results: "Plumber Rajesh" with a dashed avatar ring and the subtitle "Not on Karyavali yet". If the contact has two numbers, two rows: "Plumber Rajesh (Mobile)", "Plumber Rajesh (Work)".
 4. Tap the row. A check appears and a chip "Rajesh" joins the selected strip at the top.
-5. The first time you assign someone who is not a member of this project, a footnote appears above the Done button: "Rajesh will be added to Home setup as a Member and will see its tasks." (decision #5; see challenge C1).
+5. Rajesh is not a member, so he gets task-only access: he will see only this task (decision #5 revised, owner ruling C1). If you are the Owner, a switch "Also add to project" appears above the Done button, off by default (12.5).
 6. Tap "Done". The Assignees row shows Rajesh with the dashed ring.
 7. An inline banner appears under the Assignees row: "Rajesh isn't on Karyavali yet. Send them the task on WhatsApp so they know." Buttons: "Send on WhatsApp" and "Not now". "Send on WhatsApp" runs F5 with only Rajesh ticked; the message includes the install link. "Not now" hides the banner for this person on this task.
-8. History records "You assigned Rajesh" and "Rajesh was added to the project (joins when they sign up)".
+8. History records "You assigned Rajesh". If "Also add to project" was on, it also records "You added Rajesh to the project (joins when they sign up)".
 9. When Rajesh signs up, the dashed ring becomes a normal avatar everywhere. The creator gets an Inbox item: "Rajesh joined Karyavali and can now see Buy router."
 
 Variants:
@@ -317,7 +326,7 @@ Variants:
 3. Tap the composer ("Add a comment"). Keyboard rises; the composer rides on it.
 4. Type "@am". A suggestion list appears above the composer: project members first, then contacts (decision #10). Each row: avatar, name, and "Not on Karyavali yet" where true.
 5. Tap "Amit". The text becomes a token "@Amit" (primary colour, deleted as one unit by backspace).
-6. If Amit is not a project member: before sending, an inline line above the composer: "Amit isn't in this project. Add them so they can see this?" with "Add and send" and "Send without adding". (Assumption A12.)
+6. If Amit can't see this task: before sending, an inline line above the composer. For the Owner: "Amit can't see this task." with "Add to project and send" and "Send anyway". For others: "Amit can't see this task, so they won't be notified." with "Send anyway" and "Edit". (12.4.7, assumption A24.)
 7. Tap send (arrow button, enabled when text is not empty). The comment appears at once with a small clock "Sending"; it turns to a timestamp on sync. Amit gets a push "Karan mentioned you" and an Inbox item.
 8. Long-press the comment: Reply, React, Copy, Edit, Delete (own comments only).
 9. Tap "History". A chronological list, newest first: avatar, sentence, relative time. E.g. "You changed Priority from Medium to High · 2h". Comment adds, edits and deletes appear here too (edit shows "edited a comment", not the text diff, to keep it short; tapping the entry shows old and new text).
@@ -963,20 +972,705 @@ Exact ID match ("home-12") jumps that task to the top as "Go to HOME-12". Matchi
 
 ---
 
-## 12. M2 screens needed by the flows (outline)
+## 12. M2 screen specs
 
-Full specs come with M2. These outlines fix the structure so M1 leaves room for them.
+Same format as sections 10 and 11: regions top to bottom, then states, interactions, platform notes, strings, accessibility and testIDs. Each screen is tagged **M2a** (shared work) or **M2b** (reach), following `engineering/m2-plan.md`. Strings in quotes are final; they are also collected in 16.2 and 16.3.
 
-| Screen | Structure |
+testIDs follow `apps/mobile/src/constants/test-ids.ts`: `<screen>.<element>`, kebab-case. Rows take an id that is turned into kebab-case (`inbox.row-<groupKey>`). New names never reuse an M1 name for a different element. Tabs are native and have no testID: e2e taps "Inbox" by its label, like the M1 tabs.
+
+### 12.1 Who can do what (roles and task-only access)  M2a
+
+Three project roles (glossary) plus **task-only access**: a person assigned to a task who is not a project member (decision #5 revised). Being assigned gives the "Assignee" rights on that task whatever the person's role, so a Viewer assigned to a task can work on that task.
+
+| Action | Owner | Member | Viewer | Assignee only (not a member) |
+|---|---|---|---|---|
+| See the project and all its tasks | Yes | Yes | Yes | No. Only the tasks assigned to them |
+| Change status; mark own part done | Yes | Yes | Only on tasks assigned to them | Yes |
+| Edit title, notes, dates, priority, tags | Yes | Yes | No | No |
+| Tick checklist items | Yes | Yes | Only on tasks assigned to them | Yes (tick only, no add or delete) |
+| Add or remove assignees, change completion mode | Yes | Yes | No | No. "Unassign me" only |
+| Comment, reply, react, attach files in a comment | Yes | Yes | Only on tasks assigned to them | Yes |
+| Add attachments from "Add details", set the cover | Yes | Yes | No | No |
+| Add or remove relations | Yes | Yes | No | No |
+| Share on WhatsApp | Yes | Yes | Yes | Yes |
+| Create, archive, delete tasks | Yes | Yes | No | No |
+| Restore deleted tasks; project settings; tags; statuses | Yes | No | No | No |
+| Add people, change roles, remove people | Yes | No | No | No |
+| Transfer ownership | Yes | No | No | No |
+| Leave the project | After transferring ownership | Yes | Yes | Not a member. "Unassign me" per task |
+
+UI rules:
+- A control the person can't use is **hidden**, not disabled, except where hiding would make the screen change shape (property rows): those become read-only (no chevron, no "Add", value only).
+- One plain footnote explains a missing ability where people will look for it: J3 Viewer "You can view this project.", T3 Viewer composer "You can view this task.", T3 task-only header note (12.4.9).
+- The Personal project (`personal_<pid>`) never has other members: Members is absent from its menus and settings. Its tasks can still be assigned to people, who get task-only access (assumption A21).
+
+### 12.2 S1 changes: the Inbox tab  M2b
+
+| Item | Spec |
 |---|---|
-| I1 Inbox | Large title "Inbox", trailing menu "Mark all as read", filter segmented "All · Mentions". Day-grouped rows: unread dot (plus bold text, not colour alone), actor avatar, sentence ("**Karan** assigned you **Buy router**"), project + relative time. Several events on one task collapse: "**Amit** and 2 others commented on **Buy router**". Swipe leading: "Read"/"Unread". Empty: "You're all caught up" / "Assignments, mentions and comments on your tasks show up here." |
-| T10 People picker | Large sheet. Title "People" (glossary). Search field. Selected chips strip. Sections: "You", "In this project", "On Karyavali", "Not on Karyavali yet", then "Add by phone number" row. Contacts priming card when not asked. Index scrubber on iOS. "Done" applies. |
-| T11 Share on WhatsApp | See F5. |
-| T12 Add relation | Large sheet. Segmented "Blocked by · Blocks · Relates to". Search field over tasks you can see (all projects). Rows with status icon. Tap adds and closes. |
-| T13 Complete while blocked | See F3. |
-| J12 Members | List: person rows with role trailing ("Owner", "Member", "Viewer", "Pending" for not on Karyavali yet). Tap → role menu, "Remove from project". Own row: "Leave project". Owner: "Transfer ownership…". "Add people" → T10. |
-| P7 Notifications | Toggles: "Assigned to me", "Mentions", "Comments on my tasks", "Status changes on my tasks", "Due date reminders" (+ "Remind me" lead time: "At due time", "1 hour before", "1 day before"), "Daily summary" (M3) with time. |
-| P8 Number changed | See F9. |
+| Tabs | "My Tasks" · "Projects" · "Inbox" · "Search". Inbox is inserted third (section 5). |
+| Icon | iOS SF Symbol `tray` / `tray.fill` when selected. Android Material Symbol `inbox` (outlined / filled). |
+| Badge | Number of unread Inbox rows (12.3 grouping), "99+" above 99. No badge at 0. iOS native tab badge; Android Material 3 navigation bar badge. |
+| App icon badge | iOS: same count, sent in each push payload and set locally when the Inbox is read. Android: the launcher shows the system notification dot; no count is set by the app. |
+| Before M2b ships | M2a has no Inbox tab (the M1 three tabs stay). The tab appears with push in M2b, so it is never empty for a whole release (verdict change 1). |
+| Floating "+" | Hidden on Inbox (nothing to create there). |
+
+Accessibility: tab label "Inbox, 3 unread" (iOS adds the badge value to the label natively; on Android set `tabBarAccessibilityLabel`).
+
+### 12.3 I1 Inbox  M2b
+
+Purpose: what changed for me, newest first. It records everything sent as a push, plus quieter events that are never pushed. Push toggles (P7) change push only; the Inbox always records.
+
+Entry points: Inbox tab; tapping a push (opens the Inbox tab with the target pushed on top, F6); the dormant welcome card (12.13).
+
+| Region | Control | Label / content | Behaviour |
+|---|---|---|---|
+| Header | Large title | "Inbox" | — |
+| Header | Subtitle line | Empty, or the offline line | 9.7 |
+| Header trailing | ⋯ menu | Label "More" | "Mark all as read". Hidden when nothing is unread |
+| Header trailing | Avatar | "Profile and settings" | → P1 |
+| Filter | Segmented control | "All" · "Mentions" | Mentions = mentions of you and replies to your comments. Remembered per device |
+| Card (conditional) | Notifications-off row | "Notifications are off. You'll only see updates here." · "Turn on" · close "×" | Shown when the system permission is off or was never asked. "Turn on" runs the priming flow (F6). "×" hides it for 30 days |
+| List | Day sections | "Today", "Yesterday", then "Mon 1 Dec" (year when not this year) | Sticky uppercase headers as in T1 |
+| List | Rows | See row anatomy | Paginated, 50 at a time, the next page loads on scroll |
+| List end | Footnote | "That's everything." | Only after the last page |
+
+**Row anatomy**
+
+| Region | Content |
+|---|---|
+| Leading gutter (16 pt) | Unread dot, 8 pt, `--primary`. Absent when read |
+| Avatar | Actor, 40 pt. Grouped rows with 2+ actors: two 28 pt avatars overlapped. System events (reminder, number change): a 40 pt tinted icon tile (bell, phone) |
+| Sentence | 16.3 Inbox sentences, `subhead` 15/20. Names and task titles are bold. Unread rows: the whole sentence in `--foreground` semibold. Read rows: regular weight, non-bold words in `--muted-foreground` |
+| Excerpt (comments, mentions, replies) | The comment's first 2 lines in quotes, `footnote`, muted. Mentions show as "@Name" |
+| Meta line | Project colour dot + project name · relative time ("2m", "3h", "Yesterday", "Mon", "3 Dec") |
+
+**Grouping.** Unread items about the same task on the same day merge into one row:
+- Same type: "**Amit** and 2 others commented on **Buy router**". Excerpt = the latest comment.
+- Mixed types: "**3 updates** on **Buy router**". Excerpt = the latest item's sentence ("Amit moved it to Done").
+- Mentions and assignments never merge with other types (they stay individually visible).
+- Once read, a group stays as it was; new items start a new group.
+
+**Interactions**
+
+| Gesture | Result |
+|---|---|
+| Tap row | Marks the row read and pushes the target inside the Inbox stack: task items → T3 (comment items open the Comments segment, scroll to that comment and highlight it with `--primary` 8% for 1 s); "added to project" → J3; number change → P8; removed from project → T3/J3 unavailable state (9.6) |
+| Leading swipe | "Read" / "Unread" (toggles) |
+| Long-press | Menu: "Mark as read" / "Mark as unread", "Open project" (only if you are a member) |
+| Pull to refresh | Not used (data is live) |
+| Tap Inbox tab while on it | Scroll to top, then pop to root |
+
+There is no delete. Rows stay; old ones page in on scroll (retention is forever, decisions-log open 4).
+
+| State | Shows |
+|---|---|
+| Loading first time | 5 skeleton rows; after 10 s "Still loading…" |
+| Empty (All) | Empty state, tray icon: "You're all caught up" / "Assignments, mentions and comments on your tasks show up here." No button |
+| Empty (Mentions) | "No mentions yet" / "When someone @mentions you or replies to you, it shows up here." |
+| Offline | List from cache; subtitle offline line; "Mark as read" works and syncs later |
+| Target gone | Task deleted → 9.6 deleted state. Access lost → "This task isn't available" / "It was removed or you no longer have access." / "Go to Inbox" |
+
+Platform: iOS rows inset grouped off (plain list, like Mail); Android full-bleed with ripple. Swipe actions: iOS native swipe; Android the same component with a tinted background and icon.
+
+Accessibility: each row is one element. Label: "Unread. Karan assigned you Buy router. Home setup. 2 minutes ago." Actions: "Mark as read" / "Mark as unread", "Open project". Day headers are headings. Filter is a segmented control with selected state. When new items arrive while the Inbox is on screen, nothing is announced (the badge is enough); the list does not jump: a pill "New updates" appears at the top if the user has scrolled, tap scrolls up.
+
+testIDs: `inbox.screen`, `inbox.more`, `inbox.mark-all-read`, `inbox.filter-{all|mentions}`, `inbox.notifications-off`, `inbox.notifications-turn-on`, `inbox.notifications-dismiss`, `inbox.section-{dayKey}`, `inbox.row-{groupKey}`, `inbox.row-unread-{groupKey}` (the dot), `inbox.new-updates`, `inbox.skeleton`, `inbox.empty-title`, `inbox.end`.
+
+### 12.4 T3 Task detail: M2 changes
+
+The M1 layout (section 11) stays. M2 adds or changes these regions, in screen order:
+
+| Region | M2 change | Part |
+|---|---|---|
+| Cover | Hero image above the breadcrumb when a cover is set (12.4.5) | M2b |
+| Nav bar trailing | "Share" button before ⋯ (→ T11). ⋯ adds "Unassign me" for assignees | M2a / M2b |
+| Header note | Task-only access note under the breadcrumb (12.4.9) | M2a |
+| Title row | Completion circle becomes a progress ring in "Everyone completes" (12.4.2) | M2a |
+| Status row | Blocked badge after the status pill (12.4.4) | M2a |
+| Properties | "Assignees" row, always shown, after Tags (12.4.2) | M2a |
+| Banner | Not-on-Karyavali invite banner under the Properties group (12.4.3) | M2a |
+| Relations | Section with three groups (12.4.4) | M2a |
+| Attachments | Grid section (12.4.5) | M2b |
+| Add details | Menu adds "Relation" and "Attachment" | M2a / M2b |
+| Activity | Segmented "Comments · History" (12.4.6) | M2a |
+| Composer | Pinned at the bottom while Comments is selected (12.4.7) | M2a |
+
+#### 12.4.1 Order of sections
+
+Breadcrumb → header note → title → status → properties (Due date, Priority, Tags, Assignees, Start date) → invite banner → description → Subtasks → Checklist → Relations → Attachments → Add details → activity → footer. Relations come before Attachments because a Blocked badge points at them.
+
+#### 12.4.2 Assignees and completion mode  M2a
+
+Two modes only (decisions-log 2026-12-05): **"Anyone completes"** (default; the project default from J5 applies to new tasks) and **"Everyone completes"**.
+
+**Assignees row**
+
+| Assignees | Row shows | Second line (button, 44 pt) |
+|---|---|---|
+| 0 | Person icon · "Assignees" · "Add" (muted) | — |
+| 1 | Avatar + name ("Amit", or "You") | — |
+| 2+ | Facepile (max 3 + "+n") + names, truncated: "Amit, Rajesh +2" | "Anyone completes" or "Everyone completes · 1 of 3 done" + chevron-down |
+
+- Tap the row → T10 in assign mode.
+- Tap the second line → mode menu (Owner and Members only; others see plain text):
+  - "Anyone completes" / "The first person to mark it done completes it."
+  - "Everyone completes" / "Done when every assignee has marked their part."
+- Dormant assignees show the dashed ring (9.4); an offline-pending one shows the clock badge (F2).
+- The mode menu is shown only with 2+ assignees. With 0–1 assignees the mode is kept but has no visible effect.
+
+**Per-person list (Everyone completes only).** Under the Assignees row, one indented line per assignee (max 5, then "Show all {n}"):
+
+| Region | Content |
+|---|---|
+| Leading | Avatar 24 pt |
+| Name | "You" or the L2 name |
+| Trailing | Done: check icon + "Done". Not done: empty circle icon + "Not done". On your own line: text button "Mark done", or "Mark not done" once your part is done |
+
+**Completion circle and ring**
+
+| Mode | Who taps | Visual | Result |
+|---|---|---|---|
+| Anyone completes | Anyone who can change status | Circle (M1) | Completes for everyone: moves to the project's first Done status; `doneBy` records the person. History "**Amit** completed this" |
+| Everyone completes | An assignee, part not done | Ring split into one arc per assignee, done arcs filled `--primary`; your own arc is drawn last (clockwise) | Marks your part done: arc fills (180 ms), success haptic. The task stays in its status. History "**Amit** marked their part done (1 of 3)" |
+| Everyone completes | An assignee, part done | Ring with your arc filled | Marks your part not done. History "**Amit** marked their part not done (0 of 3)" |
+| Everyone completes | Last assignee marks their part | Ring closes into the filled check | Task moves to the first Done status. History "**Amit** marked their part done (3 of 3)" then "**Amit** completed this" |
+| Everyone completes | Someone who is not an assignee, or anyone moving the status to a Done status (pill, drag, Move to…) | — | Alert: "Complete for everyone?" / "Rajesh hasn't marked their part done." (2+: "2 people haven't marked their part done.") / "Complete for everyone" · "Cancel". History "**Karan** completed this for everyone (1 of 3 had marked their part)" |
+| Either | Reopening a done task (circle, swipe, status) | — | Moves to the first In progress status if any part is still marked done, else the first Not started status (M1 rule). `doneBy` is kept in Everyone mode so parts already done stay done |
+
+Edge cases (assumption A23):
+- An assignee is removed in Everyone mode and every remaining person is done: the task completes, credited to the person who removed the assignee.
+- A person is added to a done Everyone task: it stays done.
+- Switching Anyone → Everyone on an open task keeps `doneBy` (usually empty). Switching Everyone → Anyone when at least one part is done: the menu item shows the consequence as its subtitle, "Completes the task now", and choosing it completes the task.
+
+Rows and cards: in Everyone mode with 2+ assignees, the meta row adds a ring icon + "1/3" (screen reader "1 of 3 done").
+
+My Tasks: an open Everyone task where your part is done moves out of your date sections into a collapsed section "Waiting on others · {n}" above Completed (12.15).
+
+#### 12.4.3 Not-on-Karyavali invite banner  M2a
+
+Shown under the Properties group when at least one assignee is dormant **and** the viewer has a usable phone number for them (in device contacts or P4 manual contacts). Others see masked numbers (L2), so they could not send anything.
+
+| Region | Content |
+|---|---|
+| Container | `--muted` surface, radius 12, 12 pt padding, info icon. Not an error colour |
+| Text | One person: "Rajesh isn't on Karyavali yet. Send them the task on WhatsApp so they know." Two: "Rajesh and Priya aren't on Karyavali yet. Send them the task on WhatsApp so they know." Three or more: "3 people aren't on Karyavali yet. Send them the task on WhatsApp so they know." |
+| Buttons | "Send on WhatsApp" (tonal) · "Not now" (text) |
+
+- "Send on WhatsApp" → T11 with only those dormant people ticked. Their message ends with the install line (12.6).
+- "Not now" hides the banner for those people on this task, on this device.
+- The banner hides by itself when the people join or are unassigned.
+- WhatsApp not installed: the button reads "Send invite" and opens the system share sheet with the task invite text (12.13).
+
+testIDs: `task.invite-banner`, `task.invite-send`, `task.invite-not-now`.
+
+#### 12.4.4 Blocked badge and Relations  M2a
+
+**Blocked badge.** Octagon-alert icon + "Blocked", `--blocked` text on `--blocked-tint`, radius 6. Shown on cards, rows and in the T3 status row when `openBlockerCount > 0` and the task is not in a Done status. In T3, tapping the badge scrolls to Relations and highlights the "Blocked by" rows for 1 s. Screen reader: "Blocked by 1 open task. Button." (T3) / part of the card label (9.1).
+
+**Relations section** (shown once any relation exists):
+
+| Region | Content | Behaviour |
+|---|---|---|
+| Header | "RELATIONS" | Heading |
+| Groups | "Blocked by", "Blocks", "Relates to" (sub-headers, `footnote` muted). Empty groups are omitted | — |
+| Row | Status-type icon · title (1 line) · ID · project chip when in another project | Tap → push that task. Done tasks: muted with a check, sorted last |
+| Hidden row | Lock icon · "A task you can't see" · "In another project" | Not tappable. Still counts towards Blocked |
+| Footer | "+ Add relation" | → T12. Owner and Members only |
+
+Remove: trailing swipe "Remove", or long-press → "Open", "Remove relation". No alert (it is quick to add back and History records it). Both tasks' History record the removal.
+
+testIDs: `task.blocked-badge`, `task.relations-header`, `task.relation-{relationId}`, `task.relation-remove-{relationId}`, `task.relation-hidden-{relationId}`, `task.add-relation`.
+
+#### 12.4.5 Attachments and cover  M2b
+
+Limits (decisions-log 2026-12-05): 10 MB per file, images compressed on the phone (long edge 2048 px, JPEG quality 0.8, HEIC converted), **location and other metadata removed from photos before upload**, no video.
+
+**Attachments section** (shown once any attachment exists, or after "Add details" → "Attachment"):
+
+| Region | Content | Behaviour |
+|---|---|---|
+| Header | "ATTACHMENTS · {n}" | Heading |
+| Grid | 3 columns of square tiles, 8 pt gaps, radius 10 | First 6 tiles, then "Show all ({n})" expands in place |
+| Image tile | Thumbnail, cropped to fill. Cover image: small "Cover" label bottom-left | Tap → T14 viewer |
+| File tile | File-type icon, name (2 lines, middle-truncated), size ("2.4 MB") on `--muted` | Tap → system preview (12.9) |
+| Add tile | Dashed outline, plus icon, "Add" | Menu: "Take photo", "Choose photos", "Choose file". Owner and Members only |
+
+Long-press a tile: "Open", "Share…", "Set as cover" / "Remove cover" (images; Owner and Members), "Delete" (uploader or Owner; red). Delete alert: "Delete {name}?" / "It will be removed for everyone." / "Delete" · "Cancel".
+
+Upload states on a tile:
+
+| State | Tile |
+|---|---|
+| Uploading | Thumbnail at 60% opacity with a progress ring; tap → "Cancel upload" |
+| Waiting (offline) | Clock badge, "Waiting to upload" under the grid; uploads on reconnect |
+| Failed | Alert icon; tap → "Try again" · "Remove" |
+| Too big | Not added. Inline line under the grid: "{name} is over 10 MB." |
+| Video picked | Not added: "Videos can't be attached." |
+
+The system photo picker is used (no library permission); camera permission is asked only on "Take photo". "Choose photos" allows up to 10 at once; "Choose file" opens the document picker (any type except video).
+
+**Cover.** Set from a tile or the viewer menu (images only; Owner and Members). Not set automatically.
+- Card: 96 pt image at the top (9.1), hidden at accessibility text sizes.
+- T3: hero image 180 pt high, full width above the breadcrumb, scrolls away with content. Tap → T14. At accessibility text sizes 120 pt.
+- Deleting the cover image clears the cover. History "**Karan** set photo.jpg as the cover" / "removed the cover".
+
+Attachments in comments: the composer paperclip (12.4.7) adds files to the comment **and** to this grid (one storage object). Task-only assignees and assigned Viewers can attach this way only.
+
+testIDs: `task.attachments-header`, `task.attachment-{attachmentId}`, `task.attachments-show-all`, `task.attachment-add`, `task.attachment-add-camera`, `task.attachment-add-photos`, `task.attachment-add-file`, `task.attachment-menu`, `task.attachment-set-cover`, `task.attachment-delete`, `task.attachment-delete-confirm`, `task.attachment-error`, `task.cover`.
+
+#### 12.4.6 Activity: "Comments · History"  M2a
+
+| Region | Content | Behaviour |
+|---|---|---|
+| Segmented control | "Comments" · "History" | Default: Comments when the task has comments or more than one person involved (assignees other than you, or a shared project); otherwise History. Opening from a comment push or Inbox item selects Comments |
+| Comments list | Oldest first (a conversation), newest just above the composer | Latest 20 top-level comments, then "Show earlier comments ({n})" at the top of the list |
+| History list | M1 list, newest first; latest 20, then "Show all history ({n})" → T8 | Comment, people, relation and attachment events appear here too (16.3) |
+
+Opening the task does not scroll to the newest comment; details come first. Comment and mention links do scroll to the comment.
+
+| State (Comments) | Shows |
+|---|---|
+| No comments | Muted line "No comments yet." above the composer |
+| Loading (not cached) | 2 skeleton comment rows |
+| Offline | Cached comments; new ones queue (12.4.7) |
+| Viewer (not assigned) | Comments readable; composer replaced by "You can view this task." |
+
+#### 12.4.7 Comment composer and @mentions  M2a
+
+| Region | Control | Label | Behaviour |
+|---|---|---|---|
+| Context bar (conditional) | Text + close | "Replying to Amit" / "Editing comment" + "×" | Above the field. "×" cancels reply or edit (an edit restores the original text) |
+| Attachment strip (conditional) | Thumbnails 56 pt with "×" | — | Up to 4 per comment |
+| Leading | Paperclip button | Label "Attach" | Menu: "Take photo", "Choose photos", "Choose file" |
+| Field | Multiline | Placeholder "Add a comment" | Grows to 5 lines, then scrolls. Max 4,000 characters; counter "{n} left" after 3,800. Links are detected on send |
+| Trailing | Send button (circle, arrow up) | Label "Send" (edit mode: check icon, label "Save") | Enabled when text is not empty or an attachment is added |
+
+- The composer rides on the keyboard (14.4). Draft text is kept per task on the device until sent.
+- Send: the comment appears at once with a clock and "Sending"; it turns into the relative time when saved. Light haptic. The list scrolls to it.
+- Offline: "Waiting to send" with a clock; sends on reconnect. Attachments upload after the text is saved; their tiles show "Waiting to upload".
+- Rejected (access lost): the text returns to the composer with "Couldn't send. You no longer have access to this project." (F4).
+
+**@mentions**
+
+1. Typing "@" at the start of a word opens a suggestion list above the composer (max 5 rows visible, scrolls). Order: people who can see this task (assignees, then members), then contacts on Karyavali, then "Not on Karyavali yet" contacts (decision #10). Each row: avatar, name, subtitle ("Member", "Assignee", "Not on Karyavali yet").
+2. Letters after "@" filter by name. Space with no match closes the list and leaves plain text.
+3. Choosing a row inserts a token "@Amit" (`--primary`, medium weight). Backspace deletes the whole token. Max 10 mentions per comment.
+4. On send, if a mentioned person can't see the task, a line appears above the composer instead of sending (replaces A12, see A24):
+   - You are the Owner and they could join: "Amit can't see this task." · "Add to project and send" · "Send anyway".
+   - Otherwise: "Amit can't see this task, so they won't be notified." · "Send anyway" · "Edit".
+5. A mention of a dormant person is allowed. They see it in their Inbox when they join; no push is sent.
+6. Tokens show each viewer's own L2 name for the person (stored as a person id, see 18).
+
+testIDs: `composer.field`, `composer.send`, `composer.attach`, `composer.attach-camera`, `composer.attach-photos`, `composer.attach-file`, `composer.attachment-{index}`, `composer.attachment-remove-{index}`, `composer.context-bar`, `composer.context-cancel`, `composer.counter`, `composer.error`, `composer.mention-list`, `composer.mention-{personId}`, `composer.mention-warning`, `composer.mention-add-send`, `composer.mention-send-anyway`, `composer.mention-edit`, `composer.viewer-note`.
+
+#### 12.4.8 Comments, threads, reactions, edit and delete  M2a
+
+**Comment row**
+
+| Region | Content |
+|---|---|
+| Avatar | 32 pt (replies: 24 pt) |
+| Header line | Name (`subhead` semibold, "You" for yours) · relative time (`footnote` muted; absolute on long-press of the time) · "Edited" (muted) when edited |
+| Body | `body` 17/22. Mention tokens; links underlined and tappable; long words wrap |
+| Attachments | Up to 4 thumbnails, 72 pt, in one row; tap → T14 |
+| Reactions | Chips "👍 2". Your reaction: chip with a 1.5 pt `--primary` border and semibold count (not colour alone) |
+| Footer | Text button "Reply" (top-level comments only, see threads) |
+
+**Threads: one level deep** (assumption A25). A reply belongs to a top-level comment. Replying to a reply adds to the same thread and pre-fills the composer with an @mention of the person you replied to. Replies are indented 40 pt under their comment, oldest first. Threads with more than 3 replies show "Show {n} earlier replies" then the latest 2. There is no separate thread screen.
+
+**Reactions.** A fixed set of six (A26): 👍 Thumbs up, ❤️ Heart, 😂 Laughing, 🎉 Party, 😮 Surprised, 🙏 Thank you. Add one from the long-press menu's reaction bar; tap a chip to add or remove yours; long-press a chip opens a small sheet "Reactions" listing who reacted, grouped by emoji. Reactions are not in History and send no notification (data model: reactions are not audited).
+
+**Long-press menu on a comment.** iOS: native context menu with the reaction bar above the preview (Messages style). Android: modal bottom sheet with the reaction row on top, then the list. Items: "Reply", "Copy text", "Edit" (own), "Delete" (own, red, last).
+
+**Edit.** Own comments, no time limit. The composer switches to edit mode ("Editing comment" bar, text loaded, Save button). Saving shows "Edited" on the comment. Newly added mentions are notified; existing ones are not notified again. History: "**Amit** edited a comment" (tap shows before and after).
+
+**Delete.** Own comments only (assumption A27). Alert: "Delete this comment?" / "It will be removed for everyone. History keeps a record that it was deleted." / "Delete" · "Cancel". A comment with replies leaves a placeholder "This comment was deleted." so the thread still reads; without replies it disappears.
+
+Accessibility: each comment is one element. Label: "Amit, 2 hours ago. Can you check the router? Edited. Reactions: thumbs up 2, including you. 1 reply." Actions: "Reply", "React" (opens the reaction choices as a menu), "Copy text", "Edit", "Delete". Reaction chip: "Thumbs up, 2 people, including you. Button. Double-tap to remove yours." Mention token reads as "Amit" with no "at sign".
+
+testIDs: `comments.list`, `comments.empty`, `comments.show-earlier`, `comments.row-{commentId}`, `comments.reply-{commentId}`, `comments.show-replies-{commentId}`, `comments.reaction-{commentId}-{emojiKey}`, `comments.menu`, `comments.menu-reply`, `comments.menu-copy`, `comments.menu-edit`, `comments.menu-delete`, `comments.react-{emojiKey}`, `comments.delete-confirm`, `comments.deleted-placeholder-{commentId}`, `comments.reactions-sheet`, `comments.sending-{commentId}`. Emoji keys: `thumbs-up`, `heart`, `laugh`, `party`, `surprised`, `thanks`. Activity: `task.activity-comments`, `task.activity-history`.
+
+#### 12.4.9 Task-only view (assignee who is not a member)  M2a
+
+What they see differs from a Member's T3 as follows. Everything else matches the access table (12.1).
+
+| Region | Task-only assignee |
+|---|---|
+| Breadcrumb | Project icon + name as plain text (not a button; they can't open the project) · ID |
+| Header note | Person icon + "You can see this task because it's assigned to you." (`footnote`, muted, one line) |
+| Status pill | Works; lists the project's statuses |
+| Due date, Priority, Tags | Read-only values |
+| Assignees | Read-only; their own line in Everyone mode has "Mark done" |
+| Subtasks | Header shows the full count ("SUBTASKS · 1 of 3"). Rows only for subtasks also assigned to them; the rest collapse into one muted line "2 subtasks you can't see" |
+| Checklist | Tick and untick only; no "Add item", no delete or reorder |
+| Relations | Rows for tasks they can see; others as "A task you can't see" |
+| Attachments | View, share; no Add tile; attach through the composer |
+| Comments | Full: comment, reply, react, edit and delete their own |
+| History | Full |
+| ⋯ menu | "Pin" / "Unpin", "Copy task ID", "Unassign me" |
+| Share | Available |
+
+"Unassign me" (also offered to Members and Viewers who are assigned): alert "Unassign yourself?" / "You'll stop seeing this task. {creator} will be told." (Members: "You'll stay in the project." replaces the first sentence.) / "Unassign" · "Cancel". Then T3 pops. The creator gets an Inbox item (16.3). This lets anyone back out of an unwanted assignment.
+
+Where task-only tasks appear: My Tasks, Search, Inbox. Never in the Projects tab. In My Tasks "By project" grouping, the section header shows the project name with the same person icon.
+
+testIDs: `task.access-note`, `task.hidden-subtasks`, `task.menu-unassign-me`, `task.unassign-confirm`.
+
+#### 12.4.10 New T3 states
+
+| State | Shows |
+|---|---|
+| Viewer, not assigned | Fields read-only; Share still available; composer replaced with "You can view this task." |
+| Viewer, assigned | Assignee rights on this task (12.1): status, own part, checklist ticks, comments |
+| Access lost while open | Content replaced: "This task isn't available" / "It was removed or you no longer have access." / "Go back" |
+| Opened from a push, not cached | M1 skeleton (title + 4 rows) and 2 comment skeletons |
+| Assignment pending (offline, dormant) | Clock badge on the avatar; Assignees line "Rajesh · Adds when you're online" (F2) |
+
+#### 12.4.11 T3 testIDs added in M2
+
+`task.share`, `task.cover`, `task.access-note`, `task.assignees-row`, `task.assignee-{personId}`, `task.completion-mode`, `task.completion-mode-any`, `task.completion-mode-all`, `task.part-row-{personId}`, `task.part-mark-done`, `task.part-mark-not-done`, `task.complete-everyone-confirm`, `task.complete-everyone-cancel`, `task.progress-ring`, plus the ids in 12.4.3 to 12.4.9. Existing `task.circle` stays the id for both the circle and the ring.
+
+### 12.5 T10 People picker (sheet)  M2a
+
+Purpose: choose people. One component with two modes. @mentions do not use this sheet; they use the inline list in the composer (12.4.7).
+
+| Mode | Entry points | Result |
+|---|---|---|
+| Assign | T3 Assignees row; T2 "Assignee" chip | Sets the task's assignees (adds and removes) |
+| Add to project | J12 "Add"; J12 task-only row → "Add as Member" (skips the sheet) | Adds members with a role |
+
+Container: large sheet (iOS detent large, Android full-height modal bottom sheet). Own navigation stack for P4.
+
+| Region | Control | Label / content | Behaviour |
+|---|---|---|---|
+| Nav | Leading | "Cancel" (iOS) / "×" (Android) | Discards. With changes: "Discard changes?" · "Discard" · "Keep editing" (also on swipe-down) |
+| Nav | Title | "People" | Heading |
+| Nav | Trailing | "Done" (Assign) / "Add" (Add to project, disabled until someone is chosen) | Applies |
+| Search | Field | "Search names or numbers" | Matches name and any part of the number. A full valid number that matches nobody adds a row "Add {number}" → P4 prefilled |
+| Selected strip | Chips: avatar 24 + first name + "×" | — | Horizontal scroll. Tap "×" deselects. Hidden when empty |
+| Priming card | As F2 step 2 / P3 | "See your contacts here" … "Allow contacts" | When contacts access was never asked. Denied and Limited states as P3 |
+| Section "You" | Your row | "You" | Assign mode only |
+| Section "In this project" | Members, then pending members (dashed) | Subtitle: role for Viewers ("Viewer"), "Not on Karyavali yet" for pending | Assign mode only. Personal project: section absent |
+| Section "On Karyavali" | Contacts on Karyavali not in the project | Subtitle: number label when the contact has several numbers | — |
+| Section "Not on Karyavali yet" | Dormant-capable contacts | Subtitle "Not on Karyavali yet" | One row per number |
+| Footer row | "Add by phone number" | Person-plus icon | → P4 inside the sheet; the new person returns selected |
+| Bottom bar (Assign, conditional) | Toggle row | "Also add to project" / subtitle "{name} will see all tasks in {project}." (off: nothing else shown) | Only for the Owner, only when a chosen person is not a member, never in Personal. Off by default (owner ruling C1) |
+| Bottom bar (Add to project) | Segmented | "Member" · "Viewer" | Role for everyone chosen; default Member. One line under it: "Members can add and change tasks. Viewers can only look." |
+
+Rows: 9.4 person row + trailing check circle (multi-select; filled `--primary` with a check when chosen). Contacts with no number: dimmed, "No phone number", not selectable. iOS: A–Z index scrubber when there are more than 30 contacts. Android: sticky letter headers instead.
+
+Limits: up to 10 assignees per task (A22). Choosing an 11th shows "Up to 10 people can be assigned." under the strip.
+
+Behaviour on Done (Assign):
+- Added people are assigned. Not-yet-members get task-only access unless "Also add to project" is on.
+- Removed people are unassigned (History records both).
+- Dormant contacts are created through `ensureDormantPerson`; offline, F2's offline variant applies.
+- First time the user assigns someone else, the notification priming card follows (F6).
+
+| State | Shows |
+|---|---|
+| Loading contacts | Rows from device data at once; "On Karyavali" shows 3 skeleton rows and "Checking who's on Karyavali…" |
+| No results | "No one matches "{q}"" + the "Add {number}" row when the text is a number |
+| Offline | Lists from cache; card "You're offline. Showing people from the last check." Choosing dormant contacts still works (queued) |
+| Matching failed | Row "Couldn't check who's on Karyavali." · "Try again" |
+
+Accessibility: rows have role checkbox with checked state; label "Rajesh, not on Karyavali yet, not selected". The selected strip is announced as "Selected: Amit, Rajesh". Toggle row is a switch with its subtitle as hint. After Done, focus returns to the Assignees row.
+
+testIDs: `people-picker.sheet`, `people-picker.cancel`, `people-picker.done`, `people-picker.search`, `people-picker.selected-{personKey}`, `people-picker.section-{you|project|on-app|not-on-app}`, `people-picker.row-{personKey}`, `people-picker.add-by-number`, `people-picker.add-number-row`, `people-picker.also-add-toggle`, `people-picker.role-{member|viewer}`, `people-picker.limit`, `people-picker.discard-confirm`, `people-picker.priming-card`, `people-picker.allow-contacts`. `personKey` is the personId when known, else the E.164 number (as `people.row-*`).
+
+### 12.6 T11 Share on WhatsApp (sheet)  M2b
+
+Purpose and flow: F5 and `features/whatsapp-share.md`. Entry: T3 nav bar "Share"; T3 invite banner (preselects dormant people).
+
+Container: medium sheet, expands to large.
+
+| Region | Control | Label / content | Behaviour |
+|---|---|---|---|
+| Nav | Leading / title | "Cancel" · "Share on WhatsApp" | — |
+| Preview | Read-only card, `--muted` surface | The message for the first ticked person (WhatsApp bold shown as bold) | Updates when the ticks change. Max height 8 lines, then a "Show full message" expander |
+| Section "SEND TO" | Rows: avatar, name, checkbox | Every assignee except you, ticked by default | People without a usable number: dimmed, "No phone number". Dormant: subtitle "Not on Karyavali yet · Gets the install link" |
+| Row | "Send without choosing a person" | WhatsApp icon | Opens WhatsApp's chat picker with the generic message (no greeting) |
+| Row | "Copy message" | Copy icon | Copies the generic message; inline "Copied" for 2 s |
+| Bottom | Primary button | "Send to {n} people" / "Send to Amit" / disabled "Choose someone" when none ticked | Starts the sequence |
+
+**Message per recipient.** The format in `whatsapp-share.md`, with the last line chosen per person:
+- Member or assignee on Karyavali: "Open in Karyavali: {appLink}" (deep link to the task).
+- Not on Karyavali yet: "Get Karyavali and sign in with this number to see it: {appLink}" (store link; no token, access comes from their number).
+
+**Sequence** (F5 steps 3–5): WhatsApp opens per person. On return: "Next: Rajesh" with "Open WhatsApp" (primary) and "Skip", progress "1 of 2 sent". Done: "Shared with Amit and Rajesh" + success haptic; closes after 1.2 s, **except** when a screen reader is on, where it stays with a "Done" button (17.1, timing). History records only the people WhatsApp was opened for.
+
+| State | Shows |
+|---|---|
+| No assignees other than you | Preview + primary "Choose a chat on WhatsApp" |
+| WhatsApp not installed | Primary becomes "Share…" (system share sheet, generic message). "Copy message" stays |
+| Offline | Works (WhatsApp sends later); the History event syncs later |
+
+Platform: iOS opens `https://wa.me/…` with `Linking`; Android the same, which goes to WhatsApp or WhatsApp Business when installed.
+
+testIDs: `share.sheet`, `share.cancel`, `share.preview`, `share.preview-expand`, `share.row-{personId}`, `share.without-person`, `share.copy`, `share.copied`, `share.send`, `share.next`, `share.next-open`, `share.next-skip`, `share.progress`, `share.done`.
+
+### 12.7 T12 Add relation (sheet)  M2a
+
+Entry: T3 "Add details" → "Relation"; Relations footer "+ Add relation". Owner and Members only.
+
+Container: large sheet, keyboard up.
+
+| Region | Control | Label / content | Behaviour |
+|---|---|---|---|
+| Nav | Leading / title | "Cancel" · "Add relation" | — |
+| Type | Segmented | "Blocked by" · "Blocks" · "Relates to" | Default "Blocked by" |
+| Help line | Text, changes with the type | "This task can't be done until the one you pick is done." / "The task you pick can't be done until this one is done." / "Connected, with no order." | `footnote` muted |
+| Search | Field, autofocus | "Search tasks or IDs" | On-device search (X1 rules) over tasks you can see: your projects and tasks assigned to you |
+| Before typing | "RECENT" (last 5 opened tasks) and "IN THIS PROJECT" (open tasks, recently updated first) | 9.2 rows with a status-type icon instead of the circle | — |
+| Results | 9.2 rows + project chip | Matched text bold | Tap adds and closes |
+
+Unavailable rows (dimmed, not selectable, reason as subtitle): this task ("This task"); already related ("Already related"); would make a loop in Blocked by / Blocks ("{ID} already waits for this task").
+
+After tap: light haptic, sheet closes, the new row in Relations highlights for 1 s, and the Blocked badge appears at once when a "Blocked by" target is open (optimistic; the server count follows).
+
+| State | Shows |
+|---|---|
+| No results | "No tasks match "{q}"" |
+| Offline | Works. The other task's side and the badge count settle after sync |
+
+testIDs: `add-relation.sheet`, `add-relation.cancel`, `add-relation.type-{blocked-by|blocks|relates-to}`, `add-relation.search`, `add-relation.section-{recent|project|results}`, `add-relation.row-{taskId}`, `add-relation.empty`.
+
+### 12.8 T13 Complete while blocked (alert)  M2a
+
+Trigger: moving a task with `openBlockerCount > 0` into a Done status by any path (circle, swipe, status pill, Move to…, drag), or the last assignee marking their part done in Everyone mode.
+
+| Part | Content |
+|---|---|
+| Title | "Complete while blocked?" |
+| Body, 1 blocker | "Buy router is blocked by Configure network (HOME-9, Doing)." |
+| Body, 2+ | "Buy router is blocked by 2 open tasks: Configure network and Order cable." (3+: "Configure network, Order cable and 1 more.") |
+| Body, blocker you can't see | "Buy router is blocked by a task you can't see." |
+| Extra line, Everyone mode | "Rajesh hasn't marked their part done." (one alert, never two in a row) |
+| Buttons | "Complete anyway" (iOS preferred action, not destructive) · "Cancel" |
+
+Results: F3 steps 4–5. "Cancel" from a drag springs the card back; from the circle, the circle stays empty. "Complete anyway" records `openBlockerIds` (data model) and History "**You** moved this to **Done** while it was blocked by HOME-9". Warning haptic when the alert appears.
+
+Platform: iOS UIAlertController; Android Material 3 dialog, buttons right-aligned, "Complete anyway" as the confirming text button.
+
+testIDs: `complete-blocked.dialog`, `complete-blocked.confirm`, `complete-blocked.cancel`.
+
+### 12.9 T14 Attachment viewer  M2b
+
+Entry: image tile, comment thumbnail, T3 cover.
+
+Container: full-screen modal (iOS `fullScreenModal`, Android full-screen dialog), black background in both themes.
+
+| Region | Content | Behaviour |
+|---|---|---|
+| Top bar (fades after 3 s, tap image to toggle) | "Close" (×) · "{n} of {m}" · ⋯ | ⋯: "Share…", "Save to Photos" (iOS) / "Save to device" (Android), "Set as cover" / "Remove cover" (Owner and Members), "Delete" (uploader or Owner, red) |
+| Image | Fit to screen | Pinch to zoom up to 4×; double-tap zooms to 2× and back; swipe left/right between the task's images; swipe down closes |
+| Bottom caption | "{uploader} · {date}" and, for comment attachments, "In a comment" (tap → closes and scrolls to it) | — |
+
+Files (PDF, documents): no in-app viewer. Tapping a file tile downloads it to the app cache with a progress ring on the tile, then opens iOS Quick Look or the Android "Open with" chooser. No app can open it: "No app on this phone can open this file." · "Share…".
+
+Saving: iOS asks for add-only Photos access the first time; Android 10+ saves to Pictures/Karyavali without a permission.
+
+Accessibility: image label "Photo, added by Amit on 3 Dec, 2 of 5". With a screen reader, the top bar stays visible (no auto-fade), and swipe-between is replaced by "Next photo" / "Previous photo" actions. Zoom is available through the actions "Zoom in" / "Zoom out".
+
+testIDs: `viewer.screen`, `viewer.close`, `viewer.counter`, `viewer.more`, `viewer.share`, `viewer.save`, `viewer.set-cover`, `viewer.delete`, `viewer.caption`.
+
+### 12.10 J12 Members  M2a
+
+Purpose: who is in this project, and their roles. Entry: J3 ⋯ → "Members"; J3 facepile; J5 "Members". Not available on the Personal project. Push.
+
+| Region | Control | Label / content | Behaviour |
+|---|---|---|---|
+| Nav | Title, trailing | "Members" · "Add" (person-plus icon, label "Add people") | "Add" → T10 Add to project. Owner only |
+| Section "MEMBERS · {n}" | Rows | You first, then Owner, Members, Viewers, Pending; A–Z within each | — |
+| Row | Avatar · name · subtitle · trailing role | Subtitle: pending "Not on Karyavali yet". Trailing: "Owner", "Member", "Viewer", or "Pending" | Tap → row menu (below). iOS chevron only on rows with a menu |
+| Section "ASSIGNED TO TASKS ONLY · {n}" | Rows | Subtitle "{n} tasks" | Shown when task-only assignees exist. Tap → menu |
+| Section | "Transfer ownership…" | — | Owner only, when another active member exists |
+| Section | "Leave project" | Destructive text | Everyone (Owner: see below) |
+| Section "HISTORY" | Last 5 member events (16.3), then "Show all" | — | → J13 Member history (T8 layout, day groups, no filters) |
+| Footer | Text | "Members can add and change tasks. Viewers can only look. Anyone assigned a task can work on that task." | — |
+
+**Row menus**
+
+| Viewer of the screen | Row | Menu |
+|---|---|---|
+| Owner | Member or Viewer | "Member" ✓ / "Viewer" (role, takes effect at once) · "Remove from project…" (red) |
+| Owner | Pending | Same, plus "Send invite" (system share sheet, 12.13) |
+| Owner | Task-only row | "Add as Member", "Add as Viewer", "Show their tasks" |
+| Anyone else | Task-only row | "Show their tasks" |
+| Anyone else | Other members | No menu |
+| Member or Viewer | Own row | "Leave project…" |
+
+"Show their tasks" opens J3 List view filtered by that assignee (J4 People filter).
+
+**Alerts**
+
+| Action | Alert |
+|---|---|
+| Remove | "Remove Amit from Home setup?" / "Amit stays assigned to 3 tasks and can still see those." (no assignments: "Amit won't see its tasks anymore.") / "Remove" (red) · "Remove and unassign" (red; only when they have assignments) · "Cancel" |
+| Leave (Member, Viewer) | "Leave Home setup?" / "You'll stop seeing its tasks, except ones assigned to you." / "Leave" (red) · "Cancel". Then J3 and J12 pop to Projects |
+| Leave (Owner, others exist) | "Choose a new owner first" / "Home setup needs an owner. Transfer ownership, then leave." / "Transfer ownership…" · "Cancel" |
+| Leave (Owner, alone) | "You're the only member" / "You can archive Home setup instead." / "Archive project" · "Cancel" |
+| Transfer | "Transfer ownership…" pushes a single-choice list of active members ("Choose the new owner"; pending people are not listed). Choosing → "Make Amit the owner?" / "Amit will manage members and settings. You'll become a Member." / "Make owner" · "Cancel" |
+
+Transfer needs a connection (server callable, so two owners can never race): offline shows "Connect to the internet to transfer ownership." Role changes, removal, adding and leaving work offline and queue like any write; the affected row shows a clock until saved.
+
+| State | Shows |
+|---|---|
+| Loading | 4 skeleton rows |
+| Only you | Members section with your row; a hint row "Add people to share this project." with "Add people" (Owner) |
+| Offline | Cached list; subtitle offline line not shown (not a tab root); pending rows show the clock |
+| Rejected write | Inline row under the affected person: "Couldn't save this change." · "Try again" |
+| Removed while open | 9.6 unavailable project state |
+
+Platform: iOS inset grouped list with trailing role in `--muted-foreground`; row menu as UIMenu from the row. Android: full-bleed list; row menu as a dropdown anchored to the row.
+
+Accessibility: row label "Amit, Member" / "Rajesh, not on Karyavali yet, Pending". Rows with a menu have the hint "Double-tap for options". Section headers are headings.
+
+testIDs: `members.screen`, `members.add`, `members.section-{members|task-only|history}`, `members.row-{personId}`, `members.role-{personId}`, `members.menu`, `members.menu-role-{member|viewer}`, `members.menu-remove`, `members.menu-send-invite`, `members.menu-add-member`, `members.menu-add-viewer`, `members.menu-show-tasks`, `members.menu-leave`, `members.remove-confirm`, `members.remove-unassign`, `members.leave`, `members.leave-confirm`, `members.transfer`, `members.transfer-row-{personId}`, `members.transfer-confirm`, `members.transfer-offline`, `members.history-show-all`, `members.pending-{personId}`, `members.error-{personId}`. J13: `member-history.screen`, `member-history.entry-{key}`.
+
+### 12.11 P7 Notifications  M2b
+
+Purpose: choose which updates send a push. Entry: P1 "Notifications". Push. Settings are per account (synced to all your phones).
+
+| Region | Control | Label / content | Behaviour |
+|---|---|---|---|
+| Card (conditional) | Permission card | Never asked: "Get notified" / "Hear about assignments, mentions and replies." / "Turn on notifications". Denied: "Notifications are off" / "Turn them on in Settings to hear about assignments and mentions." / "Open Settings" | Top of the screen. Hidden when allowed |
+| Section "PUSH NOTIFICATIONS" | Switch | "Assignments" / "When someone assigns you a task or adds you to a project" | Default on |
+| | Switch | "Mentions and replies" / "When someone @mentions you or replies to your comment" | Default on |
+| | Switch | "Comments" / "New comments on tasks you're assigned to, created or commented on" | Default on |
+| | Switch | "Status changes" / "When those tasks move to another status" | Default on |
+| | Switch | "Due date reminders" | Default on |
+| Section "REMINDERS" | Row | "Remind me" · value | Menu: "At due time", "1 hour before", "1 day before". Default "At due time". Hidden when reminders are off |
+| Reminders footnote | Text | "Tasks without a time are reminded at 9:00 on the due date, or at 9:00 the day before." | — |
+| Android only | Row | "More settings" | Opens the system notification settings for Karyavali (channels: sound, vibration, lock screen) |
+| Footer | Text | "Everything still shows up in your Inbox." | — |
+
+Switches stay usable when the system permission is off (the choice is kept for when it is turned on). Changes save at once; offline they save on the phone and sync.
+
+Who gets what is fixed by decision #7 (16.3, recipients); there are no per-project or per-task settings (I3 OUT; challenge C3 rejected). "Daily summary" arrives in M3 and is not shown before.
+
+Accessibility: each row is a switch with label and the subtitle as hint. The permission card's button is the first focus after the title.
+
+testIDs: `notifications.screen`, `notifications.permission-card`, `notifications.turn-on`, `notifications.open-settings`, `notifications.toggle-{assignments|mentions|comments|status|reminders}`, `notifications.remind-me`, `notifications.remind-{at-time|1h|1d}`, `notifications.more-settings`. P1 row: `profile.notifications-row`.
+
+### 12.12 P8 Number changed (sheet)  M2b
+
+Flow, trigger and strings: F9. Medium sheet, not swipe-dismissable (iOS `isModalInPresentation`, Android `cancelable=false`; system back = "Decide later").
+
+| Region | Control | Label / content |
+|---|---|---|
+| Title | Text | "Rajesh has a new number" |
+| Numbers | Text | "+91 98765 43210 → +91 91234 56789" (screen reader: "Old number plus 91 98765 43210. New number plus 91 91234 56789.") |
+| Question | Text | "What should happen to tasks you assigned to the old number?" |
+| Option 1 (selected) | Radio card | "Keep as is" / "Past tasks stay with the old number. New tasks use the new number." |
+| Option 2 | Radio card | "Move my tasks to the new number" / "{open} open and {done} done tasks you created will move to the new number." (+ "Rajesh is on Karyavali with this number." when true) |
+| Bottom | Primary / text | "Confirm" · "Decide later" |
+
+States: "Moving 13 tasks…" (button spinner, sheet locked) → success line "Moved 13 tasks to Rajesh's new number." then closes after 1.2 s (stays with "Done" when a screen reader is on). Offline: closes with "Will finish when you're online."; the Inbox item stays until done. Failure: "Couldn't move the tasks. Try again." with the button re-enabled. Several changed contacts: one sheet per person, in a row, with "1 of 2" under the title.
+
+testIDs: `number-changed.sheet`, `number-changed.option-keep`, `number-changed.option-move`, `number-changed.confirm`, `number-changed.later`, `number-changed.progress`, `number-changed.result`, `number-changed.step`.
+
+### 12.13 Invites and a dormant person's first sign-in  M2a
+
+**Invite messages** (decisions-log 2026-12-05: system share sheet, sent from the user's phone, no server SMS). The text is prefilled; the user picks the app and the chat. `{appLink}` is the store landing link (A29); it carries no token, because access comes from the phone number.
+
+| Where | Message |
+|---|---|
+| J12 Pending row → "Send invite" | I've added you to "{project}" on Karyavali, where we keep our shared tasks. Get the app and sign in with this number to see it: {appLink} |
+| T3 invite banner when WhatsApp is not installed | I've assigned you "{task title}" on Karyavali. Get the app and sign in with this number to see it: {appLink} |
+| P3 "Not on Karyavali yet" row → "Invite" | I'm using Karyavali to plan tasks with people in my contacts. Get it here: {appLink} |
+
+No greeting (contact names like "Plumber Rajesh" read badly in a greeting; T11 keeps its own greeting rule). Nothing is logged in History for share-sheet invites, because the app can't know whether they were sent (A30).
+
+**First sign-in of a dormant person.** Onboarding is unchanged (O1 → O2 → O4 → O5): `beforeUserCreated` activates the existing record, so memberships and assignments are already theirs. After "Done" on O5:
+
+1. The Personal project is created as for anyone (F1 step 6).
+2. **My Tasks** opens with their assigned tasks in the usual sections (not the first-run empty state).
+3. At the top of My Tasks, a one-time **welcome card** (not a screen):
+   - Icon tile (people) · title: one person "Karan shared work with you" / several "{n} people shared work with you".
+   - Up to 3 lines, newest first: "Karan added you to Home setup" · "Amit assigned you Buy router" · "Karan mentioned you on Fix tap". More: "and {n} more in your Inbox".
+   - Buttons: "Open Inbox" (tonal) · "Got it" (text). Either dismisses it for good.
+   - Names use L2. Contacts aren't loaded yet on a fresh install, so profile names show until contacts are allowed.
+4. **Projects** lists the projects they were added to (now active) next to Personal.
+5. **Inbox** holds every item created while they were dormant, unread, with the badge. None of these were pushed (they had no device), and no catch-up push is sent.
+6. The notification priming card appears the first time they open the Inbox (F6 rule: first time an item reaches the Inbox).
+7. The people who added or assigned them get "**Rajesh** joined Karyavali and can now see **Buy router**" (or "…and joined **Home setup**"). Their dashed rings become normal avatars everywhere.
+
+There is no accept or decline step: being added makes you a member (decision #5); "Leave project" and "Unassign me" undo it (A31).
+
+testIDs: `welcome-card.card`, `welcome-card.title`, `welcome-card.line-{index}`, `welcome-card.open-inbox`, `welcome-card.dismiss`; `people.invite-{personKey}` on P3 rows.
+
+### 12.14 Saved filters (J3, J4, My Tasks)  M2b
+
+Saved filters are personal (`people/{pid}/savedFilters`) and belong to one place: a project, or My Tasks (A32). Max 10 per place.
+
+**Saving**
+- J4 footer gets a text button "Save filter…" (enabled when any filter, sort or group differs from the default).
+- My Tasks: View options menu → "Save current view…".
+- Both open a text-input dialog: title "Save filter", field placeholder "Name", prefilled with a summary such as "High priority · Mine", buttons "Save" · "Cancel". iOS: UIAlertController with a text field. Android: Material 3 dialog with an outlined field. Duplicate name: "You already have a filter called "{name}"."
+
+**Using**
+
+| Place | Where saved filters show | Behaviour |
+|---|---|---|
+| J3 | At the start of the chips row, before "Filter": bookmark icon + name | Tap applies it (replaces the current filters, sort and group) and selects the chip. Changing any filter afterwards deselects the chip and the "Filter" chip shows its count |
+| My Tasks | View options menu, section "Saved filters", each item with a check when active | Same replace rule |
+
+Manage: long-press a saved chip (or the item's submenu in My Tasks): "Rename", "Update with current filters", "Delete" (alert "Delete "{name}"?" / "Delete" · "Cancel").
+
+**J4 additions in M2**
+
+| Section | Controls |
+|---|---|
+| People | "Assignee" (people chips + "Add" → T10 in a single-list variant of project people and task-only assignees), "Creator" (same), quick toggle "Mine" |
+| More | Switch "Blocked only" |
+| Footer | "Save filter…" |
+
+**My Tasks filter.** View options gets "Filter…", which opens J4 in a My Tasks variant: Projects (multi-select of projects that have your tasks), Priority, Due, "Blocked only". No Tags (tags are per project) and no Group by (My Tasks has its own grouping).
+
+testIDs: `filters.save`, `filters.people-assignee`, `filters.people-creator`, `filters.mine`, `filters.blocked-only`, `filters.project-{projectId}`, `save-filter.dialog`, `save-filter.name-input`, `save-filter.save`, `save-filter.cancel`, `save-filter.error`, `project.saved-filter-{filterId}`, `my-tasks.saved-filter-{filterId}`, `my-tasks.save-view`, `my-tasks.filter`, `saved-filter.rename`, `saved-filter.update`, `saved-filter.delete`, `saved-filter.delete-confirm`.
+
+### 12.15 Other M2 changes to M0/M1 screens
+
+| Screen | Change | Part |
+|---|---|---|
+| 9.1 Card / 9.2 Row | Facepile trailing; Blocked badge; ring "1/3" in Everyone mode; cover (cards). Screen reader label adds "Assigned to Amit and Rajesh" and "1 of 3 done" | M2a / M2b |
+| T1 My Tasks | Includes task-only tasks. New collapsed section "Waiting on others · {n}" (Everyone tasks where your part is done) above Completed, rows show the ring. View options: "Blocked only" under Show; "Filter…"; "Saved filters"; "Save current view…". Dormant welcome card (12.13) | M2a / M2b |
+| J1 Projects | Projects shared with you appear in the list. Shared projects show a facepile trailing (max 3). Long-press menu adds "Members" (shared projects) and "Leave project…" (non-owners) | M2a |
+| J3 Project screen | Facepile (max 3, + "+n") at the trailing end of the sub-header row, next to the segmented control, when the project has 2+ members; label "Members, 4 people"; tap → J12. ⋯ adds "Members". Quick chip "Mine" first in the chips row when the project has 2+ people (members or task-only assignees). Saved filter chips (12.14) | M2a / M2b |
+| J4 | People, "Blocked only", "Save filter…" (12.14) | M2a / M2b |
+| J5 Project settings | Section "People": "Members ({n})" → J12; "Default completion" menu "Anyone completes" / "Everyone completes" with footnote "Applies to new tasks. Each task can change it." (Owner only). Hidden on Personal | M2a |
+| T2 Quick add | Chip "Assignee" → T10 Assign mode; shows the avatar (or "2" with facepile) when set. Chips keep their value across tasks (M1 rule) | M2a |
+| T8 Full history | Filters "Comments" and "People" go live (M1 list already names them); "People" covers assignee, completion, membership and number events | M2a |
+| X1 Search | See below | M2b |
+| P1 | "Notifications" row → P7, value "On" / "Off" (system permission) | M2b |
+| P3 People | "Invite" text button on "Not on Karyavali yet" rows (system share sheet, 12.13). Sentence "None of your contacts…" gets its M2 ending | M2a |
+
+**X1 Search in M2.** Global search covers: every project you belong to, and tasks assigned to you in projects you are not a member of (task-only). Both are on-device, from the cached My Tasks and project listeners (m2-plan decision on search scaling).
+- Task-only results show the project chip with the small person icon; tapping opens T3 (task-only view). They never appear in the "PROJECTS" section.
+- Matching adds assignee names (L2 as you see them) to title, description, tags, ID and project name. Comments are not searched (not cached).
+- "Go to {ID}" also works for task-only tasks.
+- The "Searching {n} tasks on this phone." footnote shows while shared projects are still loading their first sync.
+- Empty-state body changes to "Find tasks and projects, including tasks shared with you."
+
+testIDs: `search.task-only-chip-{taskId}`; J3 `project.facepile`, `project.chip-mine`; J1 `projects.facepile-{projectId}`; T1 `my-tasks.section-waiting`; J5 `project-settings.members-row`, `project-settings.default-completion`; T2 `quick-add.assignee-chip`.
+
+### 12.16 Push notifications  M2b
+
+| Aspect | Spec |
+|---|---|
+| Content | Title and body per 16.3. Comment excerpts: first 100 characters, mentions as "@Name" with the sender's profile name (the server can't know the recipient's contact names) |
+| Grouping | iOS `threadIdentifier` = task id, summary "{n} more updates on {task}". Android: one group per task with a summary notification |
+| Android channels | "Assignments", "Mentions and replies", "Comments", "Status changes", "Reminders" (match the P7 switches; turning a P7 switch off stops the server sending, the channel remains for system control) |
+| Icon and colour | Android: monochrome small icon, brand primary accent |
+| Foreground | No banner; Inbox badge increments; light haptic (F6). iOS presentation options: badge only |
+| Tap | Opens the app on the Inbox tab with the target pushed (12.3 tap rules) and marks that Inbox row read. Cold start: shell → Inbox → target, with the T3 skeleton while loading |
+| Lock screen | Follows the system preview setting (iOS "Show Previews", Android "Sensitive content") |
+| Actions | None in v1 (no inline reply) (A33) |
+| Dedup | One push per person per event. When one event qualifies several ways, the strongest wins: mention > reply > assignment > comment > status |
+| Never pushed | Reactions; relations; attachments added outside a comment; role changes; removal; unassignment; someone leaving; part done in Everyone mode. These either go to the Inbox only or nowhere (16.3) |
+| Badge | iOS app badge = unread Inbox rows, sent in the payload |
 
 ---
 
@@ -988,14 +1682,17 @@ Rule: a feature appears only in the milestone that ships it. No disabled "coming
 |---|---|---|---|
 | Members and roles | M2 | Project ⋯ → "Members"; facepile in the nav bar once 2+ members; J5 People section | J12 |
 | Invite / dormant assignee | M2 | People picker; inline banner on task | F2 |
-| Multi-assignee and completion mode | M2 | Assignees row in T3; J5 default | Second line under Assignees; "Mark my part done" button replaces the circle's meaning in "Everyone completes" (circle shows a progress ring "1 of 2") |
+| Multi-assignee and completion mode | M2 | Assignees row in T3; J5 default; quick add "Assignee" chip | Second line under Assignees; per-person lines with "Mark done" in "Everyone completes"; the circle becomes a progress ring (12.4.2) |
+| Task-only access, "Unassign me" | M2 | Automatic when assigning a non-member; T3 ⋯ → "Unassign me" | Header note in T3; task-only tasks in My Tasks, Search, Inbox (12.4.9) |
 | Comments, mentions, threads, reactions | M2 | T3 activity becomes "Comments · History" | Composer, long-press menu |
 | Relations, Blocked badge | M2 | T3 "Add details" → "Relation"; card meta row | T12, badge, T13 |
-| Attachments, cover | M2 | "Add details" → "Attachment"; composer paperclip; attachment menu "Set as cover" | Thumbnail grid; card cover |
-| Push, Inbox, reminders | M2 | Inbox tab; P7 | I1 |
+| Attachments, cover | M2 | "Add details" → "Attachment"; composer paperclip; attachment menu "Set as cover" | Thumbnail grid; T14 viewer; card cover and T3 hero |
+| Push, Inbox, reminders | M2 (M2b) | Inbox tab; P7 | I1 |
 | Share on WhatsApp | M2 | T3 nav bar "Share" | T11 |
 | Number change prompt | M2 | Automatic on contacts refresh; Inbox item | P8 |
-| Saved filters | M2 | J4 "Save filter…"; My Tasks view menu and J3 "Filter" chip list saved filters | Named chips at the start of the chips row |
+| Saved filters | M2 | J4 "Save filter…"; My Tasks view menu "Save current view…" | Named chips at the start of the J3 chips row; "Saved filters" section in the My Tasks menu |
+| Global search | M2 | Search tab (unchanged place) | Adds tasks assigned to you in other people's projects, and assignee names (12.15) |
+| Dormant first sign-in | M2 | My Tasks after O5 | One-time welcome card; pre-filled Inbox (12.13) |
 | Linked task | M3 | T3 ⋯ → "Add to another project…"; J3 ⋯ → "Add a task from another project…" | One-time privacy warning; card with layers icon |
 | Move, Copy (+ Clones relation) | M3 | T3 ⋯ → "Move to project…", "Make a copy…" | Project picker sheet |
 | Table, Calendar, Swimlanes | M3 | Segmented becomes "Board · List · More ▾" | Views; last used remembered |
@@ -1025,7 +1722,7 @@ Rule: a feature appears only in the milestone that ships it. No disabled "coming
 | Edge swipe / back gesture | Everywhere pushed | Back. Android 14+: predictive back animation supported; sheets close with predictive back too |
 | Swipe down on sheet | Sheets | Dismiss (drafts kept) |
 | Tap active tab | Tab bar | Scroll to top, then pop to root |
-| Pinch | — | Not used |
+| Pinch | T14 Attachment viewer only | Zoom (double-tap also zooms; actions for screen readers) |
 | Pull to refresh | — | Not used (data is live). Exception: P3 People ("Refresh contacts" also as a button) |
 
 Drag details: auto-scroll vertically within 48 pt of the column's top/bottom edge; auto-page horizontally within 24 pt of the screen edge after 400 ms dwell; dropping outside any column cancels and springs back.
@@ -1109,6 +1806,13 @@ Easing: iOS-like spring for physical moves; standard ease-out (0.2, 0, 0, 1) for
 | Share fallback | UIActivityViewController | Android Sharesheet |
 | System bars | Status bar style follows theme | Edge-to-edge, transparent status and navigation bars |
 | Haptics | Core Haptics styles | HapticFeedbackConstants (14.2) |
+| Comment long-press (M2) | Context menu with a reaction bar above the preview (Messages style) | Modal bottom sheet: reaction row, then the action list |
+| Text-input dialog (M2, Save filter) | UIAlertController with a text field | Material 3 dialog with an outlined text field |
+| Push (M2) | `threadIdentifier` per task; foreground presentation badge only; app icon badge = unread Inbox rows | Five notification channels (12.16); group per task; launcher dot from the system |
+| File preview (M2) | Quick Look | "Open with" chooser (FileProvider) |
+| Save image (M2) | Photos add-only permission on first save | MediaStore to Pictures/Karyavali, no permission (Android 10+) |
+| Non-dismissable sheet (M2, P8) | `isModalInPresentation` | `cancelable=false`; system back = "Decide later" |
+| Notification settings (M2) | P7 only | P7 plus "More settings" to the system channel settings |
 
 Engineering note: React Native Reusables components are cross-platform by default. For the items above where platforms differ (menus, date pickers, sheets, segmented control, switches, tab bar), prefer native implementations (expo-router native tabs, @expo/ui or zeego-style native menus, platform date pickers) and use Reusables for content components (buttons, chips, inputs, cards, dialogs).
 
@@ -1221,8 +1925,43 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | Generic | Unavailable project | This project isn't available / It was archived or you were removed. / Go to Projects |
 | Generic | Deleted task | This task was deleted / {name} deleted it on {date}. / Restore |
 | Generic | Loading slow | Still loading… |
+| Inbox (M2) | Title / filter / menu | Inbox / All · Mentions / Mark all as read |
+| Inbox (M2) | Empty | You're all caught up / Assignments, mentions and comments on your tasks show up here. · No mentions yet / When someone @mentions you or replies to you, it shows up here. |
+| Inbox (M2) | Other | Notifications are off. You'll only see updates here. · Turn on · New updates · That's everything. · This task isn't available / It was removed or you no longer have access. / Go to Inbox |
+| T3 (M2) | Assignees | Assignees · Anyone completes · Everyone completes · {n} of {m} done · The first person to mark it done completes it. · Done when every assignee has marked their part. · Completes the task now · Mark done · Mark not done · Done · Not done · Show all {n} |
+| T3 (M2) | Complete for everyone | Complete for everyone? / {name} hasn't marked their part done. · {n} people haven't marked their part done. / Complete for everyone · Cancel |
+| T3 (M2) | Invite banner | {name} isn't on Karyavali yet. Send them the task on WhatsApp so they know. · {a} and {b} aren't on Karyavali yet. … · {n} people aren't on Karyavali yet. … / Send on WhatsApp · Send invite · Not now |
+| T3 (M2) | Task-only | You can see this task because it's assigned to you. · {n} subtasks you can't see · A task you can't see · In another project |
+| T3 (M2) | Unassign me | Unassign me · Unassign yourself? / You'll stop seeing this task. {creator} will be told. · You'll stay in the project. / Unassign · Cancel |
+| T3 (M2) | Relations / attachments | Relations · Blocked by · Blocks · Relates to · + Add relation · Remove · Remove relation · Attachments · {n} · Show all ({n}) · Add · Take photo · Choose photos · Choose file · Set as cover · Remove cover · Share… · Cover |
+| T3 (M2) | Attachment errors | {name} is over 10 MB. · Videos can't be attached. · Waiting to upload · Try again · Remove · Cancel upload · Delete {name}? / It will be removed for everyone. / Delete · Cancel |
+| T3 (M2) | Activity / composer | Comments · History · No comments yet. · Show earlier comments ({n}) · Add a comment · Attach · Send · Save · Replying to {name} · Editing comment · {n} left · Sending · Waiting to send · Couldn't send. You no longer have access to this project. |
+| T3 (M2) | Mentions | {name} can't see this task. / Add to project and send · Send anyway · {name} can't see this task, so they won't be notified. / Send anyway · Edit |
+| T3 (M2) | Comment | Reply · Copy text · Edit · Delete · Edited · Show {n} earlier replies · This comment was deleted. · Reactions · Delete this comment? / It will be removed for everyone. History keeps a record that it was deleted. / Delete · Cancel |
+| T3 (M2) | Lost access | This task isn't available / It was removed or you no longer have access. / Go back |
+| T10 (M2) | Picker | People · Done · Add · Search names or numbers · You · In this project · On Karyavali · Not on Karyavali yet · Add by phone number · Add {number} · No one matches "{q}" · Also add to project · {name} will see all tasks in {project}. · Member · Viewer · Members can add and change tasks. Viewers can only look. · Up to 10 people can be assigned. · Discard changes? / Discard · Keep editing |
+| T11 (M2) | Share | Share on WhatsApp · Send to · Send without choosing a person · Copy message · Copied · Send to {n} people · Send to {name} · Choose someone · Choose a chat on WhatsApp · Share… · Show full message · Not on Karyavali yet · Gets the install link · Next: {name} · Open WhatsApp · Skip · {n} of {m} sent · Shared with {names} |
+| T11 (M2) | Last message line | Open in Karyavali: {appLink} · Get Karyavali and sign in with this number to see it: {appLink} |
+| T12 (M2) | Add relation | Add relation · Blocked by · Blocks · Relates to · This task can't be done until the one you pick is done. · The task you pick can't be done until this one is done. · Connected, with no order. · Search tasks or IDs · Recent · In this project · This task · Already related · {ID} already waits for this task · No tasks match "{q}" |
+| T13 (M2) | Alert | Complete while blocked? / {task} is blocked by {blocker} ({ID}, {status}). · {task} is blocked by {n} open tasks: {list}. · {task} is blocked by a task you can't see. / Complete anyway · Cancel |
+| T14 (M2) | Viewer | {n} of {m} · Share… · Save to Photos · Save to device · Set as cover · Remove cover · Delete · In a comment · No app on this phone can open this file. |
+| J12 (M2) | Members | Members · Add people · Owner · Member · Viewer · Pending · Assigned to tasks only · {n} tasks · Transfer ownership… · Leave project · History · Show all · Send invite · Add as Member · Add as Viewer · Show their tasks · Remove from project… · Add people to share this project. |
+| J12 (M2) | Footer | Members can add and change tasks. Viewers can only look. Anyone assigned a task can work on that task. |
+| J12 (M2) | Remove | Remove {name} from {project}? / {name} stays assigned to {n} tasks and can still see those. · {name} won't see its tasks anymore. / Remove · Remove and unassign · Cancel |
+| J12 (M2) | Leave | Leave {project}? / You'll stop seeing its tasks, except ones assigned to you. / Leave · Cancel · Choose a new owner first / {project} needs an owner. Transfer ownership, then leave. / Transfer ownership… · Cancel · You're the only member / You can archive {project} instead. / Archive project · Cancel |
+| J12 (M2) | Transfer | Choose the new owner · Make {name} the owner? / {name} will manage members and settings. You'll become a Member. / Make owner · Cancel · Connect to the internet to transfer ownership. |
+| J12 (M2) | Errors | Couldn't save this change. · Try again |
+| J5 (M2) | People | Members ({n}) · Default completion · Applies to new tasks. Each task can change it. |
+| J4 / J3 / T1 (M2) | Filters | People · Assignee · Creator · Mine · Blocked only · Save filter… · Save current view… · Filter… · Saved filters · Waiting on others · {n} |
+| Save filter (M2) | Dialog | Save filter · Name · Save · Cancel · You already have a filter called "{name}". · Rename · Update with current filters · Delete "{name}"? |
+| P7 (M2) | Notifications | Notifications · Push notifications · Assignments / When someone assigns you a task or adds you to a project · Mentions and replies / When someone @mentions you or replies to your comment · Comments / New comments on tasks you're assigned to, created or commented on · Status changes / When those tasks move to another status · Due date reminders · Reminders · Remind me · At due time · 1 hour before · 1 day before · More settings · Everything still shows up in your Inbox. |
+| P7 (M2) | Footnote / card | Tasks without a time are reminded at 9:00 on the due date, or at 9:00 the day before. · Get notified / Hear about assignments, mentions and replies. / Turn on notifications · Notifications are off / Turn them on in Settings to hear about assignments and mentions. / Open Settings |
+| P8 (M2) | Progress / result | {n} of {m} · Moving {n} tasks… · Moved {n} tasks to {name}'s new number. · Will finish when you're online. · Couldn't move the tasks. Try again. |
+| Welcome card (M2) | Dormant first sign-in | {name} shared work with you · {n} people shared work with you · {name} added you to {project} · {name} assigned you {task} · {name} mentioned you on {task} · and {n} more in your Inbox · Open Inbox · Got it |
+| Invite (M2) | Share sheet texts | See the 12.13 table (project, task, general) |
+| X1 (M2) | Empty body | Find tasks and projects, including tasks shared with you. |
 
-### 16.3 History sentences (M1 set; M2 adds comment and people events)
+### 16.3 History, Inbox and push sentences
 
 | Event | Sentence |
 |---|---|
@@ -1242,6 +1981,64 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | Automation (M4) | **Automation "{rule}"** {verb}… |
 
 "{actor}" is "You" for the viewer, otherwise the L2 display name.
+
+**M2 History sentences (task History)**
+
+| Event | Sentence | Tap |
+|---|---|---|
+| Comment added | **{actor}** commented · **{actor}** replied to **{name}** | Switches to Comments and scrolls to it |
+| Comment edited | **{actor}** edited a comment | Before and after |
+| Comment deleted | **{actor}** deleted a comment | Shows the deleted text (A27) |
+| Assignee added | **{actor}** assigned **{name}** · **{actor}** assigned **you** · **You** assigned yourself | — |
+| Assignee removed | **{actor}** unassigned **{name}** · **{name}** unassigned themselves · **{actor}** unassigned **{name}** (removed from the project) | — |
+| Added via assignment | **{actor}** added **{name}** to the project (joins when they sign up) | — |
+| Person joined | **{name}** joined Karyavali | — |
+| Completion mode | **{actor}** changed completion to Everyone completes · …to Anyone completes | — |
+| Part done (Everyone) | **{actor}** marked their part done ({n} of {m}) · **{actor}** marked their part not done ({n} of {m}) | — |
+| Completed | **{actor}** completed this · **{actor}** completed this for everyone ({n} of {m} had marked their part) | — |
+| Relation added | **{actor}** marked this as blocked by {ID} {title} · …as blocking {ID} {title} · …as related to {ID} {title} | Opens that task |
+| Relation removed | **{actor}** removed blocked by {ID} · removed blocking {ID} · removed related to {ID} | Opens that task |
+| Relation, other side | Written on both tasks, phrased from each side (A blocked by B shows on B as "marked this as blocking A") | — |
+| Hidden other task | **{actor}** marked this as blocked by a task you can't see | — |
+| Attachment | **{actor}** attached {file} · **{actor}** removed the attachment {file} | Opens the attachment (if still there) |
+| Cover | **{actor}** set {file} as the cover · **{actor}** removed the cover | — |
+| Shared on WhatsApp | **{actor}** shared this on WhatsApp with {names} | — |
+| Number change | **{actor}** moved this from {name}'s old number to the new one | — |
+
+**Member history (J12, J13; project level)**
+
+| Event | Sentence |
+|---|---|
+| Member added | **{actor}** added **{name}** as a Member · …as a Viewer · (dormant) …(joins when they sign up) |
+| Joined | **{name}** joined Karyavali and the project |
+| Role changed | **{actor}** made **{name}** a Viewer · …a Member |
+| Removed | **{actor}** removed **{name}** · **{actor}** removed **{name}** and unassigned them from {n} tasks |
+| Left | **{name}** left the project |
+| Ownership | **{actor}** made **{name}** the owner |
+| Default completion | **{actor}** set the default to Everyone completes · …to Anyone completes |
+
+**Inbox and push sentences.** Recipients follow decision #7. The "#7 set" is the task's assignees, its creator, people @mentioned in the comment, and people who have commented on the task (the source task's people for Linked tasks arrive in M3). Rules for every row: the actor never gets their own event; people who can't see the task get nothing; dormant people get the Inbox item only (no device); one push per person per event, the strongest reason wins (mention > reply > assignment > comment > status).
+
+| Event | Recipients | Push title | Push body | Inbox sentence | P7 switch |
+|---|---|---|---|---|---|
+| Assigned | The person assigned | {actor} assigned you a task | {task} · {project} · Due {date} | **{actor}** assigned you **{task}** | Assignments |
+| Unassigned | The person removed | — | — | **{actor}** unassigned you from **{task}** | Inbox only |
+| Assignee unassigned themselves | The task's creator | — | — | **{name}** unassigned themselves from **{task}** | Inbox only |
+| Mentioned | Each person @mentioned who can see the task | {actor} mentioned you | {task}: "{excerpt}" | **{actor}** mentioned you on **{task}** + excerpt | Mentions and replies |
+| Reply | Author of the comment replied to | {actor} replied to you | {task}: "{excerpt}" | **{actor}** replied to your comment on **{task}** + excerpt | Mentions and replies |
+| Comment | #7 set | {actor} commented on {task} | "{excerpt}" | **{actor}** commented on **{task}** + excerpt | Comments |
+| Status moved | #7 set | {actor} moved {task} to {status} | {project} | **{actor}** moved **{task}** to **{status}** | Status changes |
+| Completed (Done type) | #7 set | {actor} completed {task} | {project} | **{actor}** completed **{task}** | Status changes |
+| Added to project | The person added | {actor} added you to {project} | You're a {role}. {n} open tasks. | **{actor}** added you to **{project}** | Assignments |
+| Role changed | The person | — | — | **{actor}** made you a {role} in **{project}** | Inbox only |
+| Removed from project | The person | — | — | **{actor}** removed you from **{project}** | Inbox only |
+| Member left | The Owner | — | — | **{name}** left **{project}** | Inbox only |
+| Ownership transferred | The new owner | {actor} made you the owner of {project} | You now manage its members and settings. | **{actor}** made you the owner of **{project}** | Assignments |
+| Dormant person joined | Everyone who assigned or added them while dormant | {name} joined Karyavali | They can now see {task}. · They joined {project}. | **{name}** joined Karyavali and can now see **{task}** · …and joined **{project}** | Assignments |
+| Due reminder | Assignees (the creator when unassigned) whose part is not done, task not in a Done status | {task} is due today · {task} is due at {time} · {task} is due tomorrow | {project} | **{task}** is due today · …at {time} · …tomorrow | Due date reminders |
+| Number changed (local) | You (written by the app) | — | — | **{name}**'s number changed. Review | Inbox only |
+
+Never notified: reactions, relations, attachments added outside a comment, cover changes, part done or not done, completion mode changes, History-only edits (title, dates, priority, tags, notes, checklist).
 
 ---
 
@@ -1271,6 +2068,15 @@ Target: **WCAG 2.2 AA** on both platforms, plus Apple and Android platform guide
 | Time limits | None, except OTP validity set by the service; the countdown is announced at start, not every second. |
 | Haptics | Never the only feedback; every haptic pairs with a visual change. |
 | Language | Strings support RTL layout mirroring even though localisation is OUT (i18n-ready). |
+| Unread (M2) | Inbox unread = dot + semibold sentence + "Unread." at the start of the label. Tab badge count is part of the tab label |
+| Progress ring (M2) | Never arcs alone: the "1 of 3 done" text sits next to it in T3 and in the meta row; the label says "Mark your part done. 1 of 3 done." with checkbox role and state |
+| Comments (M2) | Each comment is one element with actions (12.4.8). Mention tokens read as names. Your reaction is marked by a border and bold count, and "including you" in the label |
+| New content (M2) | A comment you send is announced "Comment sent" (or "Waiting to send"). Comments arriving from others are announced politely only while the composer has focus, at most once per 10 s ("New comment from Amit"). The Inbox never announces arrivals |
+| Images (M2) | Attachment tiles and the cover have labels ("Photo, added by Amit on 3 Dec"); file tiles read name, type and size. The viewer has next, previous and zoom actions, and its controls do not auto-hide with a screen reader on |
+| Timing (M2) | Sheets that close by themselves (T11 "Shared with…", P8 result) stay open with a "Done" button while a screen reader is on (WCAG 2.2.1) |
+| Composer (M2) | The composer is never covered by the keyboard and never hides the focused comment (2.4.11). The send button is 44 pt; its disabled state is announced ("Send, dimmed") |
+| Pickers (M2) | People picker rows use checkbox role and state; dimmed rows say why ("No phone number"). The selected strip is a list with "Remove {name}" buttons |
+| Non-dismissable sheet (M2) | P8 can always be left with "Decide later" (and Android back), so it never traps focus |
 
 ### 17.2 Screen reader examples
 
@@ -1285,6 +2091,14 @@ Target: **WCAG 2.2 AA** on both platforms, plus Apple and Android platform guide
 | Avatar button | "Profile and settings" | — |
 | OTP field | "Verification code, 6 digits" | — |
 | Offline line | "Offline. Changes are saved on this phone." | — |
+| Inbox row (M2) | "Unread. Karan assigned you Buy router. Home setup. 2 minutes ago." | Actions: Mark as read, Open project |
+| Progress ring (M2) | "Mark your part done. 1 of 3 done." | Role checkbox, state unchecked |
+| Blocked badge in T3 (M2) | "Blocked by 1 open task" | Button; scrolls to Relations |
+| Comment (M2) | "Amit, 2 hours ago. Can you check the router? Edited. Reactions: thumbs up 2, including you. 1 reply." | Actions: Reply, React, Copy text, Edit, Delete |
+| Reaction chip (M2) | "Thumbs up, 2 people, including you" | Button; double-tap removes yours |
+| People picker row (M2) | "Rajesh, not on Karyavali yet, not selected" | Role checkbox |
+| Attachment tile (M2) | "Photo, added by Amit on 3 Dec" | Actions: Open, Share, Set as cover, Delete |
+| Member row (M2) | "Amit, Member" | Hint "Double-tap for options" |
 
 ---
 
@@ -1305,7 +2119,36 @@ Things this spec needs that are not yet explicit in `architecture/data-model.md`
 | E9 | Manual contacts (P4) | Keep aliases private: `people/{pid}/contacts/{id}` readable by owner only, or device-only. Spec assumes account-private so they survive reinstall. |
 | E10 | Shared on WhatsApp in History | Recommend yes (open point in whatsapp-share.md); type `shared_whatsapp` already exists. |
 | E11 | Last view per project, filters, collapsed sections | Device-local storage; not synced. |
-| E12 | Undo (if challenge C2 accepted) | Compensating write with `meta.undoOf: eventId`; History shows "undid". |
+| E12 | Undo (if challenge C2 accepted) | Compensating write with `meta.undoOf: eventId`; History shows "undid". (C2 was rejected; kept for the record.) |
+
+**M2 additions (2026-12-05).** Needs from section 12 that `architecture/data-model.md` does not yet cover. For the orchestrator and backend-m2; no architecture file was changed.
+
+| # | Need | Suggestion |
+|---|---|---|
+| E13 | A task-only assignee can't read `projects/{id}`, but T3 needs the project's name, key, colour, statuses and tags (status pill, tags row, breadcrumb, My Tasks grouping, Search chip) | A Function-maintained projection, e.g. `projectCards/{projectId}` `{name, key, color, avatar, columns, tags, accessIds}`, where `accessIds` = members + current task-only assignees. Rule: readable when `pid in accessIds` |
+| E14 | Task-only view shows "SUBTASKS · 1 of 3" and "2 subtasks you can't see" without reading the hidden subtasks | Denormalise `subtaskCount` and `subtaskDoneCount` on the parent. Subtask queries by an assignee must add `assigneeIds array-contains pid` so rules allow them |
+| E15 | Assignee rights follow the assignment, not the role (12.1): Viewers and non-members who are assigned can change status, their own `doneBy` entry, checklist `done` flags, and comment, react and attach in comments | Rules: on a task where `pid in assigneeIds`, allow those fields only. Comments and storage rules: create allowed for members (not viewers) and for assignees of that task |
+| E16 | "Unassign me" | Rule allowing an assignee to remove only their own id from `assigneeIds` (and `responsibleIds`). History `assignee_removed` with `meta.self: true`; Inbox item to the creator |
+| E17 | Comments with attachments | `comments.attachmentIds: string[]` (max 4) and `attachments.commentId?`. One storage object serves both the comment and the task grid |
+| E18 | Mentions render with each viewer's L2 name | Store the body with tokens such as `@{personId}` and keep `mentionIds` derived from them (validated by rules or the Function). Push excerpts use the sender-side profile name |
+| E19 | Threads one level deep | `parentCommentId` must point at a top-level comment (rules: the parent's `parentCommentId == null`). Reply notifications need the parent's `authorId` (the Function reads it) |
+| E20 | Deleted comment with replies keeps a placeholder | Soft delete (`deletedAt`), body cleared on the comment doc; the old body lives only in the `comment_deleted` audit entry (A27) |
+| E21 | Reactions limited to six | Rules validate the `reactions` keys against the fixed set (`thumbs_up, heart, laugh, party, surprised, thanks`) and that a person only adds or removes their own id |
+| E22 | Completion edge cases (A23) | Everyone mode: when the last part is marked, move to the first Done status (Function, actor = last marker). Forced completion records `meta.forced: true, meta.doneCount`. Reopen goes to the first In progress status if `doneBy` is not empty. Unassigning the last not-done person completes the task |
+| E23 | Inbox shape and badge | `inbox/{id}`: `type`, `projectId`, `taskId?`, `commentId?`, `actorIds`, `excerpt?`, `groupKey` (taskId + local day), `createdAt`, `readAt`. Written for dormant people too (no push). Add `people/{pid}.inboxUnread` (or a summary doc) kept by the Function for the tab and iOS app badge in the push payload |
+| E24 | Push preferences and reminders | `prefs/main`: `push {assignments, mentions, comments, status, reminders}`, `reminderLead` (`at_time` \| `1h` \| `1d`), `timeZone` (IANA, from the device) for 9:00 local reminders of date-only tasks, and dismissed one-time cards |
+| E25 | Reminders per person | `remindedAt` on the task can't track several assignees with different lead times. Use `remindedFor {pid: timestamp}` or `reminders/{taskId_pid}` docs, reset when `dueAt` changes |
+| E26 | Member events need a project-level History (J12, J13) | `projects/{id}/audit/{eventId}` written by `onMemberWrite` (types `member_added`, `member_role_changed`, `member_removed`, `member_left`, `owner_transferred`, `member_joined`, `default_completion_changed`). Adding via "Also add to project" also writes a task-level entry |
+| E27 | Only the Owner adds people, changes roles and removes (A28) | Matches the current rules summary. "Remove and unassign" needs a Function (or callable) to unassign across tasks, credited to the Owner with `meta.reason: member_removed` |
+| E28 | Transfer ownership is atomic and online-only | Callable `transferOwnership(projectId, toPersonId)`: swaps roles and `projects.ownerId` in one transaction; refuses pending people |
+| E29 | Personal project has no other members (A21) | Rule: `members` writes on `personal_<pid>` allow only the owner's own doc. Assignments stay allowed (task-only) |
+| E30 | Attachments | `attachments`: add `thumbPath` (512 px, uploaded by the client), `width`, `height`, `deletedAt`. Delete = soft delete of the doc plus removal of the Storage objects (privacy and cost; History keeps only the name). Client strips photo metadata before upload. An upload outbox is needed for offline (Storage does not queue offline) |
+| E31 | Dormant first sign-in summary | The welcome card reads Inbox items with `createdAt < claimedAt`; `claimedAt` is on the person's own doc. No new field |
+| E32 | Number-change Inbox item is written by the app | Allow the owner to create their own `inbox` items of type `number_changed` only (all other types are Function-only) |
+| E33 | Saved filters | `savedFilters/{id}`: `name`, `scope` (`project` \| `my_tasks`), `projectId?`, `query` (sort, group, statusTypes, priorities, due, tagIds, assigneeIds, creatorIds, mine, blockedOnly, projectIds), `createdAt`. Max 10 per scope, enforced in the client |
+| E34 | Global search includes task-only tasks, done ones too | Add a done-tasks listener for `assigneeIds array-contains pid` outside member projects (My Tasks' open query already covers open ones), within the existing scale note |
+| E35 | Push payload | `{inboxId, type, projectId, taskId?, commentId?, badge}` plus iOS `thread-id` / Android group = taskId, and the Android channel id per P7 category |
+| E36 | Invite link | `{appLink}` is a static store landing page; no token, no guest access (G7 OUT). Domain still open (whatsapp-share.md) |
 
 ---
 
@@ -1325,8 +2168,8 @@ Calls I made without asking, per the brief. Each is easy to reverse.
 | A8 | Quick add date suggestions are English only and applied only when the user taps the suggestion chip (no silent parsing). Treat as M1 stretch. |
 | A9 | Concurrent edits to the same field: last write wins; History shows both. No conflict dialog in v1. |
 | A10 | Archive is available on any task, not only done ones; archived tasks are read-only until unarchived. |
-| A11 | Viewers cannot comment (read-only role). |
-| A12 | @mentioning a non-member offers "Add and send" or "Send without adding"; without adding, the person is notified only if they can already see the task. |
+| A11 | Viewers cannot comment (read-only role), except on tasks assigned to them (A37). |
+| A12 | Superseded by A24 (written before task-only access was accepted). |
 | A13 | Deleted tasks have no permanent-delete action in the UI (retention is forever by decision). |
 | A14 | Country default comes from device region, India as fallback. |
 | A15 | Board columns default to To do / Doing / Done for new projects (data model). |
@@ -1335,6 +2178,28 @@ Calls I made without asking, per the brief. Each is easy to reverse.
 | A18 | Project keys are unique among the projects you own, 2–5 characters, A–Z and 0–9, starting with a letter. |
 | A19 | Inbox replaces nothing in M1; notification permission is never asked in M0/M1. |
 | A20 | Recently-used tags and projects are not shown as suggestions in M1 (keeps quick add predictable). |
+| A21 | The Personal project never has other members; its tasks can still be assigned to people, who get task-only access. |
+| A22 | Up to 10 assignees per task. |
+| A23 | Everyone completes edge cases: unassigning the last not-done person completes the task; adding someone to a done task keeps it done; reopening keeps parts already marked; switching to Anyone completes with a part done completes the task (the menu says so). |
+| A24 | Mentioning someone who can't see the task: the Owner can "Add to project and send"; anyone can "Send anyway", and then that person is not notified. Assigning is never offered from a mention. |
+| A25 | Threads are one level deep; replying to a reply stays in the same thread with an @mention pre-filled. |
+| A26 | Reactions are a fixed set of six (👍 ❤️ 😂 🎉 😮 🙏); no full emoji picker; no History entry and no notification. |
+| A27 | Only authors edit or delete their comments (no Owner moderation in v1). The deleted text stays visible from the History entry, in line with the complete audit trail (F6); the delete alert says History keeps a record. See owner questions. |
+| A28 | Only the Owner adds people to a project, changes roles and removes people (matches the rules summary). Members can still assign anyone, which gives task-only access. |
+| A29 | `{appLink}` is a store landing page on the project's own domain, still to be chosen; it carries no token. |
+| A30 | Invites sent through the system share sheet are not logged in History (the app can't know if they were sent). WhatsApp shares are logged (F5). |
+| A31 | Being added to a project or assigned needs no acceptance; "Leave project" and "Unassign me" undo it. |
+| A32 | Saved filters are personal and belong to one place (a project or My Tasks), up to 10 per place. |
+| A33 | Pushes have no actions (no inline reply) in v1. |
+| A34 | P7 switches affect push only; the Inbox always records. One global reminder lead time; date-only tasks are reminded at 9:00 local time. |
+| A35 | Removing a member keeps their assignments (and so task-only access) unless the Owner picks "Remove and unassign". |
+| A36 | Task-only assignees tick but don't add or delete checklist items, attach files only through comments, can Share, and can "Unassign me". |
+| A37 | A Viewer who is assigned a task gets assignee rights on that task only. |
+| A38 | Inbox grouping merges unread items per task per day; mentions and assignments never merge. Rows are never deleted. |
+| A39 | Comments read oldest first (conversation); History stays newest first (M1). |
+| A40 | Photos lose location metadata before upload; any file type except video can be attached; the cover is never set automatically. |
+| A41 | Transfer ownership needs a connection; other member changes queue offline. |
+| A42 | The Inbox tab ships with push in M2b; M2a keeps the three M1 tabs. |
 
 ---
 

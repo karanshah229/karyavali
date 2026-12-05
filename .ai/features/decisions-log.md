@@ -71,3 +71,7 @@ Newest last. Format: `date · ID · decision · reason`.
 2026-12-05 · L1/G6 · Invite mechanism: the system share sheet with a prefilled message and app link, sent from the user's phone. No server-sent SMS. Closes the open question on invites.
 2026-12-05 · B18/B20 · Attachments in Firebase Storage, rules mirror task access, 10 MB per file, images compressed on device, no video in v1.
 2026-12-05 · I1/I4/I5 · Push via Firebase Cloud Messaging through React Native Firebase; device tokens at people/{pid}/devices.
+2026-12-05 · owner · Standing instruction: do not wait for approvals or plans; build the entire app (M2-M4), then wait for owner testing.
+2026-12-05 · A27 · Deleted comment text stays readable in History (F6 complete audit trail covers comment deletes); the delete alert says History keeps a record. Orchestrator call under the owner's standing instruction.
+2026-12-05 · F3 moderation · Owners cannot delete other people's comments in v1; authors only.
+2026-12-05 · {appLink} · Configurable constant in the app; until a domain exists it points to the GitHub repository's releases page. No invite tokens (access comes from the phone number).
