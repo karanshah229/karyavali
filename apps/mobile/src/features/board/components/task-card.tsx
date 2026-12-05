@@ -30,7 +30,9 @@ export function TaskMeta({ info }: { info: CardInfo }) {
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
     >
-      {info.pinned ? <Icon as={Pin} size={14} className="text-muted-foreground" /> : null}
+      {info.pinned ? (
+        <Icon as={Pin} size={14} scaleWithText className="text-muted-foreground" />
+      ) : null}
       {info.shortId ? (
         <Text variant="footnote" className="text-muted-foreground">
           {info.shortId}
@@ -44,6 +46,7 @@ export function TaskMeta({ info }: { info: CardInfo }) {
           <Icon
             as={info.due.overdue ? CalendarX : CalendarDays}
             size={14}
+            scaleWithText
             className={
               info.due.overdue
                 ? 'text-destructive'
@@ -68,7 +71,7 @@ export function TaskMeta({ info }: { info: CardInfo }) {
       ) : null}
       {info.subtasks ? (
         <View className="flex-row items-center gap-1">
-          <Icon as={ListTree} size={14} className="text-muted-foreground" />
+          <Icon as={ListTree} size={14} scaleWithText className="text-muted-foreground" />
           <Text variant="footnote" className="text-muted-foreground">
             {info.subtasks.done}/{info.subtasks.total}
           </Text>
@@ -76,7 +79,7 @@ export function TaskMeta({ info }: { info: CardInfo }) {
       ) : null}
       {info.checklist ? (
         <View className="flex-row items-center gap-1">
-          <Icon as={ListChecks} size={14} className="text-muted-foreground" />
+          <Icon as={ListChecks} size={14} scaleWithText className="text-muted-foreground" />
           <Text variant="footnote" className="text-muted-foreground">
             {info.checklist.done}/{info.checklist.total}
           </Text>
@@ -92,7 +95,7 @@ export function TaskMeta({ info }: { info: CardInfo }) {
       ) : null}
       {info.failed ? (
         <View className="flex-row items-center gap-1">
-          <Icon as={CloudAlert} size={14} className="text-destructive" />
+          <Icon as={CloudAlert} size={14} scaleWithText className="text-destructive" />
           <Text variant="footnote" className="text-destructive">
             {BS.card.notSaved}
           </Text>

@@ -40,11 +40,11 @@ export function StatusPill({
       accessibilityLabel={fmt(T.status.label, { name })}
       accessibilityState={{ disabled: !!disabled }}
     >
-      <Icon as={meta.icon} size={18} className={meta.fg} />
+      <Icon as={meta.icon} size={18} scaleWithText className={meta.fg} />
       <Text variant="callout" className={meta.fg}>
         {name}
       </Text>
-      {disabled ? null : <Icon as={ChevronDown} size={16} className={meta.fg} />}
+      {disabled ? null : <Icon as={ChevronDown} size={16} scaleWithText className={meta.fg} />}
     </Pressable>
   );
 }

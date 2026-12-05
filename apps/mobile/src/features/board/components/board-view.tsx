@@ -480,7 +480,7 @@ export function BoardView({
                 className="min-h-24 items-center justify-center rounded-lg border border-dashed border-input active:bg-accent"
               >
                 <View className="flex-row items-center gap-2">
-                  <Icon as={Plus} size={18} className="text-primary" />
+                  <Icon as={Plus} size={18} scaleWithText className="text-primary" />
                   <Text className="text-primary">{BS.addStatus.replace('+ ', '')}</Text>
                 </View>
               </Pressable>
@@ -694,7 +694,7 @@ const BoardColumnView = React.memo(function BoardColumnView({
               accessibilityLabel={fmt(BS.addTaskLabel, { status: column.name })}
               className="min-h-12 flex-row items-center gap-2 rounded-lg px-2 active:bg-accent"
             >
-              <Icon as={Plus} size={18} className="text-primary" />
+              <Icon as={Plus} size={18} scaleWithText className="text-primary" />
               <Text className="flex-1 text-primary">{BS.addTask.replace('+ ', '')}</Text>
             </Pressable>
           ) : null}

@@ -120,6 +120,14 @@ export const BS = {
     descending: 'Descending',
     groupBy: 'Group by',
     group: { status: 'Status', priority: 'Priority', due: 'Due date', tag: 'Tag', none: 'None' },
+    /** Screen-reader labels for the group chips, so they differ from the Sort by rows. */
+    groupLabel: {
+      status: 'Group by status',
+      priority: 'Group by priority',
+      due: 'Group by due date',
+      tag: 'Group by tag',
+      none: 'No grouping',
+    },
     statusType: 'Status type',
     priority: 'Priority',
     due: 'Due',

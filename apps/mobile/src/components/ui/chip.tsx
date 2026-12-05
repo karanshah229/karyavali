@@ -65,6 +65,7 @@ export function Chip({
             <Icon
               as={icon}
               size={16}
+              scaleWithText
               className={selected ? 'text-primary' : 'text-muted-foreground'}
             />
           ) : null}

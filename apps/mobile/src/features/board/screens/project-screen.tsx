@@ -557,7 +557,7 @@ export function ProjectScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerClassName="gap-2 px-4 py-1"
+          contentContainerClassName="gap-2 px-4 py-1.5"
         >
           <Chip
             testID={TestIds.project.chipFilter}

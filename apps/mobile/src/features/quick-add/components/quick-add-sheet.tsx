@@ -230,7 +230,7 @@ function QuickAddForm() {
         maxLength={10000}
         placeholderTextColor={isDark ? '#A0A7B4' : '#5B6472'}
         style={{ maxHeight: 96 }}
-        className="min-h-10 py-1 text-foreground ios:text-subhead-ios android:text-subhead-android"
+        className="min-h-12 py-2 text-foreground ios:text-subhead-ios android:text-subhead-android"
       />
       {suggestion && draft.dueMs !== suggestion.dueMs ? (
         <Chip
@@ -246,7 +246,7 @@ function QuickAddForm() {
           horizontal
           keyboardShouldPersistTaps="always"
           showsHorizontalScrollIndicator={false}
-          contentContainerClassName="gap-2 py-1 pr-2"
+          contentContainerClassName="gap-2 py-1.5 pr-2"
           className="flex-1"
         >
           {inProject ? (

@@ -1,11 +1,44 @@
 {
-  "$comment": "Justified exceptions for npm run a11y:android. Each entry: check (required), screen / id / label (regexes, full match, optional) and reason (required; entries without a reason are ignored).",
+  "$comment": "Justified exceptions for npm run a11y:android. Each entry: check (required), screen / id / label (regexes, full match, optional) and reason (required; entries without a reason are ignored). touch-target entries may add hitSlop (a number or { top, bottom, left, right }, the value the code passes to the Pressable): uiautomator dumps show only the visual bounds, so the finding is allowed only when the measured size plus that slop is at least 48 x 48 dp. Never use hitSlop entries for controls without a real hitSlop in code.",
   "allow": [
     {
       "check": "duplicate-label",
       "screen": "people",
       "label": "Add by phone number",
       "reason": "ux-spec P3: the header person-plus button and the permission card button are both 'Add by phone number' and open the same P4 sheet, so the shared label is accurate."
+    },
+    {
+      "check": "touch-target",
+      "screen": "board|list",
+      "id": "project\\.chip-.*",
+      "hitSlop": 6,
+      "reason": "Chip (src/components/ui/chip.tsx): 36 dp visual with hitSlop 6, so the real target is 48 dp (ux-spec §17). The chip row's scroll content has 6 dp vertical padding so the slop is not clipped."
+    },
+    {
+      "check": "touch-target",
+      "screen": "filters",
+      "id": "filters\\.(direction|(group|category|priority|tag)-.*)",
+      "hitSlop": 6,
+      "reason": "Filter and sort chips use Chip (src/components/ui/chip.tsx): 36 dp visual with hitSlop 6, real target 48 dp (ux-spec §17)."
+    },
+    {
+      "check": "touch-target",
+      "screen": "quick-add",
+      "id": "quick-add\\.((project|status|due|priority|tags)-chip|suggestion)",
+      "hitSlop": 6,
+      "reason": "Quick add chips use Chip (src/components/ui/chip.tsx): 36 dp visual with hitSlop 6, real target 48 dp. The chip row's scroll content has 6 dp vertical padding so the slop is not clipped."
+    },
+    {
+      "check": "touch-target",
+      "screen": "search-results",
+      "id": "search\\.scope-.*",
+      "hitSlop": 4,
+      "reason": "Search scope chips (src/features/search/screens/search-screen.tsx): 40 dp visual with hitSlop 4, real target 48 dp."
+    },
+    {
+      "check": "text-not-scaled",
+      "id": "projects\\.icon-letters",
+      "reason": "Project icon letters or emoji (src/features/projects/components/project-icon.tsx) are a fixed-size badge sized to the tile (orchestrator decision, M2 phase 0). Decorative and hidden from screen readers; the project name next to it scales."
     }
   ]
 }

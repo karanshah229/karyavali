@@ -125,7 +125,7 @@ export function TagSheet({ ref, tags, canCreate, onCreate, onApply }: TagSheetPr
               accessibilityRole="button"
               accessibilityLabel={fmt(T.tags.create, { text: trimmed })}
             >
-              <Icon as={Plus} size={20} className="text-primary" />
+              <Icon as={Plus} size={20} scaleWithText className="text-primary" />
               <Text className="flex-1 text-primary">{fmt(T.tags.create, { text: trimmed })}</Text>
             </Pressable>
           ) : null}

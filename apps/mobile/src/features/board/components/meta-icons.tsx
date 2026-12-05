@@ -34,7 +34,9 @@ export const STATUS_CLASS: Record<StatusCategory, string> = {
 };
 
 export function StatusIcon({ category, size = 16 }: { category: StatusCategory; size?: number }) {
-  return <Icon as={STATUS_ICON[category]} size={size} className={STATUS_CLASS[category]} />;
+  return (
+    <Icon as={STATUS_ICON[category]} size={size} scaleWithText className={STATUS_CLASS[category]} />
+  );
 }
 
 /** Priority → distinct shape (design-tokens §2.4); colour is a second signal only. */
@@ -53,7 +55,14 @@ export const PRIORITY_CLASS: Record<Priority, string> = {
 };
 
 export function PriorityIcon({ priority, size = 16 }: { priority: Priority; size?: number }) {
-  return <Icon as={PRIORITY_ICON[priority]} size={size} className={PRIORITY_CLASS[priority]} />;
+  return (
+    <Icon
+      as={PRIORITY_ICON[priority]}
+      size={size}
+      scaleWithText
+      className={PRIORITY_CLASS[priority]}
+    />
+  );
 }
 
 export function priorityLabel(priority: Priority | null | undefined): string {
@@ -68,7 +77,7 @@ export function PendingChip() {
       accessible
       accessibilityLabel={BS.card.pendingLabel}
     >
-      <Icon as={CloudUpload} size={12} className="text-muted-foreground" />
+      <Icon as={CloudUpload} size={12} scaleWithText className="text-muted-foreground" />
       <Text variant="footnote" className="text-muted-foreground">
         {BS.card.pending}
       </Text>

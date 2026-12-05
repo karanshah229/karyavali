@@ -2,6 +2,7 @@ import * as React from 'react';
 import { View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
+import { TestIds } from '@/constants/test-ids';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { readableOn } from '@/theme/color';
 import { colors as palette, TAG_NAMES, type TagName } from '@/theme/tokens';
@@ -50,7 +51,8 @@ type ProjectIconProps = {
 /**
  * Rounded-square project icon (radius 10, distinguishes projects from people): colour fill with
  * an emoji or 1–2 letters in white or near-black, whichever has more contrast. Decorative: the
- * project name is always next to it.
+ * project name is always next to it. The letters are a fixed-size badge: they do not follow the
+ * system font size (allowlisted in maestro/a11y-allowlist.json).
  */
 export function ProjectIcon({ name, color, avatar, size = 40 }: ProjectIconProps) {
   const { colorScheme } = useColorScheme();
@@ -71,6 +73,7 @@ export function ProjectIcon({ name, color, avatar, size = 40 }: ProjectIconProps
       className="items-center justify-center"
     >
       <Text
+        testID={TestIds.projectsList.iconLetters}
         allowFontScaling={false}
         style={{ color: fg, fontSize: Math.round(size * 0.4), lineHeight: Math.round(size * 0.5) }}
         className="font-semibold"

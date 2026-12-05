@@ -150,7 +150,7 @@ export function SubtasksSection({
             accessibilityRole="button"
             accessibilityLabel={T.detail.addSubtask}
           >
-            <Icon as={Plus} size={20} className="text-primary" />
+            <Icon as={Plus} size={20} scaleWithText className="text-primary" />
             <Text className="flex-1 text-primary">{T.detail.addSubtask}</Text>
           </Pressable>
         )}

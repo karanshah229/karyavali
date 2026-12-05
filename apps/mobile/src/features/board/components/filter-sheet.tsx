@@ -104,6 +104,7 @@ export function FilterSheet({
                   key={key}
                   testID={TestIds.filters.group(key)}
                   label={BS.filters.group[key]}
+                  accessibilityLabel={BS.filters.groupLabel[key]}
                   selected={filters.group === key}
                   onPress={() => set({ group: key })}
                 />

@@ -4,7 +4,8 @@
  * Checks (ids are used in reports and in maestro/a11y-allowlist.json):
  *   missing-label     clickable/focusable/editable node with no text, content-desc or hint, and
  *                     (for containers) no labelled descendant TalkBack could read
- *   touch-target      clickable node smaller than 48 x 48 dp
+ *   touch-target      clickable node smaller than 48 x 48 dp (finding carries `size: { w, h }`
+ *                     in dp; dumps cannot see hitSlop, see isAllowed)
  *   duplicate-label   two or more clickable nodes on one screen with the same label but
  *                     different ids (ambiguous for screen-reader users)
  *   text-clipped      text node partly outside its clipping ancestor or the screen (any scale)
@@ -117,7 +118,7 @@ export function checkScreen({
   const root = parseHierarchy(xml);
   const dp = (px) => px / (density / 160);
   const findings = [];
-  const add = (check, n, message, level = 'error') =>
+  const add = (check, n, message, level = 'error', extra = {}) =>
     findings.push({
       screen,
       check,
@@ -127,6 +128,7 @@ export function checkScreen({
       element: describe(n),
       message,
       fontScale,
+      ...extra,
     });
 
   const nodes = [...walk(root)].filter((n) => ours(n, appId) && visible(n));
@@ -176,6 +178,8 @@ export function checkScreen({
         'touch-target',
         n,
         `Touch target ${w.toFixed(0)} x ${h.toFixed(0)} dp (minimum 48 x 48).`,
+        'error',
+        { size: { w, h } },
       );
   }
 
@@ -244,15 +248,49 @@ export function checkScreen({
   return { findings, textNodes: nodes.filter((n) => t(n)) };
 }
 
-/** Allowlist entries: { screen?, check, id?, label?, reason } (strings are regexes, full match). */
+const MIN_TARGET_DP = 48;
+
+/** hitSlop as the app passes it: a number, or { top, bottom, left, right } (missing sides 0). */
+function slopSides(slop) {
+  if (typeof slop === 'number') return { top: slop, bottom: slop, left: slop, right: slop };
+  const n = (v) => (typeof v === 'number' ? v : 0);
+  return { top: n(slop?.top), bottom: n(slop?.bottom), left: n(slop?.left), right: n(slop?.right) };
+}
+
+/**
+ * Effective touch target (dp) of a touch-target finding once the element's hitSlop is added.
+ * Null when the finding has no measured size.
+ */
+export function effectiveTarget(f, hitSlop) {
+  if (!f.size) return null;
+  const s = slopSides(hitSlop);
+  return { w: f.size.w + s.left + s.right, h: f.size.h + s.top + s.bottom };
+}
+
+/**
+ * Allowlist entries: { screen?, check, id?, label?, hitSlop?, reason } (strings are regexes,
+ * full match). Entries without a reason are ignored.
+ *
+ * `hitSlop` (touch-target only) is for controls whose visual box is under 48 dp but whose
+ * Pressable has a hitSlop that makes the real target at least 48 dp. uiautomator dumps only show
+ * the visual bounds, so the entry states the hitSlop the code passes (same value or object) and
+ * the finding is allowed only if the measured size plus that slop reaches 48 x 48 dp. A control
+ * that is still too small with its slop (or grows smaller) stays an error.
+ */
 export function isAllowed(f, allowlist) {
   const full = (re, s) => re === undefined || new RegExp(`^(?:${re})$`).test(s ?? '');
-  return allowlist.some(
-    (a) =>
-      a.reason &&
-      full(a.check, f.check) &&
-      full(a.screen, f.screen) &&
-      full(a.id, f.id) &&
-      full(a.label, f.label),
-  );
+  return allowlist.some((a) => {
+    if (!a.reason) return false;
+    if (
+      !full(a.check, f.check) ||
+      !full(a.screen, f.screen) ||
+      !full(a.id, f.id) ||
+      !full(a.label, f.label)
+    )
+      return false;
+    if (a.hitSlop === undefined) return true;
+    if (f.check !== 'touch-target') return false;
+    const eff = effectiveTarget(f, a.hitSlop);
+    return !!eff && eff.w >= MIN_TARGET_DP - 0.5 && eff.h >= MIN_TARGET_DP - 0.5;
+  });
 }

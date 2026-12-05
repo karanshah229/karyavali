@@ -16,8 +16,9 @@ type SegmentedControlProps<T extends string> = {
 };
 
 /**
- * Segmented control ("Board · List", status type). Each segment is a tab with selected state;
- * 48 dp tall. Selection haptic on change (§14.2), always with the visual change.
+ * Segmented control ("Board · List", status type). Each segment is a tab with selected state and a
+ * 48 dp target (the track adds a 4 dp inset around it). Selection haptic on change (§14.2), always
+ * with the visual change.
  */
 export function SegmentedControl<T extends string>({
   options,
@@ -30,7 +31,7 @@ export function SegmentedControl<T extends string>({
     <View
       role="tablist"
       accessibilityLabel={accessibilityLabel}
-      className={cn('min-h-12 flex-row rounded-lg bg-muted p-1', className)}
+      className={cn('flex-row rounded-lg bg-muted p-1', className)}
     >
       {options.map((option) => {
         const selected = option.value === value;
@@ -47,7 +48,7 @@ export function SegmentedControl<T extends string>({
                 onChange(option.value);
               }}
               className={cn(
-                'min-h-10 flex-1 items-center justify-center rounded-md px-3',
+                'min-h-12 flex-1 items-center justify-center rounded-md px-3',
                 selected && 'bg-card',
               )}
             >

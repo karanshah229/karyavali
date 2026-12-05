@@ -165,7 +165,7 @@ export function ChecklistSection({
             accessibilityRole="button"
             accessibilityLabel={T.detail.addItem}
           >
-            <Icon as={Plus} size={20} className="text-primary" />
+            <Icon as={Plus} size={20} scaleWithText className="text-primary" />
             <Text className="flex-1 text-primary">{T.detail.addItem}</Text>
           </Pressable>
         )}

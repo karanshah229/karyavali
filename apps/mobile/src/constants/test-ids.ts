@@ -341,6 +341,8 @@ export const TestIds = {
     menuPin: 'projects.menu-pin',
     menuSettings: 'projects.menu-settings',
     menuArchive: 'projects.menu-archive',
+    /** Letters or emoji inside every project icon (a11y allowlist: fixed-size badge). */
+    iconLetters: 'projects.icon-letters',
   },
   /** J2 New project */
   newProject: {

@@ -13,7 +13,8 @@
  * it dumps the uiautomator hierarchy and screenshot and checks (scripts/test-tools/a11y-checks.mjs):
  * labels on every control, 48 dp touch targets, duplicate labels, clipped / unscaled / ellipsized
  * text at 200%, and (warning only) estimated text contrast. Findings matching an entry in
- * maestro/a11y-allowlist.json (each needs a "reason") are reported as allowed.
+ * maestro/a11y-allowlist.json (each needs a "reason") are reported as allowed. A touch-target entry
+ * with "hitSlop" allows only elements whose measured size plus that slop reaches 48 x 48 dp.
  * Report: maestro/artifacts/a11y-<time>/report.md and .json. Exit 1 on any non-allowed error,
  * 3 when the tour itself failed. Font scale and dark mode are restored afterwards.
  */
@@ -150,6 +151,8 @@ for (const f of all) {
   const seen = unique.get(key);
   if (seen) {
     if (!seen.scales.includes(f.fontScale)) seen.scales.push(f.fontScale);
+    // Allowed only if every occurrence is (a hitSlop entry checks each measured size).
+    seen.allowed = seen.allowed && isAllowed(f, allowlist);
   } else unique.set(key, { ...f, scales: [f.fontScale], allowed: isAllowed(f, allowlist) });
 }
 const list = [...unique.values()].sort((a, b) =>

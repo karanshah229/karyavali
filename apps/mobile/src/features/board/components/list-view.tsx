@@ -100,7 +100,7 @@ export function ListView({
             accessibilityLabel={fmt(BS.addTaskLabel, { status: section.title })}
             className="mx-4 mb-2 min-h-12 flex-row items-center gap-2 px-2 active:bg-accent"
           >
-            <Icon as={Plus} size={18} className="text-primary" />
+            <Icon as={Plus} size={18} scaleWithText className="text-primary" />
             <Text className="flex-1 text-primary">{BS.addTask.replace('+ ', '')}</Text>
           </Pressable>
         ) : null
@@ -154,6 +154,7 @@ export const TaskRow = React.memo(function TaskRow({
         <Icon
           as={STATUS_ICON[task.statusCategory]}
           size={24}
+          scaleWithText
           className={STATUS_CLASS[task.statusCategory]}
         />
       </Pressable>

@@ -100,7 +100,7 @@ export function TagsScreen() {
             accessibilityLabel={PS.tags.newTag.replace('+ ', '')}
             className="min-h-12 flex-row items-center gap-2 rounded-xl bg-card px-4 active:bg-accent"
           >
-            <Icon as={Plus} size={20} className="text-primary" />
+            <Icon as={Plus} size={20} scaleWithText className="text-primary" />
             <Text className="flex-1 text-primary">{PS.tags.newTag.replace('+ ', '')}</Text>
           </Pressable>
         ) : null}
