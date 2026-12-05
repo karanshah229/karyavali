@@ -20,6 +20,7 @@ import {
   resolvePrefs,
   type PushData,
 } from '@karyavali/shared';
+import { adminApp } from '../lib/admin';
 import { isEmulator } from '../config';
 import { formatDueText, formatTime, mergeRow, pushText, type NotifyEvent } from './plan';
 
@@ -47,7 +48,7 @@ export const DEAD_TOKEN_CODES = [
 ];
 
 const fcmSender: PushSender = async (message) => {
-  const res = await getMessaging().sendEachForMulticast(message);
+  const res = await getMessaging(adminApp()).sendEachForMulticast(message);
   return res.responses.map((r, i) => ({
     token: message.tokens[i] as string,
     ok: r.success,
