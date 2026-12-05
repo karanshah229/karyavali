@@ -29,7 +29,14 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { canAddSubtask, canLogTime, isBlocked, showsPresence } from '@karyavali/shared';
+import {
+  canAddSubtask,
+  canLogTime,
+  canSetFieldValues,
+  isBlocked,
+  liveFieldDefs,
+  showsPresence,
+} from '@karyavali/shared';
 
 import { EmptyState } from '@/components/empty-state';
 import {
@@ -79,6 +86,7 @@ import { LinkedTaskDetail } from '@/features/board/linked/linked-task-detail';
 import { isMovedTombstone, MovedTask } from '@/features/board/linked/moved-task';
 import { useTaskM3 } from '@/features/board/linked/task-m3';
 import { usePeopleRows } from '@/features/contacts/hooks/use-people';
+import { TaskFieldRows } from '@/features/fields/components/task-field-rows';
 import type { SentenceAction } from '@/features/history/domain/history-sentences';
 import { InviteBanner } from '@/features/members/components/invite-banner';
 import {
@@ -154,7 +162,16 @@ import { taskStrings as T } from '../strings';
  * people (task-only or Viewers) work on the task, unassigned Viewers read (12.1). Assignees and
  * completion mode, relations with the Blocked badge, "Comments · History" with a composer.
  */
-export function TaskDetailScreen({ projectId, taskId }: { projectId: string; taskId: string }) {
+export function TaskDetailScreen({
+  projectId,
+  taskId,
+  focusFieldId,
+}: {
+  projectId: string;
+  taskId: string;
+  /** M4: Table → T3 with this Text / Number field focused (12B.6). */
+  focusFieldId?: string | null;
+}) {
   const router = useRouter();
   const taskState = useTask(projectId, taskId);
   const access = useProjectAccess(projectId);
@@ -181,7 +198,14 @@ export function TaskDetailScreen({ projectId, taskId }: { projectId: string; tas
   if (task.kind === 'mirror')
     return <LinkedTaskDetail task={task} project={access.project} role={access.role} />;
   if (task.deletedAt) return <DeletedTask task={task} project={access.project} />;
-  return <TaskDetail task={task} project={access.project} role={access.role} />;
+  return (
+    <TaskDetail
+      task={task}
+      project={access.project}
+      role={access.role}
+      focusFieldId={focusFieldId ?? null}
+    />
+  );
 }
 
 function DetailSkeleton() {
@@ -252,10 +276,12 @@ function TaskDetail({
   task,
   project,
   role,
+  focusFieldId = null,
 }: {
   task: TaskDoc;
   project: ProjectDoc | null;
   role: TaskRights['role'];
+  focusFieldId?: string | null;
 }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -364,6 +390,9 @@ function TaskDetail({
     nameOf: (id) => directory.person(id).name,
   });
   const readOnly = !rights.edit || m3.moving;
+  // M4 custom fields (12B.5): Owners and Members set values; Viewers and task-only people read.
+  const hasFields = !!project && liveFieldDefs(project.fieldDefs).length > 0;
+  const fieldsEditable = canSetFieldValues(role) && !task.archived && !m3.moving;
   const column = columnOf(project, task.columnId);
   const pinned = pinnedTasks.has(`${task.projectId}/${task.id}`);
   const isOwner = rights.isOwner;
@@ -945,7 +974,7 @@ function TaskDetail({
               rights={rights}
               directory={directory}
               viewerId={pid}
-              last={start == null && !showTimeRow}
+              last={start == null && !showTimeRow && !hasFields}
               onOpenPicker={openPicker}
               onSetMode={(mode) => project && actions.setCompletionMode(project, task, mode)}
               pending={pendingAssignees}
@@ -958,6 +987,15 @@ function TaskDetail({
                 })
               }
             />
+            {project && hasFields ? (
+              <TaskFieldRows
+                project={project}
+                task={task}
+                editable={fieldsEditable}
+                last={start == null && !showTimeRow}
+                focusFieldId={focusFieldId}
+              />
+            ) : null}
             {start != null ? (
               <PropertyRow
                 testID={TestIds.task.startRow}

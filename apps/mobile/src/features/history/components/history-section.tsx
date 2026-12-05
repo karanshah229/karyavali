@@ -62,7 +62,7 @@ export function HistorySection({
           {H.empty}
         </Text>
       ) : (
-        <HistoryList groups={groups} onAction={onAction} />
+        <HistoryList groups={groups} onAction={onAction} project={project} />
       )}
       {total > DETAIL_HISTORY_LIMIT ? (
         <Pressable

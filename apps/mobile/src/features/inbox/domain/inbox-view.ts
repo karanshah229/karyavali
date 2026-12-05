@@ -11,6 +11,7 @@ import {
   type TimestampLike,
 } from '@karyavali/shared';
 
+import { pausedText } from '@/features/rules/domain/rule-draft';
 import { fmt } from '@/i18n';
 
 import { IS } from '../strings';
@@ -30,6 +31,9 @@ export type Segment = { text: string; bold: boolean };
 export type InboxTarget =
   | { kind: 'task'; projectId: string; taskId: string; commentId: string | null }
   | { kind: 'project'; projectId: string }
+  /** M4: a paused rule → J21 (Owner); a stopped import → P13 with "Try again". */
+  | { kind: 'rule'; projectId: string; ruleId: string }
+  | { kind: 'import'; importId: string }
   /** M3 daily summary with something due or overdue: My Tasks (12A.15). */
   | { kind: 'my-tasks' }
   | {
@@ -161,7 +165,16 @@ export function eventSegments(
       return segmentsOf(S.rule_paused, {
         rule: meta.ruleName || S.aRule,
         project,
-        reason: meta.pausedLabel || S.pausedFallback,
+        // The label is only the removed thing's name: build the reason from code + label.
+        reason:
+          (meta.pausedCode
+            ? pausedText({
+                code: meta.pausedCode as never,
+                label: meta.pausedLabel ?? null,
+              })?.replace(/^Paused: /, '')
+            : null) ||
+          meta.pausedLabel ||
+          S.pausedFallback,
       });
     case 'import_assigned':
       return segmentsOf(S.import_assigned, { actor, project, n: meta.written ?? meta.total ?? 0 });
@@ -277,6 +290,10 @@ export function targetOf(
       newPhoneE164: item.meta.newPhoneE164 ?? null,
     };
   }
+  if (item.type === 'rule_paused' && item.projectId && item.meta?.ruleId)
+    return { kind: 'rule', projectId: item.projectId, ruleId: item.meta.ruleId };
+  if (item.type === 'import_stopped' && item.meta?.importId)
+    return { kind: 'import', importId: item.meta.importId };
   if (item.taskId && item.projectId && item.type !== 'removed_from_project')
     return {
       kind: 'task',

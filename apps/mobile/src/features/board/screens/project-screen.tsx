@@ -49,6 +49,7 @@ import {
   groupForList,
   isFiltered,
   localNoonOfDay,
+  fieldIdOf,
   matchesFilters,
   moveColumn,
   moveTask,
@@ -71,6 +72,7 @@ import {
   type TaskDoc,
 } from '@/data';
 import { useSavedFilters } from '@/data/saved-filters';
+import { useFieldPickers } from '@/features/fields/components/use-field-pickers';
 import { Facepile, membersHref } from '@/features/members';
 import { usePersonDirectory } from '@/features/members/hooks/use-person-directory';
 import { MS } from '@/features/members/strings';
@@ -112,7 +114,7 @@ import {
 import { buildSwimlanes, defaultLanesBy } from '../domain/swimlanes';
 import { nextHeaderSort, visibleColumns, type CellContext } from '../domain/table';
 import { LS } from '../m3-strings';
-import { projectSubHref, PROJECTS_HREF } from '../navigation';
+import { projectSubHref, PROJECTS_HREF, taskHref as taskHrefString } from '../navigation';
 import { useBoardPrefs, useProjectPrefs } from '../stores/board-prefs';
 import { BS } from '../strings';
 
@@ -213,10 +215,13 @@ export function ProjectScreen() {
     [allTasks, project],
   );
   const columns = React.useMemo(() => project?.columns ?? [], [project?.columns]);
+  // M4 custom fields (12B.6): filters, sort, List grouping, lanes, Table columns and search.
+  const fieldDefs = project?.fieldDefs;
+  const fieldPickers = useFieldPickers(project);
 
   const groups = React.useMemo(
-    () => groupByColumn(columns, topLevel, filters, now, search, project?.key ?? ''),
-    [columns, topLevel, filters, now, search, project?.key],
+    () => groupByColumn(columns, topLevel, filters, now, search, project?.key ?? '', fieldDefs),
+    [columns, topLevel, filters, now, search, project?.key, fieldDefs],
   );
 
   const failed = React.useMemo(
@@ -276,8 +281,9 @@ export function ProjectScreen() {
 
   const matchCount = React.useMemo(
     () =>
-      topLevel.filter((t) => matchesFilters(t, filters, now, search, project?.key ?? '')).length,
-    [topLevel, filters, now, search, project?.key],
+      topLevel.filter((t) => matchesFilters(t, filters, now, search, project?.key ?? '', fieldDefs))
+        .length,
+    [topLevel, filters, now, search, project?.key, fieldDefs],
   );
 
   // Announce result counts when filters change (§17 live regions).
@@ -300,14 +306,16 @@ export function ProjectScreen() {
       }));
     }
     const visibleTasks = topLevel.filter((t) =>
-      matchesFilters(t, filters, now, search, project.key),
+      matchesFilters(t, filters, now, search, project.key, fieldDefs),
     );
-    return groupForList(visibleTasks, filters.group, filters, now, project.tags).map((s) => ({
-      key: `${filters.group}:${s.key}`,
-      title: s.title,
-      tasks: s.tasks,
-    }));
-  }, [project, filters, groups, topLevel, now, search]);
+    return groupForList(visibleTasks, filters.group, filters, now, project.tags, fieldDefs).map(
+      (s) => ({
+        key: `${filters.group}:${s.key}`,
+        title: s.title,
+        tasks: s.tasks,
+      }),
+    );
+  }, [project, filters, groups, topLevel, now, search, fieldDefs]);
 
   // Done-type sections start collapsed when they hold more than 5 tasks (unless toggled).
   const collapsed = React.useMemo(() => {
@@ -368,17 +376,20 @@ export function ProjectScreen() {
 
   // ---------- M3 views (12A.10–12A.12) ----------
   const tableColumns = React.useMemo(
-    () => visibleColumns(prefs.tableColumns ?? null, peopleIds.length),
-    [prefs.tableColumns, peopleIds.length],
+    () => visibleColumns(prefs.tableColumns ?? null, peopleIds.length, fieldDefs),
+    [prefs.tableColumns, peopleIds.length, fieldDefs],
   );
   const tableTasks = React.useMemo(
     () =>
       sortTasks(
-        topLevel.filter((t) => matchesFilters(t, filters, now, search, project?.key ?? '')),
+        topLevel.filter((t) =>
+          matchesFilters(t, filters, now, search, project?.key ?? '', fieldDefs),
+        ),
         filters.sort,
         filters.direction,
+        fieldDefs,
       ),
-    [topLevel, filters, now, search, project?.key],
+    [topLevel, filters, now, search, project?.key, fieldDefs],
   );
   const cellCtx: CellContext = React.useMemo(
     () => ({
@@ -388,14 +399,26 @@ export function ProjectScreen() {
       tags: project?.tags ?? {},
       personName: (id) => directory.get(id).name,
       nowMs: now,
+      fieldDefs,
     }),
-    [project?.key, project?.tags, columns, directory, now],
+    [project?.key, project?.tags, columns, directory, now, fieldDefs],
   );
   const calendarTasks = React.useMemo(
-    () => allTasks.filter((t) => matchesFilters(t, filters, now, search, project?.key ?? '')),
-    [allTasks, filters, now, search, project?.key],
+    () =>
+      allTasks.filter((t) =>
+        matchesFilters(t, filters, now, search, project?.key ?? '', fieldDefs),
+      ),
+    [allTasks, filters, now, search, project?.key, fieldDefs],
   );
-  const lanesBy = prefs.lanesBy ?? defaultLanesBy(peopleIds.length);
+  const storedLanes = prefs.lanesBy ?? null;
+  // A lanes field deleted since (or no longer Select) falls back to the default.
+  const lanesField = storedLanes ? fieldIdOf(storedLanes) : null;
+  const lanesBy =
+    storedLanes && (!lanesField || fieldDefs?.[lanesField]?.deletedAt == null)
+      ? lanesField && fieldDefs?.[lanesField]?.type !== 'select'
+        ? defaultLanesBy(peopleIds.length)
+        : storedLanes
+      : defaultLanesBy(peopleIds.length);
   const swimlaneModel = React.useMemo(
     () =>
       view === 'swimlanes'
@@ -403,9 +426,10 @@ export function ProjectScreen() {
             me: pid,
             personName: (id) => directory.get(id).name,
             tags: project?.tags ?? {},
+            fieldDefs,
           })
         : null,
-    [view, groups, lanesBy, pid, directory, project?.tags],
+    [view, groups, lanesBy, pid, directory, project?.tags, fieldDefs],
   );
   const collapsedLanes = React.useMemo(
     () => new Set(prefs.collapsedLanes ?? []),
@@ -833,7 +857,11 @@ export function ProjectScreen() {
           variant="footnote"
           className="mx-4 text-muted-foreground"
         >
-          {fmt(BS.sortedNote, { sort: BS.filters.sort[filters.sort] })}
+          {fmt(BS.sortedNote, {
+            sort: fieldIdOf(filters.sort)
+              ? (fieldDefs?.[fieldIdOf(filters.sort) as string]?.name ?? '')
+              : BS.filters.sort[filters.sort as keyof typeof BS.filters.sort],
+          })}
         </Text>
       ) : null}
       {viewerNote ? (
@@ -931,13 +959,22 @@ export function ProjectScreen() {
             canWork={actions.canWork}
             header={subHeader}
             onHeaderSort={(key) => {
-              const next = nextHeaderSort(filters, key);
+              const next = nextHeaderSort(filters, key, fieldDefs);
               if (next) setFilters({ ...filters, ...next });
             }}
             onColumns={() => setColumnsOpen(true)}
             onOpen={(t) => onAction(t, { kind: 'open' })}
             onComplete={(t) => onAction(t, { kind: 'complete' })}
             onEdit={(t, kind) => pickers.open(t, kind)}
+            onEditField={(t, fieldId) => {
+              // Text and Number edit in T3, scrolled to the row with its field focused (12B.6).
+              const type = fieldDefs?.[fieldId]?.type;
+              if (type === 'text' || type === 'number')
+                router.push(
+                  `${taskHrefString(projectId, t.id)}?field=${encodeURIComponent(fieldId)}` as never,
+                );
+              else fieldPickers.open(t, fieldId);
+            }}
             onAddTask={() => addTaskIn()}
           />
         )
@@ -1008,6 +1045,7 @@ export function ProjectScreen() {
             : undefined
         }
         tags={project.tags}
+        fieldDefs={fieldDefs}
         people={peopleIds.map((id) => ({ personId: id, name: directory.get(id).name }))}
         canSaveFilter={canSaveFilter}
         onSaveFilter={() => {
@@ -1018,6 +1056,7 @@ export function ProjectScreen() {
                 me: pid,
                 tagName: (id) => project?.tags[id]?.name ?? null,
                 personName: (id) => directory.get(id).name,
+                fieldName: (id) => fieldDefs?.[id]?.name ?? null,
               }),
             ),
           );
@@ -1026,6 +1065,7 @@ export function ProjectScreen() {
       {savedManager.element}
       {completion.element}
       {pickers.element}
+      {fieldPickers.element}
       <TaskPickerSheet
         open={taskPickerOpen}
         project={project}
@@ -1038,6 +1078,7 @@ export function ProjectScreen() {
         onChange={(next) => useBoardPrefs.getState().setTableColumns(projectId, next)}
         onReset={() => useBoardPrefs.getState().setTableColumns(projectId, null)}
         onClose={() => setColumnsOpen(false)}
+        fieldDefs={fieldDefs}
       />
       <ActionSheet
         open={laneMenuOpen}

@@ -96,6 +96,9 @@ export const PS = {
     deleteBody: '{n} tasks are in {status}. Move them to:',
     deleteBodyOne: '1 task is in {status}. Move it to:',
     deleteBodyNone: 'Tasks moved here later go to:',
+    /** M4 (12B.18). */
+    rulesUse: "{n} rules use {status}. They'll be paused.",
+    ruleUses: "1 rule uses {status}. It'll be paused.",
     deleteConfirm: 'Delete and move',
   },
   editStatus: {
@@ -126,6 +129,9 @@ export const PS = {
     edit: 'Edit tag',
     deleteTitle: 'Delete tag "{tag}"?',
     deleteBody: 'It will be removed from {n} tasks.',
+    /** M4 (12B.18). */
+    rulesUse: "{n} rules use this tag. They'll be paused.",
+    ruleUses: "1 rule uses this tag. It'll be paused.",
     colour: 'Colour',
   },
   archivedTasks: {

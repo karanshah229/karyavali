@@ -3,17 +3,24 @@ import {
   Archive,
   ArchiveRestore,
   CircleCheckBig,
+  FileUp,
   FolderX,
+  LayoutTemplate,
   ListOrdered,
+  SlidersHorizontal,
   Tag,
   Trash2,
+  TriangleAlert,
   UsersRound,
+  Zap,
 } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import {
+  isRuleActive,
+  liveFieldDefs,
   LIMITS,
   validateProjectDescription,
   validateProjectKey,
@@ -24,6 +31,7 @@ import { EmptyState } from '@/components/empty-state';
 import { ListRow, ListSection } from '@/components/list-row';
 import { ActionSheet } from '@/components/ui/action-sheet';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -36,11 +44,17 @@ import {
   useAllProjects,
   useMembers,
   useProject,
+  useProjectRole,
 } from '@/data';
 import { projectSubHref, PROJECTS_HREF } from '@/features/board/navigation';
 import { BS } from '@/features/board/strings';
+import { FS } from '@/features/fields/strings';
+import { ExportSheet } from '@/features/import-export/components/export-sheet';
 import { membersHref } from '@/features/members';
 import { MS } from '@/features/members/strings';
+import { useRules } from '@/features/rules/data/rules';
+import { fieldsHref, rulesHref } from '@/features/rules/navigation';
+import { SaveTemplateSheet } from '@/features/templates';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
@@ -70,6 +84,12 @@ export function ProjectSettingsScreen() {
   const [completionOpen, setCompletionOpen] = React.useState(false);
   const shared = !!project && !project.personal;
   const members = useMembers(shared ? projectId : null);
+  // M4 (12B.18): Advanced (Fields, Rules) and Data (Export, Save as template).
+  const { role } = useProjectRole(project);
+  const readsRules = role === 'owner' || role === 'member';
+  const rules = useRules(readsRules ? projectId : null).data;
+  const [exportOpen, setExportOpen] = React.useState(false);
+  const [templateOpen, setTemplateOpen] = React.useState(false);
 
   if (loading) return <View className="flex-1 bg-background" />;
   if (!project) {
@@ -117,6 +137,11 @@ export function ProjectSettingsScreen() {
   };
 
   const created = millis(project.createdAt);
+  const fieldCount = liveFieldDefs(project.fieldDefs).length;
+  const rulesOn = rules.filter((r) => isRuleActive(r)).length;
+  const rulesPaused = rules.filter((r) => r.state === 'paused').length;
+  const rulesValue =
+    rules.length === 0 ? FS.settings.none : fmt(FS.settings.rulesOn, { n: rulesOn });
   const tagCount = Object.keys(project.tags).length;
 
   return (
@@ -269,6 +294,47 @@ export function ProjectSettingsScreen() {
           </ListSection>
         ) : null}
 
+        {isOwner || readsRules ? (
+          <ListSection header={FS.settings.advanced}>
+            {isOwner ? (
+              <ListRow
+                testID={TestIds.m4Entry.fieldsRow}
+                icon={SlidersHorizontal}
+                title={FS.settings.fields}
+                value={fieldCount ? String(fieldCount) : FS.settings.none}
+                navigates
+                onPress={() => router.push(fieldsHref(project.id))}
+                className="border-b border-border"
+              />
+            ) : null}
+            <ListRow
+              testID={TestIds.m4Entry.rulesRow}
+              icon={Zap}
+              title={FS.settings.rules}
+              value={rulesValue}
+              accessibilityLabel={[
+                FS.settings.rules,
+                rulesValue,
+                rulesPaused ? fmt(FS.settings.rulesPaused, { n: rulesPaused }) : null,
+              ]
+                .filter(Boolean)
+                .join(', ')}
+              trailing={
+                rulesPaused ? (
+                  <View className="flex-row items-center gap-1">
+                    <Icon as={TriangleAlert} size={14} className="text-destructive" />
+                    <Text variant="footnote" className="text-destructive">
+                      {fmt(FS.settings.rulesPaused, { n: rulesPaused })}
+                    </Text>
+                  </View>
+                ) : null
+              }
+              navigates
+              onPress={() => router.push(rulesHref(project.id))}
+            />
+          </ListSection>
+        ) : null}
+
         <ListSection header={PS.settings.tasks}>
           <ListRow
             testID={TestIds.projectSettings.archivedTasksRow}
@@ -285,6 +351,24 @@ export function ProjectSettingsScreen() {
             navigates
             onPress={() => router.push(projectSubHref(project.id, 'deleted'))}
           />
+        </ListSection>
+
+        <ListSection header={FS.settings.data}>
+          <ListRow
+            testID={TestIds.m4Entry.exportRow}
+            icon={FileUp}
+            title={FS.settings.exportProject}
+            onPress={() => setExportOpen(true)}
+            className={isOwner ? 'border-b border-border' : undefined}
+          />
+          {isOwner ? (
+            <ListRow
+              testID={TestIds.m4Entry.saveTemplateRow}
+              icon={LayoutTemplate}
+              title={FS.settings.saveTemplate}
+              onPress={() => setTemplateOpen(true)}
+            />
+          ) : null}
         </ListSection>
 
         {isOwner ? (
@@ -347,6 +431,14 @@ export function ProjectSettingsScreen() {
           router.dismissTo(PROJECTS_HREF);
         }}
       />
+      <ExportSheet open={exportOpen} onClose={() => setExportOpen(false)} projectId={project.id} />
+      {isOwner ? (
+        <SaveTemplateSheet
+          open={templateOpen}
+          onClose={() => setTemplateOpen(false)}
+          projectId={project.id}
+        />
+      ) : null}
       <ActionSheet
         open={completionOpen}
         onClose={() => setCompletionOpen(false)}

@@ -124,6 +124,8 @@ export const LS = {
     subtasksOne: 'Its 1 subtask moves with it.',
     topLevel: 'It will no longer be a subtask of {id}.',
     tags: "Tags {project} doesn't have are removed: {tags}.",
+    /** M4 (12B.18 T19). */
+    fields: "Fields {project} doesn't have are removed: {fields}.",
     assigneeOne: "{name} isn't in {project} and will keep access to this task only.",
     assignees: "{n} assignees aren't in {project} and will keep access to this task only.",
     linked: 'Its Linked tasks in other projects keep following it.',
@@ -157,6 +159,8 @@ export const LS = {
     footnote:
       'Notes, priority, tags, dates and repeat are copied. Comments, History, attachments and time spent are not. The copy and the original show each other under Relations.',
     tagsNote: 'Tags not in {project} are left out: {tags}.',
+    /** M4 (12B.18 T16). */
+    fieldsNote: "Fields {project} doesn't have are left out: {fields}.",
   },
 
   // ---------- J3 view switcher (12A.9) ----------

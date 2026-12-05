@@ -11,6 +11,8 @@ export const searchStrings = {
   tasks: 'Tasks',
   showAll: 'Show all',
   goTo: 'Go to {id}',
+  /** M4 (12B.11): a task imported with this original ID. */
+  importedFrom: 'Imported from {id}',
   emptyTitle: 'Search your tasks',
   emptyBody: 'Find tasks and projects, including tasks shared with you.',
   noResultsTitle: 'No results for "{q}"',

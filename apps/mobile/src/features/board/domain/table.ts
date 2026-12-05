@@ -3,12 +3,20 @@
  * order). Column set, header sort (the same setting as J4 "Sort by"), cell text and the row's
  * screen-reader label. Pure, unit-tested (table.test.ts).
  */
-import { shortTaskId, type Tag } from '@karyavali/shared';
+import {
+  liveFieldDef,
+  liveFieldDefs,
+  shortTaskId,
+  SORTABLE_FIELD_TYPES,
+  type FieldDef,
+  type Tag,
+} from '@karyavali/shared';
 
 import type { BoardFilters, SortKey } from '@/data/board';
 import { formatDueDate, isOverdue, taskDueHasTime, taskDueMs, taskStartMs } from '@/data/dates';
 import { millis } from '@/data/mappers';
 import type { TaskDoc } from '@/data/types';
+import { fieldDisplay } from '@/features/fields/domain/field-format';
 import { fmt } from '@/i18n';
 
 import { LS } from '../m3-strings';
@@ -28,9 +36,31 @@ export const TABLE_COLUMNS = [
   'updated',
   'id',
 ] as const;
-export type TableColumn = (typeof TABLE_COLUMNS)[number];
+export type BuiltInColumn = (typeof TABLE_COLUMNS)[number];
+/** M4: a custom field column, key `field-{fieldId}` (12B.6), off by default, after the built-ins. */
+export type FieldColumn = `field-${string}`;
+export type TableColumn = BuiltInColumn | FieldColumn;
 
-export const COLUMN_TITLES: Record<TableColumn, string> = {
+type FieldDefs = Record<string, FieldDef<unknown>> | null | undefined;
+
+/** The field id of a `field-{id}` column, else null. */
+export function fieldOfColumn(c: string): string | null {
+  return c.startsWith('field-') && c.length > 6 ? c.slice(6) : null;
+}
+
+/** Field columns of the project, in J18 order. */
+export function fieldColumns(fieldDefs: FieldDefs): FieldColumn[] {
+  return liveFieldDefs(fieldDefs).map(([id]) => `field-${id}` as FieldColumn);
+}
+
+/** Header title of any column (fields by name). */
+export function columnTitle(c: TableColumn, fieldDefs?: FieldDefs): string {
+  const f = fieldOfColumn(c);
+  if (f) return liveFieldDef(fieldDefs, f)?.name ?? '';
+  return COLUMN_TITLES[c as BuiltInColumn];
+}
+
+export const COLUMN_TITLES: Record<BuiltInColumn, string> = {
   status: LS.table.status,
   due: LS.table.due,
   priority: LS.table.priority,
@@ -45,7 +75,7 @@ export const COLUMN_TITLES: Record<TableColumn, string> = {
 };
 
 /** Default columns: Status, Due date, Priority, and Assignees in projects with 2+ people. */
-export function defaultColumns(peopleCount: number): TableColumn[] {
+export function defaultColumns(peopleCount: number): BuiltInColumn[] {
   return peopleCount >= 2
     ? ['status', 'due', 'priority', 'assignees']
     : ['status', 'due', 'priority'];
@@ -55,9 +85,13 @@ export function defaultColumns(peopleCount: number): TableColumn[] {
 export function visibleColumns(
   stored: readonly string[] | null | undefined,
   peopleCount: number,
+  fieldDefs?: FieldDefs,
 ): TableColumn[] {
   const chosen = new Set<string>(stored ?? defaultColumns(peopleCount));
-  return TABLE_COLUMNS.filter((c) => chosen.has(c));
+  return [
+    ...TABLE_COLUMNS.filter((c) => chosen.has(c)),
+    ...fieldColumns(fieldDefs).filter((c) => chosen.has(c)),
+  ];
 }
 
 /** J17 switch: show or hide one column; keeps the fixed order. */
@@ -65,17 +99,21 @@ export function toggleColumn(
   current: readonly TableColumn[],
   column: TableColumn,
   on: boolean,
+  fieldDefs?: FieldDefs,
 ): TableColumn[] {
-  const set = new Set(current);
+  const set = new Set<string>(current);
   if (on) set.add(column);
   else set.delete(column);
-  return TABLE_COLUMNS.filter((c) => set.has(c));
+  return [
+    ...TABLE_COLUMNS.filter((c) => set.has(c)),
+    ...fieldColumns(fieldDefs).filter((c) => set.has(c)),
+  ];
 }
 
 // ---------- header sort ----------
 
 /** Which J4 sort a header stands for ("Task" = title). Other columns don't sort. */
-export const HEADER_SORT: Partial<Record<TableColumn | 'task', SortKey>> = {
+export const HEADER_SORT: Partial<Record<BuiltInColumn | 'task', SortKey>> = {
   task: 'title',
   due: 'dueAt',
   priority: 'priority',
@@ -84,11 +122,22 @@ export const HEADER_SORT: Partial<Record<TableColumn | 'task', SortKey>> = {
 };
 
 /** Header tap: ascending, then descending, then back to Manual. */
+/** The J4 sort a header stands for: built-ins, and Number, Date and Select field columns. */
+export function headerSortKey(header: TableColumn | 'task', fieldDefs?: FieldDefs): SortKey | null {
+  const f = fieldOfColumn(header);
+  if (f) {
+    const def = liveFieldDef(fieldDefs, f);
+    return def && SORTABLE_FIELD_TYPES.includes(def.type) ? `field:${f}` : null;
+  }
+  return HEADER_SORT[header as BuiltInColumn | 'task'] ?? null;
+}
+
 export function nextHeaderSort(
   filters: Pick<BoardFilters, 'sort' | 'direction'>,
   header: TableColumn | 'task',
+  fieldDefs?: FieldDefs,
 ): Pick<BoardFilters, 'sort' | 'direction'> | null {
-  const key = HEADER_SORT[header];
+  const key = headerSortKey(header, fieldDefs);
   if (!key) return null;
   if (filters.sort !== key) return { sort: key, direction: 'asc' };
   if (filters.direction === 'asc') return { sort: key, direction: 'desc' };
@@ -99,8 +148,9 @@ export function nextHeaderSort(
 export function headerSortState(
   filters: Pick<BoardFilters, 'sort' | 'direction'>,
   header: TableColumn | 'task',
+  fieldDefs?: FieldDefs,
 ): 'asc' | 'desc' | null {
-  const key = HEADER_SORT[header];
+  const key = headerSortKey(header, fieldDefs);
   return key && filters.sort === key ? filters.direction : null;
 }
 
@@ -108,10 +158,11 @@ export function headerSortState(
 export function headerLabel(
   filters: Pick<BoardFilters, 'sort' | 'direction'>,
   header: TableColumn | 'task',
+  fieldDefs?: FieldDefs,
 ): string {
-  const title = header === 'task' ? LS.table.task : COLUMN_TITLES[header];
-  if (!HEADER_SORT[header]) return title;
-  const state = headerSortState(filters, header);
+  const title = header === 'task' ? LS.table.task : columnTitle(header, fieldDefs);
+  if (!headerSortKey(header, fieldDefs)) return title;
+  const state = headerSortState(filters, header, fieldDefs);
   return [
     fmt(LS.table.sortBy, { column: title }),
     state === 'asc' ? LS.table.sortedAsc : state === 'desc' ? LS.table.sortedDesc : null,
@@ -128,6 +179,8 @@ export type CellContext = {
   tags: Record<string, Tag>;
   personName(id: string): string;
   nowMs: number;
+  /** M4: field definitions for field columns. */
+  fieldDefs?: FieldDefs;
 };
 
 export type Cell = {
@@ -157,7 +210,17 @@ const linked = (t: Pick<TaskDoc, 'kind'>) => t.kind === 'mirror';
 
 /** Text of one cell. Linked tasks show only status and the shared due date (12A.10). */
 export function tableCell(task: TaskDoc, column: TableColumn, ctx: CellContext): Cell {
-  switch (column) {
+  const fieldId = fieldOfColumn(column);
+  if (fieldId) {
+    // M4 (12B.6): Text first line, Number formatted, Date "5 Dec", Select option, "Yes"/"No".
+    const def = liveFieldDef(ctx.fieldDefs, fieldId);
+    if (!def || linked(task)) return EMPTY;
+    const text = fieldDisplay(def, task.fields?.[fieldId], { short: true });
+    if (text === null) return EMPTY;
+    const first = text.split(/\r?\n/)[0] ?? text;
+    return { text: first, spoken: `${def.name} ${text}` };
+  }
+  switch (column as BuiltInColumn) {
     case 'status': {
       const name = ctx.statusName(task.columnId, task.statusCategory);
       return { text: name, spoken: name };
@@ -231,7 +294,7 @@ export function tableCell(task: TaskDoc, column: TableColumn, ctx: CellContext):
   }
 }
 
-const SPOKEN_PART: Record<TableColumn, string> = {
+const SPOKEN_PART: Record<BuiltInColumn, string> = {
   status: LS.table.statusPart,
   due: LS.table.duePart,
   priority: LS.table.priorityPart,
@@ -257,7 +320,10 @@ export function tableRowLabel(
   const parts = [task.title];
   for (const c of columns) {
     const cell = tableCell(task, c, ctx);
-    if (cell.spoken) parts.push(fmt(SPOKEN_PART[c], { value: cell.spoken }));
+    if (!cell.spoken) continue;
+    parts.push(
+      fieldOfColumn(c) ? cell.spoken : fmt(SPOKEN_PART[c as BuiltInColumn], { value: cell.spoken }),
+    );
   }
   return parts.map((p) => (/[.!?]$/.test(p) ? p : `${p}.`)).join(' ');
 }
@@ -268,6 +334,7 @@ export function editableCell(
   column: TableColumn,
 ): 'status' | 'due' | 'priority' | 'assignees' | 'tags' | null {
   if (linked(task)) return column === 'status' ? 'status' : null;
+  if (fieldOfColumn(column)) return null;
   return column === 'status' ||
     column === 'due' ||
     column === 'priority' ||

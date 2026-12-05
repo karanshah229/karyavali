@@ -44,6 +44,19 @@ export default function ProjectsLayout() {
         name="project/[projectId]/members/transfer"
         options={{ headerLargeTitleEnabled: false }}
       />
+      {/* M4: J18 Fields, J20 Rules, J21 Edit rule (push). */}
+      <Stack.Screen
+        name="project/[projectId]/fields"
+        options={{ headerLargeTitleEnabled: false }}
+      />
+      <Stack.Screen
+        name="project/[projectId]/rules/index"
+        options={{ headerLargeTitleEnabled: false }}
+      />
+      <Stack.Screen
+        name="project/[projectId]/rules/[ruleId]"
+        options={{ headerLargeTitleEnabled: false }}
+      />
       <Stack.Screen name="archived-projects" options={{ headerLargeTitleEnabled: false }} />
       <Stack.Screen
         name="new-project"

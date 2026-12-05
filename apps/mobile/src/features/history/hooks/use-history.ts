@@ -120,6 +120,7 @@ export function useHistoryGroups({
       tags: project?.tags ?? {},
       nowMs,
       ...(taskLabel ? { taskLabel } : {}),
+      fieldName: (id: string) => project?.fieldDefs?.[id]?.name ?? null,
     };
     const serverEvents = events.map(toFormatterEvent).filter((e) => matchesFilter(e, filter));
     const all = historySentences(serverEvents, ctx);

@@ -3,7 +3,7 @@
  * column. Same lane order in every column; a lane empty in every column is hidden; a task with
  * several assignees or tags sits in each of their lanes. Pure, unit-tested (swimlanes.test.ts).
  */
-import type { Priority, Tag } from '@karyavali/shared';
+import { liveFieldDef, type FieldDef, type Priority, type Tag } from '@karyavali/shared';
 
 import type { BoardColumn } from '@/data/board';
 import type { TaskDoc } from '@/data/types';
@@ -16,7 +16,7 @@ import type { LanesBy } from '../stores/board-prefs';
 export type Lane = {
   key: string;
   title: string;
-  kind: 'person' | 'priority' | 'tag' | 'none' | 'linked';
+  kind: 'person' | 'priority' | 'tag' | 'none' | 'linked' | 'option';
   personId?: string;
   priority?: Priority;
   tagColor?: string;
@@ -28,9 +28,17 @@ export function defaultLanesBy(peopleCount: number): LanesBy {
   return peopleCount >= 2 ? 'assignee' : 'priority';
 }
 
+const fieldOfLanes = (by: LanesBy): string | null => (by.startsWith('field:') ? by.slice(6) : null);
+
 /** Lane keys a task belongs to. */
 export function laneKeysOf(task: TaskDoc, by: LanesBy): string[] {
   const linked = task.kind === 'mirror';
+  const fieldId = fieldOfLanes(by);
+  if (fieldId) {
+    // M4: one lane per option (`field-{optionId}`), then "No {field}" (Linked tasks have no fields).
+    const v = linked ? undefined : task.fields?.[fieldId];
+    return [typeof v === 'string' ? `field-${v}` : 'field-none'];
+  }
   if (by === 'priority') return [linked || !task.priority ? 'no-priority' : task.priority];
   if (linked) return ['linked'];
   if (by === 'assignee') {
@@ -46,10 +54,24 @@ export type LaneContext = {
   personName(id: string): string;
   /** The project's tags, in the project's order. */
   tags: Record<string, Tag>;
+  /** M4: field definitions (lanes by a Select field). */
+  fieldDefs?: Record<string, FieldDef<unknown>> | null;
 };
 
 /** Every possible lane in display order (before hiding empty ones). */
 function orderedLanes(by: LanesBy, keys: ReadonlySet<string>, ctx: LaneContext): Lane[] {
+  const fieldId = fieldOfLanes(by);
+  if (fieldId) {
+    const def = liveFieldDef(ctx.fieldDefs, fieldId);
+    return [
+      ...(def?.options ?? []).map<Lane>((o) => ({
+        key: `field-${o.id}`,
+        title: o.name,
+        kind: 'option',
+      })),
+      { key: 'field-none', title: `No ${def?.name ?? ''}`.trim(), kind: 'none' },
+    ];
+  }
   if (by === 'priority') {
     return [
       ...PRIORITY_LANES.map<Lane>((p) => ({

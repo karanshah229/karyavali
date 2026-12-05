@@ -1,6 +1,8 @@
 import { router } from 'expo-router';
 
+import { importHref } from '@/features/import-export/navigation';
 import { useNumberChange } from '@/features/number-change/stores/number-change';
+import { editRuleHref } from '@/features/rules/navigation';
 import { HOME_PATH } from '@/features/session/home-route';
 import { taskHref } from '@/features/tasks/navigation';
 import { useUiStore } from '@/stores/ui';
@@ -33,6 +35,12 @@ export function openInboxTarget(nav: Nav, target: InboxTarget): void {
         pathname: '/project/[projectId]',
         params: { projectId: target.projectId },
       } as never);
+      return;
+    case 'rule':
+      nav.push(editRuleHref(target.projectId, target.ruleId) as never);
+      return;
+    case 'import':
+      nav.push(importHref(target.importId) as never);
       return;
     case 'number':
       if (target.oldPhoneE164 && target.newPhoneE164)

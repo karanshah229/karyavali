@@ -2,6 +2,7 @@ import {
   floatingDateKey,
   formatDuration,
   M3_HISTORY_SENTENCES,
+  M4_HISTORY_SENTENCES,
   type AuditActorKind,
   type ChecklistItem,
   type Column,
@@ -9,6 +10,7 @@ import {
 } from '@karyavali/shared';
 
 import { localNoonOfDay } from '@/data/dates';
+import { formatFieldDate, formatFieldNumber } from '@/features/fields/domain/field-format';
 import { formatDayMonth, formatTime } from '@/features/tasks/domain/dates';
 
 import { historyStrings as H } from '../strings';
@@ -44,6 +46,8 @@ export type HistorySentence = {
   detail?: { before: string; after: string };
   /** Tap target (M2): a comment ("Switches to Comments") or the other task of a relation. */
   action?: SentenceAction;
+  /** M4 (12B.10): made by a rule: its id (the entry opens J21 for the Owner) and the muted cause line. */
+  automation?: { ruleId: string | null; ruleName: string; cause: string | null };
 };
 
 export type SentenceAction =
@@ -58,6 +62,8 @@ export type SentenceContext = {
   nowMs: number;
   /** Short ID of a task by id ("HOME-9"), for "while it was blocked by {ID}" (M2). */
   taskLabel?(taskId: string): string | null;
+  /** M4: a custom field's current name (automation cause lines). */
+  fieldName?(fieldId: string): string | null;
 };
 
 /** "You" for the viewer, otherwise the display name (ux-spec §16.3). */
@@ -67,6 +73,7 @@ export function actorName(
   ctx: Pick<SentenceContext, 'viewerId' | 'nameOf'>,
 ): string {
   if (actorKind === 'automation') return H.automation;
+  // (eventSentences names the rule: Automation "{rule}".)
   if (actorId && actorId === ctx.viewerId) return H.you;
   if (actorId) return ctx.nameOf(actorId) ?? H.someone;
   return actorKind === 'system' ? H.system : H.someone;
@@ -469,10 +476,54 @@ function fieldBodies(e: HistoryEvent, ctx: SentenceContext): Body[] {
     case 'completion.mode':
       return [{ parts: fill(e.new === 'all' ? H.sentences.modeAll : H.sentences.modeAny, {}) }];
     default:
-      // dueHasTime/startHasTime travel with dueAt/startAt; parentId, fields, recurrence and the
-      // rest have no M1 sentence.
+      // M4: custom fields (`custom:{fieldId}`, meta fieldName/fieldType/oldLabel/newLabel).
+      if (typeof e.field === 'string' && e.field.startsWith('custom:')) return customFieldBodies(e);
+      // dueHasTime/startHasTime travel with dueAt/startAt; parentId, recurrence and the rest have
+      // no sentence.
       return [];
   }
+}
+
+/** M4 sentences without the leading "{actor} " (eventSentences adds the actor). */
+function m4(
+  key: keyof typeof M4_HISTORY_SENTENCES,
+  vars: Record<string, string>,
+  bold: readonly string[] = [],
+): SentencePart[] {
+  return fill(M4_HISTORY_SENTENCES[key].replace(/^\{actor\} /, ''), vars, bold);
+}
+
+/** A field value label from History meta, formatted for the reader (12B.5 display rules). */
+export function fieldLabelForReader(label: string | null, type: string | null): string | null {
+  if (label == null || label === '') return null;
+  if (type === 'number') {
+    const n = Number(label);
+    return Number.isFinite(n) ? formatFieldNumber(n) : label;
+  }
+  if (type === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(label)) return formatFieldDate(label);
+  return label;
+}
+
+function customFieldBodies(e: HistoryEvent): Body[] {
+  const field = metaString(e, 'fieldName') ?? H.deletedField;
+  const type = metaString(e, 'fieldType');
+  if (type === 'yesno')
+    return [
+      { parts: m4(e.new === true ? 'field_turned_on' : 'field_turned_off', { field }, ['field']) },
+    ];
+  const oldLabel = fieldLabelForReader(metaString(e, 'oldLabel'), type);
+  const newLabel = fieldLabelForReader(metaString(e, 'newLabel'), type);
+  if (newLabel && !oldLabel)
+    return [{ parts: m4('field_set', { field, value: newLabel }, ['field']) }];
+  if (!newLabel && oldLabel)
+    return [{ parts: m4('field_cleared', { field, old: oldLabel }, ['field']) }];
+  if (!newLabel && !oldLabel) return [];
+  if (type === 'text') return [{ parts: m4('field_changed_text', { field }, ['field']) }];
+  return [
+    {
+      parts: m4('field_changed', { field, old: oldLabel ?? '', new: newLabel ?? '' }, ['field']),
+    },
+  ];
 }
 
 /** Checklist item text: meta.text (shared history.ts), else the new/old value. */
@@ -665,6 +716,41 @@ function bodies(e: HistoryEvent, ctx: SentenceContext): Body[] {
       ];
     case 'shared_whatsapp':
       return [{ parts: fill(H.sentences.shared, {}) }];
+    // M4 (16.3): field clean-ups, imports and templates.
+    case 'field_deleted': {
+      const field = metaString(e, 'fieldName') ?? H.deletedField;
+      const value = fieldLabelForReader(metaString(e, 'oldLabel'), metaString(e, 'fieldType'));
+      return [{ parts: m4('field_deleted', { field, value: value ?? H.noneValue }, ['field']) }];
+    }
+    case 'field_option_deleted':
+      return [
+        {
+          parts: m4(
+            'field_option_deleted',
+            { option: metaString(e, 'oldLabel') ?? '', field: metaString(e, 'fieldName') ?? '' },
+            ['option', 'field'],
+          ),
+        },
+      ];
+    case 'task_imported': {
+      const file = metaString(e, 'fileName') ?? '';
+      const id = metaString(e, 'importRef');
+      return [
+        {
+          parts: id
+            ? m4('task_imported', { file, id }, ['file'])
+            : m4('task_imported_no_id', { file }, ['file']),
+        },
+      ];
+    }
+    case 'created_from_template':
+      return [
+        {
+          parts: m4('created_from_template', { template: metaString(e, 'templateName') ?? '' }, [
+            'template',
+          ]),
+        },
+      ];
     default:
       // completed_by / completion_undone duplicate status_moved in M1 (single person); M2
       // renders them with multi-assignee completion. Unknown types are skipped.
@@ -677,7 +763,12 @@ function bodies(e: HistoryEvent, ctx: SentenceContext): Body[] {
  * bold. Pure: all lookups come from `ctx`.
  */
 export function eventSentences(e: HistoryEvent, ctx: SentenceContext): HistorySentence[] {
-  const actor = actorName(e.actorId, e.actorKind, ctx);
+  const automation = e.actorKind === 'automation' ? automationOf(e, ctx) : null;
+  const actor = automation
+    ? fill(M4_HISTORY_SENTENCES.automation_actor, { rule: automation.ruleName })
+        .map((x) => x.text)
+        .join('')
+    : actorName(e.actorId, e.actorKind, ctx);
   return bodies(e, ctx).map((body, i) => {
     const parts: SentencePart[] = body.noActor
       ? capitalised(body.parts)
@@ -691,8 +782,49 @@ export function eventSentences(e: HistoryEvent, ctx: SentenceContext): HistorySe
       text: parts.map((p) => p.text).join(''),
       ...(body.detail ? { detail: body.detail } : {}),
       ...(body.action ? { action: body.action } : {}),
+      ...(automation ? { automation } : {}),
     };
   });
+}
+
+/**
+ * M4 (12B.10): rule name and the muted cause line "After Karan moved this to Review" ("After
+ * you …" for your own change), from AutomationHistoryMeta.
+ */
+export function automationOf(
+  e: HistoryEvent,
+  ctx: SentenceContext,
+): NonNullable<HistorySentence['automation']> {
+  const ruleName = metaString(e, 'ruleName') ?? H.automation;
+  const causeId = metaString(e, 'causeActorId');
+  const causeType = metaString(e, 'causeType') ?? '';
+  // "After you …" for your own change (12B.10).
+  const name = !causeId ? null : causeId === ctx.viewerId ? H.youLower : personName(causeId, ctx);
+  let cause: string | null = null;
+  const text = (template: string, vars: Record<string, string>) =>
+    fill(template, vars)
+      .map((x) => x.text)
+      .join('');
+  if (name) {
+    if (causeType === 'moved_to') {
+      // The cause carries no status name (causeType is just 'moved_to'): say what changed.
+      cause = text(M4_HISTORY_SENTENCES.cause_changed, { name, field: H.statusWord });
+    } else if (causeType === 'created') cause = text(M4_HISTORY_SENTENCES.cause_created, { name });
+    else if (causeType === 'completed')
+      cause = text(M4_HISTORY_SENTENCES.cause_completed, { name });
+    else if (causeType === 'subtasks_done')
+      cause = text(M4_HISTORY_SENTENCES.cause_subtasks_done, { name });
+    else if (causeType.startsWith('field_changed')) {
+      const key = causeType.split(':').slice(1).join(':');
+      const custom = key.startsWith('custom:') ? key.slice(7) : null;
+      const field =
+        H.watched[key as keyof typeof H.watched] ??
+        (custom ? ctx.fieldName?.(custom) : null) ??
+        H.aField;
+      cause = text(M4_HISTORY_SENTENCES.cause_changed, { name, field });
+    }
+  }
+  return { ruleId: e.actorId, ruleName, cause };
 }
 
 function capitalised(parts: SentencePart[]): SentencePart[] {
@@ -732,6 +864,9 @@ export function matchesFilter(e: HistoryEvent, filter: HistoryFilter): boolean {
   // M3 (12A.18): time entries and repeat changes are field changes too.
   return (
     e.type === 'field_changed' ||
+    // M4: field clean-ups are field changes (12B.18 T8).
+    e.type === 'field_deleted' ||
+    e.type === 'field_option_deleted' ||
     e.type.startsWith('tag_') ||
     e.type.startsWith('checklist_item_') ||
     e.type.startsWith('time_') ||

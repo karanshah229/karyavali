@@ -12,7 +12,8 @@ export const PROJECT_VIEWS: readonly ProjectView[] = [
   'calendar',
   'swimlanes',
 ];
-export type LanesBy = 'assignee' | 'priority' | 'tag';
+/** M4: a Select field as `field:{fieldId}` (12B.6). */
+export type LanesBy = 'assignee' | 'priority' | 'tag' | `field:${string}`;
 
 type ProjectPrefs = {
   view: ProjectView;

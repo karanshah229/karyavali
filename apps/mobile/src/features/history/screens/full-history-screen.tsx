@@ -102,7 +102,7 @@ function HistoryBody({
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{ padding: 16, paddingBottom: bottom + 24 }}
     >
-      <HistoryList groups={groups} />
+      <HistoryList groups={groups} project={project} />
     </ScrollView>
   );
 }

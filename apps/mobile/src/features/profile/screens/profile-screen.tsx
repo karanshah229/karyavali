@@ -1,5 +1,5 @@
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
-import { Bell, CircleAlert, Info, Palette, UsersRound } from 'lucide-react-native';
+import { ArrowDownUp, Bell, CircleAlert, Info, Palette, UsersRound } from 'lucide-react-native';
 import * as React from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 
@@ -21,6 +21,8 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { loadPermission } from '@/features/contacts/data/contacts-service';
 import { useContactsStore } from '@/features/contacts/stores/contacts';
+import { importExportHref } from '@/features/import-export/navigation';
+import { IES } from '@/features/import-export/strings';
 import { readPermission } from '@/features/notifications/data/push';
 import { useNotifyLocal } from '@/features/notifications/stores/notify-local';
 import { NS } from '@/features/notifications/strings';
@@ -156,6 +158,16 @@ export function ProfileScreen() {
             }
             navigates
             onPress={() => router.push('/profile/notifications' as never)}
+          />
+        </ListSection>
+
+        <ListSection header={IES.profile.data}>
+          <ListRow
+            testID={TestIds.m4Entry.importExportRow}
+            icon={ArrowDownUp}
+            title={IES.profile.row}
+            navigates
+            onPress={() => router.push(importExportHref())}
           />
         </ListSection>
 

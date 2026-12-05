@@ -29,11 +29,12 @@ import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import {
-  COLUMN_TITLES,
+  columnTitle,
   editableCell,
+  fieldOfColumn,
   headerLabel,
+  headerSortKey,
   headerSortState,
-  HEADER_SORT,
   tableCell,
   tableRowLabel,
   type CellContext,
@@ -43,7 +44,7 @@ import { LS } from '../m3-strings';
 import { BS } from '../strings';
 import { STATUS_CLASS, STATUS_ICON } from './meta-icons';
 
-const WIDTH: Record<TableColumn, number> = {
+const WIDTH: Record<string, number> = {
   status: 128,
   due: 112,
   priority: 104,
@@ -56,6 +57,9 @@ const WIDTH: Record<TableColumn, number> = {
   updated: 88,
   id: 96,
 };
+
+/** M4 field columns are 120 wide. */
+const widthOf = (c: TableColumn): number => WIDTH[c] ?? 120;
 
 export type EditKind = 'status' | 'due' | 'priority' | 'assignees' | 'tags';
 
@@ -74,6 +78,8 @@ type Props = {
   onOpen(task: TaskDoc): void;
   onComplete(task: TaskDoc): void;
   onEdit(task: TaskDoc, kind: EditKind): void;
+  /** M4 field cells (Owners and Members): open the field's editor (12B.6). */
+  onEditField?(task: TaskDoc, fieldId: string): void;
   onAddTask(): void;
 };
 
@@ -95,6 +101,7 @@ export function TableView({
   onOpen,
   onComplete,
   onEdit,
+  onEditField,
   onAddTask,
 }: Props) {
   const { width, fontScale } = useWindowDimensions();
@@ -108,10 +115,10 @@ export function TableView({
   const headerStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: -scrollX.get() }],
   }));
-  const contentW = columns.reduce((sum, c) => sum + WIDTH[c], 0);
+  const contentW = columns.reduce((sum, c) => sum + widthOf(c), 0);
 
   const sortIcon = (key: TableColumn | 'task') => {
-    const state = headerSortState(filters, key);
+    const state = headerSortState(filters, key, ctx.fieldDefs);
     return state ? (
       <Icon as={state === 'asc' ? ArrowUp : ArrowDown} size={14} className="text-primary" />
     ) : null;
@@ -122,14 +129,14 @@ export function TableView({
       key={key}
       testID={TestIds.table.header(key)}
       onPress={() => onHeaderSort(key)}
-      disabled={!HEADER_SORT[key]}
-      role="button"
-      accessibilityLabel={headerLabel(filters, key)}
-      style={{ width: WIDTH[key], height: rowH }}
+      disabled={!headerSortKey(key, ctx.fieldDefs)}
+      role={headerSortKey(key, ctx.fieldDefs) ? 'button' : undefined}
+      accessibilityLabel={headerLabel(filters, key, ctx.fieldDefs)}
+      style={{ width: widthOf(key), height: rowH }}
       className="flex-row items-center gap-1 px-2"
     >
       <Text variant="footnote" className="font-semibold text-muted-foreground" numberOfLines={2}>
-        {COLUMN_TITLES[key]}
+        {columnTitle(key, ctx.fieldDefs)}
       </Text>
       {sortIcon(key)}
     </Pressable>
@@ -216,6 +223,9 @@ export function TableView({
                     {columns.map((c) => {
                       const cell = tableCell(t, c, ctx);
                       const kind = editableCell(t, c);
+                      const fieldId = fieldOfColumn(c);
+                      const fieldEditable =
+                        !!fieldId && !!onEditField && canEdit && !t.archived && t.kind !== 'mirror';
                       const editable =
                         !!kind && (kind === 'status' ? canWork(t) : canEdit) && !t.archived;
                       return (
@@ -223,9 +233,15 @@ export function TableView({
                           key={c}
                           testID={TestIds.table.cell(t.id, c)}
                           role="button"
-                          accessibilityLabel={`${COLUMN_TITLES[c]}: ${cell.text}`}
-                          onPress={() => (editable && kind ? onEdit(t, kind) : onOpen(t))}
-                          style={{ width: WIDTH[c] }}
+                          accessibilityLabel={`${columnTitle(c, ctx.fieldDefs)}: ${cell.text}`}
+                          onPress={() =>
+                            fieldEditable && fieldId
+                              ? onEditField?.(t, fieldId)
+                              : editable && kind
+                                ? onEdit(t, kind)
+                                : onOpen(t)
+                          }
+                          style={{ width: widthOf(c) }}
                           className="flex-row items-center gap-1 px-2 active:bg-accent"
                         >
                           {c === 'status' ? (

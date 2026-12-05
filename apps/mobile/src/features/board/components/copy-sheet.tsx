@@ -25,7 +25,12 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 
-import { copyAssigneesHint, copyTagsNote, defaultCopyTarget } from '../domain/m3-flows';
+import {
+  copyAssigneesHint,
+  copyFieldsNote,
+  copyTagsNote,
+  defaultCopyTarget,
+} from '../domain/m3-flows';
 import { LS } from '../m3-strings';
 
 type Props = {
@@ -99,6 +104,8 @@ export function CopySheet({
   const checklistCount = (task.checklist ?? []).length;
   const titleOk = validateTaskTitle(title) === null;
   const tagsNote = target && taskProject ? copyTagsNote(task, taskProject.tags, target) : null;
+  const fieldsNote =
+    target && taskProject ? copyFieldsNote(task, taskProject.fieldDefs, target) : null;
   const assigneesHint = copyAssigneesHint(task, target);
 
   const create = () => {
@@ -246,6 +253,11 @@ export function CopySheet({
             className="mx-4 mt-1 text-muted-foreground"
           >
             {tagsNote}
+          </Text>
+        ) : null}
+        {fieldsNote ? (
+          <Text variant="footnote" className="mx-4 mt-1 text-muted-foreground">
+            {fieldsNote}
           </Text>
         ) : null}
       </ScrollView>

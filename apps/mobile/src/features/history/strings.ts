@@ -8,6 +8,17 @@ export const historyStrings = {
   you: 'You',
   someone: 'Someone',
   automation: 'Automation',
+  /** M4 (16.3). */
+  deletedField: 'a deleted field',
+  aField: 'a field',
+  statusWord: 'the status',
+  ruleDeleted: 'This rule was deleted.',
+  watched: {
+    priority: 'priority',
+    dueAt: 'the due date',
+    tagIds: 'tags',
+    assigneeIds: 'assignees',
+  },
   system: 'Karyavali',
   today: 'Today',
   yesterday: 'Yesterday',

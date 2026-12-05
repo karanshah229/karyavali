@@ -3,7 +3,14 @@ import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PRIORITIES, STATUS_CATEGORIES, type Tag } from '@karyavali/shared';
+import {
+  GROUPABLE_FIELD_TYPES,
+  PRIORITIES,
+  SORTABLE_FIELD_TYPES,
+  STATUS_CATEGORIES,
+  type FieldDef,
+  type Tag,
+} from '@karyavali/shared';
 
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
@@ -12,6 +19,9 @@ import { Sheet, type SheetRef } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { DUE_FILTERS, GROUP_KEYS, SORT_KEYS, type BoardFilters, type PriorityFilter } from '@/data';
+import { FieldFilterControl } from '@/features/fields/components/field-filter-control';
+import { liveFields } from '@/features/fields/domain/field-format';
+import { FS } from '@/features/fields/strings';
 import { fmt } from '@/i18n';
 
 import { LS } from '../m3-strings';
@@ -39,6 +49,8 @@ type FilterSheetProps = {
   showSort?: boolean;
   /** M3 Swimlanes: "Lanes" replaces "Group by" (12A.12). */
   lanes?: { value: LanesBy; onChange(value: LanesBy): void };
+  /** M4 (12B.6): the project's fields (FIELDS section, field sorts, Select grouping and lanes). */
+  fieldDefs?: Record<string, FieldDef<unknown>> | null;
 };
 
 function toggle<T>(list: readonly T[], value: T): T[] {
@@ -63,7 +75,11 @@ export function FilterSheet({
   canSaveFilter = false,
   showSort = true,
   lanes,
+  fieldDefs,
 }: FilterSheetProps) {
+  const fields = liveFields(fieldDefs);
+  const sortFields = fields.filter((f) => SORTABLE_FIELD_TYPES.includes(f.def.type));
+  const groupFields = fields.filter((f) => GROUPABLE_FIELD_TYPES.includes(f.def.type));
   const ref = React.useRef<SheetRef>(null);
   const insets = useSafeAreaInsets();
   React.useEffect(() => {
@@ -97,9 +113,18 @@ export function FilterSheet({
                 <RadioRow
                   key={key}
                   testID={TestIds.filters.sort(key)}
-                  label={BS.filters.sort[key]}
+                  label={BS.filters.sort[key as keyof typeof BS.filters.sort]}
                   checked={filters.sort === key}
                   onPress={() => set({ sort: key })}
+                />
+              ))}
+              {sortFields.map(({ id, def }) => (
+                <RadioRow
+                  key={id}
+                  testID={TestIds.fieldFilters.sort(id)}
+                  label={def.name}
+                  checked={filters.sort === `field:${id}`}
+                  onPress={() => set({ sort: `field:${id}` })}
                 />
               ))}
             </View>
@@ -127,6 +152,15 @@ export function FilterSheet({
                   onPress={() => lanes.onChange(key)}
                 />
               ))}
+              {groupFields.map(({ id, def }) => (
+                <Chip
+                  key={id}
+                  testID={TestIds.fieldFilters.lanes(id)}
+                  label={def.name}
+                  selected={lanes.value === `field:${id}`}
+                  onPress={() => lanes.onChange(`field:${id}`)}
+                />
+              ))}
             </View>
           </Section>
         ) : null}
@@ -138,10 +172,22 @@ export function FilterSheet({
                 <Chip
                   key={key}
                   testID={TestIds.filters.group(key)}
-                  label={BS.filters.group[key]}
-                  accessibilityLabel={BS.filters.groupLabel[key]}
+                  label={BS.filters.group[key as keyof typeof BS.filters.group]}
+                  accessibilityLabel={
+                    BS.filters.groupLabel[key as keyof typeof BS.filters.groupLabel]
+                  }
                   selected={filters.group === key}
                   onPress={() => set({ group: key })}
+                />
+              ))}
+              {groupFields.map(({ id, def }) => (
+                <Chip
+                  key={id}
+                  testID={TestIds.fieldFilters.group(id)}
+                  label={def.name}
+                  accessibilityLabel={fmt(FS.filters.groupBy, { field: def.name })}
+                  selected={filters.group === `field:${id}`}
+                  onPress={() => set({ group: `field:${id}` })}
                 />
               ))}
             </View>
@@ -228,6 +274,27 @@ export function FilterSheet({
               ))}
             </View>
           </Section>
+        ) : null}
+        {fields.length > 0 ? (
+          <View testID={TestIds.fieldFilters.section} className="gap-4">
+            <Text variant="section" role="heading">
+              {FS.filters.section}
+            </Text>
+            {fields.map(({ id, def }) => (
+              <FieldFilterControl
+                key={id}
+                fieldId={id}
+                def={def}
+                value={filters.fields?.[id] ?? null}
+                onChange={(c) => {
+                  const next = { ...(filters.fields ?? {}) };
+                  if (c) next[id] = c;
+                  else delete next[id];
+                  set({ fields: Object.keys(next).length ? next : undefined });
+                }}
+              />
+            ))}
+          </View>
         ) : null}
       </ScrollView>
       <View

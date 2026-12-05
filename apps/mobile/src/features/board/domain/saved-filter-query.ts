@@ -15,6 +15,7 @@ import {
 import {
   DEFAULT_FILTERS,
   DUE_FILTERS,
+  fieldIdOf,
   GROUP_KEYS,
   QUICK_CHIPS,
   SORT_KEYS,
@@ -71,18 +72,26 @@ export function boardToQuery(f: BoardFilters): StoredQuery {
     tagIds: [...f.tagIds],
     assigneeIds: [...(f.assigneeIds ?? [])],
     quick: [...f.quick],
+    // M4 (E69): field filters are saved with the rest.
+    fields: f.fields && Object.keys(f.fields).length ? { ...f.fields } : undefined,
   });
 }
 
 /** Stored query → J3/J4 state (unknown values fall back to the default). */
 export function queryToBoard(q: StoredQuery): BoardFilters {
-  const [sortKey, dir] = (q.sort ?? '').split(':');
-  const sort = (SORT_KEYS as readonly string[]).includes(sortKey ?? '')
-    ? (sortKey as BoardFilters['sort'])
-    : DEFAULT_FILTERS.sort;
-  const group = (GROUP_KEYS as readonly string[]).includes(q.group ?? '')
-    ? (q.group as BoardFilters['group'])
-    : DEFAULT_FILTERS.group;
+  // "{sort}:{dir}"; M4 field sorts are "field:{id}:{dir}".
+  const rawSort = q.sort ?? '';
+  const cut = rawSort.lastIndexOf(':');
+  const sortKey = cut > 0 ? rawSort.slice(0, cut) : rawSort;
+  const dir = cut > 0 ? rawSort.slice(cut + 1) : '';
+  const sort =
+    (SORT_KEYS as readonly string[]).includes(sortKey) || fieldIdOf(sortKey)
+      ? (sortKey as BoardFilters['sort'])
+      : DEFAULT_FILTERS.sort;
+  const group =
+    (GROUP_KEYS as readonly string[]).includes(q.group ?? '') || fieldIdOf(q.group)
+      ? (q.group as BoardFilters['group'])
+      : DEFAULT_FILTERS.group;
   const stored = q.due?.[0];
   const due = stored && STORED_TO_DUE[stored] ? STORED_TO_DUE[stored] : 'any';
   return {
@@ -95,6 +104,7 @@ export function queryToBoard(q: StoredQuery): BoardFilters {
     tagIds: [...(q.tagIds ?? [])],
     quick: (q.quick ?? []).filter((c) => (QUICK_CHIPS as readonly string[]).includes(c)),
     assigneeIds: [...(q.assigneeIds ?? [])],
+    ...(q.fields && Object.keys(q.fields).length ? { fields: { ...q.fields } } : {}),
   };
 }
 
@@ -151,7 +161,13 @@ const S = BS.savedFilters;
 /** Prefilled name for the save dialog, e.g. "High priority · Mine". */
 export function boardSummary(
   f: BoardFilters,
-  ctx: { me: string | null; tagName(id: string): string | null; personName(id: string): string },
+  ctx: {
+    me: string | null;
+    tagName(id: string): string | null;
+    personName(id: string): string;
+    /** M4: names of fields for field sorts and groups. */
+    fieldName?(id: string): string | null;
+  },
 ): string {
   const parts: string[] = [];
   for (const chip of f.quick) parts.push(BS.chips[chip]);
@@ -172,8 +188,14 @@ export function boardSummary(
     if (name) parts.push(name);
   }
   if (f.categories.length < 3) parts.push(f.categories.map((c) => BS.status[c]).join(', '));
-  if (f.sort !== 'manual') parts.push(`${S.sortedBy} ${BS.filters.sort[f.sort]}`);
-  if (f.group !== DEFAULT_FILTERS.group) parts.push(BS.filters.groupLabel[f.group]);
+  const sortField = fieldIdOf(f.sort);
+  const groupField = fieldIdOf(f.group);
+  if (sortField) parts.push(`${S.sortedBy} ${ctx.fieldName?.(sortField) ?? ''}`.trim());
+  else if (f.sort !== 'manual')
+    parts.push(`${S.sortedBy} ${BS.filters.sort[f.sort as keyof typeof BS.filters.sort]}`);
+  if (groupField) parts.push(ctx.fieldName?.(groupField) ?? '');
+  else if (f.group !== DEFAULT_FILTERS.group)
+    parts.push(BS.filters.groupLabel[f.group as keyof typeof BS.filters.groupLabel]);
   return clip(parts) || S.defaultName;
 }
 

@@ -30,6 +30,10 @@ export default function ProfileLayout() {
       <Stack.Screen name="appearance" />
       <Stack.Screen name="notifications" />
       <Stack.Screen name="about" />
+      {/* M4: P11 Import and export, P13 Import, P12 Export (push in P1's stack, 12B.12). */}
+      <Stack.Screen name="import-export" />
+      <Stack.Screen name="import" />
+      <Stack.Screen name="export" />
       <Stack.Screen name="add-person" options={{ presentation: 'modal' }} />
     </Stack>
   );

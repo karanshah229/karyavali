@@ -4,7 +4,7 @@ import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { LIMITS, validateTagName, type Tag } from '@karyavali/shared';
+import { LIMITS, ruleReferences, validateTagName, type Tag } from '@karyavali/shared';
 
 import { EmptyState } from '@/components/empty-state';
 import { ControlledSheet } from '@/components/ui/action-sheet';
@@ -23,6 +23,7 @@ import {
   type ProjectDoc,
 } from '@/data';
 import { TAG_COLOR_CLASSES } from '@/features/board/components/meta-icons';
+import { useRules } from '@/features/rules/data/rules';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -47,11 +48,16 @@ export function TagsScreen() {
   const { data: tasks } = useBoardTasks(projectId);
   const [editing, setEditing] = React.useState<Editing>(null);
   const [deleting, setDeleting] = React.useState<string | null>(null);
+  // M4: rules that use the tag pause when it is deleted (12B.18 J8).
+  const tagRules = useRules(deleting ? projectId : null).data;
 
   if (!project) return <View className="flex-1 bg-background" />;
   const editable = project.ownerId === pid && !project.archived;
   const entries = Object.entries(project.tags).sort((a, b) => a[1].name.localeCompare(b[1].name));
   const countOf = (tagId: string) => tasks.filter((t) => t.tagIds.includes(tagId)).length;
+  const tagRuleCount = deleting
+    ? tagRules.filter((r) => ruleReferences(r).tagIds.includes(deleting)).length
+    : 0;
 
   return (
     <View testID={TestIds.tags.screen} className="flex-1 bg-background">
@@ -129,7 +135,16 @@ export function TagsScreen() {
         title={fmt(PS.tags.deleteTitle, {
           tag: deleting ? (project.tags[deleting]?.name ?? '') : '',
         })}
-        description={fmt(PS.tags.deleteBody, { n: deleting ? countOf(deleting) : 0 })}
+        description={[
+          fmt(PS.tags.deleteBody, { n: deleting ? countOf(deleting) : 0 }),
+          tagRuleCount === 1
+            ? PS.tags.ruleUses
+            : tagRuleCount > 1
+              ? fmt(PS.tags.rulesUse, { n: tagRuleCount })
+              : null,
+        ]
+          .filter(Boolean)
+          .join(' ')}
         confirmLabel={PS.tags.delete}
         destructive
         confirmTestID={TestIds.tags.deleteConfirm}

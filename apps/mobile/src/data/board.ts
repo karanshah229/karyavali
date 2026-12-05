@@ -3,15 +3,21 @@
  * No Firebase here, so all of it is unit-tested (board.test.ts).
  */
 import {
+  fieldSortValue,
   firstColumnOf,
   isValidOrderKey,
   keyBetween,
+  liveFieldDef,
+  matchesFieldFilter,
+  searchableFieldText,
   type Column,
+  type FieldDef,
+  type FieldFilterCriterion,
   type Priority,
   type StatusCategory,
 } from '@karyavali/shared';
 
-import { dayOffset, isDueToday, isOverdue, taskDueHasTime, taskDueMs } from './dates';
+import { dayOffset, isDueToday, isOverdue, localDayKey, taskDueHasTime, taskDueMs } from './dates';
 import { millis } from './mappers';
 
 import type { TaskDoc } from './types';
@@ -27,9 +33,12 @@ export const SORT_KEYS = [
   'updatedAt',
   'title',
 ] as const;
-export type SortKey = (typeof SORT_KEYS)[number];
+/** M4: Number, Date and Select fields sort as `field:{fieldId}` (12B.6). */
+export type FieldKey = `field:${string}`;
+export type SortKey = (typeof SORT_KEYS)[number] | FieldKey;
 export const GROUP_KEYS = ['status', 'priority', 'due', 'tag', 'none'] as const;
-export type GroupKey = (typeof GROUP_KEYS)[number];
+/** M4: Select fields group the List as `field:{fieldId}` (12B.6). */
+export type GroupKey = (typeof GROUP_KEYS)[number] | FieldKey;
 export const DUE_FILTERS = ['any', 'overdue', 'today', 'week', 'none'] as const;
 export type DueFilter = (typeof DUE_FILTERS)[number];
 export type PriorityFilter = Priority | 'none';
@@ -55,7 +64,25 @@ export type BoardFilters = {
    * these people. Empty = everyone. "Mine" is `[myPid]`.
    */
   assigneeIds: string[];
+  /** M4 (12B.6): custom field filters, fieldId → criterion (shared `matchesFieldFilter`). */
+  fields?: Record<string, FieldFilterCriterion>;
 };
+
+/** Live field definitions of the project (M4), for field filters, sort, grouping and search. */
+export type FieldDefs = Record<string, FieldDef<unknown>> | null | undefined;
+
+/** The field id of a `field:{id}` sort or group key, else null. */
+export function fieldIdOf(key: string | null | undefined): string | null {
+  return typeof key === 'string' && key.startsWith('field:') && key.length > 6
+    ? key.slice(6)
+    : null;
+}
+
+function todayKeysOf(nowMs: number): { todayKey: string; weekEndKey: string } {
+  const d = new Date(nowMs);
+  const end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 6, 12).getTime();
+  return { todayKey: localDayKey(nowMs), weekEndKey: localDayKey(end) };
+}
 
 export const DEFAULT_FILTERS: BoardFilters = {
   sort: 'manual',
@@ -78,6 +105,7 @@ export function countActiveFilters(f: BoardFilters): number {
   n += f.tagIds.length;
   n += f.quick.length;
   if ((f.assigneeIds ?? []).length > 0) n += 1;
+  n += Object.keys(f.fields ?? {}).length;
   return n;
 }
 
@@ -98,8 +126,15 @@ export function matchesFilters(
   nowMs: number,
   search = '',
   projectKey = '',
+  fieldDefs?: FieldDefs,
 ): boolean {
   if (!f.categories.includes(task.statusCategory)) return false;
+  const fieldFilters = Object.entries(f.fields ?? {});
+  if (fieldFilters.length) {
+    const today = todayKeysOf(nowMs);
+    for (const [fieldId, c] of fieldFilters)
+      if (!matchesFieldFilter(task, fieldDefs, fieldId, c, today)) return false;
+  }
   const priority: PriorityFilter = task.priority ?? 'none';
   if (f.priorities.length > 0 && !f.priorities.includes(priority)) return false;
   const due = taskDueMs(task);
@@ -135,7 +170,9 @@ export function matchesFilters(
   const q = normalise(search.trim());
   if (q) {
     const id = task.number ? `${projectKey}-${task.number}` : '';
-    const haystack = normalise(`${task.title} ${task.description ?? ''} ${id}`);
+    // M4: Text values and Select option names are searched too (12B.6).
+    const fieldText = fieldDefs ? searchableFieldText(fieldDefs, task.fields).join(' ') : '';
+    const haystack = normalise(`${task.title} ${task.description ?? ''} ${id} ${fieldText}`);
     if (!q.split(/\s+/).every((word) => haystack.includes(word))) return false;
   }
   return true;
@@ -155,10 +192,32 @@ function compareOrder(a: TaskDoc, b: TaskDoc): number {
 }
 
 /** Sorts a column / section. Missing values (no due date) always go last. */
-export function sortTasks(tasks: readonly TaskDoc[], sort: SortKey, direction: 'asc' | 'desc') {
+export function sortTasks(
+  tasks: readonly TaskDoc[],
+  sort: SortKey,
+  direction: 'asc' | 'desc',
+  fieldDefs?: FieldDefs,
+) {
   const dir = direction === 'desc' ? -1 : 1;
   const list = [...tasks];
   if (sort === 'manual') return list.sort(compareOrder);
+  const sortField = fieldIdOf(sort);
+  if (sortField) {
+    const def = liveFieldDef(fieldDefs, sortField);
+    if (!def) return list.sort(compareOrder);
+    // Empty values sort last in both directions (12B.6).
+    const v = (t: TaskDoc) =>
+      t.kind === 'mirror' ? null : fieldSortValue(def, t.fields?.[sortField]);
+    return list.sort((a, b) => {
+      const va = v(a);
+      const vb = v(b);
+      if (va == null && vb == null) return compareOrder(a, b);
+      if (va == null) return 1;
+      if (vb == null) return -1;
+      if (va === vb) return compareOrder(a, b);
+      return (va < vb ? -1 : 1) * dir;
+    });
+  }
   if (sort === 'title')
     return list.sort(
       (a, b) =>
@@ -204,6 +263,7 @@ export function groupByColumn(
   nowMs: number,
   search = '',
   projectKey = '',
+  fieldDefs?: FieldDefs,
 ): BoardColumn[] {
   const known = new Set(columns.map((c) => c.id));
   const buckets = new Map<string, TaskDoc[]>(columns.map((c) => [c.id, []]));
@@ -214,11 +274,12 @@ export function groupByColumn(
       : (firstColumnOf(columns, task.statusCategory)?.id ?? columns[0]?.id);
     if (!columnId) continue;
     totals.set(columnId, (totals.get(columnId) ?? 0) + 1);
-    if (matchesFilters(task, f, nowMs, search, projectKey)) buckets.get(columnId)?.push(task);
+    if (matchesFilters(task, f, nowMs, search, projectKey, fieldDefs))
+      buckets.get(columnId)?.push(task);
   }
   return columns.map((column) => ({
     column,
-    tasks: sortTasks(buckets.get(column.id) ?? [], f.sort, f.direction),
+    tasks: sortTasks(buckets.get(column.id) ?? [], f.sort, f.direction, fieldDefs),
     total: totals.get(column.id) ?? 0,
   }));
 }
@@ -240,9 +301,27 @@ export function groupForList(
   f: BoardFilters,
   nowMs: number,
   tags: Record<string, { name: string }>,
+  fieldDefs?: FieldDefs,
 ): ListSectionGroup[] {
-  const sorted = sortTasks(tasks, f.sort, f.direction);
+  const sorted = sortTasks(tasks, f.sort, f.direction, fieldDefs);
   if (group === 'none') return [{ key: 'all', title: 'Tasks', tasks: sorted }];
+  const groupField = fieldIdOf(group);
+  if (groupField) {
+    // M4: sections in option order, then "No {field}" (12B.6). Linked tasks have no fields.
+    const def = liveFieldDef(fieldDefs, groupField);
+    const options = def?.type === 'select' ? (def.options ?? []) : [];
+    const out: ListSectionGroup[] = options.map((o) => ({ key: o.id, title: o.name, tasks: [] }));
+    const none: ListSectionGroup = {
+      key: '~none',
+      title: `No ${def?.name ?? ''}`.trim(),
+      tasks: [],
+    };
+    for (const t of sorted) {
+      const v = t.kind === 'mirror' ? undefined : t.fields?.[groupField];
+      (out.find((s) => s.key === v) ?? none).tasks.push(t);
+    }
+    return [...out, none].filter((x) => x.tasks.length > 0);
+  }
   const sections = new Map<string, ListSectionGroup>();
   const add = (key: string, title: string, task: TaskDoc) => {
     const s = sections.get(key) ?? { key, title, tasks: [] };

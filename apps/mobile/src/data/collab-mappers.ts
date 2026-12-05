@@ -83,6 +83,8 @@ export function projectCardAsProject(
     columns: sortColumns(card.columns ?? []),
     tags: card.tags ?? {},
     deletedColumns: card.deletedColumns ?? {},
+    // M4: live field definitions, so task-only people see field rows in T3 (E65).
+    ...(card.fieldDefs ? { fieldDefs: card.fieldDefs } : {}),
     defaultCompletionMode: 'any',
     archived: card.archived === true,
     personal: card.personal === true || card.id.startsWith('personal_'),

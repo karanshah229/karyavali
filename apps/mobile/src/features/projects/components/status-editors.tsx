@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
+  ruleReferences,
   canChangeColumnCategory,
   canDeleteColumn,
   defaultMoveTarget,
@@ -25,8 +26,10 @@ import { TestIds } from '@/constants/test-ids';
 import { addColumn, deleteColumn, updateColumn, type ProjectDoc } from '@/data';
 import { StatusIcon } from '@/features/board/components/meta-icons';
 import { BS } from '@/features/board/strings';
+import { useRules } from '@/features/rules/data/rules';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
+import { useAuthStore } from '@/stores/auth';
 
 import { PS } from '../strings';
 
@@ -202,6 +205,19 @@ export function DeleteStatusDialog({
   const fallback = column ? defaultMoveTarget(project, column.id) : null;
   const chosen = targetId ?? fallback;
   const others = project.columns.filter((c) => c.id !== column?.id);
+  // M4: rules that use the status pause (12B.18 J6).
+  const pid = useAuthStore((s) => s.pid);
+  const rules = useRules(column && project.ownerId === pid ? project.id : null).data;
+  const ruleCount = column
+    ? rules.filter((r) => ruleReferences(r).columnIds.includes(column.id)).length
+    : 0;
+  const rulesLine =
+    column && ruleCount
+      ? fmt(ruleCount === 1 ? PS.statuses.ruleUses : PS.statuses.rulesUse, {
+          n: ruleCount,
+          status: column.name,
+        })
+      : null;
   const body = column
     ? taskCount === 0
       ? PS.statuses.deleteBodyNone
@@ -218,7 +234,7 @@ export function DeleteStatusDialog({
         onClose();
       }}
       title={column ? fmt(PS.statuses.deleteTitle, { status: column.name }) : ''}
-      description={body}
+      description={rulesLine ? `${rulesLine} ${body}` : body}
       confirmLabel={PS.statuses.deleteConfirm}
       destructive
       confirmTestID={TestIds.statuses.deleteConfirm}

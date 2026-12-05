@@ -1,4 +1,5 @@
-import { CloudUpload } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
+import { CloudUpload, Zap } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -6,6 +7,9 @@ import { PersonAvatar } from '@/components/person-avatar';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
+import type { ProjectDoc } from '@/data/types';
+import { useRules } from '@/features/rules/data/rules';
+import { editRuleHref } from '@/features/rules/navigation';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
@@ -24,11 +28,24 @@ import type { SentenceAction } from '../domain/history-sentences';
 export function HistoryList({
   groups,
   onAction,
+  project,
 }: {
   groups: HistoryGroup[];
   /** M2: tap a comment entry (switch to Comments) or a relation entry (open that task). */
   onAction?: (action: SentenceAction) => void;
+  /** M4 (12B.10): the Owner opens J21 from an entry made by a rule. */
+  project?: Pick<ProjectDoc, 'id' | 'ownerId'> | null;
 }) {
+  const router = useRouter();
+  const viewerId = useAuthStore((s) => s.pid);
+  const isOwner = !!project && project.ownerId === viewerId;
+  const hasAutomation = groups.some((g) => g.rows.some((r) => r.automation));
+  const rules = useRules(isOwner && hasAutomation ? project.id : null);
+  const ruleTarget = (ruleId: string | null): RuleTarget => {
+    if (!isOwner || !project || !ruleId || rules.loading) return null;
+    if (!rules.data.some((r) => r.id === ruleId)) return { deleted: true };
+    return { open: () => router.push(editRuleHref(project.id, ruleId)) };
+  };
   return (
     <View className="gap-2">
       {groups.map((group) => (
@@ -45,7 +62,12 @@ export function HistoryList({
           ) : null}
           <View className="overflow-hidden rounded-lg bg-card py-1">
             {group.rows.map((row) => (
-              <HistoryEntry key={row.key} row={row} onAction={onAction} />
+              <HistoryEntry
+                key={row.key}
+                row={row}
+                onAction={onAction}
+                rule={row.automation ? ruleTarget(row.automation.ruleId) : null}
+              />
             ))}
           </View>
         </View>
@@ -54,12 +76,16 @@ export function HistoryList({
   );
 }
 
+type RuleTarget = { open(): void } | { deleted: true } | null;
+
 function HistoryEntry({
   row,
   onAction,
+  rule,
 }: {
   row: HistoryRow;
   onAction?: (action: SentenceAction) => void;
+  rule?: RuleTarget;
 }) {
   const [showAbsolute, setShowAbsolute] = React.useState(false);
   const [expanded, setExpanded] = React.useState(false);
@@ -69,24 +95,52 @@ function HistoryEntry({
   const avatarName = row.actorId && row.actorId === viewerId ? ownName : actor;
   const time = showAbsolute ? row.absolute : row.relative;
   const action = row.action && onAction ? row.action : null;
-  const label = row.pending
+  const openRule = rule && 'open' in rule ? rule.open : null;
+  const baseLabel = row.pending
     ? fmt(H.pendingLabel, { text: row.text })
     : fmt(H.entryLabel, { text: row.text, time: row.absolute ?? row.relative ?? '' });
+  // M4: "Automation, rule {name}, …. After Karan …. This rule was deleted."
+  const label = row.automation
+    ? [
+        baseLabel,
+        row.automation.cause ? `${row.automation.cause}.` : null,
+        rule && 'deleted' in rule ? H.ruleDeleted : null,
+      ]
+        .filter(Boolean)
+        .join(' ')
+    : baseLabel;
 
   return (
     <Pressable
       testID={TestIds.history.entry(row.key)}
       onPress={
-        row.detail ? () => setExpanded((v) => !v) : action ? () => onAction?.(action) : undefined
+        row.detail
+          ? () => setExpanded((v) => !v)
+          : action
+            ? () => onAction?.(action)
+            : (openRule ?? undefined)
       }
       onLongPress={row.pending ? undefined : () => setShowAbsolute((v) => !v)}
       className="min-h-12 flex-row gap-3 px-4 py-2 active:bg-accent"
-      accessibilityRole={row.detail || action ? 'button' : 'text'}
+      accessibilityRole={row.detail || action || openRule ? 'button' : 'text'}
       accessibilityState={row.detail ? { expanded } : undefined}
       accessibilityLabel={label}
     >
       <View className="w-8 items-center pt-0.5">
-        {row.showAvatar ? <PersonAvatar name={avatarName} size="sm" /> : null}
+        {row.showAvatar ? (
+          row.automation ? (
+            <View
+              testID={TestIds.automation.tile(row.eventId)}
+              className="size-6 items-center justify-center rounded-md bg-primary/10"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              <Icon as={Zap} size={14} className="text-primary" />
+            </View>
+          ) : (
+            <PersonAvatar name={avatarName} size="sm" />
+          )
+        ) : null}
       </View>
       <View className="flex-1 gap-0.5">
         <Text variant="footnote" className={cn(row.pending && 'text-muted-foreground')}>
@@ -107,6 +161,15 @@ function HistoryEntry({
             <Text variant="footnote" className="text-muted-foreground">{` · ${time}`}</Text>
           ) : null}
         </Text>
+        {row.automation?.cause ? (
+          <Text
+            testID={TestIds.automation.cause(row.eventId)}
+            variant="footnote"
+            className="text-muted-foreground"
+          >
+            {row.automation.cause}
+          </Text>
+        ) : null}
         {expanded && row.detail ? (
           <View testID={TestIds.history.detail} className="mt-1 gap-1 rounded-md bg-muted p-2">
             <Text variant="caption" className="font-semibold text-muted-foreground">

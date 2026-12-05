@@ -3,6 +3,7 @@
  * body lines and the T16 defaults. Pure, unit-tested (m3-flows.test.ts).
  */
 import {
+  droppedFieldNames,
   linkedTaskBlocker,
   mapTagsByName,
   moveConfirmation,
@@ -80,12 +81,18 @@ export function pickerProjects(
 // ---------- T19 move confirmation ----------
 
 export function moveLines(input: {
-  task: Pick<TaskDoc, 'tagIds' | 'assigneeIds' | 'statusCategory' | 'parentId' | 'mirrorCount'>;
+  task: Pick<TaskDoc, 'tagIds' | 'assigneeIds' | 'statusCategory' | 'parentId' | 'mirrorCount'> & {
+    fields?: TaskDoc['fields'];
+  };
   sourceTags: Record<string, Tag>;
-  target: Pick<ProjectDoc, 'name' | 'columns' | 'tags' | 'memberIds'>;
+  target: Pick<ProjectDoc, 'name' | 'columns' | 'tags' | 'memberIds'> & {
+    fieldDefs?: ProjectDoc['fieldDefs'];
+  };
   subtaskCount: number;
   parentShortId: string | null;
   nameOf(id: string): string;
+  /** M4: the source project's fields (T19 "Fields … are removed"). */
+  sourceFieldDefs?: ProjectDoc['fieldDefs'];
 }): { title: string; lines: string[] } {
   const c = moveConfirmation({
     task: input.task,
@@ -101,6 +108,13 @@ export function moveLines(input: {
     lines.push(fmt(LS.move.topLevel, { id: input.parentShortId }));
   if (c.droppedTagNames.length)
     lines.push(fmt(LS.move.tags, { project, tags: c.droppedTagNames.join(', ') }));
+  const droppedFields = droppedFieldNames(
+    input.task.fields,
+    input.sourceFieldDefs,
+    input.target.fieldDefs,
+  );
+  if (droppedFields.length)
+    lines.push(fmt(LS.move.fields, { project, fields: droppedFields.join(', ') }));
   if (c.assigneesNotInTarget.length === 1)
     lines.push(
       fmt(LS.move.assigneeOne, {
@@ -123,6 +137,19 @@ export function defaultCopyTarget(
 ): string | null {
   if (editable.some((p) => p.id === taskProjectId)) return taskProjectId;
   return editable.find((p) => p.personal)?.id ?? editable[0]?.id ?? null;
+}
+
+/** M4: "Fields {project} doesn't have are left out: {fields}." or null (T16). */
+export function copyFieldsNote(
+  task: Pick<TaskDoc, 'fields'>,
+  sourceDefs: ProjectDoc['fieldDefs'],
+  target: Pick<ProjectDoc, 'name' | 'fieldDefs'> | null,
+): string | null {
+  if (!target) return null;
+  const names = droppedFieldNames(task.fields, sourceDefs, target.fieldDefs);
+  return names.length
+    ? fmt(LS.copy.fieldsNote, { project: target.name, fields: names.join(', ') })
+    : null;
 }
 
 /** "Tags not in {project} are left out: {tags}." or null. */

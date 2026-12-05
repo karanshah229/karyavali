@@ -45,7 +45,14 @@ const SCOPES: SearchScope[] = ['all', 'notDone', 'done', 'archived'];
 
 type Row =
   | { type: 'header'; key: string; title: string; testID: string }
-  | { type: 'jump'; key: string; task: TaskDoc; shortId: string; movedFrom?: string }
+  | {
+      type: 'jump';
+      key: string;
+      task: TaskDoc;
+      shortId: string;
+      movedFrom?: string;
+      importedFrom?: string;
+    }
   | { type: 'project'; key: string; project: ProjectDoc }
   | { type: 'showAll'; key: string }
   | { type: 'task'; key: string; task: TaskDoc; shortId: string | null; projectName: string };
@@ -118,6 +125,7 @@ export function SearchScreen() {
         task: results.jump.task,
         shortId: results.jump.shortId,
         movedFrom: results.jump.movedFrom,
+        importedFrom: results.jump.importedFrom,
       });
     if (results.projects.length > 0) {
       out.push({
@@ -207,6 +215,7 @@ export function SearchScreen() {
             accessibilityLabel={[
               fmt(X.goTo, { id: item.movedFrom ?? item.shortId }),
               item.movedFrom ? fmt(LS.move.nowId, { id: item.shortId }) : null,
+              item.importedFrom ? fmt(X.importedFrom, { id: item.importedFrom }) : null,
               item.task.title,
             ]
               .filter(Boolean)
@@ -224,6 +233,11 @@ export function SearchScreen() {
                   className="text-muted-foreground"
                 >
                   {fmt(LS.move.nowId, { id: item.shortId })}
+                </Text>
+              ) : null}
+              {item.importedFrom ? (
+                <Text variant="footnote" className="text-muted-foreground">
+                  {fmt(X.importedFrom, { id: item.importedFrom })}
                 </Text>
               ) : null}
               <Text variant="footnote" numberOfLines={2}>

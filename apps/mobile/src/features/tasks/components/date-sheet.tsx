@@ -49,6 +49,8 @@ export type DateSheetOpen = {
    */
   repeat?: { current: Recurrence | null; taskId: string; editable: boolean };
   page?: 'root' | 'repeat';
+  /** M4 field variant (12B.5): header = the field name, date only (no time, no Repeat). */
+  field?: { title: string };
 };
 
 export type DateSheetHandle = { present(open: DateSheetOpen): void };
@@ -129,7 +131,11 @@ export function DateSheet({ ref, onApply, onRepeat, now = Date.now }: DateSheetP
     draft.otherMs != null &&
     dayDiff(draft.otherMs, draft.valueMs) > 0;
 
-  const title = draft.kind === 'due' ? T.date.dueTitle : T.date.startTitle;
+  const title = draft.field
+    ? draft.field.title
+    : draft.kind === 'due'
+      ? T.date.dueTitle
+      : T.date.startTitle;
 
   // ---- M3 repeat (T21 / T22) ----
   const repeat = draft.kind === 'due' && onRepeat ? (draft.repeat ?? null) : null;
@@ -316,18 +322,20 @@ export function DateSheet({ ref, onApply, onRepeat, now = Date.now }: DateSheetP
             </Pressable>
           ) : null}
 
-          <View className="min-h-12 flex-row items-center justify-between gap-3">
-            <Text nativeID="date-picker-time-label" className="flex-1">
-              {T.date.addTime}
-            </Text>
-            <Switch
-              testID={TestIds.datePicker.timeToggle}
-              checked={draft.hasTime}
-              onCheckedChange={toggleTime}
-              accessibilityLabel={T.date.addTime}
-            />
-          </View>
-          {draft.hasTime ? (
+          {draft.field ? null : (
+            <View className="min-h-12 flex-row items-center justify-between gap-3">
+              <Text nativeID="date-picker-time-label" className="flex-1">
+                {T.date.addTime}
+              </Text>
+              <Switch
+                testID={TestIds.datePicker.timeToggle}
+                checked={draft.hasTime}
+                onCheckedChange={toggleTime}
+                accessibilityLabel={T.date.addTime}
+              />
+            </View>
+          )}
+          {draft.hasTime && !draft.field ? (
             Platform.OS === 'ios' ? (
               <DateTimePicker
                 testID={TestIds.datePicker.time}

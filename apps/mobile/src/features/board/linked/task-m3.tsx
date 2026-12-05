@@ -175,6 +175,7 @@ export function useTaskM3(input: Input) {
     ? moveLines({
         task,
         sourceTags: project?.tags ?? {},
+        sourceFieldDefs: project?.fieldDefs,
         target: moveTarget,
         subtaskCount: subtreeCount,
         parentShortId,

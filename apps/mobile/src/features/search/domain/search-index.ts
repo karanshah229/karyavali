@@ -1,3 +1,5 @@
+import { searchableFieldText } from '@karyavali/shared';
+
 import { millis } from '@/data/mappers';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
 import { markdownToPlain } from '@/features/tasks/domain/markdown';
@@ -33,6 +35,8 @@ export type SearchIndex = {
   byShortId: Map<string, IndexedTask>;
   /** M3: old IDs of moved tasks (E59). */
   byOldId: Map<string, IndexedTask>;
+  /** M4: original IDs of imported tasks ("Imported from ABC-12", 12B.11). */
+  byImportRef?: Map<string, IndexedTask>;
 };
 
 export type SearchResults = {
@@ -40,7 +44,7 @@ export type SearchResults = {
    * Exact short-ID match ("home-12" → Go to HOME-12). M3: an old ID of a moved task matches too
    * (`movedFrom` = the ID typed, `shortId` = the current one: "Go to WORK-4", "Now HOME-13").
    */
-  jump: { task: TaskDoc; shortId: string; movedFrom?: string } | null;
+  jump: { task: TaskDoc; shortId: string; movedFrom?: string; importedFrom?: string } | null;
   projects: ProjectDoc[];
   tasks: { task: TaskDoc; shortId: string | null; projectName: string }[];
   /** Folded query words, for bolding matches. */
@@ -67,6 +71,7 @@ export function buildSearchIndex(
   const projectsById = new Map(projects.map((p) => [p.id, p]));
   const byShortId = new Map<string, IndexedTask>();
   const byOldId = new Map<string, IndexedTask>();
+  const byImportRef = new Map<string, IndexedTask>();
   // M3 (12A.2): a Linked task appears only when its original isn't on this phone.
   const keys = new Set(tasks.filter((t) => !t.deletedAt).map((t) => `${t.projectId}/${t.id}`));
   const indexed = tasks
@@ -92,12 +97,18 @@ export function buildSearchIndex(
           ...(shortId ? [foldText(shortId), ...words(shortId)] : []),
           ...words(project?.name ?? ''),
           ...(nameOf ? (task.assigneeIds ?? []).flatMap((id) => words(nameOf(id))) : []),
+          // M4: Text field values, Select option names and the imported original ID.
+          ...(task.kind === 'mirror'
+            ? []
+            : searchableFieldText(project?.fieldDefs, task.fields).flatMap(words)),
+          ...(task.importRef ? [foldText(task.importRef), ...words(task.importRef)] : []),
         ],
         updatedMs: millis(task.updatedAt ?? null) ?? 0,
         projectArchived: project?.archived === true,
       };
       if (shortId) byShortId.set(foldText(shortId), entry);
       for (const old of task.previousShortIds ?? []) byOldId.set(foldText(old), entry);
+      if (task.importRef) byImportRef.set(foldText(task.importRef), entry);
       return entry;
     });
   return {
@@ -107,6 +118,7 @@ export function buildSearchIndex(
       .map((project) => ({ project, words: words(project.name) })),
     byShortId,
     byOldId,
+    byImportRef,
   };
 }
 
@@ -123,6 +135,8 @@ function inScope(e: IndexedTask, scope: SearchScope): boolean {
 }
 
 const ID_RE = /^[a-z][a-z0-9]{1,4}-\d+$/i;
+/** Imported IDs (Jira keys can be longer than Karyavali keys). */
+const IMPORT_ID_RE = /^[a-z][a-z0-9_]*-\d+$/i;
 
 export function searchIndex(
   index: SearchIndex,
@@ -135,7 +149,9 @@ export function searchIndex(
   const folded = foldText(q);
   const current = ID_RE.test(q) ? index.byShortId.get(folded) : undefined;
   const moved = !current && ID_RE.test(q) ? index.byOldId?.get(folded) : undefined;
-  const jumpEntry = current ?? moved;
+  const imported =
+    !current && !moved && IMPORT_ID_RE.test(q) ? index.byImportRef?.get(folded) : undefined;
+  const jumpEntry = current ?? moved ?? imported;
   if (terms.length === 0) return EMPTY;
 
   const tasks = index.tasks
@@ -161,6 +177,7 @@ export function searchIndex(
           task: jumpEntry.task,
           shortId: jumpEntry.shortId,
           ...(moved ? { movedFrom: q.toUpperCase() } : {}),
+          ...(imported ? { importedFrom: imported.task.importRef ?? q.toUpperCase() } : {}),
         }
       : null,
     projects,

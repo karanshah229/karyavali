@@ -72,6 +72,10 @@ jest.mock('@/features/board/linked/moved-task', () => ({
 jest.mock('@/features/notifications/data/prefs', () => ({
   usePrefs: () => ({ prefs: { seen: {} }, loading: false }),
 }));
+jest.mock('@/features/fields/data/fields', () => ({ setFieldValue: jest.fn() }));
+jest.mock('@/features/rules/data/rules', () => ({
+  useRules: () => ({ data: [], loading: false, error: null }),
+}));
 jest.mock('@/data/presence', () => ({ usePresence: jest.fn(() => []) }));
 jest.mock('@/data/time-logs', () => ({
   useTimeLogs: jest.fn(() => ({ data: [], loading: false, error: null })),

@@ -2,12 +2,20 @@ import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import type { FieldDef } from '@karyavali/shared';
+
 import { ControlledSheet } from '@/components/ui/action-sheet';
 import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 
-import { COLUMN_TITLES, TABLE_COLUMNS, toggleColumn, type TableColumn } from '../domain/table';
+import {
+  columnTitle,
+  fieldColumns,
+  TABLE_COLUMNS,
+  toggleColumn,
+  type TableColumn,
+} from '../domain/table';
 import { LS } from '../m3-strings';
 
 /**
@@ -21,8 +29,11 @@ export function TableColumnsSheet({
   onChange,
   onReset,
   onClose,
+  fieldDefs,
 }: {
   open: boolean;
+  /** M4: field columns, off by default, after the built-ins in J18 order (12B.6). */
+  fieldDefs?: Record<string, FieldDef<unknown>> | null;
   columns: readonly TableColumn[];
   onChange(columns: TableColumn[]): void;
   onReset(): void;
@@ -63,16 +74,16 @@ export function TableColumnsSheet({
         <View className="mx-4 min-h-12 flex-row items-center border-b border-border opacity-60">
           <Text className="flex-1">{LS.table.task}</Text>
         </View>
-        {TABLE_COLUMNS.map((c) => {
+        {[...TABLE_COLUMNS, ...fieldColumns(fieldDefs)].map((c: TableColumn) => {
           const on = columns.includes(c);
           return (
             <View key={c} className="mx-4 min-h-12 flex-row items-center border-b border-border">
-              <Text className="flex-1">{COLUMN_TITLES[c]}</Text>
+              <Text className="flex-1">{columnTitle(c, fieldDefs)}</Text>
               <Switch
                 testID={TestIds.table.columnsToggle(c)}
                 checked={on}
-                onCheckedChange={(v) => onChange(toggleColumn(columns, c, v))}
-                accessibilityLabel={COLUMN_TITLES[c]}
+                onCheckedChange={(v) => onChange(toggleColumn(columns, c, v, fieldDefs))}
+                accessibilityLabel={columnTitle(c, fieldDefs)}
               />
             </View>
           );
