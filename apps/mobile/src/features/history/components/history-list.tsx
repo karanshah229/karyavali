@@ -13,6 +13,7 @@ import { useAuthStore } from '@/stores/auth';
 import { historyStrings as H } from '../strings';
 
 import type { HistoryGroup, HistoryRow } from '../domain/history-groups';
+import type { SentenceAction } from '../domain/history-sentences';
 
 /**
  * History entries (ux-spec T3/T8): avatar · sentence with the actor (and statuses) in bold ·
@@ -20,7 +21,14 @@ import type { HistoryGroup, HistoryRow } from '../domain/history-groups';
  * tap. Consecutive entries by one person within 2 minutes share one avatar. Pending local changes
  * sit in a muted "Waiting to sync" group with no time.
  */
-export function HistoryList({ groups }: { groups: HistoryGroup[] }) {
+export function HistoryList({
+  groups,
+  onAction,
+}: {
+  groups: HistoryGroup[];
+  /** M2: tap a comment entry (switch to Comments) or a relation entry (open that task). */
+  onAction?: (action: SentenceAction) => void;
+}) {
   return (
     <View className="gap-2">
       {groups.map((group) => (
@@ -37,7 +45,7 @@ export function HistoryList({ groups }: { groups: HistoryGroup[] }) {
           ) : null}
           <View className="overflow-hidden rounded-lg bg-card py-1">
             {group.rows.map((row) => (
-              <HistoryEntry key={row.key} row={row} />
+              <HistoryEntry key={row.key} row={row} onAction={onAction} />
             ))}
           </View>
         </View>
@@ -46,7 +54,13 @@ export function HistoryList({ groups }: { groups: HistoryGroup[] }) {
   );
 }
 
-function HistoryEntry({ row }: { row: HistoryRow }) {
+function HistoryEntry({
+  row,
+  onAction,
+}: {
+  row: HistoryRow;
+  onAction?: (action: SentenceAction) => void;
+}) {
   const [showAbsolute, setShowAbsolute] = React.useState(false);
   const [expanded, setExpanded] = React.useState(false);
   const viewerId = useAuthStore((s) => s.pid);
@@ -54,6 +68,7 @@ function HistoryEntry({ row }: { row: HistoryRow }) {
   const actor = row.parts[0]?.text ?? '';
   const avatarName = row.actorId && row.actorId === viewerId ? ownName : actor;
   const time = showAbsolute ? row.absolute : row.relative;
+  const action = row.action && onAction ? row.action : null;
   const label = row.pending
     ? fmt(H.pendingLabel, { text: row.text })
     : fmt(H.entryLabel, { text: row.text, time: row.absolute ?? row.relative ?? '' });
@@ -61,10 +76,12 @@ function HistoryEntry({ row }: { row: HistoryRow }) {
   return (
     <Pressable
       testID={TestIds.history.entry(row.key)}
-      onPress={row.detail ? () => setExpanded((v) => !v) : undefined}
+      onPress={
+        row.detail ? () => setExpanded((v) => !v) : action ? () => onAction?.(action) : undefined
+      }
       onLongPress={row.pending ? undefined : () => setShowAbsolute((v) => !v)}
       className="min-h-12 flex-row gap-3 px-4 py-2 active:bg-accent"
-      accessibilityRole={row.detail ? 'button' : 'text'}
+      accessibilityRole={row.detail || action ? 'button' : 'text'}
       accessibilityState={row.detail ? { expanded } : undefined}
       accessibilityLabel={label}
     >

@@ -12,7 +12,7 @@ export const searchStrings = {
   showAll: 'Show all',
   goTo: 'Go to {id}',
   emptyTitle: 'Search your tasks',
-  emptyBody: 'Find tasks and projects on this phone.',
+  emptyBody: 'Find tasks and projects, including tasks shared with you.',
   noResultsTitle: 'No results for "{q}"',
   noResultsBody: 'Check the spelling or try another word.',
   resultsCount: '{n} results',

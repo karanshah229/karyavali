@@ -9,6 +9,8 @@ export const BS = {
     dueSoon: 'Due soon',
     overdue: 'Overdue',
     high: 'High priority',
+    /** M2: assigned to me (shown when the project has 2+ people). */
+    mine: 'Mine',
   },
   more: 'More',
   searchInProject: 'Search in project',
@@ -88,6 +90,9 @@ export const BS = {
     tags: 'Tags {list}',
     hint: 'Double-tap to open. Actions available.',
     moved: 'Moved to {status}',
+    blocked: 'Blocked',
+    assignedTo: 'Assigned to {names}',
+    progress: '{n} of {m} done',
   },
   deleteTask: {
     title: 'Delete this task?',
@@ -139,6 +144,7 @@ export const BS = {
       none: 'No due date',
     },
     tags: 'Tags',
+    assignee: 'Assignee',
     reset: 'Reset',
     show: 'Show {n} tasks',
     showOne: 'Show 1 task',

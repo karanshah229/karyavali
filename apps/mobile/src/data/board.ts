@@ -42,6 +42,11 @@ export type BoardFilters = {
   tagIds: string[];
   /** Quick chips under the view switcher, combined with AND. */
   quick: QuickChip[];
+  /**
+   * M2 People filter (J4 "Assignee", J3 "Mine", J12 "Show their tasks"): tasks assigned to any of
+   * these people. Empty = everyone. "Mine" is `[myPid]`.
+   */
+  assigneeIds: string[];
 };
 
 export const DEFAULT_FILTERS: BoardFilters = {
@@ -53,6 +58,7 @@ export const DEFAULT_FILTERS: BoardFilters = {
   due: 'any',
   tagIds: [],
   quick: [],
+  assigneeIds: [],
 };
 
 /** Number of active filters (badge on the "Filter" chip). Sort and group do not count. */
@@ -63,6 +69,7 @@ export function countActiveFilters(f: BoardFilters): number {
   if (f.due !== 'any') n += 1;
   n += f.tagIds.length;
   n += f.quick.length;
+  if ((f.assigneeIds ?? []).length > 0) n += 1;
   return n;
 }
 
@@ -106,6 +113,8 @@ export function matchesFilters(
       break;
   }
   if (f.tagIds.some((t) => !task.tagIds.includes(t))) return false;
+  const people = f.assigneeIds ?? [];
+  if (people.length > 0 && !people.some((id) => task.assigneeIds.includes(id))) return false;
   for (const chip of f.quick) {
     if (chip === 'overdue' && !overdue) return false;
     if (chip === 'high' && priority !== 'high' && priority !== 'urgent') return false;

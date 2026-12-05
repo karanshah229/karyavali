@@ -6,6 +6,7 @@ import {
   ListChecks,
   Menu,
   PartyPopper,
+  UserRound,
 } from 'lucide-react-native';
 import * as React from 'react';
 import { AccessibilityInfo, Pressable, SectionList, View } from 'react-native';
@@ -17,14 +18,24 @@ import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
-import { useAllProjects, useMyTasks, usePinLookup } from '@/data';
+import {
+  projectCardAsProject,
+  useAllProjects,
+  useMyTasks,
+  usePinLookup,
+  useProjectCards,
+} from '@/data';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
 import { openQuickAdd, QuickAddFab } from '@/features/quick-add';
+import { useTaskCompletion } from '@/features/tasks/components/completion-gate';
 import { OptionMenu, type MenuHandle } from '@/features/tasks/components/option-menu';
 import { TaskRow } from '@/features/tasks/components/task-row';
-import * as actions from '@/features/tasks/data/task-actions';
 import { columnOf, taskShortId } from '@/features/tasks/domain/task-view';
 import { useNow } from '@/features/tasks/hooks/use-now';
+import {
+  usePeopleDirectory,
+  type PeopleDirectory,
+} from '@/features/tasks/hooks/use-people-directory';
 import { taskHref } from '@/features/tasks/navigation';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -52,7 +63,27 @@ export function MyTasksScreen() {
   const router = useRouter();
   const pid = useAuthStore((s) => s.pid);
   const { data: tasks, loading } = useMyTasks();
-  const { data: projects } = useAllProjects();
+  const { data: memberProjects } = useAllProjects();
+  const { data: cards } = useProjectCards();
+  // M2: tasks assigned to me in other people's projects come with their project cards (E13).
+  const memberProjectIds = React.useMemo(
+    () => new Set(memberProjects.map((p) => p.id)),
+    [memberProjects],
+  );
+  const projects = React.useMemo(
+    () => [
+      ...memberProjects,
+      ...cards.filter((c) => !memberProjectIds.has(c.id)).map((c) => projectCardAsProject(c)),
+    ],
+    [memberProjects, cards, memberProjectIds],
+  );
+  const taskOnlyProjects = React.useMemo(
+    () => new Set(projects.filter((p) => !memberProjectIds.has(p.id)).map((p) => p.id)),
+    [projects, memberProjectIds],
+  );
+  const completion = useTaskCompletion();
+  const directory = usePeopleDirectory([...new Set(tasks.flatMap((t) => t.assigneeIds))]);
+  const [waitingExpanded, setWaitingExpanded] = React.useState(false);
   const { tasks: pinned } = usePinLookup();
   const options = useMyTasksOptions();
   const optionsMenu = React.useRef<MenuHandle>(null);
@@ -85,10 +116,22 @@ export function MyTasksScreen() {
         options,
         lingering,
         completedExpanded,
+        waitingExpanded,
+        taskOnlyProjects,
       }),
     // nowMs refreshes with every data change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [visibleTasks, pid, projectNames, pinned, options, lingering, completedExpanded],
+    [
+      visibleTasks,
+      pid,
+      projectNames,
+      pinned,
+      options,
+      lingering,
+      completedExpanded,
+      waitingExpanded,
+      taskOnlyProjects,
+    ],
   );
   const empty = loading ? null : myTasksEmptyState(visibleTasks, items, options);
 
@@ -102,7 +145,7 @@ export function MyTasksScreen() {
       const project = projectsById.get(task.projectId);
       if (!project) return;
       const completing = task.statusCategory !== 'done';
-      actions.toggleTaskComplete(project, task);
+      completion.toggle(project, task, { onlyOwnCompletion: taskOnlyProjects.has(project.id) });
       AccessibilityInfo.announceForAccessibility(
         completing ? M.completedAnnouncement : M.reopenedAnnouncement,
       );
@@ -119,7 +162,7 @@ export function MyTasksScreen() {
         );
       }
     },
-    [projectsById],
+    [projectsById, completion, taskOnlyProjects],
   );
 
   const renderItem = React.useCallback(
@@ -133,10 +176,12 @@ export function MyTasksScreen() {
         onOpen={open}
         onToggle={toggle}
         onToggleCompleted={() => setCompletedExpanded((v) => !v)}
+        onToggleWaiting={() => setWaitingExpanded((v) => !v)}
+        directory={directory}
       />
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [projectsById, pinned, lingering, open, toggle],
+    [projectsById, pinned, lingering, open, toggle, directory],
   );
 
   const choose = (key: string) => {
@@ -252,6 +297,7 @@ export function MyTasksScreen() {
         ]}
       />
       <QuickAddFab testID={TestIds.myTasksList.fab} />
+      {completion.element}
     </View>
   );
 }
@@ -288,6 +334,8 @@ type ItemProps = {
   onOpen(task: TaskDoc): void;
   onToggle(task: TaskDoc): void;
   onToggleCompleted(): void;
+  onToggleWaiting(): void;
+  directory: PeopleDirectory;
 };
 
 function Item({
@@ -299,6 +347,8 @@ function Item({
   onOpen,
   onToggle,
   onToggleCompleted,
+  onToggleWaiting,
+  directory,
 }: ItemProps) {
   if (item.type === 'header') {
     const overdue = item.tone === 'overdue';
@@ -315,6 +365,9 @@ function Item({
         }
       >
         {overdue ? <Icon as={CircleAlert} size={14} className="text-destructive" /> : null}
+        {item.taskOnly ? (
+          <Icon as={UserRound} size={14} scaleWithText className="text-muted-foreground" />
+        ) : null}
         <Text variant="section" className={cn(overdue && 'text-destructive')}>
           {fmt(M.sectionHeader, { title: item.title, n: item.count })}
         </Text>
@@ -330,6 +383,25 @@ function Item({
       >
         {item.label}
       </Text>
+    );
+  }
+  if (item.type === 'waiting') {
+    return (
+      <Pressable
+        testID={TestIds.myTasksList.section('waiting')}
+        onPress={onToggleWaiting}
+        className="mt-4 min-h-12 flex-row items-center gap-2 bg-background px-4 active:bg-accent"
+        accessibilityRole="button"
+        accessibilityState={{ expanded: item.expanded }}
+        accessibilityLabel={fmt(M.waitingLabel, { n: item.count })}
+      >
+        <Icon
+          as={item.expanded ? ChevronDown : ChevronRight}
+          size={16}
+          className="text-muted-foreground"
+        />
+        <Text variant="section">{fmt(M.waiting, { n: item.count })}</Text>
+      </Pressable>
     );
   }
   if (item.type === 'completed') {
@@ -370,6 +442,7 @@ function Item({
         nowMs={nowMs}
         onOpen={onOpen}
         onToggle={onToggle}
+        assignees={task.assigneeIds.map((id) => directory.person(id))}
       />
     </View>
   );

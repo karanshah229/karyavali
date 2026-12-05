@@ -283,7 +283,7 @@ describe('eventSentences (ux-spec §16.3)', () => {
     expect(texts(ev({ type: 'assignee_removed', old: 'me', actorId: 'amit' }))).toEqual([
       'Amit unassigned You',
     ]);
-    expect(texts(ev({ type: 'comment_added' }))).toEqual(['You added a comment']);
+    expect(texts(ev({ type: 'comment_added' }))).toEqual(['You commented']);
     expect(
       eventSentences(ev({ type: 'comment_edited', old: 'x', new: 'y' }), ctx)[0]?.detail,
     ).toEqual({
@@ -292,6 +292,129 @@ describe('eventSentences (ux-spec §16.3)', () => {
     });
     expect(texts(ev({ type: 'comment_deleted' }))).toEqual(['You deleted a comment']);
     expect(texts(ev({ type: 'shared_whatsapp' }))).toEqual(['You shared this on WhatsApp']);
+  });
+
+  it('M2 people sentences (§16.3)', () => {
+    expect(texts(ev({ type: 'assignee_added', new: 'me', actorId: 'amit' }))).toEqual([
+      'Amit assigned you',
+    ]);
+    expect(texts(ev({ type: 'assignee_added', new: 'me', actorId: 'me' }))).toEqual([
+      'You assigned yourself',
+    ]);
+    expect(
+      texts(ev({ type: 'assignee_removed', old: 'amit', actorId: 'amit', meta: { self: true } })),
+    ).toEqual(['Amit unassigned themselves']);
+    expect(
+      texts(ev({ type: 'assignee_removed', old: 'amit', meta: { reason: 'member_removed' } })),
+    ).toEqual(['You unassigned Amit (removed from the project)']);
+    expect(
+      texts(ev({ type: 'added_to_project', meta: { personId: 'amit', pending: true } })),
+    ).toEqual(['You added Amit to the project (joins when they sign up)']);
+    expect(
+      texts(
+        ev({
+          type: 'person_joined',
+          actorKind: 'system',
+          actorId: null,
+          meta: { personId: 'amit' },
+        }),
+      ),
+    ).toEqual(['Amit joined Karyavali']);
+    expect(texts(ev({ field: 'completion.mode', old: 'any', new: 'all' }))).toEqual([
+      'You changed completion to Everyone completes',
+    ]);
+  });
+
+  it('M2 completion sentences: parts in Everyone completes, forced and automatic completion', () => {
+    expect(
+      texts(
+        ev({ type: 'completed_by', meta: { mode: 'all', taskComplete: false, done: 1, total: 3 } }),
+      ),
+    ).toEqual(['You marked their part done (1 of 3)']);
+    expect(
+      texts(
+        ev({
+          type: 'completion_undone',
+          meta: { mode: 'all', taskComplete: false, done: 0, total: 3 },
+        }),
+      ),
+    ).toEqual(['You marked their part not done (0 of 3)']);
+    expect(texts(ev({ type: 'completed_by', meta: { mode: 'any' } }))).toEqual([]);
+    expect(
+      texts(
+        ev({
+          type: 'status_moved',
+          old: 'todo',
+          new: 'done',
+          meta: { newName: 'Done', forced: true, doneCount: 1, total: 3 },
+        }),
+      ),
+    ).toEqual(['You completed this for everyone (1 of 3 had marked their part)']);
+    expect(
+      texts(ev({ type: 'status_moved', new: 'done', meta: { reason: 'completed_by_all' } })),
+    ).toEqual(['You completed this']);
+    expect(
+      texts(
+        ev({
+          type: 'status_moved',
+          old: 'todo',
+          new: 'done',
+          meta: { newName: 'Done', newCategory: 'done', openBlockerIds: ['b1'] },
+        }),
+        { ...ctx, taskLabel: () => 'HOME-9' },
+      ),
+    ).toEqual(['You moved this to Done while it was blocked by HOME-9']);
+  });
+
+  it('M2 relation and comment sentences with tap targets', () => {
+    const link = (type: string, relationType: string, extra = {}) =>
+      ev({
+        type,
+        meta: {
+          relationType,
+          otherProjectId: 'home',
+          otherTaskId: 'x9',
+          otherShortId: 'HOME-9',
+          otherTitle: 'Configure network',
+          ...extra,
+        },
+      });
+    const added = eventSentences(link('link_added', 'blocked_by'), ctx)[0];
+    expect(added?.text).toBe('You marked this as blocked by HOME-9 Configure network');
+    expect(added?.action).toEqual({ kind: 'task', projectId: 'home', taskId: 'x9' });
+    expect(texts(link('link_removed', 'blocks'))).toEqual(['You removed blocking HOME-9']);
+    expect(texts(link('link_added', 'relates_to'))).toEqual([
+      'You marked this as related to HOME-9 Configure network',
+    ]);
+    expect(
+      texts(link('link_added', 'blocked_by', { otherShortId: null, otherTitle: null })),
+    ).toEqual(["You marked this as blocked by a task you can't see"]);
+
+    const reply = eventSentences(
+      ev({
+        type: 'comment_added',
+        actorId: 'amit',
+        meta: { commentId: 'c1', parentAuthorId: 'me' },
+      }),
+      ctx,
+    )[0];
+    expect(reply?.text).toBe('Amit replied to You');
+    expect(reply?.action).toEqual({ kind: 'comment', commentId: 'c1' });
+    // A27 revised: the deleted text only for its author; mentions read as names.
+    expect(
+      eventSentences(ev({ type: 'comment_deleted', old: 'Hi @{amit}' }), ctx)[0]?.detail,
+    ).toEqual({ before: 'Hi @Amit', after: '' });
+    expect(
+      eventSentences(ev({ type: 'comment_deleted', actorId: 'amit', old: 'secret' }), ctx)[0]
+        ?.detail,
+    ).toBeUndefined();
+  });
+
+  it('filters Comments and People (T8)', () => {
+    expect(matchesFilter(ev({ type: 'comment_edited' }), 'comments')).toBe(true);
+    expect(matchesFilter(ev({ type: 'assignee_added' }), 'people')).toBe(true);
+    expect(matchesFilter(ev({ field: 'completion.mode' }), 'people')).toBe(true);
+    expect(matchesFilter(ev({ type: 'status_moved' }), 'people')).toBe(false);
   });
 
   it('skips events with no M1 sentence', () => {

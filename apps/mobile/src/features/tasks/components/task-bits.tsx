@@ -9,6 +9,7 @@ import { Text } from '@/components/ui/text';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 
+import { ProgressRing } from './collab-bits';
 import { STATUS_META } from './meta';
 import { taskStrings as T } from '../strings';
 
@@ -23,6 +24,7 @@ export function CompletionCircle({
   disabled,
   size = 24,
   testID,
+  ring,
 }: {
   category: StatusCategory;
   title: string;
@@ -30,6 +32,8 @@ export function CompletionCircle({
   disabled?: boolean;
   size?: number;
   testID?: string;
+  /** M2 Everyone completes: a progress ring instead of the circle (12.4.2). */
+  ring?: { arcs: readonly { done: boolean }[]; label: string; testID?: string } | null;
 }) {
   const meta = STATUS_META[category];
   const done = category === 'done';
@@ -41,9 +45,20 @@ export function CompletionCircle({
       className="h-12 w-12 items-center justify-center rounded-full active:bg-accent"
       accessibilityRole="checkbox"
       accessibilityState={{ checked: done, disabled: !!disabled }}
-      accessibilityLabel={fmt(done ? T.detail.reopenLabel : T.detail.completeLabel, { title })}
+      accessibilityLabel={[
+        fmt(done ? T.detail.reopenLabel : T.detail.completeLabel, { title }),
+        ring?.label,
+      ]
+        .filter(Boolean)
+        .join(', ')}
     >
-      <Icon as={meta.icon} size={size} className={meta.fg} />
+      {ring ? (
+        <View testID={ring.testID}>
+          <ProgressRing arcs={ring.arcs} done={done} size={size} />
+        </View>
+      ) : (
+        <Icon as={meta.icon} size={size} className={meta.fg} />
+      )}
     </Pressable>
   );
 }

@@ -1,0 +1,115 @@
+/**
+ * Pure J12 Members logic (ux-spec 12.10): row order, row menus, leave outcome, task counts.
+ * No React, no Firebase: unit-tested directly.
+ */
+import type { Role } from '@karyavali/shared';
+
+export type MemberLike = { personId: string; role: Role; state: 'active' | 'pending' };
+
+export type MemberRow = {
+  personId: string;
+  role: Role;
+  pending: boolean;
+  name: string;
+  isYou: boolean;
+};
+
+export type TaskOnlyRow = { personId: string; name: string; taskCount: number };
+
+const RANK: Record<Role, number> = { owner: 1, member: 2, viewer: 3 };
+
+/** "You first, then Owner, Members, Viewers, Pending; A–Z within each." */
+export function buildMemberRows(
+  members: readonly MemberLike[],
+  viewerId: string | null,
+  nameOf: (personId: string) => string,
+): MemberRow[] {
+  const rank = (m: MemberLike) =>
+    m.personId === viewerId ? 0 : m.state === 'pending' ? 4 : RANK[m.role];
+  return [...members]
+    .sort(
+      (a, b) =>
+        rank(a) - rank(b) ||
+        nameOf(a.personId).localeCompare(nameOf(b.personId), undefined, { sensitivity: 'base' }),
+    )
+    .map((m) => ({
+      personId: m.personId,
+      role: m.role,
+      pending: m.state === 'pending',
+      name: nameOf(m.personId),
+      isYou: m.personId === viewerId,
+    }));
+}
+
+/** Open tasks per assignee (live tasks of the project). */
+export function assignmentCounts(
+  tasks: readonly { assigneeIds?: readonly string[] | null; deletedAt?: unknown }[],
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const t of tasks) {
+    if (t.deletedAt) continue;
+    for (const id of t.assigneeIds ?? []) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** People with task-only access: card `taskAccessIds` (or assignees) who are not members. */
+export function buildTaskOnlyRows(
+  accessIds: readonly string[],
+  memberIds: readonly string[],
+  counts: ReadonlyMap<string, number>,
+  nameOf: (personId: string) => string,
+): TaskOnlyRow[] {
+  const members = new Set(memberIds);
+  const ids = new Set([...accessIds, ...counts.keys()]);
+  return [...ids]
+    .filter((id) => !members.has(id) && (counts.get(id) ?? 0) > 0)
+    .map((id) => ({ personId: id, name: nameOf(id), taskCount: counts.get(id) ?? 0 }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+}
+
+export type RowMenuItem =
+  | 'role-member'
+  | 'role-viewer'
+  | 'remove'
+  | 'send-invite'
+  | 'add-member'
+  | 'add-viewer'
+  | 'show-tasks'
+  | 'leave';
+
+/** Row menus (12.10 table). Empty = the row has no menu. */
+export function memberRowMenu(viewerRole: Role | null, row: MemberRow): RowMenuItem[] {
+  if (row.isYou) return viewerRole === 'member' || viewerRole === 'viewer' ? ['leave'] : [];
+  if (viewerRole !== 'owner' || row.role === 'owner') return [];
+  return row.pending
+    ? ['role-member', 'role-viewer', 'send-invite', 'remove']
+    : ['role-member', 'role-viewer', 'remove'];
+}
+
+export function taskOnlyRowMenu(viewerRole: Role | null): RowMenuItem[] {
+  return viewerRole === 'owner' ? ['add-member', 'add-viewer', 'show-tasks'] : ['show-tasks'];
+}
+
+export type LeaveOutcome = 'confirm' | 'transfer-first' | 'alone';
+
+/** Which Leave alert to show (12.10). */
+export function leaveOutcome(role: Role | null, members: readonly MemberLike[], viewerId: string) {
+  if (role !== 'owner') return 'confirm' as const;
+  return members.some((m) => m.personId !== viewerId)
+    ? ('transfer-first' as const)
+    : ('alone' as const);
+}
+
+/** Owner can transfer to active people other than themselves (pending people are not listed). */
+export function transferCandidates<T extends MemberLike>(
+  members: readonly T[],
+  viewerId: string,
+): T[] {
+  return members.filter((m) => m.personId !== viewerId && m.state === 'active');
+}
+
+/** Facepile: at most 3 faces, "+n" for the rest. */
+export function facepile<T>(people: readonly T[], max = 3): { shown: T[]; more: number } {
+  return { shown: people.slice(0, max), more: Math.max(0, people.length - max) };
+}

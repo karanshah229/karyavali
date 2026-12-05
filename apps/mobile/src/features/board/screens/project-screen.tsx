@@ -18,6 +18,7 @@ import {
   SlidersHorizontal,
   Trash2,
   Shapes,
+  UsersRound,
   SearchX,
   ListPlus,
 } from 'lucide-react-native';
@@ -55,11 +56,15 @@ import {
   useBoardTasks,
   usePinLookup,
   useProject,
+  useProjectRole,
   useWriteErrors,
   type BoardFilters,
   type QuickChip,
   type TaskDoc,
 } from '@/data';
+import { Facepile, membersHref } from '@/features/members';
+import { usePersonDirectory } from '@/features/members/hooks/use-person-directory';
+import { MS } from '@/features/members/strings';
 import { ProjectIcon } from '@/features/projects/components/project-icon';
 import {
   DeleteStatusDialog,
@@ -67,6 +72,7 @@ import {
   type StatusEditorState,
 } from '@/features/projects/components/status-editors';
 import { openQuickAdd, QuickAddFab } from '@/features/quick-add';
+import { blockerResolver, useTaskCompletion } from '@/features/tasks/components/completion-gate';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
@@ -141,11 +147,26 @@ export function ProjectScreen() {
 
   const view = prefs.view;
   const manual = filters.sort === 'manual';
-  const canEdit = !!project && !project.archived;
+  // M2a roles (ux-spec 12.1, 12.15): Viewers only look; status editing stays with the Owner.
+  const { permissions } = useProjectRole(project);
+  const canEdit = !!project && !project.archived && permissions.editTasks;
   const isOwner = !!project && project.ownerId === pid;
+  const shared = !!project && !project.personal;
+  const memberIds = React.useMemo(() => project?.memberIds ?? [], [project?.memberIds]);
 
   const allTasks = tasksState.data;
   const topLevel = React.useMemo(() => allTasks.filter((t) => !t.parentId), [allTasks]);
+  // M2: everyone on the project (members and assignees) for facepiles, Mine and the People filter.
+  const peopleIds = React.useMemo(
+    () => [...new Set([...memberIds, ...allTasks.flatMap((t) => t.assigneeIds)])],
+    [memberIds, allTasks],
+  );
+  const directory = usePersonDirectory(peopleIds);
+  const completion = useTaskCompletion();
+  const resolveBlocker = React.useMemo(
+    () => blockerResolver(allTasks, () => project),
+    [allTasks, project],
+  );
   const columns = React.useMemo(() => project?.columns ?? [], [project?.columns]);
 
   const groups = React.useMemo(
@@ -168,10 +189,14 @@ export function ProjectScreen() {
       pinned: pinnedTasks,
       failed,
       nowMs: now,
+      person: (id: string) => {
+        const p = directory.get(id);
+        return { name: p.name, avatarUrl: p.avatarUrl, dormant: p.dormant };
+      },
     };
     for (const t of topLevel) map.set(t.id, cardInfo(t, ctx));
     return map;
-  }, [project, columns, allTasks, topLevel, pinnedTasks, failed, now]);
+  }, [project, columns, allTasks, topLevel, pinnedTasks, failed, now, directory]);
 
   const visible = React.useMemo(
     () => new Map(groups.map((g) => [g.column.id, g.tasks] as const)),
@@ -186,6 +211,9 @@ export function ProjectScreen() {
     pinned: pinnedTasks,
     canEdit,
     manual,
+    viewerId: pid,
+    completion,
+    resolveBlocker,
   });
 
   const matchCount = React.useMemo(
@@ -243,20 +271,19 @@ export function ProjectScreen() {
     (task: TaskDoc, columnId: string, index: number) => {
       if (!project) return;
       const siblings = (visible.get(columnId) ?? []).filter((t) => t.id !== task.id);
-      if (!manual) {
-        // Sorted view: only moves between statuses; the card lands in its sorted place.
-        if (columnId === task.columnId) return;
-        moveTask(
-          project,
-          task,
-          columnId,
-          orderAtEnd(allTasks.filter((t) => t.columnId === columnId)),
-        );
-        return;
-      }
-      moveTask(project, task, columnId, orderAtIndex(siblings, index));
+      if (!manual && columnId === task.columnId) return;
+      // Sorted view: only moves between statuses; the card lands in its sorted place.
+      const order = manual
+        ? orderAtIndex(siblings, index)
+        : orderAtEnd(allTasks.filter((t) => t.columnId === columnId));
+      // Into Done: "Complete while blocked?" / "Complete for everyone?" first (F3); Cancel leaves
+      // the card where it was.
+      completion.moveTo(project, task, columnId, {
+        resolveBlocker,
+        write: () => moveTask(project, task, columnId, order),
+      });
     },
-    [project, visible, manual, allTasks],
+    [project, visible, manual, allTasks, completion, resolveBlocker],
   );
 
   const addTaskIn = React.useCallback(
@@ -360,6 +387,17 @@ export function ProjectScreen() {
 
   const projectPinned = pinnedProjects.has(project.id);
   const menuActions: SheetAction[] = [
+    ...(shared
+      ? [
+          {
+            key: 'members',
+            label: MS.menu.members,
+            icon: UsersRound,
+            testID: TestIds.memberEntry.projectMenuMembers,
+            onPress: () => router.push(membersHref(projectId)),
+          },
+        ]
+      : []),
     {
       key: 'settings',
       label: BS.projectMenu.settings,
@@ -464,6 +502,10 @@ export function ProjectScreen() {
         },
       ]
     : [];
+  // Members (not the Owner) only archive done tasks from a column menu (12.15).
+  const visibleColumnActions = isOwner
+    ? columnActions
+    : columnActions.filter((a) => a.key === 'archive-done');
 
   const toggleQuick = (chip: QuickChip) =>
     setFilters({
@@ -514,16 +556,25 @@ export function ProjectScreen() {
           ) : null}
         </View>
       ) : null}
-      <SegmentedControl
-        className="mx-4"
-        accessibilityLabel={BS.views.label}
-        value={view}
-        onChange={(v) => useBoardPrefs.getState().setView(projectId, v)}
-        options={[
-          { value: 'board', label: BS.views.board, testID: TestIds.project.viewBoard },
-          { value: 'list', label: BS.views.list, testID: TestIds.project.viewList },
-        ]}
-      />
+      <View className="mx-4 flex-row items-center gap-2">
+        <SegmentedControl
+          className="flex-1"
+          accessibilityLabel={BS.views.label}
+          value={view}
+          onChange={(v) => useBoardPrefs.getState().setView(projectId, v)}
+          options={[
+            { value: 'board', label: BS.views.board, testID: TestIds.project.viewBoard },
+            { value: 'list', label: BS.views.list, testID: TestIds.project.viewList },
+          ]}
+        />
+        {shared && memberIds.length >= 2 ? (
+          <Facepile
+            personIds={memberIds}
+            testID={TestIds.memberEntry.projectFacepile}
+            onPress={() => router.push(membersHref(projectId))}
+          />
+        ) : null}
+      </View>
       {searching ? (
         <View className="mx-4 flex-row items-center gap-2">
           <View className="min-h-12 flex-1 flex-row items-center gap-2 rounded-md border border-input bg-card px-3">
@@ -567,6 +618,23 @@ export function ProjectScreen() {
             selected={countActiveFilters({ ...filters, quick: [], tagIds: [] }) > 0 || !manual}
             onPress={() => setFilterOpen(true)}
           />
+          {peopleIds.length >= 2 && pid ? (
+            <Chip
+              testID={TestIds.project.chip('mine')}
+              icon={UsersRound}
+              label={BS.chips.mine}
+              selected={filters.assigneeIds?.length === 1 && filters.assigneeIds[0] === pid}
+              onPress={() =>
+                setFilters({
+                  ...filters,
+                  assigneeIds:
+                    filters.assigneeIds?.length === 1 && filters.assigneeIds[0] === pid
+                      ? []
+                      : [pid],
+                })
+              }
+            />
+          ) : null}
           {(['dueSoon', 'overdue', 'high'] as const).map((chip) => (
             <Chip
               key={chip}
@@ -650,6 +718,7 @@ export function ProjectScreen() {
           onDrop={onDrop}
           onAddTask={addTaskIn}
           onAddStatus={() => setStatusEditor({ mode: 'add' })}
+          canEditStatuses={isOwner}
           onColumnMenu={setColumnMenu}
         />
       ) : noTasks ? (
@@ -688,7 +757,9 @@ export function ProjectScreen() {
         count={matchCount}
         showGroup={view === 'list'}
         tags={project.tags}
+        people={peopleIds.map((id) => ({ personId: id, name: directory.get(id).name }))}
       />
+      {completion.element}
       <ActionSheet
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
@@ -699,7 +770,7 @@ export function ProjectScreen() {
         open={columnMenu !== null}
         onClose={() => setColumnMenu(null)}
         title={columnMenu?.name}
-        actions={columnActions}
+        actions={visibleColumnActions}
       />
       <EditStatusSheet
         project={project}

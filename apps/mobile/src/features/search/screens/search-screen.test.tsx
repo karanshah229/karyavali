@@ -14,8 +14,25 @@ jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('@shopify/flash-list', () =>
   require('@/features/tasks/__fixtures__/stubs').flashListStub(),
 );
+jest.mock(
+  '@/components/ui/alert-dialog',
+  () => require('@/features/tasks/__fixtures__/stubs').alertDialogStub,
+);
+jest.mock('@/features/members/hooks/use-person-directory', () => ({
+  usePersonDirectory: () => {
+    const names: Record<string, string> = { amit: 'Amit Shah' };
+    const get = (id: string) => ({
+      personId: id,
+      name: names[id] ?? '…',
+      avatarUrl: null,
+      dormant: false,
+      phoneE164: null,
+    });
+    return { get, nameOf: (id: string) => get(id).name };
+  },
+}));
 jest.mock('@/data', () => ({
-  useSearchCorpus: jest.fn(),
+  useVisibleCorpus: jest.fn(),
   usePinLookup: jest.fn(() => ({ projects: new Set(), tasks: new Set(), pins: [] })),
   toggleComplete: jest.fn(),
 }));
@@ -33,8 +50,9 @@ beforeEach(() => {
   jest.useFakeTimers();
   jest.clearAllMocks();
   useRecentSearches.setState({ recent: [] });
-  m.useSearchCorpus.mockReturnValue({
-    projects: [makeProject()],
+  m.useVisibleCorpus.mockReturnValue({
+    taskOnlyProjectIds: new Set(['shop']),
+    projects: [makeProject(), makeProject({ id: 'shop', name: 'Shop', key: 'SHOP' })],
     tasks: [
       makeTask({ id: 'a', number: 12, title: 'Buy router' }),
       makeTask({
@@ -43,6 +61,13 @@ beforeEach(() => {
         title: 'Return router box',
         statusCategory: 'done',
         columnId: 'done',
+      }),
+      makeTask({
+        id: 'c',
+        projectId: 'shop',
+        number: 3,
+        title: 'Pick up parcel',
+        assigneeIds: ['me', 'amit'],
       }),
     ],
     loading: false,
@@ -102,5 +127,15 @@ describe('SearchScreen (X1)', () => {
     expect(screen.getByLabelText('Search again for buy')).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId(TestIds.searchTab.recentClear));
     expect(useRecentSearches.getState().recent).toEqual([]);
+  });
+
+  it('covers tasks shared with me: assignee names match, task-only chip, never in PROJECTS', async () => {
+    await render(<SearchScreen />);
+    await type('amit');
+    expect(screen.getByTestId(TestIds.searchTab.taskRow('c'))).toBeOnTheScreen();
+    expect(screen.getByTestId(TestIds.collabMeta.searchTaskOnlyChip('c'))).toBeOnTheScreen();
+    await type('shop');
+    expect(screen.queryByTestId(TestIds.searchTab.projectRow('shop'))).toBeNull();
+    expect(screen.getByTestId(TestIds.searchTab.taskRow('c'))).toBeOnTheScreen();
   });
 });

@@ -1,4 +1,4 @@
-import { shortTaskId, type Column, type Tag } from '@karyavali/shared';
+import { isBlocked, shortTaskId, type Column, type Tag } from '@karyavali/shared';
 
 import { formatDueDate, isDueToday, isOverdue } from '@/data/dates';
 import { millis } from '@/data/mappers';
@@ -8,6 +8,14 @@ import { fmt } from '@/i18n';
 import { BS } from '../strings';
 
 export type CardTag = { id: string; name: string; color: string };
+
+/** An assignee as a card shows it (facepile; names for the screen-reader label). */
+export type CardPerson = {
+  personId: string;
+  name: string;
+  avatarUrl: string | null;
+  dormant: boolean;
+};
 
 /** Everything a card (9.1) or row (9.2) shows, computed once outside the item component. */
 export type CardInfo = {
@@ -26,6 +34,12 @@ export type CardInfo = {
   moreTags: number;
   statusName: string;
   category: TaskDoc['statusCategory'];
+  /** M2: Blocked badge (open blockers, not in a Done status). */
+  blocked: boolean;
+  /** M2: assignees, for the facepile. */
+  assignees: CardPerson[];
+  /** M2: Everyone completes with 2+ assignees: ring "1/3". */
+  progress: { done: number; total: number } | null;
   /** Composed screen-reader label (ux-spec §9.1). */
   label: string;
 };
@@ -39,9 +53,17 @@ export type CardContext = {
   pinned: ReadonlySet<string>;
   failed: ReadonlySet<string>;
   nowMs: number;
+  /** M2: names and avatars of assignees (L2). Without it the facepile is empty. */
+  person?: (personId: string) => Omit<CardPerson, 'personId'>;
 };
 
 const MAX_TAGS = 2;
+
+/** "Amit", "Amit and Rajesh", "Amit, Rajesh and Priya". */
+function spoken(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
 
 /** Index child tasks by parent id. */
 export function childrenByParent(tasks: readonly TaskDoc[]): Map<string, TaskDoc[]> {
@@ -68,10 +90,25 @@ export function cardInfo(task: TaskDoc, ctx: CardContext): CardInfo {
           overdue: task.statusCategory !== 'done' && isOverdue(dueMs, task.dueHasTime, ctx.nowMs),
           today: isDueToday(dueMs, ctx.nowMs),
         };
+  // M2: the server keeps subtaskCount / subtaskDoneCount on the parent; fall back to children.
   const kids = ctx.children.get(task.id) ?? [];
   const subtasks =
-    kids.length > 0
-      ? { done: kids.filter((k) => k.statusCategory === 'done').length, total: kids.length }
+    task.subtaskCount != null
+      ? task.subtaskCount > 0
+        ? { done: task.subtaskDoneCount ?? 0, total: task.subtaskCount }
+        : null
+      : kids.length > 0
+        ? { done: kids.filter((k) => k.statusCategory === 'done').length, total: kids.length }
+        : null;
+  const blocked = isBlocked(task);
+  const assigneeIds = [...new Set(task.assigneeIds ?? [])];
+  const assignees: CardPerson[] = ctx.person
+    ? assigneeIds.map((id) => ({ personId: id, ...ctx.person!(id) }))
+    : [];
+  const doneBy = task.completion?.doneBy ?? {};
+  const progress =
+    task.completion?.mode === 'all' && assigneeIds.length >= 2
+      ? { done: assigneeIds.filter((id) => id in doneBy).length, total: assigneeIds.length }
       : null;
   const items = task.checklist ?? [];
   const checklist =
@@ -91,9 +128,14 @@ export function cardInfo(task: TaskDoc, ctx: CardContext): CardInfo {
       ? `${fmt(BS.card.due, { date: due.label })}${due.overdue ? `, ${BS.card.overdue}` : ''}`
       : null,
     task.priority ? fmt(BS.card.priority, { priority: BS.priority[task.priority] }) : null,
+    blocked ? BS.card.blocked : null,
     subtasks ? fmt(BS.card.subtasks, { n: subtasks.done, m: subtasks.total }) : null,
     checklist ? fmt(BS.card.checklist, { n: checklist.done, m: checklist.total }) : null,
     allTags.length > 0 ? fmt(BS.card.tags, { list: allTags.map((t) => t.name).join(', ') }) : null,
+    assignees.length > 0
+      ? fmt(BS.card.assignedTo, { names: spoken(assignees.map((a) => a.name)) })
+      : null,
+    progress ? fmt(BS.card.progress, { n: progress.done, m: progress.total }) : null,
     failed ? BS.card.notSaved : null,
   ];
 
@@ -113,6 +155,9 @@ export function cardInfo(task: TaskDoc, ctx: CardContext): CardInfo {
     moreTags: Math.max(0, allTags.length - MAX_TAGS),
     statusName,
     category: task.statusCategory,
+    blocked,
+    assignees,
+    progress,
     label: parts.filter(Boolean).join('. '),
   };
 }

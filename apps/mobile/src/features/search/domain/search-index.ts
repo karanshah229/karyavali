@@ -54,6 +54,10 @@ export function words(text: string): string[] {
 export function buildSearchIndex(
   projects: readonly ProjectDoc[],
   tasks: readonly TaskDoc[],
+  /** M2: assignee names as the viewer sees them (L2) are searchable too. */
+  nameOf?: (personId: string) => string,
+  /** M2: projects seen only through assignments never appear in PROJECTS. */
+  taskOnlyProjects?: ReadonlySet<string>,
 ): SearchIndex {
   const projectsById = new Map(projects.map((p) => [p.id, p]));
   const byShortId = new Map<string, IndexedTask>();
@@ -75,6 +79,7 @@ export function buildSearchIndex(
           ...tagNames.flatMap(words),
           ...(shortId ? [foldText(shortId), ...words(shortId)] : []),
           ...words(project?.name ?? ''),
+          ...(nameOf ? (task.assigneeIds ?? []).flatMap((id) => words(nameOf(id))) : []),
         ],
         updatedMs: millis(task.updatedAt ?? null) ?? 0,
         projectArchived: project?.archived === true,
@@ -84,7 +89,9 @@ export function buildSearchIndex(
     });
   return {
     tasks: indexed,
-    projects: projects.map((project) => ({ project, words: words(project.name) })),
+    projects: projects
+      .filter((p) => !taskOnlyProjects?.has(p.id))
+      .map((project) => ({ project, words: words(project.name) })),
     byShortId,
   };
 }

@@ -12,6 +12,8 @@ import { HistoryList } from './history-list';
 import { useHistoryGroups } from '../hooks/use-history';
 import { historyStrings as H } from '../strings';
 
+import type { SentenceAction } from '../domain/history-sentences';
+
 /** Entries shown inside task detail before "Show all history" (ux-spec T3). */
 export const DETAIL_HISTORY_LIMIT = 20;
 
@@ -20,7 +22,20 @@ export const DETAIL_HISTORY_LIMIT = 20;
  * "Comments · History" control: render `<ActivitySection>` with a Comments tab next to this one
  * (the History body below needs no change).
  */
-export function HistorySection({ task, project }: { task: TaskDoc; project: ProjectDoc | null }) {
+export function HistorySection({
+  task,
+  project,
+  showHeader = true,
+  onAction,
+  taskLabel,
+}: {
+  task: TaskDoc;
+  project: ProjectDoc | null;
+  /** False inside the M2 "Comments · History" control, which names the list itself. */
+  showHeader?: boolean;
+  onAction?: (action: SentenceAction) => void;
+  taskLabel?: (taskId: string) => string | null;
+}) {
   const router = useRouter();
   const { data: events } = useTaskHistory(task.projectId, task.id);
   const { groups, total } = useHistoryGroups({
@@ -29,12 +44,15 @@ export function HistorySection({ task, project }: { task: TaskDoc; project: Proj
     events,
     byDay: false,
     limit: DETAIL_HISTORY_LIMIT,
+    taskLabel,
   });
   return (
     <View testID={TestIds.history.section}>
-      <Text variant="section" role="heading" className="px-4 pb-1 pt-4">
-        {H.title}
-      </Text>
+      {showHeader ? (
+        <Text variant="section" role="heading" className="px-4 pb-1 pt-4">
+          {H.title}
+        </Text>
+      ) : null}
       {groups.length === 0 ? (
         <Text
           testID={TestIds.history.empty}
@@ -44,7 +62,7 @@ export function HistorySection({ task, project }: { task: TaskDoc; project: Proj
           {H.empty}
         </Text>
       ) : (
-        <HistoryList groups={groups} />
+        <HistoryList groups={groups} onAction={onAction} />
       )}
       {total > DETAIL_HISTORY_LIMIT ? (
         <Pressable

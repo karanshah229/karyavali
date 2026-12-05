@@ -94,3 +94,28 @@ Built on the backend's contracts in `@karyavali/shared` (`contracts.ts` builders
 
 - Project screen: `/project/[projectId]` (inside the Projects tab, tab bar visible).
 - Task detail (mobile-task): `/project/[projectId]/task/[taskId]` (on the app stack, tab bar hidden).
+
+## M2a members (`members.ts`, `member-ops.ts`, `people.ts`; owner: mobile-people)
+
+| Hook / function | Notes |
+| --- | --- |
+| `useMembers(projectId)`, `useMyMembership(projectId)`, `useProjectRole(project)` | role + shared `projectPermissions` (live, E41) |
+| `useProjectCard(id)`, `useProjectCards()` | `projectCards` (task-only access, E13) |
+| `useProjectHistory(projectId, max?)` | `projects/{p}/audit`, newest first (J12, J13) |
+| `addMembers(projectId, people, role)`, `setMemberRole(projectId, personId, role)` | Firestore writes, offline-first |
+| `removeMember(projectId, personId, unassign)`, `leaveProject(projectId)` | callables via `runMemberCall`: pending offline, retried online, row error on refusal (`useMemberOps`) |
+| `transferOwnership(projectId, toPersonId)` | callable, awaited, online only (A41) |
+| `usePublicPeople(ids)` | `peoplePublic/{id}`, one ref-counted listener per person; names via `usePersonDirectory` (features/members) |
+
+## M2a shared work (mobile-task: `collab.ts`, `collab-mutations.ts`, `collab-mappers.ts`)
+
+| Hook / function | Notes |
+| --- | --- |
+| `useProjectAccess(projectId)` | `{ project, role, loading }` from live listeners (E41): members read the project and their member doc; others fall back to the project card. A refused project listener (removed while open) switches to task-only. |
+| `useComments`, `useRelations`, `useOtherTask` | T3 comments (oldest first, deleted included), relation docs, and the other task of a relation (`retry: false`: unreadable = hidden row). |
+| `useAssignedToMe`, `useSubtasksAssignedToMe` | Tasks assigned to me anywhere; subtasks for task-only people. |
+| `useVisibleCorpus()` | Search / T12 corpus: my projects + tasks assigned to me elsewhere with their cards (`taskOnlyProjectIds`). |
+| `setAssignees`, `unassignMe`, `setCompletionMode`, `markPartDone`, `markPartNotDone` | Shared `assignment.ts` builders. |
+| `addComment`, `editComment`, `deleteComment`, `toggleReaction` | Shared `comments.ts`; a refused send has label `COMMENT_WRITE_LABEL`. |
+| `addRelation`, `removeRelation` | Shared `relations.ts` (one side; the Function writes the inverse). |
+| `isPermissionDenied(code)` | `useLiveDoc`/`useLiveQuery` now expose the error code while retrying with old data. |

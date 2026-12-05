@@ -1,0 +1,222 @@
+import { Check, ChevronDown, Circle, UsersRound } from 'lucide-react-native';
+import * as React from 'react';
+import { Pressable, View } from 'react-native';
+
+import { completionSummary, type CompletionMode } from '@karyavali/shared';
+
+import { PersonAvatar } from '@/components/person-avatar';
+import { ActionSheet } from '@/components/ui/action-sheet';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import { TestIds } from '@/constants/test-ids';
+import type { TaskDoc } from '@/data/types';
+import { fmt } from '@/i18n';
+import { cn } from '@/lib/utils';
+
+import { Facepile } from './collab-bits';
+import { CS } from '../collab-strings';
+import { assigneeNames, spokenList } from '../domain/collab-text';
+import { everyoneMode } from '../domain/completion-flow';
+
+import type { TaskRights } from '../domain/access';
+import type { PeopleDirectory } from '../hooks/use-people-directory';
+
+const PARTS_PREVIEW = 5;
+
+type Props = {
+  task: TaskDoc;
+  rights: TaskRights;
+  directory: PeopleDirectory;
+  viewerId: string | null;
+  /** Inside the Properties group: draws the top border, no bottom border when last. */
+  last?: boolean;
+  onOpenPicker(): void;
+  onSetMode(mode: CompletionMode): void;
+  onMarkPart(done: boolean): void;
+};
+
+/**
+ * T3 "Assignees" row, the completion mode line and the per-person list (ux-spec 12.4.2). Always
+ * shown. Owner and Members open T10 and the mode menu; others see plain values (12.1).
+ */
+export function AssigneesSection({
+  task,
+  rights,
+  directory,
+  viewerId,
+  last,
+  onOpenPicker,
+  onSetMode,
+  onMarkPart,
+}: Props) {
+  const [modeMenu, setModeMenu] = React.useState(false);
+  const [showAll, setShowAll] = React.useState(false);
+  const people = [...new Set(task.assigneeIds)].map((id) => directory.person(id));
+  const summary = completionSummary(task);
+  const everyone = everyoneMode(task);
+  const manage = rights.manageAssignees;
+  const anyDone = Object.keys(task.completion.doneBy ?? {}).length > 0;
+
+  const modeText = everyone
+    ? fmt(CS.assignees.allProgress, { n: summary.done, m: summary.total })
+    : task.completion.mode === 'all'
+      ? CS.assignees.all
+      : CS.assignees.any;
+
+  const value = people.length === 0 ? CS.assignees.none : spokenList(people.map((p) => p.label));
+
+  const parts = everyone ? summary.people : [];
+  const shownParts = showAll ? parts : parts.slice(0, PARTS_PREVIEW);
+
+  return (
+    <View className={cn('bg-card', !last && 'border-b border-border')}>
+      <Pressable
+        testID={TestIds.taskCollab.assigneesRow}
+        onPress={manage ? onOpenPicker : undefined}
+        disabled={!manage}
+        className="min-h-12 flex-row items-center gap-3 px-4 py-2 active:bg-accent"
+        android_ripple={manage ? { borderless: false } : undefined}
+        accessibilityRole="button"
+        accessibilityLabel={fmt(CS.assignees.rowLabel, { value })}
+        accessibilityState={{ disabled: !manage }}
+      >
+        <Icon as={UsersRound} size={20} className="text-muted-foreground" />
+        <View className="flex-1 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <Text>{CS.assignees.row}</Text>
+          <View className="shrink flex-row flex-wrap items-center justify-end gap-1.5">
+            {people.length === 0 ? (
+              <Text className="text-muted-foreground">
+                {manage ? CS.assignees.add : CS.assignees.none}
+              </Text>
+            ) : people.length === 1 ? (
+              <View
+                testID={TestIds.taskCollab.assignee(people[0]?.personId ?? '')}
+                className="flex-row items-center gap-2"
+              >
+                <PersonAvatar
+                  name={people[0]?.name}
+                  uri={people[0]?.avatarUrl}
+                  dormant={people[0]?.dormant}
+                  size="sm"
+                />
+                <Text>{people[0]?.label}</Text>
+              </View>
+            ) : (
+              <>
+                <Facepile people={people} />
+                <Text className="shrink" numberOfLines={2}>
+                  {assigneeNames(people.map((p) => p.label))}
+                </Text>
+              </>
+            )}
+          </View>
+        </View>
+      </Pressable>
+
+      {people.length >= 2 ? (
+        <Pressable
+          testID={TestIds.taskCollab.completionMode}
+          onPress={manage ? () => setModeMenu(true) : undefined}
+          disabled={!manage}
+          className="min-h-12 flex-row items-center gap-1.5 pb-2 pl-12 pr-4"
+          accessibilityRole={manage ? 'button' : 'text'}
+          accessibilityLabel={modeText}
+        >
+          <Text variant="subhead" className={manage ? 'text-primary' : 'text-muted-foreground'}>
+            {modeText}
+          </Text>
+          {manage ? (
+            <Icon as={ChevronDown} size={16} scaleWithText className="text-primary" />
+          ) : null}
+        </Pressable>
+      ) : null}
+
+      {shownParts.map((part) => {
+        const p = directory.person(part.personId);
+        const mine = part.personId === viewerId;
+        return (
+          <View
+            key={part.personId}
+            testID={TestIds.taskCollab.partRow(part.personId)}
+            className="min-h-12 flex-row items-center gap-3 pl-12 pr-4"
+            accessible={!mine || !rights.changeStatus}
+            accessibilityLabel={fmt(CS.assignees.partLabel, {
+              name: p.label,
+              state: part.done ? CS.assignees.done : CS.assignees.notDone,
+            })}
+          >
+            <PersonAvatar name={p.name} uri={p.avatarUrl} dormant={p.dormant} size="sm" />
+            <Text className="flex-1" numberOfLines={1}>
+              {p.label}
+            </Text>
+            {mine && rights.changeStatus ? (
+              <Pressable
+                testID={
+                  part.done ? TestIds.taskCollab.partMarkNotDone : TestIds.taskCollab.partMarkDone
+                }
+                onPress={() => onMarkPart(!part.done)}
+                hitSlop={8}
+                className="min-h-12 justify-center px-2"
+                accessibilityRole="button"
+                accessibilityLabel={part.done ? CS.assignees.markNotDone : CS.assignees.markDone}
+              >
+                <Text className="font-medium text-primary">
+                  {part.done ? CS.assignees.markNotDone : CS.assignees.markDone}
+                </Text>
+              </Pressable>
+            ) : (
+              <View className="flex-row items-center gap-1">
+                <Icon
+                  as={part.done ? Check : Circle}
+                  size={16}
+                  scaleWithText
+                  className={part.done ? 'text-status-done' : 'text-muted-foreground'}
+                />
+                <Text variant="subhead" className="text-muted-foreground">
+                  {part.done ? CS.assignees.done : CS.assignees.notDone}
+                </Text>
+              </View>
+            )}
+          </View>
+        );
+      })}
+      {!showAll && parts.length > PARTS_PREVIEW ? (
+        <Pressable
+          testID={TestIds.taskCollab.partsShowAll}
+          onPress={() => setShowAll(true)}
+          className="min-h-12 justify-center pl-12 pr-4"
+          accessibilityRole="button"
+        >
+          <Text className="text-primary">{fmt(CS.assignees.showAll, { n: parts.length })}</Text>
+        </Pressable>
+      ) : null}
+
+      <ActionSheet
+        open={modeMenu}
+        onClose={() => setModeMenu(false)}
+        title={CS.assignees.modeTitle}
+        actions={[
+          {
+            key: 'any',
+            label: CS.assignees.any,
+            detail:
+              task.completion.mode === 'all' && anyDone && task.statusCategory !== 'done'
+                ? CS.assignees.completesNow
+                : CS.assignees.anyHelp,
+            checked: task.completion.mode === 'any',
+            testID: TestIds.taskCollab.completionModeAny,
+            onPress: () => onSetMode('any'),
+          },
+          {
+            key: 'all',
+            label: CS.assignees.all,
+            detail: CS.assignees.allHelp,
+            checked: task.completion.mode === 'all',
+            testID: TestIds.taskCollab.completionModeAll,
+            onPress: () => onSetMode('all'),
+          },
+        ]}
+      />
+    </View>
+  );
+}

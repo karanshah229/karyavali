@@ -11,6 +11,8 @@ import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
+import { shareInvite } from '@/features/members/data/invites';
+import { MS } from '@/features/members/strings';
 import { useIsOnline } from '@/hooks/use-network';
 import { fmt, S } from '@/i18n';
 
@@ -171,6 +173,18 @@ export function PeopleScreen() {
         empty={empty}
         refreshing={granted ? refreshing : undefined}
         onRefresh={granted ? () => void refresh() : undefined}
+        renderTrailing={(row) =>
+          row.onKaryavali ? null : (
+            <Button
+              variant="link"
+              testID={TestIds.peopleInvite(row.match?.personId ?? row.phoneE164)}
+              accessibilityLabel={fmt(MS.invite.inviteLabel, { name: row.displayName })}
+              onPress={() => void shareInvite({ kind: 'general' })}
+            >
+              <Text>{MS.invite.inviteButton}</Text>
+            </Button>
+          )
+        }
       />
     </View>
   );

@@ -27,9 +27,30 @@ jest.mock('@/features/quick-add', () => ({
   openQuickAdd: (...args: unknown[]) => mockOpenQuickAdd(...args),
   QuickAddFab: () => null,
 }));
+jest.mock(
+  '@/components/ui/alert-dialog',
+  () => require('@/features/tasks/__fixtures__/stubs').alertDialogStub,
+);
+jest.mock('@/features/members/hooks/use-person-directory', () => ({
+  usePersonDirectory: () => ({
+    get: (id: string) => ({
+      personId: id,
+      name: id,
+      avatarUrl: null,
+      dormant: false,
+      phoneE164: null,
+    }),
+    nameOf: (id: string) => id,
+  }),
+}));
 jest.mock('@/data', () => ({
   useMyTasks: jest.fn(),
   useAllProjects: jest.fn(),
+  useProjectCards: jest.fn(() => ({ data: [], loading: false, error: null })),
+  projectCardAsProject: jest.fn(),
+  markPartDone: jest.fn(),
+  markPartNotDone: jest.fn(),
+  setStatus: jest.fn(),
   usePinLookup: jest.fn(() => ({ projects: new Set(), tasks: new Set(), pins: [] })),
   toggleComplete: jest.fn(),
 }));
@@ -98,7 +119,7 @@ describe('MyTasksScreen (T1)', () => {
     setup([task]);
     const view = await render(<MyTasksScreen />);
     await fireEvent.press(screen.getByTestId(TestIds.taskRow.circle('b')));
-    expect(m.toggleComplete).toHaveBeenCalledWith(project, task);
+    expect(m.toggleComplete).toHaveBeenCalledWith(project, task, [], false);
     // The data layer now reports it done; it lingers checked for 1.5 s.
     setup([makeTask({ id: 'b', title: 'Water plants', statusCategory: 'done' })]);
     await view.rerender(<MyTasksScreen />);

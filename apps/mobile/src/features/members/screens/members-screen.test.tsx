@@ -1,0 +1,170 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must use require. */
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import * as React from 'react';
+
+import { TestIds } from '@/constants/test-ids';
+import { useAuthStore } from '@/stores/auth';
+
+import { MembersScreen } from './members-screen';
+
+const mockRouter = { push: jest.fn(), back: jest.fn(), dismissTo: jest.fn() };
+jest.mock('expo-router', () => ({
+  useLocalSearchParams: () => ({ projectId: 'p1' }),
+  useRouter: () => mockRouter,
+  Stack: { Screen: require('@/features/tasks/__fixtures__/stubs').StackScreenStub },
+}));
+jest.mock(
+  '@/components/ui/alert-dialog',
+  () => require('@/features/tasks/__fixtures__/stubs').alertDialogStub,
+);
+jest.mock('@/components/ui/action-sheet', () => {
+  const { Pressable, Text, View } = require('react-native');
+  return {
+    ActionSheet: ({
+      open,
+      actions,
+      testID,
+    }: {
+      open: boolean;
+      testID?: string;
+      actions: { key: string; label: string; testID?: string; onPress(): void }[];
+    }) =>
+      open ? (
+        <View testID={testID}>
+          {actions.map((a) => (
+            <Pressable accessibilityRole="button" key={a.key} testID={a.testID} onPress={a.onPress}>
+              <Text>{a.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null,
+  };
+});
+jest.mock('../components/people-picker', () => ({ PeoplePicker: () => null }));
+jest.mock('../data/invites', () => ({ shareInvite: jest.fn(), resolvePeople: jest.fn() }));
+jest.mock('@/data/people', () => ({
+  usePublicPeople: () => ({
+    amit: {
+      personId: 'amit',
+      state: 'active',
+      displayName: 'Amit',
+      avatarUrl: null,
+      phoneMasked: 'm',
+    },
+    raj: {
+      personId: 'raj',
+      state: 'dormant',
+      displayName: 'Rajesh',
+      avatarUrl: null,
+      phoneMasked: 'r',
+    },
+    x: { personId: 'x', state: 'active', displayName: 'Xena', avatarUrl: null, phoneMasked: 'x' },
+  }),
+}));
+jest.mock('@/features/contacts/hooks/use-people', () => ({ usePeopleRows: () => [] }));
+
+let mockRole: 'owner' | 'member' = 'owner';
+const mockRemove = jest.fn();
+const mockLeave = jest.fn();
+const mockSetRole = jest.fn();
+jest.mock('@/data', () => {
+  const list = (data: unknown[]) => ({ data, loading: false, error: null });
+  return {
+    useProject: () => ({
+      data: { id: 'p1', name: 'Home setup', ownerId: 'me', personal: false, memberIds: [] },
+      loading: false,
+      missing: false,
+      error: null,
+    }),
+    useProjectRole: () => ({ role: mockRole, permissions: {}, loading: false }),
+    useMembers: () =>
+      list([
+        { personId: 'me', role: mockRole, state: 'active', pending: false },
+        { personId: 'raj', role: 'member', state: 'pending', pending: false },
+        {
+          personId: 'amit',
+          role: mockRole === 'owner' ? 'member' : 'owner',
+          state: 'active',
+          pending: false,
+        },
+      ]),
+    useProjectCard: () => ({ data: { taskAccessIds: ['x'] }, loading: false }),
+    useBoardTasks: () => list([{ assigneeIds: ['amit', 'x'] }, { assigneeIds: ['amit'] }]),
+    useProjectHistory: () =>
+      list([
+        {
+          id: 'e1',
+          type: 'member_left',
+          actorId: 'amit',
+          old: null,
+          new: null,
+          meta: { personId: 'amit' },
+        },
+      ]),
+    useMemberOps: (sel: (s: { ops: object }) => unknown) => sel({ ops: {} }),
+    useWriteErrors: Object.assign(
+      (sel: (s: { errors: unknown[] }) => unknown) => sel({ errors: [] }),
+      {
+        getState: () => ({ dismiss: jest.fn() }),
+      },
+    ),
+    opsByPerson: () => new Map(),
+    addMembers: jest.fn(),
+    archiveProject: jest.fn(),
+    leaveProject: (...args: unknown[]) => mockLeave(...args),
+    removeMember: (...args: unknown[]) => mockRemove(...args),
+    setMemberRole: (...args: unknown[]) => mockSetRole(...args),
+    retryMemberOp: jest.fn(),
+    runMemberCall: jest.fn(),
+  };
+});
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  useAuthStore.setState({ pid: 'me', profile: { displayName: 'Karan', avatarUrl: null } as never });
+});
+
+describe('MembersScreen (J12)', () => {
+  it('Owner: rows, task-only section, role change and Remove and unassign', async () => {
+    mockRole = 'owner';
+    await render(<MembersScreen />);
+    expect(screen.getByTestId(TestIds.members.add)).toBeTruthy();
+    expect(screen.getByTestId(TestIds.members.role('raj'))).toHaveTextContent('Pending');
+    expect(screen.getByTestId(TestIds.members.section('task-only'))).toBeTruthy();
+    expect(screen.getByTestId(TestIds.members.row('x'))).toBeTruthy();
+    expect(screen.getByTestId(TestIds.members.transfer)).toBeTruthy();
+    expect(screen.getByTestId(TestIds.memberHistory.entry('e1'))).toHaveTextContent(
+      'Amit left the project',
+    );
+
+    await fireEvent.press(screen.getByTestId(TestIds.members.row('amit')));
+    await fireEvent.press(screen.getByTestId(TestIds.members.menuRole('viewer')));
+    expect(mockSetRole).toHaveBeenCalledWith('p1', 'amit', 'viewer');
+
+    await fireEvent.press(screen.getByTestId(TestIds.members.row('amit')));
+    await fireEvent.press(screen.getByTestId(TestIds.members.menuRemove));
+    expect(
+      screen.getByText('Amit stays assigned to 2 tasks and can still see those.'),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByTestId(TestIds.members.removeUnassign));
+    expect(mockRemove).toHaveBeenCalledWith('p1', 'amit', true);
+  });
+
+  it('Owner leaving with others asks to transfer first', async () => {
+    mockRole = 'owner';
+    await render(<MembersScreen />);
+    await fireEvent.press(screen.getByTestId(TestIds.members.leave));
+    expect(screen.getByText('Choose a new owner first')).toBeTruthy();
+  });
+
+  it('Member: no Add, other rows have no menu, Leave confirms and pops to Projects', async () => {
+    mockRole = 'member';
+    await render(<MembersScreen />);
+    expect(screen.queryByTestId(TestIds.members.add)).toBeNull();
+    expect(screen.queryByTestId(TestIds.members.transfer)).toBeNull();
+    await fireEvent.press(screen.getByTestId(TestIds.members.leave));
+    await fireEvent.press(screen.getByTestId(TestIds.members.leaveConfirm));
+    expect(mockLeave).toHaveBeenCalledWith('p1');
+    expect(mockRouter.dismissTo).toHaveBeenCalled();
+  });
+});

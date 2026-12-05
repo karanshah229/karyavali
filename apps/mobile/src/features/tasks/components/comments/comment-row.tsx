@@ -1,0 +1,282 @@
+import { Clock } from 'lucide-react-native';
+import * as React from 'react';
+import { Linking, Pressable, View } from 'react-native';
+
+import { commentSegments, reactionSummary, type ReactionCount } from '@karyavali/shared';
+
+import { PersonAvatar } from '@/components/person-avatar';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import { TestIds } from '@/constants/test-ids';
+import type { CommentDoc } from '@/data/collab-mappers';
+import { fmt } from '@/i18n';
+import { relativeTime } from '@/lib/time';
+import { cn } from '@/lib/utils';
+
+import { CS } from '../../collab-strings';
+
+import type { PeopleDirectory } from '../../hooks/use-people-directory';
+
+const URL_RE = /(https?:\/\/[^\s]+)/g;
+const IS_URL = /^https?:\/\//;
+
+/** Body with mention tokens (each viewer's name for the person) and tappable links. */
+export function CommentBody({
+  body,
+  nameOf,
+}: {
+  body: string;
+  nameOf: (personId: string) => string;
+}) {
+  return (
+    <Text>
+      {commentSegments(body).map((seg, i) => {
+        if (seg.kind === 'mention')
+          return (
+            <Text key={i} className="font-medium text-primary">
+              {`@${nameOf(seg.personId)}`}
+            </Text>
+          );
+        return seg.text.split(URL_RE).map((part, j) =>
+          IS_URL.test(part) ? (
+            <Text
+              key={`${i}-${j}`}
+              className="text-primary underline"
+              onPress={() => void Linking.openURL(part)}
+              accessibilityRole="link"
+            >
+              {part}
+            </Text>
+          ) : (
+            <React.Fragment key={`${i}-${j}`}>{part}</React.Fragment>
+          ),
+        );
+      })}
+    </Text>
+  );
+}
+
+/** Mentions show the person's name (never "You"). */
+export function mentionName(directory: PeopleDirectory): (personId: string) => string {
+  return (personId) => directory.person(personId).name;
+}
+
+/** Plain text for screen readers and copying: mentions read as names, no "at" sign. */
+export function spokenBody(body: string, nameOf: (personId: string) => string): string {
+  return commentSegments(body)
+    .map((s) => (s.kind === 'text' ? s.text : nameOf(s.personId)))
+    .join('');
+}
+
+export function reactionChipLabel(r: ReactionCount): string {
+  const name = CS.comments.reactionNames[r.key];
+  const base =
+    r.count === 1
+      ? fmt(CS.comments.chipLabelOne, { name })
+      : fmt(CS.comments.chipLabel, { name, n: r.count });
+  return r.mine ? `${base}, ${CS.comments.includingYou}` : base;
+}
+
+/** "Amit, 2 hours ago. Can you check the router? Edited. Reactions: thumbs up 2, including you. 1 reply." */
+export function commentLabel(input: {
+  name: string;
+  time: string;
+  text: string;
+  edited: boolean;
+  reactions: readonly ReactionCount[];
+  replies: number;
+}): string {
+  const parts = [
+    fmt(CS.comments.rowLabel, { name: input.name, time: input.time, text: input.text }),
+  ];
+  if (input.edited) parts.push(CS.comments.editedLabel);
+  if (input.reactions.length)
+    parts.push(
+      fmt(CS.comments.reactionsLabel, {
+        list: input.reactions
+          .map(
+            (r) =>
+              `${fmt(CS.comments.reactionPart, { name: CS.comments.reactionNames[r.key].toLowerCase(), n: r.count })}${r.mine ? `, ${CS.comments.includingYou}` : ''}`,
+          )
+          .join(', '),
+      }),
+    );
+  if (input.replies === 1) parts.push(CS.comments.replyOneLabel);
+  else if (input.replies > 1) parts.push(fmt(CS.comments.repliesLabel, { n: input.replies }));
+  return parts.join(' ');
+}
+
+type Props = {
+  comment: CommentDoc;
+  directory: PeopleDirectory;
+  viewerId: string | null;
+  /** May comment, reply and react (Viewers who are not assigned may not). */
+  canInteract: boolean;
+  isReply?: boolean;
+  replyCount?: number;
+  online: boolean;
+  nowMs: number;
+  onReply(comment: CommentDoc): void;
+  onMenu(comment: CommentDoc): void;
+  onToggleReaction(comment: CommentDoc, key: ReactionCount['key']): void;
+  onShowReactions(comment: CommentDoc): void;
+  onCopy(comment: CommentDoc): void;
+  onEdit(comment: CommentDoc): void;
+  onDelete(comment: CommentDoc): void;
+};
+
+/** One comment (12.4.8): avatar, name · time · Edited, body, reactions, Reply. */
+export function CommentRow({
+  comment,
+  directory,
+  viewerId,
+  canInteract,
+  isReply,
+  replyCount = 0,
+  online,
+  nowMs,
+  onReply,
+  onMenu,
+  onToggleReaction,
+  onShowReactions,
+  onCopy,
+  onEdit,
+  onDelete,
+}: Props) {
+  const author = directory.person(comment.authorId);
+  const mine = comment.authorId === viewerId;
+
+  if (comment.deleted)
+    return (
+      <View
+        testID={TestIds.comments.deletedPlaceholder(comment.id)}
+        className={cn('py-2', isReply && 'pl-10')}
+      >
+        <Text variant="subhead" className="italic text-muted-foreground">
+          {CS.comments.deleted}
+        </Text>
+      </View>
+    );
+
+  const sending = comment.createdAtMs == null || comment.pending;
+  const time = sending
+    ? online
+      ? CS.comments.sending
+      : CS.comments.waiting
+    : relativeTime(comment.createdAtMs as number, nowMs);
+  const reactions = reactionSummary(comment, viewerId);
+  const text = spokenBody(comment.body, mentionName(directory));
+  const actions = [
+    ...(canInteract ? [{ name: 'reply', label: CS.comments.reply }] : []),
+    ...(canInteract ? [{ name: 'react', label: CS.comments.react }] : []),
+    { name: 'copy', label: CS.comments.copy },
+    ...(mine ? [{ name: 'edit', label: CS.comments.edit }] : []),
+    ...(mine ? [{ name: 'delete', label: CS.comments.delete }] : []),
+  ];
+
+  return (
+    <View className={cn('flex-row gap-3 py-2', isReply && 'pl-10')}>
+      <PersonAvatar name={author.name} uri={author.avatarUrl} dormant={author.dormant} size="sm" />
+      <View className="flex-1 gap-1">
+        <Pressable
+          testID={TestIds.comments.row(comment.id)}
+          onLongPress={() => onMenu(comment)}
+          delayLongPress={350}
+          accessible
+          accessibilityLabel={commentLabel({
+            name: author.label,
+            time,
+            text,
+            edited: comment.edited,
+            reactions,
+            replies: replyCount,
+          })}
+          accessibilityActions={actions}
+          onAccessibilityAction={(e) => {
+            switch (e.nativeEvent.actionName) {
+              case 'reply':
+                return onReply(comment);
+              case 'react':
+                return onMenu(comment);
+              case 'copy':
+                return onCopy(comment);
+              case 'edit':
+                return onEdit(comment);
+              case 'delete':
+                return onDelete(comment);
+            }
+          }}
+          className="gap-1"
+        >
+          <View className="flex-row flex-wrap items-center gap-x-2">
+            <Text variant="subhead" className="font-semibold">
+              {author.label}
+            </Text>
+            <View
+              testID={sending ? TestIds.comments.sending(comment.id) : undefined}
+              className="flex-row items-center gap-1"
+            >
+              {sending ? (
+                <Icon as={Clock} size={12} scaleWithText className="text-muted-foreground" />
+              ) : null}
+              <Text variant="footnote" className="text-muted-foreground">
+                {time}
+              </Text>
+            </View>
+            {comment.edited ? (
+              <Text variant="footnote" className="text-muted-foreground">
+                {CS.comments.edited}
+              </Text>
+            ) : null}
+          </View>
+          <CommentBody body={comment.body} nameOf={mentionName(directory)} />
+        </Pressable>
+        {reactions.length ? (
+          <View className="flex-row flex-wrap gap-2 pt-1">
+            {reactions.map((r) => (
+              <Pressable
+                key={r.key}
+                testID={TestIds.comments.reaction(comment.id, r.key)}
+                onPress={canInteract ? () => onToggleReaction(comment, r.key) : undefined}
+                onLongPress={() => onShowReactions(comment)}
+                hitSlop={8}
+                className={cn(
+                  'min-h-8 flex-row items-center gap-1 rounded-full bg-muted px-2.5',
+                  r.mine && 'border-[1.5px] border-primary',
+                )}
+                accessibilityRole={canInteract ? 'button' : 'text'}
+                accessibilityLabel={reactionChipLabel(r)}
+                accessibilityHint={
+                  canInteract
+                    ? r.mine
+                      ? CS.comments.chipHintRemove
+                      : CS.comments.chipHintAdd
+                    : undefined
+                }
+              >
+                <Text variant="subhead">{r.emoji}</Text>
+                <Text variant="subhead" className={cn(r.mine && 'font-semibold')}>
+                  {r.count}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        {canInteract && !isReply ? (
+          <Pressable
+            testID={TestIds.comments.reply(comment.id)}
+            onPress={() => onReply(comment)}
+            hitSlop={8}
+            className="min-h-8 self-start justify-center"
+            accessibilityRole="button"
+            accessibilityLabel={`${CS.comments.reply}, ${author.label}`}
+          >
+            <Text variant="footnote" className="font-medium text-muted-foreground">
+              {CS.comments.reply}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+}

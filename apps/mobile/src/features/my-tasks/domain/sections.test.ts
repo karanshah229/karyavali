@@ -3,6 +3,7 @@ import { makeTask, ts } from '@/features/tasks/__fixtures__/tasks';
 import {
   buildMyTasks,
   DEFAULT_OPTIONS,
+  isWaitingOnOthers,
   myTasksEmptyState,
   toSections,
   type MyTasksItem,
@@ -27,7 +28,9 @@ const summary = (items: MyTasksItem[]) =>
         ? `~ ${i.label}`
         : i.type === 'completed'
           ? `= ${i.count} ${i.expanded ? 'open' : 'closed'}`
-          : `- ${i.task.id}`,
+          : i.type === 'waiting'
+            ? `w ${i.count} ${i.expanded ? 'open' : 'closed'}`
+            : `- ${i.task.id}`,
   );
 
 describe('buildMyTasks', () => {
@@ -180,5 +183,62 @@ describe('myTasksEmptyState', () => {
     expect(
       myTasksEmptyState(open, buildMyTasks({ ...base, tasks: open }), DEFAULT_OPTIONS),
     ).toBeNull();
+  });
+});
+
+describe('Waiting on others (M2, 12.4.2)', () => {
+  const both = (patch: Parameters<typeof makeTask>[0]) =>
+    makeTask({
+      assigneeIds: ['me', 'amit'],
+      completion: { mode: 'all', doneBy: {} },
+      ...patch,
+    });
+
+  it('moves open Everyone tasks with my part done into a collapsed section', () => {
+    const tasks = [
+      both({ id: 'mine-done', completion: { mode: 'all', doneBy: { me: ts(1) } } }),
+      both({ id: 'mine-open' }),
+      makeTask({
+        id: 'any',
+        assigneeIds: ['me', 'amit'],
+        completion: { mode: 'any', doneBy: { me: ts(1) } },
+      }),
+    ];
+    expect(isWaitingOnOthers(tasks[0]!, 'me')).toBe(true);
+    expect(isWaitingOnOthers(tasks[1]!, 'me')).toBe(false);
+    expect(isWaitingOnOthers(tasks[2]!, 'me')).toBe(false);
+    const items = buildMyTasks({
+      tasks,
+      pid: 'me',
+      projectNames: {},
+      pinned: new Set(),
+      nowMs: NOW,
+      options: DEFAULT_OPTIONS,
+    });
+    expect(summary(items)).toContain('w 1 closed');
+    expect(summary(items)).not.toContain('- mine-done');
+    const open = buildMyTasks({
+      tasks,
+      pid: 'me',
+      projectNames: {},
+      pinned: new Set(),
+      nowMs: NOW,
+      options: DEFAULT_OPTIONS,
+      waitingExpanded: true,
+    });
+    expect(summary(open)).toContain('- mine-done');
+  });
+
+  it('marks task-only projects in By project headers', () => {
+    const items = buildMyTasks({
+      tasks: [makeTask({ id: 'x', projectId: 'other' })],
+      pid: 'me',
+      projectNames: { other: 'Shop' },
+      pinned: new Set(),
+      nowMs: NOW,
+      options: { ...DEFAULT_OPTIONS, group: 'project' },
+      taskOnlyProjects: new Set(['other']),
+    });
+    expect(items[0]).toMatchObject({ type: 'header', title: 'Shop', taskOnly: true });
   });
 });

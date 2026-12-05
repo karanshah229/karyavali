@@ -58,6 +58,11 @@ type BoardViewProps = {
   onAddTask(columnId: string): void;
   onAddStatus(): void;
   onColumnMenu(column: Column): void;
+  /**
+   * Status editing (ghost "+ Add status", column menus on non-Done columns). Owner only in
+   * shared projects (ux-spec 12.15); defaults to canEdit.
+   */
+  canEditStatuses?: boolean;
 };
 
 const GUTTER = 16;
@@ -98,7 +103,9 @@ export function BoardView({
   onAddTask,
   onAddStatus,
   onColumnMenu,
+  canEditStatuses: canEditStatusesProp,
 }: BoardViewProps) {
+  const canEditStatuses = canEdit && (canEditStatusesProp ?? true);
   const { width, fontScale } = useWindowDimensions();
   const largeText = fontScale >= 1.3;
   const reduceMotion = useReduceMotion();
@@ -106,7 +113,7 @@ export function BoardView({
   // At accessibility text sizes: full width, no peek.
   const colW = largeText ? width - GUTTER * 2 : width - GUTTER - PEEK;
   const interval = colW + GAP;
-  const pages = groups.length + (canEdit ? 1 : 0);
+  const pages = groups.length + (canEditStatuses ? 1 : 0);
 
   const [page, setPage] = React.useState(Math.min(initialPage, Math.max(0, pages - 1)));
   const [drag, setDrag] = React.useState<{ id: string; w: number } | null>(null);
@@ -161,7 +168,7 @@ export function BoardView({
     setColumnCount(groups.length);
     if (groups.length < columnCount && page > lastColumn) setPage(lastColumn);
   }
-  const shownPage = Math.min(page, canEdit ? groups.length : lastColumn);
+  const shownPage = Math.min(page, canEditStatuses ? groups.length : lastColumn);
   React.useEffect(() => {
     hRef.current?.scrollTo({ x: Math.min(page, lastColumn) * interval, animated: false });
     onPageChange?.(Math.min(page, lastColumn));
@@ -468,9 +475,10 @@ export function BoardView({
               onAction={onAction}
               onAddTask={onAddTask}
               onColumnMenu={onColumnMenu}
+              canEditStatuses={canEditStatuses}
             />
           ))}
-          {canEdit ? (
+          {canEditStatuses ? (
             <View style={{ width: colW }} className="pt-3">
               <Pressable
                 testID={TestIds.board.addStatus}
@@ -568,6 +576,7 @@ type BoardColumnViewProps = {
   onAction(task: TaskDoc, action: CardAction): void;
   onAddTask(columnId: string): void;
   onColumnMenu(column: Column): void;
+  canEditStatuses: boolean;
 };
 
 const BoardColumnView = React.memo(function BoardColumnView({
@@ -589,6 +598,7 @@ const BoardColumnView = React.memo(function BoardColumnView({
   onAction,
   onAddTask,
   onColumnMenu,
+  canEditStatuses,
 }: BoardColumnViewProps) {
   const { column, tasks } = group;
   const columnId = column.id;
@@ -616,7 +626,7 @@ const BoardColumnView = React.memo(function BoardColumnView({
             {tasks.length}
           </Text>
         </Text>
-        {canEdit ? (
+        {canEdit && (canEditStatuses || column.category === 'done') ? (
           <Pressable
             testID={TestIds.board.columnMenu(columnId)}
             onPress={() => onColumnMenu(column)}

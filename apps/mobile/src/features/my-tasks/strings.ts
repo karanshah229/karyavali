@@ -12,6 +12,8 @@ export const myTasksStrings = {
   sectionLabel: '{title}, {n} tasks',
   sectionLabelOne: '{title}, 1 task',
   completedToday: 'Completed today ({n})',
+  waiting: 'Waiting on others · {n}',
+  waitingLabel: 'Waiting on others, {n} tasks',
   completed: 'Completed ({n})',
   firstRunTitle: 'Add your first task',
   firstRunBody: 'Tasks you create or that are assigned to you show up here.',

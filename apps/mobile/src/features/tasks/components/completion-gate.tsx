@@ -1,0 +1,256 @@
+import * as Haptics from 'expo-haptics';
+import * as React from 'react';
+import { View } from 'react-native';
+
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Text } from '@/components/ui/text';
+import { TestIds } from '@/constants/test-ids';
+import type { ProjectDoc, TaskDoc } from '@/data/types';
+import { useAuthStore } from '@/stores/auth';
+
+import { CS } from '../collab-strings';
+import * as actions from '../data/task-actions';
+import { blockedBody, notDoneLine, type BlockerInfo } from '../domain/collab-text';
+import {
+  circleIntent,
+  completionGate,
+  needsConfirm,
+  type CircleIntent,
+  type CompletionGate,
+} from '../domain/completion-flow';
+import { columnOf, taskShortId } from '../domain/task-view';
+import { usePeopleDirectory } from '../hooks/use-people-directory';
+
+export type GateRequest = {
+  task: TaskDoc;
+  action: CircleIntent | { kind: 'move-to-done' };
+  /** Blocker id → what this phone knows about it (null = can't see it). */
+  resolveBlocker?: (taskId: string) => BlockerInfo | null;
+  onConfirm(): void;
+  /** "Cancel": a drag springs back, the circle stays empty. */
+  onCancel?(): void;
+};
+
+type Pending = GateRequest & { gate: CompletionGate };
+
+/**
+ * The one alert before completing (12.8 T13 merged with 12.4.2 "Complete for everyone?"): when
+ * the task is Blocked the T13 alert shows, with the Everyone line added when that applies; else
+ * "Complete for everyone?". No alert needed: the write runs at once.
+ */
+export function useCompletionGate(): {
+  guard(request: GateRequest): void;
+  element: React.ReactElement;
+} {
+  const pid = useAuthStore((s) => s.pid);
+  const [pending, setPendingState] = React.useState<Pending | null>(null);
+  // The dialog may report "closed" right after an action press: settle each request once.
+  const current = React.useRef<Pending | null>(null);
+  const setPending = (p: Pending | null) => {
+    current.current = p;
+    setPendingState(p);
+  };
+  const directory = usePeopleDirectory(pending?.gate.notDoneIds ?? []);
+
+  const guard = React.useCallback(
+    (request: GateRequest) => {
+      const gate = completionGate(request.task, pid, request.action);
+      if (!needsConfirm(gate)) {
+        request.onConfirm();
+        return;
+      }
+      void Haptics.notificationAsync?.(Haptics.NotificationFeedbackType.Warning);
+      current.current = { ...request, gate };
+      setPendingState(current.current);
+    },
+    [pid],
+  );
+
+  let title = '';
+  let body = '';
+  let blocked = false;
+  if (pending) {
+    blocked = pending.gate.blocked;
+    const line = notDoneLine(pending.gate.notDoneIds.map((id) => directory.person(id).name));
+    if (blocked) {
+      const ids = pending.task.openBlockerIds ?? [];
+      const count = Math.max(ids.length, pending.task.openBlockerCount ?? 0, 1);
+      const infos: (BlockerInfo | null)[] = Array.from({ length: count }, (_, i) => {
+        const id = ids[i];
+        return id ? (pending.resolveBlocker?.(id) ?? null) : null;
+      });
+      title = CS.blocked.title;
+      body = [blockedBody(pending.task.title, infos), line].filter(Boolean).join('\n\n');
+    } else {
+      title = CS.everyone.title;
+      body = line ?? '';
+    }
+  }
+
+  const close = () => {
+    const p = current.current;
+    setPending(null);
+    p?.onCancel?.();
+  };
+
+  const confirm = () => {
+    const p = current.current;
+    setPending(null);
+    p?.onConfirm();
+  };
+
+  const element = (
+    <AlertDialog open={pending !== null} onOpenChange={(open) => !open && close()}>
+      <AlertDialogContent>
+        <View testID={blocked ? TestIds.completeBlocked.dialog : undefined}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{title}</AlertDialogTitle>
+            {body ? <AlertDialogDescription>{body}</AlertDialogDescription> : null}
+          </AlertDialogHeader>
+        </View>
+        <AlertDialogFooter>
+          <AlertDialogCancel
+            testID={
+              blocked ? TestIds.completeBlocked.cancel : TestIds.taskCollab.completeEveryoneCancel
+            }
+            onPress={close}
+          >
+            <Text>{blocked ? CS.blocked.cancel : CS.everyone.cancel}</Text>
+          </AlertDialogCancel>
+          <AlertDialogAction
+            testID={
+              blocked ? TestIds.completeBlocked.confirm : TestIds.taskCollab.completeEveryoneConfirm
+            }
+            onPress={confirm}
+          >
+            <Text>{blocked ? CS.blocked.confirm : CS.everyone.confirm}</Text>
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+  return { guard, element };
+}
+
+type CompletionOpts = {
+  /** Task-only assignee: only my completion entry changes. */
+  onlyOwnCompletion?: boolean;
+  /** Tasks in the status the task lands in (order key). */
+  targetTasks?: readonly Pick<TaskDoc, 'order'>[];
+  resolveBlocker?: (taskId: string) => BlockerInfo | null;
+};
+
+/**
+ * Every completing path in one place (circle, per-person line, status pill, Move to…, drag): it
+ * works out what the action means, shows the one alert when needed, then writes.
+ */
+export function useTaskCompletion() {
+  const pid = useAuthStore((s) => s.pid);
+  const { guard, element } = useCompletionGate();
+
+  const toggle = React.useCallback(
+    (project: ProjectDoc, task: TaskDoc, opts: CompletionOpts = {}) => {
+      const intent = circleIntent(task, pid);
+      guard({
+        task,
+        action: intent,
+        resolveBlocker: opts.resolveBlocker,
+        onConfirm: () =>
+          actions.applyCircleIntent(
+            project,
+            task,
+            intent,
+            opts.onlyOwnCompletion,
+            opts.targetTasks,
+          ),
+      });
+    },
+    [guard, pid],
+  );
+
+  /** "Mark done" / "Mark not done" on my line (Everyone completes). */
+  const markPart = React.useCallback(
+    (project: ProjectDoc, task: TaskDoc, done: boolean, opts: CompletionOpts = {}) => {
+      const intent = circleIntent(task, pid);
+      const action: CircleIntent = done
+        ? intent.kind === 'part-done'
+          ? intent
+          : { kind: 'part-done', completes: false }
+        : { kind: 'part-undone' };
+      guard({
+        task,
+        action,
+        resolveBlocker: opts.resolveBlocker,
+        onConfirm: () =>
+          actions.applyCircleIntent(
+            project,
+            task,
+            action,
+            opts.onlyOwnCompletion,
+            opts.targetTasks,
+          ),
+      });
+    },
+    [guard, pid],
+  );
+
+  /**
+   * Move to a status. Into a Done status it may ask first; `write` replaces the default write
+   * (drag drops pass their own order). `onCancel`: the card springs back.
+   */
+  const moveTo = React.useCallback(
+    (
+      project: ProjectDoc,
+      task: TaskDoc,
+      columnId: string,
+      opts: CompletionOpts & { write?: () => void; onCancel?: () => void } = {},
+    ) => {
+      const write =
+        opts.write ??
+        (() =>
+          actions.changeStatus(project, task, columnId, opts.onlyOwnCompletion, opts.targetTasks));
+      const col = project.columns.find((c) => c.id === columnId);
+      if (!col || col.category !== 'done' || task.statusCategory === 'done') {
+        write();
+        return;
+      }
+      guard({
+        task,
+        action: { kind: 'move-to-done' },
+        resolveBlocker: opts.resolveBlocker,
+        onConfirm: write,
+        onCancel: opts.onCancel,
+      });
+    },
+    [guard],
+  );
+
+  return { toggle, markPart, moveTo, element };
+}
+
+/** Blocker lookup over tasks this phone has (board tasks, search corpus, relation targets). */
+export function blockerResolver(
+  tasks: readonly TaskDoc[],
+  projectOf: (projectId: string) => Pick<ProjectDoc, 'key' | 'columns'> | null | undefined,
+): (taskId: string) => BlockerInfo | null {
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  return (taskId) => {
+    const t = byId.get(taskId);
+    if (!t) return null;
+    const project = projectOf(t.projectId);
+    return {
+      title: t.title,
+      shortId: taskShortId(t, project ?? null),
+      statusName: columnOf(project ?? null, t.columnId)?.name ?? null,
+    };
+  };
+}

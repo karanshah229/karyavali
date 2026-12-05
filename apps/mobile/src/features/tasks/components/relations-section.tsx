@@ -1,0 +1,269 @@
+import { CircleCheck, ExternalLink, Lock, Plus, Trash2 } from 'lucide-react-native';
+import * as React from 'react';
+import { Pressable, View } from 'react-native';
+
+import { ActionSheet } from '@/components/ui/action-sheet';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import { TestIds } from '@/constants/test-ids';
+import { useOtherTask, useProjectCard, projectCardAsProject } from '@/data';
+import type { RelationDoc } from '@/data/collab-mappers';
+import type { ProjectDoc, TaskDoc } from '@/data/types';
+import { cn } from '@/lib/utils';
+
+import { STATUS_META } from './meta';
+import { SectionHeader } from './task-bits';
+import { CS } from '../collab-strings';
+import { relationGroups, type RelationGroupKey } from '../domain/relation-view';
+import { columnOf, taskShortId } from '../domain/task-view';
+
+import type { BlockerInfo } from '../domain/collab-text';
+
+type Props = {
+  task: TaskDoc;
+  project: ProjectDoc | null;
+  relations: readonly RelationDoc[];
+  canEdit: boolean;
+  /** Highlight these rows for a moment (Blocked badge tap, a just-added relation). */
+  highlight: { group?: RelationGroupKey; relationId?: string; at: number } | null;
+  onOpen(target: Pick<TaskDoc, 'projectId' | 'id'>): void;
+  onRemove(relationId: string): void;
+  onAdd(): void;
+  /** Each row reports what it knows about its task (T13 blocker names). */
+  onResolve(taskId: string, info: BlockerInfo | null, done: boolean): void;
+  onLayout?(y: number): void;
+};
+
+const HIGHLIGHT_MS = 1000;
+
+/**
+ * T3 Relations (ux-spec 12.4.4): groups Blocked by · Blocks · Relates to, done tasks muted and
+ * last, hidden tasks as "A task you can't see". Long-press a row: Open, Remove relation (no
+ * alert; History records it). "+ Add relation" for Owner and Members.
+ */
+export function RelationsSection({
+  task,
+  project,
+  relations,
+  canEdit,
+  highlight,
+  onOpen,
+  onRemove,
+  onAdd,
+  onResolve,
+  onLayout,
+}: Props) {
+  const [doneById, setDoneById] = React.useState<Record<string, boolean>>({});
+  const [menu, setMenu] = React.useState<RelationDoc | null>(null);
+  // A highlight lasts HIGHLIGHT_MS, then this records it as expired.
+  const [expiredAt, setExpiredAt] = React.useState(0);
+  React.useEffect(() => {
+    if (!highlight) return;
+    const t = setTimeout(() => setExpiredAt(highlight.at), HIGHLIGHT_MS);
+    return () => clearTimeout(t);
+  }, [highlight]);
+  const active = !!highlight && expiredAt !== highlight.at;
+
+  const groups = relationGroups(relations, (r) => doneById[r.id] === true);
+  if (groups.length === 0) return null;
+
+  const report = (r: RelationDoc, info: BlockerInfo | null, done: boolean) => {
+    if (doneById[r.id] !== done) setDoneById((s) => ({ ...s, [r.id]: done }));
+    onResolve(r.otherTaskId, info, done);
+  };
+
+  return (
+    <View onLayout={(e) => onLayout?.(e.nativeEvent.layout.y)}>
+      <SectionHeader testID={TestIds.taskCollab.relationsHeader} text={CS.relations.header} />
+      <View className="overflow-hidden rounded-lg bg-card">
+        {groups.map((g) => (
+          <View key={g.type}>
+            <Text
+              variant="footnote"
+              className="px-4 pb-1 pt-3 text-muted-foreground"
+              role="heading"
+            >
+              {CS.relations.groups[g.type]}
+            </Text>
+            {g.items.map((r) => (
+              <RelationRow
+                key={r.id}
+                relation={r}
+                task={task}
+                project={project}
+                canEdit={canEdit}
+                highlighted={
+                  active &&
+                  !!highlight &&
+                  (highlight.relationId === r.id || highlight.group === g.type)
+                }
+                onOpen={onOpen}
+                onMenu={() => setMenu(r)}
+                onRemove={() => onRemove(r.id)}
+                onResolve={(info, done) => report(r, info, done)}
+              />
+            ))}
+          </View>
+        ))}
+        {canEdit ? (
+          <Pressable
+            testID={TestIds.taskCollab.addRelation}
+            onPress={onAdd}
+            className="min-h-12 flex-row items-center gap-3 border-t border-border px-4 active:bg-accent"
+            accessibilityRole="button"
+            accessibilityLabel={CS.relations.addLabel}
+          >
+            <Icon as={Plus} size={20} scaleWithText className="text-primary" />
+            <Text className="text-primary">{CS.relations.addLabel}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <ActionSheet
+        open={menu !== null}
+        onClose={() => setMenu(null)}
+        testID={TestIds.taskCollab.relationMenu}
+        actions={
+          menu
+            ? [
+                {
+                  key: 'open',
+                  label: CS.relations.open,
+                  icon: ExternalLink,
+                  onPress: () => onOpen({ projectId: menu.otherProjectId, id: menu.otherTaskId }),
+                },
+                ...(canEdit
+                  ? [
+                      {
+                        key: 'remove',
+                        label: CS.relations.removeRelation,
+                        icon: Trash2,
+                        destructive: true,
+                        testID: TestIds.taskCollab.relationRemove(menu.id),
+                        onPress: () => onRemove(menu.id),
+                      },
+                    ]
+                  : []),
+              ]
+            : []
+        }
+      />
+    </View>
+  );
+}
+
+function RelationRow({
+  relation,
+  task,
+  project,
+  canEdit,
+  highlighted,
+  onOpen,
+  onMenu,
+  onRemove,
+  onResolve,
+}: {
+  relation: RelationDoc;
+  task: TaskDoc;
+  project: ProjectDoc | null;
+  canEdit: boolean;
+  highlighted: boolean;
+  onOpen: Props['onOpen'];
+  onMenu(): void;
+  onRemove(): void;
+  onResolve(info: BlockerInfo | null, done: boolean): void;
+}) {
+  const sameProject = relation.otherProjectId === task.projectId;
+  const other = useOtherTask(relation.otherProjectId, relation.otherTaskId);
+  const card = useProjectCard(sameProject ? null : relation.otherProjectId);
+  const otherProject = sameProject ? project : card.data ? projectCardAsProject(card.data) : null;
+  const t = other.data && !other.data.deletedAt ? other.data : null;
+  const shortId = t ? taskShortId(t, otherProject) : null;
+  const column = t ? columnOf(otherProject, t.columnId) : null;
+  const done = t?.statusCategory === 'done';
+
+  const info = t ? { title: t.title, shortId, statusName: column?.name ?? null } : null;
+  const infoKey = info ? `${info.title}|${info.shortId}|${info.statusName}|${done}` : 'hidden';
+  const resolve = React.useEffectEvent(() => onResolve(info, done));
+  React.useEffect(() => {
+    if (!other.loading) resolve();
+  }, [infoKey, other.loading]);
+
+  const removeActions = canEdit ? [{ name: 'remove', label: CS.relations.removeRelation }] : [];
+  const rowActions = [{ name: 'activate', label: CS.relations.open }, ...removeActions];
+
+  const base = cn(
+    'min-h-12 flex-row items-center gap-3 px-4 py-2',
+    highlighted && 'bg-primary-tint',
+  );
+
+  if (!t) {
+    if (other.loading) return <View className={base} />;
+    return (
+      <View
+        testID={TestIds.taskCollab.relationHidden(relation.id)}
+        className={cn(base, 'opacity-60')}
+        accessible
+        accessibilityLabel={CS.relations.hiddenLabel}
+        accessibilityActions={removeActions}
+        onAccessibilityAction={onRemove}
+      >
+        <Icon as={Lock} size={18} scaleWithText className="text-muted-foreground" />
+        <View className="flex-1">
+          <Text className="text-muted-foreground">{CS.relations.hidden}</Text>
+          {!sameProject ? (
+            <Text variant="footnote" className="text-muted-foreground">
+              {CS.relations.otherProject}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+    );
+  }
+
+  const meta = STATUS_META[t.statusCategory];
+  return (
+    <Pressable
+      testID={TestIds.taskCollab.relation(relation.id)}
+      onPress={() => onOpen(t)}
+      onLongPress={onMenu}
+      className={cn(base, 'active:bg-accent')}
+      accessibilityRole="button"
+      accessibilityLabel={[
+        t.title,
+        shortId,
+        column?.name ?? meta.label,
+        sameProject ? null : otherProject?.name,
+      ]
+        .filter(Boolean)
+        .join('. ')}
+      accessibilityActions={rowActions}
+      onAccessibilityAction={(e) =>
+        e.nativeEvent.actionName === 'remove' ? onRemove() : onOpen(t)
+      }
+    >
+      <Icon
+        as={done ? CircleCheck : meta.icon}
+        size={18}
+        scaleWithText
+        className={done ? 'text-muted-foreground' : meta.fg}
+      />
+      <Text className={cn('flex-1', done && 'text-muted-foreground')} numberOfLines={1}>
+        {t.title}
+      </Text>
+      {!sameProject && otherProject ? (
+        <Text variant="footnote" className="text-muted-foreground" numberOfLines={1}>
+          {otherProject.name}
+        </Text>
+      ) : null}
+      {shortId ? (
+        <Text
+          variant="footnote"
+          className="text-muted-foreground"
+          style={{ fontVariant: ['tabular-nums'] }}
+        >
+          {shortId}
+        </Text>
+      ) : null}
+    </Pressable>
+  );
+}

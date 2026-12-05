@@ -28,6 +28,8 @@ type PersonRowViewProps = {
   /** Picker mode (M2): shows a check when selected. */
   selected?: boolean;
   highlighted?: boolean;
+  /** Extra control at the end (P3 "Invite", M2a). */
+  trailing?: React.ReactNode;
 };
 
 /** Person row (ux-spec §9.4). Neutral dormant marker: dashed ring + "Not on Karyavali yet". */
@@ -36,6 +38,7 @@ export const PersonRowView = React.memo(function PersonRowView({
   onPress,
   selected,
   highlighted,
+  trailing,
 }: PersonRowViewProps) {
   const subtitle = [row.numberLabel, row.onKaryavali ? null : S.common.notOnKaryavali]
     .filter((part) => !!part)
@@ -48,6 +51,7 @@ export const PersonRowView = React.memo(function PersonRowView({
         {subtitle ? <Text variant="muted">{subtitle}</Text> : null}
       </View>
       {selected ? <Icon as={Check} size={20} className="text-primary" /> : null}
+      {trailing}
     </>
   );
   const className = cn(
@@ -55,6 +59,25 @@ export const PersonRowView = React.memo(function PersonRowView({
     highlighted && 'bg-primary-tint',
   );
   const testID = TestIds.people.row(row.phoneE164);
+  if (!onPress && trailing) {
+    // The trailing button stays its own screen-reader element next to the person.
+    return (
+      <View testID={testID} className={className}>
+        <View
+          className="flex-1 flex-row items-center gap-3"
+          accessible
+          accessibilityLabel={personLabel(row)}
+        >
+          <PersonAvatar name={row.displayName} uri={row.avatarUrl} dormant={!row.onKaryavali} />
+          <View className="flex-1 gap-0.5">
+            <Text>{row.displayName}</Text>
+            {subtitle ? <Text variant="muted">{subtitle}</Text> : null}
+          </View>
+        </View>
+        {trailing}
+      </View>
+    );
+  }
   if (!onPress) {
     return (
       <View testID={testID} className={className} accessible accessibilityLabel={personLabel(row)}>

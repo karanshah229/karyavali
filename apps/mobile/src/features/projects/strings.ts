@@ -77,7 +77,7 @@ export const PS = {
     unarchive: 'Unarchive project',
     created: 'Created by {name} on {date}.',
     you: 'You',
-    ownerOnly: 'Only the project owner can change these settings.',
+    ownerOnly: 'Only the owner can change project settings.',
     save: 'Save',
     keyChangeTitle: 'Change key to {KEY}?',
     keyChangeBody: "Task IDs will show as {KEY}-12. Old IDs won't work in search.",

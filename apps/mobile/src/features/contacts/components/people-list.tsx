@@ -29,6 +29,8 @@ export type PeopleListProps = {
   empty?: React.ReactElement | null;
   refreshing?: boolean;
   onRefresh?: () => void;
+  /** Trailing control per row (P3 "Invite" on Not-on-Karyavali rows). */
+  renderTrailing?: (row: PersonRow) => React.ReactNode;
 };
 
 /** Builds the flat list: section header, rows (or skeletons while checking), next section. */
@@ -77,6 +79,7 @@ export function PeopleList({
   empty,
   refreshing,
   onRefresh,
+  renderTrailing,
 }: PeopleListProps) {
   const items = React.useMemo(() => buildPeopleItems(rows, checking), [rows, checking]);
   return (
@@ -133,6 +136,7 @@ export function PeopleList({
                 onPress={onPressRow}
                 selected={selectedKeys ? selectedKeys.has(item.row.phoneE164) : undefined}
                 highlighted={highlightedKey === item.row.phoneE164}
+                trailing={renderTrailing?.(item.row)}
               />
             );
         }

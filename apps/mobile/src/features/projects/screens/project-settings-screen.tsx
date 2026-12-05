@@ -1,5 +1,14 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Archive, ArchiveRestore, ListOrdered, Tag, Trash2, FolderX } from 'lucide-react-native';
+import {
+  Archive,
+  ArchiveRestore,
+  CircleCheckBig,
+  FolderX,
+  ListOrdered,
+  Tag,
+  Trash2,
+  UsersRound,
+} from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
@@ -13,6 +22,7 @@ import {
 
 import { EmptyState } from '@/components/empty-state';
 import { ListRow, ListSection } from '@/components/list-row';
+import { ActionSheet } from '@/components/ui/action-sheet';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
@@ -24,10 +34,13 @@ import {
   unarchiveProject,
   updateProject,
   useAllProjects,
+  useMembers,
   useProject,
 } from '@/data';
 import { projectSubHref, PROJECTS_HREF } from '@/features/board/navigation';
 import { BS } from '@/features/board/strings';
+import { membersHref } from '@/features/members';
+import { MS } from '@/features/members/strings';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
@@ -54,6 +67,9 @@ export function ProjectSettingsScreen() {
   const [description, setDescription] = React.useState<string | null>(null);
   const [keyConfirm, setKeyConfirm] = React.useState(false);
   const [archiveOpen, setArchiveOpen] = React.useState(false);
+  const [completionOpen, setCompletionOpen] = React.useState(false);
+  const shared = !!project && !project.personal;
+  const members = useMembers(shared ? projectId : null);
 
   if (loading) return <View className="flex-1 bg-background" />;
   if (!project) {
@@ -131,7 +147,11 @@ export function ProjectSettingsScreen() {
         contentContainerStyle={{ padding: 16, gap: 24, paddingBottom: 48 }}
       >
         {!editable ? (
-          <Text variant="footnote" className="text-muted-foreground">
+          <Text
+            testID={TestIds.memberEntry.settingsOwnerOnly}
+            variant="footnote"
+            className="text-muted-foreground"
+          >
             {PS.settings.ownerOnly}
           </Text>
         ) : null}
@@ -198,25 +218,56 @@ export function ProjectSettingsScreen() {
           </Labeled>
         </View>
 
-        <ListSection header={PS.settings.board}>
-          <ListRow
-            testID={TestIds.projectSettings.statusesRow}
-            icon={ListOrdered}
-            title={PS.settings.statuses}
-            value={String(project.columns.length)}
-            navigates
-            onPress={() => router.push(projectSubHref(project.id, 'statuses'))}
-            className="border-b border-border"
-          />
-          <ListRow
-            testID={TestIds.projectSettings.tagsRow}
-            icon={Tag}
-            title={PS.settings.tags}
-            value={String(tagCount)}
-            navigates
-            onPress={() => router.push(projectSubHref(project.id, 'tags'))}
-          />
-        </ListSection>
+        {shared ? (
+          <ListSection header={MS.settings.people}>
+            <ListRow
+              testID={TestIds.memberEntry.settingsMembersRow}
+              icon={UsersRound}
+              title={fmt(MS.settings.members, {
+                n: members.data.length || project.memberIds.length,
+              })}
+              navigates
+              onPress={() => router.push(membersHref(project.id))}
+              className={isOwner ? 'border-b border-border' : undefined}
+            />
+            {isOwner ? (
+              <ListRow
+                testID={TestIds.memberEntry.settingsDefaultCompletion}
+                icon={CircleCheckBig}
+                title={MS.settings.defaultCompletion}
+                value={project.defaultCompletionMode === 'all' ? MS.settings.all : MS.settings.any}
+                onPress={() => setCompletionOpen(true)}
+              />
+            ) : null}
+          </ListSection>
+        ) : null}
+        {shared && isOwner ? (
+          <Text variant="footnote" className="-mt-4 px-4 text-muted-foreground">
+            {MS.settings.defaultFootnote}
+          </Text>
+        ) : null}
+
+        {editable ? (
+          <ListSection header={PS.settings.board}>
+            <ListRow
+              testID={TestIds.projectSettings.statusesRow}
+              icon={ListOrdered}
+              title={PS.settings.statuses}
+              value={String(project.columns.length)}
+              navigates
+              onPress={() => router.push(projectSubHref(project.id, 'statuses'))}
+              className="border-b border-border"
+            />
+            <ListRow
+              testID={TestIds.projectSettings.tagsRow}
+              icon={Tag}
+              title={PS.settings.tags}
+              value={String(tagCount)}
+              navigates
+              onPress={() => router.push(projectSubHref(project.id, 'tags'))}
+            />
+          </ListSection>
+        ) : null}
 
         <ListSection header={PS.settings.tasks}>
           <ListRow
@@ -295,6 +346,22 @@ export function ProjectSettingsScreen() {
           archiveProject(project.id);
           router.dismissTo(PROJECTS_HREF);
         }}
+      />
+      <ActionSheet
+        open={completionOpen}
+        onClose={() => setCompletionOpen(false)}
+        title={MS.settings.defaultCompletion}
+        message={MS.settings.defaultFootnote}
+        actions={(['any', 'all'] as const).map((mode) => ({
+          key: mode,
+          label: mode === 'all' ? MS.settings.all : MS.settings.any,
+          detail: mode === 'all' ? MS.settings.allDetail : MS.settings.anyDetail,
+          checked: project.defaultCompletionMode === mode,
+          testID: TestIds.memberEntry.settingsCompletionOption(mode),
+          onPress: () =>
+            mode !== project.defaultCompletionMode &&
+            updateProject(project.id, { defaultCompletionMode: mode }),
+        }))}
       />
     </View>
   );

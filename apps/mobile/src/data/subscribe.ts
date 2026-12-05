@@ -131,7 +131,13 @@ export function useLiveDoc<T>(
   key: string | null,
   build: () => DocumentReference<DocumentData>,
   map: (doc: DocumentSnapshot<DocumentData>, meta: SyncMeta) => T | null,
+  /**
+   * `retry: false` (M2): report a denied/failed read as missing at once instead of re-attaching
+   * for ~20 s. For documents that may simply be unreadable (the other task of a relation).
+   */
+  opts: { retry?: boolean } = {},
 ): DocState<T> {
+  const retryOnError = opts.retry !== false;
   const [state, setState] = React.useState<{ key: string | null; value: DocState<T> }>({
     key: null,
     value: DOC_LOADING,
@@ -157,11 +163,18 @@ export function useLiveDoc<T>(
         setState({ key, value: { data, loading: false, missing: data === null, error: null } });
       },
       (error) => {
-        const delay = retryDelay(attempt, hadData.current === key);
+        const delay = retryOnError ? retryDelay(attempt, hadData.current === key) : null;
         // Logged in release too (logcat ReactNativeJS) so field failures can be diagnosed.
         console.warn(`[karyavali] listener ${key} failed (${codeOf(error)}), attempt ${attempt}`);
         if (delay !== null) {
-          // Keep what we had (e.g. the project from the local write) while re-attaching.
+          // Keep what we had (e.g. the project from the local write) while re-attaching, but say
+          // why (M2: access removed while a screen is open shows as `error` with the old data).
+          if (hadData.current === key)
+            setState((s) =>
+              s.key === key && s.value.data && s.value.error !== codeOf(error)
+                ? { key, value: { ...s.value, error: codeOf(error) } }
+                : s,
+            );
           timer = setTimeout(retry, delay);
           return;
         }
@@ -180,7 +193,7 @@ export function useLiveDoc<T>(
       if (timer) clearTimeout(timer);
       unsubscribe();
     };
-  }, [key, attempt, retry]);
+  }, [key, attempt, retry, retryOnError]);
 
   return key && state.key === key ? state.value : DOC_LOADING;
 }

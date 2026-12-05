@@ -9,6 +9,7 @@ import {
   Ellipsis,
   FileQuestion,
   Flag,
+  GitBranch,
   ListChecks,
   ListTree,
   Pin,
@@ -16,13 +17,15 @@ import {
   Plus,
   Tag as TagIcon,
   Trash2,
+  UserMinus,
+  UserRound,
 } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { canAddSubtask } from '@karyavali/shared';
+import { canAddSubtask, isBlocked } from '@karyavali/shared';
 
 import { EmptyState } from '@/components/empty-state';
 import {
@@ -36,25 +39,49 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
+import { toast } from '@/components/ui/toast';
 import { TestIds } from '@/constants/test-ids';
 import {
+  addMembers,
+  addRelation,
   createTag,
+  isPermissionDenied,
+  removeRelation,
+  useComments,
   usePinLookup,
-  useProject,
+  useProjectAccess,
+  useRelations,
   useSubtasks,
+  useSubtasksAssignedToMe,
   useTask,
   useTaskWriteErrors,
   useWriteErrors,
 } from '@/data';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
-import { HistorySection } from '@/features/history/components/history-section';
+import { usePeopleRows } from '@/features/contacts/hooks/use-people';
+import type { SentenceAction } from '@/features/history/domain/history-sentences';
+import { InviteBanner } from '@/features/members/components/invite-banner';
+import {
+  PeoplePicker,
+  type PeoplePickerHandle,
+  type PeoplePickerResult,
+} from '@/features/members/components/people-picker';
+import { resolvePeople } from '@/features/members/data/invites';
 import { fmt } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
+import { CS } from '../collab-strings';
+import { ActivitySection, type ActivityTab } from '../components/activity-section';
+import { AddRelationSheet, type AddRelationHandle } from '../components/add-relation-sheet';
+import { AssigneesSection } from '../components/assignees-section';
 import { ChecklistSection } from '../components/checklist-section';
+import { BlockedBadge } from '../components/collab-bits';
+import { Composer } from '../components/comments/composer';
+import { useTaskCompletion } from '../components/completion-gate';
 import { DateSheet, type DateSheetHandle } from '../components/date-sheet';
 import {
   DescriptionEditor,
@@ -65,6 +92,7 @@ import { PRIORITY_META, priorityLabel } from '../components/meta';
 import { OptionMenu, type MenuHandle } from '../components/option-menu';
 import { PriorityMenu } from '../components/priority-menu';
 import { PropertyRow } from '../components/property-row';
+import { RelationsSection } from '../components/relations-section';
 import { StatusMenu, StatusPill } from '../components/status-controls';
 import { SubtasksSection } from '../components/subtasks-section';
 import { TagPill } from '../components/tag-pill';
@@ -73,24 +101,37 @@ import { CompletionCircle, PendingChip } from '../components/task-bits';
 import { TitleEditor } from '../components/title-editor';
 import { copyText } from '../data/clipboard';
 import * as actions from '../data/task-actions';
+import { taskRights, type TaskRights } from '../domain/access';
+import { type BlockerInfo } from '../domain/collab-text';
+import { everyoneMode, ringArcs } from '../domain/completion-flow';
 import { dueState, formatDate, formatDateSpoken } from '../domain/dates';
+import { defaultActivityTab } from '../domain/mention-people';
+import { existingRelation, type RelationGroupKey } from '../domain/relation-view';
 import { columnOf, dueMs, startMs, taskShortId } from '../domain/task-view';
 import { useNow } from '../hooks/use-now';
+import { usePeopleDirectory } from '../hooks/use-people-directory';
 import { taskHref } from '../navigation';
+import { draftKey, useDraft } from '../stores/comment-drafts';
+import { useRecentTasks } from '../stores/recent-tasks';
 import { taskStrings as T } from '../strings';
 
 /**
  * T3 Task detail (push, tab bar hidden). Everything autosaves (§14.5): each change is one write
  * and one History entry. Offline edits are instant; the short ID shows "Pending" until synced.
+ *
+ * M2a: rights come from live listeners (role, assignees; E41): Owner and Members edit, assigned
+ * people (task-only or Viewers) work on the task, unassigned Viewers read (12.1). Assignees and
+ * completion mode, relations with the Blocked badge, "Comments · History" with a composer.
  */
 export function TaskDetailScreen({ projectId, taskId }: { projectId: string; taskId: string }) {
   const router = useRouter();
   const taskState = useTask(projectId, taskId);
-  const project = useProject(projectId).data;
+  const access = useProjectAccess(projectId);
   const task = taskState.data;
 
-  if (!task) {
-    if (taskState.missing)
+  // Access lost while open (removed, unassigned): the task listener is refused (12.4.10).
+  if (!task || isPermissionDenied(taskState.error)) {
+    if (taskState.missing || isPermissionDenied(taskState.error))
       return (
         <View testID={TestIds.task.unavailable} className="flex-1 bg-background">
           <Stack.Screen options={{ title: '', headerShown: true }} />
@@ -104,8 +145,8 @@ export function TaskDetailScreen({ projectId, taskId }: { projectId: string; tas
       );
     return <DetailSkeleton />;
   }
-  if (task.deletedAt) return <DeletedTask task={task} project={project} />;
-  return <TaskDetail task={task} project={project} />;
+  if (task.deletedAt) return <DeletedTask task={task} project={access.project} />;
+  return <TaskDetail task={task} project={access.project} role={access.role} />;
 }
 
 function DetailSkeleton() {
@@ -130,6 +171,7 @@ function DeletedTask({ task, project }: { task: TaskDoc; project: ProjectDoc | n
   const router = useRouter();
   const pid = useAuthStore((s) => s.pid);
   const nowMs = useNow();
+  const draft = useDraft(draftKey(task.projectId, task.id));
   const isOwner = !!project && project.ownerId === pid;
   const deletedMs = task.deletedAt?.toMillis?.() ?? null;
   const by = task.lastModifiedBy === pid ? T.detail.you : null;
@@ -154,22 +196,74 @@ function DeletedTask({ task, project }: { task: TaskDoc; project: ProjectDoc | n
             : { label: T.detail.goBack, onPress: () => router.back() }
         }
       />
+      {draft.text.trim() ? (
+        <View className="items-center pb-8">
+          <Button
+            variant="outline"
+            testID={TestIds.taskCollab.copyComment}
+            onPress={() => copyText(draft.text)}
+          >
+            <Text>{CS.changedWhileOpen.copyComment}</Text>
+          </Button>
+        </View>
+      ) : null}
     </View>
   );
 }
 
 type DetailsAdd = { subtask: number; checklist: number };
 
-function TaskDetail({ task, project }: { task: TaskDoc; project: ProjectDoc | null }) {
+function TaskDetail({
+  task,
+  project,
+  role,
+}: {
+  task: TaskDoc;
+  project: ProjectDoc | null;
+  role: TaskRights['role'];
+}) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const pid = useAuthStore((s) => s.pid);
   const nowMs = useNow();
+  const rights = taskRights({ role, task, pid });
+  const taskOnly = rights.taskOnlyView;
 
-  const subtasks = useSubtasks(task.projectId, task.id).data.filter((t) => !t.archived);
-  const parent = useTask(task.projectId, task.parentId ?? null).data;
+  const allSubtasks = useSubtasks(task.projectId, taskOnly ? null : task.id).data;
+  const mySubtasks = useSubtasksAssignedToMe(task.projectId, task.id, taskOnly).data;
+  const subtasks = (taskOnly ? mySubtasks : allSubtasks).filter((t) => !t.archived);
+  const parent = useTask(task.projectId, taskOnly ? null : (task.parentId ?? null)).data;
   const { tasks: pinnedTasks, pins } = usePinLookup();
-  const writeErrors = useTaskWriteErrors(task.id);
+  const writeErrors = useTaskWriteErrors(task.id).filter((e) => e.label !== 'Send comment');
+  const comments = useComments(task.projectId, task.id);
+  const relationsState = useRelations(task.projectId, task.id);
+  const relations = relationsState.data;
+  const completion = useTaskCompletion();
+
+  const commenterIds = React.useMemo(
+    () => [...new Set(comments.data.map((c) => c.authorId))],
+    [comments.data],
+  );
+  const memberIds = taskOnly ? [] : (project?.memberIds ?? []);
+  const peopleRows = usePeopleRows();
+  const mentionContacts = React.useMemo(
+    () =>
+      peopleRows
+        .filter((r) => !!r.match?.personId)
+        .map((r) => ({
+          personId: r.match?.personId as string,
+          name: r.displayName,
+          avatarUrl: r.avatarUrl,
+          onApp: r.onKaryavali,
+        })),
+    [peopleRows],
+  );
+  const directory = usePeopleDirectory([
+    ...task.assigneeIds,
+    task.creatorId,
+    ...commenterIds,
+    ...memberIds,
+  ]);
 
   const statusMenu = React.useRef<MenuHandle>(null);
   const priorityMenu = React.useRef<MenuHandle>(null);
@@ -178,17 +272,44 @@ function TaskDetail({ task, project }: { task: TaskDoc; project: ProjectDoc | nu
   const dateSheet = React.useRef<DateSheetHandle>(null);
   const tagSheet = React.useRef<TagSheetHandle>(null);
   const editor = React.useRef<DescriptionEditorHandle>(null);
+  const picker = React.useRef<PeoplePickerHandle>(null);
+  const relationSheet = React.useRef<AddRelationHandle>(null);
+  const scroll = React.useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const relationsY = React.useRef(0);
+  const blockers = React.useRef(new Map<string, BlockerInfo | null>());
 
   const [editingNotes, setEditingNotes] = React.useState(false);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
+  const [confirmUnassign, setConfirmUnassign] = React.useState(false);
   const [addRequest, setAddRequest] = React.useState<DetailsAdd>({ subtask: 0, checklist: 0 });
+  const [tabChoice, setTabChoice] = React.useState<ActivityTab | null>(null);
+  const [highlight, setHighlight] = React.useState<{
+    group?: RelationGroupKey;
+    relationId?: string;
+    at: number;
+  } | null>(null);
 
-  const readOnly = task.archived;
+  React.useEffect(() => {
+    useRecentTasks.getState().open({ projectId: task.projectId, taskId: task.id });
+  }, [task.projectId, task.id]);
+
+  const tab: ActivityTab =
+    tabChoice ??
+    defaultActivityTab({
+      commentCount: comments.data.length,
+      viewerId: pid,
+      assigneeIds: task.assigneeIds,
+      memberCount: project?.memberIds.length ?? 1,
+    });
+
+  const readOnly = !rights.edit;
   const shortId = taskShortId(task, project);
   const column = columnOf(project, task.columnId);
   const pinned = pinnedTasks.has(`${task.projectId}/${task.id}`);
-  const isOwner = !!project && project.ownerId === pid;
+  const isOwner = rights.isOwner;
   const done = task.statusCategory === 'done';
+  const blocked = isBlocked(task);
+  const onlyOwn = rights.onlyOwnCompletion;
 
   const due = dueMs(task);
   const start = startMs(task);
@@ -200,6 +321,7 @@ function TaskDetail({ task, project }: { task: TaskDoc; project: ProjectDoc | nu
 
   const goTask = (target: Pick<TaskDoc, 'projectId' | 'id'>) =>
     router.push(taskHref(target.projectId, target.id) as never);
+  const resolveBlocker = (id: string) => blockers.current.get(id) ?? null;
 
   const menuOptions = [
     {
@@ -211,7 +333,17 @@ function TaskDetail({ task, project }: { task: TaskDoc; project: ProjectDoc | nu
     ...(shortId
       ? [{ key: 'copy', label: T.detail.menu.copyId, icon: Copy, testID: TestIds.task.menuCopyId }]
       : []),
-    ...(task.archived
+    ...(rights.unassignSelf
+      ? [
+          {
+            key: 'unassign',
+            label: CS.unassign.menu,
+            icon: UserMinus,
+            testID: TestIds.taskCollab.menuUnassignMe,
+          },
+        ]
+      : []),
+    ...(task.archived || rights.access !== 'full'
       ? []
       : [
           {
@@ -221,18 +353,23 @@ function TaskDetail({ task, project }: { task: TaskDoc; project: ProjectDoc | nu
             testID: TestIds.task.menuArchive,
           },
         ]),
-    {
-      key: 'delete',
-      label: T.detail.menu.delete,
-      icon: Trash2,
-      destructive: true,
-      testID: TestIds.task.menuDelete,
-    },
+    ...(rights.access === 'full'
+      ? [
+          {
+            key: 'delete',
+            label: T.detail.menu.delete,
+            icon: Trash2,
+            destructive: true,
+            testID: TestIds.task.menuDelete,
+          },
+        ]
+      : []),
   ];
 
   const onMenu = (key: string) => {
     if (key === 'pin') actions.setPinned(task, !pinned, pins);
     else if (key === 'copy' && shortId) copyText(shortId);
+    else if (key === 'unassign') setConfirmUnassign(true);
     else if (key === 'archive') {
       actions.setArchived(task, true);
       router.back();
@@ -250,6 +387,9 @@ function TaskDetail({ task, project }: { task: TaskDoc; project: ProjectDoc | nu
     ...(start == null
       ? [{ key: 'start', label: T.detail.addDetailsMenu.startDate, icon: CalendarClock }]
       : []),
+    ...(rights.editRelations
+      ? [{ key: 'relation', label: CS.relations.addDetailsItem, icon: GitBranch }]
+      : []),
   ];
 
   const openDate = (kind: 'due' | 'start') =>
@@ -266,6 +406,63 @@ function TaskDetail({ task, project }: { task: TaskDoc; project: ProjectDoc | nu
     const { dismiss } = useWriteErrors.getState();
     writeErrors.forEach((e) => dismiss(e.id));
   };
+
+  const openPicker = () =>
+    project &&
+    picker.current?.present({
+      mode: 'assign',
+      projectId: project.id,
+      projectName: project.name,
+      personal: project.personal,
+      isOwner,
+      initialIds: task.assigneeIds,
+    });
+
+  const onPicked = (result: PeoplePickerResult) => {
+    if (result.mode !== 'assign') return;
+    resolvePeople(result.selected)
+      .then((people) => {
+        const memberSet = new Set(project?.memberIds ?? []);
+        const addedKeys = new Set(result.added.map((p) => p.key));
+        actions.setAssignees(
+          task,
+          people.map((p) => p.personId),
+          {
+            addToProject: result.alsoAddToProject
+              ? people
+                  .filter((p) => addedKeys.has(p.key) && !memberSet.has(p.personId))
+                  .map((p) => ({ personId: p.personId, state: p.state }))
+              : [],
+          },
+        );
+      })
+      .catch(() => toast.error?.(T.detail.syncFailed));
+  };
+
+  const showBlockedBy = () => {
+    scroll.current?.scrollTo({ y: Math.max(0, relationsY.current - 16), animated: true });
+    setHighlight({ group: 'blocked_by', at: Date.now() });
+  };
+
+  const onHistoryAction = (action: SentenceAction) => {
+    if (action.kind === 'comment') setTabChoice('comments');
+    else goTask({ projectId: action.projectId, id: action.taskId });
+  };
+
+  const taskLabel = (id: string) => blockers.current.get(id)?.shortId ?? null;
+  const ring = everyoneMode(task)
+    ? {
+        arcs: ringArcs(task, pid),
+        label: fmt(CS.assignees.progressLabel, {
+          n: ringArcs(task, pid).filter((a) => a.done).length,
+          m: ringArcs(task, pid).length,
+        }),
+        testID: TestIds.taskCollab.progressRing,
+      }
+    : null;
+
+  const unassignBody = taskOnly ? CS.unassign.taskOnly : CS.unassign.member;
+  const showComposer = tab === 'comments' && !editingNotes;
 
   return (
     <View testID={TestIds.task.screen} className="flex-1 bg-background">
@@ -287,32 +484,41 @@ function TaskDetail({ task, project }: { task: TaskDoc; project: ProjectDoc | nu
         }}
       />
       <ScrollView
+        ref={scroll}
         keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
           paddingHorizontal: 16,
           paddingTop: 8,
-          paddingBottom: insets.bottom + 32,
+          paddingBottom: showComposer ? 24 : insets.bottom + 32,
         }}
       >
-        {/* Breadcrumb: project · short ID (or Pending) */}
+        {/* Breadcrumb: project · short ID (or Pending). Plain text for task-only people. */}
         <View className="flex-row flex-wrap items-center gap-x-2">
-          <Pressable
-            testID={TestIds.task.breadcrumbProject}
-            onPress={() =>
-              router.push({
-                pathname: '/project/[projectId]',
-                params: { projectId: task.projectId },
-              } as never)
-            }
-            className="min-h-12 justify-center"
-            accessibilityRole="link"
-            accessibilityLabel={fmt(T.detail.projectLabel, { name: project?.name ?? '' })}
-          >
-            <Text variant="subhead" className="text-primary">
-              {project?.name ?? ''}
-            </Text>
-          </Pressable>
+          {taskOnly ? (
+            <View className="min-h-12 justify-center">
+              <Text variant="subhead" className="text-muted-foreground">
+                {project?.name ?? ''}
+              </Text>
+            </View>
+          ) : (
+            <Pressable
+              testID={TestIds.task.breadcrumbProject}
+              onPress={() =>
+                router.push({
+                  pathname: '/project/[projectId]',
+                  params: { projectId: task.projectId },
+                } as never)
+              }
+              className="min-h-12 justify-center"
+              accessibilityRole="link"
+              accessibilityLabel={fmt(T.detail.projectLabel, { name: project?.name ?? '' })}
+            >
+              <Text variant="subhead" className="text-primary">
+                {project?.name ?? ''}
+              </Text>
+            </Pressable>
+          )}
           <Text variant="subhead" className="text-muted-foreground" accessibilityElementsHidden>
             ·
           </Text>
@@ -338,6 +544,17 @@ function TaskDetail({ task, project }: { task: TaskDoc; project: ProjectDoc | nu
             <PendingChip testID={TestIds.task.pendingChip} />
           )}
         </View>
+        {taskOnly ? (
+          <View
+            testID={TestIds.taskCollab.accessNote}
+            className="flex-row items-center gap-1.5 pb-1"
+          >
+            <Icon as={UserRound} size={14} scaleWithText className="text-muted-foreground" />
+            <Text variant="footnote" className="flex-1 text-muted-foreground">
+              {CS.taskOnly.note}
+            </Text>
+          </View>
+        ) : null}
         {parent ? (
           <Pressable
             testID={TestIds.task.parentLink}
@@ -389,26 +606,35 @@ function TaskDetail({ task, project }: { task: TaskDoc; project: ProjectDoc | nu
           >
             <Icon as={Archive} size={18} className="text-muted-foreground" />
             <Text className="flex-1">{T.detail.archived}</Text>
-            <Button
-              variant="outline"
-              testID={TestIds.task.unarchive}
-              onPress={() => actions.setArchived(task, false)}
-            >
-              <Text>{T.detail.unarchive}</Text>
-            </Button>
+            {rights.access === 'full' ? (
+              <Button
+                variant="outline"
+                testID={TestIds.task.unarchive}
+                onPress={() => actions.setArchived(task, false)}
+              >
+                <Text>{T.detail.unarchive}</Text>
+              </Button>
+            ) : null}
           </View>
         ) : null}
 
-        {/* Title row */}
+        {/* Title row: circle (ring in Everyone completes) + title */}
         <View className="mt-1 flex-row items-start gap-1">
           <View className="-ml-3">
             <CompletionCircle
               testID={TestIds.task.circle}
               category={task.statusCategory}
               title={task.title}
-              disabled={readOnly || !project}
+              disabled={!rights.changeStatus || !project}
               size={28}
-              onPress={() => project && actions.toggleTaskComplete(project, task)}
+              ring={ring}
+              onPress={() =>
+                project &&
+                completion.toggle(project, task, {
+                  onlyOwnCompletion: onlyOwn,
+                  resolveBlocker,
+                })
+              }
             />
           </View>
           <TitleEditor
@@ -418,16 +644,23 @@ function TaskDetail({ task, project }: { task: TaskDoc; project: ProjectDoc | nu
           />
         </View>
 
-        {/* Status */}
-        <View className="mt-2">
+        {/* Status + Blocked badge */}
+        <View className="mt-2 flex-row flex-wrap items-center gap-2">
           <StatusPill
             column={column}
-            disabled={readOnly || !project}
+            disabled={!rights.changeStatus || !project}
             onPress={() => statusMenu.current?.present()}
           />
+          {blocked ? (
+            <BlockedBadge
+              testID={TestIds.taskCollab.blockedBadge}
+              count={task.openBlockerCount ?? 1}
+              onPress={showBlockedBy}
+            />
+          ) : null}
         </View>
 
-        {/* Properties: always Due date, Priority, Tags (change 6); Start date when set */}
+        {/* Properties: Due date, Priority, Tags, Assignees (always), Start date when set */}
         <View className="mt-4 overflow-hidden rounded-lg">
           <PropertyRow
             testID={TestIds.task.dueRow}
@@ -467,7 +700,9 @@ function TaskDetail({ task, project }: { task: TaskDoc; project: ProjectDoc | nu
                 ) : null}
               </>
             ) : (
-              <Text className="text-muted-foreground">{T.detail.rows.add}</Text>
+              <Text className="text-muted-foreground">
+                {readOnly ? T.detail.rows.none : T.detail.rows.add}
+              </Text>
             )}
           </PropertyRow>
           <PropertyRow
@@ -490,7 +725,6 @@ function TaskDetail({ task, project }: { task: TaskDoc; project: ProjectDoc | nu
             icon={TagIcon}
             label={T.detail.rows.tags}
             readOnly={readOnly}
-            last={start == null}
             onPress={() => tagSheet.current?.present(task.tagIds ?? [])}
             accessibilityLabel={fmt(T.tags.rowLabel, {
               value: tags.length ? tags.map((t) => t.name).join(', ') : T.detail.rows.add,
@@ -499,9 +733,27 @@ function TaskDetail({ task, project }: { task: TaskDoc; project: ProjectDoc | nu
             {tags.length ? (
               tags.map((t, i) => <TagPill key={`${t.name}-${i}`} tag={t} />)
             ) : (
-              <Text className="text-muted-foreground">{T.detail.rows.add}</Text>
+              <Text className="text-muted-foreground">
+                {readOnly ? T.detail.rows.none : T.detail.rows.add}
+              </Text>
             )}
           </PropertyRow>
+          <AssigneesSection
+            task={task}
+            rights={rights}
+            directory={directory}
+            viewerId={pid}
+            last={start == null}
+            onOpenPicker={openPicker}
+            onSetMode={(mode) => project && actions.setCompletionMode(project, task, mode)}
+            onMarkPart={(isDone) =>
+              project &&
+              completion.markPart(project, task, isDone, {
+                onlyOwnCompletion: onlyOwn,
+                resolveBlocker,
+              })
+            }
+          />
           {start != null ? (
             <PropertyRow
               testID={TestIds.task.startRow}
@@ -517,6 +769,11 @@ function TaskDetail({ task, project }: { task: TaskDoc; project: ProjectDoc | nu
               <Text>{formatDate(start, nowMs, task.startHasTime === true)}</Text>
             </PropertyRow>
           ) : null}
+        </View>
+
+        {/* Not-on-Karyavali invite banner (mobile-people, 12.4.3) */}
+        <View className="mt-3">
+          <InviteBanner taskId={task.id} taskTitle={task.title} assigneeIds={task.assigneeIds} />
         </View>
 
         {/* Description (T9) */}
@@ -536,9 +793,30 @@ function TaskDetail({ task, project }: { task: TaskDoc; project: ProjectDoc | nu
             project={project}
             canAdd={depthOk}
             readOnly={readOnly}
+            canToggle={rights.changeStatus}
+            counts={
+              taskOnly && task.subtaskCount != null
+                ? { done: task.subtaskDoneCount ?? 0, total: task.subtaskCount }
+                : null
+            }
+            hidden={
+              taskOnly && (task.subtaskCount ?? 0) > subtasks.length ? (
+                <Text
+                  testID={TestIds.taskCollab.hiddenSubtasks}
+                  variant="subhead"
+                  className="px-4 py-3 text-muted-foreground"
+                >
+                  {(task.subtaskCount ?? 0) - subtasks.length === 1
+                    ? CS.taskOnly.hiddenSubtasksOne
+                    : fmt(CS.taskOnly.hiddenSubtasks, {
+                        n: (task.subtaskCount ?? 0) - subtasks.length,
+                      })}
+                </Text>
+              ) : null
+            }
             addRequest={addRequest.subtask}
             onOpen={goTask}
-            onToggle={(sub) => actions.toggleTaskComplete(project, sub)}
+            onToggle={(sub) => completion.toggle(project, sub, { onlyOwnCompletion: taskOnly })}
             onAdd={(title) => actions.createSubtask(project, task, title, subtasks)}
           />
         ) : null}
@@ -546,11 +824,27 @@ function TaskDetail({ task, project }: { task: TaskDoc; project: ProjectDoc | nu
         <ChecklistSection
           items={task.checklist ?? []}
           readOnly={readOnly}
+          canTick={rights.tickChecklist}
           addRequest={addRequest.checklist}
           onAdd={(text) => actions.addChecklistItem(task, text)}
           onToggle={(id) => actions.toggleChecklistItem(task, id)}
           onEdit={(id, text) => actions.editChecklistItem(task, id, text)}
           onRemove={(id) => actions.removeChecklistItem(task, id)}
+        />
+
+        <RelationsSection
+          task={task}
+          project={project}
+          relations={relations}
+          canEdit={rights.editRelations}
+          highlight={highlight}
+          onOpen={goTask}
+          onRemove={(id) => removeRelation(task, id)}
+          onAdd={() => relationSheet.current?.present()}
+          onResolve={(id, info) => blockers.current.set(id, info)}
+          onLayout={(y) => {
+            relationsY.current = y;
+          }}
         />
 
         {!readOnly && addOptions.length > 0 ? (
@@ -566,11 +860,21 @@ function TaskDetail({ task, project }: { task: TaskDoc; project: ProjectDoc | nu
           </Pressable>
         ) : null}
 
-        <View className="mt-2">
-          <HistorySection task={task} project={project} />
-        </View>
+        <ActivitySection
+          task={task}
+          project={project}
+          tab={tab}
+          onTab={setTabChoice}
+          comments={comments.data}
+          commentsLoading={comments.loading}
+          rights={rights}
+          directory={directory}
+          viewerId={pid}
+          onHistoryAction={onHistoryAction}
+          taskLabel={taskLabel}
+        />
 
-        <TaskFooter task={task} pid={pid} />
+        <TaskFooter task={task} pid={pid} creatorName={directory.person(task.creatorId).name} />
       </ScrollView>
 
       {editingNotes ? (
@@ -580,13 +884,52 @@ function TaskDetail({ task, project }: { task: TaskDoc; project: ProjectDoc | nu
             onDone={() => editor.current?.done()}
           />
         </KeyboardStickyView>
+      ) : showComposer ? (
+        <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }}>
+          <View style={{ paddingBottom: insets.bottom }} className="bg-background">
+            <Composer
+              task={task}
+              project={project}
+              rights={rights}
+              directory={directory}
+              viewerId={pid}
+              mentionInput={{
+                viewerId: pid,
+                taskOnly,
+                assigneeIds: task.assigneeIds,
+                creatorId: task.creatorId,
+                commenterIds,
+                memberIds,
+                contacts: mentionContacts,
+              }}
+              onAddToProject={(ids) =>
+                project &&
+                addMembers(
+                  project.id,
+                  ids.map((id) => ({
+                    personId: id,
+                    personState: directory.person(id).dormant ? 'dormant' : 'active',
+                  })),
+                  'member',
+                )
+              }
+              onSent={() => scroll.current?.scrollToEnd({ animated: true })}
+            />
+          </View>
+        </KeyboardStickyView>
       ) : null}
 
       <StatusMenu
         ref={statusMenu}
         project={project}
         currentColumnId={task.columnId}
-        onSelect={(columnId) => project && actions.changeStatus(project, task, columnId)}
+        onSelect={(columnId) =>
+          project &&
+          completion.moveTo(project, task, columnId, {
+            onlyOwnCompletion: onlyOwn,
+            resolveBlocker,
+          })
+        }
       />
       <PriorityMenu
         ref={priorityMenu}
@@ -603,7 +946,7 @@ function TaskDetail({ task, project }: { task: TaskDoc; project: ProjectDoc | nu
         <TagSheet
           ref={tagSheet}
           tags={project.tags}
-          canCreate={isOwner}
+          canCreate={rights.access === 'full'}
           onCreate={(name, color) => createTag(project, { name, color })}
           onApply={(ids) => actions.setTags(task, project, ids)}
         />
@@ -622,8 +965,39 @@ function TaskDetail({ task, project }: { task: TaskDoc; project: ProjectDoc | nu
         testID={TestIds.task.addDetailsMenu}
         onSelect={(key) => {
           if (key === 'start') openDate('start');
+          else if (key === 'relation') relationSheet.current?.present();
           else if (key === 'subtask' || key === 'checklist')
             setAddRequest((r) => ({ ...r, [key]: r[key] + 1 }));
+        }}
+      />
+      {rights.manageAssignees ? (
+        <PeoplePicker ref={picker} onDone={(result) => onPicked(result)} />
+      ) : null}
+      {rights.editRelations ? (
+        <AddRelationSheet
+          ref={relationSheet}
+          task={task}
+          relations={relations}
+          onPick={(type, other) => {
+            const id = addRelation(task, type, other, existingRelation(relations, other));
+            setHighlight({ relationId: id, at: Date.now() });
+          }}
+        />
+      ) : null}
+      {completion.element}
+
+      <ConfirmDialog
+        open={confirmUnassign}
+        onClose={() => setConfirmUnassign(false)}
+        title={CS.unassign.title}
+        description={unassignBody}
+        confirmLabel={CS.unassign.confirm}
+        cancelLabel={CS.unassign.cancel}
+        confirmTestID={TestIds.taskCollab.unassignConfirm}
+        cancelTestID={TestIds.taskCollab.unassignCancel}
+        onConfirm={() => {
+          actions.unassignMe(task);
+          if (taskOnly) router.back();
         }}
       />
 
@@ -667,7 +1041,15 @@ function TaskDetail({ task, project }: { task: TaskDoc; project: ProjectDoc | nu
 
 let footerFmt: Intl.DateTimeFormat | null = null;
 
-function TaskFooter({ task, pid }: { task: TaskDoc; pid: string | null }) {
+function TaskFooter({
+  task,
+  pid,
+  creatorName,
+}: {
+  task: TaskDoc;
+  pid: string | null;
+  creatorName: string;
+}) {
   const created = task.createdAt?.toMillis?.();
   if (created == null) return null;
   footerFmt ??= new Intl.DateTimeFormat('en-GB', {
@@ -675,7 +1057,7 @@ function TaskFooter({ task, pid }: { task: TaskDoc; pid: string | null }) {
     month: 'short',
     year: 'numeric',
   });
-  const name = task.creatorId === pid ? T.detail.you : T.detail.someone;
+  const name = task.creatorId === pid ? T.detail.you : creatorName || T.detail.someone;
   return (
     <Text
       testID={TestIds.task.footer}

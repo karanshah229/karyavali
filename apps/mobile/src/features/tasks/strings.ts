@@ -61,7 +61,7 @@ export const taskStrings = {
     deletedBodyUnknown: 'It was deleted.',
     restore: 'Restore',
     unavailableTitle: "This task isn't available",
-    unavailableBody: 'It was moved or you no longer have access.',
+    unavailableBody: 'It was removed or you no longer have access.',
     goBack: 'Go back',
     completeLabel: 'Complete {title}',
     reopenLabel: 'Reopen {title}',

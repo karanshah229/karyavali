@@ -26,7 +26,16 @@ export const DEFAULT_OPTIONS: MyTasksOptions = {
 export type SectionTone = 'default' | 'overdue';
 
 export type MyTasksItem =
-  | { type: 'header'; key: string; title: string; count: number; tone: SectionTone }
+  | {
+      type: 'header';
+      key: string;
+      title: string;
+      count: number;
+      tone: SectionTone;
+      /** By project: a project seen only through assignments (person icon, 12.4.9). */
+      taskOnly?: boolean;
+    }
+  | { type: 'waiting'; key: string; count: number; expanded: boolean }
   | { type: 'day'; key: string; label: string }
   | { type: 'task'; key: string; task: TaskDoc; section: string }
   | { type: 'completed'; key: string; count: number; expanded: boolean };
@@ -43,7 +52,21 @@ type Input = {
   /** Projects that are archived: their tasks never show in My Tasks (owner decision). */
   archivedProjects?: ReadonlySet<string>;
   completedExpanded?: boolean;
+  /** M2 "Waiting on others" section open. */
+  waitingExpanded?: boolean;
+  /** Projects seen only through task assignments (By project headers get a person icon). */
+  taskOnlyProjects?: ReadonlySet<string>;
 };
+
+/**
+ * M2 "Waiting on others" (12.4.2, 12.15): an open Everyone completes task with 2+ assignees where
+ * my part is done.
+ */
+export function isWaitingOnOthers(t: TaskDoc, pid: string | null): boolean {
+  if (!pid || t.statusCategory === 'done' || t.completion?.mode !== 'all') return false;
+  const assignees = new Set(t.assigneeIds ?? []);
+  return assignees.size >= 2 && assignees.has(pid) && pid in (t.completion.doneBy ?? {});
+}
 
 const due = (t: TaskDoc) => millis(t.dueAt ?? null);
 const created = (t: TaskDoc) => millis(t.createdAt ?? null) ?? 0;
@@ -76,9 +99,17 @@ function pushSection(
   title: string,
   tasks: TaskDoc[],
   tone: SectionTone = 'default',
+  taskOnly = false,
 ) {
   if (tasks.length === 0) return;
-  out.push({ type: 'header', key: `h:${key}`, title, count: tasks.length, tone });
+  out.push({
+    type: 'header',
+    key: `h:${key}`,
+    title,
+    count: tasks.length,
+    tone,
+    ...(taskOnly ? { taskOnly } : {}),
+  });
   for (const task of tasks)
     out.push({ type: 'task', key: `t:${key}:${task.projectId}/${task.id}`, task, section: key });
 }
@@ -96,7 +127,11 @@ export function buildMyTasks(input: Input): MyTasksItem[] {
     (t) => !archivedProjects.has(t.projectId) && (options.show === 'mine' || t.creatorId === pid),
   );
   const isOpen = (t: TaskDoc) => t.statusCategory !== 'done' || lingering.has(t.id);
-  const open = shown.filter(isOpen).sort(compare(options.sort));
+  const waiting = shown
+    .filter((t) => isOpen(t) && !lingering.has(t.id) && isWaitingOnOthers(t, pid))
+    .sort(compare(options.sort));
+  const waitingIds = new Set(waiting.map((t) => t.id));
+  const open = shown.filter((t) => isOpen(t) && !waitingIds.has(t.id)).sort(compare(options.sort));
   const done = shown
     .filter((t) => !isOpen(t))
     .sort((a, b) => (completedAt(b, pid) ?? 0) - (completedAt(a, pid) ?? 0));
@@ -115,7 +150,14 @@ export function buildMyTasks(input: Input): MyTasksItem[] {
       }),
     );
     for (const [projectId, list] of ordered)
-      pushSection(out, `project-${projectId}`, input.projectNames[projectId] ?? '', list);
+      pushSection(
+        out,
+        `project-${projectId}`,
+        input.projectNames[projectId] ?? '',
+        list,
+        'default',
+        input.taskOnlyProjects?.has(projectId) ?? false,
+      );
   } else {
     const overdue: TaskDoc[] = [];
     const today: TaskDoc[] = [];
@@ -163,6 +205,19 @@ export function buildMyTasks(input: Input): MyTasksItem[] {
     pushSection(out, 'no-date', M.sections.noDate, [...noDate].sort(compare('priority')));
   }
 
+  if (waiting.length > 0) {
+    const expanded = !!input.waitingExpanded;
+    out.push({ type: 'waiting', key: 'waiting', count: waiting.length, expanded });
+    if (expanded)
+      for (const t of waiting)
+        out.push({
+          type: 'task',
+          key: `t:waiting:${t.projectId}/${t.id}`,
+          task: t,
+          section: 'waiting',
+        });
+  }
+
   const completed = options.showCompleted
     ? done
     : done.filter((t) => {
@@ -190,6 +245,7 @@ export function myTasksEmptyState(
   items: readonly MyTasksItem[],
   options: MyTasksOptions,
 ): 'firstRun' | 'allDone' | 'noneCreated' | null {
+  if (items.some((i) => i.type === 'waiting')) return null;
   if (items.some((i) => i.type === 'task' && i.section !== 'completed')) return null;
   if (tasks.length === 0) return 'firstRun';
   if (options.show === 'created') return 'noneCreated';
@@ -199,7 +255,7 @@ export function myTasksEmptyState(
 /** A list section: its header (section title or the "Completed today" toggle) and its rows. */
 export type MyTasksSection = {
   key: string;
-  header: Extract<MyTasksItem, { type: 'header' | 'completed' }>;
+  header: Extract<MyTasksItem, { type: 'header' | 'completed' | 'waiting' }>;
   data: Extract<MyTasksItem, { type: 'day' | 'task' }>[];
 };
 
@@ -210,7 +266,7 @@ export type MyTasksSection = {
 export function toSections(items: readonly MyTasksItem[]): MyTasksSection[] {
   const out: MyTasksSection[] = [];
   for (const item of items) {
-    if (item.type === 'header' || item.type === 'completed') {
+    if (item.type === 'header' || item.type === 'completed' || item.type === 'waiting') {
       out.push({ key: item.key, header: item, data: [] });
     } else {
       out[out.length - 1]?.data.push(item);

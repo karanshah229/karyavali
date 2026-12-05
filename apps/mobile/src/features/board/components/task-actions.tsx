@@ -32,6 +32,8 @@ import {
   type ProjectDoc,
   type TaskDoc,
 } from '@/data';
+import type { useTaskCompletion } from '@/features/tasks/components/completion-gate';
+import type { BlockerInfo } from '@/features/tasks/domain/collab-text';
 import { fmt } from '@/i18n';
 
 import { taskHref } from '../navigation';
@@ -50,6 +52,11 @@ type Options = {
   pinned: ReadonlySet<string>;
   canEdit: boolean;
   manual: boolean;
+  /** M2: assigned Viewers get "Move to…" and "Complete" on their own cards (F3 variant). */
+  viewerId?: string | null;
+  /** M2: completing paths ask first when blocked / Everyone completes (T13). */
+  completion?: ReturnType<typeof useTaskCompletion>;
+  resolveBlocker?: (taskId: string) => BlockerInfo | null;
 };
 
 /**
@@ -66,7 +73,12 @@ export function useTaskActions({
   pinned,
   canEdit,
   manual,
+  viewerId,
+  completion,
+  resolveBlocker,
 }: Options) {
+  /** Status and completion: editors, or the task's assignees (12.1). */
+  const canWork = (t: TaskDoc) => canEdit || (!!viewerId && t.assigneeIds.includes(viewerId));
   const router = useRouter();
   const [menuTask, setMenuTask] = React.useState<TaskDoc | null>(null);
   const [moveTaskState, setMoveTask] = React.useState<TaskDoc | null>(null);
@@ -100,16 +112,31 @@ export function useTaskActions({
       case 'menu':
         setMenuTask(task);
         break;
-      case 'move':
-        setStatus(project, task, action.columnId, inColumn(action.columnId, task.id));
-        announceMove(action.columnId);
+      case 'move': {
+        if (!canWork(task)) break;
+        const write = () => {
+          setStatus(project, task, action.columnId, inColumn(action.columnId, task.id), !canEdit);
+          announceMove(action.columnId);
+        };
+        if (completion)
+          completion.moveTo(project, task, action.columnId, { write, resolveBlocker });
+        else write();
         break;
+      }
       case 'complete': {
+        if (!canWork(task)) break;
         const target =
           task.statusCategory === 'done'
             ? project.columns.find((c) => c.category === 'open')
             : project.columns.find((c) => c.category === 'done');
-        toggleComplete(project, task, target ? inColumn(target.id, task.id) : []);
+        const targetTasks = target ? inColumn(target.id, task.id) : [];
+        if (completion)
+          completion.toggle(project, task, {
+            onlyOwnCompletion: !canEdit,
+            targetTasks,
+            resolveBlocker,
+          });
+        else toggleComplete(project, task, targetTasks);
         if (target) announceMove(target.id);
         break;
       }
@@ -138,7 +165,7 @@ export function useTaskActions({
       testID: TestIds.taskMenu.open,
       onPress: () => handle(t, { kind: 'open' }),
     });
-    if (canEdit) {
+    if (canWork(t)) {
       menuActions.push(
         {
           key: 'move',
@@ -155,6 +182,8 @@ export function useTaskActions({
           onPress: () => handle(t, { kind: 'complete' }),
         },
       );
+    }
+    if (canEdit) {
       if (manual && idx > 0)
         menuActions.push({
           key: 'up',

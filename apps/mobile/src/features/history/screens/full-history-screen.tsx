@@ -16,7 +16,7 @@ import { historyStrings as H } from '../strings';
 
 import type { HistoryFilter } from '../domain/history-sentences';
 
-const FILTERS: HistoryFilter[] = ['all', 'status', 'fields'];
+const FILTERS: HistoryFilter[] = ['all', 'status', 'fields', 'comments', 'people'];
 
 /** T8 Full history: every entry, grouped by day, with a filter menu. Read-only (append-only). */
 export function FullHistoryScreen({ projectId, taskId }: { projectId: string; taskId: string }) {

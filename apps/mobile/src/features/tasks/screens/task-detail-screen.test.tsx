@@ -30,14 +30,63 @@ jest.mock(
 );
 jest.mock('@/components/ui/toast', () => ({ toast: jest.fn() }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
+jest.mock('@/features/members/components/invite-banner', () => ({ InviteBanner: () => null }));
+jest.mock('@/features/members/components/people-picker', () => ({ PeoplePicker: () => null }));
+jest.mock('@/features/members/data/invites', () => ({
+  resolvePeople: jest.fn(async (p: unknown[]) => p),
+}));
+jest.mock('@/features/members/hooks/use-person-directory', () => ({
+  usePersonDirectory: () => {
+    const names: Record<string, string> = { me: 'Karan', amit: 'Amit', raj: 'Rajesh' };
+    const get = (id: string) => ({
+      personId: id,
+      name: names[id] ?? '…',
+      avatarUrl: null,
+      dormant: false,
+      phoneE164: null,
+    });
+    return { get, nameOf: (id: string) => get(id).name };
+  },
+}));
+jest.mock('@/features/contacts/hooks/use-people', () => ({ usePeopleRows: () => [] }));
 jest.mock('@/data', () => ({
   useTask: jest.fn(),
-  useProject: jest.fn(),
+  useProjectAccess: jest.fn(),
+  isPermissionDenied: (code: string | null) => !!code && code.includes('permission-denied'),
+  useComments: jest.fn(() => ({ data: [], loading: false, error: null })),
+  useRelations: jest.fn(() => ({ data: [], loading: false, error: null })),
+  useSubtasksAssignedToMe: jest.fn(() => ({ data: [], loading: false, error: null })),
+  useOtherTask: jest.fn(() => ({ data: null, loading: false, missing: true, error: null })),
+  useProjectCard: jest.fn(() => ({ data: null, loading: false, missing: true, error: null })),
+  projectCardAsProject: jest.fn(),
+  useVisibleCorpus: jest.fn(() => ({
+    projects: [],
+    tasks: [],
+    taskOnlyProjectIds: new Set(),
+    loading: false,
+  })),
+  millis: (t: { toMillis?: () => number } | null) => t?.toMillis?.() ?? null,
+  addMembers: jest.fn(),
+  addRelation: jest.fn(() => 'rel1'),
+  removeRelation: jest.fn(),
+  addComment: jest.fn(() => 'c9'),
+  editComment: jest.fn(),
+  deleteComment: jest.fn(),
+  toggleReaction: jest.fn(),
+  COMMENT_WRITE_LABEL: 'Send comment',
+  setAssignees: jest.fn(),
+  unassignMe: jest.fn(),
+  setCompletionMode: jest.fn(),
+  markPartDone: jest.fn(),
+  markPartNotDone: jest.fn(),
   useSubtasks: jest.fn(() => ({ data: [], loading: false, error: null })),
   useTaskHistory: jest.fn(() => ({ data: [], loading: false, error: null })),
   usePinLookup: jest.fn(() => ({ projects: new Set(), tasks: new Set(), pins: [] })),
   useTaskWriteErrors: jest.fn(() => []),
-  useWriteErrors: { getState: () => ({ dismiss: jest.fn() }) },
+  useWriteErrors: {
+    getState: () => ({ dismiss: jest.fn(), errors: [] }),
+    subscribe: () => () => undefined,
+  },
   createTag: jest.fn(() => 'newTag'),
   updateTask: jest.fn(),
   setStatus: jest.fn(),
@@ -63,7 +112,12 @@ function Screen() {
 
 function setup(
   task: Partial<TaskDoc> | null,
-  opts: { project?: ProjectDoc; missing?: boolean; subtasks?: TaskDoc[] } = {},
+  opts: {
+    project?: ProjectDoc;
+    missing?: boolean;
+    subtasks?: TaskDoc[];
+    role?: 'owner' | 'member' | 'viewer' | null;
+  } = {},
 ) {
   const t = task ? makeTask(task) : null;
   m.useTask.mockImplementation((_p, id) =>
@@ -71,11 +125,10 @@ function setup(
       ? { data: t, loading: !t && !opts.missing, missing: !!opts.missing, error: null }
       : { data: null, loading: false, missing: false, error: null },
   );
-  m.useProject.mockReturnValue({
-    data: opts.project ?? makeProject(),
+  m.useProjectAccess.mockReturnValue({
+    project: opts.project ?? makeProject(),
+    role: opts.role === undefined ? 'owner' : opts.role,
     loading: false,
-    missing: false,
-    error: null,
   });
   m.useSubtasks.mockReturnValue({ data: opts.subtasks ?? [], loading: false, error: null });
   return t;
@@ -128,6 +181,8 @@ describe('TaskDetailScreen (T3)', () => {
       expect.objectContaining({ id: 'home' }),
       task,
       'doing',
+      [],
+      false,
     );
     expect(useLocalChanges.getState().byTask[taskKey('home', 't1')]?.[0]).toMatchObject({
       type: 'status_moved',
@@ -324,5 +379,159 @@ describe('TaskDetailScreen (T3)', () => {
     await render(<Screen />);
     expect(screen.getByLabelText(/^You changed priority from Low to High, /)).toBeOnTheScreen();
     m.useTaskHistory.mockReturnValue({ data: [], loading: false, error: null });
+  });
+});
+
+describe('TaskDetailScreen M2a (12.4)', () => {
+  const comment = (patch: Record<string, unknown>) => ({
+    id: 'c1',
+    authorId: 'amit',
+    body: 'Can you check @{me}?',
+    parentCommentId: null,
+    mentionIds: ['me'],
+    reactions: { amit: ['thumbs_up'] },
+    createdAt: ts(Date.now() - 60_000),
+    createdAtMs: Date.now() - 60_000,
+    editedAt: null,
+    deletedAt: null,
+    edited: false,
+    deleted: false,
+    updatedAt: ts(0),
+    lastModifiedBy: 'amit',
+    pending: false,
+    fromCache: false,
+    ...patch,
+  });
+
+  afterEach(() => {
+    m.useComments.mockReturnValue({ data: [], loading: false, error: null });
+  });
+
+  it('shows the Assignees row, the Everyone completes line and my Mark done', async () => {
+    setup({
+      assigneeIds: ['me', 'amit'],
+      completion: { mode: 'all', doneBy: { amit: ts(1) } },
+    });
+    await render(<Screen />);
+    expect(screen.getByLabelText('Assignees: You and Amit')).toBeOnTheScreen();
+    expect(screen.getByTestId(TestIds.taskCollab.completionMode)).toHaveTextContent(
+      'Everyone completes · 1 of 2 done',
+    );
+    expect(screen.getByTestId(TestIds.taskCollab.progressRing)).toBeOnTheScreen();
+    expect(screen.getByLabelText('Amit, Done')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId(TestIds.taskCollab.partMarkDone));
+    expect(m.markPartDone).toHaveBeenCalled();
+  });
+
+  it('asks "Complete for everyone?" before a non-assignee completes', async () => {
+    setup({ assigneeIds: ['amit', 'raj'], completion: { mode: 'all', doneBy: {} } });
+    await render(<Screen />);
+    await fireEvent.press(screen.getByTestId(TestIds.task.circle));
+    expect(screen.getByText('Complete for everyone?')).toBeOnTheScreen();
+    expect(screen.getByText("2 people haven't marked their part done.")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId(TestIds.taskCollab.completeEveryoneConfirm));
+    expect(m.setStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'home' }),
+      expect.objectContaining({ id: 't1' }),
+      'done',
+      [],
+      false,
+    );
+  });
+
+  it('shows the Blocked badge and the T13 alert; Cancel writes nothing', async () => {
+    setup({ openBlockerCount: 1, openBlockerIds: ['x9'] });
+    await render(<Screen />);
+    expect(screen.getByTestId(TestIds.taskCollab.blockedBadge)).toBeOnTheScreen();
+    expect(screen.getByLabelText('Blocked by 1 open task')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId(TestIds.task.circle));
+    expect(screen.getByText('Complete while blocked?')).toBeOnTheScreen();
+    expect(screen.getByText("Buy router is blocked by a task you can't see.")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId(TestIds.completeBlocked.cancel));
+    expect(m.toggleComplete).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId(TestIds.task.circle));
+    await fireEvent.press(screen.getByTestId(TestIds.completeBlocked.confirm));
+    expect(m.toggleComplete).toHaveBeenCalled();
+  });
+
+  it('task-only view: note, plain breadcrumb, read-only fields, hidden subtasks, Unassign me', async () => {
+    setup(
+      {
+        assigneeIds: ['me'],
+        responsibleIds: ['me'],
+        creatorId: 'amit',
+        subtaskCount: 3,
+        subtaskDoneCount: 1,
+        checklist: [{ id: 'i1', text: 'Milk', done: false }],
+      },
+      { role: null, project: makeProject({ ownerId: 'amit', memberIds: ['amit'] }) },
+    );
+    await render(<Screen />);
+    expect(screen.getByTestId(TestIds.taskCollab.accessNote)).toHaveTextContent(
+      "You can see this task because it's assigned to you.",
+    );
+    expect(screen.queryByTestId(TestIds.task.breadcrumbProject)).toBeNull();
+    expect(screen.getByTestId(TestIds.task.dueRow)).toBeDisabled();
+    expect(screen.getByTestId(TestIds.task.subtasksHeader)).toHaveTextContent('Subtasks · 1 of 3');
+    expect(screen.getByTestId(TestIds.taskCollab.hiddenSubtasks)).toHaveTextContent(
+      "3 subtasks you can't see",
+    );
+    // Tick only, no delete.
+    expect(screen.getByTestId(TestIds.task.checklistCheckbox('i1'))).not.toBeDisabled();
+    expect(screen.queryByTestId(TestIds.task.checklistDelete('i1'))).toBeNull();
+    await fireEvent.press(screen.getByTestId(TestIds.task.more));
+    expect(screen.queryByTestId(TestIds.task.menuDelete)).toBeNull();
+    await fireEvent.press(screen.getByTestId(TestIds.taskCollab.menuUnassignMe));
+    expect(screen.getByText("You'll stop seeing this task.")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId(TestIds.taskCollab.unassignConfirm));
+    expect(m.unassignMe).toHaveBeenCalled();
+    expect(mockBack).toHaveBeenCalled();
+  });
+
+  it('an unassigned Viewer reads comments with no composer, no Reply', async () => {
+    setup(
+      {},
+      { role: 'viewer', project: makeProject({ ownerId: 'amit', memberIds: ['amit', 'me'] }) },
+    );
+    m.useComments.mockReturnValue({ data: [comment({})] as never, loading: false, error: null });
+    await render(<Screen />);
+    expect(screen.getByTestId(TestIds.composer.viewerNote)).toHaveTextContent(
+      'You can view this task.',
+    );
+    expect(screen.getByTestId(TestIds.comments.row('c1'))).toBeOnTheScreen();
+    expect(screen.queryByTestId(TestIds.comments.reply('c1'))).toBeNull();
+    expect(screen.getByLabelText('Thumbs up, 1 person')).toBeOnTheScreen();
+  });
+
+  it('lists comments with names for mentions and sends a new one', async () => {
+    setup({ assigneeIds: ['amit'] });
+    m.useComments.mockReturnValue({ data: [comment({})] as never, loading: false, error: null });
+    await render(<Screen />);
+    expect(screen.getByText('@Karan')).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByTestId(TestIds.composer.field), 'On it');
+    await fireEvent.press(screen.getByTestId(TestIds.composer.send));
+    expect(m.addComment).toHaveBeenCalledWith(expect.objectContaining({ id: 't1' }), 'On it', null);
+  });
+
+  it('switches between Comments and History', async () => {
+    setup({});
+    await render(<Screen />);
+    // Solo task: History first.
+    expect(screen.getByTestId(TestIds.history.section)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId(TestIds.taskCollab.activityComments));
+    expect(screen.getByTestId(TestIds.comments.empty)).toHaveTextContent('No comments yet.');
+  });
+
+  it('shows access lost when the task listener is refused', async () => {
+    const t = makeTask({});
+    m.useTask.mockReturnValue({
+      data: t,
+      loading: false,
+      missing: false,
+      error: 'firestore/permission-denied',
+    });
+    m.useProjectAccess.mockReturnValue({ project: makeProject(), role: null, loading: false });
+    await render(<Screen />);
+    expect(screen.getByText("This task isn't available")).toBeOnTheScreen();
   });
 });

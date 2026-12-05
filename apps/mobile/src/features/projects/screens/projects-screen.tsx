@@ -1,5 +1,14 @@
 import { useRouter } from 'expo-router';
-import { Archive, ChevronRight, Folder, Pin, PinOff, Settings } from 'lucide-react-native';
+import {
+  Archive,
+  ChevronRight,
+  Folder,
+  LogOut,
+  Pin,
+  PinOff,
+  Settings,
+  UsersRound,
+} from 'lucide-react-native';
 import * as React from 'react';
 import { Platform, Pressable, SectionList, View } from 'react-native';
 
@@ -14,6 +23,7 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import {
   archiveProject,
+  leaveProject,
   millis,
   pinProject,
   sortProjectsForList,
@@ -29,6 +39,8 @@ import {
   projectHref,
   projectSubHref,
 } from '@/features/board/navigation';
+import { Facepile, membersHref } from '@/features/members';
+import { MS } from '@/features/members/strings';
 import { fmt, S } from '@/i18n';
 import { relativeTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
@@ -69,6 +81,7 @@ export function ProjectsScreen() {
   const [now] = React.useState(() => Date.now());
   const [menuFor, setMenuFor] = React.useState<ProjectDoc | null>(null);
   const [archiveFor, setArchiveFor] = React.useState<ProjectDoc | null>(null);
+  const [leaveFor, setLeaveFor] = React.useState<ProjectDoc | null>(null);
 
   const open = React.useMemo(() => sortProjectsForList(all.data), [all.data]);
   const archivedCount = all.data.filter((p) => p.archived).length;
@@ -118,6 +131,30 @@ export function ProjectsScreen() {
           testID: TestIds.projectsList.menuSettings,
           onPress: () => router.push(projectSubHref(menuFor.id, 'settings')),
         },
+        // M2a (12.15): Members on shared projects, Leave for non-owners.
+        ...(!menuFor.personal
+          ? [
+              {
+                key: 'members',
+                label: MS.menu.members,
+                icon: UsersRound,
+                testID: TestIds.memberEntry.projectsMenuMembers,
+                onPress: () => router.push(membersHref(menuFor.id)),
+              },
+            ]
+          : []),
+        ...(!menuFor.personal && menuFor.ownerId !== pid
+          ? [
+              {
+                key: 'leave',
+                label: MS.menu.leave,
+                icon: LogOut,
+                destructive: true,
+                testID: TestIds.memberEntry.projectsMenuLeave,
+                onPress: () => setLeaveFor(menuFor),
+              },
+            ]
+          : []),
         ...(menuFor.ownerId === pid
           ? [
               {
@@ -267,6 +304,16 @@ export function ProjectsScreen() {
         confirmLabel={PS.settings.archiveConfirm}
         onConfirm={() => archiveFor && archiveProject(archiveFor.id)}
       />
+      <ConfirmDialog
+        open={leaveFor !== null}
+        onClose={() => setLeaveFor(null)}
+        title={fmt(MS.leave.title, { project: leaveFor?.name ?? '' })}
+        description={MS.leave.body}
+        confirmLabel={MS.leave.confirm}
+        destructive
+        confirmTestID={TestIds.members.leaveConfirm}
+        onConfirm={() => leaveFor && leaveProject(leaveFor.id)}
+      />
     </View>
   );
 }
@@ -320,6 +367,12 @@ const ProjectRow = React.memo(function ProjectRow({
         <Text className="font-semibold">{project.name}</Text>
         <Text variant="muted">{subtitle}</Text>
       </View>
+      {!project.personal && project.memberIds.length >= 2 ? (
+        <Facepile
+          personIds={project.memberIds}
+          testID={TestIds.memberEntry.projectsFacepile(project.id)}
+        />
+      ) : null}
       {pinned ? <Icon as={Pin} size={16} className="text-muted-foreground" /> : null}
       {Platform.OS === 'ios' ? (
         <Icon as={ChevronRight} size={18} className="text-muted-foreground" />

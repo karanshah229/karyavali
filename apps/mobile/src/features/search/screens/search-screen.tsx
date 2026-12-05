@@ -17,12 +17,13 @@ import { TabSubtitle } from '@/components/navigation/tab-subtitle';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
-import { usePinLookup, useSearchCorpus } from '@/data';
+import { usePinLookup, useVisibleCorpus } from '@/data';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
+import { useTaskCompletion } from '@/features/tasks/components/completion-gate';
 import { TaskRow } from '@/features/tasks/components/task-row';
-import * as actions from '@/features/tasks/data/task-actions';
 import { columnOf } from '@/features/tasks/domain/task-view';
 import { useNow } from '@/features/tasks/hooks/use-now';
+import { usePeopleDirectory } from '@/features/tasks/hooks/use-people-directory';
 import { taskHref } from '@/features/tasks/navigation';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
@@ -65,7 +66,13 @@ function useDebounced<T>(value: T, ms: number): T {
 export function SearchScreen() {
   const router = useRouter();
   const { colors } = useColorScheme();
-  const corpus = useSearchCorpus();
+  const corpus = useVisibleCorpus();
+  const completion = useTaskCompletion();
+  const assigneeIds = React.useMemo(
+    () => [...new Set(corpus.tasks.flatMap((t) => t.assigneeIds))],
+    [corpus.tasks],
+  );
+  const directory = usePeopleDirectory(assigneeIds);
   const { tasks: pinned } = usePinLookup();
   const recent = useRecentSearches((s) => s.recent);
   const [query, setQuery] = React.useState('');
@@ -74,8 +81,14 @@ export function SearchScreen() {
   const debounced = useDebounced(query, DEBOUNCE_MS);
 
   const index = React.useMemo(
-    () => buildSearchIndex(corpus.projects, corpus.tasks),
-    [corpus.projects, corpus.tasks],
+    () =>
+      buildSearchIndex(
+        corpus.projects,
+        corpus.tasks,
+        (id) => directory.person(id).name,
+        corpus.taskOnlyProjectIds,
+      ),
+    [corpus.projects, corpus.tasks, directory, corpus.taskOnlyProjectIds],
   );
   const results = React.useMemo(
     () => searchIndex(index, debounced, scope),
@@ -146,9 +159,12 @@ export function SearchScreen() {
   const toggle = React.useCallback(
     (task: TaskDoc) => {
       const project = projectsById.get(task.projectId);
-      if (project) actions.toggleTaskComplete(project, task);
+      if (project)
+        completion.toggle(project, task, {
+          onlyOwnCompletion: corpus.taskOnlyProjectIds.has(project.id),
+        });
     },
-    [projectsById],
+    [projectsById, completion, corpus.taskOnlyProjectIds],
   );
 
   const renderTitle = React.useCallback(
@@ -247,6 +263,13 @@ export function SearchScreen() {
               nowMs={nowMs}
               onOpen={openTask}
               onToggle={toggle}
+              assignees={item.task.assigneeIds.map((id) => directory.person(id))}
+              projectTaskOnly={corpus.taskOnlyProjectIds.has(item.task.projectId)}
+              projectChipTestID={
+                corpus.taskOnlyProjectIds.has(item.task.projectId)
+                  ? TestIds.collabMeta.searchTaskOnlyChip(item.task.id)
+                  : undefined
+              }
             />
           </View>
         );
@@ -351,6 +374,7 @@ export function SearchScreen() {
           contentContainerStyle={{ paddingBottom: 32 }}
         />
       )}
+      {completion.element}
     </View>
   );
 }

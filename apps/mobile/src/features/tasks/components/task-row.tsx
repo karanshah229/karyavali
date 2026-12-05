@@ -1,8 +1,8 @@
-import { CalendarX, Pin } from 'lucide-react-native';
+import { CalendarX, Pin, UserRound } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 
-import type { Tag } from '@karyavali/shared';
+import { isBlocked, type Tag } from '@karyavali/shared';
 
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -11,11 +11,16 @@ import type { TaskDoc } from '@/data/types';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 
+import { BlockedBadge, Facepile, ProgressRing } from './collab-bits';
 import { PRIORITY_META, STATUS_META } from './meta';
 import { TagPill } from './tag-pill';
 import { CompletionCircle, PendingChip } from './task-bits';
+import { CS } from '../collab-strings';
+import { spokenList } from '../domain/collab-text';
 import { dueState, formatDate, formatDateSpoken } from '../domain/dates';
 import { taskStrings as T } from '../strings';
+
+import type { PersonView } from '../hooks/use-people-directory';
 
 export type TaskRowProps = {
   task: TaskDoc;
@@ -35,6 +40,11 @@ export type TaskRowProps = {
   onToggle(task: TaskDoc): void;
   testID?: string;
   circleTestID?: string;
+  /** M2: assignees (facepile, "Assigned to …" in the label). */
+  assignees?: readonly PersonView[];
+  /** M2 Search: task-only project chip with a person icon. */
+  projectTaskOnly?: boolean;
+  projectChipTestID?: string;
 };
 
 /**
@@ -56,7 +66,17 @@ export const TaskRow = React.memo(function TaskRow({
   onToggle,
   testID,
   circleTestID,
+  assignees = [],
+  projectTaskOnly,
+  projectChipTestID,
 }: TaskRowProps) {
+  const blocked = isBlocked(task);
+  const ids = [...new Set(task.assigneeIds ?? [])];
+  const doneBy = task.completion?.doneBy ?? {};
+  const progress =
+    task.completion?.mode === 'all' && ids.length >= 2
+      ? { done: ids.filter((id) => id in doneBy).length, total: ids.length }
+      : null;
   const done = checked ?? task.statusCategory === 'done';
   const due = millis(task.dueAt ?? null);
   const hasTime = task.dueHasTime === true;
@@ -74,9 +94,14 @@ export const TaskRow = React.memo(function TaskRow({
       ? `${fmt(T.date.dueLabel, { value: formatDateSpoken(due, nowMs, hasTime) })}${state === 'overdue' ? `, ${T.detail.overdue.toLowerCase()}` : ''}`
       : null,
     task.priority ? fmt(T.row.priority, { p: PRIORITY_META[task.priority].label }) : null,
+    blocked ? CS.blocked.badge : null,
     checklist.length ? fmt(T.row.checklist, { n: checklistDone, m: checklist.length }) : null,
     tags.length ? fmt(T.row.tags, { list: tags.map((t) => t.name).join(', ') }) : null,
     projectName ?? null,
+    assignees.length
+      ? fmt(CS.assignees.assignedTo, { names: spokenList(assignees.map((a) => a.label)) })
+      : null,
+    progress ? fmt(CS.assignees.progressLabel, { n: progress.done, m: progress.total }) : null,
     pinned ? T.row.pinned : null,
   ]
     .filter(Boolean)
@@ -161,10 +186,35 @@ export const TaskRow = React.memo(function TaskRow({
           {moreTags > 0 ? (
             <Text variant="footnote" className="text-muted-foreground">{`+${moreTags}`}</Text>
           ) : null}
+          {blocked ? <BlockedBadge compact /> : null}
+          {progress ? (
+            <View className="flex-row items-center gap-1">
+              <ProgressRing
+                arcs={Array.from({ length: progress.total }, (_, i) => ({
+                  done: i < progress.done,
+                }))}
+                done={false}
+                size={14}
+              />
+              <Text variant="footnote" className="text-muted-foreground">
+                {`${progress.done}/${progress.total}`}
+              </Text>
+            </View>
+          ) : null}
           {projectName ? (
-            <Text variant="footnote" className="text-muted-foreground">
-              {projectName}
-            </Text>
+            <View testID={projectChipTestID} className="flex-row items-center gap-1">
+              {projectTaskOnly ? (
+                <Icon as={UserRound} size={12} scaleWithText className="text-muted-foreground" />
+              ) : null}
+              <Text variant="footnote" className="text-muted-foreground">
+                {projectName}
+              </Text>
+            </View>
+          ) : null}
+          {assignees.length ? (
+            <View className="ml-auto">
+              <Facepile people={assignees} />
+            </View>
           ) : null}
         </View>
       </Pressable>

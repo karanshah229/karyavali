@@ -11,6 +11,8 @@ import { View } from 'react-native';
 
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
+import { TestIds } from '@/constants/test-ids';
+import { BlockedBadge, Facepile, ProgressRing } from '@/features/tasks/components/collab-bits';
 import { cn } from '@/lib/utils';
 
 import { BS } from '../strings';
@@ -92,6 +94,36 @@ export function TaskMeta({ info }: { info: CardInfo }) {
         <Text variant="footnote" className="text-muted-foreground">
           +{info.moreTags}
         </Text>
+      ) : null}
+      {info.blocked ? (
+        <BlockedBadge compact testID={TestIds.collabMeta.blockedBadge(info.id)} />
+      ) : null}
+      {info.progress ? (
+        <View className="flex-row items-center gap-1">
+          <ProgressRing
+            arcs={Array.from({ length: info.progress.total }, (_, i) => ({
+              done: i < info.progress!.done,
+            }))}
+            done={false}
+            size={14}
+          />
+          <Text variant="footnote" className="text-muted-foreground">
+            {info.progress.done}/{info.progress.total}
+          </Text>
+        </View>
+      ) : null}
+      {info.assignees.length > 0 ? (
+        <View className="ml-auto">
+          <Facepile
+            testID={TestIds.collabMeta.facepile(info.id)}
+            people={info.assignees.map((a) => ({
+              ...a,
+              label: a.name,
+              isYou: false,
+              phoneE164: null,
+            }))}
+          />
+        </View>
       ) : null}
       {info.failed ? (
         <View className="flex-row items-center gap-1">

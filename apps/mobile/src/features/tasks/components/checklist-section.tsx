@@ -17,6 +17,8 @@ import { taskStrings as T } from '../strings';
 type Props = {
   items: ChecklistItem[];
   readOnly?: boolean;
+  /** M2 task-only assignees: tick and untick only, even when `readOnly` (12.4.9). */
+  canTick?: boolean;
   /** Changes to open the add field (from "Add details"). */
   addRequest?: number;
   onAdd(text: string): void;
@@ -32,6 +34,7 @@ type Props = {
 export function ChecklistSection({
   items,
   readOnly,
+  canTick,
   addRequest,
   onAdd,
   onToggle,
@@ -79,11 +82,11 @@ export function ChecklistSection({
           >
             <Pressable
               testID={TestIds.task.checklistCheckbox(item.id)}
-              disabled={readOnly}
+              disabled={readOnly && !canTick}
               onPress={() => onToggle(item.id)}
               className="h-12 w-12 items-center justify-center"
               accessibilityRole="checkbox"
-              accessibilityState={{ checked: item.done, disabled: !!readOnly }}
+              accessibilityState={{ checked: item.done, disabled: !!readOnly && !canTick }}
               accessibilityLabel={item.text}
             >
               <Icon

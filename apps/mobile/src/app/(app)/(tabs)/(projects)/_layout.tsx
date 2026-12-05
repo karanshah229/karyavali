@@ -31,6 +31,19 @@ export default function ProjectsLayout() {
         name="project/[projectId]/deleted"
         options={{ headerLargeTitleEnabled: false }}
       />
+      {/* M2a: J12 Members, J13 Member history, Transfer ownership. */}
+      <Stack.Screen
+        name="project/[projectId]/members/index"
+        options={{ headerLargeTitleEnabled: false }}
+      />
+      <Stack.Screen
+        name="project/[projectId]/members/history"
+        options={{ headerLargeTitleEnabled: false }}
+      />
+      <Stack.Screen
+        name="project/[projectId]/members/transfer"
+        options={{ headerLargeTitleEnabled: false }}
+      />
       <Stack.Screen name="archived-projects" options={{ headerLargeTitleEnabled: false }} />
       <Stack.Screen
         name="new-project"

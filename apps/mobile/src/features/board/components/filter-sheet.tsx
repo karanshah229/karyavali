@@ -27,6 +27,8 @@ type FilterSheetProps = {
   count: number;
   showGroup: boolean;
   tags: Record<string, Tag>;
+  /** M2 People filter: people to offer (members and assignees), with names. */
+  people?: readonly { personId: string; name: string }[];
 };
 
 function toggle<T>(list: readonly T[], value: T): T[] {
@@ -46,6 +48,7 @@ export function FilterSheet({
   count,
   showGroup,
   tags,
+  people = [],
 }: FilterSheetProps) {
   const ref = React.useRef<SheetRef>(null);
   const insets = useSafeAreaInsets();
@@ -160,6 +163,24 @@ export function FilterSheet({
             ))}
           </View>
         </Section>
+
+        {people.length > 1 ? (
+          <Section title={BS.filters.assignee}>
+            <View className="flex-row flex-wrap gap-2">
+              {people.map((p) => (
+                <Chip
+                  key={p.personId}
+                  testID={TestIds.filters.assignee(p.personId)}
+                  label={p.name}
+                  selected={(filters.assigneeIds ?? []).includes(p.personId)}
+                  onPress={() =>
+                    set({ assigneeIds: toggle(filters.assigneeIds ?? [], p.personId) })
+                  }
+                />
+              ))}
+            </View>
+          </Section>
+        ) : null}
 
         {Object.keys(tags).length > 0 ? (
           <Section title={BS.filters.tags}>

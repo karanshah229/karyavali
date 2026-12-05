@@ -327,6 +327,103 @@ export const TestIds = {
   },
 
   // ---------------------------------------------------------------------------------------------
+  // M2a · mobile-task section (T3 shared work, comments, relations, T12, T13). ux-spec 12.4–12.8.
+  // ---------------------------------------------------------------------------------------------
+
+  /** T3 additions in M2a (12.4.11). Existing `task.circle` is both the circle and the ring. */
+  taskCollab: {
+    accessNote: 'task.access-note',
+    assigneesRow: 'task.assignees-row',
+    assignee: (personId: string) => `task.assignee-${slug(personId)}`,
+    completionMode: 'task.completion-mode',
+    completionModeAny: 'task.completion-mode-any',
+    completionModeAll: 'task.completion-mode-all',
+    partRow: (personId: string) => `task.part-row-${slug(personId)}`,
+    partMarkDone: 'task.part-mark-done',
+    partMarkNotDone: 'task.part-mark-not-done',
+    partsShowAll: 'task.parts-show-all',
+    completeEveryoneConfirm: 'task.complete-everyone-confirm',
+    completeEveryoneCancel: 'task.complete-everyone-cancel',
+    progressRing: 'task.progress-ring',
+    blockedBadge: 'task.blocked-badge',
+    relationsHeader: 'task.relations-header',
+    relation: (relationId: string) => `task.relation-${slug(relationId)}`,
+    relationRemove: (relationId: string) => `task.relation-remove-${slug(relationId)}`,
+    relationHidden: (relationId: string) => `task.relation-hidden-${slug(relationId)}`,
+    addRelation: 'task.add-relation',
+    relationMenu: 'task.relation-menu',
+    hiddenSubtasks: 'task.hidden-subtasks',
+    menuUnassignMe: 'task.menu-unassign-me',
+    unassignConfirm: 'task.unassign-confirm',
+    unassignCancel: 'task.unassign-cancel',
+    activityComments: 'task.activity-comments',
+    activityHistory: 'task.activity-history',
+    copyComment: 'task.copy-comment',
+    assigneePicker: 'task.assignee-picker',
+  },
+  /** T3 comment composer (12.4.7). Attachments arrive in M2b. */
+  composer: {
+    field: 'composer.field',
+    send: 'composer.send',
+    contextBar: 'composer.context-bar',
+    contextCancel: 'composer.context-cancel',
+    counter: 'composer.counter',
+    error: 'composer.error',
+    mentionList: 'composer.mention-list',
+    mention: (personId: string) => `composer.mention-${slug(personId)}`,
+    mentionWarning: 'composer.mention-warning',
+    mentionAddSend: 'composer.mention-add-send',
+    mentionSendAnyway: 'composer.mention-send-anyway',
+    mentionEdit: 'composer.mention-edit',
+    viewerNote: 'composer.viewer-note',
+  },
+  /** T3 Comments (12.4.8). Emoji keys: thumbs-up, heart, laugh, party, surprised, thanks. */
+  comments: {
+    list: 'comments.list',
+    empty: 'comments.empty',
+    skeleton: 'comments.skeleton',
+    showEarlier: 'comments.show-earlier',
+    row: (commentId: string) => `comments.row-${slug(commentId)}`,
+    reply: (commentId: string) => `comments.reply-${slug(commentId)}`,
+    showReplies: (commentId: string) => `comments.show-replies-${slug(commentId)}`,
+    reaction: (commentId: string, key: string) =>
+      `comments.reaction-${slug(commentId)}-${slug(key)}`,
+    menu: 'comments.menu',
+    menuReply: 'comments.menu-reply',
+    menuCopy: 'comments.menu-copy',
+    menuEdit: 'comments.menu-edit',
+    menuDelete: 'comments.menu-delete',
+    react: (key: string) => `comments.react-${slug(key)}`,
+    deleteConfirm: 'comments.delete-confirm',
+    deleteCancel: 'comments.delete-cancel',
+    deletedPlaceholder: (commentId: string) => `comments.deleted-placeholder-${slug(commentId)}`,
+    reactionsSheet: 'comments.reactions-sheet',
+    sending: (commentId: string) => `comments.sending-${slug(commentId)}`,
+  },
+  /** T12 Add relation (12.7) */
+  addRelation: {
+    sheet: 'add-relation.sheet',
+    cancel: 'add-relation.cancel',
+    type: (key: string) => `add-relation.type-${slug(key)}`,
+    search: 'add-relation.search',
+    section: (key: string) => `add-relation.section-${slug(key)}`,
+    row: (taskId: string) => `add-relation.row-${slug(taskId)}`,
+    empty: 'add-relation.empty',
+  },
+  /** T13 Complete while blocked (12.8) */
+  completeBlocked: {
+    dialog: 'complete-blocked.dialog',
+    confirm: 'complete-blocked.confirm',
+    cancel: 'complete-blocked.cancel',
+  },
+  /** Cards, rows, My Tasks and Search in M2a (12.15). */
+  collabMeta: {
+    blockedBadge: (taskId: string) => `task-meta.blocked-${slug(taskId)}`,
+    facepile: (taskId: string) => `task-meta.facepile-${slug(taskId)}`,
+    searchTaskOnlyChip: (taskId: string) => `search.task-only-chip-${slug(taskId)}`,
+  },
+
+  // ---------------------------------------------------------------------------------------------
   // M1 board (mobile-board): projects, project screen, Board/List views, settings, quick add.
   // ---------------------------------------------------------------------------------------------
 
@@ -439,6 +536,8 @@ export const TestIds = {
     priority: (key: string) => `filters.priority-${slug(key)}`,
     due: (key: string) => `filters.due-${slug(key)}`,
     tag: (tagId: string) => `filters.tag-${slug(tagId)}`,
+    /** M2 People filter chip by personId. */
+    assignee: (personId: string) => `filters.assignee-${slug(personId)}`,
     reset: 'filters.reset',
     show: 'filters.show',
   },
@@ -532,5 +631,95 @@ export const TestIds = {
     add: 'quick-add.add',
     counter: 'quick-add.counter',
     fab: 'quick-add.fab',
+  },
+
+  // ---------------------------------------------------------------------------------------------
+  // M2a · mobile-people section (J12 Members, J13 Member history, T10 People picker, invites,
+  // facepiles, J5 People). Owned by mobile-people.
+  // ---------------------------------------------------------------------------------------------
+
+  /** J12 Members */
+  members: {
+    screen: 'members.screen',
+    add: 'members.add',
+    section: (key: 'members' | 'task-only' | 'history') => `members.section-${key}`,
+    row: (personId: string) => `members.row-${slug(personId)}`,
+    role: (personId: string) => `members.role-${slug(personId)}`,
+    pending: (personId: string) => `members.pending-${slug(personId)}`,
+    error: (personId: string) => `members.error-${slug(personId)}`,
+    retry: (personId: string) => `members.retry-${slug(personId)}`,
+    menu: 'members.menu',
+    menuRole: (role: 'member' | 'viewer') => `members.menu-role-${role}`,
+    menuRemove: 'members.menu-remove',
+    menuSendInvite: 'members.menu-send-invite',
+    menuAddMember: 'members.menu-add-member',
+    menuAddViewer: 'members.menu-add-viewer',
+    menuShowTasks: 'members.menu-show-tasks',
+    menuLeave: 'members.menu-leave',
+    removeConfirm: 'members.remove-confirm',
+    removeUnassign: 'members.remove-unassign',
+    removeCancel: 'members.remove-cancel',
+    leave: 'members.leave',
+    leaveConfirm: 'members.leave-confirm',
+    transfer: 'members.transfer',
+    transferRow: (personId: string) => `members.transfer-row-${slug(personId)}`,
+    transferConfirm: 'members.transfer-confirm',
+    transferOffline: 'members.transfer-offline',
+    historyShowAll: 'members.history-show-all',
+    onlyYouHint: 'members.only-you-hint',
+    skeleton: 'members.skeleton',
+    unavailable: 'members.unavailable',
+  },
+  /** J13 Member history */
+  memberHistory: {
+    screen: 'member-history.screen',
+    entry: (key: string) => `member-history.entry-${slug(key)}`,
+    empty: 'member-history.empty',
+  },
+  /** T10 People picker. `personKey` = personId when known, else the E.164 number. */
+  peoplePicker: {
+    sheet: 'people-picker.sheet',
+    cancel: 'people-picker.cancel',
+    done: 'people-picker.done',
+    search: 'people-picker.search',
+    selected: (personKey: string) => `people-picker.selected-${slug(personKey)}`,
+    section: (key: 'you' | 'project' | 'on-app' | 'not-on-app') => `people-picker.section-${key}`,
+    row: (personKey: string) => `people-picker.row-${slug(personKey)}`,
+    addByNumber: 'people-picker.add-by-number',
+    addNumberRow: 'people-picker.add-number-row',
+    alsoAddToggle: 'people-picker.also-add-toggle',
+    role: (role: 'member' | 'viewer') => `people-picker.role-${role}`,
+    limit: 'people-picker.limit',
+    discardConfirm: 'people-picker.discard-confirm',
+    priming: 'people-picker.priming-card',
+    allowContacts: 'people-picker.allow-contacts',
+    noResults: 'people-picker.no-results',
+    offline: 'people-picker.offline',
+    matchError: 'people-picker.match-error',
+    numberInput: 'people-picker.number-input',
+    nameInput: 'people-picker.name-input',
+    numberAdd: 'people-picker.number-add',
+    numberBack: 'people-picker.number-back',
+  },
+  /** T3 not-on-Karyavali invite banner (placed by mobile-task). */
+  inviteBanner: {
+    banner: 'task.invite-banner',
+    send: 'task.invite-send',
+    notNow: 'task.invite-not-now',
+  },
+  /** P3 "Invite" on Not-on-Karyavali rows. */
+  peopleInvite: (personKey: string) => `people.invite-${slug(personKey)}`,
+  /** Facepiles and Members entry points. */
+  memberEntry: {
+    projectFacepile: 'project.facepile',
+    projectMenuMembers: 'project.menu-members',
+    projectsFacepile: (projectId: string) => `projects.facepile-${slug(projectId)}`,
+    projectsMenuMembers: 'projects.menu-members',
+    projectsMenuLeave: 'projects.menu-leave',
+    settingsMembersRow: 'project-settings.members-row',
+    settingsDefaultCompletion: 'project-settings.default-completion',
+    settingsCompletionOption: (mode: 'any' | 'all') =>
+      `project-settings.default-completion-${mode}`,
+    settingsOwnerOnly: 'project-settings.owner-only',
   },
 } as const;

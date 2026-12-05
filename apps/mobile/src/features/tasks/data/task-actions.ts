@@ -4,7 +4,7 @@
  * change locally so History can show it under "Waiting to sync" until the server's audit entry
  * arrives (ux-spec F8, E6). Recorded shapes mirror the server events (shared history.ts).
  */
-import type { Priority } from '@karyavali/shared';
+import type { CompletionMode, Priority } from '@karyavali/shared';
 
 import * as data from '@/data';
 import type { Pin, ProjectDoc, TaskDoc } from '@/data/types';
@@ -13,6 +13,9 @@ import {
   useLocalChanges,
   type LocalChange,
 } from '@/features/history/stores/local-changes';
+import { useAuthStore } from '@/stores/auth';
+
+import type { CircleIntent } from '../domain/completion-flow';
 
 type Change = Omit<LocalChange, 'id'>;
 
@@ -115,20 +118,130 @@ function recordMove(task: TaskDoc, project: ProjectDoc, columnId: string) {
   });
 }
 
-export function changeStatus(project: ProjectDoc, task: TaskDoc, columnId: string) {
+export function changeStatus(
+  project: ProjectDoc,
+  task: TaskDoc,
+  columnId: string,
+  onlyOwnCompletion = false,
+  targetTasks: readonly Pick<TaskDoc, 'order'>[] = [],
+) {
   if (columnId === task.columnId) return;
   recordMove(task, project, columnId);
-  data.setStatus(project, task, columnId);
+  data.setStatus(project, task, columnId, targetTasks, onlyOwnCompletion);
 }
 
 /** Completion circle: first Done status, or back to the first Not started one (9.2). */
-export function toggleTaskComplete(project: ProjectDoc, task: TaskDoc) {
+export function toggleTaskComplete(
+  project: ProjectDoc,
+  task: TaskDoc,
+  onlyOwnCompletion = false,
+  targetTasks: readonly Pick<TaskDoc, 'order'>[] = [],
+) {
   const target =
     task.statusCategory === 'done'
       ? project.columns.find((c) => c.category === 'open')
       : project.columns.find((c) => c.category === 'done');
   if (target) recordMove(task, project, target.id);
-  data.toggleComplete(project, task);
+  data.toggleComplete(project, task, targetTasks, onlyOwnCompletion);
+}
+
+/**
+ * Writes what a circle tap means (domain/completion-flow `circleIntent`), after any alert:
+ * Anyone completes toggles; Everyone completes marks or unmarks my part; a non-assignee
+ * completes for everyone (move to the first Done status).
+ */
+export function applyCircleIntent(
+  project: ProjectDoc,
+  task: TaskDoc,
+  intent: CircleIntent,
+  onlyOwnCompletion = false,
+  targetTasks: readonly Pick<TaskDoc, 'order'>[] = [],
+) {
+  switch (intent.kind) {
+    case 'reopen':
+    case 'complete':
+      toggleTaskComplete(project, task, onlyOwnCompletion, targetTasks);
+      return;
+    case 'reopen-part':
+    case 'part-undone': {
+      if (task.statusCategory === 'done') {
+        const othersDone = Object.keys(task.completion.doneBy ?? {}).some(
+          (id) => id !== useAuthStore.getState().pid,
+        );
+        const target =
+          (othersDone ? project.columns.find((c) => c.category === 'in_progress') : null) ??
+          project.columns.find((c) => c.category === 'open');
+        if (target) recordMove(task, project, target.id);
+      }
+      data.markPartNotDone(project, task, targetTasks, onlyOwnCompletion);
+      return;
+    }
+    case 'part-done': {
+      if (intent.completes) {
+        const done = project.columns.find((c) => c.category === 'done');
+        if (done) recordMove(task, project, done.id);
+      }
+      data.markPartDone(project, task, targetTasks);
+      return;
+    }
+    case 'complete-for-everyone': {
+      const done = project.columns.find((c) => c.category === 'done');
+      if (done) changeStatus(project, task, done.id, onlyOwnCompletion, targetTasks);
+      return;
+    }
+  }
+}
+
+/** Completion mode menu (12.4.2). */
+export function setCompletionMode(project: ProjectDoc, task: TaskDoc, mode: CompletionMode) {
+  if (mode === task.completion.mode) return;
+  data.setCompletionMode(project, task, mode);
+  record(task, field('completion.mode', task.completion.mode, mode));
+}
+
+/** T10 Done: replace the assignees; History records each change. */
+export function setAssignees(
+  task: TaskDoc,
+  assigneeIds: readonly string[],
+  opts: data.AssignOptions = {},
+) {
+  const before = task.assigneeIds ?? [];
+  const same =
+    before.length === assigneeIds.length && before.every((id) => assigneeIds.includes(id));
+  if (same && !(opts.addToProject ?? []).length) return;
+  data.setAssignees(task, assigneeIds, opts);
+  for (const id of assigneeIds)
+    if (!before.includes(id))
+      record(task, {
+        type: 'assignee_added',
+        field: 'assigneeIds',
+        old: null,
+        new: id,
+        meta: null,
+      });
+  for (const id of before)
+    if (!assigneeIds.includes(id))
+      record(task, {
+        type: 'assignee_removed',
+        field: 'assigneeIds',
+        old: id,
+        new: null,
+        meta: null,
+      });
+}
+
+/** "Unassign me" (12.4.9). */
+export function unassignMe(task: TaskDoc) {
+  const pid = useAuthStore.getState().pid;
+  if (!pid || !task.assigneeIds.includes(pid)) return;
+  data.unassignMe(task);
+  record(task, {
+    type: 'assignee_removed',
+    field: 'assigneeIds',
+    old: pid,
+    new: null,
+    meta: { self: true },
+  });
 }
 
 export function createSubtask(
