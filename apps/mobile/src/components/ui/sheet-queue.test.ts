@@ -1,6 +1,8 @@
 import {
   beginSheetClose,
+  CLOSE_ANIMATION_MS,
   CLOSE_FALLBACK_MS,
+  endSheetCloseAfterCommit,
   isSheetClosing,
   resetSheetQueue,
   runAfterSheetsClose,
@@ -70,5 +72,28 @@ describe('runAfterSheetsClose', () => {
     b();
     jest.advanceTimersByTime(SETTLE_MS);
     expect(order).toEqual(['first', 'second']);
+  });
+
+  it('Android: counts the slide-out from when the hidden sheet is committed, not from the tap', () => {
+    const end = beginSheetClose();
+    const fn = jest.fn();
+    runAfterSheetsClose(fn); // archive project / delete comment queued from the menu
+    // The screen behind re-renders slowly: the hidden state commits 600 ms after the tap.
+    jest.advanceTimersByTime(600);
+    expect(fn).not.toHaveBeenCalled();
+    endSheetCloseAfterCommit(end);
+    jest.advanceTimersByTime(CLOSE_ANIMATION_MS - 1);
+    expect(fn).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1 + SETTLE_MS);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends at once when the closing sheet re-opens or unmounts', () => {
+    const cancel = endSheetCloseAfterCommit(beginSheetClose());
+    const fn = jest.fn();
+    runAfterSheetsClose(fn);
+    cancel();
+    jest.advanceTimersByTime(SETTLE_MS);
+    expect(fn).toHaveBeenCalledTimes(1);
   });
 });

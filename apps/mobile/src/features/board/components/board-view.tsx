@@ -474,7 +474,11 @@ export function BoardView({
         dragTarget={dragCol}
         dimmedIds={drag?.allowed ?? null}
       />
-      <View className="flex-1" onLayout={(e) => setBoardH(e.nativeEvent.layout.height)}>
+      <View
+        testID={swimlanes ? TestIds.swimlanes.view : undefined}
+        className="flex-1"
+        onLayout={(e) => setBoardH(e.nativeEvent.layout.height)}
+      >
         <Animated.ScrollView
           ref={hRef}
           horizontal
@@ -1064,7 +1068,7 @@ function LaneHeader({
         else if (name === 'expandAll') swimlanes.onExpandAll();
         else swimlanes.onToggle(lane.key);
       }}
-      className="min-h-11 flex-row items-center gap-2 rounded-md px-1 active:bg-accent"
+      className="min-h-12 flex-row items-center gap-2 rounded-md px-1 active:bg-accent"
     >
       {lane.kind === 'person' ? (
         <PersonAvatar name={lane.title} size="sm" />

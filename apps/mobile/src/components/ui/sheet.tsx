@@ -15,7 +15,7 @@ import {
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { overlay } from '@/theme/tokens';
 
-import { beginSheetClose } from './sheet-queue';
+import { beginSheetClose, endSheetCloseAfterCommit } from './sheet-queue';
 
 /**
  * Bottom sheet for quick add, pickers, menus and short forms (ux-spec §7), built on React Native's
@@ -48,6 +48,11 @@ type SheetProps = {
   snapPoints?: (string | number)[];
   /** Fraction of the window height (default 0.92). */
   maxHeight?: number;
+  /**
+   * Take the whole snap height (`maxHeight` becomes the height) instead of sizing to the content,
+   * so a `flex-1` child fills it (J19 New field). Content-sized sheets leave it off.
+   */
+  fill?: boolean;
   testID?: string;
   /**
    * Name of a portal host laid over the whole sheet window, so an alert opened from inside the
@@ -95,6 +100,7 @@ function Sheet({
   accessibilityLabel,
   snapPoints,
   maxHeight = 0.92,
+  fill = false,
   testID,
   portalHost,
 }: SheetProps) {
@@ -118,6 +124,14 @@ function Sheet({
     onDismissRef.current?.();
   }, []);
 
+  // Android has no onDismiss: the slide-out starts once the hidden state is committed, so the
+  // close ends a fixed time after that (not after the tap; see sheet-queue.ts).
+  React.useEffect(() => {
+    const end = endClose.current;
+    if (visible || !end) return;
+    return endSheetCloseAfterCommit(end);
+  }, [visible]);
+
   React.useImperativeHandle(
     ref,
     () => ({
@@ -137,6 +151,7 @@ function Sheet({
   const [baseHeight, setBaseHeight] = React.useState(0);
   const absorbed = keyboard > 0 && baseHeight > 0 ? Math.max(0, baseHeight - rootHeight) : 0;
   const lift = Math.max(0, keyboard - absorbed);
+  const sheetHeight = windowHeight * fraction - lift;
 
   return (
     <Modal
@@ -171,7 +186,7 @@ function Sheet({
           accessibilityLabel={accessibilityLabel}
           style={{
             backgroundColor: colors.card,
-            maxHeight: windowHeight * fraction - lift,
+            ...(fill ? { height: sheetHeight } : { maxHeight: sheetHeight }),
             marginBottom: lift,
             borderTopLeftRadius: 16,
             borderTopRightRadius: 16,

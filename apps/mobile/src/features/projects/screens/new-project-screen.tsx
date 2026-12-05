@@ -1,7 +1,7 @@
 import { Stack, useNavigation, useRouter } from 'expo-router';
 import { ChevronLeft, ChevronRight, LayoutTemplate, X } from 'lucide-react-native';
 import * as React from 'react';
-import { AccessibilityInfo, BackHandler, Platform, Pressable, View } from 'react-native';
+import { AccessibilityInfo, BackHandler, Keyboard, Platform, Pressable, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import {
@@ -109,6 +109,12 @@ export function NewProjectScreen() {
     return () => sub.remove();
   }, [page]);
 
+  // J22 is a page of this screen: close the keyboard from the name field first (J2 → J22).
+  const openTemplates = () => {
+    Keyboard.dismiss();
+    setPage('templates');
+  };
+
   const chooseTemplate = (pick: ChosenTemplate) => {
     const look = applyTemplateLook(
       { name, color, colorTouched, avatar: mode === 'emoji' ? emoji : null, avatarTouched },
@@ -206,7 +212,7 @@ export function NewProjectScreen() {
                     onPress={() => setPage(page === 'preview' ? 'templates' : 'form')}
                     role="button"
                     accessibilityLabel={page === 'preview' ? TS.j22.title : TS.j22.back}
-                    className="min-h-12 flex-row items-center justify-center pr-2"
+                    className="min-h-12 min-w-12 flex-row items-center justify-center pr-2"
                   >
                     <Icon as={ChevronLeft} size={24} className="text-primary" />
                     {Platform.OS === 'ios' ? (
@@ -359,7 +365,7 @@ export function NewProjectScreen() {
           <View className="min-h-12 flex-row items-center gap-3 rounded-xl bg-card py-1 pl-4">
             <Pressable
               testID={TestIds.m4Entry.templateRow}
-              onPress={() => setPage('templates')}
+              onPress={openTemplates}
               role="button"
               accessibilityLabel={`${TS.j2.template}, ${chosen.entry.template.name}`}
               className="min-h-12 flex-1 flex-row items-center gap-3"
@@ -381,7 +387,7 @@ export function NewProjectScreen() {
         ) : (
           <Pressable
             testID={TestIds.m4Entry.templateRow}
-            onPress={() => setPage('templates')}
+            onPress={openTemplates}
             role="button"
             accessibilityLabel={TS.j2.startFrom}
             className="min-h-12 flex-row items-center gap-3 rounded-xl bg-card px-4 py-3 active:bg-accent"

@@ -1,8 +1,8 @@
 import { render, screen, within } from '@testing-library/react-native';
 import * as React from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
-import { ActionSheet } from './action-sheet';
+import { ActionSheet, ControlledSheet } from './action-sheet';
 
 const actions = Array.from({ length: 40 }, (_, i) => ({
   key: `p${i}`,
@@ -34,5 +34,41 @@ describe('ActionSheet', () => {
     expect(StyleSheet.flatten(screen.getByTestId('m').props.style)).toMatchObject({
       flexShrink: 1,
     });
+  });
+});
+
+describe('ControlledSheet', () => {
+  const sheetBox = (label: string) => screen.getByLabelText(label);
+
+  it('with snap points: the sheet takes that height and the content fills it (J19)', async () => {
+    await render(
+      <ControlledSheet
+        open
+        onClose={jest.fn()}
+        accessibilityLabel="New field"
+        snapPoints={['85%']}
+        testID="c"
+      >
+        <Text>Body</Text>
+      </ControlledSheet>,
+    );
+    const box = StyleSheet.flatten(sheetBox('New field').props.style);
+    expect(box.height).toBeGreaterThan(0);
+    expect(box.maxHeight).toBeUndefined();
+    expect(StyleSheet.flatten(screen.getByTestId('c').props.style)).toMatchObject({ flex: 1 });
+  });
+
+  it('without snap points: sized to the content, capped and shrinkable so long lists scroll', async () => {
+    await render(
+      <ControlledSheet open onClose={jest.fn()} accessibilityLabel="Choose people" testID="c">
+        <Text>Body</Text>
+      </ControlledSheet>,
+    );
+    const box = StyleSheet.flatten(sheetBox('Choose people').props.style);
+    expect(box.maxHeight).toBeGreaterThan(0);
+    expect(box.height).toBeUndefined();
+    const content = StyleSheet.flatten(screen.getByTestId('c').props.style);
+    expect(content).toMatchObject({ flexShrink: 1 });
+    expect(content.flex).toBeUndefined();
   });
 });

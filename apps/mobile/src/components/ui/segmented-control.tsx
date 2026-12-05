@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import * as React from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { PressableLabel, Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
@@ -15,6 +15,11 @@ type SegmentedControlProps<T extends string> = {
   className?: string;
 };
 
+/** From this font scale up, segments size by their label instead of equally. */
+export function segmentFillsByContent(fontScale: number): boolean {
+  return Number.isFinite(fontScale) && fontScale >= 1.3;
+}
+
 /**
  * Segmented control ("Board · List", status type). Each segment is a tab with selected state and a
  * 48 dp target (the track adds a 4 dp inset around it). Selection haptic on change (§14.2), always
@@ -27,6 +32,7 @@ export function SegmentedControl<T extends string>({
   accessibilityLabel,
   className,
 }: SegmentedControlProps<T>) {
+  const { fontScale } = useWindowDimensions();
   return (
     <View
       role="tablist"
@@ -48,7 +54,10 @@ export function SegmentedControl<T extends string>({
                 onChange(option.value);
               }}
               className={cn(
-                'min-h-12 flex-1 items-center justify-center rounded-md px-3',
+                'min-h-12 items-center justify-center rounded-md',
+                // Large text: segments share the width by label length (not equally), so a long
+                // label ("In progress") wraps between words instead of breaking mid-word (J7).
+                segmentFillsByContent(fontScale) ? 'shrink grow basis-auto px-2' : 'flex-1 px-3',
                 selected && 'bg-card',
               )}
             >

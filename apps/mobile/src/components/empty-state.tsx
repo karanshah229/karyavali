@@ -17,6 +17,20 @@ type EmptyStateProps = {
 };
 
 /**
+ * Props for a header button that does the same as the empty state's button ("Add field" twice):
+ * while the empty state shows, screen readers skip the header copy so each control is announced
+ * once (ux-spec §17; the spec gives both the same label).
+ */
+export function hiddenWhileEmpty(empty: boolean): {
+  accessibilityElementsHidden?: boolean;
+  importantForAccessibility?: 'no-hide-descendants';
+} {
+  return empty
+    ? { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' }
+    : {};
+}
+
+/**
  * Empty state pattern (ux-spec §9.5): icon in a 56 pt rounded tile tinted with the primary
  * colour, title, body, optional primary button. Centred in the remaining space. No illustrations.
  */

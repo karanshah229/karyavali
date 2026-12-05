@@ -50,8 +50,21 @@ export function ConfirmDialog({
   portalHost,
   children,
 }: ConfirmDialogProps) {
+  // The action closes the dialog itself: skip the "closed" report that follows its press, so
+  // onClose runs once and never after onConfirm (which may open the next dialog).
+  const settled = React.useRef(false);
   return (
-    <AlertDialog open={open} onOpenChange={(next) => !next && onClose()}>
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) return;
+        if (settled.current) {
+          settled.current = false;
+          return;
+        }
+        onClose();
+      }}
+    >
       <AlertDialogContent testID={testID} portalHost={portalHost}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
@@ -66,6 +79,7 @@ export function ConfirmDialog({
             testID={confirmTestID}
             className={destructive ? 'bg-destructive' : undefined}
             onPress={() => {
+              settled.current = true;
               onClose();
               onConfirm();
             }}

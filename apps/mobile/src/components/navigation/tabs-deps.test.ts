@@ -20,4 +20,8 @@ describe('tab layout native dependencies', () => {
     const { requireExpoSymbols } = require('expo-router/build/optional-libraries/expo-symbols');
     expect(() => requireExpoSymbols('missing expo-symbols')).not.toThrow();
   });
+
+  it('keeps every tab label visible on Android (4+ tabs default to selected-only)', () => {
+    expect(layout).toMatch(/<NativeTabs[^.][^>]*labelVisibilityMode="labeled"/s);
+  });
 });

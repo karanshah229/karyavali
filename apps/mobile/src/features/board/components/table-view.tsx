@@ -107,7 +107,8 @@ export function TableView({
   const { width, fontScale } = useWindowDimensions();
   const largeText = fontScale >= 1.3;
   const frozenW = Math.max(160, Math.round(width * (largeText ? 0.6 : 0.45)));
-  const rowH = largeText ? 72 : 48;
+  // + 1: each row's bottom border, so the cells inside keep a full 48 dp target (§17).
+  const rowH = (largeText ? 72 : 48) + 1;
   const scrollX = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((e) => {
     scrollX.set(e.contentOffset.x);
@@ -367,7 +368,7 @@ function FrozenCell({
     >
       {linked ? (
         <View
-          className="size-11 items-center justify-center"
+          className="size-12 items-center justify-center"
           importantForAccessibility="no-hide-descendants"
           accessibilityElementsHidden
         >
@@ -378,16 +379,16 @@ function FrozenCell({
       ) : (
         <Pressable
           testID={TestIds.table.circle(task.id)}
-          role="checkbox"
-          accessibilityState={{ checked: done, disabled: !canComplete || !live }}
+          role="button"
+          // Labelled and 48 dp (the a11y audit found an unlabelled 44 dp control here).
+          accessibilityLabel={`${done ? LS.table.actions.reopen : LS.table.actions.complete}, ${task.title}`}
+          accessibilityState={{ disabled: !canComplete || !live }}
           disabled={!canComplete || !live}
           onPress={() => {
             if (!done) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             onComplete(task);
           }}
-          importantForAccessibility="no"
-          accessibilityElementsHidden
-          className="size-11 items-center justify-center"
+          className="size-12 items-center justify-center"
         >
           <Icon
             as={STATUS_ICON[task.statusCategory]}

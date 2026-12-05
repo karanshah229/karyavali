@@ -34,6 +34,9 @@ export default function TabsLayout() {
       }}
       backgroundColor={colors.card}
       indicatorColor={colors.primaryTint}
+      // Material shows only the selected label once there are 4+ tabs ("auto"); ux-spec §5 wants
+      // every label visible (lost when Inbox became the 4th tab).
+      labelVisibilityMode="labeled"
     >
       <NativeTabs.Trigger name="(my-tasks)" indicatorColor={colors.primaryTint}>
         <NativeTabs.Trigger.Icon sf="checklist" md="checklist" />

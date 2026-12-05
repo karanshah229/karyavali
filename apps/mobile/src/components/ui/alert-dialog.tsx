@@ -1,6 +1,6 @@
 import * as AlertDialogPrimitive from '@rn-primitives/alert-dialog';
 import * as React from 'react';
-import { Platform, View, type ViewProps } from 'react-native';
+import { Platform, Pressable, View, type ViewProps } from 'react-native';
 import { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
 import { FullWindowOverlay as RNFullWindowOverlay } from 'react-native-screens';
 
@@ -118,13 +118,42 @@ function AlertDialogDescription({
   );
 }
 
+/**
+ * The primitive's Action reports "closed" (onOpenChange(false)) BEFORE it runs onPress, so a
+ * handler that reads state cleared on close (a pending request, a selected row) found nothing
+ * and the press did nothing (T13 "Complete anyway"). On native, run onPress first, then close.
+ */
+function ActionPressable({
+  onPress,
+  disabled = false,
+  asChild: _asChild,
+  ...props
+}: React.ComponentProps<typeof AlertDialogPrimitive.Action>) {
+  const { onOpenChange } = AlertDialogPrimitive.useRootContext();
+  return (
+    <Pressable
+      role="button"
+      aria-disabled={disabled ?? undefined}
+      accessibilityState={{ disabled: disabled ?? false }}
+      disabled={disabled ?? undefined}
+      {...(props as React.ComponentProps<typeof Pressable>)}
+      onPress={(ev) => {
+        if (disabled) return;
+        onPress?.(ev);
+        onOpenChange(false);
+      }}
+    />
+  );
+}
+
 function AlertDialogAction({
   className,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Action>) {
+  const Action = Platform.OS === 'web' ? AlertDialogPrimitive.Action : ActionPressable;
   return (
     <TextClassContext.Provider value={buttonTextVariants({ className })}>
-      <AlertDialogPrimitive.Action className={cn(buttonVariants(), className)} {...props} />
+      <Action className={cn(buttonVariants(), className)} {...props} />
     </TextClassContext.Provider>
   );
 }

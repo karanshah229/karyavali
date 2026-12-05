@@ -162,22 +162,28 @@ export function InboxScreen() {
       {showOffRow ? (
         <View
           testID={TestIds.inbox.notificationsOff}
-          className="mx-4 flex-row items-center gap-3 rounded-xl bg-muted p-3"
+          className="mx-4 flex-row items-start gap-3 rounded-xl bg-muted p-3"
         >
           <Icon as={BellOff} size={20} className="text-muted-foreground" />
-          <Text variant="subhead" className="flex-1">
-            {IS.notificationsOff}
-          </Text>
-          <Pressable
-            testID={TestIds.inbox.notificationsTurnOn}
-            onPress={() =>
-              permission === 'denied' ? void Linking.openSettings() : openPriming('inbox')
-            }
-            className="min-h-12 justify-center px-2"
-            accessibilityRole="button"
-          >
-            <Text className="font-semibold text-primary">{IS.turnOn}</Text>
-          </Pressable>
+          {/*
+            "Turn on" sits under the message, not beside it: at 200 % text the three-across row left
+            the message so narrow that words broke mid-word.
+          */}
+          <View className="flex-1 items-start">
+            <Text variant="subhead" className="self-stretch">
+              {IS.notificationsOff}
+            </Text>
+            <Pressable
+              testID={TestIds.inbox.notificationsTurnOn}
+              onPress={() =>
+                permission === 'denied' ? void Linking.openSettings() : openPriming('inbox')
+              }
+              className="-ml-2 min-h-12 justify-center px-2"
+              accessibilityRole="button"
+            >
+              <Text className="font-semibold text-primary">{IS.turnOn}</Text>
+            </Pressable>
+          </View>
           <Pressable
             testID={TestIds.inbox.notificationsDismiss}
             onPress={() => {

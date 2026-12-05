@@ -6,7 +6,7 @@ import { Platform, Pressable, ScrollView, View } from 'react-native';
 
 import { isRuleActive, RULE_LIMITS, ruleExamples, ruleSentence } from '@karyavali/shared';
 
-import { EmptyState } from '@/components/empty-state';
+import { EmptyState, hiddenWhileEmpty } from '@/components/empty-state';
 import { ActionSheet } from '@/components/ui/action-sheet';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
@@ -79,6 +79,7 @@ export function RulesScreen() {
                 onPress={() => open('new')}
                 role="button"
                 accessibilityLabel={RS.list.add}
+                {...hiddenWhileEmpty(!rulesState.loading && rules.length === 0)}
                 className="min-h-12 min-w-12 items-center justify-center"
               >
                 <Icon as={Plus} size={24} className="text-primary" />

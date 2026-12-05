@@ -4,12 +4,20 @@
  * Android drops a Modal (or a dialog drawn under it) that is shown while another sheet Modal is
  * still running its close animation, so "⋯ → Archive project" or "Edit status → Delete status…"
  * sometimes closed the sheet and showed nothing. Every follow-up opened from a sheet therefore runs
- * through `runAfterSheetsClose`: it waits until no sheet is closing (the Modal's `onDismiss`, or a
- * fallback timeout when the platform does not report it), then runs.
+ * through `runAfterSheetsClose`: it waits until no sheet is closing (the Modal's `onDismiss`, or
+ * `endSheetCloseAfterCommit` when the platform does not report it), then runs.
+ *
+ * Android never reports onDismiss. The close used to end a fixed 450 ms after the tap, but when the
+ * screen behind re-renders heavily on close (the board), the native Modal only starts sliding out
+ * later, so the alert was still mounted under the closing Modal and sometimes never showed
+ * (archive project, delete comment). The sheet now arms the end once its hidden state is committed:
+ * the slide-out runs from there.
  */
 
-/** Longest a sheet is considered "closing" when the platform never reports onDismiss. */
-export const CLOSE_FALLBACK_MS = 450;
+/** Safety net: longest a sheet counts as closing if nothing ends it. */
+export const CLOSE_FALLBACK_MS = 1500;
+/** Modal slide-out (Android config_shortAnimTime 200 ms) plus slack for animator scale and frames. */
+export const CLOSE_ANIMATION_MS = 400;
 /** Small settle delay so a sheet that is about to close (state update pending) is counted. */
 export const SETTLE_MS = 32;
 
@@ -48,6 +56,18 @@ export function beginSheetClose(): () => void {
   };
   const timer = setTimeout(end, CLOSE_FALLBACK_MS);
   return end;
+}
+
+/**
+ * Ends a close CLOSE_ANIMATION_MS after the hidden sheet was committed (call it from an effect).
+ * Returns a cancel that ends it at once (the sheet re-opened or unmounted).
+ */
+export function endSheetCloseAfterCommit(end: () => void): () => void {
+  const timer = setTimeout(end, CLOSE_ANIMATION_MS);
+  return () => {
+    clearTimeout(timer);
+    end();
+  };
 }
 
 /** Runs `fn` once no sheet is closing (right away, after a short settle, when none is). */

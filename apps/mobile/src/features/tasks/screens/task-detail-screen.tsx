@@ -25,8 +25,8 @@ import {
   UserRound,
 } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
-import { KeyboardStickyView } from 'react-native-keyboard-controller';
+import { Pressable, View } from 'react-native';
+import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -153,6 +153,9 @@ import { shareStrings as SS } from '../share-strings';
 import { draftKey, useDraft } from '../stores/comment-drafts';
 import { useRecentTasks } from '../stores/recent-tasks';
 import { taskStrings as T } from '../strings';
+
+/** Space kept under a focused field so the comment composer on the keyboard never covers it. */
+const COMPOSER_CLEARANCE = 96;
 
 /**
  * T3 Task detail (push, tab bar hidden). Everything autosaves (§14.5): each change is one write
@@ -341,7 +344,7 @@ function TaskDetail({
   const relationSheet = React.useRef<AddRelationHandle>(null);
   const shareSheet = React.useRef<ShareSheetHandle>(null);
   const timeSheet = React.useRef<TimeSpentSheetHandle>(null);
-  const scroll = React.useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scroll = React.useRef<React.ComponentRef<typeof KeyboardAwareScrollView>>(null);
   const relationsY = React.useRef(0);
   const blockers = React.useRef(new Map<string, BlockerInfo | null>());
 
@@ -672,8 +675,13 @@ function TaskDetail({
             ),
           }}
         />
-        <ScrollView
+        {/*
+          Keeps the focused field above the keyboard (Add details → Checklist / Subtask inputs were
+          hidden behind it on Android); clears the comment composer riding on the keyboard.
+        */}
+        <KeyboardAwareScrollView
           ref={scroll}
+          bottomOffset={showComposer ? COMPOSER_CLEARANCE : 24}
           keyboardShouldPersistTaps="handled"
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{
@@ -1142,7 +1150,7 @@ function TaskDetail({
 
           <TaskFooter task={task} pid={pid} creatorName={directory.person(task.creatorId).name} />
           {m3.footer}
-        </ScrollView>
+        </KeyboardAwareScrollView>
 
         {editingNotes ? (
           <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }}>

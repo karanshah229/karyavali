@@ -217,16 +217,20 @@ export function CommentRow({
           }}
           className="gap-1"
         >
-          <View className="flex-row flex-wrap items-center gap-x-2">
-            <Text variant="subhead" className="font-semibold">
+          {/*
+            Margins, not gap: on Android a wrapping row with gap laid the time out narrower than it
+            measured, so "just now" showed as "just" (see the note in ui/text.tsx).
+          */}
+          <View className="flex-row flex-wrap items-center">
+            <Text variant="subhead" className="mr-2 font-semibold">
               {author.label}
             </Text>
             <View
               testID={sending ? TestIds.comments.sending(comment.id) : undefined}
-              className="flex-row items-center gap-1"
+              className="mr-2 flex-row items-center"
             >
               {sending ? (
-                <Icon as={Clock} size={12} scaleWithText className="text-muted-foreground" />
+                <Icon as={Clock} size={12} scaleWithText className="mr-1 text-muted-foreground" />
               ) : null}
               <Text variant="footnote" className="text-muted-foreground">
                 {time}

@@ -62,10 +62,14 @@ export function ControlledSheet({
       onDismiss={onClose}
       accessibilityLabel={accessibilityLabel}
       portalHost={portalHost}
-      {...(snapPoints ? { snapPoints, enableDynamicSizing: false } : {})}
+      {...(snapPoints ? { snapPoints, enableDynamicSizing: false, fill: true } : {})}
     >
-      {/* Shrinks to the sheet's max height so a scrolling child can scroll (ActionSheet). */}
-      <SheetView testID={testID} style={styles.shrink}>
+      {/*
+        Snap points: the sheet is that tall and the content fills it (J19 opened collapsed when it
+        only shrank). Otherwise it sizes to the content and shrinks to the max height, so a
+        scrolling child can scroll (ActionSheet, people picker, add relation).
+      */}
+      <SheetView testID={testID} style={snapPoints ? styles.fill : styles.shrink}>
         {children}
       </SheetView>
     </Sheet>
@@ -178,4 +182,4 @@ export function ActionSheet({
   );
 }
 
-const styles = StyleSheet.create({ shrink: { flexShrink: 1 } });
+const styles = StyleSheet.create({ shrink: { flexShrink: 1 }, fill: { flex: 1 } });

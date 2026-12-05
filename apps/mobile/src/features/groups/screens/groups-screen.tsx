@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GROUP_LIMITS } from '@karyavali/shared';
 
-import { EmptyState } from '@/components/empty-state';
+import { EmptyState, hiddenWhileEmpty } from '@/components/empty-state';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
@@ -81,6 +81,7 @@ export function GroupsScreen() {
               size="icon"
               testID={TestIds.groups.new}
               accessibilityLabel={GS.newLabel}
+              {...hiddenWhileEmpty(!groups.loading && groups.data.length === 0)}
               onPress={newGroup}
             >
               <Icon as={Plus} size={22} className="text-primary" />

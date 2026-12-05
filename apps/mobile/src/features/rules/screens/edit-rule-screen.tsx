@@ -203,6 +203,7 @@ function Editor({
   const paused = rule?.state === 'paused' ? pausedText(rule.pausedReason) : null;
   const switchLocked =
     rule?.state === 'paused' && rule.pausedReason?.code !== 'too_often' && errors.length > 0;
+  const enabledLocked = readOnly || (switchLocked && !draft.enabled);
 
   const leave = () => {
     leaving.current = true;
@@ -595,16 +596,25 @@ function Editor({
           ) : null}
         </Section>
 
-        <View className="min-h-12 flex-row items-center gap-3 rounded-xl bg-card px-4">
+        {/* The whole 48 dp row is the one switch, labelled once (J21; the 28 dp switch read "On, on"). */}
+        <Pressable
+          testID={TestIds.editRule.enabled}
+          disabled={enabledLocked}
+          onPress={() => edit({ type: 'enabled', enabled: !draft.enabled })}
+          role="switch"
+          accessibilityLabel={RS.editor.on}
+          accessibilityState={{ checked: draft.enabled, disabled: enabledLocked }}
+          className="min-h-12 flex-row items-center gap-3 rounded-xl bg-card px-4 active:bg-accent"
+        >
           <Text className="flex-1">{RS.editor.on}</Text>
           <Switch
-            testID={TestIds.editRule.enabled}
             checked={draft.enabled}
-            disabled={readOnly || (switchLocked && !draft.enabled)}
+            disabled={enabledLocked}
             onCheckedChange={(enabled) => edit({ type: 'enabled', enabled })}
-            accessibilityLabel={RS.editor.on}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
           />
-        </View>
+        </Pressable>
 
         {ruleId ? (
           <Section title={RS.editor.recentRuns}>

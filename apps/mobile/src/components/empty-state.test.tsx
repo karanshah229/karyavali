@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react-native';
 import { Folder } from 'lucide-react-native';
 import * as React from 'react';
 
-import { EmptyState } from './empty-state';
+import { EmptyState, hiddenWhileEmpty } from './empty-state';
 
 describe('EmptyState', () => {
   it('shows the title as a heading and the body', async () => {
@@ -24,5 +24,15 @@ describe('EmptyState', () => {
       />,
     );
     expect(screen.getByRole('button', { name: 'Add your first task' })).toBeOnTheScreen();
+  });
+});
+
+describe('hiddenWhileEmpty', () => {
+  it('hides the header copy of the empty-state button from screen readers only while empty', () => {
+    expect(hiddenWhileEmpty(true)).toEqual({
+      accessibilityElementsHidden: true,
+      importantForAccessibility: 'no-hide-descendants',
+    });
+    expect(hiddenWhileEmpty(false)).toEqual({});
   });
 });
