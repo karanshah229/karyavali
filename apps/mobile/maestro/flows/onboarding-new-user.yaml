@@ -74,7 +74,7 @@ tags:
     label: 'Type the sign-in code'
 - extendedWaitUntil:
     visible:
-      id: 'onboarding-profile.screen|my-tasks.screen|session.setting-up'
+      id: 'onboarding-profile.screen|my-tasks.screen|session.setting-up|notify.priming-card'
     timeout: 60000
 
 # O5 Your profile (new account only): Done is disabled until a name is typed.
@@ -100,7 +100,20 @@ tags:
       - tapOn:
           id: 'onboarding-profile.done'
 
-# S1: first launch after sign-up lands on My Tasks.
+# S1: first launch after sign-up lands on My Tasks. M2b: when the account already has Inbox
+# items, the notification priming sheet (F6) shows on top; this flow answers "Not now".
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.screen|notify.priming-card'
+    timeout: 60000
+- runFlow:
+    when:
+      visible:
+        id: 'notify.priming-not-now'
+    commands:
+      - takeScreenshot: onboarding-04b-notification-priming
+      - tapOn:
+          id: 'notify.priming-not-now'
 - extendedWaitUntil:
     visible:
       id: 'my-tasks.screen'

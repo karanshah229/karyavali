@@ -1,8 +1,10 @@
 # Tour step (M1): J3 List view.
 appId: com.karyavali.app
 ---
-- tapOn:
-    id: 'project.view-list'
+- runFlow:
+    file: ../../subflows/m3/switch-view.yaml
+    env:
+      VIEW: 'list'
 - extendedWaitUntil:
     visible:
       id: 'list-view.view'

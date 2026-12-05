@@ -1,0 +1,91 @@
+# Groups (ux-spec 12A.17): P3 → Groups (P9) → New → T10 group mode: name + "Ravi Contact" (user 2)
+# → Create → the group row "1 person"; P10 shows the person;
+# Delete group → confirm removes it.
+appId: com.karyavali.app
+name: M3 - Groups
+tags:
+  - m3
+  - people
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow: ../subflows/open-profile.yaml
+- tapOn:
+    id: 'profile.people-row'
+- extendedWaitUntil:
+    visible:
+      id: 'people.screen'
+    timeout: 15000
+- tapOn:
+    id: 'people.groups-row'
+- extendedWaitUntil:
+    visible:
+      id: 'groups.screen'
+    timeout: 15000
+- tapOn:
+    id: 'groups.new|groups.empty-new'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 10000
+- tapOn:
+    id: 'people-picker.group-name-input'
+- inputText: 'Flat ${RUNKEY}'
+- runFlow:
+    file: ../subflows/m2a/pick-person.yaml
+    env:
+      NAME: 'Ravi Contact'
+- takeScreenshot: m3-groups-01-new
+- tapOn:
+    id: 'people-picker.create'
+- extendedWaitUntil:
+    notVisible:
+      id: 'people-picker.sheet'
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: 'groups.row-.*'
+      text: '.*Flat ${RUNKEY}.*1 person.*'
+    timeout: 20000
+- takeScreenshot: m3-groups-02-list
+- tapOn:
+    id: 'groups.row-.*'
+    text: '.*Flat ${RUNKEY}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'group.screen'
+    timeout: 10000
+- assertVisible:
+    id: 'group.member-.*'
+    text: '.*Ravi Contact.*'
+- scrollUntilVisible:
+    element:
+      id: 'group.delete'
+    direction: DOWN
+- tapOn:
+    id: 'group.delete'
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      notVisible:
+        id: 'group.delete-confirm'
+    commands:
+      - takeScreenshot: m3-groups-03-no-confirm-first-tap
+      - tapOn:
+          id: 'group.delete'
+- extendedWaitUntil:
+    visible:
+      id: 'group.delete-confirm'
+    timeout: 10000
+- tapOn:
+    id: 'group.delete-confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'groups.screen'
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible:
+      id: 'groups.row-.*'
+      text: '.*Flat ${RUNKEY}.*'
+    timeout: 15000
+- back
+- back

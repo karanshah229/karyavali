@@ -1,0 +1,12 @@
+# A (still on T3 "Ping"): B opened the same task → the presence pill "… is here".
+appId: com.karyavali.app
+---
+- scrollUntilVisible:
+    element:
+      id: 'task.presence'
+    direction: UP
+    timeout: 60000
+- assertVisible:
+    id: 'task.presence'
+    text: '.*(is here|viewing this task).*'
+- takeScreenshot: pair-a-06-presence

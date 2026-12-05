@@ -5,7 +5,11 @@
     "about\\.version",
     "people\\.checking",
     "people\\.skeleton",
-    "projects\\.skeleton"
+    "projects\\.skeleton",
+    "calendar\\.month-title",
+    "calendar\\.day-.*",
+    "calendar\\.agenda-title",
+    "calendar\\.agenda"
   ],
   "texts": [
     "(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), [A-Z][a-z]+ \\d{1,2}",

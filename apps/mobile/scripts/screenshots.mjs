@@ -197,8 +197,17 @@ for (const d of devices) {
       rows.push({ f, status: 'missing', note: 'not captured this run' });
       continue;
     }
-    const a = readPng(join(base, f));
-    const b = readPng(join(cur, f));
+    let a;
+    let b;
+    try {
+      a = readPng(join(base, f));
+      b = readPng(join(cur, f));
+    } catch (e) {
+      // A screencap over wireless adb can come back empty: report it, keep comparing the rest.
+      regressions++;
+      rows.push({ f, status: 'unreadable', note: `PNG could not be read (${e.message})` });
+      continue;
+    }
     if (a.width !== b.width || a.height !== b.height) {
       regressions++;
       rows.push({

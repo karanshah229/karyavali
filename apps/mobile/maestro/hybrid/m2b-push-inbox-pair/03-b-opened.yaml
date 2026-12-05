@@ -1,0 +1,22 @@
+# B: the push was tapped (by the hybrid, in the notification shade): the app opens T3 "Ping" on the
+# Inbox tab; back → Inbox shows the assignment row, now read.
+appId: com.karyavali.app
+---
+- extendedWaitUntil:
+    visible:
+      id: 'task.screen'
+    timeout: 30000
+- assertVisible: 'Ping ${RUN}'
+- takeScreenshot: pair-b-03-opened-from-push
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.screen'
+    timeout: 15000
+- assertVisible:
+    id: 'inbox.row-.*'
+    text: '.*assigned you.*Ping ${RUN}.*'
+- assertNotVisible:
+    id: 'inbox.row-.*'
+    text: 'Unread\..*Ping ${RUN}.*'
+- takeScreenshot: pair-b-03-inbox-read

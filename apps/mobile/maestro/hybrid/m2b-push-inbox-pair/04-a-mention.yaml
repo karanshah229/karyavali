@@ -1,0 +1,32 @@
+# A: comments on "Ping" with an @mention of Ravi Contact (user 2).
+appId: com.karyavali.app
+---
+- scrollUntilVisible:
+    element:
+      id: 'task.activity-comments'
+    direction: DOWN
+- tapOn:
+    id: 'task.activity-comments'
+- tapOn:
+    id: 'composer.field'
+- inputText: '@Ra'
+- extendedWaitUntil:
+    visible:
+      id: 'composer.mention-list'
+    timeout: 15000
+- tapOn:
+    id: 'composer.mention-.*'
+    text: 'Ravi.*'
+- inputText: 'over to you ${RUN}'
+- hideKeyboard
+- tapOn:
+    id: 'composer.send'
+- extendedWaitUntil:
+    visible:
+      id: 'comments.row-.*'
+      text: '.*over to you ${RUN}.*'
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible:
+      id: 'comments.sending-.*'
+    timeout: 30000

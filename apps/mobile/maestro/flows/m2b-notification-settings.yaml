@@ -1,0 +1,102 @@
+# P7 Notifications (ux-spec 12.11): the five push switches, "Remind me" (hidden when reminders are
+# off), the lead menu, and that a change is kept after leaving and reopening the screen. Every
+# switch is put back on (defaults) at the end.
+appId: com.karyavali.app
+name: M2b - Notification settings
+tags:
+  - m2b
+  - profile
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow: ../subflows/open-profile.yaml
+- scrollUntilVisible:
+    element:
+      id: 'profile.notifications-row'
+    direction: DOWN
+- tapOn:
+    id: 'profile.notifications-row'
+- extendedWaitUntil:
+    visible:
+      id: 'notifications.screen'
+    timeout: 15000
+- assertVisible: 'PUSH NOTIFICATIONS|Push notifications'
+- scrollUntilVisible:
+    element:
+      id: 'notifications.toggle-reminders'
+    direction: DOWN
+- assertVisible:
+    id: 'notifications.toggle-assignments'
+    checked: true
+- assertVisible:
+    id: 'notifications.toggle-comments'
+    checked: true
+- takeScreenshot: m2b-p7-01-defaults
+
+# Comments off; kept after leaving the screen.
+- tapOn:
+    id: 'notifications.toggle-comments'
+- assertVisible:
+    id: 'notifications.toggle-comments'
+    checked: false
+- back
+- tapOn:
+    id: 'profile.notifications-row'
+- extendedWaitUntil:
+    visible:
+      id: 'notifications.screen'
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: 'notifications.toggle-comments'
+    direction: DOWN
+- assertVisible:
+    id: 'notifications.toggle-comments'
+    checked: false
+- tapOn:
+    id: 'notifications.toggle-comments'
+- assertVisible:
+    id: 'notifications.toggle-comments'
+    checked: true
+
+# Reminders off hides "Remind me"; on shows it; lead menu "1 hour before", back to "At due time".
+- scrollUntilVisible:
+    element:
+      id: 'notifications.toggle-reminders'
+    direction: DOWN
+- tapOn:
+    id: 'notifications.toggle-reminders'
+- extendedWaitUntil:
+    notVisible:
+      id: 'notifications.remind-me'
+    timeout: 5000
+- tapOn:
+    id: 'notifications.toggle-reminders'
+- scrollUntilVisible:
+    element:
+      id: 'notifications.remind-me'
+    direction: DOWN
+- tapOn:
+    id: 'notifications.remind-me'
+- extendedWaitUntil:
+    visible:
+      id: 'notifications.remind-1h'
+    timeout: 10000
+- tapOn:
+    id: 'notifications.remind-1h'
+- extendedWaitUntil:
+    visible:
+      id: 'notifications.remind-me'
+      text: '.*1 hour before.*'
+    timeout: 10000
+- takeScreenshot: m2b-p7-02-1h
+- tapOn:
+    id: 'notifications.remind-me'
+- tapOn:
+    id: 'notifications.remind-at-time'
+- extendedWaitUntil:
+    visible:
+      id: 'notifications.remind-me'
+      text: '.*At due time.*'
+    timeout: 10000
+- back
+- back

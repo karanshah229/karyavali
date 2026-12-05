@@ -108,10 +108,12 @@ tags:
     text: 'Tomorrow task ${RUN}.*'
     below:
       id: 'my-tasks.section-upcoming'
+# The dev account's No due date section grows with every run (75+ rows): allow a long scroll.
 - scrollUntilVisible:
     element: 'Nodate task ${RUN}.*'
     direction: DOWN
-    timeout: 60000
+    speed: 80
+    timeout: 240000
 - assertVisible:
     text: 'Nodate task ${RUN}.*'
     below:

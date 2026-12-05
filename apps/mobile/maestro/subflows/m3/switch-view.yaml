@@ -1,0 +1,22 @@
+# J3 view switcher (ux-spec 12A.9): switches to VIEW (board, list, table, calendar, swimlanes).
+# At large font sizes the switcher is one compact "view menu" button (project.view-compact) whose
+# menu lists every view as project.view-menu-<view>; otherwise Board/List are segments and the rest
+# sit under "More".
+appId: com.karyavali.app
+---
+- runFlow:
+    when:
+      visible:
+        id: 'project.view-${VIEW}'
+    commands:
+      - tapOn:
+          id: 'project.view-${VIEW}'
+- runFlow:
+    when:
+      notVisible:
+        id: 'project.view-${VIEW}'
+    commands:
+      - tapOn:
+          id: 'project.view-compact|project.view-more'
+      - tapOn:
+          id: 'project.view-menu-${VIEW}|project.view-${VIEW}'

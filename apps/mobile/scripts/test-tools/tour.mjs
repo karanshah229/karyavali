@@ -49,6 +49,19 @@ export const SCREEN_IDS = {
   'people-picker': 'people-picker.sheet',
   'task-collab': 'task.screen',
   'add-relation': 'add-relation.sheet',
+  // M2b, M3, M4
+  'time-spent': 'time.sheet',
+  table: 'table.view',
+  calendar: 'calendar.view',
+  swimlanes: 'project.screen',
+  fields: 'fields.screen',
+  rules: 'rules.screen',
+  'edit-rule': 'edit-rule.screen',
+  inbox: 'inbox.screen',
+  notifications: 'notifications.screen',
+  'import-export': 'import-export.screen',
+  groups: 'groups.screen',
+  templates: 'templates.screen',
 };
 
 export function listSteps(only) {

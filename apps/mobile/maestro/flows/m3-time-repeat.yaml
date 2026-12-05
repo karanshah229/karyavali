@@ -1,0 +1,133 @@
+# T20 Time spent (ux-spec 12A.13) and T21 Repeat (12A.14): log 30 minutes from Add details → the
+# T3 row and the sheet total show it; Repeat "Every day" → "Repeats …" line; completing the task
+# creates the next one ("Next one: …" line, and a new open card on the board), History records it.
+appId: com.karyavali.app
+name: M3 - Time spent and repeat
+tags:
+  - m3
+  - task
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Repeat ${RUN}'
+      KEY: 'P${RUNKEY}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Water plants ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Water plants ${RUN}'
+
+# Time spent: 30m.
+- scrollUntilVisible:
+    element:
+      id: 'task.add-details'
+    direction: DOWN
+- tapOn:
+    id: 'task.add-details'
+- tapOn:
+    id: 'task.add-details-time'
+- extendedWaitUntil:
+    visible:
+      id: 'time.sheet'
+    timeout: 10000
+- tapOn:
+    id: 'time.chip-30m'
+- tapOn:
+    id: 'time.log'
+- extendedWaitUntil:
+    visible:
+      id: 'time.total'
+    timeout: 15000
+- assertVisible:
+    id: 'time.entry-.*'
+- takeScreenshot: m3-time-01-sheet
+- tapOn:
+    id: 'time.done'
+- extendedWaitUntil:
+    notVisible:
+      id: 'time.sheet'
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: 'task.time-row'
+    direction: DOWN
+- assertVisible:
+    id: 'task.time-row'
+    text: '.*30.*'
+
+# Repeat every day (sets the due date to today when there is none).
+- scrollUntilVisible:
+    element:
+      id: 'task.add-details'
+    direction: DOWN
+- tapOn:
+    id: 'task.add-details'
+- tapOn:
+    id: 'task.add-details-repeat'
+- extendedWaitUntil:
+    visible:
+      id: 'repeat.screen'
+    timeout: 10000
+- tapOn:
+    id: 'repeat.option-daily'
+- runFlow:
+    when:
+      visible:
+        id: 'repeat.done'
+    commands:
+      - tapOn:
+          id: 'repeat.done'
+- runFlow:
+    when:
+      visible:
+        id: 'date-picker.done'
+    commands:
+      - tapOn:
+          id: 'date-picker.done'
+- scrollUntilVisible:
+    element:
+      id: 'task.repeat-line'
+    direction: UP
+    timeout: 20000
+- assertVisible:
+    id: 'task.repeat-line'
+    text: 'Repeats .*'
+- takeScreenshot: m3-repeat-01-line
+
+# Complete → next one created.
+- scrollUntilVisible:
+    element:
+      id: 'task.circle'
+    direction: UP
+- tapOn:
+    id: 'task.circle'
+- extendedWaitUntil:
+    visible:
+      id: 'task.status-pill'
+      text: '.*Done.*'
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: 'task.next-occurrence'
+    timeout: 60000
+- assertVisible:
+    id: 'task.next-occurrence'
+    text: 'Next one: .*'
+- takeScreenshot: m3-repeat-02-next
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'board.column-todo'
+    timeout: 15000
+- assertVisible:
+    id: 'board.card-.*'
+    text: 'Water plants ${RUN}.*To do.*'
+- runFlow: ../subflows/m1/archive-project.yaml

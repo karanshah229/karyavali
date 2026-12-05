@@ -1,0 +1,61 @@
+# A (emulator, user 1): new project with Ravi Contact (user 2) as Member, "Ping" assigned to Ravi.
+appId: com.karyavali.app
+---
+- runFlow: ../../subflows/as-user-1.yaml
+- runFlow:
+    file: ../../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Push ${RUN}'
+      KEY: 'U${RUNKEY}'
+- runFlow:
+    file: ../../subflows/m1/add-tasks.yaml
+    env:
+      TITLE_A: 'Ping ${RUN}'
+      TITLE_B: 'Other ${RUN}'
+- runFlow:
+    file: ../../subflows/m1/project-menu.yaml
+    env:
+      ITEM: 'project.menu-members'
+- extendedWaitUntil:
+    visible:
+      id: 'members.screen'
+    timeout: 15000
+- tapOn:
+    id: 'members.add'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- runFlow:
+    file: ../../subflows/m2a/pick-person.yaml
+    env:
+      NAME: 'Ravi Contact'
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible:
+      id: 'members.row-.*'
+      text: 'Ravi Contact, Member'
+    timeout: 30000
+- back
+- runFlow:
+    file: ../../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Ping ${RUN}'
+- tapOn:
+    id: 'task.assignees-row'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- runFlow:
+    file: ../../subflows/m2a/pick-person.yaml
+    env:
+      NAME: 'Ravi Contact'
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible:
+      id: 'task.assignee-.*'
+    timeout: 20000
+- takeScreenshot: pair-a-02-assigned

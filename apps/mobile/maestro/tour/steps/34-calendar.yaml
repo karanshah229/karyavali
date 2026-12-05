@@ -1,0 +1,12 @@
+# Tour step (M3): J15 Calendar view (day cells and month title are masked: they follow today).
+appId: com.karyavali.app
+---
+- runFlow:
+    file: ../../subflows/m3/switch-view.yaml
+    env:
+      VIEW: 'calendar'
+- extendedWaitUntil:
+    visible:
+      id: 'calendar.view'
+    timeout: 15000
+- waitForAnimationToEnd

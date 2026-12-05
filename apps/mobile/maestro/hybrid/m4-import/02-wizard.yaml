@@ -1,0 +1,89 @@
+# Import part 2 (the CSV was picked): detected "CSV · 3 rows" → A new project "Imported <RUN>"
+# (key Z<RUNKEY>) → Next through Columns / Values / Review → Import → done → Open project → the
+# three rows are tasks in their statuses; then the project is archived.
+appId: com.karyavali.app
+---
+- extendedWaitUntil:
+    visible:
+      id: 'import.detected'
+    timeout: 30000
+- assertVisible:
+    id: 'import.detected'
+    text: '.*3 rows.*'
+- tapOn:
+    id: 'import.target-new'
+- tapOn:
+    id: 'import.new-name-input'
+- eraseText: 60
+- inputText: 'Imported ${RUN}'
+- hideKeyboard
+- tapOn:
+    id: 'import.new-key-input'
+- eraseText: 10
+- inputText: 'Z${RUNKEY}'
+- hideKeyboard
+- takeScreenshot: m4-import-02-where
+- repeat:
+    while:
+      notVisible:
+        id: 'import.start'
+    times: 6
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: 'import.next|import.start'
+          direction: DOWN
+      - runFlow:
+          when:
+            visible:
+              id: 'import.next'
+          commands:
+            - takeScreenshot: m4-import-03-step
+            - tapOn:
+                id: 'import.next'
+            - waitForAnimationToEnd
+- assertVisible:
+    id: 'import.summary'
+- takeScreenshot: m4-import-04-review
+- tapOn:
+    id: 'import.start'
+- extendedWaitUntil:
+    visible:
+      id: 'import.done'
+    timeout: 120000
+- takeScreenshot: m4-import-05-done
+- tapOn:
+    id: 'import.open-project'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 20000
+- assertVisible:
+    id: 'project.title'
+    text: '.*Imported ${RUN}.*'
+- extendedWaitUntil:
+    visible: 'Import fixture alpha.*'
+    timeout: 30000
+- tapOn:
+    id: 'project.view-list'
+- extendedWaitUntil:
+    visible: 'Import fixture beta.*'
+    timeout: 10000
+- takeScreenshot: m4-import-06-project
+- tapOn:
+    id: 'project.view-board'
+# Archive (cleanup). Opened from the import sheet, so the app lands on a tab root afterwards.
+- runFlow:
+    file: ../../subflows/m1/project-menu.yaml
+    env:
+      ITEM: 'project.menu-archive'
+- extendedWaitUntil:
+    visible:
+      id: 'project.archive-confirm'
+    timeout: 10000
+- tapOn:
+    id: 'project.archive-confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'projects.screen|project.archived-note|my-tasks.screen|import-export.screen|profile.screen'
+    timeout: 20000

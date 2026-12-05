@@ -1,0 +1,15 @@
+# Tour step (M4): P11 Import and export.
+appId: com.karyavali.app
+---
+- back
+- scrollUntilVisible:
+    element:
+      id: 'profile.import-export-row'
+    direction: DOWN
+- tapOn:
+    id: 'profile.import-export-row'
+- extendedWaitUntil:
+    visible:
+      id: 'import-export.screen'
+    timeout: 15000
+- waitForAnimationToEnd

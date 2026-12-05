@@ -1,0 +1,238 @@
+# M4 custom fields and automation rules (ux-spec 12B.3–12B.10):
+#  - J5 → Fields (J18) → Add field → J19: "Room", Select, options Kitchen / Garden → saved.
+#  - J5 → Rules (J20) → Add rule → J21: When "A task is completed" → Then "Set Room…" Garden.
+#  - T3: set Room = Kitchen on one task; J4 FIELDS filter Room = Kitchen shows only that task.
+#  - Completing the other task runs the rule: Room becomes Garden and History shows the
+#    Automation tile.
+appId: com.karyavali.app
+name: M4 - Custom fields and automation rule
+tags:
+  - m4
+  - settings
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Fields ${RUN}'
+      KEY: 'K${RUNKEY}'
+- runFlow:
+    file: ../subflows/m1/add-tasks.yaml
+    env:
+      TITLE_A: 'Paint wall ${RUN}'
+      TITLE_B: 'Fix tap ${RUN}'
+
+# --- J18 / J19: Select field "Room" ---
+- runFlow:
+    file: ../subflows/m1/project-menu.yaml
+    env:
+      ITEM: 'project.menu-settings'
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.screen'
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: 'project-settings.fields-row'
+    direction: DOWN
+- tapOn:
+    id: 'project-settings.fields-row'
+- extendedWaitUntil:
+    visible:
+      id: 'fields.screen'
+    timeout: 15000
+- takeScreenshot: m4-fields-01-empty
+- tapOn:
+    id: 'fields.add|fields.empty-add'
+- extendedWaitUntil:
+    visible:
+      id: 'edit-field.sheet'
+    timeout: 10000
+# Known bug (reported): J19 can open collapsed (only the header row on screen). Wait, then drag
+# the handle up if the body is still hidden, so the rest of the flow keeps running.
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      notVisible:
+        id: 'edit-field.name-input'
+    commands:
+      - takeScreenshot: m4-fields-bug-j19-collapsed
+      - swipe:
+          start: 50%, 95%
+          end: 50%, 20%
+          duration: 600
+- extendedWaitUntil:
+    visible:
+      id: 'edit-field.name-input'
+    timeout: 10000
+- tapOn:
+    id: 'edit-field.name-input'
+- inputText: 'Room'
+- tapOn:
+    id: 'edit-field.type-select'
+# Select adds the first option with focus; Enter adds the next one.
+- extendedWaitUntil:
+    visible:
+      id: 'edit-field.option-input-.*'
+    timeout: 5000
+- tapOn:
+    id: 'edit-field.option-input-.*'
+- inputText: 'Kitchen'
+- pressKey: Enter
+- inputText: 'Garden'
+- takeScreenshot: m4-fields-02-edit
+- tapOn:
+    id: 'edit-field.save'
+- extendedWaitUntil:
+    notVisible:
+      id: 'edit-field.sheet'
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: 'fields.row-.*'
+      text: '.*Room.*'
+    timeout: 15000
+- back
+
+# --- J20 / J21: When completed → Set Room = Garden ---
+- scrollUntilVisible:
+    element:
+      id: 'project-settings.rules-row'
+    direction: DOWN
+- tapOn:
+    id: 'project-settings.rules-row'
+- extendedWaitUntil:
+    visible:
+      id: 'rules.screen'
+    timeout: 15000
+- tapOn:
+    id: 'rules.add|rules.empty-add'
+- extendedWaitUntil:
+    visible:
+      id: 'edit-rule.screen'
+    timeout: 10000
+- tapOn:
+    id: 'edit-rule.when-row'
+- tapOn:
+    id: 'edit-rule.when-completed'
+- extendedWaitUntil:
+    visible:
+      id: 'edit-rule.add-action'
+    timeout: 10000
+- tapOn:
+    id: 'edit-rule.add-action'
+- tapOn:
+    id: 'edit-rule.action-type-field-.*'
+- tapOn: 'Garden'
+- runFlow:
+    when:
+      visible:
+        id: 'edit-rule.value-done'
+    commands:
+      - tapOn:
+          id: 'edit-rule.value-done'
+- extendedWaitUntil:
+    visible:
+      id: 'edit-rule.summary'
+    timeout: 10000
+- takeScreenshot: m4-rules-01-edit
+- tapOn:
+    id: 'edit-rule.save'
+- extendedWaitUntil:
+    visible:
+      id: 'rules.row-.*'
+    timeout: 15000
+- takeScreenshot: m4-rules-02-list
+- back
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+
+# --- T3: Room = Kitchen ---
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Paint wall ${RUN}'
+- scrollUntilVisible:
+    element:
+      id: 'task.field-row-.*'
+    direction: DOWN
+- tapOn:
+    id: 'task.field-row-.*'
+- tapOn: 'Kitchen'
+- extendedWaitUntil:
+    visible:
+      id: 'task.field-row-.*'
+      text: '.*Kitchen.*'
+    timeout: 10000
+- takeScreenshot: m4-fields-03-task
+- back
+
+# --- J4 FIELDS filter ---
+- tapOn:
+    id: 'project.chip-filter'
+- extendedWaitUntil:
+    visible:
+      id: 'filters.sheet'
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: 'filters.field-.*'
+      text: '.*Kitchen.*'
+    direction: DOWN
+- tapOn:
+    id: 'filters.field-.*'
+    text: '.*Kitchen.*'
+- takeScreenshot: m4-fields-04-filter
+- tapOn:
+    id: 'filters.show'
+- extendedWaitUntil:
+    notVisible: 'Fix tap ${RUN}.*'
+    timeout: 10000
+- assertVisible: 'Paint wall ${RUN}.*'
+- tapOn:
+    id: 'project.chip-filter'
+- tapOn:
+    id: 'filters.reset'
+- tapOn:
+    id: 'filters.show'
+- extendedWaitUntil:
+    visible: 'Fix tap ${RUN}.*'
+    timeout: 10000
+
+# --- The rule runs when "Fix tap" is completed ---
+- runFlow:
+    file: ../subflows/m1/card-menu.yaml
+    env:
+      TITLE: 'Fix tap ${RUN}'
+- tapOn:
+    id: 'task-menu.complete'
+- tapOn:
+    id: 'board.strip-done'
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Fix tap ${RUN}'
+- scrollUntilVisible:
+    element:
+      id: 'task.field-row-.*'
+      text: '.*Garden.*'
+    direction: DOWN
+    timeout: 60000
+- scrollUntilVisible:
+    element:
+      id: 'task.activity-history'
+    direction: DOWN
+- tapOn:
+    id: 'task.activity-history'
+- scrollUntilVisible:
+    element:
+      id: 'history.automation-.*'
+    direction: DOWN
+    timeout: 60000
+- assertVisible: '.*Automation.*'
+- takeScreenshot: m4-rules-03-history
+- back
+- runFlow: ../subflows/m1/archive-project.yaml

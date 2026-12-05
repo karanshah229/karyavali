@@ -111,16 +111,20 @@ tags:
     when:
       notVisible:
         id: 'task.add-item-input'
+      visible:
+        id: 'task.add-item'
     commands:
       - tapOn:
           id: 'task.add-item'
 # The new row's input is focused already; tapping it again can land on the keyboard's
-# toolbar on a phone (it opened Gboard Translate once).
+# toolbar on a phone (it opened Gboard Translate once). On the Pixel the focused field can sit
+# behind the keyboard (reported), so type without looking for it first.
 - inputText: 'Milk ${RUN}'
 - pressKey: Enter
-- extendedWaitUntil:
-    visible: 'Milk ${RUN}.*'
-    timeout: 10000
+- scrollUntilVisible:
+    element: 'Milk ${RUN}.*'
+    direction: DOWN
+    timeout: 15000
 - tapOn:
     id: 'task.checklist-checkbox-.*'
 - assertVisible:
@@ -145,16 +149,19 @@ tags:
     when:
       notVisible:
         id: 'task.add-subtask-input'
+      visible:
+        id: 'task.add-subtask'
     commands:
       - tapOn:
           id: 'task.add-subtask'
 # The new row's input is focused already; tapping it again can land on the keyboard's
-# toolbar on a phone (it opened Gboard Translate once).
+# toolbar on a phone (it opened Gboard Translate once). It can sit behind the keyboard (reported).
 - inputText: 'Sub ${RUN}'
 - pressKey: Enter
-- extendedWaitUntil:
-    visible: 'Sub ${RUN}.*'
-    timeout: 10000
+- scrollUntilVisible:
+    element: 'Sub ${RUN}.*'
+    direction: DOWN
+    timeout: 15000
 - takeScreenshot: m1-detail-02-edited
 - tapOn: 'Sub ${RUN}.*'
 - extendedWaitUntil:

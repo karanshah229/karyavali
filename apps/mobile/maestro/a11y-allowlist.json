@@ -9,7 +9,7 @@
     },
     {
       "check": "touch-target",
-      "screen": "board|list",
+      "screen": "board|list|table|calendar|swimlanes",
       "id": "project\\.chip-.*",
       "hitSlop": 6,
       "reason": "Chip (src/components/ui/chip.tsx): 36 dp visual with hitSlop 6, so the real target is 48 dp (ux-spec §17). The chip row's scroll content has 6 dp vertical padding so the slop is not clipped."

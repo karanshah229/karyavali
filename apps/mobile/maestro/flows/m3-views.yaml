@@ -1,0 +1,103 @@
+# J3 view switcher "Board · List · More ▾" (ux-spec 12A.9): Table (J14) lists both tasks with the
+# count, Calendar (J15) shows the dated task on its day and the other under "No due date",
+# Swimlanes (J16) shows lanes; back to Board (the view is remembered per project).
+appId: com.karyavali.app
+name: M3 - Table, Calendar and Swimlanes
+tags:
+  - m3
+  - board
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Views ${RUN}'
+      KEY: 'W${RUNKEY}'
+- tapOn:
+    id: 'project.fab'
+- tapOn:
+    id: 'quick-add.due-chip'
+- tapOn:
+    id: 'quick-add.option-tomorrow'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Dated ${RUN}'
+- tapOn:
+    id: 'quick-add.due-clear'
+- tapOn:
+    id: 'quick-add.priority-chip'
+- tapOn:
+    id: 'quick-add.option-high'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Undated ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+
+# Table.
+- tapOn:
+    id: 'project.view-more|project.view-compact'
+- extendedWaitUntil:
+    visible:
+      id: 'project.view-table|project.view-menu-table'
+    timeout: 10000
+- tapOn:
+    id: 'project.view-table|project.view-menu-table'
+- extendedWaitUntil:
+    visible:
+      id: 'table.view'
+    timeout: 15000
+- assertVisible:
+    id: 'table.row-.*'
+- assertVisible: 'Dated ${RUN}'
+- assertVisible: 'Undated ${RUN}'
+- assertVisible: '2 tasks'
+- takeScreenshot: m3-views-01-table
+
+# Calendar.
+- tapOn:
+    id: 'project.view-more|project.view-compact'
+- tapOn:
+    id: 'project.view-calendar|project.view-menu-calendar'
+- extendedWaitUntil:
+    visible:
+      id: 'calendar.view'
+    timeout: 15000
+- assertVisible:
+    id: 'calendar.month-title'
+- scrollUntilVisible:
+    element:
+      id: 'calendar.no-date'
+    direction: DOWN
+- assertVisible:
+    id: 'calendar.no-date'
+    text: '.*No due date · 1.*'
+- takeScreenshot: m3-views-02-calendar
+
+# Swimlanes.
+- scrollUntilVisible:
+    element:
+      id: 'project.view-more|project.view-compact'
+    direction: UP
+- tapOn:
+    id: 'project.view-more|project.view-compact'
+- tapOn:
+    id: 'project.view-swimlanes|project.view-menu-swimlanes'
+# swimlanes.view is not exposed in the hierarchy (reported); wait for a lane header instead.
+- extendedWaitUntil:
+    visible:
+      id: 'swimlanes.view|swimlanes.lane-toggle-.*'
+    timeout: 15000
+- assertVisible: 'No priority.*'
+- assertVisible: '.*Dated ${RUN}.*'
+- takeScreenshot: m3-views-03-swimlanes
+
+# Back to Board.
+- tapOn:
+    id: 'project.view-board'
+- extendedWaitUntil:
+    visible:
+      id: 'board.view'
+    timeout: 10000
+- runFlow: ../subflows/m1/archive-project.yaml

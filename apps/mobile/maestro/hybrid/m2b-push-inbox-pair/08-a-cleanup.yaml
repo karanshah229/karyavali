@@ -1,0 +1,9 @@
+# A: B left the task → the pill goes away; archive the project.
+appId: com.karyavali.app
+---
+- extendedWaitUntil:
+    notVisible:
+      id: 'task.presence'
+    timeout: 90000
+- back
+- runFlow: ../../subflows/m1/archive-project.yaml

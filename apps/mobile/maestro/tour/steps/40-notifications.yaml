@@ -1,0 +1,15 @@
+# Tour step (M2b): P7 Notifications.
+appId: com.karyavali.app
+---
+- runFlow: ../../subflows/open-profile.yaml
+- scrollUntilVisible:
+    element:
+      id: 'profile.notifications-row'
+    direction: DOWN
+- tapOn:
+    id: 'profile.notifications-row'
+- extendedWaitUntil:
+    visible:
+      id: 'notifications.screen'
+    timeout: 15000
+- waitForAnimationToEnd

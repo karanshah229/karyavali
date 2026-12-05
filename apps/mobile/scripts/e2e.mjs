@@ -61,7 +61,7 @@ const includeTags = tagOpt('--include-tags');
 const excludeTags = tagOpt('--exclude-tags') ?? [];
 // Defaults: no targets → all flows + matching hybrids; targets → those flows only;
 // --hybrid with no targets → hybrids only.
-const runFlows = targets.length > 0 || !hybridOpt;
+const runFlows = targets.length > 0 || !hybridOpt || hybridOpt === 'none';
 const hybridSel = hybridOpt ?? (targets.length ? 'none' : 'all');
 if (!targets.length && (includeTags || excludeTags.length)) {
   // Maestro refuses a folder whose config.yaml orders flows the tag filter removes, so pick the

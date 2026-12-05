@@ -1,0 +1,26 @@
+# Close P12 (Cancel / Back), leave J5 and archive the project.
+appId: com.karyavali.app
+---
+- runFlow:
+    when:
+      visible:
+        id: 'export.cancel'
+    commands:
+      - tapOn:
+          id: 'export.cancel'
+- runFlow:
+    when:
+      visible:
+        id: 'export.sheet'
+    commands:
+      - back
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.screen'
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 10000
+- runFlow: ../../subflows/m1/archive-project.yaml

@@ -1,0 +1,9 @@
+# B: sees A on the same task, then leaves it.
+appId: com.karyavali.app
+---
+- extendedWaitUntil:
+    visible:
+      id: 'task.presence'
+    timeout: 60000
+- takeScreenshot: pair-b-07-presence
+- back

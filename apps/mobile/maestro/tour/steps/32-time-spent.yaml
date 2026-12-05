@@ -1,0 +1,27 @@
+# Tour step (M3): T20 Time spent sheet from T3 "Plan the trip" (Add details → Time spent).
+appId: com.karyavali.app
+---
+- runFlow:
+    when:
+      visible:
+        id: 'add-relation.cancel'
+    commands:
+      - tapOn:
+          id: 'add-relation.cancel'
+- extendedWaitUntil:
+    notVisible:
+      id: 'add-relation.sheet'
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: 'task.add-details'
+    direction: DOWN
+- tapOn:
+    id: 'task.add-details'
+- tapOn:
+    id: 'task.add-details-time'
+- extendedWaitUntil:
+    visible:
+      id: 'time.sheet'
+    timeout: 15000
+- waitForAnimationToEnd

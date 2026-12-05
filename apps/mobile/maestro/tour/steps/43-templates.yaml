@@ -1,0 +1,32 @@
+# Tour step (M4): J22 Templates inside New project.
+appId: com.karyavali.app
+---
+- repeat:
+    while:
+      notVisible:
+        id: 'projects.screen|inbox.screen|my-tasks.screen|search.screen'
+    times: 5
+    commands:
+      - back
+- tapOn: 'Projects'
+- extendedWaitUntil:
+    visible:
+      id: 'projects.screen'
+    timeout: 20000
+- tapOn:
+    id: 'projects.new-project|projects.empty-new-project'
+- extendedWaitUntil:
+    visible:
+      id: 'new-project.screen'
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: 'new-project.template-row'
+    direction: DOWN
+- tapOn:
+    id: 'new-project.template-row'
+- extendedWaitUntil:
+    visible:
+      id: 'templates.screen'
+    timeout: 10000
+- waitForAnimationToEnd

@@ -3,8 +3,10 @@ appId: com.karyavali.app
 ---
 - tapOn:
     id: 'filters.show'
-- tapOn:
-    id: 'project.view-board'
+- runFlow:
+    file: ../../subflows/m3/switch-view.yaml
+    env:
+      VIEW: 'board'
 - extendedWaitUntil:
     visible:
       id: 'board.view'

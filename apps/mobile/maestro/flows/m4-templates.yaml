@@ -1,0 +1,89 @@
+# Templates (ux-spec 12B.15–12B.16): J2 → "Template" → J22 → built-in "Trip" → J23 preview → "Use
+# template" → back on J2 with the template chosen → Create → the project has the Trip statuses
+# (Ideas / Planning / Booked), its starter tasks and its fields.
+appId: com.karyavali.app
+name: M4 - Project from a built-in template
+tags:
+  - m4
+  - board
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow: ../subflows/m1/open-projects.yaml
+- tapOn:
+    id: 'projects.new-project|projects.empty-new-project'
+- extendedWaitUntil:
+    visible:
+      id: 'new-project.name-input'
+    timeout: 15000
+- tapOn:
+    id: 'new-project.name-input'
+- inputText: 'Trip ${RUN}'
+- hideKeyboard
+- tapOn:
+    id: 'new-project.key-input'
+- eraseText: 10
+- inputText: 'J${RUNKEY}'
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: 'new-project.template-row'
+    direction: DOWN
+- tapOn:
+    id: 'new-project.template-row'
+- extendedWaitUntil:
+    visible:
+      id: 'templates.screen'
+    timeout: 10000
+- takeScreenshot: m4-templates-01-list
+- tapOn:
+    id: 'templates.row-trip'
+- extendedWaitUntil:
+    visible:
+      id: 'template-preview.screen'
+    timeout: 10000
+- assertVisible: '.*Planning.*'
+- takeScreenshot: m4-templates-02-preview
+- scrollUntilVisible:
+    element:
+      id: 'template-preview.use'
+    direction: DOWN
+- tapOn:
+    id: 'template-preview.use'
+- extendedWaitUntil:
+    visible:
+      id: 'new-project.template-footnote'
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: 'new-project.name-input'
+    direction: UP
+- assertVisible:
+    id: 'new-project.name-input'
+    text: 'Trip ${RUN}'
+- tapOn:
+    id: 'new-project.create'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 30000
+- assertVisible:
+    id: 'board.strip-.*'
+    text: '.*Ideas.*'
+- assertVisible:
+    id: 'board.strip-.*'
+    text: '.*Planning.*'
+- extendedWaitUntil:
+    visible: 'Book travel.*'
+    timeout: 30000
+- takeScreenshot: m4-templates-03-board
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Book travel'
+- scrollUntilVisible:
+    element:
+      id: 'task.field-row-.*'
+      text: '.*Cost.*'
+    direction: DOWN
+- back
+- runFlow: ../subflows/m1/archive-project.yaml

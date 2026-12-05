@@ -1,0 +1,37 @@
+# B, used only when no push arrived (so the rest still runs): the app is brought back to the
+# front; the Inbox tab shows the unread assignment row and the badge; tapping it opens T3 and
+# marks it read.
+appId: com.karyavali.app
+---
+- launchApp:
+    appId: com.karyavali.app
+    stopApp: false
+- tapOn: 'Inbox.*'
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.screen'
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.row-.*'
+      text: '.*assigned you.*Ping ${RUN}.*'
+    timeout: 60000
+- assertVisible: 'Inbox, \d+ unread.*'
+- takeScreenshot: pair-b-03b-inbox-unread
+- tapOn:
+    id: 'inbox.row-.*'
+    text: '.*assigned you.*Ping ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'task.screen'
+    timeout: 30000
+- assertVisible: 'Ping ${RUN}'
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.screen'
+    timeout: 15000
+- assertNotVisible:
+    id: 'inbox.row-.*'
+    text: 'Unread\..*Ping ${RUN}.*'
+- takeScreenshot: pair-b-03b-inbox-read

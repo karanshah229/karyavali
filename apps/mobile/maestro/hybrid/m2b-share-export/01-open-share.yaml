@@ -1,0 +1,37 @@
+# Share part 1: a personal task (no other people) → T3 "Share" → T11 sheet with the message
+# preview. The hybrid taps the primary button with adb ("Choose a chat on WhatsApp" when WhatsApp
+# is installed, "Share…" otherwise) and backs out of WhatsApp / the share sheet with Back.
+appId: com.karyavali.app
+---
+- runFlow: ../../subflows/as-user-1.yaml
+- runFlow:
+    file: ../../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Share ${RUN}'
+      KEY: 'N${RUNKEY}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Share me ${RUN}'
+- runFlow: ../../subflows/m1/close-quick-add.yaml
+- runFlow:
+    file: ../../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Share me ${RUN}'
+- tapOn:
+    id: 'task.share'
+- extendedWaitUntil:
+    visible:
+      id: 'share.sheet'
+    timeout: 10000
+- assertVisible:
+    id: 'share.preview'
+- assertVisible: '.*Share me ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'share.send'
+      enabled: true
+    timeout: 10000
+- takeScreenshot: m2b-share-01-sheet

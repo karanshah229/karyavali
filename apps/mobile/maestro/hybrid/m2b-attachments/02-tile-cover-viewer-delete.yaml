@@ -1,0 +1,85 @@
+# Attachments part 2 (after the picker returned): the tile uploads, long-press → "Set as cover"
+# shows the cover; tap → T14 viewer (counter "1 of 1"), close; long-press → Delete → confirm.
+appId: com.karyavali.app
+---
+- extendedWaitUntil:
+    visible:
+      id: 'task.attachment-(?!add|menu|delete|set-cover|error).*'
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: 'task.attachments-header'
+      text: 'Attachments · 1|ATTACHMENTS · 1'
+    timeout: 30000
+# Uploaded: the "Uploading" / "Waiting" label is gone.
+- extendedWaitUntil:
+    notVisible: '.*(Uploading|Waiting to upload).*'
+    timeout: 90000
+- takeScreenshot: m2b-attach-01-tile
+- longPressOn:
+    id: 'task.attachment-(?!add|menu|delete|set-cover|error).*'
+- extendedWaitUntil:
+    visible:
+      id: 'task.attachment-set-cover'
+    timeout: 10000
+- tapOn:
+    id: 'task.attachment-set-cover'
+- scrollUntilVisible:
+    element:
+      id: 'task.cover'
+    direction: UP
+    timeout: 20000
+- takeScreenshot: m2b-attach-02-cover
+- scrollUntilVisible:
+    element:
+      id: 'task.attachment-(?!add|menu|delete|set-cover|error).*'
+    direction: DOWN
+- tapOn:
+    id: 'task.attachment-(?!add|menu|delete|set-cover|error).*'
+- extendedWaitUntil:
+    visible:
+      id: 'viewer.screen'
+    timeout: 15000
+- takeScreenshot: m2b-attach-03-viewer
+# The viewer's bars hide after a moment; a tap on the photo shows them again.
+- runFlow:
+    when:
+      notVisible:
+        id: 'viewer.close'
+    commands:
+      - tapOn:
+          point: 50%, 50%
+- extendedWaitUntil:
+    visible:
+      id: 'viewer.close'
+    timeout: 5000
+- assertVisible:
+    id: 'viewer.counter'
+- takeScreenshot: m2b-attach-04-viewer-bars
+- tapOn:
+    id: 'viewer.close'
+- extendedWaitUntil:
+    notVisible:
+      id: 'viewer.screen'
+    timeout: 10000
+- longPressOn:
+    id: 'task.attachment-(?!add|menu|delete|set-cover|error).*'
+- tapOn:
+    id: 'task.attachment-delete'
+- extendedWaitUntil:
+    visible:
+      id: 'task.attachment-delete-confirm'
+    timeout: 10000
+- tapOn:
+    id: 'task.attachment-delete-confirm'
+- extendedWaitUntil:
+    notVisible:
+      id: 'task.cover'
+    timeout: 20000
+# The section stays (empty) for the rest of this visit, because it was opened from Add details.
+- extendedWaitUntil:
+    notVisible:
+      id: 'task.attachment-(?!add|menu|delete|set-cover|error).*'
+    timeout: 20000
+- back
+- runFlow: ../../subflows/m1/archive-project.yaml

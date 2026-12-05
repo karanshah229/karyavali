@@ -1,0 +1,29 @@
+# Tour step (M2b): I1 Inbox of user 4.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'edit-rule.cancel'
+- runFlow:
+    when:
+      visible:
+        id: 'edit-rule.discard-confirm'
+    commands:
+      - tapOn:
+          id: 'edit-rule.discard-confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'rules.screen'
+    timeout: 10000
+- repeat:
+    while:
+      notVisible:
+        id: 'projects.screen|inbox.screen|my-tasks.screen|search.screen'
+    times: 5
+    commands:
+      - back
+- tapOn: 'Inbox.*'
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.screen'
+    timeout: 20000
+- waitForAnimationToEnd

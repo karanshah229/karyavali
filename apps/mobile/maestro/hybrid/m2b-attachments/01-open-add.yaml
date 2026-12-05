@@ -1,0 +1,33 @@
+# Attachments part 1: a project + task, T3 → Add details → "Attachment" → the Add attachment menu
+# (the hybrid taps "Choose photos" with adb and picks the pushed test photo).
+appId: com.karyavali.app
+---
+- runFlow: ../../subflows/as-user-1.yaml
+- runFlow:
+    file: ../../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Attach ${RUN}'
+      KEY: 'E${RUNKEY}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Photo task ${RUN}'
+- runFlow: ../../subflows/m1/close-quick-add.yaml
+- runFlow:
+    file: ../../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Photo task ${RUN}'
+- scrollUntilVisible:
+    element:
+      id: 'task.add-details'
+    direction: DOWN
+- tapOn:
+    id: 'task.add-details'
+- tapOn: 'Attachment'
+- extendedWaitUntil:
+    visible:
+      id: 'task.attachment-add-photos'
+    timeout: 10000
+- waitForAnimationToEnd

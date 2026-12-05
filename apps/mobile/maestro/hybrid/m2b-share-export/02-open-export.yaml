@@ -1,0 +1,47 @@
+# Export part: after the share sheet, close T11, go to J5 → "Export project…" (P12) → CSV →
+# Export → the file row shows (name and size). The hybrid taps "Share…" with adb and backs out.
+appId: com.karyavali.app
+---
+- runFlow:
+    when:
+      visible:
+        id: 'share.cancel'
+    commands:
+      - tapOn:
+          id: 'share.cancel'
+- extendedWaitUntil:
+    notVisible:
+      id: 'share.sheet'
+    timeout: 10000
+- back
+- runFlow:
+    file: ../../subflows/m1/project-menu.yaml
+    env:
+      ITEM: 'project.menu-settings'
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.screen'
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: 'project-settings.export-row'
+    direction: DOWN
+- tapOn:
+    id: 'project-settings.export-row'
+- extendedWaitUntil:
+    visible:
+      id: 'export.sheet'
+    timeout: 10000
+- tapOn:
+    id: 'export.format-csv'
+- takeScreenshot: m2b-export-01-sheet
+- tapOn:
+    id: 'export.start'
+- extendedWaitUntil:
+    visible:
+      id: 'export.file'
+    timeout: 90000
+- assertVisible:
+    id: 'export.file'
+    text: '.*N${RUNKEY}-.*\.csv.*'
+- takeScreenshot: m2b-export-02-file

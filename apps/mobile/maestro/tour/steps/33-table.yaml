@@ -1,0 +1,23 @@
+# Tour step (M3): J14 Table view of "Tour shared".
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'time.done'
+- extendedWaitUntil:
+    notVisible:
+      id: 'time.sheet'
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- runFlow:
+    file: ../../subflows/m3/switch-view.yaml
+    env:
+      VIEW: 'table'
+- extendedWaitUntil:
+    visible:
+      id: 'table.view'
+    timeout: 15000
+- waitForAnimationToEnd

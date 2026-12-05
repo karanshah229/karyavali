@@ -1,0 +1,21 @@
+# Tour step (M3): P9 Groups of user 4 (empty state).
+appId: com.karyavali.app
+---
+- back
+- scrollUntilVisible:
+    element:
+      id: 'profile.people-row'
+    direction: UP
+- tapOn:
+    id: 'profile.people-row'
+- extendedWaitUntil:
+    visible:
+      id: 'people.screen'
+    timeout: 15000
+- tapOn:
+    id: 'people.groups-row'
+- extendedWaitUntil:
+    visible:
+      id: 'groups.screen'
+    timeout: 15000
+- waitForAnimationToEnd

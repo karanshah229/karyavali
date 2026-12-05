@@ -1,0 +1,12 @@
+# Tour step (M3): J16 Swimlanes view.
+appId: com.karyavali.app
+---
+- runFlow:
+    file: ../../subflows/m3/switch-view.yaml
+    env:
+      VIEW: 'swimlanes'
+- extendedWaitUntil:
+    visible:
+      id: 'swimlanes.view|swimlanes.lane-toggle-.*'
+    timeout: 15000
+- waitForAnimationToEnd

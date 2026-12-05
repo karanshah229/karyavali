@@ -1,0 +1,31 @@
+# Tour step (M4): J18 Fields of "Tour shared" (empty state). The view goes back to Board first
+# (it is remembered per project and other steps expect the board).
+appId: com.karyavali.app
+---
+- runFlow:
+    file: ../../subflows/m3/switch-view.yaml
+    env:
+      VIEW: 'board'
+- extendedWaitUntil:
+    visible:
+      id: 'board.view'
+    timeout: 10000
+- runFlow:
+    file: ../../subflows/m1/project-menu.yaml
+    env:
+      ITEM: 'project.menu-settings'
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.screen'
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: 'project-settings.fields-row'
+    direction: DOWN
+- tapOn:
+    id: 'project-settings.fields-row'
+- extendedWaitUntil:
+    visible:
+      id: 'fields.screen'
+    timeout: 15000
+- waitForAnimationToEnd

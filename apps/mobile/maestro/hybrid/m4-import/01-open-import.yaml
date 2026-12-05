@@ -1,0 +1,24 @@
+# Import part 1: P1 → Import and export (P11) → "Import tasks from a file…" → P13 step 1. The
+# hybrid taps "Choose a file" with adb and picks fixtures/import-small.csv in the system picker.
+appId: com.karyavali.app
+---
+- runFlow: ../../subflows/as-user-1.yaml
+- runFlow: ../../subflows/open-profile.yaml
+- scrollUntilVisible:
+    element:
+      id: 'profile.import-export-row'
+    direction: DOWN
+- tapOn:
+    id: 'profile.import-export-row'
+- extendedWaitUntil:
+    visible:
+      id: 'import-export.screen'
+    timeout: 15000
+- takeScreenshot: m4-import-01-p11
+- tapOn:
+    id: 'import-export.import'
+- extendedWaitUntil:
+    visible:
+      id: 'import.choose-file'
+    timeout: 10000
+- waitForAnimationToEnd

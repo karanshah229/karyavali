@@ -1,0 +1,10 @@
+# Tour step (M4): J21 New rule (nothing chosen yet).
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'rules.add|rules.empty-add'
+- extendedWaitUntil:
+    visible:
+      id: 'edit-rule.screen'
+    timeout: 10000
+- waitForAnimationToEnd

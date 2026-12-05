@@ -1,0 +1,194 @@
+# M3 linked task, move and copy (ux-spec 12A.2–12A.8), one user with two projects:
+#  - T3 ⋯ "Show in another project…" → T15 → Target (T18 warning once per account) → Linked task.
+#    The original then moves to Doing → the Linked card in Target follows it into Doing.
+#  - T3 ⋯ "Move to project…" → Target → T19 "Move" → the task is in Target with a new ID.
+#  - T3 ⋯ "Make a copy…" → T16 → Copy → both show each other under Relations (Clones).
+appId: com.karyavali.app
+name: M3 - Linked task, move and copy
+tags:
+  - m3
+  - task
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Target ${RUN}'
+      KEY: 'X${RUNKEY}'
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Origin ${RUN}'
+      KEY: 'Y${RUNKEY}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Shown ${RUN}'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Moved ${RUN}'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Copied ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+
+# --- Linked task ---
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Shown ${RUN}'
+- tapOn:
+    id: 'task.more'
+- tapOn:
+    id: 'task.menu-add-to-project'
+- extendedWaitUntil:
+    visible:
+      id: 'project-picker.sheet'
+    timeout: 10000
+- takeScreenshot: m3-linked-01-picker
+- tapOn:
+    id: 'project-picker.row-.*'
+    text: '.*Target ${RUN}.*'
+- runFlow:
+    when:
+      visible:
+        id: 'linked-warning.dialog'
+    commands:
+      - takeScreenshot: m3-linked-02-warning
+      - tapOn:
+          id: 'linked-warning.add'
+- extendedWaitUntil:
+    visible:
+      id: 'project-picker.added-.*'
+    timeout: 15000
+- tapOn:
+    id: 'project-picker.done'
+- extendedWaitUntil:
+    notVisible:
+      id: 'project-picker.sheet'
+    timeout: 10000
+# Original → Doing.
+- tapOn:
+    id: 'task.status-pill'
+- tapOn:
+    id: 'task.status-option-doing'
+- extendedWaitUntil:
+    visible:
+      id: 'task.status-pill'
+      text: '.*Doing.*'
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: 'task.mirror-count'
+    timeout: 60000
+- back
+
+# --- Move ---
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Moved ${RUN}'
+- tapOn:
+    id: 'task.more'
+- tapOn:
+    id: 'task.menu-move'
+- extendedWaitUntil:
+    visible:
+      id: 'project-picker.sheet'
+    timeout: 10000
+- tapOn:
+    id: 'project-picker.row-.*'
+    text: '.*Target ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'move-confirm.dialog'
+    timeout: 10000
+- assertVisible: 'Move to Target ${RUN}\?'
+- takeScreenshot: m3-move-01-confirm
+- tapOn:
+    id: 'move-confirm.move'
+- extendedWaitUntil:
+    visible:
+      id: 'task.short-id'
+      text: '.*X${RUNKEY}-.*'
+    timeout: 60000
+- takeScreenshot: m3-move-02-moved
+- back
+
+# --- Copy ---
+- runFlow:
+    file: ../subflows/m1/open-projects.yaml
+- tapOn: 'Origin ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Copied ${RUN}'
+- tapOn:
+    id: 'task.more'
+- tapOn:
+    id: 'task.menu-copy'
+- extendedWaitUntil:
+    visible:
+      id: 'copy.sheet'
+    timeout: 10000
+- takeScreenshot: m3-copy-01-sheet
+- tapOn:
+    id: 'copy.create'
+- extendedWaitUntil:
+    notVisible:
+      id: 'copy.sheet'
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: 'task.relations-group-.*'
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: m3-copy-02-relations
+# The copy opens on top of the original: back until the board.
+- repeat:
+    while:
+      notVisible:
+        id: 'project.screen'
+    times: 3
+    commands:
+      - back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- assertNotVisible: 'Moved ${RUN}.*'
+
+# --- Target: the Linked card follows the original into Doing; the moved task is here ---
+- runFlow:
+    file: ../subflows/m1/open-projects.yaml
+- tapOn: 'Target ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: 'board.card-linked-.*'
+    timeout: 30000
+- assertVisible: '.*Moved ${RUN}.*'
+- tapOn:
+    id: 'board.strip-doing'
+- extendedWaitUntil:
+    visible: '.*Shown ${RUN}.*Doing.*'
+    timeout: 60000
+- takeScreenshot: m3-linked-03-follows
+- runFlow: ../subflows/m1/archive-project.yaml
+- tapOn: 'Origin ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- runFlow: ../subflows/m1/archive-project.yaml

@@ -59,7 +59,7 @@ appId: com.karyavali.app
 # landing tab itself), then My Tasks.
 - extendedWaitUntil:
     visible:
-      id: 'my-tasks.screen|projects.screen|search.screen'
+      id: 'my-tasks.screen|projects.screen|search.screen|inbox.screen'
     timeout: 60000
 - tapOn: 'My Tasks'
 - extendedWaitUntil:

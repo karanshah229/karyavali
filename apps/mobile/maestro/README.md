@@ -118,6 +118,33 @@ User 1's "Ravi Contact" (user 2) and "Not Joined Contact" (user 5) come from `pe
 run, optionally installs `--apk` on both, streams `logcat-a.txt` / `logcat-b.txt` and restores both
 devices. `KV_PAIR_FROM=<step file>` resumes the two-device hybrid part-way (debugging).
 
+### M2b, M3 and M4 flows (tags `m2b`, `m3`, `m4`)
+
+Same pattern as M1/M2a. First run on b5212f5 (2026-12-05); results and open app bugs in
+`.ai/engineering/progress-log.md`.
+
+| Flow | Tags | Covers |
+|---|---|---|
+| `m2b-saved-filters.yaml` | m2b, board | J4 High → "Save filter…" dialog → saved chip; Reset; chip re-applies; long-press → Delete |
+| `m2b-notification-settings.yaml` | m2b, profile | P7 switches checked state, kept after reopening; reminders off hides "Remind me"; lead menu |
+| `m3-views.yaml` | m3, board | More ▾ → Table (rows, "2 tasks"), Calendar ("No due date · 1"), Swimlanes, back to Board |
+| `m3-time-repeat.yaml` | m3, task | T20 30m from Add details (total, entry, T3 row); T21 Every day → "Repeats …"; complete → "Next one: …" and a new open card |
+| `m3-linked-move-copy.yaml` | m3, task | Two projects: Show in another project (T15/T18) → original to Doing → Linked card follows into Doing; Move to project (T19, new ID); Make a copy (T16, Clones relation) |
+| `m3-groups.yaml` | m3, people | P3 → Groups → New (T10 group mode, name + Ravi Contact) → row "1 person" → P10 → Delete group |
+| `m4-fields-rules.yaml` | m4, settings | J18/J19 Select field Room (Kitchen/Garden); J20/J21 rule When completed → Set Room Garden; T3 value; J4 FIELDS filter; completing runs the rule, History Automation tile |
+| `m4-rules.yaml` | m4, settings | J20/J21 rule When completed → Set priority High (no fields needed); completing runs it; History Automation tile |
+| `m4-templates.yaml` | m4, board | J2 → Template → J22 Trip → J23 preview → Use → Create → Ideas/Planning/Booked, starter tasks, Cost field |
+
+| Hybrid | Tags | Covers |
+|---|---|---|
+| `m2b-attachments` | m2b, attachments | Emulator only. Pushes `fixtures/test-photo.png`, T3 → Add details → Attachment → Choose photos (adb tap) → system photo picker: taps the photo and the picker's Add → upload, Set as cover, T14 viewer, Delete. The camera path is not driven |
+| `m2b-share-export` | m2b, m4, share | T3 Share → T11 primary (adb tap): WhatsApp chat picker when installed, else the share sheet; J5 → Export project… CSV → file row → Share… → share sheet. Both closed with Back only |
+| `m4-import` | m4, import | Emulator only. Pushes `fixtures/import-small.csv` to Download; P11 → Import → Choose a file (adb tap) → document picker: taps the file (Downloads root if needed) → wizard to the end → 3 tasks in the new project |
+| `m2b-push-inbox-pair` | m2b, m3, two-device | `devices: 2` (`npm run e2e:pair -- --hybrid m2b-push-inbox-pair`). B in background; A shares a project and assigns "Ping" to B → push on B (`dumpsys notification`, our package) → tap it in the shade → T3 on the Inbox tab (no push within 120 s: fails at the end but goes on with `03b`, the Inbox row opened from the tab); A @mentions B → unread row, "Inbox, n unread", Mentions filter, Mark all as read; presence pill on both; B leaves → pill gone |
+
+Shared helpers for windows outside the app: `maestro/hybrid/_lib/system-ui.mjs` (no `hybrid.mjs`,
+so it is not loaded as a hybrid). Fixtures: `maestro/fixtures/`.
+
 ### Hybrid flows (`maestro/hybrid/<name>/`)
 
 Some steps need adb, which Maestro cannot run: each hybrid is a `hybrid.mjs` that runs its own
@@ -179,6 +206,12 @@ Assignees and Comments, T12 Add relation. The data is created once per dev accou
 `subflows/m2a/tour-seed.yaml` (step 28 runs it when the project is missing); run
 `npm run e2e -- --emulator maestro/tour/seed-m2a.yaml` once before a first M2a tour so that steps
 05/06/27 (which list it) are the same on every run. T13 needs a relation and is not in the tour.
+
+M2b/M3/M4 steps 32–43 continue in "Tour shared" and the account screens: T20 Time spent, J14 Table,
+J15 Calendar (day cells, month title and agenda masked: they follow today), J16 Swimlanes (the view is
+put back to Board in step 36), J18 Fields, J20 Rules, J21 New rule, I1 Inbox, P7 Notifications, P11
+Import and export, P9 Groups, J22 Templates. Attachments, the viewer and push need data or another
+app and are covered by the hybrids, not the tour.
 
 Themes: `light`, `dark` (system `cmd uimode night yes`; the app is on Appearance "System"),
 `large` (light at `font_scale 2.0`). Files: `current/<device>/<screen>-<theme>.png`, where device is

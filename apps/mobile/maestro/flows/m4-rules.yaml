@@ -1,0 +1,118 @@
+# Automation rule without custom fields (ux-spec 12B.7–12B.10): J5 → Rules (J20) → Add rule → J21:
+# When "A task is completed" → Then "Set priority…" High → Save; completing a task runs the rule:
+# priority becomes High and History shows the Automation tile.
+appId: com.karyavali.app
+name: M4 - Automation rule
+tags:
+  - m4
+  - settings
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Rules ${RUN}'
+      KEY: 'Q${RUNKEY}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Ruled ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- runFlow:
+    file: ../subflows/m1/project-menu.yaml
+    env:
+      ITEM: 'project.menu-settings'
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.screen'
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: 'project-settings.rules-row'
+    direction: DOWN
+- tapOn:
+    id: 'project-settings.rules-row'
+- extendedWaitUntil:
+    visible:
+      id: 'rules.screen'
+    timeout: 15000
+- takeScreenshot: m4-rules-00-empty
+- tapOn:
+    id: 'rules.add|rules.empty-add'
+- extendedWaitUntil:
+    visible:
+      id: 'edit-rule.screen'
+    timeout: 10000
+- tapOn:
+    id: 'edit-rule.when-row'
+- tapOn:
+    id: 'edit-rule.when-completed'
+- extendedWaitUntil:
+    visible:
+      id: 'edit-rule.add-action'
+    timeout: 10000
+- tapOn:
+    id: 'edit-rule.add-action'
+- tapOn:
+    id: 'edit-rule.action-type-priority'
+- tapOn:
+    id: 'edit-rule.value-high'
+- runFlow:
+    when:
+      visible:
+        id: 'edit-rule.value-done'
+    commands:
+      - tapOn:
+          id: 'edit-rule.value-done'
+- extendedWaitUntil:
+    visible:
+      id: 'edit-rule.summary'
+    timeout: 10000
+- takeScreenshot: m4-rules-01-edit
+- tapOn:
+    id: 'edit-rule.save'
+- extendedWaitUntil:
+    visible:
+      id: 'rules.row-.*'
+    timeout: 15000
+- takeScreenshot: m4-rules-02-list
+- back
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- runFlow:
+    file: ../subflows/m1/card-menu.yaml
+    env:
+      TITLE: 'Ruled ${RUN}'
+- tapOn:
+    id: 'task-menu.complete'
+- tapOn:
+    id: 'board.strip-done'
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Ruled ${RUN}'
+- extendedWaitUntil:
+    visible:
+      id: 'task.priority-row'
+      text: '.*High.*'
+    timeout: 60000
+- scrollUntilVisible:
+    element:
+      id: 'task.activity-history'
+    direction: DOWN
+- tapOn:
+    id: 'task.activity-history'
+- scrollUntilVisible:
+    element:
+      id: 'history.automation-.*'
+    direction: DOWN
+    timeout: 60000
+- assertVisible: '.*Automation.*'
+- takeScreenshot: m4-rules-03-history
+- back
+- runFlow: ../subflows/m1/archive-project.yaml

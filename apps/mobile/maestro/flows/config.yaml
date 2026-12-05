@@ -21,3 +21,12 @@ executionOrder:
     - M2a - Comments, reply, react, edit and delete
     - M2a - Relations, blocked and complete anyway
     - M2a - Assign, Mine chip and People filter
+    - M2b - Saved filters
+    - M2b - Notification settings
+    - M3 - Table, Calendar and Swimlanes
+    - M3 - Time spent and repeat
+    - M3 - Linked task, move and copy
+    - M3 - Groups
+    - M4 - Custom fields and automation rule
+    - M4 - Automation rule
+    - M4 - Project from a built-in template

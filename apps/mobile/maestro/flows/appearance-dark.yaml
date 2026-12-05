@@ -35,7 +35,7 @@ tags:
     appId: com.karyavali.app
 - extendedWaitUntil:
     visible:
-      id: 'my-tasks.screen|projects.screen|search.screen'
+      id: 'my-tasks.screen|projects.screen|search.screen|inbox.screen'
     timeout: 60000
 - tapOn: 'My Tasks'
 - takeScreenshot: appearance-03-my-tasks-dark

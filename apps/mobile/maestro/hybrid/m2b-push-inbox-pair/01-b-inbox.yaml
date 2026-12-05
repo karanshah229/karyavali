@@ -1,0 +1,18 @@
+# B (phone, user 2): signed in (notifications allowed at launch), Inbox tab open; the hybrid then
+# sends the app to the background with Home so the next push shows as a notification.
+appId: com.karyavali.app
+---
+- runFlow: ../../subflows/as-user-2.yaml
+- tapOn: 'Inbox.*'
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.screen'
+    timeout: 20000
+- runFlow:
+    when:
+      visible:
+        id: 'notify.priming-not-now'
+    commands:
+      - tapOn:
+          id: 'notify.priming-not-now'
+- takeScreenshot: pair-b-01-inbox
