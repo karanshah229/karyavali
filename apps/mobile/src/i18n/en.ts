@@ -93,7 +93,9 @@ export const en = {
     offline: 'Offline · Changes are saved on this phone',
     offlineLabel: 'Offline. Changes are saved on this phone.',
     profileButton: 'Profile and settings',
-    tabs: { myTasks: 'My Tasks', projects: 'Projects', search: 'Search' },
+    tabs: { myTasks: 'My Tasks', projects: 'Projects', inbox: 'Inbox', search: 'Search' },
+    /** Android tab label with the badge (12.2): "Inbox, 3 unread". */
+    inboxUnreadLabel: 'Inbox, {n} unread',
   },
   myTasks: { emptyTitle: 'Nothing here yet', emptyBody: 'Your tasks will show up here.' },
   projects: {

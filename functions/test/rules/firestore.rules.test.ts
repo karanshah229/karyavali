@@ -186,8 +186,9 @@ describe('people', () => {
     await assertFails(setDoc(doc(as('bob'), 'people/bob'), { state: 'active' }));
   });
 
+  // devices, inbox, prefs and savedFilters have validated rules since M2b (firestore.m2b.rules.test.ts).
   it('user-owned subcollections are owner-only', async () => {
-    for (const sub of ['devices', 'inbox', 'prefs', 'savedFilters', 'groups']) {
+    for (const sub of ['groups']) {
       await assertSucceeds(setDoc(doc(as('alice'), `people/alice/${sub}/x`), { a: 1 }));
       await assertSucceeds(getDoc(doc(as('alice'), `people/alice/${sub}/x`)));
       await assertFails(getDoc(doc(as('bob'), `people/alice/${sub}/x`)));

@@ -14,6 +14,8 @@ import { claimPerson } from '../people/service';
 import { ensurePersonalProject } from '../projects/service';
 import { writeAuditEvents } from '../audit/service';
 import { activatePendingMemberships, assignedLiveTasks } from '../collab/service';
+import { notifyJoined } from '../notify/triggers';
+import { valuesEqual } from '../lib/equality';
 
 /**
  * Blocking sign-up hook: activate the dormant person for this number (or
@@ -52,6 +54,8 @@ export const onPersonWritten = onDocumentWritten('people/{personId}', async (eve
     await publicRef.delete();
     return;
   }
+  // The unread Inbox counter (M2b) changes often and affects nothing here.
+  if (before && onlyCounterChanged(before, after)) return;
   const next = toPublicFields(after);
   const existing = (await publicRef.get()).data() as Partial<PublicFields> | undefined;
   if (!sameProjection(existing, next))
@@ -75,6 +79,18 @@ export const onPersonWritten = onDocumentWritten('people/{personId}', async (eve
         { actorId: personId, actorKind: 'system' },
         [{ type: 'person_joined', field: null, old: null, new: personId, meta: { personId } }],
       );
-    logger.info('dormant person joined', { personId, activated, tasks: tasks.length });
+    // M2b: tell the people who assigned or added them (their own Inbox backlog stays unread,
+    // with no catch-up pushes).
+    const told = await notifyJoined(db(), { eventId: event.id, personId }).catch((err: unknown) => {
+      logger.error('joined notifications failed', { personId, error: String(err) });
+      return 0;
+    });
+    logger.info('dormant person joined', { personId, activated, tasks: tasks.length, told });
   }
 });
+
+function onlyCounterChanged(before: object, after: object): boolean {
+  const b = { ...(before as Record<string, unknown>), inboxUnread: null };
+  const a = { ...(after as Record<string, unknown>), inboxUnread: null };
+  return valuesEqual(a, b);
+}

@@ -38,6 +38,10 @@
  * | comment_edited           | body         | old / new body                | commentId, mentionIds, addedMentionIds    |
  * | comment_deleted          | body         | null / null (text: author-only store) | commentId                         |
  * | shared_whatsapp          | null         | null / null                   | channel                                   |
+ * | attachment_added (M2b)   | attachments  | null / attachmentId           | attachmentId, name, mime, size, commentId |
+ * | attachment_removed (M2b) | attachments  | attachmentId / null           | attachmentId, name, mime, size, commentId |
+ * | field_changed            | coverAttachmentId | old / new id or null     | oldName, newName (M2b: file names)        |
+ * | person_reassigned (M2b)  | assigneeIds  | old personId / new personId   | fromPersonId, toPersonId                  |
  *
  * Long text values (description, comment bodies) are stored truncated (M2,
  * costs.md): `old`/`new` hold the first AUDIT_TEXT_LIMIT characters and
@@ -138,6 +142,19 @@ export interface HistoryMeta {
   person_joined: { personId: PersonId };
   comment_edited: { commentId: string; mentionIds: PersonId[]; addedMentionIds: PersonId[] };
   comment_deleted: { commentId: string };
+  attachment_added: AttachmentHistoryMeta;
+  attachment_removed: AttachmentHistoryMeta;
+  /** field_changed on coverAttachmentId (M2b): file names for "set {file} as the cover". */
+  cover_changed: { oldName: string | null; newName: string | null };
+  person_reassigned: { fromPersonId: PersonId; toPersonId: PersonId };
+}
+
+export interface AttachmentHistoryMeta {
+  attachmentId: string;
+  name: string | null;
+  mime: string | null;
+  size: number | null;
+  commentId: string | null;
 }
 
 /** Present in meta when old/new text was cut to AUDIT_TEXT_LIMIT. */
@@ -211,5 +228,11 @@ export const M2_HISTORY_SENTENCES = {
   owner_transferred: '{actor} made {name} the owner',
   default_completion_changed_all: '{actor} set the default to Everyone completes',
   default_completion_changed_any: '{actor} set the default to Anyone completes',
+  // M2b
+  attachment_added: '{actor} attached {file}',
+  attachment_removed: '{actor} removed the attachment {file}',
+  cover_set: '{actor} set {file} as the cover',
+  cover_removed: '{actor} removed the cover',
+  person_reassigned: "{actor} moved this from {name}'s old number to the new one",
 } as const;
 export type M2HistorySentenceKey = keyof typeof M2_HISTORY_SENTENCES;

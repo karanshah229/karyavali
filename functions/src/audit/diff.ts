@@ -281,10 +281,21 @@ export function diffTask(
 
   const beforeAssignees = stringArray(b.assigneeIds);
   const afterAssignees = stringArray(a.assigneeIds);
-  for (const id of afterAssignees)
+  // M2b number change (reassignPerson): one "moved this to the new number" entry
+  // instead of assignee and part-done changes.
+  const reassigned = noteSet(b, a, 'number_changed');
+  if (reassigned) {
+    const note = a.serverNote as { fromPersonId?: unknown; toPersonId?: unknown };
+    const from = typeof note.fromPersonId === 'string' ? note.fromPersonId : null;
+    const to = typeof note.toPersonId === 'string' ? note.toPersonId : null;
+    out.push(
+      draft('person_reassigned', 'assigneeIds', from, to, { fromPersonId: from, toPersonId: to }),
+    );
+  }
+  for (const id of reassigned ? [] : afterAssignees)
     if (!beforeAssignees.includes(id)) out.push(draft('assignee_added', 'assigneeIds', null, id));
   const removedByServer = noteSet(b, a, 'member_removed');
-  for (const id of beforeAssignees)
+  for (const id of reassigned ? [] : beforeAssignees)
     if (!afterAssignees.includes(id)) {
       const meta: Record<string, unknown> = {};
       if (removedByServer) meta.reason = 'member_removed';
@@ -299,7 +310,7 @@ export function diffTask(
   const completionChanged =
     afterDone.some((id) => !beforeDone.includes(id)) ||
     beforeDone.some((id) => !afterDone.includes(id));
-  if (completionChanged) {
+  if (completionChanged && !reassigned) {
     const completion = a.completion as Partial<Completion<unknown>> | undefined;
     const progress = completionProgress({ doneBy: completion?.doneBy ?? {} }, afterAssignees);
     const meta = {

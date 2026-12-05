@@ -33,6 +33,8 @@ export interface Person<TS = TimestampLike> {
   createdBy?: PersonId | null;
   theme?: string | null;
   locale?: string | null;
+  /** Unread Inbox rows (M2b), kept by the onInboxWrite Function: tab badge, iOS app badge. */
+  inboxUnread?: number;
 }
 
 /** Public projection of a person, readable by any signed-in user. */
@@ -238,7 +240,20 @@ export interface Task<TS = TimestampLike> {
    * a parent change was reverted; `completed_by_all` = the Function moved the
    * task to Done because its completion became complete (M2).
    */
-  serverNote?: { code: 'parent_cycle' | 'completed_by_all' | 'member_removed'; at: TS } | null;
+  serverNote?: {
+    code: 'parent_cycle' | 'completed_by_all' | 'member_removed' | 'number_changed';
+    at: TS;
+    /** number_changed: the person replaced and their replacement. */
+    fromPersonId?: PersonId;
+    toPersonId?: PersonId;
+  } | null;
+  /**
+   * Server-written (M2b, E25): person -> the due instant (ms) their reminder
+   * was sent for. A changed `dueAt` no longer matches, so it re-arms.
+   */
+  remindedFor?: Record<PersonId, number>;
+  /** Server-written (M2b): everyone who has commented (decision #7 recipients). */
+  commenterIds?: PersonId[];
   createdAt: TS;
   updatedAt: TS;
   lastModifiedBy: PersonId;
@@ -287,6 +302,8 @@ export interface Comment<TS = TimestampLike> {
   parentCommentId: string | null;
   mentionIds: PersonId[];
   reactions: Record<PersonId, ReactionKey[]>;
+  /** Files attached from the composer (M2b, E17), max 4; each is also in the task's grid. */
+  attachmentIds?: string[];
   createdAt: TS;
   editedAt: TS | null;
   deletedAt: TS | null;
@@ -358,6 +375,8 @@ export const AUDIT_EVENT_TYPES = [
   // M2: "{actor} added {name} to the project" (Also add to project) and "{name} joined Karyavali".
   'added_to_project',
   'person_joined',
+  // M2b: "{actor} moved this from {name}'s old number to the new one" (reassignPerson).
+  'person_reassigned',
 ] as const;
 export type AuditEventType = (typeof AUDIT_EVENT_TYPES)[number];
 

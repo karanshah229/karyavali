@@ -20,10 +20,11 @@ import { cascadeDelete, cascadeRestore, updateChildAncestors } from '../tasks/se
 import {
   blockerStateChanged,
   parentsToRecount,
-  planCommentNotifications,
   planCompletionResolution,
   taskAccessPeople,
 } from '../collab/plan';
+import { attachmentNames } from '../attachments/service';
+import { notifyAddedMentions, notifyNewComment, notifyTaskWrite } from '../notify/triggers';
 import {
   fanOutBlockers,
   recomputeSubtaskCounts,
@@ -95,6 +96,7 @@ export const onTaskWrite = onDocumentWritten(TASK_PATH, async (event) => {
   const actor = resolveActor(before, after);
   let drafts = diffTask(before, after, { ...ctx, actorId: actor.actorId });
   if (plan?.cycle) drafts = drafts.filter((d) => d.field !== 'parentId');
+  drafts = await withCoverNames(projectId, taskId, drafts);
   const updatedAt = after?.updatedAt as unknown;
   const sourceMs = updatedAt instanceof Timestamp ? updatedAt.toMillis() : null;
   await writeAuditEvents(firestore, projectId, taskId, event.id, actor, drafts, { sourceMs });
@@ -117,6 +119,18 @@ export const onTaskWrite = onDocumentWritten(TASK_PATH, async (event) => {
     await settleCollaboration(projectId, taskId, before, after);
     return;
   }
+  // M2b: Inbox and push (assigned, unassigned, status moved, completed).
+  await notifyTaskWrite(firestore, {
+    eventId: event.id,
+    projectId,
+    taskId,
+    before,
+    after,
+    project: projectData,
+    actorId: actor.actorId,
+  }).catch((err: unknown) => {
+    logger.error('task notifications failed', { projectId, taskId, error: String(err) });
+  });
   // Completion resolution (E22), unless the column is being redirected anyway.
   let update = plan.update;
   if (!update?.columnId && projectSnap.exists) {
@@ -156,6 +170,24 @@ export const onTaskWrite = onDocumentWritten(TASK_PATH, async (event) => {
     if (n !== null) logger.debug('task numbered', { projectId, taskId, number: n });
   }
 });
+/** Cover History names the files ("set {file} as the cover"). */
+async function withCoverNames(
+  projectId: string,
+  taskId: string,
+  drafts: ReturnType<typeof diffTask>,
+): Promise<ReturnType<typeof diffTask>> {
+  const cover = drafts.find((d) => d.field === 'coverAttachmentId');
+  if (!cover) return drafts;
+  const ids = [cover.old, cover.new].map((v) => (typeof v === 'string' ? v : null));
+  const names = await attachmentNames(db(), { projectId, taskId }, ids);
+  const meta = {
+    ...(cover.meta ?? {}),
+    oldName: ids[0] ? (names.get(ids[0]) ?? null) : null,
+    newName: ids[1] ? (names.get(ids[1]) ?? null) : null,
+  };
+  return drafts.map((d) => (d === cover ? { ...d, meta } : d));
+}
+
 async function settleCollaboration(
   projectId: string,
   taskId: string,
@@ -179,7 +211,8 @@ async function settleCollaboration(
 /**
  * Comment writes: History on the parent task ("replied to {name}" needs the
  * parent comment's author), the deleted text kept for its author only, and
- * the M2b notification hook (no Inbox, no push in M2a: ux-spec E39).
+ * (M2b) Inbox and push: mentioned, replied, commented per decision #7, plus
+ * newly added mentions on an edit.
  */
 export const onCommentWrite = onDocumentWritten(
   'projects/{projectId}/tasks/{taskId}/comments/{commentId}',
@@ -218,18 +251,34 @@ export const onCommentWrite = onDocumentWritten(
         before.body,
       );
 
-    if (!before && after && typeof after.authorId === 'string') {
-      // M2b hook: hand this plan to the Inbox / push fan-out. Nothing is written in M2a.
-      const task = (await taskRef.get()).data() ?? {};
-      const plan = planCommentNotifications({
-        authorId: after.authorId,
-        assigneeIds: Array.isArray(task.assigneeIds) ? (task.assigneeIds as string[]) : [],
-        creatorId: typeof task.creatorId === 'string' ? task.creatorId : null,
-        mentionIds: Array.isArray(after.mentionIds) ? (after.mentionIds as string[]) : [],
-        parentAuthorId,
-        previousCommenterIds: [],
+    try {
+      if (!before && after && typeof after.authorId === 'string')
+        await notifyNewComment(firestore, {
+          eventId: event.id,
+          projectId,
+          taskId,
+          commentId,
+          comment: after,
+          parentAuthorId,
+        });
+      const edited = drafts.find((d) => d.type === 'comment_edited');
+      const added = (edited?.meta?.addedMentionIds ?? []) as string[];
+      if (after && edited && added.length)
+        await notifyAddedMentions(firestore, {
+          eventId: event.id,
+          projectId,
+          taskId,
+          commentId,
+          comment: after,
+          addedMentionIds: added,
+        });
+    } catch (err) {
+      logger.error('comment notifications failed', {
+        projectId,
+        taskId,
+        commentId,
+        error: String(err),
       });
-      logger.debug('comment notification plan (M2b)', { projectId, taskId, commentId, ...plan });
     }
   },
 );

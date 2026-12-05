@@ -1,0 +1,451 @@
+import { describe, expect, it } from 'vitest';
+import {
+  attachmentRejection,
+  attachmentStoragePath,
+  buildAttachment,
+  buildDevice,
+  buildNewComment,
+  buildNumberChangedItem,
+  buildPrefs,
+  buildSavedFilter,
+  canDeleteAttachment,
+  canSaveFilter,
+  ContractError,
+  dismissCard,
+  excerptOf,
+  filtersForPlace,
+  formatFileSize,
+  INBOX_PUSH_CATEGORY,
+  INBOX_TYPES,
+  inboxBadgeLabel,
+  inboxGroupKey,
+  isBeforeClaim,
+  isMergeableInboxType,
+  localDayKey,
+  numberChangedItemId,
+  paths,
+  pushCollapseId,
+  reassignCounts,
+  reminderDeadline,
+  reminderDue,
+  reminderFireAt,
+  reminderKind,
+  reminderRecipients,
+  renameSavedFilter,
+  replaceAssignee,
+  resolvePrefs,
+  savedFilterNameTaken,
+  setCover,
+  setInboxRead,
+  setPushPref,
+  softDeleteAttachment,
+  sortAttachments,
+  updateSavedFilterQuery,
+  zonedTimeToUtc,
+} from '../src';
+
+const IST = 'Asia/Kolkata';
+const NY = 'America/New_York';
+const HOUR = 3_600_000;
+
+describe('inbox', () => {
+  it('maps every type to a P7 switch or Inbox only', () => {
+    for (const t of INBOX_TYPES) expect(t in INBOX_PUSH_CATEGORY).toBe(true);
+    expect(INBOX_PUSH_CATEGORY.unassigned).toBeNull();
+    expect(INBOX_PUSH_CATEGORY.replied).toBe('mentions');
+    expect(INBOX_PUSH_CATEGORY.completed).toBe('status');
+  });
+
+  it('merges only comment, status and unassign rows', () => {
+    expect(isMergeableInboxType('commented')).toBe(true);
+    expect(isMergeableInboxType('completed')).toBe(true);
+    expect(isMergeableInboxType('mentioned')).toBe(false);
+    expect(isMergeableInboxType('assigned')).toBe(false);
+    expect(isMergeableInboxType('due_reminder')).toBe(false);
+  });
+
+  it('groups by task and recipient-local day', () => {
+    // 2026-12-05 20:00 UTC = 6 Dec 01:30 in India, 5 Dec 15:00 in New York.
+    const ms = Date.UTC(2026, 11, 5, 20, 0);
+    expect(localDayKey(ms, IST)).toBe('2026-12-06');
+    expect(localDayKey(ms, NY)).toBe('2026-12-05');
+    expect(localDayKey(ms, 'Not/AZone')).toBe('2026-12-05');
+    expect(inboxGroupKey({ taskId: 't1', projectId: 'p' }, ms, IST)).toBe('t1_2026-12-06');
+    expect(inboxGroupKey({ taskId: null, projectId: 'p' }, ms, IST)).toBe('p_2026-12-06');
+  });
+
+  it('cuts excerpts at 100 characters', () => {
+    expect(excerptOf('  hello\n there ')).toBe('hello there');
+    const long = 'x'.repeat(150);
+    const e = excerptOf(long);
+    expect(e.length).toBe(100);
+    expect(e.endsWith('…')).toBe(true);
+  });
+
+  it('badge label', () => {
+    expect(inboxBadgeLabel(0)).toBeNull();
+    expect(inboxBadgeLabel(undefined)).toBeNull();
+    expect(inboxBadgeLabel(7)).toBe('7');
+    expect(inboxBadgeLabel(120)).toBe('99+');
+  });
+
+  it('read / unread and welcome-card helpers', () => {
+    expect(setInboxRead(true, 'NOW')).toEqual({ readAt: 'NOW' });
+    expect(setInboxRead(false, 'NOW')).toEqual({ readAt: null });
+    const ts = (ms: number) => ({ toMillis: () => ms });
+    expect(isBeforeClaim({ createdAt: ts(1) }, ts(2))).toBe(true);
+    expect(isBeforeClaim({ createdAt: ts(3) }, ts(2))).toBe(false);
+    expect(isBeforeClaim({ createdAt: ts(1) }, null)).toBe(false);
+  });
+
+  it('builds the app-written number_changed row', () => {
+    const row = buildNumberChangedItem(
+      {
+        personId: 'rajesh',
+        contactName: 'Rajesh',
+        oldPhoneE164: '+919876543210',
+        newPhoneE164: '+919123456789',
+        timeZone: IST,
+        nowMs: Date.UTC(2026, 11, 5, 6),
+      },
+      'NOW',
+    );
+    expect(row.type).toBe('number_changed');
+    expect(row.mergeable).toBe(false);
+    expect(row.readAt).toBeNull();
+    expect(row.createdAt).toBe('NOW');
+    expect(row.meta.personId).toBe('rajesh');
+    expect(row.groupKey).toBe('number_rajesh_2026-12-05');
+    expect(numberChangedItemId('rajesh', '+91 91234 56789')).toBe('number_rajesh_919123456789');
+    expect(() =>
+      buildNumberChangedItem({
+        personId: '',
+        contactName: null,
+        oldPhoneE164: '',
+        newPhoneE164: '',
+        timeZone: IST,
+        nowMs: 0,
+      }),
+    ).toThrow(ContractError);
+  });
+
+  it('collapses only status and completed pushes', () => {
+    expect(pushCollapseId('status_moved', 't1')).toBe('status-t1');
+    expect(pushCollapseId('completed', 't1')).toBe('status-t1');
+    expect(pushCollapseId('commented', 't1')).toBeNull();
+    expect(pushCollapseId('status_moved', null)).toBeNull();
+  });
+
+  it('has paths for the new docs', () => {
+    expect(paths.inboxItem('p1', 'i1')).toBe('people/p1/inbox/i1');
+    expect(paths.prefs('p1')).toBe('people/p1/prefs/main');
+    expect(paths.device('p1', 'd1')).toBe('people/p1/devices/d1');
+    expect(paths.savedFilter('p1', 'f1')).toBe('people/p1/savedFilters/f1');
+    expect(paths.attachment('p', 't', 'a')).toBe('projects/p/tasks/t/attachments/a');
+  });
+});
+
+describe('prefs and devices', () => {
+  it('fills defaults', () => {
+    const p = resolvePrefs(null);
+    expect(p.push).toEqual({
+      assignments: true,
+      mentions: true,
+      comments: true,
+      status: true,
+      reminders: true,
+    });
+    expect(p.reminderLead).toBe('at_time');
+    expect(p.timeZone).toBe(IST);
+    const q = resolvePrefs({
+      push: { status: false } as never,
+      reminderLead: '1d',
+      timeZone: 'Bad/Zone',
+    });
+    expect(q.push.status).toBe(false);
+    expect(q.push.comments).toBe(true);
+    expect(q.reminderLead).toBe('1d');
+    expect(q.timeZone).toBe(IST);
+  });
+
+  it('builds and patches prefs', () => {
+    const p = buildPrefs({ timeZone: NY, push: { comments: false } }, 'NOW');
+    expect(p.push.comments).toBe(false);
+    expect(p.timeZone).toBe(NY);
+    expect(() => buildPrefs({ timeZone: 'Nope/Nope' })).toThrow(ContractError);
+    expect(setPushPref('status', false, 'NOW')).toEqual({
+      push: { status: false },
+      updatedAt: 'NOW',
+    });
+    expect(dismissCard('welcome', 5, 'NOW')).toEqual({
+      dismissedCards: { welcome: 5 },
+      updatedAt: 'NOW',
+    });
+  });
+
+  it('builds device docs', () => {
+    expect(buildDevice({ token: 'tok', platform: 'android' }, 'NOW')).toEqual({
+      token: 'tok',
+      platform: 'android',
+      appVersion: null,
+      createdAt: 'NOW',
+      updatedAt: 'NOW',
+    });
+    expect(() => buildDevice({ token: '', platform: 'android' })).toThrow(ContractError);
+    expect(() => buildDevice({ token: 't', platform: 'web' as never })).toThrow(ContractError);
+  });
+});
+
+describe('reminders', () => {
+  it('converts wall time in a zone to UTC (with DST)', () => {
+    expect(zonedTimeToUtc({ year: 2026, month: 12, day: 5, hour: 9 }, IST)).toBe(
+      Date.UTC(2026, 11, 5, 3, 30),
+    );
+    // New York: EDT in July (UTC-4), EST in December (UTC-5).
+    expect(zonedTimeToUtc({ year: 2026, month: 7, day: 1, hour: 9 }, NY)).toBe(
+      Date.UTC(2026, 6, 1, 13),
+    );
+    expect(zonedTimeToUtc({ year: 2026, month: 12, day: 1, hour: 9 }, NY)).toBe(
+      Date.UTC(2026, 11, 1, 14),
+    );
+  });
+
+  it('fires timed tasks at the lead time', () => {
+    const due = { dueAtMs: Date.UTC(2026, 11, 5, 12), dueHasTime: true };
+    expect(reminderFireAt(due, 'at_time', IST)).toBe(due.dueAtMs);
+    expect(reminderFireAt(due, '1h', IST)).toBe(due.dueAtMs - HOUR);
+    expect(reminderFireAt(due, '1d', IST)).toBe(due.dueAtMs - 24 * HOUR);
+    expect(reminderDeadline(due, IST)).toBe(due.dueAtMs + HOUR);
+  });
+
+  it('fires date-only tasks at 9:00 local (the day before with 1d)', () => {
+    // Stored at local noon (IST) on 10 Dec.
+    const due = { dueAtMs: Date.UTC(2026, 11, 10, 6, 30), dueHasTime: false };
+    expect(reminderFireAt(due, 'at_time', IST)).toBe(Date.UTC(2026, 11, 10, 3, 30));
+    expect(reminderFireAt(due, '1h', IST)).toBe(Date.UTC(2026, 11, 10, 3, 30));
+    expect(reminderFireAt(due, '1d', IST)).toBe(Date.UTC(2026, 11, 9, 3, 30));
+    expect(reminderDeadline(due, IST)).toBe(Date.UTC(2026, 11, 10, 18, 30));
+    // Month boundary.
+    const first = { dueAtMs: Date.UTC(2027, 0, 1, 6, 30), dueHasTime: false };
+    expect(reminderFireAt(first, '1d', IST)).toBe(Date.UTC(2026, 11, 31, 3, 30));
+  });
+
+  it('is due once per due instant, and not after the deadline', () => {
+    const base = {
+      dueAtMs: Date.UTC(2026, 11, 5, 12),
+      dueHasTime: true,
+      lead: '1h' as const,
+      timeZone: IST,
+      remindedForMs: null,
+    };
+    expect(reminderDue({ ...base, nowMs: Date.UTC(2026, 11, 5, 10) })).toBe(false);
+    expect(reminderDue({ ...base, nowMs: Date.UTC(2026, 11, 5, 11, 5) })).toBe(true);
+    expect(
+      reminderDue({ ...base, nowMs: Date.UTC(2026, 11, 5, 11, 5), remindedForMs: base.dueAtMs }),
+    ).toBe(false);
+    // Due date moved: the old remindedFor no longer matches.
+    expect(reminderDue({ ...base, nowMs: Date.UTC(2026, 11, 5, 11, 5), remindedForMs: 1 })).toBe(
+      true,
+    );
+    expect(reminderDue({ ...base, nowMs: Date.UTC(2026, 11, 5, 13, 30) })).toBe(false);
+  });
+
+  it('picks the sentence and the recipients', () => {
+    expect(reminderKind({ dueHasTime: true }, 'at_time')).toBe('due_at_time');
+    expect(reminderKind({ dueHasTime: false }, '1h')).toBe('due_today');
+    expect(reminderKind({ dueHasTime: true }, '1d')).toBe('due_tomorrow');
+    expect(
+      reminderRecipients({
+        assigneeIds: ['a', 'b'],
+        creatorId: 'c',
+        completion: { doneBy: { a: 1 } },
+        statusCategory: 'open',
+      }),
+    ).toEqual(['b']);
+    expect(reminderRecipients({ assigneeIds: [], creatorId: 'c', statusCategory: 'open' })).toEqual(
+      ['c'],
+    );
+    expect(reminderRecipients({ assigneeIds: ['a'], statusCategory: 'done' })).toEqual([]);
+    expect(reminderRecipients({ assigneeIds: ['a'], archived: true })).toEqual([]);
+  });
+});
+
+describe('attachments', () => {
+  it('rejects video, big and invalid files', () => {
+    expect(attachmentRejection({ name: 'a.mp4', mime: 'video/mp4', size: 10 })).toBe('video');
+    expect(attachmentRejection({ name: 'a.pdf', mime: 'application/pdf', size: 11e6 })).toBe(
+      'too_big',
+    );
+    expect(attachmentRejection({ name: 'a', mime: 'nonsense', size: 1 })).toBe('invalid_type');
+    expect(attachmentRejection({ name: '', mime: 'image/png', size: 1 })).toBe('invalid_name');
+    expect(attachmentRejection({ name: 'a.png', mime: 'image/png', size: 0 })).toBe('empty');
+    expect(attachmentRejection({ name: 'a.png', mime: 'image/png', size: 100 })).toBeNull();
+  });
+
+  it('builds the doc with paths and a thumbnail for images', () => {
+    const a = buildAttachment(
+      {
+        projectId: 'p',
+        taskId: 't',
+        attachmentId: 'a1',
+        uploaderId: 'me',
+        name: 'photo.jpg',
+        mime: 'IMAGE/JPEG',
+        size: 1000,
+        width: 2048,
+        height: 1536,
+      },
+      'NOW',
+    );
+    expect(a.storagePath).toBe(attachmentStoragePath('p', 't', 'a1'));
+    expect(a.thumbPath).toBe('attachments/p/t/a1/thumb');
+    expect(a.mime).toBe('image/jpeg');
+    expect(a.width).toBe(2048);
+    expect(a.commentId).toBeNull();
+    const f = buildAttachment({
+      projectId: 'p',
+      taskId: 't',
+      attachmentId: 'a2',
+      uploaderId: 'me',
+      name: 'doc.pdf',
+      mime: 'application/pdf',
+      size: 1000,
+      width: 10,
+      commentId: 'c1',
+    });
+    expect(f.thumbPath).toBeNull();
+    expect(f.width).toBeNull();
+    expect(f.commentId).toBe('c1');
+    expect(() =>
+      buildAttachment({
+        projectId: 'p',
+        taskId: 't',
+        attachmentId: 'a3',
+        uploaderId: 'me',
+        name: 'v.mov',
+        mime: 'video/quicktime',
+        size: 10,
+      }),
+    ).toThrow(ContractError);
+  });
+
+  it('delete, cover and helpers', () => {
+    expect(softDeleteAttachment({ deletedAt: null }, 'me', 'NOW')).toEqual({
+      deletedAt: 'NOW',
+      lastModifiedBy: 'me',
+      updatedAt: 'NOW',
+    });
+    expect(() => softDeleteAttachment({ deletedAt: 'x' }, 'me')).toThrow(ContractError);
+    expect(canDeleteAttachment({ uploaderId: 'me', deletedAt: null }, 'me', 'viewer')).toBe(true);
+    expect(canDeleteAttachment({ uploaderId: 'x', deletedAt: null }, 'me', 'owner')).toBe(true);
+    expect(canDeleteAttachment({ uploaderId: 'x', deletedAt: null }, 'me', 'member')).toBe(false);
+    expect(setCover({ id: 'a1', mime: 'image/png', deletedAt: null }, 'me', 'NOW')).toMatchObject({
+      coverAttachmentId: 'a1',
+    });
+    expect(setCover(null, 'me', 'NOW')).toMatchObject({ coverAttachmentId: null });
+    expect(() => setCover({ id: 'a', mime: 'application/pdf', deletedAt: null }, 'me')).toThrow(
+      ContractError,
+    );
+    expect(
+      sortAttachments([
+        { id: 'b', createdAtMs: 2, deletedAt: null },
+        { id: 'a', createdAtMs: 1, deletedAt: null },
+        { id: 'x', createdAtMs: 0, deletedAt: 'gone' },
+      ]).map((a) => a.id),
+    ).toEqual(['a', 'b']);
+    expect(formatFileSize(12)).toBe('12 B');
+    expect(formatFileSize(2.4 * 1024 * 1024)).toBe('2.4 MB');
+    expect(formatFileSize(830 * 1024)).toBe('830 KB');
+  });
+
+  it('comments carry up to 4 attachment ids', () => {
+    const c = buildNewComment({ authorId: 'me', body: 'see', attachmentIds: ['a', 'b', 'a'] });
+    expect(c.attachmentIds).toEqual(['a', 'b']);
+    expect(buildNewComment({ authorId: 'me', body: 'x' }).attachmentIds).toBeUndefined();
+    expect(() =>
+      buildNewComment({ authorId: 'me', body: 'x', attachmentIds: ['1', '2', '3', '4', '5'] }),
+    ).toThrow(ContractError);
+  });
+});
+
+describe('saved filters', () => {
+  const existing = Array.from({ length: 10 }, (_, i) => ({
+    id: `f${i}`,
+    name: `F${i}`,
+    scope: 'project' as const,
+    projectId: 'p1',
+  }));
+
+  it('limits 10 per place and unique names', () => {
+    expect(canSaveFilter(existing, 'project', 'p1')).toBe(false);
+    expect(canSaveFilter(existing, 'project', 'p2')).toBe(true);
+    expect(canSaveFilter(existing, 'my_tasks', null)).toBe(true);
+    expect(savedFilterNameTaken(existing, 'project', 'p1', ' f3 ')).toBe(true);
+    expect(savedFilterNameTaken(existing, 'project', 'p2', 'F3')).toBe(false);
+    expect(() =>
+      buildSavedFilter({ name: 'New', scope: 'project', projectId: 'p1', query: {}, existing }),
+    ).toThrow(ContractError);
+  });
+
+  it('builds clean docs per place', () => {
+    const f = buildSavedFilter(
+      {
+        name: '  High priority ·  Mine ',
+        scope: 'my_tasks',
+        projectId: 'ignored',
+        query: { priorities: ['high'], tagIds: ['t'], mine: true, blockedOnly: false, due: [] },
+        existing,
+      },
+      'NOW',
+    );
+    expect(f).toEqual({
+      name: 'High priority · Mine',
+      scope: 'my_tasks',
+      projectId: null,
+      query: { priorities: ['high'], mine: true },
+      createdAt: 'NOW',
+      updatedAt: 'NOW',
+    });
+    expect(() =>
+      buildSavedFilter({ name: 'x', scope: 'project', query: {}, existing: [] }),
+    ).toThrow(ContractError);
+    expect(() =>
+      buildSavedFilter({ name: '  ', scope: 'my_tasks', query: {}, existing: [] }),
+    ).toThrow(ContractError);
+  });
+
+  it('renames, updates and lists per place', () => {
+    expect(() => renameSavedFilter(existing[0]!, 'F1', existing)).toThrow(ContractError);
+    expect(renameSavedFilter(existing[0]!, 'F0', existing, 'NOW')).toEqual({
+      name: 'F0',
+      updatedAt: 'NOW',
+    });
+    expect(
+      updateSavedFilterQuery({ scope: 'project' }, { projectIds: ['x'], tagIds: ['t'] }, 'NOW'),
+    ).toEqual({ query: { tagIds: ['t'] }, updatedAt: 'NOW' });
+    const list = filtersForPlace(
+      [
+        { id: 'b', name: 'B', scope: 'my_tasks', projectId: null, createdAtMs: 2 },
+        { id: 'a', name: 'A', scope: 'my_tasks', projectId: null, createdAtMs: 1 },
+        { id: 'c', name: 'C', scope: 'project', projectId: 'p', createdAtMs: 0 },
+      ],
+      'my_tasks',
+      null,
+    );
+    expect(list.map((f) => f.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('number change', () => {
+  it('counts my tasks for P8 and replaces assignees in place', () => {
+    const tasks = [
+      { creatorId: 'me', assigneeIds: ['old'], statusCategory: 'open' },
+      { creatorId: 'me', assigneeIds: ['old', 'x'], statusCategory: 'done' },
+      { creatorId: 'me', assigneeIds: ['old'], statusCategory: 'open', deletedAt: 'gone' },
+      { creatorId: 'other', assigneeIds: ['old'], statusCategory: 'open' },
+    ];
+    expect(reassignCounts(tasks, 'me', 'old')).toEqual({ open: 1, done: 1 });
+    expect(replaceAssignee(['a', 'old', 'b'], 'old', 'new')).toEqual(['a', 'new', 'b']);
+    expect(replaceAssignee(['new', 'old'], 'old', 'new')).toEqual(['new']);
+  });
+});

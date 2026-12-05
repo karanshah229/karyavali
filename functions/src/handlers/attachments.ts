@@ -1,0 +1,49 @@
+import { logger } from 'firebase-functions';
+import { onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { resolveActor } from '../audit/diff';
+import { writeAuditEvents } from '../audit/service';
+import {
+  attachmentObjects,
+  clearCoverIf,
+  deleteAttachmentFiles,
+  diffAttachment,
+} from '../attachments/service';
+import { db } from '../lib/admin';
+
+const isSet = (v: unknown): boolean => v !== undefined && v !== null;
+
+/**
+ * Attachment doc writes (M2b): History "attached {file}" / "removed the
+ * attachment {file}"; on soft delete the Storage objects are removed and the
+ * cover is cleared if it was this image. Never notified (16.3); attachments
+ * in comments reach people through the comment.
+ */
+export const onAttachmentWrite = onDocumentWritten(
+  'projects/{projectId}/tasks/{taskId}/attachments/{attachmentId}',
+  async (event) => {
+    const { projectId, taskId, attachmentId } = event.params;
+    const before = event.data?.before.data() ?? null;
+    const after = event.data?.after.data() ?? null;
+    const firestore = db();
+    const actor = resolveActor(before, after, 'uploaderId');
+    await writeAuditEvents(
+      firestore,
+      projectId,
+      taskId,
+      event.id,
+      actor,
+      diffAttachment(attachmentId, before, after),
+    );
+    const deletedNow = !!before && !isSet(before.deletedAt) && (!after || isSet(after.deletedAt));
+    if (deletedNow) {
+      const cleared = await clearCoverIf(
+        firestore,
+        { projectId, taskId },
+        attachmentId,
+        actor.actorId,
+      );
+      const n = await deleteAttachmentFiles(attachmentObjects(before));
+      logger.debug('attachment deleted', { projectId, taskId, attachmentId, files: n, cleared });
+    }
+  },
+);

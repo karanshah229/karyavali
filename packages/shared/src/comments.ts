@@ -17,6 +17,7 @@ import { stampPatch, serverTimeOr, type Patch, type ServerTimeMarker } from './c
 import type { Comment, PersonId, ReactionKey } from './types';
 import { REACTION_EMOJI, REACTION_KEYS } from './types';
 import { ContractError, ensure, LIMITS, validateCommentBody } from './validation';
+import { MAX_COMMENT_ATTACHMENTS } from './attachments';
 
 // ---------------------------------------------------------------- mentions
 
@@ -84,6 +85,11 @@ export interface NewCommentInput {
    * attaches to its top-level comment (threads are one level).
    */
   replyTo?: { id: string; parentCommentId?: string | null } | null;
+  /**
+   * M2b: ids of attachment docs created for this comment (`buildAttachment`
+   * with `commentId`), max MAX_COMMENT_ATTACHMENTS.
+   */
+  attachmentIds?: string[];
 }
 
 /** Thread id a reply to `comment` should use (its top-level comment). */
@@ -102,12 +108,16 @@ export function buildNewComment<TS = ServerTimeMarker>(
   const t = serverTimeOr(now);
   if (!input.authorId) throw new ContractError('required', 'authorId');
   const { body, mentionIds } = checkedBody(input.body);
+  const attachmentIds = [...new Set(input.attachmentIds ?? [])];
+  if (attachmentIds.length > MAX_COMMENT_ATTACHMENTS)
+    throw new ContractError('too_many', 'attachmentIds');
   return {
     authorId: input.authorId,
     body,
     parentCommentId: input.replyTo ? replyTargetId(input.replyTo) : null,
     mentionIds,
     reactions: {},
+    ...(attachmentIds.length ? { attachmentIds } : {}),
     createdAt: t,
     editedAt: null,
     deletedAt: null,

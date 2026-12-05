@@ -1,0 +1,89 @@
+import { logger } from 'firebase-functions';
+import { onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
+import {
+  COL,
+  normalizePhone,
+  REASSIGN_SCOPES,
+  REMINDER_INTERVAL_MINUTES,
+  type ReassignScope,
+} from '@karyavali/shared';
+import { PHONE_HMAC_SECRET, phoneHmacSecret, REGION } from '../config';
+import { db } from '../lib/admin';
+import { phoneKey } from '../lib/phoneKey';
+import { syncUnread } from '../notify/service';
+import { runDueReminders } from '../notify/reminders';
+import { reassignPerson as reassign, ReassignError } from '../people/reassign';
+import { requirePid } from './people';
+
+/** Keep people/{pid}.inboxUnread = unread Inbox rows (tab badge, iOS app badge). */
+export const onInboxWrite = onDocumentWritten(
+  `${COL.people}/{personId}/inbox/{itemId}`,
+  async (event) => {
+    const before = event.data?.before.data() ?? null;
+    const after = event.data?.after.data() ?? null;
+    const wasUnread = !!before && before.readAt == null;
+    const isUnread = !!after && after.readAt == null;
+    if (wasUnread === isUnread && before && after) return;
+    await syncUnread(db(), event.params.personId);
+  },
+);
+
+/** Due-date reminders every 15 minutes (per-person lead time and zone; idempotent). */
+export const sendDueReminders = onSchedule(
+  {
+    schedule: `every ${REMINDER_INTERVAL_MINUTES} minutes`,
+    region: REGION,
+    timeZone: 'UTC',
+    retryCount: 0,
+  },
+  async () => {
+    const r = await runDueReminders(db(), Date.now());
+    if (r.sent) logger.info('due reminders sent', r);
+  },
+);
+
+/**
+ * A contact's number changed (F9, P8): move the caller's tasks (and the
+ * memberships they added) from the old person to the person for the new
+ * number, or keep them; a dormant record the caller created takes the new
+ * number itself.
+ */
+export const reassignPerson = onCall({ secrets: [PHONE_HMAC_SECRET] }, async (request) => {
+  const pid = requirePid(request);
+  const data = (request.data ?? {}) as Record<string, unknown>;
+  const fromPersonId = data.fromPersonId;
+  if (
+    typeof fromPersonId !== 'string' ||
+    !fromPersonId ||
+    fromPersonId.length > 128 ||
+    fromPersonId.includes('/')
+  )
+    throw new HttpsError('invalid-argument', 'fromPersonId is required');
+  const scope = data.scope as ReassignScope;
+  if (!REASSIGN_SCOPES.includes(scope))
+    throw new HttpsError('invalid-argument', 'scope must be all_mine or keep_history');
+  const e164 = typeof data.toPhoneE164 === 'string' ? normalizePhone(data.toPhoneE164) : null;
+  if (!e164) throw new HttpsError('invalid-argument', 'toPhoneE164 must be a phone number');
+  if (fromPersonId === pid) throw new HttpsError('invalid-argument', 'Use your own profile');
+  try {
+    return await reassign(db(), {
+      callerId: pid,
+      fromPersonId,
+      toPhoneE164: e164,
+      toPhoneKey: phoneKey(e164, phoneHmacSecret()),
+      scope,
+    });
+  } catch (err) {
+    if (err instanceof ReassignError)
+      throw new HttpsError(
+        err.code === 'not_found' ? 'not-found' : 'failed-precondition',
+        err.message,
+        {
+          code: err.code,
+        },
+      );
+    throw err;
+  }
+});

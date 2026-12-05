@@ -1,5 +1,5 @@
-/** Tabs of the shell (ux-spec S1). Inbox joins in M2. */
-export type ShellTab = 'my-tasks' | 'projects' | 'search';
+/** Tabs of the shell (ux-spec S1, 12.2): Inbox joined in M2b, third. */
+export type ShellTab = 'my-tasks' | 'projects' | 'inbox' | 'search';
 
 /** URL of My Tasks, the home tab ((app)/(tabs)/(my-tasks)/index). */
 export const HOME_PATH = '/';
@@ -7,6 +7,7 @@ export const HOME_PATH = '/';
 const TAB_PATHS: Record<ShellTab, string> = {
   'my-tasks': HOME_PATH,
   projects: '/projects',
+  inbox: '/inbox',
   search: '/search',
 };
 

@@ -13,6 +13,12 @@ export const COL = {
   links: 'links',
   audit: 'audit',
   pins: 'pins',
+  /** M2b user-owned data and task attachments. */
+  inbox: 'inbox',
+  devices: 'devices',
+  prefs: 'prefs',
+  savedFilters: 'savedFilters',
+  attachments: 'attachments',
 } as const;
 
 export const USER_OWNED_SUBCOLLECTIONS = [
@@ -47,6 +53,15 @@ export const paths = {
   projectAudit: (projectId: string, eventId: string) =>
     `${COL.projects}/${projectId}/${COL.audit}/${eventId}`,
   pin: (personId: string, pinId: string) => `${COL.people}/${personId}/${COL.pins}/${pinId}`,
+  inboxItem: (personId: string, itemId: string) =>
+    `${COL.people}/${personId}/${COL.inbox}/${itemId}`,
+  device: (personId: string, deviceId: string) =>
+    `${COL.people}/${personId}/${COL.devices}/${deviceId}`,
+  prefs: (personId: string) => `${COL.people}/${personId}/${COL.prefs}/main`,
+  savedFilter: (personId: string, filterId: string) =>
+    `${COL.people}/${personId}/${COL.savedFilters}/${filterId}`,
+  attachment: (projectId: string, taskId: string, attachmentId: string) =>
+    `${COL.projects}/${projectId}/${COL.tasks}/${taskId}/${COL.attachments}/${attachmentId}`,
 } as const;
 
 /** Deterministic id of a person's Personal project (created once after sign-up). */

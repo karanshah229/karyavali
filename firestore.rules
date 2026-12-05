@@ -111,9 +111,96 @@ service cloud.firestore {
         allow read: if isOwner();
         allow write: if false;
       }
+      // ---------- M2b: Inbox, devices, prefs, saved filters ----------
+      // Inbox rows are written by Functions (dormant people too). The owner reads them,
+      // flips readAt (mark read / unread) and may create only their own number_changed rows
+      // (ux-spec E32), whose resolvedAt they may also set. No deletes.
+      match /inbox/{itemId} {
+        function validNumberChangedRow() {
+          return itemId.matches('^number_[A-Za-z0-9_-]{1,200}$')
+            && data().keys().hasOnly(['type', 'types', 'count', 'mergeable', 'projectId', 'taskId',
+                'commentId', 'actorIds', 'excerpt', 'groupKey', 'meta', 'last', 'createdAt',
+                'firstAt', 'readAt', 'resolvedAt'])
+            && data().type == 'number_changed'
+            && data().types == ['number_changed']
+            && data().count == 1
+            && data().mergeable == false
+            && data().projectId == null
+            && data().taskId == null
+            && data().commentId == null
+            && data().actorIds == []
+            && data().excerpt == null
+            && isStringOfSize(data().groupKey, 1, 300)
+            && data().meta is map && data().meta.size() <= 10
+            && isStringOfSize(data().meta.get('personId', null), 1, 128)
+            && data().last is map && data().last.type == 'number_changed'
+            && data().createdAt == request.time
+            && data().firstAt == request.time
+            && data().readAt == null
+            && data().get('resolvedAt', null) == null;
+        }
+        function readAtOk() {
+          return data().readAt == null || data().readAt == request.time;
+        }
+        allow read: if isOwner();
+        allow create: if isOwner() && validNumberChangedRow();
+        allow update: if isOwner() && readAtOk() && (
+          changedKeys().hasOnly(['readAt'])
+          || (resource.data.type == 'number_changed'
+            && changedKeys().hasOnly(['readAt', 'resolvedAt'])
+            && (data().get('resolvedAt', null) == null || data().resolvedAt == request.time)));
+        allow delete: if false;
+      }
+      // FCM tokens, one doc per installed app. Functions delete tokens FCM rejects.
+      match /devices/{deviceId} {
+        allow read, delete: if isOwner();
+        allow create, update: if isOwner()
+          && data().keys().hasOnly(['token', 'platform', 'appVersion', 'createdAt', 'updatedAt'])
+          && isStringOfSize(data().token, 1, 4096)
+          && data().platform in ['android', 'ios']
+          && optionalStringOfSize(data(), 'appVersion', 40);
+      }
+      // P7 settings (prefs/main): push switches, reminder lead time, time zone, dismissed cards.
+      match /prefs/{docId} {
+        function validPush(p) {
+          return p is map
+            && p.keys().hasOnly(['assignments', 'mentions', 'comments', 'status', 'reminders'])
+            && p.get('assignments', true) is bool
+            && p.get('mentions', true) is bool
+            && p.get('comments', true) is bool
+            && p.get('status', true) is bool
+            && p.get('reminders', true) is bool;
+        }
+        function validPrefs() {
+          return data().keys().hasOnly(['push', 'reminderLead', 'timeZone', 'dismissedCards', 'updatedAt'])
+            && (!('push' in data()) || validPush(data().push))
+            && data().get('reminderLead', 'at_time') in ['at_time', '1h', '1d']
+            && (!('timeZone' in data()) || isStringOfSize(data().timeZone, 1, 64))
+            && (!('dismissedCards' in data())
+              || (data().dismissedCards is map && data().dismissedCards.size() <= 20));
+        }
+        allow read: if isOwner();
+        allow create, update: if isOwner() && docId == 'main' && validPrefs();
+        allow delete: if false;
+      }
+      // Saved filters (ux-spec 12.14, E33): per place; max 10 per place and unique names are
+      // enforced by the app (packages/shared savedFilters.ts).
+      match /savedFilters/{filterId} {
+        function validSavedFilter() {
+          return data().keys().hasOnly(['name', 'scope', 'projectId', 'query', 'createdAt', 'updatedAt'])
+            && isStringOfSize(data().name, 1, 60)
+            && data().scope in ['project', 'my_tasks']
+            && (data().scope == 'project'
+              ? isStringOfSize(data().get('projectId', null), 1, 200)
+              : data().get('projectId', null) == null)
+            && data().query is map && data().query.size() <= 20;
+        }
+        allow read, delete: if isOwner();
+        allow create, update: if isOwner() && validSavedFilter();
+      }
       // Other user-owned data: owner only.
       match /{sub}/{docId} {
-        allow read, write: if isOwner() && sub in ['devices', 'inbox', 'prefs', 'savedFilters', 'groups'];
+        allow read, write: if isOwner() && sub in ['groups'];
       }
     }
 
@@ -417,7 +504,9 @@ service cloud.firestore {
           }
           function validComment() {
             return data().keys().hasOnly(['authorId', 'body', 'parentCommentId', 'mentionIds',
-                'reactions', 'createdAt', 'editedAt', 'deletedAt', 'updatedAt', 'lastModifiedBy'])
+                'reactions', 'attachmentIds', 'createdAt', 'editedAt', 'deletedAt', 'updatedAt',
+                'lastModifiedBy'])
+              && data().get('attachmentIds', []) is list && data().get('attachmentIds', []).size() <= 4
               && data().authorId is string
               && data().body is string && data().body.size() <= 10000
               && (data().body.size() >= 1 || data().get('deletedAt', null) != null)
@@ -514,6 +603,68 @@ service cloud.firestore {
             && changedKeys().hasOnly(['type', 'deletedAt', 'updatedAt', 'lastModifiedBy'])
             && (data().get('deletedAt', null) == null || data().deletedAt == request.time)
             && otherReadable();
+          allow delete: if false;
+        }
+
+        // ---------- attachments (M2b) ----------
+        // Owners and Members attach on a live task; assignees (any role, or task-only) only
+        // from the comment composer (commentId set; ux-spec 12.4.5, E15). The doc comes first,
+        // then the upload: storage.rules require it. Delete = soft delete by the uploader or the
+        // Owner; onAttachmentWrite removes the files, clears the cover and writes History.
+        match /attachments/{attachmentId} {
+          function filePath(kind) {
+            return 'attachments/' + projectId + '/' + taskId + '/' + attachmentId + '/' + kind;
+          }
+          function optionalDimension(key) {
+            return data().get(key, null) == null
+              || (data()[key] is int && data()[key] > 0 && data()[key] <= 100000);
+          }
+          function validAttachment() {
+            return data().keys().hasOnly(['uploaderId', 'name', 'mime', 'size', 'storagePath',
+                'thumbPath', 'width', 'height', 'commentId', 'createdAt', 'deletedAt', 'updatedAt',
+                'lastModifiedBy'])
+              && data().uploaderId is string
+              && isStringOfSize(data().name, 1, 200)
+              && isStringOfSize(data().mime, 3, 255)
+              && data().mime.matches('^[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*$')
+              && !data().mime.matches('^video/.*')
+              && data().size is int && data().size > 0 && data().size <= 10 * 1024 * 1024
+              && data().storagePath == filePath('file')
+              && (data().get('thumbPath', null) == null
+                || (data().thumbPath == filePath('thumb') && data().mime.matches('^image/.*')))
+              && optionalDimension('width')
+              && optionalDimension('height')
+              && optionalStringOfSize(data(), 'commentId', 200);
+          }
+          function mayAttach() {
+            let task = get(taskPath(projectId, taskId)).data;
+            return task.get('deletedAt', null) == null
+              && task.get('archived', false) == false
+              && projectActive()
+              && (canEdit(projectId)
+                || (hasPid() && pid() in task.get('assigneeIds', [])
+                  && data().get('commentId', null) is string));
+          }
+          function live() {
+            return resource.data.get('deletedAt', null) == null;
+          }
+
+          allow read: if canReadParentTask();
+          allow create: if mayAttach()
+            && stampedByMe()
+            && validAttachment()
+            && data().uploaderId == pid()
+            && data().createdAt == request.time
+            && data().get('deletedAt', null) == null;
+          allow update: if hasPid() && stampedByMe() && live() && canReadParentTask() && (
+            // Delete: the uploader or the Owner.
+            ((resource.data.uploaderId == pid() || hasRole(projectId, ['owner']))
+              && changedKeys().hasOnly(['deletedAt', 'updatedAt', 'lastModifiedBy'])
+              && data().deletedAt == request.time)
+            // The uploader fills in the image size or thumbnail after upload.
+            || (resource.data.uploaderId == pid()
+              && changedKeys().hasOnly(['width', 'height', 'thumbPath', 'updatedAt', 'lastModifiedBy'])
+              && validAttachment()));
           allow delete: if false;
         }
 

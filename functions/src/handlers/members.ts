@@ -8,6 +8,7 @@ import { writeAuditEvents, writeProjectAuditEvents } from '../audit/service';
 import { db } from '../lib/admin';
 import { syncMemberIds } from '../projects/service';
 import { syncTaskAccess, unassignEverywhere } from '../collab/service';
+import { notifyMemberWrite, notifyProjectEvent } from '../notify/triggers';
 import { requirePid } from './people';
 
 /**
@@ -16,7 +17,8 @@ import { requirePid } from './people';
  * 2. a pending member whose person is already on Karyavali becomes active;
  * 3. project History (added, role changed, joined); "Also add to project"
  *    also writes `added_to_project` on the task being assigned;
- * 4. the person's task-only access on the project card.
+ * 4. the person's task-only access on the project card;
+ * 5. (M2b) Inbox / push: "added you to {project}", "made you a {role}".
  */
 export const onMemberWrite = onDocumentWritten(
   'projects/{projectId}/members/{personId}',
@@ -65,6 +67,16 @@ export const onMemberWrite = onDocumentWritten(
     }
 
     if (!before || !after) await syncTaskAccess(firestore, projectId, [personId]);
+
+    await notifyMemberWrite(firestore, {
+      eventId: event.id,
+      projectId,
+      personId,
+      before,
+      after,
+    }).catch((err: unknown) => {
+      logger.error('member notification failed', { projectId, personId, error: String(err) });
+    });
   },
 );
 
@@ -114,26 +126,28 @@ export const leaveProject = onCall(async (request) => {
   const projectId = idArg(args(request.data).projectId, 'projectId');
   const firestore = db();
   const memberRef = firestore.doc(`${COL.projects}/${projectId}/${COL.members}/${pid}`);
+  const at = Date.now();
   await firestore.runTransaction(async (tx) => {
     const m = await tx.get(memberRef);
     if (!m.exists) fail('not_member', 'You are not a member of this project');
     if (m.get('role') === 'owner') fail('owner_cannot_leave', 'Transfer ownership first');
     tx.delete(memberRef);
-    projectAudit(
-      tx,
-      projectId,
-      `leave_${Date.now()}_${pid}`,
-      pid,
-      'member_left',
-      'members',
-      pid,
-      null,
-      {
-        personId: pid,
-        role: m.get('role') ?? null,
-      },
-    );
+    projectAudit(tx, projectId, `leave_${at}_${pid}`, pid, 'member_left', 'members', pid, null, {
+      personId: pid,
+      role: m.get('role') ?? null,
+    });
   });
+  const ownerId = (await firestore.collection(COL.projects).doc(projectId).get()).get(
+    'ownerId',
+  ) as unknown;
+  if (typeof ownerId === 'string')
+    await notifyProjectEvent(firestore, {
+      eventKey: `leave_${projectId}_${pid}_${at}`,
+      type: 'member_left',
+      projectId,
+      recipientId: ownerId,
+      actorId: pid,
+    });
   return { ok: true };
 });
 
@@ -168,6 +182,13 @@ export const removeMember = onCall(async (request) => {
       null,
       { personId, role: t.get('role') ?? null, unassignedCount },
     );
+  });
+  await notifyProjectEvent(firestore, {
+    eventKey: `remove_${projectId}_${personId}_${Date.now()}`,
+    type: 'removed_from_project',
+    projectId,
+    recipientId: personId,
+    actorId: pid,
   });
   return { ok: true, unassignedCount };
 });
@@ -212,6 +233,13 @@ export const transferOwnership = onCall(async (request) => {
         toPersonId,
       },
     );
+  });
+  await notifyProjectEvent(firestore, {
+    eventKey: `owner_${projectId}_${toPersonId}_${Date.now()}`,
+    type: 'owner_transferred',
+    projectId,
+    recipientId: toPersonId,
+    actorId: pid,
   });
   return { ok: true };
 });

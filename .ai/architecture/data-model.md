@@ -279,9 +279,9 @@ Function-maintained projection `{name, key, color, avatar, columns, tags, delete
 
 ### Notifications hook (M2b)
 
-M2a writes no `inbox/*` docs and sends no pushes (E39). `onCommentWrite` computes `planCommentNotifications` (mentioned, repliedTo, others per decision #7, never the author) and logs it; M2b replaces the log with the fan-out.
+M2a writes no `inbox/*` docs and sends no pushes (E39). `onCommentWrite` computes `planCommentNotifications` (mentioned, repliedTo, others per decision #7, never the author); M2b delivers it (see "M2b additions").
 
-### Designed for M2b (not built yet)
+### Designed for M2b (built: see "M2b additions" below)
 
 | Item | Schema |
 |---|---|
@@ -292,6 +292,91 @@ M2a writes no `inbox/*` docs and sends no pushes (E39). `onCommentWrite` compute
 | Attachments (E17, E30) | `attachments/{id}` adds `thumbPath, width, height, deletedAt, commentId?`; `comments.attachmentIds` (max 4) |
 | Saved filters (E33) | `people/{pid}/savedFilters/{id}` `{name, scope, projectId?, query, createdAt}` |
 | Number change | `reassignPerson` callable as described above |
+
+## M2b additions (backend-m2b, 2026-12-05)
+
+M2b (reach) backend as built. Contracts live in `packages/shared/src/{notifications,reminders,attachments,savedFilters,numberChange}.ts`; Functions in `functions/src/notify/`, `functions/src/attachments/`, `functions/src/people/reassign.ts`.
+
+### Inbox (`people/{pid}/inbox/{itemId}`, E23)
+
+- **One doc is one Inbox row.** The server merges unread events about the same task on the same recipient-local day into one doc when both types may merge (`MERGEABLE_INBOX_TYPES`: commented, status_moved, completed, unassigned, unassigned_self). Mentions, replies, assignments, reminders, number changes and project events never merge. Once a row is read, the next event starts a new row (12.3). So the client lists docs as rows and the counter counts rows.
+- Fields: `type` (latest), `types[]`, `count`, `mergeable`, `projectId`, `taskId`, `commentId` (latest), `actorIds` (newest first, max 10), `excerpt` (latest comment, 100 chars, mentions as "@Name" with sender-side profile names), `groupKey` (`{taskId or projectId}_{YYYY-MM-DD}` in the recipient's zone), `meta` (taskTitle, shortId, projectName, statusName, role, openTaskCount, reminderKind, dueAtMs, dueHasTime, personId, taskCount, projectCount), `last {type, actorId, meta}` (mixed rows: "3 updates on {task}" + that sentence), `createdAt` (latest event; the Inbox orders by it), `firstAt`, `readAt`, `resolvedAt` (number_changed only), `eventIds` (server dedup).
+- Types (`INBOX_TYPES`) and P7 switch per type (`INBOX_PUSH_CATEGORY`; null = Inbox only): assigned, added_to_project, owner_transferred, person_joined → Assignments; mentioned, replied → Mentions and replies; commented → Comments; status_moved, completed → Status changes; due_reminder → Reminders; unassigned, unassigned_self, role_changed, removed_from_project, member_left, number_changed → Inbox only.
+- Rules: owner reads; owner may change only `readAt` (now or null), and may create only `number_changed` rows with id `number_*` (`buildNumberChangedItem`, E32) whose `resolvedAt` they may also set. No deletes.
+- `people/{pid}.inboxUnread`: unread rows, recounted by `onInboxWrite` (count aggregation in a transaction, idempotent). `onPersonWritten` ignores counter-only changes.
+- Queries: `INBOX_QUERIES.all` (createdAt desc), `.mentions` (type in mentioned/replied, createdAt desc; composite index), `.unread` (Mark all as read).
+
+### Who is told (decision #7, ux-spec 16.3)
+
+| Event (trigger) | Recipients | Row |
+|---|---|---|
+| Assignee added (onTaskWrite, also on create) | the person added | assigned |
+| Assignee removed | the person removed (none when removed with the project) | unassigned |
+| Unassign me | the creator | unassigned_self |
+| Status moved | assignees + creator + people who have commented, who can see the task | status_moved, or completed when it enters a Done type |
+| Comment (onCommentWrite) | mentioned → replied-to author → assignees, creator, previous commenters | mentioned / replied / commented |
+| Comment edit adding mentions | newly mentioned | mentioned |
+| Member added (onMemberWrite) | the person | added_to_project (role, open task count) |
+| Role changed | the person | role_changed |
+| leaveProject / removeMember / transferOwnership | owner / person / new owner | member_left / removed_from_project / owner_transferred |
+| Dormant person signs up (onPersonWritten) | everyone who assigned or added them while dormant (read from the person's own Inbox) | person_joined (one per actor; project preferred over task) |
+| Due date (sendDueReminders) | assignees whose part is not done, else the creator | due_reminder |
+
+- Never the actor. People who can't see the task (not a member, assignee or responsible) get nothing, except the person just unassigned. One row per person per event; the strongest reason wins (mention > reply > assignment > comment > status).
+- Silent: deleted, archived or Linked tasks, restores, moves caused by a deleted Status, number-change moves, History-only edits, reactions, relations, attachments outside comments, cover, part done, completion mode.
+- `tasks/{t}.commenterIds` (server-written, `arrayUnion` on each new comment; backfilled once from comments for older tasks) supplies "people who have commented".
+- Dormant people get rows (no devices, so no push). On sign-up their backlog stays unread; no catch-up push. The welcome card reads rows with `createdAt < claimedAt` (`isBeforeClaim`).
+
+### Push (E35, E38, 12.16)
+
+- FCM via `firebase-admin` `sendEachForMulticast` to every `people/{pid}/devices/*` token, only when the type is pushable, the person is active and their P7 switch is on. The Inbox row is written first; the push carries its id.
+- Payload: `notification {title, body}` per 16.3 (`pushText`); `data` = `PushData {inboxId, type, projectId, taskId, commentId, badge, threadId, channelId}` (strings); Android `notification.channelId` = the P7 category (`assignments, mentions, comments, status, reminders`), priority high; iOS `aps {badge, sound, thread-id = taskId}`.
+- Collapse: `status_moved` and `completed` set Android `tag` + `collapseKey` and iOS `apns-collapse-id` to `status-{taskId}` (`pushCollapseId`); other types stay unique.
+- Tokens FCM reports as `registration-token-not-registered` or `invalid-registration-token` are deleted. Under the emulator pushes are written to `_pushLog` (server-only) instead of FCM.
+- Android grouping per task is done on the device from `data.threadId` (FCM v1 has no group field). The app sets the small icon and accent colour in its manifest defaults.
+
+### Devices and prefs (E24)
+
+- `devices/{deviceId}` `{token, platform: android|ios, appVersion, createdAt, updatedAt}` (`buildDevice`); owner writes, validated.
+- `prefs/main` `{push {assignments, mentions, comments, status, reminders}, reminderLead: at_time|1h|1d, timeZone (IANA), dismissedCards {cardId: ms}, updatedAt}` (`buildPrefs`, `setPushPref`, `setReminderLead`, `setTimeZone`, `dismissCard`; read with `resolvePrefs`). Missing prefs mean everything on, at due time, `Asia/Kolkata`. `dismissedCards` is a map (not a list) so the Inbox "×" can hide its card for 30 days.
+
+### Due reminders (E25)
+
+- `sendDueReminders` runs every 15 minutes (Cloud Scheduler, UTC). It scans tasks (collection group) with `archived == false`, `deletedAt == null`, `statusCategory in [open, in_progress]`, `dueAt` from now − 30 h to now + 50 h (composite index).
+- Per person: timed → due time, 1 h or 1 day before; date-only (stored at local noon) → 09:00 in the person's zone on the due date, or the day before with "1 day before" (`reminderFireAt`). Skipped after the deadline (timed: due + 1 h; date-only: end of the due day).
+- `tasks/{t}.remindedFor {pid: dueAtMs}` replaces `remindedAt`: it holds the due instant reminded for, so a changed `dueAt` re-arms without a reset. Delivery uses the key `reminder_{p}_{t}_{dueMs}` first, then `remindedFor` is set, so retries never send twice. Push off still writes the row.
+
+### Attachments and cover (E17, E30)
+
+- `tasks/{t}/attachments/{id}` `{uploaderId, name, mime, size, storagePath, thumbPath, width, height, commentId, createdAt, deletedAt, updatedAt, lastModifiedBy}` (`buildAttachment`). Storage: `attachments/{p}/{t}/{id}/file` and `/thumb` (512 px JPEG made on the phone; **no server thumbnailing**, it would need a native image library in Functions).
+- Write order: doc first (offline), then upload. Firestore rules: Owners and Members attach on a live, unarchived task; assignees (any role or task-only) only with `commentId`; 10 MB, no `video/*`, paths fixed. Soft delete by the uploader or the Owner; the uploader may fill in `width/height/thumbPath`.
+- Storage rules (cross-service): upload only while the doc is live and names the caller, content type equals the doc's `mime` (thumb: `image/jpeg` ≤ 1 MB), ≤ 10 MB, no video, no overwrite, no client delete; read mirrors task access (members, assignees, responsible) while the doc is live.
+- `onAttachmentWrite`: History `attachment_added` / `attachment_removed` (`meta {attachmentId, name, mime, size, commentId}`); on soft delete removes both objects and clears `coverAttachmentId` if it pointed there (credited to the deleter: "removed the cover").
+- Cover History: `field_changed` on `coverAttachmentId` now carries `meta.oldName / newName`.
+- Comments: `attachmentIds` (max 4, create only; `buildNewComment({attachmentIds})`).
+
+### Saved filters (E33)
+
+`savedFilters/{id}` `{name (1–60), scope: project|my_tasks, projectId (project scope only), query (≤ 20 keys), createdAt, updatedAt}`. Rules validate shape and owner; 10 per place and unique names are enforced by `buildSavedFilter` / `renameSavedFilter` (`canSaveFilter`, `savedFilterNameTaken`).
+
+### Number change (`reassignPerson`, L7)
+
+- Callable (asia-south1) `{fromPersonId, toPhoneE164, scope: all_mine|keep_history}` → `{mode: moved|kept|updated_dormant, toPersonId, toActive, movedOpen, movedDone, movedMemberships}`. Errors: `failed-precondition` with `details.code` `same_person | same_number`, `not-found`.
+- Old person dormant and created by the caller, new number unknown → the dormant record takes the new number (phoneKeys re-keyed, same personId).
+- `all_mine`: every live task the caller created with the old person assigned gets the new person in place (part done moves too), `serverNote {code: 'number_changed', fromPersonId, toPersonId}`; History is one `person_reassigned` entry (no assignee add/remove, no notifications). Memberships the caller added in projects they own move to the new person (pending if dormant), with a project History `member_removed` (`meta.reason: number_changed`).
+- `keep_history`: nothing moves; returns the new person for future tasks.
+
+### Indexes added
+
+| Index | For |
+|---|---|
+| `tasks` (group): `archived`, `deletedAt`, `statusCategory`, `dueAt` | sendDueReminders |
+| `tasks` (group): `assigneeIds` CONTAINS, `deletedAt` | reassignPerson |
+| `tasks`: `archived`, `deletedAt`, `statusCategory` | open task count in "added you to {project}" |
+| `inbox`: `type`, `createdAt` desc | Inbox "Mentions" |
+| `inbox`: `groupKey`, `mergeable`, `readAt` | row merging |
+
+The old `remindedAt + dueAt` index is unused now; it is left in place so index deploys never prompt for deletion.
 
 ## Queries and indexes
 
@@ -304,7 +389,7 @@ M2a writes no `inbox/*` docs and sends no pushes (E39). `onCommentWrite` compute
 | Search | client-side over cached tasks for M1; add Algolia/Typesense or a Function-built index only if needed (open) |
 | Calendar | `tasks where dueAt in range` |
 | Inbox | `inbox order by createdAt desc` |
-| Due reminders | scheduled Function every 15 min: `tasks where dueAt in window and remindedAt == null` (collection group) |
+| Due reminders | scheduled Function every 15 min: collection group `tasks` live, not done, `dueAt` in a window; per person `remindedFor` (M2b) |
 
 ## Security rules (summary)
 

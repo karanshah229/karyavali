@@ -12,3 +12,8 @@ export * from './members';
 export * from './assignment';
 export * from './comments';
 export * from './relations';
+export * from './notifications';
+export * from './reminders';
+export * from './attachments';
+export * from './savedFilters';
+export * from './numberChange';

@@ -11,6 +11,10 @@
  *            onProjectWrite (deleted Statuses and tags, retyped Statuses,
  *            project cards).
  * M2 callables: leaveProject, removeMember, transferOwnership.
+ * M2b: onInboxWrite (unread counter), sendDueReminders (schedule),
+ *      reassignPerson (number change), onAttachmentWrite (History, files,
+ *      cover). Inbox and push fan-out runs inside onTaskWrite,
+ *      onCommentWrite, onMemberWrite, the member callables and sign-up.
  */
 import './globalOptions';
 
@@ -20,3 +24,5 @@ export { onTaskWrite, onCommentWrite, recordShare } from './handlers/tasks';
 export { onMemberWrite, leaveProject, removeMember, transferOwnership } from './handlers/members';
 export { onRelationWrite } from './handlers/relations';
 export { onProjectWrite } from './handlers/projects';
+export { onInboxWrite, sendDueReminders, reassignPerson } from './handlers/notify';
+export { onAttachmentWrite } from './handlers/attachments';
