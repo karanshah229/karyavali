@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import {
   Archive,
   ArchiveRestore,
+  Bookmark,
   ArrowLeft,
   ArrowRight,
   CalendarClock,
@@ -25,7 +26,7 @@ import {
 import * as React from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, TextInput, View } from 'react-native';
 
-import { firstColumnOf, type Column } from '@karyavali/shared';
+import { firstColumnOf, SAVED_FILTER_LIMIT, type Column } from '@karyavali/shared';
 
 import { EmptyState } from '@/components/empty-state';
 import { ActionSheet, type SheetAction } from '@/components/ui/action-sheet';
@@ -33,6 +34,7 @@ import { Chip } from '@/components/ui/chip';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { runAfterSheetsClose } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -62,6 +64,7 @@ import {
   type QuickChip,
   type TaskDoc,
 } from '@/data';
+import { useSavedFilters } from '@/data/saved-filters';
 import { Facepile, membersHref } from '@/features/members';
 import { usePersonDirectory } from '@/features/members/hooks/use-person-directory';
 import { MS } from '@/features/members/strings';
@@ -80,10 +83,18 @@ import { useAuthStore } from '@/stores/auth';
 import { BoardView, type CardAction } from '../components/board-view';
 import { FilterSheet } from '../components/filter-sheet';
 import { ListView, type ListSectionModel } from '../components/list-view';
+import { useSavedFilterManager } from '../components/saved-filter-dialogs';
 import { useTaskActions } from '../components/task-actions';
 import { projectFootnote } from '../domain/card';
 import { cardInfo, childrenByParent, type CardInfo } from '../domain/card';
 import { projectViewState } from '../domain/project-view-state';
+import {
+  boardDiffersFromDefault,
+  boardSummary,
+  boardToQuery,
+  queryToBoard,
+  sameQuery,
+} from '../domain/saved-filter-query';
 import { projectSubHref, PROJECTS_HREF } from '../navigation';
 import { useBoardPrefs, useProjectPrefs } from '../stores/board-prefs';
 import { BS } from '../strings';
@@ -165,6 +176,16 @@ export function ProjectScreen() {
   );
   const directory = usePersonDirectory(peopleIds);
   const completion = useTaskCompletion();
+  // Saved filters of this project (12.14): chips first in the row, "Save filter…" in J4.
+  const saved = useSavedFilters('project', projectId);
+  const currentQuery = React.useMemo(() => boardToQuery(filters), [filters]);
+  const savedManager = useSavedFilterManager({
+    scope: 'project',
+    projectId,
+    all: saved.all,
+    currentQuery,
+  });
+  const canSaveFilter = boardDiffersFromDefault(filters) && saved.place.length < SAVED_FILTER_LIMIT;
   const resolveBlocker = React.useMemo(
     () => blockerResolver(allTasks, () => project),
     [allTasks, project],
@@ -612,6 +633,18 @@ export function ProjectScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerClassName="gap-2 px-4 py-1.5"
         >
+          {saved.place.map((f) => (
+            <Chip
+              key={f.id}
+              testID={TestIds.savedFilters.projectChip(f.id)}
+              icon={Bookmark}
+              label={f.name}
+              accessibilityLabel={fmt(BS.savedFilters.chipLabel, { name: f.name })}
+              selected={sameQuery(f.query, currentQuery)}
+              onPress={() => setFilters(queryToBoard(f.query))}
+              onLongPress={() => savedManager.openManage(f)}
+            />
+          ))}
           <Chip
             testID={TestIds.project.chipFilter}
             icon={SlidersHorizontal}
@@ -770,7 +803,21 @@ export function ProjectScreen() {
         showGroup={view === 'list'}
         tags={project.tags}
         people={peopleIds.map((id) => ({ personId: id, name: directory.get(id).name }))}
+        canSaveFilter={canSaveFilter}
+        onSaveFilter={() => {
+          setFilterOpen(false);
+          runAfterSheetsClose(() =>
+            savedManager.openSave(
+              boardSummary(filters, {
+                me: pid,
+                tagName: (id) => project?.tags[id]?.name ?? null,
+                personName: (id) => directory.get(id).name,
+              }),
+            ),
+          );
+        }}
       />
+      {savedManager.element}
       {completion.element}
       <ActionSheet
         open={menuOpen}

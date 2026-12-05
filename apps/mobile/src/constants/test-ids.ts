@@ -726,4 +726,153 @@ export const TestIds = {
       `project-settings.default-completion-${mode}`,
     settingsOwnerOnly: 'project-settings.owner-only',
   },
+
+  // ---------------------------------------------------------------------------------------------
+  // M2b · share and saved filters (T11 Share on WhatsApp 12.6; saved filters 12.14).
+  // ---------------------------------------------------------------------------------------------
+
+  /** T3 nav bar "Share" (→ T11). */
+  taskShare: 'task.share',
+  /** T11 Share on WhatsApp */
+  share: {
+    sheet: 'share.sheet',
+    cancel: 'share.cancel',
+    preview: 'share.preview',
+    previewExpand: 'share.preview-expand',
+    row: (personId: string) => `share.row-${slug(personId)}`,
+    withoutPerson: 'share.without-person',
+    copy: 'share.copy',
+    copied: 'share.copied',
+    send: 'share.send',
+    next: 'share.next',
+    nextOpen: 'share.next-open',
+    nextSkip: 'share.next-skip',
+    progress: 'share.progress',
+    done: 'share.done',
+  },
+  /** Saved filters (J3 chips, J4 footer, My Tasks view options) and the save dialog. */
+  savedFilters: {
+    save: 'filters.save',
+    dialog: 'save-filter.dialog',
+    nameInput: 'save-filter.name-input',
+    dialogSave: 'save-filter.save',
+    dialogCancel: 'save-filter.cancel',
+    error: 'save-filter.error',
+    projectChip: (filterId: string) => `project.saved-filter-${slug(filterId)}`,
+    myTasksItem: (filterId: string) => `my-tasks.saved-filter-${slug(filterId)}`,
+    myTasksSaveView: 'my-tasks.save-view',
+    /** My Tasks menu item for Rename / Update / Delete of the active saved filter. */
+    myTasksEdit: 'my-tasks.edit-saved-filter',
+    menu: 'saved-filter.menu',
+    rename: 'saved-filter.rename',
+    update: 'saved-filter.update',
+    delete: 'saved-filter.delete',
+    deleteConfirm: 'saved-filter.delete-confirm',
+  },
+
+  // ---------------------------------------------------------------------------------------------
+  // M2b · attachments (T3 grid and cover 12.4.5, composer paperclip 12.4.7, T14 viewer 12.9).
+  // ---------------------------------------------------------------------------------------------
+
+  /** T3 Attachments section, tiles and cover. */
+  attachments: {
+    header: 'task.attachments-header',
+    tile: (attachmentId: string) => `task.attachment-${slug(attachmentId)}`,
+    showAll: 'task.attachments-show-all',
+    add: 'task.attachment-add',
+    addCamera: 'task.attachment-add-camera',
+    addPhotos: 'task.attachment-add-photos',
+    addFile: 'task.attachment-add-file',
+    menu: 'task.attachment-menu',
+    setCover: 'task.attachment-set-cover',
+    delete: 'task.attachment-delete',
+    deleteConfirm: 'task.attachment-delete-confirm',
+    error: 'task.attachment-error',
+    cover: 'task.cover',
+  },
+  /** Composer paperclip and attachment strip (M2b part of 12.4.7). */
+  composerAttach: {
+    attach: 'composer.attach',
+    camera: 'composer.attach-camera',
+    photos: 'composer.attach-photos',
+    file: 'composer.attach-file',
+    item: (index: number) => `composer.attachment-${index}`,
+    remove: (index: number) => `composer.attachment-remove-${index}`,
+  },
+  /** T14 Attachment viewer */
+  viewer: {
+    screen: 'viewer.screen',
+    close: 'viewer.close',
+    counter: 'viewer.counter',
+    more: 'viewer.more',
+    share: 'viewer.share',
+    save: 'viewer.save',
+    setCover: 'viewer.set-cover',
+    delete: 'viewer.delete',
+    caption: 'viewer.caption',
+  },
+  // ---------------------------------------------------------------------------------------------
+  // M2b · mobile-m2b reach section: Inbox (I1), welcome card, push priming, P7, P8. ux-spec
+  // 12.2, 12.3, 12.11, 12.12, 12.13. The Inbox tab is native: tap it by its label "Inbox".
+  // ---------------------------------------------------------------------------------------------
+
+  /** I1 Inbox. `groupKey` is the row's server groupKey; `dayKey` is YYYY-MM-DD (local). */
+  inbox: {
+    screen: 'inbox.screen',
+    more: 'inbox.more',
+    markAllRead: 'inbox.mark-all-read',
+    filter: (key: 'all' | 'mentions') => `inbox.filter-${key}`,
+    notificationsOff: 'inbox.notifications-off',
+    notificationsTurnOn: 'inbox.notifications-turn-on',
+    notificationsDismiss: 'inbox.notifications-dismiss',
+    section: (dayKey: string) => `inbox.section-${slug(dayKey)}`,
+    row: (groupKey: string) => `inbox.row-${slug(groupKey)}`,
+    rowUnread: (groupKey: string) => `inbox.row-unread-${slug(groupKey)}`,
+    newUpdates: 'inbox.new-updates',
+    skeleton: 'inbox.skeleton',
+    emptyTitle: 'inbox.empty-title',
+    end: 'inbox.end',
+    rowMenu: 'inbox.row-menu',
+    menuRead: 'inbox.menu-read',
+    menuOpenProject: 'inbox.menu-open-project',
+  },
+  /** Dormant first sign-in welcome card on My Tasks (12.13). */
+  welcomeCard: {
+    card: 'welcome-card.card',
+    title: 'welcome-card.title',
+    line: (index: number) => `welcome-card.line-${index}`,
+    openInbox: 'welcome-card.open-inbox',
+    dismiss: 'welcome-card.dismiss',
+  },
+  /** Notification priming card (F6). */
+  notify: {
+    primingCard: 'notify.priming-card',
+    primingTurnOn: 'notify.priming-turn-on',
+    primingNotNow: 'notify.priming-not-now',
+  },
+  /** P7 Notifications. P1 row: `profile.notifications-row`. */
+  notifications: {
+    screen: 'notifications.screen',
+    profileRow: 'profile.notifications-row',
+    permissionCard: 'notifications.permission-card',
+    turnOn: 'notifications.turn-on',
+    openSettings: 'notifications.open-settings',
+    toggle: (key: 'assignments' | 'mentions' | 'comments' | 'status' | 'reminders') =>
+      `notifications.toggle-${key}`,
+    remindMe: 'notifications.remind-me',
+    remind: (key: 'at-time' | '1h' | '1d') => `notifications.remind-${key}`,
+    moreSettings: 'notifications.more-settings',
+  },
+  /** P8 Number changed */
+  numberChanged: {
+    sheet: 'number-changed.sheet',
+    optionKeep: 'number-changed.option-keep',
+    optionMove: 'number-changed.option-move',
+    confirm: 'number-changed.confirm',
+    later: 'number-changed.later',
+    progress: 'number-changed.progress',
+    result: 'number-changed.result',
+    step: 'number-changed.step',
+    done: 'number-changed.done',
+  },
 } as const;

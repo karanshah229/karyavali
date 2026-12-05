@@ -1,0 +1,72 @@
+import { doc, serverTimestamp, setDoc, type DocumentData } from '@react-native-firebase/firestore';
+
+import {
+  dismissCard,
+  paths,
+  resolvePrefs,
+  setPushPref,
+  setReminderLead,
+  setTimeZone,
+  type DismissableCard,
+  type Prefs,
+  type PushCategory,
+  type ReminderLead,
+  type TimestampLike,
+} from '@karyavali/shared';
+
+import { useLiveDoc } from '@/data/subscribe';
+import { commit } from '@/data/write';
+import { deviceClock } from '@/lib/device-clock';
+import { db } from '@/lib/firebase';
+import { useAuthStore } from '@/stores/auth';
+
+export { deviceClock };
+
+/**
+ * P7 settings at people/{pid}/prefs/main (E24): per account, synced to every phone. Writes merge
+ * and never wait (offline they save on the phone and sync). Missing fields read as the defaults.
+ */
+export type ResolvedPrefs = ReturnType<typeof resolvePrefs> & { stored: boolean };
+
+export function usePrefs(): { prefs: ResolvedPrefs; loading: boolean } {
+  const pid = useAuthStore((s) => s.pid);
+  const state = useLiveDoc(
+    pid ? `prefs:${pid}` : null,
+    () => doc(db(), paths.prefs(pid as string)),
+    (d) => (d.data() ?? null) as Partial<Prefs<TimestampLike>> | null,
+  );
+  return {
+    prefs: { ...resolvePrefs(state.data), stored: !!state.data },
+    loading: state.loading,
+  };
+}
+
+function write(patch: object, label: string) {
+  const pid = useAuthStore.getState().pid;
+  if (!pid) return;
+  commit(setDoc(doc(db(), paths.prefs(pid)), patch as DocumentData, { merge: true }), { label });
+}
+
+export function savePushPref(category: PushCategory, on: boolean): void {
+  write(setPushPref(category, on, serverTimestamp()), 'Notifications');
+}
+
+export function saveReminderLead(lead: ReminderLead): void {
+  write(setReminderLead(lead, serverTimestamp()), 'Notifications');
+}
+
+export function saveDismissedCard(card: DismissableCard): void {
+  write(dismissCard(card, Date.now(), serverTimestamp()), 'Notifications');
+}
+
+/** Keeps prefs.timeZone in step with the phone (date-only reminders at 9:00 local, day groups). */
+export function syncTimeZone(prefs: Pick<ResolvedPrefs, 'timeZone' | 'stored'>): void {
+  const { timeZone } = deviceClock();
+  if (!timeZone) return;
+  if (prefs.stored && prefs.timeZone === timeZone) return;
+  try {
+    write(setTimeZone(timeZone, serverTimestamp()), 'Notifications');
+  } catch {
+    // Unknown zone name on this phone: keep the stored one.
+  }
+}

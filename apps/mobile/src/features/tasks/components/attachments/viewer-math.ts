@@ -1,0 +1,51 @@
+/** Pure gesture maths for T14 (worklet-safe: no closures over React state). */
+
+export const MAX_ZOOM = 4;
+/** While pinching the image may overshoot a little and springs back on release. */
+const OVERSHOOT = 1.15;
+
+/** Scale limits: 1..4 at rest; slight overshoot while the fingers are down. */
+export function clampScale(scale: number, live: boolean): number {
+  'worklet';
+  const min = live ? 1 / OVERSHOOT : 1;
+  const max = live ? MAX_ZOOM * OVERSHOOT : MAX_ZOOM;
+  if (!Number.isFinite(scale)) return 1;
+  return Math.min(max, Math.max(min, scale));
+}
+
+/** Swipe down closes: far enough, or a quick flick down. */
+export function shouldClose(translationY: number, velocityY: number): boolean {
+  'worklet';
+  return translationY > 140 || (translationY > 40 && velocityY > 900);
+}
+
+/** -1 previous, 1 next, 0 none (mostly horizontal, far or fast enough). */
+export function swipeDirection(
+  translationX: number,
+  velocityX: number,
+  translationY: number,
+): -1 | 0 | 1 {
+  'worklet';
+  if (Math.abs(translationX) < Math.abs(translationY)) return 0;
+  if (translationX < -80 || velocityX < -700) return 1;
+  if (translationX > 80 || velocityX > 700) return -1;
+  return 0;
+}
+
+/** Index after moving by delta, clamped (no wrap-around). */
+export function nextIndex(index: number, delta: number, count: number): number {
+  if (count <= 0) return 0;
+  return Math.min(count - 1, Math.max(0, index + delta));
+}
+
+/** "3 Dec" (year when not this year). */
+export function viewerCaptionDate(ms: number | null, nowMs: number = Date.now()): string {
+  if (ms == null) return '';
+  const d = new Date(ms);
+  const sameYear = d.getFullYear() === new Date(nowMs).getFullYear();
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  }).format(d);
+}

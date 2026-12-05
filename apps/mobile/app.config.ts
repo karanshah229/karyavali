@@ -92,6 +92,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
     // expo-contacts also adds WRITE_CONTACTS; Karyavali only reads the address book.
     blockedPermissions: ['android.permission.WRITE_CONTACTS'],
+    // Android 13+ push permission, asked only after the priming card (ux-spec F6).
+    permissions: ['android.permission.POST_NOTIFICATIONS'],
   },
   plugins: [
     'expo-router',
@@ -120,11 +122,23 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         // The photo library uses the system picker (no permission). Camera is asked on "Take photo".
         photosPermission: false,
-        cameraPermission: 'Karyavali uses the camera only when you take a profile photo.',
+        cameraPermission:
+          'Karyavali uses the camera only when you take a profile photo or a photo to attach to a task.',
         microphonePermission: false,
       },
     ],
     'expo-web-browser',
+    [
+      // T14 "Save to Photos" / "Save to device" (M2b). iOS asks for add-only access when saving;
+      // Android 10+ saves to Pictures without reading the library, so no READ_MEDIA_* permissions.
+      'expo-media-library',
+      {
+        photosPermission: false,
+        savePhotosPermission: 'Karyavali saves the photos you choose to your library.',
+        isAccessMediaLocationEnabled: false,
+        granularPermissions: [],
+      },
+    ],
     [
       // Android date/time dialogs in the app's colours (design-tokens.md: primary, card,
       // foreground, muted-foreground; light / dark).
@@ -156,6 +170,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     '@react-native-firebase/messaging',
     // org.gradle.jvmargs with 4 GB heap and 1 GB metaspace (D8 Metaspace OOM otherwise).
     './plugins/with-gradle-jvm-args',
+    // T11: WhatsApp installed check (Android <queries>, iOS LSApplicationQueriesSchemes).
+    './plugins/with-whatsapp-queries',
     [
       'expo-build-properties',
       {

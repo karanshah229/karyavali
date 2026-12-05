@@ -1,5 +1,5 @@
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
-import { CircleAlert, Info, Palette, UsersRound } from 'lucide-react-native';
+import { Bell, CircleAlert, Info, Palette, UsersRound } from 'lucide-react-native';
 import * as React from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 
@@ -21,6 +21,9 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { loadPermission } from '@/features/contacts/data/contacts-service';
 import { useContactsStore } from '@/features/contacts/stores/contacts';
+import { readPermission } from '@/features/notifications/data/push';
+import { useNotifyLocal } from '@/features/notifications/stores/notify-local';
+import { NS } from '@/features/notifications/strings';
 import { signOutAndClear } from '@/features/session/firebase-session';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { isOnlineNow } from '@/hooks/use-network';
@@ -44,11 +47,13 @@ export function ProfileScreen() {
   const photoFailed = useLocalProfile((s) => s.photoState === 'failed');
   const permission = useContactsStore((s) => s.permission);
   const { preference } = useColorScheme();
+  const pushPermission = useNotifyLocal((s) => s.permission);
   const [dialog, setDialog] = React.useState<SignOutDialog>(null);
 
   useFocusEffect(
     React.useCallback(() => {
       void loadPermission().catch(() => undefined);
+      void readPermission();
     }, []),
   );
 
@@ -141,6 +146,16 @@ export function ProfileScreen() {
             value={S.appearance[preference]}
             navigates
             onPress={() => router.push('/profile/appearance')}
+          />
+          <ListRow
+            testID={TestIds.notifications.profileRow}
+            icon={Bell}
+            title={NS.profileRow}
+            value={
+              pushPermission === 'unknown' ? null : pushPermission === 'granted' ? NS.on : NS.off
+            }
+            navigates
+            onPress={() => router.push('/profile/notifications' as never)}
           />
         </ListSection>
 

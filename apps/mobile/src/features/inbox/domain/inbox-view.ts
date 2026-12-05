@@ -1,0 +1,365 @@
+/**
+ * Pure Inbox logic (ux-spec 12.3, 16.3): sentences with bold parts, day sections, relative and
+ * spoken times, tap targets and the screen-reader label. One Inbox doc is one row (the server
+ * merges unread items about the same task on the same day, shared notifications.ts).
+ */
+import {
+  MENTION_INBOX_TYPES,
+  type InboxItem,
+  type InboxMeta,
+  type InboxType,
+  type TimestampLike,
+} from '@karyavali/shared';
+
+import { fmt } from '@/i18n';
+
+import { IS } from '../strings';
+
+/** An Inbox row as the app reads it (people/{pid}/inbox/{id}). */
+export type InboxDoc = InboxItem<TimestampLike> & {
+  id: string;
+  /** Local change not acknowledged yet (mark read offline). */
+  pending: boolean;
+};
+
+export type InboxFilter = 'all' | 'mentions';
+
+export type Segment = { text: string; bold: boolean };
+
+/** Where a tap goes (12.3 Interactions). */
+export type InboxTarget =
+  | { kind: 'task'; projectId: string; taskId: string; commentId: string | null }
+  | { kind: 'project'; projectId: string }
+  | {
+      kind: 'number';
+      itemId: string;
+      personId: string;
+      contactName: string | null;
+      oldPhoneE164: string | null;
+      newPhoneE164: string | null;
+    }
+  | { kind: 'none' };
+
+export const millisOf = (t: TimestampLike | null | undefined): number | null =>
+  t && typeof t.toMillis === 'function' ? t.toMillis() : null;
+
+/** Time of the row (the latest event); a local write not stamped yet counts as now. */
+export function itemMs(item: Pick<InboxDoc, 'createdAt'>, nowMs: number): number {
+  return millisOf(item.createdAt) ?? nowMs;
+}
+
+export const isUnread = (item: Pick<InboxDoc, 'readAt'>) => item.readAt == null;
+
+export function matchesFilter(item: Pick<InboxDoc, 'type'>, filter: InboxFilter): boolean {
+  return filter === 'all' || MENTION_INBOX_TYPES.includes(item.type);
+}
+
+// ---------- sentences ----------
+
+const BOLD_KEYS = new Set(['actor', 'name', 'task', 'project', 'status', 'updates']);
+
+/** Splits a template into plain and bold parts, filling placeholders. */
+export function segmentsOf(template: string, vars: Record<string, string | number>): Segment[] {
+  const out: Segment[] = [];
+  const re = /\{(\w+)\}/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(template))) {
+    if (m.index > last) out.push({ text: template.slice(last, m.index), bold: false });
+    const key = m[1] as string;
+    out.push({ text: key in vars ? String(vars[key]) : m[0], bold: BOLD_KEYS.has(key) });
+    last = m.index + m[0].length;
+  }
+  if (last < template.length) out.push({ text: template.slice(last), bold: false });
+  return out.filter((s) => s.text.length > 0);
+}
+
+export const plainText = (segments: readonly Segment[]) => segments.map((s) => s.text).join('');
+
+export type NameOf = (personId: string) => string;
+
+export type SentenceContext = {
+  nameOf: NameOf;
+  /** Formats a due time for reminders ("9:00 AM" / "09:00", device 12/24 h). */
+  formatTime(ms: number): string;
+};
+
+function roleWord(role: InboxMeta['role']): string {
+  return role ? IS.roles[role] : IS.roles.member;
+}
+
+/** Sentence for one event (type + meta + actor), as in 16.3. */
+export function eventSegments(
+  type: InboxType,
+  actorId: string | null,
+  meta: InboxMeta,
+  ctx: SentenceContext,
+): Segment[] {
+  const actor = actorId ? ctx.nameOf(actorId) : IS.someone;
+  const task = meta.taskTitle || IS.aTask;
+  const project = meta.projectName || IS.aProject;
+  const S = IS.sentences;
+  switch (type) {
+    case 'assigned':
+    case 'unassigned':
+    case 'unassigned_self':
+    case 'mentioned':
+    case 'replied':
+    case 'commented':
+    case 'completed':
+      return segmentsOf(S[type], { actor, task });
+    case 'status_moved':
+      return segmentsOf(S.status_moved, { actor, task, status: meta.statusName || '' });
+    case 'added_to_project':
+    case 'removed_from_project':
+    case 'member_left':
+    case 'owner_transferred':
+      return segmentsOf(S[type], { actor, project });
+    case 'role_changed':
+      return segmentsOf(S.role_changed, { actor, project, role: roleWord(meta.role) });
+    case 'person_joined': {
+      const name = meta.personId ? ctx.nameOf(meta.personId) : actor;
+      return meta.taskTitle
+        ? segmentsOf(S.person_joined_task, { name, task })
+        : segmentsOf(S.person_joined_project, { name, project });
+    }
+    case 'due_reminder': {
+      if (meta.reminderKind === 'due_at_time' && meta.dueAtMs != null)
+        return segmentsOf(S.due_at_time, { task, time: ctx.formatTime(meta.dueAtMs) });
+      if (meta.reminderKind === 'due_tomorrow') return segmentsOf(S.due_tomorrow, { task });
+      return segmentsOf(S.due_today, { task });
+    }
+    case 'number_changed': {
+      const name =
+        meta.contactName || (meta.personId ? ctx.nameOf(meta.personId) : null) || IS.someone;
+      return segmentsOf(S.number_changed, { name });
+    }
+  }
+}
+
+/**
+ * Row sentence (12.3 grouping): one event as is; same-type comment rows "Amit and 2 others
+ * commented on…"; mixed rows "3 updates on…". Other same-type merges read as the latest event.
+ */
+export function rowSegments(item: InboxDoc, ctx: SentenceContext): Segment[] {
+  const latestActor = item.last?.actorId ?? item.actorIds[0] ?? null;
+  const meta = { ...item.meta, ...(item.last?.meta ?? {}) };
+  const types = item.types?.length ? item.types : [item.type];
+  if (item.count > 1 && types.length > 1) {
+    return segmentsOf(IS.sentences.mixed, {
+      updates: fmt(IS.sentences.updates, { n: item.count }),
+      task: meta.taskTitle || IS.aTask,
+    });
+  }
+  if (item.count > 1 && item.type === 'commented' && item.actorIds.length > 1) {
+    const actor = ctx.nameOf(item.actorIds[0] as string);
+    const task = meta.taskTitle || IS.aTask;
+    if (item.actorIds.length === 2)
+      return segmentsOf(IS.sentences.commented_two, {
+        actor,
+        name: ctx.nameOf(item.actorIds[1] as string),
+        task,
+      });
+    return segmentsOf(IS.sentences.commented_many, {
+      actor,
+      n: item.actorIds.length - 1,
+      task,
+    });
+  }
+  return eventSegments(item.last?.type ?? item.type, latestActor, meta, ctx);
+}
+
+/**
+ * Excerpt line: the comment's first lines in quotes for comment rows; for mixed rows the latest
+ * item's sentence (12.3). Null when there is nothing to show.
+ */
+export function rowExcerpt(item: InboxDoc, ctx: SentenceContext): string | null {
+  const types = item.types?.length ? item.types : [item.type];
+  if (item.count > 1 && types.length > 1 && item.last) {
+    if (item.last.type === 'commented' && item.excerpt) return `“${item.excerpt}”`;
+    return plainText(
+      eventSegments(item.last.type, item.last.actorId, { ...item.meta, ...item.last.meta }, ctx),
+    );
+  }
+  return item.excerpt ? `“${item.excerpt}”` : null;
+}
+
+/** Actors to show: two overlapped avatars for grouped rows with 2+ people, else one. */
+export function rowActors(item: InboxDoc): string[] {
+  if (item.type === 'person_joined' && item.meta.personId) return [item.meta.personId];
+  return item.actorIds.slice(0, item.actorIds.length > 1 ? 2 : 1);
+}
+
+/** System rows show an icon tile instead of an avatar. */
+export function systemIcon(item: Pick<InboxDoc, 'type'>): 'bell' | 'phone' | null {
+  if (item.type === 'due_reminder') return 'bell';
+  if (item.type === 'number_changed') return 'phone';
+  return null;
+}
+
+// ---------- targets ----------
+
+export function targetOf(
+  item: Pick<InboxDoc, 'id' | 'type' | 'projectId' | 'taskId' | 'commentId' | 'meta'>,
+): InboxTarget {
+  if (item.type === 'number_changed') {
+    if (!item.meta.personId) return { kind: 'none' };
+    return {
+      kind: 'number',
+      itemId: item.id,
+      personId: item.meta.personId,
+      contactName: item.meta.contactName ?? null,
+      oldPhoneE164: item.meta.oldPhoneE164 ?? null,
+      newPhoneE164: item.meta.newPhoneE164 ?? null,
+    };
+  }
+  if (item.taskId && item.projectId && item.type !== 'removed_from_project')
+    return {
+      kind: 'task',
+      projectId: item.projectId,
+      taskId: item.taskId,
+      commentId: item.commentId ?? null,
+    };
+  if (item.projectId) return { kind: 'project', projectId: item.projectId };
+  return { kind: 'none' };
+}
+
+// ---------- days and times ----------
+
+function startOfDayMs(ms: number): number {
+  const d = new Date(ms);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+/** Whole calendar days from `ms` to `nowMs` (0 = today, 1 = yesterday). */
+export function daysAgo(ms: number, nowMs: number): number {
+  return Math.round((startOfDayMs(nowMs) - startOfDayMs(ms)) / 86_400_000);
+}
+
+/** Local `YYYY-MM-DD` (section key, testID `inbox.section-{dayKey}`). */
+export function dayKey(ms: number): string {
+  const d = new Date(ms);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+let dayFmt: Intl.DateTimeFormat | null = null;
+let dayYearFmt: Intl.DateTimeFormat | null = null;
+let shortFmt: Intl.DateTimeFormat | null = null;
+let shortYearFmt: Intl.DateTimeFormat | null = null;
+let weekdayFmt: Intl.DateTimeFormat | null = null;
+let weekdayLongFmt: Intl.DateTimeFormat | null = null;
+
+/** Section title: "Today", "Yesterday", "Mon 1 Dec" (year when not this year). */
+export function dayTitle(ms: number, nowMs: number): string {
+  const ago = daysAgo(ms, nowMs);
+  if (ago === 0) return IS.day.today;
+  if (ago === 1) return IS.day.yesterday;
+  const sameYear = new Date(ms).getFullYear() === new Date(nowMs).getFullYear();
+  if (sameYear) {
+    dayFmt ??= new Intl.DateTimeFormat('en-GB', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    });
+    return dayFmt.format(ms).replace(',', '');
+  }
+  dayYearFmt ??= new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+  return dayYearFmt.format(ms).replace(',', '');
+}
+
+/** Meta-line time: "Now", "2m", "3h", "Yesterday", "Mon", "3 Dec" (year when not this year). */
+export function relativeTime(ms: number, nowMs: number): string {
+  const ago = daysAgo(ms, nowMs);
+  if (ago <= 0) {
+    const minutes = Math.max(0, Math.floor((nowMs - ms) / 60_000));
+    if (minutes < 1) return IS.time.now;
+    if (minutes < 60) return fmt(IS.time.minutes, { n: minutes });
+    return fmt(IS.time.hours, { n: Math.floor(minutes / 60) });
+  }
+  if (ago === 1) return IS.time.yesterday;
+  if (ago < 7) {
+    weekdayFmt ??= new Intl.DateTimeFormat('en-GB', { weekday: 'short' });
+    return weekdayFmt.format(ms);
+  }
+  if (new Date(ms).getFullYear() === new Date(nowMs).getFullYear()) {
+    shortFmt ??= new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
+    return shortFmt.format(ms);
+  }
+  shortYearFmt ??= new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+  return shortYearFmt.format(ms);
+}
+
+/** Spoken time for the row label: "2 minutes ago", "Yesterday", "Monday", "3 Dec". */
+export function spokenTime(ms: number, nowMs: number): string {
+  const ago = daysAgo(ms, nowMs);
+  if (ago <= 0) {
+    const minutes = Math.max(0, Math.floor((nowMs - ms) / 60_000));
+    if (minutes < 1) return IS.time.spokenNow;
+    if (minutes === 1) return IS.time.spokenMinute;
+    if (minutes < 60) return fmt(IS.time.spokenMinutes, { n: minutes });
+    const hours = Math.floor(minutes / 60);
+    return hours === 1 ? IS.time.spokenHour : fmt(IS.time.spokenHours, { n: hours });
+  }
+  if (ago === 1) return IS.time.yesterday;
+  if (ago < 7) {
+    weekdayLongFmt ??= new Intl.DateTimeFormat('en-GB', { weekday: 'long' });
+    return weekdayLongFmt.format(ms);
+  }
+  return relativeTime(ms, nowMs);
+}
+
+export type InboxSection<T> = { key: string; title: string; data: T[] };
+
+/** Groups rows (newest first) into day sections, keeping order. */
+export function daySections<T extends Pick<InboxDoc, 'createdAt'>>(
+  items: readonly T[],
+  nowMs: number,
+): InboxSection<T>[] {
+  const out: InboxSection<T>[] = [];
+  for (const item of items) {
+    const ms = itemMs(item, nowMs);
+    const key = dayKey(ms);
+    const current = out[out.length - 1];
+    if (current && current.key === key) current.data.push(item);
+    else out.push({ key, title: dayTitle(ms, nowMs), data: [item] });
+  }
+  return out;
+}
+
+/**
+ * Screen-reader label (12.3): "Unread. Karan assigned you Buy router. Home setup. 2 minutes ago."
+ */
+export function rowLabel(args: {
+  unread: boolean;
+  sentence: string;
+  excerpt: string | null;
+  projectName: string | null;
+  spoken: string;
+}): string {
+  return [
+    args.unread ? IS.unread : null,
+    args.sentence,
+    args.excerpt,
+    args.projectName,
+    args.spoken.charAt(0).toUpperCase() + args.spoken.slice(1),
+  ]
+    .filter((p): p is string => !!p)
+    .map((p) => (/[.!?…”"]$/.test(p) ? p : `${p}.`))
+    .join(' ');
+}
+
+/** Ids of unread rows ("Mark all as read"). */
+export function unreadIds(items: readonly Pick<InboxDoc, 'id' | 'readAt'>[]): string[] {
+  return items.filter(isUnread).map((i) => i.id);
+}

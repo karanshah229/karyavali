@@ -11,6 +11,8 @@ import {
 import * as React from 'react';
 import { AccessibilityInfo, Pressable, SectionList, View } from 'react-native';
 
+import { SAVED_FILTER_LIMIT } from '@karyavali/shared';
+
 import { EmptyState } from '@/components/empty-state';
 import { ProfileButton } from '@/components/navigation/profile-button';
 import { formatToday, TabSubtitle } from '@/components/navigation/tab-subtitle';
@@ -25,7 +27,17 @@ import {
   usePinLookup,
   useProjectCards,
 } from '@/data';
+import { useSavedFilters } from '@/data/saved-filters';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
+import { useSavedFilterManager } from '@/features/board/components/saved-filter-dialogs';
+import {
+  myTasksSummary,
+  myTasksToQuery,
+  queryToMyTasks,
+  sameQuery,
+} from '@/features/board/domain/saved-filter-query';
+import { BS } from '@/features/board/strings';
+import { WelcomeCard } from '@/features/inbox/components/welcome-card';
 import { openQuickAdd, QuickAddFab } from '@/features/quick-add';
 import { useTaskCompletion } from '@/features/tasks/components/completion-gate';
 import { OptionMenu, type MenuHandle } from '@/features/tasks/components/option-menu';
@@ -87,6 +99,29 @@ export function MyTasksScreen() {
   const { tasks: pinned } = usePinLookup();
   const options = useMyTasksOptions();
   const optionsMenu = React.useRef<MenuHandle>(null);
+  // Saved filters of My Tasks (12.14): a section in View options, "Save current view…".
+  const me = useAuthStore((s) => s.pid);
+  const saved = useSavedFilters('my_tasks');
+  const currentQuery = React.useMemo(
+    () =>
+      myTasksToQuery(
+        {
+          show: options.show,
+          group: options.group,
+          sort: options.sort,
+          showCompleted: options.showCompleted,
+        },
+        me ?? '',
+      ),
+    [options.show, options.group, options.sort, options.showCompleted, me],
+  );
+  const savedManager = useSavedFilterManager({
+    scope: 'my_tasks',
+    projectId: null,
+    all: saved.all,
+    currentQuery,
+  });
+  const activeSaved = saved.place.find((f) => sameQuery(f.query, currentQuery)) ?? null;
   const [completedExpanded, setCompletedExpanded] = React.useState(false);
   const [lingering, setLingering] = React.useState<ReadonlySet<string>>(new Set());
 
@@ -190,6 +225,42 @@ export function MyTasksScreen() {
     else if (k === 'group') options.set({ group: v as 'due' | 'project' });
     else if (k === 'sort') options.set({ sort: v as 'due' | 'priority' });
     else if (k === 'completed') options.set({ showCompleted: !options.showCompleted });
+    else if (k === 'saved') {
+      const f = saved.place.find((x) => x.id === v);
+      if (f) options.set(queryToMyTasks(f.query));
+    } else if (k === 'manage') {
+      const f = saved.place.find((x) => x.id === v);
+      if (f) savedManager.openManage(f);
+    } else if (k === 'save') savedManager.openSave(myTasksSummary(options, M.options));
+  };
+  const savedSection = {
+    title: BS.savedFilters.section,
+    options: [
+      ...saved.place.map((f) => ({
+        key: `saved:${f.id}`,
+        label: f.name,
+        checked: activeSaved?.id === f.id,
+        testID: TestIds.savedFilters.myTasksItem(f.id),
+      })),
+      ...(activeSaved
+        ? [
+            {
+              key: `manage:${activeSaved.id}`,
+              label: fmt(BS.savedFilters.editFilter, { name: activeSaved.name }),
+              testID: TestIds.savedFilters.myTasksEdit,
+            },
+          ]
+        : []),
+      ...(saved.place.length < SAVED_FILTER_LIMIT && !activeSaved
+        ? [
+            {
+              key: 'save:view',
+              label: BS.savedFilters.saveView,
+              testID: TestIds.savedFilters.myTasksSaveView,
+            },
+          ]
+        : []),
+    ],
   };
 
   return (
@@ -213,6 +284,8 @@ export function MyTasksScreen() {
         }}
       />
       <TabSubtitle text={formatToday(new Date(nowMs))} />
+      {/* M2b: one-time card for a dormant person's first sign-in (12.13). */}
+      <WelcomeCard />
 
       {loading && tasks.length === 0 ? (
         <View testID={TestIds.myTasksList.skeleton} className="gap-3 p-4">
@@ -294,8 +367,10 @@ export function MyTasksScreen() {
               },
             ],
           },
+          ...(savedSection.options.length ? [savedSection] : []),
         ]}
       />
+      {savedManager.element}
       <QuickAddFab testID={TestIds.myTasksList.fab} />
       {completion.element}
     </View>

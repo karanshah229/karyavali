@@ -11,6 +11,7 @@ import { useAuthStore } from '@/stores/auth';
 import { InviteBanner, useInviteBannerDismissals } from './invite-banner';
 import { PeoplePicker, type PeoplePickerHandle } from './people-picker';
 
+jest.mock('@/features/tasks/data/share', () => ({ useWhatsAppInstalled: () => false }));
 jest.mock('@shopify/flash-list', () =>
   require('@/features/tasks/__fixtures__/stubs').flashListStub(),
 );

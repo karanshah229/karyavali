@@ -1,5 +1,14 @@
 import * as Haptics from 'expo-haptics';
-import { ArrowUp, Check, CircleAlert, X } from 'lucide-react-native';
+import {
+  ArrowUp,
+  Camera,
+  Check,
+  CircleAlert,
+  FileUp,
+  Images,
+  Paperclip,
+  X,
+} from 'lucide-react-native';
 import * as React from 'react';
 import { FlatList, Pressable, TextInput, View } from 'react-native';
 
@@ -9,12 +18,15 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { addComment, COMMENT_WRITE_LABEL, editComment, useWriteErrors } from '@/data';
+import { addAttachment, newAttachmentId, type PreparedFile } from '@/data/attachments';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 
+import { AS } from '../../attachment-strings';
 import { CS } from '../../collab-strings';
+import { stripRoom } from '../../domain/attachments';
 import {
   applyTextChange,
   COMMENT_MAX,
@@ -41,7 +53,11 @@ import {
   useComposerContext,
   useDraft,
 } from '../../stores/comment-drafts';
+import { AttachmentThumb } from '../attachments/attachment-thumb';
+import { useAttachmentPicker } from '../attachments/use-attachment-picker';
+import { OptionMenu, type MenuHandle } from '../option-menu';
 
+import type { PickSource } from '../../data/attachment-files';
 import type { TaskRights } from '../../domain/access';
 import type { PeopleDirectory } from '../../hooks/use-people-directory';
 
@@ -64,7 +80,8 @@ const ROW_HEIGHT = 56;
  * T3 comment composer (ux-spec 12.4.7), pinned under the Comments list. Draft kept per task on
  * the phone; @mentions with an inline suggestion list; reply and edit context; offline sends
  * queue ("Waiting to send"); a refused send returns the text with "Couldn't send…".
- * M2a: no paperclip (attachments arrive in M2b).
+ * M2b: paperclip ("Take photo" · "Choose photos" · "Choose file") and a strip of up to 4 files;
+ * they upload after the comment text is saved (one storage object, also in the grid).
  */
 export function Composer({
   task,
@@ -86,6 +103,9 @@ export function Composer({
   const [limitHit, setLimitHit] = React.useState(false);
   const [rejected, setRejected] = React.useState(false);
   const input = React.useRef<React.ComponentRef<typeof TextInput>>(null);
+  const attachMenu = React.useRef<MenuHandle>(null);
+  const picker = useAttachmentPicker();
+  const [files, setFiles] = React.useState<PreparedFile[]>([]);
   const nameOfRef = React.useRef((id: string) => directory.person(id).name);
   React.useEffect(() => {
     nameOfRef.current = (id: string) => directory.person(id).name;
@@ -138,6 +158,8 @@ export function Composer({
   const left = COMMENT_MAX - draft.text.length;
   const canSend = draft.text.trim().length > 0;
   const editing = context?.kind === 'edit';
+  // Attaching needs a live task; never in edit mode (12.4.7).
+  const canAttach = !task.archived && !editing;
 
   const update = (next: ComposerState) => {
     setDraft(key, next);
@@ -181,7 +203,14 @@ export function Composer({
     } else {
       const replyTo = context?.kind === 'reply' ? context.comment : null;
       setLastSent(key, body);
-      const id = addComment(task, body, replyTo);
+      const attachmentIds = files.map(() => newAttachmentId(task.projectId, task.id));
+      const id = addComment(task, body, replyTo, attachmentIds);
+      // The text is saved first; the files follow (doc, then upload when online).
+      files.forEach((file, i) =>
+        addAttachment(task, file, { commentId: id, attachmentId: attachmentIds[i] }),
+      );
+      setFiles([]);
+      picker.clearErrors();
       clear(key);
       onSent?.(id);
     }
@@ -189,6 +218,16 @@ export function Composer({
     setLimitHit(false);
     setCursor(0);
     void Haptics.impactAsync?.(Haptics.ImpactFeedbackStyle?.Light);
+  };
+
+  const attach = async (source: PickSource) => {
+    const room = stripRoom(files.length);
+    if (room === 0) {
+      picker.setErrors([AS.errors.tooMany]);
+      return;
+    }
+    const picked = await picker.pick(source, room);
+    setFiles((current) => [...current, ...picked].slice(0, current.length + room));
   };
 
   const cancelContext = () => {
@@ -331,7 +370,48 @@ export function Composer({
         </View>
       ) : null}
 
+      {files.length > 0 ? (
+        <View className="flex-row gap-2 px-3 pt-2">
+          {files.map((file, i) => (
+            <View key={file.uri} testID={TestIds.composerAttach.item(i)}>
+              <AttachmentThumb path={null} localUri={file.thumbUri ?? file.uri} size={56} />
+              <Pressable
+                testID={TestIds.composerAttach.remove(i)}
+                onPress={() => setFiles((cur) => cur.filter((_, j) => j !== i))}
+                hitSlop={8}
+                className="absolute -right-2 -top-2 h-7 w-7 items-center justify-center rounded-full bg-foreground"
+                accessibilityRole="button"
+                accessibilityLabel={fmt(AS.composer.remove, { name: file.name })}
+              >
+                <Icon as={X} size={14} className="text-background" />
+              </Pressable>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {picker.errors.length > 0 ? (
+        <View className="px-4 pt-2" accessibilityLiveRegion="polite">
+          {picker.errors.map((line) => (
+            <Text key={line} variant="footnote" className="text-destructive">
+              {line}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+
       <View className="flex-row items-end gap-2 px-3 py-2">
+        {canAttach ? (
+          <Pressable
+            testID={TestIds.composerAttach.attach}
+            onPress={() => attachMenu.current?.present()}
+            disabled={picker.busy}
+            className="h-12 w-12 items-center justify-center rounded-full"
+            accessibilityRole="button"
+            accessibilityLabel={AS.composer.attach}
+          >
+            <Icon as={Paperclip} size={22} className="text-muted-foreground" />
+          </Pressable>
+        ) : null}
         <TextInput
           ref={input}
           testID={TestIds.composer.field}
@@ -373,6 +453,38 @@ export function Composer({
           {fmt(CS.composer.left, { n: left })}
         </Text>
       ) : null}
+      {canAttach ? (
+        <OptionMenu
+          ref={attachMenu}
+          title={AS.composer.attach}
+          sections={[
+            {
+              options: [
+                {
+                  key: 'camera',
+                  label: AS.add.takePhoto,
+                  icon: Camera,
+                  testID: TestIds.composerAttach.camera,
+                },
+                {
+                  key: 'photos',
+                  label: AS.add.choosePhotos,
+                  icon: Images,
+                  testID: TestIds.composerAttach.photos,
+                },
+                {
+                  key: 'file',
+                  label: AS.add.chooseFile,
+                  icon: FileUp,
+                  testID: TestIds.composerAttach.file,
+                },
+              ],
+            },
+          ]}
+          onSelect={(k) => void attach(k as PickSource)}
+        />
+      ) : null}
+      {picker.element}
     </View>
   );
 }

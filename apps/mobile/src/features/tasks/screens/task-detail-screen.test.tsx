@@ -14,6 +14,7 @@ import { makeProject, makeTask, ts } from '../__fixtures__/tasks';
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 // Menu follow-ups normally wait for the sheet's close animation; run them at once in tests.
+jest.mock('../data/share', () => ({ useWhatsAppInstalled: () => true, logShare: jest.fn() }));
 jest.mock('@/components/ui/sheet-queue', () => ({
   ...jest.requireActual('@/components/ui/sheet-queue'),
   runAfterSheetsClose: (fn: () => void) => fn(),
@@ -49,6 +50,24 @@ jest.mock('@/features/members/hooks/use-person-directory', () => ({
   },
 }));
 jest.mock('@/features/contacts/hooks/use-people', () => ({ usePeopleRows: () => [] }));
+// M2b attachments: Storage and pickers are native; the grid is tested on its own.
+jest.mock('@/data/attachments', () => ({
+  useAttachments: jest.fn(() => ({ data: [], loading: false, error: null })),
+  addAttachment: jest.fn(() => 'a1'),
+  newAttachmentId: jest.fn(() => 'a1'),
+  deleteAttachment: jest.fn(),
+  setTaskCover: jest.fn(),
+  cancelUpload: jest.fn(),
+  retryUpload: jest.fn(),
+  startAttachmentOutbox: jest.fn(),
+}));
+jest.mock('../components/attachments/attachment-viewer', () => ({ AttachmentViewer: () => null }));
+jest.mock('../data/attachment-files', () => ({
+  pickAttachments: jest.fn(async () => ({ files: [], rejected: [] })),
+  openFile: jest.fn(),
+  shareFile: jest.fn(),
+  saveImage: jest.fn(),
+}));
 jest.mock('@/data', () => ({
   useTask: jest.fn(),
   useProjectAccess: jest.fn(),
@@ -510,7 +529,12 @@ describe('TaskDetailScreen M2a (12.4)', () => {
     expect(screen.getByText('@Karan')).toBeOnTheScreen();
     await fireEvent.changeText(screen.getByTestId(TestIds.composer.field), 'On it');
     await fireEvent.press(screen.getByTestId(TestIds.composer.send));
-    expect(m.addComment).toHaveBeenCalledWith(expect.objectContaining({ id: 't1' }), 'On it', null);
+    expect(m.addComment).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 't1' }),
+      'On it',
+      null,
+      [],
+    );
   });
 
   it('switches between Comments and History', async () => {

@@ -29,6 +29,9 @@ type FilterSheetProps = {
   tags: Record<string, Tag>;
   /** M2 People filter: people to offer (members and assignees), with names. */
   people?: readonly { personId: string; name: string }[];
+  /** M2b "Save filter…" (12.14): shown when given; enabled when the view differs from default. */
+  onSaveFilter?: () => void;
+  canSaveFilter?: boolean;
 };
 
 function toggle<T>(list: readonly T[], value: T): T[] {
@@ -49,6 +52,8 @@ export function FilterSheet({
   showGroup,
   tags,
   people = [],
+  onSaveFilter,
+  canSaveFilter = false,
 }: FilterSheetProps) {
   const ref = React.useRef<SheetRef>(null);
   const insets = useSafeAreaInsets();
@@ -205,6 +210,16 @@ export function FilterSheet({
         <Button variant="ghost" testID={TestIds.filters.reset} onPress={onReset}>
           <Text>{BS.filters.reset}</Text>
         </Button>
+        {onSaveFilter ? (
+          <Button
+            variant="ghost"
+            testID={TestIds.savedFilters.save}
+            disabled={!canSaveFilter}
+            onPress={onSaveFilter}
+          >
+            <Text className="text-primary">{BS.savedFilters.saveFilter}</Text>
+          </Button>
+        ) : null}
         <Button className="flex-1" testID={TestIds.filters.show} onPress={onClose}>
           <Text accessibilityLiveRegion="polite">{showLabel}</Text>
         </Button>

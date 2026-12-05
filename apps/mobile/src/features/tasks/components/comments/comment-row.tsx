@@ -1,8 +1,13 @@
-import { Clock } from 'lucide-react-native';
+import { Clock, File as FileIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { Linking, Pressable, View } from 'react-native';
 
-import { commentSegments, reactionSummary, type ReactionCount } from '@karyavali/shared';
+import {
+  commentSegments,
+  isImageMime,
+  reactionSummary,
+  type ReactionCount,
+} from '@karyavali/shared';
 
 import { PersonAvatar } from '@/components/person-avatar';
 import { Icon } from '@/components/ui/icon';
@@ -13,7 +18,10 @@ import { fmt } from '@/i18n';
 import { relativeTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
 
+import { AS } from '../../attachment-strings';
 import { CS } from '../../collab-strings';
+import { AttachmentThumb } from '../attachments/attachment-thumb';
+import { useCommentAttachments, useTaskAttachments } from '../attachments/attachments-context';
 
 import type { PeopleDirectory } from '../../hooks/use-people-directory';
 
@@ -145,6 +153,7 @@ export function CommentRow({
 }: Props) {
   const author = directory.person(comment.authorId);
   const mine = comment.authorId === viewerId;
+  const files = useCommentAttachments(comment.attachmentIds);
 
   if (comment.deleted)
     return (
@@ -231,6 +240,7 @@ export function CommentRow({
           </View>
           <CommentBody body={comment.body} nameOf={mentionName(directory)} />
         </Pressable>
+        {files.length ? <CommentAttachments files={files} /> : null}
         {reactions.length ? (
           <View className="flex-row flex-wrap gap-2 pt-1">
             {reactions.map((r) => (
@@ -277,6 +287,44 @@ export function CommentRow({
           </Pressable>
         ) : null}
       </View>
+    </View>
+  );
+}
+
+/** Up to 4 thumbnails, 72 pt, in one row (12.4.8); images open T14, files the system preview. */
+function CommentAttachments({ files }: { files: ReturnType<typeof useCommentAttachments> }) {
+  const { outbox, openViewer, openFile } = useTaskAttachments();
+  return (
+    <View className="flex-row gap-2 pt-1">
+      {files.slice(0, 4).map((a) => {
+        const image = isImageMime(a.mime) && !!a.thumbPath;
+        return (
+          <Pressable
+            key={a.id}
+            onPress={() => (image ? openViewer(a.id) : openFile(a))}
+            className="active:opacity-80"
+            accessibilityRole={image ? 'imagebutton' : 'button'}
+            accessibilityLabel={
+              image ? fmt(AS.tile.imageLabel, { name: a.name }) : `${AS.menu.open}, ${a.name}`
+            }
+          >
+            {image ? (
+              <AttachmentThumb
+                path={a.thumbPath}
+                localUri={outbox[a.id]?.thumbUri ?? null}
+                size={72}
+              />
+            ) : (
+              <View className="h-[72px] w-[72px] justify-between rounded-[10px] bg-muted p-1.5">
+                <Icon as={FileIcon} size={18} className="text-muted-foreground" />
+                <Text variant="caption" numberOfLines={2}>
+                  {a.name}
+                </Text>
+              </View>
+            )}
+          </Pressable>
+        );
+      })}
     </View>
   );
 }

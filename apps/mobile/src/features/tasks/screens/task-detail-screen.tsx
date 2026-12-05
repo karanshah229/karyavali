@@ -7,11 +7,13 @@ import {
   CircleAlert,
   Copy,
   Ellipsis,
+  Share2,
   FileQuestion,
   Flag,
   GitBranch,
   ListChecks,
   ListTree,
+  Paperclip,
   Pin,
   PinOff,
   Plus,
@@ -72,13 +74,19 @@ import {
   type PeoplePickerResult,
 } from '@/features/members/components/people-picker';
 import { resolvePeople } from '@/features/members/data/invites';
+import { requestPriming } from '@/features/notifications/priming';
 import { fmt } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
+import { AS } from '../attachment-strings';
 import { CS } from '../collab-strings';
 import { ActivitySection, type ActivityTab } from '../components/activity-section';
 import { AddRelationSheet, type AddRelationHandle } from '../components/add-relation-sheet';
 import { AssigneesSection } from '../components/assignees-section';
+import { TaskAttachmentsContext } from '../components/attachments/attachments-context';
+import { AttachmentsSection } from '../components/attachments/attachments-section';
+import { CoverHero } from '../components/attachments/cover-hero';
+import { useAttachmentsController } from '../components/attachments/use-attachments-controller';
 import { ChecklistSection } from '../components/checklist-section';
 import { BlockedBadge } from '../components/collab-bits';
 import { Composer } from '../components/comments/composer';
@@ -94,6 +102,7 @@ import { OptionMenu, type MenuHandle } from '../components/option-menu';
 import { PriorityMenu } from '../components/priority-menu';
 import { PropertyRow } from '../components/property-row';
 import { RelationsSection } from '../components/relations-section';
+import { ShareSheet, type ShareSheetHandle } from '../components/share-sheet';
 import { StatusMenu, StatusPill } from '../components/status-controls';
 import { SubtasksSection } from '../components/subtasks-section';
 import { TagPill } from '../components/tag-pill';
@@ -110,9 +119,11 @@ import { dueState, formatDate, formatDateSpoken } from '../domain/dates';
 import { defaultActivityTab } from '../domain/mention-people';
 import { existingRelation, type RelationGroupKey } from '../domain/relation-view';
 import { columnOf, dueMs, startMs, taskShortId } from '../domain/task-view';
+import { taskDeepLink, type ShareRecipient } from '../domain/whatsapp-message';
 import { useNow } from '../hooks/use-now';
 import { usePeopleDirectory } from '../hooks/use-people-directory';
 import { taskHref } from '../navigation';
+import { shareStrings as SS } from '../share-strings';
 import { draftKey, useDraft } from '../stores/comment-drafts';
 import { useRecentTasks } from '../stores/recent-tasks';
 import { taskStrings as T } from '../strings';
@@ -277,6 +288,7 @@ function TaskDetail({
   const editor = React.useRef<DescriptionEditorHandle>(null);
   const picker = React.useRef<PeoplePickerHandle>(null);
   const relationSheet = React.useRef<AddRelationHandle>(null);
+  const shareSheet = React.useRef<ShareSheetHandle>(null);
   const scroll = React.useRef<React.ComponentRef<typeof ScrollView>>(null);
   const relationsY = React.useRef(0);
   const blockers = React.useRef(new Map<string, BlockerInfo | null>());
@@ -285,6 +297,15 @@ function TaskDetail({
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [confirmUnassign, setConfirmUnassign] = React.useState(false);
   const [addRequest, setAddRequest] = React.useState<DetailsAdd>({ subtask: 0, checklist: 0 });
+  // M2b attachments (12.4.5): grid, cover, comment thumbnails and the T14 viewer.
+  const [attachRequest, setAttachRequest] = React.useState(0);
+  const attachments = useAttachmentsController({
+    task,
+    rights,
+    viewerId: pid,
+    directory,
+    onShowComment: () => setTabChoice('comments'),
+  });
   const [tabChoice, setTabChoice] = React.useState<ActivityTab | null>(null);
   const [highlight, setHighlight] = React.useState<{
     group?: RelationGroupKey;
@@ -393,6 +414,9 @@ function TaskDetail({
     ...(rights.editRelations
       ? [{ key: 'relation', label: CS.relations.addDetailsItem, icon: GitBranch }]
       : []),
+    ...(rights.edit && attachments.attachments.length === 0 && attachRequest === 0
+      ? [{ key: 'attachment', label: AS.section.addDetailsItem, icon: Paperclip }]
+      : []),
   ];
 
   const openDate = (kind: 'due' | 'start') =>
@@ -431,6 +455,9 @@ function TaskDetail({
       resolve: resolvePeople,
       latestTask: () => fetchTask(task.projectId, task.id),
     });
+    // F6 (M2b): the first time you assign someone else, offer notifications for their replies.
+    const other = result.added.find((p) => p.personId !== pid);
+    if (other) requestPriming('assign', other.name);
   };
 
   const showBlockedBy = () => {
@@ -455,583 +482,663 @@ function TaskDetail({
       }
     : null;
 
+  // T11 Share on WhatsApp (12.6): everyone who can open the task may share it.
+  const shareRecipients: ShareRecipient[] = task.assigneeIds
+    .filter((id) => id !== pid)
+    .map((id) => {
+      const p = directory.person(id);
+      return { personId: id, name: p.name, phoneE164: p.phoneE164, dormant: p.dormant };
+    });
+  const shareInfo = {
+    title: task.title,
+    shortId,
+    projectName: project?.name ?? null,
+    dueText,
+    priorityLabel: task.priority ? priorityLabel(task.priority) : null,
+    statusName: column?.name ?? null,
+    description: task.description ?? null,
+    blockedBy: [],
+  };
+  // Read when the sheet opens (blocker titles are collected by the Relations section).
+  const shareBlockedBy = () =>
+    (task.openBlockerIds ?? [])
+      .map((id) => blockers.current.get(id)?.title)
+      .filter((t): t is string => !!t);
+
   const unassignBody = taskOnly ? CS.unassign.taskOnly : CS.unassign.member;
   const showComposer = tab === 'comments' && !editingNotes;
 
+  const coverId = attachments.coverId;
+  const coverAttachment = coverId
+    ? attachments.attachments.find((a) => a.id === coverId)
+    : undefined;
+
   return (
-    <View testID={TestIds.task.screen} className="flex-1 bg-background">
-      <Stack.Screen
-        options={{
-          headerShown: true,
-          title: '',
-          headerRight: () => (
-            <Pressable
-              testID={TestIds.task.more}
-              onPress={() => moreMenu.current?.present()}
-              className="h-12 w-12 items-center justify-center"
-              accessibilityRole="button"
-              accessibilityLabel={T.detail.more}
-            >
-              <Icon as={Ellipsis} size={24} className="text-primary" />
-            </Pressable>
-          ),
-        }}
-      />
-      <ScrollView
-        ref={scroll}
-        keyboardShouldPersistTaps="handled"
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: 8,
-          paddingBottom: showComposer ? 24 : insets.bottom + 32,
-        }}
-      >
-        {/* Breadcrumb: project · short ID (or Pending). Plain text for task-only people. */}
-        <View className="flex-row flex-wrap items-center gap-x-2">
+    <TaskAttachmentsContext.Provider value={attachments.context}>
+      <View testID={TestIds.task.screen} className="flex-1 bg-background">
+        <Stack.Screen
+          options={{
+            headerShown: true,
+            title: '',
+            headerRight: () => (
+              <View className="flex-row items-center">
+                <Pressable
+                  testID={TestIds.taskShare}
+                  onPress={() => shareSheet.current?.present()}
+                  className="h-12 w-12 items-center justify-center"
+                  accessibilityRole="button"
+                  accessibilityLabel={SS.button}
+                >
+                  <Icon as={Share2} size={22} className="text-primary" />
+                </Pressable>
+                <Pressable
+                  testID={TestIds.task.more}
+                  onPress={() => moreMenu.current?.present()}
+                  className="h-12 w-12 items-center justify-center"
+                  accessibilityRole="button"
+                  accessibilityLabel={T.detail.more}
+                >
+                  <Icon as={Ellipsis} size={24} className="text-primary" />
+                </Pressable>
+              </View>
+            ),
+          }}
+        />
+        <ScrollView
+          ref={scroll}
+          keyboardShouldPersistTaps="handled"
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={{
+            paddingHorizontal: 16,
+            paddingTop: 8,
+            paddingBottom: showComposer ? 24 : insets.bottom + 32,
+          }}
+        >
+          {/* Cover hero (12.4.5): above the breadcrumb, scrolls away with the content. */}
+          {coverAttachment ? (
+            <CoverHero
+              projectId={task.projectId}
+              taskId={task.id}
+              attachmentId={coverAttachment.id}
+              localUri={attachments.outbox[coverAttachment.id]?.fileUri ?? null}
+              onPress={() => attachments.openViewer(coverAttachment.id)}
+            />
+          ) : null}
+          {/* Breadcrumb: project · short ID (or Pending). Plain text for task-only people. */}
+          <View className="flex-row flex-wrap items-center gap-x-2">
+            {taskOnly ? (
+              <View className="min-h-12 justify-center">
+                <Text variant="subhead" className="text-muted-foreground">
+                  {project?.name ?? ''}
+                </Text>
+              </View>
+            ) : (
+              <Pressable
+                testID={TestIds.task.breadcrumbProject}
+                onPress={() =>
+                  router.push({
+                    pathname: '/project/[projectId]',
+                    params: { projectId: task.projectId },
+                  } as never)
+                }
+                className="min-h-12 justify-center"
+                accessibilityRole="link"
+                accessibilityLabel={fmt(T.detail.projectLabel, { name: project?.name ?? '' })}
+              >
+                <Text variant="subhead" className="text-primary">
+                  {project?.name ?? ''}
+                </Text>
+              </Pressable>
+            )}
+            <Text variant="subhead" className="text-muted-foreground" accessibilityElementsHidden>
+              ·
+            </Text>
+            {shortId ? (
+              <Pressable
+                testID={TestIds.task.shortId}
+                onLongPress={() => copyText(shortId)}
+                className="min-h-12 justify-center"
+                accessibilityRole="button"
+                accessibilityLabel={fmt(T.detail.idLabel, { id: shortId })}
+                accessibilityActions={[{ name: 'longpress', label: T.detail.menu.copyId }]}
+                onAccessibilityAction={() => copyText(shortId)}
+              >
+                <Text
+                  variant="subhead"
+                  className="text-muted-foreground"
+                  style={{ fontVariant: ['tabular-nums'] }}
+                >
+                  {shortId}
+                </Text>
+              </Pressable>
+            ) : (
+              <PendingChip testID={TestIds.task.pendingChip} />
+            )}
+          </View>
           {taskOnly ? (
-            <View className="min-h-12 justify-center">
-              <Text variant="subhead" className="text-muted-foreground">
-                {project?.name ?? ''}
+            <View
+              testID={TestIds.taskCollab.accessNote}
+              className="flex-row items-center gap-1.5 pb-1"
+            >
+              <Icon as={UserRound} size={14} scaleWithText className="text-muted-foreground" />
+              <Text variant="footnote" className="flex-1 text-muted-foreground">
+                {CS.taskOnly.note}
               </Text>
             </View>
-          ) : (
+          ) : null}
+          {parent ? (
             <Pressable
-              testID={TestIds.task.breadcrumbProject}
-              onPress={() =>
-                router.push({
-                  pathname: '/project/[projectId]',
-                  params: { projectId: task.projectId },
-                } as never)
-              }
+              testID={TestIds.task.parentLink}
+              onPress={() => goTask(parent)}
               className="min-h-12 justify-center"
               accessibilityRole="link"
-              accessibilityLabel={fmt(T.detail.projectLabel, { name: project?.name ?? '' })}
+              accessibilityLabel={fmt(T.detail.subtaskOfLabel, { title: parent.title })}
             >
               <Text variant="subhead" className="text-primary">
-                {project?.name ?? ''}
+                {fmt(T.detail.subtaskOf, {
+                  id: taskShortId(parent, project) ?? '',
+                  title: parent.title,
+                })
+                  .replace(/\s+/g, ' ')
+                  .trim()}
               </Text>
             </Pressable>
-          )}
-          <Text variant="subhead" className="text-muted-foreground" accessibilityElementsHidden>
-            ·
-          </Text>
-          {shortId ? (
-            <Pressable
-              testID={TestIds.task.shortId}
-              onLongPress={() => copyText(shortId)}
-              className="min-h-12 justify-center"
-              accessibilityRole="button"
-              accessibilityLabel={fmt(T.detail.idLabel, { id: shortId })}
-              accessibilityActions={[{ name: 'longpress', label: T.detail.menu.copyId }]}
-              onAccessibilityAction={() => copyText(shortId)}
+          ) : null}
+
+          {writeErrors.length > 0 ? (
+            <View
+              testID={TestIds.task.syncError}
+              className="mt-2 gap-2 rounded-lg bg-destructive-tint p-3"
+              accessibilityRole="alert"
             >
-              <Text
-                variant="subhead"
-                className="text-muted-foreground"
-                style={{ fontVariant: ['tabular-nums'] }}
-              >
-                {shortId}
-              </Text>
-            </Pressable>
-          ) : (
-            <PendingChip testID={TestIds.task.pendingChip} />
-          )}
-        </View>
-        {taskOnly ? (
-          <View
-            testID={TestIds.taskCollab.accessNote}
-            className="flex-row items-center gap-1.5 pb-1"
-          >
-            <Icon as={UserRound} size={14} scaleWithText className="text-muted-foreground" />
-            <Text variant="footnote" className="flex-1 text-muted-foreground">
-              {CS.taskOnly.note}
-            </Text>
-          </View>
-        ) : null}
-        {parent ? (
-          <Pressable
-            testID={TestIds.task.parentLink}
-            onPress={() => goTask(parent)}
-            className="min-h-12 justify-center"
-            accessibilityRole="link"
-            accessibilityLabel={fmt(T.detail.subtaskOfLabel, { title: parent.title })}
-          >
-            <Text variant="subhead" className="text-primary">
-              {fmt(T.detail.subtaskOf, {
-                id: taskShortId(parent, project) ?? '',
-                title: parent.title,
-              })
-                .replace(/\s+/g, ' ')
-                .trim()}
-            </Text>
-          </Pressable>
-        ) : null}
-
-        {writeErrors.length > 0 ? (
-          <View
-            testID={TestIds.task.syncError}
-            className="mt-2 gap-2 rounded-lg bg-destructive-tint p-3"
-            accessibilityRole="alert"
-          >
-            <View className="flex-row items-center gap-2">
-              <Icon as={CircleAlert} size={18} className="text-destructive" />
-              <Text className="flex-1 text-destructive">{T.detail.syncFailed}</Text>
+              <View className="flex-row items-center gap-2">
+                <Icon as={CircleAlert} size={18} className="text-destructive" />
+                <Text className="flex-1 text-destructive">{T.detail.syncFailed}</Text>
+              </View>
+              <View className="flex-row flex-wrap gap-2">
+                <Button variant="outline" testID={TestIds.task.syncErrorCopy} onPress={copyChanges}>
+                  <Text>{T.detail.copyChanges}</Text>
+                </Button>
+                <Button
+                  variant="ghost"
+                  testID={TestIds.task.syncErrorDismiss}
+                  onPress={dismissErrors}
+                >
+                  <Text>{T.detail.dismiss}</Text>
+                </Button>
+              </View>
             </View>
-            <View className="flex-row flex-wrap gap-2">
-              <Button variant="outline" testID={TestIds.task.syncErrorCopy} onPress={copyChanges}>
-                <Text>{T.detail.copyChanges}</Text>
-              </Button>
-              <Button
-                variant="ghost"
-                testID={TestIds.task.syncErrorDismiss}
-                onPress={dismissErrors}
-              >
-                <Text>{T.detail.dismiss}</Text>
-              </Button>
-            </View>
-          </View>
-        ) : null}
+          ) : null}
 
-        {task.archived ? (
-          <View
-            testID={TestIds.task.archivedBanner}
-            className="mt-2 flex-row flex-wrap items-center gap-2 rounded-lg bg-muted p-3"
-          >
-            <Icon as={Archive} size={18} className="text-muted-foreground" />
-            <Text className="flex-1">{T.detail.archived}</Text>
-            {rights.access === 'full' ? (
-              <Button
-                variant="outline"
-                testID={TestIds.task.unarchive}
-                onPress={() => actions.setArchived(task, false)}
-              >
-                <Text>{T.detail.unarchive}</Text>
-              </Button>
+          {task.archived ? (
+            <View
+              testID={TestIds.task.archivedBanner}
+              className="mt-2 flex-row flex-wrap items-center gap-2 rounded-lg bg-muted p-3"
+            >
+              <Icon as={Archive} size={18} className="text-muted-foreground" />
+              <Text className="flex-1">{T.detail.archived}</Text>
+              {rights.access === 'full' ? (
+                <Button
+                  variant="outline"
+                  testID={TestIds.task.unarchive}
+                  onPress={() => actions.setArchived(task, false)}
+                >
+                  <Text>{T.detail.unarchive}</Text>
+                </Button>
+              ) : null}
+            </View>
+          ) : null}
+
+          {/* Title row: circle (ring in Everyone completes) + title */}
+          <View className="mt-1 flex-row items-start gap-1">
+            <View className="-ml-3">
+              <CompletionCircle
+                testID={TestIds.task.circle}
+                category={task.statusCategory}
+                title={task.title}
+                disabled={!rights.changeStatus || !project}
+                size={28}
+                ring={ring}
+                onPress={() =>
+                  project &&
+                  completion.toggle(project, task, {
+                    onlyOwnCompletion: onlyOwn,
+                    resolveBlocker,
+                  })
+                }
+              />
+            </View>
+            <TitleEditor
+              value={task.title}
+              readOnly={readOnly}
+              onSave={(t) => actions.renameTask(task, t)}
+            />
+          </View>
+
+          {/* Status + Blocked badge */}
+          <View className="mt-2 flex-row flex-wrap items-center gap-2">
+            <StatusPill
+              column={column}
+              disabled={!rights.changeStatus || !project}
+              onPress={() => statusMenu.current?.present()}
+            />
+            {blocked ? (
+              <BlockedBadge
+                testID={TestIds.taskCollab.blockedBadge}
+                count={task.openBlockerCount ?? 1}
+                onPress={showBlockedBy}
+              />
             ) : null}
           </View>
-        ) : null}
 
-        {/* Title row: circle (ring in Everyone completes) + title */}
-        <View className="mt-1 flex-row items-start gap-1">
-          <View className="-ml-3">
-            <CompletionCircle
-              testID={TestIds.task.circle}
-              category={task.statusCategory}
-              title={task.title}
-              disabled={!rights.changeStatus || !project}
-              size={28}
-              ring={ring}
-              onPress={() =>
+          {/* Properties: Due date, Priority, Tags, Assignees (always), Start date when set */}
+          <View className="mt-4 overflow-hidden rounded-lg">
+            <PropertyRow
+              testID={TestIds.task.dueRow}
+              icon={dueKind === 'overdue' ? CalendarX : Calendar}
+              iconClassName={
+                dueKind === 'overdue'
+                  ? 'text-destructive'
+                  : dueKind === 'today'
+                    ? 'text-primary'
+                    : undefined
+              }
+              label={T.detail.rows.due}
+              readOnly={readOnly}
+              onPress={() => openDate('due')}
+              accessibilityLabel={fmt(T.date.dueLabel, {
+                value:
+                  dueKind === 'overdue'
+                    ? fmt(T.date.overdueLabel, { value: dueSpoken })
+                    : dueSpoken,
+              })}
+            >
+              {dueText ? (
+                <>
+                  <Text
+                    className={
+                      dueKind === 'overdue'
+                        ? 'text-destructive'
+                        : dueKind === 'today'
+                          ? 'text-primary'
+                          : undefined
+                    }
+                  >
+                    {dueText}
+                  </Text>
+                  {dueKind === 'overdue' ? (
+                    <Text variant="footnote" className="text-destructive">
+                      {T.detail.overdue}
+                    </Text>
+                  ) : null}
+                </>
+              ) : (
+                <Text className="text-muted-foreground">
+                  {readOnly ? T.detail.rows.none : T.detail.rows.add}
+                </Text>
+              )}
+            </PropertyRow>
+            <PropertyRow
+              testID={TestIds.task.priorityRow}
+              icon={task.priority ? PRIORITY_META[task.priority].icon : Flag}
+              iconClassName={task.priority ? PRIORITY_META[task.priority].fg : undefined}
+              label={T.detail.rows.priority}
+              readOnly={readOnly}
+              onPress={() => priorityMenu.current?.present()}
+              accessibilityLabel={fmt(T.priority.rowLabel, {
+                value: priorityLabel(task.priority ?? null),
+              })}
+            >
+              <Text className={task.priority ? undefined : 'text-muted-foreground'}>
+                {priorityLabel(task.priority ?? null)}
+              </Text>
+            </PropertyRow>
+            <PropertyRow
+              testID={TestIds.task.tagsRow}
+              icon={TagIcon}
+              label={T.detail.rows.tags}
+              readOnly={readOnly}
+              onPress={() => tagSheet.current?.present(task.tagIds ?? [])}
+              accessibilityLabel={fmt(T.tags.rowLabel, {
+                value: tags.length ? tags.map((t) => t.name).join(', ') : T.detail.rows.add,
+              })}
+            >
+              {tags.length ? (
+                tags.map((t, i) => <TagPill key={`${t.name}-${i}`} tag={t} />)
+              ) : (
+                <Text className="text-muted-foreground">
+                  {readOnly ? T.detail.rows.none : T.detail.rows.add}
+                </Text>
+              )}
+            </PropertyRow>
+            <AssigneesSection
+              task={task}
+              rights={rights}
+              directory={directory}
+              viewerId={pid}
+              last={start == null}
+              onOpenPicker={openPicker}
+              onSetMode={(mode) => project && actions.setCompletionMode(project, task, mode)}
+              pending={pendingAssignees}
+              onRetryPending={retryMemberOp}
+              onMarkPart={(isDone) =>
                 project &&
-                completion.toggle(project, task, {
+                completion.markPart(project, task, isDone, {
                   onlyOwnCompletion: onlyOwn,
                   resolveBlocker,
                 })
               }
             />
+            {start != null ? (
+              <PropertyRow
+                testID={TestIds.task.startRow}
+                icon={CalendarClock}
+                label={T.detail.rows.start}
+                readOnly={readOnly}
+                last
+                onPress={() => openDate('start')}
+                accessibilityLabel={fmt(T.date.startLabel, {
+                  value: formatDateSpoken(start, nowMs, task.startHasTime === true),
+                })}
+              >
+                <Text>{formatDate(start, nowMs, task.startHasTime === true)}</Text>
+              </PropertyRow>
+            ) : null}
           </View>
-          <TitleEditor
-            value={task.title}
-            readOnly={readOnly}
-            onSave={(t) => actions.renameTask(task, t)}
-          />
-        </View>
 
-        {/* Status + Blocked badge */}
-        <View className="mt-2 flex-row flex-wrap items-center gap-2">
-          <StatusPill
-            column={column}
-            disabled={!rights.changeStatus || !project}
-            onPress={() => statusMenu.current?.present()}
-          />
-          {blocked ? (
-            <BlockedBadge
-              testID={TestIds.taskCollab.blockedBadge}
-              count={task.openBlockerCount ?? 1}
-              onPress={showBlockedBy}
+          {/* Not-on-Karyavali invite banner (mobile-people, 12.4.3) */}
+          <View className="mt-3">
+            <InviteBanner
+              taskId={task.id}
+              taskTitle={task.title}
+              assigneeIds={task.assigneeIds}
+              onSendWhatsApp={(ids) => shareSheet.current?.present({ only: ids })}
+            />
+          </View>
+
+          {/* Description (T9) */}
+          <View className="mt-4">
+            <DescriptionEditor
+              ref={editor}
+              value={task.description ?? ''}
+              readOnly={readOnly}
+              onSave={(text) => actions.setDescription(task, text)}
+              onEditingChange={setEditingNotes}
+            />
+          </View>
+
+          {project ? (
+            <SubtasksSection
+              subtasks={subtasks}
+              project={project}
+              canAdd={depthOk}
+              readOnly={readOnly}
+              canToggle={rights.changeStatus}
+              counts={
+                taskOnly && task.subtaskCount != null
+                  ? { done: task.subtaskDoneCount ?? 0, total: task.subtaskCount }
+                  : null
+              }
+              hidden={
+                taskOnly && (task.subtaskCount ?? 0) > subtasks.length ? (
+                  <Text
+                    testID={TestIds.taskCollab.hiddenSubtasks}
+                    variant="subhead"
+                    className="px-4 py-3 text-muted-foreground"
+                  >
+                    {(task.subtaskCount ?? 0) - subtasks.length === 1
+                      ? CS.taskOnly.hiddenSubtasksOne
+                      : fmt(CS.taskOnly.hiddenSubtasks, {
+                          n: (task.subtaskCount ?? 0) - subtasks.length,
+                        })}
+                  </Text>
+                ) : null
+              }
+              addRequest={addRequest.subtask}
+              onOpen={goTask}
+              onToggle={(sub) => completion.toggle(project, sub, { onlyOwnCompletion: taskOnly })}
+              onAdd={(title) => actions.createSubtask(project, task, title, subtasks)}
             />
           ) : null}
-        </View>
 
-        {/* Properties: Due date, Priority, Tags, Assignees (always), Start date when set */}
-        <View className="mt-4 overflow-hidden rounded-lg">
-          <PropertyRow
-            testID={TestIds.task.dueRow}
-            icon={dueKind === 'overdue' ? CalendarX : Calendar}
-            iconClassName={
-              dueKind === 'overdue'
-                ? 'text-destructive'
-                : dueKind === 'today'
-                  ? 'text-primary'
-                  : undefined
-            }
-            label={T.detail.rows.due}
+          <ChecklistSection
+            items={task.checklist ?? []}
             readOnly={readOnly}
-            onPress={() => openDate('due')}
-            accessibilityLabel={fmt(T.date.dueLabel, {
-              value:
-                dueKind === 'overdue' ? fmt(T.date.overdueLabel, { value: dueSpoken }) : dueSpoken,
-            })}
-          >
-            {dueText ? (
-              <>
-                <Text
-                  className={
-                    dueKind === 'overdue'
-                      ? 'text-destructive'
-                      : dueKind === 'today'
-                        ? 'text-primary'
-                        : undefined
-                  }
-                >
-                  {dueText}
-                </Text>
-                {dueKind === 'overdue' ? (
-                  <Text variant="footnote" className="text-destructive">
-                    {T.detail.overdue}
-                  </Text>
-                ) : null}
-              </>
-            ) : (
-              <Text className="text-muted-foreground">
-                {readOnly ? T.detail.rows.none : T.detail.rows.add}
-              </Text>
-            )}
-          </PropertyRow>
-          <PropertyRow
-            testID={TestIds.task.priorityRow}
-            icon={task.priority ? PRIORITY_META[task.priority].icon : Flag}
-            iconClassName={task.priority ? PRIORITY_META[task.priority].fg : undefined}
-            label={T.detail.rows.priority}
-            readOnly={readOnly}
-            onPress={() => priorityMenu.current?.present()}
-            accessibilityLabel={fmt(T.priority.rowLabel, {
-              value: priorityLabel(task.priority ?? null),
-            })}
-          >
-            <Text className={task.priority ? undefined : 'text-muted-foreground'}>
-              {priorityLabel(task.priority ?? null)}
-            </Text>
-          </PropertyRow>
-          <PropertyRow
-            testID={TestIds.task.tagsRow}
-            icon={TagIcon}
-            label={T.detail.rows.tags}
-            readOnly={readOnly}
-            onPress={() => tagSheet.current?.present(task.tagIds ?? [])}
-            accessibilityLabel={fmt(T.tags.rowLabel, {
-              value: tags.length ? tags.map((t) => t.name).join(', ') : T.detail.rows.add,
-            })}
-          >
-            {tags.length ? (
-              tags.map((t, i) => <TagPill key={`${t.name}-${i}`} tag={t} />)
-            ) : (
-              <Text className="text-muted-foreground">
-                {readOnly ? T.detail.rows.none : T.detail.rows.add}
-              </Text>
-            )}
-          </PropertyRow>
-          <AssigneesSection
+            canTick={rights.tickChecklist}
+            addRequest={addRequest.checklist}
+            onAdd={(text) => actions.addChecklistItem(task, text)}
+            onToggle={(id) => actions.toggleChecklistItem(task, id)}
+            onEdit={(id, text) => actions.editChecklistItem(task, id, text)}
+            onRemove={(id) => actions.removeChecklistItem(task, id)}
+          />
+
+          <RelationsSection
             task={task}
+            project={project}
+            relations={relations}
+            canEdit={rights.editRelations}
+            highlight={highlight}
+            onOpen={goTask}
+            onRemove={(id) => removeRelation(task, id)}
+            onAdd={() => relationSheet.current?.present()}
+            onResolve={(id, info) => blockers.current.set(id, info)}
+            onLayout={(y) => {
+              relationsY.current = y;
+            }}
+          />
+
+          <AttachmentsSection
+            task={task}
+            controller={attachments}
+            canAdd={rights.edit}
+            addRequest={attachRequest}
+          />
+
+          {!readOnly && addOptions.length > 0 ? (
+            <Pressable
+              testID={TestIds.task.addDetails}
+              onPress={() => addMenu.current?.present()}
+              className="mt-4 min-h-12 flex-row items-center gap-3 rounded-lg bg-card px-4 active:bg-accent"
+              accessibilityRole="button"
+              accessibilityLabel={T.detail.addDetails}
+            >
+              <Icon as={Plus} size={20} scaleWithText className="text-primary" />
+              <Text className="flex-1 text-primary">{T.detail.addDetails}</Text>
+            </Pressable>
+          ) : null}
+
+          <ActivitySection
+            task={task}
+            project={project}
+            tab={tab}
+            onTab={setTabChoice}
+            comments={comments.data}
+            commentsLoading={comments.loading}
             rights={rights}
             directory={directory}
             viewerId={pid}
-            last={start == null}
-            onOpenPicker={openPicker}
-            onSetMode={(mode) => project && actions.setCompletionMode(project, task, mode)}
-            pending={pendingAssignees}
-            onRetryPending={retryMemberOp}
-            onMarkPart={(isDone) =>
-              project &&
-              completion.markPart(project, task, isDone, {
-                onlyOwnCompletion: onlyOwn,
-                resolveBlocker,
-              })
-            }
+            onHistoryAction={onHistoryAction}
+            taskLabel={taskLabel}
           />
-          {start != null ? (
-            <PropertyRow
-              testID={TestIds.task.startRow}
-              icon={CalendarClock}
-              label={T.detail.rows.start}
-              readOnly={readOnly}
-              last
-              onPress={() => openDate('start')}
-              accessibilityLabel={fmt(T.date.startLabel, {
-                value: formatDateSpoken(start, nowMs, task.startHasTime === true),
-              })}
-            >
-              <Text>{formatDate(start, nowMs, task.startHasTime === true)}</Text>
-            </PropertyRow>
-          ) : null}
-        </View>
 
-        {/* Not-on-Karyavali invite banner (mobile-people, 12.4.3) */}
-        <View className="mt-3">
-          <InviteBanner taskId={task.id} taskTitle={task.title} assigneeIds={task.assigneeIds} />
-        </View>
+          <TaskFooter task={task} pid={pid} creatorName={directory.person(task.creatorId).name} />
+        </ScrollView>
 
-        {/* Description (T9) */}
-        <View className="mt-4">
-          <DescriptionEditor
-            ref={editor}
-            value={task.description ?? ''}
-            readOnly={readOnly}
-            onSave={(text) => actions.setDescription(task, text)}
-            onEditingChange={setEditingNotes}
-          />
-        </View>
-
-        {project ? (
-          <SubtasksSection
-            subtasks={subtasks}
-            project={project}
-            canAdd={depthOk}
-            readOnly={readOnly}
-            canToggle={rights.changeStatus}
-            counts={
-              taskOnly && task.subtaskCount != null
-                ? { done: task.subtaskDoneCount ?? 0, total: task.subtaskCount }
-                : null
-            }
-            hidden={
-              taskOnly && (task.subtaskCount ?? 0) > subtasks.length ? (
-                <Text
-                  testID={TestIds.taskCollab.hiddenSubtasks}
-                  variant="subhead"
-                  className="px-4 py-3 text-muted-foreground"
-                >
-                  {(task.subtaskCount ?? 0) - subtasks.length === 1
-                    ? CS.taskOnly.hiddenSubtasksOne
-                    : fmt(CS.taskOnly.hiddenSubtasks, {
-                        n: (task.subtaskCount ?? 0) - subtasks.length,
-                      })}
-                </Text>
-              ) : null
-            }
-            addRequest={addRequest.subtask}
-            onOpen={goTask}
-            onToggle={(sub) => completion.toggle(project, sub, { onlyOwnCompletion: taskOnly })}
-            onAdd={(title) => actions.createSubtask(project, task, title, subtasks)}
-          />
-        ) : null}
-
-        <ChecklistSection
-          items={task.checklist ?? []}
-          readOnly={readOnly}
-          canTick={rights.tickChecklist}
-          addRequest={addRequest.checklist}
-          onAdd={(text) => actions.addChecklistItem(task, text)}
-          onToggle={(id) => actions.toggleChecklistItem(task, id)}
-          onEdit={(id, text) => actions.editChecklistItem(task, id, text)}
-          onRemove={(id) => actions.removeChecklistItem(task, id)}
-        />
-
-        <RelationsSection
-          task={task}
-          project={project}
-          relations={relations}
-          canEdit={rights.editRelations}
-          highlight={highlight}
-          onOpen={goTask}
-          onRemove={(id) => removeRelation(task, id)}
-          onAdd={() => relationSheet.current?.present()}
-          onResolve={(id, info) => blockers.current.set(id, info)}
-          onLayout={(y) => {
-            relationsY.current = y;
-          }}
-        />
-
-        {!readOnly && addOptions.length > 0 ? (
-          <Pressable
-            testID={TestIds.task.addDetails}
-            onPress={() => addMenu.current?.present()}
-            className="mt-4 min-h-12 flex-row items-center gap-3 rounded-lg bg-card px-4 active:bg-accent"
-            accessibilityRole="button"
-            accessibilityLabel={T.detail.addDetails}
-          >
-            <Icon as={Plus} size={20} scaleWithText className="text-primary" />
-            <Text className="flex-1 text-primary">{T.detail.addDetails}</Text>
-          </Pressable>
-        ) : null}
-
-        <ActivitySection
-          task={task}
-          project={project}
-          tab={tab}
-          onTab={setTabChoice}
-          comments={comments.data}
-          commentsLoading={comments.loading}
-          rights={rights}
-          directory={directory}
-          viewerId={pid}
-          onHistoryAction={onHistoryAction}
-          taskLabel={taskLabel}
-        />
-
-        <TaskFooter task={task} pid={pid} creatorName={directory.person(task.creatorId).name} />
-      </ScrollView>
-
-      {editingNotes ? (
-        <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }}>
-          <FormatToolbar
-            onFormat={(f) => editor.current?.format(f)}
-            onDone={() => editor.current?.done()}
-          />
-        </KeyboardStickyView>
-      ) : showComposer ? (
-        <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }}>
-          <View style={{ paddingBottom: insets.bottom }} className="bg-background">
-            <Composer
-              task={task}
-              project={project}
-              rights={rights}
-              directory={directory}
-              viewerId={pid}
-              mentionInput={{
-                viewerId: pid,
-                taskOnly,
-                assigneeIds: task.assigneeIds,
-                creatorId: task.creatorId,
-                commenterIds,
-                memberIds,
-                contacts: mentionContacts,
-              }}
-              onAddToProject={(ids) =>
-                project &&
-                addMembers(
-                  project.id,
-                  ids.map((id) => ({
-                    personId: id,
-                    personState: directory.person(id).dormant ? 'dormant' : 'active',
-                  })),
-                  'member',
-                )
-              }
-              onSent={() => scroll.current?.scrollToEnd({ animated: true })}
+        {editingNotes ? (
+          <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }}>
+            <FormatToolbar
+              onFormat={(f) => editor.current?.format(f)}
+              onDone={() => editor.current?.done()}
             />
-          </View>
-        </KeyboardStickyView>
-      ) : null}
+          </KeyboardStickyView>
+        ) : showComposer ? (
+          <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }}>
+            <View style={{ paddingBottom: insets.bottom }} className="bg-background">
+              <Composer
+                task={task}
+                project={project}
+                rights={rights}
+                directory={directory}
+                viewerId={pid}
+                mentionInput={{
+                  viewerId: pid,
+                  taskOnly,
+                  assigneeIds: task.assigneeIds,
+                  creatorId: task.creatorId,
+                  commenterIds,
+                  memberIds,
+                  contacts: mentionContacts,
+                }}
+                onAddToProject={(ids) =>
+                  project &&
+                  addMembers(
+                    project.id,
+                    ids.map((id) => ({
+                      personId: id,
+                      personState: directory.person(id).dormant ? 'dormant' : 'active',
+                    })),
+                    'member',
+                  )
+                }
+                onSent={() => scroll.current?.scrollToEnd({ animated: true })}
+              />
+            </View>
+          </KeyboardStickyView>
+        ) : null}
 
-      <StatusMenu
-        ref={statusMenu}
-        project={project}
-        currentColumnId={task.columnId}
-        onSelect={(columnId) =>
-          project &&
-          completion.moveTo(project, task, columnId, {
-            onlyOwnCompletion: onlyOwn,
-            resolveBlocker,
-          })
-        }
-      />
-      <PriorityMenu
-        ref={priorityMenu}
-        value={task.priority ?? null}
-        onSelect={(p) => actions.setPriority(task, p)}
-      />
-      <DateSheet
-        ref={dateSheet}
-        onApply={(kind, valueMs, hasTime) =>
-          actions.setDate(task, kind, valueMs, hasTime, kind === 'due' ? due : start)
-        }
-      />
-      {project ? (
-        <TagSheet
-          ref={tagSheet}
-          tags={project.tags}
-          canCreate={rights.access === 'full'}
-          onCreate={(name, color) => createTag(project, { name, color })}
-          onApply={(ids) => actions.setTags(task, project, ids)}
+        <StatusMenu
+          ref={statusMenu}
+          project={project}
+          currentColumnId={task.columnId}
+          onSelect={(columnId) =>
+            project &&
+            completion.moveTo(project, task, columnId, {
+              onlyOwnCompletion: onlyOwn,
+              resolveBlocker,
+            })
+          }
         />
-      ) : null}
-      <OptionMenu
-        ref={moreMenu}
-        title={T.detail.more}
-        sections={[{ options: menuOptions }]}
-        testID={TestIds.task.menu}
-        onSelect={onMenu}
-      />
-      <OptionMenu
-        ref={addMenu}
-        title={T.detail.addDetails}
-        sections={[{ options: addOptions }]}
-        testID={TestIds.task.addDetailsMenu}
-        onSelect={(key) => {
-          if (key === 'start') openDate('start');
-          else if (key === 'relation') relationSheet.current?.present();
-          else if (key === 'subtask' || key === 'checklist')
-            setAddRequest((r) => ({ ...r, [key]: r[key] + 1 }));
-        }}
-      />
-      {rights.manageAssignees ? (
-        <PeoplePicker ref={picker} onDone={(result) => onPicked(result)} />
-      ) : null}
-      {rights.editRelations ? (
-        <AddRelationSheet
-          ref={relationSheet}
-          task={task}
-          relations={relations}
-          onPick={(type, other) => {
-            const id = addRelation(task, type, other, existingRelation(relations, other));
-            setHighlight({ relationId: id, at: Date.now() });
+        <PriorityMenu
+          ref={priorityMenu}
+          value={task.priority ?? null}
+          onSelect={(p) => actions.setPriority(task, p)}
+        />
+        <DateSheet
+          ref={dateSheet}
+          onApply={(kind, valueMs, hasTime) =>
+            actions.setDate(task, kind, valueMs, hasTime, kind === 'due' ? due : start)
+          }
+        />
+        {project ? (
+          <TagSheet
+            ref={tagSheet}
+            tags={project.tags}
+            canCreate={rights.access === 'full'}
+            onCreate={(name, color) => createTag(project, { name, color })}
+            onApply={(ids) => actions.setTags(task, project, ids)}
+          />
+        ) : null}
+        <OptionMenu
+          ref={moreMenu}
+          title={T.detail.more}
+          sections={[{ options: menuOptions }]}
+          testID={TestIds.task.menu}
+          onSelect={onMenu}
+        />
+        <OptionMenu
+          ref={addMenu}
+          title={T.detail.addDetails}
+          sections={[{ options: addOptions }]}
+          testID={TestIds.task.addDetailsMenu}
+          onSelect={(key) => {
+            if (key === 'start') openDate('start');
+            else if (key === 'relation') relationSheet.current?.present();
+            else if (key === 'attachment') setAttachRequest((n) => n + 1);
+            else if (key === 'subtask' || key === 'checklist')
+              setAddRequest((r) => ({ ...r, [key]: r[key] + 1 }));
           }}
         />
-      ) : null}
-      {completion.element}
+        {rights.manageAssignees ? (
+          <PeoplePicker ref={picker} onDone={(result) => onPicked(result)} />
+        ) : null}
+        {rights.editRelations ? (
+          <AddRelationSheet
+            ref={relationSheet}
+            task={task}
+            relations={relations}
+            onPick={(type, other) => {
+              const id = addRelation(task, type, other, existingRelation(relations, other));
+              setHighlight({ relationId: id, at: Date.now() });
+            }}
+          />
+        ) : null}
+        {completion.element}
+        <ShareSheet
+          ref={shareSheet}
+          projectId={task.projectId}
+          taskId={task.id}
+          info={shareInfo}
+          recipients={shareRecipients}
+          assigneeNames={task.assigneeIds.map((id) => ({
+            personId: id,
+            name: directory.person(id).name,
+          }))}
+          deepLink={taskDeepLink(task.projectId, task.id)}
+          resolveBlockedBy={shareBlockedBy}
+        />
 
-      <ConfirmDialog
-        open={confirmUnassign}
-        onClose={() => setConfirmUnassign(false)}
-        title={CS.unassign.title}
-        description={unassignBody}
-        confirmLabel={CS.unassign.confirm}
-        cancelLabel={CS.unassign.cancel}
-        confirmTestID={TestIds.taskCollab.unassignConfirm}
-        cancelTestID={TestIds.taskCollab.unassignCancel}
-        onConfirm={() => {
-          actions.unassignMe(task);
-          if (taskOnly) router.back();
-        }}
-      />
+        <ConfirmDialog
+          open={confirmUnassign}
+          onClose={() => setConfirmUnassign(false)}
+          title={CS.unassign.title}
+          description={unassignBody}
+          confirmLabel={CS.unassign.confirm}
+          cancelLabel={CS.unassign.cancel}
+          confirmTestID={TestIds.taskCollab.unassignConfirm}
+          cancelTestID={TestIds.taskCollab.unassignCancel}
+          onConfirm={() => {
+            actions.unassignMe(task);
+            if (taskOnly) router.back();
+          }}
+        />
 
-      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{T.detail.deleteTitle}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {[
-                T.detail.deleteBody,
-                subtasks.length === 1
-                  ? T.detail.deleteSubtasksOne
-                  : subtasks.length > 1
-                    ? fmt(T.detail.deleteSubtasks, { n: subtasks.length })
-                    : null,
-              ]
-                .filter(Boolean)
-                .join(' ')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel testID={TestIds.task.deleteCancel}>
-              <Text>{T.detail.cancel}</Text>
-            </AlertDialogCancel>
-            <AlertDialogAction
-              testID={TestIds.task.deleteConfirm}
-              className="bg-destructive"
-              onPress={() => {
-                actions.deleteTask(task);
-                router.back();
-              }}
-            >
-              <Text className="text-destructive-foreground">{T.detail.deleteConfirm}</Text>
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </View>
+        <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{T.detail.deleteTitle}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {[
+                  T.detail.deleteBody,
+                  subtasks.length === 1
+                    ? T.detail.deleteSubtasksOne
+                    : subtasks.length > 1
+                      ? fmt(T.detail.deleteSubtasks, { n: subtasks.length })
+                      : null,
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel testID={TestIds.task.deleteCancel}>
+                <Text>{T.detail.cancel}</Text>
+              </AlertDialogCancel>
+              <AlertDialogAction
+                testID={TestIds.task.deleteConfirm}
+                className="bg-destructive"
+                onPress={() => {
+                  actions.deleteTask(task);
+                  router.back();
+                }}
+              >
+                <Text className="text-destructive-foreground">{T.detail.deleteConfirm}</Text>
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+        {attachments.elements}
+      </View>
+    </TaskAttachmentsContext.Provider>
   );
 }
 

@@ -1,0 +1,46 @@
+import { useNumberChange } from '@/features/number-change/stores/number-change';
+import { taskHref } from '@/features/tasks/navigation';
+
+import type { InboxTarget } from './domain/inbox-view';
+
+/** URL of the Inbox tab root ((app)/(tabs)/(inbox)/inbox). */
+export const INBOX_PATH = '/inbox';
+
+type Nav = { push(href: never): void };
+
+/**
+ * Opens what an Inbox row or a push points at (12.3 tap rules): task → T3 (comment rows carry
+ * the comment id), project events → J3 (J3 shows its unavailable state after removal), number
+ * change → P8.
+ */
+export function openInboxTarget(nav: Nav, target: InboxTarget): void {
+  switch (target.kind) {
+    case 'task': {
+      const href = taskHref(target.projectId, target.taskId);
+      nav.push(
+        (target.commentId
+          ? { ...href, params: { ...href.params, commentId: target.commentId } }
+          : href) as never,
+      );
+      return;
+    }
+    case 'project':
+      nav.push({
+        pathname: '/project/[projectId]',
+        params: { projectId: target.projectId },
+      } as never);
+      return;
+    case 'number':
+      if (target.oldPhoneE164 && target.newPhoneE164)
+        useNumberChange.getState().open({
+          personId: target.personId,
+          contactName: target.contactName,
+          oldPhoneE164: target.oldPhoneE164,
+          newPhoneE164: target.newPhoneE164,
+          inboxItemId: target.itemId,
+        });
+      return;
+    case 'none':
+      return;
+  }
+}

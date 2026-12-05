@@ -1,0 +1,274 @@
+import type { InboxType } from '@karyavali/shared';
+
+import {
+  dayKey,
+  daySections,
+  dayTitle,
+  matchesFilter,
+  plainText,
+  relativeTime,
+  rowActors,
+  rowExcerpt,
+  rowLabel,
+  rowSegments,
+  segmentsOf,
+  spokenTime,
+  systemIcon,
+  targetOf,
+  unreadIds,
+  type InboxDoc,
+  type SentenceContext,
+} from './inbox-view';
+import { welcomeModel } from './welcome';
+
+const NAMES: Record<string, string> = { a: 'Amit', k: 'Karan', p: 'Priya', r: 'Rajesh' };
+const ctx: SentenceContext = {
+  nameOf: (id) => NAMES[id] ?? 'Someone',
+  formatTime: () => '5:30 PM',
+};
+const at = (ms: number) => ({ toMillis: () => ms });
+const NOW = new Date(2026, 11, 5, 15, 0).getTime();
+
+function item(over: Partial<InboxDoc> & { type: InboxType }): InboxDoc {
+  return {
+    id: 'i1',
+    types: [over.type],
+    count: 1,
+    mergeable: false,
+    projectId: 'p1',
+    taskId: 't1',
+    commentId: null,
+    actorIds: ['k'],
+    excerpt: null,
+    groupKey: 't1_2026-12-05',
+    meta: { taskTitle: 'Buy router', projectName: 'Home setup' },
+    last: { type: over.type, actorId: 'k', meta: {} },
+    createdAt: at(NOW - 2 * 60_000),
+    firstAt: at(NOW - 2 * 60_000),
+    readAt: null,
+    pending: false,
+    ...over,
+  };
+}
+
+describe('sentences (16.3)', () => {
+  it('marks names and titles bold', () => {
+    const s = segmentsOf('{actor} assigned you {task}', { actor: 'Karan', task: 'Buy router' });
+    expect(s).toEqual([
+      { text: 'Karan', bold: true },
+      { text: ' assigned you ', bold: false },
+      { text: 'Buy router', bold: true },
+    ]);
+  });
+
+  it('writes one event per type', () => {
+    expect(plainText(rowSegments(item({ type: 'assigned' }), ctx))).toBe(
+      'Karan assigned you Buy router',
+    );
+    expect(
+      plainText(
+        rowSegments(
+          item({
+            type: 'status_moved',
+            last: { type: 'status_moved', actorId: 'a', meta: { statusName: 'Done' } },
+          }),
+          ctx,
+        ),
+      ),
+    ).toBe('Amit moved Buy router to Done');
+    expect(
+      plainText(
+        rowSegments(
+          item({ type: 'role_changed', meta: { projectName: 'Home', role: 'viewer' } }),
+          ctx,
+        ),
+      ),
+    ).toBe('Karan made you a Viewer in Home');
+    expect(
+      plainText(
+        rowSegments(
+          item({
+            type: 'due_reminder',
+            actorIds: [],
+            meta: { taskTitle: 'Pay rent', reminderKind: 'due_at_time', dueAtMs: NOW },
+          }),
+          ctx,
+        ),
+      ),
+    ).toBe('Pay rent is due at 5:30 PM');
+    expect(
+      plainText(
+        rowSegments(
+          item({
+            type: 'number_changed',
+            actorIds: [],
+            meta: { contactName: 'Rajesh', personId: 'r' },
+          }),
+          ctx,
+        ),
+      ),
+    ).toBe("Rajesh's number changed. Review");
+    expect(
+      plainText(
+        rowSegments(
+          item({ type: 'person_joined', meta: { personId: 'r', taskTitle: 'Fix tap' } }),
+          ctx,
+        ),
+      ),
+    ).toBe('Rajesh joined Karyavali and can now see Fix tap');
+  });
+
+  it('merges comment rows by people and mixed rows by count', () => {
+    const many = item({ type: 'commented', count: 4, actorIds: ['a', 'p', 'r'], excerpt: 'ok' });
+    expect(plainText(rowSegments(many, ctx))).toBe('Amit and 2 others commented on Buy router');
+    const two = item({ type: 'commented', count: 2, actorIds: ['a', 'p'] });
+    expect(plainText(rowSegments(two, ctx))).toBe('Amit and Priya commented on Buy router');
+    const mixed = item({
+      type: 'status_moved',
+      types: ['commented', 'status_moved'],
+      count: 3,
+      actorIds: ['a'],
+      last: { type: 'status_moved', actorId: 'a', meta: { statusName: 'Done' } },
+    });
+    const seg = rowSegments(mixed, ctx);
+    expect(plainText(seg)).toBe('3 updates on Buy router');
+    expect(seg[0]).toEqual({ text: '3 updates', bold: true });
+    expect(rowExcerpt(mixed, ctx)).toBe('Amit moved Buy router to Done');
+    expect(rowExcerpt(many, ctx)).toBe('“ok”');
+  });
+
+  it('picks actors and system tiles', () => {
+    expect(rowActors(item({ type: 'commented', actorIds: ['a', 'p', 'r'] }))).toEqual(['a', 'p']);
+    expect(rowActors(item({ type: 'assigned' }))).toEqual(['k']);
+    expect(systemIcon(item({ type: 'due_reminder' }))).toBe('bell');
+    expect(systemIcon(item({ type: 'number_changed' }))).toBe('phone');
+    expect(systemIcon(item({ type: 'assigned' }))).toBeNull();
+  });
+});
+
+describe('targets (12.3 tap rules)', () => {
+  it('opens tasks, projects and P8', () => {
+    expect(targetOf(item({ type: 'commented', commentId: 'c1' }))).toEqual({
+      kind: 'task',
+      projectId: 'p1',
+      taskId: 't1',
+      commentId: 'c1',
+    });
+    expect(targetOf(item({ type: 'added_to_project', taskId: null }))).toEqual({
+      kind: 'project',
+      projectId: 'p1',
+    });
+    expect(targetOf(item({ type: 'removed_from_project' }))).toEqual({
+      kind: 'project',
+      projectId: 'p1',
+    });
+    expect(
+      targetOf(
+        item({
+          type: 'number_changed',
+          projectId: null,
+          taskId: null,
+          meta: { personId: 'r', oldPhoneE164: '+911', newPhoneE164: '+912', contactName: 'R' },
+        }),
+      ),
+    ).toMatchObject({ kind: 'number', personId: 'r', newPhoneE164: '+912' });
+    expect(targetOf(item({ type: 'assigned', projectId: null, taskId: null }))).toEqual({
+      kind: 'none',
+    });
+  });
+
+  it('filters mentions and lists unread ids', () => {
+    expect(matchesFilter({ type: 'replied' }, 'mentions')).toBe(true);
+    expect(matchesFilter({ type: 'commented' }, 'mentions')).toBe(false);
+    expect(matchesFilter({ type: 'commented' }, 'all')).toBe(true);
+    expect(
+      unreadIds([
+        { id: 'a', readAt: null },
+        { id: 'b', readAt: at(1) },
+      ]),
+    ).toEqual(['a']);
+  });
+});
+
+describe('days and times', () => {
+  const yesterday = new Date(2026, 11, 4, 20, 0).getTime();
+  const monday = new Date(2026, 11, 1, 9, 0).getTime();
+  const lastYear = new Date(2025, 10, 3, 9, 0).getTime();
+
+  it('titles day sections', () => {
+    expect(dayTitle(NOW - 1000, NOW)).toBe('Today');
+    expect(dayTitle(yesterday, NOW)).toBe('Yesterday');
+    expect(dayTitle(monday, NOW)).toBe('Tue 1 Dec');
+    expect(dayTitle(lastYear, NOW)).toBe('Mon 3 Nov 2025');
+    expect(dayKey(monday)).toBe('2026-12-01');
+  });
+
+  it('formats relative and spoken times', () => {
+    expect(relativeTime(NOW - 10_000, NOW)).toBe('Now');
+    expect(relativeTime(NOW - 2 * 60_000, NOW)).toBe('2m');
+    expect(relativeTime(NOW - 3 * 3_600_000, NOW)).toBe('3h');
+    expect(relativeTime(yesterday, NOW)).toBe('Yesterday');
+    expect(relativeTime(monday, NOW)).toBe('Tue');
+    expect(relativeTime(new Date(2026, 10, 3).getTime(), NOW)).toBe('3 Nov');
+    expect(spokenTime(NOW - 2 * 60_000, NOW)).toBe('2 minutes ago');
+    expect(spokenTime(NOW - 60_000, NOW)).toBe('1 minute ago');
+    expect(spokenTime(NOW - 3_600_000, NOW)).toBe('1 hour ago');
+  });
+
+  it('groups rows into day sections in order', () => {
+    const rows = [
+      item({ type: 'assigned', id: '1', createdAt: at(NOW - 1000) }),
+      item({ type: 'assigned', id: '2', createdAt: at(NOW - 2000) }),
+      item({ type: 'assigned', id: '3', createdAt: at(yesterday) }),
+    ];
+    const sections = daySections(rows, NOW);
+    expect(sections.map((s) => [s.title, s.data.length])).toEqual([
+      ['Today', 2],
+      ['Yesterday', 1],
+    ]);
+  });
+
+  it('builds the screen-reader label', () => {
+    expect(
+      rowLabel({
+        unread: true,
+        sentence: 'Karan assigned you Buy router',
+        excerpt: null,
+        projectName: 'Home setup',
+        spoken: '2 minutes ago',
+      }),
+    ).toBe('Unread. Karan assigned you Buy router. Home setup. 2 minutes ago.');
+  });
+});
+
+describe('welcome card (12.13)', () => {
+  it('is built from items before sign-up, three lines then "more"', () => {
+    const rows = [
+      item({
+        type: 'added_to_project',
+        id: '1',
+        actorIds: ['k'],
+        meta: { projectName: 'Home setup' },
+      }),
+      item({ type: 'assigned', id: '2', actorIds: ['a'] }),
+      item({ type: 'mentioned', id: '3', actorIds: ['k'], meta: { taskTitle: 'Fix tap' } }),
+      item({ type: 'assigned', id: '4', actorIds: ['k'] }),
+      item({ type: 'commented', id: '5', actorIds: ['p'] }),
+    ];
+    const model = welcomeModel(rows, ctx);
+    expect(model?.title).toBe('2 people shared work with you');
+    expect(model?.lines.map(plainText)).toEqual([
+      'Karan added you to Home setup',
+      'Amit assigned you Buy router',
+      'Karan mentioned you on Fix tap',
+    ]);
+    expect(model?.more).toBe('and 2 more in your Inbox');
+  });
+
+  it('names one person and is absent without work', () => {
+    expect(welcomeModel([item({ type: 'assigned' })], ctx)?.title).toBe(
+      'Karan shared work with you',
+    );
+    expect(welcomeModel([item({ type: 'commented' })], ctx)).toBeNull();
+  });
+});

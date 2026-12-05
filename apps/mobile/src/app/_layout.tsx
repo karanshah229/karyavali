@@ -11,6 +11,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SheetProvider } from '@/components/ui/sheet';
 import { Toaster } from '@/components/ui/toast';
+import { setBackgroundHandler } from '@/features/notifications/data/push';
 import { firebaseSessionDeps, signOutAndClear } from '@/features/session/firebase-session';
 import { retrySession, startSession } from '@/features/session/session-controller';
 import { SessionScreen } from '@/features/session/session-screen';
@@ -21,6 +22,8 @@ import { NAV_THEME } from '@/theme/navigation';
 export { ErrorBoundary } from 'expo-router';
 
 void SplashScreen.preventAutoHideAsync();
+// FCM data messages in the background (the system shows notification messages itself).
+setBackgroundHandler();
 
 export default function RootLayout() {
   useApplyTheme();

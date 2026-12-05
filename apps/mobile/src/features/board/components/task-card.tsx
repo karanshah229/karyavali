@@ -9,9 +9,12 @@ import {
 import * as React from 'react';
 import { View } from 'react-native';
 
+import { attachmentThumbPath } from '@karyavali/shared';
+
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
+import { AttachmentThumb } from '@/features/tasks/components/attachments/attachment-thumb';
 import { BlockedBadge, Facepile, ProgressRing } from '@/features/tasks/components/collab-bits';
 import { cn } from '@/lib/utils';
 
@@ -158,6 +161,14 @@ export function TaskCardBody({ info, largeText, lifted, className }: TaskCardBod
         className,
       )}
     >
+      {/* Cover (12.4.5): 96 pt at the top; hidden at accessibility text sizes. */}
+      {info.coverAttachmentId && !largeText ? (
+        <AttachmentThumb
+          path={attachmentThumbPath(info.projectId, info.id, info.coverAttachmentId)}
+          radius={8}
+          style={{ width: '100%', height: 96 }}
+        />
+      ) : null}
       <Text
         variant="callout"
         numberOfLines={largeText ? 5 : 3}

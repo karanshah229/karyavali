@@ -138,6 +138,7 @@ export const MS = {
     two: "{a} and {b} aren't on Karyavali yet. Send them the task on WhatsApp so they know.",
     many: "{n} people aren't on Karyavali yet. Send them the task on WhatsApp so they know.",
     sendInvite: 'Send invite',
+    sendOnWhatsApp: 'Send on WhatsApp',
     notNow: 'Not now',
   },
   facepile: {

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
+import { useWhatsAppInstalled } from '@/features/tasks/data/share';
 import { persistStorage } from '@/lib/persist';
 
 import { shareInvite } from '../data/invites';
@@ -33,15 +34,24 @@ type InviteBannerProps = {
   taskTitle: string;
   /** The task's assigneeIds; the banner picks the dormant ones the viewer has a number for. */
   assigneeIds: readonly string[];
+  /** M2b: opens T11 with only these dormant people ticked ("Send on WhatsApp"). */
+  onSendWhatsApp?: (personIds: string[]) => void;
 };
 
 /**
  * T3 Not-on-Karyavali invite banner (ux-spec 12.4.3), placed by mobile-task under Properties.
- * M2a: "Send invite" opens the system share sheet with the task invite (12.13). Hides itself when
+ * M2b: "Send on WhatsApp" opens T11 with those people ticked when WhatsApp is installed; otherwise
+ * "Send invite" opens the system share sheet with the task invite (12.13). Hides itself when
  * nobody qualifies, after "Not now" for these people, or once they join or are unassigned.
  */
-export function InviteBanner({ taskId, taskTitle, assigneeIds }: InviteBannerProps) {
+export function InviteBanner({
+  taskId,
+  taskTitle,
+  assigneeIds,
+  onSendWhatsApp,
+}: InviteBannerProps) {
   const directory = usePersonDirectory(assigneeIds);
+  const whatsApp = useWhatsAppInstalled();
   const dismissed = useInviteBannerDismissals((s) => s.dismissed);
   const people = assigneeIds
     .map((id) => directory.get(id))
@@ -52,6 +62,7 @@ export function InviteBanner({ taskId, taskTitle, assigneeIds }: InviteBannerPro
     people.map((p) => p.personId),
   );
   if (dismissed[key]) return null;
+  const useWhatsApp = whatsApp === true && !!onSendWhatsApp;
 
   return (
     <View testID={TestIds.inviteBanner.banner} className="flex-row gap-3 rounded-xl bg-muted p-3">
@@ -62,9 +73,13 @@ export function InviteBanner({ taskId, taskTitle, assigneeIds }: InviteBannerPro
           <Button
             variant="secondary"
             testID={TestIds.inviteBanner.send}
-            onPress={() => void shareInvite({ kind: 'task', task: taskTitle })}
+            onPress={() =>
+              useWhatsApp
+                ? onSendWhatsApp?.(people.map((p) => p.personId))
+                : void shareInvite({ kind: 'task', task: taskTitle })
+            }
           >
-            <Text>{MS.banner.sendInvite}</Text>
+            <Text>{useWhatsApp ? MS.banner.sendOnWhatsApp : MS.banner.sendInvite}</Text>
           </Button>
           <Button
             variant="ghost"

@@ -12,3 +12,16 @@ export * from './people';
 export * from './collab';
 export * from './collab-mappers';
 export * from './collab-mutations';
+// M2b saved filters (people/{pid}/savedFilters, ux-spec 12.14).
+export * from './saved-filters';
+// M2b attachments and cover (12.4.5): Storage uploads through a persisted outbox.
+export {
+  addAttachment,
+  deleteAttachment,
+  resetAttachmentOutbox,
+  setTaskCover,
+  startAttachmentOutbox,
+  useAttachments,
+  type AttachmentDoc,
+  type PreparedFile,
+} from './attachments';

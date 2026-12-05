@@ -1,0 +1,206 @@
+/**
+ * Saved filters (ux-spec 12.14): the mapping between what J3/J4 and My Tasks hold on the phone
+ * and the stored `SavedFilterQuery` (packages/shared savedFilters.ts), "is it active", and the
+ * prefilled name. Pure, unit-tested (saved-filter-query.test.ts).
+ *
+ * Extra keys not in the shared `SavedFilterQuery` type yet (TODO(shared): add them):
+ * `quick` (J3 quick chips), `groupBy` and `showCompleted` (My Tasks view). The rules accept them
+ * (any map up to 20 keys).
+ */
+import {
+  ContractError,
+  type DueFilter as StoredDue,
+  type SavedFilterQuery,
+} from '@karyavali/shared';
+
+import {
+  DEFAULT_FILTERS,
+  DUE_FILTERS,
+  GROUP_KEYS,
+  QUICK_CHIPS,
+  SORT_KEYS,
+  type BoardFilters,
+  type DueFilter,
+  type QuickChip,
+} from '@/data/board';
+import type { MyTasksOptions } from '@/features/my-tasks/domain/sections';
+import { fmt } from '@/i18n';
+
+import { BS } from '../strings';
+
+/** Stored query plus the app-only keys. */
+export type StoredQuery = SavedFilterQuery & {
+  quick?: QuickChip[];
+  groupBy?: 'project';
+  showCompleted?: boolean;
+};
+
+const DUE_TO_STORED: Partial<Record<DueFilter, StoredDue>> = {
+  overdue: 'overdue',
+  today: 'today',
+  week: 'this_week',
+  none: 'no_date',
+};
+const STORED_TO_DUE: Record<StoredDue, DueFilter> = {
+  overdue: 'overdue',
+  today: 'today',
+  this_week: 'week',
+  no_date: 'none',
+};
+
+/** Drops defaults so equal views give equal queries (and the doc stays small). */
+function compact<T extends object>(q: T): T {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(q)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (Array.isArray(v) && v.length === 0) continue;
+    out[k] = v;
+  }
+  return out as T;
+}
+
+// ---------- J3 / J4 ----------
+
+/** J3/J4 state → stored query (defaults left out). */
+export function boardToQuery(f: BoardFilters): StoredQuery {
+  const sort =
+    f.sort === DEFAULT_FILTERS.sort && f.direction === DEFAULT_FILTERS.direction
+      ? undefined
+      : `${f.sort}:${f.direction}`;
+  const due = DUE_TO_STORED[f.due];
+  return compact<StoredQuery>({
+    sort,
+    group: f.group === DEFAULT_FILTERS.group ? undefined : f.group,
+    statusTypes: f.categories.length < 3 ? [...f.categories] : undefined,
+    priorities: [...f.priorities],
+    due: due ? [due] : undefined,
+    tagIds: [...f.tagIds],
+    assigneeIds: [...(f.assigneeIds ?? [])],
+    quick: [...f.quick],
+  });
+}
+
+/** Stored query → J3/J4 state (unknown values fall back to the default). */
+export function queryToBoard(q: StoredQuery): BoardFilters {
+  const [sortKey, dir] = (q.sort ?? '').split(':');
+  const sort = (SORT_KEYS as readonly string[]).includes(sortKey ?? '')
+    ? (sortKey as BoardFilters['sort'])
+    : DEFAULT_FILTERS.sort;
+  const group = (GROUP_KEYS as readonly string[]).includes(q.group ?? '')
+    ? (q.group as BoardFilters['group'])
+    : DEFAULT_FILTERS.group;
+  const stored = q.due?.[0];
+  const due = stored && STORED_TO_DUE[stored] ? STORED_TO_DUE[stored] : 'any';
+  return {
+    sort,
+    direction: dir === 'desc' ? 'desc' : 'asc',
+    group,
+    categories: q.statusTypes?.length ? [...q.statusTypes] : [...DEFAULT_FILTERS.categories],
+    priorities: [...(q.priorities ?? [])],
+    due: (DUE_FILTERS as readonly string[]).includes(due) ? due : 'any',
+    tagIds: [...(q.tagIds ?? [])],
+    quick: (q.quick ?? []).filter((c) => (QUICK_CHIPS as readonly string[]).includes(c)),
+    assigneeIds: [...(q.assigneeIds ?? [])],
+  };
+}
+
+/** J4 "Save filter…" is enabled when any filter, sort or group differs from the default. */
+export function boardDiffersFromDefault(f: BoardFilters): boolean {
+  return Object.keys(boardToQuery(f)).length > 0;
+}
+
+// ---------- My Tasks ----------
+
+export const DEFAULT_MY_TASKS: MyTasksOptions = {
+  show: 'mine',
+  group: 'due',
+  sort: 'due',
+  showCompleted: false,
+};
+
+/** My Tasks view → stored query. "Created by me" is `creatorIds: [me]`. */
+export function myTasksToQuery(o: MyTasksOptions, me: string): StoredQuery {
+  return compact<StoredQuery>({
+    sort: o.sort === DEFAULT_MY_TASKS.sort ? undefined : o.sort,
+    creatorIds: o.show === 'created' ? [me] : undefined,
+    groupBy: o.group === 'project' ? 'project' : undefined,
+    showCompleted: o.showCompleted || undefined,
+  });
+}
+
+export function queryToMyTasks(q: StoredQuery): MyTasksOptions {
+  return {
+    show: q.creatorIds?.length ? 'created' : 'mine',
+    group: q.groupBy === 'project' ? 'project' : 'due',
+    sort: q.sort === 'priority' ? 'priority' : 'due',
+    showCompleted: q.showCompleted === true,
+  };
+}
+
+// ---------- active, names ----------
+
+function canonical(q: StoredQuery): string {
+  const entries = Object.entries(compact(q))
+    .map(([k, v]) => [k, Array.isArray(v) ? [...v].map(String).sort() : v] as const)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return JSON.stringify(entries);
+}
+
+/** Is the saved query the one on screen (chip selected, check in the menu)? */
+export function sameQuery(a: StoredQuery, b: StoredQuery): boolean {
+  return canonical(a) === canonical(b);
+}
+
+const NAME_MAX = 60;
+const S = BS.savedFilters;
+
+/** Prefilled name for the save dialog, e.g. "High priority · Mine". */
+export function boardSummary(
+  f: BoardFilters,
+  ctx: { me: string | null; tagName(id: string): string | null; personName(id: string): string },
+): string {
+  const parts: string[] = [];
+  for (const chip of f.quick) parts.push(BS.chips[chip]);
+  if (f.priorities.length === 1) {
+    const p = f.priorities[0];
+    parts.push(
+      p === 'none' ? S.noPriority : `${BS.priority[p as keyof typeof BS.priority]} ${S.priority}`,
+    );
+  } else if (f.priorities.length > 1) {
+    parts.push(f.priorities.map((p) => BS.priority[p]).join(', '));
+  }
+  if (f.due !== 'any') parts.push(BS.filters.dueOptions[f.due]);
+  const people = f.assigneeIds ?? [];
+  if (people.length === 1 && people[0] === ctx.me) parts.push(BS.chips.mine);
+  else if (people.length > 0) parts.push(people.map((id) => ctx.personName(id)).join(', '));
+  for (const id of f.tagIds) {
+    const name = ctx.tagName(id);
+    if (name) parts.push(name);
+  }
+  if (f.categories.length < 3) parts.push(f.categories.map((c) => BS.status[c]).join(', '));
+  if (f.sort !== 'manual') parts.push(`${S.sortedBy} ${BS.filters.sort[f.sort]}`);
+  if (f.group !== DEFAULT_FILTERS.group) parts.push(BS.filters.groupLabel[f.group]);
+  return clip(parts) || S.defaultName;
+}
+
+export function myTasksSummary(o: MyTasksOptions, labels: Record<string, string>): string {
+  const parts: string[] = [];
+  if (o.show === 'created') parts.push(labels.created ?? '');
+  if (o.group === 'project') parts.push(labels.byProject ?? '');
+  if (o.sort === 'priority') parts.push(`${S.sortedBy} ${labels.priority ?? ''}`);
+  if (o.showCompleted) parts.push(labels.showCompleted ?? '');
+  return clip(parts.filter(Boolean)) || S.defaultName;
+}
+
+function clip(parts: string[]): string {
+  const joined = parts.join(' · ');
+  return joined.length <= NAME_MAX ? joined : `${joined.slice(0, NAME_MAX - 1).trimEnd()}…`;
+}
+
+/** Error line for a save or rename that the shared contract refused. */
+export function nameError(error: unknown, name: string): string | null {
+  if (error instanceof ContractError && error.field === 'name' && error.code === 'invalid')
+    return fmt(S.duplicate, { name: name.replace(/\s+/g, ' ').trim() });
+  if (error instanceof ContractError) return null;
+  throw error;
+}

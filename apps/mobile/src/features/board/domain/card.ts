@@ -40,6 +40,8 @@ export type CardInfo = {
   assignees: CardPerson[];
   /** M2: Everyone completes with 2+ assignees: ring "1/3". */
   progress: { done: number; total: number } | null;
+  /** M2b: cover image (attachment id) shown at the top of the card (12.4.5). */
+  coverAttachmentId: string | null;
   /** Composed screen-reader label (ux-spec §9.1). */
   label: string;
 };
@@ -142,6 +144,7 @@ export function cardInfo(task: TaskDoc, ctx: CardContext): CardInfo {
   return {
     id: task.id,
     projectId: task.projectId,
+    coverAttachmentId: task.coverAttachmentId ?? null,
     title: task.title,
     shortId,
     pending: !shortId,

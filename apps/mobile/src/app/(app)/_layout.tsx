@@ -2,6 +2,8 @@ import { Stack } from 'expo-router';
 import * as React from 'react';
 import { Platform } from 'react-native';
 
+import { PrimingSheetHost } from '@/features/notifications';
+import { NumberChangedHost } from '@/features/number-change';
 import { QuickAddHost } from '@/features/quick-add';
 import { useSignedInEffects } from '@/features/session/use-signed-in-effects';
 import { useTabMemory } from '@/features/session/use-tab-memory';
@@ -34,6 +36,9 @@ export default function AppLayout() {
       </Stack>
       {/* T2 Quick add, opened from My Tasks and project screens (openQuickAdd). */}
       <QuickAddHost />
+      {/* M2b: notification priming card (F6) and P8 Number changed (F9). */}
+      <PrimingSheetHost />
+      <NumberChangedHost />
     </>
   );
 }

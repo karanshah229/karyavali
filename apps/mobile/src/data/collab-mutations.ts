@@ -184,12 +184,19 @@ export function addComment(
   task: Pick<TaskDoc, 'projectId' | 'id'>,
   body: string,
   replyTo?: Pick<CommentDoc, 'id' | 'parentCommentId'> | null,
+  /** M2b: attachment ids created for this comment (composer paperclip, max 4). */
+  attachmentIds?: readonly string[],
 ): string {
   const pid = requirePid();
   const commentsPath = `${paths.task(task.projectId, task.id)}/${COL.comments}`;
   const id = newId(commentsPath);
   const comment = C.buildNewComment<unknown>(
-    { authorId: pid, body, replyTo: replyTo ?? null },
+    {
+      authorId: pid,
+      body,
+      replyTo: replyTo ?? null,
+      ...(attachmentIds?.length ? { attachmentIds: [...attachmentIds] } : {}),
+    },
     now(),
   );
   commit(setDoc(ref(paths.comment(task.projectId, task.id, id)), comment as DocumentData), {

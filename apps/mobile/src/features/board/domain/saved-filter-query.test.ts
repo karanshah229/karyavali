@@ -1,0 +1,126 @@
+import { ContractError } from '@karyavali/shared';
+
+import { DEFAULT_FILTERS, type BoardFilters } from '@/data/board';
+
+import {
+  boardDiffersFromDefault,
+  boardSummary,
+  boardToQuery,
+  DEFAULT_MY_TASKS,
+  myTasksSummary,
+  myTasksToQuery,
+  nameError,
+  queryToBoard,
+  queryToMyTasks,
+  sameQuery,
+} from './saved-filter-query';
+
+const ctx = {
+  me: 'me',
+  tagName: (id: string) => (id === 't1' ? 'Kitchen' : null),
+  personName: (id: string) => (id === 'amit' ? 'Amit' : 'Someone'),
+};
+
+describe('board <-> saved query', () => {
+  it('leaves defaults out', () => {
+    expect(boardToQuery(DEFAULT_FILTERS)).toEqual({});
+    expect(boardDiffersFromDefault(DEFAULT_FILTERS)).toBe(false);
+  });
+
+  it('round-trips every field', () => {
+    const f: BoardFilters = {
+      sort: 'dueAt',
+      direction: 'desc',
+      group: 'priority',
+      categories: ['open', 'in_progress'],
+      priorities: ['high', 'none'],
+      due: 'week',
+      tagIds: ['t1'],
+      quick: ['overdue'],
+      assigneeIds: ['me'],
+    };
+    const q = boardToQuery(f);
+    expect(q).toEqual({
+      sort: 'dueAt:desc',
+      group: 'priority',
+      statusTypes: ['open', 'in_progress'],
+      priorities: ['high', 'none'],
+      due: ['this_week'],
+      tagIds: ['t1'],
+      assigneeIds: ['me'],
+      quick: ['overdue'],
+    });
+    expect(queryToBoard(q)).toEqual(f);
+    expect(boardDiffersFromDefault(f)).toBe(true);
+  });
+
+  it('falls back to defaults on unknown values', () => {
+    expect(queryToBoard({ sort: 'bogus:up', group: 'x', quick: ['nope' as never] })).toEqual(
+      DEFAULT_FILTERS,
+    );
+  });
+
+  it('compares queries regardless of order', () => {
+    expect(sameQuery({ priorities: ['high', 'low'] }, { priorities: ['low', 'high'] })).toBe(true);
+    expect(sameQuery({ priorities: ['high'] }, { priorities: ['high'], tagIds: ['t'] })).toBe(
+      false,
+    );
+    expect(sameQuery({ tagIds: [] }, {})).toBe(true);
+  });
+
+  it('summarises for the default name', () => {
+    expect(
+      boardSummary({ ...DEFAULT_FILTERS, priorities: ['high'], assigneeIds: ['me'] }, ctx),
+    ).toBe('High priority · Mine');
+    expect(
+      boardSummary(
+        { ...DEFAULT_FILTERS, quick: ['overdue'], tagIds: ['t1'], assigneeIds: ['amit'] },
+        ctx,
+      ),
+    ).toBe('Overdue · Amit · Kitchen');
+    expect(boardSummary(DEFAULT_FILTERS, ctx)).toBe('My filter');
+    expect(boardSummary({ ...DEFAULT_FILTERS, tagIds: Array(30).fill('t1') }, ctx).length).toBe(60);
+  });
+});
+
+describe('My Tasks <-> saved query', () => {
+  it('round-trips the view', () => {
+    expect(myTasksToQuery(DEFAULT_MY_TASKS, 'me')).toEqual({});
+    const o = { show: 'created', group: 'project', sort: 'priority', showCompleted: true } as const;
+    const q = myTasksToQuery(o, 'me');
+    expect(q).toEqual({
+      sort: 'priority',
+      creatorIds: ['me'],
+      groupBy: 'project',
+      showCompleted: true,
+    });
+    expect(queryToMyTasks(q)).toEqual(o);
+    expect(queryToMyTasks({})).toEqual(DEFAULT_MY_TASKS);
+  });
+
+  it('summarises the view', () => {
+    const labels = {
+      created: 'Created by me',
+      byProject: 'By project',
+      priority: 'Priority',
+      showCompleted: 'Show completed',
+    };
+    expect(
+      myTasksSummary(
+        { show: 'created', group: 'due', sort: 'priority', showCompleted: false },
+        labels,
+      ),
+    ).toBe('Created by me · Sorted by Priority');
+    expect(myTasksSummary(DEFAULT_MY_TASKS, labels)).toBe('My filter');
+  });
+});
+
+describe('nameError', () => {
+  it('turns a duplicate into the dialog line', () => {
+    expect(nameError(new ContractError('invalid', 'name'), ' Mine  ')).toBe(
+      'You already have a filter called "Mine".',
+    );
+    expect(nameError(new ContractError('required', 'name'), '')).toBeNull();
+    expect(() => nameError(new Error('boom'), 'x')).toThrow('boom');
+  });
+});

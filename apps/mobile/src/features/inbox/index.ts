@@ -1,3 +1,4 @@
-// Inbox slice arrives in M2 (ux-spec §5): add src/app/(app)/(tabs)/(inbox)/ and a trigger in
-// src/app/(app)/(tabs)/_layout.tsx between Projects and Search. Nothing exported yet.
-export {};
+// Inbox (M2b, ux-spec 12.2, 12.3): tab screen, welcome card for My Tasks, badge count.
+export { InboxScreen } from './screens/inbox-screen';
+export { WelcomeCard } from './components/welcome-card';
+export { useUnreadCount } from './data/inbox';

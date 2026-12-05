@@ -1,0 +1,228 @@
+import {
+  collection,
+  doc,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+  type DocumentData,
+} from '@react-native-firebase/firestore';
+import * as React from 'react';
+
+import {
+  buildNumberChangedItem,
+  COL,
+  INBOX_PAGE_SIZE,
+  MENTION_INBOX_TYPES,
+  numberChangedItemId,
+  paths,
+  setInboxRead,
+  type InboxItem,
+  type Person,
+  type TimestampLike,
+} from '@karyavali/shared';
+
+import { ts } from '@/data/mutations';
+import { useLiveDoc, useLiveQuery } from '@/data/subscribe';
+import type { ListState } from '@/data/types';
+import { commit } from '@/data/write';
+import { db } from '@/lib/firebase';
+import { useAuthStore } from '@/stores/auth';
+
+import type { InboxDoc, InboxFilter } from '../domain/inbox-view';
+
+/**
+ * Inbox reads and writes (ux-spec 12.3, data-model E23, shared notifications.ts). Rows are
+ * Function-written; the owner only flips `readAt` and files their own `number_changed` rows.
+ * Live and offline-first like every other listener (marking read offline syncs later).
+ */
+
+const usePid = () => useAuthStore((s) => s.pid);
+const inboxCol = (pid: string) => collection(db(), `${paths.person(pid)}/${COL.inbox}`);
+
+export function toInboxDoc(
+  id: string,
+  d: Partial<InboxItem<TimestampLike>>,
+  pending = false,
+): InboxDoc | null {
+  if (!d.type) return null;
+  const meta = d.meta ?? {};
+  return {
+    id,
+    type: d.type,
+    types: d.types?.length ? d.types : [d.type],
+    count: d.count ?? 1,
+    mergeable: d.mergeable ?? false,
+    projectId: d.projectId ?? null,
+    taskId: d.taskId ?? null,
+    commentId: d.commentId ?? null,
+    actorIds: d.actorIds ?? [],
+    excerpt: d.excerpt ?? null,
+    groupKey: d.groupKey ?? id,
+    meta,
+    last: d.last ?? { type: d.type, actorId: d.actorIds?.[0] ?? null, meta },
+    createdAt: (d.createdAt ?? null) as TimestampLike,
+    firstAt: (d.firstAt ?? d.createdAt ?? null) as TimestampLike,
+    readAt: d.readAt ?? null,
+    resolvedAt: d.resolvedAt ?? null,
+    pending,
+  };
+}
+
+const mapRow = (d: { id: string; data(): DocumentData }, meta: { pending: boolean }) =>
+  toInboxDoc(d.id, d.data() as Partial<InboxItem<TimestampLike>>, meta.pending);
+
+/**
+ * One filter of the Inbox, newest first, `pages` × 50 rows (12.3: the next page loads on
+ * scroll). Keeps showing the previous rows while a bigger page attaches (no flash).
+ */
+export function useInbox(
+  filter: InboxFilter,
+  pages: number,
+): ListState<InboxDoc> & { hasMore: boolean } {
+  const pid = usePid();
+  const size = Math.max(1, pages) * INBOX_PAGE_SIZE;
+  const state = useLiveQuery(
+    pid ? `inbox:${pid}:${filter}:${size}` : null,
+    () =>
+      filter === 'mentions'
+        ? query(
+            inboxCol(pid as string),
+            where('type', 'in', [...MENTION_INBOX_TYPES]),
+            orderBy('createdAt', 'desc'),
+            limit(size),
+          )
+        : query(inboxCol(pid as string), orderBy('createdAt', 'desc'), limit(size)),
+    mapRow,
+  );
+  // Last answered rows of this filter (state derived during render, no ref reads).
+  const [kept, setKept] = React.useState<{ filter: InboxFilter; data: InboxDoc[] } | null>(null);
+  if (!state.loading && (kept?.data !== state.data || kept.filter !== filter))
+    setKept({ filter, data: state.data });
+  const previous = kept?.filter === filter ? kept.data : null;
+  const data = state.loading && previous ? previous : state.data;
+  return {
+    data,
+    loading: state.loading && !previous,
+    error: state.error,
+    hasMore: !state.loading && state.data.length >= size,
+  };
+}
+
+/** Every unread row (tab badge, "Mark all as read"); includes local, unsynced changes. */
+export function useUnreadInbox(): ListState<InboxDoc> {
+  const pid = usePid();
+  return useLiveQuery(
+    pid ? `inbox-unread:${pid}` : null,
+    () => query(inboxCol(pid as string), where('readAt', '==', null), limit(500)),
+    mapRow,
+  );
+}
+
+export type OwnPerson = { inboxUnread: number | null; claimedAtMs: number | null };
+
+/** My own people doc: the server's unread counter and when I signed up (welcome card). */
+export function useOwnPerson(): OwnPerson | null {
+  const pid = usePid();
+  return useLiveDoc(
+    pid ? `own-person:${pid}` : null,
+    () => doc(db(), paths.person(pid as string)),
+    (d) => {
+      const p = (d.data() ?? {}) as Partial<Person<TimestampLike>>;
+      return {
+        inboxUnread: typeof p.inboxUnread === 'number' ? p.inboxUnread : null,
+        claimedAtMs: p.claimedAt?.toMillis?.() ?? null,
+      };
+    },
+  ).data;
+}
+
+/**
+ * Unread count for the badge: the live unread rows (right away, offline too), else the server
+ * counter while the listener is loading.
+ */
+export function useUnreadCount(): number {
+  const unread = useUnreadInbox();
+  const person = useOwnPerson();
+  if (!unread.loading) return unread.data.length;
+  return person?.inboxUnread ?? 0;
+}
+
+/** Rows created before I signed up (welcome card, E31), newest first. */
+export function useItemsBeforeClaim(claimedAtMs: number | null, enabled: boolean) {
+  const pid = usePid();
+  return useLiveQuery(
+    enabled && pid && claimedAtMs ? `inbox-before:${pid}:${claimedAtMs}` : null,
+    () =>
+      query(
+        inboxCol(pid as string),
+        where('createdAt', '<', ts(claimedAtMs as number)),
+        orderBy('createdAt', 'desc'),
+        limit(INBOX_PAGE_SIZE),
+      ),
+    mapRow,
+  );
+}
+
+/** Mark one row read or unread (never awaited; offline it syncs later). */
+export function setRead(itemId: string, read: boolean): void {
+  const pid = useAuthStore.getState().pid;
+  if (!pid) return;
+  commit(
+    updateDoc(
+      doc(db(), paths.inboxItem(pid, itemId)),
+      setInboxRead(read, serverTimestamp()) as DocumentData,
+    ),
+    { label: read ? 'Mark as read' : 'Mark as unread' },
+  );
+}
+
+/** "Mark all as read": one batch per 400 rows. */
+export function markAllRead(itemIds: readonly string[]): void {
+  const pid = useAuthStore.getState().pid;
+  if (!pid || itemIds.length === 0) return;
+  for (let i = 0; i < itemIds.length; i += 400) {
+    const batch = writeBatch(db());
+    for (const id of itemIds.slice(i, i + 400))
+      batch.update(
+        doc(db(), paths.inboxItem(pid, id)),
+        setInboxRead(true, serverTimestamp()) as DocumentData,
+      );
+    commit(batch.commit(), { label: 'Mark all as read' });
+  }
+}
+
+/** F9 "Decide later": files "{name}'s number changed. Review" (E32). Returns the row id. */
+export function fileNumberChanged(input: {
+  personId: string;
+  contactName: string | null;
+  oldPhoneE164: string;
+  newPhoneE164: string;
+  timeZone: string;
+}): string | null {
+  const pid = useAuthStore.getState().pid;
+  if (!pid) return null;
+  const id = numberChangedItemId(input.personId, input.newPhoneE164);
+  const item = buildNumberChangedItem({ ...input, nowMs: Date.now() }, serverTimestamp());
+  commit(setDoc(doc(db(), paths.inboxItem(pid, id)), item as unknown as DocumentData), {
+    label: 'Number changed',
+  });
+  return id;
+}
+
+/** P8 confirmed: the number_changed row stops reopening P8 and reads as read. */
+export function resolveNumberChanged(itemId: string): void {
+  const pid = useAuthStore.getState().pid;
+  if (!pid) return;
+  commit(
+    updateDoc(doc(db(), paths.inboxItem(pid, itemId)), {
+      resolvedAt: serverTimestamp(),
+      readAt: serverTimestamp(),
+    }),
+    { label: 'Number changed' },
+  );
+}

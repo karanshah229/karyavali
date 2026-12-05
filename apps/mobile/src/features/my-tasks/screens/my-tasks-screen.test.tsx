@@ -14,6 +14,13 @@ import { useMyTasksOptions } from '../stores/my-tasks-options';
 const mockPush = jest.fn();
 const mockOpenQuickAdd = jest.fn();
 // Menu follow-ups normally wait for the sheet's close animation; run them at once in tests.
+jest.mock('@/data/saved-filters', () => ({
+  useSavedFilters: () => ({ all: [], place: [], loading: false }),
+  createSavedFilter: jest.fn(),
+  renameSavedFilterDoc: jest.fn(),
+  updateSavedFilterDoc: jest.fn(),
+  deleteSavedFilter: jest.fn(),
+}));
 jest.mock('@/components/ui/sheet-queue', () => ({
   ...jest.requireActual('@/components/ui/sheet-queue'),
   runAfterSheetsClose: (fn: () => void) => fn(),
@@ -22,6 +29,7 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
   Stack: { Screen: require('@/features/tasks/__fixtures__/stubs').StackScreenStub },
 }));
+jest.mock('@/features/inbox/components/welcome-card', () => ({ WelcomeCard: () => null }));
 jest.mock('@/components/navigation/profile-button', () => ({ ProfileButton: () => null }));
 jest.mock('@/features/quick-add', () => ({
   openQuickAdd: (...args: unknown[]) => mockOpenQuickAdd(...args),

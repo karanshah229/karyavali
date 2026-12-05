@@ -3,11 +3,17 @@ import { doc, onSnapshot } from '@react-native-firebase/firestore';
 
 import { paths, type Person } from '@karyavali/shared';
 
+import { resetAttachmentOutbox } from '@/data/attachments';
 import { useOnboardingStore } from '@/features/auth/stores/onboarding';
 import { useContactsStore } from '@/features/contacts/stores/contacts';
 import { useLocalChanges } from '@/features/history';
+import { useInboxUi } from '@/features/inbox/stores/inbox-ui';
+import { unregisterDevice } from '@/features/notifications/data/push';
+import { useNotifyLocal } from '@/features/notifications/stores/notify-local';
+import { useNumberChange } from '@/features/number-change/stores/number-change';
 import { useLocalProfile } from '@/features/profile/stores/local-profile';
 import { useRecentSearches } from '@/features/search/stores/recent-searches';
+import { usePendingShares } from '@/features/tasks/data/share';
 import { auth, clearLocalFirestore, db } from '@/lib/firebase';
 import { useUiStore } from '@/stores/ui';
 
@@ -54,6 +60,8 @@ export const firebaseSessionDeps: SessionDeps = {
  * local profile). Callers check for pending writes and connectivity first (ux-spec P1).
  */
 export async function signOutAndClear(): Promise<void> {
+  // This phone stops getting this account's pushes (needs the session to delete the doc).
+  await unregisterDevice().catch(() => undefined);
   await signOut(auth());
   try {
     await clearLocalFirestore();
@@ -68,4 +76,10 @@ export async function signOutAndClear(): Promise<void> {
   // Local History entries and recent searches belong to this account.
   useLocalChanges.getState().reset();
   useRecentSearches.getState().clear();
+  // M2b: per-account Inbox filter, priming memory, P8 queue, queued shares and uploads.
+  useInboxUi.getState().reset();
+  useNotifyLocal.getState().reset();
+  useNumberChange.getState().reset();
+  usePendingShares.getState().reset();
+  resetAttachmentOutbox();
 }

@@ -1,0 +1,58 @@
+/** P7 Notifications, priming and push channel strings (ux-spec 12.11, 12.16, F6, 16.2). */
+export const NS = {
+  title: 'Notifications',
+  profileRow: 'Notifications',
+  on: 'On',
+  off: 'Off',
+  card: {
+    askTitle: 'Get notified',
+    askBody: 'Hear about assignments, mentions and replies.',
+    askButton: 'Turn on notifications',
+    deniedTitle: 'Notifications are off',
+    deniedBody: 'Turn them on in Settings to hear about assignments and mentions.',
+    deniedButton: 'Open Settings',
+  },
+  pushSection: 'Push notifications',
+  toggles: {
+    assignments: {
+      title: 'Assignments',
+      subtitle: 'When someone assigns you a task or adds you to a project',
+    },
+    mentions: {
+      title: 'Mentions and replies',
+      subtitle: 'When someone @mentions you or replies to your comment',
+    },
+    comments: {
+      title: 'Comments',
+      subtitle: "New comments on tasks you're assigned to, created or commented on",
+    },
+    status: {
+      title: 'Status changes',
+      subtitle: "When tasks you're assigned to, created or commented on move to another status",
+    },
+    reminders: { title: 'Due date reminders', subtitle: '' },
+  },
+  remindersSection: 'Reminders',
+  remindMe: 'Remind me',
+  leads: { at_time: 'At due time', '1h': '1 hour before', '1d': '1 day before' },
+  remindersFootnote:
+    'Tasks without a time are reminded at {time} on the due date (the day before with "1 day before").',
+  moreSettings: 'More settings',
+  footer: 'Everything still shows up in your Inbox.',
+  priming: {
+    assignTitle: 'Get notified when {name} replies?',
+    assignTitleNoName: 'Get notified when they reply?',
+    inboxTitle: 'Get notified when someone assigns you a task?',
+    body: 'Hear about assignments, mentions and replies.',
+    turnOn: 'Turn on notifications',
+    notNow: 'Not now',
+  },
+  /** Android channels = the P7 switches (12.16). */
+  channels: {
+    assignments: 'Assignments',
+    mentions: 'Mentions and replies',
+    comments: 'Comments',
+    status: 'Status changes',
+    reminders: 'Reminders',
+  },
+} as const;

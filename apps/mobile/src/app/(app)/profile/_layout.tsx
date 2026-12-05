@@ -26,6 +26,7 @@ export default function ProfileLayout() {
       <Stack.Screen name="edit" />
       <Stack.Screen name="people" />
       <Stack.Screen name="appearance" />
+      <Stack.Screen name="notifications" />
       <Stack.Screen name="about" />
       <Stack.Screen name="add-person" options={{ presentation: 'modal' }} />
     </Stack>
