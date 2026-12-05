@@ -13,7 +13,7 @@
     "lint": "eslint .",
     "test:unit": "vitest run --config vitest.unit.config.mts",
     "test:rules": "node scripts/firebase.mjs emulators:exec --config ../firebase.test.json --project demo-karyavali --only firestore,database,storage \"vitest run --config vitest.rules.config.mts\"",
-    "test:integration": "npm run build && node scripts/firebase.mjs emulators:exec --config ../firebase.test.json --project demo-karyavali --only auth,firestore,functions,storage \"vitest run --config vitest.integration.config.mts\"",
+    "test:integration": "npm run build && node scripts/firebase.mjs emulators:exec --config ../firebase.test.json --project demo-karyavali --only auth,firestore,functions,storage,database \"vitest run --config vitest.integration.config.mts\"",
     "test": "npm run test:unit && npm run test:rules && npm run test:integration",
     "coverage": "vitest run --config vitest.unit.config.mts --coverage",
     "firebase": "node scripts/firebase.mjs",

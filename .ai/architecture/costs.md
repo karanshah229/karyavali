@@ -157,3 +157,28 @@ Index-entry rule (firebase.google.com/docs/firestore/storage-size): document nam
 - **Second guess:** audit entries per edit (1.2) and description autosave frequency. Read the real number from the audit collection's document count ÷ task writes in the emulator e2e runs.
 
 **What it implies:** keep-forever retention is affordable as storage. Make the start-up listeners cheap (mitigation 1a, then 1b), lock down SMS (risk 2), and add the audit index exemptions before M2 adds comment volume. Exemptions apply only to new writes, so adding them later leaves the old index entries in place.
+
+## 8. M3 additions: presence (Realtime Database) and fan-out (backend-m3, 2026-12-05)
+
+**Answer:** M3 adds about **$0 a month** in every scenario above. Presence traffic stays inside the Realtime Database free tier even at 10,000 MAU, and the new Firestore fan-outs only run when a task actually has Linked tasks, so tasks without them cost nothing extra.
+
+Prices for the Realtime Database are the ones quoted in ux-spec E55 (about $5 per GB-month stored and $1 per GB downloaded; free tier 1 GB stored and 10 GB a month downloaded; 200k simultaneous connections per database). *Unverified today:* they were not re-read from firebase.google.com/pricing for this note.
+
+| Item | What runs | Per unit | Community (300 DAU) |
+|---|---|---|---|
+| Presence | The app connects to RTDB only while T3 of a shared task is open: one ~100 B entry, a listener on that task, ~100 B per arrival or departure, plus ~3.5 KB TLS/connection overhead per connect | ~4 KB per task open | 300 × 15 opens × 4 KB ≈ 18 MB/day ≈ **0.55 GB/month** (free tier 10 GB). 10k MAU ≈ 5.5 GB/month, still free |
+| `taskAccess` lists | Function-written `{pid: true}` per task (~40 B per person) | ~200 B per task | 100k tasks ≈ 20 MB stored (free tier 1 GB). RTDB writes are not billed per operation |
+| `taskAccess` fan-out on member changes | `onProjectWrite` reads the project's live tasks (1 read each) and sends one multi-path RTDB update | N reads per member change | A member change in a 100-task project ≈ 100 reads ≈ $0.000035; rare |
+| Linked task fan-out | Only when the original has `mirrorTotal > 0`: 1 collection-group query (k reads), per Linked task 1 write, then a recount (k reads + 1) | ≈ 2k + 2 reads, k writes per relevant edit | Negligible: a task with 2 Linked tasks costs ~6 reads + 2 writes per title/status/due edit (~$0.000004) |
+| Status rows for adders (A49) | Only when `mirrorCount > 0` and the status moved: k reads | k reads | Negligible |
+| Project rename/archive/member change | Collection-group query on `source.projectId` + 1 read per original that has Linked tasks | reads ≈ Linked tasks of the project | Rare |
+| Move to project | Reads every subcollection doc once to copy and once to delete; writes and deletes each once | ≈ 2n reads, n writes, n deletes (n = comments + History + attachments + time + relations) | A task with 60 docs ≈ $0.0002; rare, online only |
+| Repeat created | 1 subtask query, 1 transaction, 2 History writes, the new task's own triggers | ~6 reads, ~4 writes | Negligible |
+| Time entry | Trigger re-reads the task's entries (n) + 1 History write + 1 task update | n + 1 reads, 2 writes | Negligible |
+| Daily summary | `sendDigest` every 15 min: 1 query (≥ 1 read even when empty) = 2,880 reads/month; per person who opted in: prefs + tasks due/overdue + yesterday's unread rows + 1 row + 1 person update | ~10 reads, 2 writes per person-day | If 30% opt in: ~3k reads/day ≈ **$0.03/month**. Uses the 2nd of the 3 free Scheduler jobs |
+
+Notes:
+
+- The collection-group field overrides on `tasks.source.taskId` / `source.projectId` add index entries only to Linked task docs (other tasks don't have the field), so their storage cost is tiny.
+- Risk: a project with thousands of tasks makes each member change re-write that many RTDB access lists in one Function run (batched 500 paths per update). Still cheap, but it is the largest single burst M3 adds; watch the run time if a project grows past ~10k tasks.
+- Moving a task copies its History, so a moved task's storage is written twice (old copy deleted afterwards); deletes are $0.012 per 100k.

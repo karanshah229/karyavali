@@ -1,0 +1,199 @@
+/**
+ * Daily summary (M3: I7; ux-spec 12A.15, E54, A64, A69).
+ *
+ * Off by default. `prefs/main.digest {enabled, time 'HH:mm'}` (write with
+ * `setDigest`, merged). A Function keeps `people/{pid}.digestNextAt` (the
+ * next run, UTC) from the prefs and time zone; `sendDigest` runs every 15
+ * minutes for people whose time has come, and writes one Inbox row
+ * `daily_summary` (doc `digest_{date}`, groupKey `digest-{date}`, never
+ * merged) plus a quiet push (iOS passive, Android channel `digest`, low
+ * importance). Days with nothing due, nothing overdue and no unread updates
+ * from yesterday are skipped. The switch turns the row off too.
+ *
+ * What it counts (in the person's zone): open tasks due today or overdue that
+ * are theirs (assigned, or unassigned and created by them; task-only tasks
+ * included; Linked tasks never), and yesterday's Inbox rows still unread.
+ */
+import { serverTimeOr, type ServerTimeMarker } from './contracts';
+import {
+  addDays,
+  compareYmd,
+  dueDateOf,
+  parseHm,
+  parseYmd,
+  ymdKey,
+  zonedDayStart,
+  zonedInstant,
+  zonedYmd,
+  type Ymd,
+} from './dates';
+import { ContractError } from './validation';
+
+export interface DigestPrefs {
+  enabled: boolean;
+  /** Local time `HH:mm`. */
+  time: string;
+}
+
+export const DEFAULT_DIGEST: Readonly<DigestPrefs> = { enabled: false, time: '08:00' };
+
+/** Android channel and push kind of the daily summary. */
+export const DIGEST_CHANNEL = 'digest';
+
+/** Stored digest prefs with defaults filled in. */
+export function resolveDigest(stored: unknown): DigestPrefs {
+  const s = (stored && typeof stored === 'object' ? stored : {}) as Partial<DigestPrefs>;
+  return {
+    enabled: s.enabled === true,
+    time: parseHm(s.time) ? (s.time as string) : DEFAULT_DIGEST.time,
+  };
+}
+
+/** P7 "Daily summary" switch and "Time" row (`setDoc(prefsRef, patch, { merge: true })`). */
+export function setDigest<TS = ServerTimeMarker>(
+  changes: { enabled?: boolean; time?: string },
+  now?: TS,
+): { digest: Partial<DigestPrefs>; updatedAt: TS } {
+  const digest: Partial<DigestPrefs> = {};
+  if (changes.enabled !== undefined) digest.enabled = changes.enabled;
+  if (changes.time !== undefined) {
+    if (!parseHm(changes.time)) throw new ContractError('invalid', 'digest.time');
+    digest.time = changes.time;
+  }
+  return { digest, updatedAt: serverTimeOr(now) };
+}
+
+/** The next run (ms) strictly after `nowMs`, or null when the summary is off. */
+export function digestNextAt(digest: DigestPrefs, timeZone: string, nowMs: number): number | null {
+  if (!digest.enabled) return null;
+  const today = zonedYmd(nowMs, timeZone);
+  for (let i = 0; i < 3; i++) {
+    const at = zonedInstant(addDays(today, i), digest.time, timeZone);
+    if (at > nowMs) return at;
+  }
+  return zonedInstant(addDays(today, 1), digest.time, timeZone);
+}
+
+/** Calendar day the summary is for. */
+export function digestDayKey(nowMs: number, timeZone: string): string {
+  return ymdKey(zonedYmd(nowMs, timeZone));
+}
+
+export const digestItemId = (dateKey: string): string => `digest_${dateKey}`;
+export const digestGroupKey = (dateKey: string): string => `digest-${dateKey}`;
+
+/** Instants bounding "yesterday" in the zone: [start, end). */
+export function yesterdayRange(nowMs: number, timeZone: string): { fromMs: number; toMs: number } {
+  const today = zonedYmd(nowMs, timeZone);
+  return {
+    fromMs: zonedDayStart(addDays(today, -1), timeZone),
+    toMs: zonedDayStart(today, timeZone),
+  };
+}
+
+/** Latest due instant that can be "due today" in this zone, for the task query (date-only noon UTC included). */
+export function digestDueCutoffMs(nowMs: number, timeZone: string): number {
+  const today = zonedYmd(nowMs, timeZone);
+  const endOfToday = zonedDayStart(addDays(today, 1), timeZone);
+  return Math.max(endOfToday, Date.UTC(today.year, today.month - 1, today.day, 12)) + 1;
+}
+
+export interface DigestTask {
+  title: string;
+  dueAtMs: number;
+  dueHasTime: boolean;
+  dueDate?: string | null;
+}
+
+export interface DigestContent {
+  dateKey: string;
+  dueToday: number;
+  overdue: number;
+  updates: number;
+  overdueTitles: string[];
+  todayTitles: string[];
+  empty: boolean;
+}
+
+function dayOf(t: DigestTask, timeZone: string): Ymd | null {
+  if (t.dueHasTime) return zonedYmd(t.dueAtMs, timeZone);
+  return parseYmd(dueDateOf({ dueAt: t.dueAtMs, dueHasTime: false, dueDate: t.dueDate ?? null }));
+}
+
+/**
+ * Count and order what the summary holds. Overdue = due before today; due
+ * today = on today's date (date-only by floating day, timed by local day).
+ * Overdue oldest first; today timed first by time, then date-only.
+ */
+export function planDigest(input: {
+  tasks: readonly DigestTask[];
+  unreadYesterday: number;
+  nowMs: number;
+  timeZone: string;
+}): DigestContent {
+  const today = zonedYmd(input.nowMs, input.timeZone);
+  const overdue: DigestTask[] = [];
+  const dueToday: DigestTask[] = [];
+  for (const t of input.tasks) {
+    const d = dayOf(t, input.timeZone);
+    if (!d) continue;
+    const c = compareYmd(d, today);
+    if (c < 0) overdue.push(t);
+    else if (c === 0) dueToday.push(t);
+  }
+  overdue.sort((a, b) => a.dueAtMs - b.dueAtMs);
+  dueToday.sort((a, b) => Number(b.dueHasTime) - Number(a.dueHasTime) || a.dueAtMs - b.dueAtMs);
+  const updates = Math.max(0, Math.floor(input.unreadYesterday));
+  return {
+    dateKey: ymdKey(today),
+    dueToday: dueToday.length,
+    overdue: overdue.length,
+    updates,
+    overdueTitles: overdue.map((t) => t.title).slice(0, 10),
+    todayTitles: dueToday.map((t) => t.title).slice(0, 10),
+    empty: dueToday.length === 0 && overdue.length === 0 && updates === 0,
+  };
+}
+
+function names(titles: readonly string[], total: number, shown = 2): string {
+  const head = titles.slice(0, shown);
+  const rest = total - head.length;
+  if (head.length === 0) return '';
+  if (rest <= 0)
+    return head.length === 2 ? `${head[0] ?? ''} and ${head[1] ?? ''}` : head.join(', ');
+  return `${head.join(', ')} and ${rest} more`;
+}
+
+/** "3 due today, 2 overdue, 5 updates yesterday" (parts at zero left out). */
+export function digestCounts(c: Pick<DigestContent, 'dueToday' | 'overdue' | 'updates'>): string {
+  const parts: string[] = [];
+  if (c.dueToday) parts.push(`${c.dueToday} due today`);
+  if (c.overdue) parts.push(`${c.overdue} overdue`);
+  if (c.updates) parts.push(`${c.updates} update${c.updates === 1 ? '' : 's'} yesterday`);
+  return parts.join(', ');
+}
+
+/** Inbox excerpt, up to 2 lines: "Overdue: Pay rent" / "Today: Buy router, Call electrician and 1 more". */
+export function digestExcerpt(c: DigestContent): string | null {
+  const lines: string[] = [];
+  if (c.overdue) lines.push(`Overdue: ${names(c.overdueTitles, c.overdue)}`);
+  if (c.dueToday) lines.push(`Today: ${names(c.todayTitles, c.dueToday)}`);
+  return lines.length ? lines.join('\n') : null;
+}
+
+/** Push title and body (12A.15). */
+export function digestPushText(c: DigestContent): { title: string; body: string } {
+  const due = c.dueToday + c.overdue;
+  if (due === 0)
+    return {
+      title: `${c.updates} update${c.updates === 1 ? '' : 's'} yesterday`,
+      body: 'Open your Inbox to catch up.',
+    };
+  const title = digestCounts({ dueToday: c.dueToday, overdue: c.overdue, updates: 0 });
+  return { title, body: names([...c.todayTitles, ...c.overdueTitles], due) };
+}
+
+/** Inbox sentence: "Your day: 3 due today, 2 overdue, 5 updates yesterday". */
+export function digestSentence(c: DigestContent): string {
+  return `Your day: ${digestCounts(c)}`;
+}

@@ -195,7 +195,10 @@ export async function syncUnread(db: Firestore, pid: string): Promise<number | n
   });
 }
 
-async function deviceTokens(db: Firestore, pid: string): Promise<Map<string, DocumentReference[]>> {
+export async function deviceTokens(
+  db: Firestore,
+  pid: string,
+): Promise<Map<string, DocumentReference[]>> {
   const snap = await peopleCol(db).doc(pid).collection(COL.devices).get();
   const out = new Map<string, DocumentReference[]>();
   for (const d of snap.docs) {
@@ -342,4 +345,25 @@ async function deliverOne(
     logger.info('removed dead push tokens', { recipientId: e.recipientId, count: dead.length });
   }
   return { recipientId: e.recipientId, inboxId, pushed: results.filter((x) => x.ok).length };
+}
+
+/** Send one message to every device of a person and remove tokens FCM rejects. */
+export async function pushToPerson(
+  db: Firestore,
+  pid: string,
+  build: (tokens: string[]) => MulticastMessage,
+  sender: PushSender = defaultSender(db),
+): Promise<number> {
+  const tokens = await deviceTokens(db, pid);
+  if (tokens.size === 0) return 0;
+  const results = await sender(build([...tokens.keys()]));
+  const dead = results.filter(
+    (x) => !x.ok && x.errorCode && DEAD_TOKEN_CODES.includes(x.errorCode),
+  );
+  if (dead.length) {
+    const batch = db.batch();
+    for (const d of dead) for (const ref of tokens.get(d.token) ?? []) batch.delete(ref);
+    await batch.commit();
+  }
+  return results.filter((x) => x.ok).length;
 }

@@ -8,6 +8,10 @@ import { moveTasksOutOfColumn, removeTagFromTasks, retypeColumnTasks } from '../
 import { writeProjectAuditEvents } from '../audit/service';
 import { cardSourceChanged } from '../collab/plan';
 import { refreshProjectCard } from '../collab/service';
+import { valuesEqual } from '../lib/equality';
+import { refreshMirrorsOfProject } from '../mirrors/service';
+import { writeProjectTaskAccess } from '../presence/service';
+import { MIRROR_PROJECT_FIELDS } from '@karyavali/shared';
 
 /**
  * Project settings writes that affect tasks:
@@ -19,6 +23,9 @@ import { refreshProjectCard } from '../collab/service';
  * - a deleted tag: kept in `deletedTags`, removed from every task.
  * M2: keeps projectCards/{projectId} in step (E13) and writes
  * `default_completion_changed` in the project History (E26).
+ * M3: members changed → presence access lists of every task (E55) and the
+ * access of Linked tasks of its tasks (A46); name, colour, key, archived or
+ * Statuses changed → those Linked tasks refresh (E49).
  */
 export const onProjectWrite = onDocumentWritten('projects/{projectId}', async (event) => {
   const { projectId } = event.params;
@@ -26,6 +33,29 @@ export const onProjectWrite = onDocumentWritten('projects/{projectId}', async (e
   const after = event.data?.after.data() ?? null;
   const firestore = db();
   if (cardSourceChanged(before, after)) await refreshProjectCard(firestore, projectId);
+  const membersChanged =
+    !!after && !valuesEqual(before?.memberIds ?? null, after.memberIds ?? null);
+  if (after && membersChanged) {
+    const n = await writeProjectTaskAccess(
+      firestore,
+      projectId,
+      Array.isArray(after.memberIds) ? (after.memberIds as string[]) : [],
+    );
+    logger.debug('task access lists', { projectId, n });
+  }
+  if (
+    before &&
+    after &&
+    (membersChanged || MIRROR_PROJECT_FIELDS.some((f) => !valuesEqual(before[f], after[f])))
+  ) {
+    const n = await refreshMirrorsOfProject(firestore, projectId, after, event.id).catch(
+      (err: unknown) => {
+        logger.error('linked tasks refresh failed', { projectId, error: String(err) });
+        return 0;
+      },
+    );
+    if (n) logger.debug('linked tasks refreshed', { projectId, n });
+  }
   if (before && after && before.defaultCompletionMode !== after.defaultCompletionMode) {
     const by = typeof after.lastModifiedBy === 'string' ? after.lastModifiedBy : null;
     await writeProjectAuditEvents(

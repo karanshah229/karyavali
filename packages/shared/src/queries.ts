@@ -179,3 +179,22 @@ export const PROJECT_QUERIES = {
     orderBy: [],
   },
 } as const satisfies Record<string, SubcollectionQueryShape>;
+
+/** M3 queries on subcollections (single-field orderings, no composite index). */
+export const M3_SUB_QUERIES = {
+  /** T20 entries: live and deleted (show live ones), newest work date first. */
+  timeLogs: {
+    collection: 'projects/{projectId}/tasks/{taskId}/timeLogs',
+    where: [],
+    orderBy: [
+      ['workDate', 'desc'],
+      ['createdAt', 'desc'],
+    ],
+  },
+  /** P9 Groups (my private groups). */
+  groups: {
+    collection: 'people/{pid}/groups',
+    where: [],
+    orderBy: [['name', 'asc']],
+  },
+} as const satisfies Record<string, SubcollectionQueryShape>;

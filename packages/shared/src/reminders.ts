@@ -5,7 +5,7 @@
  *
  * - Timed due dates: reminded at the due time, 1 hour before or 1 day before
  *   (the person's `reminderLead`).
- * - Date-only due dates (stored at local noon by the app): reminded at 09:00
+ * - Date-only due dates (a floating day, E60: 12:00 UTC or older local noon): reminded at 09:00
  *   in the person's time zone on the due date, or the day before with
  *   "1 day before".
  * - Who: assignees whose part is not done, or the creator when unassigned;
@@ -92,7 +92,7 @@ export function reminderFireAt(
     if (lead === '1d') return due.dueAtMs - DAY;
     return due.dueAtMs;
   }
-  const d = zonedDate(due.dueAtMs, timeZone);
+  const d = floatingDay(due.dueAtMs);
   const nine = zonedTimeToUtc({ ...d, hour: DATE_ONLY_REMINDER_HOUR }, timeZone);
   if (lead !== '1d') return nine;
   // 09:00 on the day before (computed on the calendar, DST-safe).
@@ -106,7 +106,7 @@ export function reminderDeadline(
   timeZone: string,
 ): number {
   if (due.dueHasTime) return due.dueAtMs + REMINDER_GRACE_MS;
-  const d = zonedDate(due.dueAtMs, timeZone);
+  const d = floatingDay(due.dueAtMs);
   const next = zonedDate(Date.UTC(d.year, d.month - 1, d.day) + DAY + DAY / 2, 'UTC');
   return zonedTimeToUtc({ ...next, hour: 0 }, timeZone);
 }
@@ -155,4 +155,14 @@ export function reminderRecipients(task: {
 /** Window of due instants the Function scans each run (date-only noon storage is ±12 h from local days). */
 export function reminderScanWindow(nowMs: number): { fromMs: number; toMs: number } {
   return { fromMs: nowMs - 30 * HOUR, toMs: nowMs + 50 * HOUR };
+}
+
+/**
+ * The floating calendar day of a date-only due instant (its UTC date; ux-spec
+ * E60): the same day in every zone, for new writes (12:00 UTC) and older ones
+ * (local noon).
+ */
+function floatingDay(ms: number): { year: number; month: number; day: number } {
+  const dt = new Date(ms);
+  return { year: dt.getUTCFullYear(), month: dt.getUTCMonth() + 1, day: dt.getUTCDate() };
 }

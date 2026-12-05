@@ -188,12 +188,12 @@ describe('people', () => {
 
   // devices, inbox, prefs and savedFilters have validated rules since M2b (firestore.m2b.rules.test.ts).
   it('user-owned subcollections are owner-only', async () => {
-    for (const sub of ['groups']) {
-      await assertSucceeds(setDoc(doc(as('alice'), `people/alice/${sub}/x`), { a: 1 }));
-      await assertSucceeds(getDoc(doc(as('alice'), `people/alice/${sub}/x`)));
-      await assertFails(getDoc(doc(as('bob'), `people/alice/${sub}/x`)));
-      await assertFails(setDoc(doc(as('bob'), `people/alice/${sub}/y`), { a: 1 }));
-    }
+    const group = { name: 'Family', memberPersonIds: ['bob'] };
+    await assertSucceeds(setDoc(doc(as('alice'), 'people/alice/groups/x'), group));
+    await assertSucceeds(getDoc(doc(as('alice'), 'people/alice/groups/x')));
+    await assertFails(getDoc(doc(as('bob'), 'people/alice/groups/x')));
+    await assertFails(setDoc(doc(as('bob'), 'people/alice/groups/y'), group));
+    await assertFails(setDoc(doc(as('alice'), 'people/alice/groups/z'), { a: 1 }));
     await assertFails(setDoc(doc(as('alice'), 'people/alice/secrets/x'), { a: 1 }));
   });
 

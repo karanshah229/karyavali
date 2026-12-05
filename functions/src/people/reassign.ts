@@ -7,6 +7,7 @@ import {
   COL,
   computeResponsibleIds,
   replaceAssignee,
+  replaceGroupPerson,
   type PhoneKeyIndex,
   type ReassignPersonResult,
   type ReassignScope,
@@ -107,6 +108,7 @@ export async function reassignPerson(
         movedOpen: 0,
         movedDone: 0,
         movedMemberships: 0,
+        movedGroups: 0,
       };
   }
 
@@ -122,6 +124,7 @@ export async function reassignPerson(
     movedOpen: 0,
     movedDone: 0,
     movedMemberships: 0,
+    movedGroups: 0,
   };
   if (input.scope === 'keep_history') return { mode: 'kept', ...base };
 
@@ -188,6 +191,21 @@ export async function reassignPerson(
       return true;
     });
     if (moved) base.movedMemberships++;
+  }
+
+  // M3 (E56): the caller's groups now hold the new person.
+  const groups = await db
+    .collection(COL.people)
+    .doc(callerId)
+    .collection(COL.groups)
+    .where('memberPersonIds', 'array-contains', fromPersonId)
+    .get();
+  for (const g of groups.docs) {
+    const next = replaceGroupPerson(strings(g.get('memberPersonIds')), fromPersonId, to.personId);
+    if (next) {
+      await g.ref.update({ memberPersonIds: next, updatedAt: FieldValue.serverTimestamp() });
+      base.movedGroups = (base.movedGroups ?? 0) + 1;
+    }
   }
   return { mode: 'moved', ...base };
 }

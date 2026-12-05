@@ -15,6 +15,9 @@
  *      reassignPerson (number change), onAttachmentWrite (History, files,
  *      cover). Inbox and push fan-out runs inside onTaskWrite,
  *      onCommentWrite, onMemberWrite, the member callables and sign-up.
+ * M3: moveTask (callable), onTimeLogWrite (History, totals), onPrefsWrite
+ *     (digestNextAt), sendDigest (schedule). Linked tasks, repeats, copies
+ *     and presence access lists run inside onTaskWrite and onProjectWrite.
  */
 import './globalOptions';
 
@@ -26,3 +29,4 @@ export { onRelationWrite } from './handlers/relations';
 export { onProjectWrite } from './handlers/projects';
 export { onInboxWrite, sendDueReminders, reassignPerson } from './handlers/notify';
 export { onAttachmentWrite } from './handlers/attachments';
+export { moveTask, onTimeLogWrite, onPrefsWrite, sendDigest } from './handlers/m3';

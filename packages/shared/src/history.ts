@@ -149,6 +149,87 @@ export interface HistoryMeta {
   person_reassigned: { fromPersonId: PersonId; toPersonId: PersonId };
   /** recordShare (M2b): the people WhatsApp was opened for; [] from older apps. */
   shared_whatsapp: { channel: 'whatsapp'; personIds: PersonId[] };
+  // ---------------------------------------------------------------- M3
+  /**
+   * On the original: `{ side: 'original' }` only; the other project is never
+   * named (A48; members of the original's project can read it). On the
+   * Linked task: where it comes from.
+   */
+  mirror_added:
+    | { side: 'original'; restored?: true }
+    | {
+        side: 'linked';
+        sourceProjectId: ProjectId;
+        sourceTaskId: TaskId;
+        sourceProjectName: string | null;
+        sourceShortId: string | null;
+        restored?: true;
+      };
+  /** On the original. `actorId` is null (actorKind system) when the remover can't see the original. */
+  mirror_removed: { side: 'original' };
+  /** On the Linked task: "The original moved to {statusLabel}, so this moved to {toName}". */
+  mirror_synced: {
+    statusLabel: string;
+    category: StatusCategory;
+    fromColumnId: string | null;
+    toColumnId: string;
+    fromName: string | null;
+    toName: string | null;
+  };
+  /** On the Linked task: "This stopped updating: …" (`personId` = the adder for no_access). */
+  mirror_frozen: { reason: 'deleted' | 'no_access'; personId: PersonId | null };
+  mirror_resumed: null;
+  /** On the Linked task: "The original repeated. This now shows {shortId}". */
+  mirror_followed_repeat: { fromTaskId: TaskId; toTaskId: TaskId; shortId: string | null };
+  /** On the copy: "created this as a copy of {ID} {title}". */
+  copied_from: CopyHistoryMeta;
+  /** On the original: "made a copy: {ID} {title}". */
+  copy_made: CopyHistoryMeta;
+  /** old/new = minutes. */
+  time_logged: { logId: string; personId: PersonId; minutes: number; workDate: string };
+  time_edited: {
+    logId: string;
+    oldMinutes: number;
+    newMinutes: number;
+    oldWorkDate: string;
+    newWorkDate: string;
+  };
+  time_deleted: { logId: string; minutes: number; workDate: string };
+  /** old / new = the schedule (`recurrenceRuleOf`); summary = recurrenceSummary(new). */
+  recurrence_set: { summary: string };
+  recurrence_changed: { summary: string };
+  /** reason `due_cleared`: the due date was removed (12A.14). */
+  recurrence_stopped: { reason?: 'due_cleared' } | null;
+  /** On the completed task: "Next one created: {ID}, due {date}" or "This was the last one" (last). */
+  recurrence_spawned:
+    | {
+        last?: false;
+        nextTaskId: TaskId;
+        dueAtMs: number;
+        dueHasTime: boolean;
+        dueDate: string | null;
+      }
+    | { last: true };
+  /** On the new task: "Created as the next one after {ID}". */
+  created_from_recurrence: { previousTaskId: TaskId; previousShortId: string | null };
+  /** Move to project (12A.7). */
+  moved_project: {
+    fromProjectId: ProjectId;
+    toProjectId: ProjectId;
+    fromProjectName: string | null;
+    toProjectName: string | null;
+    fromShortId: string | null;
+    toShortId: string | null;
+    droppedTagNames: string[];
+  };
+}
+
+/** The other task of a copy, named as it was when the copy was made. */
+export interface CopyHistoryMeta {
+  otherProjectId: ProjectId;
+  otherTaskId: TaskId;
+  otherTitle: string | null;
+  otherShortId: string | null;
 }
 
 /** Max people in one recordShare call (T11 sends to the task's assignees). */
@@ -267,3 +348,59 @@ export const M2_HISTORY_SENTENCES = {
   shared_whatsapp_no_names: '{actor} shared this on WhatsApp',
 } as const;
 export type M2HistorySentenceKey = keyof typeof M2_HISTORY_SENTENCES;
+
+/**
+ * M3 History sentences (ux-spec §16.3 "M3 History sentences"). `{project}` is
+ * the original's project (on a Linked task), `{status}` the original's status,
+ * `{new}` / `{old}` this project's statuses, `{rule}` recurrenceSummary(),
+ * `{duration}` formatDuration(), `{task}` a short ID and title.
+ *
+ * | type                    | on              | key                                   |
+ * |-------------------------|-----------------|---------------------------------------|
+ * | mirror_added            | original        | mirror_added_original                 |
+ * | mirror_removed          | original        | mirror_removed_original / _hidden (actorId null) |
+ * | mirror_added            | Linked task     | mirror_added_linked                   |
+ * | status_moved            | Linked task     | M1 status sentence (placement)        |
+ * | mirror_synced           | Linked task     | mirror_synced                         |
+ * | mirror_frozen           | Linked task     | mirror_frozen_deleted / _no_access    |
+ * | mirror_resumed          | Linked task     | mirror_resumed                        |
+ * | mirror_followed_repeat  | Linked task     | mirror_followed_repeat                |
+ * | moved_project           | moved task      | moved_project / _tags                 |
+ * | copied_from / copy_made | copy / original | copied_from(_hidden) / copy_made(_hidden) |
+ * | link_removed clones     | both            | link_removed_clones / _cloned_by      |
+ * | time_*                  | task            | time_logged(_date) / time_edited / time_deleted |
+ * | recurrence_*            | task            | recurrence_set / _changed / _stopped  |
+ * | recurrence_spawned      | completed task  | recurrence_spawned / _last            |
+ * | created_from_recurrence | new task        | created_from_recurrence               |
+ */
+export const M3_HISTORY_SENTENCES = {
+  mirror_added_original: '{actor} added this to another project',
+  mirror_removed_original: '{actor} removed this from another project',
+  mirror_removed_hidden: 'This was removed from another project',
+  mirror_added_linked: '{actor} added this from {project}',
+  mirror_synced: 'The original moved to {status}, so this moved to {new}',
+  mirror_frozen_deleted: 'This stopped updating: the original was deleted',
+  mirror_frozen_no_access: 'This stopped updating: {name} can no longer see the original',
+  mirror_resumed: 'This is updating again',
+  mirror_followed_repeat: 'The original repeated. This now shows {id}',
+  moved_project: '{actor} moved this from {old project} ({old id}) to {new project}',
+  moved_project_tags:
+    '{actor} moved this from {old project} ({old id}) to {new project} and removed the tags {tags}',
+  copied_from: '{actor} created this as a copy of {task}',
+  copied_from_hidden: "{actor} created this as a copy of a task you can't see",
+  copy_made: '{actor} made a copy: {task}',
+  copy_made_hidden: "{actor} made a copy in a project you can't see",
+  link_removed_clones: '{actor} removed clones {id}',
+  link_removed_cloned_by: '{actor} removed cloned by {id}',
+  time_logged: '{actor} logged {duration}',
+  time_logged_date: '{actor} logged {duration} for {date}',
+  time_edited: '{actor} changed a time entry from {old} to {new}',
+  time_deleted: '{actor} deleted a time entry ({duration})',
+  recurrence_set: '{actor} set this to repeat {rule}',
+  recurrence_changed: '{actor} changed the repeat to {rule}',
+  recurrence_stopped: '{actor} stopped the repeat',
+  recurrence_spawned: 'Next one created: {id}, due {date}',
+  recurrence_spawned_last: 'This was the last one',
+  created_from_recurrence: 'Created as the next one after {id}',
+} as const;
+export type M3HistorySentenceKey = keyof typeof M3_HISTORY_SENTENCES;

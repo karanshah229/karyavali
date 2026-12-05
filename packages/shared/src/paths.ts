@@ -19,6 +19,9 @@ export const COL = {
   prefs: 'prefs',
   savedFilters: 'savedFilters',
   attachments: 'attachments',
+  /** M3: time entries on a task, and private groups of people. */
+  timeLogs: 'timeLogs',
+  groups: 'groups',
 } as const;
 
 export const USER_OWNED_SUBCOLLECTIONS = [
@@ -62,6 +65,10 @@ export const paths = {
     `${COL.people}/${personId}/${COL.savedFilters}/${filterId}`,
   attachment: (projectId: string, taskId: string, attachmentId: string) =>
     `${COL.projects}/${projectId}/${COL.tasks}/${taskId}/${COL.attachments}/${attachmentId}`,
+  timeLog: (projectId: string, taskId: string, logId: string) =>
+    `${COL.projects}/${projectId}/${COL.tasks}/${taskId}/${COL.timeLogs}/${logId}`,
+  group: (personId: string, groupId: string) =>
+    `${COL.people}/${personId}/${COL.groups}/${groupId}`,
 } as const;
 
 /** Deterministic id of a person's Personal project (created once after sign-up). */

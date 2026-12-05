@@ -36,6 +36,8 @@ export interface ReassignPersonResult {
   movedOpen: number;
   movedDone: number;
   movedMemberships: number;
+  /** M3: groups of the caller where the old person was swapped for the new one. */
+  movedGroups?: number;
 }
 
 export type ReassignErrorCode = 'same_person' | 'same_number' | 'not_found';

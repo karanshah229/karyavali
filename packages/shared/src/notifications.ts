@@ -43,6 +43,10 @@ export const INBOX_TYPES = [
   'person_joined',
   'due_reminder',
   'number_changed',
+  // M3
+  'mirror_frozen',
+  'moved_project',
+  'daily_summary',
 ] as const;
 export type InboxType = (typeof INBOX_TYPES)[number];
 
@@ -74,6 +78,10 @@ export const INBOX_PUSH_CATEGORY: Readonly<Record<InboxType, PushCategory | null
   person_joined: 'assignments',
   due_reminder: 'reminders',
   number_changed: null,
+  mirror_frozen: null,
+  moved_project: null,
+  // Pushed on its own quiet channel ('digest'), gated by prefs.digest (not a P7 push switch).
+  daily_summary: null,
 };
 
 /** Unread rows of these types about the same task on the same day merge into one row (12.3). */
@@ -135,6 +143,22 @@ export interface InboxMeta {
   oldPhoneE164?: string | null;
   newPhoneE164?: string | null;
   contactName?: string | null;
+  // M3
+  /** mirror_frozen: why the Linked task stopped updating. */
+  frozenReason?: 'deleted' | 'no_access' | null;
+  /** moved_project: the project the task moved to (projectName is the old one). */
+  toProjectName?: string | null;
+  /** status_moved / completed sent to the adder of a Linked task (A49). */
+  viaLinkedTask?: boolean | null;
+  /** daily_summary counts and titles (digest.ts). */
+  dueToday?: number | null;
+  overdue?: number | null;
+  updates?: number | null;
+  overdueTitles?: string[] | null;
+  todayTitles?: string[] | null;
+  dateKey?: string | null;
+  /** daily_summary: the local time it was made for ("Daily summary · 8:00"). */
+  digestTime?: string | null;
 }
 
 export type ReminderKind = 'due_today' | 'due_at_time' | 'due_tomorrow';
@@ -319,6 +343,12 @@ export const INBOX_SENTENCES = {
   due_tomorrow: '{task} is due tomorrow',
   number_changed: "{name}'s number changed. Review",
   mixed: '{n} updates on {task}',
+  // M3
+  mirror_frozen_deleted: '{task} stopped updating in {project}: the original was deleted',
+  mirror_frozen_no_access:
+    '{task} stopped updating in {project}: you can no longer see the original',
+  moved_project: '{actor} moved {task} to {project}',
+  daily_summary: 'Your day: {counts}',
 } as const;
 export type InboxSentenceKey = keyof typeof INBOX_SENTENCES;
 
@@ -365,7 +395,24 @@ export interface Prefs<TS = unknown> {
   timeZone: string;
   /** Card id -> when it was dismissed (ms since epoch; the "×" on the Inbox row hides it for 30 days). */
   dismissedCards: Record<string, number>;
+  /** M3 daily summary (digest.ts): off by default, 08:00. */
+  digest?: { enabled: boolean; time: string };
+  /** M3 one-time notices seen for good (E58), e.g. the T18 Linked task warning. */
+  seen?: Partial<Record<SeenNotice, boolean>>;
   updatedAt: TS;
+}
+
+/** Permanent "seen" flags (never come back, unlike dismissedCards). */
+export const SEEN_NOTICES = ['linkedTaskWarning'] as const;
+export type SeenNotice = (typeof SEEN_NOTICES)[number];
+
+/** Record that a one-time notice was seen (`setDoc(prefsRef, patch, { merge: true })`). */
+export function markSeen<TS = ServerTimeMarker>(
+  notice: SeenNotice,
+  now?: TS,
+): { seen: Partial<Record<SeenNotice, boolean>>; updatedAt: TS } {
+  if (!SEEN_NOTICES.includes(notice)) throw new ContractError('invalid', 'seen');
+  return { seen: { [notice]: true }, updatedAt: serverTimeOr(now) };
 }
 
 /** Doc id of the prefs doc. */
@@ -385,6 +432,9 @@ export function resolvePrefs(stored: Partial<Prefs> | null | undefined): {
   reminderLead: ReminderLead;
   timeZone: string;
   dismissedCards: Record<string, number>;
+  /** M3; always filled in (optional in the type so older callers still compile). */
+  digest?: { enabled: boolean; time: string };
+  seen?: Partial<Record<SeenNotice, boolean>>;
 } {
   const push = defaultPushPrefs();
   for (const c of PUSH_CATEGORIES) if (stored?.push?.[c] === false) push[c] = false;
@@ -397,6 +447,15 @@ export function resolvePrefs(stored: Partial<Prefs> | null | undefined): {
       stored?.dismissedCards && typeof stored.dismissedCards === 'object'
         ? stored.dismissedCards
         : {},
+    digest: {
+      enabled: stored?.digest?.enabled === true,
+      time:
+        typeof stored?.digest?.time === 'string' &&
+        /^([01]\d|2[0-3]):[0-5]\d$/.test(stored.digest.time)
+          ? stored.digest.time
+          : '08:00',
+    },
+    seen: stored?.seen && typeof stored.seen === 'object' ? { ...stored.seen } : {},
   };
 }
 

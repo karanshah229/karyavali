@@ -12,6 +12,8 @@ import {
   isRelationType,
   isTaskComplete,
   parseMentions,
+  recurrenceRuleOf,
+  recurrenceSummary,
   type AuditActorKind,
   type AuditEventType,
   type Completion,
@@ -212,7 +214,20 @@ export function diffTask(
   ctx: DiffContext = {},
 ): AuditDraft[] {
   if (!before && !after) return [];
+  if ((after ?? before)?.kind === 'mirror') return diffMirror(before, after, ctx);
+  // M3: a tombstone left by moveTask, and the moved task's arrival, are recorded by the
+  // callable itself (one moved_project entry); a copy's creation by the copy step.
+  if (after && isSet(after.movedTo)) return [];
+  if (!before && after && (isSet(after.movedFrom) || isSet(after.copyOf))) return [];
   if (!before && after) {
+    const rec = after.recurrence as Record<string, unknown> | null | undefined;
+    if (rec && typeof rec.previousTaskId === 'string' && rec.previousTaskId)
+      return [
+        draft('created_from_recurrence', null, null, null, {
+          previousTaskId: rec.previousTaskId,
+          previousShortId: typeof rec.previousShortId === 'string' ? rec.previousShortId : null,
+        }),
+      ];
     return [
       draft('task_created', null, null, null, {
         title: after.title ?? null,
@@ -340,8 +355,10 @@ export function diffTask(
 
   // A parent change reverted by the Function (cycle) is not History.
   const parentReverted = noteSet(b, a, 'parent_cycle');
+  out.push(...recurrenceDrafts(b, a));
   for (const field of AUDITED_TASK_FIELDS) {
     if (field === 'parentId' && parentReverted) continue;
+    if (field === 'recurrence') continue; // recurrenceDrafts
     const dateFlag = DATE_FIELDS.find(([f]) => f === field)?.[1];
     const oldValue = get(b, field);
     const newValue = get(a, field);
@@ -355,6 +372,129 @@ export function diffTask(
     if (!valuesEqual(oldValue, newValue))
       out.push(draft('field_changed', field, oldValue, newValue));
   }
+  return out;
+}
+
+/**
+ * Repeat History (M3): set / changed / stopped, comparing only the schedule
+ * (series bookkeeping written by the Function is not History).
+ */
+export function recurrenceDrafts(b: DocData, a: DocData): AuditDraft[] {
+  const was = recurrenceRuleOf(b.recurrence);
+  const now = recurrenceRuleOf(a.recurrence);
+  if (valuesEqual(was, now)) return [];
+  const summary = (r: unknown) => recurrenceSummary(r as Parameters<typeof recurrenceSummary>[0]);
+  if (!was && now)
+    return [draft('recurrence_set', 'recurrence', null, now, { summary: summary(now) })];
+  if (was && !now)
+    return [
+      draft(
+        'recurrence_stopped',
+        'recurrence',
+        was,
+        null,
+        isSet(a.dueAt) ? null : { reason: 'due_cleared' },
+      ),
+    ];
+  return [draft('recurrence_changed', 'recurrence', was, now, { summary: summary(now) })];
+}
+
+/** Server History types on a Linked task (written with the system actor). */
+export const MIRROR_SYSTEM_TYPES: readonly AuditEventType[] = [
+  'mirror_synced',
+  'mirror_frozen',
+  'mirror_resumed',
+  'mirror_followed_repeat',
+];
+
+/**
+ * History of a Linked task (mirror) write (ux-spec 16.3 M3): added (from
+ * where), placement moves (as status moves), moves that follow the original
+ * (mirror_synced), stopped / resumed updating, followed the next repeat,
+ * archive, remove and restore. A refused or duplicate Linked task (server
+ * soft delete) records nothing.
+ */
+export function diffMirror(
+  before: DocData | null,
+  after: DocData | null,
+  ctx: DiffContext = {},
+): AuditDraft[] {
+  if (!after) return before ? [draft('task_deleted', null, null, null, { hard: true })] : [];
+  const snap = (d: DocData | null) => (d?.snapshot ?? {}) as Record<string, unknown>;
+  const source = (d: DocData | null) => (d?.source ?? {}) as Record<string, unknown>;
+  if (!before) {
+    return [
+      draft('mirror_added', null, null, null, {
+        side: 'linked',
+        sourceProjectId: source(after).projectId ?? null,
+        sourceTaskId: source(after).taskId ?? null,
+        sourceProjectName: snap(after).projectName ?? null,
+        sourceShortId: snap(after).shortId ?? null,
+      }),
+    ];
+  }
+  const b = before;
+  const a = after;
+  if (noteSet(b, a, 'mirror_denied') || noteSet(b, a, 'mirror_duplicate')) return [];
+  const out: AuditDraft[] = [];
+  if (!isSet(b.deletedAt) && isSet(a.deletedAt))
+    out.push(draft('task_deleted', 'deletedAt', null, a.deletedAt));
+  if (isSet(b.deletedAt) && !isSet(a.deletedAt))
+    out.push(draft('task_restored', 'deletedAt', b.deletedAt, null));
+  if (b.archived !== true && a.archived === true)
+    out.push(draft('task_archived', 'archived', false, true));
+  if (b.archived === true && a.archived !== true)
+    out.push(draft('task_unarchived', 'archived', true, false));
+  if (!valuesEqual(b.columnId, a.columnId)) {
+    const oldCol = columnInfo(ctx, b.columnId);
+    const newCol = columnInfo(ctx, a.columnId);
+    if (noteSet(b, a, 'mirror_synced'))
+      out.push(
+        draft('mirror_synced', 'columnId', b.columnId, a.columnId, {
+          statusLabel: snap(a).statusLabel ?? '',
+          category: snap(a).statusCategory ?? null,
+          fromColumnId: typeof b.columnId === 'string' ? b.columnId : null,
+          toColumnId: a.columnId,
+          fromName: oldCol.name,
+          toName: newCol.name,
+        }),
+      );
+    else
+      out.push(
+        draft('status_moved', 'columnId', b.columnId, a.columnId, {
+          oldName: oldCol.name,
+          newName: newCol.name,
+          oldCategory: oldCol.category ?? b.statusCategory ?? null,
+          newCategory: newCol.category ?? a.statusCategory ?? null,
+          ...(oldCol.deleted ? { reason: 'status_deleted' } : {}),
+        }),
+      );
+  }
+  if (b.linkState !== 'frozen' && a.linkState === 'frozen') {
+    const reason = a.frozenReason === 'no_access' ? 'no_access' : 'deleted';
+    out.push(
+      draft('mirror_frozen', 'linkState', 'live', 'frozen', {
+        reason,
+        personId: reason === 'no_access' && typeof a.creatorId === 'string' ? a.creatorId : null,
+      }),
+    );
+  }
+  if (b.linkState === 'frozen' && a.linkState !== 'frozen')
+    out.push(draft('mirror_resumed', 'linkState', 'frozen', 'live'));
+  if (!valuesEqual(source(b).taskId, source(a).taskId) && noteSet(b, a, 'mirror_followed_repeat'))
+    out.push(
+      draft(
+        'mirror_followed_repeat',
+        'source',
+        source(b).taskId ?? null,
+        source(a).taskId ?? null,
+        {
+          fromTaskId: source(b).taskId ?? null,
+          toTaskId: source(a).taskId ?? null,
+          shortId: snap(a).shortId ?? null,
+        },
+      ),
+    );
   return out;
 }
 
@@ -395,6 +535,9 @@ export function subtaskDrafts(
     ),
   });
   if (!after) return [];
+  // M3: moved, tombstoned and repeat-created subtasks don't add "subtask" entries.
+  if (isSet(after.movedTo) || isSet(after.movedFrom) || after.serverOrigin === 'recurrence')
+    return [];
   const newParent = parentOf(after);
   if (!before) {
     return newParent && !isSet(after.deletedAt) && newParent !== taskId

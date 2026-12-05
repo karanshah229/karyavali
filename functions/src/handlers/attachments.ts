@@ -9,6 +9,7 @@ import {
   diffAttachment,
 } from '../attachments/service';
 import { db } from '../lib/admin';
+import { copiedByMove } from './tasks';
 
 const isSet = (v: unknown): boolean => v !== undefined && v !== null;
 
@@ -26,6 +27,9 @@ export const onAttachmentWrite = onDocumentWritten(
     const after = event.data?.after.data() ?? null;
     const firestore = db();
     const actor = resolveActor(before, after, 'uploaderId');
+    const taskRef = firestore.doc(`projects/${projectId}/tasks/${taskId}`);
+    // M3: copied by moveTask (its History came along).
+    if (!before && after && (await copiedByMove(taskRef, after.createdAt))) return;
     await writeAuditEvents(
       firestore,
       projectId,

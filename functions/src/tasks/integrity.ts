@@ -2,7 +2,14 @@
  * Pure planning of the server-maintained task and project fields. No
  * Firebase imports; the handlers do the I/O.
  */
-import { computeResponsibleIds, sortColumns, type Column } from '@karyavali/shared';
+import {
+  computeResponsibleIds,
+  dateOnlyInstantMs,
+  floatingDateFor,
+  isYmdKey,
+  sortColumns,
+  type Column,
+} from '@karyavali/shared';
 import { valuesEqual } from '../lib/equality';
 import type { DocData } from '../audit/diff';
 
@@ -59,6 +66,25 @@ export function fallbackColumn(
 
 function stringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+}
+
+const isSet = (v: unknown): boolean => v !== undefined && v !== null;
+
+const DAY_SLACK_MS = 14 * 3_600_000;
+
+/**
+ * The floating `YYYY-MM-DD` a date-only value should carry (E60): the
+ * client's own day when it is consistent with the instant (within ±14 h of
+ * its 12:00 UTC), else the instant's UTC date. Null for timed or empty values.
+ */
+export function floatingDay(at: unknown, hasTime: unknown, given: unknown): string | null {
+  const derived = floatingDateFor(at, hasTime === true);
+  if (derived === null) return null;
+  if (isYmdKey(given)) {
+    const atMs = (at as { toMillis(): number }).toMillis?.() ?? Number(at);
+    if (Math.abs(dateOnlyInstantMs(given) - atMs) <= DAY_SLACK_MS) return given;
+  }
+  return derived;
 }
 
 export interface ParentInfo {
@@ -138,6 +164,19 @@ export function planTaskFixes(
     );
     if (!Array.isArray(after.responsibleIds) || !valuesEqual(after.responsibleIds, want))
       update.responsibleIds = want;
+  }
+
+  if (after.kind !== 'mirror' && !isSet(after.movedTo)) {
+    // M3 (E60): floating day of a date-only due / start date.
+    for (const [at, hasTime, key] of [
+      ['dueAt', 'dueHasTime', 'dueDate'],
+      ['startAt', 'startHasTime', 'startDate'],
+    ] as const) {
+      const want = floatingDay(after[at], after[hasTime], after[key]);
+      if ((after[key] ?? null) !== want) update[key] = want;
+    }
+    // M3 (12A.14): removing the due date stops the repeat.
+    if (isSet(after.recurrence) && !isSet(after.dueAt)) update.recurrence = null;
   }
 
   if (!('deletedAt' in after)) update.deletedAt = null;

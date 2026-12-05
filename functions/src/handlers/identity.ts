@@ -90,7 +90,7 @@ export const onPersonWritten = onDocumentWritten('people/{personId}', async (eve
 });
 
 function onlyCounterChanged(before: object, after: object): boolean {
-  const b = { ...(before as Record<string, unknown>), inboxUnread: null };
-  const a = { ...(after as Record<string, unknown>), inboxUnread: null };
+  const b = { ...(before as Record<string, unknown>), inboxUnread: null, digestNextAt: null };
+  const a = { ...(after as Record<string, unknown>), inboxUnread: null, digestNextAt: null };
   return valuesEqual(a, b);
 }

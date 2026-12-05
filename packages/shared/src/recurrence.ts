@@ -1,0 +1,528 @@
+/**
+ * Repeating tasks (M3: E6; ux-spec 12A.14 T21/T22, E53, A63, A68).
+ *
+ * The app sets a repeat with `setRepeat(actorId, buildRecurrence({...}))`
+ * (rules validate the shape) and stops it with `stopRepeat`. A due date is
+ * needed: choosing a repeat with no due date sets it to today first. Removing
+ * the due date stops the repeat (`editTask` with `dueAt: null` also clears
+ * `recurrence`; onTaskWrite enforces it and History records "stopped the
+ * repeat").
+ *
+ * When a repeating task enters a Done status, onTaskWrite creates the next
+ * task once (`recurrenceNextTaskId`, so retries and re-completion never make
+ * a second one) with `planNextRepeat`'s dates, copying title, notes, priority,
+ * tags, assignees, completion mode, checklist (unchecked), the repeat, and the
+ * task's open subtasks (unchecked; decisions-log 2026-12-05 overrides A63).
+ * Relations, comments, attachments and time are not copied. Assignees are not
+ * notified. Up-to-date Linked tasks follow the new task.
+ *
+ * Date rules: dates are counted in `tz` (the zone saved with the repeat). A
+ * day a month doesn't have uses its last day and the next month returns to
+ * the anchor ("the 31st" → 30 Apr → 31 May; 29 Feb → 28 Feb). A timed task
+ * keeps its wall-clock time across daylight saving. "After n times" counts
+ * this task as the first. Due-date basis skips missed dates to today or later;
+ * completion basis counts from the completion day. A start date moves by the
+ * same number of days.
+ */
+import { stampPatch, serverTimeOr, type Patch, type ServerTimeMarker } from './contracts';
+import {
+  addDays,
+  addMonthsClamped,
+  compareYmd,
+  dateOnlyInstantMs,
+  daysBetween,
+  dueDateOf,
+  nthWeekdayOfMonth,
+  parseHm,
+  parseYmd,
+  startDateOf,
+  weekdayIndex,
+  weekdayOf,
+  weekOfMonth,
+  weekStart,
+  ymdKey,
+  zonedHm,
+  zonedInstant,
+  zonedYmd,
+  type Ymd,
+} from './dates';
+import { isValidTimeZone } from './notifications';
+import type { PersonId, Recurrence, RecurrenceRule, TaskId, Weekday } from './types';
+import { RECURRENCE_FREQS, WEEKDAYS } from './types';
+import { ContractError } from './validation';
+
+export const RECURRENCE_LIMITS = { maxInterval: 99, maxCount: 999 } as const;
+
+/** T21 options. */
+export const REPEAT_PRESETS = [
+  'never',
+  'daily',
+  'weekdays',
+  'weekly',
+  'monthly',
+  'yearly',
+  'custom',
+] as const;
+export type RepeatPreset = (typeof REPEAT_PRESETS)[number];
+
+const WORKWEEK: Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri'];
+
+/** A due date as stored on a task. */
+export interface DueInfo {
+  dueAtMs: number;
+  dueHasTime: boolean;
+  /** Floating day for date-only dues (E60); derived from dueAtMs when missing. */
+  dueDate?: string | null;
+}
+
+/** Calendar day (and wall time for timed dues) of a due date in a zone. */
+export function dueParts(due: DueInfo, tz: string): { date: Ymd; time: string | null } {
+  if (due.dueHasTime) return { date: zonedYmd(due.dueAtMs, tz), time: zonedHm(due.dueAtMs, tz) };
+  const key = dueDateOf({ dueAt: due.dueAtMs, dueHasTime: false, dueDate: due.dueDate ?? null });
+  return { date: parseYmd(key) as Ymd, time: null };
+}
+
+/** The rule behind a T21 option, labelled from the due date. */
+export function presetRule(
+  preset: Exclude<RepeatPreset, 'never' | 'custom'>,
+  due: DueInfo,
+  tz: string,
+  basis: RecurrenceRule['basis'] = 'due',
+): RecurrenceRule {
+  const { date } = dueParts(due, tz);
+  const base = {
+    interval: 1,
+    byWeekday: [] as Weekday[],
+    monthMode: 'day' as const,
+    ends: { type: 'never' as const, on: null, count: null },
+    basis,
+    tz,
+  };
+  switch (preset) {
+    case 'daily':
+      return { ...base, freq: 'daily' };
+    case 'weekdays':
+      return { ...base, freq: 'weekly', byWeekday: [...WORKWEEK] };
+    case 'weekly':
+      return { ...base, freq: 'weekly', byWeekday: [weekdayOf(date)] };
+    case 'monthly':
+      return { ...base, freq: 'monthly' };
+    case 'yearly':
+      return { ...base, freq: 'yearly' };
+  }
+}
+
+/** The T21 option a repeat shows as checked. */
+export function presetOf(
+  rule: RecurrenceRule | null | undefined,
+  due: DueInfo | null,
+): RepeatPreset {
+  if (!rule) return 'never';
+  const plain = rule.interval === 1 && rule.ends.type === 'never';
+  if (!plain) return 'custom';
+  const days = [...rule.byWeekday].sort();
+  if (rule.freq === 'daily') return 'daily';
+  if (rule.freq === 'weekly' && days.join() === [...WORKWEEK].sort().join()) return 'weekdays';
+  if (rule.freq === 'weekly' && days.length === 1 && due) {
+    return days[0] === weekdayOf(dueParts(due, rule.tz).date) ? 'weekly' : 'custom';
+  }
+  if (rule.freq === 'monthly' && rule.monthMode === 'day') return 'monthly';
+  if (rule.freq === 'yearly') return 'yearly';
+  return 'custom';
+}
+
+function validateRule(rule: RecurrenceRule): void {
+  if (!(RECURRENCE_FREQS as readonly string[]).includes(rule.freq))
+    throw new ContractError('invalid', 'recurrence.freq');
+  if (
+    !Number.isInteger(rule.interval) ||
+    rule.interval < 1 ||
+    rule.interval > RECURRENCE_LIMITS.maxInterval
+  )
+    throw new ContractError('invalid', 'recurrence.interval');
+  const days = rule.byWeekday ?? [];
+  if (
+    !days.every((d) => (WEEKDAYS as readonly string[]).includes(d)) ||
+    new Set(days).size !== days.length
+  )
+    throw new ContractError('invalid', 'recurrence.byWeekday');
+  if (rule.freq === 'weekly' && days.length === 0)
+    throw new ContractError('required', 'recurrence.byWeekday');
+  if (rule.monthMode !== 'day' && rule.monthMode !== 'weekday')
+    throw new ContractError('invalid', 'recurrence.monthMode');
+  if (rule.basis !== 'due' && rule.basis !== 'completion')
+    throw new ContractError('invalid', 'recurrence.basis');
+  if (!isValidTimeZone(rule.tz)) throw new ContractError('invalid', 'recurrence.tz');
+  const e = rule.ends;
+  if (e.type === 'on' && !parseYmd(e.on)) throw new ContractError('invalid', 'recurrence.ends');
+  if (
+    e.type === 'after' &&
+    (!Number.isInteger(e.count) ||
+      (e.count ?? 0) < 1 ||
+      (e.count ?? 0) > RECURRENCE_LIMITS.maxCount)
+  )
+    throw new ContractError('invalid', 'recurrence.ends');
+  if (!['never', 'on', 'after'].includes(e.type))
+    throw new ContractError('invalid', 'recurrence.ends');
+}
+
+/**
+ * A repeat to store on a task, with anchors taken from its due date.
+ * `seriesId` is the task's own id for a new repeat.
+ */
+export function buildRecurrence(input: {
+  rule: RecurrenceRule;
+  due: DueInfo;
+  seriesId: TaskId;
+  index?: number;
+  previousTaskId?: TaskId | null;
+  previousShortId?: string | null;
+}): Recurrence {
+  validateRule(input.rule);
+  if (!input.seriesId) throw new ContractError('required', 'recurrence.seriesId');
+  const { date, time } = dueParts(input.due, input.rule.tz);
+  const weekly = input.rule.freq === 'weekly';
+  return {
+    freq: input.rule.freq,
+    interval: input.rule.interval,
+    byWeekday: weekly
+      ? [...input.rule.byWeekday].sort((a, b) => weekdayIndex(a) - weekdayIndex(b))
+      : [],
+    monthMode: input.rule.monthMode,
+    ends: {
+      type: input.rule.ends.type,
+      on: input.rule.ends.type === 'on' ? input.rule.ends.on : null,
+      count: input.rule.ends.type === 'after' ? input.rule.ends.count : null,
+    },
+    basis: input.rule.basis,
+    tz: input.rule.tz,
+    anchor: {
+      day: date.day,
+      month: date.month,
+      week: weekOfMonth(date),
+      weekday: weekdayOf(date),
+      time,
+    },
+    seriesId: input.seriesId,
+    index: input.index ?? 0,
+    nextTaskId: null,
+    lastOne: false,
+    previousTaskId: input.previousTaskId ?? null,
+    previousShortId: input.previousShortId ?? null,
+  };
+}
+
+/** Set or change the repeat (T21/T22 "Done"). */
+export function setRepeat<TS = ServerTimeMarker>(
+  actorId: PersonId,
+  recurrence: Recurrence,
+  now?: TS,
+): Patch<TS> {
+  return stampPatch(actorId, serverTimeOr(now), { recurrence });
+}
+
+/** T21 "Never". */
+export function stopRepeat<TS = ServerTimeMarker>(actorId: PersonId, now?: TS): Patch<TS> {
+  return stampPatch(actorId, serverTimeOr(now), { recurrence: null });
+}
+
+/** Fields that define the schedule (bookkeeping such as nextTaskId is excluded). */
+const RULE_KEYS = ['freq', 'interval', 'byWeekday', 'monthMode', 'ends', 'basis', 'tz', 'anchor'];
+
+/** The schedule part of a stored repeat, for comparing two versions. */
+export function recurrenceRuleOf(r: unknown): Record<string, unknown> | null {
+  if (!r || typeof r !== 'object') return null;
+  const out: Record<string, unknown> = {};
+  for (const k of RULE_KEYS) out[k] = (r as Record<string, unknown>)[k] ?? null;
+  return out;
+}
+
+// ---------------------------------------------------------------- schedule
+
+type Schedule = Pick<Recurrence, 'freq' | 'interval' | 'byWeekday' | 'monthMode' | 'anchor'>;
+
+const MAX_STEPS = 20_000;
+
+/** Schedule dates strictly after `from`, aligned to `from` (the old due day). */
+function* occurrencesAfter(s: Schedule, from: Ymd): Generator<Ymd> {
+  const n = s.interval;
+  switch (s.freq) {
+    case 'daily':
+      for (let k = 1; k < MAX_STEPS; k++) yield addDays(from, k * n);
+      return;
+    case 'weekly': {
+      const days = (s.byWeekday.length ? s.byWeekday : [weekdayOf(from)])
+        .map(weekdayIndex)
+        .sort((a, b) => a - b);
+      const w0 = weekStart(from);
+      for (let w = 0; w < MAX_STEPS; w += n)
+        for (const d of days) {
+          const date = addDays(w0, w * 7 + d);
+          if (compareYmd(date, from) > 0) yield date;
+        }
+      return;
+    }
+    case 'monthly':
+      for (let k = 1; k < MAX_STEPS; k++) {
+        const m = addMonthsClamped(from.year, from.month, k * n, 1);
+        if (s.monthMode === 'weekday') {
+          const d = nthWeekdayOfMonth(
+            m.year,
+            m.month,
+            s.anchor.weekday ?? weekdayOf(from),
+            s.anchor.week ?? weekOfMonth(from),
+          );
+          if (d) yield d;
+        } else yield addMonthsClamped(from.year, from.month, k * n, s.anchor.day ?? from.day);
+      }
+      return;
+    case 'yearly':
+      for (let k = 1; k < MAX_STEPS; k++) {
+        const y = from.year + k * n;
+        yield addMonthsClamped(y, s.anchor.month ?? from.month, 0, s.anchor.day ?? from.day);
+      }
+      return;
+  }
+}
+
+/** The first schedule date counted from the completion day (completion basis). */
+function fromCompletion(s: Schedule, comp: Ymd): Ymd {
+  const n = s.interval;
+  switch (s.freq) {
+    case 'daily':
+      return addDays(comp, n);
+    case 'weekly': {
+      const start = addDays(comp, 7 * (n - 1));
+      const gen = occurrencesAfter({ ...s, interval: 1 }, start);
+      return gen.next().value as Ymd;
+    }
+    case 'monthly': {
+      if (s.monthMode === 'weekday') {
+        for (let k = n; k < n + 24; k++) {
+          const m = addMonthsClamped(comp.year, comp.month, k, 1);
+          const d = nthWeekdayOfMonth(
+            m.year,
+            m.month,
+            s.anchor.weekday ?? weekdayOf(comp),
+            s.anchor.week ?? 1,
+          );
+          if (d) return d;
+        }
+        return addMonthsClamped(comp.year, comp.month, n, comp.day);
+      }
+      return addMonthsClamped(comp.year, comp.month, n, s.anchor.day ?? comp.day);
+    }
+    case 'yearly':
+      return addMonthsClamped(
+        comp.year + n,
+        s.anchor.month ?? comp.month,
+        0,
+        s.anchor.day ?? comp.day,
+      );
+  }
+}
+
+/**
+ * The next due day of a repeating task, or null when the series ends here
+ * ("This was the last one").
+ */
+export function nextOccurrence(
+  rec: Recurrence,
+  input: { due: DueInfo; completedAtMs: number; nowMs: number },
+): Ymd | null {
+  if (rec.ends.type === 'after' && rec.index + 1 >= (rec.ends.count ?? 1)) return null;
+  const tz = rec.tz;
+  let next: Ymd | null = null;
+  if (rec.basis === 'completion') {
+    next = fromCompletion(rec, zonedYmd(input.completedAtMs, tz));
+  } else {
+    const from = dueParts(input.due, tz).date;
+    const today = zonedYmd(input.nowMs, tz);
+    for (const d of occurrencesAfter(rec, from)) {
+      if (compareYmd(d, today) >= 0) {
+        next = d;
+        break;
+      }
+    }
+  }
+  if (!next) return null;
+  if (rec.ends.type === 'on') {
+    const end = parseYmd(rec.ends.on);
+    if (end && compareYmd(next, end) > 0) return null;
+  }
+  return next;
+}
+
+export interface RepeatTaskDates {
+  dueAtMs: number;
+  dueHasTime: boolean;
+  dueDate?: string | null;
+  startAtMs?: number | null;
+  startHasTime?: boolean;
+  startDate?: string | null;
+}
+
+export type NextRepeatPlan =
+  | { last: true }
+  | {
+      last: false;
+      dueAtMs: number;
+      dueHasTime: boolean;
+      dueDate: string | null;
+      startAtMs: number | null;
+      startHasTime: boolean;
+      startDate: string | null;
+    };
+
+/** Dates of the next task (or the end of the series). */
+export function planNextRepeat(
+  rec: Recurrence,
+  task: RepeatTaskDates,
+  completedAtMs: number,
+  nowMs: number,
+): NextRepeatPlan {
+  const due: DueInfo = {
+    dueAtMs: task.dueAtMs,
+    dueHasTime: task.dueHasTime,
+    dueDate: task.dueDate ?? null,
+  };
+  const date = nextOccurrence(rec, { due, completedAtMs, nowMs });
+  if (!date) return { last: true };
+  const tz = rec.tz;
+  const old = dueParts(due, tz);
+  const shift = daysBetween(old.date, date);
+  let dueAtMs: number;
+  let dueDate: string | null = null;
+  if (task.dueHasTime) {
+    const time = parseHm(rec.anchor.time) ? (rec.anchor.time as string) : (old.time ?? '09:00');
+    dueAtMs = zonedInstant(date, time, tz);
+  } else {
+    dueDate = ymdKey(date);
+    dueAtMs = dateOnlyInstantMs(date);
+  }
+  let startAtMs: number | null = null;
+  let startDate: string | null = null;
+  const startHasTime = task.startHasTime === true;
+  if (typeof task.startAtMs === 'number') {
+    if (startHasTime) {
+      const d = addDays(zonedYmd(task.startAtMs, tz), shift);
+      startAtMs = zonedInstant(d, zonedHm(task.startAtMs, tz), tz);
+    } else {
+      const key = startDateOf({
+        startAt: task.startAtMs,
+        startHasTime: false,
+        startDate: task.startDate ?? null,
+      });
+      const d = addDays(parseYmd(key) as Ymd, shift);
+      startDate = ymdKey(d);
+      startAtMs = dateOnlyInstantMs(d);
+    }
+  }
+  return {
+    last: false,
+    dueAtMs,
+    dueHasTime: task.dueHasTime,
+    dueDate,
+    startAtMs,
+    startHasTime: startAtMs !== null && startHasTime,
+    startDate,
+  };
+}
+
+/** Deterministic id of the next task in a series (idempotent creation). */
+export function recurrenceNextTaskId(rec: Pick<Recurrence, 'seriesId' | 'index'>): TaskId {
+  return `${rec.seriesId}_r${rec.index + 1}`;
+}
+
+/** The repeat stored on the next task. */
+export function followingRecurrence(
+  rec: Recurrence,
+  previousTaskId: TaskId,
+  previousShortId: string | null,
+): Recurrence {
+  return {
+    ...rec,
+    ends: { ...rec.ends },
+    anchor: { ...rec.anchor },
+    byWeekday: [...rec.byWeekday],
+    index: rec.index + 1,
+    nextTaskId: null,
+    lastOne: false,
+    previousTaskId,
+    previousShortId,
+  };
+}
+
+// ---------------------------------------------------------------- words
+
+const DAY_NAME: Record<Weekday, string> = {
+  mon: 'Monday',
+  tue: 'Tuesday',
+  wed: 'Wednesday',
+  thu: 'Thursday',
+  fri: 'Friday',
+  sat: 'Saturday',
+  sun: 'Sunday',
+};
+const MONTH_NAME = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+const WEEK_WORD: Record<string, string> = {
+  '1': 'first',
+  '2': 'second',
+  '3': 'third',
+  '4': 'fourth',
+  '-1': 'last',
+};
+
+/** 1st, 2nd, 3rd, 4th, 11th, 21st... */
+export function ordinal(n: number): string {
+  const v = n % 100;
+  if (v >= 11 && v <= 13) return `${n}th`;
+  const suffix = n % 10 === 1 ? 'st' : n % 10 === 2 ? 'nd' : n % 10 === 3 ? 'rd' : 'th';
+  return `${n}${suffix}`;
+}
+
+function list(words: string[]): string {
+  if (words.length <= 1) return words.join('');
+  return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1] ?? ''}`;
+}
+
+/**
+ * English summary of a repeat ("Every week on Friday", "Every 2 weeks on
+ * Monday and Thursday", "Every month on the 5th", "Every month on the first
+ * Friday", "Every year on 5 December", "Every weekday"). T22 shows
+ * "Repeats " + lower-cased first letter; History uses it as {rule}.
+ */
+export function recurrenceSummary(
+  r: Pick<Recurrence, 'freq' | 'interval' | 'byWeekday' | 'monthMode' | 'anchor'>,
+): string {
+  const n = r.interval;
+  const unit = (one: string) => (n === 1 ? `Every ${one}` : `Every ${n} ${one}s`);
+  switch (r.freq) {
+    case 'daily':
+      return unit('day');
+    case 'weekly': {
+      const days = [...r.byWeekday].sort((a, b) => weekdayIndex(a) - weekdayIndex(b));
+      if (n === 1 && days.join() === WORKWEEK.join()) return 'Every weekday';
+      return `${unit('week')} on ${list(days.map((d) => DAY_NAME[d]))}`;
+    }
+    case 'monthly':
+      if (r.monthMode === 'weekday' && r.anchor.weekday)
+        return `${unit('month')} on the ${WEEK_WORD[String(r.anchor.week ?? 1)] ?? 'first'} ${DAY_NAME[r.anchor.weekday]}`;
+      return `${unit('month')} on the ${ordinal(r.anchor.day ?? 1)}`;
+    case 'yearly':
+      return `${unit('year')} on ${r.anchor.day ?? 1} ${MONTH_NAME[(r.anchor.month ?? 1) - 1] ?? ''}`;
+  }
+}

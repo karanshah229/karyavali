@@ -3,13 +3,22 @@
     ".read": false,
     ".write": false,
     "presence": {
-      "$taskId": {
-        ".read": "auth != null",
+      "$key": {
+        ".read": "auth != null && auth.token.pid != null && root.child('taskAccess').child($key).child(auth.token.pid).val() === true",
         "$personId": {
-          ".write": "auth != null && auth.token.pid === $personId",
-          ".validate": "newData.hasChildren(['at']) && newData.child('at').isNumber()",
-          "at": { ".validate": true },
-          "$other": { ".validate": false }
+          "$connectionId": {
+            ".write": "auth != null && auth.token.pid === $personId && (!newData.exists() || root.child('taskAccess').child($key).child(auth.token.pid).val() === true)",
+            ".validate": "$connectionId.length <= 64 && newData.hasChildren(['at']) && newData.child('at').isNumber()",
+            "at": { ".validate": true },
+            "$other": { ".validate": false }
+          }
+        }
+      }
+    },
+    "taskAccess": {
+      "$key": {
+        "$personId": {
+          ".read": "auth != null && auth.token.pid === $personId"
         }
       }
     }

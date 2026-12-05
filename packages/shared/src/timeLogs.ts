@@ -1,0 +1,158 @@
+/**
+ * Time spent (M3: B13, decision #8; ux-spec 12A.13 T20, E52, A62). Log time
+ * only: no estimates, no remaining time, no timer, no roll-up from subtasks.
+ *
+ * Storage: projects/{p}/tasks/{t}/timeLogs/{logId} (`TimeLog`), client
+ * generated id. Who:
+ * - Create: Owners and Members, and anyone assigned to the task (Viewers and
+ *   task-only people included) on a live, unarchived task (not a Linked task).
+ *   `personId` is the caller.
+ * - Edit / delete (soft): the author only.
+ * The onTimeLogWrite Function keeps `timeLoggedMinutes` and `timeByPerson` on
+ * the task and writes History (`time_logged`, `time_edited`, `time_deleted`).
+ * Logging time never notifies anyone.
+ */
+import { stampPatch, serverTimeOr, type Patch, type ServerTimeMarker } from './contracts';
+import { compareYmd, parseYmd } from './dates';
+import type { PersonId, TimeLog } from './types';
+import { ContractError } from './validation';
+
+export const TIME_LOG_LIMITS = {
+  minMinutes: 1,
+  /** "Log up to 24 hours at a time." */
+  maxMinutes: 24 * 60,
+  note: 200,
+} as const;
+
+/** T20 chips, in minutes: 15m · 30m · 1h · 2h. */
+export const TIME_CHIPS = [15, 30, 60, 120] as const;
+
+/** Hours + minutes fields → minutes (minutes field 0–59). */
+export function durationMinutes(hours: number, minutes: number): number {
+  const h = Number.isFinite(hours) ? Math.max(0, Math.floor(hours)) : 0;
+  const m = Number.isFinite(minutes) ? Math.max(0, Math.min(59, Math.floor(minutes))) : 0;
+  return h * 60 + m;
+}
+
+/** Why a duration can't be logged: 'required' (0) or 'too_long' (over 24 h), else null. */
+export function validateDuration(minutes: unknown): 'required' | 'too_long' | 'invalid' | null {
+  if (typeof minutes !== 'number' || !Number.isInteger(minutes)) return 'invalid';
+  if (minutes < TIME_LOG_LIMITS.minMinutes) return 'required';
+  if (minutes > TIME_LOG_LIMITS.maxMinutes) return 'too_long';
+  return null;
+}
+
+/** "45m", "2h", "2h 30m", "26h 15m" (never days). */
+export function formatDuration(totalMinutes: number): string {
+  const total = Math.max(0, Math.round(totalMinutes));
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  if (h === 0) return `${m}m`;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+}
+
+function checkWorkDate(workDate: string, todayKey: string): void {
+  const d = parseYmd(workDate);
+  const today = parseYmd(todayKey);
+  if (!d || !today) throw new ContractError('invalid', 'workDate');
+  if (compareYmd(d, today) > 0) throw new ContractError('not_allowed', 'workDate');
+}
+
+function checkNote(note: string | null | undefined): string | null {
+  if (note == null) return null;
+  const t = note.trim();
+  if (t.length > TIME_LOG_LIMITS.note) throw new ContractError('too_long', 'note');
+  return t.length ? t : null;
+}
+
+/**
+ * A new time entry. `todayKey` is today's date on the phone (`localTodayKey`);
+ * future work dates are refused (T5 disables them).
+ */
+export function buildTimeLog<TS = ServerTimeMarker>(
+  input: {
+    personId: PersonId;
+    minutes: number;
+    workDate: string;
+    todayKey: string;
+    note?: string | null;
+  },
+  now?: TS,
+): TimeLog<TS> {
+  if (!input.personId) throw new ContractError('required', 'personId');
+  const code = validateDuration(input.minutes);
+  if (code) throw new ContractError(code, 'minutes');
+  checkWorkDate(input.workDate, input.todayKey);
+  const t = serverTimeOr(now);
+  return {
+    personId: input.personId,
+    minutes: input.minutes,
+    note: checkNote(input.note),
+    workDate: input.workDate,
+    createdAt: t,
+    updatedAt: t,
+    deletedAt: null,
+    lastModifiedBy: input.personId,
+  };
+}
+
+/** Edit my entry ("Editing entry" → "Save"). */
+export function editTimeLog<TS = ServerTimeMarker>(
+  actorId: PersonId,
+  changes: { minutes?: number; workDate?: string; note?: string | null },
+  todayKey: string,
+  now?: TS,
+): Patch<TS> {
+  const f: Record<string, unknown> = {};
+  if (changes.minutes !== undefined) {
+    const code = validateDuration(changes.minutes);
+    if (code) throw new ContractError(code, 'minutes');
+    f.minutes = changes.minutes;
+  }
+  if (changes.workDate !== undefined) {
+    checkWorkDate(changes.workDate, todayKey);
+    f.workDate = changes.workDate;
+  }
+  if (changes.note !== undefined) f.note = checkNote(changes.note);
+  return stampPatch(actorId, serverTimeOr(now), f);
+}
+
+/** Delete my entry (soft; History keeps a record). */
+export function deleteTimeLog<TS = ServerTimeMarker>(actorId: PersonId, now?: TS): Patch<TS> {
+  const t = serverTimeOr(now);
+  return stampPatch(actorId, t, { deletedAt: t });
+}
+
+/** Total and per-person minutes of live entries (largest first), as the Function computes them. */
+export function timeTotals(
+  logs: readonly Pick<TimeLog<unknown>, 'personId' | 'minutes' | 'deletedAt'>[],
+): {
+  total: number;
+  byPerson: Record<PersonId, number>;
+  ranked: { personId: PersonId; minutes: number }[];
+} {
+  const byPerson: Record<PersonId, number> = {};
+  let total = 0;
+  for (const l of logs) {
+    if (l.deletedAt != null || typeof l.minutes !== 'number' || !l.personId) continue;
+    total += l.minutes;
+    byPerson[l.personId] = (byPerson[l.personId] ?? 0) + l.minutes;
+  }
+  const ranked = Object.entries(byPerson)
+    .map(([personId, minutes]) => ({ personId, minutes }))
+    .sort((a, b) => b.minutes - a.minutes || a.personId.localeCompare(b.personId));
+  return { total, byPerson, ranked };
+}
+
+/** Who may log time on a task (12A.1): editors, or anyone assigned to it; never on Linked tasks. */
+export function canLogTime(input: {
+  role: 'owner' | 'member' | 'viewer' | null;
+  isAssignee: boolean;
+  task: { kind?: string; archived?: boolean; deletedAt?: unknown };
+  projectArchived: boolean;
+}): boolean {
+  if (input.task.kind === 'mirror' || input.task.archived === true || input.task.deletedAt != null)
+    return false;
+  if (input.projectArchived) return false;
+  return input.role === 'owner' || input.role === 'member' || input.isAssignee;
+}

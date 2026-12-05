@@ -94,6 +94,8 @@ export async function notifyTaskWrite(
     after: DocData | null;
     project: DocData | null;
     actorId: string | null;
+    /** M3 (A49): people who added a live Linked task of this task. */
+    linkedAdderIds?: readonly string[];
     sender?: PushSender;
   },
 ): Promise<number> {
@@ -108,6 +110,7 @@ export async function notifyTaskWrite(
     actorId: input.actorId,
     memberIds: strings(project.memberIds),
     commenterIds,
+    linkedAdderIds: input.linkedAdderIds ?? [],
     columnOf: columnLookup(project),
     meta: taskMeta(after, project),
   });

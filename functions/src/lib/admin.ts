@@ -5,7 +5,7 @@ import { getStorage, type Storage } from 'firebase-admin/storage';
 
 let app: App | undefined;
 
-function adminApp(): App {
+export function adminApp(): App {
   app ??= getApps()[0] ?? initializeApp();
   return app;
 }

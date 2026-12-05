@@ -1,10 +1,11 @@
 import { logger } from 'firebase-functions';
-import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp, type DocumentReference } from 'firebase-admin/firestore';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import {
   COL,
   cleanSharePersonIds,
+  MIRROR_SOURCE_FIELDS,
   SHARE_MAX_PEOPLE,
   type HistoryMeta,
   type RecordShareRequest,
@@ -12,6 +13,7 @@ import {
 import {
   diffComment,
   diffTask,
+  MIRROR_SYSTEM_TYPES,
   needsNumber,
   resolveActor,
   subtaskDrafts,
@@ -38,6 +40,10 @@ import {
   syncTaskAccess,
 } from '../collab/service';
 import { requirePid } from './people';
+import { handleMirrorWrite, liveMirrorAdders, refreshMirrorsOf } from '../mirrors/service';
+import { accessChanged, writeTaskAccess } from '../presence/service';
+import { shouldSpawnRepeat, spawnNextRepeat } from '../tasks/recurrence';
+import { linkCopy } from '../tasks/copy';
 
 const TASK_PATH = 'projects/{projectId}/tasks/{taskId}';
 
@@ -73,6 +79,9 @@ export const onTaskWrite = onDocumentWritten(TASK_PATH, async (event) => {
       : Promise.resolve(null),
   ]);
   const projectData = projectSnap.data() ?? null;
+  const memberIds = Array.isArray(projectData?.memberIds)
+    ? (projectData.memberIds as string[])
+    : [];
   const ctx: DiffContext = {
     ...projectInfo(projectData),
     tags: (projectData?.tags ?? {}) as DiffContext['tags'],
@@ -86,6 +95,41 @@ export const onTaskWrite = onDocumentWritten(TASK_PATH, async (event) => {
           : [],
       }
     : null;
+
+  // M3: Linked tasks (mirrors) have their own flow.
+  if ((after ?? before)?.kind === 'mirror') {
+    const actor = resolveActor(before, after);
+    const drafts = diffTask(before, after, { ...ctx, actorId: actor.actorId });
+    const system = drafts.filter((d) => MIRROR_SYSTEM_TYPES.includes(d.type));
+    const user = drafts.filter((d) => !MIRROR_SYSTEM_TYPES.includes(d.type));
+    await writeAuditEvents(firestore, projectId, taskId, event.id, actor, user);
+    await writeAuditEvents(
+      firestore,
+      projectId,
+      taskId,
+      `${event.id}_sys`,
+      { actorId: null, actorKind: 'system' },
+      system,
+    );
+    if (accessChanged(before, after)) await writeTaskAccess(projectId, taskId, after, memberIds);
+    await handleMirrorWrite(firestore, {
+      eventId: event.id,
+      projectId,
+      taskId,
+      before,
+      after,
+      project: projectData,
+    });
+    return;
+  }
+  // M3: a tombstone left by moveTask: drop presence access and task-only access here.
+  if (after && isSet(after.movedTo)) {
+    if (!before || !isSet(before.movedTo)) {
+      await writeTaskAccess(projectId, taskId, null, memberIds);
+      await settleCollaboration(projectId, taskId, before, after);
+    }
+    return;
+  }
 
   const plan = after
     ? planTaskFixes(
@@ -123,8 +167,16 @@ export const onTaskWrite = onDocumentWritten(TASK_PATH, async (event) => {
 
   if (!after || !plan) {
     await settleCollaboration(projectId, taskId, before, after);
+    if (!after) await writeTaskAccess(projectId, taskId, null, memberIds);
     return;
   }
+  const linkedAdders =
+    before &&
+    !valuesEqual(before.columnId, after.columnId) &&
+    typeof after.mirrorCount === 'number' &&
+    after.mirrorCount > 0
+      ? await liveMirrorAdders(firestore, { projectId, taskId }).catch(() => [])
+      : [];
   // M2b: Inbox and push (assigned, unassigned, status moved, completed).
   await notifyTaskWrite(firestore, {
     eventId: event.id,
@@ -134,6 +186,7 @@ export const onTaskWrite = onDocumentWritten(TASK_PATH, async (event) => {
     after,
     project: projectData,
     actorId: actor.actorId,
+    linkedAdderIds: linkedAdders,
   }).catch((err: unknown) => {
     logger.error('task notifications failed', { projectId, taskId, error: String(err) });
   });
@@ -175,7 +228,70 @@ export const onTaskWrite = onDocumentWritten(TASK_PATH, async (event) => {
     const n = await assignTaskNumber(firestore, projectId, taskId);
     if (n !== null) logger.debug('task numbered', { projectId, taskId, number: n });
   }
+
+  // M3 ------------------------------------------------------------------
+  if (accessChanged(before, after)) await writeTaskAccess(projectId, taskId, after, memberIds);
+  // Make a copy: the Clones pair and "created this as a copy" History (after the number).
+  if (!before && isSet(after.copyOf) && !isSet(after.movedFrom))
+    await linkCopy(firestore, {
+      eventId: event.id,
+      copy: { projectId, taskId },
+      copyData: after,
+      actorId: actor.actorId,
+    }).catch((err: unknown) => {
+      logger.error('copy relations failed', { projectId, taskId, error: String(err) });
+    });
+  // A repeating task was completed: create the next one once.
+  if (shouldSpawnRepeat(before, after))
+    await spawnNextRepeat(firestore, {
+      eventId: event.id,
+      projectId,
+      taskId,
+      after,
+      project: projectData,
+      actorId: actor.actorId,
+    });
+  // Its Linked tasks elsewhere: refresh, stop or resume.
+  if (before && mirrorRelevantChange(before, after) && hasLinkedTasks(before, after))
+    await refreshMirrorsOf(firestore, {
+      source: { projectId, taskId },
+      sourceData: (await taskRef.get()).data() ?? null,
+      sourceProject: projectData,
+      actorId: actor.actorId,
+      eventKey: event.id,
+    });
 });
+
+/** Fields whose change refreshes this task's Linked tasks (shared fields and access). */
+function mirrorRelevantChange(before: Record<string, unknown>, after: Record<string, unknown>) {
+  return [...MIRROR_SOURCE_FIELDS, 'assigneeIds', 'responsibleIds'].some(
+    (f) => !valuesEqual(before[f], after[f]),
+  );
+}
+
+function hasLinkedTasks(before: Record<string, unknown>, after: Record<string, unknown>) {
+  const n = (d: Record<string, unknown>) =>
+    typeof d.mirrorTotal === 'number'
+      ? d.mirrorTotal
+      : typeof d.mirrorCount === 'number'
+        ? d.mirrorCount
+        : 0;
+  return n(before) > 0 || n(after) > 0;
+}
+/**
+ * A subcollection doc created by moveTask (copied with its original
+ * createdAt, before the task's movedFrom.at): its History is already copied.
+ */
+export async function copiedByMove(
+  taskRef: DocumentReference,
+  createdAt: unknown,
+): Promise<boolean> {
+  if (!(createdAt instanceof Timestamp)) return false;
+  const task = await taskRef.get();
+  const at = task.get('movedFrom.at') as unknown;
+  return at instanceof Timestamp && createdAt.toMillis() <= at.toMillis();
+}
+
 /** Cover History names the files ("set {file} as the cover"). */
 async function withCoverNames(
   projectId: string,
@@ -227,11 +343,14 @@ export const onCommentWrite = onDocumentWritten(
     const before = event.data?.before.data() ?? null;
     const after = event.data?.after.data() ?? null;
     const firestore = db();
+    // Hard deletes are server-only (moveTask clears the old path): nothing to record.
+    if (!after) return;
     const taskRef = firestore
       .collection(COL.projects)
       .doc(projectId)
       .collection(COL.tasks)
       .doc(taskId);
+    if (!before && (await copiedByMove(taskRef, after.createdAt))) return;
     let parentAuthorId: string | null = null;
     const parentCommentId = (!before && after ? after.parentCommentId : null) as unknown;
     if (typeof parentCommentId === 'string' && parentCommentId) {

@@ -171,8 +171,22 @@ service cloud.firestore {
             && p.get('status', true) is bool
             && p.get('reminders', true) is bool;
         }
+        // M3: daily summary {enabled, time 'HH:mm'} and permanent "seen" flags (E54, E58).
+        function validDigest(d) {
+          return d is map
+            && d.keys().hasOnly(['enabled', 'time'])
+            && d.get('enabled', false) is bool
+            && (!('time' in d) || (d.time is string && d.time.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')));
+        }
+        function validSeen(m) {
+          return m is map && m.keys().hasOnly(['linkedTaskWarning'])
+            && m.get('linkedTaskWarning', false) is bool;
+        }
         function validPrefs() {
-          return data().keys().hasOnly(['push', 'reminderLead', 'timeZone', 'dismissedCards', 'updatedAt'])
+          return data().keys().hasOnly(['push', 'reminderLead', 'timeZone', 'dismissedCards', 'digest',
+              'seen', 'updatedAt'])
+            && (!('digest' in data()) || validDigest(data().digest))
+            && (!('seen' in data()) || validSeen(data().seen))
             && (!('push' in data()) || validPush(data().push))
             && data().get('reminderLead', 'at_time') in ['at_time', '1h', '1d']
             && (!('timeZone' in data()) || isStringOfSize(data().timeZone, 1, 64))
@@ -229,9 +243,15 @@ service cloud.firestore {
         allow read, delete: if isOwner();
         allow create, update: if isOwner() && validSavedFilter();
       }
-      // Other user-owned data: owner only.
-      match /{sub}/{docId} {
-        allow read, write: if isOwner() && sub in ['groups'];
+      // M3 Groups (G4, A66): private to the owner; name 1–40, at most 50 people.
+      match /groups/{groupId} {
+        function validGroup() {
+          return data().keys().hasOnly(['name', 'memberPersonIds', 'createdAt', 'updatedAt'])
+            && isStringOfSize(data().name, 1, 40)
+            && data().memberPersonIds is list && data().memberPersonIds.size() <= 50;
+        }
+        allow read, delete: if isOwner();
+        allow create, update: if isOwner() && validGroup();
       }
     }
 
@@ -391,7 +411,40 @@ service cloud.firestore {
             'tagIds', 'assigneeIds', 'responsibleIds', 'completion', 'creatorId', 'startAt',
             'startHasTime', 'dueAt', 'dueHasTime', 'parentId', 'ancestorIds', 'checklist', 'fields',
             'coverAttachmentId', 'recurrence', 'archived', 'deletedAt', 'createdAt', 'updatedAt',
-            'lastModifiedBy'];
+            'lastModifiedBy',
+            // M3: floating date-only days (E60); create-only: copyOf (Make a copy) and the
+            // Linked task fields source / linkState / snapshot (written by the Function after).
+            'dueDate', 'startDate', 'copyOf', 'source', 'linkState', 'snapshot'];
+        }
+        function createOnlyKeys() {
+          return ['copyOf', 'source', 'linkState', 'snapshot'];
+        }
+        function isYmd(v) {
+          return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+        }
+        // M3 repeat (E53; packages/shared recurrence.ts). Series bookkeeping is server-kept.
+        function validRecurrence(r) {
+          return r is map
+            && r.keys().hasAll(['freq', 'interval', 'byWeekday', 'monthMode', 'ends', 'basis', 'tz',
+                'anchor', 'seriesId', 'index'])
+            && r.keys().hasOnly(['freq', 'interval', 'byWeekday', 'monthMode', 'ends', 'basis', 'tz',
+                'anchor', 'seriesId', 'index', 'nextTaskId', 'lastOne', 'previousTaskId',
+                'previousShortId'])
+            && r.freq in ['daily', 'weekly', 'monthly', 'yearly']
+            && r.interval is int && r.interval >= 1 && r.interval <= 99
+            && r.byWeekday is list && r.byWeekday.size() <= 7
+            && r.byWeekday.hasOnly(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])
+            && (r.freq != 'weekly' || r.byWeekday.size() >= 1)
+            && r.monthMode in ['day', 'weekday']
+            && r.ends is map && r.ends.get('type', '') in ['never', 'on', 'after']
+            && (r.ends.type != 'on' || isYmd(r.ends.get('on', null)))
+            && (r.ends.type != 'after'
+              || (r.ends.get('count', null) is int && r.ends.count >= 1 && r.ends.count <= 999))
+            && r.basis in ['due', 'completion']
+            && isStringOfSize(r.tz, 1, 64)
+            && r.anchor is map
+            && isStringOfSize(r.seriesId, 1, 300)
+            && r.index is int && r.index >= 0;
         }
         // columnId must name one of the project's Statuses and statusCategory
         // must match it: rules cannot search the columns list, so onTaskWrite
@@ -415,7 +468,16 @@ service cloud.firestore {
             && data().get('dueHasTime', false) is bool
             && data().get('startHasTime', false) is bool
             && data().get('checklist', []) is list && data().get('checklist', []).size() <= 200
-            && data().get('ancestorIds', []) is list && data().get('ancestorIds', []).size() <= 50;
+            && data().get('ancestorIds', []) is list && data().get('ancestorIds', []).size() <= 50
+            && (data().get('dueDate', null) == null || isYmd(data().dueDate))
+            && (data().get('startDate', null) == null || isYmd(data().startDate))
+            && (data().get('recurrence', null) == null || validRecurrence(data().recurrence));
+        }
+        function isTombstone() {
+          return resource.data.get('movedTo', null) != null;
+        }
+        function isMirrorDoc() {
+          return resource.data.get('kind', 'task') == 'mirror';
         }
         // A parent must be another task of this project.
         function validParent() {
@@ -438,14 +500,86 @@ service cloud.firestore {
 
         allow read: if canReadTaskDoc(projectId, resource.data) || projectNotCreatedYet(projectId);
 
+        // A copy (M3, E51) names an original the caller can read; the Function adds Clones.
+        function copyOk() {
+          let c = data().get('copyOf', null);
+          return c == null
+            || (c is map && c.keys().hasOnly(['projectId', 'taskId'])
+              && isStringOfSize(c.projectId, 1, 200) && isStringOfSize(c.taskId, 1, 200)
+              && exists(taskPath(c.projectId, c.taskId))
+              && canReadTaskDoc(c.projectId, get(taskPath(c.projectId, c.taskId)).data));
+        }
         allow create: if canEdit(projectId)
           && projectActive()
           && stampedByMe()
           && data().keys().hasOnly(clientTaskKeys())
           && validTask()
-          && validParent()
           && data().creatorId == pid()
-          && data().get('deletedAt', null) == null;
+          && data().get('deletedAt', null) == null
+          && ((data().kind == 'task'
+              && !data().keys().hasAny(['source', 'linkState', 'snapshot'])
+              && validParent()
+              && copyOk())
+            || mirrorCreate());
+
+        // ---------- Linked tasks (M3, E42–E45) ----------
+        // Created by an Owner or Member of this (holder) project, with the deterministic id
+        // mirror_{sourceProjectId}__{sourceTaskId}, for an original the caller can read that
+        // is not itself a Linked task, in another project. Nothing of the original's people,
+        // tags, priority or due date is stored on the doc itself (shown from snapshot).
+        function sourceReadable(src) {
+          let path = taskPath(src.projectId, src.taskId);
+          return exists(path)
+            && get(path).data.get('kind', 'task') == 'task'
+            && get(path).data.get('deletedAt', null) == null
+            && canReadTaskDoc(src.projectId, get(path).data);
+        }
+        function liveCategoryOk(category, snap) {
+          return category == snap.get('statusCategory', '')
+            || (snap.get('statusCategory', '') == 'in_progress' && category == 'open');
+        }
+        function mirrorCreate() {
+          let src = data().get('source', null);
+          return data().kind == 'mirror'
+            && src is map && src.keys().hasOnly(['projectId', 'taskId'])
+            && isStringOfSize(src.projectId, 1, 200) && isStringOfSize(src.taskId, 1, 200)
+            && src.projectId != projectId
+            && taskId == 'mirror_' + src.projectId + '__' + src.taskId
+            && data().get('linkState', '') == 'live'
+            && data().get('snapshot', null) is map
+            && data().assigneeIds.size() == 0
+            && data().get('responsibleIds', []).size() == 0
+            && data().tagIds.size() == 0
+            && data().get('priority', null) == null
+            && data().get('dueAt', null) == null
+            && data().get('parentId', null) == null
+            && data().get('checklist', []).size() == 0
+            && data().get('recurrence', null) == null
+            && data().get('copyOf', null) == null
+            && liveCategoryOk(data().statusCategory, data().snapshot)
+            && sourceReadable(src);
+        }
+        // Holder Owners and Members: placement (only statuses of the original's type while it
+        // is live), archive, remove. Frozen ones may go anywhere.
+        function mirrorUpdate() {
+          return isMirrorDoc()
+            && canEdit(projectId)
+            && projectActive()
+            && stampedByMe()
+            && !wasDeleted()
+            && changedKeys().hasOnly(['columnId', 'statusCategory', 'order', 'archived', 'deletedAt',
+                'lastModifiedBy', 'updatedAt'])
+            && data().columnId is string
+            && data().statusCategory in ['open', 'in_progress', 'done']
+            && data().archived is bool
+            && (!isDeleted() || data().deletedAt == request.time)
+            && (resource.data.get('archived', false) == false
+              || data().archived == false
+              || changedKeys().hasOnly(['deletedAt', 'lastModifiedBy', 'updatedAt']))
+            && (!changedKeys().hasAny(['columnId', 'statusCategory'])
+              || resource.data.get('linkState', 'live') == 'frozen'
+              || liveCategoryOk(data().statusCategory, resource.data.get('snapshot', {})));
+        }
 
         // Assignee rights follow the assignment, not the role (ux-spec 12.1, E15): any
         // assignee (a Viewer, or a non-member with task-only access) may move the status, mark
@@ -455,6 +589,7 @@ service cloud.firestore {
         }
         function assigneeUpdate() {
           return isTaskPerson()
+            && !isMirrorDoc()
             && !wasDeleted()
             && resource.data.get('archived', false) == false
             && projectActive()
@@ -472,7 +607,10 @@ service cloud.firestore {
         // deletedAt to server time. Archived tasks are read-only until
         // unarchived (A10), except that they can still be deleted.
         function editorUpdate() {
-          return canEdit(projectId)
+          return !isMirrorDoc()
+            && !isTombstone()
+            && !changedKeys().hasAny(createOnlyKeys())
+            && canEdit(projectId)
             && projectActive()
             && stampedByMe()
             && !wasDeleted()
@@ -487,7 +625,8 @@ service cloud.firestore {
         }
         // Restore from Deleted tasks: owner only (J10), nothing else changes.
         function ownerRestore() {
-          return hasRole(projectId, ['owner'])
+          return !isTombstone()
+            && hasRole(projectId, ['owner'])
             && stampedByMe()
             && wasDeleted()
             && !isDeleted()
@@ -509,7 +648,8 @@ service cloud.firestore {
             && data().get('responsibleIds', []) == (left.size() > 0 ? left : [resource.data.creatorId]);
         }
 
-        allow update: if editorUpdate() || ownerRestore() || assigneeUpdate() || unassignSelf();
+        allow update: if editorUpdate() || ownerRestore() || assigneeUpdate() || unassignSelf()
+          || mirrorUpdate();
 
         // Hard delete never: History needs the deleter (soft delete only).
         allow delete: if false;
@@ -620,11 +760,14 @@ service cloud.firestore {
             return canEdit(projectId)
               && projectActive()
               && stampedByMe()
-              && task.get('deletedAt', null) == null;
+              && task.get('deletedAt', null) == null
+              && task.get('kind', 'task') == 'task';
           }
+          // Not a Linked task (M3: Relations are absent on them, A47).
           function otherReadable() {
             let other = taskPath(data().otherProjectId, data().otherTaskId);
-            return exists(other) && canReadTaskDoc(data().otherProjectId, get(other).data);
+            return exists(other) && canReadTaskDoc(data().otherProjectId, get(other).data)
+              && get(other).data.get('kind', 'task') == 'task';
           }
 
           allow read: if canReadParentTask();
@@ -674,6 +817,7 @@ service cloud.firestore {
           function mayAttach() {
             let task = get(taskPath(projectId, taskId)).data;
             return task.get('deletedAt', null) == null
+              && task.get('kind', 'task') == 'task'
               && task.get('archived', false) == false
               && projectActive()
               && (canEdit(projectId)
@@ -700,6 +844,47 @@ service cloud.firestore {
             || (resource.data.uploaderId == pid()
               && changedKeys().hasOnly(['width', 'height', 'thumbPath', 'updatedAt', 'lastModifiedBy'])
               && validAttachment()));
+          allow delete: if false;
+        }
+
+        // ---------- time spent (M3, B13; E52, A62) ----------
+        // Owners and Members, and anyone assigned to the task, log on a live, unarchived task
+        // (never a Linked task); personId is the caller. Authors edit and soft-delete their own.
+        // onTimeLogWrite writes History and the task's totals.
+        match /timeLogs/{logId} {
+          function validLog() {
+            return data().keys().hasOnly(['personId', 'minutes', 'note', 'workDate', 'createdAt',
+                'updatedAt', 'deletedAt', 'lastModifiedBy'])
+              && data().personId is string
+              && data().minutes is int && data().minutes >= 1 && data().minutes <= 1440
+              && optionalStringOfSize(data(), 'note', 200)
+              && isYmd(data().workDate);
+          }
+          function mayLog() {
+            let task = get(taskPath(projectId, taskId)).data;
+            return task.get('kind', 'task') == 'task'
+              && task.get('deletedAt', null) == null
+              && task.get('archived', false) == false
+              && task.get('movedTo', null) == null
+              && projectActive()
+              && (canEdit(projectId) || (hasPid() && pid() in task.get('assigneeIds', [])));
+          }
+          allow read: if canReadParentTask();
+          allow create: if mayLog()
+            && stampedByMe()
+            && validLog()
+            && data().personId == pid()
+            && data().createdAt == request.time
+            && data().get('deletedAt', null) == null;
+          allow update: if hasPid()
+            && resource.data.personId == pid()
+            && resource.data.get('deletedAt', null) == null
+            && mayLog()
+            && stampedByMe()
+            && validLog()
+            && changedKeys().hasOnly(['minutes', 'note', 'workDate', 'deletedAt', 'updatedAt',
+                'lastModifiedBy'])
+            && (data().get('deletedAt', null) == null || data().deletedAt == request.time);
           allow delete: if false;
         }
 

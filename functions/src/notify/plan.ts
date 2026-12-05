@@ -69,6 +69,11 @@ export interface TaskNotifyContext {
   actorId: string | null;
   memberIds: readonly string[];
   commenterIds: readonly string[];
+  /**
+   * M3 (A49): adders of live Linked tasks of this task. They get its status
+   * moves and completion when they can still see it and aren't the actor.
+   */
+  linkedAdderIds?: readonly string[];
   /** Status name and type by column id (deleted Statuses included). */
   columnOf: (columnId: unknown) => {
     name: string | null;
@@ -100,6 +105,9 @@ export function planTaskNotifications(
     return [];
   if (before && isSet(before.deletedAt)) return []; // restore
   if (noteSet(before, after, 'number_changed')) return [];
+  // M3: a task arriving through Move to project, or made by a repeat, notifies no one
+  // (12A.7; "the next one is created" is silent, including its assignees).
+  if (!before && (isSet(after.movedFrom) || after.serverOrigin === 'recurrence')) return [];
   const actor = ctx.actorId;
   const base = { actorId: actor, projectId: ctx.projectId, taskId: ctx.taskId };
   const out: NotifyEvent[] = [];
@@ -128,9 +136,13 @@ export function planTaskNotifications(
       const fromDone = (from.category ?? before?.statusCategory) === 'done';
       const type: InboxType = toDone && !fromDone ? 'completed' : 'status_moved';
       const meta = { ...ctx.meta, statusName: to.name };
-      for (const id of decisionSevenSet(after, ctx.commenterIds))
+      const set = decisionSevenSet(after, ctx.commenterIds);
+      for (const id of set)
         if (id !== actor && canSeeTask(id, after, ctx.memberIds))
           out.push({ ...base, type, recipientId: id, meta });
+      for (const id of ctx.linkedAdderIds ?? [])
+        if (id !== actor && !set.includes(id) && canSeeTask(id, after, ctx.memberIds))
+          out.push({ ...base, type, recipientId: id, meta: { ...meta, viaLinkedTask: true } });
     }
   }
   return strongestPerRecipient(out);

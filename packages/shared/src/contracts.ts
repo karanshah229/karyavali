@@ -18,6 +18,7 @@
 import { computeResponsibleIds, defaultColumns } from './task';
 import { defaultCompletionMode, isTaskComplete } from './completion';
 import { keyBetween } from './ordering';
+import { isYmdKey } from './dates';
 import type {
   ChecklistItem,
   Column,
@@ -377,12 +378,26 @@ export interface NewTaskInput<TS> {
   assigneeIds?: readonly PersonId[];
   dueAt?: TS | null;
   dueHasTime?: boolean;
+  /** Floating day of a date-only due date (E60; `dueAt` = dateOnlyInstantMs(dueDate)). */
+  dueDate?: string | null;
   startAt?: TS | null;
   startHasTime?: boolean;
+  startDate?: string | null;
   checklist?: readonly ChecklistItem[];
   completionMode?: CompletionMode;
   /** For a subtask: the parent's id and ancestorIds. */
   parent?: { id: TaskId; ancestorIds?: readonly TaskId[] | null } | null;
+}
+
+/** dueDate/startDate to store: the given floating day for a date-only value, else null. */
+function floatingInput(
+  at: unknown,
+  hasTime: boolean | undefined,
+  day: string | null | undefined,
+): string | null {
+  if (at == null || hasTime === true || day == null) return null;
+  if (!isYmdKey(day)) throw new ContractError('invalid', 'dueDate');
+  return day;
 }
 
 function columnOrThrow(project: ProjectForTask, columnId: string): Column {
@@ -440,8 +455,10 @@ export function buildNewTask<TS = ServerTimeMarker>(input: NewTaskInput<TS>, now
     creatorId: input.creatorId,
     startAt: input.startAt ?? null,
     startHasTime: input.startAt != null && input.startHasTime === true,
+    startDate: floatingInput(input.startAt, input.startHasTime, input.startDate),
     dueAt: input.dueAt ?? null,
     dueHasTime: input.dueAt != null && input.dueHasTime === true,
+    dueDate: floatingInput(input.dueAt, input.dueHasTime, input.dueDate),
     parentId: parent ? parent.id : null,
     ancestorIds: parent ? [...(parent.ancestorIds ?? []), parent.id] : [],
     checklist,
@@ -460,9 +477,17 @@ export interface TaskEdits<TS> {
   tagIds?: readonly string[];
   dueAt?: TS | null;
   dueHasTime?: boolean;
+  /** Floating day of a date-only due date (E60). */
+  dueDate?: string | null;
   startAt?: TS | null;
   startHasTime?: boolean;
+  startDate?: string | null;
   completionMode?: CompletionMode;
+  /**
+   * M3: the task repeats. Removing its due date (`dueAt: null`) then also
+   * stops the repeat (`recurrence: null`; 12A.14).
+   */
+  repeating?: boolean;
 }
 
 /** Field edits from task detail / pickers (T3, T5–T7, T9). Only the given fields are written. */
@@ -486,10 +511,13 @@ export function editTask<TS = ServerTimeMarker>(
   if (edits.dueAt !== undefined) {
     f.dueAt = edits.dueAt;
     f.dueHasTime = edits.dueAt !== null && edits.dueHasTime === true;
+    f.dueDate = floatingInput(edits.dueAt, edits.dueHasTime, edits.dueDate);
+    if (edits.dueAt === null && edits.repeating) f.recurrence = null;
   } else if (edits.dueHasTime !== undefined) f.dueHasTime = edits.dueHasTime;
   if (edits.startAt !== undefined) {
     f.startAt = edits.startAt;
     f.startHasTime = edits.startAt !== null && edits.startHasTime === true;
+    f.startDate = floatingInput(edits.startAt, edits.startHasTime, edits.startDate);
   } else if (edits.startHasTime !== undefined) f.startHasTime = edits.startHasTime;
   if (edits.completionMode !== undefined) f['completion.mode'] = edits.completionMode;
   return stamp(actorId, nowOr(now), f);

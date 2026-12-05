@@ -169,19 +169,91 @@ export interface TaskSource {
   taskId: TaskId;
 }
 
-/** Copy of the source task kept on a Linked task (mirror), written by a Function. */
+/** Why a Linked task stopped updating (ux-spec E43). */
+export const FROZEN_REASONS = ['deleted', 'no_access'] as const;
+export type FrozenReason = (typeof FROZEN_REASONS)[number];
+
+/**
+ * What a Linked task (mirror) shows of its original (ux-spec E42, A43): the
+ * original's title, status name and type, due date, short ID, and its
+ * project's name and colour. Never assignees, notes, tags or priority.
+ * Written by a Function; the client writes a provisional copy on create.
+ */
 export interface MirrorSnapshot<TS = TimestampLike> {
   title: string;
   statusLabel: string;
   statusCategory: StatusCategory;
-  assigneeIds: PersonId[];
   dueAt: TS | null;
+  dueHasTime: boolean;
+  /** Floating `YYYY-MM-DD` when the due date has no time (E60). */
+  dueDate: string | null;
+  /** e.g. "WORK-4"; null while the original's number is pending. */
+  shortId: string | null;
+  projectName: string;
+  projectColor: string | null;
+  /** The original or its project is archived (A50). */
+  archived: boolean;
   updatedAt: TS;
 }
 
-export interface Recurrence<TS = TimestampLike> {
-  rule: string;
-  nextAt: TS | null;
+/** Weekdays as stored in a repeat (and used in testIDs). Monday first. */
+export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
+export const RECURRENCE_FREQS = ['daily', 'weekly', 'monthly', 'yearly'] as const;
+export type RecurrenceFreq = (typeof RECURRENCE_FREQS)[number];
+
+/** The rule part of a repeat (T21/T22), as chosen by the person. */
+export interface RecurrenceRule {
+  freq: RecurrenceFreq;
+  /** Every n days/weeks/months/years, 1–99. */
+  interval: number;
+  /** Weekly: the days (at least one). Other frequencies: []. */
+  byWeekday: Weekday[];
+  /** Monthly: "On day 5" (`day`) or "On the first Friday" (`weekday`). */
+  monthMode: 'day' | 'weekday';
+  ends: {
+    type: 'never' | 'on' | 'after';
+    /** `YYYY-MM-DD` (inclusive) for `on`. */
+    on: string | null;
+    /** For `after`: total number of tasks, this one counting as the first. */
+    count: number | null;
+  };
+  /** Count from the due date (fixed schedule) or from the completion date. */
+  basis: 'due' | 'completion';
+  /** IANA zone the dates are counted in (the phone that set the repeat, A68). */
+  tz: string;
+}
+
+/**
+ * A task's repeat (E6, ux-spec E53). The rule plus anchors taken from the due
+ * date when the repeat was set (so "the 31st" returns after a short month and
+ * "9:00" survives daylight saving), and series bookkeeping written by the
+ * Function (`nextTaskId`, `lastOne`).
+ */
+export interface Recurrence extends RecurrenceRule {
+  anchor: {
+    /** Day of month 1–31 (monthly day mode, yearly). */
+    day: number | null;
+    /** Month 1–12 (yearly). */
+    month: number | null;
+    /** Monthly weekday mode: 1–4, or -1 for "last". */
+    week: number | null;
+    /** Monthly weekday mode: the weekday. */
+    weekday: Weekday | null;
+    /** Wall-clock `HH:mm` of a timed due date, else null. */
+    time: string | null;
+  };
+  /** Same for every task of the series (the first task's id). */
+  seriesId: string;
+  /** 0 for the first task of the series. */
+  index: number;
+  /** Server: the next task once it was created (completing again creates nothing). */
+  nextTaskId: string | null;
+  /** Server: the series ended at this task ("This was the last one"). */
+  lastOne: boolean;
+  /** The task this one was created after (null for the first). */
+  previousTaskId: string | null;
+  previousShortId: string | null;
 }
 
 /** projects/{projectId}/tasks/{taskId} */
@@ -223,9 +295,21 @@ export interface Task<TS = TimestampLike> {
   /** Server-written (M2): live direct subtasks, and how many are in a Done status (ux-spec E14). */
   subtaskCount?: number;
   subtaskDoneCount?: number;
+  /** Server-written (M3): total minutes of live time entries. */
   timeLoggedMinutes?: number;
+  /** Server-written (M3): minutes per person, for T20's per-person lines. */
+  timeByPerson?: Record<PersonId, number>;
   coverAttachmentId?: string | null;
-  recurrence?: Recurrence<TS> | null;
+  /** M3 repeat (E53); null = does not repeat. */
+  recurrence?: Recurrence | null;
+  /**
+   * Floating calendar day `YYYY-MM-DD` of a date-only due date (E60). Kept by
+   * onTaskWrite from `dueAt` (its UTC date) when `dueHasTime` is false; null
+   * for timed or no due date. Compare date-only dues by this, never by instant.
+   */
+  dueDate?: string | null;
+  /** Same for the start date. */
+  startDate?: string | null;
   archived: boolean;
   /** Soft delete. Always present (null when live) so `deletedAt == null` queries match. */
   deletedAt?: TS | null;
@@ -241,7 +325,17 @@ export interface Task<TS = TimestampLike> {
    * task to Done because its completion became complete (M2).
    */
   serverNote?: {
-    code: 'parent_cycle' | 'completed_by_all' | 'member_removed' | 'number_changed';
+    code:
+      | 'parent_cycle'
+      | 'completed_by_all'
+      | 'member_removed'
+      | 'number_changed'
+      // M3 Linked tasks: moved to follow the original; refused or duplicate on sync;
+      // now shows the original's next repeat.
+      | 'mirror_synced'
+      | 'mirror_denied'
+      | 'mirror_duplicate'
+      | 'mirror_followed_repeat';
     at: TS;
     /** number_changed: the person replaced and their replacement. */
     fromPersonId?: PersonId;
@@ -257,10 +351,26 @@ export interface Task<TS = TimestampLike> {
   createdAt: TS;
   updatedAt: TS;
   lastModifiedBy: PersonId;
-  // Linked task (mirror) fields, M3.
+  // Linked task (mirror) fields, M3 (see mirrors.ts).
   source?: TaskSource;
   linkState?: LinkState;
+  /** Why it stopped updating; null while live (E43). */
+  frozenReason?: FrozenReason | null;
+  frozenAt?: TS | null;
   snapshot?: MirrorSnapshot<TS>;
+  /** Server-written on an original: its live Linked tasks ("Also shown in {n} other projects"). */
+  mirrorCount?: number;
+  // Move to project (M3, see move.ts).
+  /** Tombstone left on the old path: where the task went. Tombstones are never edited. */
+  movedTo?: TaskSource | null;
+  movedAt?: TS | null;
+  /** Server: set on the moved task (and its subtasks) in the new project. */
+  movedFrom?: (TaskSource & { at: TS }) | null;
+  /** Old short IDs ("WORK-4"), so Search "Go to WORK-4" still finds it (E59). */
+  previousShortIds?: string[];
+  // Make a copy (M3, see copy.ts).
+  /** The original this task was copied from (create only); the Function adds the Clones pair. */
+  copyOf?: TaskSource | null;
 }
 
 /**
@@ -377,6 +487,28 @@ export const AUDIT_EVENT_TYPES = [
   'person_joined',
   // M2b: "{actor} moved this from {name}'s old number to the new one" (reassignPerson).
   'person_reassigned',
+  // M3 Linked tasks. On the original: mirror_added / mirror_removed (never naming the other
+  // project, A48). On the Linked task: mirror_added, mirror_synced (followed the original's
+  // status type), mirror_frozen, mirror_resumed, mirror_followed_repeat.
+  'mirror_added',
+  'mirror_removed',
+  'mirror_synced',
+  'mirror_frozen',
+  'mirror_resumed',
+  'mirror_followed_repeat',
+  // M3 Make a copy (replaces the two link_added entries of the Clones pair).
+  'copied_from',
+  'copy_made',
+  // M3 Time spent.
+  'time_logged',
+  'time_edited',
+  'time_deleted',
+  // M3 Repeats.
+  'recurrence_set',
+  'recurrence_changed',
+  'recurrence_stopped',
+  'recurrence_spawned',
+  'created_from_recurrence',
 ] as const;
 export type AuditEventType = (typeof AUDIT_EVENT_TYPES)[number];
 
@@ -483,7 +615,33 @@ export interface ManualContact {
   numberLabel?: string | null;
 }
 
-/** RTDB /presence/{taskId}/{personId} */
+/** RTDB /presence/{presenceKey}/{personId}/{connectionId} (see presence.ts). */
 export interface Presence {
   at: number;
+}
+
+/**
+ * projects/{p}/tasks/{t}/timeLogs/{logId} (M3, B13; see timeLogs.ts). Soft
+ * delete only; the author edits and deletes their own entries.
+ */
+export interface TimeLog<TS = TimestampLike> {
+  personId: PersonId;
+  /** 1–1440 (at most 24 hours per entry, A62). */
+  minutes: number;
+  note: string | null;
+  /** The day the work was done, `YYYY-MM-DD` on the author's phone (today or earlier). */
+  workDate: string;
+  createdAt: TS;
+  updatedAt: TS;
+  deletedAt: TS | null;
+  lastModifiedBy: PersonId;
+}
+
+/** people/{pid}/groups/{groupId} (M3, G4; see groups.ts). Private to its owner. */
+export interface Group<TS = TimestampLike> {
+  name: string;
+  /** At most 50 people (A66). */
+  memberPersonIds: PersonId[];
+  createdAt: TS;
+  updatedAt: TS;
 }

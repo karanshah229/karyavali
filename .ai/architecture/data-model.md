@@ -149,11 +149,11 @@ Server time only (decided): offline edits appear at sync time.
 | `prefs/main` | notification toggles, digest time | M2 |
 | `savedFilters/{id}` | name, query object | M2 |
 | `pins/{id}` | pinned project or task | M1 |
-| `groups/{id}` | name, memberPersonIds (G4) | M3 |
+| `groups/{id}` | name, memberPersonIds (G4; see M3 additions) | M3 |
 
 ### Realtime Database (presence only)  (M3)
 
-`/presence/{taskId}/{personId}: {at}` with `onDisconnect().remove()`.
+`/presence/{taskId}/{personId}: {at}` with `onDisconnect().remove()`. Superseded in M3: `/presence/{projectId}__{taskId}/{personId}/{connectionId}` plus a Function-kept `/taskAccess` list (see "M3 additions").
 
 ## Contacts and matching  (M0)
 
@@ -377,6 +377,77 @@ M2b (reach) backend as built. Contracts live in `packages/shared/src/{notificati
 | `inbox`: `groupKey`, `mergeable`, `readAt` | row merging |
 
 The old `remindedAt + dueAt` index is unused now; it is left in place so index deploys never prompt for deletion.
+
+## M3 additions (backend-m3, 2026-12-05)
+
+M3 (Connect and see) backend as built. Contracts live in `packages/shared/src/{mirrors,move,copy,timeLogs,recurrence,digest,groups,presence,dates}.ts`, History shapes in `history.ts` (`M3_HISTORY_SENTENCES`), Inbox types in `notifications.ts`. Functions in `functions/src/{mirrors,tasks/move.ts,tasks/copy.ts,tasks/recurrence.ts,time,presence,notify/digest.ts}` and `handlers/m3.ts`.
+
+### Linked tasks (mirrors; E42–E49, A43–A53)
+
+- Doc `projects/{holder}/tasks/mirror_{srcProjectId}__{srcTaskId}` (`mirrorDocId`), `kind: 'mirror'`, `source {projectId, taskId}`, `linkState live|frozen`, `frozenReason deleted|no_access|null`, `frozenAt`, `snapshot {title, statusLabel, statusCategory, dueAt, dueHasTime, dueDate, shortId, projectName, projectColor, archived, updatedAt}` (**no assignees**). The doc itself keeps `assigneeIds: []`, `responsibleIds: []`, `tagIds: []`, `priority: null`, `dueAt: null`; `title` mirrors the snapshot (on-device search). `creatorId` = the adder = the access anchor.
+- Create (`buildMirror`, offline): rules require Owner/Member of the holder, the deterministic id, an original the caller can read that is a `task` (not a Linked task) and not deleted, in another project, and `statusCategory == snapshot.statusCategory` (or Not started when the original is In progress, A44 fallback). On sync `onTaskWrite` re-checks: refused → soft delete with `serverNote.code: mirror_denied`; a second live Linked task of the same original in that project (after a repeat re-pointed one) → `mirror_duplicate`. Otherwise it writes the real snapshot and placement.
+- Holder writes: `placeMirror` (column + order, only statuses of the original's type while live; any when frozen), `setMirrorArchived`, `removeMirror` (soft delete; Owner restores, which re-checks access). Everything else is server-written. The Function also reverts a live Linked task placed in a disallowed status (`mirror_synced`).
+- Fan-out: on an original's write that changes `title, columnId, statusCategory, dueAt, dueHasTime, dueDate, number, archived, deletedAt, assigneeIds, responsibleIds`, every Linked task is refreshed (collection-group query on `source.taskId`). Category change → first status of the new type in the holder project (`serverNote mirror_synced`, History `mirror_synced`, actorKind system). Project changes (`name, color, key, archived, columns, memberIds`) refresh the Linked tasks of all its tasks (`source.projectId`).
+- Stop / resume (A46): live while the adder is a member of the original's project or in its `assigneeIds`/`responsibleIds`; frozen when the original is deleted (`deleted`) or the adder lost access (`no_access`), last values kept; resumes automatically. Where the adder sits in the holder project does not matter (decisions-log M3 validation 6). Freezing sends the adder an Inbox row `mirror_frozen` (Inbox only; never when the adder caused it).
+- Original fields (server): `mirrorCount` = live, not deleted Linked tasks ("Also shown in {n} other projects"); `mirrorTotal` = also stopped ones (tells the trigger to look when access may come back).
+- History: on the original only `mirror_added` / `mirror_removed` with `meta {side: 'original'}` and the actor (null + actorKind system when the remover can't see the original) — never the holder project id or name (A48). On the Linked task: `mirror_added` (`side: 'linked'`, source ids, project name, short ID), `status_moved` (placement), `mirror_synced`, `mirror_frozen {reason, personId}`, `mirror_resumed`, `mirror_followed_repeat`, task_deleted/restored/archived.
+- Notifications (A49): status moves and completion of an original also go to the adder of each live Linked task (not the actor, can still see it, not already in the #7 set; `meta.viaLinkedTask: true`). Comments on a Linked task use the existing comment flow (holder members only). Nothing reaches the original's people from a Linked task.
+- Repeats (A51): when the original repeats, live Linked tasks re-point to the next task (`mirror_followed_repeat`) and then follow its status type. Moves (A51): `moveTask` re-points them; one that would sit in the original's new project is removed (`mirror_denied`).
+
+### Move to project (`moveTask`, E50, A54, A55)
+
+- Callable `moveTask({projectId, taskId, toProjectId})` → `MoveTaskResult {projectId, taskId, number, shortId, movedCount, droppedTagNames}`. Errors `failed-precondition` with `details.code` in `MOVE_ERROR_CODES` (`not_editor, target_not_editor, same_project, deleted, archived, linked_task, project_archived, target_archived, moved`), `not-found`.
+- Same task id under the target; status by category (`mapColumnByCategory`), tags by name ignoring case (`mapTagsByName`), new numbers from the target counter, `previousShortIds` += old ID, `movedFrom {projectId, taskId, at}`; the whole subtree moves (a subtask moved alone becomes top level). Comments, attachments (+ Storage `file`/`thumb` copied to the new path), time entries, relations (other sides re-pointed in the same batch) and History are copied, plus `moved_project` History `{fromProjectId, toProjectId, fromProjectName, toProjectName, fromShortId, toShortId, droppedTagNames}`. Pins move (collection-group `pins.taskId`).
+- Old path = tombstone `{kind, title, assigneeIds, responsibleIds, creatorId, number, movedTo {projectId, taskId}, movedAt, deletedAt, ...}`; old subcollections deleted (hard deletes are ignored by the comment/time triggers; the attachment trigger removes the old files). Rules: tombstones are never edited, restored, commented or logged on; the app re-targets queued writes through `movedTo` (`resolveMovedTask`). Tombstones show in the J10 deleted query: filter `movedTo != null` on the device.
+- Copied subcollection docs (createdAt before `movedFrom.at`) record no History; the moved task's create notifies no one. Inbox `moved_project` (Inbox only) to assignees and creator except the mover, `meta {taskTitle, shortId (new), projectName (old), toProjectName}`.
+
+### Make a copy (E51, A56, A57, A70)
+
+`buildTaskCopy` (client, offline, one batch) writes the copy with `copyOf {projectId, taskId}` (rules: the original readable by the caller; create-only) and its subtasks without `copyOf`. `onTaskWrite` (after the number) writes the `clones` / `cloned_by` relation pair in one batch (so `onRelationWrite` records nothing) and History `copied_from` on the copy / `copy_made` on the original (`CopyHistoryMeta`), instead of `task_created` + two `link_added`. Assignees on the copy get the normal "assigned" row (A70).
+
+### Time spent (E52, A62)
+
+`tasks/{t}/timeLogs/{id}` `{personId, minutes 1–1440, note ≤ 200 | null, workDate 'YYYY-MM-DD', createdAt, updatedAt, deletedAt, lastModifiedBy}` (`buildTimeLog`, `editTimeLog`, `deleteTimeLog`). Rules: create by Owners/Members or assignees on a live, unarchived task (not a Linked task or tombstone), `personId == pid`; the author edits and soft-deletes. `onTimeLogWrite` recomputes `timeLoggedMinutes` and `timeByPerson {pid: minutes}` from live entries and writes `time_logged` / `time_edited` (minutes or date changed) / `time_deleted`. Never notified.
+
+### Repeats (E53, A63, A68; decisions-log M3 validation 3)
+
+- `recurrence` = `Recurrence` (types.ts): rule `{freq daily|weekly|monthly|yearly, interval 1–99, byWeekday ['mon'..'sun'], monthMode day|weekday, ends {type never|on|after, on, count}, basis due|completion, tz}`, anchors from the due date `{day, month, week (1–4 or -1 last), weekday, time 'HH:mm'|null}`, series `{seriesId, index, nextTaskId, lastOne, previousTaskId, previousShortId}`. Build with `presetRule` / `buildRecurrence`; write with `setRepeat` / `stopRepeat`; label with `recurrenceSummary`. Rules validate the shape (editors only).
+- On entering Done (`shouldSpawnRepeat`): `planNextRepeat` → the next task `{seriesId}_r{index+1}` in a transaction (idempotent; `recurrence.nextTaskId` set on the completed one, so reopen + complete again creates nothing), first Not started status, same title/notes/priority/tags/assignees/completion mode, checklist unchecked, next dates (start moves by the same days), `serverOrigin: 'recurrence'`, plus copies of the **open** subtasks (any depth, unchecked, ids `{nextId}_s{hash}`). End of series → `recurrence.lastOne = true`, History `recurrence_spawned {last: true}`. History: `recurrence_spawned {nextTaskId, dueAtMs, dueHasTime, dueDate}` (system) on the old task, `created_from_recurrence {previousTaskId, previousShortId}` on the new. No "assigned" row for repeat-created tasks or their subtasks.
+- Date math in `tz`: month-end clamps and returns to the anchor; 29 Feb → 28 Feb; timed tasks keep wall-clock time across DST; due basis skips missed dates to today or later; completion basis counts from the completion day; "After n" counts the first task.
+- Removing the due date clears `recurrence` (`onTaskWrite`; `editTask({dueAt: null, repeating: true})` does it on the client too) → History `recurrence_stopped {reason: 'due_cleared'}`. Rule edits: `recurrence_set` / `recurrence_changed {summary}` / `recurrence_stopped`; server bookkeeping is not History.
+
+### Floating date-only days (E60)
+
+`dueDate` / `startDate` `'YYYY-MM-DD' | null`, kept by `onTaskWrite` for date-only values (the client's own day when it is within ±14 h of the instant's 12:00 UTC, else the instant's UTC date). New writes should store `dueAt = dateOnlyInstantMs(day)` (12:00 UTC); older local-noon values read as the same day (`dueDateOf`). Reminders and the digest compare date-only dues by this floating day.
+
+### Daily summary (E54, A64, A69)
+
+`prefs/main.digest {enabled (default false), time 'HH:mm' (default 08:00)}` (`setDigest`); `onPrefsWrite` keeps `people/{pid}.digestNextAt` (UTC Timestamp, removed when off). `sendDigest` (every 15 min, UTC) takes people with `digestNextAt <= now`, counts their open responsible tasks due today or overdue (floating day for date-only, local day for timed; Linked tasks never) and yesterday's still-unread Inbox rows, skips empty days, writes one row `people/{pid}/inbox/digest_{date}` (`type daily_summary`, not mergeable, `groupKey digest-{date}`, `excerpt` "Overdue: … / Today: …", `meta {dueToday, overdue, updates, overdueTitles, todayTitles, dateKey, digestTime}`) and a quiet push (Android channel `digest`, normal priority; iOS `interruption-level: passive`, no sound), then moves `digestNextAt` to the next day. `onPersonWritten` ignores `digestNextAt`-only changes.
+
+### Groups (E56, A66)
+
+`people/{pid}/groups/{id}` `{name 1–40, memberPersonIds ≤ 50, createdAt, updatedAt}`, owner only (rules validate). Helpers: `buildGroup`, `renameGroup`, `addGroupPeople`, `removeGroupPerson`, `groupSelectionState`, `applyGroup` (assign limit). `reassignPerson` with `all_mine` swaps the person in the caller's groups (`movedGroups` in the result).
+
+### Presence (E55, A65; decisions-log presence access)
+
+RTDB key `presenceKey(projectId, taskId)` = `{projectId}__{taskId}` (project-scoped, so Linked tasks in different projects and their original never share presence). `/presence/{key}/{pid}/{connectionId} {at}`; `/taskAccess/{key}/{pid}: true` written only by Functions: project members + the task's assignees; for a Linked task the holder project's members only. Kept on task create, assignee change, delete (removed), restore, move (old key removed, new written) and on every member change of the project (fan-out over its tasks). Rules: read presence and write your own connections only while on the list (removing is always allowed); read only your own access entry; never the root.
+
+### Other
+
+- Inbox types `mirror_frozen`, `moved_project` (Inbox only) and `daily_summary` (own quiet channel, gated by `prefs.digest`).
+- `prefs/main.seen {linkedTaskWarning: true}` (`markSeen`): the T18 warning once per account (E58).
+- `serverNote.code` gains `mirror_synced, mirror_denied, mirror_duplicate, mirror_followed_repeat`.
+- Rules: no relations or attachments on Linked tasks; editors cannot change `copyOf/source/linkState/snapshot` after create.
+
+### Indexes added
+
+| Index | For |
+|---|---|
+| `tasks` field override `source.taskId`, `source.projectId` (+ collection-group ascending) | Linked tasks of an original / of a project |
+| `pins` field override `taskId` (+ collection-group ascending) | pins move with a moved task |
+| `tasks` (group): `responsibleIds` CONTAINS, `archived`, `deletedAt`, `statusCategory`, `dueAt` | daily summary |
+| `inbox`: `readAt`, `createdAt` | daily summary "updates yesterday" |
+| `timeLogs`: `workDate` desc, `createdAt` desc | T20 entries (`M3_SUB_QUERIES.timeLogs`) |
 
 ## Queries and indexes
 
