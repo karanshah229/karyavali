@@ -75,3 +75,7 @@ Newest last. Format: `date · ID · decision · reason`.
 2026-12-05 · A27 · Deleted comment text stays readable in History (F6 complete audit trail covers comment deletes); the delete alert says History keeps a record. Orchestrator call under the owner's standing instruction.
 2026-12-05 · F3 moderation · Owners cannot delete other people's comments in v1; authors only.
 2026-12-05 · {appLink} · Configurable constant in the app; until a domain exists it points to the GitHub repository's releases page. No invite tokens (access comes from the phone number).
+2026-12-05 · A27 revised · Validator challenge accepted: History shows "deleted a comment" to everyone; the deleted text is visible only to its author. The server keeps the full text in an author-only/audit store, so F6 still holds. Replaces the earlier 2026-12-05 A27 entry.
+2026-12-05 · E40 · Members may create tags (narrow rules exception on the project's tags only); renaming/deleting tags stays Owner-only.
+2026-12-05 · C3 / moderation · Kept: no per-task mute (push collapse per task reduces noise), no owner deletion of others' comments in v1. Revisit if testers turn push off.
+2026-12-05 · P7 lead time · Kept: one global "Remind me" lead time is not I6 custom reminders.
