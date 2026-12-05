@@ -175,7 +175,7 @@ describe('M1 History events', () => {
     expect(
       diffTask(
         task({ parentId: 'X' }),
-        task({ parentId: null, serverNote: { code: 'c', at: t2 } }),
+        task({ parentId: null, serverNote: { code: 'parent_cycle', at: t2 } }),
       ),
     ).toEqual([]);
   });

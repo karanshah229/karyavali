@@ -2,19 +2,27 @@
  * Pure audit diff: turn a before/after pair of documents into History
  * entries. No Firebase imports, so it is unit-tested directly.
  */
+import { createHash } from 'node:crypto';
 import {
+  AUDIT_TEXT_LIMIT,
   AUDITED_TASK_FIELDS,
+  completionProgress,
   computeResponsibleIds,
+  inverseRelation,
+  isRelationType,
   isTaskComplete,
+  parseMentions,
   type AuditActorKind,
   type AuditEventType,
   type Completion,
+  type ProjectAuditEventType,
+  type RelationType,
 } from '@karyavali/shared';
 import { toStorable, valuesEqual } from '../lib/equality';
 
 /** An audit event before `at` and the actor are stamped on it. */
-export interface AuditDraft {
-  type: AuditEventType;
+export interface AuditDraft<T extends string = AuditEventType> {
+  type: T;
   field: string | null;
   old: unknown;
   new: unknown;
@@ -23,20 +31,56 @@ export interface AuditDraft {
 
 export type DocData = Record<string, unknown>;
 
-function draft(
-  type: AuditEventType,
+const sha256 = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex');
+
+/**
+ * Long text values are cut to AUDIT_TEXT_LIMIT characters (costs.md risk 3):
+ * meta.truncated lists which sides, meta.oldHash / newHash hash the full text.
+ */
+export function truncateDraft<T extends string>(d: AuditDraft<T>): AuditDraft<T> {
+  const cut: ('old' | 'new')[] = [];
+  const extra: Record<string, unknown> = {};
+  const shorten = (side: 'old' | 'new', v: unknown): unknown => {
+    if (typeof v !== 'string' || v.length <= AUDIT_TEXT_LIMIT) return v;
+    cut.push(side);
+    extra[`${side}Hash`] = sha256(v);
+    return v.slice(0, AUDIT_TEXT_LIMIT);
+  };
+  const oldValue = shorten('old', d.old);
+  const newValue = shorten('new', d.new);
+  if (cut.length === 0) return d;
+  return {
+    ...d,
+    old: oldValue,
+    new: newValue,
+    meta: { ...(d.meta ?? {}), truncated: cut, ...extra },
+  };
+}
+
+function draft<T extends string = AuditEventType>(
+  type: T,
   field: string | null,
   oldValue: unknown,
   newValue: unknown,
   meta: Record<string, unknown> | null = null,
-): AuditDraft {
-  return {
+): AuditDraft<T> {
+  return truncateDraft({
     type,
     field,
     old: toStorable(oldValue),
     new: toStorable(newValue),
     meta: meta ? (toStorable(meta) as Record<string, unknown>) : null,
-  };
+  });
+}
+
+function noteCode(doc: DocData | null): string | null {
+  const note = doc?.serverNote as { code?: unknown } | null | undefined;
+  return note && typeof note.code === 'string' ? note.code : null;
+}
+
+/** The Function just set serverNote with this code in this write. */
+function noteSet(b: DocData, a: DocData, code: string): boolean {
+  return noteCode(a) === code && !valuesEqual(b.serverNote, a.serverNote);
 }
 
 function get(doc: DocData, path: string): unknown {
@@ -71,6 +115,8 @@ function taskComplete(doc: DocData): boolean {
 
 /** Project data used to name Statuses and tags in History. */
 export interface DiffContext {
+  /** Who made the write (lastModifiedBy), for "unassigned themselves". */
+  actorId?: string | null;
   columns?: readonly { id: string; name: string; category: string }[];
   deletedColumns?: Record<string, { name: string; category: string }>;
   tags?: Record<string, { name: string }>;
@@ -209,6 +255,18 @@ export function diffTask(
       newCategory: newCol.category ?? a.statusCategory ?? null,
     };
     if (oldCol.deleted) meta.reason = 'status_deleted';
+    if (noteSet(b, a, 'completed_by_all')) meta.reason = 'completed_by_all';
+    // "Completed this for everyone": moved into Done before every part was marked.
+    if (meta.newCategory === 'done' && meta.oldCategory !== 'done') {
+      const completion = a.completion as Partial<Completion<unknown>> | undefined;
+      const assignees = stringArray(a.assigneeIds);
+      if (completion?.mode === 'all' && assignees.length > 0 && !taskComplete(a)) {
+        const p = completionProgress({ doneBy: completion.doneBy ?? {} }, assignees);
+        meta.forced = true;
+        meta.doneCount = p.done;
+        meta.total = p.total;
+      }
+    }
     // "Completed while blocked": record which blockers were still open.
     if (
       meta.newCategory === 'done' &&
@@ -225,8 +283,16 @@ export function diffTask(
   const afterAssignees = stringArray(a.assigneeIds);
   for (const id of afterAssignees)
     if (!beforeAssignees.includes(id)) out.push(draft('assignee_added', 'assigneeIds', null, id));
+  const removedByServer = noteSet(b, a, 'member_removed');
   for (const id of beforeAssignees)
-    if (!afterAssignees.includes(id)) out.push(draft('assignee_removed', 'assigneeIds', id, null));
+    if (!afterAssignees.includes(id)) {
+      const meta: Record<string, unknown> = {};
+      if (removedByServer) meta.reason = 'member_removed';
+      else if (ctx.actorId && ctx.actorId === id) meta.self = true;
+      out.push(
+        draft('assignee_removed', 'assigneeIds', id, null, Object.keys(meta).length ? meta : null),
+      );
+    }
 
   const beforeDone = doneByKeys(b);
   const afterDone = doneByKeys(a);
@@ -234,7 +300,14 @@ export function diffTask(
     afterDone.some((id) => !beforeDone.includes(id)) ||
     beforeDone.some((id) => !afterDone.includes(id));
   if (completionChanged) {
-    const meta = { taskComplete: taskComplete(a) };
+    const completion = a.completion as Partial<Completion<unknown>> | undefined;
+    const progress = completionProgress({ doneBy: completion?.doneBy ?? {} }, afterAssignees);
+    const meta = {
+      taskComplete: taskComplete(a),
+      mode: completion?.mode === 'all' ? 'all' : 'any',
+      done: progress.done,
+      total: progress.total,
+    };
     for (const id of afterDone)
       if (!beforeDone.includes(id))
         out.push(draft('completed_by', 'completion.doneBy', null, id, meta));
@@ -255,7 +328,7 @@ export function diffTask(
   out.push(...checklistDrafts(b.checklist, a.checklist));
 
   // A parent change reverted by the Function (cycle) is not History.
-  const parentReverted = !valuesEqual(b.serverNote, a.serverNote) && isSet(a.serverNote);
+  const parentReverted = noteSet(b, a, 'parent_cycle');
   for (const field of AUDITED_TASK_FIELDS) {
     if (field === 'parentId' && parentReverted) continue;
     const dateFlag = DATE_FIELDS.find(([f]) => f === field)?.[1];
@@ -321,8 +394,7 @@ export function subtaskDrafts(
   const oldParent = parentOf(before);
   const wasDeleted = isSet(before.deletedAt);
   const isDeleted = isSet(after.deletedAt);
-  const parentReverted =
-    !valuesEqual(before.serverNote, after.serverNote) && isSet(after.serverNote);
+  const parentReverted = noteSet(before, after, 'parent_cycle');
   if (oldParent !== newParent && !parentReverted && !wasDeleted && !isDeleted) {
     if (oldParent) out.push(make(oldParent, 'subtask_removed', 'reparented'));
     if (newParent && newParent !== taskId) out.push(make(newParent, 'subtask_added', 'reparented'));
@@ -333,11 +405,21 @@ export function subtaskDrafts(
     out.push(make(newParent, 'subtask_added', 'restored'));
   return out;
 }
-/** History entries (on the parent task) for a comment write. Reactions are not audited. */
+function mentionsOf(doc: DocData): string[] {
+  return typeof doc.body === 'string' ? parseMentions(doc.body) : stringArray(doc.mentionIds);
+}
+
+/**
+ * History entries (on the parent task) for a comment write. Reactions are not
+ * audited. A deleted comment's text is NOT put in History (members can read
+ * History); onCommentWrite keeps it for the author only (A27 revised).
+ * `parentAuthorId`: author of the comment replied to, for "replied to {name}".
+ */
 export function diffComment(
   commentId: string,
   before: DocData | null,
   after: DocData | null,
+  parentAuthorId: string | null = null,
 ): AuditDraft[] {
   const meta = { commentId };
   if (!before && !after) return [];
@@ -345,17 +427,117 @@ export function diffComment(
     return [
       draft('comment_added', 'body', null, after.body, {
         ...meta,
-        parentCommentId: after.parentCommentId ?? null,
+        parentCommentId: typeof after.parentCommentId === 'string' ? after.parentCommentId : null,
+        parentAuthorId,
+        mentionIds: mentionsOf(after),
       }),
     ];
   if (before && !after)
-    return [draft('comment_deleted', 'body', before.body, null, { ...meta, hard: true })];
+    return [draft('comment_deleted', 'body', null, null, { ...meta, hard: true })];
   const b = before as DocData;
   const a = after as DocData;
   if (!isSet(b.deletedAt) && isSet(a.deletedAt))
-    return [draft('comment_deleted', 'body', b.body, null, meta)];
-  if (!valuesEqual(b.body, a.body)) return [draft('comment_edited', 'body', b.body, a.body, meta)];
+    return [draft('comment_deleted', 'body', null, null, meta)];
+  if (isSet(a.deletedAt)) return [];
+  if (!valuesEqual(b.body, a.body)) {
+    const was = mentionsOf(b);
+    const now = mentionsOf(a);
+    return [
+      draft('comment_edited', 'body', b.body, a.body, {
+        ...meta,
+        mentionIds: now,
+        addedMentionIds: now.filter((id) => !was.includes(id)),
+      }),
+    ];
+  }
   return [];
+}
+
+/** The other task of a relation, as History names it. */
+export interface RelationOther {
+  title: string | null;
+  shortId: string | null;
+}
+
+function relationState(doc: DocData | null): RelationType | null {
+  if (!doc || isSet(doc.deletedAt) || !isRelationType(doc.type)) return null;
+  return doc.type;
+}
+
+/**
+ * History for a relation doc write, seen from the task that holds it:
+ * link_added / link_removed (a type change is removed + added). `inverse`
+ * gives the drafts for the other task instead (types inverted, naming this
+ * task as `other`).
+ */
+export function diffRelation(
+  before: DocData | null,
+  after: DocData | null,
+  other: { projectId: string; taskId: string } & RelationOther,
+  inverse = false,
+): AuditDraft[] {
+  const was = relationState(before);
+  const now = relationState(after);
+  if (was === now) return [];
+  const view = (t: RelationType): RelationType => (inverse ? inverseRelation(t) : t);
+  const meta = (t: RelationType) => ({
+    relationType: view(t),
+    otherProjectId: other.projectId,
+    otherTaskId: other.taskId,
+    otherTitle: other.title,
+    otherShortId: other.shortId,
+  });
+  const out: AuditDraft[] = [];
+  if (was) out.push(draft('link_removed', 'links', other.taskId, null, meta(was)));
+  if (now) out.push(draft('link_added', 'links', null, other.taskId, meta(now)));
+  return out;
+}
+
+/**
+ * Project History for a member doc write (ux-spec E26). Role changes to or
+ * from owner are written by the transferOwnership callable itself, and
+ * deletes by the leave/remove callables (they know who did it).
+ */
+export function diffMember(
+  personId: string,
+  before: DocData | null,
+  after: DocData | null,
+): { drafts: AuditDraft<ProjectAuditEventType>[]; actor: Actor } {
+  const none = { drafts: [], actor: { actorId: null, actorKind: 'system' as AuditActorKind } };
+  if (!after) return none;
+  if (!before) {
+    if (after.via === 'creator') return none;
+    const actorId = typeof after.addedBy === 'string' ? after.addedBy : null;
+    return {
+      drafts: [
+        draft<ProjectAuditEventType>('member_added', 'members', null, personId, {
+          personId,
+          role: after.role ?? null,
+          via: after.via ?? null,
+          state: after.state ?? null,
+        }),
+      ],
+      actor: { actorId, actorKind: actorId ? 'user' : 'system' },
+    };
+  }
+  const drafts: AuditDraft<ProjectAuditEventType>[] = [];
+  let actor: Actor = none.actor;
+  if (before.role !== after.role && before.role !== 'owner' && after.role !== 'owner') {
+    drafts.push(
+      draft<ProjectAuditEventType>('member_role_changed', 'role', before.role, after.role, {
+        personId,
+      }),
+    );
+    const by = typeof after.lastModifiedBy === 'string' ? after.lastModifiedBy : null;
+    actor = { actorId: by, actorKind: by ? 'user' : 'system' };
+  }
+  if (before.state === 'pending' && after.state === 'active') {
+    drafts.push(
+      draft<ProjectAuditEventType>('member_joined', 'state', 'pending', 'active', { personId }),
+    );
+    if (drafts.length === 1) actor = { actorId: personId, actorKind: 'system' };
+  }
+  return { drafts, actor };
 }
 
 export interface Actor {

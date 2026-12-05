@@ -1,0 +1,179 @@
+/**
+ * Pure M2a decisions for the triggers (no Firebase imports, unit-tested).
+ */
+import {
+  completionResolution,
+  type Column,
+  type Completion,
+  type StatusCategory,
+} from '@karyavali/shared';
+import { valuesEqual } from '../lib/equality';
+import type { DocData } from '../audit/diff';
+
+function strings(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+}
+const isSet = (v: unknown): boolean => v !== undefined && v !== null;
+
+/** The projectCards/{id} fields for a project (ux-spec E13). */
+export function cardFields(project: DocData, taskAccessIds: readonly string[]): DocData {
+  const memberIds = strings(project.memberIds);
+  const access = strings(taskAccessIds).filter((id) => !memberIds.includes(id));
+  return {
+    name: typeof project.name === 'string' ? project.name : '',
+    key: typeof project.key === 'string' ? project.key : '',
+    color: project.color ?? null,
+    avatar: project.avatar ?? null,
+    columns: Array.isArray(project.columns) ? project.columns : [],
+    tags: project.tags && typeof project.tags === 'object' ? project.tags : {},
+    deletedColumns:
+      project.deletedColumns && typeof project.deletedColumns === 'object'
+        ? project.deletedColumns
+        : {},
+    archived: project.archived === true,
+    personal: project.personal === true,
+    ownerId: typeof project.ownerId === 'string' ? project.ownerId : null,
+    memberIds,
+    taskAccessIds: [...access].sort(),
+    accessIds: [...new Set([...memberIds, ...access])].sort(),
+  };
+}
+
+/** Equal apart from updatedAt. */
+export function sameCard(current: DocData, next: DocData): boolean {
+  return Object.keys(next).every((k) => valuesEqual(current[k], next[k]));
+}
+
+/** Project fields shown on the card: a change refreshes it. */
+export const CARD_SOURCE_FIELDS = [
+  'name',
+  'key',
+  'color',
+  'avatar',
+  'columns',
+  'tags',
+  'deletedColumns',
+  'archived',
+  'personal',
+  'ownerId',
+  'memberIds',
+] as const;
+
+export function cardSourceChanged(before: DocData | null, after: DocData | null): boolean {
+  if (!before || !after) return true;
+  return CARD_SOURCE_FIELDS.some((f) => !valuesEqual(before[f], after[f]));
+}
+
+const doneOf = (d: DocData | null): boolean => !!d && d.statusCategory === 'done';
+const liveOf = (d: DocData | null): boolean => !!d && !isSet(d.deletedAt);
+
+/**
+ * The task's completion became complete in this write but it is not in a
+ * Done status: move it to the first Done status (ux-spec E22). Only when this
+ * write changed the completion, the assignees or the mode and did NOT move the
+ * status (a status move is explicit, e.g. a task-only person reopening).
+ */
+export function planCompletionResolution(
+  before: DocData | null,
+  after: DocData,
+  columns: readonly Column[],
+): { columnId: string; statusCategory: StatusCategory } | null {
+  if (after.kind === 'mirror' || isSet(after.deletedAt) || after.archived === true) return null;
+  if (before && !valuesEqual(before.columnId, after.columnId)) return null;
+  const changed =
+    !before ||
+    !valuesEqual(before.completion, after.completion) ||
+    !valuesEqual(before.assigneeIds, after.assigneeIds);
+  if (!changed) return null;
+  const completion = after.completion as Partial<Completion<unknown>> | undefined;
+  const target = completionResolution(
+    {
+      statusCategory: (after.statusCategory as StatusCategory) ?? 'open',
+      assigneeIds: strings(after.assigneeIds),
+      completion: {
+        mode: completion?.mode === 'all' ? 'all' : 'any',
+        doneBy: completion?.doneBy ?? {},
+      },
+    },
+    columns,
+  );
+  return target ? { columnId: target.columnId, statusCategory: 'done' } : null;
+}
+
+/** Blocked tasks must be recomputed: done-ness or liveness of this task changed. */
+export function blockerStateChanged(before: DocData | null, after: DocData | null): boolean {
+  if (!before || !after) return false;
+  return doneOf(before) !== doneOf(after) || liveOf(before) !== liveOf(after);
+}
+
+/** Parents whose subtaskCount / subtaskDoneCount may have changed. */
+export function parentsToRecount(before: DocData | null, after: DocData | null): string[] {
+  const parentOf = (d: DocData | null) =>
+    d && typeof d.parentId === 'string' && d.parentId ? d.parentId : null;
+  const b = parentOf(before);
+  const a = parentOf(after);
+  const out = new Set<string>();
+  if (b !== a) {
+    if (b) out.add(b);
+    if (a) out.add(a);
+  } else if (a) {
+    if (!before || !after || doneOf(before) !== doneOf(after) || liveOf(before) !== liveOf(after))
+      out.add(a);
+  }
+  return [...out];
+}
+
+/** People whose task-only access may have changed with this task write. */
+export function taskAccessPeople(before: DocData | null, after: DocData | null): string[] {
+  const people = (d: DocData | null) => [...strings(d?.responsibleIds), ...strings(d?.assigneeIds)];
+  const b = people(before);
+  const a = people(after);
+  if (liveOf(before) !== liveOf(after)) return [...new Set([...b, ...a])];
+  const out = new Set<string>();
+  for (const id of a) if (!b.includes(id)) out.add(id);
+  for (const id of b) if (!a.includes(id)) out.add(id);
+  return [...out];
+}
+
+/**
+ * Notification hook (M2b): who would be told about a new comment, per
+ * decision #7 (assignees, creator, @mentioned, previous commenters; never the
+ * author). M2a writes no Inbox items and sends no pushes (ux-spec E39); the
+ * M2b fan-out takes this plan, drops people who cannot see the task, and
+ * picks the strongest reason per person (mention > reply > comment).
+ */
+export interface CommentNotificationPlan {
+  mentioned: string[];
+  repliedTo: string | null;
+  others: string[];
+}
+
+export function planCommentNotifications(input: {
+  authorId: string;
+  assigneeIds: readonly string[];
+  creatorId: string | null;
+  mentionIds: readonly string[];
+  parentAuthorId: string | null;
+  previousCommenterIds: readonly string[];
+}): CommentNotificationPlan {
+  const author = input.authorId;
+  const mentioned = [...new Set(input.mentionIds)].filter((id) => id !== author);
+  const repliedTo =
+    input.parentAuthorId &&
+    input.parentAuthorId !== author &&
+    !mentioned.includes(input.parentAuthorId)
+      ? input.parentAuthorId
+      : null;
+  const taken = new Set([author, ...mentioned, ...(repliedTo ? [repliedTo] : [])]);
+  const others: string[] = [];
+  for (const id of [
+    ...input.assigneeIds,
+    ...(input.creatorId ? [input.creatorId] : []),
+    ...input.previousCommenterIds,
+  ])
+    if (!taken.has(id)) {
+      taken.add(id);
+      others.push(id);
+    }
+  return { mentioned, repliedTo, others };
+}

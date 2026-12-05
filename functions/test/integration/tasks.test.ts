@@ -206,8 +206,12 @@ describe('onTaskWrite', () => {
     await db
       .doc(`projects/${P}/tasks/t3`)
       .update({ deletedAt: FieldValue.serverTimestamp(), lastModifiedBy: alice.pid });
-    const events = await waitForEvents('t3', 3, 'task_deleted');
-    expect(events[2]).toMatchObject({ type: 'task_deleted', actorId: alice.pid });
+    // M2: completing in "Anyone completes" also moved it to Done (status_moved), so wait by type.
+    const deleted = await waitFor(
+      async () => (await auditEvents('t3')).find((e) => e.type === 'task_deleted') ?? null,
+      'task_deleted',
+    );
+    expect(deleted).toMatchObject({ type: 'task_deleted', actorId: alice.pid });
   });
 });
 

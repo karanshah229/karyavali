@@ -200,6 +200,99 @@ Assigning someone not in `memberIds` does **not** make them a member. They get t
 - Board query includes subtasks; cards show `parentId == null`. Queries: board, archived, deleted, subtasks, myTasksOpen, myTasksDone (see `TASK_QUERIES`).
 - Restore is owner-only; archived tasks and archived projects are read-only in the rules. Project key is 2–5 characters.
 
+## M2 additions (backend-m2, 2026-12-05)
+
+M2a (shared work) as built and deployed to `karyavali-dev`. Write contracts live in `packages/shared/src/{members,assignment,comments,relations}.ts`; History shapes in `history.ts`; query shapes in `queries.ts` (`TASK_QUERIES.assignedToMe`, `subtasksAssignedToMe`, `SUB_QUERIES`, `PROJECT_QUERIES.cards`).
+
+### Roles and task-only access (ux-spec 12.1)
+
+| Who | Can |
+|---|---|
+| Owner | Everything: settings, Statuses, tags, restore, add people (invite or "Also add to project"), change roles Member ↔ Viewer, remove, transfer ownership. Cannot leave until ownership is transferred. |
+| Member | Create and edit tasks, assign, relations, comments and reactions, **add new tags** (not rename or delete them, E40), leave. |
+| Viewer | Read the project and all tasks. Leave. |
+| Assignee (any role, or not a member) | On tasks where `pid in assigneeIds`: change status, their own `completion.doneBy` entry, tick checklist items (`done` only), comment and react, "Unassign me" (remove only their own id; `responsibleIds` falls back to `[creatorId]`). Nothing else. Rights follow the assignment, not the role (E15, E16). |
+
+- Reads of a task are allowed to project members and to anyone in `assigneeIds` or `responsibleIds`. Write rights for non-editors use `assigneeIds` only.
+- The Personal project (`personal_*`) never gets other members (A21): rules refuse member creates there; `transferOwnership` refuses it.
+
+### Members
+
+- `members/{personId}` gains `viaTaskId?` ("Also add to project" names the task), `lastModifiedBy`, `updatedAt` (role changes).
+- Create (owner only): rules require `addedBy == pid`, `addedAt == request.time`, an existing `peoplePublic/{personId}`, and `state == 'pending'` exactly when that person is dormant. Use `buildMember()`.
+- Role change (owner): `changeMemberRole()`; only `member` ↔ `viewer`, never the owner's own doc, never to `owner`.
+- No client deletes. Callables (asia-south1): `leaveProject({projectId})`, `removeMember({projectId, personId, unassign?})` (with `unassign: true` it removes the person from every live task, credited to the owner, History `assignee_removed` with `meta.reason: member_removed`), `transferOwnership({projectId, toPersonId})` (transaction: `ownerId`, both roles; refuses pending people and the Personal project). Errors are `failed-precondition` with `details.code` in `MemberCallableErrorCode`.
+- `onMemberWrite`: syncs `memberIds`; sets a pending doc active if the person is already active; writes project History; writes `added_to_project` on `viaTaskId`; recomputes the person's task-only access.
+- Sign-up of a dormant person (`onPersonWritten`, dormant → active): every pending membership becomes active (History `member_joined`), and every live task assigned to them gets `person_joined`.
+
+### Project History (`projects/{p}/audit/{eventId}`, E26)
+
+Same envelope as task History. Types: `member_added`, `member_role_changed`, `member_joined`, `member_removed` (`meta.unassignedCount`), `member_left`, `owner_transferred`, `default_completion_changed`. Readable by members; server-written only.
+
+### Project cards (`projectCards/{projectId}`, E13)
+
+Function-maintained projection `{name, key, color, avatar, columns, tags, deletedColumns, archived, personal, ownerId, memberIds, taskAccessIds, accessIds, updatedAt}`. `taskAccessIds` = non-members who are responsible or assigned on a live task; `accessIds` = members + taskAccessIds. Readable when `pid in accessIds`; never client-writable. Kept by `onProjectWrite` (card fields), `onTaskWrite` (people whose assignment changed) and `onMemberWrite`. The project document itself stays members-only. Cards are created on the next write of a project (no backfill was needed: no task-only access existed before M2).
+
+### Assignees and completion
+
+- Stored modes stay `any` / `all` (labels "Anyone completes" / "Everyone completes", `COMPLETION_MODE_LABEL`).
+- Contracts: `setAssignees`, `addAssignee`, `removeAssignee`, `unassignMe`, `setCompletionMode`, `completeTask` (existing), `uncompleteTask` (E22: undoing my part of a done task goes to the first In progress status if others' parts remain, else Not started), `completionSummary`, `personCompletion`.
+- `onTaskWrite` completion resolution: when a write changes completion, assignees or mode (and not the status), and the completion is now complete but the task is not in a Done status, the Function moves it to the first Done status with `serverNote {code: 'completed_by_all'}`. History: `status_moved` with `meta.reason: completed_by_all`, actor = the person whose write completed it. It never moves a task out of Done.
+- A move into Done in "Everyone completes" before every part is marked records `meta.forced: true, doneCount, total` on `status_moved`. `completed_by` / `completion_undone` meta now carry `mode, done, total`.
+- `serverNote.code` is now `parent_cycle | completed_by_all | member_removed`.
+
+### Subtask counts (E14)
+
+`subtaskCount` / `subtaskDoneCount` on the parent (live direct subtasks; done = Done type), server-written on subtask create, delete/restore, reparent and done-ness change. A task-only person lists their visible subtasks with `TASK_QUERIES.subtasksAssignedToMe`.
+
+### Comments
+
+- Doc: `{authorId, body, parentCommentId, mentionIds, reactions, createdAt, editedAt, deletedAt, updatedAt, lastModifiedBy}`.
+- Mentions: `@{personId}` tokens in `body` (E18); `mentionIds` derived (`parseMentions`, `commentSegments`, `commentPlainText`). For task-only people the @ list's first group is `mentionCandidates(task, commentAuthorIds, me)` (E37).
+- Threads one level: a reply's `parentCommentId` must be an existing top-level comment (rules).
+- Edit: author only, `editedAt = request.time`. Delete: author only (no moderation), soft delete with `body: ''` and `mentionIds: []`.
+- **Deleted text (A27 revised)**: History shows only "deleted a comment" (`comment_deleted` with `old: null`). `onCommentWrite` saves the text to `people/{authorId}/deletedComments/{projectId}__{taskId}__{commentId}` `{projectId, taskId, commentId, body, deletedAt}`, readable by the author only, server-written.
+- Reactions: `reactions: {personId: ReactionKey[]}` with the six fixed keys `thumbs_up, heart, laugh, party, surprised, thanks` (E21's set). Keyed by person rather than by emoji so rules can check "only my own entry changed" with one map diff. Not audited.
+- Who may write: owners, members and the task's assignees create, reply and react; unassigned Viewers do not. No writes on deleted or archived tasks or in archived projects.
+- History: `comment_added` meta `{commentId, parentCommentId, parentAuthorId, mentionIds}`; `comment_edited` meta `{commentId, mentionIds, addedMentionIds}`.
+
+### Relations (`tasks/{t}/links/{relationId}`)
+
+- Doc `{type, otherProjectId, otherTaskId, createdBy, createdAt, deletedAt, updatedAt, lastModifiedBy}`; id = `relationDocId(otherProjectId, otherTaskId)` = `{otherProjectId}__{otherTaskId}`, so a pair has one relation per side.
+- Types `blocked_by`, `blocks`, `relates_to`, `clones`, `cloned_by` (the sheet offers the first three).
+- Owners and members write one side (`buildRelation`, `changeRelationType`, `removeRelation` = soft delete); the other task must exist and be readable by them (cross-project allowed).
+- `onRelationWrite` writes the inverse on the other task (skips when it already matches, so the echo stops), writes `link_added` / `link_removed` on both tasks phrased from each side (`meta {relationType, otherProjectId, otherTaskId, otherTitle, otherShortId}`), and recomputes `blockedByIds`, `openBlockerIds`, `openBlockerCount` on both. `onTaskWrite` recomputes the tasks a task blocks when its done-ness or deletion changes. A blocker blocks while it is not done and not deleted.
+
+### History size (costs.md risk 3)
+
+- `firestore.indexes.json` `fieldOverrides`: on the `audit` collection group every field except `at` is exempt from single-field indexes (`actorId, actorKind, type, field, old, new, meta`); `at` keeps ascending and descending collection indexes (History orders by it).
+- Text values longer than `AUDIT_TEXT_LIMIT` (500) are cut; `meta.truncated` lists `old`/`new`, `meta.oldHash`/`newHash` are SHA-256 of the full text.
+- Description autosaves coalesce: a description change by the same person within 10 minutes of the previous description entry updates that entry (keeps its `old`, takes the newest `new`, `meta.coalesced` counts saves, `meta.sourceMs` guards against out-of-order and retried deliveries).
+
+### Indexes added
+
+| Index | For |
+|---|---|
+| `tasks` (group): `assigneeIds` CONTAINS, `archived`, `deletedAt`, `updatedAt` desc | `assignedToMe` (Search, E34), `person_joined` fan-out |
+| `tasks`: `responsibleIds` CONTAINS, `deletedAt` | task-only access check, remove-and-unassign |
+| `tasks`: `assigneeIds` CONTAINS, `parentId`, `deletedAt`, `order` | `subtasksAssignedToMe` |
+
+### Notifications hook (M2b)
+
+M2a writes no `inbox/*` docs and sends no pushes (E39). `onCommentWrite` computes `planCommentNotifications` (mentioned, repliedTo, others per decision #7, never the author) and logs it; M2b replaces the log with the fan-out.
+
+### Designed for M2b (not built yet)
+
+| Item | Schema |
+|---|---|
+| Inbox (E23) | `people/{pid}/inbox/{id}` `{type, projectId, taskId?, commentId?, actorIds, excerpt?, groupKey (taskId + local day), createdAt, readAt}`, Function-written (dormant people too, no push); `people/{pid}.inboxUnread` counter kept by the Function. The app may create only its own `number_changed` items (E32). |
+| Prefs (E24) | `people/{pid}/prefs/main` `{push {assignments, mentions, comments, status, reminders}, reminderLead: at_time|1h|1d, timeZone (IANA), dismissedCards[]}` |
+| Reminders (E25) | `tasks/{t}.remindedFor {pid: timestamp}`, reset when `dueAt` changes; replaces the single `remindedAt` |
+| Push (E35, E38) | payload `{inboxId, type, projectId, taskId?, commentId?, badge}`; thread/group = taskId; `status` and `completed` pushes collapse on `status-{taskId}`; a move to Done sends only "Completed" |
+| Attachments (E17, E30) | `attachments/{id}` adds `thumbPath, width, height, deletedAt, commentId?`; `comments.attachmentIds` (max 4) |
+| Saved filters (E33) | `people/{pid}/savedFilters/{id}` `{name, scope, projectId?, query, createdAt}` |
+| Number change | `reassignPerson` callable as described above |
+
 ## Queries and indexes
 
 | Screen | Query |
@@ -220,9 +313,9 @@ Assigning someone not in `memberIds` does **not** make them a member. They get t
 | `people` | no | Functions only |
 | `peoplePublic` | signed in | Functions only |
 | `projects` | pid in `memberIds` | owner edits settings; members per role |
-| `members` | project members | owner (roles, remove); self (leave) |
+| `members` | project members | owner creates and changes roles; leave/remove/transfer via callables (M2) |
 | `tasks` | project member, or pid in `assigneeIds` | role `member`/`owner` (viewer read-only); `lastModifiedBy == pid` |
-| `comments` | as parent task | author edit/delete own; members create |
+| `comments` | as parent task | owners, members and the task's assignees create and react; author edits/deletes own (M2) |
 | `audit` | as parent task | **none** (Functions only) |
 | `inbox`, `devices`, `prefs`, `savedFilters`, `pins`, `groups` | owner | owner |
 

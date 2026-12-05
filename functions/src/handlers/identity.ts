@@ -12,6 +12,8 @@ import { phoneKey } from '../lib/phoneKey';
 import { sameProjection, toPublicFields, type PublicFields } from '../people/projection';
 import { claimPerson } from '../people/service';
 import { ensurePersonalProject } from '../projects/service';
+import { writeAuditEvents } from '../audit/service';
+import { activatePendingMemberships, assignedLiveTasks } from '../collab/service';
 
 /**
  * Blocking sign-up hook: activate the dormant person for this number (or
@@ -58,5 +60,21 @@ export const onPersonWritten = onDocumentWritten('people/{personId}', async (eve
   if (after.state === 'active' && before?.state !== 'active') {
     const created = await ensurePersonalProject(db(), personId);
     if (created) logger.info('personal project created', { personId });
+  }
+  // A dormant person signed up (M2): pending memberships become active
+  // (onMemberWrite writes "joined"), and tasks assigned to them say so.
+  if (before?.state === 'dormant' && after.state === 'active') {
+    const activated = await activatePendingMemberships(db(), personId);
+    const tasks = await assignedLiveTasks(db(), personId);
+    for (const t of tasks)
+      await writeAuditEvents(
+        db(),
+        t.projectId,
+        t.taskId,
+        `${event.id}_joined`,
+        { actorId: personId, actorKind: 'system' },
+        [{ type: 'person_joined', field: null, old: null, new: personId, meta: { personId } }],
+      );
+    logger.info('dormant person joined', { personId, activated, tasks: tasks.length });
   }
 });

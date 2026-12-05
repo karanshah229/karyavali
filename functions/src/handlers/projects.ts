@@ -5,6 +5,9 @@ import { COL } from '@karyavali/shared';
 import { db } from '../lib/admin';
 import { planProjectChanges } from '../tasks/integrity';
 import { moveTasksOutOfColumn, removeTagFromTasks, retypeColumnTasks } from '../tasks/service';
+import { writeProjectAuditEvents } from '../audit/service';
+import { cardSourceChanged } from '../collab/plan';
+import { refreshProjectCard } from '../collab/service';
 
 /**
  * Project settings writes that affect tasks:
@@ -14,14 +17,35 @@ import { moveTasksOutOfColumn, removeTagFromTasks, retypeColumnTasks } from '../
  *   is cleared;
  * - a Status that changed type: its tasks get the new statusCategory;
  * - a deleted tag: kept in `deletedTags`, removed from every task.
+ * M2: keeps projectCards/{projectId} in step (E13) and writes
+ * `default_completion_changed` in the project History (E26).
  */
 export const onProjectWrite = onDocumentWritten('projects/{projectId}', async (event) => {
   const { projectId } = event.params;
   const before = event.data?.before.data() ?? null;
   const after = event.data?.after.data() ?? null;
+  const firestore = db();
+  if (cardSourceChanged(before, after)) await refreshProjectCard(firestore, projectId);
+  if (before && after && before.defaultCompletionMode !== after.defaultCompletionMode) {
+    const by = typeof after.lastModifiedBy === 'string' ? after.lastModifiedBy : null;
+    await writeProjectAuditEvents(
+      firestore,
+      projectId,
+      event.id,
+      { actorId: by, actorKind: by ? 'user' : 'system' },
+      [
+        {
+          type: 'default_completion_changed',
+          field: 'defaultCompletionMode',
+          old: before.defaultCompletionMode ?? null,
+          new: after.defaultCompletionMode ?? null,
+          meta: null,
+        },
+      ],
+    );
+  }
   const plan = planProjectChanges(before, after, FieldValue.delete());
   if (!plan.projectUpdate && plan.retyped.length === 0) return;
-  const firestore = db();
   if (plan.projectUpdate)
     await firestore.collection(COL.projects).doc(projectId).update(plan.projectUpdate);
   const actorId = typeof after?.lastModifiedBy === 'string' ? after.lastModifiedBy : '';

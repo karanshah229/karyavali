@@ -129,13 +129,19 @@ export type MemberState = (typeof MEMBER_STATES)[number];
 export const MEMBER_VIA = ['invite', 'assignment', 'creator'] as const;
 export type MemberVia = (typeof MEMBER_VIA)[number];
 
-/** projects/{projectId}/members/{personId} */
+/** projects/{projectId}/members/{personId} (doc id = personId). */
 export interface Member<TS = TimestampLike> {
   role: Role;
+  /** pending = the person is not on Karyavali yet; onMemberWrite / sign-up make it active. */
   state: MemberState;
   addedBy: PersonId;
   addedAt: TS;
   via: MemberVia;
+  /** "Also add to project": the task being assigned (gets an `added_to_project` History entry). */
+  viaTaskId?: string | null;
+  /** Set on role changes (M2); the History actor for onMemberWrite. */
+  lastModifiedBy?: PersonId;
+  updatedAt?: TS;
 }
 
 export interface Completion<TS = TimestampLike> {
@@ -212,6 +218,9 @@ export interface Task<TS = TimestampLike> {
   /** Blockers not done yet (subset of blockedByIds), maintained by a Function (M2). */
   openBlockerIds?: TaskId[];
   openBlockerCount?: number;
+  /** Server-written (M2): live direct subtasks, and how many are in a Done status (ux-spec E14). */
+  subtaskCount?: number;
+  subtaskDoneCount?: number;
   timeLoggedMinutes?: number;
   coverAttachmentId?: string | null;
   recurrence?: Recurrence<TS> | null;
@@ -224,7 +233,12 @@ export interface Task<TS = TimestampLike> {
    */
   deletedWith?: TaskId | null;
   /** Server-written integrity note, e.g. a rejected parent change that would form a cycle. */
-  serverNote?: { code: 'parent_cycle'; at: TS } | null;
+  /**
+   * Server-written note about the last Function correction: `parent_cycle` =
+   * a parent change was reverted; `completed_by_all` = the Function moved the
+   * task to Done because its completion became complete (M2).
+   */
+  serverNote?: { code: 'parent_cycle' | 'completed_by_all' | 'member_removed'; at: TS } | null;
   createdAt: TS;
   updatedAt: TS;
   lastModifiedBy: PersonId;
@@ -234,16 +248,77 @@ export interface Task<TS = TimestampLike> {
   snapshot?: MirrorSnapshot<TS>;
 }
 
-/** projects/{p}/tasks/{t}/comments/{commentId} */
+/**
+ * Fixed reaction set (F5), stored as these keys; the app shows `REACTION_EMOJI`.
+ * Array order is the picker order.
+ */
+export const REACTION_KEYS = [
+  'thumbs_up',
+  'heart',
+  'laugh',
+  'party',
+  'surprised',
+  'thanks',
+] as const;
+export type ReactionKey = (typeof REACTION_KEYS)[number];
+export const REACTION_EMOJI: Readonly<Record<ReactionKey, string>> = {
+  thumbs_up: '👍',
+  heart: '❤️',
+  laugh: '😂',
+  party: '🎉',
+  surprised: '😮',
+  thanks: '🙏',
+};
+
+/**
+ * projects/{p}/tasks/{t}/comments/{commentId} (M2, see comments.ts).
+ *
+ * - `body` holds mentions as `<@personId>` tokens, rendered with the viewer's
+ *   own name for that person (L2); `mentionIds` = the ids in the body.
+ * - Threads are one level: a reply's `parentCommentId` is a top-level comment.
+ * - Edit sets `editedAt`; delete is a soft delete (`deletedAt`). The body is
+ *   kept for History; the app shows "Comment deleted".
+ * - `reactions` is keyed by person: personId -> reaction keys. Each person
+ *   changes only their own entry.
+ */
 export interface Comment<TS = TimestampLike> {
   authorId: PersonId;
   body: string;
-  parentCommentId?: string | null;
-  mentionIds?: PersonId[];
-  reactions?: Record<string, PersonId[]>;
+  parentCommentId: string | null;
+  mentionIds: PersonId[];
+  reactions: Record<PersonId, ReactionKey[]>;
   createdAt: TS;
-  editedAt?: TS | null;
-  deletedAt?: TS | null;
+  editedAt: TS | null;
+  deletedAt: TS | null;
+  updatedAt: TS;
+  lastModifiedBy: PersonId;
+}
+
+/** Relations (glossary): the stored type of one side; the other task stores the inverse. */
+export const RELATION_TYPES = [
+  'blocked_by',
+  'blocks',
+  'relates_to',
+  'clones',
+  'cloned_by',
+] as const;
+export type RelationType = (typeof RELATION_TYPES)[number];
+
+/**
+ * projects/{p}/tasks/{t}/links/{relationId} (M2, see relations.ts). One doc
+ * per pair of tasks on each side; id = relationDocId(otherProjectId, otherTaskId).
+ * The client writes one side; onRelationWrite writes the inverse on the other
+ * task and maintains blockedByIds / openBlockerIds / openBlockerCount.
+ * Removal is a soft delete (`deletedAt`).
+ */
+export interface Relation<TS = TimestampLike> {
+  type: RelationType;
+  otherProjectId: ProjectId;
+  otherTaskId: TaskId;
+  createdBy: PersonId;
+  createdAt: TS;
+  deletedAt: TS | null;
+  updatedAt: TS;
   lastModifiedBy: PersonId;
 }
 
@@ -280,8 +355,59 @@ export const AUDIT_EVENT_TYPES = [
   'attachment_removed',
   'moved_project',
   'shared_whatsapp',
+  // M2: "{actor} added {name} to the project" (Also add to project) and "{name} joined Karyavali".
+  'added_to_project',
+  'person_joined',
 ] as const;
 export type AuditEventType = (typeof AUDIT_EVENT_TYPES)[number];
+
+/**
+ * projectCards/{projectId} (M2, ux-spec E13): a Function-maintained projection
+ * of a project for people with task-only access, who cannot read the project.
+ * Readable by everyone in `accessIds` (members and task-only people).
+ */
+export interface ProjectCard<TS = TimestampLike> {
+  name: string;
+  key: string;
+  color: string | null;
+  avatar: string | null;
+  columns: Column[];
+  tags: Record<string, Tag>;
+  deletedColumns: Record<string, DeletedColumn>;
+  archived: boolean;
+  personal: boolean;
+  ownerId: PersonId;
+  memberIds: PersonId[];
+  /** Non-members who are assignees or responsible on a live task. */
+  taskAccessIds: PersonId[];
+  /** memberIds + taskAccessIds (rules read this). */
+  accessIds: PersonId[];
+  updatedAt: TS;
+}
+
+/** Project History (projects/{p}/audit/{eventId}, M2): membership events, server-written. */
+export const PROJECT_AUDIT_EVENT_TYPES = [
+  'member_added',
+  'member_role_changed',
+  'member_joined',
+  'member_removed',
+  'member_left',
+  'owner_transferred',
+  'default_completion_changed',
+] as const;
+export type ProjectAuditEventType = (typeof PROJECT_AUDIT_EVENT_TYPES)[number];
+
+/** projects/{p}/audit/{eventId}: same envelope as task History. */
+export interface ProjectAuditEvent<TS = TimestampLike> {
+  at: TS;
+  actorId: PersonId | null;
+  actorKind: AuditActorKind;
+  type: ProjectAuditEventType;
+  field: string | null;
+  old: unknown;
+  new: unknown;
+  meta: Record<string, unknown> | null;
+}
 
 /**
  * Task fields recorded as `field_changed`. Other fields have their own event

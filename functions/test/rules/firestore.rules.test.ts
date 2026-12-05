@@ -334,32 +334,7 @@ describe('members', () => {
     await assertFails(getDoc(doc(as('mallory'), 'projects/P/members/bob')));
   });
 
-  it('owner invites; members add by assignment only; viewers cannot add', async () => {
-    await assertSucceeds(
-      setDoc(doc(as('alice'), 'projects/P/members/dan'), member('viewer', 'invite', 'alice')),
-    );
-    await assertSucceeds(
-      setDoc(doc(as('bob'), 'projects/P/members/erin'), {
-        ...member('member', 'assignment', 'bob'),
-        state: 'pending',
-      }),
-    );
-    await assertFails(
-      setDoc(doc(as('bob'), 'projects/P/members/fay'), member('member', 'invite', 'bob')),
-    );
-    await assertFails(
-      setDoc(doc(as('bob'), 'projects/P/members/fay'), member('viewer', 'assignment', 'bob')),
-    );
-    await assertFails(
-      setDoc(doc(as('vera'), 'projects/P/members/fay'), member('member', 'assignment', 'vera')),
-    );
-    await assertFails(
-      setDoc(doc(as('alice'), 'projects/P/members/gus'), member('owner', 'invite', 'alice')),
-    );
-    await assertFails(
-      setDoc(doc(as('alice'), 'projects/P/members/hal'), member('member', 'invite', 'bob')),
-    );
-  });
+  // Invites, roles, leave and remove (M2): see firestore.m2.rules.test.ts.
 
   it('outsiders cannot add themselves to an existing project', async () => {
     await assertFails(
@@ -374,21 +349,6 @@ describe('members', () => {
         member('member', 'assignment', 'mallory'),
       ),
     );
-  });
-
-  it('owner changes roles of others, not to owner', async () => {
-    await assertSucceeds(updateDoc(doc(as('alice'), 'projects/P/members/bob'), { role: 'viewer' }));
-    await assertFails(updateDoc(doc(as('alice'), 'projects/P/members/vera'), { role: 'owner' }));
-    await assertFails(updateDoc(doc(as('alice'), 'projects/P/members/vera'), { state: 'pending' }));
-    await assertFails(updateDoc(doc(as('bob'), 'projects/P/members/vera'), { role: 'member' }));
-    await assertFails(updateDoc(doc(as('bob'), 'projects/P/members/bob'), { role: 'owner' }));
-  });
-
-  it('members leave; the owner removes others but cannot leave', async () => {
-    await assertFails(deleteDoc(doc(as('bob'), 'projects/P/members/vera')));
-    await assertSucceeds(deleteDoc(doc(as('vera'), 'projects/P/members/vera')));
-    await assertFails(deleteDoc(doc(as('alice'), 'projects/P/members/alice')));
-    await assertSucceeds(deleteDoc(doc(as('alice'), 'projects/P/members/bob')));
   });
 });
 
@@ -611,18 +571,7 @@ describe('comments', () => {
     await assertFails(setDoc(doc(as('mallory'), 'projects/Q/tasks/T2/comments/n3'), c('mallory')));
   });
 
-  it('authors edit and soft-delete their own; nobody hard-deletes', async () => {
-    const ref = (db: Firestore) => doc(db, 'projects/P/tasks/T1/comments/c1');
-    await assertSucceeds(updateDoc(ref(as('bob')), { body: 'hi!', lastModifiedBy: 'bob' }));
-    await assertFails(
-      updateDoc(ref(as('alice')), { body: 'edited by owner', lastModifiedBy: 'alice' }),
-    );
-    await assertFails(updateDoc(ref(as('bob')), { authorId: 'alice', lastModifiedBy: 'bob' }));
-    await assertSucceeds(
-      updateDoc(ref(as('bob')), { deletedAt: serverTimestamp(), lastModifiedBy: 'bob' }),
-    );
-    await assertFails(deleteDoc(ref(as('bob'))));
-  });
+  // Edit, delete, threads and reactions (M2): see firestore.m2.rules.test.ts.
 });
 
 describe('audit (History)', () => {

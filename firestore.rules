@@ -105,6 +105,12 @@ service cloud.firestore {
         allow read, delete: if isOwner();
         allow create, update: if isOwner() && validPin();
       }
+      // Text of my deleted comments (M2, A27 revised): written by onCommentWrite, readable
+      // only by the author; History shows everyone just "deleted a comment".
+      match /deletedComments/{docId} {
+        allow read: if isOwner();
+        allow write: if false;
+      }
       // Other user-owned data: owner only.
       match /{sub}/{docId} {
         allow read, write: if isOwner() && sub in ['devices', 'inbox', 'prefs', 'savedFilters', 'groups'];
@@ -114,6 +120,13 @@ service cloud.firestore {
     // Public projection (state, displayName, avatarUrl, phoneMasked).
     match /peoplePublic/{personId} {
       allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // Project cards (M2, ux-spec E13): Function-written projection of a project's name, key,
+    // colour, Statuses and tags for members and task-only people (accessIds).
+    match /projectCards/{projectId} {
+      allow read: if hasPid() && (resource == null || pid() in resource.data.accessIds);
       allow write: if false;
     }
 
@@ -144,6 +157,7 @@ service cloud.firestore {
 
       // `resource == null`: a listener may attach to a project the creator's batch hasn't
       // committed yet (offline-first create). It only reveals that this id doesn't exist.
+      // Task-only people read projectCards/{projectId} instead (name, key, Statuses, tags).
       allow read: if hasPid() && (resource == null || pid() in resource.data.memberIds);
 
       // Created together with the creator's owner member doc in one batch
@@ -163,22 +177,53 @@ service cloud.firestore {
       // Settings (name, key, colour, avatar, Statuses, tags, completion mode,
       // archived, columnMoves): owner only. Membership, the number counter and
       // the deleted-Status/tag records are server-managed.
-      allow update: if hasRole(projectId, ['owner'])
-        && stampedByMe()
-        && validProjectFields()
-        && !changedKeys().hasAny(['ownerId', 'memberIds', 'nextNumber', 'createdAt', 'personal',
-            'deletedColumns', 'deletedTags']);
+      allow update: if (hasRole(projectId, ['owner'])
+          && stampedByMe()
+          && validProjectFields()
+          && !changedKeys().hasAny(['ownerId', 'memberIds', 'nextNumber', 'createdAt', 'personal',
+              'deletedColumns', 'deletedTags']))
+        || memberAddsTags();
+
+      // M2 (ux-spec E40): a Member may add new tags (T7). Renaming and deleting tags stay
+      // Owner-only, so existing entries must be untouched.
+      function memberAddsTags() {
+        return hasRole(projectId, ['member'])
+          && resource.data.get('archived', false) == false
+          && stampedByMe()
+          && validProjectFields()
+          && changedKeys().hasOnly(['tags', 'lastModifiedBy', 'updatedAt'])
+          && data().tags.diff(resource.data.tags).removedKeys().size() == 0
+          && data().tags.diff(resource.data.tags).changedKeys().size() == 0;
+      }
 
       allow delete: if false;
-      // ---------- members ----------
+      // ---------- members (M2) ----------
+      // Only the Owner adds people (invite or "Also add to project") and changes roles (A28).
+      // Leave, remove and transfer ownership are callables: History needs the actor and
+      // ownership moves atomically. memberIds, pending -> active and membership History are
+      // kept by Functions. The Personal project never has other members (A21).
       match /members/{memberId} {
+        function personPublicPath(personId) {
+          return /databases/$(database)/documents/peoplePublic/$(personId);
+        }
         function validMember() {
-          return data().keys().hasOnly(['role', 'state', 'addedBy', 'addedAt', 'via'])
+          return data().keys().hasOnly(['role', 'state', 'addedBy', 'addedAt', 'via', 'viaTaskId',
+              'lastModifiedBy', 'updatedAt'])
             && data().role in ['owner', 'member', 'viewer']
             && data().state in ['active', 'pending']
             && data().addedBy == pid()
             && data().addedAt == request.time
-            && data().via in ['invite', 'assignment', 'creator'];
+            && data().via in ['invite', 'assignment', 'creator']
+            && optionalStringOfSize(data(), 'viaTaskId', 200);
+        }
+        // The person exists, and state is pending exactly when they are not on Karyavali yet.
+        function stateMatchesPerson() {
+          return exists(personPublicPath(memberId))
+            && data().state == (get(personPublicPath(memberId)).data.state == 'active' ? 'active' : 'pending');
+        }
+        function sharedActiveProject() {
+          return !projectId.matches('^personal_.*')
+            && get(projectPath(projectId)).data.get('archived', false) == false;
         }
 
         allow read: if isProjectMember(projectId) || projectNotCreatedYet(projectId);
@@ -191,29 +236,32 @@ service cloud.firestore {
             && data().via == 'creator'
             && !exists(projectPath(projectId))
             && getAfter(projectPath(projectId)).data.ownerId == pid())
-          // 2. Owner invites a Member or Viewer.
+          // 2. The owner invites a Member or Viewer, or adds a Member while assigning.
           || (memberId != pid()
             && hasRole(projectId, ['owner'])
-            && data().role in ['member', 'viewer']
-            && data().via == 'invite')
-          // 3. Assigning a non-member adds them as Member (owner or member may do it).
-          || (memberId != pid()
-            && canEdit(projectId)
-            && data().role == 'member'
-            && data().via == 'assignment')
+            && sharedActiveProject()
+            && stateMatchesPerson()
+            && ((data().role in ['member', 'viewer'] && data().via == 'invite')
+              || (data().role == 'member' && data().via == 'assignment')))
         );
 
-        // Owner changes another person's role (ownership transfer comes later, M2).
+        // Owner changes another person's role between Member and Viewer. Ownership moves only
+        // through the transferOwnership callable.
         allow update: if hasRole(projectId, ['owner'])
           && memberId != pid()
-          && changedKeys().hasOnly(['role'])
+          && resource.data.role != 'owner'
+          && stampedByMe()
+          && changedKeys().hasOnly(['role', 'lastModifiedBy', 'updatedAt'])
           && data().role in ['member', 'viewer'];
 
-        // Leave (anyone but the owner) or removal by the owner.
-        allow delete: if hasPid() && (
-          (memberId == pid() && resource.data.role != 'owner')
-          || (memberId != pid() && hasRole(projectId, ['owner']))
-        );
+        // Leave and remove go through callables (leaveProject, removeMember).
+        allow delete: if false;
+      }
+
+      // ---------- project History (M2, membership events) ----------
+      match /audit/{eventId} {
+        allow read: if isProjectMember(projectId);
+        allow write: if false;
       }
 
       // ---------- tasks ----------
@@ -281,12 +329,11 @@ service cloud.firestore {
           && data().creatorId == pid()
           && data().get('deletedAt', null) == null;
 
-        // Task-only access for assignees / responsible people who are not
-        // editors: move status, mark their own completion, tick checklist
-        // items. Nothing else (no reassigning, editing, deleting).
+        // Assignee rights follow the assignment, not the role (ux-spec 12.1, E15): any
+        // assignee (a Viewer, or a non-member with task-only access) may move the status, mark
+        // their own completion and tick checklist items. Nothing else (no editing, deleting).
         function isTaskPerson() {
-          return hasPid()
-            && (pid() in resource.data.get('assigneeIds', []) || pid() in resource.data.get('responsibleIds', []));
+          return hasPid() && pid() in resource.data.get('assigneeIds', []);
         }
         function assigneeUpdate() {
           return isTaskPerson()
@@ -330,7 +377,21 @@ service cloud.firestore {
             && data().get('deletedWith', null) == null;
         }
 
-        allow update: if editorUpdate() || ownerRestore() || assigneeUpdate();
+        // "Unassign me" (E16): an assignee removes only their own id; responsibleIds follows
+        // (the creator when nobody is left).
+        function unassignSelf() {
+          let left = resource.data.get('assigneeIds', []).removeAll([pid()]);
+          return isTaskPerson()
+            && !wasDeleted()
+            && resource.data.get('archived', false) == false
+            && projectActive()
+            && stampedByMe()
+            && changedKeys().hasOnly(['assigneeIds', 'responsibleIds', 'lastModifiedBy', 'updatedAt'])
+            && data().assigneeIds == left
+            && data().get('responsibleIds', []) == (left.size() > 0 ? left : [resource.data.creatorId]);
+        }
+
+        allow update: if editorUpdate() || ownerRestore() || assigneeUpdate() || unassignSelf();
 
         // Hard delete never: History needs the deleter (soft delete only).
         allow delete: if false;
@@ -338,28 +399,121 @@ service cloud.firestore {
           return canReadTaskDoc(projectId, get(taskPath(projectId, taskId)).data);
         }
 
-        // ---------- comments ----------
+        // ---------- comments (M2) ----------
+        // Owners, members and the task's assignees (any role, or no role) comment, reply and
+        // react; Viewers who are not assigned do not (A11). Authors edit and soft-delete their
+        // own (no moderation). Threads are one level deep. Reactions: six fixed keys, each
+        // person changes only their own entry, not audited.
         match /comments/{commentId} {
-          function validBody() {
-            return isStringOfSize(data().body, 1, 10000);
+          function commentPath(id) {
+            return /databases/$(database)/documents/projects/$(projectId)/tasks/$(taskId)/comments/$(id);
           }
-          allow read: if canReadParentTask();
-          function isParentTaskPerson() {
+          function mayComment() {
             let task = get(taskPath(projectId, taskId)).data;
-            return hasPid() && (pid() in task.get('assigneeIds', []) || pid() in task.get('responsibleIds', []));
+            return (canEdit(projectId) || (hasPid() && pid() in task.get('assigneeIds', [])))
+              && task.get('deletedAt', null) == null
+              && task.get('archived', false) == false
+              && projectActive();
           }
-          // Editors and the task's assignees comment; Viewers do not.
-          allow create: if (canEdit(projectId) || isParentTaskPerson())
+          function validComment() {
+            return data().keys().hasOnly(['authorId', 'body', 'parentCommentId', 'mentionIds',
+                'reactions', 'createdAt', 'editedAt', 'deletedAt', 'updatedAt', 'lastModifiedBy'])
+              && data().authorId is string
+              && data().body is string && data().body.size() <= 10000
+              && (data().body.size() >= 1 || data().get('deletedAt', null) != null)
+              && data().get('mentionIds', []) is list && data().get('mentionIds', []).size() <= 50
+              && data().get('reactions', {}) is map;
+          }
+          // A reply points at an existing top-level comment of this task.
+          function validThread() {
+            let p = data().get('parentCommentId', null);
+            return p == null
+              || (p is string && p != commentId && exists(commentPath(p))
+                && get(commentPath(p)).data.get('parentCommentId', null) == null);
+          }
+          function liveComment() {
+            return resource.data.get('deletedAt', null) == null;
+          }
+          function myReactionsValid() {
+            let mine = data().reactions.get(pid(), []);
+            return mine is list && mine.size() <= 6
+              && mine.hasOnly(['thumbs_up', 'heart', 'laugh', 'party', 'surprised', 'thanks']);
+          }
+
+          allow read: if canReadParentTask();
+
+          allow create: if mayComment()
             && stampedByMe()
+            && validComment()
             && data().authorId == pid()
-            && validBody()
-            && data().get('deletedAt', null) == null;
-          // Author edits or soft-deletes their own comment.
+            && data().body.size() >= 1
+            && validThread()
+            && data().get('createdAt', request.time) == request.time
+            && data().get('editedAt', null) == null
+            && data().get('deletedAt', null) == null
+            && data().get('reactions', {}).size() == 0;
+
+          // Author edits (editedAt = now) or soft-deletes (deletedAt = now, body cleared; the
+          // old text stays in History).
+          function authorUpdate() {
+            return resource.data.authorId == pid()
+              && liveComment()
+              && changedKeys().hasOnly(['body', 'mentionIds', 'editedAt', 'deletedAt', 'updatedAt', 'lastModifiedBy'])
+              && (data().get('deletedAt', null) == null
+                ? (data().body.size() >= 1 && (!changedKeys().hasAny(['body']) || data().editedAt == request.time))
+                : (data().deletedAt == request.time && data().body == ''));
+          }
+          function reactionUpdate() {
+            return liveComment()
+              && changedKeys().hasOnly(['reactions', 'updatedAt', 'lastModifiedBy'])
+              && data().reactions.diff(resource.data.get('reactions', {})).affectedKeys().hasOnly([pid()])
+              && myReactionsValid();
+          }
           allow update: if hasPid()
-            && resource.data.authorId == pid()
+            && mayComment()
             && stampedByMe()
-            && validBody()
-            && !changedKeys().hasAny(['authorId', 'createdAt', 'parentCommentId']);
+            && validComment()
+            && (authorUpdate() || reactionUpdate());
+          allow delete: if false;
+        }
+
+        // ---------- relations (M2, `links`) ----------
+        // Owners and members add, retype and remove (soft delete) a relation on the task they
+        // are on; the other task must exist and be readable by them. One doc per pair:
+        // id = otherProjectId + '__' + otherTaskId. onRelationWrite writes the other side.
+        match /links/{relationId} {
+          function validRelation() {
+            return data().keys().hasOnly(['type', 'otherProjectId', 'otherTaskId', 'createdBy',
+                'createdAt', 'deletedAt', 'updatedAt', 'lastModifiedBy'])
+              && data().type in ['blocked_by', 'blocks', 'relates_to', 'clones', 'cloned_by']
+              && isStringOfSize(data().otherProjectId, 1, 200)
+              && isStringOfSize(data().otherTaskId, 1, 200)
+              && relationId == data().otherProjectId + '__' + data().otherTaskId
+              && !(data().otherProjectId == projectId && data().otherTaskId == taskId);
+          }
+          function mayRelate() {
+            let task = get(taskPath(projectId, taskId)).data;
+            return canEdit(projectId)
+              && projectActive()
+              && stampedByMe()
+              && task.get('deletedAt', null) == null;
+          }
+          function otherReadable() {
+            let other = taskPath(data().otherProjectId, data().otherTaskId);
+            return exists(other) && canReadTaskDoc(data().otherProjectId, get(other).data);
+          }
+
+          allow read: if canReadParentTask();
+          allow create: if mayRelate()
+            && validRelation()
+            && data().createdBy == pid()
+            && data().get('deletedAt', null) == null
+            && otherReadable();
+          allow update: if mayRelate()
+            && validRelation()
+            && changedKeys().hasOnly(['type', 'deletedAt', 'updatedAt', 'lastModifiedBy'])
+            && (data().get('deletedAt', null) == null || data().deletedAt == request.time)
+            && otherReadable();
           allow delete: if false;
         }
 

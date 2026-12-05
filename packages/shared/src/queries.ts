@@ -64,6 +64,21 @@ export const TASK_QUERIES = {
     ],
     orderBy: [['order', 'asc']],
   },
+  /**
+   * T3 subtasks for a task-only person (ux-spec E14): only the subtasks
+   * assigned to me (rules deny the others). Use the parent's
+   * subtaskCount / subtaskDoneCount for "SUBTASKS · 1 of 3". Params: parent
+   * task id, then my pid.
+   */
+  subtasksAssignedToMe: {
+    scope: 'collection',
+    where: [
+      ['parentId', '==', PARAM],
+      ['assigneeIds', 'array-contains', PARAM],
+      ['deletedAt', '==', null],
+    ],
+    orderBy: [['order', 'asc']],
+  },
   /** T1 My Tasks, open sections: param = my pid. Due/priority grouping on the device. */
   myTasksOpen: {
     scope: 'collectionGroup',
@@ -86,6 +101,81 @@ export const TASK_QUERIES = {
     ],
     orderBy: [['updatedAt', 'desc']],
   },
+  /**
+   * M2 global search and "Assigned to me" across projects: live tasks I am
+   * assigned to anywhere, including other people's projects where I only
+   * have task-only access. Newest first; page with limit().
+   */
+  assignedToMe: {
+    scope: 'collectionGroup',
+    where: [
+      ['assigneeIds', 'array-contains', PARAM],
+      ['archived', '==', false],
+      ['deletedAt', '==', null],
+    ],
+    orderBy: [['updatedAt', 'desc']],
+  },
 } as const satisfies Record<string, QueryShape>;
 
 export type TaskQueryName = keyof typeof TASK_QUERIES;
+
+/** A query on a task subcollection (comments, links) or the members subcollection. */
+export interface SubcollectionQueryShape {
+  /** Collection path template; fill with `paths`/COL, e.g. projects/{p}/tasks/{t}/comments. */
+  collection: string;
+  where: readonly (readonly [string, WhereOp, unknown])[];
+  orderBy: readonly (readonly [string, Direction])[];
+}
+
+/** M2 queries on subcollections. Single-field orderings: no composite index needed. */
+export const SUB_QUERIES = {
+  /**
+   * T3 Comments: every comment of a task, oldest first, deleted ones
+   * included (a deleted comment with replies shows "Comment deleted"). Group
+   * with `groupThreads`.
+   */
+  comments: {
+    collection: 'projects/{projectId}/tasks/{taskId}/comments',
+    where: [],
+    orderBy: [['createdAt', 'asc']],
+  },
+  /** T3 Relations section: every relation doc; show live ones (`groupRelations`). */
+  relations: {
+    collection: 'projects/{projectId}/tasks/{taskId}/links',
+    where: [],
+    orderBy: [],
+  },
+  /** J12 Members (project members only; task-only people cannot read it). */
+  members: {
+    collection: 'projects/{projectId}/members',
+    where: [],
+    orderBy: [],
+  },
+  /** Project History (membership events), newest first. */
+  projectHistory: {
+    collection: 'projects/{projectId}/audit',
+    where: [],
+    orderBy: [['at', 'desc']],
+  },
+} as const satisfies Record<string, SubcollectionQueryShape>;
+
+/** Project-level queries. */
+export const PROJECT_QUERIES = {
+  /** My projects (member, any role). */
+  mine: {
+    collection: 'projects',
+    where: [['memberIds', 'array-contains', PARAM]],
+    orderBy: [],
+  },
+  /**
+   * Project cards (name, key, colour, Statuses, tags) of every project I can
+   * see a task in, including projects where I only have task-only access
+   * (ux-spec E13). A single card can also be read with
+   * `getDoc(doc(db, paths.projectCard(id)))`.
+   */
+  cards: {
+    collection: 'projectCards',
+    where: [['accessIds', 'array-contains', PARAM]],
+    orderBy: [],
+  },
+} as const satisfies Record<string, SubcollectionQueryShape>;

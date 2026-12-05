@@ -23,6 +23,8 @@ export const LIMITS = {
   checklistText: 500,
   maxChecklistItems: 200,
   maxAssignees: 50,
+  commentBody: 10_000,
+  maxMentions: 50,
 } as const;
 
 /** The UI creates and shows subtasks up to this depth (top-level task = depth 1). The model allows any depth. */
@@ -45,6 +47,10 @@ export type ValidationCode =
   | 'same_column'
   | 'depth_limit'
   | 'cycle'
+  | 'nested_reply'
+  | 'self_relation'
+  | 'deleted'
+  | 'not_allowed'
   | 'invalid';
 
 /** Thrown by the write contracts when input is invalid. */
@@ -128,6 +134,11 @@ export function validateTagName(name: unknown): ValidationCode | null {
 
 export function validateChecklistText(text: unknown): ValidationCode | null {
   return textCode(text, LIMITS.checklistText, true);
+}
+
+/** Comment bodies: 1–10 000 characters after trimming (newlines allowed). */
+export function validateCommentBody(body: unknown): ValidationCode | null {
+  return textCode(body, LIMITS.commentBody, true);
 }
 
 /**

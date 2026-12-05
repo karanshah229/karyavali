@@ -8,3 +8,7 @@ export * from './validation';
 export * from './contracts';
 export * from './queries';
 export * from './history';
+export * from './members';
+export * from './assignment';
+export * from './comments';
+export * from './relations';

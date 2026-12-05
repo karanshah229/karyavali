@@ -1,11 +1,217 @@
+import { logger } from 'firebase-functions';
+import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { COL, type MemberCallableErrorCode, type ProjectAuditEventType } from '@karyavali/shared';
+import { diffMember } from '../audit/diff';
+import { writeAuditEvents, writeProjectAuditEvents } from '../audit/service';
 import { db } from '../lib/admin';
 import { syncMemberIds } from '../projects/service';
+import { syncTaskAccess, unassignEverywhere } from '../collab/service';
+import { requirePid } from './people';
 
-/** Keep projects/{p}.memberIds equal to the ids in projects/{p}/members. */
+/**
+ * Member doc writes:
+ * 1. projects/{p}.memberIds = ids in members/ (rules and queries use it);
+ * 2. a pending member whose person is already on Karyavali becomes active;
+ * 3. project History (added, role changed, joined); "Also add to project"
+ *    also writes `added_to_project` on the task being assigned;
+ * 4. the person's task-only access on the project card.
+ */
 export const onMemberWrite = onDocumentWritten(
   'projects/{projectId}/members/{personId}',
   async (event) => {
-    await syncMemberIds(db(), event.params.projectId);
+    const { projectId, personId } = event.params;
+    const before = event.data?.before.data() ?? null;
+    const after = event.data?.after.data() ?? null;
+    const firestore = db();
+    await syncMemberIds(firestore, projectId);
+
+    if (after?.state === 'pending') {
+      const pub = await firestore.collection(COL.peoplePublic).doc(personId).get();
+      if (pub.get('state') === 'active') {
+        await event.data?.after.ref.update({ state: 'active' });
+        logger.info('pending member already active', { projectId, personId });
+      }
+    }
+
+    const { drafts, actor } = diffMember(personId, before, after);
+    await writeProjectAuditEvents(firestore, projectId, event.id, actor, drafts);
+
+    if (!before && after?.via === 'assignment' && typeof after.viaTaskId === 'string') {
+      const task = await firestore
+        .collection(COL.projects)
+        .doc(projectId)
+        .collection(COL.tasks)
+        .doc(after.viaTaskId)
+        .get();
+      if (task.exists)
+        await writeAuditEvents(
+          firestore,
+          projectId,
+          after.viaTaskId,
+          `${event.id}_task`,
+          { actorId: typeof after.addedBy === 'string' ? after.addedBy : null, actorKind: 'user' },
+          [
+            {
+              type: 'added_to_project',
+              field: 'members',
+              old: null,
+              new: personId,
+              meta: { personId, pending: after.state === 'pending' },
+            },
+          ],
+        );
+    }
+
+    if (!before || !after) await syncTaskAccess(firestore, projectId, [personId]);
   },
 );
+
+// ---------------------------------------------------------------- callables
+
+function fail(code: MemberCallableErrorCode, message: string): never {
+  throw new HttpsError('failed-precondition', message, { code });
+}
+
+function idArg(v: unknown, name: string): string {
+  if (typeof v !== 'string' || !v || v.length > 128 || v.includes('/'))
+    throw new HttpsError('invalid-argument', `${name} is required`);
+  return v;
+}
+
+function args(data: unknown): Record<string, unknown> {
+  return data && typeof data === 'object' ? (data as Record<string, unknown>) : {};
+}
+
+function projectAudit(
+  tx: Transaction,
+  projectId: string,
+  id: string,
+  actorId: string,
+  type: ProjectAuditEventType,
+  field: string,
+  oldValue: unknown,
+  newValue: unknown,
+  meta: Record<string, unknown>,
+): void {
+  const ref = db().collection(COL.projects).doc(projectId).collection(COL.audit).doc(id);
+  tx.set(ref, {
+    type,
+    field,
+    old: oldValue,
+    new: newValue,
+    meta,
+    actorId,
+    actorKind: 'user',
+    at: FieldValue.serverTimestamp(),
+  });
+}
+
+/** Any member except the owner leaves the project. */
+export const leaveProject = onCall(async (request) => {
+  const pid = requirePid(request);
+  const projectId = idArg(args(request.data).projectId, 'projectId');
+  const firestore = db();
+  const memberRef = firestore.doc(`${COL.projects}/${projectId}/${COL.members}/${pid}`);
+  await firestore.runTransaction(async (tx) => {
+    const m = await tx.get(memberRef);
+    if (!m.exists) fail('not_member', 'You are not a member of this project');
+    if (m.get('role') === 'owner') fail('owner_cannot_leave', 'Transfer ownership first');
+    tx.delete(memberRef);
+    projectAudit(
+      tx,
+      projectId,
+      `leave_${Date.now()}_${pid}`,
+      pid,
+      'member_left',
+      'members',
+      pid,
+      null,
+      {
+        personId: pid,
+        role: m.get('role') ?? null,
+      },
+    );
+  });
+  return { ok: true };
+});
+
+/** The owner removes a member or viewer; `unassign: true` also unassigns them from every task. */
+export const removeMember = onCall(async (request) => {
+  const pid = requirePid(request);
+  const a = args(request.data);
+  const projectId = idArg(a.projectId, 'projectId');
+  const personId = idArg(a.personId, 'personId');
+  const unassign = a.unassign === true;
+  const firestore = db();
+  const members = firestore.collection(COL.projects).doc(projectId).collection(COL.members);
+  const [me, target] = await Promise.all([members.doc(pid).get(), members.doc(personId).get()]);
+  if (me.get('role') !== 'owner') fail('not_owner', 'Only the owner can remove people');
+  if (!target.exists) fail('not_member', 'This person is not a member');
+  if (target.get('role') === 'owner') fail('not_owner', 'The owner cannot be removed');
+  const unassignedCount = unassign
+    ? await unassignEverywhere(firestore, projectId, personId, pid)
+    : 0;
+  await firestore.runTransaction(async (tx) => {
+    const t = await tx.get(members.doc(personId));
+    if (!t.exists) return;
+    tx.delete(t.ref);
+    projectAudit(
+      tx,
+      projectId,
+      `remove_${Date.now()}_${personId}`,
+      pid,
+      'member_removed',
+      'members',
+      personId,
+      null,
+      { personId, role: t.get('role') ?? null, unassignedCount },
+    );
+  });
+  return { ok: true, unassignedCount };
+});
+
+/** The owner makes an active member the owner; the old owner becomes a Member. */
+export const transferOwnership = onCall(async (request) => {
+  const pid = requirePid(request);
+  const a = args(request.data);
+  const projectId = idArg(a.projectId, 'projectId');
+  const toPersonId = idArg(a.toPersonId, 'toPersonId');
+  if (toPersonId === pid) throw new HttpsError('invalid-argument', 'Choose another member');
+  const firestore = db();
+  const projectRef = firestore.collection(COL.projects).doc(projectId);
+  await firestore.runTransaction(async (tx) => {
+    const [project, me, target] = await Promise.all([
+      tx.get(projectRef),
+      tx.get(projectRef.collection(COL.members).doc(pid)),
+      tx.get(projectRef.collection(COL.members).doc(toPersonId)),
+    ]);
+    if (!project.exists) throw new HttpsError('not-found', 'Project not found');
+    if (project.get('personal') === true || projectId.startsWith('personal_'))
+      fail('personal_project', 'The Personal project cannot change owner');
+    if (project.get('ownerId') !== pid || me.get('role') !== 'owner')
+      fail('not_owner', 'Only the owner can transfer ownership');
+    if (!target.exists) fail('not_member', 'This person is not a member');
+    if (target.get('state') !== 'active') fail('target_pending', 'They are not on Karyavali yet');
+    const now = FieldValue.serverTimestamp();
+    tx.update(projectRef, { ownerId: toPersonId, lastModifiedBy: pid, updatedAt: now });
+    tx.update(me.ref, { role: 'member', lastModifiedBy: pid, updatedAt: now });
+    tx.update(target.ref, { role: 'owner', lastModifiedBy: pid, updatedAt: now });
+    projectAudit(
+      tx,
+      projectId,
+      `owner_${Date.now()}_${toPersonId}`,
+      pid,
+      'owner_transferred',
+      'ownerId',
+      pid,
+      toPersonId,
+      {
+        fromPersonId: pid,
+        toPersonId,
+      },
+    );
+  });
+  return { ok: true };
+});

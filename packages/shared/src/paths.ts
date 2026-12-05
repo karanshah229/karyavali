@@ -4,9 +4,13 @@ export const COL = {
   peoplePublic: 'peoplePublic',
   phoneKeys: 'phoneKeys',
   projects: 'projects',
+  /** Function-maintained project projections for task-only access (M2). */
+  projectCards: 'projectCards',
   members: 'members',
   tasks: 'tasks',
   comments: 'comments',
+  /** Relations (glossary): blocked by, blocks, relates to, clones, cloned by. */
+  links: 'links',
   audit: 'audit',
   pins: 'pins',
 } as const;
@@ -19,6 +23,7 @@ export const USER_OWNED_SUBCOLLECTIONS = [
   'pins',
   'groups',
   'contacts',
+  'deletedComments',
 ] as const;
 export type UserOwnedSubcollection = (typeof USER_OWNED_SUBCOLLECTIONS)[number];
 
@@ -27,14 +32,20 @@ export const paths = {
   personPublic: (personId: string) => `${COL.peoplePublic}/${personId}`,
   phoneKey: (phoneKey: string) => `${COL.phoneKeys}/${phoneKey}`,
   project: (projectId: string) => `${COL.projects}/${projectId}`,
+  projectCard: (projectId: string) => `${COL.projectCards}/${projectId}`,
   member: (projectId: string, personId: string) =>
     `${COL.projects}/${projectId}/${COL.members}/${personId}`,
   task: (projectId: string, taskId: string) =>
     `${COL.projects}/${projectId}/${COL.tasks}/${taskId}`,
   comment: (projectId: string, taskId: string, commentId: string) =>
     `${COL.projects}/${projectId}/${COL.tasks}/${taskId}/${COL.comments}/${commentId}`,
+  link: (projectId: string, taskId: string, relationId: string) =>
+    `${COL.projects}/${projectId}/${COL.tasks}/${taskId}/${COL.links}/${relationId}`,
   audit: (projectId: string, taskId: string, eventId: string) =>
     `${COL.projects}/${projectId}/${COL.tasks}/${taskId}/${COL.audit}/${eventId}`,
+  /** Project History (membership events, M2). */
+  projectAudit: (projectId: string, eventId: string) =>
+    `${COL.projects}/${projectId}/${COL.audit}/${eventId}`,
   pin: (personId: string, pinId: string) => `${COL.people}/${personId}/${COL.pins}/${pinId}`,
 } as const;
 

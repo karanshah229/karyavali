@@ -156,7 +156,7 @@ describe('diffTask', () => {
         field: 'completion.doneBy',
         old: null,
         new: 'alice',
-        meta: { taskComplete: false },
+        meta: { taskComplete: false, mode: 'all', done: 1, total: 2 },
       },
     ]);
     expect(diffTask(half, full)[0]).toMatchObject({
@@ -244,14 +244,21 @@ describe('diffComment', () => {
         field: 'body',
         old: null,
         new: 'hi',
-        meta: { commentId: 'c1', parentCommentId: 'c0' },
+        meta: { commentId: 'c1', parentCommentId: 'c0', parentAuthorId: null, mentionIds: [] },
       },
     ]);
     expect(diffComment('c1', c(), c({ body: 'hello' }))).toEqual([
-      { type: 'comment_edited', field: 'body', old: 'hi', new: 'hello', meta: { commentId: 'c1' } },
+      {
+        type: 'comment_edited',
+        field: 'body',
+        old: 'hi',
+        new: 'hello',
+        meta: { commentId: 'c1', mentionIds: [], addedMentionIds: [] },
+      },
     ]);
     expect(diffComment('c1', c(), c({ deletedAt: t2 }))).toEqual([
-      { type: 'comment_deleted', field: 'body', old: 'hi', new: null, meta: { commentId: 'c1' } },
+      // The deleted text is not in History (A27 revised): it goes to the author-only store.
+      { type: 'comment_deleted', field: 'body', old: null, new: null, meta: { commentId: 'c1' } },
     ]);
     expect(diffComment('c1', c(), null)[0]).toMatchObject({
       type: 'comment_deleted',

@@ -74,15 +74,23 @@ export function replaceServerTime<T>(value: T, now: unknown): T {
 /** An update payload: Firestore field paths (dots allowed) to values. */
 export type Patch<TS> = Record<string, unknown> & { lastModifiedBy: PersonId; updatedAt: TS };
 
-function stamp<TS>(actorId: PersonId, now: TS, fields: Record<string, unknown>): Patch<TS> {
+/** Add `lastModifiedBy` and `updatedAt` to an update payload (used by every contract module). */
+export function stampPatch<TS>(
+  actorId: PersonId,
+  now: TS,
+  fields: Record<string, unknown>,
+): Patch<TS> {
   if (typeof actorId !== 'string' || actorId.length === 0)
     throw new ContractError('required', 'lastModifiedBy');
   return { ...fields, lastModifiedBy: actorId, updatedAt: now };
 }
 
-function nowOr<TS>(now: TS | undefined): TS {
+/** `now`, or the SERVER_TIME marker when it is omitted. */
+export function serverTimeOr<TS>(now: TS | undefined): TS {
   return (now === undefined ? SERVER_TIME : now) as TS;
 }
+const stamp = stampPatch;
+const nowOr = serverTimeOr;
 
 // ---------------------------------------------------------------- projects
 
