@@ -91,7 +91,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       foregroundImage: './assets/images/adaptive-icon.png',
     },
     // expo-contacts also adds WRITE_CONTACTS; Karyavali only reads the address book.
-    blockedPermissions: ['android.permission.WRITE_CONTACTS'],
+    // SYSTEM_ALERT_WINDOW comes from the Expo template; the app never draws over other apps.
+    blockedPermissions: [
+      'android.permission.WRITE_CONTACTS',
+      'android.permission.SYSTEM_ALERT_WINDOW',
+    ],
     // Android 13+ push permission, asked only after the priming card (ux-spec F6).
     permissions: ['android.permission.POST_NOTIFICATIONS'],
   },

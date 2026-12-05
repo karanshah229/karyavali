@@ -42,7 +42,8 @@ class KaryavaliNotifyModule : Module() {
     }
 
     Function("openNotificationSettings") {
-      val context = appContext.reactContext ?: return@Function
+      // The no-argument Function overload expects Any?, so a bare return@Function (Unit) fails.
+      val context = appContext.reactContext ?: return@Function null
       val intent =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
           Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
