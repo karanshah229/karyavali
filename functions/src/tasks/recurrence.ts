@@ -121,6 +121,7 @@ export async function spawnNextRepeat(
     },
     creatorId: src.creatorId,
     checklist: uncheck(src.checklist),
+    ...(src.fields && typeof src.fields === 'object' ? { fields: src.fields } : {}),
     archived: false,
     deletedAt: null,
     serverOrigin: 'recurrence',
@@ -177,12 +178,25 @@ export async function spawnNextRepeat(
   }))
     if (item) subDocs.push(item);
 
+  // The next task gets its short number here, so History can name it ("Next one created:
+  // {ID}, due {date}") without the next task being on the phone.
+  const projectRef = db.collection(COL.projects).doc(projectId);
+  let nextNumber: number | null = null;
   const created = await db.runTransaction(async (tx) => {
-    const [cur, existing] = await Promise.all([tx.get(oldRef), tx.get(tasks.doc(nextId))]);
+    const [cur, existing, proj] = await Promise.all([
+      tx.get(oldRef),
+      tx.get(tasks.doc(nextId)),
+      tx.get(projectRef),
+    ]);
     const curRec = cur.get('recurrence') as Partial<Recurrence> | null | undefined;
     if (!cur.exists || !curRec || curRec.nextTaskId) return false;
     if (!existing.exists) {
-      tx.create(tasks.doc(nextId), next);
+      const counter = proj.get('nextNumber') as unknown;
+      const n =
+        typeof counter === 'number' && Number.isInteger(counter) && counter >= 1 ? counter : 1;
+      nextNumber = proj.exists ? n : null;
+      tx.create(tasks.doc(nextId), nextNumber === null ? next : { ...next, number: nextNumber });
+      if (proj.exists) tx.update(projectRef, { nextNumber: n + 1 });
       for (const s of subDocs.slice(0, 400)) tx.set(tasks.doc(s.id), s.doc);
     }
     tx.update(oldRef, { 'recurrence.nextTaskId': nextId });
@@ -197,6 +211,7 @@ export async function spawnNextRepeat(
       new: nextId,
       meta: {
         nextTaskId: nextId,
+        nextShortId: key && nextNumber !== null ? shortTaskId(key, nextNumber) : null,
         dueAtMs: plan.dueAtMs,
         dueHasTime: plan.dueHasTime,
         dueDate: plan.dueDate,

@@ -219,12 +219,14 @@ describe('diffTask', () => {
     );
     expect(
       diffTask(task({ fields: { a: { b: 1 } } }), task({ fields: { a: { b: 2 } } }))[0],
-    ).toMatchObject({ field: 'fields' });
+    ).toMatchObject({ field: 'custom:a' }); // M4 (E67): one entry per custom field
   });
 
   it('strips undefined from stored values', () => {
-    const [e] = diffTask(task(), task({ fields: { a: undefined, b: [undefined, 1] } }));
-    expect(e!.new).toEqual({ b: [null, 1] });
+    const drafts = diffTask(task(), task({ fields: { a: undefined, b: [undefined, 1] } }));
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]!.field).toBe('custom:b');
+    expect(drafts[0]!.new).toEqual([null, 1]);
   });
 });
 

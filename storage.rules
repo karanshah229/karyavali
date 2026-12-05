@@ -71,6 +71,27 @@ service firebase.storage {
       allow update, delete: if false;
     }
 
+    // M4 import uploads (E77): imports/{pid}/{importId}.json, the reviewed tasks the phone
+    // sends (≤ 5 MB). Written once by their owner; read and deleted only by the import job
+    // (plus a 1-day lifecycle rule).
+    match /imports/{pid}/{file} {
+      allow create: if hasPid()
+        && request.auth.token.pid == pid
+        && resource == null
+        && file.matches('^[A-Za-z0-9_-]{1,100}[.]json$')
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('application/json.*');
+      allow read, update, delete: if false;
+    }
+
+    // M4 exports (E79): exports/{pid}/{exportId}.{csv|json|zip}, written by exportData. The
+    // owner may read them (fallback when no signed URL is returned); 1-day lifecycle delete.
+    match /exports/{pid}/{file} {
+      allow read: if hasPid() && request.auth.token.pid == pid;
+      allow write: if false;
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }

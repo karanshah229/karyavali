@@ -42,6 +42,16 @@
  * | attachment_removed (M2b) | attachments  | attachmentId / null           | attachmentId, name, mime, size, commentId |
  * | field_changed            | coverAttachmentId | old / new id or null     | oldName, newName (M2b: file names)        |
  * | person_reassigned (M2b)  | assigneeIds  | old personId / new personId   | fromPersonId, toPersonId                  |
+ * | field_changed (M4)       | custom:{fieldId} | old / new stored value    | fieldName, fieldType, oldLabel, newLabel  |
+ * | field_deleted (M4)       | custom:{fieldId} | old value / null          | fieldName, fieldType, oldLabel            |
+ * | field_option_deleted (M4)| custom:{fieldId} | option id / null          | fieldName, fieldType, oldLabel (option)   |
+ * | task_imported (M4)       | null         | null / null                   | fileName, importRef, importId             |
+ * | created_from_template (M4)| null        | null / null                   | templateName                              |
+ *
+ * M4 automation: entries written by a rule have `actorKind: 'automation'`,
+ * `actorId` = the rule id, and every entry's meta also carries
+ * `AutomationHistoryMeta` (`ruleName`, `causeActorId`, `causeEventId`,
+ * `causeType`) for "Automation "{rule}"" and the muted cause line.
  *
  * Long text values (description, comment bodies) are stored truncated (M2,
  * costs.md): `old`/`new` hold the first AUDIT_TEXT_LIMIT characters and
@@ -86,6 +96,71 @@ import type {
   StatusCategory,
   TaskId,
 } from './types';
+
+/** Extra meta on every History entry written by a rule (12B.10, E74). */
+export interface AutomationHistoryMeta {
+  ruleName: string;
+  /** The person whose change started the rule ("After {name} …"). */
+  causeActorId: PersonId | null;
+  causeEventId: string | null;
+  /** created | moved_to | completed | subtasks_done | field_changed:{field}. */
+  causeType: string | null;
+}
+
+/** Meta of M4 field and provenance entries. */
+export interface M4HistoryMeta {
+  field_changed_custom: {
+    fieldName: string;
+    fieldType: string;
+    oldLabel: string | null;
+    newLabel: string | null;
+  };
+  field_deleted: { fieldName: string; fieldType: string; oldLabel: string | null };
+  field_option_deleted: { fieldName: string; fieldType: string; oldLabel: string | null };
+  task_imported: { fileName: string; importRef: string | null; importId: string };
+  created_from_template: { templateName: string };
+}
+
+/**
+ * M4 History sentences (ux-spec 16.3 "M4 History sentences" and "Project
+ * history"). `{field}` = meta.fieldName, values per 12B.5 display rules;
+ * automation entries prefix "Automation "{rule}"" to the M1–M3 verb.
+ */
+export const M4_HISTORY_SENTENCES = {
+  field_set: '{actor} set {field} to {value}',
+  field_changed: '{actor} changed {field} from {old} to {new}',
+  field_changed_text: '{actor} changed {field}',
+  field_cleared: '{actor} cleared {field} (it was {old})',
+  field_turned_on: '{actor} turned on {field}',
+  field_turned_off: '{actor} turned off {field}',
+  field_deleted: '{actor} deleted the field {field} (it was {value})',
+  field_option_deleted: '{actor} deleted the option {option}, so {field} was cleared',
+  automation_actor: 'Automation "{rule}"',
+  cause_moved: 'After {name} moved this to {status}',
+  cause_changed: 'After {name} changed {field}',
+  cause_created: 'After {name} created this',
+  cause_completed: 'After {name} completed this',
+  cause_subtasks_done: 'After {name} completed its last subtask',
+  task_imported: '{actor} imported this from {file} ({id})',
+  task_imported_no_id: '{actor} imported this from {file}',
+  created_from_template: '{actor} created this from the template {template}',
+  // Project history (J13 "Fields and rules").
+  field_added: '{actor} added the field {field} ({type})',
+  field_renamed: '{actor} renamed the field {old} to {new}',
+  field_deleted_project: '{actor} deleted the field {field}',
+  field_option_added: '{actor} added the option {option} to {field}',
+  field_option_renamed: '{actor} renamed the option {old} to {new} in {field}',
+  field_option_deleted_project: '{actor} deleted the option {option} from {field}',
+  rule_added: '{actor} added the rule "{rule}"',
+  rule_changed: '{actor} changed the rule "{rule}"',
+  rule_enabled: '{actor} turned on the rule "{rule}"',
+  rule_disabled: '{actor} turned off the rule "{rule}"',
+  rule_deleted: '{actor} deleted the rule "{rule}"',
+  rule_paused: 'The rule "{rule}" paused: {reason}',
+  tasks_imported: '{actor} imported {n} tasks from {file}',
+  project_from_template: '{actor} created this project from the template {template}',
+} as const;
+export type M4HistorySentenceKey = keyof typeof M4_HISTORY_SENTENCES;
 
 /** Max characters of a text value stored in a History entry (longer ones are truncated + hashed). */
 export const AUDIT_TEXT_LIMIT = 500;
@@ -205,6 +280,8 @@ export interface HistoryMeta {
     | {
         last?: false;
         nextTaskId: TaskId;
+        /** The next task's short ID ("HOME-13"; its number is reserved when it's made). */
+        nextShortId: string | null;
         dueAtMs: number;
         dueHasTime: boolean;
         dueDate: string | null;

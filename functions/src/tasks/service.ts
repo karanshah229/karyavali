@@ -5,7 +5,16 @@ import {
   type Firestore,
   type QuerySnapshot,
 } from 'firebase-admin/firestore';
-import { COL, type Column } from '@karyavali/shared';
+import { COL, type Column, type ServerWriteStamp } from '@karyavali/shared';
+
+/**
+ * M4: stamp of a write that changes many tasks from one settings action
+ * (12B.7, A91). Such writes never start rules; History still credits the
+ * person (lastModifiedBy).
+ */
+export function bulkStamp(reason: string, key: string): ServerWriteStamp {
+  return { kind: 'bulk', id: `${reason}_${key}`.slice(0, 300), reason };
+}
 import { valuesEqual } from '../lib/equality';
 
 const BATCH = 400;
@@ -104,6 +113,7 @@ export async function moveTasksOutOfColumn(
   columnId: string,
   target: Column,
   actorId: string,
+  eventKey = `${Date.now()}`,
 ): Promise<number> {
   const snap = await tasksCol(db, projectId).where('columnId', '==', columnId).get();
   return updateAll(
@@ -115,6 +125,7 @@ export async function moveTasksOutOfColumn(
         statusCategory: target.category,
         lastModifiedBy: actorId,
         updatedAt: FieldValue.serverTimestamp(),
+        serverWrite: bulkStamp('status_deleted', `${eventKey}_${columnId}`),
       },
     })),
   );
@@ -125,6 +136,7 @@ export async function retypeColumnTasks(
   db: Firestore,
   projectId: string,
   column: Column,
+  eventKey = `${Date.now()}`,
 ): Promise<number> {
   const snap: QuerySnapshot = await tasksCol(db, projectId)
     .where('columnId', '==', column.id)
@@ -133,7 +145,13 @@ export async function retypeColumnTasks(
     db,
     snap.docs
       .filter((d) => d.get('statusCategory') !== column.category)
-      .map((d) => ({ ref: d.ref, data: { statusCategory: column.category } })),
+      .map((d) => ({
+        ref: d.ref,
+        data: {
+          statusCategory: column.category,
+          serverWrite: bulkStamp('status_retyped', `${eventKey}_${column.id}`),
+        },
+      })),
   );
 }
 
@@ -143,6 +161,7 @@ export async function removeTagFromTasks(
   projectId: string,
   tagId: string,
   actorId: string,
+  eventKey = `${Date.now()}`,
 ): Promise<number> {
   const snap = await tasksCol(db, projectId).where('tagIds', 'array-contains', tagId).get();
   return updateAll(
@@ -153,6 +172,7 @@ export async function removeTagFromTasks(
         tagIds: FieldValue.arrayRemove(tagId),
         lastModifiedBy: actorId,
         updatedAt: FieldValue.serverTimestamp(),
+        serverWrite: bulkStamp('tag_deleted', `${eventKey}_${tagId}`),
       },
     })),
   );

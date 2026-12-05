@@ -18,6 +18,10 @@
  * M3: moveTask (callable), onTimeLogWrite (History, totals), onPrefsWrite
  *     (digestNextAt), sendDigest (schedule). Linked tasks, repeats, copies
  *     and presence access lists run inside onTaskWrite and onProjectWrite.
+ * M4: onRuleWrite (rule count gate, History), onImportJobWrite (resumable
+ *     import), exportData, createProjectFromTemplate, saveProjectAsTemplate
+ *     (callables). Rule evaluation runs inside onTaskWrite; field clean-up and
+ *     rule pausing inside onProjectWrite and onMemberWrite.
  */
 import './globalOptions';
 
@@ -30,3 +34,10 @@ export { onProjectWrite } from './handlers/projects';
 export { onInboxWrite, sendDueReminders, reassignPerson } from './handlers/notify';
 export { onAttachmentWrite } from './handlers/attachments';
 export { moveTask, onTimeLogWrite, onPrefsWrite, sendDigest } from './handlers/m3';
+export {
+  onRuleWrite,
+  onImportJobWrite,
+  exportData,
+  createProjectFromTemplate,
+  saveProjectAsTemplate,
+} from './handlers/m4';

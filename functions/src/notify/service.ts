@@ -330,6 +330,7 @@ async function deliverOne(
         : null,
     reminderKind: m.reminderKind ?? null,
     reminderTime: typeof m.dueAtMs === 'number' ? formatTime(m.dueAtMs, r.prefs.timeZone) : null,
+    ruleName: m.ruleName ?? null,
   });
   if (!text) return { recipientId: e.recipientId, inboxId, pushed: 0 };
   const badge = await countUnread(db, e.recipientId);

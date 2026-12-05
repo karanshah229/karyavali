@@ -52,6 +52,12 @@ export function reassignTaskUpdate(
       fromPersonId,
       toPersonId,
     },
+    // M4: P8 number moves never start rules (A91).
+    serverWrite: {
+      kind: 'bulk',
+      id: `number_changed_${fromPersonId}_${toPersonId}_${Date.now()}`,
+      reason: 'number_changed',
+    },
   };
   const completion = task.completion as { doneBy?: Record<string, unknown> } | undefined;
   const doneBy = completion?.doneBy ?? {};

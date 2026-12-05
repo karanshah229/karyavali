@@ -29,11 +29,13 @@ import {
 import {
   COL,
   mapColumnByCategory,
+  mapFieldsByName,
   mapTagsByName,
   pinId,
   relationDocId,
   shortTaskId,
   type Column,
+  type FieldDef,
   type MoveErrorCode,
   type MoveTaskResult,
   type Tag,
@@ -133,6 +135,9 @@ export async function moveTaskToProject(
   const toColumns: Column[] = projectInfo(toData).columns;
   const fromTags = (fromData.tags ?? {}) as Record<string, Tag>;
   const toTags = (toData.tags ?? {}) as Record<string, Tag>;
+  const fromFields = (fromData.fieldDefs ?? {}) as Record<string, FieldDef<unknown>>;
+  const toFields = (toData.fieldDefs ?? {}) as Record<string, FieldDef<unknown>>;
+  const droppedFields = new Set<string>();
 
   // 1. Numbers (reuse those of tasks already created by an earlier, failed call).
   const existing = await db.getAll(...docs.map((d) => toTasks.doc(d.id)));
@@ -166,6 +171,13 @@ export async function moveTaskToProject(
     const col = mapColumnByCategory(toColumns, data.statusCategory as string);
     const tags = mapTagsByName(strings(data.tagIds), fromTags, toTags);
     for (const n of tags.droppedTagNames) dropped.add(n);
+    // M4 (E68): field values map by name and type; the rest are dropped and named.
+    const mappedFields = mapFieldsByName(
+      (data.fields ?? null) as Record<string, unknown> | null,
+      fromFields,
+      toFields,
+    );
+    for (const n of mappedFields.droppedFieldNames) droppedFields.add(n);
     const anc = strings(data.ancestorIds);
     const oldShort = fromKey
       ? shortTaskId(fromKey, typeof data.number === 'number' ? data.number : null)
@@ -174,12 +186,15 @@ export async function moveTaskToProject(
     delete rest.mirrorCount;
     delete rest.mirrorTotal;
     delete rest.serverNote;
+    delete rest.serverWrite;
+    delete rest.fields;
     await b.room(1);
     b.set(toTasks.doc(d.id), {
       ...rest,
       columnId: col?.id ?? data.columnId,
       statusCategory: col?.category ?? data.statusCategory,
       tagIds: tags.tagIds,
+      ...(Object.keys(mappedFields.fields).length ? { fields: mappedFields.fields } : {}),
       number: numbers.get(d.id),
       previousShortIds: [...strings(data.previousShortIds), ...(oldShort ? [oldShort] : [])],
       parentId: isRoot ? null : (data.parentId ?? null),
@@ -194,6 +209,7 @@ export async function moveTaskToProject(
 
   // 3. Subcollections.
   const droppedTagNames = [...dropped];
+  const droppedFieldNames = [...droppedFields];
   for (const d of docs) {
     const src = fromTasks.doc(d.id);
     const dst = toTasks.doc(d.id);
@@ -282,6 +298,7 @@ export async function moveTaskToProject(
           : null,
         toShortId: toKey ? shortTaskId(toKey, numbers.get(d.id) ?? null) : null,
         droppedTagNames: d.id === taskId ? droppedTagNames : [],
+        droppedFieldNames: d.id === taskId ? droppedFieldNames : [],
       },
       actorId: callerId,
       actorKind: 'user',
@@ -399,5 +416,6 @@ export async function moveTaskToProject(
     shortId,
     movedCount: docs.length,
     droppedTagNames,
+    droppedFieldNames,
   };
 }

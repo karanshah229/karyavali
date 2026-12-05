@@ -107,7 +107,14 @@ export interface Project<TS = TimestampLike> {
   columns: Column[];
   tags: Record<string, Tag>;
   defaultCompletionMode: CompletionMode;
-  fieldDefs?: Record<string, unknown>;
+  /**
+   * M4 custom fields (ux-spec E63, fields.ts): fieldId -> definition. Owner-written;
+   * deleted ones keep their entry with `deletedAt` so ids are never reused and
+   * History can still name them.
+   */
+  fieldDefs?: Record<string, FieldDef<TS>>;
+  /** M4, server-written: rules of this project that are on and not paused (E73 gate). */
+  activeRuleCount?: number;
   archived: boolean;
   /** True for the Personal project created at sign-up (id personal_<pid>, key ME). */
   personal?: boolean;
@@ -126,9 +133,90 @@ export interface Project<TS = TimestampLike> {
   lastModifiedBy: PersonId;
 }
 
+// ---------------------------------------------------------------- M4 custom fields
+
+/** Field types (ux-spec 12B.2, A71): five, final. */
+export const FIELD_TYPES = ['text', 'number', 'date', 'select', 'yesno'] as const;
+export type FieldType = (typeof FIELD_TYPES)[number];
+
+/** One option of a Select field (ordered, no colour). */
+export interface FieldOption {
+  id: string;
+  name: string;
+}
+
+/** projects/{p}.fieldDefs[fieldId] (E63). `type` never changes after create. */
+export interface FieldDef<TS = TimestampLike> {
+  name: string;
+  type: FieldType;
+  /** Select only (1–20, ordered); [] for other types. */
+  options: FieldOption[];
+  /** Fractional order key (J18 order = T3 row order = Table column order). */
+  order: string;
+  createdAt: TS;
+  /** Soft delete: the entry stays so the id is never reused and History keeps the name. */
+  deletedAt: TS | null;
+}
+
+/**
+ * A stored field value (E64): text string (≤ 500), number, date `YYYY-MM-DD`
+ * (floating day), select option id, yes/no boolean. Absent = empty
+ * (Yes or no absent = No).
+ */
+export type FieldValue = string | number | boolean;
+
+/**
+ * Where a task came from, when it was not made by a person in the app
+ * (create-only). `template` is client-set on starter tasks; `import` is
+ * server-set by the import job. Neither starts rules (E73).
+ */
+export const TASK_ORIGINS = ['import', 'template'] as const;
+export type TaskOrigin = (typeof TASK_ORIGINS)[number];
+
+/**
+ * Who made a write, as far as rules care (12B.7 "Whose changes start
+ * rules"). Only `person` starts rules; see automation.ts `writeOriginOf`.
+ */
+export const WRITE_ORIGINS = [
+  'person',
+  'rule',
+  'import',
+  'recurrence',
+  'mirror',
+  'move',
+  'template',
+  'bulk',
+  'system',
+] as const;
+export type WriteOrigin = (typeof WRITE_ORIGINS)[number];
+
+/**
+ * Server stamp on a task write that was not a person's own change (M4):
+ * a rule run (`rule`) or one settings action that changes many tasks
+ * (`bulk`: J6 delete-and-move, J7 type change, tag / field / option clean-up,
+ * "Remove and unassign", P8 number moves). `id` is unique per write, so the
+ * trigger can tell that this write set it. Clients can never write it.
+ */
+export interface ServerWriteStamp {
+  kind: 'rule' | 'bulk' | 'system';
+  id: string;
+  /** rule: the rule and its run (History actor "Automation "{ruleName}""). */
+  ruleId?: string | null;
+  runId?: string | null;
+  ruleName?: string | null;
+  /** rule: the person whose change started the rule (treated as the actor for notifications). */
+  causeActorId?: string | null;
+  /** rule: the trigger event of the cause write, and what kind of change it was. */
+  causeEventId?: string | null;
+  causeType?: string | null;
+  /** bulk: which settings action (status_deleted, status_retyped, tag_deleted, ...). */
+  reason?: string | null;
+}
+
 export const MEMBER_STATES = ['active', 'pending'] as const;
 export type MemberState = (typeof MEMBER_STATES)[number];
-export const MEMBER_VIA = ['invite', 'assignment', 'creator'] as const;
+/** How a member joined. `import` (M4): an import with "Add these people to {project}" on (server-written). */
+export const MEMBER_VIA = ['invite', 'assignment', 'creator', 'import'] as const;
 export type MemberVia = (typeof MEMBER_VIA)[number];
 
 /** projects/{projectId}/members/{personId} (doc id = personId). */
@@ -287,7 +375,8 @@ export interface Task<TS = TimestampLike> {
   parentId?: TaskId | null;
   ancestorIds?: TaskId[];
   checklist?: ChecklistItem[];
-  fields?: Record<string, unknown>;
+  /** M4 custom field values, fieldId -> value (E64, fields.ts). Editors (Owner, Member) only. */
+  fields?: Record<string, FieldValue>;
   blockedByIds?: TaskId[];
   /** Blockers not done yet (subset of blockedByIds), maintained by a Function (M2). */
   openBlockerIds?: TaskId[];
@@ -371,6 +460,17 @@ export interface Task<TS = TimestampLike> {
   // Make a copy (M3, see copy.ts).
   /** The original this task was copied from (create only); the Function adds the Clones pair. */
   copyOf?: TaskSource | null;
+  // M4
+  /** Create-only provenance: starter task of a template, or imported (never starts rules). */
+  origin?: TaskOrigin | null;
+  /** origin `template`: the template's name ("created this from the template {template}"). */
+  templateName?: string | null;
+  /** origin `import`: the original ID from the file (Jira key or Karyavali ID), ≤ 32 (E78). */
+  importRef?: string | null;
+  /** Server: set on a repeat-created task (M3). */
+  serverOrigin?: 'recurrence' | null;
+  /** Server: stamp of the latest rule or bulk write (never client-written). */
+  serverWrite?: ServerWriteStamp | null;
 }
 
 /**
@@ -509,6 +609,11 @@ export const AUDIT_EVENT_TYPES = [
   'recurrence_stopped',
   'recurrence_spawned',
   'created_from_recurrence',
+  // M4: a field or option deleted (values cleared), imported, starter task of a template.
+  'field_deleted',
+  'field_option_deleted',
+  'task_imported',
+  'created_from_template',
 ] as const;
 export type AuditEventType = (typeof AUDIT_EVENT_TYPES)[number];
 
@@ -525,6 +630,8 @@ export interface ProjectCard<TS = TimestampLike> {
   columns: Column[];
   tags: Record<string, Tag>;
   deletedColumns: Record<string, DeletedColumn>;
+  /** M4 (E65): live field definitions, so task-only people can show field rows in T3. */
+  fieldDefs?: Record<string, FieldDef<TS>>;
   archived: boolean;
   personal: boolean;
   ownerId: PersonId;
@@ -545,6 +652,21 @@ export const PROJECT_AUDIT_EVENT_TYPES = [
   'member_left',
   'owner_transferred',
   'default_completion_changed',
+  // M4 (16.3 "Project history"; the Owner's "Fields and rules" filter in J13).
+  'field_added',
+  'field_renamed',
+  'field_deleted',
+  'field_option_added',
+  'field_option_renamed',
+  'field_option_deleted',
+  'rule_added',
+  'rule_changed',
+  'rule_enabled',
+  'rule_disabled',
+  'rule_deleted',
+  'rule_paused',
+  'tasks_imported',
+  'project_from_template',
 ] as const;
 export type ProjectAuditEventType = (typeof PROJECT_AUDIT_EVENT_TYPES)[number];
 

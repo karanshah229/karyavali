@@ -5,7 +5,11 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import {
   COL,
   cleanSharePersonIds,
+  invalidFieldKeys,
   MIRROR_SOURCE_FIELDS,
+  writeOriginOf,
+  type FieldDef,
+  type ServerWriteStamp,
   SHARE_MAX_PEOPLE,
   type HistoryMeta,
   type RecordShareRequest,
@@ -44,6 +48,8 @@ import { handleMirrorWrite, liveMirrorAdders, refreshMirrorsOf } from '../mirror
 import { accessChanged, writeTaskAccess } from '../presence/service';
 import { shouldSpawnRepeat, spawnNextRepeat } from '../tasks/recurrence';
 import { linkCopy } from '../tasks/copy';
+import { runRulesForWrite } from '../automation/service';
+import type { Actor, AuditDraft } from '../audit/diff';
 
 const TASK_PATH = 'projects/{projectId}/tasks/{taskId}';
 
@@ -86,6 +92,7 @@ export const onTaskWrite = onDocumentWritten(TASK_PATH, async (event) => {
     ...projectInfo(projectData),
     tags: (projectData?.tags ?? {}) as DiffContext['tags'],
     deletedTags: (projectData?.deletedTags ?? {}) as DiffContext['deletedTags'],
+    fieldDefs: (projectData?.fieldDefs ?? {}) as Record<string, FieldDef<unknown>>,
   };
   const parent: ParentInfo | null = parentSnap
     ? {
@@ -143,8 +150,15 @@ export const onTaskWrite = onDocumentWritten(TASK_PATH, async (event) => {
     : null;
 
   // History. A rejected (cyclic) parent change is not recorded.
-  const actor = resolveActor(before, after);
-  let drafts = diffTask(before, after, { ...ctx, actorId: actor.actorId });
+  // M4: a rule's write is recorded once as "Automation "{rule}"" (E74).
+  const origin = writeOriginOf(before, after);
+  const ruleStamp = origin === 'rule' ? (after?.serverWrite as ServerWriteStamp) : null;
+  const personActor = resolveActor(before, after);
+  const actor: Actor = ruleStamp
+    ? { actorId: ruleStamp.ruleId ?? null, actorKind: 'automation' }
+    : personActor;
+  let drafts = diffTask(before, after, { ...ctx, actorId: personActor.actorId });
+  if (ruleStamp) drafts = withAutomationMeta(drafts, ruleStamp);
   if (plan?.cycle) drafts = drafts.filter((d) => d.field !== 'parentId');
   drafts = await withCoverNames(projectId, taskId, drafts);
   const updatedAt = after?.updatedAt as unknown;
@@ -185,8 +199,10 @@ export const onTaskWrite = onDocumentWritten(TASK_PATH, async (event) => {
     before,
     after,
     project: projectData,
-    actorId: actor.actorId,
+    // A rule's change notifies as the person's would; that person counts as the actor (E76).
+    actorId: ruleStamp ? (ruleStamp.causeActorId ?? null) : actor.actorId,
     linkedAdderIds: linkedAdders,
+    rule: ruleStamp ? { ruleId: ruleStamp.ruleId ?? '', ruleName: ruleStamp.ruleName ?? '' } : null,
   }).catch((err: unknown) => {
     logger.error('task notifications failed', { projectId, taskId, error: String(err) });
   });
@@ -202,6 +218,29 @@ export const onTaskWrite = onDocumentWritten(TASK_PATH, async (event) => {
       };
   }
   if (update) await taskRef.update(update);
+  // M4 backstop (E64): values of deleted fields, or of the wrong shape, are dropped.
+  if (after.kind !== 'mirror' && after.fields && typeof after.fields === 'object') {
+    // Values of a just-deleted field or option are left to the clean-up in onProjectWrite,
+    // which records History for each task (E66).
+    const values = after.fields as Record<string, unknown>;
+    const bad = invalidFieldKeys(ctx.fieldDefs, values).filter((k) => {
+      const d = ctx.fieldDefs?.[k];
+      if (!d) return true;
+      if (d.deletedAt != null) return false;
+      return !(d.type === 'select' && typeof values[k] === 'string');
+    });
+    if (bad.length) {
+      const drop: Record<string, unknown> = {
+        serverWrite: {
+          kind: 'system',
+          id: `field_backstop_${event.id}`.slice(0, 300),
+          reason: 'field_backstop',
+        } satisfies ServerWriteStamp,
+      };
+      for (const k of bad) drop[`fields.${k}`] = FieldValue.delete();
+      await taskRef.update(drop);
+    }
+  }
   // M2 derived state on other docs, once this task's own fields (responsibleIds) are written.
   await settleCollaboration(projectId, taskId, before, after);
 
@@ -257,10 +296,33 @@ export const onTaskWrite = onDocumentWritten(TASK_PATH, async (event) => {
       source: { projectId, taskId },
       sourceData: (await taskRef.get()).data() ?? null,
       sourceProject: projectData,
-      actorId: actor.actorId,
+      actorId: personActor.actorId,
       eventKey: event.id,
     });
+
+  // M4: automation rules, last (a person's change to one task only; E73).
+  await runRulesForWrite(firestore, {
+    eventId: event.id,
+    projectId,
+    taskId,
+    before,
+    after,
+    project: projectData,
+  }).catch((err: unknown) => {
+    logger.error('rules failed', { projectId, taskId, error: String(err) });
+  });
 });
+
+/** Add the rule and the change that started it to every entry of a rule's write (E74). */
+function withAutomationMeta(drafts: AuditDraft[], stamp: ServerWriteStamp): AuditDraft[] {
+  const extra = {
+    ruleName: stamp.ruleName ?? null,
+    causeActorId: stamp.causeActorId ?? null,
+    causeEventId: stamp.causeEventId ?? null,
+    causeType: stamp.causeType ?? null,
+  };
+  return drafts.map((d) => ({ ...d, meta: { ...(d.meta ?? {}), ...extra } }));
+}
 
 /** Fields whose change refreshes this task's Linked tasks (shared fields and access). */
 function mirrorRelevantChange(before: Record<string, unknown>, after: Record<string, unknown>) {

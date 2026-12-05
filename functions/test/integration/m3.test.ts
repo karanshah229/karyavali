@@ -622,11 +622,18 @@ describe('repeats', () => {
     expect((await get(`projects/${P2}/tasks/${R}`))?.recurrence).toMatchObject({
       nextTaskId: `${R}_r1`,
     });
-    await waitAudit(
+    const spawned = await waitAudit(
       `projects/${P2}/tasks/${R}`,
       (e) => e.type === 'recurrence_spawned',
       'spawned audit',
     );
+    // "Next one created: {ID}, due {date}" without the next task on the phone.
+    const project2 = (await get(`projects/${P2}`)) as Doc;
+    expect(spawned.meta).toMatchObject({
+      nextTaskId: `${R}_r1`,
+      nextShortId: `${String(project2.key)}-${String(next.number)}`,
+      dueDate: next.dueDate,
+    });
     await waitAudit(
       `projects/${P2}/tasks/${R}_r1`,
       (e) => e.type === 'created_from_recurrence',

@@ -108,6 +108,9 @@ export function planTaskNotifications(
   // M3: a task arriving through Move to project, or made by a repeat, notifies no one
   // (12A.7; "the next one is created" is silent, including its assignees).
   if (!before && (isSet(after.movedFrom) || after.serverOrigin === 'recurrence')) return [];
+  // M4: imported tasks (one Inbox row per assignee, from the import job) and template
+  // starter tasks notify no one.
+  if (!before && (after.origin === 'import' || after.origin === 'template')) return [];
   const actor = ctx.actorId;
   const base = { actorId: actor, projectId: ctx.projectId, taskId: ctx.taskId };
   const out: NotifyEvent[] = [];
@@ -220,6 +223,8 @@ export interface PushTextInput {
   dueText?: string | null;
   reminderKind?: ReminderKind | null;
   reminderTime?: string | null;
+  /** M4: the change was made by this rule (16.3 "M4 Inbox and push sentences"). */
+  ruleName?: string | null;
 }
 
 const ROLE_LABEL: Record<Role, string> = { owner: 'Owner', member: 'Member', viewer: 'Viewer' };
@@ -229,6 +234,17 @@ export function pushText(i: PushTextInput): { title: string; body: string } | nu
   const task = i.taskTitle ?? 'a task';
   const project = i.projectName ?? '';
   const quoted = i.excerpt ? `"${i.excerpt}"` : '';
+  if (i.ruleName) {
+    const via = [`Rule "${i.ruleName}"`, project].filter(Boolean).join(' · ');
+    if (i.type === 'assigned')
+      return {
+        title: 'A rule assigned you a task',
+        body: [task, project, i.dueText ? `Due ${i.dueText}` : null].filter(Boolean).join(' · '),
+      };
+    if (i.type === 'status_moved')
+      return { title: `${task} moved to ${i.statusName ?? 'another status'}`, body: via };
+    if (i.type === 'completed') return { title: `${task} was completed`, body: via };
+  }
   switch (i.type) {
     case 'assigned':
       return {

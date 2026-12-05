@@ -96,6 +96,12 @@ export async function notifyTaskWrite(
     actorId: string | null;
     /** M3 (A49): people who added a live Linked task of this task. */
     linkedAdderIds?: readonly string[];
+    /**
+     * M4: the write was made by this rule. The person whose change started it
+     * (`actorId`) is treated as the actor and gets nothing; rows carry the rule
+     * name and no actor (zap tile).
+     */
+    rule?: { ruleId: string; ruleName: string } | null;
     sender?: PushSender;
   },
 ): Promise<number> {
@@ -115,7 +121,15 @@ export async function notifyTaskWrite(
     meta: taskMeta(after, project),
   });
   if (events.length === 0) return 0;
-  const r = await deliver(db, events, { eventKey: input.eventId, sender: input.sender });
+  const rule = input.rule;
+  const final = rule
+    ? events.map((e) => ({
+        ...e,
+        actorId: null,
+        meta: { ...e.meta, ruleName: rule.ruleName, ruleId: rule.ruleId },
+      }))
+    : events;
+  const r = await deliver(db, final, { eventKey: input.eventId, sender: input.sender });
   logger.debug('task notifications', { projectId, taskId, n: r.length });
   return r.length;
 }
@@ -252,6 +266,8 @@ export async function notifyMemberWrite(
   const projectMeta: InboxMeta = {
     projectName: typeof project.name === 'string' ? project.name : null,
   };
+  // M4: people added by an import get its one Inbox row instead (no push).
+  if (!before && after.via === 'import') return 0;
   if (!before && after.via !== 'creator') {
     const actor = typeof after.addedBy === 'string' ? after.addedBy : null;
     if (actor === personId) return 0;

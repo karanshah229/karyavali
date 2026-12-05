@@ -22,9 +22,11 @@
 import { serverTimeOr, type ServerTimeMarker } from './contracts';
 import { computeResponsibleIds } from './task';
 import { mapTagsByName } from './move';
+import { mapFieldsByName } from './fields';
 import type {
   ChecklistItem,
   Column,
+  FieldDef,
   CompletionMode,
   PersonId,
   ProjectId,
@@ -55,6 +57,7 @@ type CopyableTask<TS> = Pick<Task<TS>, 'title'> &
       | 'recurrence'
       | 'parentId'
       | 'order'
+      | 'fields'
     >
   >;
 
@@ -65,12 +68,15 @@ export interface CopyTaskInput<TS> {
     task: CopyableTask<TS>;
     /** The original project's tags (to match names in the target). */
     tags: Record<string, Tag>;
+    /** M4: the original project's field definitions (values map by name and type, E68). */
+    fieldDefs?: Record<string, FieldDef<unknown>> | null;
   };
   target: {
     projectId: ProjectId;
     columns: readonly Column[];
     tags: Record<string, Tag>;
     defaultCompletionMode?: CompletionMode;
+    fieldDefs?: Record<string, FieldDef<unknown>> | null;
   };
   title: string;
   includeSubtasks: boolean;
@@ -89,6 +95,8 @@ export interface CopyResult<TS> {
   root: { id: TaskId; task: Task<TS> };
   subtasks: { id: TaskId; task: Task<TS> }[];
   droppedTagNames: string[];
+  /** M4: fields the target doesn't have (T16 footnote "Fields {project} doesn't have are left out"). */
+  droppedFieldNames: string[];
 }
 
 function uncheck(list: readonly ChecklistItem[] | undefined): ChecklistItem[] {
@@ -123,6 +131,7 @@ export function buildTaskCopy<TS = ServerTimeMarker>(
   const open = sortColumns(input.target.columns).find((c) => c.category === 'open');
   if (!open) throw new ContractError('no_open_status', 'columns');
   const dropped = new Set<string>();
+  const droppedFields = new Set<string>();
 
   const make = (
     src: CopyableTask<TS>,
@@ -133,6 +142,12 @@ export function buildTaskCopy<TS = ServerTimeMarker>(
   ): Task<TS> => {
     const tags = mapTagsByName(src.tagIds ?? [], input.original.tags, input.target.tags);
     for (const n of tags.droppedTagNames) dropped.add(n);
+    const mapped = mapFieldsByName(
+      src.fields ?? null,
+      input.original.fieldDefs,
+      input.target.fieldDefs,
+    );
+    for (const n of mapped.droppedFieldNames) droppedFields.add(n);
     const assigneeIds = input.includeAssignees ? [...new Set(src.assigneeIds ?? [])] : [];
     const dueAt = src.dueAt ?? null;
     const startAt = src.startAt ?? null;
@@ -161,6 +176,7 @@ export function buildTaskCopy<TS = ServerTimeMarker>(
       parentId: parent ? parent.id : null,
       ancestorIds: parent ? [...parent.ancestorIds, parent.id] : [],
       checklist: input.includeChecklist ? uncheck(src.checklist) : [],
+      ...(Object.keys(mapped.fields).length ? { fields: mapped.fields } : {}),
       recurrence: parent ? null : copyRecurrence(src.recurrence, id),
       archived: false,
       deletedAt: null,
@@ -198,5 +214,10 @@ export function buildTaskCopy<TS = ServerTimeMarker>(
       pending = next;
     }
   }
-  return { root: { id: rootId, task: root }, subtasks, droppedTagNames: [...dropped] };
+  return {
+    root: { id: rootId, task: root },
+    subtasks,
+    droppedTagNames: [...dropped],
+    droppedFieldNames: [...droppedFields],
+  };
 }

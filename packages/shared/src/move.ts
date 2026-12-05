@@ -38,6 +38,8 @@ export interface MoveTaskResult {
   /** Tasks moved (the task and its subtasks). */
   movedCount: number;
   droppedTagNames: string[];
+  /** M4: field values the target project has no field for (removed, T19 line). */
+  droppedFieldNames?: string[];
 }
 
 /** `details.code` of a `failed-precondition` error from moveTask. */

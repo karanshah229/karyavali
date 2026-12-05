@@ -64,6 +64,9 @@ service cloud.firestore {
       return hasPid() && !exists(projectPath(projectId));
     }
     // Readable by project members, or by an assignee / responsible person.
+    function projectIsActive(projectId) {
+      return get(projectPath(projectId)).data.get('archived', false) == false;
+    }
     function canReadTaskDoc(projectId, task) {
       return isProjectMember(projectId)
         || (hasPid() && (pid() in task.get('assigneeIds', []) || pid() in task.get('responsibleIds', [])));
@@ -224,7 +227,8 @@ service cloud.firestore {
           return q is map
             && q.keys().hasOnly(['sort', 'group', 'statusTypes', 'priorities', 'due', 'tagIds',
                 'assigneeIds', 'creatorIds', 'mine', 'blockedOnly', 'quick', 'projectIds',
-                'groupBy', 'showCompleted'])
+                'groupBy', 'showCompleted', 'fields'])
+            && (q.get('fields', null) == null || (q.fields is map && q.fields.size() <= 10))
             && optionalStringOfSize(q, 'sort', 40)
             && optionalStringOfSize(q, 'group', 40)
             && optionalEnumList(q, 'statusTypes', ['open', 'in_progress', 'done'])
@@ -242,6 +246,53 @@ service cloud.firestore {
         }
         allow read, delete: if isOwner();
         allow create, update: if isOwner() && validSavedFilter();
+      }
+      // ---------- M4: templates, import jobs, export records ----------
+      // Saved templates (12B.15, E80): private to their owner; up to 20 and unique names are
+      // enforced by the app (packages/shared templates.ts) and the saveProjectAsTemplate callable.
+      match /templates/{templateId} {
+        function validTemplate() {
+          return data().keys().hasOnly(['name', 'icon', 'color', 'columns', 'tags', 'fieldDefs',
+              'rules', 'defaultCompletionMode', 'starterTasks', 'createdAt', 'updatedAt'])
+            && isStringOfSize(data().name, 1, 40)
+            && data().columns is list && data().columns.size() >= 1 && data().columns.size() <= 30
+            && data().tags is list && data().tags.size() <= 100
+            && data().fieldDefs is list && data().fieldDefs.size() <= 10
+            && data().rules is list && data().rules.size() <= 10
+            && data().starterTasks is list && data().starterTasks.size() <= 50
+            && data().defaultCompletionMode in ['any', 'all']
+            && optionalStringOfSize(data(), 'icon', 40)
+            && optionalStringOfSize(data(), 'color', 40);
+        }
+        allow read, delete: if isOwner();
+        allow create, update: if isOwner() && validTemplate();
+      }
+      // Import jobs (12B.14, E77): the app creates one `queued` after uploading the payload;
+      // onImportJobWrite does the rest. The owner may only re-queue a stopped one ("Try again").
+      match /imports/{importId} {
+        allow read: if isOwner();
+        allow create: if isOwner()
+          && importId.matches('^[A-Za-z0-9_-]{1,100}$')
+          && data().keys().hasOnly(['state', 'fileName', 'projectId', 'projectName', 'total',
+              'written', 'skipped', 'problems', 'createdAt', 'updatedAt'])
+          && data().state == 'queued'
+          && isStringOfSize(data().fileName, 1, 200)
+          && isStringOfSize(data().projectId, 1, 128)
+          && isStringOfSize(data().projectName, 0, 100)
+          && data().total is int && data().total >= 1 && data().total <= 2000
+          && data().written == 0
+          && data().skipped is int && data().skipped >= 0
+          && data().problems is list && data().problems.size() <= 100;
+        allow update: if isOwner()
+          && resource.data.state == 'stopped'
+          && data().state == 'queued'
+          && changedKeys().hasOnly(['state', 'updatedAt']);
+        allow delete: if false;
+      }
+      // Export records (E79): server-written (retry reuses the file); the owner reads them.
+      match /exports/{exportId} {
+        allow read: if isOwner();
+        allow write: if false;
       }
       // M3 Groups (G4, A66): private to the owner; name 1–40, at most 50 people.
       match /groups/{groupId} {
@@ -282,7 +333,10 @@ service cloud.firestore {
         return data().keys().hasOnly(['name', 'description', 'color', 'avatar', 'key', 'nextNumber',
             'ownerId', 'memberIds', 'columns', 'tags', 'defaultCompletionMode', 'fieldDefs',
             'archived', 'personal', 'columnMoves', 'deletedColumns', 'deletedTags',
-            'createdAt', 'updatedAt', 'lastModifiedBy'])
+            'activeRuleCount', 'rulesVersion', 'createdAt', 'updatedAt', 'lastModifiedBy'])
+          // M4 custom fields (E63): live ones are capped at 10 by the app and a Function; the
+          // map keeps deleted ones too. A field's type never changes (onProjectWrite restores it).
+          && (!('fieldDefs' in data()) || (data().fieldDefs is map && data().fieldDefs.size() <= 40))
           && isStringOfSize(data().name, 1, 100)
           && data().key is string && data().key.matches('^[A-Z][A-Z0-9]{1,4}$')
           && data().columns is list && data().columns.size() >= 1 && data().columns.size() <= 30
@@ -307,7 +361,8 @@ service cloud.firestore {
         && data().ownerId == pid()
         && data().memberIds == [pid()]
         && data().nextNumber == 1
-        && !data().keys().hasAny(['personal', 'columnMoves', 'deletedColumns', 'deletedTags'])
+        && !data().keys().hasAny(['personal', 'columnMoves', 'deletedColumns', 'deletedTags',
+            'activeRuleCount', 'rulesVersion'])
         && stampedByMe()
         && existsAfter(memberPath(projectId, pid()))
         && getAfter(memberPath(projectId, pid())).data.role == 'owner';
@@ -319,7 +374,7 @@ service cloud.firestore {
           && stampedByMe()
           && validProjectFields()
           && !changedKeys().hasAny(['ownerId', 'memberIds', 'nextNumber', 'createdAt', 'personal',
-              'deletedColumns', 'deletedTags']))
+              'deletedColumns', 'deletedTags', 'activeRuleCount', 'rulesVersion']))
         || memberAddsTags();
 
       // M2 (ux-spec E40): a Member may add new tags (T7). Renaming and deleting tags stay
@@ -335,6 +390,52 @@ service cloud.firestore {
       }
 
       allow delete: if false;
+
+      // ---------- automation rules (M4, E71) ----------
+      // The Owner writes; Owners and Members read (Members see a read-only J20 list,
+      // decisions-log M4 validation 1). Shapes are checked fully by the shared validateRule;
+      // here: keys, sizes, enums. Server-only: runWindow, lastRunAt, and pauses other than
+      // needs_person (template rules that named a person). Recent runs: Owner reads only.
+      match /rules/{ruleId} {
+        function validRule() {
+          return data().keys().hasOnly(['name', 'enabled', 'order', 'trigger', 'conditions',
+              'actions', 'state', 'pausedReason', 'createdAt', 'updatedAt', 'lastModifiedBy',
+              'runWindow', 'lastRunAt'])
+            && isStringOfSize(data().name, 1, 40)
+            && data().enabled is bool
+            && isStringOfSize(data().order, 1, 100)
+            && data().trigger is map
+            && data().trigger.get('type', '') in ['created', 'moved_to', 'completed',
+                'subtasks_done', 'field_changed']
+            && data().conditions is list && data().conditions.size() <= 3
+            && data().actions is list && data().actions.size() >= 1 && data().actions.size() <= 3
+            && data().state in ['active', 'paused'];
+        }
+        function clientState() {
+          return (data().state == 'active' && data().get('pausedReason', null) == null)
+            || (data().state == 'paused' && data().get('pausedReason', null) is map
+              && data().pausedReason.get('code', '') == 'needs_person');
+        }
+        allow read: if hasRole(projectId, ['owner', 'member']) || projectNotCreatedYet(projectId);
+        allow create: if hasRole(projectId, ['owner'])
+          && projectIsActive(projectId)
+          && stampedByMe()
+          && validRule()
+          && clientState()
+          && !data().keys().hasAny(['runWindow', 'lastRunAt']);
+        allow update: if hasRole(projectId, ['owner'])
+          && projectIsActive(projectId)
+          && stampedByMe()
+          && validRule()
+          && !changedKeys().hasAny(['runWindow', 'lastRunAt', 'createdAt'])
+          && (!changedKeys().hasAny(['state', 'pausedReason']) || clientState());
+        allow delete: if hasRole(projectId, ['owner']) && projectIsActive(projectId);
+
+        match /runs/{runId} {
+          allow read: if hasRole(projectId, ['owner']);
+          allow write: if false;
+        }
+      }
       // ---------- members (M2) ----------
       // Only the Owner adds people (invite or "Also add to project") and changes roles (A28).
       // Leave, remove and transfer ownership are callables: History needs the actor and
@@ -414,10 +515,12 @@ service cloud.firestore {
             'lastModifiedBy',
             // M3: floating date-only days (E60); create-only: copyOf (Make a copy) and the
             // Linked task fields source / linkState / snapshot (written by the Function after).
-            'dueDate', 'startDate', 'copyOf', 'source', 'linkState', 'snapshot'];
+            'dueDate', 'startDate', 'copyOf', 'source', 'linkState', 'snapshot',
+            // M4: template starter tasks (create-only provenance; never start rules).
+            'origin', 'templateName'];
         }
         function createOnlyKeys() {
-          return ['copyOf', 'source', 'linkState', 'snapshot'];
+          return ['copyOf', 'source', 'linkState', 'snapshot', 'origin', 'templateName'];
         }
         function isYmd(v) {
           return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
@@ -471,7 +574,10 @@ service cloud.firestore {
             && data().get('ancestorIds', []) is list && data().get('ancestorIds', []).size() <= 50
             && (data().get('dueDate', null) == null || isYmd(data().dueDate))
             && (data().get('startDate', null) == null || isYmd(data().startDate))
-            && (data().get('recurrence', null) == null || validRecurrence(data().recurrence));
+            && (data().get('recurrence', null) == null || validRecurrence(data().recurrence))
+            // M4 custom field values (E64): at most 10; shapes are checked by the shared
+            // contracts and an onTaskWrite backstop drops values that don't fit their field.
+            && data().get('fields', {}) is map && data().get('fields', {}).size() <= 10;
         }
         function isTombstone() {
           return resource.data.get('movedTo', null) != null;
@@ -516,6 +622,8 @@ service cloud.firestore {
           && validTask()
           && data().creatorId == pid()
           && data().get('deletedAt', null) == null
+          && (data().get('origin', null) == null
+            || (data().origin == 'template' && optionalStringOfSize(data(), 'templateName', 40)))
           && ((data().kind == 'task'
               && !data().keys().hasAny(['source', 'linkState', 'snapshot'])
               && validParent()
@@ -556,6 +664,7 @@ service cloud.firestore {
             && data().get('checklist', []).size() == 0
             && data().get('recurrence', null) == null
             && data().get('copyOf', null) == null
+            && data().get('fields', {}).size() == 0
             && liveCategoryOk(data().statusCategory, data().snapshot)
             && sourceReadable(src);
         }

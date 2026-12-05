@@ -334,6 +334,12 @@ export async function unassignEverywhere(
         lastModifiedBy: actorId,
         updatedAt: FieldValue.serverTimestamp(),
         serverNote: { code: 'member_removed', at: FieldValue.serverTimestamp() },
+        // M4: one settings action changing many tasks never starts rules (A91).
+        serverWrite: {
+          kind: 'bulk',
+          id: `member_removed_${projectId}_${personId}_${Date.now()}`,
+          reason: 'member_removed',
+        },
       });
     }
     await batch.commit();

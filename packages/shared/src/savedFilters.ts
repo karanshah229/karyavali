@@ -7,6 +7,7 @@
 import { serverTimeOr, type ServerTimeMarker } from './contracts';
 import { PRIORITIES, STATUS_CATEGORIES, type Priority, type StatusCategory } from './types';
 import { ContractError } from './validation';
+import type { FieldFilterCriterion } from './fields';
 
 export const SAVED_FILTER_LIMIT = 10;
 export const SAVED_FILTER_NAME_MAX = 60;
@@ -45,6 +46,12 @@ export interface SavedFilterQuery {
   groupBy?: 'project' | null;
   /** My Tasks "Show completed". My Tasks only. */
   showCompleted?: boolean;
+  /**
+   * M4 (E69): custom field filters, fieldId -> criterion (fields.ts
+   * `FieldFilterCriterion`, `matchesFieldFilter`). Project only. Unknown
+   * fields or options are ignored on apply.
+   */
+  fields?: Record<string, FieldFilterCriterion>;
 }
 
 /** Keys a stored query may have (the rules allow no others). */
@@ -63,6 +70,7 @@ export const SAVED_FILTER_QUERY_KEYS = [
   'projectIds',
   'groupBy',
   'showCompleted',
+  'fields',
 ] as const satisfies readonly (keyof SavedFilterQuery)[];
 
 /** Max items in the id lists of a query (tagIds, assigneeIds, creatorIds, projectIds). */
@@ -70,7 +78,7 @@ export const SAVED_FILTER_LIST_MAX = 50;
 /** Max length of `sort` and `group`. */
 export const SAVED_FILTER_KEY_MAX = 40;
 
-const PROJECT_ONLY: readonly (keyof SavedFilterQuery)[] = ['tagIds', 'group', 'quick'];
+const PROJECT_ONLY: readonly (keyof SavedFilterQuery)[] = ['tagIds', 'group', 'quick', 'fields'];
 const MY_TASKS_ONLY: readonly (keyof SavedFilterQuery)[] = [
   'projectIds',
   'groupBy',

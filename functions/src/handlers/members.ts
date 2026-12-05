@@ -10,6 +10,8 @@ import { syncMemberIds } from '../projects/service';
 import { syncTaskAccess, unassignEverywhere } from '../collab/service';
 import { notifyMemberWrite, notifyProjectEvent } from '../notify/triggers';
 import { requirePid } from './people';
+import { publicNames } from '../notify/service';
+import { pauseRulesFor } from '../automation/service';
 
 /**
  * Member doc writes:
@@ -67,6 +69,18 @@ export const onMemberWrite = onDocumentWritten(
     }
 
     if (!before || !after) await syncTaskAccess(firestore, projectId, [personId]);
+    // M4 (E75): rules naming a person who left or was removed pause.
+    if (before && !after) {
+      const names = await publicNames(firestore, [personId]);
+      await pauseRulesFor(
+        firestore,
+        projectId,
+        { people: [{ id: personId, name: names.get(personId) ?? null }] },
+        event.id,
+      ).catch((err: unknown) => {
+        logger.error('pausing rules failed', { projectId, personId, error: String(err) });
+      });
+    }
 
     await notifyMemberWrite(firestore, {
       eventId: event.id,

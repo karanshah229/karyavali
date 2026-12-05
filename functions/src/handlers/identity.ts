@@ -90,7 +90,18 @@ export const onPersonWritten = onDocumentWritten('people/{personId}', async (eve
 });
 
 function onlyCounterChanged(before: object, after: object): boolean {
-  const b = { ...(before as Record<string, unknown>), inboxUnread: null, digestNextAt: null };
-  const a = { ...(after as Record<string, unknown>), inboxUnread: null, digestNextAt: null };
+  // M4: the daily export count is bookkeeping too.
+  const b = {
+    ...(before as Record<string, unknown>),
+    inboxUnread: null,
+    digestNextAt: null,
+    exportCount: null,
+  };
+  const a = {
+    ...(after as Record<string, unknown>),
+    inboxUnread: null,
+    digestNextAt: null,
+    exportCount: null,
+  };
   return valuesEqual(a, b);
 }

@@ -60,8 +60,12 @@ export function StatusesScreen() {
                 className="min-h-14 flex-1 flex-row items-center gap-3 px-4 active:bg-accent"
               >
                 <StatusIcon category={c.category} size={20} />
-                <Text className="flex-1">{c.name}</Text>
-                <Text variant="muted">{BS.status[c.category]}</Text>
+                {/* Name and type share one wrapping line: at large text the type moves under the
+                    name instead of squeezing it to a sliver that breaks mid-word ("Doin / g"). */}
+                <View className="flex-1 flex-row flex-wrap items-center justify-between gap-x-3">
+                  <Text>{c.name}</Text>
+                  <Text variant="muted">{BS.status[c.category]}</Text>
+                </View>
               </Pressable>
               {editable ? (
                 <>

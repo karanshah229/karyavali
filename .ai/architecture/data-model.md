@@ -449,6 +449,56 @@ RTDB key `presenceKey(projectId, taskId)` = `{projectId}__{taskId}` (project-sco
 | `inbox`: `readAt`, `createdAt` | daily summary "updates yesterday" |
 | `timeLogs`: `workDate` desc, `createdAt` desc | T20 entries (`M3_SUB_QUERIES.timeLogs`) |
 
+## M4 additions (backend-m4, 2026-12-05)
+
+M4 (Power) backend as built. Contracts live in `packages/shared/src/{fields,automation,templates,csv,importExport}.ts`, History shapes in `history.ts` (`M4_HISTORY_SENTENCES`, `AutomationHistoryMeta`), Inbox types in `notifications.ts`. Functions in `functions/src/{automation,fields,imports,exports,templates}/` and `handlers/m4.ts`. Overrides of ux-spec §12B from the M4 validation (decisions-log 2026-12-05) are applied: Members read rules, "Archive the task" only after completion-type Whens, Archived = Yes rows import archived, runaway guard 100 runs/hour.
+
+### Custom fields (E63–E70)
+
+- `projects.fieldDefs[fieldId]` = `FieldDef {name 1–24, type text|number|date|select|yesno, options [{id, name 1–30}] (select 1–20, ordered), order, createdAt, deletedAt}`. Owner-written (`addFieldDef`, `renameFieldDef`, `setFieldDefOptions`, `moveFieldDef`, `deleteFieldDef` = soft delete). Up to 10 live (client + map ≤ 40 entries in rules). Names unique ignoring case/accents and not built-in (`validateFieldName`). The type never changes: `onProjectWrite` restores it.
+- `tasks.fields[fieldId]` = text ≤ 500 (one line) · number (≤ 15 digits, 4 decimals) · `YYYY-MM-DD` · option id · boolean; absent = empty (Yes or no absent = No). Owners and Members only (`setTaskField`, `clearTaskField`); rules cap the map at 10. `onTaskWrite` drops values whose field is deleted or whose shape is wrong (stamp `system/field_backstop`, not History).
+- `projectCards.fieldDefs` = live definitions (task-only people show field rows).
+- Deleting a field or option: `onProjectWrite` clears the values from every task (query `fields.{id} != null` / `== optionId`), one History entry per task (`field_deleted` / `field_option_deleted`, `field: custom:{id}`, meta `{fieldName, fieldType, oldLabel}`, actor = the Owner), bulk stamp so no rules start; rules that use it pause. Project History: `field_added/renamed/deleted`, `field_option_added/renamed/deleted`.
+- Field History: one `field_changed` per field, `field: 'custom:{fieldId}'`, meta `{fieldName, fieldType, oldLabel, newLabel}` (replaces the old whole-map `fields` entry).
+- Move / Copy / Repeat (E68): `mapFieldsByName` (name + type, options by name); `moveTask` and `buildTaskCopy` return `droppedFieldNames`; repeats copy `fields`. Filters: `matchesFieldFilter`, `fieldSortValue`; saved filters gain `query.fields` (≤ 10). Search: `searchableFieldText` + `importRef`.
+
+### Who made a write (rules gate)
+
+- `tasks.serverWrite` (server-only) `ServerWriteStamp {kind: rule|bulk|system, id (unique per write), ruleId, runId, ruleName, causeActorId, causeEventId, causeType, reason}`. Bulk stamps are now set by J6 delete-and-move (`status_deleted`), J7 retype (`status_retyped`), tag delete (`tag_deleted`), field/option clean-up, "Remove and unassign" (`member_removed`) and P8 (`number_changed`).
+- `tasks.origin` (create-only) `import | template`; `tasks.templateName`; `tasks.importRef` (≤ 32, server). `serverOrigin: 'recurrence'` unchanged.
+- `writeOriginOf(before, after)` → `person | rule | import | recurrence | mirror | move | template | bulk | system`; only `person` starts rules.
+
+### Rules (E71–E76)
+
+- `projects/{p}/rules/{ruleId}` = `RuleDoc {name 1–40, enabled, order, trigger {type created|moved_to|completed|subtasks_done|field_changed, columnId?, field? (priority|dueAt|tagIds|assigneeIds|custom:{id})}, conditions ≤ 3 [{kind, fieldId?, op?, value?}], actions 1–3 [{kind, fieldId?, value?}], state active|paused, pausedReason {code, label}|null, createdAt, updatedAt, lastModifiedBy, runWindow {startMs, count} (server), lastRunAt (server)}`. Write with `buildRule`, `updateRule` (clears a pause), `setRuleEnabled` (only `too_often` can be switched back on directly), `moveRule`; check with `validateRule` (errors per part: choose_status, same_status, changes_twice, archive_not_allowed, enter_number…); sentence `ruleSentence`; examples `ruleExamples`.
+- Rules: Owner writes (unarchived project), Owners and Members read, client pauses only `needs_person`, runaway fields server-only, ≤ 10 per project (client + `onRuleWrite` deletes the 11th). `runs/{runId}` = `RuleRunDoc {at, taskId, shortId, title, outcome done|skipped, applied [{kind, value, fieldId, label}], skipped [{kind, reason}], skipReason}`, Owner-readable, newest 50 kept.
+- `projects.activeRuleCount` / `rulesVersion` (server, `onRuleWrite`): the onTaskWrite gate and the per-instance rule cache key.
+- Evaluation: last step of `onTaskWrite`, only for `person` writes on live, unarchived tasks of unarchived projects with `activeRuleCount > 0`. Events from status types (`ruleEventsOf`), rules in `order`, conditions on the task as earlier rules left it, one write per rule stamped `rule` (idempotent run id per trigger event), skipped actions recorded (blocked, assignees_full, no_change, task_gone, not_member, missing_reference). "All subtasks done" checks the parent's live direct subtasks. "Archive the task" also archives live descendants. Due dates count in the Owner's `prefs/main.timeZone` (keeps a time of day).
+- History of a rule write: `actorKind: 'automation'`, `actorId` = rule id, every entry's meta + `{ruleName, causeActorId, causeEventId, causeType}`. Notifications as for a person, with the causing person as the actor; Inbox rows carry `meta.ruleName/ruleId` and no actor; pushes use the rule wording.
+- Pausing: deleted status or tag (`onProjectWrite`), deleted field or option, person removed or left (`onMemberWrite`), runaway (`too_often` at 100 runs/hour). Each pause writes project History `rule_paused` and an Inbox `rule_paused` row to the Owner (not for `needs_person`).
+
+### Import (E77, E78)
+
+- Phone: `readImportFile` (UTF-8 ±BOM, UTF-16 LE/BE, other encodings → `encoding`), `autoMapColumns`, `readCsvRows` / `rowsFromKaryavaliJson`, `parseImportDate` (ISO, Jira `dd/MMM/yy h:mm a`, numeric with day/month order), `mapImportPriority`, `guessStatusCategory`, `parseChecklistCell`, `matchPersonByName` (unique only, emails never), `buildImportPayload` → `ImportPayload` (refs for statuses/tags/fields/people, tasks with `row`/`parentRow`, relations, problems ≤ 100). Upload `imports/{pid}/{importId}.json` (Storage rules: owner create once, ≤ 5 MB, JSON), then `people/{pid}/imports/{importId}` = `buildImportJob` (`queued`).
+- `onImportJobWrite` (retry on, 540 s, 1 GiB): claim (one running per person, else `stopped/busy`), check payload (`validateImportPayload`), create the new project (caller = Owner) or require ownership of the existing one, add statuses/tags/fields with deterministic ids (`i{importId8}_{ref}`, names reused), resolve people (person ids; `phoneE164` only hashed to a phoneKey lookup, never stored), optional Members with `via: 'import'` (no push), reserve numbers once (`numberStart` on the job), tasks `imp_{importId}_{row}` parents first in batches (existing ones skipped), `origin: 'import'`, History `task_imported {fileName, importRef, importId}`, relations (one side), Inbox `import_assigned` (one per assignee, `taskCount`) and `import_done`, project History `tasks_imported`, upload deleted. Errors a retry can't fix → `stopped` + Inbox `import_stopped`; after 3 attempts too. "Try again" = owner sets `stopped → queued`.
+- Job fields: `state, fileName, projectId, projectName, total, written, skipped, problems, createdAt, updatedAt` (client) + `attempts, runEventId, numberStart, stopCode, startedAt, finishedAt` (server).
+
+### Export (E79)
+
+- Callable `exportData(ExportRequest {scope, projectId?, format csv|json, includeArchived, includeActivity, retryExportId?, timeZone?})` → `ExportResult {exportId, fileName, path, size, url|null, expiresAtMs, countToday, reused}`. Members of any role; live tasks only (no Linked tasks, tombstones, deleted); rules only for the Owner. CSV columns `EXPORT_CSV_COLUMNS` + one per field, BOM, formula guard; "everything" CSV = zip of per-project CSVs; JSON = `KaryavaliExport` (person ids + profile names, no phone numbers). File `exports/{pid}/{exportId}.{csv|json|zip}` (owner may read it), record `people/{pid}/exports/{exportId}` (owner reads), count `people/{pid}.exportCount {date, n}` (10/day, counted when ready). Errors `failed-precondition` `details.code` `daily_limit | not_member | expired`.
+
+### Templates (E80)
+
+- Built-ins `BUILT_IN_TEMPLATES` (home, trip, event, software). Saved: `people/{pid}/templates/{id}` = `TemplateDoc {name 1–40, icon, color, columns, tags, fieldDefs, rules [{…, needsPerson}], defaultCompletionMode, starterTasks ≤ 50, createdAt, updatedAt}`, owner only (rules validate sizes). `buildTemplateFromProject` strips people (rules that named someone → `needsPerson`) and drops rules that already point at something deleted.
+- Using one: `planProjectFromTemplate` → project + owner member (batch 1), rule docs (person-naming ones `paused/needs_person`) and starter tasks (`origin: 'template'`, History `created_from_template`) (batch 2). Online: callables `createProjectFromTemplate` (project History `project_from_template`) and `saveProjectAsTemplate` (Owner only; `name_taken`, `limit`, `not_owner`).
+
+### Other
+
+- Inbox types `rule_paused`, `import_assigned`, `import_done`, `import_stopped` (Inbox only); `InboxMeta` gains `ruleName, ruleId, pausedCode, pausedLabel, importId, fileName, written, total, skipped`.
+- Repeats (coordinator request): the next task's short number is reserved when it is made, and `recurrence_spawned.meta.nextShortId` names it (with `dueAtMs/dueHasTime/dueDate`).
+- `MEMBER_VIA` gains `import`.
+- Index added: `tasks` `columnId` ASC, `order` DESC (import appends after the last task of a status).
+
 ## Queries and indexes
 
 | Screen | Query |

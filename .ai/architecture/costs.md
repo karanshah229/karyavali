@@ -182,3 +182,26 @@ Notes:
 - The collection-group field overrides on `tasks.source.taskId` / `source.projectId` add index entries only to Linked task docs (other tasks don't have the field), so their storage cost is tiny.
 - Risk: a project with thousands of tasks makes each member change re-write that many RTDB access lists in one Function run (batched 500 paths per update). Still cheap, but it is the largest single burst M3 adds; watch the run time if a project grows past ~10k tasks.
 - Moving a task copies its History, so a moved task's storage is written twice (old copy deleted afterwards); deletes are $0.012 per 100k.
+
+## 9. M4 additions: rules, field clean-up, import, export, templates (backend-m4, 2026-12-05)
+
+**Answer:** M4 adds **well under $1 a month** in every scenario above. Rules cost nothing in projects without active rules (one integer on the project doc, already read by `onTaskWrite`); the only new recurring item is Storage for import uploads and export files, which are small and deleted within a day.
+
+Prices: Firestore Mumbai ≈ $0.035 per 100k reads, $0.104 per 100k writes; Cloud Storage (asia-south1) ≈ $0.023 per GB-month plus operations, no free tier in that region. *Unverified today:* not re-read from the pricing pages for this note.
+
+| Item | What runs | Per unit | Community (300 DAU) |
+|---|---|---|---|
+| Rule gate | `onTaskWrite` reads `activeRuleCount` from the project doc it already loaded | 0 extra | $0 for projects without rules |
+| Rule run | Rules list cached per instance by `rulesVersion` (1 query per change); per run: 1 runaway transaction (1 read, 1 write), 1 task write + 1 run doc, the task's own `onTaskWrite` (≈ 3 reads, 1–3 History writes), 1 trim query; owner time zone cached 60 s | ≈ 6 reads, 5 writes | If 10% of edits match a rule: 300 × 30 edits × 0.1 × 11 ops ≈ 10k ops/day ≈ **$0.25/month** |
+| Rule pause | 1 rules query + 1 write + 1 project History + 1 Inbox row per paused rule | rare | Negligible |
+| Field / option delete | 1 query (n reads) + n task writes + n History writes; each write runs `onTaskWrite` (no rules: bulk origin) | ≈ 4n ops | A field on 200 tasks ≈ 800 ops ≈ $0.0007; rare |
+| Import of 2,000 tasks | Payload download, ≈ 2,000 task + 2,000 History writes, 2,000 `onTaskWrite` runs (≈ 6k reads, numbering skipped), relations, ≤ 30 order queries, Inbox rows; RTDB access lists | ≈ 10k reads, 6k writes, 2k invocations | ≈ $0.01 per import; rare |
+| Export of a 1,000-task project, JSON with History | tasks + per task: links, attachments, time entries, comments, History (≈ 20 reads each) | ≈ 20k reads | ≈ $0.007 per export; CSV ≈ 1k reads |
+| Storage | Upload ≤ 5 MB (deleted when the import ends); export file (≈ 100 KB–5 MB, 1-day lifecycle) | ≈ $0.0000008 per MB-day | < $0.01/month |
+| Templates | Create: 1 project + member + rules + ≤ 50 starter tasks (each with its own `onTaskWrite`); save: rules + tasks reads, 1 write | ≈ 150 ops | Negligible |
+
+Notes:
+
+- Each rule run is its own task write, so it also runs `onTaskWrite` once more: a busy rule roughly doubles the trigger cost of the edits it matches. The runaway guard (100 runs per rule per hour) caps a misbehaving rule at ≈ 1,100 ops/hour.
+- Signed export URLs use the IAM `signBlob` API (free); if the runtime account can't sign, the app reads the file through Storage rules instead (same cost).
+- Risk: the import trigger runs up to 540 s with 1 GiB; a 2,000-task import is ≈ 10 batches plus 2,000 trigger runs (≈ 2k × 0.3 s × 0.167 vCPU ≈ 100 vCPU-s), well inside the free 180k vCPU-s.

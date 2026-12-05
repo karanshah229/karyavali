@@ -8,6 +8,7 @@ import {
   AUDITED_TASK_FIELDS,
   completionProgress,
   computeResponsibleIds,
+  fieldValueLabel,
   inverseRelation,
   isRelationType,
   isTaskComplete,
@@ -17,6 +18,7 @@ import {
   type AuditActorKind,
   type AuditEventType,
   type Completion,
+  type FieldDef,
   type ProjectAuditEventType,
   type RelationType,
 } from '@karyavali/shared';
@@ -123,6 +125,55 @@ export interface DiffContext {
   deletedColumns?: Record<string, { name: string; category: string }>;
   tags?: Record<string, { name: string }>;
   deletedTags?: Record<string, { name: string }>;
+  /** M4: field definitions (deleted ones too) for custom field History names and labels. */
+  fieldDefs?: Record<string, FieldDef<unknown>>;
+}
+
+/** Server writes whose custom-field changes are not History (the writer records its own). */
+const SILENT_FIELD_REASONS = ['field_deleted', 'option_deleted', 'field_backstop'];
+
+function serverStampSetNow(b: DocData | null, a: DocData): Record<string, unknown> | null {
+  const sa = a.serverWrite as Record<string, unknown> | null | undefined;
+  if (!sa || typeof sa.id !== 'string') return null;
+  const sb = b?.serverWrite as Record<string, unknown> | null | undefined;
+  return sb && sb.id === sa.id ? null : sa;
+}
+
+/**
+ * M4 custom field History (E67): one `field_changed` per changed field with
+ * `field: 'custom:{fieldId}'` and name / label snapshots, so later renames
+ * and deletes never break old entries. Yes or no absent = No.
+ */
+export function customFieldDrafts(b: DocData, a: DocData, ctx: DiffContext): AuditDraft[] {
+  const bf = (b.fields && typeof b.fields === 'object' ? b.fields : {}) as Record<string, unknown>;
+  const af = (a.fields && typeof a.fields === 'object' ? a.fields : {}) as Record<string, unknown>;
+  const out: AuditDraft[] = [];
+  for (const id of [...new Set([...Object.keys(bf), ...Object.keys(af)])].sort()) {
+    const def = ctx.fieldDefs?.[id];
+    const type = def?.type ?? 'text';
+    let oldValue = bf[id] ?? null;
+    let newValue = af[id] ?? null;
+    if (type === 'yesno') {
+      oldValue = oldValue === true;
+      newValue = newValue === true;
+    }
+    if (valuesEqual(oldValue, newValue)) continue;
+    const label = (v: unknown) =>
+      def
+        ? fieldValueLabel(def, v)
+        : typeof v === 'string' || typeof v === 'number'
+          ? String(v)
+          : null;
+    out.push(
+      draft('field_changed', `custom:${id}`, oldValue, newValue, {
+        fieldName: def?.name ?? null,
+        fieldType: type,
+        oldLabel: oldValue === null ? null : label(oldValue),
+        newLabel: newValue === null ? null : label(newValue),
+      }),
+    );
+  }
+  return out;
 }
 
 function columnInfo(
@@ -219,6 +270,14 @@ export function diffTask(
   // callable itself (one moved_project entry); a copy's creation by the copy step.
   if (after && isSet(after.movedTo)) return [];
   if (!before && after && (isSet(after.movedFrom) || isSet(after.copyOf))) return [];
+  // M4: imported tasks get "imported this from {file}" from the import job itself.
+  if (!before && after && after.origin === 'import') return [];
+  if (!before && after && after.origin === 'template')
+    return [
+      draft('created_from_template', null, null, null, {
+        templateName: typeof after.templateName === 'string' ? after.templateName : null,
+      }),
+    ];
   if (!before && after) {
     const rec = after.recurrence as Record<string, unknown> | null | undefined;
     if (rec && typeof rec.previousTaskId === 'string' && rec.previousTaskId)
@@ -356,7 +415,11 @@ export function diffTask(
   // A parent change reverted by the Function (cycle) is not History.
   const parentReverted = noteSet(b, a, 'parent_cycle');
   out.push(...recurrenceDrafts(b, a));
+  const stamp = serverStampSetNow(b, a);
+  if (!stamp || !SILENT_FIELD_REASONS.includes(String(stamp.reason)))
+    out.push(...customFieldDrafts(b, a, ctx));
   for (const field of AUDITED_TASK_FIELDS) {
+    if (field === 'fields') continue; // customFieldDrafts
     if (field === 'parentId' && parentReverted) continue;
     if (field === 'recurrence') continue; // recurrenceDrafts
     const dateFlag = DATE_FIELDS.find(([f]) => f === field)?.[1];
@@ -538,6 +601,8 @@ export function subtaskDrafts(
   // M3: moved, tombstoned and repeat-created subtasks don't add "subtask" entries.
   if (isSet(after.movedTo) || isSet(after.movedFrom) || after.serverOrigin === 'recurrence')
     return [];
+  // M4: imported and template starter subtasks come with their parents (no "subtask added").
+  if (!before && (after.origin === 'import' || after.origin === 'template')) return [];
   const newParent = parentOf(after);
   if (!before) {
     return newParent && !isSet(after.deletedAt) && newParent !== taskId

@@ -26,3 +26,8 @@ export * from './recurrence';
 export * from './digest';
 export * from './groups';
 export * from './presence';
+export * from './fields';
+export * from './automation';
+export * from './templates';
+export * from './csv';
+export * from './importExport';

@@ -3,8 +3,10 @@
  */
 import {
   completionResolution,
+  liveFieldDefMap,
   type Column,
   type Completion,
+  type FieldDef,
   type StatusCategory,
 } from '@karyavali/shared';
 import { valuesEqual } from '../lib/equality';
@@ -30,6 +32,12 @@ export function cardFields(project: DocData, taskAccessIds: readonly string[]): 
       project.deletedColumns && typeof project.deletedColumns === 'object'
         ? project.deletedColumns
         : {},
+    // M4 (E65): live field definitions, so task-only people can show field rows.
+    fieldDefs: liveFieldDefMap(
+      project.fieldDefs && typeof project.fieldDefs === 'object'
+        ? (project.fieldDefs as Record<string, FieldDef<unknown>>)
+        : {},
+    ),
     archived: project.archived === true,
     personal: project.personal === true,
     ownerId: typeof project.ownerId === 'string' ? project.ownerId : null,
@@ -53,6 +61,7 @@ export const CARD_SOURCE_FIELDS = [
   'columns',
   'tags',
   'deletedColumns',
+  'fieldDefs',
   'archived',
   'personal',
   'ownerId',

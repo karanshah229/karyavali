@@ -47,6 +47,12 @@ export const INBOX_TYPES = [
   'mirror_frozen',
   'moved_project',
   'daily_summary',
+  // M4 (all Inbox only): a rule paused (to the Owner), imported tasks assigned to you,
+  // your import finished or stopped.
+  'rule_paused',
+  'import_assigned',
+  'import_done',
+  'import_stopped',
 ] as const;
 export type InboxType = (typeof INBOX_TYPES)[number];
 
@@ -82,6 +88,10 @@ export const INBOX_PUSH_CATEGORY: Readonly<Record<InboxType, PushCategory | null
   moved_project: null,
   // Pushed on its own quiet channel ('digest'), gated by prefs.digest (not a P7 push switch).
   daily_summary: null,
+  rule_paused: null,
+  import_assigned: null,
+  import_done: null,
+  import_stopped: null,
 };
 
 /** Unread rows of these types about the same task on the same day merge into one row (12.3). */
@@ -159,6 +169,22 @@ export interface InboxMeta {
   dateKey?: string | null;
   /** daily_summary: the local time it was made for ("Daily summary · 8:00"). */
   digestTime?: string | null;
+  // M4
+  /**
+   * assigned / status_moved / completed made by a rule, and rule_paused: the
+   * rule ("Automation "{rule}""; the row shows the zap tile, `actorIds` is empty).
+   */
+  ruleName?: string | null;
+  ruleId?: string | null;
+  /** rule_paused: why (automation.ts RulePauseCode) and the removed thing's name. */
+  pausedCode?: string | null;
+  pausedLabel?: string | null;
+  /** import_*: the job, the file and counts. `taskCount` = tasks assigned to you (import_assigned). */
+  importId?: string | null;
+  fileName?: string | null;
+  written?: number | null;
+  total?: number | null;
+  skipped?: number | null;
 }
 
 export type ReminderKind = 'due_today' | 'due_at_time' | 'due_tomorrow';
@@ -349,6 +375,15 @@ export const INBOX_SENTENCES = {
     '{task} stopped updating in {project}: you can no longer see the original',
   moved_project: '{actor} moved {task} to {project}',
   daily_summary: 'Your day: {counts}',
+  // M4 (16.3 "M4 Inbox and push sentences"). {rule} = meta.ruleName.
+  assigned_by_rule: 'Automation "{rule}" assigned you {task}',
+  status_moved_by_rule: 'Automation "{rule}" moved {task} to {status}',
+  completed_by_rule: 'Automation "{rule}" completed {task}',
+  rule_paused: 'The rule "{rule}" in {project} paused: {reason}',
+  import_assigned: '{actor} imported {n} tasks assigned to you into {project}',
+  import_done: 'Import finished: {n} tasks in {project}',
+  import_done_skipped: 'Import finished: {n} tasks in {project}, {skipped} rows skipped',
+  import_stopped: 'The import into {project} stopped. {n} of {m} tasks were added.',
 } as const;
 export type InboxSentenceKey = keyof typeof INBOX_SENTENCES;
 

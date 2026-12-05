@@ -22,6 +22,12 @@ export const COL = {
   /** M3: time entries on a task, and private groups of people. */
   timeLogs: 'timeLogs',
   groups: 'groups',
+  /** M4: automation rules and their recent runs; personal templates; import and export jobs. */
+  rules: 'rules',
+  runs: 'runs',
+  templates: 'templates',
+  imports: 'imports',
+  exports: 'exports',
 } as const;
 
 export const USER_OWNED_SUBCOLLECTIONS = [
@@ -33,6 +39,9 @@ export const USER_OWNED_SUBCOLLECTIONS = [
   'groups',
   'contacts',
   'deletedComments',
+  'templates',
+  'imports',
+  'exports',
 ] as const;
 export type UserOwnedSubcollection = (typeof USER_OWNED_SUBCOLLECTIONS)[number];
 
@@ -69,6 +78,16 @@ export const paths = {
     `${COL.projects}/${projectId}/${COL.tasks}/${taskId}/${COL.timeLogs}/${logId}`,
   group: (personId: string, groupId: string) =>
     `${COL.people}/${personId}/${COL.groups}/${groupId}`,
+  rule: (projectId: string, ruleId: string) =>
+    `${COL.projects}/${projectId}/${COL.rules}/${ruleId}`,
+  ruleRun: (projectId: string, ruleId: string, runId: string) =>
+    `${COL.projects}/${projectId}/${COL.rules}/${ruleId}/${COL.runs}/${runId}`,
+  template: (personId: string, templateId: string) =>
+    `${COL.people}/${personId}/${COL.templates}/${templateId}`,
+  importJob: (personId: string, importId: string) =>
+    `${COL.people}/${personId}/${COL.imports}/${importId}`,
+  exportRecord: (personId: string, exportId: string) =>
+    `${COL.people}/${personId}/${COL.exports}/${exportId}`,
 } as const;
 
 /** Deterministic id of a person's Personal project (created once after sign-up). */
