@@ -155,8 +155,9 @@ function Body({
   return (
     <View
       testID={TestIds.addRelation.sheet}
-      className="flex-1"
-      style={{ paddingBottom: insets.bottom }}
+      // The Sheet sizes to its content (capped by maxHeight): flex-1 here has no height to fill
+      // and collapses the body so only Cancel peeks out. Shrink instead, like the people picker.
+      style={{ flexShrink: 1, paddingBottom: insets.bottom }}
     >
       <View className="flex-row items-center justify-between px-2">
         <Pressable

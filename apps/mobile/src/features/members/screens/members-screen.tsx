@@ -319,6 +319,7 @@ export function MembersScreen() {
                     testID={TestIds.members.row(row.personId)}
                     roleTestID={TestIds.members.role(row.personId)}
                     name={row.name}
+                    avatarName={info.name}
                     avatarUrl={info.avatarUrl}
                     dormant={row.pending}
                     subtitle={row.pending ? M.notOnKaryavali : null}
@@ -346,10 +347,17 @@ export function MembersScreen() {
               testID={TestIds.members.onlyYouHint}
               className="flex-row flex-wrap items-center gap-2 border-t border-border bg-card px-4 py-3"
             >
-              <Text variant="muted" className="flex-1">
+              {/* The nav "Add people" stays the one control with that label (ux-spec 12.10): the
+                  hint's button reads as the hint, and the hint text is not read twice. */}
+              <Text
+                variant="muted"
+                className="flex-1"
+                importantForAccessibility="no"
+                accessibilityElementsHidden
+              >
                 {M.onlyYouHint}
               </Text>
-              <Button variant="link" onPress={openPicker}>
+              <Button variant="link" onPress={openPicker} accessibilityLabel={M.onlyYouHint}>
                 <Text>{M.add}</Text>
               </Button>
             </View>
@@ -371,6 +379,7 @@ export function MembersScreen() {
                   <PersonLine
                     testID={TestIds.members.row(row.personId)}
                     name={row.name}
+                    avatarName={info.name}
                     avatarUrl={info.avatarUrl}
                     dormant={info.dormant}
                     subtitle={tasksText}
@@ -575,6 +584,8 @@ type PersonLineProps = {
   roleTestID?: string;
   pendingTestID: string | null;
   name: string;
+  /** Real name for the initials: the viewer's row is labelled "You", its avatar is not "Y". */
+  avatarName?: string;
   avatarUrl: string | null;
   dormant: boolean;
   subtitle: string | null;
@@ -591,6 +602,7 @@ function PersonLine(props: PersonLineProps) {
     roleTestID,
     pendingTestID,
     name,
+    avatarName,
     avatarUrl,
     dormant,
     subtitle,
@@ -606,7 +618,7 @@ function PersonLine(props: PersonLineProps) {
   ) : null;
   const content = (
     <>
-      <PersonAvatar name={name} uri={avatarUrl} dormant={dormant} />
+      <PersonAvatar name={avatarName ?? name} uri={avatarUrl} dormant={dormant} />
       <View className="flex-1 gap-0.5">
         <Text>{name}</Text>
         {subtitle ? <Text variant="muted">{subtitle}</Text> : null}

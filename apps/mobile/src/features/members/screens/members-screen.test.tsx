@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must use require. */
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import * as React from 'react';
 
 import { TestIds } from '@/constants/test-ids';
@@ -64,6 +64,7 @@ jest.mock('@/data/people', () => ({
 jest.mock('@/features/contacts/hooks/use-people', () => ({ usePeopleRows: () => [] }));
 
 let mockRole: 'owner' | 'member' = 'owner';
+let mockOnlyMe = false;
 const mockRemove = jest.fn();
 const mockLeave = jest.fn();
 const mockSetRole = jest.fn();
@@ -78,16 +79,18 @@ jest.mock('@/data', () => {
     }),
     useProjectRole: () => ({ role: mockRole, permissions: {}, loading: false }),
     useMembers: () =>
-      list([
-        { personId: 'me', role: mockRole, state: 'active', pending: false },
-        { personId: 'raj', role: 'member', state: 'pending', pending: false },
-        {
-          personId: 'amit',
-          role: mockRole === 'owner' ? 'member' : 'owner',
-          state: 'active',
-          pending: false,
-        },
-      ]),
+      list(
+        [
+          { personId: 'me', role: mockRole, state: 'active', pending: false },
+          { personId: 'raj', role: 'member', state: 'pending', pending: false },
+          {
+            personId: 'amit',
+            role: mockRole === 'owner' ? 'member' : 'owner',
+            state: 'active',
+            pending: false,
+          },
+        ].slice(0, mockOnlyMe ? 1 : 3),
+      ),
     useProjectCard: () => ({ data: { taskAccessIds: ['x'] }, loading: false }),
     useBoardTasks: () => list([{ assigneeIds: ['amit', 'x'] }, { assigneeIds: ['amit'] }]),
     useProjectHistory: () =>
@@ -121,6 +124,7 @@ jest.mock('@/data', () => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockOnlyMe = false;
   useAuthStore.setState({ pid: 'me', profile: { displayName: 'Karan', avatarUrl: null } as never });
 });
 
@@ -166,5 +170,24 @@ describe('MembersScreen (J12)', () => {
     await fireEvent.press(screen.getByTestId(TestIds.members.leaveConfirm));
     expect(mockLeave).toHaveBeenCalledWith('p1');
     expect(mockRouter.dismissTo).toHaveBeenCalled();
+  });
+  it('your row is labelled You but its avatar shows your initials, not "Y"', async () => {
+    mockRole = 'owner';
+    await render(<MembersScreen />);
+    const row = within(screen.getByTestId(TestIds.members.row('me')));
+    expect(row.getByText('You')).toBeTruthy();
+    expect(row.getByText('K', { includeHiddenElements: true })).toBeTruthy();
+    expect(row.queryByText('Y', { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('only you: the hint button does not repeat the nav "Add people" label (12.10)', async () => {
+    mockRole = 'owner';
+    mockOnlyMe = true;
+    await render(<MembersScreen />);
+    expect(screen.getByTestId(TestIds.members.onlyYouHint)).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Add people' })).toHaveLength(1);
+    expect(
+      screen.getAllByRole('button', { name: 'Add people to share this project.' }),
+    ).toHaveLength(1);
   });
 });

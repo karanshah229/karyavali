@@ -263,7 +263,7 @@ function ShareBody({
   };
 
   return (
-    <View testID={TestIds.share.sheet} style={{ paddingBottom: insets.bottom + 8 }}>
+    <View testID={TestIds.share.sheet} style={{ flexShrink: 1, paddingBottom: insets.bottom + 8 }}>
       <View className="min-h-12 flex-row items-center px-2">
         <Button variant="ghost" testID={TestIds.share.cancel} onPress={close}>
           <Text className="text-primary">{SS.cancel}</Text>

@@ -137,7 +137,7 @@ export function ProjectPickerSheet({
       testID={TestIds.projectPicker.sheet}
       portalHost={HOST}
     >
-      <View style={{ paddingBottom: insets.bottom + 8 }}>
+      <View style={{ flexShrink: 1, paddingBottom: insets.bottom + 8 }}>
         <View className="min-h-12 flex-row items-center px-2">
           <View className="min-w-16 items-start">
             {showLeading ? (

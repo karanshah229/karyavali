@@ -160,7 +160,9 @@ function Sheet({
         <Pressable
           style={[StyleSheet.absoluteFill, { backgroundColor: overlay[colorScheme] }]}
           onPress={close}
-          accessibilityLabel="Close"
+          // Distinct from a sheet's own "Close" (×) control (ux-spec 12.5): two controls with one
+          // label confuse TalkBack users. Same wording as Material's modal bottom sheet scrim.
+          accessibilityLabel={SCRIM_LABEL}
           role="button"
         />
         <View
@@ -202,6 +204,9 @@ const SheetTextInput = TextInput;
 function SheetProvider({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
+
+/** Screen-reader label of the scrim behind every sheet. */
+export const SCRIM_LABEL = 'Close sheet';
 
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },

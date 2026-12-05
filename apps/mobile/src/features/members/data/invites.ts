@@ -1,5 +1,7 @@
 import { Share } from 'react-native';
 
+import { withResolvedMatch } from '@/features/contacts/domain/people';
+import { useContactsStore } from '@/features/contacts/stores/contacts';
 import { ensureDormantPerson } from '@/lib/firebase/callables';
 
 import { inviteMessage, type InviteKind } from '../domain/invite';
@@ -34,6 +36,10 @@ export async function resolvePeople(people: readonly PickedPerson[]): Promise<Re
     }
     if (!p.phoneE164) continue;
     const { personId, state } = await ensureDormantPerson(p.phoneE164);
+    // Remember the number's personId: without it the contact (matched as "Not on Karyavali yet")
+    // never maps to the new dormant person, which then shows as a masked number, no invite banner.
+    const contacts = useContactsStore.getState();
+    contacts.set({ matches: withResolvedMatch(contacts.matches, p.phoneE164, personId, state) });
     out.push({ ...p, personId, state, dormant: state !== 'active' });
   }
   return out;

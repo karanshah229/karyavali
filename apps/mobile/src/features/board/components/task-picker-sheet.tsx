@@ -245,7 +245,7 @@ export function TaskPickerSheet({
       portalHost={HOST}
       snapPoints={['92%']}
     >
-      <View style={{ paddingBottom: insets.bottom + 8, maxHeight: '100%' }}>
+      <View style={{ flexShrink: 1, paddingBottom: insets.bottom + 8 }}>
         <View className="min-h-12 flex-row items-center px-2">
           <View className="min-w-16 items-start">
             {!ios ? (

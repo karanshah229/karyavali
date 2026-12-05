@@ -152,6 +152,31 @@ export function toRows(entries: PersonEntry[], matches: Record<string, MatchInfo
   });
 }
 
+/**
+ * The match cache with a number the server just resolved (ensureDormantPerson), so the contact
+ * maps to its personId at once: the directory then shows the contact's name and number (and the
+ * invite banner) instead of the masked number, without waiting for the next matchContacts run.
+ * An existing entry for the same person is kept (it may carry a profile name or avatar).
+ */
+export function withResolvedMatch(
+  matches: Readonly<Record<string, MatchInfo>>,
+  phoneE164: string,
+  personId: string,
+  state: PersonState,
+): Record<string, MatchInfo> {
+  const existing = matches[phoneE164];
+  if (existing?.personId === personId && existing.state === state) return { ...matches };
+  return {
+    ...matches,
+    [phoneE164]: {
+      personId,
+      state,
+      displayName: existing?.personId === personId ? existing.displayName : null,
+      avatarUrl: existing?.personId === personId ? existing.avatarUrl : null,
+    },
+  };
+}
+
 /** Case- and accent-insensitive match on name or number digits. */
 export function filterRows(rows: PersonRow[], query: string): PersonRow[] {
   const q = fold(query.trim());
