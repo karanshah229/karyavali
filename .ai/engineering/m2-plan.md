@@ -1,4 +1,4 @@
-# M2 Collaboration — build plan (DRAFT, awaiting owner approval)
+# M2 Collaboration — build plan (APPROVED 2026-12-05)
 
 Scope: `product/milestones.md` M2. Flows: `design/ux-spec.md` F2–F6, F9. Screen outlines: ux-spec §12, entry points §13. Data model: `architecture/data-model.md` (members, task-only access by assignment, phone number change, notification recipients, Functions table).
 

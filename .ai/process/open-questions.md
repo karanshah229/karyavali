@@ -6,9 +6,9 @@
 - Milestone phasing of v1 (everything chosen so far is IN; decide order after the walkthrough).
 - Presence and share-link need Firestore/RTDB cost and security thinking (share link for non-members: read-only? expiry?).
 - Custom fields: types supported (text, number, date, select?) and whether they appear on cards.
-- Completion modes: exact list and the default (project-level vs global).
+- RESOLVED 2026-12-05 (decisions-log): Completion modes are "Anyone completes" (default) and "Everyone completes".
 - Linked-mirror semantics: who can edit the mirror, which fields sync, behaviour when source is deleted or the owner removes access.
-- Invite mechanism for unregistered contacts (SMS/share sheet) and what they see before joining.
+- RESOLVED 2026-12-05 (decisions-log): Invites go through the system share sheet; what a dormant person sees before joining is specified in the M2 UX spec.
 - Cost estimate (architecture/costs.md) and storage growth with unlimited retention.
 
 

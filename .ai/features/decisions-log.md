@@ -66,3 +66,8 @@ Newest last. Format: `date · ID · decision · reason`.
 2026-11-29 · UX C2-C5 · Rejected (kept): no undo (#13), no per-task mute, server time only (#11), projects archive-only (A5).
 2026-11-29 · UX spec · Accepted the validator's IA changes (design/ux-spec.md): tabs My Tasks · Projects · Search (Inbox added in M2), auto-created Personal project, 4-screen onboarding, task detail as push screen, floating +, Move to… alternative to drag, data-model additions (responsibleIds, nullable priority, dueHasTime/startHasTime, personal_<pid> id, private manual contacts).
 2026-11-30 · J11 · Tasks in archived projects are hidden from My Tasks and from Search's default scope (orchestrator call; consistent with archived projects being read-only and out of lists).
+2026-12-05 · M2 plan · APPROVED by the owner (engineering/m2-plan.md). M2 ships as M2a (shared work) then M2b (reach).
+2026-12-05 · B7/F12/L3 · Completion modes settled: "Anyone completes" (default) and "Everyone completes" only. Closes the open question on the mode list.
+2026-12-05 · L1/G6 · Invite mechanism: the system share sheet with a prefilled message and app link, sent from the user's phone. No server-sent SMS. Closes the open question on invites.
+2026-12-05 · B18/B20 · Attachments in Firebase Storage, rules mirror task access, 10 MB per file, images compressed on device, no video in v1.
+2026-12-05 · I1/I4/I5 · Push via Firebase Cloud Messaging through React Native Firebase; device tokens at people/{pid}/devices.
