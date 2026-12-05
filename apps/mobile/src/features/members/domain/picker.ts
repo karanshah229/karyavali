@@ -2,11 +2,18 @@
  * T10 People picker logic (ux-spec 12.5): sections, search, the "Add {number}" row, selection
  * limit and the "Also add to project" rule. Pure; unit-tested.
  */
-import { LIMITS, normalizePhone, type PersonState, type Role } from '@karyavali/shared';
+import {
+  GROUP_LIMITS,
+  LIMITS,
+  normalizePhone,
+  type PersonState,
+  type Role,
+} from '@karyavali/shared';
 
 import { filterRows, sortByName, type PersonRow } from '@/features/contacts/domain/people';
 
-export type PickerMode = 'assign' | 'add';
+/** M3 adds 'group': T10 Group mode (make a group, or add people to one; 12A.17). */
+export type PickerMode = 'assign' | 'add' | 'group';
 
 /** A person the picker can return. `personId` is null for numbers not known to the server yet. */
 export type PickedPerson = {
@@ -66,6 +73,8 @@ type SectionInput = {
   contacts: readonly PersonRow[];
   query: string;
   labels: { you: string; viewer: string; notOnApp: string };
+  /** Group mode: people already in the group (left out of the lists). */
+  excludeIds?: readonly string[];
 };
 
 /** Builds the four sections, filtered by the search text. Empty sections are left out. */
@@ -74,6 +83,7 @@ export function buildPickerSections(input: SectionInput): PickerSection[] {
   const q = fold(query.trim());
   const memberIds = new Set(projectPeople.map((p) => p.personId));
   if (you) memberIds.add(you.personId);
+  for (const id of input.excludeIds ?? []) memberIds.add(id);
   const sections: PickerSection[] = [];
 
   if (
@@ -164,6 +174,7 @@ export function toggleSelection(
   if (selected.some((p) => p.key === person.key))
     return selected.filter((p) => p.key !== person.key);
   if (mode === 'assign' && selected.length >= MAX_ASSIGNEES) return null;
+  if (mode === 'group' && selected.length >= GROUP_LIMITS.maxPeople) return null;
   return [...selected, person];
 }
 

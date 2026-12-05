@@ -1,7 +1,9 @@
 import type { InboxType } from '@karyavali/shared';
 
 import {
+  dailyCounts,
   dayKey,
+  eventSegments,
   daySections,
   dayTitle,
   matchesFilter,
@@ -270,5 +272,57 @@ describe('welcome card (12.13)', () => {
       'Karan shared work with you',
     );
     expect(welcomeModel([item({ type: 'commented' })], ctx)).toBeNull();
+  });
+});
+
+describe('M3 sentences (16.3)', () => {
+  const say = (type: InboxType, meta: Record<string, unknown>) =>
+    plainText(eventSegments(type, 'k', { taskTitle: 'Buy router', ...meta }, ctx));
+
+  it('Linked task stopped updating', () => {
+    expect(say('mirror_frozen', { projectName: 'Home', frozenReason: 'deleted' })).toBe(
+      'Buy router stopped updating in Home: the original was deleted',
+    );
+    expect(say('mirror_frozen', { projectName: 'Home', frozenReason: 'no_access' })).toBe(
+      'Buy router stopped updating in Home: you can no longer see the original',
+    );
+  });
+
+  it('task moved', () => {
+    expect(say('moved_project', { projectName: 'Work', toProjectName: 'Home setup' })).toBe(
+      'Karan moved Buy router to Home setup',
+    );
+  });
+
+  it('daily summary leaves out parts at zero', () => {
+    expect(say('daily_summary', { dueToday: 3, overdue: 2, updates: 0 })).toBe(
+      'Your day: 3 due today, 2 overdue',
+    );
+    expect(dailyCounts({ updates: 5 })).toBe('5 updates yesterday');
+    const segs = eventSegments('daily_summary', null, { dueToday: 1 }, ctx);
+    expect(segs[0]).toEqual({ text: 'Your day', bold: true });
+  });
+});
+
+describe('M4 sentences (16.3)', () => {
+  const say = (type: InboxType, meta: Record<string, unknown>, actor: string | null = 'k') =>
+    plainText(eventSegments(type, actor, { projectName: 'Home', ...meta }, ctx));
+
+  it('rules and imports', () => {
+    expect(
+      say('rule_paused', { ruleName: 'Auto', pausedLabel: 'the tag Urgent was deleted' }),
+    ).toBe('The rule "Auto" in Home paused: the tag Urgent was deleted');
+    expect(say('assigned', { ruleName: 'Auto', taskTitle: 'Buy router' }, null)).toBe(
+      'Automation "Auto" assigned you Buy router',
+    );
+    expect(say('import_done', { written: 12, skipped: 2 })).toBe(
+      'Import finished: 12 tasks in Home, 2 rows skipped',
+    );
+    expect(say('import_stopped', { written: 3, total: 9 })).toBe(
+      'The import into Home stopped. 3 of 9 tasks were added.',
+    );
+    expect(say('import_assigned', { written: 4 })).toBe(
+      'Karan imported 4 tasks assigned to you into Home',
+    );
   });
 });

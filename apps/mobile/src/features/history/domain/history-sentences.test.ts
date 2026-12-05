@@ -632,3 +632,95 @@ describe('buildHistoryGroups', () => {
     expect(dayTitle(new Date(2025, 11, 3).getTime(), NOW)).toBe('3 Dec 2025');
   });
 });
+
+describe('M3 sentences (16.3)', () => {
+  const text = (p: Partial<HistoryEvent>) => eventSentences(ev(p), ctx)[0]?.text;
+
+  it('Linked tasks', () => {
+    expect(text({ type: 'mirror_added', meta: { side: 'original' } })).toBe(
+      'You added this to another project',
+    );
+    expect(
+      text({
+        type: 'mirror_added',
+        actorId: 'amit',
+        meta: {
+          side: 'linked',
+          sourceProjectName: 'Work',
+          sourceProjectId: 'w',
+          sourceTaskId: 't',
+        },
+      }),
+    ).toBe('Amit added this from Work');
+    expect(
+      text({
+        type: 'mirror_removed',
+        actorId: null,
+        actorKind: 'system',
+        meta: { side: 'original' },
+      }),
+    ).toBe('This was removed from another project');
+    expect(
+      text({
+        type: 'mirror_synced',
+        actorId: null,
+        actorKind: 'system',
+        meta: { statusLabel: 'Review', toName: 'Doing' },
+      }),
+    ).toBe('The original moved to Review, so this moved to Doing');
+    expect(
+      text({
+        type: 'mirror_frozen',
+        actorId: null,
+        meta: { reason: 'no_access', personId: 'amit' },
+      }),
+    ).toBe('This stopped updating: Amit can no longer see the original');
+    expect(text({ type: 'mirror_resumed', actorId: null })).toBe('This is updating again');
+  });
+
+  it('move, copy, clones', () => {
+    expect(
+      text({
+        type: 'moved_project',
+        meta: {
+          fromProjectName: 'Work',
+          fromShortId: 'WORK-4',
+          toProjectName: 'Home setup',
+          droppedTagNames: ['Urgent'],
+        },
+      }),
+    ).toBe('You moved this from Work (WORK-4) to Home setup and removed the tags Urgent');
+    expect(
+      text({ type: 'copied_from', meta: { otherShortId: 'HOME-3', otherTitle: 'Buy router' } }),
+    ).toBe('You created this as a copy of HOME-3 Buy router');
+    expect(text({ type: 'copy_made', meta: {} })).toBe(
+      "You made a copy in a project you can't see",
+    );
+    expect(
+      text({ type: 'link_removed', meta: { relationType: 'clones', otherShortId: 'HOME-3' } }),
+    ).toBe('You removed clones HOME-3');
+  });
+
+  it('time spent and repeats', () => {
+    expect(text({ type: 'time_logged', meta: { minutes: 150, workDate: '2026-11-29' } })).toBe(
+      'You logged 2h 30m',
+    );
+    expect(text({ type: 'time_logged', meta: { minutes: 30, workDate: '2026-11-27' } })).toMatch(
+      /^You logged 30m for /,
+    );
+    expect(text({ type: 'time_edited', meta: { oldMinutes: 30, newMinutes: 60 } })).toBe(
+      'You changed a time entry from 30m to 1h',
+    );
+    expect(text({ type: 'recurrence_set', meta: { summary: 'every day' } })).toBe(
+      'You set this to repeat every day',
+    );
+    expect(text({ type: 'recurrence_spawned', actorId: null, meta: { last: true } })).toBe(
+      'This was the last one',
+    );
+    expect(
+      text({ type: 'created_from_recurrence', actorId: null, meta: { previousShortId: 'HOME-2' } }),
+    ).toBe('Created as the next one after HOME-2');
+    expect(matchesFilter(ev({ type: 'time_logged' }), 'fields')).toBe(true);
+    expect(matchesFilter(ev({ type: 'moved_project' }), 'fields')).toBe(false);
+  });
+});

@@ -1,8 +1,10 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { Calendar, Clock } from 'lucide-react-native';
+import { Calendar, ChevronRight, Clock, Repeat } from 'lucide-react-native';
 import * as React from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { presetRule, recurrenceSummary, type Recurrence } from '@karyavali/shared';
 
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -12,6 +14,7 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
+import { CustomRepeatPage, RepeatPage, type RepeatChoice } from './repeat-pages';
 import {
   dateOnly,
   dayDiff,
@@ -22,6 +25,14 @@ import {
   withTime,
   type DatePreset,
 } from '../domain/dates';
+import {
+  dueInfoFromLocal,
+  recurrenceFor,
+  repeatTimeZone,
+  ruleFromDraft,
+  type CustomDraft,
+} from '../domain/repeat';
+import { m3Strings as M } from '../m3-strings';
 import { taskStrings as T } from '../strings';
 
 export type DateKind = 'due' | 'start';
@@ -32,6 +43,12 @@ export type DateSheetOpen = {
   hasTime: boolean;
   /** The other date (due date when editing the start date), for the "after" warning. */
   otherMs?: number | null;
+  /**
+   * M3 (12A.14): the Due date sheet shows a "Repeat" row (T21/T22) when given. `editable: false`
+   * (Viewers) hides it. `page: 'repeat'` opens straight on T21 (Add details > Repeat).
+   */
+  repeat?: { current: Recurrence | null; taskId: string; editable: boolean };
+  page?: 'root' | 'repeat';
 };
 
 export type DateSheetHandle = { present(open: DateSheetOpen): void };
@@ -39,6 +56,8 @@ export type DateSheetHandle = { present(open: DateSheetOpen): void };
 type DateSheetProps = {
   ref?: React.Ref<DateSheetHandle>;
   onApply(kind: DateKind, valueMs: number | null, hasTime: boolean): void;
+  /** M3: set (a Recurrence) or stop (null) the repeat chosen in T21/T22. */
+  onRepeat?(recurrence: Recurrence | null): void;
   /** Injected clock for tests. */
   now?: () => number;
 };
@@ -48,7 +67,7 @@ type DateSheetProps = {
  * UIDatePicker; Android Material 3 date dialog from a row, since it cannot be embedded), and an
  * optional time ("Add a time", off by default: date-only due dates, A7).
  */
-export function DateSheet({ ref, onApply, now = Date.now }: DateSheetProps) {
+export function DateSheet({ ref, onApply, onRepeat, now = Date.now }: DateSheetProps) {
   const sheet = React.useRef<SheetRef>(null);
   const insets = useSafeAreaInsets();
   const { colors, colorScheme } = useColorScheme();
@@ -57,10 +76,18 @@ export function DateSheet({ ref, onApply, now = Date.now }: DateSheetProps) {
     valueMs: null,
     hasTime: false,
   });
+  const [page, setPage] = React.useState<'root' | 'repeat' | 'custom'>('root');
+  // The due date as last written (to know whether a repeat choice must write the date first).
+  const [base, setBase] = React.useState<{ valueMs: number | null; hasTime: boolean }>({
+    valueMs: null,
+    hasTime: false,
+  });
 
   React.useImperativeHandle(ref, () => ({
     present: (open) => {
       setDraft(open);
+      setBase({ valueMs: open.valueMs, hasTime: open.hasTime });
+      setPage(open.page === 'repeat' && open.repeat?.editable ? 'repeat' : 'root');
       sheet.current?.present();
     },
   }));
@@ -103,6 +130,100 @@ export function DateSheet({ ref, onApply, now = Date.now }: DateSheetProps) {
     dayDiff(draft.otherMs, draft.valueMs) > 0;
 
   const title = draft.kind === 'due' ? T.date.dueTitle : T.date.startTitle;
+
+  // ---- M3 repeat (T21 / T22) ----
+  const repeat = draft.kind === 'due' && onRepeat ? (draft.repeat ?? null) : null;
+  const tz = repeatTimeZone();
+  const labelDue = dueInfoFromLocal(draft.valueMs ?? dateOnly(nowMs), draft.hasTime);
+  /** Writes the due date a repeat needs: today when there is none, else the edited one. */
+  const ensureDue = () => {
+    const valueMs = draft.valueMs ?? dateOnly(nowMs);
+    const hasTime = draft.valueMs == null ? false : draft.hasTime;
+    if (valueMs !== base.valueMs || hasTime !== base.hasTime) {
+      onApply('due', valueMs, hasTime);
+      setBase({ valueMs, hasTime });
+      setDraft((d) => ({ ...d, valueMs, hasTime }));
+    }
+    return dueInfoFromLocal(valueMs, hasTime);
+  };
+  const setRepeat = (next: Recurrence | null) => {
+    onRepeat?.(next);
+    setDraft((d) => (d.repeat ? { ...d, repeat: { ...d.repeat, current: next } } : d));
+    setPage('root');
+  };
+  const chooseRepeat = (choice: RepeatChoice) => {
+    if (!repeat) return;
+    if (choice === 'never') {
+      setRepeat(null);
+      return;
+    }
+    const due = ensureDue();
+    setRepeat(
+      recurrenceFor({
+        rule: presetRule(choice, due, tz, repeat.current?.basis ?? 'due'),
+        due,
+        taskId: repeat.taskId,
+        current: repeat.current,
+      }),
+    );
+  };
+  const chooseBasis = (basis: 'due' | 'completion') => {
+    const current = repeat?.current;
+    if (!repeat || !current || current.basis === basis) return;
+    const due = ensureDue();
+    const next = recurrenceFor({
+      rule: { ...current, basis },
+      due,
+      taskId: repeat.taskId,
+      current,
+    });
+    onRepeat?.(next);
+    setDraft((d) => (d.repeat ? { ...d, repeat: { ...d.repeat, current: next } } : d));
+  };
+  const applyCustom = (custom: CustomDraft) => {
+    if (!repeat) return;
+    const due = ensureDue();
+    setRepeat(
+      recurrenceFor({
+        rule: ruleFromDraft(custom, repeat.current?.basis ?? 'due', tz),
+        due,
+        taskId: repeat.taskId,
+        current: repeat.current,
+      }),
+    );
+  };
+
+  if (repeat && page !== 'root') {
+    return (
+      <Sheet ref={sheet} accessibilityLabel={M.repeat.title}>
+        <SheetView>
+          <View className="gap-3 px-4" style={{ paddingBottom: insets.bottom + 12 }}>
+            {page === 'repeat' ? (
+              <RepeatPage
+                due={labelDue}
+                hasDue={draft.valueMs != null}
+                tz={tz}
+                current={repeat.current}
+                onBack={() => setPage('root')}
+                onChoose={chooseRepeat}
+                onBasis={chooseBasis}
+                onCustom={() => setPage('custom')}
+              />
+            ) : (
+              <CustomRepeatPage
+                due={labelDue}
+                tz={tz}
+                current={repeat.current}
+                nowMs={nowMs}
+                onBack={() => setPage('repeat')}
+                onDone={applyCustom}
+              />
+            )}
+          </View>
+        </SheetView>
+      </Sheet>
+    );
+  }
 
   const openAndroid = (mode: 'date' | 'time') =>
     DateTimePickerAndroid.open({
@@ -175,6 +296,26 @@ export function DateSheet({ ref, onApply, now = Date.now }: DateSheetProps) {
             />
           )}
 
+          {repeat?.editable ? (
+            <Pressable
+              testID={TestIds.repeat.row}
+              onPress={() => setPage('repeat')}
+              className="min-h-12 flex-row items-center gap-3 rounded-lg bg-secondary px-3 py-3 active:bg-accent"
+              android_ripple={{ borderless: false }}
+              accessibilityRole="button"
+              accessibilityLabel={`${M.repeat.row}, ${
+                repeat.current ? recurrenceSummary(repeat.current) : M.repeat.never
+              }`}
+            >
+              <Icon as={Repeat} size={20} className="text-primary" />
+              <Text className="flex-1">{M.repeat.row}</Text>
+              <Text className="shrink text-muted-foreground" numberOfLines={1}>
+                {repeat.current ? recurrenceSummary(repeat.current) : M.repeat.never}
+              </Text>
+              <Icon as={ChevronRight} size={16} className="text-muted-foreground" />
+            </Pressable>
+          ) : null}
+
           <View className="min-h-12 flex-row items-center justify-between gap-3">
             <Text nativeID="date-picker-time-label" className="flex-1">
               {T.date.addTime}
@@ -206,6 +347,16 @@ export function DateSheet({ ref, onApply, now = Date.now }: DateSheetProps) {
                 onPress={() => openAndroid('time')}
               />
             )
+          ) : null}
+
+          {repeat?.current ? (
+            <Text
+              testID={TestIds.repeat.stopsNote}
+              variant="footnote"
+              className="text-muted-foreground"
+            >
+              {M.repeat.stopsNote}
+            </Text>
           ) : null}
 
           {startAfterDue ? (

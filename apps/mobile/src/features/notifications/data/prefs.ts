@@ -4,6 +4,7 @@ import {
   dismissCard,
   paths,
   resolvePrefs,
+  setDigest,
   setPushPref,
   setReminderLead,
   setTimeZone,
@@ -53,6 +54,11 @@ export function savePushPref(category: PushCategory, on: boolean): void {
 
 export function saveReminderLead(lead: ReminderLead): void {
   write(setReminderLead(lead, serverTimestamp()), 'Notifications');
+}
+
+/** P7 "Daily summary" switch and time (prefs.digest, merged; 12A.15). */
+export function saveDigest(changes: { enabled?: boolean; time?: string }): void {
+  write(setDigest(changes, serverTimestamp()), 'Notifications');
 }
 
 export function saveDismissedCard(card: DismissableCard): void {

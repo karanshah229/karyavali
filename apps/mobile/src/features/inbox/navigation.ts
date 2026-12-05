@@ -1,5 +1,9 @@
+import { router } from 'expo-router';
+
 import { useNumberChange } from '@/features/number-change/stores/number-change';
+import { HOME_PATH } from '@/features/session/home-route';
 import { taskHref } from '@/features/tasks/navigation';
+import { useUiStore } from '@/stores/ui';
 
 import type { InboxTarget } from './domain/inbox-view';
 
@@ -39,6 +43,11 @@ export function openInboxTarget(nav: Nav, target: InboxTarget): void {
           newPhoneE164: target.newPhoneE164,
           inboxItemId: target.itemId,
         });
+      return;
+    case 'my-tasks':
+      // M3 daily summary (12A.15): switch to My Tasks.
+      useUiStore.getState().setLastTab('my-tasks');
+      router.navigate(HOME_PATH as never);
       return;
     case 'none':
       return;

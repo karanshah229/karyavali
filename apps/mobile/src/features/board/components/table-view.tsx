@@ -1,0 +1,401 @@
+import * as Haptics from 'expo-haptics';
+import {
+  ArrowDown,
+  ArrowUp,
+  CalendarX,
+  Layers,
+  Plus,
+  SlidersHorizontal,
+} from 'lucide-react-native';
+import * as React from 'react';
+import {
+  Pressable,
+  ScrollView,
+  useWindowDimensions,
+  View,
+  type AccessibilityActionEvent,
+} from 'react-native';
+import Animated, {
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated';
+
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import { TestIds } from '@/constants/test-ids';
+import type { BoardFilters, TaskDoc } from '@/data';
+import { fmt } from '@/i18n';
+import { cn } from '@/lib/utils';
+
+import {
+  COLUMN_TITLES,
+  editableCell,
+  headerLabel,
+  headerSortState,
+  HEADER_SORT,
+  tableCell,
+  tableRowLabel,
+  type CellContext,
+  type TableColumn,
+} from '../domain/table';
+import { LS } from '../m3-strings';
+import { BS } from '../strings';
+import { STATUS_CLASS, STATUS_ICON } from './meta-icons';
+
+const WIDTH: Record<TableColumn, number> = {
+  status: 128,
+  due: 112,
+  priority: 104,
+  assignees: 148,
+  tags: 124,
+  start: 112,
+  time: 96,
+  subtasks: 92,
+  created: 88,
+  updated: 88,
+  id: 96,
+};
+
+export type EditKind = 'status' | 'due' | 'priority' | 'assignees' | 'tags';
+
+type Props = {
+  tasks: readonly TaskDoc[];
+  columns: readonly TableColumn[];
+  filters: Pick<BoardFilters, 'sort' | 'direction'>;
+  ctx: CellContext;
+  /** Owner and Members (cell edits, "+ Add task"). */
+  canEdit: boolean;
+  /** Status and completion: editors, or the task's assignees. */
+  canWork(task: TaskDoc): boolean;
+  header?: React.ReactNode;
+  onHeaderSort(column: TableColumn | 'task'): void;
+  onColumns(): void;
+  onOpen(task: TaskDoc): void;
+  onComplete(task: TaskDoc): void;
+  onEdit(task: TaskDoc, kind: EditKind): void;
+  onAddTask(): void;
+};
+
+/**
+ * J14 Table view (ux-spec 12A.10): frozen "Task" column (circle + title), the other columns scroll
+ * horizontally together with the header, header taps sort (the J4 sort), cells open their pickers
+ * for editors. Each row is one screen-reader element with every visible column in its label.
+ */
+export function TableView({
+  tasks,
+  columns,
+  filters,
+  ctx,
+  canEdit,
+  canWork,
+  header,
+  onHeaderSort,
+  onColumns,
+  onOpen,
+  onComplete,
+  onEdit,
+  onAddTask,
+}: Props) {
+  const { width, fontScale } = useWindowDimensions();
+  const largeText = fontScale >= 1.3;
+  const frozenW = Math.max(160, Math.round(width * (largeText ? 0.6 : 0.45)));
+  const rowH = largeText ? 72 : 48;
+  const scrollX = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    scrollX.set(e.contentOffset.x);
+  });
+  const headerStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: -scrollX.get() }],
+  }));
+  const contentW = columns.reduce((sum, c) => sum + WIDTH[c], 0);
+
+  const sortIcon = (key: TableColumn | 'task') => {
+    const state = headerSortState(filters, key);
+    return state ? (
+      <Icon as={state === 'asc' ? ArrowUp : ArrowDown} size={14} className="text-primary" />
+    ) : null;
+  };
+
+  const headerCell = (key: TableColumn) => (
+    <Pressable
+      key={key}
+      testID={TestIds.table.header(key)}
+      onPress={() => onHeaderSort(key)}
+      disabled={!HEADER_SORT[key]}
+      role="button"
+      accessibilityLabel={headerLabel(filters, key)}
+      style={{ width: WIDTH[key], height: rowH }}
+      className="flex-row items-center gap-1 px-2"
+    >
+      <Text variant="footnote" className="font-semibold text-muted-foreground" numberOfLines={2}>
+        {COLUMN_TITLES[key]}
+      </Text>
+      {sortIcon(key)}
+    </Pressable>
+  );
+
+  return (
+    <View testID={TestIds.table.view} className="flex-1">
+      <ScrollView
+        stickyHeaderIndices={[1]}
+        contentContainerStyle={{ paddingBottom: 112 }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View>{header}</View>
+        {/* Sticky header row */}
+        <View className="flex-row border-b border-border bg-background">
+          <View style={{ width: frozenW, height: rowH }} className="flex-row items-center pl-4">
+            <Pressable
+              testID={TestIds.table.header('task')}
+              onPress={() => onHeaderSort('task')}
+              role="button"
+              accessibilityLabel={headerLabel(filters, 'task')}
+              className="h-full flex-1 flex-row items-center gap-1"
+            >
+              <Text variant="footnote" className="font-semibold text-muted-foreground">
+                {LS.table.task}
+              </Text>
+              {sortIcon('task')}
+            </Pressable>
+            <Pressable
+              testID={TestIds.table.columnsButton}
+              onPress={onColumns}
+              role="button"
+              accessibilityLabel={LS.table.columns}
+              className="size-12 items-center justify-center"
+            >
+              <Icon as={SlidersHorizontal} size={18} className="text-primary" />
+            </Pressable>
+          </View>
+          <View className="flex-1 overflow-hidden">
+            <Animated.View style={[{ flexDirection: 'row', width: contentW }, headerStyle]}>
+              {columns.map(headerCell)}
+            </Animated.View>
+            <Fade />
+          </View>
+        </View>
+
+        <View className="flex-row">
+          {/* Frozen column */}
+          <View style={{ width: frozenW }}>
+            {tasks.map((t) => (
+              <FrozenCell
+                key={t.id}
+                task={t}
+                height={rowH}
+                largeText={largeText}
+                label={tableRowLabel(t, columns, ctx)}
+                canComplete={canWork(t) && t.kind !== 'mirror'}
+                canEdit={canEdit}
+                canChangeStatus={canWork(t)}
+                onOpen={onOpen}
+                onComplete={onComplete}
+                onEdit={onEdit}
+              />
+            ))}
+          </View>
+          {/* Scrolling columns */}
+          <View className="flex-1">
+            <Animated.ScrollView
+              horizontal
+              onScroll={onScroll}
+              scrollEventThrottle={16}
+              showsHorizontalScrollIndicator={false}
+              directionalLockEnabled
+            >
+              <View style={{ width: contentW }}>
+                {tasks.map((t) => (
+                  <View
+                    key={t.id}
+                    style={{ height: rowH }}
+                    className="flex-row border-b border-border"
+                    importantForAccessibility="no-hide-descendants"
+                    accessibilityElementsHidden
+                  >
+                    {columns.map((c) => {
+                      const cell = tableCell(t, c, ctx);
+                      const kind = editableCell(t, c);
+                      const editable =
+                        !!kind && (kind === 'status' ? canWork(t) : canEdit) && !t.archived;
+                      return (
+                        <Pressable
+                          key={c}
+                          testID={TestIds.table.cell(t.id, c)}
+                          role="button"
+                          accessibilityLabel={`${COLUMN_TITLES[c]}: ${cell.text}`}
+                          onPress={() => (editable && kind ? onEdit(t, kind) : onOpen(t))}
+                          style={{ width: WIDTH[c] }}
+                          className="flex-row items-center gap-1 px-2 active:bg-accent"
+                        >
+                          {c === 'status' ? (
+                            <Icon
+                              as={STATUS_ICON[t.statusCategory]}
+                              size={14}
+                              className={STATUS_CLASS[t.statusCategory]}
+                            />
+                          ) : null}
+                          {c === 'due' && cell.tone === 'destructive' ? (
+                            <Icon as={CalendarX} size={14} className="text-destructive" />
+                          ) : null}
+                          <Text
+                            variant="footnote"
+                            numberOfLines={largeText ? 2 : 1}
+                            className={cn(
+                              'shrink',
+                              cell.tone === 'destructive' && 'text-destructive',
+                              cell.tone === 'muted' && 'text-muted-foreground',
+                            )}
+                          >
+                            {cell.text}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ))}
+              </View>
+            </Animated.ScrollView>
+            <Fade />
+          </View>
+        </View>
+
+        <View className="flex-row items-center gap-3 px-4 py-3">
+          <Text testID={TestIds.table.count} variant="footnote" className="text-muted-foreground">
+            {tasks.length === 1 ? LS.table.countOne : fmt(LS.table.count, { n: tasks.length })}
+          </Text>
+          {canEdit ? (
+            <Pressable
+              testID={TestIds.table.addTask}
+              onPress={onAddTask}
+              role="button"
+              accessibilityLabel={LS.table.addTask.replace('+ ', '')}
+              className="min-h-12 flex-row items-center gap-1 px-2 active:bg-accent"
+            >
+              <Icon as={Plus} size={18} className="text-primary" />
+              <Text className="text-primary">{LS.table.addTask.replace('+ ', '')}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+/** Short fade at the trailing edge: there are more columns. */
+function Fade() {
+  return (
+    <View
+      pointerEvents="none"
+      className="absolute bottom-0 right-0 top-0 w-3 bg-background opacity-60"
+    />
+  );
+}
+
+function FrozenCell({
+  task,
+  height,
+  largeText,
+  label,
+  canComplete,
+  canEdit,
+  canChangeStatus,
+  onOpen,
+  onComplete,
+  onEdit,
+}: {
+  task: TaskDoc;
+  height: number;
+  largeText: boolean;
+  label: string;
+  canComplete: boolean;
+  canEdit: boolean;
+  canChangeStatus: boolean;
+  onOpen(task: TaskDoc): void;
+  onComplete(task: TaskDoc): void;
+  onEdit(task: TaskDoc, kind: EditKind): void;
+}) {
+  const linked = task.kind === 'mirror';
+  const done = task.statusCategory === 'done';
+  const live = !task.archived;
+  // Row actions (12A.10); Linked tasks: no Complete, no due date (12A.6).
+  const actions = [
+    { name: 'activate', label: LS.table.actions.open },
+    ...(canComplete && live
+      ? [{ name: 'complete', label: done ? LS.table.actions.reopen : LS.table.actions.complete }]
+      : []),
+    ...(canChangeStatus && live ? [{ name: 'status', label: LS.table.actions.status }] : []),
+    ...(canEdit && live && !linked
+      ? [
+          { name: 'due', label: LS.table.actions.due },
+          { name: 'priority', label: LS.table.actions.priority },
+          { name: 'assignees', label: LS.table.actions.assignees },
+        ]
+      : []),
+  ];
+  const onAction = (e: AccessibilityActionEvent) => {
+    const name = e.nativeEvent.actionName;
+    if (name === 'complete') onComplete(task);
+    else if (name === 'status' || name === 'due' || name === 'priority' || name === 'assignees')
+      onEdit(task, name);
+    else onOpen(task);
+  };
+  return (
+    <View
+      testID={TestIds.table.row(task.id)}
+      style={{ height }}
+      className={cn(
+        'flex-row items-center border-b border-border pl-2',
+        linked && task.linkState === 'frozen' && 'opacity-60',
+      )}
+    >
+      {linked ? (
+        <View
+          className="size-11 items-center justify-center"
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+        >
+          <View className="size-6 items-center justify-center rounded-md bg-muted">
+            <Icon as={Layers} size={16} className="text-muted-foreground" />
+          </View>
+        </View>
+      ) : (
+        <Pressable
+          testID={TestIds.table.circle(task.id)}
+          role="checkbox"
+          accessibilityState={{ checked: done, disabled: !canComplete || !live }}
+          disabled={!canComplete || !live}
+          onPress={() => {
+            if (!done) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            onComplete(task);
+          }}
+          importantForAccessibility="no"
+          accessibilityElementsHidden
+          className="size-11 items-center justify-center"
+        >
+          <Icon
+            as={STATUS_ICON[task.statusCategory]}
+            size={24}
+            className={STATUS_CLASS[task.statusCategory]}
+          />
+        </Pressable>
+      )}
+      <Pressable
+        onPress={() => onOpen(task)}
+        role="button"
+        accessibilityLabel={label}
+        accessibilityHint={BS.card.hint}
+        accessibilityActions={actions}
+        onAccessibilityAction={onAction}
+        className="h-full flex-1 justify-center pr-2 active:bg-accent"
+      >
+        <Text
+          numberOfLines={largeText ? 2 : 1}
+          className={cn(done && !linked && 'text-muted-foreground')}
+        >
+          {task.title}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}

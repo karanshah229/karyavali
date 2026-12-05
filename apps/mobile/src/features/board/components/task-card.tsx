@@ -3,8 +3,10 @@ import {
   CalendarX,
   CloudAlert,
   ListChecks,
+  Layers,
   ListTree,
   Pin,
+  Repeat,
 } from 'lucide-react-native';
 import * as React from 'react';
 import { View } from 'react-native';
@@ -29,6 +31,7 @@ import type { CardInfo } from '../domain/card';
  * Hidden from screen readers: the parent element carries the composed label.
  */
 export function TaskMeta({ info }: { info: CardInfo }) {
+  if (info.linked) return <LinkedMeta info={info} />;
   return (
     <View
       className="flex-row flex-wrap items-center gap-x-2 gap-y-1"
@@ -72,6 +75,11 @@ export function TaskMeta({ info }: { info: CardInfo }) {
           >
             {info.due.label}
           </Text>
+          {info.due.repeats ? (
+            <View testID={TestIds.repeat.cardIcon} accessibilityLabel={info.due.repeats}>
+              <Icon as={Repeat} size={12} scaleWithText className="text-muted-foreground" />
+            </View>
+          ) : null}
         </View>
       ) : null}
       {info.subtasks ? (
@@ -140,6 +148,53 @@ export function TaskMeta({ info }: { info: CardInfo }) {
   );
 }
 
+/** Linked task meta row (12A.6): layers icon + "{project} · {status}" · due date. */
+function LinkedMeta({ info }: { info: CardInfo }) {
+  const linked = info.linked!;
+  return (
+    <View
+      className="flex-row flex-wrap items-center gap-x-2 gap-y-1"
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+    >
+      {info.pinned ? (
+        <Icon as={Pin} size={14} scaleWithText className="text-muted-foreground" />
+      ) : null}
+      <View testID={TestIds.linked.cardMeta(info.id)} className="flex-row items-center gap-1">
+        <Icon as={Layers} size={14} scaleWithText className="text-muted-foreground" />
+        <Text variant="footnote" className="text-muted-foreground">
+          {linked.meta}
+        </Text>
+      </View>
+      {info.pending ? <PendingChip /> : null}
+      {info.due && !linked.stopped ? (
+        <View className="flex-row items-center gap-1">
+          <Icon
+            as={info.due.overdue ? CalendarX : CalendarDays}
+            size={14}
+            scaleWithText
+            className={info.due.overdue ? 'text-destructive' : 'text-muted-foreground'}
+          />
+          <Text
+            variant="footnote"
+            className={info.due.overdue ? 'text-destructive' : 'text-muted-foreground'}
+          >
+            {info.due.label}
+          </Text>
+        </View>
+      ) : null}
+      {info.failed ? (
+        <View className="flex-row items-center gap-1">
+          <Icon as={CloudAlert} size={14} scaleWithText className="text-destructive" />
+          <Text variant="footnote" className="text-destructive">
+            {BS.card.notSaved}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 type TaskCardBodyProps = {
   info: CardInfo;
   /** Large text: up to 5 title lines instead of 3. */
@@ -158,6 +213,7 @@ export function TaskCardBody({ info, largeText, lifted, className }: TaskCardBod
       className={cn(
         'gap-2 rounded-lg border border-border bg-card p-3 dark:border-transparent',
         lifted && 'border-input bg-card dark:bg-accent',
+        info.linked?.stopped && 'opacity-60',
         className,
       )}
     >

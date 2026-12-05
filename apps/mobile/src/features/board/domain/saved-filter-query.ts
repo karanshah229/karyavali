@@ -3,9 +3,8 @@
  * and the stored `SavedFilterQuery` (packages/shared savedFilters.ts), "is it active", and the
  * prefilled name. Pure, unit-tested (saved-filter-query.test.ts).
  *
- * Extra keys not in the shared `SavedFilterQuery` type yet (TODO(shared): add them):
- * `quick` (J3 quick chips), `groupBy` and `showCompleted` (My Tasks view). The rules accept them
- * (any map up to 20 keys).
+ * `quick` (J3 quick chips), `groupBy` and `showCompleted` (My Tasks view) are part of the shared
+ * type since ef5043b (validated by `checkSavedFilterQuery`).
  */
 import {
   ContractError,
@@ -21,19 +20,14 @@ import {
   SORT_KEYS,
   type BoardFilters,
   type DueFilter,
-  type QuickChip,
 } from '@/data/board';
 import type { MyTasksOptions } from '@/features/my-tasks/domain/sections';
 import { fmt } from '@/i18n';
 
 import { BS } from '../strings';
 
-/** Stored query plus the app-only keys. */
-export type StoredQuery = SavedFilterQuery & {
-  quick?: QuickChip[];
-  groupBy?: 'project';
-  showCompleted?: boolean;
-};
+/** The stored query (shared type; kept as an alias for the app's call sites). */
+export type StoredQuery = SavedFilterQuery;
 
 const DUE_TO_STORED: Partial<Record<DueFilter, StoredDue>> = {
   overdue: 'overdue',

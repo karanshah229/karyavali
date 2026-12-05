@@ -14,8 +14,11 @@ import { TestIds } from '@/constants/test-ids';
 import { DUE_FILTERS, GROUP_KEYS, SORT_KEYS, type BoardFilters, type PriorityFilter } from '@/data';
 import { fmt } from '@/i18n';
 
+import { LS } from '../m3-strings';
 import { BS } from '../strings';
 import { PRIORITY_ICON, STATUS_ICON } from './meta-icons';
+
+import type { LanesBy } from '../stores/board-prefs';
 
 type FilterSheetProps = {
   open: boolean;
@@ -32,6 +35,10 @@ type FilterSheetProps = {
   /** M2b "Save filter…" (12.14): shown when given; enabled when the view differs from default. */
   onSaveFilter?: () => void;
   canSaveFilter?: boolean;
+  /** M3: Calendar hides "Sort by" (12A.9). Default shown. */
+  showSort?: boolean;
+  /** M3 Swimlanes: "Lanes" replaces "Group by" (12A.12). */
+  lanes?: { value: LanesBy; onChange(value: LanesBy): void };
 };
 
 function toggle<T>(list: readonly T[], value: T): T[] {
@@ -54,6 +61,8 @@ export function FilterSheet({
   people = [],
   onSaveFilter,
   canSaveFilter = false,
+  showSort = true,
+  lanes,
 }: FilterSheetProps) {
   const ref = React.useRef<SheetRef>(null);
   const insets = useSafeAreaInsets();
@@ -81,28 +90,46 @@ export function FilterSheet({
           {BS.filters.title}
         </Text>
 
-        <Section title={BS.filters.sortBy}>
-          <View className="overflow-hidden rounded-lg border border-border">
-            {SORT_KEYS.map((key) => (
-              <RadioRow
-                key={key}
-                testID={TestIds.filters.sort(key)}
-                label={BS.filters.sort[key]}
-                checked={filters.sort === key}
-                onPress={() => set({ sort: key })}
+        {showSort ? (
+          <Section title={BS.filters.sortBy}>
+            <View className="overflow-hidden rounded-lg border border-border">
+              {SORT_KEYS.map((key) => (
+                <RadioRow
+                  key={key}
+                  testID={TestIds.filters.sort(key)}
+                  label={BS.filters.sort[key]}
+                  checked={filters.sort === key}
+                  onPress={() => set({ sort: key })}
+                />
+              ))}
+            </View>
+            {filters.sort !== 'manual' ? (
+              <Chip
+                testID={TestIds.filters.direction}
+                icon={filters.direction === 'asc' ? ArrowUpNarrowWide : ArrowDownWideNarrow}
+                label={filters.direction === 'asc' ? BS.filters.ascending : BS.filters.descending}
+                onPress={() => set({ direction: filters.direction === 'asc' ? 'desc' : 'asc' })}
+                className="self-start"
               />
-            ))}
-          </View>
-          {filters.sort !== 'manual' ? (
-            <Chip
-              testID={TestIds.filters.direction}
-              icon={filters.direction === 'asc' ? ArrowUpNarrowWide : ArrowDownWideNarrow}
-              label={filters.direction === 'asc' ? BS.filters.ascending : BS.filters.descending}
-              onPress={() => set({ direction: filters.direction === 'asc' ? 'desc' : 'asc' })}
-              className="self-start"
-            />
-          ) : null}
-        </Section>
+            ) : null}
+          </Section>
+        ) : null}
+
+        {lanes ? (
+          <Section title={LS.lanes.title}>
+            <View className="flex-row flex-wrap gap-2">
+              {(['assignee', 'priority', 'tag'] as const).map((key) => (
+                <Chip
+                  key={key}
+                  testID={TestIds.swimlanes.lanesBy(key)}
+                  label={LS.lanes[key]}
+                  selected={lanes.value === key}
+                  onPress={() => lanes.onChange(key)}
+                />
+              ))}
+            </View>
+          </Section>
+        ) : null}
 
         {showGroup ? (
           <Section title={BS.filters.groupBy}>

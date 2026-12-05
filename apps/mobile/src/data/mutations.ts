@@ -25,6 +25,7 @@ import { db } from '@/lib/firebase';
 import { useAuthStore } from '@/stores/auth';
 
 import { orderAtEnd } from './board';
+import { dateWrite } from './dates';
 import { commit } from './write';
 
 import type { Pin, ProjectDoc, TaskDoc } from './types';
@@ -248,8 +249,8 @@ export function createTask(input: NewTaskFields): string {
       ...rest,
       project,
       creatorId: pid,
-      dueAt: ts(dueAt),
-      startAt: ts(startAt),
+      ...dueEdits(dueAt, rest.dueHasTime),
+      ...startEdits(startAt, rest.startHasTime),
       parent: parent ? { id: parent.id, ancestorIds: parent.ancestorIds ?? [] } : null,
     },
     now(),
@@ -290,14 +291,34 @@ export type TaskPatch = {
   startAt?: number | null;
   startHasTime?: boolean;
   completionMode?: CompletionMode;
+  /** M3: the task repeats, so removing its due date also stops the repeat (12A.14). */
+  repeating?: boolean;
 };
+
+/**
+ * Due date fields for a write (E60): a date-only value (UI: any time on the local day) is stored
+ * as that day's 12:00 UTC plus its floating 'YYYY-MM-DD'; a timed one as the instant.
+ */
+function dueEdits(dueAt: number | null | undefined, hasTime: boolean | undefined) {
+  if (dueAt === undefined) return {};
+  const w = dateWrite(dueAt, hasTime);
+  return { dueAt: ts(w.at), dueDate: w.day };
+}
+
+function startEdits(startAt: number | null | undefined, hasTime: boolean | undefined) {
+  if (startAt === undefined) return {};
+  const w = dateWrite(startAt, hasTime);
+  return { startAt: ts(w.at), startDate: w.day };
+}
 
 /** Field edits (T3, pickers). Only the given fields are written. */
 export function updateTask(projectId: string, taskId: string, patch: TaskPatch) {
   const { dueAt, startAt, ...rest } = patch;
-  const edits: C.TaskEdits<unknown> = { ...rest };
-  if (dueAt !== undefined) edits.dueAt = ts(dueAt);
-  if (startAt !== undefined) edits.startAt = ts(startAt);
+  const edits: C.TaskEdits<unknown> = {
+    ...rest,
+    ...dueEdits(dueAt, patch.dueHasTime),
+    ...startEdits(startAt, patch.startHasTime),
+  };
   update(paths.task(projectId, taskId), C.editTask(requirePid(), edits, now()), 'Edit task', {
     projectId,
     taskId,

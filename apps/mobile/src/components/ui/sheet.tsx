@@ -1,3 +1,4 @@
+import { PortalHost } from '@rn-primitives/portal';
 import * as React from 'react';
 import {
   Keyboard,
@@ -48,6 +49,11 @@ type SheetProps = {
   /** Fraction of the window height (default 0.92). */
   maxHeight?: number;
   testID?: string;
+  /**
+   * Name of a portal host laid over the whole sheet window, so an alert opened from inside the
+   * sheet (e.g. M3 T18 over T15) shows on top of it instead of behind the modal.
+   */
+  portalHost?: string;
   // Accepted and ignored (former @gorhom props), so existing call sites keep compiling.
   enableDynamicSizing?: boolean;
   keyboardBehavior?: string;
@@ -90,6 +96,7 @@ function Sheet({
   snapPoints,
   maxHeight = 0.92,
   testID,
+  portalHost,
 }: SheetProps) {
   const { colorScheme, colors } = useColorScheme();
   const { height: windowHeight } = useWindowDimensions();
@@ -173,6 +180,11 @@ function Sheet({
           </View>
           {children}
         </View>
+        {portalHost ? (
+          <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+            <PortalHost name={portalHost} />
+          </View>
+        ) : null}
       </View>
     </Modal>
   );

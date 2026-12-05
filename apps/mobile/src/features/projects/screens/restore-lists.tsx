@@ -1,5 +1,12 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Archive, ArchiveRestore, FolderArchive, RotateCcw, Trash2 } from 'lucide-react-native';
+import {
+  Archive,
+  ArchiveRestore,
+  FolderArchive,
+  Layers,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react-native';
 import * as React from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 
@@ -13,6 +20,7 @@ import {
   formatDueDate,
   millis,
   restoreTask,
+  taskDueMs,
   unarchiveProject,
   unarchiveTask,
   useArchivedProjects,
@@ -22,6 +30,7 @@ import {
   type ProjectDoc,
   type TaskDoc,
 } from '@/data';
+import { linkedMetaText } from '@/features/board/domain/linked';
 import { projectHref, taskHref } from '@/features/board/navigation';
 import { fmt } from '@/i18n';
 import { relativeTime } from '@/lib/time';
@@ -103,9 +112,27 @@ function RestoreRow({
   );
 }
 
+/** M3 (12A.18): Linked tasks show the layers tile instead of nothing. */
+function linkedTile(task: TaskDoc) {
+  if (task.kind !== 'mirror') return undefined;
+  return (
+    <View
+      className="size-6 items-center justify-center rounded-md bg-muted"
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+    >
+      <Icon as={Layers} size={16} className="text-muted-foreground" />
+    </View>
+  );
+}
+
 function taskSubtitle(task: TaskDoc, project: ProjectDoc | null, now: number): string {
+  if (task.kind === 'mirror') {
+    const due = taskDueMs(task);
+    return [linkedMetaText(task), due ? formatDueDate(due, now) : null].filter(Boolean).join(' · ');
+  }
   const id = shortTaskId(project?.key ?? '', task.number);
-  const due = millis(task.dueAt);
+  const due = taskDueMs(task);
   return [id, due ? formatDueDate(due, now) : null].filter(Boolean).join(' · ');
 }
 
@@ -137,6 +164,7 @@ export function ArchivedTasksScreen() {
               testID={TestIds.archivedTasks.row(item.id)}
               actionTestID={TestIds.archivedTasks.restore(item.id)}
               title={item.title}
+              leading={linkedTile(item)}
               subtitle={taskSubtitle(item, project, now)}
               first={index === 0}
               last={index === tasks.length - 1}
@@ -162,7 +190,8 @@ export function DeletedTasksScreen() {
   const [now] = React.useState(() => Date.now());
   const isOwner = !!project && project.ownerId === pid;
   // Subtasks deleted with a parent come back with it: list only what was deleted directly.
-  const direct = tasks.filter((t) => !t.deletedWith);
+  // M3: a moved task's old path (tombstone, `movedTo`) is not a deleted task (data model).
+  const direct = tasks.filter((t) => !t.deletedWith && !t.movedTo);
   return (
     <View testID={TestIds.deletedTasks.screen} className="flex-1 bg-background">
       <Stack.Screen options={{ title: PS.deletedTasks.title }} />
@@ -196,6 +225,7 @@ export function DeletedTasksScreen() {
                 testID={TestIds.deletedTasks.row(item.id)}
                 actionTestID={TestIds.deletedTasks.restore(item.id)}
                 title={item.title}
+                leading={linkedTile(item)}
                 subtitle={[
                   taskSubtitle(item, project, now),
                   deleted ? relativeTime(deleted, now) : null,

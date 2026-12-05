@@ -19,6 +19,7 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { usePinLookup, useVisibleCorpus } from '@/data';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
+import { LS } from '@/features/board/m3-strings';
 import { useTaskCompletion } from '@/features/tasks/components/completion-gate';
 import { TaskRow } from '@/features/tasks/components/task-row';
 import { columnOf } from '@/features/tasks/domain/task-view';
@@ -44,7 +45,7 @@ const SCOPES: SearchScope[] = ['all', 'notDone', 'done', 'archived'];
 
 type Row =
   | { type: 'header'; key: string; title: string; testID: string }
-  | { type: 'jump'; key: string; task: TaskDoc; shortId: string }
+  | { type: 'jump'; key: string; task: TaskDoc; shortId: string; movedFrom?: string }
   | { type: 'project'; key: string; project: ProjectDoc }
   | { type: 'showAll'; key: string }
   | { type: 'task'; key: string; task: TaskDoc; shortId: string | null; projectName: string };
@@ -116,6 +117,7 @@ export function SearchScreen() {
         key: 'jump',
         task: results.jump.task,
         shortId: results.jump.shortId,
+        movedFrom: results.jump.movedFrom,
       });
     if (results.projects.length > 0) {
       out.push({
@@ -202,13 +204,28 @@ export function SearchScreen() {
             onPress={() => openTask(item.task)}
             className="mx-4 mt-3 min-h-12 flex-row items-center gap-3 rounded-lg bg-primary-tint px-4 active:opacity-90"
             accessibilityRole="button"
-            accessibilityLabel={`${fmt(X.goTo, { id: item.shortId })}, ${item.task.title}`}
+            accessibilityLabel={[
+              fmt(X.goTo, { id: item.movedFrom ?? item.shortId }),
+              item.movedFrom ? fmt(LS.move.nowId, { id: item.shortId }) : null,
+              item.task.title,
+            ]
+              .filter(Boolean)
+              .join(', ')}
           >
             <Icon as={ArrowRight} size={20} className="text-primary" />
             <View className="flex-1 py-2">
               <Text className="font-semibold text-primary">
-                {fmt(X.goTo, { id: item.shortId })}
+                {fmt(X.goTo, { id: item.movedFrom ?? item.shortId })}
               </Text>
+              {item.movedFrom ? (
+                <Text
+                  testID={TestIds.taskM3.movedSubtitle(item.task.id)}
+                  variant="footnote"
+                  className="text-muted-foreground"
+                >
+                  {fmt(LS.move.nowId, { id: item.shortId })}
+                </Text>
+              ) : null}
               <Text variant="footnote" numberOfLines={2}>
                 {item.task.title}
               </Text>

@@ -30,6 +30,8 @@ export type Segment = { text: string; bold: boolean };
 export type InboxTarget =
   | { kind: 'task'; projectId: string; taskId: string; commentId: string | null }
   | { kind: 'project'; projectId: string }
+  /** M3 daily summary with something due or overdue: My Tasks (12A.15). */
+  | { kind: 'my-tasks' }
   | {
       kind: 'number';
       itemId: string;
@@ -99,6 +101,14 @@ export function eventSegments(
   const task = meta.taskTitle || IS.aTask;
   const project = meta.projectName || IS.aProject;
   const S = IS.sentences;
+  // M4: assignments, moves and completions made by a rule name the rule, not a person.
+  if (meta.ruleName && !actorId) {
+    const rule = meta.ruleName;
+    if (type === 'assigned') return segmentsOf(S.assigned_by_rule, { rule, task });
+    if (type === 'completed') return segmentsOf(S.completed_by_rule, { rule, task });
+    if (type === 'status_moved')
+      return segmentsOf(S.status_moved_by_rule, { rule, task, status: meta.statusName || '' });
+  }
   switch (type) {
     case 'assigned':
     case 'unassigned':
@@ -134,7 +144,55 @@ export function eventSegments(
         meta.contactName || (meta.personId ? ctx.nameOf(meta.personId) : null) || IS.someone;
       return segmentsOf(S.number_changed, { name });
     }
+    case 'mirror_frozen':
+      return segmentsOf(
+        meta.frozenReason === 'no_access' ? S.mirror_frozen_no_access : S.mirror_frozen_deleted,
+        { task, project },
+      );
+    case 'moved_project':
+      return segmentsOf(S.moved_project, {
+        actor,
+        task,
+        project: meta.toProjectName || IS.aProject,
+      });
+    case 'daily_summary':
+      return segmentsOf(S.daily_summary, { name: S.yourDay, counts: dailyCounts(meta) });
+    case 'rule_paused':
+      return segmentsOf(S.rule_paused, {
+        rule: meta.ruleName || S.aRule,
+        project,
+        reason: meta.pausedLabel || S.pausedFallback,
+      });
+    case 'import_assigned':
+      return segmentsOf(S.import_assigned, { actor, project, n: meta.written ?? meta.total ?? 0 });
+    case 'import_done':
+      return meta.skipped
+        ? segmentsOf(S.import_done_skipped, {
+            project,
+            n: meta.written ?? 0,
+            skipped: meta.skipped,
+          })
+        : segmentsOf(S.import_done, { project, n: meta.written ?? 0 });
+    case 'import_stopped':
+      return segmentsOf(S.import_stopped, {
+        project,
+        n: meta.written ?? 0,
+        m: meta.total ?? 0,
+      });
+    default:
+      // Types newer than this build: the task or project name until the app has their sentence.
+      return segmentsOf(meta.taskTitle ? '{task}' : '{project}', { task, project });
   }
+}
+
+/** "3 due today, 2 overdue, 5 updates yesterday"; parts at zero are left out (12A.15). */
+export function dailyCounts(meta: InboxMeta): string {
+  const S = IS.sentences;
+  const parts: string[] = [];
+  if (meta.dueToday) parts.push(fmt(S.dueToday, { n: meta.dueToday }));
+  if (meta.overdue) parts.push(fmt(S.overdue, { n: meta.overdue }));
+  if (meta.updates) parts.push(fmt(S.updatesYesterday, { n: meta.updates }));
+  return parts.join(', ');
 }
 
 /**
@@ -174,6 +232,8 @@ export function rowSegments(item: InboxDoc, ctx: SentenceContext): Segment[] {
  * item's sentence (12.3). Null when there is nothing to show.
  */
 export function rowExcerpt(item: InboxDoc, ctx: SentenceContext): string | null {
+  // M3 daily summary: "Overdue: Pay rent" / "Today: Buy router and 1 more" (no quotes).
+  if (item.type === 'daily_summary') return item.excerpt || null;
   const types = item.types?.length ? item.types : [item.type];
   if (item.count > 1 && types.length > 1 && item.last) {
     if (item.last.type === 'commented' && item.excerpt) return `“${item.excerpt}”`;
@@ -191,7 +251,8 @@ export function rowActors(item: InboxDoc): string[] {
 }
 
 /** System rows show an icon tile instead of an avatar. */
-export function systemIcon(item: Pick<InboxDoc, 'type'>): 'bell' | 'phone' | null {
+export function systemIcon(item: Pick<InboxDoc, 'type'>): 'bell' | 'phone' | 'sun' | null {
+  if (item.type === 'daily_summary') return 'sun';
   if (item.type === 'due_reminder') return 'bell';
   if (item.type === 'number_changed') return 'phone';
   return null;
@@ -202,6 +263,9 @@ export function systemIcon(item: Pick<InboxDoc, 'type'>): 'bell' | 'phone' | nul
 export function targetOf(
   item: Pick<InboxDoc, 'id' | 'type' | 'projectId' | 'taskId' | 'commentId' | 'meta'>,
 ): InboxTarget {
+  // M3 daily summary: My Tasks when anything is due or overdue, else stay in the Inbox.
+  if (item.type === 'daily_summary')
+    return item.meta?.dueToday || item.meta?.overdue ? { kind: 'my-tasks' } : { kind: 'none' };
   if (item.type === 'number_changed') {
     if (!item.meta.personId) return { kind: 'none' };
     return {

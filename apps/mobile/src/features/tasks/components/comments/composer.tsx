@@ -159,7 +159,8 @@ export function Composer({
   const canSend = draft.text.trim().length > 0;
   const editing = context?.kind === 'edit';
   // Attaching needs a live task; never in edit mode (12.4.7).
-  const canAttach = !task.archived && !editing;
+  // M3: no attachments on Linked tasks (rules).
+  const canAttach = !task.archived && !editing && task.kind !== 'mirror';
 
   const update = (next: ComposerState) => {
     setDraft(key, next);

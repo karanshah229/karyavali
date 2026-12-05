@@ -1,0 +1,648 @@
+import * as Haptics from 'expo-haptics';
+import { getCalendars } from 'expo-localization';
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  CircleAlert,
+  Plus,
+  Repeat,
+} from 'lucide-react-native';
+import * as React from 'react';
+import {
+  AccessibilityInfo,
+  Pressable,
+  ScrollView,
+  useWindowDimensions,
+  View,
+  type AccessibilityActionEvent,
+} from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+
+import { EmptyState } from '@/components/empty-state';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import { TestIds } from '@/constants/test-ids';
+import { localDayKey } from '@/data/dates';
+import type { TaskDoc } from '@/data/types';
+import { fmt } from '@/i18n';
+import { cn } from '@/lib/utils';
+
+import {
+  addMonths,
+  agendaOrder,
+  agendaTime,
+  agendaTitle,
+  bucketByDay,
+  dayLabel,
+  dayStats,
+  monthGrid,
+  monthTitle,
+  weekdayNames,
+  weekOf,
+  weekStartFrom,
+  ymOf,
+  type GridDay,
+} from '../domain/calendar';
+import { LS } from '../m3-strings';
+import { BS } from '../strings';
+import { STATUS_CLASS, STATUS_ICON } from './meta-icons';
+import { TaskMeta } from './task-card';
+
+import type { CardAction } from './board-view';
+import type { CardInfo } from '../domain/card';
+
+type Props = {
+  /** Top-level and subtasks that pass the filters (12A.11 "Which tasks"). */
+  tasks: readonly TaskDoc[];
+  infos: ReadonlyMap<string, CardInfo>;
+  canEdit: boolean;
+  /** Filters hide everything (J3 "No matching tasks"). */
+  noResults: React.ReactNode | null;
+  header?: React.ReactNode;
+  nowMs: number;
+  onAction(task: TaskDoc, action: CardAction): void;
+  /** Drop on a day (a set time is kept). Never called for Linked tasks or Viewers. */
+  onReschedule(task: TaskDoc, dayKey: string): void;
+  /** "+ Add task" on an empty day (T2 with that due date). */
+  onAddTask(dayKey: string): void;
+  /** Selected day changes (the floating "+" uses it). */
+  onSelectDay?(dayKey: string): void;
+};
+
+const EDGE = 28;
+const MOVE_SLOP = 8;
+
+/**
+ * J15 Calendar view (ux-spec 12A.11): month grid with counts and overdue days, the agenda of the
+ * selected day, "No due date · {n}", drag a row onto a day to reschedule (release without moving
+ * opens the row menu with "Change due date…", the non-drag path). Opens on today each time.
+ */
+export function CalendarView({
+  tasks,
+  infos,
+  canEdit,
+  noResults,
+  header,
+  nowMs,
+  onAction,
+  onReschedule,
+  onAddTask,
+  onSelectDay,
+}: Props) {
+  const { width, fontScale } = useWindowDimensions();
+  const largeText = fontScale >= 1.3;
+  const weekStart = React.useMemo(() => weekStartFrom(getCalendars()[0]?.firstWeekday), []);
+  const todayKey = localDayKey(nowMs);
+  const [selected, setSelected] = React.useState(todayKey);
+  const [ym, setYm] = React.useState(() => ymOf(todayKey));
+  const [shrunk, setShrunk] = React.useState(false);
+  const [noDateOpen, setNoDateOpen] = React.useState(false);
+  const [drag, setDrag] = React.useState<{ id: string; title: string } | null>(null);
+  const [hoverKey, setHoverKey] = React.useState<string | null>(null);
+
+  const { byDay, undated } = React.useMemo(() => bucketByDay(tasks), [tasks]);
+  const stats = React.useMemo(() => dayStats(byDay, todayKey), [byDay, todayKey]);
+  const weeks = React.useMemo(
+    () => (largeText ? [weekOf(selected, weekStart)] : monthGrid(ym.year, ym.month, weekStart)),
+    [largeText, selected, weekStart, ym],
+  );
+  const shownWeeks =
+    shrunk && !drag && !largeText ? weeks.filter((w) => w.some((d) => d.key === selected)) : weeks;
+  const agenda = agendaOrder(byDay.get(selected) ?? []);
+  const anyDue = byDay.size > 0;
+
+  const select = (key: string) => {
+    setSelected(key);
+    onSelectDay?.(key);
+    const next = ymOf(key);
+    if (next.year !== ym.year || next.month !== ym.month) setYm(next);
+  };
+  React.useEffect(() => {
+    onSelectDay?.(todayKey);
+    // Opens on today each time (the selected day is not remembered).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const page = (delta: number) => {
+    if (largeText) {
+      const d = weekOf(selected, weekStart)[0]?.key ?? selected;
+      const base = new Date(`${d}T12:00:00`);
+      base.setDate(base.getDate() + delta * 7);
+      select(localDayKey(base.getTime()));
+      return;
+    }
+    const next = addMonths(ym, delta);
+    setYm(next);
+    AccessibilityInfo.announceForAccessibility(monthTitle(next.year, next.month));
+  };
+
+  // ---------- drag to reschedule ----------
+  const gridRef = React.useRef<React.ComponentRef<typeof View>>(null);
+  const rootRef = React.useRef<React.ComponentRef<typeof View>>(null);
+  const gridBox = React.useRef({ x: 0, y: 0, w: 0, h: 0, rows: 1 });
+  const rootBox = React.useRef({ x: 0, y: 0 });
+  const ghostX = useSharedValue(0);
+  const ghostY = useSharedValue(0);
+  const edgeTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const edgeDir = React.useRef(0);
+  const weeksRef = React.useRef(shownWeeks);
+  React.useEffect(() => {
+    weeksRef.current = shownWeeks;
+  }, [shownWeeks]);
+
+  const measure = React.useCallback(() => {
+    gridRef.current?.measureInWindow((x, y, w, h) => {
+      gridBox.current = { x, y, w, h, rows: Math.max(1, weeksRef.current.length) };
+    });
+    rootRef.current?.measureInWindow((x, y) => {
+      rootBox.current = { x, y };
+    });
+  }, []);
+
+  const dayAt = React.useCallback((px: number, py: number): string | null => {
+    const g = gridBox.current;
+    if (px < g.x || px > g.x + g.w || py < g.y || py > g.y + g.h || g.w === 0) return null;
+    const col = Math.min(6, Math.floor(((px - g.x) / g.w) * 7));
+    const row = Math.min(g.rows - 1, Math.floor(((py - g.y) / g.h) * g.rows));
+    return weeksRef.current[row]?.[col]?.key ?? null;
+  }, []);
+
+  const clearEdge = () => {
+    if (edgeTimer.current) clearTimeout(edgeTimer.current);
+    edgeTimer.current = null;
+    edgeDir.current = 0;
+  };
+
+  const lift = React.useCallback(
+    (id: string, title: string) => {
+      measure();
+      setDrag({ id, title });
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    },
+    [measure],
+  );
+
+  const hover = (px: number, py: number) => {
+    setHoverKey(dayAt(px, py));
+    // Holding near the grid's left or right edge for 400 ms pages the month.
+    const g = gridBox.current;
+    const inRows = py >= g.y && py <= g.y + g.h;
+    const dir = inRows && px < g.x + EDGE ? -1 : inRows && px > g.x + g.w - EDGE ? 1 : 0;
+    if (dir !== edgeDir.current) {
+      clearEdge();
+      edgeDir.current = dir;
+      if (dir !== 0)
+        edgeTimer.current = setTimeout(() => {
+          setYm((v) => addMonths(v, dir));
+          edgeDir.current = 0;
+          setTimeout(measure, 50);
+        }, 400);
+    }
+  };
+
+  const tasksRef = React.useRef(tasks);
+  const cb = React.useRef({ onAction, onReschedule });
+  React.useEffect(() => {
+    tasksRef.current = tasks;
+    cb.current = { onAction, onReschedule };
+  }, [tasks, onAction, onReschedule]);
+
+  const drop = (id: string, px: number, py: number) => {
+    clearEdge();
+    setDrag(null);
+    setHoverKey(null);
+    const key = dayAt(px, py);
+    const task = tasksRef.current.find((t) => t.id === id);
+    if (!key || !task) return;
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    cb.current.onReschedule(task, key);
+    AccessibilityInfo.announceForAccessibility(
+      fmt(LS.calendar.rescheduled, { date: agendaTitle(key) }),
+    );
+  };
+
+  const openMenu = (id: string) => {
+    clearEdge();
+    setDrag(null);
+    setHoverKey(null);
+    const task = tasksRef.current.find((t) => t.id === id);
+    if (task) cb.current.onAction(task, { kind: 'menu' });
+  };
+
+  const openTask = (id: string) => {
+    const task = tasksRef.current.find((t) => t.id === id);
+    if (task) cb.current.onAction(task, { kind: 'open' });
+  };
+
+  const cancel = () => {
+    clearEdge();
+    setDrag(null);
+    setHoverKey(null);
+  };
+
+  const ghostStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: ghostX.get() }, { translateY: ghostY.get() }],
+  }));
+
+  const dragApi = React.useMemo(
+    () => ({ ghostX, ghostY, rootBox, lift, hover, drop, openMenu, openTask, cancel }),
+    // hover/drop/openMenu read refs only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [lift],
+  );
+
+  // ---------- grid ----------
+  const swipe = Gesture.Pan()
+    .activeOffsetX([-30, 30])
+    .failOffsetY([-15, 15])
+    .onEnd((e) => {
+      if (Math.abs(e.translationX) > 60) scheduleOnRN(page, e.translationX < 0 ? 1 : -1);
+    });
+
+  const names = weekdayNames(weekStart, width < 360 ? 'narrow' : 'short');
+  const monthText = largeText ? agendaTitle(selected) : monthTitle(ym.year, ym.month);
+  const showToday = selected !== todayKey || !weeks.some((w) => w.some((d) => d.key === todayKey));
+
+  const dayCell = (d: GridDay) => {
+    const stat = stats.get(d.key);
+    const isToday = d.key === todayKey;
+    const isSel = d.key === selected;
+    const hot = hoverKey === d.key;
+    return (
+      <Pressable
+        key={d.key}
+        testID={TestIds.calendar.day(d.key)}
+        onPress={() => select(d.key)}
+        role="button"
+        accessibilityLabel={dayLabel(d.key, stat, isSel)}
+        accessibilityState={{ selected: isSel }}
+        className={cn(
+          'min-h-12 flex-1 items-center justify-center gap-0.5 rounded-lg py-1',
+          isSel && 'border-[1.5px] border-primary',
+          hot && 'bg-primary-tint',
+        )}
+      >
+        <View
+          className={cn('size-7 items-center justify-center rounded-full', isToday && 'bg-primary')}
+        >
+          <Text
+            variant="subhead"
+            className={cn(
+              isToday
+                ? 'font-semibold text-primary-foreground'
+                : d.inMonth
+                  ? 'text-foreground'
+                  : 'text-muted-foreground',
+            )}
+          >
+            {d.day}
+          </Text>
+        </View>
+        {stat && stat.count > 0 ? (
+          <View className="flex-row items-center gap-0.5">
+            {stat.overdue > 0 ? (
+              <Icon as={CircleAlert} size={10} className="text-destructive" />
+            ) : null}
+            <Text
+              variant="caption"
+              className={stat.overdue > 0 ? 'text-destructive' : 'text-muted-foreground'}
+            >
+              {stat.count}
+            </Text>
+          </View>
+        ) : (
+          <Text variant="caption"> </Text>
+        )}
+      </Pressable>
+    );
+  };
+
+  return (
+    <View
+      ref={rootRef}
+      testID={TestIds.calendar.view}
+      className="flex-1"
+      collapsable={false}
+      onLayout={measure}
+    >
+      {header}
+      <View className="flex-row items-center px-2">
+        <Pressable
+          testID={largeText ? TestIds.calendar.weekPrev : TestIds.calendar.prev}
+          onPress={() => page(-1)}
+          role="button"
+          accessibilityLabel={largeText ? LS.calendar.prevWeek : LS.calendar.prevMonth}
+          className="size-12 items-center justify-center"
+        >
+          <Icon as={ChevronLeft} size={22} className="text-primary" />
+        </Pressable>
+        <Text
+          testID={TestIds.calendar.monthTitle}
+          variant="headline"
+          role="heading"
+          className="flex-1 text-center"
+          accessibilityLiveRegion="polite"
+        >
+          {monthText}
+        </Text>
+        <Pressable
+          testID={largeText ? TestIds.calendar.weekNext : TestIds.calendar.next}
+          onPress={() => page(1)}
+          role="button"
+          accessibilityLabel={largeText ? LS.calendar.nextWeek : LS.calendar.nextMonth}
+          className="size-12 items-center justify-center"
+        >
+          <Icon as={ChevronRight} size={22} className="text-primary" />
+        </Pressable>
+        {showToday ? (
+          <Pressable
+            testID={TestIds.calendar.today}
+            onPress={() => select(todayKey)}
+            role="button"
+            accessibilityLabel={LS.calendar.today}
+            className="min-h-12 justify-center px-2"
+          >
+            <Text className="text-primary">{LS.calendar.today}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <View className="flex-row px-2" importantForAccessibility="no-hide-descendants">
+        {names.map((n, i) => (
+          <Text
+            key={`${n}-${i}`}
+            variant="caption"
+            className="flex-1 text-center text-muted-foreground"
+          >
+            {n}
+          </Text>
+        ))}
+      </View>
+      <GestureDetector gesture={swipe}>
+        <View
+          ref={gridRef}
+          collapsable={false}
+          className="px-2"
+          accessibilityActions={[
+            { name: 'next', label: LS.calendar.nextMonth },
+            { name: 'prev', label: LS.calendar.prevMonth },
+          ]}
+          onAccessibilityAction={(e: AccessibilityActionEvent) =>
+            page(e.nativeEvent.actionName === 'next' ? 1 : -1)
+          }
+        >
+          {shownWeeks.map((w) => (
+            <View key={w[0]?.key} className="flex-row">
+              {w.map(dayCell)}
+            </View>
+          ))}
+        </View>
+      </GestureDetector>
+
+      <ScrollView
+        testID={TestIds.calendar.agenda}
+        className="mt-2 flex-1 border-t border-border"
+        contentContainerStyle={{ paddingBottom: 112 }}
+        scrollEventThrottle={32}
+        onScroll={(e) => setShrunk(e.nativeEvent.contentOffset.y > 24)}
+        scrollEnabled={!drag}
+      >
+        {noResults ?? (
+          <>
+            <View className="min-h-12 flex-row items-center gap-2 px-4">
+              <Text
+                testID={TestIds.calendar.agendaTitle}
+                variant="section"
+                role="heading"
+                className="flex-1"
+              >
+                {agendaTitle(selected)} · {agenda.length}
+              </Text>
+            </View>
+            {!anyDue ? (
+              <EmptyState
+                testID={TestIds.calendar.empty}
+                icon={ChevronDown}
+                title={LS.calendar.emptyTitle}
+                body={LS.calendar.emptyBody}
+              />
+            ) : agenda.length === 0 ? (
+              <View className="items-start gap-1 px-4 py-2">
+                <Text variant="muted">{LS.calendar.nothingDue}</Text>
+                {canEdit ? (
+                  <Pressable
+                    testID={TestIds.calendar.addTask}
+                    onPress={() => onAddTask(selected)}
+                    role="button"
+                    accessibilityLabel={LS.calendar.addTask.replace('+ ', '')}
+                    className="min-h-12 flex-row items-center gap-1"
+                  >
+                    <Icon as={Plus} size={18} className="text-primary" />
+                    <Text className="text-primary">{LS.calendar.addTask.replace('+ ', '')}</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : (
+              agenda.map((t) => (
+                <AgendaRow
+                  key={t.id}
+                  testID={TestIds.calendar.row(t.id)}
+                  task={t}
+                  info={infos.get(t.id)}
+                  draggable={canEdit && t.kind !== 'mirror' && !t.archived}
+                  dimmed={drag?.id === t.id}
+                  api={dragApi}
+                  onAction={onAction}
+                />
+              ))
+            )}
+            <Pressable
+              testID={TestIds.calendar.noDate}
+              onPress={() => setNoDateOpen((v) => !v)}
+              role="button"
+              accessibilityState={{ expanded: noDateOpen }}
+              accessibilityLabel={fmt(LS.calendar.noDate, { n: undated.length })}
+              className="mt-2 min-h-12 flex-row items-center gap-2 border-t border-border px-4"
+            >
+              <Text variant="subhead" className="flex-1 text-muted-foreground">
+                {fmt(LS.calendar.noDate, { n: undated.length })}
+              </Text>
+              <Icon
+                as={noDateOpen ? ChevronDown : ChevronRight}
+                size={18}
+                className="text-muted-foreground"
+              />
+            </Pressable>
+            {noDateOpen
+              ? undated.map((t) => (
+                  <AgendaRow
+                    key={t.id}
+                    testID={TestIds.calendar.noDateRow(t.id)}
+                    task={t}
+                    info={infos.get(t.id)}
+                    draggable={canEdit && t.kind !== 'mirror' && !t.archived}
+                    dimmed={drag?.id === t.id}
+                    api={dragApi}
+                    onAction={onAction}
+                  />
+                ))
+              : null}
+          </>
+        )}
+      </ScrollView>
+
+      {drag ? (
+        <Animated.View
+          pointerEvents="none"
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+          style={[
+            {
+              position: 'absolute',
+              left: 0,
+              top: 0,
+              maxWidth: 260,
+              elevation: 8,
+              shadowColor: '#000',
+              shadowOpacity: 0.18,
+              shadowRadius: 12,
+              shadowOffset: { width: 0, height: 8 },
+            },
+            ghostStyle,
+          ]}
+          className="rounded-lg border border-input bg-card px-3 py-2"
+        >
+          <Text numberOfLines={1}>{drag.title}</Text>
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+}
+
+type DragApi = {
+  ghostX: ReturnType<typeof useSharedValue<number>>;
+  ghostY: ReturnType<typeof useSharedValue<number>>;
+  rootBox: React.RefObject<{ x: number; y: number }>;
+  lift(id: string, title: string): void;
+  hover(px: number, py: number): void;
+  drop(id: string, px: number, py: number): void;
+  openMenu(id: string): void;
+  openTask(id: string): void;
+  cancel(): void;
+};
+
+/** Agenda / undated row (9.2 look): long-press lifts it to drop on a day. */
+function AgendaRow({
+  testID,
+  task,
+  info,
+  draggable,
+  dimmed,
+  api,
+  onAction,
+}: {
+  testID: string;
+  task: TaskDoc;
+  info: CardInfo | undefined;
+  draggable: boolean;
+  dimmed: boolean;
+  api: DragApi;
+  onAction(task: TaskDoc, action: CardAction): void;
+}) {
+  const id = task.id;
+  const title = task.title;
+  const time = agendaTime(task);
+  const done = task.statusCategory === 'done';
+  const offset = useSharedValue({ x: 0, y: 0 });
+
+  const gesture = React.useMemo(() => {
+    const pan = Gesture.Pan()
+      .enabled(draggable)
+      .activateAfterLongPress(300)
+      .onStart((e) => {
+        const root = api.rootBox.current ?? { x: 0, y: 0 };
+        offset.set({ x: root.x, y: root.y });
+        api.ghostX.set(e.absoluteX - root.x - 40);
+        api.ghostY.set(e.absoluteY - root.y - 24);
+        scheduleOnRN(api.lift, id, title);
+      })
+      .onUpdate((e) => {
+        const o = offset.get();
+        api.ghostX.set(e.absoluteX - o.x - 40);
+        api.ghostY.set(e.absoluteY - o.y - 24);
+        scheduleOnRN(api.hover, e.absoluteX, e.absoluteY);
+      })
+      .onEnd((e, success) => {
+        const moved = Math.hypot(e.translationX, e.translationY) > MOVE_SLOP;
+        if (!moved && success) scheduleOnRN(api.openMenu, id);
+        else if (moved) scheduleOnRN(api.drop, id, e.absoluteX, e.absoluteY);
+        else scheduleOnRN(api.cancel);
+      });
+    // Viewers and Linked tasks: long-press opens the menu (no drag).
+    const press = Gesture.LongPress()
+      .enabled(!draggable)
+      .minDuration(300)
+      .onStart(() => {
+        scheduleOnRN(api.openMenu, id);
+      });
+    const tap = Gesture.Tap()
+      .maxDuration(280)
+      .onEnd((_e, success) => {
+        if (success) scheduleOnRN(api.openTask, id);
+      });
+    return Gesture.Race(pan, press, tap);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draggable, id, title, api]);
+
+  const actions = [
+    { name: 'activate', label: BS.card.open },
+    { name: 'menu', label: BS.card.moveTo },
+    ...(draggable ? [{ name: 'due', label: LS.calendar.changeDue.replace('…', '') }] : []),
+  ];
+
+  return (
+    <GestureDetector gesture={gesture}>
+      <View
+        testID={testID}
+        accessible
+        role="button"
+        accessibilityLabel={info?.label ?? title}
+        accessibilityHint={BS.card.hint}
+        accessibilityActions={actions}
+        onAccessibilityAction={(e) => {
+          const name = e.nativeEvent.actionName;
+          if (name === 'activate') onAction(task, { kind: 'open' });
+          else onAction(task, { kind: 'menu' });
+        }}
+        style={{ opacity: dimmed ? 0.35 : 1 }}
+        className="mx-4 flex-row items-start gap-2 border-b border-border py-2"
+      >
+        <View className="size-8 items-center justify-center">
+          <Icon
+            as={STATUS_ICON[task.statusCategory]}
+            size={20}
+            className={STATUS_CLASS[task.statusCategory]}
+          />
+        </View>
+        <View className="flex-1 gap-1">
+          <View className="flex-row items-center gap-2">
+            {time ? (
+              <Text variant="footnote" className="font-semibold text-muted-foreground">
+                {time}
+              </Text>
+            ) : null}
+            <Text className={cn('flex-1', done && 'text-muted-foreground')} numberOfLines={2}>
+              {title}
+            </Text>
+            {task.recurrence ? (
+              <Icon as={Repeat} size={14} className="text-muted-foreground" />
+            ) : null}
+          </View>
+          {info ? <TaskMeta info={info} /> : null}
+        </View>
+      </View>
+    </GestureDetector>
+  );
+}

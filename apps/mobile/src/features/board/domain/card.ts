@@ -1,11 +1,12 @@
 import { isBlocked, shortTaskId, type Column, type Tag } from '@karyavali/shared';
 
-import { formatDueDate, isDueToday, isOverdue } from '@/data/dates';
-import { millis } from '@/data/mappers';
+import { formatDueDate, isDueToday, isOverdue, taskDueMs } from '@/data/dates';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
+import { m3Strings as M3 } from '@/features/tasks/m3-strings';
 import { fmt } from '@/i18n';
 
 import { BS } from '../strings';
+import { allowedColumnIds, linkedInfo, linkedLabel, type LinkedInfo } from './linked';
 
 export type CardTag = { id: string; name: string; color: string };
 
@@ -27,7 +28,8 @@ export type CardInfo = {
   failed: boolean;
   pinned: boolean;
   priority: TaskDoc['priority'];
-  due: { label: string; overdue: boolean; today: boolean } | null;
+  /** `repeats`: M3 spoken label of the repeat icon ("Repeats weekly"), null when it doesn't repeat. */
+  due: { label: string; overdue: boolean; today: boolean; repeats?: string | null } | null;
   subtasks: { done: number; total: number } | null;
   checklist: { done: number; total: number } | null;
   tags: CardTag[];
@@ -44,6 +46,10 @@ export type CardInfo = {
   coverAttachmentId: string | null;
   /** Composed screen-reader label (ux-spec §9.1). */
   label: string;
+  /** M3 Linked task (12A.6): layers meta instead of ID, priority, tags and people. */
+  linked?: LinkedInfo | null;
+  /** M3: statuses it may be moved to (Linked tasks: the original's type); null = any. */
+  allowedColumnIds?: string[] | null;
 };
 
 export type CardContext = {
@@ -82,8 +88,9 @@ export function childrenByParent(tasks: readonly TaskDoc[]): Map<string, TaskDoc
 export function cardInfo(task: TaskDoc, ctx: CardContext): CardInfo {
   const column = ctx.columns.find((c) => c.id === task.columnId);
   const statusName = column?.name ?? BS.status[task.statusCategory];
+  if (task.kind === 'mirror') return linkedCardInfo(task, ctx, statusName);
   const shortId = shortTaskId(ctx.projectKey, task.number);
-  const dueMs = millis(task.dueAt);
+  const dueMs = taskDueMs(task);
   const due =
     dueMs == null
       ? null
@@ -91,6 +98,10 @@ export function cardInfo(task: TaskDoc, ctx: CardContext): CardInfo {
           label: formatDueDate(dueMs, ctx.nowMs),
           overdue: task.statusCategory !== 'done' && isOverdue(dueMs, task.dueHasTime, ctx.nowMs),
           today: isDueToday(dueMs, ctx.nowMs),
+          repeats:
+            task.recurrence && task.statusCategory !== 'done'
+              ? fmt(M3.repeat.spokenIcon, { freq: M3.repeat.freqWords[task.recurrence.freq] ?? '' })
+              : null,
         };
   // M2: the server keeps subtaskCount / subtaskDoneCount on the parent; fall back to children.
   const kids = ctx.children.get(task.id) ?? [];
@@ -129,6 +140,7 @@ export function cardInfo(task: TaskDoc, ctx: CardContext): CardInfo {
     due
       ? `${fmt(BS.card.due, { date: due.label })}${due.overdue ? `, ${BS.card.overdue}` : ''}`
       : null,
+    due?.repeats ?? null,
     task.priority ? fmt(BS.card.priority, { priority: BS.priority[task.priority] }) : null,
     blocked ? BS.card.blocked : null,
     subtasks ? fmt(BS.card.subtasks, { n: subtasks.done, m: subtasks.total }) : null,
@@ -165,17 +177,63 @@ export function cardInfo(task: TaskDoc, ctx: CardContext): CardInfo {
   };
 }
 
+/** Card info of a Linked task (12A.6): title, layers meta, due date; nothing else is shared. */
+function linkedCardInfo(task: TaskDoc, ctx: CardContext, statusName: string): CardInfo {
+  const dueMs = taskDueMs(task);
+  const hasTime = task.snapshot?.dueHasTime === true;
+  const pinned = ctx.pinned.has(`${task.projectId}/${task.id}`);
+  const failed = ctx.failed.has(task.id);
+  const due =
+    dueMs == null
+      ? null
+      : {
+          label: formatDueDate(dueMs, ctx.nowMs),
+          overdue: task.statusCategory !== 'done' && isOverdue(dueMs, hasTime, ctx.nowMs),
+          today: isDueToday(dueMs, ctx.nowMs),
+        };
+  const linked = linkedInfo(task);
+  return {
+    id: task.id,
+    projectId: task.projectId,
+    coverAttachmentId: null,
+    title: task.title,
+    shortId: null,
+    pending: task.pending,
+    failed,
+    pinned,
+    priority: null,
+    due,
+    subtasks: null,
+    checklist: null,
+    tags: [],
+    moreTags: 0,
+    statusName,
+    category: task.statusCategory,
+    blocked: false,
+    assignees: [],
+    progress: null,
+    linked,
+    allowedColumnIds: allowedColumnIds(ctx.columns, task),
+    label: linkedLabel(task, statusName, ctx.nowMs, [
+      pinned ? BS.card.pinned : null,
+      failed ? BS.card.notSaved : null,
+    ]),
+  };
+}
+
 /**
  * Status and completion on a card or row (12.1, F3 variant): editors, or the task's assignees
  * (an assigned Viewer included). Never in an archived project.
  */
 export function canWorkOn(
-  task: Pick<TaskDoc, 'assigneeIds'>,
+  task: Pick<TaskDoc, 'assigneeIds'> & Partial<Pick<TaskDoc, 'kind'>>,
   project: Pick<ProjectDoc, 'archived'> | null,
   canEdit: boolean,
   viewerId: string | null,
 ): boolean {
   if (canEdit) return true;
+  // Linked tasks can't be assigned: only Owner and Members place them (12A.1).
+  if (task.kind === 'mirror') return false;
   return !!project && !project.archived && !!viewerId && task.assigneeIds.includes(viewerId);
 }
 

@@ -13,6 +13,8 @@ import {
   GitBranch,
   ListChecks,
   ListTree,
+  Repeat,
+  Timer,
   Paperclip,
   Pin,
   PinOff,
@@ -27,7 +29,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { canAddSubtask, isBlocked } from '@karyavali/shared';
+import { canAddSubtask, canLogTime, isBlocked, showsPresence } from '@karyavali/shared';
 
 import { EmptyState } from '@/components/empty-state';
 import {
@@ -64,7 +66,18 @@ import {
   useWriteErrors,
 } from '@/data';
 import { opsForTask, retryMemberOp, useMemberOps } from '@/data/member-ops';
+import { usePresence } from '@/data/presence';
+import {
+  deleteTimeLogEntry,
+  editTimeLogEntry,
+  logTime,
+  timeLogIdOfLabel,
+  useTimeLogs,
+} from '@/data/time-logs';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
+import { LinkedTaskDetail } from '@/features/board/linked/linked-task-detail';
+import { isMovedTombstone, MovedTask } from '@/features/board/linked/moved-task';
+import { useTaskM3 } from '@/features/board/linked/task-m3';
 import { usePeopleRows } from '@/features/contacts/hooks/use-people';
 import type { SentenceAction } from '@/features/history/domain/history-sentences';
 import { InviteBanner } from '@/features/members/components/invite-banner';
@@ -99,6 +112,7 @@ import {
 } from '../components/description-editor';
 import { PRIORITY_META, priorityLabel } from '../components/meta';
 import { OptionMenu, type MenuHandle } from '../components/option-menu';
+import { PresencePill } from '../components/presence-pill';
 import { PriorityMenu } from '../components/priority-menu';
 import { PropertyRow } from '../components/property-row';
 import { RelationsSection } from '../components/relations-section';
@@ -108,6 +122,7 @@ import { SubtasksSection } from '../components/subtasks-section';
 import { TagPill } from '../components/tag-pill';
 import { TagSheet, type TagSheetHandle } from '../components/tag-sheet';
 import { CompletionCircle, PendingChip } from '../components/task-bits';
+import { TimeSpentSheet, type TimeSpentSheetHandle } from '../components/time-spent-sheet';
 import { TitleEditor } from '../components/title-editor';
 import { assignPicked } from '../data/assign-picked';
 import { copyText } from '../data/clipboard';
@@ -118,10 +133,13 @@ import { everyoneMode, ringArcs } from '../domain/completion-flow';
 import { dueState, formatDate, formatDateSpoken } from '../domain/dates';
 import { defaultActivityTab } from '../domain/mention-people';
 import { existingRelation, type RelationGroupKey } from '../domain/relation-view';
+import { repeatsLine } from '../domain/repeat';
 import { columnOf, dueMs, startMs, taskShortId } from '../domain/task-view';
+import { formatDuration, spokenDuration } from '../domain/time-spent';
 import { taskDeepLink, type ShareRecipient } from '../domain/whatsapp-message';
 import { useNow } from '../hooks/use-now';
 import { usePeopleDirectory } from '../hooks/use-people-directory';
+import { m3Strings as M3 } from '../m3-strings';
 import { taskHref } from '../navigation';
 import { shareStrings as SS } from '../share-strings';
 import { draftKey, useDraft } from '../stores/comment-drafts';
@@ -158,6 +176,10 @@ export function TaskDetailScreen({ projectId, taskId }: { projectId: string; tas
       );
     return <DetailSkeleton />;
   }
+  // M3 (mobile-m3-board): a moved task's old path follows it; Linked tasks have their own T3.
+  if (isMovedTombstone(task)) return <MovedTask task={task} />;
+  if (task.kind === 'mirror')
+    return <LinkedTaskDetail task={task} project={access.project} role={access.role} />;
   if (task.deletedAt) return <DeletedTask task={task} project={access.project} />;
   return <TaskDetail task={task} project={access.project} role={access.role} />;
 }
@@ -247,7 +269,10 @@ function TaskDetail({
   const subtasks = (taskOnly ? mySubtasks : allSubtasks).filter((t) => !t.archived);
   const parent = useTask(task.projectId, taskOnly ? null : (task.parentId ?? null)).data;
   const { tasks: pinnedTasks, pins } = usePinLookup();
-  const writeErrors = useTaskWriteErrors(task.id).filter((e) => e.label !== 'Send comment');
+  const taskWriteErrors = useTaskWriteErrors(task.id);
+  const writeErrors = taskWriteErrors.filter(
+    (e) => e.label !== 'Send comment' && timeLogIdOfLabel(e.label) === null,
+  );
   const comments = useComments(task.projectId, task.id);
   const relationsState = useRelations(task.projectId, task.id);
   const relations = relationsState.data;
@@ -289,6 +314,7 @@ function TaskDetail({
   const picker = React.useRef<PeoplePickerHandle>(null);
   const relationSheet = React.useRef<AddRelationHandle>(null);
   const shareSheet = React.useRef<ShareSheetHandle>(null);
+  const timeSheet = React.useRef<TimeSpentSheetHandle>(null);
   const scroll = React.useRef<React.ComponentRef<typeof ScrollView>>(null);
   const relationsY = React.useRef(0);
   const blockers = React.useRef(new Map<string, BlockerInfo | null>());
@@ -326,8 +352,18 @@ function TaskDetail({
       memberCount: project?.memberIds.length ?? 1,
     });
 
-  const readOnly = !rights.edit;
   const shortId = taskShortId(task, project);
+  // M3 ⋯ section (Move / Make a copy / Show in another project), T15, T16, T19 (12A.18).
+  const m3 = useTaskM3({
+    task,
+    project,
+    canEdit: rights.access === 'full',
+    taskOnly,
+    shortId,
+    parentShortId: parent ? taskShortId(parent, project) : null,
+    nameOf: (id) => directory.person(id).name,
+  });
+  const readOnly = !rights.edit || m3.moving;
   const column = columnOf(project, task.columnId);
   const pinned = pinnedTasks.has(`${task.projectId}/${task.id}`);
   const isOwner = rights.isOwner;
@@ -342,6 +378,40 @@ function TaskDetail({
   const dueSpoken =
     due == null ? T.detail.rows.add : formatDateSpoken(due, nowMs, task.dueHasTime === true);
   const tags = (task.tagIds ?? []).map((id) => project?.tags[id]).filter((t) => !!t);
+
+  // ---- M3 (mobile-m3-task): time spent, repeat, presence (12A.13, 12A.14, 12A.16) ----
+  const linked = task.kind === 'mirror';
+  const recurrence = linked ? null : (task.recurrence ?? null);
+  const timeLogged = task.timeLoggedMinutes ?? 0;
+  const mayLogTime = canLogTime({
+    role: rights.role,
+    isAssignee: rights.isAssignee,
+    task,
+    projectArchived: project?.archived === true,
+  });
+  const showTimeRow = !linked && timeLogged > 0;
+  const [timeOpened, setTimeOpened] = React.useState(false);
+  const timeLogs = useTimeLogs(task.projectId, timeOpened && !linked ? task.id : null);
+  const timeErrorIds = new Set(
+    taskWriteErrors.map((e) => timeLogIdOfLabel(e.label)).filter((id): id is string => !!id),
+  );
+  const openTime = () => {
+    setTimeOpened(true);
+    timeSheet.current?.present();
+  };
+  const hereNow = usePresence({
+    projectId: task.projectId,
+    taskId: task.id,
+    personId: pid,
+    enabled:
+      !!pid &&
+      showsPresence({
+        projectMemberCount: project?.memberIds.length ?? 1,
+        assigneeIds: task.assigneeIds,
+        me: pid,
+      }),
+  });
+  const repeatEditable = rights.edit && !linked;
 
   const goTask = (target: Pick<TaskDoc, 'projectId' | 'id'>) =>
     router.push(taskHref(target.projectId, target.id) as never);
@@ -417,14 +487,40 @@ function TaskDetail({
     ...(rights.edit && attachments.attachments.length === 0 && attachRequest === 0
       ? [{ key: 'attachment', label: AS.section.addDetailsItem, icon: Paperclip }]
       : []),
+    ...(mayLogTime && !showTimeRow
+      ? [
+          {
+            key: 'time',
+            label: M3.time.addDetailsItem,
+            icon: Timer,
+            testID: TestIds.timeSpent.addDetails,
+          },
+        ]
+      : []),
+    ...(repeatEditable && !recurrence
+      ? [
+          {
+            key: 'repeat',
+            label: M3.repeat.addDetailsItem,
+            icon: Repeat,
+            testID: TestIds.repeat.addDetails,
+          },
+        ]
+      : []),
   ];
+  // Assigned Viewers and task-only people can log time though they don't edit (12A.1).
+  const detailsOptions = readOnly ? addOptions.filter((o) => o.key === 'time') : addOptions;
 
-  const openDate = (kind: 'due' | 'start') =>
+  const openDate = (kind: 'due' | 'start', page: 'root' | 'repeat' = 'root') =>
     dateSheet.current?.present({
       kind,
       valueMs: kind === 'due' ? due : start,
       hasTime: kind === 'due' ? task.dueHasTime === true : task.startHasTime === true,
       otherMs: kind === 'start' ? due : start,
+      repeat: linked
+        ? undefined
+        : { current: recurrence, taskId: task.id, editable: repeatEditable },
+      page,
     });
 
   const copyChanges = () =>
@@ -520,6 +616,9 @@ function TaskDetail({
           options={{
             headerShown: true,
             title: '',
+            headerTitle: () => (
+              <PresencePill people={hereNow} person={(id) => directory.person(id)} />
+            ),
             headerRight: () => (
               <View className="flex-row items-center">
                 <Pressable
@@ -645,6 +744,8 @@ function TaskDetail({
             </Pressable>
           ) : null}
 
+          {m3.banner}
+
           {writeErrors.length > 0 ? (
             <View
               testID={TestIds.task.syncError}
@@ -766,6 +867,9 @@ function TaskDetail({
                   >
                     {dueText}
                   </Text>
+                  {recurrence && !done ? (
+                    <Icon as={Repeat} size={14} className="text-muted-foreground" />
+                  ) : null}
                   {dueKind === 'overdue' ? (
                     <Text variant="footnote" className="text-destructive">
                       {T.detail.overdue}
@@ -778,6 +882,31 @@ function TaskDetail({
                 </Text>
               )}
             </PropertyRow>
+            {recurrence && !done ? (
+              <Pressable
+                testID={TestIds.repeat.taskLine}
+                onPress={() => openDate('due', 'repeat')}
+                disabled={!repeatEditable}
+                className="min-h-12 flex-row items-center gap-3 border-b border-border bg-card px-4 py-2 active:bg-accent"
+                accessibilityRole="button"
+                accessibilityState={{ disabled: !repeatEditable }}
+              >
+                <Icon as={Repeat} size={20} className="text-muted-foreground" />
+                <Text variant="subhead" className="flex-1 text-muted-foreground">
+                  {repeatsLine(recurrence)}
+                </Text>
+              </Pressable>
+            ) : null}
+            {recurrence && done && !recurrence.lastOne ? (
+              <NextOccurrenceLine
+                projectId={task.projectId}
+                nextTaskId={recurrence.nextTaskId}
+                waiting={task.pending || task.fromCache}
+                projectKey={project?.key ?? null}
+                nowMs={nowMs}
+                onOpen={(id) => goTask({ projectId: task.projectId, id })}
+              />
+            ) : null}
             <PropertyRow
               testID={TestIds.task.priorityRow}
               icon={task.priority ? PRIORITY_META[task.priority].icon : Flag}
@@ -816,7 +945,7 @@ function TaskDetail({
               rights={rights}
               directory={directory}
               viewerId={pid}
-              last={start == null}
+              last={start == null && !showTimeRow}
               onOpenPicker={openPicker}
               onSetMode={(mode) => project && actions.setCompletionMode(project, task, mode)}
               pending={pendingAssignees}
@@ -835,13 +964,25 @@ function TaskDetail({
                 icon={CalendarClock}
                 label={T.detail.rows.start}
                 readOnly={readOnly}
-                last
+                last={!showTimeRow}
                 onPress={() => openDate('start')}
                 accessibilityLabel={fmt(T.date.startLabel, {
                   value: formatDateSpoken(start, nowMs, task.startHasTime === true),
                 })}
               >
                 <Text>{formatDate(start, nowMs, task.startHasTime === true)}</Text>
+              </PropertyRow>
+            ) : null}
+            {showTimeRow ? (
+              <PropertyRow
+                testID={TestIds.timeSpent.row}
+                icon={Timer}
+                label={M3.time.row}
+                last
+                onPress={openTime}
+                accessibilityLabel={fmt(M3.time.rowLabel, { value: spokenDuration(timeLogged) })}
+              >
+                <Text>{formatDuration(timeLogged)}</Text>
               </PropertyRow>
             ) : null}
           </View>
@@ -934,7 +1075,7 @@ function TaskDetail({
             addRequest={attachRequest}
           />
 
-          {!readOnly && addOptions.length > 0 ? (
+          {detailsOptions.length > 0 ? (
             <Pressable
               testID={TestIds.task.addDetails}
               onPress={() => addMenu.current?.present()}
@@ -962,6 +1103,7 @@ function TaskDetail({
           />
 
           <TaskFooter task={task} pid={pid} creatorName={directory.person(task.creatorId).name} />
+          {m3.footer}
         </ScrollView>
 
         {editingNotes ? (
@@ -1028,7 +1170,39 @@ function TaskDetail({
           onApply={(kind, valueMs, hasTime) =>
             actions.setDate(task, kind, valueMs, hasTime, kind === 'due' ? due : start)
           }
+          onRepeat={repeatEditable ? (next) => actions.setRepeat(task, next) : undefined}
         />
+        {!linked ? (
+          <TimeSpentSheet
+            ref={timeSheet}
+            entries={timeOpened && !timeLogs.loading ? timeLogs.data : null}
+            task={task}
+            viewerId={pid}
+            canLog={mayLogTime}
+            person={(id) => directory.person(id)}
+            errorIds={timeErrorIds}
+            onLog={(input) => logTime({ projectId: task.projectId, taskId: task.id }, input)}
+            onEdit={(logId, changes) =>
+              editTimeLogEntry({ projectId: task.projectId, taskId: task.id }, logId, changes)
+            }
+            onDelete={(logId) =>
+              deleteTimeLogEntry({ projectId: task.projectId, taskId: task.id }, logId)
+            }
+            onRetry={(logId) => {
+              const { dismiss } = useWriteErrors.getState();
+              taskWriteErrors
+                .filter((e) => timeLogIdOfLabel(e.label) === logId)
+                .forEach((e) => dismiss(e.id));
+              const entry = timeLogs.data.find((l) => l.id === logId);
+              if (entry)
+                editTimeLogEntry({ projectId: task.projectId, taskId: task.id }, logId, {
+                  minutes: entry.minutes,
+                  workDate: entry.workDate,
+                  note: entry.note,
+                });
+            }}
+          />
+        ) : null}
         {project ? (
           <TagSheet
             ref={tagSheet}
@@ -1041,17 +1215,25 @@ function TaskDetail({
         <OptionMenu
           ref={moreMenu}
           title={T.detail.more}
-          sections={[{ options: menuOptions }]}
+          sections={[
+            { options: menuOptions.filter((o) => o.key === 'pin' || o.key === 'copy') },
+            ...(m3.options.length > 0 ? [{ title: undefined, options: m3.options }] : []),
+            { options: menuOptions.filter((o) => o.key !== 'pin' && o.key !== 'copy') },
+          ].filter((sec) => sec.options.length > 0)}
           testID={TestIds.task.menu}
-          onSelect={onMenu}
+          onSelect={(key) => {
+            if (!m3.onSelect(key)) onMenu(key);
+          }}
         />
         <OptionMenu
           ref={addMenu}
           title={T.detail.addDetails}
-          sections={[{ options: addOptions }]}
+          sections={[{ options: detailsOptions }]}
           testID={TestIds.task.addDetailsMenu}
           onSelect={(key) => {
             if (key === 'start') openDate('start');
+            else if (key === 'time') openTime();
+            else if (key === 'repeat') openDate('due', 'repeat');
             else if (key === 'relation') relationSheet.current?.present();
             else if (key === 'attachment') setAttachRequest((n) => n + 1);
             else if (key === 'subtask' || key === 'checklist')
@@ -1114,6 +1296,8 @@ function TaskDetail({
                     : subtasks.length > 1
                       ? fmt(T.detail.deleteSubtasks, { n: subtasks.length })
                       : null,
+                  recurrence ? M3.repeat.wontRepeat : null,
+                  m3.deleteNote,
                 ]
                   .filter(Boolean)
                   .join(' ')}
@@ -1137,8 +1321,59 @@ function TaskDetail({
           </AlertDialogContent>
         </AlertDialog>
         {attachments.elements}
+        {m3.elements}
       </View>
     </TaskAttachmentsContext.Provider>
+  );
+}
+
+/**
+ * Completed repeating task (12A.14 step 4): "Next one: HOME-13 · Mon 8 Dec" (opens it), or
+ * "Next one is created when you're online." until the completion has synced.
+ */
+function NextOccurrenceLine({
+  projectId,
+  nextTaskId,
+  waiting,
+  projectKey,
+  nowMs,
+  onOpen,
+}: {
+  projectId: string;
+  nextTaskId: string | null;
+  waiting: boolean;
+  projectKey: string | null;
+  nowMs: number;
+  onOpen(taskId: string): void;
+}) {
+  const next = useTask(projectId, nextTaskId).data;
+  if (!nextTaskId) {
+    if (!waiting) return null;
+    return (
+      <View className="min-h-12 flex-row items-center gap-3 border-b border-border bg-card px-4 py-2">
+        <Icon as={Repeat} size={20} className="text-muted-foreground" />
+        <Text variant="subhead" className="flex-1 text-muted-foreground">
+          {M3.repeat.nextOffline}
+        </Text>
+      </View>
+    );
+  }
+  const id = (next && taskShortId(next, projectKey ? { key: projectKey } : null)) ?? '…';
+  const nextDue = next ? dueMs(next) : null;
+  const date = nextDue == null ? '' : formatDate(nextDue, nowMs, next?.dueHasTime === true);
+  return (
+    <Pressable
+      testID={TestIds.repeat.nextOccurrence}
+      onPress={() => onOpen(nextTaskId)}
+      className="min-h-12 flex-row items-center gap-3 border-b border-border bg-card px-4 py-2 active:bg-accent"
+      accessibilityRole="link"
+      accessibilityLabel={fmt(M3.repeat.nextOneLabel, { id, date })}
+    >
+      <Icon as={Repeat} size={20} className="text-primary" />
+      <Text variant="subhead" className="flex-1 text-primary">
+        {fmt(M3.repeat.nextOne, { id, date }).replace(/ · $/, '')}
+      </Text>
+    </Pressable>
   );
 }
 

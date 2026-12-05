@@ -22,6 +22,9 @@ import {
   UsersRound,
   SearchX,
   ListPlus,
+  Layers,
+  ChevronsDownUp,
+  ChevronsUpDown,
 } from 'lucide-react-native';
 import * as React from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, TextInput, View } from 'react-native';
@@ -33,7 +36,6 @@ import { ActionSheet, type SheetAction } from '@/components/ui/action-sheet';
 import { Chip } from '@/components/ui/chip';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
-import { SegmentedControl } from '@/components/ui/segmented-control';
 import { runAfterSheetsClose } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
@@ -46,12 +48,16 @@ import {
   groupByColumn,
   groupForList,
   isFiltered,
+  localNoonOfDay,
   matchesFilters,
   moveColumn,
   moveTask,
   orderAtEnd,
   orderAtIndex,
   pinProject,
+  placeLinkedTask,
+  sortTasks,
+  taskDueMs,
   unarchiveProject,
   unpinProject,
   useAllProjects,
@@ -76,15 +82,23 @@ import {
 } from '@/features/projects/components/status-editors';
 import { openQuickAdd, QuickAddFab } from '@/features/quick-add';
 import { blockerResolver, useTaskCompletion } from '@/features/tasks/components/completion-gate';
+import * as taskActions from '@/features/tasks/data/task-actions';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
-import { BoardView, type CardAction } from '../components/board-view';
+import { BoardView, type CardAction, type SwimlaneProps } from '../components/board-view';
+import { CalendarView } from '../components/calendar-view';
 import { FilterSheet } from '../components/filter-sheet';
 import { ListView, type ListSectionModel } from '../components/list-view';
 import { useSavedFilterManager } from '../components/saved-filter-dialogs';
+import { TableColumnsSheet } from '../components/table-columns-sheet';
+import { TableView } from '../components/table-view';
 import { useTaskActions } from '../components/task-actions';
+import { TaskPickerSheet } from '../components/task-picker-sheet';
+import { useTaskPickers } from '../components/use-task-pickers';
+import { ViewSwitcher } from '../components/view-switcher';
+import { rescheduleTo } from '../domain/calendar';
 import { projectFootnote } from '../domain/card';
 import { cardInfo, childrenByParent, type CardInfo } from '../domain/card';
 import { projectViewState } from '../domain/project-view-state';
@@ -95,6 +109,9 @@ import {
   queryToBoard,
   sameQuery,
 } from '../domain/saved-filter-query';
+import { buildSwimlanes, defaultLanesBy } from '../domain/swimlanes';
+import { nextHeaderSort, visibleColumns, type CellContext } from '../domain/table';
+import { LS } from '../m3-strings';
 import { projectSubHref, PROJECTS_HREF } from '../navigation';
 import { useBoardPrefs, useProjectPrefs } from '../stores/board-prefs';
 import { BS } from '../strings';
@@ -156,6 +173,11 @@ export function ProjectScreen() {
   const [deleteStatus, setDeleteStatus] = React.useState<Column | null>(null);
   const [archiveDone, setArchiveDone] = React.useState<Column | null>(null);
   const [page, setPage] = React.useState(0);
+  // M3 (12A.5, 12A.10–12A.12): T17, J17, lane menu, Calendar's selected day.
+  const [taskPickerOpen, setTaskPickerOpen] = React.useState(false);
+  const [columnsOpen, setColumnsOpen] = React.useState(false);
+  const [laneMenuOpen, setLaneMenuOpen] = React.useState(false);
+  const [calendarDay, setCalendarDay] = React.useState<string | null>(null);
 
   const view = prefs.view;
   const manual = filters.sort === 'manual';
@@ -217,15 +239,25 @@ export function ProjectScreen() {
         return { name: p.name, avatarUrl: p.avatarUrl, dormant: p.dormant };
       },
     };
-    for (const t of topLevel) map.set(t.id, cardInfo(t, ctx));
+    // Every live task (the Calendar also lists subtasks with a due date, 12A.11).
+    for (const t of allTasks) map.set(t.id, cardInfo(t, ctx));
     return map;
-  }, [project, columns, allTasks, topLevel, pinnedTasks, failed, now, directory]);
+  }, [project, columns, allTasks, pinnedTasks, failed, now, directory]);
 
   const visible = React.useMemo(
     () => new Map(groups.map((g) => [g.column.id, g.tasks] as const)),
     [groups],
   );
 
+  const myProjectIds = React.useMemo(() => new Set(allProjects.map((p) => p.id)), [allProjects]);
+  const pickers = useTaskPickers({
+    project,
+    tasks: allTasks,
+    canEdit,
+    isOwner,
+    completion,
+    resolveBlocker,
+  });
   const actions = useTaskActions({
     project,
     tasks: allTasks,
@@ -237,6 +269,9 @@ export function ProjectScreen() {
     viewerId: pid,
     completion,
     resolveBlocker,
+    myProjectIds,
+    // J15 row menu: "Change due date…" (the non-drag path, 12A.11).
+    onChangeDue: view === 'calendar' ? (t) => pickers.open(t, 'due') : undefined,
   });
 
   const matchCount = React.useMemo(
@@ -299,6 +334,11 @@ export function ProjectScreen() {
       const order = manual
         ? orderAtIndex(siblings, index)
         : orderAtEnd(allTasks.filter((t) => t.columnId === columnId));
+      // Linked task: placement only (BoardView already refused other statuses, 12A.6).
+      if (task.kind === 'mirror') {
+        placeLinkedTask(project, task, columnId, order);
+        return;
+      }
       // Into Done: "Complete while blocked?" / "Complete for everyone?" first (F3); Cancel leaves
       // the card where it was.
       completion.moveTo(project, task, columnId, {
@@ -308,6 +348,92 @@ export function ProjectScreen() {
     },
     [project, visible, manual, allTasks, completion, resolveBlocker],
   );
+
+  // Swimlanes: drag changes the status only, appended in the target status (12A.12).
+  const onLaneDrop = React.useCallback(
+    (task: TaskDoc, columnId: string) => {
+      if (!project || columnId === task.columnId) return;
+      const order = orderAtEnd(allTasks.filter((t) => t.columnId === columnId));
+      if (task.kind === 'mirror') {
+        placeLinkedTask(project, task, columnId, order);
+        return;
+      }
+      completion.moveTo(project, task, columnId, {
+        resolveBlocker,
+        write: () => moveTask(project, task, columnId, order),
+      });
+    },
+    [project, allTasks, completion, resolveBlocker],
+  );
+
+  // ---------- M3 views (12A.10–12A.12) ----------
+  const tableColumns = React.useMemo(
+    () => visibleColumns(prefs.tableColumns ?? null, peopleIds.length),
+    [prefs.tableColumns, peopleIds.length],
+  );
+  const tableTasks = React.useMemo(
+    () =>
+      sortTasks(
+        topLevel.filter((t) => matchesFilters(t, filters, now, search, project?.key ?? '')),
+        filters.sort,
+        filters.direction,
+      ),
+    [topLevel, filters, now, search, project?.key],
+  );
+  const cellCtx: CellContext = React.useMemo(
+    () => ({
+      projectKey: project?.key ?? '',
+      statusName: (columnId, category) =>
+        columns.find((c) => c.id === columnId)?.name ?? BS.status[category],
+      tags: project?.tags ?? {},
+      personName: (id) => directory.get(id).name,
+      nowMs: now,
+    }),
+    [project?.key, project?.tags, columns, directory, now],
+  );
+  const calendarTasks = React.useMemo(
+    () => allTasks.filter((t) => matchesFilters(t, filters, now, search, project?.key ?? '')),
+    [allTasks, filters, now, search, project?.key],
+  );
+  const lanesBy = prefs.lanesBy ?? defaultLanesBy(peopleIds.length);
+  const swimlaneModel = React.useMemo(
+    () =>
+      view === 'swimlanes'
+        ? buildSwimlanes(groups, lanesBy, {
+            me: pid,
+            personName: (id) => directory.get(id).name,
+            tags: project?.tags ?? {},
+          })
+        : null,
+    [view, groups, lanesBy, pid, directory, project?.tags],
+  );
+  const collapsedLanes = React.useMemo(
+    () => new Set(prefs.collapsedLanes ?? []),
+    [prefs.collapsedLanes],
+  );
+  const swimlanes: SwimlaneProps | undefined = swimlaneModel
+    ? {
+        lanes: swimlaneModel.lanes,
+        cells: swimlaneModel.cells,
+        collapsed: collapsedLanes,
+        onToggle: (key) =>
+          useBoardPrefs
+            .getState()
+            .setCollapsedLanes(
+              projectId,
+              collapsedLanes.has(key)
+                ? [...collapsedLanes].filter((k) => k !== key)
+                : [...collapsedLanes, key],
+            ),
+        onCollapseAll: () =>
+          useBoardPrefs.getState().setCollapsedLanes(
+            projectId,
+            swimlaneModel.lanes.map((l) => l.key),
+          ),
+        onExpandAll: () => useBoardPrefs.getState().setCollapsedLanes(projectId, []),
+        onLaneMenu: () => setLaneMenuOpen(true),
+      }
+    : undefined;
 
   const addTaskIn = React.useCallback(
     (columnId?: string) => openQuickAdd({ projectId, ...(columnId ? { columnId } : {}) }),
@@ -418,6 +544,18 @@ export function ProjectScreen() {
             icon: UsersRound,
             testID: TestIds.memberEntry.projectMenuMembers,
             onPress: () => router.push(membersHref(projectId)),
+          },
+        ]
+      : []),
+    // M3 T17 (12A.18): after "Members"; Owner and Members, not on archived projects.
+    ...(canEdit
+      ? [
+          {
+            key: 'add-linked',
+            label: LS.taskPicker.menuItem,
+            icon: Layers,
+            testID: TestIds.taskPicker.menuItem,
+            onPress: () => setTaskPickerOpen(true),
           },
         ]
       : []),
@@ -552,9 +690,12 @@ export function ProjectScreen() {
   const noTasks = topLevel.length === 0;
   const noResults = !noTasks && matchCount === 0 && isFiltered(filters, search);
   const fabColumn =
-    view === 'board'
+    view === 'board' || view === 'swimlanes'
       ? (groups[Math.min(page, groups.length - 1)]?.column.id ?? undefined)
       : (firstColumnOf(columns, 'open')?.id ?? undefined);
+  // Calendar: the floating "+" sets the selected day as the due date (12A.9).
+  const fabDue =
+    view === 'calendar' && calendarDay ? (localNoonOfDay(calendarDay) ?? undefined) : undefined;
 
   const subHeader = (
     <View className="gap-2 pb-2 pt-1">
@@ -580,15 +721,10 @@ export function ProjectScreen() {
         </View>
       ) : null}
       <View className="mx-4 flex-row items-center gap-2">
-        <SegmentedControl
+        <ViewSwitcher
           className="flex-1"
-          accessibilityLabel={BS.views.label}
           value={view}
           onChange={(v) => useBoardPrefs.getState().setView(projectId, v)}
-          options={[
-            { value: 'board', label: BS.views.board, testID: TestIds.project.viewBoard },
-            { value: 'list', label: BS.views.list, testID: TestIds.project.viewList },
-          ]}
         />
         {shared && memberIds.length >= 2 ? (
           <Facepile
@@ -733,10 +869,10 @@ export function ProjectScreen() {
   return (
     <View testID={TestIds.project.screen} className="flex-1 bg-background">
       <Stack.Screen options={screenOptions} />
-      {view === 'list' ? null : subHeader}
-      {noResults ? (
+      {view === 'board' || view === 'swimlanes' ? subHeader : null}
+      {noResults && view !== 'calendar' ? (
         <>
-          {view === 'list' ? subHeader : null}
+          {view === 'board' || view === 'swimlanes' ? null : subHeader}
           <EmptyState
             testID={TestIds.project.noResults}
             icon={SearchX}
@@ -749,17 +885,74 @@ export function ProjectScreen() {
             }}
           />
         </>
-      ) : view === 'board' ? (
+      ) : view === 'calendar' ? (
+        <CalendarView
+          tasks={calendarTasks}
+          infos={infos}
+          canEdit={canEdit}
+          header={subHeader}
+          nowMs={now}
+          noResults={
+            noResults ? (
+              <EmptyState
+                testID={TestIds.project.noResults}
+                icon={SearchX}
+                title={BS.noResults.title}
+                body={BS.noResults.body}
+                action={{
+                  label: BS.noResults.action,
+                  testID: TestIds.project.clearFilters,
+                  onPress: clearFilters,
+                }}
+              />
+            ) : null
+          }
+          onAction={onAction}
+          onReschedule={(task, key) => {
+            const next = rescheduleTo(task, key);
+            taskActions.setDate(task, 'due', next.dueAt, next.dueHasTime, taskDueMs(task));
+          }}
+          onAddTask={(key) => openQuickAdd({ projectId, dueMs: localNoonOfDay(key) ?? undefined })}
+          onSelectDay={setCalendarDay}
+        />
+      ) : view === 'table' ? (
+        noTasks ? (
+          <>
+            {subHeader}
+            {emptyList}
+          </>
+        ) : (
+          <TableView
+            tasks={tableTasks}
+            columns={tableColumns}
+            filters={filters}
+            ctx={cellCtx}
+            canEdit={canEdit}
+            canWork={actions.canWork}
+            header={subHeader}
+            onHeaderSort={(key) => {
+              const next = nextHeaderSort(filters, key);
+              if (next) setFilters({ ...filters, ...next });
+            }}
+            onColumns={() => setColumnsOpen(true)}
+            onOpen={(t) => onAction(t, { kind: 'open' })}
+            onComplete={(t) => onAction(t, { kind: 'complete' })}
+            onEdit={(t, kind) => pickers.open(t, kind)}
+            onAddTask={() => addTaskIn()}
+          />
+        )
+      ) : view === 'board' || view === 'swimlanes' ? (
         <BoardView
           groups={groups}
           infos={infos}
           canEdit={canEdit}
-          manual={manual}
+          manual={view === 'board' && manual}
           emptyProject={noTasks}
           initialPage={page}
           onPageChange={setPage}
           onAction={onAction}
-          onDrop={onDrop}
+          onDrop={view === 'swimlanes' ? onLaneDrop : onDrop}
+          swimlanes={swimlanes}
           onAddTask={addTaskIn}
           onAddStatus={() => setStatusEditor({ mode: 'add' })}
           canEditStatuses={isOwner}
@@ -788,7 +981,11 @@ export function ProjectScreen() {
       {canEdit ? (
         <QuickAddFab
           testID={TestIds.project.fab}
-          context={{ projectId, ...(fabColumn ? { columnId: fabColumn } : {}) }}
+          context={{
+            projectId,
+            ...(fabColumn && view !== 'calendar' ? { columnId: fabColumn } : {}),
+            ...(fabDue != null ? { dueMs: fabDue } : {}),
+          }}
         />
       ) : null}
 
@@ -801,6 +998,15 @@ export function ProjectScreen() {
         onReset={clearFilters}
         count={matchCount}
         showGroup={view === 'list'}
+        showSort={view !== 'calendar'}
+        lanes={
+          view === 'swimlanes'
+            ? {
+                value: lanesBy,
+                onChange: (v) => useBoardPrefs.getState().setLanesBy(projectId, v),
+              }
+            : undefined
+        }
         tags={project.tags}
         people={peopleIds.map((id) => ({ personId: id, name: directory.get(id).name }))}
         canSaveFilter={canSaveFilter}
@@ -819,6 +1025,42 @@ export function ProjectScreen() {
       />
       {savedManager.element}
       {completion.element}
+      {pickers.element}
+      <TaskPickerSheet
+        open={taskPickerOpen}
+        project={project}
+        holderTasks={allTasks}
+        onClose={() => setTaskPickerOpen(false)}
+      />
+      <TableColumnsSheet
+        open={columnsOpen}
+        columns={tableColumns}
+        onChange={(next) => useBoardPrefs.getState().setTableColumns(projectId, next)}
+        onReset={() => useBoardPrefs.getState().setTableColumns(projectId, null)}
+        onClose={() => setColumnsOpen(false)}
+      />
+      <ActionSheet
+        open={laneMenuOpen}
+        onClose={() => setLaneMenuOpen(false)}
+        title={LS.lanes.title}
+        testID={TestIds.swimlanes.laneMenu}
+        actions={[
+          {
+            key: 'collapse',
+            label: LS.lanes.collapseAll,
+            icon: ChevronsDownUp,
+            testID: TestIds.swimlanes.collapseAll,
+            onPress: () => swimlanes?.onCollapseAll(),
+          },
+          {
+            key: 'expand',
+            label: LS.lanes.expandAll,
+            icon: ChevronsUpDown,
+            testID: TestIds.swimlanes.expandAll,
+            onPress: () => swimlanes?.onExpandAll(),
+          },
+        ]}
+      />
       <ActionSheet
         open={menuOpen}
         onClose={() => setMenuOpen(false)}

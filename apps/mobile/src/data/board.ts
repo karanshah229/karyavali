@@ -11,14 +11,22 @@ import {
   type StatusCategory,
 } from '@karyavali/shared';
 
-import { dayOffset, isDueToday, isOverdue } from './dates';
+import { dayOffset, isDueToday, isOverdue, taskDueHasTime, taskDueMs } from './dates';
 import { millis } from './mappers';
 
 import type { TaskDoc } from './types';
 
 // ---------- filters and sort (J3 chips, J4 sheet) ----------
 
-export const SORT_KEYS = ['manual', 'dueAt', 'priority', 'createdAt', 'updatedAt'] as const;
+/** `title`: M3 Table "Task" header (A–Z), also listed in J4. */
+export const SORT_KEYS = [
+  'manual',
+  'dueAt',
+  'priority',
+  'createdAt',
+  'updatedAt',
+  'title',
+] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
 export const GROUP_KEYS = ['status', 'priority', 'due', 'tag', 'none'] as const;
 export type GroupKey = (typeof GROUP_KEYS)[number];
@@ -94,8 +102,8 @@ export function matchesFilters(
   if (!f.categories.includes(task.statusCategory)) return false;
   const priority: PriorityFilter = task.priority ?? 'none';
   if (f.priorities.length > 0 && !f.priorities.includes(priority)) return false;
-  const due = millis(task.dueAt);
-  const overdue = isOverdue(due, task.dueHasTime, nowMs);
+  const due = taskDueMs(task);
+  const overdue = isOverdue(due, taskDueHasTime(task), nowMs);
   switch (f.due) {
     case 'overdue':
       if (!overdue) return false;
@@ -151,16 +159,24 @@ export function sortTasks(tasks: readonly TaskDoc[], sort: SortKey, direction: '
   const dir = direction === 'desc' ? -1 : 1;
   const list = [...tasks];
   if (sort === 'manual') return list.sort(compareOrder);
+  if (sort === 'title')
+    return list.sort(
+      (a, b) =>
+        a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }) * dir ||
+        compareOrder(a, b),
+    );
   const value = (t: TaskDoc): number | null => {
     switch (sort) {
       case 'dueAt':
-        return millis(t.dueAt);
+        return taskDueMs(t);
       case 'priority':
         return PRIORITY_RANK[t.priority ?? 'none'];
       case 'createdAt':
         return millis(t.createdAt) ?? Number.MAX_SAFE_INTEGER;
       case 'updatedAt':
         return millis(t.updatedAt) ?? Number.MAX_SAFE_INTEGER;
+      default:
+        return null;
     }
   };
   return list.sort((a, b) => {
@@ -249,11 +265,11 @@ export function groupForList(
     };
     for (const k of order) sections.set(k, { key: k, title: titles[k] ?? k, tasks: [] });
     for (const t of sorted) {
-      const due = millis(t.dueAt);
+      const due = taskDueMs(t);
       const k =
         due == null
           ? 'none'
-          : isOverdue(due, t.dueHasTime, nowMs)
+          : isOverdue(due, taskDueHasTime(t), nowMs)
             ? 'overdue'
             : isDueToday(due, nowMs)
               ? 'today'

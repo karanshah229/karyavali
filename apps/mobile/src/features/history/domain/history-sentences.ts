@@ -1,5 +1,14 @@
-import type { AuditActorKind, ChecklistItem, Column, Tag } from '@karyavali/shared';
+import {
+  floatingDateKey,
+  formatDuration,
+  M3_HISTORY_SENTENCES,
+  type AuditActorKind,
+  type ChecklistItem,
+  type Column,
+  type Tag,
+} from '@karyavali/shared';
 
+import { localNoonOfDay } from '@/data/dates';
 import { formatDayMonth, formatTime } from '@/features/tasks/domain/dates';
 
 import { historyStrings as H } from '../strings';
@@ -134,8 +143,10 @@ function priorityName(value: unknown): string {
 }
 
 function dateText(value: unknown, nowMs: number, hasTime: boolean): string | null {
-  const ms = toMillis(value);
-  if (ms == null) return null;
+  const raw = toMillis(value);
+  if (raw == null) return null;
+  // Date-only values are floating calendar days (E60): read the stored day, not the instant.
+  const ms = hasTime ? raw : (localNoonOfDay(floatingDateKey(raw)) ?? raw);
   return hasTime ? `${formatDayMonth(ms, nowMs)} ${formatTime(ms)}` : formatDayMonth(ms, nowMs);
 }
 
@@ -151,7 +162,202 @@ type Body = {
   action?: SentenceAction;
   /** Replaces the actor ("{name} joined Karyavali", "{name} unassigned themselves"). */
   actor?: string;
+  /** M3 system sentences without an actor ("This is updating again"). */
+  noActor?: boolean;
 };
+
+/**
+ * M3 sentences come from the shared M3_HISTORY_SENTENCES with a leading "{actor} " that
+ * eventSentences adds itself; `actorless` keeps the template as is.
+ */
+function m3(
+  key: keyof typeof M3_HISTORY_SENTENCES,
+  vars: Record<string, string>,
+  bold: readonly string[] = [],
+): SentencePart[] {
+  const template = M3_HISTORY_SENTENCES[key].replace(/^\{actor\} /, '');
+  return fill(template, vars, bold);
+}
+
+const shortDate = (day: string | null, ms: number | null, nowMs: number): string => {
+  const at = (day ? localNoonOfDay(day) : null) ?? ms;
+  return at == null ? '' : formatDayMonth(at, nowMs);
+};
+
+/** Linked tasks, Move to project, Make a copy, Time spent and Repeat (ux-spec 16.3 M3). */
+function m3Bodies(e: HistoryEvent, ctx: SentenceContext): Body[] | null {
+  switch (e.type) {
+    case 'mirror_added': {
+      if (e.meta?.side === 'linked') {
+        const p = metaString(e, 'sourceProjectId');
+        const t = metaString(e, 'sourceTaskId');
+        return [
+          {
+            parts: m3(
+              'mirror_added_linked',
+              { project: metaString(e, 'sourceProjectName') ?? H.someone },
+              ['project'],
+            ),
+            ...(p && t ? { action: { kind: 'task' as const, projectId: p, taskId: t } } : {}),
+          },
+        ];
+      }
+      return [{ parts: m3('mirror_added_original', {}) }];
+    }
+    case 'mirror_removed':
+      return e.actorId
+        ? [{ parts: m3('mirror_removed_original', {}) }]
+        : [{ parts: m3('mirror_removed_hidden', {}), noActor: true }];
+    case 'mirror_synced':
+      return [
+        {
+          parts: m3(
+            'mirror_synced',
+            {
+              status: metaString(e, 'statusLabel') ?? '',
+              new: metaString(e, 'toName') ?? statusName(metaString(e, 'toColumnId'), ctx.columns),
+            },
+            ['status', 'new'],
+          ),
+          noActor: true,
+        },
+      ];
+    case 'mirror_frozen': {
+      if (e.meta?.reason === 'no_access') {
+        const id = metaString(e, 'personId');
+        return [
+          {
+            parts: m3('mirror_frozen_no_access', { name: id ? personName(id, ctx) : H.someone }, [
+              'name',
+            ]),
+            noActor: true,
+          },
+        ];
+      }
+      return [{ parts: m3('mirror_frozen_deleted', {}), noActor: true }];
+    }
+    case 'mirror_resumed':
+      return [{ parts: m3('mirror_resumed', {}), noActor: true }];
+    case 'mirror_followed_repeat':
+      return [
+        {
+          parts: m3('mirror_followed_repeat', { id: metaString(e, 'shortId') ?? '' }),
+          noActor: true,
+        },
+      ];
+    case 'moved_project': {
+      const dropped = asStrings(e.meta?.droppedTagNames);
+      const vars = {
+        'old project': metaString(e, 'fromProjectName') ?? '',
+        'old id': metaString(e, 'fromShortId') ?? '',
+        'new project': metaString(e, 'toProjectName') ?? '',
+        tags: dropped.join(', '),
+      };
+      // Placeholders with spaces aren't matched by `fill`: substitute them first.
+      const template = M3_HISTORY_SENTENCES[dropped.length ? 'moved_project_tags' : 'moved_project']
+        .replace(/^\{actor\} /, '')
+        .replace('{old project}', vars['old project'])
+        .replace('{old id}', vars['old id'])
+        .replace('{new project}', vars['new project']);
+      return [{ parts: fill(template, { tags: vars.tags }) }];
+    }
+    case 'copied_from':
+    case 'copy_made': {
+      const p = metaString(e, 'otherProjectId');
+      const t = metaString(e, 'otherTaskId');
+      const shortId = metaString(e, 'otherShortId');
+      const title = metaString(e, 'otherTitle');
+      const visible = !!(shortId || title);
+      const key =
+        e.type === 'copied_from'
+          ? visible
+            ? 'copied_from'
+            : 'copied_from_hidden'
+          : visible
+            ? 'copy_made'
+            : 'copy_made_hidden';
+      return [
+        {
+          parts: m3(key, { task: [shortId, title].filter(Boolean).join(' ') }),
+          ...(visible && p && t
+            ? { action: { kind: 'task' as const, projectId: p, taskId: t } }
+            : {}),
+        },
+      ];
+    }
+    case 'time_logged': {
+      const minutes = metaNumber(e, 'minutes') ?? 0;
+      const day = metaString(e, 'workDate');
+      const atDay = e.atMs != null ? floatingDay(e.atMs) : null;
+      const duration = formatDuration(minutes);
+      if (day && atDay && day !== atDay)
+        return [
+          {
+            parts: m3('time_logged_date', {
+              duration,
+              date: shortDate(day, null, ctx.nowMs),
+            }),
+          },
+        ];
+      return [{ parts: m3('time_logged', { duration }) }];
+    }
+    case 'time_edited':
+      return [
+        {
+          parts: m3('time_edited', {
+            old: formatDuration(metaNumber(e, 'oldMinutes') ?? 0),
+            new: formatDuration(metaNumber(e, 'newMinutes') ?? 0),
+          }),
+        },
+      ];
+    case 'time_deleted':
+      return [
+        { parts: m3('time_deleted', { duration: formatDuration(metaNumber(e, 'minutes') ?? 0) }) },
+      ];
+    case 'recurrence_set':
+    case 'recurrence_changed':
+      return [{ parts: m3(e.type, { rule: metaString(e, 'summary') ?? '' }) }];
+    case 'recurrence_stopped':
+      return [{ parts: m3('recurrence_stopped', {}) }];
+    case 'recurrence_spawned':
+      if (e.meta?.last === true)
+        return [{ parts: m3('recurrence_spawned_last', {}), noActor: true }];
+      return [
+        {
+          parts: m3('recurrence_spawned', {
+            id: ctx.taskLabel?.(metaString(e, 'nextTaskId') ?? '') ?? '',
+            date: shortDate(metaString(e, 'dueDate'), metaNumber(e, 'dueAtMs'), ctx.nowMs),
+          }),
+          noActor: true,
+        },
+      ];
+    case 'created_from_recurrence':
+      return [
+        {
+          parts: m3('created_from_recurrence', { id: metaString(e, 'previousShortId') ?? '' }),
+          noActor: true,
+        },
+      ];
+    case 'link_removed': {
+      const type = metaString(e, 'relationType');
+      if (type !== 'clones' && type !== 'cloned_by') return null;
+      const id = metaString(e, 'otherShortId') ?? metaString(e, 'otherTitle') ?? '';
+      return [
+        {
+          parts: m3(type === 'clones' ? 'link_removed_clones' : 'link_removed_cloned_by', { id }),
+        },
+      ];
+    }
+    default:
+      return null;
+  }
+}
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+function floatingDay(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
 
 const metaNumber = (e: HistoryEvent, key: string): number | null => {
   const value = e.meta?.[key];
@@ -291,6 +497,8 @@ function subtaskTitle(e: HistoryEvent): string {
 }
 
 function bodies(e: HistoryEvent, ctx: SentenceContext): Body[] {
+  const m3Result = m3Bodies(e, ctx);
+  if (m3Result) return m3Result;
   switch (e.type) {
     case 'task_created':
       return [{ parts: fill(H.sentences.created, {}) }];
@@ -471,11 +679,9 @@ function bodies(e: HistoryEvent, ctx: SentenceContext): Body[] {
 export function eventSentences(e: HistoryEvent, ctx: SentenceContext): HistorySentence[] {
   const actor = actorName(e.actorId, e.actorKind, ctx);
   return bodies(e, ctx).map((body, i) => {
-    const parts: SentencePart[] = [
-      { text: body.actor ?? actor, bold: true },
-      { text: ' ' },
-      ...body.parts,
-    ];
+    const parts: SentencePart[] = body.noActor
+      ? capitalised(body.parts)
+      : [{ text: body.actor ?? actor, bold: true }, { text: ' ' }, ...body.parts];
     return {
       key: `${e.id}:${i}`,
       eventId: e.id,
@@ -487,6 +693,12 @@ export function eventSentences(e: HistoryEvent, ctx: SentenceContext): HistorySe
       ...(body.action ? { action: body.action } : {}),
     };
   });
+}
+
+function capitalised(parts: SentencePart[]): SentencePart[] {
+  const [first, ...rest] = parts;
+  if (!first) return parts;
+  return [{ ...first, text: first.text.charAt(0).toUpperCase() + first.text.slice(1) }, ...rest];
 }
 
 /** All sentences for a list of events, keeping the input order. */
@@ -517,7 +729,14 @@ export function matchesFilter(e: HistoryEvent, filter: HistoryFilter): boolean {
     return (
       PEOPLE_EVENTS.has(e.type) || (e.type === 'field_changed' && e.field === 'completion.mode')
     );
+  // M3 (12A.18): time entries and repeat changes are field changes too.
   return (
-    e.type === 'field_changed' || e.type.startsWith('tag_') || e.type.startsWith('checklist_item_')
+    e.type === 'field_changed' ||
+    e.type.startsWith('tag_') ||
+    e.type.startsWith('checklist_item_') ||
+    e.type.startsWith('time_') ||
+    e.type === 'recurrence_set' ||
+    e.type === 'recurrence_changed' ||
+    e.type === 'recurrence_stopped'
   );
 }

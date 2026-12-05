@@ -79,6 +79,13 @@ export function RelationsSection({
         {groups.map((g) => (
           <View key={g.type}>
             <Text
+              testID={
+                g.type === 'clones'
+                  ? TestIds.copy.relationsGroup('clones')
+                  : g.type === 'cloned_by'
+                    ? TestIds.copy.relationsGroup('cloned-by')
+                    : undefined
+              }
               variant="footnote"
               className="px-4 pb-1 pt-3 text-muted-foreground"
               role="heading"

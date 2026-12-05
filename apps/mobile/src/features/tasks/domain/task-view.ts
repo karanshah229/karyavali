@@ -1,16 +1,19 @@
 import { shortTaskId, type Column, type Priority, type StatusCategory } from '@karyavali/shared';
 
-import { millis } from '@/data/mappers';
+import { taskDueMs, taskStartMs } from '@/data/dates';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
 
 /** Pure helpers over the data layer's view models (src/data, owned by mobile-board). */
 
-export function dueMs(task: Pick<TaskDoc, 'dueAt'>): number | null {
-  return millis(task.dueAt ?? null);
+/** Due date as the UI holds it (date-only = local noon of the floating day, E60). */
+export function dueMs(task: Pick<TaskDoc, 'dueAt' | 'dueHasTime' | 'dueDate'>): number | null {
+  return taskDueMs(task);
 }
 
-export function startMs(task: Pick<TaskDoc, 'startAt'>): number | null {
-  return millis(task.startAt ?? null);
+export function startMs(
+  task: Pick<TaskDoc, 'startAt' | 'startHasTime' | 'startDate'>,
+): number | null {
+  return taskStartMs(task);
 }
 
 /** "HOME-12", or null while the number is pending (offline-created). */

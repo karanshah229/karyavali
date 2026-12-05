@@ -34,6 +34,8 @@ type ControlledSheetProps = {
   children: React.ReactNode;
   testID?: string;
   snapPoints?: (string | number)[];
+  /** See Sheet `portalHost` (alerts opened from inside the sheet). */
+  portalHost?: string;
 };
 
 /**
@@ -47,6 +49,7 @@ export function ControlledSheet({
   children,
   testID,
   snapPoints,
+  portalHost,
 }: ControlledSheetProps) {
   const ref = React.useRef<SheetRef>(null);
   React.useEffect(() => {
@@ -58,6 +61,7 @@ export function ControlledSheet({
       ref={ref}
       onDismiss={onClose}
       accessibilityLabel={accessibilityLabel}
+      portalHost={portalHost}
       {...(snapPoints ? { snapPoints, enableDynamicSizing: false } : {})}
     >
       <SheetView testID={testID}>{children}</SheetView>

@@ -1,4 +1,4 @@
-import { deleteDoc, doc, serverTimestamp, setDoc } from '@react-native-firebase/firestore';
+import { deleteDoc, doc, getDoc, serverTimestamp, setDoc } from '@react-native-firebase/firestore';
 import {
   deleteToken,
   getInitialNotification,
@@ -16,7 +16,7 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { PermissionsAndroid, Platform } from 'react-native';
 
-import { buildDevice, paths, type DevicePlatform } from '@karyavali/shared';
+import { buildDevice, DIGEST_CHANNEL, paths, type DevicePlatform } from '@karyavali/shared';
 
 import { newId } from '@/data/mutations';
 import { commit } from '@/data/write';
@@ -142,10 +142,33 @@ export function openFromPush(message: RemoteMessage | null): void {
   const parsed = pushTarget(message?.data as Record<string, unknown> | undefined);
   if (!parsed) return;
   if (parsed.inboxId) setRead(parsed.inboxId, true);
+  // M3 daily summary: My Tasks when anything is due or overdue (the row knows; 12A.15).
+  if (message?.data?.type === 'daily_summary' && parsed.inboxId) {
+    void openDigest(parsed.inboxId);
+    return;
+  }
   useUiStore.getState().setLastTab('inbox');
   router.navigate(INBOX_PATH as never);
   // Let the tab switch land before pushing the target on top.
   setTimeout(() => openInboxTarget(router as never, parsed.target), 50);
+}
+
+async function openDigest(inboxId: string): Promise<void> {
+  const pid = useAuthStore.getState().pid;
+  let meta: { dueToday?: number | null; overdue?: number | null } = {};
+  try {
+    if (pid)
+      meta = ((await getDoc(doc(db(), paths.inboxItem(pid, inboxId)))).data()?.meta ??
+        {}) as typeof meta;
+  } catch {
+    // Offline and not cached: fall back to the Inbox.
+  }
+  if (meta.dueToday || meta.overdue) {
+    openInboxTarget(router as never, { kind: 'my-tasks' });
+    return;
+  }
+  useUiStore.getState().setLastTab('inbox');
+  router.navigate(INBOX_PATH as never);
 }
 
 let backgroundSet = false;
@@ -168,7 +191,11 @@ export function startPush(pid: string): () => void {
   const subs: (() => void)[] = [];
   let alive = true;
   try {
-    createChannels(channelSpecs(NS.channels));
+    createChannels([
+      ...channelSpecs(NS.channels),
+      // M3 daily summary: its own quiet channel (low importance, no sound; 12A.15).
+      { id: DIGEST_CHANNEL, name: NS.digest.channel, importance: 2 },
+    ]);
     const m = messaging();
     void readPermission().then((status) => {
       if (alive && status === 'granted') void registerDevice(pid);

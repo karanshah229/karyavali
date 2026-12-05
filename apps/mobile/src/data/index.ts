@@ -25,3 +25,7 @@ export {
   type AttachmentDoc,
   type PreparedFile,
 } from './attachments';
+// M3 board (mobile-m3-board): Linked tasks, Move to project, Make a copy.
+export * from './m3-board';
+// M3 repeat writes (mobile-m3-task, ux-spec 12A.14).
+export { setTaskRepeat } from './repeat';

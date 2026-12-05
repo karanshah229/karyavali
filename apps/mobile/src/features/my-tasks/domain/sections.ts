@@ -1,3 +1,4 @@
+import { taskDueMs } from '@/data/dates';
 import { millis } from '@/data/mappers';
 import type { TaskDoc } from '@/data/types';
 import { addDays, dayDiff, dueState, formatDate, startOfDay } from '@/features/tasks/domain/dates';
@@ -68,7 +69,7 @@ export function isWaitingOnOthers(t: TaskDoc, pid: string | null): boolean {
   return assignees.size >= 2 && assignees.has(pid) && pid in (t.completion.doneBy ?? {});
 }
 
-const due = (t: TaskDoc) => millis(t.dueAt ?? null);
+const due = (t: TaskDoc) => taskDueMs(t);
 const created = (t: TaskDoc) => millis(t.createdAt ?? null) ?? 0;
 const pinKey = (t: TaskDoc) => `${t.projectId}/${t.id}`;
 

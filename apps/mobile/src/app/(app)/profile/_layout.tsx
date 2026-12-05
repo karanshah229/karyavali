@@ -25,6 +25,8 @@ export default function ProfileLayout() {
       <Stack.Screen name="index" />
       <Stack.Screen name="edit" />
       <Stack.Screen name="people" />
+      <Stack.Screen name="groups/index" />
+      <Stack.Screen name="groups/[groupId]" />
       <Stack.Screen name="appearance" />
       <Stack.Screen name="notifications" />
       <Stack.Screen name="about" />

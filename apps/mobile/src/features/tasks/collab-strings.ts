@@ -54,7 +54,14 @@ export const collabStrings = {
   },
   relations: {
     header: 'Relations',
-    groups: { blocked_by: 'Blocked by', blocks: 'Blocks', relates_to: 'Relates to' },
+    groups: {
+      blocked_by: 'Blocked by',
+      blocks: 'Blocks',
+      relates_to: 'Relates to',
+      // M3 (12A.8)
+      clones: 'Clones',
+      cloned_by: 'Cloned by',
+    },
     add: '+ Add relation',
     addLabel: 'Add relation',
     addDetailsItem: 'Relation',

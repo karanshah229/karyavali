@@ -1,4 +1,4 @@
-import { Bell, Mail, MailOpen, Phone } from 'lucide-react-native';
+import { Bell, Mail, MailOpen, Phone, Sun } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import ReanimatedSwipeable, {
@@ -12,6 +12,7 @@ import { TestIds } from '@/constants/test-ids';
 import type { PersonDirectory } from '@/features/members/hooks/use-person-directory';
 import { cn } from '@/lib/utils';
 
+import { digestMetaLine } from '../domain/digest-line';
 import {
   isUnread,
   itemMs,
@@ -65,7 +66,10 @@ export const InboxRow = React.memo(function InboxRow({
   const segments = rowSegments(item, ctx);
   const excerpt = rowExcerpt(item, ctx);
   const ms = itemMs(item, nowMs);
-  const projectName = project?.name ?? item.meta.projectName ?? null;
+  const digest = item.type === 'daily_summary';
+  const projectName = digest ? null : (project?.name ?? item.meta.projectName ?? null);
+  // M3 daily summary meta line: "Daily summary · 8:00" (12A.15).
+  const timeText = digest ? digestMetaLine(item.meta.digestTime) : relativeTime(ms, nowMs);
   const actors = rowActors(item);
   const tile = systemIcon(item);
   const label = rowLabel({
@@ -127,7 +131,11 @@ export const InboxRow = React.memo(function InboxRow({
         <View className="mr-3 h-10 w-10">
           {tile ? (
             <View className="h-10 w-10 items-center justify-center rounded-xl bg-primary-tint">
-              <Icon as={tile === 'bell' ? Bell : Phone} size={20} className="text-primary" />
+              <Icon
+                as={tile === 'bell' ? Bell : tile === 'sun' ? Sun : Phone}
+                size={20}
+                className="text-primary"
+              />
             </View>
           ) : actors.length > 1 ? (
             <View className="h-10 w-10">
@@ -196,7 +204,7 @@ export const InboxRow = React.memo(function InboxRow({
               </>
             ) : null}
             <Text variant="footnote" className="text-muted-foreground">
-              {relativeTime(ms, nowMs)}
+              {timeText}
             </Text>
           </View>
         </View>

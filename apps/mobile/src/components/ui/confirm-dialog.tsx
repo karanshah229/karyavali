@@ -25,6 +25,8 @@ type ConfirmDialogProps = {
   cancelTestID?: string;
   /** testID of the dialog itself (M3 T18 / T19). */
   testID?: string;
+  /** Portal host to render in (a dialog opened from inside a sheet: see Sheet `portalHost`). */
+  portalHost?: string;
   /** Extra content between the description and the buttons (e.g. a target status picker). */
   children?: React.ReactNode;
 };
@@ -45,11 +47,12 @@ export function ConfirmDialog({
   confirmTestID,
   cancelTestID,
   testID,
+  portalHost,
   children,
 }: ConfirmDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <AlertDialogContent testID={testID}>
+      <AlertDialogContent testID={testID} portalHost={portalHost}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           {description ? <AlertDialogDescription>{description}</AlertDialogDescription> : null}

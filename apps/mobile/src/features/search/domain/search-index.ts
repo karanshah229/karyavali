@@ -31,11 +31,16 @@ export type SearchIndex = {
   tasks: IndexedTask[];
   projects: IndexedProject[];
   byShortId: Map<string, IndexedTask>;
+  /** M3: old IDs of moved tasks (E59). */
+  byOldId: Map<string, IndexedTask>;
 };
 
 export type SearchResults = {
-  /** Exact short-ID match ("home-12" → Go to HOME-12). */
-  jump: { task: TaskDoc; shortId: string } | null;
+  /**
+   * Exact short-ID match ("home-12" → Go to HOME-12). M3: an old ID of a moved task matches too
+   * (`movedFrom` = the ID typed, `shortId` = the current one: "Go to WORK-4", "Now HOME-13").
+   */
+  jump: { task: TaskDoc; shortId: string; movedFrom?: string } | null;
   projects: ProjectDoc[];
   tasks: { task: TaskDoc; shortId: string | null; projectName: string }[];
   /** Folded query words, for bolding matches. */
@@ -61,8 +66,15 @@ export function buildSearchIndex(
 ): SearchIndex {
   const projectsById = new Map(projects.map((p) => [p.id, p]));
   const byShortId = new Map<string, IndexedTask>();
+  const byOldId = new Map<string, IndexedTask>();
+  // M3 (12A.2): a Linked task appears only when its original isn't on this phone.
+  const keys = new Set(tasks.filter((t) => !t.deletedAt).map((t) => `${t.projectId}/${t.id}`));
   const indexed = tasks
     .filter((t) => !t.deletedAt)
+    .filter(
+      (t) =>
+        t.kind !== 'mirror' || !t.source || !keys.has(`${t.source.projectId}/${t.source.taskId}`),
+    )
     .map((task) => {
       const project = projectsById.get(task.projectId) ?? null;
       const shortId = taskShortId(task, project);
@@ -85,6 +97,7 @@ export function buildSearchIndex(
         projectArchived: project?.archived === true,
       };
       if (shortId) byShortId.set(foldText(shortId), entry);
+      for (const old of task.previousShortIds ?? []) byOldId.set(foldText(old), entry);
       return entry;
     });
   return {
@@ -93,6 +106,7 @@ export function buildSearchIndex(
       .filter((p) => !taskOnlyProjects?.has(p.id))
       .map((project) => ({ project, words: words(project.name) })),
     byShortId,
+    byOldId,
   };
 }
 
@@ -119,7 +133,9 @@ export function searchIndex(
   if (!q) return EMPTY;
   const terms = words(q);
   const folded = foldText(q);
-  const jumpEntry = ID_RE.test(q) ? index.byShortId.get(folded) : undefined;
+  const current = ID_RE.test(q) ? index.byShortId.get(folded) : undefined;
+  const moved = !current && ID_RE.test(q) ? index.byOldId?.get(folded) : undefined;
+  const jumpEntry = current ?? moved;
   if (terms.length === 0) return EMPTY;
 
   const tasks = index.tasks
@@ -140,7 +156,13 @@ export function searchIndex(
     .map((p) => p.project);
 
   return {
-    jump: jumpEntry?.shortId ? { task: jumpEntry.task, shortId: jumpEntry.shortId } : null,
+    jump: jumpEntry?.shortId
+      ? {
+          task: jumpEntry.task,
+          shortId: jumpEntry.shortId,
+          ...(moved ? { movedFrom: q.toUpperCase() } : {}),
+        }
+      : null,
     projects,
     tasks,
     terms,

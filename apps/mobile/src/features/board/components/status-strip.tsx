@@ -16,13 +16,21 @@ type StatusStripProps = {
   onSelect(index: number): void;
   /** Index of the column under the finger while dragging (highlighted), or -1. */
   dragTarget?: number;
+  /** M3: while a Linked task is lifted, the statuses it can go to (others dim); null = none. */
+  dimmedIds?: ReadonlySet<string> | null;
 };
 
 /**
  * Status strip (ux-spec J3 Board view): type icon + name + count per status; tap scrolls to the
  * column. The current column is bold with an underline (not colour alone). Role tab + selected.
  */
-export function StatusStrip({ groups, current, onSelect, dragTarget = -1 }: StatusStripProps) {
+export function StatusStrip({
+  groups,
+  current,
+  onSelect,
+  dragTarget = -1,
+  dimmedIds = null,
+}: StatusStripProps) {
   const scrollRef = React.useRef<React.ComponentRef<typeof ScrollView>>(null);
   const offsets = React.useRef<number[]>([]);
 
@@ -62,6 +70,7 @@ export function StatusStrip({ groups, current, onSelect, dragTarget = -1 }: Stat
               'min-h-12 flex-row items-center gap-1.5 border-b-2 px-3',
               selected ? 'border-primary' : 'border-transparent',
               dragTarget === i && 'rounded-md bg-primary-tint',
+              dimmedIds && !dimmedIds.has(g.column.id) && 'opacity-40',
             )}
           >
             <StatusIcon category={g.column.category} size={16} />

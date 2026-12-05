@@ -1,0 +1,109 @@
+/**
+ * T20 Time spent (ux-spec 12A.13): form parsing, chip values, entry order, totals and spoken
+ * durations. Pure; unit-tested. Writes and the shared rules live in `@karyavali/shared` timeLogs.
+ */
+import {
+  durationMinutes,
+  formatDuration,
+  parseYmd,
+  TIME_LOG_LIMITS,
+  timeTotals,
+} from '@karyavali/shared';
+
+import { localDayKey } from '@/data/dates';
+
+import { formatDayMonth } from './dates';
+import { m3Strings as M } from '../m3-strings';
+
+/** Keeps digits only, at most `max` characters (number pad fields). */
+export function digitsOnly(text: string, max = 2): string {
+  return text.replace(/\D/g, '').slice(0, max);
+}
+
+/** The minutes the two fields add up to (minutes field capped at 59). */
+export function fieldsMinutes(hours: string, minutes: string): number {
+  return durationMinutes(Number(hours || 0), Number(minutes || 0));
+}
+
+/** Field texts for a duration (a chip, or an entry loaded for editing). */
+export function fieldsFor(totalMinutes: number): { hours: string; minutes: string } {
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  return { hours: h ? String(h) : '', minutes: m ? String(m) : '' };
+}
+
+export type DurationCheck = 'empty' | 'too_long' | 'ok';
+
+/** "Log time" is disabled until the duration is above 0; over 24 hours shows the limit line. */
+export function checkDuration(totalMinutes: number): DurationCheck {
+  if (totalMinutes < TIME_LOG_LIMITS.minMinutes) return 'empty';
+  if (totalMinutes > TIME_LOG_LIMITS.maxMinutes) return 'too_long';
+  return 'ok';
+}
+
+/** Today and yesterday on this phone, as 'YYYY-MM-DD'. */
+export function workDayKeys(nowMs: number): { today: string; yesterday: string } {
+  const y = new Date(nowMs);
+  y.setDate(y.getDate() - 1);
+  return { today: localDayKey(nowMs), yesterday: localDayKey(y.getTime()) };
+}
+
+/** Local noon of a work date key (for formatting and the date picker). */
+export function workDateMs(key: string): number | null {
+  const d = parseYmd(key);
+  return d ? new Date(d.year, d.month - 1, d.day, 12).getTime() : null;
+}
+
+/** "Today", "Yesterday", else "Wed 3 Dec" (year when not this year). */
+export function workDateLabel(key: string, nowMs: number): string {
+  const { today, yesterday } = workDayKeys(nowMs);
+  if (key === today) return M.time.today;
+  if (key === yesterday) return M.time.yesterday;
+  const ms = workDateMs(key);
+  return ms == null ? key : formatDayMonth(ms, nowMs);
+}
+
+type EntryLike = { workDate: string; createdAtMs: number | null; id: string };
+
+/** Newest work date first; within a day the newest entry first (a pending one counts as newest). */
+export function sortEntries<T extends EntryLike>(entries: readonly T[]): T[] {
+  return [...entries].sort((a, b) => {
+    if (a.workDate !== b.workDate) return a.workDate < b.workDate ? 1 : -1;
+    const ca = a.createdAtMs ?? Number.MAX_SAFE_INTEGER;
+    const cb = b.createdAtMs ?? Number.MAX_SAFE_INTEGER;
+    return cb - ca || a.id.localeCompare(b.id);
+  });
+}
+
+/**
+ * Total and per-person lines. The live entries are the truth once loaded (they include my offline
+ * entries); before that the server's `timeLoggedMinutes` / `timeByPerson` on the task.
+ */
+export function timeSummary(input: {
+  entries: readonly { personId: string; minutes: number }[] | null;
+  task: { timeLoggedMinutes?: number; timeByPerson?: Record<string, number> };
+}): { total: number; people: { personId: string; minutes: number }[] } {
+  if (input.entries) {
+    const t = timeTotals(input.entries.map((e) => ({ ...e, deletedAt: null })));
+    return { total: t.total, people: t.ranked };
+  }
+  const byPerson = input.task.timeByPerson ?? {};
+  const people = Object.entries(byPerson)
+    .filter(([, m]) => typeof m === 'number' && m > 0)
+    .map(([personId, minutes]) => ({ personId, minutes }))
+    .sort((a, b) => b.minutes - a.minutes || a.personId.localeCompare(b.personId));
+  return { total: input.task.timeLoggedMinutes ?? 0, people };
+}
+
+/** "4 hours 15 minutes", "1 hour", "45 minutes" (screen readers). */
+export function spokenDuration(totalMinutes: number): string {
+  const total = Math.max(0, Math.round(totalMinutes));
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  const hours = h === 1 ? M.time.hourOne : `${h} ${M.time.hoursWord}`;
+  const minutes = m === 1 ? M.time.minuteOne : `${m} ${M.time.minutesWord}`;
+  if (h === 0) return minutes;
+  return m === 0 ? hours : `${hours} ${minutes}`;
+}
+
+export { formatDuration };

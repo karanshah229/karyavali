@@ -1,4 +1,4 @@
-import { CalendarX, Pin, UserRound } from 'lucide-react-native';
+import { CalendarX, Pin, Repeat, UserRound } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -6,7 +6,8 @@ import { isBlocked, type Tag } from '@karyavali/shared';
 
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import { millis } from '@/data/mappers';
+import { TestIds } from '@/constants/test-ids';
+import { taskDueMs } from '@/data/dates';
 import type { TaskDoc } from '@/data/types';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -18,6 +19,7 @@ import { CompletionCircle, PendingChip } from './task-bits';
 import { CS } from '../collab-strings';
 import { spokenList } from '../domain/collab-text';
 import { dueState, formatDate, formatDateSpoken } from '../domain/dates';
+import { m3Strings as M3 } from '../m3-strings';
 import { taskStrings as T } from '../strings';
 
 import type { PersonView } from '../hooks/use-people-directory';
@@ -78,13 +80,18 @@ export const TaskRow = React.memo(function TaskRow({
       ? { done: ids.filter((id) => id in doneBy).length, total: ids.length }
       : null;
   const done = checked ?? task.statusCategory === 'done';
-  const due = millis(task.dueAt ?? null);
+  const due = taskDueMs(task);
   const hasTime = task.dueHasTime === true;
   const state = dueState(due, nowMs, hasTime, done);
   const checklist = task.checklist ?? [];
   const checklistDone = checklist.filter((i) => i.done).length;
   const shownTags = tags.slice(0, 2);
   const moreTags = tags.length - shownTags.length;
+  // M3 (12A.14): repeat icon right after the due date; screen readers hear "Repeats weekly".
+  const repeats =
+    task.recurrence && !done
+      ? fmt(M3.repeat.spokenIcon, { freq: M3.repeat.freqWords[task.recurrence.freq] ?? '' })
+      : null;
 
   const label = [
     task.title,
@@ -93,6 +100,7 @@ export const TaskRow = React.memo(function TaskRow({
     due != null
       ? `${fmt(T.date.dueLabel, { value: formatDateSpoken(due, nowMs, hasTime) })}${state === 'overdue' ? `, ${T.detail.overdue.toLowerCase()}` : ''}`
       : null,
+    due != null ? repeats : null,
     task.priority ? fmt(T.row.priority, { p: PRIORITY_META[task.priority].label }) : null,
     blocked ? CS.blocked.badge : null,
     checklist.length ? fmt(T.row.checklist, { n: checklistDone, m: checklist.length }) : null,
@@ -169,6 +177,11 @@ export const TaskRow = React.memo(function TaskRow({
               >
                 {formatDate(due, nowMs, hasTime)}
               </Text>
+              {repeats ? (
+                <View testID={TestIds.repeat.cardIcon} accessibilityLabel={repeats}>
+                  <Icon as={Repeat} size={12} className="text-muted-foreground" />
+                </View>
+              ) : null}
             </View>
           ) : null}
           {checklist.length ? (

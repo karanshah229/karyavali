@@ -119,6 +119,7 @@ function QuickAddForm() {
         ...EMPTY_DRAFT,
         projectId: context.projectId ?? null,
         columnId: context.columnId ?? null,
+        dueMs: context.dueMs ?? null,
       },
   );
   const [panel, setPanel] = React.useState<Panel>(null);

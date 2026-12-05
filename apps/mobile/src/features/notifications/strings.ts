@@ -38,6 +38,16 @@ export const NS = {
   remindersFootnote:
     'Tasks without a time are reminded at {time} on the due date (the day before with "1 day before").',
   moreSettings: 'More settings',
+  /** M3 daily summary (12A.15). */
+  digest: {
+    section: 'Daily summary',
+    title: 'Daily summary',
+    subtitle: "Each morning: what's due, what's overdue and what changed yesterday",
+    time: 'Time',
+    timeLabel: 'Daily summary time, {time}',
+    footnote: 'Skipped on days with nothing due and no updates.',
+    channel: 'Daily summary',
+  },
   footer: 'Everything still shows up in your Inbox.',
   priming: {
     assignTitle: 'Get notified when {name} replies?',

@@ -1,0 +1,278 @@
+/**
+ * J14 Table view and J17 Columns (ux-spec 12A.10; decisions-log 2026-12-05: show/hide only, fixed
+ * order). Column set, header sort (the same setting as J4 "Sort by"), cell text and the row's
+ * screen-reader label. Pure, unit-tested (table.test.ts).
+ */
+import { shortTaskId, type Tag } from '@karyavali/shared';
+
+import type { BoardFilters, SortKey } from '@/data/board';
+import { formatDueDate, isOverdue, taskDueHasTime, taskDueMs, taskStartMs } from '@/data/dates';
+import { millis } from '@/data/mappers';
+import type { TaskDoc } from '@/data/types';
+import { fmt } from '@/i18n';
+
+import { LS } from '../m3-strings';
+import { BS } from '../strings';
+
+/** Every column after the frozen "Task" column, in their fixed order. */
+export const TABLE_COLUMNS = [
+  'status',
+  'due',
+  'priority',
+  'assignees',
+  'tags',
+  'start',
+  'time',
+  'subtasks',
+  'created',
+  'updated',
+  'id',
+] as const;
+export type TableColumn = (typeof TABLE_COLUMNS)[number];
+
+export const COLUMN_TITLES: Record<TableColumn, string> = {
+  status: LS.table.status,
+  due: LS.table.due,
+  priority: LS.table.priority,
+  assignees: LS.table.assignees,
+  tags: LS.table.tags,
+  start: LS.table.start,
+  time: LS.table.time,
+  subtasks: LS.table.subtasks,
+  created: LS.table.created,
+  updated: LS.table.updated,
+  id: LS.table.id,
+};
+
+/** Default columns: Status, Due date, Priority, and Assignees in projects with 2+ people. */
+export function defaultColumns(peopleCount: number): TableColumn[] {
+  return peopleCount >= 2
+    ? ['status', 'due', 'priority', 'assignees']
+    : ['status', 'due', 'priority'];
+}
+
+/** Visible columns in the fixed order (stored choice, else the defaults; unknown keys dropped). */
+export function visibleColumns(
+  stored: readonly string[] | null | undefined,
+  peopleCount: number,
+): TableColumn[] {
+  const chosen = new Set<string>(stored ?? defaultColumns(peopleCount));
+  return TABLE_COLUMNS.filter((c) => chosen.has(c));
+}
+
+/** J17 switch: show or hide one column; keeps the fixed order. */
+export function toggleColumn(
+  current: readonly TableColumn[],
+  column: TableColumn,
+  on: boolean,
+): TableColumn[] {
+  const set = new Set(current);
+  if (on) set.add(column);
+  else set.delete(column);
+  return TABLE_COLUMNS.filter((c) => set.has(c));
+}
+
+// ---------- header sort ----------
+
+/** Which J4 sort a header stands for ("Task" = title). Other columns don't sort. */
+export const HEADER_SORT: Partial<Record<TableColumn | 'task', SortKey>> = {
+  task: 'title',
+  due: 'dueAt',
+  priority: 'priority',
+  created: 'createdAt',
+  updated: 'updatedAt',
+};
+
+/** Header tap: ascending, then descending, then back to Manual. */
+export function nextHeaderSort(
+  filters: Pick<BoardFilters, 'sort' | 'direction'>,
+  header: TableColumn | 'task',
+): Pick<BoardFilters, 'sort' | 'direction'> | null {
+  const key = HEADER_SORT[header];
+  if (!key) return null;
+  if (filters.sort !== key) return { sort: key, direction: 'asc' };
+  if (filters.direction === 'asc') return { sort: key, direction: 'desc' };
+  return { sort: 'manual', direction: 'asc' };
+}
+
+/** "asc" / "desc" when this header is the current sort, else null. */
+export function headerSortState(
+  filters: Pick<BoardFilters, 'sort' | 'direction'>,
+  header: TableColumn | 'task',
+): 'asc' | 'desc' | null {
+  const key = HEADER_SORT[header];
+  return key && filters.sort === key ? filters.direction : null;
+}
+
+/** Header label for screen readers: "Sort by Due date. Sorted ascending." */
+export function headerLabel(
+  filters: Pick<BoardFilters, 'sort' | 'direction'>,
+  header: TableColumn | 'task',
+): string {
+  const title = header === 'task' ? LS.table.task : COLUMN_TITLES[header];
+  if (!HEADER_SORT[header]) return title;
+  const state = headerSortState(filters, header);
+  return [
+    fmt(LS.table.sortBy, { column: title }),
+    state === 'asc' ? LS.table.sortedAsc : state === 'desc' ? LS.table.sortedDesc : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+// ---------- cells ----------
+
+export type CellContext = {
+  projectKey: string;
+  statusName(columnId: string, category: TaskDoc['statusCategory']): string;
+  tags: Record<string, Tag>;
+  personName(id: string): string;
+  nowMs: number;
+};
+
+export type Cell = {
+  text: string;
+  tone?: 'destructive' | 'muted';
+  /** Spoken value for the row label (null = leave the column out). */
+  spoken: string | null;
+};
+
+const EMPTY: Cell = { text: LS.table.empty, tone: 'muted', spoken: null };
+
+let shortDate: Intl.DateTimeFormat | null = null;
+function dayMonth(ms: number): string {
+  shortDate ??= new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
+  return shortDate.format(ms);
+}
+
+/** "2h 30m", "45m", "3h". */
+export function formatMinutes(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = Math.round(minutes % 60);
+  if (h === 0) return `${m}m`;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+}
+
+const linked = (t: Pick<TaskDoc, 'kind'>) => t.kind === 'mirror';
+
+/** Text of one cell. Linked tasks show only status and the shared due date (12A.10). */
+export function tableCell(task: TaskDoc, column: TableColumn, ctx: CellContext): Cell {
+  switch (column) {
+    case 'status': {
+      const name = ctx.statusName(task.columnId, task.statusCategory);
+      return { text: name, spoken: name };
+    }
+    case 'due': {
+      const ms = taskDueMs(task);
+      if (ms == null) return EMPTY;
+      const label = formatDueDate(ms, ctx.nowMs);
+      const overdue =
+        task.statusCategory !== 'done' && isOverdue(ms, taskDueHasTime(task), ctx.nowMs);
+      return {
+        text: label,
+        tone: overdue ? 'destructive' : undefined,
+        spoken: overdue ? `${label}, ${LS.table.overdue}` : label,
+      };
+    }
+    case 'priority': {
+      if (linked(task) || !task.priority) return { ...EMPTY, spoken: null };
+      const word = BS.priority[task.priority];
+      return { text: word, spoken: word };
+    }
+    case 'assignees': {
+      if (linked(task) || task.assigneeIds.length === 0) return EMPTY;
+      const names = task.assigneeIds.map(ctx.personName);
+      const shown = names.slice(0, 2).join(', ');
+      return {
+        text: names.length > 2 ? `${shown} +${names.length - 2}` : shown,
+        spoken: names.join(', '),
+      };
+    }
+    case 'tags': {
+      const names = linked(task)
+        ? []
+        : task.tagIds.map((id) => ctx.tags[id]?.name).filter((n): n is string => !!n);
+      if (names.length === 0) return EMPTY;
+      return {
+        text: names.length > 1 ? `${names[0]} +${names.length - 1}` : (names[0] as string),
+        spoken: names.join(', '),
+      };
+    }
+    case 'start': {
+      const ms = linked(task) ? null : taskStartMs(task);
+      if (ms == null) return EMPTY;
+      const label = formatDueDate(ms, ctx.nowMs);
+      return { text: label, spoken: label };
+    }
+    case 'time': {
+      const m = linked(task) ? 0 : (task.timeLoggedMinutes ?? 0);
+      if (m <= 0) return EMPTY;
+      return { text: formatMinutes(m), spoken: formatMinutes(m) };
+    }
+    case 'subtasks': {
+      const total = linked(task) ? 0 : (task.subtaskCount ?? 0);
+      if (total <= 0) return EMPTY;
+      const text = `${task.subtaskDoneCount ?? 0}/${total}`;
+      return { text, spoken: text };
+    }
+    case 'created':
+    case 'updated': {
+      if (linked(task) && column === 'updated') return EMPTY;
+      const ms = millis(column === 'created' ? task.createdAt : task.updatedAt);
+      if (ms == null) return EMPTY;
+      return { text: dayMonth(ms), spoken: dayMonth(ms) };
+    }
+    case 'id': {
+      const id = linked(task)
+        ? (task.snapshot?.shortId ?? null)
+        : shortTaskId(ctx.projectKey, task.number);
+      return id ? { text: id, spoken: id } : EMPTY;
+    }
+  }
+}
+
+const SPOKEN_PART: Record<TableColumn, string> = {
+  status: LS.table.statusPart,
+  due: LS.table.duePart,
+  priority: LS.table.priorityPart,
+  assignees: LS.table.assignedPart,
+  tags: LS.table.tagsPart,
+  start: LS.table.startPart,
+  time: LS.table.timePart,
+  subtasks: LS.table.subtasksPart,
+  created: LS.table.createdPart,
+  updated: LS.table.updatedPart,
+  id: LS.table.idPart,
+};
+
+/**
+ * Row label with every visible column, including the ones scrolled off screen: "Buy router.
+ * Status Doing. Due Friday, overdue. Priority High. Assigned to Amit."
+ */
+export function tableRowLabel(
+  task: TaskDoc,
+  columns: readonly TableColumn[],
+  ctx: CellContext,
+): string {
+  const parts = [task.title];
+  for (const c of columns) {
+    const cell = tableCell(task, c, ctx);
+    if (cell.spoken) parts.push(fmt(SPOKEN_PART[c], { value: cell.spoken }));
+  }
+  return parts.map((p) => (/[.!?]$/.test(p) ? p : `${p}.`)).join(' ');
+}
+
+/** Which cells open a picker (editors) rather than T3. Linked tasks: Status only. */
+export function editableCell(
+  task: Pick<TaskDoc, 'kind'>,
+  column: TableColumn,
+): 'status' | 'due' | 'priority' | 'assignees' | 'tags' | null {
+  if (linked(task)) return column === 'status' ? 'status' : null;
+  return column === 'status' ||
+    column === 'due' ||
+    column === 'priority' ||
+    column === 'assignees' ||
+    column === 'tags'
+    ? column
+    : null;
+}

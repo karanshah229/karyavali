@@ -1,7 +1,7 @@
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
-import { RefreshCw, UserPlus, UsersRound } from 'lucide-react-native';
+import { ChevronRight, RefreshCw, UserPlus, UsersRound } from 'lucide-react-native';
 import * as React from 'react';
-import { Linking, View } from 'react-native';
+import { Linking, Platform, Pressable, View } from 'react-native';
 
 import { EmptyState } from '@/components/empty-state';
 import { ErrorLine } from '@/components/error-line';
@@ -11,6 +11,8 @@ import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
+import { useGroups } from '@/data/groups';
+import { GS } from '@/features/groups/strings';
 import { shareInvite } from '@/features/members/data/invites';
 import { MS } from '@/features/members/strings';
 import { useIsOnline } from '@/hooks/use-network';
@@ -39,6 +41,7 @@ export function PeopleScreen() {
   const deviceCount = useContactsStore((s) => s.device.length);
   const [query, setQuery] = React.useState('');
   const [refreshing, setRefreshing] = React.useState(false);
+  const groupCount = useGroups().data.length;
 
   useFocusEffect(
     React.useCallback(() => {
@@ -65,6 +68,22 @@ export function PeopleScreen() {
 
   const header = (
     <View className="gap-3 px-4 pb-2 pt-3">
+      {/* M3 (12A.17): "Groups" above the search, shown even with 0 groups (where groups are made). */}
+      <Pressable
+        testID={TestIds.groups.peopleRow}
+        onPress={() => router.push('/profile/groups' as never)}
+        className="min-h-12 flex-row items-center gap-3 rounded-xl bg-card px-4 py-2 active:bg-accent"
+        android_ripple={{ borderless: false }}
+        accessibilityRole="button"
+        accessibilityLabel={`${GS.row}, ${groupCount}`}
+      >
+        <Icon as={UsersRound} size={20} className="text-primary" />
+        <Text className="flex-1">{GS.row}</Text>
+        <Text variant="muted">{String(groupCount)}</Text>
+        {Platform.OS === 'ios' ? (
+          <Icon as={ChevronRight} size={16} className="text-muted-foreground" />
+        ) : null}
+      </Pressable>
       {rows.length > 0 ? (
         <Input
           testID={TestIds.people.searchInput}

@@ -1,5 +1,5 @@
 import { FlashList } from '@shopify/flash-list';
-import { Check, ChevronLeft, Phone, UserPlus, X } from 'lucide-react-native';
+import { Check, ChevronLeft, Minus, Phone, UserPlus, UsersRound, X } from 'lucide-react-native';
 import * as React from 'react';
 import { Alert, Platform, Pressable, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
+import { useGroups } from '@/data/groups';
 import { useMembers } from '@/data/members';
 import { PhoneField } from '@/features/auth/components/phone-field';
 import {
@@ -23,6 +24,7 @@ import {
 } from '@/features/contacts/data/contacts-service';
 import { usePeopleRows } from '@/features/contacts/hooks/use-people';
 import { useContactsStore } from '@/features/contacts/stores/contacts';
+import { GS, peopleCount } from '@/features/groups/strings';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useIsOnline } from '@/hooks/use-network';
 import { fmt, S } from '@/i18n';
@@ -37,12 +39,20 @@ import {
   selectionChanged,
   showAlsoAdd,
   toggleSelection,
+  MAX_ASSIGNEES,
   type PickedPerson,
   type PickerMode,
   type PickerRow,
   type PickerSectionKey,
   type ProjectPerson,
 } from '../domain/picker';
+import {
+  groupCheck,
+  pickableIds,
+  tapGroup,
+  visibleGroups,
+  type PickerGroup,
+} from '../domain/picker-groups';
 import { usePersonDirectory } from '../hooks/use-person-directory';
 import { MS } from '../strings';
 
@@ -57,6 +67,11 @@ export type PeoplePickerOptions = {
   isOwner: boolean;
   /** Assign mode: the task's current assignees (personIds). */
   initialIds?: readonly string[];
+  /**
+   * M3 Group mode (12A.17): the group people are added to (P10 "Add"); absent = "New group" with a
+   * name field. Pass `personal: true` and empty project fields in this mode.
+   */
+  group?: { id: string; memberPersonIds: readonly string[] } | null;
 };
 
 export type PeoplePickerResult =
@@ -68,7 +83,9 @@ export type PeoplePickerResult =
       /** Owner switched "Also add to project" on: add `added` non-members as Members. */
       alsoAddToProject: boolean;
     }
-  | { mode: 'add'; selected: PickedPerson[]; role: 'member' | 'viewer' };
+  | { mode: 'add'; selected: PickedPerson[]; role: 'member' | 'viewer' }
+  /** M3 Group mode: `name` when creating, `groupId` when adding to a group. */
+  | { mode: 'group'; name: string | null; groupId: string | null; selected: PickedPerson[] };
 
 export type PeoplePickerHandle = { present(options: PeoplePickerOptions): void };
 
@@ -82,7 +99,10 @@ type Item =
   | { type: 'row'; key: string; row: PickerRow }
   | { type: 'skeleton'; key: string }
   | { type: 'add-number'; key: string; e164: string }
-  | { type: 'add-by-number'; key: string };
+  | { type: 'add-by-number'; key: string }
+  | { type: 'groups-section'; key: string }
+  | { type: 'group'; key: string; group: PickerGroup }
+  | { type: 'groups-more'; key: string; n: number };
 
 const SECTION_TITLE: Record<PickerSectionKey, string> = {
   you: P.you,
@@ -145,14 +165,21 @@ function PickerBody({
   const permission = useContactsStore((s) => s.permission);
   const matchStatus = useContactsStore((s) => s.matchStatus);
   const members = useMembers(personal ? null : projectId);
+  const groupMode = mode === 'group';
+  // M3: "Groups" section in Assign and Add to project modes (hidden in Group mode).
+  const groups = useGroups(!groupMode).data;
 
   const memberIds = React.useMemo(
     () => new Set(members.data.map((m) => m.personId).concat(pid ? [pid] : [])),
     [members.data, pid],
   );
   const lookupIds = React.useMemo(
-    () => [...memberIds, ...(options.initialIds ?? [])],
-    [memberIds, options.initialIds],
+    () => [
+      ...memberIds,
+      ...(options.initialIds ?? []),
+      ...groups.flatMap((g) => g.memberPersonIds),
+    ],
+    [memberIds, options.initialIds, groups],
   );
   const directory = usePersonDirectory(lookupIds);
 
@@ -198,6 +225,9 @@ function PickerBody({
   const [alsoAdd, setAlsoAdd] = React.useState(false);
   const [role, setRole] = React.useState<'member' | 'viewer'>('member');
   const [numberPage, setNumberPage] = React.useState<string | null>(null);
+  const [groupName, setGroupName] = React.useState('');
+  const [groupLimit, setGroupLimit] = React.useState<string | null>(null);
+  const [groupsExpanded, setGroupsExpanded] = React.useState(false);
 
   const you = pid
     ? {
@@ -214,6 +244,7 @@ function PickerBody({
     contacts,
     query,
     labels: { you: P.you, viewer: MS.members.viewer, notOnApp: P.notOnApp },
+    excludeIds: options.group?.memberPersonIds,
   });
   const addNumber = addNumberCandidate(query, deviceCountry().callingCode, sections, contacts);
   const checking = matchStatus === 'checking' && online;
@@ -227,7 +258,32 @@ function PickerBody({
     nonMemberCount: outsiders.length,
   });
 
-  const items: Item[] = [];
+  // Add to project leaves out people who are already members; Assign can pick anyone.
+  const groupExclude = mode === 'add' ? memberIds : NO_IDS;
+  const shownGroups = groupMode
+    ? { rows: [], more: 0 }
+    : visibleGroups(groups, query, groupsExpanded);
+  const groupItems: Item[] =
+    shownGroups.rows.length > 0
+      ? [
+          { type: 'groups-section', key: 's-groups' },
+          ...shownGroups.rows.map<Item>((g) => ({ type: 'group', key: `g-${g.id}`, group: g })),
+          ...(shownGroups.more > 0
+            ? [{ type: 'groups-more' as const, key: 'groups-more', n: shownGroups.more }]
+            : []),
+        ]
+      : [];
+  // First in Add to project mode and in search results; after "In this project" in Assign mode.
+  const groupsFirst = mode === 'add' || query.trim().length > 0;
+  const groupsAfter: PickerSectionKey | null = groupsFirst
+    ? null
+    : sections.some((sec) => sec.key === 'project')
+      ? 'project'
+      : sections.some((sec) => sec.key === 'you')
+        ? 'you'
+        : null;
+
+  const items: Item[] = groupsFirst || !groupsAfter ? [...groupItems] : [];
   for (const section of sections) {
     items.push({
       type: 'section',
@@ -236,6 +292,7 @@ function PickerBody({
       title: SECTION_TITLE[section.key],
     });
     for (const row of section.rows) items.push({ type: 'row', key: `r-${row.key}`, row });
+    if (section.key === groupsAfter) items.push(...groupItems);
     if (section.key === 'on-app' && checking && section.rows.length === 0) {
       for (let i = 0; i < 3; i += 1) items.push({ type: 'skeleton', key: `sk-${i}` });
     }
@@ -254,7 +311,40 @@ function PickerBody({
       return;
     }
     setLimitHit(false);
+    setGroupLimit(null);
     setSelected(next);
+  };
+
+  const personOf = (id: string): PickedPerson => {
+    const info = directory.get(id);
+    return {
+      key: id,
+      personId: id,
+      phoneE164: info.phoneE164,
+      name: id === pid ? P.you : info.name,
+      avatarUrl: info.avatarUrl,
+      dormant: info.dormant,
+      state: info.dormant ? 'dormant' : 'active',
+    };
+  };
+
+  const onGroup = (group: PickerGroup) => {
+    const result = tapGroup(group, selected, personOf, {
+      exclude: groupExclude,
+      max: mode === 'assign' ? MAX_ASSIGNEES : undefined,
+    });
+    if (result.limited) {
+      setGroupLimit(
+        fmt(GS.picker.assignLimit, {
+          group: group.name,
+          n: pickableIds(group, groupExclude).length,
+        }),
+      );
+      return;
+    }
+    setGroupLimit(null);
+    setLimitHit(false);
+    setSelected(result.selected);
   };
 
   const cancel = () => {
@@ -270,6 +360,16 @@ function PickerBody({
   };
 
   const done = () => {
+    if (mode === 'group') {
+      if (selected.length === 0 || (!options.group && !groupName.trim())) return;
+      onDone({
+        mode: 'group',
+        name: options.group ? null : groupName.trim(),
+        groupId: options.group?.id ?? null,
+        selected,
+      });
+      return;
+    }
     if (mode === 'add') {
       if (selected.length === 0) return;
       onDone({ mode: 'add', selected, role });
@@ -300,8 +400,17 @@ function PickerBody({
     );
   }
 
-  const doneLabel = mode === 'assign' ? P.done : P.add;
-  const doneDisabled = mode === 'add' && selected.length === 0;
+  const doneLabel = groupMode
+    ? options.group
+      ? GS.picker.add
+      : GS.picker.create
+    : mode === 'assign'
+      ? P.done
+      : P.add;
+  const doneDisabled =
+    (mode === 'add' && selected.length === 0) ||
+    (groupMode && (selected.length === 0 || (!options.group && !groupName.trim())));
+  const title = groupMode ? (options.group ? GS.picker.addTitle : GS.picker.newTitle) : P.title;
 
   return (
     <View
@@ -323,10 +432,12 @@ function PickerBody({
           )}
         </Pressable>
         <Text variant="headline" role="heading">
-          {P.title}
+          {title}
         </Text>
         <Pressable
-          testID={TestIds.peoplePicker.done}
+          testID={
+            groupMode && !options.group ? TestIds.groups.pickerCreate : TestIds.peoplePicker.done
+          }
           onPress={done}
           disabled={doneDisabled}
           role="button"
@@ -342,6 +453,19 @@ function PickerBody({
       </View>
 
       <View className="gap-2 px-4 pb-2">
+        {groupMode && !options.group ? (
+          <TextInput
+            testID={TestIds.groups.pickerNameInput}
+            value={groupName}
+            onChangeText={setGroupName}
+            placeholder={GS.picker.groupName}
+            placeholderTextColor={colors.mutedForeground}
+            accessibilityLabel={GS.picker.groupName}
+            maxLength={40}
+            autoCapitalize="words"
+            className="min-h-12 rounded-md border border-input bg-card px-3 py-2 text-foreground ios:text-body-ios android:text-body-android"
+          />
+        ) : null}
         <TextInput
           testID={TestIds.peoplePicker.search}
           value={query}
@@ -355,8 +479,22 @@ function PickerBody({
         />
         {selected.length > 0 ? <SelectedStrip people={selected} onRemove={toggle} /> : null}
         {limitHit ? (
-          <Text testID={TestIds.peoplePicker.limit} variant="footnote" className="text-destructive">
-            {P.limit}
+          <Text
+            testID={groupMode ? TestIds.groups.pickerLimit : TestIds.peoplePicker.limit}
+            variant="footnote"
+            className="text-destructive"
+          >
+            {groupMode ? GS.picker.limit : P.limit}
+          </Text>
+        ) : null}
+        {groupLimit ? (
+          <Text
+            testID={TestIds.groups.pickerLimit}
+            variant="footnote"
+            className="text-destructive"
+            role="alert"
+          >
+            {groupLimit}
           </Text>
         ) : null}
         {permission.status === 'undetermined' ? (
@@ -458,6 +596,39 @@ function PickerBody({
                     onPress={() => setNumberPage(item.e164)}
                   />
                 );
+              case 'groups-section':
+                return (
+                  <Text
+                    testID={TestIds.groups.pickerSection}
+                    variant="section"
+                    role="heading"
+                    className="px-4 pb-1 pt-4"
+                  >
+                    {GS.picker.section}
+                  </Text>
+                );
+              case 'group':
+                return (
+                  <GroupRowView
+                    group={item.group}
+                    check={groupCheck(item.group, selected, groupExclude)}
+                    selectedCount={
+                      pickableIds(item.group, groupExclude).filter((id) => selectedKeys.has(id))
+                        .length
+                    }
+                    avatar={(id) => directory.get(id)}
+                    onPress={() => onGroup(item.group)}
+                  />
+                );
+              case 'groups-more':
+                return (
+                  <ActionRow
+                    testID={TestIds.groups.pickerShowAll}
+                    icon={UsersRound}
+                    label={fmt(GS.picker.showAll, { n: item.n })}
+                    onPress={() => setGroupsExpanded(true)}
+                  />
+                );
               case 'add-by-number':
                 return (
                   <ActionRow
@@ -557,6 +728,81 @@ function PickerRowView({
         )}
       >
         {selected ? <Icon as={Check} size={14} className="text-primary-foreground" /> : null}
+      </View>
+    </Pressable>
+  );
+}
+
+const NO_IDS: ReadonlySet<string> = new Set();
+
+/** T10 group row: overlapped avatars · name · "{n} people" · check (none, some "–", all). */
+function GroupRowView({
+  group,
+  check,
+  selectedCount,
+  avatar,
+  onPress,
+}: {
+  group: PickerGroup;
+  check: 'none' | 'some' | 'all';
+  selectedCount: number;
+  avatar(personId: string): { name: string; avatarUrl: string | null; dormant: boolean };
+  onPress(): void;
+}) {
+  const faces = group.memberPersonIds.slice(0, 2);
+  const people = peopleCount(group.memberPersonIds.length);
+  return (
+    <Pressable
+      testID={TestIds.groups.pickerGroup(group.id)}
+      onPress={onPress}
+      role="checkbox"
+      accessibilityState={{ checked: check === 'all' ? true : check === 'some' ? 'mixed' : false }}
+      accessibilityLabel={fmt(GS.picker.rowLabel, {
+        name: group.name,
+        people,
+        n: selectedCount,
+      })}
+      className="min-h-14 flex-row items-center gap-3 px-4 py-2 active:bg-accent"
+    >
+      <View className="size-10 flex-row items-center">
+        {faces.length === 0 ? (
+          <View className="size-10 items-center justify-center rounded-full bg-primary-tint">
+            <Icon as={UsersRound} size={20} className="text-primary" />
+          </View>
+        ) : (
+          faces.map((id, i) => {
+            const info = avatar(id);
+            return (
+              <View
+                key={id}
+                className={cn('rounded-full border-2 border-background', i > 0 && '-ml-5')}
+              >
+                <PersonAvatar
+                  name={info.name}
+                  uri={info.avatarUrl}
+                  dormant={info.dormant}
+                  size="sm"
+                />
+              </View>
+            );
+          })
+        )}
+      </View>
+      <View className="flex-1 gap-0.5">
+        <Text>{group.name}</Text>
+        <Text variant="muted">{people}</Text>
+      </View>
+      <View
+        className={cn(
+          'size-6 items-center justify-center rounded-full border-2',
+          check === 'none' ? 'border-input' : 'border-primary bg-primary',
+        )}
+      >
+        {check === 'all' ? (
+          <Icon as={Check} size={14} className="text-primary-foreground" />
+        ) : check === 'some' ? (
+          <Icon as={Minus} size={14} className="text-primary-foreground" />
+        ) : null}
       </View>
     </Pressable>
   );

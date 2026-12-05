@@ -39,11 +39,18 @@ export function existingRelation<R extends Pick<RelationDoc, 'id'>>(
   return relations.find((r) => r.id === id) ?? null;
 }
 
-export type RelationGroupKey = UserRelationType;
-const GROUP_ORDER: readonly RelationGroupKey[] = ['blocked_by', 'blocks', 'relates_to'];
+/** M3: "Clones" (on the copy) and "Cloned by" (on the original) follow "Relates to" (12A.8). */
+export type RelationGroupKey = UserRelationType | 'clones' | 'cloned_by';
+const GROUP_ORDER: readonly RelationGroupKey[] = [
+  'blocked_by',
+  'blocks',
+  'relates_to',
+  'clones',
+  'cloned_by',
+];
 
 /**
- * Live relations in the three T3 groups (empty groups omitted). Done tasks sort last; other order
+ * Live relations in the T3 groups (empty groups omitted). Done tasks sort last; other order
  * is the creation order. `isDone(relation)` tells whether the other task is done (unknown = false).
  */
 export function relationGroups<R extends Pick<RelationDoc, 'type' | 'deletedAt'>>(

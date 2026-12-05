@@ -50,7 +50,36 @@ jest.mock('@/features/members/hooks/use-person-directory', () => ({
   },
 }));
 jest.mock('@/features/contacts/hooks/use-people', () => ({ usePeopleRows: () => [] }));
+// M3 board parts (mobile-m3-board) have their own tests (features/board).
+jest.mock('@/features/board/linked/task-m3', () => ({
+  useTaskM3: () => ({
+    options: [],
+    onSelect: () => false,
+    banner: null,
+    moving: false,
+    footer: null,
+    deleteNote: null,
+    elements: null,
+  }),
+}));
+jest.mock('@/features/board/linked/linked-task-detail', () => ({ LinkedTaskDetail: () => null }));
+jest.mock('@/features/board/linked/moved-task', () => ({
+  isMovedTombstone: (t: { movedTo?: unknown } | null) => !!t?.movedTo,
+  MovedTask: () => null,
+}));
 // M2b attachments: Storage and pickers are native; the grid is tested on its own.
+// M3 (mobile-m3-task): presence (RTDB) and time entries are native; their parts are tested alone.
+jest.mock('@/features/notifications/data/prefs', () => ({
+  usePrefs: () => ({ prefs: { seen: {} }, loading: false }),
+}));
+jest.mock('@/data/presence', () => ({ usePresence: jest.fn(() => []) }));
+jest.mock('@/data/time-logs', () => ({
+  useTimeLogs: jest.fn(() => ({ data: [], loading: false, error: null })),
+  logTime: jest.fn(() => 'log1'),
+  editTimeLogEntry: jest.fn(),
+  deleteTimeLogEntry: jest.fn(),
+  timeLogIdOfLabel: (label: string) => (label.startsWith('Log time:') ? label.slice(9) : null),
+}));
 jest.mock('@/data/attachments', () => ({
   useAttachments: jest.fn(() => ({ data: [], loading: false, error: null })),
   addAttachment: jest.fn(() => 'a1'),
@@ -557,5 +586,55 @@ describe('TaskDetailScreen M2a (12.4)', () => {
     m.useProjectAccess.mockReturnValue({ project: makeProject(), role: null, loading: false });
     await render(<Screen />);
     expect(screen.getByText("This task isn't available")).toBeOnTheScreen();
+  });
+});
+
+describe('TaskDetailScreen M3 (mobile-m3-task)', () => {
+  const rec = {
+    freq: 'weekly' as const,
+    interval: 1,
+    byWeekday: ['fri' as const],
+    monthMode: 'day' as const,
+    ends: { type: 'never' as const, on: null, count: null },
+    basis: 'due' as const,
+    tz: 'Asia/Kolkata',
+    anchor: { day: 4, month: 12, week: 1, weekday: 'fri' as const, time: null },
+    seriesId: 't1',
+    index: 0,
+    nextTaskId: null,
+    lastOne: false,
+    previousTaskId: null,
+    previousShortId: null,
+  };
+
+  it('shows Time spent once logged and the repeat line under the due date', async () => {
+    setup({
+      timeLoggedMinutes: 90,
+      recurrence: rec,
+      dueAt: ts(Date.UTC(2026, 11, 4, 12)),
+      dueDate: '2026-12-04',
+    });
+    await render(<Screen />);
+    expect(screen.getByTestId(TestIds.timeSpent.row)).toHaveTextContent(/1h 30m/);
+    expect(screen.getByLabelText('Time spent: 1 hour 30 minutes')).toBeOnTheScreen();
+    expect(screen.getByTestId(TestIds.repeat.taskLine)).toHaveTextContent(
+      'Repeats every week on Friday',
+    );
+  });
+
+  it('offers Time spent and Repeat in Add details', async () => {
+    setup({});
+    await render(<Screen />);
+    await fireEvent.press(screen.getByTestId(TestIds.task.addDetails));
+    expect(screen.getByTestId(TestIds.timeSpent.addDetails)).toBeOnTheScreen();
+    expect(screen.getByTestId(TestIds.repeat.addDetails)).toBeOnTheScreen();
+  });
+
+  it('lets an assigned Viewer log time but not set a repeat', async () => {
+    setup({ assigneeIds: ['me'] }, { role: 'viewer' });
+    await render(<Screen />);
+    await fireEvent.press(screen.getByTestId(TestIds.task.addDetails));
+    expect(screen.getByTestId(TestIds.timeSpent.addDetails)).toBeOnTheScreen();
+    expect(screen.queryByTestId(TestIds.repeat.addDetails)).toBeNull();
   });
 });

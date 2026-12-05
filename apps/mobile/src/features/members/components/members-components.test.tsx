@@ -16,6 +16,10 @@ jest.mock('@shopify/flash-list', () =>
   require('@/features/tasks/__fixtures__/stubs').flashListStub(),
 );
 jest.mock('@/lib/firebase/callables', () => ({ ensureDormantPerson: jest.fn() }));
+// M3 groups (T10 "Groups" section): none here; the group logic is tested in picker-groups.test.ts.
+jest.mock('@/data/groups', () => ({
+  useGroups: () => ({ data: [], loading: false, error: null }),
+}));
 jest.mock('@/data/members', () => ({
   useMembers: () => ({
     data: [

@@ -124,6 +124,7 @@ export const BS = {
       priority: 'Priority',
       createdAt: 'Created',
       updatedAt: 'Last updated',
+      title: 'Title',
     },
     ascending: 'Ascending',
     descending: 'Descending',

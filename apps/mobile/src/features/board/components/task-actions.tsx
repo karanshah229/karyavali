@@ -4,8 +4,11 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUp,
+  CalendarClock,
   CircleCheck,
   ExternalLink,
+  Layers,
+  ListX,
   Pin,
   PinOff,
   RotateCcw,
@@ -22,6 +25,10 @@ import { TestIds } from '@/constants/test-ids';
 import {
   archiveTask,
   moveTask,
+  orderAtEnd,
+  placeLinkedTask,
+  removeLinkedTask,
+  setLinkedArchived,
   orderAtIndex,
   pinTask,
   setStatus,
@@ -37,6 +44,8 @@ import type { BlockerInfo } from '@/features/tasks/domain/collab-text';
 import { fmt } from '@/i18n';
 
 import { canWorkOn, menuNote } from '../domain/card';
+import { allowedColumnIds, canSeeOriginalByMembership, typeName } from '../domain/linked';
+import { LS } from '../m3-strings';
 import { taskHref } from '../navigation';
 import { BS } from '../strings';
 import { STATUS_ICON } from './meta-icons';
@@ -58,6 +67,10 @@ type Options = {
   /** M2: completing paths ask first when blocked / Everyone completes (T13). */
   completion?: ReturnType<typeof useTaskCompletion>;
   resolveBlocker?: (taskId: string) => BlockerInfo | null;
+  /** M3: projects I am a member of ("Open original" on Linked tasks). */
+  myProjectIds?: ReadonlySet<string>;
+  /** M3 J15: adds "Change due date…" to the menu of ordinary tasks (editors). */
+  onChangeDue?: (task: TaskDoc) => void;
 };
 
 /**
@@ -77,12 +90,18 @@ export function useTaskActions({
   viewerId,
   completion,
   resolveBlocker,
+  myProjectIds,
+  onChangeDue,
 }: Options) {
   const canWork = (t: TaskDoc) => canWorkOn(t, project, canEdit, viewerId ?? null);
   const router = useRouter();
   const [menuTask, setMenuTask] = React.useState<TaskDoc | null>(null);
   const [moveTaskState, setMoveTask] = React.useState<TaskDoc | null>(null);
   const [deleteTask, setDeleteTask] = React.useState<TaskDoc | null>(null);
+  const [removeLinked, setRemoveLinked] = React.useState<TaskDoc | null>(null);
+  const isLinked = (t: TaskDoc) => t.kind === 'mirror';
+  const canSeeOriginal = (t: TaskDoc) =>
+    isLinked(t) && canSeeOriginalByMembership(t, myProjectIds ?? new Set());
 
   const inColumn = React.useCallback(
     (columnId: string, exceptId?: string) =>
@@ -114,6 +133,19 @@ export function useTaskActions({
         break;
       case 'move': {
         if (!canWork(task)) break;
+        if (isLinked(task)) {
+          // Linked task: placement only, in statuses the original's type allows (12A.6).
+          const allowed = allowedColumnIds(project.columns, task) ?? [];
+          if (!allowed.includes(action.columnId) || action.columnId === task.columnId) break;
+          placeLinkedTask(
+            project,
+            task,
+            action.columnId,
+            orderAtEnd(inColumn(action.columnId, task.id)),
+          );
+          announceMove(action.columnId);
+          break;
+        }
         const write = () => {
           setStatus(project, task, action.columnId, inColumn(action.columnId, task.id), !canEdit);
           announceMove(action.columnId);
@@ -124,7 +156,7 @@ export function useTaskActions({
         break;
       }
       case 'complete': {
-        if (!canWork(task)) break;
+        if (!canWork(task) || isLinked(task)) break;
         const target =
           task.statusCategory === 'done'
             ? project.columns.find((c) => c.category === 'open')
@@ -140,6 +172,9 @@ export function useTaskActions({
         if (target) announceMove(target.id);
         break;
       }
+      case 'original':
+        if (task.source) router.push(taskHref(task.source.projectId, task.source.taskId));
+        break;
       case 'up':
         shift(task, -1);
         break;
@@ -153,7 +188,59 @@ export function useTaskActions({
     tasks.filter((t) => t.ancestorIds?.includes(taskId) || t.parentId === taskId).length;
 
   const menuActions: SheetAction[] = [];
-  if (menuTask && project) {
+  if (menuTask && project && isLinked(menuTask)) {
+    // 12A.6 context menu: Open, Move to…, Open original, Pin, Archive, Remove from {project}.
+    const t = menuTask;
+    const isPinned = pinned.has(`${t.projectId}/${t.id}`);
+    menuActions.push({
+      key: 'open',
+      label: BS.card.open,
+      icon: ExternalLink,
+      testID: TestIds.taskMenu.open,
+      onPress: () => handle(t, { kind: 'open' }),
+    });
+    if (canEdit)
+      menuActions.push({
+        key: 'move',
+        label: BS.card.moveTo,
+        icon: ArrowRight,
+        testID: TestIds.taskMenu.moveTo,
+        onPress: () => setMoveTask(t),
+      });
+    if (canSeeOriginal(t))
+      menuActions.push({
+        key: 'original',
+        label: LS.linked.openOriginal,
+        icon: Layers,
+        testID: TestIds.linked.cardMenuOpenOriginal,
+        onPress: () => handle(t, { kind: 'original' }),
+      });
+    menuActions.push({
+      key: 'pin',
+      label: isPinned ? BS.card.unpin : BS.card.pin,
+      icon: isPinned ? PinOff : Pin,
+      testID: TestIds.taskMenu.pin,
+      onPress: () => (isPinned ? unpinTask(t.projectId, t.id) : pinTask(t.projectId, t.id, pins)),
+    });
+    if (canEdit)
+      menuActions.push(
+        {
+          key: 'archive',
+          label: BS.card.archive,
+          icon: Archive,
+          testID: TestIds.taskMenu.archive,
+          onPress: () => setLinkedArchived(t.projectId, t.id, true),
+        },
+        {
+          key: 'remove',
+          label: fmt(LS.linked.removeFrom, { project: project.name }),
+          icon: ListX,
+          destructive: true,
+          testID: TestIds.linked.cardMenuRemove,
+          onPress: () => setRemoveLinked(t),
+        },
+      );
+  } else if (menuTask && project) {
     const t = menuTask;
     const isPinned = pinned.has(`${t.projectId}/${t.id}`);
     const col = visible.get(t.columnId) ?? [];
@@ -201,6 +288,14 @@ export function useTaskActions({
           onPress: () => handle(t, { kind: 'down' }),
         });
     }
+    if (onChangeDue && canEdit)
+      menuActions.push({
+        key: 'change-due',
+        label: LS.calendar.changeDue,
+        icon: CalendarClock,
+        testID: TestIds.calendar.changeDue,
+        onPress: () => onChangeDue(t),
+      });
     menuActions.push({
       key: 'pin',
       label: isPinned ? BS.card.unpin : BS.card.pin,
@@ -229,22 +324,47 @@ export function useTaskActions({
     }
   }
 
+  const linkedAllowed =
+    moveTaskState && project && isLinked(moveTaskState)
+      ? new Set(allowedColumnIds(project.columns, moveTaskState) ?? [])
+      : null;
   const moveSections =
-    moveTaskState && project
-      ? STATUS_CATEGORIES.map((category) => ({
-          title: BS.status[category],
-          actions: project.columns
-            .filter((c) => c.category === category)
-            .map<SheetAction>((c) => ({
-              key: c.id,
-              label: c.name,
-              icon: STATUS_ICON[c.category],
-              checked: c.id === moveTaskState.columnId,
-              testID: TestIds.taskMenu.status(c.id),
-              onPress: () => handle(moveTaskState, { kind: 'move', columnId: c.id }),
-            })),
-        })).filter((s) => s.actions.length > 0)
-      : [];
+    moveTaskState && project && linkedAllowed
+      ? [
+          {
+            title:
+              moveTaskState.linkState === 'frozen'
+                ? undefined
+                : fmt(LS.linked.followsType, {
+                    type: typeName(moveTaskState.snapshot?.statusCategory ?? 'open'),
+                  }),
+            actions: project.columns
+              .filter((c) => linkedAllowed.has(c.id))
+              .map<SheetAction>((c) => ({
+                key: c.id,
+                label: c.name,
+                icon: STATUS_ICON[c.category],
+                checked: c.id === moveTaskState.columnId,
+                testID: TestIds.taskMenu.status(c.id),
+                onPress: () => handle(moveTaskState, { kind: 'move', columnId: c.id }),
+              })),
+          },
+        ]
+      : moveTaskState && project
+        ? STATUS_CATEGORIES.map((category) => ({
+            title: BS.status[category],
+            actions: project.columns
+              .filter((c) => c.category === category)
+              .map<SheetAction>((c) => ({
+                key: c.id,
+                label: c.name,
+                icon: STATUS_ICON[c.category],
+                checked: c.id === moveTaskState.columnId,
+                testID: TestIds.taskMenu.status(c.id),
+                onPress: () => handle(moveTaskState, { kind: 'move', columnId: c.id }),
+              })),
+          })).filter((s) => s.actions.length > 0)
+        : [];
 
   const subCount = deleteTask ? descendants(deleteTask.id) : 0;
 
@@ -278,6 +398,19 @@ export function useTaskActions({
         confirmTestID={TestIds.taskMenu.deleteConfirm}
         cancelTestID={TestIds.taskMenu.deleteCancel}
         onConfirm={() => deleteTask && softDeleteTask(deleteTask.projectId, deleteTask.id)}
+      />
+      <ConfirmDialog
+        open={removeLinked !== null}
+        onClose={() => setRemoveLinked(null)}
+        title={fmt(LS.linked.removeTitle, { project: project?.name ?? '' })}
+        description={fmt(LS.linked.removeBody, {
+          original: removeLinked?.snapshot?.projectName ?? '',
+        })}
+        confirmLabel={LS.linked.remove}
+        destructive
+        confirmTestID={TestIds.linked.removeConfirm}
+        cancelTestID={TestIds.linked.removeCancel}
+        onConfirm={() => removeLinked && removeLinkedTask(removeLinked.projectId, removeLinked.id)}
       />
     </>
   );

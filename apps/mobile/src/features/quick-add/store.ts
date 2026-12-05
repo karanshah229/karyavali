@@ -3,7 +3,12 @@ import { create } from 'zustand';
 import type { Priority } from '@karyavali/shared';
 
 /** Where quick add was opened from (ux-spec T2): a project (and status), or anywhere. */
-export type QuickAddContext = { projectId?: string; columnId?: string };
+export type QuickAddContext = {
+  projectId?: string;
+  columnId?: string;
+  /** M3 Calendar (12A.9): the floating "+" prefills the selected day as the due date. */
+  dueMs?: number;
+};
 
 export type QuickAddDraft = {
   title: string;
@@ -31,7 +36,9 @@ type QuickAddState = {
 };
 
 export function contextKey(context: QuickAddContext): string {
-  return context.projectId ? `${context.projectId}/${context.columnId ?? ''}` : 'anywhere';
+  if (!context.projectId) return 'anywhere';
+  const due = context.dueMs != null ? `@${context.dueMs}` : '';
+  return `${context.projectId}/${context.columnId ?? ''}${due}`;
 }
 
 export const useQuickAdd = create<QuickAddState>()((set) => ({

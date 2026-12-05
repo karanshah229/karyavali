@@ -347,6 +347,15 @@ export function InboxScreen() {
                 label: menuUnread ? IS.menu.markRead : IS.menu.markUnread,
                 testID: TestIds.inbox.menuRead,
               },
+              ...(menuItem?.type === 'daily_summary'
+                ? [
+                    {
+                      key: 'settings',
+                      label: IS.menu.notificationSettings,
+                      testID: TestIds.digest.inboxMenuSettings,
+                    },
+                  ]
+                : []),
               ...(menuItem && canOpenProject(menuItem)
                 ? [
                     {
@@ -363,6 +372,7 @@ export function InboxScreen() {
           if (!menuItem) return;
           if (key === 'read') onToggleRead(menuItem);
           else if (key === 'project') onOpenProject(menuItem);
+          else if (key === 'settings') router.push('/profile/notifications' as never);
         }}
       />
     </View>

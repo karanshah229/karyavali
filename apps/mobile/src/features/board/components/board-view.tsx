@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { Ellipsis, Plus } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, Ellipsis, Plus } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, useWindowDimensions, View, type AccessibilityActionEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -16,6 +16,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import type { Column } from '@karyavali/shared';
 
+import { PersonAvatar } from '@/components/person-avatar';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -26,12 +27,27 @@ import { useReduceMotion } from '@/hooks/use-reduce-motion';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 
+import { LS } from '../m3-strings';
 import { BS } from '../strings';
-import { StatusIcon } from './meta-icons';
+import { PriorityIcon, StatusIcon } from './meta-icons';
 import { StatusStrip } from './status-strip';
 import { TaskCardBody } from './task-card';
 
 import type { CardInfo } from '../domain/card';
+import type { Lane } from '../domain/swimlanes';
+
+/** M3 J16: lanes inside each column (ux-spec 12A.12). */
+export type SwimlaneProps = {
+  lanes: readonly Lane[];
+  /** columnId → laneKey → tasks. */
+  cells: ReadonlyMap<string, ReadonlyMap<string, readonly TaskDoc[]>>;
+  collapsed: ReadonlySet<string>;
+  onToggle(laneKey: string): void;
+  onCollapseAll(): void;
+  onExpandAll(): void;
+  /** Long-press on a lane header: "Collapse all lanes" / "Expand all lanes" menu. */
+  onLaneMenu(): void;
+};
 
 /** Card actions available from the card itself (menu, screen-reader custom actions). */
 export type CardAction =
@@ -40,7 +56,9 @@ export type CardAction =
   | { kind: 'move'; columnId: string }
   | { kind: 'complete' }
   | { kind: 'up' }
-  | { kind: 'down' };
+  | { kind: 'down' }
+  /** M3 Linked task: open the original's T3. */
+  | { kind: 'original' };
 
 type BoardViewProps = {
   groups: readonly BoardColumn[];
@@ -63,6 +81,8 @@ type BoardViewProps = {
    * shared projects (ux-spec 12.15); defaults to canEdit.
    */
   canEditStatuses?: boolean;
+  /** M3 Swimlanes view: lanes inside each column; drag changes the status only. */
+  swimlanes?: SwimlaneProps;
 };
 
 const GUTTER = 16;
@@ -104,6 +124,7 @@ export function BoardView({
   onAddStatus,
   onColumnMenu,
   canEditStatuses: canEditStatusesProp,
+  swimlanes,
 }: BoardViewProps) {
   const canEditStatuses = canEdit && (canEditStatusesProp ?? true);
   const { width, fontScale } = useWindowDimensions();
@@ -116,7 +137,18 @@ export function BoardView({
   const pages = groups.length + (canEditStatuses ? 1 : 0);
 
   const [page, setPage] = React.useState(Math.min(initialPage, Math.max(0, pages - 1)));
-  const [drag, setDrag] = React.useState<{ id: string; w: number } | null>(null);
+  const [drag, setDrag] = React.useState<{
+    id: string;
+    w: number;
+    /** Swimlanes: the lane the card was lifted from (other lanes dim). */
+    lane: string;
+    /** M3 Linked task: statuses it may be dropped in (others dim, "Follows its original"). */
+    allowed: ReadonlySet<string> | null;
+  } | null>(null);
+  const infosRef = React.useRef(infos);
+  React.useEffect(() => {
+    infosRef.current = infos;
+  }, [infos]);
   const [dragCol, setDragCol] = React.useState(-1);
   const [boardH, setBoardH] = React.useState(0);
 
@@ -192,12 +224,17 @@ export function BoardView({
 
   // Floating copy width = card width (column minus its 8 pt inner padding on each side).
   const lift = React.useCallback(
-    (id: string) => {
-      setDrag({ id, w: colW - 16 });
+    (id: string, lane: string) => {
+      const allowed = infosRef.current.get(id)?.allowedColumnIds;
+      setDrag({ id, w: colW - 16, lane, allowed: allowed ? new Set(allowed) : null });
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     },
     [colW],
   );
+  const dragRef = React.useRef(drag);
+  React.useEffect(() => {
+    dragRef.current = drag;
+  }, [drag]);
 
   const targetChanged = React.useCallback((col: number, prev: number) => {
     setDragCol(col);
@@ -227,8 +264,14 @@ export function BoardView({
     (id: string, col: number, index: number) => {
       const task = findTask(id);
       const group = groupsRef.current[col];
+      const allowed = dragRef.current?.allowed ?? null;
       endDrag();
       if (!task || !group) return;
+      // A Linked task follows its original: other statuses spring it back (12A.6).
+      if (allowed && !allowed.has(group.column.id)) {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        return;
+      }
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       callbacks.current.onDrop(task, group.column.id, index);
     },
@@ -429,6 +472,7 @@ export function BoardView({
         current={shownPage}
         onSelect={scrollToPage}
         dragTarget={dragCol}
+        dimmedIds={drag?.allowed ?? null}
       />
       <View className="flex-1" onLayout={(e) => setBoardH(e.nativeEvent.layout.height)}>
         <Animated.ScrollView
@@ -467,6 +511,9 @@ export function BoardView({
               showAddFirst={emptyProject && i === 0}
               highlighted={dragCol === i}
               draggingId={drag?.id ?? null}
+              followsOriginal={!!drag?.allowed && !drag.allowed.has(g.column.id)}
+              dragLane={drag?.lane || null}
+              swimlanes={swimlanes}
               columnRefs={columnRefs}
               vScroll={vScroll}
               columnLayouts={columnLayouts}
@@ -548,7 +595,7 @@ type DragShared = {
   vEdge: SharedValue<{ col: number; dir: number }>;
   cardLayouts: SharedValue<Record<string, CardLayout>>;
   computeTarget(): void;
-  lift(id: string): void;
+  lift(id: string, lane: string): void;
   drop(id: string, col: number, index: number): void;
   openMenu(id: string): void;
   openTask(id: string): void;
@@ -577,6 +624,10 @@ type BoardColumnViewProps = {
   onAddTask(columnId: string): void;
   onColumnMenu(column: Column): void;
   canEditStatuses: boolean;
+  /** A lifted Linked task can't go here: dim to 40% and say "Follows its original". */
+  followsOriginal: boolean;
+  dragLane: string | null;
+  swimlanes?: SwimlaneProps;
 };
 
 const BoardColumnView = React.memo(function BoardColumnView({
@@ -599,6 +650,9 @@ const BoardColumnView = React.memo(function BoardColumnView({
   onAddTask,
   onColumnMenu,
   canEditStatuses,
+  followsOriginal,
+  dragLane,
+  swimlanes,
 }: BoardColumnViewProps) {
   const { column, tasks } = group;
   const columnId = column.id;
@@ -614,9 +668,25 @@ const BoardColumnView = React.memo(function BoardColumnView({
       testID={TestIds.board.column(columnId)}
       // Keep the column in the native tree so tests and a11y tools can find it.
       collapsable={false}
-      style={{ width, height: height > 0 ? height - 8 : undefined }}
-      className={cn('mt-2 rounded-xl bg-muted pt-1', highlighted && 'bg-primary-tint')}
+      style={{
+        width,
+        height: height > 0 ? height - 8 : undefined,
+        opacity: followsOriginal ? 0.4 : 1,
+      }}
+      className={cn(
+        'mt-2 rounded-xl bg-muted pt-1',
+        highlighted && !followsOriginal && 'bg-primary-tint',
+      )}
     >
+      {followsOriginal ? (
+        <Text
+          testID={TestIds.linked.followsOriginal(columnId)}
+          variant="footnote"
+          className="px-3 pt-1 text-muted-foreground"
+        >
+          {LS.linked.followsOriginal}
+        </Text>
+      ) : null}
       <View className="min-h-12 flex-row items-center gap-2 pl-3 pr-1">
         <StatusIcon category={column.category} size={18} />
         <Text variant="headline" role="heading" className="flex-1" numberOfLines={2}>
@@ -658,7 +728,51 @@ const BoardColumnView = React.memo(function BoardColumnView({
           scrollEventThrottle={16}
           contentContainerStyle={COLUMN_CONTENT}
         >
-          {tasks.length === 0 ? (
+          {swimlanes && tasks.length > 0 ? (
+            swimlanes.lanes.map((lane) => {
+              const list = swimlanes.cells.get(columnId)?.get(lane.key) ?? [];
+              const collapsed = swimlanes.collapsed.has(lane.key);
+              return (
+                <View
+                  key={lane.key}
+                  testID={TestIds.swimlanes.lane(columnId, lane.key)}
+                  style={{ opacity: dragLane && dragLane !== lane.key ? 0.4 : 1 }}
+                  className="gap-2"
+                >
+                  <LaneHeader
+                    lane={lane}
+                    count={list.length}
+                    collapsed={collapsed}
+                    swimlanes={swimlanes}
+                  />
+                  {collapsed
+                    ? null
+                    : list.map((task, i) => {
+                        const info = infos.get(task.id);
+                        if (!info) return null;
+                        return (
+                          <DraggableCard
+                            key={`${lane.key}:${task.id}`}
+                            task={task}
+                            info={info}
+                            first={i === 0}
+                            last={i === list.length - 1}
+                            canEdit={canEdit}
+                            manual={false}
+                            largeText={largeText}
+                            dimmed={draggingId === task.id}
+                            groups={groups}
+                            shared={shared}
+                            onAction={onAction}
+                            lane={lane.key}
+                            lanePrefix={fmt(LS.lanes.cardPrefix, { name: lane.title })}
+                          />
+                        );
+                      })}
+                </View>
+              );
+            })
+          ) : tasks.length === 0 ? (
             <View
               className="items-center gap-3 px-2 py-6"
               testID={TestIds.board.columnEmpty(columnId)}
@@ -726,6 +840,9 @@ type DraggableCardProps = {
   groups: readonly BoardColumn[];
   shared: DragShared;
   onAction(task: TaskDoc, action: CardAction): void;
+  /** Swimlanes: the lane this copy of the card sits in, and its label prefix ("Lane Amit. "). */
+  lane?: string;
+  lanePrefix?: string;
 };
 
 const DraggableCard = React.memo(function DraggableCard({
@@ -740,6 +857,8 @@ const DraggableCard = React.memo(function DraggableCard({
   groups,
   shared,
   onAction,
+  lane,
+  lanePrefix,
 }: DraggableCardProps) {
   const { hRef, dragId, origin, finger, target, hEdge, vEdge, cardLayouts } = shared;
   const id = task.id;
@@ -772,7 +891,7 @@ const DraggableCard = React.memo(function DraggableCard({
         shared.computeTarget();
         startCol.set(target.get().col);
         scheduleOnRN(logDrag, `start x=${Math.round(e.absoluteX)} col=${target.get().col}`);
-        scheduleOnRN(shared.lift, id);
+        scheduleOnRN(shared.lift, id, lane ?? '');
       })
       .onUpdate((e) => {
         finger.set({ x: e.absoluteX, y: e.absoluteY, tx: e.translationX, ty: e.translationY });
@@ -825,7 +944,7 @@ const DraggableCard = React.memo(function DraggableCard({
     return Gesture.Race(pan, viewerPress, tap);
     // Shared values from shared are stable; setPressed is a state setter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canEdit, id, shared, startCol]);
+  }, [canEdit, id, shared, startCol, lane]);
 
   // Screen-reader custom actions (§17): Open, Move to {status}, Complete, Move up / down.
   const actions = React.useMemo(() => {
@@ -833,23 +952,36 @@ const DraggableCard = React.memo(function DraggableCard({
       { name: 'activate', label: BS.card.open },
       { name: 'menu', label: BS.card.moveTo },
     ];
+    const allowed = info.allowedColumnIds ? new Set(info.allowedColumnIds) : null;
     if (canEdit) {
       for (const g of groups) {
-        if (g.column.id !== task.columnId)
+        if (g.column.id !== task.columnId && (!allowed || allowed.has(g.column.id)))
           list.push({
             name: `move:${g.column.id}`,
             label: fmt(BS.card.moveToStatus, { status: g.column.name }),
           });
       }
-      list.push({
-        name: 'complete',
-        label: task.statusCategory === 'done' ? BS.card.reopen : BS.card.complete,
-      });
+      // Linked tasks: no Complete (12A.6).
+      if (!info.linked)
+        list.push({
+          name: 'complete',
+          label: task.statusCategory === 'done' ? BS.card.reopen : BS.card.complete,
+        });
       if (manual && !first) list.push({ name: 'up', label: BS.card.moveUp });
       if (manual && !last) list.push({ name: 'down', label: BS.card.moveDown });
     }
     return list;
-  }, [canEdit, groups, task.columnId, task.statusCategory, manual, first, last]);
+  }, [
+    canEdit,
+    groups,
+    task.columnId,
+    task.statusCategory,
+    manual,
+    first,
+    last,
+    info.allowedColumnIds,
+    info.linked,
+  ]);
 
   const onA11yAction = (e: AccessibilityActionEvent) => {
     const name = e.nativeEvent.actionName;
@@ -867,7 +999,7 @@ const DraggableCard = React.memo(function DraggableCard({
         testID={TestIds.board.card(id)}
         accessible
         role="button"
-        accessibilityLabel={info.label}
+        accessibilityLabel={`${lanePrefix ?? ''}${info.label}`}
         accessibilityHint={BS.card.hint}
         accessibilityActions={actions}
         onAccessibilityAction={onA11yAction}
@@ -890,3 +1022,73 @@ const DraggableCard = React.memo(function DraggableCard({
     </GestureDetector>
   );
 });
+
+/**
+ * Lane header inside a column (12A.12): avatar, priority icon or tag dot · name · count ·
+ * chevron. Tap toggles; long-press and the screen-reader actions collapse / expand all lanes.
+ */
+function LaneHeader({
+  lane,
+  count,
+  collapsed,
+  swimlanes,
+}: {
+  lane: Lane;
+  count: number;
+  collapsed: boolean;
+  swimlanes: SwimlaneProps;
+}) {
+  const countText = fmt(count === 1 ? LS.table.countOne : LS.table.count, { n: count });
+  return (
+    <Pressable
+      testID={TestIds.swimlanes.laneToggle(lane.key)}
+      onPress={() => swimlanes.onToggle(lane.key)}
+      onLongPress={swimlanes.onLaneMenu}
+      delayLongPress={300}
+      accessibilityRole="header"
+      accessibilityLabel={fmt(LS.lanes.headerLabel, {
+        name: lane.title,
+        count: countText,
+        state: collapsed ? LS.lanes.collapsed : LS.lanes.expanded,
+      })}
+      accessibilityHint={collapsed ? LS.lanes.hintExpand : LS.lanes.hintCollapse}
+      accessibilityState={{ expanded: !collapsed }}
+      accessibilityActions={[
+        { name: 'activate' },
+        { name: 'collapseAll', label: LS.lanes.collapseAll },
+        { name: 'expandAll', label: LS.lanes.expandAll },
+      ]}
+      onAccessibilityAction={(e) => {
+        const name = e.nativeEvent.actionName;
+        if (name === 'collapseAll') swimlanes.onCollapseAll();
+        else if (name === 'expandAll') swimlanes.onExpandAll();
+        else swimlanes.onToggle(lane.key);
+      }}
+      className="min-h-11 flex-row items-center gap-2 rounded-md px-1 active:bg-accent"
+    >
+      {lane.kind === 'person' ? (
+        <PersonAvatar name={lane.title} size="sm" />
+      ) : lane.kind === 'priority' && lane.priority ? (
+        <PriorityIcon priority={lane.priority} size={16} />
+      ) : lane.kind === 'tag' ? (
+        <View className="size-2.5 rounded-full bg-primary" />
+      ) : null}
+      <Text
+        variant="subhead"
+        className={cn('flex-1 font-semibold', count === 0 && 'text-muted-foreground')}
+        numberOfLines={2}
+      >
+        {lane.title}
+        <Text variant="footnote" className="text-muted-foreground">
+          {'  '}
+          {count}
+        </Text>
+      </Text>
+      <Icon
+        as={collapsed ? ChevronRight : ChevronDown}
+        size={18}
+        className="text-muted-foreground"
+      />
+    </Pressable>
+  );
+}

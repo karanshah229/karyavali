@@ -15,7 +15,8 @@ import { OptionMenu, type MenuHandle } from '@/features/tasks/components/option-
 import { fmt } from '@/i18n';
 import { openNotificationSettings } from '@/lib/notify-native';
 
-import { deviceClock, savePushPref, saveReminderLead, usePrefs } from '../data/prefs';
+import { DigestSection } from '../components/digest-section';
+import { deviceClock, saveDigest, savePushPref, saveReminderLead, usePrefs } from '../data/prefs';
 import { readPermission } from '../data/push';
 import { reminderHourLabel } from '../domain/push-logic';
 import { openPriming } from '../priming';
@@ -140,6 +141,12 @@ export function NotificationsScreen() {
             />
           </ListSection>
         ) : null}
+
+        <DigestSection
+          digest={prefs.digest ?? { enabled: false, time: '08:00' }}
+          uses24h={uses24h}
+          onChange={saveDigest}
+        />
 
         {Platform.OS === 'android' ? (
           <ListSection>
