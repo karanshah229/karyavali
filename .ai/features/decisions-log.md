@@ -79,3 +79,5 @@ Newest last. Format: `date · ID · decision · reason`.
 2026-12-05 · E40 · Members may create tags (narrow rules exception on the project's tags only); renaming/deleting tags stays Owner-only.
 2026-12-05 · C3 / moderation · Kept: no per-task mute (push collapse per task reduces noise), no owner deletion of others' comments in v1. Revisit if testers turn push off.
 2026-12-05 · P7 lead time · Kept: one global "Remind me" lead time is not I6 custom reminders.
+2026-12-05 · #7 mirrors (A49) · The person who added a Linked task receives the original's status changes; the original's people get nothing from the Linked task.
+2026-12-05 · E55 presence · Stricter than a signed-in read: a Function mirrors each task's access list into Realtime Database (taskAccess/{taskId}/{pid}), and presence rules require the reader to be on it.

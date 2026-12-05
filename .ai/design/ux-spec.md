@@ -1,6 +1,6 @@
-# Karyavali UX spec — validated IA, flows and M0/M1/M2 screens
+# Karyavali UX spec — validated IA, flows and M0/M1/M2/M3 screens
 
-Status: **v1.0, validated 2026-11-29** by the UX validator. **M2 screen specs (section 12) added 2026-12-05 and validated 2026-12-05** by an independent UX validator (fixes applied in place; challenges listed in the validation report, not applied). Replaces `design/ia-proposal.md` as the design source of truth. Visual tokens live in [design-tokens.md](design-tokens.md).
+Status: **v1.0, validated 2026-11-29** by the UX validator. **M2 screen specs (section 12) added 2026-12-05 and validated 2026-12-05** by an independent UX validator (fixes applied in place; challenges listed in the validation report, not applied). **M3 screen specs (section 12A) added 2026-12-05** (not yet validated). Replaces `design/ia-proposal.md` as the design source of truth. Visual tokens live in [design-tokens.md](design-tokens.md).
 
 Words in this file follow `product/glossary.md`. Where this spec conflicts with `features/decisions-log.md`, the decision log wins; my objections are listed in [Decisions I challenge](#20-decisions-i-challenge) and are not applied here unless stated.
 
@@ -20,6 +20,7 @@ Bar: an app Apple could ship as a default iPhone app (Reminders, Notes, Calendar
 10. M0 screen specs
 11. M1 screen specs
 12. M2 screen specs
+12A. M3 screen specs
 13. Where M2–M4 features will live
 14. Interaction details
 15. Platform differences (iOS and Android)
@@ -158,9 +159,21 @@ flowchart TD
   SHELL -. M2 contacts refresh .-> P8S
   QA -. M2 chip .-> PP
   IN -. M2 .-> PS
+  TD -. M3 sheet .-> PKR[Project picker: add or move]
+  PKR -. M3 alert .-> MV[Move confirmation]
+  PKR & TKP -. M3 alert, once .-> LW[Linked task warning]
+  TD -. M3 sheet .-> CPY[Make a copy]
+  PS -. M3 sheet .-> TKP[Task picker]
+  PS -. M3 More menu .-> VW[Table / Calendar / Swimlanes]
+  VW -. M3 sheet .-> COLS[Table columns]
+  TD -. M3 sheet .-> TS[Time spent]
+  DP -. M3 push in sheet .-> RP[Repeat] -.-> RPC[Custom repeat]
+  PPL -. M3 .-> GRS[Groups] -.-> GR[Group]
+  GRS & GR -. M3 sheet .-> PP
+  IN -. M3 daily summary .-> MT
 ```
 
-Solid lines are M0/M1. Dotted lines arrive in M2 or later.
+Solid lines are M0/M1. Dotted lines arrive in M2 or later (M3 lines are labelled M3).
 
 ### Tab bar by milestone
 
@@ -224,7 +237,22 @@ ID prefixes: O onboarding, S shell, P profile, T tasks, J projects, X search, I 
 | T14 | Attachment viewer | Full-screen photo viewer; files open in the system preview | Attachment tile; comment thumbnail; cover | Full-screen modal | M2 |
 | J13 | Member history | Membership events of one project | J12 "Show all" | Push | M2 |
 | — | Saved filters | Save and reuse filters | J4 "Save filter…"; My Tasks "Save current view…" | Chips in J3; items in the My Tasks menu; name dialog (12.14) | M2 |
-| — | M3/M4 screens | Linked task picker, Table, Calendar, Swimlanes, Time spent, Repeat, Groups, Fields, Rules, Import/Export, Templates | See section 13 | — | M3, M4 |
+| T15 | Project picker | Add the task to other projects as a Linked task, or pick where to move it | T3 ⋯ "Add to another project…", "Move to project…" | Sheet (medium, expands) | M3 |
+| T16 | Make a copy | Copy a task into this or another project (Clones relation) | T3 ⋯ "Make a copy…" | Sheet (medium) | M3 |
+| T17 | Task picker | Add tasks from other projects as Linked tasks | J3 ⋯ "Add a task from another project…" | Sheet (large, search) | M3 |
+| T18 | Linked task warning | One-time privacy warning | First Linked task into a shared project | Alert / dialog | M3 |
+| T19 | Move confirmation | Say what moving changes | T15 Move mode | Alert / dialog | M3 |
+| T20 | Time spent | Log, edit and read time entries | T3 "Add details" → "Time spent"; T3 "Time spent" row | Sheet (medium, expands) | M3 |
+| T21 | Repeat | Choose a repeat schedule | T5 "Repeat" row; T3 "Add details" → "Repeat" | Push inside the T5 sheet | M3 |
+| T22 | Custom repeat | Interval, weekdays, month mode, end | T21 "Custom…" | Push inside the T5 sheet | M3 |
+| J14 | Table view | Tasks as rows, fields as columns | J3 "More ▾" → "Table" | View inside J3 | M3 |
+| J15 | Calendar view | Tasks by due date; drag to reschedule | J3 "More ▾" → "Calendar" | View inside J3 | M3 |
+| J16 | Swimlanes view | Board split into lanes by assignee, priority or tag | J3 "More ▾" → "Swimlanes" | View inside J3 | M3 |
+| J17 | Table columns | Show, hide and order Table columns | J14 columns button | Sheet (medium) | M3 |
+| P9 | Groups | Your named sets of people | P3 "Groups" row | Push | M3 |
+| P10 | Group | Rename, add and remove people, delete | P9 row | Push | M3 |
+| — | Presence pill, Daily summary | Who has the task open; morning summary | T3 nav bar; P7 and Inbox | Component; Inbox row | M3 |
+| — | M4 screens | Fields, Rules, Import/Export, Templates | See section 13 | — | M4 |
 
 ---
 
@@ -445,7 +473,7 @@ States:
 | Due today | Due text "Today" in `--primary`. |
 | Blocked (M2) | Badge: octagon icon + "Blocked" in `--blocked` on `--blocked-bg`. |
 | In a Done status | Title in `--muted-foreground`, no strikethrough on the board (the column already says it). |
-| Linked task (M3) | Layers icon + source project name in the meta row; frozen = 60% opacity + "No longer updated". |
+| Linked task (M3) | Layers icon + "{project} · {original status}" in the meta row; no priority, tags, facepile or cover; stopped updating = 60% opacity + "No longer updated". Full spec in 12A.6. |
 | Viewer | Same visuals; no drag. |
 
 Screen reader label (one element, in this order): "{title}. {ID}. {status}. Due {date}, overdue. {priority} priority. Blocked. {n} of {m} subtasks done. Tags {list}. Assigned to {names}." Absent parts are skipped. Hint: "Double-tap to open. Actions available."
@@ -896,7 +924,7 @@ Push; tab bar hidden. Scrollable content, nav bar on top.
 | Description | Rich text | Placeholder "Add notes" | T9 |
 | Subtasks (if any) | Header "SUBTASKS · 1 of 3" + rows (circle, title, ID) + "Add subtask" row | — | Row → pushes that task. Add → inline field (Return adds next). Hidden at depth 3 with footnote "Subtasks can go 3 levels deep." |
 | Checklist (if any) | Header "CHECKLIST · 2 of 5" + rows (square checkbox, text) + "Add item" | — | Inline edit; drag to reorder; swipe trailing "Delete" |
-| Relations (M2, if any) | Header "RELATIONS" grouped: "Blocked by", "Blocks", "Relates to", "Cloned from" | Rows with status icon + title + ID | Row → push |
+| Relations (M2, if any) | Header "RELATIONS" grouped: "Blocked by", "Blocks", "Relates to"; (M3) "Clones", "Cloned by" (12A.8) | Rows with status icon + title + ID | Row → push |
 | Attachments (M2, if any) | Thumbnails grid | — | Tap → viewer |
 | Add details | Row with plus icon | "Add details" | Menu: "Subtask", "Checklist", "Start date"; (M2) "Relation", "Attachment"; (M3) "Time spent", "Repeat". Items already present are omitted |
 | Activity | M1: header "HISTORY". M2: segmented "Comments · History" | Entries | Latest 20, then "Show all history ({n})" → T8 |
@@ -914,7 +942,7 @@ History entry format: avatar 24 pt · "**You** changed **Priority** from Low to 
 | Archived | Banner row: "This task is archived." + "Unarchive". All fields read-only |
 | Deleted (opened from stale link) | Empty-state replacement (9.6) |
 | Viewer (M2) | Fields read-only (no chevrons, no "Add"); composer replaced with "You can view this task." (assumption A11) |
-| Linked task (M3) | Header note: "Linked from {project}. Only its project can change it." Fields read-only; status shows source label; your own placement status chip; mirror comments thread |
+| Linked task (M3) | Header note: "Linked from {project}. Only its project can change it." Fields read-only; status shows the original's label; your own placement status pill; its own comments thread. Full spec in 12A.6 |
 | Loading (opened from a push, not cached) | Title skeleton + 4 property skeleton rows; never a full-screen spinner |
 
 Delete: alert "Delete this task?" / "It will be removed for everyone. The owner can restore it from Deleted tasks." (with subtasks: "Its 3 subtasks will be deleted too.") / "Delete" · "Cancel". After delete: pops back.
@@ -1690,6 +1718,596 @@ testIDs: `search.task-only-chip-{taskId}`; J3 `project.facepile`, `project.chip-
 
 ---
 
+## 12A. M3 screen specs
+
+Milestone M3, "Connect and see" (`product/milestones.md`). Same format as section 12: purpose, entry points, regions top to bottom, states, interactions, platform notes, strings, accessibility and testIDs. Strings in quotes are final; they are also collected in 16.2 and 16.3.
+
+**M3 rule.** Nothing in this section exists before M3, and every feature extends a place that already exists (section 13). No disabled or "coming soon" controls before then. The five T3 ⋯ and "Add details" items, the "More" segment, the "Repeat" row, the "Groups" row and the "Daily summary" section simply appear in M3.
+
+**Words.** "Linked task" is the card in your project that shows a task from another project; the task it shows is "the original". "Clones" and "Cloned by" are Relations. Never say "link", "mirror" or "source" on screen (glossary watch-outs).
+
+testIDs follow `apps/mobile/src/constants/test-ids.ts` (`<screen>.<element>`, kebab-case, dynamic ids slugged). Existing ids keep their meaning: a Linked task card is still `board.card-{taskId}`, a clone relation row is still `task.relation-{relationId}`.
+
+### 12A.1 Who can do what in M3
+
+Extends the 12.1 table. "Target" is the project a task is added, moved or copied into.
+
+| Action | Owner | Member | Viewer | Assignee only (not a member) |
+|---|---|---|---|---|
+| Add this task to another project (Linked task) | Yes, into projects where they are Owner or Member | Same | Same: allowed from a project they only view, into a project where they are Owner or Member | Same. This is the core case: a task someone assigned you appears on your own board |
+| Add a task from another project into this one (J3 ⋯) | Yes | Yes | No | Not a member |
+| Move a Linked task between statuses, archive it, remove it | Yes | Yes | No | Linked tasks can't be assigned |
+| Comment on a Linked task | Yes | Yes | Read only | — |
+| Move to project | Yes, when Owner or Member of the target too | Same | No | No |
+| Make a copy | Yes, into a project where they are Owner or Member | Same | Same | Same |
+| Log time spent | Yes | Yes | Only on tasks assigned to them | Yes |
+| Edit or delete a time entry | Own entries | Own entries | Own entries | Own entries |
+| Set, change or stop a repeat | Yes | Yes | No | No |
+| Switch views (Table, Calendar, Swimlanes) | Yes | Yes | Yes, read-only (no cell edits, no drag) | Not a member |
+| Groups | Personal to each person; anyone can make them | | | |
+
+### 12A.2 Linked task: the rules
+
+Purpose: "one person's task appears on another's board without cloning" (M3 exit). This settles the two open questions in `process/open-questions.md` ("Linked-mirror semantics" and "Audit trail for linked mirrors") within the logged decisions (#1 category sync; open 1 privacy; the 2026-11-29 data-model entries). Each call is recorded in section 19 (A43–A53).
+
+| Topic | Rule |
+|---|---|
+| What the Linked task shows | The original's title, its status name and type, its due date (with time when set), its short ID, and its project's name and colour. Nothing else: no notes, priority, tags, assignees, subtasks, checklist, comments, attachments or time spent (decisions-log open 1: "title, status and due date"; A43) |
+| Who sees it | Everyone who can see the project it was added to, Viewers included. Never task-only people of that project (a Linked task can't be assigned) |
+| Where it sits | In a status of your project that has the same type as the original's status (category sync, decision #1). If your project has no status of that type (no In progress status), it sits in the first Not started status (A44) |
+| When the original changes | Title, status name and due date update live. When the original's status **type** changes, the Linked task moves to the first status of the new type in your project. A move within the same type (Doing → Review) does not move it |
+| Who changes what | Nobody changes the shared values here: only the original's own project can. Owner and Members of your project: move it between allowed statuses, reorder it, archive it, remove it, comment. Viewers: read it and its comments. Pin is personal, as everywhere |
+| Comments | A separate thread on the Linked task, seen only in your project. Never copied to the original, and the original's comments are never shown here |
+| "Open original" | Shown to anyone who can see the original (member of its project, or assigned to it). Opens the original's T3 |
+| How long it stays up to date | As long as **the person who added it** can see the original (A46). Whether that person stays in your project does not matter |
+| Original archived (or its project archived) | Stays up to date; card and T3 say "Archived in {project}" (A50) |
+| Original deleted | Stops updating ("frozen"): last values kept, card greyed, "No longer updated". Updates again if the original is restored |
+| The adder loses access (removed, unassigned, left the project) | Stops updating, as above. Updates again if they regain access |
+| While stopped | Can sit in any status (nothing to follow), comments still work, "Remove from {project}" is offered in the header note |
+| Original moved to another project | Follows it (12A.7) and stays up to date if the adder can see it there (A51) |
+| Original repeats | When the original is completed and the next one is created, the Linked task follows the next one (12A.14; A51) |
+| Linked task of a Linked task | Not possible. Picking a Linked task in T17 uses its original when you can see it; otherwise the row is dimmed "You can't see the original" |
+| Duplicates | One Linked task per original per project ("Already here"). Never into the original's own project (not listed) |
+| Personal project | Allowed. No privacy warning there: only you see it |
+| My Tasks | Never listed (the original is, when it's yours). No due reminders or daily summary for Linked tasks (A52) |
+| Search (X1) | A Linked task appears only when you can't see its original; otherwise the original appears. Inside J3, the project search finds Linked tasks by title |
+| Filters and chips (J3, J4) | Due filters use the shared due date. Priority counts as "No priority". Tag, Assignee, Creator, "Mine" and "Blocked only" never match a Linked task |
+| History on the original | "**Karan** added this to another project" / "…removed this from another project". The other project is never named, in either direction (A48). The original's T3 footer shows "Also shown in {n} other projects" (count only, A53) |
+| History on the Linked task | Its own events only: added, moves (yours and the ones that follow the original), comments, stopped and resumed updating, followed the next repeat. Full History of the original: "Open original" |
+| Notifications | Comments on the Linked task notify within your project: the person who added it, people who commented on it, and @mentioned people who can see it. Status moves and completion of the original notify the person who added each up-to-date Linked task (decision #7, read as in A49). Nothing reaches the original's people from a Linked task. Stopping updating sends the adder an Inbox row |
+| Offline | Adding works offline, with the values on your phone. Access is checked on sync; if refused, the card shows the sync-failed state and T3 says "Couldn't add this Linked task. You can't see the original anymore." with "Dismiss" (removes it) |
+
+### 12A.3 T15 Project picker (sheet)
+
+Purpose: choose another project, to add a Linked task or to move the task. One sheet, two modes.
+
+| Mode | Entry | Result |
+|---|---|---|
+| Add to another project | T3 ⋯ → "Add to another project…" | Adds a Linked task to each project you tick |
+| Move to project | T3 ⋯ → "Move to project…" | Opens T19 for the project you tap |
+
+"Add to another project…" is shown when you can see the task and are Owner or Member of at least one other unarchived project (Personal counts). "Move to project…" is shown to the Owner and Members of the task's project. Neither appears on a Linked task, an archived or deleted task, or a task in an archived project.
+
+Container: medium sheet, expands to large on scroll (iOS detents; Android modal bottom sheet).
+
+| Region | Control | Label / content | Behaviour |
+|---|---|---|---|
+| Nav | Leading | "Cancel" (iOS) / "×" (Android) | Closes. In Add mode, projects already ticked stay added |
+| Nav | Title | "Add to another project" / "Move to project" | Heading |
+| Nav | Trailing (Add mode) | "Done" | Closes |
+| Context line | Text, `footnote` muted | "{task title} · {ID}" | What you are acting on |
+| Search | Field | "Search projects" | Only when you have more than 8 eligible projects |
+| List | Project rows | J1 order: pinned first, then recent activity | — |
+| Row | 32 pt project icon · name · subtitle · trailing | Subtitle: "Only you" or "{n} people" (members) | See row states |
+| Footnote (Add) | Text | "Everyone in the project you pick sees this task's title, status and due date." | Under the list |
+| Footnote (Move) | Text | "Comments, History, attachments and time spent move with it." | Under the list |
+
+Row states:
+
+| State | Add mode | Move mode |
+|---|---|---|
+| Eligible (Owner or Member, unarchived) | Empty check circle | Chevron (iOS) / none (Android) |
+| Ticked in this sheet | Filled check, subtitle "Added" | — |
+| Already had this task before the sheet opened | Dimmed, filled check, "Already here", not tappable | — |
+| You only view that project | Dimmed, "You can view this project", not tappable | Same |
+| The task's own project | Not listed | Not listed |
+
+Interactions (Add mode):
+- Tap an eligible row: if this is your first Linked task into a project with other people, T18 opens first. Then the row ticks, light haptic, announcement "Added to Home setup". The Linked task goes to the first status of the original's type in that project.
+- Tap a row ticked in this sheet: removes it again (announcement "Removed from Home setup"). This is the only undo, and it lasts while the sheet is open (A67). No toast.
+- Several projects can be ticked in one visit. "Done" or "Cancel" closes.
+
+Interactions (Move mode): tap a row → T19. Offline: the tapped row shows an inline line "Connect to the internet to move this task." and nothing else happens.
+
+| State | Shows |
+|---|---|
+| Loading | Rows from cache at once (projects are always cached) |
+| Move mode, no eligible project | Empty state: "No other projects" / "Make another project to move tasks into it." No button |
+| Offline (Add) | Works; the new card shows "Pending" |
+| Offline (Move) | Inline line on the tapped row (above) |
+
+Accessibility: Add-mode rows are checkboxes with state: "Home setup, 4 people, not selected" / "…, added" / "Work, already here, dimmed". Move-mode rows are buttons. After closing, focus returns to the ⋯ button.
+
+testIDs: `project-picker.sheet`, `project-picker.cancel`, `project-picker.done`, `project-picker.search`, `project-picker.row-{projectId}`, `project-picker.added-{projectId}`, `project-picker.offline`, `project-picker.empty`. T3 menu: `task.menu-add-to-project`, `task.menu-move`.
+
+### 12A.4 T18 Linked task privacy warning (alert)
+
+Trigger: the first time you add a Linked task (from T15 or T17) into a project that has other people (2 or more members, pending included). Shown **once per account**, never again in any project (decisions-log open 1, "one-time warning"; A45). Never for the Personal project.
+
+| Part | Content |
+|---|---|
+| Title | "Share this task with {project}?" |
+| Body | "Everyone in {project} will see this task's title, status and due date, and the name of its project. Its notes, comments and people stay private." |
+| Buttons | "Add" (preferred, not destructive) · "Cancel" |
+
+"Cancel" adds nothing and the warning will show again next time. "Add" adds the task and records that the warning was seen.
+
+Platform: iOS UIAlertController; Android Material 3 dialog.
+
+testIDs: `linked-warning.dialog`, `linked-warning.add`, `linked-warning.cancel`.
+
+### 12A.5 T17 Task picker: "Add a task from another project…"
+
+Purpose: bring a task you can see elsewhere onto this project's view. Entry: J3 ⋯ → "Add a task from another project…" (Owner and Members; not on archived projects).
+
+Container: large sheet; the search field is focused and the keyboard is up.
+
+| Region | Control | Label / content | Behaviour |
+|---|---|---|---|
+| Nav | Leading / title / trailing | "Cancel" · "Add a task" · "Done" | — |
+| Help line | Text, `footnote` muted | "It shows here and stays up to date. Only its own project can change it." | — |
+| Search | Field | "Search tasks or IDs" | X1 rules, over tasks you can see in other projects (member projects and task-only tasks). Tasks in this project and archived tasks are excluded |
+| Before typing | Section "ASSIGNED TO YOU" | Your open tasks from other projects, overdue and due first, then by priority (max 20) | — |
+| Before typing | Section "RECENT" | The last 5 tasks from other projects that you opened | — |
+| Results | Section "TASKS" | 9.2 rows with project chip; a status-type icon replaces the circle; matched text bold | — |
+
+Rows: tap → T18 when it applies, then the row ticks "Added" (light haptic, announcement). Tap again → removed. Dimmed rows with reason: "Already here"; "You can't see the original" (a Linked task whose original you can't see). Done tasks are allowed.
+
+After "Done": the new cards appear in this project with the new-card highlight (14.3), in the first status of each original's type.
+
+| State | Shows |
+|---|---|
+| Nothing to suggest before typing | "Search for a task in your other projects." |
+| No results | "No tasks match "{q}"" |
+| Offline | Works (on-device search); new cards show "Pending" |
+
+Accessibility: rows are checkboxes ("Buy router, Work, Review, not selected"). Result count is announced after typing settles ("4 tasks").
+
+testIDs: `task-picker.sheet`, `task-picker.cancel`, `task-picker.done`, `task-picker.search`, `task-picker.section-{assigned|recent|results}`, `task-picker.row-{taskId}`, `task-picker.added-{taskId}`, `task-picker.empty`. J3 menu: `project.menu-add-linked`.
+
+### 12A.6 Linked task on cards, rows and in T3
+
+**Card (9.1)**
+
+| Region | Linked task |
+|---|---|
+| Cover, facepile, priority, tags, Blocked badge, progress | None (not shared) |
+| Title | Original's title |
+| Meta row | Layers icon + "{project} · {original status}" (e.g. "Work · Review") · due date. Archived original: "Archived in {project}" |
+| Stopped updating | 60% opacity; meta row: layers icon + "No longer updated" |
+
+Drag: a Linked task can be dropped only in statuses of the original's type. While it is lifted, other columns dim to 40% and show "Follows its original" at the top; their status-strip items dim too. Dropping there springs it back with a warning haptic. A stopped Linked task drags anywhere.
+
+Context menu: "Open", "Move to…" (allowed statuses only, under the header "Follows the original: {type}"), "Open original" (when you can see it), "Pin" / "Unpin", "Archive", "Remove from {project}" (red, last). No "Complete", no "Delete".
+
+**Row (9.2, List view, J9, J10).** A 24 pt layers icon tile replaces the completion circle and is not a button. Leading swipe: none. Trailing swipe: "Pin" and "Remove" (alert).
+
+Screen reader label: "Linked task from Work. Buy router. Review in Work. Doing here. Due Friday." Stopped: "… No longer updated." Actions: Open, Move to {status} (allowed ones), Open original, Pin, Remove.
+
+**T3 for a Linked task**
+
+| Region | Content | Behaviour |
+|---|---|---|
+| Nav bar trailing | Presence pill (12A.16), ⋯ | No Share button (Share is for the original) |
+| ⋯ menu | "Open original" (when visible), "Pin" / "Unpin", "Copy task ID" (the original's ID), "Remove from {project}" (Owner and Members, red) | — |
+| Breadcrumb | Your project (button) · layers icon + the original's ID ("WORK-4", not a button) | — |
+| Header note | `--muted` surface, radius 12, layers icon: "Linked from **Work**. Only its project can change it." + text button "Open original" (only when you can see it) | Replaces the 11 T3 one-line note |
+| Title row | 24 pt layers icon tile in place of the circle · title (read-only) | — |
+| Status row | Placement pill "Doing ▾" (Owner and Members; menu as the card's "Move to…") and under it a read-only line with the type icon: "In Work: Review" | Viewers: pill read-only |
+| Properties | "Due date" only, read-only ("None" when unset) | Other rows are absent because nothing else is shared (A47) |
+| Description, Subtasks, Checklist, Relations, Attachments, Time spent, Add details | Absent | — |
+| Activity | "Comments · History", Comments selected by default | 12.4.6 rules; composer for Owner and Members; Viewers see "You can view this task." |
+| Footer | "Added by {name} · {date}" | — |
+
+| State | Shows |
+|---|---|
+| Stopped: original deleted | Header note: "This stopped updating on {date} because the original was deleted." + "Remove from {project}" (Owner and Members). Placement pill lists every status |
+| Stopped: no access | "This stopped updating on {date} because you can no longer see the original." (the adder) / "…because {name} can no longer see the original." (others) + "Remove from {project}" |
+| Original archived | Header note gains a second line: "The original is archived." |
+| Added offline | "Pending" chip instead of the ID; header note as usual |
+| Refused on sync | Row under the breadcrumb: "Couldn't add this Linked task. You can't see the original anymore." · "Dismiss" |
+| Removed while open | 9.6 deleted state with "This Linked task was removed" / "{name} removed it from {project} on {date}." Owner: "Restore" |
+| Loading (not cached) | Title skeleton + 2 property skeletons |
+
+Remove alert: "Remove from {project}?" / "The original stays in {original project}. Comments here are removed too." / "Remove" (red) · "Cancel". It goes to Deleted tasks (J10, restorable by the Owner; a restored Linked task checks access again).
+
+**The original's T3.** When it is shown in other projects, the footer gains a second line for anyone who can see it: "Also shown in {n} other projects" (not tappable). Its delete alert adds: "It's also shown in {n} other projects. It will stop updating there."
+
+testIDs: `task.linked-note`, `task.open-original`, `task.original-status` (the read-only "In Work: Review" line; the placement pill keeps the existing `task.status-pill`), `task.linked-frozen`, `task.linked-refused`, `task.menu-open-original`, `task.menu-remove-linked`, `task.remove-linked-confirm`, `task.mirror-count`, `board.card-linked-{taskId}` (the layers meta item), `board.follows-original-{columnId}`, `task-menu.open-original`, `task-menu.remove-linked`.
+
+### 12A.7 Move to project (C11)
+
+Flow: T3 ⋯ → "Move to project…" → T15 Move mode → tap a project → **T19 alert** → "Move" → T3 stays open and shows the task in its new home.
+
+**T19 Move confirmation (alert).** Body lines appear only when they apply, in this order:
+
+| Part | Content |
+|---|---|
+| Title | "Move to {project}?" |
+| Line 1 (always) | "It goes to {status} with a new ID." (status = first status of the same type there) |
+| Subtasks | "Its {n} subtasks move with it." |
+| Subtask moved alone | "It will no longer be a subtask of {ID}." (it becomes a top-level task there; A55) |
+| Tags | "Tags {project} doesn't have are removed: {tags}." (tags are matched by name, ignoring case) |
+| Assignees not in the target | "{name} isn't in {project} and will keep access to this task only." / "{n} assignees aren't in {project} and will keep access to this task only." |
+| Linked tasks | "Its Linked tasks in other projects keep following it." |
+| Buttons | "Move" (preferred) · "Cancel" |
+
+After "Move": T3 shows a line under the breadcrumb, "Moving to {project}…" with a small spinner; fields are read-only until it finishes (usually under 2 s). Then the breadcrumb and ID crossfade to the new ones, light success haptic, announcement "Moved to Home setup. New ID HOME-13." Failure: the line becomes "Couldn't move this task." · "Try again"; nothing has changed.
+
+What moves with it: comments, History (plus a new entry), attachments, time spent, relations (both sides keep pointing at it), assignees and their parts, repeat, pin, and every subtask. Linked tasks elsewhere follow it. The old ID keeps working: Search "Go to WORK-4", old Inbox rows and relation rows all open the moved task (Search shows the subtitle "Now HOME-13").
+
+Who is told: the task's assignees and creator, except you, get an Inbox row (no push): "**Karan** moved **Buy router** to **Home setup**" (16.3).
+
+Needs a connection (it rewrites the task across projects in one step; A54). Offline: T15 shows the inline line (12A.3).
+
+testIDs: `move-confirm.dialog`, `move-confirm.move`, `move-confirm.cancel`, `task.moving`, `task.move-error`, `task.move-retry`, `search.moved-subtitle-{taskId}`.
+
+### 12A.8 T16 Make a copy (sheet) and the Clones relation (C12, C5)
+
+Purpose: start a new task from an existing one, in this project or another. Entry: T3 ⋯ → "Make a copy…" (anyone who can see the task and is Owner or Member of an unarchived project). Not on Linked tasks: use "Open original" first.
+
+Container: medium sheet; keyboard down until the title is tapped.
+
+| Region | Control | Label / content | Behaviour |
+|---|---|---|---|
+| Nav | Leading / title / trailing | "Cancel" · "Make a copy" · "Copy" | "Copy" disabled while the title is empty |
+| Field | Text | "Title", prefilled with the original's title | Max as T3 title |
+| Row | "Project" · project name ▾ | Defaults to the task's project if you are Owner or Member there, else your Default project | Menu of projects where you are Owner or Member (unarchived) |
+| Section "INCLUDE" | Switch | "Subtasks ({n})", on | Only when the task has subtasks |
+| | Switch | "Checklist ({n})" / "Items start unchecked.", on | Only when it has items |
+| | Switch | "Assignees", off | Only when it has assignees. Subtitle when some aren't in the chosen project: "People not in {project} get access to this task only." |
+| Footnote | Text | "Notes, priority, tags, dates and repeat are copied. Comments, History, attachments and time spent are not. The copy and the original show each other under Relations." | Adds "Tags not in {project} are left out: {tags}." when it applies |
+
+On "Copy": the sheet closes, success haptic, and the copy's T3 is pushed on top of the original (Back returns to the original). The copy starts in the first Not started status of its project, with you as creator, and its own History. Subtasks are copied (with their checklists when that switch is on) but get no relation of their own. Works offline (the copy shows "Pending").
+
+**Clones relation.** The Relations section (12.4.4) gains two groups, after "Relates to":
+
+| On | Group | Row |
+|---|---|---|
+| The copy | "Clones" | The original (or "A task you can't see") |
+| The original | "Cloned by" | Each copy |
+
+Rows behave like other relations: tap pushes, Owner and Members can remove them (trailing swipe "Remove"). "Clones" is created only by "Make a copy"; T12 still offers only Blocked by, Blocks and Relates to (A57). A clone relation never blocks anything.
+
+Accessibility: the switches carry their subtitles as hints. Focus lands on the copy's title after the push.
+
+testIDs: `task.menu-copy`, `copy.sheet`, `copy.cancel`, `copy.create`, `copy.title-input`, `copy.project`, `copy.project-option-{projectId}`, `copy.include-subtasks`, `copy.include-checklist`, `copy.include-assignees`, `copy.tags-note`; relation group headers `task.relations-group-{clones|cloned-by}`.
+
+### 12A.9 J3 view switcher: "Board · List · More ▾"
+
+| Item | Spec |
+|---|---|
+| Segmented control | "Board" · "List" · "More ▾". "More" opens a menu: "Table" (table icon), "Calendar" (calendar icon), "Swimlanes" (rows icon), the current one checked |
+| A More view active | The third segment shows its name and is selected: "Table ▾". Tapping it reopens the menu |
+| Remembered | Last view per project, on this device (E11). New projects open on Board |
+| Narrow widths | At accessibility text sizes or below 360 pt width, the segmented control becomes one menu button showing the current view ("Board ▾") that lists all five |
+| Chips and filters | The chips row and J4 filters apply to every view. J4 adapts: Table hides Group by; Calendar hides Sort by and Group by; Swimlanes replaces Group by with "Lanes" |
+| Floating "+" | Board and Swimlanes: status of the column in view. List and Table: first Not started status. Calendar: due date = the selected day |
+| Facepile | Stays at the trailing end of the sub-header row (12.15) |
+
+Accessibility: the third segment is "More views, menu"; when active "Table, selected, more views menu". Menu items are radio items with checked state.
+
+testIDs: `project.view-more`, `project.view-menu`, `project.view-table`, `project.view-calendar`, `project.view-swimlanes`, `project.view-compact` (existing `project.view-board`, `project.view-list` stay).
+
+### 12A.10 J14 Table view
+
+Purpose: scan many tasks field by field, compare dates and owners, and fix values quickly.
+
+| Region | Content | Behaviour |
+|---|---|---|
+| Header row (sticky) | Frozen first cell "Task" + a columns button (sliders icon, label "Columns"); then one header per visible column | Header tap sorts (below). Columns button → J17 |
+| Frozen column | Completion circle (24 pt visual, 44 pt target) + title, 1 line (2 at large text). Width 45% of the screen, min 160 pt | Tap title → T3 |
+| Columns, default | "Status" · "Due date" · "Priority" · "Assignees" (only in projects with 2+ people) | Scroll horizontally together, header included |
+| Columns, optional (J17) | "Tags", "Start date", "Time spent", "Subtasks" ("1/3"), "Created", "Updated", "ID" | — |
+| Cells | Status: type icon + name. Due: date (overdue in `--destructive` + icon), repeat icon when repeating. Priority: icon + word. Assignees: facepile max 2 + "+n". Tags: first tag + "+n". Time spent: "2h 30m". Created/Updated: "3 Dec". Empty cell: "—" | — |
+| Rows | Top-level tasks, 48 pt min height, hairline separators | Same set as Board (subtasks excluded) |
+| Footer | "{n} tasks" muted; "+ Add task" (Owner and Members) | "+ Add task" → T2 with the first Not started status |
+
+**Sorting.** Tap a header: ascending; again: descending; a third time: back to Manual. The header shows an arrow and is the same setting as J4 "Sort by" (one sort per project). "Task" sorts by title.
+
+**Editing cells** (Owner and Members; assignees for Status on their own tasks): Status → T4; Due date → T5; Priority → T6; Assignees → T10; Tags → T7; any other cell opens T3. Viewers: any tap opens T3. Linked tasks: only Status (placement, 12A.6) is editable; unshared cells show "—".
+
+**Scrolling.** Vertical and horizontal, axis-locked per gesture. Header and frozen column stay pinned. A short fade at the trailing edge shows there are more columns.
+
+**J17 Columns (sheet).** Medium sheet "Columns": optional columns with switches and drag handles to reorder ("Task" is fixed first), "Reset" (text, leading) and "Done". Saved per project, on this device.
+
+| State | Shows |
+|---|---|
+| New project, no tasks | Empty state as List view: "No tasks yet" / "Add a task to get started." / "Add task" |
+| Filter or search with no results | J3 "No matching tasks" state |
+| Loading first time | 6 skeleton rows |
+| Viewer, archived project, offline | J3 rules (footnotes, read-only, Pending chips) |
+
+Large text: the frozen column widens to 60%; cells and headers wrap to 2 lines.
+
+Platform: iOS plain list look with hairline separators and highlight on press; Android full-bleed with ripple. Both are one custom component (virtualised rows with a shared horizontal offset).
+
+Accessibility: each row is one element with every visible column in its label, including the ones scrolled off screen: "Buy router. Status Doing. Due Friday, overdue. Priority High. Assigned to Amit." Actions: "Open", "Complete", "Change status", "Change due date", "Change priority", "Change assignees". Header cells are buttons: "Sort by Due date. Sorted ascending." Horizontal scrolling is never needed to reach information.
+
+testIDs: `table.view`, `table.columns-button`, `table.header-{columnKey}`, `table.row-{taskId}`, `table.circle-{taskId}`, `table.cell-{taskId}-{columnKey}`, `table.add-task`, `table.count`, `table.skeleton`, `table-columns.sheet`, `table-columns.toggle-{columnKey}`, `table-columns.reset`, `table-columns.done`. Column keys: `status`, `due`, `priority`, `assignees`, `tags`, `start`, `time`, `subtasks`, `created`, `updated`, `id`.
+
+### 12A.11 J15 Calendar view
+
+Purpose: see tasks by due date, spot busy and overdue days, and reschedule.
+
+| Region | Content | Behaviour |
+|---|---|---|
+| Month header | Chevrons "Previous month" / "Next month" around "December 2026"; trailing text button "Today" | "Today" hidden when today is visible and selected |
+| Weekday row | Short weekday names; first day of the week from the device locale | — |
+| Month grid | 5–6 week rows; cell = day number + number of tasks due that day (`caption`). Today: number in a filled `--primary` circle. Selected: 1.5 pt ring. Past days with open tasks: the count in `--destructive` with a small alert icon. Days of other months: muted | Tap selects. Swipe left/right changes month |
+| Agenda | Header "{Weekday, d Month}" + count; 9.2 rows for tasks due that day: timed ones first by time (time shown first in the meta row), then date-only by priority | Tap row → T3 |
+| Agenda, empty day | Muted "Nothing due." and "+ Add task" (Owner and Members) | → T2 with that due date |
+| Agenda footer | "No due date · {n}" with chevron, collapsed | Expands a list of undated tasks in place |
+
+**Collapsing grid.** Scrolling the agenda up shrinks the grid to the selected week (as iOS Calendar does); scrolling back to the top expands it. While dragging, the grid is always expanded.
+
+**Reschedule by drag.** Long-press an agenda row (or an undated row) to lift it; drop it on a day in the grid to set the due date (a set time is kept). Holding near the grid's left or right edge for 400 ms pages the month. Medium haptic on drop; History records the date change as usual. Releasing without moving opens the row menu, which adds "Change due date…" (→ T5): the non-drag path.
+
+Which tasks: top-level and subtasks with a due date that pass the filters, shown on their due date only (start dates are not drawn; A60). Done tasks follow the J4 status-type filter and show muted with a check. A repeating task shows only its current occurrence, with the repeat icon. Linked tasks use the shared due date.
+
+| State | Shows |
+|---|---|
+| No task has a due date | Grid without counts; agenda empty state: "No due dates yet" / "Tasks with a due date show up on the calendar." |
+| Filters hide everything | J3 "No matching tasks" state in the agenda |
+| Loading first time | Grid with skeleton counts, 3 skeleton agenda rows |
+| Viewer | No drag, no "+ Add task" |
+| Offline | Normal; moves save on the phone |
+
+Large text (accessibility sizes): the month grid becomes a week strip (7 days with numbers and counts) with "Previous week" / "Next week" buttons; the agenda is unchanged.
+
+Platform: one custom component. iOS follows the Calendar app's month view (brand primary for today); Android follows the Material 3 date grid. Week start: iOS `Calendar.current.firstWeekday`, Android the locale's first day of week.
+
+Accessibility: each day is a button: "Friday 5 December, 3 tasks, 1 overdue, selected". The grid has actions "Next month" / "Previous month"; changing month announces "January 2027". Rows use the 9.2 label plus action "Change due date". Drag has the menu alternative (2.5.7).
+
+testIDs: `calendar.view`, `calendar.month-title`, `calendar.prev`, `calendar.next`, `calendar.today`, `calendar.day-{yyyy-mm-dd}`, `calendar.agenda`, `calendar.agenda-title`, `calendar.row-{taskId}`, `calendar.add-task`, `calendar.no-date`, `calendar.no-date-row-{taskId}`, `calendar.empty`, `calendar.week-prev`, `calendar.week-next`. Row menu: `task-menu.change-due`.
+
+### 12A.12 J16 Swimlanes view
+
+Purpose: the board split by person, priority or tag, to see who has what in each status.
+
+| Region | Content | Behaviour |
+|---|---|---|
+| Status strip, columns, paging | As Board view (section 11) | — |
+| Lane header (inside each column, sticky while the column scrolls) | Avatar, priority icon or tag dot · name · count · collapse chevron | Tap toggles collapse. Long-press: "Collapse all lanes", "Expand all lanes" |
+| Lane body | Cards (9.1) | — |
+| Column footer | "+ Add task" | → T2 with the column's status |
+
+**Lanes by** (J4 section "Lanes", replacing Group by): "Assignee" (default when the project has 2 or more people), "Priority" (default otherwise), "Tag". Remembered per project, on this device.
+
+| Lanes by | Order |
+|---|---|
+| Assignee | You, then others A–Z, "Unassigned", "Linked tasks" |
+| Priority | Urgent, High, Medium, Low, No priority (Linked tasks fall in No priority) |
+| Tag | The project's tag order, "No tag", "Linked tasks" |
+
+Rules (A61):
+- Lanes appear in the same order in every column, and collapsing a lane collapses it in every column, so lanes stay aligned while paging.
+- A lane with no cards in this column keeps its header (count 0, muted, no body); lanes empty in every column are hidden.
+- A task with several assignees or tags appears in each of their lanes. Status-strip counts count each task once.
+- Drag moves a card between statuses within its lane, and reorders it in Manual sort. A card can't be dropped in another lane: other lanes dim while dragging. To change the assignee, priority or tag, open the task.
+
+States: as Board view. Large text: columns full width, lane headers wrap.
+
+Accessibility: lane headers are headings and buttons: "Amit, 3 tasks, expanded. Double-tap to collapse." Card labels start with the lane: "Lane Amit. Buy router…". Reading order: column header, then lanes in order, then "Add task".
+
+testIDs: `swimlanes.view`, `swimlanes.lane-{columnId}-{laneKey}`, `swimlanes.lane-toggle-{laneKey}`, `swimlanes.lane-menu`, `swimlanes.collapse-all`, `swimlanes.expand-all`, `filters.lanes-{assignee|priority|tag}`. Lane keys: person id, priority level, tag id, `unassigned`, `no-priority`, `no-tag`, `linked`.
+
+### 12A.13 T20 Time spent (sheet)
+
+Purpose: log time spent on a task. No estimates and no remaining time (decision #8).
+
+Entry: T3 "Add details" → "Time spent" (opens the sheet with Hours focused). Once any time is logged, T3 Properties shows a row after Start date: clock icon · "Time spent" · "4h 15m" → the sheet. Table column "Time spent".
+
+Who: Owner, Members and assignees log (12A.1). Others see the row and the sheet without the log form.
+
+Container: medium sheet, large when the list is long.
+
+| Region | Control | Label / content | Behaviour |
+|---|---|---|---|
+| Nav | Title / trailing | "Time spent" · "Done" | — |
+| Log form | Chips | "15m" · "30m" · "1h" · "2h" | Fill the fields |
+| | Two number fields side by side | "Hours" · "Minutes" | Number pad. Minutes 0–59 |
+| | Row | "Date" · "Today" | Menu "Today", "Yesterday", "Pick a date…" (T5 calendar, future days disabled) |
+| | Field | "Note (optional)" / placeholder "What did you work on?" | Max 200 characters |
+| | Primary button | "Log time" | Disabled until the duration is above 0 |
+| Total | Header | "TOTAL · 4h 15m" | — |
+| | Per person (2+ people only) | "You · 3h" · "Amit · 1h 15m", largest first | — |
+| Entries | Header | "ENTRIES" | Newest work date first |
+| | Row | Avatar 24 · duration (semibold) · date ("Today", "Wed 3 Dec") · note (2 lines) | Own entries: trailing swipe and long-press "Edit", "Delete" |
+
+- Durations read "45m", "2h", "2h 30m", "26h 15m" (never days).
+- After "Log time": the fields clear, the entry appears at the top with the new-item highlight, the total updates, light haptic, announcement "Logged 1h 30m. Total 5h 45m."
+- Edit loads the entry into the form with the bar "Editing entry" + "×" and the button "Save".
+- Over 24 hours in one entry: "Log up to 24 hours at a time." under the fields.
+- Delete alert: "Delete this time entry?" / "{duration} on {date} will be removed. History keeps a record." / "Delete" · "Cancel".
+
+| State | Shows |
+|---|---|
+| No entries yet (opened from Add details) | Form only; total hidden |
+| Loading entries | 2 skeleton rows |
+| Offline | Works; new entries show a clock and "Waiting to sync" |
+| Rejected | Under the entry: "Couldn't save this entry." · "Try again" |
+| Archived task | Read-only, no form |
+| Linked task | No row and no "Time spent" in Add details |
+
+Time is not rolled up from subtasks and has no timer (A62). Logging time sends no notification.
+
+Accessibility: the two fields are labelled "Hours" and "Minutes"; chips are buttons ("Add 15 minutes"); the total row reads "Total time spent, 4 hours 15 minutes". Entries are one element each with "Edit" and "Delete" actions on your own.
+
+testIDs: `task.time-row`, `time.sheet`, `time.done`, `time.chip-{15m|30m|1h|2h}`, `time.hours-input`, `time.minutes-input`, `time.date`, `time.date-option-{today|yesterday|pick}`, `time.note-input`, `time.log`, `time.limit-error`, `time.total`, `time.person-{personId}`, `time.entry-{logId}`, `time.entry-edit`, `time.entry-delete`, `time.delete-confirm`, `time.editing-bar`, `time.editing-cancel`, `time.error-{logId}`, `time.skeleton`. Add details item: `task.add-details-time`.
+
+### 12A.14 Recurring tasks: T21 Repeat, T22 Custom repeat
+
+Entry: T5 (Due date sheet only) gains a row "Repeat" · "Never" after the calendar, which pushes T21 inside the sheet (iOS nav stack in the sheet; Android replaces the sheet content with a back arrow; section 7 rule). T3 "Add details" → "Repeat" opens T5 directly on T21.
+
+**T21 Repeat** (single choice, labels built from the due date):
+
+| Option | Example label |
+|---|---|
+| Never | "Never" |
+| Daily | "Every day" |
+| Weekdays | "Every weekday" with subtitle "Monday to Friday" |
+| Weekly | "Every week on Friday" |
+| Monthly | "Every month on the 5th" |
+| Yearly | "Every year on 5 December" |
+| Custom | "Custom…" → T22 (shows the custom summary when one is set) |
+
+Section "COUNT FROM" (when not Never): "Due date" ✓ / "Completion date", footnote "Due date keeps a fixed schedule. Completion date starts the next one from the day you finish it." No due date yet: footnote under the list "Sets the due date to today." and choosing an option does so.
+
+**T22 Custom repeat**
+
+| Region | Control |
+|---|---|
+| Summary (top) | "Repeats every 2 weeks on Monday and Thursday" (live) |
+| Every | Stepper 1–99 + unit menu "days" / "weeks" / "months" / "years" (plural form follows the number) |
+| On (weeks) | Weekday chips, multi-select, at least one; default the due date's weekday |
+| On (months) | Segmented "On day 5" · "On the first Friday" ("last" when it is the 5th of its kind) |
+| Ends | "Never" ✓ · "On a date" (date row) · "After a number of times" (stepper "{n} times") |
+| Nav | Back · "Done" |
+
+**On T3, cards and rows.** The Due date row shows the date with a repeat icon and a second line "Repeats every week on Friday" (tap → T5 on T21). Cards and rows show a repeat icon right after the due date (no text; screen reader "Repeats weekly").
+
+**Completing a repeating task** (any path: circle, status, drag, last part in Everyone completes):
+1. It completes as usual.
+2. The next task is created in the same project's first Not started status with the title, notes, priority, tags, assignees, completion mode, checklist (unchecked) and repeat. Not copied: subtasks, relations, comments, attachments, time spent (A63).
+3. Due date: Due-date basis = the next date in the schedule after the old due date that is today or later (missed dates are skipped, nothing piles up). Completion basis = counted from the completion day. A start date moves by the same amount.
+4. The completed task loses its repeat icon; under its Due date row a line reads "Next one: {ID} · Mon 8 Dec" (button → pushes it). Before sync: "Next one is created when you're online."
+5. The new card appears with the new-card highlight. It is a separate task with its own ID and History. Up-to-date Linked tasks follow it.
+
+Edge rules:
+- Reopening a completed task does not delete the next one, and completing it again does not create another.
+- When the end is reached, nothing is created and History says "This was the last one."
+- Changing or stopping the repeat on an open task affects what happens when it completes; tasks already created stay.
+- Delete alert on a repeating task adds: "It won't repeat anymore."
+- Assignees are not notified that the next one exists; due reminders work as usual.
+
+Accessibility: T21 options are radio items; the T22 stepper is adjustable ("Every 2 weeks, adjustable"); weekday chips are checkboxes with full day names.
+
+testIDs: `date-picker.repeat-row`, `repeat.screen`, `repeat.option-{never|daily|weekdays|weekly|monthly|yearly|custom}`, `repeat.basis-{due|completion}`, `repeat.sets-today-note`, `repeat-custom.screen`, `repeat-custom.summary`, `repeat-custom.interval`, `repeat-custom.unit`, `repeat-custom.unit-{day|week|month|year}`, `repeat-custom.weekday-{mon|tue|wed|thu|fri|sat|sun}`, `repeat-custom.month-{day|weekday}`, `repeat-custom.end-{never|date|count}`, `repeat-custom.end-date`, `repeat-custom.end-count`, `repeat-custom.done`, `task.repeat-line`, `task.next-occurrence`, `task.add-details-repeat`.
+
+### 12A.15 Daily summary (I7)
+
+Purpose: one quiet morning note of what needs you today.
+
+**P7 additions.** A section after "REMINDERS":
+
+| Region | Control | Label / content | Behaviour |
+|---|---|---|---|
+| Section "DAILY SUMMARY" | Switch | "Daily summary" / "Each morning: what's due, what's overdue and what changed yesterday" | Default off (A64) |
+| | Row | "Time" · "8:00 AM" | Only when on. iOS: compact time picker in a menu-style popover; Android: Material 3 time picker dialog. Device 12/24-hour format |
+| | Footnote | "Skipped on days with nothing due and no updates." | — |
+
+The switch controls the summary entirely: when off, no Inbox row and no push are made. Unlike the other P7 switches it is not "push only" (A64).
+
+**What it holds** (computed at your time, in your time zone): open tasks due today and overdue among your tasks (assigned to you, or unassigned and created by you; task-only tasks included; Linked tasks excluded), and the number of Inbox rows from yesterday.
+
+**Inbox row.** System row with a sun icon tile. Sentence: "**Your day**: 3 due today, 2 overdue" (+ ", 5 updates yesterday"; parts at zero are left out). Excerpt, up to 2 lines: "Overdue: Pay rent" / "Today: Buy router, Call electrician and 1 more". Meta line: "Daily summary · 8:00". Never merges with other rows.
+
+| Interaction | Result |
+|---|---|
+| Tap the row or the push | Marks it read. When anything is due or overdue: switches to My Tasks, scrolled to the top. Only updates: stays in Inbox, scrolled to "Yesterday" |
+| Long-press | "Mark as unread", "Notification settings" (→ P7) |
+
+**Push.** Title "3 due today, 2 overdue" (or "5 updates yesterday"); body "Buy router, Call electrician and 2 more" (or "Open your Inbox to catch up."). Quiet by design: iOS `interruption-level: passive`, Android channel "Daily summary" with low importance (no sound). Sent only while the system permission is on; the Inbox row is written either way.
+
+Accessibility: the switch has its subtitle as hint; the Time row reads "Daily summary time, 8:00 AM". The Inbox row label: "Unread. Your day: 3 due today, 2 overdue. Overdue: Pay rent. Today: Buy router, Call electrician and 1 more."
+
+testIDs: `notifications.toggle-digest`, `notifications.digest-time`, `notifications.digest-footnote`; the row uses `inbox.row-{groupKey}` with group key `digest-{yyyy-mm-dd}`.
+
+### 12A.16 Presence on T3 (F9)
+
+Purpose: see who else has this task open right now, so two people don't change the same thing at once.
+
+Where: T3 nav bar title area (iOS centred title view; Android top app bar title area after "←"). Only on tasks other people can see: a project with 2 or more people, assignees other than you, or a Linked task in such a project. Never on a task only you can see.
+
+| Element | Spec |
+|---|---|
+| Pill | Facepile, 24 pt avatars (max 3, then "+n") + text: "Amit is here" / "Amit and Priya are here" / "{n} people are here". At large text or narrow widths the text drops and only avatars remain |
+| Alone | Nothing (no "Only you") |
+| Tap | Menu titled "Here now" listing each person (avatar + name), not tappable |
+| Arrive / leave | Fade 200 ms (Reduce Motion: instant). A person leaves when they close T3, put the app in the background, or lose connection (gone within about a minute) |
+| Same person on two phones | Shown once. You never see yourself |
+| Offline | Pill hidden |
+
+No typing indicators and no field locks: the last write wins (A9, A65). The app connects for presence only while T3 of a shared task is open.
+
+Accessibility: one element, role button: "Amit is viewing this task" / "Amit and Priya are viewing this task". Arrivals and departures are never announced.
+
+testIDs: `task.presence`, `task.presence-menu`, `task.presence-person-{personId}`.
+
+### 12A.17 Groups (G4)
+
+Purpose: named sets of people you add often ("Family", "Flatmates"). Groups are private to you. Adding a group adds each person in it at that moment; a group is never itself a member or assignee, and later changes to the group change nothing in projects or tasks (A66).
+
+**P3 change.** A row above the search field: people icon · "Groups" · count · chevron → P9. Shown in M3 even with 0 groups (it is where groups are made).
+
+**P9 Groups** (push)
+
+| Region | Control | Label / content | Behaviour |
+|---|---|---|---|
+| Nav | Title, trailing | "Groups" · "New" (plus icon, label "New group") | → T10 in Group mode |
+| List | Rows | Two overlapped 28 pt avatars · name · "{n} people" · chevron (iOS) | Tap → P10. Trailing swipe "Delete". Long-press "Rename", "Delete" |
+| Empty | Empty state | "No groups yet" / "Make a group like Family or Flatmates to add everyone at once." / "New group" | — |
+
+**P10 Group** (push)
+
+| Region | Control | Label / content | Behaviour |
+|---|---|---|---|
+| Nav | Title, trailing | Group name · "Add" (person-plus, label "Add people") | → T10 Group mode (adding) |
+| Field | Text | "Name" | Inline edit, max 40, saves on blur. Empty name restores the old one with "A group needs a name." |
+| Section "PEOPLE · {n}" | 9.4 rows | — | Trailing swipe "Remove"; long-press "Remove from group". No alert |
+| Empty people | Line + button | "No one in this group yet." · "Add people" | — |
+| Footnote | Text | "Only you see this group. Adding it to a task or project adds each person." | — |
+| Footer | Destructive text button | "Delete group" | Alert: "Delete {group}?" / "People stay in your projects and tasks." / "Delete" (red) · "Cancel" |
+
+**T10 Group mode** (new third mode of the People picker): title "New group" (creating) or "Add people" (P10). Creating adds a field "Group name" above the search. Sections: "On Karyavali", "Not on Karyavali yet", "Add by phone number" (no "You", "In this project" or "Groups"). Trailing "Create" (enabled with a name and at least one person) or "Add". Max 50 people: "Up to 50 people in a group."
+
+**T10 "Groups" section** (Assign and Add to project modes). Hidden when you have no groups. Position: after "In this project" in Assign mode; first in Add to project mode. Up to 3 rows, then "Show all {n}".
+
+| Part | Spec |
+|---|---|
+| Row | Overlapped avatars · group name · "{n} people" · trailing check with three states: none, some ("–"), all |
+| Tap | Selects everyone in the group who isn't selected (chips appear). If all are already selected, deselects them |
+| Search | Group names match; results show a "Groups" section first |
+| Assign limit | If selecting would pass 10 assignees, nothing is added and the limit line reads "{group} has {n} people. Up to 10 people can be assigned." |
+| Also add to project | Works as before for the people added |
+
+Groups are not offered in the @mention list (A66). Dormant contacts can be in groups (dashed ring); offline, a new dormant person is queued as in F2.
+
+Accessibility: picker group rows are checkboxes with a mixed state: "Family, 4 people, 2 selected". P9 rows: "Family, 4 people". The Name field in P10 is labelled "Group name".
+
+testIDs: `people.groups-row`, `groups.screen`, `groups.new`, `groups.row-{groupId}`, `groups.row-delete-{groupId}`, `groups.rename`, `groups.empty-title`, `groups.empty-new`, `group.screen`, `group.name-input`, `group.name-error`, `group.add-people`, `group.member-{personId}`, `group.member-remove-{personId}`, `group.empty-people`, `group.delete`, `group.delete-confirm`, `people-picker.section-groups`, `people-picker.group-{groupId}`, `people-picker.groups-show-all`, `people-picker.group-name-input`, `people-picker.create`, `people-picker.group-limit`.
+
+### 12A.18 Other M3 changes to existing screens
+
+| Screen | Change |
+|---|---|
+| 9.1 Card / 9.2 Row | Linked task variant (12A.6). Repeat icon after the due date (12A.14) |
+| T1 My Tasks | Repeat icons. Linked tasks never appear. A daily summary tap lands here (12A.15) |
+| J3 Project screen | Segmented "Board · List · More ▾" (12A.9). ⋯ adds "Add a task from another project…" after "Members" (Owner and Members; not on archived projects) |
+| J4 Filter and sort | "Lanes" section in Swimlanes; Group by hidden in Table and Calendar; Sort by hidden in Calendar |
+| J9 / J10 | Linked tasks listed with the layers tile; restoring a Linked task checks access again |
+| T3 Task detail | ⋯ order: "Pin", "Copy task ID", "Move to project…", "Make a copy…", "Add to another project…", "Unassign me" (when assigned), "Archive", "Delete". "Add details" adds "Time spent" and "Repeat". Properties: "Time spent" row after Start date; repeat line under Due date. Relations: "Clones", "Cloned by" groups. Footer: "Also shown in {n} other projects". Presence pill in the nav bar |
+| T5 Date picker | "Repeat" row in the Due date sheet only (12A.14) |
+| T8 Full history | New events (16.3) appear under "All"; time entries and repeat changes also under "Field changes"; Linked-task, move and copy events under "All" only |
+| T10 People picker | "Groups" section and Group mode (12A.17) |
+| P3 People | "Groups" row (12A.17) |
+| P7 Notifications | "Daily summary" section; Android channel "Daily summary" (12A.15) |
+| I1 Inbox | New rows: daily summary, task moved, Linked task stopped updating; status rows for originals of your Linked tasks (16.3) |
+| X1 Search | Linked tasks only when the original isn't visible; old IDs of moved tasks still match ("Go to WORK-4", subtitle "Now HOME-13") |
+
+---
+
 ## 13. Where M2–M4 features will live
 
 Rule: a feature appears only in the milestone that ships it. No disabled "coming soon" controls, no empty sections. Each feature extends a place that already exists.
@@ -1709,14 +2327,14 @@ Rule: a feature appears only in the milestone that ships it. No disabled "coming
 | Saved filters | M2 | J4 "Save filter…"; My Tasks view menu "Save current view…" | Named chips at the start of the J3 chips row; "Saved filters" section in the My Tasks menu |
 | Global search | M2 | Search tab (unchanged place) | Adds tasks assigned to you in other people's projects, and assignee names (12.15) |
 | Dormant first sign-in | M2 | My Tasks after O5 | One-time welcome card; pre-filled Inbox (12.13) |
-| Linked task | M3 | T3 ⋯ → "Add to another project…"; J3 ⋯ → "Add a task from another project…" | One-time privacy warning; card with layers icon |
-| Move, Copy (+ Clones relation) | M3 | T3 ⋯ → "Move to project…", "Make a copy…" | Project picker sheet |
-| Table, Calendar, Swimlanes | M3 | Segmented becomes "Board · List · More ▾" | Views; last used remembered |
-| Time spent | M3 | "Add details" → "Time spent" | Row "Time spent · 2h 30m" → log sheet |
-| Recurring tasks | M3 | T5 "Repeat" row | Repeat icon in card meta |
-| Daily digest | M3 | P7 "Daily summary" | Inbox item each morning |
-| Presence | M3 | T3 nav bar: small facepile "Amit is here" | Live avatars, no extra screen |
-| Groups | M3 | People picker section "Groups"; P1 → People → "Groups" | Group rows that add several people at once |
+| Linked task | M3 (12A.2–12A.6) | T3 ⋯ → "Add to another project…"; J3 ⋯ → "Add a task from another project…" | T15 / T17, one-time T18 warning; card with layers icon and "{project} · {status}"; Linked task T3 with "Open original"; "Also shown in {n} other projects" on the original |
+| Move, Copy (+ Clones relation) | M3 (12A.7, 12A.8) | T3 ⋯ → "Move to project…", "Make a copy…" | T15 Move mode + T19 alert; T16 sheet; "Clones" / "Cloned by" groups in Relations |
+| Table, Calendar, Swimlanes | M3 (12A.9–12A.12) | Segmented becomes "Board · List · More ▾" | J14, J15, J16 inside J3; last view remembered per project; J4 "Lanes" |
+| Time spent | M3 (12A.13) | "Add details" → "Time spent" | Row "Time spent · 2h 30m" → T20 sheet; Table column |
+| Recurring tasks | M3 (12A.14) | T5 "Repeat" row; "Add details" → "Repeat" | T21 / T22; repeat icon in card meta; "Next one" line on completed tasks |
+| Daily digest | M3 (12A.15) | P7 "Daily summary" + "Time" | Inbox row each morning (push optional, quiet); tap lands on My Tasks |
+| Presence | M3 (12A.16) | T3 nav bar: small facepile "Amit is here" | Live avatars, "Here now" menu, no extra screen |
+| Groups | M3 (12A.17) | People picker section "Groups"; P1 → People → "Groups" | P9 / P10; group rows that add several people at once; T10 Group mode |
 | Custom fields | M4 | J5 → "Fields" (owner) | Extra rows in T3 Properties, after Tags |
 | Automation rules | M4 | J5 → "Rules" (owner) | History shows "Automation" as actor |
 | Import, export | M4 | P1 → "Import and export"; J5 → "Export project" | Wizard sheets |
@@ -1740,6 +2358,11 @@ Rule: a feature appears only in the milestone that ships it. No disabled "coming
 | Tap active tab | Tab bar | Scroll to top, then pop to root |
 | Pinch | T14 Attachment viewer only | Zoom (double-tap also zooms; actions for screen readers) |
 | Pull to refresh | — | Not used (data is live). Exception: P3 People ("Refresh contacts" also as a button) |
+| Two-axis scroll (M3) | J14 Table | Vertical and horizontal, axis-locked per gesture; header row and Task column stay pinned |
+| Swipe left/right on the grid (M3) | J15 Calendar | Previous / next month (week strip at accessibility text sizes) |
+| Scroll agenda up (M3) | J15 Calendar | Month grid collapses to the selected week; back to top expands it |
+| Long-press row, drag onto a day (M3) | J15 Calendar | Sets the due date; release without moving opens the row menu with "Change due date…" |
+| Tap lane header (M3) | J16 Swimlanes | Collapse / expand that lane in every column |
 
 Drag details: auto-scroll vertically within 48 pt of the column's top/bottom edge; auto-page horizontally within 24 pt of the screen edge after 400 ms dwell; dropping outside any column cancels and springs back.
 
@@ -1756,6 +2379,10 @@ Use expo-haptics; respect the system setting (iOS "System Haptics", Android "Tou
 | Blocked warning, wrong OTP | Notification warning / error | `REJECT` |
 | Task added in quick add | Impact light | `CONFIRM` (light) |
 | Toggle, segmented change | Selection | `CLOCK_TICK` |
+| Linked task dropped where it can't go; card dropped in another lane (M3) | Notification warning | `REJECT` |
+| Task dropped on a calendar day (M3) | Impact medium | `GESTURE_END` |
+| Project ticked in T15 / task ticked in T17, time logged (M3) | Impact light | `CONFIRM` (light) |
+| Copy made, move finished (M3) | Notification success | `CONFIRM` |
 
 No haptics on scroll, page snaps, or navigation.
 
@@ -1774,6 +2401,11 @@ No haptics on scroll, page snaps, or navigation.
 | Wrong OTP | Horizontal shake 3 cycles, 6 pt | 300 ms | None (colour + icon + text still shown) |
 | Theme change | Crossfade | 200 ms | Instant |
 | FAB first-run pulse | One scale pulse 1.0 → 1.08 → 1.0 | 600 ms | None |
+| Presence avatars arrive / leave (M3) | Fade | 200 ms | Instant |
+| Lane collapse / expand (M3) | Height change + chevron rotation | 200 ms | Instant |
+| Calendar grid collapse (M3) | Follows the scroll position (no timed animation) | — | Snaps between month and week |
+| Linked task follows the original to another status (M3) | Card fades out of the old column and in at the new one, with the new-card highlight | 220 ms | Highlight only |
+| Moved task: breadcrumb and ID change (M3) | Crossfade | 200 ms | Instant |
 
 Easing: iOS-like spring for physical moves; standard ease-out (0.2, 0, 0, 1) for fades. Nothing loops.
 
@@ -1791,7 +2423,7 @@ Easing: iOS-like spring for physical moves; standard ease-out (0.2, 0, 0, 1) for
 
 - Task detail edits save on change (each field change = one write = one History entry). Typing in title/description saves on blur or after 1 s pause.
 - No "Save" buttons except in sheets that create something (New project, Add by phone number) or edit grouped data (Edit profile).
-- Confirmation alerts only for: delete, archive project, sign out, delete status/tag, change project key, complete while blocked. M2 adds: delete comment, delete attachment, complete for everyone, unassign me, remove from project, leave project, make owner. Role changes, relations, reactions and cover changes do not confirm (quick to reverse, and History records them).
+- Confirmation alerts only for: delete, archive project, sign out, delete status/tag, change project key, complete while blocked. M2 adds: delete comment, delete attachment, complete for everyone, unassign me, remove from project, leave project, make owner. Role changes, relations, reactions and cover changes do not confirm (quick to reverse, and History records them). M3 adds: the one-time Linked task warning, move to project, remove a Linked task, delete a time entry, delete a group. M3 does not confirm: adding a Linked task after the first time (untick in the same sheet), making a copy (it opens, and can be deleted), repeat changes, removing a person from a group, view, lane and column changes.
 
 ---
 
@@ -1829,6 +2461,14 @@ Easing: iOS-like spring for physical moves; standard ease-out (0.2, 0, 0, 1) for
 | Save image (M2) | Photos add-only permission on first save | MediaStore to Pictures/Karyavali, no permission (Android 10+) |
 | Non-dismissable sheet (M2, P8) | `isModalInPresentation` | `cancelable=false`; system back = "Decide later" |
 | Notification settings (M2) | P7 only | P7 plus "More settings" to the system channel settings |
+| "More ▾" view menu (M3) | UIMenu from the segment | Dropdown menu anchored to the segment |
+| Table view (M3) | Plain list look, hairline separators, highlight on press | Full-bleed, ripple on press |
+| Calendar view (M3) | Calendar app month look; week start `Calendar.current.firstWeekday` | Material 3 date-grid look; week start from the locale |
+| Presence pill (M3) | Centred title view in the nav bar (on glass in iOS 26) | Title area of the top app bar, after "←" |
+| Pushes inside a sheet (M3, T21/T22) | The sheet's own navigation stack | Sheet content replaced, with a back arrow; system back returns to T5 |
+| Time picker (M3, Daily summary) | Compact time picker in a popover | Material 3 time picker dialog |
+| Daily summary push (M3) | `interruption-level: passive`, own thread | "Daily summary" channel, low importance (no sound) |
+| Duration fields (M3, T20) | Number pad | Number keyboard |
 
 Engineering note: React Native Reusables components are cross-platform by default. For the items above where platforms differ (menus, date pickers, sheets, segmented control, switches, tab bar), prefer native implementations (expo-router native tabs, @expo/ui or zeego-style native menus, platform date pickers) and use Reusables for content components (buttons, chips, inputs, cards, dialogs).
 
@@ -1979,6 +2619,27 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | Welcome card (M2) | Dormant first sign-in | {name} shared work with you · {n} people shared work with you · {name} added you to {project} · {name} assigned you {task} · {name} mentioned you on {task} · and {n} more in your Inbox · Open Inbox · Got it |
 | Invite (M2) | Share sheet texts | See the 12.13 table (project, task, general) |
 | X1 (M2) | Empty body | Find tasks and projects, including tasks shared with you. |
+| T3 (M3) | Menu / Add details | Move to project… · Make a copy… · Add to another project… · Open original · Remove from {project} · Time spent · Repeat |
+| T15 (M3) | Project picker | Add to another project · Move to project · Done · Search projects · Only you · {n} people · Added · Already here · You can view this project · Everyone in the project you pick sees this task's title, status and due date. · Comments, History, attachments and time spent move with it. · Added to {project} · Removed from {project} · No other projects / Make another project to move tasks into it. · Connect to the internet to move this task. |
+| T18 (M3) | Linked task warning | Share this task with {project}? / Everyone in {project} will see this task's title, status and due date, and the name of its project. Its notes, comments and people stay private. / Add · Cancel |
+| T17 (M3) | Task picker | Add a task · It shows here and stays up to date. Only its own project can change it. · Search tasks or IDs · Assigned to you · Recent · Tasks · Already here · You can't see the original · Search for a task in your other projects. · No tasks match "{q}" |
+| Linked task (M3) | Card, T3 | {project} · {status} · Archived in {project} · No longer updated · Follows its original · Follows the original: {type} · Linked from {project}. Only its project can change it. · Open original · In {project}: {status} · The original is archived. · Added by {name} · {date} · Also shown in {n} other projects |
+| Linked task (M3) | Stopped, refused, removed | This stopped updating on {date} because the original was deleted. · …because you can no longer see the original. · …because {name} can no longer see the original. · Couldn't add this Linked task. You can't see the original anymore. · Dismiss · This Linked task was removed / {name} removed it from {project} on {date}. |
+| Linked task (M3) | Remove / original delete | Remove from {project}? / The original stays in {project}. Comments here are removed too. / Remove · Cancel · It's also shown in {n} other projects. It will stop updating there. |
+| T19 (M3) | Move | Move to {project}? / It goes to {status} with a new ID. · Its {n} subtasks move with it. · It will no longer be a subtask of {ID}. · Tags {project} doesn't have are removed: {tags}. · {name} isn't in {project} and will keep access to this task only. · {n} assignees aren't in {project} and will keep access to this task only. · Its Linked tasks in other projects keep following it. / Move · Cancel · Moving to {project}… · Couldn't move this task. · Try again · Now {ID} |
+| T16 (M3) | Make a copy | Make a copy · Copy · Title · Project · Include · Subtasks ({n}) · Checklist ({n}) · Items start unchecked. · Assignees · People not in {project} get access to this task only. · Notes, priority, tags, dates and repeat are copied. Comments, History, attachments and time spent are not. The copy and the original show each other under Relations. · Tags not in {project} are left out: {tags}. · Clones · Cloned by |
+| J3 (M3) | Views | Board · List · More · Table · Calendar · Swimlanes · Add a task from another project… |
+| J14 / J17 (M3) | Table | Task · Columns · Status · Due date · Priority · Assignees · Tags · Start date · Time spent · Subtasks · Created · Updated · ID · {n} tasks · + Add task · Reset · Done |
+| J15 (M3) | Calendar | Today · Previous month · Next month · Previous week · Next week · Nothing due. · + Add task · No due date · {n} · No due dates yet / Tasks with a due date show up on the calendar. · Change due date… |
+| J16 / J4 (M3) | Swimlanes | Lanes · Assignee · Priority · Tag · Unassigned · No priority · No tag · Linked tasks · Collapse all lanes · Expand all lanes |
+| T20 (M3) | Time spent | Time spent · Done · 15m · 30m · 1h · 2h · Hours · Minutes · Date · Today · Yesterday · Pick a date… · Note (optional) · What did you work on? · Log time · Total · Entries · Edit · Delete · Editing entry · Save · Log up to 24 hours at a time. · Delete this time entry? / {duration} on {date} will be removed. History keeps a record. / Delete · Cancel · Couldn't save this entry. · Try again · Waiting to sync |
+| T21 / T22 (M3) | Repeat | Repeat · Never · Every day · Every weekday · Monday to Friday · Every week on {weekday} · Every month on the {ordinal} · Every year on {date} · Custom… · Count from · Due date · Completion date · Due date keeps a fixed schedule. Completion date starts the next one from the day you finish it. · Sets the due date to today. · Repeats every {n} {unit} on {days} · Every · days · weeks · months · years · On day {n} · On the {ordinal} {weekday} · Ends · Never · On a date · After a number of times · {n} times · Done |
+| T3 (M3) | Repeat lines | Repeats {rule} · Next one: {ID} · {date} · Next one is created when you're online. · It won't repeat anymore. |
+| P7 (M3) | Daily summary | Daily summary / Each morning: what's due, what's overdue and what changed yesterday · Time · Skipped on days with nothing due and no updates. |
+| Inbox / push (M3) | Daily summary | Your day: {n} due today, {n} overdue, {n} updates yesterday · Overdue: {titles} · Today: {titles} and {n} more · Daily summary · {time} · {n} updates yesterday · Open your Inbox to catch up. · Notification settings |
+| T3 (M3) | Presence | {name} is here · {a} and {b} are here · {n} people are here · Here now |
+| P3 / P9 / P10 (M3) | Groups | Groups · New · New group · {n} people · Rename · Delete · No groups yet / Make a group like Family or Flatmates to add everyone at once. / New group · Name · A group needs a name. · Add people · No one in this group yet. · Remove · Remove from group · Only you see this group. Adding it to a task or project adds each person. · Delete group · Delete {group}? / People stay in your projects and tasks. / Delete · Cancel |
+| T10 (M3) | Groups | Groups · Show all {n} · Group name · Create · Add · Up to 50 people in a group. · {group} has {n} people. Up to 10 people can be assigned. |
 
 ### 16.3 History, Inbox and push sentences
 
@@ -2036,7 +2697,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | Ownership | **{actor}** made **{name}** the owner |
 | Default completion | **{actor}** set the default to Everyone completes · …to Anyone completes |
 
-**Inbox and push sentences.** Recipients follow decision #7. The "#7 set" is the task's assignees, its creator, people @mentioned in the comment, and people who have commented on the task (the source task's people for Linked tasks arrive in M3). Rules for every row: the actor never gets their own event; people who can't see the task get nothing; dormant people get the Inbox item only (no device); one push per person per event, the strongest reason wins (mention > reply > assignment > comment > status).
+**Inbox and push sentences.** Recipients follow decision #7. The "#7 set" is the task's assignees, its creator, people @mentioned in the comment, and people who have commented on the task. From M3, the person who added each up-to-date Linked task joins the set for status moves and completion of the original (A49; M3 table below). Rules for every row: the actor never gets their own event; people who can't see the task get nothing; dormant people get the Inbox item only (no device); one push per person per event, the strongest reason wins (mention > reply > assignment > comment > status).
 
 | Event | Recipients | Push title | Push body | Inbox sentence | P7 switch |
 |---|---|---|---|---|---|
@@ -2058,6 +2719,42 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | Number changed (local) | You (written by the app) | — | — | **{name}**'s number changed. Review | Inbox only |
 
 Never notified: reactions, relations, attachments added outside a comment, cover changes, part done or not done, completion mode changes, History-only edits (title, dates, priority, tags, notes, checklist).
+
+**M3 History sentences (task History)**
+
+| Event | On | Sentence | Tap |
+|---|---|---|---|
+| Linked task added | The original | **{actor}** added this to another project | — |
+| Linked task removed | The original | **{actor}** removed this from another project (when the actor can see the original) · This was removed from another project (otherwise) | — |
+| Added | The Linked task | **{actor}** added this from **{project}** | Opens the original (when visible) |
+| Placement move | The Linked task | **{actor}** moved this from **{old}** to **{new}** (M1 sentence) | — |
+| Follows the original | The Linked task | The original moved to **{original status}**, so this moved to **{new}** | — |
+| Stopped updating | The Linked task | This stopped updating: the original was deleted · This stopped updating: **{name}** can no longer see the original | — |
+| Resumed | The Linked task | This is updating again | — |
+| Followed the next repeat | The Linked task | The original repeated. This now shows {ID} | Opens the original |
+| Moved | The moved task | **{actor}** moved this from **{old project}** ({old ID}) to **{new project}** · adds "and removed the tags {tags}" when tags were dropped | — |
+| Copy made | The copy | **{actor}** created this as a copy of {ID} {title} · …as a copy of a task you can't see | Opens the original |
+| Copy made | The original | **{actor}** made a copy: {ID} {title} · **{actor}** made a copy in a project you can't see | Opens the copy |
+| Clones removed | Both | **{actor}** removed clones {ID} · **{actor}** removed cloned by {ID} | Opens that task |
+| Time logged | The task | **{actor}** logged {duration} · …logged {duration} for {date} (not today) | Opens T20 |
+| Time edited / deleted | The task | **{actor}** changed a time entry from {old} to {new} · **{actor}** deleted a time entry ({duration}) | Opens T20 |
+| Repeat set / changed / stopped | The task | **{actor}** set this to repeat {rule} · **{actor}** changed the repeat to {rule} · **{actor}** stopped the repeat | — |
+| Next one created | The completed task | Next one created: {ID}, due {date} · This was the last one | Opens the next one |
+| Created from a repeat | The new task | Created as the next one after {ID} | Opens the previous one |
+
+The "Copy made" sentences replace the generic "Relation added" entries for the clones pair, so a copy writes one entry per task, not two.
+
+**M3 Inbox and push sentences**
+
+| Event | Recipients | Push title | Push body | Inbox sentence | P7 switch |
+|---|---|---|---|---|---|
+| Original's status moved / completed | The person who added each up-to-date Linked task, when not the actor and not already in the #7 set | Same as M2 "Status moved" / "Completed" | {project} of the original | Same as M2; meta line shows the original's project | Status changes |
+| Comment on a Linked task | The person who added it, people who commented on it, @mentioned people who can see it (never the original's people) | As M2 Comment / Mentioned / Reply | As M2 | As M2; tap opens the Linked task on Comments | As M2 |
+| Linked task stopped updating | The person who added it | — | — | **{task}** stopped updating in **{project}**: the original was deleted · …: you can no longer see the original | Inbox only |
+| Task moved to another project | Assignees and creator, except the actor | — | — | **{actor}** moved **{task}** to **{project}** | Inbox only |
+| Daily summary | You, when the switch is on and something is due, overdue or updated | {n} due today, {n} overdue · {n} updates yesterday | {titles} and {n} more · Open your Inbox to catch up. | **Your day**: {n} due today, {n} overdue, {n} updates yesterday + titles | Daily summary (generates the row and the push) |
+
+Never notified in M3: adding or removing a Linked task (on the original's side), placement moves, copies, time entries, repeat changes, the next repeat being created, presence, group changes. Adding a group in T10 notifies each person exactly as adding them one by one.
 
 ---
 
@@ -2099,6 +2796,15 @@ Target: **WCAG 2.2 AA** on both platforms, plus Apple and Android platform guide
 | Composer (M2) | The composer is never covered by the keyboard and never hides the focused comment (2.4.11). The send button is 44 pt / 48 dp; its disabled state is announced ("Send, dimmed") |
 | Pickers (M2) | People picker rows use checkbox role and state; dimmed rows say why ("No phone number"). The selected strip is a list with "Remove {name}" buttons |
 | Non-dismissable sheet (M2) | P8 can always be left with "Decide later" (and Android back), so it never traps focus |
+| Linked task (M3) | The layers icon is never the only signal: labels start with "Linked task from {project}", and "No longer updated" is text plus 60% opacity. The not-allowed drop columns say "Follows its original" in text, not dimming alone. The Move to… menu and custom actions list only the allowed statuses |
+| Table (M3) | Each row is one element whose label covers every visible column, including those scrolled off screen; cell edits are custom actions. Header cells are sort buttons with the sort state in the label. No information needs horizontal scrolling with a screen reader |
+| Calendar (M3) | Days are buttons with date, count, overdue and selected state; month change via header buttons and "Next month" / "Previous month" actions, announced. Counts use number plus icon for overdue, not colour alone. Drag to a day has the "Change due date…" alternative. At accessibility text sizes the grid becomes a week strip |
+| Swimlanes (M3) | Lane headers are headings with expanded / collapsed state; card labels start with the lane name; lane moves are never needed (changing a lane is done in T3) |
+| Time spent (M3) | Duration uses two labelled number fields (no free-text parsing); chips are 44 pt / 48 dp; the total and per-person lines read full words ("4 hours 15 minutes") |
+| Repeat (M3) | Options are radio items; steppers use the adjustable role; weekday chips read full day names |
+| Presence (M3) | The pill is one button with a sentence label; arrivals and departures are not announced (no live-region noise) |
+| Groups (M3) | Picker group rows are checkboxes with mixed state ("2 selected"); the limit line is announced when it appears |
+| Layout at 200% (M3) | View switcher collapses to one menu button; Table cells wrap and the Task column widens; Calendar uses the week strip; the presence pill shows avatars only; T15/T17 rows wrap subtitles; T19 alert text scrolls |
 
 ### 17.2 Screen reader examples
 
@@ -2121,6 +2827,13 @@ Target: **WCAG 2.2 AA** on both platforms, plus Apple and Android platform guide
 | People picker row (M2) | "Rajesh, not on Karyavali yet, not selected" | Role checkbox |
 | Attachment tile (M2) | "Photo, added by Amit on 3 Dec" | Actions: Open, Share, Set as cover, Delete |
 | Member row (M2) | "Amit, Member" | Hint "Double-tap for options" |
+| Linked task card (M3) | "Linked task from Work. Buy router. Review in Work. Doing here. Due Friday." | Actions: Open, Move to {allowed status}, Open original, Pin, Remove |
+| Table row (M3) | "Buy router. Status Doing. Due Friday, overdue. Priority High. Assigned to Amit." | Actions: Open, Complete, Change status, Change due date, Change priority, Change assignees |
+| Calendar day (M3) | "Friday 5 December, 3 tasks, 1 overdue, selected" | Button; actions Next month, Previous month |
+| Lane header (M3) | "Amit, 3 tasks, expanded" | Button, heading; double-tap to collapse |
+| Presence pill (M3) | "Amit and Priya are viewing this task" | Button; opens "Here now" |
+| Picker group row (M3) | "Family, 4 people, 2 selected" | Checkbox, mixed state |
+| Time spent row in T3 (M3) | "Time spent, 4 hours 15 minutes" | Button; opens Time spent |
 
 ---
 
@@ -2182,6 +2895,29 @@ Things this spec needs that are not yet explicit in `architecture/data-model.md`
 | E40 | Tags are project-doc fields that only the Owner can write (M1 rules) | DECIDED 2026-12-05 (decisions-log): Members may add tags from T7 via a narrow rules exception that only allows adding to `tags`; renaming and deleting tags stays Owner-only (J8 hidden for non-owners). Viewers get no Create row |
 | E41 | Rights changing while T3 is open (12.4.10) | T3 should derive its mode (member, viewer, task-only, none) from live listeners on the member doc and the task's `assigneeIds`, not once on mount |
 
+**M3 additions (2026-12-05).** Needs from section 12A that `architecture/data-model.md` does not yet cover, or covers differently. For the orchestrator and the M3 backend; no architecture file was changed.
+
+| # | Need | Suggestion |
+|---|---|---|
+| E42 | Linked task shares only title, status, due date, ID and project name/colour (12A.2, A43) | `snapshot` becomes `{title, statusLabel, statusCategory, dueAt, dueHasTime, shortId, projectName, projectColor, archived, updatedAt}`. **Drop `assigneeIds` from the snapshot** (the data model has it; it would expose the original's people to the holder project). Mirror docs keep `assigneeIds: []`, `responsibleIds: []`, `tagIds: []`, `priority: null`, so My Tasks, reminders, the digest and people/tag filters skip them with no special case |
+| E43 | Lifecycle (12A.2, A46, A50) | `linkState: live | frozen`, plus `frozenReason: deleted | no_access` and `frozenAt`. The access anchor is the mirror's `creatorId` (the adder), not the holder project. Revive automatically when the reason clears (source restored, access regained). Recheck on: source assignee change, source project member change, source delete/restore, source move. `onMemberWrite` already "freezes mirrors on access loss"; it also needs the revive path and the task-only case (adder unassigned) in `onTaskWrite` |
+| E44 | Category sync (decision #1, A44) | When the source's `statusCategory` changes, the Function sets the mirror's `columnId` to the first column of that category in the holder project (fallback: first `open` column when the category has none) and writes mirror History (`actorKind: system`, type e.g. `mirror_synced`, meta `{statusLabel, category, fromColumnId, toColumnId}`). A change within the same category only refreshes `snapshot.statusLabel`. Rules: holder Owner/Members may write only `columnId`, `order`, `archived`, `deletedAt` (+ `lastModifiedBy`, `updatedAt`) on a mirror, and while `linkState == live` the new column's category must equal `snapshot.statusCategory` (or the fallback); frozen mirrors may go to any column |
+| E45 | Creating a mirror, offline too (12A.3, 12A.5) | Client writes `{kind: 'mirror', source {projectId, taskId}, columnId, order, creatorId, snapshot}` with a provisional snapshot from cache. Deterministic id `mirror_{sourceProjectId}__{sourceTaskId}` enforces one per project. Rules: caller is Owner/Member of the holder; source readable by the caller (`get()` on the source task: project member or in `assigneeIds`/`responsibleIds`); source is not itself a mirror; source project ≠ holder project. The Function overwrites the snapshot; if access fails on sync it soft-deletes with `serverNote {code: 'mirror_denied'}` (T3 "Couldn't add this Linked task…") |
+| E46 | Fan-out and the original's footer (12A.6, A53) | Collection-group single-field index on `source.taskId` (with `kind`) to find mirrors of a task on each source write; only snapshot-relevant field changes fan out. Server-written `mirrorCount` (live mirrors) on the source for "Also shown in {n} other projects" and the delete-alert line |
+| E47 | History split (A48) | Source audit `mirror_added` / `mirror_removed` must **not** carry the holder project id or name (source members can read it). Holder details live only in the mirror's own audit. Mirror audit types: `mirror_added`, `status_moved` (placement), `mirror_synced`, `mirror_frozen`, `mirror_resumed`, `mirror_followed_repeat`, comment events |
+| E48 | Notifications (A49) | Status/completed events on a source add the `creatorId` of each live mirror (if they can still read the source, not the actor, not already in the set). Mirror comments: recipients = mirror creator + mirror commenters + mentioned people who can read the mirror; never source people. This changes M2b's "Silent: … Linked tasks" rule. New Inbox type `mirror_frozen` (Inbox only, to the creator), and the Inbox row for a mirror's comment links to the mirror |
+| E49 | Original archived (A50) | `snapshot.archived = task.archived || project.archived`. Project archive/unarchive needs `onProjectWrite` to fan out to mirrors of all that project's tasks (or the client derives it from `projectCards`, which holder members can't read, so fan-out is preferred) |
+| E50 | Move to project (12A.7, A54, A55) | Callable `moveTask({projectId, taskId, toProjectId})`, online, transactional per task: create the task under the target (same `taskId` keeps client references simple), copy subcollections (`comments`, `attachments`, `timeLogs`, `links`, `audit`), map `columnId` by category and `tagIds` by tag name (case-insensitive; drop the rest), assign a new `number`, keep `previousShortIds[]` for Search "Go to {old ID}", subtree moves with it (a moved subtask alone gets `parentId: null`). Leave a tombstone on the old path `{movedTo {projectId, taskId}, deletedAt}` so old Inbox rows, relation rows and links resolve. Update inverse relation docs' `otherProjectId`, re-point mirrors' `source`, recompute task-only access for assignees not in the target. Storage objects live under `attachments/{p}/{t}/…`: copy them (or let Storage rules resolve through the tombstone). Audit `moved_project` meta `{fromProjectId, toProjectId, fromShortId, toShortId, droppedTagNames}`. Inbox type `moved_project` (Inbox only) to assignees + creator |
+| E51 | Make a copy (12A.8, A56, A57) | New task carries `copyOf {projectId, taskId}`; `onTaskWrite` on create writes the `clones` (copy) / `cloned_by` (original) relation pair server-side (client relation rules keep refusing those types) and History `copied_from` / `copy_made` instead of two `link_added` entries. Subtasks are created by the client in the same batch without `copyOf`. Tag mapping by name happens on the client. Works offline |
+| E52 | Time spent (12A.13, A62) | `timeLogs/{id}`: `{personId, minutes (1–1440), note (≤ 200), workDate 'YYYY-MM-DD' (local), createdAt, updatedAt, deletedAt, lastModifiedBy}` replacing `loggedAt`. Create: Owner/Member or `pid in assigneeIds`, `personId == pid`, task live and unarchived. Edit/soft-delete: own entries. Function maintains `timeLoggedMinutes` and, for the per-person lines without reading every log, `timeByPerson {pid: minutes}`. Audit `time_logged`, `time_edited`, `time_deleted`. Never notified |
+| E53 | Recurrence (12A.14, A63) | Replace `recurrence {rule, nextAt}` with `{freq: daily|weekly|monthly|yearly, interval, byWeekday[], monthMode: day|weekday, ends {type: never|on|after, on?, count?}, basis: due|completion, tz, seriesId, index, nextTaskId?}` ("Every weekday" = weekly, interval 1, Mon–Fri). The next task is created in `onTaskWrite` when the task enters the done category and `nextTaskId` is null; deterministic id (e.g. `{taskId}_r{index+1}`) makes retries and re-completion idempotent. The scheduled "recurrence" job in the Functions table is not needed. The next task copies title, description, priority, tags, assignees, completion mode, checklist (unchecked), recurrence; fresh `remindedFor`; live mirrors re-point to it. Audit `recurrence_set/changed/stopped`, `recurrence_spawned` (meta `nextTaskId`, `last: true` at the end), `created_from_recurrence` |
+| E54 | Daily summary (12A.15, A64) | `prefs/main.digest {enabled (default false), time 'HH:mm' (default '08:00')}`; `people/{pid}.digestNextAt` (UTC) recomputed by a Function when prefs or `timeZone` change and after each run. `sendDigest` every 15 min: people with `digestNextAt <= now` (index), counts from collection-group `tasks` on `responsibleIds CONTAINS pid, archived == false, deletedAt == null, statusCategory in [open, in_progress], dueAt <= end of local today` (new composite index) and yesterday's Inbox rows. Skip empty days. Inbox type `daily_summary` (not mergeable, `groupKey digest_{date}`, meta `{dueToday, overdue, updates, titles[]}`), push category `digest` (new Android channel, iOS passive). The switch gates generation, unlike the other push switches. Uses the second of the 3 free Scheduler jobs |
+| E55 | Presence (12A.16, A65) | RTDB `/presence/{taskId}/{personId}/{connectionId}: {at: serverTimestamp}` with `onDisconnect().remove()`; the client removes it on leaving T3 or backgrounding and calls `goOffline()` when no shared T3 is open. **RTDB rules cannot read Firestore membership.** Proposed rule: signed in; write only under your own `auth.token.pid`; read `/presence/{taskId}` for any signed-in user, never the root (task ids are random and unguessable; the exposure is which person ids have a task open). If that is not acceptable, a callable can mint a short-lived custom token claim per task. Cost is not in `architecture/costs.md` yet: RTDB bills about $5 per GB stored and $1 per GB downloaded; presence payloads are ~100 B per change, so it stays near $0, with a 200k simultaneous-connection limit per database on Blaze |
+| E56 | Groups (12A.17, A66) | `groups/{id}`: `{name (1–40), memberPersonIds (≤ 50), createdAt, updatedAt}`, owner-only (already in the rules summary). Dormant contacts need `ensureDormantPerson` (offline queue as E7). `reassignPerson` with `all_mine` should also swap the person id in the caller's groups |
+| E57 | Views (12A.9–12A.12) | Last view, Table columns, lane mode, collapsed lanes and the selected calendar day are device-local (E11). Table, Calendar and Swimlanes read from the existing board listener; no new queries. Table header sort is the same setting as J4 sort |
+| E58 | One-time Linked task warning (A45) | A permanent flag, e.g. `prefs/main.seen {linkedTaskWarning: true}`. Not `dismissedCards`, which hides a card for only 30 days |
+| E59 | Search for moved and linked tasks (12A.2, 12A.7) | The client indexes `previousShortIds` for "Go to"; it hides a mirror from global Search when its `source` task is in the local cache |
+
 ---
 
 ## 19. Assumptions
@@ -2232,6 +2968,36 @@ Calls I made without asking, per the brief. Each is easy to reverse.
 | A40 | Photos lose location metadata before upload; any file type except video can be attached; the cover is never set automatically. |
 | A41 | Transfer ownership needs a connection; other member changes queue offline. |
 | A42 | The Inbox tab ships with push in M2b; M2a keeps the three M1 tabs. |
+| A43 | A Linked task shows only the original's title, status name and type, due date, short ID and project name and colour. No notes, priority, tags, assignees, subtasks, checklist, comments, attachments or time (decisions-log open 1 named title, status and due date; ID and project name are needed to tell where it is from). |
+| A44 | A Linked task can sit only in statuses of the original's status type; if the holder project has no status of that type, it uses the first Not started status. A change of type moves it to the first status of the new type; a change within a type does not move it. |
+| A45 | The privacy warning shows once per account, the first time a Linked task goes into a project with other people; never for the Personal project. |
+| A46 | A Linked task stays up to date while the person who added it can see the original, wherever that person is. It stops updating when the original is deleted or that person loses access, keeps its last values, and updates again automatically when the reason goes away. While stopped it may sit in any status. |
+| A47 | Linked task T3 shows only the shared rows (Due date; no Priority, Tags or Assignees rows). This is a deliberate exception to verdict change 6, because nothing else is shared. |
+| A48 | History: the original records "added to / removed from another project" without naming it; the Linked task records only its own events. Full History of the original is one tap away ("Open original") for people who can see it. Closes the open question "Audit trail for linked mirrors". |
+| A49 | Decision #7's "the people on a mirrored task's source" is read as: the person who added an up-to-date Linked task is told about the original's status moves and completion. Comments on a Linked task notify only people in the holder project, because the original's people can't see it. (Owner question 1.) |
+| A50 | An archived original (or one in an archived project) keeps its Linked tasks up to date, marked "Archived in {project}". |
+| A51 | Linked tasks follow the original when it is moved to another project and when it repeats (they show the next one). |
+| A52 | Linked tasks never appear in My Tasks, due reminders or the daily summary; global Search shows one only when you can't see its original. |
+| A53 | The original's T3 says "Also shown in {n} other projects" (count only, no names) to people who can see it. |
+| A54 | Move to project needs a connection. Status maps to the first status of the same type; tags map by name and the rest are removed (listed in the alert); everything else moves; the old ID keeps working. Assignees not in the target keep task-only access. |
+| A55 | Moving a subtask on its own makes it a top-level task in the target project. |
+| A56 | Make a copy keeps the title unchanged; Subtasks and Checklist are on by default, Assignees off; notes, priority, tags, dates and repeat are copied; comments, History, attachments and time spent are not; the copy opens afterwards. |
+| A57 | The clone relation is shown as "Clones" (on the copy) and "Cloned by" (on the original), created only by Make a copy, removable like any relation, not offered in T12, and never blocks. |
+| A58 | The last view is remembered per project per device. At narrow widths or large text the view switcher becomes one menu button. |
+| A59 | Table shows top-level tasks only, flat (no Group by); header sort is the J4 sort; cells edit through the existing pickers; columns are chosen per project per device. |
+| A60 | Calendar plots due dates only (no start-date spans, no projected repeats); dropping on a day keeps any set time; the grid collapses to a week while scrolling the agenda. |
+| A61 | Swimlanes lanes by Assignee, Priority or Tag; a task with several assignees or tags shows in each lane; drag changes status only, never the lane. |
+| A62 | Time spent uses hours and minutes fields (no text parsing), at most 24 hours per entry, today or past dates; no timer; no roll-up from subtasks; only authors edit or delete entries; assignees can log. |
+| A63 | A repeating task creates the next one when it is completed. Due-date basis skips missed dates to today or later; subtasks, relations, comments, attachments and time are not carried over; changing a repeat affects only what happens at the next completion. |
+| A64 | Daily summary is off by default, at 8:00 local time when on, skipped on empty days, quiet as a push, and lands on My Tasks. Its switch turns the Inbox row off too, unlike the push-only switches (A34). |
+| A65 | Presence shows only on tasks other people can see; there is no setting to hide yourself; no typing indicators and no field locks. |
+| A66 | Groups are private, up to 50 people each; adding a group adds the individuals at that moment; groups can't be @mentioned and are never members or assignees themselves. |
+| A67 | T15 and T17 add on tap and remove on a second tap while the sheet is open; there is no toast and no undo after closing (K9). |
+
+**Owner questions (M3).** The spec proceeds on the assumption in brackets.
+
+1. Decision #7 names "the people on a mirrored task's source" as recipients. Is the reading in A49 right (the person who added the Linked task hears about the original's status; the original's people hear nothing from the Linked task)? (A49.)
+2. Presence: is it acceptable that any signed-in person who knows a task's random id could read who has it open (the RTDB rule in E55), or do you want the stricter per-task token? (Accepted, low exposure.)
 
 ---
 

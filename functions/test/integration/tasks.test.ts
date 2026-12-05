@@ -249,15 +249,31 @@ describe('recordShare', () => {
   it('adds a shared_whatsapp History entry for people with access', async () => {
     await db.doc(`projects/${P}/tasks/t5`).set(newTask());
     await waitForEvents('t5', 1, 't5 created');
-    await expect(bob.call('recordShare', { projectId: P, taskId: 't5' })).resolves.toEqual({
-      ok: true,
-    });
+    await expect(
+      bob.call('recordShare', { projectId: P, taskId: 't5', personIds: ['amit', 'raj', 'amit'] }),
+    ).resolves.toEqual({ ok: true });
     const events = await waitForEvents('t5', 2, 'shared_whatsapp');
     expect(events.find((e) => e.type === 'shared_whatsapp')).toMatchObject({
       actorId: bob.pid,
       actorKind: 'user',
-      meta: { channel: 'whatsapp' },
+      meta: { channel: 'whatsapp', personIds: ['amit', 'raj'] },
     });
+    // Older apps send no personIds.
+    await bob.call('recordShare', { projectId: P, taskId: 't5' });
+    const again = await waitForEvents('t5', 3, 'second shared_whatsapp');
+    expect(
+      again
+        .filter((e) => e.type === 'shared_whatsapp')
+        .map((e) => (e.meta as { personIds?: unknown } | null)?.personIds),
+    ).toContainEqual([]);
+    await expectStatus(
+      bob.call('recordShare', { projectId: P, taskId: 't5', personIds: 'amit' }),
+      'INVALID_ARGUMENT',
+    );
+    await expectStatus(
+      bob.call('recordShare', { projectId: P, taskId: 't5', personIds: ['a/b'] }),
+      'INVALID_ARGUMENT',
+    );
 
     const outsider = await signUp(nextPhone());
     await expectStatus(
