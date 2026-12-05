@@ -200,6 +200,7 @@ describe('automation rules', () => {
       ruleName: 'Hand off',
       causeActorId: bob.pid,
       causeType: 'moved_to',
+      causeStatusName: 'Doing',
     });
     expect(entries.some((e) => e.field === 'custom:cost' && e.actorKind === 'automation')).toBe(
       true,

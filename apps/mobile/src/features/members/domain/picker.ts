@@ -22,6 +22,8 @@ export type PickedPerson = {
   personId: string | null;
   phoneE164: string | null;
   name: string;
+  /** Name the avatar initials come from when `name` is a label ("You"): the real name. */
+  avatarName?: string;
   avatarUrl: string | null;
   /** Not on Karyavali yet (dormant or unmatched). */
   dormant: boolean;
@@ -99,6 +101,7 @@ export function buildPickerSections(input: SectionInput): PickerSection[] {
           personId: you.personId,
           phoneE164: null,
           name: labels.you,
+          avatarName: you.name,
           avatarUrl: you.avatarUrl,
           dormant: false,
           state: 'active',

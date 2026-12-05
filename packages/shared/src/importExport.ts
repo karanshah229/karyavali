@@ -906,6 +906,11 @@ export interface ImportChoices {
   peopleByPhone?: Record<string, string>;
   /** New tags get these colours in turn. */
   tagColors?: readonly string[];
+  /**
+   * Step 3 date order for numeric dates in Date fields ("03/04/2026"): day first
+   * (3 April) or month first (March 4). Defaults to day first.
+   */
+  dayFirst?: boolean;
 }
 
 const DEFAULT_TAG_COLORS = [
@@ -1107,7 +1112,7 @@ export function buildImportPayload(
           break;
         }
         case 'date': {
-          const d = parseImportDate(raw, true);
+          const d = parseImportDate(raw, choices.dayFirst ?? true);
           if (!d) problems.push({ code: 'bad_date', row: r.row, value: raw, target: name });
           else values[ref] = d.date;
           break;

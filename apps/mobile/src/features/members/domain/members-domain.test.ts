@@ -165,6 +165,41 @@ describe('project History sentences', () => {
     expect(s?.parts[0]).toEqual({ text: 'Priya', bold: true });
     expect(projectHistorySentences([ev('something_new'), ev('member_left')], ctx)).toHaveLength(1);
   });
+
+  it('formats field, rule, import and template events (16.3 M4)', () => {
+    const text = (e: ReturnType<typeof ev>) => projectHistorySentence(e, ctx)?.text;
+    expect(text(ev('field_renamed', { old: 'Cost', new: 'Budget' }))).toBe(
+      'Amit renamed the field Cost to Budget',
+    );
+    expect(text(ev('field_deleted', { meta: { fieldName: 'Room' } }))).toBe(
+      'Amit deleted the field Room',
+    );
+    expect(text(ev('field_option_added', { new: 'Hall', meta: { fieldName: 'Room' } }))).toBe(
+      'Amit added the option Hall to Room',
+    );
+    expect(
+      text(ev('field_option_renamed', { old: 'Hall', new: 'Lobby', meta: { fieldName: 'Room' } })),
+    ).toBe('Amit renamed the option Hall to Lobby in Room');
+    expect(text(ev('rule_disabled', { meta: { ruleName: 'Hand off' } }))).toBe(
+      'Amit turned off the rule "Hand off"',
+    );
+    expect(text(ev('tasks_imported', { meta: { count: 12, fileName: 'jira.csv' } }))).toBe(
+      'Amit imported 12 tasks from jira.csv',
+    );
+    expect(text(ev('project_from_template', { meta: { templateName: 'Trip' } }))).toBe(
+      'Amit created this project from the template Trip',
+    );
+  });
+
+  it('filters people vs fields and rules (J13)', () => {
+    const events = [ev('member_left'), ev('field_added'), ev('rule_added')];
+    expect(projectHistorySentences(events, ctx).map((s) => s.key)).toEqual(['member_left']);
+    expect(projectHistorySentences(events, ctx, 'fields').map((s) => s.key)).toEqual([
+      'field_added',
+      'rule_added',
+    ]);
+    expect(projectHistorySentences(events, ctx, 'all')).toHaveLength(3);
+  });
 });
 
 const contact = (over: Partial<PersonRow> & { phoneE164: string }): PersonRow => ({
@@ -210,6 +245,7 @@ describe('T10 picker logic', () => {
   it('builds You / In this project / On Karyavali / Not on Karyavali yet (Assign)', () => {
     const sections = buildPickerSections({ ...base, mode: 'assign' });
     expect(sections.map((s) => s.key)).toEqual(['you', 'project', 'on-app', 'not-on-app']);
+    expect(sections[0]?.rows[0]).toMatchObject({ name: 'You', avatarName: 'Karan' });
     expect(sections[1]?.rows[0]?.subtitle).toBe('Viewer');
     // Amit is a member, so he is not repeated under On Karyavali.
     expect(sections[2]?.rows.map((r) => r.key)).toEqual(['bela']);

@@ -62,6 +62,32 @@ jest.mock('@/data/people', () => ({
   }),
 }));
 jest.mock('@/features/contacts/hooks/use-people', () => ({ usePeopleRows: () => [] }));
+const mockUseRules = jest.fn((projectId: string | null) => ({
+  data: projectId
+    ? [
+        {
+          trigger: { type: 'created' },
+          conditions: [],
+          actions: [{ kind: 'assign', value: 'amit' }],
+        },
+        {
+          trigger: { type: 'completed' },
+          conditions: [{ kind: 'assignee', value: 'amit' }],
+          actions: [],
+        },
+        {
+          trigger: { type: 'created' },
+          conditions: [],
+          actions: [{ kind: 'assign', value: 'raj' }],
+        },
+      ]
+    : [],
+  loading: false,
+  error: null,
+}));
+jest.mock('@/features/rules/data/rules', () => ({
+  useRules: (projectId: string | null) => mockUseRules(projectId),
+}));
 
 let mockRole: 'owner' | 'member' = 'owner';
 let mockOnlyMe = false;
@@ -148,7 +174,9 @@ describe('MembersScreen (J12)', () => {
     await fireEvent.press(screen.getByTestId(TestIds.members.row('amit')));
     await fireEvent.press(screen.getByTestId(TestIds.members.menuRemove));
     expect(
-      screen.getByText('Amit stays assigned to 2 tasks and can still see those.'),
+      screen.getByText(
+        "Amit stays assigned to 2 tasks and can still see those. 2 rules assign Amit. They'll be paused.",
+      ),
     ).toBeTruthy();
     await fireEvent.press(screen.getByTestId(TestIds.members.removeUnassign));
     expect(mockRemove).toHaveBeenCalledWith('p1', 'amit', true);

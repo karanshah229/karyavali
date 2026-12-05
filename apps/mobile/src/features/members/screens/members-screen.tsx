@@ -15,6 +15,8 @@ import {
 import * as React from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 
+import { ruleReferences } from '@karyavali/shared';
+
 import { EmptyState } from '@/components/empty-state';
 import { PersonAvatar } from '@/components/person-avatar';
 import { ActionSheet, type SheetAction } from '@/components/ui/action-sheet';
@@ -56,6 +58,7 @@ import {
 import { projectHref, PROJECTS_HREF } from '@/features/board/navigation';
 import { useBoardPrefs } from '@/features/board/stores/board-prefs';
 import { BS } from '@/features/board/strings';
+import { useRules } from '@/features/rules/data/rules';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
@@ -142,6 +145,11 @@ export function MembersScreen() {
   });
   const isOwner = role === 'owner';
   const others = transferCandidates(members.data, pid);
+  // M4 (12B.18 J12): the Owner sees how many rules name the person (they pause on removal).
+  const rules = useRules(isOwner && removeFor ? projectId : null).data;
+  const ruleCount = removeFor
+    ? rules.filter((r) => ruleReferences(r).personIds.includes(removeFor.personId)).length
+    : 0;
 
   // Removed while open, or not a project with members: 9.6 unavailable.
   if (!projectState.loading && (!project || project.personal || (role === null && !roleLoading))) {
@@ -446,6 +454,7 @@ export function MembersScreen() {
         row={removeFor}
         projectName={project?.name ?? ''}
         taskCount={removeFor ? (counts.get(removeFor.personId) ?? 0) : 0}
+        ruleCount={ruleCount}
         onClose={() => setRemoveFor(null)}
         onRemove={(unassign) => removeFor && removeMember(projectId, removeFor.personId, unassign)}
       />
@@ -707,12 +716,14 @@ function RemoveDialog({
   row,
   projectName,
   taskCount,
+  ruleCount = 0,
   onClose,
   onRemove,
 }: {
   row: MemberRow | null;
   projectName: string;
   taskCount: number;
+  ruleCount?: number;
   onClose(): void;
   onRemove(unassign: boolean): void;
 }) {
@@ -723,6 +734,12 @@ function RemoveDialog({
       : taskCount === 1
         ? fmt(MS.remove.bodyAssignedOne, { name })
         : fmt(MS.remove.bodyAssigned, { name, n: taskCount });
+  const rulesLine =
+    ruleCount === 1
+      ? fmt(MS.remove.ruleAssigns, { name })
+      : ruleCount > 1
+        ? fmt(MS.remove.rulesAssign, { name, n: ruleCount })
+        : null;
   const choose = (unassign: boolean) => {
     onClose();
     onRemove(unassign);
@@ -734,7 +751,9 @@ function RemoveDialog({
           <AlertDialogTitle>
             {fmt(MS.remove.title, { name, project: projectName })}
           </AlertDialogTitle>
-          <AlertDialogDescription>{body}</AlertDialogDescription>
+          <AlertDialogDescription>
+            {rulesLine ? `${body} ${rulesLine}` : body}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel testID={TestIds.members.removeCancel} onPress={onClose}>

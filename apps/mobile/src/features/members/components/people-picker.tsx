@@ -209,6 +209,7 @@ function PickerBody({
           personId: id,
           phoneE164: info.phoneE164,
           name: id === pid ? P.you : info.name,
+          avatarName: info.name,
           avatarUrl: info.avatarUrl,
           dormant: info.dormant,
           state: info.dormant ? 'dormant' : 'active',
@@ -322,6 +323,7 @@ function PickerBody({
       personId: id,
       phoneE164: info.phoneE164,
       name: id === pid ? P.you : info.name,
+      avatarName: info.name,
       avatarUrl: info.avatarUrl,
       dormant: info.dormant,
       state: info.dormant ? 'dormant' : 'active',
@@ -716,7 +718,7 @@ function PickerRowView({
       accessibilityLabel={rowLabel(row, selected)}
       className="min-h-14 flex-row items-center gap-3 px-4 py-2 active:bg-accent"
     >
-      <PersonAvatar name={row.name} uri={row.avatarUrl} dormant={row.dormant} />
+      <PersonAvatar name={row.avatarName ?? row.name} uri={row.avatarUrl} dormant={row.dormant} />
       <View className="flex-1 gap-0.5">
         <Text>{row.name}</Text>
         {row.subtitle ? <Text variant="muted">{row.subtitle}</Text> : null}
@@ -858,7 +860,12 @@ function SelectedStrip({
             accessibilityLabel={fmt(P.deselect, { name: p.name })}
             className="min-h-12 flex-row items-center gap-1.5 rounded-full bg-muted py-1 pl-1 pr-3"
           >
-            <PersonAvatar name={p.name} uri={p.avatarUrl} dormant={p.dormant} size="sm" />
+            <PersonAvatar
+              name={p.avatarName ?? p.name}
+              uri={p.avatarUrl}
+              dormant={p.dormant}
+              size="sm"
+            />
             <Text variant="subhead">{p.name.split(/\s+/)[0]}</Text>
             <Icon as={X} size={14} className="text-muted-foreground" />
           </Pressable>

@@ -320,6 +320,7 @@ function withAutomationMeta(drafts: AuditDraft[], stamp: ServerWriteStamp): Audi
     causeActorId: stamp.causeActorId ?? null,
     causeEventId: stamp.causeEventId ?? null,
     causeType: stamp.causeType ?? null,
+    causeStatusName: stamp.causeStatusName ?? null,
   };
   return drafts.map((d) => ({ ...d, meta: { ...(d.meta ?? {}), ...extra } }));
 }

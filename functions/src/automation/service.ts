@@ -17,6 +17,7 @@ import {
   planRuleActions,
   resolvePrefs,
   RULE_LIMITS,
+  ruleCauseStatusName,
   ruleCauseType,
   ruleEventsOf,
   ruleTaskEligible,
@@ -142,6 +143,7 @@ async function runOneRule(
   taskId: string,
   current: Doc,
   causeType: string,
+  causeStatusName: string | null = null,
 ): Promise<Doc> {
   const { db, projectId } = rc;
   const ctx = {
@@ -209,6 +211,7 @@ async function runOneRule(
       causeActorId: rc.causeActorId,
       causeEventId: rc.eventId,
       causeType,
+      causeStatusName,
     });
     const update = ruleChangeToUpdate(plan.change, stamp);
     if (plan.change.assigneeIds)
@@ -232,7 +235,7 @@ async function runOneRule(
   await batch.commit();
 
   if (plan?.change.archived)
-    await archiveSubtree(db, projectId, taskId, runId, rule, rc, causeType);
+    await archiveSubtree(db, projectId, taskId, runId, rule, rc, causeType, causeStatusName);
   if (guard.pause)
     await notifyRulePaused(db, {
       projectId,
@@ -257,6 +260,7 @@ async function archiveSubtree(
   rule: LoadedRule,
   rc: RunContext,
   causeType: string,
+  causeStatusName: string | null,
 ): Promise<void> {
   const snap = await tasksCol(db, projectId).where('ancestorIds', 'array-contains', taskId).get();
   const docs = snap.docs.filter((d) => d.get('deletedAt') == null && d.get('archived') !== true);
@@ -273,6 +277,7 @@ async function archiveSubtree(
           causeActorId: rc.causeActorId,
           causeEventId: rc.eventId,
           causeType,
+          causeStatusName,
         }),
       });
     await batch.commit();
@@ -353,7 +358,14 @@ export async function runRulesForWrite(
     let current = (await tasksCol(db, projectId).doc(taskId).get()).data() ?? null;
     for (const rule of matching) {
       if (!current) break;
-      current = await runOneRule(rc, rule, taskId, current, ruleCauseType(rule.doc.trigger));
+      current = await runOneRule(
+        rc,
+        rule,
+        taskId,
+        current,
+        ruleCauseType(rule.doc.trigger),
+        ruleCauseStatusName(rule.doc.trigger, columns),
+      );
       runs++;
     }
   }

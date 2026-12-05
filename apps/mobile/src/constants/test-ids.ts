@@ -679,6 +679,8 @@ export const TestIds = {
     screen: 'member-history.screen',
     entry: (key: string) => `member-history.entry-${slug(key)}`,
     empty: 'member-history.empty',
+    filter: 'member-history.filter',
+    filterOption: (key: 'all' | 'people' | 'fields') => `member-history.filter-${key}`,
   },
   /** T10 People picker. `personKey` = personId when known, else the E.164 number. */
   peoplePicker: {

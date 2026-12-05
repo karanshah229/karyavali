@@ -2,7 +2,10 @@
  * Project History sentences (ux-spec §16.3 "Member history", J12/J13), from
  * projects/{p}/audit events (shared `ProjectHistoryMeta`). Pure; names bold.
  */
+import { FIELD_TYPE_LABEL, type FieldType } from '@karyavali/shared';
+
 import type { SentencePart } from '@/features/history/domain/history-sentences';
+import { pausedText } from '@/features/rules/domain/rule-draft';
 import { fmt } from '@/i18n';
 
 import { MS } from '../strings';
@@ -37,8 +40,34 @@ function roleWord(role: unknown): string {
   return role === 'viewer' ? H.roleViewer : H.roleMember;
 }
 
-/** Splits a template into parts, bolding {actor} and {name}. */
-function build(template: string, vars: Record<string, string | number>): SentencePart[] {
+/** J13 filter (12B.18): the Owner's "All" · "People" · "Fields and rules". */
+export type ProjectHistoryFilter = 'all' | 'people' | 'fields';
+export const PROJECT_HISTORY_FILTERS: readonly ProjectHistoryFilter[] = ['all', 'people', 'fields'];
+
+const PEOPLE_TYPES = new Set([
+  'member_added',
+  'member_joined',
+  'member_role_changed',
+  'member_removed',
+  'member_left',
+  'owner_transferred',
+  'default_completion_changed',
+]);
+
+/** People events (M2) vs field, rule, import and template events (16.3 M4). */
+export function matchesProjectFilter(type: string, filter: ProjectHistoryFilter): boolean {
+  if (filter === 'all') return true;
+  return filter === 'people' ? PEOPLE_TYPES.has(type) : !PEOPLE_TYPES.has(type);
+}
+
+const BOLD = new Set(['actor', 'name', 'field', 'rule']);
+
+/** Splits a template into parts, bolding {actor}, {name}, {field} and {rule} (16.3). */
+function build(
+  template: string,
+  vars: Record<string, string | number>,
+  bold: ReadonlySet<string> = BOLD,
+): SentencePart[] {
   const parts: SentencePart[] = [];
   const re = /\{(\w+)\}/g;
   let last = 0;
@@ -47,12 +76,14 @@ function build(template: string, vars: Record<string, string | number>): Sentenc
     if (m.index > last) parts.push({ text: template.slice(last, m.index) });
     const key = m[1] ?? '';
     const value = key in vars ? String(vars[key]) : m[0];
-    parts.push(key === 'actor' || key === 'name' ? { text: value, bold: true } : { text: value });
+    parts.push(bold.has(key) ? { text: value, bold: true } : { text: value });
     last = m.index + m[0].length;
   }
   if (last < template.length) parts.push({ text: template.slice(last) });
   return parts;
 }
+
+const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
 
 function metaPerson(e: ProjectEventLike): unknown {
   return e.meta?.personId ?? e.new ?? e.old;
@@ -63,6 +94,7 @@ export function projectHistorySentence(e: ProjectEventLike, ctx: Ctx): ProjectSe
   const actor = person(e.actorId, ctx);
   let template: string;
   const vars: Record<string, string | number> = { actor };
+  let bold: ReadonlySet<string> = BOLD;
   switch (e.type) {
     case 'member_added':
       template = e.meta?.state === 'pending' ? H.addedPending : H.added;
@@ -96,18 +128,85 @@ export function projectHistorySentence(e: ProjectEventLike, ctx: Ctx): ProjectSe
     case 'default_completion_changed':
       template = e.new === 'all' ? H.defaultAll : H.defaultAny;
       break;
+    // M4 (16.3 "Project history").
+    case 'field_added': {
+      template = H.fieldAdded;
+      vars.field = str(e.meta?.fieldName) ?? str(e.new) ?? H.aField;
+      const type = str(e.meta?.fieldType) as FieldType | null;
+      vars.type = str(e.meta?.typeLabel) ?? (type ? (FIELD_TYPE_LABEL[type] ?? type) : '');
+      break;
+    }
+    case 'field_renamed':
+      template = H.fieldRenamed;
+      vars.old = str(e.old) ?? H.aField;
+      vars.new = str(e.new) ?? H.aField;
+      bold = new Set(['actor', 'new']);
+      break;
+    case 'field_deleted':
+      template = H.fieldDeleted;
+      vars.field = str(e.meta?.fieldName) ?? str(e.old) ?? H.aField;
+      break;
+    case 'field_option_added':
+    case 'field_option_deleted':
+      template = e.type === 'field_option_added' ? H.optionAdded : H.optionDeleted;
+      vars.option = str(e.new) ?? str(e.old) ?? '';
+      vars.field = str(e.meta?.fieldName) ?? H.aField;
+      break;
+    case 'field_option_renamed':
+      template = H.optionRenamed;
+      vars.old = str(e.old) ?? '';
+      vars.new = str(e.new) ?? '';
+      vars.field = str(e.meta?.fieldName) ?? H.aField;
+      break;
+    case 'rule_added':
+    case 'rule_changed':
+    case 'rule_enabled':
+    case 'rule_disabled':
+    case 'rule_deleted':
+      template = {
+        rule_added: H.ruleAdded,
+        rule_changed: H.ruleChanged,
+        rule_enabled: H.ruleEnabled,
+        rule_disabled: H.ruleDisabled,
+        rule_deleted: H.ruleDeleted,
+      }[e.type];
+      vars.rule = str(e.meta?.ruleName) ?? H.aRule;
+      break;
+    case 'rule_paused': {
+      template = H.rulePaused;
+      vars.rule = str(e.meta?.ruleName) ?? H.aRule;
+      const code = str(e.meta?.code);
+      vars.reason = code
+        ? (pausedText({ code: code as never, label: str(e.meta?.label) })?.replace(
+            /^Paused: /,
+            '',
+          ) ?? '')
+        : '';
+      break;
+    }
+    case 'tasks_imported':
+      template = H.imported;
+      vars.n = Number(e.meta?.count ?? e.new ?? 0);
+      vars.file = str(e.meta?.fileName) ?? H.aFile;
+      break;
+    case 'project_from_template':
+      template = H.fromTemplate;
+      vars.template = str(e.meta?.templateName) ?? str(e.new) ?? H.aTemplate;
+      break;
     default:
       return null;
   }
-  const parts = build(template, vars);
+  const parts = build(template, vars, bold);
   return { key: e.id, actorId: e.actorId, parts, text: fmt(template, vars) };
 }
 
 export function projectHistorySentences(
   events: readonly ProjectEventLike[],
   ctx: Ctx,
+  filter: ProjectHistoryFilter = 'people',
 ): ProjectSentence[] {
   return events
+    .filter((e) => matchesProjectFilter(e.type, filter))
     .map((e) => projectHistorySentence(e, ctx))
     .filter((s): s is ProjectSentence => s !== null);
 }

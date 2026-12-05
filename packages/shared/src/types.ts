@@ -209,6 +209,8 @@ export interface ServerWriteStamp {
   /** rule: the trigger event of the cause write, and what kind of change it was. */
   causeEventId?: string | null;
   causeType?: string | null;
+  /** rule, moved_to trigger: the status name ("After {name} moved this to {status}"). */
+  causeStatusName?: string | null;
   /** bulk: which settings action (status_deleted, status_retyped, tag_deleted, ...). */
   reason?: string | null;
 }

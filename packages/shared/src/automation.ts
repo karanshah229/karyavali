@@ -1269,6 +1269,8 @@ export function ruleWriteStamp(input: {
   causeActorId: string | null;
   causeEventId: string | null;
   causeType: string | null;
+  /** moved_to: the status name at run time ("After {name} moved this to {status}"). */
+  causeStatusName?: string | null;
 }): ServerWriteStamp {
   return {
     kind: 'rule',
@@ -1279,6 +1281,7 @@ export function ruleWriteStamp(input: {
     causeActorId: input.causeActorId,
     causeEventId: input.causeEventId,
     causeType: input.causeType,
+    causeStatusName: input.causeStatusName ?? null,
   };
 }
 
@@ -1286,6 +1289,15 @@ export function ruleWriteStamp(input: {
 export function ruleCauseType(trigger: RuleTrigger): string {
   if (trigger.type === 'field_changed') return `field_changed:${trigger.field ?? ''}`;
   return trigger.type;
+}
+
+/** The status name a "moves to a status" trigger names, for the History cause line (16.3). */
+export function ruleCauseStatusName(
+  trigger: RuleTrigger,
+  columns: readonly { id: string; name: string }[],
+): string | null {
+  if (trigger.type !== 'moved_to') return null;
+  return columns.find((c) => c.id === trigger.columnId)?.name ?? null;
 }
 
 // ---------------------------------------------------------------- sentence

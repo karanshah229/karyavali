@@ -41,7 +41,9 @@ import {
   readCsvRows,
   readImportFile,
   ruleEventsOf,
+  ruleCauseStatusName,
   ruleExamples,
+  ruleWriteStamp,
   ruleReferences,
   ruleSentence,
   RULE_LIMITS,
@@ -530,6 +532,24 @@ describe('automation rules', () => {
     expect(nextRunWindow(w.window, 3_600_001).window.count).toBe(1);
   });
 
+  it('stamps the status name of a "moves to a status" cause (16.3)', () => {
+    expect(ruleCauseStatusName({ type: 'moved_to', columnId: columns[1]!.id }, columns)).toBe(
+      columns[1]!.name,
+    );
+    expect(ruleCauseStatusName({ type: 'moved_to', columnId: 'gone' }, columns)).toBeNull();
+    expect(ruleCauseStatusName({ type: 'created' }, columns)).toBeNull();
+    const base = {
+      ruleId: 'r',
+      runId: 'x',
+      ruleName: 'R',
+      causeActorId: 'a',
+      causeEventId: 'e',
+      causeType: 'moved_to',
+    };
+    expect(ruleWriteStamp({ ...base, causeStatusName: 'Review' }).causeStatusName).toBe('Review');
+    expect(ruleWriteStamp(base).causeStatusName).toBeNull();
+  });
+
   it('offers examples', () => {
     expect(ruleExamples(columns).map((e) => e.key)).toEqual([
       'subtasks-done',
@@ -818,6 +838,49 @@ describe('import parsing', () => {
     const job = buildImportJob(payload, 'ABC', NOW);
     expect(job).toMatchObject({ state: 'queued', total: 3, skipped: 1, projectId: 'np1' });
     expect(importTaskId('job1', 3)).toBe('imp_job1_3');
+  });
+
+  it('reads Date field values in the step 3 date order', () => {
+    const row = {
+      row: 1,
+      title: 'Pay rent',
+      notes: '',
+      status: null,
+      statusType: null,
+      priority: null,
+      tags: [],
+      assignees: [],
+      due: null,
+      start: null,
+      ref: null,
+      issueId: null,
+      parentRef: null,
+      checklist: [],
+      fields: { 'new:5': '03/04/2026' },
+      blockedBy: [],
+      relatesTo: [],
+      archived: false,
+    };
+    const choices: ImportChoices = {
+      fileName: 'a.csv',
+      sourceKind: 'csv',
+      timeZone: 'Asia/Kolkata',
+      target: { kind: 'new', projectId: 'np1', name: 'A', key: 'A' },
+      addPeopleAsMembers: false,
+      statuses: {},
+      defaultStatus: { name: 'To Do', category: 'open' },
+      priorities: {},
+      existingTags: {},
+      fields: { 'new:5': { name: 'Paid on', type: 'date' } },
+      people: {},
+    };
+    const value = (c: ImportChoices) => {
+      const p = buildImportPayload([row], c);
+      return p.tasks[0]?.fields[p.fields[0]!.ref];
+    };
+    expect(value(choices)).toBe('2026-04-03'); // day first by default
+    expect(value({ ...choices, dayFirst: true })).toBe('2026-04-03');
+    expect(value({ ...choices, dayFirst: false })).toBe('2026-03-04');
   });
 
   it('reads a Karyavali CSV back (guard removed, Archived=Yes kept) and caps depth', () => {

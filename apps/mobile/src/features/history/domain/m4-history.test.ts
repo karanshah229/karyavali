@@ -90,6 +90,28 @@ describe('M4 History sentences (16.3)', () => {
     });
   });
 
+  it('names the status a "moves to a status" rule saw (16.3)', () => {
+    const cause = (meta: Record<string, unknown>) =>
+      eventSentences(
+        ev({
+          actorId: 'rule1',
+          actorKind: 'automation',
+          type: 'assignee_added',
+          new: 'karan',
+          meta: { ruleName: 'Review handoff', causeType: 'moved_to', ...meta },
+        }),
+        ctx,
+      )[0]?.automation?.cause;
+    expect(cause({ causeActorId: 'karan', causeStatusName: 'Review' })).toBe(
+      'After Karan moved this to Review',
+    );
+    expect(cause({ causeActorId: 'me', causeStatusName: 'Review' })).toBe(
+      'After you moved this to Review',
+    );
+    // Older entries without the status name.
+    expect(cause({ causeActorId: 'karan' })).toBe('After Karan changed the status');
+  });
+
   it('files field clean-ups under Field changes', () => {
     expect(matchesFilter(ev({ type: 'field_deleted' }), 'fields')).toBe(true);
     expect(matchesFilter(ev({ type: 'field_option_deleted' }), 'fields')).toBe(true);

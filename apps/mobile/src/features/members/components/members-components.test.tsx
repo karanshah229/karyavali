@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must use require. */
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import * as React from 'react';
 import { Share } from 'react-native';
 
@@ -106,6 +106,11 @@ describe('PeoplePicker (T10)', () => {
     );
 
     expect(screen.getByTestId(TestIds.peoplePicker.section('you'))).toBeTruthy();
+    // The "You" row's avatar uses your real name's initials, not "Y".
+    const youRow = within(screen.getByTestId(TestIds.peoplePicker.row('me')));
+    expect(youRow.getByText('You')).toBeTruthy();
+    expect(youRow.getByText('K', { includeHiddenElements: true })).toBeTruthy();
+    expect(youRow.queryByText('Y', { includeHiddenElements: true })).toBeNull();
     expect(screen.getByTestId(TestIds.peoplePicker.section('project'))).toBeTruthy();
     expect(screen.getByTestId(TestIds.peoplePicker.section('on-app'))).toBeTruthy();
     expect(screen.getByTestId(TestIds.peoplePicker.section('not-on-app'))).toBeTruthy();

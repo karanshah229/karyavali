@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/ui/icon';
@@ -64,7 +64,10 @@ export function ControlledSheet({
       portalHost={portalHost}
       {...(snapPoints ? { snapPoints, enableDynamicSizing: false } : {})}
     >
-      <SheetView testID={testID}>{children}</SheetView>
+      {/* Shrinks to the sheet's max height so a scrolling child can scroll (ActionSheet). */}
+      <SheetView testID={testID} style={styles.shrink}>
+        {children}
+      </SheetView>
     </Sheet>
   );
 }
@@ -83,7 +86,9 @@ type ActionSheetProps = {
 
 /**
  * Menu as a bottom sheet (ux-spec §7 menus: overflow ⋯, card context menu, Move to…). Each row is
- * a 48 dp button with icon and label; the sheet closes before the action runs.
+ * a 48 dp button with icon and label; the sheet closes before the action runs. The title stays put
+ * and the rows scroll when they are taller than the sheet's max height (long project pickers,
+ * import column targets).
  */
 export function ActionSheet({
   open,
@@ -103,7 +108,7 @@ export function ActionSheet({
       accessibilityLabel={title ?? 'Menu'}
       testID={testID}
     >
-      <View style={{ paddingBottom: insets.bottom + 8 }} className="pt-1">
+      <View style={styles.shrink} className="pt-1">
         {title ? (
           <Text variant="headline" role="heading" className="px-5 pb-1 pt-1">
             {title}
@@ -114,53 +119,63 @@ export function ActionSheet({
             {message}
           </Text>
         ) : null}
-        {groups.map((group, gi) => (
-          <View key={group.title ?? gi}>
-            {group.title ? (
-              <Text variant="section" role="heading" className="px-5 pb-1 pt-3">
-                {group.title}
-              </Text>
-            ) : null}
-            {group.actions.map((action) => (
-              <Pressable
-                key={action.key}
-                testID={action.testID}
-                disabled={action.disabled}
-                role={action.checked !== undefined ? 'radio' : 'button'}
-                accessibilityLabel={[action.label, action.detail].filter(Boolean).join(', ')}
-                accessibilityState={{
-                  disabled: !!action.disabled,
-                  ...(action.checked !== undefined ? { checked: action.checked } : {}),
-                }}
-                onPress={() => {
-                  onClose();
-                  // Runs once the sheet has finished closing, so a dialog or sheet it opens is shown.
-                  runAfterSheetsClose(action.onPress);
-                }}
-                className={cn(
-                  'min-h-12 flex-row items-center gap-3 px-5 py-3 active:bg-accent',
-                  action.disabled && 'opacity-40',
-                )}
-              >
-                {action.icon ? (
-                  <Icon
-                    as={action.icon}
-                    size={20}
-                    className={action.destructive ? 'text-destructive' : 'text-foreground'}
-                  />
-                ) : null}
-                <View className="flex-1">
-                  <Text className={cn(action.destructive && 'text-destructive')}>
-                    {action.label}
-                  </Text>
-                  {action.detail ? <Text variant="muted">{action.detail}</Text> : null}
-                </View>
-                {action.checked ? <Icon as={Check} size={20} className="text-primary" /> : null}
-              </Pressable>
-            ))}
-          </View>
-        ))}
+        <ScrollView
+          testID={testID ? `${testID}-scroll` : undefined}
+          style={styles.shrink}
+          contentContainerStyle={{ paddingBottom: insets.bottom + 8 }}
+          alwaysBounceVertical={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {groups.map((group, gi) => (
+            <View key={group.title ?? gi}>
+              {group.title ? (
+                <Text variant="section" role="heading" className="px-5 pb-1 pt-3">
+                  {group.title}
+                </Text>
+              ) : null}
+              {group.actions.map((action) => (
+                <Pressable
+                  key={action.key}
+                  testID={action.testID}
+                  disabled={action.disabled}
+                  role={action.checked !== undefined ? 'radio' : 'button'}
+                  accessibilityLabel={[action.label, action.detail].filter(Boolean).join(', ')}
+                  accessibilityState={{
+                    disabled: !!action.disabled,
+                    ...(action.checked !== undefined ? { checked: action.checked } : {}),
+                  }}
+                  onPress={() => {
+                    onClose();
+                    // Runs once the sheet has finished closing, so a dialog or sheet it opens is shown.
+                    runAfterSheetsClose(action.onPress);
+                  }}
+                  className={cn(
+                    'min-h-12 flex-row items-center gap-3 px-5 py-3 active:bg-accent',
+                    action.disabled && 'opacity-40',
+                  )}
+                >
+                  {action.icon ? (
+                    <Icon
+                      as={action.icon}
+                      size={20}
+                      className={action.destructive ? 'text-destructive' : 'text-foreground'}
+                    />
+                  ) : null}
+                  <View className="flex-1">
+                    <Text className={cn(action.destructive && 'text-destructive')}>
+                      {action.label}
+                    </Text>
+                    {action.detail ? <Text variant="muted">{action.detail}</Text> : null}
+                  </View>
+                  {action.checked ? <Icon as={Check} size={20} className="text-primary" /> : null}
+                </Pressable>
+              ))}
+            </View>
+          ))}
+        </ScrollView>
       </View>
     </ControlledSheet>
   );
 }
+
+const styles = StyleSheet.create({ shrink: { flexShrink: 1 } });

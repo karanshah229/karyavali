@@ -265,6 +265,7 @@ export function ImportScreen() {
     targetInfo,
     addPeopleAsMembers: addPeople,
     mappings,
+    dayFirst,
     jsonFields: json ? (json.data.projects[jsonIndex]?.fields ?? []) : undefined,
     statuses,
     priorities,

@@ -105,6 +105,8 @@ export interface AutomationHistoryMeta {
   causeEventId: string | null;
   /** created | moved_to | completed | subtasks_done | field_changed:{field}. */
   causeType: string | null;
+  /** moved_to: the status name ("After {name} moved this to {status}"); null on older entries. */
+  causeStatusName?: string | null;
 }
 
 /** Meta of M4 field and provenance entries. */

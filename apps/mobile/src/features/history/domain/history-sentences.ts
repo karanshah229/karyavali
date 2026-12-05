@@ -807,8 +807,12 @@ export function automationOf(
       .join('');
   if (name) {
     if (causeType === 'moved_to') {
-      // The cause carries no status name (causeType is just 'moved_to'): say what changed.
-      cause = text(M4_HISTORY_SENTENCES.cause_changed, { name, field: H.statusWord });
+      // "After Karan moved this to Review" (16.3); entries written before the server stamped
+      // the status name fall back to saying what changed.
+      const status = metaString(e, 'causeStatusName');
+      cause = status
+        ? text(M4_HISTORY_SENTENCES.cause_moved, { name, status })
+        : text(M4_HISTORY_SENTENCES.cause_changed, { name, field: H.statusWord });
     } else if (causeType === 'created') cause = text(M4_HISTORY_SENTENCES.cause_created, { name });
     else if (causeType === 'completed')
       cause = text(M4_HISTORY_SENTENCES.cause_completed, { name });

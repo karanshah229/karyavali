@@ -219,6 +219,8 @@ describe('choices and payload', () => {
       people: { 'amit shah': { personId: 'a', reason: 'name' } },
     };
     const choices = toImportChoices(c);
+    expect(choices.dayFirst).toBe(true);
+    expect(toImportChoices({ ...c, dayFirst: false }).dayFirst).toBe(false);
     expect(choices.people).toEqual({ 'amit shah': 'a' });
     expect(Object.values(choices.fields)).toEqual([{ name: 'Room', type: 'select' }]);
     const payload = buildPayload(read.rows, read, c);

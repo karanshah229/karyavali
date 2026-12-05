@@ -426,6 +426,8 @@ export type WizardChoices = {
   targetInfo: TargetInfo;
   addPeopleAsMembers: boolean;
   mappings: readonly ColumnMapping[];
+  /** Step 3 date order: day first ("3 April") or month first ("March 4"). Default day first. */
+  dayFirst?: boolean;
   /** JSON fields by id (`json:{id}`), from the chosen file project. */
   jsonFields?: readonly {
     id: string;
@@ -496,6 +498,7 @@ export function toImportChoices(c: WizardChoices): ImportChoices {
     existingTags: existingTagIds(c.targetInfo),
     fields: fieldChoices(c),
     people,
+    dayFirst: c.dayFirst ?? true,
   };
 }
 
