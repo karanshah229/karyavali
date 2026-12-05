@@ -1,6 +1,6 @@
-# Karyavali UX spec — validated IA, flows and M0/M1/M2/M3 screens
+# Karyavali UX spec — validated IA, flows and M0/M1/M2/M3/M4 screens
 
-Status: **v1.0, validated 2026-11-29** by the UX validator. **M2 screen specs (section 12) added 2026-12-05 and validated 2026-12-05** by an independent UX validator (fixes applied in place; challenges listed in the validation report, not applied). **M3 screen specs (section 12A) added 2026-12-05 and validated 2026-12-05** by an independent UX validator (fixes applied in place; challenges listed in the validation report, not applied). Replaces `design/ia-proposal.md` as the design source of truth. Visual tokens live in [design-tokens.md](design-tokens.md).
+Status: **v1.0, validated 2026-11-29** by the UX validator. **M2 screen specs (section 12) added 2026-12-05 and validated 2026-12-05** by an independent UX validator (fixes applied in place; challenges listed in the validation report, not applied). **M3 screen specs (section 12A) added 2026-12-05 and validated 2026-12-05** by an independent UX validator (fixes applied in place; challenges listed in the validation report, not applied). **M4 screen specs (section 12B) added 2026-12-05** (not yet validated). Replaces `design/ia-proposal.md` as the design source of truth. Visual tokens live in [design-tokens.md](design-tokens.md).
 
 Words in this file follow `product/glossary.md`. Where this spec conflicts with `features/decisions-log.md`, the decision log wins; my objections are listed in [Decisions I challenge](#20-decisions-i-challenge) and are not applied here unless stated.
 
@@ -21,6 +21,7 @@ Bar: an app Apple could ship as a default iPhone app (Reminders, Notes, Calendar
 11. M1 screen specs
 12. M2 screen specs
 12A. M3 screen specs
+12B. M4 screen specs
 13. Where M2–M4 features will live
 14. Interaction details
 15. Platform differences (iOS and Android)
@@ -171,9 +172,20 @@ flowchart TD
   PPL -. M3 .-> GRS[Groups] -.-> GR[Group]
   GRS & GR -. M3 sheet .-> PP
   IN -. M3 daily summary .-> MT
+  PSET -. M4 .-> FLD[Fields] -. M4 sheet .-> EFLD[Edit field]
+  PSET -. M4 .-> RUL[Rules] -. M4 .-> ERUL[Edit rule]
+  PSET -. M4 sheet .-> EXP[Export]
+  PSET -. M4 sheet .-> SVT[Save as template]
+  NP -. M4 push in sheet .-> TPL[Templates] -.-> TPV[Template preview]
+  SET -. M4 .-> IMX[Import and export]
+  IMX -. M4 .-> EXP
+  IMX -. M4 .-> IMP[Import wizard]
+  TD -. M4 sheet .-> FOP[Field options]
+  TD -. M4 History entry, owner .-> ERUL
+  IN -. M4 rule paused .-> ERUL
 ```
 
-Solid lines are M0/M1. Dotted lines arrive in M2 or later (M3 lines are labelled M3).
+Solid lines are M0/M1. Dotted lines arrive in M2 or later (M3 and M4 lines are labelled).
 
 ### Tab bar by milestone
 
@@ -183,7 +195,7 @@ Solid lines are M0/M1. Dotted lines arrive in M2 or later (M3 lines are labelled
 | M1 | My Tasks · Projects · Search | Full function. |
 | M2a | My Tasks · Projects · Search | Shared work ships without push, so no Inbox yet (an empty Inbox for a release breaks verdict change 1). |
 | M2b | My Tasks · Projects · Inbox · Search | Inbox inserted third, with an unread badge (12.2). Search stays trailing (iOS 26 places the search tab apart at the trailing edge), so My Tasks and Projects keep their positions. |
-| M3, M4 | Same as M2 | New features live inside existing screens. No fifth tab. |
+| M3, M4 | Same as M2 | New features live inside existing screens (M4: J5, J2, P1, T3). No fifth tab. |
 
 ---
 
@@ -252,7 +264,17 @@ ID prefixes: O onboarding, S shell, P profile, T tasks, J projects, X search, I 
 | P9 | Groups | Your named sets of people | P3 "Groups" row | Push | M3 |
 | P10 | Group | Rename, add and remove people, delete | P9 row | Push | M3 |
 | — | Presence pill, Daily summary | Who has the task open; morning summary | T3 nav bar; P7 and Inbox | Component; Inbox row | M3 |
-| — | M4 screens | Fields, Rules, Import/Export, Templates | See section 13 | — | M4 |
+| J18 | Fields | The Owner's list of custom fields | J5 "Advanced" → "Fields" | Push | M4 |
+| J19 | Edit field | Name, type, Select options | J18 "Add", row | Sheet (medium; large for Select) | M4 |
+| J20 | Rules | The Owner's list of automation rules, on/off, order | J5 "Advanced" → "Rules" | Push | M4 |
+| J21 | Edit rule | When → Only if → Then builder; recent runs | J20 "Add", row, example; paused-rule Inbox row; History entry (Owner) | Push | M4 |
+| J22 | Templates | Blank, built-in and saved templates | J2 "Start from a template" | Push inside the J2 sheet | M4 |
+| J23 | Template preview | What a template sets up; "Use template" | J22 row | Push inside the J2 sheet | M4 |
+| J24 | Save as template | Save this project's structure | J5 "Data" → "Save as template…" | Sheet (medium) | M4 |
+| T23 | Field options | Pick a Select value when there are more than 8 options | T3 field row; Table cell | Sheet (medium) | M4 |
+| P11 | Import and export | Start an import or an export | P1 "Data" → "Import and export" | Push | M4 |
+| P12 | Export | Choose project, format; make and hand over the file | P11; J5 "Data" → "Export project…" | Sheet (medium); push in P1's stack on iOS from P11 | M4 |
+| P13 | Import | File → where to → columns → values → people → review → progress | P11 "Import tasks from a file…" | Push steps in P1's stack (iOS); full-screen dialog (Android) | M4 |
 
 ---
 
@@ -665,7 +687,7 @@ iOS: large sheet with its own nav stack, "Done" at top right. Android: push with
 | General | "Appearance" | "System" / "Light" / "Dark" → P5 | M0 |
 | General | "Default project" | Project name → picker; used by quick add outside a project | M1 |
 | General | "Notifications" | → P7 | M2 |
-| Data | "Import and export" | → M4 screens | M4 |
+| Data | "Import and export" | → P11 (12B.12) | M4 |
 | About | "About Karyavali" | → P6 | M0 |
 | (footer) | "Sign out" | Destructive text button | M0 |
 
@@ -775,7 +797,7 @@ Swipe: leading "Pin"; trailing "Archive". Long-press menu: "Pin"/"Unpin", "Proje
 | Field | Text, uppercase | "Key" · helper "Used in task IDs, like HOME-12." | Auto-derived from name (first letters, 2–5 chars) until the user edits it. Allowed A–Z and 0–9, starts with a letter |
 | Field | Multiline | "Description (optional)" | Max 280 |
 | Footnote | Text | "Starts with To do, Doing and Done. You can change these later." | — |
-| (M4) | Row | "Start from a template" | — |
+| (M4) | Row | "Start from a template" | → J22 (12B.16) |
 
 Errors: key taken among your projects: "You already use HOME. Try another key." Key too short: "Use 2 to 5 letters." On Create: sheet closes, J3 of the new project pushes, quick add is **not** auto-opened (the empty board invites it).
 
@@ -851,7 +873,7 @@ Filters persist per project per device until reset. When any filter is on, the "
 | Board | "Statuses" ({n}) | → J6 |
 | Board | "Tags" ({n}) | → J8 |
 | (M2) People | "Members" ({n}), "Default completion" ("Anyone completes" / "Everyone completes") | → J12; menu |
-| (M4) Advanced | "Fields", "Rules" | Shown only to owners, only from M4 |
+| (M4) Advanced | "Fields", "Rules" | Shown only to owners, only from M4 (12B.18). M4 also adds a "Data" section: "Export project…", "Save as template…" |
 | Tasks | "Archived tasks", "Deleted tasks" | → J9, J10 |
 | Danger | "Archive project" | Alert: "Archive Home setup?" / "It moves to Archived projects. You can unarchive it anytime." / "Archive" · "Cancel" |
 | Info | Footnote | "Created by You on 3 Dec 2026." |
@@ -2321,6 +2343,651 @@ testIDs: `people.groups-row`, `groups.screen`, `groups.new`, `groups.row-{groupI
 | I1 Inbox | New rows: daily summary, task moved, Linked task stopped updating; status rows for originals of your Linked tasks (16.3) |
 | X1 Search | Linked tasks only when the original isn't visible; old IDs of moved tasks still match ("Go to WORK-4", subtitle "Now HOME-13") |
 
+## 12B. M4 screen specs
+
+Milestone M4, "Power" (`product/milestones.md`): custom fields (B17), automation rules (J1, E3), import and export (J6, J7) and project templates (A6). Exit: a Jira export imports into a project; a simple rule runs. Same format as sections 12 and 12A: purpose, entry points, regions top to bottom, states, interactions, platform notes, strings, accessibility and testIDs. Strings in quotes are final; they are also collected in 16.2 and 16.3.
+
+**M4 rule.** Nothing in this section exists before M4, and every feature extends a place that already exists (section 13). No disabled or "coming soon" controls before then. Power stays out of sight until someone asks for it (milestones risk table):
+- A new blank project shows nothing from M4 in J3 or T3. Field rows appear in T3 only after the Owner adds a field; rules show only through their effects (History).
+- "Fields" and "Rules" live in one "Advanced" section near the bottom of J5, shown to the Owner only.
+- Import and export sit in P1 under "Data" and in J5 under "Data". Templates are one row in J2.
+
+**Words.** "Field" is a custom field (an owner-made detail such as Cost). The built-in ones (Status, Due date, Priority, Tags, Assignees, Start date) are not called fields on screen. "Rule" is one automation rule; "Automation" is only the actor name in History and Inbox. Never say "workflow", "transition", "trigger", "post-function", "issue" or "custom field" on screen (glossary dropped words, 16.1). Inside the rule editor the three parts are "When", "Only if" and "Then".
+
+testIDs follow `apps/mobile/src/constants/test-ids.ts` (`<screen>.<element>`, kebab-case, dynamic ids slugged). Existing ids keep their meaning. Custom field Table columns use the column key `field-{fieldId}`.
+
+### 12B.1 Who can do what in M4
+
+Extends the 12.1 and 12A.1 tables.
+
+| Action | Owner | Member | Viewer | Assignee only (not a member) |
+|---|---|---|---|---|
+| Add, rename, reorder and delete fields and options | Yes | No | No | No |
+| Set field values on a task | Yes | Yes | No (read only) | No (read only) |
+| Filter, sort, group and show Table columns by field | Yes | Yes | Yes | Not a member (sees values in T3) |
+| See, add, edit, turn on/off and delete rules | Yes | No | No | No |
+| Their changes start rules | Yes | Yes | Yes (on tasks assigned to them) | Yes |
+| Export a project | Yes | Yes | Yes | No. Task-only tasks are never exported |
+| Export everything | Projects where you are Owner, Member or Viewer | | | |
+| Import into a new project | Anyone (you become its Owner) | | | |
+| Import into an existing project | Yes | No | No | No |
+| Save the project as a template | Yes | No | No | No |
+| Start a project from a template | Anyone (J2) | | | |
+
+Members and Viewers see rule effects only as History entries ("Automation "{rule}"") and Inbox rows. Rules and fields follow 12.1's live-rights rule: if ownership moves while J18–J21 are open, those screens pop back to J5 in its non-owner form, without an alert.
+
+### 12B.2 Custom fields: the rules
+
+Purpose: let a project add the one or two details its tasks need (Cost, Room, Booking reference, Paid) without turning every task into a form. This settles the open question "Custom fields: types supported and whether they appear on cards" (`process/open-questions.md`; A71–A75).
+
+**Types (five, final):**
+
+| Type | Holds | T3 editor | Empty state | Why it is in |
+|---|---|---|---|---|
+| Text | One line of text, up to 500 characters; wraps when shown. Web addresses are tappable, as in notes | In place | "Add" | Booking references, addresses, sizes |
+| Number | A whole number or decimal, up to 15 digits and 4 decimal places, in the phone's number format | In place, decimal keypad | "Add" | Cost, quantity, distance |
+| Date | A calendar day (no time) | T5 sheet, date only | "Add" | Dates that are not due or start: "Delivery", "Warranty ends" |
+| Select | One option from a list of up to 20 | Menu (8 options or fewer), else T23 sheet | "Add" | Room, Platform, Size |
+| Yes or no | On or off | Switch | Off ("No"); there is no empty state | Paid, Approved, Needs ladder |
+
+**Left out on purpose:**
+
+| Type | Why not |
+|---|---|
+| Multi-select | Tags already are a coloured multi-select per project. Two ways to do one thing is the Jira weight we drop |
+| Person | Assignees exist. A second person field raises questions with no simple answer: does it give access, does it notify, does it count for My Tasks |
+| URL / link | Web-URL links are OUT (C8). A Text field shows a typed web address as tappable text, which covers the need |
+| Long text, rich text | That is the task's notes |
+| Formula, rollup, currency, rating, time | Reports and estimates are OUT (J5, B12). Currency is a Number named "Cost (₹)" |
+
+**Limits and rules:**
+
+| Topic | Rule |
+|---|---|
+| Fields per project | Up to 10 |
+| Field name | 1–24 characters, unique in the project ignoring case. Not one of the built-in names: Title, Notes, Status, Priority, Tags, Assignees, Due date, Start date, Time spent, Creator, ID |
+| Select options | 1–20 per field; option name 1–30 characters, unique in the field ignoring case. Options have an order and no colour |
+| Type | Chosen when the field is made; never changes afterwards (no conversion rules to explain) |
+| Required, default value, help text, per-status fields | None. Required fields are OUT (E4); the rest add weight for little gain |
+| Shown in T3 | Every field of the project, on every task, always (empty ones show "Add"), so T3 keeps one shape per project (verdict change 6). Order = the J18 order |
+| Shown on cards and rows | **Never.** Card layout customisation is OUT (D12), and a card that grows with every field is the clutter M4 must avoid. Fields are reachable in T3, the Table view and filters |
+| Linked tasks | Never shared (A43): no field rows, no field cells, filters by field never match a Linked task |
+| Quick add (T2) | No field chips (quick add stays fast). Fields are set in T3 or the Table |
+| Who | Owner defines (J18); Owner and Members set values; Viewers and task-only assignees read them in T3 |
+| Rename a field or option | Applies everywhere at once; History shows the new name; no per-task History entry |
+| Delete a field | Its values are cleared from every task; each task that had a value gets a History entry; rules that use it pause (12B.7) |
+| Delete an option | Tasks with that option become empty, each with a History entry; rules that use it pause |
+| Move to project, Make a copy, Repeat, Templates | Values carry over to a field with the same name and type in the target (ignoring case). Others are left out and the T19 alert / T16 footnote names them. Repeat copies every value (same project) |
+| Search | Text values and Select option names are searched (X1 and the J3 search button) |
+| Offline | Values edit offline like any field. Field definitions edit offline too and apply when they sync |
+
+### 12B.3 J18 Fields
+
+Purpose: the Owner's list of the project's fields. Entry: J5 → "Advanced" → "Fields". Container: push.
+
+| Region | Control | Label / content | Behaviour |
+|---|---|---|---|
+| Nav | Title, trailing | "Fields" · "Add" (plus icon, label "Add field") | → J19 new. Hidden at 10 fields |
+| Intro | Footnote, muted | "Fields add your own details to every task in {project}, like Cost or Room. They show in each task, after Assignees." | — |
+| List | Rows, J18 order | Drag handle (iOS Edit mode; Android always visible) · type icon · name · trailing type label, muted: "Text", "Number", "Date", "Select · {n} options", "Yes or no" | Tap → J19 edit. Trailing swipe "Delete". Long-press: "Edit", "Move up", "Move down", "Delete" |
+| List end | Row | "+ Add field" | → J19 new. Hidden at 10 |
+| Footnote | Text | "Up to 10 fields. Fields don't show on cards." | — |
+
+Type icons (Lucide): Text `type`, Number `hash`, Date `calendar-days`, Select `circle-dot`, Yes or no `toggle-left`. The same icon leads each T3 row.
+
+Delete alert: "Delete the field {field}?" / "It's removed from {n} tasks. History keeps a record." (0 tasks: "No tasks use it yet.") + when rules use it: "{n} rules use it. They'll be paused." / "Delete" (red) · "Cancel".
+
+| State | Shows |
+|---|---|
+| No fields | Empty state (9.5), icon `list-plus`: "No fields yet" / "Add your own details to tasks, like Cost or Room." / "Add field" |
+| 10 fields | "Add" and "+ Add field" hidden; footnote stays |
+| Loading | Never (fields live on the project, which is always cached) |
+| Offline | Works; changes save on the phone and apply when they sync |
+| Not the Owner (ownership moved while open) | Pops to J5 (12B.1) |
+| Archived project | Read-only: no "Add", no swipe, rows open J19 read-only |
+
+Reorder: drag, or "Move up" / "Move down" (menu and screen reader actions, 2.5.7). The order is the T3 row order and the Table column order.
+
+Accessibility: rows read "Cost, Number field. Double-tap to edit." with actions Move up, Move down, Delete.
+
+testIDs: `project-settings.fields-row`, `fields.screen`, `fields.add`, `fields.add-row`, `fields.row-{fieldId}`, `fields.row-delete-{fieldId}`, `fields.move-up`, `fields.move-down`, `fields.delete-confirm`, `fields.empty-title`, `fields.empty-add`, `fields.limit-note`.
+
+### 12B.4 J19 Edit field (sheet)
+
+Container: medium sheet; large for Select (the options list). Android: modal bottom sheet, full-screen dialog when the options list is long (J2 rule).
+
+| Region | Control | Label / content | Behaviour |
+|---|---|---|---|
+| Nav | Leading / title / trailing | "Cancel" · "New field" or "Edit field" · "Add" or "Save" | Trailing disabled until valid |
+| Field | Text | "Name", placeholder "Cost" | Autofocus on new; max 24 |
+| Section "TYPE" (new field) | Radio list, each with a subtitle | "Text" / "A line of words or numbers" · "Number" / "Amounts, counts and sizes" · "Date" / "A day on the calendar" · "Select" / "One choice from a list" · "Yes or no" / "A switch that's on or off" | Default none; "Add" needs a type |
+| Type (existing field) | Read-only row | "Type" · "Number" | Footnote: "A field's type can't change. Add a new field instead." |
+| Section "OPTIONS" (Select only) | Rows: drag handle · inline text field · trailing swipe "Delete" | — | Return adds the next option row. "Move up" / "Move down" in the long-press menu |
+| | Row | "+ Add option" | Hidden at 20 |
+| Footnote (Select) | Text | "Up to 20 options." | — |
+| Footer (existing field) | Destructive text button | "Delete field" | J18 delete alert |
+
+Validation (inline, under the field, icon + text):
+- "Give the field a name."
+- "There's already a field called "{name}"."
+- "Karyavali already uses "{name}". Try another name."
+- "Add at least one option."
+- "Each option needs a name."
+- ""{option}" is already in the list."
+
+Deleting an option that tasks use: alert "Delete the option "{option}"?" / "{field} is cleared on {n} tasks. History keeps a record." (+ "{n} rules use it. They'll be paused.") / "Delete" (red) · "Cancel". An option no task uses is removed without an alert. Renaming an option needs no alert.
+
+Discard: "Cancel" or swipe down with changes → "Discard changes?" / "Discard" · "Keep editing" (T10 pattern).
+
+On "Add": the sheet closes, the new row appears in J18 with the new-item highlight (14.3), and every task in the project shows the new row in T3 (empty, "Add").
+
+Accessibility: type options are radio items with the subtitle as hint. Option rows are text fields labelled "Option {n}"; delete and reorder are screen reader actions.
+
+testIDs: `edit-field.sheet`, `edit-field.cancel`, `edit-field.save`, `edit-field.name-input`, `edit-field.name-error`, `edit-field.type-{text|number|date|select|yesno}`, `edit-field.type-locked`, `edit-field.option-{optionId}`, `edit-field.option-input-{optionId}`, `edit-field.option-delete-{optionId}`, `edit-field.add-option`, `edit-field.options-error`, `edit-field.option-delete-confirm`, `edit-field.delete`, `edit-field.discard-confirm`.
+
+### 12B.5 Fields in T3, and T23 Field options (sheet)
+
+**Placement.** Field rows join the Properties group after Assignees and before Start date and Time spent: always-shown rows first, then rows that appear only when set, so the top of T3 keeps its shape (verdict change 6). 12.4.1 order becomes: Due date, Priority, Tags, Assignees, **fields (J18 order)**, Start date, Time spent.
+
+**Row anatomy.** Type icon · field name · value (trailing on iOS, under the name on Android and at large text). Empty: "Add" in `--muted-foreground`. Rows have no section header: they are properties like the others.
+
+| Type | Shows | Tap (Owner and Members) |
+|---|---|---|
+| Text | The text, wrapped, up to 3 lines, then "more" (expands in place) | The value turns into an inline field (up to 500 characters; Return ends editing, no newlines). A counter appears after 450. Saves on blur |
+| Number | "1,250.5" in the phone's number format | Inline field with a decimal keypad. An unreadable value restores the old one with "Enter a number." Emptying it clears the field |
+| Date | "Fri 5 Dec" (date rules from 16.1; never red, it isn't a due date) | T5 with the field name as the header, quick options "Today", "Tomorrow", "Next week", "No date", the calendar; no "Add a time", no "Repeat" |
+| Select | The option name | 8 options or fewer: menu with "None" then the options, current checked. More than 8: T23 |
+| Yes or no | Native switch, trailing | The whole row toggles it (switch role); selection haptic |
+
+Read-only (Viewers, task-only assignees, archived tasks): value only, no chevron, no "Add" (empty shows "None"); Yes or no shows the word "Yes" or "No" instead of a switch, so it doesn't look tappable.
+
+**T23 Field options (sheet).** Medium sheet: title = field name, "Done"; a search field when there are more than 12 options ("Search options"); radio list "None", then the options in order. Tap selects and closes.
+
+| State | Shows |
+|---|---|
+| Field added while T3 is open | Row fades in with the new-item highlight |
+| Field deleted while T3 is open | Row fades out; an inline edit in progress is dropped (the value no longer exists) |
+| Option deleted while selected | Value becomes empty ("Add") |
+| Pending sync | Value shows at once; History "Waiting to sync" |
+| Rejected on sync (field deleted before the edit synced) | The 11 T3 sync-failed row: "Couldn't save your changes." with the reason "That field was deleted." |
+| Linked task | No field rows (12A.6) |
+
+History entries are in 16.3 (M4). Field edits are never notified (like priority and tags).
+
+Accessibility: each row is one element, "Cost, 1,250.5. Button." / "Room, empty. Button." / Yes or no: "Paid, switch, on". The inline Number field has the label "{field}, number". Read-only rows drop the button role.
+
+testIDs: `task.field-row-{fieldId}`, `task.field-input-{fieldId}`, `task.field-error-{fieldId}`, `task.field-switch-{fieldId}`, `task.field-menu-{fieldId}`, `task.field-option-{fieldId}-{optionId}` (menu items, `none` for None), `field-picker.sheet`, `field-picker.search`, `field-picker.done`, `field-picker.option-{optionId}`, `field-picker.none`.
+
+### 12B.6 Fields in views, filters, sort and search
+
+| Place | Change |
+|---|---|
+| J4 Filter and sort, new section "FIELDS" (only when the project has fields; after Tags) | One control per field, in J18 order. Select: multi-select option chips + "Empty". Yes or no: single choice "Any" · "Yes" · "No". Date: single choice "Any" · "Before today" · "Today" · "This week" · "Later" · "Empty". Number: single choice "Any" · "Has a value" · "Empty". Text: single choice "Any" · "Has a value" · "Empty" (the search button finds words) |
+| J4 "Sort by" | Adds Number, Date and Select fields by name, after "Last updated" (Select sorts by option order). Text and Yes or no are not sortable. Empty values sort last in both directions |
+| J4 "Group by" (List) | Adds Select fields by name. Sections in option order, then "No {field}" |
+| J4 "Lanes" (Swimlanes) | Adds Select fields after "Tag". Lanes in option order, then "No {field}" (lane key `field-{optionId}`, `field-none`). Drag never changes the lane (A61) |
+| J14 Table / J17 Columns | Each field is an optional column, off by default, listed after the built-in columns in J18 order. J17 is show/hide only with a fixed order (decisions-log 2026-12-05, M3 challenge 5) |
+| J14 cells | Text: first line. Number: formatted. Date: "5 Dec". Select: option name. Yes or no: "Yes" / "No". Empty: "—". Linked tasks: "—" |
+| J14 cell editing (Owner and Members) | Select → menu or T23; Date → T5 (field variant); Yes or no → menu "Yes" · "No" (a tap never flips it by accident); Text and Number → T3, scrolled to that row with its field focused |
+| J14 header sort | Number, Date and Select headers sort (same setting as J4). Text and Yes or no headers are not buttons |
+| J3 chips row | Unchanged. No quick chips for fields (the "Filter" chip count includes field filters) |
+| My Tasks filter | Unchanged. Fields are per project, like tags |
+| Saved filters (12.14) | Field filters are saved with the rest. If a field or option is deleted later, that part of the saved filter is dropped quietly and the rest still applies |
+| X1 Search and J3 search | Also match Text values and Select option names |
+| Calendar (J15) | Plots due dates only (A60). Date fields are not drawn |
+
+Accessibility: J4 field controls use the same chip and radio roles as the built-in sections, with the field name as the group label. Table rows add visible field columns to their label ("Cost 1,250"), as 12A.10 requires.
+
+testIDs: `filters.section-fields`, `filters.field-{fieldId}-{optionId|empty|any|yes|no|has-value|before-today|today|this-week|later}`, `filters.sort-field-{fieldId}`, `filters.group-field-{fieldId}`, `filters.lanes-field-{fieldId}`, `table-columns.toggle-field-{fieldId}`; Table header and cells use the existing patterns with column key `field-{fieldId}`.
+
+### 12B.7 Automation rules: the rules
+
+Purpose: let the Owner hand off the small repeated moves ("when all subtasks are done, move it to Done"), with a builder simple enough to read as one sentence. Each rule is **one "When", up to three "Only if" conditions (all must match), and one to three "Then" actions**. No branches, no "or", no scheduled rules, no rules that start other rules.
+
+**When (one per rule)**
+
+| Option | Picks | Starts when |
+|---|---|---|
+| "A task is created" | — | A person creates a task or subtask here (quick add, T3 subtask, Make a copy into this project). Not imported tasks, the next one of a repeat, tasks moved in, starter tasks from a template, or Linked tasks |
+| "A task moves to a status" | A status | A person moves a task into that status from another one (drag, picker, circle, Table) |
+| "A task is completed" | — | A task enters any Done status from a status that isn't Done (in "Everyone completes", when the task completes) |
+| "All subtasks of a task are done" | — | A person completes the last open direct subtask of a task that isn't done. Actions apply to the **parent** |
+| "A field changes" | Priority, Due date, Tags, Assignees, or a custom field | A person changes that value (set, change or clear) |
+
+**Only if (0–3; all must match; checked on the task as it is after the change)**
+
+| Option | Picks |
+|---|---|
+| "Priority is…" | One or more levels, "None" included |
+| "Status is…" | One or more statuses |
+| "Has the tag…" / "Doesn't have the tag…" | One tag |
+| "Is assigned to…" | One person in the project, or "The person who made the change" |
+| "Has no assignees" | — |
+| "Is a subtask" / "Isn't a subtask" | — |
+| "{field} is…" (custom fields) | Select: one or more options or "Empty". Yes or no: "Yes" / "No". Number: "more than", "less than", "equal to" a number, or "Empty" / "Has a value". Date and Text: "Empty" / "Has a value" |
+
+**Then (1–3; run in order)**
+
+| Option | Picks | Notes |
+|---|---|---|
+| "Move to a status…" | A status | Can't be the status the "When" moves into. Never completes a blocked task (skipped, see failures) |
+| "Set priority…" | A level or "None" | — |
+| "Add a tag…" / "Remove a tag…" | One tag | — |
+| "Assign…" | "The person who made the change", "The creator", or a person in the project (Owner, Member or Viewer) | Adds; never removes other assignees. Up to 10 assignees (A22): skipped when full |
+| "Set the due date…" | "Today", "Tomorrow", "In {n} days" (1–365, stepper), "Remove the due date" | Date only, counted from the day the rule runs in the project Owner's time zone. Keeps an existing time of day if set |
+| "Set {field}…" (custom fields) | A value of that type, or "Clear" | Text and Number take a typed value |
+| "Archive the task" | — | Also archives its subtasks, as by hand |
+
+Not offered, on purpose: sending messages, WhatsApp, email (I2 OUT) or web requests (J2 OUT); creating tasks; comments by a rule; deleting; moving to another project; scheduled or overdue-based rules (no extra scheduler job; A78).
+
+**How rules run**
+
+| Topic | Rule |
+|---|---|
+| Where | On Karyavali's servers, a few seconds after the person's change syncs. Offline changes start rules when they sync |
+| Whose changes start rules | **Only people's changes.** Changes made by rules, by the app itself (repeats, Linked task updates, import, template starter tasks) and by Move to project never start rules. This is the loop protection: a rule can't start itself or another rule, so loops are impossible. Footnote in J20 says so |
+| Several rules | They run from top to bottom (J20 order). Each checks its "Only if" on the task as the earlier rules left it. If two rules set the same thing, the lower one wins |
+| Which tasks | Live, unarchived tasks of this project, any level. Never Linked tasks, archived or deleted tasks, or tasks in an archived project |
+| Who it acts as | "Automation "{rule name}"" in History and Inbox. The person whose change started it is treated as the actor for notifications: they get nothing (12B.10) |
+| Limits | Up to 10 rules per project (on or off). Name 1–40 characters |
+| Runaway guard | A rule that runs more than 500 times in an hour pauses itself ("it ran too often") and the Owner gets an Inbox row. Imports never count because they never start rules |
+
+**Failures**
+
+| Case | What happens | Owner sees |
+|---|---|---|
+| A status, tag, field or option the rule uses is deleted | The rule pauses at once. The J6/J8/J18/J19 delete alerts warn first ("{n} rules use {status}. They'll be paused.") | J20 row "Paused: the status Review was deleted"; Inbox row (16.3); J21 highlights the broken part |
+| A person the rule assigns leaves or is removed from the project | The rule pauses. J12's remove alert warns: "{n} rules assign {name}. They'll be paused." | Same |
+| An action can't apply this time (task is blocked and the action completes it; 10 assignees already; task already in that status or already has that value; the task was deleted or archived before the rule ran) | That action is skipped; the others still run. Nothing is written for a skipped action | "RECENT RUNS" in J21: "Skipped: HOME-12 is blocked" |
+| The rule ran too often | Pauses (runaway guard) | J20 row "Paused: it ran too often"; Inbox row |
+| A paused rule | Never runs. Turning its switch on opens J21 to fix the broken part first; "it ran too often" can be turned on again directly | — |
+
+### 12B.8 J20 Rules
+
+Purpose: the Owner's list of the project's rules. Entry: J5 → "Advanced" → "Rules". Container: push.
+
+| Region | Control | Label / content | Behaviour |
+|---|---|---|---|
+| Nav | Title, trailing | "Rules" · "Add" (plus icon, label "Add rule") | → J21 new. Hidden at 10 rules |
+| Intro | Footnote, muted | "Rules make changes for you when something happens to a task in {project}." | — |
+| List | Rows, run order | Drag handle (Edit mode / always on Android) · name (`body` semibold) · the rule as a sentence (`subhead`, muted, up to 3 lines) · trailing switch | Tap row → J21. Switch turns the rule on/off at once (selection haptic). Long-press: "Edit", "Move up", "Move down", "Turn off" / "Turn on", "Delete" |
+| Row, paused | Under the sentence | Alert-triangle icon + "Paused: {reason}" in `--destructive` | Switch shows off; turning it on opens J21 at the broken part |
+| Row, waiting | Under the sentence | Clock icon + "Waiting to sync" | Saved on this phone; runs after it syncs |
+| List end | Row | "+ Add rule" | Hidden at 10 |
+| Footnote | Text | "Rules run from top to bottom, a few seconds after a change is saved. Changes made by rules don't start other rules. Up to 10 rules." | — |
+
+Paused reasons: "the status {status} was deleted" · "the tag {tag} was deleted" · "the field {field} was deleted" · "the option {option} was deleted" · "{name} isn't in the project anymore" · "it ran too often".
+
+**Empty state** (9.5), icon `zap`: "No rules yet" / "Let Karyavali move, tag or assign tasks for you." / button "Add rule". Below it, a section "EXAMPLES" with up to three rows (zap icon · sentence · chevron); tap opens J21 prefilled and unsaved:
+
+| Example | Shown when |
+|---|---|
+| "When all subtasks are done, move the task to {first Done status}" | Always |
+| "When a task moves to {first In progress status}, assign the person who moved it" | The project has an In progress status |
+| "When priority changes to Urgent, set the due date to today" | Always |
+
+Delete (swipe or menu): alert "Delete the rule "{rule}"?" / "Changes it already made stay. History keeps a record." / "Delete" (red) · "Cancel".
+
+| State | Shows |
+|---|---|
+| Loading first time | 3 skeleton rows (rules are a subcollection, cached after the first open) |
+| Offline | Works; edited rows show "Waiting to sync" |
+| Archived project | Read-only (no switch, no add); footnote "Rules don't run in archived projects." |
+| Not the Owner | Pops to J5 (12B.1) |
+
+Accessibility: each row is one element, "Review handoff. When a task moves to Review, assign Amit. On." with actions "Turn off", "Edit", "Move up", "Move down", "Delete"; the switch is also its own control ("Review handoff, on, switch"). Paused rows add "Paused: the status Review was deleted."
+
+testIDs: `project-settings.rules-row`, `rules.screen`, `rules.add`, `rules.add-row`, `rules.row-{ruleId}`, `rules.toggle-{ruleId}`, `rules.paused-{ruleId}`, `rules.waiting-{ruleId}`, `rules.move-up`, `rules.move-down`, `rules.delete-confirm`, `rules.empty-title`, `rules.empty-add`, `rules.example-{subtasks-done|assign-mover|urgent-due}`, `rules.skeleton`, `rules.archived-note`.
+
+### 12B.9 J21 Edit rule
+
+Purpose: build or change one rule as a sentence. Entry: J20 "Add", a J20 row, an example, a paused-rule Inbox row, or (Owner) a History entry made by the rule.
+
+Container: **push**, for new rules too. The editor goes deeper (When, Only if, Then lists, value pickers) and shows recent runs that open tasks; section 7 gives places you go deeper from to push. Nav has "Cancel" and "Save" like other edit forms; leaving with unsaved changes asks "Discard changes?" / "Discard" · "Keep editing". Sub-choices push further in the same stack; short value lists (8 or fewer) are menus.
+
+| Region | Control | Label / content | Behaviour |
+|---|---|---|---|
+| Nav | Leading / title / trailing | "Cancel" · "New rule" or "Edit rule" · "Save" | "Save" disabled until there is a "When" and at least one valid "Then" |
+| Paused banner (paused rules) | `--muted` surface, alert icon | "Paused: {reason}. Fix the highlighted part, then turn it on." | — |
+| Summary | Card, `--muted` surface, radius 12 | The rule as one sentence, live, picked values bold: "When a task moves to **Review**, if priority is **High or Urgent**, assign **Amit** and set the due date to **in 2 days**." Before a "When": "Choose what starts this rule." | Read by screen readers as plain text |
+| Field | Text | "Name", placeholder = the start of the sentence | Max 40. Left empty, the rule is saved with the first 40 characters of the sentence |
+| Section "WHEN" | One row | Value or "Choose" (muted) | → When list (12B.7). Picking "A task moves to a status" or "A field changes" pushes the second list |
+| Section "ONLY IF" | Condition rows ("Priority is High or Urgent") with a trailing remove button (label "Remove condition") | — | Tap a row → its value picker. "+ Add condition" → Only if list; hidden at 3 |
+| | Footnote | "Optional. All must match." | — |
+| Section "THEN" | Action rows, numbered "1.", "2.", "3.", drag handle | — | Tap → value picker. Trailing remove button. "Move up" / "Move down" in the long-press menu. "+ Add action" → Then list; hidden at 3 |
+| | Footnote | "Done in this order." | — |
+| Section | Switch | "On" | New rules start on |
+| Section "RECENT RUNS" (existing rules) | Up to 20 rows: task ID + title · what it did ("Assigned Amit, set due Fri 5 Dec") or "Skipped: {reason}" · relative time | — | Tap → T3 of that task (push). Empty: "It hasn't run yet." |
+| Footer (existing rules) | Destructive text button | "Delete rule" | J20 delete alert |
+
+Value pickers: statuses grouped by type (T4 layout), tags with colour dots (T7 layout without "Create"), people (single list of project people: "The person who made the change", "The creator", then members A–Z with roles; no contacts, no "Add by phone number"), priority levels, field options. Multi-pick lists ("is any of") have checkmarks and a "Done" button; single-pick lists apply and pop.
+
+Validation (shown on the affected row, icon + text, and "Save" stays disabled):
+- "Choose a status." / "Choose a tag." / "Choose a person." / "Choose a value." (also how a paused rule's broken part is highlighted)
+- "This would move the task back to the status that starts the rule." (Then "Move to" = When status)
+- "This rule changes {thing} twice. Remove one."
+- "Enter a number." (Number values)
+
+After "Save": pops to J20; the row shows with the new-item highlight (or "Waiting to sync" offline). No toast.
+
+| State | Shows |
+|---|---|
+| New from an example | Prefilled; "Save" enabled; title "New rule" |
+| Paused | Banner + the broken row highlighted; the "On" switch can't be turned on until it is fixed ("it ran too often" excepted) |
+| Rule deleted elsewhere while open | 9.6 pattern: "This rule was deleted" / "It was deleted on another phone." / "Go back" |
+| Offline | Works; saves on the phone |
+| Archived project | All rows read-only; no "Save" |
+
+Accessibility: the summary card is a text element labelled "Rule: {sentence}". Section headers are headings. Condition and action rows are buttons with "Remove" and reorder actions. Validation lines are announced when they appear. Multi-pick rows are checkboxes.
+
+Platform: iOS inset grouped form; Android full-bleed form. Menus for short lists are native (UIMenu / dropdown).
+
+testIDs: `edit-rule.screen`, `edit-rule.cancel`, `edit-rule.save`, `edit-rule.discard-confirm`, `edit-rule.paused-banner`, `edit-rule.summary`, `edit-rule.name-input`, `edit-rule.when-row`, `edit-rule.when-{created|moved|completed|subtasks-done|field-changed}`, `edit-rule.condition-{index}`, `edit-rule.condition-remove-{index}`, `edit-rule.add-condition`, `edit-rule.condition-type-{key}`, `edit-rule.action-{index}`, `edit-rule.action-remove-{index}`, `edit-rule.add-action`, `edit-rule.action-type-{key}`, `edit-rule.value-{valueId}`, `edit-rule.value-done`, `edit-rule.due-days`, `edit-rule.error-{index}`, `edit-rule.enabled`, `edit-rule.run-{runId}`, `edit-rule.runs-empty`, `edit-rule.delete`, `edit-rule.delete-confirm`, `edit-rule.deleted-state`. Condition keys: `priority`, `status`, `has-tag`, `no-tag`, `assignee`, `unassigned`, `subtask`, `not-subtask`, `field-{fieldId}`. Action keys: `move`, `priority`, `add-tag`, `remove-tag`, `assign`, `due`, `field-{fieldId}`, `archive`.
+
+### 12B.10 Automation in History, Inbox and push
+
+**History (T3, T8).** A rule's changes are History entries like a person's, with the actor "Automation "{rule}"":
+
+| Part | Spec |
+|---|---|
+| Avatar | 24 pt rounded tile, `zap` icon, `--primary` at 12% (system-style, never a person's face) |
+| Sentence | "**Automation "Review handoff"** assigned **Amit**" (16.3 M4) |
+| Second line, muted | "After **Karan** moved this to Review" (the change that started it). "After you …" for your own change |
+| Grouping | Entries from one run group under the zap tile; never merged with a person's entries |
+| Filters (T8) | Each entry appears under its kind (Status changes, Field changes, People) and under "All" |
+| Tap | Owner: opens J21 for that rule. Deleted rule: the name stays as it was ("Automation "Review handoff"") and the entry is not tappable; its screen reader label ends "This rule was deleted." Others: not tappable |
+
+**Notifications.** A rule's change notifies exactly as the same change made by a person would (16.3), with these rules:
+- The person whose change started the rule is treated as the actor and gets nothing.
+- Assignment by a rule sends the "Assigned" push and Inbox row to the new assignee, worded for a rule (16.3 M4).
+- A status move or completion by a rule notifies the #7 set; it collapses with the person's own move on the device (12.16, `status-{taskId}`), so "To do → Review (person) → Done (rule)" leaves one notification.
+- Changes never notified when people make them (priority, tags, dates, fields, archive) stay silent.
+- The Owner gets an Inbox row (no push) when a rule pauses.
+
+testIDs: History entries keep `history.entry-{eventId}`; the zap tile `history.automation-{eventId}`; the second line `history.automation-cause-{eventId}`.
+
+### 12B.11 Import and export: the rules
+
+Purpose: bring work in from Jira or a spreadsheet, and take it out to keep a copy or use elsewhere. Both are rare, deliberate actions, so they live in P1 "Data" and J5 "Data", never in J3.
+
+| Topic | Import | Export |
+|---|---|---|
+| Formats | CSV (Jira's "CSV (all fields)" export, Karyavali's own CSV, any spreadsheet saved as CSV: UTF-8, comma or semicolon, first row = headers, quoted line breaks allowed) and Karyavali JSON | CSV (one project, or everything as a .zip with one CSV per project) and Karyavali JSON (one file) |
+| Jira | The CSV export is the supported Jira path (every Jira user can make one). Jira headers are recognised and mapped automatically; "Custom field (Name)" is read as "Name". Jira JSON from the REST API is not supported in v1 (A82) | — |
+| Size | Up to 5 MB and 2,000 tasks (subtasks count) per import | No limit; up to 10 exports per person per day |
+| Where it runs | Reading the file, mapping and preview: on the phone, offline. Writing the tasks: on the server (needs a connection), in the background | On the server (needs a connection, because comments and full History aren't on the phone) |
+| Carried | Tasks, subtasks (up to 3 levels), title, notes, status, priority, tags, assignees, due and start dates, checklist (Karyavali files), custom field values, Blocked by / Blocks / Relates to between tasks in the same file | Everything in Import, plus: creator, created and updated dates, archived state, time spent (total in CSV, entries in JSON), and in JSON: statuses, tags, fields, comments (text, author name, date), History and, when the Owner exports, rules |
+| Not carried | Comments, History, attachments, time spent, Linked tasks, original creators and dates (the importer is the creator; History records the original ID) | Attachments (their names are listed in JSON), phone numbers, deleted tasks, Linked tasks, task-only tasks of other people's projects, saved filters, pins |
+| People | Matched to people you can see: project members and your contacts, by phone number when the file has one, else by exact name (ignoring case and accents). Every match is shown for checking; unmatched values are left unassigned | Names as they appear on your phone (L2). JSON also carries an internal person id per person (no phone numbers) so a re-import into Karyavali can match the same people |
+| Notifications | No push. Each matched assignee gets one Inbox row per import ("imported {n} tasks assigned to you") | None |
+| Rules | Never run on imported tasks | — |
+| History | Each task starts with "**{actor}** imported this from {file} ({original ID})" | Not written (exports are reads) |
+| Short IDs | New IDs in the target project. The original ID (Jira key, or the Karyavali ID in the file) stays searchable: Search "Go to ABC-12" finds the task, subtitle "Imported from ABC-12" | IDs as shown |
+
+### 12B.12 P11 Import and export
+
+Entry: P1 → "Data" → "Import and export". Container: push (inside P1's sheet stack on iOS; push on Android). Because P1 is already a sheet on iOS, P12 and P13 opened from here **push inside P1's stack** on iOS instead of presenting a second sheet (section 7: never stack sheets); on Android they open as described in 12B.13 and 12B.14.
+
+| Region | Control | Label / content | Behaviour |
+|---|---|---|---|
+| Nav | Title | "Import and export" | — |
+| Section "IMPORT" | Row, icon `file-down` | "Import tasks from a file…" | → P13 |
+| | Row (while an import runs, or for 7 days after) | "Importing into {project}… {n}%" with a progress bar · or "Imported {n} tasks into {project}" + "{n} problems" when any · or "The import stopped. {n} of {m} tasks were added." | Running: → P13 progress step. Done: → J3 of that project. Stopped: → P13 with "Try again" |
+| | Footnote | "From Jira (Export → CSV, all fields), a spreadsheet saved as CSV, or a Karyavali JSON file. Up to 2,000 tasks." | — |
+| Section "EXPORT" | Row, icon `file-up` | "Export a project…" | → P12, project chosen inside |
+| | Row | "Export everything…" | → P12 with "Everything" |
+| | Footnote | "Makes a file you can save or send. Attachments and phone numbers aren't included." | — |
+
+States: offline → rows still open their sheets; each says what needs a connection at the step that needs it. No loading state (nothing to fetch).
+
+testIDs: `profile.import-export-row`, `import-export.screen`, `import-export.import`, `import-export.import-status`, `import-export.export-project`, `import-export.export-all`.
+
+### 12B.13 P12 Export (sheet)
+
+Entry: P11 rows; J5 → "Data" → "Export project…" (project fixed). Container: medium sheet from J5; from P11 on iOS, a push in P1's stack (12B.12).
+
+| Region | Control | Label / content | Behaviour |
+|---|---|---|---|
+| Nav | Leading / title | "Cancel" · "Export" | — |
+| Row | "Project" · name ▾ | Menu (sheet when more than 8) of projects where you are Owner, Member or Viewer, archived included (marked "Archived"). Fixed (no ▾) from J5. Shows "Everything · {n} projects" from "Export everything…" | — |
+| Row | "Format" segmented | "CSV" · "JSON" | Help line under it changes: CSV "A spreadsheet of tasks. Opens in Excel, Numbers or Google Sheets." · JSON "A full copy with comments and History, for keeping or moving." |
+| Switch | "Include archived tasks" | On | — |
+| Switch (JSON only) | "Include comments and History" | On | — |
+| Footnote | Text | "Names are shown as they appear on your phone. Phone numbers and attachments aren't included." + (Owner, JSON) "Rules are included." | — |
+| Primary button | Full width, bottom | "Export" | — |
+
+**After "Export":** the content becomes "Preparing your file…" with a progress spinner and "Cancel". When ready: a file card (file icon · "HOME-2026-12-05.csv" · "84 KB") and buttons "Share…" (both platforms; iOS share sheet includes "Save to Files") and, on Android, "Save to device" (system file picker, `ACTION_CREATE_DOCUMENT`). The file is kept on the phone until the sheet closes. File names: one project "{KEY}-{yyyy-mm-dd}.csv|.json"; everything "karyavali-{yyyy-mm-dd}.zip|.json".
+
+**CSV columns** (fixed order; round-trips through P13): "ID", "Title", "Status", "Status type", "Priority", "Tags", "Assignees", "Creator", "Due date", "Start date", "Parent ID", "Checklist", "Time spent (minutes)", "Notes", "Created", "Updated", "Archived", then one column per field. Multiple values join with ", ". Dates as `2026-12-05`, times as `2026-12-05 15:00` in the phone's time zone. Checklist as "[x] Chargers; [ ] Medicines". UTF-8 with a byte-order mark (so Excel reads Indian scripts correctly).
+
+| State | Shows |
+|---|---|
+| Offline | Under the button: "Connect to the internet to export." Button disabled |
+| Failed | "Couldn't make the file. Try again." + "Try again" |
+| Daily limit | "You've made 10 exports today. Try again tomorrow." |
+| Large export | After 10 s the line adds "Big projects take a minute." |
+
+Accessibility: "Preparing your file" and "File ready, HOME-2026-12-05.csv, 84 kilobytes" are announced. The sheet doesn't close itself.
+
+Platform: iOS UIActivityViewController; Android Sharesheet plus Storage Access Framework for "Save to device" (no storage permission).
+
+testIDs: `project-settings.export-row`, `export.sheet`, `export.cancel`, `export.project`, `export.project-option-{projectId}`, `export.format-{csv|json}`, `export.include-archived`, `export.include-activity`, `export.start`, `export.preparing`, `export.file`, `export.share`, `export.save-to-device`, `export.offline`, `export.error`, `export.retry`, `export.limit`.
+
+### 12B.14 P13 Import (wizard)
+
+Entry: P11 "Import tasks from a file…". Container: on iOS, pushes inside P1's sheet stack (12B.12; each step pushes; Back returns); Android full-screen dialog with a back arrow (J2 rule for large forms). Each step has a step line under the title, `footnote` muted: "Step {n} of {m}" ({m} = 4 to 6, depending on what the file needs). Leaving after a file is chosen asks "Discard this import?" / "Discard" · "Keep going".
+
+**Step 1 · Choose a file**
+
+| Region | Content | Behaviour |
+|---|---|---|
+| Nav | "Cancel" · "Import" | — |
+| Body | Icon tile `file-down` · "Bring tasks into Karyavali" / "Choose a CSV file from Jira or a spreadsheet, or a Karyavali JSON file." | — |
+| Button | "Choose a file" | System document picker (iOS UIDocumentPicker, Android Storage Access Framework), types `.csv`, `.json` |
+| Disclosure row | "How to export from Jira" (expands in place) | "1. In Jira, search for the tasks you want, or open your project's list. 2. Choose Export, then CSV (all fields). 3. Save the file to your phone and choose it here." |
+| After choosing | "Reading {file}…" | Then step 2 |
+
+Errors (inline under the button): "This file is empty." · "This file is over 5 MB. Split it and import each part." · "This file has {n} tasks. Import up to 2,000 at a time." · "This doesn't look like a CSV or Karyavali JSON file." · "This Karyavali file is from a newer version. Update Karyavali, then try again." · "Couldn't read this file. Save it again as CSV (UTF-8) and try again."
+
+**Step 2 · Where to**
+
+| Region | Content |
+|---|---|
+| Detected line | "Jira CSV · 480 tasks" · "CSV · 120 rows" · "Karyavali JSON · {project}, 85 tasks" · "Karyavali JSON · {n} projects" |
+| Radio | "A new project" (default) with Name (prefilled: Jira "Project name" column, the JSON project name, or the file name) and Key (derived, J2 rules and errors) |
+| Radio | "An existing project" → project row ▾ (projects where you are Owner, unarchived; Personal included, so it is always available) |
+| Footnote | "A new project is the easiest to undo: you can archive it." |
+| JSON with several projects | Instead of the radios: a list of the file's projects with checkboxes (all on), each "becomes a new project"; keys are derived and deduplicated |
+| Button | "Next" |
+
+**Step 3 · Columns** (CSV only)
+
+| Region | Content | Behaviour |
+|---|---|---|
+| Intro | "Choose where each column goes." | — |
+| Rows | File column name (semibold) · sample "e.g. Fix login button" (muted, 1 line) · trailing target ▾ | Menu: "Title", "Notes", "Status", "Priority", "Tags", "Assignees", "Due date", "Start date", "ID", "Parent ID", existing fields by name, "New field…" (→ type menu: Text, Number, Date, Select, Yes or no; types the column's values can't fill are dimmed with the reason, e.g. "Select" with "More than 20 different values"), "Don't import" |
+| Rules | — | Title is required. Several columns may go to Tags (merged). Every other target takes one column: picking a taken target moves it here and sets the other column to "Don't import" (announced: "Status moved from State to Column B"). New fields count toward the 10-field limit ("This project can have 10 fields. Pick fewer new fields.") |
+| Section "DATES" (only when dates are ambiguous) | "Dates like 03/04/2026 mean:" segmented "3 April" · "March 4" | Default from the phone's region |
+| Footnote | "Columns set to Don't import are left out." | — |
+| Button | "Next" | Disabled with "Choose a column for Title." until Title is set |
+
+Automatic mapping (all editable):
+
+| Source header (ignoring case) | Goes to |
+|---|---|
+| Summary, Title, Name, Task | Title |
+| Description, Notes, Details | Notes |
+| Status, State, Column, List | Status |
+| Priority | Priority |
+| Labels (each repeated column), Tags | Tags |
+| Assignee, Assignees, Owner, Person | Assignees |
+| Due date, Due, Deadline | Due date |
+| Start date, Start, "Custom field (Start date)" | Start date |
+| Issue key, ID, Key | ID |
+| Parent, Parent id, Parent ID, Parent key | Parent ID (matched against the ID column, or Jira's "Issue id") |
+| Inward/Outward issue link (Blocks), (Relates) | Relations (not a menu choice; listed in step 6) |
+| A column matching an existing field's name | That field |
+| Everything else (Issue Type, Reporter, Sprint, Story Points, Comment, Time Spent, Status Category, Created, Updated…) | "Don't import". "Issue Type" offers Tags in its menu first ("Bug", "Story" become tags). "Status Category" is used silently to guess status types in step 4 |
+
+**Step 4 · Values** (when there is a Status or Priority column, or a JSON file goes into an existing project)
+
+| Section | Rows | Default |
+|---|---|---|
+| "STATUSES" | Each distinct value + count ("In Review · 14 tasks") · trailing target ▾ | New project: "New status" with a type guessed from Jira's Status Category (To Do → Not started, In Progress → In progress, Done → Done) or from words ("done", "closed", "complete" → Done; "progress", "doing", "review" → In progress; else Not started). Existing project: the status with the same name (ignoring case), else the first Not started status. Menu: the project's statuses grouped by type, "New status" (→ type menu). Rows without a status go to the first Not started status |
+| | Footnote | "A new project needs at least one Not started and one Done status. Up to 12 new statuses." (J6 rule; at 12 the rest must map to existing ones. When no value maps to a Done or Not started status, a "Done" or "To do" status is added and listed here as "Added: Done") |
+| "PRIORITIES" (only for values not recognised) | Each value + count · target ▾ "Urgent", "High", "Medium", "Low", "None" | Recognised without asking: Highest, Critical, Blocker → Urgent; High, Major → High; Medium, Normal → Medium; Low, Lowest, Minor, Trivial → Low |
+| "OPTIONS" (new Select fields) | Read-only list of the options that will be made, in first-seen order | — |
+
+**Step 5 · People** (when Assignees is mapped or the JSON has assignees)
+
+| Region | Content | Behaviour |
+|---|---|---|
+| Intro | "Check who each name is." | — |
+| Rows | Name as in the file + "{n} tasks" · matched person (avatar 32 + L2 name) with a muted reason "Matched by phone number" / "Matched by name" / "Matched by account" (JSON) · or "Leave unassigned" (muted) | Tap → T10 single-select variant: "Leave unassigned", then "In this project", "On Karyavali", "Not on Karyavali yet" (phone contacts), "Add by phone number". Choosing someone not on Karyavali works as in F2 (task-only access, they see it on sign-up) |
+| Switch | "Add these people to {project}" | Off: matched people get task-only access to their tasks (decision #5 revised). On: they join as Members. Hidden for Personal (A21) |
+| Footnote | "People get one note in their Inbox about their imported tasks. No push notifications." | — |
+| Offline | Line on top: "Connect to the internet to match phone numbers." Name matching still works | — |
+
+Names that look like email addresses never match (Karyavali has no email); they start as "Leave unassigned".
+
+**Step 6 · Review**
+
+| Region | Content |
+|---|---|
+| Summary card | "{n} tasks · {n} subtasks" / "Into {project}" (or "Into a new project, {name}") / lines only when non-zero: "{n} new statuses", "{n} new tags", "{n} new fields", "{n} relations", "{n} people assigned" |
+| Section "FIRST TASKS" | The first 5 tasks as 9.2 rows (status icon instead of circle, priority, tags, facepile, due date) |
+| Section "PROBLEMS · {n}" (when any) | Up to 100 lines, then "and {n} more". Each: alert icon + sentence (below) |
+| Footnote | "Rules don't run on imported tasks. Comments, attachments, History and time spent aren't imported." |
+| Button | "Import {n} tasks" (primary). Offline: disabled, with "Connect to the internet to import." |
+
+Problem sentences: "Row {n} has no title and is skipped." · "Row {n}: "{value}" isn't a date. {target} is left empty." · "Row {n}: "{value}" isn't a number. {field} is left empty." · "Row {n}: the title was shortened to 200 characters." · "Row {n}: notes were shortened to 10,000 characters." · "Row {n}: parent {ID} isn't in the file, so it's a top-level task." · "Row {n} is more than 3 levels deep, so it's a subtask of {ID}." · "Row {n}: {n} assignees. Only the first 10 are kept." · "Row {n}: relation to {ID} skipped. That task isn't in the file."
+
+**Step 7 · Importing**
+
+| Region | Content |
+|---|---|
+| Progress | Linear bar + "Importing… {n} of {m}" |
+| Line | "You can close this. Your Inbox will say when it's done." Nav shows "Close" instead of "Cancel" (closing doesn't stop it; there is no cancel once started, because tasks are already arriving) |
+| Done | Success icon tile · "Imported {n} tasks" / "Into {project}." + "{n} rows were skipped." when any · buttons "Open project" (primary, closes the sheet and pushes J3) and "Done". Success haptic |
+| Stopped (rare; the server retries on its own first) | "Couldn't finish the import." / "{n} of {m} tasks were added." · "Try again" (continues where it stopped, never duplicates) · "Done" |
+
+Accessibility: each step title is a heading and announces "Step 3 of 6, Columns". Column rows read "Summary, example Fix login button, goes to Title. Button." Progress is announced at 25%, 50%, 75% and done, not continuously. Problems are a list. The done state doesn't close itself.
+
+Platform: iOS steps push in P1's sheet stack; once a file is chosen, P1 becomes `isModalInPresentation` and Back from step 2 or swiping the sheet asks to discard. Android full-screen dialog; system back goes to the previous step, and from step 1 closes.
+
+testIDs: `import.sheet`, `import.cancel`, `import.close`, `import.step`, `import.choose-file`, `import.jira-help`, `import.reading`, `import.file-error`, `import.detected`, `import.target-new`, `import.target-existing`, `import.new-name-input`, `import.new-key-input`, `import.key-error`, `import.existing-project`, `import.existing-option-{projectId}`, `import.json-project-{index}`, `import.next`, `import.column-{index}`, `import.column-target-{index}`, `import.target-option-{key}`, `import.new-field-type-{type}`, `import.title-required`, `import.date-order-{day-first|month-first}`, `import.status-{index}`, `import.status-target-{index}`, `import.priority-{index}`, `import.person-{index}`, `import.add-people`, `import.phone-offline`, `import.summary`, `import.preview-row-{index}`, `import.problems`, `import.problem-{index}`, `import.start`, `import.offline`, `import.progress`, `import.done`, `import.open-project`, `import.stopped`, `import.retry`, `import.discard-confirm`.
+
+### 12B.15 Templates: the rules
+
+Purpose: start a project already shaped for its job, or reuse the shape of one you made. A template is a project's **structure**, never its people or history.
+
+| Carried | Never carried |
+|---|---|
+| Statuses (names, types, order), tags (names, colours), fields (names, types, options), rules (switched off when they assign a specific person, until one is chosen), default completion mode, icon and colour, and optional starter tasks (title, notes, priority, tags, field values, checklist unchecked, subtasks up to 3 levels) | Members, assignees, dates, repeats, comments, History, attachments, time spent, relations, Linked tasks, archived or deleted tasks, pins, saved filters, the key |
+
+**Built-in templates** (in the app, translated with the other strings; not editable):
+
+| Template | Subtitle | Statuses (type) | Tags | Fields | Starter tasks |
+|---|---|---|---|---|---|
+| "Home" | "Errands, repairs and bills" | To do (Not started) · Doing (In progress) · Done (Done) | Groceries, Repairs, Bills, Cleaning | — | — |
+| "Trip" | "Travel, stays and bookings" | Ideas (Not started) · Planning (In progress) · Booked (Done) | Travel, Stay, Food, Documents | Cost (Number), Booking reference (Text) | "Book travel" · "Book a place to stay" · "Check passports and visas" · "Make a packing list" (checklist: Chargers, Medicines, Documents) · "Plan the first day" |
+| "Event" | "Weddings, parties and get-togethers" | To do · In progress · Waiting on others (In progress) · Done | Venue, Food, Guests, Decor | Budget (Number), Vendor (Text), Paid (Yes or no) | "Fix the date" · "Book the venue" · "Make the guest list" · "Send invitations" · "Order food" |
+| "Software project" | "Build and ship an app or website" | To do · In progress · Review (In progress) · Done | Bug, Feature, Chore | Platform (Select: Android, iOS, Web) | — |
+
+Built-ins carry no rules (power stays hidden until asked for). Saved templates:
+
+| Topic | Rule |
+|---|---|
+| Who saves | The project's Owner (J5 → "Data" → "Save as template…") |
+| Who sees | Only the person who saved it (personal, like Groups). No sharing in v1 |
+| Limits | Up to 20 saved templates; name 1–40 characters, unique among yours; up to 50 starter tasks |
+| Edit | No editor. Saving again under the same name replaces it (alert). Rename and delete from J22 |
+| Using | Creates a normal project; later changes to the template never change projects made from it, and the reverse |
+| Offline | Saving and using work offline (starter tasks show "Pending" until sync numbers them) |
+
+### 12B.16 J22 Templates and J23 Template preview (inside J2)
+
+Entry: J2 row "Start from a template" (under Description, above the footnote) → J22 pushes inside the J2 sheet's stack (iOS) or replaces the full-screen dialog's content with a back arrow (Android; section 7).
+
+**J22 Templates**
+
+| Region | Control | Label / content | Behaviour |
+|---|---|---|---|
+| Nav | Back, title | "New Project" · "Templates" | — |
+| Row | "Blank project" / "To do, Doing and Done." | Check when chosen (default) | Tap: selects and pops |
+| Section "STARTERS" | Rows: 40 pt icon (template colour) · name · subtitle · chevron | Built-ins | Tap → J23 |
+| Section "YOUR TEMPLATES" (when any) | Same rows; subtitle "{n} statuses · {n} tasks" | Newest first | Tap → J23. Trailing swipe "Delete"; long-press "Rename", "Delete" |
+
+Rename: text-input dialog "Rename template" (12.14 dialog pattern), errors "You already have a template called "{name}"." Delete alert: "Delete "{template}"?" / "Projects made from it don't change." / "Delete" (red) · "Cancel".
+
+**J23 Template preview**
+
+| Region | Content |
+|---|---|
+| Nav | Back · template name |
+| Header | 56 pt icon · name · subtitle |
+| Section "STATUSES" | Type icon + name rows, in order |
+| Section "TAGS" | Colour dot chips (when any) |
+| Section "FIELDS" | Type icon + name + type label (when any) |
+| Section "RULES" (saved templates with rules) | Sentences; footnote "Rules that assign someone start off until you choose a person." |
+| Section "STARTER TASKS · {n}" (when any) | Titles (with "{n} subtasks" / checklist counts), and a switch "Add starter tasks" (on) |
+| Button | "Use template" (primary, bottom) → pops to J2 with the template chosen |
+
+**J2 with a template chosen**
+
+| Region | Change |
+|---|---|
+| Template row | "Template" · "{template}" with a clear "×" (label "Use a blank project") |
+| Name | Filled with the template name only if still empty ("Trip"); the key follows (J2 derivation) |
+| Icon and colour | The template's, unless the user already changed them |
+| Footnote | Replaced: "Starts with {status list}, {n} tags, {n} fields and {n} starter tasks." (parts at zero left out) |
+| Create | One step (works offline): the project, its statuses, tags, fields, rules and starter tasks. J3 pushes; starter tasks appear in the first Not started status with "Pending" IDs until sync. History of each starter task: "**{actor}** created this from the template {template}" |
+
+Accessibility: template rows read "Trip, travel, stays and bookings. Button."; J23 sections are headings; the starter-tasks switch reads its count. "Use template" announces "Trip template chosen" back in J2.
+
+testIDs: `new-project.template-row`, `new-project.template-clear`, `new-project.template-footnote`, `templates.screen`, `templates.blank`, `templates.row-{templateKey}` (built-ins `home`, `trip`, `event`, `software`; saved ones by id), `templates.row-delete-{templateId}`, `templates.rename`, `templates.rename-input`, `templates.rename-error`, `templates.delete-confirm`, `template-preview.screen`, `template-preview.starter-switch`, `template-preview.use`.
+
+### 12B.17 J24 Save as template (sheet)
+
+Entry: J5 → "Data" → "Save as template…" (Owner). Container: medium sheet.
+
+| Region | Control | Label / content | Behaviour |
+|---|---|---|---|
+| Nav | Leading / title / trailing | "Cancel" · "Save as Template" · "Save" | Disabled while the name is empty |
+| Field | Text | "Name", prefilled with the project name | Max 40 |
+| Section "INCLUDES" | Read-only lines | "Statuses: To do, Doing, Done" · "{n} tags" · "{n} fields" · "{n} rules" (lines at zero left out) | — |
+| Switch | "Open tasks as starter tasks ({n})" / "Titles, notes, subtasks, checklists, priority, tags and fields. No people or dates." | Off | Over 50 open top-level tasks: subtitle adds "Only the first 50 are saved." |
+| Footnote | Text | "Only you see your templates. People, dates, comments and History are never included." | — |
+
+Save: closes the sheet, success haptic, announcement "Saved as a template". Same name as an existing template: alert "Replace "{name}"?" / "Your old template with this name will be replaced." / "Replace" · "Cancel". 20 templates: inline "You have 20 templates. Delete one in New Project → Templates first."
+
+testIDs: `project-settings.save-template-row`, `save-template.sheet`, `save-template.cancel`, `save-template.save`, `save-template.name-input`, `save-template.name-error`, `save-template.include-tasks`, `save-template.replace-confirm`, `save-template.limit`.
+
+### 12B.18 Other M4 changes to existing screens
+
+| Screen | Change |
+|---|---|
+| J5 Project settings | Owner only, new section "Advanced" before "Tasks": "Fields" (value "{n}" or "None") → J18; "Rules" (value "{n} on" or "None"; "{n} paused" in `--destructive` with icon when any) → J20. New section "Data" after "Tasks": "Export project…" (everyone who can see the project) → P12; "Save as template…" (Owner) → J24. Hidden on Personal: nothing (Personal can have fields, rules, export and templates) |
+| J2 New project | Row "Start from a template" (12B.16) |
+| P1 | "Data" → "Import and export" → P11 (already listed in 10 P1 as M4) |
+| T3 Task detail | Field rows after Assignees (12B.5). History: automation entries (12B.10), field entries, "imported this from…", "created this from the template…" (16.3) |
+| T5 Date picker | Field variant: header = field name, no time, no Repeat (12B.5) |
+| T8 Full history | Field entries under "Field changes"; automation entries under their kind and "All" |
+| J4 Filter and sort | "Fields" section; field sorts; Select fields in Group by and Lanes (12B.6) |
+| J14 / J17 | Field columns (12B.6) |
+| J16 Swimlanes | Lanes by a Select field (12B.6) |
+| J6 Statuses | Delete alert adds "{n} rules use {status}. They'll be paused." |
+| J8 Tags | Delete alert adds "{n} rules use this tag. They'll be paused." |
+| J12 Members | Remove alert adds "{n} rules assign {name}. They'll be paused." |
+| J13 Member history | Owner sees a filter menu "All" · "People" · "Fields and rules"; field and rule definition events (16.3 M4) show under the last two |
+| T16 Make a copy | Footnote adds "Fields {project} doesn't have are left out: {fields}." |
+| T19 Move confirmation | Line after Tags: "Fields {project} doesn't have are removed: {fields}." |
+| Repeat (12A.14) | The next task also copies field values |
+| X1 Search | Matches Text field values, Select option names and imported original IDs ("Imported from ABC-12") |
+| I1 Inbox | New rows: assigned or moved by a rule, rule paused, imported tasks assigned to you, import finished or stopped (16.3) |
+| P7 Notifications | No new switches. Rule-made assignments and status moves use "Assignments" and "Status changes" |
+| 9.1 Card / 9.2 Row | No change (fields never on cards, D12) |
+
 ---
 
 ## 13. Where M2–M4 features will live
@@ -2350,10 +3017,10 @@ Rule: a feature appears only in the milestone that ships it. No disabled "coming
 | Daily digest | M3 (12A.15) | P7 "Daily summary" + "Time" | Inbox row each morning (push optional, quiet); tap lands on My Tasks |
 | Presence | M3 (12A.16) | T3 nav bar: small facepile "Amit is here" | Live avatars, "Here now" menu, no extra screen |
 | Groups | M3 (12A.17) | People picker section "Groups"; P1 → People → "Groups" | P9 / P10; group rows that add several people at once; T10 Group mode |
-| Custom fields | M4 | J5 → "Fields" (owner) | Extra rows in T3 Properties, after Tags |
-| Automation rules | M4 | J5 → "Rules" (owner) | History shows "Automation" as actor |
-| Import, export | M4 | P1 → "Import and export"; J5 → "Export project" | Wizard sheets |
-| Templates | M4 | J2 → "Start from a template" | Template list |
+| Custom fields | M4 (12B.2–12B.6) | J5 "Advanced" → "Fields" (Owner) | J18 / J19; rows in T3 Properties after Tags and Assignees (before Start date); J4 "Fields" section and field sorts; optional Table columns; Select fields as Group by and Lanes. Never on cards |
+| Automation rules | M4 (12B.7–12B.10) | J5 "Advanced" → "Rules" (Owner) | J20 / J21 (When → Only if → Then); History entries with the "Automation "{rule}"" actor and a zap tile; rule-made assignments and moves notify as usual; Owner's Inbox row when a rule pauses |
+| Import, export | M4 (12B.11–12B.14) | P1 "Data" → "Import and export"; J5 "Data" → "Export project…" | P11; P12 export sheet → system share sheet / "Save to device"; P13 import wizard (file, where to, columns, values, people, review) |
+| Templates | M4 (12B.15–12B.17) | J2 → "Start from a template"; J5 "Data" → "Save as template…" (Owner) | J22 list (Blank, 4 starters, your templates) → J23 preview → back to J2; J24 save sheet |
 
 ---
 
@@ -2378,6 +3045,8 @@ Rule: a feature appears only in the milestone that ships it. No disabled "coming
 | Scroll agenda up (M3) | J15 Calendar | Month grid collapses to the selected week; back to top expands it |
 | Long-press row, drag onto a day (M3) | J15 Calendar | Sets the due date; release without moving opens the row menu with "Change due date…" |
 | Tap lane header (M3) | J16 Swimlanes | Collapse / expand that lane in every column |
+| Long-press and drag a row (M4) | J18 Fields, J19 options, J20 Rules, J21 actions | Reorder; "Move up" / "Move down" in the long-press menu and as screen reader actions |
+| Tap a Yes or no row (M4) | T3 | Toggles the switch (whole row is the target) |
 
 Drag details: auto-scroll vertically within 48 pt of the column's top/bottom edge; auto-page horizontally within 24 pt of the screen edge after 400 ms dwell; dropping outside any column cancels and springs back.
 
@@ -2398,6 +3067,9 @@ Use expo-haptics; respect the system setting (iOS "System Haptics", Android "Tou
 | Task dropped on a calendar day (M3) | Impact medium | `GESTURE_END` |
 | Project ticked in T15 / task ticked in T17, time logged (M3) | Impact light | `CONFIRM` (light) |
 | Copy made, move finished (M3) | Notification success | `CONFIRM` |
+| Rule switched on/off, Yes or no field toggled, template chosen (M4) | Selection | `CLOCK_TICK` |
+| Import finished, template saved (M4) | Notification success | `CONFIRM` |
+| Export file ready (M4) | Impact light | `CONFIRM` (light) |
 
 No haptics on scroll, page snaps, or navigation.
 
@@ -2421,6 +3093,9 @@ No haptics on scroll, page snaps, or navigation.
 | Calendar grid collapse (M3) | Follows the scroll position (no timed animation) | — | Snaps between month and week |
 | Linked task follows the original to another status (M3) | Card fades out of the old column and in at the new one, with the new-card highlight | 220 ms | Highlight only |
 | Moved task: breadcrumb and ID change (M3) | Crossfade | 200 ms | Instant |
+| Field row added / removed in T3 while open (M4) | Fade, with the new-item highlight on add | 220 ms | Highlight only |
+| Rule-made change arriving (M4) | Same as any live change from another person (no special effect) | — | — |
+| Import progress bar (M4) | Linear fill as rows are written | Live | Steps in 25% jumps |
 
 Easing: iOS-like spring for physical moves; standard ease-out (0.2, 0, 0, 1) for fades. Nothing loops.
 
@@ -2438,7 +3113,7 @@ Easing: iOS-like spring for physical moves; standard ease-out (0.2, 0, 0, 1) for
 
 - Task detail edits save on change (each field change = one write = one History entry). Typing in title/description saves on blur or after 1 s pause.
 - No "Save" buttons except in sheets that create something (New project, Add by phone number) or edit grouped data (Edit profile).
-- Confirmation alerts only for: delete, archive project, sign out, delete status/tag, change project key, complete while blocked. M2 adds: delete comment, delete attachment, complete for everyone, unassign me, remove from project, leave project, make owner. Role changes, relations, reactions and cover changes do not confirm (quick to reverse, and History records them). M3 adds: the one-time Linked task warning, move to project, remove a Linked task, delete a time entry, delete a group. M3 does not confirm: adding a Linked task after the first time (untick in the same sheet), making a copy (it opens, and can be deleted), repeat changes, removing a person from a group, view, lane and column changes.
+- Confirmation alerts only for: delete, archive project, sign out, delete status/tag, change project key, complete while blocked. M2 adds: delete comment, delete attachment, complete for everyone, unassign me, remove from project, leave project, make owner. Role changes, relations, reactions and cover changes do not confirm (quick to reverse, and History records them). M3 adds: the one-time Linked task warning, move to project, remove a Linked task, delete a time entry, delete a group. M3 does not confirm: adding a Linked task after the first time (untick in the same sheet), making a copy (it opens, and can be deleted), repeat changes, removing a person from a group, view, lane and column changes. M4 adds: delete a field, delete a Select option that tasks use, delete a rule, discard rule or field changes, discard an import after choosing a file, replace or delete a template. The import Review step is the import's confirmation (no extra alert). M4 does not confirm: field values, turning a rule on or off, reordering fields, options or rules, renaming, starting an export, choosing a template.
 
 ---
 
@@ -2484,6 +3159,11 @@ Easing: iOS-like spring for physical moves; standard ease-out (0.2, 0, 0, 1) for
 | Time picker (M3, Daily summary) | Compact time picker in a popover | Material 3 time picker dialog |
 | Daily summary push (M3) | `interruption-level: passive`, own thread | "Daily summary" channel, low importance (no sound) |
 | Duration fields (M3, T20) | Number pad | Number keyboard |
+| Number field values (M4, T3) | `decimal-pad` keyboard | Number keyboard with decimal separator |
+| Yes or no field (M4) | UISwitch on the row | Material 3 switch on the row |
+| Rule editor, Fields, Rules (M4) | Inset grouped forms; pushes | Full-bleed forms; pushes |
+| Import wizard (M4, P13) | Steps push in P1's sheet stack; modal once a file is chosen | Full-screen dialog; system back = previous step |
+| File pickers (M4) | UIDocumentPicker (import); UIActivityViewController with "Save to Files" (export) | Storage Access Framework open / create document; Android Sharesheet. No storage permission on either |
 
 Engineering note: React Native Reusables components are cross-platform by default. For the items above where platforms differ (menus, date pickers, sheets, segmented control, switches, tab bar), prefer native implementations (expo-router native tabs, @expo/ui or zeego-style native menus, platform date pickers) and use Reusables for content components (buttons, chips, inputs, cards, dialogs).
 
@@ -2656,6 +3336,41 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | T3 (M3) | Presence | {name} is here · {a} and {b} are here · {n} people are here · Here now |
 | P3 / P9 / P10 (M3) | Groups | Groups · New · New group · {n} people · Rename · Delete · No groups yet / Make a group like Family or Flatmates to add everyone at once. / New group · Name · A group needs a name. · Add people · No one in this group yet. · Remove · Remove from group · Only you see this group. Adding it to a task or project adds each person. · Delete group · Delete {group}? / People stay in your projects and tasks. / Delete · Cancel |
 | T10 (M3) | Groups | Groups · Show all {n} · Group name · Create · Add · Up to 50 people in a group. · {group} has {n} people. Up to 10 people can be assigned. |
+| J5 (M4) | Rows | Advanced · Fields · Rules · None · {n} on · {n} paused · Data · Export project… · Save as template… |
+| J18 (M4) | Fields | Fields · Add field · Fields add your own details to every task in {project}, like Cost or Room. They show in each task, after Assignees. · + Add field · Up to 10 fields. Fields don't show on cards. · Text · Number · Date · Select · {n} options · Yes or no · Edit · Move up · Move down · Delete · No fields yet / Add your own details to tasks, like Cost or Room. / Add field |
+| J18 / J19 (M4) | Delete | Delete the field {field}? / It's removed from {n} tasks. History keeps a record. · No tasks use it yet. · {n} rules use it. They'll be paused. / Delete · Cancel · Delete the option "{option}"? / {field} is cleared on {n} tasks. History keeps a record. / Delete · Cancel |
+| J19 (M4) | Edit field | New field · Edit field · Cancel · Add · Save · Name · Type · Text / A line of words or numbers · Number / Amounts, counts and sizes · Date / A day on the calendar · Select / One choice from a list · Yes or no / A switch that's on or off · A field's type can't change. Add a new field instead. · Options · + Add option · Up to 20 options. · Delete field · Discard changes? / Discard · Keep editing |
+| J19 (M4) | Errors | Give the field a name. · There's already a field called "{name}". · Karyavali already uses "{name}". Try another name. · Add at least one option. · Each option needs a name. · "{option}" is already in the list. |
+| T3 / T23 (M4) | Fields | Add · None · more · Enter a number. · Yes · No · Search options · Done · That field was deleted. |
+| J4 / J14 (M4) | Fields | Fields · Any · Empty · Has a value · Yes · No · Before today · Today · This week · Later · No {field} · — |
+| J20 (M4) | Rules | Rules · Add rule · Rules make changes for you when something happens to a task in {project}. · + Add rule · Rules run from top to bottom, a few seconds after a change is saved. Changes made by rules don't start other rules. Up to 10 rules. · Turn on · Turn off · Waiting to sync · Rules don't run in archived projects. · No rules yet / Let Karyavali move, tag or assign tasks for you. / Add rule · Examples |
+| J20 (M4) | Paused | Paused: {reason} · the status {status} was deleted · the tag {tag} was deleted · the field {field} was deleted · the option {option} was deleted · {name} isn't in the project anymore · it ran too often |
+| J20 (M4) | Examples | When all subtasks are done, move the task to {status} · When a task moves to {status}, assign the person who moved it · When priority changes to Urgent, set the due date to today |
+| J20 / J21 (M4) | Delete rule | Delete the rule "{rule}"? / Changes it already made stay. History keeps a record. / Delete · Cancel |
+| J21 (M4) | Editor | New rule · Edit rule · Cancel · Save · Name · When · Only if · Then · Choose · Choose what starts this rule. · + Add condition · + Add action · Optional. All must match. · Done in this order. · On · Recent runs · It hasn't run yet. · Skipped: {reason} · Delete rule · Remove condition · Remove action · Paused: {reason}. Fix the highlighted part, then turn it on. · This rule was deleted / It was deleted on another phone. / Go back · Discard changes? / Discard · Keep editing |
+| J21 (M4) | When | A task is created / Including subtasks and copies · A task moves to a status · A task is completed / It moves to a Done status · All subtasks of a task are done / Changes apply to the parent task · A field changes |
+| J21 (M4) | Only if | Priority is… · Status is… · Has the tag… · Doesn't have the tag… · Is assigned to… · Has no assignees · Is a subtask · Isn't a subtask · {field} is… · more than · less than · equal to · Empty · Has a value |
+| J21 (M4) | Then | Move to a status… · Set priority… · Add a tag… · Remove a tag… · Assign… · The person who made the change · The creator · Set the due date… · Today · Tomorrow · In {n} days · Remove the due date · Set {field}… · Clear · Archive the task |
+| J21 (M4) | Sentence parts | When a task is created · When a task moves to {status} · When a task is completed · When all subtasks of a task are done · When {field} changes · if {condition} · and · {action} |
+| J21 (M4) | Errors / skips | Choose a status. · Choose a tag. · Choose a person. · Choose a value. · This would move the task back to the status that starts the rule. · This rule changes {thing} twice. Remove one. · Enter a number. · {ID} is blocked · {ID} already has 10 assignees · {ID} was archived · {ID} was deleted · Nothing to change |
+| History (M4) | Automation | After {name} moved this to {status} · After {name} changed {field} · After {name} created this · After you … · This rule was deleted. |
+| P11 (M4) | Import and export | Import and export · Import · Import tasks from a file… · Importing into {project}… {n}% · Imported {n} tasks into {project} · {n} problems · The import stopped. {n} of {m} tasks were added. · From Jira (Export → CSV, all fields), a spreadsheet saved as CSV, or a Karyavali JSON file. Up to 2,000 tasks. · Export · Export a project… · Export everything… · Makes a file you can save or send. Attachments and phone numbers aren't included. |
+| P12 (M4) | Export | Export · Cancel · Project · Everything · {n} projects · Archived · Format · CSV · JSON · A spreadsheet of tasks. Opens in Excel, Numbers or Google Sheets. · A full copy with comments and History, for keeping or moving. · Include archived tasks · Include comments and History · Names are shown as they appear on your phone. Phone numbers and attachments aren't included. · Rules are included. · Preparing your file… · Big projects take a minute. · Share… · Save to device · Connect to the internet to export. · Couldn't make the file. Try again. · Try again · You've made 10 exports today. Try again tomorrow. |
+| P13 (M4) | Import, start | Import · Step {n} of {m} · Bring tasks into Karyavali / Choose a CSV file from Jira or a spreadsheet, or a Karyavali JSON file. · Choose a file · How to export from Jira · 1. In Jira, search for the tasks you want, or open your project's list. 2. Choose Export, then CSV (all fields). 3. Save the file to your phone and choose it here. · Reading {file}… · Discard this import? / Discard · Keep going |
+| P13 (M4) | File errors | This file is empty. · This file is over 5 MB. Split it and import each part. · This file has {n} tasks. Import up to 2,000 at a time. · This doesn't look like a CSV or Karyavali JSON file. · This Karyavali file is from a newer version. Update Karyavali, then try again. · Couldn't read this file. Save it again as CSV (UTF-8) and try again. |
+| P13 (M4) | Where to | Jira CSV · {n} tasks · CSV · {n} rows · Karyavali JSON · {project}, {n} tasks · Karyavali JSON · {n} projects · A new project · An existing project · Name · Key · A new project is the easiest to undo: you can archive it. · Becomes a new project · Next |
+| P13 (M4) | Columns | Choose where each column goes. · e.g. {value} · Title · Notes · Status · Priority · Tags · Assignees · Due date · Start date · ID · Parent ID · New field… · Don't import · More than 20 different values · Some values aren't numbers · Some values aren't dates · {target} moved from {column} to {column} · This project can have 10 fields. Pick fewer new fields. · Dates · Dates like 03/04/2026 mean: · 3 April · March 4 · Columns set to Don't import are left out. · Choose a column for Title. |
+| P13 (M4) | Values | Statuses · {value} · {n} tasks · New status · Priorities · Options · A new project needs at least one Not started and one Done status. Up to 12 new statuses. · Added: {status} |
+| P13 (M4) | People | Check who each name is. · Matched by phone number · Matched by name · Matched by account · Leave unassigned · Add these people to {project} · People get one note in their Inbox about their imported tasks. No push notifications. · Connect to the internet to match phone numbers. |
+| P13 (M4) | Review | {n} tasks · {n} subtasks · Into {project} · Into a new project, {name} · {n} new statuses · {n} new tags · {n} new fields · {n} relations · {n} people assigned · First tasks · Problems · and {n} more · Rules don't run on imported tasks. Comments, attachments, History and time spent aren't imported. · Import {n} tasks · Connect to the internet to import. |
+| P13 (M4) | Problems | Row {n} has no title and is skipped. · Row {n}: "{value}" isn't a date. {target} is left empty. · Row {n}: "{value}" isn't a number. {field} is left empty. · Row {n}: the title was shortened to 200 characters. · Row {n}: notes were shortened to 10,000 characters. · Row {n}: parent {ID} isn't in the file, so it's a top-level task. · Row {n} is more than 3 levels deep, so it's a subtask of {ID}. · Row {n}: {n} assignees. Only the first 10 are kept. · Row {n}: relation to {ID} skipped. That task isn't in the file. |
+| P13 (M4) | Progress | Importing… {n} of {m} · You can close this. Your Inbox will say when it's done. · Close · Imported {n} tasks / Into {project}. · {n} rows were skipped. · Open project · Done · Couldn't finish the import. / {n} of {m} tasks were added. · Try again |
+| X1 (M4) | Imported IDs | Go to {ID} · Imported from {ID} |
+| J2 / J22 / J23 (M4) | Templates | Start from a template · Template · Use a blank project · Templates · Blank project / To do, Doing and Done. · Starters · Your templates · {n} statuses · {n} tasks · Statuses · Tags · Fields · Rules · Rules that assign someone start off until you choose a person. · Starter tasks · {n} · Add starter tasks · Use template · Starts with {statuses}, {n} tags, {n} fields and {n} starter tasks. · Rename template · You already have a template called "{name}". · Delete "{template}"? / Projects made from it don't change. / Delete · Cancel |
+| Built-in templates (M4) | Names and content | Home / Errands, repairs and bills · Trip / Travel, stays and bookings · Event / Weddings, parties and get-togethers · Software project / Build and ship an app or website · To do · Doing · Done · Ideas · Planning · Booked · In progress · Waiting on others · Review · Groceries · Repairs · Bills · Cleaning · Travel · Stay · Food · Documents · Venue · Guests · Decor · Bug · Feature · Chore · Cost · Booking reference · Budget · Vendor · Paid · Platform · Android · iOS · Web · Book travel · Book a place to stay · Check passports and visas · Make a packing list · Chargers · Medicines · Plan the first day · Fix the date · Book the venue · Make the guest list · Send invitations · Order food |
+| J24 (M4) | Save as template | Save as Template · Cancel · Save · Name · Includes · Statuses: {list} · {n} tags · {n} fields · {n} rules · Open tasks as starter tasks ({n}) / Titles, notes, subtasks, checklists, priority, tags and fields. No people or dates. · Only the first 50 are saved. · Only you see your templates. People, dates, comments and History are never included. · Replace "{name}"? / Your old template with this name will be replaced. / Replace · Cancel · You have 20 templates. Delete one in New Project → Templates first. · Saved as a template |
+| J6 / J8 / J12 / T16 / T19 (M4) | Added lines | {n} rules use {status}. They'll be paused. · {n} rules use this tag. They'll be paused. · {n} rules assign {name}. They'll be paused. · Fields {project} doesn't have are left out: {fields}. · Fields {project} doesn't have are removed: {fields}. |
+| J13 (M4) | Filter | All · People · Fields and rules |
 
 ### 16.3 History, Inbox and push sentences
 
@@ -2772,6 +3487,51 @@ The "Copy made" sentences replace the generic "Relation added" entries for the c
 
 Never notified in M3: adding or removing a Linked task (on the original's side), placement moves, copies, time entries, repeat changes, the next repeat being created (including its assignees), presence, group changes. A copy made with the "Assignees" switch on is a new assignment: each assignee except you gets the M2 "Assigned" row, as when assigning by hand. Adding a group in T10 notifies each person exactly as adding them one by one.
 
+**M4 History sentences (task History)**
+
+Field names show as they were when the change was made; a deleted field keeps its last name. Values use the display rules of 12B.5 (numbers in the reader's number format, dates per 16.1).
+
+| Event | On | Sentence | Tap |
+|---|---|---|---|
+| Field set | The task | **{actor}** set **{field}** to {value} | — |
+| Field changed | The task | **{actor}** changed **{field}** from {old} to {new} · Text fields: **{actor}** changed **{field}** | Text: before and after |
+| Field cleared | The task | **{actor}** cleared **{field}** (it was {old}) | — |
+| Yes or no | The task | **{actor}** turned on **{field}** · **{actor}** turned off **{field}** | — |
+| Field deleted | Each task that had a value | **{actor}** deleted the field **{field}** (it was {value}) | — |
+| Option deleted | Each task that had it | **{actor}** deleted the option {option}, so **{field}** was cleared | — |
+| Change by a rule | The task | **Automation "{rule}"** + the M1–M3 verb for that change: moved this from **{old}** to **{new}** · changed priority from {old} to {new} · added the tag {tag} · removed the tag {tag} · assigned **{name}** · assigned **you** · set the due date to {date} · removed the due date · set **{field}** to {value} · cleared **{field}** · turned on **{field}** · archived this task · completed this · completed this for everyone ({n} of {m} had marked their part). Second line, muted: "After **{name}** moved this to {status}" · "After **{name}** changed {field}" · "After **{name}** created this" · "After **{name}** completed this" · "After **{name}** completed its last subtask" ("After you …" for the reader's own change) | Owner: opens the rule (J21) |
+| Imported | The imported task (first entry, replaces "created this task") | **{actor}** imported this from {file} ({original ID}) · …from {file} (no ID in the file) | — |
+| From a template | Each starter task (first entry) | **{actor}** created this from the template {template} | — |
+
+**Project history (J13; the Owner's "Fields and rules" filter)**
+
+| Event | Sentence |
+|---|---|
+| Field added / renamed / deleted | **{actor}** added the field **{field}** ({type}) · **{actor}** renamed the field {old} to **{new}** · **{actor}** deleted the field **{field}** |
+| Options | **{actor}** added the option {option} to **{field}** · **{actor}** renamed the option {old} to {new} in **{field}** · **{actor}** deleted the option {option} from **{field}** |
+| Rules | **{actor}** added the rule **"{rule}"** · **{actor}** changed the rule **"{rule}"** · **{actor}** turned on the rule **"{rule}"** · …turned off… · **{actor}** deleted the rule **"{rule}"** |
+| Rule paused | The rule **"{rule}"** paused: {reason} |
+| Import | **{actor}** imported {n} tasks from {file} |
+| Template | **{actor}** created this project from the template {template} · **{actor}** saved this project as the template {template} (the saver's own view only; templates are private) |
+
+Members and Viewers keep the M2 J13 list (people events only) and never see the filter.
+
+**M4 Inbox and push sentences**
+
+| Event | Recipients | Push title | Push body | Inbox sentence | P7 switch |
+|---|---|---|---|---|---|
+| Assigned by a rule | The person assigned, unless their own change started the rule | A rule assigned you a task | {task} · {project} · Due {date} | **Automation "{rule}"** assigned you **{task}** | Assignments |
+| Status moved by a rule | #7 set, minus the person whose change started the rule | {task} moved to {status} | Rule "{rule}" · {project} | **Automation "{rule}"** moved **{task}** to **{status}** | Status changes |
+| Completed by a rule | Same | {task} was completed | Rule "{rule}" · {project} | **Automation "{rule}"** completed **{task}** | Status changes |
+| Rule paused | The project's Owner | — | — | The rule **"{rule}"** in **{project}** paused: {reason} | Inbox only |
+| Imported tasks assigned to you | Each matched assignee except the importer, once per import | — | — | **{actor}** imported {n} tasks assigned to you into **{project}** | Inbox only |
+| Import finished | The importer | — | — | Import finished: {n} tasks in **{project}** · …, {n} rows skipped | Inbox only |
+| Import stopped | The importer | — | — | The import into **{project}** stopped. {n} of {m} tasks were added. | Inbox only |
+
+Taps: rule assignment and moves → T3; rule paused → J21 (Owner; others never get it); imported tasks assigned to you → J3 of that project when you are a member, else My Tasks; import finished → J3; import stopped → P13 at "Try again". Rows show the zap tile as the avatar for rule events and the `file-down` tile for import events. Rule rows follow 12.3 grouping (an assignment by a rule never merges, like any assignment).
+
+Never notified in M4: field definitions, field values (set by people or rules), rule edits and on/off, rule-made changes to priority, tags, dates, fields or archive, exports, templates, starter tasks, and imported tasks beyond the one Inbox row per person (no per-task "assigned you").
+
 ---
 
 ## 17. Accessibility
@@ -2822,6 +3582,12 @@ Target: **WCAG 2.2 AA** on both platforms, plus Apple and Android platform guide
 | Groups (M3) | Picker group rows are checkboxes with mixed state ("2 selected"); the limit line is announced when it appears |
 | Touch targets (M3) | 44 pt / 48 dp for calendar day cells (below that width the week strip is used), Table cells and header sort buttons, lane headers, the presence pill, T20 chips, T22 weekday chips (they wrap rather than shrink) and steppers. Every drag in M3 has a menu or action path: Calendar "Change due date…", J17 "Move up / Move down", lanes "Collapse all / Expand all" as actions |
 | Layout at 200% (M3) | View switcher collapses to one menu button; Table cells wrap and the Task column widens; Calendar uses the week strip; the presence pill shows avatars only; T15/T17 rows wrap subtitles; T19 alert text scrolls |
+| Fields (M4) | Each T3 field row is one element ("Cost, 1,250.5" / "Room, empty"); Yes or no uses the switch role with on/off state; inline Number fields are labelled "{field}, number"; read-only rows drop the button role and show "Yes" / "No" as text. A field's type is always also a word (J18 trailing label), never the icon alone |
+| Rules (M4) | The J21 summary is one text element ("Rule: …"); condition and action rows are buttons with "Remove", "Move up" and "Move down" actions; validation lines are announced; paused is icon plus text, never colour alone. History entries by a rule start with "Automation, rule {name}"; the zap tile is decorative and hidden from screen readers |
+| Import and export (M4) | P13 step titles are headings with "Step {n} of {m}"; no step advances by itself; progress is announced at 25% steps; the done and stopped states and P12's file card never close themselves (2.2.1); problems are a list; document pickers and share sheets are system UI |
+| Templates (M4) | Template rows read name and subtitle; J23 sections are headings; "Use template" announces the choice back in J2 |
+| Touch targets (M4) | 44 pt / 48 dp for rule switches, condition/action remove buttons, Select option rows, column target menus, the "×" on J2's template row and the T3 Yes or no row. Every reorder (fields, options, rules, actions) has "Move up" / "Move down" in the menu and as actions (2.5.7) |
+| Layout at 200% (M4) | T3 field values move under the field name; rule sentences wrap with no line limit; P13 column rows stack the column name, sample and target; P12's file card wraps; template rows wrap their subtitles |
 
 ### 17.2 Screen reader examples
 
@@ -2851,6 +3617,11 @@ Target: **WCAG 2.2 AA** on both platforms, plus Apple and Android platform guide
 | Presence pill (M3) | "Amit and Priya are viewing this task" | Button; opens "Here now" |
 | Picker group row (M3) | "Family, 4 people, 2 selected" | Checkbox, mixed state |
 | Time spent row in T3 (M3) | "Time spent, 4 hours 15 minutes" | Button; opens Time spent |
+| Field row in T3 (M4) | "Cost, 1,250.5" | Button; opens the editor |
+| Yes or no row (M4) | "Paid, on" | Switch |
+| Rule row in J20 (M4) | "Review handoff. When a task moves to Review, assign Amit. On." | Actions: Turn off, Edit, Move up, Move down, Delete |
+| History entry by a rule (M4) | "Automation, rule Review handoff, assigned Amit. After Karan moved this to Review. 2 minutes ago." | Owner: button, opens the rule |
+| Import column row (M4) | "Summary, example Fix login button, goes to Title" | Button; opens the target menu |
 
 ---
 
@@ -2943,6 +3714,30 @@ Things this spec needs that are not yet explicit in `architecture/data-model.md`
 | E61 | Linked tasks in views (12A.10, 12A.11, 12A.12) | Views must read `kind == 'mirror'` and apply 12A.6 limits: no completion circle, no due-date drag or "Change due date…", placement restricted by E44 rules. The client checks before showing the drop target; rules are the backstop |
 | E62 | Copy with assignees (16.3) | A copy created with assignees fires the normal assignment notification for each assignee except the actor; only the copy itself (the Clones pair, History) is silent |
 
+**M4 additions (2026-12-05).** Needs from section 12B that `architecture/data-model.md` does not yet cover (it has only `fieldDefs: map`, `fields: map`, `rules/{ruleId} {trigger, conditions, actions, enabled}` and `runAutomation`). For the orchestrator and the M4 backend; no architecture file was changed.
+
+| # | Need | Suggestion |
+|---|---|---|
+| E63 | Field definitions (12B.2–12B.4) | `projects.fieldDefs`: map `fieldId → {name (1–24), type: text\|number\|date\|select\|yesno, options: [{id, name (1–30)}] (select, 1–20, ordered), order, createdAt, deletedAt}`. Max 10 live (rules: map size; names unique ignoring case and not reserved are checked in the client builder, like tags). `type` is immutable after create (rules compare before/after). Soft delete keeps the id from being reused |
+| E64 | Field values (12B.5) | `tasks.fields` map `fieldId → value`: text string ≤ 500; number double (≤ 15 digits, 4 decimals, rounded in the client); date `'YYYY-MM-DD'` floating day (E60); select `optionId`; yesno bool. Absent = empty (yesno absent = false). Rules: map size ≤ 10, values are primitives of those shapes; editors are Owner/Member only (assignee-only and Viewer writes may not touch `fields`). `onTaskWrite` drops keys whose def is deleted or whose type doesn't match (backstop) |
+| E65 | Task-only people read field rows (12B.1) | `projectCards/{projectId}` (E13) also carries `fieldDefs` (live ones) |
+| E66 | Deleting a field or option (12B.2) | `onProjectWrite` diffs `fieldDefs`: for a deleted def or option, query the project's tasks having that key/value (`fields.{fieldId} != null`, needs a per-field query, fine at ≤ 10 fields), clear it in batches and write one audit entry per task (`field_deleted` / `field_option_deleted`, actor = `lastModifiedBy` of the project write, meta `{fieldName, fieldType, oldLabel}`). Same diff pauses rules that reference it (E73). Project audit (E26 collection) gets `field_added/renamed/deleted`, `field_option_added/renamed/deleted` |
+| E67 | Field History (16.3 M4) | Audit `field_changed` with `field: 'custom:{fieldId}'`, meta `{fieldName, fieldType, oldLabel, newLabel}` (labels snapshot option names and formatted values so renames and deletes never break old entries; the client still formats numbers and dates for the reader from `old`/`new`) |
+| E68 | Fields across Move, Copy, Repeat, Templates (12B.2) | Map by `(name ignoring case, type)`: `moveTask` (E50) and `buildTaskCopy` (E51) map field ids and option ids (options by name), drop the rest and report `droppedFieldNames` (T19 / T16 lines; move audit meta). The recurrence spawner (E53) copies `fields` as is |
+| E69 | Filters, sorts and columns (12B.6) | All client-side over the board listener (no new queries or indexes). Saved filter `query.fields: {fieldId: criterion}` is one key (stays within the 20-key cap); unknown field or option ids are ignored on apply. Table field columns, Group by and Lanes by field are device-local (E11, E57) |
+| E70 | Search (12B.6, 12B.11) | The on-device index adds Text values, Select option names and `importRef` (E78) |
+| E71 | Rule document (12B.7–12B.9) | `projects/{p}/rules/{ruleId}` `{name (1–40), enabled, order, trigger {type: created\|moved_to\|completed\|subtasks_done\|field_changed, columnId?, field? ('priority'\|'dueAt'\|'tagIds'\|'assigneeIds'\|'custom:{id}')}, conditions [{kind, op?, value?}] (≤ 3), actions [{kind, value?}] (1–3), state: active\|paused, pausedReason? {code: status_deleted\|tag_deleted\|field_deleted\|option_deleted\|person_left\|too_often, label}, createdAt, updatedAt, lastModifiedBy}`. Rules: Owner of the project reads and writes (Members can't read: rules may name people and are owner settings), ≤ 10 per project enforced by the client and a Function backstop. Shapes validated by a shared `validateRule` in `packages/shared` (client and Function) |
+| E72 | Recent runs (12B.9) | `rules/{id}/runs/{runId}` `{at, taskId, shortId, title, outcome: done\|skipped, applied: [{kind, label}], skipReason?}`, Function-written, Owner-readable, trimmed to the newest 50. Not History (History is the task audit) |
+| E73 | Where and when rules run (12B.7) | Evaluate inside `onTaskWrite` (it already has before/after and runs on every task write), after the audit entry, so `runAutomation` is not a second trigger. Skip unless the write is a person's: rules write with the Admin SDK and stamp `automation {ruleId, runId}` on the task; imports, recurrence spawns, mirror syncs, moves and template starter tasks carry `origin: import\|recurrence\|system\|template` (client-set for template, server-set otherwise). Those writes never evaluate rules (loop protection). Skip archived/deleted tasks, mirrors and archived projects. Gate on a denormalised `projects.activeRuleCount` (Function-maintained on rules writes) and cache a project's rules per instance for 60 s, so projects without rules cost nothing extra. "All subtasks done" = on a subtask write entering done, read the parent and count its open direct subtasks (`subtaskCount`/`subtaskDoneCount`, E14). Apply each rule's actions in one write per rule, in `order`; skip actions that change nothing; never move a task with `openBlockerCount > 0` into a done column |
+| E74 | Automation audit and actor (12B.10) | Audit entries from a rule: `actorKind: 'automation'`, `actorId: ruleId`, meta `{ruleName, causeActorId, causeEventId, causeType}` (the second line). The diff-based audit in `onTaskWrite` must recognise the `automation` stamp so the rule's own write is logged once as automation, not as the cause person |
+| E75 | Pausing and the runaway guard (12B.7) | `onProjectWrite` (columns, tags, fieldDefs diffs) and `onMemberWrite` (person removed or left) set `state: paused` + `pausedReason` on rules that reference the removed id, write project audit `rule_paused` and Inbox `rule_paused` to the Owner. Runaway: `rules/{id}.runWindow {start, count}` incremented per run; above 500 in an hour → paused `too_often`. Transfer of ownership keeps rules (the new Owner sees them) |
+| E76 | Notifications from rules (12B.10) | The notifier takes `actorKind` and excludes `causeActorId` as if it were the actor. Inbox rows reuse `assigned` / `status_moved` / `completed` with `meta.ruleName` (copy from 16.3 M4); new Inbox types `rule_paused`, `import_assigned`, `import_done`, `import_stopped` (all Inbox only). Status collapse ids unchanged (E38). Due-date actions count days in the Owner's `prefs/main.timeZone` and write a floating date (E60) |
+| E77 | Import pipeline (12B.14) | Parse, map and preview on the device (offline). On "Import": upload a normalised payload (`{target, statuses, tags, fieldDefs, tasks[{row, title, notes, columnKey, priority, tagNames, assigneeIds, dueDate, startDate, parentRow, fields, checklist, importRef}], relations}`) to Storage `imports/{pid}/{importId}.json` (≤ 5 MB) and create `people/{pid}/imports/{importId}` `{state: queued\|running\|done\|stopped, fileName, projectId, total, written, skipped, problems[≤ 100], createdAt}`. A Firestore-triggered Function (2nd gen, retries on, 540 s timeout) checks the caller (Owner of an existing target, or creates the project with the caller as Owner), creates statuses, tags and fields first, reserves numbers with one `nextNumber += n` transaction, writes tasks in batches of ≤ 400 with deterministic ids `imp_{importId}_{row}` (a retry resumes without duplicates) carrying `origin: 'import'`, a preset `number` (so `onTaskWrite` skips numbering), and no notifications or rules; then writes relations, audit `task_imported` (meta `{fileName, importRef}`), one Inbox row per assignee and one for the importer, and deletes the upload (plus a 1-day Storage lifecycle rule). Task-only access fan-out (E13, E55) runs as for any assignment. Phone matching uses `matchContacts` (hashed); dormant people via `ensureDormantPerson` |
+| E78 | Imported original IDs (12B.11) | `tasks.importRef` string ≤ 32 (the Jira key or the file's ID), create-only. Search "Go to ABC-12" matches it with the subtitle "Imported from ABC-12" (kept apart from `previousShortIds`, which mean "moved") |
+| E79 | Export (12B.13) | Callable `exportData({scope: project\|all, projectId?, format: csv\|json, includeArchived, includeActivity})`, online. Checks membership (any role); excludes task-only tasks of others' projects, deleted tasks and mirrors; includes rules only for the Owner. Writes `exports/{pid}/{exportId}.{csv\|json\|zip}` to Storage and returns a signed URL valid 15 minutes; 1-day lifecycle delete; ≤ 10 per person per day (`people/{pid}.exportCount {date, n}`). Names are the caller's L2 names: the client sends its contact-name map for the people involved (names never leave the phone otherwise), or the Function writes profile names and the client rewrites the name columns before sharing; prefer the latter (no contact names on the server). JSON carries opaque person ids and no phone numbers. JSON schema `{format: 'karyavali', version: 1, exportedAt, projects: [...]}` lives in `packages/shared` and is the import contract |
+| E80 | Templates (12B.15–12B.17) | `people/{pid}/templates/{id}` `{name (1–40), icon, color, columns[], tags[], fieldDefs[], rules[] (person values stripped → that rule saved disabled), defaultCompletionMode, starterTasks[≤ 50] {title, description (≤ 2,000 in a template, to stay under the 1 MiB document limit), priority, tagNames, fields, checklist, subtasks[] (≤ 3 levels)}, createdAt}`, owner only, ≤ 20 (client). Built-ins are constants in `packages/shared` with i18n keys. Using a template is one client batch (offline): project, rules docs, starter tasks with `origin: 'template'` (skipped by rules; numbered on sync as usual), audit `created_from_template`; project audit `project_from_template` |
+| E81 | Costs (not yet in `architecture/costs.md`) | Rules: no extra trigger (E73); each rule run = 1 task write + 1 audit write per changed field + 1 runs write, and its own `onTaskWrite` invocation, so a project with busy rules roughly doubles writes on matching edits (still cents at 1,000 users). Import of 2,000 tasks ≈ 2,000 task + 2,000 audit writes + 2,000 trigger invocations + RTDB access writes: under $0.01. Export of a 1,000-task project with History ≈ 20k reads ≈ $0.01; Storage in Mumbai has no free tier but files are small and deleted after a day. Add a section to costs.md |
+
 ---
 
 ## 19. Assumptions
@@ -3021,11 +3816,36 @@ Calls I made without asking, per the brief. Each is easy to reverse.
 | A68 | Repeats: a missing month day uses the month's last day (29 Feb → 28 Feb in other years); dates are counted in the time zone saved with the repeat; timed tasks keep their clock time across daylight saving; "After {n} times" counts the first task; removing the due date stops the repeat. |
 | A69 | The daily summary's "updates yesterday" counts only yesterday's Inbox rows that are still unread. |
 | A70 | A copy made with assignees notifies them as a normal assignment; the copy itself notifies no one. |
+| A71 | Custom fields have five types: Text, Number, Date, Select and Yes or no. No multi-select (Tags already do it), Person (Assignees exist; access and notification questions), URL (C8 web links are OUT; Text makes addresses tappable), formulas or currency. Closes the open question on field types. |
+| A72 | Fields never show on cards or rows (D12 card layout customisation is OUT). They show in T3, Table columns, filters, sorts, Group by and Lanes (Select). |
+| A73 | Up to 10 fields per project and 20 options per Select field; a field's type never changes; no required fields (E4 OUT), defaults or help text. |
+| A74 | Every field shows on every task of the project in T3, empty ones as "Add", after Assignees and before Start date (keeps one shape per project, verdict change 6). |
+| A75 | Deleting a field or an option clears its values and writes a History entry on each affected task; renames write no task History (names are labels). |
+| A76 | A rule is one "When", up to three "Only if" (all must match) and one to three "Then", up to 10 rules per project, Owner only. |
+| A77 | Only people's changes start rules: changes by rules, imports, repeats, Linked task updates, moves and template starter tasks never do. This makes loops impossible. Rules run top to bottom; a later rule wins a conflict. |
+| A78 | No scheduled or overdue-based rules and no actions that send messages, call the web, create, delete or move tasks in v1. |
+| A79 | A rule pauses, and the Owner is told, when a status, tag, field, option or person it uses goes away, or when it runs more than 500 times in an hour. Actions that can't apply once are skipped and listed in "Recent runs". |
+| A80 | Rule-made changes notify as the same change by a person would; the person whose change started the rule counts as the actor and gets nothing. |
+| A81 | Rules never complete a blocked task (the warn-and-override of C10 needs a person). |
+| A82 | Import reads CSV (Jira "CSV (all fields)", spreadsheets, Karyavali CSV) and Karyavali JSON. Jira JSON (REST API output) and Jira XML backups are not supported in v1. (Owner question 1.) |
+| A83 | Imports are limited to 5 MB and 2,000 tasks; the importer is the creator; comments, History, attachments and time spent are not imported; the original ID stays searchable. Import into an existing project is Owner-only. |
+| A84 | Import matches people by phone number or exact name among members and contacts, always shown for checking; matched people get task-only access unless "Add these people to {project}" is on; each gets one Inbox row, no push. |
+| A85 | Export runs on the server (needs a connection) because comments and full History aren't on the phone; CSV or JSON; names only, never phone numbers; any member, Viewers included, can export; up to 10 exports a day. |
+| A86 | Four built-in templates (Home, Trip, Event, Software project), none with rules. Saved templates are private, up to 20, saved by the project Owner, replaced by saving again under the same name; there is no template editor and no template sharing. |
+| A87 | A template carries structure (statuses, tags, fields, rules, completion default, icon and colour) and optional starter tasks; never people, dates, repeats, comments, History or attachments. Starter-task notes are capped at 2,000 characters in a template. |
+| A88 | J21 Edit rule is a push, not a sheet, because it goes deeper (value lists) and links to tasks (recent runs). |
+| A89 | On iOS, P12 and P13 opened from P11 push inside P1's sheet stack instead of stacking a second sheet (section 7). |
+| A90 | Rule due-date actions count days in the project Owner's time zone and set a date-only due date (keeping an existing time of day). |
 
 **Owner questions (M3).** Both resolved on 2026-12-05 (decisions-log).
 
 1. ~~Is the reading in A49 right?~~ Yes: the person who added a Linked task receives the original's status changes; the original's people get nothing from the Linked task (decisions-log "#7 mirrors (A49)").
 2. ~~Presence: open read by task id, or stricter?~~ Stricter: a Function-maintained RTDB `taskAccess/{taskId}/{pid}` list, and presence rules require the reader to be on it (decisions-log "E55 presence"; E55 above updated).
+
+**Owner questions (M4).**
+
+1. Jira import: is the Jira CSV export enough for v1 (A82)? The inventory line J6 says "CSV/Jira JSON"; Jira users can't export JSON without the REST API.
+2. Fields never show on cards, because D12 (card layout customisation) is OUT (A72). Keep that, or allow one field per project on cards?
 
 ---
 

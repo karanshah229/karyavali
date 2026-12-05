@@ -23,6 +23,8 @@ type ConfirmDialogProps = {
   onConfirm(): void;
   confirmTestID?: string;
   cancelTestID?: string;
+  /** testID of the dialog itself (M3 T18 / T19). */
+  testID?: string;
   /** Extra content between the description and the buttons (e.g. a target status picker). */
   children?: React.ReactNode;
 };
@@ -42,11 +44,12 @@ export function ConfirmDialog({
   onConfirm,
   confirmTestID,
   cancelTestID,
+  testID,
   children,
 }: ConfirmDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <AlertDialogContent>
+      <AlertDialogContent testID={testID}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           {description ? <AlertDialogDescription>{description}</AlertDialogDescription> : null}
