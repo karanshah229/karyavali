@@ -1,0 +1,43 @@
+# Owner test guide (v1, M0–M4)
+
+How to install and test the whole app on `karyavali-dev`. Report anything odd with the screen, what you did and what you expected; screenshots help.
+
+## Install
+
+1. Build: in `apps/mobile`, `npm run build:android:release` (or use the APK the last device pass built).
+2. Install on the Pixel: `adb install -r apps/mobile/android/app/build/outputs/apk/release/app-release.apk`.
+3. Play Protect may ask to scan the app: "Don't send" is fine; the app is not from the Play Store.
+
+## Accounts
+
+Sign in with your own number (real SMS, small cost) or with the dev test numbers below (no SMS, fixed code; see `apps/mobile/maestro/README.md` for the code). Two people are needed for collaboration: use the Pixel plus the emulator, or a second phone.
+
+| Number | Use |
+|---|---|
+| +91 90000 00001 | Main tester |
+| +91 90000 00002 | Second person (shows as "On Karyavali" in contacts) |
+| +91 90000 00005 | Never sign in with it: it plays a contact "Not on Karyavali yet" |
+
+The test accounts hold leftover automated-test data (projects like "Tour board"). A fresh real number starts clean.
+
+## What to try
+
+| Milestone | Try |
+|---|---|
+| M0 | Sign in, contacts permission, profile, appearance (light/dark), People list |
+| M1 | Create a project, add tasks with quick add, drag cards between statuses (also to the screen edge), List view, filters and sort, task detail (description, subtasks, checklist, tags, dates, priority), History, archive and delete, My Tasks, Search, offline edits then reconnect |
+| M2a | Members → Add the second person; assign a task to both with "Everyone completes"; comment with @mention, reply, react, edit, delete; Blocked by relation then "Complete anyway"; make the other person a Viewer; transfer ownership; assign someone not on Karyavali and "Send invite" (don't actually send) |
+| M2b | Push notifications on the other phone; Inbox and its badge; Notification settings; Share on WhatsApp (falls back to the share sheet without WhatsApp); attach a photo or file, set a cover; save a filter |
+| M3 | ⋯ → "Show in another project…" (Linked task) and watch its status follow the original; Move to project; Make a copy; Table, Calendar (drag to another day), Swimlanes; Time spent; Repeat (complete it, the next one appears); Daily summary in Notification settings; both people open the same task ("is here"); Groups in People |
+| M4 | Project settings → Fields (add a Select field, set it on a task, filter by it); Rules (When a task is completed → set the field); see "Automation" in History; New project → templates; Save as template; Profile → Import and export: export a project, import a small CSV |
+
+Also try 200% text size and dark mode on a few screens.
+
+## Known limits (v1)
+
+- Only Android has been tested on devices; iOS builds are untested.
+- Opening a CSV from another app (share to Karyavali) is not supported yet; import from inside the app.
+- Export opens the share sheet with a file; there is no web download link yet (needs one IAM grant).
+- A queued offline assignee is lost if the app is closed before reconnecting.
+- Presence has no opt-out; Table columns can be hidden but not reordered (by design).
+- Firebase is the dev project; there is no production project, privacy policy or terms review yet.
