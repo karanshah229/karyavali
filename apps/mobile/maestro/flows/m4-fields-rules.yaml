@@ -48,19 +48,7 @@ tags:
     visible:
       id: 'edit-field.sheet'
     timeout: 10000
-# Known bug (reported): J19 can open collapsed (only the header row on screen). Wait, then drag
-# the handle up if the body is still hidden, so the rest of the flow keeps running.
-- waitForAnimationToEnd
-- runFlow:
-    when:
-      notVisible:
-        id: 'edit-field.name-input'
-    commands:
-      - takeScreenshot: m4-fields-bug-j19-collapsed
-      - swipe:
-          start: 50%, 95%
-          end: 50%, 20%
-          duration: 600
+# J19 opens at its snap height with the whole form (it once opened collapsed).
 - extendedWaitUntil:
     visible:
       id: 'edit-field.name-input'
@@ -68,13 +56,17 @@ tags:
 - tapOn:
     id: 'edit-field.name-input'
 - inputText: 'Room'
+# The keyboard stays on Name and covers the sheet's lower rows on a phone: dismiss it first.
+- hideKeyboard
 - tapOn:
     id: 'edit-field.type-select'
-# Select adds the first option with focus; Enter adds the next one.
-- extendedWaitUntil:
-    visible:
+# Select adds an empty first option (not focused), below the types: scroll to it. Enter in an
+# option adds the next one.
+- scrollUntilVisible:
+    element:
       id: 'edit-field.option-input-.*'
-    timeout: 5000
+    direction: DOWN
+    timeout: 10000
 - tapOn:
     id: 'edit-field.option-input-.*'
 - inputText: 'Kitchen'

@@ -21,6 +21,7 @@ executionOrder:
     - M2a - Comments, reply, react, edit and delete
     - M2a - Relations, blocked and complete anyway
     - M2a - Assign, Mine chip and People filter
+    - M2a - Everyone completes, Complete for everyone
     - M2b - Saved filters
     - M2b - Notification settings
     - M3 - Table, Calendar and Swimlanes

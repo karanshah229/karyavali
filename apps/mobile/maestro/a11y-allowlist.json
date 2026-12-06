@@ -46,6 +46,12 @@
       "id": "comments\\.reply-.*",
       "hitSlop": 8,
       "reason": "Comment \"Reply\" text button (src/features/tasks/components/comments/comment-row.tsx): 32 dp tall visual with hitSlop 8, so the real target is 48 x 48 dp (ux-spec 12.4.8 footer)."
+    },
+    {
+      "check": "duplicate-label",
+      "screen": "fields|rules|groups",
+      "id": "fields\\.empty-add|rules\\.empty-add|groups\\.empty-new",
+      "reason": "J18/J20/P9 empty state: the header add button gets hiddenWhileEmpty (importantForAccessibility no-hide-descendants), so TalkBack only reaches the empty-state button. The full uiautomator dump still lists not-important views; `uiautomator dump --compressed` on the Pixel (2026-12-06) shows only the empty-state button."
     }
   ]
 }

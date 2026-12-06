@@ -107,6 +107,7 @@ User 1's "Ravi Contact" (user 2) and "Not Joined Contact" (user 5) come from `pe
 |---|---|---|
 | `m2a-comments.yaml` | m2a, comments | Comments tab, comment, reply ("Replying to You"), react from the long-press menu and toggle the chip off, edit ("Edited"), delete a comment with a reply (placeholder), History "commented / edited / deleted a comment" |
 | `m2a-relations.yaml` | m2a, task | T12 "Blocked by" from Add details, Blocked badge, T13 "Complete while blocked?" Cancel then "Complete anyway", History, remove the relation from its menu |
+| `m2a-complete-everyone.yaml` | m2a, task | You + Ravi Contact in "Everyone completes"; status pill → Done → "Complete for everyone?" (Cancel keeps it open, confirm → Done) |
 | `m2a-assign-filter.yaml` | m2a, members | T10 Assign mode (You; a non-member with "Also add to project" off), History "assigned", "Mine" chip appears and filters, J4 People filter |
 
 | Hybrid | Tags | Covers |

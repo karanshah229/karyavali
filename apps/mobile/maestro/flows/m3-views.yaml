@@ -84,10 +84,9 @@ tags:
     id: 'project.view-more|project.view-compact'
 - tapOn:
     id: 'project.view-swimlanes|project.view-menu-swimlanes'
-# swimlanes.view is not exposed in the hierarchy (reported); wait for a lane header instead.
 - extendedWaitUntil:
     visible:
-      id: 'swimlanes.view|swimlanes.lane-toggle-.*'
+      id: 'swimlanes.view'
     timeout: 15000
 - assertVisible: 'No priority.*'
 - assertVisible: '.*Dated ${RUN}.*'

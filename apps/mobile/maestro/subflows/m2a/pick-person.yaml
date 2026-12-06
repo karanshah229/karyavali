@@ -2,6 +2,9 @@
 # field, above any keyboard). No scrolling: a swipe that starts on the backdrop can dismiss the sheet.
 appId: com.karyavali.app
 ---
+# Let the sheet finish opening: a tap while it still slides up landed below the field once and
+# the sheet closed (two-device run, 2026-12-06).
+- waitForAnimationToEnd
 - tapOn:
     id: 'people-picker.search'
 - eraseText: 30

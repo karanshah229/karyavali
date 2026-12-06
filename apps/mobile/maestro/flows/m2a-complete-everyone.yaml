@@ -1,0 +1,95 @@
+# "Complete for everyone?" on one device (ux-spec 12.4.2, 12.8): a task assigned to You + Ravi
+# Contact in "Everyone completes"; moving it into Done from the status pill asks first (Ravi's part
+# is not done): Cancel keeps it open, "Complete for everyone" completes it.
+appId: com.karyavali.app
+name: M2a - Everyone completes, Complete for everyone
+tags:
+  - m2a
+  - task
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Everyone ${RUN}'
+      # Every single-letter prefix + RUNKEY is taken by another flow in the same run.
+      KEY: '${"QE" + RUNKEY.substring(0, 3)}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Both parts ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Both parts ${RUN}'
+
+# Assign You + Ravi Contact, completion "Everyone completes".
+- tapOn:
+    id: 'task.assignees-row'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- tapOn:
+    id: 'people-picker.row-.*'
+    text: 'You.*'
+- runFlow:
+    file: ../subflows/m2a/pick-person.yaml
+    env:
+      NAME: 'Ravi Contact'
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible:
+      id: 'task.completion-mode'
+    timeout: 20000
+- tapOn:
+    id: 'task.completion-mode'
+- tapOn:
+    id: 'task.completion-mode-all'
+- extendedWaitUntil:
+    visible:
+      id: 'task.completion-mode'
+      text: 'Everyone completes . 0 of 2 done'
+    timeout: 20000
+
+# Status pill → Done: Ravi's part is open, so "Complete for everyone?" first. Cancel keeps it open.
+- tapOn:
+    id: 'task.status-pill'
+- tapOn:
+    id: 'task.status-option-done'
+- extendedWaitUntil:
+    visible: 'Complete for everyone\?'
+    timeout: 10000
+- assertVisible: "Ravi Contact hasn't marked their part done."
+- takeScreenshot: m2a-everyone-01-confirm
+- tapOn:
+    id: 'task.complete-everyone-cancel'
+- extendedWaitUntil:
+    notVisible: 'Complete for everyone\?'
+    timeout: 10000
+- assertVisible:
+    id: 'task.status-pill'
+    text: '.*To do.*'
+
+# Again → "Complete for everyone" → Done.
+- tapOn:
+    id: 'task.status-pill'
+- tapOn:
+    id: 'task.status-option-done'
+- extendedWaitUntil:
+    visible: 'Complete for everyone\?'
+    timeout: 10000
+- tapOn:
+    id: 'task.complete-everyone-confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'task.status-pill'
+      text: '.*Done.*'
+    timeout: 15000
+- takeScreenshot: m2a-everyone-02-done
+- back
+- runFlow: ../subflows/m1/archive-project.yaml

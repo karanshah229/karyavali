@@ -7,6 +7,6 @@ appId: com.karyavali.app
       VIEW: 'swimlanes'
 - extendedWaitUntil:
     visible:
-      id: 'swimlanes.view|swimlanes.lane-toggle-.*'
+      id: 'swimlanes.view'
     timeout: 15000
 - waitForAnimationToEnd

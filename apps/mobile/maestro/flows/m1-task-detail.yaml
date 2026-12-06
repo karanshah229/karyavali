@@ -117,9 +117,13 @@ tags:
       - tapOn:
           id: 'task.add-item'
 # The new row's input is focused already; tapping it again can land on the keyboard's
-# toolbar on a phone (it opened Gboard Translate once). On the Pixel the focused field can sit
-# behind the keyboard (reported), so type without looking for it first.
+# toolbar on a phone (it opened Gboard Translate once). It must be on screen above the keyboard.
+- extendedWaitUntil:
+    visible:
+      id: 'task.add-item-input'
+    timeout: 10000
 - inputText: 'Milk ${RUN}'
+- takeScreenshot: m1-detail-01b-checklist-keyboard
 - pressKey: Enter
 - scrollUntilVisible:
     element: 'Milk ${RUN}.*'
@@ -155,8 +159,13 @@ tags:
       - tapOn:
           id: 'task.add-subtask'
 # The new row's input is focused already; tapping it again can land on the keyboard's
-# toolbar on a phone (it opened Gboard Translate once). It can sit behind the keyboard (reported).
+# toolbar on a phone (it opened Gboard Translate once). It must be on screen above the keyboard.
+- extendedWaitUntil:
+    visible:
+      id: 'task.add-subtask-input'
+    timeout: 10000
 - inputText: 'Sub ${RUN}'
+- takeScreenshot: m1-detail-01c-subtask-keyboard
 - pressKey: Enter
 - scrollUntilVisible:
     element: 'Sub ${RUN}.*'

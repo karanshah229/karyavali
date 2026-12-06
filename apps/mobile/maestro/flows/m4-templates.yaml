@@ -49,6 +49,24 @@ tags:
     direction: DOWN
 - tapOn:
     id: 'template-preview.use'
+# Back on J2 the template row (and its footnote) is at the bottom of the form, below the fold
+# now that J22 no longer leaves the keyboard open.
+- extendedWaitUntil:
+    visible:
+      id: 'new-project.name-input'
+    timeout: 10000
+# Swipe from the lower part of the form: scrollUntilVisible swipes from the screen centre, which
+# is the emoji field here, and the form does not move.
+- repeat:
+    times: 3
+    while:
+      notVisible:
+        id: 'new-project.template-footnote'
+    commands:
+      - swipe:
+          start: 50%, 75%
+          end: 50%, 35%
+          duration: 600
 - extendedWaitUntil:
     visible:
       id: 'new-project.template-footnote'
