@@ -15,7 +15,11 @@ type SegmentedControlProps<T extends string> = {
   className?: string;
 };
 
-/** From this font scale up, segments size by their label instead of equally. */
+/**
+ * From this font scale up, segments size by their label instead of equally: each keeps its label's
+ * one-line width (never shrinks), the row wraps onto more lines when they don't fit, and segments
+ * grow to fill each line. A label only wraps (between words) when it alone is wider than the row.
+ */
 export function segmentFillsByContent(fontScale: number): boolean {
   return Number.isFinite(fontScale) && fontScale >= 1.3;
 }
@@ -37,7 +41,11 @@ export function SegmentedControl<T extends string>({
     <View
       role="tablist"
       accessibilityLabel={accessibilityLabel}
-      className={cn('flex-row rounded-lg bg-muted p-1', className)}
+      className={cn(
+        'flex-row rounded-lg bg-muted p-1',
+        segmentFillsByContent(fontScale) && 'flex-wrap',
+        className,
+      )}
     >
       {options.map((option) => {
         const selected = option.value === value;
@@ -55,9 +63,9 @@ export function SegmentedControl<T extends string>({
               }}
               className={cn(
                 'min-h-12 items-center justify-center rounded-md',
-                // Large text: segments share the width by label length (not equally), so a long
-                // label ("In progress") wraps between words instead of breaking mid-word (J7).
-                segmentFillsByContent(fontScale) ? 'shrink grow basis-auto px-2' : 'flex-1 px-3',
+                // Large text: no shrinking, so a short word ("Done", "Blocks") never breaks
+                // mid-word; the row wraps instead (J7, T12).
+                segmentFillsByContent(fontScale) ? 'shrink-0 grow basis-auto px-3' : 'flex-1 px-3',
                 selected && 'bg-card',
               )}
             >

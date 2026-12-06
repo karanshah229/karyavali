@@ -1,7 +1,7 @@
 import { PortalHost } from '@rn-primitives/portal';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import * as React from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import {
   AlertDialog,
@@ -9,16 +9,14 @@ import {
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogFooter,
+  ALERT_OVERLAY_TEST_ID,
 } from './alert-dialog';
 import { ConfirmDialog } from './confirm-dialog';
 
-jest.mock('react-native-reanimated', () => {
-  const anim: Record<string, unknown> = new Proxy({}, { get: () => () => anim });
-  return { __esModule: true, FadeIn: anim, FadeOut: anim, ReduceMotion: { System: 0 } };
-});
-jest.mock('./native-only-animated-view', () => {
+// A scrim whose fade never ran (stuck at opacity 0), as seen on the emulator.
+jest.mock('./overlay-scrim', () => {
   const { View: V } = jest.requireActual('react-native');
-  return { NativeOnlyAnimatedView: ({ children }: { children?: unknown }) => <V>{children}</V> };
+  return { OverlayScrim: () => <V testID="scrim" style={{ opacity: 0 }} /> };
 });
 
 /** A pending request cleared on close, like the completion gate's (T13). */
@@ -71,6 +69,23 @@ describe('AlertDialogAction', () => {
     await render(withHost(<Gate log={log} />));
     fireEvent.press(screen.getByTestId('cancel'));
     expect(log).toEqual(['cancel task-1']);
+  });
+});
+
+describe('AlertDialogOverlay', () => {
+  it('keeps the alert visible when the scrim fade stalls: no faded or animated ancestor', async () => {
+    await render(withHost(<Gate log={[]} />));
+    const overlay = screen.getByTestId(ALERT_OVERLAY_TEST_ID);
+    // The stalled scrim is hidden (opacity 0) and sits beside the alert, not around it.
+    expect(screen.getByTestId('scrim', { includeHiddenElements: true }).parent).toBe(overlay);
+    // Default queries skip anything under opacity 0, so finding the buttons proves they show.
+    let node = screen.getByTestId('ok').parent;
+    while (node) {
+      const style = StyleSheet.flatten(node.props.style) as { opacity?: number } | undefined;
+      expect(style?.opacity ?? 1).toBe(1);
+      expect(node.props.entering).toBeUndefined();
+      node = node.parent;
+    }
   });
 });
 

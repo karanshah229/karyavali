@@ -1,11 +1,10 @@
 import * as AlertDialogPrimitive from '@rn-primitives/alert-dialog';
 import * as React from 'react';
 import { Platform, Pressable, View, type ViewProps } from 'react-native';
-import { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
 import { FullWindowOverlay as RNFullWindowOverlay } from 'react-native-screens';
 
 import { buttonTextVariants, buttonVariants } from '@/components/ui/button';
-import { NativeOnlyAnimatedView } from '@/components/ui/native-only-animated-view';
+import { OverlayScrim } from '@/components/ui/overlay-scrim';
 import { TextClassContext } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 
@@ -17,6 +16,13 @@ const AlertDialogPortal = AlertDialogPrimitive.Portal;
 
 const FullWindowOverlay = Platform.OS === 'ios' ? RNFullWindowOverlay : React.Fragment;
 
+/** testID of the full-screen layer that holds every alert (diagnostics: e2e logcat names it). */
+export const ALERT_OVERLAY_TEST_ID = 'alert.overlay';
+
+/**
+ * Full-screen layer: the dim scrim fades in behind the alert, the alert itself is never inside an
+ * animated opacity (see OverlayScrim for why).
+ */
 function AlertDialogOverlay({
   className,
   children,
@@ -28,22 +34,23 @@ function AlertDialogOverlay({
     <FullWindowOverlay>
       <AlertDialogPrimitive.Overlay
         className={cn(
-          'absolute bottom-0 left-0 right-0 top-0 z-50 flex items-center justify-center bg-overlay p-2',
+          'absolute bottom-0 left-0 right-0 top-0 z-50 flex items-center justify-center p-2',
           Platform.select({
-            web: 'animate-in fade-in-0 fixed',
+            web: 'animate-in fade-in-0 fixed bg-overlay',
           }),
           className,
         )}
         {...props}
         asChild={Platform.OS !== 'web'}
       >
-        <NativeOnlyAnimatedView
-          entering={FadeIn.duration(200).delay(50).reduceMotion(ReduceMotion.System)}
-          exiting={FadeOut.duration(150).reduceMotion(ReduceMotion.System)}
-          as="Pressable"
-        >
+        {Platform.OS === 'web' ? (
           <>{children}</>
-        </NativeOnlyAnimatedView>
+        ) : (
+          <Pressable testID={ALERT_OVERLAY_TEST_ID} role="none">
+            <OverlayScrim />
+            {children}
+          </Pressable>
+        )}
       </AlertDialogPrimitive.Overlay>
     </FullWindowOverlay>
   );

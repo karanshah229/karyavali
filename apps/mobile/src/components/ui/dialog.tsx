@@ -1,12 +1,17 @@
 import * as DialogPrimitive from '@rn-primitives/dialog';
 import { X } from 'lucide-react-native';
 import * as React from 'react';
-import { Platform, View, type GestureResponderEvent, type ViewProps } from 'react-native';
-import { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
+import {
+  Platform,
+  Pressable,
+  View,
+  type GestureResponderEvent,
+  type ViewProps,
+} from 'react-native';
 import { FullWindowOverlay as RNFullWindowOverlay } from 'react-native-screens';
 
 import { Icon } from '@/components/ui/icon';
-import { NativeOnlyAnimatedView } from '@/components/ui/native-only-animated-view';
+import { OverlayScrim } from '@/components/ui/overlay-scrim';
 import { cn } from '@/lib/utils';
 
 const Dialog = DialogPrimitive.Root;
@@ -36,13 +41,14 @@ function DialogOverlay({
     }
   }
 
+  // Only the scrim fades: the dialog is never inside an animated opacity (see OverlayScrim).
   return (
     <FullWindowOverlay>
       <DialogPrimitive.Overlay
         className={cn(
-          'absolute bottom-0 left-0 right-0 top-0 flex items-center justify-center bg-overlay p-2',
+          'absolute bottom-0 left-0 right-0 top-0 flex items-center justify-center p-2',
           Platform.select({
-            web: 'animate-in fade-in-0 fixed cursor-default [&>*]:cursor-auto',
+            web: 'animate-in fade-in-0 fixed cursor-default bg-overlay [&>*]:cursor-auto',
           }),
           className,
         )}
@@ -50,18 +56,14 @@ function DialogOverlay({
         onPress={Platform.select({ web: onOverlayPress, native: onPress })}
         asChild={Platform.OS !== 'web'}
       >
-        <NativeOnlyAnimatedView
-          entering={FadeIn.duration(200).reduceMotion(ReduceMotion.System)}
-          exiting={FadeOut.duration(150).reduceMotion(ReduceMotion.System)}
-          as="Pressable"
-        >
-          <NativeOnlyAnimatedView
-            entering={FadeIn.delay(50).reduceMotion(ReduceMotion.System)}
-            exiting={FadeOut.duration(150).reduceMotion(ReduceMotion.System)}
-          >
-            <>{children}</>
-          </NativeOnlyAnimatedView>
-        </NativeOnlyAnimatedView>
+        {Platform.OS === 'web' ? (
+          <>{children}</>
+        ) : (
+          <Pressable role="none">
+            <OverlayScrim />
+            <View>{children}</View>
+          </Pressable>
+        )}
       </DialogPrimitive.Overlay>
     </FullWindowOverlay>
   );
