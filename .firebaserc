@@ -1,6 +1,7 @@
 {
   "projects": {
     "default": "karyavali-dev",
-    "dev": "karyavali-dev"
+    "dev": "karyavali-dev",
+    "prod": "karyavali-prod"
   }
 }

@@ -8,7 +8,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 /**
  * Which Firebase project a build talks to (read when the app is bundled or prebuilt):
  *   dev  → karyavali-dev (the default)
- *   prod → karyavali-prod (does not exist yet; only ever selected with APP_ENV=prod)
+ *   prod → karyavali-prod (only ever selected with APP_ENV=prod)
  *
  * Config files come from firebase-config/<env>/ (git-ignored), or from the paths in
  * GOOGLE_SERVICES_JSON / GOOGLE_SERVICE_INFO_PLIST (EAS file variables, CI).
@@ -19,9 +19,10 @@ if (APP_ENV !== 'dev' && APP_ENV !== 'prod') {
 }
 
 /**
- * Android application id and iOS bundle id. One id for both environments: the Firebase app
- * registered in karyavali-dev is com.karyavali.app. A side-by-side `.dev` variant can be added
- * once a prod project exists (it needs its own Firebase app registration).
+ * Android application id and iOS bundle id. One id for both environments: com.karyavali.app is
+ * registered in karyavali-dev and karyavali-prod. Dev and prod builds are signed with different
+ * keys, so one replaces the other only after an uninstall. A side-by-side `.dev` id would need
+ * its own Firebase app registration and Maestro appId changes.
  */
 const APP_ID = 'com.karyavali.app';
 
@@ -174,6 +175,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     '@react-native-firebase/messaging',
     // org.gradle.jvmargs with 4 GB heap and 1 GB metaspace (D8 Metaspace OOM otherwise).
     './plugins/with-gradle-jvm-args',
+    // Release builds use the upload key from the environment (prod), else the debug keystore.
+    './plugins/with-release-signing',
     // T11: WhatsApp installed check (Android <queries>, iOS LSApplicationQueriesSchemes).
     './plugins/with-whatsapp-queries',
     [

@@ -1,16 +1,25 @@
 # Owner test guide (v1, M0–M4)
 
-How to install and test the whole app on `karyavali-dev`. Report anything odd with the screen, what you did and what you expected; screenshots help.
+How to install and test the whole app. You and your close circle use the prod build (`karyavali-prod`, real accounts, real SMS); the dev build is for automated tests. Report anything odd with the screen, what you did and what you expected; screenshots help.
 
-## Install
+## Install (prod, for you and your circle)
 
-1. Build: in `apps/mobile`, `npm run build:android:release` (or use the APK the last device pass built).
-2. Install on the Pixel: `adb install -r apps/mobile/android/app/build/outputs/apk/release/app-release.apk`.
+1. Get the APK: `apps/mobile/build/karyavali-prod-0.1.0.apk` (rebuild with `npm run build:android:prod` in `apps/mobile`). Send the file to each phone (WhatsApp, Drive, USB).
+2. On the phone, open the file and allow "Install unknown apps" for the app you opened it from.
 3. Play Protect may ask to scan the app: "Don't send" is fine; the app is not from the Play Store.
+4. If a dev build ("Karyavali Dev") is on the phone, uninstall it first: the two are signed with different keys.
+5. Sign in with your own number. SMS goes to Indian numbers only. Everyone you add must also install the APK.
+
+Updates: install a newer APK over the old one; data stays (it lives in Firebase).
+
+## Install (dev, automated-test project)
+
+1. Build: in `apps/mobile`, `npm run build:android:release`.
+2. Install on the Pixel: `adb install -r apps/mobile/android/app/build/outputs/apk/release/app-release.apk`.
 
 ## Accounts
 
-Sign in with your own number (real SMS, small cost) or with the dev test numbers below (no SMS, fixed code; see `apps/mobile/maestro/README.md` for the code). Two people are needed for collaboration: use the Pixel plus the emulator, or a second phone.
+Prod: real numbers only. Dev: your own number or the dev test numbers below (no SMS, fixed code; see `apps/mobile/maestro/README.md` for the code). Two people are needed for collaboration: a second phone, or the Pixel plus the emulator on dev.
 
 | Number | Use |
 |---|---|
@@ -18,7 +27,7 @@ Sign in with your own number (real SMS, small cost) or with the dev test numbers
 | +91 90000 00002 | Second person (shows as "On Karyavali" in contacts) |
 | +91 90000 00005 | Never sign in with it: it plays a contact "Not on Karyavali yet" |
 
-The test accounts hold leftover automated-test data (projects like "Tour board"). A fresh real number starts clean.
+The dev test accounts hold leftover automated-test data (projects like "Tour board"). A fresh real number starts clean.
 
 ## What to try
 
@@ -40,4 +49,4 @@ Also try 200% text size and dark mode on a few screens.
 - Export opens the share sheet with a file; there is no web download link yet (needs one IAM grant).
 - A queued offline assignee is lost if the app is closed before reconnecting.
 - Presence has no opt-out; Table columns can be hidden but not reordered (by design).
-- Firebase is the dev project; there is no production project, privacy policy or terms review yet.
+- Prod is for a small circle: App Check is off (sideloaded APKs), SMS is India only, and the account-wide ₹1,000/month budget alerts at 50/90/100%. PRIVACY.md and TERMS.md have not had a legal review.

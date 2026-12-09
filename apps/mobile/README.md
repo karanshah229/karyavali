@@ -73,6 +73,27 @@ mkdir -p android/.jtmp && export JAVA_TOOL_OPTIONS="-Djdk.net.unixdomain.tmpdir=
 Use `assembleRelease` for a standalone APK (signed with the debug keystore, so it only works
 against dev).
 
+## Prod builds (karyavali-prod)
+
+`npm run build:android:prod` runs `prebuild --clean` with `APP_ENV=prod` and signs the APK with the
+upload key. Output: `build/karyavali-prod-<version>.apk` (git-ignored).
+
+It needs, outside the repository:
+
+| File | Contents |
+|---|---|
+| `firebase-config/prod/google-services.json`, `GoogleService-Info.plist` | `firebase apps:sdkconfig ANDROID|IOS <appId> --project karyavali-prod` (git-ignored) |
+| `~/.karyavali/karyavali-release.jks` | The upload key (PKCS12, alias `karyavali`). Back it up: a lost key means testers must uninstall to update. |
+| `~/.karyavali/release-signing.properties` | `KARYAVALI_UPLOAD_STORE_FILE`, `KARYAVALI_UPLOAD_KEY_ALIAS`, `KARYAVALI_UPLOAD_STORE_PASSWORD`, `KARYAVALI_UPLOAD_KEY_PASSWORD` (or point `KARYAVALI_SIGNING_PROPERTIES` at another file) |
+
+`plugins/with-release-signing.js` reads those variables in `app/build.gradle`; without them release
+builds fall back to the debug keystore. Dev and prod share the id `com.karyavali.app` but not the
+signing key, so a phone switches between them only after an uninstall. Run `npm run
+build:android:release` afterwards to put a dev `android/` back before Maestro runs.
+
+Deploy backend changes to prod only after the gates pass: `firebase deploy --project karyavali-prod`
+from the repository root (alias `prod` in `.firebaserc`).
+
 ## M0 features (wave 2)
 
 - Session: `src/features/session` (onAuthStateChanged, pid claim with backoff, people doc, setup error + retry).

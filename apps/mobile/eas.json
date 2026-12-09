@@ -7,13 +7,29 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "env": { "APP_ENV": "dev" },
-      "android": { "buildType": "apk" }
+      "env": {
+        "APP_ENV": "dev"
+      },
+      "android": {
+        "buildType": "apk"
+      }
     },
     "preview": {
       "distribution": "internal",
-      "env": { "APP_ENV": "dev" },
-      "android": { "buildType": "apk" }
+      "env": {
+        "APP_ENV": "dev"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "production": {
+      "env": {
+        "APP_ENV": "prod"
+      },
+      "android": {
+        "buildType": "apk"
+      }
     }
   }
 }

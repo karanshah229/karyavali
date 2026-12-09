@@ -1,13 +1,20 @@
-// Builds a standalone release APK (arm64-v8a + x86_64) for the dev Firebase project, signed with
-// the debug keystore. Reproduces the per-command workarounds from apps/mobile/README.md without
-// touching global settings: everything is set on the child processes only.
+// Builds a standalone release APK (arm64-v8a + x86_64). Reproduces the per-command workarounds
+// from apps/mobile/README.md without touching global settings: everything is set on the child
+// processes only.
 //
-//   npm run build:android:release              prebuild --clean, then assembleRelease
-//   npm run build:android:release -- --no-prebuild   reuse the existing android/ folder
+//   npm run build:android:release              dev: karyavali-dev, debug-keystore signed
+//   npm run build:android:release -- --no-prebuild   reuse the existing android/ folder (dev only)
+//   npm run build:android:prod                 prod: karyavali-prod, signed with the upload key
 //
-// Output: android/app/build/outputs/apk/release/app-release.apk
+// Prod reads the upload key from a properties file outside the repository
+// (KARYAVALI_SIGNING_PROPERTIES, default ~/.karyavali/release-signing.properties) and always runs
+// prebuild --clean, so android/ never mixes dev and prod Firebase files.
+//
+// Output: android/app/build/outputs/apk/release/app-release.apk (prod also copies it to
+// build/karyavali-prod-<version>.apk).
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -34,10 +41,49 @@ function run(command, commandArgs, options) {
   }
 }
 
-const env = { ...process.env, APP_ENV: process.env.APP_ENV || 'dev', CI: '1' };
-if (env.APP_ENV !== 'dev') {
-  log('This script builds against dev only (debug-keystore signing). Unset APP_ENV.');
+const isProd = args.has('--prod');
+const env = { ...process.env, APP_ENV: isProd ? 'prod' : 'dev', CI: '1' };
+if (process.env.APP_ENV && process.env.APP_ENV !== env.APP_ENV) {
+  log(
+    `APP_ENV=${process.env.APP_ENV} conflicts with the flags; use --prod for prod, nothing for dev.`,
+  );
   process.exit(1);
+}
+if (isProd && args.has('--no-prebuild')) {
+  log('--prod always runs prebuild --clean; drop --no-prebuild.');
+  process.exit(1);
+}
+
+// Upload key (prod only): KEY=value lines, never printed.
+const SIGNING_KEYS = [
+  'KARYAVALI_UPLOAD_STORE_FILE',
+  'KARYAVALI_UPLOAD_KEY_ALIAS',
+  'KARYAVALI_UPLOAD_STORE_PASSWORD',
+  'KARYAVALI_UPLOAD_KEY_PASSWORD',
+];
+for (const key of SIGNING_KEYS) delete env[key];
+if (isProd) {
+  const propsFile =
+    process.env.KARYAVALI_SIGNING_PROPERTIES ||
+    path.join(os.homedir(), '.karyavali', 'release-signing.properties');
+  if (!existsSync(propsFile)) {
+    log(`Upload key properties not found: ${propsFile}. See apps/mobile/README.md (Prod builds).`);
+    process.exit(1);
+  }
+  for (const line of readFileSync(propsFile, 'utf8').split(/\r?\n/)) {
+    const match = /^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/.exec(line);
+    if (match && SIGNING_KEYS.includes(match[1])) env[match[1]] = match[2];
+  }
+  const missing = SIGNING_KEYS.filter((key) => !env[key]);
+  if (missing.length) {
+    log(`Missing in ${propsFile}: ${missing.join(', ')}`);
+    process.exit(1);
+  }
+  if (!existsSync(env.KARYAVALI_UPLOAD_STORE_FILE)) {
+    log(`Keystore not found: ${env.KARYAVALI_UPLOAD_STORE_FILE}`);
+    process.exit(1);
+  }
+  log(`Signing with the upload key from ${propsFile}`);
 }
 
 // Android SDK: keep a configured one, else the default per-user location.
@@ -132,4 +178,13 @@ if (!existsSync(apk)) {
   log(`Build finished but ${apk} is missing.`);
   process.exit(1);
 }
-log(`APK (${ARCHS}, debug-keystore signed, dev): ${apk}`);
+if (isProd) {
+  const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const outDir = path.join(root, 'build');
+  mkdirSync(outDir, { recursive: true });
+  const named = path.join(outDir, `karyavali-prod-${version}.apk`);
+  copyFileSync(apk, named);
+  log(`APK (${ARCHS}, upload-key signed, prod): ${named}`);
+} else {
+  log(`APK (${ARCHS}, debug-keystore signed, dev): ${apk}`);
+}

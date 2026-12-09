@@ -118,7 +118,8 @@
     "screenshots": "node scripts/screenshots.mjs",
     "screenshots:approve": "node scripts/screenshots.mjs --approve",
     "countries": "node scripts/generate-countries.mjs && prettier --write src/lib/countries.data.ts",
-    "build:android:release": "node scripts/build-android-release.mjs"
+    "build:android:release": "node scripts/build-android-release.mjs",
+    "build:android:prod": "node scripts/build-android-release.mjs --prod"
   },
   "jest": {
     "preset": "jest-expo",
