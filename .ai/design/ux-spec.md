@@ -791,15 +791,14 @@ Swipe: leading "Pin"; trailing "Archive". Long-press menu: "Pin"/"Unpin", "Proje
 
 | Region | Control | Label | Behaviour |
 |---|---|---|---|
-| Nav | Left, title, right | "Cancel" · "New Project" · "Create" | Create disabled until name and key valid |
+| Nav | Left, title, right | "Cancel" · "New Project" · "Create" | Create disabled until the name is valid |
 | Icon | 72 pt preview, tap | "Icon and colour" | Opens inline picker: 12 colours (swatches with names for screen readers), "Letters" or "Emoji" |
 | Field | Text | "Name" | Autofocus; max 40 |
-| Field | Text, uppercase | "Key" · helper "Used in task IDs, like HOME-12." | Auto-derived from name (first letters, 2–5 chars) until the user edits it. Allowed A–Z and 0–9, starts with a letter |
 | Field | Multiline | "Description (optional)" | Max 280 |
 | Footnote | Text | "Starts with To do, Doing and Done. You can change these later." | — |
 | (M4) | Row | "Start from a template" | → J22 (12B.16) |
 
-Errors: key taken among your projects: "You already use HOME. Try another key." Key too short: "Use 2 to 5 letters." On Create: sheet closes, J3 of the new project pushes, quick add is **not** auto-opened (the empty board invites it).
+The project key is internal (D9, 2026-12-12): no Key field. It is made from the name (first letters, 2–5 chars, A–Z and 0–9, starts with a letter; "PR" when nothing usable) and numbered when one of your projects already uses it (HS → HS2). Task IDs (HS-12) show as before. On Create: sheet closes, J3 of the new project pushes, quick add is **not** auto-opened (the empty board invites it).
 
 ### J3 Project screen
 
@@ -869,13 +868,13 @@ Filters persist per project per device until reset. When any filter is on, the "
 
 | Section | Row | Behaviour |
 |---|---|---|
-| Details | Icon and colour, Name, Key, Description | Inline edit (push to field editor on Android). Changing key: alert "Change key to OFFICE? Task IDs will show as OFFICE-12. Old IDs won't work in search." |
+| Details | Icon, "Colour" row, Name, Description | No Save (D14): edits save as you go. "Colour" is one row (swatch and name) that opens the 12 colours in a sheet; a pick saves. Name and Description save after a typing pause or when the field loses focus. An emptied name never saves: on leaving the field it goes back to the saved name with "A project needs a name. It's back to {name}." No Key (D9) |
 | Board | "Statuses" ({n}) | → J6 |
 | Board | "Tags" ({n}) | → J8 |
-| (M2) People | "Members" ({n}), "Default completion" ("Anyone completes" / "Everyone completes") | → J12; menu |
+| (M2) People | "Members" ({n}), "Default completion" ("Anyone completes" / "Everyone completes") | → J12; menu. Footnote lines: "Anyone completes: the first assignee to mark it done completes the task." / "Everyone completes: the task is done when every assignee has marked it done." / "Applies to new tasks. Each task can change it." |
 | (M4) Advanced | "Fields", "Rules" | Shown only to owners, only from M4 (12B.18). M4 also adds a "Data" section: "Export project…", "Save as template…" |
 | Tasks | "Archived tasks", "Deleted tasks" | → J9, J10 |
-| Danger | "Archive project" | Alert: "Archive Home setup?" / "It moves to Archived projects. You can unarchive it anytime." / "Archive" · "Cancel" |
+| Danger | "Leave project" (shared projects, everyone), "Archive project" (Owner) | Leave: the J12 Leave alerts (12.10). Archive: alert "Archive Home setup?" / "It moves to Archived projects. You can unarchive it anytime." / "Archive" (red) · "Cancel" |
 | Info | Footnote | "Created by You on 3 Dec 2026." |
 
 ### J6 Statuses
@@ -1550,7 +1549,6 @@ Purpose: who is in this project, and their roles. Entry: J3 ⋯ → "Members"; J
 | Row | Avatar · name · subtitle · trailing role | Subtitle: pending "Not on Karyavali yet". Trailing: "Owner", "Member", "Viewer", or "Pending" | Tap → row menu (below). No chevron on either platform: rows open a menu, not a screen (a chevron promises navigation). At accessibility text sizes the role moves under the name |
 | Section "ASSIGNED TO TASKS ONLY · {n}" | Rows | Subtitle "{n} tasks" | Shown when task-only assignees exist. Tap → menu |
 | Section | "Transfer ownership…" | — | Owner only, when another active member exists |
-| Section | "Leave project" | Destructive text | Everyone (Owner: see below) |
 | Section "HISTORY" | Last 5 member events (16.3), then "Show all" | — | → J13 Member history (T8 layout, day groups, no filters) |
 | Footer | Text | "Members can add and change tasks. Viewers can only look. Anyone assigned a task can work on that task." | — |
 
@@ -1563,7 +1561,7 @@ Purpose: who is in this project, and their roles. Entry: J3 ⋯ → "Members"; J
 | Owner | Task-only row | "Add as Member", "Add as Viewer", "Show their tasks" |
 | Anyone else | Task-only row | "Show their tasks" |
 | Anyone else | Other members | No menu |
-| Member or Viewer | Own row | "Leave project…" |
+| Anyone | Own row | No menu ("Leave project" is in J5 › Danger, F-5o) |
 
 "Show their tasks" opens J3 List view filtered by that assignee (J4 People filter).
 
@@ -1574,7 +1572,7 @@ Purpose: who is in this project, and their roles. Entry: J3 ⋯ → "Members"; J
 | Remove | "Remove Amit from Home setup?" / "Amit stays assigned to 3 tasks and can still see those." (no assignments: "Amit won't see its tasks anymore.") / "Remove" (red) · "Remove and unassign" (red; only when they have assignments) · "Cancel" |
 | Leave (Member, Viewer) | "Leave Home setup?" / "You'll stop seeing its tasks, except ones assigned to you." / "Leave" (red) · "Cancel". Then J3 and J12 pop to Projects |
 | Leave (Owner, others exist) | "Choose a new owner first" / "Home setup needs an owner. Transfer ownership, then leave." / "Transfer ownership…" · "Cancel" |
-| Leave (Owner, alone) | "You're the only member" / "You can archive Home setup instead." / "Archive project" · "Cancel" |
+| Leave (Owner, alone) | "You're the last member" / "Add another member to Home setup before you leave." / "Add member" (opens J12 with Add people) · "Cancel". Archive project stays a separate J5 Danger row (F-7b) |
 | Transfer | "Transfer ownership…" pushes a single-choice list of active members ("Choose the new owner"; pending people are not listed). Choosing → "Make Amit the owner?" / "Amit will manage members and settings. You'll become a Member." / "Make owner" · "Cancel" |
 
 Transfer needs a connection (server callable, so two owners can never race): offline shows "Connect to the internet to transfer ownership." Role changes, removal, adding and leaving work offline and queue like any write; the affected row shows a clock until saved.
@@ -3309,7 +3307,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | J12 (M2) | Members | Members · Add people · Owner · Member · Viewer · Pending · Assigned to tasks only · {n} tasks · Transfer ownership… · Leave project · History · Show all · Send invite · Add as Member · Add as Viewer · Show their tasks · Remove from project… · Add people to share this project. |
 | J12 (M2) | Footer | Members can add and change tasks. Viewers can only look. Anyone assigned a task can work on that task. |
 | J12 (M2) | Remove | Remove {name} from {project}? / {name} stays assigned to {n} tasks and can still see those. · {name} won't see its tasks anymore. / Remove · Remove and unassign · Cancel |
-| J12 (M2) | Leave | Leave {project}? / You'll stop seeing its tasks, except ones assigned to you. / Leave · Cancel · Choose a new owner first / {project} needs an owner. Transfer ownership, then leave. / Transfer ownership… · Cancel · You're the only member / You can archive {project} instead. / Archive project · Cancel |
+| J12 (M2) | Leave | Leave {project}? / You'll stop seeing its tasks, except ones assigned to you. / Leave · Cancel · Choose a new owner first / {project} needs an owner. Transfer ownership, then leave. / Transfer ownership… · Cancel · You're the last member / Add another member to {project} before you leave. / Add member · Cancel |
 | J12 (M2) | Transfer | Choose the new owner · Make {name} the owner? / {name} will manage members and settings. You'll become a Member. / Make owner · Cancel · Connect to the internet to transfer ownership. |
 | J12 (M2) | Errors | Couldn't save this change. · Try again |
 | J5 (M2) | People | Members ({n}) · Default completion · Applies to new tasks. Each task can change it. |

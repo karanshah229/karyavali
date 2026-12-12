@@ -169,7 +169,6 @@ export function CustomRepeatPage({
     if (Platform.OS === 'android')
       DateTimePickerAndroid.open({
         mode: 'date',
-        design: 'material',
         value: new Date(endMs),
         minimumDate: new Date(nowMs),
         onValueChange: (_e, picked) => set({ endsOn: localDayKey(picked.getTime()) }),

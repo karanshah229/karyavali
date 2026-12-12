@@ -234,7 +234,6 @@ export function DateSheet({ ref, onApply, onRepeat, now = Date.now }: DateSheetP
   const openAndroid = (mode: 'date' | 'time') =>
     DateTimePickerAndroid.open({
       mode,
-      design: 'material',
       title: mode === 'date' ? title : T.date.addTime,
       value: new Date(selected),
       onValueChange: (_e, picked) => (mode === 'date' ? setDay(picked) : setTime(picked)),

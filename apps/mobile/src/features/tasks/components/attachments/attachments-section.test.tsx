@@ -75,26 +75,119 @@ async function layout() {
 }
 
 const task = makeTask({ id: 't1', projectId: 'home' });
+const idle = { adding: false, onAddingChange: () => {} };
+const FILE = {
+  name: 'photo.jpg',
+  mime: 'image/jpeg',
+  size: 10,
+  uri: 'u',
+  thumbUri: 't',
+  width: 1,
+  height: 1,
+};
+
+/** The task screen's side: "Add details" → "Attachment" sets adding; the section clears it. */
+async function renderAdding(initial: AttachmentDoc[]) {
+  let setList: (list: AttachmentDoc[]) => void = () => {};
+  let start: () => void = () => {};
+  const onAddingChange = jest.fn();
+  function Host() {
+    const [adding, setAdding] = React.useState(false);
+    const [list, set] = React.useState(initial);
+    setList = set;
+    start = () => setAdding(true);
+    const change = React.useCallback((next: boolean) => {
+      onAddingChange(next);
+      setAdding(next);
+    }, []);
+    return (
+      <AttachmentsSection
+        task={task}
+        controller={controller(list)}
+        canAdd
+        adding={adding}
+        onAddingChange={change}
+      />
+    );
+  }
+  await render(<Host />);
+  await act(async () => start());
+  return {
+    onAddingChange,
+    setList: async (list: AttachmentDoc[]) => {
+      await act(async () => setList(list));
+    },
+  };
+}
 
 beforeEach(() => jest.clearAllMocks());
 
 describe('AttachmentsSection (12.4.5)', () => {
   it('is absent without attachments until "Add details" asks for it', async () => {
     const { rerender } = await render(
-      <AttachmentsSection task={task} controller={controller([])} canAdd addRequest={0} />,
+      <AttachmentsSection task={task} controller={controller([])} canAdd {...idle} />,
     );
     expect(screen.queryByTestId(TestIds.attachments.header)).toBeNull();
     await rerender(
-      <AttachmentsSection task={task} controller={controller([])} canAdd addRequest={1} />,
+      <AttachmentsSection
+        task={task}
+        controller={controller([])}
+        canAdd
+        adding
+        onAddingChange={jest.fn()}
+      />,
     );
     expect(screen.getByTestId(TestIds.attachments.header)).toHaveTextContent('Attachments');
   });
 
+  it('backs out when the Add menu closes without a choice (F-4d vi)', async () => {
+    const harness = await renderAdding([]);
+    expect(screen.getByTestId(TestIds.attachments.header)).toBeTruthy();
+    await act(async () => {
+      fireEvent(screen.getByLabelText('Add attachment'), 'requestClose');
+    });
+    expect(harness.onAddingChange).toHaveBeenCalledWith(false);
+    expect(screen.queryByTestId(TestIds.attachments.header)).toBeNull();
+  });
+
+  it('backs out when the picker returns no file (F-4d vi)', async () => {
+    jest.mocked(pickAttachments).mockResolvedValue({ files: [], rejected: [] });
+    const harness = await renderAdding([]);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId(TestIds.attachments.addFile));
+    });
+    expect(addAttachment).not.toHaveBeenCalled();
+    expect(harness.onAddingChange).toHaveBeenCalledWith(false);
+    expect(screen.queryByTestId(TestIds.attachments.header)).toBeNull();
+  });
+
+  it('keeps showing after a pick until the file is listed, then stops adding', async () => {
+    jest.mocked(pickAttachments).mockResolvedValue({ files: [FILE], rejected: [] });
+    const harness = await renderAdding([]);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId(TestIds.attachments.addFile));
+    });
+    expect(addAttachment).toHaveBeenCalledWith(task, FILE);
+    expect(harness.onAddingChange).not.toHaveBeenCalled();
+    expect(screen.getByTestId(TestIds.attachments.header)).toBeTruthy();
+    await harness.setList([att('new')]);
+    expect(harness.onAddingChange).toHaveBeenCalledWith(false);
+    expect(screen.getByTestId(TestIds.attachments.header)).toHaveTextContent('Attachments · 1');
+  });
+
+  it('hides once the last attachment is deleted (F-4d xi)', async () => {
+    const harness = await renderAdding([]);
+    await harness.setList([att('a1')]);
+    await layout();
+    expect(screen.getByTestId(TestIds.attachments.add)).toBeTruthy();
+    await harness.setList([]);
+    expect(screen.queryByTestId(TestIds.attachments.header)).toBeNull();
+    expect(screen.queryByTestId(TestIds.attachments.add)).toBeNull();
+  });
+
   it('shows the first 6 tiles, then "Show all ({n})" expands in place', async () => {
     const list = Array.from({ length: 8 }, (_, i) => att(`a${i}`));
-    await render(
-      <AttachmentsSection task={task} controller={controller(list)} canAdd addRequest={0} />,
-    );
+    await render(<AttachmentsSection task={task} controller={controller(list)} canAdd {...idle} />);
     await layout();
     expect(screen.getByTestId(TestIds.attachments.header)).toHaveTextContent('Attachments · 8');
     expect(screen.queryByTestId(TestIds.attachments.tile('a6'))).toBeNull();
@@ -110,7 +203,7 @@ describe('AttachmentsSection (12.4.5)', () => {
         task={task}
         controller={controller([att('a1')])}
         canAdd={false}
-        addRequest={0}
+        {...idle}
       />,
     );
     await layout();
@@ -120,7 +213,7 @@ describe('AttachmentsSection (12.4.5)', () => {
 
   it('passes taps and long-presses to the controller and labels file tiles', async () => {
     const c = controller([att('f1', 'application/pdf', 'report.pdf')]);
-    await render(<AttachmentsSection task={task} controller={c} canAdd addRequest={0} />);
+    await render(<AttachmentsSection task={task} controller={c} canAdd {...idle} />);
     await layout();
     const tile = screen.getByTestId(TestIds.attachments.tile('f1'));
     expect(tile.props.accessibilityLabel).toBe('report.pdf, 2.3 MB');
@@ -137,7 +230,7 @@ describe('AttachmentsSection (12.4.5)', () => {
         a2: { state: 'uploading', progress: 0.5 },
       } as unknown as AttachmentsController['outbox'],
     });
-    await render(<AttachmentsSection task={task} controller={c} canAdd addRequest={0} />);
+    await render(<AttachmentsSection task={task} controller={c} canAdd {...idle} />);
     await layout();
     expect(screen.getByText('Waiting to upload')).toBeTruthy();
     expect(screen.getByTestId(TestIds.attachments.tile('a2')).props.accessibilityLabel).toContain(
@@ -163,7 +256,7 @@ describe('AttachmentsSection (12.4.5)', () => {
       ],
     });
     await render(
-      <AttachmentsSection task={task} controller={controller([att('a1')])} canAdd addRequest={0} />,
+      <AttachmentsSection task={task} controller={controller([att('a1')])} canAdd {...idle} />,
     );
     await layout();
     await fireEvent.press(screen.getByTestId(TestIds.attachments.add));

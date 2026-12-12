@@ -184,7 +184,6 @@ export function TimeSpentBody({
     if (Platform.OS === 'android') {
       DateTimePickerAndroid.open({
         mode: 'date',
-        design: 'material',
         value,
         maximumDate,
         onValueChange: (_e, picked) => {

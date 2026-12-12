@@ -302,6 +302,7 @@ export function ProjectsScreen() {
         title={fmt(PS.settings.archiveTitle, { project: archiveFor?.name ?? '' })}
         description={PS.settings.archiveBody}
         confirmLabel={PS.settings.archiveConfirm}
+        destructive
         onConfirm={() => archiveFor && archiveProject(archiveFor.id)}
       />
       <ConfirmDialog

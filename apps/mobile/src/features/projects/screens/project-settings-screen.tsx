@@ -425,6 +425,7 @@ export function ProjectSettingsScreen() {
         title={fmt(PS.settings.archiveTitle, { project: project.name })}
         description={PS.settings.archiveBody}
         confirmLabel={PS.settings.archiveConfirm}
+        destructive
         confirmTestID={TestIds.projectSettings.archiveConfirm}
         onConfirm={() => {
           archiveProject(project.id);

@@ -6,7 +6,14 @@ import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { fmt, S } from '@/i18n';
-import { detectInternational, digitsOnly, flagOf, formatNational, type Country } from '@/lib/phone';
+import {
+  capNational,
+  detectInternational,
+  digitsOnly,
+  flagOf,
+  formatNational,
+  type Country,
+} from '@/lib/phone';
 
 import { CountryPicker } from './country-picker';
 
@@ -22,6 +29,11 @@ type PhoneFieldProps = {
   autoFocus?: boolean;
   countryTestID: string;
   inputTestID: string;
+  /**
+   * Own number at sign-up (O2, F-1b): an Indian number keeps exactly its 10 digits. Off for
+   * contacts (Add person, people picker), whose numbers are taken as typed.
+   */
+  capToCountry?: boolean;
 };
 
 /**
@@ -39,17 +51,27 @@ export function PhoneField({
   autoFocus,
   countryTestID,
   inputTestID,
+  capToCountry = false,
 }: PhoneFieldProps) {
   const [pickerOpen, setPickerOpen] = React.useState(false);
+  const cap = (d: string, c: Country) => (capToCountry ? capNational(d, c) : d);
 
+  // A cap in the handler, not maxLength: maxLength counts the formatting spaces and would cut a
+  // pasted "+91 98765 43210" before it is read.
   const handleChange = (text: string) => {
     const international = detectInternational(text);
     if (international) {
       onCountryChange(international.country);
-      onDigitsChange(international.national);
+      onDigitsChange(cap(international.national, international.country));
       return;
     }
-    onDigitsChange(digitsOnly(text));
+    onDigitsChange(cap(digitsOnly(text), country));
+  };
+
+  const pickCountry = (next: Country) => {
+    onCountryChange(next);
+    const capped = cap(digits, next);
+    if (capped !== digits) onDigitsChange(capped);
   };
 
   return (
@@ -88,7 +110,7 @@ export function PhoneField({
       <CountryPicker
         visible={pickerOpen}
         selected={country}
-        onSelect={onCountryChange}
+        onSelect={pickCountry}
         onClose={() => setPickerOpen(false)}
       />
     </View>

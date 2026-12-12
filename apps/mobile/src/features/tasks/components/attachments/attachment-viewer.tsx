@@ -1,3 +1,4 @@
+import { PortalHost } from '@rn-primitives/portal';
 import { Image } from 'expo-image';
 import { Download, Ellipsis, Image as ImageIcon, Share2, Trash2, X } from 'lucide-react-native';
 import * as React from 'react';
@@ -7,6 +8,7 @@ import {
   Modal,
   Pressable,
   StatusBar,
+  StyleSheet,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -43,6 +45,12 @@ import {
 
 import type { SaveResult } from '../../data/attachment-files';
 import type { PeopleDirectory } from '../../hooks/use-people-directory';
+
+/**
+ * The viewer is an RN Modal, a window above the app root: its alerts render in this host inside
+ * it, or they would open beneath it, unseen (F-4d vii).
+ */
+export const VIEWER_PORTAL_HOST = 'attachment-viewer';
 
 type Props = {
   images: readonly AttachmentDoc[];
@@ -276,6 +284,7 @@ export function AttachmentViewer(props: Props) {
           cancelLabel={AS.deleteDialog.cancel}
           destructive
           confirmTestID={TestIds.attachments.deleteConfirm}
+          portalHost={VIEWER_PORTAL_HOST}
           onConfirm={() => {
             props.onDelete(current);
             setConfirmDelete(false);
@@ -288,8 +297,12 @@ export function AttachmentViewer(props: Props) {
           description={AS.photos.body}
           confirmLabel={AS.photos.openSettings}
           cancelLabel={AS.photos.cancel}
+          portalHost={VIEWER_PORTAL_HOST}
           onConfirm={() => void Linking.openSettings()}
         />
+        <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+          <PortalHost name={VIEWER_PORTAL_HOST} />
+        </View>
       </GestureHandlerRootView>
     </Modal>
   );

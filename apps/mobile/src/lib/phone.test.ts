@@ -1,4 +1,5 @@
 import {
+  capNational,
   countryFor,
   detectInternational,
   deviceCountry,
@@ -94,5 +95,23 @@ describe('country helpers', () => {
     expect(formatInternational('nope')).toBe('nope');
     expect(nationalOf('+919876543210', INDIA)).toBe('9876543210');
     expect(nationalOf('+447700900123', INDIA)).toBe('447700900123');
+  });
+});
+
+describe('capNational (F-1b)', () => {
+  it('keeps at most 10 digits for India', () => {
+    expect(capNational('98765432101', INDIA)).toBe('9876543210');
+    expect(capNational('98765', INDIA)).toBe('98765');
+  });
+
+  it('drops the trunk 0 and a pasted 91 before capping', () => {
+    expect(capNational('09876543210', INDIA)).toBe('9876543210');
+    expect(capNational('919876543210', INDIA)).toBe('9876543210');
+    // A number that itself starts with 91 is kept.
+    expect(capNational('9198765432', INDIA)).toBe('9198765432');
+  });
+
+  it('leaves other countries as typed', () => {
+    expect(capNational('77009001234567', UK)).toBe('77009001234567');
   });
 });

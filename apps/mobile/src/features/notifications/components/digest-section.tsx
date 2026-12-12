@@ -96,7 +96,6 @@ export function DigestSection({
               onPress={() =>
                 DateTimePickerAndroid.open({
                   mode: 'time',
-                  design: 'material',
                   is24Hour: uses24h,
                   value: dateAt(digest.time),
                   onValueChange: (_e, picked) => onChange({ time: hmOf(picked) }),

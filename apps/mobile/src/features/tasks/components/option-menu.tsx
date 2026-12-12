@@ -28,6 +28,8 @@ type OptionMenuProps = {
   title: string;
   sections: MenuSection[];
   onSelect(key: string): void;
+  /** The menu closed without a choice (scrim, back, swipe). */
+  onCancel?: () => void;
   testID?: string;
 };
 
@@ -39,20 +41,31 @@ type OptionMenuProps = {
  * Rows are 48 dp, show an icon + word (never colour alone), a check for the current value, and
  * destructive items last in red with their icon. Choosing closes the menu.
  */
-export function OptionMenu({ ref, title, sections, onSelect, testID }: OptionMenuProps) {
+export function OptionMenu({ ref, title, sections, onSelect, onCancel, testID }: OptionMenuProps) {
   const sheet = React.useRef<SheetRef>(null);
+  const chose = React.useRef(false);
   const insets = useSafeAreaInsets();
   React.useImperativeHandle(ref, () => ({
-    present: () => sheet.current?.present(),
+    present: () => {
+      chose.current = false;
+      sheet.current?.present();
+    },
     dismiss: () => sheet.current?.dismiss(),
   }));
   const choose = (key: string) => {
+    chose.current = true;
     sheet.current?.dismiss();
     // After the close animation, so a confirm dialog or sheet it opens is shown (sheet-queue.ts).
     runAfterSheetsClose(() => onSelect(key));
   };
   return (
-    <Sheet ref={sheet} accessibilityLabel={title}>
+    <Sheet
+      ref={sheet}
+      accessibilityLabel={title}
+      onDismiss={() => {
+        if (!chose.current) onCancel?.();
+      }}
+    >
       <SheetView>
         <View testID={testID} className="pb-2" style={{ paddingBottom: insets.bottom + 8 }}>
           <Text variant="headline" role="heading" className="px-4 pb-2 pt-1">

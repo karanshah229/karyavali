@@ -8,20 +8,21 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useIsOnline } from '@/hooks/use-network';
 import { S } from '@/i18n';
-import { countryFor, deviceCountry, evaluatePhone, nationalOf, type Country } from '@/lib/phone';
+import { countryFor, evaluatePhone, INDIA, nationalOf, type Country } from '@/lib/phone';
 
 import { PhoneField } from '../components/phone-field';
 import { startPhoneVerification } from '../data/phone-auth';
 import { classifyAuthError, phoneErrorMessage } from '../domain/auth-errors';
 import { useOnboardingStore } from '../stores/onboarding';
 
+/** The last number's country when there is one, else India (F-1a). The country stays selectable. */
 function initialNumber(): { country: Country; digits: string } {
   const last = useOnboardingStore.getState().lastNumber;
   if (last) {
     const country = countryFor(last.region);
     return { country, digits: nationalOf(last.e164, country) };
   }
-  return { country: deviceCountry(), digits: '' };
+  return { country: INDIA, digits: '' };
 }
 
 /** O2 Phone number (ux-spec §10). */
@@ -108,6 +109,7 @@ export function PhoneScreen() {
         autoFocus
         countryTestID={TestIds.phone.countryButton}
         inputTestID={TestIds.phone.numberInput}
+        capToCountry
       />
       <ErrorLine testID={TestIds.phone.error} message={sendError ?? lengthError} />
     </FormScreen>

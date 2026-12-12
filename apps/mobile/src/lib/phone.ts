@@ -69,6 +69,21 @@ export function digitsOnly(value: string): string {
   return value.replace(/\D/g, '');
 }
 
+/** Digits in an Indian mobile number without the country code or the trunk "0" (F-1b). */
+export const INDIA_NATIONAL_DIGITS = 10;
+
+/**
+ * National digits capped to the country's length: India keeps at most 10 digits, after dropping a
+ * leading trunk "0" ("098765 43210") or a pasted "91" country code without "+"
+ * ("91 98765 43210"). Other countries are left as typed.
+ */
+export function capNational(digits: string, country: Country): string {
+  if (country.region !== INDIA.region) return digits;
+  let d = digitsOnly(digits).replace(/^0/, '');
+  if (d.length === INDIA_NATIONAL_DIGITS + 2 && d.startsWith(INDIA.callingCode)) d = d.slice(2);
+  return d.slice(0, INDIA_NATIONAL_DIGITS);
+}
+
 /** Formats national digits as the user types ("9876543210" -> "098765 43210" style per region). */
 export function formatNational(digits: string, region: string): string {
   if (!digits) return '';

@@ -1132,6 +1132,7 @@ export function ProjectScreen() {
         title={fmt(BS.archiveProject.title, { project: project.name })}
         description={BS.archiveProject.body}
         confirmLabel={BS.archiveProject.confirm}
+        destructive
         confirmTestID={TestIds.project.archiveConfirm}
         onConfirm={() => {
           archiveProject(project.id);

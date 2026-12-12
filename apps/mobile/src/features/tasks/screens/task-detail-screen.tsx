@@ -353,7 +353,7 @@ function TaskDetail({
   const [confirmUnassign, setConfirmUnassign] = React.useState(false);
   const [addRequest, setAddRequest] = React.useState<DetailsAdd>({ subtask: 0, checklist: 0 });
   // M2b attachments (12.4.5): grid, cover, comment thumbnails and the T14 viewer.
-  const [attachRequest, setAttachRequest] = React.useState(0);
+  const [attachAdding, setAttachAdding] = React.useState(false);
   const attachments = useAttachmentsController({
     task,
     rights,
@@ -516,7 +516,7 @@ function TaskDetail({
     ...(rights.editRelations
       ? [{ key: 'relation', label: CS.relations.addDetailsItem, icon: GitBranch }]
       : []),
-    ...(rights.edit && attachments.attachments.length === 0 && attachRequest === 0
+    ...(rights.edit && attachments.attachments.length === 0 && !attachAdding
       ? [{ key: 'attachment', label: AS.section.addDetailsItem, icon: Paperclip }]
       : []),
     ...(mayLogTime && !showTimeRow
@@ -1118,7 +1118,8 @@ function TaskDetail({
             task={task}
             controller={attachments}
             canAdd={rights.edit}
-            addRequest={attachRequest}
+            adding={attachAdding}
+            onAddingChange={setAttachAdding}
           />
 
           {detailsOptions.length > 0 ? (
@@ -1281,7 +1282,7 @@ function TaskDetail({
             else if (key === 'time') openTime();
             else if (key === 'repeat') openDate('due', 'repeat');
             else if (key === 'relation') relationSheet.current?.present();
-            else if (key === 'attachment') setAttachRequest((n) => n + 1);
+            else if (key === 'attachment') setAttachAdding(true);
             else if (key === 'subtask' || key === 'checklist')
               setAddRequest((r) => ({ ...r, [key]: r[key] + 1 }));
           }}

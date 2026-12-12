@@ -25,29 +25,42 @@ type Props = {
   controller: AttachmentsController;
   /** Owners and Members on a live task: the Add tile (12.1). */
   canAdd: boolean;
-  /** "Add details" → "Attachment" bumps this: the section shows and its Add menu opens. */
-  addRequest: number;
+  /**
+   * "Add details" → "Attachment" sets this: the section shows and its Add menu opens. It stays
+   * set until a file arrives or the person backs out of the menu or the picker (F-4d vi).
+   */
+  adding: boolean;
+  onAddingChange(adding: boolean): void;
 };
 
 /**
  * T3 Attachments section (ux-spec 12.4.5): "ATTACHMENTS · {n}", a 3-column grid of square tiles
  * (first 6, then "Show all ({n})"), an Add tile with "Take photo" · "Choose photos" ·
  * "Choose file", upload states on tiles and the inline error lines under the grid.
- * Shown once any attachment exists or after "Add details" → "Attachment".
+ * Shown while any attachment exists or while "Add details" → "Attachment" is being picked: no
+ * attachments and nothing being added hides it, also after the last one is deleted (F-4d xi).
  */
-export function AttachmentsSection({ task, controller, canAdd, addRequest }: Props) {
+export function AttachmentsSection({ task, controller, canAdd, adding, onAddingChange }: Props) {
   const [width, setWidth] = React.useState(0);
   const [expanded, setExpanded] = React.useState(false);
   const [missing, setMissing] = React.useState<Record<string, boolean>>({});
   const addMenu = React.useRef<MenuHandle>(null);
   const picker = useAttachmentPicker();
-  const lastRequest = React.useRef(addRequest);
+  const wasAdding = React.useRef(adding);
+  const count = controller.attachments.length;
 
   React.useEffect(() => {
-    if (addRequest === lastRequest.current) return;
-    lastRequest.current = addRequest;
+    const started = adding && !wasAdding.current;
+    wasAdding.current = adding;
+    if (!started) return;
     if (canAdd) addMenu.current?.present();
-  }, [addRequest, canAdd]);
+    else onAddingChange(false);
+  }, [adding, canAdd, onAddingChange]);
+
+  // The picked file has arrived in the list: the section now shows because of it.
+  React.useEffect(() => {
+    if (adding && count > 0) onAddingChange(false);
+  }, [adding, count, onAddingChange]);
 
   const onMissing = React.useCallback(
     (id: string, value: boolean) =>
@@ -56,7 +69,10 @@ export function AttachmentsSection({ task, controller, canAdd, addRequest }: Pro
   );
 
   const { attachments, outbox, online } = controller;
-  if (attachments.length === 0 && addRequest === 0 && picker.errors.length === 0) return null;
+  if (attachments.length === 0 && !adding && !picker.busy && picker.errors.length === 0) {
+    // Keeps the "Camera is off" alert mounted after a refused camera hid the section.
+    return picker.element;
+  }
 
   const size = tileSize(width, GAP);
   const { visible, hiddenCount } = gridSlice(attachments, expanded);
@@ -67,6 +83,8 @@ export function AttachmentsSection({ task, controller, canAdd, addRequest }: Pro
   const add = async (source: PickSource) => {
     const files = await picker.pick(source);
     for (const file of files) addAttachment(task, file);
+    // Nothing picked: back out. Otherwise the list effect ends adding once the file shows.
+    if (files.length === 0) onAddingChange(false);
   };
 
   return (
@@ -164,6 +182,7 @@ export function AttachmentsSection({ task, controller, canAdd, addRequest }: Pro
           },
         ]}
         onSelect={(key) => void add(key as PickSource)}
+        onCancel={() => onAddingChange(false)}
       />
       {picker.element}
     </View>

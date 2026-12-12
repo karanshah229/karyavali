@@ -63,7 +63,7 @@ describe('cardInfo', () => {
     expect(info.due).toMatchObject({ overdue: true });
     expect(info.subtasks).toEqual({ done: 1, total: 3 });
     expect(info.label).toBe(
-      'Buy router. HOME-12. Doing. Due Sat 28 Nov, overdue. High priority. 1 of 3 subtasks done. 1 of 2 checklist items done. Tags Errand',
+      'Buy router. HOME-12. In progress. Due Sat 28 Nov, overdue. High priority. 1 of 3 subtasks done. 1 of 2 checklist items done. Tags Errand',
     );
   });
 
