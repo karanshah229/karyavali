@@ -137,7 +137,7 @@ export default {
     if (cancel !== 'To do') problems.push(`cancelled drag changed the status (${cancel})`);
     if (ghost) problems.push('drag ghost left after cancel');
     if (!edge) problems.push('card not found after the right-edge drag');
-    if (edge && edge !== 'To do' && left !== 'To do' && left !== 'Doing')
+    if (edge && edge !== 'To do' && left !== 'To do' && left !== 'Doing' && left !== 'In progress')
       problems.push(`left-edge drag did not page back (${left ?? 'card not found'})`);
     if (!alive) problems.push('app left the foreground');
     else if (!onProject) problems.push('app left the project screen');

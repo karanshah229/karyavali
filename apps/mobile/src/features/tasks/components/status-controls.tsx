@@ -2,7 +2,7 @@ import { ChevronDown } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable } from 'react-native';
 
-import type { Column, StatusCategory } from '@karyavali/shared';
+import { sortColumns, type Column, type StatusCategory } from '@karyavali/shared';
 
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -13,7 +13,6 @@ import { cn } from '@/lib/utils';
 
 import { STATUS_META } from './meta';
 import { OptionMenu, type MenuHandle, type MenuSection } from './option-menu';
-import { columnsByCategory } from '../domain/task-view';
 import { taskStrings as T } from '../strings';
 
 /** Status pill (ux-spec §9.3): type icon + name + chevron, coloured by status type. */
@@ -49,9 +48,7 @@ export function StatusPill({
   );
 }
 
-const CATEGORIES: StatusCategory[] = ['open', 'in_progress', 'done'];
-
-/** T4 Status picker: statuses grouped by type (Not started, In progress, Done), current checked. */
+/** T4 Status picker: the project's statuses in board order (D5: no type groups), current checked. */
 export function StatusMenu({
   ref,
   project,
@@ -63,18 +60,16 @@ export function StatusMenu({
   currentColumnId: string;
   onSelect(columnId: string): void;
 }) {
-  const grouped = columnsByCategory(project);
-  const sections: MenuSection[] = CATEGORIES.filter((c) => grouped[c].length > 0).map((c) => ({
-    title: T.status.categories[c],
-    options: grouped[c].map((col) => ({
-      key: col.id,
-      label: col.name,
-      icon: STATUS_META[c].icon,
-      iconClassName: STATUS_META[c].fg,
-      checked: col.id === currentColumnId,
-      testID: TestIds.task.statusOption(col.id),
-    })),
-  }));
+  const sections: MenuSection[] = [
+    {
+      options: sortColumns(project?.columns ?? []).map((col) => ({
+        key: col.id,
+        label: col.name,
+        checked: col.id === currentColumnId,
+        testID: TestIds.task.statusOption(col.id),
+      })),
+    },
+  ];
   return (
     <OptionMenu
       ref={ref}

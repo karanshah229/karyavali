@@ -10,7 +10,7 @@ Status: **CONFIRMED 2026-11-29**. Terms marked ✅ were chosen by you; terms mar
 | Issue / ticket | **Task** ✅ | One word everywhere. No issue types. |
 | Sub-task | **Subtask** *(default)* | A task with a parent. Any task can be a parent; there is no Epic. |
 | Board | **View** ✅ | Board view (Kanban), List view, Table view, Calendar view, Swimlane view. |
-| Column / workflow status | **Status** ✅ | A Kanban column. Each status has a type: Not started, In progress, Done. Any status to any status. |
+| Column / workflow status | **Status** ✅ | A Kanban column. A status either **counts as done** or not (D5, 2026-12-12). Any status to any status. New projects start with To do, In progress, Done. |
 | Issue links (blocks, relates to, duplicates) | **Relations** ✅ | Blocked by, blocks, relates to, clones, cloned by. |
 | Cross-project clone (our mirror) | **Linked task** ✅ | A task from another project shown on your view. Read-only except where you place it and your comments. |
 | Activity / audit log | **History** ✅ | Tab on every task next to Comments. Complete and append-only. |
@@ -50,5 +50,5 @@ Sprint, Backlog, Epic, Story, Bug as a type, Story points, Estimate, Workflow, T
 
 - **Linked task** (cross-project card) and **Relations** (blocked by, relates to) are different features on purpose. Do not call either one "link" alone.
 - **Share** means WhatsApp. Do not use it for linked tasks.
-- **Status** is the column; **status type** is Not started / In progress / Done. Say "type" when you mean the second.
+- **Status** is the column. Do not say "type" or "status type" in the UI (D5): a status "Counts as done" or not, and filters say "Done" / "Not done". The data keeps `statusCategory` (open / in_progress / done); open is the status tasks start in.
 - In code and data (`data-model.md`), the field names use English technical words (`mirror`, `columns`, `audit`). Only user-facing text uses this glossary. A mapping table: mirror → Linked task, columns → Statuses, audit → History, links → Relations, people → People.

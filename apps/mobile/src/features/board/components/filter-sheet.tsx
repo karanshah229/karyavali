@@ -7,7 +7,6 @@ import {
   GROUPABLE_FIELD_TYPES,
   PRIORITIES,
   SORTABLE_FIELD_TYPES,
-  STATUS_CATEGORIES,
   type FieldDef,
   type Tag,
 } from '@karyavali/shared';
@@ -24,9 +23,10 @@ import { liveFields } from '@/features/fields/domain/field-format';
 import { FS } from '@/features/fields/strings';
 import { fmt } from '@/i18n';
 
+import { DONE_CHOICES, doneChoiceSelected, toggleDoneChoice } from '../domain/done-filter';
 import { LS } from '../m3-strings';
 import { BS } from '../strings';
-import { PRIORITY_ICON, STATUS_ICON } from './meta-icons';
+import { PRIORITY_ICON } from './meta-icons';
 
 import type { LanesBy } from '../stores/board-prefs';
 
@@ -194,19 +194,18 @@ export function FilterSheet({
           </Section>
         ) : null}
 
-        <Section title={BS.filters.statusType}>
+        <Section title={BS.filters.completionTitle}>
           <View className="flex-row flex-wrap gap-2">
-            {STATUS_CATEGORIES.map((c) => (
+            {DONE_CHOICES.map((c) => (
               <Chip
                 key={c}
                 testID={TestIds.filters.category(c)}
-                icon={STATUS_ICON[c]}
-                label={BS.status[c]}
-                selected={filters.categories.includes(c)}
+                label={BS.filters.completion[c]}
+                selected={doneChoiceSelected(filters.categories, c)}
                 onPress={() => {
-                  const next = toggle(filters.categories, c);
-                  // Never filter out every type: that would hide everything with no way back.
-                  if (next.length > 0) set({ categories: next });
+                  // Never filter out everything: that would hide every task with no way back.
+                  const next = toggleDoneChoice(filters.categories, c);
+                  if (next) set({ categories: next });
                 }}
               />
             ))}

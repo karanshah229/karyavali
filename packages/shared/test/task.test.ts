@@ -23,9 +23,9 @@ describe('computeResponsibleIds', () => {
 });
 
 describe('defaultColumns', () => {
-  it('gives To do / Doing / Done in order with one per category', () => {
+  it('gives To do / In progress / Done in order with one per category', () => {
     const cols = defaultColumns();
-    expect(cols.map((c) => c.name)).toEqual(['To do', 'Doing', 'Done']);
+    expect(cols.map((c) => c.name)).toEqual(['To do', 'In progress', 'Done']);
     expect(cols.map((c) => c.category)).toEqual(['open', 'in_progress', 'done']);
     expect(cols.every((c) => isValidOrderKey(c.order))).toBe(true);
     expect(cols[0]!.order < cols[1]!.order && cols[1]!.order < cols[2]!.order).toBe(true);

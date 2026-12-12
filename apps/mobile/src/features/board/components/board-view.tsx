@@ -29,7 +29,7 @@ import { cn } from '@/lib/utils';
 
 import { LS } from '../m3-strings';
 import { BS } from '../strings';
-import { PriorityIcon, StatusIcon } from './meta-icons';
+import { PriorityIcon } from './meta-icons';
 import { StatusStrip } from './status-strip';
 import { TaskCardBody } from './task-card';
 
@@ -74,10 +74,9 @@ type BoardViewProps = {
   /** Drop at `index` of the target column's visible list (without the moving task). */
   onDrop(task: TaskDoc, columnId: string, index: number): void;
   onAddTask(columnId: string): void;
-  onAddStatus(): void;
   onColumnMenu(column: Column): void;
   /**
-   * Status editing (ghost "+ Add status", column menus on non-Done columns). Owner only in
+   * Status editing (column menus on non-Done columns). Owner only in
    * shared projects (ux-spec 12.15); defaults to canEdit.
    */
   canEditStatuses?: boolean;
@@ -121,7 +120,6 @@ export function BoardView({
   onAction,
   onDrop,
   onAddTask,
-  onAddStatus,
   onColumnMenu,
   canEditStatuses: canEditStatusesProp,
   swimlanes,
@@ -134,7 +132,8 @@ export function BoardView({
   // At accessibility text sizes: full width, no peek.
   const colW = largeText ? width - GUTTER * 2 : width - GUTTER - PEEK;
   const interval = colW + GAP;
-  const pages = groups.length + (canEditStatuses ? 1 : 0);
+  // F-5j: no trailing "Add status" page; each status's ⋯ menu has "Add status after".
+  const pages = groups.length;
 
   const [page, setPage] = React.useState(Math.min(initialPage, Math.max(0, pages - 1)));
   const [drag, setDrag] = React.useState<{
@@ -192,15 +191,15 @@ export function BoardView({
     [hRef, interval, pages, onPageChange],
   );
 
-  // Statuses removed (deleted here, in J6 or by another phone): never leave the board on the
-  // ghost "+ Add status" page or past the end. Adjusted during render (no effect round trip).
+  // Statuses removed (deleted here, in J6 or by another phone): never leave the board past the
+  // end. Adjusted during render (no effect round trip).
   const lastColumn = Math.max(0, groups.length - 1);
   const [columnCount, setColumnCount] = React.useState(groups.length);
   if (columnCount !== groups.length) {
     setColumnCount(groups.length);
     if (groups.length < columnCount && page > lastColumn) setPage(lastColumn);
   }
-  const shownPage = Math.min(page, canEditStatuses ? groups.length : lastColumn);
+  const shownPage = Math.min(page, lastColumn);
   React.useEffect(() => {
     hRef.current?.scrollTo({ x: Math.min(page, lastColumn) * interval, animated: false });
     onPageChange?.(Math.min(page, lastColumn));
@@ -529,22 +528,6 @@ export function BoardView({
               canEditStatuses={canEditStatuses}
             />
           ))}
-          {canEditStatuses ? (
-            <View style={{ width: colW }} className="pt-3">
-              <Pressable
-                testID={TestIds.board.addStatus}
-                onPress={onAddStatus}
-                role="button"
-                accessibilityLabel={BS.addStatus.replace('+ ', '')}
-                className="min-h-24 items-center justify-center rounded-lg border border-dashed border-input active:bg-accent"
-              >
-                <View className="flex-row items-center gap-2">
-                  <Icon as={Plus} size={18} scaleWithText className="text-primary" />
-                  <Text className="text-primary">{BS.addStatus.replace('+ ', '')}</Text>
-                </View>
-              </Pressable>
-            </View>
-          ) : null}
         </Animated.ScrollView>
         <Animated.View
           pointerEvents="none"
@@ -692,7 +675,6 @@ const BoardColumnView = React.memo(function BoardColumnView({
         </Text>
       ) : null}
       <View className="min-h-12 flex-row items-center gap-2 pl-3 pr-1">
-        <StatusIcon category={column.category} size={18} />
         <Text variant="headline" role="heading" className="flex-1" numberOfLines={2}>
           {column.name}
           <Text variant="subhead" className="text-muted-foreground">

@@ -10,11 +10,11 @@ export function computeResponsibleIds(
   return creatorId ? [creatorId] : [];
 }
 
-/** Default statuses of a new project: To do / Doing / Done. */
+/** Default statuses of a new project: To do / In progress / Done (id `doing` kept for rules and old data, D17). */
 export function defaultColumns(): Column[] {
   return [
     { id: 'todo', name: 'To do', category: 'open', order: 'a0' },
-    { id: 'doing', name: 'Doing', category: 'in_progress', order: 'a1' },
+    { id: 'doing', name: 'In progress', category: 'in_progress', order: 'a1' },
     { id: 'done', name: 'Done', category: 'done', order: 'a2' },
   ];
 }

@@ -23,6 +23,7 @@ import {
   RULE_LIMITS,
   ruleExamples,
   ruleSentence,
+  sortColumns,
   STATUS_CATEGORIES,
   type FieldDef,
   type RuleAction,
@@ -239,12 +240,13 @@ function Editor({
   });
 
   // ---------- value pages ----------
-  const statusSections = STATUS_CATEGORIES.map((cat) => ({
-    title: BS.status[cat],
-    items: project.columns
-      .filter((c) => c.category === cat)
-      .map((c) => ({ key: c.id, label: c.name, value: c.id, category: cat })),
-  })).filter((s) => s.items.length > 0);
+  // D5: one list in board order; no grouping by status type.
+  const statusSections = [
+    {
+      title: '',
+      items: sortColumns(project.columns).map((c) => ({ key: c.id, label: c.name, value: c.id })),
+    },
+  ];
   const tagItems = Object.entries(project.tags).map(([id, t]) => ({
     key: id,
     label: t.name,

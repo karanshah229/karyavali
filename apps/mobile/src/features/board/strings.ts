@@ -22,7 +22,6 @@ export const BS = {
   emptyColumn: 'No tasks',
   addTask: '+ Add task',
   addTaskLabel: 'Add task to {status}',
-  addStatus: '+ Add status',
   noResults: {
     title: 'No matching tasks',
     body: 'Try a different word or clear filters.',
@@ -55,8 +54,8 @@ export const BS = {
     confirm: 'Archive',
   },
   columnMenu: {
-    rename: 'Rename',
-    changeType: 'Change type',
+    /** D5: one "Edit status" (name, position, Counts as done) replaces Rename / Change type. */
+    rename: 'Edit status',
     moveLeft: 'Move left',
     moveRight: 'Move right',
     addAfter: 'Add status after',
@@ -138,7 +137,9 @@ export const BS = {
       tag: 'Group by tag',
       none: 'No grouping',
     },
-    statusType: 'Status type',
+    /** D5: was "Status type"; Not done = Not started + In progress. */
+    completionTitle: 'Completion',
+    completion: { not_done: 'Not done', done: 'Done' },
     priority: 'Priority',
     due: 'Due',
     dueOptions: {

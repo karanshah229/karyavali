@@ -114,7 +114,7 @@ export interface NewProjectDocs<TS> {
 }
 
 /**
- * A new project with default Statuses (To do / Doing / Done) and its owner's
+ * A new project with default Statuses (To do / In progress / Done) and its owner's
  * member doc. Write both in one batch:
  * `batch.set(projectRef, project); batch.set(memberRef(ownerId), ownerMember)`.
  * Ids `personal_*` are reserved.
@@ -208,10 +208,13 @@ function columnsPatch<TS>(actorId: PersonId, columns: Column[], now: TS | undefi
   return stamp(actorId, nowOr(now), { columns });
 }
 
-/** Add a Status after `afterColumnId` (or at the end). `id` is client-generated. */
+/**
+ * Add a Status after `afterColumnId` (or at the end; `first: true` puts it first). `id` is
+ * client-generated.
+ */
 export function addColumn<TS = ServerTimeMarker>(
   project: ProjectColumns,
-  column: { id: string; name: string; category: StatusCategory },
+  column: { id: string; name: string; category: StatusCategory; first?: boolean },
   actorId: PersonId,
   afterColumnId?: string | null,
   now?: TS,
@@ -220,7 +223,8 @@ export function addColumn<TS = ServerTimeMarker>(
   const sorted = sortColumns(project.columns);
   if (sorted.some((c) => c.id === column.id)) throw new ContractError('duplicate_id', 'id');
   let index = sorted.length - 1;
-  if (afterColumnId != null) {
+  if (column.first) index = -1;
+  else if (afterColumnId != null) {
     index = sorted.findIndex((c) => c.id === afterColumnId);
     if (index < 0) throw new ContractError('unknown_column', 'afterColumnId');
   }
@@ -235,11 +239,14 @@ export function addColumn<TS = ServerTimeMarker>(
   return columnsPatch(actorId, [...sorted, added], now);
 }
 
-/** Rename a Status and/or change its type (J7). */
+/**
+ * Rename a Status, change its type and/or its place (J7). `afterColumnId`: undefined keeps the
+ * place, null puts it first, an id puts it right after that Status. Moving never changes a type.
+ */
 export function updateColumn<TS = ServerTimeMarker>(
   project: ProjectColumns,
   columnId: string,
-  changes: { name?: string; category?: StatusCategory },
+  changes: { name?: string; category?: StatusCategory; afterColumnId?: string | null },
   actorId: PersonId,
   now?: TS,
 ): Patch<TS> {
@@ -247,7 +254,7 @@ export function updateColumn<TS = ServerTimeMarker>(
   if (changes.name !== undefined) ensure(validateStatusName(changes.name), 'name');
   if (changes.category !== undefined)
     ensure(canChangeColumnCategory(project.columns, columnId, changes.category), 'category');
-  const columns = sortColumns(project.columns).map((c) =>
+  let columns = sortColumns(project.columns).map((c) =>
     c.id === columnId
       ? {
           ...c,
@@ -256,6 +263,18 @@ export function updateColumn<TS = ServerTimeMarker>(
         }
       : c,
   );
+  const after = changes.afterColumnId;
+  if (after !== undefined && after !== columnId) {
+    const rest = columns.filter((c) => c.id !== columnId);
+    const index = after === null ? -1 : rest.findIndex((c) => c.id === after);
+    if (after !== null && index < 0) throw new ContractError('unknown_column', 'afterColumnId');
+    const current = columns.findIndex((c) => c.id === columnId);
+    // Already there: keep the order key as it is.
+    if (current !== index + 1) {
+      const order = keyBetween(rest[index]?.order ?? null, rest[index + 1]?.order ?? null);
+      columns = sortColumns(columns.map((c) => (c.id === columnId ? { ...c, order } : c)));
+    }
+  }
   return columnsPatch(actorId, columns, now);
 }
 

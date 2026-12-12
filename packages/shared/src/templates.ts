@@ -144,7 +144,7 @@ export const BUILT_IN_TEMPLATES: readonly BuiltInTemplate[] = [
     color: 'green',
     columns: cols(
       ['todo', 'To do', 'open'],
-      ['doing', 'Doing', 'in_progress'],
+      ['doing', 'In progress', 'in_progress'],
       ['done', 'Done', 'done'],
     ),
     tags: tags(

@@ -36,7 +36,7 @@ tags:
     id: 'board.strip-doing'
 - extendedWaitUntil:
     visible:
-      text: 'Move me ${RUN}..*Doing.*'
+      text: 'Move me ${RUN}..*(Doing|In progress).*'
     timeout: 15000
 - assertNotVisible:
     text: 'Move me ${RUN}..*To do.*'

@@ -273,7 +273,7 @@ describe('Linked tasks', () => {
       (d) => d.columnId === 'doing',
       'category sync',
     );
-    expect((m.snapshot as Doc).statusLabel).toBe('Doing');
+    expect((m.snapshot as Doc).statusLabel).toBe('In progress');
     const synced = await waitAudit(
       `projects/${H}/tasks/${M}`,
       (e) => e.type === 'mirror_synced',

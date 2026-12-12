@@ -13,7 +13,7 @@ import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import { BS } from '../strings';
-import { STATUS_CLASS, STATUS_ICON, StatusIcon } from './meta-icons';
+import { STATUS_CLASS, STATUS_ICON } from './meta-icons';
 import { TaskMeta } from './task-card';
 
 import type { CardAction } from './board-view';
@@ -85,7 +85,6 @@ export function ListView({
             accessibilityState={{ expanded: !isCollapsed }}
             className="min-h-12 flex-row items-center gap-2 bg-background px-4"
           >
-            {section.category ? <StatusIcon category={section.category} size={16} /> : null}
             <Text variant="section" role="heading" className="flex-1">
               {section.title} · {section.tasks.length}
             </Text>

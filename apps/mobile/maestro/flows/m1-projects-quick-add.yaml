@@ -52,14 +52,14 @@ tags:
     id: 'board.add-task-doing'
 - assertVisible:
     id: 'quick-add.status-chip'
-    text: '.*Doing.*'
+    text: '.*(Doing|In progress).*'
 - runFlow:
     file: ../subflows/m1/quick-add.yaml
     env:
       TITLE: 'Call plumber ${RUN}'
 - runFlow: ../subflows/m1/close-quick-add.yaml
 - assertVisible:
-    text: 'Call plumber ${RUN}..*Doing.*'
+    text: 'Call plumber ${RUN}..*(Doing|In progress).*'
 
 # Pin: shows in the Pinned section of Projects; then unpin.
 - runFlow:

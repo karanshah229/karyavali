@@ -97,7 +97,12 @@ describe('M1 History', () => {
       actorId: alice.pid,
       old: 'todo',
       new: 'doing',
-      meta: { oldName: 'To do', newName: 'Doing', oldCategory: 'open', newCategory: 'in_progress' },
+      meta: {
+        oldName: 'To do',
+        newName: 'In progress',
+        oldCategory: 'open',
+        newCategory: 'in_progress',
+      },
     });
 
     await db
@@ -256,14 +261,14 @@ describe('project changes', () => {
       actorId: alice.pid,
       old: 'doing',
       new: 'done',
-      meta: { oldName: 'Doing', newName: 'Done', reason: 'status_deleted' },
+      meta: { oldName: 'In progress', newName: 'Done', reason: 'status_deleted' },
     });
     const p = await waitFor(async () => {
       const d = await project();
       return d.columnMoves === undefined ? d : null;
     }, 'columnMoves cleared');
     expect(p.deletedColumns?.doing).toEqual({
-      name: 'Doing',
+      name: 'In progress',
       category: 'in_progress',
       movedTo: 'done',
     });

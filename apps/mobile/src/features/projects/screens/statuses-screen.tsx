@@ -9,8 +9,6 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { moveColumn, useBoardTasks, useProject } from '@/data';
-import { StatusIcon } from '@/features/board/components/meta-icons';
-import { BS } from '@/features/board/strings';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
@@ -23,7 +21,7 @@ import {
 import { PS } from '../strings';
 
 /**
- * J6 Statuses: board-order list (type icon, name, type label). Tap → J7; Move up / Move down
+ * J6 Statuses: board-order list of names (D5: no type icon or label). Tap → J7; Move up / Move down
  * buttons reorder (always visible, so no hidden drag); "+ Add status"; the rule as a footnote.
  */
 export function StatusesScreen() {
@@ -56,16 +54,10 @@ export function StatusesScreen() {
                 disabled={!editable}
                 onPress={() => setEditor({ mode: 'edit', column: c })}
                 role="button"
-                accessibilityLabel={`${c.name}, ${BS.status[c.category]}`}
+                accessibilityLabel={c.name}
                 className="min-h-14 flex-1 flex-row items-center gap-3 px-4 active:bg-accent"
               >
-                <StatusIcon category={c.category} size={20} />
-                {/* Name and type share one wrapping line: at large text the type moves under the
-                    name instead of squeezing it to a sliver that breaks mid-word ("Doin / g"). */}
-                <View className="flex-1 flex-row flex-wrap items-center justify-between gap-x-3">
-                  <Text>{c.name}</Text>
-                  <Text variant="muted">{BS.status[c.category]}</Text>
-                </View>
+                <Text className="flex-1">{c.name}</Text>
               </Pressable>
               {editable ? (
                 <>

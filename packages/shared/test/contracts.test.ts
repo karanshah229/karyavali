@@ -163,6 +163,14 @@ describe('statuses', () => {
     expect(cols(mid).map((c) => c.id)).toEqual(['todo', 'doing', 'rev', 'done']);
     expect(cols(mid).find((c) => c.id === 'rev')?.name).toBe('Review');
     expect(cols(mid).every((c) => isValidOrderKey(c.order))).toBe(true);
+    const first = addColumn(
+      project,
+      { id: 'idea', name: 'Ideas', category: 'open', first: true },
+      'a',
+      'doing',
+    );
+    expect(cols(first).map((c) => c.id)).toEqual(['idea', 'todo', 'doing', 'done']);
+    expect(cols(first)[0]).not.toHaveProperty('first');
     expect(code(() => addColumn(project, { id: 'todo', name: 'X', category: 'open' }, 'a'))).toBe(
       'id:duplicate_id',
     );
@@ -184,6 +192,23 @@ describe('statuses', () => {
       'columnId:unknown_column',
     );
     expect(code(() => updateColumn(project, 'doing', { name: '' }, 'a'))).toBe('name:required');
+  });
+  it('places a status first or after another without changing any type (D5)', () => {
+    const ids = (p: Record<string, unknown>) => cols(p).map((c) => c.id);
+    const first = updateColumn(project, 'done', { afterColumnId: null }, 'a');
+    expect(ids(first)).toEqual(['done', 'todo', 'doing']);
+    expect(cols(first).map((c) => c.category)).toEqual(['done', 'open', 'in_progress']);
+    expect(ids(updateColumn(project, 'todo', { afterColumnId: 'done' }, 'a'))).toEqual([
+      'doing',
+      'done',
+      'todo',
+    ]);
+    const same = updateColumn(project, 'doing', { afterColumnId: 'todo', name: 'Busy' }, 'a');
+    expect(cols(same)[1]).toMatchObject({ id: 'doing', name: 'Busy', order: 'a1' });
+    expect(cols(same).every((c) => isValidOrderKey(c.order))).toBe(true);
+    expect(code(() => updateColumn(project, 'doing', { afterColumnId: 'nope' }, 'a'))).toBe(
+      'afterColumnId:unknown_column',
+    );
   });
   it('moves left and right; no-op at the edges', () => {
     expect(cols(moveColumn(project, 'done', 'left', 'a')).map((c) => c.id)).toEqual([

@@ -22,7 +22,7 @@ export const TS = {
     title: 'Templates',
     back: 'New Project',
     blank: 'Blank project',
-    blankSubtitle: 'To do, Doing and Done.',
+    blankSubtitle: 'To do, In progress and Done.',
     starters: 'Starters',
     yours: 'Your templates',
     savedSubtitle: '{statuses} · {tasks}',

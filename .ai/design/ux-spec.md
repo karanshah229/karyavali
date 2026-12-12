@@ -605,7 +605,7 @@ States: none. At accessibility sizes the content scrolls and the button stays pi
 |---|---|---|---|
 | Header | Title, Close | "Country" / "Cancel" (iOS) or "×" (Android) | — |
 | Search | Field | "Search countries" | Matches name or code ("+44", "uk") |
-| Section "Suggested" | Rows | Device region, SIM country | — |
+| Section "Suggested" | Rows | SIM country (Android, else the mobile network's country; no permission) when it is not India, then the device region | Does not change the default country (+91 or the last-used number's country) |
 | Section "All countries" | Rows | Flag, name, "+code" trailing | Tap selects and closes. iOS: section index A–Z |
 
 States: no results → "No countries match "{q}"".
@@ -889,7 +889,7 @@ Fields (D5): "Name" (max 24); "Position": chips "First" · "After {status}" for 
 
 ### J8 Tags
 
-List: colour dot + name + task count. "+ New tag" → inline row with colour picker (9 colours from design-tokens tag palette). Tap → rename/recolour sheet. Delete: "Delete tag "Urgent"?" / "It will be removed from 6 tasks." / "Delete" · "Cancel".
+List: colour dot + name + task count. "+ New tag" (same as J18: a "New tag" primary button in the empty state, a "+ New tag" row after the list) → inline row with colour picker (9 colours from design-tokens tag palette). Tap → rename/recolour sheet. Delete: "Delete tag "Urgent"?" / "It will be removed from 6 tasks." / "Delete" · "Cancel".
 
 ### J9 Archived tasks, J10 Deleted tasks, J11 Archived projects
 
@@ -2072,7 +2072,7 @@ Purpose: see tasks by due date, spot busy and overdue days, and reschedule.
 | Agenda, empty day | Muted "Nothing due." and "+ Add task" (Owner and Members) | → T2 with that due date |
 | Agenda footer | "No due date · {n}" with chevron, collapsed | Expands a list of undated tasks in place |
 
-**Collapsing grid.** Scrolling the agenda up shrinks the grid to the selected week (as iOS Calendar does); scrolling back to the top expands it. While dragging, the grid is always expanded.
+**Collapsing grid.** Scrolling the agenda up shrinks the grid to the selected week (as iOS Calendar does); scrolling back to the top (or a pull at the top, or tapping the month title) expands it. It collapses only when the agenda is long enough to stay scrollable with the smaller grid, and expands whenever the agenda cannot scroll. While dragging, the grid is always expanded.
 
 **Reschedule by drag.** Long-press an agenda row (or an undated row) to lift it; drop it on a day in the grid to set the due date (a set time is kept). Holding near the grid's left or right edge for 400 ms pages the month. Medium haptic on drop; History records the date change as usual. Releasing without moving opens the row menu, which adds "Change due date…" (→ T5): the non-drag path.
 

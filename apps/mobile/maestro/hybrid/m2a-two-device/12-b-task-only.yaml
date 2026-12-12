@@ -39,7 +39,7 @@ appId: com.karyavali.app
 - extendedWaitUntil:
     visible:
       id: 'task.status-pill'
-      text: '.*Doing.*'
+      text: '.*(Doing|In progress).*'
     timeout: 20000
 - tapOn:
     id: 'task.more'

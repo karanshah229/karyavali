@@ -8,7 +8,6 @@ import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import { BS } from '../strings';
-import { StatusIcon } from './meta-icons';
 
 type StatusStripProps = {
   groups: readonly BoardColumn[];
@@ -21,7 +20,7 @@ type StatusStripProps = {
 };
 
 /**
- * Status strip (ux-spec J3 Board view): type icon + name + count per status; tap scrolls to the
+ * Status strip (ux-spec J3 Board view): name + count per status (D5: no type icon); tap scrolls to the
  * column. The current column is bold with an underline (not colour alone). Role tab + selected.
  */
 export function StatusStrip({
@@ -73,7 +72,6 @@ export function StatusStrip({
               dimmedIds && !dimmedIds.has(g.column.id) && 'opacity-40',
             )}
           >
-            <StatusIcon category={g.column.category} size={16} />
             <Text
               variant="subhead"
               className={cn(selected ? 'font-semibold' : 'text-muted-foreground')}

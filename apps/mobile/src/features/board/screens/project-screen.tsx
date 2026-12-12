@@ -18,7 +18,6 @@ import {
   Settings,
   SlidersHorizontal,
   Trash2,
-  Shapes,
   UsersRound,
   SearchX,
   ListPlus,
@@ -637,13 +636,6 @@ export function ProjectScreen() {
           onPress: () => setStatusEditor({ mode: 'edit', column: columnMenu }),
         },
         {
-          key: 'type',
-          label: BS.columnMenu.changeType,
-          icon: Shapes,
-          testID: TestIds.board.columnMenuItem('type'),
-          onPress: () => setStatusEditor({ mode: 'edit', column: columnMenu }),
-        },
-        {
           key: 'left',
           label: BS.columnMenu.moveLeft,
           icon: ArrowLeft,
@@ -991,7 +983,6 @@ export function ProjectScreen() {
           onDrop={view === 'swimlanes' ? onLaneDrop : onDrop}
           swimlanes={swimlanes}
           onAddTask={addTaskIn}
-          onAddStatus={() => setStatusEditor({ mode: 'add' })}
           canEditStatuses={isOwner}
           onColumnMenu={setColumnMenu}
         />

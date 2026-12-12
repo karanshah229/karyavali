@@ -17,7 +17,7 @@ import {
 import * as React from 'react';
 import { AccessibilityInfo } from 'react-native';
 
-import { STATUS_CATEGORIES } from '@karyavali/shared';
+import { sortColumns } from '@karyavali/shared';
 
 import { ActionSheet, type SheetAction } from '@/components/ui/action-sheet';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -48,7 +48,6 @@ import { allowedColumnIds, canSeeOriginalByMembership, typeName } from '../domai
 import { LS } from '../m3-strings';
 import { taskHref } from '../navigation';
 import { BS } from '../strings';
-import { STATUS_ICON } from './meta-icons';
 
 import type { CardAction } from './board-view';
 
@@ -343,7 +342,6 @@ export function useTaskActions({
               .map<SheetAction>((c) => ({
                 key: c.id,
                 label: c.name,
-                icon: STATUS_ICON[c.category],
                 checked: c.id === moveTaskState.columnId,
                 testID: TestIds.taskMenu.status(c.id),
                 onPress: () => handle(moveTaskState, { kind: 'move', columnId: c.id }),
@@ -351,19 +349,18 @@ export function useTaskActions({
           },
         ]
       : moveTaskState && project
-        ? STATUS_CATEGORIES.map((category) => ({
-            title: BS.status[category],
-            actions: project.columns
-              .filter((c) => c.category === category)
-              .map<SheetAction>((c) => ({
+        ? [
+            {
+              // D5: one list in board order; no grouping by status type.
+              actions: sortColumns(project.columns).map<SheetAction>((c) => ({
                 key: c.id,
                 label: c.name,
-                icon: STATUS_ICON[c.category],
                 checked: c.id === moveTaskState.columnId,
                 testID: TestIds.taskMenu.status(c.id),
                 onPress: () => handle(moveTaskState, { kind: 'move', columnId: c.id }),
               })),
-          })).filter((s) => s.actions.length > 0)
+            },
+          ]
         : [];
 
   const subCount = deleteTask ? descendants(deleteTask.id) : 0;

@@ -37,22 +37,14 @@ beforeEach(() => {
   useAuthStore.setState({ pid: 'me' });
 });
 
-/**
- * Regression for "To / do", "Doin / g" at 200 % text: the type label (which never shrinks) left
- * the flex-1 name a sliver. Name and type now share one wrapping line, so the type moves under
- * the name instead (NativeWind classes are not resolved in Jest, so the classes are checked).
- */
-describe('StatusesScreen (J6) row layout', () => {
-  it('name and type sit in a wrapping line; the name is not squeezed by flex-1', async () => {
+/** D5 (F-5c): rows show the status name only: no type label or icon. */
+describe('StatusesScreen (J6) rows', () => {
+  it('shows each status by name, without its type', async () => {
     await render(<StatusesScreen />);
-    expect(screen.getByTestId(TestIds.statuses.row('doing'))).toBeTruthy();
-    const name = screen.getByText('Doing');
-    expect(name.props.className ?? '').not.toMatch(/\bflex-1\b/);
-    // Nearest View holding the name (the Text host may be wrapped by composite components).
-    let line = name.parent;
-    while (line && line.type !== 'View') line = line.parent;
-    expect(line?.props.className).toMatch(/\bflex-wrap\b/);
-    expect(line?.props.className).toMatch(/\bflex-1\b/);
-    expect(screen.getByText('In progress')).toBeTruthy();
+    const row = screen.getByTestId(TestIds.statuses.row('doing'));
+    expect(row.props.accessibilityLabel).toBe('Doing');
+    expect(screen.getByText('Doing')).toBeTruthy();
+    expect(screen.queryByText('In progress')).toBeNull();
+    expect(screen.queryByText('Not started')).toBeNull();
   });
 });

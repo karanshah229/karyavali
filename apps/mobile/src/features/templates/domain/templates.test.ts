@@ -22,7 +22,9 @@ describe('templateFootnote (J2 with a template)', () => {
   });
 
   it('leaves out parts at zero and starter tasks that will not be added', () => {
-    expect(templateFootnote(home, true)).toBe('Starts with To do, Doing and Done and 4 tags.');
+    expect(templateFootnote(home, true)).toBe(
+      'Starts with To do, In progress and Done and 4 tags.',
+    );
     expect(templateFootnote(trip, false)).toBe(
       'Starts with Ideas, Planning and Booked, 4 tags and 2 fields.',
     );

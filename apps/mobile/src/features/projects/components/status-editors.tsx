@@ -9,28 +9,27 @@ import {
   canDeleteColumn,
   defaultMoveTarget,
   LIMITS,
-  STATUS_CATEGORIES,
+  sortColumns,
   validateStatusName,
   type Column,
-  type StatusCategory,
 } from '@karyavali/shared';
 
 import { ControlledSheet } from '@/components/ui/action-sheet';
 import { Button } from '@/components/ui/button';
+import { Chip } from '@/components/ui/chip';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
-import { SegmentedControl } from '@/components/ui/segmented-control';
 import { runAfterSheetsClose, SheetTextInput } from '@/components/ui/sheet';
+import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { addColumn, deleteColumn, updateColumn, type ProjectDoc } from '@/data';
-import { StatusIcon } from '@/features/board/components/meta-icons';
-import { BS } from '@/features/board/strings';
 import { useRules } from '@/features/rules/data/rules';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
+import { categoryFor, placeOf, switchLock } from '../domain/status-form';
 import { PS } from '../strings';
 
 export type StatusEditorState =
@@ -44,7 +43,10 @@ type EditStatusSheetProps = {
   onDelete(column: Column): void;
 };
 
-/** J7 Edit status (sheet): Name (max 24) and Type, with Save / Add; Delete for existing ones. */
+/**
+ * J7 Add / Edit status (sheet, D5): Name (max 24), Position (first or after a status) and one
+ * switch "Counts as done", with Save / Add; Delete for existing ones. The type is derived.
+ */
 export function EditStatusSheet({ project, state, onClose, onDelete }: EditStatusSheetProps) {
   return (
     <ControlledSheet
@@ -80,14 +82,26 @@ function EditStatusForm({
   const insets = useSafeAreaInsets();
   const { colors } = useColorScheme();
   const editing = state.mode === 'edit' ? state.column : null;
+  const sorted = sortColumns(project.columns);
+  const startPlace = editing
+    ? placeOf(project.columns, editing.id)
+    : state.mode === 'add' && state.afterId !== undefined
+      ? state.afterId
+      : (sorted[sorted.length - 1]?.id ?? null);
   const [name, setName] = React.useState(editing?.name ?? '');
-  const [category, setCategory] = React.useState<StatusCategory>(
-    editing?.category ?? 'in_progress',
-  );
+  const [place, setPlace] = React.useState<string | null>(startPlace);
+  const [countsAsDone, setCountsAsDone] = React.useState(editing?.category === 'done');
+  const first = place === null;
+  const category = categoryFor(countsAsDone, {
+    first,
+    current: editing && editing.category !== 'done' ? editing.category : null,
+  });
+  const lock = switchLock(project.columns, editing, startPlace === null);
   const nameOk = validateStatusName(name) === null;
   const typeOk =
     !editing || canChangeColumnCategory(project.columns, editing.id, category) === null;
   const deletable = editing ? canDeleteColumn(project.columns, editing.id) === null : false;
+  const others = sorted.filter((c) => c.id !== editing?.id);
 
   const save = () => {
     if (!nameOk || !typeOk) return;
@@ -95,9 +109,12 @@ function EditStatusForm({
       updateColumn(project, editing.id, {
         ...(name.trim() !== editing.name ? { name } : {}),
         ...(category !== editing.category ? { category } : {}),
+        ...(place !== startPlace ? { afterColumnId: place } : {}),
       });
+    } else if (place === null) {
+      addColumn(project, { name, category, first: true });
     } else {
-      addColumn(project, { name, category }, state.mode === 'add' ? state.afterId : null);
+      addColumn(project, { name, category }, place);
     }
     onClose();
   };
@@ -125,19 +142,55 @@ function EditStatusForm({
         />
       </View>
       <View className="gap-1.5">
-        <Text variant="subhead">{PS.editStatus.type}</Text>
-        <SegmentedControl<StatusCategory>
-          accessibilityLabel={PS.editStatus.type}
-          value={category}
-          onChange={setCategory}
-          options={STATUS_CATEGORIES.map((c) => ({
-            value: c,
-            label: BS.status[c],
-            testID: TestIds.editStatus.type(c),
-          }))}
-        />
-        <Text variant="footnote" className="text-muted-foreground">
-          {typeOk ? PS.editStatus.typeHelp : PS.editStatus.cantDelete}
+        <Text variant="subhead">{PS.editStatus.position}</Text>
+        <View role="radiogroup" className="flex-row flex-wrap gap-2">
+          {[null, ...others.map((c) => c.id)].map((id) => {
+            const label =
+              id === null
+                ? PS.editStatus.first
+                : fmt(PS.editStatus.after, { status: others.find((c) => c.id === id)?.name ?? '' });
+            return (
+              <Chip
+                key={id ?? 'first'}
+                testID={TestIds.editStatus.position(id ?? 'first')}
+                label={label}
+                selected={place === id}
+                onPress={() => setPlace(id)}
+              />
+            );
+          })}
+        </View>
+      </View>
+      <View className="gap-1.5">
+        <Pressable
+          testID={TestIds.editStatus.countsAsDone}
+          disabled={lock !== null}
+          onPress={() => setCountsAsDone(!countsAsDone)}
+          role="switch"
+          accessibilityLabel={PS.editStatus.countsAsDone}
+          accessibilityHint={PS.editStatus.countsAsDoneHelp}
+          accessibilityState={{ checked: countsAsDone, disabled: lock !== null }}
+          className="min-h-12 flex-row items-center gap-3"
+        >
+          <Text className="flex-1">{PS.editStatus.countsAsDone}</Text>
+          <Switch
+            checked={countsAsDone}
+            onCheckedChange={setCountsAsDone}
+            disabled={lock !== null}
+            importantForAccessibility="no-hide-descendants"
+            accessibilityElementsHidden
+          />
+        </Pressable>
+        <Text
+          testID={TestIds.editStatus.countsAsDoneHelp}
+          variant="footnote"
+          className="text-muted-foreground"
+        >
+          {lock === 'only_done'
+            ? PS.editStatus.onlyDone
+            : lock === 'only_start'
+              ? PS.editStatus.onlyStart
+              : PS.editStatus.countsAsDoneHelp}
         </Text>
       </View>
       <View className="flex-row gap-3">
@@ -191,7 +244,7 @@ type DeleteStatusDialogProps = {
 };
 
 /**
- * J6 Delete status: "Delete Doing?" / "4 tasks are in Doing. Move them to:" + status picker
+ * J6 Delete status: "Delete Review?" / "4 tasks are in Review. Move them to:" + status picker
  * (defaults to the previous status) / "Delete and move". The client writes only the project patch;
  * a Function moves the tasks.
  */
@@ -256,7 +309,6 @@ export function DeleteStatusDialog({
               accessibilityState={{ checked }}
               className="min-h-12 flex-row items-center gap-3 px-3 active:bg-accent"
             >
-              <StatusIcon category={c.category} />
               <Text className="flex-1">{c.name}</Text>
               {checked ? <Icon as={Check} size={18} className="text-primary" /> : null}
             </Pressable>

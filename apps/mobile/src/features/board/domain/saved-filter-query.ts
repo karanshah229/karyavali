@@ -26,6 +26,7 @@ import type { MyTasksOptions } from '@/features/my-tasks/domain/sections';
 import { fmt } from '@/i18n';
 
 import { BS } from '../strings';
+import { doneFilterLabel } from './done-filter';
 
 /** The stored query (shared type; kept as an alias for the app's call sites). */
 export type StoredQuery = SavedFilterQuery;
@@ -187,7 +188,8 @@ export function boardSummary(
     const name = ctx.tagName(id);
     if (name) parts.push(name);
   }
-  if (f.categories.length < 3) parts.push(f.categories.map((c) => BS.status[c]).join(', '));
+  const completion = doneFilterLabel(f.categories);
+  if (completion) parts.push(completion);
   const sortField = fieldIdOf(f.sort);
   const groupField = fieldIdOf(f.group);
   if (sortField) parts.push(`${S.sortedBy} ${ctx.fieldName?.(sortField) ?? ''}`.trim());

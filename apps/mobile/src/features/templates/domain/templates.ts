@@ -68,7 +68,7 @@ export function andList(items: readonly string[]): string {
 }
 
 /**
- * J2 footnote with a template: "Starts with To do, Doing and Done, 4 tags, 2 fields and 5
+ * J2 footnote with a template: "Starts with To do, In progress and Done, 4 tags, 2 fields and 5
  * starter tasks." Parts at zero are left out; starter tasks only when they will be added.
  */
 export function templateFootnote(t: TemplateContent, includeStarterTasks: boolean): string {

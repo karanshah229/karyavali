@@ -25,5 +25,5 @@ appId: com.karyavali.app
     id: 'board.strip-doing'
 - extendedWaitUntil:
     visible:
-      text: 'Offline task ${RUN}..*Doing.*'
+      text: 'Offline task ${RUN}..*(Doing|In progress).*'
     timeout: 10000

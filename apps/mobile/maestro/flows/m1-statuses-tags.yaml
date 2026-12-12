@@ -1,4 +1,4 @@
-# J5–J8: add a status (In progress type), rename it, move a task into it, delete it with the
+# J5–J8: add a status (not counting as done), rename it, move a task into it, delete it with the
 # fallback status picker (task lands in To do); create, rename and delete a tag.
 appId: com.karyavali.app
 name: M1 - Statuses and tags
@@ -20,7 +20,7 @@ tags:
       TITLE: 'Status task ${RUN}'
 - runFlow: ../subflows/m1/close-quick-add.yaml
 
-# Settings → Statuses → + Add status "Review" (In progress).
+# Settings → Statuses → + Add status "Review" (D5: name, position, "Counts as done" off).
 - runFlow:
     file: ../subflows/m1/project-menu.yaml
     env:
@@ -52,8 +52,8 @@ tags:
     id: 'edit-status.name-input'
 - inputText: 'Review'
 - hideKeyboard
-- tapOn:
-    id: 'edit-status.type-in-progress'
+- assertVisible:
+    id: 'edit-status.counts-as-done'
 - tapOn:
     id: 'edit-status.save'
 - extendedWaitUntil:

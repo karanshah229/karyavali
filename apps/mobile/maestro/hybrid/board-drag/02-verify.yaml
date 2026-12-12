@@ -5,7 +5,7 @@ appId: com.karyavali.app
     id: 'board.strip-doing'
 - extendedWaitUntil:
     visible:
-      text: 'Drag me ${RUN}..*Doing.*'
+      text: 'Drag me ${RUN}..*(Doing|In progress).*'
     timeout: 15000
 - tapOn:
     id: 'board.strip-todo'
