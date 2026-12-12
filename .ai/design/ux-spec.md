@@ -224,7 +224,7 @@ ID prefixes: O onboarding, S shell, P profile, T tasks, J projects, X search, I 
 | J4 | Filter and sort | Filter, sort, group the current view | J3 Filter chip | Sheet (medium, expands) | M1 |
 | J5 | Project settings | Details, statuses, tags, archive | J3 ⋯ menu | Push | M1 |
 | J6 | Statuses | Add, rename, reorder, retype, delete statuses | J5 | Push | M1 |
-| J7 | Edit status | Name and status type | J6 row, "Add status" | Sheet (medium) | M1 |
+| J7 | Edit status | Name, position and "Counts as done" (D5) | J6 row, "Add status", column ⋯ | Sheet (medium) | M1 |
 | J8 | Tags | Add, rename, recolour, delete tags | J5 | Push | M1 |
 | J9 | Archived tasks | Restore archived tasks | J5; Done column menu | Push | M1 |
 | J10 | Deleted tasks | Restore deleted tasks (owner) | J5 | Push | M1 |
@@ -316,7 +316,7 @@ flowchart LR
 3. **O4 Enter code.** Android fills the code from the SMS (SMS Retriever / User Consent). iOS suggests it above the keyboard. The 6th digit auto-submits; there is no Verify button.
 4. **Returning user** (profile exists): goes straight to S1, last tab, data restored. Stop here.
 5. **O5 Your profile.** Type a name. Photo is optional. Tap "Done".
-6. In the background the app creates the **Personal** project (key `ME`, see assumption A3) with statuses To do, Doing, Done.
+6. In the background the app creates the **Personal** project (key `ME`, see assumption A3) with statuses To do, In progress, Done (D17; older Personal projects keep "Doing").
 7. **T1 My Tasks** shows the first-run empty state: "Add your first task" with a primary button of the same name. The floating "+" pulses once (skipped with Reduce Motion).
 8. Tap the button or "+". **T2 Quick add** opens with the keyboard up and the Project chip showing "Personal".
 9. Type "Buy milk", press Return. A light haptic; the task appears under "No due date" behind the sheet. The field clears for the next task.
@@ -375,7 +375,7 @@ Variants:
 ### F4. Open a task, comment with an @mention, read History (M2)
 
 1. **T1 My Tasks** → tap "Buy router". **T3** pushes; tab bar slides away.
-2. Below the details, a segmented control: "Comments · History". Comments is selected when the task has comments or other people; History otherwise. The composer is pinned at the bottom whenever Comments is selected.
+2. Below the details, a segmented control: "Comments · History". Comments is selected when the task has comments or other people; History otherwise. The composer sits at the end of the Comments list whenever Comments is selected.
 3. Tap the composer ("Add a comment"). Keyboard rises; the composer rides on it.
 4. Type "@am". A suggestion list appears above the composer: project members first, then contacts (decision #10). Each row: avatar, name, and "Not on Karyavali yet" where true.
 5. Tap "Amit". The text becomes a token "@Amit" (primary colour, deleted as one unit by backspace).
@@ -794,7 +794,7 @@ Swipe: leading "Pin"; trailing "Archive". Long-press menu: "Pin"/"Unpin", "Proje
 | Icon | 72 pt preview, tap | "Icon and colour" | Opens inline picker: 12 colours (swatches with names for screen readers), "Letters" or "Emoji" |
 | Field | Text | "Name" | Autofocus; max 40 |
 | Field | Multiline | "Description (optional)" | Max 280 |
-| Footnote | Text | "Starts with To do, Doing and Done. You can change these later." | — |
+| Footnote | Text | "Starts with To do, In progress and Done. You can change these later." | — |
 | (M4) | Row | "Start from a template" | → J22 (12B.16) |
 
 The project key is internal (D9, 2026-12-12): no Key field. It is made from the name (first letters, 2–5 chars, A–Z and 0–9, starts with a letter; "PR" when nothing usable) and numbered when one of your projects already uses it (HS → HS2). Task IDs (HS-12) show as before. On Create: sheet closes, J3 of the new project pushes, quick add is **not** auto-opened (the empty board invites it).
@@ -818,18 +818,17 @@ Two views share one screen. Pushed from J1; tab bar visible.
 
 | Region | Content | Behaviour |
 |---|---|---|
-| Status strip | Horizontal list of status names with counts: "To do 4 · Doing 2 · Done 7" | Tap → scrolls to column. Current column's item is bold with an underline indicator. Each item: type icon + name + count |
+| Status strip | Horizontal list of status names with counts: "To do 4 · In progress 2 · Done 7" | Tap → scrolls to column. Current column's item is bold with an underline indicator. Each item: name + count (D5: no type icon) |
 | Columns | Horizontal paging, column width = screen width − 16 pt gutter − 32 pt peek; snaps per column | At accessibility text sizes: full width, no peek |
-| Column header | Type icon + name + count + ⋯ | ⋯: "Rename", "Change type", "Move left", "Move right", "Add status after", "Delete status…". Done-type columns add "Archive all done tasks" |
+| Column header | Name + count + ⋯ (D5: no type icon; the same header in Swimlane view, F-5i) | ⋯: "Edit status" (→ J7), "Move left", "Move right", "Add status after" (→ J7 placed after this status), "Delete status…". Columns that count as done add "Archive all done tasks" |
 | Column body | Cards (9.1), vertical list, 8 pt gaps | Virtualised |
 | Column footer | Text button "+ Add task" | → T2 with this status |
-| Last page | Ghost column "+ Add status" | → J7 |
 
 **List view**
 
 | Region | Content | Behaviour |
 |---|---|---|
-| Sections | One per status in board order: header = type icon + name + count + collapse chevron | Collapsed state remembered per project. Done-type sections start collapsed when they hold more than 5 tasks |
+| Sections | One per status in board order: header = name + count + collapse chevron | Collapsed state remembered per project. Done-type sections start collapsed when they hold more than 5 tasks |
 | Rows | 9.2 rows | Drag handle appears in Manual sort only, via long-press-and-drag (same as board) |
 | Section footer | "+ Add task" | → T2 with this status |
 
@@ -853,7 +852,7 @@ Medium detent, expands to large on scroll.
 |---|---|
 | Sort by | Radio list: "Manual" (default; Board order), "Due date", "Priority", "Created", "Last updated" + direction toggle "Ascending / Descending" |
 | Group by (List view only) | "Status" (default), "Priority", "Due date", "Tag", "None" |
-| Status type | Toggle chips: "Not started", "In progress", "Done" (all on by default) |
+| Completion | Toggle chips: "Not done", "Done" (both on by default; D5 replaced "Status type". Not done = statuses that don't count as done; at least one stays on) |
 | Priority | Toggle chips: "Urgent", "High", "Medium", "Low", "No priority" |
 | Due | Single choice: "Any" (default), "Overdue", "Today", "This week", "No due date" |
 | Tags | Multi-select chips of project tags |
@@ -878,15 +877,15 @@ Filters persist per project per device until reset. When any filter is on, the "
 
 ### J6 Statuses
 
-Ordered list in board order. Each row: drag handle · type icon · name · type label (muted, trailing). Tap row → J7. Bottom: "+ Add status". Edit mode via iOS "Edit" / Android drag handles always visible.
+Ordered list in board order. Each row: name · Move up / Move down (D5: no type icon or label). Tap row → J7. Bottom: "+ Add status".
 
-Rules shown as footnote: "Every project needs at least one Not started and one Done status." Delete is unavailable (dimmed with that reason) for the last of its type.
+Rules shown as footnote: "Every project needs a status where tasks start and one that counts as done." Delete is unavailable (dimmed with that reason) for the only start status or the only status that counts as done.
 
-Delete status: "Delete Doing?" / "4 tasks are in Doing. Move them to:" [status picker, defaults to the previous status] / "Delete and move" · "Cancel".
+Delete status: "Delete Review?" / "4 tasks are in Review. Move them to:" [status picker, defaults to the previous status] / "Delete and move" · "Cancel".
 
 ### J7 Edit status (sheet)
 
-Fields: "Name" (max 24), "Type" segmented "Not started · In progress · Done" with one-line explanation under it: "Done statuses count as complete in My Tasks and progress." Buttons "Cancel" / "Save" (or "Add").
+Fields (D5): "Name" (max 24); "Position": chips "First" · "After {status}" for each other status (Add from J6 defaults to after the last status; "Add status after" from a column ⋯ defaults to after that status); one switch "Counts as done" with the line "Tasks here count as complete in My Tasks and progress." Buttons "Cancel" / "Save" (or "Add"). The stored type is derived: on → Done; off → an existing not-done type is kept, else Not started when the status is first, else In progress. When flipping would leave the project without a status that counts as done, or without the status tasks start in, the switch is disabled and the line says why: "This is the only status that counts as done. Every project needs one." / "Tasks start in this status, so it can't count as done. Every project needs one."
 
 ### J8 Tags
 
@@ -935,21 +934,23 @@ Push; tab bar hidden. Scrollable content, nav bar on top.
 | Nav bar trailing | ⋯ menu | "More" | "Pin"/"Unpin", "Copy task ID", (M3) "Move to project…", "Make a copy…", "Show in another project…", "Archive", "Delete" |
 | Breadcrumb | Text buttons | Project icon + "Home setup" · "HOME-12" (or "Pending") | Project → J3. ID long-press → "Copy". If subtask: second line "Subtask of HOME-3 Set up office" → that task |
 | Title row | Completion circle (44 pt target) + title | Title `title2` 22/28 semibold | Title editable in place (tap); multiline; Return ends editing. Empty title on blur restores the previous one with "A task needs a title." |
-| Status row | Status pill (9.3) + Blocked badge (M2) | "Doing ▾" | → T4 |
-| Properties (inset grouped) | "Due date" row | Calendar icon · value or "Add" (muted) | → T5. Overdue value in `--destructive` + "Overdue" text |
+| Properties (inset grouped; order per F-4d iii/xiii) | "Status" row (first) | Status type icon · "Doing" in the type colour + Blocked badge (M2) | → T4 |
+| Properties | "Project" row | Folder icon · project name; the Personal project reads "No project" (D7) | → the existing "Move to project…" flow (T15 move → T19 confirm, online only). Read-only when moving isn't allowed |
+| Properties (M2) | "Assignees" row | Facepile + names ("Amit, Rajesh") or "Add" | → T10. With 2+ assignees: second line "Anyone can complete" / "Everyone completes · 1 of 2 done" |
+| Properties | "Due date" row | Calendar icon · value or "Add" (muted) | → T5. Overdue value in `--destructive` + "Overdue" text |
 | Properties | "Priority" row | Priority icon · "High" or "None" | → T6 menu |
 | Properties | "Tags" row | Chips or "Add" | → T7 |
-| Properties (M2) | "Assignees" row | Facepile + names ("Amit, Rajesh") or "Add" | → T10. With 2+ assignees: second line "Anyone can complete" / "Everyone completes · 1 of 2 done" |
-| Properties (if set) | "Start date" | Value | → T5 |
+| Properties (if set) | Custom fields (M4), "Start date", "Time spent" (M3) | Value | → T5 / field editor / time sheet |
 | Description | Rich text | Placeholder "Add notes" | T9 |
 | Subtasks (if any) | Header "SUBTASKS · 1 of 3" + rows (circle, title, ID) + "Add subtask" row | — | Row → pushes that task. Add → inline field (Return adds next). Hidden at depth 3 with footnote "Subtasks can go 3 levels deep." |
-| Checklist (if any) | Header "CHECKLIST · 2 of 5" + rows (square checkbox, text) + "Add item" | — | Inline edit; drag to reorder; swipe trailing "Delete" |
+| Checklist (if any) | Header "CHECKLIST · 2 of 5" + ⋯ (editors) + rows (square checkbox, text) + "Add item" | — | Inline edit; per-item "Delete". ⋯ → "Delete checklist" → alert "Delete checklist?" / "All {n} items will be removed from this task." / "Delete" · "Cancel" (D15); History gets one removal per item. A new checklist left empty disappears when its field loses focus (tap outside / keyboard closed) |
 | Relations (M2, if any) | Header "RELATIONS" grouped: "Blocked by", "Blocks", "Relates to"; (M3) "Clones", "Cloned by" (12A.8) | Rows with status icon + title + ID | Row → push |
 | Attachments (M2, if any) | Thumbnails grid | — | Tap → viewer |
 | Add details | Row with plus icon | "Add details" | Menu: "Subtask", "Checklist", "Start date"; (M2) "Relation", "Attachment"; (M3) "Time spent", "Repeat". Items already present are omitted |
 | Activity | M1: header "HISTORY". M2: segmented "Comments · History" | Entries | Latest 20, then "Show all history ({n})" → T8 |
-| Footer | Text | "Created by You · 3 Dec 2026" | — |
-| (M2) Composer | Pinned to bottom when Comments selected | "Add a comment" | See F4 |
+| (M2) Composer | Inline at the end of the Comments tab (no pinned panel, F-4d xiv); kept above the keyboard by the scroll view | "Add a comment" | See F4 |
+
+Nothing sits below Comments / History (F-4d viii): no "Created by" footer (History has it) and no "Also shown in {n} other projects" line (History has "added this to another project"; the delete alert keeps its sentence).
 
 History entry format: avatar 24 pt · "**You** changed **Priority** from Low to High" · relative time, absolute on long-press. Consecutive entries by the same person within 2 minutes group under one avatar. Entry types render as plain sentences (table in section 16).
 
@@ -999,7 +1000,7 @@ Push. Same entries as T3, grouped by day headers ("Today", "Yesterday", "3 Dec")
 
 ### T9 Description editor
 
-In place. On focus: keyboard accessory bar with "Bold", "Italic", "Bulleted list", "Numbered list", "Heading", "Done". Light markdown stored; rendered on blur. Links auto-detected and tappable. Max 10,000 characters; counter appears after 9,000.
+In place. On focus the box shows its formatting bar inside, at the top: "Bold", "Italic", "Bulleted list", "Numbered list", "Heading", "Done" (F-4d x). The box shows at most 6 lines, then scrolls inside. A tap anywhere outside the box, or closing the keyboard, ends editing (F-4d ix b). Light markdown stored; rendered on blur. Links auto-detected and tappable. Max 10,000 characters; counter appears after 9,000.
 
 ### X1 Search
 
@@ -1941,7 +1942,7 @@ Screen reader label: "Linked task from Work. Buy router. Review in Work. Doing h
 
 Remove alert: "Remove from {project}?" / "The original stays in {original project}. Comments here are removed too." / "Remove" (red) · "Cancel". It goes to Deleted tasks (J10, restorable by the Owner; a restored Linked task checks access again).
 
-**The original's T3.** When it is shown in other projects, the footer gains a second line for anyone who can see it: "Also shown in {n} other projects" (not tappable). Its delete alert adds: "It's also shown in {n} other projects. It will stop updating there."
+**The original's T3.** (F-4d viii: the "Also shown in {n} other projects" footer line is removed; History shows "added this to another project".) Its delete alert adds: "It's also shown in {n} other projects. It will stop updating there."
 
 testIDs: `task.linked-note`, `task.open-original`, `task.original-status` (the read-only "In Work: Review" line; the placement pill keeps the existing `task.status-pill`), `task.linked-frozen`, `task.linked-refused`, `task.menu-open-original`, `task.menu-remove-linked`, `task.remove-linked-confirm`, `task.mirror-count`, `board.card-linked-{taskId}` (the layers meta item), `board.follows-original-{columnId}`, `task-menu.open-original`, `task-menu.remove-linked`.
 
@@ -2142,9 +2143,7 @@ Container: medium sheet, large when the list is long.
 | Region | Control | Label / content | Behaviour |
 |---|---|---|---|
 | Nav | Title / trailing | "Time spent" · "Done" | — |
-| Log form | Chips | "15m" · "30m" · "1h" · "2h" | Set the fields to that duration (a second chip replaces, never adds). Wrap to a second row when 4 don't fit at 44 pt / 48 dp |
-| | Two number fields side by side | "Hours" · "Minutes" | Number pad. Minutes 0–59 |
-| | Row | "Date" · "Today" | Menu "Today", "Yesterday", "Pick a date…" (T5 calendar, future days disabled) |
+| Log form | Three number fields side by side | "Days" · "Hours" · "Minutes" | Number pad; any may be empty (0). Hours 0–23, minutes 0–59; 1 day = 24 h (D10). No quick-add chips |
 | | Field | "Note (optional)" / placeholder "What did you work on?" | Max 200 characters |
 | | Primary button | "Log time" | Disabled until the duration is above 0 |
 | Total | Header | "TOTAL · 4h 15m" | — |
@@ -2152,10 +2151,10 @@ Container: medium sheet, large when the list is long.
 | Entries | Header | "ENTRIES" | Newest work date first |
 | | Row | Avatar 24 · duration (semibold) · date ("Today", "Wed 3 Dec") · note (2 lines) | Own entries: trailing swipe and long-press "Edit", "Delete" |
 
-- Durations read "45m", "2h", "2h 30m", "26h 15m" (never days).
+- No date field (D10): a new entry's work date is today; an edited entry keeps its date. Durations read "45m", "2h", "2h 30m", "1d 2h 30m" (days from 24 h), the same on the T3 row, the Table column and History.
 - After "Log time": the fields clear, the entry appears at the top with the new-item highlight, the total updates, light haptic, announcement "Logged 1h 30m. Total 5h 45m."
 - Edit loads the entry into the form with the bar "Editing entry" + "×" and the button "Save".
-- Over 24 hours in one entry: "Log up to 24 hours at a time." under the fields.
+- Over 7 days in one entry (D10b, 10,080 min): "Log up to 7 days at a time." under the fields.
 - Delete alert: "Delete this time entry?" / "{duration} on {date} will be removed. History keeps a record." / "Delete" · "Cancel".
 
 | State | Shows |
@@ -2169,9 +2168,9 @@ Container: medium sheet, large when the list is long.
 
 Time is not rolled up from subtasks and has no timer (A62). Logging time sends no notification.
 
-Accessibility: the two fields are labelled "Hours" and "Minutes"; chips are buttons ("Set 15 minutes"); the total row reads "Total time spent, 4 hours 15 minutes". Entries are one element each with "Edit" and "Delete" actions on your own.
+Accessibility: the three fields are labelled "Days", "Hours" and "Minutes"; the total row reads "Total time spent, 4 hours 15 minutes". Entries are one element each with "Edit" and "Delete" actions on your own.
 
-testIDs: `task.time-row`, `time.sheet`, `time.done`, `time.chip-{15m|30m|1h|2h}`, `time.hours-input`, `time.minutes-input`, `time.date`, `time.date-option-{today|yesterday|pick}`, `time.note-input`, `time.log`, `time.limit-error`, `time.total`, `time.person-{personId}`, `time.entry-{logId}`, `time.entry-edit`, `time.entry-delete`, `time.delete-confirm`, `time.editing-bar`, `time.editing-cancel`, `time.error-{logId}`, `time.skeleton`. Add details item: `task.add-details-time`.
+testIDs: `task.time-row`, `time.sheet`, `time.done`, `time.days-input`, `time.hours-input`, `time.minutes-input`, `time.note-input`, `time.log`, `time.limit-error`, `time.total`, `time.person-{personId}`, `time.entry-{logId}`, `time.entry-edit`, `time.entry-delete`, `time.delete-confirm`, `time.editing-bar`, `time.editing-cancel`, `time.error-{logId}`, `time.skeleton`. Add details item: `task.add-details-time`.
 
 ### 12A.14 Recurring tasks: T21 Repeat, T22 Custom repeat
 
@@ -2330,7 +2329,7 @@ testIDs: `people.groups-row`, `groups.screen`, `groups.new`, `groups.row-{groupI
 | J3 Project screen | Segmented "Board · List · More ▾" (12A.9). ⋯ adds "Add a task from another project…" after "Members" (Owner and Members; not on archived projects) |
 | J4 Filter and sort | "Lanes" section in Swimlanes; Group by hidden in Table and Calendar; Sort by hidden in Calendar |
 | J9 / J10 | Linked tasks listed with the layers tile; restoring a Linked task checks access again |
-| T3 Task detail | ⋯ order: "Pin", "Copy task ID", "Move to project…", "Make a copy…", "Show in another project…", "Unassign me" (when assigned), "Archive", "Delete". The three M3 items form their own menu section (iOS inline UIMenu section; Android divider) so the menu stays scannable. "Add details" adds "Time spent" and "Repeat". Properties: "Time spent" row after Start date; repeat line under Due date. Relations: "Clones", "Cloned by" groups. Footer: "Also shown in {n} other projects". Presence pill in the nav bar |
+| T3 Task detail | ⋯ order: "Pin", "Copy task ID", "Move to project…", "Make a copy…", "Show in another project…", "Unassign me" (when assigned), "Archive", "Delete". The three M3 items form their own menu section (iOS inline UIMenu section; Android divider) so the menu stays scannable. "Add details" adds "Time spent" and "Repeat". Properties: "Time spent" row after Start date; repeat line under Due date. Relations: "Clones", "Cloned by" groups. (Footer removed in F-4d viii.) Presence pill in the nav bar |
 | T5 Date picker | "Repeat" row in the Due date sheet only (12A.14) |
 | T8 Full history | New events (16.3) appear under "All"; time entries and repeat changes also under "Field changes"; Linked-task, move and copy events under "All" only |
 | T10 People picker | "Groups" section and Group mode (12A.17) |
@@ -2892,7 +2891,7 @@ Purpose: start a project already shaped for its job, or reuse the shape of one y
 
 | Template | Subtitle | Statuses (type) | Tags | Fields | Starter tasks |
 |---|---|---|---|---|---|
-| "Home" | "Errands, repairs and bills" | To do (Not started) · Doing (In progress) · Done (Done) | Groceries, Repairs, Bills, Cleaning | — | — |
+| "Home" | "Errands, repairs and bills" | To do (Not started) · In progress (In progress) · Done (Done) | Groceries, Repairs, Bills, Cleaning | — | — |
 | "Trip" | "Travel, stays and bookings" | Ideas (Not started) · Planning (In progress) · Booked (Done) | Travel, Stay, Food, Documents | Cost (Number), Booking reference (Text) | "Book travel" · "Book a place to stay" · "Check passports and visas" · "Make a packing list" (checklist: Chargers, Medicines, Documents) · "Plan the first day" |
 | "Event" | "Weddings, parties and get-togethers" | To do · In progress · Waiting on others (In progress) · Done | Venue, Food, Guests, Decor | Budget (Number), Vendor (Text), Paid (Yes or no) | "Fix the date" · "Book the venue" · "Make the guest list" · "Send invitations" · "Order food" |
 | "Software project" | "Build and ship an app or website" | To do · In progress · Review (In progress) · Done | Bug, Feature, Chore | Platform (Select: Android, iOS, Web) | — |
@@ -2917,7 +2916,7 @@ Entry: J2 row "Start from a template" (under Description, above the footnote) �
 | Region | Control | Label / content | Behaviour |
 |---|---|---|---|
 | Nav | Back, title | "New Project" · "Templates" | — |
-| Row | "Blank project" / "To do, Doing and Done." | Check when chosen (default) | Tap: selects and pops |
+| Row | "Blank project" / "To do, In progress and Done." | Check when chosen (default) | Tap: selects and pops |
 | Section "STARTERS" | Rows: 40 pt icon (template colour) · name · subtitle · chevron | Built-ins | Tap → J23 |
 | Section "YOUR TEMPLATES" (when any) | Same rows; subtitle "{n} statuses · {n} tasks" | Newest first | Tap → J23. Trailing swipe "Delete"; long-press "Rename", "Delete" |
 
@@ -2958,7 +2957,7 @@ Entry: J5 → "Data" → "Save as template…" (Owner). Container: medium sheet.
 |---|---|---|---|
 | Nav | Leading / title / trailing | "Cancel" · "Save as Template" · "Save" | Disabled while the name is empty |
 | Field | Text | "Name", prefilled with the project name | Max 40 |
-| Section "INCLUDES" | Read-only lines | "Statuses: To do, Doing, Done" · "{n} tags" · "{n} fields" · "{n} rules" (lines at zero left out) | — |
+| Section "INCLUDES" | Read-only lines | "Statuses: To do, In progress, Done" · "{n} tags" · "{n} fields" · "{n} rules" (lines at zero left out) | — |
 | Switch | "Open tasks as starter tasks ({n})" / "Titles, notes, subtasks, checklists, priority, tags and fields. No people or dates." | Off | Over 50 open top-level tasks: subtitle adds "Only the first 50 are saved." |
 | Footnote | Text | "Only you see your templates. People, dates, comments and History are never included." | — |
 
@@ -3215,7 +3214,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | J1 | Archived row | Archived projects |
 | J2 | Title / buttons | New Project / Cancel · Create |
 | J2 | Fields | Name · Key · Used in task IDs, like HOME-12. · Description (optional) · Icon and colour |
-| J2 | Footnote | Starts with To do, Doing and Done. You can change these later. |
+| J2 | Footnote | Starts with To do, In progress and Done. You can change these later. |
 | J2 | Errors | You already use {KEY}. Try another key. · Use 2 to 5 letters. · Start with a letter. |
 | J2 | Discard | Discard this project? · Discard · Keep editing |
 | J3 | Segments / chips | Board · List / Filter · Due soon · Overdue · High priority |
@@ -3233,9 +3232,9 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | J4 | Footer | Reset · Show {n} tasks · Show 1 task · No tasks match |
 | J5 | Key change | Change key to {KEY}? / Task IDs will show as {KEY}-12. Old IDs won't work in search. / Change key · Cancel |
 | J5 | Archive project | Archive {project}? / It moves to Archived projects. You can unarchive it anytime. / Archive · Cancel |
-| J6 | Rule | Every project needs at least one Not started and one Done status. |
+| J6 | Rule | Every project needs a status where tasks start and one that counts as done. |
 | J6 | Delete status | Delete {status}? / {n} tasks are in {status}. Move them to: / Delete and move · Cancel |
-| J7 | Type help | Done statuses count as complete in My Tasks and progress. |
+| J7 | Counts as done | Counts as done · Tasks here count as complete in My Tasks and progress. · Position · First · After {status} |
 | J8 | Delete tag | Delete tag "{tag}"? / It will be removed from {n} tasks. / Delete · Cancel |
 | J9 | Empty | No archived tasks / Archive done tasks to keep your project tidy. They wait here. |
 | J10 | Empty / non-owner | No deleted tasks / Deleted tasks can be restored from here. · Only the project owner can restore tasks. |
@@ -3369,7 +3368,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | P13 (M4) | Problems | Row {n} has no title and is skipped. · Row {n} couldn't be read and is skipped. Check its quotes. · Row {n}: "{value}" isn't a date. {target} is left empty. · Row {n}: "{value}" isn't a number. {field} is left empty. · Row {n}: the title was shortened to 200 characters. · Row {n}: notes were shortened to 10,000 characters. · Row {n}: parent {ID} isn't in the file, so it's a top-level task. · Row {n} is more than 3 levels deep, so it's a subtask of {ID}. · Row {n}: {n} assignees. Only the first 10 are kept. · Row {n}: relation to {ID} skipped. That task isn't in the file. |
 | P13 (M4) | Progress | Importing… {n} of {m} · You can close this. Your Inbox will say when it's done. · Close · Imported {n} tasks / Into {project}. · {n} rows were skipped. · Open project · Done · Couldn't finish the import. / {n} of {m} tasks were added. · Try again |
 | X1 (M4) | Imported IDs | Go to {ID} · Imported from {ID} |
-| J2 / J22 / J23 (M4) | Templates | Start from a template · Template · Use a blank project · Templates · Blank project / To do, Doing and Done. · Starters · Your templates · {n} statuses · {n} tasks · Statuses · Tags · Fields · Rules · Rules that name a person start paused until you choose one. · Starter tasks · {n} · Add starter tasks · Use template · Starts with {statuses}, {n} tags, {n} fields and {n} starter tasks. · Rename template · You already have a template called "{name}". · Delete "{template}"? / Projects made from it don't change. / Delete · Cancel |
+| J2 / J22 / J23 (M4) | Templates | Start from a template · Template · Use a blank project · Templates · Blank project / To do, In progress and Done. · Starters · Your templates · {n} statuses · {n} tasks · Statuses · Tags · Fields · Rules · Rules that name a person start paused until you choose one. · Starter tasks · {n} · Add starter tasks · Use template · Starts with {statuses}, {n} tags, {n} fields and {n} starter tasks. · Rename template · You already have a template called "{name}". · Delete "{template}"? / Projects made from it don't change. / Delete · Cancel |
 | Built-in templates (M4) | Names and content | Home / Errands, repairs and bills · Trip / Travel, stays and bookings · Event / Weddings, parties and get-togethers · Software project / Build and ship an app or website · To do · Doing · Done · Ideas · Planning · Booked · In progress · Waiting on others · Review · Groceries · Repairs · Bills · Cleaning · Travel · Stay · Food · Documents · Venue · Guests · Decor · Bug · Feature · Chore · Cost · Booking reference · Budget · Vendor · Paid · Platform · Android · iOS · Web · Book travel · Book a place to stay · Check passports and visas · Make a packing list · Chargers · Medicines · Plan the first day · Fix the date · Book the venue · Make the guest list · Send invitations · Order food |
 | J24 (M4) | Save as template | Save as Template · Cancel · Save · Name · Includes · Statuses: {list} · {n} tags · {n} fields · {n} rules · Open tasks as starter tasks ({n}) / Titles, notes, subtasks, checklists, priority, tags and fields. No people or dates. · Only the first 50 are saved. · Only you see your templates. People, dates, comments and History are never included. · Replace "{name}"? / Your old template with this name will be replaced. / Replace · Cancel · You have 20 templates. Delete one in New Project → Templates first. · Saved as a template |
 | J6 / J8 / J12 / T16 / T19 (M4) | Added lines | {n} rules use {status}. They'll be paused. · {n} rules use this tag. They'll be paused. · {n} rules assign {name}. They'll be paused. · Fields {project} doesn't have are left out: {fields}. · Fields {project} doesn't have are removed: {fields}. |
@@ -3700,7 +3699,7 @@ Things this spec needs that are not yet explicit in `architecture/data-model.md`
 | E49 | Original archived (A50) | `snapshot.archived = task.archived || project.archived`. Project archive/unarchive needs `onProjectWrite` to fan out to mirrors of all that project's tasks (or the client derives it from `projectCards`, which holder members can't read, so fan-out is preferred) |
 | E50 | Move to project (12A.7, A54, A55) | Callable `moveTask({projectId, taskId, toProjectId})`, online, transactional per task: create the task under the target (same `taskId` keeps client references simple), copy subcollections (`comments`, `attachments`, `timeLogs`, `links`, `audit`), map `columnId` by category and `tagIds` by tag name (case-insensitive; drop the rest), assign a new `number`, keep `previousShortIds[]` for Search "Go to {old ID}", subtree moves with it (a moved subtask alone gets `parentId: null`). Leave a tombstone on the old path `{movedTo {projectId, taskId}, deletedAt}` so old Inbox rows, relation rows and links resolve. Update inverse relation docs' `otherProjectId`, re-point mirrors' `source`, recompute task-only access for assignees not in the target. Storage objects live under `attachments/{p}/{t}/…`: copy them (or let Storage rules resolve through the tombstone). Audit `moved_project` meta `{fromProjectId, toProjectId, fromShortId, toShortId, droppedTagNames}`. Inbox type `moved_project` (Inbox only) to assignees + creator. Queued offline writes that land on the tombstone path after the move are refused by rules; the client re-targets them through `movedTo` when the person can read the new task, else marks them "Not saved" (12A.7). Open T3 screens follow `movedTo` via their listener |
 | E51 | Make a copy (12A.8, A56, A57) | New task carries `copyOf {projectId, taskId}`; `onTaskWrite` on create writes the `clones` (copy) / `cloned_by` (original) relation pair server-side (client relation rules keep refusing those types) and History `copied_from` / `copy_made` instead of two `link_added` entries. Subtasks are created by the client in the same batch without `copyOf`. Tag mapping by name happens on the client. Works offline |
-| E52 | Time spent (12A.13, A62) | `timeLogs/{id}`: `{personId, minutes (1–1440), note (≤ 200), workDate 'YYYY-MM-DD' (local), createdAt, updatedAt, deletedAt, lastModifiedBy}` replacing `loggedAt`. Create: Owner/Member or `pid in assigneeIds`, `personId == pid`, task live and unarchived. Edit/soft-delete: own entries. Function maintains `timeLoggedMinutes` and, for the per-person lines without reading every log, `timeByPerson {pid: minutes}`. Audit `time_logged`, `time_edited`, `time_deleted`. Never notified |
+| E52 | Time spent (12A.13, A62) | `timeLogs/{id}`: `{personId, minutes (1–10080), note (≤ 200), workDate 'YYYY-MM-DD' (local), createdAt, updatedAt, deletedAt, lastModifiedBy}` replacing `loggedAt`. Create: Owner/Member or `pid in assigneeIds`, `personId == pid`, task live and unarchived. Edit/soft-delete: own entries. Function maintains `timeLoggedMinutes` and, for the per-person lines without reading every log, `timeByPerson {pid: minutes}`. Audit `time_logged`, `time_edited`, `time_deleted`. Never notified |
 | E53 | Recurrence (12A.14, A63) | Replace `recurrence {rule, nextAt}` with `{freq: daily|weekly|monthly|yearly, interval, byWeekday[], monthMode: day|weekday, ends {type: never|on|after, on?, count?}, basis: due|completion, tz, seriesId, index, nextTaskId?}` ("Every weekday" = weekly, interval 1, Mon–Fri). The next task is created in `onTaskWrite` when the task enters the done category and `nextTaskId` is null; deterministic id (e.g. `{taskId}_r{index+1}`) makes retries and re-completion idempotent. The scheduled "recurrence" job in the Functions table is not needed. The next task copies title, description, priority, tags, assignees, completion mode, checklist (unchecked), recurrence; fresh `remindedFor`; live mirrors re-point to it. Audit `recurrence_set/changed/stopped`, `recurrence_spawned` (meta `nextTaskId`, `last: true` at the end), `created_from_recurrence`. The assignment notifier must skip tasks created from a recurrence (no "assigned you"). Date math in `tz`: month-end clamps to the last day and returns to the rule's day next time; timed tasks keep wall-clock time across DST; `ends.count` includes the first task (`index` 0). Clearing `dueAt` on a repeating task clears `recurrence` (`recurrence_stopped`) |
 | E54 | Daily summary (12A.15, A64) | `prefs/main.digest {enabled (default false), time 'HH:mm' (default '08:00')}`; `people/{pid}.digestNextAt` (UTC) recomputed by a Function when prefs or `timeZone` change and after each run. `sendDigest` every 15 min: people with `digestNextAt <= now` (index), counts from collection-group `tasks` on `responsibleIds CONTAINS pid, archived == false, deletedAt == null, statusCategory in [open, in_progress], dueAt <= end of local today` (new composite index) and yesterday's Inbox rows with `readAt == null`. Skip empty days. Inbox type `daily_summary` (not mergeable, `groupKey digest_{date}`, meta `{dueToday, overdue, updates, titles[]}`), push category `digest` (new Android channel, iOS passive). The switch gates generation, unlike the other push switches. Uses the second of the 3 free Scheduler jobs |
 | E55 | Presence (12A.16, A65) | RTDB `/presence/{taskId}/{personId}/{connectionId}: {at: serverTimestamp}` with `onDisconnect().remove()`; the client removes it on leaving T3 or backgrounding and calls `goOffline()` when no shared T3 is open. **RTDB rules cannot read Firestore membership**, so, as DECIDED 2026-12-05 (decisions-log E55), a Function mirrors each task's access list into RTDB `taskAccess/{taskId}/{pid}: true`, and presence rules require the reader and the writer to be on it (write only under your own `auth.token.pid`; never read the root). The list = project members (Owner, Member, Viewer) + current `assigneeIds` (task-only access); for a mirror it is the holder project's members only, never the source's people. The Function must update it on member add/remove/role writes (fan-out to every task of the project), assignee changes, moves (old list removed, new written), deletes (removed) and restores. The client hides the pill when its own entry is missing. Cost is not in `architecture/costs.md` yet: RTDB bills about $5 per GB stored and $1 per GB downloaded; presence payloads are ~100 B per change, so it stays near $0, with a 200k simultaneous-connection limit per database on Blaze |
@@ -3763,7 +3762,7 @@ Calls I made without asking, per the brief. Each is easy to reverse.
 | A12 | Superseded by A24 (written before task-only access was accepted). |
 | A13 | Deleted tasks have no permanent-delete action in the UI (retention is forever by decision). |
 | A14 | Country default comes from device region, India as fallback. |
-| A15 | Board columns default to To do / Doing / Done for new projects (data model). |
+| A15 | Board columns default to To do / In progress / Done for new projects (data model; column id `doing` kept, D17). |
 | A16 | Content icons use Lucide; tab bar icons use SF Symbols on iOS and Material Symbols on Android. |
 | A17 | Statuses: minimum one Not started and one Done per project. |
 | A18 | Project keys are unique among the projects you own, 2–5 characters, A–Z and 0–9, starting with a letter. |

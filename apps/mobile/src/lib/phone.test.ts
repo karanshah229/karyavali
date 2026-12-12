@@ -12,6 +12,7 @@ import {
   nationalOf,
   normalizePhone,
   searchCountries,
+  suggestedCountries,
 } from './phone';
 
 jest.mock('expo-localization', () => ({
@@ -30,6 +31,21 @@ describe('phone (via @karyavali/shared)', () => {
     expect(deviceCountry().callingCode).toBe('44');
     expect(countryFor('ZZ')).toBe(INDIA);
     expect(countryFor(null)).toBe(INDIA);
+  });
+});
+
+describe('suggestedCountries (D1)', () => {
+  const regions = (sim: string | null) => suggestedCountries(sim).map((c) => c.region);
+
+  it('puts the SIM country first when it is not India, then the device country', () => {
+    expect(regions('us')).toEqual(['US', 'GB']);
+  });
+
+  it('skips India, unknown and duplicate SIM countries', () => {
+    expect(regions('IN')).toEqual(['GB']);
+    expect(regions('ZZ')).toEqual(['GB']);
+    expect(regions('GB')).toEqual(['GB']);
+    expect(regions(null)).toEqual(['GB']);
   });
 });
 
