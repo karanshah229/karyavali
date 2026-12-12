@@ -461,9 +461,19 @@ describe('time spent', () => {
         log('carol', { lastModifiedBy: 'bob' }),
       ),
     );
+    // One entry may be up to 7 days (D10b): 1 day = 24 h.
+    await assertSucceeds(
+      setDoc(doc(as('bob'), 'projects/P/tasks/T1/timeLogs/b4'), log('bob', { minutes: 1441 })),
+    );
+    await assertSucceeds(
+      setDoc(doc(as('bob'), 'projects/P/tasks/T1/timeLogs/b5'), log('bob', { minutes: 10080 })),
+    );
+    const noDate: Record<string, unknown> = log('bob');
+    delete noDate.workDate;
+    await assertFails(setDoc(doc(as('bob'), 'projects/P/tasks/T1/timeLogs/b6'), noDate));
     for (const bad of [
       { minutes: 0 },
-      { minutes: 1441 },
+      { minutes: 10081 },
       { minutes: 1.5 },
       { workDate: '5 Dec' },
       { note: 'x'.repeat(201) },

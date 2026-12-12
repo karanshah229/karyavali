@@ -34,7 +34,6 @@ import {
 } from './m3-flows';
 import { buildSwimlanes, defaultLanesBy, laneKeysOf } from './swimlanes';
 import {
-  formatMinutes,
   headerLabel,
   nextHeaderSort,
   tableCell,
@@ -317,8 +316,8 @@ describe('J14 Table (12A.10)', () => {
     expect(tableRowLabel(task, ['status', 'due', 'priority', 'assignees'], ctx)).toBe(
       'Buy router. Status Doing. Due Yesterday, overdue. Priority High. Assigned to Amit, Priya, Ravi.',
     );
-    expect(formatMinutes(45)).toBe('45m');
-    expect(formatMinutes(180)).toBe('3h');
+    expect(tableCell(makeTask({ timeLoggedMinutes: 45 }), 'time', ctx).text).toBe('45m');
+    expect(tableCell(makeTask({ timeLoggedMinutes: 1620 }), 'time', ctx).text).toBe('1d 3h');
   });
 
   it('Linked tasks: only status editable, unshared cells empty', () => {

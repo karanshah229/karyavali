@@ -4,6 +4,7 @@
  * screen-reader label. Pure, unit-tested (table.test.ts).
  */
 import {
+  formatDuration,
   liveFieldDef,
   liveFieldDefs,
   shortTaskId,
@@ -198,14 +199,6 @@ function dayMonth(ms: number): string {
   return shortDate.format(ms);
 }
 
-/** "2h 30m", "45m", "3h". */
-export function formatMinutes(minutes: number): string {
-  const h = Math.floor(minutes / 60);
-  const m = Math.round(minutes % 60);
-  if (h === 0) return `${m}m`;
-  return m === 0 ? `${h}h` : `${h}h ${m}m`;
-}
-
 const linked = (t: Pick<TaskDoc, 'kind'>) => t.kind === 'mirror';
 
 /** Text of one cell. Linked tasks show only status and the shared due date (12A.10). */
@@ -270,7 +263,7 @@ export function tableCell(task: TaskDoc, column: TableColumn, ctx: CellContext):
     case 'time': {
       const m = linked(task) ? 0 : (task.timeLoggedMinutes ?? 0);
       if (m <= 0) return EMPTY;
-      return { text: formatMinutes(m), spoken: formatMinutes(m) };
+      return { text: formatDuration(m), spoken: formatDuration(m) };
     }
     case 'subtasks': {
       const total = linked(task) ? 0 : (task.subtaskCount ?? 0);

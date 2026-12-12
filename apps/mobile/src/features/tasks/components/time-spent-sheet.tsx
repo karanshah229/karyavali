@@ -1,19 +1,10 @@
-import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import * as Haptics from 'expo-haptics';
 import { Clock, X } from 'lucide-react-native';
 import * as React from 'react';
-import {
-  AccessibilityInfo,
-  Alert,
-  Platform,
-  Pressable,
-  ScrollView,
-  TextInput,
-  View,
-} from 'react-native';
+import { AccessibilityInfo, Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { TIME_CHIPS, TIME_LOG_LIMITS } from '@karyavali/shared';
+import { TIME_LOG_LIMITS } from '@karyavali/shared';
 
 import { PersonAvatar } from '@/components/person-avatar';
 import { Button } from '@/components/ui/button';
@@ -22,7 +13,6 @@ import { Sheet, type SheetRef } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
-import { localDayKey } from '@/data/dates';
 import type { TimeLogDoc } from '@/data/time-logs';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
@@ -38,17 +28,12 @@ import {
   spokenDuration,
   timeSummary,
   workDateLabel,
-  workDateMs,
   workDayKeys,
+  type DurationFields,
 } from '../domain/time-spent';
 import { m3Strings as M } from '../m3-strings';
 
-const CHIP_KEY: Record<number, '15m' | '30m' | '1h' | '2h'> = {
-  15: '15m',
-  30: '30m',
-  60: '1h',
-  120: '2h',
-};
+const EMPTY_FIELDS: DurationFields = { days: '', hours: '', minutes: '' };
 
 export type TimeSpentPerson = { name: string; avatarUrl: string | null; dormant?: boolean };
 
@@ -72,8 +57,9 @@ export type TimeSpentBodyProps = {
 };
 
 /**
- * T20 body (ux-spec 12A.13): log form (chips set the fields, never add), total and per-person
- * lines (2+ people), and the entries list, newest work date first. Own entries: long-press (or the
+ * T20 body (ux-spec 12A.13): log form (days, hours, minutes; up to 7 days; no date field: a new
+ * entry is for today, an edited one keeps its date), total and per-person lines (2+ people), and
+ * the entries list, newest work date first. Own entries: long-press (or the
  * screen-reader actions) shows "Edit" and "Delete". Pure: data comes in through props.
  */
 export function TimeSpentBody({
@@ -90,15 +76,13 @@ export function TimeSpentBody({
   onDone,
   now = Date.now,
 }: TimeSpentBodyProps) {
-  const { colors, colorScheme } = useColorScheme();
+  const { colors } = useColorScheme();
   const nowMs = now();
-  const days = workDayKeys(nowMs);
-  const [hours, setHours] = React.useState('');
-  const [minutes, setMinutes] = React.useState('');
-  const [workDate, setWorkDate] = React.useState(days.today);
+  const today = workDayKeys(nowMs).today;
+  const [fields, setFields] = React.useState<DurationFields>(EMPTY_FIELDS);
+  /** Set only while editing: the entry keeps its own work date. */
+  const [editDate, setEditDate] = React.useState<string | null>(null);
   const [note, setNote] = React.useState('');
-  const [dateOpen, setDateOpen] = React.useState(false);
-  const [iosPicker, setIosPicker] = React.useState(false);
   const [editing, setEditing] = React.useState<string | null>(null);
   const [actionsFor, setActionsFor] = React.useState<string | null>(null);
   const [fresh, setFresh] = React.useState<string | null>(null);
@@ -109,25 +93,30 @@ export function TimeSpentBody({
     return () => clearTimeout(t);
   }, [fresh]);
 
-  const total = fieldsMinutes(hours, minutes);
+  const total = fieldsMinutes(fields);
+  const setField = (key: keyof DurationFields, max: number, digits: number) => (t: string) => {
+    const d = digitsOnly(t, digits);
+    setFields((f) => ({ ...f, [key]: d && Number(d) > max ? String(max) : d }));
+  };
   const check = checkDuration(total);
   const sorted = entries ? sortEntries(entries) : [];
   const summary = timeSummary({ entries, task });
   const nameOf = (id: string) => (id === viewerId ? M.time.you : person(id).name || M.time.someone);
 
   const clear = () => {
-    setHours('');
-    setMinutes('');
+    setFields(EMPTY_FIELDS);
     setNote('');
-    setWorkDate(days.today);
+    setEditDate(null);
     setEditing(null);
-    setDateOpen(false);
-    setIosPicker(false);
   };
 
   const submit = () => {
     if (check !== 'ok') return;
-    const input = { minutes: total, workDate, note: note.trim() ? note.trim() : null };
+    const input = {
+      minutes: total,
+      workDate: (editing && editDate) || today,
+      note: note.trim() ? note.trim() : null,
+    };
     if (editing) {
       onEdit(editing, input);
       clear();
@@ -146,10 +135,8 @@ export function TimeSpentBody({
   };
 
   const startEdit = (entry: TimeLogDoc) => {
-    const f = fieldsFor(entry.minutes);
-    setHours(f.hours);
-    setMinutes(f.minutes);
-    setWorkDate(entry.workDate);
+    setFields(fieldsFor(entry.minutes));
+    setEditDate(entry.workDate);
     setNote(entry.note ?? '');
     setEditing(entry.id);
     setActionsFor(null);
@@ -176,22 +163,6 @@ export function TimeSpentBody({
         },
       ],
     );
-  };
-
-  const pickDate = () => {
-    const maximumDate = new Date(nowMs);
-    const value = new Date(workDateMs(workDate) ?? nowMs);
-    if (Platform.OS === 'android') {
-      DateTimePickerAndroid.open({
-        mode: 'date',
-        value,
-        maximumDate,
-        onValueChange: (_e, picked) => {
-          setWorkDate(localDayKey(picked.getTime()));
-          setDateOpen(false);
-        },
-      });
-    } else setIosPicker(true);
   };
 
   const showTotal = summary.total > 0 || sorted.length > 0;
@@ -226,41 +197,24 @@ export function TimeSpentBody({
                 </Pressable>
               </View>
             ) : null}
-            <View className="flex-row flex-wrap gap-2">
-              {TIME_CHIPS.map((value) => (
-                <Button
-                  key={value}
-                  variant="secondary"
-                  testID={TestIds.timeSpent.chip(CHIP_KEY[value] ?? '15m')}
-                  className="min-h-12 rounded-full"
-                  accessibilityLabel={fmt(M.time.chipLabel, {
-                    value: M.time.chipSpoken[value] ?? formatDuration(value),
-                  })}
-                  onPress={() => {
-                    const f = fieldsFor(value);
-                    setHours(f.hours);
-                    setMinutes(f.minutes);
-                  }}
-                >
-                  <Text>{formatDuration(value)}</Text>
-                </Button>
-              ))}
-            </View>
             <View className="flex-row gap-3">
+              <NumberField
+                testID={TestIds.timeSpent.daysInput}
+                label={M.time.days}
+                value={fields.days}
+                onChange={setField('days', 99, 2)}
+              />
               <NumberField
                 testID={TestIds.timeSpent.hoursInput}
                 label={M.time.hours}
-                value={hours}
-                onChange={(t) => setHours(digitsOnly(t, 2))}
+                value={fields.hours}
+                onChange={setField('hours', 23, 2)}
               />
               <NumberField
                 testID={TestIds.timeSpent.minutesInput}
                 label={M.time.minutes}
-                value={minutes}
-                onChange={(t) => {
-                  const d = digitsOnly(t, 2);
-                  setMinutes(d && Number(d) > 59 ? '59' : d);
-                }}
+                value={fields.minutes}
+                onChange={setField('minutes', 59, 2)}
               />
             </View>
             {check === 'too_long' ? (
@@ -272,56 +226,6 @@ export function TimeSpentBody({
               >
                 {M.time.limit}
               </Text>
-            ) : null}
-            <Pressable
-              testID={TestIds.timeSpent.date}
-              onPress={() => setDateOpen((o) => !o)}
-              className="min-h-12 flex-row items-center justify-between rounded-lg bg-secondary px-3 active:bg-accent"
-              role="button"
-              accessibilityLabel={`${M.time.date}, ${workDateLabel(workDate, nowMs)}`}
-              accessibilityState={{ expanded: dateOpen }}
-            >
-              <Text>{M.time.date}</Text>
-              <Text className="text-muted-foreground">{workDateLabel(workDate, nowMs)}</Text>
-            </Pressable>
-            {dateOpen ? (
-              <View className="flex-row flex-wrap gap-2">
-                <DateOption
-                  testID={TestIds.timeSpent.dateOption('today')}
-                  label={M.time.today}
-                  selected={workDate === days.today}
-                  onPress={() => {
-                    setWorkDate(days.today);
-                    setDateOpen(false);
-                  }}
-                />
-                <DateOption
-                  testID={TestIds.timeSpent.dateOption('yesterday')}
-                  label={M.time.yesterday}
-                  selected={workDate === days.yesterday}
-                  onPress={() => {
-                    setWorkDate(days.yesterday);
-                    setDateOpen(false);
-                  }}
-                />
-                <DateOption
-                  testID={TestIds.timeSpent.dateOption('pick')}
-                  label={M.time.pickDate}
-                  selected={workDate !== days.today && workDate !== days.yesterday}
-                  onPress={pickDate}
-                />
-              </View>
-            ) : null}
-            {iosPicker && Platform.OS === 'ios' ? (
-              <DateTimePicker
-                value={new Date(workDateMs(workDate) ?? nowMs)}
-                mode="date"
-                display="inline"
-                maximumDate={new Date(nowMs)}
-                accentColor={colors.primary}
-                themeVariant={colorScheme}
-                onValueChange={(_e, picked) => setWorkDate(localDayKey(picked.getTime()))}
-              />
             ) : null}
             <TextInput
               testID={TestIds.timeSpent.noteInput}
@@ -528,30 +432,6 @@ function NumberField({
         style={{ fontVariant: ['tabular-nums'] }}
       />
     </View>
-  );
-}
-
-function DateOption({
-  testID,
-  label,
-  selected,
-  onPress,
-}: {
-  testID: string;
-  label: string;
-  selected: boolean;
-  onPress(): void;
-}) {
-  return (
-    <Button
-      variant={selected ? 'default' : 'secondary'}
-      testID={testID}
-      onPress={onPress}
-      className="min-h-12 rounded-full"
-      accessibilityState={{ selected }}
-    >
-      <Text>{label}</Text>
-    </Button>
   );
 }
 

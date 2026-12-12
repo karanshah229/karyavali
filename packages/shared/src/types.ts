@@ -750,7 +750,7 @@ export interface Presence {
  */
 export interface TimeLog<TS = TimestampLike> {
   personId: PersonId;
-  /** 1–1440 (at most 24 hours per entry, A62). */
+  /** 1–10080 (at most 7 days per entry, D10b; 1 day = 24 h). */
   minutes: number;
   note: string | null;
   /** The day the work was done, `YYYY-MM-DD` on the author's phone (today or earlier). */

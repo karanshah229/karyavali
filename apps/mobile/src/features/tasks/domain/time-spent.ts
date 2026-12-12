@@ -1,11 +1,12 @@
 /**
- * T20 Time spent (ux-spec 12A.13): form parsing, chip values, entry order, totals and spoken
- * durations. Pure; unit-tested. Writes and the shared rules live in `@karyavali/shared` timeLogs.
+ * T20 Time spent (ux-spec 12A.13): form parsing (days, hours, minutes; 1 day = 24 h), entry
+ * order, totals and spoken durations. Pure; unit-tested. Writes and the shared rules live in `@karyavali/shared` timeLogs.
  */
 import {
   durationMinutes,
   formatDuration,
   parseYmd,
+  splitDuration,
   TIME_LOG_LIMITS,
   timeTotals,
 } from '@karyavali/shared';
@@ -20,21 +21,23 @@ export function digitsOnly(text: string, max = 2): string {
   return text.replace(/\D/g, '').slice(0, max);
 }
 
-/** The minutes the two fields add up to (minutes field capped at 59). */
-export function fieldsMinutes(hours: string, minutes: string): number {
-  return durationMinutes(Number(hours || 0), Number(minutes || 0));
+export type DurationFields = { days: string; hours: string; minutes: string };
+
+/** The minutes the three fields add up to (hours capped at 23, minutes at 59; empty = 0). */
+export function fieldsMinutes(f: DurationFields): number {
+  return durationMinutes(Number(f.days || 0), Number(f.hours || 0), Number(f.minutes || 0));
 }
 
-/** Field texts for a duration (a chip, or an entry loaded for editing). */
-export function fieldsFor(totalMinutes: number): { hours: string; minutes: string } {
-  const h = Math.floor(totalMinutes / 60);
-  const m = totalMinutes % 60;
-  return { hours: h ? String(h) : '', minutes: m ? String(m) : '' };
+/** Field texts for an entry loaded for editing (zero parts stay empty). */
+export function fieldsFor(totalMinutes: number): DurationFields {
+  const { days, hours, minutes } = splitDuration(totalMinutes);
+  const text = (n: number) => (n ? String(n) : '');
+  return { days: text(days), hours: text(hours), minutes: text(minutes) };
 }
 
 export type DurationCheck = 'empty' | 'too_long' | 'ok';
 
-/** "Log time" is disabled until the duration is above 0; over 24 hours shows the limit line. */
+/** "Log time" is disabled until the duration is above 0; over 7 days shows the limit line. */
 export function checkDuration(totalMinutes: number): DurationCheck {
   if (totalMinutes < TIME_LOG_LIMITS.minMinutes) return 'empty';
   if (totalMinutes > TIME_LOG_LIMITS.maxMinutes) return 'too_long';
@@ -48,7 +51,7 @@ export function workDayKeys(nowMs: number): { today: string; yesterday: string }
   return { today: localDayKey(nowMs), yesterday: localDayKey(y.getTime()) };
 }
 
-/** Local noon of a work date key (for formatting and the date picker). */
+/** Local noon of a work date key (for formatting). */
 export function workDateMs(key: string): number | null {
   const d = parseYmd(key);
   return d ? new Date(d.year, d.month - 1, d.day, 12).getTime() : null;
@@ -95,15 +98,15 @@ export function timeSummary(input: {
   return { total: input.task.timeLoggedMinutes ?? 0, people };
 }
 
-/** "4 hours 15 minutes", "1 hour", "45 minutes" (screen readers). */
+/** "1 day 4 hours 15 minutes", "1 hour", "45 minutes" (screen readers; matches formatDuration). */
 export function spokenDuration(totalMinutes: number): string {
-  const total = Math.max(0, Math.round(totalMinutes));
-  const h = Math.floor(total / 60);
-  const m = total % 60;
-  const hours = h === 1 ? M.time.hourOne : `${h} ${M.time.hoursWord}`;
-  const minutes = m === 1 ? M.time.minuteOne : `${m} ${M.time.minutesWord}`;
-  if (h === 0) return minutes;
-  return m === 0 ? hours : `${hours} ${minutes}`;
+  const { days: d, hours: h, minutes: m } = splitDuration(totalMinutes);
+  const parts: string[] = [];
+  if (d) parts.push(d === 1 ? M.time.dayOne : `${d} ${M.time.daysWord}`);
+  if (h) parts.push(h === 1 ? M.time.hourOne : `${h} ${M.time.hoursWord}`);
+  if (m || parts.length === 0)
+    parts.push(m === 1 ? M.time.minuteOne : `${m} ${M.time.minutesWord}`);
+  return parts.join(' ');
 }
 
 export { formatDuration };

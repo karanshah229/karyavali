@@ -965,7 +965,7 @@ service cloud.firestore {
             return data().keys().hasOnly(['personId', 'minutes', 'note', 'workDate', 'createdAt',
                 'updatedAt', 'deletedAt', 'lastModifiedBy'])
               && data().personId is string
-              && data().minutes is int && data().minutes >= 1 && data().minutes <= 1440
+              && data().minutes is int && data().minutes >= 1 && data().minutes <= 10080
               && optionalStringOfSize(data(), 'note', 200)
               && isYmd(data().workDate);
           }

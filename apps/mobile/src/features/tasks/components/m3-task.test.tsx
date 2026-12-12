@@ -61,42 +61,46 @@ async function renderTime(over: Partial<TimeSpentBodyProps> = {}) {
 }
 
 describe('T20 Time spent', () => {
-  it('a chip sets the fields and "Log time" logs today', async () => {
+  it('days, hours and minutes log for today (no date field, no quick-add buttons)', async () => {
     const { props } = await renderTime();
     expect(screen.getByTestId(TestIds.timeSpent.log)).toBeDisabled();
-    await fireEvent.press(screen.getByTestId(TestIds.timeSpent.chip('30m')));
-    await fireEvent.press(screen.getByTestId(TestIds.timeSpent.chip('1h')));
-    expect(screen.getByTestId(TestIds.timeSpent.hoursInput)).toHaveDisplayValue('1');
+    expect(screen.queryByText('Date')).toBeNull();
+    expect(screen.queryByText('15m')).toBeNull();
+    await fireEvent.changeText(screen.getByTestId(TestIds.timeSpent.daysInput), '1');
+    await fireEvent.changeText(screen.getByTestId(TestIds.timeSpent.minutesInput), '30');
     await fireEvent.changeText(screen.getByTestId(TestIds.timeSpent.noteInput), ' Wiring ');
     await fireEvent.press(screen.getByTestId(TestIds.timeSpent.log));
     expect(props.onLog).toHaveBeenCalledWith({
-      minutes: 60,
+      minutes: 1470,
       workDate: '2026-12-05',
       note: 'Wiring',
     });
-    expect(screen.getByTestId(TestIds.timeSpent.hoursInput)).toHaveDisplayValue('');
+    expect(screen.getByTestId(TestIds.timeSpent.daysInput)).toHaveDisplayValue('');
   });
 
-  it('logs for yesterday and refuses more than 24 hours', async () => {
+  it('caps hours and minutes and refuses more than 7 days', async () => {
     const { props } = await renderTime();
-    await fireEvent.changeText(screen.getByTestId(TestIds.timeSpent.hoursInput), '25');
+    await fireEvent.changeText(screen.getByTestId(TestIds.timeSpent.daysInput), '8');
     expect(screen.getByTestId(TestIds.timeSpent.limitError)).toHaveTextContent(
-      'Log up to 24 hours at a time.',
+      'Log up to 7 days at a time.',
     );
     expect(screen.getByTestId(TestIds.timeSpent.log)).toBeDisabled();
-    await fireEvent.changeText(screen.getByTestId(TestIds.timeSpent.hoursInput), '2');
+    await fireEvent.changeText(screen.getByTestId(TestIds.timeSpent.daysInput), '7');
+    await fireEvent.changeText(screen.getByTestId(TestIds.timeSpent.minutesInput), '1');
+    expect(screen.getByTestId(TestIds.timeSpent.log)).toBeDisabled();
+    await fireEvent.changeText(screen.getByTestId(TestIds.timeSpent.daysInput), '');
+    await fireEvent.changeText(screen.getByTestId(TestIds.timeSpent.hoursInput), '30');
+    expect(screen.getByTestId(TestIds.timeSpent.hoursInput)).toHaveDisplayValue('23');
     await fireEvent.changeText(screen.getByTestId(TestIds.timeSpent.minutesInput), '75');
     expect(screen.getByTestId(TestIds.timeSpent.minutesInput)).toHaveDisplayValue('59');
-    await fireEvent.press(screen.getByTestId(TestIds.timeSpent.date));
-    await fireEvent.press(screen.getByTestId(TestIds.timeSpent.dateOption('yesterday')));
     await fireEvent.press(screen.getByTestId(TestIds.timeSpent.log));
-    expect(props.onLog).toHaveBeenCalledWith({ minutes: 179, workDate: '2026-12-04', note: null });
+    expect(props.onLog).toHaveBeenCalledWith({ minutes: 1439, workDate: '2026-12-05', note: null });
   });
 
   it('shows the total, per-person lines and entries; edits my own entry', async () => {
     const { props } = await renderTime({
       entries: [
-        entry({ id: 'l1', personId: 'me', minutes: 180, note: 'Painting' }),
+        entry({ id: 'l1', personId: 'me', minutes: 180, note: 'Painting', workDate: '2026-12-01' }),
         entry({ id: 'l2', personId: 'amit', minutes: 75, workDate: '2026-12-02' }),
       ],
     });
@@ -113,9 +117,10 @@ describe('T20 Time spent', () => {
     expect(screen.getByTestId(TestIds.timeSpent.hoursInput)).toHaveDisplayValue('3');
     await fireEvent.changeText(screen.getByTestId(TestIds.timeSpent.minutesInput), '30');
     await fireEvent.press(screen.getByTestId(TestIds.timeSpent.log));
+    // Editing keeps the entry's own date.
     expect(props.onEdit).toHaveBeenCalledWith('l1', {
       minutes: 210,
-      workDate: '2026-12-05',
+      workDate: '2026-12-01',
       note: 'Painting',
     });
     expect(screen.queryByTestId(TestIds.timeSpent.editingBar)).toBeNull();

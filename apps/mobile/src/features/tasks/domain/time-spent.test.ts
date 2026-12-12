@@ -14,38 +14,44 @@ import {
 const NOW = new Date(2026, 11, 5, 15).getTime(); // Saturday 5 Dec 2026
 
 describe('T20 duration fields', () => {
-  it('keeps digits only and parses hours + minutes', () => {
+  const f = (days: string, hours: string, minutes: string) => ({ days, hours, minutes });
+
+  it('keeps digits only and parses days + hours + minutes (1 day = 24 h)', () => {
     expect(digitsOnly('1a2b3')).toBe('12');
     expect(digitsOnly(' 7 ')).toBe('7');
-    expect(fieldsMinutes('1', '30')).toBe(90);
-    expect(fieldsMinutes('', '45')).toBe(45);
-    expect(fieldsMinutes('2', '')).toBe(120);
-    expect(fieldsMinutes('', '')).toBe(0);
-    expect(fieldsMinutes('0', '75')).toBe(59); // minutes field caps at 59
+    expect(fieldsMinutes(f('', '1', '30'))).toBe(90);
+    expect(fieldsMinutes(f('', '', '45'))).toBe(45);
+    expect(fieldsMinutes(f('1', '2', ''))).toBe(1560);
+    expect(fieldsMinutes(f('', '', ''))).toBe(0);
+    expect(fieldsMinutes(f('0', '0', '75'))).toBe(59); // minutes field caps at 59
+    expect(fieldsMinutes(f('', '30', ''))).toBe(23 * 60); // hours field caps at 23
   });
 
-  it('chips set the fields (never add)', () => {
-    expect(fieldsFor(15)).toEqual({ hours: '', minutes: '15' });
-    expect(fieldsFor(60)).toEqual({ hours: '1', minutes: '' });
-    expect(fieldsFor(135)).toEqual({ hours: '2', minutes: '15' });
+  it('loads an entry into the fields for editing', () => {
+    expect(fieldsFor(15)).toEqual(f('', '', '15'));
+    expect(fieldsFor(60)).toEqual(f('', '1', ''));
+    expect(fieldsFor(1590)).toEqual(f('1', '2', '30'));
   });
 
-  it('enables "Log time" above 0 and refuses over 24 hours', () => {
+  it('enables "Log time" above 0 and refuses over 7 days', () => {
     expect(checkDuration(0)).toBe('empty');
     expect(checkDuration(1)).toBe('ok');
-    expect(checkDuration(24 * 60)).toBe('ok');
-    expect(checkDuration(24 * 60 + 1)).toBe('too_long');
+    expect(checkDuration(7 * 24 * 60)).toBe('ok');
+    expect(checkDuration(7 * 24 * 60 + 1)).toBe('too_long');
   });
 
-  it('formats and speaks durations (never days)', () => {
+  it('formats and speaks durations, with days from 24 h', () => {
     expect(formatDuration(45)).toBe('45m');
     expect(formatDuration(120)).toBe('2h');
     expect(formatDuration(150)).toBe('2h 30m');
-    expect(formatDuration(26 * 60 + 15)).toBe('26h 15m');
+    expect(formatDuration(26 * 60 + 30)).toBe('1d 2h 30m');
     expect(spokenDuration(255)).toBe('4 hours 15 minutes');
     expect(spokenDuration(60)).toBe('1 hour');
     expect(spokenDuration(61)).toBe('1 hour 1 minute');
     expect(spokenDuration(45)).toBe('45 minutes');
+    expect(spokenDuration(0)).toBe('0 minutes');
+    expect(spokenDuration(1440)).toBe('1 day');
+    expect(spokenDuration(2 * 1440 + 61)).toBe('2 days 1 hour 1 minute');
   });
 });
 

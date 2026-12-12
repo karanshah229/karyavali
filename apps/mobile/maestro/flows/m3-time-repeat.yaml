@@ -39,7 +39,9 @@ tags:
       id: 'time.sheet'
     timeout: 10000
 - tapOn:
-    id: 'time.chip-30m'
+    id: 'time.minutes-input'
+- inputText: '30'
+- hideKeyboard
 - tapOn:
     id: 'time.log'
 - extendedWaitUntil:

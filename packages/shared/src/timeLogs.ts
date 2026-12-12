@@ -10,31 +10,47 @@
  * - Edit / delete (soft): the author only.
  * The onTimeLogWrite Function keeps `timeLoggedMinutes` and `timeByPerson` on
  * the task and writes History (`time_logged`, `time_edited`, `time_deleted`).
- * Logging time never notifies anyone.
+ * Logging time never notifies anyone. The phone sets `workDate` to today on
+ * new entries (D10: no date field in T20); an edit keeps the entry's date.
  */
 import { stampPatch, serverTimeOr, type Patch, type ServerTimeMarker } from './contracts';
 import { compareYmd, parseYmd } from './dates';
 import type { PersonId, TimeLog } from './types';
 import { ContractError } from './validation';
 
+/** 1 day = 24 h (D10). */
+export const MINUTES_PER_DAY = 24 * 60;
+
 export const TIME_LOG_LIMITS = {
   minMinutes: 1,
-  /** "Log up to 24 hours at a time." */
-  maxMinutes: 24 * 60,
+  /** "Log up to 7 days at a time." (D10b) */
+  maxMinutes: 7 * MINUTES_PER_DAY,
   note: 200,
 } as const;
 
-/** T20 chips, in minutes: 15m · 30m · 1h · 2h. */
-export const TIME_CHIPS = [15, 30, 60, 120] as const;
-
-/** Hours + minutes fields → minutes (minutes field 0–59). */
-export function durationMinutes(hours: number, minutes: number): number {
-  const h = Number.isFinite(hours) ? Math.max(0, Math.floor(hours)) : 0;
+/** Days + hours + minutes fields → minutes (hours field 0–23, minutes field 0–59). */
+export function durationMinutes(days: number, hours: number, minutes: number): number {
+  const d = Number.isFinite(days) ? Math.max(0, Math.floor(days)) : 0;
+  const h = Number.isFinite(hours) ? Math.max(0, Math.min(23, Math.floor(hours))) : 0;
   const m = Number.isFinite(minutes) ? Math.max(0, Math.min(59, Math.floor(minutes))) : 0;
-  return h * 60 + m;
+  return d * MINUTES_PER_DAY + h * 60 + m;
 }
 
-/** Why a duration can't be logged: 'required' (0) or 'too_long' (over 24 h), else null. */
+/** A duration split into whole days (24 h), hours and minutes. */
+export function splitDuration(totalMinutes: number): {
+  days: number;
+  hours: number;
+  minutes: number;
+} {
+  const total = Math.max(0, Math.round(totalMinutes));
+  return {
+    days: Math.floor(total / MINUTES_PER_DAY),
+    hours: Math.floor((total % MINUTES_PER_DAY) / 60),
+    minutes: total % 60,
+  };
+}
+
+/** Why a duration can't be logged: 'required' (0) or 'too_long' (over 7 days), else null. */
 export function validateDuration(minutes: unknown): 'required' | 'too_long' | 'invalid' | null {
   if (typeof minutes !== 'number' || !Number.isInteger(minutes)) return 'invalid';
   if (minutes < TIME_LOG_LIMITS.minMinutes) return 'required';
@@ -42,13 +58,14 @@ export function validateDuration(minutes: unknown): 'required' | 'too_long' | 'i
   return null;
 }
 
-/** "45m", "2h", "2h 30m", "26h 15m" (never days). */
+/** "45m", "2h", "2h 30m", "1d 2h 30m", "3d", "1d 15m": days once a total reaches 24 h. */
 export function formatDuration(totalMinutes: number): string {
-  const total = Math.max(0, Math.round(totalMinutes));
-  const h = Math.floor(total / 60);
-  const m = total % 60;
-  if (h === 0) return `${m}m`;
-  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+  const { days, hours, minutes } = splitDuration(totalMinutes);
+  const parts: string[] = [];
+  if (days) parts.push(`${days}d`);
+  if (hours) parts.push(`${hours}h`);
+  if (minutes || parts.length === 0) parts.push(`${minutes}m`);
+  return parts.join(' ');
 }
 
 function checkWorkDate(workDate: string, todayKey: string): void {

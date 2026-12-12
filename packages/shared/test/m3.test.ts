@@ -55,7 +55,9 @@ import {
   resolvePrefs,
   setDigest,
   showsPresence,
+  splitDuration,
   taskAccessList,
+  TIME_LOG_LIMITS,
   timeTotals,
   weekOfMonth,
   zonedInstant,
@@ -377,8 +379,11 @@ describe('make a copy', () => {
 
 describe('time spent', () => {
   it('builds, edits and deletes entries within the limits', () => {
-    expect(durationMinutes(2, 30)).toBe(150);
-    expect(durationMinutes(1, 75)).toBe(119);
+    expect(durationMinutes(0, 2, 30)).toBe(150);
+    expect(durationMinutes(0, 1, 75)).toBe(119);
+    expect(durationMinutes(1, 2, 30)).toBe(1590);
+    expect(durationMinutes(0, 30, 0)).toBe(23 * 60);
+    expect(durationMinutes(7, 0, 0)).toBe(TIME_LOG_LIMITS.maxMinutes);
     expect(
       buildTimeLog(
         {
@@ -403,11 +408,19 @@ describe('time spent', () => {
     expect(() =>
       buildTimeLog({
         personId: 'me',
-        minutes: 1441,
+        minutes: 10081,
         workDate: '2026-12-05',
         todayKey: '2026-12-05',
       }),
     ).toThrow('too_long');
+    expect(
+      buildTimeLog({
+        personId: 'me',
+        minutes: 10080,
+        workDate: '2026-12-05',
+        todayKey: '2026-12-05',
+      }).minutes,
+    ).toBe(10080);
     expect(() =>
       buildTimeLog({ personId: 'me', minutes: 0, workDate: '2026-12-05', todayKey: '2026-12-05' }),
     ).toThrow('required');
@@ -435,7 +448,17 @@ describe('time spent', () => {
     });
   });
   it('formats and totals', () => {
-    expect([45, 120, 150, 1575].map(formatDuration)).toEqual(['45m', '2h', '2h 30m', '26h 15m']);
+    expect([0, 45, 120, 150, 1440, 1455, 1575, 10080].map(formatDuration)).toEqual([
+      '0m',
+      '45m',
+      '2h',
+      '2h 30m',
+      '1d',
+      '1d 15m',
+      '1d 2h 15m',
+      '7d',
+    ]);
+    expect(splitDuration(1590)).toEqual({ days: 1, hours: 2, minutes: 30 });
     const t = timeTotals([
       { personId: 'a', minutes: 60, deletedAt: null },
       { personId: 'b', minutes: 75, deletedAt: null },
