@@ -1,16 +1,27 @@
-# Cleanup: archive the open project (⋯ → Archive project → confirm). Ends on Projects.
+# Cleanup: archive the open project (⋯ → Project settings → Danger → Archive project → confirm;
+# F-5r: no longer in the ⋯ menu). Ends on Projects.
 appId: com.karyavali.app
 ---
 - runFlow:
     file: project-menu.yaml
     env:
-      ITEM: 'project.menu-archive'
+      ITEM: 'project.menu-settings'
 - extendedWaitUntil:
     visible:
-      id: 'project.archive-confirm'
+      id: 'project-settings.screen'
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: 'project-settings.archive'
+    direction: DOWN
+- tapOn:
+    id: 'project-settings.archive'
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.archive-confirm'
     timeout: 10000
 - tapOn:
-    id: 'project.archive-confirm'
+    id: 'project-settings.archive-confirm'
 - extendedWaitUntil:
     visible:
       id: 'projects.screen|project.archived-note'

@@ -23,6 +23,11 @@ appId: com.karyavali.app
     visible:
       id: 'project.screen'
     timeout: 20000
+# Cleared app data: no stored view, so the project opens in List (F-5a). Switch to Board.
+- runFlow:
+    file: ../../subflows/m3/switch-view.yaml
+    env:
+      VIEW: 'board'
 - tapOn:
     id: 'board.strip-doing'
 - extendedWaitUntil:

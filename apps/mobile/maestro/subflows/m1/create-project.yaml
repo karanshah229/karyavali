@@ -22,3 +22,18 @@ appId: com.karyavali.app
 - assertVisible:
     id: 'project.title'
     text: '.*${NAME}.*'
+# F-5a: a new project opens in List view (empty: the "No tasks yet" state). Callers were written
+# against the Board, so switch there via the ⋯ menu "View" group (F-5f); flows that test List
+# switch back with subflows/m3/switch-view.yaml.
+- extendedWaitUntil:
+    visible:
+      id: 'project.empty-title'
+    timeout: 15000
+- runFlow:
+    file: ../m3/switch-view.yaml
+    env:
+      VIEW: 'board'
+- extendedWaitUntil:
+    visible:
+      id: 'board.view'
+    timeout: 15000

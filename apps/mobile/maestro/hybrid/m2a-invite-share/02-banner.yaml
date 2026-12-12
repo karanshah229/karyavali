@@ -12,6 +12,12 @@ appId: com.karyavali.app
       id: 'members.screen'
     timeout: 15000
 - back
+# Members was opened from Project settings (F-5r): one more Back to the project.
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.screen'
+    timeout: 15000
+- back
 - extendedWaitUntil:
     visible:
       id: 'project.screen'

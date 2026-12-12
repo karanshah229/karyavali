@@ -22,9 +22,9 @@ appId: com.karyavali.app
       id: 'project.screen'
     timeout: 20000
 - runFlow:
-    file: ../../subflows/m1/project-menu.yaml
+    file: ../../subflows/m1/project-settings-row.yaml
     env:
-      ITEM: 'project.menu-members'
+      ROW: 'project-settings.members-row'
 - extendedWaitUntil:
     visible:
       id: 'members.screen'

@@ -79,9 +79,16 @@ tags:
     visible:
       id: 'project.screen'
     timeout: 30000
-- assertVisible:
-    id: 'board.strip-.*'
-    text: '.*Ideas.*'
+# A new project opens in List (F-5a); the template's statuses are checked on the Board strip.
+- runFlow:
+    file: ../subflows/m3/switch-view.yaml
+    env:
+      VIEW: 'board'
+- extendedWaitUntil:
+    visible:
+      id: 'board.strip-.*'
+      text: '.*Ideas.*'
+    timeout: 15000
 - assertVisible:
     id: 'board.strip-.*'
     text: '.*Planning.*'

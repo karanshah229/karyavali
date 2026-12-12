@@ -12,7 +12,6 @@ import {
   Plus,
   Settings,
   Trash2,
-  UsersRound,
   SearchX,
   ListPlus,
   Layers,
@@ -34,7 +33,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import {
-  archiveProject,
   archiveTasks,
   countActiveFilters,
   DEFAULT_FILTERS,
@@ -68,7 +66,6 @@ import { moveSavedFilterDoc, useSavedFilters } from '@/data/saved-filters';
 import { useFieldPickers } from '@/features/fields/components/use-field-pickers';
 import { Facepile, membersHref } from '@/features/members';
 import { usePersonDirectory } from '@/features/members/hooks/use-person-directory';
-import { MS } from '@/features/members/strings';
 import { ProjectIcon } from '@/features/projects/components/project-icon';
 import {
   DeleteStatusDialog,
@@ -91,7 +88,7 @@ import { TableView } from '../components/table-view';
 import { useTaskActions } from '../components/task-actions';
 import { TaskPickerSheet } from '../components/task-picker-sheet';
 import { useTaskPickers } from '../components/use-task-pickers';
-import { ViewSwitcher } from '../components/view-switcher';
+import { viewMenuSection } from '../components/view-switcher';
 import { rescheduleTo } from '../domain/calendar';
 import { projectFootnote } from '../domain/card';
 import { cardInfo, childrenByParent, type CardInfo } from '../domain/card';
@@ -155,7 +152,6 @@ export function ProjectScreen() {
   const [filterOpen, setFilterOpen] = React.useState(false);
   const [sortOpen, setSortOpen] = React.useState(false);
   const [menuOpen, setMenuOpen] = React.useState(false);
-  const [archiveOpen, setArchiveOpen] = React.useState(false);
   const [columnMenu, setColumnMenu] = React.useState<Column | null>(null);
   const [statusEditor, setStatusEditor] = React.useState<StatusEditorState>(null);
   const [deleteStatus, setDeleteStatus] = React.useState<Column | null>(null);
@@ -482,6 +478,14 @@ export function ProjectScreen() {
   const headerRight = () =>
     project ? (
       <View className="flex-row items-center">
+        {/* F-5f: the facepile moved here from the removed view-switcher row (12.15). */}
+        {shared && memberIds.length >= 2 ? (
+          <Facepile
+            personIds={memberIds}
+            testID={TestIds.memberEntry.projectFacepile}
+            onPress={() => router.push(membersHref(projectId))}
+          />
+        ) : null}
         <Pressable
           testID={TestIds.project.moreButton}
           onPress={() => setMenuOpen(true)}
@@ -537,19 +541,9 @@ export function ProjectScreen() {
   }
 
   const projectPinned = pinnedProjects.has(project.id);
+  // F-5r: Members, Archived tasks, Deleted tasks and Archive project live in Project settings.
   const menuActions: SheetAction[] = [
-    ...(shared
-      ? [
-          {
-            key: 'members',
-            label: MS.menu.members,
-            icon: UsersRound,
-            testID: TestIds.memberEntry.projectMenuMembers,
-            onPress: () => router.push(membersHref(projectId)),
-          },
-        ]
-      : []),
-    // M3 T17 (12A.18): after "Members"; Owner and Members, not on archived projects.
+    // M3 T17 (12A.18): Owner and Members, not on archived projects.
     ...(canEdit
       ? [
           {
@@ -569,20 +563,6 @@ export function ProjectScreen() {
       onPress: () => router.push(projectSubHref(projectId, 'settings')),
     },
     {
-      key: 'archived',
-      label: BS.projectMenu.archivedTasks,
-      icon: Archive,
-      testID: TestIds.project.menuArchivedTasks,
-      onPress: () => router.push(projectSubHref(projectId, 'archived')),
-    },
-    {
-      key: 'deleted',
-      label: BS.projectMenu.deletedTasks,
-      icon: Trash2,
-      testID: TestIds.project.menuDeletedTasks,
-      onPress: () => router.push(projectSubHref(projectId, 'deleted')),
-    },
-    {
       key: 'pin',
       label: projectPinned ? BS.projectMenu.unpin : BS.projectMenu.pin,
       icon: projectPinned ? PinOff : Pin,
@@ -590,16 +570,6 @@ export function ProjectScreen() {
       onPress: () => (projectPinned ? unpinProject(project.id) : pinProject(project.id, pins)),
     },
   ];
-  if (isOwner && !project.archived) {
-    menuActions.push({
-      key: 'archive',
-      label: BS.projectMenu.archive,
-      icon: Archive,
-      destructive: true,
-      testID: TestIds.project.menuArchive,
-      onPress: () => setArchiveOpen(true),
-    });
-  }
 
   const columnIndex = columnMenu ? columns.findIndex((c) => c.id === columnMenu.id) : -1;
   const doneInColumn = columnMenu
@@ -704,20 +674,6 @@ export function ProjectScreen() {
           ) : null}
         </View>
       ) : null}
-      <View className="mx-4 flex-row items-center gap-2">
-        <ViewSwitcher
-          className="flex-1"
-          value={view}
-          onChange={(v) => useBoardPrefs.getState().setView(projectId, v)}
-        />
-        {shared && memberIds.length >= 2 ? (
-          <Facepile
-            personIds={memberIds}
-            testID={TestIds.memberEntry.projectFacepile}
-            onPress={() => router.push(membersHref(projectId))}
-          />
-        ) : null}
-      </View>
       <SearchFilterBar
         className="mx-4"
         search={search}
@@ -1007,7 +963,11 @@ export function ProjectScreen() {
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
         title={project.name}
-        actions={menuActions}
+        sections={[
+          // F-5f: the view choice lives here instead of a row on the screen.
+          viewMenuSection(view, (v) => useBoardPrefs.getState().setView(projectId, v)),
+          { actions: menuActions },
+        ]}
       />
       <ActionSheet
         open={columnMenu !== null}
@@ -1026,19 +986,6 @@ export function ProjectScreen() {
         column={deleteStatus}
         taskCount={deleteStatus ? allTasks.filter((t) => t.columnId === deleteStatus.id).length : 0}
         onClose={() => setDeleteStatus(null)}
-      />
-      <ConfirmDialog
-        open={archiveOpen}
-        onClose={() => setArchiveOpen(false)}
-        title={fmt(BS.archiveProject.title, { project: project.name })}
-        description={BS.archiveProject.body}
-        confirmLabel={BS.archiveProject.confirm}
-        destructive
-        confirmTestID={TestIds.project.archiveConfirm}
-        onConfirm={() => {
-          archiveProject(project.id);
-          router.back();
-        }}
       />
       <ConfirmDialog
         open={archiveDone !== null}

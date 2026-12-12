@@ -46,6 +46,19 @@ appId: com.karyavali.app
       - tapOn: 'Tour board.*'
 - extendedWaitUntil:
     visible:
+      id: 'project.screen'
+    timeout: 20000
+- waitForAnimationToEnd
+# F-5a: a project with no stored view opens in List (e.g. after a cleared app); switch to Board.
+- runFlow:
+    when:
+      notVisible:
+        id: 'board.view'
+    file: ../../subflows/m3/switch-view.yaml
+    env:
+      VIEW: 'board'
+- extendedWaitUntil:
+    visible:
       id: 'board.view'
     timeout: 20000
 - tapOn:

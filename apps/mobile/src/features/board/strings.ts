@@ -42,16 +42,8 @@ export const BS = {
   newTask: 'New task',
   projectMenu: {
     settings: 'Project settings',
-    archivedTasks: 'Archived tasks',
-    deletedTasks: 'Deleted tasks',
     pin: 'Pin project',
     unpin: 'Unpin project',
-    archive: 'Archive project',
-  },
-  archiveProject: {
-    title: 'Archive {project}?',
-    body: 'It moves to Archived projects. You can unarchive it anytime.',
-    confirm: 'Archive',
   },
   columnMenu: {
     /** D5: one "Edit status" (name, position, Counts as done) replaces Rename / Change type. */

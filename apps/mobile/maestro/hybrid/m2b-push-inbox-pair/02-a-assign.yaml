@@ -13,9 +13,9 @@ appId: com.karyavali.app
       TITLE_A: 'Ping ${RUN}'
       TITLE_B: 'Other ${RUN}'
 - runFlow:
-    file: ../../subflows/m1/project-menu.yaml
+    file: ../../subflows/m1/project-settings-row.yaml
     env:
-      ITEM: 'project.menu-members'
+      ROW: 'project-settings.members-row'
 - extendedWaitUntil:
     visible:
       id: 'members.screen'
@@ -37,6 +37,12 @@ appId: com.karyavali.app
       id: 'members.row-.*'
       text: 'Ravi Contact, Member'
     timeout: 30000
+- back
+# Members was opened from Project settings (F-5r): one more Back to the project.
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.screen'
+    timeout: 15000
 - back
 - runFlow:
     file: ../../subflows/m1/open-task.yaml

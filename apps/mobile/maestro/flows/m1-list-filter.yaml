@@ -36,8 +36,10 @@ tags:
 - runFlow: ../subflows/m1/close-quick-add.yaml
 
 # List view.
-- tapOn:
-    id: 'project.view-list'
+- runFlow:
+    file: ../subflows/m3/switch-view.yaml
+    env:
+      VIEW: 'list'
 - extendedWaitUntil:
     visible:
       id: 'list-view.view'
@@ -110,6 +112,8 @@ tags:
     id: 'filters.reset'
 - tapOn:
     id: 'filters.show'
-- tapOn:
-    id: 'project.view-board'
+- runFlow:
+    file: ../subflows/m3/switch-view.yaml
+    env:
+      VIEW: 'board'
 - runFlow: ../subflows/m1/archive-project.yaml

@@ -2,9 +2,9 @@
 appId: com.karyavali.app
 ---
 - runFlow:
-    file: ../../subflows/m1/project-menu.yaml
+    file: ../../subflows/m1/project-settings-row.yaml
     env:
-      ITEM: 'project.menu-members'
+      ROW: 'project-settings.members-row'
 - extendedWaitUntil:
     visible:
       id: 'members.add'

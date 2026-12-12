@@ -168,13 +168,9 @@ export const LS = {
     label: 'View',
     board: 'Board',
     list: 'List',
-    more: 'More',
     table: 'Table',
     calendar: 'Calendar',
     swimlanes: 'Swimlanes',
-    moreLabel: 'More views, menu',
-    moreSelected: '{view}, selected, more views menu',
-    compactLabel: '{view}, view menu',
   },
 
   // ---------- J14 / J17 Table (12A.10) ----------

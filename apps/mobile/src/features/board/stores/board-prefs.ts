@@ -1,7 +1,8 @@
+import * as React from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-import { DEFAULT_FILTERS, type BoardFilters } from '@/data';
+import { DEFAULT_FILTERS, type BoardFilters } from '@/data/board';
 import { persistStorage } from '@/lib/persist';
 
 export type ProjectView = 'board' | 'list' | 'table' | 'calendar' | 'swimlanes';
@@ -16,7 +17,8 @@ export const PROJECT_VIEWS: readonly ProjectView[] = [
 export type LanesBy = 'assignee' | 'priority' | 'tag' | `field:${string}`;
 
 type ProjectPrefs = {
-  view: ProjectView;
+  /** Stored only once the user picks a view (F-5a); unset opens on DEFAULT_VIEW. */
+  view?: ProjectView;
   /** M3 J17: optional Table columns shown (null = the defaults). Fixed order, show/hide only. */
   tableColumns?: string[] | null;
   /** M3 J16: lanes, null = the default for the project (Assignee with 2+ people, else Priority). */
@@ -30,8 +32,10 @@ type ProjectPrefs = {
   touched: string[];
 };
 
+/** F-5a: a project opens in List view until the user picks another view for it. */
+export const DEFAULT_VIEW: ProjectView = 'list';
+
 const DEFAULT_PREFS: ProjectPrefs = {
-  view: 'board',
   filters: DEFAULT_FILTERS,
   collapsed: [],
   touched: [],
@@ -83,13 +87,41 @@ export const useBoardPrefs = create<BoardPrefsState>()(
         reset: () => set({ byProject: {} }),
       };
     },
-    { name: 'karyavali.board-prefs', storage: persistStorage, version: 1 },
+    {
+      name: 'karyavali.board-prefs',
+      storage: persistStorage,
+      version: 2,
+      migrate: (persisted, version) => migrateBoardPrefs(persisted, version) as BoardPrefsState,
+    },
   ),
 );
 
-/** Prefs of one project, with defaults (stable object for the default case). */
-export function useProjectPrefs(projectId: string): ProjectPrefs {
+/**
+ * v1 → v2 (F-5a): v1 wrote the old default 'board' into every project it touched (filters,
+ * collapsed sections), so a stored 'board' cannot be told apart from "never chosen". Drop it so
+ * those projects open on List; other stored views were picked by the user and stay.
+ */
+export function migrateBoardPrefs(persisted: unknown, version: number): unknown {
+  if (version >= 2 || !persisted || typeof persisted !== 'object') return persisted;
+  const state = persisted as { byProject?: Record<string, ProjectPrefs> };
+  if (!state.byProject) return persisted;
+  const byProject: Record<string, ProjectPrefs> = {};
+  for (const [id, prefs] of Object.entries(state.byProject)) {
+    const next = { ...prefs };
+    if (next.view === 'board') delete next.view;
+    byProject[id] = next;
+  }
+  return { ...state, byProject };
+}
+
+/** Prefs of one project with its view resolved (List until the user picks one, F-5a). */
+export function useProjectPrefs(projectId: string): ProjectPrefs & { view: ProjectView } {
   const stored = useBoardPrefs((s) => s.byProject[projectId] ?? DEFAULT_PREFS);
-  // A view stored by a newer build that this one doesn't know falls back to Board.
-  return PROJECT_VIEWS.includes(stored.view) ? stored : { ...stored, view: 'board' };
+  // No choice yet, or a view stored by a newer build that this one doesn't know: List.
+  const view = stored.view && PROJECT_VIEWS.includes(stored.view) ? stored.view : DEFAULT_VIEW;
+  return React.useMemo(
+    () =>
+      view === stored.view ? (stored as ProjectPrefs & { view: ProjectView }) : { ...stored, view },
+    [stored, view],
+  );
 }

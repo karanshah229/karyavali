@@ -1,0 +1,20 @@
+# Opens Project settings from the project ⋯ menu and taps ROW (a testID, e.g.
+# project-settings.archived-tasks-row or project-settings.members-row). F-5r: Members, Archived
+# tasks, Deleted tasks and Archive project live in Project settings, not the ⋯ menu.
+# Going back from the opened screen lands on Project settings; one more back reaches the project.
+appId: com.karyavali.app
+---
+- runFlow:
+    file: project-menu.yaml
+    env:
+      ITEM: 'project.menu-settings'
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.screen'
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: ${ROW}
+    direction: DOWN
+- tapOn:
+    id: ${ROW}

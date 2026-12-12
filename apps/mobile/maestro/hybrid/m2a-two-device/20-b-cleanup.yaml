@@ -2,6 +2,14 @@
 appId: com.karyavali.app
 ---
 - back
+# Members was opened from Project settings (F-5r).
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible:
+        id: 'project-settings.screen'
+    commands:
+      - back
 - extendedWaitUntil:
     visible:
       id: 'project.screen'

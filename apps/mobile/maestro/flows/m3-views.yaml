@@ -1,4 +1,4 @@
-# J3 view switcher "Board · List · More ▾" (ux-spec 12A.9): Table (J14) lists both tasks with the
+# J3 views from the ⋯ menu "View" group (ux-spec 12A.9, F-5f): Table (J14) lists both tasks with the
 # count, Calendar (J15) shows the dated task on its day and the other under "No due date",
 # Swimlanes (J16) shows lanes; back to Board (the view is remembered per project).
 appId: com.karyavali.app
@@ -36,14 +36,10 @@ tags:
 - runFlow: ../subflows/m1/close-quick-add.yaml
 
 # Table.
-- tapOn:
-    id: 'project.view-more|project.view-compact'
-- extendedWaitUntil:
-    visible:
-      id: 'project.view-table|project.view-menu-table'
-    timeout: 10000
-- tapOn:
-    id: 'project.view-table|project.view-menu-table'
+- runFlow:
+    file: ../subflows/m3/switch-view.yaml
+    env:
+      VIEW: 'table'
 - extendedWaitUntil:
     visible:
       id: 'table.view'
@@ -56,10 +52,10 @@ tags:
 - takeScreenshot: m3-views-01-table
 
 # Calendar.
-- tapOn:
-    id: 'project.view-more|project.view-compact'
-- tapOn:
-    id: 'project.view-calendar|project.view-menu-calendar'
+- runFlow:
+    file: ../subflows/m3/switch-view.yaml
+    env:
+      VIEW: 'calendar'
 - extendedWaitUntil:
     visible:
       id: 'calendar.view'
@@ -76,14 +72,10 @@ tags:
 - takeScreenshot: m3-views-02-calendar
 
 # Swimlanes.
-- scrollUntilVisible:
-    element:
-      id: 'project.view-more|project.view-compact'
-    direction: UP
-- tapOn:
-    id: 'project.view-more|project.view-compact'
-- tapOn:
-    id: 'project.view-swimlanes|project.view-menu-swimlanes'
+- runFlow:
+    file: ../subflows/m3/switch-view.yaml
+    env:
+      VIEW: 'swimlanes'
 - extendedWaitUntil:
     visible:
       id: 'swimlanes.view'
@@ -93,8 +85,10 @@ tags:
 - takeScreenshot: m3-views-03-swimlanes
 
 # Back to Board.
-- tapOn:
-    id: 'project.view-board'
+- runFlow:
+    file: ../subflows/m3/switch-view.yaml
+    env:
+      VIEW: 'board'
 - extendedWaitUntil:
     visible:
       id: 'board.view'

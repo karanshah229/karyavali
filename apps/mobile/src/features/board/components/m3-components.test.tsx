@@ -10,7 +10,7 @@ import { makeProject, makeTask, ts } from '@/features/tasks/__fixtures__/tasks';
 import { CalendarView, DAY_NUMBER_MAX_FONT_SCALE } from './calendar-view';
 import { TableView } from './table-view';
 import { TaskCardBody } from './task-card';
-import { isCompactSwitcher, ViewSwitcher } from './view-switcher';
+import { viewMenuSection } from './view-switcher';
 import { cardInfo } from '../domain/card';
 
 jest.mock('expo-haptics', () => ({
@@ -109,38 +109,32 @@ describe('Linked task card (12A.6)', () => {
   });
 });
 
-describe('ViewSwitcher (12A.9)', () => {
-  const RN = require('react-native');
-  let spy: jest.SpyInstance | null = null;
-  beforeEach(() => {
-    spy = jest
-      .spyOn(RN, 'useWindowDimensions')
-      .mockReturnValue({ width: 400, height: 800, scale: 2, fontScale: 1 });
-  });
-  afterEach(() => spy?.mockRestore());
+describe('View group in the project ⋯ menu (12A.9, F-5f)', () => {
+  const { ActionSheet } = require('@/components/ui/action-sheet');
 
-  it('is one menu button at large text or narrow widths', () => {
-    expect(isCompactSwitcher(320, 1)).toBe(true);
-    expect(isCompactSwitcher(400, 1.4)).toBe(true);
-    expect(isCompactSwitcher(400, 1)).toBe(false);
-  });
-
-  it('opens More and picks Table', async () => {
+  it('lists all five views with the current one checked and picks another', async () => {
     const onChange = jest.fn();
-    await render(<ViewSwitcher value="board" onChange={onChange} />);
-    expect(screen.getByTestId(TestIds.views.more).props.accessibilityLabel).toBe(
-      'More views, menu',
+    await render(
+      <ActionSheet open onClose={jest.fn()} sections={[viewMenuSection('list', onChange)]} />,
     );
-    await fireEvent.press(screen.getByTestId(TestIds.views.more));
+    expect(screen.getByText('View')).toBeTruthy();
+    expect(screen.getByTestId(TestIds.project.viewList).props.accessibilityState).toMatchObject({
+      checked: true,
+    });
+    expect(screen.getByTestId(TestIds.project.viewBoard).props.accessibilityState).toMatchObject({
+      checked: false,
+    });
+    for (const id of [TestIds.views.table, TestIds.views.calendar, TestIds.views.swimlanes]) {
+      expect(screen.getByTestId(id)).toBeTruthy();
+    }
     await fireEvent.press(screen.getByTestId(TestIds.views.table));
     expect(onChange).toHaveBeenCalledWith('table');
   });
 
-  it('shows the active More view in the third segment', async () => {
-    await render(<ViewSwitcher value="calendar" onChange={jest.fn()} />);
-    const more = screen.getByTestId(TestIds.views.more);
-    expect(more.props.accessibilityState).toMatchObject({ selected: true });
-    expect(more.props.accessibilityLabel).toBe('Calendar, selected, more views menu');
+  it('does nothing when the current view is picked again', async () => {
+    const onChange = jest.fn();
+    viewMenuSection('board', onChange).actions[0]!.onPress();
+    expect(onChange).not.toHaveBeenCalled();
   });
 });
 

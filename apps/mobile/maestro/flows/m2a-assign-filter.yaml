@@ -101,8 +101,10 @@ tags:
 - back
 
 # Assignee "Me" (the former Mine chip, F-5h): two people involved now.
-- tapOn:
-    id: 'project.view-list'
+- runFlow:
+    file: ../subflows/m3/switch-view.yaml
+    env:
+      VIEW: 'list'
 - tapOn:
     id: 'project.filter-button'
 - extendedWaitUntil:
@@ -174,8 +176,10 @@ tags:
     commands:
       - tapOn:
           id: 'filters.show'
-- tapOn:
-    id: 'project.view-board'
+- runFlow:
+    file: ../subflows/m3/switch-view.yaml
+    env:
+      VIEW: 'board'
 
 # J5: Project settings does not show People for an unshared project (task-only assignees are not
 # members), so the default-completion row is checked in the two-device run instead.

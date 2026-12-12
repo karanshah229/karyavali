@@ -13,9 +13,9 @@ appId: com.karyavali.app
       TITLE_A: 'Pair task ${RUN}'
       TITLE_B: 'Pair other ${RUN}'
 - runFlow:
-    file: ../../subflows/m1/project-menu.yaml
+    file: ../../subflows/m1/project-settings-row.yaml
     env:
-      ITEM: 'project.menu-members'
+      ROW: 'project-settings.members-row'
 - extendedWaitUntil:
     visible:
       id: 'members.screen'
@@ -45,12 +45,13 @@ appId: com.karyavali.app
       text: 'Ravi Contact, Member'
     timeout: 30000
 - takeScreenshot: pair-02-members
-# J5 "People": Members (2) and Default completion (Owner only).
+# J5 "People": Members (2) and Default completion (Owner only). Members was opened from
+# Project settings (F-5r), so Back returns there.
 - back
-- runFlow:
-    file: ../../subflows/m1/project-menu.yaml
-    env:
-      ITEM: 'project.menu-settings'
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.screen'
+    timeout: 15000
 - scrollUntilVisible:
     element:
       id: 'project-settings.default-completion'

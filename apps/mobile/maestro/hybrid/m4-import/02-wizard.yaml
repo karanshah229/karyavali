@@ -61,25 +61,27 @@ appId: com.karyavali.app
 - extendedWaitUntil:
     visible: 'Import fixture alpha.*'
     timeout: 30000
-- tapOn:
-    id: 'project.view-list'
+# F-5a: the imported project opens in List view.
+- extendedWaitUntil:
+    visible:
+      id: 'list-view.view'
+    timeout: 10000
 - extendedWaitUntil:
     visible: 'Import fixture beta.*'
     timeout: 10000
 - takeScreenshot: m4-import-06-project
-- tapOn:
-    id: 'project.view-board'
-# Archive (cleanup). Opened from the import sheet, so the app lands on a tab root afterwards.
+# Archive (cleanup) from Project settings (F-5r). Opened from the import sheet, so the app lands
+# on a tab root afterwards.
 - runFlow:
-    file: ../../subflows/m1/project-menu.yaml
+    file: ../../subflows/m1/project-settings-row.yaml
     env:
-      ITEM: 'project.menu-archive'
+      ROW: 'project-settings.archive'
 - extendedWaitUntil:
     visible:
-      id: 'project.archive-confirm'
+      id: 'project-settings.archive-confirm'
     timeout: 10000
 - tapOn:
-    id: 'project.archive-confirm'
+    id: 'project-settings.archive-confirm'
 - extendedWaitUntil:
     visible:
       id: 'projects.screen|project.archived-note|my-tasks.screen|import-export.screen|profile.screen'

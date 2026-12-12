@@ -28,9 +28,9 @@ tags:
     notVisible: 'Archive me ${RUN}.*'
     timeout: 15000
 - runFlow:
-    file: ../subflows/m1/project-menu.yaml
+    file: ../subflows/m1/project-settings-row.yaml
     env:
-      ITEM: 'project.menu-archived-tasks'
+      ROW: 'project-settings.archived-tasks-row'
 - extendedWaitUntil:
     visible:
       id: 'archived-tasks.screen'
@@ -44,6 +44,12 @@ tags:
 - extendedWaitUntil:
     notVisible: 'Archive me ${RUN}.*'
     timeout: 15000
+# Back to Project settings, then to the project.
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.screen'
+    timeout: 10000
 - back
 - extendedWaitUntil:
     visible:
@@ -66,9 +72,9 @@ tags:
     notVisible: 'Delete me ${RUN}.*'
     timeout: 15000
 - runFlow:
-    file: ../subflows/m1/project-menu.yaml
+    file: ../subflows/m1/project-settings-row.yaml
     env:
-      ITEM: 'project.menu-deleted-tasks'
+      ROW: 'project-settings.deleted-tasks-row'
 - extendedWaitUntil:
     visible:
       id: 'deleted-tasks.screen'
@@ -82,6 +88,12 @@ tags:
 - extendedWaitUntil:
     notVisible: 'Delete me ${RUN}.*'
     timeout: 15000
+# Back to Project settings, then to the project.
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.screen'
+    timeout: 10000
 - back
 - extendedWaitUntil:
     visible:
