@@ -87,9 +87,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     package: APP_ID,
     googleServicesFile: firebaseFile('google-services.json'),
+    // Card-stack logo; sources in assets/brand/*.svg (render each to a 1024 px PNG).
     adaptiveIcon: {
-      backgroundColor: '#FFFFFF',
+      backgroundColor: '#0062C4',
       foregroundImage: './assets/images/adaptive-icon.png',
+      monochromeImage: './assets/images/monochrome-icon.png',
     },
     // expo-contacts also adds WRITE_CONTACTS; Karyavali only reads the address book.
     // SYSTEM_ALERT_WINDOW comes from the Expo template; the app never draws over other apps.
