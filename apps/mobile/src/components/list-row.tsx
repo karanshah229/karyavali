@@ -6,6 +6,8 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 
+const VALUE_STYLE = { maxWidth: '50%', flexShrink: 1, textAlign: 'right' } as const;
+
 type ListRowProps = {
   title: string;
   subtitle?: string | null;
@@ -51,7 +53,13 @@ export function ListRow({
         <Text className={cn(destructive && 'text-destructive')}>{title}</Text>
         {subtitle ? <Text variant="muted">{subtitle}</Text> : null}
       </View>
-      {value ? <Text variant="muted">{value}</Text> : null}
+      {value ? (
+        // At most half the row, wrapping, so a long value ("Anyone completes" at 200% text)
+        // never squeezes the title to a letter per line.
+        <Text variant="muted" style={VALUE_STYLE}>
+          {value}
+        </Text>
+      ) : null}
       {trailing}
       {navigates && Platform.OS === 'ios' ? (
         <Icon as={ChevronRight} size={18} className="text-muted-foreground" />
