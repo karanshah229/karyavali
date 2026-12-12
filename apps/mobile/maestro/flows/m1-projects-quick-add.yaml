@@ -1,8 +1,8 @@
-# J1/J2/J3/T2: create a project, empty board, quick add from the "+" and from a column footer,
+# J1/J2/J3/T2: create a project, empty board, New task from the "+" and from a column footer,
 # cards land in the right columns with counts in the status strip; pin and unpin the project.
 # Cleanup: the project is archived at the end.
 appId: com.karyavali.app
-name: M1 - Project, quick add and pin
+name: M1 - Project, new task and pin
 tags:
   - m1
   - board
@@ -26,7 +26,7 @@ tags:
     id: 'board.add-first-task'
 - takeScreenshot: m1-01-empty-board
 
-# Quick add from the project "+": two tasks, sheet stays open with "2 added".
+# New task from the project "+": two tasks (header "+" starts the second, D7/D8).
 - runFlow:
     file: ../subflows/m1/add-tasks.yaml
     env:
@@ -41,7 +41,7 @@ tags:
     text: '.*2.*'
 - takeScreenshot: m1-02-board-two-cards
 
-# Quick add from the Doing column footer: status follows the column.
+# New task from the Doing column footer: status follows the column.
 - tapOn:
     id: 'board.strip-doing'
 - extendedWaitUntil:
@@ -51,7 +51,7 @@ tags:
 - tapOn:
     id: 'board.add-task-doing'
 - assertVisible:
-    id: 'quick-add.status-chip'
+    id: 'task.status-pill'
     text: '.*(Doing|In progress).*'
 - runFlow:
     file: ../subflows/m1/quick-add.yaml

@@ -13,7 +13,6 @@ import { DEFAULT_OPTIONS } from '../domain/sections';
 import { useMyTasksOptions } from '../stores/my-tasks-options';
 
 const mockPush = jest.fn();
-const mockOpenQuickAdd = jest.fn();
 // Menu follow-ups normally wait for the sheet's close animation; run them at once in tests.
 const mockSaved = { all: [] as unknown[], place: [] as unknown[], loading: false };
 const mockMove = jest.fn();
@@ -34,10 +33,7 @@ jest.mock('expo-router', () => ({
   Stack: { Screen: require('@/features/tasks/__fixtures__/stubs').StackScreenStub },
 }));
 jest.mock('@/features/inbox/components/welcome-card', () => ({ WelcomeCard: () => null }));
-jest.mock('@/features/quick-add', () => ({
-  openQuickAdd: (...args: unknown[]) => mockOpenQuickAdd(...args),
-  QuickAddFab: () => null,
-}));
+jest.mock('@/features/tasks/components/new-task-fab', () => ({ NewTaskFab: () => null }));
 jest.mock(
   '@/components/ui/alert-dialog',
   () => require('@/features/tasks/__fixtures__/stubs').alertDialogStub,
@@ -99,7 +95,8 @@ describe('MyTasksScreen (T1)', () => {
     await render(<MyTasksScreen />);
     expect(screen.getByTestId(TestIds.myTasks.emptyTitle)).toHaveTextContent('Add your first task');
     await fireEvent.press(screen.getByTestId(TestIds.myTasksList.addFirstTask));
-    expect(mockOpenQuickAdd).toHaveBeenCalled();
+    // D7/D8: opens T3 as a new-task draft (Personal project, shown as "No project").
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/project/new-task', params: {} });
   });
 
   it('shows a skeleton on first load', async () => {

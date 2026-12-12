@@ -55,6 +55,8 @@ describe('project routes', () => {
     ['/project/p1/deleted', '(app)/(tabs)/(projects)/project/[projectId]/deleted'],
     ['/archived-projects', '(app)/(tabs)/(projects)/archived-projects'],
     ['/project/p1/task/t1', '(app)/project/[projectId]/task/[taskId]'],
+    // D7/D8: New task (T3 draft) on the app stack, not a project called "new-task".
+    ['/project/new-task', '(app)/project/new-task'],
     // D3: P1 Settings and its pages live in the Settings tab; URLs stay under /profile.
     ['/profile', '(app)/(tabs)/(settings)/profile/index'],
     ['/profile/notifications', '(app)/(tabs)/(settings)/profile/notifications'],

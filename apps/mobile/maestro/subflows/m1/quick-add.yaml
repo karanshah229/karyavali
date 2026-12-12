@@ -1,19 +1,39 @@
-# T2 from the open quick-add sheet: types TITLE and taps Add (the sheet stays open for the next
-# task, per spec). Callers open the sheet (a "+" button) and close it with close-quick-add.yaml.
+# New task (D7/D8, F-4d i; replaces the T2 quick-add sheet). On the new-task screen (T3 as a draft,
+# title focused) types TITLE; the task is written after the 1 s pause. Then the header "+"
+# ("Add another task") opens the next draft in the same context, so callers can add several in a
+# row. Callers open the screen with a "+" and leave it with close-quick-add.yaml. Rows set on the
+# draft before this subflow (due date, priority, project...) go into the task.
 appId: com.karyavali.app
 ---
+# After a row was set on the draft the title is no longer being edited: tap it to edit again.
+- runFlow:
+    when:
+      visible:
+        id: 'task.title'
+    commands:
+      - tapOn:
+          id: 'task.title'
 - extendedWaitUntil:
     visible:
-      id: 'quick-add.title-input'
+      id: 'task.title-input'
     timeout: 15000
 - tapOn:
-    id: 'quick-add.title-input'
+    id: 'task.title-input'
 - inputText: ${TITLE}
+# Written after the pause: the header "+" appears once the task exists.
+- extendedWaitUntil:
+    visible:
+      id: 'new-task.add-another'
+    timeout: 15000
 - tapOn:
-    id: 'quick-add.add'
-# Title clears after add.
+    id: 'new-task.add-another'
+# A fresh, empty draft.
+- extendedWaitUntil:
+    visible:
+      id: 'task.title-input'
+    timeout: 15000
 - extendedWaitUntil:
     notVisible:
-      id: 'quick-add.title-input'
+      id: 'task.title-input'
       text: ${TITLE}
     timeout: 15000

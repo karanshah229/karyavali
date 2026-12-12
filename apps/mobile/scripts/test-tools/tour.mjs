@@ -33,7 +33,7 @@ export const SCREEN_IDS = {
   board: 'board.view',
   list: 'list-view.view',
   filters: 'filters.sheet',
-  'quick-add': 'quick-add.sheet',
+  'quick-add': 'new-task.screen',
   'project-settings': 'project-settings.screen',
   statuses: 'statuses.screen',
   'edit-status': 'edit-status.sheet',

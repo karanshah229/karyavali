@@ -1,7 +1,6 @@
 import { defaultColumns } from '@karyavali/shared';
 
 import { toTaskDoc } from '@/data/mappers';
-import { suggestDate } from '@/features/quick-add/domain/date-suggestion';
 
 import {
   canWorkOn,
@@ -82,24 +81,6 @@ describe('cardInfo', () => {
   it('never marks a done task overdue', () => {
     const info = cardInfo(base({ statusCategory: 'done', dueAt: stamp(NOW - 3 * DAY) }), ctx());
     expect(info.due?.overdue).toBe(false);
-  });
-});
-
-describe('quick add date suggestion', () => {
-  it('suggests and strips date words', () => {
-    expect(suggestDate('Call plumber tomorrow', NOW)).toMatchObject({
-      label: 'Tomorrow',
-      title: 'Call plumber',
-    });
-    expect(suggestDate('Pay rent today', NOW)?.label).toBe('Today');
-    const fri = suggestDate('Submit form fri', NOW);
-    expect(fri?.label).toBe('Fri');
-    expect(new Date(fri?.dueMs ?? 0).getDay()).toBe(5);
-    // Same weekday as today means next week's.
-    expect(Math.round(((suggestDate('gym monday', NOW)?.dueMs ?? 0) - NOW) / DAY)).toBe(7);
-    expect(suggestDate('Plan next week', NOW)?.label).toBe('Next week');
-    expect(suggestDate('Buy milk', NOW)).toBeNull();
-    expect(suggestDate('Fridge repair', NOW)).toBeNull();
   });
 });
 

@@ -6,6 +6,7 @@ import { LIMITS, validateTaskTitle } from '@karyavali/shared';
 import { ErrorLine } from '@/components/error-line';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 
 import { useAutosave } from '../hooks/use-autosave';
 import { taskStrings as T } from '../strings';
@@ -14,17 +15,25 @@ import { taskStrings as T } from '../strings';
  * Title, editable in place (ux-spec T3): tap to edit, multiline, Return ends editing. Saves after a
  * 1 s pause and on blur. An empty title on blur restores the previous one with "A task needs a
  * title."
+ *
+ * New task (D7/D8): `draft` starts in editing with the keyboard up and a placeholder; the save is
+ * what creates the task, and an empty title on blur is not an error (leaving discards the draft).
  */
 export function TitleEditor({
   value,
   onSave,
   readOnly,
+  draft = false,
+  placeholder,
 }: {
   value: string;
   onSave(title: string): void;
   readOnly?: boolean;
+  draft?: boolean;
+  placeholder?: string;
 }) {
-  const [editing, setEditing] = React.useState(false);
+  const { colors } = useColorScheme();
+  const [editing, setEditing] = React.useState(draft);
   const [text, setText] = React.useState(value);
   const [error, setError] = React.useState(false);
   const autosave = useAutosave(value, (next) => {
@@ -35,7 +44,7 @@ export function TitleEditor({
     if (validateTaskTitle(text) !== null) {
       autosave.cancel();
       setText(value);
-      setError(true);
+      if (!draft) setError(true);
     } else {
       autosave.flush();
     }
@@ -60,6 +69,8 @@ export function TitleEditor({
           submitBehavior="blurAndSubmit"
           returnKeyType="done"
           onBlur={end}
+          placeholder={placeholder}
+          placeholderTextColor={colors.mutedForeground}
           maxLength={LIMITS.taskTitle}
           accessibilityLabel={T.detail.titleLabel}
           className="py-2 font-semibold text-foreground ios:text-title2-ios android:text-title2-android"
@@ -74,9 +85,15 @@ export function TitleEditor({
           }}
           className="min-h-12 justify-center py-1"
           accessibilityRole="button"
-          accessibilityLabel={`${T.detail.titleLabel}: ${value}`}
+          accessibilityLabel={`${T.detail.titleLabel}: ${value || placeholder || ''}`}
         >
-          <Text variant="title2">{value}</Text>
+          {value ? (
+            <Text variant="title2">{value}</Text>
+          ) : (
+            <Text variant="title2" className="text-muted-foreground">
+              {placeholder ?? ''}
+            </Text>
+          )}
         </Pressable>
       )}
       {error ? (

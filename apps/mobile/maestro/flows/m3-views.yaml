@@ -15,20 +15,19 @@ tags:
       KEY: 'W${RUNKEY}'
 - tapOn:
     id: 'project.fab'
+# Rows set on each new-task draft (D7/D8).
 - tapOn:
-    id: 'quick-add.due-chip'
+    id: 'task.due-row'
 - tapOn:
-    id: 'quick-add.option-tomorrow'
+    id: 'date-picker.tomorrow'
 - runFlow:
     file: ../subflows/m1/quick-add.yaml
     env:
       TITLE: 'Dated ${RUN}'
 - tapOn:
-    id: 'quick-add.due-clear'
+    id: 'task.priority-row'
 - tapOn:
-    id: 'quick-add.priority-chip'
-- tapOn:
-    id: 'quick-add.option-high'
+    id: 'task.priority-option-high'
 - runFlow:
     file: ../subflows/m1/quick-add.yaml
     env:

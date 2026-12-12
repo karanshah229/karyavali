@@ -20,10 +20,11 @@ tags:
     file: ../subflows/m1/quick-add.yaml
     env:
       TITLE: 'Plain ${RUN}'
+# The next new-task draft (D7/D8): High priority on its row.
 - tapOn:
-    id: 'quick-add.priority-chip'
+    id: 'task.priority-row'
 - tapOn:
-    id: 'quick-add.option-high'
+    id: 'task.priority-option-high'
 - runFlow:
     file: ../subflows/m1/quick-add.yaml
     env:

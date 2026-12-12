@@ -72,9 +72,10 @@ import {
   EditStatusSheet,
   type StatusEditorState,
 } from '@/features/projects/components/status-editors';
-import { openQuickAdd, QuickAddFab } from '@/features/quick-add';
 import { blockerResolver, useTaskCompletion } from '@/features/tasks/components/completion-gate';
+import { NewTaskFab } from '@/features/tasks/components/new-task-fab';
 import * as taskActions from '@/features/tasks/data/task-actions';
+import { newTaskHref } from '@/features/tasks/new-task';
 import { fmt } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
@@ -109,7 +110,7 @@ import { BS } from '../strings';
 
 /**
  * J3 Project screen: Board view and List view of one project, the search / filter / sort bar
- * (F-5h: search box, Filter sheet with saved filters at the top, Sort sheet), project ⋯ menu, column menus, the floating "+" (quick add with
+ * (F-5h: search box, Filter sheet with saved filters at the top, Sort sheet), project ⋯ menu, column menus, the floating "+" (New task with
  * the status in view) and the card / row menus.
  */
 export function ProjectScreen() {
@@ -443,8 +444,9 @@ export function ProjectScreen() {
     : undefined;
 
   const addTaskIn = React.useCallback(
-    (columnId?: string) => openQuickAdd({ projectId, ...(columnId ? { columnId } : {}) }),
-    [projectId],
+    (columnId?: string) =>
+      router.push(newTaskHref({ projectId, ...(columnId ? { columnId } : {}) })),
+    [projectId, router],
   );
 
   // ---------- header ----------
@@ -773,7 +775,9 @@ export function ProjectScreen() {
             const next = rescheduleTo(task, key);
             taskActions.setDate(task, 'due', next.dueAt, next.dueHasTime, taskDueMs(task));
           }}
-          onAddTask={(key) => openQuickAdd({ projectId, dueMs: localNoonOfDay(key) ?? undefined })}
+          onAddTask={(key) =>
+            router.push(newTaskHref({ projectId, dueMs: localNoonOfDay(key) ?? undefined }))
+          }
           onSelectDay={setCalendarDay}
         />
       ) : view === 'table' ? (
@@ -848,7 +852,7 @@ export function ProjectScreen() {
         />
       )}
       {canEdit ? (
-        <QuickAddFab
+        <NewTaskFab
           testID={TestIds.project.fab}
           context={{
             projectId,

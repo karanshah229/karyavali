@@ -1,8 +1,9 @@
 # T1 My Tasks sections: tasks due yesterday / today / tomorrow / no date land in Overdue / Today /
-# Upcoming / No due date; quick add from the My Tasks "+" goes to the default project.
-# Yesterday is picked in the system date picker ("Pick a date" in quick add).
+# Upcoming / No due date; New task from the My Tasks "+" goes to the Personal project ("No
+# project", D7/D8). Yesterday is picked in the system date picker (Due date row → calendar row).
+# Each task is a new-task draft whose Due date row is set before the title.
 appId: com.karyavali.app
-name: M1 - My Tasks sections and quick add
+name: M1 - My Tasks sections and new task
 tags:
   - m1
   - task
@@ -17,25 +18,23 @@ tags:
     id: 'project.fab'
 # Today.
 - tapOn:
-    id: 'quick-add.due-chip'
+    id: 'task.due-row'
 - tapOn:
-    id: 'quick-add.option-today'
+    id: 'date-picker.today'
 - runFlow:
     file: ../subflows/m1/quick-add.yaml
     env:
       TITLE: 'Today task ${RUN}'
 # Tomorrow.
 - tapOn:
-    id: 'quick-add.due-chip'
+    id: 'task.due-row'
 - tapOn:
-    id: 'quick-add.option-tomorrow'
+    id: 'date-picker.tomorrow'
 - runFlow:
     file: ../subflows/m1/quick-add.yaml
     env:
       TITLE: 'Tomorrow task ${RUN}'
-# No date.
-- tapOn:
-    id: 'quick-add.due-clear'
+# No date (a fresh draft has none).
 - runFlow:
     file: ../subflows/m1/quick-add.yaml
     env:
@@ -50,9 +49,9 @@ tags:
       output.yPrevMonth = new Date().getDate() === 1 ? 'yes' : 'no';
     })()}
 - tapOn:
-    id: 'quick-add.due-chip'
+    id: 'task.due-row'
 - tapOn:
-    id: 'quick-add.option-pick'
+    id: 'date-picker.calendar'
 - extendedWaitUntil:
     visible: 'OK|Set'
     timeout: 10000
@@ -64,6 +63,8 @@ tags:
 # Day cells read "04 December 2026" (zero-padded) on newer Android.
 - tapOn: '(.*\b0?${output.yDay} ${output.yMonth}\b.*|.*${output.yMonth} 0?${output.yDay},.*)'
 - tapOn: 'OK|Set'
+- tapOn:
+    id: 'date-picker.done'
 - runFlow:
     file: ../subflows/m1/quick-add.yaml
     env:
@@ -135,11 +136,12 @@ tags:
 - tapOn:
     id: 'my-tasks.search-clear'
 
-# Quick add from My Tasks "+" (default project).
+# New task from My Tasks "+": the Personal project, shown as "No project" (D7/D8).
 - tapOn:
     id: 'my-tasks.fab'
 - assertVisible:
-    id: 'quick-add.project-chip'
+    id: 'task.project-row'
+    text: '.*No project.*'
 - runFlow:
     file: ../subflows/m1/quick-add.yaml
     env:

@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must use require. */
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as React from 'react';
 
 import { TestIds } from '@/constants/test-ids';
@@ -8,10 +8,12 @@ import type { ProjectDoc, TaskDoc } from '@/data/types';
 import { taskKey, useLocalChanges } from '@/features/history/stores/local-changes';
 import { useAuthStore } from '@/stores/auth';
 
+import { NewTaskScreen } from './new-task-screen';
 import { TaskDetailScreen } from './task-detail-screen';
 import { makeProject, makeTask, ts } from '../__fixtures__/tasks';
 
 const mockPush = jest.fn();
+let mockRoles: Record<string, string> = {};
 const mockStartMove = jest.fn();
 let mockCanMove = false;
 const mockBack = jest.fn();
@@ -158,6 +160,20 @@ jest.mock('@/data', () => ({
   restoreTask: jest.fn(),
   pinTask: jest.fn(),
   unpinTask: jest.fn(),
+  // New task (D7/D8)
+  createTask: jest.fn(() => 'new1'),
+  orderAtEnd: jest.fn(() => 'a9'),
+  fetchTask: jest.fn(async () => null),
+  useProjects: jest.fn(() => ({ data: [], loading: false, error: null })),
+  useBoardTasks: jest.fn(() => ({ data: [], loading: false, error: null })),
+  useProjectRole: jest.fn((p: { id: string } | null) => {
+    const role = p ? (mockRoles[p.id] ?? 'owner') : null;
+    return {
+      role,
+      permissions: { editTasks: role === 'owner' || role === 'member' },
+      loading: false,
+    };
+  }),
 }));
 
 const m = data as jest.Mocked<typeof data>;
@@ -720,5 +736,192 @@ describe('TaskDetailScreen M3 (mobile-m3-task)', () => {
     await fireEvent.press(screen.getByTestId(TestIds.task.addDetails));
     expect(screen.getByTestId(TestIds.timeSpent.addDetails)).toBeOnTheScreen();
     expect(screen.queryByTestId(TestIds.repeat.addDetails)).toBeNull();
+  });
+});
+
+describe('New task (D7/D8, F-4d i–ii): T3 as a draft', () => {
+  const personal = makeProject({ id: 'personal_me', name: 'Personal', key: 'ME', personal: true });
+  const home = makeProject();
+  const club = makeProject({ id: 'club', name: 'Book club', key: 'BC', ownerId: 'amit' });
+
+  function setupDraft(project: ProjectDoc = personal) {
+    m.useTask.mockReturnValue({ data: null, loading: false, missing: false, error: null });
+    m.useProjectAccess.mockImplementation((id) => {
+      const p = [home, personal, club].find((x) => x.id === id) ?? null;
+      return {
+        project: p,
+        role: p ? ((mockRoles[p.id] ?? 'owner') as 'owner') : null,
+        loading: false,
+      };
+    });
+    m.useProjects.mockReturnValue({ data: [personal, home, club], loading: false, error: null });
+    return project;
+  }
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    mockRoles = {};
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('opens with the title focused, "No project" and no task id, and writes nothing', async () => {
+    setupDraft();
+    await render(<NewTaskScreen context={{}} />);
+    expect(screen.getByTestId(TestIds.task.titleInput)).toBeOnTheScreen();
+    expect(screen.getByTestId(TestIds.task.projectRow)).toHaveTextContent(/No project$/);
+    expect(screen.queryByTestId(TestIds.task.shortId)).toBeNull();
+    expect(screen.queryByTestId(TestIds.task.pendingChip)).toBeNull();
+    expect(screen.queryByTestId(TestIds.task.breadcrumbProject)).toBeNull();
+    // Sections that need a written task wait for it.
+    expect(screen.queryByTestId(TestIds.task.addDetails)).toBeNull();
+    expect(screen.queryByTestId(TestIds.taskShare)).toBeNull();
+    expect(m.createTask).not.toHaveBeenCalled();
+  });
+
+  it('creates the task once after a 1 s pause, with the fields set before', async () => {
+    setupDraft();
+    await render(<NewTaskScreen context={{}} />);
+    await fireEvent.press(screen.getByTestId(TestIds.task.priorityRow));
+    await fireEvent.press(screen.getByTestId(TestIds.task.priorityOption('high')));
+    await fireEvent.changeText(screen.getByTestId(TestIds.task.titleInput), 'Pay rent');
+    await act(async () => {
+      jest.advanceTimersByTime(900);
+    });
+    expect(m.createTask).not.toHaveBeenCalled();
+    await act(async () => {
+      jest.advanceTimersByTime(200);
+    });
+    expect(m.createTask).toHaveBeenCalledTimes(1);
+    expect(m.createTask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        project: personal,
+        title: 'Pay rent',
+        columnId: 'todo',
+        order: 'a9',
+        priority: 'high',
+        dueAt: null,
+      }),
+    );
+    // The task now exists: header actions appear (Share, ⋯, "+" for the next one).
+    expect(screen.getByTestId(TestIds.newTask.addAnother)).toBeOnTheScreen();
+    expect(screen.getByTestId(TestIds.task.pendingChip)).toBeOnTheScreen();
+  });
+
+  it('creates on leaving the title, never twice for blur plus the pause timer', async () => {
+    setupDraft();
+    await render(<NewTaskScreen context={{}} />);
+    const input = screen.getByTestId(TestIds.task.titleInput);
+    await fireEvent.changeText(input, 'Call plumber');
+    await fireEvent(input, 'blur');
+    expect(m.createTask).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      jest.advanceTimersByTime(2000);
+    });
+    expect(m.createTask).toHaveBeenCalledTimes(1);
+    expect(m.updateTask).not.toHaveBeenCalled();
+  });
+
+  it('later title edits rename the created task instead of creating another', async () => {
+    setupDraft();
+    await render(<NewTaskScreen context={{}} />);
+    await fireEvent.changeText(screen.getByTestId(TestIds.task.titleInput), 'Call');
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+    });
+    await fireEvent.changeText(screen.getByTestId(TestIds.task.titleInput), 'Call plumber');
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(m.createTask).toHaveBeenCalledTimes(1);
+    expect(m.updateTask).toHaveBeenCalledWith('personal_me', 'new1', { title: 'Call plumber' });
+  });
+
+  it('leaving with an empty title discards silently', async () => {
+    setupDraft();
+    const view = await render(<NewTaskScreen context={{}} />);
+    const input = screen.getByTestId(TestIds.task.titleInput);
+    await fireEvent.changeText(input, '   ');
+    await fireEvent(input, 'blur');
+    expect(screen.queryByTestId(TestIds.task.titleError)).toBeNull();
+    await view.unmount();
+    expect(m.createTask).not.toHaveBeenCalled();
+  });
+
+  it('leaving the screen right after typing still creates the task', async () => {
+    setupDraft();
+    const view = await render(<NewTaskScreen context={{}} />);
+    await fireEvent.changeText(screen.getByTestId(TestIds.task.titleInput), 'Buy milk');
+    await view.unmount();
+    expect(m.createTask).toHaveBeenCalledTimes(1);
+    expect(m.createTask).toHaveBeenCalledWith(expect.objectContaining({ title: 'Buy milk' }));
+  });
+
+  it('inside a project, starts from its status and day, and can pick another project', async () => {
+    setupDraft(home);
+    const due = new Date(2026, 11, 20, 12).getTime();
+    await render(<NewTaskScreen context={{ projectId: 'home', columnId: 'doing', dueMs: due }} />);
+    expect(screen.getByTestId(TestIds.task.projectRow)).toHaveTextContent(/Home setup$/);
+    expect(screen.getByTestId(TestIds.task.statusPill)).toHaveTextContent(/Doing/);
+    await fireEvent.changeText(screen.getByTestId(TestIds.task.titleInput), 'Fix shelf');
+    await fireEvent(screen.getByTestId(TestIds.task.titleInput), 'blur');
+    expect(m.createTask).toHaveBeenCalledWith(
+      expect.objectContaining({ project: home, columnId: 'doing', dueAt: due }),
+    );
+  });
+
+  it('a project picked before the first write is the one created in', async () => {
+    setupDraft();
+    await render(<NewTaskScreen context={{}} />);
+    await fireEvent.press(screen.getByTestId(TestIds.task.projectRow));
+    await fireEvent.press(screen.getByTestId(TestIds.newTask.projectOption('home')));
+    expect(screen.getByTestId(TestIds.task.projectRow)).toHaveTextContent(/Home setup$/);
+    await fireEvent.changeText(screen.getByTestId(TestIds.task.titleInput), 'Paint wall');
+    await fireEvent(screen.getByTestId(TestIds.task.titleInput), 'blur');
+    expect(m.createTask).toHaveBeenCalledWith(
+      expect.objectContaining({ project: home, columnId: 'todo' }),
+    );
+  });
+
+  it('after creation the Project row is a Move', async () => {
+    mockCanMove = true;
+    setupDraft();
+    await render(<NewTaskScreen context={{}} />);
+    await fireEvent.changeText(screen.getByTestId(TestIds.task.titleInput), 'Pay rent');
+    await fireEvent(screen.getByTestId(TestIds.task.titleInput), 'blur');
+    await fireEvent.press(screen.getByTestId(TestIds.task.projectRow));
+    expect(mockStartMove).toHaveBeenCalled();
+  });
+
+  it('"+" after creation opens a fresh draft in the same context', async () => {
+    setupDraft();
+    await render(<NewTaskScreen context={{}} />);
+    await fireEvent.changeText(screen.getByTestId(TestIds.task.titleInput), 'One');
+    await fireEvent(screen.getByTestId(TestIds.task.titleInput), 'blur');
+    await fireEvent.press(screen.getByTestId(TestIds.newTask.addAnother));
+    expect(screen.getByTestId(TestIds.task.titleInput)).toHaveProp('value', '');
+    expect(screen.queryByTestId(TestIds.newTask.addAnother)).toBeNull();
+    expect(m.createTask).toHaveBeenCalledTimes(1);
+  });
+
+  it('the Project menu lists only projects where you can add tasks (no Viewer projects)', async () => {
+    mockRoles = { club: 'viewer', home: 'member' };
+    setupDraft();
+    await render(<NewTaskScreen context={{}} />);
+    await fireEvent.press(screen.getByTestId(TestIds.task.projectRow));
+    expect(screen.getByTestId(TestIds.newTask.projectOption('personal_me'))).toBeOnTheScreen();
+    expect(screen.getByTestId(TestIds.newTask.projectOption('home'))).toBeOnTheScreen();
+    expect(screen.queryByTestId(TestIds.newTask.projectOption('club'))).toBeNull();
+  });
+
+  it('writes nothing in a project where you are a Viewer', async () => {
+    mockRoles = { club: 'viewer' };
+    setupDraft(club);
+    const view = await render(<NewTaskScreen context={{ projectId: 'club' }} />);
+    await fireEvent.changeText(screen.getByTestId(TestIds.task.titleInput), 'Sneaky');
+    await act(async () => {
+      jest.advanceTimersByTime(1500);
+    });
+    await view.unmount();
+    expect(m.createTask).not.toHaveBeenCalled();
   });
 });

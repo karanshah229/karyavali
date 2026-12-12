@@ -1,0 +1,143 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must use require. */
+import { render, screen } from '@testing-library/react-native';
+import * as React from 'react';
+
+import { TestIds } from '@/constants/test-ids';
+import { toTaskDoc } from '@/data/mappers';
+import { makeProject } from '@/features/tasks/__fixtures__/tasks';
+import { useAuthStore } from '@/stores/auth';
+
+import { ProjectScreen } from './project-screen';
+import { useBoardPrefs } from '../stores/board-prefs';
+
+/**
+ * J3 as a Viewer (12.1, D7/D8): no way to add a task (no "+", no "+ Add task"), while the
+ * Owner sees them. Data hooks are stubbed; the views are the real ones.
+ */
+let mockRole: 'owner' | 'member' | 'viewer' = 'viewer';
+const mockProject = makeProject({ id: 'home', ownerId: 'amit', memberIds: ['amit', 'me'] });
+const mockTasks = [
+  toTaskDoc('home', 't1', { title: 'Buy router', columnId: 'todo', order: 'a0', number: 1 }),
+];
+
+// No native Firebase in Jest: every export is a no-op (the data hooks used here are stubbed).
+function mockNoNative() {
+  return new Proxy(
+    {},
+    { get: (_t, key) => (key === '__esModule' ? true : jest.fn(() => () => undefined)) },
+  );
+}
+jest.mock('@react-native-firebase/firestore', () => mockNoNative());
+jest.mock('@react-native-firebase/app', () => mockNoNative());
+jest.mock('@react-native-firebase/functions', () => mockNoNative());
+jest.mock('@react-native-firebase/storage', () => mockNoNative());
+jest.mock('@react-native-firebase/database', () => mockNoNative());
+jest.mock('@react-native-firebase/auth', () => mockNoNative());
+jest.mock('@react-native-firebase/messaging', () => mockNoNative());
+
+// Animation and gesture natives: plain stand-ins (as in m3-components.test.tsx).
+jest.mock('expo-haptics', () => new Proxy({}, { get: () => jest.fn(() => Promise.resolve()) }));
+jest.mock('expo-localization', () => ({ getCalendars: () => [{ firstWeekday: 2 }] }));
+jest.mock('react-native-worklets', () => ({
+  scheduleOnRN: (fn: (...a: unknown[]) => void, ...args: unknown[]) => fn(...args),
+  runOnJS: (fn: unknown) => fn,
+}));
+jest.mock('react-native-reanimated', () => {
+  const { View, ScrollView, FlatList } = require('react-native');
+  const value = <T,>(v: T) => ({ get: () => v, set: () => undefined, value: v });
+  const known: Record<string, unknown> = {
+    __esModule: true,
+    default: { View, ScrollView, FlatList, createAnimatedComponent: (c: unknown) => c },
+    View,
+    ScrollView,
+    useSharedValue: value,
+    useAnimatedStyle: () => ({}),
+    useAnimatedScrollHandler: () => () => undefined,
+    useAnimatedRef: () => ({ current: null }),
+    useDerivedValue: (fn: () => unknown) => value(fn()),
+    measure: () => null,
+    withTiming: (v: unknown) => v,
+    withSpring: (v: unknown) => v,
+    runOnJS: (fn: unknown) => fn,
+  };
+  return new Proxy(known, { get: (t, k: string) => (k in t ? t[k] : () => undefined) });
+});
+jest.mock('react-native-gesture-handler', () => {
+  const chain: Record<string, unknown> = new Proxy({}, { get: () => () => chain }) as Record<
+    string,
+    unknown
+  >;
+  return {
+    GestureDetector: ({ children }: { children: React.ReactNode }) => children,
+    Gesture: new Proxy({}, { get: () => () => chain }),
+  };
+});
+
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn() }),
+  useLocalSearchParams: () => ({ projectId: 'home' }),
+  Stack: { Screen: require('@/features/tasks/__fixtures__/stubs').StackScreenStub },
+}));
+jest.mock(
+  '@/components/ui/alert-dialog',
+  () => require('@/features/tasks/__fixtures__/stubs').alertDialogStub,
+);
+jest.mock('@/data', () => {
+  const actual = jest.requireActual('@/data');
+  const { projectPermissions } = jest.requireActual('@karyavali/shared');
+  return {
+    ...actual,
+    useProject: () => ({ data: mockProject, loading: false, missing: false, error: null }),
+    useAllProjects: () => ({ data: [mockProject], loading: false, error: null }),
+    useBoardTasks: () => ({ data: mockTasks, loading: false, error: null }),
+    usePinLookup: () => ({ projects: new Set(), tasks: new Set(), pins: [] }),
+    useProjectRole: () => ({
+      role: mockRole,
+      permissions: projectPermissions(mockRole),
+      loading: false,
+    }),
+  };
+});
+jest.mock('@/data/saved-filters', () => ({
+  ...jest.requireActual('@/data/saved-filters'),
+  useSavedFilters: () => ({ all: [], place: [], loading: false, error: null }),
+  moveSavedFilterDoc: jest.fn(),
+}));
+jest.mock('@/features/members/hooks/use-person-directory', () => ({
+  usePersonDirectory: () => ({
+    get: (id: string) => ({ personId: id, name: id, avatarUrl: null, dormant: false }),
+    nameOf: (id: string) => id,
+  }),
+}));
+
+const addEntries = [
+  TestIds.project.fab,
+  TestIds.board.addTask('todo'),
+  TestIds.board.addFirstTask,
+  TestIds.project.emptyAddTask,
+];
+
+beforeEach(() => {
+  useAuthStore.setState({ pid: 'me' });
+});
+
+describe.each(['list', 'board', 'table', 'calendar'] as const)('ProjectScreen %s view', (view) => {
+  beforeEach(() => {
+    useBoardPrefs.getState().setView('home', view);
+  });
+
+  it('shows no add-task entry to a Viewer', async () => {
+    mockRole = 'viewer';
+    await render(<ProjectScreen />);
+    for (const id of addEntries) expect(screen.queryByTestId(id)).toBeNull();
+    expect(screen.queryByText(/Add task/)).toBeNull();
+  });
+
+  it('shows the "+" to a Member', async () => {
+    mockRole = 'member';
+    await render(<ProjectScreen />);
+    expect(screen.getByTestId(TestIds.project.fab)).toBeOnTheScreen();
+    // The views' own "+ Add task" entries render too (Calendar shows its one per selected day).
+    if (view !== 'calendar') expect(screen.getAllByText(/Add task/).length).toBeGreaterThan(0);
+  });
+});

@@ -25,7 +25,7 @@ type ChipProps = {
 };
 
 /**
- * Filter / quick-add chip (ux-spec §9, J3, T2). 36 dp visual, hit slop to 48 dp (§17). Selected
+ * Filter chip (ux-spec §9, J3). 36 dp visual, hit slop to 48 dp (§17). Selected
  * state is shown by fill + check-free border change + bold label, never colour alone (the label
  * weight changes and screen readers get "selected").
  */

@@ -3,7 +3,6 @@ import * as React from 'react';
 
 import { PrimingSheetHost } from '@/features/notifications';
 import { NumberChangedHost } from '@/features/number-change';
-import { QuickAddHost } from '@/features/quick-add';
 import { useSignedInEffects } from '@/features/session/use-signed-in-effects';
 import { useTabMemory } from '@/features/session/use-tab-memory';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -25,11 +24,9 @@ export default function AppLayout() {
         }}
       >
         <Stack.Screen name="(tabs)" />
-        {/* Task detail and History, pushed over the tabs (tab bar hidden). */}
+        {/* Task detail, new task (D7/D8) and History, pushed over the tabs (tab bar hidden). */}
         <Stack.Screen name="project" />
       </Stack>
-      {/* T2 Quick add, opened from My Tasks and project screens (openQuickAdd). */}
-      <QuickAddHost />
       {/* M2b: notification priming card (F6) and P8 Number changed (F9). */}
       <PrimingSheetHost />
       <NumberChangedHost />

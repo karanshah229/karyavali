@@ -153,6 +153,8 @@ import { draftKey, useDraft } from '../stores/comment-drafts';
 import { useRecentTasks } from '../stores/recent-tasks';
 import { taskStrings as T } from '../strings';
 
+import type { TaskDraftFields } from '../domain/task-draft';
+
 /**
  * T3 Task detail (push, tab bar hidden). Everything autosaves (§14.5): each change is one write
  * and one History entry. Offline edits are instant; the short ID shows "Pending" until synced.
@@ -271,16 +273,35 @@ function DeletedTask({ task, project }: { task: TaskDoc; project: ProjectDoc | n
 
 type DetailsAdd = { subtask: number; checklist: number };
 
-function TaskDetail({
+/**
+ * New task (D7/D8): T3 shows a draft until the task is written. Rows change the draft, the title
+ * save creates the task, and the sections that need a task (subtasks, checklist, relations,
+ * attachments, Add details, Comments / History) appear once it exists.
+ */
+export type TaskDraftController = {
+  saveTitle(title: string): void;
+  set(patch: Partial<Omit<TaskDraftFields, 'projectId' | 'assignees'>>): void;
+  setProject(projectId: string): void;
+  pickAssignees(result: PeoplePickerResult): void;
+  /** Projects the draft can go to (the Personal one reads "No project"). */
+  projects: readonly ProjectDoc[];
+};
+
+export function TaskDetail({
   task,
   project,
   role,
   focusFieldId = null,
+  draft = null,
+  onAddAnother,
 }: {
   task: TaskDoc;
   project: ProjectDoc | null;
   role: TaskRights['role'];
   focusFieldId?: string | null;
+  draft?: TaskDraftController | null;
+  /** New-task screen: after creation, a header "+" opens the next new task (same context). */
+  onAddAnother?: () => void;
 }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -333,6 +354,7 @@ function TaskDetail({
   const priorityMenu = React.useRef<MenuHandle>(null);
   const moreMenu = React.useRef<MenuHandle>(null);
   const addMenu = React.useRef<MenuHandle>(null);
+  const projectMenu = React.useRef<MenuHandle>(null);
   const dateSheet = React.useRef<DateSheetHandle>(null);
   const tagSheet = React.useRef<TagSheetHandle>(null);
   const editor = React.useRef<DescriptionEditorHandle>(null);
@@ -364,7 +386,7 @@ function TaskDetail({
   } | null>(null);
 
   React.useEffect(() => {
-    useRecentTasks.getState().open({ projectId: task.projectId, taskId: task.id });
+    if (task.id) useRecentTasks.getState().open({ projectId: task.projectId, taskId: task.id });
   }, [task.projectId, task.id]);
 
   const tab: ActivityTab =
@@ -389,7 +411,7 @@ function TaskDetail({
   });
   const readOnly = !rights.edit || m3.moving;
   // M4 custom fields (12B.5): Owners and Members set values; Viewers and task-only people read.
-  const hasFields = !!project && liveFieldDefs(project.fieldDefs).length > 0;
+  const hasFields = !draft && !!project && liveFieldDefs(project.fieldDefs).length > 0;
   const fieldsEditable = canSetFieldValues(role) && !task.archived && !m3.moving;
   const column = columnOf(project, task.columnId);
   const pinned = pinnedTasks.has(`${task.projectId}/${task.id}`);
@@ -432,6 +454,7 @@ function TaskDetail({
     personId: pid,
     enabled:
       !!pid &&
+      !draft &&
       showsPresence({
         projectMemberCount: project?.memberIds.length ?? 1,
         assigneeIds: task.assigneeIds,
@@ -544,9 +567,10 @@ function TaskDetail({
       valueMs: kind === 'due' ? due : start,
       hasTime: kind === 'due' ? task.dueHasTime === true : task.startHasTime === true,
       otherMs: kind === 'start' ? due : start,
-      repeat: linked
-        ? undefined
-        : { current: recurrence, taskId: task.id, editable: repeatEditable },
+      repeat:
+        linked || draft
+          ? undefined
+          : { current: recurrence, taskId: task.id, editable: repeatEditable },
       page,
     });
 
@@ -572,6 +596,10 @@ function TaskDetail({
 
   const onPicked = (result: PeoplePickerResult) => {
     if (result.mode !== 'assign') return;
+    if (draft) {
+      draft.pickAssignees(result);
+      return;
+    }
     // Known people are written at once; numbers not on Karyavali yet queue until online (F2).
     assignPicked(task, project?.memberIds ?? [], result, {
       setAssignees: actions.setAssignees,
@@ -645,7 +673,7 @@ function TaskDetail({
   return (
     <TaskAttachmentsContext.Provider value={attachments.context}>
       <View
-        testID={TestIds.task.screen}
+        testID={onAddAnother ? TestIds.newTask.screen : TestIds.task.screen}
         className="flex-1 bg-background"
         onTouchStart={outsideTap.onTouchStart}
         onTouchEnd={outsideTap.onTouchEnd}
@@ -657,28 +685,40 @@ function TaskDetail({
             headerTitle: () => (
               <PresencePill people={hereNow} person={(id) => directory.person(id)} />
             ),
-            headerRight: () => (
-              <View className="flex-row items-center">
-                <Pressable
-                  testID={TestIds.taskShare}
-                  onPress={() => shareSheet.current?.present()}
-                  className="h-12 w-12 items-center justify-center"
-                  accessibilityRole="button"
-                  accessibilityLabel={SS.button}
-                >
-                  <Icon as={Share2} size={22} className="text-primary" />
-                </Pressable>
-                <Pressable
-                  testID={TestIds.task.more}
-                  onPress={() => moreMenu.current?.present()}
-                  className="h-12 w-12 items-center justify-center"
-                  accessibilityRole="button"
-                  accessibilityLabel={T.detail.more}
-                >
-                  <Icon as={Ellipsis} size={24} className="text-primary" />
-                </Pressable>
-              </View>
-            ),
+            headerRight: () =>
+              draft ? null : (
+                <View className="flex-row items-center">
+                  {onAddAnother ? (
+                    <Pressable
+                      testID={TestIds.newTask.addAnother}
+                      onPress={onAddAnother}
+                      className="h-12 w-12 items-center justify-center"
+                      accessibilityRole="button"
+                      accessibilityLabel={T.newTask.addAnother}
+                    >
+                      <Icon as={Plus} size={24} className="text-primary" />
+                    </Pressable>
+                  ) : null}
+                  <Pressable
+                    testID={TestIds.taskShare}
+                    onPress={() => shareSheet.current?.present()}
+                    className="h-12 w-12 items-center justify-center"
+                    accessibilityRole="button"
+                    accessibilityLabel={SS.button}
+                  >
+                    <Icon as={Share2} size={22} className="text-primary" />
+                  </Pressable>
+                  <Pressable
+                    testID={TestIds.task.more}
+                    onPress={() => moreMenu.current?.present()}
+                    className="h-12 w-12 items-center justify-center"
+                    accessibilityRole="button"
+                    accessibilityLabel={T.detail.more}
+                  >
+                    <Icon as={Ellipsis} size={24} className="text-primary" />
+                  </Pressable>
+                </View>
+              ),
           }}
         />
         {/*
@@ -706,57 +746,62 @@ function TaskDetail({
               onPress={() => attachments.openViewer(coverAttachment.id)}
             />
           ) : null}
-          {/* Breadcrumb: project · short ID (or Pending). Plain text for task-only people. */}
-          <View className="flex-row flex-wrap items-center gap-x-2">
-            {taskOnly ? (
-              <View className="min-h-12 justify-center">
-                <Text variant="subhead" className="text-muted-foreground">
-                  {project?.name ?? ''}
-                </Text>
-              </View>
-            ) : (
-              <Pressable
-                testID={TestIds.task.breadcrumbProject}
-                onPress={() =>
-                  router.push({
-                    pathname: '/project/[projectId]',
-                    params: { projectId: task.projectId },
-                  } as never)
-                }
-                className="min-h-12 justify-center"
-                accessibilityRole="link"
-                accessibilityLabel={fmt(T.detail.projectLabel, { name: project?.name ?? '' })}
-              >
-                <Text variant="subhead" className="text-primary">
-                  {project?.name ?? ''}
-                </Text>
-              </Pressable>
-            )}
-            <Text variant="subhead" className="text-muted-foreground" accessibilityElementsHidden>
-              ·
-            </Text>
-            {shortId ? (
-              <Pressable
-                testID={TestIds.task.shortId}
-                onLongPress={() => copyText(shortId)}
-                className="min-h-12 justify-center"
-                accessibilityRole="button"
-                accessibilityLabel={fmt(T.detail.idLabel, { id: shortId })}
-                accessibilityActions={[{ name: 'longpress', label: T.detail.menu.copyId }]}
-                onAccessibilityAction={() => copyText(shortId)}
-              >
-                <Text
-                  variant="subhead"
-                  className="text-muted-foreground"
-                  style={{ fontVariant: ['tabular-nums'] }}
+          {/*
+            Breadcrumb: project · short ID (or Pending). Plain text for task-only people. A new
+            task's draft has neither yet (F-4d ii): it appears once the task is written.
+          */}
+          {draft ? null : (
+            <View className="flex-row flex-wrap items-center gap-x-2">
+              {taskOnly ? (
+                <View className="min-h-12 justify-center">
+                  <Text variant="subhead" className="text-muted-foreground">
+                    {project?.name ?? ''}
+                  </Text>
+                </View>
+              ) : (
+                <Pressable
+                  testID={TestIds.task.breadcrumbProject}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/project/[projectId]',
+                      params: { projectId: task.projectId },
+                    } as never)
+                  }
+                  className="min-h-12 justify-center"
+                  accessibilityRole="link"
+                  accessibilityLabel={fmt(T.detail.projectLabel, { name: project?.name ?? '' })}
                 >
-                  {shortId}
-                </Text>
-              </Pressable>
-            ) : (
-              <PendingChip testID={TestIds.task.pendingChip} />
-            )}
-          </View>
+                  <Text variant="subhead" className="text-primary">
+                    {project?.name ?? ''}
+                  </Text>
+                </Pressable>
+              )}
+              <Text variant="subhead" className="text-muted-foreground" accessibilityElementsHidden>
+                ·
+              </Text>
+              {shortId ? (
+                <Pressable
+                  testID={TestIds.task.shortId}
+                  onLongPress={() => copyText(shortId)}
+                  className="min-h-12 justify-center"
+                  accessibilityRole="button"
+                  accessibilityLabel={fmt(T.detail.idLabel, { id: shortId })}
+                  accessibilityActions={[{ name: 'longpress', label: T.detail.menu.copyId }]}
+                  onAccessibilityAction={() => copyText(shortId)}
+                >
+                  <Text
+                    variant="subhead"
+                    className="text-muted-foreground"
+                    style={{ fontVariant: ['tabular-nums'] }}
+                  >
+                    {shortId}
+                  </Text>
+                </Pressable>
+              ) : (
+                <PendingChip testID={TestIds.task.pendingChip} />
+              )}
+            </View>
+          )}
           {taskOnly ? (
             <View
               testID={TestIds.taskCollab.accessNote}
@@ -840,7 +885,7 @@ function TaskDetail({
                 testID={TestIds.task.circle}
                 category={task.statusCategory}
                 title={task.title}
-                disabled={!rights.changeStatus || !project}
+                disabled={!rights.changeStatus || !project || !!draft}
                 size={28}
                 ring={ring}
                 onPress={() =>
@@ -855,7 +900,9 @@ function TaskDetail({
             <TitleEditor
               value={task.title}
               readOnly={readOnly}
-              onSave={(t) => actions.renameTask(task, t)}
+              draft={!!draft}
+              placeholder={draft ? T.newTask.titlePlaceholder : undefined}
+              onSave={(t) => (draft ? draft.saveTitle(t) : actions.renameTask(task, t))}
             />
           </View>
 
@@ -885,8 +932,8 @@ function TaskDetail({
               testID={TestIds.task.projectRow}
               icon={Folder}
               label={T.detail.project}
-              readOnly={!m3.canMove || m3.moving}
-              onPress={m3.startMove}
+              readOnly={draft ? false : !m3.canMove || m3.moving}
+              onPress={draft ? () => projectMenu.current?.present() : m3.startMove}
               accessibilityLabel={fmt(T.detail.projectRowLabel, { name: projectName })}
             >
               <Text className={project?.personal ? 'text-muted-foreground' : undefined}>
@@ -899,10 +946,15 @@ function TaskDetail({
               directory={directory}
               viewerId={pid}
               onOpenPicker={openPicker}
-              onSetMode={(mode) => project && actions.setCompletionMode(project, task, mode)}
+              onSetMode={(mode) =>
+                draft
+                  ? draft.set({ completionMode: mode })
+                  : project && actions.setCompletionMode(project, task, mode)
+              }
               pending={pendingAssignees}
               onRetryPending={retryMemberOp}
               onMarkPart={(isDone) =>
+                !draft &&
                 project &&
                 completion.markPart(project, task, isDone, {
                   onlyOwnCompletion: onlyOwn,
@@ -1056,14 +1108,16 @@ function TaskDetail({
           </View>
 
           {/* Not-on-Karyavali invite banner (mobile-people, 12.4.3) */}
-          <View className="mt-3">
-            <InviteBanner
-              taskId={task.id}
-              taskTitle={task.title}
-              assigneeIds={task.assigneeIds}
-              onSendWhatsApp={(ids) => shareSheet.current?.present({ only: ids })}
-            />
-          </View>
+          {draft ? null : (
+            <View className="mt-3">
+              <InviteBanner
+                taskId={task.id}
+                taskTitle={task.title}
+                assigneeIds={task.assigneeIds}
+                onSendWhatsApp={(ids) => shareSheet.current?.present({ only: ids })}
+              />
+            </View>
+          )}
 
           {/* Description (T9) */}
           <View className="mt-4">
@@ -1071,11 +1125,13 @@ function TaskDetail({
               ref={editor}
               value={task.description ?? ''}
               readOnly={readOnly}
-              onSave={(text) => actions.setDescription(task, text)}
+              onSave={(text) =>
+                draft ? draft.set({ description: text }) : actions.setDescription(task, text)
+              }
             />
           </View>
 
-          {project ? (
+          {project && !draft ? (
             <SubtasksSection
               subtasks={subtasks}
               project={project}
@@ -1109,42 +1165,48 @@ function TaskDetail({
             />
           ) : null}
 
-          <ChecklistSection
-            items={task.checklist ?? []}
-            readOnly={readOnly}
-            canTick={rights.tickChecklist}
-            addRequest={addRequest.checklist}
-            onAdd={(text) => actions.addChecklistItem(task, text)}
-            onToggle={(id) => actions.toggleChecklistItem(task, id)}
-            onEdit={(id, text) => actions.editChecklistItem(task, id, text)}
-            onRemove={(id) => actions.removeChecklistItem(task, id)}
-            onDeleteAll={() => actions.deleteChecklist(task)}
-          />
+          {draft ? null : (
+            <ChecklistSection
+              items={task.checklist ?? []}
+              readOnly={readOnly}
+              canTick={rights.tickChecklist}
+              addRequest={addRequest.checklist}
+              onAdd={(text) => actions.addChecklistItem(task, text)}
+              onToggle={(id) => actions.toggleChecklistItem(task, id)}
+              onEdit={(id, text) => actions.editChecklistItem(task, id, text)}
+              onRemove={(id) => actions.removeChecklistItem(task, id)}
+              onDeleteAll={() => actions.deleteChecklist(task)}
+            />
+          )}
 
-          <RelationsSection
-            task={task}
-            project={project}
-            relations={relations}
-            canEdit={rights.editRelations}
-            highlight={highlight}
-            onOpen={goTask}
-            onRemove={(id) => removeRelation(task, id)}
-            onAdd={() => relationSheet.current?.present()}
-            onResolve={(id, info) => blockers.current.set(id, info)}
-            onLayout={(y) => {
-              relationsY.current = y;
-            }}
-          />
+          {draft ? null : (
+            <RelationsSection
+              task={task}
+              project={project}
+              relations={relations}
+              canEdit={rights.editRelations}
+              highlight={highlight}
+              onOpen={goTask}
+              onRemove={(id) => removeRelation(task, id)}
+              onAdd={() => relationSheet.current?.present()}
+              onResolve={(id, info) => blockers.current.set(id, info)}
+              onLayout={(y) => {
+                relationsY.current = y;
+              }}
+            />
+          )}
 
-          <AttachmentsSection
-            task={task}
-            controller={attachments}
-            canAdd={rights.edit}
-            adding={attachAdding}
-            onAddingChange={setAttachAdding}
-          />
+          {draft ? null : (
+            <AttachmentsSection
+              task={task}
+              controller={attachments}
+              canAdd={rights.edit}
+              adding={attachAdding}
+              onAddingChange={setAttachAdding}
+            />
+          )}
 
-          {detailsOptions.length > 0 ? (
+          {detailsOptions.length > 0 && !draft ? (
             <Pressable
               testID={TestIds.task.addDetails}
               onPress={() => addMenu.current?.present()}
@@ -1157,50 +1219,52 @@ function TaskDetail({
             </Pressable>
           ) : null}
 
-          <ActivitySection
-            task={task}
-            project={project}
-            tab={tab}
-            onTab={setTabChoice}
-            comments={comments.data}
-            commentsLoading={comments.loading}
-            rights={rights}
-            directory={directory}
-            viewerId={pid}
-            onHistoryAction={onHistoryAction}
-            taskLabel={taskLabel}
-            composer={
-              <Composer
-                inline
-                task={task}
-                project={project}
-                rights={rights}
-                directory={directory}
-                viewerId={pid}
-                mentionInput={{
-                  viewerId: pid,
-                  taskOnly,
-                  assigneeIds: task.assigneeIds,
-                  creatorId: task.creatorId,
-                  commenterIds,
-                  memberIds,
-                  contacts: mentionContacts,
-                }}
-                onAddToProject={(ids) =>
-                  project &&
-                  addMembers(
-                    project.id,
-                    ids.map((id) => ({
-                      personId: id,
-                      personState: directory.person(id).dormant ? 'dormant' : 'active',
-                    })),
-                    'member',
-                  )
-                }
-                onSent={() => scroll.current?.scrollToEnd({ animated: true })}
-              />
-            }
-          />
+          {draft ? null : (
+            <ActivitySection
+              task={task}
+              project={project}
+              tab={tab}
+              onTab={setTabChoice}
+              comments={comments.data}
+              commentsLoading={comments.loading}
+              rights={rights}
+              directory={directory}
+              viewerId={pid}
+              onHistoryAction={onHistoryAction}
+              taskLabel={taskLabel}
+              composer={
+                <Composer
+                  inline
+                  task={task}
+                  project={project}
+                  rights={rights}
+                  directory={directory}
+                  viewerId={pid}
+                  mentionInput={{
+                    viewerId: pid,
+                    taskOnly,
+                    assigneeIds: task.assigneeIds,
+                    creatorId: task.creatorId,
+                    commenterIds,
+                    memberIds,
+                    contacts: mentionContacts,
+                  }}
+                  onAddToProject={(ids) =>
+                    project &&
+                    addMembers(
+                      project.id,
+                      ids.map((id) => ({
+                        personId: id,
+                        personState: directory.person(id).dormant ? 'dormant' : 'active',
+                      })),
+                      'member',
+                    )
+                  }
+                  onSent={() => scroll.current?.scrollToEnd({ animated: true })}
+                />
+              }
+            />
+          )}
           {/* F-4d viii: nothing below Comments / History (History has who created it). */}
         </KeyboardAwareScrollView>
 
@@ -1209,24 +1273,28 @@ function TaskDetail({
           project={project}
           currentColumnId={task.columnId}
           onSelect={(columnId) =>
-            project &&
-            completion.moveTo(project, task, columnId, {
-              onlyOwnCompletion: onlyOwn,
-              resolveBlocker,
-            })
+            draft
+              ? draft.set({ columnId })
+              : project &&
+                completion.moveTo(project, task, columnId, {
+                  onlyOwnCompletion: onlyOwn,
+                  resolveBlocker,
+                })
           }
         />
         <PriorityMenu
           ref={priorityMenu}
           value={task.priority ?? null}
-          onSelect={(p) => actions.setPriority(task, p)}
+          onSelect={(p) => (draft ? draft.set({ priority: p }) : actions.setPriority(task, p))}
         />
         <DateSheet
           ref={dateSheet}
           onApply={(kind, valueMs, hasTime) =>
-            actions.setDate(task, kind, valueMs, hasTime, kind === 'due' ? due : start)
+            draft
+              ? kind === 'due' && draft.set({ dueMs: valueMs, dueHasTime: hasTime })
+              : actions.setDate(task, kind, valueMs, hasTime, kind === 'due' ? due : start)
           }
-          onRepeat={repeatEditable ? (next) => actions.setRepeat(task, next) : undefined}
+          onRepeat={repeatEditable && !draft ? (next) => actions.setRepeat(task, next) : undefined}
         />
         {!linked ? (
           <TimeSpentSheet
@@ -1265,7 +1333,9 @@ function TaskDetail({
             tags={project.tags}
             canCreate={rights.access === 'full'}
             onCreate={(name, color) => createTag(project, { name, color })}
-            onApply={(ids) => actions.setTags(task, project, ids)}
+            onApply={(ids) =>
+              draft ? draft.set({ tagIds: [...ids] }) : actions.setTags(task, project, ids)
+            }
           />
         ) : null}
         <OptionMenu
@@ -1296,6 +1366,24 @@ function TaskDetail({
               setAddRequest((r) => ({ ...r, [key]: r[key] + 1 }));
           }}
         />
+        {draft ? (
+          <OptionMenu
+            ref={projectMenu}
+            title={T.newTask.projectPickerTitle}
+            sections={[
+              {
+                options: draft.projects.map((p) => ({
+                  key: p.id,
+                  label: p.personal ? T.detail.noProject : p.name,
+                  checked: p.id === task.projectId,
+                  testID: TestIds.newTask.projectOption(p.id),
+                })),
+              },
+            ]}
+            testID={TestIds.newTask.projectMenu}
+            onSelect={(key) => draft.setProject(key)}
+          />
+        ) : null}
         {rights.manageAssignees ? (
           <PeoplePicker ref={picker} onDone={(result) => onPicked(result)} />
         ) : null}

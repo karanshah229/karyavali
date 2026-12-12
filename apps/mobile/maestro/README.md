@@ -94,7 +94,7 @@ reruns never collide and the Projects list stays short.
 | `m1-statuses-tags.yaml` | m1, settings | J6/J7 add "Review" (In progress), rename, move a task into it, delete with fallback to To do; J8 tag create / rename / delete |
 | `m1-list-filter.yaml` | m1, board | List view, J4 priority filter, Reset, "High priority" chip, sort by Due date ("Sorted by" note, order) |
 | `m1-task-detail.yaml` | m1, task | T3 rename, priority, due Tomorrow, new tag, checklist add + check, subtask add + drill in, History sentences (§16.3), archive from the menu (pops back, card leaves the board) |
-| `m1-my-tasks.yaml` | m1, task | T1 sections Overdue / Today / Upcoming / No due date (yesterday picked in the system date picker), quick add from the My Tasks "+" |
+| `m1-my-tasks.yaml` | m1, task | T1 sections Overdue / Today / Upcoming / No due date (yesterday picked in the system date picker), New task (T3 draft, D7/D8) from the My Tasks "+" |
 | `m1-search.yaml` | m1, task | X1 finds the task and the project; tapping opens T3 |
 
 ### M2a flows (tag `m2a`)

@@ -632,23 +632,13 @@ export const TestIds = {
     unarchive: (projectId: string) => `archived-projects.unarchive-${slug(projectId)}`,
     emptyTitle: 'archived-projects.empty-title',
   },
-  /** T2 Quick add */
-  quickAdd: {
-    sheet: 'quick-add.sheet',
-    titleInput: 'quick-add.title-input',
-    notesInput: 'quick-add.notes-input',
-    suggestion: 'quick-add.suggestion',
-    projectChip: 'quick-add.project-chip',
-    statusChip: 'quick-add.status-chip',
-    dueChip: 'quick-add.due-chip',
-    dueClear: 'quick-add.due-clear',
-    priorityChip: 'quick-add.priority-chip',
-    tagsChip: 'quick-add.tags-chip',
-    option: (key: string) => `quick-add.option-${slug(key)}`,
-    expand: 'quick-add.expand',
-    add: 'quick-add.add',
-    counter: 'quick-add.counter',
-    fab: 'quick-add.fab',
+  /** New task: T3 as a draft (D7/D8, F-4d i; replaces T2 Quick add) */
+  newTask: {
+    screen: 'new-task.screen',
+    fab: 'new-task.fab',
+    addAnother: 'new-task.add-another',
+    projectMenu: 'new-task.project-menu',
+    projectOption: (projectId: string) => `new-task.project-option-${slug(projectId)}`,
   },
 
   // ---------------------------------------------------------------------------------------------

@@ -71,7 +71,7 @@ The proposal is a good base: a small tab set, My Tasks as home, progressive disc
 | Task detail container | Full-height sheet | Change | Push. Tab bar hides on detail (as in Messages) to free room for the comment composer later. |
 | Task detail hierarchy | Title, status, rows, "Add details", description, collapsed sections, Comments · History | Mostly agree | Fixed core rows (change 6). Subtasks and Checklist are expanded, not collapsed, when present: they are what you came for. M1 shows History alone; Comments · History segmented from M2. |
 | Overflow menu | Share, Copy, Move, Archive, Delete | Adjust | Share is a visible nav-bar button (M2), as in the old app where WhatsApp was the signature action. Menu: Pin, (M3) Move, Copy, Add to another project, Archive, Delete. |
-| Quick add | Bottom sheet, chips, Return keeps open | Agree, add | Status chip when added from a column; date suggestion chip when the title contains "today", "tomorrow" or a weekday (opt-in tap, never silent parsing); expand button to open full detail; drafts survive dismissal. |
+| Quick add (superseded by D7/D8: New task opens T3 as a draft) | Bottom sheet, chips, Return keeps open | Agree, add | Status chip when added from a column; date suggestion chip when the title contains "today", "tomorrow" or a weekday (opt-in tap, never silent parsing); expand button to open full detail; drafts survive dismissal. |
 | People picker | Search, members, contacts on app, not on app, add by number | Agree, add | "You" at the top; selected people as chips; contacts with several numbers listed per number; inline contacts priming when access is not yet granted; first-time disclosure that assigning adds the person to the project (decision #5). |
 | Invite after assigning dormant contact | "Invite on WhatsApp" right after | Change | Inline banner in the task detail with "Send on WhatsApp" and "Not now". |
 | Onboarding | Phone → OTP → Name → Avatar → Welcome | Change | Welcome → Phone → Code → Profile. Country defaults to India +91 or the last-used number's country (D1). |
@@ -141,9 +141,9 @@ flowchart TD
   PSET --> ART[Archived tasks]
   PSET --> DLT[Deleted tasks]
 
-  MT & PS -->|+ sheet| QA[Quick add]
+  MT & PS -->|+| QA[New task: T3 draft]
   MT & PS & SR & IN --> TD[Task detail]
-  QA -->|expand| TD
+  QA -->|title written| TD
   TD -->|push| TD
   TD -->|menu| STP[Status picker]
   TD -->|sheet| DP[Date picker]
@@ -229,17 +229,17 @@ ID prefixes: O onboarding, S shell, P profile, T tasks, J projects, X search, I 
 | J9 | Archived tasks | Restore archived tasks | J5; Done column menu | Push | M1 |
 | J10 | Deleted tasks | Restore deleted tasks (owner) | J5 | Push | M1 |
 | J11 | Archived projects | Restore archived projects | J1 bottom row | Push | M1 |
-| T2 | Quick add | Create tasks fast | "+" on T1 and J3; column "Add task" | Bottom sheet on keyboard | M1 |
+| T2 | New task (D7/D8: T3 as a draft; was Quick add) | Create a task | "+" on T1 and J3; column / section / day "+ Add task" | Push (T3 layout) | M1 |
 | T3 | Task detail | Everything about one task | Card or row tap; push; Inbox; Search; subtask row | Push | M1 |
 | T4 | Status picker | Change status | Status pill; card menu "Move to…" | Menu (sheet if more than 8 statuses) | M1 |
-| T5 | Date picker | Due date and Start date | Detail rows; quick add chip | Sheet (medium) | M1 |
-| T6 | Priority picker | Priority | Detail row; quick add chip | Menu | M1 |
-| T7 | Tag picker | Choose and create tags | Detail row; quick add chip | Sheet (medium) | M1 |
+| T5 | Date picker | Due date and Start date | Detail rows (also in the new-task draft) | Sheet (medium) | M1 |
+| T6 | Priority picker | Priority | Detail row (also in the new-task draft) | Menu | M1 |
+| T7 | Tag picker | Choose and create tags | Detail row (also in the new-task draft) | Sheet (medium) | M1 |
 | T8 | Full history | All History entries | T3 "Show all history" | Push | M1 |
 | T9 | Description editor | Edit description with formatting | T3 description tap | In place (keyboard toolbar) | M1 |
 | X1 | Search | Find projects and tasks on this phone | Tab | Tab root | M0 empty, M1 full |
 | I1 | Inbox | What changed for me | Tab; push notification | Tab root | M2 |
-| T10 | People picker | Choose assignees and members (mentions use an inline list, 12.4.7) | Assignees row; quick add chip; Members "Add" | Sheet (large) | M2 |
+| T10 | People picker | Choose assignees and members (mentions use an inline list, 12.4.7) | Assignees row (also in the new-task draft); Members "Add" | Sheet (large) | M2 |
 | T11 | Share on WhatsApp | Pick recipients, preview, send | Task detail Share button; invite banner (M2b) | Sheet (medium) | M2b |
 | T12 | Add relation | Blocked by, blocks, relates to | Task detail "Add details"; Relations "+ Add relation" | Sheet (large, search) | M2 |
 | T13 | Complete while blocked | Warn and override | Completing a blocked task | Alert (iOS) / dialog (Android) | M2 |
@@ -283,14 +283,14 @@ ID prefixes: O onboarding, S shell, P profile, T tasks, J projects, X search, I 
 | Use | When | Examples |
 |---|---|---|
 | **Push** | A place you go to and may go deeper from; content you read | Project screen, Task detail, Project settings, Full history, People |
-| **Sheet** | A short task that ends by returning where you were; creating something | Quick add, New project, Date picker, Tag picker, People picker, Share, Filter and sort |
+| **Sheet** | A short task that ends by returning where you were; creating something | New project, Date picker, Tag picker, People picker, Share, Filter and sort |
 | **Menu** (iOS pull-down / Android dropdown) | Pick one of up to about 8 short options, no explanation needed | Status picker, Priority picker, ⋯ overflow, Sort order |
 | **Alert / dialog** | A decision with consequences, 2–3 buttons | Delete task, Complete while blocked, Sign out, Archive project |
 | **Inline banner** | Optional follow-up that must not block | "Not on Karyavali yet" invite, contacts priming in the picker |
 
 Further rules:
 - Never stack more than one sheet. If a sheet needs a sub-choice, push inside the sheet's own navigation stack (iOS) or replace the sheet content (Android).
-- Sheets with typed input are never dismissed by an accidental swipe without keeping the draft. Quick add keeps its draft; New project asks "Discard this project?" only if a name was typed.
+- Sheets with typed input are never dismissed by an accidental swipe without keeping the draft. New project asks "Discard this project?" only if a name was typed.
 - Destructive actions sit last in menus, in red, with an icon, and always go through an alert.
 
 ---
@@ -307,7 +307,7 @@ flowchart LR
   B -->|Send code| C[O4 Code]
   C -->|auto-submit| D[O5 Profile]
   D -->|Done| E[T1 My Tasks empty]
-  E -->|+| F[T2 Quick add]
+  E -->|+| F[T2 New task]
   F -->|Return| G[Task in No due date]
 ```
 
@@ -318,7 +318,7 @@ flowchart LR
 5. **O5 Your profile.** Type a name. Photo is optional. Tap "Done".
 6. In the background the app creates the **Personal** project (key `ME`, see assumption A3) with statuses To do, In progress, Done (D17; older Personal projects keep "Doing").
 7. **T1 My Tasks** shows the first-run empty state: "Add your first task" with a primary button of the same name. The floating "+" pulses once (skipped with Reduce Motion).
-8. Tap the button or "+". **T2 Quick add** opens with the keyboard up and the Project chip showing "Personal".
+8. Tap the button or "+". **T2 New task** (T3 as a draft) opens with the title focused, the keyboard up and the Project row showing "No project".
 9. Type "Buy milk", press Return. A light haptic; the task appears under "No due date" behind the sheet. The field clears for the next task.
 10. Swipe the sheet down. Done: 4 screens of onboarding, about 6 taps plus typing.
 
@@ -700,7 +700,7 @@ iOS: large sheet with its own nav stack, "Done" at top right. Android: push with
 | Sync | "All changes saved" (check icon) / "Saving 3 changes…" / "1 change couldn't be saved" + "Details" | Only the error state is tappable → list of failed items with "Copy" / "Dismiss" | M1 |
 | General | "People" | Subtitle "Contacts: On / Off / Limited" → P3 | M0 |
 | General | "Appearance" | "System" / "Light" / "Dark" → P5 | M0 |
-| General | "Default project" | Project name → picker; used by quick add outside a project | M1 |
+| General | "Default project" | Project name → picker; used by New task outside a project (D7/D8 today: the Personal project) | M1 |
 | General | "Notifications" | → P7 | M2 |
 | Data | "Import and export" | → P11 (12B.12) | M4 |
 | About | "About Karyavali" | → P6 | M0 |
@@ -766,7 +766,7 @@ Purpose: what needs me, across all projects. "Mine" = tasks assigned to me, plus
 | List | Section "Upcoming" | Rows, sub-labelled by day ("Tomorrow", "Mon 1 Dec") | Next 14 days, then grouped by month |
 | List | Section "No due date" | Rows | Sorted by priority, then created. Collapsible (F-4a) |
 | List | Section "Completed" (collapsed) | "Completed today ({n})" chevron | Expands in place |
-| Floating | "+" | "New task" | → T2 with Project = Default project |
+| Floating | "+" | "New task" | → T2 New task with the Personal project ("No project") |
 
 **Filter sheet** (F-4b, replaces the View options menu): "Saved filters" (12.14) · Show: "Mine" ✓ / "Created by me" · Completed: switch "Show completed". Footer "Reset" · "Save filter…" · "Show {n} tasks". The filter icon is on when Show or Show completed differs from the default, or a saved filter is on. **Sort sheet:** Sort: "Due date" ✓ / "Priority" · Group: "By due date" ✓ / "By project"; footer "Done". The sort icon is on when either differs from the default ("Sort, Priority · By project").
 
@@ -822,7 +822,7 @@ Swipe: leading "Pin"; trailing "Archive". Long-press menu: "Pin"/"Unpin", "Proje
 | Footnote | Text | "Starts with To do, In progress and Done. You can change these later." | — |
 | (M4) | Row | "Start from a template" | → J22 (12B.16) |
 
-The project key is internal (D9, 2026-12-12): no Key field. It is made from the name (first letters, 2–5 chars, A–Z and 0–9, starts with a letter; "PR" when nothing usable) and numbered when one of your projects already uses it (HS → HS2). Task IDs (HS-12) show as before. On Create: sheet closes, J3 of the new project pushes, quick add is **not** auto-opened (the empty board invites it).
+The project key is internal (D9, 2026-12-12): no Key field. It is made from the name (first letters, 2–5 chars, A–Z and 0–9, starts with a letter; "PR" when nothing usable) and numbered when one of your projects already uses it (HS → HS2). Task IDs (HS-12) show as before. On Create: sheet closes, J3 of the new project pushes, New task is **not** auto-opened (the empty board invites it).
 
 ### J3 Project screen
 
@@ -837,7 +837,7 @@ Two views share one screen. Pushed from J1; tab bar visible.
 | View | — | — | Opens in List until the user picks a view for this project; the pick is remembered per project on this device (F-5a). No view-switcher row: the space goes to content (F-5f) |
 | Sub-header | Search / filter / sort bar (9.9) | Search box "Search in this project" · Filter icon · Sort icon | Search filters the current view as you type. Filter → J4 Filter sheet; Sort → J4 Sort sheet (F-5h: no chips row) |
 | Content | Board view or List view | See below | — |
-| Floating | "+" | "New task" | → T2 with project set and status = first Not started status (or, on Board view, the status of the column currently in view) |
+| Floating | "+" | "New task" | → T2 New task with project set and status = first Not started status (or, on Board view, the status of the column currently in view) |
 
 **Board view**
 
@@ -847,7 +847,7 @@ Two views share one screen. Pushed from J1; tab bar visible.
 | Columns | Horizontal paging, column width = screen width − 16 pt gutter − 32 pt peek; snaps per column | At accessibility text sizes: full width, no peek |
 | Column header | Name + count + ⋯ (D5: no type icon; the same header in Swimlane view, F-5i) | ⋯: "Edit status" (→ J7), "Move left", "Move right", "Add status after" (→ J7 placed after this status), "Delete status…". Columns that count as done add "Archive all done tasks" |
 | Column body | Cards (9.1), vertical list, 8 pt gaps | Virtualised |
-| Column footer | Text button "+ Add task" | → T2 with this status |
+| Column footer | Text button "+ Add task" | → T2 New task with this status |
 
 **List view**
 
@@ -855,7 +855,7 @@ Two views share one screen. Pushed from J1; tab bar visible.
 |---|---|---|
 | Sections | One per status in board order: header = name + count + collapse chevron | Collapsed state remembered per project. Done-type sections start collapsed when they hold more than 5 tasks |
 | Rows | 9.2 rows | Drag handle appears in Manual sort only, via long-press-and-drag (same as board) |
-| Section footer | "+ Add task" | → T2 with this status |
+| Section footer | "+ Add task" | → T2 New task with this status |
 
 Group by (from J4) can replace status sections with Priority, Due date, Tag or None.
 
@@ -928,33 +928,24 @@ List: colour dot + name + task count. "+ New tag" (same as J18: a header "+" but
 
 Same list layout (9.2 rows without circles). Each row: swipe or menu "Restore" (J10: owner only; others see the list read-only with footnote "Only the project owner can restore tasks."). Empty states: "No archived tasks" / "Archive done tasks to keep your project tidy. They wait here." · "No deleted tasks" / "Deleted tasks can be restored from here." · "No archived projects".
 
-### T2 Quick add (sheet)
+### T2 New task (T3 draft; replaces Quick add, D7/D8, F-4d i–ii)
 
-Presented as a compact sheet sitting directly on the keyboard; the content behind stays visible and receives the new card live.
+There is no collapsed quick-add sheet. Every "New task" entry pushes T3 in a draft state (route `/project/new-task`): My Tasks "+" and "Add your first task"; project "+" (Board: the status in view; Calendar: the selected day); column / List section / Table "+ Add task"; Calendar day "+ Add task".
 
-| Region | Control | Label | Behaviour |
-|---|---|---|---|
-| Top | Grabber | — | Swipe down dismisses (draft kept) |
-| Main | Title field | Placeholder "New task" | Autofocus; grows to 3 lines; Return creates the task (see the return-key note below). Newlines not allowed |
-| Main | Notes field | Placeholder "Notes" | Single line that grows; optional; becomes the description |
-| Suggestion | Chip (conditional) | "Due Tomorrow" with calendar icon | Appears when the title contains today / tomorrow / a weekday / "next week". Tap applies the date and removes the word from the title. Ignored otherwise (assumption A8) |
-| Chips row (scrolls) | Context chip | Outside a project: "Personal ▾" (project). Inside: "To do ▾" (status) | Project chip → project picker menu. Status chip → T4 |
-| Chips row | "Due date" | Value when set ("Fri 5 Dec") with clear "×" | → T5 |
-| Chips row | "Priority" | Icon + value when set | → T6 |
-| Chips row | "Tags" | Count or first tag | → T7 |
-| Chips row (M2) | "Assignee" | Avatar when set | → T10 |
-| Trailing | Expand button | Label "Open details" | Creates the task (if title not empty) and pushes T3 |
-| Trailing | Add button (circle, arrow up) | Label "Add task" | Disabled while title is empty |
+| Item | Draft behaviour |
+|---|---|
+| Title | Focused with the keyboard up, placeholder "New task". Empty on blur is not an error |
+| Breadcrumb (project · task ID) | Not shown until the task is written; then project · "Pending" until the number arrives (offline too) |
+| Project row | From My Tasks: the Personal project, shown as "No project". From a project: that project. Before the first write: a menu of the projects where you can add tasks (Owner or Member; Viewer and archived projects are not listed; "No project" for Personal); changing it resets status and tags. Nothing is written in a project where you are a Viewer |
+| Status, Due date | Prefilled from the entry point (column status, calendar day); else the first Not started status, no date |
+| Status, Assignees, Due date, Priority, Tags, Notes | Editable in the draft; included when the task is written (assignees right after, through T10's assign) |
+| Header Share / ⋯, completion circle, custom fields, Subtasks, Checklist, Relations, Attachments, Add details, Comments / History | Appear once the task is written |
 
-Behaviour:
-- After add: light haptic, title and notes clear, chips keep their values (so a run of tasks share a project, status, due date). A small counter appears in the grabber area: "2 added".
-- Dismiss with text typed: draft is kept and restored the next time quick add opens in the same context (no "Discard?" alert).
-- Android back: dismisses (draft kept). iOS: swipe down or tap the dimmed area.
-- Pickers from chips open as menus or sheets **within** the quick-add context; the keyboard returns afterwards.
+Writing: nothing is written until the title has text and the user pauses ~1 s or leaves the title (or the screen); then the task is created once (a second trigger never creates another) and the screen is an ordinary T3 (autosave; the Project row is the Move flow, online only). Leaving with an empty title discards the draft silently. Offline: created as a local write like any task; the ID shows "Pending".
 
-States: offline → identical; new card shows "Pending". Viewer → "+" hidden, so quick add is never reached.
+After the task is written, a header "+" ("Add another task") opens a fresh draft in the same context.
 
-Note (iOS return key): React Native cannot label the return key "Add"; use `returnKeyType="done"` and the visible Add button. Android IME action `actionDone`.
+Not carried over from the old sheet: the "Due {day}" suggestion from date words in the title, the "{n} added" counter, and chips keeping their values across a run of tasks.
 
 ### T3 Task detail
 
@@ -998,6 +989,7 @@ History entry format: avatar 24 pt · "**You** changed **Priority** from Low to 
 | Viewer (M2) | Fields read-only (no chevrons, no "Add"); composer replaced with "You can view this task." (assumption A11) |
 | Linked task (M3) | Header note: "Linked from {project}. Only its project can change it." Fields read-only; status shows the original's label; your own placement status pill; its own comments thread. Full spec in 12A.6 |
 | Loading (opened from a push, not cached) | Title skeleton + 4 property skeleton rows; never a full-screen spinner |
+| New task draft (D7/D8) | Title focused, no breadcrumb/ID, property rows and notes edit the draft; the rest appears once the task is written (T2) |
 
 Delete: alert "Delete this task?" / "It will be removed for everyone. The owner can restore it from Deleted tasks." (with subtasks: "Its 3 subtasks will be deleted too.") / "Delete" · "Cancel". After delete: pops back.
 
@@ -1431,7 +1423,7 @@ Purpose: choose people. One component with two modes. @mentions do not use this 
 
 | Mode | Entry points | Result |
 |---|---|---|
-| Assign | T3 Assignees row; T2 "Assignee" chip | Sets the task's assignees (adds and removes) |
+| Assign | T3 Assignees row (also in the T2 draft) | Sets the task's assignees (adds and removes) |
 | Add to project | J12 "Add"; J12 task-only row → "Add as Member" (skips the sheet) | Adds members with a role |
 
 Container: large sheet (iOS detent large, Android full-height modal bottom sheet). Own navigation stack for P4.
@@ -1736,7 +1728,7 @@ testIDs: `filters.save`, `filters.people-assignee`, `filters.people-creator`, `f
 | J3 Project screen | Facepile (max 3, + "+n") in the nav bar before ⋯ (F-5f), when the project has 2+ members; label "Members, 4 people"; tap → J12. Members is in J5, not ⋯ (F-5r). Assignee "Me" in J4 when the project has 2+ people (members or task-only assignees; was the "Mine" chip, F-5h). Saved filters (12.14) | M2a / M2b |
 | J4 | People, "Blocked only", "Save filter…" (12.14) | M2a / M2b |
 | J5 Project settings | Section "People": "Members ({n})" → J12; "Default completion" menu "Anyone completes" / "Everyone completes" with footnote "Applies to new tasks. Each task can change it." (Owner only). Hidden on Personal | M2a |
-| T2 Quick add | Chip "Assignee" → T10 Assign mode; shows the avatar (or "2" with facepile) when set. Chips keep their value across tasks (M1 rule) | M2a |
+| T2 New task | The T3 Assignees row works in the draft (T10 Assign mode); picks are applied when the task is written | M2a |
 | T8 Full history | Filters "Comments" and "People" go live (M1 list already names them); "People" covers assignee, completion, membership and number events | M2a |
 | X1 Search | See below | M2b |
 | P1 | "Notifications" row → P7, value "On" / "Off" (system permission) | M2b |
@@ -1750,7 +1742,7 @@ testIDs: `filters.save`, `filters.people-assignee`, `filters.people-creator`, `f
 - The "Searching {n} tasks on this phone." footnote shows while shared projects are still loading their first sync.
 - Empty-state body changes to "Find tasks and projects, including tasks shared with you."
 
-testIDs: `search.task-only-chip-{taskId}`; J3 `project.facepile`, `filters.assignee-{myPid}` ("Me"); J1 `projects.facepile-{projectId}`; T1 `my-tasks.section-waiting`; J5 `project-settings.members-row`, `project-settings.default-completion`; T2 `quick-add.assignee-chip`.
+testIDs: `search.task-only-chip-{taskId}`; J3 `project.facepile`, `filters.assignee-{myPid}` ("Me"); J1 `projects.facepile-{projectId}`; T1 `my-tasks.section-waiting`; J5 `project-settings.members-row`, `project-settings.default-completion`.
 
 ### 12.16 Push notifications  M2b
 
@@ -2067,7 +2059,7 @@ Purpose: scan many tasks field by field, compare dates and owners, and fix value
 | Columns, optional (J17) | "Tags", "Start date", "Time spent", "Subtasks" ("1/3"), "Created", "Updated", "ID" | — |
 | Cells | Status: type icon + name. Due: date (overdue in `--destructive` + icon), repeat icon when repeating. Priority: icon + word. Assignees: facepile max 2 + "+n". Tags: first tag + "+n". Time spent: "2h 30m". Created/Updated: "3 Dec". Empty cell: "—" | — |
 | Rows | Top-level tasks, 48 pt min height, hairline separators | Same set as Board (subtasks excluded) |
-| Footer | "{n} tasks" muted; "+ Add task" (Owner and Members) | "+ Add task" → T2 with the first Not started status |
+| Footer | "{n} tasks" muted; "+ Add task" (Owner and Members) | "+ Add task" → T2 New task with the first Not started status |
 
 **Sorting.** Tap a header: ascending; again: descending; a third time: back to Manual. The header shows an arrow and is the same setting as J4 "Sort by" (one sort per project). "Task" sorts by title.
 
@@ -2102,7 +2094,7 @@ Purpose: see tasks by due date, spot busy and overdue days, and reschedule.
 | Weekday row | Short weekday names; first day of the week from the device locale | — |
 | Month grid | 5–6 week rows; cell = day number + number of tasks due that day (`caption`). Today: number in a filled `--primary` circle. Selected: 1.5 pt ring. Past days with open tasks: the count in `--destructive` with a small alert icon. Days of other months: muted | Tap selects. Swipe left/right changes month |
 | Agenda | Header "{Weekday, d Month}" + count; 9.2 rows for tasks due that day: timed ones first by time (time shown first in the meta row), then date-only by priority | Tap row → T3 |
-| Agenda, empty day | Muted "Nothing due." and "+ Add task" (Owner and Members) | → T2 with that due date |
+| Agenda, empty day | Muted "Nothing due." and "+ Add task" (Owner and Members) | → T2 New task with that due date |
 | Agenda footer | "No due date · {n}" with chevron, collapsed | Expands a list of undated tasks in place |
 
 **Collapsing grid.** Scrolling the agenda up shrinks the grid to the selected week (as iOS Calendar does); scrolling back to the top (or a pull at the top, or tapping the month title) expands it. It collapses only when the agenda is long enough to stay scrollable with the smaller grid, and expands whenever the agenda cannot scroll. While dragging, the grid is always expanded.
@@ -2140,7 +2132,7 @@ Purpose: the board split by person, priority or tag, to see who has what in each
 | Status strip, columns, paging | As Board view (section 11) | — |
 | Lane header (inside each column, sticky while the column scrolls) | Avatar, priority icon or tag dot · name · count · collapse chevron | Tap toggles collapse. Long-press: "Collapse all lanes", "Expand all lanes" |
 | Lane body | Cards (9.1) | — |
-| Column footer | "+ Add task" | → T2 with the column's status |
+| Column footer | "+ Add task" | → T2 New task with the column's status |
 
 **Lanes by** (J4 section "Lanes", replacing Group by): "Assignee" (default when the project has 2 or more people), "Priority" (default otherwise), "Tag". Remembered per project, on this device.
 
@@ -2440,7 +2432,7 @@ Purpose: let a project add the one or two details its tasks need (Cost, Room, Bo
 | Shown in T3 | Every field of the project, on every task, always (empty ones show "Add"), so T3 keeps one shape per project (verdict change 6). Order = the J18 order |
 | Shown on cards and rows | **Never.** Card layout customisation is OUT (D12), and a card that grows with every field is the clutter M4 must avoid. Fields are reachable in T3, the Table view and filters |
 | Linked tasks | Never shared (A43): no field rows, no field cells, filters by field never match a Linked task |
-| Quick add (T2) | No field chips (quick add stays fast). Fields are set in T3 or the Table |
+| New task (T2) | Custom fields appear once the task is written (T3) or in the Table |
 | Who | Owner defines (J18); Owner and Members set values; Viewers and task-only assignees read them in T3 |
 | Rename a field or option | Applies everywhere at once; History shows the new name; no per-task History entry |
 | Delete a field | Its values are cleared from every task; each task that had a value gets a History entry; rules that use it pause (12B.7) |
@@ -2576,7 +2568,7 @@ Purpose: let the Owner hand off the small repeated moves ("when all subtasks are
 
 | Option | Picks | Starts when |
 |---|---|---|
-| "A task is created" | — | A person creates a task or subtask here (quick add, T3 subtask, Make a copy into this project). Not imported tasks, the next one of a repeat, tasks moved in, starter tasks from a template, or Linked tasks |
+| "A task is created" | — | A person creates a task or subtask here (New task, T3 subtask, Make a copy into this project). Not imported tasks, the next one of a repeat, tasks moved in, starter tasks from a template, or Linked tasks |
 | "A task moves to a status" | A status | A person moves a task into that status from another one (drag, picker, circle, Table) |
 | "A task is completed" | — | A task enters any Done status from a status that isn't Done (in "Everyone completes", when the task completes) |
 | "All subtasks of a task are done" | — | A person completes the last open direct subtask of a task that isn't done. Actions apply to the **parent** |
@@ -3033,7 +3025,7 @@ Rule: a feature appears only in the milestone that ships it. No disabled "coming
 |---|---|---|---|
 | Members and roles | M2 | J5 People section → "Members"; facepile in the J3 nav bar once 2+ members (12.15) | J12 |
 | Invite / dormant assignee | M2 | People picker; inline banner on task | F2 |
-| Multi-assignee and completion mode | M2 | Assignees row in T3; J5 default; quick add "Assignee" chip | Second line under Assignees; per-person lines with "Mark done" in "Everyone completes"; the circle becomes a progress ring (12.4.2) |
+| Multi-assignee and completion mode | M2 | Assignees row in T3 (and the new-task draft); J5 default | Second line under Assignees; per-person lines with "Mark done" in "Everyone completes"; the circle becomes a progress ring (12.4.2) |
 | Task-only access, "Unassign me" | M2 | Automatic when assigning a non-member; T3 ⋯ → "Unassign me" | Header note in T3; task-only tasks in My Tasks, Search, Inbox (12.4.9) |
 | Comments, mentions, threads, reactions | M2 | T3 activity becomes "Comments · History" | Composer, long-press menu |
 | Relations, Blocked badge | M2 | T3 "Add details" → "Relation"; card meta row | T12, badge, T13 |
@@ -3096,7 +3088,7 @@ Use expo-haptics; respect the system setting (iOS "System Haptics", Android "Tou
 | Card dropped | Impact medium | `GESTURE_END` |
 | Task completed | Notification success | `CONFIRM` |
 | Blocked warning, wrong OTP | Notification warning / error | `REJECT` |
-| Task added in quick add | Impact light | `CONFIRM` (light) |
+| (Quick add removed, D7/D8: a new task has no haptic) | — | — |
 | Toggle, segmented change | Selection | `CLOCK_TICK` |
 | Linked task dropped where it can't go; card dropped in another lane (M3) | Notification warning | `REJECT` |
 | Task dropped on a calendar day (M3) | Impact medium | `GESTURE_END` |
@@ -3137,11 +3129,11 @@ Easing: iOS-like spring for physical moves; standard ease-out (0.2, 0, 0, 1) for
 ### 14.4 Keyboard
 
 - Use react-native-keyboard-controller so sheets and composers ride on the keyboard on both platforms.
-- Quick add: keyboard up on open; Return adds; the sheet never covers the chips row (it sits above the keyboard).
+- New task (T2 draft): keyboard up on open with the title focused; Return ends editing (and writes the task).
 - Task title edit: Return commits. Description: Return is a newline; "Done" on the accessory bar commits.
 - Forms (O2, O5, J2): primary button attached above the keyboard; "Next" moves between fields; last field's Return submits.
 - Tapping outside a field in detail dismisses the keyboard and saves (no explicit Save in detail; everything autosaves).
-- Hardware keyboards: Return creates in quick add; Escape closes sheets (free with native sheets). No custom shortcuts (K5 OUT).
+- Hardware keyboards: Return ends the title edit (a new task is written); Escape closes sheets (free with native sheets). No custom shortcuts (K5 OUT).
 - Focus never ends up hidden behind the keyboard, the FAB or the composer (WCAG 2.4.11).
 
 ### 14.5 Autosave and confirmation
@@ -3271,10 +3263,9 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | J8 | Delete tag | Delete tag "{tag}"? / It will be removed from {n} tasks. / Delete · Cancel |
 | J9 | Empty | No archived tasks / Archive done tasks to keep your project tidy. They wait here. |
 | J10 | Empty / non-owner | No deleted tasks / Deleted tasks can be restored from here. · Only the project owner can restore tasks. |
-| T2 | Placeholders | New task · Notes |
-| T2 | Suggestion | Due {Today/Tomorrow/Fri} |
-| T2 | Counter | {n} added |
-| T2 | A11y labels | Add task · Open details · Project · Status · Due date · Priority · Tags |
+| T2 | Title placeholder | New task |
+| T2 | Project menu | Project (title) · No project |
+| T2 | A11y labels | New task ("+") · Add another task (header "+") |
 | T3 | Rows | Due date · Priority · Tags · Assignees · Start date · Add · None |
 | T3 | Placeholders | Add notes · Add subtask · Add item · Add details |
 | T3 | Section headers | Subtasks · {n} of {m} / Checklist · {n} of {m} / Relations / History |
@@ -3588,7 +3579,7 @@ Target: **WCAG 2.2 AA** on both platforms, plus Apple and Android platform guide
 | Drag alternatives (2.5.7) | Every drag has a non-drag path: "Move to…" menu, status pill, custom actions; reorder within a column via "Move up / Move down" custom actions. |
 | Focus | Visible focus ring (`--ring`, 2 pt, offset 2 pt) for keyboard and switch control users; focus not hidden behind sticky UI (2.4.11); after closing a sheet, focus returns to the control that opened it; after deleting a task, focus moves to the next item. |
 | Authentication (3.3.8) | OTP field allows paste and system autofill; no puzzles; resend available. |
-| Redundant entry (3.3.7) | "Change" on O4 returns with the number filled; quick add keeps chips across tasks. |
+| Redundant entry (3.3.7) | "Change" on O4 returns with the number filled; New task's header "+" keeps the project and status for the next task. |
 | Motion | Respect Reduce Motion (iOS) and "Remove animations" (Android): animations fall back per 14.3. Nothing auto-plays or loops. |
 | Transparency | Respect Reduce Transparency: Liquid Glass surfaces become solid `--card`. |
 | Increase Contrast / bold text | With iOS Increase Contrast, `--border` switches to `--input` value and muted text darkens one step (high-contrast token set in design-tokens.md). Bold Text honoured via system font. |
@@ -3788,7 +3779,7 @@ Calls I made without asking, per the brief. Each is easy to reverse.
 | A5 | Priority has four levels plus "None" (unset), default None. |
 | A6 | Tapping the project title in J3 opens Project settings (same as ⋯ → Project settings), as in Messages/Notes folder headers. |
 | A7 | Due dates are date-only by default; time is optional. |
-| A8 | Quick add date suggestions are English only and applied only when the user taps the suggestion chip (no silent parsing). Treat as M1 stretch. |
+| A8 | (Superseded by D7/D8: quick add and its date suggestion were removed.) Quick add date suggestions are English only and applied only when the user taps the suggestion chip (no silent parsing). Treat as M1 stretch. |
 | A9 | Concurrent edits to the same field: last write wins; History shows both. No conflict dialog in v1. |
 | A10 | Archive is available on any task, not only done ones; archived tasks are read-only until unarchived. |
 | A11 | Viewers cannot comment (read-only role), except on tasks assigned to them (A37). |

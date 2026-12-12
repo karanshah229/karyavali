@@ -153,4 +153,11 @@ export const taskStrings = {
     done: 'Done',
     counter: '{n} of {max}',
   },
+  // D7/D8 (F-4d i, ii): "New task" opens T3 as a draft (no collapsed quick add).
+  newTask: {
+    newTask: 'New task',
+    titlePlaceholder: 'New task',
+    projectPickerTitle: 'Project',
+    addAnother: 'Add another task',
+  },
 } as const;

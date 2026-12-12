@@ -1,4 +1,5 @@
-# Opens quick add from the project "+" (project.fab) and adds TITLE_A and TITLE_B.
+# Opens New task from the project "+" (project.fab) and adds TITLE_A and TITLE_B (D7/D8: the
+# header "+" starts the next one in the same project and status).
 appId: com.karyavali.app
 ---
 - tapOn:
@@ -11,5 +12,4 @@ appId: com.karyavali.app
     file: quick-add.yaml
     env:
       TITLE: ${TITLE_B}
-- assertVisible: '2 added'
 - runFlow: close-quick-add.yaml

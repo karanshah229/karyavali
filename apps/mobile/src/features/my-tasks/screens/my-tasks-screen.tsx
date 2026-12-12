@@ -38,8 +38,8 @@ import {
   sameQuery,
 } from '@/features/board/domain/saved-filter-query';
 import { WelcomeCard } from '@/features/inbox/components/welcome-card';
-import { openQuickAdd, QuickAddFab } from '@/features/quick-add';
 import { useTaskCompletion } from '@/features/tasks/components/completion-gate';
+import { NewTaskFab } from '@/features/tasks/components/new-task-fab';
 import { TaskRow } from '@/features/tasks/components/task-row';
 import { columnOf, taskShortId } from '@/features/tasks/domain/task-view';
 import { useNow } from '@/features/tasks/hooks/use-now';
@@ -48,6 +48,7 @@ import {
   type PeopleDirectory,
 } from '@/features/tasks/hooks/use-people-directory';
 import { taskHref } from '@/features/tasks/navigation';
+import { newTaskHref } from '@/features/tasks/new-task';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
@@ -330,7 +331,7 @@ export function MyTasksScreen() {
           action={{
             label: M.firstRunButton,
             testID: TestIds.myTasksList.addFirstTask,
-            onPress: () => openQuickAdd(),
+            onPress: () => router.push(newTaskHref()),
           }}
         />
       ) : empty === 'allDone' || empty === 'noneCreated' ? (
@@ -395,7 +396,7 @@ export function MyTasksScreen() {
         onChange={options.set}
       />
       {savedManager.element}
-      <QuickAddFab testID={TestIds.myTasksList.fab} />
+      <NewTaskFab testID={TestIds.myTasksList.fab} />
       {completion.element}
     </View>
   );

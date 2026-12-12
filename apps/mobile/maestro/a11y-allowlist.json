@@ -30,13 +30,6 @@
     },
     {
       "check": "touch-target",
-      "screen": "quick-add",
-      "id": "quick-add\\.((project|status|due|priority|tags)-chip|suggestion)",
-      "hitSlop": 6,
-      "reason": "Quick add chips use Chip (src/components/ui/chip.tsx): 36 dp visual with hitSlop 6, real target 48 dp. The chip row's scroll content has 6 dp vertical padding so the slop is not clipped."
-    },
-    {
-      "check": "touch-target",
       "screen": "search-results",
       "id": "search\\.scope-.*",
       "hitSlop": 4,
