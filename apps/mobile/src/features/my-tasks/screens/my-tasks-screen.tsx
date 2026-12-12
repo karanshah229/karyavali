@@ -14,7 +14,6 @@ import { AccessibilityInfo, Pressable, SectionList, View } from 'react-native';
 import { SAVED_FILTER_LIMIT } from '@karyavali/shared';
 
 import { EmptyState } from '@/components/empty-state';
-import { ProfileButton } from '@/components/navigation/profile-button';
 import { formatToday, TabSubtitle } from '@/components/navigation/tab-subtitle';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -278,7 +277,6 @@ export function MyTasksScreen() {
               >
                 <Icon as={Menu} size={22} className="text-primary" />
               </Pressable>
-              <ProfileButton />
             </View>
           ),
         }}

@@ -55,6 +55,10 @@ describe('project routes', () => {
     ['/project/p1/deleted', '(app)/(tabs)/(projects)/project/[projectId]/deleted'],
     ['/archived-projects', '(app)/(tabs)/(projects)/archived-projects'],
     ['/project/p1/task/t1', '(app)/project/[projectId]/task/[taskId]'],
+    // D3: P1 Settings and its pages live in the Settings tab; URLs stay under /profile.
+    ['/profile', '(app)/(tabs)/(settings)/profile/index'],
+    ['/profile/notifications', '(app)/(tabs)/(settings)/profile/notifications'],
+    ['/profile/groups/g1', '(app)/(tabs)/(settings)/profile/groups/[groupId]'],
   ];
 
   it.each(cases)('%s resolves to %s', async (url, file) => {

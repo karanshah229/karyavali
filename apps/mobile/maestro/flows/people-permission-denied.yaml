@@ -64,4 +64,5 @@ tags:
 - assertVisible:
     id: 'people.screen'
 - back
-- back
+# Settings is a tab (D3): leave it by tapping My Tasks.
+- tapOn: 'My Tasks'

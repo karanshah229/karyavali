@@ -1,9 +1,7 @@
-# Tour step: P1 Profile and settings.
+# Tour step: P1 Settings (the Settings tab, D3).
 appId: com.karyavali.app
 ---
-- tapOn: 'My Tasks'
-- tapOn:
-    id: 'header.profile-button'
+- tapOn: 'Settings'
 - extendedWaitUntil:
     visible:
       id: 'profile.screen'

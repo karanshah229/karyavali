@@ -88,4 +88,5 @@ tags:
       text: '.*Flat ${RUNKEY}.*'
     timeout: 15000
 - back
-- back
+# Settings is a tab (D3): leave it by tapping My Tasks.
+- tapOn: 'My Tasks'

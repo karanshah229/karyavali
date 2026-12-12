@@ -30,7 +30,6 @@ jest.mock('expo-router', () => ({
   Stack: { Screen: require('@/features/tasks/__fixtures__/stubs').StackScreenStub },
 }));
 jest.mock('@/features/inbox/components/welcome-card', () => ({ WelcomeCard: () => null }));
-jest.mock('@/components/navigation/profile-button', () => ({ ProfileButton: () => null }));
 jest.mock('@/features/quick-add', () => ({
   openQuickAdd: (...args: unknown[]) => mockOpenQuickAdd(...args),
   QuickAddFab: () => null,

@@ -4,7 +4,6 @@ import * as React from 'react';
 import { Linking, Pressable, SectionList, View } from 'react-native';
 
 import { EmptyState } from '@/components/empty-state';
-import { ProfileButton } from '@/components/navigation/profile-button';
 import { TabSubtitle } from '@/components/navigation/tab-subtitle';
 import { Icon } from '@/components/ui/icon';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -207,9 +206,8 @@ export function InboxScreen() {
     <View testID={TestIds.inbox.screen} className="flex-1 bg-background">
       <Stack.Screen
         options={{
-          headerRight: () => (
-            <View className="flex-row items-center">
-              {hasUnread ? (
+          headerRight: hasUnread
+            ? () => (
                 <Pressable
                   testID={TestIds.inbox.more}
                   onPress={() => moreMenu.current?.present()}
@@ -219,10 +217,8 @@ export function InboxScreen() {
                 >
                   <Icon as={Ellipsis} size={24} className="text-primary" />
                 </Pressable>
-              ) : null}
-              <ProfileButton />
-            </View>
-          ),
+              )
+            : undefined,
         }}
       />
       <TabSubtitle />

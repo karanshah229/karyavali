@@ -4,7 +4,9 @@ import { Platform } from 'react-native';
 
 import { inboxBadgeLabel } from '@karyavali/shared';
 
+import { TestIds } from '@/constants/test-ids';
 import { useUnreadCount } from '@/features/inbox';
+import { requestSearchFocus } from '@/features/search';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt, S } from '@/i18n';
 import { setAppBadge } from '@/lib/notify-native';
@@ -13,8 +15,13 @@ import { setAppBadge } from '@/lib/notify-native';
  * App shell tabs (ux-spec §5, S1): native tab bar, icons with always-visible labels.
  * Tab icons are platform symbols (SF Symbols / Material Symbols, design-tokens.md §9).
  *
- * M2b inserts Inbox third, with the unread badge ("99+" above 99, none at 0; 12.2). The iOS app
- * icon badge follows the same count. Search stays trailing.
+ * Five tabs (D3): My Tasks · Projects · Search (centre) · Inbox · Settings. Inbox carries the unread
+ * badge ("99+" above 99, none at 0; 12.2); the iOS app icon badge follows the same count. Search has
+ * no search role: on iOS 26 that role moves it to a separate trailing button.
+ *
+ * D4: the native Material 3 bar stays; its icon pill (active indicator) uses the primary tint and
+ * the press ripple uses the primary colour, not the wallpaper (dynamic) colour Android picks by
+ * default, which showed as a yellow highlight (F-3b).
  */
 /** My Tasks is the home tab (ux-spec S1, A1). */
 export const unstable_settings = { initialRouteName: '(my-tasks)' };
@@ -24,6 +31,7 @@ export default function TabsLayout() {
   const unread = useUnreadCount();
   const badge = inboxBadgeLabel(unread);
   React.useEffect(() => setAppBadge(unread), [unread]);
+  const ripple = withAlpha(colors.primary, 0.2);
   return (
     <NativeTabs
       tintColor={colors.primary}
@@ -34,6 +42,7 @@ export default function TabsLayout() {
       }}
       backgroundColor={colors.card}
       indicatorColor={colors.primaryTint}
+      rippleColor={ripple}
       // Material shows only the selected label once there are 4+ tabs ("auto"); ux-spec §5 wants
       // every label visible (lost when Inbox became the 4th tab).
       labelVisibilityMode="labeled"
@@ -45,6 +54,21 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name="(projects)" indicatorColor={colors.primaryTint}>
         <NativeTabs.Trigger.Icon sf={{ default: 'folder', selected: 'folder.fill' }} md="folder" />
         <NativeTabs.Trigger.Label>{S.shell.tabs.projects}</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger
+        name="(search)"
+        testID={TestIds.tabs.search}
+        indicatorColor={colors.primaryTint}
+        // F-6: tapping Search while it is open focuses the search box. tabPress fires before the
+        // tab switches, so isFocused() is true only for a repeat tap.
+        listeners={({ navigation }) => ({
+          tabPress: () => {
+            if (navigation.isFocused()) requestSearchFocus();
+          },
+        })}
+      >
+        <NativeTabs.Trigger.Icon sf="magnifyingglass" md="search" />
+        <NativeTabs.Trigger.Label>{S.shell.tabs.search}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger
         name="(inbox)"
@@ -60,10 +84,24 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Label>{S.shell.tabs.inbox}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Badge hidden={!badge}>{badge ?? undefined}</NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="(search)" role="search" indicatorColor={colors.primaryTint}>
-        <NativeTabs.Trigger.Icon sf="magnifyingglass" md="search" />
-        <NativeTabs.Trigger.Label>{S.shell.tabs.search}</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger
+        name="(settings)"
+        testID={TestIds.tabs.settings}
+        indicatorColor={colors.primaryTint}
+      >
+        <NativeTabs.Trigger.Icon
+          sf={{ default: 'gearshape', selected: 'gearshape.fill' }}
+          md="settings"
+        />
+        <NativeTabs.Trigger.Label>{S.shell.tabs.settings}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );
+}
+
+/** `#RRGGBB` plus alpha as `rgba()`; the ripple needs transparency to read as a press, not a fill. */
+function withAlpha(hex: string, alpha: number): string {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+  const n = Number.parseInt(hex.slice(1, 7), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }

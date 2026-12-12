@@ -24,4 +24,13 @@ describe('tab layout native dependencies', () => {
   it('keeps every tab label visible on Android (4+ tabs default to selected-only)', () => {
     expect(layout).toMatch(/<NativeTabs[^.][^>]*labelVisibilityMode="labeled"/s);
   });
+
+  it('orders the five tabs with Search in the centre and no search role (D3, F-3a)', () => {
+    const order = [...layout.matchAll(/name="\((my-tasks|projects|search|inbox|settings)\)"/g)].map(
+      (m) => m[1],
+    );
+    expect(order).toEqual(['my-tasks', 'projects', 'search', 'inbox', 'settings']);
+    // role="search" makes iOS 26 place Search as a separate trailing button.
+    expect(layout).not.toMatch(/\brole="search"/);
+  });
 });

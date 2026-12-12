@@ -1,8 +1,8 @@
-# Opens P1 Profile from a tab root (header avatar button).
+# Opens P1 Settings, the Settings tab (D3). Android tab testIDs are not visible to Maestro, so the
+# tab is tapped by its label (iOS also has id 'tab.settings').
 appId: com.karyavali.app
 ---
-- tapOn:
-    id: 'header.profile-button'
+- tapOn: 'Settings'
 - extendedWaitUntil:
     visible:
       id: 'profile.screen'

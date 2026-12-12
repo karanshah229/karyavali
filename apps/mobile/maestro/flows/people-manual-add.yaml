@@ -114,4 +114,5 @@ tags:
 - assertVisible: 'Not on Karyavali yet.*'
 - takeScreenshot: people-add-02-sections
 - back
-- back
+# Settings is a tab (D3): leave it by tapping My Tasks.
+- tapOn: 'My Tasks'

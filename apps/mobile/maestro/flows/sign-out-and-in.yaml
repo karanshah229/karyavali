@@ -32,7 +32,6 @@ tags:
     id: 'profile.sign-out-cancel'
 - assertVisible:
     id: 'profile.screen'
-- back
 
 # Sign out for real.
 - runFlow: ../subflows/sign-out.yaml
@@ -52,4 +51,5 @@ tags:
 - assertVisible:
     id: 'profile.phone'
     text: ${SHOWN_1}
-- back
+# Settings is a tab (D3): leave it by tapping My Tasks.
+- tapOn: 'My Tasks'

@@ -1,6 +1,5 @@
 import { Stack } from 'expo-router';
 import * as React from 'react';
-import { Platform } from 'react-native';
 
 import { PrimingSheetHost } from '@/features/notifications';
 import { NumberChangedHost } from '@/features/number-change';
@@ -11,7 +10,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export const unstable_settings = { initialRouteName: '(tabs)' };
 
-/** Signed-in area: the tab shell plus Profile and settings (its own stack). */
+/** Signed-in area: the tab shell (Settings is a tab, D3) plus task detail over it. */
 export default function AppLayout() {
   const { colors } = useColorScheme();
   useSignedInEffects();
@@ -28,11 +27,6 @@ export default function AppLayout() {
         <Stack.Screen name="(tabs)" />
         {/* Task detail and History, pushed over the tabs (tab bar hidden). */}
         <Stack.Screen name="project" />
-        {/* P1: a large sheet on iOS, a push on Android (ux-spec §6). */}
-        <Stack.Screen
-          name="profile"
-          options={{ presentation: Platform.OS === 'ios' ? 'modal' : 'card' }}
-        />
       </Stack>
       {/* T2 Quick add, opened from My Tasks and project screens (openQuickAdd). */}
       <QuickAddHost />

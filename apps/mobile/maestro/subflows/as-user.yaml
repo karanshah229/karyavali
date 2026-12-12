@@ -67,14 +67,13 @@ appId: com.karyavali.app
               id: 'profile.phone'
               text: ${SHOWN}
           commands:
-            - back
             - runFlow: sign-out.yaml
       - runFlow:
           when:
             visible:
               id: 'profile.screen'
           commands:
-            - back
+            - tapOn: 'My Tasks'
 - runFlow:
     when:
       visible:

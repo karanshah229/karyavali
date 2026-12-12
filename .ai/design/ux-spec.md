@@ -122,8 +122,7 @@ flowchart TD
   SHELL --> PJ[Projects tab]
   SHELL -. M2 .-> IN[Inbox tab]
   SHELL --> SR[Search tab]
-
-  MT & PJ & IN & SR -->|avatar| SET[Profile and settings]
+  SHELL --> SET[Settings tab: P1 Settings]
   SET --> EP[Edit profile]
   SET --> PPL[People]
   SET --> APP[Appearance]
@@ -195,7 +194,8 @@ Solid lines are M0/M1. Dotted lines arrive in M2 or later (M3 and M4 lines are l
 | M1 | My Tasks · Projects · Search | Full function. |
 | M2a | My Tasks · Projects · Search | Shared work ships without push, so no Inbox yet (an empty Inbox for a release breaks verdict change 1). |
 | M2b | My Tasks · Projects · Inbox · Search | Inbox inserted third, with an unread badge (12.2). Search stays trailing (iOS 26 places the search tab apart at the trailing edge), so My Tasks and Projects keep their positions. |
-| M3, M4 | Same as M2 | New features live inside existing screens (M4: J5, J2, P1, T3). No fifth tab. |
+| M3, M4 | Same as M2 | New features live inside existing screens (M4: J5, J2, P1, T3). |
+| v0.2 (D3, owner feedback 2026-12-12) | My Tasks · Projects · Search · Inbox · Settings | Search in the centre (no iOS search role, so iOS keeps it in the bar). Settings (P1) replaces the header avatar button. Android: the indicator pill is `--primary-tint` and the press ripple `--primary` at 20 %, not the wallpaper colour (D4). |
 
 ---
 
@@ -211,7 +211,7 @@ ID prefixes: O onboarding, S shell, P profile, T tasks, J projects, X search, I 
 | O4 | Enter code | Verify OTP | O2 Send code | Push | M0 |
 | O5 | Your profile | Name (required) and photo (optional) | O4 for new users | Push, no back | M0 |
 | S1 | App shell | Tabs, tab-root headers, floating "+", offline line | After O4/O5; app launch when signed in | Root | M0 |
-| P1 | Profile and settings | Account, preferences, sync state, sign out | Avatar on any tab root | iOS: sheet (large) with its own nav stack. Android: push | M0 (subset), M1 (full) |
+| P1 | Profile and settings ("Settings" since D3) | Account, preferences, sync state, sign out | Settings tab (D3; was the avatar on any tab root) | Root of the Settings tab, pages push in its stack | M0 (subset), M1 (full) |
 | P2 | Edit profile | Change name and photo | P1 profile row | Push | M0 |
 | P3 | People | Contacts directory: who is on Karyavali; contacts permission | P1 People row | Push | M0 |
 | P4 | Add by phone number | Manual contact entry | P3, people picker (M2) | Sheet | M0 |
@@ -551,7 +551,7 @@ Centred in the remaining space: icon in a 56 pt rounded square tinted `--primary
 |---|---|---|
 | Title | Large title that collapses on scroll | Top app bar, `headline-small`, collapses to small on scroll |
 | Subtitle line (under title) | My Tasks: today's date ("Saturday, 29 November"). Others: empty unless offline/syncing | Same |
-| Trailing | Optional screen action (filter menu), then avatar 32 pt (44 pt target) | Same order; avatar is the last action item |
+| Trailing | Optional screen action (filter menu). No avatar: Settings is a tab (D3) | Same |
 | Offline | Subtitle line replaced by cloud-off icon + "Offline · Changes are saved on this phone" | Same |
 
 ### 9.8 Floating "+" button
@@ -660,10 +660,10 @@ States: no results → "No countries match "{q}"".
 | Floating "+" | See 9.8 (M1 onwards; hidden in M0 because nothing can be created) |
 | Tab bar | Native tab bar: iOS UITabBar (Liquid Glass on iOS 26), Android Material 3 navigation bar with active indicator pill. Icons + always-visible labels. Use expo-router native tabs. |
 
-Tabs (M0/M1): "My Tasks" (checklist icon), "Projects" (folder / grid icon), "Search" (magnifier; on iOS 26 uses the search tab role). M2 inserts "Inbox" (tray icon, numeric badge, "99+" cap).
+Tabs (M0/M1): "My Tasks" (checklist icon), "Projects" (folder / grid icon), "Search" (magnifier; on iOS 26 uses the search tab role). M2 inserts "Inbox" (tray icon, numeric badge, "99+" cap). Since D3: "My Tasks" · "Projects" · "Search" (centre, no search role) · "Inbox" · "Settings" (gear icon, P1).
 
 Behaviour:
-- Tapping the active tab scrolls to top; a second tap on a pushed stack pops to root (both platforms).
+- Tapping the active tab scrolls to top; a second tap on a pushed stack pops to root (both platforms). Search: tapping the active tab focuses the search box (F-6).
 - Tab state (scroll, stack) persists while switching.
 - On launch: last used tab (decision from the old reference "Remember last view"); first launch after sign-up: My Tasks.
 
@@ -677,7 +677,7 @@ M0 empty states (nothing can be created yet in M0):
 
 ### P1 Profile and settings
 
-iOS: large sheet with its own nav stack, "Done" at top right. Android: push with "←".
+iOS: large sheet with its own nav stack, "Done" at top right. Android: push with "←". **Since D3:** P1 is the root of the Settings tab, titled "Settings"; its pages push in the tab's stack and there is no "Done".
 
 | Section | Row | Value / control | Milestone |
 |---|---|---|---|
@@ -744,7 +744,6 @@ Purpose: what needs me, across all projects. "Mine" = tasks assigned to me, plus
 | Header | Large title | "My Tasks" | — |
 | Header | Subtitle | "Saturday, 29 November" (or offline line) | — |
 | Header trailing | Menu button (lines icon) | Label "View options" | Menu below |
-| Header trailing | Avatar | "Profile and settings" | → P1 |
 | List | Section "Pinned" | Rows (9.2) | Only when pins exist |
 | List | Section "Overdue" | Rows | Header text in `--destructive` with icon; count |
 | List | Section "Today" | Rows | — |
@@ -1084,7 +1083,6 @@ Entry points: Inbox tab; tapping a push (opens the Inbox tab with the target pus
 | Header | Large title | "Inbox" | — |
 | Header | Subtitle line | Empty, or the offline line | 9.7 |
 | Header trailing | ⋯ menu | Label "More" | "Mark all as read". Hidden when nothing is unread |
-| Header trailing | Avatar | "Profile and settings" | → P1 |
 | Filter | Segmented control | "All" · "Mentions" | Mentions = mentions of you and replies to your comments. Remembered per device |
 | Card (conditional) | Notifications-off row | "Notifications are off. You'll only see updates here." · "Turn on" · close "×" | Shown when the system permission is off or was never asked. "Turn on" runs the priming flow (F6). "×" hides it for 30 days |
 | List | Day sections | "Today", "Yesterday", then "Mon 1 Dec" (year when not this year) | Sticky uppercase headers as in T1 |

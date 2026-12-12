@@ -92,8 +92,13 @@ export const en = {
   shell: {
     offline: 'Offline · Changes are saved on this phone',
     offlineLabel: 'Offline. Changes are saved on this phone.',
-    profileButton: 'Profile and settings',
-    tabs: { myTasks: 'My Tasks', projects: 'Projects', inbox: 'Inbox', search: 'Search' },
+    tabs: {
+      myTasks: 'My Tasks',
+      projects: 'Projects',
+      search: 'Search',
+      inbox: 'Inbox',
+      settings: 'Settings',
+    },
     /** Android tab label with the badge (12.2): "Inbox, 3 unread". */
     inboxUnreadLabel: 'Inbox, {n} unread',
   },
@@ -106,7 +111,7 @@ export const en = {
   },
   search: { emptyTitle: 'Search your tasks', emptyBody: 'Find tasks and projects on this phone.' },
   profile: {
-    title: 'Profile and settings',
+    title: 'Settings',
     general: 'General',
     people: 'People',
     contactsOn: 'Contacts: On',

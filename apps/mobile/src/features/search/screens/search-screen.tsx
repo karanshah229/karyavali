@@ -36,6 +36,7 @@ import {
   searchIndex,
   type SearchScope,
 } from '../domain/search-index';
+import { useSearchFocusRequest } from '../focus-request';
 import { useRecentSearches, type RecentEntry } from '../stores/recent-searches';
 import { searchStrings as X } from '../strings';
 
@@ -74,6 +75,9 @@ function useDebounced<T>(value: T, ms: number): T {
 export function SearchScreen() {
   const router = useRouter();
   const { colors } = useColorScheme();
+  // F-6: tapping the Search tab again focuses the box.
+  const inputRef = React.useRef<React.ComponentRef<typeof TextInput>>(null);
+  useSearchFocusRequest(inputRef);
   const corpus = useVisibleCorpus();
   const completion = useTaskCompletion();
   const assigneeIds = React.useMemo(
@@ -315,6 +319,7 @@ export function SearchScreen() {
         <View className="min-h-12 flex-row items-center gap-2 rounded-md border border-input bg-card px-3">
           <Icon as={Search} size={18} className="text-muted-foreground" />
           <TextInput
+            ref={inputRef}
             testID={TestIds.searchTab.input}
             value={query}
             onChangeText={(text) => {

@@ -62,4 +62,5 @@ tags:
       id: 'profile.name'
       text: ${NAME_1}
     timeout: 20000
-- back
+# Settings is a tab (D3): leave it by tapping My Tasks.
+- tapOn: 'My Tasks'

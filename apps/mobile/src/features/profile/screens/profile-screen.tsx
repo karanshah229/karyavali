@@ -1,7 +1,7 @@
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { ArrowDownUp, Bell, CircleAlert, Info, Palette, UsersRound } from 'lucide-react-native';
 import * as React from 'react';
-import { Platform, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { ListRow, ListSection } from '@/components/list-row';
 import { PersonAvatar } from '@/components/person-avatar';
@@ -40,7 +40,7 @@ import { useLocalProfile } from '../stores/local-profile';
 
 type SignOutDialog = { kind: 'confirm' } | { kind: 'blocked'; message: string } | null;
 
-/** P1 Profile and settings, M0 subset (ux-spec §10). */
+/** P1 Settings, the Settings tab root (ux-spec §10, D3). */
 export function ProfileScreen() {
   const router = useRouter();
   const profile = useAuthStore((s) => s.profile);
@@ -77,23 +77,7 @@ export function ProfileScreen() {
 
   return (
     <>
-      <Stack.Screen
-        options={{
-          title: S.profile.title,
-          headerRight:
-            Platform.OS === 'ios'
-              ? () => (
-                  <Button
-                    variant="ghost"
-                    testID={TestIds.profile.done}
-                    onPress={() => router.back()}
-                  >
-                    <Text className="font-semibold text-primary">{S.common.done}</Text>
-                  </Button>
-                )
-              : undefined,
-        }}
-      />
+      <Stack.Screen options={{ title: S.profile.title }} />
       <ScrollView
         testID={TestIds.profile.screen}
         className="flex-1 bg-background"

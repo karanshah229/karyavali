@@ -30,7 +30,6 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
   Stack: { Screen: require('@/features/tasks/__fixtures__/stubs').StackScreenStub },
 }));
-jest.mock('@/components/navigation/profile-button', () => ({ ProfileButton: () => null }));
 jest.mock('@/data/queries', () => ({
   useAllProjects: () => ({
     data: [{ id: 'p1', name: 'Home setup', color: 'brand', memberIds: ['me'] }],
