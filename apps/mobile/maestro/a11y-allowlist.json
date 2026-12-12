@@ -16,6 +16,13 @@
     },
     {
       "check": "touch-target",
+      "screen": "edit-status",
+      "id": "edit-status\\.position-.*",
+      "hitSlop": 6,
+      "reason": "J7 Position choices use Chip (src/components/ui/chip.tsx): 36 dp visual with hitSlop 6, real target 48 dp (ux-spec §17), as for the filter chips."
+    },
+    {
+      "check": "touch-target",
       "screen": "filters",
       "id": "filters\\.(direction|(group|category|priority|tag)-.*)",
       "hitSlop": 6,
