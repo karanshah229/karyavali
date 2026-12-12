@@ -180,8 +180,10 @@ tags:
 - assertVisible: 'Sub ${RUN}'
 - assertVisible: 'Subtask of .*Detail renamed ${RUN}.*'
 - back
-- extendedWaitUntil:
-    visible: 'Detail renamed ${RUN}.*'
+# The parent keeps its scroll position; the title is above the field rows.
+- scrollUntilVisible:
+    element: 'Detail renamed ${RUN}.*'
+    direction: UP
     timeout: 15000
 
 # History (§16.3), newest edits written by Functions.
