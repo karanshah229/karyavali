@@ -329,6 +329,24 @@ export function removeChecklistItem(task: TaskDoc, itemId: string) {
   });
 }
 
+/**
+ * F-4d iv: deletes the whole checklist. One write; History gets one "removed" entry per item,
+ * the same entries the server's audit diff writes for the cleared list.
+ */
+export function deleteChecklist(task: TaskDoc) {
+  const items = task.checklist ?? [];
+  if (items.length === 0) return;
+  data.clearChecklist(task);
+  for (const item of items)
+    record(task, {
+      type: 'checklist_item_removed',
+      field: 'checklist',
+      old: item.text,
+      new: null,
+      meta: { itemId: item.id, text: item.text },
+    });
+}
+
 // ---------- lifecycle ----------
 
 export function setArchived(task: TaskDoc, archived: boolean) {

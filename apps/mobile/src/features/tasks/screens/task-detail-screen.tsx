@@ -10,6 +10,7 @@ import {
   Share2,
   FileQuestion,
   Flag,
+  Folder,
   GitBranch,
   ListChecks,
   ListTree,
@@ -26,7 +27,7 @@ import {
 } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -113,19 +114,15 @@ import { BlockedBadge } from '../components/collab-bits';
 import { Composer } from '../components/comments/composer';
 import { useTaskCompletion } from '../components/completion-gate';
 import { DateSheet, type DateSheetHandle } from '../components/date-sheet';
-import {
-  DescriptionEditor,
-  FormatToolbar,
-  type DescriptionEditorHandle,
-} from '../components/description-editor';
-import { PRIORITY_META, priorityLabel } from '../components/meta';
+import { DescriptionEditor, type DescriptionEditorHandle } from '../components/description-editor';
+import { PRIORITY_META, priorityLabel, STATUS_META } from '../components/meta';
 import { OptionMenu, type MenuHandle } from '../components/option-menu';
 import { PresencePill } from '../components/presence-pill';
 import { PriorityMenu } from '../components/priority-menu';
 import { PropertyRow } from '../components/property-row';
 import { RelationsSection } from '../components/relations-section';
 import { ShareSheet, type ShareSheetHandle } from '../components/share-sheet';
-import { StatusMenu, StatusPill } from '../components/status-controls';
+import { StatusMenu } from '../components/status-controls';
 import { SubtasksSection } from '../components/subtasks-section';
 import { TagPill } from '../components/tag-pill';
 import { TagSheet, type TagSheetHandle } from '../components/tag-sheet';
@@ -146,6 +143,7 @@ import { columnOf, dueMs, startMs, taskShortId } from '../domain/task-view';
 import { formatDuration, spokenDuration } from '../domain/time-spent';
 import { taskDeepLink, type ShareRecipient } from '../domain/whatsapp-message';
 import { useNow } from '../hooks/use-now';
+import { useOutsideTapReporter } from '../hooks/use-outside-tap';
 import { usePeopleDirectory } from '../hooks/use-people-directory';
 import { m3Strings as M3 } from '../m3-strings';
 import { taskHref } from '../navigation';
@@ -153,9 +151,6 @@ import { shareStrings as SS } from '../share-strings';
 import { draftKey, useDraft } from '../stores/comment-drafts';
 import { useRecentTasks } from '../stores/recent-tasks';
 import { taskStrings as T } from '../strings';
-
-/** Space kept under a focused field so the comment composer on the keyboard never covers it. */
-const COMPOSER_CLEARANCE = 96;
 
 /**
  * T3 Task detail (push, tab bar hidden). Everything autosaves (§14.5): each change is one write
@@ -348,7 +343,6 @@ function TaskDetail({
   const relationsY = React.useRef(0);
   const blockers = React.useRef(new Map<string, BlockerInfo | null>());
 
-  const [editingNotes, setEditingNotes] = React.useState(false);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [confirmUnassign, setConfirmUnassign] = React.useState(false);
   const [addRequest, setAddRequest] = React.useState<DetailsAdd>({ subtask: 0, checklist: 0 });
@@ -634,7 +628,13 @@ function TaskDetail({
       .filter((t): t is string => !!t);
 
   const unassignBody = taskOnly ? CS.unassign.taskOnly : CS.unassign.member;
-  const showComposer = tab === 'comments' && !editingNotes;
+  // F-4d ix(b), xii: taps outside the notes / checklist field end editing.
+  const outsideTap = useOutsideTapReporter();
+  const statusCategory = column?.category ?? 'open';
+  const statusMeta = STATUS_META[statusCategory];
+  const statusName = column?.name ?? statusMeta.label;
+  // D7: the Personal project reads "No project".
+  const projectName = project?.personal ? T.detail.noProject : (project?.name ?? '');
 
   const coverId = attachments.coverId;
   const coverAttachment = coverId
@@ -643,7 +643,12 @@ function TaskDetail({
 
   return (
     <TaskAttachmentsContext.Provider value={attachments.context}>
-      <View testID={TestIds.task.screen} className="flex-1 bg-background">
+      <View
+        testID={TestIds.task.screen}
+        className="flex-1 bg-background"
+        onTouchStart={outsideTap.onTouchStart}
+        onTouchEnd={outsideTap.onTouchEnd}
+      >
         <Stack.Screen
           options={{
             headerShown: true,
@@ -676,18 +681,18 @@ function TaskDetail({
           }}
         />
         {/*
-          Keeps the focused field above the keyboard (Add details → Checklist / Subtask inputs were
-          hidden behind it on Android); clears the comment composer riding on the keyboard.
+          Keeps the focused field above the keyboard (Add details → Checklist / Subtask inputs,
+          the notes box and the comment composer at the end of Comments).
         */}
         <KeyboardAwareScrollView
           ref={scroll}
-          bottomOffset={showComposer ? COMPOSER_CLEARANCE : 24}
+          bottomOffset={24}
           keyboardShouldPersistTaps="handled"
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{
             paddingHorizontal: 16,
             paddingTop: 8,
-            paddingBottom: showComposer ? 24 : insets.bottom + 32,
+            paddingBottom: insets.bottom + 32,
           }}
         >
           {/* Cover hero (12.4.5): above the breadcrumb, scrolls away with the content. */}
@@ -853,24 +858,58 @@ function TaskDetail({
             />
           </View>
 
-          {/* Status + Blocked badge */}
-          <View className="mt-2 flex-row flex-wrap items-center gap-2">
-            <StatusPill
-              column={column}
-              disabled={!rights.changeStatus || !project}
-              onPress={() => statusMenu.current?.present()}
-            />
-            {blocked ? (
-              <BlockedBadge
-                testID={TestIds.taskCollab.blockedBadge}
-                count={task.openBlockerCount ?? 1}
-                onPress={showBlockedBy}
-              />
-            ) : null}
-          </View>
-
-          {/* Properties: Due date, Priority, Tags, Assignees (always), Start date when set */}
+          {/*
+            Properties (F-4d iii, xiii): Status, Project, Assignees, Due date, Priority, Tags
+            (always), then custom fields, Start date and Time spent when set.
+          */}
           <View className="mt-4 overflow-hidden rounded-lg">
+            <PropertyRow
+              testID={TestIds.task.statusPill}
+              icon={statusMeta.icon}
+              iconClassName={statusMeta.fg}
+              label={T.detail.rows.status}
+              readOnly={!rights.changeStatus || !project}
+              onPress={() => statusMenu.current?.present()}
+              accessibilityLabel={fmt(T.status.label, { name: statusName })}
+            >
+              <Text className={statusMeta.fg}>{statusName}</Text>
+              {blocked ? (
+                <BlockedBadge
+                  testID={TestIds.taskCollab.blockedBadge}
+                  count={task.openBlockerCount ?? 1}
+                  onPress={showBlockedBy}
+                />
+              ) : null}
+            </PropertyRow>
+            <PropertyRow
+              testID={TestIds.task.projectRow}
+              icon={Folder}
+              label={T.detail.project}
+              readOnly={!m3.canMove || m3.moving}
+              onPress={m3.startMove}
+              accessibilityLabel={fmt(T.detail.projectRowLabel, { name: projectName })}
+            >
+              <Text className={project?.personal ? 'text-muted-foreground' : undefined}>
+                {projectName}
+              </Text>
+            </PropertyRow>
+            <AssigneesSection
+              task={task}
+              rights={rights}
+              directory={directory}
+              viewerId={pid}
+              onOpenPicker={openPicker}
+              onSetMode={(mode) => project && actions.setCompletionMode(project, task, mode)}
+              pending={pendingAssignees}
+              onRetryPending={retryMemberOp}
+              onMarkPart={(isDone) =>
+                project &&
+                completion.markPart(project, task, isDone, {
+                  onlyOwnCompletion: onlyOwn,
+                  resolveBlocker,
+                })
+              }
+            />
             <PropertyRow
               testID={TestIds.task.dueRow}
               icon={dueKind === 'overdue' ? CalendarX : Calendar}
@@ -964,6 +1003,7 @@ function TaskDetail({
               icon={TagIcon}
               label={T.detail.rows.tags}
               readOnly={readOnly}
+              last={start == null && !showTimeRow && !hasFields}
               onPress={() => tagSheet.current?.present(task.tagIds ?? [])}
               accessibilityLabel={fmt(T.tags.rowLabel, {
                 value: tags.length ? tags.map((t) => t.name).join(', ') : T.detail.rows.add,
@@ -977,24 +1017,6 @@ function TaskDetail({
                 </Text>
               )}
             </PropertyRow>
-            <AssigneesSection
-              task={task}
-              rights={rights}
-              directory={directory}
-              viewerId={pid}
-              last={start == null && !showTimeRow && !hasFields}
-              onOpenPicker={openPicker}
-              onSetMode={(mode) => project && actions.setCompletionMode(project, task, mode)}
-              pending={pendingAssignees}
-              onRetryPending={retryMemberOp}
-              onMarkPart={(isDone) =>
-                project &&
-                completion.markPart(project, task, isDone, {
-                  onlyOwnCompletion: onlyOwn,
-                  resolveBlocker,
-                })
-              }
-            />
             {project && hasFields ? (
               <TaskFieldRows
                 project={project}
@@ -1050,7 +1072,6 @@ function TaskDetail({
               value={task.description ?? ''}
               readOnly={readOnly}
               onSave={(text) => actions.setDescription(task, text)}
-              onEditingChange={setEditingNotes}
             />
           </View>
 
@@ -1097,6 +1118,7 @@ function TaskDetail({
             onToggle={(id) => actions.toggleChecklistItem(task, id)}
             onEdit={(id, text) => actions.editChecklistItem(task, id, text)}
             onRemove={(id) => actions.removeChecklistItem(task, id)}
+            onDeleteAll={() => actions.deleteChecklist(task)}
           />
 
           <RelationsSection
@@ -1147,23 +1169,9 @@ function TaskDetail({
             viewerId={pid}
             onHistoryAction={onHistoryAction}
             taskLabel={taskLabel}
-          />
-
-          <TaskFooter task={task} pid={pid} creatorName={directory.person(task.creatorId).name} />
-          {m3.footer}
-        </KeyboardAwareScrollView>
-
-        {editingNotes ? (
-          <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }}>
-            <FormatToolbar
-              onFormat={(f) => editor.current?.format(f)}
-              onDone={() => editor.current?.done()}
-            />
-          </KeyboardStickyView>
-        ) : showComposer ? (
-          <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }}>
-            <View style={{ paddingBottom: insets.bottom }} className="bg-background">
+            composer={
               <Composer
+                inline
                 task={task}
                 project={project}
                 rights={rights}
@@ -1191,9 +1199,10 @@ function TaskDetail({
                 }
                 onSent={() => scroll.current?.scrollToEnd({ animated: true })}
               />
-            </View>
-          </KeyboardStickyView>
-        ) : null}
+            }
+          />
+          {/* F-4d viii: nothing below Comments / History (History has who created it). */}
+        </KeyboardAwareScrollView>
 
         <StatusMenu
           ref={statusMenu}
@@ -1421,35 +1430,5 @@ function NextOccurrenceLine({
         {fmt(M3.repeat.nextOne, { id, date }).replace(/ · $/, '')}
       </Text>
     </Pressable>
-  );
-}
-
-let footerFmt: Intl.DateTimeFormat | null = null;
-
-function TaskFooter({
-  task,
-  pid,
-  creatorName,
-}: {
-  task: TaskDoc;
-  pid: string | null;
-  creatorName: string;
-}) {
-  const created = task.createdAt?.toMillis?.();
-  if (created == null) return null;
-  footerFmt ??= new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-  const name = task.creatorId === pid ? T.detail.you : creatorName || T.detail.someone;
-  return (
-    <Text
-      testID={TestIds.task.footer}
-      variant="footnote"
-      className="mt-6 text-center text-muted-foreground"
-    >
-      {fmt(T.detail.footer, { name, date: footerFmt.format(created) })}
-    </Text>
   );
 }

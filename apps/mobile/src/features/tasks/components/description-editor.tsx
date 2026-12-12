@@ -8,7 +8,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Platform, Pressable, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { LIMITS } from '@karyavali/shared';
 
@@ -22,10 +22,14 @@ import { cn } from '@/lib/utils';
 import { MarkdownView } from './markdown-view';
 import { applyFormat, type Format, type Selection } from '../domain/markdown';
 import { useAutosave } from '../hooks/use-autosave';
+import { useFocusRegion } from '../hooks/use-outside-tap';
 import { taskStrings as T } from '../strings';
 
 const MAX = LIMITS.taskDescription;
 const COUNTER_FROM = 9000;
+/** F-4d x: the notes box shows at most 6 lines, then scrolls (body line height per platform). */
+const NOTES_MAX_LINES = 6;
+const LINE_HEIGHT = Platform.OS === 'ios' ? 22 : 24;
 
 export type DescriptionEditorHandle = { format(f: Format): void; done(): void };
 
@@ -39,12 +43,15 @@ type Props = {
 
 /**
  * T9 Description editor, in place: tap the notes to edit; light markdown is stored and rendered
- * when editing ends. Saves after a 1 s pause and on blur (§14.5). The formatting bar
- * (FormatToolbar) is placed by the screen above the keyboard and drives this editor via `ref`.
+ * when editing ends. Saves after a 1 s pause and on blur (§14.5). The formatting bar sits inside
+ * the box at its top (F-4d x); a tap outside the box ends editing (F-4d ix b).
  */
 export function DescriptionEditor({ ref, value, onSave, readOnly, onEditingChange }: Props) {
   const { colors } = useColorScheme();
   const input = React.useRef<React.ComponentRef<typeof TextInput>>(null);
+  const box = React.useRef<React.ComponentRef<typeof View>>(null);
+  const { fontScale } = useWindowDimensions();
+  const maxBoxHeight = NOTES_MAX_LINES * LINE_HEIGHT * Math.max(1, fontScale) + 24;
   const [editing, setEditing] = React.useState(false);
   const [text, setText] = React.useState(value);
   const [selection, setSelection] = React.useState<Selection>({
@@ -63,16 +70,21 @@ export function DescriptionEditor({ ref, value, onSave, readOnly, onEditingChang
     autosave.change(next);
   };
 
+  const formatWith = (f: Format) => {
+    const r = applyFormat(text, selection, f);
+    if (r.text.length > MAX) return;
+    change(r.text);
+    setSelection(r.selection);
+    input.current?.focus();
+  };
+
   React.useImperativeHandle(ref, () => ({
-    format: (f) => {
-      const r = applyFormat(text, selection, f);
-      if (r.text.length > MAX) return;
-      change(r.text);
-      setSelection(r.selection);
-      input.current?.focus();
-    },
+    format: formatWith,
     done: () => input.current?.blur(),
   }));
+
+  // F-4d ix(b): a tap anywhere outside the box (or closing the keyboard) ends editing.
+  useFocusRegion(editing, box, () => input.current?.blur());
 
   if (!editing) {
     const empty = !value.trim();
@@ -101,26 +113,39 @@ export function DescriptionEditor({ ref, value, onSave, readOnly, onEditingChang
 
   return (
     <View className="gap-1">
-      <TextInput
-        ref={input}
-        testID={TestIds.task.descriptionInput}
-        autoFocus
-        multiline
-        value={text}
-        selection={selection}
-        onSelectionChange={(e) => setSelection(e.nativeEvent.selection)}
-        onChangeText={change}
-        onBlur={() => {
-          autosave.flush();
-          setEditingState(false);
-        }}
-        maxLength={MAX}
-        placeholder={T.detail.notesPlaceholder}
-        placeholderTextColor={colors.mutedForeground}
-        accessibilityLabel={T.detail.notesLabel}
-        textAlignVertical="top"
-        className="min-h-24 rounded-lg border border-input bg-card px-4 py-3 text-foreground ios:text-body-ios android:text-body-android"
-      />
+      {/*
+        F-4d x: one box: the formatting bar sits inside it at the top; the text shows at most
+        6 lines, then scrolls inside the box (the screen's scroll view keeps working).
+      */}
+      <View
+        ref={box}
+        collapsable={false}
+        className="overflow-hidden rounded-lg border border-input bg-card"
+      >
+        <FormatToolbar onFormat={(f) => formatWith(f)} onDone={() => input.current?.blur()} />
+        <TextInput
+          ref={input}
+          testID={TestIds.task.descriptionInput}
+          autoFocus
+          multiline
+          scrollEnabled
+          value={text}
+          selection={selection}
+          onSelectionChange={(e) => setSelection(e.nativeEvent.selection)}
+          onChangeText={change}
+          onBlur={() => {
+            autosave.flush();
+            setEditingState(false);
+          }}
+          maxLength={MAX}
+          placeholder={T.detail.notesPlaceholder}
+          placeholderTextColor={colors.mutedForeground}
+          accessibilityLabel={T.detail.notesLabel}
+          textAlignVertical="top"
+          style={{ maxHeight: maxBoxHeight }}
+          className="min-h-24 px-4 py-3 text-foreground ios:text-body-ios android:text-body-android"
+        />
+      </View>
       {text.length >= COUNTER_FROM ? (
         <Text
           testID={TestIds.task.descriptionCounter}
@@ -151,12 +176,12 @@ const TOOLS: { format: Format; icon: LucideIcon; label: string; testID: string }
   { format: 'heading', icon: Heading, label: T.editor.heading, testID: TestIds.editor.heading },
 ];
 
-/** Keyboard accessory bar of T9: Bold, Italic, Bulleted list, Numbered list, Heading, Done. */
+/** Formatting bar of T9, at the top of the notes box: Bold, Italic, Bulleted list, Numbered list, Heading, Done. */
 export function FormatToolbar({ onFormat, onDone }: { onFormat(f: Format): void; onDone(): void }) {
   return (
     <View
       testID={TestIds.editor.toolbar}
-      className="flex-row items-center border-t border-border bg-card px-2"
+      className="flex-row flex-wrap items-center border-b border-border px-1"
       accessibilityRole="toolbar"
     >
       {TOOLS.map((tool) => (

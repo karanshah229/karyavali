@@ -72,12 +72,15 @@ type Props = {
   onAddToProject(personIds: string[]): void;
   /** After a send (the list scrolls to it). */
   onSent?(commentId: string): void;
+  /** F-4d xiv: shown inside the Comments tab (no pinned, bordered panel). */
+  inline?: boolean;
 };
 
 const ROW_HEIGHT = 56;
 
 /**
- * T3 comment composer (ux-spec 12.4.7), pinned under the Comments list. Draft kept per task on
+ * T3 comment composer (ux-spec 12.4.7), at the end of the Comments list (`inline`, F-4d xiv) or
+ * pinned under it (Linked task view). Draft kept per task on
  * the phone; @mentions with an inline suggestion list; reply and edit context; offline sends
  * queue ("Waiting to send"); a refused send returns the text with "Couldn't send…".
  * M2b: paperclip ("Take photo" · "Choose photos" · "Choose file") and a strip of up to 4 files;
@@ -92,6 +95,7 @@ export function Composer({
   mentionInput,
   onAddToProject,
   onSent,
+  inline = false,
 }: Props) {
   const { colors } = useColorScheme();
   const key = draftKey(task.projectId, task.id);
@@ -137,7 +141,7 @@ export function Composer({
 
   if (!rights.comment)
     return (
-      <View className="border-t border-border bg-background px-4 py-3">
+      <View className={inline ? 'py-3' : 'border-t border-border bg-background px-4 py-3'}>
         <Text
           testID={TestIds.composer.viewerNote}
           variant="subhead"
@@ -241,7 +245,9 @@ export function Composer({
     : '';
 
   return (
-    <View className="border-t border-border bg-background">
+    <View
+      className={inline ? 'overflow-hidden rounded-lg' : 'border-t border-border bg-background'}
+    >
       {q && candidates.length > 0 ? (
         <View
           testID={TestIds.composer.mentionList}

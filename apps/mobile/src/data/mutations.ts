@@ -130,7 +130,7 @@ type ProjectCols = Pick<ProjectDoc, 'id' | 'columns'>;
 /** Adds a status after `afterId` (end when omitted). Returns its id. */
 export function addColumn(
   project: ProjectCols,
-  input: { name: string; category: StatusCategory },
+  input: { name: string; category: StatusCategory; first?: boolean },
   afterId?: string | null,
 ): string {
   const id = shortId();
@@ -143,11 +143,11 @@ export function addColumn(
   return id;
 }
 
-/** Rename and/or change the type of a status. */
+/** Rename a status, change its type and/or its place (`afterColumnId`: null = first). */
 export function updateColumn(
   project: ProjectCols,
   columnId: string,
-  changes: { name?: string; category?: StatusCategory },
+  changes: { name?: string; category?: StatusCategory; afterColumnId?: string | null },
 ) {
   update(
     paths.project(project.id),
@@ -488,6 +488,11 @@ export function editChecklistItem(task: TaskChecklist, itemId: string, text: str
 
 export function removeChecklistItem(task: TaskChecklist, itemId: string) {
   checklistWrite(task, C.removeChecklistItem(task, itemId, requirePid(), now()));
+}
+
+/** F-4d iv: "Delete checklist" empties the whole list in one write. */
+export function clearChecklist(task: TaskChecklist) {
+  checklistWrite(task, C.stampPatch(requirePid(), now(), { checklist: [] }));
 }
 
 export function moveChecklistItem(task: TaskChecklist, itemId: string, toIndex: number) {

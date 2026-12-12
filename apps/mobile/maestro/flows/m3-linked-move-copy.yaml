@@ -79,11 +79,18 @@ tags:
 - extendedWaitUntil:
     visible:
       id: 'task.status-pill'
-      text: '.*Doing.*'
+      text: '.*(Doing|In progress).*'
     timeout: 10000
-- extendedWaitUntil:
-    visible:
-      id: 'task.mirror-count'
+# F-4d viii: no "Also shown in…" footer any more; History records it.
+- scrollUntilVisible:
+    element:
+      id: 'task.activity-history'
+    direction: DOWN
+- tapOn:
+    id: 'task.activity-history'
+- scrollUntilVisible:
+    element: '.*added this to another project.*'
+    direction: DOWN
     timeout: 60000
 - back
 
@@ -183,7 +190,7 @@ tags:
 - tapOn:
     id: 'board.strip-doing'
 - extendedWaitUntil:
-    visible: '.*Shown ${RUN}.*Doing.*'
+    visible: '.*Shown ${RUN}.*(Doing|In progress).*'
     timeout: 60000
 - takeScreenshot: m3-linked-03-follows
 - runFlow: ../subflows/m1/archive-project.yaml

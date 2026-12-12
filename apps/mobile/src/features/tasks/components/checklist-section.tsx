@@ -1,9 +1,10 @@
-import { Plus, Square, SquareCheck, Trash2 } from 'lucide-react-native';
+import { Ellipsis, Plus, Square, SquareCheck, Trash2 } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
 import { LIMITS, type ChecklistItem } from '@karyavali/shared';
 
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -11,7 +12,9 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 
+import { OptionMenu, type MenuHandle } from './option-menu';
 import { SectionHeader } from './task-bits';
+import { useFocusRegion } from '../hooks/use-outside-tap';
 import { taskStrings as T } from '../strings';
 
 type Props = {
@@ -25,6 +28,8 @@ type Props = {
   onToggle(itemId: string): void;
   onEdit(itemId: string, text: string): void;
   onRemove(itemId: string): void;
+  /** F-4d iv: "Delete checklist" (after a confirm) clears every item. Editors only. */
+  onDeleteAll?(): void;
 };
 
 /**
@@ -40,6 +45,7 @@ export function ChecklistSection({
   onToggle,
   onEdit,
   onRemove,
+  onDeleteAll,
 }: Props) {
   const { colors } = useColorScheme();
   const [adding, setAdding] = React.useState(false);
@@ -47,6 +53,13 @@ export function ChecklistSection({
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [editText, setEditText] = React.useState('');
   const done = items.filter((i) => i.done).length;
+  const optionsMenu = React.useRef<MenuHandle>(null);
+  const [confirmDelete, setConfirmDelete] = React.useState(false);
+  // F-4d xii: a tap outside the add / edit field (or closing the keyboard) leaves it; an empty
+  // new checklist then disappears.
+  const fieldRow = React.useRef<React.ComponentRef<typeof View>>(null);
+  const fieldInput = React.useRef<React.ComponentRef<typeof TextInput>>(null);
+  useFocusRegion(adding || editingId !== null, fieldRow, () => fieldInput.current?.blur());
 
   // "Add details" bumps addRequest: open the add field (state adjusted during render).
   const [seenRequest, setSeenRequest] = React.useState(addRequest);
@@ -69,10 +82,25 @@ export function ChecklistSection({
 
   return (
     <View>
-      <SectionHeader
-        testID={TestIds.task.checklistHeader}
-        text={fmt(T.detail.checklistHeader, { n: done, m: items.length })}
-      />
+      <View className="flex-row items-end">
+        <View className="flex-1">
+          <SectionHeader
+            testID={TestIds.task.checklistHeader}
+            text={fmt(T.detail.checklistHeader, { n: done, m: items.length })}
+          />
+        </View>
+        {!readOnly && onDeleteAll && items.length > 0 ? (
+          <Pressable
+            testID={TestIds.task.checklistOptions}
+            onPress={() => optionsMenu.current?.present()}
+            className="h-12 w-12 items-center justify-center rounded-full active:bg-accent"
+            accessibilityRole="button"
+            accessibilityLabel={T.detail.checklistOptions}
+          >
+            <Icon as={Ellipsis} size={20} className="text-muted-foreground" />
+          </Pressable>
+        ) : null}
+      </View>
       <View className="overflow-hidden rounded-lg bg-card">
         {items.map((item) => (
           <View
@@ -96,17 +124,20 @@ export function ChecklistSection({
               />
             </Pressable>
             {editingId === item.id ? (
-              <TextInput
-                autoFocus
-                value={editText}
-                onChangeText={setEditText}
-                onBlur={commitEdit}
-                onSubmitEditing={commitEdit}
-                returnKeyType="done"
-                maxLength={LIMITS.checklistText}
-                accessibilityLabel={fmt(T.detail.editItemLabel, { text: item.text })}
-                className="min-h-12 flex-1 py-2 text-foreground ios:text-body-ios android:text-body-android"
-              />
+              <View ref={fieldRow} collapsable={false} className="flex-1">
+                <TextInput
+                  ref={fieldInput}
+                  autoFocus
+                  value={editText}
+                  onChangeText={setEditText}
+                  onBlur={commitEdit}
+                  onSubmitEditing={commitEdit}
+                  returnKeyType="done"
+                  maxLength={LIMITS.checklistText}
+                  accessibilityLabel={fmt(T.detail.editItemLabel, { text: item.text })}
+                  className="min-h-12 flex-1 py-2 text-foreground ios:text-body-ios android:text-body-android"
+                />
+              </View>
             ) : (
               <Pressable
                 className="min-h-12 flex-1 justify-center py-2"
@@ -137,11 +168,12 @@ export function ChecklistSection({
           </View>
         ))}
         {readOnly ? null : adding ? (
-          <View className="min-h-12 flex-row items-center">
+          <View ref={fieldRow} collapsable={false} className="min-h-12 flex-row items-center">
             <View className="h-12 w-12 items-center justify-center">
               <Icon as={Square} size={22} className="text-input" />
             </View>
             <TextInput
+              ref={fieldInput}
               testID={TestIds.task.addItemInput}
               autoFocus
               value={draft}
@@ -173,6 +205,43 @@ export function ChecklistSection({
           </Pressable>
         )}
       </View>
+      {!readOnly && onDeleteAll ? (
+        <>
+          <OptionMenu
+            ref={optionsMenu}
+            title={T.detail.checklistOptions}
+            sections={[
+              {
+                options: [
+                  {
+                    key: 'delete',
+                    label: T.detail.deleteChecklist,
+                    icon: Trash2,
+                    destructive: true,
+                    testID: TestIds.task.checklistDeleteAll,
+                  },
+                ],
+              },
+            ]}
+            testID={TestIds.task.checklistMenu}
+            onSelect={(key) => {
+              if (key === 'delete') setConfirmDelete(true);
+            }}
+          />
+          <ConfirmDialog
+            open={confirmDelete}
+            onClose={() => setConfirmDelete(false)}
+            title={T.detail.deleteChecklistTitle}
+            description={fmt(T.detail.deleteChecklistBody, { n: items.length })}
+            confirmLabel={T.detail.deleteChecklistConfirm}
+            cancelLabel={T.detail.cancel}
+            destructive
+            confirmTestID={TestIds.task.checklistDeleteConfirm}
+            cancelTestID={TestIds.task.checklistDeleteCancel}
+            onConfirm={() => onDeleteAll()}
+          />
+        </>
+      ) : null}
     </View>
   );
 }

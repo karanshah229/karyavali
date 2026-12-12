@@ -12,6 +12,8 @@ import { TaskDetailScreen } from './task-detail-screen';
 import { makeProject, makeTask, ts } from '../__fixtures__/tasks';
 
 const mockPush = jest.fn();
+const mockStartMove = jest.fn();
+let mockCanMove = false;
 const mockBack = jest.fn();
 // Menu follow-ups normally wait for the sheet's close animation; run them at once in tests.
 jest.mock('../data/share', () => ({ useWhatsAppInstalled: () => true, logShare: jest.fn() }));
@@ -57,7 +59,8 @@ jest.mock('@/features/board/linked/task-m3', () => ({
     onSelect: () => false,
     banner: null,
     moving: false,
-    footer: null,
+    canMove: mockCanMove,
+    startMove: mockStartMove,
     deleteNote: null,
     elements: null,
   }),
@@ -148,6 +151,7 @@ jest.mock('@/data', () => ({
   toggleChecklistItem: jest.fn(),
   editChecklistItem: jest.fn(),
   removeChecklistItem: jest.fn(),
+  clearChecklist: jest.fn(),
   archiveTask: jest.fn(),
   unarchiveTask: jest.fn(),
   softDeleteTask: jest.fn(),
@@ -188,6 +192,7 @@ function setup(
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockCanMove = false;
   useAuthStore.setState({ pid: 'me', profile: { displayName: 'Karan', avatarUrl: null } });
   useLocalChanges.getState().reset();
 });
@@ -203,9 +208,37 @@ describe('TaskDetailScreen (T3)', () => {
     expect(screen.getByLabelText('Priority: High')).toBeOnTheScreen();
     expect(screen.getByLabelText('Tags: Errands')).toBeOnTheScreen();
     expect(screen.queryByTestId(TestIds.task.startRow)).toBeNull();
-    expect(screen.getByTestId(TestIds.task.footer)).toHaveTextContent(
-      'Created by You · 3 Dec 2026',
-    );
+    // F-4d viii: no footer under Comments / History.
+    expect(screen.queryByTestId(TestIds.task.footer)).toBeNull();
+    expect(screen.queryByText(/Created by/)).toBeNull();
+  });
+
+  it('shows Status first, then Project (F-4d iii, xiii); the Personal project reads "No project"', async () => {
+    setup({}, { project: makeProject({ personal: true }) });
+    await render(<Screen />);
+    const labels = screen
+      .getAllByRole('button')
+      .map((b) => b.props.accessibilityLabel as string | undefined)
+      .filter((l): l is string => !!l && /^(Status|Project|Due date|Priority|Tags):/.test(l));
+    expect(labels.map((l) => l.split(':')[0])).toEqual([
+      'Status',
+      'Project',
+      'Due date',
+      'Priority',
+      'Tags',
+    ]);
+    expect(screen.getByTestId(TestIds.task.projectRow)).toHaveTextContent(/No project$/);
+    // Moving is not offered here (mock): the row is read-only.
+    expect(screen.getByTestId(TestIds.task.projectRow)).toBeDisabled();
+  });
+
+  it('tapping the Project row starts the existing Move to project flow', async () => {
+    mockCanMove = true;
+    setup({});
+    await render(<Screen />);
+    expect(screen.getByLabelText('Project: Home setup')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId(TestIds.task.projectRow));
+    expect(mockStartMove).toHaveBeenCalled();
   });
 
   it('shows Pending instead of the ID while unsynced', async () => {
@@ -292,6 +325,43 @@ describe('TaskDetailScreen (T3)', () => {
     expect(m.addChecklistItem).toHaveBeenCalledWith(
       expect.objectContaining({ id: 't1' }),
       'Check cable',
+    );
+  });
+
+  it('drops an empty new checklist when its field loses focus (F-4d xii)', async () => {
+    setup({});
+    await render(<Screen />);
+    await fireEvent.press(screen.getByTestId(TestIds.task.addDetails));
+    await fireEvent.press(screen.getByText('Checklist'));
+    expect(screen.getByTestId(TestIds.task.checklistHeader)).toBeOnTheScreen();
+    await fireEvent(screen.getByTestId(TestIds.task.addItemInput), 'blur');
+    expect(screen.queryByTestId(TestIds.task.checklistHeader)).toBeNull();
+    expect(m.addChecklistItem).not.toHaveBeenCalled();
+  });
+
+  it('deletes the whole checklist after a confirm and records History (F-4d iv)', async () => {
+    // Offline (served from cache): the local History entries wait for sync.
+    const task = setup({
+      fromCache: true,
+      checklist: [
+        { id: 'i1', text: 'Milk', done: false },
+        { id: 'i2', text: 'Eggs', done: true },
+      ],
+    });
+    await render(<Screen />);
+    await fireEvent.press(screen.getByTestId(TestIds.task.checklistOptions));
+    await fireEvent.press(screen.getByTestId(TestIds.task.checklistDeleteAll));
+    expect(screen.getByText('All 2 items will be removed from this task.')).toBeOnTheScreen();
+    expect(m.clearChecklist).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId(TestIds.task.checklistDeleteConfirm));
+    expect(m.clearChecklist).toHaveBeenCalledWith(task);
+    expect(
+      useLocalChanges.getState().byTask[taskKey('home', 't1')]?.map((c) => [c.type, c.old]),
+    ).toEqual(
+      expect.arrayContaining([
+        ['checklist_item_removed', 'Milk'],
+        ['checklist_item_removed', 'Eggs'],
+      ]),
     );
   });
 
@@ -531,6 +601,8 @@ describe('TaskDetailScreen M2a (12.4)', () => {
     // Tick only, no delete.
     expect(screen.getByTestId(TestIds.task.checklistCheckbox('i1'))).not.toBeDisabled();
     expect(screen.queryByTestId(TestIds.task.checklistDelete('i1'))).toBeNull();
+    // Assignees may only tick: no Delete checklist.
+    expect(screen.queryByTestId(TestIds.task.checklistOptions)).toBeNull();
     await fireEvent.press(screen.getByTestId(TestIds.task.more));
     expect(screen.queryByTestId(TestIds.task.menuDelete)).toBeNull();
     await fireEvent.press(screen.getByTestId(TestIds.taskCollab.menuUnassignMe));

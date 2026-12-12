@@ -20,7 +20,7 @@ import { fmt } from '@/i18n';
 
 import { CopySheet } from '../components/copy-sheet';
 import { ProjectPickerSheet } from '../components/project-picker-sheet';
-import { alsoShownText, originalDeleteNote } from '../domain/linked';
+import { originalDeleteNote } from '../domain/linked';
 import { moveLines } from '../domain/m3-flows';
 import { LS } from '../m3-strings';
 import { taskHref } from '../navigation';
@@ -54,8 +54,9 @@ type MoveState =
 /**
  * The M3 part of T3 for an ordinary task (ux-spec 12A.3, 12A.7, 12A.8, 12A.18): the ⋯ menu
  * section ("Move to project…", "Make a copy…", "Show in another project…"), T15 in both modes,
- * T19, T16, the "Moving to {project}…" line, the original's "Also shown in {n} other projects"
- * footer and the extra delete-alert sentence. task-detail-screen.tsx only wires the pieces.
+ * T19, T16, the "Moving to {project}…" line and the extra delete-alert sentence ("Also shown in
+ * {n} other projects"; the T3 footer was removed in F-4d viii, History keeps
+ * the record). task-detail-screen.tsx only wires the pieces.
  */
 export function useTaskM3(input: Input) {
   const { task, project, canEdit, taskOnly, shortId, parentShortId, nameOf } = input;
@@ -76,8 +77,9 @@ export function useTaskM3(input: Input) {
       (task.subtaskCount ?? 0)
     : 0;
 
+  const canMove = live && canEdit && otherProjects;
   const options: MenuOption[] = [];
-  if (live && canEdit && otherProjects)
+  if (canMove)
     options.push({
       key: 'm3-move',
       label: LS.menu.move,
@@ -160,17 +162,6 @@ export function useTaskM3(input: Input) {
       </View>
     ) : null;
 
-  const also = alsoShownText(task);
-  const footer = also ? (
-    <Text
-      testID={TestIds.linked.mirrorCount}
-      variant="footnote"
-      className="mt-1 text-center text-muted-foreground"
-    >
-      {also}
-    </Text>
-  ) : null;
-
   const confirm = moveTarget
     ? moveLines({
         task,
@@ -229,7 +220,9 @@ export function useTaskM3(input: Input) {
     onSelect,
     banner,
     moving,
-    footer,
+    /** T3 Project row (F-4d xiii): tapping it starts this same Move flow. */
+    canMove,
+    startMove: () => onSelect('m3-move'),
     deleteNote: originalDeleteNote(task),
     elements,
   };

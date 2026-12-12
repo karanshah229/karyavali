@@ -28,11 +28,13 @@ type Props = {
   viewerId: string | null;
   onHistoryAction(action: SentenceAction): void;
   taskLabel?: (taskId: string) => string | null;
+  /** F-4d xiv: the comment composer, shown inline at the end of the Comments tab. */
+  composer?: React.ReactNode;
 };
 
 /**
- * T3 activity (ux-spec 12.4.6): segmented "Comments · History". Comments oldest first (the
- * composer is pinned by the screen while Comments is selected); History newest first as in M1.
+ * T3 activity (ux-spec 12.4.6): segmented "Comments · History". Comments oldest first with
+ * the composer inline after the last one (F-4d xiv); History newest first as in M1.
  */
 export function ActivitySection({
   task,
@@ -46,6 +48,7 @@ export function ActivitySection({
   viewerId,
   onHistoryAction,
   taskLabel,
+  composer,
 }: Props) {
   return (
     <View className="mt-6 gap-2">
@@ -67,14 +70,17 @@ export function ActivitySection({
         ]}
       />
       {tab === 'comments' ? (
-        <CommentsSection
-          task={task}
-          comments={comments}
-          loading={commentsLoading}
-          rights={rights}
-          directory={directory}
-          viewerId={viewerId}
-        />
+        <>
+          <CommentsSection
+            task={task}
+            comments={comments}
+            loading={commentsLoading}
+            rights={rights}
+            directory={directory}
+            viewerId={viewerId}
+          />
+          {composer}
+        </>
       ) : (
         <HistorySection
           task={task}

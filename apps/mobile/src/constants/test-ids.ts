@@ -80,9 +80,13 @@ export const TestIds = {
     retry: 'session.retry',
     signOut: 'session.sign-out',
   },
-  /** Tab-root header */
-  header: {
-    profileButton: 'header.profile-button',
+  /**
+   * Bottom tabs (D3). On Android the tab testID is a view tag Maestro cannot read: Maestro taps a
+   * tab by its label ("Settings"); iOS matches this id.
+   */
+  tabs: {
+    settings: 'tab.settings',
+    search: 'tab.search',
   },
   /** T1 My Tasks (M0 empty) */
   myTasks: {
@@ -106,10 +110,9 @@ export const TestIds = {
     screen: 'search.screen',
     emptyTitle: 'search.empty-title',
   },
-  /** P1 Profile and settings */
+  /** P1 Settings (Settings tab root) */
   profile: {
     screen: 'profile.screen',
-    done: 'profile.done',
     headerCard: 'profile.header-card',
     name: 'profile.name',
     phone: 'profile.phone',
@@ -265,6 +268,13 @@ export const TestIds = {
     restore: 'task.restore',
     unavailable: 'task.unavailable',
     footer: 'task.footer',
+    // F-4d (owner feedback 2026-12-12): Project row, checklist ⋯ → Delete checklist.
+    projectRow: 'task.project-row',
+    checklistOptions: 'task.checklist-options',
+    checklistMenu: 'task.checklist-menu',
+    checklistDeleteAll: 'task.checklist-menu-delete',
+    checklistDeleteConfirm: 'task.checklist-menu-delete-confirm',
+    checklistDeleteCancel: 'task.checklist-menu-delete-cancel',
   },
   /** T5 Date picker sheet */
   datePicker: {
@@ -500,7 +510,6 @@ export const TestIds = {
     columnEmpty: (columnId: string) => `board.column-empty-${slug(columnId)}`,
     addTask: (columnId: string) => `board.add-task-${slug(columnId)}`,
     addFirstTask: 'board.add-first-task',
-    addStatus: 'board.add-status',
     card: (taskId: string) => `board.card-${slug(taskId)}`,
     dragGhost: 'board.drag-ghost',
     archiveDoneConfirm: 'board.archive-done-confirm',
@@ -580,7 +589,10 @@ export const TestIds = {
   editStatus: {
     sheet: 'edit-status.sheet',
     nameInput: 'edit-status.name-input',
-    type: (key: string) => `edit-status.type-${slug(key)}`,
+    /** D5: Position chips (`first` or a status id) and the "Counts as done" switch. */
+    position: (key: string) => `edit-status.position-${slug(key)}`,
+    countsAsDone: 'edit-status.counts-as-done',
+    countsAsDoneHelp: 'edit-status.counts-as-done-help',
     cancel: 'edit-status.cancel',
     save: 'edit-status.save',
     delete: 'edit-status.delete',
@@ -885,11 +897,9 @@ export const TestIds = {
     addDetails: 'task.add-details-time',
     sheet: 'time.sheet',
     done: 'time.done',
-    chip: (value: '15m' | '30m' | '1h' | '2h') => `time.chip-${value}`,
+    daysInput: 'time.days-input',
     hoursInput: 'time.hours-input',
     minutesInput: 'time.minutes-input',
-    date: 'time.date',
-    dateOption: (key: 'today' | 'yesterday' | 'pick') => `time.date-option-${key}`,
     noteInput: 'time.note-input',
     log: 'time.log',
     limitError: 'time.limit-error',

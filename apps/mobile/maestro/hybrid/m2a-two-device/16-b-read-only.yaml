@@ -1,9 +1,11 @@
 # B: rights change live: the composer becomes "You can view this task."; no "+" on the board.
 appId: com.karyavali.app
 ---
-- extendedWaitUntil:
-    visible:
+# The composer (here its viewer note) sits at the end of the Comments tab (F-4d xiv).
+- scrollUntilVisible:
+    element:
       id: 'composer.viewer-note'
+    direction: DOWN
     timeout: 60000
 - assertVisible: 'You can view this task.'
 - assertNotVisible:
