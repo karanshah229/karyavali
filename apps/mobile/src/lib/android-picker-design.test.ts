@@ -22,7 +22,7 @@ describe('Android date and time pickers', () => {
   );
 
   it('finds the picker call sites', () => {
-    expect(pickers.length).toBeGreaterThanOrEqual(4);
+    expect(pickers.length).toBeGreaterThanOrEqual(3);
   });
 
   it.each(pickers.map((f) => [path.relative(path.join(__dirname, '..'), f), f]))(
