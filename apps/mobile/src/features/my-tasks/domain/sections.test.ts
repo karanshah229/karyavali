@@ -4,6 +4,7 @@ import {
   buildMyTasks,
   DEFAULT_OPTIONS,
   isWaitingOnOthers,
+  matchesMyTasksSearch,
   myTasksEmptyState,
   toSections,
   type MyTasksItem,
@@ -183,6 +184,44 @@ describe('myTasksEmptyState', () => {
     expect(
       myTasksEmptyState(open, buildMyTasks({ ...base, tasks: open }), DEFAULT_OPTIONS),
     ).toBeNull();
+  });
+});
+
+describe('F-4a collapsible sections and F-4c search', () => {
+  const tasks = [
+    makeTask({ id: 'late', dueAt: day(27) }),
+    makeTask({ id: 'today', dueAt: day(29) }),
+    makeTask({ id: 'none' }),
+  ];
+
+  it('folds Overdue and No due date to a header with the count', () => {
+    const items = buildMyTasks({ ...base, tasks, collapsed: new Set(['overdue', 'no-date']) });
+    expect(summary(items)).toEqual(['# Overdue 1', '# Today 1', '- today', '# No due date 1']);
+    const overdue = items[0];
+    expect(overdue).toMatchObject({ collapsible: true, expanded: false });
+    expect(items[1]).not.toHaveProperty('collapsible');
+    const open = buildMyTasks({ ...base, tasks });
+    expect(open[0]).toMatchObject({ collapsible: true, expanded: true });
+  });
+
+  it('is not empty while only collapsed sections remain', () => {
+    const late = [tasks[0]!];
+    const items = buildMyTasks({ ...base, tasks: late, collapsed: new Set(['overdue']) });
+    expect(myTasksEmptyState(late, items, DEFAULT_OPTIONS)).toBeNull();
+  });
+
+  it('says no match when a search finds nothing', () => {
+    expect(myTasksEmptyState(tasks, [], DEFAULT_OPTIONS, true)).toBe('noMatch');
+    expect(myTasksEmptyState([], [], DEFAULT_OPTIONS, true)).toBe('firstRun');
+  });
+
+  it('matches every word in the title or the task id, ignoring case and accents', () => {
+    const t = { title: 'Pay café rent' };
+    expect(matchesMyTasksSearch(t, 'ME-12', '')).toBe(true);
+    expect(matchesMyTasksSearch(t, 'ME-12', 'cafe PAY')).toBe(true);
+    expect(matchesMyTasksSearch(t, 'ME-12', 'me-12')).toBe(true);
+    expect(matchesMyTasksSearch(t, 'ME-12', 'rent milk')).toBe(false);
+    expect(matchesMyTasksSearch(t, null, 'me-12')).toBe(false);
   });
 });
 

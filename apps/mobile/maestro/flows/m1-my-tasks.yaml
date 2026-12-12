@@ -76,8 +76,14 @@ tags:
     visible:
       id: 'my-tasks.list'
     timeout: 20000
-# Earlier interrupted runs can leave many overdue tasks for user 1, so scroll to each one and check
-# it sits under its section header (the next header below it bounds the section).
+# F-4c/F-4a: search for this run's tasks. That keeps the list short (earlier runs leave many tasks
+# for user 1) and opens Overdue / No due date even if they were left collapsed on this phone
+# (Maestro cannot select on the expanded state). Then check each task sits under its section header
+# (the next header below it bounds the section).
+- tapOn:
+    id: 'my-tasks.search-input'
+- inputText: 'task ${RUN}'
+- hideKeyboard
 - scrollUntilVisible:
     element: 'Overdue task ${RUN}.*'
     direction: DOWN
@@ -108,16 +114,26 @@ tags:
     text: 'Tomorrow task ${RUN}.*'
     below:
       id: 'my-tasks.section-upcoming'
-# The dev account's No due date section grows with every run (75+ rows): allow a long scroll.
 - scrollUntilVisible:
     element: 'Nodate task ${RUN}.*'
     direction: DOWN
-    speed: 80
-    timeout: 240000
+    timeout: 60000
 - assertVisible:
     text: 'Nodate task ${RUN}.*'
     below:
       id: 'my-tasks.section-no-date'
+
+# A narrower search finds one task by title; then clear the search.
+- tapOn:
+    id: 'my-tasks.search-clear'
+- tapOn:
+    id: 'my-tasks.search-input'
+- inputText: 'Today task ${RUN}'
+- hideKeyboard
+- assertVisible: 'Today task ${RUN}.*'
+- assertNotVisible: 'Nodate task ${RUN}.*'
+- tapOn:
+    id: 'my-tasks.search-clear'
 
 # Quick add from My Tasks "+" (default project).
 - tapOn:

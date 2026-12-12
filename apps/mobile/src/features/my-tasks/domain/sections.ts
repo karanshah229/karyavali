@@ -35,6 +35,9 @@ export type MyTasksItem =
       tone: SectionTone;
       /** By project: a project seen only through assignments (person icon, 12.4.9). */
       taskOnly?: boolean;
+      /** F-4a: Overdue and No due date fold; `expanded` false hides their rows. */
+      collapsible?: boolean;
+      expanded?: boolean;
     }
   | { type: 'waiting'; key: string; count: number; expanded: boolean }
   | { type: 'day'; key: string; label: string }
@@ -57,7 +60,34 @@ type Input = {
   waitingExpanded?: boolean;
   /** Projects seen only through task assignments (By project headers get a person icon). */
   taskOnlyProjects?: ReadonlySet<string>;
+  /** F-4a: collapsed sections ('overdue', 'no-date'): header with count, no rows. */
+  collapsed?: ReadonlySet<string>;
 };
+
+/** Sections the user can fold (F-4a). */
+export const COLLAPSIBLE_SECTIONS: readonly string[] = ['overdue', 'no-date'];
+
+function normalise(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+/**
+ * F-4c search: every word of `query` is in the title or the task id ("ME-12"). Empty query
+ * matches all.
+ */
+export function matchesMyTasksSearch(
+  task: Pick<TaskDoc, 'title'>,
+  shortId: string | null,
+  query: string,
+): boolean {
+  const q = normalise(query.trim());
+  if (!q) return true;
+  const haystack = normalise(`${task.title} ${shortId ?? ''}`);
+  return q.split(/\s+/).every((word) => haystack.includes(word));
+}
 
 /**
  * M2 "Waiting on others" (12.4.2, 12.15): an open Everyone completes task with 2+ assignees where
@@ -101,8 +131,11 @@ function pushSection(
   tasks: TaskDoc[],
   tone: SectionTone = 'default',
   taskOnly = false,
+  collapsed?: ReadonlySet<string>,
 ) {
   if (tasks.length === 0) return;
+  const collapsible = COLLAPSIBLE_SECTIONS.includes(key);
+  const expanded = !collapsible || !collapsed?.has(key);
   out.push({
     type: 'header',
     key: `h:${key}`,
@@ -110,7 +143,9 @@ function pushSection(
     count: tasks.length,
     tone,
     ...(taskOnly ? { taskOnly } : {}),
+    ...(collapsible ? { collapsible, expanded } : {}),
   });
+  if (!expanded) return;
   for (const task of tasks)
     out.push({ type: 'task', key: `t:${key}:${task.projectId}/${task.id}`, task, section: key });
 }
@@ -171,7 +206,7 @@ export function buildMyTasks(input: Input): MyTasksItem[] {
       else if (state === 'upcoming') upcoming.push(t);
       else noDate.push(t);
     }
-    pushSection(out, 'overdue', M.sections.overdue, overdue, 'overdue');
+    pushSection(out, 'overdue', M.sections.overdue, overdue, 'overdue', false, input.collapsed);
     pushSection(out, 'today', M.sections.today, today);
     if (upcoming.length > 0) {
       out.push({
@@ -203,7 +238,15 @@ export function buildMyTasks(input: Input): MyTasksItem[] {
       }
     }
     // No due date: by priority, then created (ux-spec T1).
-    pushSection(out, 'no-date', M.sections.noDate, [...noDate].sort(compare('priority')));
+    pushSection(
+      out,
+      'no-date',
+      M.sections.noDate,
+      [...noDate].sort(compare('priority')),
+      'default',
+      false,
+      input.collapsed,
+    );
   }
 
   if (waiting.length > 0) {
@@ -245,10 +288,14 @@ export function myTasksEmptyState(
   tasks: readonly TaskDoc[],
   items: readonly MyTasksItem[],
   options: MyTasksOptions,
-): 'firstRun' | 'allDone' | 'noneCreated' | null {
+  searching = false,
+): 'firstRun' | 'allDone' | 'noneCreated' | 'noMatch' | null {
   if (items.some((i) => i.type === 'waiting')) return null;
+  // A collapsed section (F-4a) still counts as content.
+  if (items.some((i) => i.type === 'header')) return null;
   if (items.some((i) => i.type === 'task' && i.section !== 'completed')) return null;
   if (tasks.length === 0) return 'firstRun';
+  if (searching) return 'noMatch';
   if (options.show === 'created') return 'noneCreated';
   return 'allDone';
 }

@@ -64,7 +64,7 @@ The proposal is a good base: a small tab set, My Tasks as home, progressive disc
 | Search | Field at top of each tab root, scoped, pull to reveal | Change | One global Search tab. Project screen gets a search button that filters the current view. |
 | Create | Bottom toolbar on iOS, FAB on Android | Change | Floating "+" on both. In My Tasks and projects it makes a task; in Projects tab it makes a project. |
 | Project header | Name, colour, facepile | Agree | Facepile appears only when the project has 2 or more members (M2). In M1 it is never shown. |
-| View switcher | Segmented Board · List, later "More views" | Agree | Segmented control in M1. In M3 it becomes Board · List · More (menu with Table, Calendar, Swimlanes); the last view used per project is remembered. |
+| View switcher | Segmented Board · List, later "More views" | Agree | Segmented control in M1–M3; since F-5f (2026-12-12) the views are a "View" group in the J3 ⋯ menu. The last view used per project is remembered; none stored opens List (F-5a). |
 | Board on a phone | One column per screen with peek | Agree, add | Status strip to jump; ghost "Add status" page at the end; auto-page while dragging near the edge. |
 | Long-press | Quick actions | Clarify | Long-press lifts; release without moving shows the context menu. |
 | Quick filters | Chips: Mine, Due soon, tags | Adjust | M1 chips: Due soon, Overdue, High priority, then the project's tags. "Mine" arrives in M2 when there are other people. A "Filter" chip opens the full sheet. |
@@ -243,7 +243,7 @@ ID prefixes: O onboarding, S shell, P profile, T tasks, J projects, X search, I 
 | T11 | Share on WhatsApp | Pick recipients, preview, send | Task detail Share button; invite banner (M2b) | Sheet (medium) | M2b |
 | T12 | Add relation | Blocked by, blocks, relates to | Task detail "Add details"; Relations "+ Add relation" | Sheet (large, search) | M2 |
 | T13 | Complete while blocked | Warn and override | Completing a blocked task | Alert (iOS) / dialog (Android) | M2 |
-| J12 | Members | Roles, remove, leave, transfer ownership | Facepile; J3 ⋯; J5 | Push | M2 |
+| J12 | Members | Roles, remove, leave, transfer ownership | Facepile; J5 | Push | M2 |
 | P7 | Notifications | Push toggles, reminder lead time | P1 | Push | M2 |
 | P8 | Number changed | Choose what happens to old-number tasks | Contacts refresh detects change; Inbox item | Sheet (medium, not swipe-dismissable) | M2 |
 | T14 | Attachment viewer | Full-screen photo viewer; files open in the system preview | Attachment tile; comment thumbnail; cover | Full-screen modal | M2 |
@@ -550,8 +550,8 @@ Centred in the remaining space: icon in a 56 pt rounded square tinted `--primary
 | Region | iOS | Android |
 |---|---|---|
 | Title | Large title that collapses on scroll | Top app bar, `headline-small`, collapses to small on scroll |
-| Subtitle line (under title) | My Tasks: today's date ("Saturday, 29 November"). Others: empty unless offline/syncing | Same |
-| Trailing | Optional screen action (filter menu). No avatar: Settings is a tab (D3) | Same |
+| Subtitle line (under title) | Empty unless offline/syncing | Same |
+| Trailing | Optional screen action. My Tasks: today's date, short and localised ("Sat, 12 Dec"; screen reader hears the long date) (F-4c). No avatar: Settings is a tab (D3) | Same |
 | Offline | Subtitle line replaced by cloud-off icon + "Offline · Changes are saved on this phone" | Same |
 
 ### 9.8 Floating "+" button
@@ -560,7 +560,7 @@ Centred in the remaining space: icon in a 56 pt rounded square tinted `--primary
 
 ### 9.9 Search / filter / sort bar (F-5h, D12/D13)
 
-The standard bar wherever a screen can be searched or filtered (J3 now; My Tasks, Projects and Search adopt it). One full-width row: search box · filter icon · sort icon. At large text (130% and up) the two icons move to a second line, right-aligned, so the search box keeps the full width.
+The standard bar wherever a screen can be searched or filtered (J3, J1 Projects (F-5k), X1 Search (F-6); My Tasks adopts it). One full-width row: search box · filter icon · sort icon. At large text (130% and up) the two icons move to a second line, right-aligned, so the search box keeps the full width.
 
 | Control | Label | Behaviour |
 |---|---|---|
@@ -570,7 +570,7 @@ The standard bar wherever a screen can be searched or filtered (J3 now; My Tasks
 
 Every target is 48 dp. **Filter sheet:** "Saved filters" first (12.14), then the screen's filter sections, footer "Reset" · "Save filter…" · "Show {n} tasks". **Sort sheet:** the sort choices, footer "Done".
 
-testIDs: `{place}.search-input`, `{place}.search-clear`, `{place}.filter-button`, `{place}.sort-button` (place: `project`, `my-tasks`, `projects`); `sort.sheet`, `sort.done`; `saved-filter.item-{filterId}`, `saved-filter.up-{filterId}`, `saved-filter.down-{filterId}`, `saved-filter.more-{filterId}`.
+testIDs: `{place}.search-input`, `{place}.search-clear`, `{place}.filter-button`, `{place}.sort-button` (place: `project`, `my-tasks`, `projects`, `search`; Search keeps `search.input` / `search.clear` for its box); `sort.sheet`, `sort.done`; `saved-filter.item-{filterId}`, `saved-filter.up-{filterId}`, `saved-filter.down-{filterId}`, `saved-filter.more-{filterId}`.
 
 ---
 
@@ -756,18 +756,25 @@ Purpose: what needs me, across all projects. "Mine" = tasks assigned to me, plus
 
 | Region | Control | Label / content | Behaviour |
 |---|---|---|---|
-| Header | Large title | "My Tasks" | — |
-| Header | Subtitle | "Saturday, 29 November" (or offline line) | — |
-| Header trailing | Menu button (lines icon) | Label "View options" | Menu below |
+| Header | Title, left | "My Tasks" | — |
+| Header trailing | Today's date, right | "Sat, 12 Dec" (device locale; label is the long date) | — (F-4c) |
+| Header | Offline line | Only when offline | — |
+| Bar | Search · filter · sort (9.9), full width | Placeholder "Search my tasks"; label "Search in My Tasks" | Search filters by title and task id ("ME-12"). Filter → Filter sheet; Sort → Sort sheet (below) (F-4b/F-4c). Hidden in the first-run state |
 | List | Section "Pinned" | Rows (9.2) | Only when pins exist |
-| List | Section "Overdue" | Rows | Header text in `--destructive` with icon; count |
+| List | Section "Overdue" | Rows | Header text in `--destructive` with icon; count. Collapsible (F-4a) |
 | List | Section "Today" | Rows | — |
 | List | Section "Upcoming" | Rows, sub-labelled by day ("Tomorrow", "Mon 1 Dec") | Next 14 days, then grouped by month |
-| List | Section "No due date" | Rows | Sorted by priority, then created |
+| List | Section "No due date" | Rows | Sorted by priority, then created. Collapsible (F-4a) |
 | List | Section "Completed" (collapsed) | "Completed today ({n})" chevron | Expands in place |
 | Floating | "+" | "New task" | → T2 with Project = Default project |
 
-View options menu: Show: "Mine" ✓ / "Created by me" · Group: "By due date" ✓ / "By project" · Sort within groups: "Due date" ✓ / "Priority" · Toggle "Show completed". M2 adds "Blocked only" under Show, and saved filters at the bottom.
+**Filter sheet** (F-4b, replaces the View options menu): "Saved filters" (12.14) · Show: "Mine" ✓ / "Created by me" · Completed: switch "Show completed". Footer "Reset" · "Save filter…" · "Show {n} tasks". The filter icon is on when Show or Show completed differs from the default, or a saved filter is on. **Sort sheet:** Sort: "Due date" ✓ / "Priority" · Group: "By due date" ✓ / "By project"; footer "Done". The sort icon is on when either differs from the default ("Sort, Priority · By project").
+
+**Collapsible sections (F-4a):** the "Overdue" and "No due date" headers are buttons with a chevron (down = open, right = closed), `expanded` state, hint "Hides the tasks" / "Shows the tasks". Closed shows the header with its count ("OVERDUE · 3"), no rows. Remembered per person on this phone (not synced). Collapsed sections still count as content (no empty state). While the search box has text, every section with matches shows open; the stored state is unchanged, and clearing the search closes them again.
+
+Search with no match: empty state "No matching tasks" / "Try a different word or clear the search." / button "Clear search".
+
+testIDs: `my-tasks.date`, `my-tasks.search-input`, `my-tasks.search-clear`, `my-tasks.filter-button`, `my-tasks.sort-button`, `my-tasks.filter-sheet`, `my-tasks.show-{mine|created}`, `my-tasks.completed-toggle`, `my-tasks.sort-{due|priority}`, `my-tasks.group-{due|project}`, `my-tasks.no-match`, `my-tasks.section-{key}` (the Overdue / No due date toggles), `sort.sheet`, `sort.done`, `filters.reset`, `filters.save`, `filters.show`.
 
 Section headers: uppercase `caption` with letter-spacing (old app identity), sticky on scroll, count after the name ("TODAY · 3").
 
@@ -786,14 +793,17 @@ Interactions: tap row → T3 (push). Circle → complete (9.2). Long-press → m
 | Region | Control | Label / content | Behaviour |
 |---|---|---|---|
 | Header | Large title + avatar | "Projects" | — |
-| List | Section "Pinned" | Project rows | Order: user's drag order (Edit mode) |
-| List | Section "Projects" | Project rows | Order: most recent activity first |
+| Header | Search / filter / sort bar (9.9, F-5k) | Search box "Search projects" · Filter icon · Sort icon | Search matches project names as you type (case- and accent-insensitive) |
+| List | Section "Pinned" | Project rows | Order: user's pin order (sort does not change it) |
+| List | Section "Projects" | Project rows | Order: the chosen sort; default Personal first, then most recent activity |
 | List | Row at bottom | "Archived projects" + count + chevron | Only when count > 0 → J11 |
 | Floating | "+" | "New project" | → J2 |
 
 Project row: 40 pt rounded-square icon (project colour fill, emoji or 1–2 letters in white or dark per contrast) · name (`body` semibold) · subtitle "{n} open · updated {relative}" (`subhead`, muted) · M2: facepile trailing when shared · chevron on iOS (navigation to a container, Settings style), none on Android.
 
 Swipe: leading "Pin"; trailing "Archive". Long-press menu: "Pin"/"Unpin", "Project settings", "Archive".
+
+**Filter sheet (F-5k):** "Saved filters" (12.14, scope `projects`: tap applies, tap the selected one to clear, Move up / Move down, ⋯ Rename / Update / Delete with confirm), then "Members": "Shared" (2+ members) · "Only me" (incl. Personal), then "Tasks": "Has overdue tasks" · "Has tasks due today" · "Has tasks due this week" · "Has tasks for me" (open tasks on this phone). OR within a section, AND across. Footer "Reset" · "Save filter…" · "Show {n} projects". **Sort sheet:** "Default" · "Name" · "Recently updated". Archived projects stay in J11 (no filter). Nothing matches: "No matching projects" / "Try another word or clear the filters." / "Clear filters". testIDs: `projects-filter.kind-{shared|solo}`, `projects-filter.due-{overdue|today|this-week}`, `projects-filter.mine`, `projects-sort.{default|name|updated}`, `projects.no-match`, `projects.clear-filters`.
 
 | State | Shows |
 |---|---|
@@ -822,8 +832,9 @@ Two views share one screen. Pushed from J1; tab bar visible.
 |---|---|---|---|
 | Nav bar | Back | "Projects" (iOS) / "←" | — |
 | Nav bar | Title | Project icon (small) + name | Tap title → J5 (Project settings). (Assumption A6.) |
-| Nav bar trailing | ⋯ menu | Label "More" | "Project settings", "Archived tasks", "Deleted tasks", "Pin project"/"Unpin", "Archive project". M2 adds "Members" (Share is for tasks only; there is no project share). M3 adds "Add a task from another project…" |
-| Sub-header | Segmented control | "Board" · "List" | Remembers last per project. M3: "Board · List · More ▾" |
+| Nav bar trailing | Facepile (12.15) | "Members, {n} people" | Shared projects with 2+ members, before ⋯; tap → J12 |
+| Nav bar trailing | ⋯ menu | Label "More" | Group "View": "Board", "List", "Table", "Calendar", "Swimlanes", the current one checked (12A.9, F-5f). Then "Add a task from another project…" (M3), "Project settings", "Pin project"/"Unpin". Members, Archived tasks, Deleted tasks and Archive project are in J5 only (F-5r). Share is for tasks only; there is no project share |
+| View | — | — | Opens in List until the user picks a view for this project; the pick is remembered per project on this device (F-5a). No view-switcher row: the space goes to content (F-5f) |
 | Sub-header | Search / filter / sort bar (9.9) | Search box "Search in this project" · Filter icon · Sort icon | Search filters the current view as you type. Filter → J4 Filter sheet; Sort → J4 Sort sheet (F-5h: no chips row) |
 | Content | Board view or List view | See below | — |
 | Floating | "+" | "New task" | → T2 with project set and status = first Not started status (or, on Board view, the status of the column currently in view) |
@@ -1029,8 +1040,9 @@ In place. On focus the box shows its formatting bar inside, at the top: "Bold", 
 | Region | Control | Label | Behaviour |
 |---|---|---|---|
 | Header | Large title + avatar | "Search" | Collapses when the field is focused |
-| Field | Search field | Placeholder "Tasks, projects, IDs" | Focused automatically when the tab is selected by tap (not on app launch) |
-| Scope chips (after typing) | "All" · "Not done" (default) · "Done" · "Archived" | — | — |
+| Field | Search / filter / sort bar (9.9, F-6) | Placeholder "Tasks, projects, IDs" · Filter icon · Sort icon | Tapping the Search tab again focuses the box |
+| Filter sheet | "Show": "All" · "Not done" (default) · "Done" · "Archived" | Footer "Reset" · "Done" | Replaces the former scope chips (`search.scope-*`). No saved filters on Search |
+| Sort sheet | "Best match" (default) · "Recently updated" · "Due date" (no date last) | Footer "Done" | Orders TASKS; PROJECTS keep their order. testIDs `search-sort.{relevance|updated|due}` |
 | Before typing | "RECENT" list (max 8) with "Clear" | Recent queries and opened tasks | — |
 | Results | Section "PROJECTS" (max 3, "Show all") | Project rows | → J3 |
 | Results | Section "TASKS" | 9.2 rows with project chip; matched text highlighted (bold, not colour only) | → T3 |
@@ -1561,7 +1573,7 @@ testIDs: `viewer.screen`, `viewer.close`, `viewer.counter`, `viewer.more`, `view
 
 ### 12.10 J12 Members  M2a
 
-Purpose: who is in this project, and their roles. Entry: J3 ⋯ → "Members"; J3 facepile; J5 "Members". Not available on the Personal project. Push.
+Purpose: who is in this project, and their roles. Entry: J3 facepile; J5 "Members" (F-5r: not in J3 ⋯). Not available on the Personal project. Push.
 
 | Region | Control | Label / content | Behaviour |
 |---|---|---|---|
@@ -1690,7 +1702,7 @@ Saved filters are personal (`people/{pid}/savedFilters`) and belong to one place
 
 **Saving**
 - J4 footer gets a text button "Save filter…" (enabled when any filter, sort or group differs from the default).
-- My Tasks: View options menu → "Save current view…".
+- My Tasks: Filter sheet footer "Save filter…" (F-4b; was View options → "Save current view…").
 - Both open a text-input dialog: title "Save filter", field placeholder "Name", prefilled with a summary such as "High priority · Mine", buttons "Save" · "Cancel". iOS: UIAlertController with a text field. Android: Material 3 dialog with an outlined field. Duplicate name: "You already have a filter called "{name}"."
 
 **Using**
@@ -1698,9 +1710,9 @@ Saved filters are personal (`people/{pid}/savedFilters`) and belong to one place
 | Place | Where saved filters show | Behaviour |
 |---|---|---|
 | J3 | Top of the Filter sheet, section "Saved filters": one row each, bookmark icon + name, check when on; trailing "Move up", "Move down", ⋯ | Tap applies it (replaces the current filters, sort and group) and selects it; tap the selected one again to clear it (back to the default view, F-5e). Changing any filter afterwards deselects it. Move up / Move down change the order (no drag, F-5d) |
-| My Tasks | View options menu, section "Saved filters", each item with a check when active | Same replace rule |
+| My Tasks | Top of the Filter sheet, as J3 (F-4b) | Same as J3 |
 
-Manage: a saved row's ⋯ (or the item's submenu in My Tasks): "Rename", "Update with current filters", "Delete" (alert "Delete "{name}"?" / "Delete" · "Cancel", D15).
+Manage: a saved row's ⋯: "Rename", "Update with current filters", "Delete" (alert "Delete "{name}"?" / "Delete" · "Cancel", D15).
 
 **J4 additions in M2**
 
@@ -1712,7 +1724,7 @@ Manage: a saved row's ⋯ (or the item's submenu in My Tasks): "Rename", "Update
 
 **My Tasks filter.** View options gets "Filter…", which opens J4 in a My Tasks variant: Projects (multi-select of projects that have your tasks), Priority, Due, "Blocked only". No Tags (tags are per project) and no Group by (My Tasks has its own grouping).
 
-testIDs: `filters.save`, `filters.people-assignee`, `filters.people-creator`, `filters.mine`, `filters.blocked-only`, `filters.project-{projectId}`, `save-filter.dialog`, `save-filter.name-input`, `save-filter.save`, `save-filter.cancel`, `save-filter.error`, `saved-filter.item-{filterId}` (9.9), `my-tasks.saved-filter-{filterId}`, `my-tasks.save-view`, `my-tasks.filter`, `saved-filter.rename`, `saved-filter.update`, `saved-filter.delete`, `saved-filter.delete-confirm`.
+testIDs: `filters.save`, `filters.people-assignee`, `filters.people-creator`, `filters.mine`, `filters.blocked-only`, `filters.project-{projectId}`, `save-filter.dialog`, `save-filter.name-input`, `save-filter.save`, `save-filter.cancel`, `save-filter.error`, `saved-filter.item-{filterId}` (9.9), `saved-filter.rename`, `saved-filter.update`, `saved-filter.delete`, `saved-filter.delete-confirm`.
 
 ### 12.15 Other M2 changes to M0/M1 screens
 
@@ -1721,7 +1733,7 @@ testIDs: `filters.save`, `filters.people-assignee`, `filters.people-creator`, `f
 | 9.1 Card / 9.2 Row | Facepile trailing; Blocked badge; ring "1/3" in Everyone mode; cover (cards). Screen reader label adds "Assigned to Amit and Rajesh" and "1 of 3 done" | M2a / M2b |
 | T1 My Tasks | Includes task-only tasks. New collapsed section "Waiting on others · {n}" (Everyone tasks where your part is done) above Completed, rows show the ring. View options: "Blocked only" under Show; "Filter…"; "Saved filters"; "Save current view…". Dormant welcome card (12.13) | M2a / M2b |
 | J1 Projects | Projects shared with you appear in the list. Shared projects show a facepile trailing (max 3). Long-press menu adds "Members" (shared projects) and "Leave project…" (non-owners) | M2a |
-| J3 Project screen | Facepile (max 3, + "+n") at the trailing end of the sub-header row, next to the segmented control, when the project has 2+ members; label "Members, 4 people"; tap → J12. ⋯ adds "Members". Assignee "Me" in J4 when the project has 2+ people (members or task-only assignees; was the "Mine" chip, F-5h). Saved filters (12.14) | M2a / M2b |
+| J3 Project screen | Facepile (max 3, + "+n") in the nav bar before ⋯ (F-5f), when the project has 2+ members; label "Members, 4 people"; tap → J12. Members is in J5, not ⋯ (F-5r). Assignee "Me" in J4 when the project has 2+ people (members or task-only assignees; was the "Mine" chip, F-5h). Saved filters (12.14) | M2a / M2b |
 | J4 | People, "Blocked only", "Save filter…" (12.14) | M2a / M2b |
 | J5 Project settings | Section "People": "Members ({n})" → J12; "Default completion" menu "Anyone completes" / "Everyone completes" with footnote "Applies to new tasks. Each task can change it." (Owner only). Hidden on Personal | M2a |
 | T2 Quick add | Chip "Assignee" → T10 Assign mode; shows the avatar (or "2" with facepile) when set. Chips keep their value across tasks (M1 rule) | M2a |
@@ -2028,21 +2040,20 @@ Accessibility: the switches carry their subtitles as hints. Focus lands on the c
 
 testIDs: `task.menu-copy`, `copy.sheet`, `copy.cancel`, `copy.create`, `copy.title-input`, `copy.project`, `copy.project-option-{projectId}`, `copy.include-subtasks`, `copy.include-checklist`, `copy.include-assignees`, `copy.tags-note`; relation group headers `task.relations-group-{clones|cloned-by}`.
 
-### 12A.9 J3 view switcher: "Board · List · More ▾"
+### 12A.9 J3 view choice: the ⋯ menu "View" group (F-5f)
 
 | Item | Spec |
 |---|---|
-| Segmented control | "Board" · "List" · "More ▾". "More" opens a menu: "Table" (table icon), "Calendar" (calendar icon), "Swimlanes" (rows icon), the current one checked |
-| A More view active | The third segment shows its name and is selected: "Table ▾". Tapping it reopens the menu |
-| Remembered | Last view per project, on this device (E11). New projects open on Board |
-| Narrow widths | At accessibility text sizes or below 360 pt width, the segmented control becomes one menu button showing the current view ("Board ▾") that lists all five |
+| Where | Top of the J3 ⋯ menu, section "View": "Board" (columns icon), "List" (list icon), "Table" (table icon), "Calendar" (calendar icon), "Swimlanes" (rows icon), the current one checked. No segmented control or row on the screen (F-5f, 2026-12-12) |
+| Remembered | Last view per project, on this device (E11). A project with no stored pick opens in List (F-5a); a stored "Board" from builds before F-5a counts as no pick |
+| Narrow widths | Same menu at every width and text size |
 | Chips and filters | The chips row and J4 filters apply to every view. J4 adapts: Table hides Group by; Calendar hides Sort by and Group by; Swimlanes replaces Group by with "Lanes" |
 | Floating "+" | Board and Swimlanes: status of the column in view. List and Table: first Not started status. Calendar: due date = the selected day |
-| Facepile | Stays at the trailing end of the sub-header row (12.15) |
+| Facepile | In the nav bar, before ⋯ (12.15; the sub-header row is gone, F-5f) |
 
-Accessibility: the third segment is "More views, menu"; when active "Table, selected, more views menu". Menu items are radio items with checked state.
+Accessibility: menu items are radio items with checked state.
 
-testIDs: `project.view-more`, `project.view-menu`, `project.view-table`, `project.view-calendar`, `project.view-swimlanes`, `project.view-compact` (existing `project.view-board`, `project.view-list` stay).
+testIDs (menu rows): `project.view-board`, `project.view-list`, `project.view-table`, `project.view-calendar`, `project.view-swimlanes`.
 
 ### 12A.10 J14 Table view
 
@@ -2348,7 +2359,7 @@ testIDs: `people.groups-row`, `groups.screen`, `groups.new`, `groups.row-{groupI
 |---|---|
 | 9.1 Card / 9.2 Row | Linked task variant (12A.6). Repeat icon after the due date (12A.14) |
 | T1 My Tasks | Repeat icons. Linked tasks never appear. A daily summary tap lands here (12A.15) |
-| J3 Project screen | Segmented "Board · List · More ▾" (12A.9). ⋯ adds "Add a task from another project…" after "Members" (Owner and Members; not on archived projects) |
+| J3 Project screen | Views in the ⋯ menu "View" group (12A.9, F-5f). ⋯ adds "Add a task from another project…" (Owner and Members; not on archived projects) |
 | J4 Filter and sort | "Lanes" section in Swimlanes; Group by hidden in Table and Calendar; Sort by hidden in Calendar |
 | J9 / J10 | Linked tasks listed with the layers tile; restoring a Linked task checks access again |
 | T3 Task detail | ⋯ order: "Pin", "Copy task ID", "Move to project…", "Make a copy…", "Show in another project…", "Unassign me" (when assigned), "Archive", "Delete". The three M3 items form their own menu section (iOS inline UIMenu section; Android divider) so the menu stays scannable. "Add details" adds "Time spent" and "Repeat". Properties: "Time spent" row after Start date; repeat line under Due date. Relations: "Clones", "Cloned by" groups. (Footer removed in F-4d viii.) Presence pill in the nav bar |
@@ -3020,7 +3031,7 @@ Rule: a feature appears only in the milestone that ships it. No disabled "coming
 
 | Feature | Milestone | Entry point | What appears |
 |---|---|---|---|
-| Members and roles | M2 | Project ⋯ → "Members"; facepile in the J3 sub-header row once 2+ members (12.15); J5 People section | J12 |
+| Members and roles | M2 | J5 People section → "Members"; facepile in the J3 nav bar once 2+ members (12.15) | J12 |
 | Invite / dormant assignee | M2 | People picker; inline banner on task | F2 |
 | Multi-assignee and completion mode | M2 | Assignees row in T3; J5 default; quick add "Assignee" chip | Second line under Assignees; per-person lines with "Mark done" in "Everyone completes"; the circle becomes a progress ring (12.4.2) |
 | Task-only access, "Unassign me" | M2 | Automatic when assigning a non-member; T3 ⋯ → "Unassign me" | Header note in T3; task-only tasks in My Tasks, Search, Inbox (12.4.9) |
@@ -3348,7 +3359,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | Linked task (M3) | Remove / original delete | Remove from {project}? / The original stays in {original project}. Comments here are removed too. / Remove · Cancel · It's also shown in {n} other projects. It will stop updating there. |
 | T19 (M3) | Move | Move to {project}? / It goes to {status} with a new ID. · Its {n} subtasks move with it. · It will no longer be a subtask of {ID}. · Tags {project} doesn't have are removed: {tags}. · {name} isn't in {project} and will keep access to this task only. · {n} assignees aren't in {project} and will keep access to this task only. · Its Linked tasks in other projects keep following it. / Move · Cancel · Moving to {project}… · Couldn't move this task. · Try again · Now {ID} |
 | T16 (M3) | Make a copy | Make a copy · Copy · Title · Project · Include · Subtasks ({n}) · Checklist ({n}) · Items start unchecked. · Assignees · People not in {project} get access to this task only. · Notes, priority, tags, dates and repeat are copied. Comments, History, attachments and time spent are not. The copy and the original show each other under Relations. · Tags not in {project} are left out: {tags}. · Clones · Cloned by |
-| J3 (M3) | Views | Board · List · More · Table · Calendar · Swimlanes · Add a task from another project… |
+| J3 (M3) | Views | View · Board · List · Table · Calendar · Swimlanes · Add a task from another project… |
 | J14 / J17 (M3) | Table | Task · Columns · Status · Due date · Priority · Assignees · Tags · Start date · Time spent · Subtasks · Created · Updated · ID · {n} tasks · + Add task · Reset · Done |
 | J15 (M3) | Calendar | Today · Previous month · Next month · Previous week · Next week · Nothing due. · + Add task · No due date · {n} · No due dates yet / Tasks with a due date show up on the calendar. · Change due date… |
 | J16 / J4 (M3) | Swimlanes | Lanes · Assignee · Priority · Tag · Unassigned · No priority · No tag · Linked tasks · Collapse all lanes · Expand all lanes |
@@ -3605,7 +3616,7 @@ Target: **WCAG 2.2 AA** on both platforms, plus Apple and Android platform guide
 | Presence (M3) | The pill is one button with a sentence label; arrivals and departures are not announced (no live-region noise) |
 | Groups (M3) | Picker group rows are checkboxes with mixed state ("2 selected"); the limit line is announced when it appears |
 | Touch targets (M3) | 44 pt / 48 dp for calendar day cells (below that width the week strip is used), Table cells and header sort buttons, lane headers, the presence pill, T20 chips, T22 weekday chips (they wrap rather than shrink) and steppers. Every drag in M3 has a menu or action path: Calendar "Change due date…", J17 "Move up / Move down", lanes "Collapse all / Expand all" as actions |
-| Layout at 200% (M3) | View switcher collapses to one menu button; Table cells wrap and the Task column widens; Calendar uses the week strip; the presence pill shows avatars only; T15/T17 rows wrap subtitles; T19 alert text scrolls |
+| Layout at 200% (M3) | Views are in the ⋯ menu (no switcher row); Table cells wrap and the Task column widens; Calendar uses the week strip; the presence pill shows avatars only; T15/T17 rows wrap subtitles; T19 alert text scrolls |
 | Fields (M4) | Each T3 field row is one element ("Cost, 1,250.5" / "Room, empty"); Yes or no uses the switch role with on/off state; inline Number fields are labelled "{field}, number"; read-only rows drop the button role and show "Yes" / "No" as text. A field's type is always also a word (J18 trailing label), never the icon alone |
 | Rules (M4) | The J21 summary is one text element ("Rule: …"); condition and action rows are buttons with "Remove", "Move up" and "Move down" actions; validation lines are announced; paused is icon plus text, never colour alone. History entries by a rule start with "Automation, rule {name}"; the zap tile is decorative and hidden from screen readers |
 | Import and export (M4) | P13 step titles are headings with "Step {n} of {m}"; no step advances by itself; progress is announced at 25% steps; the done and stopped states and P12's file card never close themselves (2.2.1); problems are a list; document pickers and share sheets are system UI |
@@ -3827,7 +3838,7 @@ Calls I made without asking, per the brief. Each is easy to reverse.
 | A55 | Moving a subtask on its own makes it a top-level task in the target project. |
 | A56 | Make a copy keeps the title unchanged; Subtasks and Checklist are on by default, Assignees off; notes, priority, tags, dates and repeat are copied; comments, History, attachments and time spent are not; the copy opens afterwards. |
 | A57 | The clone relation is shown as "Clones" (on the copy) and "Cloned by" (on the original), created only by Make a copy, removable like any relation, not offered in T12, and never blocks. |
-| A58 | The last view is remembered per project per device. At narrow widths or large text the view switcher becomes one menu button. |
+| A58 | The last view is remembered per project per device; with none, a project opens in List (F-5a). Views are picked from the ⋯ menu "View" group (F-5f). |
 | A59 | Table shows top-level tasks only, flat (no Group by); header sort is the J4 sort; cells edit through the existing pickers; columns are chosen per project per device. |
 | A60 | Calendar plots due dates only (no start-date spans, no projected repeats); dropping on a day keeps any set time; the grid collapses to a week while scrolling the agenda. |
 | A61 | Swimlanes lanes by Assignee, Priority or Tag; a task with several assignees or tags shows in each lane; drag changes status only, never the lane. |

@@ -21,7 +21,14 @@ export const myTasksStrings = {
   allDoneTitle: 'All done',
   allDoneBody: 'Nothing left on your plate. Enjoy it.',
   noneCreated: "You haven't created any open tasks.",
-  viewOptions: 'View options',
+  /** F-4b/F-4c search · filter · sort bar and F-4a collapsible sections. */
+  searchPlaceholder: 'Search my tasks',
+  searchLabel: 'Search in My Tasks',
+  noMatchTitle: 'No matching tasks',
+  noMatchBody: 'Try a different word or clear the search.',
+  completedTitle: 'Completed',
+  sectionExpandHint: 'Shows the tasks',
+  sectionCollapseHint: 'Hides the tasks',
   options: {
     show: 'Show',
     mine: 'Mine',

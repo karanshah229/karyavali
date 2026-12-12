@@ -2,6 +2,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as React from 'react';
 
+import { searchFilterBarTestIDs } from '@/components/search-filter-bar';
 import { TestIds } from '@/constants/test-ids';
 import * as data from '@/data';
 import { makeProject, makeTask, ts } from '@/features/tasks/__fixtures__/tasks';
@@ -14,8 +15,11 @@ import { useMyTasksOptions } from '../stores/my-tasks-options';
 const mockPush = jest.fn();
 const mockOpenQuickAdd = jest.fn();
 // Menu follow-ups normally wait for the sheet's close animation; run them at once in tests.
+const mockSaved = { all: [] as unknown[], place: [] as unknown[], loading: false };
+const mockMove = jest.fn();
 jest.mock('@/data/saved-filters', () => ({
-  useSavedFilters: () => ({ all: [], place: [], loading: false }),
+  useSavedFilters: () => mockSaved,
+  moveSavedFilterDoc: (...args: unknown[]) => mockMove(...args),
   createSavedFilter: jest.fn(),
   renameSavedFilterDoc: jest.fn(),
   updateSavedFilterDoc: jest.fn(),
@@ -84,7 +88,9 @@ function setup(tasks: ReturnType<typeof makeTask>[], loading = false) {
 beforeEach(() => {
   jest.clearAllMocks();
   useAuthStore.setState({ pid: 'me' });
-  useMyTasksOptions.setState(DEFAULT_OPTIONS);
+  useMyTasksOptions.setState({ ...DEFAULT_OPTIONS, collapsed: {} });
+  mockSaved.all = [];
+  mockSaved.place = [];
 });
 
 describe('MyTasksScreen (T1)', () => {
@@ -195,12 +201,108 @@ describe('MyTasksScreen (T1)', () => {
     expect(screen.getByTestId(TestIds.myTasks.emptyTitle)).toHaveTextContent('Add your first task');
   });
 
-  it('changes grouping from the view options menu', async () => {
+  it('shows the date on the right and the search, filter and sort bar (F-4c)', async () => {
     setup([makeTask({ id: 'b', title: 'Water plants' })]);
     await render(<MyTasksScreen />);
-    await fireEvent.press(screen.getByTestId(TestIds.myTasksList.viewOptions));
-    await fireEvent.press(screen.getByText('By project'));
+    expect(screen.getByTestId(TestIds.myTasksList.date)).toBeOnTheScreen();
+    expect(screen.getByLabelText('Search in My Tasks')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Filter')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Sort')).toBeOnTheScreen();
+  });
+
+  it('searches by title and by task id (F-4c)', async () => {
+    setup([
+      makeTask({ id: 'a', number: 12, title: 'Pay rent' }),
+      makeTask({ id: 'b', number: 13, title: 'Water plants' }),
+    ]);
+    await render(<MyTasksScreen />);
+    const input = screen.getByTestId(searchFilterBarTestIDs('my-tasks').input);
+    await fireEvent.changeText(input, 'water');
+    expect(screen.getByText('Water plants')).toBeOnTheScreen();
+    expect(screen.queryByText('Pay rent')).toBeNull();
+    await fireEvent.changeText(input, 'home-12');
+    expect(screen.getByText('Pay rent')).toBeOnTheScreen();
+    expect(screen.queryByText('Water plants')).toBeNull();
+    await fireEvent.changeText(input, 'nothing like this');
+    expect(screen.getByTestId(TestIds.myTasksList.noMatch)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Clear search'));
+    expect(screen.getByText('Pay rent')).toBeOnTheScreen();
+  });
+
+  it('changes grouping and sort from the sort sheet (F-4b)', async () => {
+    setup([makeTask({ id: 'b', title: 'Water plants' })]);
+    await render(<MyTasksScreen />);
+    await fireEvent.press(screen.getByTestId(searchFilterBarTestIDs('my-tasks').sort));
+    await fireEvent.press(screen.getByTestId(TestIds.myTasksList.groupBy('project')));
     expect(useMyTasksOptions.getState().group).toBe('project');
     expect(screen.getByText('Home setup · 1')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId(TestIds.myTasksList.sortBy('priority')));
+    expect(useMyTasksOptions.getState().sort).toBe('priority');
+    expect(screen.getByLabelText('Sort, Priority · By project')).toBeOnTheScreen();
+  });
+
+  it('filters Show and Show completed from the filter sheet, with saved filters on top', async () => {
+    mockSaved.place = [
+      { id: 'f1', name: 'Created', scope: 'my_tasks', query: { creatorIds: ['me'] } },
+      { id: 'f2', name: 'By project', scope: 'my_tasks', query: { groupBy: 'project' } },
+    ];
+    mockSaved.all = mockSaved.place;
+    setup([makeTask({ id: 'b', title: 'Water plants' })]);
+    await render(<MyTasksScreen />);
+    await fireEvent.press(screen.getByTestId(searchFilterBarTestIDs('my-tasks').filter));
+    await fireEvent.press(screen.getByTestId(TestIds.myTasksList.completedToggle));
+    expect(useMyTasksOptions.getState().showCompleted).toBe(true);
+    const filterButton = () => screen.getByTestId(searchFilterBarTestIDs('my-tasks').filter);
+    expect(filterButton()).toHaveProp('accessibilityLabel', 'Filter, 1 on');
+    await fireEvent.press(screen.getByLabelText('Saved filter, Created'));
+    expect(useMyTasksOptions.getState()).toMatchObject({ show: 'created', showCompleted: false });
+    expect(filterButton()).toHaveProp('accessibilityLabel', 'Filter, saved filter Created on');
+    // Tapping the selected one clears it (F-5e).
+    await fireEvent.press(screen.getByLabelText('Saved filter, Created'));
+    expect(useMyTasksOptions.getState().show).toBe('mine');
+    await fireEvent.press(screen.getByLabelText('Move Created down'));
+    expect(mockMove).toHaveBeenCalledWith(mockSaved.place, { id: 'f1' }, 'down');
+  });
+
+  it('collapses Overdue and No due date, remembered per person (F-4a)', async () => {
+    setup([
+      makeTask({ id: 'late', title: 'Pay rent', dueAt: ts(new Date(2020, 0, 1, 12).getTime()) }),
+      makeTask({ id: 'b', title: 'Water plants' }),
+    ]);
+    await render(<MyTasksScreen />);
+    const overdue = screen.getByTestId(TestIds.myTasksList.section('overdue'));
+    expect(overdue).toBeExpanded();
+    await fireEvent.press(overdue);
+    expect(screen.queryByText('Pay rent')).toBeNull();
+    expect(screen.getByText('Overdue · 1')).toBeOnTheScreen();
+    expect(screen.getByTestId(TestIds.myTasksList.section('overdue'))).toBeCollapsed();
+    expect(useMyTasksOptions.getState().collapsed).toEqual({ me: ['overdue'] });
+    await fireEvent.press(screen.getByTestId(TestIds.myTasksList.section('no-date')));
+    expect(screen.queryByText('Water plants')).toBeNull();
+    // Not the empty state: the sections are still there.
+    expect(screen.queryByText('All done')).toBeNull();
+    await fireEvent.press(screen.getByTestId(TestIds.myTasksList.section('overdue')));
+    expect(screen.getByText('Pay rent')).toBeOnTheScreen();
+  });
+
+  it('opens collapsed sections with matches while searching, then closes them again', async () => {
+    useMyTasksOptions.setState({ collapsed: { me: ['overdue', 'no-date'] } });
+    setup([
+      makeTask({ id: 'late', title: 'Pay rent', dueAt: ts(new Date(2020, 0, 1, 12).getTime()) }),
+      makeTask({ id: 'b', title: 'Water plants' }),
+    ]);
+    await render(<MyTasksScreen />);
+    expect(screen.queryByText('Pay rent')).toBeNull();
+    const input = screen.getByTestId(searchFilterBarTestIDs('my-tasks').input);
+    await fireEvent.changeText(input, 'rent');
+    expect(screen.getByText('Pay rent')).toBeOnTheScreen();
+    expect(screen.getByTestId(TestIds.myTasksList.section('overdue'))).toBeExpanded();
+    // No match in No due date: that section is not shown at all.
+    expect(screen.queryByTestId(TestIds.myTasksList.section('no-date'))).toBeNull();
+    expect(useMyTasksOptions.getState().collapsed).toEqual({ me: ['overdue', 'no-date'] });
+    await fireEvent.changeText(input, '');
+    expect(screen.queryByText('Pay rent')).toBeNull();
+    expect(screen.queryByText('Water plants')).toBeNull();
+    expect(screen.getByTestId(TestIds.myTasksList.section('overdue'))).toBeCollapsed();
   });
 });

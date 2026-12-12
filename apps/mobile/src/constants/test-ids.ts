@@ -201,8 +201,14 @@ export const TestIds = {
     emptyAllDone: 'my-tasks.empty-all-done',
     addFirstTask: 'my-tasks.add-first-task',
     fab: 'my-tasks.fab',
-    viewOptions: 'my-tasks.view-options',
     completedToggle: 'my-tasks.completed-toggle',
+    /** F-4b/F-4c: date in the header, Filter sheet (Show) and Sort sheet (Sort by, Group by). */
+    date: 'my-tasks.date',
+    filterSheet: 'my-tasks.filter-sheet',
+    show: (key: string) => `my-tasks.show-${slug(key)}`,
+    sortBy: (key: string) => `my-tasks.sort-${slug(key)}`,
+    groupBy: (key: string) => `my-tasks.group-${slug(key)}`,
+    noMatch: 'my-tasks.no-match',
     /** Section header by key: overdue, today, upcoming, no-date, pinned, completed, project-<id>. */
     section: (key: string) => `my-tasks.section-${slug(key)}`,
     /** Row by task id. */
@@ -489,11 +495,7 @@ export const TestIds = {
     goToProjects: 'project.go-to-projects',
     fab: 'project.fab',
     menuSettings: 'project.menu-settings',
-    menuArchivedTasks: 'project.menu-archived-tasks',
-    menuDeletedTasks: 'project.menu-deleted-tasks',
     menuPin: 'project.menu-pin',
-    menuArchive: 'project.menu-archive',
-    archiveConfirm: 'project.archive-confirm',
     skeleton: 'project.skeleton',
   },
   /** Board view */
@@ -730,7 +732,6 @@ export const TestIds = {
   /** Facepiles and Members entry points. */
   memberEntry: {
     projectFacepile: 'project.facepile',
-    projectMenuMembers: 'project.menu-members',
     projectsFacepile: (projectId: string) => `projects.facepile-${slug(projectId)}`,
     projectsMenuMembers: 'projects.menu-members',
     projectsMenuLeave: 'projects.menu-leave',
@@ -772,10 +773,6 @@ export const TestIds = {
     dialogSave: 'save-filter.save',
     dialogCancel: 'save-filter.cancel',
     error: 'save-filter.error',
-    myTasksItem: (filterId: string) => `my-tasks.saved-filter-${slug(filterId)}`,
-    myTasksSaveView: 'my-tasks.save-view',
-    /** My Tasks menu item for Rename / Update / Delete of the active saved filter. */
-    myTasksEdit: 'my-tasks.edit-saved-filter',
     menu: 'saved-filter.menu',
     rename: 'saved-filter.rename',
     update: 'saved-filter.update',
@@ -797,6 +794,23 @@ export const TestIds = {
     savedUp: (filterId: string) => `saved-filter.up-${slug(filterId)}`,
     savedDown: (filterId: string) => `saved-filter.down-${slug(filterId)}`,
     savedMore: (filterId: string) => `saved-filter.more-${slug(filterId)}`,
+  },
+  /**
+   * F-5k Projects list bar (place `projects`) and F-6 Search tab bar (place `search`; its box
+   * and × keep `search.input` / `search.clear`, its Show choices keep `search.scope-*`). Both
+   * sheets reuse `filters.sheet`, `filters.reset`, `filters.show`, `saved-filters.save`,
+   * `sort.sheet`, `sort.done`.
+   */
+  projectsListBar: {
+    kind: (kind: string) => `projects-filter.kind-${slug(kind)}`,
+    due: (due: string) => `projects-filter.due-${slug(due)}`,
+    mine: 'projects-filter.mine',
+    sort: (key: string) => `projects-sort.${slug(key)}`,
+    noMatch: 'projects.no-match',
+    clearFilters: 'projects.clear-filters',
+  },
+  searchTabBar: {
+    sort: (key: string) => `search-sort.${slug(key)}`,
   },
 
   // ---------------------------------------------------------------------------------------------
@@ -1081,15 +1095,11 @@ export const TestIds = {
     tagsNote: 'copy.tags-note',
     relationsGroup: (key: 'clones' | 'cloned-by') => `task.relations-group-${key}`,
   },
-  /** M3 J3 view switcher (12A.9) */
+  /** M3 J3 views in the project ⋯ menu "View" group (12A.9, F-5f) */
   views: {
-    more: 'project.view-more',
-    menu: 'project.view-menu',
     table: 'project.view-table',
     calendar: 'project.view-calendar',
     swimlanes: 'project.view-swimlanes',
-    compact: 'project.view-compact',
-    menuItem: (view: string) => `project.view-menu-${slug(view)}`,
   },
   /** M3 J14 Table and J17 Columns (12A.10) */
   table: {
