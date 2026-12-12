@@ -135,7 +135,7 @@ tags:
     timeout: 15000
 - back
 
-# Tags: + New tag → name + colour → Save; rename; delete.
+# Tags: header "+" (F-5s) → name + colour → Save; rename; delete.
 - scrollUntilVisible:
     element:
       id: 'project-settings.tags-row'
@@ -147,7 +147,7 @@ tags:
       id: 'tags.screen'
     timeout: 15000
 - tapOn:
-    id: 'tags.new-tag'
+    id: 'tags.add'
 - tapOn:
     id: 'tags.name-input'
 - inputText: 'garden'

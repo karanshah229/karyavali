@@ -1,5 +1,5 @@
 # Import part 2 (the CSV was picked): detected "CSV · 3 rows" → A new project "Imported <RUN>"
-# (key Z<RUNKEY>) → Next through Columns / Values / Review → Import → done → Open project → the
+# (D9: no key field; the key is made from the name) → Next through Columns / Values / Review → Import → done → Open project → the
 # three rows are tasks in their statuses; then the project is archived.
 appId: com.karyavali.app
 ---
@@ -17,11 +17,8 @@ appId: com.karyavali.app
 - eraseText: 60
 - inputText: 'Imported ${RUN}'
 - hideKeyboard
-- tapOn:
+- assertNotVisible:
     id: 'import.new-key-input'
-- eraseText: 10
-- inputText: 'Z${RUNKEY}'
-- hideKeyboard
 - takeScreenshot: m4-import-02-where
 - repeat:
     while:

@@ -11,11 +11,13 @@ import {
   isCsv,
   neededSteps,
   newFieldName,
+  newStatusChoice,
   nextStep,
   personValues,
   phoneDayFirst,
   previousStep,
   readRows,
+  setNewStatusDone,
   statusPlan,
   statusValues,
   stepNumber,
@@ -173,6 +175,39 @@ describe('values and people defaults', () => {
       { name: 'To do', category: 'open' },
       { name: 'Done', category: 'done' },
     ]);
+  });
+
+  it('makes a new status from the value, typed from its hint or name', () => {
+    expect(newStatusChoice({ value: ' Closed ', hint: null })).toEqual({
+      name: 'Closed',
+      category: 'done',
+    });
+    expect(newStatusChoice({ value: 'Waiting', hint: 'In Progress' })).toEqual({
+      name: 'Waiting',
+      category: 'in_progress',
+    });
+  });
+
+  it('D5: "Counts as done" sets done, off goes back to In progress, shared statuses follow', () => {
+    const shared = { name: 'Review', category: 'in_progress' as const };
+    const choices = {
+      review: shared,
+      extra: shared,
+      todo: { name: 'To do', category: 'open' as const },
+      old: { columnId: 'c1' },
+    };
+    const on = setNewStatusDone(choices, 'review', true);
+    expect(on).toEqual({
+      review: { name: 'Review', category: 'done' },
+      extra: { name: 'Review', category: 'done' },
+    });
+    const off = setNewStatusDone({ ...choices, ...on }, 'extra', false);
+    expect(off.review).toEqual({ name: 'Review', category: 'in_progress' });
+    // Off keeps a not-done type (the first default stays Not started).
+    expect(setNewStatusDone(choices, 'todo', false)).toEqual({
+      todo: { name: 'To do', category: 'open' },
+    });
+    expect(setNewStatusDone(choices, 'old', true)).toEqual({});
   });
 
   it('asks only for unrecognised priorities', () => {

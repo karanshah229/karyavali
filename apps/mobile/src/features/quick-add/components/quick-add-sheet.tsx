@@ -38,7 +38,7 @@ import {
   useProjects,
   type ProjectDoc,
 } from '@/data';
-import { PriorityIcon, StatusIcon } from '@/features/board/components/meta-icons';
+import { PriorityIcon } from '@/features/board/components/meta-icons';
 import { taskHref } from '@/features/board/navigation';
 import { BS } from '@/features/board/strings';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -362,7 +362,6 @@ function QuickAddForm() {
           options={project.columns.map((c) => ({
             key: c.id,
             label: c.name,
-            leading: <StatusIcon category={c.category} />,
             checked: c.id === column?.id,
             onPress: () => {
               update({ columnId: c.id });

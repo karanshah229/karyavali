@@ -15,7 +15,7 @@ import { STATUS_META } from './meta';
 import { OptionMenu, type MenuHandle, type MenuSection } from './option-menu';
 import { taskStrings as T } from '../strings';
 
-/** Status pill (ux-spec §9.3): type icon + name + chevron, coloured by status type. */
+/** Status pill (ux-spec §9.3): name + chevron (D5: no type icon). */
 export function StatusPill({
   column,
   onPress,
@@ -39,7 +39,6 @@ export function StatusPill({
       accessibilityLabel={fmt(T.status.label, { name })}
       accessibilityState={{ disabled: !!disabled }}
     >
-      <Icon as={meta.icon} size={18} scaleWithText className={meta.fg} />
       <Text variant="callout" className={meta.fg}>
         {name}
       </Text>

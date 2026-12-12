@@ -30,6 +30,8 @@ import {
   type StatusCategory,
 } from '@karyavali/shared';
 
+import { categoryFor } from '@/features/projects/domain/status-form';
+
 /**
  * P13 Import wizard, pure part (ux-spec 12B.14): which steps a file needs and their numbers,
  * column-mapping transitions on top of the shared mapping functions, default choices for
@@ -319,6 +321,32 @@ export function defaultStatusChoices(
 }
 
 /** New statuses chosen (distinct by name). */
+/** "New status" picked for a value in step 4: named after it, typed from the hint or the name. */
+export function newStatusChoice(v: Pick<StatusValue, 'value' | 'hint'>): StatusChoice {
+  return { name: v.value.trim().slice(0, 24), category: guessStatusCategory(v.value, v.hint) };
+}
+
+/**
+ * D5 "Counts as done" on a new status in step 4 (the same rule as J7's switch, `categoryFor`):
+ * on → done; off → a not-done type is kept, else In progress. Every value mapped to the same new
+ * status changes with it. Returns the choices that change (to merge into the overrides).
+ */
+export function setNewStatusDone(
+  choices: Record<string, StatusChoice>,
+  key: string,
+  countsAsDone: boolean,
+): Record<string, StatusChoice> {
+  const current = choices[key];
+  if (!current || !('name' in current)) return {};
+  const category = categoryFor(countsAsDone, { first: false, current: current.category });
+  const name = current.name.toLowerCase();
+  const next = { name: current.name, category };
+  const out: Record<string, StatusChoice> = {};
+  for (const [k, c] of Object.entries(choices))
+    if ('name' in c && c.name.toLowerCase() === name) out[k] = next;
+  return out;
+}
+
 export function newStatusNames(choices: Record<string, StatusChoice>): string[] {
   const names = new Set<string>();
   for (const c of Object.values(choices)) if ('name' in c) names.add(c.name.toLowerCase());

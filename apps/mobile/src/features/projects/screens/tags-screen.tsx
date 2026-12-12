@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LIMITS, ruleReferences, validateTagName, type Tag } from '@karyavali/shared';
 
-import { EmptyState } from '@/components/empty-state';
+import { EmptyState, hiddenWhileEmpty } from '@/components/empty-state';
 import { ControlledSheet } from '@/components/ui/action-sheet';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -58,14 +58,33 @@ export function TagsScreen() {
   const tagRuleCount = deleting
     ? tagRules.filter((r) => ruleReferences(r).tagIds.includes(deleting)).length
     : 0;
-  // F-5s: same add controls as J18 Fields — primary button in the empty state, "+" row after the list.
+  // F-5s: the same add controls as J18 Fields — header "+", a primary button in the empty state
+  // and a "+" row after the list.
   const newTagLabel = PS.tags.newTag.replace('+ ', '');
   const openNew = () =>
     setEditing({ id: null, tag: { name: '', color: nextTagColor(project.tags) } });
 
   return (
     <View testID={TestIds.tags.screen} className="flex-1 bg-background">
-      <Stack.Screen options={{ title: PS.tags.title }} />
+      <Stack.Screen
+        options={{
+          title: PS.tags.title,
+          headerRight: editable
+            ? () => (
+                <Pressable
+                  testID={TestIds.tags.add}
+                  onPress={openNew}
+                  role="button"
+                  accessibilityLabel={newTagLabel}
+                  {...hiddenWhileEmpty(entries.length === 0)}
+                  className="min-h-12 min-w-12 items-center justify-center"
+                >
+                  <Icon as={Plus} size={24} className="text-primary" />
+                </Pressable>
+              )
+            : undefined,
+        }}
+      />
       <ScrollView contentContainerClassName="grow gap-3 p-4 pb-12">
         {entries.length === 0 ? (
           <EmptyState
@@ -75,7 +94,7 @@ export function TagsScreen() {
             titleTestID={TestIds.tags.emptyTitle}
             action={
               editable
-                ? { label: newTagLabel, onPress: openNew, testID: TestIds.tags.newTag }
+                ? { label: newTagLabel, onPress: openNew, testID: TestIds.tags.emptyAdd }
                 : undefined
             }
           />
@@ -143,7 +162,9 @@ export function TagsScreen() {
           tag: deleting ? (project.tags[deleting]?.name ?? '') : '',
         })}
         description={[
-          fmt(PS.tags.deleteBody, { n: deleting ? countOf(deleting) : 0 }),
+          deleting && countOf(deleting) === 1
+            ? PS.tags.deleteBodyOne
+            : fmt(PS.tags.deleteBody, { n: deleting ? countOf(deleting) : 0 }),
           tagRuleCount === 1
             ? PS.tags.ruleUses
             : tagRuleCount > 1

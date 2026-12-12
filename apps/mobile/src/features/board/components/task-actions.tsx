@@ -44,7 +44,7 @@ import type { BlockerInfo } from '@/features/tasks/domain/collab-text';
 import { fmt } from '@/i18n';
 
 import { canWorkOn, menuNote } from '../domain/card';
-import { allowedColumnIds, canSeeOriginalByMembership, typeName } from '../domain/linked';
+import { allowedColumnIds, canSeeOriginalByMembership, followsStatusTitle } from '../domain/linked';
 import { LS } from '../m3-strings';
 import { taskHref } from '../navigation';
 import { BS } from '../strings';
@@ -332,11 +332,7 @@ export function useTaskActions({
       ? [
           {
             title:
-              moveTaskState.linkState === 'frozen'
-                ? undefined
-                : fmt(LS.linked.followsType, {
-                    type: typeName(moveTaskState.snapshot?.statusCategory ?? 'open'),
-                  }),
+              moveTaskState.linkState === 'frozen' ? undefined : followsStatusTitle(moveTaskState),
             actions: project.columns
               .filter((c) => linkedAllowed.has(c.id))
               .map<SheetAction>((c) => ({

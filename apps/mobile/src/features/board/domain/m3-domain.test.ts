@@ -18,6 +18,7 @@ import { cardInfo, canWorkOn } from './card';
 import {
   allowedColumnIds,
   alsoShownText,
+  followsStatusTitle,
   frozenNote,
   linkedMetaText,
   originalDeleteNote,
@@ -83,6 +84,13 @@ describe('Linked task (12A.6)', () => {
       'Archived in Work',
     );
     expect(linkedMetaText(linked({ linkState: 'frozen' }))).toBe('No longer updated');
+  });
+
+  it('names the original status, not its type, above the allowed statuses (D5)', () => {
+    expect(followsStatusTitle(linked())).toBe('Follows the original: Review');
+    expect(followsStatusTitle(linked({ snapshot: undefined }))).toBe(
+      'Follows the original: Not started',
+    );
   });
 
   it('may sit only in statuses of the original type while live', () => {

@@ -12,19 +12,17 @@ import {
 } from 'react-native';
 
 import {
-  deriveProjectKey,
   importSummary,
   LIMITS,
   liveFieldDefs,
   problemText,
   sortColumns,
-  validateProjectKey,
+  uniqueProjectKey,
   type ColumnMapping,
   type FieldType,
   type ImportPayload,
   type MatchCandidate,
   type Priority,
-  type StatusCategory,
   ImportFile,
   ImportFileError,
 } from '@karyavali/shared';
@@ -38,14 +36,12 @@ import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
-import { sanitiseKey } from '@/data/board';
 import { useMembers } from '@/data/members';
 import { usePublicPeople } from '@/data/people';
 import { useAllProjects } from '@/data/queries';
 import { projectHref } from '@/features/board/navigation';
 import { usePeopleRows } from '@/features/contacts/hooks/use-people';
 import { usePersonDirectory } from '@/features/members/hooks/use-person-directory';
-import { keyErrorText } from '@/features/projects/screens/new-project-screen';
 import { useIsOnline } from '@/hooks/use-network';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -74,12 +70,14 @@ import {
   MAX_NEW_STATUSES,
   neededSteps,
   newFieldTypes,
+  newStatusChoice,
   newStatusNames,
   nextStep,
   personValues,
   phoneDayFirst,
   previousStep,
   readRows,
+  setNewStatusDone,
   statusPlan,
   statusValues,
   stepNumber,
@@ -90,6 +88,7 @@ import {
   type PersonChoice,
   type CsvFile,
   type StatusChoice,
+  type StatusValue,
   type TargetInfo,
   type WizardChoices,
   type WizardStep,
@@ -99,7 +98,6 @@ import { IES } from '../strings';
 const S = IES.p13;
 const PRIORITY_KEYS = ['urgent', 'high', 'medium', 'low', 'none'] as const;
 const FIELD_TYPE_KEYS: FieldType[] = ['text', 'number', 'date', 'select', 'yesno'];
-const CATEGORIES: StatusCategory[] = ['open', 'in_progress', 'done'];
 const SILENT = new Set([
   'status_type',
   'issue_id',
@@ -114,7 +112,6 @@ type Menu =
   | { kind: 'column'; index: number }
   | { kind: 'fieldType'; index: number }
   | { kind: 'status'; key: string }
-  | { kind: 'statusType'; key: string }
   | { kind: 'priority'; key: string }
   | { kind: 'existing' }
   | null;
@@ -139,7 +136,6 @@ export function ImportScreen() {
   const [jiraOpen, setJiraOpen] = React.useState(false);
   const [targetKind, setTargetKind] = React.useState<'new' | 'existing'>('new');
   const [newName, setNewName] = React.useState('');
-  const [newKey, setNewKey] = React.useState<string | null>(null);
   const [existingId, setExistingId] = React.useState<string | null>(null);
   const [jsonIndex, setJsonIndex] = React.useState(0);
   const [mappings, setMappings] = React.useState<ColumnMapping[]>([]);
@@ -243,8 +239,8 @@ export function ImportScreen() {
     return { ...defaults, ...peopleOverrides };
   }, [peopleVals, candidates, json, peopleOverrides]);
 
-  const effectiveKey = newKey ?? deriveProjectKey(newName);
-  const keyCode = validateProjectKey(effectiveKey, keysInUse);
+  // D9: the key is hidden and made from the name, as in J2 (new project).
+  const effectiveKey = uniqueProjectKey(newName, keysInUse);
   const targetName = targetInfo.kind === 'existing' ? targetInfo.name : newName.trim();
 
   const choices = (projectId: string): WizardChoices => ({
@@ -338,7 +334,6 @@ export function ImportScreen() {
     setPeopleOverrides({});
     setJsonIndex(0);
     setTargetKind('new');
-    setNewKey(null);
     setNewName(defaultProjectName(res.fileName, f));
     setMappings(isCsv(f) ? initialMappings(f, { kind: 'new', name: '' }) : []);
     setStep('where');
@@ -460,42 +455,17 @@ export function ImportScreen() {
               />
             </ListSection>
             {targetKind === 'new' ? (
-              <View className="gap-3">
-                <View className="gap-1.5">
-                  <Text variant="subhead" className="font-semibold">
-                    {S.name}
-                  </Text>
-                  <Input
-                    testID={TestIds.import.newNameInput}
-                    value={newName}
-                    onChangeText={setNewName}
-                    maxLength={LIMITS.projectName}
-                    accessibilityLabel={S.name}
-                  />
-                </View>
-                <View className="gap-1.5">
-                  <Text variant="subhead" className="font-semibold">
-                    {S.key}
-                  </Text>
-                  <Input
-                    testID={TestIds.import.newKeyInput}
-                    value={effectiveKey}
-                    onChangeText={(t) => setNewKey(sanitiseKey(t))}
-                    autoCapitalize="characters"
-                    autoCorrect={false}
-                    maxLength={LIMITS.projectKeyMax}
-                    accessibilityLabel={S.key}
-                  />
-                  {effectiveKey && keyCode ? (
-                    <Text
-                      testID={TestIds.import.keyError}
-                      variant="footnote"
-                      className="text-destructive"
-                    >
-                      {keyErrorText(keyCode, effectiveKey)}
-                    </Text>
-                  ) : null}
-                </View>
+              <View className="gap-1.5">
+                <Text variant="subhead" className="font-semibold">
+                  {S.name}
+                </Text>
+                <Input
+                  testID={TestIds.import.newNameInput}
+                  value={newName}
+                  onChangeText={setNewName}
+                  maxLength={LIMITS.projectName}
+                  accessibilityLabel={S.name}
+                />
               </View>
             ) : (
               <Pressable
@@ -514,7 +484,7 @@ export function ImportScreen() {
             </Text>
             <Button
               testID={TestIds.import.next}
-              disabled={targetKind === 'new' ? !newName.trim() || keyCode !== null : !existing}
+              disabled={targetKind === 'new' ? !newName.trim() : !existing}
               onPress={goNext}
             >
               <Text className="text-primary-foreground">{S.next}</Text>
@@ -631,16 +601,34 @@ export function ImportScreen() {
           <View className="gap-4">
             {sValues.length > 0 ? (
               <ListSection header={S.statuses}>
-                {sValues.map((v, i) => (
-                  <ValueRow
-                    key={v.key}
-                    testID={TestIds.import.status(i)}
-                    targetTestID={TestIds.import.statusTarget(i)}
-                    label={fmt(S.valueCount, { value: v.value, n: v.count })}
-                    target={statusLabel(statuses[v.key], targetInfo)}
-                    onPress={() => setMenu({ kind: 'status', key: v.key })}
-                  />
-                ))}
+                {sValues.map((v, i) => {
+                  const choice = statuses[v.key];
+                  return (
+                    <React.Fragment key={v.key}>
+                      <ValueRow
+                        testID={TestIds.import.status(i)}
+                        targetTestID={TestIds.import.statusTarget(i)}
+                        label={fmt(S.valueCount, { value: v.value, n: v.count })}
+                        target={statusLabel(choice, targetInfo, v.value)}
+                        onPress={() => setMenu({ kind: 'status', key: v.key })}
+                      />
+                      {/* D5: a new status asks only "Counts as done" (as J7), no type. */}
+                      {choice && 'name' in choice ? (
+                        <SwitchRow
+                          testID={TestIds.import.statusDone(i)}
+                          label={S.countsAsDone}
+                          value={choice.category === 'done'}
+                          onChange={(on) =>
+                            setStatusOverrides((o) => ({
+                              ...o,
+                              ...setNewStatusDone(statuses, v.key, on),
+                            }))
+                          }
+                        />
+                      ) : null}
+                    </React.Fragment>
+                  );
+                })}
               </ListSection>
             ) : null}
             <Text variant="footnote" className="text-muted-foreground">
@@ -792,7 +780,6 @@ export function ImportScreen() {
           },
           onFieldType: (index) => setMenu({ kind: 'fieldType', index }),
           onStatus: (key, choice) => setStatusOverrides((o) => ({ ...o, [key]: choice })),
-          onStatusType: (key) => setMenu({ kind: 'statusType', key }),
           onPriority: (key, p) => setPriorityOverrides((o) => ({ ...o, [key]: p })),
           onExisting: (id) => setExistingId(id),
           sValues,
@@ -860,20 +847,23 @@ function targetLabel(m: ColumnMapping, t: TargetInfo): string {
   return S.targets[m.target as keyof typeof S.targets] ?? S.targets.skip;
 }
 
-function statusLabel(c: StatusChoice | undefined, t: TargetInfo): string {
+function statusLabel(c: StatusChoice | undefined, t: TargetInfo, value: string): string {
   if (!c) return '—';
   if ('columnId' in c) {
     const col = t.kind === 'existing' ? t.columns.find((x) => x.id === c.columnId) : null;
     return col?.name ?? '—';
   }
-  return fmt(S.newStatusTyped, { type: S.statusTypes[c.category] });
+  // Over the 12-status cap a value joins another new status: name it.
+  return c.name.toLowerCase() === value.trim().slice(0, 24).toLowerCase()
+    ? S.newStatus
+    : fmt(S.newStatusNamed, { name: c.name });
 }
 
 function menuTitle(menu: Menu, mappings: readonly ColumnMapping[]): string | undefined {
   if (!menu) return undefined;
   if (menu.kind === 'column' || menu.kind === 'fieldType')
     return mappings.find((m) => m.index === menu.index)?.header;
-  if (menu.kind === 'status' || menu.kind === 'statusType') return S.statuses;
+  if (menu.kind === 'status') return S.statuses;
   if (menu.kind === 'priority') return S.priorities;
   return S.existingProject;
 }
@@ -887,11 +877,10 @@ function menuSections(a: {
   statuses: Record<string, StatusChoice>;
   ownedProjects: readonly { id: string; name: string }[];
   existingId: string | null;
-  sValues: readonly { key: string; value: string }[];
+  sValues: readonly StatusValue[];
   onTarget(index: number, choice: MenuTarget | { kind: 'new_field'; type: FieldType }): void;
   onFieldType(index: number): void;
   onStatus(key: string, choice: StatusChoice): void;
-  onStatusType(key: string): void;
   onPriority(key: string, p: Priority | null): void;
   onExisting(id: string): void;
 }): { title?: string; actions: SheetAction[] }[] {
@@ -944,48 +933,34 @@ function menuSections(a: {
     const isNew = !!current && 'name' in current;
     const atCap = newStatusNames(a.statuses).length >= MAX_NEW_STATUSES && !isNew;
     const sections: { title?: string; actions: SheetAction[] }[] = [];
+    // D5: the project's statuses in board order, no type groups; then "New status".
     if (a.targetInfo.kind === 'existing') {
-      const cols = sortColumns([...a.targetInfo.columns]);
-      for (const cat of CATEGORIES) {
-        const list = cols.filter((c) => c.category === cat);
-        if (list.length)
-          sections.push({
-            title: S.statusTypes[cat],
-            actions: list.map((c) => ({
-              key: c.id,
-              label: c.name,
-              checked: !!current && 'columnId' in current && current.columnId === c.id,
-              onPress: () => a.onStatus(menu.key, { columnId: c.id }),
-            })),
-          });
-      }
+      sections.push({
+        actions: sortColumns([...a.targetInfo.columns]).map((c) => ({
+          key: c.id,
+          label: c.name,
+          checked: !!current && 'columnId' in current && current.columnId === c.id,
+          onPress: () => a.onStatus(menu.key, { columnId: c.id }),
+        })),
+      });
     }
+    const sv = a.sValues.find((v) => v.key === menu.key);
     sections.push({
       actions: [
         {
           key: 'new',
           label: S.newStatus,
-          detail:
-            isNew && current && 'category' in current ? S.statusTypes[current.category] : undefined,
           disabled: atCap,
           checked: isNew,
-          onPress: () => a.onStatusType(menu.key),
+          testID: TestIds.import.statusNew,
+          onPress: () => {
+            if (!isNew)
+              a.onStatus(menu.key, newStatusChoice(sv ?? { value: menu.key, hint: null }));
+          },
         },
       ],
     });
     return sections;
-  }
-  if (menu.kind === 'statusType') {
-    const value = a.sValues.find((v) => v.key === menu.key)?.value ?? menu.key;
-    return [
-      {
-        actions: CATEGORIES.map((cat) => ({
-          key: cat,
-          label: S.statusTypes[cat],
-          onPress: () => a.onStatus(menu.key, { name: value.trim().slice(0, 24), category: cat }),
-        })),
-      },
-    ];
   }
   if (menu.kind === 'priority')
     return [

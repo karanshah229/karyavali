@@ -5,6 +5,7 @@ import {
   CalendarClock,
   CalendarX,
   CircleAlert,
+  Columns3,
   Copy,
   Ellipsis,
   Share2,
@@ -865,14 +866,13 @@ function TaskDetail({
           <View className="mt-4 overflow-hidden rounded-lg">
             <PropertyRow
               testID={TestIds.task.statusPill}
-              icon={statusMeta.icon}
-              iconClassName={statusMeta.fg}
+              icon={Columns3}
               label={T.detail.rows.status}
               readOnly={!rights.changeStatus || !project}
               onPress={() => statusMenu.current?.present()}
               accessibilityLabel={fmt(T.status.label, { name: statusName })}
             >
-              <Text className={statusMeta.fg}>{statusName}</Text>
+              <Text>{statusName}</Text>
               {blocked ? (
                 <BlockedBadge
                   testID={TestIds.taskCollab.blockedBadge}

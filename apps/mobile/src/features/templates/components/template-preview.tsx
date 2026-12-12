@@ -25,7 +25,6 @@ import { Icon } from '@/components/ui/icon';
 import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
-import { StatusIcon } from '@/features/board/components/meta-icons';
 import { ProjectIcon } from '@/features/projects/components/project-icon';
 import { TagDot } from '@/features/tasks/components/tag-pill';
 import { fmt } from '@/i18n';
@@ -102,7 +101,6 @@ export function TemplatePreview({
         <Section title={TS.j23.statuses}>
           {t.columns.map((c) => (
             <View key={c.id} className="min-h-11 flex-row items-center gap-3 bg-card px-4 py-2">
-              <StatusIcon category={c.category} size={18} />
               <Text>{c.name}</Text>
             </View>
           ))}

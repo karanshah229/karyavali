@@ -103,7 +103,6 @@ export const IES = {
     newProject: 'A new project',
     existingProject: 'An existing project',
     name: 'Name',
-    key: 'Key',
     whereFootnote: 'A new project is the easiest to undo: you can archive it.',
     becomesNew: 'Becomes a new project',
     chooseOneProject: 'Choose the project to import. Each import makes one project.',
@@ -150,13 +149,15 @@ export const IES = {
     valueCount: '{value} · {n} tasks',
     tasksCount: '{n} tasks',
     newStatus: 'New status',
-    newStatusTyped: 'New status · {type}',
+    /** A value over the 12-status cap joins another new status. */
+    newStatusNamed: 'New status: {name}',
+    /** D5: the only question a new status asks (as J7). */
+    countsAsDone: 'Counts as done',
     priorities: 'Priorities',
     options: 'Options',
     statusFootnote:
-      'A new project needs at least one Not started and one Done status. Up to 12 new statuses.',
+      'Up to 12 new statuses. A new project also gets a "To do" or "Done" status when it needs one.',
     added: 'Added: {status}',
-    statusTypes: { open: 'Not started', in_progress: 'In progress', done: 'Done' },
     priorityLevels: {
       urgent: 'Urgent',
       high: 'High',

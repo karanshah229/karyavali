@@ -24,11 +24,8 @@ import { TagSheet, type TagSheetHandle } from '@/features/tasks/components/tag-s
 import { assignPicked } from '@/features/tasks/data/assign-picked';
 import * as actions from '@/features/tasks/data/task-actions';
 import type { BlockerInfo } from '@/features/tasks/domain/collab-text';
-import { fmt } from '@/i18n';
 
-import { allowedColumnIds, typeName } from '../domain/linked';
-import { LS } from '../m3-strings';
-import { STATUS_ICON } from './meta-icons';
+import { allowedColumnIds, followsStatusTitle } from '../domain/linked';
 
 export type PickerKind = 'status' | 'due' | 'priority' | 'assignees' | 'tags';
 
@@ -127,9 +124,7 @@ export function useTaskPickers({
       />
       <OptionMenu
         ref={placeMenu}
-        title={fmt(LS.linked.followsType, {
-          type: typeName(task?.snapshot?.statusCategory ?? 'open'),
-        })}
+        title={followsStatusTitle(task)}
         sections={[
           {
             options: (project?.columns ?? [])
@@ -137,7 +132,6 @@ export function useTaskPickers({
               .map((c) => ({
                 key: c.id,
                 label: c.name,
-                icon: STATUS_ICON[c.category],
                 checked: c.id === task?.columnId,
               })),
           },

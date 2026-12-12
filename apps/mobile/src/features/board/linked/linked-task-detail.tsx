@@ -12,8 +12,8 @@ import {
   Trash2,
 } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
-import { KeyboardStickyView } from 'react-native-keyboard-controller';
+import { Pressable, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EmptyState } from '@/components/empty-state';
@@ -54,13 +54,12 @@ import { useRecentTasks } from '@/features/tasks/stores/recent-tasks';
 import { fmt } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
-import { STATUS_ICON } from '../components/meta-icons';
 import {
   allowedColumnIds,
+  followsStatusTitle,
   frozenNote,
   isStopped,
   snapshotOf,
-  typeName,
   wasRefused,
 } from '../domain/linked';
 import { LS } from '../m3-strings';
@@ -75,8 +74,9 @@ const fmtDay = (ms: number) => {
 /**
  * T3 for a Linked task (ux-spec 12A.6): the original's title, status and due date read-only, the
  * placement pill (allowed statuses only), "Open original", the stopped / archived / refused
- * states, a Comments thread of its own and "Remove from {project}". task-detail-screen.tsx routes
- * here when `task.kind === 'mirror'`.
+ * states, a Comments thread of its own and "Remove from {project}". Like T3 (F-4d viii, xiv): no
+ * footer, and the composer sits inline at the end of the Comments tab. task-detail-screen.tsx
+ * routes here when `task.kind === 'mirror'`.
  */
 export function LinkedTaskDetail({
   task,
@@ -123,6 +123,7 @@ function LinkedTaskBody({
   const boardTasks = useBoardTasks(canPlace ? task.projectId : null).data;
   const moreMenu = React.useRef<MenuHandle>(null);
   const placeMenu = React.useRef<MenuHandle>(null);
+  const scroll = React.useRef<React.ComponentRef<typeof KeyboardAwareScrollView>>(null);
   const [tab, setTab] = React.useState<ActivityTab>('comments');
   const [confirmRemove, setConfirmRemove] = React.useState(false);
 
@@ -191,7 +192,6 @@ function LinkedTaskBody({
     .map((c) => ({
       key: c.id,
       label: c.name,
-      icon: STATUS_ICON[c.category],
       checked: c.id === task.columnId,
       testID: TestIds.task.statusOption(c.id),
     }));
@@ -209,9 +209,7 @@ function LinkedTaskBody({
   const note = stopped
     ? frozenNote(task, { viewerId: pid, nameOf: directory.nameOf, formatDate: fmtDay })
     : fmt(LS.linked.note, { project: snap?.projectName ?? '' });
-  const showComposer = tab === 'comments';
-  const created = task.createdAt?.toMillis?.() ?? null;
-  const adder = task.creatorId === pid ? LS.linked.you : directory.nameOf(task.creatorId);
+  const followsTitle = followsStatusTitle(task);
 
   return (
     <View testID={TestIds.task.screen} className="flex-1 bg-background">
@@ -232,13 +230,16 @@ function LinkedTaskBody({
           ),
         }}
       />
-      <ScrollView
+      {/* Keeps the comment composer at the end of Comments above the keyboard. */}
+      <KeyboardAwareScrollView
+        ref={scroll}
+        bottomOffset={24}
         keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
           paddingHorizontal: 16,
           paddingTop: 8,
-          paddingBottom: showComposer ? 24 : insets.bottom + 32,
+          paddingBottom: insets.bottom + 32,
         }}
       >
         {/* Breadcrumb: your project (button) · layers + the original's ID (not a button). */}
@@ -356,12 +357,6 @@ function LinkedTaskBody({
                 status: snap.statusLabel,
               })}
             >
-              <Icon
-                as={STATUS_ICON[snap.statusCategory]}
-                size={14}
-                scaleWithText
-                className="text-muted-foreground"
-              />
               <Text variant="footnote" className="text-muted-foreground">
                 {fmt(LS.linked.originalStatus, {
                   project: snap.projectName,
@@ -410,23 +405,9 @@ function LinkedTaskBody({
           directory={directory}
           viewerId={pid}
           onHistoryAction={onHistoryAction}
-        />
-
-        {created != null ? (
-          <Text
-            testID={TestIds.task.footer}
-            variant="footnote"
-            className="mt-6 text-center text-muted-foreground"
-          >
-            {fmt(LS.linked.addedBy, { name: adder, date: fmtDay(created) })}
-          </Text>
-        ) : null}
-      </ScrollView>
-
-      {showComposer ? (
-        <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }}>
-          <View style={{ paddingBottom: insets.bottom }} className="bg-background">
+          composer={
             <Composer
+              inline
               task={task}
               project={project}
               rights={rights}
@@ -442,10 +423,12 @@ function LinkedTaskBody({
                 contacts: [],
               }}
               onAddToProject={() => undefined}
+              onSent={() => scroll.current?.scrollToEnd({ animated: true })}
             />
-          </View>
-        </KeyboardStickyView>
-      ) : null}
+          }
+        />
+        {/* F-4d viii: nothing below Comments / History (History has who added it). */}
+      </KeyboardAwareScrollView>
 
       <OptionMenu
         ref={moreMenu}
@@ -456,12 +439,10 @@ function LinkedTaskBody({
       />
       <OptionMenu
         ref={placeMenu}
-        title={fmt(LS.linked.followsType, { type: typeName(snap?.statusCategory ?? 'open') })}
+        title={followsTitle}
         sections={[
           {
-            title: stopped
-              ? undefined
-              : fmt(LS.linked.followsType, { type: typeName(snap?.statusCategory ?? 'open') }),
+            title: stopped ? undefined : followsTitle,
             options: placeOptions,
           },
         ]}

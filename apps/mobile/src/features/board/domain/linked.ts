@@ -151,5 +151,10 @@ export function wasRefused(task: Pick<TaskDoc, 'kind' | 'serverNote' | 'deletedA
   return task.kind === 'mirror' && (code === 'mirror_denied' || code === 'mirror_duplicate');
 }
 
-/** Type name for "Follows the original: {type}". */
-export const typeName = (category: StatusCategory): string => BS.status[category];
+/** Title above a Linked task's allowed statuses: "Follows the original: Review" (D5). */
+export function followsStatusTitle(
+  task: Pick<LinkedFields, 'snapshot'> | null | undefined,
+): string {
+  const label = task?.snapshot?.statusLabel || BS.status[task?.snapshot?.statusCategory ?? 'open'];
+  return fmt(LS.linked.followsStatus, { status: label });
+}
