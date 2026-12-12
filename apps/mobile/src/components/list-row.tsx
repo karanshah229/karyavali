@@ -1,12 +1,14 @@
 import { ChevronRight, type LucideIcon } from 'lucide-react-native';
 import * as React from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
 
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 
 const VALUE_STYLE = { maxWidth: '50%', flexShrink: 1, textAlign: 'right' } as const;
+/** Font scale from which the value moves under the title (as elsewhere in the app). */
+const STACK_AT = 1.3;
 
 type ListRowProps = {
   title: string;
@@ -44,6 +46,8 @@ export function ListRow({
   className,
 }: ListRowProps) {
   const label = accessibilityLabel ?? [title, subtitle, value].filter((part) => !!part).join(', ');
+  // Large text: the value goes under the title so neither is squeezed ("Default completion").
+  const stacked = useWindowDimensions().fontScale >= STACK_AT;
   const content = (
     <>
       {icon ? (
@@ -52,8 +56,9 @@ export function ListRow({
       <View className="flex-1 gap-0.5">
         <Text className={cn(destructive && 'text-destructive')}>{title}</Text>
         {subtitle ? <Text variant="muted">{subtitle}</Text> : null}
+        {value && stacked ? <Text variant="muted">{value}</Text> : null}
       </View>
-      {value ? (
+      {value && !stacked ? (
         // At most half the row, wrapping, so a long value ("Anyone completes" at 200% text)
         // never squeezes the title to a letter per line.
         <Text variant="muted" style={VALUE_STYLE}>
