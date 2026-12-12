@@ -5,7 +5,7 @@ import { paths, type ManualContact } from '@karyavali/shared';
 
 import { db } from '@/lib/firebase';
 import { MATCH_BATCH_MAX, matchContacts } from '@/lib/firebase/callables';
-import { deviceCountry } from '@/lib/phone';
+import { defaultCountry } from '@/lib/phone';
 import { useAuthStore } from '@/stores/auth';
 import { trackWrite } from '@/stores/pending-writes';
 
@@ -74,7 +74,7 @@ async function readDeviceContacts(): Promise<DeviceContact[]> {
 export function currentEntries() {
   const { device, manual } = useContactsStore.getState();
   const own = useAuthStore.getState().user?.phoneNumber ?? null;
-  return buildEntries(device, manual, deviceCountry().callingCode, own);
+  return buildEntries(device, manual, defaultCountry().callingCode, own);
 }
 
 let matching: Promise<void> | null = null;

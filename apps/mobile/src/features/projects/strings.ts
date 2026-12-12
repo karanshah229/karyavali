@@ -130,6 +130,7 @@ export const PS = {
     edit: 'Edit tag',
     deleteTitle: 'Delete tag "{tag}"?',
     deleteBody: 'It will be removed from {n} tasks.',
+    deleteBodyOne: 'It will be removed from 1 task.',
     /** M4 (12B.18). */
     rulesUse: "{n} rules use this tag. They'll be paused.",
     ruleUses: "1 rule uses this tag. It'll be paused.",

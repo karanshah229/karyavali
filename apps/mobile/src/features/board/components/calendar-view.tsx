@@ -55,6 +55,9 @@ import { TaskMeta } from './task-card';
 import type { CardAction } from './board-view';
 import type { CardInfo } from '../domain/card';
 
+/** Month grid date number: grows with the font size up to 150 % (two digits fit a 1/7 column). */
+export const DAY_NUMBER_MAX_FONT_SCALE = 1.5;
+
 type Props = {
   /** Top-level and subtasks that pass the filters (12A.11 "Which tasks"). */
   tasks: readonly TaskDoc[];
@@ -300,11 +303,18 @@ export function CalendarView({
           hot && 'bg-primary-tint',
         )}
       >
+        {/* Grows with large text (a pill, not a fixed 28 dp circle) so "10"–"31" are never clipped;
+            the date stops growing at 150 % so a week still fits seven columns. */}
         <View
-          className={cn('size-7 items-center justify-center rounded-full', isToday && 'bg-primary')}
+          className={cn(
+            'min-h-7 min-w-7 items-center justify-center rounded-full px-1',
+            isToday && 'bg-primary',
+          )}
         >
           <Text
             variant="subhead"
+            numberOfLines={1}
+            maxFontSizeMultiplier={DAY_NUMBER_MAX_FONT_SCALE}
             className={cn(
               isToday
                 ? 'font-semibold text-primary-foreground'

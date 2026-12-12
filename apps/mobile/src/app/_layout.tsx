@@ -12,6 +12,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SheetProvider } from '@/components/ui/sheet';
 import { Toaster } from '@/components/ui/toast';
 import { setBackgroundHandler } from '@/features/notifications/data/push';
+import { captureEntryLink, dropEntryLink } from '@/features/session/entry-link';
 import { firebaseSessionDeps, signOutAndClear } from '@/features/session/firebase-session';
 import { retrySession, startSession } from '@/features/session/session-controller';
 import { SessionScreen } from '@/features/session/session-screen';
@@ -24,6 +25,8 @@ export { ErrorBoundary } from 'expo-router';
 void SplashScreen.preventAutoHideAsync();
 // FCM data messages in the background (the system shows notification messages itself).
 setBackgroundHandler();
+// A cold-start deep link is opened once the session resolves to signed in (useTabMemory).
+captureEntryLink();
 
 export default function RootLayout() {
   useApplyTheme();
@@ -62,6 +65,8 @@ function RootNavigator() {
 
   React.useEffect(() => {
     if (status !== 'loading') void SplashScreen.hideAsync();
+    // Signed out at launch: Welcome, and the launch link does not survive sign-in / sign-up.
+    if (status === 'signedOut' || status === 'needsProfile') dropEntryLink();
   }, [status]);
 
   if (status === 'loading') return null;

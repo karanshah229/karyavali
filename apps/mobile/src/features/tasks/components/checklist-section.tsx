@@ -232,7 +232,11 @@ export function ChecklistSection({
             open={confirmDelete}
             onClose={() => setConfirmDelete(false)}
             title={T.detail.deleteChecklistTitle}
-            description={fmt(T.detail.deleteChecklistBody, { n: items.length })}
+            description={
+              items.length === 1
+                ? T.detail.deleteChecklistBodyOne
+                : fmt(T.detail.deleteChecklistBody, { n: items.length })
+            }
             confirmLabel={T.detail.deleteChecklistConfirm}
             cancelLabel={T.detail.cancel}
             destructive

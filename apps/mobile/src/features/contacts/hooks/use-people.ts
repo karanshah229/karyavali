@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
-import { deviceCountry } from '@/lib/phone';
+import { defaultCountry } from '@/lib/phone';
 import { useAuthStore } from '@/stores/auth';
 
 import { buildEntries, toRows, type PersonRow } from '../domain/people';
@@ -14,7 +14,7 @@ export function usePeopleRows(): PersonRow[] {
   );
   const own = useAuthStore((s) => s.user?.phoneNumber ?? null);
   return React.useMemo(
-    () => toRows(buildEntries(device, manual, deviceCountry().callingCode, own), matches),
+    () => toRows(buildEntries(device, manual, defaultCountry().callingCode, own), matches),
     [device, manual, matches, own],
   );
 }

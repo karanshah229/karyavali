@@ -1,5 +1,5 @@
-# Picks the country for a phone field through the O3 Country sheet (the default follows the
-# device region, e.g. +1 on a US emulator). Params: BUTTON (country button testID),
+# Picks the country for a phone field through the O3 Country sheet (the default is India +91 or
+# the last-used number's country, D1; never the device region). Params: BUTTON (country button testID),
 # COUNTRY (search text, e.g. India), REGION (ISO code, lower case, e.g. in).
 appId: com.karyavali.app
 ---

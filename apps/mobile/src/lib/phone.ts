@@ -1,4 +1,3 @@
-import { getLocales } from 'expo-localization';
 import {
   AsYouType,
   parsePhoneNumberFromString,
@@ -9,6 +8,7 @@ import {
 import { DEFAULT_COUNTRY_CODE, isValidE164, maskPhone, normalizePhone } from '@karyavali/shared';
 
 import { COUNTRY_ROWS } from './countries.data';
+import { simCountryIso } from './notify-native';
 
 export { DEFAULT_COUNTRY_CODE, isValidE164, maskPhone, normalizePhone };
 
@@ -28,9 +28,15 @@ export const INDIA: Country = BY_REGION.get('IN') ?? {
   callingCode: '91',
 };
 
-/** Region code (ISO 3166-1 alpha-2) of the device, India when unknown (ux-spec O2, A14). */
-export function deviceRegion(): string {
-  return getLocales()[0]?.regionCode ?? 'IN';
+/**
+ * Region (ISO 3166-1 alpha-2) for reading a local number without a "+" code (address-book
+ * numbers, typed numbers): the SIM country, else the mobile network's country, else India.
+ * Never the device locale: an Indian owner with the phone in English (United States) must not
+ * have "98765 43210" read as +1 (D1).
+ */
+export function defaultRegion(): string {
+  const sim = simCountryIso();
+  return sim && BY_REGION.has(sim) ? sim : INDIA.region;
 }
 
 /** Country for a region code, India when unknown or unsupported. */
@@ -39,21 +45,20 @@ export function countryFor(region: string | null | undefined): Country {
 }
 
 /**
- * O3 "Suggested" countries (owner decision D1): the SIM / network country first when it is known
- * and not India, then the device's country. Never changes the default country (+91 or the
- * last-used number's country).
+ * O3 "Suggested" countries (owner decision D1): only the SIM country, else the mobile network's
+ * country (`simCountryIso`), when it is known and not India (India is the default). Never the
+ * device locale: a phone set to "English (United States)" in India must not suggest the US.
+ * Empty when neither is known. Never changes the default country (+91 or the last-used number's
+ * country).
  */
 export function suggestedCountries(simRegion: string | null | undefined): Country[] {
   const sim = simRegion ? BY_REGION.get(simRegion.toUpperCase()) : undefined;
-  const device = deviceCountry();
-  const list = sim && sim.region !== INDIA.region ? [sim] : [];
-  if (!list.some((c) => c.region === device.region)) list.push(device);
-  return list;
+  return sim && sim.region !== INDIA.region ? [sim] : [];
 }
 
-/** The device's country (India fallback). */
-export function deviceCountry(): Country {
-  return countryFor(deviceRegion());
+/** Country of defaultRegion(): its calling code is the default for local numbers. */
+export function defaultCountry(): Country {
+  return countryFor(defaultRegion());
 }
 
 /** Regional-indicator flag for a region code ("IN" -> 🇮🇳). Decorative only. */

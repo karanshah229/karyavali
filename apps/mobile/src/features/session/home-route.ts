@@ -23,11 +23,12 @@ export function tabForPath(pathname: string | null | undefined): ShellTab | null
 }
 
 /**
- * Where to open the shell (ux-spec S1, A1): the last tab used on this phone, or My Tasks when
- * there is none (first launch after sign-up; it is cleared on sign-out).
+ * Where to open the shell (ux-spec S1, A1): a cold-start deep link when there is one, else the
+ * last tab used on this phone, or My Tasks when there is none (first launch after sign-up; it is
+ * cleared on sign-out).
  */
-export function entryTarget(lastTab: ShellTab | null | undefined): string {
-  return pathForTab(lastTab);
+export function entryTarget(lastTab: ShellTab | null | undefined, link?: string | null): string {
+  return link || pathForTab(lastTab);
 }
 
 /** True when the shell opened somewhere other than where it should (e.g. Search after sign-in). */

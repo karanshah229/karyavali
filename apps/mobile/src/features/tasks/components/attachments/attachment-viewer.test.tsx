@@ -2,16 +2,23 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as React from 'react';
 
+import { toast } from '@/components/ui/toast';
 import { TestIds } from '@/constants/test-ids';
 import type { AttachmentDoc } from '@/data/attachments';
 
-import { AttachmentViewer } from './attachment-viewer';
+import { AttachmentViewer, VIEWER_TOASTER } from './attachment-viewer';
 
 jest.mock('@/components/ui/sheet-queue', () => ({
   ...jest.requireActual('@/components/ui/sheet-queue'),
   runAfterSheetsClose: (fn: () => void) => fn(),
 }));
-jest.mock('@/components/ui/toast', () => ({ toast: jest.fn() }));
+jest.mock('@/components/ui/toast', () => {
+  const { View } = require('react-native');
+  return {
+    toast: jest.fn(),
+    Toaster: ({ id }: { id?: string }) => <View testID={`toaster-${id ?? 'root'}`} />,
+  };
+});
 jest.mock('@/data/attachment-urls', () => ({
   useStorageUrl: () => ({ url: null, missing: false }),
 }));
@@ -50,6 +57,12 @@ jest.mock('react-native-gesture-handler', () => {
     },
   };
 });
+
+const insideViewerModal = (el: { parent: unknown }) => {
+  let node = el.parent as { props: Record<string, unknown>; parent: unknown } | null;
+  while (node && node.props.presentationStyle !== 'fullScreen') node = node.parent as never;
+  return !!node;
+};
 
 const photo = {
   id: 'a1',
@@ -99,5 +112,37 @@ describe('AttachmentViewer ⋯ → Delete (F-4d vii)', () => {
 
     await fireEvent.press(confirm);
     expect(onDelete).toHaveBeenCalledWith(photo);
+  });
+});
+
+describe('AttachmentViewer ⋯ → Save to Photos', () => {
+  it('shows "Saved to Photos" on the viewer\'s own Toaster, inside the Modal', async () => {
+    const onSave = jest.fn().mockResolvedValue('saved');
+    await render(
+      <AttachmentViewer
+        images={[photo]}
+        startId="a1"
+        coverId={null}
+        outbox={{}}
+        directory={{ person: () => ({ name: 'Karan' }) } as never}
+        viewerId="me"
+        canSetCover={false}
+        canDelete={() => false}
+        saveLabel="Save to Photos"
+        onClose={jest.fn()}
+        onShare={jest.fn()}
+        onSave={onSave}
+        onToggleCover={jest.fn()}
+        onDelete={jest.fn()}
+        onShowComment={jest.fn()}
+      />,
+    );
+    expect(insideViewerModal(screen.getByTestId(`toaster-${VIEWER_TOASTER}`))).toBe(true);
+    await fireEvent.press(screen.getByTestId(TestIds.viewer.more));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId(TestIds.viewer.save));
+    });
+    expect(onSave).toHaveBeenCalledWith(photo);
+    expect(toast).toHaveBeenCalledWith('Saved', { toasterId: VIEWER_TOASTER });
   });
 });

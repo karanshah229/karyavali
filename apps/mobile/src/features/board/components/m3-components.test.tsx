@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must use require. */
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import * as React from 'react';
 
 import { TestIds } from '@/constants/test-ids';
@@ -7,7 +7,7 @@ import { localDayKey } from '@/data/dates';
 import type { TaskDoc } from '@/data/types';
 import { makeProject, makeTask, ts } from '@/features/tasks/__fixtures__/tasks';
 
-import { CalendarView } from './calendar-view';
+import { CalendarView, DAY_NUMBER_MAX_FONT_SCALE } from './calendar-view';
 import { TableView } from './table-view';
 import { TaskCardBody } from './task-card';
 import { isCompactSwitcher, ViewSwitcher } from './view-switcher';
@@ -231,5 +231,13 @@ describe('CalendarView (12A.11)', () => {
     await render(<CalendarView {...base} onAddTask={onAddTask} tasks={[other]} />);
     await fireEvent.press(screen.getByTestId(TestIds.calendar.addTask));
     expect(onAddTask).toHaveBeenCalledWith(today);
+  });
+
+  it('keeps two-digit dates whole at large text (one line, capped growth)', async () => {
+    await render(<CalendarView {...base} tasks={[]} />);
+    const date = String(new Date().getDate());
+    const number = within(screen.getByTestId(TestIds.calendar.day(today))).getByText(date);
+    expect(number.props.numberOfLines).toBe(1);
+    expect(number.props.maxFontSizeMultiplier).toBe(DAY_NUMBER_MAX_FONT_SCALE);
   });
 });

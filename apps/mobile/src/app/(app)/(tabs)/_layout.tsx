@@ -1,9 +1,10 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 import * as React from 'react';
-import { Platform } from 'react-native';
+import { Platform, useWindowDimensions } from 'react-native';
 
 import { inboxBadgeLabel } from '@karyavali/shared';
 
+import { tabLabelFontSize } from '@/components/navigation/tab-label';
 import { TestIds } from '@/constants/test-ids';
 import { useUnreadCount } from '@/features/inbox';
 import { requestSearchFocus } from '@/features/search';
@@ -32,13 +33,16 @@ export default function TabsLayout() {
   const badge = inboxBadgeLabel(unread);
   React.useEffect(() => setAppBadge(unread), [unread]);
   const ripple = withAlpha(colors.primary, 0.2);
+  // Android labels scale with the font size only up to 130 %, so five labels fit at 200 %.
+  const { fontScale } = useWindowDimensions();
+  const fontSize = Platform.OS === 'android' ? tabLabelFontSize(fontScale) : undefined;
   return (
     <NativeTabs
       tintColor={colors.primary}
       iconColor={{ default: colors.mutedForeground, selected: colors.primary }}
       labelStyle={{
-        default: { color: colors.mutedForeground },
-        selected: { color: colors.primary },
+        default: { color: colors.mutedForeground, fontSize },
+        selected: { color: colors.primary, fontSize },
       }}
       backgroundColor={colors.card}
       indicatorColor={colors.primaryTint}

@@ -10,7 +10,7 @@ import { normaliseContactNumber } from '@/features/contacts/domain/people';
 import { useContactsStore } from '@/features/contacts/stores/contacts';
 import { resolveNumberChanged } from '@/features/inbox/data/inbox';
 import { functions } from '@/lib/firebase';
-import { deviceCountry } from '@/lib/phone';
+import { defaultCountry } from '@/lib/phone';
 
 import { detectNumberChanges, type NumberChange } from '../domain/detect';
 import { useNumberChange } from '../stores/number-change';
@@ -32,7 +32,7 @@ export function detectAfterRefresh(): void {
   const { device, deviceLoaded, matches, permission } = useContactsStore.getState();
   if (!deviceLoaded || permission.status !== 'granted') return;
   const store = useNumberChange.getState();
-  const calling = deviceCountry().callingCode;
+  const calling = defaultCountry().callingCode;
   const { changes, next } = detectNumberChanges({
     snapshot: store.snapshot,
     contacts: device,

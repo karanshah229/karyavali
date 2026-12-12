@@ -11,7 +11,7 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { PhoneField } from '@/features/auth/components/phone-field';
 import { fmt, S } from '@/i18n';
-import { deviceCountry, evaluatePhone } from '@/lib/phone';
+import { evaluatePhone, INDIA } from '@/lib/phone';
 import { useAuthStore } from '@/stores/auth';
 
 import { addManualContact } from '../data/contacts-service';
@@ -25,7 +25,8 @@ export function AddPersonScreen() {
   const router = useRouter();
   const pid = useAuthStore((s) => s.pid);
   const rows = usePeopleRows();
-  const [country, setCountry] = React.useState(deviceCountry);
+  // D1: India by default, whatever the device locale; the SIM country is "Suggested" in O3.
+  const [country, setCountry] = React.useState(INDIA);
   const [digits, setDigits] = React.useState('');
   const [name, setName] = React.useState('');
   const [blurred, setBlurred] = React.useState(false);

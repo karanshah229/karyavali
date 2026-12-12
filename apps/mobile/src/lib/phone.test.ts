@@ -2,8 +2,8 @@ import {
   capNational,
   countryFor,
   detectInternational,
-  deviceCountry,
-  deviceRegion,
+  defaultCountry,
+  defaultRegion,
   evaluatePhone,
   flagOf,
   formatInternational,
@@ -15,9 +15,15 @@ import {
   suggestedCountries,
 } from './phone';
 
+// Phone language English (United States): the locale must never decide a number's country.
 jest.mock('expo-localization', () => ({
-  getLocales: () => [{ regionCode: 'GB' }],
+  getLocales: () => [{ languageTag: 'en-US', regionCode: 'US' }],
 }));
+const mockSim = { iso: null as string | null };
+jest.mock('./notify-native', () => ({ simCountryIso: () => mockSim.iso }));
+beforeEach(() => {
+  mockSim.iso = null;
+});
 
 const UK = countryFor('GB');
 
@@ -26,9 +32,22 @@ describe('phone (via @karyavali/shared)', () => {
     expect(normalizePhone('98765 43210')).toBe('+919876543210');
   });
 
-  it('reads the device region and country, India as fallback', () => {
-    expect(deviceRegion()).toBe('GB');
-    expect(deviceCountry().callingCode).toBe('44');
+  it('reads local numbers as Indian with an en-US locale and no SIM', () => {
+    expect(defaultRegion()).toBe('IN');
+    expect(defaultCountry().callingCode).toBe('91');
+    expect(normalizePhone('98765 43210', defaultCountry().callingCode)).toBe('+919876543210');
+  });
+
+  it('uses the SIM / network country when known', () => {
+    mockSim.iso = 'GB';
+    expect(defaultRegion()).toBe('GB');
+    expect(defaultCountry().callingCode).toBe('44');
+    expect(normalizePhone('07700 900123', defaultCountry().callingCode)).toBe('+447700900123');
+    mockSim.iso = 'ZZ';
+    expect(defaultRegion()).toBe('IN');
+  });
+
+  it('falls back to India for unknown regions', () => {
     expect(countryFor('ZZ')).toBe(INDIA);
     expect(countryFor(null)).toBe(INDIA);
   });
@@ -37,15 +56,16 @@ describe('phone (via @karyavali/shared)', () => {
 describe('suggestedCountries (D1)', () => {
   const regions = (sim: string | null) => suggestedCountries(sim).map((c) => c.region);
 
-  it('puts the SIM country first when it is not India, then the device country', () => {
-    expect(regions('us')).toEqual(['US', 'GB']);
+  it('suggests only the SIM / network country, never the device locale', () => {
+    expect(regions('us')).toEqual(['US']);
+    expect(regions('GB')).toEqual(['GB']);
   });
 
-  it('skips India, unknown and duplicate SIM countries', () => {
-    expect(regions('IN')).toEqual(['GB']);
-    expect(regions('ZZ')).toEqual(['GB']);
-    expect(regions('GB')).toEqual(['GB']);
-    expect(regions(null)).toEqual(['GB']);
+  it('suggests nothing for India (the default) or an unknown country', () => {
+    expect(regions('IN')).toEqual([]);
+    expect(regions('ZZ')).toEqual([]);
+    expect(regions(null)).toEqual([]);
+    expect(regions(undefined as unknown as null)).toEqual([]);
   });
 });
 

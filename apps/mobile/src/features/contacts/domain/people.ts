@@ -74,7 +74,7 @@ export function prettyLabel(label: string | null | undefined): string | null {
   return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
 }
 
-/** Address-book number to E.164 with the device's calling code as default; null if unusable. */
+/** Address-book number to E.164 with the SIM / network country's calling code (else +91) as default; null if unusable. */
 export function normaliseContactNumber(
   phone: DeviceContact['phones'][number],
   defaultCallingCode: string,

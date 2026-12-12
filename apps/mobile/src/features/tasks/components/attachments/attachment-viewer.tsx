@@ -25,7 +25,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import { toast } from '@/components/ui/toast';
+import { toast, Toaster } from '@/components/ui/toast';
 import { TestIds } from '@/constants/test-ids';
 import type { OutboxEntry } from '@/data/attachment-outbox';
 import { useStorageUrl } from '@/data/attachment-urls';
@@ -51,6 +51,8 @@ import type { PeopleDirectory } from '../../hooks/use-people-directory';
  * it, or they would open beneath it, unseen (F-4d vii).
  */
 export const VIEWER_PORTAL_HOST = 'attachment-viewer';
+/** Toaster inside the viewer Modal ("Saved to Photos"); the root one is covered by it. */
+export const VIEWER_TOASTER = 'attachment-viewer';
 
 type Props = {
   images: readonly AttachmentDoc[];
@@ -170,7 +172,8 @@ export function AttachmentViewer(props: Props) {
     else if (key === 'save') {
       const result = await props.onSave(current);
       if (result === 'denied') setPhotosOff(true);
-      else if (result === 'saved') toast(AS.photos.saved);
+      // Shown by the viewer's own Toaster: the app's one sits under this Modal.
+      else if (result === 'saved') toast(AS.photos.saved, { toasterId: VIEWER_TOASTER });
     }
   };
 
@@ -303,6 +306,7 @@ export function AttachmentViewer(props: Props) {
         <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
           <PortalHost name={VIEWER_PORTAL_HOST} />
         </View>
+        <Toaster id={VIEWER_TOASTER} />
       </GestureHandlerRootView>
     </Modal>
   );

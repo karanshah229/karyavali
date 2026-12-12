@@ -339,6 +339,14 @@ describe('TaskDetailScreen (T3)', () => {
     expect(m.addChecklistItem).not.toHaveBeenCalled();
   });
 
+  it('says "The item" when the checklist has one item', async () => {
+    setup({ checklist: [{ id: 'i1', text: 'Milk', done: false }] });
+    await render(<Screen />);
+    await fireEvent.press(screen.getByTestId(TestIds.task.checklistOptions));
+    await fireEvent.press(screen.getByTestId(TestIds.task.checklistDeleteAll));
+    expect(screen.getByText('The item will be removed from this task.')).toBeOnTheScreen();
+  });
+
   it('deletes the whole checklist after a confirm and records History (F-4d iv)', async () => {
     // Offline (served from cache): the local History entries wait for sync.
     const task = setup({

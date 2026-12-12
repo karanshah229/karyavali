@@ -30,8 +30,12 @@ export function CountryPicker({ visible, selected, onSelect, onClose }: CountryP
     if (query.trim()) {
       return results.map((country) => ({ type: 'country', country, key: country.region }));
     }
-    // D1: the SIM / network country (Android, no permission) leads when it is not India.
+    // D1: the SIM / network country (Android, no permission) leads when it is not India. No
+    // "Suggested" section when neither is known (never the device locale).
     const suggested = suggestedCountries(simCountryIso());
+    if (suggested.length === 0) {
+      return results.map((country) => ({ type: 'country', country, key: country.region }));
+    }
     return [
       { type: 'header', title: S.country.suggested },
       ...suggested.map((country) => ({

@@ -28,7 +28,14 @@ import { GS, peopleCount } from '@/features/groups/strings';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useIsOnline } from '@/hooks/use-network';
 import { fmt, S } from '@/i18n';
-import { deviceCountry, evaluatePhone, formatInternational, type Country } from '@/lib/phone';
+import {
+  defaultCountry,
+  detectInternational,
+  evaluatePhone,
+  formatInternational,
+  INDIA,
+  type Country,
+} from '@/lib/phone';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
@@ -247,7 +254,7 @@ function PickerBody({
     labels: { you: P.you, viewer: MS.members.viewer, notOnApp: P.notOnApp },
     excludeIds: options.group?.memberPersonIds,
   });
-  const addNumber = addNumberCandidate(query, deviceCountry().callingCode, sections, contacts);
+  const addNumber = addNumberCandidate(query, defaultCountry().callingCode, sections, contacts);
   const checking = matchStatus === 'checking' && online;
   const selectedKeys = new Set(selected.map((p) => p.key));
   const changed = selectionChanged(initial, selected);
@@ -889,8 +896,10 @@ function AddByNumberPage({
   const { colors } = useColorScheme();
   const pid = useAuthStore((s) => s.pid);
   const contacts = usePeopleRows();
-  const [country, setCountry] = React.useState<Country>(deviceCountry);
-  const [digits, setDigits] = React.useState(() => prefillDigits(prefill, deviceCountry()));
+  // D1: India by default, whatever the device locale; a prefilled number keeps its own country.
+  const [initial] = React.useState(() => prefillNumber(prefill));
+  const [country, setCountry] = React.useState<Country>(initial.country);
+  const [digits, setDigits] = React.useState(initial.digits);
   const [name, setName] = React.useState('');
   const evaluation = evaluatePhone(digits, country);
   const existing = evaluation.e164
@@ -980,8 +989,9 @@ function AddByNumberPage({
 }
 
 /** National digits for a prefilled E.164 number in the device country, else the raw digits. */
-function prefillDigits(e164: string, country: Country): string {
-  if (!e164) return '';
-  const code = `+${country.callingCode}`;
-  return e164.startsWith(code) ? e164.slice(code.length) : e164.replace(/\D/g, '');
+function prefillNumber(e164: string): { country: Country; digits: string } {
+  if (!e164) return { country: INDIA, digits: '' };
+  const international = detectInternational(e164);
+  if (international) return { country: international.country, digits: international.national };
+  return { country: INDIA, digits: e164.replace(/\D/g, '') };
 }

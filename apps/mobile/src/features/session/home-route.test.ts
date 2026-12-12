@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react-native';
 
 import { useUiStore } from '@/stores/ui';
 
+import { captureEntryLink, dropEntryLink, resetEntryLinkForTests } from './entry-link';
 import { entryTarget, HOME_PATH, pathForTab, shouldRedirect, tabForPath } from './home-route';
 import { useTabMemory } from './use-tab-memory';
 
@@ -27,6 +28,8 @@ describe('home route helpers', () => {
   it('opens the last tab, or My Tasks the first time', () => {
     expect(entryTarget(null)).toBe(HOME_PATH);
     expect(entryTarget('projects')).toBe('/projects');
+    expect(entryTarget('projects', '/profile/appearance')).toBe('/profile/appearance');
+    expect(entryTarget('projects', null)).toBe('/projects');
     expect(shouldRedirect('/create-profile', HOME_PATH)).toBe(true);
     expect(shouldRedirect('/search', HOME_PATH)).toBe(true);
     expect(shouldRedirect(HOME_PATH, HOME_PATH)).toBe(false);
@@ -37,7 +40,39 @@ describe('home route helpers', () => {
 describe('useTabMemory', () => {
   beforeEach(() => {
     mockReplace.mockClear();
+    resetEntryLinkForTests();
     useUiStore.setState({ lastTab: null });
+  });
+
+  it('a cold-start deep link opens instead of the last tab, once', async () => {
+    useUiStore.setState({ lastTab: 'projects' });
+    captureEntryLink(async () => 'karyavali:///profile/appearance');
+    mockPathname = '/';
+    const { rerender } = await renderHook(() => useTabMemory());
+    await flush();
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith('/profile/appearance');
+    mockPathname = '/profile/appearance';
+    await rerender({});
+    await flush();
+    // Not a tab root: the last tab is kept.
+    expect(useUiStore.getState().lastTab).toBe('projects');
+
+    // The next shell entry (e.g. after sign-out and sign-in) does not reopen the link.
+    mockReplace.mockClear();
+    mockPathname = '/';
+    await renderHook(() => useTabMemory());
+    await flush();
+    expect(mockReplace).toHaveBeenCalledWith('/projects');
+  });
+
+  it('a link from a signed-out launch is dropped: the shell opens as usual after sign-in', async () => {
+    captureEntryLink(async () => 'karyavali:///profile/appearance');
+    dropEntryLink();
+    mockPathname = '/';
+    await renderHook(() => useTabMemory());
+    await flush();
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it('first launch after sign-up opens My Tasks, even if the redirect landed on Search', async () => {
