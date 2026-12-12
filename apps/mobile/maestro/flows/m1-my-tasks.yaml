@@ -147,15 +147,23 @@ tags:
     env:
       TITLE: 'From my tasks ${RUN}'
 - runFlow: ../subflows/m1/close-quick-add.yaml
-- scrollUntilVisible:
-    element: 'From my tasks ${RUN}.*'
-    direction: DOWN
-    timeout: 60000
-# Cleanup: delete that task (it lives in the default project), archive the Due project.
-- runFlow:
-    file: ../subflows/m1/open-task.yaml
-    env:
-      TITLE: 'From my tasks ${RUN}'
+# Found with the search box: on a long-lived test account "No due date" holds 100+ rows, more
+# than scrollUntilVisible reaches in time.
+- tapOn:
+    id: 'my-tasks.search-input'
+- inputText: 'From my tasks ${RUN}'
+- hideKeyboard
+- extendedWaitUntil:
+    visible: 'From my tasks ${RUN}.*'
+    timeout: 15000
+# Cleanup: delete that task (it lives in the default project), archive the Due project. The
+# search box shows the same text, so open the task by its row.
+- tapOn:
+    id: 'my-tasks.row-.*'
+- extendedWaitUntil:
+    visible:
+      id: 'task.screen'
+    timeout: 20000
 - tapOn:
     id: 'task.more'
 - tapOn:
