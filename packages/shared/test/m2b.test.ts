@@ -569,12 +569,36 @@ describe('saved filters', () => {
         name: 'Pinned',
         scope: 'projects',
         projectId: 'ignored',
-        query: { sort: 'name', tagIds: ['t'], projectIds: ['x'], showCompleted: true },
+        query: {
+          sort: 'name',
+          tagIds: ['t'],
+          projectIds: ['x'],
+          showCompleted: true,
+          projectKinds: ['shared', 'nope' as never, 'shared'],
+          due: ['overdue'],
+        },
         existing: [{ id: 'm', name: 'Pinned', scope: 'my_tasks', projectId: null }],
       },
       'NOW',
     );
-    expect(f).toMatchObject({ scope: 'projects', projectId: null, query: { sort: 'name' } });
+    expect(f).toMatchObject({
+      scope: 'projects',
+      projectId: null,
+      query: { sort: 'name', projectKinds: ['shared'], due: ['overdue'] },
+    });
+    expect(Object.keys(f.query).sort()).toEqual(['due', 'projectKinds', 'sort']);
+    // Other places drop the Projects list key.
+    const board = buildSavedFilter(
+      {
+        name: 'B',
+        scope: 'project',
+        projectId: 'P',
+        query: { projectKinds: ['solo'] },
+        existing: [],
+      },
+      'NOW',
+    );
+    expect(board.query).toEqual({});
     expect(SAVED_FILTER_SCOPES).toContain('projects');
     expect(
       savedFilterNameTaken(

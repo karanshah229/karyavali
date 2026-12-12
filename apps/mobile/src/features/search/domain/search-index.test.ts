@@ -1,6 +1,12 @@
 import { makeProject, makeTask, ts } from '@/features/tasks/__fixtures__/tasks';
 
-import { buildSearchIndex, highlightParts, searchIndex, words } from './search-index';
+import {
+  buildSearchIndex,
+  highlightParts,
+  searchIndex,
+  sortSearchTasks,
+  words,
+} from './search-index';
 import { pushRecent, MAX_RECENT, type RecentEntry } from '../stores/recent-searches';
 
 const home = makeProject();
@@ -141,5 +147,23 @@ describe('pushRecent', () => {
     const task = { kind: 'task', projectId: 'p', taskId: 't', title: 'T' } as const;
     list = pushRecent(pushRecent(list, task), { ...task, title: 'Renamed' });
     expect(list.filter((e) => e.kind === 'task')).toHaveLength(1);
+  });
+});
+
+describe('sortSearchTasks (F-6)', () => {
+  const r = (id: string, updated: number, due: number | null) => ({
+    task: makeTask({
+      id,
+      updatedAt: ts(updated),
+      dueAt: due == null ? null : ts(due * 86_400_000),
+    }),
+  });
+  const list = [r('a', 1, null), r('b', 3, 20), r('c', 2, 10)];
+  const ids = (xs: { task: { id: string } }[]) => xs.map((x) => x.task.id);
+
+  it('keeps relevance order, or sorts by recently updated or due date (no date last)', () => {
+    expect(ids(sortSearchTasks(list, 'relevance'))).toEqual(['a', 'b', 'c']);
+    expect(ids(sortSearchTasks(list, 'updated'))).toEqual(['b', 'c', 'a']);
+    expect(ids(sortSearchTasks(list, 'due'))).toEqual(['c', 'b', 'a']);
   });
 });

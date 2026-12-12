@@ -28,6 +28,9 @@ export type DueFilter = (typeof SAVED_DUE_FILTERS)[number];
 /** J3 quick chips ("Due soon", "Overdue", "High"). */
 export const SAVED_QUICK_FILTERS = ['dueSoon', 'overdue', 'high'] as const;
 export type QuickFilter = (typeof SAVED_QUICK_FILTERS)[number];
+/** Projects list (F-5k): projects with 2+ members (`shared`) or only me (`solo`, incl. Personal). */
+export const SAVED_PROJECT_KINDS = ['shared', 'solo'] as const;
+export type ProjectKindFilter = (typeof SAVED_PROJECT_KINDS)[number];
 
 /**
  * Everything J4 (and its My Tasks variant) can set. Absent = the default.
@@ -62,6 +65,8 @@ export interface SavedFilterQuery {
    * fields or options are ignored on apply.
    */
   fields?: Record<string, FieldFilterCriterion>;
+  /** Projects list only (F-5k): Shared / Only me. */
+  projectKinds?: ProjectKindFilter[];
 }
 
 /** Keys a stored query may have (the rules allow no others). */
@@ -81,6 +86,7 @@ export const SAVED_FILTER_QUERY_KEYS = [
   'groupBy',
   'showCompleted',
   'fields',
+  'projectKinds',
 ] as const satisfies readonly (keyof SavedFilterQuery)[];
 
 /** Max items in the id lists of a query (tagIds, assigneeIds, creatorIds, projectIds). */
@@ -94,10 +100,11 @@ const MY_TASKS_ONLY: readonly (keyof SavedFilterQuery)[] = [
   'groupBy',
   'showCompleted',
 ];
-/** Keys each place leaves out. The Projects list (F-5k) keeps the shared ones until its UI adds its own. */
+const PROJECTS_LIST_ONLY: readonly (keyof SavedFilterQuery)[] = ['projectKinds'];
+/** Keys each place leaves out. The Projects list (F-5k) keeps the shared ones plus its own. */
 const DROPPED: Record<SavedFilterScope, readonly (keyof SavedFilterQuery)[]> = {
-  project: MY_TASKS_ONLY,
-  my_tasks: PROJECT_ONLY,
+  project: [...MY_TASKS_ONLY, ...PROJECTS_LIST_ONLY],
+  my_tasks: [...PROJECT_ONLY, ...PROJECTS_LIST_ONLY],
   projects: [...PROJECT_ONLY, ...MY_TASKS_ONLY],
 };
 
@@ -159,6 +166,7 @@ const ENUMS: Partial<Record<keyof SavedFilterQuery, readonly string[]>> = {
   priorities: [...PRIORITIES, 'none'],
   due: SAVED_DUE_FILTERS,
   quick: SAVED_QUICK_FILTERS,
+  projectKinds: SAVED_PROJECT_KINDS,
 };
 const ID_LISTS: readonly (keyof SavedFilterQuery)[] = [
   'tagIds',

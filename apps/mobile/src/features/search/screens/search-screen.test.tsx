@@ -1,12 +1,14 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must use require. */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as React from 'react';
+import { TextInput } from 'react-native';
 
 import { TestIds } from '@/constants/test-ids';
 import * as data from '@/data';
-import { makeProject, makeTask } from '@/features/tasks/__fixtures__/tasks';
+import { makeProject, makeTask, ts } from '@/features/tasks/__fixtures__/tasks';
 
 import { SearchScreen } from './search-screen';
+import { requestSearchFocus } from '../focus-request';
 import { useRecentSearches } from '../stores/recent-searches';
 
 const mockPush = jest.fn();
@@ -18,6 +20,13 @@ jest.mock(
   '@/components/ui/alert-dialog',
   () => require('@/features/tasks/__fixtures__/stubs').alertDialogStub,
 );
+// The sheets render their content inline (the real one needs a presented portal).
+jest.mock('@/components/ui/sheet', () => {
+  const R = require('react');
+  return {
+    Sheet: R.forwardRef(({ children }: { children: React.ReactNode }, _ref: unknown) => children),
+  };
+});
 jest.mock('@/features/members/hooks/use-person-directory', () => ({
   usePersonDirectory: () => {
     const names: Record<string, string> = { amit: 'Amit Shah' };
@@ -90,8 +99,43 @@ describe('SearchScreen (X1)', () => {
     expect(screen.queryByTestId(TestIds.searchTab.taskRow('b'))).toBeNull();
     // The matched prefix is its own (bold) text run.
     expect(screen.getByText('rout')).toBeOnTheScreen();
+    // F-6: the Show choice moved from chips into the Filter sheet.
+    const filter = screen.getByTestId(TestIds.searchFilterBar.filter('search'));
+    expect(filter).toHaveProp('accessibilityLabel', 'Filter');
+    await fireEvent.press(filter);
     await fireEvent.press(screen.getByTestId(TestIds.searchTab.scope('all')));
     expect(screen.getByTestId(TestIds.searchTab.taskRow('b'))).toBeOnTheScreen();
+    expect(filter).toHaveProp('accessibilityLabel', 'Filter, 1 on');
+    await fireEvent.press(screen.getByTestId(TestIds.filters.reset));
+    expect(screen.queryByTestId(TestIds.searchTab.taskRow('b'))).toBeNull();
+  });
+
+  it('sorts task results from the Sort sheet (F-6)', async () => {
+    const corpus = m.useVisibleCorpus();
+    m.useVisibleCorpus.mockReturnValue({
+      ...corpus,
+      tasks: [
+        makeTask({ id: 'x', number: 1, title: 'Plan trip', dueAt: null }),
+        makeTask({ id: 'y', number: 2, title: 'Plan party', dueAt: ts(Date.now() + 86_400_000) }),
+      ],
+    } as never);
+    await render(<SearchScreen />);
+    await type('plan');
+    const order = () =>
+      screen.getAllByTestId(/^search\.task-/).map((el) => el.props.testID as string);
+    const sort = screen.getByTestId(TestIds.searchFilterBar.sort('search'));
+    await fireEvent.press(sort);
+    await fireEvent.press(screen.getByTestId(TestIds.searchTabBar.sort('due')));
+    expect(order()).toEqual([TestIds.searchTab.taskRow('y'), TestIds.searchTab.taskRow('x')]);
+    expect(sort).toHaveProp('accessibilityLabel', 'Sort, Due date');
+  });
+
+  it('focuses the search box on request (re-tapping the Search tab, F-6)', async () => {
+    const focus = jest.spyOn(TextInput.prototype, 'focus').mockImplementation(() => {});
+    await render(<SearchScreen />);
+    await act(async () => requestSearchFocus());
+    expect(focus).toHaveBeenCalled();
+    focus.mockRestore();
   });
 
   it('matches projects and jumps to an exact ID', async () => {

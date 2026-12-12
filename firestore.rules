@@ -231,7 +231,7 @@ service cloud.firestore {
           return q is map
             && q.keys().hasOnly(['sort', 'group', 'statusTypes', 'priorities', 'due', 'tagIds',
                 'assigneeIds', 'creatorIds', 'mine', 'blockedOnly', 'quick', 'projectIds',
-                'groupBy', 'showCompleted', 'fields'])
+                'groupBy', 'showCompleted', 'fields', 'projectKinds'])
             && (q.get('fields', null) == null || (q.fields is map && q.fields.size() <= 10))
             && optionalStringOfSize(q, 'sort', 40)
             && optionalStringOfSize(q, 'group', 40)
@@ -239,6 +239,8 @@ service cloud.firestore {
             && optionalEnumList(q, 'priorities', ['low', 'medium', 'high', 'urgent', 'none'])
             && optionalEnumList(q, 'due', ['overdue', 'today', 'this_week', 'no_date'])
             && optionalEnumList(q, 'quick', ['dueSoon', 'overdue', 'high'])
+            // F-5k: Projects list "Shared" / "Only me".
+            && optionalEnumList(q, 'projectKinds', ['shared', 'solo'])
             && optionalList(q, 'tagIds', 50)
             && optionalList(q, 'assigneeIds', 50)
             && optionalList(q, 'creatorIds', 50)

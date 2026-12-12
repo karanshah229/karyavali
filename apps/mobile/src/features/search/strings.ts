@@ -22,4 +22,11 @@ export const searchStrings = {
   recentQueryLabel: 'Search again for {q}',
   recentTaskLabel: 'Open {title}',
   projectRowLabel: 'Project {name}',
+  /** F-6 bar: filter and sort sheets. */
+  filterTitle: 'Filter',
+  sortTitle: 'Sort',
+  sortBy: 'Sort by',
+  sorts: { relevance: 'Best match', updated: 'Recently updated', due: 'Due date' },
+  reset: 'Reset',
+  done: 'Done',
 } as const;

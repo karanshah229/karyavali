@@ -1,19 +1,12 @@
 import { FlashList } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
-import {
-  ArrowRight,
-  Clock,
-  FileText,
-  Folder,
-  Search,
-  SearchX,
-  X as XIcon,
-} from 'lucide-react-native';
+import { ArrowRight, Clock, FileText, Folder, Search, SearchX } from 'lucide-react-native';
 import * as React from 'react';
 import { AccessibilityInfo, Pressable, TextInput, View } from 'react-native';
 
 import { EmptyState } from '@/components/empty-state';
 import { TabSubtitle } from '@/components/navigation/tab-subtitle';
+import { SearchFilterBar, type SearchFilterBarTestIDs } from '@/components/search-filter-bar';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -26,15 +19,20 @@ import { columnOf } from '@/features/tasks/domain/task-view';
 import { useNow } from '@/features/tasks/hooks/use-now';
 import { usePeopleDirectory } from '@/features/tasks/hooks/use-people-directory';
 import { taskHref } from '@/features/tasks/navigation';
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
-import { cn } from '@/lib/utils';
 
+import {
+  DEFAULT_SEARCH_SCOPE,
+  SearchFilterSheet,
+  SearchSortSheet,
+} from '../components/search-sheets';
 import {
   buildSearchIndex,
   highlightParts,
   searchIndex,
+  sortSearchTasks,
   type SearchScope,
+  type SearchSort,
 } from '../domain/search-index';
 import { useSearchFocusRequest } from '../focus-request';
 import { useRecentSearches, type RecentEntry } from '../stores/recent-searches';
@@ -42,7 +40,13 @@ import { searchStrings as X } from '../strings';
 
 const DEBOUNCE_MS = 150;
 const PROJECTS_PREVIEW = 3;
-const SCOPES: SearchScope[] = ['all', 'notDone', 'done', 'archived'];
+/** F-6: the shared bar; box and × keep their M1 ids (`search.input`, `search.clear`). */
+const BAR_IDS: SearchFilterBarTestIDs = {
+  input: TestIds.searchTab.input,
+  clear: TestIds.searchTab.clear,
+  filter: TestIds.searchFilterBar.filter('search'),
+  sort: TestIds.searchFilterBar.sort('search'),
+};
 
 type Row =
   | { type: 'header'; key: string; title: string; testID: string }
@@ -74,7 +78,6 @@ function useDebounced<T>(value: T, ms: number): T {
  */
 export function SearchScreen() {
   const router = useRouter();
-  const { colors } = useColorScheme();
   // F-6: tapping the Search tab again focuses the box.
   const inputRef = React.useRef<React.ComponentRef<typeof TextInput>>(null);
   useSearchFocusRequest(inputRef);
@@ -88,7 +91,10 @@ export function SearchScreen() {
   const { tasks: pinned } = usePinLookup();
   const recent = useRecentSearches((s) => s.recent);
   const [query, setQuery] = React.useState('');
-  const [scope, setScope] = React.useState<SearchScope>('notDone');
+  const [scope, setScope] = React.useState<SearchScope>(DEFAULT_SEARCH_SCOPE);
+  const [sort, setSort] = React.useState<SearchSort>('relevance');
+  const [filterOpen, setFilterOpen] = React.useState(false);
+  const [sortOpen, setSortOpen] = React.useState(false);
   const [allProjects, setAllProjects] = React.useState(false);
   const debounced = useDebounced(query, DEBOUNCE_MS);
 
@@ -102,10 +108,10 @@ export function SearchScreen() {
       ),
     [corpus.projects, corpus.tasks, directory, corpus.taskOnlyProjectIds],
   );
-  const results = React.useMemo(
-    () => searchIndex(index, debounced, scope),
-    [index, debounced, scope],
-  );
+  const results = React.useMemo(() => {
+    const r = searchIndex(index, debounced, scope);
+    return sort === 'relevance' ? r : { ...r, tasks: sortSearchTasks(r.tasks, sort) };
+  }, [index, debounced, scope, sort]);
   const projectsById = React.useMemo(
     () => new Map(corpus.projects.map((p) => [p.id, p])),
     [corpus.projects],
@@ -315,67 +321,24 @@ export function SearchScreen() {
   return (
     <View testID={TestIds.search.screen} className="flex-1 bg-background">
       <TabSubtitle />
-      <View className="px-4 pb-2 pt-1">
-        <View className="min-h-12 flex-row items-center gap-2 rounded-md border border-input bg-card px-3">
-          <Icon as={Search} size={18} className="text-muted-foreground" />
-          <TextInput
-            ref={inputRef}
-            testID={TestIds.searchTab.input}
-            value={query}
-            onChangeText={(text) => {
-              setQuery(text);
-              setAllProjects(false);
-            }}
-            onSubmitEditing={remember}
-            placeholder={X.placeholder}
-            placeholderTextColor={colors.mutedForeground}
-            accessibilityLabel={X.placeholder}
-            accessibilityRole="search"
-            returnKeyType="search"
-            autoCorrect={false}
-            autoCapitalize="none"
-            clearButtonMode="never"
-            className="min-h-12 flex-1 py-2 text-foreground ios:text-body-ios android:text-body-android"
-          />
-          {query ? (
-            <Pressable
-              testID={TestIds.searchTab.clear}
-              onPress={() => setQuery('')}
-              className="h-12 w-12 items-center justify-center"
-              accessibilityRole="button"
-              accessibilityLabel={X.clear}
-            >
-              <Icon as={XIcon} size={18} className="text-muted-foreground" />
-            </Pressable>
-          ) : null}
-        </View>
-        {query.trim() ? (
-          <View
-            className="mt-2 flex-row flex-wrap gap-2"
-            accessibilityRole="radiogroup"
-            accessibilityLabel={X.scopeLabel}
-          >
-            {SCOPES.map((s) => (
-              <Pressable
-                key={s}
-                testID={TestIds.searchTab.scope(s)}
-                onPress={() => setScope(s)}
-                hitSlop={4}
-                className={cn(
-                  'min-h-10 justify-center rounded-full border px-3',
-                  s === scope ? 'border-primary bg-primary-tint' : 'border-input bg-card',
-                )}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: s === scope, checked: s === scope }}
-              >
-                <Text variant="subhead" className={cn(s === scope && 'font-semibold text-primary')}>
-                  {X.scopes[s]}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        ) : null}
-      </View>
+      <SearchFilterBar
+        className="px-4 pb-2 pt-1"
+        inputRef={inputRef}
+        search={query}
+        onSearchChange={(text) => {
+          setQuery(text);
+          setAllProjects(false);
+        }}
+        onSubmitEditing={remember}
+        placeholder={X.placeholder}
+        searchLabel={X.placeholder}
+        plainText
+        testIDs={BAR_IDS}
+        onFilterPress={() => setFilterOpen(true)}
+        filterCount={scope === DEFAULT_SEARCH_SCOPE ? 0 : 1}
+        onSortPress={() => setSortOpen(true)}
+        activeSort={sort === 'relevance' ? null : X.sorts[sort]}
+      />
 
       {!hasQuery ? (
         recent.length > 0 ? (
@@ -410,6 +373,18 @@ export function SearchScreen() {
           contentContainerStyle={{ paddingBottom: 32 }}
         />
       )}
+      <SearchFilterSheet
+        open={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        scope={scope}
+        onScopeChange={setScope}
+      />
+      <SearchSortSheet
+        open={sortOpen}
+        onClose={() => setSortOpen(false)}
+        sort={sort}
+        onSortChange={setSort}
+      />
       {completion.element}
     </View>
   );

@@ -1,5 +1,6 @@
 import { searchableFieldText } from '@karyavali/shared';
 
+import { taskDueMs } from '@/data/dates';
 import { millis } from '@/data/mappers';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
 import { markdownToPlain } from '@/features/tasks/domain/markdown';
@@ -214,4 +215,27 @@ export function highlightParts(title: string, terms: readonly string[]): TitlePa
     else acc.push({ ...p });
     return acc;
   }, []);
+}
+
+/** F-6 Sort: "Best match" (title matches first, then recent), "Recently updated", "Due date". */
+export const SEARCH_SORTS = ['relevance', 'updated', 'due'] as const;
+export type SearchSort = (typeof SEARCH_SORTS)[number];
+
+/**
+ * Re-sorts task results. `relevance` keeps `searchIndex` order; `updated` is newest first; `due`
+ * is soonest first with no date last. Ties keep the relevance order.
+ */
+export function sortSearchTasks<T extends { task: TaskDoc }>(
+  tasks: readonly T[],
+  sort: SearchSort,
+): T[] {
+  if (sort === 'relevance') return [...tasks];
+  const key = (t: TaskDoc): number =>
+    sort === 'updated'
+      ? -(millis(t.updatedAt ?? null) ?? -Infinity)
+      : (taskDueMs(t) ?? Number.POSITIVE_INFINITY);
+  return tasks
+    .map((r, i) => ({ r, i, k: key(r.task) }))
+    .sort((a, b) => (a.k === b.k ? a.i - b.i : a.k < b.k ? -1 : 1))
+    .map((x) => x.r);
 }

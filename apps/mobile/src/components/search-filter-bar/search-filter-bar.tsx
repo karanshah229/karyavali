@@ -55,6 +55,12 @@ export type SearchFilterBarProps = {
   /** Extra content at the end of the row (e.g. a facepile). Moves with the icons at large text. */
   trailing?: React.ReactNode;
   className?: string;
+  /** Ref to the search box, e.g. to focus it on request (Search tab, F-6). */
+  inputRef?: React.Ref<React.ComponentRef<typeof TextInput>>;
+  /** Return key on the search box (e.g. remember the search). */
+  onSubmitEditing?: () => void;
+  /** Free-text boxes keep autocorrect; ID search turns it off (Search tab). */
+  plainText?: boolean;
 };
 
 /**
@@ -75,6 +81,9 @@ export function SearchFilterBar({
   testIDs,
   trailing,
   className,
+  inputRef,
+  onSubmitEditing,
+  plainText = false,
 }: SearchFilterBarProps) {
   const { colors } = useColorScheme();
   const stacked = useWindowDimensions().fontScale >= BAR_STACK_AT;
@@ -94,13 +103,16 @@ export function SearchFilterBar({
     >
       <Icon as={Search} size={18} className="text-muted-foreground" />
       <TextInput
+        ref={inputRef}
         testID={testIDs.input}
         value={search}
         onChangeText={onSearchChange}
+        onSubmitEditing={onSubmitEditing}
         placeholder={placeholder}
         placeholderTextColor={colors.mutedForeground}
         accessibilityLabel={searchLabel}
         returnKeyType="search"
+        {...(plainText ? { autoCorrect: false, autoCapitalize: 'none' as const } : {})}
         className="min-h-12 min-w-0 flex-1 text-foreground ios:text-body-ios android:text-body-android"
       />
       {search ? (

@@ -346,6 +346,15 @@ describe('devices, prefs, saved filters', () => {
       ts,
     );
     await assertSucceeds(setDoc(ref('p1'), views));
+    // F-5k: the Projects list's own filters.
+    await assertSucceeds(
+      setDoc(ref('p4'), {
+        ...views,
+        query: { projectKinds: ['shared', 'solo'], due: ['overdue'], mine: true, sort: 'name' },
+      }),
+    );
+    await assertFails(setDoc(ref('p5'), { ...views, query: { projectKinds: ['team'] } }));
+    await assertFails(setDoc(ref('p6'), { ...views, query: { projectKinds: 'shared' } }));
     await assertFails(setDoc(ref('p2'), { ...views, projectId: 'P' }));
     await assertFails(setDoc(ref('p3'), { ...views, scope: 'everything' }));
   });

@@ -3,6 +3,7 @@ import {
   Archive,
   ChevronRight,
   Folder,
+  FolderSearch,
   LogOut,
   Pin,
   PinOff,
@@ -12,12 +13,16 @@ import {
 import * as React from 'react';
 import { Platform, Pressable, SectionList, View } from 'react-native';
 
+import { SAVED_FILTER_LIMIT } from '@karyavali/shared';
+
 import { EmptyState } from '@/components/empty-state';
 import { TabSubtitle } from '@/components/navigation/tab-subtitle';
+import { SearchFilterBar, searchFilterBarTestIDs } from '@/components/search-filter-bar';
 import { ActionSheet, type SheetAction } from '@/components/ui/action-sheet';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Fab } from '@/components/ui/fab';
 import { Icon } from '@/components/ui/icon';
+import { runAfterSheetsClose } from '@/components/ui/sheet-queue';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -33,6 +38,8 @@ import {
   useSearchCorpus,
   type ProjectDoc,
 } from '@/data';
+import { moveSavedFilterDoc, useSavedFilters } from '@/data/saved-filters';
+import { useSavedFilterManager } from '@/features/board/components/saved-filter-dialogs';
 import {
   ARCHIVED_PROJECTS_HREF,
   NEW_PROJECT_HREF,
@@ -47,6 +54,21 @@ import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
 import { ProjectIcon } from '../components/project-icon';
+import { ProjectListFilterSheet, ProjectListSortSheet } from '../components/project-list-sheets';
+import {
+  countProjectListFilters,
+  DEFAULT_PROJECT_LIST,
+  matchesProjectList,
+  projectListActive,
+  projectListDiffersFromDefault,
+  projectListSummary,
+  projectListToQuery,
+  projectTaskFacts,
+  queryToProjectList,
+  sortProjectList,
+  type ProjectListOptions,
+} from '../domain/project-list-filter';
+import { PLS } from '../list-strings';
 import { PS } from '../strings';
 
 /** Right after sign-up the Personal project is being created by a Function: wait this long. */
@@ -67,9 +89,10 @@ function useElapsed(limits: number[]): number {
 type Section = { key: 'pinned' | 'projects'; title: string; data: ProjectDoc[] };
 
 /**
- * J1 Projects: Pinned (your pin order), then Projects (Personal first, then most recent activity),
- * then "Archived projects" with a count. Rows open the project; long-press opens Pin / Project
- * settings / Archive. The floating "+" opens New project.
+ * J1 Projects: the search / filter / sort bar (F-5k), then Pinned (your pin order), then Projects
+ * (Personal first, then most recent activity, or the chosen sort), then "Archived projects" with
+ * a count. Rows open the project; long-press opens Pin / Project settings / Archive. The floating
+ * "+" opens New project.
  */
 export function ProjectsScreen() {
   const router = useRouter();
@@ -82,8 +105,32 @@ export function ProjectsScreen() {
   const [menuFor, setMenuFor] = React.useState<ProjectDoc | null>(null);
   const [archiveFor, setArchiveFor] = React.useState<ProjectDoc | null>(null);
   const [leaveFor, setLeaveFor] = React.useState<ProjectDoc | null>(null);
+  // F-5k: search, filters and sort; saved views of the Projects list (scope `projects`).
+  const [search, setSearch] = React.useState('');
+  const [options, setOptions] = React.useState<ProjectListOptions>(DEFAULT_PROJECT_LIST);
+  const [filterOpen, setFilterOpen] = React.useState(false);
+  const [sortOpen, setSortOpen] = React.useState(false);
+  const saved = useSavedFilters('projects');
+  const currentQuery = React.useMemo(() => projectListToQuery(options), [options]);
+  const activeSaved = saved.place.find((f) => projectListActive(f.query, options)) ?? null;
+  const savedManager = useSavedFilterManager({
+    scope: 'projects',
+    projectId: null,
+    all: saved.all,
+    currentQuery,
+  });
 
-  const open = React.useMemo(() => sortProjectsForList(all.data), [all.data]);
+  const allOpen = React.useMemo(() => sortProjectsForList(all.data), [all.data]);
+  const facts = React.useMemo(() => projectTaskFacts(tasks, pid, now), [tasks, pid, now]);
+  const narrowed = search.trim().length > 0 || countProjectListFilters(options) > 0;
+  const open = React.useMemo(
+    () =>
+      sortProjectList(
+        allOpen.filter((p) => matchesProjectList(p, options, search, facts)),
+        options.sort,
+      ),
+    [allOpen, options, search, facts],
+  );
   const archivedCount = all.data.filter((p) => p.archived).length;
   const openCounts = React.useMemo(() => {
     const counts = new Map<string, number>();
@@ -172,7 +219,7 @@ export function ProjectsScreen() {
 
   const footer = (
     <View className="gap-3 pb-28 pt-2">
-      {open.length === 1 && open[0]?.personal ? (
+      {!narrowed && open.length === 1 && open[0]?.personal ? (
         <Text testID={TestIds.projectsList.hint} variant="muted" className="mx-6">
           {PS.list.hint}
         </Text>
@@ -194,6 +241,28 @@ export function ProjectsScreen() {
         </Pressable>
       ) : null}
     </View>
+  );
+
+  const bar = (
+    <SearchFilterBar
+      className="mx-4 mb-1"
+      search={search}
+      onSearchChange={setSearch}
+      placeholder={PLS.searchPlaceholder}
+      searchLabel={PLS.searchLabel}
+      testIDs={searchFilterBarTestIDs('projects')}
+      onFilterPress={() => setFilterOpen(true)}
+      filterCount={countProjectListFilters(options)}
+      activeSavedFilter={activeSaved?.name ?? null}
+      onSortPress={() => setSortOpen(true)}
+      activeSort={options.sort === 'default' ? null : PLS.sorts[options.sort]}
+    />
+  );
+  const header = (
+    <>
+      <TabSubtitle />
+      {bar}
+    </>
   );
 
   return (
@@ -228,6 +297,25 @@ export function ProjectsScreen() {
             </Text>
           ) : null}
         </View>
+      ) : open.length === 0 && narrowed && allOpen.length > 0 ? (
+        <>
+          {header}
+          <EmptyState
+            icon={FolderSearch}
+            title={PLS.noMatchTitle}
+            body={PLS.noMatchBody}
+            titleTestID={TestIds.projectsListBar.noMatch}
+            action={{
+              label: PLS.clearFilters,
+              testID: TestIds.projectsListBar.clearFilters,
+              onPress: () => {
+                setSearch('');
+                setOptions((o) => ({ ...DEFAULT_PROJECT_LIST, sort: o.sort }));
+              },
+            }}
+          />
+          {footer}
+        </>
       ) : open.length === 0 ? (
         <>
           <TabSubtitle />
@@ -249,7 +337,8 @@ export function ProjectsScreen() {
           testID={TestIds.projects.list}
           sections={sections}
           keyExtractor={(p) => p.id}
-          ListHeaderComponent={<TabSubtitle />}
+          ListHeaderComponent={header}
+          keyboardShouldPersistTaps="handled"
           ListFooterComponent={footer}
           contentInsetAdjustmentBehavior="automatic"
           stickySectionHeadersEnabled={false}
@@ -290,6 +379,46 @@ export function ProjectsScreen() {
         testID={TestIds.projectsList.newProject}
         onPress={() => router.push(NEW_PROJECT_HREF)}
       />
+      <ProjectListFilterSheet
+        open={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        options={options}
+        onChange={setOptions}
+        count={open.length}
+        saved={{
+          items: saved.place,
+          activeId: activeSaved?.id ?? null,
+          onApply: (id) => {
+            const f = saved.place.find((x) => x.id === id);
+            if (f) setOptions(queryToProjectList(f.query));
+          },
+          // D12/D13: tapping the selected one clears it (filters and sort back to default).
+          onClear: () => setOptions(DEFAULT_PROJECT_LIST),
+          onMove: (id, direction) => moveSavedFilterDoc(saved.place, { id }, direction),
+          onOptions: (id) => {
+            const f = saved.place.find((x) => x.id === id);
+            if (!f) return;
+            setFilterOpen(false);
+            runAfterSheetsClose(() => savedManager.openManage(f));
+          },
+        }}
+        canSaveFilter={
+          projectListDiffersFromDefault(options) &&
+          !activeSaved &&
+          saved.place.length < SAVED_FILTER_LIMIT
+        }
+        onSaveFilter={() => {
+          setFilterOpen(false);
+          runAfterSheetsClose(() => savedManager.openSave(projectListSummary(options)));
+        }}
+      />
+      <ProjectListSortSheet
+        open={sortOpen}
+        onClose={() => setSortOpen(false)}
+        options={options}
+        onChange={setOptions}
+      />
+      {savedManager.element}
       <ActionSheet
         open={menuFor !== null}
         onClose={() => setMenuFor(null)}
