@@ -38,6 +38,19 @@ export function countryFor(region: string | null | undefined): Country {
   return (region && BY_REGION.get(region.toUpperCase())) || INDIA;
 }
 
+/**
+ * O3 "Suggested" countries (owner decision D1): the SIM / network country first when it is known
+ * and not India, then the device's country. Never changes the default country (+91 or the
+ * last-used number's country).
+ */
+export function suggestedCountries(simRegion: string | null | undefined): Country[] {
+  const sim = simRegion ? BY_REGION.get(simRegion.toUpperCase()) : undefined;
+  const device = deviceCountry();
+  const list = sim && sim.region !== INDIA.region ? [sim] : [];
+  if (!list.some((c) => c.region === device.region)) list.push(device);
+  return list;
+}
+
 /** The device's country (India fallback). */
 export function deviceCountry(): Country {
   return countryFor(deviceRegion());

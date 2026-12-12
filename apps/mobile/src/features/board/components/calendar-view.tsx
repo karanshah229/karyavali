@@ -46,6 +46,7 @@ import {
   ymOf,
   type GridDay,
 } from '../domain/calendar';
+import { nextCalendarShrunk } from '../domain/calendar-collapse';
 import { LS } from '../m3-strings';
 import { BS } from '../strings';
 import { STATUS_CLASS, STATUS_ICON } from './meta-icons';
@@ -112,6 +113,20 @@ export function CalendarView({
   const shownWeeks =
     shrunk && !drag && !largeText ? weeks.filter((w) => w.some((d) => d.key === selected)) : weeks;
   const agenda = agendaOrder(byDay.get(selected) ?? []);
+
+  // Collapse to the selected week on scroll down; full month again at the top (F-5g / D6).
+  const agendaRef = React.useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scrollM = React.useRef({ offsetY: 0, contentH: 0, viewportH: 0, rowH: 0 });
+  const hiddenRows = largeText ? 0 : weeks.length - 1;
+  const updateShrunk = (patch: Partial<typeof scrollM.current>) => {
+    const m = Object.assign(scrollM.current, patch);
+    setShrunk((prev) => nextCalendarShrunk(prev, { ...m, hiddenH: m.rowH * hiddenRows }));
+  };
+  const expand = () => {
+    agendaRef.current?.scrollTo({ y: 0, animated: true });
+    scrollM.current.offsetY = 0;
+    setShrunk(false);
+  };
   const anyDue = byDay.size > 0;
 
   const select = (key: string) => {
@@ -345,6 +360,7 @@ export function CalendarView({
           role="heading"
           className="flex-1 text-center"
           accessibilityLiveRegion="polite"
+          onPress={shrunk ? expand : undefined}
         >
           {monthText}
         </Text>
@@ -385,6 +401,10 @@ export function CalendarView({
           ref={gridRef}
           collapsable={false}
           className="px-2"
+          onLayout={(e) => {
+            const rows = shownWeeks.length;
+            if (rows > 0) scrollM.current.rowH = e.nativeEvent.layout.height / rows;
+          }}
           accessibilityActions={[
             { name: 'next', label: LS.calendar.nextMonth },
             { name: 'prev', label: LS.calendar.prevMonth },
@@ -402,11 +422,14 @@ export function CalendarView({
       </GestureDetector>
 
       <ScrollView
+        ref={agendaRef}
         testID={TestIds.calendar.agenda}
         className="mt-2 flex-1 border-t border-border"
         contentContainerStyle={{ paddingBottom: 112 }}
         scrollEventThrottle={32}
-        onScroll={(e) => setShrunk(e.nativeEvent.contentOffset.y > 24)}
+        onScroll={(e) => updateShrunk({ offsetY: e.nativeEvent.contentOffset.y })}
+        onContentSizeChange={(_, h) => updateShrunk({ contentH: h })}
+        onLayout={(e) => updateShrunk({ viewportH: e.nativeEvent.layout.height })}
         scrollEnabled={!drag}
       >
         {noResults ?? (

@@ -98,6 +98,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     blockedPermissions: [
       'android.permission.WRITE_CONTACTS',
       'android.permission.SYSTEM_ALERT_WINDOW',
+      // The O3 SIM country (TelephonyManager.getSimCountryIso) needs no permission (D1).
+      'android.permission.READ_PHONE_STATE',
     ],
     // Android 13+ push permission, asked only after the priming card (ux-spec F6).
     permissions: ['android.permission.POST_NOTIFICATIONS'],

@@ -14,5 +14,10 @@ public class KaryavaliNotifyModule: Module {
     Function("setBadgeCount") { (count: Int) in
       UNUserNotificationCenter.current().setBadgeCount(max(0, count)) { _ in }
     }
+
+    // Android only (O3 suggested country, D1); iOS has no permission-free SIM country.
+    Function("simCountryIso") { () -> String? in
+      return nil
+    }
   }
 }

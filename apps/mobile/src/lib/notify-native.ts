@@ -13,6 +13,8 @@ type NativeNotify = {
   createChannels(channels: ChannelSpec[]): void;
   openNotificationSettings(): void;
   setBadgeCount(count: number): void;
+  /** Android: SIM country, else network country, ISO 3166-1 alpha-2; null when unknown. */
+  simCountryIso?(): string | null;
 };
 
 let cached: NativeNotify | null | undefined;
@@ -48,6 +50,21 @@ export function openNotificationSettings(): void {
     }
   }
   void Linking.openSettings();
+}
+
+/**
+ * Coarse country of the phone from the SIM (or the mobile network), read without any runtime
+ * permission (TelephonyManager, no READ_PHONE_STATE). Android only; null on iOS, without a SIM,
+ * or on a build without the function. Used as a "Suggested" country in O3 (owner decision D1).
+ */
+export function simCountryIso(): string | null {
+  if (Platform.OS !== 'android') return null;
+  try {
+    const iso = native()?.simCountryIso?.() ?? null;
+    return typeof iso === 'string' && /^[A-Za-z]{2}$/.test(iso) ? iso.toUpperCase() : null;
+  } catch {
+    return null;
+  }
 }
 
 /** iOS app icon badge = unread Inbox rows (12.2). Android: the launcher shows a dot by itself. */

@@ -58,6 +58,10 @@ export function TagsScreen() {
   const tagRuleCount = deleting
     ? tagRules.filter((r) => ruleReferences(r).tagIds.includes(deleting)).length
     : 0;
+  // F-5s: same add controls as J18 Fields — primary button in the empty state, "+" row after the list.
+  const newTagLabel = PS.tags.newTag.replace('+ ', '');
+  const openNew = () =>
+    setEditing({ id: null, tag: { name: '', color: nextTagColor(project.tags) } });
 
   return (
     <View testID={TestIds.tags.screen} className="flex-1 bg-background">
@@ -69,6 +73,11 @@ export function TagsScreen() {
             title={PS.tags.empty}
             body={PS.tags.emptyBody}
             titleTestID={TestIds.tags.emptyTitle}
+            action={
+              editable
+                ? { label: newTagLabel, onPress: openNew, testID: TestIds.tags.newTag }
+                : undefined
+            }
           />
         ) : (
           <View className="overflow-hidden rounded-xl">
@@ -96,18 +105,16 @@ export function TagsScreen() {
             })}
           </View>
         )}
-        {editable ? (
+        {editable && entries.length > 0 ? (
           <Pressable
             testID={TestIds.tags.newTag}
-            onPress={() =>
-              setEditing({ id: null, tag: { name: '', color: nextTagColor(project.tags) } })
-            }
+            onPress={openNew}
             role="button"
-            accessibilityLabel={PS.tags.newTag.replace('+ ', '')}
+            accessibilityLabel={newTagLabel}
             className="min-h-12 flex-row items-center gap-2 rounded-xl bg-card px-4 active:bg-accent"
           >
-            <Icon as={Plus} size={20} scaleWithText className="text-primary" />
-            <Text className="flex-1 text-primary">{PS.tags.newTag.replace('+ ', '')}</Text>
+            <Icon as={Plus} size={20} className="text-primary" />
+            <Text className="text-primary">{newTagLabel}</Text>
           </Pressable>
         ) : null}
       </ScrollView>

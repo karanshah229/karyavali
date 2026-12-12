@@ -9,7 +9,8 @@ import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { fmt, S } from '@/i18n';
-import { deviceCountry, flagOf, searchCountries, type Country } from '@/lib/phone';
+import { simCountryIso } from '@/lib/notify-native';
+import { flagOf, searchCountries, suggestedCountries, type Country } from '@/lib/phone';
 
 type Item = { type: 'header'; title: string } | { type: 'country'; country: Country; key: string };
 
@@ -29,10 +30,15 @@ export function CountryPicker({ visible, selected, onSelect, onClose }: CountryP
     if (query.trim()) {
       return results.map((country) => ({ type: 'country', country, key: country.region }));
     }
-    const suggested = deviceCountry();
+    // D1: the SIM / network country (Android, no permission) leads when it is not India.
+    const suggested = suggestedCountries(simCountryIso());
     return [
       { type: 'header', title: S.country.suggested },
-      { type: 'country', country: suggested, key: `s-${suggested.region}` },
+      ...suggested.map((country) => ({
+        type: 'country' as const,
+        country,
+        key: `s-${country.region}`,
+      })),
       { type: 'header', title: S.country.all },
       ...results.map((country) => ({ type: 'country' as const, country, key: country.region })),
     ];

@@ -6,10 +6,12 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import android.telephony.TelephonyManager
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
+import java.util.Locale
 
 /** One Android notification channel (ux-spec 12.16: one per P7 switch). */
 class ChannelSpec : Record {
@@ -57,5 +59,22 @@ class KaryavaliNotifyModule : Module() {
     }
 
     Function("setBadgeCount") { _: Int -> }
+
+    // O3 suggested country (D1): SIM country, else the mobile network's country. Neither call
+    // needs a runtime permission (no READ_PHONE_STATE). Uppercase ISO 3166-1 alpha-2, or null.
+    Function("simCountryIso") {
+      val context = appContext.reactContext ?: return@Function null
+      val tm =
+        context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
+          ?: return@Function null
+      val iso =
+        try {
+          tm.simCountryIso?.takeIf { it.length == 2 }
+            ?: tm.networkCountryIso?.takeIf { it.length == 2 }
+        } catch (e: Exception) {
+          null
+        }
+      iso?.uppercase(Locale.ROOT)
+    }
   }
 }
