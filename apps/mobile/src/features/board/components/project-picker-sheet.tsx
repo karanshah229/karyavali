@@ -96,7 +96,8 @@ export function ProjectPickerSheet({
 
   const candidates = pickerProjects(projects, task.projectId, pinned, '');
   const listed = pickerProjects(projects, task.projectId, pinned, search);
-  const mirrorId = linkedTaskId(task);
+  // A new-task draft (D7/D8) has no id yet, so it has no Linked tasks (mirrorDocId would throw).
+  const mirrorId = task.id ? linkedTaskId(task) : null;
 
   const add = (project: ProjectDoc) => {
     if (!taskProject) return;
@@ -109,7 +110,7 @@ export function ProjectPickerSheet({
   };
 
   const undo = (project: ProjectDoc) => {
-    removeLinkedTask(project.id, mirrorId);
+    if (mirrorId) removeLinkedTask(project.id, mirrorId);
     setAddedHere((s) => new Set([...s].filter((id) => id !== project.id)));
     AccessibilityInfo.announceForAccessibility(
       fmt(LS.picker.removedFrom, { project: project.name }),
@@ -245,7 +246,7 @@ function PickerRow({
   mode: PickerMode;
   project: ProjectDoc;
   task: TaskDoc;
-  mirrorId: string;
+  mirrorId: string | null;
   addedHere: boolean;
   offline: boolean;
   onAdd(p: ProjectDoc): void;
