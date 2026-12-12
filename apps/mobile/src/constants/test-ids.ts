@@ -473,15 +473,10 @@ export const TestIds = {
   project: {
     screen: 'project.screen',
     title: 'project.title',
-    searchButton: 'project.search-button',
     searchInput: 'project.search-input',
-    searchCancel: 'project.search-cancel',
     moreButton: 'project.more-button',
     viewBoard: 'project.view-board',
     viewList: 'project.view-list',
-    chipFilter: 'project.chip-filter',
-    chip: (key: string) => `project.chip-${slug(key)}`,
-    chipTag: (tagId: string) => `project.chip-tag-${slug(tagId)}`,
     sortedNote: 'project.sorted-note',
     archivedNote: 'project.archived-note',
     viewerNote: 'project.viewer-note',
@@ -609,6 +604,9 @@ export const TestIds = {
     delete: 'tags.delete',
     deleteConfirm: 'tags.delete-confirm',
     emptyTitle: 'tags.empty-title',
+    /** F-5s: header "+" and the empty-state button, as J18 Fields. */
+    add: 'tags.add',
+    emptyAdd: 'tags.empty-add',
   },
   /** J9 Archived tasks */
   archivedTasks: {
@@ -774,7 +772,6 @@ export const TestIds = {
     dialogSave: 'save-filter.save',
     dialogCancel: 'save-filter.cancel',
     error: 'save-filter.error',
-    projectChip: (filterId: string) => `project.saved-filter-${slug(filterId)}`,
     myTasksItem: (filterId: string) => `my-tasks.saved-filter-${slug(filterId)}`,
     myTasksSaveView: 'my-tasks.save-view',
     /** My Tasks menu item for Rename / Update / Delete of the active saved filter. */
@@ -784,6 +781,22 @@ export const TestIds = {
     update: 'saved-filter.update',
     delete: 'saved-filter.delete',
     deleteConfirm: 'saved-filter.delete-confirm',
+  },
+  /**
+   * F-5h / D12-D13 search · filter · sort bar (components/search-filter-bar) and the saved filter
+   * list at the top of a filter sheet. `place` is the screen ("project", "my-tasks", "projects").
+   */
+  searchFilterBar: {
+    input: (place: string) => `${place}.search-input`,
+    clear: (place: string) => `${place}.search-clear`,
+    filter: (place: string) => `${place}.filter-button`,
+    sort: (place: string) => `${place}.sort-button`,
+    sortSheet: 'sort.sheet',
+    sortDone: 'sort.done',
+    savedItem: (filterId: string) => `saved-filter.item-${slug(filterId)}`,
+    savedUp: (filterId: string) => `saved-filter.up-${slug(filterId)}`,
+    savedDown: (filterId: string) => `saved-filter.down-${slug(filterId)}`,
+    savedMore: (filterId: string) => `saved-filter.more-${slug(filterId)}`,
   },
 
   // ---------------------------------------------------------------------------------------------
@@ -1293,8 +1306,6 @@ export const TestIds = {
     targetNew: 'import.target-new',
     targetExisting: 'import.target-existing',
     newNameInput: 'import.new-name-input',
-    newKeyInput: 'import.new-key-input',
-    keyError: 'import.key-error',
     existingProject: 'import.existing-project',
     existingOption: (projectId: string) => `import.existing-option-${slug(projectId)}`,
     jsonProject: (index: number) => `import.json-project-${index}`,
@@ -1307,6 +1318,9 @@ export const TestIds = {
     dateOrder: (order: 'day-first' | 'month-first') => `import.date-order-${order}`,
     status: (index: number) => `import.status-${index}`,
     statusTarget: (index: number) => `import.status-target-${index}`,
+    /** D5: "Counts as done" under a value mapped to a new status, and the menu's "New status". */
+    statusDone: (index: number) => `import.status-done-${index}`,
+    statusNew: 'import.status-new',
     priority: (index: number) => `import.priority-${index}`,
     person: (index: number) => `import.person-${index}`,
     addPeople: 'import.add-people',

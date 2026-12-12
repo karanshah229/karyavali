@@ -1,0 +1,20 @@
+# With the Filter sheet open: the saved filter ${NAME}'s ⋯ → Delete → confirm (D15).
+appId: com.karyavali.app
+---
+- tapOn: 'Options for ${NAME}'
+- extendedWaitUntil:
+    visible:
+      id: 'saved-filter.delete'
+    timeout: 10000
+- tapOn:
+    id: 'saved-filter.delete'
+- extendedWaitUntil:
+    visible:
+      id: 'saved-filter.delete-confirm'
+    timeout: 10000
+- tapOn:
+    id: 'saved-filter.delete-confirm'
+- extendedWaitUntil:
+    notVisible:
+      id: 'saved-filter.delete-confirm'
+    timeout: 10000

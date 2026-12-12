@@ -1,8 +1,8 @@
-# Tour step (M1): J4 Filter and sort sheet.
+# Tour step (M1): J4 Filter sheet (filter icon of the F-5h bar).
 appId: com.karyavali.app
 ---
 - tapOn:
-    id: 'project.chip-filter'
+    id: 'project.filter-button'
 - extendedWaitUntil:
     visible:
       id: 'filters.sheet'

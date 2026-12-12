@@ -74,7 +74,7 @@ The proposal is a good base: a small tab set, My Tasks as home, progressive disc
 | Quick add | Bottom sheet, chips, Return keeps open | Agree, add | Status chip when added from a column; date suggestion chip when the title contains "today", "tomorrow" or a weekday (opt-in tap, never silent parsing); expand button to open full detail; drafts survive dismissal. |
 | People picker | Search, members, contacts on app, not on app, add by number | Agree, add | "You" at the top; selected people as chips; contacts with several numbers listed per number; inline contacts priming when access is not yet granted; first-time disclosure that assigning adds the person to the project (decision #5). |
 | Invite after assigning dormant contact | "Invite on WhatsApp" right after | Change | Inline banner in the task detail with "Send on WhatsApp" and "Not now". |
-| Onboarding | Phone → OTP → Name → Avatar → Welcome | Change | Welcome → Phone → Code → Profile. Country defaults to the device region, India as fallback. |
+| Onboarding | Phone → OTP → Name → Avatar → Welcome | Change | Welcome → Phone → Code → Profile. Country defaults to India +91 or the last-used number's country (D1). |
 | Permissions | Contacts on first assign, notifications on first assigned | Agree, refine | M0 needs contacts for its exit test, so the People screen (Profile → People) carries the contacts ask in M0. Notifications: asked after you first assign someone, or the first time an assignment reaches your Inbox. Never at launch. iOS 18 limited contacts access is handled. |
 | Inbox | Assignments, mentions, comments, status, reminders, digest | Agree, add | Group several events on the same task into one row; filter All · Mentions; tapping a push opens the task with Inbox underneath, so Back lands in Inbox. |
 | M2–M4 placement | Only Linked task asked | Expand | Full placement table in section 13. Rule: nothing from a later milestone appears as a disabled or "coming soon" control. |
@@ -312,7 +312,7 @@ flowchart LR
 ```
 
 1. **O1 Welcome.** Tap "Continue".
-2. **O2 Phone.** Country is preset from the device region (India if unknown). Android offers the SIM number through the Phone Number Hint picker; iOS offers the number from autofill. Type or pick the number; "Send code" enables once the number is valid. Tap it.
+2. **O2 Phone.** Country is preset to India +91, or the last-used number's country (D1). Android offers the SIM number through the Phone Number Hint picker; iOS offers the number from autofill. Type or pick the number; "Send code" enables once the number is valid. Tap it.
 3. **O4 Enter code.** Android fills the code from the SMS (SMS Retriever / User Consent). iOS suggests it above the keyboard. The 6th digit auto-submits; there is no Verify button.
 4. **Returning user** (profile exists): goes straight to S1, last tab, data restored. Stop here.
 5. **O5 Your profile.** Type a name. Photo is optional. Tap "Done".
@@ -516,7 +516,7 @@ Swipe actions (both platforms, always mirrored in the long-press menu):
 
 ### 9.3 Status pill
 
-Rounded pill: status-type icon + status name + chevron-down. Colours by type (tokens `--status-*`). Tap opens T4. Label for screen readers: "Status: Doing. Button."
+Rounded pill: status name + chevron-down (D5: no type icon). Background tint by status (tokens `--status-*`). Tap opens T4. Label for screen readers: "Status: Doing. Button."
 
 ### 9.4 Person (avatar and row)
 
@@ -557,6 +557,20 @@ Centred in the remaining space: icon in a 56 pt rounded square tinted `--primary
 ### 9.8 Floating "+" button
 
 56 pt circle, `--primary` fill, plus icon in `--primary-foreground`, bottom-right, 16 pt from the edge and 16 pt above the tab bar. Hidden while the keyboard is up and on screens without a create action (Search, Settings). Long-press: none (no hidden features). Accessibility label: "New task" (My Tasks, project), "New project" (Projects). iOS 26: glass-tinted variant; Android: Material 3 FAB (large, primary container is replaced by brand primary).
+
+### 9.9 Search / filter / sort bar (F-5h, D12/D13)
+
+The standard bar wherever a screen can be searched or filtered (J3 now; My Tasks, Projects and Search adopt it). One full-width row: search box · filter icon · sort icon. At large text (130% and up) the two icons move to a second line, right-aligned, so the search box keeps the full width.
+
+| Control | Label | Behaviour |
+|---|---|---|
+| Search box | Placeholder per screen ("Search in this project"); label "Search in project" | Filters as you type. "×" (label "Clear search") empties it |
+| Filter icon | "Filter"; "Filter, {n} on"; "Filter, saved filter {name} on" | Opens the screen's Filter sheet. On (tinted, selected) when any filter or a saved filter is on; badge with the count, or a dot for a saved filter at count 0 |
+| Sort icon | "Sort"; "Sort, {sort}" | Opens the Sort sheet. On (tinted, dot) when the sort is not the default. Absent where there is nothing to sort (Calendar view) |
+
+Every target is 48 dp. **Filter sheet:** "Saved filters" first (12.14), then the screen's filter sections, footer "Reset" · "Save filter…" · "Show {n} tasks". **Sort sheet:** the sort choices, footer "Done".
+
+testIDs: `{place}.search-input`, `{place}.search-clear`, `{place}.filter-button`, `{place}.sort-button` (place: `project`, `my-tasks`, `projects`); `sort.sheet`, `sort.done`; `saved-filter.item-{filterId}`, `saved-filter.up-{filterId}`, `saved-filter.down-{filterId}`, `saved-filter.more-{filterId}`.
 
 ---
 
@@ -605,7 +619,7 @@ States: none. At accessibility sizes the content scrolls and the button stays pi
 |---|---|---|---|
 | Header | Title, Close | "Country" / "Cancel" (iOS) or "×" (Android) | — |
 | Search | Field | "Search countries" | Matches name or code ("+44", "uk") |
-| Section "Suggested" | Rows | SIM country (Android, else the mobile network's country; no permission) when it is not India, then the device region | Does not change the default country (+91 or the last-used number's country) |
+| Section "Suggested" | Rows | SIM country (Android, else the mobile network's country; no permission) when it is not India. Never the device region. Neither known (or India): no "Suggested" section, the list starts with all countries | Does not change the default country (+91 or the last-used number's country) |
 | Section "All countries" | Rows | Flag, name, "+code" trailing | Tap selects and closes. iOS: section index A–Z |
 
 States: no results → "No countries match "{q}"".
@@ -658,7 +672,7 @@ States: no results → "No countries match "{q}"".
 | Tab-root header | See 9.7 |
 | Content | Tab content |
 | Floating "+" | See 9.8 (M1 onwards; hidden in M0 because nothing can be created) |
-| Tab bar | Native tab bar: iOS UITabBar (Liquid Glass on iOS 26), Android Material 3 navigation bar with active indicator pill. Icons + always-visible labels. Use expo-router native tabs. |
+| Tab bar | Native tab bar: iOS UITabBar (Liquid Glass on iOS 26), Android Material 3 navigation bar with active indicator pill. Icons + always-visible labels. Use expo-router native tabs. Android: labels grow with the font size up to 130 % only, so all five fit at 200 %. |
 
 Tabs (M0/M1): "My Tasks" (checklist icon), "Projects" (folder / grid icon), "Search" (magnifier; on iOS 26 uses the search tab role). M2 inserts "Inbox" (tray icon, numeric badge, "99+" cap). Since D3: "My Tasks" · "Projects" · "Search" (centre, no search role) · "Inbox" · "Settings" (gear icon, P1).
 
@@ -666,6 +680,7 @@ Behaviour:
 - Tapping the active tab scrolls to top; a second tap on a pushed stack pops to root (both platforms). Search: tapping the active tab focuses the search box (F-6).
 - Tab state (scroll, stack) persists while switching.
 - On launch: last used tab (decision from the old reference "Remember last view"); first launch after sign-up: My Tasks.
+- Cold start from a deep link (e.g. `karyavali:///profile/appearance`) while signed in: the link opens once the session is ready, instead of the last tab. Signed out: Welcome; the link is not opened after sign-in.
 
 M0 empty states (nothing can be created yet in M0):
 
@@ -721,7 +736,7 @@ Same controls as O5 (avatar, "Change photo", "Name") plus a read-only row "Phone
 
 ### P4 Add by phone number (sheet)
 
-Fields: country button + "Phone number" (as O2), "Name" with helper "Only you see this name." Buttons: "Cancel" / "Add" (disabled until valid number). Result: person row appears; if on Karyavali, toast-free update of avatar. Duplicate number: "Already in your people as {name}." with "Show".
+Fields: country button (default India +91, D1; never the device region) + "Phone number" (as O2), "Name" with helper "Only you see this name." Buttons: "Cancel" / "Add" (disabled until valid number). Result: person row appears; if on Karyavali, toast-free update of avatar. Duplicate number: "Already in your people as {name}." with "Show".
 
 ### P5 Appearance
 
@@ -807,10 +822,9 @@ Two views share one screen. Pushed from J1; tab bar visible.
 |---|---|---|---|
 | Nav bar | Back | "Projects" (iOS) / "←" | — |
 | Nav bar | Title | Project icon (small) + name | Tap title → J5 (Project settings). (Assumption A6.) |
-| Nav bar trailing | Search button | Label "Search in project" | Turns the nav bar into a search field; filters cards in the current view as you type; "Cancel" restores |
 | Nav bar trailing | ⋯ menu | Label "More" | "Project settings", "Archived tasks", "Deleted tasks", "Pin project"/"Unpin", "Archive project". M2 adds "Members" (Share is for tasks only; there is no project share). M3 adds "Add a task from another project…" |
 | Sub-header | Segmented control | "Board" · "List" | Remembers last per project. M3: "Board · List · More ▾" |
-| Sub-header | Chips row (scrolls horizontally) | "Filter" (icon chip, shows count badge when active) · "Due soon" · "Overdue" · "High priority" · tag chips | Toggle chips; combine with AND. "Filter" → J4. Chips row hidden while the search field is active |
+| Sub-header | Search / filter / sort bar (9.9) | Search box "Search in this project" · Filter icon · Sort icon | Search filters the current view as you type. Filter → J4 Filter sheet; Sort → J4 Sort sheet (F-5h: no chips row) |
 | Content | Board view or List view | See below | — |
 | Floating | "+" | "New task" | → T2 with project set and status = first Not started status (or, on Board view, the status of the column currently in view) |
 
@@ -839,28 +853,36 @@ Group by (from J4) can replace status sections with Priority, Due date, Tag or N
 | New project, no tasks | Board: each column empty with a muted "No tasks" line; first column shows "Add your first task" button. List: empty state "No tasks yet" / "Add a task to get started." / "Add task" |
 | Column empty | Muted "No tasks" text in the column body; footer still shows "+ Add task" |
 | Filter/search with no results | Empty: "No matching tasks" / "Try a different word or clear filters." / "Clear filters" |
-| Sorted (not Manual) | Footnote under the chips: "Sorted by Due date. Drag to reorder is off." |
+| Sorted (not Manual) | Footnote under the bar: "Sorted by Due date. Drag to reorder is off." |
 | Viewer (M2) | No "+", no "+ Add task", no column ⋯ editing; footnote: "You can view this project." |
 | Archived project | Read-only; banner-free footnote at top: "This project is archived." + "Unarchive" (owner) |
 | Offline | Same as online; pending cards show "Pending" |
 
-### J4 Filter and sort (sheet)
+### J4 Filter and Sort (sheets)
 
-Medium detent, expands to large on scroll.
+Two sheets from the bar (9.9, F-5h). Medium detent, expands to large on scroll.
+
+**Sort sheet** (sort icon), title "Sort", footer "Done":
 
 | Section | Controls |
 |---|---|
-| Sort by | Radio list: "Manual" (default; Board order), "Due date", "Priority", "Created", "Last updated" + direction toggle "Ascending / Descending" |
-| Group by (List view only) | "Status" (default), "Priority", "Due date", "Tag", "None" |
+| Sort by | Radio list: "Manual" (default; Board order), "Due date", "Priority", "Created", "Last updated" + direction toggle "Ascending / Descending". Not in Calendar view |
+| Group by (List view only) | "Status" (default), "Priority", "Due date", "Tag", "None". Swimlane view: "Lanes" instead |
+
+**Filter sheet** (filter icon), title "Filter":
+
+| Section | Controls |
+|---|---|
+| Saved filters | First, when there are any (12.14) |
 | Completion | Toggle chips: "Not done", "Done" (both on by default; D5 replaced "Status type". Not done = statuses that don't count as done; at least one stays on) |
 | Priority | Toggle chips: "Urgent", "High", "Medium", "Low", "No priority" |
-| Due | Single choice: "Any" (default), "Overdue", "Today", "This week", "No due date" |
+| Due | Single choice: "Any" (default), "Overdue", "Due soon" (next 3 days), "Today", "This week", "No due date" |
 | Tags | Multi-select chips of project tags |
-| (M2) People | "Assignee", "Creator" pickers; "Mine" |
+| (M2) People | "Assignee": "Me" first, then the other people (2+ people only) |
 | Footer | "Reset" (text button, left) · primary "Show {n} tasks" (live count) |
 | (M2) | "Save filter…" text button |
 
-Filters persist per project per device until reset. When any filter is on, the "Filter" chip shows the count badge and the nav title gets a subtitle "Filtered".
+Filters persist per project per device until reset. When any filter is on, the filter icon shows the count badge and the nav title gets a subtitle "Filtered". The former quick chips map onto the sections: "Mine" → Assignee "Me", "Overdue" / "Due soon" → Due, "High priority" → Priority Urgent + High; saved filters that hold them still apply.
 
 ### J5 Project settings
 
@@ -889,7 +911,7 @@ Fields (D5): "Name" (max 24); "Position": chips "First" · "After {status}" for 
 
 ### J8 Tags
 
-List: colour dot + name + task count. "+ New tag" (same as J18: a "New tag" primary button in the empty state, a "+ New tag" row after the list) → inline row with colour picker (9 colours from design-tokens tag palette). Tap → rename/recolour sheet. Delete: "Delete tag "Urgent"?" / "It will be removed from 6 tasks." / "Delete" · "Cancel".
+List: colour dot + name + task count. "+ New tag" (same as J18: a header "+" button, a "New tag" primary button in the empty state, a "+ New tag" row after the list) → inline row with colour picker (9 colours from design-tokens tag palette). Tap → rename/recolour sheet. Delete: "Delete tag "Urgent"?" / "It will be removed from 6 tasks." / "Delete" · "Cancel".
 
 ### J9 Archived tasks, J10 Deleted tasks, J11 Archived projects
 
@@ -934,7 +956,7 @@ Push; tab bar hidden. Scrollable content, nav bar on top.
 | Nav bar trailing | ⋯ menu | "More" | "Pin"/"Unpin", "Copy task ID", (M3) "Move to project…", "Make a copy…", "Show in another project…", "Archive", "Delete" |
 | Breadcrumb | Text buttons | Project icon + "Home setup" · "HOME-12" (or "Pending") | Project → J3. ID long-press → "Copy". If subtask: second line "Subtask of HOME-3 Set up office" → that task |
 | Title row | Completion circle (44 pt target) + title | Title `title2` 22/28 semibold | Title editable in place (tap); multiline; Return ends editing. Empty title on blur restores the previous one with "A task needs a title." |
-| Properties (inset grouped; order per F-4d iii/xiii) | "Status" row (first) | Status type icon · "Doing" in the type colour + Blocked badge (M2) | → T4 |
+| Properties (inset grouped; order per F-4d iii/xiii) | "Status" row (first) | Columns icon · "Doing" + Blocked badge (M2) (D5: no type icon or colour) | → T4 |
 | Properties | "Project" row | Folder icon · project name; the Personal project reads "No project" (D7) | → the existing "Move to project…" flow (T15 move → T19 confirm, online only). Read-only when moving isn't allowed |
 | Properties (M2) | "Assignees" row | Facepile + names ("Amit, Rajesh") or "Add" | → T10. With 2+ assignees: second line "Anyone can complete" / "Everyone completes · 1 of 2 done" |
 | Properties | "Due date" row | Calendar icon · value or "Add" (muted) | → T5. Overdue value in `--destructive` + "Overdue" text |
@@ -972,7 +994,7 @@ Archive: no alert (reversible); the screen pops back. (With undo toast if challe
 
 ### T4 Status picker (menu)
 
-Menu sections by type with headers "Not started", "In progress", "Done". Each item: type icon + name; current one has a check. More than 8 statuses: medium sheet with the same grouping. Choosing a Done status on a blocked task triggers T13 (M2).
+One list in board order (D5: no type groups or icons). Each item: name; current one has a check. More than 8 statuses: medium sheet with the same list. Choosing a Done status on a blocked task triggers T13 (M2).
 
 ### T5 Date picker (sheet)
 
@@ -1664,7 +1686,7 @@ testIDs: `welcome-card.card`, `welcome-card.title`, `welcome-card.line-{index}`,
 
 ### 12.14 Saved filters (J3, J4, My Tasks)  M2b
 
-Saved filters are personal (`people/{pid}/savedFilters`) and belong to one place: a project, or My Tasks (A32). Max 10 per place.
+Saved filters are personal (`people/{pid}/savedFilters`) and belong to one place: a project, My Tasks (A32), or the Projects list (saved views, F-5k). Max 10 per place. Each has an `order` in its place (D12/D13); ones saved before have none and come first, oldest first.
 
 **Saving**
 - J4 footer gets a text button "Save filter…" (enabled when any filter, sort or group differs from the default).
@@ -1675,10 +1697,10 @@ Saved filters are personal (`people/{pid}/savedFilters`) and belong to one place
 
 | Place | Where saved filters show | Behaviour |
 |---|---|---|
-| J3 | At the start of the chips row, before "Filter": bookmark icon + name | Tap applies it (replaces the current filters, sort and group) and selects the chip. Changing any filter afterwards deselects the chip and the "Filter" chip shows its count |
+| J3 | Top of the Filter sheet, section "Saved filters": one row each, bookmark icon + name, check when on; trailing "Move up", "Move down", ⋯ | Tap applies it (replaces the current filters, sort and group) and selects it; tap the selected one again to clear it (back to the default view, F-5e). Changing any filter afterwards deselects it. Move up / Move down change the order (no drag, F-5d) |
 | My Tasks | View options menu, section "Saved filters", each item with a check when active | Same replace rule |
 
-Manage: long-press a saved chip (or the item's submenu in My Tasks): "Rename", "Update with current filters", "Delete" (alert "Delete "{name}"?" / "Delete" · "Cancel").
+Manage: a saved row's ⋯ (or the item's submenu in My Tasks): "Rename", "Update with current filters", "Delete" (alert "Delete "{name}"?" / "Delete" · "Cancel", D15).
 
 **J4 additions in M2**
 
@@ -1690,7 +1712,7 @@ Manage: long-press a saved chip (or the item's submenu in My Tasks): "Rename", "
 
 **My Tasks filter.** View options gets "Filter…", which opens J4 in a My Tasks variant: Projects (multi-select of projects that have your tasks), Priority, Due, "Blocked only". No Tags (tags are per project) and no Group by (My Tasks has its own grouping).
 
-testIDs: `filters.save`, `filters.people-assignee`, `filters.people-creator`, `filters.mine`, `filters.blocked-only`, `filters.project-{projectId}`, `save-filter.dialog`, `save-filter.name-input`, `save-filter.save`, `save-filter.cancel`, `save-filter.error`, `project.saved-filter-{filterId}`, `my-tasks.saved-filter-{filterId}`, `my-tasks.save-view`, `my-tasks.filter`, `saved-filter.rename`, `saved-filter.update`, `saved-filter.delete`, `saved-filter.delete-confirm`.
+testIDs: `filters.save`, `filters.people-assignee`, `filters.people-creator`, `filters.mine`, `filters.blocked-only`, `filters.project-{projectId}`, `save-filter.dialog`, `save-filter.name-input`, `save-filter.save`, `save-filter.cancel`, `save-filter.error`, `saved-filter.item-{filterId}` (9.9), `my-tasks.saved-filter-{filterId}`, `my-tasks.save-view`, `my-tasks.filter`, `saved-filter.rename`, `saved-filter.update`, `saved-filter.delete`, `saved-filter.delete-confirm`.
 
 ### 12.15 Other M2 changes to M0/M1 screens
 
@@ -1699,7 +1721,7 @@ testIDs: `filters.save`, `filters.people-assignee`, `filters.people-creator`, `f
 | 9.1 Card / 9.2 Row | Facepile trailing; Blocked badge; ring "1/3" in Everyone mode; cover (cards). Screen reader label adds "Assigned to Amit and Rajesh" and "1 of 3 done" | M2a / M2b |
 | T1 My Tasks | Includes task-only tasks. New collapsed section "Waiting on others · {n}" (Everyone tasks where your part is done) above Completed, rows show the ring. View options: "Blocked only" under Show; "Filter…"; "Saved filters"; "Save current view…". Dormant welcome card (12.13) | M2a / M2b |
 | J1 Projects | Projects shared with you appear in the list. Shared projects show a facepile trailing (max 3). Long-press menu adds "Members" (shared projects) and "Leave project…" (non-owners) | M2a |
-| J3 Project screen | Facepile (max 3, + "+n") at the trailing end of the sub-header row, next to the segmented control, when the project has 2+ members; label "Members, 4 people"; tap → J12. ⋯ adds "Members". Quick chip "Mine" first in the chips row when the project has 2+ people (members or task-only assignees). Saved filter chips (12.14) | M2a / M2b |
+| J3 Project screen | Facepile (max 3, + "+n") at the trailing end of the sub-header row, next to the segmented control, when the project has 2+ members; label "Members, 4 people"; tap → J12. ⋯ adds "Members". Assignee "Me" in J4 when the project has 2+ people (members or task-only assignees; was the "Mine" chip, F-5h). Saved filters (12.14) | M2a / M2b |
 | J4 | People, "Blocked only", "Save filter…" (12.14) | M2a / M2b |
 | J5 Project settings | Section "People": "Members ({n})" → J12; "Default completion" menu "Anyone completes" / "Everyone completes" with footnote "Applies to new tasks. Each task can change it." (Owner only). Hidden on Personal | M2a |
 | T2 Quick add | Chip "Assignee" → T10 Assign mode; shows the avatar (or "2" with facepile) when set. Chips keep their value across tasks (M1 rule) | M2a |
@@ -1716,7 +1738,7 @@ testIDs: `filters.save`, `filters.people-assignee`, `filters.people-creator`, `f
 - The "Searching {n} tasks on this phone." footnote shows while shared projects are still loading their first sync.
 - Empty-state body changes to "Find tasks and projects, including tasks shared with you."
 
-testIDs: `search.task-only-chip-{taskId}`; J3 `project.facepile`, `project.chip-mine`; J1 `projects.facepile-{projectId}`; T1 `my-tasks.section-waiting`; J5 `project-settings.members-row`, `project-settings.default-completion`; T2 `quick-add.assignee-chip`.
+testIDs: `search.task-only-chip-{taskId}`; J3 `project.facepile`, `filters.assignee-{myPid}` ("Me"); J1 `projects.facepile-{projectId}`; T1 `my-tasks.section-waiting`; J5 `project-settings.members-row`, `project-settings.default-completion`; T2 `quick-add.assignee-chip`.
 
 ### 12.16 Push notifications  M2b
 
@@ -1909,7 +1931,7 @@ testIDs: `task-picker.sheet`, `task-picker.cancel`, `task-picker.done`, `task-pi
 
 Drag: a Linked task can be dropped only in statuses of the original's type. While it is lifted, other columns dim to 40% and show "Follows its original" at the top; their status-strip items dim too. Dropping there springs it back with a warning haptic. A stopped Linked task drags anywhere.
 
-Context menu: "Open", "Move to…" (allowed statuses only, under the header "Follows the original: {type}"), "Open original" (when you can see it), "Pin" / "Unpin", "Archive", "Remove from {project}" (red, last). No "Complete", no "Delete".
+Context menu: "Open", "Move to…" (allowed statuses only, under the header "Follows the original: {status}", the original's status name), "Open original" (when you can see it), "Pin" / "Unpin", "Archive", "Remove from {project}" (red, last). No "Complete", no "Delete".
 
 **Row (9.2, List view, J9, J10).** A 24 pt layers icon tile replaces the completion circle and is not a button. Leading swipe: none. Trailing swipe: "Pin" and "Remove" (alert).
 
@@ -1924,11 +1946,11 @@ Screen reader label: "Linked task from Work. Buy router. Review in Work. Doing h
 | Breadcrumb | Your project (button) · layers icon + the original's ID ("WORK-4", not a button) | — |
 | Header note | `--muted` surface, radius 12, layers icon: "Linked from **Work**. Only its project can change it." + text button "Open original" (only when you can see it) | Replaces the 11 T3 one-line note |
 | Title row | 24 pt layers icon tile in place of the circle · title (read-only) | — |
-| Status row | Placement pill "Doing ▾" (Owner and Members; menu as the card's "Move to…") and under it a read-only line with the type icon: "In Work: Review" | Viewers: pill read-only |
+| Status row | Placement pill "Doing ▾" (Owner and Members; menu as the card's "Move to…") and under it a read-only line (no icon, D5): "In Work: Review" | Viewers: pill read-only |
 | Properties | "Due date" only, read-only ("None" when unset) | Other rows are absent because nothing else is shared (A47) |
 | Description, Subtasks, Checklist, Relations, Attachments, Time spent, Add details | Absent | — |
-| Activity | "Comments · History", Comments selected by default | 12.4.6 rules; composer for Owner and Members; Viewers see "You can view this task." |
-| Footer | "Added by {name} · {date}" | — |
+| Activity | "Comments · History", Comments selected by default | 12.4.6 rules; composer inline at the end of Comments (F-4d xiv) for Owner and Members; Viewers see "You can view this task." |
+| Footer | None (F-4d viii); History records who added it | — |
 
 | State | Shows |
 |---|---|
@@ -2525,7 +2547,7 @@ testIDs: `task.field-row-{fieldId}`, `task.field-input-{fieldId}`, `task.field-e
 | J14 cells | Text: first line. Number: formatted. Date: "5 Dec". Select: option name. Yes or no: "Yes" / "No". Empty: "—". Linked tasks: "—" |
 | J14 cell editing (Owner and Members) | Select → menu or T23; Date → T5 (field variant); Yes or no → menu "Yes" · "No" (a tap never flips it by accident); Text and Number → T3, scrolled to that row with its field focused |
 | J14 header sort | Number, Date and Select headers sort (same setting as J4). Text and Yes or no headers are not buttons |
-| J3 chips row | Unchanged. No quick chips for fields (the "Filter" chip count includes field filters) |
+| J3 bar (9.9) | No quick filters for fields (the filter icon count includes field filters) |
 | My Tasks filter | Unchanged. Fields are per project, like tags |
 | Saved filters (12.14) | Field filters are saved with the rest. If a field or option is deleted later, that part of the saved filter is dropped quietly and the rest still applies |
 | X1 Search and J3 search | Also match Text values and Select option names |
@@ -2835,8 +2857,8 @@ Automatic mapping (all editable):
 
 | Section | Rows | Default |
 |---|---|---|
-| "STATUSES" | Each distinct value + count ("In Review · 14 tasks") · trailing target ▾ | New project: "New status" with a type guessed from Jira's Status Category (To Do → Not started, In Progress → In progress, Done → Done) or from words ("done", "closed", "complete" → Done; "progress", "doing", "review" → In progress; else Not started). Existing project: the status with the same name (ignoring case), else the first Not started status. Menu: the project's statuses grouped by type, "New status" (→ type menu). Rows without a status go to the first Not started status |
-| | Footnote | "A new project needs at least one Not started and one Done status. Up to 12 new statuses." (J6 rule; at 12 the rest must map to existing ones. When no value maps to a Done or Not started status, a "Done" or "To do" status is added and listed here as "Added: Done") |
+| "STATUSES" | Each distinct value + count ("In Review · 14 tasks") · trailing target ▾ | New project: "New status", typed silently from Jira's Status Category (To Do → Not started, In Progress → In progress, Done → Done) or from words ("done", "closed", "complete" → Done; "progress", "doing", "review" → In progress; else Not started). Under each value mapped to a new status: a "Counts as done" switch (D5, as J7: on → Done; off → In progress, a guessed Not started is kept); values sharing one new status change together. A value over the 12-status cap reads "New status: {name}". Existing project: the status with the same name (ignoring case), else the first Not started status. Menu: the project's statuses in board order (no type groups), then "New status". Rows without a status go to the first Not started status |
+| | Footnote | "Up to 12 new statuses. A new project also gets a "To do" or "Done" status when it needs one." (J6 rule; at 12 the rest must map to existing ones. When no value maps to a Done or Not started status, a "Done" or "To do" status is added and listed here as "Added: Done") |
 | "PRIORITIES" (only for values not recognised) | Each value + count · target ▾ "Urgent", "High", "Medium", "Low", "None" | Recognised without asking: Highest, Critical, Blocker → Urgent; High, Major → High; Medium, Normal → Medium; Low, Lowest, Minor, Trivial → Low |
 | "OPTIONS" (new Select fields) | Read-only list of the options that will be made, in first-seen order | — |
 
@@ -2877,7 +2899,7 @@ Accessibility: each step title is a heading and announces "Step 3 of 6, Columns"
 
 Platform: iOS steps push in P1's sheet stack; once a file is chosen, P1 becomes `isModalInPresentation` and Back from step 2 or swiping the sheet asks to discard. Android full-screen dialog; system back goes to the previous step, and from step 1 closes.
 
-testIDs: `import.sheet`, `import.cancel`, `import.close`, `import.step`, `import.choose-file`, `import.jira-help`, `import.reading`, `import.file-error`, `import.detected`, `import.target-new`, `import.target-existing`, `import.new-name-input`, `import.new-key-input`, `import.key-error`, `import.existing-project`, `import.existing-option-{projectId}`, `import.json-project-{index}`, `import.next`, `import.column-{index}`, `import.column-target-{index}`, `import.target-option-{key}`, `import.new-field-type-{type}`, `import.title-required`, `import.date-order-{day-first|month-first}`, `import.status-{index}`, `import.status-target-{index}`, `import.priority-{index}`, `import.person-{index}`, `import.add-people`, `import.phone-offline`, `import.summary`, `import.preview-row-{index}`, `import.problems`, `import.problem-{index}`, `import.start`, `import.offline`, `import.progress`, `import.done`, `import.open-project`, `import.stopped`, `import.retry`, `import.discard-confirm`.
+testIDs: `import.sheet`, `import.cancel`, `import.close`, `import.step`, `import.choose-file`, `import.jira-help`, `import.reading`, `import.file-error`, `import.detected`, `import.target-new`, `import.target-existing`, `import.new-name-input`, `import.existing-project`, `import.existing-option-{projectId}`, `import.json-project-{index}`, `import.next`, `import.column-{index}`, `import.column-target-{index}`, `import.target-option-{key}`, `import.new-field-type-{type}`, `import.title-required`, `import.date-order-{day-first|month-first}`, `import.status-{index}`, `import.status-target-{index}`, `import.status-done-{index}`, `import.status-new`, `import.priority-{index}`, `import.person-{index}`, `import.add-people`, `import.phone-offline`, `import.summary`, `import.preview-row-{index}`, `import.problems`, `import.problem-{index}`, `import.start`, `import.offline`, `import.progress`, `import.done`, `import.open-project`, `import.stopped`, `import.retry`, `import.discard-confirm`.
 
 ### 12B.15 Templates: the rules
 
@@ -2928,7 +2950,7 @@ Rename: text-input dialog "Rename template" (12.14 dialog pattern), errors "You 
 |---|---|
 | Nav | Back · template name |
 | Header | 56 pt icon · name · subtitle |
-| Section "STATUSES" | Type icon + name rows, in order |
+| Section "STATUSES" | Name rows, in order (D5: no type icon) |
 | Section "TAGS" | Colour dot chips (when any) |
 | Section "FIELDS" | Type icon + name + type label (when any) |
 | Section "RULES" (saved templates with rules) | Sentences; footnote "Rules that name a person start paused until you choose one." |
@@ -3320,7 +3342,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | T15 (M3) | Project picker | Add to another project · Move to project · Done · Search projects · Only you · {n} people · Added · Already here · You can view this project · It shows there and stays up to date. Only its own project can change it. · Everyone in the project you pick sees this task's title, status, due date and project name. · Comments, History, attachments and time spent move with it. · Added to {project} · Removed from {project} · No other projects / Make another project to move tasks into it. · Connect to the internet to move this task. |
 | T18 (M3) | Linked task warning | Show this task in {project}? / Everyone in {project} will see this task's title, status and due date, and the name of its project. Its notes, comments and people stay private. / Add · Cancel |
 | T17 (M3) | Task picker | Add a task · It shows here and stays up to date. Only its own project can change it. · Everyone in {project} sees its title, status, due date and project name. · Search tasks or IDs · Assigned to you · Recent · Tasks · Already here · You can't see the original · Search for a task in your other projects. · No tasks match "{q}" |
-| Linked task (M3) | Card, T3 | {project} · {status} · Archived in {project} · No longer updated · Follows its original · Follows the original: {type} · Linked from {project}. Only its project can change it. · Open original · In {project}: {status} · The original is archived. · Added by {name} · {date} · Also shown in {n} other projects |
+| Linked task (M3) | Card, T3 | {project} · {status} · Archived in {project} · No longer updated · Follows its original · Follows the original: {status} · Linked from {project}. Only its project can change it. · Open original · In {project}: {status} · The original is archived. · Also shown in {n} other projects |
 | T3 (M3) | Moved while open, no access | This task was moved / {name} moved it to a project you can't see. / Go back · Moved to {project} |
 | Linked task (M3) | Stopped, refused, removed | This stopped updating on {date} because the original was deleted. · …because you can no longer see the original. · …because {name} can no longer see the original. · Couldn't add this Linked task. You can't see the original anymore. · Dismiss · This Linked task was removed / {name} removed it from {project} on {date}. |
 | Linked task (M3) | Remove / original delete | Remove from {project}? / The original stays in {original project}. Comments here are removed too. / Remove · Cancel · It's also shown in {n} other projects. It will stop updating there. |
@@ -3360,9 +3382,9 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | P12 (M4) | Export | Export · Cancel · Project · Everything · {n} projects · Archived · Format · CSV · JSON · A spreadsheet of tasks. Opens in Excel, Numbers or Google Sheets. · A full copy with comments and History, for keeping or moving. · Include archived tasks · Include comments and History · Names are shown as they appear on your phone. Phone numbers and attachments aren't included. · Rules are included. · Preparing your file… · Big projects take a minute. · Share… · Save to device · Connect to the internet to export. · Couldn't make the file. Try again. · Try again · You've made 10 exports today. Try again tomorrow. |
 | P13 (M4) | Import, start | Import · Step {n} of {m} · Bring tasks into Karyavali / Choose a CSV file from Jira or a spreadsheet, or a Karyavali JSON file. · Choose a file · How to export from Jira · 1. In Jira, search for the tasks you want, or open your project's list. 2. Choose Export, then CSV (all fields). 3. Save the file to your phone and choose it here. · Reading {file}… · Discard this import? / Discard · Keep going |
 | P13 (M4) | File errors | This file is empty. · This file is over 5 MB. Split it and import each part. · This file has {n} tasks. Import up to 2,000 at a time. · This doesn't look like a CSV or Karyavali JSON file. · This Karyavali file is from a newer version. Update Karyavali, then try again. · Couldn't read this file. Save it again as CSV (UTF-8) and try again. |
-| P13 (M4) | Where to | Jira CSV · {n} tasks · CSV · {n} rows · Karyavali JSON · {project}, {n} tasks · Karyavali JSON · {n} projects · A new project · An existing project · Name · Key · A new project is the easiest to undo: you can archive it. · Becomes a new project · Next |
+| P13 (M4) | Where to | Jira CSV · {n} tasks · CSV · {n} rows · Karyavali JSON · {project}, {n} tasks · Karyavali JSON · {n} projects · A new project · An existing project · Name (no Key, D9) · A new project is the easiest to undo: you can archive it. · Becomes a new project · Next |
 | P13 (M4) | Columns | Choose where each column goes. · e.g. {value} · Title · Notes · Status · Priority · Tags · Assignees · Due date · Start date · ID · Parent ID · New field… · Don't import · More than 20 different values · Some values aren't numbers · Some values aren't dates · {target} moved from {column} to {column} · This project can have 10 fields. Pick fewer new fields. · Dates · Dates like 03/04/2026 mean: · 3 April · March 4 · Columns set to Don't import are left out. · Choose a column for Title. |
-| P13 (M4) | Values | Statuses · {value} · {n} tasks · New status · Priorities · Options · A new project needs at least one Not started and one Done status. Up to 12 new statuses. · Added: {status} |
+| P13 (M4) | Values | Statuses · {value} · {n} tasks · New status · New status: {name} · Counts as done · Priorities · Options · Up to 12 new statuses. A new project also gets a "To do" or "Done" status when it needs one. · Added: {status} |
 | P13 (M4) | People | Check who each name is. · Matched by phone number · Matched by name · Matched by account · Leave unassigned · {n} people are called {name}. Choose one. · Add these people to {project} · People get one note in their Inbox about their imported tasks. No push notifications. · Connect to the internet to match phone numbers. |
 | P13 (M4) | Review | {n} tasks · {n} subtasks · Into {project} · Into a new project, {name} · {n} new statuses · {n} new tags · {n} new fields · {n} relations · {n} people assigned · First tasks · Problems · and {n} more · Rules don't run on imported tasks. Comments, attachments, History and time spent aren't imported. · Import {n} tasks · Connect to the internet to import. |
 | P13 (M4) | Problems | Row {n} has no title and is skipped. · Row {n} couldn't be read and is skipped. Check its quotes. · Row {n}: "{value}" isn't a date. {target} is left empty. · Row {n}: "{value}" isn't a number. {field} is left empty. · Row {n}: the title was shortened to 200 characters. · Row {n}: notes were shortened to 10,000 characters. · Row {n}: parent {ID} isn't in the file, so it's a top-level task. · Row {n} is more than 3 levels deep, so it's a subtask of {ID}. · Row {n}: {n} assignees. Only the first 10 are kept. · Row {n}: relation to {ID} skipped. That task isn't in the file. |
@@ -3761,7 +3783,7 @@ Calls I made without asking, per the brief. Each is easy to reverse.
 | A11 | Viewers cannot comment (read-only role), except on tasks assigned to them (A37). |
 | A12 | Superseded by A24 (written before task-only access was accepted). |
 | A13 | Deleted tasks have no permanent-delete action in the UI (retention is forever by decision). |
-| A14 | Country default comes from device region, India as fallback. |
+| A14 | Superseded by D1: the country field defaults to India +91. Local numbers without a "+" code (address book, typed) are read with the SIM / mobile network country, else India; never the device locale. |
 | A15 | Board columns default to To do / In progress / Done for new projects (data model; column id `doing` kept, D17). |
 | A16 | Content icons use Lucide; tab bar icons use SF Symbols on iOS and Material Symbols on Android. |
 | A17 | Statuses: minimum one Not started and one Done per project. |

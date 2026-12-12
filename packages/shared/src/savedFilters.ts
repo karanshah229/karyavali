@@ -1,8 +1,14 @@
 /**
  * Saved filters (H4; ux-spec 12.14; data-model E33). Personal docs at
- * `people/{pid}/savedFilters/{id}`, each belonging to one place: a project
- * or My Tasks. Max 10 per place and unique names per place are enforced here
- * (the app checks before writing); the rules validate the shape.
+ * `people/{pid}/savedFilters/{id}`, each belonging to one place: a project,
+ * My Tasks, or the Projects list (`projects`, F-5k saved views). Max 10 per
+ * place and unique names per place are enforced here (the app checks before
+ * writing); the rules validate the shape.
+ *
+ * Order (D12/D13, F-5d): `order` (int >= 0) is the user's order within the
+ * place, changed with Move up / Move down. Filters saved before it existed
+ * have none: they come first, oldest first, until the first move numbers the
+ * whole place (`moveSavedFilter`).
  */
 import { serverTimeOr, type ServerTimeMarker } from './contracts';
 import { PRIORITIES, STATUS_CATEGORIES, type Priority, type StatusCategory } from './types';
@@ -12,7 +18,11 @@ import type { FieldFilterCriterion } from './fields';
 export const SAVED_FILTER_LIMIT = 10;
 export const SAVED_FILTER_NAME_MAX = 60;
 
-export type SavedFilterScope = 'project' | 'my_tasks';
+export const SAVED_FILTER_SCOPES = ['project', 'my_tasks', 'projects'] as const;
+/** `project`: one project (J3). `my_tasks`: My Tasks. `projects`: the Projects list (F-5k). */
+export type SavedFilterScope = (typeof SAVED_FILTER_SCOPES)[number];
+/** Highest `order` the rules accept. */
+export const SAVED_FILTER_ORDER_MAX = 1000;
 export const SAVED_DUE_FILTERS = ['overdue', 'today', 'this_week', 'no_date'] as const;
 export type DueFilter = (typeof SAVED_DUE_FILTERS)[number];
 /** J3 quick chips ("Due soon", "Overdue", "High"). */
@@ -84,21 +94,35 @@ const MY_TASKS_ONLY: readonly (keyof SavedFilterQuery)[] = [
   'groupBy',
   'showCompleted',
 ];
+/** Keys each place leaves out. The Projects list (F-5k) keeps the shared ones until its UI adds its own. */
+const DROPPED: Record<SavedFilterScope, readonly (keyof SavedFilterQuery)[]> = {
+  project: MY_TASKS_ONLY,
+  my_tasks: PROJECT_ONLY,
+  projects: [...PROJECT_ONLY, ...MY_TASKS_ONLY],
+};
 
 export interface SavedFilter<TS = unknown> {
   name: string;
   scope: SavedFilterScope;
-  /** Set for scope `project`, null for My Tasks. */
+  /** Set for scope `project`, null for My Tasks and the Projects list. */
   projectId: string | null;
   query: SavedFilterQuery;
+  /** Position within the place (0 first). Absent on filters saved before ordering (F-5d). */
+  order?: number;
   createdAt: TS;
   updatedAt: TS;
 }
 
-type Existing = Pick<SavedFilter, 'name' | 'scope' | 'projectId'> & { id?: string };
+type Existing = Pick<SavedFilter, 'name' | 'scope' | 'projectId'> & {
+  id?: string;
+  order?: number | null;
+};
 
 const samePlace = (f: Existing, scope: SavedFilterScope, projectId: string | null) =>
-  f.scope === scope && (scope === 'my_tasks' || f.projectId === projectId);
+  f.scope === scope && (scope !== 'project' || f.projectId === projectId);
+
+const validOrder = (o: unknown): o is number =>
+  typeof o === 'number' && Number.isInteger(o) && o >= 0 && o <= SAVED_FILTER_ORDER_MAX;
 
 function cleanName(name: string): string {
   const n = name.replace(/\s+/g, ' ').trim();
@@ -167,7 +191,7 @@ function cleanValue(k: keyof SavedFilterQuery, v: unknown): unknown {
 
 function cleanQuery(q: SavedFilterQuery, scope: SavedFilterScope): SavedFilterQuery {
   const out: Record<string, unknown> = {};
-  const drop = scope === 'my_tasks' ? PROJECT_ONLY : MY_TASKS_ONLY;
+  const drop = DROPPED[scope];
   for (const k of SAVED_FILTER_QUERY_KEYS) {
     if (drop.includes(k)) continue;
     const v = cleanValue(k, q[k]);
@@ -202,6 +226,7 @@ export function buildSavedFilter<TS = ServerTimeMarker>(
     scope: input.scope,
     projectId,
     query: cleanQuery(input.query, input.scope),
+    order: nextSavedFilterOrder(input.existing, input.scope, projectId),
     createdAt: t,
     updatedAt: t,
   };
@@ -228,16 +253,58 @@ export function updateSavedFilterQuery<TS = ServerTimeMarker>(
   return { query: cleanQuery(query, filter.scope), updatedAt: serverTimeOr(now) };
 }
 
-/** The saved filters of one place, in creation order (J3 chips, My Tasks menu). */
-export function filtersForPlace<F extends Existing & { createdAtMs: number | null }>(
+/** `order` for a new filter: after every filter of the place (numbered or not). */
+export function nextSavedFilterOrder(
+  existing: readonly Existing[],
+  scope: SavedFilterScope,
+  projectId: string | null,
+): number {
+  const place = existing.filter((f) => samePlace(f, scope, projectId));
+  const top = Math.max(-1, ...place.map((f) => (validOrder(f.order) ? f.order : -1)));
+  return Math.min(Math.max(top + 1, place.length), SAVED_FILTER_ORDER_MAX);
+}
+
+type Placed = Existing & { createdAtMs: number | null };
+
+/**
+ * Display order: filters without `order` (saved before F-5d) first, oldest first; then by
+ * `order`, ties by age. A local create has no server time yet and counts as newest.
+ */
+export function compareSavedFilters(a: Placed, b: Placed): number {
+  const ao = validOrder(a.order) ? a.order : -1;
+  const bo = validOrder(b.order) ? b.order : -1;
+  if (ao !== bo) return ao - bo;
+  return (a.createdAtMs ?? Number.MAX_SAFE_INTEGER) - (b.createdAtMs ?? Number.MAX_SAFE_INTEGER);
+}
+
+/** The saved filters of one place, in the user's order (F-5d; see `compareSavedFilters`). */
+export function filtersForPlace<F extends Placed>(
   all: readonly F[],
   scope: SavedFilterScope,
   projectId: string | null,
 ): F[] {
-  return all
-    .filter((f) => samePlace(f, scope, projectId))
-    .sort(
-      (a, b) =>
-        (a.createdAtMs ?? Number.MAX_SAFE_INTEGER) - (b.createdAtMs ?? Number.MAX_SAFE_INTEGER),
-    );
+  return all.filter((f) => samePlace(f, scope, projectId)).sort(compareSavedFilters);
+}
+
+/**
+ * Move up / Move down (F-5d). `place` is the place's filters in display order
+ * (`filtersForPlace`). Returns the `order` writes needed: the whole place is numbered 0..n-1 in
+ * its new order and only filters whose `order` changes are returned. Empty when the filter is
+ * not found or already at that end.
+ */
+export function moveSavedFilter(
+  place: readonly (Existing & { id: string })[],
+  id: string,
+  direction: 'up' | 'down',
+): { id: string; order: number }[] {
+  const from = place.findIndex((f) => f.id === id);
+  const to = direction === 'up' ? from - 1 : from + 1;
+  if (from < 0 || to < 0 || to >= place.length) return [];
+  const next = [...place];
+  const [moved] = next.splice(from, 1);
+  if (moved) next.splice(to, 0, moved);
+  return next
+    .map((f, order) => ({ id: f.id, order, was: f.order }))
+    .filter((f) => f.was !== f.order)
+    .map(({ id: fid, order }) => ({ id: fid, order }));
 }

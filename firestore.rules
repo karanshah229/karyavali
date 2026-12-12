@@ -204,12 +204,16 @@ service cloud.firestore {
       // enforced by the app (packages/shared savedFilters.ts).
       match /savedFilters/{filterId} {
         function validSavedFilter() {
-          return data().keys().hasOnly(['name', 'scope', 'projectId', 'query', 'createdAt', 'updatedAt'])
+          return data().keys().hasOnly(['name', 'scope', 'projectId', 'query', 'order',
+                'createdAt', 'updatedAt'])
             && isStringOfSize(data().name, 1, 60)
-            && data().scope in ['project', 'my_tasks']
+            && data().scope in ['project', 'my_tasks', 'projects']
             && (data().scope == 'project'
               ? isStringOfSize(data().get('projectId', null), 1, 200)
               : data().get('projectId', null) == null)
+            // F-5d: position in its place; absent on filters saved before ordering.
+            && (data().get('order', null) == null
+              || (data().order is int && data().order >= 0 && data().order <= 1000))
             && validQuery(data().query);
         }
         // SavedFilterQuery (packages/shared savedFilters.ts): only its keys, each with its shape.

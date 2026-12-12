@@ -16,6 +16,9 @@ import {
   editComment,
   excerptOf,
   filtersForPlace,
+  moveSavedFilter,
+  nextSavedFilterOrder,
+  SAVED_FILTER_SCOPES,
   formatFileSize,
   INBOX_PUSH_CATEGORY,
   INBOX_TYPES,
@@ -423,6 +426,7 @@ describe('saved filters', () => {
       scope: 'my_tasks',
       projectId: null,
       query: { priorities: ['high'], mine: true },
+      order: 0,
       createdAt: 'NOW',
       updatedAt: 'NOW',
     });
@@ -495,6 +499,91 @@ describe('saved filters', () => {
       null,
     );
     expect(list.map((f) => f.id)).toEqual(['a', 'b']);
+  });
+
+  it('orders by `order`, filters without one first (F-5d)', () => {
+    const f = (id: string, createdAtMs: number | null, order?: number) => ({
+      id,
+      name: id,
+      scope: 'project' as const,
+      projectId: 'p',
+      createdAtMs,
+      ...(order === undefined ? {} : { order }),
+    });
+    const list = filtersForPlace(
+      [f('n2', 5, 1), f('legacy2', 2), f('n1', 4, 0), f('legacy1', 1), f('local', null, 1)],
+      'project',
+      'p',
+    );
+    expect(list.map((x) => x.id)).toEqual(['legacy1', 'legacy2', 'n1', 'n2', 'local']);
+  });
+
+  it('gives a new filter the next order in its place', () => {
+    const place = [
+      { id: 'a', name: 'A', scope: 'project' as const, projectId: 'p' },
+      { id: 'b', name: 'B', scope: 'project' as const, projectId: 'p', order: 4 },
+      { id: 'c', name: 'C', scope: 'project' as const, projectId: 'q', order: 9 },
+    ];
+    expect(nextSavedFilterOrder(place, 'project', 'p')).toBe(5);
+    expect(nextSavedFilterOrder(place.slice(0, 1), 'project', 'p')).toBe(1);
+    expect(nextSavedFilterOrder([], 'my_tasks', null)).toBe(0);
+    expect(
+      buildSavedFilter({
+        name: 'New',
+        scope: 'project',
+        projectId: 'p',
+        query: {},
+        existing: place,
+      }).order,
+    ).toBe(5);
+  });
+
+  it('moves a filter up or down, numbering the whole place', () => {
+    const place = [
+      { id: 'a', name: 'A', scope: 'project' as const, projectId: 'p' },
+      { id: 'b', name: 'B', scope: 'project' as const, projectId: 'p' },
+      { id: 'c', name: 'C', scope: 'project' as const, projectId: 'p', order: 2 },
+    ];
+    expect(moveSavedFilter(place, 'c', 'up')).toEqual([
+      { id: 'a', order: 0 },
+      { id: 'c', order: 1 },
+      { id: 'b', order: 2 },
+    ]);
+    const numbered = [
+      { ...place[0]!, order: 0 },
+      { ...place[1]!, order: 1 },
+      { ...place[2]!, order: 2 },
+    ];
+    expect(moveSavedFilter(numbered, 'a', 'down')).toEqual([
+      { id: 'b', order: 0 },
+      { id: 'a', order: 1 },
+    ]);
+    expect(moveSavedFilter(numbered, 'a', 'up')).toEqual([]);
+    expect(moveSavedFilter(numbered, 'c', 'down')).toEqual([]);
+    expect(moveSavedFilter(numbered, 'zz', 'up')).toEqual([]);
+  });
+
+  it('has a Projects list place (F-5k) with no project and only shared query keys', () => {
+    const f = buildSavedFilter(
+      {
+        name: 'Pinned',
+        scope: 'projects',
+        projectId: 'ignored',
+        query: { sort: 'name', tagIds: ['t'], projectIds: ['x'], showCompleted: true },
+        existing: [{ id: 'm', name: 'Pinned', scope: 'my_tasks', projectId: null }],
+      },
+      'NOW',
+    );
+    expect(f).toMatchObject({ scope: 'projects', projectId: null, query: { sort: 'name' } });
+    expect(SAVED_FILTER_SCOPES).toContain('projects');
+    expect(
+      savedFilterNameTaken(
+        [{ id: 'x', name: 'Pinned', scope: 'projects', projectId: null }],
+        'projects',
+        null,
+        'pinned',
+      ),
+    ).toBe(true);
   });
 });
 

@@ -164,7 +164,7 @@ tags:
 
 # --- J4 FIELDS filter ---
 - tapOn:
-    id: 'project.chip-filter'
+    id: 'project.filter-button'
 - extendedWaitUntil:
     visible:
       id: 'filters.sheet'
@@ -185,7 +185,7 @@ tags:
     timeout: 10000
 - assertVisible: 'Paint wall ${RUN}.*'
 - tapOn:
-    id: 'project.chip-filter'
+    id: 'project.filter-button'
 - tapOn:
     id: 'filters.reset'
 - tapOn:

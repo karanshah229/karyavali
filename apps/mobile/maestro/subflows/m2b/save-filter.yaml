@@ -1,0 +1,31 @@
+# With the Filter sheet open: "Save filter…" → name ${NAME} → Save, then back on J3 (the sheet
+# closes before the dialog opens; "Show" is tapped only if it is still up).
+appId: com.karyavali.app
+---
+- scrollUntilVisible:
+    element:
+      id: 'filters.save'
+    direction: DOWN
+- tapOn:
+    id: 'filters.save'
+- extendedWaitUntil:
+    visible:
+      id: 'save-filter.dialog'
+    timeout: 10000
+- tapOn:
+    id: 'save-filter.name-input'
+- eraseText: 40
+- inputText: '${NAME}'
+- tapOn:
+    id: 'save-filter.save'
+- extendedWaitUntil:
+    notVisible:
+      id: 'save-filter.dialog'
+    timeout: 10000
+- runFlow:
+    when:
+      visible:
+        id: 'filters.show'
+    commands:
+      - tapOn:
+          id: 'filters.show'

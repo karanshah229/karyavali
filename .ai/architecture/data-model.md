@@ -290,7 +290,7 @@ M2a writes no `inbox/*` docs and sends no pushes (E39). `onCommentWrite` compute
 | Reminders (E25) | `tasks/{t}.remindedFor {pid: timestamp}`, reset when `dueAt` changes; replaces the single `remindedAt` |
 | Push (E35, E38) | payload `{inboxId, type, projectId, taskId?, commentId?, badge}`; thread/group = taskId; `status` and `completed` pushes collapse on `status-{taskId}`; a move to Done sends only "Completed" |
 | Attachments (E17, E30) | `attachments/{id}` adds `thumbPath, width, height, deletedAt, commentId?`; `comments.attachmentIds` (max 4) |
-| Saved filters (E33) | `people/{pid}/savedFilters/{id}` `{name, scope, projectId?, query, createdAt}` |
+| Saved filters (E33) | `people/{pid}/savedFilters/{id}` `{name, scope, projectId?, query, order?, createdAt}` |
 | Number change | `reassignPerson` callable as described above |
 
 ## M2b additions (backend-m2b, 2026-12-05)
@@ -357,7 +357,7 @@ M2b (reach) backend as built. Contracts live in `packages/shared/src/{notificati
 
 ### Saved filters (E33)
 
-`savedFilters/{id}` `{name (1–60), scope: project|my_tasks, projectId (project scope only), query (≤ 20 keys), createdAt, updatedAt}`. Rules validate shape and owner; 10 per place and unique names are enforced by `buildSavedFilter` / `renameSavedFilter` (`canSaveFilter`, `savedFilterNameTaken`).
+`savedFilters/{id}` `{name (1–60), scope: project|my_tasks|projects, projectId (project scope only), query (≤ 20 keys), order? (int 0–1000, the user's order in the place; absent on filters saved before D12/D13, which sort first by createdAt), createdAt, updatedAt}`. `projects` is the Projects list's saved views (F-5k). Rules validate shape and owner; 10 per place and unique names are enforced by `buildSavedFilter` / `renameSavedFilter` (`canSaveFilter`, `savedFilterNameTaken`).
 
 ### Number change (`reassignPerson`, L7)
 

@@ -1,5 +1,5 @@
 # Assignment on one device (ux-spec 12.4.2, 12.5, 12.15): T10 in Assign mode, a non-member gets
-# task-only access ("Also add to project" off by default, Owner only), the "Mine" chip appears once
+# task-only access ("Also add to project" off by default, Owner only), the Assignee "Me" filter appears once
 # two people are involved and filters to my tasks, J4 "People" filter by the other person, the
 # card shows the assignee, and J5 "People" → "Default completion" → Everyone completes.
 appId: com.karyavali.app
@@ -19,9 +19,17 @@ tags:
     env:
       TITLE_A: 'Mine task ${RUN}'
       TITLE_B: 'Ravi task ${RUN}'
-# No Mine chip while only one person is involved.
+# No Assignee section (so no "Me") while only one person is involved.
+- tapOn:
+    id: 'project.filter-button'
+- extendedWaitUntil:
+    visible:
+      id: 'filters.sheet'
+    timeout: 10000
 - assertNotVisible:
-    id: 'project.chip-mine'
+    id: 'filters.assignee-.*'
+- tapOn:
+    id: 'filters.show'
 
 # Assign "Mine task" to me.
 - runFlow:
@@ -92,29 +100,50 @@ tags:
     timeout: 60000
 - back
 
-# Mine chip: two people involved now.
-- extendedWaitUntil:
-    visible:
-      id: 'project.chip-mine'
-    timeout: 20000
+# Assignee "Me" (the former Mine chip, F-5h): two people involved now.
 - tapOn:
     id: 'project.view-list'
 - tapOn:
-    id: 'project.chip-mine'
+    id: 'project.filter-button'
+- extendedWaitUntil:
+    visible:
+      id: 'filters.sheet'
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: 'filters.assignee-.*'
+      text: 'Me'
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: 'filters.assignee-.*'
+    text: 'Me'
+- tapOn:
+    id: 'filters.show'
 - extendedWaitUntil:
     notVisible: 'Ravi task ${RUN}.*'
     timeout: 10000
 - assertVisible: 'Mine task ${RUN}.*'
 - takeScreenshot: m2a-assign-02-mine
 - tapOn:
-    id: 'project.chip-mine'
+    id: 'project.filter-button'
+- scrollUntilVisible:
+    element:
+      id: 'filters.assignee-.*'
+      text: 'Me'
+    direction: DOWN
+- tapOn:
+    id: 'filters.assignee-.*'
+    text: 'Me'
+- tapOn:
+    id: 'filters.show'
 - extendedWaitUntil:
     visible: 'Ravi task ${RUN}.*'
     timeout: 10000
 
 # J4 People filter: Ravi Contact.
 - tapOn:
-    id: 'project.chip-filter'
+    id: 'project.filter-button'
 - extendedWaitUntil:
     visible:
       id: 'filters.sheet'
@@ -135,7 +164,7 @@ tags:
     timeout: 10000
 - assertVisible: 'Ravi task ${RUN}.*'
 - tapOn:
-    id: 'project.chip-filter'
+    id: 'project.filter-button'
 - tapOn:
     id: 'filters.reset'
 - runFlow:

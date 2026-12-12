@@ -2,21 +2,15 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import {
   Archive,
   ArchiveRestore,
-  Bookmark,
   ArrowLeft,
   ArrowRight,
-  CalendarClock,
-  CalendarX,
-  ChevronsUp,
   Ellipsis,
   FolderX,
   Pencil,
   Pin,
   PinOff,
   Plus,
-  Search,
   Settings,
-  SlidersHorizontal,
   Trash2,
   UsersRound,
   SearchX,
@@ -26,13 +20,13 @@ import {
   ChevronsUpDown,
 } from 'lucide-react-native';
 import * as React from 'react';
-import { AccessibilityInfo, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Pressable, View } from 'react-native';
 
 import { firstColumnOf, SAVED_FILTER_LIMIT, type Column } from '@karyavali/shared';
 
 import { EmptyState } from '@/components/empty-state';
+import { SearchFilterBar, searchFilterBarTestIDs } from '@/components/search-filter-bar';
 import { ActionSheet, type SheetAction } from '@/components/ui/action-sheet';
-import { Chip } from '@/components/ui/chip';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { runAfterSheetsClose } from '@/components/ui/sheet';
@@ -49,6 +43,7 @@ import {
   isFiltered,
   localNoonOfDay,
   fieldIdOf,
+  foldQuickChips,
   matchesFilters,
   moveColumn,
   moveTask,
@@ -67,10 +62,9 @@ import {
   useProjectRole,
   useWriteErrors,
   type BoardFilters,
-  type QuickChip,
   type TaskDoc,
 } from '@/data';
-import { useSavedFilters } from '@/data/saved-filters';
+import { moveSavedFilterDoc, useSavedFilters } from '@/data/saved-filters';
 import { useFieldPickers } from '@/features/fields/components/use-field-pickers';
 import { Facepile, membersHref } from '@/features/members';
 import { usePersonDirectory } from '@/features/members/hooks/use-person-directory';
@@ -84,13 +78,12 @@ import {
 import { openQuickAdd, QuickAddFab } from '@/features/quick-add';
 import { blockerResolver, useTaskCompletion } from '@/features/tasks/components/completion-gate';
 import * as taskActions from '@/features/tasks/data/task-actions';
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
 import { BoardView, type CardAction, type SwimlaneProps } from '../components/board-view';
 import { CalendarView } from '../components/calendar-view';
-import { FilterSheet } from '../components/filter-sheet';
+import { FilterSheet, SortSheet } from '../components/filter-sheet';
 import { ListView, type ListSectionModel } from '../components/list-view';
 import { useSavedFilterManager } from '../components/saved-filter-dialogs';
 import { TableColumnsSheet } from '../components/table-columns-sheet';
@@ -108,7 +101,7 @@ import {
   boardSummary,
   boardToQuery,
   queryToBoard,
-  sameQuery,
+  savedBoardActive,
 } from '../domain/saved-filter-query';
 import { buildSwimlanes, defaultLanesBy } from '../domain/swimlanes';
 import { nextHeaderSort, visibleColumns, type CellContext } from '../domain/table';
@@ -117,22 +110,15 @@ import { projectSubHref, PROJECTS_HREF, taskHref as taskHrefString } from '../na
 import { useBoardPrefs, useProjectPrefs } from '../stores/board-prefs';
 import { BS } from '../strings';
 
-const QUICK_ICONS: Record<QuickChip, typeof CalendarClock> = {
-  dueSoon: CalendarClock,
-  overdue: CalendarX,
-  high: ChevronsUp,
-};
-
 /**
- * J3 Project screen: Board view and List view of one project, quick filter chips, in-project
- * search, filter and sort sheet, project ⋯ menu, column menus, the floating "+" (quick add with
+ * J3 Project screen: Board view and List view of one project, the search / filter / sort bar
+ * (F-5h: search box, Filter sheet with saved filters at the top, Sort sheet), project ⋯ menu, column menus, the floating "+" (quick add with
  * the status in view) and the card / row menus.
  */
 export function ProjectScreen() {
   const { projectId: rawId } = useLocalSearchParams<{ projectId: string }>();
   const projectId = rawId ?? '';
   const router = useRouter();
-  const { colors } = useColorScheme();
   const pid = useAuthStore((s) => s.pid);
 
   const projectState = useProject(projectId);
@@ -157,16 +143,17 @@ export function ProjectScreen() {
   const { pins, projects: pinnedProjects, tasks: pinnedTasks } = usePinLookup();
   const failedIds = useWriteErrors((s) => s.errors);
   const prefs = useProjectPrefs(projectId);
+  // F-5h: quick chips stored before the bar are shown as Due / Priority choices.
   const filters: BoardFilters = React.useMemo(
-    () => ({ ...DEFAULT_FILTERS, ...prefs.filters }),
+    () => foldQuickChips({ ...DEFAULT_FILTERS, ...prefs.filters }),
     [prefs.filters],
   );
   const setFilters = (next: BoardFilters) => useBoardPrefs.getState().setFilters(projectId, next);
 
   const [now] = React.useState(() => Date.now());
   const [search, setSearch] = React.useState('');
-  const [searching, setSearching] = React.useState(false);
   const [filterOpen, setFilterOpen] = React.useState(false);
+  const [sortOpen, setSortOpen] = React.useState(false);
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [archiveOpen, setArchiveOpen] = React.useState(false);
   const [columnMenu, setColumnMenu] = React.useState<Column | null>(null);
@@ -199,9 +186,10 @@ export function ProjectScreen() {
   );
   const directory = usePersonDirectory(peopleIds);
   const completion = useTaskCompletion();
-  // Saved filters of this project (12.14): chips first in the row, "Save filter…" in J4.
+  // Saved filters of this project (12.14, D12/D13): at the top of the Filter sheet.
   const saved = useSavedFilters('project', projectId);
   const currentQuery = React.useMemo(() => boardToQuery(filters), [filters]);
+  const activeSaved = saved.place.find((f) => savedBoardActive(f.query, currentQuery)) ?? null;
   const savedManager = useSavedFilterManager({
     scope: 'project',
     projectId,
@@ -495,15 +483,6 @@ export function ProjectScreen() {
     project ? (
       <View className="flex-row items-center">
         <Pressable
-          testID={TestIds.project.searchButton}
-          onPress={() => setSearching(true)}
-          role="button"
-          accessibilityLabel={BS.searchInProject}
-          className="size-12 items-center justify-center"
-        >
-          <Icon as={Search} size={22} className="text-primary" />
-        </Pressable>
-        <Pressable
           testID={TestIds.project.moreButton}
           onPress={() => setMenuOpen(true)}
           role="button"
@@ -684,25 +663,14 @@ export function ProjectScreen() {
     ? columnActions
     : columnActions.filter((a) => a.key === 'archive-done');
 
-  const toggleQuick = (chip: QuickChip) =>
-    setFilters({
-      ...filters,
-      quick: filters.quick.includes(chip)
-        ? filters.quick.filter((c) => c !== chip)
-        : [...filters.quick, chip],
-    });
-  const toggleTag = (tagId: string) =>
-    setFilters({
-      ...filters,
-      tagIds: filters.tagIds.includes(tagId)
-        ? filters.tagIds.filter((t) => t !== tagId)
-        : [...filters.tagIds, tagId],
-    });
   const clearFilters = () => {
     useBoardPrefs.getState().resetFilters(projectId);
     setSearch('');
   };
 
+  const sortName = fieldIdOf(filters.sort)
+    ? (fieldDefs?.[fieldIdOf(filters.sort) as string]?.name ?? '')
+    : BS.filters.sort[filters.sort as keyof typeof BS.filters.sort];
   const noTasks = topLevel.length === 0;
   const noResults = !noTasks && matchCount === 0 && isFiltered(filters, search);
   const fabColumn =
@@ -750,110 +718,27 @@ export function ProjectScreen() {
           />
         ) : null}
       </View>
-      {searching ? (
-        <View className="mx-4 flex-row items-center gap-2">
-          <View className="min-h-12 flex-1 flex-row items-center gap-2 rounded-md border border-input bg-card px-3">
-            <Icon as={Search} size={18} className="text-muted-foreground" />
-            <TextInput
-              testID={TestIds.project.searchInput}
-              autoFocus
-              value={search}
-              onChangeText={setSearch}
-              placeholder={BS.searchPlaceholder}
-              placeholderTextColor={colors.mutedForeground}
-              accessibilityLabel={BS.searchInProject}
-              returnKeyType="search"
-              className="min-h-12 flex-1 text-foreground ios:text-body-ios android:text-body-android"
-            />
-          </View>
-          <Pressable
-            testID={TestIds.project.searchCancel}
-            onPress={() => {
-              setSearch('');
-              setSearching(false);
-            }}
-            role="button"
-            accessibilityLabel={BS.cancel}
-            className="min-h-12 justify-center px-2"
-          >
-            <Text className="text-primary">{BS.cancel}</Text>
-          </Pressable>
-        </View>
-      ) : (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerClassName="gap-2 px-4 py-1.5"
-        >
-          {saved.place.map((f) => (
-            <Chip
-              key={f.id}
-              testID={TestIds.savedFilters.projectChip(f.id)}
-              icon={Bookmark}
-              label={f.name}
-              accessibilityLabel={fmt(BS.savedFilters.chipLabel, { name: f.name })}
-              selected={sameQuery(f.query, currentQuery)}
-              onPress={() => setFilters(queryToBoard(f.query))}
-              onLongPress={() => savedManager.openManage(f)}
-            />
-          ))}
-          <Chip
-            testID={TestIds.project.chipFilter}
-            icon={SlidersHorizontal}
-            label={BS.chips.filter}
-            badge={countActiveFilters({ ...filters, quick: [], tagIds: [] }) || undefined}
-            selected={countActiveFilters({ ...filters, quick: [], tagIds: [] }) > 0 || !manual}
-            onPress={() => setFilterOpen(true)}
-          />
-          {peopleIds.length >= 2 && pid ? (
-            <Chip
-              testID={TestIds.project.chip('mine')}
-              icon={UsersRound}
-              label={BS.chips.mine}
-              selected={filters.assigneeIds?.length === 1 && filters.assigneeIds[0] === pid}
-              onPress={() =>
-                setFilters({
-                  ...filters,
-                  assigneeIds:
-                    filters.assigneeIds?.length === 1 && filters.assigneeIds[0] === pid
-                      ? []
-                      : [pid],
-                })
-              }
-            />
-          ) : null}
-          {(['dueSoon', 'overdue', 'high'] as const).map((chip) => (
-            <Chip
-              key={chip}
-              testID={TestIds.project.chip(chip)}
-              icon={QUICK_ICONS[chip]}
-              label={BS.chips[chip]}
-              selected={filters.quick.includes(chip)}
-              onPress={() => toggleQuick(chip)}
-            />
-          ))}
-          {Object.entries(project.tags).map(([id, tag]) => (
-            <Chip
-              key={id}
-              testID={TestIds.project.chipTag(id)}
-              label={tag.name}
-              selected={filters.tagIds.includes(id)}
-              onPress={() => toggleTag(id)}
-            />
-          ))}
-        </ScrollView>
-      )}
+      <SearchFilterBar
+        className="mx-4"
+        search={search}
+        onSearchChange={setSearch}
+        placeholder={BS.searchPlaceholder}
+        searchLabel={BS.searchInProject}
+        testIDs={searchFilterBarTestIDs('project')}
+        onFilterPress={() => setFilterOpen(true)}
+        filterCount={filterCount}
+        activeSavedFilter={activeSaved?.name ?? null}
+        // Calendar has no sort (12A.9); its sheet would be empty.
+        onSortPress={view === 'calendar' ? undefined : () => setSortOpen(true)}
+        activeSort={manual ? null : sortName}
+      />
       {!manual ? (
         <Text
           testID={TestIds.project.sortedNote}
           variant="footnote"
           className="mx-4 text-muted-foreground"
         >
-          {fmt(BS.sortedNote, {
-            sort: fieldIdOf(filters.sort)
-              ? (fieldDefs?.[fieldIdOf(filters.sort) as string]?.name ?? '')
-              : BS.filters.sort[filters.sort as keyof typeof BS.filters.sort],
-          })}
+          {fmt(BS.sortedNote, { sort: sortName })}
         </Text>
       ) : null}
       {viewerNote ? (
@@ -1025,19 +910,27 @@ export function ProjectScreen() {
         onChange={setFilters}
         onReset={clearFilters}
         count={matchCount}
-        showGroup={view === 'list'}
-        showSort={view !== 'calendar'}
-        lanes={
-          view === 'swimlanes'
-            ? {
-                value: lanesBy,
-                onChange: (v) => useBoardPrefs.getState().setLanesBy(projectId, v),
-              }
-            : undefined
-        }
         tags={project.tags}
         fieldDefs={fieldDefs}
         people={peopleIds.map((id) => ({ personId: id, name: directory.get(id).name }))}
+        me={pid}
+        saved={{
+          items: saved.place,
+          activeId: activeSaved?.id ?? null,
+          onApply: (id) => {
+            const f = saved.place.find((x) => x.id === id);
+            if (f) setFilters(queryToBoard(f.query));
+          },
+          // F-5e: tapping the selected one clears it (filters, sort and group back to default).
+          onClear: () => useBoardPrefs.getState().resetFilters(projectId),
+          onMove: (id, direction) => moveSavedFilterDoc(saved.place, { id }, direction),
+          onOptions: (id) => {
+            const f = saved.place.find((x) => x.id === id);
+            if (!f) return;
+            setFilterOpen(false);
+            runAfterSheetsClose(() => savedManager.openManage(f));
+          },
+        }}
         canSaveFilter={canSaveFilter}
         onSaveFilter={() => {
           setFilterOpen(false);
@@ -1052,6 +945,23 @@ export function ProjectScreen() {
             ),
           );
         }}
+      />
+      <SortSheet
+        open={sortOpen}
+        onClose={() => setSortOpen(false)}
+        filters={filters}
+        onChange={setFilters}
+        showGroup={view === 'list'}
+        showSort={view !== 'calendar'}
+        lanes={
+          view === 'swimlanes'
+            ? {
+                value: lanesBy,
+                onChange: (v) => useBoardPrefs.getState().setLanesBy(projectId, v),
+              }
+            : undefined
+        }
+        fieldDefs={fieldDefs}
       />
       {savedManager.element}
       {completion.element}

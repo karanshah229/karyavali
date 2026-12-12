@@ -26,7 +26,7 @@ import {
   where,
   type Firestore,
 } from 'firebase/firestore';
-import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   buildAttachment,
   buildDevice,
@@ -315,6 +315,39 @@ describe('devices, prefs, saved filters', () => {
     );
     await assertFails(setDoc(doc(as('alice'), 'people/alice/savedFilters/f5'), { ...f, name: '' }));
     await assertFails(setDoc(doc(as('bob'), 'people/alice/savedFilters/f6'), f));
+  });
+
+  it('saved filters: order (F-5d) and the Projects list place (F-5k)', async () => {
+    const f = replaceServerTime(
+      buildSavedFilter({
+        name: 'Mine',
+        scope: 'project',
+        projectId: 'P',
+        query: { mine: true },
+        existing: [],
+      }),
+      ts,
+    );
+    const ref = (id: string) => doc(as('alice'), `people/alice/savedFilters/${id}`);
+    expect(f.order).toBe(0);
+    await assertSucceeds(setDoc(ref('o1'), f));
+    await assertSucceeds(updateDoc(ref('o1'), { order: 3, updatedAt: ts }));
+    // Filters saved before ordering have no `order` and stay valid.
+    const legacy: Record<string, unknown> = { ...f };
+    delete legacy.order;
+    await assertSucceeds(setDoc(ref('o2'), legacy));
+    await assertSucceeds(updateDoc(ref('o2'), { name: 'Old', updatedAt: ts }));
+    await assertFails(updateDoc(ref('o1'), { order: -1, updatedAt: ts }));
+    await assertFails(updateDoc(ref('o1'), { order: 1.5, updatedAt: ts }));
+    await assertFails(updateDoc(ref('o1'), { order: '2', updatedAt: ts }));
+    await assertFails(updateDoc(ref('o1'), { order: 1001, updatedAt: ts }));
+    const views = replaceServerTime(
+      buildSavedFilter({ name: 'Views', scope: 'projects', query: {}, existing: [] }),
+      ts,
+    );
+    await assertSucceeds(setDoc(ref('p1'), views));
+    await assertFails(setDoc(ref('p2'), { ...views, projectId: 'P' }));
+    await assertFails(setDoc(ref('p3'), { ...views, scope: 'everything' }));
   });
 
   it('saved filters: the query has only known keys with valid shapes', async () => {

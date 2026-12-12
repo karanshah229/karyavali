@@ -39,7 +39,8 @@ export type SortKey = (typeof SORT_KEYS)[number] | FieldKey;
 export const GROUP_KEYS = ['status', 'priority', 'due', 'tag', 'none'] as const;
 /** M4: Select fields group the List as `field:{fieldId}` (12B.6). */
 export type GroupKey = (typeof GROUP_KEYS)[number] | FieldKey;
-export const DUE_FILTERS = ['any', 'overdue', 'today', 'week', 'none'] as const;
+/** `soon`: due in the next 3 days, not overdue (the former "Due soon" chip, F-5h). */
+export const DUE_FILTERS = ['any', 'overdue', 'soon', 'today', 'week', 'none'] as const;
 export type DueFilter = (typeof DUE_FILTERS)[number];
 export type PriorityFilter = Priority | 'none';
 export const QUICK_CHIPS = ['dueSoon', 'overdue', 'high'] as const;
@@ -57,7 +58,11 @@ export type BoardFilters = {
   due: DueFilter;
   /** Tasks must carry every one of these tags (from J4 and tag chips). */
   tagIds: string[];
-  /** Quick chips under the view switcher, combined with AND. */
+  /**
+   * Former J3 quick chips (F-5h removed the chips row). Kept so old saved filters and stored
+   * prefs still apply; `foldQuickChips` turns them into Due / Priority choices, and only a chip
+   * that cannot be folded (it conflicts with the Due choice) stays here.
+   */
   quick: QuickChip[];
   /**
    * M2 People filter (J4 "Assignee", J3 "Mine", J12 "Show their tasks"): tasks assigned to any of
@@ -114,6 +119,32 @@ export function isFiltered(f: BoardFilters, search = ''): boolean {
 }
 
 const DUE_SOON_DAYS = 3;
+const HIGH_OR_ABOVE: PriorityFilter[] = ['urgent', 'high'];
+
+/**
+ * F-5h: the former quick chips as section choices. "Overdue" / "Due soon" become the Due choice
+ * (when Due is Any), "High priority" becomes Priority Urgent + High (or narrows a Priority choice
+ * to those). A chip that would change the result is kept in `quick`.
+ */
+export function foldQuickChips(f: BoardFilters): BoardFilters {
+  if (!f.quick?.length) return f.quick ? f : { ...f, quick: [] };
+  let { due, priorities } = f;
+  const kept: QuickChip[] = [];
+  for (const chip of f.quick) {
+    if (chip === 'high') {
+      const next = priorities.length
+        ? priorities.filter((p) => HIGH_OR_ABOVE.includes(p))
+        : [...HIGH_OR_ABOVE];
+      if (next.length) priorities = next;
+      else kept.push(chip);
+      continue;
+    }
+    const target: DueFilter = chip === 'overdue' ? 'overdue' : 'soon';
+    if (due === 'any' || due === target) due = target;
+    else kept.push(chip);
+  }
+  return { ...f, due, priorities, quick: kept };
+}
 
 function normalise(text: string): string {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -143,6 +174,9 @@ export function matchesFilters(
     case 'overdue':
       if (!overdue) return false;
       break;
+    case 'soon':
+      if (!dueSoon(due, overdue, nowMs)) return false;
+      break;
     case 'today':
       if (!isDueToday(due, nowMs)) return false;
       break;
@@ -161,11 +195,7 @@ export function matchesFilters(
   for (const chip of f.quick) {
     if (chip === 'overdue' && !overdue) return false;
     if (chip === 'high' && priority !== 'high' && priority !== 'urgent') return false;
-    if (chip === 'dueSoon') {
-      if (due == null || overdue) return false;
-      const days = dayOffset(due, nowMs);
-      if (days < 0 || days > DUE_SOON_DAYS) return false;
-    }
+    if (chip === 'dueSoon' && !dueSoon(due, overdue, nowMs)) return false;
   }
   const q = normalise(search.trim());
   if (q) {
@@ -176,6 +206,12 @@ export function matchesFilters(
     if (!q.split(/\s+/).every((word) => haystack.includes(word))) return false;
   }
   return true;
+}
+
+function dueSoon(due: number | null, overdue: boolean, nowMs: number): boolean {
+  if (due == null || overdue) return false;
+  const days = dayOffset(due, nowMs);
+  return days >= 0 && days <= DUE_SOON_DAYS;
 }
 
 export const PRIORITY_RANK: Record<PriorityFilter, number> = {

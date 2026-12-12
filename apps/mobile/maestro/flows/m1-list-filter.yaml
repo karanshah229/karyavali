@@ -1,5 +1,5 @@
-# J3 List view + J4 Filter and sort: priority filter shows only the High task, the "High priority"
-# chip does the same, sort by Due date shows the "Sorted by" note; Reset clears.
+# J3 List view + the F-5h bar: the priority filter shows only the High task, search narrows the
+# list, sort by Due date (sort icon) shows the "Sorted by" note; Reset clears.
 appId: com.karyavali.app
 name: M1 - List view, filter and sort
 tags:
@@ -48,7 +48,7 @@ tags:
 
 # Filter: priority High.
 - tapOn:
-    id: 'project.chip-filter'
+    id: 'project.filter-button'
 - extendedWaitUntil:
     visible:
       id: 'filters.sheet'
@@ -64,7 +64,7 @@ tags:
 - assertVisible: 'Alpha ${RUN}.*'
 # Reset.
 - tapOn:
-    id: 'project.chip-filter'
+    id: 'project.filter-button'
 - tapOn:
     id: 'filters.reset'
 - tapOn:
@@ -73,25 +73,27 @@ tags:
     visible: 'Beta ${RUN}.*'
     timeout: 10000
 
-# Quick chip "High priority".
+# Search in the bar (F-5h: replaces the quick chips), then clear it.
 - tapOn:
-    id: 'project.chip-high'
+    id: 'project.search-input'
+- inputText: 'Alpha ${RUN}'
 - extendedWaitUntil:
     notVisible: 'Beta ${RUN}.*'
     timeout: 10000
+- hideKeyboard
 - tapOn:
-    id: 'project.chip-high'
+    id: 'project.search-clear'
 - extendedWaitUntil:
     visible: 'Beta ${RUN}.*'
     timeout: 10000
 
-# Sort by Due date: footnote, Beta (has a date) first.
+# Sort by Due date (sort icon): footnote, Beta (has a date) first.
 - tapOn:
-    id: 'project.chip-filter'
+    id: 'project.sort-button'
 - tapOn:
     id: 'filters.sort-dueat'
 - tapOn:
-    id: 'filters.show'
+    id: 'sort.done'
 - extendedWaitUntil:
     visible:
       id: 'project.sorted-note'
@@ -103,7 +105,7 @@ tags:
 - takeScreenshot: m1-list-03-sorted
 # Back to Manual + Board for the next run of this project (remembered per project).
 - tapOn:
-    id: 'project.chip-filter'
+    id: 'project.filter-button'
 - tapOn:
     id: 'filters.reset'
 - tapOn:

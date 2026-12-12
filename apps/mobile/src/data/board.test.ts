@@ -2,6 +2,7 @@ import { defaultColumns, keyBetween } from '@karyavali/shared';
 
 import {
   countActiveFilters,
+  foldQuickChips,
   DEFAULT_FILTERS,
   groupByColumn,
   groupForList,
@@ -111,6 +112,22 @@ describe('filters', () => {
     expect(countActiveFilters(quick)).toBe(2);
     expect(matchesFilters(overdue, f({ quick: ['overdue'] }), NOW)).toBe(true);
     expect(matchesFilters(soon, f({ quick: ['overdue'] }), NOW)).toBe(false);
+  });
+
+  it('Due soon is a Due choice, and old quick chips fold into the sections (F-5h)', () => {
+    const soonDue = f({ due: 'soon' });
+    expect([overdue, soon, later, none].filter((t) => matchesFilters(t, soonDue, NOW))).toEqual([
+      soon,
+    ]);
+    const folded = foldQuickChips(f({ quick: ['dueSoon', 'high'] }));
+    expect(folded).toMatchObject({ due: 'soon', priorities: ['urgent', 'high'], quick: [] });
+    expect([overdue, soon, later, none].filter((t) => matchesFilters(t, folded, NOW))).toEqual([
+      soon,
+    ]);
+    expect(foldQuickChips(f({ due: 'week', quick: ['overdue'] })).quick).toEqual(['overdue']);
+    expect(foldQuickChips(f({ priorities: ['low'], quick: ['high'] })).quick).toEqual(['high']);
+    const plain = f();
+    expect(foldQuickChips(plain)).toBe(plain);
   });
 
   it('filters by status type, priority, due and tags', () => {

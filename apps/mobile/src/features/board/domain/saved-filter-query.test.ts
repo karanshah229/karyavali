@@ -13,6 +13,7 @@ import {
   queryToBoard,
   queryToMyTasks,
   sameQuery,
+  savedBoardActive,
 } from './saved-filter-query';
 
 const ctx = {
@@ -58,6 +59,30 @@ describe('board <-> saved query', () => {
     expect(queryToBoard({ sort: 'bogus:up', group: 'x', quick: ['nope' as never] })).toEqual(
       DEFAULT_FILTERS,
     );
+  });
+
+  it('maps saved filters with the former quick chips onto the sections (F-5h)', () => {
+    const legacy = { quick: ['dueSoon', 'high'] as ('dueSoon' | 'high')[], assigneeIds: ['me'] };
+    const f = queryToBoard(legacy);
+    expect(f).toMatchObject({
+      due: 'soon',
+      priorities: ['urgent', 'high'],
+      assigneeIds: ['me'],
+      quick: [],
+    });
+    expect(queryToBoard({ quick: ['overdue'] })).toMatchObject({ due: 'overdue', quick: [] });
+    // High narrows a Priority choice; Due soon stays a chip when Due already says otherwise.
+    expect(
+      queryToBoard({ priorities: ['high', 'low'], due: ['today'], quick: ['high', 'dueSoon'] }),
+    ).toMatchObject({ priorities: ['high'], due: 'today', quick: ['dueSoon'] });
+    // Due soon is stored as the former chip; applying the saved filter selects it.
+    expect(boardToQuery(f)).toEqual({
+      priorities: ['urgent', 'high'],
+      assigneeIds: ['me'],
+      quick: ['dueSoon'],
+    });
+    expect(savedBoardActive(legacy, boardToQuery(f))).toBe(true);
+    expect(savedBoardActive(legacy, {})).toBe(false);
   });
 
   it('compares queries regardless of order', () => {

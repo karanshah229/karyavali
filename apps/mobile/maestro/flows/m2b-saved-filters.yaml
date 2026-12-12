@@ -1,6 +1,7 @@
-# Saved filters (ux-spec 12.14): J4 priority High → "Save filter…" dialog → name → the saved
-# chip appears at the start of the J3 chips row; Reset shows everything; tapping the saved chip
-# applies it again; long-press → Delete → confirm removes it.
+# Saved filters (ux-spec 12.14, D12/D13): Filter sheet priority High → "Save filter…" → name →
+# the saved filter is listed at the top of the Filter sheet, selected; tapping it again clears it
+# (F-5e), tapping it once more applies it; a second saved filter moves up above it (F-5d);
+# ⋯ → Delete → confirm removes both.
 appId: com.karyavali.app
 name: M2b - Saved filters
 tags:
@@ -29,88 +30,107 @@ tags:
       TITLE: 'Urgent ${RUN}'
 - runFlow: ../subflows/m1/close-quick-add.yaml
 
-# J4: High priority, then Save filter…
+# Filter sheet: High priority, then Save filter…
 - tapOn:
-    id: 'project.chip-filter'
+    id: 'project.filter-button'
 - extendedWaitUntil:
     visible:
       id: 'filters.sheet'
     timeout: 10000
 - tapOn:
     id: 'filters.priority-high'
-- scrollUntilVisible:
-    element:
-      id: 'filters.save'
-    direction: DOWN
-- tapOn:
-    id: 'filters.save'
-- extendedWaitUntil:
-    visible:
-      id: 'save-filter.dialog'
-    timeout: 10000
-- takeScreenshot: m2b-saved-01-dialog
-- tapOn:
-    id: 'save-filter.name-input'
-- eraseText: 40
-- inputText: 'Hot ${RUNKEY}'
-- tapOn:
-    id: 'save-filter.save'
-- extendedWaitUntil:
-    notVisible:
-      id: 'save-filter.dialog'
-    timeout: 10000
 - runFlow:
-    when:
-      visible:
-        id: 'filters.show'
-    commands:
-      - tapOn:
-          id: 'filters.show'
-- extendedWaitUntil:
-    visible:
-      id: 'project.saved-filter-.*'
-      text: '.*Hot ${RUNKEY}.*'
-    timeout: 15000
+    file: ../subflows/m2b/save-filter.yaml
+    env:
+      NAME: 'Hot ${RUNKEY}'
 - assertVisible: 'Urgent ${RUN}.*'
 - assertNotVisible: 'Plain ${RUN}.*'
-- takeScreenshot: m2b-saved-02-chip
 
-# Reset → everything; the saved chip applies the filter again.
+# Listed at the top of the Filter sheet and selected; tapping it again clears it (F-5e).
 - tapOn:
-    id: 'project.chip-filter'
+    id: 'project.filter-button'
+- extendedWaitUntil:
+    visible:
+      id: 'saved-filter.item-.*'
+      text: '.*Hot ${RUNKEY}.*'
+    timeout: 15000
+- assertVisible:
+    id: 'saved-filter.item-.*'
+    text: '.*Hot ${RUNKEY}.*'
+    selected: true
+- takeScreenshot: m2b-saved-02-list
 - tapOn:
-    id: 'filters.reset'
+    id: 'saved-filter.item-.*'
+    text: '.*Hot ${RUNKEY}.*'
 - tapOn:
     id: 'filters.show'
 - extendedWaitUntil:
     visible: 'Plain ${RUN}.*'
     timeout: 10000
+
+# Tapping it applies it again.
 - tapOn:
-    id: 'project.saved-filter-.*'
+    id: 'project.filter-button'
+- tapOn:
+    id: 'saved-filter.item-.*'
     text: '.*Hot ${RUNKEY}.*'
+- tapOn:
+    id: 'filters.show'
 - extendedWaitUntil:
     notVisible: 'Plain ${RUN}.*'
     timeout: 10000
 - assertVisible: 'Urgent ${RUN}.*'
 
-# Long-press → Delete → confirm.
-- longPressOn:
-    id: 'project.saved-filter-.*'
+# A second saved filter (No priority), then Move up puts it first (F-5d).
+- tapOn:
+    id: 'project.filter-button'
+- tapOn:
+    id: 'filters.reset'
+- tapOn:
+    id: 'filters.priority-none'
+- runFlow:
+    file: ../subflows/m2b/save-filter.yaml
+    env:
+      NAME: 'Calm ${RUNKEY}'
+- tapOn:
+    id: 'project.filter-button'
+- extendedWaitUntil:
+    visible:
+      id: 'saved-filter.item-.*'
+      text: '.*Calm ${RUNKEY}.*'
+    timeout: 15000
+- assertVisible:
     text: '.*Hot ${RUNKEY}.*'
+    above:
+      text: '.*Calm ${RUNKEY}.*'
+- tapOn: 'Move Calm ${RUNKEY} up'
 - extendedWaitUntil:
     visible:
-      id: 'saved-filter.delete'
-    timeout: 10000
+      text: '.*Calm ${RUNKEY}.*'
+      above:
+        text: '.*Hot ${RUNKEY}.*'
+    timeout: 15000
+- takeScreenshot: m2b-saved-03-moved
+
+# ⋯ → Delete → confirm, for both.
+- runFlow:
+    file: ../subflows/m2b/delete-saved-filter.yaml
+    env:
+      NAME: 'Calm ${RUNKEY}'
 - tapOn:
-    id: 'saved-filter.delete'
-- extendedWaitUntil:
-    visible:
-      id: 'saved-filter.delete-confirm'
-    timeout: 10000
+    id: 'project.filter-button'
+- runFlow:
+    file: ../subflows/m2b/delete-saved-filter.yaml
+    env:
+      NAME: 'Hot ${RUNKEY}'
 - tapOn:
-    id: 'saved-filter.delete-confirm'
+    id: 'project.filter-button'
 - extendedWaitUntil:
     notVisible:
-      id: 'project.saved-filter-.*'
+      id: 'saved-filter.item-.*'
     timeout: 15000
+- tapOn:
+    id: 'filters.reset'
+- tapOn:
+    id: 'filters.show'
 - runFlow: ../subflows/m1/archive-project.yaml

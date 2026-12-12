@@ -116,6 +116,12 @@ export const BS = {
   priority: { urgent: 'Urgent', high: 'High', medium: 'Medium', low: 'Low', none: 'No priority' },
   filters: {
     title: 'Filter and sort',
+    /** F-5h: the bar's two sheets (filter icon, sort icon). */
+    filterTitle: 'Filter',
+    sortTitle: 'Sort',
+    done: 'Done',
+    /** F-5h: first Assignee option (the former "Mine" chip). */
+    me: 'Me',
     sortBy: 'Sort by',
     sort: {
       manual: 'Manual',
@@ -145,6 +151,8 @@ export const BS = {
     dueOptions: {
       any: 'Any',
       overdue: 'Overdue',
+      /** F-5h: the former "Due soon" chip (next 3 days). */
+      soon: 'Due soon',
       today: 'Today',
       week: 'This week',
       none: 'No due date',

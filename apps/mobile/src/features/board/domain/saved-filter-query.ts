@@ -16,6 +16,7 @@ import {
   DEFAULT_FILTERS,
   DUE_FILTERS,
   fieldIdOf,
+  foldQuickChips,
   GROUP_KEYS,
   QUICK_CHIPS,
   SORT_KEYS,
@@ -72,14 +73,23 @@ export function boardToQuery(f: BoardFilters): StoredQuery {
     due: due ? [due] : undefined,
     tagIds: [...f.tagIds],
     assigneeIds: [...(f.assigneeIds ?? [])],
-    quick: [...f.quick],
+    // Due "Due soon" has no stored Due value: it is stored as the former quick chip (F-5h).
+    quick:
+      f.due === 'soon' && !f.quick.includes('dueSoon') ? [...f.quick, 'dueSoon'] : [...f.quick],
     // M4 (E69): field filters are saved with the rest.
     fields: f.fields && Object.keys(f.fields).length ? { ...f.fields } : undefined,
   });
 }
 
-/** Stored query → J3/J4 state (unknown values fall back to the default). */
+/**
+ * Stored query → J3/J4 state (unknown values fall back to the default). Former quick chips
+ * ("Overdue", "Due soon", "High priority") come back as Due / Priority choices (F-5h).
+ */
 export function queryToBoard(q: StoredQuery): BoardFilters {
+  return foldQuickChips(rawQueryToBoard(q));
+}
+
+function rawQueryToBoard(q: StoredQuery): BoardFilters {
   // "{sort}:{dir}"; M4 field sorts are "field:{id}:{dir}".
   const rawSort = q.sort ?? '';
   const cut = rawSort.lastIndexOf(':');
@@ -154,6 +164,14 @@ function canonical(q: StoredQuery): string {
 /** Is the saved query the one on screen (chip selected, check in the menu)? */
 export function sameQuery(a: StoredQuery, b: StoredQuery): boolean {
   return canonical(a) === canonical(b);
+}
+
+/**
+ * Is this saved project filter the one on screen? Compares what applying it gives, so a filter
+ * saved with the former quick chips still shows as selected after they were folded (F-5h).
+ */
+export function savedBoardActive(saved: StoredQuery, current: StoredQuery): boolean {
+  return sameQuery(boardToQuery(queryToBoard(saved)), current);
 }
 
 const NAME_MAX = 60;
