@@ -11,6 +11,7 @@ import {
   MAX_UI_TASK_DEPTH,
   sortColumns,
   taskDepth,
+  uniqueProjectKey,
   validateChecklistText,
   validateColumns,
   validateProjectDescription,
@@ -78,6 +79,21 @@ describe('project key', () => {
     expect(deriveProjectKey('X')).toBe('');
     for (const name of ['Home setup', 'Trip to Goa 2027', 'Groceries'])
       expect(validateProjectKey(deriveProjectKey(name))).toBeNull();
+  });
+  it('unique project key: derived, falls back to PR, numbered when in use (D9)', () => {
+    expect(uniqueProjectKey('Home setup')).toBe('HS');
+    expect(uniqueProjectKey('!!')).toBe('PR');
+    expect(uniqueProjectKey('X', ['PR'])).toBe('PR2');
+    expect(uniqueProjectKey('Home setup', ['HS'])).toBe('HS2');
+    expect(uniqueProjectKey('Home setup', ['HS', 'HS2'])).toBe('HS3');
+    expect(uniqueProjectKey('Groceries', ['GROCE'])).toBe('GROC2');
+    const taken = ['GROCE', ...Array.from({ length: 8 }, (_, i) => `GROC${i + 2}`)];
+    expect(uniqueProjectKey('Groceries', taken)).toBe('GRO10');
+    for (const [name, inUse] of [
+      ['Home', ['HOME']],
+      ['a b', ['AB', 'AB2']],
+    ] as const)
+      expect(validateProjectKey(uniqueProjectKey(name, inUse), inUse)).toBeNull();
   });
 });
 

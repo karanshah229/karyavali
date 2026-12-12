@@ -1,5 +1,5 @@
-# J2: Projects → New project → name + key → Create. Ends on the new project's screen (J3).
-# Params: NAME, KEY (2–5 letters, unique for the user).
+# J2: Projects → New project → name → Create. Ends on the new project's screen (J3).
+# Params: NAME. The key is made from the name (D9); a KEY param from older callers is ignored.
 appId: com.karyavali.app
 ---
 - runFlow: open-projects.yaml
@@ -12,12 +12,6 @@ appId: com.karyavali.app
 - tapOn:
     id: 'new-project.name-input'
 - inputText: ${NAME}
-# The keyboard can cover the Key field on a phone: hide it so the tap lands on the field.
-- hideKeyboard
-- tapOn:
-    id: 'new-project.key-input'
-- eraseText: 10
-- inputText: ${KEY}
 - hideKeyboard
 - tapOn:
     id: 'new-project.create'

@@ -19,11 +19,6 @@ tags:
     id: 'new-project.name-input'
 - inputText: 'Trip ${RUN}'
 - hideKeyboard
-- tapOn:
-    id: 'new-project.key-input'
-- eraseText: 10
-- inputText: 'J${RUNKEY}'
-- hideKeyboard
 - scrollUntilVisible:
     element:
       id: 'new-project.template-row'

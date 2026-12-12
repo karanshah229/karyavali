@@ -43,5 +43,6 @@ appId: com.karyavali.app
     timeout: 90000
 - assertVisible:
     id: 'export.file'
-    text: '.*N${RUNKEY}-.*\.csv.*'
+    # The key is made from the name (D9): Share … → S….
+    text: '.*S[A-Z0-9]*-.*\.csv.*'
 - takeScreenshot: m2b-export-02-file

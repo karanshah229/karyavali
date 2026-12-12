@@ -13,4 +13,4 @@ export { resolvePeople, shareInvite, type ResolvedPerson } from './data/invites'
 export { inviteMessage, inviteBannerText } from './domain/invite';
 export type { PickedPerson } from './domain/picker';
 export { usePersonDirectory, type PersonInfo } from './hooks/use-person-directory';
-export { membersHref } from './navigation';
+export { membersAddHref, membersHref } from './navigation';

@@ -114,7 +114,8 @@ tags:
 - extendedWaitUntil:
     visible:
       id: 'task.short-id'
-      text: '.*X${RUNKEY}-.*'
+      # The key is made from the name (D9): Target … → T…, Origin … → O….
+      text: '.*T[A-Z0-9]*-.*'
     timeout: 60000
 - takeScreenshot: m3-move-02-moved
 - back

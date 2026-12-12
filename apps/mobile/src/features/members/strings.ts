@@ -54,9 +54,9 @@ export const MS = {
     ownerTitle: 'Choose a new owner first',
     ownerBody: '{project} needs an owner. Transfer ownership, then leave.',
     ownerConfirm: 'Transfer ownership…',
-    aloneTitle: "You're the only member",
-    aloneBody: 'You can archive {project} instead.',
-    aloneConfirm: 'Archive project',
+    aloneTitle: "You're the last member",
+    aloneBody: 'Add another member to {project} before you leave.',
+    aloneConfirm: 'Add member',
   },
   transfer: {
     title: 'Choose the new owner',
@@ -175,6 +175,9 @@ export const MS = {
     members: 'Members ({n})',
     defaultCompletion: 'Default completion',
     defaultFootnote: 'Applies to new tasks. Each task can change it.',
+    // F-5n: what the setting means for a task with several assignees.
+    anyHelp: 'Anyone completes: the first assignee to mark it done completes the task.',
+    allHelp: 'Everyone completes: the task is done when every assignee has marked it done.',
     any: 'Anyone completes',
     anyDetail: 'The first person to mark it done completes it.',
     all: 'Everyone completes',

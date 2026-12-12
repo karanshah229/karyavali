@@ -114,6 +114,23 @@ export function deriveProjectKey(name: string): string {
   return key.length >= LIMITS.projectKeyMin ? key : '';
 }
 
+/**
+ * Internal project key (D9: keys are not shown or edited). Derived from the name, or "PR" when
+ * nothing usable can be derived; when the key is already used by one of the person's projects
+ * (the same rule as `validateProjectKey`'s key_taken), a number replaces the end: HS → HS2, HS3…
+ * Always passes `validateProjectKey(key, keysInUse)`.
+ */
+export function uniqueProjectKey(name: string, keysInUse: readonly string[] = []): string {
+  const base = deriveProjectKey(name) || 'PR';
+  if (validateProjectKey(base, keysInUse) === null) return base;
+  for (let n = 2; n < 10_000; n++) {
+    const suffix = String(n);
+    const key = base.slice(0, LIMITS.projectKeyMax - suffix.length) + suffix;
+    if (validateProjectKey(key, keysInUse) === null) return key;
+  }
+  return base;
+}
+
 /** Task titles: 1–500 characters after trimming, no newlines. */
 export function validateTaskTitle(title: unknown): ValidationCode | null {
   if (typeof title === 'string' && /[\r\n]/.test(title)) return 'newline';

@@ -182,22 +182,22 @@ describe('MembersScreen (J12)', () => {
     expect(mockRemove).toHaveBeenCalledWith('p1', 'amit', true);
   });
 
-  it('Owner leaving with others asks to transfer first', async () => {
+  it('Owner with others: Transfer ownership, no Leave (it lives in Project settings, F-5o)', async () => {
     mockRole = 'owner';
     await render(<MembersScreen />);
-    await fireEvent.press(screen.getByTestId(TestIds.members.leave));
-    expect(screen.getByText('Choose a new owner first')).toBeTruthy();
+    expect(screen.getByTestId(TestIds.members.transfer)).toBeTruthy();
+    expect(screen.queryByTestId(TestIds.members.leave)).toBeNull();
   });
 
-  it('Member: no Add, other rows have no menu, Leave confirms and pops to Projects', async () => {
+  it('Member: no Add, no Transfer, no Leave, and your own row has no menu', async () => {
     mockRole = 'member';
     await render(<MembersScreen />);
     expect(screen.queryByTestId(TestIds.members.add)).toBeNull();
     expect(screen.queryByTestId(TestIds.members.transfer)).toBeNull();
-    await fireEvent.press(screen.getByTestId(TestIds.members.leave));
-    await fireEvent.press(screen.getByTestId(TestIds.members.leaveConfirm));
-    expect(mockLeave).toHaveBeenCalledWith('p1');
-    expect(mockRouter.dismissTo).toHaveBeenCalled();
+    expect(screen.queryByTestId(TestIds.members.leave)).toBeNull();
+    await fireEvent.press(screen.getByTestId(TestIds.members.row('me')));
+    expect(screen.queryByTestId(TestIds.members.menu)).toBeNull();
+    expect(mockLeave).not.toHaveBeenCalled();
   });
   it('your row is labelled You but its avatar shows your initials, not "Y"', async () => {
     mockRole = 'owner';

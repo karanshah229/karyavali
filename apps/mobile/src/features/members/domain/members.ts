@@ -75,12 +75,14 @@ export type RowMenuItem =
   | 'send-invite'
   | 'add-member'
   | 'add-viewer'
-  | 'show-tasks'
-  | 'leave';
+  | 'show-tasks';
 
-/** Row menus (12.10 table). Empty = the row has no menu. */
+/**
+ * Row menus (12.10 table). Empty = the row has no menu. Your own row has none: Leave project
+ * lives in Project settings › Danger (F-5o).
+ */
 export function memberRowMenu(viewerRole: Role | null, row: MemberRow): RowMenuItem[] {
-  if (row.isYou) return viewerRole === 'member' || viewerRole === 'viewer' ? ['leave'] : [];
+  if (row.isYou) return [];
   if (viewerRole !== 'owner' || row.role === 'owner') return [];
   return row.pending
     ? ['role-member', 'role-viewer', 'send-invite', 'remove']
@@ -93,7 +95,10 @@ export function taskOnlyRowMenu(viewerRole: Role | null): RowMenuItem[] {
 
 export type LeaveOutcome = 'confirm' | 'transfer-first' | 'alone';
 
-/** Which Leave alert to show (12.10). */
+/**
+ * Which Leave alert to show (12.10, J5 Danger): a Member or Viewer confirms; an Owner with others
+ * transfers ownership first; an Owner who is the last member adds someone first (F-7b).
+ */
 export function leaveOutcome(role: Role | null, members: readonly MemberLike[], viewerId: string) {
   if (role !== 'owner') return 'confirm' as const;
   return members.some((m) => m.personId !== viewerId)

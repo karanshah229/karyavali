@@ -54,7 +54,9 @@ describe('J12 member rows', () => {
     const rows = buildMemberRows(members, 'me', nameOf);
     const [me, owner, priya, , rajesh] = rows;
     // Member viewing: own row = leave, others = no menu.
-    expect(memberRowMenu('member', me!)).toEqual(['leave']);
+    // Leave moved to Project settings › Danger (F-5o): your own row has no menu.
+    expect(memberRowMenu('member', me!)).toEqual([]);
+    expect(memberRowMenu('viewer', me!)).toEqual([]);
     expect(memberRowMenu('member', priya!)).toEqual([]);
     // Owner viewing.
     expect(memberRowMenu('owner', priya!)).toEqual(['role-member', 'role-viewer', 'remove']);

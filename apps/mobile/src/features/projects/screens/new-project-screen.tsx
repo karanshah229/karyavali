@@ -5,8 +5,8 @@ import { AccessibilityInfo, BackHandler, Keyboard, Platform, Pressable, View } f
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import {
-  deriveProjectKey,
   LIMITS,
+  uniqueProjectKey,
   validateProjectKey,
   validateProjectName,
 } from '@karyavali/shared';
@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
-import { createProject, sanitiseKey, useAllProjects } from '@/data';
+import { createProject, useAllProjects } from '@/data';
 import { projectHref } from '@/features/board/navigation';
 import {
   applyTemplateLook,
@@ -37,7 +37,7 @@ import { ProjectColorPicker } from '../components/project-color-picker';
 import { ProjectIcon, type ProjectColor } from '../components/project-icon';
 import { PS } from '../strings';
 
-/** Maps a key validation code to the J2 error copy, or null. */
+/** Maps a key validation code to error copy, or null (Import still shows a key; J2 does not, D9). */
 export function keyErrorText(
   code: ReturnType<typeof validateProjectKey>,
   key: string,
@@ -56,8 +56,9 @@ export function keyErrorText(
 }
 
 /**
- * J2 New project (sheet; full-screen on Android): icon and colour, Name (autofocus, max 40), Key
- * (derived from the name until edited), Description. Create pushes the new project's screen.
+ * J2 New project (sheet; full-screen on Android): icon and colour, Name (autofocus, max 40),
+ * Description. The key is internal (D9): made from the name, unique among my projects. Create
+ * pushes the new project's screen.
  * Cancel with a typed name asks "Discard this project?".
  */
 export function NewProjectScreen() {
@@ -67,14 +68,11 @@ export function NewProjectScreen() {
   const keysInUse = React.useMemo(() => projects.map((p) => p.key), [projects]);
 
   const [name, setName] = React.useState('');
-  const [key, setKey] = React.useState('');
-  const [keyEdited, setKeyEdited] = React.useState(false);
   const [description, setDescription] = React.useState('');
   const [color, setColor] = React.useState<ProjectColor>('brand');
   const [mode, setMode] = React.useState<'letters' | 'emoji'>('letters');
   const [emoji, setEmoji] = React.useState('');
   const [discardOpen, setDiscardOpen] = React.useState(false);
-  const [keyTouched, setKeyTouched] = React.useState(false);
   // M4 templates (12B.16): J22 / J23 are pages of this screen; the chosen template and whether
   // the person changed the icon or colour themselves (then a template doesn't override them).
   const [page, setPage] = React.useState<'form' | 'templates' | 'preview'>('form');
@@ -84,15 +82,9 @@ export function NewProjectScreen() {
   const [avatarTouched, setAvatarTouched] = React.useState(false);
   const saved = useMyTemplates();
 
-  const effectiveKey = keyEdited ? key : deriveProjectKey(name);
-  const keyCode = validateProjectKey(effectiveKey, keysInUse);
   const nameOk = validateProjectName(name) === null;
-  const canCreate = nameOk && keyCode === null;
+  const canCreate = nameOk;
   const dirty = name.trim().length > 0;
-  const keyError =
-    (keyTouched || keyEdited || name.length > 2) && effectiveKey
-      ? keyErrorText(keyCode, effectiveKey)
-      : null;
 
   // A typed name must not be lost to an accidental swipe (ux-spec §7).
   React.useEffect(() => {
@@ -151,6 +143,7 @@ export function NewProjectScreen() {
   const create = () => {
     if (!canCreate) return;
     const avatar = mode === 'emoji' && emoji.trim() ? emoji.trim() : null;
+    const effectiveKey = uniqueProjectKey(name, keysInUse);
     const projectId = chosen
       ? createProjectFromTemplate({
           template: chosen.entry.template,
@@ -319,33 +312,6 @@ export function NewProjectScreen() {
             accessibilityLabel={PS.newProject.name}
             returnKeyType="next"
           />
-        </Field>
-
-        <Field label={PS.newProject.key} help={PS.newProject.keyHelp}>
-          <Input
-            testID={TestIds.newProject.keyInput}
-            value={effectiveKey}
-            onChangeText={(t) => {
-              setKeyEdited(true);
-              setKey(sanitiseKey(t));
-            }}
-            onBlur={() => setKeyTouched(true)}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            maxLength={LIMITS.projectKeyMax}
-            accessibilityLabel={PS.newProject.key}
-            accessibilityHint={PS.newProject.keyHelp}
-          />
-          {keyError ? (
-            <Text
-              testID={TestIds.newProject.keyError}
-              variant="footnote"
-              className="text-destructive"
-              accessibilityLiveRegion="polite"
-            >
-              {keyError}
-            </Text>
-          ) : null}
         </Field>
 
         <Field label={PS.newProject.description}>

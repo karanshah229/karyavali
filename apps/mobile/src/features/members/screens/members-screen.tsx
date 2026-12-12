@@ -6,7 +6,6 @@ import {
   Eye,
   FolderX,
   ListFilter,
-  LogOut,
   Send,
   UserMinus,
   UserPen,
@@ -31,16 +30,13 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import {
   addMembers,
-  archiveProject,
   DEFAULT_FILTERS,
-  leaveProject,
   opsByPerson,
   removeMember,
   retryMemberOp,
@@ -74,7 +70,6 @@ import {
   assignmentCounts,
   buildMemberRows,
   buildTaskOnlyRows,
-  leaveOutcome,
   memberRowMenu,
   taskOnlyRowMenu,
   transferCandidates,
@@ -94,10 +89,12 @@ type MenuTarget = { kind: 'member'; row: MemberRow } | { kind: 'task-only'; row:
 
 /**
  * J12 Members (ux-spec 12.10): who is in this project and their roles, people with task-only
- * access, transfer ownership, leave, and the last member changes. Not on the Personal project.
+ * access, transfer ownership, and the last member changes. Not on the Personal project.
+ * Leave project lives in Project settings › Danger (F-5o); its "last member" alert opens this
+ * screen with `?add=1`, which opens Add people once.
  */
 export function MembersScreen() {
-  const { projectId = '' } = useLocalSearchParams<{ projectId: string }>();
+  const { projectId = '', add } = useLocalSearchParams<{ projectId: string; add?: string }>();
   const router = useRouter();
   const pid = useAuthStore((s) => s.pid) ?? '';
   const { fontScale } = useWindowDimensions();
@@ -116,7 +113,7 @@ export function MembersScreen() {
 
   const [menu, setMenu] = React.useState<MenuTarget | null>(null);
   const [removeFor, setRemoveFor] = React.useState<MemberRow | null>(null);
-  const [leaveOpen, setLeaveOpen] = React.useState(false);
+  const addOpened = React.useRef(false);
 
   const counts = React.useMemo(() => assignmentCounts(tasks.data), [tasks.data]);
   const memberIds = React.useMemo(() => members.data.map((m) => m.personId), [members.data]);
@@ -150,6 +147,19 @@ export function MembersScreen() {
   const ruleCount = removeFor
     ? rules.filter((r) => ruleReferences(r).personIds.includes(removeFor.personId)).length
     : 0;
+
+  // "Add member" from the last-member Leave alert (F-7b): open Add people once, for the Owner.
+  React.useEffect(() => {
+    if (add !== '1' || addOpened.current || !project || !isOwner) return;
+    addOpened.current = true;
+    picker.current?.present({
+      mode: 'add',
+      projectId: project.id,
+      projectName: project.name,
+      personal: false,
+      isOwner,
+    });
+  }, [add, project, isOwner]);
 
   // Removed while open, or not a project with members: 9.6 unavailable.
   if (!projectState.loading && (!project || project.personal || (role === null && !roleLoading))) {
@@ -240,9 +250,6 @@ export function MembersScreen() {
         });
         router.push(projectHref(project.id));
         break;
-      case 'leave':
-        setLeaveOpen(true);
-        break;
     }
   };
 
@@ -254,13 +261,6 @@ export function MembersScreen() {
   const menuActions: SheetAction[] = menu
     ? menuItems.map((item) => menuAction(item, menu, () => runMenu(item, menu)))
     : [];
-
-  const outcome = leaveOutcome(role, members.data, pid);
-  const leaveNow = () => {
-    if (!project) return;
-    leaveProject(project.id);
-    router.dismissTo(PROJECTS_HREF);
-  };
 
   const rowError = (personId: string): { retry(): void } | null => {
     const op = rowOps.get(personId);
@@ -408,24 +408,16 @@ export function MembersScreen() {
           </Section>
         ) : null}
 
-        <Section>
-          {isOwner && others.length > 0 ? (
+        {isOwner && others.length > 0 ? (
+          <Section>
             <ActionLine
               testID={TestIds.members.transfer}
               icon={Crown}
               label={M.transfer}
               onPress={() => router.push(membersHref(projectId, 'transfer'))}
             />
-          ) : null}
-          <ActionLine
-            testID={TestIds.members.leave}
-            icon={LogOut}
-            label={M.leave}
-            destructive
-            className={isOwner && others.length > 0 ? 'border-t border-border' : undefined}
-            onPress={() => setLeaveOpen(true)}
-          />
-        </Section>
+          </Section>
+        ) : null}
 
         <Section testID={TestIds.members.section('history')} title={M.historySection.toUpperCase()}>
           <ProjectHistoryList sentences={sentences.slice(0, 5)} compact />
@@ -457,37 +449,6 @@ export function MembersScreen() {
         ruleCount={ruleCount}
         onClose={() => setRemoveFor(null)}
         onRemove={(unassign) => removeFor && removeMember(projectId, removeFor.personId, unassign)}
-      />
-      <ConfirmDialog
-        open={leaveOpen && outcome === 'confirm'}
-        onClose={() => setLeaveOpen(false)}
-        title={fmt(MS.leave.title, { project: project?.name ?? '' })}
-        description={MS.leave.body}
-        confirmLabel={MS.leave.confirm}
-        destructive
-        confirmTestID={TestIds.members.leaveConfirm}
-        onConfirm={leaveNow}
-      />
-      <ConfirmDialog
-        open={leaveOpen && outcome === 'transfer-first'}
-        onClose={() => setLeaveOpen(false)}
-        title={MS.leave.ownerTitle}
-        description={fmt(MS.leave.ownerBody, { project: project?.name ?? '' })}
-        confirmLabel={MS.leave.ownerConfirm}
-        confirmTestID={TestIds.members.leaveConfirm}
-        onConfirm={() => router.push(membersHref(projectId, 'transfer'))}
-      />
-      <ConfirmDialog
-        open={leaveOpen && outcome === 'alone'}
-        onClose={() => setLeaveOpen(false)}
-        title={MS.leave.aloneTitle}
-        description={fmt(MS.leave.aloneBody, { project: project?.name ?? '' })}
-        confirmLabel={MS.leave.aloneConfirm}
-        confirmTestID={TestIds.members.leaveConfirm}
-        onConfirm={() => {
-          archiveProject(projectId);
-          router.dismissTo(PROJECTS_HREF);
-        }}
       />
     </View>
   );
@@ -554,15 +515,6 @@ function menuAction(item: RowMenuItem, target: MenuTarget, onPress: () => void):
         icon: ListFilter,
         onPress,
         testID: TestIds.members.menuShowTasks,
-      };
-    case 'leave':
-      return {
-        key: item,
-        label: M.leaveMenu,
-        icon: LogOut,
-        destructive: true,
-        onPress,
-        testID: TestIds.members.menuLeave,
       };
   }
 }
