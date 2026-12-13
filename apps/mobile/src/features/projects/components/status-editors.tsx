@@ -27,7 +27,7 @@ import { addColumn, deleteColumn, updateColumn, type ProjectDoc } from '@/data';
 import { useRules } from '@/features/rules/data/rules';
 import { useAutosaveText } from '@/hooks/use-autosave-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { fmt } from '@/i18n';
+import { fmt, plural } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
 import { categoryFor, placeOf, switchLock } from '../domain/status-form';
@@ -300,18 +300,20 @@ export function DeleteStatusDialog({
     : 0;
   const rulesLine =
     column && ruleCount
-      ? fmt(ruleCount === 1 ? PS.statuses.ruleUses : PS.statuses.rulesUse, {
-          n: ruleCount,
-          status: column.name,
-        })
+      ? plural(
+          ruleCount,
+          { one: PS.statuses.ruleUses, other: PS.statuses.rulesUse },
+          { status: column.name },
+        )
       : null;
   const body = column
     ? taskCount === 0
       ? PS.statuses.deleteBodyNone
-      : fmt(taskCount === 1 ? PS.statuses.deleteBodyOne : PS.statuses.deleteBody, {
-          n: taskCount,
-          status: column.name,
-        })
+      : plural(
+          taskCount,
+          { one: PS.statuses.deleteBodyOne, other: PS.statuses.deleteBody },
+          { status: column.name },
+        )
     : '';
   return (
     <ConfirmDialog

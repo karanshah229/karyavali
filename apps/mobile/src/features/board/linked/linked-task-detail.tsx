@@ -51,7 +51,7 @@ import { columnOf } from '@/features/tasks/domain/task-view';
 import { useNow } from '@/features/tasks/hooks/use-now';
 import { usePeopleDirectory } from '@/features/tasks/hooks/use-people-directory';
 import { useRecentTasks } from '@/features/tasks/stores/recent-tasks';
-import { fmt } from '@/i18n';
+import { fmt, formatDate as formatIntlDate } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
 import {
@@ -65,11 +65,8 @@ import {
 import { LS } from '../m3-strings';
 import { projectHref, taskHref } from '../navigation';
 
-let dayFmt: Intl.DateTimeFormat | null = null;
-const fmtDay = (ms: number) => {
-  dayFmt ??= new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-  return dayFmt.format(ms);
-};
+const fmtDay = (ms: number) =>
+  formatIntlDate(ms, { day: 'numeric', month: 'short', year: 'numeric' });
 
 /**
  * T3 for a Linked task (ux-spec 12A.6): the original's title, status and due date read-only, the

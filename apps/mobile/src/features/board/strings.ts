@@ -1,8 +1,14 @@
+import { defineStrings } from '@/i18n/catalog';
+
+import { de } from './strings.de';
+import { fr } from './strings.fr';
+import { hi } from './strings.hi';
+
 /**
  * Board / List view strings (ux-spec §16.2 J3, J4, §9.1, §9.2, §17.2). Feature-local until they
  * are merged into src/i18n/en.ts. Use `fmt()` from '@/i18n' for {placeholders}.
  */
-export const BS = {
+const en = {
   views: { board: 'Board', list: 'List', label: 'View' },
   chips: {
     filter: 'Filter',
@@ -192,3 +198,6 @@ export const BS = {
   collapse: 'Collapse {section}',
   expand: 'Expand {section}',
 } as const;
+
+export type BoardStrings = typeof en;
+export const BS = defineStrings('board', en, { hi, fr, de });

@@ -24,7 +24,7 @@ import { TestIds } from '@/constants/test-ids';
 import type { BoardColumn, TaskDoc } from '@/data';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useReduceMotion } from '@/hooks/use-reduce-motion';
-import { fmt } from '@/i18n';
+import { fmt, plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import { LS } from '../m3-strings';
@@ -1024,7 +1024,7 @@ function LaneHeader({
   collapsed: boolean;
   swimlanes: SwimlaneProps;
 }) {
-  const countText = fmt(count === 1 ? LS.table.countOne : LS.table.count, { n: count });
+  const countText = plural(count, { one: LS.table.countOne, other: LS.table.count });
   return (
     <Pressable
       testID={TestIds.swimlanes.laneToggle(lane.key)}

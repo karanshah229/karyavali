@@ -26,7 +26,7 @@ import { usePersonDirectory } from '@/features/members/hooks/use-person-director
 import { OptionMenu, type MenuHandle } from '@/features/tasks/components/option-menu';
 import { useAutosaveText } from '@/hooks/use-autosave-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { fmt } from '@/i18n';
+import { fmt, plural } from '@/i18n';
 
 import { GroupFaces } from '../components/group-faces';
 import { createGroupFromPicked } from '../data/group-actions';
@@ -47,7 +47,7 @@ export const NEW_GROUP_OPTIONS = {
 
 /** Shown when a dormant number could not be added (offline): it can be added again later. */
 export const notAddedToast = (n: number) =>
-  toast(n === 1 ? GS.notAddedOne : fmt(GS.notAdded, { n }));
+  toast(plural(n, { one: GS.notAddedOne, other: GS.notAdded }));
 
 /**
  * P9 Groups (ux-spec 12A.17): my private groups. "New" opens T10 in Group mode; a row opens P10;

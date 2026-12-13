@@ -18,7 +18,7 @@ import { formatDueDate, isOverdue, taskDueHasTime, taskDueMs, taskStartMs } from
 import { millis } from '@/data/mappers';
 import type { TaskDoc } from '@/data/types';
 import { fieldDisplay } from '@/features/fields/domain/field-format';
-import { fmt } from '@/i18n';
+import { fmt, formatDate } from '@/i18n';
 
 import { LS } from '../m3-strings';
 import { BS } from '../strings';
@@ -62,17 +62,39 @@ export function columnTitle(c: TableColumn, fieldDefs?: FieldDefs): string {
 }
 
 export const COLUMN_TITLES: Record<BuiltInColumn, string> = {
-  status: LS.table.status,
-  due: LS.table.due,
-  priority: LS.table.priority,
-  assignees: LS.table.assignees,
-  tags: LS.table.tags,
-  start: LS.table.start,
-  time: LS.table.time,
-  subtasks: LS.table.subtasks,
-  created: LS.table.created,
-  updated: LS.table.updated,
-  id: LS.table.id,
+  get status() {
+    return LS.table.status;
+  },
+  get due() {
+    return LS.table.due;
+  },
+  get priority() {
+    return LS.table.priority;
+  },
+  get assignees() {
+    return LS.table.assignees;
+  },
+  get tags() {
+    return LS.table.tags;
+  },
+  get start() {
+    return LS.table.start;
+  },
+  get time() {
+    return LS.table.time;
+  },
+  get subtasks() {
+    return LS.table.subtasks;
+  },
+  get created() {
+    return LS.table.created;
+  },
+  get updated() {
+    return LS.table.updated;
+  },
+  get id() {
+    return LS.table.id;
+  },
 };
 
 /** Default columns: Status, Due date, Priority, and Assignees in projects with 2+ people. */
@@ -193,10 +215,8 @@ export type Cell = {
 
 const EMPTY: Cell = { text: LS.table.empty, tone: 'muted', spoken: null };
 
-let shortDate: Intl.DateTimeFormat | null = null;
 function dayMonth(ms: number): string {
-  shortDate ??= new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
-  return shortDate.format(ms);
+  return formatDate(ms, { day: 'numeric', month: 'short' });
 }
 
 const linked = (t: Pick<TaskDoc, 'kind'>) => t.kind === 'mirror';
@@ -288,17 +308,39 @@ export function tableCell(task: TaskDoc, column: TableColumn, ctx: CellContext):
 }
 
 const SPOKEN_PART: Record<BuiltInColumn, string> = {
-  status: LS.table.statusPart,
-  due: LS.table.duePart,
-  priority: LS.table.priorityPart,
-  assignees: LS.table.assignedPart,
-  tags: LS.table.tagsPart,
-  start: LS.table.startPart,
-  time: LS.table.timePart,
-  subtasks: LS.table.subtasksPart,
-  created: LS.table.createdPart,
-  updated: LS.table.updatedPart,
-  id: LS.table.idPart,
+  get status() {
+    return LS.table.statusPart;
+  },
+  get due() {
+    return LS.table.duePart;
+  },
+  get priority() {
+    return LS.table.priorityPart;
+  },
+  get assignees() {
+    return LS.table.assignedPart;
+  },
+  get tags() {
+    return LS.table.tagsPart;
+  },
+  get start() {
+    return LS.table.startPart;
+  },
+  get time() {
+    return LS.table.timePart;
+  },
+  get subtasks() {
+    return LS.table.subtasksPart;
+  },
+  get created() {
+    return LS.table.createdPart;
+  },
+  get updated() {
+    return LS.table.updatedPart;
+  },
+  get id() {
+    return LS.table.idPart;
+  },
 };
 
 /**

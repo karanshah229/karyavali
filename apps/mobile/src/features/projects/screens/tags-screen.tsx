@@ -26,7 +26,7 @@ import { TAG_COLOR_CLASSES } from '@/features/board/components/meta-icons';
 import { useRules } from '@/features/rules/data/rules';
 import { useAutosaveText } from '@/hooks/use-autosave-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { fmt } from '@/i18n';
+import { fmt, plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 import { TAG_NAMES } from '@/theme/tokens';
@@ -106,7 +106,7 @@ export function TagsScreen() {
           <View className="overflow-hidden rounded-xl">
             {entries.map(([id, tag], i) => {
               const n = countOf(id);
-              const count = n === 1 ? PS.tags.countOne : fmt(PS.tags.count, { n });
+              const count = plural(n, { one: PS.tags.countOne, other: PS.tags.count });
               return (
                 <Pressable
                   key={id}
@@ -166,14 +166,13 @@ export function TagsScreen() {
           tag: deleting ? (project.tags[deleting]?.name ?? '') : '',
         })}
         description={[
-          deleting && countOf(deleting) === 1
-            ? PS.tags.deleteBodyOne
-            : fmt(PS.tags.deleteBody, { n: deleting ? countOf(deleting) : 0 }),
-          tagRuleCount === 1
-            ? PS.tags.ruleUses
-            : tagRuleCount > 1
-              ? fmt(PS.tags.rulesUse, { n: tagRuleCount })
-              : null,
+          plural(deleting ? countOf(deleting) : 0, {
+            one: PS.tags.deleteBodyOne,
+            other: PS.tags.deleteBody,
+          }),
+          tagRuleCount > 0
+            ? plural(tagRuleCount, { one: PS.tags.ruleUses, other: PS.tags.rulesUse })
+            : null,
         ]
           .filter(Boolean)
           .join(' ')}

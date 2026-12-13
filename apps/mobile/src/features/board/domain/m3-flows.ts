@@ -12,7 +12,7 @@ import {
 } from '@karyavali/shared';
 
 import type { ProjectDoc, TaskDoc } from '@/data/types';
-import { fmt } from '@/i18n';
+import { fmt, plural } from '@/i18n';
 
 import { LS } from '../m3-strings';
 
@@ -61,7 +61,7 @@ export function pickerRowState(input: {
 export function peopleSubtitle(project: Pick<ProjectDoc, 'memberIds' | 'personal'>): string {
   const n = project.memberIds.length;
   if (project.personal || n <= 1) return LS.picker.onlyYou;
-  return fmt(LS.picker.people, { n });
+  return plural(n, { one: LS.picker.onePerson, other: LS.picker.people });
 }
 
 /** T15 candidates in J1 order (pinned first, then recent activity), not the task's own project. */
@@ -102,8 +102,8 @@ export function moveLines(input: {
   });
   const project = input.target.name;
   const lines = [fmt(LS.move.goesTo, { status: c.statusName ?? LS.move.aStatus })];
-  if (c.subtaskCount === 1) lines.push(LS.move.subtasksOne);
-  else if (c.subtaskCount > 1) lines.push(fmt(LS.move.subtasks, { n: c.subtaskCount }));
+  if (c.subtaskCount > 0)
+    lines.push(plural(c.subtaskCount, { one: LS.move.subtasksOne, other: LS.move.subtasks }));
   if (c.becomesTopLevel && input.parentShortId)
     lines.push(fmt(LS.move.topLevel, { id: input.parentShortId }));
   if (c.droppedTagNames.length)

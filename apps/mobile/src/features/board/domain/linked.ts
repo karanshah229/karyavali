@@ -14,7 +14,7 @@ import {
 
 import { formatDueDate, taskDueMs } from '@/data/dates';
 import type { TaskDoc } from '@/data/types';
-import { fmt } from '@/i18n';
+import { fmt, plural } from '@/i18n';
 
 import { LS } from '../m3-strings';
 import { BS } from '../strings';
@@ -135,14 +135,14 @@ export function frozenNote(
 export function alsoShownText(task: Pick<TaskDoc, 'kind' | 'mirrorCount'>): string | null {
   const n = task.kind === 'mirror' ? 0 : (task.mirrorCount ?? 0);
   if (n <= 0) return null;
-  return n === 1 ? LS.linked.alsoShownOne : fmt(LS.linked.alsoShown, { n });
+  return plural(n, { one: LS.linked.alsoShownOne, other: LS.linked.alsoShown });
 }
 
 /** Extra sentence for the original's delete alert, or null. */
 export function originalDeleteNote(task: Pick<TaskDoc, 'kind' | 'mirrorCount'>): string | null {
   const n = task.kind === 'mirror' ? 0 : (task.mirrorCount ?? 0);
   if (n <= 0) return null;
-  return n === 1 ? LS.linked.originalDeleteNoteOne : fmt(LS.linked.originalDeleteNote, { n });
+  return plural(n, { one: LS.linked.originalDeleteNoteOne, other: LS.linked.originalDeleteNote });
 }
 
 /** Sync refused on create (serverNote mirror_denied / mirror_duplicate). */
