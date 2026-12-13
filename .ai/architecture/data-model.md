@@ -44,7 +44,7 @@ erDiagram
 | phoneKey | string | HMAC of E.164 with a server secret; used for matching and uniqueness |
 | authUid | string? | Firebase Auth uid once active |
 | createdAt, claimedAt | timestamp | |
-| theme, locale | string | profile prefs |
+| theme, locale | string | profile prefs. `locale` (D16): `en` \| `hi` \| `fr` \| `de`, set through `updateProfile` from onboarding (O6) or Settings → Language (P14); server text (push, daily summary) uses it, missing = English. The phone keeps its own copy (`karyavali.locale`) and adopts this value only when nothing was picked on that phone. |
 
 Clients get another person's `displayName`, `avatarUrl`, `state` through a **public projection** `peoplePublic/{personId}` (written by Functions). The raw `people` doc is private.
 

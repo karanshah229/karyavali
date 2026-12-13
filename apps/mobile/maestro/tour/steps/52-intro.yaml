@@ -1,0 +1,24 @@
+# Tour step (D18): O6 Intro, first card (language picker), opened from the Settings tab → "Replay intro".
+appId: com.karyavali.app
+---
+- repeat:
+    while:
+      notVisible:
+        id: 'projects.screen|inbox.screen|my-tasks.screen|search.screen|profile.screen'
+    times: 5
+    commands:
+      - back
+- runFlow: ../../subflows/open-profile.yaml
+- scrollUntilVisible:
+    element:
+      id: 'profile.replay-intro-row'
+    direction: DOWN
+- tapOn:
+    id: 'profile.replay-intro-row'
+- extendedWaitUntil:
+    visible:
+      id: 'intro.screen'
+    timeout: 15000
+- assertVisible:
+    id: 'language.option-en'
+- waitForAnimationToEnd

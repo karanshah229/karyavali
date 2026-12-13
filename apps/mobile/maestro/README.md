@@ -214,6 +214,9 @@ put back to Board in step 36), J18 Fields, J20 Rules, J21 New rule, I1 Inbox, P7
 Import and export, P9 Groups, J22 Templates. Attachments, the viewer and push need data or another
 app and are covered by the hybrids, not the tour.
 
+Steps 52–54 (D16, D18) open O6 Intro with Settings → "Replay intro" (language card, then the My
+Tasks card) and P14 Language, so they are captured on every run, not only for a new account.
+
 Themes: `light`, `dark` (system `cmd uimode night yes`; the app is on Appearance "System"),
 `large` (light at `font_scale 2.0`). Files: `current/<device>/<screen>-<theme>.png`, where device is
 the phone model (`pixel-6a`) or `emu-karyavali-e2e`.

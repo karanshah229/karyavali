@@ -14,6 +14,7 @@ import { useNumberChange } from '@/features/number-change/stores/number-change';
 import { useLocalProfile } from '@/features/profile/stores/local-profile';
 import { useRecentSearches } from '@/features/search/stores/recent-searches';
 import { usePendingShares } from '@/features/tasks/data/share';
+import { useLocaleStore } from '@/i18n/locale';
 import { auth, clearLocalFirestore, db } from '@/lib/firebase';
 import { useUiStore } from '@/stores/ui';
 
@@ -48,6 +49,8 @@ export const firebaseSessionDeps: SessionDeps = {
           return;
         }
         const person = snap.data() as Partial<Person>;
+        // A language picked on another phone, unless one was picked on this phone (D16).
+        useLocaleStore.getState().adopt(person.locale);
         onData({ displayName: person.displayName ?? null, avatarUrl: person.avatarUrl ?? null });
       },
       onError,

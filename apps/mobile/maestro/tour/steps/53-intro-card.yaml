@@ -1,0 +1,10 @@
+# Tour step (D18): O6 Intro, a core-idea card (My Tasks) with page dots, Skip and Next.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'intro.next'
+- extendedWaitUntil:
+    visible:
+      id: 'intro.title-1'
+    timeout: 10000
+- waitForAnimationToEnd
