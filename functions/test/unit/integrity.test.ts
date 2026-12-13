@@ -224,7 +224,7 @@ describe('planProjectChanges', () => {
     );
     expect(plan.removed.map((r) => [r.id, r.movedTo.id])).toEqual([['doing', 'done']]);
     expect(plan.projectUpdate).toEqual({
-      'deletedColumns.doing': { name: 'Doing', category: 'in_progress', movedTo: 'done' },
+      'deletedColumns.doing': { name: 'In progress', category: 'in_progress', movedTo: 'done' },
       columnMoves: DEL,
     });
   });

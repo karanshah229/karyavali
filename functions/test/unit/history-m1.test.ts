@@ -42,7 +42,7 @@ const short = (d: { type: string; field: string | null; old: unknown; new: unkno
 describe('M1 History events', () => {
   it('created: names the status and parent', () => {
     const [e] = diffTask(null, task({ columnId: 'doing', parentId: 'P' }), ctx);
-    expect(e!.meta).toMatchObject({ columnName: 'Doing', parentId: 'P' });
+    expect(e!.meta).toMatchObject({ columnName: 'In progress', parentId: 'P' });
   });
 
   it('status moved: names and categories from the project, not the client', () => {
@@ -64,7 +64,7 @@ describe('M1 History events', () => {
     );
     expect(e!.meta).toMatchObject({
       oldName: 'Review',
-      newName: 'Doing',
+      newName: 'In progress',
       reason: 'status_deleted',
     });
   });

@@ -100,7 +100,7 @@ describe('Linked task plans', () => {
       statusCategory: 'in_progress',
       serverNote: { code: 'mirror_synced', at: NOW },
       snapshot: {
-        statusLabel: 'Doing',
+        statusLabel: 'In progress',
         shortId: 'WORK-4',
         projectName: 'Work',
         statusCategory: 'in_progress',
@@ -174,7 +174,7 @@ describe('Linked task History', () => {
     const ctx = { columns };
     expect(diffMirror(b, { ...b, columnId: 'doing' }, ctx)[0]).toMatchObject({
       type: 'status_moved',
-      meta: { oldName: 'To do', newName: 'Doing' },
+      meta: { oldName: 'To do', newName: 'In progress' },
     });
     const synced = diffMirror(
       b,
@@ -188,7 +188,7 @@ describe('Linked task History', () => {
     );
     expect(synced[0]).toMatchObject({
       type: 'mirror_synced',
-      meta: { statusLabel: 'Review', toName: 'Doing' },
+      meta: { statusLabel: 'Review', toName: 'In progress' },
     });
     expect(
       diffMirror(b, { ...b, linkState: 'frozen', frozenReason: 'no_access' })[0],
