@@ -24,6 +24,7 @@ import {
   digestPushText,
   planDigest,
   resolveDigest,
+  resolveLocale,
   resolvePrefs,
   yesterdayRange,
   type DigestContent,
@@ -140,6 +141,8 @@ export async function sendDigestTo(
   if (!digest.enabled) return null;
   const content = await contentFor(db, pid, prefs.timeZone, nowMs);
   if (content.empty) return null;
+  // D16: the excerpt and the push are written in the recipient's language.
+  const locale = resolveLocale(person.get('locale'));
   const id = digestItemId(content.dateKey);
   const ref = db.collection(COL.people).doc(pid).collection(COL.inbox).doc(id);
   const meta = {
@@ -163,7 +166,7 @@ export async function sendDigestTo(
       taskId: null,
       commentId: null,
       actorIds: [],
-      excerpt: digestExcerpt(content),
+      excerpt: digestExcerpt(content, locale),
       groupKey: digestGroupKey(content.dateKey),
       meta,
       last: { type: 'daily_summary', actorId: null, meta },
@@ -180,7 +183,7 @@ export async function sendDigestTo(
     await pushToPerson(
       db,
       pid,
-      (tokens) => buildDigestMessage(id, badge, tokens, digestPushText(content)),
+      (tokens) => buildDigestMessage(id, badge, tokens, digestPushText(content, locale)),
       sender,
     ).catch((err: unknown) => {
       logger.error('digest push failed', { pid, error: String(err) });

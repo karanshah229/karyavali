@@ -3238,7 +3238,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 - No exclamation marks, no emoji, no "Oops". No technical words: never "sync error", "permission denied", "network", "server". Use "save", "connect", "turn on".
 - Glossary words only: Project, Task, Subtask, Status, View, Relations, Linked task, History, People, Not on Karyavali yet, Owner, Member, Viewer, Assignee, Creator, Tags, Priority, Due date, Start date, Checklist, Comments, Attachments, Share, My Tasks. Never: board (as a screen name), ticket, issue, sprint, backlog, epic, watcher, workflow.
 - Dates: "Today", "Tomorrow", "Yesterday", weekday for the next 6 days ("Fri"), else "Fri 5 Dec"; year only when not the current year. Times in the device's 12/24-hour setting.
-- All strings go through i18n keys from day one (K6 is OUT, but strings must be ready).
+- All strings go through i18n keys. The app speaks English, Hindi, French and German (D16); strings are written in English and translated per `engineering/i18n.md`. Stored data (Status, template, task and project names) is never translated.
 - Every string with a count uses the i18n plural form: "1 task" / "2 tasks", "1 person" / "2 people", "1 of 3 done". Never "1 tasks" or "task(s)".
 
 ### 16.2 Strings by screen
@@ -3617,7 +3617,7 @@ Target: **WCAG 2.2 AA** on both platforms, plus Apple and Android platform guide
 | Increase Contrast / bold text | With iOS Increase Contrast, `--border` switches to `--input` value and muted text darkens one step (high-contrast token set in design-tokens.md). Bold Text honoured via system font. |
 | Time limits | None, except OTP validity set by the service; the countdown is announced at start, not every second. |
 | Haptics | Never the only feedback; every haptic pairs with a visual change. |
-| Language | Strings support RTL layout mirroring even though localisation is OUT (i18n-ready). |
+| Language | English, Hindi (Devanagari), French, German (D16), switched without a restart. Push and daily summary use the recipient's language. Tab labels must fit five tabs at 200 % text; pick short words. |
 | Unread (M2) | Inbox unread = dot + semibold sentence + "Unread." at the start of the label. Tab badge count is part of the tab label |
 | Progress ring (M2) | Never arcs alone: the "1 of 3 done" text sits next to it in T3 and in the meta row; the label says "Mark your part done. 1 of 3 done." with checkbox role and state. For someone who is not an assignee: "Complete for everyone. 1 of 3 done." (button role) |
 | Layout at 200% (M2) | Inbox sentences and meta lines wrap with no line limit; facepiles show max 2 + "+n"; the per-person list stacks "Mark done" under the name; reaction chips wrap; the attachment grid drops to 2 columns; the composer grows to 3 lines before scrolling so the comment above stays visible; J12 roles move under the name; T12's type control becomes a radio list; banners stack their two buttons |

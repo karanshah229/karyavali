@@ -17,12 +17,21 @@ import {
   inboxGroupKey,
   isMergeableInboxType,
   pushCollapseId,
+  resolveLocale,
   resolvePrefs,
+  type Locale,
   type PushData,
 } from '@karyavali/shared';
 import { adminApp } from '../lib/admin';
 import { isEmulator } from '../config';
-import { formatDueText, formatTime, mergeRow, pushText, type NotifyEvent } from './plan';
+import {
+  formatDueText,
+  formatTime,
+  mergeRow,
+  pushText,
+  someoneText,
+  type NotifyEvent,
+} from './plan';
 
 const peopleCol = (db: Firestore) => db.collection(COL.people);
 const inboxCol = (db: Firestore, pid: string) => peopleCol(db).doc(pid).collection(COL.inbox);
@@ -100,6 +109,8 @@ interface Recipient {
   exists: boolean;
   active: boolean;
   prefs: ReturnType<typeof resolvePrefs>;
+  /** people.locale (D16); English when missing or unknown. */
+  locale: Locale;
 }
 
 async function loadRecipient(db: Firestore, pid: string): Promise<Recipient> {
@@ -111,6 +122,7 @@ async function loadRecipient(db: Firestore, pid: string): Promise<Recipient> {
     exists: !!person?.exists,
     active: person?.get('state') === 'active',
     prefs: resolvePrefs(prefs?.exists ? prefs.data() : null),
+    locale: resolveLocale(person?.exists ? person.get('locale') : null),
   };
 }
 
@@ -318,7 +330,7 @@ async function deliverOne(
   const m = e.meta;
   const text = pushText({
     type: e.type,
-    actorName: (e.actorId && names.get(e.actorId)) || 'Someone',
+    actorName: (e.actorId && names.get(e.actorId)) || someoneText(r.locale),
     taskTitle: m.taskTitle ?? null,
     projectName: m.projectName ?? null,
     statusName: m.statusName ?? null,
@@ -327,11 +339,13 @@ async function deliverOne(
     openTaskCount: m.openTaskCount ?? null,
     dueText:
       typeof m.dueAtMs === 'number'
-        ? formatDueText(m.dueAtMs, m.dueHasTime === true, r.prefs.timeZone)
+        ? formatDueText(m.dueAtMs, m.dueHasTime === true, r.prefs.timeZone, r.locale)
         : null,
     reminderKind: m.reminderKind ?? null,
-    reminderTime: typeof m.dueAtMs === 'number' ? formatTime(m.dueAtMs, r.prefs.timeZone) : null,
+    reminderTime:
+      typeof m.dueAtMs === 'number' ? formatTime(m.dueAtMs, r.prefs.timeZone, r.locale) : null,
     ruleName: m.ruleName ?? null,
+    locale: r.locale,
   });
   if (!text) return { recipientId: e.recipientId, inboxId, pushed: 0 };
   const badge = await countUnread(db, e.recipientId);

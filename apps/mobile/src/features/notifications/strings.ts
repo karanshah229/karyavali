@@ -1,5 +1,11 @@
+import { defineStrings } from '@/i18n/catalog';
+
+import { de } from './strings.de';
+import { fr } from './strings.fr';
+import { hi } from './strings.hi';
+
 /** P7 Notifications, priming and push channel strings (ux-spec 12.11, 12.16, F6, 16.2). */
-export const NS = {
+const en = {
   title: 'Notifications',
   profileRow: 'Notifications',
   on: 'On',
@@ -66,3 +72,6 @@ export const NS = {
     reminders: 'Reminders',
   },
 } as const;
+
+export type NotificationStrings = typeof en;
+export const NS = defineStrings('notifications', en, { hi, fr, de });
