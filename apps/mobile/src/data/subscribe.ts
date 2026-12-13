@@ -32,6 +32,12 @@ export const RETRY_BASE_MS = 300;
 export const RETRY_MAX_MS = 2000;
 /** Without any data yet, give up after this many retries (about 20 s) and report the error. */
 export const MAX_RETRIES_WITHOUT_DATA = 12;
+/**
+ * A document listener with no answer yet (nothing at all, or only "not in the cache" while the
+ * server stays silent: offline, or a busy phone) stops "loading" after this long and reports
+ * `error: 'timeout'` (not missing). It stays attached, so a later answer still replaces it.
+ */
+export const FIRST_ANSWER_MS = 10_000;
 
 /**
  * Delay before re-attaching an errored listener: 300 ms doubling, capped at 2 s. With data (for
@@ -66,64 +72,129 @@ function useAttempt(key: string | null): [number, () => void] {
 }
 
 /**
+ * One shared listener per query key (ref-counted). Every screen on the same key reads the same
+ * state, so a screen opened later has the data at once instead of waiting for a listener of its
+ * own: J3 takes its project from the Projects list this way (offline-sync stall, wave 2).
+ * Keys identify the query and its mapping (each key is built in one place).
+ */
+type SharedQuery = {
+  value: ListState<unknown>;
+  refs: number;
+  subs: Set<() => void>;
+  build: () => Query<DocumentData>;
+  map: (doc: QueryDocumentSnapshot<DocumentData>, meta: SyncMeta) => unknown;
+  unsubscribe: (() => void) | null;
+  timer: ReturnType<typeof setTimeout> | undefined;
+  attempt: number;
+  hadData: boolean;
+};
+
+const sharedQueries = new Map<string, SharedQuery>();
+
+function setShared(entry: SharedQuery, value: ListState<unknown>) {
+  entry.value = value;
+  for (const fn of entry.subs) fn();
+}
+
+function attachShared(key: string, entry: SharedQuery) {
+  entry.unsubscribe = onSnapshot(
+    entry.build(),
+    { includeMetadataChanges: true },
+    (snap) => {
+      const data: unknown[] = [];
+      for (const d of snap.docs) {
+        const item = entry.map(d, metaOf(d));
+        if (item !== null) data.push(item);
+      }
+      entry.hadData = true;
+      setShared(entry, { data, loading: false, error: null });
+    },
+    (error) => {
+      const attempt = entry.attempt;
+      const delay = retryDelay(attempt, entry.hadData);
+      // Logged in release too (logcat ReactNativeJS) so field failures can be diagnosed.
+      console.warn(`[karyavali] listener ${key} failed (${codeOf(error)}), attempt ${attempt}`);
+      entry.unsubscribe = null;
+      if (delay !== null) {
+        entry.timer = setTimeout(() => {
+          entry.timer = undefined;
+          entry.attempt += 1;
+          if (entry.refs > 0) attachShared(key, entry);
+        }, delay);
+        return;
+      }
+      setShared(entry, { data: entry.value.data, loading: false, error: codeOf(error) });
+    },
+  );
+}
+
+function acquireShared(
+  key: string,
+  build: SharedQuery['build'],
+  map: SharedQuery['map'],
+): SharedQuery {
+  let entry = sharedQueries.get(key);
+  if (!entry) {
+    entry = {
+      value: LIST_LOADING,
+      refs: 0,
+      subs: new Set(),
+      build,
+      map,
+      unsubscribe: null,
+      timer: undefined,
+      attempt: 0,
+      hadData: false,
+    };
+    sharedQueries.set(key, entry);
+    attachShared(key, entry);
+  }
+  entry.refs += 1;
+  return entry;
+}
+
+function releaseShared(key: string, entry: SharedQuery) {
+  entry.refs -= 1;
+  if (entry.refs > 0) return;
+  if (entry.timer) clearTimeout(entry.timer);
+  entry.unsubscribe?.();
+  sharedQueries.delete(key);
+}
+
+/**
  * Subscribes to a query while `key` is non-null. `key` identifies the query (re-subscribes when it
  * changes); `build` creates it. `map` turns each document into a view model (null drops it).
+ * Screens on the same key share one listener (see SharedQuery).
  */
 export function useLiveQuery<T>(
   key: string | null,
   build: () => Query<DocumentData>,
   map: (doc: QueryDocumentSnapshot<DocumentData>, meta: SyncMeta) => T | null,
 ): ListState<T> {
-  const [state, setState] = React.useState<{ key: string | null; value: ListState<T> }>({
-    key: null,
-    value: LIST_LOADING,
+  // The latest build / map, read when the shared listener (re)attaches or maps a snapshot.
+  const fns = React.useRef({ build, map });
+  React.useLayoutEffect(() => {
+    fns.current = { build, map };
   });
-  const [attempt, retry] = useAttempt(key);
-  // Key whose listener has delivered at least one snapshot with data.
-  const hadData = React.useRef<string | null>(null);
-  const makeQuery = React.useEffectEvent(build);
-  const mapDoc = React.useEffectEvent(map);
-
-  React.useEffect(() => {
-    if (!key) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const unsubscribe = onSnapshot(
-      makeQuery(),
-      { includeMetadataChanges: true },
-      (snap) => {
-        const data: T[] = [];
-        for (const d of snap.docs) {
-          const item = mapDoc(d, metaOf(d));
-          if (item !== null) data.push(item);
-        }
-        hadData.current = key;
-        setState({ key, value: { data, loading: false, error: null } });
-      },
-      (error) => {
-        const delay = retryDelay(attempt, hadData.current === key);
-        // Logged in release too (logcat ReactNativeJS) so field failures can be diagnosed.
-        console.warn(`[karyavali] listener ${key} failed (${codeOf(error)}), attempt ${attempt}`);
-        if (delay !== null) {
-          timer = setTimeout(retry, delay);
-          return;
-        }
-        setState((s) => ({
-          key,
-          value: {
-            data: s.key === key ? s.value.data : [],
-            loading: false,
-            error: codeOf(error),
-          },
-        }));
-      },
-    );
-    return () => {
-      if (timer) clearTimeout(timer);
-      unsubscribe();
-    };
-  }, [key, attempt, retry]);
-
-  return key && state.key === key ? state.value : LIST_LOADING;
+  const subscribe = React.useCallback(
+    (onChange: () => void) => {
+      if (!key) return () => undefined;
+      const entry = acquireShared(
+        key,
+        () => fns.current.build(),
+        (d, meta) => fns.current.map(d, meta),
+      );
+      entry.subs.add(onChange);
+      onChange();
+      return () => {
+        entry.subs.delete(onChange);
+        releaseShared(key, entry);
+      };
+    },
+    [key],
+  );
+  const read = () => (key ? (sharedQueries.get(key)?.value ?? LIST_LOADING) : LIST_LOADING);
+  return React.useSyncExternalStore(subscribe, read, read) as ListState<T>;
 }
 
 /** Subscribes to one document while `key` is non-null. */
@@ -151,6 +222,14 @@ export function useLiveDoc<T>(
   React.useEffect(() => {
     if (!key) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const watchdog = setTimeout(() => {
+      console.warn(`[karyavali] listener ${key} has no answer after ${FIRST_ANSWER_MS} ms`);
+      setState((s) =>
+        s.key === key
+          ? s
+          : { key, value: { data: null, loading: false, missing: false, error: 'timeout' } },
+      );
+    }, FIRST_ANSWER_MS);
     const unsubscribe = onSnapshot(
       makeRef(),
       { includeMetadataChanges: true },
@@ -159,6 +238,7 @@ export function useLiveDoc<T>(
         const data = exists ? mapDoc(snap, metaOf(snap)) : null;
         // Not in the cache yet: wait for the server before calling it missing.
         if (data === null && snap.metadata.fromCache) return;
+        clearTimeout(watchdog);
         if (data !== null) hadData.current = key;
         setState({ key, value: { data, loading: false, missing: data === null, error: null } });
       },
@@ -178,6 +258,7 @@ export function useLiveDoc<T>(
           timer = setTimeout(retry, delay);
           return;
         }
+        clearTimeout(watchdog);
         setState((s) => ({
           key,
           value: {
@@ -191,6 +272,7 @@ export function useLiveDoc<T>(
     );
     return () => {
       if (timer) clearTimeout(timer);
+      clearTimeout(watchdog);
       unsubscribe();
     };
   }, [key, attempt, retry, retryOnError]);

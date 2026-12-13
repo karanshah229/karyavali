@@ -10,17 +10,24 @@ import type { TaskDoc } from './types';
 /**
  * Shared, incremental task listeners for on-device Search (X1) and the Projects list counts.
  *
- * One pair of listeners (live + archived tasks) per project, shared by every consumer and changed
- * one project at a time. Before this, each consumer kept its own set and rebuilt ALL of them
+ * Up to two listeners (live and archived tasks) per project, shared by every consumer and changed
+ * one project at a time. Each consumer asks only for what it shows: the Projects list needs live
+ * tasks of open projects; Search needs both scopes of every project (offline-sync stall, wave 2:
+ * a test account with 100+ projects had 2 listeners per project, archived ones included, from the
+ * Projects list alone, and a project opened right after a cold start waited behind them). Before this, each consumer kept its own set and rebuilt ALL of them
  * whenever the project list changed (e.g. right after creating a project): with many projects
  * that meant tearing down and re-attaching hundreds of listeners at once, which kept Firestore's
  * local store busy for long enough that the new project's own screen stayed on its skeleton.
  */
 
-export type QueryFactory = (projectId: string, scope: 'board' | 'archived') => unknown;
+export type QueryFactory = (projectId: string, scope: CorpusScope) => unknown;
+export type CorpusScope = 'board' | 'archived';
+export const ALL_SCOPES: readonly CorpusScope[] = ['board', 'archived'];
 
-type Entry = { unsubs: (() => void)[]; board: TaskDoc[]; archived: TaskDoc[] };
+/** One listener: a project's live (board) or archived tasks. `loaded` after its first snapshot. */
+type Entry = { unsub: () => void; tasks: TaskDoc[]; loaded: boolean };
 
+/** Keyed `${scope}|${projectId}`. */
 const entries = new Map<string, Entry>();
 const subscribers = new Set<() => void>();
 let version = 0;
@@ -28,6 +35,8 @@ let notifyTimer: ReturnType<typeof setTimeout> | null = null;
 let consumers = 0;
 const wanted = new Map<number, string[]>();
 let nextConsumerId = 1;
+
+const entryKey = (scope: CorpusScope, projectId: string) => `${scope}|${projectId}`;
 
 /** Batches change notifications (many snapshots arrive together at start-up). */
 function notify() {
@@ -39,48 +48,46 @@ function notify() {
   }, 50);
 }
 
-function attach(projectId: string, makeQuery: QueryFactory) {
-  const entry: Entry = { unsubs: [], board: [], archived: [] };
-  entries.set(projectId, entry);
-  for (const scope of ['board', 'archived'] as const) {
-    entry.unsubs.push(
-      onSnapshot(
-        makeQuery(projectId, scope) as never,
-        (snap: {
-          docs: {
-            id: string;
-            data(): unknown;
-            metadata: { hasPendingWrites: boolean; fromCache: boolean };
-          }[];
-        }) => {
-          entry[scope] = snap.docs.map((d) =>
-            toTaskDoc(projectId, d.id, d.data() as Partial<Task<TimestampLike>>, {
-              pending: d.metadata.hasPendingWrites,
-              fromCache: d.metadata.fromCache,
-            }),
-          );
-          notify();
-        },
-        () => undefined,
-      ),
-    );
-  }
+function attach(key: string, makeQuery: QueryFactory) {
+  const [scope, projectId] = key.split('|') as [CorpusScope, string];
+  const entry: Entry = { unsub: () => undefined, tasks: [], loaded: false };
+  entries.set(key, entry);
+  entry.unsub = onSnapshot(
+    makeQuery(projectId, scope) as never,
+    (snap: {
+      docs: {
+        id: string;
+        data(): unknown;
+        metadata: { hasPendingWrites: boolean; fromCache: boolean };
+      }[];
+    }) => {
+      entry.tasks = snap.docs.map((d) =>
+        toTaskDoc(projectId, d.id, d.data() as Partial<Task<TimestampLike>>, {
+          pending: d.metadata.hasPendingWrites,
+          fromCache: d.metadata.fromCache,
+        }),
+      );
+      entry.loaded = true;
+      notify();
+    },
+    () => undefined,
+  );
 }
 
-function detach(projectId: string) {
-  const entry = entries.get(projectId);
+function detach(key: string) {
+  const entry = entries.get(key);
   if (!entry) return;
-  entry.unsubs.forEach((u) => u());
-  entries.delete(projectId);
+  entry.unsub();
+  entries.delete(key);
   notify();
 }
 
-/** Brings the listener set in line with the union of every consumer's project ids. */
+/** Brings the listener set in line with the union of every consumer's (scope, project) keys. */
 function reconcile(makeQuery: QueryFactory) {
   const all = new Set<string>();
-  for (const ids of wanted.values()) ids.forEach((id) => all.add(id));
-  for (const id of [...entries.keys()]) if (!all.has(id)) detach(id);
-  for (const id of all) if (!entries.has(id)) attach(id, makeQuery);
+  for (const keys of wanted.values()) keys.forEach((k) => all.add(k));
+  for (const k of [...entries.keys()]) if (!all.has(k)) detach(k);
+  for (const k of all) if (!entries.has(k)) attach(k, makeQuery);
 }
 
 /** Registers a consumer; returns update / release functions. Exported for tests. */
@@ -88,8 +95,12 @@ export function registerCorpusConsumer(makeQuery: QueryFactory) {
   const id = nextConsumerId++;
   consumers += 1;
   return {
-    update(projectIds: string[]) {
-      wanted.set(id, projectIds);
+    /** The projects (and scopes: both by default) this consumer needs. */
+    update(projectIds: string[], scopes: readonly CorpusScope[] = ALL_SCOPES) {
+      wanted.set(
+        id,
+        projectIds.flatMap((p) => scopes.map((s) => entryKey(s, p))),
+      );
       reconcile(makeQuery);
     },
     release() {
@@ -100,35 +111,59 @@ export function registerCorpusConsumer(makeQuery: QueryFactory) {
   };
 }
 
-/** All cached tasks of the given projects (live and archived). */
+/** All cached tasks of the given projects (live and, where listened to, archived). */
 export function corpusTasks(projectIds: readonly string[]): TaskDoc[] {
   const out: TaskDoc[] = [];
   for (const id of projectIds) {
-    const e = entries.get(id);
-    if (e) out.push(...e.board, ...e.archived);
+    for (const scope of ALL_SCOPES) {
+      const e = entries.get(entryKey(scope, id));
+      if (e) out.push(...e.tasks);
+    }
   }
   return out;
 }
 
+/**
+ * A project's live tasks if the corpus already has them (null otherwise), so J3 can show them
+ * before its own board listener answers.
+ */
+export function corpusBoardTasks(projectId: string): TaskDoc[] | null {
+  const e = entries.get(entryKey('board', projectId));
+  return e?.loaded ? e.tasks : null;
+}
+
 /** Number of active listeners (tests / diagnostics). */
 export function corpusListenerCount(): number {
-  let n = 0;
-  for (const e of entries.values()) n += e.unsubs.length;
-  return n;
+  return entries.size;
 }
 
 export function corpusConsumerCount(): number {
   return consumers;
 }
 
-function subscribe(fn: () => void) {
+/** Subscribes to corpus changes (for hooks that read it directly). */
+export function subscribeCorpus(fn: () => void) {
   subscribers.add(fn);
-  return () => subscribers.delete(fn);
+  return () => {
+    subscribers.delete(fn);
+  };
 }
 
-/** Hook: keeps listeners for `projectIds` alive while mounted and returns their tasks. `makeQuery` must be stable. */
-export function useCorpusTasks(projectIds: readonly string[], makeQuery: QueryFactory): TaskDoc[] {
+export function corpusVersion(): number {
+  return version;
+}
+
+/**
+ * Hook: keeps listeners for `projectIds` (in `scopes`, both by default) alive while mounted and
+ * returns their tasks. `makeQuery` must be stable; `scopes` should be a constant.
+ */
+export function useCorpusTasks(
+  projectIds: readonly string[],
+  makeQuery: QueryFactory,
+  scopes: readonly CorpusScope[] = ALL_SCOPES,
+): TaskDoc[] {
   const key = projectIds.join('|');
+  const scopeKey = scopes.join('|');
   const consumer = React.useRef<ReturnType<typeof registerCorpusConsumer> | null>(null);
 
   React.useEffect(() => {
@@ -141,10 +176,10 @@ export function useCorpusTasks(projectIds: readonly string[], makeQuery: QueryFa
   }, [makeQuery]);
 
   React.useEffect(() => {
-    consumer.current?.update(key ? key.split('|') : []);
-  }, [key]);
+    consumer.current?.update(key ? key.split('|') : [], scopeKey.split('|') as CorpusScope[]);
+  }, [key, scopeKey]);
 
-  const v = React.useSyncExternalStore(subscribe, () => version);
+  const v = React.useSyncExternalStore(subscribeCorpus, corpusVersion);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return React.useMemo(() => corpusTasks(key ? key.split('|') : []), [v, key]);
 }

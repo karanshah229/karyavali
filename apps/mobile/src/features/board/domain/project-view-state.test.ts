@@ -26,6 +26,18 @@ describe('J3 project view state (create project, then open it)', () => {
     expect(projectViewState({ data: null, loading: true }, null)).toEqual({ kind: 'loading' });
   });
 
+  it('is stalled, not unavailable, when the document listener has had no answer yet', () => {
+    expect(
+      projectViewState({ data: null, loading: false, missing: false, error: 'timeout' }, null),
+    ).toEqual({ kind: 'stalled' });
+    expect(
+      projectViewState(
+        { data: null, loading: false, missing: false, error: 'timeout' },
+        pendingProject,
+      ),
+    ).toEqual({ kind: 'ready', project: pendingProject });
+  });
+
   it('is unavailable only after the document listener finished with no project anywhere', () => {
     expect(projectViewState({ data: null, loading: false }, undefined)).toEqual({
       kind: 'unavailable',

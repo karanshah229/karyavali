@@ -45,6 +45,11 @@ const en = {
     body: 'It was archived or you were removed.',
     action: 'Go to Projects',
   },
+  /** J3: no answer for the project yet (offline, or the phone is busy); it opens once it loads. */
+  stalled: {
+    title: "Can't load this project yet",
+    body: 'Check your internet connection. It opens by itself once it loads.',
+  },
   newTask: 'New task',
   projectMenu: {
     settings: 'Project settings',

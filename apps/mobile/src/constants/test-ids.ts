@@ -498,6 +498,7 @@ export const TestIds = {
     emptyAddTask: 'project.empty-add-task',
     unavailable: 'project.unavailable',
     goToProjects: 'project.go-to-projects',
+    stalled: 'project.stalled',
     fab: 'project.fab',
     menuSettings: 'project.menu-settings',
     menuPin: 'project.menu-pin',

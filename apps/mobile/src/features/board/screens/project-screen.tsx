@@ -17,6 +17,7 @@ import {
   Layers,
   ChevronsDownUp,
   ChevronsUpDown,
+  CloudOff,
 } from 'lucide-react-native';
 import * as React from 'react';
 import { AccessibilityInfo, Pressable, View } from 'react-native';
@@ -524,14 +525,15 @@ export function ProjectScreen() {
   }
 
   if (!project) {
+    const stalled = viewState.kind === 'stalled';
     return (
       <View testID={TestIds.project.screen} className="flex-1 bg-background">
         <Stack.Screen options={{ title: '', headerTitle: () => null, headerRight: () => null }} />
         <EmptyState
-          testID={TestIds.project.unavailable}
-          icon={FolderX}
-          title={BS.unavailable.title}
-          body={BS.unavailable.body}
+          testID={stalled ? TestIds.project.stalled : TestIds.project.unavailable}
+          icon={stalled ? CloudOff : FolderX}
+          title={stalled ? BS.stalled.title : BS.unavailable.title}
+          body={stalled ? BS.stalled.body : BS.unavailable.body}
           action={{
             label: BS.unavailable.action,
             testID: TestIds.project.goToProjects,

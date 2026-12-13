@@ -85,7 +85,7 @@ export function ProjectSettingsScreen() {
   const { projectId = '' } = useLocalSearchParams<{ projectId: string }>();
   const router = useRouter();
   const pid = useAuthStore((s) => s.pid);
-  const { data: project, loading } = useProject(projectId);
+  const { data: project, loading, error: projectError } = useProject(projectId);
   const { colorScheme } = useColorScheme();
 
   const [colorOpen, setColorOpen] = React.useState(false);
@@ -113,7 +113,9 @@ export function ProjectSettingsScreen() {
   const [exportOpen, setExportOpen] = React.useState(false);
   const [templateOpen, setTemplateOpen] = React.useState(false);
 
-  if (loading) return <View className="flex-1 bg-background" />;
+  // No answer yet (offline, busy phone): keep waiting rather than call it unavailable.
+  if (loading || (!project && projectError === 'timeout'))
+    return <View className="flex-1 bg-background" />;
   if (!project) {
     return (
       <View className="flex-1 bg-background">

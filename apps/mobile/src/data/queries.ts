@@ -27,7 +27,7 @@ import {
 import { db } from '@/lib/firebase';
 import { useAuthStore } from '@/stores/auth';
 
-import { useCorpusTasks } from './corpus';
+import { corpusBoardTasks, corpusVersion, subscribeCorpus, useCorpusTasks } from './corpus';
 import {
   millis,
   projectIdFromTaskPath,
@@ -135,11 +135,25 @@ export function useProject(projectId: string | null | undefined): DocState<Proje
  * in (columnId, order). Board and List views show `parentId == null` as cards (`topLevel`).
  */
 export function useBoardTasks(projectId: string | null | undefined): ListState<TaskDoc> {
-  return useLiveQuery(
+  const live = useLiveQuery(
     projectId ? `board:${projectId}` : null,
     () => buildTaskQuery('board', { projectId: projectId as string }),
     taskMapper(projectId ?? ''),
   );
+  // Until its own listener answers, J3 shows the tasks the corpus (Projects list, Search) already
+  // has for this project: the same query, so the same tasks.
+  const waiting = live.loading && !!projectId;
+  const subscribe = React.useCallback(
+    (fn: () => void) => (waiting ? subscribeCorpus(fn) : () => undefined),
+    [waiting],
+  );
+  const v = React.useSyncExternalStore(subscribe, corpusVersion);
+  return React.useMemo(() => {
+    if (!waiting) return live;
+    const cached = corpusBoardTasks(projectId as string);
+    return cached ? { data: cached, loading: false, error: null } : live;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live, waiting, projectId, v]);
 }
 
 /** Archived tasks (J9), newest first. */
@@ -301,6 +315,21 @@ const corpusQuery = (projectId: string, scope: 'board' | 'archived') =>
  * project, its live tasks (board query) plus archived tasks. Deleted tasks are never included.
  * Listeners are shared between consumers and added / removed one project at a time (corpus.ts).
  */
+const LIVE_ONLY = ['board'] as const;
+
+/**
+ * Live tasks of my open projects, for the Projects list (counts and due / mine filters). Lighter
+ * than useSearchCorpus: no archived projects, no archived tasks.
+ */
+export function useOpenProjectsTasks(): TaskDoc[] {
+  const projects = useAllProjects();
+  const ids = React.useMemo(
+    () => projects.data.filter((p) => !p.archived).map((p) => p.id),
+    [projects.data],
+  );
+  return useCorpusTasks(ids, corpusQuery, LIVE_ONLY);
+}
+
 export function useSearchCorpus(): {
   projects: ProjectDoc[];
   tasks: TaskDoc[];

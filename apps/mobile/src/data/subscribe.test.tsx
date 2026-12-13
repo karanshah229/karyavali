@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react-native';
 
 import {
+  FIRST_ANSWER_MS,
   MAX_RETRIES_WITHOUT_DATA,
   RETRY_MAX_MS,
   retryDelay,
@@ -133,5 +134,95 @@ describe('live listeners re-attach after an error', () => {
       listeners[1]?.next({ docs: [{ id: 't1', metadata: meta, data: () => ({}) }] }),
     );
     expect(result.current).toMatchObject({ loading: false, data: ['t1'], error: null });
+  });
+});
+
+/**
+ * Offline-sync stall (wave 2, emulator): after a cold start J3 stayed on its skeleton with
+ * "J3 still loading … docLoading=true listedProjects=0" although the Projects list (same query)
+ * had just shown the project. J3 attached fresh listeners and got no answer from them; nothing
+ * ever ended the loading state.
+ */
+describe('J3 never waits forever', () => {
+  const query = { docs: [{ id: 'p1', metadata: meta, data: () => ({}) }] };
+  beforeEach(() => {
+    listeners.length = 0;
+    jest.useFakeTimers();
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it('a second screen on the same query has its data at once, on one listener', async () => {
+    const first = await renderHook(() =>
+      useLiveQuery(
+        'projects:shared-1',
+        () => ({}) as never,
+        (d) => d.id,
+      ),
+    );
+    await act(async () => listeners[0]?.next(query));
+    const second = await renderHook(() =>
+      useLiveQuery(
+        'projects:shared-1',
+        () => ({}) as never,
+        (d) => d.id,
+      ),
+    );
+    expect(second.result.current).toMatchObject({ loading: false, data: ['p1'], error: null });
+    expect(listeners).toHaveLength(1);
+    await act(async () =>
+      listeners[0]?.next({ docs: [...query.docs, { id: 'p2', metadata: meta, data: () => ({}) }] }),
+    );
+    expect(first.result.current.data).toEqual(['p1', 'p2']);
+    expect(second.result.current.data).toEqual(['p1', 'p2']);
+    await first.unmount();
+    expect(listeners[0]?.unsubscribe).not.toHaveBeenCalled();
+    await second.unmount();
+    expect(listeners[0]?.unsubscribe).toHaveBeenCalled();
+  });
+
+  it('a document only missing from the cache stops loading, and still loads later', async () => {
+    const { result } = await renderHook(() =>
+      useLiveDoc(
+        'project:cache-miss',
+        () => ({}) as never,
+        (d) => (d.data() as { name: string }).name,
+      ),
+    );
+    await act(async () =>
+      listeners[0]?.next({
+        exists: () => false,
+        data: () => null,
+        metadata: { ...meta, fromCache: true },
+      }),
+    );
+    expect(result.current.loading).toBe(true);
+    await act(async () => {
+      jest.advanceTimersByTime(FIRST_ANSWER_MS);
+    });
+    expect(result.current).toMatchObject({ loading: false, missing: false, error: 'timeout' });
+    await act(async () => listeners[0]?.next(docSnap({ name: 'Home' })));
+    expect(result.current).toMatchObject({ loading: false, data: 'Home', error: null });
+  });
+
+  it('a document listener that never answers stops loading too', async () => {
+    const { result } = await renderHook(() =>
+      useLiveDoc(
+        'project:silent',
+        () => ({}) as never,
+        () => 'x',
+      ),
+    );
+    await act(async () => {
+      jest.advanceTimersByTime(FIRST_ANSWER_MS - 1);
+    });
+    expect(result.current.loading).toBe(true);
+    await act(async () => {
+      jest.advanceTimersByTime(1);
+    });
+    expect(result.current).toMatchObject({ loading: false, missing: false, error: 'timeout' });
   });
 });

@@ -41,6 +41,10 @@ export const de: Translation<BoardStrings> = {
     body: 'Es wurde archiviert oder du wurdest entfernt.',
     action: 'Zu den Projekten',
   },
+  stalled: {
+    title: 'Das Projekt lässt sich noch nicht laden',
+    body: 'Prüfe deine Internetverbindung. Es öffnet sich von selbst, sobald es geladen ist.',
+  },
   newTask: 'Neue Aufgabe',
   projectMenu: {
     settings: 'Projekteinstellungen',
