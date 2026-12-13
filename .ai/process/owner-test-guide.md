@@ -4,13 +4,13 @@ How to install and test the whole app. You and your close circle use the prod bu
 
 ## Install (prod, for you and your circle)
 
-1. Get the APK: `apps/mobile/build/karyavali-prod-0.1.0.apk` (rebuild with `npm run build:android:prod` in `apps/mobile`). Send the file to each phone (WhatsApp, Drive, USB).
+1. Get the APK: `apps/mobile/build/karyavali-prod-0.2.0.apk` (rebuild with `npm run build:android:prod` in `apps/mobile`). Send the file to each phone (WhatsApp, Drive, USB).
 2. On the phone, open the file and allow "Install unknown apps" for the app you opened it from.
 3. Play Protect may ask to scan the app: "Don't send" is fine; the app is not from the Play Store.
 4. If a dev build ("Karyavali Dev") is on the phone, uninstall it first: the two are signed with different keys.
 5. Sign in with your own number. SMS goes to Indian numbers only. Everyone you add must also install the APK.
 
-Updates: install a newer APK over the old one; data stays (it lives in Firebase).
+Updates: install a newer APK over the old one; data stays (it lives in Firebase). 0.2.0 (2026-12-14) carries the 2026-12-12 feedback round: five tabs, list view by default, search/filter/sort bar, new task as a draft, WhatsApp templates, intro cards, and the app in English, हिन्दी, Français and Deutsch (Settings → Language).
 
 ## Install (dev, automated-test project)
 
