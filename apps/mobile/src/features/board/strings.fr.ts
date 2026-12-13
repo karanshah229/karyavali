@@ -41,6 +41,10 @@ export const fr: Translation<BoardStrings> = {
     body: 'Il a été archivé ou vous en avez été retiré.',
     action: 'Aller aux projets',
   },
+  stalled: {
+    title: 'Impossible de charger ce projet pour l’instant',
+    body: 'Vérifiez votre connexion internet. Il s’ouvrira tout seul une fois chargé.',
+  },
   newTask: 'Nouvelle tâche',
   projectMenu: {
     settings: 'Réglages du projet',

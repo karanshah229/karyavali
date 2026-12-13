@@ -211,6 +211,11 @@ const en = {
     retry: 'Try again',
     startFailed: "Couldn't start the import. Try again.",
     percent: '{n}%',
+    /** Singular forms for plural() (one task). */
+    valueCountOne: '{value} · {n} task',
+    tasksCountOne: '{n} task',
+    importNOne: 'Import {n} task',
+    doneTitleOne: 'Imported {n} task',
   },
 } as const;
 

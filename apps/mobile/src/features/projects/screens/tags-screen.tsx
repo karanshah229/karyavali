@@ -89,7 +89,10 @@ export function TagsScreen() {
             : undefined,
         }}
       />
-      <ScrollView contentContainerClassName="grow gap-3 p-4 pb-12">
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerClassName="grow gap-3 p-4 pb-12"
+      >
         {entries.length === 0 ? (
           <EmptyState
             icon={TagIcon}

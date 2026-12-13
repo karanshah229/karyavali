@@ -1,4 +1,9 @@
-import { corpusListenerCount, corpusTasks, registerCorpusConsumer } from './corpus';
+import {
+  corpusBoardTasks,
+  corpusListenerCount,
+  corpusTasks,
+  registerCorpusConsumer,
+} from './corpus';
 
 const mockUnsubs: jest.Mock[] = [];
 const mockNexts = new Map<string, (snap: unknown) => void>();
@@ -64,5 +69,30 @@ describe('shared search corpus listeners', () => {
     expect(corpusTasks(['a']).map((t) => t.id)).toEqual(['t1', 't2', 't3']);
     expect(corpusTasks(['a'])[0]?.projectId).toBe('a');
     c.release();
+  });
+
+  it('the Projects list asks for live tasks only: one listener per open project', () => {
+    const projects = registerCorpusConsumer(makeQuery);
+    projects.update(['a', 'b'], ['board']);
+    expect(corpusListenerCount()).toBe(2);
+    expect([...mockNexts.keys()]).toEqual(['board:a', 'board:b']);
+    const search = registerCorpusConsumer(makeQuery);
+    search.update(['a', 'b', 'archived-project']);
+    expect(corpusListenerCount()).toBe(6);
+    search.release();
+    expect(corpusListenerCount()).toBe(2);
+    projects.release();
+    expect(corpusListenerCount()).toBe(0);
+  });
+
+  it('hands J3 the live tasks it already has, and nothing before the first snapshot', () => {
+    const c = registerCorpusConsumer(makeQuery);
+    c.update(['a'], ['board']);
+    expect(corpusBoardTasks('a')).toBeNull();
+    mockNexts.get('board:a')?.(snap(['t1']));
+    expect(corpusBoardTasks('a')?.map((t) => t.id)).toEqual(['t1']);
+    expect(corpusBoardTasks('other')).toBeNull();
+    c.release();
+    expect(corpusBoardTasks('a')).toBeNull();
   });
 });

@@ -48,7 +48,7 @@ jest.mock('@/data', () => {
     sortProjectsForList: (list: { archived: boolean }[]) => list.filter((p) => !p.archived),
     useAllProjects: () => ({ data: projects, loading: false }),
     usePinLookup: () => ({ pins: [], projects: new Set(), tasks: new Set() }),
-    useSearchCorpus: () => ({ tasks }),
+    useOpenProjectsTasks: () => tasks,
     archiveProject: jest.fn(),
     leaveProject: jest.fn(),
     pinProject: jest.fn(),

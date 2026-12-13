@@ -479,6 +479,7 @@ export function BoardView({
         onLayout={(e) => setBoardH(e.nativeEvent.layout.height)}
       >
         <Animated.ScrollView
+          keyboardShouldPersistTaps="handled"
           ref={hRef}
           horizontal
           scrollEnabled={!dragging}
@@ -707,6 +708,7 @@ const BoardColumnView = React.memo(function BoardColumnView({
         }}
       >
         <Animated.ScrollView
+          keyboardShouldPersistTaps="handled"
           ref={(r: Animated.ScrollView | null) => {
             columnRefs.current.set(columnId, r);
           }}

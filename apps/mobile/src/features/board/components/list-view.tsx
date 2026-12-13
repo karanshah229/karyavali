@@ -66,6 +66,7 @@ export function ListView({
   }));
   return (
     <SectionList
+      keyboardShouldPersistTaps="handled"
       testID={TestIds.listView.view}
       sections={data}
       keyExtractor={(t) => t.id}

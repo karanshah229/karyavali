@@ -987,7 +987,10 @@ function DueValuePage({
   const step = (by: number) =>
     set({ mode: 'in_days', days: Math.max(1, Math.min(RULE_LIMITS.maxDueDays, days + by)) }, false);
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
+    <ScrollView
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{ padding: 16, gap: 12 }}
+    >
       <View className="overflow-hidden rounded-xl">
         <ItemRow
           first
@@ -1123,7 +1126,10 @@ function PickList<T>({
 }) {
   const groups = sections ?? [{ title: '', items: items ?? [] }];
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 48 }}>
+    <ScrollView
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 48 }}
+    >
       {groups.map((g) => (
         <View key={g.title || 'all'} className="gap-2">
           {g.title ? (

@@ -35,7 +35,7 @@ import {
   unpinProject,
   useAllProjects,
   usePinLookup,
-  useSearchCorpus,
+  useOpenProjectsTasks,
   type ProjectDoc,
 } from '@/data';
 import { moveSavedFilterDoc, useSavedFilters } from '@/data/saved-filters';
@@ -99,7 +99,8 @@ export function ProjectsScreen() {
   const pid = useAuthStore((s) => s.pid);
   const all = useAllProjects();
   const { pins, projects: pinnedIds } = usePinLookup();
-  const { tasks } = useSearchCorpus();
+  // Live tasks of open projects only (counts, due / mine filters): no archived listeners.
+  const tasks = useOpenProjectsTasks();
   const elapsed = useElapsed([STILL_LOADING_MS, PERSONAL_WAIT_MS]);
   const [now] = React.useState(() => Date.now());
   const [menuFor, setMenuFor] = React.useState<ProjectDoc | null>(null);

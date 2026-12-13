@@ -549,6 +549,7 @@ Centred in the remaining space: icon in a 56 pt rounded square tinted `--primary
 | Action failed (rejected by server) | Inline row on the affected item + P1 sync row; never a modal |
 | Offline | Subtitle line on tab roots only |
 | Screen-level error (e.g. project removed while open) | Replace content with empty-state pattern: "This project isn't available" / "It was archived or you were removed." / "Go to Projects" |
+| J3 project with no answer after 10 s (offline and not cached, or a busy phone) | Skeleton becomes "Can't load this project yet" / "Check your internet connection. It opens by itself once it loads." / "Go to Projects" (`project.stalled`); the listener stays on and the project replaces it when it arrives. J3 takes the project and its tasks from the Projects list / Search data already on the phone when its own listeners have not answered yet |
 | Deleted task opened from a stale link or Inbox | "This task was deleted" / "{name} deleted it on 3 Dec." / Owner sees "Restore" |
 
 ### 9.7 Tab-root header

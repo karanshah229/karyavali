@@ -43,7 +43,7 @@ import { projectHref } from '@/features/board/navigation';
 import { usePeopleRows } from '@/features/contacts/hooks/use-people';
 import { usePersonDirectory } from '@/features/members/hooks/use-person-directory';
 import { useIsOnline } from '@/hooks/use-network';
-import { fmt, formatNumber } from '@/i18n';
+import { fmt, formatNumber, plural } from '@/i18n';
 import { section } from '@/i18n/section';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
@@ -428,7 +428,7 @@ export function ImportScreen() {
                     key={p.id || i}
                     testID={TestIds.import.jsonProject(i)}
                     label={p.name}
-                    detail={fmt(S.tasksCount, { n: p.tasks.length })}
+                    detail={plural(p.tasks.length, { one: S.tasksCountOne, other: S.tasksCount })}
                     selected={jsonIndex === i}
                     onPress={() => {
                       setJsonIndex(i);
@@ -609,7 +609,11 @@ export function ImportScreen() {
                       <ValueRow
                         testID={TestIds.import.status(i)}
                         targetTestID={TestIds.import.statusTarget(i)}
-                        label={fmt(S.valueCount, { value: v.value, n: v.count })}
+                        label={plural(
+                          v.count,
+                          { one: S.valueCountOne, other: S.valueCount },
+                          { value: v.value },
+                        )}
                         target={statusLabel(choice, targetInfo, v.value)}
                         onPress={() => setMenu({ kind: 'status', key: v.key })}
                       />
@@ -646,7 +650,11 @@ export function ImportScreen() {
                   <ValueRow
                     key={v.key}
                     testID={TestIds.import.priority(i)}
-                    label={fmt(S.valueCount, { value: v.value, n: v.count })}
+                    label={plural(
+                      v.count,
+                      { one: S.valueCountOne, other: S.valueCount },
+                      { value: v.value },
+                    )}
                     target={S.priorityLevels[priorities[v.key] ?? 'none']}
                     onPress={() => setMenu({ kind: 'priority', key: v.key })}
                   />
@@ -690,7 +698,7 @@ export function ImportScreen() {
                     role="button"
                     accessibilityLabel={[
                       v.name,
-                      fmt(S.tasksCount, { n: v.count }),
+                      plural(v.count, { one: S.tasksCountOne, other: S.tasksCount }),
                       matched ?? S.unassigned,
                       reason,
                     ]
@@ -700,7 +708,9 @@ export function ImportScreen() {
                   >
                     <View className="flex-row items-center justify-between gap-3">
                       <Text className="flex-1 font-semibold">{v.name}</Text>
-                      <Text variant="muted">{fmt(S.tasksCount, { n: v.count })}</Text>
+                      <Text variant="muted">
+                        {plural(v.count, { one: S.tasksCountOne, other: S.tasksCount })}
+                      </Text>
                     </View>
                     <Text className={matched ? undefined : 'text-muted-foreground'}>
                       {matched ?? S.unassigned}
@@ -1275,7 +1285,9 @@ function ReviewStep({
         disabled={!online || starting || total === 0}
         onPress={onStart}
       >
-        <Text className="text-primary-foreground">{fmt(S.importN, { n: total })}</Text>
+        <Text className="text-primary-foreground">
+          {plural(total, { one: S.importNOne, other: S.importN })}
+        </Text>
       </Button>
       {!online ? (
         <Text
@@ -1309,7 +1321,9 @@ function ImportingStep({
       announced.current = bucket;
       if (job.state === 'done') {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        AccessibilityInfo.announceForAccessibility(fmt(S.doneTitle, { n: job.written }));
+        AccessibilityInfo.announceForAccessibility(
+          plural(job.written, { one: S.doneTitleOne, other: S.doneTitle }),
+        );
       } else AccessibilityInfo.announceForAccessibility(fmt(S.percent, { n: bucket }));
     }
   }, [job, pct]);
@@ -1335,7 +1349,7 @@ function ImportingBody({
           <Icon as={CircleCheck} size={32} className="text-primary" />
         </View>
         <Text variant="title3" role="heading">
-          {fmt(S.doneTitle, { n: job.written })}
+          {plural(job.written, { one: S.doneTitleOne, other: S.doneTitle })}
         </Text>
         <Text variant="muted">{fmt(S.doneBody, { project: job.projectName })}</Text>
         {job.skipped ? <Text variant="muted">{fmt(S.skippedRows, { n: job.skipped })}</Text> : null}
@@ -1419,7 +1433,7 @@ function PersonPicker({
       accessibilityLabel={S.choosePerson}
       snapPoints={['70%']}
     >
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 32 }}>
         <Text variant="headline" role="heading" className="px-5 pb-2 pt-1">
           {S.choosePerson}
         </Text>
