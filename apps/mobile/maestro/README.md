@@ -69,6 +69,24 @@ Flows have no `env:` defaults on purpose: in Maestro 2.12 a flow's own `env:` ov
 values come only from the runner. To run a flow with plain `maestro test`, pass them yourself,
 e.g. `-e PHONE_1=9000000001 -e CODE_1=123456 -e NAME_1="Asha E2E" -e SHOWN_1=".*0[ -]?0[ -]?0[ -]?0[ -]?1$" -e CONTACTS_PERMISSION=allow`.
 
+### Cleaning up test clutter (dev only)
+
+Flows archive their project at the end, but a run that fails first leaves it behind, and archived
+ones still count. `scripts/e2e-cleanup.mjs` (repo root) lists, and with `--delete` deletes, only
+projects that are not Personal, whose owner and members are all test users 1-4, whose name is
+"<prefix a flow types before ${RUN}> <run id>", and that were last updated over 3 hours ago
+(`--min-age-hours`). It also removes the test users' inbox rows, pins and saved filters for those
+projects. It refuses any project but `karyavali-dev` and is a dry run by default:
+
+```sh
+node scripts/e2e-cleanup.mjs --project karyavali-dev            # list what would go
+node scripts/e2e-cleanup.mjs --project karyavali-dev --delete   # delete it
+node --test scripts/e2e-cleanup.test.mjs                       # selection rules (no Firebase)
+```
+
+It needs Application Default Credentials for karyavali-dev (`gcloud auth application-default
+login`) and firebase-admin from `functions/node_modules`.
+
 ## Flows and tags
 
 | Flow | Tags | Covers |
