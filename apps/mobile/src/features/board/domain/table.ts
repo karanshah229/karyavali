@@ -213,7 +213,13 @@ export type Cell = {
   spoken: string | null;
 };
 
-const EMPTY: Cell = { text: LS.table.empty, tone: 'muted', spoken: null };
+const EMPTY: Cell = {
+  get text() {
+    return LS.table.empty;
+  },
+  tone: 'muted',
+  spoken: null,
+};
 
 function dayMonth(ms: number): string {
   return formatDate(ms, { day: 'numeric', month: 'short' });

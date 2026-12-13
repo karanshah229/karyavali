@@ -4,10 +4,6 @@ import { useLocaleStore } from '@/i18n';
 import { eventSentences, type HistoryEvent, type SentenceContext } from './history-sentences';
 import { parseViewerVerbs, viewerVerb, viewerVerbTemplate } from './viewer-verbs';
 
-jest.mock('expo-localization', () => ({
-  getLocales: () => [{ languageCode: 'en', languageTag: 'en-GB' }],
-}));
-
 afterEach(() => useLocaleStore.setState({ locale: 'en' }));
 
 const ctx: SentenceContext = {

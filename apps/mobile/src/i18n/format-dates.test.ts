@@ -4,10 +4,6 @@ import { relativeTime } from '@/lib/time';
 import { formatDayMonth, formatMonthYear, formatRelativeDate, formatTimeAgo } from './format';
 import { useLocaleStore } from './index';
 
-jest.mock('expo-localization', () => ({
-  getLocales: () => [{ languageCode: 'en', languageTag: 'en-GB' }],
-}));
-
 const setLocale = (l: 'en' | 'hi' | 'fr' | 'de') => useLocaleStore.setState({ locale: l });
 afterEach(() => setLocale('en'));
 

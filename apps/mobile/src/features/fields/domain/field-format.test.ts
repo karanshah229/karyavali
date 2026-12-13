@@ -18,10 +18,6 @@ import {
 } from './field-format';
 
 // Dates and numbers follow the phone's region (D16); pin it so expectations are stable.
-jest.mock('expo-localization', () => ({
-  getLocales: () => [{ languageCode: 'en', languageTag: 'en-GB' }],
-}));
-
 const def = (patch: Partial<FieldDef<unknown>>): FieldDef<unknown> => ({
   name: 'Cost',
   type: 'number',

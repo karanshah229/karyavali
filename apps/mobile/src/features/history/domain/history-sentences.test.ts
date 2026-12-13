@@ -13,10 +13,6 @@ import {
 } from './history-sentences';
 import { localChangesToEvents } from '../stores/local-changes';
 
-jest.mock('expo-localization', () => ({
-  getLocales: () => [{ languageCode: 'en', languageTag: 'en-GB' }],
-}));
-
 const NOW = new Date(2026, 10, 29, 15, 0).getTime(); // Sun 29 Nov 2026, 15:00 local
 
 const columns: Column[] = [

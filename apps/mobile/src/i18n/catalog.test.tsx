@@ -10,10 +10,6 @@ import { catalogInfo, defineStrings, mergeTranslation } from './catalog';
 import { formatDate, plural } from './format';
 import { fmt, S, useLocale, useLocaleStore } from './index';
 
-jest.mock('expo-localization', () => ({
-  getLocales: () => [{ languageCode: 'en', languageTag: 'en-GB' }],
-}));
-
 const setLocale = (l: 'en' | 'hi' | 'fr' | 'de') => useLocaleStore.setState({ locale: l });
 
 afterEach(() => setLocale('en'));

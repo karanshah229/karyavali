@@ -3,10 +3,6 @@ import { useLocaleStore } from '@/i18n';
 import { PLS } from './list-strings';
 import { PS } from './strings';
 
-jest.mock('expo-localization', () => ({
-  getLocales: () => [{ languageCode: 'en', languageTag: 'en-GB' }],
-}));
-
 const setLocale = (l: 'en' | 'hi' | 'fr' | 'de') => useLocaleStore.setState({ locale: l });
 
 afterEach(() => setLocale('en'));

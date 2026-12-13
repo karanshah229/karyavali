@@ -5,10 +5,6 @@ import { alsoShownText } from './domain/linked';
 import { LS } from './m3-strings';
 import { BS } from './strings';
 
-jest.mock('expo-localization', () => ({
-  getLocales: () => [{ languageCode: 'en', languageTag: 'en-GB' }],
-}));
-
 const setLocale = (l: 'en' | 'hi' | 'fr' | 'de') => useLocaleStore.setState({ locale: l });
 
 afterEach(() => setLocale('en'));

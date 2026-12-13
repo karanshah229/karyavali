@@ -14,8 +14,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   countStarterTasks,
   FIELD_TYPE_ICON,
-  FIELD_TYPE_LABEL,
-  ruleSentence,
   type FieldDef,
   type FieldType,
 } from '@karyavali/shared';
@@ -25,7 +23,9 @@ import { Icon } from '@/components/ui/icon';
 import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
+import { FS } from '@/features/fields/strings';
 import { ProjectIcon } from '@/features/projects/components/project-icon';
+import { ruleText } from '@/features/rules/domain/rule-draft';
 import { TagDot } from '@/features/tasks/components/tag-pill';
 import { fmt } from '@/i18n';
 
@@ -131,7 +131,7 @@ export function TemplatePreview({
                 <Text variant="muted">
                   {f.type === 'select'
                     ? fmt(TS.j23.selectOptions, { n: f.options.length })
-                    : FIELD_TYPE_LABEL[f.type]}
+                    : FS.types[f.type]}
                 </Text>
               </View>
             ))}
@@ -145,8 +145,7 @@ export function TemplatePreview({
                 <Icon as={Zap} size={18} className="mt-0.5 text-primary" />
                 <View className="flex-1 gap-0.5">
                   <Text className="font-semibold">{r.name}</Text>
-                  {/* TODO(i18n merge): use ruleText(r, names) from features/rules/domain/rule-draft (T3) so the sentence is translated. */}
-                  <Text variant="muted">{ruleSentence(r, names)}</Text>
+                  <Text variant="muted">{ruleText(r, names)}</Text>
                 </View>
               </View>
             ))}

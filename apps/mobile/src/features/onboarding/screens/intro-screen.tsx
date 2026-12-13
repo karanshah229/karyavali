@@ -36,14 +36,34 @@ import { OS } from '../strings';
 
 type Card = { key: string; icon: LucideIcon; title: string; body: string; language?: boolean };
 
+/** A card whose title and body are read in the active language at render time. */
+function card(
+  key: string,
+  icon: LucideIcon,
+  text: () => { title: string; body: string },
+  language?: boolean,
+): Card {
+  return {
+    key,
+    icon,
+    get title() {
+      return text().title;
+    },
+    get body() {
+      return text().body;
+    },
+    ...(language ? { language } : {}),
+  };
+}
+
 /** Language first (D16), then the core ideas in the order a new person meets them. */
 export const INTRO_CARDS: readonly Card[] = [
-  { key: 'language', icon: Languages, ...OS.intro.language, language: true },
-  { key: 'my-tasks', icon: ListTodo, ...OS.intro.cards.myTasks },
-  { key: 'projects', icon: Columns3, ...OS.intro.cards.projects },
-  { key: 'new-task', icon: SquarePen, ...OS.intro.cards.newTask },
-  { key: 'find', icon: Search, ...OS.intro.cards.find },
-  { key: 'people', icon: UsersRound, ...OS.intro.cards.people },
+  card('language', Languages, () => OS.intro.language, true),
+  card('my-tasks', ListTodo, () => OS.intro.cards.myTasks),
+  card('projects', Columns3, () => OS.intro.cards.projects),
+  card('new-task', SquarePen, () => OS.intro.cards.newTask),
+  card('find', Search, () => OS.intro.cards.find),
+  card('people', UsersRound, () => OS.intro.cards.people),
 ];
 
 /**

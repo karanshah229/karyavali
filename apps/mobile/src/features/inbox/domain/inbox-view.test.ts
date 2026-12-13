@@ -23,10 +23,6 @@ import {
 } from './inbox-view';
 import { welcomeModel } from './welcome';
 
-jest.mock('expo-localization', () => ({
-  getLocales: () => [{ languageCode: 'en', languageTag: 'en-GB' }],
-}));
-
 const NAMES: Record<string, string> = { a: 'Amit', k: 'Karan', p: 'Priya', r: 'Rajesh' };
 const ctx: SentenceContext = {
   nameOf: (id) => NAMES[id] ?? 'Someone',
