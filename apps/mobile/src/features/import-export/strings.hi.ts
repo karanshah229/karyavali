@@ -200,5 +200,9 @@ export const hi: Translation<ImportExportStrings> = {
     retry: 'फिर कोशिश करें',
     startFailed: 'इंपोर्ट शुरू नहीं हो सका। फिर कोशिश करें।',
     percent: '{n}%',
+    valueCountOne: '{value} · {n} काम',
+    tasksCountOne: '{n} काम',
+    importNOne: '{n} काम इंपोर्ट करें',
+    doneTitleOne: '{n} काम इंपोर्ट हुआ',
   },
 };

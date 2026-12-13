@@ -204,5 +204,9 @@ export const fr: Translation<ImportExportStrings> = {
     retry: 'Réessayer',
     startFailed: "Impossible de lancer l'import. Réessayez.",
     percent: '{n} %',
+    valueCountOne: '{value} · {n} tâche',
+    tasksCountOne: '{n} tâche',
+    importNOne: 'Importer {n} tâche',
+    doneTitleOne: '{n} tâche importée',
   },
 };

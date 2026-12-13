@@ -206,5 +206,9 @@ export const de: Translation<ImportExportStrings> = {
     retry: 'Erneut versuchen',
     startFailed: 'Der Import konnte nicht starten. Versuch es noch mal.',
     percent: '{n} %',
+    valueCountOne: '{value} · {n} Aufgabe',
+    tasksCountOne: '{n} Aufgabe',
+    importNOne: '{n} Aufgabe importieren',
+    doneTitleOne: '{n} Aufgabe importiert',
   },
 };
