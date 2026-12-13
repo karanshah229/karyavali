@@ -12,7 +12,7 @@ import {
 } from '@karyavali/shared';
 
 import { pausedReason } from '@/features/rules/domain/rule-draft';
-import { fmt, formatDate, formatNumber, plural } from '@/i18n';
+import { fmt, formatDayMonth, formatNumber, formatWeekday, plural } from '@/i18n';
 
 import { IS } from '../strings';
 
@@ -330,13 +330,7 @@ export function dayTitle(ms: number, nowMs: number): string {
   const ago = daysAgo(ms, nowMs);
   if (ago === 0) return IS.day.today;
   if (ago === 1) return IS.day.yesterday;
-  const sameYear = new Date(ms).getFullYear() === new Date(nowMs).getFullYear();
-  return formatDate(ms, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    ...(sameYear ? {} : { year: 'numeric' }),
-  }).replace(',', '');
+  return formatDayMonth(ms, nowMs);
 }
 
 /** Meta-line time: "Now", "2m", "3h", "Yesterday", "Mon", "3 Dec" (year when not this year). */
@@ -349,13 +343,8 @@ export function relativeTime(ms: number, nowMs: number): string {
     return fmt(IS.time.hours, { n: formatNumber(Math.floor(minutes / 60)) });
   }
   if (ago === 1) return IS.time.yesterday;
-  if (ago < 7) return formatDate(ms, { weekday: 'short' });
-  const sameYear = new Date(ms).getFullYear() === new Date(nowMs).getFullYear();
-  return formatDate(ms, {
-    day: 'numeric',
-    month: 'short',
-    ...(sameYear ? {} : { year: 'numeric' }),
-  });
+  if (ago < 7) return formatWeekday(ms);
+  return formatDayMonth(ms, nowMs, { weekday: false });
 }
 
 /** Spoken time for the row label: "2 minutes ago", "Yesterday", "Monday", "3 Dec". */
@@ -370,7 +359,7 @@ export function spokenTime(ms: number, nowMs: number): string {
     return plural(hours, { one: IS.time.spokenHour, other: IS.time.spokenHours });
   }
   if (ago === 1) return IS.time.yesterday;
-  if (ago < 7) return formatDate(ms, { weekday: 'long' });
+  if (ago < 7) return formatWeekday(ms, 'long');
   return relativeTime(ms, nowMs);
 }
 

@@ -1,10 +1,9 @@
 import {
   formatDayMonth as formatDayMonthIn,
+  formatRelativeDate,
   formatTime as formatTimeIn,
   formatWeekday,
 } from '@/i18n/format';
-
-import { taskStrings } from '../strings';
 
 const DAY_MS = 86_400_000;
 
@@ -31,7 +30,6 @@ export function addDays(ms: number, days: number): number {
   return d.getTime();
 }
 
-const weekday = (ms: number) => formatWeekday(ms, 'short');
 const longWeekday = (ms: number) => formatWeekday(ms, 'long');
 
 /** "Fri 5 Dec" / "Fri 5 Dec 2027" (ux-spec §16.1), in the app language (i18n/format.ts). */
@@ -49,13 +47,7 @@ export function formatTime(ms: number): string {
  * ("Fri"), else "Fri 5 Dec" (year only when not this year). With `hasTime`, adds the time.
  */
 export function formatDate(ms: number, nowMs: number, hasTime = false): string {
-  const diff = dayDiff(nowMs, ms);
-  let day: string;
-  if (diff === 0) day = taskStrings.date.today;
-  else if (diff === 1) day = taskStrings.date.tomorrow;
-  else if (diff === -1) day = taskStrings.date.yesterday;
-  else if (diff > 1 && diff < 7) day = weekday(ms);
-  else day = formatDayMonth(ms, nowMs);
+  const day = formatRelativeDate(ms, nowMs);
   return hasTime ? `${day} ${formatTime(ms)}` : day;
 }
 

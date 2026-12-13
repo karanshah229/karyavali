@@ -1,5 +1,6 @@
 import { dayDiff, formatDayMonth, formatTime } from '@/features/tasks/domain/dates';
-import { formatDayMonth as dayMonthIn } from '@/i18n/format';
+import { DS } from '@/i18n/date-strings';
+import { formatDayMonth as dayMonthIn, relativeDayName } from '@/i18n/format';
 import { relativeTime } from '@/lib/time';
 
 import { historyStrings as H } from '../strings';
@@ -59,8 +60,7 @@ function toRows(
 /** "Today", "Yesterday", "3 Dec" (T8 day headers). */
 export function dayTitle(ms: number, nowMs: number): string {
   const diff = dayDiff(nowMs, ms);
-  if (diff === 0) return H.today;
-  if (diff === -1) return H.yesterday;
+  if (diff === 0 || diff === -1) return relativeDayName(ms, nowMs) ?? '';
   return dayMonthIn(ms, nowMs, { weekday: false });
 }
 
@@ -92,7 +92,7 @@ export function buildHistoryGroups(
   let current: { key: string; title: string; items: HistorySentence[] } | null = null;
   const days: { key: string; title: string; items: HistorySentence[] }[] = [];
   for (const s of sorted) {
-    const title = s.atMs == null ? H.today : dayTitle(s.atMs, nowMs);
+    const title = s.atMs == null ? DS.today : dayTitle(s.atMs, nowMs);
     if (!current || current.title !== title) {
       current = { key: `day:${title}`, title, items: [] };
       days.push(current);
