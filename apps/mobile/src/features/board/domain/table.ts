@@ -4,7 +4,6 @@
  * screen-reader label. Pure, unit-tested (table.test.ts).
  */
 import {
-  formatDuration,
   liveFieldDef,
   liveFieldDefs,
   shortTaskId,
@@ -18,6 +17,7 @@ import { formatDueDate, isOverdue, taskDueHasTime, taskDueMs, taskStartMs } from
 import { millis } from '@/data/mappers';
 import type { TaskDoc } from '@/data/types';
 import { fieldDisplay } from '@/features/fields/domain/field-format';
+import { formatDuration, spokenDuration } from '@/features/tasks/domain/time-spent';
 import { fmt, formatDate } from '@/i18n';
 
 import { LS } from '../m3-strings';
@@ -289,7 +289,7 @@ export function tableCell(task: TaskDoc, column: TableColumn, ctx: CellContext):
     case 'time': {
       const m = linked(task) ? 0 : (task.timeLoggedMinutes ?? 0);
       if (m <= 0) return EMPTY;
-      return { text: formatDuration(m), spoken: formatDuration(m) };
+      return { text: formatDuration(m), spoken: spokenDuration(m) };
     }
     case 'subtasks': {
       const total = linked(task) ? 0 : (task.subtaskCount ?? 0);

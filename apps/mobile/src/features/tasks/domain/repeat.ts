@@ -25,7 +25,7 @@ import {
 import { localDayKey } from '@/data/dates';
 import { millis } from '@/data/mappers';
 import type { TaskDoc } from '@/data/types';
-import { fmt, plural } from '@/i18n';
+import { fmt, getLocale, plural } from '@/i18n';
 import { deviceClock } from '@/lib/device-clock';
 
 import { m3Strings as M } from '../m3-strings';
@@ -63,14 +63,19 @@ export function presetLabel(preset: FixedPreset, due: DueInfo, tz: string): stri
   if (preset === 'daily') return M.repeat.daily;
   if (preset === 'weekdays') return M.repeat.weekdays;
   const rec = buildRecurrence({ rule: presetRule(preset, due, tz), due, seriesId: 'label' });
-  return recurrenceSummary(rec);
+  return repeatSummary(rec);
+}
+
+/** "Every week on Friday" in the app language (`recurrenceSummary` words, packages/shared). */
+export function repeatSummary(r: Parameters<typeof recurrenceSummary>[0]): string {
+  return recurrenceSummary(r, getLocale());
 }
 
 const lowerFirst = (s: string) => (s ? s[0]?.toLowerCase() + s.slice(1) : s);
 
 /** "Repeats every week on Friday" (T3 line under Due date, T22 summary). */
 export function repeatsLine(r: Parameters<typeof recurrenceSummary>[0]): string {
-  return fmt(M.repeat.repeatsLine, { rule: lowerFirst(recurrenceSummary(r)) });
+  return fmt(M.repeat.repeatsLine, { rule: lowerFirst(repeatSummary(r)) });
 }
 
 /** Screen-reader word for the card/row repeat icon: "Repeats weekly". */

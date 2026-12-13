@@ -84,7 +84,7 @@ export const de: Translation<M3Strings> = {
     endsAfter: 'Nach einer Anzahl',
     times: '{n}-mal',
     timesOne: '{n}-mal',
-    repeatsLine: 'Wiederholung: {rule}',
+    repeatsLine: 'Wiederholt sich {rule}',
     nextOne: 'Nächste: {id} · {date}',
     nextOneLabel: 'Nächste: {id}, {date}',
     nextOffline: 'Die nächste wird erstellt, wenn du online bist.',

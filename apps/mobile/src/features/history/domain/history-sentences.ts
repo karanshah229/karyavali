@@ -1,6 +1,6 @@
 import {
   floatingDateKey,
-  formatDuration,
+  recurrenceSummary,
   type M3HistorySentenceKey,
   type M4HistorySentenceKey,
   type AuditActorKind,
@@ -12,6 +12,8 @@ import {
 import { localNoonOfDay } from '@/data/dates';
 import { formatFieldDate, formatFieldNumber } from '@/features/fields/domain/field-format';
 import { formatDayMonth, formatTime } from '@/features/tasks/domain/dates';
+import { formatDuration } from '@/features/tasks/domain/time-spent';
+import { getLocale } from '@/i18n';
 
 import { historyStrings as H } from '../strings';
 import { viewerVerbParts } from './viewer-verbs';
@@ -163,6 +165,29 @@ const metaString = (e: HistoryEvent, key: string): string | null => {
   const value = e.meta?.[key];
   return typeof value === 'string' ? value : null;
 };
+
+const lowerFirst = (s: string) => (s ? (s[0]?.toLowerCase() ?? '') + s.slice(1) : s);
+
+/**
+ * The repeat in a recurrence_set / _changed entry, in the reader's language: rebuilt from the
+ * stored schedule (`new`); the server's English `summary` when the schedule can't be read.
+ */
+function repeatRule(e: HistoryEvent): string {
+  const r = e.new as Parameters<typeof recurrenceSummary>[0] | null;
+  if (r && typeof r === 'object' && typeof r.freq === 'string' && typeof r.interval === 'number') {
+    try {
+      return lowerFirst(
+        recurrenceSummary(
+          { ...r, byWeekday: r.byWeekday ?? [], anchor: r.anchor ?? {} },
+          getLocale(),
+        ),
+      );
+    } catch {
+      // fall through to the stored English summary
+    }
+  }
+  return metaString(e, 'summary') ?? '';
+}
 
 type Body = {
   parts: SentencePart[];
@@ -324,7 +349,7 @@ function m3Bodies(e: HistoryEvent, ctx: SentenceContext): Body[] | null {
       ];
     case 'recurrence_set':
     case 'recurrence_changed':
-      return [{ parts: m3(e.type, { rule: metaString(e, 'summary') ?? '' }) }];
+      return [{ parts: m3(e.type, { rule: repeatRule(e) }) }];
     case 'recurrence_stopped':
       return [{ parts: m3('recurrence_stopped', {}) }];
     case 'recurrence_spawned':

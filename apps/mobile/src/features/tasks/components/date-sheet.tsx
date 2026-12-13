@@ -4,7 +4,7 @@ import * as React from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { presetRule, recurrenceSummary, type Recurrence } from '@karyavali/shared';
+import { presetRule, type Recurrence } from '@karyavali/shared';
 
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -31,6 +31,7 @@ import {
   repeatTimeZone,
   ruleFromDraft,
   type CustomDraft,
+  repeatSummary,
 } from '../domain/repeat';
 import { m3Strings as M } from '../m3-strings';
 import { taskStrings as T } from '../strings';
@@ -309,13 +310,13 @@ export function DateSheet({ ref, onApply, onRepeat, now = Date.now }: DateSheetP
               android_ripple={{ borderless: false }}
               accessibilityRole="button"
               accessibilityLabel={`${M.repeat.row}, ${
-                repeat.current ? recurrenceSummary(repeat.current) : M.repeat.never
+                repeat.current ? repeatSummary(repeat.current) : M.repeat.never
               }`}
             >
               <Icon as={Repeat} size={20} className="text-primary" />
               <Text className="flex-1">{M.repeat.row}</Text>
               <Text className="shrink text-muted-foreground" numberOfLines={1}>
-                {repeat.current ? recurrenceSummary(repeat.current) : M.repeat.never}
+                {repeat.current ? repeatSummary(repeat.current) : M.repeat.never}
               </Text>
               <Icon as={ChevronRight} size={16} className="text-muted-foreground" />
             </Pressable>

@@ -4,7 +4,7 @@
  */
 import {
   durationMinutes,
-  formatDuration,
+  formatDuration as formatDurationIn,
   parseYmd,
   splitDuration,
   TIME_LOG_LIMITS,
@@ -12,7 +12,7 @@ import {
 } from '@karyavali/shared';
 
 import { localDayKey } from '@/data/dates';
-import { plural } from '@/i18n';
+import { getLocale, plural } from '@/i18n';
 
 import { formatDayMonth } from './dates';
 import { m3Strings as M } from '../m3-strings';
@@ -110,4 +110,7 @@ export function spokenDuration(totalMinutes: number): string {
   return parts.join(' ');
 }
 
-export { formatDuration };
+/** "2h 30m" / "2 h 30 min" / "2 Std. 30 Min." in the app language. */
+export function formatDuration(totalMinutes: number): string {
+  return formatDurationIn(totalMinutes, getLocale());
+}

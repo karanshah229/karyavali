@@ -84,7 +84,7 @@ export const hi: Translation<M3Strings> = {
     endsAfter: 'कुछ बार के बाद',
     times: '{n} बार',
     timesOne: '{n} बार',
-    repeatsLine: 'दोहराव: {rule}',
+    repeatsLine: '{rule} दोहराता है',
     nextOne: 'अगला: {id} · {date}',
     nextOneLabel: 'अगला: {id}, {date}',
     nextOffline: 'अगला काम ऑनलाइन होने पर बनेगा।',

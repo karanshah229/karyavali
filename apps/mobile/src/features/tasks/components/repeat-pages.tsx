@@ -5,7 +5,6 @@ import { Platform, Pressable, ScrollView, View } from 'react-native';
 
 import {
   presetOf,
-  recurrenceSummary,
   type DueInfo,
   type Recurrence,
   type RecurrenceRule,
@@ -38,6 +37,7 @@ import {
   weekdayOrder,
   type CustomDraft,
   type RepeatUnit,
+  repeatSummary,
 } from '../domain/repeat';
 import { workDateMs } from '../domain/time-spent';
 import { m3Strings as M } from '../m3-strings';
@@ -94,7 +94,7 @@ export function RepeatPage({
         <ChoiceRow
           testID={TestIds.repeat.option('custom')}
           label={M.repeat.custom}
-          subtitle={checked === 'custom' && current ? recurrenceSummary(current) : undefined}
+          subtitle={checked === 'custom' && current ? repeatSummary(current) : undefined}
           checked={checked === 'custom'}
           chevron
           onPress={onCustom}

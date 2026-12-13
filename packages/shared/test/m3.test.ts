@@ -48,6 +48,7 @@ import {
   presetOf,
   presetRule,
   recurrenceNextTaskId,
+  RECURRENCE_WORDS,
   recurrenceSummary,
   replaceGroupPerson,
   resolveDigest,
@@ -448,7 +449,7 @@ describe('time spent', () => {
     });
   });
   it('formats and totals', () => {
-    expect([0, 45, 120, 150, 1440, 1455, 1575, 10080].map(formatDuration)).toEqual([
+    expect([0, 45, 120, 150, 1440, 1455, 1575, 10080].map((m) => formatDuration(m))).toEqual([
       '0m',
       '45m',
       '2h',
@@ -785,5 +786,68 @@ describe('M3 Inbox and History words', () => {
     expect(M3_HISTORY_SENTENCES.mirror_added_original).toBe(
       '{actor} added this to another project',
     );
+  });
+});
+
+describe('repeat summaries and durations in every language (D16)', () => {
+  const base = {
+    interval: 1,
+    byWeekday: [] as Recurrence['byWeekday'],
+    monthMode: 'day' as const,
+    anchor: { day: 1, month: 12, week: 1, weekday: 'fri' as const },
+  };
+  const weekly = {
+    ...base,
+    freq: 'weekly' as const,
+    interval: 2,
+    byWeekday: ['thu', 'mon'] as Recurrence['byWeekday'],
+  };
+  const monthlyWeekday = { ...base, freq: 'monthly' as const, monthMode: 'weekday' as const };
+  const yearly = { ...base, freq: 'yearly' as const };
+  const daily = { ...base, freq: 'daily' as const, interval: 3 };
+
+  it.each([
+    [
+      'en',
+      'Every 2 weeks on Monday and Thursday',
+      'Every month on the first Friday',
+      'Every year on 1 December',
+      'Every 3 days',
+    ],
+    ['hi', 'हर 2 हफ़्ते सोमवार और गुरुवार को', 'हर महीने पहले शुक्रवार को', 'हर साल 1 दिसंबर को', 'हर 3 दिन'],
+    [
+      'fr',
+      'Toutes les 2 semaines le lundi et jeudi',
+      'Tous les mois le premier vendredi',
+      'Tous les ans le 1er décembre',
+      'Tous les 3 jours',
+    ],
+    [
+      'de',
+      'Alle 2 Wochen am Montag und Donnerstag',
+      'Jeden Monat am ersten Freitag',
+      'Jedes Jahr am 1. Dezember',
+      'Alle 3 Tage',
+    ],
+  ] as const)('%s', (locale, w, mw, y, d) => {
+    expect(recurrenceSummary(weekly, locale)).toBe(w);
+    expect(recurrenceSummary(monthlyWeekday, locale)).toBe(mw);
+    expect(recurrenceSummary(yearly, locale)).toBe(y);
+    expect(recurrenceSummary(daily, locale)).toBe(d);
+  });
+
+  it('monthly day and words table', () => {
+    const monthly = { ...base, freq: 'monthly' as const, anchor: { ...base.anchor, day: 5 } };
+    expect(recurrenceSummary(monthly)).toBe('Every month on the 5th');
+    expect(recurrenceSummary(monthly, 'de')).toBe('Jeden Monat am 5.');
+    expect(recurrenceSummary(monthly, 'hi')).toBe('हर महीने 5 तारीख को');
+    expect(recurrenceSummary(monthly, RECURRENCE_WORDS.fr)).toBe('Tous les mois le 5');
+  });
+
+  it('formats durations', () => {
+    expect(formatDuration(150, 'fr')).toBe('2 h 30 min');
+    expect(formatDuration(1575, 'de')).toBe('1 T. 2 Std. 15 Min.');
+    expect(formatDuration(45, 'hi')).toBe('45 मि');
+    expect(formatDuration(0, 'en')).toBe('0m');
   });
 });
