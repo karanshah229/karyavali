@@ -27,6 +27,7 @@ import {
   zonedYmd,
   type Ymd,
 } from './dates';
+import { DEFAULT_LOCALE, fillTemplate, pluralText, type Locale, type PluralForms } from './locale';
 import { ContractError } from './validation';
 
 export interface DigestPrefs {
@@ -155,45 +156,119 @@ export function planDigest(input: {
   };
 }
 
-function names(titles: readonly string[], total: number, shown = 2): string {
+/** Daily summary texts (push, Inbox excerpt) per language (D16). Placeholders: `{n}`, `{list}`, `{last}`, `{names}`, `{counts}`. */
+export const DIGEST_TEXT: Record<
+  Locale,
+  {
+    dueToday: PluralForms;
+    overdue: PluralForms;
+    updates: PluralForms;
+    and: string;
+    andMore: PluralForms;
+    overdueLine: string;
+    todayLine: string;
+    catchUp: string;
+    sentence: string;
+  }
+> = {
+  en: {
+    dueToday: { other: '{n} due today' },
+    overdue: { other: '{n} overdue' },
+    updates: { one: '{n} update yesterday', other: '{n} updates yesterday' },
+    and: '{list} and {last}',
+    andMore: { other: '{list} and {n} more' },
+    overdueLine: 'Overdue: {names}',
+    todayLine: 'Today: {names}',
+    catchUp: 'Open your Inbox to catch up.',
+    sentence: 'Your day: {counts}',
+  },
+  hi: {
+    dueToday: { one: 'आज का {n} काम', other: 'आज के {n} काम' },
+    overdue: { other: '{n} बकाया' },
+    updates: { one: 'कल का {n} अपडेट', other: 'कल के {n} अपडेट' },
+    and: '{list} और {last}',
+    andMore: { other: '{list} और {n} अन्य' },
+    overdueLine: 'बकाया: {names}',
+    todayLine: 'आज: {names}',
+    catchUp: 'सब देखने के लिए इनबॉक्स खोलें।',
+    sentence: 'आपका दिन: {counts}',
+  },
+  fr: {
+    dueToday: { other: "{n} pour aujourd'hui" },
+    overdue: { other: '{n} en retard' },
+    updates: { one: '{n} mise à jour hier', other: '{n} mises à jour hier' },
+    and: '{list} et {last}',
+    andMore: { one: '{list} et {n} autre', other: '{list} et {n} autres' },
+    overdueLine: 'En retard : {names}',
+    todayLine: "Aujourd'hui : {names}",
+    catchUp: 'Ouvrez la boîte de réception pour tout voir.',
+    sentence: 'Votre journée : {counts}',
+  },
+  de: {
+    dueToday: { other: '{n} heute fällig' },
+    overdue: { other: '{n} überfällig' },
+    updates: { one: '{n} Änderung gestern', other: '{n} Änderungen gestern' },
+    and: '{list} und {last}',
+    andMore: { other: '{list} und {n} weitere' },
+    overdueLine: 'Überfällig: {names}',
+    todayLine: 'Heute: {names}',
+    catchUp: 'Öffne den Eingang, um alles zu sehen.',
+    sentence: 'Dein Tag: {counts}',
+  },
+};
+
+function names(titles: readonly string[], total: number, locale: Locale, shown = 2): string {
+  const t = DIGEST_TEXT[locale];
   const head = titles.slice(0, shown);
   const rest = total - head.length;
   if (head.length === 0) return '';
   if (rest <= 0)
-    return head.length === 2 ? `${head[0] ?? ''} and ${head[1] ?? ''}` : head.join(', ');
-  return `${head.join(', ')} and ${rest} more`;
+    return head.length === 2
+      ? fillTemplate(t.and, { list: head[0] ?? '', last: head[1] ?? '' })
+      : head.join(', ');
+  return pluralText(locale, rest, t.andMore, { list: head.join(', ') });
 }
 
 /** "3 due today, 2 overdue, 5 updates yesterday" (parts at zero left out). */
-export function digestCounts(c: Pick<DigestContent, 'dueToday' | 'overdue' | 'updates'>): string {
+export function digestCounts(
+  c: Pick<DigestContent, 'dueToday' | 'overdue' | 'updates'>,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  const t = DIGEST_TEXT[locale];
   const parts: string[] = [];
-  if (c.dueToday) parts.push(`${c.dueToday} due today`);
-  if (c.overdue) parts.push(`${c.overdue} overdue`);
-  if (c.updates) parts.push(`${c.updates} update${c.updates === 1 ? '' : 's'} yesterday`);
+  if (c.dueToday) parts.push(pluralText(locale, c.dueToday, t.dueToday));
+  if (c.overdue) parts.push(pluralText(locale, c.overdue, t.overdue));
+  if (c.updates) parts.push(pluralText(locale, c.updates, t.updates));
   return parts.join(', ');
 }
 
 /** Inbox excerpt, up to 2 lines: "Overdue: Pay rent" / "Today: Buy router, Call electrician and 1 more". */
-export function digestExcerpt(c: DigestContent): string | null {
+export function digestExcerpt(c: DigestContent, locale: Locale = DEFAULT_LOCALE): string | null {
+  const t = DIGEST_TEXT[locale];
   const lines: string[] = [];
-  if (c.overdue) lines.push(`Overdue: ${names(c.overdueTitles, c.overdue)}`);
-  if (c.dueToday) lines.push(`Today: ${names(c.todayTitles, c.dueToday)}`);
+  if (c.overdue)
+    lines.push(fillTemplate(t.overdueLine, { names: names(c.overdueTitles, c.overdue, locale) }));
+  if (c.dueToday)
+    lines.push(fillTemplate(t.todayLine, { names: names(c.todayTitles, c.dueToday, locale) }));
   return lines.length ? lines.join('\n') : null;
 }
 
-/** Push title and body (12A.15). */
-export function digestPushText(c: DigestContent): { title: string; body: string } {
+/** Push title and body (12A.15), in the recipient's language. */
+export function digestPushText(
+  c: DigestContent,
+  locale: Locale = DEFAULT_LOCALE,
+): { title: string; body: string } {
   const due = c.dueToday + c.overdue;
   if (due === 0)
     return {
-      title: `${c.updates} update${c.updates === 1 ? '' : 's'} yesterday`,
-      body: 'Open your Inbox to catch up.',
+      title: pluralText(locale, c.updates, DIGEST_TEXT[locale].updates),
+      body: DIGEST_TEXT[locale].catchUp,
     };
-  const title = digestCounts({ dueToday: c.dueToday, overdue: c.overdue, updates: 0 });
-  return { title, body: names([...c.todayTitles, ...c.overdueTitles], due) };
+  const title = digestCounts({ dueToday: c.dueToday, overdue: c.overdue, updates: 0 }, locale);
+  return { title, body: names([...c.todayTitles, ...c.overdueTitles], due, locale) };
 }
 
 /** Inbox sentence: "Your day: 3 due today, 2 overdue, 5 updates yesterday". */
-export function digestSentence(c: DigestContent): string {
-  return `Your day: ${digestCounts(c)}`;
+export function digestSentence(c: DigestContent, locale: Locale = DEFAULT_LOCALE): string {
+  return fillTemplate(DIGEST_TEXT[locale].sentence, { counts: digestCounts(c, locale) });
 }

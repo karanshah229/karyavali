@@ -4,7 +4,12 @@
  * (ux-spec 16.3 dedup), Inbox row merging, and push texts.
  */
 import {
+  DEFAULT_LOCALE,
+  fillTemplate,
   INBOX_MAX_ACTORS,
+  LOCALE_INTL_TAG,
+  pluralText,
+  type Locale,
   NOTIFY_STRENGTH,
   type InboxMeta,
   type InboxType,
@@ -14,6 +19,7 @@ import {
 import { valuesEqual } from '../lib/equality';
 import type { DocData } from '../audit/diff';
 import type { CommentNotificationPlan } from '../collab/plan';
+import { PUSH_TEXT } from './text';
 
 /** One Inbox item (and maybe a push) for one person. */
 export interface NotifyEvent {
@@ -225,73 +231,76 @@ export interface PushTextInput {
   reminderTime?: string | null;
   /** M4: the change was made by this rule (16.3 "M4 Inbox and push sentences"). */
   ruleName?: string | null;
+  /** Recipient's language (people.locale, resolved); English when absent. */
+  locale?: Locale;
 }
 
-const ROLE_LABEL: Record<Role, string> = { owner: 'Owner', member: 'Member', viewer: 'Viewer' };
-
-/** Push title and body per ux-spec 16.3; null for types that are never pushed. */
+/** Push title and body per ux-spec 16.3, in the recipient's language; null for types that are never pushed. */
 export function pushText(i: PushTextInput): { title: string; body: string } | null {
-  const task = i.taskTitle ?? 'a task';
+  const locale = i.locale ?? DEFAULT_LOCALE;
+  const t = PUSH_TEXT[locale];
+  const f = fillTemplate;
+  const task = i.taskTitle ?? t.aTask;
   const project = i.projectName ?? '';
-  const quoted = i.excerpt ? `"${i.excerpt}"` : '';
+  const status = i.statusName ?? t.anotherStatus;
+  const actor = i.actorName;
+  const quoted = i.excerpt ? f(t.quote, { excerpt: i.excerpt }) : '';
+  const due = i.dueText ? f(t.due, { date: i.dueText }) : null;
   if (i.ruleName) {
-    const via = [`Rule "${i.ruleName}"`, project].filter(Boolean).join(' · ');
+    const via = [f(t.ruleVia, { rule: i.ruleName }), project].filter(Boolean).join(' · ');
     if (i.type === 'assigned')
-      return {
-        title: 'A rule assigned you a task',
-        body: [task, project, i.dueText ? `Due ${i.dueText}` : null].filter(Boolean).join(' · '),
-      };
+      return { title: t.ruleAssignedTitle, body: [task, project, due].filter(Boolean).join(' · ') };
     if (i.type === 'status_moved')
-      return { title: `${task} moved to ${i.statusName ?? 'another status'}`, body: via };
-    if (i.type === 'completed') return { title: `${task} was completed`, body: via };
+      return { title: f(t.ruleMovedTitle, { task, status }), body: via };
+    if (i.type === 'completed') return { title: f(t.ruleCompletedTitle, { task }), body: via };
   }
   switch (i.type) {
     case 'assigned':
       return {
-        title: `${i.actorName} assigned you a task`,
-        body: [task, project, i.dueText ? `Due ${i.dueText}` : null].filter(Boolean).join(' · '),
+        title: f(t.assignedTitle, { actor }),
+        body: [task, project, due].filter(Boolean).join(' · '),
       };
     case 'mentioned':
-      return { title: `${i.actorName} mentioned you`, body: quoted ? `${task}: ${quoted}` : task };
-    case 'replied':
-      return { title: `${i.actorName} replied to you`, body: quoted ? `${task}: ${quoted}` : task };
-    case 'commented':
-      return { title: `${i.actorName} commented on ${task}`, body: quoted || project };
-    case 'status_moved':
       return {
-        title: `${i.actorName} moved ${task} to ${i.statusName ?? 'another status'}`,
-        body: project,
+        title: f(t.mentionedTitle, { actor }),
+        body: quoted ? f(t.quotedBody, { task, quote: quoted }) : task,
       };
-    case 'completed':
-      return { title: `${i.actorName} completed ${task}`, body: project };
-    case 'added_to_project': {
-      const role = i.role ? `You're a ${ROLE_LABEL[i.role]}.` : '';
-      const n =
-        typeof i.openTaskCount === 'number'
-          ? `${i.openTaskCount} open task${i.openTaskCount === 1 ? '' : 's'}.`
-          : '';
+    case 'replied':
       return {
-        title: `${i.actorName} added you to ${project}`,
+        title: f(t.repliedTitle, { actor }),
+        body: quoted ? f(t.quotedBody, { task, quote: quoted }) : task,
+      };
+    case 'commented':
+      return { title: f(t.commentedTitle, { actor, task }), body: quoted || project };
+    case 'status_moved':
+      return { title: f(t.movedTitle, { actor, task, status }), body: project };
+    case 'completed':
+      return { title: f(t.completedTitle, { actor, task }), body: project };
+    case 'added_to_project': {
+      const role = i.role ? f(t.addedRole, { role: t.roles[i.role] }) : '';
+      const n =
+        typeof i.openTaskCount === 'number' ? pluralText(locale, i.openTaskCount, t.openTasks) : '';
+      return {
+        title: f(t.addedTitle, { actor, project }),
         body: [role, n].filter(Boolean).join(' '),
       };
     }
     case 'owner_transferred':
-      return {
-        title: `${i.actorName} made you the owner of ${project}`,
-        body: 'You now manage its members and settings.',
-      };
+      return { title: f(t.ownerTitle, { actor, project }), body: t.ownerBody };
     case 'person_joined':
       return {
-        title: `${i.actorName} joined Karyavali`,
-        body: i.taskTitle ? `They can now see ${i.taskTitle}.` : `They joined ${project}.`,
+        title: f(t.joinedTitle, { actor }),
+        body: i.taskTitle
+          ? f(t.joinedTaskBody, { task: i.taskTitle })
+          : f(t.joinedProjectBody, { project }),
       };
     case 'due_reminder': {
       const title =
         i.reminderKind === 'due_tomorrow'
-          ? `${task} is due tomorrow`
+          ? f(t.dueTomorrow, { task })
           : i.reminderKind === 'due_at_time' && i.reminderTime
-            ? `${task} is due at ${i.reminderTime}`
-            : `${task} is due today`;
+            ? f(t.dueAt, { task, time: i.reminderTime })
+            : f(t.dueToday, { task });
       return { title, body: project };
     }
     default:
@@ -299,31 +308,42 @@ export function pushText(i: PushTextInput): { title: string; body: string } | nu
   }
 }
 
-/** "Due 5 Dec" style date for the assignment push body, in the recipient's zone. */
-export function formatDueText(dueMs: number, hasTime: boolean, timeZone: string): string {
+/** "Someone" in the recipient's language, when the actor has no public name. */
+export function someoneText(locale: Locale = DEFAULT_LOCALE): string {
+  return PUSH_TEXT[locale].someone;
+}
+
+/** Intl tag for server dates: English keeps the existing en-IN dates and en-US times. */
+function intlTag(locale: Locale, kind: 'date' | 'time'): string {
+  if (locale === 'en') return kind === 'date' ? 'en-IN' : 'en-US';
+  return LOCALE_INTL_TAG[locale];
+}
+
+/** "Due 5 Dec" style date for the assignment push body, in the recipient's zone and language. */
+export function formatDueText(
+  dueMs: number,
+  hasTime: boolean,
+  timeZone: string,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
   const opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', timeZone };
   if (hasTime) Object.assign(opts, { hour: 'numeric', minute: '2-digit' });
+  const tag = intlTag(locale, 'date');
   try {
-    return new Intl.DateTimeFormat('en-IN', opts).format(new Date(dueMs));
+    return new Intl.DateTimeFormat(tag, opts).format(new Date(dueMs));
   } catch {
-    return new Intl.DateTimeFormat('en-IN', { ...opts, timeZone: 'UTC' }).format(new Date(dueMs));
+    return new Intl.DateTimeFormat(tag, { ...opts, timeZone: 'UTC' }).format(new Date(dueMs));
   }
 }
 
-/** "9:00 AM" in the recipient's zone (reminder "due at {time}"). */
-export function formatTime(ms: number, timeZone: string): string {
+/** "9:00 AM" (en) / "9:00" (de) in the recipient's zone (reminder "due at {time}"). */
+export function formatTime(ms: number, timeZone: string, locale: Locale = DEFAULT_LOCALE): string {
+  const tag = intlTag(locale, 'time');
+  const opts: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' };
   try {
-    return new Intl.DateTimeFormat('en-US', {
-      hour: 'numeric',
-      minute: '2-digit',
-      timeZone,
-    }).format(new Date(ms));
+    return new Intl.DateTimeFormat(tag, { ...opts, timeZone }).format(new Date(ms));
   } catch {
-    return new Intl.DateTimeFormat('en-US', {
-      hour: 'numeric',
-      minute: '2-digit',
-      timeZone: 'UTC',
-    }).format(new Date(ms));
+    return new Intl.DateTimeFormat(tag, { ...opts, timeZone: 'UTC' }).format(new Date(ms));
   }
 }
 

@@ -1,5 +1,5 @@
 import { HttpsError } from 'firebase-functions/v2/https';
-import { normalizePhone } from '@karyavali/shared';
+import { isLocale, normalizePhone, type Locale } from '@karyavali/shared';
 import { MATCH_CONTACTS_MAX } from '../config';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -35,13 +35,13 @@ export function parsePhoneArg(data: unknown): string {
 export const THEMES = ['system', 'light', 'dark'] as const;
 export const DISPLAY_NAME_MAX = 60;
 const URL_MAX = 2048;
-const LOCALE_RE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
 
 export interface ProfileUpdate {
   displayName?: string;
   avatarUrl?: string | null;
   theme?: (typeof THEMES)[number];
-  locale?: string;
+  /** D16: one of LOCALES ('en' | 'hi' | 'fr' | 'de'). */
+  locale?: Locale;
 }
 
 /** updateProfile input. Only the given fields change. */
@@ -77,9 +77,12 @@ export function parseProfileUpdate(data: unknown): ProfileUpdate {
     out.theme = theme as ProfileUpdate['theme'] & string;
   }
   if ('locale' in data) {
-    if (typeof data.locale !== 'string' || !LOCALE_RE.test(data.locale))
+    // A supported language, or a tag of one ("hi-IN" is stored as "hi"); others are refused.
+    const lang =
+      typeof data.locale === 'string' ? data.locale.split(/[-_]/)[0]?.toLowerCase() : null;
+    if (!isLocale(lang) || !/^[A-Za-z]{2,3}([-_][A-Za-z0-9]{2,8})*$/.test(String(data.locale)))
       throw new HttpsError('invalid-argument', 'Invalid locale');
-    out.locale = data.locale;
+    out.locale = lang;
   }
   if (Object.keys(out).length === 0) throw new HttpsError('invalid-argument', 'Nothing to update');
   return out;

@@ -31,3 +31,4 @@ export * from './automation';
 export * from './templates';
 export * from './csv';
 export * from './importExport';
+export * from './locale';
