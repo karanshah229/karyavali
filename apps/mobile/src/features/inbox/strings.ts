@@ -1,9 +1,15 @@
+import { defineStrings } from '@/i18n/catalog';
+
+import { de } from './strings.de';
+import { fr } from './strings.fr';
+import { hi } from './strings.hi';
+
 /**
  * Inbox strings (ux-spec 12.3, 12.13 welcome card, 16.2, 16.3 Inbox sentences). Feature-local.
  * Sentence templates: `{actor}`, `{name}`, `{task}`, `{project}`, `{status}`, `{updates}` are
  * shown bold; `{role}`, `{n}`, `{time}` are plain.
  */
-export const IS = {
+const en = {
   title: 'Inbox',
   more: 'More',
   markAllRead: 'Mark all as read',
@@ -110,3 +116,6 @@ export const IS = {
     goToInbox: 'Go to Inbox',
   },
 } as const;
+
+export type InboxStrings = typeof en;
+export const IS = defineStrings('inbox', en, { hi, fr, de });

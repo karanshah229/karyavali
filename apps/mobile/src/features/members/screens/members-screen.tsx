@@ -55,7 +55,8 @@ import { projectHref, PROJECTS_HREF } from '@/features/board/navigation';
 import { useBoardPrefs } from '@/features/board/stores/board-prefs';
 import { BS } from '@/features/board/strings';
 import { useRules } from '@/features/rules/data/rules';
-import { fmt } from '@/i18n';
+import { fmt, plural } from '@/i18n';
+import { section } from '@/i18n/section';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
@@ -82,8 +83,8 @@ import { usePersonDirectory } from '../hooks/use-person-directory';
 import { membersHref } from '../navigation';
 import { MS } from '../strings';
 
-const M = MS.members;
-const ROLE_LABEL = { owner: M.owner, member: M.member, viewer: M.viewer } as const;
+const M = section(() => MS.members);
+const ROLE_LABEL = section(() => ({ owner: M.owner, member: M.member, viewer: M.viewer }));
 
 type MenuTarget = { kind: 'member'; row: MemberRow } | { kind: 'task-only'; row: TaskOnlyRow };
 
@@ -379,8 +380,7 @@ export function MembersScreen() {
           >
             {taskOnly.map((row, i) => {
               const info = directory.get(row.personId);
-              const tasksText =
-                row.taskCount === 1 ? M.tasksOne : fmt(M.tasks, { n: row.taskCount });
+              const tasksText = plural(row.taskCount, { one: M.tasksOne, other: M.tasks });
               const error = rowError(row.personId);
               return (
                 <View key={row.personId} className={cn(i > 0 && 'border-t border-border')}>
@@ -683,15 +683,15 @@ function RemoveDialog({
   const body =
     taskCount === 0
       ? fmt(MS.remove.bodyNone, { name })
-      : taskCount === 1
-        ? fmt(MS.remove.bodyAssignedOne, { name })
-        : fmt(MS.remove.bodyAssigned, { name, n: taskCount });
+      : plural(
+          taskCount,
+          { one: MS.remove.bodyAssignedOne, other: MS.remove.bodyAssigned },
+          { name },
+        );
   const rulesLine =
-    ruleCount === 1
-      ? fmt(MS.remove.ruleAssigns, { name })
-      : ruleCount > 1
-        ? fmt(MS.remove.rulesAssign, { name, n: ruleCount })
-        : null;
+    ruleCount > 0
+      ? plural(ruleCount, { one: MS.remove.ruleAssigns, other: MS.remove.rulesAssign }, { name })
+      : null;
   const choose = (unassign: boolean) => {
     onClose();
     onRemove(unassign);

@@ -1,4 +1,5 @@
 import { dayDiff, formatDayMonth, formatTime } from '@/features/tasks/domain/dates';
+import { formatDate } from '@/i18n/format';
 import { relativeTime } from '@/lib/time';
 
 import { historyStrings as H } from '../strings';
@@ -60,9 +61,8 @@ export function dayTitle(ms: number, nowMs: number): string {
   const diff = dayDiff(nowMs, ms);
   if (diff === 0) return H.today;
   if (diff === -1) return H.yesterday;
-  const d = new Date(ms);
-  const sameYear = d.getFullYear() === new Date(nowMs).getFullYear();
-  return d.toLocaleDateString('en-GB', {
+  const sameYear = new Date(ms).getFullYear() === new Date(nowMs).getFullYear();
+  return formatDate(ms, {
     day: 'numeric',
     month: 'short',
     ...(sameYear ? {} : { year: 'numeric' }),

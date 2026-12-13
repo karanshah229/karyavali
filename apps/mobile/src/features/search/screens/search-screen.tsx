@@ -19,7 +19,7 @@ import { columnOf } from '@/features/tasks/domain/task-view';
 import { useNow } from '@/features/tasks/hooks/use-now';
 import { usePeopleDirectory } from '@/features/tasks/hooks/use-people-directory';
 import { taskHref } from '@/features/tasks/navigation';
-import { fmt } from '@/i18n';
+import { fmt, plural } from '@/i18n';
 
 import {
   DEFAULT_SEARCH_SCOPE,
@@ -122,7 +122,7 @@ export function SearchScreen() {
   React.useEffect(() => {
     if (hasQuery)
       AccessibilityInfo.announceForAccessibility(
-        total === 1 ? X.resultsOne : fmt(X.resultsCount, { n: total }),
+        plural(total, { one: X.resultsOne, other: X.resultsCount }),
       );
   }, [hasQuery, total]);
 

@@ -11,8 +11,8 @@ import {
   type TimestampLike,
 } from '@karyavali/shared';
 
-import { pausedText } from '@/features/rules/domain/rule-draft';
-import { fmt } from '@/i18n';
+import { pausedReason } from '@/features/rules/domain/rule-draft';
+import { fmt, formatDate, formatNumber, plural } from '@/i18n';
 
 import { IS } from '../strings';
 
@@ -168,10 +168,10 @@ export function eventSegments(
         // The label is only the removed thing's name: build the reason from code + label.
         reason:
           (meta.pausedCode
-            ? pausedText({
+            ? pausedReason({
                 code: meta.pausedCode as never,
                 label: meta.pausedLabel ?? null,
-              })?.replace(/^Paused: /, '')
+              })
             : null) ||
           meta.pausedLabel ||
           S.pausedFallback,
@@ -325,34 +325,18 @@ export function dayKey(ms: number): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-let dayFmt: Intl.DateTimeFormat | null = null;
-let dayYearFmt: Intl.DateTimeFormat | null = null;
-let shortFmt: Intl.DateTimeFormat | null = null;
-let shortYearFmt: Intl.DateTimeFormat | null = null;
-let weekdayFmt: Intl.DateTimeFormat | null = null;
-let weekdayLongFmt: Intl.DateTimeFormat | null = null;
-
 /** Section title: "Today", "Yesterday", "Mon 1 Dec" (year when not this year). */
 export function dayTitle(ms: number, nowMs: number): string {
   const ago = daysAgo(ms, nowMs);
   if (ago === 0) return IS.day.today;
   if (ago === 1) return IS.day.yesterday;
   const sameYear = new Date(ms).getFullYear() === new Date(nowMs).getFullYear();
-  if (sameYear) {
-    dayFmt ??= new Intl.DateTimeFormat('en-GB', {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-    });
-    return dayFmt.format(ms).replace(',', '');
-  }
-  dayYearFmt ??= new Intl.DateTimeFormat('en-GB', {
+  return formatDate(ms, {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
-    year: 'numeric',
-  });
-  return dayYearFmt.format(ms).replace(',', '');
+    ...(sameYear ? {} : { year: 'numeric' }),
+  }).replace(',', '');
 }
 
 /** Meta-line time: "Now", "2m", "3h", "Yesterday", "Mon", "3 Dec" (year when not this year). */
@@ -361,24 +345,17 @@ export function relativeTime(ms: number, nowMs: number): string {
   if (ago <= 0) {
     const minutes = Math.max(0, Math.floor((nowMs - ms) / 60_000));
     if (minutes < 1) return IS.time.now;
-    if (minutes < 60) return fmt(IS.time.minutes, { n: minutes });
-    return fmt(IS.time.hours, { n: Math.floor(minutes / 60) });
+    if (minutes < 60) return fmt(IS.time.minutes, { n: formatNumber(minutes) });
+    return fmt(IS.time.hours, { n: formatNumber(Math.floor(minutes / 60)) });
   }
   if (ago === 1) return IS.time.yesterday;
-  if (ago < 7) {
-    weekdayFmt ??= new Intl.DateTimeFormat('en-GB', { weekday: 'short' });
-    return weekdayFmt.format(ms);
-  }
-  if (new Date(ms).getFullYear() === new Date(nowMs).getFullYear()) {
-    shortFmt ??= new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
-    return shortFmt.format(ms);
-  }
-  shortYearFmt ??= new Intl.DateTimeFormat('en-GB', {
+  if (ago < 7) return formatDate(ms, { weekday: 'short' });
+  const sameYear = new Date(ms).getFullYear() === new Date(nowMs).getFullYear();
+  return formatDate(ms, {
     day: 'numeric',
     month: 'short',
-    year: 'numeric',
+    ...(sameYear ? {} : { year: 'numeric' }),
   });
-  return shortYearFmt.format(ms);
 }
 
 /** Spoken time for the row label: "2 minutes ago", "Yesterday", "Monday", "3 Dec". */
@@ -387,16 +364,13 @@ export function spokenTime(ms: number, nowMs: number): string {
   if (ago <= 0) {
     const minutes = Math.max(0, Math.floor((nowMs - ms) / 60_000));
     if (minutes < 1) return IS.time.spokenNow;
-    if (minutes === 1) return IS.time.spokenMinute;
-    if (minutes < 60) return fmt(IS.time.spokenMinutes, { n: minutes });
+    if (minutes < 60)
+      return plural(minutes, { one: IS.time.spokenMinute, other: IS.time.spokenMinutes });
     const hours = Math.floor(minutes / 60);
-    return hours === 1 ? IS.time.spokenHour : fmt(IS.time.spokenHours, { n: hours });
+    return plural(hours, { one: IS.time.spokenHour, other: IS.time.spokenHours });
   }
   if (ago === 1) return IS.time.yesterday;
-  if (ago < 7) {
-    weekdayLongFmt ??= new Intl.DateTimeFormat('en-GB', { weekday: 'long' });
-    return weekdayLongFmt.format(ms);
-  }
+  if (ago < 7) return formatDate(ms, { weekday: 'long' });
   return relativeTime(ms, nowMs);
 }
 

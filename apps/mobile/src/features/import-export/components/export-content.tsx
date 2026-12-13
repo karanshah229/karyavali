@@ -23,6 +23,7 @@ import { useAllProjects } from '@/data/queries';
 import { usePersonDirectory } from '@/features/members/hooks/use-person-directory';
 import { useIsOnline } from '@/hooks/use-network';
 import { fmt } from '@/i18n';
+import { section } from '@/i18n/section';
 import { useAuthStore } from '@/stores/auth';
 
 import { SwitchRow } from './bits';
@@ -47,7 +48,7 @@ import { IES } from '../strings';
 
 import type { File } from 'expo-file-system';
 
-const S = IES.p12;
+const S = section(() => IES.p12);
 const EMPTY: string[] = [];
 
 type Phase =

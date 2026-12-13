@@ -1312,107 +1312,192 @@ export interface RuleNames {
 const plain = (v: unknown): string =>
   typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? String(v) : '';
 
-const PRIORITY_LABEL: Record<string, string> = {
-  urgent: 'Urgent',
-  high: 'High',
-  medium: 'Medium',
-  low: 'Low',
-  none: 'None',
+/**
+ * The words of `ruleSentence`, so the app can pass its own language (D16). `{placeholders}` are
+ * filled in; `RULE_SENTENCE_EN` is the default.
+ */
+export const RULE_SENTENCE_EN = {
+  when: {
+    created: 'When a task is created',
+    moved_to: 'When a task moves to {status}',
+    completed: 'When a task is completed',
+    subtasks_done: 'When all subtasks are done',
+    field_changed: 'When {field} changes',
+    none: 'Choose what starts this rule.',
+  },
+  watched: {
+    priority: 'priority',
+    dueAt: 'the due date',
+    tagIds: 'tags',
+    assigneeIds: 'assignees',
+  },
+  priority: { urgent: 'Urgent', high: 'High', medium: 'Medium', low: 'Low', none: 'None' },
+  cond: {
+    priority: 'priority is {list}',
+    status: 'status is {list}',
+    has_tag: 'it has the tag {tag}',
+    no_tag: "it doesn't have the tag {tag}",
+    assigneeActor: 'it is assigned to the person who made the change',
+    assignee: 'it is assigned to {name}',
+    unassigned: 'it has no assignees',
+    subtask: 'it is a subtask',
+    not_subtask: "it isn't a subtask",
+    empty: '{field} is empty',
+    has_value: '{field} has a value',
+    yes: '{field} is Yes',
+    no: '{field} is No',
+    gt: '{field} is more than {value}',
+    lt: '{field} is less than {value}',
+    eq: '{field} is {value}',
+    is_any: '{field} is {list}',
+    emptyValue: 'empty',
+    unknown: '{field} is …',
+  },
+  act: {
+    move: 'move the task to {status}',
+    priority: 'set priority to {priority}',
+    priorityNone: 'remove the priority',
+    add_tag: 'add the tag {tag}',
+    remove_tag: 'remove the tag {tag}',
+    assignActor: 'assign the person who made the change',
+    assignCreator: 'assign the creator',
+    assign: 'assign {name}',
+    dueUnset: 'set the due date to …',
+    dueRemove: 'remove the due date',
+    dueToday: 'set the due date to today',
+    dueTomorrow: 'set the due date to tomorrow',
+    dueInDay: 'set the due date to in 1 day',
+    dueInDays: 'set the due date to in {n} days',
+    clear: 'clear {field}',
+    turnOn: 'turn on {field}',
+    turnOff: 'turn off {field}',
+    set: 'set {field} to {value}',
+    archive: 'archive the task',
+  },
+  /** Lists: "A, B or C", "A, B and C". */
+  listSep: ', ',
+  or: '{items} or {last}',
+  and: '{items} and {last}',
+  ifPart: ', if {conditions}',
+  sentence: '{when}{if}, {actions}.',
 };
 
-function orList(items: string[]): string {
-  if (items.length <= 1) return items[0] ?? '';
-  return `${items.slice(0, -1).join(', ')} or ${items[items.length - 1]}`;
+/** Same keys as `RULE_SENTENCE_EN`, any language. */
+export type RuleSentenceText = {
+  [K in keyof typeof RULE_SENTENCE_EN]: (typeof RULE_SENTENCE_EN)[K] extends string
+    ? string
+    : { [J in keyof (typeof RULE_SENTENCE_EN)[K]]: string };
+};
+
+/** Fills `{key}` in one pass (values are never re-read as templates). */
+function fillRule(template: string, vars: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 }
 
-const WATCHED_LABEL: Record<string, string> = {
-  priority: 'priority',
-  dueAt: 'the due date',
-  tagIds: 'tags',
-  assigneeIds: 'assignees',
-};
-
 /**
- * The rule as one English sentence (J20 rows, J21 summary, default name):
+ * The rule as one sentence (J20 rows, J21 summary, default name):
  * "When a task moves to Review, if priority is High or Urgent, assign Amit
- * and set the due date to in 2 days." The app owns the final strings and
+ * and set the due date to in 2 days." The app passes its language's words (`text`) and
  * renders names with L2; missing parts read "…".
  */
 export function ruleSentence(
   rule: Pick<RuleDoc, 'trigger' | 'conditions' | 'actions'>,
   names: RuleNames,
+  text: RuleSentenceText = RULE_SENTENCE_EN,
 ): string {
+  const T = text;
   const q = (s: string | null | undefined) => s || '…';
+  const f = fillRule;
+  const list = (items: string[], tpl: string): string =>
+    items.length <= 1
+      ? (items[0] ?? '')
+      : f(tpl, { items: items.slice(0, -1).join(T.listSep), last: items[items.length - 1] ?? '' });
+  const priorityLabel = (p: string): string => (T.priority as Record<string, string>)[p] ?? p;
   const t = rule.trigger;
   let when: string;
   switch (t?.type) {
     case 'created':
-      when = 'When a task is created';
+      when = T.when.created;
       break;
     case 'moved_to':
-      when = `When a task moves to ${q(t.columnId ? names.status(t.columnId) : null)}`;
+      when = f(T.when.moved_to, { status: q(t.columnId ? names.status(t.columnId) : null) });
       break;
     case 'completed':
-      when = 'When a task is completed';
+      when = T.when.completed;
       break;
     case 'subtasks_done':
-      when = 'When all subtasks are done';
+      when = T.when.subtasks_done;
       break;
     case 'field_changed': {
       const custom = fieldIdOfKey(t.field);
-      const label = custom ? names.field(custom)?.name : t.field ? WATCHED_LABEL[t.field] : null;
-      when = `When ${q(label)} changes`;
+      const label = custom
+        ? names.field(custom)?.name
+        : t.field
+          ? (T.watched as Record<string, string>)[t.field]
+          : null;
+      when = f(T.when.field_changed, { field: q(label) });
       break;
     }
     default:
-      return 'Choose what starts this rule.';
+      return T.when.none;
   }
   const conds = (rule.conditions ?? []).map((c) => {
     switch (c.kind) {
       case 'priority':
-        return `priority is ${orList(strings(c.value).map((p) => PRIORITY_LABEL[p] ?? p))}`;
+        return f(T.cond.priority, { list: list(strings(c.value).map(priorityLabel), T.or) });
       case 'status':
-        return `status is ${orList(strings(c.value).map((id) => q(names.status(id))))}`;
+        return f(T.cond.status, {
+          list: list(
+            strings(c.value).map((id) => q(names.status(id))),
+            T.or,
+          ),
+        });
       case 'has_tag':
-        return `it has the tag ${q(isStr(c.value) ? names.tag(c.value) : null)}`;
+        return f(T.cond.has_tag, { tag: q(isStr(c.value) ? names.tag(c.value) : null) });
       case 'no_tag':
-        return `it doesn't have the tag ${q(isStr(c.value) ? names.tag(c.value) : null)}`;
+        return f(T.cond.no_tag, { tag: q(isStr(c.value) ? names.tag(c.value) : null) });
       case 'assignee':
         return c.value === RULE_ACTOR
-          ? 'it is assigned to the person who made the change'
-          : `it is assigned to ${q(isStr(c.value) ? names.person(c.value) : null)}`;
+          ? T.cond.assigneeActor
+          : f(T.cond.assignee, { name: q(isStr(c.value) ? names.person(c.value) : null) });
       case 'unassigned':
-        return 'it has no assignees';
+        return T.cond.unassigned;
       case 'subtask':
-        return 'it is a subtask';
+        return T.cond.subtask;
       case 'not_subtask':
-        return "it isn't a subtask";
+        return T.cond.not_subtask;
       case 'field': {
         const def = isStr(c.fieldId) ? names.field(c.fieldId) : null;
-        const n = q(def?.name);
+        const field = q(def?.name);
         switch (c.op) {
           case 'empty':
-            return `${n} is empty`;
+            return f(T.cond.empty, { field });
           case 'has_value':
-            return `${n} has a value`;
+            return f(T.cond.has_value, { field });
           case 'yes':
-            return `${n} is Yes`;
+            return f(T.cond.yes, { field });
           case 'no':
-            return `${n} is No`;
+            return f(T.cond.no, { field });
           case 'gt':
-            return `${n} is more than ${plain(c.value)}`;
+            return f(T.cond.gt, { field, value: plain(c.value) });
           case 'lt':
-            return `${n} is less than ${plain(c.value)}`;
+            return f(T.cond.lt, { field, value: plain(c.value) });
           case 'eq':
-            return `${n} is ${plain(c.value)}`;
+            return f(T.cond.eq, { field, value: plain(c.value) });
           case 'is_any':
-            return `${n} is ${orList(
-              (Array.isArray(c.value) ? c.value : []).map((v) =>
-                v === null ? 'empty' : q(fieldOptions(def).find((o) => o.id === v)?.name),
+            return f(T.cond.is_any, {
+              field,
+              list: list(
+                (Array.isArray(c.value) ? c.value : []).map((v) =>
+                  v === null
+                    ? T.cond.emptyValue
+                    : q(fieldOptions(def).find((o) => o.id === v)?.name),
+                ),
+                T.or,
               ),
-            )}`;
+            });
           default:
-            return `${n} is …`;
+            return f(T.cond.unknown, { field });
         }
       }
       default:
@@ -1422,49 +1507,51 @@ export function ruleSentence(
   const acts = (rule.actions ?? []).map((a) => {
     switch (a.kind) {
       case 'move':
-        return `move the task to ${q(isStr(a.value) ? names.status(a.value) : null)}`;
+        return f(T.act.move, { status: q(isStr(a.value) ? names.status(a.value) : null) });
       case 'priority':
         return a.value
-          ? `set priority to ${PRIORITY_LABEL[a.value as string] ?? plain(a.value)}`
-          : 'remove the priority';
+          ? f(T.act.priority, { priority: priorityLabel(plain(a.value)) })
+          : T.act.priorityNone;
       case 'add_tag':
-        return `add the tag ${q(isStr(a.value) ? names.tag(a.value) : null)}`;
+        return f(T.act.add_tag, { tag: q(isStr(a.value) ? names.tag(a.value) : null) });
       case 'remove_tag':
-        return `remove the tag ${q(isStr(a.value) ? names.tag(a.value) : null)}`;
+        return f(T.act.remove_tag, { tag: q(isStr(a.value) ? names.tag(a.value) : null) });
       case 'assign':
         return a.value === RULE_ACTOR
-          ? 'assign the person who made the change'
+          ? T.act.assignActor
           : a.value === RULE_CREATOR
-            ? 'assign the creator'
-            : `assign ${q(isStr(a.value) ? names.person(a.value) : null)}`;
+            ? T.act.assignCreator
+            : f(T.act.assign, { name: q(isStr(a.value) ? names.person(a.value) : null) });
       case 'due': {
         const v = a.value as RuleDueValue | null;
-        if (!v) return 'set the due date to …';
-        if (v.mode === 'remove') return 'remove the due date';
-        if (v.mode === 'today') return 'set the due date to today';
-        if (v.mode === 'tomorrow') return 'set the due date to tomorrow';
-        return `set the due date to in ${v.days} day${v.days === 1 ? '' : 's'}`;
+        if (!v) return T.act.dueUnset;
+        if (v.mode === 'remove') return T.act.dueRemove;
+        if (v.mode === 'today') return T.act.dueToday;
+        if (v.mode === 'tomorrow') return T.act.dueTomorrow;
+        return f(v.days === 1 ? T.act.dueInDay : T.act.dueInDays, { n: v.days });
       }
       case 'field': {
         const def = isStr(a.fieldId) ? names.field(a.fieldId) : null;
-        if (a.value === null || a.value === undefined) return `clear ${q(def?.name)}`;
-        if (def?.type === 'yesno') return `turn ${a.value ? 'on' : 'off'} ${q(def.name)}`;
+        const field = q(def?.name);
+        if (a.value === null || a.value === undefined) return f(T.act.clear, { field });
+        if (def?.type === 'yesno') return f(a.value ? T.act.turnOn : T.act.turnOff, { field });
         const label =
           def?.type === 'select'
             ? fieldOptions(def).find((o) => o.id === a.value)?.name
             : plain(a.value);
-        return `set ${q(def?.name)} to ${q(label)}`;
+        return f(T.act.set, { field, value: q(label) });
       }
       case 'archive':
-        return 'archive the task';
+        return T.act.archive;
       default:
         return '…';
     }
   });
-  const join = (xs: string[]) =>
-    xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
-  const ifPart = conds.length ? `, if ${join(conds)}` : '';
-  return `${when}${ifPart}, ${join(acts.length ? acts : ['…'])}.`;
+  return f(T.sentence, {
+    when,
+    if: conds.length ? f(T.ifPart, { conditions: list(conds, T.and) }) : '',
+    actions: list(acts.length ? acts : ['…'], T.and),
+  });
 }
 
 /** The J20 empty-state examples (12B.8), prefilled and unsaved. */

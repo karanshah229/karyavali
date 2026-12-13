@@ -28,6 +28,7 @@ import { GS, peopleCount } from '@/features/groups/strings';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useIsOnline } from '@/hooks/use-network';
 import { fmt, S } from '@/i18n';
+import { section } from '@/i18n/section';
 import {
   defaultCountry,
   detectInternational,
@@ -63,7 +64,7 @@ import {
 import { usePersonDirectory } from '../hooks/use-person-directory';
 import { MS } from '../strings';
 
-const P = MS.picker;
+const P = section(() => MS.picker);
 
 export type PeoplePickerOptions = {
   mode: PickerMode;
@@ -111,12 +112,12 @@ type Item =
   | { type: 'group'; key: string; group: PickerGroup }
   | { type: 'groups-more'; key: string; n: number };
 
-const SECTION_TITLE: Record<PickerSectionKey, string> = {
+const SECTION_TITLE: Record<PickerSectionKey, string> = section(() => ({
   you: P.you,
   project: P.inProject,
   'on-app': P.onApp,
   'not-on-app': P.notOnApp,
-};
+}));
 
 /**
  * T10 People picker (ux-spec 12.5): one sheet, two modes. Assign returns the new assignee list

@@ -43,7 +43,8 @@ import { projectHref } from '@/features/board/navigation';
 import { usePeopleRows } from '@/features/contacts/hooks/use-people';
 import { usePersonDirectory } from '@/features/members/hooks/use-person-directory';
 import { useIsOnline } from '@/hooks/use-network';
-import { fmt } from '@/i18n';
+import { fmt, formatNumber } from '@/i18n';
+import { section } from '@/i18n/section';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
@@ -95,7 +96,7 @@ import {
 } from '../domain/import-wizard';
 import { IES } from '../strings';
 
-const S = IES.p13;
+const S = section(() => IES.p13);
 const PRIORITY_KEYS = ['urgent', 'high', 'medium', 'low', 'none'] as const;
 const FIELD_TYPE_KEYS: FieldType[] = ['text', 'number', 'date', 'select', 'yesno'];
 const SILENT = new Set([
@@ -1128,7 +1129,7 @@ function FileStep({
 }
 
 export function fileErrorText(error: ImportFileError, count?: number): string {
-  return fmt(S.fileErrors[error], { n: (count ?? 0).toLocaleString('en-IN') });
+  return fmt(S.fileErrors[error], { n: formatNumber(count ?? 0) });
 }
 
 function NewOptions({
