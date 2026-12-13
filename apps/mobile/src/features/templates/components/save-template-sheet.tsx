@@ -200,6 +200,7 @@ function SaveTemplateBody({ projectId, onClose }: { projectId: string; onClose()
         title={fmt(TS.j24.replaceTitle, { name: sameName?.name ?? trimmed })}
         description={TS.j24.replaceBody}
         confirmLabel={TS.j24.replace}
+        destructive
         confirmTestID={TestIds.saveTemplate.replaceConfirm}
         portalHost={HOST}
         onConfirm={() => doSave(sameName?.id ?? null)}

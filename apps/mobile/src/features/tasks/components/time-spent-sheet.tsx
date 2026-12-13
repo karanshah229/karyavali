@@ -14,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import type { TimeLogDoc } from '@/data/time-logs';
+import { AUTOSAVE_MS } from '@/hooks/use-autosave-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -110,6 +111,36 @@ export function TimeSpentBody({
     setEditing(null);
   };
 
+  // D14: editing my entry saves by itself (after a pause, on Done and when the sheet closes).
+  const editEntry = editing ? (entries?.find((e) => e.id === editing) ?? null) : null;
+  const cleanNote = note.trim() ? note.trim() : null;
+  const editChanged =
+    !!editEntry &&
+    check === 'ok' &&
+    (total !== editEntry.minutes || cleanNote !== (editEntry.note ?? null));
+  const pendingEdit = React.useRef<(() => void) | null>(null);
+  React.useLayoutEffect(() => {
+    pendingEdit.current =
+      editing && editChanged
+        ? () => onEdit(editing, { minutes: total, workDate: editDate || today, note: cleanNote })
+        : null;
+  });
+  const flushEdit = React.useCallback(() => {
+    const run = pendingEdit.current;
+    pendingEdit.current = null;
+    run?.();
+  }, []);
+  React.useEffect(() => {
+    if (!editChanged) return;
+    const t = setTimeout(flushEdit, AUTOSAVE_MS);
+    return () => clearTimeout(t);
+  }, [editChanged, total, cleanNote, flushEdit]);
+  React.useEffect(() => flushEdit, [flushEdit]);
+  const finishEdit = () => {
+    flushEdit();
+    clear();
+  };
+
   const submit = () => {
     if (check !== 'ok') return;
     const input = {
@@ -118,8 +149,7 @@ export function TimeSpentBody({
       note: note.trim() ? note.trim() : null,
     };
     if (editing) {
-      onEdit(editing, input);
-      clear();
+      finishEdit();
       return;
     }
     const id = onLog(input);
@@ -173,7 +203,14 @@ export function TimeSpentBody({
         <Text variant="title3" role="heading">
           {M.time.title}
         </Text>
-        <Button variant="ghost" testID={TestIds.timeSpent.done} onPress={onDone}>
+        <Button
+          variant="ghost"
+          testID={TestIds.timeSpent.done}
+          onPress={() => {
+            flushEdit();
+            onDone();
+          }}
+        >
           <Text className="text-primary">{M.time.done}</Text>
         </Button>
       </View>
@@ -188,7 +225,7 @@ export function TimeSpentBody({
                 <Text className="flex-1 font-semibold">{M.time.editing}</Text>
                 <Pressable
                   testID={TestIds.timeSpent.editingCancel}
-                  onPress={clear}
+                  onPress={finishEdit}
                   className="h-12 w-12 items-center justify-center"
                   role="button"
                   accessibilityLabel={M.time.cancelEditing}
@@ -243,7 +280,7 @@ export function TimeSpentBody({
               disabled={check !== 'ok'}
               accessibilityState={{ disabled: check !== 'ok' }}
             >
-              <Text>{editing ? M.time.save : M.time.log}</Text>
+              <Text>{editing ? M.time.doneEditing : M.time.log}</Text>
             </Button>
           </View>
         ) : null}

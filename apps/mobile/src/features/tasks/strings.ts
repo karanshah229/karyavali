@@ -40,6 +40,7 @@ export const taskStrings = {
     deleteChecklistBody: 'All {n} items will be removed from this task.',
     deleteChecklistBodyOne: 'The item will be removed from this task.',
     deleteChecklistConfirm: 'Delete',
+    deleteItemTitle: 'Delete "{text}"?',
     you: 'You',
     someone: 'Someone',
     overdue: 'Overdue',

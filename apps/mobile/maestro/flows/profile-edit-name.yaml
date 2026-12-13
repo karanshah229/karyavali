@@ -1,5 +1,5 @@
-# P2 Edit profile: change the name, Save, see it on Profile; then put the original name back.
-# Save is disabled until something changed and when the name is empty.
+# P2 Edit profile: change the name, leave, see it on Profile; then put the original name back.
+# No Save (D14): the name autosaves; an emptied name goes back on blur with a message.
 appId: com.karyavali.app
 name: Profile - edit name
 tags:
@@ -13,29 +13,23 @@ tags:
     visible:
       id: 'edit-profile.screen'
     timeout: 15000
-- assertVisible:
+- assertNotVisible:
     id: 'edit-profile.save'
-    enabled: false
 - assertVisible:
     id: 'edit-profile.phone-row'
 - takeScreenshot: edit-profile-01-open
 
-# Empty name: Save stays disabled.
+# Empty name: says a name is needed; nothing saves.
 - tapOn:
     id: 'edit-profile.name-input'
 - eraseText: 60
 - assertVisible:
-    id: 'edit-profile.save'
-    enabled: false
+    id: 'edit-profile.name-error'
 
-# New name.
+# New name: autosaves; leaving the screen saves at once.
 - inputText: 'Asha Edited'
 - hideKeyboard
-- assertVisible:
-    id: 'edit-profile.save'
-    enabled: true
-- tapOn:
-    id: 'edit-profile.save'
+- back
 - extendedWaitUntil:
     visible:
       id: 'profile.name'
@@ -55,8 +49,7 @@ tags:
 - eraseText: 60
 - inputText: ${NAME_1}
 - hideKeyboard
-- tapOn:
-    id: 'edit-profile.save'
+- back
 - extendedWaitUntil:
     visible:
       id: 'profile.name'

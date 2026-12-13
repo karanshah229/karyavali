@@ -21,6 +21,7 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
 import type { RuleView } from '@/features/rules/data/rules';
+import { AUTOSAVE_MS } from '@/hooks/use-autosave-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -30,6 +31,7 @@ import {
   draftDirty,
   draftErrors,
   draftValid,
+  editChanges,
   fieldIcon,
   initialDraft,
   type FieldDraft,
@@ -54,9 +56,11 @@ type Props = {
 };
 
 /**
- * J19 Edit field (ux-spec 12B.4): Name, Type (radio list for a new field; locked afterwards),
- * Options for Select (inline rows, Return adds the next, Move up / Move down, delete with an
- * alert when tasks use the option). Cancel with changes asks "Discard changes?".
+ * J19 New / Edit field (ux-spec 12B.4): Name, Type (radio list for a new field; locked afterwards),
+ * Options for Select (inline rows, Return adds the next, Move up / Move down). New field: Cancel and
+ * one Add; Cancel with changes asks "Discard changes?". Edit field has no Save (D14): changes save
+ * after a pause and when the sheet closes (Done); an emptied name goes back with a message, and
+ * deleting a saved option always asks first (D15).
  */
 export function EditFieldSheet(props: Props) {
   const [confirmDiscard, setConfirmDiscard] = React.useState(false);
@@ -124,34 +128,56 @@ function Editor({
   const [pendingDelete, setPendingDelete] = React.useState<string | null>(null);
   const [focusId, setFocusId] = React.useState<string | null>(null);
   const dirty = draftDirty(draft, def);
-  React.useEffect(() => onDirty(dirty), [dirty, onDirty]);
+  // Only a new field can be discarded: an edit saves by itself (D14).
+  React.useEffect(() => onDirty(fieldId ? false : dirty), [dirty, fieldId, onDirty]);
 
   const errors = draftErrors(draft, project.fieldDefs, fieldId ?? undefined);
   const valid = draftValid(draft, project.fieldDefs, fieldId ?? undefined);
-  const canSave = !readOnly && valid && (fieldId ? dirty : true);
+  const canAdd = !readOnly && valid && !fieldId;
+  const [nameReverted, setNameReverted] = React.useState<string | null>(null);
 
-  const save = () => {
+  const add = () => {
     setTouched(true);
-    if (!canSave || !draft.type) return;
-    if (!fieldId) {
-      const id = addField(project, {
-        name: draft.name,
-        type: draft.type,
-        ...(draft.type === 'select' ? { options: draft.options } : {}),
-      });
-      onAdded?.(id);
-    } else {
-      const nameChanged = draft.name.trim() !== def?.name;
-      const optionsChanged =
-        draft.type === 'select' &&
-        JSON.stringify(draft.options.map((o) => [o.id, o.name.trim()])) !==
-          JSON.stringify((def?.options ?? []).map((o) => [o.id, o.name]));
-      saveField(project, fieldId, {
-        ...(nameChanged ? { name: draft.name } : {}),
-        ...(optionsChanged ? { options: draft.options } : {}),
-      });
-    }
+    if (!canAdd || !draft.type) return;
+    const id = addField(project, {
+      name: draft.name,
+      type: draft.type,
+      ...(draft.type === 'select' ? { options: draft.options } : {}),
+    });
+    onAdded?.(id);
     onDirty(false);
+    onClose();
+  };
+
+  // Edit (D14): the valid parts of the draft save after a pause and when the sheet closes.
+  const latest = React.useRef({ draft, def, project });
+  React.useLayoutEffect(() => {
+    latest.current = { draft, def, project };
+  });
+  const commit = React.useCallback(() => {
+    const { draft: d, def: saved, project: p } = latest.current;
+    if (!fieldId || readOnly || !saved) return;
+    const changes = editChanges(d, saved, p.fieldDefs, fieldId);
+    if (changes) saveField(p, fieldId, changes);
+  }, [fieldId, readOnly]);
+  React.useEffect(() => {
+    if (!fieldId || readOnly) return;
+    const t = setTimeout(commit, AUTOSAVE_MS);
+    return () => clearTimeout(t);
+  }, [draft, fieldId, readOnly, commit]);
+  React.useEffect(() => commit, [commit]);
+  const onNameBlur = () => {
+    setTouched(true);
+    if (fieldId && def && draft.name.trim() === '') {
+      // An emptied name never saves: put the saved one back and say so.
+      setDraft((d) => ({ ...d, name: def.name }));
+      setNameReverted(def.name);
+      return;
+    }
+    if (fieldId) commit();
+  };
+  const done = () => {
+    commit();
     onClose();
   };
 
@@ -182,13 +208,15 @@ function Editor({
     });
   const removeOption = (id: string) =>
     setDraft((d) => ({ ...d, options: d.options.filter((o) => o.id !== id) }));
+  // D15: deleting a saved option always asks; a blank row just added goes at once.
   const requestRemove = (id: string) => {
     const saved = def?.options.some((o) => o.id === id);
-    if (saved && fieldId && fieldUsage(tasks, fieldId, id) > 0) setPendingDelete(id);
+    if (saved && fieldId) setPendingDelete(id);
     else removeOption(id);
   };
 
   const pendingOption = pendingDelete ? def?.options.find((o) => o.id === pendingDelete) : null;
+  const pendingUsage = fieldId && pendingDelete ? fieldUsage(tasks, fieldId, pendingDelete) : 0;
   const optionRules = pendingDelete
     ? rules.filter((r) =>
         (ruleReferences(r).optionIds[fieldId ?? ''] ?? []).includes(pendingDelete),
@@ -201,36 +229,48 @@ function Editor({
   return (
     <View className="flex-1" style={{ paddingBottom: insets.bottom + 8 }}>
       <View className="min-h-12 flex-row items-center px-2">
-        <Pressable
-          testID={TestIds.editField.cancel}
-          onPress={onCancel}
-          role="button"
-          accessibilityLabel={FS.edit.cancel}
-          className="min-h-12 min-w-16 justify-center px-2"
-        >
-          <Text className="text-primary">{FS.edit.cancel}</Text>
-        </Pressable>
+        {fieldId ? (
+          <View className="min-w-16" />
+        ) : (
+          <Pressable
+            testID={TestIds.editField.cancel}
+            onPress={onCancel}
+            role="button"
+            accessibilityLabel={FS.edit.cancel}
+            className="min-h-12 min-w-16 justify-center px-2"
+          >
+            <Text className="text-primary">{FS.edit.cancel}</Text>
+          </Pressable>
+        )}
         <Text variant="headline" role="heading" className="flex-1 text-center">
           {fieldId ? FS.edit.editTitle : FS.edit.newTitle}
         </Text>
-        {readOnly ? (
+        {fieldId ? (
+          <Pressable
+            testID={TestIds.editField.done}
+            onPress={done}
+            role="button"
+            accessibilityLabel={FS.edit.done}
+            className="min-h-12 min-w-16 items-end justify-center px-2"
+          >
+            <Text className="font-semibold text-primary">{FS.edit.done}</Text>
+          </Pressable>
+        ) : readOnly ? (
           <View className="min-w-16" />
         ) : (
           <Pressable
             testID={TestIds.editField.save}
-            onPress={save}
-            disabled={!canSave}
+            onPress={add}
+            disabled={!canAdd}
             role="button"
-            accessibilityLabel={fieldId ? FS.edit.save : FS.edit.add}
-            accessibilityState={{ disabled: !canSave }}
+            accessibilityLabel={FS.edit.add}
+            accessibilityState={{ disabled: !canAdd }}
             className={cn(
               'min-h-12 min-w-16 items-end justify-center px-2',
-              !canSave && 'opacity-40',
+              !canAdd && 'opacity-40',
             )}
           >
-            <Text className="font-semibold text-primary">
-              {fieldId ? FS.edit.save : FS.edit.add}
-            </Text>
+            <Text className="font-semibold text-primary">{FS.edit.add}</Text>
           </Pressable>
         )}
       </View>
@@ -245,8 +285,11 @@ function Editor({
           <SheetTextInput
             testID={TestIds.editField.nameInput}
             value={draft.name}
-            onChangeText={(name) => setDraft((d) => ({ ...d, name }))}
-            onBlur={() => setTouched(true)}
+            onChangeText={(name) => {
+              setNameReverted(null);
+              setDraft((d) => ({ ...d, name }));
+            }}
+            onBlur={onNameBlur}
             autoFocus={!fieldId}
             editable={!readOnly}
             maxLength={FIELD_LIMITS.fieldName}
@@ -257,7 +300,13 @@ function Editor({
           />
           <ErrorLine
             testID={TestIds.editField.nameError}
-            message={touched || draft.name.length > 0 ? errors.name : null}
+            message={
+              nameReverted !== null
+                ? fmt(FS.edit.nameReverted, { name: nameReverted })
+                : touched || draft.name.length > 0
+                  ? errors.name
+                  : null
+            }
           />
         </View>
 
@@ -455,10 +504,9 @@ function Editor({
         onClose={() => setPendingDelete(null)}
         title={fmt(FS.deleteOption.title, { option: pendingOption?.name ?? '' })}
         description={[
-          fmt(FS.deleteOption.body, {
-            field: def?.name ?? '',
-            n: fieldId && pendingDelete ? fieldUsage(tasks, fieldId, pendingDelete) : 0,
-          }),
+          pendingUsage > 0
+            ? fmt(FS.deleteOption.body, { field: def?.name ?? '', n: pendingUsage })
+            : null,
           optionRules > 0 ? fmt(FS.deleteField.rules, { n: optionRules }) : null,
         ]
           .filter(Boolean)

@@ -11,7 +11,7 @@ import { Platform } from 'react-native';
 
 import { canDeleteAttachment, isImageMime } from '@karyavali/shared';
 
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ConfirmDialog, useConfirm } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/toast';
 import { TestIds } from '@/constants/test-ids';
 import { outboxForTask, useAttachmentOutbox } from '@/data/attachment-outbox';
@@ -65,6 +65,7 @@ export function useAttachmentsController({
   const menu = React.useRef<MenuHandle>(null);
   const [target, setTarget] = React.useState<MenuTarget | null>(null);
   const [confirmDelete, setConfirmDelete] = React.useState<AttachmentDoc | null>(null);
+  const { confirm, element: confirmElement } = useConfirm();
   const [viewerId_, setViewer] = React.useState<string | null>(null);
   const [opening, setOpening] = React.useState<string | null>(null);
   const [notes, setNotes] = React.useState<Record<string, string>>({});
@@ -194,7 +195,15 @@ export function useAttachmentsController({
     if (!a) return;
     if (key === 'cancel') cancelUpload(task, a.id);
     else if (key === 'retry') retryUpload(a.id);
-    else if (key === 'remove') deleteAttachment(task, a);
+    else if (key === 'remove')
+      confirm({
+        title: fmt(AS.removeDialog.title, { name: a.name }),
+        description: AS.removeDialog.body,
+        confirmLabel: AS.removeDialog.confirm,
+        cancelLabel: AS.deleteDialog.cancel,
+        confirmTestID: TestIds.attachments.removeConfirm,
+        onConfirm: () => deleteAttachment(task, a),
+      });
     else if (key === 'open') open(a);
     else if (key === 'share') void share(a);
     else if (key === 'cover') toggleCover(a);
@@ -237,6 +246,7 @@ export function useAttachmentsController({
           setConfirmDelete(null);
         }}
       />
+      {confirmElement}
       {viewerOpen ? (
         <AttachmentViewer
           images={viewerImages}

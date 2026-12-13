@@ -55,7 +55,7 @@ tags:
 - assertVisible:
     id: 'edit-status.counts-as-done'
 - tapOn:
-    id: 'edit-status.save'
+    id: 'edit-status.add'
 - extendedWaitUntil:
     visible: 'Review'
     timeout: 15000
@@ -72,8 +72,10 @@ tags:
 - eraseText: 20
 - inputText: 'QA review'
 - hideKeyboard
-- tapOn:
+# Edit status has no Save (D14): closing the sheet saves the name.
+- assertNotVisible:
     id: 'edit-status.save'
+- back
 - extendedWaitUntil:
     visible: 'QA review'
     timeout: 15000
@@ -135,7 +137,7 @@ tags:
     timeout: 15000
 - back
 
-# Tags: header "+" (F-5s) → name + colour → Save; rename; delete.
+# Tags: header "+" (F-5s) → name + colour → Add; rename (autosave, D14); delete.
 - scrollUntilVisible:
     element:
       id: 'project-settings.tags-row'
@@ -166,8 +168,8 @@ tags:
 - eraseText: 20
 - inputText: 'yard'
 - hideKeyboard
-- tapOn:
-    id: 'tags.save'
+# Edit tag has no Save (D14): closing the sheet saves the name.
+- back
 - extendedWaitUntil:
     visible: 'yard'
     timeout: 15000

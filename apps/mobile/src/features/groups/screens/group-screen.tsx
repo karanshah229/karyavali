@@ -8,7 +8,7 @@ import { GROUP_LIMITS } from '@karyavali/shared';
 import { EmptyState } from '@/components/empty-state';
 import { PersonAvatar } from '@/components/person-avatar';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ConfirmDialog, useConfirm } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
@@ -28,12 +28,12 @@ import {
 import { resolvePeople } from '@/features/members/data/invites';
 import { usePersonDirectory } from '@/features/members/hooks/use-person-directory';
 import { OptionMenu, type MenuHandle } from '@/features/tasks/components/option-menu';
+import { useAutosaveText } from '@/hooks/use-autosave-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt, S } from '@/i18n';
 
 import { notAddedToast } from './groups-screen';
 import { addPickedToGroup } from '../data/group-actions';
-import { nameOnBlur } from '../domain/name';
 import { GS } from '../strings';
 
 /**
@@ -67,28 +67,24 @@ function GroupDetail({ group }: { group: GroupDoc }) {
   const directory = usePersonDirectory(group.memberPersonIds);
   const picker = React.useRef<PeoplePickerHandle>(null);
   const menu = React.useRef<MenuHandle>(null);
-  const [name, setName] = React.useState(group.name);
-  const [nameError, setNameError] = React.useState(false);
+  // D14: the name saves after a pause, on blur or when leaving; an emptied one goes back.
+  const nameField = useAutosaveText({
+    saved: group.name,
+    save: (value) => renameGroupDoc(group.id, value),
+  });
   const [menuPerson, setMenuPerson] = React.useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
-
-  // A rename from another phone (or P9) shows here unless the field is being edited.
-  const editing = React.useRef(false);
-  React.useEffect(() => {
-    if (!editing.current) setName(group.name);
-  }, [group.name]);
-
-  const onBlur = () => {
-    editing.current = false;
-    const r = nameOnBlur(name, group.name);
-    if (r.restore) {
-      setName(group.name);
-      setNameError(true);
-      return;
-    }
-    setNameError(false);
-    if (r.save) renameGroupDoc(group.id, r.save);
-  };
+  const { confirm, element: confirmElement } = useConfirm();
+  // D15: removing someone from the group asks first.
+  const askRemove = (personId: string) =>
+    confirm({
+      title: fmt(GS.removeTitle, { name: directory.get(personId).name }),
+      description: GS.removeBody,
+      confirmLabel: GS.remove,
+      cancelLabel: GS.cancel,
+      confirmTestID: TestIds.groups.memberRemoveConfirm,
+      onConfirm: () => removePersonFromGroup(group, personId),
+    });
 
   const addPeople = () =>
     picker.current?.present({
@@ -132,22 +128,17 @@ function GroupDetail({ group }: { group: GroupDoc }) {
           </Text>
           <TextInput
             testID={TestIds.groups.nameInput}
-            value={name}
-            onChangeText={(t) => {
-              editing.current = true;
-              setName(t);
-            }}
-            onFocus={() => {
-              editing.current = true;
-            }}
-            onBlur={onBlur}
+            value={nameField.value}
+            onChangeText={nameField.onChangeText}
+            onBlur={nameField.onBlur}
+            onSubmitEditing={nameField.flush}
             maxLength={GROUP_LIMITS.name}
             accessibilityLabel={GS.nameLabel}
             placeholderTextColor={colors.mutedForeground}
             returnKeyType="done"
             className="min-h-12 rounded-xl bg-card px-4 py-2 text-foreground ios:text-body-ios android:text-body-android"
           />
-          {nameError ? (
+          {nameField.reverted !== null ? (
             <Text
               testID={TestIds.groups.nameError}
               variant="footnote"
@@ -197,7 +188,7 @@ function GroupDetail({ group }: { group: GroupDoc }) {
                       .filter(Boolean)
                       .join(', ')}
                     accessibilityActions={[{ name: 'remove', label: GS.removeFromGroup }]}
-                    onAccessibilityAction={() => removePersonFromGroup(group, id)}
+                    onAccessibilityAction={() => askRemove(id)}
                   >
                     <PersonAvatar name={info.name} uri={info.avatarUrl} dormant={info.dormant} />
                     <View className="flex-1 gap-0.5">
@@ -239,7 +230,7 @@ function GroupDetail({ group }: { group: GroupDoc }) {
             ],
           },
         ]}
-        onSelect={() => menuPerson && removePersonFromGroup(group, menuPerson)}
+        onSelect={() => menuPerson && askRemove(menuPerson)}
       />
       <ConfirmDialog
         open={confirmDelete}
@@ -256,6 +247,7 @@ function GroupDetail({ group }: { group: GroupDoc }) {
         }}
       />
       <PeoplePicker ref={picker} onDone={onPicked} />
+      {confirmElement}
     </View>
   );
 }

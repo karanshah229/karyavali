@@ -18,6 +18,12 @@ export const GS = {
   name: 'Name',
   nameLabel: 'Group name',
   nameRequired: 'A group needs a name.',
+  // D14 (wave 3 sweep): Rename autosaves; Done closes.
+  done: 'Done',
+  nameReverted: "A group needs a name. It's back to {name}.",
+  // D15: removing someone asks first.
+  removeTitle: 'Remove {name} from this group?',
+  removeBody: 'They stay in your projects and tasks.',
   add: 'Add',
   addLabel: 'Add people',
   addPeople: 'Add people',

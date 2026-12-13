@@ -21,6 +21,8 @@ export const m3Strings = {
     delete: 'Delete',
     editing: 'Editing entry',
     cancelEditing: 'Stop editing',
+    /** D14: an edited entry saves by itself; this button ends editing. */
+    doneEditing: 'Done editing',
     limit: 'Log up to 7 days at a time.',
     deleteTitle: 'Delete this time entry?',
     deleteBody: '{duration} on {date} will be removed. History keeps a record.',

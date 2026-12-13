@@ -3,6 +3,7 @@ import * as React from 'react';
 import { Pressable, View } from 'react-native';
 
 import { ActionSheet } from '@/components/ui/action-sheet';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -38,8 +39,8 @@ const HIGHLIGHT_MS = 1000;
 
 /**
  * T3 Relations (ux-spec 12.4.4): groups Blocked by · Blocks · Relates to, done tasks muted and
- * last, hidden tasks as "A task you can't see". Long-press a row: Open, Remove relation (no
- * alert; History records it). "+ Add relation" for Owner and Members.
+ * last, hidden tasks as "A task you can't see". Long-press a row: Open, Remove relation (asks
+ * first, D15; History records it). "+ Add relation" for Owner and Members.
  */
 export function RelationsSection({
   task,
@@ -55,6 +56,15 @@ export function RelationsSection({
 }: Props) {
   const [doneById, setDoneById] = React.useState<Record<string, boolean>>({});
   const [menu, setMenu] = React.useState<RelationDoc | null>(null);
+  const { confirm, element: confirmElement } = useConfirm();
+  const askRemove = (relationId: string) =>
+    confirm({
+      title: CS.relations.removeTitle,
+      description: CS.relations.removeBody,
+      confirmLabel: CS.relations.remove,
+      confirmTestID: TestIds.taskCollab.relationRemoveConfirm,
+      onConfirm: () => onRemove(relationId),
+    });
   // A highlight lasts HIGHLIGHT_MS, then this records it as expired.
   const [expiredAt, setExpiredAt] = React.useState(0);
   React.useEffect(() => {
@@ -106,7 +116,7 @@ export function RelationsSection({
                 }
                 onOpen={onOpen}
                 onMenu={() => setMenu(r)}
-                onRemove={() => onRemove(r.id)}
+                onRemove={() => askRemove(r.id)}
                 onResolve={(info, done) => report(r, info, done)}
               />
             ))}
@@ -146,7 +156,7 @@ export function RelationsSection({
                         icon: Trash2,
                         destructive: true,
                         testID: TestIds.taskCollab.relationRemove(menu.id),
-                        onPress: () => onRemove(menu.id),
+                        onPress: () => askRemove(menu.id),
                       },
                     ]
                   : []),
@@ -154,6 +164,7 @@ export function RelationsSection({
             : []
         }
       />
+      {confirmElement}
     </View>
   );
 }

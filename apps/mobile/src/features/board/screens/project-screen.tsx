@@ -1001,6 +1001,7 @@ export function ProjectScreen() {
         }
         description={BS.archiveDone.body}
         confirmLabel={BS.archiveDone.confirm}
+        destructive
         confirmTestID={TestIds.board.archiveDoneConfirm}
         onConfirm={() => {
           if (!archiveDone) return;

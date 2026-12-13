@@ -36,6 +36,7 @@ export const TS = {
     cancel: 'Cancel',
     save: 'Save',
     nameTaken: 'You already have a template called "{name}".',
+    done: 'Done',
     namePlaceholder: 'Name',
     deleteTitle: 'Delete "{template}"?',
     deleteBody: "Projects made from it don't change.",
@@ -58,7 +59,8 @@ export const TS = {
   j24: {
     title: 'Save as Template',
     cancel: 'Cancel',
-    save: 'Save',
+    /** D14: the one Create button of a new template. */
+    save: 'Create',
     name: 'Name',
     includes: 'Includes',
     statuses: 'Statuses: {list}',
