@@ -1,0 +1,77 @@
+import type { Translation } from './catalog';
+import type { Strings } from './en';
+
+/** Hindi (Devanagari). Missing keys fall back to English; see .ai/engineering/i18n.md. */
+export const hi: Translation<Strings> = {
+  common: {
+    cancel: 'रद्द करें',
+    done: 'हो गया',
+    save: 'सेव करें',
+    add: 'जोड़ें',
+    tryAgain: 'फिर से कोशिश करें',
+    stillLoading: 'लोड हो रहा है…',
+    notOnKaryavali: 'अभी Karyavali पर नहीं',
+    you: 'आप',
+  },
+  session: {
+    settingUp: 'आपका खाता तैयार हो रहा है…',
+    failedTitle: 'साइन इन पूरा नहीं हुआ',
+    failedBody: 'कनेक्शन जाँचें और फिर से कोशिश करें।',
+    retry: 'फिर से कोशिश करें',
+    signOut: 'साइन आउट',
+  },
+  shell: {
+    offline: 'ऑफ़लाइन · बदलाव इस फ़ोन पर सेव हैं',
+    offlineLabel: 'ऑफ़लाइन। बदलाव इस फ़ोन पर सेव हैं।',
+    tabs: {
+      myTasks: 'मेरे काम',
+      projects: 'प्रोजेक्ट',
+      search: 'खोजें',
+      inbox: 'इनबॉक्स',
+      settings: 'सेटिंग्स',
+    },
+    inboxUnreadLabel: 'इनबॉक्स, {n} अपठित',
+  },
+  myTasks: { emptyTitle: 'अभी यहाँ कुछ नहीं', emptyBody: 'आपके काम यहाँ दिखेंगे।' },
+  projects: {
+    emptyTitle: 'अभी कोई प्रोजेक्ट नहीं',
+    emptyBody: 'प्रोजेक्ट यहाँ दिखेंगे।',
+    updated: '{time} अपडेट हुआ',
+    loading: 'प्रोजेक्ट लोड हो रहे हैं',
+  },
+  search: { emptyTitle: 'अपने काम खोजें', emptyBody: 'इस फ़ोन पर काम और प्रोजेक्ट खोजें।' },
+  profile: {
+    title: 'सेटिंग्स',
+    general: 'सामान्य',
+    people: 'लोग',
+    contactsOn: 'संपर्क: चालू',
+    contactsOff: 'संपर्क: बंद',
+    contactsLimited: 'संपर्क: सीमित',
+    appearance: 'रूप-रंग',
+    about: 'Karyavali के बारे में',
+    signOut: 'साइन आउट',
+    signOutTitle: 'साइन आउट करें?',
+    signOutBody: 'आपके काम इस फ़ोन से हट जाएँगे। वे आपके खाते में सुरक्षित रहेंगे।',
+    signOutOffline: 'साइन आउट करने के लिए इंटरनेट से जुड़ें।',
+    signOutPending: 'आपके {n} बदलाव अभी सिंक नहीं हुए। इंटरनेट से जुड़ें, फिर साइन आउट करें।',
+    signOutPendingOne: 'आपका {n} बदलाव अभी सिंक नहीं हुआ। इंटरनेट से जुड़ें, फिर साइन आउट करें।',
+    editProfileLabel: 'प्रोफ़ाइल बदलें, {name}',
+    photoFailedBadge: 'फ़ोटो अपलोड नहीं हुई',
+  },
+  editProfile: {
+    title: 'प्रोफ़ाइल बदलें',
+    phone: 'फ़ोन नंबर',
+    phoneFootnote: 'दूसरा नंबर इस्तेमाल करने के लिए साइन आउट करें और उस नंबर से साइन इन करें।',
+    photoFailed: 'फ़ोटो अपलोड नहीं हुई। फिर से कोशिश करें।',
+    saveFailed: 'प्रोफ़ाइल सेव नहीं हुई। फिर से कोशिश करें।',
+  },
+  appearance: { title: 'रूप-रंग', system: 'सिस्टम', light: 'लाइट', dark: 'डार्क' },
+  about: {
+    title: 'परिचय',
+    version: 'वर्ज़न {version} ({build})',
+    sourceCode: 'सोर्स कोड',
+    privacy: 'निजता नीति',
+    terms: 'शर्तें',
+    footer: 'ध्यान से बनाया गया। MIT लाइसेंस।',
+  },
+};

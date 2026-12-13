@@ -44,7 +44,7 @@ erDiagram
 | phoneKey | string | HMAC of E.164 with a server secret; used for matching and uniqueness |
 | authUid | string? | Firebase Auth uid once active |
 | createdAt, claimedAt | timestamp | |
-| theme, locale | string | profile prefs |
+| theme, locale | string | profile prefs; `locale` is `en` \| `hi` \| `fr` \| `de` (D16, updateProfile stores the language of a tag: `hi-IN` → `hi`), read by push and daily summary |
 
 Clients get another person's `displayName`, `avatarUrl`, `state` through a **public projection** `peoplePublic/{personId}` (written by Functions). The raw `people` doc is private.
 

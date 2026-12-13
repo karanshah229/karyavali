@@ -17,6 +17,7 @@ import { firebaseSessionDeps, signOutAndClear } from '@/features/session/firebas
 import { retrySession, startSession } from '@/features/session/session-controller';
 import { SessionScreen } from '@/features/session/session-screen';
 import { useApplyTheme, useColorScheme } from '@/hooks/use-color-scheme';
+import { useLocale } from '@/i18n';
 import { selectStatus, useAuthStore } from '@/stores/auth';
 import { NAV_THEME } from '@/theme/navigation';
 
@@ -31,6 +32,9 @@ captureEntryLink();
 export default function RootLayout() {
   useApplyTheme();
   const { colorScheme, isDark } = useColorScheme();
+  // D16: strings are read at render time; a new language re-mounts the screens so every one of
+  // them (tab labels included) renders in it, without restarting the app.
+  const locale = useLocale();
 
   React.useEffect(() => startSession(firebaseSessionDeps), []);
 
@@ -41,7 +45,7 @@ export default function RootLayout() {
           <ThemeProvider value={NAV_THEME[colorScheme]}>
             <SheetProvider>
               <StatusBar style={isDark ? 'light' : 'dark'} />
-              <RootNavigator />
+              <RootNavigator key={locale} />
               <Toaster />
               <PortalHost />
             </SheetProvider>
