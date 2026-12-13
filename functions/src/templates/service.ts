@@ -14,7 +14,9 @@ import {
   buildTemplateFromProject,
   builtInTemplate,
   COL,
+  isLocale,
   planProjectFromTemplate,
+  resolveLocale,
   replaceServerTime,
   TEMPLATE_LIMITS,
   templateWithName,
@@ -61,8 +63,15 @@ export async function createProjectFromTemplate(
     | 'defaultCompletionMode'
     | 'starterTasks'
   > | null = null;
-  if (req.templateKey) template = builtInTemplate(req.templateKey);
-  else if (req.templateId) {
+  if (req.templateKey) {
+    // D16: a built-in is app text; the project gets it in the creator's language.
+    let locale = isLocale(req.locale) ? req.locale : null;
+    if (!locale) {
+      const me = await db.collection(COL.people).doc(pid).get();
+      locale = resolveLocale(me.get('locale'));
+    }
+    template = builtInTemplate(req.templateKey, locale);
+  } else if (req.templateId) {
     const snap = await db
       .collection(COL.people)
       .doc(pid)

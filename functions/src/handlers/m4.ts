@@ -182,6 +182,7 @@ export const createProjectFromTemplate = onCall(
         ...(d.color !== undefined ? { color: typeof d.color === 'string' ? d.color : null } : {}),
         ...(d.icon !== undefined ? { icon: typeof d.icon === 'string' ? d.icon : null } : {}),
         includeStarterTasks: d.includeStarterTasks !== false,
+        locale: typeof d.locale === 'string' ? d.locale.slice(0, 10) : null,
       });
     } catch (err) {
       templateError(err);

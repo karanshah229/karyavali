@@ -3,6 +3,7 @@ import { millis } from '@/data/mappers';
 import type { TaskDoc } from '@/data/types';
 import { addDays, dayDiff, dueState, formatDate, startOfDay } from '@/features/tasks/domain/dates';
 import { priorityRank } from '@/features/tasks/domain/task-view';
+import { formatMonthYear } from '@/i18n/format';
 
 import { myTasksStrings as M } from '../strings';
 
@@ -119,9 +120,8 @@ function completedAt(t: TaskDoc, pid: string | null): number | null {
 }
 
 function monthLabel(ms: number, nowMs: number): string {
-  const d = new Date(ms);
-  const sameYear = d.getFullYear() === new Date(nowMs).getFullYear();
-  return d.toLocaleDateString('en-GB', { month: 'long', ...(sameYear ? {} : { year: 'numeric' }) });
+  const sameYear = new Date(ms).getFullYear() === new Date(nowMs).getFullYear();
+  return formatMonthYear(ms, !sameYear);
 }
 
 function pushSection(

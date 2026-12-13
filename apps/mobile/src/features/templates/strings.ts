@@ -1,8 +1,15 @@
+import { defineStrings } from '@/i18n/catalog';
+
+import { de } from './strings.de';
+import { fr } from './strings.fr';
+import { hi } from './strings.hi';
+
 /**
  * Templates strings (ux-spec 16.2 rows "J2 / J22 / J23 (M4)" and "J24 (M4)"). Built-in template
- * names and subtitles come from `BUILT_IN_TEMPLATES` in @karyavali/shared. Use `fmt()`.
+ * names and subtitles come from `builtInTemplates(locale)` in @karyavali/shared. Use `fmt()` and
+ * `plural()` (pairs such as `tag` / `tags` are the one / other forms).
  */
-export const TS = {
+const en = {
   j2: {
     startFrom: 'Start from a template',
     template: 'Template',
@@ -84,3 +91,6 @@ export const TS = {
     nameRequired: 'Give the template a name.',
   },
 } as const;
+
+export type TemplatesStrings = typeof en;
+export const TS = defineStrings('templates', en, { hi, fr, de });

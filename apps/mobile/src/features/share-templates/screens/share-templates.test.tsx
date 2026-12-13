@@ -12,7 +12,7 @@ import {
 
 import { AUTOSAVE_MS, ShareTemplateScreen } from './share-template-screen';
 import { ShareTemplatesScreen } from './share-templates-screen';
-import { setPreviewTask, SAMPLE_PREVIEW } from '../domain/templates';
+import { samplePreview, setPreviewTask } from '../domain/templates';
 
 const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn() };
 jest.mock('expo-router', () => ({
@@ -136,7 +136,7 @@ describe('P16 WhatsApp template', () => {
   it('autosaves mine, flags empty and unknown fields, and deletes after the alert', async () => {
     jest.useFakeTimers();
     mockOwn.data = [{ id: 't1', name: 'Team', body: 'Hi {name}', createdAtMs: 1 }];
-    setPreviewTask({ ...SAMPLE_PREVIEW, taskTitle: 'Water the plants' });
+    setPreviewTask({ ...samplePreview(), taskTitle: 'Water the plants' });
     await render(<ShareTemplateScreen templateId="t1" />);
     expect(screen.getByText('With Water the plants')).toBeTruthy();
 

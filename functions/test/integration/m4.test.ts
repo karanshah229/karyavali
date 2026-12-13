@@ -491,6 +491,20 @@ describe('templates', () => {
     expect(h.map((e) => e.type)).toEqual(['created_from_template']);
   });
 
+  it('writes a built-in in the creator language (D16)', async () => {
+    await bob.call('createProjectFromTemplate', {
+      templateKey: 'home',
+      projectId: 'm4homede',
+      name: 'Wohnung',
+      key: 'WHG',
+      includeStarterTasks: false,
+      locale: 'de',
+    });
+    const p = await db.doc('projects/m4homede').get();
+    const cols = (p.get('columns') as { name: string }[]).map((c) => c.name);
+    expect(cols).toEqual(['Offen', 'In Arbeit', 'Erledigt']);
+  });
+
   it('saves as template (Owner only); person-naming rules start paused in new projects', async () => {
     await db.doc(`projects/${P}/rules/r4`).set(
       rule(alice.pid, {

@@ -1,9 +1,13 @@
 import { defineStrings } from '@/i18n/catalog';
 
+import { de } from './strings.de';
+import { fr } from './strings.fr';
+import { hi } from './strings.hi';
+
 /**
  * WhatsApp templates strings (F-4d ix, D11; ux-spec 12.6.1). Feature-local like `strings.ts`
  * elsewhere. Placeholders use `{name}`; fill them with `fmt` from '@/i18n'. Built-in template
- * names and bodies live in packages/shared (`BUILTIN_SHARE_TEMPLATES`).
+ * names and bodies live in packages/shared (`builtinShareTemplates(locale)`, all four languages).
  */
 const en = {
   row: 'WhatsApp templates',
@@ -25,6 +29,8 @@ const en = {
   deleteTitle: 'Delete {name}?',
   deleteBody: 'Places that use it go back to their default template.',
   copy: 'Make a copy',
+  /** Added to a copied template's name ("Detailed (copy)"). */
+  copySuffix: ' (copy)',
   edit: 'Edit',
   // Editor (P16)
   newTitle: 'New template',
@@ -78,7 +84,6 @@ const en = {
     id: 'HOME-12',
     project: 'Home setup',
     status: 'In progress',
-    due: 'Fri 5 Dec',
     priority: 'High',
     name: 'Rajesh',
     assignees: 'Amit',
@@ -87,5 +92,5 @@ const en = {
   },
 } as const;
 
-/** English only for now; translations come later (D16, .ai/engineering/i18n.md). */
-export const STS = defineStrings('share-templates', en);
+export type ShareTemplatesStrings = typeof en;
+export const STS = defineStrings('share-templates', en, { hi, fr, de });

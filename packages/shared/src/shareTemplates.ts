@@ -9,6 +9,8 @@
  */
 import { serverTimeOr, type ServerTimeMarker } from './contracts';
 import { ContractError } from './validation';
+import { BUILTIN_SHARE_TEMPLATE_TEXT } from './builtInText';
+import type { Locale } from './locale';
 
 export const SHARE_TEMPLATE_LIMITS = {
   /** Own templates per person (built-ins not counted). */
@@ -99,8 +101,21 @@ export function isBuiltinShareTemplateId(id: string): id is BuiltinShareTemplate
   return (BUILTIN_SHARE_TEMPLATE_IDS as readonly string[]).includes(id);
 }
 
-export function builtinShareTemplate(id: string): BuiltinShareTemplate | null {
-  return BUILTIN_SHARE_TEMPLATES.find((t) => t.id === id) ?? null;
+/**
+ * The built-ins in `locale` (D16: app text, shown and sent in the reader's language; the
+ * `{variables}` are the same in every language). `BUILTIN_SHARE_TEMPLATES` is English.
+ */
+export function builtinShareTemplates(locale: Locale = 'en'): BuiltinShareTemplate[] {
+  if (locale === 'en') return [...BUILTIN_SHARE_TEMPLATES];
+  const text = BUILTIN_SHARE_TEMPLATE_TEXT[locale];
+  return BUILTIN_SHARE_TEMPLATES.map((t) => ({ ...t, ...text[t.id] }));
+}
+
+export function builtinShareTemplate(
+  id: string,
+  locale: Locale = 'en',
+): BuiltinShareTemplate | null {
+  return builtinShareTemplates(locale).find((t) => t.id === id) ?? null;
 }
 
 // ---------- rendering ----------

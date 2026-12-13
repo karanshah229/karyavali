@@ -25,7 +25,7 @@ import {
 } from '@karyavali/shared';
 
 import { localDayKey } from '@/data/dates';
-import { fmt } from '@/i18n';
+import { dateFormatter, fmt } from '@/i18n';
 
 import { FS } from '../strings';
 
@@ -109,27 +109,20 @@ export function msToYmd(ms: number): string {
   return localDayKey(ms);
 }
 
-let longDate: Intl.DateTimeFormat | null = null;
-let shortDate: Intl.DateTimeFormat | null = null;
-
 /** "Fri 5 Dec" (T3; 16.1 date rules, never red). */
 export function formatFieldDate(ymd: string): string {
   const ms = ymdToMs(ymd);
   if (ms == null) return ymd;
-  longDate ??= new Intl.DateTimeFormat('en-GB', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  });
-  return longDate.format(ms).replace(',', '');
+  return dateFormatter({ weekday: 'short', day: 'numeric', month: 'short' })
+    .format(ms)
+    .replace(',', '');
 }
 
 /** "5 Dec" (Table cells). */
 export function formatFieldDateShort(ymd: string): string {
   const ms = ymdToMs(ymd);
   if (ms == null) return ymd;
-  shortDate ??= new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
-  return shortDate.format(ms);
+  return dateFormatter({ day: 'numeric', month: 'short' }).format(ms);
 }
 
 // ---------- values ----------

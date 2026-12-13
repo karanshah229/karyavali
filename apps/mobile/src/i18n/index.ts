@@ -27,4 +27,20 @@ export {
   type AppLocale,
 } from './locale';
 
-export { fmt, formatDate, formatNumber, intlLocale, plural } from './format';
+export {
+  calendarDays,
+  dateFormatter,
+  dateLocale,
+  fmt,
+  formatDate,
+  formatDayMonth,
+  formatMonthYear,
+  formatNumber,
+  formatRelativeDate,
+  formatTime,
+  formatTimeAgo,
+  formatWeekday,
+  intlLocale,
+  plural,
+  relativeDayName,
+} from './format';
