@@ -3,6 +3,7 @@ import * as React from 'react';
 import { Platform } from 'react-native';
 
 import { TabStack, tabRootOptions } from '@/components/navigation/tab-stack';
+import { S } from '@/i18n';
 
 /**
  * Projects tab stack (ux-spec §5, §6): J1 Projects → J3 Project screen (tab bar visible) →
@@ -12,7 +13,7 @@ import { TabStack, tabRootOptions } from '@/components/navigation/tab-stack';
 export default function ProjectsLayout() {
   return (
     <TabStack>
-      <Stack.Screen name="projects" options={tabRootOptions('Projects')} />
+      <Stack.Screen name="projects" options={tabRootOptions(S.shell.tabs.projects)} />
       <Stack.Screen name="project/[projectId]/index" options={{ headerLargeTitleEnabled: false }} />
       <Stack.Screen
         name="project/[projectId]/settings"
