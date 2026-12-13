@@ -1,0 +1,55 @@
+# Tour step (wave 2, F-5d/F-5e): saved filter rows with Move up / Move down at the top of the
+# filter sheet. Uses the Personal project ("No project") so the Tour board's filter sheet (16)
+# stays as it was; the two filters are saved once and kept.
+appId: com.karyavali.app
+---
+- back
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'projects.screen'
+    timeout: 15000
+- tapOn:
+    id: 'projects.row-personal'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 20000
+- waitForAnimationToEnd
+- tapOn:
+    id: 'project.filter-button'
+- extendedWaitUntil:
+    visible:
+      id: 'filters.sheet'
+    timeout: 10000
+- runFlow:
+    when:
+      notVisible: '.*Tour calm.*'
+    commands:
+      - tapOn:
+          id: 'filters.reset'
+      - tapOn:
+          id: 'filters.priority-urgent'
+      - runFlow:
+          file: ../../subflows/m2b/save-filter.yaml
+          env:
+            NAME: 'Tour urgent'
+      - tapOn:
+          id: 'project.filter-button'
+      - tapOn:
+          id: 'filters.reset'
+      - tapOn:
+          id: 'filters.priority-none'
+      - runFlow:
+          file: ../../subflows/m2b/save-filter.yaml
+          env:
+            NAME: 'Tour calm'
+      - tapOn:
+          id: 'project.filter-button'
+# Nothing applied, so the sheet shows the saved rows unselected.
+- tapOn:
+    id: 'filters.reset'
+- extendedWaitUntil:
+    visible: 'Move Tour calm up'
+    timeout: 10000
+- waitForAnimationToEnd

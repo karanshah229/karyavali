@@ -1,0 +1,15 @@
+# Tour step (wave 2, F-5f): the project ⋯ menu with the View group (current view checked).
+appId: com.karyavali.app
+---
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'sort.sheet'
+    timeout: 10000
+- tapOn:
+    id: 'project.more-button'
+- extendedWaitUntil:
+    visible:
+      id: 'project.view-list'
+    timeout: 10000
+- waitForAnimationToEnd

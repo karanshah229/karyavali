@@ -1,0 +1,15 @@
+# Tour step (wave 2, F-4b): My Tasks sort sheet.
+appId: com.karyavali.app
+---
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'my-tasks.filter-sheet'
+    timeout: 10000
+- tapOn:
+    id: 'my-tasks.sort-button'
+- extendedWaitUntil:
+    visible:
+      id: 'sort.sheet'
+    timeout: 10000
+- waitForAnimationToEnd

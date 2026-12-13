@@ -33,7 +33,7 @@ export const SCREEN_IDS = {
   board: 'board.view',
   list: 'list-view.view',
   filters: 'filters.sheet',
-  'quick-add': 'new-task.screen',
+  'new-task-draft': 'new-task.screen',
   'project-settings': 'project-settings.screen',
   statuses: 'statuses.screen',
   'edit-status': 'edit-status.sheet',
@@ -62,6 +62,15 @@ export const SCREEN_IDS = {
   'import-export': 'import-export.screen',
   groups: 'groups.screen',
   templates: 'templates.screen',
+  // Wave 2 (D7/D8, D12/D13, F-4b, F-5d/e/f/k, F-6): bar sheets, project menu, new-task draft.
+  'project-sort': 'sort.sheet',
+  'project-menu': 'project.view-list',
+  'saved-filters': 'filters.sheet',
+  'new-task-created': 'new-task.screen',
+  'my-tasks-filters': 'my-tasks.filter-sheet',
+  'my-tasks-sort': 'sort.sheet',
+  'projects-filters': 'filters.sheet',
+  'search-filters': 'filters.sheet',
 };
 
 export function listSteps(only) {

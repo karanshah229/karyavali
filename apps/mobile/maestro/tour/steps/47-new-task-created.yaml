@@ -1,0 +1,35 @@
+# Tour step (wave 2, D7/D8): the new-task draft after the task exists (id shown, "Add another
+# task" in the header). From My Tasks "+", so it lands in the Personal project ("No project");
+# the next step deletes it again.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'filters.reset'
+- back
+- runFlow:
+    when:
+      visible:
+        id: 'filters.sheet'
+    commands:
+      - back
+- back
+- tapOn: 'My Tasks'
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.screen'
+    timeout: 15000
+- tapOn:
+    id: 'my-tasks.fab'
+- extendedWaitUntil:
+    visible:
+      id: 'task.title-input'
+    timeout: 15000
+- tapOn:
+    id: 'task.title-input'
+- inputText: 'Tour draft task'
+- extendedWaitUntil:
+    visible:
+      id: 'new-task.add-another'
+    timeout: 15000
+- hideKeyboard
+- waitForAnimationToEnd

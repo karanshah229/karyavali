@@ -1,0 +1,20 @@
+# Tour step (wave 2, F-6): Search tab filter sheet (scope, task filters, saved).
+appId: com.karyavali.app
+---
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'filters.sheet'
+    timeout: 10000
+- tapOn: 'Search'
+- extendedWaitUntil:
+    visible:
+      id: 'search.screen'
+    timeout: 15000
+- tapOn:
+    id: 'search.filter-button'
+- extendedWaitUntil:
+    visible:
+      id: 'filters.sheet'
+    timeout: 10000
+- waitForAnimationToEnd

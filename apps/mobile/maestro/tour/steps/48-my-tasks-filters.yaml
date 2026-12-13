@@ -1,0 +1,20 @@
+# Tour step (wave 2, F-4b): My Tasks filter sheet. First deletes the task step 47 created.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'task.more'
+- tapOn:
+    id: 'task.menu-delete'
+- tapOn:
+    id: 'task.delete-confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.screen'
+    timeout: 15000
+- tapOn:
+    id: 'my-tasks.filter-button'
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.filter-sheet'
+    timeout: 10000
+- waitForAnimationToEnd

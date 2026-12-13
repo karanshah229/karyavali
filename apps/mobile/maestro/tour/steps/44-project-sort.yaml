@@ -1,0 +1,39 @@
+# Tour step (wave 2, D12/D13): the shared Sort sheet from the project screen's bar (List view).
+appId: com.karyavali.app
+---
+- repeat:
+    while:
+      notVisible:
+        id: 'projects.screen|inbox.screen|my-tasks.screen|search.screen'
+    times: 6
+    commands:
+      - back
+- tapOn: 'Projects'
+- extendedWaitUntil:
+    visible:
+      id: 'projects.screen'
+    timeout: 20000
+- tapOn: 'Tour board.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 20000
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      notVisible:
+        id: 'list-view.view'
+    file: ../../subflows/m3/switch-view.yaml
+    env:
+      VIEW: 'list'
+- extendedWaitUntil:
+    visible:
+      id: 'list-view.view'
+    timeout: 15000
+- tapOn:
+    id: 'project.sort-button'
+- extendedWaitUntil:
+    visible:
+      id: 'sort.sheet'
+    timeout: 10000
+- waitForAnimationToEnd

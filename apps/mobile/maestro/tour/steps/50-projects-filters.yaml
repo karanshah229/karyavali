@@ -1,0 +1,20 @@
+# Tour step (wave 2, F-5k): Projects list filter sheet (Shared / Only me, task filters, saved).
+appId: com.karyavali.app
+---
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'sort.sheet'
+    timeout: 10000
+- tapOn: 'Projects'
+- extendedWaitUntil:
+    visible:
+      id: 'projects.screen'
+    timeout: 15000
+- tapOn:
+    id: 'projects.filter-button'
+- extendedWaitUntil:
+    visible:
+      id: 'filters.sheet'
+    timeout: 10000
+- waitForAnimationToEnd
