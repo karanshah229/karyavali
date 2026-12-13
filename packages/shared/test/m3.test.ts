@@ -794,7 +794,7 @@ describe('repeat summaries and durations in every language (D16)', () => {
     interval: 1,
     byWeekday: [] as Recurrence['byWeekday'],
     monthMode: 'day' as const,
-    anchor: { day: 1, month: 12, week: 1, weekday: 'fri' as const },
+    anchor: { day: 1, month: 12, week: 1, weekday: 'fri' as const, time: null },
   };
   const weekly = {
     ...base,

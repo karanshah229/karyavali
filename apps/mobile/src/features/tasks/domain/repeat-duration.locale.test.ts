@@ -11,7 +11,7 @@ const r = {
   interval: 2,
   byWeekday: ['mon' as const, 'thu' as const],
   monthMode: 'day' as const,
-  anchor: { day: 1, month: 12 },
+  anchor: { day: 1, month: 12, week: null, weekday: null, time: null },
 };
 
 describe('repeat summary and durations follow the app language (D16)', () => {
