@@ -25,7 +25,7 @@ import {
 } from '@karyavali/shared';
 
 import { localDayKey } from '@/data/dates';
-import { fmt } from '@/i18n';
+import { fmt, formatDate, formatNumber, intlLocale } from '@/i18n';
 
 import { FS } from '../strings';
 
@@ -63,7 +63,9 @@ export function fieldTypeLabel(def: Pick<FieldDef<unknown>, 'type' | 'options'>)
 /** The phone's decimal separator ("." or ","). */
 export function decimalSeparator(locale?: string): string {
   try {
-    const part = new Intl.NumberFormat(locale).formatToParts(1.5).find((p) => p.type === 'decimal');
+    const part = new Intl.NumberFormat(locale ?? intlLocale())
+      .formatToParts(1.5)
+      .find((p) => p.type === 'decimal');
     return part?.value ?? '.';
   } catch {
     return '.';
@@ -72,11 +74,14 @@ export function decimalSeparator(locale?: string): string {
 
 /** "1,250.5" in the phone's number format (up to 4 decimals). */
 export function formatFieldNumber(n: number, locale?: string): string {
-  try {
-    return new Intl.NumberFormat(locale, { maximumFractionDigits: 4 }).format(n);
-  } catch {
-    return String(n);
+  if (locale) {
+    try {
+      return new Intl.NumberFormat(locale, { maximumFractionDigits: 4 }).format(n);
+    } catch {
+      return String(n);
+    }
   }
+  return formatNumber(n, { maximumFractionDigits: 4 });
 }
 
 /**
@@ -109,27 +114,18 @@ export function msToYmd(ms: number): string {
   return localDayKey(ms);
 }
 
-let longDate: Intl.DateTimeFormat | null = null;
-let shortDate: Intl.DateTimeFormat | null = null;
-
 /** "Fri 5 Dec" (T3; 16.1 date rules, never red). */
 export function formatFieldDate(ymd: string): string {
   const ms = ymdToMs(ymd);
   if (ms == null) return ymd;
-  longDate ??= new Intl.DateTimeFormat('en-GB', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  });
-  return longDate.format(ms).replace(',', '');
+  return formatDate(ms, { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
 }
 
 /** "5 Dec" (Table cells). */
 export function formatFieldDateShort(ymd: string): string {
   const ms = ymdToMs(ymd);
   if (ms == null) return ymd;
-  shortDate ??= new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
-  return shortDate.format(ms);
+  return formatDate(ms, { day: 'numeric', month: 'short' });
 }
 
 // ---------- values ----------

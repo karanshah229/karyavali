@@ -22,7 +22,7 @@ import { DUE_FILTERS, GROUP_KEYS, SORT_KEYS, type BoardFilters, type PriorityFil
 import { FieldFilterControl } from '@/features/fields/components/field-filter-control';
 import { liveFields } from '@/features/fields/domain/field-format';
 import { FS } from '@/features/fields/strings';
-import { fmt } from '@/i18n';
+import { fmt, plural } from '@/i18n';
 
 import { DONE_CHOICES, doneChoiceSelected, toggleDoneChoice } from '../domain/done-filter';
 import { LS } from '../m3-strings';
@@ -104,9 +104,7 @@ export function FilterSheet({
   const showLabel =
     count === 0
       ? BS.filters.none
-      : count === 1
-        ? BS.filters.showOne
-        : fmt(BS.filters.show, { n: count });
+      : plural(count, { one: BS.filters.showOne, other: BS.filters.show });
   const others = me ? people.filter((p) => p.personId !== me) : people;
 
   return (

@@ -6,7 +6,7 @@
 import { PRIORITY_RANK } from '@/data/board';
 import { localDayKey, localNoonOfDay, taskDueHasTime, taskDueMs } from '@/data/dates';
 import type { TaskDoc } from '@/data/types';
-import { fmt } from '@/i18n';
+import { formatDate, plural } from '@/i18n';
 
 import { LS } from '../m3-strings';
 
@@ -48,18 +48,15 @@ export function weekOf(key: string, weekStart: number): GridDay[] {
 
 /** Weekday short names in grid order ("Mon" … "Sun" for a Monday start). */
 export function weekdayNames(weekStart: number, style: 'short' | 'narrow' = 'short'): string[] {
-  const f = new Intl.DateTimeFormat('en-GB', { weekday: style });
   // 2026-11-29 is a Sunday.
   return Array.from({ length: 7 }, (_, i) =>
-    f.format(new Date(2026, 10, 29 + ((weekStart + i) % 7), 12)),
+    formatDate(new Date(2026, 10, 29 + ((weekStart + i) % 7), 12), { weekday: style }),
   );
 }
 
 /** "December 2026". */
 export function monthTitle(year: number, month: number): string {
-  return new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(
-    new Date(year, month, 1, 12),
-  );
+  return formatDate(new Date(year, month, 1, 12), { month: 'long', year: 'numeric' });
 }
 
 export function addMonths(ym: { year: number; month: number }, delta: number) {
@@ -154,25 +151,15 @@ export function rescheduleTo(task: TaskDoc, key: string): { dueAt: number; dueHa
 /** "Friday 5 December, 3 tasks, 1 overdue, selected". */
 export function dayLabel(key: string, stat: DayStat | undefined, selected: boolean): string {
   const ms = localNoonOfDay(key) ?? 0;
-  const date = new Intl.DateTimeFormat('en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  })
-    .format(ms)
-    .replace(',', '');
+  const date = formatDate(ms, { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
   const count = stat?.count ?? 0;
   const parts = [
     date,
     count === 0
       ? LS.calendar.noTasks
-      : count === 1
-        ? LS.calendar.tasksOne
-        : fmt(LS.calendar.tasks, { n: count }),
+      : plural(count, { one: LS.calendar.tasksOne, other: LS.calendar.tasks }),
     stat && stat.overdue > 0
-      ? stat.overdue === 1
-        ? LS.calendar.overdueOne
-        : fmt(LS.calendar.overdue, { n: stat.overdue })
+      ? plural(stat.overdue, { one: LS.calendar.overdueOne, other: LS.calendar.overdue })
       : null,
     selected ? LS.calendar.selected : null,
   ];
@@ -182,11 +169,7 @@ export function dayLabel(key: string, stat: DayStat | undefined, selected: boole
 /** Agenda header: "Friday, 5 December". */
 export function agendaTitle(key: string): string {
   const ms = localNoonOfDay(key) ?? 0;
-  return new Intl.DateTimeFormat('en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  }).format(ms);
+  return formatDate(ms, { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
 /** Time shown first on timed agenda rows ("09:30"). */
@@ -194,7 +177,7 @@ export function agendaTime(task: TaskDoc): string | null {
   if (!taskDueHasTime(task)) return null;
   const ms = taskDueMs(task);
   if (ms == null) return null;
-  return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(ms);
+  return formatDate(ms, { hour: 'numeric', minute: '2-digit' });
 }
 
 /** Week start from expo-localization's `firstWeekday` (1 = Sunday … 7 = Saturday). */

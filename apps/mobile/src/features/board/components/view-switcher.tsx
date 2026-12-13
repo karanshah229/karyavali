@@ -15,11 +15,21 @@ import { LS } from '../m3-strings';
 import { PROJECT_VIEWS, type ProjectView } from '../stores/board-prefs';
 
 export const VIEW_LABEL: Record<ProjectView, string> = {
-  board: LS.views.board,
-  list: LS.views.list,
-  table: LS.views.table,
-  calendar: LS.views.calendar,
-  swimlanes: LS.views.swimlanes,
+  get board() {
+    return LS.views.board;
+  },
+  get list() {
+    return LS.views.list;
+  },
+  get table() {
+    return LS.views.table;
+  },
+  get calendar() {
+    return LS.views.calendar;
+  },
+  get swimlanes() {
+    return LS.views.swimlanes;
+  },
 };
 
 const VIEW_ICON: Record<ProjectView, LucideIcon> = {

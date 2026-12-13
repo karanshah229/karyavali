@@ -1,5 +1,12 @@
+import { defineStrings } from '@/i18n/catalog';
+import { plural } from '@/i18n/format';
+
+import { de } from './strings.de';
+import { fr } from './strings.fr';
+import { hi } from './strings.hi';
+
 /** P3 "Groups" row, P9 Groups, P10 Group and the T10 group strings (ux-spec 12A.17, 16.2). */
-export const GS = {
+const en = {
   row: 'Groups',
   title: 'Groups',
   new: 'New',
@@ -52,5 +59,7 @@ export const GS = {
   },
 } as const;
 
-export const peopleCount = (n: number) =>
-  n === 1 ? GS.peopleOne : GS.people.replace('{n}', String(n));
+export type GroupsStrings = typeof en;
+export const GS = defineStrings('groups', en, { hi, fr, de });
+
+export const peopleCount = (n: number) => plural(n, { one: GS.peopleOne, other: GS.people });

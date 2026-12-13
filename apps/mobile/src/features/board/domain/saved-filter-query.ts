@@ -175,7 +175,6 @@ export function savedBoardActive(saved: StoredQuery, current: StoredQuery): bool
 }
 
 const NAME_MAX = 60;
-const S = BS.savedFilters;
 
 /** Prefilled name for the save dialog, e.g. "High priority · Mine". */
 export function boardSummary(
@@ -193,7 +192,9 @@ export function boardSummary(
   if (f.priorities.length === 1) {
     const p = f.priorities[0];
     parts.push(
-      p === 'none' ? S.noPriority : `${BS.priority[p as keyof typeof BS.priority]} ${S.priority}`,
+      p === 'none'
+        ? BS.savedFilters.noPriority
+        : fmt(BS.card.priority, { priority: BS.priority[p as keyof typeof BS.priority] }),
     );
   } else if (f.priorities.length > 1) {
     parts.push(f.priorities.map((p) => BS.priority[p]).join(', '));
@@ -210,22 +211,25 @@ export function boardSummary(
   if (completion) parts.push(completion);
   const sortField = fieldIdOf(f.sort);
   const groupField = fieldIdOf(f.group);
-  if (sortField) parts.push(`${S.sortedBy} ${ctx.fieldName?.(sortField) ?? ''}`.trim());
+  if (sortField)
+    parts.push(`${BS.savedFilters.sortedBy} ${ctx.fieldName?.(sortField) ?? ''}`.trim());
   else if (f.sort !== 'manual')
-    parts.push(`${S.sortedBy} ${BS.filters.sort[f.sort as keyof typeof BS.filters.sort]}`);
+    parts.push(
+      `${BS.savedFilters.sortedBy} ${BS.filters.sort[f.sort as keyof typeof BS.filters.sort]}`,
+    );
   if (groupField) parts.push(ctx.fieldName?.(groupField) ?? '');
   else if (f.group !== DEFAULT_FILTERS.group)
     parts.push(BS.filters.groupLabel[f.group as keyof typeof BS.filters.groupLabel]);
-  return clip(parts) || S.defaultName;
+  return clip(parts) || BS.savedFilters.defaultName;
 }
 
 export function myTasksSummary(o: MyTasksOptions, labels: Record<string, string>): string {
   const parts: string[] = [];
   if (o.show === 'created') parts.push(labels.created ?? '');
   if (o.group === 'project') parts.push(labels.byProject ?? '');
-  if (o.sort === 'priority') parts.push(`${S.sortedBy} ${labels.priority ?? ''}`);
+  if (o.sort === 'priority') parts.push(`${BS.savedFilters.sortedBy} ${labels.priority ?? ''}`);
   if (o.showCompleted) parts.push(labels.showCompleted ?? '');
-  return clip(parts.filter(Boolean)) || S.defaultName;
+  return clip(parts.filter(Boolean)) || BS.savedFilters.defaultName;
 }
 
 function clip(parts: string[]): string {
@@ -236,7 +240,7 @@ function clip(parts: string[]): string {
 /** Error line for a save or rename that the shared contract refused. */
 export function nameError(error: unknown, name: string): string | null {
   if (error instanceof ContractError && error.field === 'name' && error.code === 'invalid')
-    return fmt(S.duplicate, { name: name.replace(/\s+/g, ' ').trim() });
+    return fmt(BS.savedFilters.duplicate, { name: name.replace(/\s+/g, ' ').trim() });
   if (error instanceof ContractError) return null;
   throw error;
 }

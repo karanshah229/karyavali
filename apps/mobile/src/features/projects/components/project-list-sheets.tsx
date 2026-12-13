@@ -10,7 +10,7 @@ import { Icon } from '@/components/ui/icon';
 import { Sheet, type SheetRef } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
-import { fmt } from '@/i18n';
+import { plural } from '@/i18n';
 
 import {
   DEFAULT_PROJECT_LIST,
@@ -66,7 +66,7 @@ export function ProjectListFilterSheet({
   const insets = useSafeAreaInsets();
   const set = (patch: Partial<ProjectListOptions>) => onChange({ ...options, ...patch });
   const showLabel =
-    count === 0 ? PLS.showNone : count === 1 ? PLS.showOne : fmt(PLS.show, { n: count });
+    count === 0 ? PLS.showNone : plural(count, { one: PLS.showOne, other: PLS.show });
   return (
     <Sheet ref={ref} onDismiss={onClose} maxHeight={0.85} accessibilityLabel={PLS.filterTitle}>
       <ScrollView

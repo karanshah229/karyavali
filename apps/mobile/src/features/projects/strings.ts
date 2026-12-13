@@ -1,8 +1,14 @@
+import { defineStrings } from '@/i18n/catalog';
+
+import { de } from './strings.de';
+import { fr } from './strings.fr';
+import { hi } from './strings.hi';
+
 /**
  * Projects strings (ux-spec §16.2 J1, J2, J5–J11). Feature-local until merged into
  * src/i18n/en.ts. Use `fmt()` from '@/i18n' for {placeholders}.
  */
-export const PS = {
+const en = {
   list: {
     title: 'Projects',
     pinned: 'Pinned',
@@ -161,3 +167,6 @@ export const PS = {
     unarchiveLabel: 'Unarchive {project}',
   },
 } as const;
+
+export type ProjectsStrings = typeof en;
+export const PS = defineStrings('projects-feature', en, { hi, fr, de });

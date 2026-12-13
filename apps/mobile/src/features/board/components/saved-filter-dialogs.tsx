@@ -31,8 +31,6 @@ import { fmt } from '@/i18n';
 import { nameError, type StoredQuery } from '../domain/saved-filter-query';
 import { BS } from '../strings';
 
-const S = BS.savedFilters;
-
 type NameDialogProps = {
   open: boolean;
   title: string;
@@ -72,8 +70,8 @@ export function NameDialog({ open, title, initial, onCancel, onSubmit }: NameDia
               setName(t);
               setError(null);
             }}
-            placeholder={S.namePlaceholder}
-            accessibilityLabel={S.namePlaceholder}
+            placeholder={BS.savedFilters.namePlaceholder}
+            accessibilityLabel={BS.savedFilters.namePlaceholder}
             autoFocus
             maxLength={60}
             returnKeyType="done"
@@ -91,14 +89,14 @@ export function NameDialog({ open, title, initial, onCancel, onSubmit }: NameDia
           ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel testID={TestIds.savedFilters.dialogCancel} onPress={onCancel}>
-              <Text>{S.cancel}</Text>
+              <Text>{BS.savedFilters.cancel}</Text>
             </AlertDialogCancel>
             <Button
               testID={TestIds.savedFilters.dialogSave}
               disabled={!name.trim()}
               onPress={submit}
             >
-              <Text>{S.save}</Text>
+              <Text>{BS.savedFilters.save}</Text>
             </Button>
           </AlertDialogFooter>
         </View>
@@ -148,7 +146,7 @@ function RenameFilterForm({
     save: (value) => renameSavedFilterDoc(target, value, all),
   });
   const error = taken(name.value)
-    ? fmt(S.duplicate, { name: name.value.replace(/\s+/g, ' ').trim() })
+    ? fmt(BS.savedFilters.duplicate, { name: name.value.replace(/\s+/g, ' ').trim() })
     : null;
   const done = () => {
     name.flush();
@@ -157,15 +155,15 @@ function RenameFilterForm({
   return (
     <View testID={TestIds.savedFilters.dialog} className="gap-3">
       <AlertDialogHeader>
-        <AlertDialogTitle>{S.renameTitle}</AlertDialogTitle>
+        <AlertDialogTitle>{BS.savedFilters.renameTitle}</AlertDialogTitle>
       </AlertDialogHeader>
       <Input
         testID={TestIds.savedFilters.nameInput}
         value={name.value}
         onChangeText={name.onChangeText}
         onBlur={name.onBlur}
-        placeholder={S.namePlaceholder}
-        accessibilityLabel={S.namePlaceholder}
+        placeholder={BS.savedFilters.namePlaceholder}
+        accessibilityLabel={BS.savedFilters.namePlaceholder}
         autoFocus
         maxLength={60}
         returnKeyType="done"
@@ -183,7 +181,7 @@ function RenameFilterForm({
       ) : null}
       <AlertDialogFooter>
         <Button testID={TestIds.savedFilters.renameDone} onPress={done}>
-          <Text>{S.done}</Text>
+          <Text>{BS.savedFilters.done}</Text>
         </Button>
       </AlertDialogFooter>
     </View>
@@ -224,21 +222,26 @@ export function useSavedFilterManager({ scope, projectId, all, currentQuery }: M
     <>
       <OptionMenu
         ref={menu}
-        title={target?.name ?? S.section}
+        title={target?.name ?? BS.savedFilters.section}
         testID={TestIds.savedFilters.menu}
         sections={[
           {
             options: [
-              { key: 'rename', label: S.rename, icon: Pencil, testID: TestIds.savedFilters.rename },
+              {
+                key: 'rename',
+                label: BS.savedFilters.rename,
+                icon: Pencil,
+                testID: TestIds.savedFilters.rename,
+              },
               {
                 key: 'update',
-                label: S.update,
+                label: BS.savedFilters.update,
                 icon: RefreshCw,
                 testID: TestIds.savedFilters.update,
               },
               {
                 key: 'delete',
-                label: S.delete,
+                label: BS.savedFilters.delete,
                 icon: Trash2,
                 destructive: true,
                 testID: TestIds.savedFilters.delete,
@@ -255,7 +258,7 @@ export function useSavedFilterManager({ scope, projectId, all, currentQuery }: M
       />
       <NameDialog
         open={dialog !== null}
-        title={S.dialogTitle}
+        title={BS.savedFilters.dialogTitle}
         initial={dialog?.initial ?? ''}
         onCancel={() => setDialog(null)}
         onSubmit={submit}
@@ -264,9 +267,9 @@ export function useSavedFilterManager({ scope, projectId, all, currentQuery }: M
       <ConfirmDialog
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
-        title={fmt(S.deleteTitle, { name: target?.name ?? '' })}
-        confirmLabel={S.delete}
-        cancelLabel={S.cancel}
+        title={fmt(BS.savedFilters.deleteTitle, { name: target?.name ?? '' })}
+        confirmLabel={BS.savedFilters.delete}
+        cancelLabel={BS.savedFilters.cancel}
         destructive
         confirmTestID={TestIds.savedFilters.deleteConfirm}
         onConfirm={() => {

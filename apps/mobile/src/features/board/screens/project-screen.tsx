@@ -76,7 +76,7 @@ import { blockerResolver, useTaskCompletion } from '@/features/tasks/components/
 import { NewTaskFab } from '@/features/tasks/components/new-task-fab';
 import * as taskActions from '@/features/tasks/data/task-actions';
 import { newTaskHref } from '@/features/tasks/new-task';
-import { fmt } from '@/i18n';
+import { fmt, plural } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
 import { BoardView, type CardAction, type SwimlaneProps } from '../components/board-view';
@@ -994,11 +994,10 @@ export function ProjectScreen() {
       <ConfirmDialog
         open={archiveDone !== null}
         onClose={() => setArchiveDone(null)}
-        title={
-          doneCount(archiveDone, topLevel) === 1
-            ? BS.archiveDone.titleOne
-            : fmt(BS.archiveDone.title, { n: doneCount(archiveDone, topLevel) })
-        }
+        title={plural(doneCount(archiveDone, topLevel), {
+          one: BS.archiveDone.titleOne,
+          other: BS.archiveDone.title,
+        })}
         description={BS.archiveDone.body}
         confirmLabel={BS.archiveDone.confirm}
         destructive

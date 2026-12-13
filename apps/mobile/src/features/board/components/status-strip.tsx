@@ -4,7 +4,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import type { BoardColumn } from '@/data';
-import { fmt } from '@/i18n';
+import { plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import { BS } from '../strings';
@@ -61,10 +61,11 @@ export function StatusStrip({
             onPress={() => onSelect(i)}
             role="tab"
             accessibilityState={{ selected }}
-            accessibilityLabel={fmt(count === 1 ? BS.status.stripOne : BS.status.strip, {
-              status: g.column.name,
-              n: count,
-            })}
+            accessibilityLabel={plural(
+              count,
+              { one: BS.status.stripOne, other: BS.status.strip },
+              { status: g.column.name },
+            )}
             className={cn(
               'min-h-12 flex-row items-center gap-1.5 border-b-2 px-3',
               selected ? 'border-primary' : 'border-transparent',

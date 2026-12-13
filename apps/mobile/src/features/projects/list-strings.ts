@@ -1,8 +1,14 @@
+import { defineStrings } from '@/i18n/catalog';
+
+import { de } from './list-strings.de';
+import { fr } from './list-strings.fr';
+import { hi } from './list-strings.hi';
+
 /**
  * J1 Projects list search / filter / sort bar (F-5k; ux-spec J1, 9.9). Feature-local until merged
  * into src/i18n/en.ts. Use `fmt()` from '@/i18n'.
  */
-export const PLS = {
+const en = {
   searchPlaceholder: 'Search projects',
   searchLabel: 'Search projects',
   filterTitle: 'Filter',
@@ -30,3 +36,6 @@ export const PLS = {
   sortedBy: 'Sorted by',
   defaultName: 'My view',
 } as const;
+
+export type ProjectListStrings = typeof en;
+export const PLS = defineStrings('project-list', en, { hi, fr, de });

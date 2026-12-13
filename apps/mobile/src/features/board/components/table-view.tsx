@@ -25,7 +25,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import type { BoardFilters, TaskDoc } from '@/data';
-import { fmt } from '@/i18n';
+import { plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import {
@@ -279,7 +279,7 @@ export function TableView({
 
         <View className="flex-row items-center gap-3 px-4 py-3">
           <Text testID={TestIds.table.count} variant="footnote" className="text-muted-foreground">
-            {tasks.length === 1 ? LS.table.countOne : fmt(LS.table.count, { n: tasks.length })}
+            {plural(tasks.length, { one: LS.table.countOne, other: LS.table.count })}
           </Text>
           {canEdit ? (
             <Pressable

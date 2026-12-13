@@ -1,8 +1,14 @@
+import { defineStrings } from '@/i18n/catalog';
+
+import { de } from './strings.de';
+import { fr } from './strings.fr';
+import { hi } from './strings.hi';
+
 /**
  * Custom field strings (ux-spec 16.2 rows J5, J18, J19, T3 / T23, J4 / J14 (M4)). Feature-local
  * until merged into src/i18n/en.ts. Use `fmt()` from '@/i18n' for {placeholders}.
  */
-export const FS = {
+const en = {
   settings: {
     advanced: 'Advanced',
     fields: 'Fields',
@@ -127,3 +133,6 @@ export const FS = {
     groupBy: 'Group by {field}',
   },
 } as const;
+
+export type FieldsStrings = typeof en;
+export const FS = defineStrings('fields', en, { hi, fr, de });
