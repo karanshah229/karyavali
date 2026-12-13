@@ -95,6 +95,12 @@ export const BS = {
     subtasks: 'Its {n} subtasks will be deleted too.',
     confirm: 'Delete',
   },
+  /** D15: archiving a task asks first (card menu and task screen). */
+  archiveTask: {
+    title: 'Archive this task?',
+    body: 'It moves to Archived tasks. You can restore it anytime.',
+    confirm: 'Archive',
+  },
   completeLabel: 'Complete {title}',
   reopenLabel: 'Reopen {title}',
   status: {
@@ -168,6 +174,8 @@ export const BS = {
     save: 'Save',
     cancel: 'Cancel',
     duplicate: 'You already have a filter called "{name}".',
+    /** D14: Rename autosaves; Done closes. */
+    done: 'Done',
     rename: 'Rename',
     update: 'Update with current filters',
     delete: 'Delete',

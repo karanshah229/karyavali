@@ -52,7 +52,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ConfirmDialog, useConfirm } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
@@ -87,6 +87,7 @@ import type { ProjectDoc, TaskDoc } from '@/data/types';
 import { LinkedTaskDetail } from '@/features/board/linked/linked-task-detail';
 import { isMovedTombstone, MovedTask } from '@/features/board/linked/moved-task';
 import { useTaskM3 } from '@/features/board/linked/task-m3';
+import { BS } from '@/features/board/strings';
 import { usePeopleRows } from '@/features/contacts/hooks/use-people';
 import { TaskFieldRows } from '@/features/fields/components/task-field-rows';
 import type { SentenceAction } from '@/features/history/domain/history-sentences';
@@ -368,6 +369,7 @@ export function TaskDetail({
 
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [confirmUnassign, setConfirmUnassign] = React.useState(false);
+  const { confirm, element: confirmElement } = useConfirm();
   const [addRequest, setAddRequest] = React.useState<DetailsAdd>({ subtask: 0, checklist: 0 });
   // M2b attachments (12.4.5): grid, cover, comment thumbnails and the T14 viewer.
   const [attachAdding, setAttachAdding] = React.useState(false);
@@ -514,10 +516,19 @@ export function TaskDetail({
     if (key === 'pin') actions.setPinned(task, !pinned, pins);
     else if (key === 'copy' && shortId) copyText(shortId);
     else if (key === 'unassign') setConfirmUnassign(true);
-    else if (key === 'archive') {
-      actions.setArchived(task, true);
-      router.back();
-    } else if (key === 'delete') setConfirmDelete(true);
+    else if (key === 'archive')
+      // D15: Archive asks first.
+      confirm({
+        title: BS.archiveTask.title,
+        description: BS.archiveTask.body,
+        confirmLabel: BS.archiveTask.confirm,
+        confirmTestID: TestIds.taskMenu.archiveConfirm,
+        onConfirm: () => {
+          actions.setArchived(task, true);
+          router.back();
+        },
+      });
+    else if (key === 'delete') setConfirmDelete(true);
   };
 
   const depthOk = canAddSubtask(task.ancestorIds ?? []);
@@ -1466,6 +1477,7 @@ export function TaskDetail({
         </AlertDialog>
         {attachments.elements}
         {m3.elements}
+        {confirmElement}
       </View>
     </TaskAttachmentsContext.Provider>
   );

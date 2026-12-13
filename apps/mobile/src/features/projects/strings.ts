@@ -114,6 +114,7 @@ export const PS = {
     delete: 'Delete status…',
     cantDelete: 'Every project needs a status where tasks start and one that counts as done.',
     nameError: 'Enter a name.',
+    nameReverted: "A status needs a name. It's back to {name}.",
   },
   tags: {
     title: 'Tags',
@@ -126,6 +127,7 @@ export const PS = {
     save: 'Save',
     add: 'Add',
     cancel: 'Cancel',
+    nameReverted: "A tag needs a name. It's back to {name}.",
     delete: 'Delete',
     edit: 'Edit tag',
     deleteTitle: 'Delete tag "{tag}"?',

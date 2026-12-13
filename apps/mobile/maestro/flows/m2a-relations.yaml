@@ -120,7 +120,7 @@ tags:
     timeout: 30000
 - takeScreenshot: m2a-relations-04-history
 
-# Remove the relation from its long-press menu (no alert).
+# Remove the relation from its long-press menu (asks first, D15).
 - scrollUntilVisible:
     element:
       id: 'task.relation-.*'
@@ -133,6 +133,8 @@ tags:
     visible: 'Remove relation'
     timeout: 10000
 - tapOn: 'Remove relation'
+- tapOn:
+    id: 'task.relation-remove-confirm'
 - extendedWaitUntil:
     notVisible:
       id: 'task.relations-header'

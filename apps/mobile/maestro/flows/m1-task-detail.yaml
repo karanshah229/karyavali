@@ -238,12 +238,14 @@ tags:
           timeout: 30000
       - back
 
-# Archive from the detail menu: no alert, the screen pops back and the card leaves the board
-# (ux-spec T3). Restore is covered by m1-archive-delete.
+# Archive from the detail menu: asks first (D15), then the screen pops back and the card leaves
+# the board (ux-spec T3). Restore is covered by m1-archive-delete.
 - tapOn:
     id: 'task.more'
 - tapOn:
     id: 'task.menu-archive'
+- tapOn:
+    id: 'task-menu.archive-confirm'
 - extendedWaitUntil:
     visible:
       id: 'project.screen'

@@ -710,7 +710,7 @@ Sign out: alert "Sign out?" / "Your tasks will be removed from this phone. They 
 
 ### P2 Edit profile
 
-Same controls as O5 (avatar, "Change photo", "Name") plus a read-only row "Phone number · +91 98765 43210" with footnote "To use a different number, sign out and sign in with it." Nav: "Cancel" / "Save" (iOS); "←" and "Save" (Android). Save disabled until something changed and name not empty.
+Same controls as O5 (avatar, "Change photo", "Name") plus a read-only row "Phone number · +91 98765 43210" with footnote "To use a different number, sign out and sign in with it." No Save (D14): the name saves after a typing pause, on blur and when leaving; an emptied name shows "Enter your name." and on blur goes back with "Your profile needs a name. It's back to {name}." A new photo saves at once; "Remove photo" asks "Remove your photo?" / "Remove photo" (red) · "Cancel" (D15).
 
 ### P3 People
 
@@ -918,11 +918,11 @@ Delete status: "Delete Review?" / "4 tasks are in Review. Move them to:" [status
 
 ### J7 Edit status (sheet)
 
-Fields (D5): "Name" (max 24); "Position": chips "First" · "After {status}" for each other status (Add from J6 defaults to after the last status; "Add status after" from a column ⋯ defaults to after that status); one switch "Counts as done" with the line "Tasks here count as complete in My Tasks and progress." Buttons "Cancel" / "Save" (or "Add"). The stored type is derived: on → Done; off → an existing not-done type is kept, else Not started when the status is first, else In progress. When flipping would leave the project without a status that counts as done, or without the status tasks start in, the switch is disabled and the line says why: "This is the only status that counts as done. Every project needs one." / "Tasks start in this status, so it can't count as done. Every project needs one."
+Fields (D5): "Name" (max 24); "Position": chips "First" · "After {status}" for each other status (Add from J6 defaults to after the last status; "Add status after" from a column ⋯ defaults to after that status); one switch "Counts as done" with the line "Tasks here count as complete in My Tasks and progress." Add status: "Cancel" / "Add" (one Add). Edit status has no Save (D14): the name saves after a typing pause, on blur and when the sheet closes (an emptied name goes back with "A status needs a name. It's back to {name}."); Position and the switch save on tap. The stored type is derived: on → Done; off → an existing not-done type is kept, else Not started when the status is first, else In progress. When flipping would leave the project without a status that counts as done, or without the status tasks start in, the switch is disabled and the line says why: "This is the only status that counts as done. Every project needs one." / "Tasks start in this status, so it can't count as done. Every project needs one."
 
 ### J8 Tags
 
-List: colour dot + name + task count. "+ New tag" (same as J18: a header "+" button, a "New tag" primary button in the empty state, a "+ New tag" row after the list) → inline row with colour picker (9 colours from design-tokens tag palette). Tap → rename/recolour sheet. Delete: "Delete tag "Urgent"?" / "It will be removed from 6 tasks." / "Delete" · "Cancel".
+List: colour dot + name + task count. "+ New tag" (same as J18: a header "+" button, a "New tag" primary button in the empty state, a "+ New tag" row after the list) → inline row with colour picker (9 colours from design-tokens tag palette). Tap → rename/recolour sheet: no Save (D14), the name autosaves (pause, blur, closing the sheet; an emptied name goes back with "A tag needs a name. It's back to {name}."), a colour saves on tap; "New tag" keeps "Cancel" / "Add". Delete: "Delete tag "Urgent"?" / "It will be removed from 6 tasks." / "Delete" · "Cancel".
 
 ### J9 Archived tasks, J10 Deleted tasks, J11 Archived projects
 
@@ -993,7 +993,7 @@ History entry format: avatar 24 pt · "**You** changed **Priority** from Low to 
 
 Delete: alert "Delete this task?" / "It will be removed for everyone. The owner can restore it from Deleted tasks." (with subtasks: "Its 3 subtasks will be deleted too.") / "Delete" · "Cancel". After delete: pops back.
 
-Archive: no alert (reversible); the screen pops back. (With undo toast if challenge C2 is accepted.)
+Archive asks first (D15): "Archive this task?" / "It moves to Archived tasks. You can restore it anytime." / "Archive" (red) · "Cancel"; then the screen pops back. The card menu Archive (board, List, Linked task) asks the same.
 
 ### T4 Status picker (menu)
 
@@ -1259,7 +1259,7 @@ testIDs: `task.invite-banner`, `task.invite-send`, `task.invite-not-now`.
 | Hidden row | Lock icon · "A task you can't see" · subtitle "In another project" only when it is in a different project from this task (a task-only assignee also sees hidden tasks from the same project, with no subtitle) | Not tappable. Still counts towards Blocked. Screen reader: "A task you can't see. Dimmed." |
 | Footer | "+ Add relation" | → T12. Owner and Members only |
 
-Remove: trailing swipe "Remove", or long-press → "Open", "Remove relation". No alert (it is quick to add back and History records it). Both tasks' History record the removal.
+Remove: trailing swipe "Remove", or long-press → "Open", "Remove relation". Asks first (D15): "Remove this relation?" / "Both tasks stay. History keeps a record." / "Remove" (red) · "Cancel". Both tasks' History record the removal.
 
 testIDs: `task.blocked-badge`, `task.relations-header`, `task.relation-{relationId}`, `task.relation-remove-{relationId}`, `task.relation-hidden-{relationId}`, `task.add-relation`.
 
@@ -1325,7 +1325,7 @@ Opening the task does not scroll to the newest comment; details come first. Comm
 | Attachment strip (conditional, M2b) | Thumbnails 56 pt with "×" (44 pt / 48 dp hit area, label "Remove {name}") | — | Up to 4 per comment |
 | Leading (M2b) | Paperclip button | Label "Attach" | Menu: "Take photo", "Choose photos", "Choose file". Absent in M2a |
 | Field | Multiline | Placeholder "Add a comment" | Grows to 5 lines, then scrolls. Max 4,000 characters; counter "{n} left" after 3,800. Links are detected on send |
-| Trailing | Send button (circle, arrow up) | Label "Send" (edit mode: check icon, label "Save") | Enabled when text is not empty or an attachment is added |
+| Trailing | Send button (circle, arrow up) | Label "Send" (edit mode: check icon, label "Update comment") | Enabled when text is not empty or an attachment is added |
 
 - The composer rides on the keyboard (14.4). Draft text is kept per task on the device until sent.
 - Send: the comment appears at once with a clock and "Sending"; it turns into the relative time when saved. Light haptic. The list scrolls to it.
@@ -1365,7 +1365,7 @@ testIDs: `composer.field`, `composer.send`, `composer.attach`, `composer.attach-
 
 **Long-press menu on a comment.** iOS: native context menu with the reaction bar above the preview (Messages style). Android: modal bottom sheet with the reaction row on top, then the list. Items: "Reply", "Copy text", "Edit" (own), "Delete" (own, red, last).
 
-**Edit.** Own comments, no time limit. The composer switches to edit mode ("Editing comment" bar, text loaded, Save button). Saving shows "Edited" on the comment. Newly added mentions are notified; existing ones are not notified again. History: "**Amit** edited a comment" (tap shows before and after).
+**Edit.** Own comments, no time limit. The composer switches to edit mode ("Editing comment" bar, text loaded, check button labelled "Update comment"; a comment edit keeps an explicit send because it is a message, D14). Saving shows "Edited" on the comment. Newly added mentions are notified; existing ones are not notified again. History: "**Amit** edited a comment" (tap shows before and after).
 
 **Delete.** Own comments only (assumption A27). Alert: "Delete this comment?" / "It will be removed from Comments for everyone. History keeps a copy of the text." / "Delete" · "Cancel". (The earlier wording "keeps a record that it was deleted" suggested the text goes away; under A27 it stays readable in History, so the alert says so.) A comment with replies leaves a placeholder "This comment was deleted." so the thread still reads; without replies it disappears.
 
@@ -2178,7 +2178,7 @@ Container: medium sheet, large when the list is long.
 
 - No date field (D10): a new entry's work date is today; an edited entry keeps its date. Durations read "45m", "2h", "2h 30m", "1d 2h 30m" (days from 24 h), the same on the T3 row, the Table column and History.
 - After "Log time": the fields clear, the entry appears at the top with the new-item highlight, the total updates, light haptic, announcement "Logged 1h 30m. Total 5h 45m."
-- Edit loads the entry into the form with the bar "Editing entry" + "×" and the button "Save".
+- Edit loads the entry into the form with the bar "Editing entry" + "×" and the button "Done editing". No Save (D14): the change saves after a typing pause, on "Done editing", "×", "Done" and when the sheet closes; an entry that isn't valid (0 or over 7 days) is not saved.
 - Over 7 days in one entry (D10b, 10,080 min): "Log up to 7 days at a time." under the fields.
 - Delete alert: "Delete this time entry?" / "{duration} on {date} will be removed. History keeps a record." / "Delete" · "Cancel".
 
@@ -2313,7 +2313,7 @@ Purpose: named sets of people you add often ("Family", "Flatmates"). Groups are 
 | Region | Control | Label / content | Behaviour |
 |---|---|---|---|
 | Nav | Title, trailing | "Groups" · "New" (plus icon, label "New group") | → T10 in Group mode |
-| List | Rows | Two overlapped 28 pt avatars · name · "{n} people" · chevron (iOS) | Tap → P10. Trailing swipe "Delete". Long-press "Rename", "Delete" |
+| List | Rows | Two overlapped 28 pt avatars · name · "{n} people" · chevron (iOS) | Tap → P10. Trailing swipe "Delete". Long-press "Rename" (sheet "Rename group" with the name and "Done"; no Save, D14: the name autosaves), "Delete" |
 | Empty | Empty state | "No groups yet" / "Make a group like Family or Flatmates to add everyone at once." / "New group" | — |
 
 **P10 Group** (push)
@@ -2321,8 +2321,8 @@ Purpose: named sets of people you add often ("Family", "Flatmates"). Groups are 
 | Region | Control | Label / content | Behaviour |
 |---|---|---|---|
 | Nav | Title, trailing | Group name · "Add" (person-plus, label "Add people") | → T10 Group mode (adding) |
-| Field | Text | "Name" | Inline edit, max 40, saves on blur. Empty name restores the old one with "A group needs a name." |
-| Section "PEOPLE · {n}" | 9.4 rows | — | Trailing swipe "Remove"; long-press "Remove from group". No alert |
+| Field | Text | "Name" | Inline edit, max 40, autosaves (D14: typing pause, blur, leaving). Empty name restores the old one with "A group needs a name." |
+| Section "PEOPLE · {n}" | 9.4 rows | — | Trailing swipe "Remove"; long-press "Remove from group". Asks first (D15): "Remove {name} from this group?" / "They stay in your projects and tasks." / "Remove" (red) · "Cancel" |
 | Empty people | Line + button | "No one in this group yet." · "Add people" | — |
 | Footnote | Text | "Only you see this group. Adding it to a task or project adds each person." | — |
 | Footer | Destructive text button | "Delete group" | Alert: "Delete {group}?" / "People stay in your projects and tasks." / "Delete" (red) · "Cancel" |
@@ -2478,7 +2478,7 @@ Container: medium sheet; large for Select (the options list). Android: modal bot
 
 | Region | Control | Label / content | Behaviour |
 |---|---|---|---|
-| Nav | Leading / title / trailing | "Cancel" · "New field" or "Edit field" · "Add" or "Save" | Trailing disabled until valid |
+| Nav | Leading / title / trailing | New: "Cancel" · "New field" · "Add". Edit: — · "Edit field" · "Done" | "Add" disabled until valid. Edit has no Save (D14): valid changes save after a pause and when the sheet closes; an emptied name goes back on blur with "A field needs a name. It's back to {name}." |
 | Field | Text | "Name", placeholder "Cost" | Autofocus on new; max 24 |
 | Section "TYPE" (new field) | Radio list, each with a subtitle | "Text" / "A line of words or numbers" · "Number" / "Amounts, counts and sizes" · "Date" / "A day on the calendar" · "Select" / "One choice from a list" · "Yes or no" / "A switch that's on or off" | Default none; "Add" needs a type |
 | Type (existing field) | Read-only row | "Type" · "Number" | Footnote: "A field's type can't change. Add a new field instead." |
@@ -2495,9 +2495,9 @@ Validation (inline, under the field, icon + text):
 - "Each option needs a name."
 - ""{option}" is already in the list."
 
-Deleting an option that tasks use: alert "Delete the option "{option}"?" / "{field} is cleared on {n} tasks. History keeps a record." (+ "{n} rules use it. They'll be paused.") / "Delete" (red) · "Cancel". An option no task uses is removed without an alert. Renaming an option needs no alert.
+Deleting a saved option always asks (D15): "Delete the option "{option}"?" / "{field} is cleared on {n} tasks. History keeps a record." (only when tasks use it; + "{n} rules use it. They'll be paused.") / "Delete" (red) · "Cancel". A blank option row just added goes without an alert. Renaming an option needs no alert.
 
-Discard: "Cancel" or swipe down with changes → "Discard changes?" / "Discard" · "Keep editing" (T10 pattern).
+Discard (new field only): "Cancel" or swipe down with changes → "Discard changes?" / "Discard" · "Keep editing" (T10 pattern).
 
 On "Add": the sheet closes, the new row appears in J18 with the new-item highlight (14.3), and every task in the project shows the new row in T3 (empty, "Add").
 
@@ -2945,7 +2945,7 @@ Entry: J2 row "Start from a template" (under Description, above the footnote) �
 | Section "STARTERS" | Rows: 40 pt icon (template colour) · name · subtitle · chevron | Built-ins | Tap → J23 |
 | Section "YOUR TEMPLATES" (when any) | Same rows; subtitle "{n} statuses · {n} tasks" | Newest first | Tap → J23. Trailing swipe "Delete"; long-press "Rename", "Delete" |
 
-Rename: text-input dialog "Rename template" (12.14 dialog pattern), errors "You already have a template called "{name}"." Delete alert: "Delete "{template}"?" / "Projects made from it don't change." / "Delete" (red) · "Cancel".
+Rename: text-input dialog "Rename template" (12.14 dialog pattern) with one "Done" (no Save, D14: the name autosaves; a taken or empty name never saves), errors "You already have a template called "{name}"." Delete alert: "Delete "{template}"?" / "Projects made from it don't change." / "Delete" (red) · "Cancel".
 
 **J23 Template preview**
 
@@ -2980,13 +2980,13 @@ Entry: J5 → "Data" → "Save as template…" (Owner). Container: medium sheet.
 
 | Region | Control | Label / content | Behaviour |
 |---|---|---|---|
-| Nav | Leading / title / trailing | "Cancel" · "Save as Template" · "Save" | Disabled while the name is empty |
+| Nav | Leading / title / trailing | "Cancel" · "Save as Template" · "Create" (D14: the one Create) | Disabled while the name is empty |
 | Field | Text | "Name", prefilled with the project name | Max 40 |
 | Section "INCLUDES" | Read-only lines | "Statuses: To do, In progress, Done" · "{n} tags" · "{n} fields" · "{n} rules" (lines at zero left out) | — |
 | Switch | "Open tasks as starter tasks ({n})" / "Titles, notes, subtasks, checklists, priority, tags and fields. No people or dates." | Off | Over 50 open top-level tasks: subtitle adds "Only the first 50 are saved." |
 | Footnote | Text | "Only you see your templates. People, dates, comments and History are never included." | — |
 
-Save: closes the sheet, success haptic, announcement "Saved as a template". Same name as an existing template: alert "Replace "{name}"?" / "Your old template with this name will be replaced." / "Replace" · "Cancel". 20 templates: inline "You have 20 templates. Delete one in New Project → Templates first."
+Save: closes the sheet, success haptic, announcement "Saved as a template". Same name as an existing template: alert "Replace "{name}"?" / "Your old template with this name will be replaced." / "Replace" (red, D15) · "Cancel". 20 templates: inline "You have 20 templates. Delete one in New Project → Templates first."
 
 testIDs: `project-settings.save-template-row`, `save-template.sheet`, `save-template.cancel`, `save-template.save`, `save-template.name-input`, `save-template.name-error`, `save-template.include-tasks`, `save-template.replace-confirm`, `save-template.limit`.
 
@@ -3139,7 +3139,8 @@ Easing: iOS-like spring for physical moves; standard ease-out (0.2, 0, 0, 1) for
 ### 14.5 Autosave and confirmation
 
 - Task detail edits save on change (each field change = one write = one History entry). Typing in title/description saves on blur or after 1 s pause.
-- No "Save" buttons except in sheets that create something (New project, Add by phone number) or edit grouped data (Edit profile).
+- No "Save" buttons (D14). Editing something that exists saves by itself: text after an 800 ms typing pause, on blur and when the screen or sheet closes; choices on tap. An emptied required name goes back to the saved one with "A {thing} needs a name. It's back to {name}." Shared hook `useAutosaveText` (Project settings, Edit profile, Edit status, tags, Edit field, groups, rename dialogs). Creating something keeps one "Create" / "Add" ("Save filter" keeps "Save" in its name dialog: it creates the filter). Rename dialogs and sheets have one "Done". Kept: the rule editor's "Save" (a half-built rule would run) and the comment edit's send ("Update comment").
+- D15 (wave 3): every delete, remove, leave and archive asks first with a red action (`useConfirm` / ConfirmDialog, or a native alert with a destructive button), incl. archive task, archive done tasks, delete a checklist item, remove a relation, remove a person from a group, delete any saved Select option, remove a file that didn't upload, remove photo and replace a template. Not asked: view, lane, column and role changes, unticking in a picker (Linked task, people), "Unassign me" keeps its plain confirm. Older rules below stay where they don't conflict.
 - Confirmation alerts only for: delete, archive project, sign out, delete status/tag, change project key, complete while blocked. M2 adds: delete comment, delete attachment, complete for everyone, unassign me, remove from project, leave project, make owner. Role changes, relations, reactions and cover changes do not confirm (quick to reverse, and History records them). M3 adds: the one-time Linked task warning, move to project, remove a Linked task, delete a time entry, delete a group. M3 does not confirm: adding a Linked task after the first time (untick in the same sheet), making a copy (it opens, and can be deleted), repeat changes, removing a person from a group, view, lane and column changes. M4 adds: delete a field, delete a Select option that tasks use, delete a rule, discard rule or field changes, discard an import after choosing a file, replace or delete a template. The import Review step is the import's confirmation (no extra alert). M4 does not confirm: field values, turning a rule on or off, reordering fields, options or rules, renaming, starting an export, choosing a template.
 
 ---

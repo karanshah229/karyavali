@@ -24,6 +24,7 @@ import {
 } from '@/data';
 import { TAG_COLOR_CLASSES } from '@/features/board/components/meta-icons';
 import { useRules } from '@/features/rules/data/rules';
+import { useAutosaveText } from '@/hooks/use-autosave-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -40,7 +41,10 @@ export function nextTagColor(tags: Record<string, Tag>): string {
   return TAG_NAMES.find((c) => !used.has(c)) ?? 'gray';
 }
 
-/** J8 Tags: colour dot + name + task count; "+ New tag"; tap to rename / recolour / delete. */
+/**
+ * J8 Tags: colour dot + name + task count; "+ New tag" (one Add); tap to rename / recolour (autosave,
+ * D14) / delete (asks first, D15).
+ */
 export function TagsScreen() {
   const { projectId = '' } = useLocalSearchParams<{ projectId: string }>();
   const pid = useAuthStore((s) => s.pid);
@@ -195,13 +199,26 @@ function TagEditor({
 }) {
   const insets = useSafeAreaInsets();
   const { colors } = useColorScheme();
-  const [name, setName] = React.useState(editing.tag.name);
-  const [color, setColor] = React.useState(editing.tag.color);
+  const tagId = editing.id;
+  // Edit: the live tag (D14 autosave: name after a pause / blur / close, colour on tap).
+  const live = tagId ? (project.tags[tagId] ?? editing.tag) : null;
+  const [newName, setNewName] = React.useState(editing.tag.name);
+  const [newColor, setNewColor] = React.useState(editing.tag.color);
+  const nameField = useAutosaveText({
+    saved: live?.name ?? '',
+    valid: (value) => validateTagName(value) === null,
+    save: (value) => tagId && live && updateTag(project, tagId, { ...live, name: value }),
+  });
+  const name = live ? nameField.value : newName;
+  const color = live ? live.color : newColor;
   const ok = validateTagName(name) === null;
-  const save = () => {
-    if (!ok) return;
-    if (editing.id) updateTag(project, editing.id, { name, color });
-    else createTag(project, { name, color });
+  const pickColor = (c: string) => {
+    if (!live) return setNewColor(c);
+    if (tagId && c !== live.color) updateTag(project, tagId, { ...live, color: c });
+  };
+  const add = () => {
+    if (live || !ok) return;
+    createTag(project, { name: newName, color: newColor });
     onClose();
   };
   return (
@@ -212,16 +229,27 @@ function TagEditor({
       <SheetTextInput
         testID={TestIds.tags.nameInput}
         value={name}
-        onChangeText={setName}
+        onChangeText={live ? nameField.onChangeText : setNewName}
+        onBlur={live ? nameField.onBlur : undefined}
         autoFocus={!editing.id}
         maxLength={LIMITS.tagName}
         placeholder={PS.tags.name}
         placeholderTextColor={colors.mutedForeground}
         accessibilityLabel={PS.tags.name}
         returnKeyType="done"
-        onSubmitEditing={save}
+        onSubmitEditing={live ? nameField.flush : add}
         className="min-h-12 rounded-md border border-input bg-card px-3 text-foreground ios:text-body-ios android:text-body-android"
       />
+      {live && nameField.reverted !== null ? (
+        <Text
+          testID={TestIds.tags.nameReverted}
+          variant="footnote"
+          className="text-destructive"
+          accessibilityLiveRegion="polite"
+        >
+          {fmt(PS.tags.nameReverted, { name: nameField.reverted })}
+        </Text>
+      ) : null}
       <View
         role="radiogroup"
         accessibilityLabel={PS.tags.colour}
@@ -234,7 +262,7 @@ function TagEditor({
             <Pressable
               key={c}
               testID={TestIds.tags.color(c)}
-              onPress={() => setColor(c)}
+              onPress={() => pickColor(c)}
               role="radio"
               accessibilityLabel={PS.colours[c]}
               accessibilityState={{ checked: selected }}
@@ -253,14 +281,21 @@ function TagEditor({
           );
         })}
       </View>
-      <View className="flex-row gap-3">
-        <Button variant="outline" className="flex-1" testID={TestIds.tags.cancel} onPress={onClose}>
-          <Text>{PS.tags.cancel}</Text>
-        </Button>
-        <Button className="flex-1" testID={TestIds.tags.save} disabled={!ok} onPress={save}>
-          <Text>{editing.id ? PS.tags.save : PS.tags.add}</Text>
-        </Button>
-      </View>
+      {live ? null : (
+        <View className="flex-row gap-3">
+          <Button
+            variant="outline"
+            className="flex-1"
+            testID={TestIds.tags.cancel}
+            onPress={onClose}
+          >
+            <Text>{PS.tags.cancel}</Text>
+          </Button>
+          <Button className="flex-1" testID={TestIds.tags.save} disabled={!ok} onPress={add}>
+            <Text>{PS.tags.add}</Text>
+          </Button>
+        </View>
+      )}
       {editing.id ? (
         <Button
           variant="ghost"

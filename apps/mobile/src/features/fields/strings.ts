@@ -83,6 +83,9 @@ export const FS = {
     discardTitle: 'Discard changes?',
     discard: 'Discard',
     keepEditing: 'Keep editing',
+    // D14: Edit field autosaves; Done closes.
+    done: 'Done',
+    nameReverted: "A field needs a name. It's back to {name}.",
   },
   errors: {
     required: 'Give the field a name.',

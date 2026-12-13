@@ -401,6 +401,16 @@ describe('TaskDetailScreen (T3)', () => {
     expect(m.toggleChecklistItem).toHaveBeenCalled();
   });
 
+  it('deletes one checklist item only after a confirm (D15)', async () => {
+    setup({ checklist: [{ id: 'i1', text: 'Milk', done: false }] });
+    await render(<Screen />);
+    await fireEvent.press(screen.getByTestId(TestIds.task.checklistDelete('i1')));
+    expect(m.removeChecklistItem).not.toHaveBeenCalled();
+    expect(screen.getByText('Delete "Milk"?')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId(TestIds.task.checklistItemDeleteConfirm));
+    expect(m.removeChecklistItem).toHaveBeenCalled();
+  });
+
   it('lists subtasks and opens one', async () => {
     const sub = makeTask({
       id: 's1',
@@ -439,11 +449,13 @@ describe('TaskDetailScreen (T3)', () => {
     expect(mockBack).toHaveBeenCalled();
   });
 
-  it('archives from the menu and goes back; archived tasks are read-only with Unarchive', async () => {
+  it('archives from the menu after a confirm (D15) and goes back; archived tasks are read-only with Unarchive', async () => {
     setup({});
     const { unmount } = await render(<Screen />);
     await fireEvent.press(screen.getByTestId(TestIds.task.more));
     await fireEvent.press(screen.getByTestId(TestIds.task.menuArchive));
+    expect(m.archiveTask).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId(TestIds.taskMenu.archiveConfirm));
     expect(m.archiveTask).toHaveBeenCalledWith('home', 't1');
     expect(mockBack).toHaveBeenCalled();
     await unmount();

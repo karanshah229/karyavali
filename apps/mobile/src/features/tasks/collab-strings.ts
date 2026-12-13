@@ -67,6 +67,8 @@ export const collabStrings = {
     addDetailsItem: 'Relation',
     remove: 'Remove',
     removeRelation: 'Remove relation',
+    removeTitle: 'Remove this relation?',
+    removeBody: 'Both tasks stay. History keeps a record.',
     open: 'Open',
     hidden: "A task you can't see",
     hiddenLabel: "A task you can't see. Dimmed.",
@@ -160,7 +162,8 @@ export const collabStrings = {
   composer: {
     placeholder: 'Add a comment',
     send: 'Send',
-    save: 'Save',
+    /** D14: a comment edit keeps an explicit send (it is a message), named Update. */
+    save: 'Update comment',
     replyingTo: 'Replying to {name}',
     editing: 'Editing comment',
     cancelContext: 'Cancel',

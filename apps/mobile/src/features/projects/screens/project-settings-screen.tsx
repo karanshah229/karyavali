@@ -56,6 +56,7 @@ import { MS } from '@/features/members/strings';
 import { useRules } from '@/features/rules/data/rules';
 import { fieldsHref, rulesHref } from '@/features/rules/navigation';
 import { SaveTemplateSheet } from '@/features/templates';
+import { useAutosaveText } from '@/hooks/use-autosave-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
@@ -70,7 +71,7 @@ import {
 import { PS } from '../strings';
 
 /** Typing pause after which a name or description saves (D14 autosave). */
-export const AUTOSAVE_MS = 800;
+export { AUTOSAVE_MS } from '@/hooks/use-autosave-text';
 
 /**
  * J5 Project settings: details (icon, colour, name, description), Statuses, Tags, Archived and
@@ -86,23 +87,21 @@ export function ProjectSettingsScreen() {
   const { data: project, loading } = useProject(projectId);
   const { colorScheme } = useColorScheme();
 
-  const [name, setName] = React.useState<string | null>(null);
-  const [description, setDescription] = React.useState<string | null>(null);
-  const [nameReverted, setNameReverted] = React.useState<string | null>(null);
   const [colorOpen, setColorOpen] = React.useState(false);
   const [leaveOpen, setLeaveOpen] = React.useState(false);
   const [archiveOpen, setArchiveOpen] = React.useState(false);
-  // Autosave: one pending write, run after a pause, on blur, or when the screen closes.
-  const pending = React.useRef<(() => void) | null>(null);
-  const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flush = React.useCallback(() => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    const save = pending.current;
-    pending.current = null;
-    save?.();
-  }, []);
-  React.useEffect(() => flush, [flush]);
+  // D14 autosave (shared hook): after a pause, on blur, or when the screen closes.
+  const nameField = useAutosaveText({
+    saved: project?.name ?? '',
+    valid: (value) => validateProjectName(value) === null,
+    save: (value) => project && updateProject(project.id, { name: value }),
+  });
+  const descField = useAutosaveText({
+    saved: project?.description ?? '',
+    required: false,
+    valid: (value) => validateProjectDescription(value) === null,
+    save: (value) => project && updateProject(project.id, { description: value }),
+  });
   const [completionOpen, setCompletionOpen] = React.useState(false);
   const shared = !!project && !project.personal;
   const members = useMembers(shared ? projectId : null);
@@ -129,43 +128,7 @@ export function ProjectSettingsScreen() {
 
   const isOwner = project.ownerId === pid;
   const editable = isOwner;
-  const nameValue = name ?? project.name;
-  const descValue = description ?? project.description ?? '';
-
-  const schedule = (save: () => void) => {
-    pending.current = save;
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(flush, AUTOSAVE_MS);
-  };
-  const saveName = (value: string) => {
-    if (validateProjectName(value) !== null || value.trim() === project.name) return;
-    updateProject(project.id, { name: value });
-  };
-  const saveDescription = (value: string) => {
-    if (validateProjectDescription(value) !== null) return;
-    if (value.trim() === (project.description ?? '')) return;
-    updateProject(project.id, { description: value });
-  };
-  const changeName = (value: string) => {
-    setName(value);
-    setNameReverted(null);
-    schedule(() => saveName(value));
-  };
-  const blurName = () => {
-    if (name !== null && name.trim() === '') {
-      // An empty name never saves: put the saved name back and say so (F-5q).
-      pending.current = null;
-      if (timer.current) clearTimeout(timer.current);
-      setName(null);
-      setNameReverted(project.name);
-      return;
-    }
-    flush();
-  };
-  const changeDescription = (value: string) => {
-    setDescription(value);
-    schedule(() => saveDescription(value));
-  };
+  const nameValue = nameField.value;
 
   // Leave (F-5o, F-7b): shared projects only; which alert depends on role and who else is in it.
   const canLeave = shared && role !== null;
@@ -257,29 +220,29 @@ export function ProjectSettingsScreen() {
             <Input
               testID={TestIds.projectSettings.nameInput}
               value={nameValue}
-              onChangeText={changeName}
-              onBlur={blurName}
+              onChangeText={nameField.onChangeText}
+              onBlur={nameField.onBlur}
               editable={editable}
               maxLength={LIMITS.projectName}
               accessibilityLabel={PS.settings.name}
             />
-            {nameReverted !== null ? (
+            {nameField.reverted !== null ? (
               <Text
                 testID={TestIds.projectSettings.nameError}
                 variant="footnote"
                 className="px-1 text-destructive"
                 accessibilityLiveRegion="polite"
               >
-                {fmt(PS.settings.nameReverted, { name: nameReverted })}
+                {fmt(PS.settings.nameReverted, { name: nameField.reverted })}
               </Text>
             ) : null}
           </Labeled>
           <Labeled label={PS.settings.description}>
             <Input
               testID={TestIds.projectSettings.descriptionInput}
-              value={descValue}
-              onChangeText={changeDescription}
-              onBlur={flush}
+              value={descField.value}
+              onChangeText={descField.onChangeText}
+              onBlur={descField.onBlur}
               editable={editable}
               multiline
               maxLength={LIMITS.projectDescription}

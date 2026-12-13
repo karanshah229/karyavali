@@ -264,6 +264,30 @@ export function draftValid(draft: FieldDraft, defs: FieldDefs, exceptFieldId?: s
   return e.name === null && e.options === null;
 }
 
+/**
+ * D14 Edit field autosave: what of the draft can be saved now, or null. The name saves when valid
+ * and changed; options save when the list (blank rows just added left out) is valid and changed.
+ */
+export function editChanges(
+  draft: FieldDraft,
+  def: FieldDef<unknown>,
+  defs: FieldDefs,
+  fieldId: string,
+): { name?: string; options?: FieldOption[] } | null {
+  const out: { name?: string; options?: FieldOption[] } = {};
+  if (draft.name.trim() !== def.name && validateFieldName(draft.name, defs, fieldId) === null)
+    out.name = draft.name;
+  if (def.type === 'select') {
+    const savedIds = new Set(fieldOptions(def).map((o) => o.id));
+    const options = draft.options.filter((o) => o.name.trim() !== '' || savedIds.has(o.id));
+    const key = (list: readonly FieldOption[]) =>
+      JSON.stringify(list.map((o) => [o.id, o.name.trim()]));
+    if (validateFieldOptions(options) === null && key(options) !== key(fieldOptions(def)))
+      out.options = options;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 /** Options the edit removes (J19 option-delete alert, rules pause). */
 export function removedOptions(
   def: FieldDef<unknown> | null | undefined,

@@ -24,6 +24,9 @@ tags:
       TITLE: 'Archive me ${RUN}'
 - tapOn:
     id: 'task-menu.archive'
+# D15: Archive asks first.
+- tapOn:
+    id: 'task-menu.archive-confirm'
 - extendedWaitUntil:
     notVisible: 'Archive me ${RUN}.*'
     timeout: 15000

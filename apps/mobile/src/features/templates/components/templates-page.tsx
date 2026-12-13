@@ -8,7 +8,6 @@ import { ListSection } from '@/components/list-row';
 import { ActionSheet } from '@/components/ui/action-sheet';
 import {
   AlertDialog,
-  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogFooter,
   AlertDialogHeader,
@@ -21,6 +20,7 @@ import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { ProjectIcon } from '@/features/projects/components/project-icon';
+import { useAutosaveText } from '@/hooks/use-autosave-text';
 import { fmt } from '@/i18n';
 
 import { deleteTemplate, renameTemplate, type SavedTemplate } from '../data/templates';
@@ -123,20 +123,7 @@ export function TemplatesPage({ chosenId, saved, onBlank, onOpen }: Props) {
             : []
         }
       />
-      <RenameDialog
-        open={renaming !== null}
-        initial={renaming?.template.name ?? ''}
-        onCancel={() => setRenaming(null)}
-        onSubmit={(name) => {
-          if (!renaming) return null;
-          const code = validateTemplateName(name, existing, renaming.id);
-          if (code === 'taken') return fmt(TS.j22.nameTaken, { name: name.trim() });
-          if (code) return null;
-          renameTemplate(renaming.id, name);
-          setRenaming(null);
-          return null;
-        }}
-      />
+      <RenameDialog template={renaming} existing={existing} onClose={() => setRenaming(null)} />
       <ConfirmDialog
         open={deleting !== null}
         onClose={() => setDeleting(null)}
@@ -195,73 +182,83 @@ function TemplateRow({
   );
 }
 
-/** "Rename template" text-input dialog (12.14 dialog pattern). */
+/**
+ * "Rename template" text-input dialog (12.14 dialog pattern). No Save (D14): the name saves after a
+ * pause, on Done or when the dialog closes; a taken or empty name never saves.
+ */
 function RenameDialog({
-  open,
-  initial,
-  onCancel,
-  onSubmit,
+  template,
+  existing,
+  onClose,
 }: {
-  open: boolean;
-  initial: string;
-  onCancel(): void;
-  onSubmit(name: string): string | null;
+  template: SavedTemplate | null;
+  existing: { id: string; name: string }[];
+  onClose(): void;
 }) {
-  const [name, setName] = React.useState(initial);
-  const [error, setError] = React.useState<string | null>(null);
-  const [wasOpen, setWasOpen] = React.useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) {
-      setName(initial);
-      setError(null);
-    }
-  }
-  const submit = () => {
-    if (!name.trim()) return;
-    setError(onSubmit(name));
-  };
   return (
-    <AlertDialog open={open} onOpenChange={(next) => !next && onCancel()}>
+    <AlertDialog open={template !== null} onOpenChange={(next) => !next && onClose()}>
       <AlertDialogContent>
-        <View className="gap-3">
-          <AlertDialogHeader>
-            <AlertDialogTitle>{TS.j22.rename}</AlertDialogTitle>
-          </AlertDialogHeader>
-          <Input
-            testID={TestIds.templates.renameInput}
-            value={name}
-            onChangeText={(t) => {
-              setName(t);
-              setError(null);
-            }}
-            placeholder={TS.j22.namePlaceholder}
-            accessibilityLabel={TS.j22.namePlaceholder}
-            autoFocus
-            maxLength={40}
-            returnKeyType="done"
-            onSubmitEditing={submit}
-          />
-          {error ? (
-            <Text
-              testID={TestIds.templates.renameError}
-              variant="footnote"
-              className="text-destructive"
-              accessibilityRole="alert"
-            >
-              {error}
-            </Text>
-          ) : null}
-          <AlertDialogFooter>
-            <AlertDialogCancel onPress={onCancel}>
-              <Text>{TS.j22.cancel}</Text>
-            </AlertDialogCancel>
-            <Button disabled={!name.trim()} onPress={submit}>
-              <Text>{TS.j22.save}</Text>
-            </Button>
-          </AlertDialogFooter>
-        </View>
+        {template ? (
+          <RenameForm key={template.id} template={template} existing={existing} onDone={onClose} />
+        ) : null}
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+function RenameForm({
+  template,
+  existing,
+  onDone,
+}: {
+  template: SavedTemplate;
+  existing: { id: string; name: string }[];
+  onDone(): void;
+}) {
+  const code = (value: string) => validateTemplateName(value, existing, template.id);
+  const name = useAutosaveText({
+    saved: template.template.name,
+    valid: (value) => code(value) === null,
+    save: (value) => renameTemplate(template.id, value),
+  });
+  const error =
+    code(name.value) === 'taken' ? fmt(TS.j22.nameTaken, { name: name.value.trim() }) : null;
+  const done = () => {
+    name.flush();
+    onDone();
+  };
+  return (
+    <View className="gap-3">
+      <AlertDialogHeader>
+        <AlertDialogTitle>{TS.j22.rename}</AlertDialogTitle>
+      </AlertDialogHeader>
+      <Input
+        testID={TestIds.templates.renameInput}
+        value={name.value}
+        onChangeText={name.onChangeText}
+        onBlur={name.onBlur}
+        placeholder={TS.j22.namePlaceholder}
+        accessibilityLabel={TS.j22.namePlaceholder}
+        autoFocus
+        maxLength={40}
+        returnKeyType="done"
+        onSubmitEditing={done}
+      />
+      {error ? (
+        <Text
+          testID={TestIds.templates.renameError}
+          variant="footnote"
+          className="text-destructive"
+          accessibilityRole="alert"
+        >
+          {error}
+        </Text>
+      ) : null}
+      <AlertDialogFooter>
+        <Button testID={TestIds.templates.renameDone} onPress={done}>
+          <Text>{TS.j22.done}</Text>
+        </Button>
+      </AlertDialogFooter>
+    </View>
   );
 }

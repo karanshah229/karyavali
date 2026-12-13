@@ -24,6 +24,7 @@ import {
 import { resolvePeople } from '@/features/members/data/invites';
 import { usePersonDirectory } from '@/features/members/hooks/use-person-directory';
 import { OptionMenu, type MenuHandle } from '@/features/tasks/components/option-menu';
+import { useAutosaveText } from '@/hooks/use-autosave-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
 
@@ -184,62 +185,64 @@ export function GroupsScreen() {
   );
 }
 
-/** "Rename" from P9: a small sheet with the name field. */
+/**
+ * "Rename" from P9: a small sheet with the name field. No Save (D14): the name saves after a pause,
+ * on Done or when the sheet closes; an emptied name goes back to the saved one.
+ */
 function RenameSheet({ group, onClose }: { group: GroupDoc | null; onClose(): void }) {
   const sheet = React.useRef<SheetRef>(null);
-  const insets = useSafeAreaInsets();
-  const { colors } = useColorScheme();
-  const [name, setName] = React.useState('');
-  // Load the name when a group is chosen (state adjusted during render, not in an effect).
-  const [loadedFor, setLoadedFor] = React.useState<string | null>(null);
-  if (group && group.id !== loadedFor) {
-    setLoadedFor(group.id);
-    setName(group.name);
-  }
   React.useEffect(() => {
     if (group) sheet.current?.present();
   }, [group]);
-  const save = () => {
-    if (group && name.trim() && name.trim() !== group.name) renameGroupDoc(group.id, name);
-    sheet.current?.dismiss();
-  };
   return (
-    <Sheet
-      ref={sheet}
-      onDismiss={() => {
-        setLoadedFor(null);
-        onClose();
-      }}
-      accessibilityLabel={GS.renameTitle}
-    >
+    <Sheet ref={sheet} onDismiss={onClose} accessibilityLabel={GS.renameTitle}>
       <SheetView>
-        <View className="gap-3 px-4" style={{ paddingBottom: insets.bottom + 12 }}>
-          <View className="min-h-12 flex-row items-center justify-between">
-            <Text variant="title3" role="heading">
-              {GS.renameTitle}
-            </Text>
-            <Button
-              variant="ghost"
-              testID={TestIds.groups.renameSave}
-              disabled={!name.trim()}
-              onPress={save}
-            >
-              <Text className="font-semibold text-primary">{GS.save}</Text>
-            </Button>
-          </View>
-          <TextInput
-            testID={TestIds.groups.renameInput}
-            value={name}
-            onChangeText={setName}
-            onSubmitEditing={save}
-            autoFocus
-            maxLength={GROUP_LIMITS.name}
-            accessibilityLabel={GS.nameLabel}
-            placeholderTextColor={colors.mutedForeground}
-            className="min-h-12 rounded-md border border-input bg-card px-3 py-2 text-foreground ios:text-body-ios android:text-body-android"
-          />
-        </View>
+        {group ? (
+          <RenameForm key={group.id} group={group} onDone={() => sheet.current?.dismiss()} />
+        ) : null}
       </SheetView>
     </Sheet>
+  );
+}
+
+function RenameForm({ group, onDone }: { group: GroupDoc; onDone(): void }) {
+  const insets = useSafeAreaInsets();
+  const { colors } = useColorScheme();
+  const name = useAutosaveText({
+    saved: group.name,
+    save: (value) => renameGroupDoc(group.id, value),
+  });
+  const done = () => {
+    name.flush();
+    onDone();
+  };
+  return (
+    <View className="gap-3 px-4" style={{ paddingBottom: insets.bottom + 12 }}>
+      <View className="min-h-12 flex-row items-center justify-between">
+        <Text variant="title3" role="heading">
+          {GS.renameTitle}
+        </Text>
+        <Button variant="ghost" testID={TestIds.groups.renameSave} onPress={done}>
+          <Text className="font-semibold text-primary">{GS.done}</Text>
+        </Button>
+      </View>
+      <TextInput
+        testID={TestIds.groups.renameInput}
+        value={name.value}
+        onChangeText={name.onChangeText}
+        onBlur={name.onBlur}
+        onSubmitEditing={done}
+        autoFocus
+        maxLength={GROUP_LIMITS.name}
+        accessibilityLabel={GS.nameLabel}
+        placeholderTextColor={colors.mutedForeground}
+        className="min-h-12 rounded-md border border-input bg-card px-3 py-2 text-foreground ios:text-body-ios android:text-body-android"
+      />
+      {name.reverted !== null ? (
+        <Text variant="footnote" className="text-destructive" accessibilityLiveRegion="polite">
+          {fmt(GS.nameReverted, { name: name.reverted })}
+        </Text>
+      ) : null}
+    </View>
   );
 }

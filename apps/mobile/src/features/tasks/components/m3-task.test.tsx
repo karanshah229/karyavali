@@ -6,6 +6,7 @@ import { buildRecurrence, presetRule } from '@karyavali/shared';
 
 import { TestIds } from '@/constants/test-ids';
 import type { TimeLogDoc } from '@/data/time-logs';
+import { AUTOSAVE_MS } from '@/hooks/use-autosave-text';
 
 import { DateSheet, type DateSheetHandle } from './date-sheet';
 import { PresencePill, presenceText } from './presence-pill';
@@ -124,6 +125,29 @@ describe('T20 Time spent', () => {
       note: 'Painting',
     });
     expect(screen.queryByTestId(TestIds.timeSpent.editingBar)).toBeNull();
+  });
+
+  it('an edited entry saves by itself after a pause (D14), with no Save button', async () => {
+    jest.useFakeTimers();
+    try {
+      const { props } = await renderTime({
+        entries: [entry({ id: 'l1', personId: 'me', minutes: 60, workDate: '2026-12-01' })],
+      });
+      await fireEvent(screen.getByTestId(TestIds.timeSpent.entry('l1')), 'longPress');
+      await fireEvent.press(screen.getByTestId(TestIds.timeSpent.entryEdit));
+      expect(screen.queryByText('Save')).toBeNull();
+      expect(screen.getByTestId(TestIds.timeSpent.log)).toHaveTextContent('Done editing');
+      await fireEvent.changeText(screen.getByTestId(TestIds.timeSpent.minutesInput), '15');
+      expect(props.onEdit).not.toHaveBeenCalled();
+      await act(() => jest.advanceTimersByTime(AUTOSAVE_MS));
+      expect(props.onEdit).toHaveBeenCalledWith('l1', {
+        minutes: 75,
+        workDate: '2026-12-01',
+        note: null,
+      });
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('is read-only without the right and shows skeletons while loading', async () => {

@@ -52,6 +52,12 @@ export const attachmentStrings = {
     confirm: 'Delete',
     cancel: 'Cancel',
   },
+  /** D15: "Remove" on a file that didn't upload asks first. */
+  removeDialog: {
+    title: 'Remove {name}?',
+    body: "It didn't upload, so it's only on this phone.",
+    confirm: 'Remove',
+  },
   camera: {
     title: 'Camera is off',
     body: 'Turn on the camera for Karyavali in Settings to take a photo.',

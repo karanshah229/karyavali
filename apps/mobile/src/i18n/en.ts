@@ -136,6 +136,10 @@ export const en = {
     phoneFootnote: 'To use a different number, sign out and sign in with it.',
     photoFailed: "Photo didn't upload. Try again.",
     saveFailed: "Couldn't save your profile. Try again.",
+    // D14 / D15 (wave 3 sweep)
+    nameReverted: "Your profile needs a name. It's back to {name}.",
+    removePhotoTitle: 'Remove your photo?',
+    removePhotoConfirm: 'Remove photo',
   },
   appearance: { title: 'Appearance', system: 'System', light: 'Light', dark: 'Dark' },
   about: {
