@@ -31,4 +31,5 @@ export const fr: Translation<SearchStrings> = {
   sorts: { relevance: 'Pertinence', updated: 'Modifiées récemment', due: 'Échéance' },
   reset: 'Réinitialiser',
   done: 'OK',
+  doneLabel: 'OK, fermer le filtre',
 };

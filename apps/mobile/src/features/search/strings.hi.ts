@@ -31,4 +31,5 @@ export const hi: Translation<SearchStrings> = {
   sorts: { relevance: 'सबसे सही', updated: 'हाल में बदले', due: 'अंतिम तिथि' },
   reset: 'रीसेट',
   done: 'हो गया',
+  doneLabel: 'हो गया, फ़िल्टर बंद करें',
 };
