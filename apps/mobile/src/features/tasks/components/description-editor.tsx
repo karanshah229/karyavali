@@ -16,7 +16,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { fmt } from '@/i18n';
+import { fmt, formatNumber } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import { MarkdownView } from './markdown-view';
@@ -156,7 +156,7 @@ export function DescriptionEditor({ ref, value, onSave, readOnly, onEditingChang
           )}
           accessibilityLiveRegion="polite"
         >
-          {fmt(T.editor.counter, { n: text.length.toLocaleString(), max: MAX.toLocaleString() })}
+          {fmt(T.editor.counter, { n: formatNumber(text.length), max: formatNumber(MAX) })}
         </Text>
       ) : null}
     </View>
@@ -164,16 +164,46 @@ export function DescriptionEditor({ ref, value, onSave, readOnly, onEditingChang
 }
 
 const TOOLS: { format: Format; icon: LucideIcon; label: string; testID: string }[] = [
-  { format: 'bold', icon: Bold, label: T.editor.bold, testID: TestIds.editor.bold },
-  { format: 'italic', icon: Italic, label: T.editor.italic, testID: TestIds.editor.italic },
-  { format: 'bulleted', icon: List, label: T.editor.bulleted, testID: TestIds.editor.bulleted },
+  {
+    format: 'bold',
+    icon: Bold,
+    get label() {
+      return T.editor.bold;
+    },
+    testID: TestIds.editor.bold,
+  },
+  {
+    format: 'italic',
+    icon: Italic,
+    get label() {
+      return T.editor.italic;
+    },
+    testID: TestIds.editor.italic,
+  },
+  {
+    format: 'bulleted',
+    icon: List,
+    get label() {
+      return T.editor.bulleted;
+    },
+    testID: TestIds.editor.bulleted,
+  },
   {
     format: 'numbered',
     icon: ListOrdered,
-    label: T.editor.numbered,
+    get label() {
+      return T.editor.numbered;
+    },
     testID: TestIds.editor.numbered,
   },
-  { format: 'heading', icon: Heading, label: T.editor.heading, testID: TestIds.editor.heading },
+  {
+    format: 'heading',
+    icon: Heading,
+    get label() {
+      return T.editor.heading;
+    },
+    testID: TestIds.editor.heading,
+  },
 ];
 
 /** Formatting bar of T9, at the top of the notes box: Bold, Italic, Bulleted list, Numbered list, Heading, Done. */

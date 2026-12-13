@@ -9,7 +9,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { fmt } from '@/i18n';
+import { fmt, plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import { OptionMenu, type MenuHandle } from './option-menu';
@@ -242,11 +242,10 @@ export function ChecklistSection({
             open={confirmDelete}
             onClose={() => setConfirmDelete(false)}
             title={T.detail.deleteChecklistTitle}
-            description={
-              items.length === 1
-                ? T.detail.deleteChecklistBodyOne
-                : fmt(T.detail.deleteChecklistBody, { n: items.length })
-            }
+            description={plural(items.length, {
+              one: T.detail.deleteChecklistBodyOne,
+              other: T.detail.deleteChecklistBody,
+            })}
             confirmLabel={T.detail.deleteChecklistConfirm}
             cancelLabel={T.detail.cancel}
             destructive

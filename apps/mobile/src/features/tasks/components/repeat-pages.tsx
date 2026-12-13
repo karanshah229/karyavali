@@ -19,15 +19,15 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { localDayKey } from '@/data/dates';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { fmt } from '@/i18n';
+import { fmt, plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import { formatDayMonth } from '../domain/dates';
 import {
   clampCount,
   clampInterval,
-  DAY_LONG,
-  DAY_SHORT,
+  dayLong,
+  dayShort,
   draftFrom,
   draftSummary,
   FIXED_PRESETS,
@@ -41,8 +41,6 @@ import {
 } from '../domain/repeat';
 import { workDateMs } from '../domain/time-spent';
 import { m3Strings as M } from '../m3-strings';
-
-const R = M.repeat;
 
 export type RepeatChoice = 'never' | (typeof FIXED_PRESETS)[number];
 
@@ -72,16 +70,16 @@ export function RepeatPage({
 }) {
   const checked = presetOf(current, hasDue ? due : null);
   const options: { key: RepeatChoice; label: string; subtitle?: string }[] = [
-    { key: 'never', label: R.never },
+    { key: 'never', label: M.repeat.never },
     ...FIXED_PRESETS.map((p) => ({
       key: p,
       label: presetLabel(p, due, tz),
-      subtitle: p === 'weekdays' ? R.weekdaysSubtitle : undefined,
+      subtitle: p === 'weekdays' ? M.repeat.weekdaysSubtitle : undefined,
     })),
   ];
   return (
     <View testID={TestIds.repeat.screen} className="gap-2">
-      <PageHeader title={R.title} backTestID={TestIds.repeat.back} onBack={onBack} />
+      <PageHeader title={M.repeat.title} backTestID={TestIds.repeat.back} onBack={onBack} />
       <View role="radiogroup" className="overflow-hidden rounded-lg bg-secondary">
         {options.map((o) => (
           <ChoiceRow
@@ -95,7 +93,7 @@ export function RepeatPage({
         ))}
         <ChoiceRow
           testID={TestIds.repeat.option('custom')}
-          label={R.custom}
+          label={M.repeat.custom}
           subtitle={checked === 'custom' && current ? recurrenceSummary(current) : undefined}
           checked={checked === 'custom'}
           chevron
@@ -108,30 +106,30 @@ export function RepeatPage({
           variant="footnote"
           className="px-1 text-muted-foreground"
         >
-          {R.setsToday}
+          {M.repeat.setsToday}
         </Text>
       ) : null}
       {current ? (
         <View className="gap-1 pt-2">
           <Text variant="section" role="heading" className="px-1">
-            {R.countFrom.toUpperCase()}
+            {M.repeat.countFrom.toUpperCase()}
           </Text>
           <View role="radiogroup" className="overflow-hidden rounded-lg bg-secondary">
             <ChoiceRow
               testID={TestIds.repeat.basis('due')}
-              label={R.basisDue}
+              label={M.repeat.basisDue}
               checked={current.basis === 'due'}
               onPress={() => onBasis('due')}
             />
             <ChoiceRow
               testID={TestIds.repeat.basis('completion')}
-              label={R.basisCompletion}
+              label={M.repeat.basisCompletion}
               checked={current.basis === 'completion'}
               onPress={() => onBasis('completion')}
             />
           </View>
           <Text variant="footnote" className="px-1 text-muted-foreground">
-            {R.basisFootnote}
+            {M.repeat.basisFootnote}
           </Text>
         </View>
       ) : null}
@@ -179,12 +177,12 @@ export function CustomRepeatPage({
   return (
     <View testID={TestIds.repeat.customScreen} className="flex-shrink gap-2">
       <PageHeader
-        title={R.customTitle}
+        title={M.repeat.customTitle}
         backTestID={TestIds.repeat.customBack}
         onBack={onBack}
         trailing={
           <Button variant="ghost" testID={TestIds.repeat.customDone} onPress={() => onDone(draft)}>
-            <Text className="font-semibold text-primary">{R.done}</Text>
+            <Text className="font-semibold text-primary">{M.repeat.done}</Text>
           </Button>
         }
       />
@@ -198,12 +196,12 @@ export function CustomRepeatPage({
         </Text>
 
         <Text variant="section" role="heading">
-          {R.every.toUpperCase()}
+          {M.repeat.every.toUpperCase()}
         </Text>
         <Stepper
           testID={TestIds.repeat.customInterval}
           value={n}
-          label={fmt(R.intervalLabel, { n, unit: unitWord(draft.unit, n) })}
+          label={fmt(M.repeat.intervalLabel, { n, unit: unitWord(draft.unit, n) })}
           text={String(n)}
           min={1}
           max={99}
@@ -227,7 +225,7 @@ export function CustomRepeatPage({
         {draft.unit === 'week' ? (
           <>
             <Text variant="section" role="heading">
-              {R.on.toUpperCase()}
+              {M.repeat.on.toUpperCase()}
             </Text>
             <View className="flex-row flex-wrap gap-2">
               {weekdayOrder().map((d: Weekday) => {
@@ -239,14 +237,14 @@ export function CustomRepeatPage({
                     onPress={() => set({ byWeekday: toggleWeekday(draft.byWeekday, d) })}
                     role="checkbox"
                     accessibilityState={{ checked: on }}
-                    accessibilityLabel={DAY_LONG[d]}
+                    accessibilityLabel={dayLong(d)}
                     className={cn(
                       'min-h-12 min-w-12 items-center justify-center rounded-full px-3',
                       on ? 'bg-primary' : 'bg-secondary',
                     )}
                   >
                     <Text className={on ? 'font-semibold text-primary-foreground' : undefined}>
-                      {DAY_SHORT[d]}
+                      {dayShort(d)}
                     </Text>
                   </Pressable>
                 );
@@ -257,7 +255,7 @@ export function CustomRepeatPage({
 
         {draft.unit === 'month' ? (
           <SegmentedControl
-            accessibilityLabel={R.on}
+            accessibilityLabel={M.repeat.on}
             value={draft.monthMode}
             onChange={(monthMode) => set({ monthMode })}
             options={[
@@ -272,24 +270,24 @@ export function CustomRepeatPage({
         ) : null}
 
         <Text variant="section" role="heading">
-          {R.ends.toUpperCase()}
+          {M.repeat.ends.toUpperCase()}
         </Text>
         <View role="radiogroup" className="overflow-hidden rounded-lg bg-secondary">
           <ChoiceRow
             testID={TestIds.repeat.customEnd('never')}
-            label={R.endsNever}
+            label={M.repeat.endsNever}
             checked={draft.ends === 'never'}
             onPress={() => set({ ends: 'never' })}
           />
           <ChoiceRow
             testID={TestIds.repeat.customEnd('date')}
-            label={R.endsOn}
+            label={M.repeat.endsOn}
             checked={draft.ends === 'on'}
             onPress={() => set({ ends: 'on' })}
           />
           <ChoiceRow
             testID={TestIds.repeat.customEnd('count')}
-            label={R.endsAfter}
+            label={M.repeat.endsAfter}
             checked={draft.ends === 'after'}
             onPress={() => set({ ends: 'after' })}
           />
@@ -299,10 +297,10 @@ export function CustomRepeatPage({
             testID={TestIds.repeat.customEndDate}
             onPress={pickEnd}
             role="button"
-            accessibilityLabel={`${R.endsOn}, ${formatDayMonth(endMs, nowMs)}`}
+            accessibilityLabel={`${M.repeat.endsOn}, ${formatDayMonth(endMs, nowMs)}`}
             className="min-h-12 flex-row items-center justify-between rounded-lg bg-secondary px-3 active:bg-accent"
           >
-            <Text>{R.endsOn}</Text>
+            <Text>{M.repeat.endsOn}</Text>
             <Text className="text-muted-foreground">{formatDayMonth(endMs, nowMs)}</Text>
           </Pressable>
         ) : null}
@@ -321,12 +319,14 @@ export function CustomRepeatPage({
           <Stepper
             testID={TestIds.repeat.customEndCount}
             value={clampCount(draft.endsCount)}
-            text={
-              clampCount(draft.endsCount) === 1
-                ? R.timesOne
-                : fmt(R.times, { n: clampCount(draft.endsCount) })
-            }
-            label={fmt(R.times, { n: clampCount(draft.endsCount) })}
+            text={plural(clampCount(draft.endsCount), {
+              one: M.repeat.timesOne,
+              other: M.repeat.times,
+            })}
+            label={plural(clampCount(draft.endsCount), {
+              one: M.repeat.timesOne,
+              other: M.repeat.times,
+            })}
             min={1}
             max={999}
             onChange={(v) => set({ endsCount: v })}
@@ -354,11 +354,11 @@ function PageHeader({
         testID={backTestID}
         onPress={onBack}
         role="button"
-        accessibilityLabel={R.back}
+        accessibilityLabel={M.repeat.back}
         className="min-h-12 min-w-12 flex-row items-center"
       >
         <Icon as={ChevronLeft} size={22} className="text-primary" />
-        {Platform.OS === 'ios' ? <Text className="text-primary">{R.back}</Text> : null}
+        {Platform.OS === 'ios' ? <Text className="text-primary">{M.repeat.back}</Text> : null}
       </Pressable>
       <Text variant="headline" role="heading">
         {title}
@@ -432,7 +432,7 @@ function Stepper({
         onPress={dec}
         disabled={value <= min}
         role="button"
-        accessibilityLabel={R.decrease}
+        accessibilityLabel={M.repeat.decrease}
         className={cn(
           'h-12 w-12 items-center justify-center rounded-full bg-secondary',
           value <= min && 'opacity-40',
@@ -443,7 +443,7 @@ function Stepper({
       <View
         accessible
         accessibilityRole="adjustable"
-        accessibilityLabel={`${label}, ${R.adjustable}`}
+        accessibilityLabel={`${label}, ${M.repeat.adjustable}`}
         accessibilityValue={{ text }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'increment' ? inc() : dec())}
@@ -458,7 +458,7 @@ function Stepper({
         onPress={inc}
         disabled={value >= max}
         role="button"
-        accessibilityLabel={R.increase}
+        accessibilityLabel={M.repeat.increase}
         className={cn(
           'h-12 w-12 items-center justify-center rounded-full bg-secondary',
           value >= max && 'opacity-40',

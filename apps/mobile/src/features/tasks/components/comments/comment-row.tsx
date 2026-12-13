@@ -14,7 +14,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import type { CommentDoc } from '@/data/collab-mappers';
-import { fmt } from '@/i18n';
+import { fmt, plural } from '@/i18n';
 import { relativeTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
 
@@ -78,10 +78,11 @@ export function spokenBody(body: string, nameOf: (personId: string) => string): 
 
 export function reactionChipLabel(r: ReactionCount): string {
   const name = CS.comments.reactionNames[r.key];
-  const base =
-    r.count === 1
-      ? fmt(CS.comments.chipLabelOne, { name })
-      : fmt(CS.comments.chipLabel, { name, n: r.count });
+  const base = plural(
+    r.count,
+    { one: CS.comments.chipLabelOne, other: CS.comments.chipLabel },
+    { name },
+  );
   return r.mine ? `${base}, ${CS.comments.includingYou}` : base;
 }
 
@@ -109,8 +110,10 @@ export function commentLabel(input: {
           .join(', '),
       }),
     );
-  if (input.replies === 1) parts.push(CS.comments.replyOneLabel);
-  else if (input.replies > 1) parts.push(fmt(CS.comments.repliesLabel, { n: input.replies }));
+  if (input.replies > 0)
+    parts.push(
+      plural(input.replies, { one: CS.comments.replyOneLabel, other: CS.comments.repliesLabel }),
+    );
   return parts.join(' ');
 }
 

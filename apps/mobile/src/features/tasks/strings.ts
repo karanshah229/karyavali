@@ -1,9 +1,15 @@
+import { defineStrings } from '@/i18n/catalog';
+
+import { de } from './strings.de';
+import { fr } from './strings.fr';
+import { hi } from './strings.hi';
+
 /**
  * Strings for task detail and its pickers (ux-spec §16.2 T3–T9). Feature-local until merged into
  * src/i18n/en.ts (m1-plan: strings go in feature-local files first). Placeholders use `{name}`;
  * fill them with `fmt` from '@/i18n'.
  */
-export const taskStrings = {
+const en = {
   detail: {
     rows: {
       status: 'Status',
@@ -162,3 +168,6 @@ export const taskStrings = {
     addAnother: 'Add another task',
   },
 } as const;
+
+export type TaskStrings = typeof en;
+export const taskStrings = defineStrings('tasks', en, { hi, fr, de });

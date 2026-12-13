@@ -7,7 +7,7 @@ import { PersonAvatar } from '@/components/person-avatar';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { fmt } from '@/i18n';
+import { plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import { CS } from '../collab-strings';
@@ -62,7 +62,10 @@ export function BlockedBadge({
       hitSlop={10}
       className="min-h-12 justify-center"
       accessibilityRole="button"
-      accessibilityLabel={n === 1 ? CS.blocked.badgeLabelOne : fmt(CS.blocked.badgeLabel, { n })}
+      accessibilityLabel={plural(n, {
+        one: CS.blocked.badgeLabelOne,
+        other: CS.blocked.badgeLabel,
+      })}
     >
       {body}
     </Pressable>
