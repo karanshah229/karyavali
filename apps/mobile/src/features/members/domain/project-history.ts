@@ -2,11 +2,15 @@
  * Project History sentences (ux-spec §16.3 "Member history", J12/J13), from
  * projects/{p}/audit events (shared `ProjectHistoryMeta`). Pure; names bold.
  */
-import { FIELD_TYPE_LABEL, type FieldType } from '@karyavali/shared';
+import type { FieldType } from '@karyavali/shared';
 
 import type { SentencePart } from '@/features/history/domain/history-sentences';
-import { pausedText } from '@/features/rules/domain/rule-draft';
+import { viewerVerbTemplate } from '@/features/history/domain/viewer-verbs';
+import { historyStrings } from '@/features/history/strings';
+import { IES } from '@/features/import-export/strings';
+import { pausedReason } from '@/features/rules/domain/rule-draft';
 import { fmt } from '@/i18n';
+import { section } from '@/i18n/section';
 
 import { MS } from '../strings';
 
@@ -28,7 +32,7 @@ export type ProjectSentence = {
 
 type Ctx = { viewerId: string | null; nameOf(personId: string): string | null };
 
-const H = MS.history;
+const H = section(() => MS.history);
 
 function person(id: unknown, ctx: Ctx): string {
   if (typeof id !== 'string' || !id) return H.someone;
@@ -133,7 +137,7 @@ export function projectHistorySentence(e: ProjectEventLike, ctx: Ctx): ProjectSe
       template = H.fieldAdded;
       vars.field = str(e.meta?.fieldName) ?? str(e.new) ?? H.aField;
       const type = str(e.meta?.fieldType) as FieldType | null;
-      vars.type = str(e.meta?.typeLabel) ?? (type ? (FIELD_TYPE_LABEL[type] ?? type) : '');
+      vars.type = type ? (IES.p13.fieldTypes[type] ?? type) : (str(e.meta?.typeLabel) ?? '');
       break;
     }
     case 'field_renamed':
@@ -177,10 +181,7 @@ export function projectHistorySentence(e: ProjectEventLike, ctx: Ctx): ProjectSe
       vars.rule = str(e.meta?.ruleName) ?? H.aRule;
       const code = str(e.meta?.code);
       vars.reason = code
-        ? (pausedText({ code: code as never, label: str(e.meta?.label) })?.replace(
-            /^Paused: /,
-            '',
-          ) ?? '')
+        ? (pausedReason({ code: code as never, label: str(e.meta?.label) }) ?? '')
         : '';
       break;
     }
@@ -196,6 +197,9 @@ export function projectHistorySentence(e: ProjectEventLike, ctx: Ctx): ProjectSe
     default:
       return null;
   }
+  // "You" as the person: French and German change the verb (see viewer-verbs).
+  if (e.actorId && e.actorId === ctx.viewerId)
+    template = viewerVerbTemplate(template, historyStrings.youVerbs);
   const parts = build(template, vars, bold);
   return { key: e.id, actorId: e.actorId, parts, text: fmt(template, vars) };
 }

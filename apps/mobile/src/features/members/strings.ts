@@ -1,8 +1,14 @@
+import { defineStrings } from '@/i18n/catalog';
+
+import { de } from './strings.de';
+import { fr } from './strings.fr';
+import { hi } from './strings.hi';
+
 /**
  * Members, People picker and invite strings (ux-spec §12.5, §12.10, §12.13, §16.2, §16.3).
  * Feature-local until merged into src/i18n/en.ts. Use `fmt()` from '@/i18n' for {placeholders}.
  */
-export const MS = {
+const en = {
   members: {
     title: 'Members',
     add: 'Add people',
@@ -189,3 +195,6 @@ export const MS = {
     leave: 'Leave project…',
   },
 } as const;
+
+export type MembersStrings = typeof en;
+export const MS = defineStrings('members', en, { hi, fr, de });

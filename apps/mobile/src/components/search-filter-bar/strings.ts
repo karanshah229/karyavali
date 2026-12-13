@@ -1,8 +1,14 @@
+import { defineStrings } from '@/i18n/catalog';
+
+import { de } from './strings.de';
+import { fr } from './strings.fr';
+import { hi } from './strings.hi';
+
 /**
  * Search / filter / sort bar and saved filter list (F-5h, D12/D13; ux-spec §9.4). Component-local
  * strings until they are merged into src/i18n/en.ts. Use `fmt()` from '@/i18n'.
  */
-export const SFB = {
+const en = {
   clearSearch: 'Clear search',
   filter: 'Filter',
   filterActive: 'Filter, {n} on',
@@ -21,3 +27,6 @@ export const SFB = {
     options: 'Options for {name}',
   },
 } as const;
+
+export type SearchFilterBarStrings = typeof en;
+export const SFB = defineStrings('search-filter-bar', en, { hi, fr, de });

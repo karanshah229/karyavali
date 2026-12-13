@@ -9,6 +9,7 @@ import { TestIds } from '@/constants/test-ids';
 import { callableErrorCode, transferOwnership, useMembers } from '@/data';
 import { useIsOnline } from '@/hooks/use-network';
 import { fmt } from '@/i18n';
+import { section } from '@/i18n/section';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
@@ -16,7 +17,7 @@ import { transferCandidates } from '../domain/members';
 import { usePersonDirectory } from '../hooks/use-person-directory';
 import { MS } from '../strings';
 
-const T = MS.transfer;
+const T = section(() => MS.transfer);
 
 /**
  * "Choose the new owner" (12.10): a single-choice list of active members. Needs a connection
