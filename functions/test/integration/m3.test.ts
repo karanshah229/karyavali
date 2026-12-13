@@ -281,7 +281,7 @@ describe('Linked tasks', () => {
     );
     expect(synced).toMatchObject({
       actorKind: 'system',
-      meta: { statusLabel: 'Doing', toColumnId: 'doing' },
+      meta: { statusLabel: 'In progress', toColumnId: 'doing' },
     });
     const row = await waitRow(
       bob.pid,

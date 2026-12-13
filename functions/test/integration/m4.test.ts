@@ -200,7 +200,7 @@ describe('automation rules', () => {
       ruleName: 'Hand off',
       causeActorId: bob.pid,
       causeType: 'moved_to',
-      causeStatusName: 'Doing',
+      causeStatusName: 'In progress',
     });
     expect(entries.some((e) => e.field === 'custom:cost' && e.actorKind === 'automation')).toBe(
       true,
@@ -220,7 +220,7 @@ describe('automation rules', () => {
     const columns = (project.columns as Doc[]).filter((c) => c.id !== 'doing');
     await edit(`projects/${P}`, alice.pid, { columns, columnMoves: { doing: 'todo' } });
     const r1 = await waitDoc(`projects/${P}/rules/r1`, (d) => d.state === 'paused', 'r1 paused');
-    expect(r1.pausedReason).toEqual({ code: 'status_deleted', label: 'Doing' });
+    expect(r1.pausedReason).toEqual({ code: 'status_deleted', label: 'In progress' });
     await waitFor(
       async () => (await inbox(alice.pid)).find((x) => x.type === 'rule_paused') ?? null,
       'rule paused row',
