@@ -79,7 +79,12 @@ export function SearchFilterSheet({
         >
           <Text>{X.reset}</Text>
         </Button>
-        <Button className="flex-1" testID={TestIds.filters.show} onPress={onClose}>
+        <Button
+          className="flex-1"
+          testID={TestIds.filters.show}
+          onPress={onClose}
+          accessibilityLabel={X.doneLabel}
+        >
           <Text>{X.done}</Text>
         </Button>
       </View>

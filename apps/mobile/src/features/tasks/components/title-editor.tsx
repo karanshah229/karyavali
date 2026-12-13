@@ -73,7 +73,7 @@ export function TitleEditor({
           placeholderTextColor={colors.mutedForeground}
           maxLength={LIMITS.taskTitle}
           accessibilityLabel={T.detail.titleLabel}
-          className="py-2 font-semibold text-foreground ios:text-title2-ios android:text-title2-android"
+          className="min-h-12 py-2 font-semibold text-foreground ios:text-title2-ios android:text-title2-android"
         />
       ) : (
         <Pressable

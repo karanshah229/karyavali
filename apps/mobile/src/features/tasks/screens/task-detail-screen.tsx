@@ -783,7 +783,8 @@ export function TaskDetail({
                 <Pressable
                   testID={TestIds.task.shortId}
                   onLongPress={() => copyText(shortId)}
-                  className="min-h-12 justify-center"
+                  // min-w-12: short ids such as "ME-4" are narrower than a 48 dp target.
+                  className="min-h-12 min-w-12 justify-center"
                   accessibilityRole="button"
                   accessibilityLabel={fmt(T.detail.idLabel, { id: shortId })}
                   accessibilityActions={[{ name: 'longpress', label: T.detail.menu.copyId }]}

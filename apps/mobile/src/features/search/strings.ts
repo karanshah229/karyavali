@@ -29,4 +29,6 @@ export const searchStrings = {
   sorts: { relevance: 'Best match', updated: 'Recently updated', due: 'Due date' },
   reset: 'Reset',
   done: 'Done',
+  /** Spoken name of the filter sheet's Done: the Show list has a "Done" choice too. */
+  doneLabel: 'Done, close filter',
 } as const;

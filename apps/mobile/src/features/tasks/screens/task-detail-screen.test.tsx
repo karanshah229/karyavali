@@ -218,6 +218,8 @@ describe('TaskDetailScreen (T3)', () => {
     setup({ priority: 'high', tagIds: ['t1'] });
     await render(<Screen />);
     expect(screen.getByTestId(TestIds.task.shortId)).toHaveTextContent('HOME-12');
+    // 48 dp target even for short ids such as "ME-4" (device a11y check).
+    expect(screen.getByTestId(TestIds.task.shortId).props.className).toMatch(/\bmin-w-12\b/);
     expect(screen.getByText('Buy router')).toBeOnTheScreen();
     expect(screen.getByLabelText('Status: To do')).toBeOnTheScreen();
     expect(screen.getByLabelText('Due date: Add')).toBeOnTheScreen();
@@ -768,6 +770,8 @@ describe('New task (D7/D8, F-4d i–ii): T3 as a draft', () => {
     setupDraft();
     await render(<NewTaskScreen context={{}} />);
     expect(screen.getByTestId(TestIds.task.titleInput)).toBeOnTheScreen();
+    // 48 dp tall while editing, like the title it replaces (device a11y check).
+    expect(screen.getByTestId(TestIds.task.titleInput).props.className).toMatch(/\bmin-h-12\b/);
     expect(screen.getByTestId(TestIds.task.projectRow)).toHaveTextContent(/No project$/);
     expect(screen.queryByTestId(TestIds.task.shortId)).toBeNull();
     expect(screen.queryByTestId(TestIds.task.pendingChip)).toBeNull();

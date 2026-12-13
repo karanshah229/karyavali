@@ -103,6 +103,11 @@ describe('SearchScreen (X1)', () => {
     const filter = screen.getByTestId(TestIds.searchFilterBar.filter('search'));
     expect(filter).toHaveProp('accessibilityLabel', 'Filter');
     await fireEvent.press(filter);
+    // The sheet's Done is spoken apart from the "Done" Show choice (a11y duplicate label).
+    expect(screen.getByTestId(TestIds.filters.show)).toHaveProp(
+      'accessibilityLabel',
+      'Done, close filter',
+    );
     await fireEvent.press(screen.getByTestId(TestIds.searchTab.scope('all')));
     expect(screen.getByTestId(TestIds.searchTab.taskRow('b'))).toBeOnTheScreen();
     expect(filter).toHaveProp('accessibilityLabel', 'Filter, 1 on');
