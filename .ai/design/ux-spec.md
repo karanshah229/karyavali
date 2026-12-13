@@ -3836,7 +3836,7 @@ Calls I made without asking, per the brief. Each is easy to reverse.
 | A12 | Superseded by A24 (written before task-only access was accepted). |
 | A13 | Deleted tasks have no permanent-delete action in the UI (retention is forever by decision). |
 | A14 | Superseded by D1: the country field defaults to India +91. Local numbers without a "+" code (address book, typed) are read with the SIM / mobile network country, else India; never the device locale. |
-| A15 | Board columns default to To do / In progress / Done for new projects (data model; column id `doing` kept, D17). |
+| A15 | Board columns default to To do / In progress / Done for new projects (data model; column id `doing` kept, D17). Their names are in the creator's app language when the project is made (blank, Personal and imported projects too: "Offen / In Arbeit / Erledigt" in German); afterwards they are data (D16). |
 | A16 | Content icons use Lucide; tab bar icons use SF Symbols on iOS and Material Symbols on Android. |
 | A17 | Statuses: minimum one Not started and one Done per project. |
 | A18 | Project keys are unique among the projects you own, 2–5 characters, A–Z and 0–9, starting with a letter. |
