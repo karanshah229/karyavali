@@ -195,4 +195,5 @@ export const de: Translation<BoardStrings> = {
   },
   collapse: '{section} einklappen',
   expand: '{section} ausklappen',
+  listAll: 'Aufgaben',
 };

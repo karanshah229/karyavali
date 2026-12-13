@@ -189,4 +189,5 @@ export const fr: Translation<BoardStrings> = {
   },
   collapse: 'Replier {section}',
   expand: 'Déplier {section}',
+  listAll: 'Tâches',
 };

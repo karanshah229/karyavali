@@ -17,6 +17,11 @@ import {
   type StatusCategory,
 } from '@karyavali/shared';
 
+import { LS } from '@/features/board/m3-strings';
+import { BS } from '@/features/board/strings';
+import { FS } from '@/features/fields/strings';
+import { fmt } from '@/i18n/format';
+
 import { dayOffset, isDueToday, isOverdue, localDayKey, taskDueHasTime, taskDueMs } from './dates';
 import { millis } from './mappers';
 
@@ -322,14 +327,6 @@ export function groupByColumn(
 
 export type ListSectionGroup = { key: string; title: string; tasks: TaskDoc[]; column?: Column };
 
-const PRIORITY_TITLES: Record<PriorityFilter, string> = {
-  urgent: 'Urgent',
-  high: 'High',
-  medium: 'Medium',
-  low: 'Low',
-  none: 'No priority',
-};
-
 /** List view sections for Group by Priority / Due date / Tag / None (Status uses groupByColumn). */
 export function groupForList(
   tasks: readonly TaskDoc[],
@@ -340,7 +337,7 @@ export function groupForList(
   fieldDefs?: FieldDefs,
 ): ListSectionGroup[] {
   const sorted = sortTasks(tasks, f.sort, f.direction, fieldDefs);
-  if (group === 'none') return [{ key: 'all', title: 'Tasks', tasks: sorted }];
+  if (group === 'none') return [{ key: 'all', title: BS.listAll, tasks: sorted }];
   const groupField = fieldIdOf(group);
   if (groupField) {
     // M4: sections in option order, then "No {field}" (12B.6). Linked tasks have no fields.
@@ -349,7 +346,7 @@ export function groupForList(
     const out: ListSectionGroup[] = options.map((o) => ({ key: o.id, title: o.name, tasks: [] }));
     const none: ListSectionGroup = {
       key: '~none',
-      title: `No ${def?.name ?? ''}`.trim(),
+      title: fmt(FS.filters.noValue, { field: def?.name ?? '' }).trim(),
       tasks: [],
     };
     for (const t of sorted) {
@@ -366,17 +363,17 @@ export function groupForList(
   };
   if (group === 'priority') {
     for (const p of ['urgent', 'high', 'medium', 'low', 'none'] as const) {
-      sections.set(p, { key: p, title: PRIORITY_TITLES[p], tasks: [] });
+      sections.set(p, { key: p, title: BS.priority[p], tasks: [] });
     }
-    for (const t of sorted) add(t.priority ?? 'none', PRIORITY_TITLES[t.priority ?? 'none'], t);
+    for (const t of sorted) add(t.priority ?? 'none', BS.priority[t.priority ?? 'none'], t);
   } else if (group === 'due') {
     const order = ['overdue', 'today', 'week', 'later', 'none'];
     const titles: Record<string, string> = {
-      overdue: 'Overdue',
-      today: 'Today',
-      week: 'This week',
-      later: 'Later',
-      none: 'No due date',
+      overdue: BS.filters.dueOptions.overdue,
+      today: BS.filters.dueOptions.today,
+      week: BS.filters.dueOptions.week,
+      later: FS.filters.later,
+      none: BS.filters.dueOptions.none,
     };
     for (const k of order) sections.set(k, { key: k, title: titles[k] ?? k, tasks: [] });
     for (const t of sorted) {
@@ -395,8 +392,8 @@ export function groupForList(
     }
   } else {
     for (const t of sorted) {
-      if (t.tagIds.length === 0) add('~none', 'No tags', t);
-      for (const id of t.tagIds) add(id, tags[id]?.name ?? 'Tag', t);
+      if (t.tagIds.length === 0) add('~none', LS.lanes.noTag, t);
+      for (const id of t.tagIds) add(id, tags[id]?.name ?? LS.lanes.tag, t);
     }
     const untagged = sections.get('~none');
     if (untagged) {

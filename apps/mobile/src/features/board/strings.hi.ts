@@ -185,4 +185,5 @@ export const hi: Translation<BoardStrings> = {
   },
   collapse: '{section} छिपाएँ',
   expand: '{section} दिखाएँ',
+  listAll: 'काम',
 };

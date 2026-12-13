@@ -197,6 +197,8 @@ const en = {
   },
   collapse: 'Collapse {section}',
   expand: 'Expand {section}',
+  /** List view section when Group by is None. */
+  listAll: 'Tasks',
 } as const;
 
 export type BoardStrings = typeof en;
