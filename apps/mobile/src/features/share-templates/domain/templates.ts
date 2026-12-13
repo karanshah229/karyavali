@@ -3,24 +3,24 @@
  * small helpers. Pure; rendering and resolution live in packages/shared (shareTemplates.ts).
  */
 import {
-  BUILTIN_SHARE_TEMPLATES,
+  builtinShareTemplates,
   DEFAULT_SHARE_TEMPLATE_ID,
   type ChecklistItem,
 } from '@karyavali/shared';
 
 import type { ShareTaskInfo } from '@/features/tasks/domain/whatsapp-message';
-import { fmt } from '@/i18n';
+import { fmt, formatDayMonth, getLocale } from '@/i18n';
 
 import { STS } from '../strings';
 
 export type TemplateOption = { id: string; name: string; body: string; builtin: boolean };
 
-/** Built-ins first (in their order), then mine (oldest first). */
+/** Built-ins first (in their order, in the app language, D16), then mine (oldest first). */
 export function templateOptions(
   own: readonly { id: string; name: string; body: string }[],
 ): TemplateOption[] {
   return [
-    ...BUILTIN_SHARE_TEMPLATES.map((t) => ({
+    ...builtinShareTemplates(getLocale()).map((t) => ({
       id: t.id,
       name: t.name,
       body: t.body,
@@ -55,23 +55,27 @@ export type PreviewTask = {
   taskTitle: string | null;
 };
 
-export const SAMPLE_PREVIEW: PreviewTask = {
-  info: {
-    title: STS.sample.title,
-    shortId: STS.sample.id,
-    projectName: STS.sample.project,
-    dueText: STS.sample.due,
-    priorityLabel: STS.sample.priority,
-    statusName: STS.sample.status,
-    description: STS.sample.notes,
-    blockedBy: [],
-    checklistText: STS.sample.checklist,
-  },
-  greetingName: STS.sample.name,
-  alsoAssigned: [STS.sample.assignees],
-  deepLink: 'karyavali://project/sample/task/sample',
-  taskTitle: null,
-};
+/** The example task, in the app language (read at call time, D16). */
+export function samplePreview(): PreviewTask {
+  const due = new Date(2025, 11, 5, 12).getTime(); // a Friday
+  return {
+    info: {
+      title: STS.sample.title,
+      shortId: STS.sample.id,
+      projectName: STS.sample.project,
+      dueText: formatDayMonth(due, due),
+      priorityLabel: STS.sample.priority,
+      statusName: STS.sample.status,
+      description: STS.sample.notes,
+      blockedBy: [],
+      checklistText: STS.sample.checklist,
+    },
+    greetingName: STS.sample.name,
+    alsoAssigned: [STS.sample.assignees],
+    deepLink: 'karyavali://project/sample/task/sample',
+    taskTitle: null,
+  };
+}
 
 let lastShared: PreviewTask | null = null;
 
@@ -81,5 +85,5 @@ export function setPreviewTask(task: PreviewTask | null): void {
 }
 
 export function previewTask(): PreviewTask {
-  return lastShared ?? SAMPLE_PREVIEW;
+  return lastShared ?? samplePreview();
 }

@@ -7,6 +7,8 @@ import {
   type TimestampLike,
 } from '@karyavali/shared';
 
+import { formatRelativeDate } from '@/i18n/format';
+
 import { millis } from './mappers';
 
 const DAY = 86_400_000;
@@ -40,23 +42,10 @@ export function isDueToday(dueMs: number | null, nowMs: number): boolean {
 
 /**
  * ux-spec §16.1: "Today", "Tomorrow", "Yesterday", weekday for the next 6 days ("Fri"), else
- * "Fri 5 Dec"; year only when not the current year.
+ * "Fri 5 Dec"; year only when not the current year. In the app language (i18n/format.ts).
  */
 export function formatDueDate(dueMs: number, nowMs: number): string {
-  const offset = dayOffset(dueMs, nowMs);
-  if (offset === 0) return 'Today';
-  if (offset === 1) return 'Tomorrow';
-  if (offset === -1) return 'Yesterday';
-  const date = new Date(dueMs);
-  const weekday = date.toLocaleDateString('en-GB', { weekday: 'short' });
-  if (offset > 1 && offset < 7) return weekday;
-  const sameYear = date.getFullYear() === new Date(nowMs).getFullYear();
-  const dayMonth = date.toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    ...(sameYear ? {} : { year: 'numeric' }),
-  });
-  return `${weekday} ${dayMonth}`;
+  return formatRelativeDate(dueMs, nowMs);
 }
 
 // ---------- floating date-only due and start dates (M3, ux-spec E60) ----------

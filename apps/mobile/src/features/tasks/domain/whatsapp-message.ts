@@ -10,7 +10,7 @@ import {
 } from '@karyavali/shared';
 
 import { LINKS } from '@/constants/links';
-import { fmt } from '@/i18n';
+import { fmt, getLocale } from '@/i18n';
 
 import { shareStrings as SS } from '../share-strings';
 
@@ -78,8 +78,13 @@ export function joinNames(names: readonly string[]): string {
   });
 }
 
-/** The Detailed built-in: the whatsapp-share.md format, used when no template is chosen. */
-export const DEFAULT_SHARE_BODY = builtinShareTemplate(DEFAULT_SHARE_TEMPLATE_ID)?.body ?? '';
+/**
+ * The Detailed built-in in the app language (D16): the whatsapp-share.md format, used when no
+ * template is chosen.
+ */
+export function defaultShareBody(): string {
+  return builtinShareTemplate(DEFAULT_SHARE_TEMPLATE_ID, getLocale())?.body ?? '';
+}
 
 type MessageOpts = {
   greetingName: string | null;
@@ -114,7 +119,7 @@ export function buildShareMessage(
   task: ShareTaskInfo,
   opts: MessageOpts & { body?: string },
 ): string {
-  return renderShareTemplate(opts.body ?? DEFAULT_SHARE_BODY, shareValues(task, opts));
+  return renderShareTemplate(opts.body ?? defaultShareBody(), shareValues(task, opts));
 }
 
 /** Last line per recipient: deep link for people on Karyavali, install line for dormant people. */

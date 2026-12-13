@@ -31,7 +31,7 @@ import {
 import { WhatsAppText } from '@/features/tasks/components/share-sheet';
 import { buildShareMessage, lastLineFor } from '@/features/tasks/domain/whatsapp-message';
 import { AUTOSAVE_MS } from '@/hooks/use-autosave-text';
-import { fmt } from '@/i18n';
+import { fmt, getLocale } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import { previewTask } from '../domain/templates';
@@ -52,7 +52,7 @@ export { AUTOSAVE_MS } from '@/hooks/use-autosave-text';
 export function ShareTemplateScreen({ templateId, from }: { templateId: string; from?: string }) {
   const own = useShareTemplates();
   if (isBuiltinShareTemplateId(templateId)) {
-    const t = builtinShareTemplate(templateId);
+    const t = builtinShareTemplate(templateId, getLocale());
     return t ? (
       <Editor mode="builtin" id={t.id} name={t.name} body={t.body} ownCount={own.data.length} />
     ) : null;
@@ -68,13 +68,15 @@ export function ShareTemplateScreen({ templateId, from }: { templateId: string; 
   }
   if (templateId === NEW_TEMPLATE_ID) {
     const source =
-      (from ? builtinShareTemplate(from) : null) ?? own.data.find((t) => t.id === from) ?? null;
+      (from ? builtinShareTemplate(from, getLocale()) : null) ??
+      own.data.find((t) => t.id === from) ??
+      null;
     return (
       <Editor
         mode="new"
         id={null}
         copiedFrom={source ? (from ?? null) : null}
-        name={source ? copyName(source.name) : STS.newName}
+        name={source ? copyName(source.name, STS.copySuffix) : STS.newName}
         body={source?.body ?? ''}
         ownCount={own.data.length}
       />

@@ -25,7 +25,7 @@ import {
 } from '@karyavali/shared';
 
 import { localDayKey } from '@/data/dates';
-import { fmt, formatDate, formatNumber, intlLocale } from '@/i18n';
+import { dateFormatter, fmt, formatNumber, intlLocale } from '@/i18n';
 
 import { FS } from '../strings';
 
@@ -118,14 +118,16 @@ export function msToYmd(ms: number): string {
 export function formatFieldDate(ymd: string): string {
   const ms = ymdToMs(ymd);
   if (ms == null) return ymd;
-  return formatDate(ms, { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
+  return dateFormatter({ weekday: 'short', day: 'numeric', month: 'short' })
+    .format(ms)
+    .replace(',', '');
 }
 
 /** "5 Dec" (Table cells). */
 export function formatFieldDateShort(ymd: string): string {
   const ms = ymdToMs(ymd);
   if (ms == null) return ymd;
-  return formatDate(ms, { day: 'numeric', month: 'short' });
+  return dateFormatter({ day: 'numeric', month: 'short' }).format(ms);
 }
 
 // ---------- values ----------

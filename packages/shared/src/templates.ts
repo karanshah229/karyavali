@@ -42,6 +42,8 @@ import type {
   Task,
 } from './types';
 import { ContractError } from './validation';
+import { BUILT_IN_TEMPLATE_TEXT } from './builtInText';
+import type { Locale } from './locale';
 
 export const TEMPLATE_LIMITS = {
   maxTemplates: 20,
@@ -134,7 +136,11 @@ const cols = (...c: [string, string, Column['category']][]): TemplateColumn[] =>
 const tags = (...t: [string, string, string][]): TemplateTag[] =>
   t.map(([id, name, color]) => ({ id, name, color }));
 
-/** The four built-ins (12B.15), in J22 order. Strings are English, i18n-ready keys are the `key`s. */
+/**
+ * The four built-ins (12B.15), in J22 order, in English. Read them through `builtInTemplates(locale)`
+ * / `builtInTemplate(key, locale)` to get the reader's language (D16: app text until a project is
+ * made from one; that project's Statuses, tags, fields and tasks are then data).
+ */
 export const BUILT_IN_TEMPLATES: readonly BuiltInTemplate[] = [
   {
     key: 'home',
@@ -253,8 +259,47 @@ export const BUILT_IN_TEMPLATES: readonly BuiltInTemplate[] = [
   },
 ];
 
-export function builtInTemplate(key: string): BuiltInTemplate | null {
-  return BUILT_IN_TEMPLATES.find((t) => t.key === key) ?? null;
+function localizeStarter(s: StarterTask, tr: (v: string) => string): StarterTask {
+  return {
+    ...s,
+    title: tr(s.title),
+    checklist: s.checklist.map(tr),
+    subtasks: s.subtasks.map((c) => localizeStarter(c, tr)),
+  };
+}
+
+/** A built-in with its text in `locale` (English where no translation exists). Ids never change. */
+export function localizeBuiltInTemplate(
+  t: BuiltInTemplate,
+  locale: Locale = 'en',
+): BuiltInTemplate {
+  if (locale === 'en') return t;
+  const dict = BUILT_IN_TEMPLATE_TEXT[locale];
+  const tr = (v: string) => dict[v] ?? v;
+  return {
+    ...t,
+    name: tr(t.name),
+    subtitle: tr(t.subtitle),
+    columns: t.columns.map((c) => ({ ...c, name: tr(c.name) })),
+    tags: t.tags.map((g) => ({ ...g, name: tr(g.name) })),
+    fieldDefs: t.fieldDefs.map((f) => ({
+      ...f,
+      name: tr(f.name),
+      options: f.options.map((o) => ({ ...o, name: tr(o.name) })),
+    })),
+    starterTasks: t.starterTasks.map((s) => localizeStarter(s, tr)),
+  };
+}
+
+/** The built-ins in `locale`, in J22 order. */
+export function builtInTemplates(locale: Locale = 'en'): BuiltInTemplate[] {
+  return BUILT_IN_TEMPLATES.map((t) => localizeBuiltInTemplate(t, locale));
+}
+
+/** A built-in by key in `locale` (the creator's language when making a project), or null. */
+export function builtInTemplate(key: string, locale: Locale = 'en'): BuiltInTemplate | null {
+  const t = BUILT_IN_TEMPLATES.find((b) => b.key === key);
+  return t ? localizeBuiltInTemplate(t, locale) : null;
 }
 
 /** Starter tasks at every level. */
@@ -656,6 +701,11 @@ export interface CreateProjectFromTemplateRequest {
   color?: string | null;
   icon?: string | null;
   includeStarterTasks: boolean;
+  /**
+   * The creator's language for a built-in (D16): its Statuses, tags, fields and starter tasks are
+   * written in it. Missing or unknown → the creator's `people.locale`, else English.
+   */
+  locale?: string | null;
 }
 
 export interface CreateProjectFromTemplateResult {

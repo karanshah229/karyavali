@@ -50,8 +50,7 @@ import {
 import { usePersonDirectory } from '@/features/members/hooks/use-person-directory';
 import { useNow } from '@/features/tasks/hooks/use-now';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { fmt, plural } from '@/i18n';
-import { relativeTime } from '@/lib/time';
+import { fmt, formatTimeAgo, plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import {
@@ -1346,7 +1345,7 @@ function RunRow({
     personName,
     fieldName: (id) => liveFieldDef(project.fieldDefs, id)?.name ?? null,
   });
-  const when = run.atMs ? relativeTime(run.atMs, nowMs) : '';
+  const when = run.atMs ? formatTimeAgo(run.atMs, nowMs, true) : '';
   return (
     <Pressable
       testID={TestIds.editRule.run(run.id)}

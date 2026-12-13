@@ -1,5 +1,9 @@
 import { defineStrings } from '@/i18n/catalog';
 
+import { de } from './strings.de';
+import { fr } from './strings.fr';
+import { hi } from './strings.hi';
+
 /** O6 Intro cards and P14 Language strings (ux-spec O6, P14; D16, D18). */
 const en = {
   intro: {
@@ -45,5 +49,5 @@ const en = {
   replayIntro: 'Replay intro',
 } as const;
 
-/** English only for now; translations come later (D16, .ai/engineering/i18n.md). */
-export const OS = defineStrings('onboarding', en);
+export type OnboardingStrings = typeof en;
+export const OS = defineStrings('onboarding', en, { hi, fr, de });

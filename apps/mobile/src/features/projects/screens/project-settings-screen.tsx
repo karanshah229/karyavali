@@ -59,7 +59,7 @@ import { ProjectShareTemplates } from '@/features/share-templates/components/pro
 import { SaveTemplateSheet } from '@/features/templates';
 import { useAutosaveText } from '@/hooks/use-autosave-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { fmt, formatDate } from '@/i18n';
+import { fmt, formatDayMonth } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
 import { ProjectColorPicker } from '../components/project-color-picker';
@@ -431,7 +431,7 @@ export function ProjectSettingsScreen() {
           >
             {fmt(PS.settings.created, {
               name: isOwner ? PS.settings.you : '—',
-              date: formatDate(created, { day: 'numeric', month: 'short', year: 'numeric' }),
+              date: formatDayMonth(created, created, { weekday: false, year: true }),
             })}
           </Text>
         ) : null}
