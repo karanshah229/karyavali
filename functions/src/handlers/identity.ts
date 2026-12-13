@@ -5,7 +5,7 @@ import {
   HttpsError,
 } from 'firebase-functions/v2/identity';
 import { FieldValue } from 'firebase-admin/firestore';
-import { COL, normalizePhone, type Person } from '@karyavali/shared';
+import { COL, normalizePhone, resolveLocale, type Person } from '@karyavali/shared';
 import { PHONE_HMAC_SECRET, phoneHmacSecret } from '../config';
 import { db } from '../lib/admin';
 import { phoneKey } from '../lib/phoneKey';
@@ -62,7 +62,11 @@ export const onPersonWritten = onDocumentWritten('people/{personId}', async (eve
     await publicRef.set({ ...next, updatedAt: FieldValue.serverTimestamp() });
 
   if (after.state === 'active' && before?.state !== 'active') {
-    const created = await ensurePersonalProject(db(), personId);
+    const created = await ensurePersonalProject(
+      db(),
+      personId,
+      resolveLocale((after as { locale?: unknown }).locale),
+    );
     if (created) logger.info('personal project created', { personId });
   }
   // A dormant person signed up (M2): pending memberships become active

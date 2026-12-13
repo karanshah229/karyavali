@@ -2,6 +2,7 @@ import {
   autoMapColumns,
   buildImportPayload,
   datesAmbiguous,
+  defaultColumns,
   distinctValues,
   fieldTypesForValues,
   FIELD_LIMITS,
@@ -31,6 +32,7 @@ import {
 } from '@karyavali/shared';
 
 import { categoryFor } from '@/features/projects/domain/status-form';
+import { getLocale } from '@/i18n/locale';
 
 /**
  * P13 Import wizard, pure part (ux-spec 12B.14): which steps a file needs and their numbers,
@@ -370,12 +372,15 @@ export function statusPlan(
     (c): c is { name: string; category: StatusCategory } => 'name' in c,
   );
   const added: { name: string; category: StatusCategory }[] = [];
+  // Missing statuses get the default names in the app language ("To do", "Done"; D16).
+  const names = defaultColumns(getLocale());
   let open = news.find((c) => c.category === 'open');
   if (!open) {
-    open = { name: 'To do', category: 'open' };
+    open = { name: names[0]?.name ?? 'To do', category: 'open' };
     added.push(open);
   }
-  if (!news.some((c) => c.category === 'done')) added.push({ name: 'Done', category: 'done' });
+  if (!news.some((c) => c.category === 'done'))
+    added.push({ name: names[2]?.name ?? 'Done', category: 'done' });
   return { defaultStatus: open, added };
 }
 

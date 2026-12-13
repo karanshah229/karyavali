@@ -21,6 +21,7 @@ import {
   type Tag,
 } from '@karyavali/shared';
 
+import { getLocale } from '@/i18n/locale';
 import { db } from '@/lib/firebase';
 import { useAuthStore } from '@/stores/auth';
 
@@ -93,7 +94,10 @@ export type NewProjectFields = {
 export function createProject(input: NewProjectFields): string {
   const pid = requirePid();
   const projectId = newId(COL.projects);
-  const { project, ownerMember } = C.buildNewProject({ ...input, ownerId: pid }, now());
+  const { project, ownerMember } = C.buildNewProject(
+    { ...input, ownerId: pid, locale: getLocale() },
+    now(),
+  );
   const batch = writeBatch(db());
   batch.set(ref(paths.project(projectId)), project as DocumentData);
   batch.set(ref(paths.member(projectId, pid)), ownerMember as DocumentData);

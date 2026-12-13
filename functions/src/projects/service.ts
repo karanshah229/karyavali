@@ -1,15 +1,25 @@
 /** Firestore operations on projects: Personal project, memberIds sync, short numbers. */
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
-import { COL, defaultColumns, PERSONAL_PROJECT_KEY, personalProjectId } from '@karyavali/shared';
+import {
+  COL,
+  defaultColumns,
+  PERSONAL_PROJECT_KEY,
+  personalProjectId,
+  type Locale,
+} from '@karyavali/shared';
 
 export const PERSONAL_PROJECT_NAME = 'Personal';
 
 /**
  * Create the person's Personal project once (deterministic id, so retries and
  * duplicate trigger deliveries never create a second one). Returns true if it
- * was created by this call.
+ * was created by this call. `locale` (the person's app language) names the default statuses.
  */
-export async function ensurePersonalProject(db: Firestore, personId: string): Promise<boolean> {
+export async function ensurePersonalProject(
+  db: Firestore,
+  personId: string,
+  locale: Locale = 'en',
+): Promise<boolean> {
   const projectRef = db.collection(COL.projects).doc(personalProjectId(personId));
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(projectRef);
@@ -24,7 +34,7 @@ export async function ensurePersonalProject(db: Firestore, personId: string): Pr
       nextNumber: 1,
       ownerId: personId,
       memberIds: [personId],
-      columns: defaultColumns(),
+      columns: defaultColumns(locale),
       tags: {},
       defaultCompletionMode: 'any',
       archived: false,

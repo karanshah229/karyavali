@@ -29,7 +29,7 @@ export const hi: Translation<ProjectsStrings> = {
     name: 'नाम',
     description: 'विवरण (वैकल्पिक)',
     icon: 'आइकन और रंग',
-    footnote: 'To do, In progress और Done से शुरू होता है। इन्हें बाद में बदल सकते हैं।',
+    footnote: '“करना है”, “चल रहा है” और “हो गया” से शुरू होता है। इन्हें बाद में बदल सकते हैं।',
     letters: 'अक्षर',
     emoji: 'इमोजी',
     emojiInput: 'इमोजी',

@@ -1,5 +1,7 @@
 import { readImportFile, type ImportFile, type KaryavaliExport } from '@karyavali/shared';
 
+import { useLocaleStore } from '@/i18n/locale';
+
 import {
   buildPayload,
   chooseTarget,
@@ -175,6 +177,18 @@ describe('values and people defaults', () => {
       { name: 'To do', category: 'open' },
       { name: 'Done', category: 'done' },
     ]);
+  });
+
+  it('names the added statuses in the app language (D16)', () => {
+    useLocaleStore.setState({ locale: 'de' });
+    try {
+      expect(statusPlan({ x: { name: 'Doing', category: 'in_progress' } }, NEW).added).toEqual([
+        { name: 'Offen', category: 'open' },
+        { name: 'Erledigt', category: 'done' },
+      ]);
+    } finally {
+      useLocaleStore.setState({ locale: 'en' });
+    }
   });
 
   it('makes a new status from the value, typed from its hint or name', () => {

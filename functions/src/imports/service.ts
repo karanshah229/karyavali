@@ -38,6 +38,7 @@ import {
   normalizePhone,
   parseYmd,
   relationDocId,
+  resolveLocale,
   sortColumns,
   validateImportPayload,
   zonedInstant,
@@ -332,7 +333,10 @@ export async function runImport(
       const now = FieldValue.serverTimestamp();
       const newCols = payload.statuses.filter((s) => !s.columnId);
       let columns: Column[] = [];
-      if (newCols.length === 0) columns = defaultColumns();
+      if (newCols.length === 0)
+        columns = defaultColumns(
+          resolveLocale((await tx.get(db.collection(COL.people).doc(pid))).get('locale')),
+        );
       tx.create(projectRef, {
         name: target.name,
         description: null,

@@ -30,7 +30,7 @@ export const fr: Translation<ProjectsStrings> = {
     name: 'Nom',
     description: 'Description (facultatif)',
     icon: 'Icône et couleur',
-    footnote: 'Commence avec To do, In progress et Done. Vous pourrez les modifier.',
+    footnote: 'Commence avec À faire, En cours et Terminée. Vous pourrez les modifier.',
     letters: 'Lettres',
     emoji: 'Emoji',
     emojiInput: 'Emoji',
