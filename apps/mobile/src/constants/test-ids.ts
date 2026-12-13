@@ -87,6 +87,8 @@ export const TestIds = {
   tabs: {
     settings: 'tab.settings',
     search: 'tab.search',
+    /** Blank cover over the tabs until a new sign-up's intro opens (D18). */
+    introCover: 'tab.intro-cover',
   },
   /** T1 My Tasks (M0 empty) */
   myTasks: {
