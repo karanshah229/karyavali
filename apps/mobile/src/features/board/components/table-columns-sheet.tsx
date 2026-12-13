@@ -70,7 +70,10 @@ export function TableColumnsSheet({
           <Text className="font-semibold text-primary">{LS.table.done}</Text>
         </Pressable>
       </View>
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 12 }}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingBottom: insets.bottom + 12 }}
+      >
         <View className="mx-4 min-h-12 flex-row items-center border-b border-border opacity-60">
           <Text className="flex-1">{LS.table.task}</Text>
         </View>

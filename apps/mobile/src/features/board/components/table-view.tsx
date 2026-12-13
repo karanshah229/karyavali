@@ -206,6 +206,7 @@ export function TableView({
           {/* Scrolling columns */}
           <View className="flex-1">
             <Animated.ScrollView
+              keyboardShouldPersistTaps="handled"
               horizontal
               onScroll={onScroll}
               scrollEventThrottle={16}

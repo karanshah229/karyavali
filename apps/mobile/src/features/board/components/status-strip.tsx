@@ -40,6 +40,7 @@ export function StatusStrip({
 
   return (
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       ref={scrollRef}
       horizontal
       showsHorizontalScrollIndicator={false}

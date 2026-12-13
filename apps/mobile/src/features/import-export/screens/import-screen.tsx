@@ -1433,7 +1433,7 @@ function PersonPicker({
       accessibilityLabel={S.choosePerson}
       snapPoints={['70%']}
     >
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 32 }}>
         <Text variant="headline" role="heading" className="px-5 pb-2 pt-1">
           {S.choosePerson}
         </Text>

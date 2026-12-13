@@ -43,6 +43,7 @@ export function SearchFilterSheet({
   return (
     <Sheet ref={ref} onDismiss={onClose} maxHeight={0.85} accessibilityLabel={X.filterTitle}>
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         testID={TestIds.filters.sheet}
         style={{ flexShrink: 1 }}
         contentContainerStyle={{ paddingBottom: 16, gap: 20, paddingHorizontal: 16 }}
@@ -109,6 +110,7 @@ export function SearchSortSheet({
   return (
     <Sheet ref={ref} onDismiss={onClose} maxHeight={0.85} accessibilityLabel={X.sortTitle}>
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         testID={TestIds.searchFilterBar.sortSheet}
         style={{ flexShrink: 1 }}
         contentContainerStyle={{ paddingBottom: 16, gap: 20, paddingHorizontal: 16 }}

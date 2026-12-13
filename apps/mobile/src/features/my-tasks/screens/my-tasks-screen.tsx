@@ -404,6 +404,7 @@ function List({
   const sections = React.useMemo(() => toSections(items), [items]);
   return (
     <SectionList<MyTasksItem, MyTasksSection>
+      keyboardShouldPersistTaps="handled"
       testID={TestIds.myTasksList.list}
       sections={sections}
       keyExtractor={(item) => item.key}

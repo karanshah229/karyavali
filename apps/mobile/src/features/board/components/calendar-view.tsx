@@ -432,6 +432,7 @@ export function CalendarView({
       </GestureDetector>
 
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         ref={agendaRef}
         testID={TestIds.calendar.agenda}
         className="mt-2 flex-1 border-t border-border"

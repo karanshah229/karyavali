@@ -115,6 +115,7 @@ export function FilterSheet({
       accessibilityLabel={BS.filters.filterTitle}
     >
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         testID={TestIds.filters.sheet}
         style={{ flexShrink: 1 }}
         contentContainerStyle={{ paddingBottom: 16, gap: 20, paddingHorizontal: 16 }}
@@ -288,6 +289,7 @@ export function SortSheet({
   return (
     <Sheet ref={ref} onDismiss={onClose} maxHeight={0.85} accessibilityLabel={BS.filters.sortTitle}>
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         testID={TestIds.searchFilterBar.sortSheet}
         style={{ flexShrink: 1 }}
         contentContainerStyle={{ paddingBottom: 16, gap: 20, paddingHorizontal: 16 }}

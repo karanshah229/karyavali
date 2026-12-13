@@ -106,6 +106,7 @@ export function GroupsScreen() {
         />
       ) : (
         <FlatList
+          keyboardShouldPersistTaps="handled"
           data={groups.data}
           keyExtractor={(g) => g.id}
           contentContainerClassName="py-2"

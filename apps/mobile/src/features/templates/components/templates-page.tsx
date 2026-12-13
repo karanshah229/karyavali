@@ -47,6 +47,7 @@ export function TemplatesPage({ chosenId, saved, onBlank, onOpen }: Props) {
 
   return (
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       testID={TestIds.templates.screen}
       contentContainerStyle={{ padding: 16, gap: 24, paddingBottom: 48 }}
     >
