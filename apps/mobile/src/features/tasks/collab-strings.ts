@@ -1,8 +1,14 @@
+import { defineStrings } from '@/i18n/catalog';
+
+import { de } from './collab-strings.de';
+import { fr } from './collab-strings.fr';
+import { hi } from './collab-strings.hi';
+
 /**
  * M2a strings for task collaboration (ux-spec §16.2 "T3 (M2)", T12, T13, §17.2). Feature-local
  * like `strings.ts`. Placeholders use `{name}`; fill them with `fmt` from '@/i18n'.
  */
-export const collabStrings = {
+const en = {
   assignees: {
     row: 'Assignees',
     add: 'Add',
@@ -67,6 +73,8 @@ export const collabStrings = {
     addDetailsItem: 'Relation',
     remove: 'Remove',
     removeRelation: 'Remove relation',
+    removeTitle: 'Remove this relation?',
+    removeBody: 'Both tasks stay. History keeps a record.',
     open: 'Open',
     hidden: "A task you can't see",
     hiddenLabel: "A task you can't see. Dimmed.",
@@ -160,7 +168,8 @@ export const collabStrings = {
   composer: {
     placeholder: 'Add a comment',
     send: 'Send',
-    save: 'Save',
+    /** D14: a comment edit keeps an explicit send (it is a message), named Update. */
+    save: 'Update comment',
     replyingTo: 'Replying to {name}',
     editing: 'Editing comment',
     cancelContext: 'Cancel',
@@ -186,5 +195,8 @@ export const collabStrings = {
     copyComment: 'Copy my comment',
   },
 } as const;
+
+export type CollabStrings = typeof en;
+export const collabStrings = defineStrings('tasks-collab', en, { hi, fr, de });
 
 export const CS = collabStrings;

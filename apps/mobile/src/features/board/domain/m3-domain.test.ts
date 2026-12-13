@@ -45,6 +45,7 @@ import {
   type CellContext,
 } from './table';
 
+// Dates follow the phone's region (D16); pin it so expectations are stable.
 const NOW = new Date(2026, 11, 5, 10).getTime(); // Saturday 5 Dec 2026
 const project = makeProject();
 

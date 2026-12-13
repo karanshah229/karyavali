@@ -1,8 +1,8 @@
 import {
   floatingDateKey,
-  formatDuration,
-  M3_HISTORY_SENTENCES,
-  M4_HISTORY_SENTENCES,
+  recurrenceSummary,
+  type M3HistorySentenceKey,
+  type M4HistorySentenceKey,
   type AuditActorKind,
   type ChecklistItem,
   type Column,
@@ -12,8 +12,11 @@ import {
 import { localNoonOfDay } from '@/data/dates';
 import { formatFieldDate, formatFieldNumber } from '@/features/fields/domain/field-format';
 import { formatDayMonth, formatTime } from '@/features/tasks/domain/dates';
+import { formatDuration } from '@/features/tasks/domain/time-spent';
+import { getLocale } from '@/i18n';
 
 import { historyStrings as H } from '../strings';
+import { viewerVerbParts } from './viewer-verbs';
 
 /** An audit event (projects/{p}/tasks/{t}/audit/{id}) with its id and server time in ms. */
 export type HistoryEvent = {
@@ -163,6 +166,29 @@ const metaString = (e: HistoryEvent, key: string): string | null => {
   return typeof value === 'string' ? value : null;
 };
 
+const lowerFirst = (s: string) => (s ? (s[0]?.toLowerCase() ?? '') + s.slice(1) : s);
+
+/**
+ * The repeat in a recurrence_set / _changed entry, in the reader's language: rebuilt from the
+ * stored schedule (`new`); the server's English `summary` when the schedule can't be read.
+ */
+function repeatRule(e: HistoryEvent): string {
+  const r = e.new as Parameters<typeof recurrenceSummary>[0] | null;
+  if (r && typeof r === 'object' && typeof r.freq === 'string' && typeof r.interval === 'number') {
+    try {
+      return lowerFirst(
+        recurrenceSummary(
+          { ...r, byWeekday: r.byWeekday ?? [], anchor: r.anchor ?? {} },
+          getLocale(),
+        ),
+      );
+    } catch {
+      // fall through to the stored English summary
+    }
+  }
+  return metaString(e, 'summary') ?? '';
+}
+
 type Body = {
   parts: SentencePart[];
   detail?: HistorySentence['detail'];
@@ -174,15 +200,15 @@ type Body = {
 };
 
 /**
- * M3 sentences come from the shared M3_HISTORY_SENTENCES with a leading "{actor} " that
+ * M3 sentences (shared M3_HISTORY_SENTENCES, translated in `H.m3`) have a leading "{actor} " that
  * eventSentences adds itself; `actorless` keeps the template as is.
  */
 function m3(
-  key: keyof typeof M3_HISTORY_SENTENCES,
+  key: M3HistorySentenceKey,
   vars: Record<string, string>,
   bold: readonly string[] = [],
 ): SentencePart[] {
-  const template = M3_HISTORY_SENTENCES[key].replace(/^\{actor\} /, '');
+  const template = H.m3[key].replace(/^\{actor\} /, '');
   return fill(template, vars, bold);
 }
 
@@ -261,7 +287,7 @@ function m3Bodies(e: HistoryEvent, ctx: SentenceContext): Body[] | null {
         tags: dropped.join(', '),
       };
       // Placeholders with spaces aren't matched by `fill`: substitute them first.
-      const template = M3_HISTORY_SENTENCES[dropped.length ? 'moved_project_tags' : 'moved_project']
+      const template = H.m3[dropped.length ? 'moved_project_tags' : 'moved_project']
         .replace(/^\{actor\} /, '')
         .replace('{old project}', vars['old project'])
         .replace('{old id}', vars['old id'])
@@ -323,7 +349,7 @@ function m3Bodies(e: HistoryEvent, ctx: SentenceContext): Body[] | null {
       ];
     case 'recurrence_set':
     case 'recurrence_changed':
-      return [{ parts: m3(e.type, { rule: metaString(e, 'summary') ?? '' }) }];
+      return [{ parts: m3(e.type, { rule: repeatRule(e) }) }];
     case 'recurrence_stopped':
       return [{ parts: m3('recurrence_stopped', {}) }];
     case 'recurrence_spawned':
@@ -486,11 +512,11 @@ function fieldBodies(e: HistoryEvent, ctx: SentenceContext): Body[] {
 
 /** M4 sentences without the leading "{actor} " (eventSentences adds the actor). */
 function m4(
-  key: keyof typeof M4_HISTORY_SENTENCES,
+  key: M4HistorySentenceKey,
   vars: Record<string, string>,
   bold: readonly string[] = [],
 ): SentencePart[] {
-  return fill(M4_HISTORY_SENTENCES[key].replace(/^\{actor\} /, ''), vars, bold);
+  return fill(H.m4[key].replace(/^\{actor\} /, ''), vars, bold);
 }
 
 /** A field value label from History meta, formatted for the reader (12B.5 display rules). */
@@ -765,14 +791,17 @@ function bodies(e: HistoryEvent, ctx: SentenceContext): Body[] {
 export function eventSentences(e: HistoryEvent, ctx: SentenceContext): HistorySentence[] {
   const automation = e.actorKind === 'automation' ? automationOf(e, ctx) : null;
   const actor = automation
-    ? fill(M4_HISTORY_SENTENCES.automation_actor, { rule: automation.ruleName })
+    ? fill(H.m4.automation_actor, { rule: automation.ruleName })
         .map((x) => x.text)
         .join('')
     : actorName(e.actorId, e.actorKind, ctx);
+  // "You": languages whose verb follows the person (French "avez", German "hast") swap it in.
+  const byViewer = !automation && !!e.actorId && e.actorId === ctx.viewerId;
   return bodies(e, ctx).map((body, i) => {
+    const rest = byViewer && !body.actor ? viewerVerbParts(body.parts, H.youVerbs) : body.parts;
     const parts: SentencePart[] = body.noActor
       ? capitalised(body.parts)
-      : [{ text: body.actor ?? actor, bold: true }, { text: ' ' }, ...body.parts];
+      : [{ text: body.actor ?? actor, bold: true }, { text: ' ' }, ...rest];
     return {
       key: `${e.id}:${i}`,
       eventId: e.id,
@@ -811,13 +840,11 @@ export function automationOf(
       // the status name fall back to saying what changed.
       const status = metaString(e, 'causeStatusName');
       cause = status
-        ? text(M4_HISTORY_SENTENCES.cause_moved, { name, status })
-        : text(M4_HISTORY_SENTENCES.cause_changed, { name, field: H.statusWord });
-    } else if (causeType === 'created') cause = text(M4_HISTORY_SENTENCES.cause_created, { name });
-    else if (causeType === 'completed')
-      cause = text(M4_HISTORY_SENTENCES.cause_completed, { name });
-    else if (causeType === 'subtasks_done')
-      cause = text(M4_HISTORY_SENTENCES.cause_subtasks_done, { name });
+        ? text(H.m4.cause_moved, { name, status })
+        : text(H.m4.cause_changed, { name, field: H.statusWord });
+    } else if (causeType === 'created') cause = text(H.m4.cause_created, { name });
+    else if (causeType === 'completed') cause = text(H.m4.cause_completed, { name });
+    else if (causeType === 'subtasks_done') cause = text(H.m4.cause_subtasks_done, { name });
     else if (causeType.startsWith('field_changed')) {
       const key = causeType.split(':').slice(1).join(':');
       const custom = key.startsWith('custom:') ? key.slice(7) : null;
@@ -825,7 +852,7 @@ export function automationOf(
         H.watched[key as keyof typeof H.watched] ??
         (custom ? ctx.fieldName?.(custom) : null) ??
         H.aField;
-      cause = text(M4_HISTORY_SENTENCES.cause_changed, { name, field });
+      cause = text(H.m4.cause_changed, { name, field });
     }
   }
   return { ruleId: e.actorId, ruleName, cause };

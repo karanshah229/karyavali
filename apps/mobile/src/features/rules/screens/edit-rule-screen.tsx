@@ -22,7 +22,6 @@ import {
   RULE_CREATOR,
   RULE_LIMITS,
   ruleExamples,
-  ruleSentence,
   sortColumns,
   STATUS_CATEGORIES,
   type FieldDef,
@@ -51,7 +50,7 @@ import {
 import { usePersonDirectory } from '@/features/members/hooks/use-person-directory';
 import { useNow } from '@/features/tasks/hooks/use-now';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { fmt } from '@/i18n';
+import { fmt, formatTimeAgo, plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import {
@@ -78,7 +77,8 @@ import {
   needsValue,
   optionChoices,
   partLabel,
-  pausedText,
+  pausedReason,
+  ruleText,
   rowError,
   ruleNames,
   toggleValue,
@@ -199,9 +199,9 @@ function Editor({
   const canSave = !readOnly && canSaveDraft(draft, ctx);
   const dirty = draftChanged(draft, initial) || (!ruleId && fromExample);
   const sentence = draft.trigger
-    ? ruleSentence({ ...draft, trigger: draft.trigger }, names)
+    ? ruleText({ ...draft, trigger: draft.trigger }, names)
     : RS.editor.chooseStart;
-  const paused = rule?.state === 'paused' ? pausedText(rule.pausedReason) : null;
+  const paused = rule?.state === 'paused' ? pausedReason(rule.pausedReason) : null;
   const switchLocked =
     rule?.state === 'paused' && rule.pausedReason?.code !== 'too_often' && errors.length > 0;
   const enabledLocked = readOnly || (switchLocked && !draft.enabled);
@@ -450,9 +450,7 @@ function Editor({
             className="flex-row items-start gap-2 rounded-xl bg-muted p-3"
           >
             <Icon as={TriangleAlert} size={18} className="text-destructive" />
-            <Text className="flex-1">
-              {fmt(RS.editor.pausedBanner, { reason: paused.replace(/^Paused: /, '') })}
-            </Text>
+            <Text className="flex-1">{fmt(RS.editor.pausedBanner, { reason: paused })}</Text>
           </View>
         ) : null}
 
@@ -1008,7 +1006,7 @@ function DueValuePage({
         />
         <ItemRow
           radio
-          label={fmt(RS.actions.inDays, { n: days })}
+          label={plural(days, { one: RS.actions.inDaysOne, other: RS.actions.inDays })}
           checked={v?.mode === 'in_days'}
           testID={TestIds.editRule.value('in-days')}
           onPress={() => set({ mode: 'in_days', days }, false)}
@@ -1347,7 +1345,7 @@ function RunRow({
     personName,
     fieldName: (id) => liveFieldDef(project.fieldDefs, id)?.name ?? null,
   });
-  const when = run.atMs ? relativeTime(run.atMs, nowMs) : '';
+  const when = run.atMs ? formatTimeAgo(run.atMs, nowMs, true) : '';
   return (
     <Pressable
       testID={TestIds.editRule.run(run.id)}
@@ -1368,13 +1366,4 @@ function RunRow({
       ) : null}
     </Pressable>
   );
-}
-
-function relativeTime(ms: number, nowMs: number): string {
-  const min = Math.max(0, Math.round((nowMs - ms) / 60_000));
-  if (min < 1) return 'Just now';
-  if (min < 60) return `${min} min ago`;
-  const h = Math.round(min / 60);
-  if (h < 24) return `${h} h ago`;
-  return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }

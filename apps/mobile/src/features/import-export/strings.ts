@@ -1,8 +1,14 @@
+import { defineStrings } from '@/i18n/catalog';
+
+import { de } from './strings.de';
+import { fr } from './strings.fr';
+import { hi } from './strings.hi';
+
 /**
  * Import and export strings (ux-spec 12B.12–12B.14, §16.2 rows P11, P12, P13). Feature-local
  * until merged into src/i18n/en.ts. Use `fmt()` from '@/i18n' for {placeholders}.
  */
-export const IES = {
+const en = {
   profile: {
     data: 'Data',
     row: 'Import and export',
@@ -207,3 +213,6 @@ export const IES = {
     percent: '{n}%',
   },
 } as const;
+
+export type ImportExportStrings = typeof en;
+export const IES = defineStrings('import-export', en, { hi, fr, de });

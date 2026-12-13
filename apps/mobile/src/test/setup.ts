@@ -18,3 +18,26 @@ jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,
 );
+// Phone language for every test: English (UK), so dates read "Sat 5 Dec" and numbers "1,234.5"
+// whatever the machine's settings. A test can still override with its own jest.mock.
+jest.mock('expo-localization', () => ({
+  ...jest.requireActual('expo-localization'),
+  getLocales: () => [
+    {
+      languageTag: 'en-GB',
+      languageCode: 'en',
+      languageScriptCode: 'Latn',
+      regionCode: 'GB',
+      languageRegionCode: 'GB',
+      currencyCode: 'GBP',
+      currencySymbol: '£',
+      languageCurrencyCode: 'GBP',
+      languageCurrencySymbol: '£',
+      decimalSeparator: '.',
+      digitGroupingSeparator: ',',
+      textDirection: 'ltr',
+      measurementSystem: 'metric',
+      temperatureUnit: 'celsius',
+    },
+  ],
+}));

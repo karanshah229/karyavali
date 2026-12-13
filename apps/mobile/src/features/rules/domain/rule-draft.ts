@@ -428,18 +428,28 @@ export function partLabel(
     part.kind === 'condition'
       ? { trigger: { type: 'created' as const }, conditions: [part.value], actions: [] }
       : { trigger: { type: 'created' as const }, conditions: [], actions: [part.value] };
-  const s = ruleSentence(rule, names);
-  // "When a task is created, if X, …." / "When a task is created, Y."
-  const body =
-    part.kind === 'condition'
-      ? s.replace(/^When a task is created, if /, '').replace(/, …\.$/, '')
-      : s.replace(/^When a task is created, /, '').replace(/\.$/, '');
-  const cleaned = body.replace(/^it /, '');
+  // Only the condition or the action: the sentence frame is left out.
+  const body = ruleSentence(rule, names, {
+    ...RS.sentence,
+    ifPart: '{conditions}',
+    sentence: part.kind === 'condition' ? '{if}' : '{actions}',
+  });
+  // "it has the tag Urgent" → "Has the tag Urgent".
+  const subject = RS.sentenceSubject;
+  const cleaned = subject && body.startsWith(subject) ? body.slice(subject.length) : body;
   return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
 }
 
-/** J20 "Paused: {reason}" with names as this phone shows them. */
-export function pausedText(reason: RulePausedReason | null | undefined): string | null {
+/** The rule as one sentence in the app's language (J20 rows, J21 summary, default name). */
+export function ruleText(
+  rule: Pick<RuleDoc, 'trigger' | 'conditions' | 'actions'>,
+  names: RuleNames,
+): string {
+  return ruleSentence(rule, names, RS.sentence);
+}
+
+/** Why a rule paused ("the tag Urgent was deleted"), with names as this phone shows them. */
+export function pausedReason(reason: RulePausedReason | null | undefined): string | null {
   if (!reason) return null;
   const label = reason.label ?? '';
   const text =
@@ -448,6 +458,12 @@ export function pausedText(reason: RulePausedReason | null | undefined): string 
       : reason.code in RS.paused
         ? fmt(RS.paused[reason.code as keyof typeof RS.paused] as string, { label })
         : pausedReasonText(reason);
+  return text || null;
+}
+
+/** J20 "Paused: {reason}". */
+export function pausedText(reason: RulePausedReason | null | undefined): string | null {
+  const text = pausedReason(reason);
   return text ? fmt(RS.paused.prefix, { reason: text }) : null;
 }
 

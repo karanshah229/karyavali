@@ -135,6 +135,7 @@ export const TestIds = {
     photoError: 'edit-profile.photo-error',
     cancel: 'edit-profile.cancel',
     save: 'edit-profile.save',
+    removePhotoConfirm: 'edit-profile.remove-photo-confirm',
   },
   /** P3 People */
   people: {
@@ -281,6 +282,8 @@ export const TestIds = {
     checklistDeleteAll: 'task.checklist-menu-delete',
     checklistDeleteConfirm: 'task.checklist-menu-delete-confirm',
     checklistDeleteCancel: 'task.checklist-menu-delete-cancel',
+    /** D15: deleting one checklist item asks first. */
+    checklistItemDeleteConfirm: 'task.checklist-item-delete-confirm',
   },
   /** T5 Date picker sheet */
   datePicker: {
@@ -368,6 +371,8 @@ export const TestIds = {
     relationsHeader: 'task.relations-header',
     relation: (relationId: string) => `task.relation-${slug(relationId)}`,
     relationRemove: (relationId: string) => `task.relation-remove-${slug(relationId)}`,
+    /** D15: Remove relation asks first. */
+    relationRemoveConfirm: 'task.relation-remove-confirm',
     relationHidden: (relationId: string) => `task.relation-hidden-${slug(relationId)}`,
     addRelation: 'task.add-relation',
     relationMenu: 'task.relation-menu',
@@ -533,6 +538,8 @@ export const TestIds = {
     status: (columnId: string) => `task-menu.status-${slug(columnId)}`,
     deleteConfirm: 'task-menu.delete-confirm',
     deleteCancel: 'task-menu.delete-cancel',
+    /** D15: Archive asks first (card menu and task screen). */
+    archiveConfirm: 'task-menu.archive-confirm',
   },
   /** J4 Filter and sort */
   filters: {
@@ -593,6 +600,9 @@ export const TestIds = {
     cancel: 'edit-status.cancel',
     save: 'edit-status.save',
     delete: 'edit-status.delete',
+    /** D14: Add status keeps one Add; Edit status autosaves. */
+    add: 'edit-status.add',
+    nameReverted: 'edit-status.name-reverted',
   },
   /** J8 Tags */
   tags: {
@@ -609,6 +619,8 @@ export const TestIds = {
     /** F-5s: header "+" and the empty-state button, as J18 Fields. */
     add: 'tags.add',
     emptyAdd: 'tags.empty-add',
+    /** D14: an emptied tag name goes back with this message. */
+    nameReverted: 'tags.name-reverted',
   },
   /** J9 Archived tasks */
   archivedTasks: {
@@ -768,6 +780,8 @@ export const TestIds = {
     update: 'saved-filter.update',
     delete: 'saved-filter.delete',
     deleteConfirm: 'saved-filter.delete-confirm',
+    /** D14: Rename autosaves; Done closes. */
+    renameDone: 'saved-filter.rename-done',
   },
   /**
    * F-5h / D12-D13 search · filter · sort bar (components/search-filter-bar) and the saved filter
@@ -822,6 +836,8 @@ export const TestIds = {
     deleteConfirm: 'task.attachment-delete-confirm',
     error: 'task.attachment-error',
     cover: 'task.cover',
+    /** D15: removing a failed upload asks first. */
+    removeConfirm: 'task.attachment-remove-confirm',
   },
   /** Composer paperclip and attachment strip (M2b part of 12.4.7). */
   composerAttach: {
@@ -1001,6 +1017,8 @@ export const TestIds = {
     pickerNameInput: 'people-picker.group-name-input',
     pickerCreate: 'people-picker.create',
     pickerLimit: 'people-picker.group-limit',
+    /** D15: Remove from group asks first. */
+    memberRemoveConfirm: 'group.member-remove-confirm',
   },
   /** M3 Linked tasks (12A.6): card, row, T3 Linked-task mode, original's footer. */
   linked: {
@@ -1181,6 +1199,8 @@ export const TestIds = {
     optionDeleteConfirm: 'edit-field.option-delete-confirm',
     delete: 'edit-field.delete',
     discardConfirm: 'edit-field.discard-confirm',
+    /** D14: Edit field autosaves; Done closes. */
+    done: 'edit-field.done',
   },
   /** M4 fields in T3 and T23 Field options (12B.5) */
   taskFields: {
@@ -1347,6 +1367,8 @@ export const TestIds = {
     rename: 'templates.rename',
     renameInput: 'templates.rename-input',
     renameError: 'templates.rename-error',
+    /** D14: Rename autosaves; Done closes. */
+    renameDone: 'templates.rename-done',
     deleteConfirm: 'templates.delete-confirm',
     previewScreen: 'template-preview.screen',
     previewStarterSwitch: 'template-preview.starter-switch',
@@ -1362,5 +1384,49 @@ export const TestIds = {
     includeTasks: 'save-template.include-tasks',
     replaceConfirm: 'save-template.replace-confirm',
     limit: 'save-template.limit',
+  },
+  /** O6 Intro cards and P14 Language (D16, D18) */
+  intro: {
+    screen: 'intro.screen',
+    card: (index: number) => `intro.card-${index}`,
+    title: (index: number) => `intro.title-${index}`,
+    dots: 'intro.dots',
+    skip: 'intro.skip',
+    next: 'intro.next',
+    getStarted: 'intro.get-started',
+    languageOption: (locale: string) => `language.option-${slug(locale)}`,
+    languageScreen: 'language.screen',
+    languageRow: 'profile.language-row',
+    replayRow: 'profile.replay-intro-row',
+  },
+  /** F-4d ix (D11) WhatsApp templates: P15 list, P16 editor, pickers, T11 template choice. */
+  shareTemplates: {
+    profileRow: 'profile.share-templates-row',
+    screen: 'share-templates.screen',
+    new: 'share-templates.new',
+    defaultRow: 'share-templates.default-row',
+    row: (templateId: string) => `share-templates.row-${slug(templateId)}`,
+    rowDelete: (templateId: string) => `share-templates.row-delete-${slug(templateId)}`,
+    limit: 'share-templates.limit',
+    deleteConfirm: 'share-templates.delete-confirm',
+    editor: 'share-template.screen',
+    nameInput: 'share-template.name-input',
+    bodyInput: 'share-template.body-input',
+    error: 'share-template.error',
+    unknown: 'share-template.unknown',
+    variable: (name: string) => `share-template.variable-${slug(name)}`,
+    preview: 'share-template.preview',
+    builtinNote: 'share-template.builtin-note',
+    create: 'share-template.create',
+    copy: 'share-template.copy',
+    delete: 'share-template.delete',
+    pickerDefault: 'share-template-picker.default',
+    pickerOption: (templateId: string) => `share-template-picker.option-${slug(templateId)}`,
+    projectRow: 'project-settings.share-template-row',
+    statusRow: (statusId: string) => `project-settings.share-template-status-${slug(statusId)}`,
+    shareRow: 'share.template-row',
+    shareOption: (templateId: string) => `share.template-${slug(templateId)}`,
+    shareUseForTask: 'share.template-use-for-task',
+    shareManage: 'share.template-manage',
   },
 } as const;

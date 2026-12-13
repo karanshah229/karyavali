@@ -210,6 +210,7 @@ ID prefixes: O onboarding, S shell, P profile, T tasks, J projects, X search, I 
 | O3 | Country | Pick country calling code | O2 country button | Sheet (large) | M0 |
 | O4 | Enter code | Verify OTP | O2 Send code | Push | M0 |
 | O5 | Your profile | Name (required) and photo (optional) | O4 for new users | Push, no back | M0 |
+| O6 | Intro | Language, then the core ideas in swipe cards (D16, D18) | O5 Done (new sign-up, once); P1 "Replay intro" | Full-screen modal, fade | Wave 3 |
 | S1 | App shell | Tabs, tab-root headers, floating "+", offline line | After O4/O5; app launch when signed in | Root | M0 |
 | P1 | Profile and settings ("Settings" since D3) | Account, preferences, sync state, sign out | Settings tab (D3; was the avatar on any tab root) | Root of the Settings tab, pages push in its stack | M0 (subset), M1 (full) |
 | P2 | Edit profile | Change name and photo | P1 profile row | Push | M0 |
@@ -217,6 +218,9 @@ ID prefixes: O onboarding, S shell, P profile, T tasks, J projects, X search, I 
 | P4 | Add by phone number | Manual contact entry | P3, people picker (M2) | Sheet | M0 |
 | P5 | Appearance | System / Light / Dark | P1 | Push (iOS), dialog (Android) | M0 |
 | P6 | About | Version, licence, source, privacy, diagnostics | P1 | Push | M0 |
+| P14 | Language | English, हिन्दी, Français, Deutsch (D16) | P1 "Language" | Push | Wave 3 |
+| P15 | WhatsApp templates | Default used when sharing, built-ins, your templates (F-4d ix, D11; 12.6.1) | P1 "WhatsApp templates"; T11 "Edit templates" | Push | Wave 3 |
+| P16 | WhatsApp template | View a built-in, edit or create one (F-4d ix) | P15 | Push | Wave 3 |
 | T1 | My Tasks | What needs me, across projects | Tab | Tab root | M0 empty, M1 full |
 | J1 | Projects | All my projects | Tab | Tab root | M0 empty, M1 full |
 | J2 | New project | Create a project | J1 "+" | Sheet (large) | M1 |
@@ -306,7 +310,8 @@ flowchart LR
   A[O1 Welcome] -->|Continue| B[O2 Phone]
   B -->|Send code| C[O4 Code]
   C -->|auto-submit| D[O5 Profile]
-  D -->|Done| E[T1 My Tasks empty]
+  D -->|Done| I[O6 Intro]
+  I -->|Get started / Skip| E[T1 My Tasks empty]
   E -->|+| F[T2 New task]
   F -->|Return| G[Task in No due date]
 ```
@@ -316,6 +321,7 @@ flowchart LR
 3. **O4 Enter code.** Android fills the code from the SMS (SMS Retriever / User Consent). iOS suggests it above the keyboard. The 6th digit auto-submits; there is no Verify button.
 4. **Returning user** (profile exists): goes straight to S1, last tab, data restored. Stop here.
 5. **O5 Your profile.** Type a name. Photo is optional. Tap "Done".
+5a. **O6 Intro** (D18). Language card first, then five cards on the core ideas. "Skip" or "Get started" opens S1.
 6. In the background the app creates the **Personal** project (key `ME`, see assumption A3) with statuses To do, In progress, Done (D17; older Personal projects keep "Doing").
 7. **T1 My Tasks** shows the first-run empty state: "Add your first task" with a primary button of the same name. The floating "+" pulses once (skipped with Reduce Motion).
 8. Tap the button or "+". **T2 New task** (T3 as a draft) opens with the title focused, the keyboard up and the Project row showing "No project".
@@ -664,6 +670,27 @@ States: no results → "No countries match "{q}"".
 | Photo upload failed | Continues to S1; P1 avatar shows a small alert badge and P2 says "Photo didn't upload. Try again." |
 | Offline | Allowed (profile saves locally); synced later |
 
+### O6 Intro (D16, D18)
+
+Swipe cards shown once to a new sign-up after O5 (stored per person on the phone, `karyavali.intro`; reopened if the app is closed mid-way). They describe the app as it is: the five tabs (D3), New task (T2, autosave) and the search / filter / sort bar (9.9). People who already had a profile (app update, new phone) never get it on their own. P1 Settings "Replay intro" opens it any time.
+
+| Card | Icon | Title | Body |
+|---|---|---|---|
+| 1 | Languages | "Choose your language" | "You can change it any time in Settings → Language." + the P14 options (English selected by default; applies at once) |
+| 2 | List | "My Tasks" | "Tasks assigned to you, from every project, in one list by due date. The tabs below take you to Projects, Search, Inbox and Settings." |
+| 3 | Columns | "Projects and statuses" | "Each task in a project has a status. Projects open in List view; pick Board view, with one column per status, from the ⋯ menu." |
+| 4 | Pen | "New tasks save as you type" | "Tap + and give the task a title; it is saved once you pause. Add a project, assignee or due date if you like. There is no Save button." |
+| 5 | Magnifier | "Search, filter and sort" | "Lists have one bar: a search box, a filter and a sort. Your saved filters are at the top of the filter sheet." |
+| 6 | People | "Share with your people" | "Add people from your contacts to a project or assign them a task. Share a task on WhatsApp." |
+
+| Region | Control | Behaviour |
+|---|---|---|
+| Body | Native paging scroll | Swipe between cards; each card scrolls vertically at large text |
+| Bottom | Page dots | Current dot wide and primary; read as "Card 2 of 6" |
+| Bottom | "Skip" (text button, not on the last card) · "Next" / "Get started" (primary) | Skip and Get started close it for good |
+
+Back (Android): previous card; on the first card it closes like Skip. No swipe-to-dismiss. Screen readers hear "{title}. Card n of 6" on each change; only the card in view is exposed. Reduce Motion: "Next" jumps without the scroll animation.
+
 ### S1 App shell
 
 | Region | Content |
@@ -700,9 +727,11 @@ iOS: large sheet with its own nav stack, "Done" at top right. Android: push with
 | Sync | "All changes saved" (check icon) / "Saving 3 changes…" / "1 change couldn't be saved" + "Details" | Only the error state is tappable → list of failed items with "Copy" / "Dismiss" | M1 |
 | General | "People" | Subtitle "Contacts: On / Off / Limited" → P3 | M0 |
 | General | "Appearance" | "System" / "Light" / "Dark" → P5 | M0 |
+| General | "Language" | Current language in its own script → P14 (D16) | Wave 3 |
 | General | "Default project" | Project name → picker; used by New task outside a project (D7/D8 today: the Personal project) | M1 |
 | General | "Notifications" | → P7 | M2 |
 | Data | "Import and export" | → P11 (12B.12) | M4 |
+| About | "Replay intro" | Opens O6 (D18) | Wave 3 |
 | About | "About Karyavali" | → P6 | M0 |
 | (footer) | "Sign out" | Destructive text button | M0 |
 
@@ -710,7 +739,7 @@ Sign out: alert "Sign out?" / "Your tasks will be removed from this phone. They 
 
 ### P2 Edit profile
 
-Same controls as O5 (avatar, "Change photo", "Name") plus a read-only row "Phone number · +91 98765 43210" with footnote "To use a different number, sign out and sign in with it." Nav: "Cancel" / "Save" (iOS); "←" and "Save" (Android). Save disabled until something changed and name not empty.
+Same controls as O5 (avatar, "Change photo", "Name") plus a read-only row "Phone number · +91 98765 43210" with footnote "To use a different number, sign out and sign in with it." No Save (D14): the name saves after a typing pause, on blur and when leaving; an emptied name shows "Enter your name." and on blur goes back with "Your profile needs a name. It's back to {name}." A new photo saves at once; "Remove photo" asks "Remove your photo?" / "Remove photo" (red) · "Cancel" (D15).
 
 ### P3 People
 
@@ -741,6 +770,10 @@ Fields: country button (default India +91, D1; never the device region) + "Phone
 ### P5 Appearance
 
 Three options with checkmark: "System", "Light", "Dark". Default System. Applies instantly, crossfade 200 ms (none with Reduce Motion). Stored per device.
+
+### P14 Language (D16)
+
+Four options with a checkmark, each in its own script with the English name below the other three: "English", "हिन्दी" (Hindi), "Français" (French), "Deutsch" (German). Default English. Applies at once, stored on the phone and sent to `people.locale` (queued offline). Footer: "Names you give statuses, tags and templates stay as you typed them." Same list as the first O6 card.
 
 ### P6 About
 
@@ -918,11 +951,11 @@ Delete status: "Delete Review?" / "4 tasks are in Review. Move them to:" [status
 
 ### J7 Edit status (sheet)
 
-Fields (D5): "Name" (max 24); "Position": chips "First" · "After {status}" for each other status (Add from J6 defaults to after the last status; "Add status after" from a column ⋯ defaults to after that status); one switch "Counts as done" with the line "Tasks here count as complete in My Tasks and progress." Buttons "Cancel" / "Save" (or "Add"). The stored type is derived: on → Done; off → an existing not-done type is kept, else Not started when the status is first, else In progress. When flipping would leave the project without a status that counts as done, or without the status tasks start in, the switch is disabled and the line says why: "This is the only status that counts as done. Every project needs one." / "Tasks start in this status, so it can't count as done. Every project needs one."
+Fields (D5): "Name" (max 24); "Position": chips "First" · "After {status}" for each other status (Add from J6 defaults to after the last status; "Add status after" from a column ⋯ defaults to after that status); one switch "Counts as done" with the line "Tasks here count as complete in My Tasks and progress." Add status: "Cancel" / "Add" (one Add). Edit status has no Save (D14): the name saves after a typing pause, on blur and when the sheet closes (an emptied name goes back with "A status needs a name. It's back to {name}."); Position and the switch save on tap. The stored type is derived: on → Done; off → an existing not-done type is kept, else Not started when the status is first, else In progress. When flipping would leave the project without a status that counts as done, or without the status tasks start in, the switch is disabled and the line says why: "This is the only status that counts as done. Every project needs one." / "Tasks start in this status, so it can't count as done. Every project needs one."
 
 ### J8 Tags
 
-List: colour dot + name + task count. "+ New tag" (same as J18: a header "+" button, a "New tag" primary button in the empty state, a "+ New tag" row after the list) → inline row with colour picker (9 colours from design-tokens tag palette). Tap → rename/recolour sheet. Delete: "Delete tag "Urgent"?" / "It will be removed from 6 tasks." / "Delete" · "Cancel".
+List: colour dot + name + task count. "+ New tag" (same as J18: a header "+" button, a "New tag" primary button in the empty state, a "+ New tag" row after the list) → inline row with colour picker (9 colours from design-tokens tag palette). Tap → rename/recolour sheet: no Save (D14), the name autosaves (pause, blur, closing the sheet; an emptied name goes back with "A tag needs a name. It's back to {name}."), a colour saves on tap; "New tag" keeps "Cancel" / "Add". Delete: "Delete tag "Urgent"?" / "It will be removed from 6 tasks." / "Delete" · "Cancel".
 
 ### J9 Archived tasks, J10 Deleted tasks, J11 Archived projects
 
@@ -993,7 +1026,7 @@ History entry format: avatar 24 pt · "**You** changed **Priority** from Low to 
 
 Delete: alert "Delete this task?" / "It will be removed for everyone. The owner can restore it from Deleted tasks." (with subtasks: "Its 3 subtasks will be deleted too.") / "Delete" · "Cancel". After delete: pops back.
 
-Archive: no alert (reversible); the screen pops back. (With undo toast if challenge C2 is accepted.)
+Archive asks first (D15): "Archive this task?" / "It moves to Archived tasks. You can restore it anytime." / "Archive" (red) · "Cancel"; then the screen pops back. The card menu Archive (board, List, Linked task) asks the same.
 
 ### T4 Status picker (menu)
 
@@ -1259,7 +1292,7 @@ testIDs: `task.invite-banner`, `task.invite-send`, `task.invite-not-now`.
 | Hidden row | Lock icon · "A task you can't see" · subtitle "In another project" only when it is in a different project from this task (a task-only assignee also sees hidden tasks from the same project, with no subtitle) | Not tappable. Still counts towards Blocked. Screen reader: "A task you can't see. Dimmed." |
 | Footer | "+ Add relation" | → T12. Owner and Members only |
 
-Remove: trailing swipe "Remove", or long-press → "Open", "Remove relation". No alert (it is quick to add back and History records it). Both tasks' History record the removal.
+Remove: trailing swipe "Remove", or long-press → "Open", "Remove relation". Asks first (D15): "Remove this relation?" / "Both tasks stay. History keeps a record." / "Remove" (red) · "Cancel". Both tasks' History record the removal.
 
 testIDs: `task.blocked-badge`, `task.relations-header`, `task.relation-{relationId}`, `task.relation-remove-{relationId}`, `task.relation-hidden-{relationId}`, `task.add-relation`.
 
@@ -1325,7 +1358,7 @@ Opening the task does not scroll to the newest comment; details come first. Comm
 | Attachment strip (conditional, M2b) | Thumbnails 56 pt with "×" (44 pt / 48 dp hit area, label "Remove {name}") | — | Up to 4 per comment |
 | Leading (M2b) | Paperclip button | Label "Attach" | Menu: "Take photo", "Choose photos", "Choose file". Absent in M2a |
 | Field | Multiline | Placeholder "Add a comment" | Grows to 5 lines, then scrolls. Max 4,000 characters; counter "{n} left" after 3,800. Links are detected on send |
-| Trailing | Send button (circle, arrow up) | Label "Send" (edit mode: check icon, label "Save") | Enabled when text is not empty or an attachment is added |
+| Trailing | Send button (circle, arrow up) | Label "Send" (edit mode: check icon, label "Update comment") | Enabled when text is not empty or an attachment is added |
 
 - The composer rides on the keyboard (14.4). Draft text is kept per task on the device until sent.
 - Send: the comment appears at once with a clock and "Sending"; it turns into the relative time when saved. Light haptic. The list scrolls to it.
@@ -1365,7 +1398,7 @@ testIDs: `composer.field`, `composer.send`, `composer.attach`, `composer.attach-
 
 **Long-press menu on a comment.** iOS: native context menu with the reaction bar above the preview (Messages style). Android: modal bottom sheet with the reaction row on top, then the list. Items: "Reply", "Copy text", "Edit" (own), "Delete" (own, red, last).
 
-**Edit.** Own comments, no time limit. The composer switches to edit mode ("Editing comment" bar, text loaded, Save button). Saving shows "Edited" on the comment. Newly added mentions are notified; existing ones are not notified again. History: "**Amit** edited a comment" (tap shows before and after).
+**Edit.** Own comments, no time limit. The composer switches to edit mode ("Editing comment" bar, text loaded, check button labelled "Update comment"; a comment edit keeps an explicit send because it is a message, D14). Saving shows "Edited" on the comment. Newly added mentions are notified; existing ones are not notified again. History: "**Amit** edited a comment" (tap shows before and after).
 
 **Delete.** Own comments only (assumption A27). Alert: "Delete this comment?" / "It will be removed from Comments for everyone. History keeps a copy of the text." / "Delete" · "Cancel". (The earlier wording "keeps a record that it was deleted" suggested the text goes away; under A27 it stays readable in History, so the alert says so.) A comment with replies leaves a placeholder "This comment was deleted." so the thread still reads; without replies it disappears.
 
@@ -1495,6 +1528,22 @@ Container: medium sheet, expands to large.
 Platform: iOS opens `https://wa.me/…` with `Linking`; Android the same, which goes to WhatsApp or WhatsApp Business when installed.
 
 testIDs: `share.sheet`, `share.cancel`, `share.preview`, `share.preview-expand`, `share.row-{personId}`, `share.without-person`, `share.copy`, `share.copied`, `share.send`, `share.next`, `share.next-open`, `share.next-skip`, `share.progress`, `share.done`.
+
+### 12.6.1 WhatsApp templates (F-4d ix, D11)
+
+The message comes from a template. Templates and where they are used are personal (only you see them).
+
+| Where | What |
+|---|---|
+| T11, under the preview | Row "Template · {name}" expands to a radio list (built-ins, then yours), a "Use for this task" checkbox and "Edit templates" (closes T11, opens P15). Picking one changes only this share; the checkbox saves it for the task (unticking removes it). |
+| P1 Settings, General | Row "WhatsApp templates" → P15 |
+| P15 WhatsApp templates | "Default · Used when sharing" (picker; footnote explains task > status > project > default), "Built-in" (Detailed, Short, Reminder: open read-only), "Your templates" (open to edit; long-press "Make a copy" / "Delete" with an alert). Header "New" (off at 20, with a footnote). |
+| P16 Template | Built-in: note "Built-in templates can't be changed…", message, preview, "Make a copy". New (also copies, named "{name} (copy)"): name, message, one "Create" button in the header (D14). Yours: name and message autosave (0.8 s after typing and on leaving a field), "Make a copy", "Delete template" (alert, D15). Under the message: counter (1,000 max), "Insert a field" chips that insert `{field}` at the cursor, a hint for unknown `{names}`. Preview uses the task last opened in T11, else an example task. |
+| J5 Project settings | Section "WhatsApp template": "This project" and "Status: {name}" per status, each a picker with "Default ({name})" first. Shown to every member (it is your own choice). |
+
+Built-ins: Detailed (the `whatsapp-share.md` format plus "Checklist: 2 of 5 done"), Short (bold title, id, link), Reminder ("Just a reminder about *{title}*", due, checklist, link). A line whose fields are all empty is left out.
+
+testIDs: `profile.share-templates-row`, `share-templates.screen|new|default-row|row-{id}|row-delete-{id}|limit|delete-confirm`, `share-template.screen|name-input|body-input|error|unknown|variable-{name}|preview|builtin-note|create|copy|delete`, `share-template-picker.default|option-{id}`, `project-settings.share-template-row|share-template-status-{statusId}`, `share.template-row|template-{id}|template-use-for-task|template-manage`.
 
 ### 12.7 T12 Add relation (sheet)  M2a
 
@@ -2178,7 +2227,7 @@ Container: medium sheet, large when the list is long.
 
 - No date field (D10): a new entry's work date is today; an edited entry keeps its date. Durations read "45m", "2h", "2h 30m", "1d 2h 30m" (days from 24 h), the same on the T3 row, the Table column and History.
 - After "Log time": the fields clear, the entry appears at the top with the new-item highlight, the total updates, light haptic, announcement "Logged 1h 30m. Total 5h 45m."
-- Edit loads the entry into the form with the bar "Editing entry" + "×" and the button "Save".
+- Edit loads the entry into the form with the bar "Editing entry" + "×" and the button "Done editing". No Save (D14): the change saves after a typing pause, on "Done editing", "×", "Done" and when the sheet closes; an entry that isn't valid (0 or over 7 days) is not saved.
 - Over 7 days in one entry (D10b, 10,080 min): "Log up to 7 days at a time." under the fields.
 - Delete alert: "Delete this time entry?" / "{duration} on {date} will be removed. History keeps a record." / "Delete" · "Cancel".
 
@@ -2313,7 +2362,7 @@ Purpose: named sets of people you add often ("Family", "Flatmates"). Groups are 
 | Region | Control | Label / content | Behaviour |
 |---|---|---|---|
 | Nav | Title, trailing | "Groups" · "New" (plus icon, label "New group") | → T10 in Group mode |
-| List | Rows | Two overlapped 28 pt avatars · name · "{n} people" · chevron (iOS) | Tap → P10. Trailing swipe "Delete". Long-press "Rename", "Delete" |
+| List | Rows | Two overlapped 28 pt avatars · name · "{n} people" · chevron (iOS) | Tap → P10. Trailing swipe "Delete". Long-press "Rename" (sheet "Rename group" with the name and "Done"; no Save, D14: the name autosaves), "Delete" |
 | Empty | Empty state | "No groups yet" / "Make a group like Family or Flatmates to add everyone at once." / "New group" | — |
 
 **P10 Group** (push)
@@ -2321,8 +2370,8 @@ Purpose: named sets of people you add often ("Family", "Flatmates"). Groups are 
 | Region | Control | Label / content | Behaviour |
 |---|---|---|---|
 | Nav | Title, trailing | Group name · "Add" (person-plus, label "Add people") | → T10 Group mode (adding) |
-| Field | Text | "Name" | Inline edit, max 40, saves on blur. Empty name restores the old one with "A group needs a name." |
-| Section "PEOPLE · {n}" | 9.4 rows | — | Trailing swipe "Remove"; long-press "Remove from group". No alert |
+| Field | Text | "Name" | Inline edit, max 40, autosaves (D14: typing pause, blur, leaving). Empty name restores the old one with "A group needs a name." |
+| Section "PEOPLE · {n}" | 9.4 rows | — | Trailing swipe "Remove"; long-press "Remove from group". Asks first (D15): "Remove {name} from this group?" / "They stay in your projects and tasks." / "Remove" (red) · "Cancel" |
 | Empty people | Line + button | "No one in this group yet." · "Add people" | — |
 | Footnote | Text | "Only you see this group. Adding it to a task or project adds each person." | — |
 | Footer | Destructive text button | "Delete group" | Alert: "Delete {group}?" / "People stay in your projects and tasks." / "Delete" (red) · "Cancel" |
@@ -2478,7 +2527,7 @@ Container: medium sheet; large for Select (the options list). Android: modal bot
 
 | Region | Control | Label / content | Behaviour |
 |---|---|---|---|
-| Nav | Leading / title / trailing | "Cancel" · "New field" or "Edit field" · "Add" or "Save" | Trailing disabled until valid |
+| Nav | Leading / title / trailing | New: "Cancel" · "New field" · "Add". Edit: — · "Edit field" · "Done" | "Add" disabled until valid. Edit has no Save (D14): valid changes save after a pause and when the sheet closes; an emptied name goes back on blur with "A field needs a name. It's back to {name}." |
 | Field | Text | "Name", placeholder "Cost" | Autofocus on new; max 24 |
 | Section "TYPE" (new field) | Radio list, each with a subtitle | "Text" / "A line of words or numbers" · "Number" / "Amounts, counts and sizes" · "Date" / "A day on the calendar" · "Select" / "One choice from a list" · "Yes or no" / "A switch that's on or off" | Default none; "Add" needs a type |
 | Type (existing field) | Read-only row | "Type" · "Number" | Footnote: "A field's type can't change. Add a new field instead." |
@@ -2495,9 +2544,9 @@ Validation (inline, under the field, icon + text):
 - "Each option needs a name."
 - ""{option}" is already in the list."
 
-Deleting an option that tasks use: alert "Delete the option "{option}"?" / "{field} is cleared on {n} tasks. History keeps a record." (+ "{n} rules use it. They'll be paused.") / "Delete" (red) · "Cancel". An option no task uses is removed without an alert. Renaming an option needs no alert.
+Deleting a saved option always asks (D15): "Delete the option "{option}"?" / "{field} is cleared on {n} tasks. History keeps a record." (only when tasks use it; + "{n} rules use it. They'll be paused.") / "Delete" (red) · "Cancel". A blank option row just added goes without an alert. Renaming an option needs no alert.
 
-Discard: "Cancel" or swipe down with changes → "Discard changes?" / "Discard" · "Keep editing" (T10 pattern).
+Discard (new field only): "Cancel" or swipe down with changes → "Discard changes?" / "Discard" · "Keep editing" (T10 pattern).
 
 On "Add": the sheet closes, the new row appears in J18 with the new-item highlight (14.3), and every task in the project shows the new row in T3 (empty, "Add").
 
@@ -2945,7 +2994,7 @@ Entry: J2 row "Start from a template" (under Description, above the footnote) �
 | Section "STARTERS" | Rows: 40 pt icon (template colour) · name · subtitle · chevron | Built-ins | Tap → J23 |
 | Section "YOUR TEMPLATES" (when any) | Same rows; subtitle "{n} statuses · {n} tasks" | Newest first | Tap → J23. Trailing swipe "Delete"; long-press "Rename", "Delete" |
 
-Rename: text-input dialog "Rename template" (12.14 dialog pattern), errors "You already have a template called "{name}"." Delete alert: "Delete "{template}"?" / "Projects made from it don't change." / "Delete" (red) · "Cancel".
+Rename: text-input dialog "Rename template" (12.14 dialog pattern) with one "Done" (no Save, D14: the name autosaves; a taken or empty name never saves), errors "You already have a template called "{name}"." Delete alert: "Delete "{template}"?" / "Projects made from it don't change." / "Delete" (red) · "Cancel".
 
 **J23 Template preview**
 
@@ -2980,13 +3029,13 @@ Entry: J5 → "Data" → "Save as template…" (Owner). Container: medium sheet.
 
 | Region | Control | Label / content | Behaviour |
 |---|---|---|---|
-| Nav | Leading / title / trailing | "Cancel" · "Save as Template" · "Save" | Disabled while the name is empty |
+| Nav | Leading / title / trailing | "Cancel" · "Save as Template" · "Create" (D14: the one Create) | Disabled while the name is empty |
 | Field | Text | "Name", prefilled with the project name | Max 40 |
 | Section "INCLUDES" | Read-only lines | "Statuses: To do, In progress, Done" · "{n} tags" · "{n} fields" · "{n} rules" (lines at zero left out) | — |
 | Switch | "Open tasks as starter tasks ({n})" / "Titles, notes, subtasks, checklists, priority, tags and fields. No people or dates." | Off | Over 50 open top-level tasks: subtitle adds "Only the first 50 are saved." |
 | Footnote | Text | "Only you see your templates. People, dates, comments and History are never included." | — |
 
-Save: closes the sheet, success haptic, announcement "Saved as a template". Same name as an existing template: alert "Replace "{name}"?" / "Your old template with this name will be replaced." / "Replace" · "Cancel". 20 templates: inline "You have 20 templates. Delete one in New Project → Templates first."
+Save: closes the sheet, success haptic, announcement "Saved as a template". Same name as an existing template: alert "Replace "{name}"?" / "Your old template with this name will be replaced." / "Replace" (red, D15) · "Cancel". 20 templates: inline "You have 20 templates. Delete one in New Project → Templates first."
 
 testIDs: `project-settings.save-template-row`, `save-template.sheet`, `save-template.cancel`, `save-template.save`, `save-template.name-input`, `save-template.name-error`, `save-template.include-tasks`, `save-template.replace-confirm`, `save-template.limit`.
 
@@ -3139,7 +3188,8 @@ Easing: iOS-like spring for physical moves; standard ease-out (0.2, 0, 0, 1) for
 ### 14.5 Autosave and confirmation
 
 - Task detail edits save on change (each field change = one write = one History entry). Typing in title/description saves on blur or after 1 s pause.
-- No "Save" buttons except in sheets that create something (New project, Add by phone number) or edit grouped data (Edit profile).
+- No "Save" buttons (D14). Editing something that exists saves by itself: text after an 800 ms typing pause, on blur and when the screen or sheet closes; choices on tap. An emptied required name goes back to the saved one with "A {thing} needs a name. It's back to {name}." Shared hook `useAutosaveText` (Project settings, Edit profile, Edit status, tags, Edit field, groups, rename dialogs). Creating something keeps one "Create" / "Add" ("Save filter" keeps "Save" in its name dialog: it creates the filter). Rename dialogs and sheets have one "Done". Kept: the rule editor's "Save" (a half-built rule would run) and the comment edit's send ("Update comment").
+- D15 (wave 3): every delete, remove, leave and archive asks first with a red action (`useConfirm` / ConfirmDialog, or a native alert with a destructive button), incl. archive task, archive done tasks, delete a checklist item, remove a relation, remove a person from a group, delete any saved Select option, remove a file that didn't upload, remove photo and replace a template. Not asked: view, lane, column and role changes, unticking in a picker (Linked task, people), "Unassign me" keeps its plain confirm. Older rules below stay where they don't conflict.
 - Confirmation alerts only for: delete, archive project, sign out, delete status/tag, change project key, complete while blocked. M2 adds: delete comment, delete attachment, complete for everyone, unassign me, remove from project, leave project, make owner. Role changes, relations, reactions and cover changes do not confirm (quick to reverse, and History records them). M3 adds: the one-time Linked task warning, move to project, remove a Linked task, delete a time entry, delete a group. M3 does not confirm: adding a Linked task after the first time (untick in the same sheet), making a copy (it opens, and can be deleted), repeat changes, removing a person from a group, view, lane and column changes. M4 adds: delete a field, delete a Select option that tasks use, delete a rule, discard rule or field changes, discard an import after choosing a file, replace or delete a template. The import Review step is the import's confirmation (no extra alert). M4 does not confirm: field values, turning a rule on or off, reordering fields, options or rules, renaming, starting an export, choosing a template.
 
 ---
@@ -3206,7 +3256,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 - No exclamation marks, no emoji, no "Oops". No technical words: never "sync error", "permission denied", "network", "server". Use "save", "connect", "turn on".
 - Glossary words only: Project, Task, Subtask, Status, View, Relations, Linked task, History, People, Not on Karyavali yet, Owner, Member, Viewer, Assignee, Creator, Tags, Priority, Due date, Start date, Checklist, Comments, Attachments, Share, My Tasks. Never: board (as a screen name), ticket, issue, sprint, backlog, epic, watcher, workflow.
 - Dates: "Today", "Tomorrow", "Yesterday", weekday for the next 6 days ("Fri"), else "Fri 5 Dec"; year only when not the current year. Times in the device's 12/24-hour setting.
-- All strings go through i18n keys from day one (K6 is OUT, but strings must be ready).
+- All strings go through i18n keys. The app speaks English, Hindi, French and German (D16); strings are written in English and translated per `engineering/i18n.md`. Stored data (Status, template, task and project names) is never translated.
 - Every string with a count uses the i18n plural form: "1 task" / "2 tasks", "1 person" / "2 people", "1 of 3 done". Never "1 tasks" or "task(s)".
 
 ### 16.2 Strings by screen
@@ -3585,7 +3635,7 @@ Target: **WCAG 2.2 AA** on both platforms, plus Apple and Android platform guide
 | Increase Contrast / bold text | With iOS Increase Contrast, `--border` switches to `--input` value and muted text darkens one step (high-contrast token set in design-tokens.md). Bold Text honoured via system font. |
 | Time limits | None, except OTP validity set by the service; the countdown is announced at start, not every second. |
 | Haptics | Never the only feedback; every haptic pairs with a visual change. |
-| Language | Strings support RTL layout mirroring even though localisation is OUT (i18n-ready). |
+| Language | English, Hindi (Devanagari), French, German (D16), switched without a restart. Push and daily summary use the recipient's language. Tab labels must fit five tabs at 200 % text; pick short words. |
 | Unread (M2) | Inbox unread = dot + semibold sentence + "Unread." at the start of the label. Tab badge count is part of the tab label |
 | Progress ring (M2) | Never arcs alone: the "1 of 3 done" text sits next to it in T3 and in the meta row; the label says "Mark your part done. 1 of 3 done." with checkbox role and state. For someone who is not an assignee: "Complete for everyone. 1 of 3 done." (button role) |
 | Layout at 200% (M2) | Inbox sentences and meta lines wrap with no line limit; facepiles show max 2 + "+n"; the per-person list stacks "Mark done" under the name; reaction chips wrap; the attachment grid drops to 2 columns; the composer grows to 3 lines before scrolling so the comment above stays visible; J12 roles move under the name; T12's type control becomes a radio list; banners stack their two buttons |
@@ -3786,7 +3836,7 @@ Calls I made without asking, per the brief. Each is easy to reverse.
 | A12 | Superseded by A24 (written before task-only access was accepted). |
 | A13 | Deleted tasks have no permanent-delete action in the UI (retention is forever by decision). |
 | A14 | Superseded by D1: the country field defaults to India +91. Local numbers without a "+" code (address book, typed) are read with the SIM / mobile network country, else India; never the device locale. |
-| A15 | Board columns default to To do / In progress / Done for new projects (data model; column id `doing` kept, D17). |
+| A15 | Board columns default to To do / In progress / Done for new projects (data model; column id `doing` kept, D17). Their names are in the creator's app language when the project is made (blank, Personal and imported projects too: "Offen / In Arbeit / Erledigt" in German); afterwards they are data (D16). |
 | A16 | Content icons use Lucide; tab bar icons use SF Symbols on iOS and Material Symbols on Android. |
 | A17 | Statuses: minimum one Not started and one Done per project. |
 | A18 | Project keys are unique among the projects you own, 2–5 characters, A–Z and 0–9, starting with a letter. |

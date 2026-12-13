@@ -1,5 +1,5 @@
 import {
-  BUILT_IN_TEMPLATES,
+  builtInTemplates,
   countStarterTasks,
   templateSummary,
   type BuiltInTemplate,
@@ -7,7 +7,7 @@ import {
   type TemplateDoc,
 } from '@karyavali/shared';
 
-import { fmt } from '@/i18n';
+import { fmt, getLocale, plural } from '@/i18n';
 
 import { TS } from '../strings';
 
@@ -42,7 +42,7 @@ export type ChosenTemplate = {
   includeStarterTasks: boolean;
 };
 
-const count = (n: number, one: string, many: string) => fmt(n === 1 ? one : many, { n });
+const count = (n: number, one: string, other: string) => plural(n, { one, other });
 
 /** "{n} statuses · {n} tasks" (J22 saved template subtitle). */
 export function savedTemplateSubtitle(t: Pick<TemplateContent, 'columns' | 'starterTasks'>) {
@@ -52,8 +52,12 @@ export function savedTemplateSubtitle(t: Pick<TemplateContent, 'columns' | 'star
   });
 }
 
+/**
+ * The built-ins in the app language (D16: app text until a project is made from one; Create then
+ * writes their Statuses, tags, fields and starter tasks in this language).
+ */
 export function builtInEntries(): TemplateEntry[] {
-  return BUILT_IN_TEMPLATES.map((t) => ({
+  return builtInTemplates(getLocale()).map((t) => ({
     kind: 'builtin' as const,
     id: t.key,
     subtitle: t.subtitle,

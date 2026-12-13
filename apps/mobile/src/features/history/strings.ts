@@ -1,9 +1,17 @@
+import { M3_HISTORY_SENTENCES, M4_HISTORY_SENTENCES } from '@karyavali/shared';
+
+import { defineStrings } from '@/i18n/catalog';
+
+import { de } from './strings.de';
+import { fr } from './strings.fr';
+import { hi } from './strings.hi';
+
 /**
  * History strings (ux-spec §16.3 sentences, T3 activity, T8). Feature-local until merged into
  * src/i18n/en.ts. `{actor}` is bolded by the renderer, so sentences are split into a bold actor
  * and the rest.
  */
-export const historyStrings = {
+const en = {
   title: 'History',
   you: 'You',
   someone: 'Someone',
@@ -20,6 +28,11 @@ export const historyStrings = {
     assigneeIds: 'assignees',
   },
   system: 'Karyavali',
+  /**
+   * Verb swaps when the person is the reader ("a=avez|est=êtes"), for languages where "You" takes
+   * another verb form than a name. Empty in English. See domain/viewer-verbs.ts.
+   */
+  youVerbs: '',
   today: 'Today',
   yesterday: 'Yesterday',
   waitingToSync: 'Waiting to sync',
@@ -106,4 +119,10 @@ export const historyStrings = {
     linkHidden: "marked this as blocked by a task you can't see",
     shared: 'shared this on WhatsApp',
   },
+  /** Shared M3/M4 sentences (Linked tasks, copies, time, repeat; fields, rules, imports). */
+  m3: M3_HISTORY_SENTENCES,
+  m4: M4_HISTORY_SENTENCES,
 } as const;
+
+export type HistoryStrings = typeof en;
+export const historyStrings = defineStrings('history', en, { hi, fr, de });

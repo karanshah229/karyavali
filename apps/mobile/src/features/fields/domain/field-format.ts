@@ -25,7 +25,7 @@ import {
 } from '@karyavali/shared';
 
 import { localDayKey } from '@/data/dates';
-import { fmt } from '@/i18n';
+import { dateFormatter, fmt, formatNumber, intlLocale } from '@/i18n';
 
 import { FS } from '../strings';
 
@@ -63,7 +63,9 @@ export function fieldTypeLabel(def: Pick<FieldDef<unknown>, 'type' | 'options'>)
 /** The phone's decimal separator ("." or ","). */
 export function decimalSeparator(locale?: string): string {
   try {
-    const part = new Intl.NumberFormat(locale).formatToParts(1.5).find((p) => p.type === 'decimal');
+    const part = new Intl.NumberFormat(locale ?? intlLocale())
+      .formatToParts(1.5)
+      .find((p) => p.type === 'decimal');
     return part?.value ?? '.';
   } catch {
     return '.';
@@ -72,11 +74,14 @@ export function decimalSeparator(locale?: string): string {
 
 /** "1,250.5" in the phone's number format (up to 4 decimals). */
 export function formatFieldNumber(n: number, locale?: string): string {
-  try {
-    return new Intl.NumberFormat(locale, { maximumFractionDigits: 4 }).format(n);
-  } catch {
-    return String(n);
+  if (locale) {
+    try {
+      return new Intl.NumberFormat(locale, { maximumFractionDigits: 4 }).format(n);
+    } catch {
+      return String(n);
+    }
   }
+  return formatNumber(n, { maximumFractionDigits: 4 });
 }
 
 /**
@@ -109,27 +114,20 @@ export function msToYmd(ms: number): string {
   return localDayKey(ms);
 }
 
-let longDate: Intl.DateTimeFormat | null = null;
-let shortDate: Intl.DateTimeFormat | null = null;
-
 /** "Fri 5 Dec" (T3; 16.1 date rules, never red). */
 export function formatFieldDate(ymd: string): string {
   const ms = ymdToMs(ymd);
   if (ms == null) return ymd;
-  longDate ??= new Intl.DateTimeFormat('en-GB', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  });
-  return longDate.format(ms).replace(',', '');
+  return dateFormatter({ weekday: 'short', day: 'numeric', month: 'short' })
+    .format(ms)
+    .replace(',', '');
 }
 
 /** "5 Dec" (Table cells). */
 export function formatFieldDateShort(ymd: string): string {
   const ms = ymdToMs(ymd);
   if (ms == null) return ymd;
-  shortDate ??= new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
-  return shortDate.format(ms);
+  return dateFormatter({ day: 'numeric', month: 'short' }).format(ms);
 }
 
 // ---------- values ----------
@@ -262,6 +260,30 @@ export function draftValid(draft: FieldDraft, defs: FieldDefs, exceptFieldId?: s
   if (!draft.type) return false;
   const e = draftErrors(draft, defs, exceptFieldId);
   return e.name === null && e.options === null;
+}
+
+/**
+ * D14 Edit field autosave: what of the draft can be saved now, or null. The name saves when valid
+ * and changed; options save when the list (blank rows just added left out) is valid and changed.
+ */
+export function editChanges(
+  draft: FieldDraft,
+  def: FieldDef<unknown>,
+  defs: FieldDefs,
+  fieldId: string,
+): { name?: string; options?: FieldOption[] } | null {
+  const out: { name?: string; options?: FieldOption[] } = {};
+  if (draft.name.trim() !== def.name && validateFieldName(draft.name, defs, fieldId) === null)
+    out.name = draft.name;
+  if (def.type === 'select') {
+    const savedIds = new Set(fieldOptions(def).map((o) => o.id));
+    const options = draft.options.filter((o) => o.name.trim() !== '' || savedIds.has(o.id));
+    const key = (list: readonly FieldOption[]) =>
+      JSON.stringify(list.map((o) => [o.id, o.name.trim()]));
+    if (validateFieldOptions(options) === null && key(options) !== key(fieldOptions(def)))
+      out.options = options;
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 /** Options the edit removes (J19 option-delete alert, rules pause). */

@@ -95,7 +95,7 @@ describe('planTaskNotifications', () => {
     const r = planTaskNotifications(b, moved, ctx({ commenterIds: ['dan', 'alice'] }));
     // carol (creator) and dan (commenter) can't see it: not members, not assigned.
     expect(byRecipient(r)).toEqual({ bob: 'status_moved' });
-    expect(r[0]?.meta.statusName).toBe('Doing');
+    expect(r[0]?.meta.statusName).toBe('In progress');
     const done = task({ ...b, columnId: 'done', statusCategory: 'done' });
     const r2 = planTaskNotifications(b, done, ctx({ memberIds: ['alice', 'bob', 'carol'] }));
     expect(byRecipient(r2)).toEqual({ bob: 'completed', carol: 'completed' });

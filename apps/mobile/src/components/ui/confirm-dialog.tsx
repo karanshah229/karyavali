@@ -31,6 +31,43 @@ type ConfirmDialogProps = {
   children?: React.ReactNode;
 };
 
+/** What `useConfirm().confirm` asks. `destructive` defaults to true (D15). */
+export type ConfirmRequest = Omit<ConfirmDialogProps, 'open' | 'onClose' | 'children'>;
+
+/**
+ * D15: one way to ask before a delete, remove, leave or archive. `confirm(request)` opens the
+ * alert; render `element` once in the screen or sheet. The action button is red unless
+ * `destructive: false`. Cancel or the backdrop do nothing.
+ */
+export function useConfirm(): {
+  confirm(request: ConfirmRequest): void;
+  element: React.ReactElement;
+} {
+  const [request, setRequest] = React.useState<ConfirmRequest | null>(null);
+  const [open, setOpen] = React.useState(false);
+  const confirm = React.useCallback((next: ConfirmRequest) => {
+    setRequest(next);
+    setOpen(true);
+  }, []);
+  const element = (
+    <ConfirmDialog
+      open={open && request !== null}
+      onClose={() => setOpen(false)}
+      title={request?.title ?? ''}
+      description={request?.description}
+      confirmLabel={request?.confirmLabel ?? ''}
+      cancelLabel={request?.cancelLabel}
+      destructive={request?.destructive ?? true}
+      confirmTestID={request?.confirmTestID}
+      cancelTestID={request?.cancelTestID}
+      testID={request?.testID}
+      portalHost={request?.portalHost}
+      onConfirm={() => request?.onConfirm()}
+    />
+  );
+  return { confirm, element };
+}
+
 /**
  * Alert for decisions with consequences (ux-spec §7, §14.5): delete, archive project, delete
  * status/tag, change key. Buttons say what happens; destructive in red.

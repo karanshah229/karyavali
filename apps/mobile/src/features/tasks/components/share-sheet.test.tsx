@@ -3,6 +3,7 @@ import * as React from 'react';
 import { AppState, Linking, Share } from 'react-native';
 
 import { TestIds } from '@/constants/test-ids';
+import { setShareTemplateUse } from '@/data/share-templates';
 
 import { ShareSheet, type ShareSheetHandle } from './share-sheet';
 import { logShare, useWhatsAppInstalled } from '../data/share';
@@ -10,6 +11,14 @@ import { logShare, useWhatsAppInstalled } from '../data/share';
 jest.mock('../data/share', () => ({
   logShare: jest.fn(),
   useWhatsAppInstalled: jest.fn(() => true),
+}));
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+const mockTemplates: { data: { id: string; name: string; body: string }[] } = { data: [] };
+const mockUses: { data: Record<string, unknown>[] } = { data: [] };
+jest.mock('@/data/share-templates', () => ({
+  useShareTemplates: () => ({ data: mockTemplates.data, loading: false }),
+  useShareTemplateUses: () => ({ data: mockUses.data, loading: false }),
+  setShareTemplateUse: jest.fn(),
 }));
 
 const info = {
@@ -35,6 +44,8 @@ const names = [
 let appStateHandler: ((s: string) => void) | null = null;
 beforeEach(() => {
   jest.clearAllMocks();
+  mockTemplates.data = [];
+  mockUses.data = [];
   appStateHandler = null;
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
     appStateHandler = handler as (s: string) => void;
@@ -54,6 +65,7 @@ async function open(only?: string[], list = recipients) {
       recipients={list}
       assigneeNames={names}
       deepLink="karyavali://project/p1/task/t1"
+      statusId="doing"
     />,
   );
   await act(async () => ref.current?.present(only ? { only } : undefined));
@@ -114,5 +126,48 @@ describe('ShareSheet (T11)', () => {
     await fireEvent.press(screen.getByTestId(TestIds.share.send));
     expect(share).toHaveBeenCalledWith({ message: expect.not.stringContaining('Hi ') });
     (useWhatsAppInstalled as jest.Mock).mockReturnValue(true);
+  });
+
+  it('uses the most specific template and lets the user pick another for this share', async () => {
+    mockTemplates.data = [{ id: 'mine', name: 'Team', body: 'Team: {title} for {name}' }];
+    mockUses.data = [
+      {
+        scope: 'global',
+        projectId: null,
+        statusId: null,
+        taskId: null,
+        templateId: 'builtin_short',
+      },
+      { scope: 'status', projectId: 'p1', statusId: 'doing', taskId: null, templateId: 'mine' },
+    ];
+    await open();
+    expect(screen.getByTestId(TestIds.shareTemplates.shareRow)).toHaveTextContent(/Team/);
+    expect(screen.getByTestId(TestIds.share.preview)).toHaveTextContent(
+      'Team: Buy router for Amit',
+    );
+
+    await fireEvent.press(screen.getByTestId(TestIds.shareTemplates.shareRow));
+    await fireEvent.press(screen.getByTestId(TestIds.shareTemplates.shareOption('builtin_short')));
+    expect(screen.getByTestId(TestIds.share.preview)).toHaveTextContent(
+      /^Buy router\s+\(HOME-12\)/,
+    );
+    await fireEvent.press(screen.getByTestId(TestIds.shareTemplates.shareUseForTask));
+    expect(setShareTemplateUse).toHaveBeenCalledWith(
+      { scope: 'task', projectId: 'p1', taskId: 't1' },
+      'builtin_short',
+    );
+    await fireEvent.press(screen.getByTestId(TestIds.share.send));
+    expect(Linking.openURL).toHaveBeenCalledWith(
+      expect.stringMatching(/text=\*Buy%20router\*%20%20\(HOME-12\)%0AOpen/),
+    );
+  });
+
+  it('falls back to Detailed when the chosen template was deleted', async () => {
+    mockUses.data = [
+      { scope: 'task', projectId: 'p1', statusId: null, taskId: 't1', templateId: 'gone' },
+    ];
+    await open();
+    expect(screen.getByTestId(TestIds.shareTemplates.shareRow)).toHaveTextContent(/Detailed/);
+    expect(screen.getByTestId(TestIds.share.preview)).toHaveTextContent(/Hi Amit,/);
   });
 });

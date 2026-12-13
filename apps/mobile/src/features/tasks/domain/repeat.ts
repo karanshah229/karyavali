@@ -25,12 +25,10 @@ import {
 import { localDayKey } from '@/data/dates';
 import { millis } from '@/data/mappers';
 import type { TaskDoc } from '@/data/types';
-import { fmt } from '@/i18n';
+import { fmt, getLocale, plural } from '@/i18n';
 import { deviceClock } from '@/lib/device-clock';
 
 import { m3Strings as M } from '../m3-strings';
-
-const R = M.repeat;
 
 /** The zone a new repeat is counted in: this phone's (A68). */
 export function repeatTimeZone(): string {
@@ -62,22 +60,27 @@ export const FIXED_PRESETS: readonly FixedPreset[] = [
 
 /** "Every day", "Every week on Friday", "Every month on the 5th", "Every year on 5 December". */
 export function presetLabel(preset: FixedPreset, due: DueInfo, tz: string): string {
-  if (preset === 'daily') return R.daily;
-  if (preset === 'weekdays') return R.weekdays;
+  if (preset === 'daily') return M.repeat.daily;
+  if (preset === 'weekdays') return M.repeat.weekdays;
   const rec = buildRecurrence({ rule: presetRule(preset, due, tz), due, seriesId: 'label' });
-  return recurrenceSummary(rec);
+  return repeatSummary(rec);
+}
+
+/** "Every week on Friday" in the app language (`recurrenceSummary` words, packages/shared). */
+export function repeatSummary(r: Parameters<typeof recurrenceSummary>[0]): string {
+  return recurrenceSummary(r, getLocale());
 }
 
 const lowerFirst = (s: string) => (s ? s[0]?.toLowerCase() + s.slice(1) : s);
 
 /** "Repeats every week on Friday" (T3 line under Due date, T22 summary). */
 export function repeatsLine(r: Parameters<typeof recurrenceSummary>[0]): string {
-  return fmt(R.repeatsLine, { rule: lowerFirst(recurrenceSummary(r)) });
+  return fmt(M.repeat.repeatsLine, { rule: lowerFirst(repeatSummary(r)) });
 }
 
 /** Screen-reader word for the card/row repeat icon: "Repeats weekly". */
 export function repeatIconLabel(r: Pick<Recurrence, 'freq'>): string {
-  return fmt(R.spokenIcon, { freq: R.freqWords[r.freq] ?? '' });
+  return fmt(M.repeat.spokenIcon, { freq: M.repeat.freqWords[r.freq] ?? '' });
 }
 
 /**
@@ -195,47 +198,34 @@ export function draftSummary(draft: CustomDraft, due: DueInfo, tz: string): stri
 
 /** "day" / "days" etc., following the number. */
 export function unitWord(unit: RepeatUnit, n: number): string {
-  const [one, many] = R.units[unit];
-  return n === 1 ? one : many;
+  const [one, other] = M.repeat.units[unit];
+  return plural(n, { one, other });
 }
 
 /** "On day 5" · "On the first Friday" ("last" when it is the 5th of its kind). */
 export function monthOptionLabels(due: DueInfo, tz: string): { day: string; weekday: string } {
   const d = dueParts(due, tz).date;
   const week = weekOfMonth(d);
+  const o = M.repeat.ordinals;
   const words: Record<string, string> = {
-    '1': 'first',
-    '2': 'second',
-    '3': 'third',
-    '4': 'fourth',
-    '-1': 'last',
+    '1': o.first,
+    '2': o.second,
+    '3': o.third,
+    '4': o.fourth,
+    '-1': o.last,
   };
-  const dayName = DAY_LONG[weekdayOf(d)];
+  const dayName = dayLong(weekdayOf(d));
   return {
-    day: fmt(R.onDay, { n: d.day }),
-    weekday: fmt(R.onThe, { ordinal: words[String(week)] ?? 'first', weekday: dayName }),
+    day: fmt(M.repeat.onDay, { n: d.day }),
+    weekday: fmt(M.repeat.onThe, { ordinal: words[String(week)] ?? o.first, weekday: dayName }),
   };
 }
 
-export const DAY_LONG: Record<Weekday, string> = {
-  mon: 'Monday',
-  tue: 'Tuesday',
-  wed: 'Wednesday',
-  thu: 'Thursday',
-  fri: 'Friday',
-  sat: 'Saturday',
-  sun: 'Sunday',
-};
+/** "Monday" in the app language (read at render time). */
+export const dayLong = (d: Weekday): string => M.repeat.dayNames[d];
 
-export const DAY_SHORT: Record<Weekday, string> = {
-  mon: 'Mon',
-  tue: 'Tue',
-  wed: 'Wed',
-  thu: 'Thu',
-  fri: 'Fri',
-  sat: 'Sat',
-  sun: 'Sun',
-};
+/** "Mon" in the app language (read at render time). */
+export const dayShort = (d: Weekday): string => M.repeat.dayShort[d];
 
 /** Weekdays in the locale's order (first day of week from the device; Monday by default). */
 export function weekdayOrder(

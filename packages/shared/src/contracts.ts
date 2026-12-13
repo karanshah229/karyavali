@@ -19,6 +19,7 @@ import { computeResponsibleIds, defaultColumns } from './task';
 import { defaultCompletionMode, isTaskComplete } from './completion';
 import { keyBetween } from './ordering';
 import { isYmdKey } from './dates';
+import type { Locale } from './locale';
 import type {
   ChecklistItem,
   Column,
@@ -105,6 +106,8 @@ export interface NewProjectInput {
   defaultCompletionMode?: CompletionMode;
   /** Keys of the caller's other projects (A18: unique among your projects). */
   keysInUse?: readonly string[];
+  /** Creator's app language: names the default statuses (D16). English when missing. */
+  locale?: Locale;
 }
 
 export interface NewProjectDocs<TS> {
@@ -137,7 +140,7 @@ export function buildNewProject<TS = ServerTimeMarker>(
     nextNumber: 1,
     ownerId: input.ownerId,
     memberIds: [input.ownerId],
-    columns: defaultColumns(),
+    columns: defaultColumns(input.locale),
     tags: {},
     defaultCompletionMode: defaultCompletionMode(input.defaultCompletionMode),
     archived: false,

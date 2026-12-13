@@ -1,4 +1,9 @@
-import { taskStrings } from '../strings';
+import {
+  formatDayMonth as formatDayMonthIn,
+  formatRelativeDate,
+  formatTime as formatTimeIn,
+  formatWeekday,
+} from '@/i18n/format';
 
 const DAY_MS = 86_400_000;
 
@@ -25,42 +30,16 @@ export function addDays(ms: number, days: number): number {
   return d.getTime();
 }
 
-// Intl objects are costly to build: create once (vercel-react-native-skills js-hoist-intl).
-let weekdayFmt: Intl.DateTimeFormat | null = null;
-let dayMonthFmt: Intl.DateTimeFormat | null = null;
-let dayMonthYearFmt: Intl.DateTimeFormat | null = null;
-let timeFmt: Intl.DateTimeFormat | null = null;
-let longWeekdayFmt: Intl.DateTimeFormat | null = null;
+const longWeekday = (ms: number) => formatWeekday(ms, 'long');
 
-function weekday(ms: number): string {
-  weekdayFmt ??= new Intl.DateTimeFormat('en-GB', { weekday: 'short' });
-  return weekdayFmt.format(ms);
-}
-
-function longWeekday(ms: number): string {
-  longWeekdayFmt ??= new Intl.DateTimeFormat('en-GB', { weekday: 'long' });
-  return longWeekdayFmt.format(ms);
-}
-
-/** "Fri 5 Dec" / "Fri 5 Dec 2027" (ux-spec §16.1). */
+/** "Fri 5 Dec" / "Fri 5 Dec 2027" (ux-spec §16.1), in the app language (i18n/format.ts). */
 export function formatDayMonth(ms: number, nowMs: number): string {
-  const sameYear = new Date(ms).getFullYear() === new Date(nowMs).getFullYear();
-  if (sameYear) {
-    dayMonthFmt ??= new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
-    return `${weekday(ms)} ${dayMonthFmt.format(ms)}`;
-  }
-  dayMonthYearFmt ??= new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-  return `${weekday(ms)} ${dayMonthYearFmt.format(ms)}`;
+  return formatDayMonthIn(ms, nowMs);
 }
 
-/** Time in the device's 12/24-hour setting. */
+/** Time in the device's 12/24-hour setting (English) or the app language's format. */
 export function formatTime(ms: number): string {
-  timeFmt ??= new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
-  return timeFmt.format(ms);
+  return formatTimeIn(ms);
 }
 
 /**
@@ -68,13 +47,7 @@ export function formatTime(ms: number): string {
  * ("Fri"), else "Fri 5 Dec" (year only when not this year). With `hasTime`, adds the time.
  */
 export function formatDate(ms: number, nowMs: number, hasTime = false): string {
-  const diff = dayDiff(nowMs, ms);
-  let day: string;
-  if (diff === 0) day = taskStrings.date.today;
-  else if (diff === 1) day = taskStrings.date.tomorrow;
-  else if (diff === -1) day = taskStrings.date.yesterday;
-  else if (diff > 1 && diff < 7) day = weekday(ms);
-  else day = formatDayMonth(ms, nowMs);
+  const day = formatRelativeDate(ms, nowMs);
   return hasTime ? `${day} ${formatTime(ms)}` : day;
 }
 

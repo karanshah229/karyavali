@@ -1,5 +1,15 @@
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
-import { ArrowDownUp, Bell, CircleAlert, Info, Palette, UsersRound } from 'lucide-react-native';
+import {
+  ArrowDownUp,
+  Bell,
+  CircleAlert,
+  CirclePlay,
+  Info,
+  Languages,
+  MessageCircle,
+  Palette,
+  UsersRound,
+} from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
@@ -26,10 +36,14 @@ import { IES } from '@/features/import-export/strings';
 import { readPermission } from '@/features/notifications/data/push';
 import { useNotifyLocal } from '@/features/notifications/stores/notify-local';
 import { NS } from '@/features/notifications/strings';
+import { INTRO_PATH } from '@/features/onboarding/hooks/use-intro-gate';
+import { OS } from '@/features/onboarding/strings';
 import { signOutAndClear } from '@/features/session/firebase-session';
+import { shareTemplatesHref } from '@/features/share-templates/navigation';
+import { STS } from '@/features/share-templates/strings';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { isOnlineNow } from '@/hooks/use-network';
-import { fmt, S } from '@/i18n';
+import { fmt, LOCALE_NATIVE_NAMES, S, useLocale } from '@/i18n';
 import { formatInternational } from '@/lib/phone';
 import { useAuthStore } from '@/stores/auth';
 import { usePendingWrites } from '@/stores/pending-writes';
@@ -50,6 +64,7 @@ export function ProfileScreen() {
   const permission = useContactsStore((s) => s.permission);
   const { preference } = useColorScheme();
   const pushPermission = useNotifyLocal((s) => s.permission);
+  const locale = useLocale();
   const [dialog, setDialog] = React.useState<SignOutDialog>(null);
 
   useFocusEffect(
@@ -134,6 +149,14 @@ export function ProfileScreen() {
             onPress={() => router.push('/profile/appearance')}
           />
           <ListRow
+            testID={TestIds.intro.languageRow}
+            icon={Languages}
+            title={OS.language.row}
+            value={LOCALE_NATIVE_NAMES[locale]}
+            navigates
+            onPress={() => router.push('/profile/language' as never)}
+          />
+          <ListRow
             testID={TestIds.notifications.profileRow}
             icon={Bell}
             title={NS.profileRow}
@@ -142,6 +165,13 @@ export function ProfileScreen() {
             }
             navigates
             onPress={() => router.push('/profile/notifications' as never)}
+          />
+          <ListRow
+            testID={TestIds.shareTemplates.profileRow}
+            icon={MessageCircle}
+            title={STS.row}
+            navigates
+            onPress={() => router.push(shareTemplatesHref())}
           />
         </ListSection>
 
@@ -156,6 +186,12 @@ export function ProfileScreen() {
         </ListSection>
 
         <ListSection>
+          <ListRow
+            testID={TestIds.intro.replayRow}
+            icon={CirclePlay}
+            title={OS.replayIntro}
+            onPress={() => router.push(INTRO_PATH as never)}
+          />
           <ListRow
             testID={TestIds.profile.aboutRow}
             icon={Info}

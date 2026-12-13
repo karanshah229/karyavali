@@ -5,19 +5,11 @@ import { View } from 'react-native';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { useIsOnline } from '@/hooks/use-network';
-import { S } from '@/i18n';
+import { formatDate, S } from '@/i18n';
 
-/** "Saturday, 29 November" in the device locale. */
+/** "Saturday, 29 November" in the app language. */
 export function formatToday(date: Date): string {
-  try {
-    return new Intl.DateTimeFormat(undefined, {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-    }).format(date);
-  } catch {
-    return date.toDateString();
-  }
+  return formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
 /**

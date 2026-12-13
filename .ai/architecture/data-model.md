@@ -44,7 +44,7 @@ erDiagram
 | phoneKey | string | HMAC of E.164 with a server secret; used for matching and uniqueness |
 | authUid | string? | Firebase Auth uid once active |
 | createdAt, claimedAt | timestamp | |
-| theme, locale | string | profile prefs |
+| theme, locale | string | profile prefs. `locale` (D16): `en` \| `hi` \| `fr` \| `de`, set through `updateProfile` (stores the language of a tag: `hi-IN` → `hi`) from onboarding (O6) or Settings → Language (P14); server text (push, daily summary) uses it, missing = English. The phone keeps its own copy (`karyavali.locale`) and adopts this value only when nothing was picked on that phone. |
 
 Clients get another person's `displayName`, `avatarUrl`, `state` through a **public projection** `peoplePublic/{personId}` (written by Functions). The raw `people` doc is private.
 
@@ -150,6 +150,7 @@ Server time only (decided): offline edits appear at sync time.
 | `savedFilters/{id}` | name, query object | M2 |
 | `pins/{id}` | pinned project or task | M1 |
 | `groups/{id}` | name, memberPersonIds (G4; see M3 additions) | M3 |
+| `shareTemplates/{id}`, `shareTemplateUses/{id}` | WhatsApp templates and where each is used (see "WhatsApp templates") | F-4d ix |
 
 ### Realtime Database (presence only)  (M3)
 
@@ -498,6 +499,19 @@ M4 (Power) backend as built. Contracts live in `packages/shared/src/{fields,auto
 - Repeats (coordinator request): the next task's short number is reserved when it is made, and `recurrence_spawned.meta.nextShortId` names it (with `dueAtMs/dueHasTime/dueDate`).
 - `MEMBER_VIA` gains `import`.
 - Index added: `tasks` `columnId` ASC, `order` DESC (import appends after the last task of a status).
+
+## WhatsApp templates (F-4d ix, D11, 2026-12-13)
+
+Personal; never shared with project members. Contracts in `packages/shared/src/shareTemplates.ts`.
+
+| Path | Fields | Limits |
+|---|---|---|
+| `people/{pid}/shareTemplates/{id}` | `{name, body, copiedFrom (built-in or own id, or null), createdAt, updatedAt}` | 20 per person (app); name 1–40, body 1–1,000 (rules) |
+| `people/{pid}/shareTemplateUses/{useId}` | `{scope: global\|project\|status\|task, projectId, statusId (column id), taskId, templateId, updatedAt}` | One doc per place; id is `global`, `project~P`, `status~P~S` or `task~P~T` (rules check it matches) |
+
+- Built-ins (`builtin_detailed`, `builtin_short`, `builtin_reminder`) exist only in code; the rules refuse `builtin_*` ids. The first is used when nothing is set.
+- Which template a share uses: task > status > project > global > Detailed (`resolveShareTemplate`). A use whose template was deleted is skipped; deleting a template also deletes its uses (one batch).
+- Body variables: `{name}` (recipient), `{title}`, `{id}`, `{status}`, `{project}`, `{due}`, `{priority}`, `{assignees}` (others), `{checklist}` ("2 of 5 done"), `{blockedBy}`, `{notes}` (120-character excerpt), `{link}` (open/install line). `renderShareTemplate`: a line, or a " · " part, whose variables are all empty is left out; unknown `{names}` stay as written; `{{` `}}` give literal braces; values are inserted once (not re-expanded).
 
 ## Queries and indexes
 

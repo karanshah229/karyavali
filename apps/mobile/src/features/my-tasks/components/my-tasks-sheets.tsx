@@ -11,7 +11,7 @@ import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { BS } from '@/features/board/strings';
-import { fmt } from '@/i18n';
+import { plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import { myTasksStrings as M } from '../strings';
@@ -62,9 +62,7 @@ export function MyTasksFilterSheet({
   const showLabel =
     count === 0
       ? BS.filters.none
-      : count === 1
-        ? BS.filters.showOne
-        : fmt(BS.filters.show, { n: count });
+      : plural(count, { one: BS.filters.showOne, other: BS.filters.show });
   return (
     <Sheet
       ref={ref}

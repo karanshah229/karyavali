@@ -49,7 +49,7 @@ import {
 } from '@/features/tasks/hooks/use-people-directory';
 import { taskHref } from '@/features/tasks/navigation';
 import { newTaskHref } from '@/features/tasks/new-task';
-import { fmt } from '@/i18n';
+import { fmt, formatDate, plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
@@ -71,15 +71,7 @@ const LINGER_MS = 1500;
 
 /** F-4c: today's date for the header, short and localised ("Sat, 12 Dec"). */
 export function formatTodayShort(date: Date): string {
-  try {
-    return new Intl.DateTimeFormat(undefined, {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-    }).format(date);
-  } catch {
-    return date.toDateString();
-  }
+  return formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 const NO_SECTIONS: readonly string[] = [];
@@ -466,11 +458,11 @@ function Item({
         role="button"
         accessibilityState={{ expanded }}
         accessibilityHint={expanded ? M.sectionCollapseHint : M.sectionExpandHint}
-        accessibilityLabel={
-          item.count === 1
-            ? fmt(M.sectionLabelOne, { title: item.title })
-            : fmt(M.sectionLabel, { title: item.title, n: item.count })
-        }
+        accessibilityLabel={plural(
+          item.count,
+          { one: M.sectionLabelOne, other: M.sectionLabel },
+          { title: item.title },
+        )}
       >
         <Icon
           as={expanded ? ChevronDown : ChevronRight}
@@ -493,11 +485,11 @@ function Item({
         className="flex-row items-center gap-1.5 bg-background px-4 pb-1 pt-4"
         accessible
         role="heading"
-        accessibilityLabel={
-          item.count === 1
-            ? fmt(M.sectionLabelOne, { title: item.title })
-            : fmt(M.sectionLabel, { title: item.title, n: item.count })
-        }
+        accessibilityLabel={plural(
+          item.count,
+          { one: M.sectionLabelOne, other: M.sectionLabel },
+          { title: item.title },
+        )}
       >
         {overdue ? <Icon as={CircleAlert} size={14} className="text-destructive" /> : null}
         {item.taskOnly ? (

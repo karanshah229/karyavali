@@ -25,6 +25,7 @@
  * same number of days.
  */
 import { stampPatch, serverTimeOr, type Patch, type ServerTimeMarker } from './contracts';
+import type { Locale } from './locale';
 import {
   addDays,
   addMonthsClamped,
@@ -455,35 +456,30 @@ export function followingRecurrence(
 
 // ---------------------------------------------------------------- words
 
-const DAY_NAME: Record<Weekday, string> = {
-  mon: 'Monday',
-  tue: 'Tuesday',
-  wed: 'Wednesday',
-  thu: 'Thursday',
-  fri: 'Friday',
-  sat: 'Saturday',
-  sun: 'Sunday',
-};
-const MONTH_NAME = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-const WEEK_WORD: Record<string, string> = {
-  '1': 'first',
-  '2': 'second',
-  '3': 'third',
-  '4': 'fourth',
-  '-1': 'last',
+/** Words for `recurrenceSummary` in one language (D16). `{n}`, `{every}`, `{days}`... are filled in. */
+export type RecurrenceWords = {
+  /** Interval 1 / more: "Every week" / "Every {n} weeks". */
+  every: Record<Recurrence['freq'], { one: string; other: string }>;
+  /** Weekly, Monday to Friday. */
+  weekday: string;
+  /** "{every} on {days}". */
+  onDays: string;
+  /** "{every} on the {day}" ({day} = `dayOfMonth`). */
+  onMonthDay: string;
+  /** "{every} on the {week} {weekday}". */
+  onMonthWeekday: string;
+  /** "{every} on {day} {month}". */
+  onYearDay: string;
+  /** Monthly day: 1 → "1st" / "1er" / "1." / "1". */
+  dayOfMonth: (n: number) => string;
+  /** Day in a date ("5 December"): 1 → "1" / "1er" / "1.". */
+  dayInDate: (n: number) => string;
+  /** Week of the month: first … fourth, last (-1). */
+  week: Record<'1' | '2' | '3' | '4' | '-1', string>;
+  dayNames: Record<Weekday, string>;
+  monthNames: readonly string[];
+  listSep: string;
+  listAnd: string;
 };
 
 /** 1st, 2nd, 3rd, 4th, 11th, 21st... */
@@ -494,35 +490,215 @@ export function ordinal(n: number): string {
   return `${n}${suffix}`;
 }
 
-function list(words: string[]): string {
-  if (words.length <= 1) return words.join('');
-  return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1] ?? ''}`;
-}
+export const RECURRENCE_WORDS: Record<Locale, RecurrenceWords> = {
+  en: {
+    every: {
+      daily: { one: 'Every day', other: 'Every {n} days' },
+      weekly: { one: 'Every week', other: 'Every {n} weeks' },
+      monthly: { one: 'Every month', other: 'Every {n} months' },
+      yearly: { one: 'Every year', other: 'Every {n} years' },
+    },
+    weekday: 'Every weekday',
+    onDays: '{every} on {days}',
+    onMonthDay: '{every} on the {day}',
+    onMonthWeekday: '{every} on the {week} {weekday}',
+    onYearDay: '{every} on {day} {month}',
+    dayOfMonth: ordinal,
+    dayInDate: (n) => String(n),
+    week: { '1': 'first', '2': 'second', '3': 'third', '4': 'fourth', '-1': 'last' },
+    dayNames: {
+      mon: 'Monday',
+      tue: 'Tuesday',
+      wed: 'Wednesday',
+      thu: 'Thursday',
+      fri: 'Friday',
+      sat: 'Saturday',
+      sun: 'Sunday',
+    },
+    monthNames: [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ],
+    listSep: ', ',
+    listAnd: ' and ',
+  },
+  hi: {
+    every: {
+      daily: { one: 'हर दिन', other: 'हर {n} दिन' },
+      weekly: { one: 'हर हफ़्ते', other: 'हर {n} हफ़्ते' },
+      monthly: { one: 'हर महीने', other: 'हर {n} महीने' },
+      yearly: { one: 'हर साल', other: 'हर {n} साल' },
+    },
+    weekday: 'हर कार्यदिवस',
+    onDays: '{every} {days} को',
+    onMonthDay: '{every} {day} तारीख को',
+    onMonthWeekday: '{every} {week} {weekday} को',
+    onYearDay: '{every} {day} {month} को',
+    dayOfMonth: (n) => String(n),
+    dayInDate: (n) => String(n),
+    week: { '1': 'पहले', '2': 'दूसरे', '3': 'तीसरे', '4': 'चौथे', '-1': 'आख़िरी' },
+    dayNames: {
+      mon: 'सोमवार',
+      tue: 'मंगलवार',
+      wed: 'बुधवार',
+      thu: 'गुरुवार',
+      fri: 'शुक्रवार',
+      sat: 'शनिवार',
+      sun: 'रविवार',
+    },
+    monthNames: [
+      'जनवरी',
+      'फ़रवरी',
+      'मार्च',
+      'अप्रैल',
+      'मई',
+      'जून',
+      'जुलाई',
+      'अगस्त',
+      'सितंबर',
+      'अक्टूबर',
+      'नवंबर',
+      'दिसंबर',
+    ],
+    listSep: ', ',
+    listAnd: ' और ',
+  },
+  fr: {
+    every: {
+      daily: { one: 'Tous les jours', other: 'Tous les {n} jours' },
+      weekly: { one: 'Toutes les semaines', other: 'Toutes les {n} semaines' },
+      monthly: { one: 'Tous les mois', other: 'Tous les {n} mois' },
+      yearly: { one: 'Tous les ans', other: 'Tous les {n} ans' },
+    },
+    weekday: 'Tous les jours ouvrés',
+    onDays: '{every} le {days}',
+    onMonthDay: '{every} le {day}',
+    onMonthWeekday: '{every} le {week} {weekday}',
+    onYearDay: '{every} le {day} {month}',
+    dayOfMonth: (n) => (n === 1 ? '1er' : String(n)),
+    dayInDate: (n) => (n === 1 ? '1er' : String(n)),
+    week: { '1': 'premier', '2': 'deuxième', '3': 'troisième', '4': 'quatrième', '-1': 'dernier' },
+    dayNames: {
+      mon: 'lundi',
+      tue: 'mardi',
+      wed: 'mercredi',
+      thu: 'jeudi',
+      fri: 'vendredi',
+      sat: 'samedi',
+      sun: 'dimanche',
+    },
+    monthNames: [
+      'janvier',
+      'février',
+      'mars',
+      'avril',
+      'mai',
+      'juin',
+      'juillet',
+      'août',
+      'septembre',
+      'octobre',
+      'novembre',
+      'décembre',
+    ],
+    listSep: ', ',
+    listAnd: ' et ',
+  },
+  de: {
+    every: {
+      daily: { one: 'Jeden Tag', other: 'Alle {n} Tage' },
+      weekly: { one: 'Jede Woche', other: 'Alle {n} Wochen' },
+      monthly: { one: 'Jeden Monat', other: 'Alle {n} Monate' },
+      yearly: { one: 'Jedes Jahr', other: 'Alle {n} Jahre' },
+    },
+    weekday: 'Jeden Werktag',
+    onDays: '{every} am {days}',
+    onMonthDay: '{every} am {day}',
+    onMonthWeekday: '{every} am {week} {weekday}',
+    onYearDay: '{every} am {day} {month}',
+    dayOfMonth: (n) => `${n}.`,
+    dayInDate: (n) => `${n}.`,
+    week: { '1': 'ersten', '2': 'zweiten', '3': 'dritten', '4': 'vierten', '-1': 'letzten' },
+    dayNames: {
+      mon: 'Montag',
+      tue: 'Dienstag',
+      wed: 'Mittwoch',
+      thu: 'Donnerstag',
+      fri: 'Freitag',
+      sat: 'Samstag',
+      sun: 'Sonntag',
+    },
+    monthNames: [
+      'Januar',
+      'Februar',
+      'März',
+      'April',
+      'Mai',
+      'Juni',
+      'Juli',
+      'August',
+      'September',
+      'Oktober',
+      'November',
+      'Dezember',
+    ],
+    listSep: ', ',
+    listAnd: ' und ',
+  },
+};
 
 /**
- * English summary of a repeat ("Every week on Friday", "Every 2 weeks on
- * Monday and Thursday", "Every month on the 5th", "Every month on the first
- * Friday", "Every year on 5 December", "Every weekday"). T22 shows
- * "Repeats " + lower-cased first letter; History uses it as {rule}.
+ * Summary of a repeat in the given language (English by default): "Every week on Friday",
+ * "Every 2 weeks on Monday and Thursday", "Every month on the 5th", "Every month on the first
+ * Friday", "Every year on 5 December", "Every weekday". T22 shows "Repeats " + lower-cased first
+ * letter; History uses it as {rule}. Pass a locale or a words table.
  */
 export function recurrenceSummary(
   r: Pick<Recurrence, 'freq' | 'interval' | 'byWeekday' | 'monthMode' | 'anchor'>,
+  language: Locale | RecurrenceWords = 'en',
 ): string {
+  const W =
+    typeof language === 'string' ? (RECURRENCE_WORDS[language] ?? RECURRENCE_WORDS.en) : language;
   const n = r.interval;
-  const unit = (one: string) => (n === 1 ? `Every ${one}` : `Every ${n} ${one}s`);
+  const forms = W.every[r.freq];
+  const every = (n === 1 ? forms.one : forms.other).replace('{n}', String(n));
+  const fill = (tpl: string, vars: Record<string, string>) =>
+    tpl.replace(/\{(\w+)\}/g, (m, k: string) => vars[k] ?? m);
+  const list = (words: string[]): string =>
+    words.length <= 1
+      ? words.join('')
+      : `${words.slice(0, -1).join(W.listSep)}${W.listAnd}${words[words.length - 1] ?? ''}`;
   switch (r.freq) {
     case 'daily':
-      return unit('day');
+      return every;
     case 'weekly': {
       const days = [...r.byWeekday].sort((a, b) => weekdayIndex(a) - weekdayIndex(b));
-      if (n === 1 && days.join() === WORKWEEK.join()) return 'Every weekday';
-      return `${unit('week')} on ${list(days.map((d) => DAY_NAME[d]))}`;
+      if (n === 1 && days.join() === WORKWEEK.join()) return W.weekday;
+      return fill(W.onDays, { every, days: list(days.map((d) => W.dayNames[d])) });
     }
     case 'monthly':
       if (r.monthMode === 'weekday' && r.anchor.weekday)
-        return `${unit('month')} on the ${WEEK_WORD[String(r.anchor.week ?? 1)] ?? 'first'} ${DAY_NAME[r.anchor.weekday]}`;
-      return `${unit('month')} on the ${ordinal(r.anchor.day ?? 1)}`;
+        return fill(W.onMonthWeekday, {
+          every,
+          week: W.week[String(r.anchor.week ?? 1) as keyof RecurrenceWords['week']] ?? W.week['1'],
+          weekday: W.dayNames[r.anchor.weekday],
+        });
+      return fill(W.onMonthDay, { every, day: W.dayOfMonth(r.anchor.day ?? 1) });
     case 'yearly':
-      return `${unit('year')} on ${r.anchor.day ?? 1} ${MONTH_NAME[(r.anchor.month ?? 1) - 1] ?? ''}`;
+      return fill(W.onYearDay, {
+        every,
+        day: W.dayInDate(r.anchor.day ?? 1),
+        month: W.monthNames[(r.anchor.month ?? 1) - 1] ?? '',
+      });
   }
 }

@@ -11,19 +11,18 @@ import { cn } from '@/lib/utils';
 import { m3Strings as M } from '../m3-strings';
 import { OptionMenu, type MenuHandle } from './option-menu';
 
-const P = M.presence;
-
 export type PresencePerson = { name: string; avatarUrl: string | null; dormant?: boolean };
 
 /** "Amit is here" / "Amit and Priya are here" / "3 people are here" (and the spoken form). */
 export function presenceText(names: readonly string[]): { text: string; label: string } {
   const [a = '', b = ''] = names;
   if (names.length === 1)
-    return { text: fmt(P.one, { name: a }), label: fmt(P.oneLabel, { name: a }) };
-  if (names.length === 2) return { text: fmt(P.two, { a, b }), label: fmt(P.twoLabel, { a, b }) };
+    return { text: fmt(M.presence.one, { name: a }), label: fmt(M.presence.oneLabel, { name: a }) };
+  if (names.length === 2)
+    return { text: fmt(M.presence.two, { a, b }), label: fmt(M.presence.twoLabel, { a, b }) };
   return {
-    text: fmt(P.many, { n: names.length }),
-    label: fmt(P.manyLabel, { n: names.length }),
+    text: fmt(M.presence.many, { n: names.length }),
+    label: fmt(M.presence.manyLabel, { n: names.length }),
   };
 }
 
@@ -109,7 +108,7 @@ export function PresencePill({
       </Pressable>
       <OptionMenu
         ref={menu}
-        title={P.hereNow}
+        title={M.presence.hereNow}
         testID={TestIds.presence.menu}
         sections={[
           {

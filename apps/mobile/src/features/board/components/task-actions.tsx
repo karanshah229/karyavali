@@ -20,7 +20,7 @@ import { AccessibilityInfo } from 'react-native';
 import { sortColumns } from '@karyavali/shared';
 
 import { ActionSheet, type SheetAction } from '@/components/ui/action-sheet';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ConfirmDialog, useConfirm } from '@/components/ui/confirm-dialog';
 import { TestIds } from '@/constants/test-ids';
 import {
   archiveTask,
@@ -98,6 +98,7 @@ export function useTaskActions({
   const [moveTaskState, setMoveTask] = React.useState<TaskDoc | null>(null);
   const [deleteTask, setDeleteTask] = React.useState<TaskDoc | null>(null);
   const [removeLinked, setRemoveLinked] = React.useState<TaskDoc | null>(null);
+  const { confirm, element: confirmElement } = useConfirm();
   const isLinked = (t: TaskDoc) => t.kind === 'mirror';
   const canSeeOriginal = (t: TaskDoc) =>
     isLinked(t) && canSeeOriginalByMembership(t, myProjectIds ?? new Set());
@@ -186,6 +187,16 @@ export function useTaskActions({
   const descendants = (taskId: string) =>
     tasks.filter((t) => t.ancestorIds?.includes(taskId) || t.parentId === taskId).length;
 
+  // D15: Archive asks first.
+  const askArchive = (run: () => void) =>
+    confirm({
+      title: BS.archiveTask.title,
+      description: BS.archiveTask.body,
+      confirmLabel: BS.archiveTask.confirm,
+      confirmTestID: TestIds.taskMenu.archiveConfirm,
+      onConfirm: run,
+    });
+
   const menuActions: SheetAction[] = [];
   if (menuTask && project && isLinked(menuTask)) {
     // 12A.6 context menu: Open, Move to…, Open original, Pin, Archive, Remove from {project}.
@@ -228,7 +239,7 @@ export function useTaskActions({
           label: BS.card.archive,
           icon: Archive,
           testID: TestIds.taskMenu.archive,
-          onPress: () => setLinkedArchived(t.projectId, t.id, true),
+          onPress: () => askArchive(() => setLinkedArchived(t.projectId, t.id, true)),
         },
         {
           key: 'remove',
@@ -309,7 +320,7 @@ export function useTaskActions({
           label: BS.card.archive,
           icon: Archive,
           testID: TestIds.taskMenu.archive,
-          onPress: () => archiveTask(t.projectId, t.id),
+          onPress: () => askArchive(() => archiveTask(t.projectId, t.id)),
         },
         {
           key: 'delete',
@@ -405,6 +416,7 @@ export function useTaskActions({
         cancelTestID={TestIds.linked.removeCancel}
         onConfirm={() => removeLinked && removeLinkedTask(removeLinked.projectId, removeLinked.id)}
       />
+      {confirmElement}
     </>
   );
 

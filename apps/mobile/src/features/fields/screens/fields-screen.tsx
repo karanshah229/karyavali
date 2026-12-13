@@ -14,7 +14,7 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useArchivedTasks, useBoardTasks, useProject } from '@/data';
 import { useRules } from '@/features/rules/data/rules';
-import { fmt } from '@/i18n';
+import { fmt, plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
@@ -226,14 +226,10 @@ export function FieldsScreen() {
         description={[
           usage === 0
             ? FS.deleteField.unused
-            : usage === 1
-              ? FS.deleteField.bodyOne
-              : fmt(FS.deleteField.body, { n: usage }),
-          ruleCount === 1
-            ? FS.deleteField.rulesOne
-            : ruleCount > 1
-              ? fmt(FS.deleteField.rules, { n: ruleCount })
-              : null,
+            : plural(usage, { one: FS.deleteField.bodyOne, other: FS.deleteField.body }),
+          ruleCount > 0
+            ? plural(ruleCount, { one: FS.deleteField.rulesOne, other: FS.deleteField.rules })
+            : null,
         ]
           .filter(Boolean)
           .join(' ')}

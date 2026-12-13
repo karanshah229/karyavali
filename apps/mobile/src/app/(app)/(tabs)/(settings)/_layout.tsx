@@ -22,10 +22,21 @@ export default function SettingsLayout() {
       <Stack.Screen name="profile/appearance" options={{ headerLargeTitleEnabled: false }} />
       <Stack.Screen name="profile/notifications" options={{ headerLargeTitleEnabled: false }} />
       <Stack.Screen name="profile/about" options={{ headerLargeTitleEnabled: false }} />
+      {/* P14 Language (D16). */}
+      <Stack.Screen name="profile/language" options={{ headerLargeTitleEnabled: false }} />
       {/* M4: P11 Import and export, P13 Import, P12 Export (push, 12B.12). */}
       <Stack.Screen name="profile/import-export" options={{ headerLargeTitleEnabled: false }} />
       <Stack.Screen name="profile/import" options={{ headerLargeTitleEnabled: false }} />
       <Stack.Screen name="profile/export" options={{ headerLargeTitleEnabled: false }} />
+      {/* F-4d ix: P15 WhatsApp templates, P16 template (push). */}
+      <Stack.Screen
+        name="profile/share-templates/index"
+        options={{ headerLargeTitleEnabled: false }}
+      />
+      <Stack.Screen
+        name="profile/share-templates/[templateId]"
+        options={{ headerLargeTitleEnabled: false }}
+      />
       <Stack.Screen
         name="profile/add-person"
         options={{ presentation: 'modal', headerLargeTitleEnabled: false }}

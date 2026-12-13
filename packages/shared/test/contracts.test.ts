@@ -96,6 +96,18 @@ describe('buildNewProject', () => {
       via: 'creator',
     });
   });
+  it("names the default statuses in the creator's language (D16)", () => {
+    expect(defaultColumns().map((c) => c.name)).toEqual(['To do', 'In progress', 'Done']);
+    expect(defaultColumns('de').map((c) => c.name)).toEqual(['Offen', 'In Arbeit', 'Erledigt']);
+    expect(defaultColumns('fr').map((c) => c.name)).toEqual(['À faire', 'En cours', 'Terminée']);
+    expect(defaultColumns('hi').map((c) => c.name)).toEqual(['करना है', 'चल रहा है', 'हो गया']);
+    expect(defaultColumns('hi').map((c) => c.id)).toEqual(['todo', 'doing', 'done']);
+    const { project: p } = buildNewProject(
+      { name: 'Haus', key: 'HAUS', ownerId: 'alice', locale: 'de' },
+      NOW,
+    );
+    expect(p.columns).toEqual(defaultColumns('de'));
+  });
   it('validates name, key, description, owner', () => {
     const base = { name: 'Home', key: 'HOME', ownerId: 'a' };
     expect(code(() => buildNewProject({ ...base, name: '' }))).toBe('name:required');

@@ -17,6 +17,7 @@ import {
   ymdToMs,
 } from './field-format';
 
+// Dates and numbers follow the phone's region (D16); pin it so expectations are stable.
 const def = (patch: Partial<FieldDef<unknown>>): FieldDef<unknown> => ({
   name: 'Cost',
   type: 'number',

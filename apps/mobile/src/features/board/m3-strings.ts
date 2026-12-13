@@ -1,9 +1,15 @@
+import { defineStrings } from '@/i18n/catalog';
+
+import { de } from './m3-strings.de';
+import { fr } from './m3-strings.fr';
+import { hi } from './m3-strings.hi';
+
 /**
  * M3 board strings (ux-spec 12A.2–12A.12, 16.2): Linked tasks, Move to project, Make a copy, the
  * view switcher, Table, Calendar and Swimlanes. Feature-local. Never say "link", "mirror",
  * "source" or "Share" here (glossary watch-outs).
  */
-export const LS = {
+const en = {
   // ---------- Linked task (12A.6) ----------
   linked: {
     meta: '{project} · {status}',
@@ -267,3 +273,6 @@ export const LS = {
     you: 'You',
   },
 } as const;
+
+export type BoardM3Strings = typeof en;
+export const LS = defineStrings('board-m3', en, { hi, fr, de });

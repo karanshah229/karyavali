@@ -10,13 +10,14 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { projectHref } from '@/features/board/navigation';
 import { fmt } from '@/i18n';
+import { section } from '@/i18n/section';
 
 import { ProgressBar } from '../components/bits';
 import { useMyImports, type ImportJobDoc } from '../data/imports';
 import { exportHref, importHref } from '../navigation';
 import { IES } from '../strings';
 
-const S = IES.p11;
+const S = section(() => IES.p11);
 const DAY_MS = 86_400_000;
 
 /** The P11 status row's job: running, or done / stopped in the last 7 days. */

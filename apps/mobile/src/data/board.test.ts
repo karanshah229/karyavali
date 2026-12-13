@@ -1,5 +1,8 @@
 import { defaultColumns, keyBetween } from '@karyavali/shared';
 
+import { BS } from '@/features/board/strings';
+import { useLocaleStore } from '@/i18n/locale';
+
 import {
   countActiveFilters,
   foldQuickChips,
@@ -180,7 +183,7 @@ describe('sort and group', () => {
     expect(byDue.map((s) => s.key)).toEqual(['today', 'week', 'none']);
     const tagged = task('t', { tagIds: ['x'] });
     const byTag = groupForList([a, tagged], 'tag', f(), NOW, { x: { name: 'Home' } });
-    expect(byTag.map((s) => s.title)).toEqual(['Home', 'No tags']);
+    expect(byTag.map((s) => s.title)).toEqual(['Home', 'No tag']);
     expect(groupForList([a], 'none', f(), NOW, {})[0]?.tasks).toHaveLength(1);
   });
 });
@@ -212,5 +215,16 @@ describe('ordering', () => {
 describe('keys', () => {
   it('sanitises typed keys', () => {
     expect(sanitiseKey('ho-me 12x')).toBe('HOME1');
+  });
+});
+
+describe('list view group titles in the app language (D16)', () => {
+  afterEach(() => useLocaleStore.setState({ locale: 'en' }));
+  it('names priority, due and ungrouped sections', () => {
+    useLocaleStore.setState({ locale: 'de' });
+    const a = task('a', { priority: 'high' });
+    expect(groupForList([a], 'priority', f(), NOW, {}).map((s) => s.title)).toEqual(['Hoch']);
+    expect(groupForList([a], 'none', f(), NOW, {})[0]?.title).toBe('Aufgaben');
+    expect(groupForList([a], 'due', f(), NOW, {})[0]?.title).toBe(BS.filters.dueOptions.none);
   });
 });

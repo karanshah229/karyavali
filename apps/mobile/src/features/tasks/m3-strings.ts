@@ -1,5 +1,11 @@
+import { defineStrings } from '@/i18n/catalog';
+
+import { de } from './m3-strings.de';
+import { fr } from './m3-strings.fr';
+import { hi } from './m3-strings.hi';
+
 /** T3 M3 strings owned by mobile-m3-task: Time spent (T20), Repeat (T21/T22), presence (16.2). */
-export const m3Strings = {
+const en = {
   time: {
     title: 'Time spent',
     row: 'Time spent',
@@ -21,6 +27,8 @@ export const m3Strings = {
     delete: 'Delete',
     editing: 'Editing entry',
     cancelEditing: 'Stop editing',
+    /** D14: an edited entry saves by itself; this button ends editing. */
+    doneEditing: 'Done editing',
     limit: 'Log up to 7 days at a time.',
     deleteTitle: 'Delete this time entry?',
     deleteBody: '{duration} on {date} will be removed. History keeps a record.',
@@ -37,11 +45,11 @@ export const m3Strings = {
     entryLabel: '{name}, {duration}, {date}',
     personLabel: '{name}, {duration}',
     dayOne: '1 day',
-    daysWord: 'days',
+    dayOther: '{n} days',
     hourOne: '1 hour',
-    hoursWord: 'hours',
+    hourOther: '{n} hours',
     minuteOne: '1 minute',
-    minutesWord: 'minutes',
+    minuteOther: '{n} minutes',
     noTime: 'None',
   },
   repeat: {
@@ -93,6 +101,26 @@ export const m3Strings = {
       string,
       string
     >,
+    // Full translation pass (F-7a): weekday names and "On the first Friday" words.
+    dayNames: {
+      mon: 'Monday',
+      tue: 'Tuesday',
+      wed: 'Wednesday',
+      thu: 'Thursday',
+      fri: 'Friday',
+      sat: 'Saturday',
+      sun: 'Sunday',
+    },
+    dayShort: {
+      mon: 'Mon',
+      tue: 'Tue',
+      wed: 'Wed',
+      thu: 'Thu',
+      fri: 'Fri',
+      sat: 'Sat',
+      sun: 'Sun',
+    },
+    ordinals: { first: 'first', second: 'second', third: 'third', fourth: 'fourth', last: 'last' },
   },
   presence: {
     one: '{name} is here',
@@ -104,3 +132,6 @@ export const m3Strings = {
     hereNow: 'Here now',
   },
 } as const;
+
+export type M3Strings = typeof en;
+export const m3Strings = defineStrings('tasks-m3', en, { hi, fr, de });

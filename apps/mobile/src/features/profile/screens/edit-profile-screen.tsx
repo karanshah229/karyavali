@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router';
+import { Stack } from 'expo-router';
 import * as React from 'react';
 import { View } from 'react-native';
 
@@ -6,11 +6,13 @@ import { ErrorLine } from '@/components/error-line';
 import { FormScreen } from '@/components/form-screen';
 import { ListRow, ListSection } from '@/components/list-row';
 import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
-import { S } from '@/i18n';
+import { useAutosaveText } from '@/hooks/use-autosave-text';
+import { fmt, S } from '@/i18n';
 import { formatInternational } from '@/lib/phone';
 import { useAuthStore } from '@/stores/auth';
 
@@ -19,61 +21,54 @@ import { cleanName, NAME_MAX, saveProfile, uploadPhotoInBackground } from '../da
 import { useOwnAvatar } from '../hooks/use-own-avatar';
 import { useLocalProfile } from '../stores/local-profile';
 
-/** P2 Edit profile (ux-spec §10): name, photo, read-only phone number. */
+/**
+ * P2 Edit profile (ux-spec §10): name, photo, read-only phone number. No Save (D14): the name saves
+ * after a typing pause, on blur or when leaving; an emptied name goes back with a message. A new
+ * photo saves at once; Remove photo asks first (D15).
+ */
 export function EditProfileScreen() {
-  const router = useRouter();
   const pid = useAuthStore((s) => s.pid);
   const savedName = useAuthStore((s) => s.profile?.displayName ?? '');
+  const pendingName = useLocalProfile((s) => s.pendingName);
   const phone = useAuthStore((s) => s.user?.phoneNumber ?? null);
   const savedAvatar = useOwnAvatar();
   const photoState = useLocalProfile((s) => s.photoState);
   const failedUri = useLocalProfile((s) => s.localAvatarUri);
-  const [name, setName] = React.useState(savedName);
   const [photo, setPhoto] = React.useState<string | null>(savedAvatar);
-  const [saving, setSaving] = React.useState(false);
+  const { confirm, element: confirmElement } = useConfirm();
+  const nameField = useAutosaveText({
+    saved: pendingName ?? savedName,
+    valid: (value) => cleanName(value).length > 0,
+    save: (value) => pid && void saveProfile(pid, value, { kind: 'keep' }),
+  });
+  const name = nameField.value;
 
-  const photoChanged = photo !== savedAvatar;
-  const changed = cleanName(name) !== cleanName(savedName) || photoChanged;
-  const valid = cleanName(name).length > 0;
-  const canSave = changed && valid && !saving && !!pid;
-
-  const save = async () => {
-    if (!canSave || !pid) return;
-    setSaving(true);
-    try {
-      await saveProfile(
-        pid,
-        name,
-        !photoChanged ? { kind: 'keep' } : photo ? { kind: 'set', uri: photo } : { kind: 'remove' },
-      );
-      router.back();
-    } finally {
-      setSaving(false);
+  const changePhoto = (uri: string | null) => {
+    if (!pid || uri === photo) return;
+    if (uri) {
+      setPhoto(uri);
+      void saveProfile(pid, name, { kind: 'set', uri });
+      return;
     }
+    confirm({
+      title: S.editProfile.removePhotoTitle,
+      confirmLabel: S.editProfile.removePhotoConfirm,
+      confirmTestID: TestIds.editProfile.removePhotoConfirm,
+      onConfirm: () => {
+        setPhoto(null);
+        void saveProfile(pid, name, { kind: 'remove' });
+      },
+    });
   };
 
   return (
     <>
-      <Stack.Screen
-        options={{
-          title: S.editProfile.title,
-          headerRight: () => (
-            <Button
-              variant="ghost"
-              testID={TestIds.editProfile.save}
-              disabled={!canSave}
-              onPress={() => void save()}
-            >
-              <Text className="font-semibold text-primary">{S.common.save}</Text>
-            </Button>
-          ),
-        }}
-      />
+      <Stack.Screen options={{ title: S.editProfile.title }} />
       <FormScreen testID={TestIds.editProfile.screen}>
         <PhotoPicker
           name={name}
           uri={photo}
-          onChange={setPhoto}
+          onChange={changePhoto}
           avatarTestID={TestIds.editProfile.avatar}
           buttonTestID={TestIds.editProfile.photoButton}
         />
@@ -95,8 +90,9 @@ export function EditProfileScreen() {
           <Input
             testID={TestIds.editProfile.nameInput}
             value={name}
-            onChangeText={setName}
-            onSubmitEditing={() => void save()}
+            onChangeText={nameField.onChangeText}
+            onBlur={nameField.onBlur}
+            onSubmitEditing={nameField.flush}
             accessibilityLabel={S.profileSetup.name}
             accessibilityLabelledBy="edit-name"
             textContentType="name"
@@ -106,7 +102,13 @@ export function EditProfileScreen() {
           />
           <ErrorLine
             testID={TestIds.editProfile.nameError}
-            message={valid ? null : S.profileSetup.nameRequired}
+            message={
+              nameField.reverted !== null
+                ? fmt(S.editProfile.nameReverted, { name: nameField.reverted })
+                : cleanName(name).length === 0
+                  ? S.profileSetup.nameRequired
+                  : null
+            }
           />
         </View>
         {phone ? (
@@ -119,6 +121,7 @@ export function EditProfileScreen() {
           </ListSection>
         ) : null}
       </FormScreen>
+      {confirmElement}
     </>
   );
 }

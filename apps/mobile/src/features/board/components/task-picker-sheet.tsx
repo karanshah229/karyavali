@@ -22,7 +22,7 @@ import {
 } from '@/data';
 import { useRecentTasks } from '@/features/tasks/stores/recent-tasks';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { fmt } from '@/i18n';
+import { fmt, plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
@@ -114,7 +114,7 @@ export function TaskPickerSheet({
     const t = setTimeout(
       () =>
         AccessibilityInfo.announceForAccessibility(
-          count === 1 ? LS.taskPicker.countOne : fmt(LS.taskPicker.count, { n: count }),
+          plural(count, { one: LS.taskPicker.countOne, other: LS.taskPicker.count }),
         ),
       600,
     );

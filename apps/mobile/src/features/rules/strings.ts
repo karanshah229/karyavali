@@ -1,8 +1,16 @@
+import { RULE_SENTENCE_EN } from '@karyavali/shared';
+
+import { defineStrings } from '@/i18n/catalog';
+
+import { de } from './strings.de';
+import { fr } from './strings.fr';
+import { hi } from './strings.hi';
+
 /**
  * Automation rule strings (ux-spec 16.2 rows J20, J21, History (M4)). Feature-local until merged
  * into src/i18n/en.ts. Use `fmt()` from '@/i18n' for {placeholders}.
  */
-export const RS = {
+const en = {
   list: {
     title: 'Rules',
     add: 'Add rule',
@@ -131,6 +139,7 @@ export const RS = {
     today: 'Today',
     tomorrow: 'Tomorrow',
     inDays: 'In {n} days',
+    inDaysOne: 'In 1 day',
     remove: 'Remove the due date',
     field: 'Set {field}…',
     clear: 'Clear',
@@ -172,4 +181,11 @@ export const RS = {
     aTask: 'The task',
   },
   roles: { owner: 'Owner', member: 'Member', viewer: 'Viewer' },
+  /** Words of the rule sentence (shared `ruleSentence`). */
+  sentence: RULE_SENTENCE_EN,
+  /** Left off a condition shown on its own ("it has the tag X" → "Has the tag X"). */
+  sentenceSubject: 'it ',
 } as const;
+
+export type RulesStrings = typeof en;
+export const RS = defineStrings('rules', en, { hi, fr, de });

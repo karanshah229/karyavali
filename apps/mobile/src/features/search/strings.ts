@@ -1,5 +1,11 @@
+import { defineStrings } from '@/i18n/catalog';
+
+import { de } from './strings.de';
+import { fr } from './strings.fr';
+import { hi } from './strings.hi';
+
 /** X1 Search strings (ux-spec §16.2). Feature-local until merged into src/i18n/en.ts. */
-export const searchStrings = {
+const en = {
   placeholder: 'Tasks, projects, IDs',
   clear: 'Clear search',
   scopes: { all: 'All', notDone: 'Not done', done: 'Done', archived: 'Archived' },
@@ -32,3 +38,6 @@ export const searchStrings = {
   /** Spoken name of the filter sheet's Done: the Show list has a "Done" choice too. */
   doneLabel: 'Done, close filter',
 } as const;
+
+export type SearchStrings = typeof en;
+export const searchStrings = defineStrings('search', en, { hi, fr, de });

@@ -1,5 +1,7 @@
 /** Pure gesture maths for T14 (worklet-safe: no closures over React state). */
 
+import { formatDate } from '@/i18n';
+
 export const MAX_ZOOM = 4;
 /** While pinching the image may overshoot a little and springs back on release. */
 const OVERSHOOT = 1.15;
@@ -43,9 +45,9 @@ export function viewerCaptionDate(ms: number | null, nowMs: number = Date.now())
   if (ms == null) return '';
   const d = new Date(ms);
   const sameYear = d.getFullYear() === new Date(nowMs).getFullYear();
-  return new Intl.DateTimeFormat('en-GB', {
+  return formatDate(d, {
     day: 'numeric',
     month: 'short',
     ...(sameYear ? {} : { year: 'numeric' }),
-  }).format(d);
+  });
 }

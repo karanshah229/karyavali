@@ -16,7 +16,7 @@ import { GS } from '@/features/groups/strings';
 import { shareInvite } from '@/features/members/data/invites';
 import { MS } from '@/features/members/strings';
 import { useIsOnline } from '@/hooks/use-network';
-import { fmt, S } from '@/i18n';
+import { fmt, plural, S } from '@/i18n';
 
 import { PeopleList } from '../components/people-list';
 import {
@@ -105,7 +105,7 @@ export function PeopleScreen() {
         <Card testID={TestIds.people.limitedRow}>
           <CardContent className="flex-row flex-wrap items-center gap-2">
             <Text className="flex-1">
-              {deviceCount === 1 ? S.people.limitedOne : fmt(S.people.limited, { n: deviceCount })}
+              {plural(deviceCount, { one: S.people.limitedOne, other: S.people.limited })}
             </Text>
             <Button
               variant="link"

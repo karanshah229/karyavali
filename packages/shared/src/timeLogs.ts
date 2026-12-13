@@ -15,6 +15,7 @@
  */
 import { stampPatch, serverTimeOr, type Patch, type ServerTimeMarker } from './contracts';
 import { compareYmd, parseYmd } from './dates';
+import type { Locale } from './locale';
 import type { PersonId, TimeLog } from './types';
 import { ContractError } from './validation';
 
@@ -58,13 +59,46 @@ export function validateDuration(minutes: unknown): 'required' | 'too_long' | 'i
   return null;
 }
 
-/** "45m", "2h", "2h 30m", "1d 2h 30m", "3d", "1d 15m": days once a total reaches 24 h. */
-export function formatDuration(totalMinutes: number): string {
+/** Duration units per language (`{n}` is the number); `one` when the number is 1. */
+export const DURATION_UNITS: Record<
+  Locale,
+  Record<'d' | 'h' | 'm', { one: string; other: string }>
+> = {
+  en: {
+    d: { one: '{n}d', other: '{n}d' },
+    h: { one: '{n}h', other: '{n}h' },
+    m: { one: '{n}m', other: '{n}m' },
+  },
+  hi: {
+    d: { one: '{n} दिन', other: '{n} दिन' },
+    h: { one: '{n} घं', other: '{n} घं' },
+    m: { one: '{n} मि', other: '{n} मि' },
+  },
+  fr: {
+    d: { one: '{n} j', other: '{n} j' },
+    h: { one: '{n} h', other: '{n} h' },
+    m: { one: '{n} min', other: '{n} min' },
+  },
+  de: {
+    d: { one: '{n} T.', other: '{n} T.' },
+    h: { one: '{n} Std.', other: '{n} Std.' },
+    m: { one: '{n} Min.', other: '{n} Min.' },
+  },
+};
+
+/**
+ * "45m", "2h", "2h 30m", "1d 2h 30m", "3d", "1d 15m": days once a total reaches 24 h. Other
+ * languages: "2 h 30 min" (fr), "2 Std. 30 Min." (de), "2 घं 30 मि" (hi).
+ */
+export function formatDuration(totalMinutes: number, locale: Locale = 'en'): string {
+  const U = DURATION_UNITS[locale] ?? DURATION_UNITS.en;
   const { days, hours, minutes } = splitDuration(totalMinutes);
+  const unit = (k: 'd' | 'h' | 'm', n: number) =>
+    (n === 1 ? U[k].one : U[k].other).replace('{n}', String(n));
   const parts: string[] = [];
-  if (days) parts.push(`${days}d`);
-  if (hours) parts.push(`${hours}h`);
-  if (minutes || parts.length === 0) parts.push(`${minutes}m`);
+  if (days) parts.push(unit('d', days));
+  if (hours) parts.push(unit('h', hours));
+  if (minutes || parts.length === 0) parts.push(unit('m', minutes));
   return parts.join(' ');
 }
 

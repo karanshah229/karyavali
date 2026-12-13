@@ -23,7 +23,7 @@ import { deleteComment, toggleReaction } from '@/data';
 import type { CommentDoc } from '@/data/collab-mappers';
 import type { TaskDoc } from '@/data/types';
 import { useIsOnline } from '@/hooks/use-network';
-import { fmt } from '@/i18n';
+import { fmt, plural } from '@/i18n';
 
 import { CommentRow, mentionName, spokenBody } from './comment-row';
 import { CS } from '../../collab-strings';
@@ -161,9 +161,10 @@ export function CommentsSection({ task, comments, loading, rights, directory, vi
                 accessibilityRole="button"
               >
                 <Text variant="subhead" className="text-primary">
-                  {r.hidden === 1
-                    ? CS.comments.showReplyOne
-                    : fmt(CS.comments.showReplies, { n: r.hidden })}
+                  {plural(r.hidden, {
+                    one: CS.comments.showReplyOne,
+                    other: CS.comments.showReplies,
+                  })}
                 </Text>
               </Pressable>
             ) : null}

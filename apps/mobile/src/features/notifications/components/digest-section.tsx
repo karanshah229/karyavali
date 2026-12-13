@@ -9,10 +9,11 @@ import { TestIds } from '@/constants/test-ids';
 import { clockLabel } from '@/features/inbox/domain/digest-line';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
+import { section } from '@/i18n/section';
 
 import { NS } from '../strings';
 
-const D = NS.digest;
+const D = section(() => NS.digest);
 
 /** 'HH:mm' → a Date today at that time (for the time picker). */
 function dateAt(time: string): Date {

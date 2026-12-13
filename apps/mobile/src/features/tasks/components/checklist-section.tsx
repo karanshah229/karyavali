@@ -4,12 +4,12 @@ import { Pressable, TextInput, View } from 'react-native';
 
 import { LIMITS, type ChecklistItem } from '@karyavali/shared';
 
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ConfirmDialog, useConfirm } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { fmt } from '@/i18n';
+import { fmt, plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import { OptionMenu, type MenuHandle } from './option-menu';
@@ -34,7 +34,7 @@ type Props = {
 
 /**
  * T3 Checklist: square checkboxes (tasks use circles, decision #9), inline edit, "Add item" with
- * Return adding the next one. Delete has a visible button (no swipe-only action).
+ * Return adding the next one. Delete has a visible button (no swipe-only action) and asks first.
  */
 export function ChecklistSection({
   items,
@@ -55,6 +55,16 @@ export function ChecklistSection({
   const done = items.filter((i) => i.done).length;
   const optionsMenu = React.useRef<MenuHandle>(null);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
+  // D15: deleting an item asks first.
+  const { confirm, element: confirmElement } = useConfirm();
+  const askRemove = (item: ChecklistItem) =>
+    confirm({
+      title: fmt(T.detail.deleteItemTitle, { text: item.text }),
+      confirmLabel: T.detail.deleteChecklistConfirm,
+      cancelLabel: T.detail.cancel,
+      confirmTestID: TestIds.task.checklistItemDeleteConfirm,
+      onConfirm: () => onRemove(item.id),
+    });
   // F-4d xii: a tap outside the add / edit field (or closing the keyboard) leaves it; an empty
   // new checklist then disappears.
   const fieldRow = React.useRef<React.ComponentRef<typeof View>>(null);
@@ -157,7 +167,7 @@ export function ChecklistSection({
             {readOnly ? null : (
               <Pressable
                 testID={TestIds.task.checklistDelete(item.id)}
-                onPress={() => onRemove(item.id)}
+                onPress={() => askRemove(item)}
                 className="h-12 w-12 items-center justify-center rounded-full active:bg-accent"
                 accessibilityRole="button"
                 accessibilityLabel={fmt(T.detail.deleteItemLabel, { text: item.text })}
@@ -232,11 +242,10 @@ export function ChecklistSection({
             open={confirmDelete}
             onClose={() => setConfirmDelete(false)}
             title={T.detail.deleteChecklistTitle}
-            description={
-              items.length === 1
-                ? T.detail.deleteChecklistBodyOne
-                : fmt(T.detail.deleteChecklistBody, { n: items.length })
-            }
+            description={plural(items.length, {
+              one: T.detail.deleteChecklistBodyOne,
+              other: T.detail.deleteChecklistBody,
+            })}
             confirmLabel={T.detail.deleteChecklistConfirm}
             cancelLabel={T.detail.cancel}
             destructive
@@ -246,6 +255,7 @@ export function ChecklistSection({
           />
         </>
       ) : null}
+      {confirmElement}
     </View>
   );
 }

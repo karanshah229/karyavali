@@ -52,7 +52,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ConfirmDialog, useConfirm } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
@@ -87,6 +87,7 @@ import type { ProjectDoc, TaskDoc } from '@/data/types';
 import { LinkedTaskDetail } from '@/features/board/linked/linked-task-detail';
 import { isMovedTombstone, MovedTask } from '@/features/board/linked/moved-task';
 import { useTaskM3 } from '@/features/board/linked/task-m3';
+import { BS } from '@/features/board/strings';
 import { usePeopleRows } from '@/features/contacts/hooks/use-people';
 import { TaskFieldRows } from '@/features/fields/components/task-field-rows';
 import type { SentenceAction } from '@/features/history/domain/history-sentences';
@@ -98,7 +99,8 @@ import {
 } from '@/features/members/components/people-picker';
 import { resolvePeople } from '@/features/members/data/invites';
 import { requestPriming } from '@/features/notifications/priming';
-import { fmt } from '@/i18n';
+import { checklistText } from '@/features/share-templates/domain/templates';
+import { fmt, plural } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
 import { AS } from '../attachment-strings';
@@ -368,6 +370,7 @@ export function TaskDetail({
 
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [confirmUnassign, setConfirmUnassign] = React.useState(false);
+  const { confirm, element: confirmElement } = useConfirm();
   const [addRequest, setAddRequest] = React.useState<DetailsAdd>({ subtask: 0, checklist: 0 });
   // M2b attachments (12.4.5): grid, cover, comment thumbnails and the T14 viewer.
   const [attachAdding, setAttachAdding] = React.useState(false);
@@ -514,10 +517,19 @@ export function TaskDetail({
     if (key === 'pin') actions.setPinned(task, !pinned, pins);
     else if (key === 'copy' && shortId) copyText(shortId);
     else if (key === 'unassign') setConfirmUnassign(true);
-    else if (key === 'archive') {
-      actions.setArchived(task, true);
-      router.back();
-    } else if (key === 'delete') setConfirmDelete(true);
+    else if (key === 'archive')
+      // D15: Archive asks first.
+      confirm({
+        title: BS.archiveTask.title,
+        description: BS.archiveTask.body,
+        confirmLabel: BS.archiveTask.confirm,
+        confirmTestID: TestIds.taskMenu.archiveConfirm,
+        onConfirm: () => {
+          actions.setArchived(task, true);
+          router.back();
+        },
+      });
+    else if (key === 'delete') setConfirmDelete(true);
   };
 
   const depthOk = canAddSubtask(task.ancestorIds ?? []);
@@ -649,6 +661,7 @@ export function TaskDetail({
     statusName: column?.name ?? null,
     description: task.description ?? null,
     blockedBy: [],
+    checklistText: checklistText(task.checklist),
   };
   // Read when the sheet opens (blocker titles are collected by the Relations section).
   const shareBlockedBy = () =>
@@ -1151,11 +1164,10 @@ export function TaskDetail({
                     variant="subhead"
                     className="px-4 py-3 text-muted-foreground"
                   >
-                    {(task.subtaskCount ?? 0) - subtasks.length === 1
-                      ? CS.taskOnly.hiddenSubtasksOne
-                      : fmt(CS.taskOnly.hiddenSubtasks, {
-                          n: (task.subtaskCount ?? 0) - subtasks.length,
-                        })}
+                    {plural((task.subtaskCount ?? 0) - subtasks.length, {
+                      one: CS.taskOnly.hiddenSubtasksOne,
+                      other: CS.taskOnly.hiddenSubtasks,
+                    })}
                   </Text>
                 ) : null
               }
@@ -1412,6 +1424,7 @@ export function TaskDetail({
           }))}
           deepLink={taskDeepLink(task.projectId, task.id)}
           resolveBlockedBy={shareBlockedBy}
+          statusId={task.columnId}
         />
 
         <ConfirmDialog
@@ -1436,11 +1449,12 @@ export function TaskDetail({
               <AlertDialogDescription>
                 {[
                   T.detail.deleteBody,
-                  subtasks.length === 1
-                    ? T.detail.deleteSubtasksOne
-                    : subtasks.length > 1
-                      ? fmt(T.detail.deleteSubtasks, { n: subtasks.length })
-                      : null,
+                  subtasks.length > 0
+                    ? plural(subtasks.length, {
+                        one: T.detail.deleteSubtasksOne,
+                        other: T.detail.deleteSubtasks,
+                      })
+                    : null,
                   recurrence ? M3.repeat.wontRepeat : null,
                   m3.deleteNote,
                 ]
@@ -1467,6 +1481,7 @@ export function TaskDetail({
         </AlertDialog>
         {attachments.elements}
         {m3.elements}
+        {confirmElement}
       </View>
     </TaskAttachmentsContext.Provider>
   );

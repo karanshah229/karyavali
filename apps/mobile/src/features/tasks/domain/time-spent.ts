@@ -4,7 +4,7 @@
  */
 import {
   durationMinutes,
-  formatDuration,
+  formatDuration as formatDurationIn,
   parseYmd,
   splitDuration,
   TIME_LOG_LIMITS,
@@ -12,6 +12,7 @@ import {
 } from '@karyavali/shared';
 
 import { localDayKey } from '@/data/dates';
+import { getLocale, plural } from '@/i18n';
 
 import { formatDayMonth } from './dates';
 import { m3Strings as M } from '../m3-strings';
@@ -102,11 +103,14 @@ export function timeSummary(input: {
 export function spokenDuration(totalMinutes: number): string {
   const { days: d, hours: h, minutes: m } = splitDuration(totalMinutes);
   const parts: string[] = [];
-  if (d) parts.push(d === 1 ? M.time.dayOne : `${d} ${M.time.daysWord}`);
-  if (h) parts.push(h === 1 ? M.time.hourOne : `${h} ${M.time.hoursWord}`);
+  if (d) parts.push(plural(d, { one: M.time.dayOne, other: M.time.dayOther }));
+  if (h) parts.push(plural(h, { one: M.time.hourOne, other: M.time.hourOther }));
   if (m || parts.length === 0)
-    parts.push(m === 1 ? M.time.minuteOne : `${m} ${M.time.minutesWord}`);
+    parts.push(plural(m, { one: M.time.minuteOne, other: M.time.minuteOther }));
   return parts.join(' ');
 }
 
-export { formatDuration };
+/** "2h 30m" / "2 h 30 min" / "2 Std. 30 Min." in the app language. */
+export function formatDuration(totalMinutes: number): string {
+  return formatDurationIn(totalMinutes, getLocale());
+}

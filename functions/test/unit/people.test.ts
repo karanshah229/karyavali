@@ -161,7 +161,7 @@ describe('parseProfileUpdate', () => {
         theme: 'dark',
         locale: 'en-IN',
       }),
-    ).toEqual({ displayName: 'Asha Rao', avatarUrl: null, theme: 'dark', locale: 'en-IN' });
+    ).toEqual({ displayName: 'Asha Rao', avatarUrl: null, theme: 'dark', locale: 'en' });
     expect(parseProfileUpdate({ avatarUrl: 'https://example.com/a.png' })).toEqual({
       avatarUrl: 'https://example.com/a.png',
     });
@@ -177,6 +177,8 @@ describe('parseProfileUpdate', () => {
     [{ avatarUrl: 3 }],
     [{ theme: 'neon' }],
     [{ locale: 'english!' }],
+    [{ locale: 'es' }],
+    [{ locale: 'hi!' }],
   ])('rejects %j', (input) => {
     expect(codeOf(() => parseProfileUpdate(input))).toBe('invalid-argument');
   });

@@ -1,8 +1,14 @@
+import { defineStrings } from '@/i18n/catalog';
+
+import { de } from './strings.de';
+import { fr } from './strings.fr';
+import { hi } from './strings.hi';
+
 /**
  * Board / List view strings (ux-spec §16.2 J3, J4, §9.1, §9.2, §17.2). Feature-local until they
  * are merged into src/i18n/en.ts. Use `fmt()` from '@/i18n' for {placeholders}.
  */
-export const BS = {
+const en = {
   views: { board: 'Board', list: 'List', label: 'View' },
   chips: {
     filter: 'Filter',
@@ -95,6 +101,12 @@ export const BS = {
     subtasks: 'Its {n} subtasks will be deleted too.',
     confirm: 'Delete',
   },
+  /** D15: archiving a task asks first (card menu and task screen). */
+  archiveTask: {
+    title: 'Archive this task?',
+    body: 'It moves to Archived tasks. You can restore it anytime.',
+    confirm: 'Archive',
+  },
   completeLabel: 'Complete {title}',
   reopenLabel: 'Reopen {title}',
   status: {
@@ -168,6 +180,8 @@ export const BS = {
     save: 'Save',
     cancel: 'Cancel',
     duplicate: 'You already have a filter called "{name}".',
+    /** D14: Rename autosaves; Done closes. */
+    done: 'Done',
     rename: 'Rename',
     update: 'Update with current filters',
     delete: 'Delete',
@@ -183,4 +197,9 @@ export const BS = {
   },
   collapse: 'Collapse {section}',
   expand: 'Expand {section}',
+  /** List view section when Group by is None. */
+  listAll: 'Tasks',
 } as const;
+
+export type BoardStrings = typeof en;
+export const BS = defineStrings('board', en, { hi, fr, de });

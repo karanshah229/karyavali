@@ -2,8 +2,15 @@
  * T11 Share on WhatsApp: the message, wa.me links and the per-person sequence (ux-spec 12.6, F5,
  * features/whatsapp-share.md). Pure, unit-tested (whatsapp-message.test.ts).
  */
+import {
+  builtinShareTemplate,
+  DEFAULT_SHARE_TEMPLATE_ID,
+  renderShareTemplate,
+  type ShareTemplateValues,
+} from '@karyavali/shared';
+
 import { LINKS } from '@/constants/links';
-import { fmt } from '@/i18n';
+import { fmt, getLocale } from '@/i18n';
 
 import { shareStrings as SS } from '../share-strings';
 
@@ -31,6 +38,8 @@ export type ShareTaskInfo = {
   description: string | null;
   /** Open blockers' titles (visible ones). */
   blockedBy: readonly string[];
+  /** "2 of 5 done", or null without a checklist (template variable {checklist}). */
+  checklistText?: string | null;
 };
 
 export type ShareRecipient = {
@@ -70,33 +79,47 @@ export function joinNames(names: readonly string[]): string {
 }
 
 /**
- * The message (whatsapp-share.md format). `greetingName` null = generic message (no greeting).
- * `alsoAssigned` = the other assignees' names for this recipient. A line is left out when empty.
+ * The Detailed built-in in the app language (D16): the whatsapp-share.md format, used when no
+ * template is chosen.
+ */
+export function defaultShareBody(): string {
+  return builtinShareTemplate(DEFAULT_SHARE_TEMPLATE_ID, getLocale())?.body ?? '';
+}
+
+type MessageOpts = {
+  greetingName: string | null;
+  alsoAssigned: readonly string[];
+  lastLine: string;
+};
+
+/** Template variables for one message (F-4d ix, shared `SHARE_TEMPLATE_VARIABLES`). */
+export function shareValues(task: ShareTaskInfo, opts: MessageOpts): ShareTemplateValues {
+  return {
+    name: opts.greetingName,
+    title: task.title,
+    id: task.shortId,
+    status: task.statusName,
+    project: task.projectName,
+    due: task.dueText,
+    priority: task.priorityLabel,
+    assignees: opts.alsoAssigned.join(', '),
+    checklist: task.checklistText ?? null,
+    blockedBy: task.blockedBy.join(', '),
+    notes: descriptionExcerpt(task.description),
+    link: opts.lastLine,
+  };
+}
+
+/**
+ * The message from a template body (default: Detailed). `greetingName` null = generic message
+ * (no greeting). `alsoAssigned` = the other assignees' names for this recipient. A line whose
+ * fields are all empty is left out (shared `renderShareTemplate`).
  */
 export function buildShareMessage(
   task: ShareTaskInfo,
-  opts: { greetingName: string | null; alsoAssigned: readonly string[]; lastLine: string },
+  opts: MessageOpts & { body?: string },
 ): string {
-  const blocks: string[][] = [];
-  if (opts.greetingName) blocks.push([fmt(SS.message.greeting, { name: opts.greetingName })]);
-  const details: string[] = [];
-  details.push(task.shortId ? `*${task.title}*  (${task.shortId})` : `*${task.title}*`);
-  if (task.projectName) details.push(fmt(SS.message.project, { name: task.projectName }));
-  const duePriority = [
-    task.dueText ? fmt(SS.message.due, { date: task.dueText }) : null,
-    task.priorityLabel ? fmt(SS.message.priority, { level: task.priorityLabel }) : null,
-  ].filter((s): s is string => !!s);
-  if (duePriority.length) details.push(duePriority.join('  ·  '));
-  if (task.statusName) details.push(fmt(SS.message.status, { name: task.statusName }));
-  if (task.blockedBy.length)
-    details.push(fmt(SS.message.blockedBy, { names: task.blockedBy.join(', ') }));
-  if (opts.alsoAssigned.length)
-    details.push(fmt(SS.message.alsoAssigned, { names: opts.alsoAssigned.join(', ') }));
-  blocks.push(details);
-  const excerpt = descriptionExcerpt(task.description);
-  if (excerpt) blocks.push([`"${excerpt}"`]);
-  blocks.push([opts.lastLine]);
-  return blocks.map((b) => b.join('\n')).join('\n\n');
+  return renderShareTemplate(opts.body ?? defaultShareBody(), shareValues(task, opts));
 }
 
 /** Last line per recipient: deep link for people on Karyavali, install line for dormant people. */
@@ -116,8 +139,10 @@ export function messageFor(
   recipient: ShareRecipient,
   allAssignees: readonly { personId: string; name: string }[],
   deepLink: string,
+  body?: string,
 ): string {
   return buildShareMessage(task, {
+    body,
     greetingName: recipient.name,
     alsoAssigned: allAssignees.filter((a) => a.personId !== recipient.personId).map((a) => a.name),
     lastLine: lastLineFor(recipient, deepLink),
@@ -129,8 +154,10 @@ export function genericMessage(
   task: ShareTaskInfo,
   allAssignees: readonly { name: string }[],
   deepLink: string,
+  body?: string,
 ): string {
   return buildShareMessage(task, {
+    body,
     greetingName: null,
     alsoAssigned: allAssignees.map((a) => a.name),
     lastLine: lastLineFor(null, deepLink),

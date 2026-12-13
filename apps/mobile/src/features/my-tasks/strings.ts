@@ -1,5 +1,11 @@
+import { defineStrings } from '@/i18n/catalog';
+
+import { de } from './strings.de';
+import { fr } from './strings.fr';
+import { hi } from './strings.hi';
+
 /** T1 My Tasks strings (ux-spec §16.2). Feature-local until merged into src/i18n/en.ts. */
-export const myTasksStrings = {
+const en = {
   title: 'My Tasks',
   sections: {
     pinned: 'Pinned',
@@ -55,3 +61,6 @@ export const myTasksStrings = {
   completedAnnouncement: 'Completed',
   reopenedAnnouncement: 'Reopened',
 } as const;
+
+export type MyTasksStrings = typeof en;
+export const myTasksStrings = defineStrings('my-tasks', en, { hi, fr, de });

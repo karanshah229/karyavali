@@ -4,7 +4,7 @@ import { ChevronRight, Clock, Plus, TriangleAlert, Zap } from 'lucide-react-nati
 import * as React from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 
-import { isRuleActive, RULE_LIMITS, ruleExamples, ruleSentence } from '@karyavali/shared';
+import { isRuleActive, RULE_LIMITS, ruleExamples } from '@karyavali/shared';
 
 import { EmptyState, hiddenWhileEmpty } from '@/components/empty-state';
 import { ActionSheet } from '@/components/ui/action-sheet';
@@ -20,7 +20,7 @@ import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import { deleteRule, moveRuleTo, toggleRule, useRules, type RuleView } from '../data/rules';
-import { pausedText, ruleNames } from '../domain/rule-draft';
+import { pausedText, ruleNames, ruleText } from '../domain/rule-draft';
 import { editRuleHref } from '../navigation';
 import { RS } from '../strings';
 
@@ -133,7 +133,7 @@ export function RulesScreen() {
             </Text>
             <View className="overflow-hidden rounded-xl">
               {examples.map((ex, i) => {
-                const sentence = ruleSentence(
+                const sentence = ruleText(
                   {
                     trigger: ex.rule.trigger,
                     conditions: [...(ex.rule.conditions ?? [])],
@@ -195,7 +195,7 @@ export function RulesScreen() {
         ) : null}
         <View className="overflow-hidden rounded-xl">
           {rules.map((rule, i) => {
-            const sentence = ruleSentence(rule, names);
+            const sentence = ruleText(rule, names);
             const paused = rule.state === 'paused' ? pausedText(rule.pausedReason) : null;
             const on = isRuleActive(rule);
             const state = on ? RS.list.on : RS.list.off;
