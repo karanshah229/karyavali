@@ -1385,4 +1385,18 @@ export const TestIds = {
     replaceConfirm: 'save-template.replace-confirm',
     limit: 'save-template.limit',
   },
+  /** O6 Intro cards and P14 Language (D16, D18) */
+  intro: {
+    screen: 'intro.screen',
+    card: (index: number) => `intro.card-${index}`,
+    title: (index: number) => `intro.title-${index}`,
+    dots: 'intro.dots',
+    skip: 'intro.skip',
+    next: 'intro.next',
+    getStarted: 'intro.get-started',
+    languageOption: (locale: string) => `language.option-${slug(locale)}`,
+    languageScreen: 'language.screen',
+    languageRow: 'profile.language-row',
+    replayRow: 'profile.replay-intro-row',
+  },
 } as const;

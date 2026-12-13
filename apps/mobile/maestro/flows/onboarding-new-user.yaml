@@ -1,5 +1,5 @@
 # F1 (M0 part): first launch → Welcome → Phone → Code → Your profile (name, photo skipped) →
-# My Tasks; the Personal project is listed under Projects.
+# Intro cards (skipped after the second) → My Tasks; the Personal project is listed under Projects.
 # App data is cleared first. On the very first run test user 1 is a new account; later runs reach
 # the same end through "returning user" (no profile step), which the flow also accepts.
 appId: com.karyavali.app
@@ -99,6 +99,27 @@ tags:
       - hideKeyboard
       - tapOn:
           id: 'onboarding-profile.done'
+      # O6 Intro (new account only, D18): language card first (English selected), Next to the
+      # second card, then Skip. Returning users never see it.
+      - extendedWaitUntil:
+          visible:
+            id: 'intro.screen'
+          timeout: 60000
+      - assertVisible: 'Choose your language'
+      - assertVisible:
+          id: 'language.option-en'
+          checked: true
+      - assertVisible: 'हिन्दी'
+      - takeScreenshot: onboarding-04c-intro-language
+      - tapOn:
+          id: 'intro.next'
+      - extendedWaitUntil:
+          visible:
+            id: 'intro.title-1'
+          timeout: 10000
+      - takeScreenshot: onboarding-04d-intro-card
+      - tapOn:
+          id: 'intro.skip'
 
 # S1: first launch after sign-up lands on My Tasks. M2b: when the account already has Inbox
 # items, the notification priming sheet (F6) shows on top; this flow answers "Not now".

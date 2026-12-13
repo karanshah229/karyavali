@@ -12,6 +12,13 @@ appId: com.karyavali.app
       - hideKeyboard
       - tapOn:
           id: 'onboarding-profile.done'
+      # New account: O6 Intro follows (D18); skip it.
+      - extendedWaitUntil:
+          visible:
+            id: 'intro.screen'
+          timeout: 60000
+      - tapOn:
+          id: 'intro.skip'
 - extendedWaitUntil:
     visible:
       id: 'my-tasks.screen|projects.screen|search.screen|inbox.screen'

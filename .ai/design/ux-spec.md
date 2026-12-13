@@ -210,6 +210,7 @@ ID prefixes: O onboarding, S shell, P profile, T tasks, J projects, X search, I 
 | O3 | Country | Pick country calling code | O2 country button | Sheet (large) | M0 |
 | O4 | Enter code | Verify OTP | O2 Send code | Push | M0 |
 | O5 | Your profile | Name (required) and photo (optional) | O4 for new users | Push, no back | M0 |
+| O6 | Intro | Language, then the core ideas in swipe cards (D16, D18) | O5 Done (new sign-up, once); P1 "Replay intro" | Full-screen modal, fade | Wave 3 |
 | S1 | App shell | Tabs, tab-root headers, floating "+", offline line | After O4/O5; app launch when signed in | Root | M0 |
 | P1 | Profile and settings ("Settings" since D3) | Account, preferences, sync state, sign out | Settings tab (D3; was the avatar on any tab root) | Root of the Settings tab, pages push in its stack | M0 (subset), M1 (full) |
 | P2 | Edit profile | Change name and photo | P1 profile row | Push | M0 |
@@ -217,6 +218,7 @@ ID prefixes: O onboarding, S shell, P profile, T tasks, J projects, X search, I 
 | P4 | Add by phone number | Manual contact entry | P3, people picker (M2) | Sheet | M0 |
 | P5 | Appearance | System / Light / Dark | P1 | Push (iOS), dialog (Android) | M0 |
 | P6 | About | Version, licence, source, privacy, diagnostics | P1 | Push | M0 |
+| P14 | Language | English, हिन्दी, Français, Deutsch (D16) | P1 "Language" | Push | Wave 3 |
 | T1 | My Tasks | What needs me, across projects | Tab | Tab root | M0 empty, M1 full |
 | J1 | Projects | All my projects | Tab | Tab root | M0 empty, M1 full |
 | J2 | New project | Create a project | J1 "+" | Sheet (large) | M1 |
@@ -306,7 +308,8 @@ flowchart LR
   A[O1 Welcome] -->|Continue| B[O2 Phone]
   B -->|Send code| C[O4 Code]
   C -->|auto-submit| D[O5 Profile]
-  D -->|Done| E[T1 My Tasks empty]
+  D -->|Done| I[O6 Intro]
+  I -->|Get started / Skip| E[T1 My Tasks empty]
   E -->|+| F[T2 New task]
   F -->|Return| G[Task in No due date]
 ```
@@ -316,6 +319,7 @@ flowchart LR
 3. **O4 Enter code.** Android fills the code from the SMS (SMS Retriever / User Consent). iOS suggests it above the keyboard. The 6th digit auto-submits; there is no Verify button.
 4. **Returning user** (profile exists): goes straight to S1, last tab, data restored. Stop here.
 5. **O5 Your profile.** Type a name. Photo is optional. Tap "Done".
+5a. **O6 Intro** (D18). Language card first, then five cards on the core ideas. "Skip" or "Get started" opens S1.
 6. In the background the app creates the **Personal** project (key `ME`, see assumption A3) with statuses To do, In progress, Done (D17; older Personal projects keep "Doing").
 7. **T1 My Tasks** shows the first-run empty state: "Add your first task" with a primary button of the same name. The floating "+" pulses once (skipped with Reduce Motion).
 8. Tap the button or "+". **T2 New task** (T3 as a draft) opens with the title focused, the keyboard up and the Project row showing "No project".
@@ -664,6 +668,27 @@ States: no results → "No countries match "{q}"".
 | Photo upload failed | Continues to S1; P1 avatar shows a small alert badge and P2 says "Photo didn't upload. Try again." |
 | Offline | Allowed (profile saves locally); synced later |
 
+### O6 Intro (D16, D18)
+
+Swipe cards shown once to a new sign-up after O5 (stored per person on the phone, `karyavali.intro`; reopened if the app is closed mid-way). They describe the app as it is: the five tabs (D3), New task (T2, autosave) and the search / filter / sort bar (9.9). People who already had a profile (app update, new phone) never get it on their own. P1 Settings "Replay intro" opens it any time.
+
+| Card | Icon | Title | Body |
+|---|---|---|---|
+| 1 | Languages | "Choose your language" | "You can change it any time in Settings → Language." + the P14 options (English selected by default; applies at once) |
+| 2 | List | "My Tasks" | "Tasks assigned to you, from every project, in one list by due date. The tabs below take you to Projects, Search, Inbox and Settings." |
+| 3 | Columns | "Projects and statuses" | "Each task in a project has a status. Projects open in List view; pick Board view, with one column per status, from the ⋯ menu." |
+| 4 | Pen | "New tasks save as you type" | "Tap + and give the task a title; it is saved once you pause. Add a project, assignee or due date if you like. There is no Save button." |
+| 5 | Magnifier | "Search, filter and sort" | "Lists have one bar: a search box, a filter and a sort. Your saved filters are at the top of the filter sheet." |
+| 6 | People | "Share with your people" | "Add people from your contacts to a project or assign them a task. Share a task on WhatsApp." |
+
+| Region | Control | Behaviour |
+|---|---|---|
+| Body | Native paging scroll | Swipe between cards; each card scrolls vertically at large text |
+| Bottom | Page dots | Current dot wide and primary; read as "Card 2 of 6" |
+| Bottom | "Skip" (text button, not on the last card) · "Next" / "Get started" (primary) | Skip and Get started close it for good |
+
+Back (Android): previous card; on the first card it closes like Skip. No swipe-to-dismiss. Screen readers hear "{title}. Card n of 6" on each change; only the card in view is exposed. Reduce Motion: "Next" jumps without the scroll animation.
+
 ### S1 App shell
 
 | Region | Content |
@@ -700,9 +725,11 @@ iOS: large sheet with its own nav stack, "Done" at top right. Android: push with
 | Sync | "All changes saved" (check icon) / "Saving 3 changes…" / "1 change couldn't be saved" + "Details" | Only the error state is tappable → list of failed items with "Copy" / "Dismiss" | M1 |
 | General | "People" | Subtitle "Contacts: On / Off / Limited" → P3 | M0 |
 | General | "Appearance" | "System" / "Light" / "Dark" → P5 | M0 |
+| General | "Language" | Current language in its own script → P14 (D16) | Wave 3 |
 | General | "Default project" | Project name → picker; used by New task outside a project (D7/D8 today: the Personal project) | M1 |
 | General | "Notifications" | → P7 | M2 |
 | Data | "Import and export" | → P11 (12B.12) | M4 |
+| About | "Replay intro" | Opens O6 (D18) | Wave 3 |
 | About | "About Karyavali" | → P6 | M0 |
 | (footer) | "Sign out" | Destructive text button | M0 |
 
@@ -741,6 +768,10 @@ Fields: country button (default India +91, D1; never the device region) + "Phone
 ### P5 Appearance
 
 Three options with checkmark: "System", "Light", "Dark". Default System. Applies instantly, crossfade 200 ms (none with Reduce Motion). Stored per device.
+
+### P14 Language (D16)
+
+Four options with a checkmark, each in its own script with the English name below the other three: "English", "हिन्दी" (Hindi), "Français" (French), "Deutsch" (German). Default English. Applies at once, stored on the phone and sent to `people.locale` (queued offline). Footer: "Names you give statuses, tags and templates stay as you typed them." Same list as the first O6 card.
 
 ### P6 About
 
