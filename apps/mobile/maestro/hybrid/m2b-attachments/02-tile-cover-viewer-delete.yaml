@@ -56,6 +56,14 @@ appId: com.karyavali.app
 - assertVisible:
     id: 'viewer.counter'
 - takeScreenshot: m2b-attach-04-viewer-bars
+# The screenshot can take longer than the 3 s the bars stay up on a busy emulator: show them again.
+- runFlow:
+    when:
+      notVisible:
+        id: 'viewer.close'
+    commands:
+      - tapOn:
+          point: 50%, 50%
 - tapOn:
     id: 'viewer.close'
 - extendedWaitUntil:
