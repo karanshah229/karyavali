@@ -145,6 +145,7 @@ export function TemplatePreview({
                 <Icon as={Zap} size={18} className="mt-0.5 text-primary" />
                 <View className="flex-1 gap-0.5">
                   <Text className="font-semibold">{r.name}</Text>
+                  {/* TODO(i18n merge): use ruleText(r, names) from features/rules/domain/rule-draft (T3) so the sentence is translated. */}
                   <Text variant="muted">{ruleSentence(r, names)}</Text>
                 </View>
               </View>
