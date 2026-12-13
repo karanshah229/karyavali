@@ -62,8 +62,7 @@ describe('app catalogues', () => {
     setLocale('de');
     expect(S.profile.title).toBe('Einstellungen');
     expect(fmt(S.shell.inboxUnreadLabel, { n: 3 })).toBe('Eingang, 3 ungelesen');
-    // Untranslated sections stay English.
-    expect(S.phone.title).toBe('Your phone number');
+    expect(S.phone.title).toBe('Deine Telefonnummer');
   });
 
   it('plurals follow the language (French and Hindi: 0 and 1 are singular)', () => {

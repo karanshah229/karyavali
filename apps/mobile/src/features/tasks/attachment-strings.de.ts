@@ -1,0 +1,96 @@
+import type { Translation } from '@/i18n/catalog';
+
+import type { AttachmentStrings } from './attachment-strings';
+
+/** German (informal "du"). Missing keys fall back to English. */
+export const de: Translation<AttachmentStrings> = {
+  section: {
+    header: 'Anhänge',
+    headerCount: 'Anhänge · {n}',
+    showAll: 'Alle zeigen ({n})',
+    add: 'Hinzufügen',
+    addLabel: 'Anhang hinzufügen',
+    cover: 'Titelbild',
+    addDetailsItem: 'Anhang',
+  },
+  add: {
+    title: 'Anhang hinzufügen',
+    takePhoto: 'Foto aufnehmen',
+    choosePhotos: 'Fotos auswählen',
+    chooseFile: 'Datei auswählen',
+  },
+  menu: {
+    open: 'Öffnen',
+    share: 'Teilen…',
+    setCover: 'Als Titelbild festlegen',
+    removeCover: 'Titelbild entfernen',
+    delete: 'Löschen',
+    cancelUpload: 'Hochladen abbrechen',
+    tryAgain: 'Erneut versuchen',
+    remove: 'Entfernen',
+  },
+  tile: {
+    waiting: 'Wartet auf Hochladen',
+    uploading: 'Wird hochgeladen, {n} Prozent',
+    failed: 'Nicht hochgeladen',
+    imageLabel: 'Foto {name}',
+    fileLabel: '{name}, {size}',
+    coverSuffix: 'Titelbild',
+    offlineFile: 'Verbinde dich mit dem Internet, um diese Datei zu öffnen.',
+    noApp: 'Keine App auf diesem Telefon kann diese Datei öffnen.',
+    opening: 'Wird geöffnet',
+  },
+  errors: {
+    tooBig: '{name} ist größer als 10 MB.',
+    video: 'Videos können nicht angehängt werden.',
+    invalid: '{name} kann nicht angehängt werden.',
+    failed: '{name} konnte nicht vorbereitet werden.',
+    tooMany: 'Bis zu 4 Dateien pro Kommentar.',
+  },
+  deleteDialog: {
+    title: '{name} löschen?',
+    body: 'Es wird für alle entfernt.',
+    confirm: 'Löschen',
+    cancel: 'Abbrechen',
+  },
+  removeDialog: {
+    title: '{name} entfernen?',
+    body: 'Es wurde nicht hochgeladen und ist nur auf diesem Telefon.',
+    confirm: 'Entfernen',
+  },
+  camera: {
+    title: 'Kamera ist aus',
+    body: 'Schalte die Kamera für Karyavali in den Einstellungen ein, um ein Foto aufzunehmen.',
+    openSettings: 'Einstellungen öffnen',
+    cancel: 'Abbrechen',
+  },
+  photos: {
+    title: 'Fotozugriff ist aus',
+    body: 'Schalte den Fotozugriff für Karyavali in den Einstellungen ein, um zu speichern.',
+    openSettings: 'Einstellungen öffnen',
+    cancel: 'Abbrechen',
+    saved: 'Gespeichert',
+  },
+  composer: {
+    attach: 'Anhängen',
+    remove: '{name} entfernen',
+  },
+  viewer: {
+    close: 'Schließen',
+    counter: '{n} von {m}',
+    more: 'Mehr',
+    share: 'Teilen…',
+    saveIos: 'In Fotos speichern',
+    saveAndroid: 'Auf Gerät speichern',
+    caption: '{name} · {date}',
+    inComment: 'In einem Kommentar',
+    imageLabel: 'Foto, hinzugefügt von {name} am {date}, {n} von {m}',
+    next: 'Nächstes Foto',
+    previous: 'Voriges Foto',
+    zoomIn: 'Vergrößern',
+    zoomOut: 'Verkleinern',
+  },
+  coverLabel: 'Titelbild. Öffnet das Foto.',
+  someone: 'Jemand',
+  you: 'Du',
+};

@@ -1,0 +1,96 @@
+import type { Translation } from '@/i18n/catalog';
+
+import type { AttachmentStrings } from './attachment-strings';
+
+/** French. Missing keys fall back to English. */
+export const fr: Translation<AttachmentStrings> = {
+  section: {
+    header: 'Pièces jointes',
+    headerCount: 'Pièces jointes · {n}',
+    showAll: 'Tout afficher ({n})',
+    add: 'Ajouter',
+    addLabel: 'Ajouter une pièce jointe',
+    cover: 'Couverture',
+    addDetailsItem: 'Pièce jointe',
+  },
+  add: {
+    title: 'Ajouter une pièce jointe',
+    takePhoto: 'Prendre une photo',
+    choosePhotos: 'Choisir des photos',
+    chooseFile: 'Choisir un fichier',
+  },
+  menu: {
+    open: 'Ouvrir',
+    share: 'Partager…',
+    setCover: 'Définir comme couverture',
+    removeCover: 'Retirer la couverture',
+    delete: 'Supprimer',
+    cancelUpload: "Annuler l'envoi",
+    tryAgain: 'Réessayer',
+    remove: 'Retirer',
+  },
+  tile: {
+    waiting: "En attente d'envoi",
+    uploading: 'Envoi, {n} pour cent',
+    failed: 'Non envoyé',
+    imageLabel: 'Photo {name}',
+    fileLabel: '{name}, {size}',
+    coverSuffix: 'Couverture',
+    offlineFile: 'Connectez-vous à Internet pour ouvrir ce fichier.',
+    noApp: 'Aucune app de ce téléphone ne peut ouvrir ce fichier.',
+    opening: 'Ouverture',
+  },
+  errors: {
+    tooBig: '{name} dépasse 10 Mo.',
+    video: 'Les vidéos ne peuvent pas être jointes.',
+    invalid: '{name} ne peut pas être joint.',
+    failed: "{name} n'a pas pu être préparé.",
+    tooMany: "Jusqu'à 4 fichiers par commentaire.",
+  },
+  deleteDialog: {
+    title: 'Supprimer {name} ?',
+    body: 'Il sera supprimé pour tout le monde.',
+    confirm: 'Supprimer',
+    cancel: 'Annuler',
+  },
+  removeDialog: {
+    title: 'Retirer {name} ?',
+    body: "Il n'a pas été envoyé : il n'existe que sur ce téléphone.",
+    confirm: 'Retirer',
+  },
+  camera: {
+    title: "L'appareil photo est désactivé",
+    body: "Activez l'appareil photo pour Karyavali dans les Réglages pour prendre une photo.",
+    openSettings: 'Ouvrir les Réglages',
+    cancel: 'Annuler',
+  },
+  photos: {
+    title: "L'accès aux photos est désactivé",
+    body: "Activez l'accès aux photos pour Karyavali dans les Réglages pour enregistrer.",
+    openSettings: 'Ouvrir les Réglages',
+    cancel: 'Annuler',
+    saved: 'Enregistrée',
+  },
+  composer: {
+    attach: 'Joindre',
+    remove: 'Retirer {name}',
+  },
+  viewer: {
+    close: 'Fermer',
+    counter: '{n} sur {m}',
+    more: 'Plus',
+    share: 'Partager…',
+    saveIos: 'Enregistrer dans Photos',
+    saveAndroid: "Enregistrer sur l'appareil",
+    caption: '{name} · {date}',
+    inComment: 'Dans un commentaire',
+    imageLabel: 'Photo ajoutée par {name} le {date}, {n} sur {m}',
+    next: 'Photo suivante',
+    previous: 'Photo précédente',
+    zoomIn: 'Zoom avant',
+    zoomOut: 'Zoom arrière',
+  },
+  coverLabel: 'Photo de couverture. Ouvre la photo.',
+  someone: "Quelqu'un",
+  you: 'Vous',
+};

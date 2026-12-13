@@ -1,8 +1,14 @@
+import { defineStrings } from '@/i18n/catalog';
+
+import { de } from './attachment-strings.de';
+import { fr } from './attachment-strings.fr';
+import { hi } from './attachment-strings.hi';
+
 /**
  * M2b strings for attachments and cover (ux-spec §16.2 "T3 (M2)" attachments rows, T14, composer
  * "Attach"). Feature-local like `collab-strings.ts`. Placeholders use `{name}`; fill with `fmt`.
  */
-export const attachmentStrings = {
+const en = {
   section: {
     header: 'Attachments',
     headerCount: 'Attachments · {n}',
@@ -94,5 +100,8 @@ export const attachmentStrings = {
   someone: 'Someone',
   you: 'You',
 } as const;
+
+export type AttachmentStrings = typeof en;
+export const attachmentStrings = defineStrings('tasks-attachments', en, { hi, fr, de });
 
 export const AS = attachmentStrings;

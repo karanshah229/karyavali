@@ -1,8 +1,14 @@
+import { defineStrings } from '@/i18n/catalog';
+
+import { de } from './share-strings.de';
+import { fr } from './share-strings.fr';
+import { hi } from './share-strings.hi';
+
 /**
  * T11 Share on WhatsApp strings (ux-spec 12.6, §16.2 "T11 (M2)", features/whatsapp-share.md).
  * Feature-local like `strings.ts`. Placeholders use `{name}`; fill them with `fmt` from '@/i18n'.
  */
-export const shareStrings = {
+const en = {
   button: 'Share',
   title: 'Share on WhatsApp',
   cancel: 'Cancel',
@@ -41,3 +47,6 @@ export const shareStrings = {
     install: 'Get Karyavali and sign in with this number to see it: {appLink}',
   },
 } as const;
+
+export type ShareStrings = typeof en;
+export const shareStrings = defineStrings('tasks-share', en, { hi, fr, de });

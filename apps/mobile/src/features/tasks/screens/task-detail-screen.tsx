@@ -100,7 +100,7 @@ import {
 import { resolvePeople } from '@/features/members/data/invites';
 import { requestPriming } from '@/features/notifications/priming';
 import { checklistText } from '@/features/share-templates/domain/templates';
-import { fmt } from '@/i18n';
+import { fmt, plural } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
 import { AS } from '../attachment-strings';
@@ -1163,11 +1163,10 @@ export function TaskDetail({
                     variant="subhead"
                     className="px-4 py-3 text-muted-foreground"
                   >
-                    {(task.subtaskCount ?? 0) - subtasks.length === 1
-                      ? CS.taskOnly.hiddenSubtasksOne
-                      : fmt(CS.taskOnly.hiddenSubtasks, {
-                          n: (task.subtaskCount ?? 0) - subtasks.length,
-                        })}
+                    {plural((task.subtaskCount ?? 0) - subtasks.length, {
+                      one: CS.taskOnly.hiddenSubtasksOne,
+                      other: CS.taskOnly.hiddenSubtasks,
+                    })}
                   </Text>
                 ) : null
               }
@@ -1449,11 +1448,12 @@ export function TaskDetail({
               <AlertDialogDescription>
                 {[
                   T.detail.deleteBody,
-                  subtasks.length === 1
-                    ? T.detail.deleteSubtasksOne
-                    : subtasks.length > 1
-                      ? fmt(T.detail.deleteSubtasks, { n: subtasks.length })
-                      : null,
+                  subtasks.length > 0
+                    ? plural(subtasks.length, {
+                        one: T.detail.deleteSubtasksOne,
+                        other: T.detail.deleteSubtasks,
+                      })
+                    : null,
                   recurrence ? M3.repeat.wontRepeat : null,
                   m3.deleteNote,
                 ]

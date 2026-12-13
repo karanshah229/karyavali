@@ -7,6 +7,10 @@ import {
   viewerCaptionDate,
 } from './viewer-math';
 
+jest.mock('expo-localization', () => ({
+  getLocales: () => [{ languageCode: 'en', languageTag: 'en-GB' }],
+}));
+
 describe('viewer gestures', () => {
   it('zooms between 1× and 4× at rest, with a little overshoot while pinching', () => {
     expect(clampScale(10, false)).toBe(MAX_ZOOM);

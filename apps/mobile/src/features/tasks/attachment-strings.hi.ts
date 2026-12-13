@@ -1,0 +1,96 @@
+import type { Translation } from '@/i18n/catalog';
+
+import type { AttachmentStrings } from './attachment-strings';
+
+/** Hindi. Missing keys fall back to English. */
+export const hi: Translation<AttachmentStrings> = {
+  section: {
+    header: 'अटैचमेंट',
+    headerCount: 'अटैचमेंट · {n}',
+    showAll: 'सभी दिखाएँ ({n})',
+    add: 'जोड़ें',
+    addLabel: 'अटैचमेंट जोड़ें',
+    cover: 'कवर',
+    addDetailsItem: 'अटैचमेंट',
+  },
+  add: {
+    title: 'अटैचमेंट जोड़ें',
+    takePhoto: 'फ़ोटो लें',
+    choosePhotos: 'फ़ोटो चुनें',
+    chooseFile: 'फ़ाइल चुनें',
+  },
+  menu: {
+    open: 'खोलें',
+    share: 'शेयर करें…',
+    setCover: 'कवर बनाएँ',
+    removeCover: 'कवर हटाएँ',
+    delete: 'हटाएँ',
+    cancelUpload: 'अपलोड रद्द करें',
+    tryAgain: 'फिर से कोशिश करें',
+    remove: 'हटाएँ',
+  },
+  tile: {
+    waiting: 'अपलोड का इंतज़ार',
+    uploading: 'अपलोड हो रहा है, {n} प्रतिशत',
+    failed: 'अपलोड नहीं हुआ',
+    imageLabel: 'फ़ोटो {name}',
+    fileLabel: '{name}, {size}',
+    coverSuffix: 'कवर',
+    offlineFile: 'यह फ़ाइल खोलने के लिए इंटरनेट से जुड़ें।',
+    noApp: 'इस फ़ोन पर कोई ऐप यह फ़ाइल नहीं खोल सकता।',
+    opening: 'खुल रहा है',
+  },
+  errors: {
+    tooBig: '{name} 10 MB से बड़ी है।',
+    video: 'वीडियो अटैच नहीं किए जा सकते।',
+    invalid: '{name} अटैच नहीं की जा सकती।',
+    failed: '{name} तैयार नहीं हो सकी।',
+    tooMany: 'हर टिप्पणी में 4 फ़ाइलें तक।',
+  },
+  deleteDialog: {
+    title: '{name} हटाएँ?',
+    body: 'यह सबके लिए हट जाएगी।',
+    confirm: 'हटाएँ',
+    cancel: 'रद्द करें',
+  },
+  removeDialog: {
+    title: '{name} हटाएँ?',
+    body: 'यह अपलोड नहीं हुई, इसलिए सिर्फ़ इसी फ़ोन पर है।',
+    confirm: 'हटाएँ',
+  },
+  camera: {
+    title: 'कैमरा बंद है',
+    body: 'फ़ोटो लेने के लिए सेटिंग्स में Karyavali के लिए कैमरा चालू करें।',
+    openSettings: 'सेटिंग्स खोलें',
+    cancel: 'रद्द करें',
+  },
+  photos: {
+    title: 'फ़ोटो की अनुमति बंद है',
+    body: 'सेव करने के लिए सेटिंग्स में Karyavali के लिए फ़ोटो की अनुमति चालू करें।',
+    openSettings: 'सेटिंग्स खोलें',
+    cancel: 'रद्द करें',
+    saved: 'सेव हो गया',
+  },
+  composer: {
+    attach: 'अटैच करें',
+    remove: '{name} हटाएँ',
+  },
+  viewer: {
+    close: 'बंद करें',
+    counter: '{m} में से {n}',
+    more: 'और',
+    share: 'शेयर करें…',
+    saveIos: 'Photos में सेव करें',
+    saveAndroid: 'डिवाइस पर सेव करें',
+    caption: '{name} · {date}',
+    inComment: 'एक टिप्पणी में',
+    imageLabel: 'फ़ोटो, {name} ने {date} को जोड़ी, {m} में से {n}',
+    next: 'अगली फ़ोटो',
+    previous: 'पिछली फ़ोटो',
+    zoomIn: 'ज़ूम इन',
+    zoomOut: 'ज़ूम आउट',
+  },
+  coverLabel: 'कवर फ़ोटो। फ़ोटो खोलता है।',
+  someone: 'कोई',
+  you: 'आप',
+};
