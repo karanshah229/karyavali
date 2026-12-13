@@ -21,7 +21,7 @@ appId: com.karyavali.app
           id: 'intro.skip'
 - extendedWaitUntil:
     visible:
-      id: 'my-tasks.screen|projects.screen|search.screen|inbox.screen'
+      id: 'my-tasks.screen|projects.screen|search.screen|inbox.screen|profile.screen'
     timeout: 60000
 - tapOn: 'My Tasks'
 - extendedWaitUntil:

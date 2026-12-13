@@ -17,7 +17,7 @@ appId: com.karyavali.app
 - repeat:
     while:
       notVisible:
-        id: 'projects.screen|inbox.screen|my-tasks.screen|search.screen'
+        id: 'projects.screen|inbox.screen|my-tasks.screen|search.screen|profile.screen'
     times: 5
     commands:
       - back

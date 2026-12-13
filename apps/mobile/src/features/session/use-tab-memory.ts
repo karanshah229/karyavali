@@ -1,10 +1,14 @@
 import { usePathname, useRouter } from 'expo-router';
 import * as React from 'react';
 
+import { useLocale } from '@/i18n';
 import { useUiStore, whenUiHydrated } from '@/stores/ui';
 
 import { pathOnly, takeEntryLink } from './entry-link';
 import { entryTarget, shouldRedirect, tabForPath } from './home-route';
+
+/** Language of the last shell mount in this JS session (a different one means a re-mount). */
+let shellLocale: string | null = null;
 
 /**
  * Shell entry and tab memory (ux-spec S1):
@@ -12,12 +16,22 @@ import { entryTarget, shouldRedirect, tabForPath } from './home-route';
  *   time (after sign-up). This also fixes the auth redirect landing on whichever tab matched the
  *   previous URL. A cold-start deep link (entry-link.ts) wins over the last tab, once;
  * - afterwards, remember each tab the user switches to.
+ * A language change (D16) re-mounts the shell on the URL it was on (Settings → Language, or the
+ * intro's language card): that is not a new entry, so nothing is redirected.
  */
 export function useTabMemory() {
   const router = useRouter();
   const pathname = usePathname();
+  const locale = useLocale();
   const [entryPath] = React.useState(pathname);
-  const [target, setTarget] = React.useState<string | null>(null);
+  const [localeRemount] = React.useState(() => {
+    const remount = shellLocale !== null && shellLocale !== locale;
+    shellLocale = locale;
+    return remount;
+  });
+  const [target, setTarget] = React.useState<string | null>(() =>
+    localeRemount ? pathOnly(entryPath) : null,
+  );
   const arrived = React.useRef(false);
   // The entry target is worked out once (the launch link can be taken only once), and the
   // redirect happens once, even if the effect re-runs.
@@ -25,6 +39,10 @@ export function useTabMemory() {
   const redirected = React.useRef(false);
 
   React.useEffect(() => {
+    if (localeRemount) {
+      redirected.current = true;
+      return;
+    }
     let active = true;
     entry.current ??= Promise.all([whenUiHydrated(), takeEntryLink()]).then(([, link]) =>
       entryTarget(useUiStore.getState().lastTab, link),
@@ -32,13 +50,18 @@ export function useTabMemory() {
     void entry.current.then((next) => {
       if (!active || redirected.current) return;
       redirected.current = true;
-      if (shouldRedirect(entryPath, next)) router.replace(next as never);
+      if (shouldRedirect(entryPath, next)) {
+        // Settings' stack starts on P1 (initialRouteName, for deep links): replacing to /profile
+        // would stack a second P1 with a Back arrow; navigate lands on the one already there.
+        if (tabForPath(next) === 'settings') router.navigate(next as never);
+        else router.replace(next as never);
+      }
       setTarget(pathOnly(next));
     });
     return () => {
       active = false;
     };
-  }, [entryPath, router]);
+  }, [entryPath, router, localeRemount]);
 
   React.useEffect(() => {
     if (!target) return;

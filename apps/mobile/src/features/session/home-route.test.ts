@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
 
+import { useLocaleStore } from '@/i18n';
 import { useUiStore } from '@/stores/ui';
 
 import { captureEntryLink, dropEntryLink, resetEntryLinkForTests } from './entry-link';
@@ -7,9 +8,10 @@ import { entryTarget, HOME_PATH, pathForTab, shouldRedirect, tabForPath } from '
 import { useTabMemory } from './use-tab-memory';
 
 const mockReplace = jest.fn();
+const mockNavigate = jest.fn();
 let mockPathname = '/';
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ replace: mockReplace }),
+  useRouter: () => ({ replace: mockReplace, navigate: mockNavigate }),
   usePathname: () => mockPathname,
 }));
 
@@ -21,7 +23,10 @@ describe('home route helpers', () => {
     expect(pathForTab('projects')).toBe('/projects');
     expect(pathForTab(null)).toBe(HOME_PATH);
     expect(tabForPath('/search')).toBe('search');
-    expect(tabForPath('/profile')).toBeNull();
+    // Settings is a tab (D3): remembered, so a language change (D16) re-mounts onto it.
+    expect(tabForPath('/profile')).toBe('settings');
+    expect(pathForTab('settings')).toBe('/profile');
+    expect(tabForPath('/profile/language')).toBeNull();
     expect(tabForPath(null)).toBeNull();
   });
 
@@ -40,6 +45,7 @@ describe('home route helpers', () => {
 describe('useTabMemory', () => {
   beforeEach(() => {
     mockReplace.mockClear();
+    mockNavigate.mockClear();
     resetEntryLinkForTests();
     useUiStore.setState({ lastTab: null });
   });
@@ -106,6 +112,38 @@ describe('useTabMemory', () => {
     await renderHook(() => useTabMemory());
     await flush();
     expect(mockReplace).toHaveBeenCalledWith('/search');
+  });
+
+  it('reopens Settings (e.g. after a language change) without stacking a second P1', async () => {
+    useUiStore.setState({ lastTab: 'settings' });
+    mockPathname = '/';
+    const { rerender } = await renderHook(() => useTabMemory());
+    await flush();
+    expect(mockNavigate).toHaveBeenCalledWith('/profile');
+    expect(mockReplace).not.toHaveBeenCalled();
+    mockPathname = '/profile';
+    await rerender({});
+    await flush();
+    expect(useUiStore.getState().lastTab).toBe('settings');
+  });
+
+  it('a language change re-mounts the shell where it was: no redirect (D16)', async () => {
+    useUiStore.setState({ lastTab: 'my-tasks' });
+    useLocaleStore.setState({ locale: 'en' });
+    mockPathname = '/';
+    await renderHook(() => useTabMemory());
+    await flush();
+    mockReplace.mockClear();
+    mockNavigate.mockClear();
+    // P14 Language (or the intro's language card) picks French: the screens re-mount on its URL.
+    useLocaleStore.setState({ locale: 'fr' });
+    mockPathname = '/profile/language';
+    await renderHook(() => useTabMemory());
+    await flush();
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(useUiStore.getState().lastTab).toBe('my-tasks');
+    useLocaleStore.setState({ locale: 'en' });
   });
 
   it('sign-out forgets the tab', () => {
