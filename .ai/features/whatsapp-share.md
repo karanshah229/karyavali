@@ -18,6 +18,8 @@ Implementation note: use the `https://wa.me/<number>?text=<encoded>` link for a 
 
 ## Message format (proposed)
 
+Since F-4d ix (D11) this is the "Detailed" built-in template; users can pick other templates or write their own (ux-spec 12.6.1).
+
 Uses WhatsApp bold with asterisks. Kept to about six short lines. A line is left out when its field is empty.
 
 ```

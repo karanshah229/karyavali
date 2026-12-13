@@ -34,6 +34,11 @@ jest.mock('@/components/ui/action-sheet', () => {
 });
 jest.mock('@/features/import-export/components/export-sheet', () => ({ ExportSheet: () => null }));
 jest.mock('@/features/templates', () => ({ SaveTemplateSheet: () => null }));
+jest.mock('@/data/share-templates', () => ({
+  useShareTemplates: () => ({ data: [], loading: false }),
+  useShareTemplateUses: () => ({ data: [], loading: false }),
+  setShareTemplateUse: jest.fn(),
+}));
 jest.mock('@/features/rules/data/rules', () => ({
   useRules: () => ({ data: [], loading: false, error: null }),
 }));

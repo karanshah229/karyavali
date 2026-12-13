@@ -1,5 +1,13 @@
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
-import { ArrowDownUp, Bell, CircleAlert, Info, Palette, UsersRound } from 'lucide-react-native';
+import {
+  ArrowDownUp,
+  Bell,
+  CircleAlert,
+  Info,
+  MessageCircle,
+  Palette,
+  UsersRound,
+} from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
@@ -27,6 +35,8 @@ import { readPermission } from '@/features/notifications/data/push';
 import { useNotifyLocal } from '@/features/notifications/stores/notify-local';
 import { NS } from '@/features/notifications/strings';
 import { signOutAndClear } from '@/features/session/firebase-session';
+import { shareTemplatesHref } from '@/features/share-templates/navigation';
+import { STS } from '@/features/share-templates/strings';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { isOnlineNow } from '@/hooks/use-network';
 import { fmt, S } from '@/i18n';
@@ -142,6 +152,13 @@ export function ProfileScreen() {
             }
             navigates
             onPress={() => router.push('/profile/notifications' as never)}
+          />
+          <ListRow
+            testID={TestIds.shareTemplates.profileRow}
+            icon={MessageCircle}
+            title={STS.row}
+            navigates
+            onPress={() => router.push(shareTemplatesHref())}
           />
         </ListSection>
 

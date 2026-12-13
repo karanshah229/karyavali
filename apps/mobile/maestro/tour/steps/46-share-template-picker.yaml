@@ -1,0 +1,28 @@
+# Tour step (F-4d ix): T11 Share on WhatsApp for "Plan the trip" with the template list open.
+appId: com.karyavali.app
+---
+- back
+- back
+- tapOn: 'Projects'
+- extendedWaitUntil:
+    visible:
+      id: 'projects.screen'
+    timeout: 20000
+- tapOn: 'Tour shared'
+- runFlow:
+    file: ../../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Plan the trip'
+- tapOn:
+    id: 'task.share'
+- extendedWaitUntil:
+    visible:
+      id: 'share.sheet'
+    timeout: 15000
+- tapOn:
+    id: 'share.template-row'
+- extendedWaitUntil:
+    visible:
+      id: 'share.template-builtin-reminder'
+    timeout: 10000
+- waitForAnimationToEnd

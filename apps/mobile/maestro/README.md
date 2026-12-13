@@ -214,6 +214,9 @@ put back to Board in step 36), J18 Fields, J20 Rules, J21 New rule, I1 Inbox, P7
 Import and export, P9 Groups, J22 Templates. Attachments, the viewer and push need data or another
 app and are covered by the hybrids, not the tour.
 
+Steps 44–46 (F-4d ix) show P14 WhatsApp templates, P15 the Detailed built-in (preview with the
+example task) and T11 for "Plan the trip" with the template list open.
+
 Themes: `light`, `dark` (system `cmd uimode night yes`; the app is on Appearance "System"),
 `large` (light at `font_scale 2.0`). Files: `current/<device>/<screen>-<theme>.png`, where device is
 the phone model (`pixel-6a`) or `emu-karyavali-e2e`.

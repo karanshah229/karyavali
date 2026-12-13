@@ -1,0 +1,22 @@
+# Tour step (F-4d ix): P14 WhatsApp templates from Settings (default row, built-ins, none of mine).
+appId: com.karyavali.app
+---
+- repeat:
+    while:
+      notVisible:
+        id: 'projects.screen|inbox.screen|my-tasks.screen|search.screen|profile.screen'
+    times: 5
+    commands:
+      - back
+- runFlow: ../../subflows/open-profile.yaml
+- scrollUntilVisible:
+    element:
+      id: 'profile.share-templates-row'
+    direction: DOWN
+- tapOn:
+    id: 'profile.share-templates-row'
+- extendedWaitUntil:
+    visible:
+      id: 'share-templates.screen'
+    timeout: 15000
+- waitForAnimationToEnd
