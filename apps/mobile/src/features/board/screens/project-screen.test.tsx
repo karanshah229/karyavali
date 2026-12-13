@@ -76,8 +76,14 @@ jest.mock('react-native-gesture-handler', () => {
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn() }),
   useLocalSearchParams: () => ({ projectId: 'home' }),
-  Stack: { Screen: require('@/features/tasks/__fixtures__/stubs').StackScreenStub },
+  Stack: {
+    Screen: (props: { options?: { title?: string } }) => {
+      mockScreenTitles.push(props.options?.title);
+      return require('@/features/tasks/__fixtures__/stubs').StackScreenStub(props);
+    },
+  },
 }));
+const mockScreenTitles: (string | undefined)[] = [];
 jest.mock(
   '@/components/ui/alert-dialog',
   () => require('@/features/tasks/__fixtures__/stubs').alertDialogStub,
@@ -140,4 +146,14 @@ describe.each(['list', 'board', 'table', 'calendar'] as const)('ProjectScreen %s
     // The views' own "+ Add task" entries render too (Calendar shows its one per selected day).
     if (view !== 'calendar') expect(screen.getAllByText(/Add task/).length).toBeGreaterThan(0);
   });
+});
+
+// Tour 2026-12-13: a project ready on the first render got a non-empty native title, and
+// react-native-screens (Android) then used the wider title inset (header shifted right).
+it('keeps the native header title empty (the name is drawn by headerTitle)', async () => {
+  mockRole = 'member';
+  mockScreenTitles.length = 0;
+  await render(<ProjectScreen />);
+  expect(mockScreenTitles.length).toBeGreaterThan(0);
+  expect(new Set(mockScreenTitles)).toEqual(new Set(['']));
 });

@@ -501,7 +501,10 @@ export function ProjectScreen() {
       </View>
     ) : null;
 
-  const screenOptions = { title: project?.name ?? '', headerTitle, headerRight };
+  // `title` stays empty: headerTitle draws the name. On Android, react-native-screens latches an
+  // empty title into a zero title inset; a project that is ready on the first render (shared
+  // listeners) would otherwise get the wider inset and its header shifts right (tour, 2026-12-13).
+  const screenOptions = { title: '', headerTitle, headerRight };
 
   // ---------- states ----------
   // Skeleton only while there is no project at all; tasks fill in when they arrive.
