@@ -770,7 +770,10 @@ const BoardColumnView = React.memo(function BoardColumnView({
                   className="self-stretch"
                   onPress={() => onAddTask(columnId)}
                 >
-                  <Text>{BS.addFirstTask}</Text>
+                  {/* flex-1: the label takes the stretched button's width instead of its own
+                      measured width, which Android measured narrower than it draws the medium
+                      weight ("Add your first" with "task" clipped on the Pixel). */}
+                  <Text className="flex-1">{BS.addFirstTask}</Text>
                 </Button>
               ) : null}
             </View>

@@ -207,7 +207,9 @@ export function ProfileScreen() {
           className="bg-card"
           onPress={() => void startSignOut()}
         >
-          <Text className="text-destructive">{S.profile.signOut}</Text>
+          {/* flex-1: Android measured the medium-weight label narrower than it draws it, so
+              "साइन आउट" showed only "साइन"; the label now takes the button's width. */}
+          <Text className="flex-1 text-destructive">{S.profile.signOut}</Text>
         </Button>
       </ScrollView>
 
