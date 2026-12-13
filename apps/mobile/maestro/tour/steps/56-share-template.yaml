@@ -1,0 +1,11 @@
+# Tour step (F-4d ix): P16 the Detailed built-in (read-only message, preview, "Make a copy").
+# A new tour has shared nothing yet, so the preview uses the example task.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'share-templates.row-builtin-detailed'
+- extendedWaitUntil:
+    visible:
+      id: 'share-template.screen'
+    timeout: 15000
+- waitForAnimationToEnd

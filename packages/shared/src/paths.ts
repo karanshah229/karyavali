@@ -28,6 +28,9 @@ export const COL = {
   templates: 'templates',
   imports: 'imports',
   exports: 'exports',
+  /** F-4d ix: personal WhatsApp message templates and where each is used. */
+  shareTemplates: 'shareTemplates',
+  shareTemplateUses: 'shareTemplateUses',
 } as const;
 
 export const USER_OWNED_SUBCOLLECTIONS = [
@@ -42,6 +45,8 @@ export const USER_OWNED_SUBCOLLECTIONS = [
   'templates',
   'imports',
   'exports',
+  'shareTemplates',
+  'shareTemplateUses',
 ] as const;
 export type UserOwnedSubcollection = (typeof USER_OWNED_SUBCOLLECTIONS)[number];
 
@@ -88,6 +93,10 @@ export const paths = {
     `${COL.people}/${personId}/${COL.imports}/${importId}`,
   exportRecord: (personId: string, exportId: string) =>
     `${COL.people}/${personId}/${COL.exports}/${exportId}`,
+  shareTemplate: (personId: string, templateId: string) =>
+    `${COL.people}/${personId}/${COL.shareTemplates}/${templateId}`,
+  shareTemplateUse: (personId: string, useId: string) =>
+    `${COL.people}/${personId}/${COL.shareTemplateUses}/${useId}`,
 } as const;
 
 /** Deterministic id of a person's Personal project (created once after sign-up). */

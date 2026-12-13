@@ -6,6 +6,7 @@ import {
   CirclePlay,
   Info,
   Languages,
+  MessageCircle,
   Palette,
   UsersRound,
 } from 'lucide-react-native';
@@ -38,6 +39,8 @@ import { NS } from '@/features/notifications/strings';
 import { INTRO_PATH } from '@/features/onboarding/hooks/use-intro-gate';
 import { OS } from '@/features/onboarding/strings';
 import { signOutAndClear } from '@/features/session/firebase-session';
+import { shareTemplatesHref } from '@/features/share-templates/navigation';
+import { STS } from '@/features/share-templates/strings';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { isOnlineNow } from '@/hooks/use-network';
 import { fmt, LOCALE_NATIVE_NAMES, S, useLocale } from '@/i18n';
@@ -162,6 +165,13 @@ export function ProfileScreen() {
             }
             navigates
             onPress={() => router.push('/profile/notifications' as never)}
+          />
+          <ListRow
+            testID={TestIds.shareTemplates.profileRow}
+            icon={MessageCircle}
+            title={STS.row}
+            navigates
+            onPress={() => router.push(shareTemplatesHref())}
           />
         </ListSection>
 

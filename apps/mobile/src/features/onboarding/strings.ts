@@ -1,5 +1,7 @@
+import { defineStrings } from '@/i18n/catalog';
+
 /** O6 Intro cards and P14 Language strings (ux-spec O6, P14; D16, D18). */
-export const OS = {
+const en = {
   intro: {
     skip: 'Skip',
     next: 'Next',
@@ -42,3 +44,6 @@ export const OS = {
   },
   replayIntro: 'Replay intro',
 } as const;
+
+/** English only for now; translations come later (D16, .ai/engineering/i18n.md). */
+export const OS = defineStrings('onboarding', en);

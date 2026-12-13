@@ -99,6 +99,7 @@ import {
 } from '@/features/members/components/people-picker';
 import { resolvePeople } from '@/features/members/data/invites';
 import { requestPriming } from '@/features/notifications/priming';
+import { checklistText } from '@/features/share-templates/domain/templates';
 import { fmt } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
@@ -660,6 +661,7 @@ export function TaskDetail({
     statusName: column?.name ?? null,
     description: task.description ?? null,
     blockedBy: [],
+    checklistText: checklistText(task.checklist),
   };
   // Read when the sheet opens (blocker titles are collected by the Relations section).
   const shareBlockedBy = () =>
@@ -1422,6 +1424,7 @@ export function TaskDetail({
           }))}
           deepLink={taskDeepLink(task.projectId, task.id)}
           resolveBlockedBy={shareBlockedBy}
+          statusId={task.columnId}
         />
 
         <ConfirmDialog

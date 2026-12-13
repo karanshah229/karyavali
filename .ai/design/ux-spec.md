@@ -219,6 +219,8 @@ ID prefixes: O onboarding, S shell, P profile, T tasks, J projects, X search, I 
 | P5 | Appearance | System / Light / Dark | P1 | Push (iOS), dialog (Android) | M0 |
 | P6 | About | Version, licence, source, privacy, diagnostics | P1 | Push | M0 |
 | P14 | Language | English, हिन्दी, Français, Deutsch (D16) | P1 "Language" | Push | Wave 3 |
+| P15 | WhatsApp templates | Default used when sharing, built-ins, your templates (F-4d ix, D11; 12.6.1) | P1 "WhatsApp templates"; T11 "Edit templates" | Push | Wave 3 |
+| P16 | WhatsApp template | View a built-in, edit or create one (F-4d ix) | P15 | Push | Wave 3 |
 | T1 | My Tasks | What needs me, across projects | Tab | Tab root | M0 empty, M1 full |
 | J1 | Projects | All my projects | Tab | Tab root | M0 empty, M1 full |
 | J2 | New project | Create a project | J1 "+" | Sheet (large) | M1 |
@@ -1526,6 +1528,22 @@ Container: medium sheet, expands to large.
 Platform: iOS opens `https://wa.me/…` with `Linking`; Android the same, which goes to WhatsApp or WhatsApp Business when installed.
 
 testIDs: `share.sheet`, `share.cancel`, `share.preview`, `share.preview-expand`, `share.row-{personId}`, `share.without-person`, `share.copy`, `share.copied`, `share.send`, `share.next`, `share.next-open`, `share.next-skip`, `share.progress`, `share.done`.
+
+### 12.6.1 WhatsApp templates (F-4d ix, D11)
+
+The message comes from a template. Templates and where they are used are personal (only you see them).
+
+| Where | What |
+|---|---|
+| T11, under the preview | Row "Template · {name}" expands to a radio list (built-ins, then yours), a "Use for this task" checkbox and "Edit templates" (closes T11, opens P15). Picking one changes only this share; the checkbox saves it for the task (unticking removes it). |
+| P1 Settings, General | Row "WhatsApp templates" → P15 |
+| P15 WhatsApp templates | "Default · Used when sharing" (picker; footnote explains task > status > project > default), "Built-in" (Detailed, Short, Reminder: open read-only), "Your templates" (open to edit; long-press "Make a copy" / "Delete" with an alert). Header "New" (off at 20, with a footnote). |
+| P16 Template | Built-in: note "Built-in templates can't be changed…", message, preview, "Make a copy". New (also copies, named "{name} (copy)"): name, message, one "Create" button in the header (D14). Yours: name and message autosave (0.8 s after typing and on leaving a field), "Make a copy", "Delete template" (alert, D15). Under the message: counter (1,000 max), "Insert a field" chips that insert `{field}` at the cursor, a hint for unknown `{names}`. Preview uses the task last opened in T11, else an example task. |
+| J5 Project settings | Section "WhatsApp template": "This project" and "Status: {name}" per status, each a picker with "Default ({name})" first. Shown to every member (it is your own choice). |
+
+Built-ins: Detailed (the `whatsapp-share.md` format plus "Checklist: 2 of 5 done"), Short (bold title, id, link), Reminder ("Just a reminder about *{title}*", due, checklist, link). A line whose fields are all empty is left out.
+
+testIDs: `profile.share-templates-row`, `share-templates.screen|new|default-row|row-{id}|row-delete-{id}|limit|delete-confirm`, `share-template.screen|name-input|body-input|error|unknown|variable-{name}|preview|builtin-note|create|copy|delete`, `share-template-picker.default|option-{id}`, `project-settings.share-template-row|share-template-status-{statusId}`, `share.template-row|template-{id}|template-use-for-task|template-manage`.
 
 ### 12.7 T12 Add relation (sheet)  M2a
 

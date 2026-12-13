@@ -300,6 +300,43 @@ service cloud.firestore {
         allow read: if isOwner();
         allow write: if false;
       }
+      // F-4d ix (D11): personal WhatsApp templates (data-model "WhatsApp templates"). Up to 20 per person is enforced by the
+      // app (packages/shared shareTemplates.ts); built-ins live in code only.
+      match /shareTemplates/{templateId} {
+        function validShareTemplate() {
+          return data().keys().hasOnly(['name', 'body', 'copiedFrom', 'createdAt', 'updatedAt'])
+            && isStringOfSize(data().name, 1, 40)
+            && isStringOfSize(data().body, 1, 1000)
+            && (data().get('copiedFrom', null) == null || isStringOfSize(data().copiedFrom, 1, 200));
+        }
+        allow read, delete: if isOwner();
+        allow create, update: if isOwner() && !templateId.matches('^builtin_.*')
+          && validShareTemplate();
+      }
+      // Where each template is used: one doc per place, id "global", "project~P",
+      // "status~P~S" or "task~P~T" (shareTemplateUseId).
+      match /shareTemplateUses/{useId} {
+        function validShareTemplateUse() {
+          return data().keys().hasOnly(['scope', 'projectId', 'statusId', 'taskId', 'templateId',
+              'updatedAt'])
+            && isStringOfSize(data().templateId, 1, 200)
+            && ((data().scope == 'global' && useId == 'global'
+                && data().get('projectId', null) == null
+                && data().get('statusId', null) == null
+                && data().get('taskId', null) == null)
+              || (data().scope == 'project' && useId == 'project~' + data().projectId
+                && data().get('statusId', null) == null
+                && data().get('taskId', null) == null)
+              || (data().scope == 'status'
+                && useId == 'status~' + data().projectId + '~' + data().statusId
+                && data().get('taskId', null) == null)
+              || (data().scope == 'task'
+                && useId == 'task~' + data().projectId + '~' + data().taskId
+                && data().get('statusId', null) == null));
+        }
+        allow read, delete: if isOwner();
+        allow create, update: if isOwner() && validShareTemplateUse();
+      }
       // M3 Groups (G4, A66): private to the owner; name 1–40, at most 50 people.
       match /groups/{groupId} {
         function validGroup() {

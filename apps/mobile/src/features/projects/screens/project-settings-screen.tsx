@@ -55,6 +55,7 @@ import { membersAddHref, membersHref } from '@/features/members/navigation';
 import { MS } from '@/features/members/strings';
 import { useRules } from '@/features/rules/data/rules';
 import { fieldsHref, rulesHref } from '@/features/rules/navigation';
+import { ProjectShareTemplates } from '@/features/share-templates/components/project-share-templates';
 import { SaveTemplateSheet } from '@/features/templates';
 import { useAutosaveText } from '@/hooks/use-autosave-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -352,6 +353,8 @@ export function ProjectSettingsScreen() {
             />
           </ListSection>
         ) : null}
+
+        <ProjectShareTemplates projectId={project.id} statuses={project.columns} />
 
         <ListSection header={PS.settings.tasks}>
           <ListRow

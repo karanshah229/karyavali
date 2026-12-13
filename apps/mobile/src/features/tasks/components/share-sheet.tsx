@@ -1,6 +1,17 @@
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import { Copy, MessageCircle, Send, Square, SquareCheck } from 'lucide-react-native';
+import { router } from 'expo-router';
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  MessageCircle,
+  Pencil,
+  Send,
+  Square,
+  SquareCheck,
+} from 'lucide-react-native';
 import * as React from 'react';
 import {
   AccessibilityInfo,
@@ -13,12 +24,30 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import {
+  resolveShareTemplate,
+  shareTemplateUseAt,
+  type ShareTemplateTarget,
+} from '@karyavali/shared';
+
 import { PersonAvatar } from '@/components/person-avatar';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Sheet, type SheetRef } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
+import {
+  setShareTemplateUse,
+  useShareTemplates,
+  useShareTemplateUses,
+} from '@/data/share-templates';
+import {
+  optionById,
+  setPreviewTask,
+  templateOptions,
+} from '@/features/share-templates/domain/templates';
+import { shareTemplatesHref } from '@/features/share-templates/navigation';
+import { STS } from '@/features/share-templates/strings';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 
@@ -57,6 +86,8 @@ type Props = {
   deepLink: string;
   /** Open blockers' titles, read when the sheet opens (overrides `info.blockedBy`). */
   resolveBlockedBy?: () => string[];
+  /** The task's status (column) id, for the per-status WhatsApp template (F-4d ix). */
+  statusId?: string | null;
 };
 
 /** How long "Shared with …" stays before the sheet closes (12.6). */
@@ -119,6 +150,7 @@ function ShareBody({
   only,
   close,
   registerClose,
+  statusId = null,
 }: BodyProps) {
   const insets = useSafeAreaInsets();
   const installed = useWhatsAppInstalled();
@@ -138,9 +170,37 @@ function ShareBody({
   const left = React.useRef(false);
 
   const byId = React.useMemo(() => new Map(recipients.map((r) => [r.personId, r])), [recipients]);
-  const generic = genericMessage(info, assigneeNames, deepLink);
+
+  // F-4d ix (D11): the template is task > status > project > global > Detailed; another one can
+  // be picked for this share, and "Use for this task" keeps it for the task.
+  const ownTemplates = useShareTemplates().data;
+  const uses = useShareTemplateUses().data;
+  const options = React.useMemo(() => templateOptions(ownTemplates), [ownTemplates]);
+  const resolved = resolveShareTemplate(uses, { projectId, statusId, taskId }, (id) =>
+    options.some((o) => o.id === id),
+  );
+  const [chosen, setChosen] = React.useState<string | null>(null);
+  const [picking, setPicking] = React.useState(false);
+  const template = optionById(options, chosen ?? resolved.templateId);
+  const taskTarget: ShareTemplateTarget = { scope: 'task', projectId, taskId };
+  const taskUse = shareTemplateUseAt(uses, taskTarget);
+  const usedForTask = taskUse?.templateId === template.id;
+  const toggleUseForTask = () => setShareTemplateUse(taskTarget, usedForTask ? null : template.id);
+
+  const generic = genericMessage(info, assigneeNames, deepLink, template.body);
   const first = ticked.map((id) => byId.get(id)).find((r) => !!r);
-  const preview = first ? messageFor(info, first, assigneeNames, deepLink) : generic;
+  const preview = first ? messageFor(info, first, assigneeNames, deepLink, template.body) : generic;
+
+  // The template editor previews the task last opened here.
+  React.useEffect(() => {
+    setPreviewTask({
+      info,
+      greetingName: first?.name ?? '',
+      alsoAssigned: assigneeNames.filter((a) => a.personId !== first?.personId).map((a) => a.name),
+      deepLink,
+      taskTitle: info.title,
+    });
+  }, [info, first, assigneeNames, deepLink]);
 
   React.useEffect(() => {
     void AccessibilityInfo.isScreenReaderEnabled?.()
@@ -176,9 +236,9 @@ function ShareBody({
     const r = personId ? byId.get(personId) : null;
     if (!r) return;
     left.current = false;
-    Linking.openURL(whatsAppUrl(messageFor(info, r, assigneeNames, deepLink), r.phoneE164)).catch(
-      () => dispatch({ type: 'failed' }),
-    );
+    Linking.openURL(
+      whatsAppUrl(messageFor(info, r, assigneeNames, deepLink, template.body), r.phoneE164),
+    ).catch(() => dispatch({ type: 'failed' }));
   };
 
   const done = running && seq.phase === 'done';
@@ -284,6 +344,75 @@ function ShareBody({
             >
               <Text className="text-primary">{SS.showFull}</Text>
             </Pressable>
+          ) : null}
+        </View>
+
+        <View className="overflow-hidden rounded-xl bg-background">
+          <Pressable
+            testID={TestIds.shareTemplates.shareRow}
+            onPress={() => setPicking((p) => !p)}
+            className="min-h-12 flex-row items-center gap-3 px-3 py-3 active:bg-accent"
+            accessibilityRole="button"
+            accessibilityState={{ expanded: picking }}
+            accessibilityLabel={`${STS.template}, ${template.name}`}
+          >
+            <Text className="flex-1">{STS.template}</Text>
+            <Text variant="muted">{template.name}</Text>
+            <Icon
+              as={picking ? ChevronUp : ChevronDown}
+              size={18}
+              className="text-muted-foreground"
+            />
+          </Pressable>
+          {picking ? (
+            <>
+              {options.map((o) => {
+                const on = o.id === template.id;
+                return (
+                  <Pressable
+                    key={o.id}
+                    testID={TestIds.shareTemplates.shareOption(o.id)}
+                    onPress={() => setChosen(o.id)}
+                    className="min-h-12 flex-row items-center gap-3 py-3 pl-6 pr-3 active:bg-accent"
+                    role="radio"
+                    accessibilityState={{ checked: on }}
+                    accessibilityLabel={[o.name, o.builtin ? STS.builtIn : null]
+                      .filter(Boolean)
+                      .join(', ')}
+                  >
+                    <View className="flex-1">
+                      <Text>{o.name}</Text>
+                      {o.builtin ? <Text variant="muted">{STS.builtIn}</Text> : null}
+                    </View>
+                    {on ? <Icon as={Check} size={20} className="text-primary" /> : null}
+                  </Pressable>
+                );
+              })}
+              <Pressable
+                testID={TestIds.shareTemplates.shareUseForTask}
+                onPress={toggleUseForTask}
+                className="min-h-12 flex-row items-center gap-3 px-3 py-3 active:bg-accent"
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: usedForTask }}
+                accessibilityLabel={STS.useForTask}
+              >
+                <Icon
+                  as={usedForTask ? SquareCheck : Square}
+                  size={22}
+                  className={usedForTask ? 'text-primary' : 'text-muted-foreground'}
+                />
+                <Text className="flex-1">{STS.useForTask}</Text>
+              </Pressable>
+              <ActionRow
+                testID={TestIds.shareTemplates.shareManage}
+                icon={Pencil}
+                label={STS.manage}
+                onPress={() => {
+                  close();
+                  router.push(shareTemplatesHref());
+                }}
+              />
+            </>
           ) : null}
         </View>
 
