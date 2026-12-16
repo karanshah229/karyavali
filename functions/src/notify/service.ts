@@ -259,6 +259,11 @@ export function buildPushMessage(
       headers: collapse ? { 'apns-collapse-id': collapse } : {},
       payload: { aps: { badge, sound: 'default', threadId: thread } },
     },
+    // Browsers: shown by apps/mobile/public/sw.js; the tag replaces an older one like `collapse`.
+    webpush: {
+      headers: { Urgency: 'high', TTL: '86400' },
+      ...(collapse ? { notification: { ...text, tag: collapse } } : {}),
+    },
   };
 }
 

@@ -95,6 +95,15 @@ service cloud.firestore {
         allow read, delete: if isOwner();
         allow create, update: if isOwner() && validContact();
       }
+      // Names of contacts who are on Karyavali, saved by each phone for the web app.
+      match /phoneContacts/{deviceId} {
+        allow read, delete: if isOwner();
+        allow create, update: if isOwner()
+          && data().keys().hasOnly(['people', 'updatedAt'])
+          && data().people is list
+          && data().people.size() <= 2000
+          && data().updatedAt == request.time;
+      }
       // Pinned projects and tasks (J1, T1): owner only, validated.
       match /pins/{pinId} {
         function validPin() {
@@ -160,7 +169,7 @@ service cloud.firestore {
         allow create, update: if isOwner()
           && data().keys().hasOnly(['token', 'platform', 'appVersion', 'createdAt', 'updatedAt'])
           && isStringOfSize(data().token, 1, 4096)
-          && data().platform in ['android', 'ios']
+          && data().platform in ['android', 'ios', 'web']
           && optionalStringOfSize(data(), 'appVersion', 40);
       }
       // P7 settings (prefs/main): push switches, reminder lead time, time zone, dismissed cards.

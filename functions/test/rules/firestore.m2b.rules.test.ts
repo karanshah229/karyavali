@@ -250,6 +250,24 @@ describe('inbox', () => {
   });
 });
 
+describe('phone contacts for the web app', () => {
+  it('owner only, a list with a server time', async () => {
+    const path = 'people/alice/phoneContacts/d1';
+    const ok = {
+      people: [{ name: 'Ravi', phoneE164: '+919000000002' }],
+      updatedAt: serverTimestamp(),
+    };
+    await assertSucceeds(setDoc(doc(as('alice'), path), ok));
+    await assertSucceeds(getDoc(doc(as('alice'), path)));
+    await assertFails(getDoc(doc(as('bob'), path)));
+    await assertFails(setDoc(doc(as('bob'), path), ok));
+    await assertFails(setDoc(doc(as('alice'), path), { ...ok, people: 'x' }));
+    await assertFails(setDoc(doc(as('alice'), path), { ...ok, extra: 1 }));
+    await assertFails(setDoc(doc(as('alice'), path), { ...ok, updatedAt: new Date(0) }));
+    await assertSucceeds(deleteDoc(doc(as('alice'), path)));
+  });
+});
+
 describe('devices, prefs, saved filters', () => {
   it('devices: owner only, validated', async () => {
     const d = replaceServerTime(buildDevice({ token: 'tok', platform: 'android' }), ts);
@@ -259,7 +277,7 @@ describe('devices, prefs, saved filters', () => {
     await assertFails(setDoc(doc(as('bob'), 'people/alice/devices/d2'), d));
     await assertFails(getDoc(doc(as('bob'), 'people/alice/devices/d1')));
     await assertFails(
-      setDoc(doc(as('alice'), 'people/alice/devices/d3'), { ...d, platform: 'web' }),
+      setDoc(doc(as('alice'), 'people/alice/devices/d3'), { ...d, platform: 'windows' }),
     );
     await assertFails(setDoc(doc(as('alice'), 'people/alice/devices/d4'), { ...d, token: '' }));
     await assertFails(setDoc(doc(as('alice'), 'people/alice/devices/d5'), { ...d, extra: 1 }));

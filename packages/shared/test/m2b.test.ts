@@ -200,7 +200,7 @@ describe('prefs and devices', () => {
       updatedAt: 'NOW',
     });
     expect(() => buildDevice({ token: '', platform: 'android' })).toThrow(ContractError);
-    expect(() => buildDevice({ token: 't', platform: 'web' as never })).toThrow(ContractError);
+    expect(() => buildDevice({ token: 't', platform: 'windows' as never })).toThrow(ContractError);
   });
 });
 

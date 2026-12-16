@@ -31,6 +31,8 @@ export const COL = {
   /** F-4d ix: personal WhatsApp message templates and where each is used. */
   shareTemplates: 'shareTemplates',
   shareTemplateUses: 'shareTemplateUses',
+  /** Names of contacts on Karyavali, saved by each phone for the web app. */
+  phoneContacts: 'phoneContacts',
 } as const;
 
 export const USER_OWNED_SUBCOLLECTIONS = [
@@ -47,6 +49,7 @@ export const USER_OWNED_SUBCOLLECTIONS = [
   'exports',
   'shareTemplates',
   'shareTemplateUses',
+  'phoneContacts',
 ] as const;
 export type UserOwnedSubcollection = (typeof USER_OWNED_SUBCOLLECTIONS)[number];
 
@@ -74,6 +77,8 @@ export const paths = {
     `${COL.people}/${personId}/${COL.inbox}/${itemId}`,
   device: (personId: string, deviceId: string) =>
     `${COL.people}/${personId}/${COL.devices}/${deviceId}`,
+  phoneContacts: (personId: string, deviceId: string) =>
+    `${COL.people}/${personId}/${COL.phoneContacts}/${deviceId}`,
   prefs: (personId: string) => `${COL.people}/${personId}/${COL.prefs}/main`,
   savedFilter: (personId: string, filterId: string) =>
     `${COL.people}/${personId}/${COL.savedFilters}/${filterId}`,

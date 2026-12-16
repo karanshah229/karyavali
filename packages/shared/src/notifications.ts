@@ -564,7 +564,7 @@ export function dismissCard<TS = ServerTimeMarker>(
 
 // ---------------------------------------------------------------- devices
 
-export const DEVICE_PLATFORMS = ['android', 'ios'] as const;
+export const DEVICE_PLATFORMS = ['android', 'ios', 'web'] as const;
 export type DevicePlatform = (typeof DEVICE_PLATFORMS)[number];
 
 /**

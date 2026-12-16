@@ -34,3 +34,4 @@ export * from './importExport';
 export * from './locale';
 export * from './shareTemplates';
 export * from './builtInText';
+export * from './phoneContacts';

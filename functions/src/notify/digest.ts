@@ -80,6 +80,7 @@ export function buildDigestMessage(
       headers: { 'apns-collapse-id': 'digest', 'apns-priority': '5' },
       payload: { aps: { badge, threadId: 'digest', 'interruption-level': 'passive' } },
     },
+    webpush: { headers: { Urgency: 'low' }, notification: { ...text, tag: 'digest' } },
   };
 }
 
