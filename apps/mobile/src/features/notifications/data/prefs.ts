@@ -21,6 +21,8 @@ import { deviceClock } from '@/lib/device-clock';
 import { db } from '@/lib/firebase';
 import { useAuthStore } from '@/stores/auth';
 
+import { sameTimeZone } from '../domain/time-zone';
+
 export { deviceClock };
 
 /**
@@ -69,9 +71,13 @@ export function saveDismissedCard(card: DismissableCard): void {
 export function syncTimeZone(prefs: Pick<ResolvedPrefs, 'timeZone' | 'stored'>): void {
   const { timeZone } = deviceClock();
   if (!timeZone) return;
-  if (prefs.stored && prefs.timeZone === timeZone) return;
+  if (prefs.stored && sameTimeZone(prefs.timeZone, timeZone, Date.now())) return;
+  const pid = useAuthStore.getState().pid;
+  if (!pid) return;
   try {
-    write(setTimeZone(timeZone, serverTimestamp()), 'Notifications');
+    const patch = setTimeZone(timeZone, serverTimestamp()) as DocumentData;
+    // Not tracked as a pending write: the person made no change, so it must not block signing out.
+    void setDoc(doc(db(), paths.prefs(pid)), patch, { merge: true }).catch(() => undefined);
   } catch {
     // Unknown zone name on this phone: keep the stored one.
   }
