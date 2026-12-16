@@ -13,6 +13,14 @@ export const en = {
     notOnKaryavali: 'Not on Karyavali yet',
     you: 'You',
   },
+  web: {
+    pickDate: 'Pick a date',
+    pickTime: 'Pick a time',
+    navigation: 'Main navigation',
+    contactsTitle: 'Your contacts stay on your phone',
+    contactsBody:
+      "Browsers can't read your address book. Add people by phone number, or pick them from your projects.",
+  },
   welcome: {
     title: 'Karyavali',
     subtitle: 'Plan tasks and share them with the people in your phone.',

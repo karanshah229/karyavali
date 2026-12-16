@@ -1,0 +1,212 @@
+#!/usr/bin/env node
+/**
+ * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, a project, tasks, mouse
+ * drag, keyboard, right-click menu, task detail, date picker, notes, comment, attachment, search,
+ * reload, history (Back) and archive. Uses names scripts/e2e-cleanup.mjs recognises
+ * ("Flow <run>").
+ *
+ *   npm run build:web && npm run e2e:web
+ *   npm run e2e:web -- --url https://karyavali-dev.web.app
+ *
+ * Screenshots: web-artifacts/e2e/.
+ */
+import assert from 'node:assert/strict';
+import { mkdirSync, rmSync } from 'node:fs';
+import path from 'node:path';
+
+import { launch, mobileRoot, serveDist, signIn, VIEWPORTS } from './test-tools/web.mjs';
+
+const i = process.argv.indexOf('--url');
+const server = i > 0 ? { url: process.argv[i + 1], close() {} } : await serveDist();
+const out = path.join(mobileRoot, 'web-artifacts', 'e2e');
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+
+const run = `p${Date.now().toString(36).slice(-4)}`;
+const project = `Flow ${run}`;
+const browser = await launch();
+const context = await browser.newContext({ viewport: VIEWPORTS.wide, locale: 'en-GB' });
+context.setDefaultTimeout(20_000);
+const errors = [];
+let page;
+let n = 0;
+
+async function step(name, fn) {
+  n += 1;
+  const started = Date.now();
+  try {
+    await fn();
+    console.log(`ok   ${name} (${Date.now() - started} ms)`);
+  } catch (error) {
+    const shot = path.join(out, `FAILED-${n}.png`);
+    if (page) await page.screenshot({ path: shot });
+    console.log(
+      `FAIL ${name}\n     ${error.message.split('\n').slice(0, 4).join('\n     ')}\n     ${shot}`,
+    );
+    throw error;
+  }
+}
+const shot = (name) => page.screenshot({ path: path.join(out, `${name}.png`) });
+// Screens under the current one stay in the page, hidden: match visible elements only.
+const visible = { visible: true };
+const id = (testId) => page.getByTestId(testId).filter(visible);
+const text = (value) => page.getByText(value, { exact: true }).filter(visible).first();
+const card = (title) => page.locator('[data-testid^="board.card-"]', { hasText: title });
+const column = (status) =>
+  page
+    .locator('[data-testid^="board.column-"]')
+    .filter({ has: page.getByRole('heading', { name: new RegExp(`^${status}`) }) })
+    .first();
+const dialog = () => page.getByRole('dialog').last();
+
+async function newTask(title) {
+  await page.getByRole('button', { name: 'New task' }).click();
+  await id('task.title-input').fill(title);
+  // D8: the draft is written after a short pause.
+  await page.waitForTimeout(1800);
+  await page.goBack();
+  await id('project.screen').waitFor();
+}
+
+let failed = false;
+try {
+  await step('sign in with a phone number', async () => {
+    page = await signIn(context, server.url, 1);
+    page.on('pageerror', (e) => errors.push(e.message));
+    if (process.env.KV_LOG) page.on('console', (m) => console.log('     ' + m.text()));
+  });
+  await step('create a project', async () => {
+    await page.getByRole('link', { name: 'Projects' }).click();
+    await id('projects.new-project').click();
+    await id('new-project.name-input').fill(project);
+    await id('new-project.create').click();
+    await id('project.screen').waitFor();
+    await text('No tasks yet').waitFor();
+  });
+  await step('add three tasks', async () => {
+    for (const title of ['Alpha', 'Beta', 'Gamma']) await newTask(title);
+    for (const title of ['Alpha', 'Beta', 'Gamma']) await text(title).waitFor();
+  });
+  await step('switch to the board', async () => {
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await dialog().getByText('Board', { exact: true }).click();
+    await card('Alpha').waitFor();
+    await dialog().waitFor({ state: 'detached' });
+  });
+  await step('drag a card to the next status with the mouse', async () => {
+    const from = await card('Alpha').boundingBox();
+    const to = await column('In progress').boundingBox();
+    const start = { x: from.x + 60, y: from.y + 20 };
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x + 100, to.y + 120, { steps: 30 });
+    await page.waitForTimeout(300);
+    await shot('dragging');
+    await page.mouse.up();
+    await column('In progress').getByText('Alpha', { exact: true }).waitFor();
+  });
+  await step('right-click opens the card menu; Escape closes it', async () => {
+    await card('Beta').click({ button: 'right' });
+    await dialog().waitFor();
+    await page.waitForTimeout(500);
+    await shot('card-menu');
+    await page.keyboard.press('Escape');
+    await dialog().waitFor({ state: 'detached' });
+  });
+  await step('open a card with the keyboard, go Back', async () => {
+    await card('Beta').focus();
+    await page.keyboard.press('Enter');
+    await id('task.screen').waitFor();
+    await page.goBack();
+    await card('Beta').waitFor();
+  });
+  await step('open a card with a click and rename it', async () => {
+    await card('Beta').click();
+    await id('task.screen').waitFor();
+    await id('task.title').click();
+    await id('task.title-input').fill('Beta renamed');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(800);
+  });
+  await step('set a due date with the date picker', async () => {
+    await id('task.due-row').click();
+    await id('date-picker.calendar').click();
+    await page.locator('#karyavali-date-time-input').fill('2027-03-15');
+    await shot('date-picker');
+    await page.locator('dialog button[type=submit]').click();
+    await id('date-picker.done').click();
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await id('task.due-row').getByText('15 Mar').waitFor();
+    await shot('task');
+  });
+  await step('write notes', async () => {
+    await id('task.description').click();
+    await id('task.description-input').fill('First line\n**bold** words');
+    await id('editor.done').click();
+    await text('bold').waitFor();
+  });
+  await step('attach a photo', async () => {
+    const chooser = page.waitForEvent('filechooser');
+    await id('task.add-details').click();
+    await dialog().getByText('Attachment', { exact: true }).click();
+    await page.getByText('Choose file', { exact: true }).click();
+    await (await chooser).setFiles(path.join(mobileRoot, 'assets/images/splash-icon.png'));
+    await page
+      .locator('[data-testid^="attachment"] img, [data-testid*="attachment"] img')
+      .first()
+      .waitFor();
+    await page.waitForTimeout(4000);
+    await shot('attachment');
+  });
+  await step('reload keeps the page and the data', async () => {
+    const url = page.url();
+    await page.reload();
+    await id('task.screen').waitFor();
+    assert.equal(page.url(), url);
+    await text('Beta renamed').waitFor();
+  });
+  await step('search finds the task', async () => {
+    await page.goto(`${server.url}/search`);
+    await page.getByRole('textbox').first().fill('Beta renamed');
+    await page.getByText(project).filter(visible).first().waitFor();
+    await shot('search');
+  });
+  await step('"/" opens My Tasks', async () => {
+    await page.goto(`${server.url}/`);
+    await page
+      .getByRole('link', { name: 'My Tasks' })
+      .and(page.locator('[aria-current=page]'))
+      .waitFor();
+  });
+  await step('narrow window: bottom bar and sheet', async () => {
+    await page.setViewportSize(VIEWPORTS.narrow);
+    await page.waitForTimeout(500);
+    const bar = await page.getByRole('navigation').boundingBox();
+    assert.ok(bar.y > 700, `navigation at y=${bar.y}`);
+    await shot('narrow');
+    await page.setViewportSize(VIEWPORTS.wide);
+  });
+} catch {
+  failed = true;
+} finally {
+  if (page)
+    await step('archive the project', async () => {
+      await page.goto(`${server.url}/projects`);
+      await page
+        .getByRole('button', { name: new RegExp(`^${project}`) })
+        .click({ button: 'right' });
+      await id('projects.menu-archive').click();
+      await page
+        .getByRole('alertdialog')
+        .getByRole('button', { name: /archive/i })
+        .click();
+      await page
+        .getByRole('button', { name: new RegExp(`^${project}`) })
+        .waitFor({ state: 'detached' });
+    }).catch(() => (failed = true));
+  await browser.close();
+  server.close();
+}
+if (errors.length) console.log(`\nPage errors:\n${[...new Set(errors)].join('\n')}`);
+console.log(failed || errors.length ? '\n[e2e-web] FAILED' : `\n[e2e-web] ${n} steps passed`);
+process.exit(failed || errors.length ? 1 : 0);

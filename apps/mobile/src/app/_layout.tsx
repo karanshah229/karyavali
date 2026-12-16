@@ -1,4 +1,5 @@
 import '../../global.css';
+import '@/lib/web/interop';
 
 import { PortalHost } from '@rn-primitives/portal';
 import { SplashScreen, Stack } from 'expo-router';

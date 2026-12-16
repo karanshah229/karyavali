@@ -35,6 +35,7 @@ import {
   rewriteText,
   saveExportToDevice,
   shareExport,
+  type ExportFile,
 } from '../data/export';
 import {
   formatSize,
@@ -46,15 +47,13 @@ import {
 } from '../domain/export';
 import { IES } from '../strings';
 
-import type { File } from 'expo-file-system';
-
 const S = section(() => IES.p12);
 const EMPTY: string[] = [];
 
 type Phase =
   | { kind: 'form' }
   | { kind: 'preparing'; slow: boolean }
-  | { kind: 'ready'; file: File; fileName: string; size: number }
+  | { kind: 'ready'; file: ExportFile; fileName: string; size: number }
   | { kind: 'error'; error: ExportErrorKind };
 
 export type ExportContentProps = {

@@ -4,6 +4,11 @@ import { Platform } from 'react-native';
 
 import { renderHeaderTitle } from '@/components/navigation/header-title';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useLayout } from '@/hooks/use-layout';
+
+/** Wide web windows: lists and project views use all the space; every other page stays readable. */
+const FULL_WIDTH = new Set(['index', 'projects', 'search', 'inbox', 'project/[projectId]/index']);
+const READABLE = { width: '100%', maxWidth: 800, alignSelf: 'center' } as const;
 
 /**
  * Native stack used inside each tab (ux-spec §9.7): large title on iOS, Material top app bar on
@@ -12,9 +17,10 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
  */
 export function TabStack({ children }: { children?: React.ReactNode }) {
   const { colors } = useColorScheme();
+  const { wide } = useLayout();
   return (
     <Stack
-      screenOptions={{
+      screenOptions={({ route }) => ({
         headerLargeTitleEnabled: Platform.OS === 'ios',
         headerShadowVisible: false,
         headerLargeTitleShadowVisible: false,
@@ -24,8 +30,11 @@ export function TabStack({ children }: { children?: React.ReactNode }) {
         headerTitleStyle: { color: colors.foreground },
         headerTitle: renderHeaderTitle,
         headerBackButtonDisplayMode: 'minimal',
-        contentStyle: { backgroundColor: colors.background },
-      }}
+        contentStyle: [
+          { backgroundColor: colors.background },
+          wide && !FULL_WIDTH.has(route.name) ? READABLE : null,
+        ],
+      })}
     >
       {children}
     </Stack>

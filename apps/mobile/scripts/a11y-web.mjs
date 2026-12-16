@@ -1,0 +1,212 @@
+#!/usr/bin/env node
+/**
+ * Accessibility check of the web app: axe-core (WCAG 2.2 A and AA) on every main screen and open
+ * sheet, in light and dark, wide and narrow. karyavali-dev only, test user 4 (the screen tour's
+ * account, with the "Tour board" fixture).
+ *
+ *   npm run build:web && npm run a11y:web
+ *   npm run a11y:web -- --url https://karyavali-dev.web.app     a deployed site
+ *   npm run a11y:web -- --only task,board --themes dark --sizes wide
+ *
+ * Exit 1 on any violation that is not in scripts/a11y-web-allowlist.json (each entry: rule,
+ * optional screen, reason). Report and screenshots: web-artifacts/a11y/.
+ */
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+import { AxeBuilder } from '@axe-core/playwright';
+
+import { launch, mobileRoot, serveDist, signIn, VIEWPORTS } from './test-tools/web.mjs';
+
+const opt = (name) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i < 0 ? undefined : process.argv[i + 1];
+};
+const only = opt('only')?.split(',');
+const themes = (opt('themes') ?? 'light,dark').split(',');
+const sizes = (opt('sizes') ?? 'wide,narrow').split(',');
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
+const { allow } = JSON.parse(
+  readFileSync(path.join(mobileRoot, 'scripts/a11y-web-allowlist.json'), 'utf8'),
+);
+
+const openTask = async (page) => {
+  await page.goto(page.kv.project);
+  await setView(page, 'List');
+  await page.locator('[data-testid^="task-row."],[data-testid^="list-row."]').first().waitFor();
+  await page.getByRole('button', { name: page.kv.task }).first().click();
+  await page.getByTestId('task.screen').waitFor();
+};
+const setView = async (page, name) => {
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('dialog').getByText(name, { exact: true }).click();
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+};
+const view = (name) => async (page) => {
+  await page.goto(page.kv.project);
+  await setView(page, name);
+};
+const route = (pathname) => (page) => page.goto(`${page.kv.url}${pathname}`);
+const sub = (pathname) => (page) => page.goto(`${page.kv.project}${pathname}`);
+/** Opens a sheet on top of another screen. */
+const then = (open, name) => async (page) => {
+  await open(page);
+  await page.getByRole('button', { name }).first().click();
+  await page.getByRole('dialog').first().waitFor();
+};
+
+const SCREENS = {
+  'my-tasks': route('/'),
+  'my-tasks-filter': then(route('/'), 'Filter'),
+  projects: route('/projects'),
+  'new-project': route('/new-project'),
+  'archived-projects': route('/archived-projects'),
+  search: route('/search'),
+  inbox: route('/inbox'),
+  settings: route('/profile'),
+  'edit-profile': route('/profile/edit'),
+  appearance: route('/profile/appearance'),
+  language: route('/profile/language'),
+  people: route('/profile/people'),
+  'add-person': route('/profile/add-person'),
+  groups: route('/profile/groups'),
+  notifications: route('/profile/notifications'),
+  'import-export': route('/profile/import-export'),
+  export: route('/profile/export'),
+  import: route('/profile/import'),
+  templates: route('/profile/share-templates'),
+  about: route('/profile/about'),
+  list: view('List'),
+  board: view('Board'),
+  table: view('Table'),
+  calendar: view('Calendar'),
+  swimlanes: view('Swimlanes'),
+  'project-menu': then(view('List'), 'More'),
+  'project-filter': then(view('List'), 'Filter'),
+  'project-settings': sub('/settings'),
+  statuses: sub('/statuses'),
+  tags: sub('/tags'),
+  fields: sub('/fields'),
+  rules: sub('/rules'),
+  members: sub('/members'),
+  'archived-tasks': sub('/archived'),
+  'deleted-tasks': sub('/deleted'),
+  'new-task': route('/project/new-task'),
+  task: openTask,
+  'task-due': then(openTask, /^Due/),
+};
+
+const server = opt('url') ? { url: opt('url'), close() {} } : await serveDist();
+const out = path.join(mobileRoot, 'web-artifacts', 'a11y');
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+const browser = await launch();
+const findings = [];
+const failures = [];
+let checked = 0;
+
+async function check(page, screen, theme, size) {
+  // Let data, fonts and the open animation settle.
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: path.join(out, `${screen}-${theme}-${size}.png`) });
+  const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+  checked += 1;
+  for (const v of violations) {
+    const reason = allow.find((a) => a.rule === v.id && (!a.screen || a.screen === screen))?.reason;
+    findings.push({
+      screen,
+      theme,
+      size,
+      rule: v.id,
+      impact: v.impact,
+      help: v.help,
+      allowed: reason ?? null,
+      nodes: v.nodes.map((n) => ({
+        html: n.html.slice(0, 220),
+        target: n.target.join(' '),
+        why: n.any.concat(n.all, n.none).map((c) => c.message)[0],
+      })),
+    });
+  }
+}
+
+try {
+  const context = await browser.newContext({ viewport: VIEWPORTS.wide, locale: 'en-GB' });
+  context.setDefaultTimeout(20_000);
+
+  // Signed-out screens first.
+  const guest = await context.newPage();
+  for (const theme of themes)
+    for (const size of sizes) {
+      await guest.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+      await guest.setViewportSize(VIEWPORTS[size]);
+      for (const [screen, pathname] of [
+        ['welcome', '/'],
+        ['phone', '/phone'],
+      ]) {
+        if (only && !only.includes(screen)) continue;
+        await guest.goto(`${server.url}${pathname}`);
+        await guest.getByRole('button').first().waitFor();
+        await check(guest, screen, theme, size);
+      }
+    }
+  await guest.close();
+
+  const page = await signIn(context, server.url, 4);
+  await page.getByRole('link', { name: 'Projects' }).click();
+  await page.getByRole('button', { name: /^Tour board/ }).click();
+  await page.waitForURL(/\/project\//);
+  page.kv = {
+    url: server.url,
+    project: page.url().split('?')[0],
+    task: opt('task') ?? /^Water the plants/,
+  };
+
+  for (const theme of themes)
+    for (const size of sizes) {
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+      await page.setViewportSize(VIEWPORTS[size]);
+      for (const [screen, open] of Object.entries(SCREENS)) {
+        if (only && !only.includes(screen)) continue;
+        try {
+          await open(page);
+          await check(page, screen, theme, size);
+        } catch (error) {
+          failures.push(`${screen} (${theme}, ${size}): ${error.message.split('\n')[0]}`);
+          await page.screenshot({ path: path.join(out, `FAILED-${screen}-${theme}-${size}.png`) });
+        }
+      }
+    }
+} finally {
+  await browser.close();
+  server.close();
+}
+
+writeFileSync(
+  path.join(out, 'report.json'),
+  JSON.stringify({ checked, failures, findings }, null, 2),
+);
+const open = findings.filter((f) => !f.allowed);
+const byRule = {};
+for (const f of open) (byRule[`${f.rule} (${f.impact})`] ??= []).push(f);
+for (const [rule, list] of Object.entries(byRule)) {
+  const nodes = list.reduce((n, f) => n + f.nodes.length, 0);
+  console.log(
+    `\n${rule}: ${nodes} element(s) on ${list.length} screen variant(s). ${list[0].help}`,
+  );
+  console.log(`  ${[...new Set(list.map((f) => f.screen))].join(', ')}`);
+  const seen = new Set();
+  for (const n of list.flatMap((f) => f.nodes)) {
+    const key = n.html.replace(/r-[\w-]+|\s+/g, '').slice(0, 90);
+    if (seen.has(key) || seen.size >= 4) continue;
+    seen.add(key);
+    console.log(`  - ${n.html}\n    ${n.why}`);
+  }
+}
+for (const f of failures) console.log(`\nCould not open ${f}`);
+console.log(
+  `\n[a11y-web] ${checked} screen variants checked, ${open.length} violation(s), ${
+    findings.length - open.length
+  } allowed, ${failures.length} not opened. Report: ${path.join(out, 'report.json')}`,
+);
+process.exit(open.length || failures.length ? 1 : 0);

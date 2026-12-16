@@ -13,6 +13,14 @@ export const fr: Translation<Strings> = {
     notOnKaryavali: 'Pas encore sur Karyavali',
     you: 'Vous',
   },
+  web: {
+    pickDate: 'Choisir une date',
+    pickTime: 'Choisir une heure',
+    navigation: 'Navigation principale',
+    contactsTitle: 'Vos contacts restent sur votre téléphone',
+    contactsBody:
+      "Un navigateur ne peut pas lire votre carnet d'adresses. Ajoutez des personnes par numéro de téléphone ou choisissez-les dans vos projets.",
+  },
   session: {
     settingUp: 'Création de votre compte…',
     failedTitle: 'Connexion inachevée',

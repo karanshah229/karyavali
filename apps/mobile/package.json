@@ -8,6 +8,7 @@
     "node": ">=22"
   },
   "dependencies": {
+    "@expo/metro-runtime": "~58.0.19",
     "@gorhom/bottom-sheet": "^5.2.14",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/datetimepicker": "9.2.1",
@@ -55,6 +56,7 @@
     "expo-symbols": "~58.0.5",
     "expo-system-ui": "~58.0.7",
     "expo-web-browser": "~58.1.0",
+    "firebase": "13.3.0",
     "libphonenumber-js": "^1.13.17",
     "lucide-react-native": "^1.84.0",
     "nativewind": "^4.2.7",
@@ -67,6 +69,7 @@
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.1",
     "react-native-svg": "15.16.0",
+    "react-native-web": "^0.21.4",
     "react-native-worklets": "0.13.0",
     "sonner-native": "^0.27.0",
     "tailwind-merge": "^3.7.1",
@@ -75,6 +78,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@testing-library/react-native": "^14.1.0",
     "@types/jest": "30.0.0",
     "@types/node": "^22.20.7",
@@ -86,6 +90,7 @@
     "jest": "~30.5.2",
     "jest-expo": "~58.0.16",
     "pixelmatch": "^8.0.0",
+    "playwright-core": "^1.66.0",
     "pngjs": "^7.0.0",
     "prettier": "^3.10.1",
     "test-renderer": "^1.3.1",
@@ -100,6 +105,7 @@
     "start": "expo start --dev-client",
     "android": "expo run:android",
     "ios": "expo run:ios",
+    "web": "expo start --web --port 8099",
     "prebuild": "expo prebuild --clean",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -120,7 +126,11 @@
     "screenshots:approve": "node scripts/screenshots.mjs --approve",
     "countries": "node scripts/generate-countries.mjs && prettier --write src/lib/countries.data.ts",
     "build:android:release": "node scripts/build-android-release.mjs",
-    "build:android:prod": "node scripts/build-android-release.mjs --prod"
+    "build:android:prod": "node scripts/build-android-release.mjs --prod",
+    "build:web": "node scripts/build-web.mjs",
+    "build:web:prod": "node scripts/build-web.mjs --prod",
+    "e2e:web": "node scripts/e2e-web.mjs",
+    "a11y:web": "node scripts/a11y-web.mjs"
   },
   "jest": {
     "preset": "jest-expo",

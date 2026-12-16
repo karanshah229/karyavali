@@ -9,7 +9,6 @@ import {
   updateDoc,
 } from '@react-native-firebase/firestore';
 import * as DocumentPicker from 'expo-document-picker';
-import { File } from 'expo-file-system';
 
 import {
   buildImportJob,
@@ -31,6 +30,7 @@ import { millis } from '@/data/mappers';
 import { useLiveDoc, useLiveQuery } from '@/data/subscribe';
 import type { DocState, ListState } from '@/data/types';
 import { commit } from '@/data/write';
+import { readPickedBytes } from '@/lib/file-bytes';
 import { db, storage } from '@/lib/firebase';
 import { useAuthStore } from '@/stores/auth';
 
@@ -117,7 +117,7 @@ export async function pickImportFile(onReading: (fileName: string) => void): Pro
     return { kind: 'error', fileName, error: 'too_big' };
   onReading(fileName);
   try {
-    const bytes = await new File(asset.uri).bytes();
+    const bytes = await readPickedBytes(asset);
     const read = readImportFile(bytes, fileName);
     if ('error' in read) {
       let count: number | undefined;

@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useLayout } from '@/hooks/use-layout';
 import { overlay } from '@/theme/tokens';
 
 import { beginSheetClose, endSheetCloseAfterCommit } from './sheet-queue';
@@ -106,6 +107,8 @@ function Sheet({
 }: SheetProps) {
   const { colorScheme, colors } = useColorScheme();
   const { height: windowHeight } = useWindowDimensions();
+  // Wide web window: the same content as a centred dialog.
+  const { wide } = useLayout();
   const [visible, setVisible] = React.useState(false);
   const visibleRef = React.useRef(false);
   const onDismissRef = React.useRef(onDismiss);
@@ -157,14 +160,16 @@ function Sheet({
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      // No fade: while a dialog fades out, the web Modal can still pull the focus back.
+      animationType={wide ? 'none' : 'slide'}
+      {...(Platform.OS === 'web' ? { 'aria-label': accessibilityLabel } : null)}
       statusBarTranslucent
       navigationBarTranslucent
       onRequestClose={close}
       onDismiss={() => endClose.current?.()}
     >
       <View
-        style={styles.root}
+        style={[styles.root, wide && styles.rootWide]}
         onLayout={(e) => {
           const h = e.nativeEvent.layout.height;
           setRootHeight(h);
@@ -182,19 +187,26 @@ function Sheet({
         />
         <View
           testID={testID}
-          accessibilityViewIsModal
-          accessibilityLabel={accessibilityLabel}
+          // On web the Modal itself is the labelled dialog.
+          {...(Platform.OS === 'web'
+            ? null
+            : { accessibilityViewIsModal: true, accessibilityLabel })}
           style={{
             backgroundColor: colors.card,
             ...(fill ? { height: sheetHeight } : { maxHeight: sheetHeight }),
             marginBottom: lift,
             borderTopLeftRadius: 16,
             borderTopRightRadius: 16,
+            ...(wide ? styles.dialog : null),
           }}
         >
-          <View style={styles.grabberArea} importantForAccessibility="no">
-            <View style={[styles.grabber, { backgroundColor: colors.input }]} />
-          </View>
+          {wide ? (
+            <View style={styles.dialogTop} />
+          ) : (
+            <View style={styles.grabberArea} importantForAccessibility="no">
+              <View style={[styles.grabber, { backgroundColor: colors.input }]} />
+            </View>
+          )}
           {children}
         </View>
         {portalHost ? (
@@ -225,6 +237,9 @@ export const SCRIM_LABEL = 'Close sheet';
 
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
+  rootWide: { justifyContent: 'center', alignItems: 'center' },
+  dialog: { width: 560, maxWidth: '92%', borderRadius: 16, overflow: 'hidden' },
+  dialogTop: { height: 12 },
   grabberArea: { alignItems: 'center', paddingTop: 8, paddingBottom: 6 },
   grabber: { width: 36, height: 5, borderRadius: 3 },
 });

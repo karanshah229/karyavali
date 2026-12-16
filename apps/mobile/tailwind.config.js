@@ -1,4 +1,6 @@
+const { isWeb } = require('nativewind/dist/tailwind/common');
 const { hairlineWidth } = require('nativewind/theme');
+const plugin = require('tailwindcss/plugin');
 
 /** Colour utility backed by a CSS variable from global.css (HSL triplet). */
 const v = (name) => `hsl(var(--${name}) / <alpha-value>)`;
@@ -106,5 +108,9 @@ module.exports = {
   future: {
     hoverOnlyWhenSupported: true,
   },
-  plugins: [require('tailwindcss-animate')],
+  plugins: [
+    require('tailwindcss-animate'),
+    // The web app uses the Android (Material) look, so `android:` classes apply there too.
+    ...(isWeb ? [plugin(({ addVariant }) => addVariant('android', '&'))] : []),
+  ],
 };

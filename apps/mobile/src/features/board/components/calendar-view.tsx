@@ -28,6 +28,7 @@ import { TestIds } from '@/constants/test-ids';
 import { localDayKey } from '@/data/dates';
 import type { TaskDoc } from '@/data/types';
 import { fmt } from '@/i18n';
+import { cardInputProps, startDrag } from '@/lib/pointer-input';
 import { cn } from '@/lib/utils';
 
 import {
@@ -592,9 +593,7 @@ function AgendaRow({
   const offset = useSharedValue({ x: 0, y: 0 });
 
   const gesture = React.useMemo(() => {
-    const pan = Gesture.Pan()
-      .enabled(draggable)
-      .activateAfterLongPress(300)
+    const pan = startDrag(Gesture.Pan().enabled(draggable), 300)
       .onStart((e) => {
         const root = api.rootBox.current ?? { x: 0, y: 0 };
         offset.set({ x: root.x, y: root.y });
@@ -650,6 +649,9 @@ function AgendaRow({
           if (name === 'activate') onAction(task, { kind: 'open' });
           else onAction(task, { kind: 'menu' });
         }}
+        {...cardInputProps({
+          onMenu: () => onAction(task, { kind: 'menu' }),
+        })}
         style={{ opacity: dimmed ? 0.35 : 1 }}
         className="mx-4 flex-row items-start gap-2 border-b border-border py-2"
       >

@@ -1,5 +1,6 @@
 import * as React from 'react';
 
+import { MainLandmark } from '@/components/main-landmark';
 import { TabStack } from '@/components/navigation/tab-stack';
 
 /**
@@ -8,5 +9,9 @@ import { TabStack } from '@/components/navigation/tab-stack';
  * lives in the Projects tab (`(tabs)/(projects)/project/[projectId]`).
  */
 export default function ProjectStackLayout() {
-  return <TabStack />;
+  return (
+    <MainLandmark>
+      <TabStack />
+    </MainLandmark>
+  );
 }

@@ -5,13 +5,15 @@
 //   npm run build:android:release              dev: karyavali-dev, debug-keystore signed
 //   npm run build:android:release -- --no-prebuild   reuse the existing android/ folder (dev only)
 //   npm run build:android:prod                 prod: karyavali-prod, signed with the upload key
+//   npm run build:android:prod -- --phone      phones only (arm64, compressed libraries): under 30 MB
 //
 // Prod reads the upload key from a properties file outside the repository
-// (KARYAVALI_SIGNING_PROPERTIES, default ~/.karyavali/release-signing.properties) and always runs
-// prebuild --clean, so android/ never mixes dev and prod Firebase files.
+// (KARYAVALI_SIGNING_PROPERTIES, default ~/.karyavali/release-signing.properties) and runs
+// prebuild --clean, so android/ never mixes dev and prod Firebase files. --no-prebuild is accepted
+// only when android/ was already generated for prod.
 //
 // Output: android/app/build/outputs/apk/release/app-release.apk (prod also copies it to
-// build/karyavali-prod-<version>.apk).
+// build/karyavali-prod-<version>.apk, or -phone.apk).
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -22,7 +24,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const androidDir = path.join(root, 'android');
 const isWindows = process.platform === 'win32';
 const args = new Set(process.argv.slice(2));
-const ARCHS = 'arm64-v8a,x86_64';
+const isPhone = args.has('--phone');
+const ARCHS = isPhone ? 'arm64-v8a' : 'arm64-v8a,x86_64';
 
 function log(message) {
   console.log(`[build-android-release] ${message}`);
@@ -50,8 +53,14 @@ if (process.env.APP_ENV && process.env.APP_ENV !== env.APP_ENV) {
   process.exit(1);
 }
 if (isProd && args.has('--no-prebuild')) {
-  log('--prod always runs prebuild --clean; drop --no-prebuild.');
-  process.exit(1);
+  const services = path.join(androidDir, 'app', 'google-services.json');
+  const projectId = existsSync(services)
+    ? JSON.parse(readFileSync(services, 'utf8')).project_info?.project_id
+    : undefined;
+  if (projectId !== 'karyavali-prod') {
+    log(`android/ was generated for ${projectId ?? 'nothing'}; drop --no-prebuild for prod.`);
+    process.exit(1);
+  }
 }
 
 // Upload key (prod only): KEY=value lines, never printed.
@@ -165,6 +174,7 @@ run(
     // Own short-lived daemon: never stop shared daemons (other projects build in parallel).
     '--no-daemon',
     `-PreactNativeArchitectures=${ARCHS}`,
+    ...(isPhone ? ['-Pexpo.useLegacyPackaging=true'] : []),
     isWindows ? `"-Dorg.gradle.jvmargs=${jvmArgs}"` : `-Dorg.gradle.jvmargs=${jvmArgs}`,
   ],
   {
@@ -182,7 +192,7 @@ if (isProd) {
   const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
   const outDir = path.join(root, 'build');
   mkdirSync(outDir, { recursive: true });
-  const named = path.join(outDir, `karyavali-prod-${version}.apk`);
+  const named = path.join(outDir, `karyavali-prod-${version}${isPhone ? '-phone' : ''}.apk`);
   copyFileSync(apk, named);
   log(`APK (${ARCHS}, upload-key signed, prod): ${named}`);
 } else {

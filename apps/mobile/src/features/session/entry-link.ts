@@ -1,4 +1,4 @@
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 
 /**
  * Cold-start deep link (e.g. `karyavali:///profile/appearance` with the app killed). The root
@@ -42,13 +42,21 @@ function splitOnce(value: string, sep: string): [string, string] {
 let pending: Promise<string | null> | null = null;
 let dropped = false;
 
+/** Web: the address the page was opened or reloaded on, as an app link. */
+function launchUrl(): Promise<string | null | undefined> {
+  if (Platform.OS !== 'web') return Linking.getInitialURL();
+  const { pathname, search } = window.location;
+  return Promise.resolve(`${APP_SCHEME}://${pathname}${search}`);
+}
+
 /** Reads the launch URL once (root layout mount). */
 export function captureEntryLink(
-  getInitialURL: () => Promise<string | null | undefined> = () => Linking.getInitialURL(),
+  getInitialURL: () => Promise<string | null | undefined> = launchUrl,
 ): void {
   if (pending) return;
   pending = getInitialURL()
-    .then((url) => entryPathFromUrl(url))
+    // Web: the address always wins, so "/" is My Tasks and not the last tab.
+    .then((url) => entryPathFromUrl(url) ?? (Platform.OS === 'web' ? '/' : null))
     .catch(() => null);
 }
 

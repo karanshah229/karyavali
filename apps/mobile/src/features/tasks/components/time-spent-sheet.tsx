@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Clock, X } from 'lucide-react-native';
 import * as React from 'react';
-import { AccessibilityInfo, Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TIME_LOG_LIMITS } from '@karyavali/shared';
@@ -17,6 +17,7 @@ import type { TimeLogDoc } from '@/data/time-logs';
 import { AUTOSAVE_MS } from '@/hooks/use-autosave-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
+import { systemAlert } from '@/lib/alert';
 import { cn } from '@/lib/utils';
 
 import {
@@ -175,7 +176,7 @@ export function TimeSpentBody({
   const confirmDelete = (entry: TimeLogDoc) => {
     setActionsFor(null);
     // Native alert: it shows above this sheet's modal on both platforms.
-    Alert.alert(
+    systemAlert(
       M.time.deleteTitle,
       fmt(M.time.deleteBody, {
         duration: formatDuration(entry.minutes),

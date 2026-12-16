@@ -8,3 +8,6 @@ expo-env.d.ts
 !/src/lib/
 
 .jest-cache/
+
+# Browser test reports and screenshots
+/web-artifacts/

@@ -19,6 +19,26 @@ config.resolver.extraNodeModules = {
 // Modules imported from packages/shared resolve against this app's node_modules only.
 config.resolver.nodeModulesPaths = [path.join(projectRoot, 'node_modules')];
 
+// Web (.ai/engineering/web.md): native-only modules map to the Firebase JS SDK or to a small browser
+// implementation, so screens and the data layer stay shared.
+const inSrc = (file) => path.join(projectRoot, 'src', file);
+const WEB_MODULES = {
+  '@react-native-firebase/app': 'firebase/app',
+  '@react-native-firebase/auth': 'firebase/auth',
+  '@react-native-firebase/database': 'firebase/database',
+  '@react-native-firebase/firestore': 'firebase/firestore',
+  '@react-native-firebase/functions': 'firebase/functions',
+  '@react-native-firebase/storage': inSrc('lib/firebase/web/storage.ts'),
+  '@react-native-community/datetimepicker': inSrc('lib/web/date-time-picker.tsx'),
+  'expo-contacts/legacy': inSrc('lib/web/contacts.ts'),
+};
+config.resolver.resolveRequest = (context, moduleName, platform) =>
+  context.resolveRequest(
+    context,
+    (platform === 'web' && WEB_MODULES[moduleName]) || moduleName,
+    platform,
+  );
+
 const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const anchored = (dir) =>
   new RegExp(

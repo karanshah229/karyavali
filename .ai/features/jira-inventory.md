@@ -155,7 +155,7 @@ We go category by category. Order below = review order.
 |---|---|---|---|
 | K1 | Offline-first with sync | IN | **IN** |
 | K2 | Dark/light theme | IN | **IN** |
-| K3 | Web app | ? | **OUT** (v1) |
+| K3 | Web app | ? | **IN** (owner, 2026-12-16; was OUT for v1). Same Expo code base; see `.ai/engineering/web.md` |
 | K4 | Tablet layout | LATER | **OUT** |
 | K5 | Keyboard shortcuts | OUT (mobile) | **OUT** |
 | K6 | Localisation | LATER | **OUT** (build with i18n-ready strings anyway) |

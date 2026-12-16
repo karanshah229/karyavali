@@ -25,6 +25,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import type { BoardFilters, TaskDoc } from '@/data';
+import { useLayout } from '@/hooks/use-layout';
 import { plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 
@@ -104,9 +105,10 @@ export function TableView({
   onEditField,
   onAddTask,
 }: Props) {
-  const { width, fontScale } = useWindowDimensions();
+  const { fontScale } = useWindowDimensions();
+  const { contentWidth: width, wide } = useLayout();
   const largeText = fontScale >= 1.3;
-  const frozenW = Math.max(160, Math.round(width * (largeText ? 0.6 : 0.45)));
+  const frozenW = wide ? 360 : Math.max(160, Math.round(width * (largeText ? 0.6 : 0.45)));
   // + 1: each row's bottom border, so the cells inside keep a full 48 dp target (§17).
   const rowH = (largeText ? 72 : 48) + 1;
   const scrollX = useSharedValue(0);

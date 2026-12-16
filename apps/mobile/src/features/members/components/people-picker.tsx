@@ -1,7 +1,7 @@
 import { FlashList } from '@shopify/flash-list';
 import { Check, ChevronLeft, Minus, Phone, UserPlus, UsersRound, X } from 'lucide-react-native';
 import * as React from 'react';
-import { Alert, Platform, Pressable, TextInput, View } from 'react-native';
+import { Platform, Pressable, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PersonAvatar } from '@/components/person-avatar';
@@ -29,6 +29,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useIsOnline } from '@/hooks/use-network';
 import { fmt, S } from '@/i18n';
 import { section } from '@/i18n/section';
+import { systemAlert } from '@/lib/alert';
 import {
   defaultCountry,
   detectInternational,
@@ -363,7 +364,7 @@ function PickerBody({
       return;
     }
     // Native alert: it shows above this sheet's modal on both platforms.
-    Alert.alert(P.discardTitle, undefined, [
+    systemAlert(P.discardTitle, undefined, [
       { text: P.keepEditing, style: 'cancel' },
       { text: P.discard, style: 'destructive', onPress: onClose },
     ]);

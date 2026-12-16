@@ -209,6 +209,9 @@ export function PeopleScreen() {
   );
 }
 
+/** Browsers have no address book: no settings to open. */
+const WEB = Platform.OS === 'web';
+
 function PermissionCard({
   status,
   canAskAgain,
@@ -229,22 +232,26 @@ function PermissionCard({
     <Card testID={TestIds.people.permissionCard}>
       <CardContent className="gap-3">
         <Text variant="headline" role="heading">
-          {denied ? S.people.deniedTitle : S.people.notAskedTitle}
+          {WEB ? S.web.contactsTitle : denied ? S.people.deniedTitle : S.people.notAskedTitle}
         </Text>
-        <Text variant="muted">{denied ? S.people.deniedBody : S.people.notAskedBody}</Text>
+        <Text variant="muted">
+          {WEB ? S.web.contactsBody : denied ? S.people.deniedBody : S.people.notAskedBody}
+        </Text>
         <View className="flex-row flex-wrap gap-2">
           {denied ? (
             <>
               <Button testID={TestIds.people.addByPhone} onPress={onAddByPhone}>
                 <Text>{S.people.addByPhone}</Text>
               </Button>
-              <Button
-                variant="secondary"
-                testID={TestIds.people.openSettings}
-                onPress={openSettings}
-              >
-                <Text>{S.people.openSettings}</Text>
-              </Button>
+              {WEB ? null : (
+                <Button
+                  variant="secondary"
+                  testID={TestIds.people.openSettings}
+                  onPress={openSettings}
+                >
+                  <Text>{S.people.openSettings}</Text>
+                </Button>
+              )}
             </>
           ) : (
             <>

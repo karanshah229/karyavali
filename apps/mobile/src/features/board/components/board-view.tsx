@@ -23,8 +23,10 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import type { BoardColumn, TaskDoc } from '@/data';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useLayout } from '@/hooks/use-layout';
 import { useReduceMotion } from '@/hooks/use-reduce-motion';
 import { fmt, plural } from '@/i18n';
+import { cardInputProps, startDrag } from '@/lib/pointer-input';
 import { cn } from '@/lib/utils';
 
 import { LS } from '../m3-strings';
@@ -87,6 +89,7 @@ type BoardViewProps = {
 const GUTTER = 16;
 const GAP = 8;
 const PEEK = 32;
+const WIDE_COLUMN = 320;
 const EDGE = 24;
 const V_EDGE = 48;
 const MOVE_SLOP = 8;
@@ -125,12 +128,14 @@ export function BoardView({
   swimlanes,
 }: BoardViewProps) {
   const canEditStatuses = canEdit && (canEditStatusesProp ?? true);
-  const { width, fontScale } = useWindowDimensions();
+  const { fontScale } = useWindowDimensions();
+  const { contentWidth: width, wide } = useLayout();
   const largeText = fontScale >= 1.3;
   const reduceMotion = useReduceMotion();
   const { colors } = useColorScheme();
   // At accessibility text sizes: full width, no peek.
-  const colW = largeText ? width - GUTTER * 2 : width - GUTTER - PEEK;
+  // Wide web window: several statuses side by side at a fixed width.
+  const colW = wide ? WIDE_COLUMN : largeText ? width - GUTTER * 2 : width - GUTTER - PEEK;
   const interval = colW + GAP;
   // F-5j: no trailing "Add status" page; each status's ⋯ menu has "Add status after".
   const pages = groups.length;
@@ -466,13 +471,16 @@ export function BoardView({
 
   return (
     <View testID={TestIds.board.view} className="flex-1">
-      <StatusStrip
-        groups={groups}
-        current={shownPage}
-        onSelect={scrollToPage}
-        dragTarget={dragCol}
-        dimmedIds={drag?.allowed ?? null}
-      />
+      {/* Wide web window with every status in view: nothing to jump to. */}
+      {wide && pages * interval + GUTTER * 2 <= width ? null : (
+        <StatusStrip
+          groups={groups}
+          current={shownPage}
+          onSelect={scrollToPage}
+          dragTarget={dragCol}
+          dimmedIds={drag?.allowed ?? null}
+        />
+      )}
       <View
         testID={swimlanes ? TestIds.swimlanes.view : undefined}
         className="flex-1"
@@ -497,7 +505,7 @@ export function BoardView({
           onContentSizeChange={onContentLayout}
           contentContainerStyle={{
             paddingLeft: GUTTER,
-            paddingRight: width - colW - GUTTER,
+            paddingRight: wide ? GUTTER : width - colW - GUTTER,
             gap: GAP,
           }}
         >
@@ -859,9 +867,7 @@ const DraggableCard = React.memo(function DraggableCard({
   const startCol = useSharedValue(-1);
 
   const gesture = React.useMemo(() => {
-    const pan = Gesture.Pan()
-      .enabled(canEdit)
-      .activateAfterLongPress(300)
+    const pan = startDrag(Gesture.Pan().enabled(canEdit), 300)
       .onStart((e) => {
         const m = measure(hRef);
         if (!m) return;
@@ -994,6 +1000,9 @@ const DraggableCard = React.memo(function DraggableCard({
         accessibilityHint={BS.card.hint}
         accessibilityActions={actions}
         onAccessibilityAction={onA11yAction}
+        {...cardInputProps({
+          onMenu: () => onAction(task, { kind: 'menu' }),
+        })}
         onLayout={(e) => {
           const { y, height } = e.nativeEvent.layout;
           cardLayouts.modify((v) => {

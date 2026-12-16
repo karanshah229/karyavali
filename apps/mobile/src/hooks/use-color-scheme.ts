@@ -3,6 +3,7 @@ import {
   useColorScheme as useNativewindColorScheme,
 } from 'nativewind';
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 
 import { useThemeStore, type ThemePreference } from '@/stores/theme';
 import { colors, type ColorScheme, type Palette } from '@/theme/tokens';
@@ -38,4 +39,12 @@ export function useApplyTheme() {
   useEffect(() => {
     nwColorScheme.set(preference);
   }, [preference]);
+  // Web: NativeWind leaves the `dark` class alone while following the system, so set it here.
+  const { isDark } = useColorScheme();
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const root = document.documentElement;
+    root.classList.toggle('dark', isDark);
+    root.style.colorScheme = isDark ? 'dark' : 'light';
+  }, [isDark]);
 }

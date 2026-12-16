@@ -164,7 +164,7 @@ export function CustomRepeatPage({
   const endMs = workDateMs(draft.endsOn) ?? nowMs;
 
   const pickEnd = () => {
-    if (Platform.OS === 'android')
+    if (Platform.OS !== 'ios')
       DateTimePickerAndroid.open({
         mode: 'date',
         value: new Date(endMs),

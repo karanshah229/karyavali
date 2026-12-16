@@ -1,0 +1,52 @@
+/* Web only (imported by interop.web.ts). */
+
+/* One visible keyboard focus ring everywhere, in the theme's ring colour. */
+:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+/* Text boxes sit inside their own border: draw the ring on that edge. */
+input:focus-visible,
+textarea:focus-visible {
+  outline-offset: 0;
+  border-radius: 8px;
+}
+
+/* A moved focus (a dialog's container) is not a control. */
+[role='dialog']:focus-visible,
+[role='main']:focus-visible {
+  outline: none;
+}
+
+button,
+[role='button'],
+[role='link'],
+[role='checkbox'],
+[role='radio'],
+[role='switch'],
+[role='tab'],
+a {
+  cursor: pointer;
+}
+
+[aria-disabled='true'] {
+  cursor: default;
+}
+
+/* Cards are dragged with the mouse: do not select their text. */
+[role='button'] {
+  user-select: none;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--input)) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -14,6 +14,9 @@ import { exportErrorKind, type ExportErrorKind } from '../domain/export';
  * they appear on this phone, then shares it or saves it with the system file picker.
  */
 
+/** The downloaded file (web keeps it in memory: export.web.ts). */
+export type ExportFile = File;
+
 export class ExportError extends Error {
   constructor(readonly kind: ExportErrorKind) {
     super(kind);

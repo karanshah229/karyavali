@@ -17,9 +17,11 @@ function trackClass(checked: boolean, disabled: boolean | null | undefined, clas
   );
 }
 
-function Thumb({ checked }: { checked: boolean }) {
+function Thumb({ checked, decorative }: { checked: boolean; decorative?: boolean }) {
+  // The web primitive's thumb only works inside its root.
+  const Part = decorative ? View : SwitchPrimitives.Thumb;
   return (
-    <SwitchPrimitives.Thumb
+    <Part
       className={cn(
         'bg-card size-6 rounded-full shadow-sm shadow-black/20 transition-transform',
         Platform.select({
@@ -61,7 +63,7 @@ function Switch({ className, ...props }: SwitchProps) {
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
-        <Thumb checked={!!props.checked} />
+        <Thumb checked={!!props.checked} decorative />
       </View>
     );
   }

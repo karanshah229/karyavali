@@ -13,6 +13,13 @@ export const hi: Translation<Strings> = {
     notOnKaryavali: 'अभी Karyavali पर नहीं',
     you: 'आप',
   },
+  web: {
+    pickDate: 'तारीख चुनें',
+    pickTime: 'समय चुनें',
+    navigation: 'मुख्य नेविगेशन',
+    contactsTitle: 'आपके संपर्क आपके फ़ोन पर ही रहते हैं',
+    contactsBody: 'ब्राउज़र आपके संपर्क नहीं पढ़ सकता। लोगों को फ़ोन नंबर से जोड़ें या अपने प्रोजेक्ट से चुनें।',
+  },
   session: {
     settingUp: 'आपका खाता तैयार हो रहा है…',
     failedTitle: 'साइन इन पूरा नहीं हुआ',

@@ -1,6 +1,6 @@
 /// <reference types="node" />
 // Runs in Node when Expo reads the config (not in the app bundle).
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import type { ConfigContext, ExpoConfig } from 'expo/config';
@@ -65,6 +65,15 @@ function firebaseFile(name: FirebaseFile): string | undefined {
     console.warn(`[app.config] ${message} Native builds will fail until it exists.`);
   }
   return undefined;
+}
+
+/**
+ * Web app config from the Firebase console (public values, but kept with the other files in
+ * firebase-config/). Only `expo start --web` and `build:web` need it.
+ */
+function firebaseWebConfig(): Record<string, unknown> | undefined {
+  const file = path.resolve(__dirname, `firebase-config/${APP_ENV}/web.json`);
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined;
 }
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
@@ -198,11 +207,18 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
   ],
+  // One static page; Firebase Hosting sends every path to it (.ai/engineering/web.md).
+  web: {
+    bundler: 'metro',
+    output: 'single',
+    favicon: './assets/images/icon.png',
+  },
   experiments: {
     typedRoutes: true,
   },
   extra: {
     ...config.extra,
     appEnv: APP_ENV,
+    firebaseWeb: firebaseWebConfig(),
   },
 });

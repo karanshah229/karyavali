@@ -11,7 +11,7 @@ import {
   UsersRound,
 } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Platform, Pressable, ScrollView, View } from 'react-native';
 
 import { ListRow, ListSection } from '@/components/list-row';
 import { PersonAvatar } from '@/components/person-avatar';
@@ -79,7 +79,8 @@ export function ProfileScreen() {
       ? permission.limited
         ? S.profile.contactsLimited
         : S.profile.contactsOn
-      : permission.status === 'unknown'
+      : // Browsers have no contacts to turn on.
+        permission.status === 'unknown' || Platform.OS === 'web'
         ? null
         : S.profile.contactsOff;
 

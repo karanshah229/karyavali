@@ -41,7 +41,8 @@ export function WelcomeScreen() {
         <View className="items-center">
           <Image
             source={APP_ICON}
-            className="h-[88px] w-[88px] rounded-[20px]"
+            // Plain style: on web the asset's own size would win over classes.
+            style={{ width: 88, height: 88, borderRadius: 20 }}
             accessibilityIgnoresInvertColors
             accessible={false}
             importantForAccessibility="no"
