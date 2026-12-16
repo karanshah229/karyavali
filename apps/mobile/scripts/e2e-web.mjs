@@ -2,7 +2,7 @@
 /**
  * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, a project, tasks, mouse
  * drag, keyboard, right-click menu, task detail, date picker, notes, comment, attachment, search,
- * reload, history (Back) and archive. Uses names scripts/e2e-cleanup.mjs recognises
+ * reload, history (Back), archive and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
  *
  *   npm run build:web && npm run e2e:web
@@ -203,6 +203,33 @@ try {
       await page
         .getByRole('button', { name: new RegExp(`^${project}`) })
         .waitFor({ state: 'detached' });
+    }).catch(() => (failed = true));
+  if (page && !failed)
+    await step('sign out clears the data in this browser', async () => {
+      await page.goto(`${server.url}/profile`);
+      await id('profile.sign-out').click();
+      await id('profile.sign-out-confirm').click();
+      await id('onboarding-welcome.continue').waitFor();
+      await page.goto(`${server.url}/projects`);
+      await id('onboarding-welcome.continue').waitFor();
+      const rows = await page.evaluate(async () => {
+        const name = (await indexedDB.databases()).find((d) =>
+          d.name?.startsWith('firestore/'),
+        )?.name;
+        if (!name) return 0;
+        const db = await new Promise((resolve, reject) => {
+          const open = indexedDB.open(name);
+          open.onsuccess = () => resolve(open.result);
+          open.onerror = () => reject(open.error);
+        });
+        const store = [...db.objectStoreNames].find((s) => s.startsWith('remoteDocuments'));
+        if (!store) return 0;
+        return new Promise((resolve) => {
+          const count = db.transaction(store).objectStore(store).count();
+          count.onsuccess = () => resolve(count.result);
+        });
+      });
+      assert.equal(rows, 0, `${rows} cached documents left after sign-out`);
     }).catch(() => (failed = true));
   await browser.close();
   server.close();

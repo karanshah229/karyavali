@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Accessibility check of the web app: axe-core (WCAG 2.2 A and AA) on every main screen and open
- * sheet, in light and dark, wide and narrow. karyavali-dev only, test user 4 (the screen tour's
+ * sheet, in light and dark, wide and narrow (also --sizes tablet,zoomed). No page may
+ * scroll sideways. karyavali-dev only, test user 4 (the screen tour's
  * account, with the "Tour board" fixture).
  *
  *   npm run build:web && npm run a11y:web
@@ -33,8 +34,7 @@ const { allow } = JSON.parse(
 const openTask = async (page) => {
   await page.goto(page.kv.project);
   await setView(page, 'List');
-  await page.locator('[data-testid^="task-row."],[data-testid^="list-row."]').first().waitFor();
-  await page.getByRole('button', { name: page.kv.task }).first().click();
+  await page.getByRole('button', { name: page.kv.task }).filter({ visible: true }).first().click();
   await page.getByTestId('task.screen').waitFor();
 };
 const setView = async (page, name) => {
@@ -109,6 +109,11 @@ async function check(page, screen, theme, size) {
   // Let data, fonts and the open animation settle.
   await page.waitForTimeout(1500);
   await page.screenshot({ path: path.join(out, `${screen}-${theme}-${size}.png`) });
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  if (overflow > 1)
+    failures.push(`${screen} (${theme}, ${size}): ${overflow} px wider than the window`);
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   checked += 1;
   for (const v of violations) {
@@ -203,10 +208,10 @@ for (const [rule, list] of Object.entries(byRule)) {
     console.log(`  - ${n.html}\n    ${n.why}`);
   }
 }
-for (const f of failures) console.log(`\nCould not open ${f}`);
+for (const f of failures) console.log(`\nProblem: ${f}`);
 console.log(
   `\n[a11y-web] ${checked} screen variants checked, ${open.length} violation(s), ${
     findings.length - open.length
-  } allowed, ${failures.length} not opened. Report: ${path.join(out, 'report.json')}`,
+  } allowed, ${failures.length} other problem(s). Report: ${path.join(out, 'report.json')}`,
 );
 process.exit(open.length || failures.length ? 1 : 0);

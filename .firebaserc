@@ -3,5 +3,21 @@
     "default": "karyavali-dev",
     "dev": "karyavali-dev",
     "prod": "karyavali-prod"
+  },
+  "targets": {
+    "karyavali-dev": {
+      "hosting": {
+        "dev": [
+          "karyavali-dev"
+        ]
+      }
+    },
+    "karyavali-prod": {
+      "hosting": {
+        "prod": [
+          "karyavali-prod"
+        ]
+      }
+    }
   }
 }

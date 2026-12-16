@@ -30,6 +30,29 @@ There is no second app. Screens, rules, strings and domain logic are shared.
    Zero violations, except entries in the allowlist with a reason.
 4. Manual pass: keyboard only, 200 % zoom, light and dark.
 
+## Commands (in `apps/mobile`)
+
+| Task | Command |
+|---|---|
+| Develop | `npm run web` (port 8099) |
+| Build | `npm run build:web`, `npm run build:web:prod` → `dist/dev`, `dist/prod` |
+| Browser test (dev, test user 1) | `npm run e2e:web [-- --url https://karyavali-dev.web.app]` |
+| Accessibility (dev, test user 4) | `npm run a11y:web [-- --sizes wide,narrow,tablet,zoomed]` |
+| Deploy (from `functions/`) | `node scripts/firebase.mjs deploy --project dev --only hosting:dev` |
+
+Real phone numbers sign in only on the hosted addresses: `localhost` is not an authorised domain, and
+only the dev test numbers skip that check.
+
+## Things to know
+
+- `src/lib/web/interop.web.ts` is the one place that adapts React Native elements: ARIA props, style
+  classes on animated views, right-click = long press, and text boxes keep their focus when a button
+  is pressed. Fix web-wide behaviour there, not per screen.
+- Cards drag at once with a mouse and after a hold on touch (`src/lib/pointer-input.web.ts`).
+- Browser downloads need the bucket's CORS rule: `storage-cors/<env>.json`, applied with
+  `gcloud storage buckets update gs://karyavali-<env>.firebasestorage.app --cors-file=… --project …`.
+- An upload that has not finished is lost when the tab closes (phones resume it).
+
 ## Release
 
 Dev first (`karyavali-dev.web.app`), then prod (`karyavali-prod.web.app`) once the gates pass.

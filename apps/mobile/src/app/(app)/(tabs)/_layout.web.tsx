@@ -110,6 +110,7 @@ function TabItem({
   isFocused,
   onRepeat,
   onPress,
+  style: _style,
   children: _,
   ...props
 }: TabItemProps) {
@@ -124,9 +125,11 @@ function TabItem({
       role="link"
       aria-selected={undefined}
       aria-current={isFocused ? 'page' : undefined}
+      // The trigger's own style is a row; labels go under the icons unless there is room beside.
+      style={{ flexDirection: beside ? 'row' : 'column' }}
       className={cn(
-        'min-h-12 items-center rounded-xl outline-none web:focus-visible:ring-2 web:focus-visible:ring-ring',
-        beside ? 'flex-row gap-3 px-3' : 'justify-center gap-0.5 px-1 py-1.5',
+        'min-h-12 items-center rounded-xl',
+        beside ? 'gap-3 px-3' : 'justify-center gap-0.5 px-1 py-1.5',
         wide ? 'web:hover:bg-accent' : 'flex-1',
         isFocused && wide && 'bg-primary-tint web:hover:bg-primary-tint',
       )}

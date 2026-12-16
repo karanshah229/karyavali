@@ -21,7 +21,7 @@ const TYPES = {
   '.svg': 'image/svg+xml',
 };
 
-/** Static server with the single-page fallback. `url` overrides it with a running site. */
+/** Static server with the single-page fallback, on the port storage-cors/dev.json allows. */
 export async function serveDist() {
   const root = path.join(mobileRoot, 'dist', 'dev');
   const index = path.join(root, 'index.html');
@@ -34,7 +34,9 @@ export async function serveDist() {
     res.setHeader('Content-Type', TYPES[path.extname(target)] ?? 'application/octet-stream');
     createReadStream(target).pipe(res);
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise((resolve) =>
+    server.listen(Number(process.env.KV_WEB_PORT ?? 8098), '127.0.0.1', resolve),
+  );
   // `localhost`, not 127.0.0.1: Firebase Auth accepts only authorised domains.
   return { url: `http://localhost:${server.address().port}`, close: () => server.close() };
 }
@@ -52,6 +54,9 @@ export async function launch() {
 export const VIEWPORTS = {
   wide: { width: 1280, height: 800 },
   narrow: { width: 390, height: 844 },
+  tablet: { width: 900, height: 700 },
+  /** WCAG 1.4.10: 1280 px wide at 400 % zoom. */
+  zoomed: { width: 320, height: 568 },
 };
 
 /** Opens `url` signed in as a dev test user; returns the page once My Tasks shows. */

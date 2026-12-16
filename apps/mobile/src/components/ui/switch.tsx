@@ -71,7 +71,7 @@ function Switch({ className, ...props }: SwitchProps) {
     <SwitchPrimitives.Root
       className={trackClass(!!props.checked, props.disabled, className)}
       hitSlop={{ top: 10, bottom: 10, left: 4, right: 4 }}
-      aria-valuetext=""
+      {...(Platform.OS === 'web' ? null : { 'aria-valuetext': '' })}
       {...props}
     >
       <Thumb checked={!!props.checked} />

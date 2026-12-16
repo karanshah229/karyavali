@@ -1,1 +1,8 @@
-{ "allow": [] }
+{
+  "allow": [
+    {
+      "rule": "label-content-name-mismatch",
+      "reason": "Experimental axe rule. Names start with the visible title and say the rest as words (\"Personal, 1 open\"); avatar initials, dots and counts drawn beside it are left out on purpose, so voice control by the visible title works (WCAG 2.5.3)."
+    }
+  ]
+}

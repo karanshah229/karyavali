@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Columns3, type LucideIcon, UsersRound, WifiOff } from 'lucide-react-native';
 import * as React from 'react';
-import { Image, ScrollView, View } from 'react-native';
+import { Image, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
@@ -37,7 +37,11 @@ export function WelcomeScreen() {
       className="flex-1 bg-background"
       edges={['top', 'bottom']}
     >
-      <ScrollView contentContainerClassName="grow px-4 pb-6 pt-12">
+      <ScrollView
+        contentContainerClassName="grow px-4 pb-6 pt-12"
+        // Web: nothing inside takes focus, so the text itself must scroll with the keyboard.
+        {...(Platform.OS === 'web' ? { tabIndex: 0 } : null)}
+      >
         <View className="items-center">
           <Image
             source={APP_ICON}
