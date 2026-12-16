@@ -12,6 +12,10 @@ How to install and test the whole app. You and your close circle use the prod bu
 
 Updates: install a newer APK over the old one; data stays (it lives in Firebase). 0.2.0 (2026-12-14) carries the 2026-12-12 feedback round: five tabs, list view by default, search/filter/sort bar, new task as a draft, WhatsApp templates, intro cards, and the app in English, हिन्दी, Français and Deutsch (Settings → Language).
 
+## Web app
+
+https://karyavali-prod.web.app: sign in with the same number and code by SMS; it shows the same data as your phone. The phone APK to send around is `build/karyavali-prod-0.2.0-phone.apk` (25 MB, `npm run build:android:prod -- --phone`). Not on the web: push notifications and reading your contacts. How feedback works: `.ai/process/feedback-in-app.md`.
+
 ## Install (dev, automated-test project)
 
 1. Build: in `apps/mobile`, `npm run build:android:release`.
