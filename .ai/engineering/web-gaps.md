@@ -1,5 +1,21 @@
 # Web vs phone: functional gaps (2026-12-16)
 
+**Status: all 21 gaps fixed in 0.3.0 (2026-12-16), with the limits listed in "What still differs".** The
+tables below are the analysis as it was written. Checks: `npm run gaps:web` and `npm run pair:web`.
+
+## What still differs
+
+| ID | Difference | Why |
+|---|---|---|
+| W1 | Notifications arrive only while the browser runs; on iPhone only after "Add to Home Screen" | Browser limits |
+| W4 | Only names of contacts who are on Karyavali, after "Names on the web app" is turned on in the phone app | Browsers cannot read an address book. Number-change prompts stay on the phone |
+| W4 | "Choose from contacts" only in mobile browsers that support it (Chrome on Android) | Browser support |
+| W10 | 12/24-hour follows the browser's language | The system setting is not visible to pages |
+| W17 | Links open the Android app; iPhones open the web app | Needs an Apple developer team id |
+
+W6 on the phone: Android Back on an unsaved new project probably had the same bug (read in the code). The
+shared fix covers both; not re-run on a phone yet.
+
 Goal (owner): everything works exactly the same. Found by listing every phone-only API in
 `apps/mobile/src` and probing the dev site. Evidence: T = tested in the browser, C = read in the code.
 
@@ -48,6 +64,7 @@ reopening.
 
 ## Not tested on web
 
-Real SMS sign-in; two people at once (comments, mentions, presence); sending to several people on
-WhatsApp; JSON import; groups, rules, fields and templates beyond opening them; Firefox and Safari; a real
-screen reader.
+Real SMS sign-in; a real address book syncing to the web (tested with a stand-in document); the real
+Android contact picker and a real webcam (both simulated); sending to several people on WhatsApp; JSON
+import; groups, rules, fields and templates beyond opening them; Firefox (its test build does not start on
+the dev laptop); Safari itself (its engine, WebKit, passes `e2e:web`); a real screen reader.

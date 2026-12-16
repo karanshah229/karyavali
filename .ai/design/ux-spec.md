@@ -338,7 +338,7 @@ Variants:
 ### F2. Assign a task to a contact who is not on Karyavali (M2)
 
 1. **T3 Task detail** → tap the "Assignees" row ("Add").
-2. **T10 People picker** opens. If contacts access was never asked, a priming card sits at the top of the list with the P3 wording: "See who's on Karyavali" / "Karyavali checks your contacts' numbers to show who's here. Names stay on this phone." / "Allow contacts". Project members and "Add by phone number" are listed below it, so the picker works either way.
+2. **T10 People picker** opens. If contacts access was never asked, a priming card sits at the top of the list with the P3 wording: "See who's on Karyavali" / "Karyavali checks your contacts' numbers to show who's here. The names of those who are get saved to your account, for you only, so the web app can show them." / "Allow contacts". Project members and "Add by phone number" are listed below it, so the picker works either way.
 3. Type "Raj". Results: "Plumber Rajesh" with a dashed avatar ring and the subtitle "Not on Karyavali yet". If the contact has two numbers, two rows: "Plumber Rajesh (Mobile)", "Plumber Rajesh (Work)".
 4. Tap the row. A check appears and a chip "Rajesh" joins the selected strip at the top.
 5. Rajesh is not a member, so he gets task-only access: he will see only this task (decision #5 revised, owner ruling C1). If you are the Owner, a switch "Also add to project" appears above the Done button, off by default (12.5).
@@ -755,7 +755,7 @@ Same controls as O5 (avatar, "Change photo", "Name") plus a read-only row "Phone
 
 | State | Shows |
 |---|---|
-| Not asked | Card: "See who's on Karyavali" / "Karyavali checks your contacts' numbers to show who's here. Names stay on this phone." / "Allow contacts" · "Add by phone number" |
+| Not asked | Card: "See who's on Karyavali" / "Karyavali checks your contacts' numbers to show who's here. The names of those who are get saved to your account, for you only, so the web app can show them." / "Allow contacts" · "Add by phone number" |
 | Denied | Card: "Contacts are off" / "You can still add people by phone number, or turn on contacts in Settings." / "Add by phone number" · "Open Settings" |
 | Limited (iOS) | Row: "Karyavali can see {n} contacts." / "Choose more" |
 | Loading (matching) | Rows render from device data at once; "On Karyavali" section shows 3 skeleton rows and "Checking who's on Karyavali…" |
@@ -3339,7 +3339,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | P1 | Sign out blocked | Connect to the internet to sign out. · You have {n} changes that haven't synced yet. Connect to the internet, then sign out. |
 | P2 | Phone footnote | To use a different number, sign out and sign in with it. |
 | P2 | Photo failed | Photo didn't upload. Try again. |
-| P3 | Not asked | See who's on Karyavali / Karyavali checks your contacts' numbers to show who's here. Names stay on this phone. / Allow contacts · Add by phone number |
+| P3 | Not asked | See who's on Karyavali / Karyavali checks your contacts' numbers to show who's here. The names of those who are get saved to your account, for you only, so the web app can show them. / Allow contacts · Add by phone number |
 | P3 | Denied | Contacts are off / You can still add people by phone number, or turn on contacts in Settings. / Add by phone number · Open Settings |
 | P3 | Limited | Karyavali can see {n} contacts. / Choose more |
 | P3 | Loading / failed | Checking who's on Karyavali… · Couldn't check who's on Karyavali. / Try again |

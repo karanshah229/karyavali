@@ -149,6 +149,7 @@ Server time only (decided): offline edits appear at sync time.
 | `prefs/main` | notification toggles, digest time | M2 |
 | `savedFilters/{id}` | name, query object | M2 |
 | `pins/{id}` | pinned project or task | M1 |
+| `phoneContacts/{deviceId}` | names of contacts on Karyavali, saved by each phone for the web app | K3 |
 | `groups/{id}` | name, memberPersonIds (G4; see M3 additions) | M3 |
 | `shareTemplates/{id}`, `shareTemplateUses/{id}` | WhatsApp templates and where each is used (see "WhatsApp templates") | F-4d ix |
 
@@ -158,7 +159,7 @@ Server time only (decided): offline edits appear at sync time.
 
 ## Contacts and matching  (M0)
 
-- The address book **never leaves the device** as a list of names. Local contact names stay on the device only.
+- The address book **never leaves the device** as a whole. Since 2026-12-16 the phone may save the names of contacts **who are on Karyavali** to `people/{pid}/phoneContacts/{deviceId}` (`people: [{name, phoneE164}]`, `updatedAt`), for the web app. Owner-only; written only with "Names on the web app" on; deleted when that or contacts is turned off, and on sign-out.
 - To match contacts, the app sends E.164 numbers to a callable function over TLS. The function hashes them with a server secret (HMAC; plain hashes of phone numbers are easy to reverse), returns the matching `peoplePublic` records, and stores nothing about non-matches.
 - Assigning an unregistered contact calls `ensureDormantPerson(phone)`, which creates or reuses a dormant person.
 - Display name resolution on the device: local contact name, else profile name, else masked number (L2).
