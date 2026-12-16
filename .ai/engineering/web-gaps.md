@@ -14,7 +14,7 @@ tables below are the analysis as it was written. Checks: `npm run gaps:web` and 
 | W17 | Links open the Android app; iPhones open the web app | Needs an Apple developer team id |
 
 W6 on the phone: Android Back on an unsaved new project probably had the same bug (read in the code). The
-shared fix covers both; not re-run on a phone yet.
+shared fix covers both, confirmed on the Pixel (`maestro/flows/m1-new-project-back.yaml`).
 
 Goal (owner): everything works exactly the same. Found by listing every phone-only API in
 `apps/mobile/src` and probing the dev site. Evidence: T = tested in the browser, C = read in the code.
