@@ -2,7 +2,6 @@
  * T21 Repeat / T22 Custom repeat display and drafts (ux-spec 12A.14). Pure; unit-tested. The rules,
  * anchors and next dates come from `@karyavali/shared` recurrence.ts.
  */
-import { getCalendars } from 'expo-localization';
 
 import {
   buildRecurrence,
@@ -26,6 +25,7 @@ import { localDayKey } from '@/data/dates';
 import { millis } from '@/data/mappers';
 import type { TaskDoc } from '@/data/types';
 import { fmt, getLocale, plural } from '@/i18n';
+import { deviceFirstWeekday } from '@/lib/device-calendar';
 import { deviceClock } from '@/lib/device-clock';
 
 import { m3Strings as M } from '../m3-strings';
@@ -229,19 +229,11 @@ export const dayShort = (d: Weekday): string => M.repeat.dayShort[d];
 
 /** Weekdays in the locale's order (first day of week from the device; Monday by default). */
 export function weekdayOrder(
-  firstWeekday: number | null | undefined = localeFirstWeekday(),
+  firstWeekday: number | null | undefined = deviceFirstWeekday(),
 ): Weekday[] {
   // expo-localization: 1 = Sunday … 7 = Saturday.
   const startIndex = firstWeekday === 1 ? 6 : firstWeekday === 7 ? 5 : 0;
   return [...WEEKDAYS.slice(startIndex), ...WEEKDAYS.slice(0, startIndex)];
-}
-
-function localeFirstWeekday(): number | null {
-  try {
-    return getCalendars()[0]?.firstWeekday ?? null;
-  } catch {
-    return null;
-  }
 }
 
 /** Toggle a weekday chip; at least one stays selected. */

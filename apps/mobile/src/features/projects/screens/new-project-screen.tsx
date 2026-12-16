@@ -1,7 +1,7 @@
 import { Stack, useNavigation, useRouter } from 'expo-router';
 import { ChevronLeft, ChevronRight, LayoutTemplate, X } from 'lucide-react-native';
 import * as React from 'react';
-import { AccessibilityInfo, BackHandler, Keyboard, Platform, Pressable, View } from 'react-native';
+import { AccessibilityInfo, Keyboard, Platform, Pressable, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import {
@@ -31,6 +31,7 @@ import {
   type TemplateEntry,
 } from '@/features/templates';
 import { fmt } from '@/i18n';
+import { useBackHandler } from '@/lib/back-layer';
 import { cn } from '@/lib/utils';
 
 import { ProjectColorPicker } from '../components/project-color-picker';
@@ -91,15 +92,11 @@ export function NewProjectScreen() {
     navigation.setOptions({ gestureEnabled: !dirty });
   }, [navigation, dirty]);
 
-  // Android back walks back through the template pages before closing the screen.
-  React.useEffect(() => {
-    if (page === 'form') return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      setPage(page === 'preview' ? 'templates' : 'form');
-      return true;
-    });
-    return () => sub.remove();
-  }, [page]);
+  // Back walks back through the template pages, then asks before dropping a typed name.
+  useBackHandler(page !== 'form' || dirty, () => {
+    if (page === 'form') setDiscardOpen(true);
+    else setPage(page === 'preview' ? 'templates' : 'form');
+  });
 
   // J22 is a page of this screen: close the keyboard from the name field first (J2 → J22).
   const openTemplates = () => {

@@ -1,7 +1,7 @@
 import { Stack, useRouter } from 'expo-router';
 import { AtSign, BellOff, Ellipsis, Inbox as InboxIcon, X } from 'lucide-react-native';
 import * as React from 'react';
-import { Linking, Pressable, SectionList, View } from 'react-native';
+import { Pressable, SectionList, View } from 'react-native';
 
 import { EmptyState } from '@/components/empty-state';
 import { TabSubtitle } from '@/components/navigation/tab-subtitle';
@@ -20,6 +20,7 @@ import { projectFill } from '@/features/projects/components/project-icon';
 import { OptionMenu, type MenuHandle } from '@/features/tasks/components/option-menu';
 import { useNow } from '@/features/tasks/hooks/use-now';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { openSystemSettings } from '@/lib/system-settings';
 import { useAuthStore } from '@/stores/auth';
 
 import { InboxRow } from '../components/inbox-row';
@@ -175,7 +176,7 @@ export function InboxScreen() {
             <Pressable
               testID={TestIds.inbox.notificationsTurnOn}
               onPress={() =>
-                permission === 'denied' ? void Linking.openSettings() : openPriming('inbox')
+                permission === 'denied' ? openSystemSettings() : openPriming('inbox')
               }
               className="-ml-2 min-h-12 justify-center px-2"
               accessibilityRole="button"

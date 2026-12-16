@@ -3,6 +3,7 @@ import * as React from 'react';
 import { startAttachmentOutbox } from '@/data/attachments';
 import {
   refreshContacts,
+  startPhoneNames,
   subscribeManualContacts,
 } from '@/features/contacts/data/contacts-service';
 import { useContactsStore } from '@/features/contacts/stores/contacts';
@@ -30,7 +31,8 @@ export function useSignedInEffects() {
 
   React.useEffect(() => {
     if (!pid) return;
-    return subscribeManualContacts(pid);
+    const stops = [subscribeManualContacts(pid), startPhoneNames(pid)];
+    return () => stops.forEach((stop) => stop());
   }, [pid]);
 
   React.useEffect(() => {

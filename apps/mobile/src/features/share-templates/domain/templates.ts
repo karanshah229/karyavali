@@ -10,6 +10,7 @@ import {
 
 import type { ShareTaskInfo } from '@/features/tasks/domain/whatsapp-message';
 import { fmt, formatDayMonth, getLocale } from '@/i18n';
+import { WEB_ORIGIN } from '@/lib/env';
 
 import { STS } from '../strings';
 
@@ -72,7 +73,7 @@ export function samplePreview(): PreviewTask {
     },
     greetingName: STS.sample.name,
     alsoAssigned: [STS.sample.assignees],
-    deepLink: 'karyavali://project/sample/task/sample',
+    deepLink: `${WEB_ORIGIN}/project/sample/task/sample`,
     taskTitle: null,
   };
 }

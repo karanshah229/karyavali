@@ -26,7 +26,8 @@ const run = `p${Date.now().toString(36).slice(-4)}`;
 const project = `Flow ${run}`;
 const browser = await launch();
 const context = await browser.newContext({ viewport: VIEWPORTS.wide, locale: 'en-GB' });
-context.setDefaultTimeout(20_000);
+// Playwright's WebKit for Windows needs ~16 ms per stored row, so its pages load slowly.
+context.setDefaultTimeout(process.env.KV_BROWSER === 'webkit' ? 90_000 : 20_000);
 const errors = [];
 let page;
 let n = 0;
@@ -171,13 +172,6 @@ try {
     await page.getByText(project).filter(visible).first().waitFor();
     await shot('search');
   });
-  await step('"/" opens My Tasks', async () => {
-    await page.goto(`${server.url}/`);
-    await page
-      .getByRole('link', { name: 'My Tasks' })
-      .and(page.locator('[aria-current=page]'))
-      .waitFor();
-  });
   await step('narrow window: bottom bar and sheet', async () => {
     await page.setViewportSize(VIEWPORTS.narrow);
     await page.waitForTimeout(500);
@@ -212,6 +206,7 @@ try {
       await id('onboarding-welcome.continue').waitFor();
       await page.goto(`${server.url}/projects`);
       await id('onboarding-welcome.continue').waitFor();
+      await page.waitForTimeout(1500);
       const rows = await page.evaluate(async () => {
         const name = (await indexedDB.databases()).find((d) =>
           d.name?.startsWith('firestore/'),

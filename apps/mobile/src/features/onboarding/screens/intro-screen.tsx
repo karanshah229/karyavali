@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import {
   Columns3,
   Languages,
@@ -11,7 +11,6 @@ import {
 import * as React from 'react';
 import {
   AccessibilityInfo,
-  BackHandler,
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -27,6 +26,7 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useReduceMotion } from '@/hooks/use-reduce-motion';
 import { fmt } from '@/i18n';
+import { useBackHandler } from '@/lib/back-layer';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
@@ -112,16 +112,7 @@ export function IntroScreen() {
     );
   }, [index, total]);
 
-  useFocusEffect(
-    React.useCallback(() => {
-      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-        if (index > 0) goTo(index - 1);
-        else finish();
-        return true;
-      });
-      return () => sub.remove();
-    }, [finish, goTo, index]),
-  );
+  useBackHandler(true, () => (index > 0 ? goTo(index - 1) : finish()), { guard: false });
 
   const onLayout = (e: LayoutChangeEvent) => {
     const w = e.nativeEvent.layout.width;

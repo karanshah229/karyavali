@@ -1,4 +1,4 @@
-import { deleteDoc, doc, getDoc, serverTimestamp, setDoc } from '@react-native-firebase/firestore';
+import { deleteDoc, doc, serverTimestamp, setDoc } from '@react-native-firebase/firestore';
 import {
   deleteToken,
   getInitialNotification,
@@ -9,29 +9,25 @@ import {
   onTokenRefresh,
   requestPermission,
   setBackgroundMessageHandler,
-  type RemoteMessage,
 } from '@react-native-firebase/messaging';
 import * as Application from 'expo-application';
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
 import { PermissionsAndroid, Platform } from 'react-native';
 
 import { buildDevice, DIGEST_CHANNEL, paths, type DevicePlatform } from '@karyavali/shared';
 
 import { newId } from '@/data/mutations';
 import { commit } from '@/data/write';
-import { setRead } from '@/features/inbox/data/inbox';
-import { INBOX_PATH, openInboxTarget } from '@/features/inbox/navigation';
 import { db, messaging } from '@/lib/firebase';
 import { createChannels } from '@/lib/notify-native';
 import { useAuthStore } from '@/stores/auth';
-import { useUiStore, whenUiHydrated } from '@/stores/ui';
+import { whenUiHydrated } from '@/stores/ui';
 
+import { openFromPush } from './push-open';
 import {
   channelSpecs,
   permissionFromAndroid,
   permissionFromIos,
-  pushTarget,
   type PushPermission,
 } from '../domain/push-logic';
 import { useNotifyLocal } from '../stores/notify-local';
@@ -135,40 +131,6 @@ export async function unregisterDevice(): Promise<void> {
   })();
   // Never hold sign-out for long (offline: the server drops the stale token later).
   await Promise.race([work, new Promise((resolve) => setTimeout(resolve, 3000))]);
-}
-
-/** Opens what a tapped push points at, on the Inbox tab, and marks the row read (12.16). */
-export function openFromPush(message: RemoteMessage | null): void {
-  const parsed = pushTarget(message?.data as Record<string, unknown> | undefined);
-  if (!parsed) return;
-  if (parsed.inboxId) setRead(parsed.inboxId, true);
-  // M3 daily summary: My Tasks when anything is due or overdue (the row knows; 12A.15).
-  if (message?.data?.type === 'daily_summary' && parsed.inboxId) {
-    void openDigest(parsed.inboxId);
-    return;
-  }
-  useUiStore.getState().setLastTab('inbox');
-  router.navigate(INBOX_PATH as never);
-  // Let the tab switch land before pushing the target on top.
-  setTimeout(() => openInboxTarget(router as never, parsed.target), 50);
-}
-
-async function openDigest(inboxId: string): Promise<void> {
-  const pid = useAuthStore.getState().pid;
-  let meta: { dueToday?: number | null; overdue?: number | null } = {};
-  try {
-    if (pid)
-      meta = ((await getDoc(doc(db(), paths.inboxItem(pid, inboxId)))).data()?.meta ??
-        {}) as typeof meta;
-  } catch {
-    // Offline and not cached: fall back to the Inbox.
-  }
-  if (meta.dueToday || meta.overdue) {
-    openInboxTarget(router as never, { kind: 'my-tasks' });
-    return;
-  }
-  useUiStore.getState().setLastTab('inbox');
-  router.navigate(INBOX_PATH as never);
 }
 
 let backgroundSet = false;

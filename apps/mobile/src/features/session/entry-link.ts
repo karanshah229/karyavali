@@ -1,5 +1,7 @@
 import { Linking, Platform } from 'react-native';
 
+import { WEB_ORIGIN } from '@/lib/env';
+
 /**
  * Cold-start deep link (e.g. `karyavali:///profile/appearance` with the app killed). The root
  * layout shows the splash / session screen until the session resolves, so the router's own URL is
@@ -20,9 +22,11 @@ const AUTH_PATHS = new Set(['/welcome', '/phone', '/code', '/create-profile']);
  */
 export function entryPathFromUrl(url: string | null | undefined): string | null {
   if (!url) return null;
-  const match = /^([a-z][a-z0-9+.-]*):\/\/(.*)$/i.exec(url.trim());
-  if (!match || match[1]?.toLowerCase() !== APP_SCHEME) return null;
-  const [rest] = splitOnce(match[2] ?? '', '#');
+  const trimmed = url.trim();
+  const web = trimmed.startsWith(`${WEB_ORIGIN}/`) ? trimmed.slice(WEB_ORIGIN.length) : null;
+  const match = /^([a-z][a-z0-9+.-]*):\/\/(.*)$/i.exec(trimmed);
+  if (web === null && (!match || match[1]?.toLowerCase() !== APP_SCHEME)) return null;
+  const [rest] = splitOnce(web ?? match?.[2] ?? '', '#');
   const [rawPath, query] = splitOnce(rest, '?');
   const path = `/${rawPath.replace(/^\/+/, '').replace(/\/+$/, '')}`;
   if (path === '/' || AUTH_PATHS.has(path)) return null;
@@ -55,8 +59,7 @@ export function captureEntryLink(
 ): void {
   if (pending) return;
   pending = getInitialURL()
-    // Web: the address always wins, so "/" is My Tasks and not the last tab.
-    .then((url) => entryPathFromUrl(url) ?? (Platform.OS === 'web' ? '/' : null))
+    .then((url) => entryPathFromUrl(url))
     .catch(() => null);
 }
 

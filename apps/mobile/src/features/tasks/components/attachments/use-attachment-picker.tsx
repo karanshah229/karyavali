@@ -1,8 +1,8 @@
 import * as React from 'react';
-import { Linking } from 'react-native';
 
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import type { PreparedFile } from '@/data/attachments';
+import { openSystemSettings } from '@/lib/system-settings';
 
 import { AS } from '../../attachment-strings';
 import { pickAttachments, type PickSource } from '../../data/attachment-files';
@@ -41,7 +41,7 @@ export function useAttachmentPicker() {
       description={AS.camera.body}
       confirmLabel={AS.camera.openSettings}
       cancelLabel={AS.camera.cancel}
-      onConfirm={() => void Linking.openSettings()}
+      onConfirm={() => openSystemSettings()}
     />
   );
 

@@ -7,6 +7,16 @@ import {
   takeEntryLink,
 } from './entry-link';
 
+describe('web links', () => {
+  it('opens links to the web app and ignores other sites', () => {
+    expect(entryPathFromUrl('https://karyavali-dev.web.app/project/p1/task/t1')).toBe(
+      '/project/p1/task/t1',
+    );
+    expect(entryPathFromUrl('https://karyavali-dev.web.app/')).toBeNull();
+    expect(entryPathFromUrl('https://example.com/project/p1')).toBeNull();
+  });
+});
+
 describe('entryPathFromUrl', () => {
   it('reads app paths from karyavali:// links', () => {
     expect(entryPathFromUrl('karyavali:///profile/appearance')).toBe('/profile/appearance');

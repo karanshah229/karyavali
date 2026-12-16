@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { chromium } from 'playwright-core';
+import { chromium, firefox, webkit } from 'playwright-core';
 
 export const mobileRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const TYPES = {
@@ -19,6 +19,7 @@ const TYPES = {
   '.ico': 'image/x-icon',
   '.ttf': 'font/ttf',
   '.svg': 'image/svg+xml',
+  '.webmanifest': 'application/manifest+json',
 };
 
 /** Static server with the single-page fallback, on the port storage-cors/dev.json allows. */
@@ -41,10 +42,16 @@ export async function serveDist() {
   return { url: `http://localhost:${server.address().port}`, close: () => server.close() };
 }
 
-export async function launch() {
+/**
+ * KV_BROWSER=firefox or webkit (Safari's engine) runs the same checks there; install them once with
+ * `npx playwright-core install firefox webkit`.
+ */
+export async function launch(args = []) {
+  const other = { firefox, webkit }[process.env.KV_BROWSER];
+  if (other) return other.launch({ headless: !process.env.KV_HEADED });
   for (const channel of ['chrome', 'msedge']) {
     try {
-      return await chromium.launch({ channel, headless: !process.env.KV_HEADED });
+      return await chromium.launch({ channel, args, headless: !process.env.KV_HEADED });
     } catch (error) {
       if (channel === 'msedge') throw error;
     }
@@ -60,7 +67,7 @@ export const VIEWPORTS = {
 };
 
 /** Opens `url` signed in as a dev test user; returns the page once My Tasks shows. */
-export async function signIn(context, url, user = 1) {
+export async function signIn(context, url, user = 1, { prompts = false } = {}) {
   const config = JSON.parse(
     readFileSync(path.join(mobileRoot, 'firebase-config/dev/web.json'), 'utf8'),
   );
@@ -68,6 +75,11 @@ export async function signIn(context, url, user = 1) {
   const phone = process.env[`KV_PHONE_${user}`] ?? `900000000${user}`;
   const code = process.env[`KV_CODE_${user}`] ?? process.env.KV_CODE ?? '123456';
   const page = await context.newPage();
+  // The "Get notified?" card may come up at any time; tests about it pass `prompts: true`.
+  if (!prompts)
+    await page.addLocatorHandler(page.getByTestId('notify.priming-card'), () =>
+      page.getByTestId('notify.priming-not-now').click(),
+    );
   await page.goto(`${url}/phone`);
   await page.getByTestId('onboarding-phone.number-input').fill(phone);
   await page.getByTestId('onboarding-phone.continue').click();

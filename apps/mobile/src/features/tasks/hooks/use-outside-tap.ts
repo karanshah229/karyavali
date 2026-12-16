@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Keyboard, type GestureResponderEvent, type View } from 'react-native';
+import { Keyboard, Platform, type GestureResponderEvent, type View } from 'react-native';
 
 type ViewNode = React.ComponentRef<typeof View>;
 
@@ -59,22 +59,25 @@ export function useFocusRegion(
 /** Touch handlers for the screen's root view: report taps (not scrolls) to the focus region. */
 export function useOutsideTapReporter() {
   const start = React.useRef<{ x: number; y: number; at: number } | null>(null);
-  return React.useMemo(
-    () => ({
-      onTouchStart: (e: GestureResponderEvent) => {
-        const { pageX, pageY } = e.nativeEvent;
-        start.current = { x: pageX, y: pageY, at: Date.now() };
-      },
-      onTouchEnd: (e: GestureResponderEvent) => {
-        const s = start.current;
-        start.current = null;
-        if (!s || !active) return;
-        const { pageX, pageY } = e.nativeEvent;
-        const moved = Math.abs(pageX - s.x) > TAP_SLOP || Math.abs(pageY - s.y) > TAP_SLOP;
-        if (moved || Date.now() - s.at > TAP_MS) return;
-        reportTap(s.x, s.y);
-      },
-    }),
-    [],
-  );
+  return React.useMemo(() => {
+    const begin = (e: GestureResponderEvent) => {
+      const { pageX, pageY } = e.nativeEvent;
+      start.current = { x: pageX, y: pageY, at: Date.now() };
+    };
+    const end = (e: GestureResponderEvent) => {
+      const s = start.current;
+      start.current = null;
+      if (!s || !active) return;
+      const { pageX, pageY } = e.nativeEvent;
+      const moved = Math.abs(pageX - s.x) > TAP_SLOP || Math.abs(pageY - s.y) > TAP_SLOP;
+      if (moved || Date.now() - s.at > TAP_MS) return;
+      reportTap(s.x, s.y);
+    };
+    return {
+      onTouchStart: begin,
+      onTouchEnd: end,
+      // Web: a mouse sends no touch events.
+      ...(Platform.OS === 'web' ? { onMouseDown: begin, onMouseUp: end } : null),
+    };
+  }, []);
 }

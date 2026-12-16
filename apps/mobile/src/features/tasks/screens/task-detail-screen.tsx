@@ -100,6 +100,7 @@ import {
 import { resolvePeople } from '@/features/members/data/invites';
 import { requestPriming } from '@/features/notifications/priming';
 import { checklistText } from '@/features/share-templates/domain/templates';
+import { useDocumentTitle } from '@/hooks/use-document-title';
 import { fmt, plural } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
@@ -672,6 +673,7 @@ export function TaskDetail({
   const unassignBody = taskOnly ? CS.unassign.taskOnly : CS.unassign.member;
   // F-4d ix(b), xii: taps outside the notes / checklist field end editing.
   const outsideTap = useOutsideTapReporter();
+  useDocumentTitle(task.title || T.newTask.newTask);
   const statusCategory = column?.category ?? 'open';
   const statusMeta = STATUS_META[statusCategory];
   const statusName = column?.name ?? statusMeta.label;
@@ -688,8 +690,7 @@ export function TaskDetail({
       <View
         testID={onAddAnother ? TestIds.newTask.screen : TestIds.task.screen}
         className="flex-1 bg-background"
-        onTouchStart={outsideTap.onTouchStart}
-        onTouchEnd={outsideTap.onTouchEnd}
+        {...outsideTap}
       >
         <Stack.Screen
           options={{

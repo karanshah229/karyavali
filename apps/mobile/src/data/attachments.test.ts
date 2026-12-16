@@ -26,9 +26,13 @@ jest.mock('@react-native-firebase/firestore', () => ({
 
 type Snap = { bytesTransferred: number; totalBytes: number };
 const mockPutFile = jest.fn();
+const mockGetDownloadURL = jest.fn((..._args: unknown[]) =>
+  Promise.reject(new Error('object-not-found')),
+);
 jest.mock('@react-native-firebase/storage', () => ({
   ref: jest.fn((_s: unknown, path: string) => ({ path })),
   putFile: (...args: unknown[]) => mockPutFile(...args),
+  getDownloadURL: (...args: unknown[]) => mockGetDownloadURL(...args),
 }));
 jest.mock('@/lib/firebase', () => ({ db: () => ({}), storage: () => ({}) }));
 jest.mock('expo-file-system', () => ({
@@ -108,6 +112,23 @@ describe('addAttachment and the outbox', () => {
       customMetadata: { uploaderId: 'me' },
     });
     expect(mockPutFile.mock.calls[1]?.[0]).toEqual({ path: 'attachments/p1/t1/a1/file' });
+    expect(useAttachmentOutbox.getState().entries).toEqual({});
+  });
+
+  it('carries on when an interrupted upload already stored the thumbnail', async () => {
+    mockGetDownloadURL.mockResolvedValueOnce('https://thumb' as never);
+    mockPutFile
+      .mockImplementationOnce(() => task('storage/unauthorized'))
+      .mockImplementationOnce(() => task());
+    addAttachment(t, photo, { attachmentId: 'a9' });
+    await flush();
+    await flush();
+    await flush();
+    expect(mockPutFile).toHaveBeenLastCalledWith(
+      { path: 'attachments/p1/t1/a9/file' },
+      expect.anything(),
+      expect.anything(),
+    );
     expect(useAttachmentOutbox.getState().entries).toEqual({});
   });
 

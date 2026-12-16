@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 
 import { renderHeaderTitle } from '@/components/navigation/header-title';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { titledScreenLayout } from '@/hooks/use-document-title';
 import { useLayout } from '@/hooks/use-layout';
 
 /** Wide web windows: lists and project views use all the space; every other page stays readable. */
@@ -20,6 +21,7 @@ export function TabStack({ children }: { children?: React.ReactNode }) {
   const { wide } = useLayout();
   return (
     <Stack
+      screenLayout={titledScreenLayout}
       screenOptions={({ route }) => ({
         headerLargeTitleEnabled: Platform.OS === 'ios',
         headerShadowVisible: false,

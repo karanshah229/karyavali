@@ -19,7 +19,18 @@ export const fr: Translation<Strings> = {
     navigation: 'Navigation principale',
     contactsTitle: 'Vos contacts restent sur votre téléphone',
     contactsBody:
-      "Un navigateur ne peut pas lire votre carnet d'adresses. Ajoutez des personnes par numéro de téléphone ou choisissez-les dans vos projets.",
+      "Un navigateur ne peut pas lire votre carnet d'adresses. Pour voir les noms que vous utilisez, activez « Noms dans l'application web » sous Personnes sur votre téléphone.",
+    contactsSynced: 'Noms de votre téléphone',
+    contactsSyncedBody:
+      'Ce sont les contacts présents sur Karyavali que votre téléphone a enregistrés pour vous. Ajoutez les autres par numéro de téléphone.',
+    pickContacts: 'Choisir dans les contacts',
+    takePhoto: 'Prendre une photo',
+    cropTitle: 'Déplacer et zoomer',
+    cropHint: 'Photo. Faites-la glisser ou utilisez les flèches pour la déplacer.',
+    cropZoom: 'Zoom',
+    blockedTitle: 'Bloqué dans ce navigateur',
+    blockedBody:
+      "Cliquez sur l'icône à côté de l'adresse web, autorisez l'accès, puis rechargez la page.",
   },
   session: {
     settingUp: 'Création de votre compte…',
@@ -172,8 +183,11 @@ export const fr: Translation<Strings> = {
     addLabel: 'Ajouter par numéro de téléphone',
     search: 'Rechercher des personnes',
     notAskedTitle: 'Voyez qui est sur Karyavali',
+    webNames: "Noms dans l'application web",
+    webNamesHelp:
+      'Enregistre dans votre compte les noms des contacts présents sur Karyavali. Vous seul les voyez.',
     notAskedBody:
-      'Karyavali vérifie les numéros de vos contacts pour montrer qui est ici. Les noms restent sur ce téléphone.',
+      "Karyavali vérifie les numéros de vos contacts pour montrer qui est ici. Les noms de ces personnes sont enregistrés dans votre compte, pour vous seul, afin que l'application web puisse les afficher.",
     allow: 'Autoriser les contacts',
     addByPhone: 'Ajouter par numéro',
     deniedTitle: 'Contacts désactivés',

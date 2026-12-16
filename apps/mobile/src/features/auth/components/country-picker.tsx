@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { fmt, S } from '@/i18n';
+import { useBackLayer } from '@/lib/back-layer';
 import { simCountryIso } from '@/lib/notify-native';
 import { flagOf, searchCountries, suggestedCountries, type Country } from '@/lib/phone';
 
@@ -52,6 +53,8 @@ export function CountryPicker({ visible, selected, onSelect, onClose }: CountryP
     setQuery('');
     onClose();
   };
+
+  useBackLayer(visible, close);
 
   return (
     <Modal

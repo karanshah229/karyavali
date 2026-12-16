@@ -17,6 +17,7 @@ import { useGroups } from '@/data/groups';
 import { useMembers } from '@/data/members';
 import { PhoneField } from '@/features/auth/components/phone-field';
 import {
+  addFromContactPicker,
   addManualContact,
   matchAll,
   refreshContacts,
@@ -30,6 +31,7 @@ import { useIsOnline } from '@/hooks/use-network';
 import { fmt, S } from '@/i18n';
 import { section } from '@/i18n/section';
 import { systemAlert } from '@/lib/alert';
+import { canPickContacts } from '@/lib/contact-picker';
 import {
   defaultCountry,
   detectInternational,
@@ -109,6 +111,7 @@ type Item =
   | { type: 'skeleton'; key: string }
   | { type: 'add-number'; key: string; e164: string }
   | { type: 'add-by-number'; key: string }
+  | { type: 'pick-contacts'; key: string }
   | { type: 'groups-section'; key: string }
   | { type: 'group'; key: string; group: PickerGroup }
   | { type: 'groups-more'; key: string; n: number };
@@ -313,6 +316,7 @@ function PickerBody({
   }
   if (addNumber) items.push({ type: 'add-number', key: 'add-number', e164: addNumber });
   items.push({ type: 'add-by-number', key: 'add-by-number' });
+  if (canPickContacts()) items.push({ type: 'pick-contacts', key: 'pick-contacts' });
 
   const toggle = (person: PickedPerson) => {
     const next = toggleSelection(selected, person, mode);
@@ -647,6 +651,15 @@ function PickerBody({
                     icon={UserPlus}
                     label={P.addByNumber}
                     onPress={() => setNumberPage('')}
+                  />
+                );
+              case 'pick-contacts':
+                return (
+                  <ActionRow
+                    testID={TestIds.people.pickContacts}
+                    icon={UsersRound}
+                    label={S.web.pickContacts}
+                    onPress={() => pid && void addFromContactPicker(pid)}
                   />
                 );
             }

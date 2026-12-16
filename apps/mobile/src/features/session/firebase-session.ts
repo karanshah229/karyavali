@@ -5,6 +5,7 @@ import { paths, type Person } from '@karyavali/shared';
 
 import { resetAttachmentOutbox } from '@/data/attachments';
 import { useOnboardingStore } from '@/features/auth/stores/onboarding';
+import { removePhoneNames } from '@/features/contacts/data/phone-names';
 import { useContactsStore } from '@/features/contacts/stores/contacts';
 import { useLocalChanges } from '@/features/history';
 import { useInboxUi } from '@/features/inbox/stores/inbox-ui';
@@ -64,6 +65,7 @@ export const firebaseSessionDeps: SessionDeps = {
  */
 export async function signOutAndClear(): Promise<void> {
   // This phone stops getting this account's pushes (needs the session to delete the doc).
+  await Promise.race([removePhoneNames(), new Promise((resolve) => setTimeout(resolve, 3000))]);
   await unregisterDevice().catch(() => undefined);
   await signOut(auth());
   try {

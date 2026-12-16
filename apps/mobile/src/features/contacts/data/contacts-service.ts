@@ -1,17 +1,21 @@
 import { addDoc, collection, onSnapshot, serverTimestamp } from '@react-native-firebase/firestore';
 import * as Contacts from 'expo-contacts/legacy';
+import { Platform } from 'react-native';
 
 import { paths, type ManualContact } from '@karyavali/shared';
 
+import { pickContacts } from '@/lib/contact-picker';
 import { db } from '@/lib/firebase';
 import { MATCH_BATCH_MAX, matchContacts } from '@/lib/firebase/callables';
 import { defaultCountry } from '@/lib/phone';
 import { useAuthStore } from '@/stores/auth';
 import { trackWrite } from '@/stores/pending-writes';
 
+import { subscribePhoneNames, syncPhoneNames } from './phone-names';
 import {
   buildEntries,
   matchInBatches,
+  normaliseContactNumber,
   type DeviceContact,
   type ManualContactEntry,
   type MatchInfo,
@@ -43,7 +47,11 @@ export async function loadPermission(): Promise<ContactsPermission> {
 export async function requestPermission(): Promise<ContactsPermission> {
   const permission = toPermission(await Contacts.requestPermissionsAsync());
   useContactsStore.getState().set({ permission });
-  if (permission.status === 'granted') void refreshContacts();
+  // The card that asks says names are saved for the web app.
+  if (permission.status === 'granted') {
+    useContactsStore.getState().set({ webNames: true });
+    void refreshContacts();
+  }
   return permission;
 }
 
@@ -114,6 +122,12 @@ export function matchAll(): Promise<void> {
  * contacts", and on app open when access is granted.
  */
 export async function refreshContacts(): Promise<void> {
+  // Web: the phones' saved names are the address book (phone-names.web.ts).
+  if (Platform.OS === 'web') {
+    await loadPermission();
+    await matchAll();
+    return;
+  }
   const permission = await loadPermission();
   if (permission.status === 'granted') {
     try {
@@ -126,6 +140,40 @@ export async function refreshContacts(): Promise<void> {
     useContactsStore.getState().set({ device: [], deviceLoaded: true });
   }
   await matchAll();
+  syncPhoneNames(currentEntries());
+}
+
+/** "Names on the web app" on or off. */
+export function setWebNames(on: boolean): void {
+  useContactsStore.getState().set({ webNames: on });
+  syncPhoneNames(currentEntries());
+}
+
+/** Web: keeps the names saved by this person's phones in the store. */
+export function startPhoneNames(pid: string): () => void {
+  return subscribePhoneNames(pid, () => void matchAll());
+}
+
+/**
+ * Mobile browsers with a contact picker: adds the chosen contacts as manual ones. Returns a row per
+ * usable number (already known people included).
+ */
+export async function addFromContactPicker(
+  pid: string,
+): Promise<{ name: string; phoneE164: string }[]> {
+  const callingCode = defaultCountry().callingCode;
+  const known = new Map(currentEntries().map((e) => [e.phoneE164, e]));
+  const out: { name: string; phoneE164: string }[] = [];
+  for (const contact of await pickContacts()) {
+    const phoneE164 = contact.numbers
+      .map((number) => normaliseContactNumber({ number }, callingCode))
+      .find((n) => !!n);
+    if (!phoneE164) continue;
+    const name = known.get(phoneE164)?.localName ?? (contact.name || phoneE164);
+    if (!known.has(phoneE164)) addManualContact(pid, name, phoneE164);
+    out.push({ name, phoneE164 });
+  }
+  return out;
 }
 
 /** Keeps the store in sync with people/{pid}/contacts (private manual contacts). */

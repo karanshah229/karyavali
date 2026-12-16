@@ -55,9 +55,15 @@ const then = (open, name) => async (page) => {
   await page.getByRole('dialog').first().waitFor();
 };
 
+/** "/" opens the tab used last, so My Tasks is chosen in the tab bar. */
+const myTasks = async (page) => {
+  await page.goto(page.kv.url);
+  await page.getByRole('link', { name: 'My Tasks' }).filter({ visible: true }).first().click();
+};
+
 const SCREENS = {
-  'my-tasks': route('/'),
-  'my-tasks-filter': then(route('/'), 'Filter'),
+  'my-tasks': myTasks,
+  'my-tasks-filter': then(myTasks, 'Filter'),
   projects: route('/projects'),
   'new-project': route('/new-project'),
   'archived-projects': route('/archived-projects'),

@@ -11,18 +11,17 @@ import {
 
 import { LINKS } from '@/constants/links';
 import { fmt, getLocale } from '@/i18n';
+import { WEB_ORIGIN } from '@/lib/env';
 
 import { shareStrings as SS } from '../share-strings';
 
 /** The app's URL scheme (app.config.ts `scheme`). */
-export const APP_SCHEME = 'karyavali';
-
 /**
- * Deep link to a task for people on Karyavali. TODO(open point): a custom scheme is not
- * linkified by WhatsApp; switch to an https app link once a domain exists (whatsapp-share.md).
+ * Link to a task: WhatsApp makes it tappable, it opens the app on phones that have it
+ * (assetlinks.json) and the web app everywhere else.
  */
 export function taskDeepLink(projectId: string, taskId: string): string {
-  return `${APP_SCHEME}://project/${encodeURIComponent(projectId)}/task/${encodeURIComponent(taskId)}`;
+  return `${WEB_ORIGIN}/project/${encodeURIComponent(projectId)}/task/${encodeURIComponent(taskId)}`;
 }
 
 /** Everything the message shows, already formatted by the caller (sender's names and locale). */

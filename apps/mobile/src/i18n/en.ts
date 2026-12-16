@@ -19,7 +19,17 @@ export const en = {
     navigation: 'Main navigation',
     contactsTitle: 'Your contacts stay on your phone',
     contactsBody:
-      "Browsers can't read your address book. Add people by phone number, or pick them from your projects.",
+      'Browsers can\'t read your address book. To see the names you use, turn on "Names on the web app" under People on your phone.',
+    contactsSynced: 'Names from your phone',
+    contactsSyncedBody:
+      'These are the contacts on Karyavali your phone saved for you. Add anyone else by phone number.',
+    pickContacts: 'Choose from contacts',
+    takePhoto: 'Take photo',
+    cropTitle: 'Move and zoom',
+    cropHint: 'Photo. Drag it or use the arrow keys to move it.',
+    cropZoom: 'Zoom',
+    blockedTitle: 'Blocked in this browser',
+    blockedBody: 'Click the icon beside the web address, allow it there, then reload the page.',
   },
   welcome: {
     title: 'Karyavali',
@@ -163,8 +173,11 @@ export const en = {
     addLabel: 'Add by phone number',
     search: 'Search people',
     notAskedTitle: "See who's on Karyavali",
+    webNames: 'Names on the web app',
+    webNamesHelp:
+      'Saves the names of contacts who are on Karyavali to your account. Only you see them.',
     notAskedBody:
-      "Karyavali checks your contacts' numbers to show who's here. Names stay on this phone.",
+      "Karyavali checks your contacts' numbers to show who's here. The names of those who are get saved to your account, for you only, so the web app can show them.",
     allow: 'Allow contacts',
     addByPhone: 'Add by phone number',
     deniedTitle: 'Contacts are off',

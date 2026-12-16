@@ -77,6 +77,7 @@ import { blockerResolver, useTaskCompletion } from '@/features/tasks/components/
 import { NewTaskFab } from '@/features/tasks/components/new-task-fab';
 import * as taskActions from '@/features/tasks/data/task-actions';
 import { newTaskHref } from '@/features/tasks/new-task';
+import { useDocumentTitle } from '@/hooks/use-document-title';
 import { fmt, plural } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
@@ -505,6 +506,7 @@ export function ProjectScreen() {
   // empty title into a zero title inset; a project that is ready on the first render (shared
   // listeners) would otherwise get the wider inset and its header shifts right (tour, 2026-12-13).
   const screenOptions = { title: '', headerTitle, headerRight };
+  useDocumentTitle(project?.name);
 
   // ---------- states ----------
   // Skeleton only while there is no project at all; tasks fill in when they arrive.

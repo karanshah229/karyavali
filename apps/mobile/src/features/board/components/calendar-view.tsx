@@ -1,5 +1,4 @@
 import * as Haptics from 'expo-haptics';
-import { getCalendars } from 'expo-localization';
 import {
   ChevronDown,
   ChevronLeft,
@@ -28,6 +27,7 @@ import { TestIds } from '@/constants/test-ids';
 import { localDayKey } from '@/data/dates';
 import type { TaskDoc } from '@/data/types';
 import { fmt } from '@/i18n';
+import { deviceFirstWeekday } from '@/lib/device-calendar';
 import { cardInputProps, startDrag } from '@/lib/pointer-input';
 import { cn } from '@/lib/utils';
 
@@ -99,7 +99,7 @@ export function CalendarView({
 }: Props) {
   const { width, fontScale } = useWindowDimensions();
   const largeText = fontScale >= 1.3;
-  const weekStart = React.useMemo(() => weekStartFrom(getCalendars()[0]?.firstWeekday), []);
+  const weekStart = React.useMemo(() => weekStartFrom(deviceFirstWeekday()), []);
   const todayKey = localDayKey(nowMs);
   const [selected, setSelected] = React.useState(todayKey);
   const [ym, setYm] = React.useState(() => ymOf(todayKey));

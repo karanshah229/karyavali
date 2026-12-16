@@ -1,7 +1,7 @@
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { ChevronRight, RefreshCw, UserPlus, UsersRound } from 'lucide-react-native';
 import * as React from 'react';
-import { Linking, Platform, Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 
 import { EmptyState } from '@/components/empty-state';
 import { ErrorLine } from '@/components/error-line';
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useGroups } from '@/data/groups';
@@ -17,13 +18,18 @@ import { shareInvite } from '@/features/members/data/invites';
 import { MS } from '@/features/members/strings';
 import { useIsOnline } from '@/hooks/use-network';
 import { fmt, plural, S } from '@/i18n';
+import { canPickContacts } from '@/lib/contact-picker';
+import { openSystemSettings } from '@/lib/system-settings';
+import { useAuthStore } from '@/stores/auth';
 
 import { PeopleList } from '../components/people-list';
 import {
+  addFromContactPicker,
   chooseMoreContacts,
   matchAll,
   refreshContacts,
   requestPermission,
+  setWebNames,
 } from '../data/contacts-service';
 import { filterRows } from '../domain/people';
 import { usePeopleRows } from '../hooks/use-people';
@@ -38,6 +44,7 @@ export function PeopleScreen() {
   const deviceLoaded = useContactsStore((s) => s.deviceLoaded);
   const matchStatus = useContactsStore((s) => s.matchStatus);
   const highlight = useContactsStore((s) => s.highlight);
+  const webNames = useContactsStore((s) => s.webNames);
   const deviceCount = useContactsStore((s) => s.device.length);
   const [query, setQuery] = React.useState('');
   const [refreshing, setRefreshing] = React.useState(false);
@@ -100,7 +107,32 @@ export function PeopleScreen() {
         canAskAgain={permission.canAskAgain}
         onAllow={() => void requestPermission()}
         onAddByPhone={addByPhone}
+        hasPhoneNames={deviceCount > 0}
       />
+      {granted && !WEB ? (
+        <Pressable
+          testID={TestIds.people.webNames}
+          onPress={() => setWebNames(!webNames)}
+          className="min-h-14 flex-row items-center gap-3 rounded-xl bg-card px-4 py-3 active:bg-accent"
+          accessibilityRole="switch"
+          accessibilityState={{ checked: !!webNames }}
+          accessibilityLabel={S.people.webNames}
+          accessibilityHint={S.people.webNamesHelp}
+        >
+          <View className="flex-1 gap-0.5">
+            <Text>{S.people.webNames}</Text>
+            <Text variant="footnote" className="text-muted-foreground">
+              {S.people.webNamesHelp}
+            </Text>
+          </View>
+          <Switch
+            checked={!!webNames}
+            onCheckedChange={setWebNames}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
+        </Pressable>
+      ) : null}
       {granted && permission.limited ? (
         <Card testID={TestIds.people.limitedRow}>
           <CardContent className="flex-row flex-wrap items-center gap-2">
@@ -143,14 +175,15 @@ export function PeopleScreen() {
     </View>
   );
 
-  const footer = granted ? (
-    <View className="items-center px-4 py-6">
-      <Button variant="ghost" testID={TestIds.people.refresh} onPress={() => void refresh()}>
-        <Icon as={RefreshCw} size={18} className="text-primary" />
-        <Text className="text-primary">{S.people.refresh}</Text>
-      </Button>
-    </View>
-  ) : null;
+  const footer =
+    granted || WEB ? (
+      <View className="items-center px-4 py-6">
+        <Button variant="ghost" testID={TestIds.people.refresh} onPress={() => void refresh()}>
+          <Icon as={RefreshCw} size={18} className="text-primary" />
+          <Text className="text-primary">{S.people.refresh}</Text>
+        </Button>
+      </View>
+    ) : null;
 
   const empty =
     granted && deviceLoaded && rows.length === 0 ? (
@@ -217,25 +250,41 @@ function PermissionCard({
   canAskAgain,
   onAllow,
   onAddByPhone,
+  hasPhoneNames,
 }: {
   status: string;
   canAskAgain: boolean;
   onAllow(): void;
   onAddByPhone(): void;
+  /** Web: one of the person's phones saved contact names. */
+  hasPhoneNames: boolean;
 }) {
+  const pid = useAuthStore((s) => s.pid);
   if (status !== 'undetermined' && status !== 'denied') return null;
   const denied = status === 'denied';
   // Android "Don't ask again": the system will not show the dialog, so offer Settings.
   const settingsInstead = !denied && !canAskAgain;
-  const openSettings = () => void Linking.openSettings();
+  const openSettings = () => openSystemSettings();
   return (
     <Card testID={TestIds.people.permissionCard}>
       <CardContent className="gap-3">
         <Text variant="headline" role="heading">
-          {WEB ? S.web.contactsTitle : denied ? S.people.deniedTitle : S.people.notAskedTitle}
+          {WEB
+            ? hasPhoneNames
+              ? S.web.contactsSynced
+              : S.web.contactsTitle
+            : denied
+              ? S.people.deniedTitle
+              : S.people.notAskedTitle}
         </Text>
         <Text variant="muted">
-          {WEB ? S.web.contactsBody : denied ? S.people.deniedBody : S.people.notAskedBody}
+          {WEB
+            ? hasPhoneNames
+              ? S.web.contactsSyncedBody
+              : S.web.contactsBody
+            : denied
+              ? S.people.deniedBody
+              : S.people.notAskedBody}
         </Text>
         <View className="flex-row flex-wrap gap-2">
           {denied ? (
@@ -243,6 +292,15 @@ function PermissionCard({
               <Button testID={TestIds.people.addByPhone} onPress={onAddByPhone}>
                 <Text>{S.people.addByPhone}</Text>
               </Button>
+              {canPickContacts() ? (
+                <Button
+                  variant="secondary"
+                  testID={TestIds.people.pickContacts}
+                  onPress={() => pid && void addFromContactPicker(pid)}
+                >
+                  <Text>{S.web.pickContacts}</Text>
+                </Button>
+              ) : null}
               {WEB ? null : (
                 <Button
                   variant="secondary"

@@ -16,6 +16,10 @@ type ContactsState = {
   /** Who is on Karyavali, by E.164. Persisted: the offline P3 list shows the last check. */
   matches: Record<string, MatchInfo>;
   lastCheckedAt: number | null;
+  /** "Names on the web app": null until the person chose (contacts allowed before it existed). */
+  webNames: boolean | null;
+  /** The list last saved for the web app (JSON), or null when none is saved. */
+  sentNames: string | null;
   // Not persisted: address-book data is re-read from the phone each time.
   permission: ContactsPermission;
   device: DeviceContact[];
@@ -31,6 +35,8 @@ type ContactsState = {
 const initial = {
   matches: {},
   lastCheckedAt: null,
+  webNames: null,
+  sentNames: null,
   permission: { status: 'unknown', canAskAgain: true, limited: false } as ContactsPermission,
   device: [],
   deviceLoaded: false,
@@ -53,7 +59,12 @@ export const useContactsStore = create<ContactsState>()(
     {
       name: 'karyavali.contacts',
       storage: persistStorage,
-      partialize: (s) => ({ matches: s.matches, lastCheckedAt: s.lastCheckedAt }),
+      partialize: (s) => ({
+        matches: s.matches,
+        lastCheckedAt: s.lastCheckedAt,
+        webNames: s.webNames,
+        sentNames: s.sentNames,
+      }),
     },
   ),
 );

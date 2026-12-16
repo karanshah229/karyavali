@@ -14,6 +14,7 @@ import {
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useLayout } from '@/hooks/use-layout';
+import { useBackLayer } from '@/lib/back-layer';
 import { overlay } from '@/theme/tokens';
 
 import { beginSheetClose, endSheetCloseAfterCommit } from './sheet-queue';
@@ -126,6 +127,9 @@ function Sheet({
     setVisible(false);
     onDismissRef.current?.();
   }, []);
+
+  // Browser Back closes the sheet, as Android's Back does.
+  useBackLayer(visible, close);
 
   // Android has no onDismiss: the slide-out starts once the hidden state is committed, so the
   // close ends a fixed time after that (not after the tap; see sheet-queue.ts).

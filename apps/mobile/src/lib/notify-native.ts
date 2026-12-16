@@ -69,6 +69,12 @@ export function simCountryIso(): string | null {
 
 /** iOS app icon badge = unread Inbox rows (12.2). Android: the launcher shows a dot by itself. */
 export function setAppBadge(count: number): void {
+  // Browsers show it on the installed app's icon.
+  if (Platform.OS === 'web') {
+    const nav = navigator as Navigator & { setAppBadge?(n: number): Promise<void> };
+    void nav.setAppBadge?.(count).catch(() => undefined);
+    return;
+  }
   if (Platform.OS !== 'ios') return;
   try {
     native()?.setBadgeCount(count);

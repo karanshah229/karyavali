@@ -19,7 +19,18 @@ export const de: Translation<Strings> = {
     navigation: 'Hauptnavigation',
     contactsTitle: 'Deine Kontakte bleiben auf deinem Telefon',
     contactsBody:
-      'Browser können dein Adressbuch nicht lesen. Füge Personen per Telefonnummer hinzu oder wähle sie aus deinen Projekten.',
+      'Browser können dein Adressbuch nicht lesen. Um deine Namen zu sehen, schalte auf deinem Telefon unter „Personen“ die Option „Namen in der Web-App“ ein.',
+    contactsSynced: 'Namen von deinem Telefon',
+    contactsSyncedBody:
+      'Das sind die Kontakte auf Karyavali, die dein Telefon für dich gespeichert hat. Füge andere per Telefonnummer hinzu.',
+    pickContacts: 'Aus Kontakten wählen',
+    takePhoto: 'Foto aufnehmen',
+    cropTitle: 'Verschieben und zoomen',
+    cropHint: 'Foto. Ziehe es oder verschiebe es mit den Pfeiltasten.',
+    cropZoom: 'Zoom',
+    blockedTitle: 'In diesem Browser blockiert',
+    blockedBody:
+      'Klicke auf das Symbol neben der Webadresse, erlaube es dort und lade die Seite neu.',
   },
   session: {
     settingUp: 'Dein Konto wird eingerichtet…',
@@ -173,8 +184,11 @@ export const de: Translation<Strings> = {
     addLabel: 'Per Telefonnummer hinzufügen',
     search: 'Personen suchen',
     notAskedTitle: 'Sieh, wer bei Karyavali ist',
+    webNames: 'Namen in der Web-App',
+    webNamesHelp:
+      'Speichert die Namen deiner Kontakte, die auf Karyavali sind, in deinem Konto. Nur du siehst sie.',
     notAskedBody:
-      'Karyavali prüft die Nummern deiner Kontakte, um zu zeigen, wer hier ist. Namen bleiben auf diesem Telefon.',
+      'Karyavali prüft die Nummern deiner Kontakte, um zu zeigen, wer hier ist. Die Namen dieser Personen werden nur für dich in deinem Konto gespeichert, damit die Web-App sie zeigen kann.',
     allow: 'Kontakte erlauben',
     addByPhone: 'Per Nummer hinzufügen',
     deniedTitle: 'Kontakte sind aus',

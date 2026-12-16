@@ -23,6 +23,8 @@ import 'react-native-css-interop/dist/runtime/components';
 import Reanimated from 'react-native-reanimated';
 
 import { toAria, type Kind } from './aria';
+import { installBehaviour } from './behaviour';
+import { registerServiceWorker } from './service-worker';
 import './web.css';
 
 const STYLE = { className: 'style' } as const;
@@ -59,18 +61,9 @@ for (const [base, kind] of KINDS) {
   registry.set(base, WithAria);
 }
 
-/**
- * 3. Phones keep the keyboard (and the text box's focus) when a button is tapped
- * (`keyboardShouldPersistTaps="handled"`). Browsers move focus on mouse down, which ended editing
- * before a toolbar button or suggestion could act. Same rule here: a press on a control leaves
- * the text box focused; a press elsewhere still ends editing.
- */
-const TEXT_BOX =
-  'textarea, input:not([type]), input[type=text], input[type=tel], input[type=search]';
-const CONTROL = 'button, [role=button], [role=checkbox], [role=radio], [role=switch], [role=tab]';
-if (typeof document !== 'undefined')
-  document.addEventListener('mousedown', (event) => {
-    const target = event.target as Element | null;
-    if (!document.activeElement?.matches(TEXT_BOX) || target?.closest(TEXT_BOX)) return;
-    if (target?.closest(CONTROL)) event.preventDefault();
-  });
+// 3. Focus, dragging, Escape, Back and announcements as on phones.
+if (typeof document !== 'undefined') {
+  installBehaviour();
+  // After the first paint: saving the files must not slow the start.
+  window.addEventListener('load', () => void registerServiceWorker());
+}

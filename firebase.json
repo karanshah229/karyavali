@@ -39,7 +39,7 @@
     {
       "target": "dev",
       "public": "apps/mobile/dist/dev",
-      "ignore": ["**/.*", "**/*.map", "metadata.json"],
+      "ignore": ["**/*.map", "metadata.json"],
       "rewrites": [
         {
           "source": "**",
@@ -86,7 +86,7 @@
     {
       "target": "prod",
       "public": "apps/mobile/dist/prod",
-      "ignore": ["**/.*", "**/*.map", "metadata.json"],
+      "ignore": ["**/*.map", "metadata.json"],
       "rewrites": [
         {
           "source": "**",

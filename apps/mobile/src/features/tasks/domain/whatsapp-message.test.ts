@@ -50,7 +50,7 @@ describe('whatsapp message', () => {
         '',
         '"Get the dual-band one, under 5k"',
         '',
-        'Open in Karyavali: karyavali://project/p1/task/t1',
+        'Open in Karyavali: https://karyavali-dev.web.app/project/p1/task/t1',
       ].join('\n'),
     );
   });
@@ -86,7 +86,7 @@ describe('whatsapp message', () => {
         'Status: In progress',
         'Blocked by: Configure network',
         '',
-        'Open in Karyavali: karyavali://project/p1/task/t1',
+        'Open in Karyavali: https://karyavali-dev.web.app/project/p1/task/t1',
       ].join('\n'),
     );
   });

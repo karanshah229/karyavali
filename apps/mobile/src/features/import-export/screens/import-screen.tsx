@@ -1,15 +1,8 @@
 import * as Haptics from 'expo-haptics';
-import { Stack, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { AlertTriangle, ChevronDown, CircleCheck, FileDown } from 'lucide-react-native';
 import * as React from 'react';
-import {
-  AccessibilityInfo,
-  BackHandler,
-  Platform,
-  Pressable,
-  ScrollView,
-  View,
-} from 'react-native';
+import { AccessibilityInfo, Pressable, ScrollView, View } from 'react-native';
 
 import {
   importSummary,
@@ -45,6 +38,7 @@ import { usePersonDirectory } from '@/features/members/hooks/use-person-director
 import { useIsOnline } from '@/hooks/use-network';
 import { fmt, formatNumber, plural } from '@/i18n';
 import { section } from '@/i18n/section';
+import { useBackHandler } from '@/lib/back-layer';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
@@ -301,22 +295,9 @@ export function ImportScreen() {
     if (prev) setStep(prev);
   }, [step, steps]);
 
-  useFocusEffect(
-    React.useCallback(() => {
-      if (Platform.OS !== 'android') return undefined;
-      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-        if (step === 'importing' || step === 'file') {
-          if (step === 'file' && picked) {
-            setDiscardOpen(true);
-            return true;
-          }
-          return false;
-        }
-        back();
-        return true;
-      });
-      return () => sub.remove();
-    }, [step, picked, back]),
+  // Back goes one step back, and asks first when that would drop the picked file.
+  useBackHandler(step === 'file' ? !!picked : step !== 'importing', () =>
+    step === 'file' ? setDiscardOpen(true) : back(),
   );
 
   const choose = async () => {

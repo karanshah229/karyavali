@@ -7,7 +7,7 @@ import {
   updateDoc,
   type DocumentData,
 } from '@react-native-firebase/firestore';
-import { putFile, ref as storageRef } from '@react-native-firebase/storage';
+import { getDownloadURL, putFile, ref as storageRef } from '@react-native-firebase/storage';
 
 import * as C from '@karyavali/shared';
 import { COL, paths, type Attachment, type TimestampLike } from '@karyavali/shared';
@@ -22,6 +22,7 @@ import {
   type OutboxEntry,
 } from './attachment-outbox';
 import { millis } from './mappers';
+import { deleteOutboxFiles, restoreOutboxFiles } from './outbox-files';
 import { useLiveQuery } from './subscribe';
 import { commit } from './write';
 
@@ -191,21 +192,9 @@ type Running = { cancel(): void };
 const running = new Map<string, Running>();
 let online = true;
 let started = false;
+/** Files of an earlier session are being made usable again (web). */
+let restoring = false;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
-
-/** Deletes local copies (best effort; expo-file-system loaded lazily). */
-async function deleteLocal(entry: Pick<OutboxEntry, 'fileUri' | 'thumbUri'>): Promise<void> {
-  try {
-    const { File } = await import('expo-file-system');
-    for (const uri of [entry.fileUri, entry.thumbUri]) {
-      if (!uri) continue;
-      const f = new File(uri);
-      if (f.exists) f.delete();
-    }
-  } catch {
-    // Already gone.
-  }
-}
 
 function dropFromOutbox(id: string): void {
   const entry = useAttachmentOutbox.getState().entries[id];
@@ -214,7 +203,7 @@ function dropFromOutbox(id: string): void {
   docAcks.delete(id);
   if (!entry) return;
   useAttachmentOutbox.getState().remove(id);
-  void deleteLocal(entry);
+  void deleteOutboxFiles(entry);
 }
 
 function codeOf(error: unknown): string {
@@ -242,8 +231,24 @@ function uploadObject(
       if (snap.totalBytes > 0) onProgress(snap.bytesTransferred / snap.totalBytes);
     });
   return new Promise<void>((resolve, reject) => {
-    task.then(() => resolve(), reject);
+    task.then(
+      () => resolve(),
+      async (error: unknown) => {
+        // Files are never overwritten, so an object that an interrupted upload already finished is
+        // refused the second time: it is there, carry on.
+        if (/unauthorized/.test(codeOf(error)) && (await objectExists(path))) resolve();
+        else reject(error as Error);
+      },
+    );
   });
+}
+
+async function objectExists(path: string): Promise<boolean> {
+  try {
+    return !!(await getDownloadURL(storageRef(storage(), path)));
+  } catch {
+    return false;
+  }
 }
 
 async function upload(entry: OutboxEntry): Promise<void> {
@@ -282,7 +287,7 @@ async function upload(entry: OutboxEntry): Promise<void> {
     running.delete(entry.id);
     docAcks.delete(entry.id);
     useAttachmentOutbox.getState().remove(entry.id);
-    void deleteLocal(entry);
+    void deleteOutboxFiles(entry);
   } catch (error) {
     running.delete(entry.id);
     const current = useAttachmentOutbox.getState().entries[entry.id];
@@ -304,7 +309,7 @@ async function upload(entry: OutboxEntry): Promise<void> {
 
 /** Starts every waiting upload when online. Safe to call any time. */
 export function kick(): void {
-  if (!online) return;
+  if (!online || restoring) return;
   const { entries } = useAttachmentOutbox.getState();
   for (const entry of Object.values(entries)) {
     if (entry.state !== 'waiting' || running.has(entry.id)) continue;
@@ -325,7 +330,19 @@ export function startAttachmentOutbox(): void {
     online = next;
     if (next && !was) kick();
   });
-  const resume = () => kick();
+  const resume = () => {
+    restoring = true;
+    const { entries, patch } = useAttachmentOutbox.getState();
+    void Promise.all(
+      Object.values(entries).map(async (entry) => {
+        const files = await restoreOutboxFiles(entry).catch(() => null);
+        if (files) patch(entry.id, files);
+      }),
+    ).finally(() => {
+      restoring = false;
+      kick();
+    });
+  };
   if (useAttachmentOutbox.persist.hasHydrated()) resume();
   else useAttachmentOutbox.persist.onFinishHydration(resume);
 }

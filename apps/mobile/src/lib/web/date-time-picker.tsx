@@ -4,8 +4,8 @@
  * <dialog> (focus trap, Escape, above every sheet) holding the browser's own date or time input.
  */
 import { S } from '@/i18n';
-import { useThemeStore } from '@/stores/theme';
-import { colors, overlay } from '@/theme/tokens';
+
+import { createDomDialog } from './dom-dialog';
 
 type OpenOptions = {
   mode: 'date' | 'time';
@@ -31,23 +31,15 @@ export function fromInput(mode: 'date' | 'time', text: string, base: Date): Date
   return next;
 }
 
-function isDark(): boolean {
-  const preference = useThemeStore.getState().preference;
-  if (preference !== 'system') return preference === 'dark';
-  return window.matchMedia('(prefers-color-scheme: dark)').matches;
-}
-
 function open(options: OpenOptions): void {
   const { mode, value, minimumDate } = options;
-  const scheme = isDark() ? 'dark' : 'light';
-  const c = colors[scheme];
   const label = mode === 'date' ? S.web.pickDate : S.web.pickTime;
-
-  const dialog = document.createElement('dialog');
-  dialog.setAttribute('aria-label', label);
-  dialog.style.cssText = `margin:auto;padding:20px;border:1px solid ${c.border};border-radius:16px;background:${c.card};color:${c.foreground};color-scheme:${scheme};font:16px/24px system-ui,sans-serif;min-width:280px;max-width:90vw;box-sizing:border-box`;
-  const backdrop = document.createElement('style');
-  backdrop.textContent = `dialog::backdrop{background:${overlay[scheme]}}`;
+  let picked: Date | null = null;
+  const dialog = createDomDialog(label, () => {
+    if (picked) options.onValueChange?.({ type: 'set' }, picked);
+    else options.onDismiss?.();
+  });
+  const c = dialog.colors;
 
   const form = document.createElement('form');
   form.method = 'dialog';
@@ -63,39 +55,16 @@ function open(options: OpenOptions): void {
   if (mode === 'date' && minimumDate) input.min = toDateInput(minimumDate);
   input.style.cssText = `display:block;width:100%;min-height:48px;box-sizing:border-box;padding:8px 12px;font:inherit;border:1px solid ${c.input};border-radius:8px;background:${c.background};color:${c.foreground}`;
 
-  const actions = document.createElement('div');
-  actions.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;margin-top:16px';
-  const button = (text: string, type: 'button' | 'submit', background: string, color: string) => {
-    const b = document.createElement('button');
-    b.type = type;
-    b.textContent = text;
-    b.style.cssText = `min-height:48px;padding:0 16px;font:inherit;font-weight:600;border:0;border-radius:8px;cursor:pointer;background:${background};color:${color}`;
-    return b;
-  };
-  const cancel = button(S.common.cancel, 'button', 'transparent', c.primary);
-  const done = button(S.common.done, 'submit', c.primary, c.primaryForeground);
-  cancel.addEventListener('click', () => dialog.close());
-  actions.append(cancel, done);
-  form.append(title, input, actions);
-  dialog.append(backdrop, form);
-
-  let picked: Date | null = null;
+  const cancel = dialog.button(S.common.cancel, 'plain');
+  cancel.addEventListener('click', dialog.close);
+  const done = dialog.button(S.common.done, 'primary');
+  done.type = 'submit';
   form.addEventListener('submit', () => {
     picked = fromInput(mode, input.value, value);
   });
-  // A sheet behind the dialog also listens for Escape; it must stay open.
-  dialog.addEventListener('keydown', (event) => event.stopPropagation());
-  dialog.addEventListener('close', () => {
-    dialog.remove();
-    previous?.focus();
-    if (picked) options.onValueChange?.({ type: 'set' }, picked);
-    else options.onDismiss?.();
-  });
-
-  const previous = document.activeElement as HTMLElement | null;
-  document.body.appendChild(dialog);
-  dialog.showModal();
-  input.focus();
+  form.append(title, input, dialog.actions(cancel, done));
+  dialog.element.append(form);
+  dialog.show(input);
 }
 
 export const DateTimePickerAndroid = { open, dismiss: () => Promise.resolve(false) };

@@ -1,7 +1,7 @@
 import { Stack, useFocusEffect } from 'expo-router';
 import { BellOff, BellRing, Settings2 } from 'lucide-react-native';
 import * as React from 'react';
-import { Linking, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Platform, Pressable, ScrollView, View } from 'react-native';
 
 import { PUSH_CATEGORIES, REMINDER_LEADS, type ReminderLead } from '@karyavali/shared';
 
@@ -14,6 +14,7 @@ import { TestIds } from '@/constants/test-ids';
 import { OptionMenu, type MenuHandle } from '@/features/tasks/components/option-menu';
 import { fmt } from '@/i18n';
 import { openNotificationSettings } from '@/lib/notify-native';
+import { openSystemSettings } from '@/lib/system-settings';
 
 import { DigestSection } from '../components/digest-section';
 import { deviceClock, saveDigest, savePushPref, saveReminderLead, usePrefs } from '../data/prefs';
@@ -77,7 +78,7 @@ export function NotificationsScreen() {
                 variant="secondary"
                 className="mt-1 self-start"
                 testID={TestIds.notifications.openSettings}
-                onPress={() => void Linking.openSettings()}
+                onPress={() => openSystemSettings()}
               >
                 <Text>{NS.card.deniedButton}</Text>
               </Button>

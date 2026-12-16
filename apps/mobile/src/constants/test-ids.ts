@@ -149,6 +149,8 @@ export const TestIds = {
     allowContacts: 'people.allow-contacts',
     addByPhone: 'people.add-by-phone',
     openSettings: 'people.open-settings',
+    webNames: 'people.web-names',
+    pickContacts: 'people.pick-contacts',
     limitedRow: 'people.limited-row',
     chooseMore: 'people.choose-more',
     sectionOn: 'people.section-on',

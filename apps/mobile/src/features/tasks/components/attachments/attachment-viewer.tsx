@@ -4,7 +4,6 @@ import { Download, Ellipsis, Image as ImageIcon, Share2, Trash2, X } from 'lucid
 import * as React from 'react';
 import {
   AccessibilityInfo,
-  Linking,
   Modal,
   Pressable,
   StatusBar,
@@ -32,9 +31,12 @@ import { useStorageUrl } from '@/data/attachment-urls';
 import type { AttachmentDoc } from '@/data/attachments';
 import { useReduceMotion } from '@/hooks/use-reduce-motion';
 import { fmt } from '@/i18n';
+import { useBackLayer } from '@/lib/back-layer';
+import { openSystemSettings } from '@/lib/system-settings';
 
 import { AS } from '../../attachment-strings';
 import { OptionMenu, type MenuHandle, type MenuOption } from '../option-menu';
+import { useViewerInput } from './viewer-input';
 import {
   clampScale,
   nextIndex,
@@ -92,6 +94,8 @@ export function AttachmentViewer(props: Props) {
   }));
   const currentId = pos.id;
   const [barVisible, setBarVisible] = React.useState(true);
+  // Mouse or key use restarts the 3 s before the bar fades (web).
+  const [activeAt, setActiveAt] = React.useState(0);
   const [screenReader, setScreenReader] = React.useState(false);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [photosOff, setPhotosOff] = React.useState(false);
@@ -119,7 +123,7 @@ export function AttachmentViewer(props: Props) {
     if (screenReader || !barVisible) return;
     const t = setTimeout(() => setBarVisible(false), 3000);
     return () => clearTimeout(t);
-  }, [barVisible, screenReader, currentId]);
+  }, [barVisible, screenReader, currentId, activeAt]);
 
   const go = React.useCallback(
     (delta: number) => {
@@ -129,6 +133,8 @@ export function AttachmentViewer(props: Props) {
     },
     [images, index],
   );
+
+  useBackLayer(!!current, onClose);
 
   if (!current) return null;
 
@@ -202,6 +208,10 @@ export function AttachmentViewer(props: Props) {
               m: images.length,
             })}
             onToggleBar={() => setBarVisible((v) => !v)}
+            onActive={() => {
+              setBarVisible(true);
+              setActiveAt(Date.now());
+            }}
             onSwipe={go}
             onClose={onClose}
           />
@@ -301,7 +311,7 @@ export function AttachmentViewer(props: Props) {
           confirmLabel={AS.photos.openSettings}
           cancelLabel={AS.photos.cancel}
           portalHost={VIEWER_PORTAL_HOST}
-          onConfirm={() => void Linking.openSettings()}
+          onConfirm={() => openSystemSettings()}
         />
         <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
           <PortalHost name={VIEWER_PORTAL_HOST} />
@@ -317,6 +327,7 @@ function ZoomablePhoto({
   localUri,
   label,
   onToggleBar,
+  onActive,
   onSwipe,
   onClose,
 }: {
@@ -324,6 +335,7 @@ function ZoomablePhoto({
   localUri: string | null;
   label: string;
   onToggleBar(): void;
+  onActive(): void;
   onSwipe(delta: number): void;
   onClose(): void;
 }) {
@@ -417,7 +429,10 @@ function ZoomablePhoto({
     const next = clampScale(savedScale.value * factor, false);
     savedScale.set(next);
     scale.set(withTiming(next, { duration: 180 }));
+    if (next === 1)
+      for (const v of [savedTx, savedTy, tx, ty]) v.set(withTiming(0, { duration: 180 }));
   };
+  useViewerInput({ onPage: onSwipe, onZoom: zoomBy, onActive });
 
   return (
     <GestureDetector gesture={gesture}>

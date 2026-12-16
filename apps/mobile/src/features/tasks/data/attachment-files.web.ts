@@ -5,7 +5,9 @@ import * as ImagePicker from 'expo-image-picker';
 import { IMAGE_JPEG_QUALITY, MAX_PHOTOS_PER_PICK, isImageMime } from '@karyavali/shared';
 
 import type { PreparedFile } from '@/data/attachments';
+import { takePhoto } from '@/lib/web/camera';
 import { downloadBlob, fetchBlob } from '@/lib/web/download';
+import { keepFile } from '@/lib/web/file-store';
 
 import {
   finalCheck,
@@ -23,8 +25,8 @@ export type { OpenResult, PickOutcome, PickSource, SaveResult };
 
 /**
  * Attachments on web: file choosers instead of the camera roll, and downloads instead of the
- * share sheet. Images go through the same re-encoding as on phones (smaller, no EXIF). Files stay
- * as `blob:` URLs, so an upload that has not finished is lost when the tab closes.
+ * share sheet. Images go through the same re-encoding as on phones (smaller, no EXIF). Files are
+ * kept in the browser's database until uploaded, so closing the tab does not lose them.
  */
 const EMPTY: PickOutcome = { files: [], rejected: [] };
 
@@ -92,8 +94,15 @@ export async function prepareFiles(picked: readonly PickedFile[]): Promise<PickO
           ? await prepareImage(file, mime, name)
           : await prepareOther(file, mime, name);
       const late = finalCheck(prepared);
-      if (late) outcome.rejected.push(late);
-      else outcome.files.push(prepared);
+      if (late) {
+        outcome.rejected.push(late);
+        continue;
+      }
+      outcome.files.push({
+        ...prepared,
+        uri: await keepFile(prepared.uri),
+        thumbUri: prepared.thumbUri ? await keepFile(prepared.thumbUri) : null,
+      });
     } catch {
       outcome.rejected.push({ name, reason: 'failed' });
     }
@@ -123,15 +132,18 @@ export async function pickAttachments(
       })),
     );
   }
-  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1 };
-  const result =
-    source === 'camera'
-      ? await ImagePicker.launchCameraAsync(options)
-      : await ImagePicker.launchImageLibraryAsync({
-          ...options,
-          allowsMultipleSelection: max > 1,
-          selectionLimit: Math.min(max, MAX_PHOTOS_PER_PICK),
-        });
+  if (source === 'camera') {
+    const shot = await takePhoto();
+    if (shot.kind === 'denied') return { ...EMPTY, cameraDenied: true };
+    if (shot.kind !== 'photo') return EMPTY;
+    return prepareFiles([{ ...shot.photo, name: null, mime: 'image/jpeg', size: null }]);
+  }
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    quality: 1,
+    allowsMultipleSelection: max > 1,
+    selectionLimit: Math.min(max, MAX_PHOTOS_PER_PICK),
+  });
   if (result.canceled) return EMPTY;
   return prepareFiles(
     result.assets.slice(0, max).map((a) => ({

@@ -6,6 +6,7 @@ import { FullWindowOverlay as RNFullWindowOverlay } from 'react-native-screens';
 import { buttonTextVariants, buttonVariants } from '@/components/ui/button';
 import { OverlayScrim } from '@/components/ui/overlay-scrim';
 import { TextClassContext } from '@/components/ui/text';
+import { useBackLayer } from '@/lib/back-layer';
 import { cn } from '@/lib/utils';
 
 const AlertDialog = AlertDialogPrimitive.Root;
@@ -63,6 +64,8 @@ function AlertDialogContent({
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
   portalHost?: string;
 }) {
+  const { open, onOpenChange } = AlertDialogPrimitive.useRootContext();
+  useBackLayer(open, () => onOpenChange(false));
   return (
     <AlertDialogPortal hostName={portalHost}>
       <AlertDialogOverlay>

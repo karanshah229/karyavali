@@ -81,7 +81,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: APP_ENV === 'prod' ? 'Karyavali' : 'Karyavali Dev',
   slug: 'karyavali',
   scheme: 'karyavali',
-  version: '0.2.0',
+  version: '0.3.0',
   orientation: 'portrait',
   icon: './assets/images/icon.png',
   userInterfaceStyle: 'automatic',
@@ -94,7 +94,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
   },
   android: {
-    versionCode: 2,
+    versionCode: 3,
     package: APP_ID,
     googleServicesFile: firebaseFile('google-services.json'),
     // Card-stack logo; sources in assets/brand/*.svg (render each to a 1024 px PNG).
@@ -110,6 +110,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'android.permission.SYSTEM_ALERT_WINDOW',
       // The O3 SIM country (TelephonyManager.getSimCountryIso) needs no permission (D1).
       'android.permission.READ_PHONE_STATE',
+    ],
+    // Task links (https) open the app; the site confirms it in /.well-known/assetlinks.json.
+    intentFilters: [
+      {
+        action: 'VIEW',
+        autoVerify: true,
+        data: [{ scheme: 'https', host: `karyavali-${APP_ENV}.web.app`, pathPrefix: '/project' }],
+        category: ['BROWSABLE', 'DEFAULT'],
+      },
     ],
     // Android 13+ push permission, asked only after the priming card (ux-spec F6).
     permissions: ['android.permission.POST_NOTIFICATIONS'],
@@ -133,7 +142,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'expo-contacts',
       {
         contactsPermission:
-          'Karyavali matches the phone numbers in your contacts so you can assign tasks to people you know. Your address book is never stored.',
+          'Karyavali matches the phone numbers in your contacts so you can assign tasks to people you know. The names of contacts who use Karyavali are saved to your account, for you only, when you allow it.',
       },
     ],
     [

@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react-native';
 import * as React from 'react';
-import { BackHandler, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import {
@@ -51,6 +51,7 @@ import { usePersonDirectory } from '@/features/members/hooks/use-person-director
 import { useNow } from '@/features/tasks/hooks/use-now';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt, formatTimeAgo, plural } from '@/i18n';
+import { useBackHandler } from '@/lib/back-layer';
 import { cn } from '@/lib/utils';
 
 import {
@@ -226,17 +227,8 @@ function Editor({
   React.useEffect(() => {
     navigation.setOptions({ gestureEnabled: !dirty && page.kind === 'root' });
   }, [navigation, dirty, page.kind]);
-  React.useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (leaving.current) return false;
-      if (page.kind !== 'root' || (dirty && !readOnly)) {
-        cancel();
-        return true;
-      }
-      return false;
-    });
-    return () => sub.remove();
+  useBackHandler(page.kind !== 'root' || (dirty && !readOnly), () => {
+    if (!leaving.current) cancel();
   });
 
   // ---------- value pages ----------
