@@ -18,6 +18,9 @@ if (APP_ENV !== 'dev' && APP_ENV !== 'prod') {
   throw new Error(`APP_ENV must be "dev" or "prod" (got "${APP_ENV}")`);
 }
 
+/** The web app's address (same as WEB_ORIGIN in src/lib/env.ts). */
+const WEB_HOST = APP_ENV === 'prod' ? 'karyavali.web.app' : 'karyavali-dev.web.app';
+
 /**
  * Android application id and iOS bundle id. One id for both environments: com.karyavali.app is
  * registered in karyavali-dev and karyavali-prod. Dev and prod builds are signed with different
@@ -81,7 +84,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: APP_ENV === 'prod' ? 'Karyavali' : 'Karyavali Dev',
   slug: 'karyavali',
   scheme: 'karyavali',
-  version: '0.3.0',
+  version: '0.3.1',
   orientation: 'portrait',
   icon: './assets/images/icon.png',
   userInterfaceStyle: 'automatic',
@@ -94,7 +97,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
   },
   android: {
-    versionCode: 3,
+    versionCode: 4,
     package: APP_ID,
     googleServicesFile: firebaseFile('google-services.json'),
     // Card-stack logo; sources in assets/brand/*.svg (render each to a 1024 px PNG).
@@ -116,7 +119,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         action: 'VIEW',
         autoVerify: true,
-        data: [{ scheme: 'https', host: `karyavali-${APP_ENV}.web.app`, pathPrefix: '/project' }],
+        data: [{ scheme: 'https', host: WEB_HOST, pathPrefix: '/project' }],
         category: ['BROWSABLE', 'DEFAULT'],
       },
     ],

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Karyavali has moved</title>
+    <link rel="canonical" href="https://karyavali.web.app/" />
+    <script>
+      const target = `https://karyavali.web.app${location.pathname}${location.search}${location.hash}`;
+      const go = () => location.replace(target);
+      // The old app's offline copy would otherwise keep opening here.
+      const clear = async () => {
+        const workers = (await navigator.serviceWorker?.getRegistrations()) ?? [];
+        await Promise.all(workers.map((w) => w.unregister()));
+      };
+      clear().then(go, go);
+    </script>
+  </head>
+  <body style="font-family: system-ui, sans-serif; padding: 2rem">
+    <p>Karyavali has moved to <a href="https://karyavali.web.app/">karyavali.web.app</a>.</p>
+  </body>
+</html>

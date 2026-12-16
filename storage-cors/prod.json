@@ -1,6 +1,6 @@
 [
   {
-    "origin": ["https://karyavali-prod.web.app", "https://karyavali-prod.firebaseapp.com"],
+    "origin": ["https://karyavali.web.app"],
     "method": ["GET"],
     "responseHeader": ["Content-Type", "Content-Disposition"],
     "maxAgeSeconds": 3600

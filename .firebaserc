@@ -15,6 +15,9 @@
     "karyavali-prod": {
       "hosting": {
         "prod": [
+          "karyavali"
+        ],
+        "prod-moved": [
           "karyavali-prod"
         ]
       }

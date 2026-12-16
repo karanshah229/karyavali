@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.karyavali.app",
+      "sha256_cert_fingerprints": [
+        "70:D4:01:E9:E5:14:FB:84:2E:49:87:2A:79:03:D2:1A:B2:66:A7:8C:20:94:6B:11:3E:15:91:90:A2:45:CC:4C"
+      ]
+    }
+  }
+]

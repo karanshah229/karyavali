@@ -61,10 +61,13 @@ only the dev test numbers skip that check.
   entry. Use `useBackLayer` / `useBackHandler` from `src/lib/back-layer.ts`, never `BackHandler` directly.
 - Offline: `scripts/build-web.mjs` lists every built file in `sw.js`; a new release replaces the cache.
 - Files waiting to upload are kept in IndexedDB (`src/lib/web/file-store.ts`) and continue after a restart.
-- Task links are `https://karyavali-<env>.web.app/project/…`. Android opens them in the app because
+- Addresses: dev `karyavali-dev.web.app`, prod `karyavali.web.app` (a second Hosting site in karyavali-prod).
+  The old `karyavali-prod.web.app` serves `hosting/moved/`, which forwards every page to the new address
+  (`--only hosting:prod-moved`).
+- Task links are `<address>/project/…`. Android opens them in the app because
   `/.well-known/assetlinks.json` (written by the build) names the signing certificate.
 
 ## Release
 
-Dev first (`karyavali-dev.web.app`), then prod (`karyavali-prod.web.app`) once the gates pass.
+Dev first (`karyavali-dev.web.app`), then prod (`karyavali.web.app`) once the gates pass.
 Tests and seed data only ever use dev.

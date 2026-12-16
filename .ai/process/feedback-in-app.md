@@ -1,7 +1,7 @@
 # Feedback through Karyavali itself
 
 From 2026-12-16 the owner files feedback as tasks in Karyavali (prod) and the assistant works through
-them in the web app, https://karyavali-prod.web.app. API and MCP access come in a later version.
+them in the web app, https://karyavali.web.app. API and MCP access come in a later version.
 
 ## Set-up (once)
 
