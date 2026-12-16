@@ -4,7 +4,6 @@ import { deleteToken, getMessaging, getToken, isSupported } from 'firebase/messa
 import { buildDevice, paths } from '@karyavali/shared';
 
 import { newId } from '@/data/mutations';
-import { commit } from '@/data/write';
 import { db, firebaseApp } from '@/lib/firebase/index.web';
 import { registerServiceWorker } from '@/lib/web/service-worker';
 import { useAuthStore } from '@/stores/auth';
@@ -61,7 +60,8 @@ export async function registerDevice(pid: string): Promise<void> {
     });
     if (!token) return;
     const device = buildDevice({ token, platform: 'web' }, serverTimestamp());
-    commit(setDoc(doc(db(), paths.device(pid, deviceId())), device), { label: 'Notifications' });
+    // Not tracked as a pending write: it must not block signing out.
+    await setDoc(doc(db(), paths.device(pid, deviceId())), device);
   } catch (error) {
     // Push service not reachable: tried again when the app opens next.
     console.warn('[karyavali] push is not available', error);

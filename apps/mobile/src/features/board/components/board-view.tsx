@@ -867,7 +867,8 @@ const DraggableCard = React.memo(function DraggableCard({
   const startCol = useSharedValue(-1);
 
   const gesture = React.useMemo(() => {
-    const pan = startDrag(Gesture.Pan().enabled(canEdit), 300)
+    const pan = Gesture.Pan()
+      .enabled(canEdit)
       .onStart((e) => {
         const m = measure(hRef);
         if (!m) return;
@@ -919,6 +920,7 @@ const DraggableCard = React.memo(function DraggableCard({
           scheduleOnRN(shared.endDrag);
         }
       });
+    startDrag(pan, 300);
 
     const tap = Gesture.Tap()
       .maxDuration(280)

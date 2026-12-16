@@ -8,8 +8,9 @@ const MOUSE_SLOP = 6;
 const hasMouse = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
 /** Mouse: drag as soon as it moves. Touch: hold first, as on phones, so a swipe scrolls. */
-export function startDrag(pan: PanGesture, holdMs: number): PanGesture {
-  return hasMouse() ? pan.minDistance(MOUSE_SLOP) : pan.activateAfterLongPress(holdMs);
+export function startDrag(pan: PanGesture, holdMs: number): void {
+  if (hasMouse()) pan.minDistance(MOUSE_SLOP);
+  else pan.activateAfterLongPress(holdMs);
 }
 
 /**

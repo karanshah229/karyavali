@@ -1,6 +1,6 @@
 import { BellRing } from 'lucide-react-native';
 import * as React from 'react';
-import { View } from 'react-native';
+import { Keyboard, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
@@ -21,7 +21,10 @@ export function PrimingSheetHost() {
   const insets = useSafeAreaInsets();
 
   React.useEffect(() => {
-    if (priming) sheet.current?.present();
+    if (!priming) return;
+    // Android gives a text field the focus back when the card closes, and the keyboard with it.
+    Keyboard.dismiss();
+    sheet.current?.present();
   }, [priming]);
 
   const close = () => useNotifyLocal.getState().set({ priming: null });

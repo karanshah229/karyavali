@@ -6,7 +6,6 @@ import { newId } from '@/data/mutations';
 import { useNotifyLocal } from '@/features/notifications/stores/notify-local';
 import { db } from '@/lib/firebase';
 import { useAuthStore } from '@/stores/auth';
-import { trackWrite } from '@/stores/pending-writes';
 
 import { useContactsStore } from '../stores/contacts';
 
@@ -15,7 +14,8 @@ import type { PersonEntry } from '../domain/people';
 /**
  * Contact names for the web app, which cannot read an address book. When the person allows it
  * ("Names on the web app"), this phone saves the names of contacts who are on Karyavali, and only
- * those, to people/{pid}/phoneContacts/{deviceId}. Turning it or contacts off deletes the doc.
+ * those, to people/{pid}/phoneContacts/{deviceId}. Turning it or contacts off deletes the doc. These
+ * writes are not tracked as pending: the person made no change, so they never block signing out.
  */
 function deviceDoc(pid: string) {
   let id = useNotifyLocal.getState().deviceId;
@@ -34,7 +34,7 @@ export function syncPhoneNames(entries: readonly PersonEntry[]): void {
   if (!webNames || permission.status !== 'granted') {
     if (sentNames === null) return;
     set({ sentNames: null });
-    void trackWrite(deleteDoc(deviceDoc(pid))).catch(() => undefined);
+    void deleteDoc(deviceDoc(pid)).catch(() => undefined);
     return;
   }
   const names = buildPhoneContacts(
@@ -48,7 +48,7 @@ export function syncPhoneNames(entries: readonly PersonEntry[]): void {
   const key = JSON.stringify(names.people);
   if (key === sentNames) return;
   set({ sentNames: key });
-  void trackWrite(setDoc(deviceDoc(pid), names)).catch(() =>
+  void setDoc(deviceDoc(pid), names).catch(() =>
     useContactsStore.getState().set({ sentNames: null }),
   );
 }

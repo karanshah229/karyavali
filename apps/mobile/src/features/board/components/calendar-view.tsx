@@ -593,7 +593,8 @@ function AgendaRow({
   const offset = useSharedValue({ x: 0, y: 0 });
 
   const gesture = React.useMemo(() => {
-    const pan = startDrag(Gesture.Pan().enabled(draggable), 300)
+    const pan = Gesture.Pan()
+      .enabled(draggable)
       .onStart((e) => {
         const root = api.rootBox.current ?? { x: 0, y: 0 };
         offset.set({ x: root.x, y: root.y });
@@ -613,6 +614,7 @@ function AgendaRow({
         else if (moved) scheduleOnRN(api.drop, id, e.absoluteX, e.absoluteY);
         else scheduleOnRN(api.cancel);
       });
+    startDrag(pan, 300);
     // Viewers and Linked tasks: long-press opens the menu (no drag).
     const press = Gesture.LongPress()
       .enabled(!draggable)

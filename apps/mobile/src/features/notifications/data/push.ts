@@ -17,7 +17,6 @@ import { PermissionsAndroid, Platform } from 'react-native';
 import { buildDevice, DIGEST_CHANNEL, paths, type DevicePlatform } from '@karyavali/shared';
 
 import { newId } from '@/data/mutations';
-import { commit } from '@/data/write';
 import { db, messaging } from '@/lib/firebase';
 import { createChannels } from '@/lib/notify-native';
 import { useAuthStore } from '@/stores/auth';
@@ -108,7 +107,10 @@ function writeToken(pid: string, token: string): void {
     },
     serverTimestamp(),
   );
-  commit(setDoc(doc(db(), paths.device(pid, deviceId())), device), { label: 'Notifications' });
+  // Not tracked as a pending write: the person made no change, so it must not block signing out.
+  void setDoc(doc(db(), paths.device(pid, deviceId())), device).catch((error: unknown) =>
+    console.warn('[karyavali] push device not saved', error),
+  );
 }
 
 /** Saves this install's FCM token (only when notifications are allowed). */
