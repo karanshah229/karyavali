@@ -10,7 +10,9 @@ executionOrder:
     - Appearance - dark
     - People - contacts permission denied
     - People - add by phone number
+    - People - names on the web app
     - M1 - Project, new task and pin
+    - M1 - Back on an unsaved new project
     - M1 - Move to and complete
     - M1 - Archive and delete with restore
     - M1 - Statuses and tags

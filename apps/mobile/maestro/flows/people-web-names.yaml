@@ -1,0 +1,62 @@
+# W4: with contacts allowed, People shows "Names on the web app". Turning it on saves the phone's
+# contact names for the web app and keeps the choice after a restart. Ends switched off, which
+# removes the saved names again.
+appId: com.karyavali.app
+name: People - names on the web app
+tags:
+  - people
+---
+- runFlow:
+    file: ../subflows/as-user-1.yaml
+    env:
+      CONTACTS_PERMISSION: allow
+- runFlow: ../subflows/open-profile.yaml
+- tapOn:
+    id: 'profile.people-row'
+- extendedWaitUntil:
+    visible:
+      id: 'people.web-names'
+    timeout: 20000
+# Left on by an earlier run: start from off.
+- runFlow:
+    when:
+      visible:
+        id: 'people.web-names'
+        checked: true
+    commands:
+      - tapOn:
+          id: 'people.web-names'
+- extendedWaitUntil:
+    visible:
+      id: 'people.web-names'
+      checked: false
+    timeout: 10000
+- takeScreenshot: people-web-names-off
+- tapOn:
+    id: 'people.web-names'
+- extendedWaitUntil:
+    visible:
+      id: 'people.web-names'
+      checked: true
+    timeout: 10000
+- takeScreenshot: people-web-names-on
+# The choice survives a restart.
+- runFlow:
+    file: ../subflows/as-user-1.yaml
+    env:
+      CONTACTS_PERMISSION: allow
+- runFlow: ../subflows/open-profile.yaml
+- tapOn:
+    id: 'profile.people-row'
+- extendedWaitUntil:
+    visible:
+      id: 'people.web-names'
+      checked: true
+    timeout: 20000
+- tapOn:
+    id: 'people.web-names'
+- extendedWaitUntil:
+    visible:
+      id: 'people.web-names'
+      checked: false
+    timeout: 10000

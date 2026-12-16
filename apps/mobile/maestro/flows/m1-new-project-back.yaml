@@ -1,0 +1,46 @@
+# W6: the phone's Back button on a new project with a typed name asks before dropping it, like
+# Cancel does. "Keep editing" keeps the name; Back with nothing typed just leaves.
+appId: com.karyavali.app
+name: M1 - Back on an unsaved new project
+tags:
+  - m1
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow: ../subflows/m1/open-projects.yaml
+- tapOn:
+    id: 'projects.new-project|projects.empty-new-project'
+- extendedWaitUntil:
+    visible:
+      id: 'new-project.name-input'
+    timeout: 15000
+- tapOn:
+    id: 'new-project.name-input'
+- inputText: 'Unsaved ${RUN}'
+- hideKeyboard
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'new-project.discard-confirm'
+    timeout: 10000
+- takeScreenshot: m1-back-discard
+- tapOn:
+    id: 'new-project.discard-cancel'
+- extendedWaitUntil:
+    notVisible:
+      id: 'new-project.discard-confirm'
+    timeout: 10000
+- assertVisible:
+    id: 'new-project.name-input'
+    text: 'Unsaved ${RUN}'
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'new-project.discard-confirm'
+    timeout: 10000
+- tapOn:
+    id: 'new-project.discard-confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'projects.screen'
+    timeout: 15000
+- assertNotVisible: 'Unsaved ${RUN}'
