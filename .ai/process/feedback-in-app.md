@@ -9,16 +9,30 @@ them in the web app, https://karyavali.web.app. API and MCP access come in a lat
 2. They create a project, for example "Karyavali feedback". Suggested statuses: To do, In progress,
    Needs your answer, Ready to check, Done.
 
-## One task at a time
+## How tickets are worked (from 2026-12-18)
+
+The project is **Karyavali-dev** (KD-…). The assistant is the orchestrator: it checks for tickets, gives
+each one to its own agent in a git worktree, answers the agents' questions, merges, tests and replies
+on the ticket. The ticket is the main place to talk; the owner is asked only about complex decisions.
 
 | Step | Who | Status |
 |---|---|---|
 | File a task: what happened, what you expected, a screenshot, light or dark, phone or web | Owner | To do |
-| Pick the top task (priority, then order) and read it fully | Assistant | In progress |
-| Something is unclear: ask in a comment that starts with "Claude:" and in the chat | Assistant | Needs your answer |
-| Fix, test (gates, light, dark, 200 %, Pixel or browser), commit with the task ID | Assistant | In progress |
+| Read it fully, comment with the plan, start an agent | Assistant | In progress |
+| Something only the owner can decide: ask in a comment that starts with "Claude:" and in the chat | Assistant | Needs your answer |
+| Fix, test (gates, light, dark, 200 %, Pixel or browser), commit with the task ID | Agent | In progress |
 | Comment with what changed and which version has it | Assistant | Ready to check |
 | Check it on the phone or web | Owner | Done |
+
+Until the project has the statuses "Needs your answer" and "Ready to check", the ticket stays In progress
+and the comment says which of the two it is.
+
+- **Checks:** 15 minutes after a check that found something new, otherwise 30 minutes, then 1, 2 and 4 hours
+  while nothing new turns up.
+- **Builds and releases:** 07:00–23:00 the owner is using the laptop, so release only after a batch of
+  changes; at night build as needed.
+- **Devices:** the Pixel only, no emulator.
+- Agents never use the owner's browser, prod or the phone; the orchestrator runs one Pixel pass after merging.
 
 ## Rules
 
