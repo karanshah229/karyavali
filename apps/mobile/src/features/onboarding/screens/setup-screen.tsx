@@ -116,7 +116,14 @@ function SetupSlide({ step }: { step: SetupStep }) {
           >
             <Icon as={slide.icon} size={32} className="text-primary" />
           </View>
-          <Text variant="title1" role="heading" className="text-center">
+          {/* Padding inside the text box: at 200 % the Hindi marks above the first line are taller than
+              the line and Android cuts off what is outside the box. */}
+          <Text
+            testID={TestIds.setup.title}
+            variant="title1"
+            role="heading"
+            className="-mt-2 pt-2 text-center"
+          >
             {title}
           </Text>
           <Text variant="subhead" className="text-center text-muted-foreground">

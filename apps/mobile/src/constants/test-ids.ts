@@ -1397,6 +1397,7 @@ export const TestIds = {
   setup: {
     screen: 'setup.screen',
     slide: (step: 'language' | 'contacts' | 'notifications') => `setup.${step}`,
+    title: 'setup.title',
     next: 'setup.next',
     /** The button that opens the system prompt. */
     allow: 'setup.allow',

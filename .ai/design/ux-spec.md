@@ -694,7 +694,7 @@ Replaces the intro cards and "Replay intro" (D18, removed by KD-1). Up to three 
 
 Layout: icon, title, text and points scroll; the buttons stay at the bottom and their labels wrap at 200 %. One centred column (440) in wide windows. No Back: Android back leaves the app, as on O5. Screen readers hear the title of each new slide. Stored under `karyavali.intro`, the key the intro used.
 
-testIDs: `setup.screen`, `setup.language`, `setup.contacts`, `setup.notifications`, `setup.next`, `setup.allow`, `setup.not-now`, `language.option-{locale}`.
+testIDs: `setup.screen`, `setup.title`, `setup.language`, `setup.contacts`, `setup.notifications`, `setup.next`, `setup.allow`, `setup.not-now`, `language.option-{locale}`.
 
 ### S1 App shell
 

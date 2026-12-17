@@ -56,6 +56,18 @@ describe('SetupScreen: language', () => {
   });
 });
 
+describe('SetupScreen: title', () => {
+  it.each(['language', 'contacts', 'notifications'] as const)(
+    'leaves room above the first line for tall marks (Hindi at 200 %%): %s',
+    async (slide) => {
+      useLocaleStore.setState({ locale: 'hi' });
+      await render(<SetupScreen step={slide} />);
+      const { className } = screen.getByTestId(TestIds.setup.title).props;
+      expect(className).toContain('pt-2');
+    },
+  );
+});
+
 describe('SetupScreen: permissions', () => {
   beforeEach(() => useSetupStore.setState({ pendingFor: null, seen: ['p1'] }));
 
