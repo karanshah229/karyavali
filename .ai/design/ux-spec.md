@@ -978,7 +978,9 @@ There is no collapsed quick-add sheet. Every "New task" entry pushes T3 in a dra
 | Status, Assignees, Due date, Priority, Tags, Notes | Editable in the draft; included when the task is written (assignees right after, through T10's assign) |
 | Header Share / ⋯, completion circle, custom fields, Subtasks, Checklist, Relations, Attachments, Add details, Comments / History | Appear once the task is written |
 
-Writing: nothing is written until the title has text and the user pauses ~1 s or leaves the title (or the screen); then the task is created once (a second trigger never creates another; with the Project menu open it waits until the menu closes) and the screen is an ordinary T3 (autosave; the Project row is the Move flow, online only). Leaving with an empty title discards the draft silently. Right after sign-up, before the server has made the Personal project: "Getting things ready" / "Your Personal project is being made. This needs the internet, and opens by itself when it is ready." (KD-2). Offline: created as a local write like any task; the ID shows "Pending".
+Writing: nothing is written until the title has text and the user pauses ~1 s or leaves the title (or the screen); then the task is created once (a second trigger never creates another; with the Project menu open it waits until the menu closes) and the screen is an ordinary T3 (autosave; the Project row is the Move flow, online only). Leaving with an empty title discards the draft silently. Right after sign-up, before the server has made the Personal project: "Getting things ready" / "Your Personal project is being made. This needs the internet, and opens by itself when it is ready." (KD-2).
+
+Archived project (Personal can be archived too, A2): nothing can be saved there, so a notice sits above the title: "{project} is archived, so this task won't be saved there." with "Unarchive" (Owner only). Unarchive saves the typed title at once; picking another project in the Project row works too, and that menu starts with the same sentence. Leaving with a typed title that could not be saved shows a toast: ""{title}" wasn't saved because {project} is archived." (KD-2). Offline: created as a local write like any task; the ID shows "Pending".
 
 After the task is written, a header "+" ("Add another task") opens a fresh draft in the same context.
 
@@ -2873,7 +2875,7 @@ Errors (inline under the button): "This file is empty." · "This file is over 5 
 |---|---|
 | Detected line | "Jira CSV · 480 tasks" · "CSV · 120 rows" · "Karyavali JSON · {project}, 85 tasks" · "Karyavali JSON · {n} projects" |
 | Radio | "A new project" (default) with Name (prefilled: Jira "Project name" column, the JSON project name, or the file name) and Key (derived, J2 rules and errors) |
-| Radio | "An existing project" → project row ▾ (projects where you are Owner, unarchived; Personal included, so it is always available) |
+| Radio | "An existing project" → project row ▾ (projects where you are Owner, unarchived; Personal included, unless it is archived, A2) |
 | Footnote | "A new project is the easiest to undo: you can archive it." |
 | JSON with several projects | Instead of the radios: a list of the file's projects with checkboxes (all on), each "becomes a new project"; keys are derived and deduplicated |
 | Button | "Next" |
@@ -3321,7 +3323,8 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | J9 | Empty | No archived tasks / Archive done tasks to keep your project tidy. They wait here. |
 | J10 | Empty / non-owner | No deleted tasks / Deleted tasks can be restored from here. · Only the project owner can restore tasks. |
 | T2 | Title placeholder | New task |
-| T2 | Project menu | Project (title) · No project |
+| T2 | Project menu | Project (title) · No project · Kept in {name} · You have no other projects to add tasks to. You can make one in Projects. |
+| T2 | Archived project | {project} is archived, so this task won't be saved there. / Unarchive · "{title}" wasn't saved because {project} is archived. (toast) |
 | T2 | A11y labels | New task ("+") · Add another task (header "+") |
 | T3 | Rows | Due date · Priority · Tags · Assignees · Start date · Add · None |
 | T3 | Placeholders | Add notes · Add subtask · Add item · Add details |
@@ -3830,7 +3833,7 @@ Calls I made without asking, per the brief. Each is easy to reverse.
 | # | Assumption |
 |---|---|
 | A1 | Default launch tab after sign-up is My Tasks; later launches reopen the last tab. |
-| A2 | The Personal project is created automatically, named "Personal", owned by the user, renamable and archivable like any other. |
+| A2 | The Personal project is created automatically, named "Personal", owned by the user, renamable and archivable like any other. While it is archived, New task outside a project says so and offers Unarchive (T2, KD-2). |
 | A3 | Its key is `ME` (IDs read "ME-12"). |
 | A4 | Pin uses a pin icon and the word "Pin" for projects and tasks (glossary K8 says pin/star; one word avoids confusion with priority). |
 | A5 | Priority has four levels plus "None" (unset), default None. |

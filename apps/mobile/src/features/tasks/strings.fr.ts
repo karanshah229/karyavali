@@ -162,6 +162,8 @@ export const fr: Translation<TaskStrings> = {
     personalDetail: 'Conservée dans {name}',
     noOtherProjects:
       'Vous n’avez aucun autre projet où ajouter des tâches. Vous pouvez en créer un dans Projets.',
+    archivedNotice: '{project} est archivé : cette tâche n’y sera pas enregistrée.',
+    notSaved: '« {title} » n’a pas été enregistrée, car {project} est archivé.',
     notReadyTitle: 'Préparation en cours',
     notReadyBody:
       'Votre projet Personal est en cours de création. Il faut une connexion à Internet. Cet écran s’ouvrira tout seul.',

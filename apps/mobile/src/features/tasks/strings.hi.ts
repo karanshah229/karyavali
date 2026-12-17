@@ -160,6 +160,8 @@ export const hi: Translation<TaskStrings> = {
     addAnother: 'एक और काम जोड़ें',
     personalDetail: '{name} में रखा जाता है',
     noOtherProjects: 'आपके पास काम जोड़ने के लिए कोई दूसरा प्रोजेक्ट नहीं है। आप प्रोजेक्ट टैब में नया बना सकते हैं।',
+    archivedNotice: '{project} आर्काइव है, इसलिए यह काम वहाँ सेव नहीं होगा।',
+    notSaved: '"{title}" सेव नहीं हुआ, क्योंकि {project} आर्काइव है।',
     notReadyTitle: 'तैयारी हो रही है',
     notReadyBody:
       'आपका Personal प्रोजेक्ट बन रहा है। इसके लिए इंटरनेट चाहिए। तैयार होने पर यह अपने आप खुल जाएगा।',

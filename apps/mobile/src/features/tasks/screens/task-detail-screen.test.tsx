@@ -2,6 +2,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as React from 'react';
 
+import { toast } from '@/components/ui/toast';
 import { TestIds } from '@/constants/test-ids';
 import * as data from '@/data';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
@@ -171,6 +172,8 @@ jest.mock('@/data', () => ({
   roleOf: (pid: string, p: { ownerId: string }) => (p.ownerId === pid ? 'owner' : null),
   fetchTask: jest.fn(async () => null),
   useProjects: jest.fn(() => ({ data: [], loading: false, error: null })),
+  useAllProjects: jest.fn(() => ({ data: [], loading: false, error: null })),
+  unarchiveProject: jest.fn(),
   useBoardTasks: jest.fn(() => ({ data: [], loading: false, error: null })),
   useProjectRole: jest.fn((p: { id: string } | null) => {
     const role = p ? (mockRoles[p.id] ?? 'owner') : null;
@@ -775,6 +778,7 @@ describe('New task (D7/D8, F-4d i–ii): T3 as a draft', () => {
       };
     });
     m.useProjects.mockReturnValue({ data: [personal, home, club], loading: false, error: null });
+    m.useAllProjects.mockReturnValue({ data: [], loading: false, error: null });
     return project;
   }
 
@@ -1015,10 +1019,119 @@ describe('New task (D7/D8, F-4d i–ii): T3 as a draft', () => {
     // The project listener gave up; the projects list still brings it.
     m.useProjectAccess.mockReturnValue({ project: null, role: null, loading: false });
     m.useProjects.mockReturnValue({ data: [personal], loading: false, error: null });
+    m.useAllProjects.mockReturnValue({ data: [personal], loading: false, error: null });
     await view.rerender(<NewTaskScreen context={{}} />);
     await fireEvent.changeText(screen.getByTestId(TestIds.task.titleInput), 'First task');
     await fireEvent(screen.getByTestId(TestIds.task.titleInput), 'blur');
     expect(m.createTask).toHaveBeenCalledWith(expect.objectContaining({ project: personal }));
+  });
+
+  // KD-2 follow-up: Personal (or the given project) is archived, so nothing can be written there.
+  const archivedPersonal = (role: 'owner' | 'member' = 'owner', others: ProjectDoc[] = []) => {
+    setupDraft();
+    m.useProjectAccess.mockReturnValue({
+      project: { ...personal, archived: true },
+      role,
+      loading: false,
+    });
+    m.useProjects.mockReturnValue({ data: others, loading: false, error: null });
+  };
+
+  it('says that the project is archived, and writes the typed title once it is unarchived', async () => {
+    archivedPersonal();
+    const view = await render(<NewTaskScreen context={{}} />);
+    expect(screen.getByTestId(TestIds.newTask.archivedNotice)).toHaveTextContent(
+      /Personal is archived, so this task won't be saved there\./,
+    );
+    await fireEvent.changeText(screen.getByTestId(TestIds.task.titleInput), 'Buy milk');
+    await act(async () => {
+      jest.advanceTimersByTime(1500);
+    });
+    expect(m.createTask).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId(TestIds.newTask.unarchive));
+    expect(m.unarchiveProject).toHaveBeenCalledWith('personal_me');
+    setupDraft();
+    await view.rerender(<NewTaskScreen context={{}} />);
+    expect(screen.queryByTestId(TestIds.newTask.archivedNotice)).toBeNull();
+    expect(m.createTask).toHaveBeenCalledTimes(1);
+    expect(m.createTask).toHaveBeenCalledWith(expect.objectContaining({ title: 'Buy milk' }));
+    await view.unmount();
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('the Project menu says so too, next to what else there is to pick', async () => {
+    archivedPersonal();
+    await render(<NewTaskScreen context={{}} />);
+    await fireEvent.press(screen.getByTestId(TestIds.task.projectRow));
+    expect(
+      screen.getByText(/^Personal is archived, so .* You have no other projects to add tasks to/),
+    ).toBeOnTheScreen();
+  });
+
+  it('picking another project clears the notice and saves the task there', async () => {
+    archivedPersonal('owner', [home]);
+    m.useProjectAccess.mockImplementation((id) => ({
+      project: id === 'home' ? home : { ...personal, archived: true },
+      role: 'owner',
+      loading: false,
+    }));
+    const view = await render(<NewTaskScreen context={{}} />);
+    await fireEvent.changeText(screen.getByTestId(TestIds.task.titleInput), 'Paint wall');
+    await fireEvent.press(screen.getByTestId(TestIds.task.projectRow));
+    await fireEvent.press(screen.getByTestId(TestIds.newTask.projectOption('home')));
+    expect(screen.queryByTestId(TestIds.newTask.archivedNotice)).toBeNull();
+    await view.unmount();
+    expect(m.createTask).toHaveBeenCalledTimes(1);
+    expect(m.createTask).toHaveBeenCalledWith(expect.objectContaining({ project: home }));
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('only the Owner can unarchive from the notice', async () => {
+    archivedPersonal('member');
+    await render(<NewTaskScreen context={{ projectId: 'club' }} />);
+    expect(screen.getByTestId(TestIds.newTask.archivedNotice)).toBeOnTheScreen();
+    expect(screen.queryByTestId(TestIds.newTask.unarchive)).toBeNull();
+  });
+
+  it.each([
+    ['at once', 0],
+    ['after the title pause', 1500],
+  ])('leaving %s with a title in an archived project says it was not saved', async (_n, wait) => {
+    archivedPersonal();
+    const view = await render(<NewTaskScreen context={{}} />);
+    await fireEvent.changeText(screen.getByTestId(TestIds.task.titleInput), 'Buy milk');
+    await act(async () => {
+      jest.advanceTimersByTime(wait);
+    });
+    expect(toast).not.toHaveBeenCalled();
+    await view.unmount();
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith(
+      '"Buy milk" wasn\'t saved because Personal is archived.',
+      expect.anything(),
+    );
+    expect(m.createTask).not.toHaveBeenCalled();
+  });
+
+  it('leaving without a title says nothing', async () => {
+    archivedPersonal();
+    const view = await render(<NewTaskScreen context={{}} />);
+    await view.unmount();
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('opens at once with Personal archived, before its own listener answers', async () => {
+    setupDraft();
+    m.useProjectAccess.mockReturnValue({ project: null, role: null, loading: true });
+    m.useProjects.mockReturnValue({ data: [], loading: false, error: null });
+    m.useAllProjects.mockReturnValue({
+      data: [{ ...personal, archived: true }],
+      loading: false,
+      error: null,
+    });
+    await render(<NewTaskScreen context={{}} />);
+    expect(screen.queryByTestId(TestIds.newTask.notReady)).toBeNull();
+    expect(screen.getByTestId(TestIds.newTask.archivedNotice)).toBeOnTheScreen();
   });
 
   it('writes nothing in a project where you are a Viewer', async () => {

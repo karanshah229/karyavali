@@ -1,0 +1,37 @@
+# Tour step (KD-2): New task while the Personal project is archived: the notice with "Unarchive".
+# Archives Personal first; step 54 taps Unarchive, so the account ends as it was. (If the tour stops
+# in between: Projects → Archived projects → Unarchive.)
+appId: com.karyavali.app
+---
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'filters.sheet'
+    timeout: 10000
+- runFlow: ../../subflows/m1/open-projects.yaml
+- tapOn:
+    id: 'projects.row-personal'
+- extendedWaitUntil:
+    visible:
+      id: 'project.more-button'
+    timeout: 15000
+- runFlow: ../../subflows/m1/archive-project.yaml
+- repeat:
+    while:
+      notVisible:
+        id: 'projects.screen'
+    times: 5
+    commands:
+      - back
+- tapOn: 'My Tasks'
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.screen'
+    timeout: 15000
+- tapOn:
+    id: 'my-tasks.fab'
+- extendedWaitUntil:
+    visible:
+      id: 'new-task.archived-notice'
+    timeout: 15000
+- waitForAnimationToEnd

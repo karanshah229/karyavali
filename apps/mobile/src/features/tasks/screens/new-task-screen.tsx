@@ -7,12 +7,15 @@ import { personalProjectId } from '@karyavali/shared';
 
 import { EmptyState } from '@/components/empty-state';
 import { runAfterSheetsClose } from '@/components/ui/sheet';
+import { toast } from '@/components/ui/toast';
 import { TestIds } from '@/constants/test-ids';
 import {
   createTask,
   fetchTask,
   orderAtEnd,
   roleOf,
+  unarchiveProject,
+  useAllProjects,
   useBoardTasks,
   useProjectAccess,
   useProjectRole,
@@ -24,7 +27,7 @@ import { BS } from '@/features/board/strings';
 import type { PeoplePickerResult } from '@/features/members/components/people-picker';
 import { resolvePeople } from '@/features/members/data/invites';
 import { requestPriming } from '@/features/notifications/priming';
-import { S } from '@/i18n';
+import { fmt, S } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
 import { DetailSkeleton, TaskDetail, type TaskDraftController } from './task-detail-screen';
@@ -54,6 +57,8 @@ type Created = { projectId: string; taskId: string; task: TaskDoc };
  * as an ordinary T3 (autosave; another project is a Move). Leaving with no title writes nothing.
  * While the Project menu is open the write waits, so the menu stays up and its choice is the
  * project the task is created in (KD-2).
+ * Nothing can be written in an archived project (Personal too, A2): a notice says so and offers
+ * Unarchive, which writes the waiting title; leaving without it says the title was not saved.
  * "+" in the header (after creation) starts the next new task in the same context.
  */
 export function NewTaskScreen({ context }: { context: NewTaskContext }) {
@@ -77,7 +82,8 @@ function NewTaskDraft({
   const projects = projectList.data;
   // The list often has the project first: a project just picked, or Personal made just after
   // sign-up, when the project's own listener has been refused and is waiting or gave up (KD-2).
-  const listed = projects.find((p) => p.id === projectId) ?? null;
+  // All projects: an archived one is only missing from the list, not still being made.
+  const listed = useAllProjects().data.find((p) => p.id === projectId) ?? null;
   const project = access.project ?? listed;
   const role = access.project
     ? access.role
@@ -164,14 +170,24 @@ function NewTaskDraft({
       waitingTitle.current = null;
   }, [project, column, canAdd, held, create]);
 
-  // Leaving with the Project menu open (a link, browser history) still creates the task.
-  React.useEffect(
-    () => () => {
+  // Leaving with the Project menu open (a link, browser history) still creates the task. A title
+  // that can't be written, the project being archived, is reported instead of dropped in silence.
+  const left = React.useRef(false);
+  const reportLost = React.useCallback((title: string) => {
+    const p = latest.current.project;
+    if (p?.archived)
+      toast(fmt(T.newTask.notSaved, { title, project: p.name }), { id: 'new-task-not-saved' });
+  }, []);
+  React.useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
       latest.current = { ...latest.current, held: false };
-      if (waitingTitle.current && create(waitingTitle.current)) waitingTitle.current = null;
-    },
-    [create],
-  );
+      if (!waitingTitle.current) return;
+      if (create(waitingTitle.current)) waitingTitle.current = null;
+      else reportLost(waitingTitle.current);
+    };
+  }, [create, reportLost]);
 
   const setProjectMenuOpen = React.useCallback((open: boolean) => {
     if (open) {
@@ -183,10 +199,18 @@ function NewTaskDraft({
     runAfterSheetsClose(() => setMenu((m) => (m === 'closing' ? 'closed' : m)));
   }, []);
   const note = draftProjectsNote(projectList, editable, projectId ?? '');
+  const archivedText = project?.archived
+    ? fmt(T.newTask.archivedNotice, { project: project.name })
+    : null;
 
   const controller: TaskDraftController = {
     saveTitle: (title) => {
       if (create(title)) return;
+      // Typed just before leaving: the title editor saves while the screen goes away.
+      if (left.current) {
+        reportLost(title);
+        return;
+      }
       waitingTitle.current = title;
       setShownTitle(title);
     },
@@ -200,9 +224,25 @@ function NewTaskDraft({
     },
     projects: draftProjectChoices(projects, editable, projectId ?? ''),
     projectsNote:
-      note === 'loading' ? S.projects.loading : note === 'none' ? T.newTask.noOtherProjects : null,
+      [
+        archivedText,
+        note === 'loading'
+          ? S.projects.loading
+          : note === 'none'
+            ? T.newTask.noOtherProjects
+            : null,
+      ]
+        .filter(Boolean)
+        .join(' ') || null,
     projectMenuOpen: menu === 'open',
     setProjectMenuOpen,
+    archived:
+      project && archivedText
+        ? {
+            text: archivedText,
+            unarchive: role === 'owner' ? () => unarchiveProject(project.id) : null,
+          }
+        : null,
   };
 
   if (!pid) return null;

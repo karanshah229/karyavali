@@ -294,6 +294,8 @@ export type TaskDraftController = {
   /** The Project menu. While it is open the draft is not written (KD-2). */
   projectMenuOpen: boolean;
   setProjectMenuOpen(open: boolean): void;
+  /** The project is archived, so nothing can be saved there (KD-2). `unarchive`: Owner only. */
+  archived: { text: string; unarchive: (() => void) | null } | null;
 };
 
 export function TaskDetail({
@@ -893,6 +895,29 @@ export function TaskDetail({
                   onPress={() => actions.setArchived(task, false)}
                 >
                   <Text>{T.detail.unarchive}</Text>
+                </Button>
+              ) : null}
+            </View>
+          ) : null}
+
+          {draft?.archived ? (
+            <View
+              testID={TestIds.newTask.archivedNotice}
+              className="mt-2 flex-row flex-wrap items-center gap-2 rounded-lg bg-muted p-3"
+              accessibilityLiveRegion="polite"
+            >
+              {/* The button goes under the text when the text would get narrower than this. */}
+              <View className="shrink grow basis-52 flex-row items-center gap-2">
+                <Icon as={Archive} size={18} className="text-muted-foreground" />
+                <Text className="flex-1">{draft.archived.text}</Text>
+              </View>
+              {draft.archived.unarchive ? (
+                <Button
+                  variant="outline"
+                  testID={TestIds.newTask.unarchive}
+                  onPress={draft.archived.unarchive}
+                >
+                  <Text>{BS.unarchive}</Text>
                 </Button>
               ) : null}
             </View>

@@ -1,6 +1,18 @@
-# Tour step (D16): P14 Language from the Settings tab.
+# Tour step (D16): P14 Language from the Settings tab. First unarchives Personal, which step 52
+# archived (no title was typed, so no task is made).
 appId: com.karyavali.app
 ---
+- runFlow:
+    when:
+      visible:
+        id: 'new-task.unarchive'
+    commands:
+      - tapOn:
+          id: 'new-task.unarchive'
+      - extendedWaitUntil:
+          notVisible:
+            id: 'new-task.archived-notice'
+          timeout: 10000
 - repeat:
     while:
       notVisible:

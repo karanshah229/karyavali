@@ -655,6 +655,8 @@ export const TestIds = {
     projectMenu: 'new-task.project-menu',
     projectOption: (projectId: string) => `new-task.project-option-${slug(projectId)}`,
     notReady: 'new-task.not-ready',
+    archivedNotice: 'new-task.archived-notice',
+    unarchive: 'new-task.unarchive',
   },
 
   // ---------------------------------------------------------------------------------------------

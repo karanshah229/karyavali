@@ -162,6 +162,8 @@ export const de: Translation<TaskStrings> = {
     personalDetail: 'Liegt in {name}',
     noOtherProjects:
       'Du hast keine anderen Projekte, in denen du Aufgaben anlegen kannst. Unter „Projekte“ kannst du eins erstellen.',
+    archivedNotice: '{project} ist archiviert. Diese Aufgabe wird dort nicht gespeichert.',
+    notSaved: '„{title}“ wurde nicht gespeichert, weil {project} archiviert ist.',
     notReadyTitle: 'Alles wird vorbereitet',
     notReadyBody:
       'Dein Projekt „Personal“ wird gerade erstellt. Dafür ist Internet nötig. Danach öffnet sich diese Seite von selbst.',
