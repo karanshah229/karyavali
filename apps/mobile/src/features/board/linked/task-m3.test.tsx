@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must use require. */
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import * as React from 'react';
-import { Pressable } from 'react-native';
+import { Keyboard, Pressable } from 'react-native';
 
 import { TestIds } from '@/constants/test-ids';
 import * as data from '@/data';
@@ -114,6 +114,18 @@ describe('Project row of a written task (KD-2)', () => {
     expect(screen.getByTestId(TestIds.projectPicker.row('club'))).toBeOnTheScreen();
     expect(screen.queryByTestId(TestIds.projectPicker.row('personal_me'))).toBeNull();
     expect(screen.queryByTestId(TestIds.projectPicker.empty)).toBeNull();
+  });
+
+  it('hides the keyboard before asking about the move, so it never covers the buttons', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+    projects([personal, club]);
+    await render(<Row />);
+    await fireEvent.press(screen.getByTestId('row'));
+    expect(dismiss).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId(TestIds.projectPicker.row('club')));
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId(TestIds.moveConfirm.move)).toBeOnTheScreen();
+    dismiss.mockRestore();
   });
 
   it('stays read-only for people who cannot move the task', async () => {

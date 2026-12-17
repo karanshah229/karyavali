@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { CircleAlert, Copy, FolderInput, Layers } from 'lucide-react-native';
 import * as React from 'react';
-import { AccessibilityInfo, ActivityIndicator, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Keyboard, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -185,7 +185,11 @@ export function useTaskM3(input: Input) {
           taskProject={project}
           shortId={shortId}
           onClose={() => setPickerOpen(false)}
-          onPickMove={(p) => setMoveTarget(p)}
+          onPickMove={(p) => {
+            // A title being typed gets its keyboard back when the sheet closes; it would cover T19's buttons.
+            Keyboard.dismiss();
+            setMoveTarget(p);
+          }}
         />
       ) : null}
       <ConfirmDialog
