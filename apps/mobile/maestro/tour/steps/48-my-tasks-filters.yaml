@@ -1,6 +1,15 @@
-# Tour step (wave 2, F-4b): My Tasks filter sheet. First deletes the task step 47 created.
+# Tour step (wave 2, F-4b): My Tasks filter sheet. First closes the move sheet
+# and deletes the task step 47 created.
 appId: com.karyavali.app
 ---
+- runFlow:
+    when:
+      visible:
+        id: 'project-picker.cancel'
+    commands:
+      - tapOn:
+          id: 'project-picker.cancel'
+- waitForAnimationToEnd
 - tapOn:
     id: 'task.more'
 - tapOn:

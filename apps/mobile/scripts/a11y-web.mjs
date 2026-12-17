@@ -98,8 +98,10 @@ const SCREENS = {
   'archived-tasks': sub('/archived'),
   'deleted-tasks': sub('/deleted'),
   'new-task': route('/project/new-task'),
+  'new-task-project': then(route('/project/new-task'), /^Project:/),
   task: openTask,
   'task-due': then(openTask, /^Due/),
+  'task-move': then(openTask, /^Project:/),
 };
 
 const server = opt('url') ? { url: opt('url'), close() {} } : await serveDist();

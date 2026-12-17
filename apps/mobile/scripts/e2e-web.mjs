@@ -88,6 +88,23 @@ try {
     for (const title of ['Alpha', 'Beta', 'Gamma']) await newTask(title);
     for (const title of ['Alpha', 'Beta', 'Gamma']) await text(title).waitFor();
   });
+  await step('the Project menu stays open while a typed title waits (KD-2)', async () => {
+    await page.getByRole('button', { name: 'New task' }).click();
+    await id('task.title-input').fill('Delta');
+    await id('task.project-row').click();
+    // Longer than the 1 s pause that writes the task.
+    await page.waitForTimeout(2000);
+    await id('new-task.project-menu').waitFor();
+    await shot('new-task-project');
+    await page.keyboard.press('Escape');
+    await id('task.breadcrumb-project').waitFor();
+    await id('task.project-row').click();
+    await id('project-picker.current').getByText(project, { exact: true }).waitFor();
+    await page.keyboard.press('Escape');
+    await dialog().waitFor({ state: 'detached' });
+    await page.goBack();
+    await id('project.screen').waitFor();
+  });
   await step('switch to the board', async () => {
     await page.getByRole('button', { name: 'More', exact: true }).click();
     await dialog().getByText('Board', { exact: true }).click();
