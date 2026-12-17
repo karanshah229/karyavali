@@ -1,24 +1,7 @@
 # Tour step: S1 shell on My Tasks (M0 empty state).
 appId: com.karyavali.app
 ---
-- runFlow:
-    when:
-      visible:
-        id: 'onboarding-profile.screen'
-    commands:
-      - tapOn:
-          id: 'onboarding-profile.name-input'
-      - inputText: ${NAME_4}
-      - hideKeyboard
-      - tapOn:
-          id: 'onboarding-profile.done'
-      # New account: O6 Intro follows (D18); skip it.
-      - extendedWaitUntil:
-          visible:
-            id: 'intro.screen'
-          timeout: 60000
-      - tapOn:
-          id: 'intro.skip'
+- runFlow: ../../subflows/setup.yaml
 - extendedWaitUntil:
     visible:
       id: 'my-tasks.screen|projects.screen|search.screen|inbox.screen|profile.screen'

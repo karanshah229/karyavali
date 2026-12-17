@@ -6,7 +6,6 @@ import {
   startPhoneNames,
   subscribeManualContacts,
 } from '@/features/contacts/data/contacts-service';
-import { useContactsStore } from '@/features/contacts/stores/contacts';
 import { syncTimeZone, usePrefs } from '@/features/notifications/data/prefs';
 import { startPush } from '@/features/notifications/data/push';
 import { detectAfterRefresh, flushPendingMoves } from '@/features/number-change';
@@ -19,7 +18,8 @@ import { useAuthStore } from '@/stores/auth';
 /**
  * Background work while the shell is mounted:
  * - keep manual contacts (people/{pid}/contacts) in sync;
- * - on app open, re-read contacts and re-match when access is already granted (never prompts);
+ * - on app open, re-match people and, when access is already granted, re-read contacts (never
+ *   prompts);
  * - send a name (and a language, D16) saved offline once the connection is back;
  * - M2b: push (token, taps, foreground), the prefs time zone, attachment uploads, queued
  *   WhatsApp share records and "Move my tasks" (P8) once online, number-change detection after
@@ -38,8 +38,6 @@ export function useSignedInEffects() {
   React.useEffect(() => {
     if (!pid) return;
     void (async () => {
-      const { permission } = useContactsStore.getState();
-      if (permission.status === 'denied' || permission.status === 'undetermined') return;
       await refreshContacts().catch(() => undefined);
       detectAfterRefresh();
     })();

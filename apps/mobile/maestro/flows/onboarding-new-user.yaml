@@ -1,5 +1,5 @@
 # F1 (M0 part): first launch → Welcome → Phone → Code → Your profile (name, photo skipped) →
-# Intro cards (skipped after the second) → My Tasks; the Personal project is listed under Projects.
+# First-time setup (language, contacts, notifications) → My Tasks; the Personal project is listed under Projects.
 # App data is cleared first. On the very first run test user 1 is a new account; later runs reach
 # the same end through "returning user" (no profile step), which the flow also accepts.
 appId: com.karyavali.app
@@ -74,7 +74,7 @@ tags:
     label: 'Type the sign-in code'
 - extendedWaitUntil:
     visible:
-      id: 'onboarding-profile.screen|my-tasks.screen|session.setting-up|notify.priming-card'
+      id: 'onboarding-profile.screen|setup.screen'
     timeout: 60000
 
 # O5 Your profile (new account only): Done is disabled until a name is typed.
@@ -99,46 +99,53 @@ tags:
       - hideKeyboard
       - tapOn:
           id: 'onboarding-profile.done'
-      # O6 Intro (new account only, D18): language card first (English selected), Next to the
-      # second card, then Skip. Returning users never see it.
+      # O6, first slide: language (new account only), English selected.
       - extendedWaitUntil:
           visible:
-            id: 'intro.screen'
+            id: 'setup.language'
           timeout: 60000
       - assertVisible: 'Choose your language'
       - assertVisible:
           id: 'language.option-en'
           checked: true
       - assertVisible: 'हिन्दी'
-      - takeScreenshot: onboarding-04c-intro-language
+      - takeScreenshot: onboarding-04b-setup-language
       - tapOn:
-          id: 'intro.next'
-      - extendedWaitUntil:
-          visible:
-            id: 'intro.title-1'
-          timeout: 10000
-      - takeScreenshot: onboarding-04d-intro-card
-      - tapOn:
-          id: 'intro.skip'
+          id: 'setup.next'
 
-# S1: first launch after sign-up lands on My Tasks. M2b: when the account already has Inbox
-# items, the notification priming sheet (F6) shows on top; this flow answers "Not now".
+# O6 permission slides (every account on a cleared app): why first, and the system prompt only from
+# the main button. Contacts is answered "Don't allow", notifications "Not now"; both move on.
 - extendedWaitUntil:
     visible:
-      id: 'my-tasks.screen|notify.priming-card'
+      id: 'setup.contacts'
     timeout: 60000
-- runFlow:
-    when:
-      visible:
-        id: 'notify.priming-not-now'
-    commands:
-      - takeScreenshot: onboarding-04b-notification-priming
-      - tapOn:
-          id: 'notify.priming-not-now'
+- assertVisible: 'Find people in your contacts'
+- assertNotVisible: 'Don.t allow|Deny|DENY'
+- takeScreenshot: onboarding-04c-setup-contacts
+- tapOn:
+    id: 'setup.allow'
+- extendedWaitUntil:
+    visible: 'Don.t allow|Deny|DENY'
+    timeout: 15000
+- tapOn: 'Don.t allow|Deny|DENY'
+- extendedWaitUntil:
+    visible:
+      id: 'setup.notifications'
+    timeout: 15000
+- assertVisible: "Know when you're needed"
+- assertNotVisible: 'Don.t allow|Deny|DENY'
+- takeScreenshot: onboarding-04d-setup-notifications
+- tapOn:
+    id: 'setup.not-now'
+
+# S1: first launch after sign-up lands on My Tasks. The notification card (F6) must not follow the
+# slide, even when the account already has Inbox items.
 - extendedWaitUntil:
     visible:
       id: 'my-tasks.screen'
     timeout: 60000
+- assertNotVisible:
+    id: 'notify.priming-card'
 - assertVisible: 'My Tasks'
 - takeScreenshot: onboarding-05-my-tasks
 - tapOn: 'Projects'

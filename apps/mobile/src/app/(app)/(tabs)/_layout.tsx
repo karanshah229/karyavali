@@ -7,7 +7,6 @@ import { inboxBadgeLabel } from '@karyavali/shared';
 import { tabLabelFontSize } from '@/components/navigation/tab-label';
 import { TestIds } from '@/constants/test-ids';
 import { useUnreadCount } from '@/features/inbox';
-import { IntroShellCover } from '@/features/onboarding';
 import { requestSearchFocus } from '@/features/search';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt, S } from '@/i18n';
@@ -38,76 +37,69 @@ export default function TabsLayout() {
   const { fontScale } = useWindowDimensions();
   const fontSize = Platform.OS === 'android' ? tabLabelFontSize(fontScale) : undefined;
   return (
-    <>
-      <NativeTabs
-        tintColor={colors.primary}
-        iconColor={{ default: colors.mutedForeground, selected: colors.primary }}
-        labelStyle={{
-          default: { color: colors.mutedForeground, fontSize },
-          selected: { color: colors.primary, fontSize },
-        }}
-        backgroundColor={colors.card}
+    <NativeTabs
+      tintColor={colors.primary}
+      iconColor={{ default: colors.mutedForeground, selected: colors.primary }}
+      labelStyle={{
+        default: { color: colors.mutedForeground, fontSize },
+        selected: { color: colors.primary, fontSize },
+      }}
+      backgroundColor={colors.card}
+      indicatorColor={colors.primaryTint}
+      rippleColor={ripple}
+      // Material shows only the selected label once there are 4+ tabs ("auto"); ux-spec §5 wants
+      // every label visible (lost when Inbox became the 4th tab).
+      labelVisibilityMode="labeled"
+    >
+      <NativeTabs.Trigger name="(my-tasks)" indicatorColor={colors.primaryTint}>
+        <NativeTabs.Trigger.Icon sf="checklist" md="checklist" />
+        <NativeTabs.Trigger.Label>{S.shell.tabs.myTasks}</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="(projects)" indicatorColor={colors.primaryTint}>
+        <NativeTabs.Trigger.Icon sf={{ default: 'folder', selected: 'folder.fill' }} md="folder" />
+        <NativeTabs.Trigger.Label>{S.shell.tabs.projects}</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger
+        name="(search)"
+        testID={TestIds.tabs.search}
         indicatorColor={colors.primaryTint}
-        rippleColor={ripple}
-        // Material shows only the selected label once there are 4+ tabs ("auto"); ux-spec §5 wants
-        // every label visible (lost when Inbox became the 4th tab).
-        labelVisibilityMode="labeled"
+        // F-6: tapping Search while it is open focuses the search box. tabPress fires before the
+        // tab switches, so isFocused() is true only for a repeat tap.
+        listeners={({ navigation }) => ({
+          tabPress: () => {
+            if (navigation.isFocused()) requestSearchFocus();
+          },
+        })}
       >
-        <NativeTabs.Trigger name="(my-tasks)" indicatorColor={colors.primaryTint}>
-          <NativeTabs.Trigger.Icon sf="checklist" md="checklist" />
-          <NativeTabs.Trigger.Label>{S.shell.tabs.myTasks}</NativeTabs.Trigger.Label>
-        </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="(projects)" indicatorColor={colors.primaryTint}>
-          <NativeTabs.Trigger.Icon
-            sf={{ default: 'folder', selected: 'folder.fill' }}
-            md="folder"
-          />
-          <NativeTabs.Trigger.Label>{S.shell.tabs.projects}</NativeTabs.Trigger.Label>
-        </NativeTabs.Trigger>
-        <NativeTabs.Trigger
-          name="(search)"
-          testID={TestIds.tabs.search}
-          indicatorColor={colors.primaryTint}
-          // F-6: tapping Search while it is open focuses the search box. tabPress fires before the
-          // tab switches, so isFocused() is true only for a repeat tap.
-          listeners={({ navigation }) => ({
-            tabPress: () => {
-              if (navigation.isFocused()) requestSearchFocus();
-            },
-          })}
-        >
-          <NativeTabs.Trigger.Icon sf="magnifyingglass" md="search" />
-          <NativeTabs.Trigger.Label>{S.shell.tabs.search}</NativeTabs.Trigger.Label>
-        </NativeTabs.Trigger>
-        <NativeTabs.Trigger
-          name="(inbox)"
-          indicatorColor={colors.primaryTint}
-          // iOS adds the badge value to the label natively; Android needs it spelled out (12.2).
-          accessibilityLabel={
-            Platform.OS === 'android' && badge
-              ? fmt(S.shell.inboxUnreadLabel, { n: unread })
-              : undefined
-          }
-        >
-          <NativeTabs.Trigger.Icon sf={{ default: 'tray', selected: 'tray.fill' }} md="inbox" />
-          <NativeTabs.Trigger.Label>{S.shell.tabs.inbox}</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Badge hidden={!badge}>{badge ?? undefined}</NativeTabs.Trigger.Badge>
-        </NativeTabs.Trigger>
-        <NativeTabs.Trigger
-          name="(settings)"
-          testID={TestIds.tabs.settings}
-          indicatorColor={colors.primaryTint}
-        >
-          <NativeTabs.Trigger.Icon
-            sf={{ default: 'gearshape', selected: 'gearshape.fill' }}
-            md="settings"
-          />
-          <NativeTabs.Trigger.Label>{S.shell.tabs.settings}</NativeTabs.Trigger.Label>
-        </NativeTabs.Trigger>
-      </NativeTabs>
-      {/* D18: no flash of My Tasks before a new sign-up's intro. */}
-      <IntroShellCover />
-    </>
+        <NativeTabs.Trigger.Icon sf="magnifyingglass" md="search" />
+        <NativeTabs.Trigger.Label>{S.shell.tabs.search}</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger
+        name="(inbox)"
+        indicatorColor={colors.primaryTint}
+        // iOS adds the badge value to the label natively; Android needs it spelled out (12.2).
+        accessibilityLabel={
+          Platform.OS === 'android' && badge
+            ? fmt(S.shell.inboxUnreadLabel, { n: unread })
+            : undefined
+        }
+      >
+        <NativeTabs.Trigger.Icon sf={{ default: 'tray', selected: 'tray.fill' }} md="inbox" />
+        <NativeTabs.Trigger.Label>{S.shell.tabs.inbox}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Badge hidden={!badge}>{badge ?? undefined}</NativeTabs.Trigger.Badge>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger
+        name="(settings)"
+        testID={TestIds.tabs.settings}
+        indicatorColor={colors.primaryTint}
+      >
+        <NativeTabs.Trigger.Icon
+          sf={{ default: 'gearshape', selected: 'gearshape.fill' }}
+          md="settings"
+        />
+        <NativeTabs.Trigger.Label>{S.shell.tabs.settings}</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+    </NativeTabs>
   );
 }
 

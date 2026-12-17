@@ -2,13 +2,14 @@ import { usePathname, useRouter } from 'expo-router';
 import * as React from 'react';
 
 import { useLocale } from '@/i18n';
+import { useAuthStore } from '@/stores/auth';
 import { useUiStore, whenUiHydrated } from '@/stores/ui';
 
 import { pathOnly, takeEntryLink } from './entry-link';
 import { entryTarget, shouldRedirect, tabForPath } from './home-route';
 
-/** Language of the last shell mount in this JS session (a different one means a re-mount). */
-let shellLocale: string | null = null;
+/** Last shell mount in this JS session: the same person in another language means a re-mount. */
+let lastShell: { pid: string | null; locale: string } | null = null;
 
 /**
  * Shell entry and tab memory (ux-spec S1):
@@ -16,8 +17,8 @@ let shellLocale: string | null = null;
  *   time (after sign-up). This also fixes the auth redirect landing on whichever tab matched the
  *   previous URL. A cold-start deep link (entry-link.ts) wins over the last tab, once;
  * - afterwards, remember each tab the user switches to.
- * A language change (D16) re-mounts the shell on the URL it was on (Settings → Language, or the
- * intro's language card): that is not a new entry, so nothing is redirected.
+ * A language change (D16) re-mounts the shell on the URL it was on (Settings → Language): that is
+ * not a new entry, so nothing is redirected.
  */
 export function useTabMemory() {
   const router = useRouter();
@@ -25,8 +26,9 @@ export function useTabMemory() {
   const locale = useLocale();
   const [entryPath] = React.useState(pathname);
   const [localeRemount] = React.useState(() => {
-    const remount = shellLocale !== null && shellLocale !== locale;
-    shellLocale = locale;
+    const { pid } = useAuthStore.getState();
+    const remount = lastShell !== null && lastShell.pid === pid && lastShell.locale !== locale;
+    lastShell = { pid, locale };
     return remount;
   });
   const [target, setTarget] = React.useState<string | null>(() =>

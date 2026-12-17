@@ -66,8 +66,46 @@ export const VIEWPORTS = {
   zoomed: { width: 320, height: 568 },
 };
 
-/** Opens `url` signed in as a dev test user; returns the page once My Tasks shows. */
-export async function signIn(context, url, user = 1, { prompts = false } = {}) {
+/** Goes past first-time setup (O6) with "Next" / "Not now", when it shows, to the app. */
+export async function passSetup(page) {
+  const app = page.getByRole('link', { name: 'My Tasks' });
+  const onward = page.getByTestId(/^setup\.(next|not-now)$/);
+  for (;;) {
+    await app.or(onward).first().waitFor({ timeout: 45_000 });
+    if (await app.isVisible()) return;
+    await onward.click();
+  }
+}
+
+/**
+ * Makes this browser a new device for the signed-in person, or the first device of a new account:
+ * the next page load starts with first-time setup.
+ */
+export async function resetSetup(page, { newAccount = false } = {}) {
+  await page.evaluate(async (isNew) => {
+    const request = (r) =>
+      new Promise((resolve, reject) => {
+        r.onsuccess = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
+      });
+    const db = await request(indexedDB.open('firebaseLocalStorageDb'));
+    const rows = await request(
+      db.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage').getAll(),
+    );
+    db.close();
+    const token = rows.map((r) => r.value?.stsTokenManager?.accessToken).find(Boolean);
+    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const { pid } = JSON.parse(atob(payload));
+    const state = { pendingFor: isNew ? pid : null, seen: [] };
+    localStorage.setItem('karyavali.intro', JSON.stringify({ state, version: 0 }));
+  }, newAccount);
+}
+
+/**
+ * Opens `url` signed in as a dev test user; returns the page once My Tasks shows, or with
+ * `setup: true` as soon as the code is accepted (first-time setup may be showing).
+ */
+export async function signIn(context, url, user = 1, { prompts = false, setup = false } = {}) {
   const config = JSON.parse(
     readFileSync(path.join(mobileRoot, 'firebase-config/dev/web.json'), 'utf8'),
   );
@@ -85,6 +123,6 @@ export async function signIn(context, url, user = 1, { prompts = false } = {}) {
   await page.getByTestId('onboarding-phone.continue').click();
   await page.getByTestId('onboarding-code.code-input').waitFor({ timeout: 30_000 });
   await page.getByTestId('onboarding-code.code-input').pressSequentially(code);
-  await page.getByRole('link', { name: 'My Tasks' }).waitFor({ timeout: 45_000 });
+  if (!setup) await passSetup(page);
   return page;
 }

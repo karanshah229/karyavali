@@ -11,7 +11,7 @@ appId: com.karyavali.app
       notifications: allow
 - extendedWaitUntil:
     visible:
-      id: 'onboarding-welcome.continue|onboarding-phone.screen|onboarding-code.screen|onboarding-profile.screen|my-tasks.screen|projects.screen|search.screen|inbox.screen|profile.screen|session.setting-up|session.error'
+      id: 'onboarding-welcome.continue|onboarding-phone.screen|onboarding-code.screen|onboarding-profile.screen|setup.screen|my-tasks.screen|projects.screen|search.screen|inbox.screen|profile.screen|session.setting-up|session.error'
     timeout: 60000
 # Left half-way through a sign-in (nobody is signed in yet): start clean.
 - runFlow:
@@ -49,13 +49,11 @@ appId: com.karyavali.app
       - hideKeyboard
       - tapOn:
           id: 'onboarding-profile.done'
-      # New account: O6 Intro follows (D18); skip it.
-      - extendedWaitUntil:
-          visible:
-            id: 'intro.screen'
-          timeout: 60000
-      - tapOn:
-          id: 'intro.skip'
+- extendedWaitUntil:
+    visible:
+      id: 'onboarding-welcome.continue|setup.screen|my-tasks.screen|projects.screen|search.screen|inbox.screen|profile.screen'
+    timeout: 60000
+- runFlow: setup.yaml
 - extendedWaitUntil:
     visible:
       id: 'onboarding-welcome.continue|my-tasks.screen|projects.screen|search.screen|inbox.screen|profile.screen'

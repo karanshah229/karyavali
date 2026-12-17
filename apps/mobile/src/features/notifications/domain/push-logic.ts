@@ -48,12 +48,18 @@ export function showNotificationsOffRow(
 
 export type PrimingReason = 'assign' | 'inbox';
 
+/** First-time setup just asked: the automatic priming card waits this long (KD-1). */
+export const PRIMING_SNOOZE_MS = 24 * 60 * 60 * 1000;
+
 /** The priming card shows once per reason, only while the system has never asked (F6). */
 export function shouldPrime(
   permission: PushPermission | 'unknown',
   shown: Partial<Record<PrimingReason, boolean>>,
   reason: PrimingReason,
+  snoozedAtMs: number | null,
+  nowMs: number,
 ): boolean {
+  if (snoozedAtMs !== null && nowMs - snoozedAtMs < PRIMING_SNOOZE_MS) return false;
   return permission === 'undetermined' && !shown[reason];
 }
 

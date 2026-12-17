@@ -4,6 +4,7 @@ import {
   HIDE_OFF_ROW_MS,
   permissionFromAndroid,
   permissionFromIos,
+  PRIMING_SNOOZE_MS,
   pushTarget,
   reminderHourLabel,
   shouldPrime,
@@ -30,11 +31,17 @@ describe('permission', () => {
 
 describe('priming and the notifications-off row (F6, 12.3)', () => {
   it('primes once per reason, only before the system asked', () => {
-    expect(shouldPrime('undetermined', {}, 'assign')).toBe(true);
-    expect(shouldPrime('undetermined', { assign: true }, 'assign')).toBe(false);
-    expect(shouldPrime('undetermined', { assign: true }, 'inbox')).toBe(true);
-    expect(shouldPrime('denied', {}, 'inbox')).toBe(false);
-    expect(shouldPrime('granted', {}, 'inbox')).toBe(false);
+    expect(shouldPrime('undetermined', {}, 'assign', null, 0)).toBe(true);
+    expect(shouldPrime('undetermined', { assign: true }, 'assign', null, 0)).toBe(false);
+    expect(shouldPrime('undetermined', { assign: true }, 'inbox', null, 0)).toBe(true);
+    expect(shouldPrime('denied', {}, 'inbox', null, 0)).toBe(false);
+    expect(shouldPrime('granted', {}, 'inbox', null, 0)).toBe(false);
+  });
+
+  it('waits a day after first-time setup asked (KD-1)', () => {
+    const at = 1_000_000;
+    expect(shouldPrime('undetermined', {}, 'inbox', at, at + 1000)).toBe(false);
+    expect(shouldPrime('undetermined', {}, 'inbox', at, at + PRIMING_SNOOZE_MS)).toBe(true);
   });
 
   it('hides the row for 30 days after "×"', () => {

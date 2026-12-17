@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react-native';
 
 import { useLocaleStore } from '@/i18n';
+import { useAuthStore } from '@/stores/auth';
 import { useUiStore } from '@/stores/ui';
 
 import { captureEntryLink, dropEntryLink, resetEntryLinkForTests } from './entry-link';
@@ -135,7 +136,7 @@ describe('useTabMemory', () => {
     await flush();
     mockReplace.mockClear();
     mockNavigate.mockClear();
-    // P14 Language (or the intro's language card) picks French: the screens re-mount on its URL.
+    // P14 Language picks French: the screens re-mount on its URL.
     useLocaleStore.setState({ locale: 'fr' });
     mockPathname = '/profile/language';
     await renderHook(() => useTabMemory());
@@ -144,6 +145,25 @@ describe('useTabMemory', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(useUiStore.getState().lastTab).toBe('my-tasks');
     useLocaleStore.setState({ locale: 'en' });
+  });
+
+  it('a new person who picks a language in first-time setup still starts on My Tasks', async () => {
+    useLocaleStore.setState({ locale: 'en' });
+    useAuthStore.setState({ pid: 'p1' });
+    mockPathname = '/';
+    const { unmount } = await renderHook(() => useTabMemory());
+    await flush();
+    await unmount();
+    mockReplace.mockClear();
+    useUiStore.setState({ lastTab: null });
+    useAuthStore.setState({ pid: 'p2' });
+    useLocaleStore.setState({ locale: 'hi' });
+    mockPathname = '/search';
+    await renderHook(() => useTabMemory());
+    await flush();
+    expect(mockReplace).toHaveBeenCalledWith(HOME_PATH);
+    useLocaleStore.setState({ locale: 'en' });
+    useAuthStore.setState({ pid: null });
   });
 
   it('sign-out forgets the tab', () => {

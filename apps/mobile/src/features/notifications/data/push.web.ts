@@ -32,7 +32,7 @@ export async function readPermission(): Promise<PushPermission> {
   return status;
 }
 
-/** Shows the browser's question (after the priming card's "Turn on"). */
+/** Shows the browser's question (after the setup slide or priming card). */
 export async function askPermission(): Promise<PushPermission> {
   if (supported) await Notification.requestPermission();
   const status = await readPermission();

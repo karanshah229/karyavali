@@ -75,7 +75,7 @@ The proposal is a good base: a small tab set, My Tasks as home, progressive disc
 | People picker | Search, members, contacts on app, not on app, add by number | Agree, add | "You" at the top; selected people as chips; contacts with several numbers listed per number; inline contacts priming when access is not yet granted; first-time disclosure that assigning adds the person to the project (decision #5). |
 | Invite after assigning dormant contact | "Invite on WhatsApp" right after | Change | Inline banner in the task detail with "Send on WhatsApp" and "Not now". |
 | Onboarding | Phone → OTP → Name → Avatar → Welcome | Change | Welcome → Phone → Code → Profile. Country defaults to India +91 or the last-used number's country (D1). |
-| Permissions | Contacts on first assign, notifications on first assigned | Agree, refine | M0 needs contacts for its exit test, so the People screen (Profile → People) carries the contacts ask in M0. Notifications: asked after you first assign someone, or the first time an assignment reaches your Inbox. Never at launch. iOS 18 limited contacts access is handled. |
+| Permissions | Contacts on first assign, notifications on first assigned | Agree, refine | M0 needs contacts for its exit test, so the People screen (Profile → People) carries the contacts ask in M0. Notifications: asked after you first assign someone, or the first time an assignment reaches your Inbox. iOS 18 limited contacts access is handled. **Since KD-1 (2026-12-18):** first-time setup (O6) explains and offers both once per device; the in-context asks stay for people who chose "Not now". |
 | Inbox | Assignments, mentions, comments, status, reminders, digest | Agree, add | Group several events on the same task into one row; filter All · Mentions; tapping a push opens the task with Inbox underneath, so Back lands in Inbox. |
 | M2–M4 placement | Only Linked task asked | Expand | Full placement table in section 13. Rule: nothing from a later milestone appears as a disabled or "coming soon" control. |
 
@@ -113,8 +113,9 @@ flowchart TD
     PH -->|sheet| CC[Country]
     PH --> OTP[Enter code]
     OTP -->|new user| PR[Your profile]
-    OTP -->|returning user| SHELL
-    PR --> SHELL
+    OTP -->|returning user| SU
+    PR --> SU[First-time setup: slides still to answer]
+    SU --> SHELL
   end
 
   SHELL{{App shell: tabs}}
@@ -210,7 +211,7 @@ ID prefixes: O onboarding, S shell, P profile, T tasks, J projects, X search, I 
 | O3 | Country | Pick country calling code | O2 country button | Sheet (large) | M0 |
 | O4 | Enter code | Verify OTP | O2 Send code | Push | M0 |
 | O5 | Your profile | Name (required) and photo (optional) | O4 for new users | Push, no back | M0 |
-| O6 | Intro | Language, then the core ideas in swipe cards (D16, D18) | O5 Done (new sign-up, once); P1 "Replay intro" | Full-screen modal, fade | Wave 3 |
+| O6 | First-time setup | Language, why contacts, why notifications (D16, KD-1) | O5 Done (language); first sign-in or app open on a device with a permission still undecided | Full screen in place of the shell, no back | KD-1 |
 | S1 | App shell | Tabs, tab-root headers, floating "+", offline line | After O4/O5; app launch when signed in | Root | M0 |
 | P1 | Profile and settings ("Settings" since D3) | Account, preferences, sync state, sign out | Settings tab (D3; was the avatar on any tab root) | Root of the Settings tab, pages push in its stack | M0 (subset), M1 (full) |
 | P2 | Edit profile | Change name and photo | P1 profile row | Push | M0 |
@@ -310,8 +311,8 @@ flowchart LR
   A[O1 Welcome] -->|Continue| B[O2 Phone]
   B -->|Send code| C[O4 Code]
   C -->|auto-submit| D[O5 Profile]
-  D -->|Done| I[O6 Intro]
-  I -->|Get started / Skip| E[T1 My Tasks empty]
+  D -->|Done| I[O6 First-time setup]
+  I -->|Last slide answered| E[T1 My Tasks empty]
   E -->|+| F[T2 New task]
   F -->|Return| G[Task in No due date]
 ```
@@ -319,14 +320,14 @@ flowchart LR
 1. **O1 Welcome.** Tap "Continue".
 2. **O2 Phone.** Country is preset to India +91, or the last-used number's country (D1). Android offers the SIM number through the Phone Number Hint picker; iOS offers the number from autofill. Type or pick the number; "Send code" enables once the number is valid. Tap it.
 3. **O4 Enter code.** Android fills the code from the SMS (SMS Retriever / User Consent). iOS suggests it above the keyboard. The 6th digit auto-submits; there is no Verify button.
-4. **Returning user** (profile exists): goes straight to S1, last tab, data restored. Stop here.
+4. **Returning user** (profile exists): goes to S1, last tab, data restored. On a device where a permission is still undecided, its O6 slide comes first. Stop here.
 5. **O5 Your profile.** Type a name. Photo is optional. Tap "Done".
-5a. **O6 Intro** (D18). Language card first, then five cards on the core ideas. "Skip" or "Get started" opens S1.
+5a. **O6 First-time setup** (KD-1). Language, then why contacts, then why notifications. Each permission slide can be passed with "Not now". S1 opens after the last one.
 6. In the background the app creates the **Personal** project (key `ME`, see assumption A3) with statuses To do, In progress, Done (D17; older Personal projects keep "Doing").
 7. **T1 My Tasks** shows the first-run empty state: "Add your first task" with a primary button of the same name. The floating "+" pulses once (skipped with Reduce Motion).
 8. Tap the button or "+". **T2 New task** (T3 as a draft) opens with the title focused, the keyboard up and the Project row showing "No project".
 9. Type "Buy milk", press Return. A light haptic; the task appears under "No due date" behind the sheet. The field clears for the next task.
-10. Swipe the sheet down. Done: 4 screens of onboarding, about 6 taps plus typing.
+10. Swipe the sheet down. Done: 4 screens of onboarding and up to 3 setup slides, about 9 taps plus typing.
 
 Variants:
 - **Offline at O2:** "Send code" shows the error "You're offline. Connect to the internet to get a code." The button stays enabled for retry.
@@ -423,12 +424,12 @@ Variants:
 5. App in the foreground when it arrives: no system banner; the Inbox badge increments and a light haptic fires. (iOS: foreground presentation set to badge only.)
 
 Notification permission:
-- Asked at the first meaningful moment, never at launch: right after you assign someone for the first time ("Get notified when Amit replies?"), or the first time an item reaches your Inbox ("Get notified when someone assigns you a task?"). A priming card with "Turn on notifications" and "Not now" comes first; the system dialog follows only after "Turn on".
+- First offered by first-time setup (O6), once per device. If the person chose "Not now" there, it is asked again in context: right after you assign someone for the first time ("Get notified when Amit replies?"), or the first time an item reaches your Inbox ("Get notified when someone assigns you a task?"). A priming card with "Turn on notifications" and "Not now" comes first; the system dialog follows only after "Turn on". These cards wait a day after the O6 slide, so the two never ask one after the other; "Turn on" in the Inbox and P7 works at once.
 - If off: Inbox shows a dismissable row at the top: "Notifications are off. You'll only see updates here." with "Turn on".
 
 ### F7. Contacts permission denied (M0)
 
-1. **P3 People** (M0) or the people picker (M2) shows the priming card with "Allow contacts".
+1. The O6 contacts slide, **P3 People** (M0) or the people picker (M2) explains and offers "Allow contacts".
 2. System dialog → "Don't Allow".
 3. The card changes to: "Contacts are off" / "You can still add people by phone number, or turn on contacts in Settings." Buttons: "Add by phone number" (primary) and "Open Settings".
 4. **P4 Add by phone number:** country, number, and "Name (only you see this)". "Add". The person appears in the list with that name; if they are on Karyavali their avatar loads.
@@ -671,26 +672,29 @@ States: no results → "No countries match "{q}"".
 | Photo upload failed | Continues to S1; P1 avatar shows a small alert badge and P2 says "Photo didn't upload. Try again." |
 | Offline | Allowed (profile saves locally); synced later |
 
-### O6 Intro (D16, D18)
+### O6 First-time setup (D16, KD-1)
 
-Swipe cards shown once to a new sign-up after O5 (stored per person on the phone, `karyavali.intro`; reopened if the app is closed mid-way). They describe the app as it is: the five tabs (D3), New task (T2, autosave) and the search / filter / sort bar (9.9). People who already had a profile (app update, new phone) never get it on their own. P1 Settings "Replay intro" opens it any time.
+Replaces the intro cards and "Replay intro" (D18, removed by KD-1). Up to three slides, shown in place of the app, one at a time. A slide comes only when there is something to answer:
 
-| Card | Icon | Title | Body |
-|---|---|---|---|
-| 1 | Languages | "Choose your language" | "You can change it any time in Settings → Language." + the P14 options (English selected by default; applies at once) |
-| 2 | List | "My Tasks" | "Tasks assigned to you, from every project, in one list by due date. The tabs below take you to Projects, Search, Inbox and Settings." |
-| 3 | Columns | "Projects and statuses" | "Each task in a project has a status. Projects open in List view; pick Board view, with one column per status, from the ⋯ menu." |
-| 4 | Pen | "New tasks save as you type" | "Tap + and give the task a title; it is saved once you pause. Add a project, assignee or due date if you like. There is no Save button." |
-| 5 | Magnifier | "Search, filter and sort" | "Lists have one bar: a search box, a filter and a sort. Your saved filters are at the top of the filter sheet." |
-| 6 | People | "Share with your people" | "Add people from your contacts to a project or assign them a task. Share a task on WhatsApp." |
+| Slide | Shown when | Title | Text | Buttons |
+|---|---|---|---|---|
+| Language | New sign-up, once per person on the device | "Choose your language" | "You can change it any time in Settings → Language." + the P14 options (English selected by default; applies at once) | "Next" |
+| Contacts | Contacts access never asked on this device. Not on the web (no address book) | "Find people in your contacts" | "Assign tasks to people you know, and see them by the names you use." · "Your contacts' numbers are sent to our server to check who is on Karyavali. Numbers that match no one are not stored." · "For those that match, the name and number are saved to your account so the web app can show them. Only you can see them. You can turn this off in Settings → People." | "Allow contacts" · "Not now" |
+| Notifications | Notifications never asked on this device (Android 13+, iOS, browsers with push) | "Know when you're needed" | "Get a notification when someone assigns you a task, mentions you or comments, when a task changes status, and when one is due." · "Choose which ones you get in Settings → Notifications." · "Everything still shows up in your Inbox." | "Turn on notifications" · "Not now" |
 
-| Region | Control | Behaviour |
-|---|---|---|
-| Body | Native paging scroll | Swipe between cards; each card scrolls vertically at large text |
-| Bottom | Page dots | Current dot wide and primary; read as "Card 2 of 6" |
-| Bottom | "Skip" (text button, not on the last card) · "Next" / "Get started" (primary) | Skip and Get started close it for good |
+| Case | Behaviour |
+|---|---|
+| Main button | Opens the system prompt; nothing else in setup does. Allowed, refused or failed: the next slide |
+| "Not now" | Next slide, no prompt. The permission stays undecided, so the in-context asks (P3, T10, F6) still work |
+| Answered slide | Never comes back on that device, also for another account. Permissions belong to the device |
+| Existing account on a new device, or an update from a version with the intro | Permission slides only, if undecided |
+| App closed part-way | Starts again at the first unanswered slide |
+| A permission can't be read within 3 s | Its slide is left out; the app opens |
+| Deep link or page address | Opens after the last slide |
 
-Back (Android): previous card; on the first card it closes like Skip. No swipe-to-dismiss. Screen readers hear "{title}. Card n of 6" on each change; only the card in view is exposed. Reduce Motion: "Next" jumps without the scroll animation.
+Layout: icon, title, text and points scroll; the buttons stay at the bottom and their labels wrap at 200 %. One centred column (440) in wide windows. No Back: Android back leaves the app, as on O5. Screen readers hear the title of each new slide. Stored under `karyavali.intro`, the key the intro used.
+
+testIDs: `setup.screen`, `setup.language`, `setup.contacts`, `setup.notifications`, `setup.next`, `setup.allow`, `setup.not-now`, `language.option-{locale}`.
 
 ### S1 App shell
 
@@ -732,7 +736,6 @@ iOS: large sheet with its own nav stack, "Done" at top right. Android: push with
 | General | "Default project" | Project name → picker; used by New task outside a project (D7/D8 today: the Personal project) | M1 |
 | General | "Notifications" | → P7 | M2 |
 | Data | "Import and export" | → P11 (12B.12) | M4 |
-| About | "Replay intro" | Opens O6 (D18) | Wave 3 |
 | About | "About Karyavali" | → P6 | M0 |
 | (footer) | "Sign out" | Destructive text button | M0 |
 
@@ -774,7 +777,7 @@ Three options with checkmark: "System", "Light", "Dark". Default System. Applies
 
 ### P14 Language (D16)
 
-Four options with a checkmark, each in its own script with the English name below the other three: "English", "हिन्दी" (Hindi), "Français" (French), "Deutsch" (German). Default English. Applies at once, stored on the phone and sent to `people.locale` (queued offline). Footer: "Names you give statuses, tags and templates stay as you typed them." Same list as the first O6 card.
+Four options with a checkmark, each in its own script with the English name below the other three: "English", "हिन्दी" (Hindi), "Français" (French), "Deutsch" (German). Default English. Applies at once, stored on the phone and sent to `people.locale` (queued offline). Footer: "Names you give statuses, tags and templates stay as you typed them." Same list as the first O6 slide.
 
 ### P6 About
 
@@ -3217,7 +3220,7 @@ Easing: iOS-like spring for physical moves; standard ease-out (0.2, 0, 0, 1) for
 | Icons | Tab bar: SF Symbols. Content: Lucide | Tab bar: Material Symbols. Content: Lucide |
 | OTP autofill | `oneTimeCode` suggestion above keyboard | SMS Retriever / User Consent API; Phone Number Hint API on O2 |
 | Contacts | Full / Limited (iOS 18) / Denied | Granted / Denied / "Don't ask again" |
-| Notifications permission | Asked in context (priming first) | Android 13+ runtime permission, same priming |
+| Notifications permission | Explained first (O6, then in context) | Android 13+ runtime permission, same |
 | Photo picker | PHPicker (no permission) | Android Photo Picker (no permission) |
 | Share fallback | UIActivityViewController | Android Sharesheet |
 | System bars | Status bar style follows theme | Edge-to-edge, transparent status and navigation bars |
@@ -3278,6 +3281,9 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | O5 | Title / body | Your profile / Your name and photo are shown to people you work with. |
 | O5 | Controls | Add photo · Change photo · Take photo · Choose photo · Remove photo · Name · Done |
 | O5 | Error | Enter your name. |
+| O6 | Language | Choose your language / You can change it any time in Settings → Language. / Next |
+| O6 | Contacts | Find people in your contacts / text in O6 / Allow contacts · Not now |
+| O6 | Notifications | Know when you're needed / text in O6 / Turn on notifications · Not now |
 | Shell | Offline / syncing | Offline · Changes are saved on this phone / Syncing… |
 | Shell | Tab labels | My Tasks · Projects · Inbox · Search |
 | T1 | Empty first run | Add your first task / Tasks you create or that are assigned to you show up here. / Add your first task |

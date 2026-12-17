@@ -123,7 +123,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         category: ['BROWSABLE', 'DEFAULT'],
       },
     ],
-    // Android 13+ push permission, asked only after the priming card (ux-spec F6).
+    // Android 13+ push permission, asked only after the app says why (ux-spec O6, F6).
     permissions: ['android.permission.POST_NOTIFICATIONS'],
   },
   plugins: [

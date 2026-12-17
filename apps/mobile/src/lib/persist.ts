@@ -8,3 +8,16 @@ import { createJSONStorage } from 'zustand/middleware';
  * (preferences, a contacts match cache keyed by number), so MMKV's synchronous speed buys little.
  */
 export const persistStorage = createJSONStorage(() => AsyncStorage);
+
+/** Resolves once a persisted store has been read from storage. */
+export function whenHydrated(store: {
+  persist: { hasHydrated(): boolean; onFinishHydration(done: () => void): () => void };
+}): Promise<void> {
+  if (store.persist.hasHydrated()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const unsubscribe = store.persist.onFinishHydration(() => {
+      unsubscribe();
+      resolve();
+    });
+  });
+}

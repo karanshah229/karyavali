@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, a project, tasks, mouse
+ * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, first-time setup, a project, tasks, mouse
  * drag, keyboard, right-click menu, task detail, date picker, notes, comment, attachment, search,
  * reload, history (Back), archive and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 
-import { launch, mobileRoot, serveDist, signIn, VIEWPORTS } from './test-tools/web.mjs';
+import { launch, mobileRoot, resetSetup, serveDist, signIn, VIEWPORTS } from './test-tools/web.mjs';
 
 const i = process.argv.indexOf('--url');
 const server = i > 0 ? { url: process.argv[i + 1], close() {} } : await serveDist();
@@ -72,10 +72,55 @@ async function newTask(title) {
 let failed = false;
 try {
   await step('sign in with a phone number', async () => {
-    page = await signIn(context, server.url, 1);
+    // Counts the browser's notification prompts; only the setup slide's button may open one. The
+    // permission starts undecided, whatever this browser's default is.
+    await context.addInitScript(() => {
+      const key = 'e2e.prompts';
+      const asked = () => Number(localStorage.getItem(key) ?? 0);
+      Object.defineProperty(Notification, 'permission', {
+        get: () => (asked() ? 'denied' : 'default'),
+      });
+      Notification.requestPermission = async () => {
+        localStorage.setItem(key, String(asked() + 1));
+        return 'denied';
+      };
+    });
+    page = await signIn(context, server.url, 1, { setup: true });
     page.on('pageerror', (e) => errors.push(e.message));
     if (process.env.KV_LOG) page.on('console', (m) => console.log('     ' + m.text()));
   });
+  const prompts = () => page.evaluate(() => Number(localStorage.getItem('e2e.prompts') ?? 0));
+  const home = () => page.getByRole('link', { name: 'My Tasks' });
+  await step('a new device asks about notifications, not contacts', async () => {
+    await id('setup.notifications').waitFor();
+    assert.equal(await home().count(), 0, 'the app is not open behind the slide');
+    await shot('setup-notifications');
+    await id('setup.not-now').click();
+    await home().waitFor();
+    assert.equal(await prompts(), 0, '"Not now" opened the browser prompt');
+    await page.reload();
+    await home().waitFor();
+    assert.equal(await id('setup.screen').count(), 0, 'setup came back after a reload');
+  });
+  await step(
+    'a new account: language, notifications, then the page it was heading for',
+    async () => {
+      await resetSetup(page, { newAccount: true });
+      await page.goto(`${server.url}/projects`);
+      await id('setup.language').waitFor();
+      await shot('setup-language');
+      await id('language.option-fr').click();
+      await page.getByText('Choisissez votre langue').waitFor();
+      await id('language.option-en').click();
+      await page.getByText('Choose your language').waitFor();
+      await id('setup.next').click();
+      await id('setup.notifications').waitFor();
+      assert.equal(await prompts(), 0, 'the browser prompt opened before the button');
+      await id('setup.allow').click();
+      await id('projects.new-project').waitFor();
+      assert.equal(await prompts(), 1);
+    },
+  );
   await step('create a project', async () => {
     await page.getByRole('link', { name: 'Projects' }).click();
     await id('projects.new-project').click();

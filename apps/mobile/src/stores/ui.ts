@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import type { ShellTab } from '@/features/session/home-route';
-import { persistStorage } from '@/lib/persist';
+import { persistStorage, whenHydrated } from '@/lib/persist';
 
 /** Device-local UI memory (ux-spec E11: not synced). */
 type UiState = {
@@ -25,11 +25,5 @@ export const useUiStore = create<UiState>()(
 
 /** Resolves once the persisted UI state has been read from storage. */
 export function whenUiHydrated(): Promise<void> {
-  if (useUiStore.persist.hasHydrated()) return Promise.resolve();
-  return new Promise((resolve) => {
-    const unsubscribe = useUiStore.persist.onFinishHydration(() => {
-      unsubscribe();
-      resolve();
-    });
-  });
+  return whenHydrated(useUiStore);
 }

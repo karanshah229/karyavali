@@ -87,8 +87,6 @@ export const TestIds = {
   tabs: {
     settings: 'tab.settings',
     search: 'tab.search',
-    /** Blank cover over the tabs until a new sign-up's intro opens (D18). */
-    introCover: 'tab.intro-cover',
   },
   /** T1 My Tasks (M0 empty) */
   myTasks: {
@@ -1390,19 +1388,20 @@ export const TestIds = {
     replaceConfirm: 'save-template.replace-confirm',
     limit: 'save-template.limit',
   },
-  /** O6 Intro cards and P14 Language (D16, D18) */
-  intro: {
-    screen: 'intro.screen',
-    card: (index: number) => `intro.card-${index}`,
-    title: (index: number) => `intro.title-${index}`,
-    dots: 'intro.dots',
-    skip: 'intro.skip',
-    next: 'intro.next',
-    getStarted: 'intro.get-started',
-    languageOption: (locale: string) => `language.option-${slug(locale)}`,
-    languageScreen: 'language.screen',
-    languageRow: 'profile.language-row',
-    replayRow: 'profile.replay-intro-row',
+  /** O6 First-time setup (KD-1) */
+  setup: {
+    screen: 'setup.screen',
+    slide: (step: 'language' | 'contacts' | 'notifications') => `setup.${step}`,
+    next: 'setup.next',
+    /** The button that opens the system prompt. */
+    allow: 'setup.allow',
+    notNow: 'setup.not-now',
+  },
+  /** P14 Language (D16), also on the first O6 slide */
+  language: {
+    screen: 'language.screen',
+    option: (locale: string) => `language.option-${slug(locale)}`,
+    profileRow: 'profile.language-row',
   },
   /** F-4d ix (D11) WhatsApp templates: P15 list, P16 editor, pickers, T11 template choice. */
   shareTemplates: {

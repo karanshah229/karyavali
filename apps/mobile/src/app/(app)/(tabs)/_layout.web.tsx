@@ -10,7 +10,6 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useUnreadCount } from '@/features/inbox';
-import { IntroShellCover } from '@/features/onboarding';
 import { requestSearchFocus } from '@/features/search';
 import { railWidth, RAIL_LABELS_AT, WIDE_AT } from '@/hooks/use-layout.web';
 import { fmt, S } from '@/i18n';
@@ -30,63 +29,60 @@ export default function TabsLayout() {
   const badge = inboxBadgeLabel(unread);
   const item = { wide, beside };
   return (
-    <>
-      <Tabs style={{ flex: 1, flexDirection: wide ? 'row-reverse' : 'column' }}>
-        <MainLandmark>
-          <TabSlot style={{ flex: 1 }} />
-        </MainLandmark>
-        <TabList
-          role="navigation"
-          aria-label={S.web.navigation}
-          style={
-            wide
-              ? {
-                  width: railWidth(width),
-                  flexDirection: 'column',
-                  justifyContent: 'flex-start',
-                  padding: 12,
-                  gap: 4,
-                }
-              : { flexDirection: 'row', justifyContent: 'space-between', padding: 4 }
-          }
-          className={cn('border-border bg-card', wide ? 'border-r' : 'border-t')}
-        >
-          <TabTrigger name="my-tasks" href="/" asChild>
-            <TabItem {...item} icon={ListChecks} label={S.shell.tabs.myTasks} />
-          </TabTrigger>
-          <TabTrigger name="projects" href="/projects" asChild>
-            <TabItem {...item} icon={Folder} label={S.shell.tabs.projects} />
-          </TabTrigger>
-          <TabTrigger name="search" href="/search" asChild>
-            <TabItem
-              {...item}
-              icon={Search}
-              label={S.shell.tabs.search}
-              testID={TestIds.tabs.search}
-              onRepeat={requestSearchFocus}
-            />
-          </TabTrigger>
-          <TabTrigger name="inbox" href="/inbox" asChild>
-            <TabItem
-              {...item}
-              icon={Inbox}
-              label={S.shell.tabs.inbox}
-              badge={badge}
-              accessibilityLabel={badge ? fmt(S.shell.inboxUnreadLabel, { n: unread }) : undefined}
-            />
-          </TabTrigger>
-          <TabTrigger name="settings" href="/profile" asChild>
-            <TabItem
-              {...item}
-              icon={Settings}
-              label={S.shell.tabs.settings}
-              testID={TestIds.tabs.settings}
-            />
-          </TabTrigger>
-        </TabList>
-      </Tabs>
-      <IntroShellCover />
-    </>
+    <Tabs style={{ flex: 1, flexDirection: wide ? 'row-reverse' : 'column' }}>
+      <MainLandmark>
+        <TabSlot style={{ flex: 1 }} />
+      </MainLandmark>
+      <TabList
+        role="navigation"
+        aria-label={S.web.navigation}
+        style={
+          wide
+            ? {
+                width: railWidth(width),
+                flexDirection: 'column',
+                justifyContent: 'flex-start',
+                padding: 12,
+                gap: 4,
+              }
+            : { flexDirection: 'row', justifyContent: 'space-between', padding: 4 }
+        }
+        className={cn('border-border bg-card', wide ? 'border-r' : 'border-t')}
+      >
+        <TabTrigger name="my-tasks" href="/" asChild>
+          <TabItem {...item} icon={ListChecks} label={S.shell.tabs.myTasks} />
+        </TabTrigger>
+        <TabTrigger name="projects" href="/projects" asChild>
+          <TabItem {...item} icon={Folder} label={S.shell.tabs.projects} />
+        </TabTrigger>
+        <TabTrigger name="search" href="/search" asChild>
+          <TabItem
+            {...item}
+            icon={Search}
+            label={S.shell.tabs.search}
+            testID={TestIds.tabs.search}
+            onRepeat={requestSearchFocus}
+          />
+        </TabTrigger>
+        <TabTrigger name="inbox" href="/inbox" asChild>
+          <TabItem
+            {...item}
+            icon={Inbox}
+            label={S.shell.tabs.inbox}
+            badge={badge}
+            accessibilityLabel={badge ? fmt(S.shell.inboxUnreadLabel, { n: unread }) : undefined}
+          />
+        </TabTrigger>
+        <TabTrigger name="settings" href="/profile" asChild>
+          <TabItem
+            {...item}
+            icon={Settings}
+            label={S.shell.tabs.settings}
+            testID={TestIds.tabs.settings}
+          />
+        </TabTrigger>
+      </TabList>
+    </Tabs>
   );
 }
 

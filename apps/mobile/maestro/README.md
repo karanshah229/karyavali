@@ -91,7 +91,7 @@ login`) and firebase-admin from `functions/node_modules`.
 
 | Flow | Tags | Covers |
 |---|---|---|
-| `onboarding-new-user.yaml` | onboarding, smoke | Cleared app → Welcome → Phone (Send code disabled until valid) → Code → Your profile (name, photo skipped; Done disabled until a name) → My Tasks; Personal project in Projects. Later runs pass through the returning-user path |
+| `onboarding-new-user.yaml` | onboarding, smoke | Cleared app → Welcome → Phone (Send code disabled until valid) → Code → Your profile (name, photo skipped; Done disabled until a name) → First-time setup (language; contacts slide, system dialog "Don't allow"; notifications slide, "Not now") → My Tasks; Personal project in Projects. Later runs pass through the returning-user path |
 | `sign-out-and-in.yaml` | auth, smoke | Sign out alert (Cancel, copy), sign out → Welcome, sign in again → same name and number, no profile step |
 | `profile-edit-name.yaml` | profile | Edit profile: Save disabled until changed / when empty, save a new name, restore it |
 | `appearance-dark.yaml` | profile, appearance | Dark applies, stays after restart, back to System. Needs the options to expose `checked` |
@@ -187,6 +187,7 @@ When a hybrid Maestro step fails, `failure.png` and `failure.xml` (uiautomator d
 | `subflows/as-user-<n>.yaml` | Opens the app signed in as test user n on My Tasks, signing out someone else first |
 | `subflows/as-user.yaml` | The generic version (PHONE, SHOWN, CODE, NAME, CONTACTS_PERMISSION) |
 | `subflows/sign-in.yaml` | Welcome → … → My Tasks, filling "Your profile" for a new number |
+| `subflows/setup.yaml` | Goes past First-time setup (O6) with "Next" / "Not now"; no system prompt. Used by `sign-in` and `as-user` |
 | `subflows/sign-out.yaml` | Profile → Sign out → confirm → Welcome |
 | `subflows/open-profile.yaml` | Header avatar → Profile |
 | `subflows/pick-country.yaml` | Country sheet → COUNTRY_NAME / COUNTRY_REGION |
@@ -232,8 +233,9 @@ put back to Board in step 36), J18 Fields, J20 Rules, J21 New rule, I1 Inbox, P7
 Import and export, P9 Groups, J22 Templates. Attachments, the viewer and push need data or another
 app and are covered by the hybrids, not the tour.
 
-Steps 52–54 (D16, D18) open O6 Intro with Settings → "Replay intro" (language card, then the My
-Tasks card) and P14 Language, so they are captured on every run, not only for a new account.
+Steps 041–043 (KD-1; they sort between 04 and 05) are O6 First-time setup. The contacts and
+notifications slides show on every run, because the app data is cleared; the language slide, like "Your
+profile", only while user 4 is new. Step 54 is P14 Language, which has the same list of languages.
 
 Steps 55–57 (F-4d ix) show P15 WhatsApp templates, P16 the Detailed built-in (preview with the
 example task) and T11 for "Plan the trip" with the template list open.

@@ -43,7 +43,7 @@ export async function loadPermission(): Promise<ContactsPermission> {
   return permission;
 }
 
-/** Shows the system prompt (only from "Allow contacts", never by itself). */
+/** Shows the system prompt (only from an "Allow contacts" button, never by itself). */
 export async function requestPermission(): Promise<ContactsPermission> {
   const permission = toPermission(await Contacts.requestPermissionsAsync());
   useContactsStore.getState().set({ permission });

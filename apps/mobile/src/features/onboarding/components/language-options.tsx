@@ -10,7 +10,7 @@ import { APP_LOCALES, LOCALE_ENGLISH_NAMES, LOCALE_NATIVE_NAMES, useLocale } fro
 import { chooseLocale } from '../data/locale';
 
 /**
- * The four languages, each in its own script with a checkmark (O6 first card, P14). Applies at
+ * The four languages, each in its own script with a checkmark (O6 first slide, P14). Applies at
  * once; the English name follows for the other three so everyone can find theirs.
  */
 export function LanguageOptions({ footer }: { footer?: string }) {
@@ -24,7 +24,7 @@ export function LanguageOptions({ footer }: { footer?: string }) {
           return (
             <ListRow
               key={l}
-              testID={TestIds.intro.languageOption(l)}
+              testID={TestIds.language.option(l)}
               title={native}
               subtitle={english === native ? null : english}
               selected={locale === l}

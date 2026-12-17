@@ -34,7 +34,7 @@ import { NS } from '../strings';
 
 /**
  * Push through React Native Firebase messaging (decisions-log 2026-12-05; ux-spec 12.16, F6):
- * - the permission is never asked cold: only from the priming card or "Turn on" (F6);
+ * - the permission is never asked cold: only from the setup slide (O6), the priming card or "Turn on" (F6);
  * - this install's FCM token lives at people/{pid}/devices/{deviceId} (re-written on refresh,
  *   deleted on sign-out; Functions drop tokens FCM rejects);
  * - foreground: no banner (Android shows none for FCM in the foreground; iOS presentation is
@@ -71,7 +71,7 @@ export async function readPermission(): Promise<PushPermission> {
   return status;
 }
 
-/** Shows the system dialog (after the priming card's "Turn on"). Registers the device when allowed. */
+/** Shows the system dialog (after the setup slide or priming card). Registers the device when allowed. */
 export async function askPermission(): Promise<PushPermission> {
   let status: PushPermission;
   try {

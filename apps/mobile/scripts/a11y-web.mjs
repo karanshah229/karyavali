@@ -17,7 +17,15 @@ import path from 'node:path';
 
 import { AxeBuilder } from '@axe-core/playwright';
 
-import { launch, mobileRoot, serveDist, signIn, VIEWPORTS } from './test-tools/web.mjs';
+import {
+  launch,
+  mobileRoot,
+  passSetup,
+  resetSetup,
+  serveDist,
+  signIn,
+  VIEWPORTS,
+} from './test-tools/web.mjs';
 
 const opt = (name) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -61,6 +69,14 @@ const myTasks = async (page) => {
   await page.getByRole('link', { name: 'My Tasks' }).filter({ visible: true }).first().click();
 };
 
+/** O6 as a new account sees it; kept last in the list and answered after the round. */
+const setup = (slide) => async (page) => {
+  await resetSetup(page, { newAccount: true });
+  await page.goto(page.kv.url);
+  if (slide !== 'language') await page.getByTestId('setup.next').click();
+  await page.getByTestId(`setup.${slide}`).waitFor();
+};
+
 const SCREENS = {
   'my-tasks': myTasks,
   'my-tasks-filter': then(myTasks, 'Filter'),
@@ -100,6 +116,8 @@ const SCREENS = {
   'new-task': route('/project/new-task'),
   task: openTask,
   'task-due': then(openTask, /^Due/),
+  'setup-language': setup('language'),
+  'setup-notifications': setup('notifications'),
 };
 
 const server = opt('url') ? { url: opt('url'), close() {} } : await serveDist();
@@ -187,6 +205,7 @@ try {
           await page.screenshot({ path: path.join(out, `FAILED-${screen}-${theme}-${size}.png`) });
         }
       }
+      if (await page.getByTestId('setup.screen').isVisible()) await passSetup(page);
     }
 } finally {
   await browser.close();

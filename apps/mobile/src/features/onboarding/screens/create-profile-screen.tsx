@@ -13,7 +13,7 @@ import { cleanName, NAME_MAX, saveProfile } from '@/features/profile/data/save-p
 import { S } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
-import { useIntroStore } from '../stores/intro';
+import { useSetupStore } from '../stores/setup';
 
 /** O5 Your profile (ux-spec §10): name (required) and photo (optional), no Back. */
 export function CreateProfileScreen() {
@@ -31,8 +31,8 @@ export function CreateProfileScreen() {
     }
     if (!pid || saving) return;
     setSaving(true);
-    // O6 Intro follows for this new account (D18); set before the shell opens.
-    useIntroStore.getState().markNewSignUp(pid);
+    // O6 starts with the language slide for this new account; set before the app opens.
+    useSetupStore.getState().markNewSignUp(pid);
     try {
       await saveProfile(pid, name, photo ? { kind: 'set', uri: photo } : { kind: 'keep' });
     } finally {

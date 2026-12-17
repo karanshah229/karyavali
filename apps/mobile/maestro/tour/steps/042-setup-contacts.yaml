@@ -1,0 +1,16 @@
+# Tour step (KD-1): O6 First-time setup, why contacts are used. App data is cleared and permissions
+# are revoked by step 01, so every tour user gets it.
+appId: com.karyavali.app
+---
+- runFlow:
+    when:
+      visible:
+        id: 'setup.next'
+    commands:
+      - tapOn:
+          id: 'setup.next'
+- extendedWaitUntil:
+    visible:
+      id: 'setup.contacts'
+    timeout: 15000
+- waitForAnimationToEnd

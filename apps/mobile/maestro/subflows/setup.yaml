@@ -1,0 +1,14 @@
+# O6 First-time setup: goes past every slide shown, without a system prompt. Permission slides come
+# once per install (so after cleared app data too); the language slide only after "Your profile".
+# Waits for the app behind it or for another screen a sign-in can end on.
+appId: com.karyavali.app
+---
+- repeat:
+    times: 3
+    while:
+      visible:
+        id: 'setup.screen'
+    commands:
+      - tapOn:
+          id: 'setup.next|setup.not-now'
+      - waitForAnimationToEnd

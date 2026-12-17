@@ -3,7 +3,6 @@ import {
   ArrowDownUp,
   Bell,
   CircleAlert,
-  CirclePlay,
   Info,
   Languages,
   MessageCircle,
@@ -36,7 +35,6 @@ import { IES } from '@/features/import-export/strings';
 import { readPermission } from '@/features/notifications/data/push';
 import { useNotifyLocal } from '@/features/notifications/stores/notify-local';
 import { NS } from '@/features/notifications/strings';
-import { INTRO_PATH } from '@/features/onboarding/hooks/use-intro-gate';
 import { OS } from '@/features/onboarding/strings';
 import { signOutAndClear } from '@/features/session/firebase-session';
 import { shareTemplatesHref } from '@/features/share-templates/navigation';
@@ -150,7 +148,7 @@ export function ProfileScreen() {
             onPress={() => router.push('/profile/appearance')}
           />
           <ListRow
-            testID={TestIds.intro.languageRow}
+            testID={TestIds.language.profileRow}
             icon={Languages}
             title={OS.language.row}
             value={LOCALE_NATIVE_NAMES[locale]}
@@ -187,12 +185,6 @@ export function ProfileScreen() {
         </ListSection>
 
         <ListSection>
-          <ListRow
-            testID={TestIds.intro.replayRow}
-            icon={CirclePlay}
-            title={OS.replayIntro}
-            onPress={() => router.push(INTRO_PATH as never)}
-          />
           <ListRow
             testID={TestIds.profile.aboutRow}
             icon={Info}

@@ -41,7 +41,7 @@ appId: com.karyavali.app
     label: 'Type the sign-in code'
 - extendedWaitUntil:
     visible:
-      id: 'onboarding-profile.screen|my-tasks.screen|session.setting-up'
+      id: 'onboarding-profile.screen|setup.screen|my-tasks.screen|session.setting-up'
     timeout: 60000
 # New account: "Your profile". Photo skipped.
 - runFlow:
@@ -55,13 +55,11 @@ appId: com.karyavali.app
       - hideKeyboard
       - tapOn:
           id: 'onboarding-profile.done'
-      # New account: O6 Intro follows (D18); skip it.
-      - extendedWaitUntil:
-          visible:
-            id: 'intro.screen'
-          timeout: 60000
-      - tapOn:
-          id: 'intro.skip'
+- extendedWaitUntil:
+    visible:
+      id: 'setup.screen|my-tasks.screen|projects.screen|search.screen|inbox.screen|profile.screen'
+    timeout: 60000
+- runFlow: setup.yaml
 # Any tab root (a returning user may land on another tab; onboarding-new-user checks the
 # landing tab itself), then My Tasks.
 - extendedWaitUntil:

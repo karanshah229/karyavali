@@ -1,23 +1,38 @@
 import { Stack } from 'expo-router';
 import * as React from 'react';
+import { View } from 'react-native';
 
+import { MainLandmark } from '@/components/main-landmark';
 import { PrimingSheetHost } from '@/features/notifications';
 import { NumberChangedHost } from '@/features/number-change';
-import { useIntroGate } from '@/features/onboarding/hooks/use-intro-gate';
+import { SetupScreen, useSetup } from '@/features/onboarding';
 import { useSignedInEffects } from '@/features/session/use-signed-in-effects';
 import { useTabMemory } from '@/features/session/use-tab-memory';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export const unstable_settings = { initialRouteName: '(tabs)' };
 
-/** Signed-in area: the tab shell (Settings is a tab, D3) plus task detail over it. */
+/**
+ * Signed-in area. O6 First-time setup takes the place of the whole app until it is answered, so
+ * nothing in the app can ask for a permission before its slide; the page the person was heading for
+ * opens after it.
+ */
 export default function AppLayout() {
+  const { step, ready } = useSetup();
+  if (!step) return <Shell />;
+  return (
+    <MainLandmark>
+      {ready ? <SetupScreen step={step} /> : <View className="flex-1 bg-background" />}
+    </MainLandmark>
+  );
+}
+
+/** The tab shell (Settings is a tab, D3) plus task detail over it. */
+function Shell() {
   const { colors } = useColorScheme();
   useSignedInEffects();
   // Opens the last-used tab (My Tasks the first time) and remembers tab switches (ux-spec S1).
   useTabMemory();
-  // O6 Intro once after a new sign-up (D18); replayed from Settings.
-  useIntroGate();
   return (
     <>
       <Stack
@@ -29,11 +44,6 @@ export default function AppLayout() {
         <Stack.Screen name="(tabs)" />
         {/* Task detail, new task (D7/D8) and History, pushed over the tabs (tab bar hidden). */}
         <Stack.Screen name="project" />
-        {/* O6 Intro cards (D18): full screen over the shell, closed only by its own buttons. */}
-        <Stack.Screen
-          name="intro"
-          options={{ presentation: 'fullScreenModal', gestureEnabled: false, animation: 'fade' }}
-        />
       </Stack>
       {/* M2b: notification priming card (F6) and P8 Number changed (F9). */}
       <PrimingSheetHost />

@@ -1,4 +1,4 @@
-# Tour step: O5 Your profile (only for a new account; a returning tour user lands on My Tasks).
+# Tour step: O5 Your profile (only for a new account; a returning tour user goes to step 042).
 appId: com.karyavali.app
 ---
 - tapOn:
@@ -8,6 +8,6 @@ appId: com.karyavali.app
     label: 'Type the sign-in code'
 - extendedWaitUntil:
     visible:
-      id: 'onboarding-profile.screen|my-tasks.screen|projects.screen|search.screen'
+      id: 'onboarding-profile.screen|setup.screen'
     timeout: 60000
 - waitForAnimationToEnd

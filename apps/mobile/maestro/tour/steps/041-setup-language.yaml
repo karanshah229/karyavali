@@ -1,0 +1,19 @@
+# Tour step (KD-1): O6 First-time setup, language slide (only for a new account, like step 04).
+appId: com.karyavali.app
+---
+- runFlow:
+    when:
+      visible:
+        id: 'onboarding-profile.screen'
+    commands:
+      - tapOn:
+          id: 'onboarding-profile.name-input'
+      - inputText: ${NAME_4}
+      - hideKeyboard
+      - tapOn:
+          id: 'onboarding-profile.done'
+- extendedWaitUntil:
+    visible:
+      id: 'setup.screen'
+    timeout: 60000
+- waitForAnimationToEnd

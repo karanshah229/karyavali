@@ -48,6 +48,13 @@ const [a, b] = await Promise.all([
   signIn(contextA, server.url, 1, { prompts: true }),
   signIn(contextB, server.url, 2),
 ]);
+// A said "Not now" in first-time setup; the in-context card may ask again a day later (KD-1).
+await a.evaluate(() => {
+  const stored = JSON.parse(localStorage.getItem('karyavali.notify'));
+  stored.state.primingSnoozedAt -= 24 * 60 * 60 * 1000;
+  localStorage.setItem('karyavali.notify', JSON.stringify(stored));
+});
+await a.reload();
 const id = (page, testId) => page.getByTestId(testId).filter(visible);
 const pidOf = async (phone) =>
   (await db.collection('people').where('phoneE164', '==', `+91${phone}`).get()).docs[0]?.id;

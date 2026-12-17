@@ -11,7 +11,7 @@ import { OS } from '../strings';
 export function LanguageScreen() {
   return (
     <ScrollView
-      testID={TestIds.intro.languageScreen}
+      testID={TestIds.language.screen}
       className="flex-1 bg-background"
       contentContainerClassName="p-4"
     >

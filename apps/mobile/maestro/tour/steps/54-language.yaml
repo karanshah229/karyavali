@@ -1,12 +1,14 @@
-# Tour step (D16): P14 Language. Skip closes the replayed intro back to Settings.
+# Tour step (D16): P14 Language from the Settings tab.
 appId: com.karyavali.app
 ---
-- tapOn:
-    id: 'intro.skip'
-- extendedWaitUntil:
-    visible:
-      id: 'profile.screen'
-    timeout: 15000
+- repeat:
+    while:
+      notVisible:
+        id: 'projects.screen|inbox.screen|my-tasks.screen|search.screen|profile.screen'
+    times: 5
+    commands:
+      - back
+- runFlow: ../../subflows/open-profile.yaml
 - scrollUntilVisible:
     element:
       id: 'profile.language-row'

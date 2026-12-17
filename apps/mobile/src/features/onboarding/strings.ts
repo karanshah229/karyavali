@@ -4,41 +4,30 @@ import { de } from './strings.de';
 import { fr } from './strings.fr';
 import { hi } from './strings.hi';
 
-/** O6 Intro cards and P14 Language strings (ux-spec O6, P14; D16, D18). */
+/** O6 First-time setup and P14 Language strings (ux-spec O6, P14; D16, KD-1). */
 const en = {
-  intro: {
-    skip: 'Skip',
+  setup: {
     next: 'Next',
-    getStarted: 'Get started',
-    skipLabel: 'Skip the intro',
-    /** Read by screen readers when a card comes into view; also the page dots' label. */
-    position: 'Card {n} of {total}',
-    announce: '{title}. Card {n} of {total}',
     language: {
       title: 'Choose your language',
       body: 'You can change it any time in Settings → Language.',
     },
-    cards: {
-      myTasks: {
-        title: 'My Tasks',
-        body: 'Tasks assigned to you, from every project, in one list by due date. The tabs below take you to Projects, Search, Inbox and Settings.',
-      },
-      projects: {
-        title: 'Projects and statuses',
-        body: 'Each task in a project has a status. Projects open in List view; pick Board view, with one column per status, from the ⋯ menu.',
-      },
-      newTask: {
-        title: 'New tasks save as you type',
-        body: 'Tap + and give the task a title; it is saved once you pause. Add a project, assignee or due date if you like. There is no Save button.',
-      },
-      find: {
-        title: 'Search, filter and sort',
-        body: 'Lists have one bar: a search box, a filter and a sort. Your saved filters are at the top of the filter sheet.',
-      },
-      people: {
-        title: 'Share with your people',
-        body: 'Add people from your contacts to a project or assign them a task. Share a task on WhatsApp.',
-      },
+    /** States what contacts-service.ts and phone-names.ts do once contacts are allowed. */
+    contacts: {
+      title: 'Find people in your contacts',
+      body: 'Assign tasks to people you know, and see them by the names you use.',
+      points: [
+        "Your contacts' numbers are sent to our server to check who is on Karyavali. Numbers that match no one are not stored.",
+        'For those that match, the name and number are saved to your account so the web app can show them. Only you can see them. You can turn this off in Settings → People.',
+      ],
+    },
+    notifications: {
+      title: "Know when you're needed",
+      body: 'Get a notification when someone assigns you a task, mentions you or comments, when a task changes status, and when one is due.',
+      points: [
+        'Choose which ones you get in Settings → Notifications.',
+        'Everything still shows up in your Inbox.',
+      ],
     },
   },
   language: {
@@ -46,7 +35,6 @@ const en = {
     row: 'Language',
     footer: 'Names you give statuses, tags and templates stay as you typed them.',
   },
-  replayIntro: 'Replay intro',
 } as const;
 
 export type OnboardingStrings = typeof en;

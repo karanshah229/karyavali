@@ -21,6 +21,8 @@ There is no second app. Screens, rules, strings and domain logic are shared.
 - Contacts: the phone app saves the names of contacts who are on Karyavali ("Names on the web app"), and
   the web shows them. Mobile browsers with a contact picker offer it. Adding by number always works.
 - Push: browser notifications, shown by `public/sw.js` while the browser runs.
+- First-time setup (O6): no contacts slide; the notifications slide shows only where the browser has push and
+  has not been asked.
 - "Save to Photos" and the share sheet become downloads. Take photo uses the webcam.
 - The full list of remaining differences: `web-gaps.md`.
 

@@ -1,0 +1,11 @@
+# Tour step (KD-1): O6 First-time setup, why notifications are sent (Android 13+). "Not now" on the
+# contacts slide shows no system prompt.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'setup.not-now'
+- extendedWaitUntil:
+    visible:
+      id: 'setup.notifications'
+    timeout: 15000
+- waitForAnimationToEnd

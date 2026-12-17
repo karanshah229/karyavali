@@ -19,7 +19,7 @@ export function flushPendingLocale(): Promise<void> {
 }
 
 /**
- * O6 language card and P14 Language: applies at once on this phone, then saves it to the people
+ * O6 language slide and P14 Language: applies at once on this phone, then saves it to the people
  * doc in the background (server text such as pushes follows people.locale, D16).
  */
 export function chooseLocale(locale: AppLocale): void {

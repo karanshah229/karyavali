@@ -9,12 +9,12 @@ afterEach(() => setLocale('en'));
 
 describe('onboarding strings (D16)', () => {
   it.each([
-    ['en', 'Get started'],
-    ['hi', 'शुरू करें'],
-    ['fr', 'Commencer'],
-    ['de', 'Los geht’s'],
+    ['en', 'Next'],
+    ['hi', 'आगे'],
+    ['fr', 'Suivant'],
+    ['de', 'Weiter'],
   ] as const)('%s', (lang, text) => {
     setLocale(lang);
-    expect(OS.intro.getStarted).toBe(text);
+    expect(OS.setup.next).toBe(text);
   });
 });
