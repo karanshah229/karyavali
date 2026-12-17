@@ -159,5 +159,11 @@ export const fr: Translation<TaskStrings> = {
     titlePlaceholder: 'Nouvelle tâche',
     projectPickerTitle: 'Projet',
     addAnother: 'Ajouter une autre tâche',
+    personalDetail: 'Conservée dans {name}',
+    noOtherProjects:
+      'Vous n’avez aucun autre projet où ajouter des tâches. Vous pouvez en créer un dans Projets.',
+    notReadyTitle: 'Préparation en cours',
+    notReadyBody:
+      'Votre projet Personal est en cours de création. Il faut une connexion à Internet. Cet écran s’ouvrira tout seul.',
   },
 };

@@ -41,6 +41,7 @@ import {
 } from '@karyavali/shared';
 
 import { EmptyState } from '@/components/empty-state';
+import { ActionSheet } from '@/components/ui/action-sheet';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -212,7 +213,7 @@ export function TaskDetailScreen({
   );
 }
 
-function DetailSkeleton() {
+export function DetailSkeleton() {
   return (
     <View
       testID={TestIds.task.skeleton}
@@ -288,6 +289,11 @@ export type TaskDraftController = {
   pickAssignees(result: PeoplePickerResult): void;
   /** Projects the draft can go to (the Personal one reads "No project"). */
   projects: readonly ProjectDoc[];
+  /** Line above them: still loading, or no other project to pick (KD-2). */
+  projectsNote: string | null;
+  /** The Project menu. While it is open the draft is not written (KD-2). */
+  projectMenuOpen: boolean;
+  setProjectMenuOpen(open: boolean): void;
 };
 
 export function TaskDetail({
@@ -357,7 +363,6 @@ export function TaskDetail({
   const priorityMenu = React.useRef<MenuHandle>(null);
   const moreMenu = React.useRef<MenuHandle>(null);
   const addMenu = React.useRef<MenuHandle>(null);
-  const projectMenu = React.useRef<MenuHandle>(null);
   const dateSheet = React.useRef<DateSheetHandle>(null);
   const tagSheet = React.useRef<TagSheetHandle>(null);
   const editor = React.useRef<DescriptionEditorHandle>(null);
@@ -948,7 +953,7 @@ export function TaskDetail({
               icon={Folder}
               label={T.detail.project}
               readOnly={draft ? false : !m3.canMove || m3.moving}
-              onPress={draft ? () => projectMenu.current?.present() : m3.startMove}
+              onPress={draft ? () => draft.setProjectMenuOpen(true) : m3.startMove}
               accessibilityLabel={fmt(T.detail.projectRowLabel, { name: projectName })}
             >
               <Text className={project?.personal ? 'text-muted-foreground' : undefined}>
@@ -1381,21 +1386,20 @@ export function TaskDetail({
           }}
         />
         {draft ? (
-          <OptionMenu
-            ref={projectMenu}
+          <ActionSheet
+            open={draft.projectMenuOpen}
+            onClose={() => draft.setProjectMenuOpen(false)}
             title={T.newTask.projectPickerTitle}
-            sections={[
-              {
-                options: draft.projects.map((p) => ({
-                  key: p.id,
-                  label: p.personal ? T.detail.noProject : p.name,
-                  checked: p.id === task.projectId,
-                  testID: TestIds.newTask.projectOption(p.id),
-                })),
-              },
-            ]}
+            message={draft.projectsNote ?? undefined}
+            actions={draft.projects.map((p) => ({
+              key: p.id,
+              label: p.personal ? T.detail.noProject : p.name,
+              detail: p.personal ? fmt(T.newTask.personalDetail, { name: p.name }) : undefined,
+              checked: p.id === task.projectId,
+              onPress: () => draft.setProject(p.id),
+              testID: TestIds.newTask.projectOption(p.id),
+            }))}
             testID={TestIds.newTask.projectMenu}
-            onSelect={(key) => draft.setProject(key)}
           />
         ) : null}
         {rights.manageAssignees ? (

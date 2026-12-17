@@ -973,12 +973,12 @@ There is no collapsed quick-add sheet. Every "New task" entry pushes T3 in a dra
 |---|---|
 | Title | Focused with the keyboard up, placeholder "New task". Empty on blur is not an error |
 | Breadcrumb (project · task ID) | Not shown until the task is written; then project · "Pending" until the number arrives (offline too) |
-| Project row | From My Tasks: the Personal project, shown as "No project". From a project: that project. Before the first write: a menu of the projects where you can add tasks (Owner or Member; Viewer and archived projects are not listed; "No project" for Personal); changing it resets status and tags. Nothing is written in a project where you are a Viewer |
+| Project row | From My Tasks: the Personal project, shown as "No project". From a project: that project. Before the first write: a menu of the projects where you can add tasks (Owner or Member; Viewer and archived projects are not listed; "No project" for Personal, with the line "Kept in {its name}"); changing it resets status and tags. The task is not written while the menu is open, so the choice is where it is created. While projects load the menu says "Loading projects"; with nothing else to pick, "You have no other projects to add tasks to. You can make one in Projects." (KD-2). Nothing is written in a project where you are a Viewer |
 | Status, Due date | Prefilled from the entry point (column status, calendar day); else the first Not started status, no date |
 | Status, Assignees, Due date, Priority, Tags, Notes | Editable in the draft; included when the task is written (assignees right after, through T10's assign) |
 | Header Share / ⋯, completion circle, custom fields, Subtasks, Checklist, Relations, Attachments, Add details, Comments / History | Appear once the task is written |
 
-Writing: nothing is written until the title has text and the user pauses ~1 s or leaves the title (or the screen); then the task is created once (a second trigger never creates another) and the screen is an ordinary T3 (autosave; the Project row is the Move flow, online only). Leaving with an empty title discards the draft silently. Offline: created as a local write like any task; the ID shows "Pending".
+Writing: nothing is written until the title has text and the user pauses ~1 s or leaves the title (or the screen); then the task is created once (a second trigger never creates another; with the Project menu open it waits until the menu closes) and the screen is an ordinary T3 (autosave; the Project row is the Move flow, online only). Leaving with an empty title discards the draft silently. Right after sign-up, before the server has made the Personal project: "Getting things ready" / "Your Personal project is being made. This needs the internet, and opens by itself when it is ready." (KD-2). Offline: created as a local write like any task; the ID shows "Pending".
 
 After the task is written, a header "+" ("Add another task") opens a fresh draft in the same context.
 
@@ -996,7 +996,7 @@ Push; tab bar hidden. Scrollable content, nav bar on top.
 | Breadcrumb | Text buttons | Project icon + "Home setup" · "HOME-12" (or "Pending") | Project → J3. ID long-press → "Copy". If subtask: second line "Subtask of HOME-3 Set up office" → that task |
 | Title row | Completion circle (44 pt target) + title | Title `title2` 22/28 semibold | Title editable in place (tap); multiline; Return ends editing. Empty title on blur restores the previous one with "A task needs a title." |
 | Properties (inset grouped; order per F-4d iii/xiii) | "Status" row (first) | Columns icon · "Doing" + Blocked badge (M2) (D5: no type icon or colour) | → T4 |
-| Properties | "Project" row | Folder icon · project name; the Personal project reads "No project" (D7) | → the existing "Move to project…" flow (T15 move → T19 confirm, online only). Read-only when moving isn't allowed |
+| Properties | "Project" row | Folder icon · project name; the Personal project reads "No project" (D7) | → the existing "Move to project…" flow (T15 move → T19 confirm, online only). Opens with only one project too: T15 shows where the task is and says there is no other (KD-2). Read-only when moving isn't allowed (Viewers, task-only people, archived) |
 | Properties (M2) | "Assignees" row | Facepile + names ("Amit, Rajesh") or "Add" | → T10. With 2+ assignees: second line "Anyone can complete" / "Everyone completes · 1 of 2 done" |
 | Properties | "Due date" row | Calendar icon · value or "Add" (muted) | → T5. Overdue value in `--destructive` + "Overdue" text |
 | Properties | "Priority" row | Priority icon · "High" or "None" | → T6 menu |
@@ -1909,7 +1909,7 @@ Row states:
 | Ticked in this sheet | Filled check, subtitle "Added" | — |
 | Already had this task before the sheet opened | Dimmed, filled check, "Already here", not tappable | — |
 | You only view that project | Dimmed, "You can view this project", not tappable | Same |
-| The task's own project | Not listed | Not listed |
+| The task's own project | Not listed | First row, checked, "This task is here now", not tappable (KD-2) |
 
 Interactions (Add mode):
 - Tap an eligible row: if this is your first Linked task into a project with other people, T18 opens first. Then the row ticks, light haptic, announcement "Added to Home setup". The Linked task goes to the first status of the original's type in that project.
@@ -1920,14 +1920,14 @@ Interactions (Move mode): tap a row → T19. Offline: the tapped row shows an in
 
 | State | Shows |
 |---|---|
-| Loading | Rows from cache at once (projects are always cached) |
-| Move mode, no eligible project | Empty state: "No other projects" / "Make another project to move tasks into it." No button |
+| Loading | Rows from cache at once (projects are always cached); placeholder rows until the first answer, never the empty state (KD-2) |
+| Move mode, no eligible project | Under the task's own project, the empty state: "No other projects" / "Make another project to move tasks into it." No button |
 | Offline (Add) | Works; the new card shows "Pending" |
 | Offline (Move) | Inline line on the tapped row (above) |
 
 Accessibility: Add-mode rows are checkboxes with state: "Home setup, 4 people, not selected" / "…, added" / "Work, already here, dimmed". Move-mode rows are buttons. After closing, focus returns to the ⋯ button.
 
-testIDs: `project-picker.sheet`, `project-picker.cancel`, `project-picker.done`, `project-picker.search`, `project-picker.row-{projectId}`, `project-picker.added-{projectId}`, `project-picker.offline`, `project-picker.empty`. T3 menu: `task.menu-add-to-project`, `task.menu-move`.
+testIDs: `project-picker.sheet`, `project-picker.cancel`, `project-picker.done`, `project-picker.search`, `project-picker.row-{projectId}`, `project-picker.added-{projectId}`, `project-picker.offline`, `project-picker.empty`, `project-picker.current`, `project-picker.loading`. T3 menu: `task.menu-add-to-project`, `task.menu-move`.
 
 ### 12A.4 T18 Linked task privacy warning (alert)
 

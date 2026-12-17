@@ -70,6 +70,8 @@ export const SCREEN_IDS = {
   'project-menu': 'project.view-list',
   'saved-filters': 'filters.sheet',
   'new-task-created': 'new-task.screen',
+  // KD-2: the Project row of a written task.
+  'new-task-project': 'project-picker.sheet',
   'my-tasks-filters': 'my-tasks.filter-sheet',
   'my-tasks-sort': 'sort.sheet',
   'projects-filters': 'filters.sheet',

@@ -71,6 +71,7 @@ export const fr: Translation<BoardM3Strings> = {
     moveFootnote: 'Les commentaires, l’historique, les pièces jointes et le temps passé suivent.',
     addedTo: 'Ajoutée à {project}',
     removedFrom: 'Retirée de {project}',
+    current: 'Cette tâche est ici',
     emptyTitle: 'Aucun autre projet',
     emptyBody: 'Créez un autre projet pour y déplacer des tâches.',
     offline: 'Connectez-vous à Internet pour déplacer cette tâche.',

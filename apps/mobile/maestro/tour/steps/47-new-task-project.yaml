@@ -1,0 +1,11 @@
+# Tour step (KD-2): the Project row of the task step 47-new-task-created wrote in Personal: the move
+# sheet, with the task's own project first ("This task is here now"). The next step closes it.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'task.project-row'
+- extendedWaitUntil:
+    visible:
+      id: 'project-picker.current'
+    timeout: 15000
+- waitForAnimationToEnd

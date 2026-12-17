@@ -10,13 +10,13 @@ Karyavali is an open-source project in early development. This notice describes 
 | Your name and photo | Shown to people you work with | Signed-in users who share a project or task with you |
 | Projects, tasks, comments and their history | The app's purpose | Members of the project, or people assigned to the task |
 | Contacts you add manually in the app | Your private people list | Only you |
-| Names of contacts on Karyavali, if you turn it on | To show the names you use in the web app | Only you |
+| Names of contacts on Karyavali, unless you turn it off | To show the names you use in the web app | Only you |
 
 ## Your address book
 
 To show which contacts are on Karyavali, the app sends their phone numbers to our server, which checks them against registered users using a keyed hash and returns only the matches. Numbers that don't match are not stored.
 
-Browsers can't read an address book. If you turn on "Names on the web app" under People, your phone saves the names and numbers of contacts who are on Karyavali to your private account area, so the web app shows the names you use. Only you can read them. Contacts who are not on Karyavali are never saved. Turning it off, turning contacts off or signing out on the phone deletes them.
+Browsers can't read an address book. When you allow contacts, your phone also saves the names and numbers of contacts who are on Karyavali, or whom someone has already invited or given a task, to your private account area, so the web app shows the names you use. Only you can read them. No other contacts are saved. You can turn this off with "Names on the web app" under People; if you allowed contacts before this existed, it stays off until you turn it on. Turning it off, turning contacts off or signing out on the phone deletes them.
 
 ## Where it lives
 

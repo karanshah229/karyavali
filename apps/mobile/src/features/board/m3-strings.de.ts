@@ -74,6 +74,7 @@ export const de: Translation<BoardM3Strings> = {
     moveFootnote: 'Kommentare, Verlauf, Anhänge und erfasste Zeit ziehen mit um.',
     addedTo: 'Zu {project} hinzugefügt',
     removedFrom: 'Aus {project} entfernt',
+    current: 'Diese Aufgabe ist gerade hier',
     emptyTitle: 'Keine anderen Projekte',
     emptyBody: 'Erstelle ein weiteres Projekt, um Aufgaben dorthin zu verschieben.',
     offline: 'Verbinde dich mit dem Internet, um diese Aufgabe zu verschieben.',

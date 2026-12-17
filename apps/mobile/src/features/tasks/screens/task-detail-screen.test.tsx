@@ -168,6 +168,7 @@ jest.mock('@/data', () => ({
   // New task (D7/D8)
   createTask: jest.fn(() => 'new1'),
   orderAtEnd: jest.fn(() => 'a9'),
+  roleOf: (pid: string, p: { ownerId: string }) => (p.ownerId === pid ? 'owner' : null),
   fetchTask: jest.fn(async () => null),
   useProjects: jest.fn(() => ({ data: [], loading: false, error: null })),
   useBoardTasks: jest.fn(() => ({ data: [], loading: false, error: null })),
@@ -932,6 +933,92 @@ describe('New task (D7/D8, F-4d i–ii): T3 as a draft', () => {
     expect(screen.getByTestId(TestIds.newTask.projectOption('personal_me'))).toBeOnTheScreen();
     expect(screen.getByTestId(TestIds.newTask.projectOption('home'))).toBeOnTheScreen();
     expect(screen.queryByTestId(TestIds.newTask.projectOption('club'))).toBeNull();
+  });
+
+  // KD-2: the Project menu of a new task.
+  const onlyPersonal = () => {
+    setupDraft();
+    m.useProjects.mockReturnValue({ data: [personal], loading: false, error: null });
+  };
+
+  it('with only Personal, the Project menu shows it chosen and says there is no other', async () => {
+    onlyPersonal();
+    await render(<NewTaskScreen context={{}} />);
+    await fireEvent.press(screen.getByTestId(TestIds.task.projectRow));
+    const option = screen.getByTestId(TestIds.newTask.projectOption('personal_me'));
+    expect(option).toBeChecked();
+    expect(option).toHaveTextContent(/No project.*Kept in Personal/);
+    expect(screen.getByText(/You have no other projects to add tasks to/)).toBeOnTheScreen();
+  });
+
+  it('the Project menu says it is loading until every project has answered', async () => {
+    setupDraft();
+    m.useProjects.mockReturnValue({ data: [personal], loading: true, error: null });
+    await render(<NewTaskScreen context={{}} />);
+    await fireEvent.press(screen.getByTestId(TestIds.task.projectRow));
+    expect(screen.getByText('Loading projects')).toBeOnTheScreen();
+    expect(screen.queryByText(/You have no other projects/)).toBeNull();
+  });
+
+  it('keeps the Project menu open when the title pause ends, and creates in the choice', async () => {
+    setupDraft();
+    await render(<NewTaskScreen context={{}} />);
+    await fireEvent.changeText(screen.getByTestId(TestIds.task.titleInput), 'Paint wall');
+    await fireEvent.press(screen.getByTestId(TestIds.task.projectRow));
+    await act(async () => {
+      jest.advanceTimersByTime(3000);
+    });
+    expect(m.createTask).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId(TestIds.newTask.projectOption('home')));
+    expect(m.createTask).toHaveBeenCalledTimes(1);
+    expect(m.createTask).toHaveBeenCalledWith(
+      expect.objectContaining({ project: home, title: 'Paint wall' }),
+    );
+  });
+
+  it('keeps the Project menu open when opening it blurs the title (browsers)', async () => {
+    onlyPersonal();
+    await render(<NewTaskScreen context={{}} />);
+    const input = screen.getByTestId(TestIds.task.titleInput);
+    await fireEvent.changeText(input, 'Buy milk');
+    await fireEvent.press(screen.getByTestId(TestIds.task.projectRow));
+    await fireEvent(input, 'blur');
+    expect(screen.getByTestId(TestIds.newTask.projectMenu)).toBeOnTheScreen();
+    expect(m.createTask).not.toHaveBeenCalled();
+    // The typed title stays visible behind the menu.
+    expect(
+      screen.getByTestId(TestIds.task.title, { includeHiddenElements: true }),
+    ).toHaveTextContent('Buy milk');
+    await fireEvent.press(screen.getByLabelText('Close sheet', { includeHiddenElements: true }));
+    expect(m.createTask).toHaveBeenCalledTimes(1);
+    expect(m.createTask).toHaveBeenCalledWith(expect.objectContaining({ title: 'Buy milk' }));
+  });
+
+  it('leaving with the Project menu open still creates the task', async () => {
+    setupDraft();
+    const view = await render(<NewTaskScreen context={{}} />);
+    await fireEvent.changeText(screen.getByTestId(TestIds.task.titleInput), 'Buy milk');
+    await fireEvent.press(screen.getByTestId(TestIds.task.projectRow));
+    await view.unmount();
+    expect(m.createTask).toHaveBeenCalledTimes(1);
+  });
+
+  it('before Personal exists, says so and opens by itself once it is there', async () => {
+    m.useTask.mockReturnValue({ data: null, loading: false, missing: false, error: null });
+    m.useProjectAccess.mockReturnValue({ project: null, role: null, loading: true });
+    m.useProjects.mockReturnValue({ data: [], loading: true, error: null });
+    const view = await render(<NewTaskScreen context={{}} />);
+    expect(screen.getByTestId(TestIds.task.skeleton)).toBeOnTheScreen();
+    m.useProjects.mockReturnValue({ data: [], loading: false, error: null });
+    await view.rerender(<NewTaskScreen context={{}} />);
+    expect(screen.getByTestId(TestIds.newTask.notReady)).toHaveTextContent(/Personal project/);
+    // The project listener gave up; the projects list still brings it.
+    m.useProjectAccess.mockReturnValue({ project: null, role: null, loading: false });
+    m.useProjects.mockReturnValue({ data: [personal], loading: false, error: null });
+    await view.rerender(<NewTaskScreen context={{}} />);
+    await fireEvent.changeText(screen.getByTestId(TestIds.task.titleInput), 'First task');
+    await fireEvent(screen.getByTestId(TestIds.task.titleInput), 'blur');
+    expect(m.createTask).toHaveBeenCalledWith(expect.objectContaining({ project: personal }));
   });
 
   it('writes nothing in a project where you are a Viewer', async () => {

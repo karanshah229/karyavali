@@ -77,7 +77,8 @@ export function useTaskM3(input: Input) {
       (task.subtaskCount ?? 0)
     : 0;
 
-  const canMove = live && canEdit && otherProjects;
+  // Also with nowhere to go: T15 then says so (12A.3 empty state). A dead row said nothing (KD-2).
+  const canMove = live && canEdit;
   const options: MenuOption[] = [];
   if (canMove)
     options.push({
