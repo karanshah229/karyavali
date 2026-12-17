@@ -27,7 +27,7 @@ import {
   UserRound,
 } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -41,6 +41,7 @@ import {
 } from '@karyavali/shared';
 
 import { EmptyState } from '@/components/empty-state';
+import { STACK_AT } from '@/components/list-row';
 import { ActionSheet } from '@/components/ui/action-sheet';
 import {
   AlertDialog,
@@ -103,6 +104,7 @@ import { requestPriming } from '@/features/notifications/priming';
 import { checklistText } from '@/features/share-templates/domain/templates';
 import { useDocumentTitle } from '@/hooks/use-document-title';
 import { fmt, plural } from '@/i18n';
+import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
 import { AS } from '../attachment-strings';
@@ -900,28 +902,7 @@ export function TaskDetail({
             </View>
           ) : null}
 
-          {draft?.archived ? (
-            <View
-              testID={TestIds.newTask.archivedNotice}
-              className="mt-2 flex-row flex-wrap items-center gap-2 rounded-lg bg-muted p-3"
-              accessibilityLiveRegion="polite"
-            >
-              {/* The button goes under the text when the text would get narrower than this. */}
-              <View className="shrink grow basis-52 flex-row items-center gap-2">
-                <Icon as={Archive} size={18} className="text-muted-foreground" />
-                <Text className="flex-1">{draft.archived.text}</Text>
-              </View>
-              {draft.archived.unarchive ? (
-                <Button
-                  variant="outline"
-                  testID={TestIds.newTask.unarchive}
-                  onPress={draft.archived.unarchive}
-                >
-                  <Text>{BS.unarchive}</Text>
-                </Button>
-              ) : null}
-            </View>
-          ) : null}
+          {draft?.archived ? <DraftArchivedNotice {...draft.archived} /> : null}
 
           {/* Title row: circle (ring in Everyone completes) + title */}
           <View className="mt-1 flex-row items-start gap-1">
@@ -1564,5 +1545,35 @@ function NextOccurrenceLine({
         {fmt(M3.repeat.nextOne, { id, date }).replace(/ · $/, '')}
       </Text>
     </Pressable>
+  );
+}
+
+/** New task in an archived project (KD-2). At large text the button goes under the text. */
+function DraftArchivedNotice({ text, unarchive }: NonNullable<TaskDraftController['archived']>) {
+  const stacked = useWindowDimensions().fontScale >= STACK_AT;
+  return (
+    <View
+      testID={TestIds.newTask.archivedNotice}
+      className={cn(
+        'mt-2 gap-2 rounded-lg bg-muted p-3',
+        stacked ? 'items-start' : 'flex-row flex-wrap items-center',
+      )}
+      accessibilityLiveRegion="polite"
+    >
+      <View
+        className={cn(
+          'flex-row items-center gap-2',
+          stacked ? 'self-stretch' : 'shrink grow basis-52',
+        )}
+      >
+        <Icon as={Archive} size={18} className="text-muted-foreground" />
+        <Text className="flex-1">{text}</Text>
+      </View>
+      {unarchive ? (
+        <Button variant="outline" testID={TestIds.newTask.unarchive} onPress={unarchive}>
+          <Text>{BS.unarchive}</Text>
+        </Button>
+      ) : null}
+    </View>
   );
 }

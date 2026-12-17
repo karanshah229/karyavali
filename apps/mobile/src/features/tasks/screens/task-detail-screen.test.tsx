@@ -25,6 +25,12 @@ jest.mock('@/data/share-templates', () => ({
   useShareTemplateUses: () => ({ data: [], loading: false }),
   setShareTemplateUse: jest.fn(),
 }));
+let mockFontScale = 1;
+// The module react-native's useWindowDimensions comes from (see list-row.test.tsx).
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 412, height: 915, scale: 2.625, fontScale: mockFontScale }),
+}));
 jest.mock('@/components/ui/sheet-queue', () => ({
   ...jest.requireActual('@/components/ui/sheet-queue'),
   runAfterSheetsClose: (fn: () => void) => fn(),
@@ -1057,6 +1063,17 @@ describe('New task (D7/D8, F-4d i–ii): T3 as a draft', () => {
     expect(m.createTask).toHaveBeenCalledWith(expect.objectContaining({ title: 'Buy milk' }));
     await view.unmount();
     expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('puts Unarchive under the sentence at large text', async () => {
+    archivedPersonal();
+    const view = await render(<NewTaskScreen context={{}} />);
+    const notice = () => screen.getByTestId(TestIds.newTask.archivedNotice).props.className;
+    expect(notice()).toContain('flex-row');
+    mockFontScale = 2;
+    await view.rerender(<NewTaskScreen context={{}} />);
+    expect(notice()).not.toContain('flex-row');
+    mockFontScale = 1;
   });
 
   it('the Project menu says so too, next to what else there is to pick', async () => {

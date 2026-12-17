@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 
 const VALUE_STYLE = { maxWidth: '50%', flexShrink: 1, textAlign: 'right' } as const;
 /** Font scale from which the value moves under the title (as elsewhere in the app). */
-const STACK_AT = 1.3;
+export const STACK_AT = 1.3;
 
 type ListRowProps = {
   title: string;
