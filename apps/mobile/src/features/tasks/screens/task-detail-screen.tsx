@@ -27,7 +27,7 @@ import {
   UserRound,
 } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Pressable, useWindowDimensions, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -1548,9 +1548,23 @@ function NextOccurrenceLine({
   );
 }
 
-/** New task in an archived project (KD-2). At large text the button goes under the text. */
+/** Long enough for the screen reader to start on the focused title first. */
+const ANNOUNCE_AFTER_FOCUS_MS = 1500;
+
+/**
+ * New task in an archived project (KD-2). At large text the button goes under the text. Announced
+ * after the title, which takes the focus when the screen opens: a live region stays silent about
+ * what is already there.
+ */
 function DraftArchivedNotice({ text, unarchive }: NonNullable<TaskDraftController['archived']>) {
   const stacked = useWindowDimensions().fontScale >= STACK_AT;
+  React.useEffect(() => {
+    const timer = setTimeout(
+      () => AccessibilityInfo.announceForAccessibility(text),
+      ANNOUNCE_AFTER_FOCUS_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [text]);
   return (
     <View
       testID={TestIds.newTask.archivedNotice}
@@ -1558,7 +1572,6 @@ function DraftArchivedNotice({ text, unarchive }: NonNullable<TaskDraftControlle
         'mt-2 gap-2 rounded-lg bg-muted p-3',
         stacked ? 'items-start' : 'flex-row flex-wrap items-center',
       )}
-      accessibilityLiveRegion="polite"
     >
       <View
         className={cn(

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must use require. */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as React from 'react';
+import { AccessibilityInfo } from 'react-native';
 
 import { toast } from '@/components/ui/toast';
 import { TestIds } from '@/constants/test-ids';
@@ -1063,6 +1064,21 @@ describe('New task (D7/D8, F-4d i–ii): T3 as a draft', () => {
     expect(m.createTask).toHaveBeenCalledWith(expect.objectContaining({ title: 'Buy milk' }));
     await view.unmount();
     expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('tells screen readers about it once the title has the focus', async () => {
+    const announce = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => undefined);
+    archivedPersonal();
+    await render(<NewTaskScreen context={{}} />);
+    expect(announce).not.toHaveBeenCalled();
+    await act(async () => {
+      jest.advanceTimersByTime(2000);
+    });
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith(expect.stringContaining('Personal is archived'));
+    announce.mockRestore();
   });
 
   it('puts Unarchive under the sentence at large text', async () => {
