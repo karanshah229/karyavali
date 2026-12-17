@@ -68,6 +68,7 @@ export const hi: Translation<BoardM3Strings> = {
     moveFootnote: 'टिप्पणियाँ, इतिहास, अटैचमेंट और लगा समय साथ जाते हैं।',
     addedTo: '{project} में जोड़ा गया',
     removedFrom: '{project} से हटाया गया',
+    current: 'यह काम अभी यहाँ है',
     emptyTitle: 'कोई दूसरा प्रोजेक्ट नहीं',
     emptyBody: 'काम ले जाने के लिए एक और प्रोजेक्ट बनाएँ।',
     offline: 'यह काम ले जाने के लिए इंटरनेट से जुड़ें।',

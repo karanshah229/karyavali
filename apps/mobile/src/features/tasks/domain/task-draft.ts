@@ -88,6 +88,20 @@ export function draftProjectChoices(
   return projects.filter((p) => p.id === currentId || (!p.archived && editable[p.id] === true));
 }
 
+/**
+ * What the Project menu says besides its choices: 'loading' until the list and every project's
+ * role have answered, 'none' when there is no other project to add tasks to (KD-2).
+ */
+export function draftProjectsNote(
+  projects: { data: readonly ProjectDoc[]; loading: boolean },
+  editable: Readonly<Record<string, boolean>>,
+  currentId: string,
+): 'loading' | 'none' | null {
+  const others = projects.data.filter((p) => p.id !== currentId && !p.archived);
+  if (others.some((p) => editable[p.id] === true)) return null;
+  return projects.loading || others.some((p) => editable[p.id] === undefined) ? 'loading' : 'none';
+}
+
 /** People with a personId are shown at once; numbers not on Karyavali yet show after creation. */
 export function draftAssigneeIds(fields: TaskDraftFields): string[] {
   return (fields.assignees?.selected ?? [])

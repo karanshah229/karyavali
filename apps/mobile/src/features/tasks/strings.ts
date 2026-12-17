@@ -166,6 +166,13 @@ const en = {
     titlePlaceholder: 'New task',
     projectPickerTitle: 'Project',
     addAnother: 'Add another task',
+    /** Line under "No project" in the Project menu (D7, KD-2); {name} is the Personal project's name. */
+    personalDetail: 'Kept in {name}',
+    noOtherProjects: 'You have no other projects to add tasks to. You can make one in Projects.',
+    /** The Personal project is made just after sign-up; the screen opens once it is there. */
+    notReadyTitle: 'Getting things ready',
+    notReadyBody:
+      'Your Personal project is being made. This needs the internet, and opens by itself when it is ready.',
   },
 } as const;
 

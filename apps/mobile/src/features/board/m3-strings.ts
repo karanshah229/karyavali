@@ -83,6 +83,8 @@ const en = {
     moveFootnote: 'Comments, History, attachments and time spent move with it.',
     addedTo: 'Added to {project}',
     removedFrom: 'Removed from {project}',
+    /** Move: the task's own project, first in the list (KD-2). */
+    current: 'This task is here now',
     emptyTitle: 'No other projects',
     emptyBody: 'Make another project to move tasks into it.',
     offline: 'Connect to the internet to move this task.',

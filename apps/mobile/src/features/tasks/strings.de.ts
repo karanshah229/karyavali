@@ -159,5 +159,11 @@ export const de: Translation<TaskStrings> = {
     titlePlaceholder: 'Neue Aufgabe',
     projectPickerTitle: 'Projekt',
     addAnother: 'Weitere Aufgabe hinzufügen',
+    personalDetail: 'Liegt in {name}',
+    noOtherProjects:
+      'Du hast keine anderen Projekte, in denen du Aufgaben anlegen kannst. Unter „Projekte“ kannst du eins erstellen.',
+    notReadyTitle: 'Alles wird vorbereitet',
+    notReadyBody:
+      'Dein Projekt „Personal“ wird gerade erstellt. Dafür ist Internet nötig. Danach öffnet sich diese Seite von selbst.',
   },
 };

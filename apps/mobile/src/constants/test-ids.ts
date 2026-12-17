@@ -656,6 +656,7 @@ export const TestIds = {
     addAnother: 'new-task.add-another',
     projectMenu: 'new-task.project-menu',
     projectOption: (projectId: string) => `new-task.project-option-${slug(projectId)}`,
+    notReady: 'new-task.not-ready',
   },
 
   // ---------------------------------------------------------------------------------------------
@@ -1069,6 +1070,8 @@ export const TestIds = {
     added: (projectId: string) => `project-picker.added-${slug(projectId)}`,
     offline: 'project-picker.offline',
     empty: 'project-picker.empty',
+    current: 'project-picker.current',
+    loading: 'project-picker.loading',
   },
   /** M3 T18 Linked task warning (12A.4) */
   linkedWarning: {

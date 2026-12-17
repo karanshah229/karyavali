@@ -1,5 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import {
+  Check,
   CircleCheck,
   Circle,
   ChevronRight,
@@ -16,6 +17,7 @@ import { EmptyState } from '@/components/empty-state';
 import { ControlledSheet } from '@/components/ui/action-sheet';
 import { Icon } from '@/components/ui/icon';
 import { runAfterSheetsClose } from '@/components/ui/sheet';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import {
@@ -32,7 +34,7 @@ import {
 import { ProjectIcon } from '@/features/projects/components/project-icon';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useIsOnline } from '@/hooks/use-network';
-import { fmt } from '@/i18n';
+import { fmt, S } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import {
@@ -62,7 +64,8 @@ type Props = {
 /**
  * T15 Project picker (ux-spec 12A.3). Add mode ticks projects and adds a Linked task to each at
  * once (T18 first when it applies); a second tap in the same visit removes it again. Move mode
- * hands the tapped project to T19 and needs a connection.
+ * hands the tapped project to T19 and needs a connection; the task's own project is listed first,
+ * checked, so the sheet always says where the task is (KD-2).
  */
 export function ProjectPickerSheet({
   open,
@@ -76,7 +79,7 @@ export function ProjectPickerSheet({
   const insets = useSafeAreaInsets();
   const { colors } = useColorScheme();
   const online = useIsOnline();
-  const projects = useProjects().data;
+  const { data: projects, loading } = useProjects();
   const { projects: pinned } = usePinLookup();
   const warning = useLinkedWarning(HOST);
   const [search, setSearch] = React.useState('');
@@ -198,13 +201,26 @@ export function ProjectPickerSheet({
             />
           </View>
         ) : null}
-        {candidates.length === 0 && mode === 'move' ? (
-          <EmptyState
-            testID={TestIds.projectPicker.empty}
-            icon={FolderPlus}
-            title={LS.picker.emptyTitle}
-            body={LS.picker.emptyBody}
-          />
+        {mode === 'move' && taskProject ? <CurrentRow project={taskProject} /> : null}
+        {candidates.length === 0 && loading ? (
+          <View
+            testID={TestIds.projectPicker.loading}
+            accessible
+            accessibilityLabel={S.projects.loading}
+            className="gap-2 px-4 py-2"
+          >
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </View>
+        ) : candidates.length === 0 && mode === 'move' ? (
+          <ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled">
+            <EmptyState
+              testID={TestIds.projectPicker.empty}
+              icon={FolderPlus}
+              title={LS.picker.emptyTitle}
+              body={LS.picker.emptyBody}
+            />
+          </ScrollView>
         ) : (
           <ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled">
             {listed.map((p) => (
@@ -229,6 +245,27 @@ export function ProjectPickerSheet({
       </View>
       {warning.element}
     </ControlledSheet>
+  );
+}
+
+/** Move mode: the project the task is in now (not a choice). */
+function CurrentRow({ project }: { project: ProjectDoc }) {
+  return (
+    <View
+      testID={TestIds.projectPicker.current}
+      accessible
+      accessibilityLabel={`${project.name}, ${LS.picker.current}`}
+      className="min-h-14 flex-row items-center gap-3 px-4 py-2"
+    >
+      <ProjectIcon name={project.name} color={project.color} avatar={project.avatar} size={32} />
+      <View className="flex-1">
+        <Text numberOfLines={1}>{project.name}</Text>
+        <Text variant="footnote" className="text-muted-foreground">
+          {LS.picker.current}
+        </Text>
+      </View>
+      <Icon as={Check} size={20} className="text-primary" />
+    </View>
   );
 }
 
