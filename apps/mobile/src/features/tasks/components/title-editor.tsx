@@ -83,7 +83,7 @@ export function TitleEditor({
             setText(value);
             setEditing(true);
           }}
-          className="min-h-12 justify-center py-1"
+          className="min-h-12 justify-center py-2"
           accessibilityRole="button"
           accessibilityLabel={`${T.detail.titleLabel}: ${value || placeholder || ''}`}
         >
