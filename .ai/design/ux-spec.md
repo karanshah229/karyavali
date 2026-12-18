@@ -739,7 +739,7 @@ iOS: large sheet with its own nav stack, "Done" at top right. Android: push with
 | General | "Notifications" | → P7 | M2 |
 | Data | "Import and export" | → P11 (12B.12) | M4 |
 | About | "About Karyavali" | → P6 | M0 |
-| (footer) | "Sign out" | Destructive text button | M0 |
+| (footer) | "Sign out" | Destructive row in its own group: leading log-out icon and label both `--destructive` (KD-26) | M0 |
 
 Sign out: alert "Sign out?" / "Your tasks will be removed from this phone. They stay safe in your account." / "Sign out" (destructive) · "Cancel". Blocked when offline ("Connect to the internet to sign out.") or when changes are pending (F8).
 

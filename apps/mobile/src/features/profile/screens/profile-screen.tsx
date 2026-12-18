@@ -5,6 +5,7 @@ import {
   CircleAlert,
   Info,
   Languages,
+  LogOut,
   MessageCircle,
   Palette,
   UsersRound,
@@ -24,7 +25,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -194,16 +194,18 @@ export function ProfileScreen() {
           />
         </ListSection>
 
-        <Button
-          variant="ghost"
-          testID={TestIds.profile.signOut}
-          className="bg-card"
-          onPress={() => void startSignOut()}
-        >
-          {/* flex-1: Android measured the medium-weight label narrower than it draws it, so
-              "साइन आउट" showed only "साइन"; the label now takes the button's width. */}
-          <Text className="flex-1 text-destructive">{S.profile.signOut}</Text>
-        </Button>
+        {/* KD-26: a row like its neighbours, with a leading icon. Destructive, so the icon is
+            red like the label (ListRow `destructive`). The title sits in ListRow's flex-1
+            column, which keeps the full-width label fix for "साइन आउट" on Android. */}
+        <ListSection>
+          <ListRow
+            testID={TestIds.profile.signOut}
+            icon={LogOut}
+            title={S.profile.signOut}
+            destructive
+            onPress={() => void startSignOut()}
+          />
+        </ListSection>
       </ScrollView>
 
       <AlertDialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
