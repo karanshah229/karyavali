@@ -37,6 +37,31 @@ describe('ActionSheet', () => {
   });
 });
 
+describe('ActionSheet sections', () => {
+  it('separates sections with a line, so choices and actions read as two groups (KD-5)', async () => {
+    await render(
+      <ActionSheet
+        open
+        onClose={jest.fn()}
+        title="Home setup"
+        testID="m"
+        sections={[
+          {
+            title: 'View',
+            actions: [{ key: 'board', label: 'Board', checked: true, onPress: jest.fn() }],
+          },
+          { actions: [{ key: 'settings', label: 'Project settings', onPress: jest.fn() }] },
+        ]}
+      />,
+    );
+    expect(screen.queryByTestId('m-divider-0')).toBeNull();
+    const divider = screen.getByTestId('m-divider-1');
+    expect(within(divider).getByText('Project settings')).toBeTruthy();
+    expect(within(divider).queryByText('Board')).toBeNull();
+    expect(screen.getByRole('radio', { name: 'Board' })).toBeChecked();
+  });
+});
+
 describe('ControlledSheet', () => {
   const sheetBox = (label: string) => screen.getByLabelText(label);
 
