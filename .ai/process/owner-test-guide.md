@@ -14,7 +14,7 @@ Updates: install a newer APK over the old one; data stays (it lives in Firebase)
 
 ## Web app
 
-https://karyavali.web.app: sign in with the same number and code by SMS; it shows the same data as your phone. The phone APK to send around is `build/karyavali-prod-0.3.1-phone.apk` (25 MB, `npm run build:android:prod -- --phone`). To see your contacts' names there, turn on Settings → People → "Names on the web app" on your phone. What still differs from the phone: `.ai/engineering/web-gaps.md`. How feedback works: `.ai/process/feedback-in-app.md`.
+https://karyavali.web.app: sign in with the same number and code by SMS; it shows the same data as your phone. The phone APK to send around is `build/karyavali-prod-0.4.0-phone.apk` (25 MB, `npm run build:android:prod -- --phone`). To see your contacts' names there, turn on Settings → People → "Names on the web app" on your phone. What still differs from the phone: `.ai/engineering/web-gaps.md`. How feedback works: `.ai/process/feedback-in-app.md`.
 
 ## Install (dev, automated-test project)
 
