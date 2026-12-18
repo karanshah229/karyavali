@@ -40,6 +40,7 @@ import {
   INDIA,
   type Country,
 } from '@/lib/phone';
+import { useSubmitKeys } from '@/lib/submit-keys';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
@@ -400,6 +401,8 @@ function PickerBody({
       alsoAddToProject: alsoAddVisible && alsoAdd,
     });
   };
+  // Desktop web (KD-3): Enter or Ctrl/Cmd+Enter in the group name is Create / Add.
+  const groupNameKeys = useSubmitKeys({ onSubmit: done });
 
   if (numberPage !== null) {
     return (
@@ -477,6 +480,7 @@ function PickerBody({
             placeholderTextColor={colors.mutedForeground}
             accessibilityLabel={GS.picker.groupName}
             maxLength={40}
+            {...groupNameKeys}
             autoCapitalize="words"
             className="min-h-12 rounded-md border border-input bg-card px-3 py-2 text-foreground ios:text-body-ios android:text-body-android"
           />

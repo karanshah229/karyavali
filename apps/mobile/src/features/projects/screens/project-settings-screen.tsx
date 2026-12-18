@@ -60,6 +60,7 @@ import { SaveTemplateSheet } from '@/features/templates';
 import { useAutosaveText } from '@/hooks/use-autosave-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt, formatDayMonth } from '@/i18n';
+import { useSubmitKeys } from '@/lib/submit-keys';
 import { useAuthStore } from '@/stores/auth';
 
 import { ProjectColorPicker } from '../components/project-color-picker';
@@ -103,6 +104,9 @@ export function ProjectSettingsScreen() {
     valid: (value) => validateProjectDescription(value) === null,
     save: (value) => project && updateProject(project.id, { description: value }),
   });
+  // Desktop web (KD-3): Enter (name) or Ctrl/Cmd+Enter ends editing, which saves.
+  const nameKeys = useSubmitKeys();
+  const descriptionKeys = useSubmitKeys({ enter: 'newline' });
   const [completionOpen, setCompletionOpen] = React.useState(false);
   const shared = !!project && !project.personal;
   const members = useMembers(shared ? projectId : null);
@@ -228,6 +232,7 @@ export function ProjectSettingsScreen() {
               editable={editable}
               maxLength={LIMITS.projectName}
               accessibilityLabel={PS.settings.name}
+              {...nameKeys}
             />
             {nameField.reverted !== null ? (
               <Text
@@ -250,6 +255,7 @@ export function ProjectSettingsScreen() {
               multiline
               maxLength={LIMITS.projectDescription}
               accessibilityLabel={PS.settings.description}
+              {...descriptionKeys}
               className="min-h-24 py-3"
               textAlignVertical="top"
             />

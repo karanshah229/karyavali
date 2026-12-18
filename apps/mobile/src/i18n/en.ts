@@ -30,6 +30,11 @@ export const en = {
     cropZoom: 'Zoom',
     blockedTitle: 'Blocked in this browser',
     blockedBody: 'Click the icon beside the web address, allow it there, then reload the page.',
+    keyCtrl: 'Ctrl',
+    keyEnter: 'Enter',
+    keyShift: 'Shift',
+    shortcutSubmit: '{mod}+{enter}',
+    shortcutSend: '{enter} to send, {shift}+{enter} for a new line',
   },
   welcome: {
     title: 'Karyavali',

@@ -39,6 +39,7 @@ import { useIsOnline } from '@/hooks/use-network';
 import { fmt, formatNumber, plural } from '@/i18n';
 import { section } from '@/i18n/section';
 import { useBackHandler } from '@/lib/back-layer';
+import { useSubmitKeys } from '@/lib/submit-keys';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
@@ -325,6 +326,8 @@ export function ImportScreen() {
     if (step === 'where' && csv) setMappings(initialMappings(csv, targetInfo));
     setStep(nextStep(step, steps));
   };
+  // Desktop web (KD-3): Enter or Ctrl/Cmd+Enter in the new project's name goes on.
+  const nameKeys = useSubmitKeys({ onSubmit: () => newName.trim() && goNext() });
 
   const start = async () => {
     if (!read || !online || starting) return;
@@ -447,6 +450,7 @@ export function ImportScreen() {
                   onChangeText={setNewName}
                   maxLength={LIMITS.projectName}
                   accessibilityLabel={S.name}
+                  {...nameKeys}
                 />
               </View>
             ) : (

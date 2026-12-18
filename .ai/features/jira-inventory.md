@@ -157,7 +157,7 @@ We go category by category. Order below = review order.
 | K2 | Dark/light theme | IN | **IN** |
 | K3 | Web app | ? | **IN** (owner, 2026-12-16; was OUT for v1). Same Expo code base; see `.ai/engineering/web.md` |
 | K4 | Tablet layout | LATER | **OUT** |
-| K5 | Keyboard shortcuts | OUT (mobile) | **OUT** |
+| K5 | Keyboard shortcuts | OUT (mobile) | **OUT** (text box Enter keys on desktop web are IN: KD-3, 2026-12-18) |
 | K6 | Localisation | LATER | **OUT** (build with i18n-ready strings anyway) |
 | K7 | Home-screen widgets | LATER | **OUT** |
 | K8 | Pin / star projects and tasks | IN | **IN** |

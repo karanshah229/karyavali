@@ -23,6 +23,7 @@ import {
 import { ProjectIcon } from '@/features/projects/components/project-icon';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
+import { useSubmitKeys } from '@/lib/submit-keys';
 import { cn } from '@/lib/utils';
 
 import {
@@ -125,6 +126,8 @@ export function CopySheet({
     onClose();
     onCopied(copy);
   };
+  // Desktop web (KD-3): Enter or Ctrl/Cmd+Enter in the title copies.
+  const titleKeys = useSubmitKeys({ onSubmit: create });
 
   return (
     <ControlledSheet
@@ -176,6 +179,7 @@ export function CopySheet({
             onChangeText={setTitle}
             maxLength={LIMITS.taskTitle}
             accessibilityLabel={LS.copy.titleLabel}
+            {...titleKeys}
             placeholderTextColor={colors.mutedForeground}
             className="min-h-12 rounded-md border border-input bg-background px-3 text-foreground ios:text-body-ios android:text-body-android"
           />

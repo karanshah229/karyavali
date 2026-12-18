@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, first-time setup, a project, tasks, mouse
- * drag, keyboard, right-click menu, task detail, date picker, notes, comment, attachment, search,
- * reload, history (Back), archive and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
+ * drag, keyboard, right-click menu, task detail, text box keys (KD-3, KD-6), date picker, notes, comment,
+ * attachment, search, reload, history (Back), archive and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
  *
  *   npm run build:web && npm run e2e:web
@@ -126,13 +126,34 @@ try {
     await page.getByRole('link', { name: 'Projects' }).click();
     await id('projects.new-project').click();
     await id('new-project.name-input').fill(project);
-    await id('new-project.create').click();
+    // KD-3: the Create button names its shortcut; Ctrl+Enter in the description creates.
+    assert.equal(await id('new-project.create').getAttribute('aria-keyshortcuts'), 'Control+Enter');
+    await id('new-project.description-input').fill('Made by the browser test');
+    await id('new-project.description-input').press('Control+Enter');
     await id('project.screen').waitFor();
     await text('No tasks yet').waitFor();
   });
   await step('add three tasks', async () => {
     for (const title of ['Alpha', 'Beta', 'Gamma']) await newTask(title);
     for (const title of ['Alpha', 'Beta', 'Gamma']) await text(title).waitFor();
+  });
+  await step('the new task title stays one line tall while typing (KD-6)', async () => {
+    await page.getByRole('button', { name: 'New task' }).click();
+    const box = id('task.title-input');
+    const height = async () => (await box.boundingBox()).height;
+    const empty = await height();
+    assert.ok(empty <= 50, `one line tall, not ${empty} px`);
+    await box.pressSequentially('Epsilon');
+    assert.equal(await height(), empty);
+    // Shift+Enter adds nothing to a title; Enter ends editing (and creates the task).
+    await box.press('Shift+Enter');
+    assert.equal(await box.inputValue(), 'Epsilon');
+    await box.press('Enter');
+    await id('task.title').getByText('Epsilon', { exact: true }).waitFor();
+    assert.equal((await id('task.title').boundingBox()).height, empty);
+    await page.goBack();
+    await id('project.screen').waitFor();
+    await text('Epsilon').waitFor();
   });
   await step('the Project menu stays open while a typed title waits (KD-2)', async () => {
     await page.getByRole('button', { name: 'New task' }).click();
@@ -191,6 +212,27 @@ try {
     await id('task.title-input').fill('Beta renamed');
     await page.keyboard.press('Enter');
     await page.waitForTimeout(800);
+  });
+  await step('comment keys: Shift+Enter new line, Enter and Ctrl+Enter send (KD-3)', async () => {
+    await id('task.activity-comments').click();
+    const field = id('composer.field');
+    await field.click();
+    const oneLine = (await field.boundingBox()).height;
+    await field.pressSequentially('First line');
+    await field.press('Shift+Enter');
+    await field.pressSequentially('second line');
+    assert.equal(await field.inputValue(), 'First line\nsecond line');
+    assert.ok((await field.boundingBox()).height > oneLine, 'the box grows with a second line');
+    await id('composer.send').hover();
+    await shot('comment-shortcut');
+    await field.press('Enter');
+    await page.getByText('second line', { exact: false }).filter(visible).first().waitFor();
+    assert.equal(await field.inputValue(), '');
+    assert.equal((await field.boundingBox()).height, oneLine);
+    await field.pressSequentially('Sent with the shortcut');
+    await field.press('Control+Enter');
+    await text('Sent with the shortcut').waitFor();
+    assert.equal(await field.inputValue(), '');
   });
   await step('set a due date with the date picker', async () => {
     await id('task.due-row').click();
