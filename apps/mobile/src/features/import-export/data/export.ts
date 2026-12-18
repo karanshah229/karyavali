@@ -63,7 +63,7 @@ export function mimeOfExport(fileName: string): string {
   return 'application/json';
 }
 
-/** "Share…": the system share sheet (iOS includes "Save to Files"). */
+/** "Share": the system share sheet (iOS includes "Save to Files"). */
 export async function shareExport(file: File, fileName: string): Promise<void> {
   const Sharing = await import('expo-sharing');
   if (await Sharing.isAvailableAsync()) {

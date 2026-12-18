@@ -20,14 +20,12 @@ export type InputRef = React.RefObject<React.ComponentRef<typeof TextInput> | nu
 export type NotesInputOptions = {
   input: InputRef;
   editing: boolean;
-  text: string;
   /** Tallest the box gets before it scrolls (6 lines on phones). */
   maxHeight: number;
   wide: boolean;
   maxLength: number;
   /** Absent when this person can't add attachments here (a new task not yet written). */
   onPasteFiles?: (files: PickedFile[]) => void;
-  onDone(): void;
 };
 
 export type NotesInput = {

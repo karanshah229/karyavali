@@ -247,8 +247,8 @@ describe('TaskDetailScreen (T3)', () => {
     expect(screen.queryByText(/Created by/)).toBeNull();
   });
 
-  it('shows Status first, then Project (F-4d iii, xiii); the Personal project reads "No project"', async () => {
-    setup({}, { project: makeProject({ personal: true }) });
+  it('shows Status first, then Project (F-4d iii, xiii); the Personal project is named (KD-2)', async () => {
+    setup({ tagIds: ['t1'] }, { project: makeProject({ personal: true, name: 'Personal' }) });
     await render(<Screen />);
     const labels = screen
       .getAllByRole('button')
@@ -261,7 +261,8 @@ describe('TaskDetailScreen (T3)', () => {
       'Priority',
       'Tags',
     ]);
-    expect(screen.getByTestId(TestIds.task.projectRow)).toHaveTextContent(/No project$/);
+    expect(screen.getByTestId(TestIds.task.projectRow)).toHaveTextContent(/Personal$/);
+    expect(screen.getByLabelText('Project: Personal')).toBeOnTheScreen();
     // Moving is not offered here (mock): the row is read-only.
     expect(screen.getByTestId(TestIds.task.projectRow)).toBeDisabled();
   });
@@ -345,6 +346,39 @@ describe('TaskDetailScreen (T3)', () => {
     await fireEvent.changeText(screen.getByTestId(TestIds.task.titleInput), 'Buy mesh router');
     await fireEvent(screen.getByTestId(TestIds.task.titleInput), 'blur');
     expect(m.updateTask).toHaveBeenCalledWith('home', 't1', { title: 'Buy mesh router' });
+  });
+
+  it('keeps Tags in Add details until the task has tags (KD-4)', async () => {
+    setup({});
+    await render(<Screen />);
+    expect(screen.queryByTestId(TestIds.task.tagsRow)).toBeNull();
+    await fireEvent.press(screen.getByTestId(TestIds.task.addDetails));
+    // First in the menu, before Subtask, Checklist and Start date.
+    const items = screen.getAllByRole('menuitem').map((i) => i.props.accessibilityLabel);
+    expect(items.slice(0, 4)).toEqual(['Tags', 'Subtask', 'Checklist', 'Start date']);
+    await fireEvent.press(screen.getByTestId(TestIds.task.addDetailsTags));
+    await fireEvent.press(screen.getByTestId(TestIds.tagPicker.row('t2')));
+    await fireEvent.press(screen.getByTestId(TestIds.tagPicker.done));
+    expect(m.updateTask).toHaveBeenCalledWith(
+      'home',
+      't1',
+      expect.objectContaining({ tagIds: ['t2'] }),
+    );
+  });
+
+  it('shows the Tags row without opening Add details once the task has tags (KD-4)', async () => {
+    setup({ tagIds: ['t1'] });
+    await render(<Screen />);
+    expect(screen.getByTestId(TestIds.task.tagsRow)).toHaveTextContent(/Errands/);
+    await fireEvent.press(screen.getByTestId(TestIds.task.addDetails));
+    expect(screen.queryByTestId(TestIds.task.addDetailsTags)).toBeNull();
+  });
+
+  it('a Viewer sees tags that are set, and no Tags to add', async () => {
+    setup({}, { role: 'viewer' });
+    await render(<Screen />);
+    expect(screen.queryByTestId(TestIds.task.tagsRow)).toBeNull();
+    expect(screen.queryByTestId(TestIds.task.addDetailsTags)).toBeNull();
   });
 
   it('adds a checklist item through Add details', async () => {
@@ -795,18 +829,21 @@ describe('New task (D7/D8, F-4d i–ii): T3 as a draft', () => {
   });
   afterEach(() => jest.useRealTimers());
 
-  it('opens with the title focused, "No project" and no task id, and writes nothing', async () => {
+  it('opens with the title focused, "Personal" and no task id, and writes nothing', async () => {
     setupDraft();
     await render(<NewTaskScreen context={{}} />);
     expect(screen.getByTestId(TestIds.task.titleInput)).toBeOnTheScreen();
     // 48 dp tall while editing, like the title it replaces (device a11y check).
     expect(screen.getByTestId(TestIds.task.titleInput).props.className).toMatch(/\bmin-h-12\b/);
-    expect(screen.getByTestId(TestIds.task.projectRow)).toHaveTextContent(/No project$/);
+    expect(screen.getByTestId(TestIds.task.projectRow)).toHaveTextContent(/Personal$/);
     expect(screen.queryByTestId(TestIds.task.shortId)).toBeNull();
     expect(screen.queryByTestId(TestIds.task.pendingChip)).toBeNull();
     expect(screen.queryByTestId(TestIds.task.breadcrumbProject)).toBeNull();
-    // Sections that need a written task wait for it.
-    expect(screen.queryByTestId(TestIds.task.addDetails)).toBeNull();
+    // Sections that need a written task wait for it: Add details offers only Tags (KD-4).
+    await fireEvent.press(screen.getByTestId(TestIds.task.addDetails));
+    expect(screen.getAllByRole('menuitem').map((i) => i.props.accessibilityLabel)).toEqual([
+      'Tags',
+    ]);
     expect(screen.queryByTestId(TestIds.taskShare)).toBeNull();
     expect(m.createTask).not.toHaveBeenCalled();
   });
@@ -838,6 +875,21 @@ describe('New task (D7/D8, F-4d i–ii): T3 as a draft', () => {
     // The task now exists: header actions appear (Share, ⋯, "+" for the next one).
     expect(screen.getByTestId(TestIds.newTask.addAnother)).toBeOnTheScreen();
     expect(screen.getByTestId(TestIds.task.pendingChip)).toBeOnTheScreen();
+  });
+
+  it('tags picked from Add details before the first write go with the task (KD-4)', async () => {
+    setupDraft(home);
+    await render(<NewTaskScreen context={{ projectId: 'home' }} />);
+    expect(screen.queryByTestId(TestIds.task.tagsRow)).toBeNull();
+    await fireEvent.press(screen.getByTestId(TestIds.task.addDetails));
+    await fireEvent.press(screen.getByTestId(TestIds.task.addDetailsTags));
+    await fireEvent.press(screen.getByTestId(TestIds.tagPicker.row('t1')));
+    await fireEvent.press(screen.getByTestId(TestIds.tagPicker.done));
+    expect(screen.getByTestId(TestIds.task.tagsRow)).toHaveTextContent(/Errands/);
+    expect(m.createTask).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByTestId(TestIds.task.titleInput), 'Fix shelf');
+    await fireEvent(screen.getByTestId(TestIds.task.titleInput), 'blur');
+    expect(m.createTask).toHaveBeenCalledWith(expect.objectContaining({ tagIds: ['t1'] }));
   });
 
   it('creates on leaving the title, never twice for blur plus the pause timer', async () => {
@@ -958,7 +1010,7 @@ describe('New task (D7/D8, F-4d i–ii): T3 as a draft', () => {
     await fireEvent.press(screen.getByTestId(TestIds.task.projectRow));
     const option = screen.getByTestId(TestIds.newTask.projectOption('personal_me'));
     expect(option).toBeChecked();
-    expect(option).toHaveTextContent(/No project.*Kept in Personal/);
+    expect(option).toHaveTextContent(/^Personal$/);
     expect(screen.getByText(/You have no other projects to add tasks to/)).toBeOnTheScreen();
   });
 

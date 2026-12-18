@@ -17,8 +17,8 @@ const en = {
     rulesOn: '{n} on',
     rulesPaused: '{n} paused',
     data: 'Data',
-    exportProject: 'Export project…',
-    saveTemplate: 'Save as template…',
+    exportProject: 'Export project',
+    saveTemplate: 'Save as template',
   },
   list: {
     title: 'Fields',

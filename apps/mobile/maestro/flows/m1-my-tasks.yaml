@@ -136,12 +136,12 @@ tags:
 - tapOn:
     id: 'my-tasks.search-clear'
 
-# New task from My Tasks "+": the Personal project, shown as "No project" (D7/D8).
+# New task from My Tasks "+": the Personal project, named on the Project row (D7/D8, KD-2).
 - tapOn:
     id: 'my-tasks.fab'
 - assertVisible:
     id: 'task.project-row'
-    text: '.*No project.*'
+    text: '.*Personal.*'
 - runFlow:
     file: ../subflows/m1/quick-add.yaml
     env:

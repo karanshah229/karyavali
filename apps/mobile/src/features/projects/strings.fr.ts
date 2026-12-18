@@ -112,7 +112,7 @@ export const fr: Translation<ProjectsStrings> = {
     cancel: 'Annuler',
     save: 'Enregistrer',
     add: 'Ajouter',
-    delete: 'Supprimer le statut…',
+    delete: 'Supprimer le statut',
     cantDelete:
       'Chaque projet a besoin d’un statut de départ et d’un statut qui compte comme terminé.',
     nameError: 'Saisissez un nom.',

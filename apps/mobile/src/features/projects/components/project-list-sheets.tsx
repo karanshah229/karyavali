@@ -50,7 +50,7 @@ type FilterProps = {
 /**
  * J1 Projects Filter (F-5k, D12/D13): saved filters at the top, then Members (Shared / Only me)
  * and Tasks (overdue, due today, due this week, for me). Changes apply live; footer Reset ·
- * Save filter… · Show {n} projects.
+ * Save filter · Show {n} projects.
  */
 export function ProjectListFilterSheet({
   open,

@@ -62,7 +62,7 @@ const en = {
     moveLeft: 'Move left',
     moveRight: 'Move right',
     addAfter: 'Add status after',
-    delete: 'Delete status…',
+    delete: 'Delete status',
     archiveDone: 'Archive all done tasks',
     label: 'Status options for {status}',
   },
@@ -74,7 +74,7 @@ const en = {
   },
   card: {
     open: 'Open',
-    moveTo: 'Move to…',
+    moveTo: 'Move to',
     moveToStatus: 'Move to {status}',
     moveUp: 'Move up',
     moveDown: 'Move down',
@@ -176,8 +176,8 @@ const en = {
   },
   /** Saved filters (ux-spec 12.14, §16.2 "Save filter (M2)"); also used by My Tasks. */
   savedFilters: {
-    saveFilter: 'Save filter…',
-    saveView: 'Save current view…',
+    saveFilter: 'Save filter',
+    saveView: 'Save current view',
     section: 'Saved filters',
     dialogTitle: 'Save filter',
     renameTitle: 'Rename',
@@ -192,7 +192,7 @@ const en = {
     delete: 'Delete',
     deleteTitle: 'Delete "{name}"?',
     /** My Tasks menu item that opens Rename / Update / Delete for the active saved filter. */
-    editFilter: 'Edit "{name}"…',
+    editFilter: 'Edit "{name}"',
     chipLabel: 'Saved filter, {name}',
     chipHint: 'Long-press for options',
     priority: 'priority',

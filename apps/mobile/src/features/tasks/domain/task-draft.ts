@@ -21,7 +21,7 @@ import type { AssignPickedResult } from '../data/assign-picked';
 import type { NewTaskContext } from '../new-task';
 
 export type TaskDraftFields = {
-  /** null = the Personal project (shown as "No project"). */
+  /** null = the Personal project. */
   projectId: string | null;
   /** null = the project's first Not started status. */
   columnId: string | null;

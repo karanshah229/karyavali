@@ -44,7 +44,7 @@ function useSheet(open: boolean) {
 
 /**
  * My Tasks Filter sheet (F-4b, D12/D13; ux-spec T1): saved filters at the top, then Show (Mine /
- * Created by me) and "Show completed". Changes apply live; footer Reset · Save filter… · Show.
+ * Created by me) and "Show completed". Changes apply live; footer Reset · Save filter · Show.
  */
 export function MyTasksFilterSheet({
   open,

@@ -53,7 +53,7 @@ type MoveState =
 
 /**
  * The M3 part of T3 for an ordinary task (ux-spec 12A.3, 12A.7, 12A.8, 12A.18): the ⋯ menu
- * section ("Move to project…", "Make a copy…", "Show in another project…"), T15 in both modes,
+ * section ("Move to project", "Make a copy", "Show in another project"), T15 in both modes,
  * T19, T16, the "Moving to {project}…" line and the extra delete-alert sentence ("Also shown in
  * {n} other projects"; the T3 footer was removed in F-4d viii, History keeps
  * the record). task-detail-screen.tsx only wires the pieces.

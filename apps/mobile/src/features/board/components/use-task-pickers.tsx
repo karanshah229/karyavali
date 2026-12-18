@@ -30,7 +30,7 @@ import { allowedColumnIds, followsStatusTitle } from '../domain/linked';
 export type PickerKind = 'status' | 'due' | 'priority' | 'assignees' | 'tags';
 
 /**
- * T4 / T5 / T6 / T7 / T10 opened from a view for any task (J14 cells, J15 "Change due date…").
+ * T4 / T5 / T6 / T7 / T10 opened from a view for any task (J14 cells, J15 "Change due date").
  * Linked tasks get the placement menu (allowed statuses only) instead of T4.
  */
 export function useTaskPickers({

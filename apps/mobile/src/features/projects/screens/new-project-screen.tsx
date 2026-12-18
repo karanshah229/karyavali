@@ -32,6 +32,7 @@ import {
 } from '@/features/templates';
 import { fmt } from '@/i18n';
 import { useBackHandler } from '@/lib/back-layer';
+import { shortcutHint, useSubmitKeys } from '@/lib/submit-keys';
 import { cn } from '@/lib/utils';
 
 import { ProjectColorPicker } from '../components/project-color-picker';
@@ -163,6 +164,9 @@ export function NewProjectScreen() {
     router.back();
     setTimeout(() => router.push(projectHref(projectId)), 50);
   };
+  // Desktop web (KD-3): Enter or Ctrl/Cmd+Enter creates; in the description Enter is a new line.
+  const createKeys = useSubmitKeys({ onSubmit: create });
+  const descriptionKeys = useSubmitKeys({ onSubmit: create, enter: 'newline' });
 
   const cancel = () => (dirty ? setDiscardOpen(true) : router.back());
 
@@ -234,6 +238,7 @@ export function NewProjectScreen() {
                     role="button"
                     accessibilityLabel={PS.newProject.create}
                     accessibilityState={{ disabled: !canCreate }}
+                    {...shortcutHint()}
                     className={cn('min-h-12 justify-center px-2', !canCreate && 'opacity-40')}
                   >
                     <Text className="font-semibold text-primary">{PS.newProject.create}</Text>
@@ -293,6 +298,7 @@ export function NewProjectScreen() {
                 setEmoji(Array.from(t).slice(-2).join(''));
               }}
               accessibilityLabel={PS.newProject.emojiInput}
+              {...createKeys}
               placeholder="🏠"
               className="w-24 text-center"
             />
@@ -308,6 +314,7 @@ export function NewProjectScreen() {
             maxLength={LIMITS.projectName}
             accessibilityLabel={PS.newProject.name}
             returnKeyType="next"
+            {...createKeys}
           />
         </Field>
 
@@ -319,6 +326,7 @@ export function NewProjectScreen() {
             multiline
             maxLength={LIMITS.projectDescription}
             accessibilityLabel={PS.newProject.description}
+            {...descriptionKeys}
             className="min-h-24 py-3"
             textAlignVertical="top"
           />

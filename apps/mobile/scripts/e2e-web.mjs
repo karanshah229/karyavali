@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
  * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, first-time setup, a project, tasks, mouse
- * drag, keyboard, right-click menu, task detail, date picker, notes (headings, undo, paste), comment,
- * attachment, search,
- * reload, history (Back), archive and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
+ * drag, keyboard, right-click menu, task detail, text box keys (KD-3, KD-6), date picker, notes
+ * (headings, undo, paste; KD-8, KD-11), comment, attachment, search, reload, history (Back), archive
+ * and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
  *
  *   npm run build:web && npm run e2e:web
@@ -12,6 +12,7 @@
  * Screenshots: web-artifacts/e2e/.
  */
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 
@@ -126,13 +127,34 @@ try {
     await page.getByRole('link', { name: 'Projects' }).click();
     await id('projects.new-project').click();
     await id('new-project.name-input').fill(project);
-    await id('new-project.create').click();
+    // KD-3: the Create button names its shortcut; Ctrl+Enter in the description creates.
+    assert.equal(await id('new-project.create').getAttribute('aria-keyshortcuts'), 'Control+Enter');
+    await id('new-project.description-input').fill('Made by the browser test');
+    await id('new-project.description-input').press('Control+Enter');
     await id('project.screen').waitFor();
     await text('No tasks yet').waitFor();
   });
   await step('add three tasks', async () => {
     for (const title of ['Alpha', 'Beta', 'Gamma']) await newTask(title);
     for (const title of ['Alpha', 'Beta', 'Gamma']) await text(title).waitFor();
+  });
+  await step('the new task title stays one line tall while typing (KD-6)', async () => {
+    await page.getByRole('button', { name: 'New task' }).click();
+    const box = id('task.title-input');
+    const height = async () => (await box.boundingBox()).height;
+    const empty = await height();
+    assert.ok(empty <= 50, `one line tall, not ${empty} px`);
+    await box.pressSequentially('Epsilon');
+    assert.equal(await height(), empty);
+    // Shift+Enter adds nothing to a title; Enter ends editing (and creates the task).
+    await box.press('Shift+Enter');
+    assert.equal(await box.inputValue(), 'Epsilon');
+    await box.press('Enter');
+    await id('task.title').getByText('Epsilon', { exact: true }).waitFor();
+    assert.equal((await id('task.title').boundingBox()).height, empty);
+    await page.goBack();
+    await id('project.screen').waitFor();
+    await text('Epsilon').waitFor();
   });
   await step('the Project menu stays open while a typed title waits (KD-2)', async () => {
     await page.getByRole('button', { name: 'New task' }).click();
@@ -192,6 +214,27 @@ try {
     await page.keyboard.press('Enter');
     await page.waitForTimeout(800);
   });
+  await step('comment keys: Shift+Enter new line, Enter and Ctrl+Enter send (KD-3)', async () => {
+    await id('task.activity-comments').click();
+    const field = id('composer.field');
+    await field.click();
+    const oneLine = (await field.boundingBox()).height;
+    await field.pressSequentially('First line');
+    await field.press('Shift+Enter');
+    await field.pressSequentially('second line');
+    assert.equal(await field.inputValue(), 'First line\nsecond line');
+    assert.ok((await field.boundingBox()).height > oneLine, 'the box grows with a second line');
+    await id('composer.send').hover();
+    await shot('comment-shortcut');
+    await field.press('Enter');
+    await page.getByText('second line', { exact: false }).filter(visible).first().waitFor();
+    assert.equal(await field.inputValue(), '');
+    assert.equal((await field.boundingBox()).height, oneLine);
+    await field.pressSequentially('Sent with the shortcut');
+    await field.press('Control+Enter');
+    await text('Sent with the shortcut').waitFor();
+    assert.equal(await field.inputValue(), '');
+  });
   await step('set a due date with the date picker', async () => {
     await id('task.due-row').click();
     await id('date-picker.calendar').click();
@@ -209,17 +252,67 @@ try {
     await id('editor.done').click();
     await text('bold').waitFor();
   });
-  await step('attach a photo', async () => {
+  await step('add a tag from Add details (KD-4)', async () => {
+    await id('task.add-details').click();
+    await id('task.add-details-tags').click();
+    await id('tag-picker.search').fill('errand');
+    await id('tag-picker.create').click();
+    await id('tag-picker.done').click();
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await id('task.tags-row').getByText('errand').waitFor();
+  });
+  await step('attach a screenshot and wait until it is uploaded', async () => {
+    // Storage answers that are refusals (a 403 from the rules) fail the step, whatever the tile shows.
+    const refused = [];
+    const onResponse = (r) => {
+      if (r.url().includes('firebasestorage') && r.status() >= 400)
+        refused.push(`${r.request().method()} ${r.status()}`);
+    };
+    page.on('response', onResponse);
+    // A Windows-screenshot-sized PNG (over 256 KB, so the SDK uses a resumable upload).
+    const png = Buffer.from(
+      await page.evaluate(async () => {
+        const c = Object.assign(document.createElement('canvas'), { width: 1920, height: 1080 });
+        const g = c.getContext('2d');
+        g.fillStyle = '#f3f3f3';
+        g.fillRect(0, 0, c.width, c.height);
+        const noise = g.getImageData(0, 0, c.width, 300);
+        for (let p = 0; p < noise.data.length; p += 4) noise.data[p] = Math.random() * 255;
+        g.putImageData(noise, 0, 0);
+        const blob = await new Promise((resolve) => c.toBlob(resolve, 'image/png'));
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        let s = '';
+        for (let k = 0; k < bytes.length; k += 0x8000)
+          s += String.fromCharCode(...bytes.subarray(k, k + 0x8000));
+        return btoa(s);
+      }),
+      'base64',
+    );
+    assert.ok(png.length > 256 * 1024, `test image is only ${png.length} bytes`);
     const chooser = page.waitForEvent('filechooser');
     await id('task.add-details').click();
     await dialog().getByText('Attachment', { exact: true }).click();
     await page.getByText('Choose file', { exact: true }).click();
-    await (await chooser).setFiles(path.join(mobileRoot, 'assets/images/splash-icon.png'));
-    await page
-      .locator('[data-testid^="attachment"] img, [data-testid*="attachment"] img')
-      .first()
-      .waitFor();
-    await page.waitForTimeout(4000);
+    const name = 'Screenshot 2026-12-18 115053.png';
+    await (await chooser).setFiles({ name, mimeType: 'image/png', buffer: png });
+    // Uploaded: no upload state on the tile and nothing left in the outbox; a failed tile stops.
+    const result = await page.waitForFunction(
+      (label) => {
+        const tile = [...document.querySelectorAll('[data-testid^="task.attachment-"]')].find((e) =>
+          e.getAttribute('aria-label')?.startsWith(label),
+        );
+        const state = tile?.getAttribute('aria-label') ?? '';
+        if (/Not uploaded/.test(state)) return 'failed';
+        const outbox = JSON.parse(localStorage.getItem('karyavali.attachment-outbox') ?? '{}');
+        const waiting = Object.keys(outbox.state?.entries ?? {}).length;
+        return tile && !/Uploading|Waiting to upload/.test(state) && !waiting && 'uploaded';
+      },
+      `Photo ${name}`,
+      { timeout: 90_000 },
+    );
+    assert.equal(await result.jsonValue(), 'uploaded');
+    page.off('response', onResponse);
+    assert.deepEqual(refused, [], 'Storage refused a request');
     await shot('attachment');
   });
   await step('notes: H2, Ctrl+Z, pasted formatting and a pasted image (KD-8, KD-11)', async () => {

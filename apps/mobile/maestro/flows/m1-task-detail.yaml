@@ -71,9 +71,15 @@ tags:
       text: '.*Tomorrow.*'
     timeout: 10000
 
-# Tag: create "errand" from the picker.
+# Tag: create "errand" from the picker. Tags is in "Add details" until the task has one (KD-4).
+- scrollUntilVisible:
+    element:
+      id: 'task.add-details'
+    direction: DOWN
 - tapOn:
-    id: 'task.tags-row'
+    id: 'task.add-details'
+- tapOn:
+    id: 'task.add-details-tags'
 - extendedWaitUntil:
     visible:
       id: 'tag-picker.sheet'

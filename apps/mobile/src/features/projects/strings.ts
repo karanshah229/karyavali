@@ -117,7 +117,7 @@ const en = {
     cancel: 'Cancel',
     save: 'Save',
     add: 'Add',
-    delete: 'Delete status…',
+    delete: 'Delete status',
     cantDelete: 'Every project needs a status where tasks start and one that counts as done.',
     nameError: 'Enter a name.',
     nameReverted: "A status needs a name. It's back to {name}.",

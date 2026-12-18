@@ -81,36 +81,39 @@ export function OptionMenu({ ref, title, sections, onSelect, onCancel, testID }:
                   {section.title}
                 </Text>
               ) : null}
-              {section.options.map((option) => (
-                <Pressable
-                  key={option.key}
-                  testID={option.testID}
-                  onPress={() => choose(option.key)}
-                  className="min-h-12 flex-row items-center gap-3 px-4 py-3 active:bg-accent"
-                  android_ripple={{ borderless: false }}
-                  accessibilityRole="menuitem"
-                  accessibilityLabel={option.label}
-                  accessibilityState={
-                    option.checked !== undefined ? { selected: option.checked } : undefined
-                  }
-                >
-                  {option.icon ? (
-                    <Icon
-                      as={option.icon}
-                      size={20}
-                      className={
-                        option.destructive
-                          ? 'text-destructive'
-                          : (option.iconClassName ?? 'text-foreground')
-                      }
-                    />
-                  ) : null}
-                  <Text className={cn('flex-1', option.destructive && 'text-destructive')}>
-                    {option.label}
-                  </Text>
-                  {option.checked ? <Icon as={Check} size={20} className="text-primary" /> : null}
-                </Pressable>
-              ))}
+              {/* The rows' menu (web: menuitems need a role="menu" parent, axe). */}
+              <View accessibilityRole="menu">
+                {section.options.map((option) => (
+                  <Pressable
+                    key={option.key}
+                    testID={option.testID}
+                    onPress={() => choose(option.key)}
+                    className="min-h-12 flex-row items-center gap-3 px-4 py-3 active:bg-accent"
+                    android_ripple={{ borderless: false }}
+                    accessibilityRole="menuitem"
+                    accessibilityLabel={option.label}
+                    accessibilityState={
+                      option.checked !== undefined ? { selected: option.checked } : undefined
+                    }
+                  >
+                    {option.icon ? (
+                      <Icon
+                        as={option.icon}
+                        size={20}
+                        className={
+                          option.destructive
+                            ? 'text-destructive'
+                            : (option.iconClassName ?? 'text-foreground')
+                        }
+                      />
+                    ) : null}
+                    <Text className={cn('flex-1', option.destructive && 'text-destructive')}>
+                      {option.label}
+                    </Text>
+                    {option.checked ? <Icon as={Check} size={20} className="text-primary" /> : null}
+                  </Pressable>
+                ))}
+              </View>
             </View>
           ))}
         </View>

@@ -18,6 +18,7 @@ import { AUTOSAVE_MS } from '@/hooks/use-autosave-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
 import { systemAlert } from '@/lib/alert';
+import { useSubmitKeys } from '@/lib/submit-keys';
 import { cn } from '@/lib/utils';
 
 import {
@@ -164,6 +165,8 @@ export function TimeSpentBody({
       }),
     );
   };
+  // Desktop web (KD-3): Enter or Ctrl/Cmd+Enter in the note logs the time (or ends the edit).
+  const noteKeys = useSubmitKeys({ onSubmit: submit });
 
   const startEdit = (entry: TimeLogDoc) => {
     setFields(fieldsFor(entry.minutes));
@@ -241,18 +244,21 @@ export function TimeSpentBody({
                 label={M.time.days}
                 value={fields.days}
                 onChange={setField('days', 99, 2)}
+                onSubmit={submit}
               />
               <NumberField
                 testID={TestIds.timeSpent.hoursInput}
                 label={M.time.hours}
                 value={fields.hours}
                 onChange={setField('hours', 23, 2)}
+                onSubmit={submit}
               />
               <NumberField
                 testID={TestIds.timeSpent.minutesInput}
                 label={M.time.minutes}
                 value={fields.minutes}
                 onChange={setField('minutes', 59, 2)}
+                onSubmit={submit}
               />
             </View>
             {check === 'too_long' ? (
@@ -272,6 +278,7 @@ export function TimeSpentBody({
               placeholder={M.time.notePlaceholder}
               placeholderTextColor={colors.mutedForeground}
               accessibilityLabel={M.time.note}
+              {...noteKeys}
               maxLength={TIME_LOG_LIMITS.note}
               className="min-h-12 rounded-md border border-input bg-card px-3 py-2 text-foreground ios:text-body-ios android:text-body-android"
             />
@@ -445,13 +452,17 @@ function NumberField({
   label,
   value,
   onChange,
+  onSubmit,
 }: {
   testID: string;
   label: string;
   value: string;
   onChange(text: string): void;
+  /** Desktop web (KD-3): Enter or Ctrl/Cmd+Enter logs the time. */
+  onSubmit(): void;
 }) {
   const { colors } = useColorScheme();
+  const keys = useSubmitKeys({ onSubmit });
   return (
     <View className="flex-1 gap-1">
       <Text variant="subhead" className="font-semibold">
@@ -463,6 +474,7 @@ function NumberField({
         onChangeText={onChange}
         keyboardType="number-pad"
         inputMode="numeric"
+        {...keys}
         placeholder="0"
         placeholderTextColor={colors.mutedForeground}
         accessibilityLabel={label}

@@ -24,6 +24,8 @@ import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { CROSS_SERVICE_ROLE, STORAGE_SERVICE, storageAgent } from './storage-rules-iam.mjs';
+
 // ---------------------------------------------------------------- settings
 
 const FORBIDDEN_PROJECTS = new Set(['kamdhenu-todo']);
@@ -49,6 +51,7 @@ const APIS = [
   'compute.googleapis.com', // creates the default compute service account used by Functions v2
   'iam.googleapis.com',
   'storage.googleapis.com',
+  STORAGE_SERVICE, // Cloud Storage for Firebase (its service agent runs the storage rules)
   'logging.googleapis.com',
 ];
 
@@ -288,7 +291,11 @@ async function iam() {
     (await ensureServiceIdentity('pubsub.googleapis.com')) ??
     `service-${projectNumber}@gcp-sa-pubsub.iam.gserviceaccount.com`;
   await ensureServiceIdentity('eventarc.googleapis.com');
+  // Storage rules read Firestore (attachments); `firebase deploy` grants this only when it can
+  // prompt, so a scripted deploy leaves every attachment refused (403). See storage-rules-iam.mjs.
+  await ensureServiceIdentity(STORAGE_SERVICE);
   await grantProjectRoles([
+    { role: CROSS_SERVICE_ROLE, member: storageAgent(projectNumber) },
     { role: 'roles/cloudbuild.builds.builder', member: `serviceAccount:${computeSa}` },
     { role: 'roles/run.invoker', member: `serviceAccount:${computeSa}` },
     { role: 'roles/eventarc.eventReceiver', member: `serviceAccount:${computeSa}` },

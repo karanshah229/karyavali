@@ -1,4 +1,4 @@
-# Card menu (long press) → "Move to…" → Doing; then "Complete" moves it to Done (F3, 9.1).
+# Card menu (long press) → "Move to" → Doing; then "Complete" moves it to Done (F3, 9.1).
 # Drag between columns is covered by maestro/hybrid/board-drag (needs adb draganddrop).
 appId: com.karyavali.app
 name: M1 - Move to and complete

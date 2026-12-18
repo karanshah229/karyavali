@@ -16,7 +16,7 @@ const en = {
   p11: {
     title: 'Import and export',
     import: 'Import',
-    importRow: 'Import tasks from a file…',
+    importRow: 'Import tasks from a file',
     running: 'Importing into {project}… {n}%',
     done: 'Imported {n} tasks into {project}',
     problems: '{n} problems',
@@ -24,8 +24,8 @@ const en = {
     importFootnote:
       'From Jira (Export → CSV, all fields), a spreadsheet saved as CSV, or a Karyavali JSON file. Up to 2,000 tasks.',
     export: 'Export',
-    exportProject: 'Export a project…',
-    exportAll: 'Export everything…',
+    exportProject: 'Export a project',
+    exportAll: 'Export everything',
     exportFootnote:
       "Makes a file you can save or send. Attachments and phone numbers aren't included.",
   },
@@ -48,7 +48,7 @@ const en = {
     rules: 'Rules are included.',
     preparing: 'Preparing your file…',
     big: 'Big projects take a minute.',
-    share: 'Share…',
+    share: 'Share',
     saveToDevice: 'Save to device',
     saved: 'Saved',
     offline: 'Connect to the internet to export.',
@@ -127,7 +127,7 @@ const en = {
       id: 'ID',
       parent: 'Parent ID',
       checklist: 'Checklist',
-      new_field: 'New field…',
+      new_field: 'New field',
       skip: "Don't import",
     },
     fieldTypes: {

@@ -31,6 +31,9 @@ export const de: Translation<Strings> = {
     blockedTitle: 'In diesem Browser blockiert',
     blockedBody:
       'Klicke auf das Symbol neben der Webadresse, erlaube es dort und lade die Seite neu.',
+    keyCtrl: 'Strg',
+    keyShift: 'Umschalt',
+    shortcutSend: '{enter} zum Senden, {shift}+{enter} für eine neue Zeile',
   },
   session: {
     settingUp: 'Dein Konto wird eingerichtet…',

@@ -21,7 +21,7 @@ export const de: Translation<AttachmentStrings> = {
   },
   menu: {
     open: 'Öffnen',
-    share: 'Teilen…',
+    share: 'Teilen',
     setCover: 'Als Titelbild festlegen',
     removeCover: 'Titelbild entfernen',
     delete: 'Löschen',
@@ -79,7 +79,7 @@ export const de: Translation<AttachmentStrings> = {
     close: 'Schließen',
     counter: '{n} von {m}',
     more: 'Mehr',
-    share: 'Teilen…',
+    share: 'Teilen',
     saveIos: 'In Fotos speichern',
     saveAndroid: 'Auf Gerät speichern',
     caption: '{name} · {date}',

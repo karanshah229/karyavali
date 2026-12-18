@@ -30,6 +30,7 @@ export const hi: Translation<Strings> = {
     cropZoom: 'ज़ूम',
     blockedTitle: 'इस ब्राउज़र में ब्लॉक है',
     blockedBody: 'वेब पते के पास वाले आइकन पर क्लिक करें, वहाँ अनुमति दें, फिर पेज दोबारा लोड करें।',
+    shortcutSend: '{enter} से भेजें, नई लाइन के लिए {shift}+{enter}',
   },
   session: {
     settingUp: 'आपका खाता तैयार हो रहा है…',

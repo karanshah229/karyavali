@@ -31,6 +31,9 @@ export const fr: Translation<Strings> = {
     blockedTitle: 'Bloqué dans ce navigateur',
     blockedBody:
       "Cliquez sur l'icône à côté de l'adresse web, autorisez l'accès, puis rechargez la page.",
+    keyEnter: 'Entrée',
+    keyShift: 'Maj',
+    shortcutSend: '{enter} pour envoyer, {shift}+{enter} pour une nouvelle ligne',
   },
   session: {
     settingUp: 'Création de votre compte…',

@@ -38,7 +38,6 @@ const en = {
     footer: 'Created by {name} · {date}',
     // F-4d (owner feedback 2026-12-12): Project row, Delete checklist.
     project: 'Project',
-    noProject: 'No project',
     projectRowLabel: 'Project: {name}',
     checklistOptions: 'Checklist options',
     deleteChecklist: 'Delete checklist',
@@ -169,8 +168,6 @@ const en = {
     titlePlaceholder: 'New task',
     projectPickerTitle: 'Project',
     addAnother: 'Add another task',
-    /** Line under "No project" in the Project menu (D7, KD-2); {name} is the Personal project's name. */
-    personalDetail: 'Kept in {name}',
     noOtherProjects: 'You have no other projects to add tasks to. You can make one in Projects.',
     /** The project of a new task is archived (KD-2): notice on the screen and in the Project menu. */
     archivedNotice: "{project} is archived, so this task won't be saved there.",

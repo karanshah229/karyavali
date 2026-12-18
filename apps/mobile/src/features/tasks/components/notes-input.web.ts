@@ -13,8 +13,7 @@ export type { NotesInput, NotesInputOptions };
  * Browser side of the notes box (KD-8, KD-11):
  * - paste: images (with no text next to them) become attachments; formatted HTML becomes markdown;
  *   other pastes are the browser's own;
- * - Ctrl+Enter / Cmd+Enter: Done;
- * - height: grows with the text (taller on wide windows), then scrolls;
+ * - height: limits for the shared auto-grow (taller on wide windows), then it scrolls;
  * - undo: every change the editor makes goes through the browser's editing commands, so Ctrl+Z /
  *   Cmd+Z, the Edit menu and the right-click menu undo it like typing.
  */
@@ -25,15 +24,6 @@ const WIDE_MIN = 216;
 const WIDE_MAX_SHARE = 0.6;
 /** Narrow windows: as on phones (min-h-24, then up to `maxHeight`). */
 const NARROW_MIN = 96;
-
-function scrollParent(el: HTMLElement): HTMLElement | null {
-  for (let p = el.parentElement; p; p = p.parentElement) {
-    const { overflowY } = getComputedStyle(p);
-    if ((overflowY === 'auto' || overflowY === 'scroll') && p.scrollHeight > p.clientHeight)
-      return p;
-  }
-  return null;
-}
 
 async function toPicked(file: File, index: number, at: Date): Promise<PickedFile> {
   let width: number | null = null;
@@ -71,16 +61,14 @@ function clipboardFiles(data: DataTransfer): File[] {
 export function useNotesInput({
   input,
   editing,
-  text,
   maxHeight,
   wide,
   maxLength,
   onPasteFiles,
-  onDone,
 }: NotesInputOptions): NotesInput {
-  const latest = React.useRef({ onPasteFiles, onDone, maxLength });
+  const latest = React.useRef({ onPasteFiles, maxLength });
   React.useLayoutEffect(() => {
-    latest.current = { onPasteFiles, onDone, maxLength };
+    latest.current = { onPasteFiles, maxLength };
   });
 
   React.useEffect(() => {
@@ -120,21 +108,14 @@ export function useNotesInput({
         el.dispatchEvent(new Event('input', { bubbles: true }));
       }
     };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing) {
-        event.preventDefault();
-        latest.current.onDone();
-      }
-    };
     el.addEventListener('paste', onPaste);
-    el.addEventListener('keydown', onKeyDown);
     return () => {
       el.removeEventListener('paste', onPaste);
-      el.removeEventListener('keydown', onKeyDown);
     };
   }, [editing, input]);
 
-  // Grows with the text: measured with height "auto", then set, keeping the page where it was.
+  // Height: every multi-line box on the web grows with its text (src/lib/web/auto-grow.ts); the
+  // notes box only sets its limits, taller on wide windows.
   const [windowHeight, setWindowHeight] = React.useState(() =>
     typeof window === 'undefined' ? 800 : window.innerHeight,
   );
@@ -145,17 +126,6 @@ export function useNotesInput({
   }, []);
   const min = wide ? WIDE_MIN : NARROW_MIN;
   const max = wide ? Math.max(WIDE_MIN, Math.round(windowHeight * WIDE_MAX_SHARE)) : maxHeight;
-  React.useLayoutEffect(() => {
-    const el = node(input);
-    if (!editing || !el?.style) return;
-    const parent = scrollParent(el);
-    const top = parent?.scrollTop ?? 0;
-    el.style.height = 'auto';
-    const content = el.scrollHeight;
-    el.style.height = `${Math.min(max, Math.max(min, content))}px`;
-    el.style.overflowY = content > max ? 'auto' : 'hidden';
-    if (parent && parent.scrollTop !== top) parent.scrollTop = top;
-  }, [editing, input, text, min, max]);
 
   return {
     style: { minHeight: min, maxHeight: max },

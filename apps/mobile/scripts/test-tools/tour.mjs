@@ -45,6 +45,8 @@ export const SCREEN_IDS = {
   'deleted-tasks': 'deleted-tasks.screen',
   'new-project': 'new-project.screen',
   task: 'task.screen',
+  // KD-4: the Add details menu, Tags first.
+  'task-add-details': 'task.add-details-menu',
   'search-results': 'search.tasks-section',
   'my-tasks-list': 'my-tasks.list',
   // M2a

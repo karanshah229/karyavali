@@ -19,14 +19,14 @@ export const de: Translation<MembersStrings> = {
     notOnKaryavali: 'Noch nicht bei Karyavali',
     tasksOne: '{n} Aufgabe',
     tasks: '{n} Aufgaben',
-    transfer: 'Inhaberschaft übertragen…',
+    transfer: 'Inhaberschaft übertragen',
     leave: 'Projekt verlassen',
-    leaveMenu: 'Projekt verlassen…',
+    leaveMenu: 'Projekt verlassen',
     sendInvite: 'Einladung senden',
     addAsMember: 'Als Mitglied hinzufügen',
     addAsViewer: 'Als Betrachter hinzufügen',
     showTasks: 'Aufgaben zeigen',
-    remove: 'Aus Projekt entfernen…',
+    remove: 'Aus Projekt entfernen',
     onlyYouHint: 'Füge Personen hinzu, um dieses Projekt zu teilen.',
     footer:
       'Mitglieder können Aufgaben hinzufügen und ändern. Betrachter können nur ansehen. Wer einer Aufgabe zugewiesen ist, kann an ihr arbeiten.',
@@ -54,7 +54,7 @@ export const de: Translation<MembersStrings> = {
     ownerTitle: 'Wähle zuerst einen neuen Inhaber',
     ownerBody:
       '{project} braucht einen Inhaber. Übertrage die Inhaberschaft, dann verlass das Projekt.',
-    ownerConfirm: 'Inhaberschaft übertragen…',
+    ownerConfirm: 'Inhaberschaft übertragen',
     aloneTitle: 'Du bist das letzte Mitglied',
     aloneBody: 'Füge {project} ein weiteres Mitglied hinzu, bevor du gehst.',
     aloneConfirm: 'Mitglied hinzufügen',
@@ -186,6 +186,6 @@ export const de: Translation<MembersStrings> = {
   },
   menu: {
     members: 'Mitglieder',
-    leave: 'Projekt verlassen…',
+    leave: 'Projekt verlassen',
   },
 };

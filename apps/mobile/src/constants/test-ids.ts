@@ -268,6 +268,7 @@ export const TestIds = {
     addItemInput: 'task.add-item-input',
     addDetails: 'task.add-details',
     addDetailsMenu: 'task.add-details-menu',
+    addDetailsTags: 'task.add-details-tags',
     archivedBanner: 'task.archived-banner',
     unarchive: 'task.unarchive',
     syncError: 'task.sync-error',
@@ -495,6 +496,8 @@ export const TestIds = {
     title: 'project.title',
     searchInput: 'project.search-input',
     moreButton: 'project.more-button',
+    /** The ⋯ menu sheet; `project.menu-divider-1` is its project-actions group (KD-5). */
+    menu: 'project.menu',
     viewBoard: 'project.view-board',
     viewList: 'project.view-list',
     sortedNote: 'project.sorted-note',
@@ -535,7 +538,7 @@ export const TestIds = {
     circle: (taskId: string) => `list-view.circle-${slug(taskId)}`,
     addTask: (key: string) => `list-view.add-task-${slug(key)}`,
   },
-  /** Card / row context menu and Move to… */
+  /** Card / row context menu and Move to */
   taskMenu: {
     open: 'task-menu.open',
     moveTo: 'task-menu.move-to',

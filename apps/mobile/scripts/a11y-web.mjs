@@ -115,7 +115,9 @@ const SCREENS = {
   'deleted-tasks': sub('/deleted'),
   'new-task': route('/project/new-task'),
   'new-task-project': then(route('/project/new-task'), /^Project:/),
+  'new-task-add-details': then(route('/project/new-task'), 'Add details'),
   task: openTask,
+  'task-add-details': then(openTask, 'Add details'),
   'task-due': then(openTask, /^Due/),
   'task-move': then(openTask, /^Project:/),
   // T9 notes editor with the Heading row (H1–H4) open (KD-11).

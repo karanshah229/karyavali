@@ -46,7 +46,7 @@ type ListViewProps = {
 
 /**
  * List view (ux-spec J3, §9.2): one section per status (or per group from J4), collapsible;
- * rows with a completion circle. Long-press opens the same menu as cards (Move to…, Move up /
+ * rows with a completion circle. Long-press opens the same menu as cards (Move to, Move up /
  * down replace drag here).
  */
 export function ListView({

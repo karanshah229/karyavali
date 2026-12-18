@@ -120,7 +120,7 @@ export function removeLinkedTask(projectId: string, taskId: string) {
   });
 }
 
-/** Card drag, "Move to…" and the placement pill. Throws `not_allowed` for a disallowed status. */
+/** Card drag, "Move to" and the placement pill. Throws `not_allowed` for a disallowed status. */
 export function placeLinkedTask(
   project: Pick<ProjectDoc, 'id' | 'columns'>,
   task: Pick<TaskDoc, 'id' | 'linkState' | 'snapshot'>,

@@ -1,5 +1,5 @@
 # Tour step (wave 2, F-5d/F-5e): saved filter rows with Move up / Move down at the top of the
-# filter sheet. Uses the Personal project ("No project") so the Tour board's filter sheet (16)
+# filter sheet. Uses the Personal project so the Tour board's filter sheet (16)
 # stays as it was; the two filters are saved once and kept.
 appId: com.karyavali.app
 ---

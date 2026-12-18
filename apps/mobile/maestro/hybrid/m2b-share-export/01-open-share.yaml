@@ -1,6 +1,6 @@
 # Share part 1: a personal task (no other people) → T3 "Share" → T11 sheet with the message
 # preview. The hybrid taps the primary button with adb ("Choose a chat on WhatsApp" when WhatsApp
-# is installed, "Share…" otherwise) and backs out of WhatsApp / the share sheet with Back.
+# is installed, "Share" otherwise) and backs out of WhatsApp / the share sheet with Back.
 appId: com.karyavali.app
 ---
 - runFlow: ../../subflows/as-user-1.yaml

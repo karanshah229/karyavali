@@ -31,7 +31,6 @@ export const fr: Translation<TaskStrings> = {
     subtaskOfLabel: 'Sous-tâche de {title}. Ouvrir.',
     footer: 'Créée par {name} · {date}',
     project: 'Projet',
-    noProject: 'Aucun projet',
     projectRowLabel: 'Projet : {name}',
     checklistOptions: 'Options de la checklist',
     deleteChecklist: 'Supprimer la checklist',
@@ -162,7 +161,6 @@ export const fr: Translation<TaskStrings> = {
     titlePlaceholder: 'Nouvelle tâche',
     projectPickerTitle: 'Projet',
     addAnother: 'Ajouter une autre tâche',
-    personalDetail: 'Conservée dans {name}',
     noOtherProjects:
       'Vous n’avez aucun autre projet où ajouter des tâches. Vous pouvez en créer un dans Projets.',
     archivedNotice: '{project} est archivé : cette tâche n’y sera pas enregistrée.',

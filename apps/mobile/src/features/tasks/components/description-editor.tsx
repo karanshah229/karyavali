@@ -19,6 +19,7 @@ import { TestIds } from '@/constants/test-ids';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useLayout } from '@/hooks/use-layout';
 import { fmt, formatNumber } from '@/i18n';
+import { shortcutHint, useSubmitKeys } from '@/lib/submit-keys';
 import { cn } from '@/lib/utils';
 
 import { MarkdownView } from './markdown-view';
@@ -121,13 +122,13 @@ export function DescriptionEditor({
   const notes = useNotesInput({
     input,
     editing,
-    text,
     maxHeight: maxBoxHeight,
     wide,
     maxLength: MAX,
     onPasteFiles: pasteFiles,
-    onDone: done,
   });
+  // Desktop browsers (KD-3): Ctrl/Cmd+Enter is Done; Enter and Shift+Enter are new lines.
+  const keys = useSubmitKeys({ onSubmit: done, enter: 'newline' });
 
   const formatWith = (f: Format) => {
     const r = applyFormat(text, currentSelection(input, selection), f);
@@ -190,6 +191,7 @@ export function DescriptionEditor({
         />
         <TextInput
           ref={input}
+          {...keys}
           testID={TestIds.task.descriptionInput}
           autoFocus
           multiline
@@ -370,6 +372,7 @@ export function FormatToolbar({
           className="h-12 flex-row items-center gap-1 rounded-md px-3 active:bg-accent"
           accessibilityRole="button"
           accessibilityLabel={T.editor.done}
+          {...shortcutHint()}
         >
           <Icon as={Check} size={18} className="text-primary" />
           <Text className="font-semibold text-primary">{T.editor.done}</Text>
