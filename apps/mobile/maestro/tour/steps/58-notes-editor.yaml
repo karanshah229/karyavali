@@ -1,0 +1,27 @@
+# Tour step (KD-11): T9 notes editor of "Plan the trip" with the Heading row (H1–H4) open.
+appId: com.karyavali.app
+---
+- back
+- runFlow:
+    when:
+      visible:
+        id: 'share.sheet'
+    commands:
+      - back
+- extendedWaitUntil:
+    visible:
+      id: 'task.screen'
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: 'task.description'
+    direction: DOWN
+- tapOn:
+    id: 'task.description'
+- tapOn:
+    id: 'editor.heading'
+- extendedWaitUntil:
+    visible:
+      id: 'editor.heading-levels'
+    timeout: 10000
+- waitForAnimationToEnd

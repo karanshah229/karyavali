@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, first-time setup, a project, tasks, mouse
- * drag, keyboard, right-click menu, task detail, date picker, notes, comment, attachment, search,
+ * drag, keyboard, right-click menu, task detail, date picker, notes (headings, undo, paste), comment,
+ * attachment, search,
  * reload, history (Back), archive and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
  *
@@ -11,7 +12,7 @@
  * Screenshots: web-artifacts/e2e/.
  */
 import assert from 'node:assert/strict';
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 
 import { launch, mobileRoot, resetSetup, serveDist, signIn, VIEWPORTS } from './test-tools/web.mjs';
@@ -220,6 +221,49 @@ try {
       .waitFor();
     await page.waitForTimeout(4000);
     await shot('attachment');
+  });
+  await step('notes: H2, Ctrl+Z, pasted formatting and a pasted image (KD-8, KD-11)', async () => {
+    await id('task.description').click();
+    const box = id('task.description-input');
+    await box.press('Control+End');
+    await box.press('Enter');
+    await box.pressSequentially('Plan');
+    await id('editor.heading').click();
+    await id('editor.heading-level-2').click();
+    assert.match(await box.inputValue(), /\n## Plan$/);
+    // The browser's own undo takes back the bar's change, then the typing.
+    await box.press('Control+z');
+    assert.match(await box.inputValue(), /\nPlan$/);
+    await box.press('Control+z');
+    assert.doesNotMatch(await box.inputValue(), /Plan/);
+    // A synthetic paste event with what a browser puts on the clipboard.
+    const paste = (data) =>
+      box.evaluate((el, { html, png }) => {
+        const dt = new DataTransfer();
+        if (html) {
+          dt.setData('text/html', html);
+          dt.setData('text/plain', 'plain');
+        }
+        if (png) {
+          const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+          dt.items.add(new File([bytes], 'image.png', { type: 'image/png' }));
+        }
+        el.dispatchEvent(
+          new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }),
+        );
+      }, data);
+    await paste({ html: '<h3>Shop</h3><ul><li><b>Milk</b> and <i>eggs</i></li></ul>' });
+    assert.match(await box.inputValue(), /\n### Shop\n- \*\*Milk\*\* and _eggs_$/);
+    const before = await box.inputValue();
+    const png = readFileSync(path.join(mobileRoot, 'assets/images/icon.png')).toString('base64');
+    await paste({ png });
+    await id('editor.paste-note').getByText('Added to Attachments').waitFor();
+    assert.equal(await box.inputValue(), before);
+    await shot('notes-paste');
+    // Ctrl+Enter is Done; the notes show the heading and the list.
+    await box.press('Control+Enter');
+    await id('task.description').getByRole('heading', { name: 'Shop' }).waitFor();
+    await id('task.attachments-header').getByText('Attachments · 2').waitFor();
   });
   await step('reload keeps the page and the data', async () => {
     const url = page.url();
