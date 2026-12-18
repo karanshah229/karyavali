@@ -1,5 +1,5 @@
 # Automation rule without custom fields (ux-spec 12B.7–12B.10): J5 → Rules (J20) → Add rule → J21:
-# When "A task is completed" → Then "Set priority…" High → Save; completing a task runs the rule:
+# When "A task is completed" → Then "Set priority" High → Save; completing a task runs the rule:
 # priority becomes High and History shows the Automation tile.
 appId: com.karyavali.app
 name: M4 - Automation rule

@@ -107,7 +107,7 @@ reruns never collide and the Projects list stays short.
 | Flow | Tags | Covers |
 |---|---|---|
 | `m1-projects-quick-add.yaml` | m1, board | J2 create, empty board (To do / Doing / Done, "Add your first task"), T2 from "+" (sheet stays open, "2 added"), T2 from the Doing footer (status follows the column), strip counts, pin / unpin (Pinned section) |
-| `m1-move-to.yaml` | m1, board | Long-press card menu → "Move to…" → Doing; "Complete" → Done |
+| `m1-move-to.yaml` | m1, board | Long-press card menu → "Move to" → Doing; "Complete" → Done |
 | `m1-archive-delete.yaml` | m1, board | Archive → J9 Archived tasks → restore; Delete (confirm) → J10 Deleted tasks → restore |
 | `m1-statuses-tags.yaml` | m1, settings | J6/J7 add "Review" (In progress), rename, move a task into it, delete with fallback to To do; J8 tag create / rename / delete |
 | `m1-list-filter.yaml` | m1, board | List view, J4 priority filter, Reset, "High priority" chip, sort by Due date ("Sorted by" note, order) |
@@ -144,7 +144,7 @@ Same pattern as M1/M2a. First run on b5212f5 (2026-12-05); results and open app 
 
 | Flow | Tags | Covers |
 |---|---|---|
-| `m2b-saved-filters.yaml` | m2b, board | J4 High → "Save filter…" dialog → saved chip; Reset; chip re-applies; long-press → Delete |
+| `m2b-saved-filters.yaml` | m2b, board | J4 High → "Save filter" dialog → saved chip; Reset; chip re-applies; long-press → Delete |
 | `m2b-notification-settings.yaml` | m2b, profile | P7 switches checked state, kept after reopening; reminders off hides "Remind me"; lead menu |
 | `m3-views.yaml` | m3, board | More ▾ → Table (rows, "2 tasks"), Calendar ("No due date · 1"), Swimlanes, back to Board |
 | `m3-time-repeat.yaml` | m3, task | T20 30m from Add details (total, entry, T3 row); T21 Every day → "Repeats …"; complete → "Next one: …" and a new open card |
@@ -157,7 +157,7 @@ Same pattern as M1/M2a. First run on b5212f5 (2026-12-05); results and open app 
 | Hybrid | Tags | Covers |
 |---|---|---|
 | `m2b-attachments` | m2b, attachments | Emulator only. Pushes `fixtures/test-photo.png`, T3 → Add details → Attachment → Choose photos (adb tap) → system photo picker: taps the photo and the picker's Add → upload, Set as cover, T14 viewer, Delete. The camera path is not driven |
-| `m2b-share-export` | m2b, m4, share | T3 Share → T11 primary (adb tap): WhatsApp chat picker when installed, else the share sheet; J5 → Export project… CSV → file row → Share… → share sheet. Both closed with Back only |
+| `m2b-share-export` | m2b, m4, share | T3 Share → T11 primary (adb tap): WhatsApp chat picker when installed, else the share sheet; J5 → Export project CSV → file row → Share… → share sheet. Both closed with Back only |
 | `m4-import` | m4, import | Emulator only. Pushes `fixtures/import-small.csv` to Download; P11 → Import → Choose a file (adb tap) → document picker: taps the file (Downloads root if needed) → wizard to the end → 3 tasks in the new project |
 | `m2b-push-inbox-pair` | m2b, m3, two-device | `devices: 2` (`npm run e2e:pair -- --hybrid m2b-push-inbox-pair`). B in background; A shares a project and assigns "Ping" to B → push on B (`dumpsys notification`, our package) → tap it in the shade → T3 on the Inbox tab (no push within 120 s: fails at the end but goes on with `03b`, the Inbox row opened from the tab); A @mentions B → unread row, "Inbox, n unread", Mentions filter, Mark all as read; presence pill on both; B leaves → pill gone |
 

@@ -1,4 +1,4 @@
-# Saved filters (ux-spec 12.14, D12/D13): Filter sheet priority High → "Save filter…" → name →
+# Saved filters (ux-spec 12.14, D12/D13): Filter sheet priority High → "Save filter" → name →
 # the saved filter is listed at the top of the Filter sheet, selected; tapping it again clears it
 # (F-5e), tapping it once more applies it; a second saved filter moves up above it (F-5d);
 # ⋯ → Delete → confirm removes both.
@@ -31,7 +31,7 @@ tags:
       TITLE: 'Urgent ${RUN}'
 - runFlow: ../subflows/m1/close-quick-add.yaml
 
-# Filter sheet: High priority, then Save filter…
+# Filter sheet: High priority, then Save filter
 - tapOn:
     id: 'project.filter-button'
 - extendedWaitUntil:

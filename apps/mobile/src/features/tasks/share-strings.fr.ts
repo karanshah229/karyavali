@@ -15,7 +15,7 @@ export const fr: Translation<ShareStrings> = {
   sendOne: 'Envoyer à {name}',
   chooseSomeone: 'Choisissez une personne',
   chooseChat: 'Choisir une discussion WhatsApp',
-  shareSheet: 'Partager…',
+  shareSheet: 'Partager',
   showFull: 'Voir le message complet',
   noPhone: 'Aucun numéro de téléphone',
   dormant: 'Pas encore sur Karyavali · Reçoit le lien d’installation',

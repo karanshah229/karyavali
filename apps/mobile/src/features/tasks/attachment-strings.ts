@@ -26,7 +26,7 @@ const en = {
   },
   menu: {
     open: 'Open',
-    share: 'Share…',
+    share: 'Share',
     setCover: 'Set as cover',
     removeCover: 'Remove cover',
     delete: 'Delete',
@@ -85,7 +85,7 @@ const en = {
     close: 'Close',
     counter: '{n} of {m}',
     more: 'More',
-    share: 'Share…',
+    share: 'Share',
     saveIos: 'Save to Photos',
     saveAndroid: 'Save to device',
     caption: '{name} · {date}',

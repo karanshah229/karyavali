@@ -1,6 +1,6 @@
 # M4 custom fields and automation rules (ux-spec 12B.3–12B.10):
 #  - J5 → Fields (J18) → Add field → J19: "Room", Select, options Kitchen / Garden → saved.
-#  - J5 → Rules (J20) → Add rule → J21: When "A task is completed" → Then "Set Room…" Garden.
+#  - J5 → Rules (J20) → Add rule → J21: When "A task is completed" → Then "Set Room" Garden.
 #  - T3: set Room = Kitchen on one task; J4 FIELDS filter Room = Kitchen shows only that task.
 #  - Completing the other task runs the rule: Room becomes Garden and History shows the
 #    Automation tile.

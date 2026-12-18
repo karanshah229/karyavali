@@ -247,7 +247,7 @@ export async function openFile(
   }
 }
 
-/** "Share…": the system share sheet with the file (downloaded first). */
+/** "Share": the system share sheet with the file (downloaded first). */
 export async function shareFile(
   att: { id: string; name: string; mime: string },
   url: string,

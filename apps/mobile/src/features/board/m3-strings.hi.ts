@@ -46,9 +46,9 @@ export const hi: Translation<BoardM3Strings> = {
     someone: 'कोई',
   },
   menu: {
-    move: 'प्रोजेक्ट में ले जाएँ…',
-    copy: 'कॉपी बनाएँ…',
-    showIn: 'दूसरे प्रोजेक्ट में दिखाएँ…',
+    move: 'प्रोजेक्ट में ले जाएँ',
+    copy: 'कॉपी बनाएँ',
+    showIn: 'दूसरे प्रोजेक्ट में दिखाएँ',
   },
   picker: {
     addTitle: 'दूसरे प्रोजेक्ट में जोड़ें',
@@ -101,7 +101,7 @@ export const hi: Translation<BoardM3Strings> = {
     rowLabel: '{title}, {project}, {status}, {state}',
     selected: 'जोड़ा गया',
     notSelected: 'नहीं चुना',
-    menuItem: 'दूसरे प्रोजेक्ट से काम जोड़ें…',
+    menuItem: 'दूसरे प्रोजेक्ट से काम जोड़ें',
   },
   move: {
     title: '{project} में ले जाएँ?',
@@ -209,7 +209,7 @@ export const hi: Translation<BoardM3Strings> = {
     noDate: 'कोई अंतिम तिथि नहीं · {n}',
     emptyTitle: 'अभी कोई अंतिम तिथि नहीं',
     emptyBody: 'जिन कामों की अंतिम तिथि है, वे कैलेंडर पर दिखते हैं।',
-    changeDue: 'अंतिम तिथि बदलें…',
+    changeDue: 'अंतिम तिथि बदलें',
     dayLabel: '{date}, {count}',
     tasksOne: '{n} काम',
     tasks: '{n} काम',

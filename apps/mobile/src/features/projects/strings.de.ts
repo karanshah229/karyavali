@@ -112,7 +112,7 @@ export const de: Translation<ProjectsStrings> = {
     cancel: 'Abbrechen',
     save: 'Speichern',
     add: 'Hinzufügen',
-    delete: 'Status löschen…',
+    delete: 'Status löschen',
     cantDelete:
       'Jedes Projekt braucht einen Status, in dem Aufgaben starten, und einen, der als erledigt zählt.',
     nameError: 'Gib einen Namen ein.',

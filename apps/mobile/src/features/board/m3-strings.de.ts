@@ -51,9 +51,9 @@ export const de: Translation<BoardM3Strings> = {
     someone: 'Jemand',
   },
   menu: {
-    move: 'In Projekt verschieben…',
-    copy: 'Kopie erstellen…',
-    showIn: 'In anderem Projekt zeigen…',
+    move: 'In Projekt verschieben',
+    copy: 'Kopie erstellen',
+    showIn: 'In anderem Projekt zeigen',
   },
   picker: {
     addTitle: 'Zu anderem Projekt hinzufügen',
@@ -107,7 +107,7 @@ export const de: Translation<BoardM3Strings> = {
     rowLabel: '{title}, {project}, {status}, {state}',
     selected: 'hinzugefügt',
     notSelected: 'nicht ausgewählt',
-    menuItem: 'Aufgabe aus anderem Projekt hinzufügen…',
+    menuItem: 'Aufgabe aus anderem Projekt hinzufügen',
   },
   move: {
     title: 'Nach {project} verschieben?',
@@ -215,7 +215,7 @@ export const de: Translation<BoardM3Strings> = {
     noDate: 'Ohne Fälligkeit · {n}',
     emptyTitle: 'Noch keine Fälligkeiten',
     emptyBody: 'Aufgaben mit Fälligkeit erscheinen im Kalender.',
-    changeDue: 'Fälligkeit ändern…',
+    changeDue: 'Fälligkeit ändern',
     dayLabel: '{date}, {count}',
     tasksOne: '{n} Aufgabe',
     tasks: '{n} Aufgaben',

@@ -1,5 +1,5 @@
-# Export part: after the share sheet, close T11, go to J5 → "Export project…" (P12) → CSV →
-# Export → the file row shows (name and size). The hybrid taps "Share…" with adb and backs out.
+# Export part: after the share sheet, close T11, go to J5 → "Export project" (P12) → CSV →
+# Export → the file row shows (name and size). The hybrid taps "Share" with adb and backs out.
 appId: com.karyavali.app
 ---
 - runFlow:

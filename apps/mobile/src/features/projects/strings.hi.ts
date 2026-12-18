@@ -110,7 +110,7 @@ export const hi: Translation<ProjectsStrings> = {
     cancel: 'रद्द करें',
     save: 'सेव करें',
     add: 'जोड़ें',
-    delete: 'स्टेटस हटाएँ…',
+    delete: 'स्टेटस हटाएँ',
     cantDelete: 'हर प्रोजेक्ट में एक स्टेटस चाहिए जहाँ काम शुरू हों, और एक जो हो गया गिना जाए।',
     nameError: 'नाम डालें।',
     nameReverted: 'स्टेटस का नाम ज़रूरी है। नाम वापस {name} कर दिया गया।',

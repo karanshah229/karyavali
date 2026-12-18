@@ -2,7 +2,7 @@
  * Sheet → dialog / sheet hand-off.
  *
  * Android drops a Modal (or a dialog drawn under it) that is shown while another sheet Modal is
- * still running its close animation, so "⋯ → Archive project" or "Edit status → Delete status…"
+ * still running its close animation, so "⋯ → Archive project" or "Edit status → Delete status"
  * sometimes closed the sheet and showed nothing. Every follow-up opened from a sheet therefore runs
  * through `runAfterSheetsClose`: it waits until no sheet is closing (the Modal's `onDismiss`, or
  * `endSheetCloseAfterCommit` when the platform does not report it), then runs.

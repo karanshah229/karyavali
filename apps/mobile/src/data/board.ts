@@ -424,7 +424,7 @@ export function orderAtIndex(siblings: readonly Pick<TaskDoc, 'order'>[], index:
   }
 }
 
-/** Order key that appends to the end of a column (new tasks, moves via "Move to…"). */
+/** Order key that appends to the end of a column (new tasks, moves via "Move to"). */
 export function orderAtEnd(siblings: readonly Pick<TaskDoc, 'order'>[]): string {
   let last: string | null = null;
   for (const s of siblings)

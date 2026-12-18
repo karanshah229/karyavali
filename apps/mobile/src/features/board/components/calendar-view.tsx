@@ -83,7 +83,7 @@ const MOVE_SLOP = 8;
 /**
  * J15 Calendar view (ux-spec 12A.11): month grid with counts and overdue days, the agenda of the
  * selected day, "No due date · {n}", drag a row onto a day to reschedule (release without moving
- * opens the row menu with "Change due date…", the non-drag path). Opens on today each time.
+ * opens the row menu with "Change due date", the non-drag path). Opens on today each time.
  */
 export function CalendarView({
   tasks,
@@ -634,7 +634,7 @@ function AgendaRow({
   const actions = [
     { name: 'activate', label: BS.card.open },
     { name: 'menu', label: BS.card.moveTo },
-    ...(draggable ? [{ name: 'due', label: LS.calendar.changeDue.replace('…', '') }] : []),
+    ...(draggable ? [{ name: 'due', label: LS.calendar.changeDue }] : []),
   ];
 
   return (

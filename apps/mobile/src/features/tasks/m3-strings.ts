@@ -60,7 +60,7 @@ const en = {
     daily: 'Every day',
     weekdays: 'Every weekday',
     weekdaysSubtitle: 'Monday to Friday',
-    custom: 'Custom…',
+    custom: 'Custom',
     countFrom: 'Count from',
     basisDue: 'Due date',
     basisCompletion: 'Completion date',

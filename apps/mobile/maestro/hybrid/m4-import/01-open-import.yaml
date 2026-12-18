@@ -1,4 +1,4 @@
-# Import part 1: P1 → Import and export (P11) → "Import tasks from a file…" → P13 step 1. The
+# Import part 1: P1 → Import and export (P11) → "Import tasks from a file" → P13 step 1. The
 # hybrid taps "Choose a file" with adb and picks fixtures/import-small.csv in the system picker.
 appId: com.karyavali.app
 ---

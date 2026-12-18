@@ -121,7 +121,7 @@ describe('ShareSheet (T11)', () => {
       .spyOn(Share, 'share')
       .mockResolvedValue({ action: 'sharedAction', activityType: undefined });
     await open();
-    expect(screen.getByTestId(TestIds.share.send)).toHaveTextContent('Share…');
+    expect(screen.getByTestId(TestIds.share.send)).toHaveTextContent('Share');
     expect(screen.queryByTestId(TestIds.share.row('amit'))).toBeNull();
     await fireEvent.press(screen.getByTestId(TestIds.share.send));
     expect(share).toHaveBeenCalledWith({ message: expect.not.stringContaining('Hi ') });

@@ -11,7 +11,7 @@ export type TaskRights = {
   role: Role | null;
   /** Title, notes, dates, priority, tags, subtasks, checklist add/delete, archive, delete. */
   edit: boolean;
-  /** Status pill, circle, Move to…, own part. */
+  /** Status pill, circle, Move to, own part. */
   changeStatus: boolean;
   tickChecklist: boolean;
   comment: boolean;

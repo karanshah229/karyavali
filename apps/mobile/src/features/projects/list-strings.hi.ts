@@ -20,7 +20,7 @@ export const hi: Translation<ProjectListStrings> = {
   sortBy: 'क्रम',
   sorts: { default: 'डिफ़ॉल्ट', name: 'नाम', updated: 'हाल में अपडेट' },
   reset: 'रीसेट',
-  saveFilter: 'फ़िल्टर सेव करें…',
+  saveFilter: 'फ़िल्टर सेव करें',
   showNone: 'कोई प्रोजेक्ट नहीं',
   showOne: '{n} प्रोजेक्ट दिखाएँ',
   show: '{n} प्रोजेक्ट दिखाएँ',

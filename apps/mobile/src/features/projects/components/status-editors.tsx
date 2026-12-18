@@ -40,7 +40,7 @@ type EditStatusSheetProps = {
   project: ProjectDoc;
   state: StatusEditorState;
   onClose(): void;
-  /** "Delete status…" from the sheet. */
+  /** "Delete status" from the sheet. */
   onDelete(column: Column): void;
 };
 
