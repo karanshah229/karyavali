@@ -93,9 +93,12 @@ export function useAutosaveText({
     [commit, delayMs],
   );
 
-  // A server or other-device change shows through once nothing typed is waiting.
+  // A server or other-device change shows through once nothing typed is waiting. The echo of the
+  // user's own save does not: storage trims (and names collapse spaces), so taking it would drop a
+  // trailing new line or space they just typed and are still typing after.
   React.useEffect(() => {
-    if (pending.current === null) setDraft(null);
+    if (pending.current !== null) return;
+    setDraft((typed) => (typed !== null && sameText(typed, saved) ? typed : null));
   }, [saved]);
 
   // Leaving the screen or closing the sheet saves what was typed.
@@ -107,4 +110,9 @@ export function useAutosaveText({
   );
 
   return { value: draft ?? saved, onChangeText, onBlur: flush, flush, reverted };
+}
+
+/** Equal once trimmed and with runs of spaces and new lines collapsed, as storage may store it. */
+export function sameText(a: string, b: string): boolean {
+  return a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim();
 }

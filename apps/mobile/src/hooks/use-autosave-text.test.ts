@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
 
-import { AUTOSAVE_MS, useAutosaveText } from './use-autosave-text';
+import { AUTOSAVE_MS, sameText, useAutosaveText } from './use-autosave-text';
 
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());
@@ -83,5 +83,63 @@ describe('useAutosaveText (D14)', () => {
     const { hook } = await setup();
     await hook.rerender({ saved: 'Office' });
     expect(hook.result.current.value).toBe('Office');
+  });
+
+  it('keeps a trailing new line when its own save comes back trimmed (project description)', async () => {
+    const { save, hook } = await setup('Plan', { required: false });
+    // Return, then a pause longer than the autosave delay.
+    await act(() => hook.result.current.onChangeText('Plan more\n'));
+    await act(() => jest.advanceTimersByTime(AUTOSAVE_MS));
+    expect(save).toHaveBeenCalledWith('Plan more\n');
+    // Storage trims: the saved value comes back without the new line.
+    await hook.rerender({ saved: 'Plan more' });
+    expect(hook.result.current.value).toBe('Plan more\n');
+    await act(() => hook.result.current.onChangeText('Plan more\nNext'));
+    await act(() => jest.advanceTimersByTime(AUTOSAVE_MS));
+    expect(save).toHaveBeenLastCalledWith('Plan more\nNext');
+    await hook.rerender({ saved: 'Plan more\nNext' });
+    expect(hook.result.current.value).toBe('Plan more\nNext');
+  });
+
+  it('keeps a trailing new line in a first description', async () => {
+    const { save, hook } = await setup('', { required: false });
+    await act(() => hook.result.current.onChangeText('Plan\n'));
+    await act(() => jest.advanceTimersByTime(AUTOSAVE_MS));
+    expect(save).toHaveBeenCalledWith('Plan\n');
+    await hook.rerender({ saved: 'Plan' });
+    expect(hook.result.current.value).toBe('Plan\n');
+  });
+
+  it('keeps a trailing space in a name after the pause (names are trimmed and collapsed)', async () => {
+    const { save, hook } = await setup();
+    await act(() => hook.result.current.onChangeText('Home  office '));
+    await act(() => jest.advanceTimersByTime(AUTOSAVE_MS));
+    expect(save).toHaveBeenCalledWith('Home  office ');
+    await hook.rerender({ saved: 'Home office' });
+    expect(hook.result.current.value).toBe('Home  office ');
+  });
+
+  it('still shows a different change from another device after a save', async () => {
+    const { hook } = await setup();
+    await act(() => hook.result.current.onChangeText('Flat '));
+    await act(() => jest.advanceTimersByTime(AUTOSAVE_MS));
+    await hook.rerender({ saved: 'Office' });
+    expect(hook.result.current.value).toBe('Office');
+  });
+
+  it('never replaces text that is still waiting to save', async () => {
+    const { hook } = await setup();
+    await act(() => hook.result.current.onChangeText('Fla'));
+    await hook.rerender({ saved: 'Office' });
+    expect(hook.result.current.value).toBe('Fla');
+  });
+});
+
+describe('sameText', () => {
+  it('ignores the ends and runs of spaces or new lines', () => {
+    expect(sameText('Plan\n', 'Plan')).toBe(true);
+    expect(sameText(' Home  office ', 'Home office')).toBe(true);
+    expect(sameText('a\n\nb', 'a b')).toBe(true);
+    expect(sameText('Plan', 'Plans')).toBe(false);
   });
 });
