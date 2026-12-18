@@ -21,7 +21,7 @@ We go category by category. Order below = review order.
 | ID | Jira feature | Lean | Decision |
 |---|---|---|---|
 | B1 | Summary (title) | IN | **IN** |
-| B2 | Description (rich text) | IN (light markdown) | **IN** |
+| B2 | Description (rich text) | IN (light markdown) | **IN** (markdown, GitHub-style subset, KD-11 2026-12-18) |
 | B3 | Status | IN | **IN** |
 | B4 | Resolution | OUT | **OUT** |
 | B5 | Priority | IN (4 levels) | **IN** |

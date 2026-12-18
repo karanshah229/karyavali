@@ -1066,6 +1066,10 @@ Push. Same entries as T3, grouped by day headers ("Today", "Yesterday", "3 Dec")
 
 In place. On focus the box shows its formatting bar inside, at the top: "Bold", "Italic", "Bulleted list", "Numbered list", "Heading", "Done" (F-4d x). The box shows at most 6 lines, then scrolls inside. A tap anywhere outside the box, or closing the keyboard, ends editing (F-4d ix b). Light markdown stored; rendered on blur. Links auto-detected and tappable. Max 10,000 characters; counter appears after 9,000.
 
+KD-11 (2026-12-18): "Heading" opens a row "H1" · "H2" · "H3" · "H4" (read "Heading 1"…"Heading 4"; the current line's level is selected; choosing it again removes the heading; the row closes after a choice). Markdown read (decisions-log 2026-12-18 KD-11): headings H1–H4, bold, italic, strikethrough, inline code, code blocks, quotes, lists nested 3 levels, task items (shown, not ticked), [text](url) links, rules. Web: the box grows with the text, from about 8 lines up to 60 % of the window on wide windows (narrow windows as on phones), then scrolls; Ctrl+Enter / Cmd+Enter = Done (Enter stays a new line); Ctrl+Z / Cmd+Z undoes typing and the bar's changes.
+
+KD-8 (2026-12-18): pasting an image or file (with no text next to it) adds it to Attachments and writes nothing into the notes; a footnote under the box says "Added to Attachments", or the attachment error lines ("{name} is over 10 MB."). Pasted formatted text becomes markdown. Phones: while the clipboard holds an image the bar shows a "Paste image" button (clipboard icon) before "Done". Not in a new task before it is written. testIDs: `editor.heading-levels`, `editor.heading-level-{1..4}`, `editor.paste-image`, `editor.paste-note`.
+
 ### X1 Search
 
 | Region | Control | Label | Behaviour |
