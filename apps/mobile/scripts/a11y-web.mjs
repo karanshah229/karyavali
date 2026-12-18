@@ -117,9 +117,10 @@ const SCREENS = {
   'new-task-project': then(route('/project/new-task'), /^Project:/),
   task: openTask,
   'task-due': then(openTask, /^Due/),
+  'task-move': then(openTask, /^Project:/),
+  // Last: these put the account back into first-time setup until the round ends.
   'setup-language': setup('language'),
   'setup-notifications': setup('notifications'),
-  'task-move': then(openTask, /^Project:/),
 };
 
 const server = opt('url') ? { url: opt('url'), close() {} } : await serveDist();
