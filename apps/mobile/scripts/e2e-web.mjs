@@ -208,6 +208,15 @@ try {
     await id('editor.done').click();
     await text('bold').waitFor();
   });
+  await step('add a tag from Add details (KD-4)', async () => {
+    await id('task.add-details').click();
+    await id('task.add-details-tags').click();
+    await id('tag-picker.search').fill('errand');
+    await id('tag-picker.create').click();
+    await id('tag-picker.done').click();
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await id('task.tags-row').getByText('errand').waitFor();
+  });
   await step('attach a photo', async () => {
     const chooser = page.waitForEvent('filechooser');
     await id('task.add-details').click();

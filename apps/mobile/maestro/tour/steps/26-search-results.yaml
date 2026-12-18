@@ -1,6 +1,17 @@
 # Tour step (M1): X1 Search with results for "Water".
 appId: com.karyavali.app
 ---
+# Closes the Add details menu step 251 left open.
+- runFlow:
+    when:
+      visible:
+        id: 'task.add-details-menu'
+    commands:
+      - back
+      - extendedWaitUntil:
+          notVisible:
+            id: 'task.add-details-menu'
+          timeout: 10000
 - back
 - back
 - tapOn: 'Search'
