@@ -57,6 +57,11 @@ only the dev test numbers skip that check.
   classes on animated views, right-click = long press, and text boxes keep their focus when a button
   is pressed. Fix web-wide behaviour there, not per screen.
 - Cards drag at once with a mouse and after a hold on touch (`src/lib/pointer-input.web.ts`).
+- Text box keys (KD-3): `useSubmitKeys({ onSubmit, enter })` from `src/lib/submit-keys` on every box with a primary
+  action: Ctrl/Cmd+Enter does it, Shift+Enter is a new line, plain Enter does it unless `enter: 'newline'` (long-form
+  boxes). Phones and touch browsers keep their own Return. `shortcutHint()` puts the shortcut on the button.
+- Multi-line boxes start one line tall and grow with their text (`src/lib/web/auto-grow.ts`, from interop); pass
+  `rows` for a fixed height.
 - Browser downloads need the bucket's CORS rule: `storage-cors/<env>.json`, applied with
   `gcloud storage buckets update gs://karyavali-<env>.firebasestorage.app --cors-file=… --project …`.
 - Back: `src/lib/web/history-layers.ts` gives every open menu, sheet and unsaved form its own history
