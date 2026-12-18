@@ -31,7 +31,6 @@ export const de: Translation<TaskStrings> = {
     subtaskOfLabel: 'Unteraufgabe von {title}. Öffnen.',
     footer: 'Erstellt von {name} · {date}',
     project: 'Projekt',
-    noProject: 'Kein Projekt',
     projectRowLabel: 'Projekt: {name}',
     checklistOptions: 'Checklisten-Optionen',
     deleteChecklist: 'Checkliste löschen',
@@ -159,7 +158,6 @@ export const de: Translation<TaskStrings> = {
     titlePlaceholder: 'Neue Aufgabe',
     projectPickerTitle: 'Projekt',
     addAnother: 'Weitere Aufgabe hinzufügen',
-    personalDetail: 'Liegt in {name}',
     noOtherProjects:
       'Du hast keine anderen Projekte, in denen du Aufgaben anlegen kannst. Unter „Projekte“ kannst du eins erstellen.',
     archivedNotice: '{project} ist archiviert. Diese Aufgabe wird dort nicht gespeichert.',

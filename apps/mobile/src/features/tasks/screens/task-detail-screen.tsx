@@ -282,14 +282,14 @@ type DetailsAdd = { subtask: number; checklist: number };
 /**
  * New task (D7/D8): T3 shows a draft until the task is written. Rows change the draft, the title
  * save creates the task, and the sections that need a task (subtasks, checklist, relations,
- * attachments, Add details, Comments / History) appear once it exists.
+ * attachments, Comments / History) appear once it exists. Add details offers only Tags until then.
  */
 export type TaskDraftController = {
   saveTitle(title: string): void;
   set(patch: Partial<Omit<TaskDraftFields, 'projectId' | 'assignees'>>): void;
   setProject(projectId: string): void;
   pickAssignees(result: PeoplePickerResult): void;
-  /** Projects the draft can go to (the Personal one reads "No project"). */
+  /** Projects the draft can go to. */
   projects: readonly ProjectDoc[];
   /** Line above them: still loading, or no other project to pick (KD-2). */
   projectsNote: string | null;
@@ -543,7 +543,19 @@ export function TaskDetail({
   };
 
   const depthOk = canAddSubtask(task.ancestorIds ?? []);
+  // KD-4: Tags is in Add details; the row shows once the task has tags, like Start date.
+  const hasTags = tags.length > 0;
   const addOptions = [
+    ...(!hasTags && project
+      ? [
+          {
+            key: 'tags',
+            label: T.detail.rows.tags,
+            icon: TagIcon,
+            testID: TestIds.task.addDetailsTags,
+          },
+        ]
+      : []),
     ...(subtasks.length === 0 && depthOk
       ? [{ key: 'subtask', label: T.detail.addDetailsMenu.subtask, icon: ListTree }]
       : []),
@@ -581,7 +593,10 @@ export function TaskDetail({
       : []),
   ];
   // Assigned Viewers and task-only people can log time though they don't edit (12A.1).
-  const detailsOptions = readOnly ? addOptions.filter((o) => o.key === 'time') : addOptions;
+  // A new task's draft holds only Tags of these; the rest are offered once it is written.
+  const detailsOptions = (
+    readOnly ? addOptions.filter((o) => o.key === 'time') : addOptions
+  ).filter((o) => !draft || o.key === 'tags');
 
   const openDate = (kind: 'due' | 'start', page: 'root' | 'repeat' = 'root') =>
     dateSheet.current?.present({
@@ -686,8 +701,8 @@ export function TaskDetail({
   const statusCategory = column?.category ?? 'open';
   const statusMeta = STATUS_META[statusCategory];
   const statusName = column?.name ?? statusMeta.label;
-  // D7: the Personal project reads "No project".
-  const projectName = project?.personal ? T.detail.noProject : (project?.name ?? '');
+  // KD-2 (owner, 2026-12-18): the Personal project is named, like everywhere else.
+  const projectName = project?.name ?? '';
 
   const coverId = attachments.coverId;
   const coverAttachment = coverId
@@ -933,8 +948,9 @@ export function TaskDetail({
           </View>
 
           {/*
-            Properties (F-4d iii, xiii): Status, Project, Assignees, Due date, Priority, Tags
-            (always), then custom fields, Start date and Time spent when set.
+            Properties (F-4d iii, xiii): Status, Project, Assignees, Due date, Priority (always),
+            then Tags, custom fields, Start date and Time spent when set (Tags from Add details,
+            KD-4).
           */}
           <View className="mt-4 overflow-hidden rounded-lg">
             <PropertyRow
@@ -962,9 +978,7 @@ export function TaskDetail({
               onPress={draft ? () => draft.setProjectMenuOpen(true) : m3.startMove}
               accessibilityLabel={fmt(T.detail.projectRowLabel, { name: projectName })}
             >
-              <Text className={project?.personal ? 'text-muted-foreground' : undefined}>
-                {projectName}
-              </Text>
+              <Text>{projectName}</Text>
             </PropertyRow>
             <AssigneesSection
               task={task}
@@ -1067,6 +1081,7 @@ export function TaskDetail({
               iconClassName={task.priority ? PRIORITY_META[task.priority].fg : undefined}
               label={T.detail.rows.priority}
               readOnly={readOnly}
+              last={!hasTags && start == null && !showTimeRow && !hasFields}
               onPress={() => priorityMenu.current?.present()}
               accessibilityLabel={fmt(T.priority.rowLabel, {
                 value: priorityLabel(task.priority ?? null),
@@ -1076,25 +1091,23 @@ export function TaskDetail({
                 {priorityLabel(task.priority ?? null)}
               </Text>
             </PropertyRow>
-            <PropertyRow
-              testID={TestIds.task.tagsRow}
-              icon={TagIcon}
-              label={T.detail.rows.tags}
-              readOnly={readOnly}
-              last={start == null && !showTimeRow && !hasFields}
-              onPress={() => tagSheet.current?.present(task.tagIds ?? [])}
-              accessibilityLabel={fmt(T.tags.rowLabel, {
-                value: tags.length ? tags.map((t) => t.name).join(', ') : T.detail.rows.add,
-              })}
-            >
-              {tags.length ? (
-                tags.map((t, i) => <TagPill key={`${t.name}-${i}`} tag={t} />)
-              ) : (
-                <Text className="text-muted-foreground">
-                  {readOnly ? T.detail.rows.none : T.detail.rows.add}
-                </Text>
-              )}
-            </PropertyRow>
+            {hasTags ? (
+              <PropertyRow
+                testID={TestIds.task.tagsRow}
+                icon={TagIcon}
+                label={T.detail.rows.tags}
+                readOnly={readOnly}
+                last={start == null && !showTimeRow && !hasFields}
+                onPress={() => tagSheet.current?.present(task.tagIds ?? [])}
+                accessibilityLabel={fmt(T.tags.rowLabel, {
+                  value: tags.map((t) => t.name).join(', '),
+                })}
+              >
+                {tags.map((t, i) => (
+                  <TagPill key={`${t.name}-${i}`} tag={t} />
+                ))}
+              </PropertyRow>
+            ) : null}
             {project && hasFields ? (
               <TaskFieldRows
                 project={project}
@@ -1231,7 +1244,7 @@ export function TaskDetail({
             />
           )}
 
-          {detailsOptions.length > 0 && !draft ? (
+          {detailsOptions.length > 0 ? (
             <Pressable
               testID={TestIds.task.addDetails}
               onPress={() => addMenu.current?.present()}
@@ -1382,7 +1395,8 @@ export function TaskDetail({
           sections={[{ options: detailsOptions }]}
           testID={TestIds.task.addDetailsMenu}
           onSelect={(key) => {
-            if (key === 'start') openDate('start');
+            if (key === 'tags') tagSheet.current?.present(task.tagIds ?? []);
+            else if (key === 'start') openDate('start');
             else if (key === 'time') openTime();
             else if (key === 'repeat') openDate('due', 'repeat');
             else if (key === 'relation') relationSheet.current?.present();
@@ -1399,8 +1413,7 @@ export function TaskDetail({
             message={draft.projectsNote ?? undefined}
             actions={draft.projects.map((p) => ({
               key: p.id,
-              label: p.personal ? T.detail.noProject : p.name,
-              detail: p.personal ? fmt(T.newTask.personalDetail, { name: p.name }) : undefined,
+              label: p.name,
               checked: p.id === task.projectId,
               onPress: () => draft.setProject(p.id),
               testID: TestIds.newTask.projectOption(p.id),

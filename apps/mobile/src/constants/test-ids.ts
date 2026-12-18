@@ -268,6 +268,7 @@ export const TestIds = {
     addItemInput: 'task.add-item-input',
     addDetails: 'task.add-details',
     addDetailsMenu: 'task.add-details-menu',
+    addDetailsTags: 'task.add-details-tags',
     archivedBanner: 'task.archived-banner',
     unarchive: 'task.unarchive',
     syncError: 'task.sync-error',
