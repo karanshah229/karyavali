@@ -84,7 +84,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: APP_ENV === 'prod' ? 'Karyavali' : 'Karyavali Dev',
   slug: 'karyavali',
   scheme: 'karyavali',
-  version: '0.4.0',
+  version: '0.5.0',
   orientation: 'portrait',
   icon: './assets/images/icon.png',
   userInterfaceStyle: 'automatic',
@@ -97,7 +97,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
   },
   android: {
-    versionCode: 5,
+    versionCode: 6,
     package: APP_ID,
     googleServicesFile: firebaseFile('google-services.json'),
     // Card-stack logo; sources in assets/brand/*.svg (render each to a 1024 px PNG).
