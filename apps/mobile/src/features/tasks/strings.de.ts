@@ -153,6 +153,9 @@ export const de: Translation<TaskStrings> = {
     heading: 'Überschrift',
     done: 'Fertig',
     counter: '{n} von {max}',
+    headingLevel: 'Überschrift {n}',
+    pasteImage: 'Bild einfügen',
+    pasted: 'Zu Anhängen hinzugefügt',
   },
   newTask: {
     newTask: 'Neue Aufgabe',

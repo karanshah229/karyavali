@@ -1,6 +1,7 @@
 import {
   Bold,
   Check,
+  ClipboardPaste,
   Heading,
   Italic,
   List,
@@ -16,14 +17,26 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useLayout } from '@/hooks/use-layout';
 import { fmt, formatNumber } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import { MarkdownView } from './markdown-view';
-import { applyFormat, type Format, type Selection } from '../domain/markdown';
+import { CONTROLLED, currentSelection, replaceText, useNotesInput } from './notes-input';
+import {
+  applyFormat,
+  headingLevelOf,
+  lineAt,
+  type Format,
+  type HeadingLevel,
+  type Selection,
+} from '../domain/markdown';
 import { useAutosave } from '../hooks/use-autosave';
 import { useFocusRegion } from '../hooks/use-outside-tap';
 import { taskStrings as T } from '../strings';
+
+import type { PickedFile } from '../domain/attachments';
+import type { PasteOutcome } from '../hooks/use-paste-attachments';
 
 const MAX = LIMITS.taskDescription;
 const COUNTER_FROM = 9000;
@@ -39,25 +52,44 @@ type Props = {
   onSave(value: string): void;
   readOnly?: boolean;
   onEditingChange?(editing: boolean): void;
+  /**
+   * KD-8: files pasted into the notes (a screenshot, a copied image) go to the task's
+   * Attachments; resolves to how many were added and the error lines ("{name} is over 10 MB.").
+   * Absent where attachments can't be added (a new task that isn't written yet, read-only).
+   */
+  onPasteFiles?(files: PickedFile[]): Promise<PasteOutcome>;
 };
 
 /**
- * T9 Description editor, in place: tap the notes to edit; light markdown is stored and rendered
- * when editing ends. Saves after a 1 s pause and on blur (§14.5). The formatting bar sits inside
- * the box at its top (F-4d x); a tap outside the box ends editing (F-4d ix b).
+ * T9 Description editor, in place: tap the notes to edit; markdown is stored and rendered when
+ * editing ends. Saves after a 1 s pause and on blur (§14.5). The formatting bar sits inside the box
+ * at its top (F-4d x); a tap outside the box ends editing (F-4d ix b). KD-8 / KD-11: pasted images
+ * become attachments, pasted formatted text becomes markdown, headings H1–H4, and the browser's
+ * undo covers the bar's changes (notes-input.web.ts).
  */
-export function DescriptionEditor({ ref, value, onSave, readOnly, onEditingChange }: Props) {
+export function DescriptionEditor({
+  ref,
+  value,
+  onSave,
+  readOnly,
+  onEditingChange,
+  onPasteFiles,
+}: Props) {
   const { colors } = useColorScheme();
   const input = React.useRef<React.ComponentRef<typeof TextInput>>(null);
   const box = React.useRef<React.ComponentRef<typeof View>>(null);
   const { fontScale } = useWindowDimensions();
+  const { wide } = useLayout();
   const maxBoxHeight = NOTES_MAX_LINES * LINE_HEIGHT * Math.max(1, fontScale) + 24;
   const [editing, setEditing] = React.useState(false);
   const [text, setText] = React.useState(value);
+  /** Browsers: what the box starts with when editing begins (it then keeps its own text). */
+  const [initial, setInitial] = React.useState(value);
   const [selection, setSelection] = React.useState<Selection>({
     start: value.length,
     end: value.length,
   });
+  const [pasted, setPasted] = React.useState<PasteOutcome | null>(null);
   const autosave = useAutosave(value, onSave);
 
   const setEditingState = (next: boolean) => {
@@ -68,23 +100,49 @@ export function DescriptionEditor({ ref, value, onSave, readOnly, onEditingChang
   const change = (next: string) => {
     setText(next);
     autosave.change(next);
+    if (pasted) setPasted(null);
   };
 
+  const done = () => input.current?.blur();
+
+  const pasteFiles = React.useMemo(
+    () =>
+      onPasteFiles
+        ? (files: PickedFile[]) => {
+            setPasted(null);
+            void onPasteFiles(files)
+              .then(setPasted)
+              .catch(() => setPasted({ added: 0, errors: [] }));
+          }
+        : undefined,
+    [onPasteFiles],
+  );
+
+  const notes = useNotesInput({
+    input,
+    editing,
+    text,
+    maxHeight: maxBoxHeight,
+    wide,
+    maxLength: MAX,
+    onPasteFiles: pasteFiles,
+    onDone: done,
+  });
+
   const formatWith = (f: Format) => {
-    const r = applyFormat(text, selection, f);
+    const r = applyFormat(text, currentSelection(input, selection), f);
     if (r.text.length > MAX) return;
+    // Browsers: through the editing command, so Ctrl+Z / Cmd+Z undoes it like typing.
+    if (replaceText(input, text, r.text, r.selection)) return;
     change(r.text);
     setSelection(r.selection);
     input.current?.focus();
   };
 
-  React.useImperativeHandle(ref, () => ({
-    format: formatWith,
-    done: () => input.current?.blur(),
-  }));
+  React.useImperativeHandle(ref, () => ({ format: formatWith, done }));
 
   // F-4d ix(b): a tap anywhere outside the box (or closing the keyboard) ends editing.
-  useFocusRegion(editing, box, () => input.current?.blur());
+  useFocusRegion(editing, box, done);
 
   if (!editing) {
     const empty = !value.trim();
@@ -94,7 +152,9 @@ export function DescriptionEditor({ ref, value, onSave, readOnly, onEditingChang
         disabled={readOnly}
         onPress={() => {
           setText(value);
+          setInitial(value);
           setSelection({ start: value.length, end: value.length });
+          setPasted(null);
           setEditingState(true);
         }}
         className="min-h-12 justify-center rounded-lg bg-card px-4 py-3 active:bg-accent"
@@ -114,23 +174,27 @@ export function DescriptionEditor({ ref, value, onSave, readOnly, onEditingChang
   return (
     <View className="gap-1">
       {/*
-        F-4d x: one box: the formatting bar sits inside it at the top; the text shows at most
-        6 lines, then scrolls inside the box (the screen's scroll view keeps working).
+        F-4d x: one box: the formatting bar sits inside it at the top; the text grows, then
+        scrolls inside the box (the screen's scroll view keeps working).
       */}
       <View
         ref={box}
         collapsable={false}
         className="overflow-hidden rounded-lg border border-input bg-card"
       >
-        <FormatToolbar onFormat={(f) => formatWith(f)} onDone={() => input.current?.blur()} />
+        <FormatToolbar
+          onFormat={formatWith}
+          onDone={done}
+          headingLevel={headingLevelOf(lineAt(text, selection.start))}
+          onPasteImage={notes.canPasteImage ? () => void notes.pasteImage() : undefined}
+        />
         <TextInput
           ref={input}
           testID={TestIds.task.descriptionInput}
           autoFocus
           multiline
           scrollEnabled
-          value={text}
-          selection={selection}
+          {...(CONTROLLED ? { value: text, selection } : { defaultValue: initial })}
           onSelectionChange={(e) => setSelection(e.nativeEvent.selection)}
           onChangeText={change}
           onBlur={() => {
@@ -142,10 +206,24 @@ export function DescriptionEditor({ ref, value, onSave, readOnly, onEditingChang
           placeholderTextColor={colors.mutedForeground}
           accessibilityLabel={T.detail.notesLabel}
           textAlignVertical="top"
-          style={{ maxHeight: maxBoxHeight }}
+          style={notes.style}
           className="min-h-24 px-4 py-3 text-foreground ios:text-body-ios android:text-body-android"
         />
       </View>
+      {pasted && (pasted.added > 0 || pasted.errors.length > 0) ? (
+        <View testID={TestIds.editor.pasteNote} accessibilityLiveRegion="polite">
+          {pasted.added > 0 ? (
+            <Text variant="footnote" className="text-muted-foreground">
+              {T.editor.pasted}
+            </Text>
+          ) : null}
+          {pasted.errors.map((line) => (
+            <Text key={line} variant="footnote" className="text-destructive">
+              {line}
+            </Text>
+          ))}
+        </View>
+      ) : null}
       {text.length >= COUNTER_FROM ? (
         <Text
           testID={TestIds.task.descriptionCounter}
@@ -196,47 +274,125 @@ const TOOLS: { format: Format; icon: LucideIcon; label: string; testID: string }
     },
     testID: TestIds.editor.numbered,
   },
-  {
-    format: 'heading',
-    icon: Heading,
-    get label() {
-      return T.editor.heading;
-    },
-    testID: TestIds.editor.heading,
-  },
 ];
 
-/** Formatting bar of T9, at the top of the notes box: Bold, Italic, Bulleted list, Numbered list, Heading, Done. */
-export function FormatToolbar({ onFormat, onDone }: { onFormat(f: Format): void; onDone(): void }) {
+const LEVELS: HeadingLevel[] = [1, 2, 3, 4];
+
+function ToolButton({
+  testID,
+  label,
+  onPress,
+  selected,
+  expanded,
+  children,
+}: {
+  testID: string;
+  label: string;
+  onPress(): void;
+  selected?: boolean;
+  expanded?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      className={cn(
+        'h-12 min-w-12 items-center justify-center rounded-md px-1 active:bg-accent',
+        (selected || expanded) && 'bg-accent',
+      )}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={
+        selected !== undefined || expanded !== undefined ? { selected, expanded } : undefined
+      }
+    >
+      {children}
+    </Pressable>
+  );
+}
+
+/**
+ * Formatting bar of T9, at the top of the notes box: Bold, Italic, Bulleted list, Numbered list,
+ * Heading (opens H1–H4, KD-11), "Paste image" while a phone's clipboard holds one (KD-8), Done.
+ */
+export function FormatToolbar({
+  onFormat,
+  onDone,
+  headingLevel = 0,
+  onPasteImage,
+}: {
+  onFormat(f: Format): void;
+  onDone(): void;
+  /** Heading level of the line with the cursor (0: none). */
+  headingLevel?: number;
+  onPasteImage?(): void;
+}) {
+  const [levels, setLevels] = React.useState(false);
   return (
     <View
       testID={TestIds.editor.toolbar}
-      className="flex-row flex-wrap items-center border-b border-border px-1"
+      className="border-b border-border px-1"
       accessibilityRole="toolbar"
     >
-      {TOOLS.map((tool) => (
-        <Pressable
-          key={tool.format}
-          testID={tool.testID}
-          onPress={() => onFormat(tool.format)}
-          className="h-12 w-12 items-center justify-center rounded-md active:bg-accent"
-          accessibilityRole="button"
-          accessibilityLabel={tool.label}
+      <View className="flex-row flex-wrap items-center">
+        {TOOLS.map((tool) => (
+          <ToolButton
+            key={tool.format}
+            testID={tool.testID}
+            label={tool.label}
+            onPress={() => onFormat(tool.format)}
+          >
+            <Icon as={tool.icon} size={20} />
+          </ToolButton>
+        ))}
+        <ToolButton
+          testID={TestIds.editor.heading}
+          label={T.editor.heading}
+          expanded={levels}
+          onPress={() => setLevels((open) => !open)}
         >
-          <Icon as={tool.icon} size={20} />
+          <Icon as={Heading} size={20} />
+        </ToolButton>
+        {onPasteImage ? (
+          <ToolButton
+            testID={TestIds.editor.pasteImage}
+            label={T.editor.pasteImage}
+            onPress={onPasteImage}
+          >
+            <Icon as={ClipboardPaste} size={20} />
+          </ToolButton>
+        ) : null}
+        <View className="flex-1" />
+        <Pressable
+          testID={TestIds.editor.done}
+          onPress={onDone}
+          className="h-12 flex-row items-center gap-1 rounded-md px-3 active:bg-accent"
+          accessibilityRole="button"
+          accessibilityLabel={T.editor.done}
+        >
+          <Icon as={Check} size={18} className="text-primary" />
+          <Text className="font-semibold text-primary">{T.editor.done}</Text>
         </Pressable>
-      ))}
-      <View className="flex-1" />
-      <Pressable
-        testID={TestIds.editor.done}
-        onPress={onDone}
-        className="h-12 flex-row items-center gap-1 rounded-md px-3 active:bg-accent"
-        accessibilityRole="button"
-        accessibilityLabel={T.editor.done}
-      >
-        <Icon as={Check} size={18} className="text-primary" />
-        <Text className="font-semibold text-primary">{T.editor.done}</Text>
-      </Pressable>
+      </View>
+      {levels ? (
+        <View testID={TestIds.editor.headingLevels} className="flex-row flex-wrap items-center">
+          {LEVELS.map((level) => (
+            <ToolButton
+              key={level}
+              testID={`${TestIds.editor.headingLevel}-${level}`}
+              label={fmt(T.editor.headingLevel, { n: level })}
+              selected={headingLevel === level}
+              onPress={() => {
+                onFormat(`h${level}`);
+                setLevels(false);
+              }}
+            >
+              <Text className="font-semibold">{`H${level}`}</Text>
+            </ToolButton>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }

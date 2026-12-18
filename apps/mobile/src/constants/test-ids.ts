@@ -316,6 +316,13 @@ export const TestIds = {
     bulleted: 'editor.bulleted',
     numbered: 'editor.numbered',
     heading: 'editor.heading',
+    /** KD-11: the H1–H4 row the Heading button opens; levels are `editor.heading-level-{n}`. */
+    headingLevels: 'editor.heading-levels',
+    headingLevel: 'editor.heading-level',
+    /** KD-8: phones, while the clipboard holds an image. */
+    pasteImage: 'editor.paste-image',
+    /** KD-8: "Added to Attachments" and error lines under the notes box after a paste. */
+    pasteNote: 'editor.paste-note',
     done: 'editor.done',
   },
   /** History (T3 section and T8 full screen) */

@@ -1,35 +1,51 @@
 import * as Linking from 'expo-linking';
 import * as React from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
+import { cn } from '@/lib/utils';
 
-import { parseMarkdown, type Inline } from '../domain/markdown';
+import { parseMarkdown, type Block, type HeadingLevel, type Inline } from '../domain/markdown';
+
+const MONO = Platform.select({
+  ios: 'Menlo',
+  android: 'monospace',
+  default: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+});
+
+function marksClass(part: Inline): string {
+  return cn(part.bold && 'font-semibold', part.italic && 'italic', part.strike && 'line-through');
+}
 
 function Inlines({ inlines }: { inlines: Inline[] }) {
   return (
     <>
       {inlines.map((part, i) => {
-        if (part.kind === 'bold')
-          return (
-            <Text key={i} className="font-semibold">
-              {part.text}
-            </Text>
-          );
-        if (part.kind === 'italic')
-          return (
-            <Text key={i} className="italic">
-              {part.text}
-            </Text>
-          );
         if (part.kind === 'link')
           return (
             <Text
               key={i}
-              className="text-primary underline"
+              className={cn('text-primary underline', marksClass(part))}
               role="link"
               onPress={() => void Linking.openURL(part.url)}
             >
+              {part.text}
+            </Text>
+          );
+        if (part.kind === 'code')
+          return (
+            <Text
+              key={i}
+              className={cn('bg-muted text-foreground', marksClass(part))}
+              style={{ fontFamily: MONO }}
+            >
+              {part.text}
+            </Text>
+          );
+        const marks = marksClass(part);
+        if (marks)
+          return (
+            <Text key={i} className={marks}>
               {part.text}
             </Text>
           );
@@ -39,49 +55,112 @@ function Inlines({ inlines }: { inlines: Inline[] }) {
   );
 }
 
-/** Renders light markdown (T9 "rendered on blur"): headings, lists, bold, italic, links. */
+/**
+ * H1–H4 (KD-11): sizes step down from the screen's title scale; all are headings for readers.
+ * The weight is a style: the Android / web type tokens carry their own (regular) weight.
+ */
+const HEADING_VARIANT = {
+  1: { variant: 'title1', fontWeight: '700' },
+  2: { variant: 'title3', fontWeight: '700' },
+  3: { variant: 'headline', fontWeight: '600' },
+  4: { variant: 'subhead', fontWeight: '600' },
+} as const satisfies Record<
+  HeadingLevel,
+  { variant: 'title1' | 'title3' | 'headline' | 'subhead'; fontWeight: '600' | '700' }
+>;
+
+/** Browsers get the level too (React Native has no heading levels). */
+const levelProps = (level: HeadingLevel) =>
+  Platform.OS === 'web' ? ({ 'aria-level': level } as object) : null;
+
+/** Indent of a list item: one step per level. */
+const indent = (depth: number) => ({ paddingLeft: 4 + depth * 20 });
+
+function BlockView({ block }: { block: Block }) {
+  switch (block.kind) {
+    case 'blank':
+      return <View className="h-2" />;
+    case 'heading': {
+      const h = HEADING_VARIANT[block.level];
+      return (
+        <Text
+          variant={h.variant}
+          style={{ fontWeight: h.fontWeight }}
+          role="heading"
+          {...levelProps(block.level)}
+        >
+          <Inlines inlines={block.inlines} />
+        </Text>
+      );
+    }
+    case 'bullet':
+      return (
+        <View className="flex-row gap-2" style={indent(block.depth)}>
+          <Text accessibilityElementsHidden importantForAccessibility="no">
+            {block.depth % 2 === 0 ? '•' : '◦'}
+          </Text>
+          <Text className="flex-1">
+            <Inlines inlines={block.inlines} />
+          </Text>
+        </View>
+      );
+    case 'numbered':
+      return (
+        <View className="flex-row gap-2" style={indent(block.depth)}>
+          <Text style={{ fontVariant: ['tabular-nums'] }}>{`${block.number}.`}</Text>
+          <Text className="flex-1">
+            <Inlines inlines={block.inlines} />
+          </Text>
+        </View>
+      );
+    case 'task':
+      // Shown, not ticked here: the notes are text. The task's Checklist is the list to tick.
+      return (
+        <View className="flex-row gap-2" style={indent(block.depth)}>
+          <Text className="text-muted-foreground">{block.checked ? '☑' : '☐'}</Text>
+          <Text className={cn('flex-1', block.checked && 'text-muted-foreground line-through')}>
+            <Inlines inlines={block.inlines} />
+          </Text>
+        </View>
+      );
+    case 'quote':
+      return (
+        <View className="border-l-4 border-border pl-3">
+          <Text className="text-muted-foreground">
+            <Inlines inlines={block.inlines} />
+          </Text>
+        </View>
+      );
+    case 'code':
+      return (
+        <View className="rounded-md bg-muted px-3 py-2">
+          <Text className="text-foreground" style={{ fontFamily: MONO }}>
+            {block.text}
+          </Text>
+        </View>
+      );
+    case 'rule':
+      return <View className="my-1 h-px bg-border" />;
+    default:
+      return (
+        <Text>
+          <Inlines inlines={block.inlines} />
+        </Text>
+      );
+  }
+}
+
+/**
+ * Renders the notes' markdown (T9 "rendered on blur"): headings H1–H4, lists with nesting and
+ * task items, quotes, code, rules, bold, italic, strikethrough and links (see domain/markdown.ts).
+ */
 export function MarkdownView({ source }: { source: string }) {
   const blocks = React.useMemo(() => parseMarkdown(source), [source]);
   return (
     <View className="gap-1">
-      {blocks.map((block, i) => {
-        switch (block.kind) {
-          case 'blank':
-            return <View key={i} className="h-2" />;
-          case 'heading':
-            return (
-              <Text key={i} variant="headline" role="heading">
-                <Inlines inlines={block.inlines} />
-              </Text>
-            );
-          case 'bullet':
-            return (
-              <View key={i} className="flex-row gap-2 pl-1">
-                <Text accessibilityElementsHidden importantForAccessibility="no">
-                  •
-                </Text>
-                <Text className="flex-1">
-                  <Inlines inlines={block.inlines} />
-                </Text>
-              </View>
-            );
-          case 'numbered':
-            return (
-              <View key={i} className="flex-row gap-2 pl-1">
-                <Text style={{ fontVariant: ['tabular-nums'] }}>{`${block.number}.`}</Text>
-                <Text className="flex-1">
-                  <Inlines inlines={block.inlines} />
-                </Text>
-              </View>
-            );
-          default:
-            return (
-              <Text key={i}>
-                <Inlines inlines={block.inlines} />
-              </Text>
-            );
-        }
-      })}
+      {blocks.map((block, i) => (
+        <BlockView key={i} block={block} />
+      ))}
     </View>
   );
 }

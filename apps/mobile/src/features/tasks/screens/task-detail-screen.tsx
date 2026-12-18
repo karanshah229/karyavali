@@ -151,6 +151,7 @@ import { formatDuration, spokenDuration } from '../domain/time-spent';
 import { taskDeepLink, type ShareRecipient } from '../domain/whatsapp-message';
 import { useNow } from '../hooks/use-now';
 import { useOutsideTapReporter } from '../hooks/use-outside-tap';
+import { usePasteAttachments } from '../hooks/use-paste-attachments';
 import { usePeopleDirectory } from '../hooks/use-people-directory';
 import { m3Strings as M3 } from '../m3-strings';
 import { taskHref } from '../navigation';
@@ -391,6 +392,8 @@ export function TaskDetail({
     directory,
     onShowComment: () => setTabChoice('comments'),
   });
+  // KD-8: images pasted into the notes become attachments (Owners and Members, as the grid).
+  const pasteAttachments = usePasteAttachments(rights.edit ? task : null);
   const [tabChoice, setTabChoice] = React.useState<ActivityTab | null>(null);
   const [highlight, setHighlight] = React.useState<{
     group?: RelationGroupKey;
@@ -1151,6 +1154,7 @@ export function TaskDetail({
               ref={editor}
               value={task.description ?? ''}
               readOnly={readOnly}
+              onPasteFiles={draft || readOnly ? undefined : pasteAttachments}
               onSave={(text) =>
                 draft ? draft.set({ description: text }) : actions.setDescription(task, text)
               }

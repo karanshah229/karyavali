@@ -152,6 +152,9 @@ export const hi: Translation<TaskStrings> = {
     heading: 'शीर्षक',
     done: 'हो गया',
     counter: '{max} में से {n}',
+    headingLevel: 'शीर्षक {n}',
+    pasteImage: 'इमेज पेस्ट करें',
+    pasted: 'अटैचमेंट में जोड़ा गया',
   },
   newTask: {
     newTask: 'नया काम',

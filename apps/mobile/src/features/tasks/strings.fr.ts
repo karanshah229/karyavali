@@ -153,6 +153,9 @@ export const fr: Translation<TaskStrings> = {
     heading: 'Titre',
     done: 'Terminé',
     counter: '{n} sur {max}',
+    headingLevel: 'Titre {n}',
+    pasteImage: 'Coller l’image',
+    pasted: 'Ajouté aux pièces jointes',
   },
   newTask: {
     newTask: 'Nouvelle tâche',

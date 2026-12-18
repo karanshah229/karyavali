@@ -159,6 +159,9 @@ const en = {
     heading: 'Heading',
     done: 'Done',
     counter: '{n} of {max}',
+    headingLevel: 'Heading {n}',
+    pasteImage: 'Paste image',
+    pasted: 'Added to Attachments',
   },
   // D7/D8 (F-4d i, ii): "New task" opens T3 as a draft (no collapsed quick add).
   newTask: {
