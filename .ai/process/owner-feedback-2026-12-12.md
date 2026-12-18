@@ -80,7 +80,7 @@ Owner-answered:
 | # | Topic | Decision |
 |---|---|---|
 | D5 | Status type (F-5c, F-5i) | Add/edit status asks name + position + one switch "Counts as done". The word "type" leaves the UI; statusCategory stays in data (new non-done statuses are in progress; the first default stays Not started). |
-| D7/D8 | New task (F-4d i, ii) | No collapsed quick add. "No project" = the Personal project, shown as "No project". The task is written once it has a title and the user pauses ~1 s or leaves the field; picking another project afterwards is a Move (online). |
+| D7/D8 | New task (F-4d i, ii) | No collapsed quick add. "No project" = the Personal project, shown as "No project" (revised 2026-12-18, KD-2: shown as "Personal", decisions-log). The task is written once it has a title and the user pauses ~1 s or leaves the field; picking another project afterwards is a Move (online). |
 | D3 | Tabs (F-3a, F-4c, F-7c) | Five tabs: My Tasks · Projects · Search (centre) · Inbox · Settings. No header profile/settings button. |
 | D4 | Tab highlight (F-3b) | Keep the native Material 3 bar; recolour the indicator to the app's primary tint (icon pill only). |
 | D11 | WhatsApp templates (F-4d ix a) | Personal templates (3 built-in + custom/forked, with variables). Assign globally, per project, per status, per task; most specific wins: task > status > project > global. Not shared with members. |
