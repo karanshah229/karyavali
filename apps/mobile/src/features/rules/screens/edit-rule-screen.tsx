@@ -52,6 +52,7 @@ import { useNow } from '@/features/tasks/hooks/use-now';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt, formatTimeAgo, plural } from '@/i18n';
 import { useBackHandler } from '@/lib/back-layer';
+import { useSubmitKeys } from '@/lib/submit-keys';
 import { cn } from '@/lib/utils';
 
 import {
@@ -223,6 +224,8 @@ function Editor({
     else createRule(project.id, input, ctx, rules);
     leave();
   };
+  // Desktop web (KD-3): Enter or Ctrl/Cmd+Enter in the name saves the rule.
+  const nameKeys = useSubmitKeys({ onSubmit: save });
 
   React.useEffect(() => {
     navigation.setOptions({ gestureEnabled: !dirty && page.kind === 'root' });
@@ -471,6 +474,7 @@ function Editor({
             placeholder={draft.trigger ? sentence.slice(0, RULE_LIMITS.name) : RS.editor.name}
             placeholderTextColor={colors.mutedForeground}
             accessibilityLabel={RS.editor.name}
+            {...nameKeys}
             className="min-h-12 rounded-md border border-input bg-card px-3 text-foreground ios:text-body-ios android:text-body-android"
           />
         </View>
@@ -814,6 +818,7 @@ function NumberConditionPage({
     { key: 'empty', label: RS.conditions.empty },
     { key: 'has-value', label: RS.conditions.has_value },
   ];
+  const valueKeys = useSubmitKeys({ onSubmit: onDone });
   const setNumber = (t: string) => {
     setText(t);
     const plain = toPlainNumber(t, sep);
@@ -862,6 +867,7 @@ function NumberConditionPage({
           placeholder={RS.editor.number}
           placeholderTextColor={colors.mutedForeground}
           accessibilityLabel={RS.editor.number}
+          {...valueKeys}
           className="min-h-12 rounded-md border border-input bg-card px-3 text-foreground ios:text-body-ios android:text-body-android"
         />
       ) : null}
@@ -1053,6 +1059,7 @@ function TypedValuePage({
     a.value === null || a.value === undefined ? '' : String(a.value),
   );
   const isNumber = def?.type === 'number';
+  const valueKeys = useSubmitKeys({ onSubmit: onDone });
   const update = (t: string) => {
     setText(t);
     if (isNumber) {
@@ -1075,6 +1082,7 @@ function TypedValuePage({
         placeholder={def?.type === 'date' ? RS.editor.datePlaceholder : RS.editor.value}
         placeholderTextColor={colors.mutedForeground}
         accessibilityLabel={def?.name ?? RS.editor.value}
+        {...valueKeys}
         className="min-h-12 rounded-md border border-input bg-card px-3 text-foreground ios:text-body-ios android:text-body-android"
       />
       {def && a.value !== undefined && a.value !== null ? (

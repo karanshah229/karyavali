@@ -22,6 +22,7 @@ import { addAttachment, newAttachmentId, type PreparedFile } from '@/data/attach
 import type { ProjectDoc, TaskDoc } from '@/data/types';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
+import { shortcutHint, useSubmitKeys } from '@/lib/submit-keys';
 import { cn } from '@/lib/utils';
 
 import { AS } from '../../attachment-strings';
@@ -139,19 +140,6 @@ export function Composer({
     if (context) input.current?.focus();
   }, [context]);
 
-  if (!rights.comment)
-    return (
-      <View className={inline ? 'py-3' : 'border-t border-border bg-background px-4 py-3'}>
-        <Text
-          testID={TestIds.composer.viewerNote}
-          variant="subhead"
-          className="text-muted-foreground"
-        >
-          {CS.viewerNote}
-        </Text>
-      </View>
-    );
-
   const q = mentionQuery(draft.text, cursor);
   const candidates: MentionCandidate[] = q
     ? mentionCandidates({ ...mentionInput, person: (id) => directory.person(id) }, q.query).slice(
@@ -239,6 +227,29 @@ export function Composer({
     if (context?.kind === 'edit') setDraft(key, context.before);
     setContext(key, null);
   };
+
+  // Desktop web (KD-3): Enter sends (or picks the first @mention suggestion), Shift+Enter starts a
+  // new line, Ctrl/Cmd+Enter always sends.
+  const keys = useSubmitKeys({
+    onSubmit: (trigger) => {
+      const first = candidates[0];
+      if (trigger === 'enter' && first) choose(first);
+      else send();
+    },
+  });
+
+  if (!rights.comment)
+    return (
+      <View className={inline ? 'py-3' : 'border-t border-border bg-background px-4 py-3'}>
+        <Text
+          testID={TestIds.composer.viewerNote}
+          variant="subhead"
+          className="text-muted-foreground"
+        >
+          {CS.viewerNote}
+        </Text>
+      </View>
+    );
 
   const warnNames = warning
     ? warning.personIds.map((id) => directory.person(id).name).join(', ')
@@ -429,6 +440,7 @@ export function Composer({
           placeholderTextColor={colors.mutedForeground}
           accessibilityLabel={CS.composer.placeholder}
           multiline
+          {...keys}
           maxLength={COMMENT_MAX}
           className="max-h-32 min-h-12 flex-1 rounded-3xl border border-input bg-card px-4 py-3 text-foreground ios:text-body-ios android:text-body-android"
         />
@@ -443,6 +455,7 @@ export function Composer({
           accessibilityRole="button"
           accessibilityLabel={editing ? CS.composer.save : CS.composer.send}
           accessibilityState={{ disabled: !canSend }}
+          {...shortcutHint('send')}
         >
           <Icon
             as={editing ? Check : ArrowUp}

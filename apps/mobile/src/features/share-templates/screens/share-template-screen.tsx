@@ -32,6 +32,7 @@ import { WhatsAppText } from '@/features/tasks/components/share-sheet';
 import { buildShareMessage, lastLineFor } from '@/features/tasks/domain/whatsapp-message';
 import { AUTOSAVE_MS } from '@/hooks/use-autosave-text';
 import { fmt, getLocale } from '@/i18n';
+import { shortcutHint, useSubmitKeys } from '@/lib/submit-keys';
 import { cn } from '@/lib/utils';
 
 import { previewTask } from '../domain/templates';
@@ -181,6 +182,10 @@ function Editor({ mode, id, name: name0, body: body0, ownCount, copiedFrom }: Ed
     const newId = createShareTemplate({ name, body, copiedFrom, existingCount: ownCount });
     router.replace(shareTemplateHref(newId));
   };
+  // Desktop web (KD-3): a new template is created; an existing one saves as editing ends.
+  const submit = mode === 'new' ? create : undefined;
+  const nameKeys = useSubmitKeys({ onSubmit: submit });
+  const bodyKeys = useSubmitKeys({ onSubmit: submit, enter: 'newline' });
   const copy = () => {
     flush();
     if (id) router.push(shareTemplateHref(NEW_TEMPLATE_ID, id));
@@ -211,6 +216,7 @@ function Editor({ mode, id, name: name0, body: body0, ownCount, copiedFrom }: Ed
                     role="button"
                     accessibilityLabel={STS.create}
                     accessibilityState={{ disabled: !nameOk || !bodyOk || full }}
+                    {...shortcutHint()}
                     className={cn(
                       'min-h-12 justify-center px-2',
                       (!nameOk || !bodyOk || full) && 'opacity-40',
@@ -240,6 +246,7 @@ function Editor({ mode, id, name: name0, body: body0, ownCount, copiedFrom }: Ed
               onBlur={flush}
               maxLength={SHARE_TEMPLATE_LIMITS.name}
               accessibilityLabel={STS.nameLabel}
+              {...nameKeys}
               autoFocus={mode === 'new' && !copiedFrom}
             />
             {!nameOk ? <ErrorText text={STS.nameRequired} /> : null}
@@ -266,6 +273,7 @@ function Editor({ mode, id, name: name0, body: body0, ownCount, copiedFrom }: Ed
                 multiline
                 maxLength={SHARE_TEMPLATE_LIMITS.body}
                 accessibilityLabel={STS.bodyLabel}
+                {...bodyKeys}
                 autoCapitalize="sentences"
                 className="min-h-40 py-3"
                 textAlignVertical="top"

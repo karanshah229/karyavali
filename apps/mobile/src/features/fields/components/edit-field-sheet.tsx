@@ -24,6 +24,7 @@ import type { RuleView } from '@/features/rules/data/rules';
 import { AUTOSAVE_MS } from '@/hooks/use-autosave-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
+import { useSubmitKeys } from '@/lib/submit-keys';
 import { cn } from '@/lib/utils';
 
 import { addField, newFieldId, saveField } from '../data/fields';
@@ -180,6 +181,8 @@ function Editor({
     commit();
     onClose();
   };
+  // Desktop web (KD-3): Enter or Ctrl/Cmd+Enter in the name is Done for a saved field, Add for a new one.
+  const nameKeys = useSubmitKeys({ onSubmit: fieldId ? done : add });
 
   const setOption = (id: string, name: string) =>
     setDraft((d) => ({ ...d, options: d.options.map((o) => (o.id === id ? { ...o, name } : o)) }));
@@ -296,6 +299,7 @@ function Editor({
             placeholder={FS.edit.namePlaceholder}
             placeholderTextColor={colors.mutedForeground}
             accessibilityLabel={FS.edit.name}
+            {...nameKeys}
             className={inputClass}
           />
           <ErrorLine

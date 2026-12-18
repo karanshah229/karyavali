@@ -44,6 +44,34 @@ a {
   scrollbar-color: hsl(var(--input)) transparent;
 }
 
+/* Keyboard shortcut of a button (KD-3, `shortcutHint` in src/lib/submit-keys.web.ts): a tooltip on
+   hover and keyboard focus, where there is a mouse (and so most likely a keyboard). */
+@media (hover: hover) and (pointer: fine) {
+  [data-shortcut]:hover::after,
+  [data-shortcut]:focus-visible::after {
+    content: attr(data-shortcut);
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 50;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: hsl(var(--foreground));
+    color: hsl(var(--background));
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    font-weight: 400;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  /* Buttons at the bottom of a screen (the comment box) show it above. */
+  [data-shortcut-above]:hover::after,
+  [data-shortcut-above]:focus-visible::after {
+    top: auto;
+    bottom: calc(100% + 6px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation-duration: 0.01ms !important;
