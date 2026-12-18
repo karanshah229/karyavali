@@ -48,9 +48,9 @@ export const fr: Translation<BoardM3Strings> = {
     someone: 'Quelqu’un',
   },
   menu: {
-    move: 'Déplacer vers un projet…',
-    copy: 'Faire une copie…',
-    showIn: 'Afficher dans un autre projet…',
+    move: 'Déplacer vers un projet',
+    copy: 'Faire une copie',
+    showIn: 'Afficher dans un autre projet',
   },
   picker: {
     addTitle: 'Ajouter à un autre projet',
@@ -105,7 +105,7 @@ export const fr: Translation<BoardM3Strings> = {
     rowLabel: '{title}, {project}, {status}, {state}',
     selected: 'ajoutée',
     notSelected: 'non sélectionnée',
-    menuItem: 'Ajouter une tâche d’un autre projet…',
+    menuItem: 'Ajouter une tâche d’un autre projet',
   },
   move: {
     title: 'Déplacer vers {project} ?',
@@ -214,7 +214,7 @@ export const fr: Translation<BoardM3Strings> = {
     noDate: 'Sans échéance · {n}',
     emptyTitle: 'Aucune échéance',
     emptyBody: 'Les tâches avec une échéance s’affichent dans le calendrier.',
-    changeDue: 'Changer l’échéance…',
+    changeDue: 'Changer l’échéance',
     dayLabel: '{date}, {count}',
     tasksOne: '{n} tâche',
     tasks: '{n} tâches',

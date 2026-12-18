@@ -46,7 +46,7 @@ type FilterSheetProps = {
   me?: string | null;
   /** D12/D13: the place's saved filters, listed at the top. */
   saved?: SavedFilterListProps;
-  /** M2b "Save filter…" (12.14): shown when given; enabled when the view differs from default. */
+  /** M2b "Save filter" (12.14): shown when given; enabled when the view differs from default. */
   onSaveFilter?: () => void;
   canSaveFilter?: boolean;
   /** M4 (12B.6): the project's fields (FIELDS section). */

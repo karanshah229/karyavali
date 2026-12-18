@@ -119,7 +119,7 @@ function rawQueryToBoard(q: StoredQuery): BoardFilters {
   };
 }
 
-/** J4 "Save filter…" is enabled when any filter, sort or group differs from the default. */
+/** J4 "Save filter" is enabled when any filter, sort or group differs from the default. */
 export function boardDiffersFromDefault(f: BoardFilters): boolean {
   return Object.keys(boardToQuery(f)).length > 0;
 }

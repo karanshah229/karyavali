@@ -57,7 +57,7 @@ export const de: Translation<M3Strings> = {
     daily: 'Jeden Tag',
     weekdays: 'Jeden Werktag',
     weekdaysSubtitle: 'Montag bis Freitag',
-    custom: 'Eigene…',
+    custom: 'Eigene',
     countFrom: 'Zählen ab',
     basisDue: 'Fälligkeit',
     basisCompletion: 'Erledigungsdatum',

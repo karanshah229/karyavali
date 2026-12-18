@@ -3,7 +3,7 @@
  * window, which is only ever closed with Back (nothing is sent or saved there).
  *   1. T3 → Share → T11 → primary button (adb tap): WhatsApp's chat picker when installed,
  *      otherwise the system share sheet. Screenshot, Back.
- *   2. J5 → Export project… → CSV → Export → file row → "Share…" (adb tap) → share sheet, Back.
+ *   2. J5 → Export project → CSV → Export → file row → "Share" (adb tap) → share sheet, Back.
  */
 import { APP_RE, SHARE_RE, focused, openAndBackOut } from '../_lib/system-ui.mjs';
 

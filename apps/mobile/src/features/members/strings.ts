@@ -24,14 +24,14 @@ const en = {
     notOnKaryavali: 'Not on Karyavali yet',
     tasksOne: '1 task',
     tasks: '{n} tasks',
-    transfer: 'Transfer ownership…',
+    transfer: 'Transfer ownership',
     leave: 'Leave project',
-    leaveMenu: 'Leave project…',
+    leaveMenu: 'Leave project',
     sendInvite: 'Send invite',
     addAsMember: 'Add as Member',
     addAsViewer: 'Add as Viewer',
     showTasks: 'Show their tasks',
-    remove: 'Remove from project…',
+    remove: 'Remove from project',
     onlyYouHint: 'Add people to share this project.',
     footer:
       'Members can add and change tasks. Viewers can only look. Anyone assigned a task can work on that task.',
@@ -59,7 +59,7 @@ const en = {
     confirm: 'Leave',
     ownerTitle: 'Choose a new owner first',
     ownerBody: '{project} needs an owner. Transfer ownership, then leave.',
-    ownerConfirm: 'Transfer ownership…',
+    ownerConfirm: 'Transfer ownership',
     aloneTitle: "You're the last member",
     aloneBody: 'Add another member to {project} before you leave.',
     aloneConfirm: 'Add member',
@@ -192,7 +192,7 @@ const en = {
   },
   menu: {
     members: 'Members',
-    leave: 'Leave project…',
+    leave: 'Leave project',
   },
 } as const;
 

@@ -25,7 +25,7 @@ const en = {
   sortBy: 'Sort by',
   sorts: { default: 'Default', name: 'Name', updated: 'Recently updated' },
   reset: 'Reset',
-  saveFilter: 'Save filter…',
+  saveFilter: 'Save filter',
   showNone: 'No projects',
   showOne: 'Show 1 project',
   show: 'Show {n} projects',

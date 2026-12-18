@@ -33,7 +33,7 @@ export const isStopped = (task: LinkedFields): boolean =>
   task.kind === 'mirror' && task.linkState === 'frozen';
 
 /**
- * Statuses a Linked task may go to (card drag, "Move to…", placement pill): the original's type
+ * Statuses a Linked task may go to (card drag, "Move to", placement pill): the original's type
  * while live, any when stopped. Null for ordinary tasks (no limit).
  */
 export function allowedColumnIds(columns: readonly Column[], task: LinkedFields): string[] | null {

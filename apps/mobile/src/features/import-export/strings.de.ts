@@ -11,7 +11,7 @@ export const de: Translation<ImportExportStrings> = {
   p11: {
     title: 'Import und Export',
     import: 'Import',
-    importRow: 'Aufgaben aus Datei importieren…',
+    importRow: 'Aufgaben aus Datei importieren',
     running: 'Import in {project}… {n} %',
     done: '{n} Aufgaben in {project} importiert',
     problems: '{n} Probleme',
@@ -19,8 +19,8 @@ export const de: Translation<ImportExportStrings> = {
     importFootnote:
       'Aus Jira (Export → CSV, alle Felder), einer als CSV gespeicherten Tabelle oder einer Karyavali-JSON-Datei. Bis zu 2.000 Aufgaben.',
     export: 'Export',
-    exportProject: 'Ein Projekt exportieren…',
-    exportAll: 'Alles exportieren…',
+    exportProject: 'Ein Projekt exportieren',
+    exportAll: 'Alles exportieren',
     exportFootnote:
       'Erstellt eine Datei zum Speichern oder Senden. Anhänge und Telefonnummern sind nicht enthalten.',
   },
@@ -43,7 +43,7 @@ export const de: Translation<ImportExportStrings> = {
     rules: 'Regeln sind enthalten.',
     preparing: 'Datei wird vorbereitet…',
     big: 'Große Projekte dauern eine Minute.',
-    share: 'Teilen…',
+    share: 'Teilen',
     saveToDevice: 'Auf Gerät speichern',
     saved: 'Gespeichert',
     offline: 'Verbinde dich mit dem Internet, um zu exportieren.',
@@ -124,7 +124,7 @@ export const de: Translation<ImportExportStrings> = {
       id: 'ID',
       parent: 'Übergeordnete ID',
       checklist: 'Checkliste',
-      new_field: 'Neues Feld…',
+      new_field: 'Neues Feld',
       skip: 'Nicht importieren',
     },
     fieldTypes: {

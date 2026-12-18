@@ -20,7 +20,7 @@ export const fr: Translation<ProjectListStrings> = {
   sortBy: 'Trier par',
   sorts: { default: 'Par défaut', name: 'Nom', updated: 'Mis à jour récemment' },
   reset: 'Réinitialiser',
-  saveFilter: 'Enregistrer le filtre…',
+  saveFilter: 'Enregistrer le filtre',
   showNone: 'Aucun projet',
   showOne: 'Afficher {n} projet',
   show: 'Afficher {n} projets',

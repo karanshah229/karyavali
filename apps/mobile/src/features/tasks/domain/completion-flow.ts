@@ -61,7 +61,7 @@ export function needsConfirm(gate: CompletionGate): boolean {
 }
 
 /**
- * Alerts before an action completes the task. `move-to-done` = status pill, Move to…, drag or
+ * Alerts before an action completes the task. `move-to-done` = status pill, Move to, drag or
  * swipe into a Done status; others come from `circleIntent`. One alert, never two (12.8).
  */
 export function completionGate(

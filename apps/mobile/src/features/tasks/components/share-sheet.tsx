@@ -98,7 +98,7 @@ const PREVIEW_LINES = 8;
 /**
  * T11 Share on WhatsApp (ux-spec 12.6, F5): preview, SEND TO with checkboxes, then one WhatsApp
  * chat per ticked person with "Next: {name}" in between. History records only the people
- * WhatsApp was opened for (callable `recordShare`). WhatsApp not installed: "Share…" opens the
+ * WhatsApp was opened for (callable `recordShare`). WhatsApp not installed: "Share" opens the
  * system share sheet with the generic message.
  */
 export function ShareSheet({ ref, ...props }: Props) {

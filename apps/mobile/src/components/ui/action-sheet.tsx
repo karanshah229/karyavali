@@ -89,7 +89,7 @@ type ActionSheetProps = {
 };
 
 /**
- * Menu as a bottom sheet (ux-spec §7 menus: overflow ⋯, card context menu, Move to…). Each row is
+ * Menu as a bottom sheet (ux-spec §7 menus: overflow ⋯, card context menu, Move to). Each row is
  * a 48 dp button with icon and label; the sheet closes before the action runs. The title stays put
  * and the rows scroll when they are taller than the sheet's max height (long project pickers,
  * import column targets).
@@ -131,7 +131,13 @@ export function ActionSheet({
           keyboardShouldPersistTaps="handled"
         >
           {groups.map((group, gi) => (
-            <View key={group.title ?? gi}>
+            // A line between sections, as in OptionMenu (KD-5: the project ⋯ menu's View choices
+            // and its project actions read as one list without it).
+            <View
+              key={group.title ?? gi}
+              testID={testID && gi > 0 ? `${testID}-divider-${gi}` : undefined}
+              className={cn(gi > 0 && 'mt-1 border-t border-border pt-1')}
+            >
               {group.title ? (
                 <Text variant="section" role="heading" className="px-5 pb-1 pt-3">
                   {group.title}

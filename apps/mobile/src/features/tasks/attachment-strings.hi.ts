@@ -21,7 +21,7 @@ export const hi: Translation<AttachmentStrings> = {
   },
   menu: {
     open: 'खोलें',
-    share: 'शेयर करें…',
+    share: 'शेयर करें',
     setCover: 'कवर बनाएँ',
     removeCover: 'कवर हटाएँ',
     delete: 'हटाएँ',
@@ -79,7 +79,7 @@ export const hi: Translation<AttachmentStrings> = {
     close: 'बंद करें',
     counter: '{m} में से {n}',
     more: 'और',
-    share: 'शेयर करें…',
+    share: 'शेयर करें',
     saveIos: 'Photos में सेव करें',
     saveAndroid: 'डिवाइस पर सेव करें',
     caption: '{name} · {date}',

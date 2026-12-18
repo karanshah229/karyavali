@@ -20,7 +20,7 @@ const en = {
   sendOne: 'Send to {name}',
   chooseSomeone: 'Choose someone',
   chooseChat: 'Choose a chat on WhatsApp',
-  shareSheet: 'Share…',
+  shareSheet: 'Share',
   showFull: 'Show full message',
   noPhone: 'No phone number',
   dormant: 'Not on Karyavali yet · Gets the install link',

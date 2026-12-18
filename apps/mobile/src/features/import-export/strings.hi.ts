@@ -11,7 +11,7 @@ export const hi: Translation<ImportExportStrings> = {
   p11: {
     title: 'इंपोर्ट और एक्सपोर्ट',
     import: 'इंपोर्ट',
-    importRow: 'फ़ाइल से काम इंपोर्ट करें…',
+    importRow: 'फ़ाइल से काम इंपोर्ट करें',
     running: '{project} में इंपोर्ट हो रहा है… {n}%',
     done: '{project} में {n} काम इंपोर्ट हुए',
     problems: '{n} समस्याएँ',
@@ -19,8 +19,8 @@ export const hi: Translation<ImportExportStrings> = {
     importFootnote:
       'Jira से (Export → CSV, सभी फ़ील्ड), CSV में सेव की गई स्प्रेडशीट, या Karyavali JSON फ़ाइल। ज़्यादा से ज़्यादा 2,000 काम।',
     export: 'एक्सपोर्ट',
-    exportProject: 'एक प्रोजेक्ट एक्सपोर्ट करें…',
-    exportAll: 'सब कुछ एक्सपोर्ट करें…',
+    exportProject: 'एक प्रोजेक्ट एक्सपोर्ट करें',
+    exportAll: 'सब कुछ एक्सपोर्ट करें',
     exportFootnote: 'एक फ़ाइल बनाता है जिसे आप सेव कर सकते हैं या भेज सकते हैं। अटैचमेंट और फ़ोन नंबर शामिल नहीं।',
   },
   p12: {
@@ -41,7 +41,7 @@ export const hi: Translation<ImportExportStrings> = {
     rules: 'नियम शामिल हैं।',
     preparing: 'आपकी फ़ाइल तैयार हो रही है…',
     big: 'बड़े प्रोजेक्ट में एक मिनट लगता है।',
-    share: 'शेयर करें…',
+    share: 'शेयर करें',
     saveToDevice: 'फ़ोन में सेव करें',
     saved: 'सेव हो गई',
     offline: 'एक्सपोर्ट के लिए इंटरनेट से जुड़ें।',
@@ -119,7 +119,7 @@ export const hi: Translation<ImportExportStrings> = {
       id: 'ID',
       parent: 'मुख्य काम की ID',
       checklist: 'चेकलिस्ट',
-      new_field: 'नया फ़ील्ड…',
+      new_field: 'नया फ़ील्ड',
       skip: 'इंपोर्ट न करें',
     },
     fieldTypes: {

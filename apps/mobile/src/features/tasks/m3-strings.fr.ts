@@ -57,7 +57,7 @@ export const fr: Translation<M3Strings> = {
     daily: 'Tous les jours',
     weekdays: 'Tous les jours ouvrés',
     weekdaysSubtitle: 'Du lundi au vendredi',
-    custom: 'Personnalisé…',
+    custom: 'Personnalisé',
     countFrom: 'Compter à partir de',
     basisDue: 'Échéance',
     basisCompletion: "Date d'achèvement",

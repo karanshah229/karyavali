@@ -57,7 +57,7 @@ export const hi: Translation<M3Strings> = {
     daily: 'हर दिन',
     weekdays: 'हर कार्यदिवस',
     weekdaysSubtitle: 'सोमवार से शुक्रवार',
-    custom: 'कस्टम…',
+    custom: 'कस्टम',
     countFrom: 'कहाँ से गिनें',
     basisDue: 'अंतिम तिथि',
     basisCompletion: 'पूरा होने की तिथि',

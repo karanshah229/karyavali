@@ -34,7 +34,7 @@ import { STATUS_CLASS, STATUS_ICON } from './meta-icons';
 const HOST = 'task-picker';
 
 /**
- * T17 "Add a task from another project…" (ux-spec 12A.5): search the tasks you can see in other
+ * T17 "Add a task from another project" (ux-spec 12A.5): search the tasks you can see in other
  * projects (on-device), tick to add a Linked task here at once (T18 first when it applies), tap
  * again to remove it during this visit.
  */

@@ -12,8 +12,8 @@ export const de: Translation<FieldsStrings> = {
     rulesOn: '{n} aktiv',
     rulesPaused: '{n} pausiert',
     data: 'Daten',
-    exportProject: 'Projekt exportieren…',
-    saveTemplate: 'Als Vorlage speichern…',
+    exportProject: 'Projekt exportieren',
+    saveTemplate: 'Als Vorlage speichern',
   },
   list: {
     title: 'Felder',

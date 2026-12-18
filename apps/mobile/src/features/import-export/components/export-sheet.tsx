@@ -7,7 +7,7 @@ import { ControlledSheet } from '@/components/ui/action-sheet';
 import { ExportContent } from './export-content';
 import { IES } from '../strings';
 
-/** P12 Export as a sheet from J5 "Export project…" (project fixed). */
+/** P12 Export as a sheet from J5 "Export project" (project fixed). */
 export function ExportSheet({
   open,
   onClose,

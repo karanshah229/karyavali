@@ -12,8 +12,8 @@ export const hi: Translation<FieldsStrings> = {
     rulesOn: '{n} चालू',
     rulesPaused: '{n} रुके हुए',
     data: 'डेटा',
-    exportProject: 'प्रोजेक्ट एक्सपोर्ट करें…',
-    saveTemplate: 'टेम्पलेट के रूप में सेव करें…',
+    exportProject: 'प्रोजेक्ट एक्सपोर्ट करें',
+    saveTemplate: 'टेम्पलेट के रूप में सेव करें',
   },
   list: {
     title: 'फ़ील्ड',

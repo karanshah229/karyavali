@@ -150,7 +150,7 @@ type CompletionOpts = {
 };
 
 /**
- * Every completing path in one place (circle, per-person line, status pill, Move to…, drag): it
+ * Every completing path in one place (circle, per-person line, status pill, Move to, drag): it
  * works out what the action means, shows the one alert when needed, then writes.
  */
 export function useTaskCompletion() {

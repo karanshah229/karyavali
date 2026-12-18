@@ -61,20 +61,20 @@ type Options = {
   pinned: ReadonlySet<string>;
   canEdit: boolean;
   manual: boolean;
-  /** M2: assigned Viewers get "Move to…" and "Complete" on their own cards (F3 variant). */
+  /** M2: assigned Viewers get "Move to" and "Complete" on their own cards (F3 variant). */
   viewerId?: string | null;
   /** M2: completing paths ask first when blocked / Everyone completes (T13). */
   completion?: ReturnType<typeof useTaskCompletion>;
   resolveBlocker?: (taskId: string) => BlockerInfo | null;
   /** M3: projects I am a member of ("Open original" on Linked tasks). */
   myProjectIds?: ReadonlySet<string>;
-  /** M3 J15: adds "Change due date…" to the menu of ordinary tasks (editors). */
+  /** M3 J15: adds "Change due date" to the menu of ordinary tasks (editors). */
   onChangeDue?: (task: TaskDoc) => void;
 };
 
 /**
- * Card / row actions (ux-spec F3, §9.1, §17): context menu (Open, Move to…, Complete, Pin,
- * Archive, Delete), the Move to… status picker grouped by type (the WCAG 2.5.7 alternative to
+ * Card / row actions (ux-spec F3, §9.1, §17): context menu (Open, Move to, Complete, Pin,
+ * Archive, Delete), the Move to status picker grouped by type (the WCAG 2.5.7 alternative to
  * drag), the delete confirmation, and screen-reader custom actions. Returns the element to render
  * and the action handler.
  */
@@ -199,7 +199,7 @@ export function useTaskActions({
 
   const menuActions: SheetAction[] = [];
   if (menuTask && project && isLinked(menuTask)) {
-    // 12A.6 context menu: Open, Move to…, Open original, Pin, Archive, Remove from {project}.
+    // 12A.6 context menu: Open, Move to, Open original, Pin, Archive, Remove from {project}.
     const t = menuTask;
     const isPinned = pinned.has(`${t.projectId}/${t.id}`);
     menuActions.push({

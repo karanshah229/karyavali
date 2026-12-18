@@ -1,8 +1,8 @@
 # M3 linked task, move and copy (ux-spec 12A.2–12A.8), one user with two projects:
-#  - T3 ⋯ "Show in another project…" → T15 → Target (T18 warning once per account) → Linked task.
+#  - T3 ⋯ "Show in another project" → T15 → Target (T18 warning once per account) → Linked task.
 #    The original then moves to Doing → the Linked card in Target follows it into Doing.
-#  - T3 ⋯ "Move to project…" → Target → T19 "Move" → the task is in Target with a new ID.
-#  - T3 ⋯ "Make a copy…" → T16 → Copy → both show each other under Relations (Clones).
+#  - T3 ⋯ "Move to project" → Target → T19 "Move" → the task is in Target with a new ID.
+#  - T3 ⋯ "Make a copy" → T16 → Copy → both show each other under Relations (Clones).
 appId: com.karyavali.app
 name: M3 - Linked task, move and copy
 tags:

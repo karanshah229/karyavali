@@ -349,7 +349,7 @@ export function setTaskParent(
 }
 
 /**
- * Drag-and-drop or "Move to…": to `columnId` at `order`. Same column = reorder only (no
+ * Drag-and-drop or "Move to": to `columnId` at `order`. Same column = reorder only (no
  * History). Keeps statusCategory and completion in step. `onlyOwnCompletion` for task-only
  * assignees.
  */
@@ -375,7 +375,7 @@ export function moveTask(
 }
 
 /**
- * Status picker / "Move to…": appended to the end of the target status. `targetTasks` = tasks
+ * Status picker / "Move to": appended to the end of the target status. `targetTasks` = tasks
  * currently in that status (for the order key).
  */
 export function setStatus(

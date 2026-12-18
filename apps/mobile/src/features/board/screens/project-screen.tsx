@@ -261,7 +261,7 @@ export function ProjectScreen() {
     completion,
     resolveBlocker,
     myProjectIds,
-    // J15 row menu: "Change due date…" (the non-drag path, 12A.11).
+    // J15 row menu: "Change due date" (the non-drag path, 12A.11).
     onChangeDue: view === 'calendar' ? (t) => pickers.open(t, 'due') : undefined,
   });
 
@@ -974,8 +974,10 @@ export function ProjectScreen() {
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
         title={project.name}
+        testID={TestIds.project.menu}
         sections={[
-          // F-5f: the view choice lives here instead of a row on the screen.
+          // F-5f: the view choice lives here instead of a row on the screen. KD-5: a line
+          // separates it from the project actions below.
           viewMenuSection(view, (v) => useBoardPrefs.getState().setView(projectId, v)),
           { actions: menuActions },
         ]}

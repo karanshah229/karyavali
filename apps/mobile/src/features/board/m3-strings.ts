@@ -58,9 +58,9 @@ const en = {
 
   // ---------- T3 ⋯ M3 section ----------
   menu: {
-    move: 'Move to project…',
-    copy: 'Make a copy…',
-    showIn: 'Show in another project…',
+    move: 'Move to project',
+    copy: 'Make a copy',
+    showIn: 'Show in another project',
   },
 
   // ---------- T15 project picker (12A.3) ----------
@@ -121,7 +121,7 @@ const en = {
     rowLabel: '{title}, {project}, {status}, {state}',
     selected: 'added',
     notSelected: 'not selected',
-    menuItem: 'Add a task from another project…',
+    menuItem: 'Add a task from another project',
   },
 
   // ---------- T19 move (12A.7) ----------
@@ -241,7 +241,7 @@ const en = {
     noDate: 'No due date · {n}',
     emptyTitle: 'No due dates yet',
     emptyBody: 'Tasks with a due date show up on the calendar.',
-    changeDue: 'Change due date…',
+    changeDue: 'Change due date',
     dayLabel: '{date}, {count}',
     tasksOne: '1 task',
     tasks: '{n} tasks',
