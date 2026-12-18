@@ -15,6 +15,15 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
+import {
+  CROSS_SERVICE_ROLE,
+  checkStorageRulesIam,
+  deploysStorage,
+  fixCommand,
+  readFirebaserc,
+  resolveProject,
+} from '../../scripts/storage-rules-iam.mjs';
+
 const MIN_JAVA = 21;
 const isWin = process.platform === 'win32';
 const javaExe = isWin ? 'java.exe' : 'java';
@@ -103,6 +112,26 @@ if (project?.startsWith('demo-')) {
     path.join(functionsDir, '.secret.local'),
     'PHONE_HMAC_SECRET=karyavali-emulator-test-secret-not-for-production\n',
   );
+}
+
+// Storage rules read Firestore (attachments). firebase-tools grants the role that needs only when
+// it can prompt, so a deploy from a script would leave every attachment refused (403).
+const target = resolveProject(args, readFirebaserc());
+if (deploysStorage(args) && !target.startsWith('demo-')) {
+  const state = checkStorageRulesIam(target);
+  if (state === 'missing') {
+    console.error(
+      `[firebase.mjs] ${target}: the Cloud Storage service agent lacks ${CROSS_SERVICE_ROLE}, so ` +
+        `storage rules cannot read Firestore and every attachment upload and download is refused.\n` +
+        `Grant it first (from the repo root): ${fixCommand(target)}`,
+    );
+    process.exit(1);
+  }
+  if (state === 'unknown')
+    console.error(
+      `[firebase.mjs] Warning: could not check ${CROSS_SERVICE_ROLE} on ${target} (gcloud). ` +
+        `If attachments answer 403, run: ${fixCommand(target)}`,
+    );
 }
 
 // Give the Functions emulator / deploy more than 10 s to load the code on a busy machine.

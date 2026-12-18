@@ -11,6 +11,7 @@
  * Screenshots: web-artifacts/e2e/.
  */
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 
@@ -208,17 +209,58 @@ try {
     await id('editor.done').click();
     await text('bold').waitFor();
   });
-  await step('attach a photo', async () => {
+  await step('attach a screenshot and wait until it is uploaded', async () => {
+    // Storage answers that are refusals (a 403 from the rules) fail the step, whatever the tile shows.
+    const refused = [];
+    const onResponse = (r) => {
+      if (r.url().includes('firebasestorage') && r.status() >= 400)
+        refused.push(`${r.request().method()} ${r.status()}`);
+    };
+    page.on('response', onResponse);
+    // A Windows-screenshot-sized PNG (over 256 KB, so the SDK uses a resumable upload).
+    const png = Buffer.from(
+      await page.evaluate(async () => {
+        const c = Object.assign(document.createElement('canvas'), { width: 1920, height: 1080 });
+        const g = c.getContext('2d');
+        g.fillStyle = '#f3f3f3';
+        g.fillRect(0, 0, c.width, c.height);
+        const noise = g.getImageData(0, 0, c.width, 300);
+        for (let p = 0; p < noise.data.length; p += 4) noise.data[p] = Math.random() * 255;
+        g.putImageData(noise, 0, 0);
+        const blob = await new Promise((resolve) => c.toBlob(resolve, 'image/png'));
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        let s = '';
+        for (let k = 0; k < bytes.length; k += 0x8000)
+          s += String.fromCharCode(...bytes.subarray(k, k + 0x8000));
+        return btoa(s);
+      }),
+      'base64',
+    );
+    assert.ok(png.length > 256 * 1024, `test image is only ${png.length} bytes`);
     const chooser = page.waitForEvent('filechooser');
     await id('task.add-details').click();
     await dialog().getByText('Attachment', { exact: true }).click();
     await page.getByText('Choose file', { exact: true }).click();
-    await (await chooser).setFiles(path.join(mobileRoot, 'assets/images/splash-icon.png'));
-    await page
-      .locator('[data-testid^="attachment"] img, [data-testid*="attachment"] img')
-      .first()
-      .waitFor();
-    await page.waitForTimeout(4000);
+    const name = 'Screenshot 2026-12-18 115053.png';
+    await (await chooser).setFiles({ name, mimeType: 'image/png', buffer: png });
+    // Uploaded: no upload state on the tile and nothing left in the outbox; a failed tile stops.
+    const result = await page.waitForFunction(
+      (label) => {
+        const tile = [...document.querySelectorAll('[data-testid^="task.attachment-"]')].find((e) =>
+          e.getAttribute('aria-label')?.startsWith(label),
+        );
+        const state = tile?.getAttribute('aria-label') ?? '';
+        if (/Not uploaded/.test(state)) return 'failed';
+        const outbox = JSON.parse(localStorage.getItem('karyavali.attachment-outbox') ?? '{}');
+        const waiting = Object.keys(outbox.state?.entries ?? {}).length;
+        return tile && !/Uploading|Waiting to upload/.test(state) && !waiting && 'uploaded';
+      },
+      `Photo ${name}`,
+      { timeout: 90_000 },
+    );
+    assert.equal(await result.jsonValue(), 'uploaded');
+    page.off('response', onResponse);
+    assert.deepEqual(refused, [], 'Storage refused a request');
     await shot('attachment');
   });
   await step('reload keeps the page and the data', async () => {
