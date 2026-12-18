@@ -249,6 +249,17 @@ try {
   await step('write notes', async () => {
     await id('task.description').click();
     await id('task.description-input').fill('First line\n**bold** words');
+    // KD-8 follow-up: when the tools do not fit on one row, Done stays at the end of the first.
+    await page.setViewportSize(VIEWPORTS.zoomed);
+    const bar = await id('editor.toolbar').boundingBox();
+    const bold = await id('editor.bold').boundingBox();
+    const heading = await id('editor.heading').boundingBox();
+    const done = await id('editor.done').boundingBox();
+    assert.ok(heading.y > bold.y, 'the tools wrap at 320 px');
+    assert.ok(Math.abs(done.y - bold.y) < 2, 'Done is on the first row');
+    assert.ok(bar.x + bar.width - (done.x + done.width) < 12, 'Done is at the end of the row');
+    await shot('notes-toolbar-narrow');
+    await page.setViewportSize(VIEWPORTS.wide);
     await id('editor.done').click();
     await text('bold').waitFor();
   });

@@ -337,39 +337,42 @@ export function FormatToolbar({
       className="border-b border-border px-1"
       accessibilityRole="toolbar"
     >
-      <View className="flex-row flex-wrap items-center">
-        {TOOLS.map((tool) => (
+      {/* Done keeps the end of the first row; the other tools wrap below it when they run out of
+          room (Paste image on a 412 dp phone, any of them at 200 % text). */}
+      <View className="flex-row items-start">
+        <View className="flex-1 flex-row flex-wrap items-center">
+          {TOOLS.map((tool) => (
+            <ToolButton
+              key={tool.format}
+              testID={tool.testID}
+              label={tool.label}
+              onPress={() => onFormat(tool.format)}
+            >
+              <Icon as={tool.icon} size={20} />
+            </ToolButton>
+          ))}
           <ToolButton
-            key={tool.format}
-            testID={tool.testID}
-            label={tool.label}
-            onPress={() => onFormat(tool.format)}
+            testID={TestIds.editor.heading}
+            label={T.editor.heading}
+            expanded={levels}
+            onPress={() => setLevels((open) => !open)}
           >
-            <Icon as={tool.icon} size={20} />
+            <Icon as={Heading} size={20} />
           </ToolButton>
-        ))}
-        <ToolButton
-          testID={TestIds.editor.heading}
-          label={T.editor.heading}
-          expanded={levels}
-          onPress={() => setLevels((open) => !open)}
-        >
-          <Icon as={Heading} size={20} />
-        </ToolButton>
-        {onPasteImage ? (
-          <ToolButton
-            testID={TestIds.editor.pasteImage}
-            label={T.editor.pasteImage}
-            onPress={onPasteImage}
-          >
-            <Icon as={ClipboardPaste} size={20} />
-          </ToolButton>
-        ) : null}
-        <View className="flex-1" />
+          {onPasteImage ? (
+            <ToolButton
+              testID={TestIds.editor.pasteImage}
+              label={T.editor.pasteImage}
+              onPress={onPasteImage}
+            >
+              <Icon as={ClipboardPaste} size={20} />
+            </ToolButton>
+          ) : null}
+        </View>
         <Pressable
           testID={TestIds.editor.done}
           onPress={onDone}
-          className="h-12 flex-row items-center gap-1 rounded-md px-3 active:bg-accent"
+          className="h-12 shrink-0 flex-row items-center gap-1 rounded-md px-3 active:bg-accent"
           accessibilityRole="button"
           accessibilityLabel={T.editor.done}
           {...shortcutHint()}
