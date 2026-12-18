@@ -118,6 +118,13 @@ const SCREENS = {
   task: openTask,
   'task-due': then(openTask, /^Due/),
   'task-move': then(openTask, /^Project:/),
+  // T9 notes editor with the Heading row (H1–H4) open (KD-11).
+  'task-notes': async (page) => {
+    await openTask(page);
+    await page.getByTestId('task.description').filter({ visible: true }).click();
+    await page.getByTestId('editor.heading').filter({ visible: true }).click();
+    await page.getByTestId('editor.heading-levels').filter({ visible: true }).waitFor();
+  },
   // Last: these put the account back into first-time setup until the round ends.
   'setup-language': setup('language'),
   'setup-notifications': setup('notifications'),
