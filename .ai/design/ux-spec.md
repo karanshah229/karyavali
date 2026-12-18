@@ -44,7 +44,7 @@ The proposal is a good base: a small tab set, My Tasks as home, progressive disc
 | 3 | A **"Personal" project is created automatically** at sign-up. The welcome step is "Add your first task", not "Create your first project". | Reminders ships with a default list. First value in about 6 taps instead of about 12. |
 | 4 | Onboarding is **4 screens**: Welcome → Phone → Code → Profile (name and photo on one screen). No separate welcome-after-signup screen. | WhatsApp pattern; each screen removed is a drop-off removed. The empty state of My Tasks does the teaching. |
 | 5 | **Task detail is a push** (full screen), not a sheet. Sheets are used for quick add, pickers and confirmations. | Detail is deep (subtasks to 3 levels, relations, comments). Drilling down inside a sheet stacks sheets or fights the swipe-to-dismiss gesture. Mail, Notes and Messages push. |
-| 6 | Task detail **always shows Status, Due date, Priority and Tags** rows (Assignees from M2). Only secondary items (Start date, Subtasks, Checklist, Relations, Attachments, Time spent) hide until added. | Hiding all empty rows makes the screen change shape between tasks, so people can't learn where things are. |
+| 6 | Task detail **always shows Status, Due date and Priority** rows (Assignees from M2). Secondary items (Tags since KD-4, Start date, Subtasks, Checklist, Relations, Attachments, Time spent) hide until added. | Hiding all empty rows makes the screen change shape between tasks, so people can't learn where things are. |
 | 7 | **"My Tasks" in M1 includes unassigned tasks you created.** | In a solo M1 app nothing is assigned, so the proposal's default tab would be empty while the user has tasks. Needs one denormalised field (section 18). |
 | 8 | Board: one column per screen with a peek, plus a **status strip** at the top to jump between statuses, and a non-drag **"Move to"** action everywhere. | Paging alone gets lost past 4 statuses. WCAG 2.2 (2.5.7) requires a non-drag alternative. |
 | 9 | **Long-press on a card lifts it; letting go without moving opens the context menu.** One gesture, two outcomes, as on iOS home screen and Files. | The proposal gave long-press to both drag and quick actions without saying how they coexist. |
@@ -327,7 +327,7 @@ flowchart LR
 5a. **O6 First-time setup** (KD-1). Language, then why contacts, then why notifications. Each permission slide can be passed with "Not now". S1 opens after the last one.
 6. In the background the app creates the **Personal** project (key `ME`, see assumption A3) with statuses To do, In progress, Done (D17; older Personal projects keep "Doing").
 7. **T1 My Tasks** shows the first-run empty state: "Add your first task" with a primary button of the same name. The floating "+" pulses once (skipped with Reduce Motion).
-8. Tap the button or "+". **T2 New task** (T3 as a draft) opens with the title focused, the keyboard up and the Project row showing "No project".
+8. Tap the button or "+". **T2 New task** (T3 as a draft) opens with the title focused, the keyboard up and the Project row showing "Personal".
 9. Type "Buy milk", press Return. A light haptic; the task appears under "No due date" behind the sheet. The field clears for the next task.
 10. Swipe the sheet down. Done: 4 screens of onboarding and up to 3 setup slides, about 9 taps plus typing.
 
@@ -805,7 +805,7 @@ Purpose: what needs me, across all projects. "Mine" = tasks assigned to me, plus
 | List | Section "Upcoming" | Rows, sub-labelled by day ("Tomorrow", "Mon 1 Dec") | Next 14 days, then grouped by month |
 | List | Section "No due date" | Rows | Sorted by priority, then created. Collapsible (F-4a) |
 | List | Section "Completed" (collapsed) | "Completed today ({n})" chevron | Expands in place |
-| Floating | "+" | "New task" | → T2 New task with the Personal project ("No project") |
+| Floating | "+" | "New task" | → T2 New task with the Personal project |
 
 **Filter sheet** (F-4b, replaces the View options menu): "Saved filters" (12.14) · Show: "Mine" ✓ / "Created by me" · Completed: switch "Show completed". Footer "Reset" · "Save filter" · "Show {n} tasks". The filter icon is on when Show or Show completed differs from the default, or a saved filter is on. **Sort sheet:** Sort: "Due date" ✓ / "Priority" · Group: "By due date" ✓ / "By project"; footer "Done". The sort icon is on when either differs from the default ("Sort, Priority · By project").
 
@@ -975,10 +975,11 @@ There is no collapsed quick-add sheet. Every "New task" entry pushes T3 in a dra
 |---|---|
 | Title | Focused with the keyboard up, placeholder "New task". Empty on blur is not an error |
 | Breadcrumb (project · task ID) | Not shown until the task is written; then project · "Pending" until the number arrives (offline too) |
-| Project row | From My Tasks: the Personal project, shown as "No project". From a project: that project. Before the first write: a menu of the projects where you can add tasks (Owner or Member; Viewer and archived projects are not listed; "No project" for Personal, with the line "Kept in {its name}"); changing it resets status and tags. The task is not written while the menu is open, so the choice is where it is created. While projects load the menu says "Loading projects"; with nothing else to pick, "You have no other projects to add tasks to. You can make one in Projects." (KD-2). Nothing is written in a project where you are a Viewer |
+| Project row | From My Tasks: the Personal project, shown by its name "Personal" (KD-2, owner 2026-12-18). From a project: that project. Before the first write: a menu of the projects where you can add tasks (Owner or Member; Viewer and archived projects are not listed; Personal is listed by its name like the others); changing it resets status and tags. The task is not written while the menu is open, so the choice is where it is created. While projects load the menu says "Loading projects"; with nothing else to pick, "You have no other projects to add tasks to. You can make one in Projects." (KD-2). Nothing is written in a project where you are a Viewer |
 | Status, Due date | Prefilled from the entry point (column status, calendar day); else the first Not started status, no date |
-| Status, Assignees, Due date, Priority, Tags, Notes | Editable in the draft; included when the task is written (assignees right after, through T10's assign) |
-| Header Share / ⋯, completion circle, custom fields, Subtasks, Checklist, Relations, Attachments, Add details, Comments / History | Appear once the task is written |
+| Status, Assignees, Due date, Priority, Notes | Editable in the draft; included when the task is written (assignees right after, through T10's assign) |
+| Add details | In the draft it offers only "Tags" (KD-4); the tags picked go with the task when it is written, and the Tags row shows once there are some. The other items appear once the task is written |
+| Header Share / ⋯, completion circle, custom fields, Subtasks, Checklist, Relations, Attachments, Comments / History | Appear once the task is written |
 
 Writing: nothing is written until the title has text and the user pauses ~1 s or leaves the title (or the screen); then the task is created once (a second trigger never creates another; with the Project menu open it waits until the menu closes) and the screen is an ordinary T3 (autosave; the Project row is the Move flow, online only). Leaving with an empty title discards the draft silently. Right after sign-up, before the server has made the Personal project: "Getting things ready" / "Your Personal project is being made. This needs the internet, and opens by itself when it is ready." (KD-2).
 
@@ -1000,18 +1001,18 @@ Push; tab bar hidden. Scrollable content, nav bar on top.
 | Breadcrumb | Text buttons | Project icon + "Home setup" · "HOME-12" (or "Pending") | Project → J3. ID long-press → "Copy". If subtask: second line "Subtask of HOME-3 Set up office" → that task |
 | Title row | Completion circle (44 pt target) + title | Title `title2` 22/28 semibold | Title editable in place (tap); multiline; Return ends editing. Empty title on blur restores the previous one with "A task needs a title." |
 | Properties (inset grouped; order per F-4d iii/xiii) | "Status" row (first) | Columns icon · "Doing" + Blocked badge (M2) (D5: no type icon or colour) | → T4 |
-| Properties | "Project" row | Folder icon · project name; the Personal project reads "No project" (D7) | → the existing "Move to project" flow (T15 move → T19 confirm, online only). Opens with only one project too: T15 shows where the task is and says there is no other (KD-2). Read-only when moving isn't allowed (Viewers, task-only people, archived) |
+| Properties | "Project" row | Folder icon · project name; the Personal project reads "Personal", its name, as everywhere else (KD-2, owner 2026-12-18; was "No project" under D7) | → the existing "Move to project" flow (T15 move → T19 confirm, online only). Opens with only one project too: T15 shows where the task is and says there is no other (KD-2). Read-only when moving isn't allowed (Viewers, task-only people, archived) |
 | Properties (M2) | "Assignees" row | Facepile + names ("Amit, Rajesh") or "Add" | → T10. With 2+ assignees: second line "Anyone can complete" / "Everyone completes · 1 of 2 done" |
 | Properties | "Due date" row | Calendar icon · value or "Add" (muted) | → T5. Overdue value in `--destructive` + "Overdue" text |
 | Properties | "Priority" row | Priority icon · "High" or "None" | → T6 menu |
-| Properties | "Tags" row | Chips or "Add" | → T7 |
+| Properties (if set) | "Tags" row (KD-4: only when the task has tags; added from "Add details") | Chips | → T7 |
 | Properties (if set) | Custom fields (M4), "Start date", "Time spent" (M3) | Value | → T5 / field editor / time sheet |
 | Description | Rich text | Placeholder "Add notes" | T9 |
 | Subtasks (if any) | Header "SUBTASKS · 1 of 3" + rows (circle, title, ID) + "Add subtask" row | — | Row → pushes that task. Add → inline field (Return adds next). Hidden at depth 3 with footnote "Subtasks can go 3 levels deep." |
 | Checklist (if any) | Header "CHECKLIST · 2 of 5" + ⋯ (editors) + rows (square checkbox, text) + "Add item" | — | Inline edit; per-item "Delete". ⋯ → "Delete checklist" → alert "Delete checklist?" / "All {n} items will be removed from this task." / "Delete" · "Cancel" (D15); History gets one removal per item. A new checklist left empty disappears when its field loses focus (tap outside / keyboard closed) |
 | Relations (M2, if any) | Header "RELATIONS" grouped: "Blocked by", "Blocks", "Relates to"; (M3) "Clones", "Cloned by" (12A.8) | Rows with status icon + title + ID | Row → push |
 | Attachments (M2, if any) | Thumbnails grid | — | Tap → viewer |
-| Add details | Row with plus icon | "Add details" | Menu: "Subtask", "Checklist", "Start date"; (M2) "Relation", "Attachment"; (M3) "Time spent", "Repeat". Items already present are omitted |
+| Add details | Row with plus icon | "Add details" | Menu: "Tags" (KD-4, first; → T7), "Subtask", "Checklist", "Start date"; (M2) "Relation", "Attachment"; (M3) "Time spent", "Repeat". Items already present are omitted (a task with tags shows its Tags row instead). Read-only people see the Tags row when tags are set, and no "Tags" item |
 | Activity | M1: header "HISTORY". M2: segmented "Comments · History" | Entries | Latest 20, then "Show all history ({n})" → T8 |
 | (M2) Composer | Inline at the end of the Comments tab (no pinned panel, F-4d xiv); kept above the keyboard by the scroll view | "Add a comment" | See F4 |
 
@@ -1220,7 +1221,7 @@ The M1 layout (section 11) stays. M2 adds or changes these regions, in screen or
 
 #### 12.4.1 Order of sections
 
-Breadcrumb → header note → title → status → properties (Due date, Priority, Tags, Assignees, Start date) → invite banner → description → Subtasks → Checklist → Relations → Attachments → Add details → activity → footer. Relations come before Attachments because a Blocked badge points at them.
+Breadcrumb → header note → title → status → properties (Due date, Priority, Tags when set (KD-4), Assignees, Start date) → invite banner → description → Subtasks → Checklist → Relations → Attachments → Add details → activity → footer. Relations come before Attachments because a Blocked badge points at them.
 
 #### 12.4.2 Assignees and completion mode  M2a
 
@@ -3325,10 +3326,11 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | J9 | Empty | No archived tasks / Archive done tasks to keep your project tidy. They wait here. |
 | J10 | Empty / non-owner | No deleted tasks / Deleted tasks can be restored from here. · Only the project owner can restore tasks. |
 | T2 | Title placeholder | New task |
-| T2 | Project menu | Project (title) · No project · Kept in {name} · You have no other projects to add tasks to. You can make one in Projects. |
+| T2 | Project menu | Project (title) · {project name} (Personal by its name, KD-2) · You have no other projects to add tasks to. You can make one in Projects. |
 | T2 | Archived project | {project} is archived, so this task won't be saved there. / Unarchive · "{title}" wasn't saved because {project} is archived. (toast) |
 | T2 | A11y labels | New task ("+") · Add another task (header "+") |
-| T3 | Rows | Due date · Priority · Tags · Assignees · Start date · Add · None |
+| T3 | Rows | Due date · Priority · Tags (when set) · Assignees · Start date · Add · None |
+| T3 | Add details menu | Tags (KD-4) · Subtask · Checklist · Start date · Relation · Attachment · Time spent · Repeat |
 | T3 | Placeholders | Add notes · Add subtask · Add item · Add details |
 | T3 | Section headers | Subtasks · {n} of {m} / Checklist · {n} of {m} / Relations / History |
 | T3 | Menu | Pin · Unpin · Copy task ID · Archive · Delete |

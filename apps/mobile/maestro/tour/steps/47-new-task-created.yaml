@@ -1,5 +1,5 @@
 # Tour step (wave 2, D7/D8): the new-task draft after the task exists (id shown, "Add another
-# task" in the header). From My Tasks "+", so it lands in the Personal project ("No project");
+# task" in the header). From My Tasks "+", so it lands in the Personal project;
 # the next step deletes it again.
 appId: com.karyavali.app
 ---

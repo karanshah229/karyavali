@@ -209,6 +209,15 @@ try {
     await id('editor.done').click();
     await text('bold').waitFor();
   });
+  await step('add a tag from Add details (KD-4)', async () => {
+    await id('task.add-details').click();
+    await id('task.add-details-tags').click();
+    await id('tag-picker.search').fill('errand');
+    await id('tag-picker.create').click();
+    await id('tag-picker.done').click();
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await id('task.tags-row').getByText('errand').waitFor();
+  });
   await step('attach a screenshot and wait until it is uploaded', async () => {
     // Storage answers that are refusals (a 403 from the rules) fail the step, whatever the tile shows.
     const refused = [];

@@ -95,7 +95,7 @@ describe('MyTasksScreen (T1)', () => {
     await render(<MyTasksScreen />);
     expect(screen.getByTestId(TestIds.myTasks.emptyTitle)).toHaveTextContent('Add your first task');
     await fireEvent.press(screen.getByTestId(TestIds.myTasksList.addFirstTask));
-    // D7/D8: opens T3 as a new-task draft (Personal project, shown as "No project").
+    // D7/D8: opens T3 as a new-task draft (the Personal project, named on the Project row, KD-2).
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/project/new-task', params: {} });
   });
 

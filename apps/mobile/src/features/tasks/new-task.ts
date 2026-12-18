@@ -1,8 +1,8 @@
 import type { Href } from 'expo-router';
 
 /**
- * Where "New task" was opened from (D7/D8, F-4d i): anywhere (My Tasks: the Personal project,
- * shown as "No project"), or a project with an optional status (column "+ Add task", Board "+")
+ * Where "New task" was opened from (D7/D8, F-4d i): anywhere (My Tasks: the Personal project),
+ * or a project with an optional status (column "+ Add task", Board "+")
  * and due date (Calendar day "+").
  */
 export type NewTaskContext = {

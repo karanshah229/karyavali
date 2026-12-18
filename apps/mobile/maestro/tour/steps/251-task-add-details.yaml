@@ -1,0 +1,15 @@
+# Tour step (KD-4): T3 "Add details" menu of "Water the plants", with Tags first (the task has no
+# tags yet). The next step closes it.
+appId: com.karyavali.app
+---
+- scrollUntilVisible:
+    element:
+      id: 'task.add-details'
+    direction: DOWN
+- tapOn:
+    id: 'task.add-details'
+- extendedWaitUntil:
+    visible:
+      id: 'task.add-details-tags'
+    timeout: 15000
+- waitForAnimationToEnd
