@@ -19,13 +19,14 @@ on the ticket. The ticket is the main place to talk; the owner is asked only abo
 |---|---|---|
 | File a task: what happened, what you expected, a screenshot, light or dark, phone or web | Owner | To do |
 | Read it fully, comment with the plan, start an agent | Assistant | In progress |
-| Something only the owner can decide: ask in a comment that starts with "Claude:" and in the chat | Assistant | Needs your answer |
+| Something only the owner can decide: ask in a comment that starts with "Claude:"; the status stays | Assistant | (unchanged) |
 | Fix, test (gates, light, dark, 200 %, Pixel or browser), commit with the task ID | Agent | In progress |
-| Comment with what changed and which version has it | Assistant | Ready to check |
+| Released: comment with what changed and which version has it | Assistant | In review |
+| Nothing for the owner to check (process or docs only, or a question answered) | Assistant | Done |
 | Check it on the phone or web | Owner | Done |
 
-Until the project has the statuses "Needs your answer" and "Ready to check", the ticket stays In progress
-and the comment says which of the two it is.
+Statuses of Karyavali-dev since KD-9 (2026-12-18): To do, In progress, In review, Done. Tickets move
+one stage at a time; the owner moves In review to Done.
 
 - **Checks:** 15 minutes after a check that found something new, otherwise 30 minutes, then 1, 2 and 4 hours
   while nothing new turns up.
@@ -38,6 +39,6 @@ and the comment says which of the two it is.
 
 - The assistant uses the owner's signed-in browser, so its comments carry the owner's name: each one
   starts with "Claude:".
-- It works only in the feedback project: no other project, people, settings or deletions.
+- It works only in the feedback project: no other project, people or deletions, and project settings only when a ticket asks (KD-9 added In review).
 - Tasks created by anyone else are read, then confirmed with the owner before any work.
 - Tests never run on prod; a fix is reproduced on karyavali-dev.
