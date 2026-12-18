@@ -1007,12 +1007,12 @@ Push; tab bar hidden. Scrollable content, nav bar on top.
 | Properties | "Priority" row | Priority icon · "High" or "None" | → T6 menu |
 | Properties (if set) | "Tags" row (KD-4: only when the task has tags; added from "Add details") | Chips | → T7 |
 | Properties (if set) | Custom fields (M4), "Start date", "Time spent" (M3) | Value | → T5 / field editor / time sheet |
+| Add details | Row with plus icon, right under the properties and above the notes (KD-28) | "Add details" | Menu: "Tags" (KD-4, first; → T7), "Subtask", "Checklist", "Start date"; (M2) "Relation", "Attachment"; (M3) "Time spent", "Repeat". Items already present are omitted (a task with tags shows its Tags row instead). Read-only people see the Tags row when tags are set, and no "Tags" item |
 | Description | Rich text | Placeholder "Add notes" | T9 |
 | Subtasks (if any) | Header "SUBTASKS · 1 of 3" + rows (circle, title, ID) + "Add subtask" row | — | Row → pushes that task. Add → inline field (Return adds next). Hidden at depth 3 with footnote "Subtasks can go 3 levels deep." |
 | Checklist (if any) | Header "CHECKLIST · 2 of 5" + ⋯ (editors) + rows (square checkbox, text) + "Add item" | — | Inline edit; per-item "Delete". ⋯ → "Delete checklist" → alert "Delete checklist?" / "All {n} items will be removed from this task." / "Delete" · "Cancel" (D15); History gets one removal per item. A new checklist left empty disappears when its field loses focus (tap outside / keyboard closed) |
 | Relations (M2, if any) | Header "RELATIONS" grouped: "Blocked by", "Blocks", "Relates to"; (M3) "Clones", "Cloned by" (12A.8) | Rows with status icon + title + ID | Row → push |
 | Attachments (M2, if any) | Thumbnails grid | — | Tap → viewer |
-| Add details | Row with plus icon | "Add details" | Menu: "Tags" (KD-4, first; → T7), "Subtask", "Checklist", "Start date"; (M2) "Relation", "Attachment"; (M3) "Time spent", "Repeat". Items already present are omitted (a task with tags shows its Tags row instead). Read-only people see the Tags row when tags are set, and no "Tags" item |
 | Activity | M1: header "HISTORY". M2: segmented "Comments · History" | Entries | Latest 20, then "Show all history ({n})" → T8 |
 | (M2) Composer | Inline at the end of the Comments tab (no pinned panel, F-4d xiv); kept above the keyboard by the scroll view | "Add a comment" | See F4 |
 
@@ -1225,7 +1225,7 @@ The M1 layout (section 11) stays. M2 adds or changes these regions, in screen or
 
 #### 12.4.1 Order of sections
 
-Breadcrumb → header note → title → status → properties (Due date, Priority, Tags when set (KD-4), Assignees, Start date) → invite banner → description → Subtasks → Checklist → Relations → Attachments → Add details → activity → footer. Relations come before Attachments because a Blocked badge points at them.
+Breadcrumb → header note → title → status → properties (Due date, Priority, Tags when set (KD-4), Assignees, Start date) → Add details → invite banner → description → Subtasks → Checklist → Relations → Attachments → activity → footer. Relations come before Attachments because a Blocked badge points at them. Add details follows the last property row (KD-28, owner 2026-12-18), so the rows it adds (Tags, Start date, Time spent) appear just above it; it was after Attachments before.
 
 #### 12.4.2 Assignees and completion mode  M2a
 

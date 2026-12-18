@@ -260,6 +260,14 @@ try {
     await id('tag-picker.done').click();
     await page.getByRole('dialog').waitFor({ state: 'detached' });
     await id('task.tags-row').getByText('errand').waitFor();
+    // KD-28: Add details sits right under the property rows (Tags now last), above the notes.
+    const top = async (testId) => (await id(testId).boundingBox()).y;
+    const tagsBottom = await id('task.tags-row')
+      .boundingBox()
+      .then((b) => b.y + b.height);
+    const addDetails = await top('task.add-details');
+    assert.ok(tagsBottom <= addDetails, 'Add details is under the Tags row');
+    assert.ok(addDetails < (await top('task.description')), 'Add details is above the notes');
   });
   await step('attach a screenshot and wait until it is uploaded', async () => {
     // Storage answers that are refusals (a 403 from the rules) fail the step, whatever the tile shows.

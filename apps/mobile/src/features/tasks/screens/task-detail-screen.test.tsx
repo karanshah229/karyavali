@@ -222,6 +222,19 @@ function setup(
   return t;
 }
 
+/** The given testIDs in the order they render on screen (first of each). */
+function screenOrder(ids: string[]): string[] {
+  const seen: string[] = [];
+  const any = new RegExp(
+    `^(${ids.map((i) => i.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`,
+  );
+  for (const el of screen.getAllByTestId(any)) {
+    const testID = el.props.testID as string;
+    if (!seen.includes(testID)) seen.push(testID);
+  }
+  return seen;
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockCanMove = false;
@@ -372,6 +385,32 @@ describe('TaskDetailScreen (T3)', () => {
     expect(screen.getByTestId(TestIds.task.tagsRow)).toHaveTextContent(/Errands/);
     await fireEvent.press(screen.getByTestId(TestIds.task.addDetails));
     expect(screen.queryByTestId(TestIds.task.addDetailsTags)).toBeNull();
+  });
+
+  it('puts Add details right after the property rows, before the notes (KD-28)', async () => {
+    setup({
+      tagIds: ['t1'],
+      startAt: ts(new Date(2027, 0, 4, 12).getTime()),
+      checklist: [{ id: 'i1', text: 'Milk', done: false }],
+    });
+    await render(<Screen />);
+    expect(
+      screenOrder([
+        TestIds.task.priorityRow,
+        TestIds.task.tagsRow,
+        TestIds.task.startRow,
+        TestIds.task.addDetails,
+        TestIds.task.description,
+        TestIds.task.checklistHeader,
+      ]),
+    ).toEqual([
+      TestIds.task.priorityRow,
+      TestIds.task.tagsRow,
+      TestIds.task.startRow,
+      TestIds.task.addDetails,
+      TestIds.task.description,
+      TestIds.task.checklistHeader,
+    ]);
   });
 
   it('a Viewer sees tags that are set, and no Tags to add', async () => {
@@ -839,6 +878,10 @@ describe('New task (D7/D8, F-4d i–ii): T3 as a draft', () => {
     expect(screen.queryByTestId(TestIds.task.shortId)).toBeNull();
     expect(screen.queryByTestId(TestIds.task.pendingChip)).toBeNull();
     expect(screen.queryByTestId(TestIds.task.breadcrumbProject)).toBeNull();
+    // Add details sits under Priority, before the notes, in the draft too (KD-28).
+    expect(
+      screenOrder([TestIds.task.priorityRow, TestIds.task.addDetails, TestIds.task.description]),
+    ).toEqual([TestIds.task.priorityRow, TestIds.task.addDetails, TestIds.task.description]);
     // Sections that need a written task wait for it: Add details offers only Tags (KD-4).
     await fireEvent.press(screen.getByTestId(TestIds.task.addDetails));
     expect(screen.getAllByRole('menuitem').map((i) => i.props.accessibilityLabel)).toEqual([

@@ -99,11 +99,12 @@ tags:
       text: '.*errand.*'
     timeout: 10000
 
-# Checklist: add an item, check it.
+# Checklist: add an item, check it. "Add details" is under the properties, above the notes
+# (KD-28); the Checklist section is below the notes.
 - scrollUntilVisible:
     element:
-      id: 'task.add-details|task.add-item'
-    direction: DOWN
+      id: 'task.add-details'
+    direction: UP
 # Empty sections are hidden: "Add details" → Checklist opens them.
 - runFlow:
     when:
@@ -141,11 +142,12 @@ tags:
     id: 'task.checklist-checkbox-.*'
     checked: true
 
-# Subtask: add, then drill in (parent link shown), back.
+# Subtask: add, then drill in (parent link shown), back. The checklist step left the screen
+# scrolled below "Add details" (KD-28).
 - scrollUntilVisible:
     element:
-      id: 'task.add-details|task.add-subtask'
-    direction: DOWN
+      id: 'task.add-details'
+    direction: UP
 # Empty sections are hidden: "Add details" → Subtask opens them.
 - runFlow:
     when:

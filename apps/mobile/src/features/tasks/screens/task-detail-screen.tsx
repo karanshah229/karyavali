@@ -1149,6 +1149,23 @@ export function TaskDetail({
             ) : null}
           </View>
 
+          {/*
+            Add details sits right under the properties, before the notes (KD-28): what it adds
+            first (Tags, Start date, Time spent) shows as rows just above it.
+          */}
+          {detailsOptions.length > 0 ? (
+            <Pressable
+              testID={TestIds.task.addDetails}
+              onPress={() => addMenu.current?.present()}
+              className="mt-4 min-h-12 flex-row items-center gap-3 rounded-lg bg-card px-4 active:bg-accent"
+              accessibilityRole="button"
+              accessibilityLabel={T.detail.addDetails}
+            >
+              <Icon as={Plus} size={20} scaleWithText className="text-primary" />
+              <Text className="flex-1 text-primary">{T.detail.addDetails}</Text>
+            </Pressable>
+          ) : null}
+
           {/* Not-on-Karyavali invite banner (mobile-people, 12.4.3) */}
           {draft ? null : (
             <View className="mt-3">
@@ -1247,19 +1264,6 @@ export function TaskDetail({
               onAddingChange={setAttachAdding}
             />
           )}
-
-          {detailsOptions.length > 0 ? (
-            <Pressable
-              testID={TestIds.task.addDetails}
-              onPress={() => addMenu.current?.present()}
-              className="mt-4 min-h-12 flex-row items-center gap-3 rounded-lg bg-card px-4 active:bg-accent"
-              accessibilityRole="button"
-              accessibilityLabel={T.detail.addDetails}
-            >
-              <Icon as={Plus} size={20} scaleWithText className="text-primary" />
-              <Text className="flex-1 text-primary">{T.detail.addDetails}</Text>
-            </Pressable>
-          ) : null}
 
           {draft ? null : (
             <ActivitySection
