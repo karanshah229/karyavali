@@ -190,7 +190,7 @@ export const fr: Translation<Strings> = {
     webNamesHelp:
       'Enregistre dans votre compte les noms des contacts présents sur Karyavali. Vous seul les voyez.',
     notAskedBody:
-      "Karyavali vérifie les numéros de vos contacts pour montrer qui est ici. Les noms de ces personnes sont enregistrés dans votre compte, pour vous seul, afin que l'application web puisse les afficher.",
+      'Attribuez des tâches à vos contacts. Leurs noms sont enregistrés dans votre compte, pour vous seul.',
     allow: 'Autoriser les contacts',
     addByPhone: 'Ajouter par numéro',
     deniedTitle: 'Contacts désactivés',

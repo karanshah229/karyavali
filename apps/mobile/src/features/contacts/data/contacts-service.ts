@@ -47,7 +47,7 @@ export async function loadPermission(): Promise<ContactsPermission> {
 export async function requestPermission(): Promise<ContactsPermission> {
   const permission = toPermission(await Contacts.requestPermissionsAsync());
   useContactsStore.getState().set({ permission });
-  // The card that asks says names are saved for the web app.
+  // The card that asks says names are saved to the account (KD-27); the web app reads them.
   if (permission.status === 'granted') {
     useContactsStore.getState().set({ webNames: true });
     void refreshContacts();

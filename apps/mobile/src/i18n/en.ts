@@ -182,7 +182,7 @@ export const en = {
     webNamesHelp:
       'Saves the names of contacts who are on Karyavali to your account. Only you see them.',
     notAskedBody:
-      "Karyavali checks your contacts' numbers to show who's here. The names of those who are get saved to your account, for you only, so the web app can show them.",
+      'Assign tasks to people you know. Their names are saved to your account, for you only.',
     allow: 'Allow contacts',
     addByPhone: 'Add by phone number',
     deniedTitle: 'Contacts are off',

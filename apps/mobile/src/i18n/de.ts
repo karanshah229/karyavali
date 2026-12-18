@@ -191,7 +191,7 @@ export const de: Translation<Strings> = {
     webNamesHelp:
       'Speichert die Namen deiner Kontakte, die auf Karyavali sind, in deinem Konto. Nur du siehst sie.',
     notAskedBody:
-      'Karyavali prüft die Nummern deiner Kontakte, um zu zeigen, wer hier ist. Die Namen dieser Personen werden nur für dich in deinem Konto gespeichert, damit die Web-App sie zeigen kann.',
+      'Weise Bekannten Aufgaben zu. Ihre Namen werden in deinem Konto gespeichert, nur für dich.',
     allow: 'Kontakte erlauben',
     addByPhone: 'Per Nummer hinzufügen',
     deniedTitle: 'Kontakte sind aus',
