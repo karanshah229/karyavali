@@ -158,7 +158,11 @@ describe('MembersScreen (J12)', () => {
   it('Owner: rows, task-only section, role change and Remove and unassign', async () => {
     mockRole = 'owner';
     await render(<MembersScreen />);
-    expect(screen.getByTestId(TestIds.members.add)).toBeTruthy();
+    // KD-30: "Add people" is the floating "+", bottom-right in brand primary.
+    const add = screen.getByRole('button', { name: 'Add people' });
+    expect(add.props.testID).toBe(TestIds.members.add);
+    expect(add.props.className).toContain('absolute');
+    expect(add.props.className).toContain('bg-primary');
     expect(
       within(screen.getByTestId(TestIds.members.row('raj'))).getByText('Pending'),
     ).toBeTruthy();
@@ -210,7 +214,7 @@ describe('MembersScreen (J12)', () => {
     expect(row.queryByText('Y', { includeHiddenElements: true })).toBeNull();
   });
 
-  it('only you: the hint button does not repeat the nav "Add people" label (12.10)', async () => {
+  it('only you: the hint button does not repeat the floating "Add people" label (12.10)', async () => {
     mockRole = 'owner';
     mockOnlyMe = true;
     await render(<MembersScreen />);

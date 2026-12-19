@@ -1,7 +1,7 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { ListPlus, Plus } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { canAddField, fieldUsage, ruleReferences } from '@karyavali/shared';
 
@@ -9,7 +9,7 @@ import { EmptyState, hiddenWhileEmpty } from '@/components/empty-state';
 import { ListRow, ListSection } from '@/components/list-row';
 import { ActionSheet } from '@/components/ui/action-sheet';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { Icon } from '@/components/ui/icon';
+import { Fab, FAB_CLEARANCE } from '@/components/ui/fab';
 import { runAfterSheetsClose } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -67,25 +67,7 @@ export function FieldsScreen() {
 
   return (
     <View testID={TestIds.fields.screen} className="flex-1 bg-background">
-      <Stack.Screen
-        options={{
-          title: FS.list.title,
-          headerRight: canAdd
-            ? () => (
-                <Pressable
-                  testID={TestIds.fields.add}
-                  onPress={openNew}
-                  role="button"
-                  accessibilityLabel={FS.list.add}
-                  {...hiddenWhileEmpty(fields.length === 0)}
-                  className="min-h-12 min-w-12 items-center justify-center"
-                >
-                  <Icon as={Plus} size="lg" className="text-primary" />
-                </Pressable>
-              )
-            : undefined,
-        }}
-      />
+      <Stack.Screen options={{ title: FS.list.title }} />
       {fields.length === 0 ? (
         <EmptyState
           icon={ListPlus}
@@ -99,7 +81,10 @@ export function FieldsScreen() {
           }
         />
       ) : (
-        <ScrollView contentContainerClassName="gap-stack p-gutter pb-12">
+        <ScrollView
+          contentContainerClassName="gap-stack p-gutter"
+          contentContainerStyle={{ paddingBottom: canAdd ? FAB_CLEARANCE : 48 }}
+        >
           <Text variant="footnote" className="px-gutter text-muted-foreground">
             {fmt(FS.list.intro, { project: project.name })}
           </Text>
@@ -150,6 +135,16 @@ export function FieldsScreen() {
         </ScrollView>
       )}
 
+      {canAdd ? (
+        // "Add field" is the floating "+" (KD-30); screen readers skip it while the empty state's
+        // own button shows.
+        <Fab
+          {...hiddenWhileEmpty(fields.length === 0)}
+          accessibilityLabel={FS.list.add}
+          testID={TestIds.fields.add}
+          onPress={openNew}
+        />
+      ) : null}
       <EditFieldSheet
         target={editing}
         project={project}

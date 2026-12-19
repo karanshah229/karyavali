@@ -86,7 +86,17 @@ describe('P15 WhatsApp templates', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/profile/share-templates/builtin_short');
   });
 
-  it('turns New off at 20 templates', async () => {
+  it('makes a new template from the floating "+", not from the header (KD-30)', async () => {
+    await render(<ShareTemplatesScreen />);
+    const fab = screen.getByRole('button', { name: 'New template' });
+    expect(fab.props.testID).toBe(TestIds.shareTemplates.new);
+    // One "New template" control: the header has no "+" any more.
+    expect(screen.getAllByTestId(TestIds.shareTemplates.new)).toHaveLength(1);
+    await fireEvent.press(fab);
+    expect(mockRouter.push).toHaveBeenCalledWith('/profile/share-templates/new');
+  });
+
+  it('takes the floating "+" away at 20 templates, the footnote says why', async () => {
     mockOwn.data = Array.from({ length: 20 }, (_, i) => ({
       id: `t${i}`,
       name: `T${i}`,
@@ -95,7 +105,7 @@ describe('P15 WhatsApp templates', () => {
     }));
     await render(<ShareTemplatesScreen />);
     expect(screen.getByTestId(TestIds.shareTemplates.limit)).toBeTruthy();
-    expect(screen.getByTestId(TestIds.shareTemplates.new)).toBeDisabled();
+    expect(screen.queryByTestId(TestIds.shareTemplates.new)).toBeNull();
   });
 });
 

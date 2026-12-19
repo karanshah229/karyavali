@@ -5,12 +5,12 @@ import { ScrollView, TextInput, View } from 'react-native';
 
 import { GROUP_LIMITS } from '@karyavali/shared';
 
-import { EmptyRow, EmptyState } from '@/components/empty-state';
+import { EmptyRow, EmptyState, hiddenWhileEmpty } from '@/components/empty-state';
 import { ListRow, ListSection } from '@/components/list-row';
 import { PersonAvatar } from '@/components/person-avatar';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog, useConfirm } from '@/components/ui/confirm-dialog';
-import { Icon } from '@/components/ui/icon';
+import { Fab, FAB_CLEARANCE } from '@/components/ui/fab';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -39,7 +39,8 @@ import { GS } from '../strings';
 
 /**
  * P10 Group (ux-spec 12A.17): name (saves on blur), the people (long-press "Remove from group",
- * no alert), "Add" opens T10 in Group mode, and "Delete group" after an alert.
+ * no alert), "Add people" (the floating "+", KD-30; also a row while the group is empty) opens T10
+ * in Group mode, and "Delete group" after an alert.
  */
 export function GroupScreen({ groupId }: { groupId: string }) {
   const groups = useGroups();
@@ -106,24 +107,10 @@ function GroupDetail({ group }: { group: GroupDoc }) {
 
   return (
     <View testID={TestIds.groups.groupScreen} className="flex-1 bg-background">
-      <Stack.Screen
-        options={{
-          title: group.name,
-          headerRight: () => (
-            <Button
-              variant="ghost"
-              size="icon"
-              testID={TestIds.groups.addPeople}
-              accessibilityLabel={GS.addLabel}
-              onPress={addPeople}
-            >
-              <Icon as={UserPlus} size="lg" className="text-primary" />
-            </Button>
-          ),
-        }}
-      />
+      <Stack.Screen options={{ title: group.name }} />
       <ScrollView
         contentContainerClassName="gap-groups p-gutter"
+        contentContainerStyle={{ paddingBottom: FAB_CLEARANCE }}
         keyboardShouldPersistTaps="handled"
       >
         <View className="gap-stack">
@@ -199,6 +186,12 @@ function GroupDetail({ group }: { group: GroupDoc }) {
         </Button>
       </ScrollView>
 
+      <Fab
+        {...hiddenWhileEmpty(people.length === 0)}
+        accessibilityLabel={GS.addLabel}
+        testID={TestIds.groups.addPeople}
+        onPress={addPeople}
+      />
       <OptionMenu
         ref={menu}
         title={menuPerson ? directory.get(menuPerson).name : GS.title}

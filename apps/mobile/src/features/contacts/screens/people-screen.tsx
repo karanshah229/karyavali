@@ -1,14 +1,15 @@
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
-import { RefreshCw, UserPlus, UsersRound } from 'lucide-react-native';
+import { RefreshCw, UsersRound } from 'lucide-react-native';
 import * as React from 'react';
 import { Platform, View } from 'react-native';
 
 import { Callout, type CalloutAction } from '@/components/callout';
-import { EmptyRow, EmptyState } from '@/components/empty-state';
+import { EmptyRow, EmptyState, hiddenWhileEmpty } from '@/components/empty-state';
 import { ErrorLine } from '@/components/error-line';
 import { ListRow, ListSection } from '@/components/list-row';
 import { SearchField } from '@/components/search-filter-bar/search-field';
 import { Button } from '@/components/ui/button';
+import { Fab, FAB_CLEARANCE } from '@/components/ui/fab';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -35,7 +36,10 @@ import { filterRows } from '../domain/people';
 import { usePeopleRows } from '../hooks/use-people';
 import { useContactsStore } from '../stores/contacts';
 
-/** P3 People (ux-spec §10): who is on Karyavali, contacts permission in context. */
+/**
+ * P3 People (ux-spec §10): who is on Karyavali, contacts permission in context. "Add by phone
+ * number" is the floating "+" (KD-30).
+ */
 export function PeopleScreen() {
   const router = useRouter();
   const online = useIsOnline();
@@ -158,15 +162,19 @@ export function PeopleScreen() {
     </View>
   );
 
-  const footer =
-    granted || WEB ? (
-      <View className="items-center px-gutter py-6">
-        <Button variant="ghost" testID={TestIds.people.refresh} onPress={() => void refresh()}>
-          <Icon as={RefreshCw} size="md" className="text-primary" />
-          <Text className="text-primary">{S.people.refresh}</Text>
-        </Button>
-      </View>
-    ) : null;
+  // The list ends clear of the floating "+" (FAB_CLEARANCE), under "Refresh" when it shows.
+  const footer = (
+    <View style={{ paddingBottom: FAB_CLEARANCE }}>
+      {granted || WEB ? (
+        <View className="items-center px-gutter pt-6">
+          <Button variant="ghost" testID={TestIds.people.refresh} onPress={() => void refresh()}>
+            <Icon as={RefreshCw} size="md" className="text-primary" />
+            <Text className="text-primary">{S.people.refresh}</Text>
+          </Button>
+        </View>
+      ) : null}
+    </View>
+  );
 
   const empty =
     granted && deviceLoaded && rows.length === 0 ? (
@@ -183,22 +191,7 @@ export function PeopleScreen() {
 
   return (
     <View testID={TestIds.people.screen} className="flex-1 bg-background">
-      <Stack.Screen
-        options={{
-          title: S.people.title,
-          headerRight: () => (
-            <Button
-              variant="ghost"
-              size="icon"
-              testID={TestIds.people.addButton}
-              accessibilityLabel={S.people.addLabel}
-              onPress={addByPhone}
-            >
-              <Icon as={UserPlus} size="lg" className="text-primary" />
-            </Button>
-          ),
-        }}
-      />
+      <Stack.Screen options={{ title: S.people.title }} />
       <PeopleList
         rows={visible}
         checking={checking && online}
@@ -220,6 +213,12 @@ export function PeopleScreen() {
             </Button>
           )
         }
+      />
+      <Fab
+        {...hiddenWhileEmpty(empty !== null)}
+        accessibilityLabel={S.people.addLabel}
+        testID={TestIds.people.addButton}
+        onPress={addByPhone}
       />
     </View>
   );

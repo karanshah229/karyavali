@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Clock, Plus, TriangleAlert, Zap } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { isRuleActive, RULE_LIMITS, ruleExamples } from '@karyavali/shared';
 
@@ -10,6 +10,7 @@ import { EmptyState, hiddenWhileEmpty } from '@/components/empty-state';
 import { ListRow, ListSection } from '@/components/list-row';
 import { ActionSheet } from '@/components/ui/action-sheet';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Fab, FAB_CLEARANCE } from '@/components/ui/fab';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
@@ -28,7 +29,8 @@ import { RS } from '../strings';
  * J20 Rules (ux-spec 12B.8; decisions-log M4 #1): the Owner's list in run order with a switch per
  * rule, paused and waiting lines, long-press menu (Edit, Move up, Move down, Turn on/off,
  * Delete). Members see the same list read-only (sentences only). Empty state with examples that
- * open J21 prefilled. Archived project: read-only with a footnote.
+ * open J21 prefilled. Archived project: read-only with a footnote. "Add rule" is the floating "+"
+ * (KD-30) and the "+" row after the list.
  */
 export function RulesScreen() {
   const { projectId = '' } = useLocalSearchParams<{ projectId: string }>();
@@ -68,27 +70,17 @@ export function RulesScreen() {
     if (!toggleRule(projectId, rule, on)) open(rule.id);
   };
 
-  const header = (
-    <Stack.Screen
-      options={{
-        title: RS.list.title,
-        headerRight: canAdd
-          ? () => (
-              <Pressable
-                testID={TestIds.rules.add}
-                onPress={() => open('new')}
-                role="button"
-                accessibilityLabel={RS.list.add}
-                {...hiddenWhileEmpty(!rulesState.loading && rules.length === 0)}
-                className="min-h-12 min-w-12 items-center justify-center"
-              >
-                <Icon as={Plus} size="lg" className="text-primary" />
-              </Pressable>
-            )
-          : undefined,
-      }}
+  const header = <Stack.Screen options={{ title: RS.list.title }} />;
+  // "Add rule" is the floating "+" (KD-30). While the empty state's own button shows, screen
+  // readers skip it so the action is announced once.
+  const fab = canAdd ? (
+    <Fab
+      {...hiddenWhileEmpty(!rulesState.loading && rules.length === 0)}
+      accessibilityLabel={RS.list.add}
+      testID={TestIds.rules.add}
+      onPress={() => open('new')}
     />
-  );
+  ) : null;
 
   if (rulesState.loading)
     return (
@@ -99,74 +91,77 @@ export function RulesScreen() {
             <Skeleton key={i} className="h-16 w-full rounded-control" />
           ))}
         </View>
+        {fab}
       </View>
     );
 
   if (rules.length === 0) {
     const examples = editable ? ruleExamples(project.columns) : [];
     return (
-      <ScrollView
-        testID={TestIds.rules.screen}
-        className="flex-1 bg-background"
-        contentContainerStyle={{ paddingBottom: 48 }}
-      >
+      <View testID={TestIds.rules.screen} className="flex-1 bg-background">
         {header}
-        <EmptyState
-          icon={Zap}
-          title={RS.list.emptyTitle}
-          titleTestID={TestIds.rules.emptyTitle}
-          body={RS.list.emptyBody}
-          action={
-            editable
-              ? {
-                  label: RS.list.emptyAction,
-                  onPress: () => open('new'),
-                  testID: TestIds.rules.emptyAdd,
-                }
-              : undefined
-          }
-        />
-        {examples.length ? (
-          <ListSection header={RS.list.examples} className="mx-gutter">
-            {examples.map((ex) => {
-              const sentence = ruleText(
-                {
-                  trigger: ex.rule.trigger,
-                  conditions: [...(ex.rule.conditions ?? [])],
-                  actions: [...ex.rule.actions],
-                },
-                names,
-              );
-              return (
-                <ListRow
-                  key={ex.key}
-                  testID={TestIds.rules.example(ex.key)}
-                  icon={Zap}
-                  title={sentence}
-                  navigates
-                  onPress={() => open('new', ex.key)}
-                />
-              );
-            })}
-          </ListSection>
-        ) : null}
-        {project.archived ? (
-          <Text
-            testID={TestIds.rules.archivedNote}
-            variant="footnote"
-            className="px-8 pt-4 text-muted-foreground"
-          >
-            {RS.list.archived}
-          </Text>
-        ) : null}
-      </ScrollView>
+        <ScrollView contentContainerStyle={{ paddingBottom: canAdd ? FAB_CLEARANCE : 48 }}>
+          <EmptyState
+            icon={Zap}
+            title={RS.list.emptyTitle}
+            titleTestID={TestIds.rules.emptyTitle}
+            body={RS.list.emptyBody}
+            action={
+              editable
+                ? {
+                    label: RS.list.emptyAction,
+                    onPress: () => open('new'),
+                    testID: TestIds.rules.emptyAdd,
+                  }
+                : undefined
+            }
+          />
+          {examples.length ? (
+            <ListSection header={RS.list.examples} className="mx-gutter">
+              {examples.map((ex) => {
+                const sentence = ruleText(
+                  {
+                    trigger: ex.rule.trigger,
+                    conditions: [...(ex.rule.conditions ?? [])],
+                    actions: [...ex.rule.actions],
+                  },
+                  names,
+                );
+                return (
+                  <ListRow
+                    key={ex.key}
+                    testID={TestIds.rules.example(ex.key)}
+                    icon={Zap}
+                    title={sentence}
+                    navigates
+                    onPress={() => open('new', ex.key)}
+                  />
+                );
+              })}
+            </ListSection>
+          ) : null}
+          {project.archived ? (
+            <Text
+              testID={TestIds.rules.archivedNote}
+              variant="footnote"
+              className="px-8 pt-4 text-muted-foreground"
+            >
+              {RS.list.archived}
+            </Text>
+          ) : null}
+        </ScrollView>
+        {fab}
+      </View>
     );
   }
 
   return (
     <View testID={TestIds.rules.screen} className="flex-1 bg-background">
       {header}
-      <ScrollView contentContainerClassName="gap-stack p-gutter pb-12">
+      <ScrollView
+        contentContainerClassName="gap-stack p-gutter"
+        contentContainerStyle={{ paddingBottom: canAdd ? FAB_CLEARANCE : 48 }}
+      >
         <Text variant="footnote" className="px-gutter text-muted-foreground">
           {fmt(RS.list.intro, { project: project.name })}
         </Text>
@@ -283,6 +278,7 @@ export function RulesScreen() {
         ) : null}
       </ScrollView>
 
+      {fab}
       <ActionSheet
         open={menuFor !== null}
         onClose={() => setMenuFor(null)}

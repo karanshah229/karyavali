@@ -46,18 +46,22 @@ beforeEach(() => {
 
 /** F-5s: the same add controls as J18 Fields. */
 describe('TagsScreen (J8) add controls', () => {
-  it('shows the header "+" and the empty-state button when there are no tags', async () => {
+  it('shows the floating "+" and the empty-state button when there are no tags', async () => {
     await render(<TagsScreen />);
-    // As J18: the header "+" is hidden from screen readers while the empty state offers the button.
+    // As J18: the floating "+" is hidden from screen readers while the empty state offers the button.
     expect(screen.getByTestId(TestIds.tags.add, { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByTestId(TestIds.tags.emptyAdd)).toBeTruthy();
     expect(screen.queryByTestId(TestIds.tags.newTag)).toBeNull();
   });
 
-  it('shows the header "+" and the "+" row after the list', async () => {
+  it('shows the floating "+" and the "+" row after the list, nothing in the header', async () => {
     mockTags = { t1: { name: 'garden', color: 'green' } };
     await render(<TagsScreen />);
-    expect(screen.getByTestId(TestIds.tags.add).props.accessibilityLabel).toBe('New tag');
+    // KD-30: the floating "+" (bottom-right, brand primary), not a header icon.
+    const fab = screen.getByTestId(TestIds.tags.add);
+    expect(fab.props.accessibilityLabel).toBe('New tag');
+    expect(fab.props.className).toContain('absolute');
+    expect(fab.props.className).toContain('bg-primary');
     expect(screen.getByTestId(TestIds.tags.newTag)).toBeTruthy();
     expect(screen.queryByTestId(TestIds.tags.emptyAdd)).toBeNull();
   });

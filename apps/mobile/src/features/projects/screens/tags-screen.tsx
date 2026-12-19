@@ -12,6 +12,7 @@ import { ListRow, ListSection } from '@/components/list-row';
 import { ControlledSheet } from '@/components/ui/action-sheet';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Fab, FAB_CLEARANCE } from '@/components/ui/fab';
 import { Icon } from '@/components/ui/icon';
 import { runAfterSheetsClose, SheetTextInput } from '@/components/ui/sheet';
 import { SheetBody, SheetFooter, SheetHeader } from '@/components/ui/sheet-header';
@@ -65,36 +66,19 @@ export function TagsScreen() {
   const tagRuleCount = deleting
     ? tagRules.filter((r) => ruleReferences(r).tagIds.includes(deleting)).length
     : 0;
-  // F-5s: the same add controls as J18 Fields — header "+", a primary button in the empty state
-  // and a "+" row after the list.
+  // F-5s: the same add controls as J18 Fields — the floating "+" (KD-30), a primary button in the
+  // empty state and a "+" row after the list.
   const newTagLabel = PS.tags.newTag.replace('+ ', '');
   const openNew = () =>
     setEditing({ id: null, tag: { name: '', color: nextTagColor(project.tags) } });
 
   return (
     <View testID={TestIds.tags.screen} className="flex-1 bg-background">
-      <Stack.Screen
-        options={{
-          title: PS.tags.title,
-          headerRight: editable
-            ? () => (
-                <Pressable
-                  testID={TestIds.tags.add}
-                  onPress={openNew}
-                  role="button"
-                  accessibilityLabel={newTagLabel}
-                  {...hiddenWhileEmpty(entries.length === 0)}
-                  className="min-h-12 min-w-12 items-center justify-center"
-                >
-                  <Icon as={Plus} size="lg" className="text-primary" />
-                </Pressable>
-              )
-            : undefined,
-        }}
-      />
+      <Stack.Screen options={{ title: PS.tags.title }} />
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        contentContainerClassName="grow p-gutter pb-12"
+        contentContainerClassName="grow p-gutter"
+        contentContainerStyle={{ paddingBottom: editable ? FAB_CLEARANCE : 48 }}
       >
         {entries.length === 0 ? (
           <EmptyState
@@ -143,6 +127,14 @@ export function TagsScreen() {
           </ListSection>
         )}
       </ScrollView>
+      {editable ? (
+        <Fab
+          {...hiddenWhileEmpty(entries.length === 0)}
+          accessibilityLabel={newTagLabel}
+          testID={TestIds.tags.add}
+          onPress={openNew}
+        />
+      ) : null}
       <ControlledSheet
         open={editing !== null}
         onClose={() => setEditing(null)}

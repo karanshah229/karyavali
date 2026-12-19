@@ -87,6 +87,25 @@ describe('J20 Rules (12B.8)', () => {
     expect(toggleRule).toHaveBeenCalled();
   });
 
+  it('adds a rule from the floating "+" (KD-30), announced once while empty', async () => {
+    await render(<RulesScreen />);
+    // Empty: the empty state's button is the one screen readers hear.
+    expect(screen.getAllByRole('button', { name: 'Add rule' })).toEqual([
+      screen.getByTestId(TestIds.rules.emptyAdd),
+    ]);
+    expect(screen.queryByTestId(TestIds.rules.add)).toBeNull();
+    expect(screen.getByTestId(TestIds.rules.add, { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it('keeps the floating "+" with rules and opens a new rule', async () => {
+    mockRules.push(rule({}));
+    await render(<RulesScreen />);
+    const fab = screen.getByTestId(TestIds.rules.add);
+    expect(fab.props.className).toContain('absolute');
+    await fireEvent.press(fab);
+    expect(mockPush).toHaveBeenCalledWith('/project/p1/rules/new');
+  });
+
   it('gives Members a read-only list (decisions-log M4 #1)', async () => {
     mockRole = 'member';
     mockRules.push(rule({}));
@@ -94,5 +113,6 @@ describe('J20 Rules (12B.8)', () => {
     expect(screen.getByTestId(TestIds.rules.readOnlyNote)).toBeTruthy();
     expect(screen.queryByTestId(TestIds.rules.toggle('r1'))).toBeNull();
     expect(screen.queryByTestId(TestIds.rules.addRow)).toBeNull();
+    expect(screen.queryByTestId(TestIds.rules.add, { includeHiddenElements: true })).toBeNull();
   });
 });

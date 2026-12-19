@@ -1,5 +1,5 @@
 import { Stack, useRouter } from 'expo-router';
-import { Pencil, Plus, Trash2, UsersRound } from 'lucide-react-native';
+import { Pencil, Trash2, UsersRound } from 'lucide-react-native';
 import * as React from 'react';
 import { FlatList, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,9 +8,8 @@ import { GROUP_LIMITS } from '@karyavali/shared';
 
 import { EmptyState, hiddenWhileEmpty } from '@/components/empty-state';
 import { ListGroupItem, ListRow } from '@/components/list-row';
-import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { Icon } from '@/components/ui/icon';
+import { Fab, FAB_CLEARANCE } from '@/components/ui/fab';
 import { Sheet, SheetView, type SheetRef } from '@/components/ui/sheet';
 import { SheetHeader } from '@/components/ui/sheet-header';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -52,7 +51,8 @@ export const notAddedToast = (n: number) =>
   toast(plural(n, { one: GS.notAddedOne, other: GS.notAdded }));
 
 /**
- * P9 Groups (ux-spec 12A.17): my private groups. "New" opens T10 in Group mode; a row opens P10;
+ * P9 Groups (ux-spec 12A.17): my private groups. "New group" (the floating "+", KD-30) opens T10
+ * in Group mode; a row opens P10;
  * long-press offers "Rename" and "Delete" (also screen-reader actions).
  */
 export function GroupsScreen() {
@@ -75,23 +75,7 @@ export function GroupsScreen() {
 
   return (
     <View testID={TestIds.groups.screen} className="flex-1 bg-background">
-      <Stack.Screen
-        options={{
-          title: GS.title,
-          headerRight: () => (
-            <Button
-              variant="ghost"
-              size="icon"
-              testID={TestIds.groups.new}
-              accessibilityLabel={GS.newLabel}
-              {...hiddenWhileEmpty(!groups.loading && groups.data.length === 0)}
-              onPress={newGroup}
-            >
-              <Icon as={Plus} size="lg" className="text-primary" />
-            </Button>
-          ),
-        }}
-      />
+      <Stack.Screen options={{ title: GS.title }} />
       {groups.loading ? (
         <View className="gap-stack p-gutter">
           {[0, 1, 2].map((i) => (
@@ -111,7 +95,8 @@ export function GroupsScreen() {
           keyboardShouldPersistTaps="handled"
           data={groups.data}
           keyExtractor={(g) => g.id}
-          contentContainerClassName="py-gutter"
+          contentContainerClassName="pt-gutter"
+          contentContainerStyle={{ paddingBottom: FAB_CLEARANCE }}
           renderItem={({ item, index }) => (
             <ListGroupItem first={index === 0} last={index === groups.data.length - 1}>
               <ListRow
@@ -145,6 +130,12 @@ export function GroupsScreen() {
         />
       )}
 
+      <Fab
+        {...hiddenWhileEmpty(!groups.loading && groups.data.length === 0)}
+        accessibilityLabel={GS.newLabel}
+        testID={TestIds.groups.new}
+        onPress={newGroup}
+      />
       <OptionMenu
         ref={menu}
         title={menuGroup?.name ?? GS.title}

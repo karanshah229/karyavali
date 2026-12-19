@@ -1,14 +1,13 @@
 import { Stack, useRouter } from 'expo-router';
-import { Copy, MessageCircle, Plus, Trash2 } from 'lucide-react-native';
+import { Copy, MessageCircle, Trash2 } from 'lucide-react-native';
 import * as React from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { SHARE_TEMPLATE_LIMITS, type ShareTemplateTarget } from '@karyavali/shared';
 
 import { ListRow, ListSection } from '@/components/list-row';
-import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm-dialog';
-import { Icon } from '@/components/ui/icon';
+import { Fab, FAB_CLEARANCE } from '@/components/ui/fab';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -31,7 +30,7 @@ const GLOBAL: ShareTemplateTarget = { scope: 'global' };
 /**
  * P15 WhatsApp templates (F-4d ix, D11; ux-spec 12.6.1): the default used when sharing, the three
  * built-ins (open read-only, "Make a copy") and my own (open to edit; long-press "Make a copy" /
- * "Delete"). "New" in the header; up to 20 own templates.
+ * "Delete"). "New template" is the floating "+" (KD-30), gone at the limit of 20 own templates.
  */
 export function ShareTemplatesScreen() {
   const router = useRouter();
@@ -65,24 +64,11 @@ export function ShareTemplatesScreen() {
 
   return (
     <View testID={TestIds.shareTemplates.screen} className="flex-1 bg-background">
-      <Stack.Screen
-        options={{
-          title: STS.title,
-          headerRight: () => (
-            <Button
-              variant="ghost"
-              size="icon"
-              testID={TestIds.shareTemplates.new}
-              accessibilityLabel={STS.newLabel}
-              disabled={full}
-              onPress={() => router.push(shareTemplateHref(NEW_TEMPLATE_ID))}
-            >
-              <Icon as={Plus} size="lg" className="text-primary" />
-            </Button>
-          ),
-        }}
-      />
-      <ScrollView contentContainerClassName="gap-groups p-gutter pb-12">
+      <Stack.Screen options={{ title: STS.title }} />
+      <ScrollView
+        contentContainerClassName="gap-groups p-gutter"
+        contentContainerStyle={{ paddingBottom: FAB_CLEARANCE }}
+      >
         <ListSection header={STS.defaultSection} footer={STS.defaultFootnote}>
           <ListRow
             testID={TestIds.shareTemplates.defaultRow}
@@ -184,6 +170,13 @@ export function ShareTemplatesScreen() {
         }}
       />
       {confirmElement}
+      {full ? null : (
+        <Fab
+          accessibilityLabel={STS.newLabel}
+          testID={TestIds.shareTemplates.new}
+          onPress={() => router.push(shareTemplateHref(NEW_TEMPLATE_ID))}
+        />
+      )}
     </View>
   );
 }
