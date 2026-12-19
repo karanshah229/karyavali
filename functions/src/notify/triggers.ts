@@ -5,17 +5,11 @@
  */
 import { logger } from 'firebase-functions';
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
-import {
-  COL,
-  commentPlainText,
-  excerptOf,
-  shortTaskId,
-  type InboxMeta,
-  type Role,
-} from '@karyavali/shared';
+import { COL, shortTaskId, type InboxMeta, type Role } from '@karyavali/shared';
 import type { DocData } from '../audit/diff';
 import { planCommentNotifications } from '../collab/plan';
 import {
+  commentExcerpt,
   planCommentEvents,
   planJoinedEvents,
   planTaskNotifications,
@@ -180,7 +174,7 @@ export async function notifyNewComment(
     actorId: authorId,
     task,
     memberIds: strings(projectSnap.get('memberIds')),
-    excerpt: excerptOf(commentPlainText(body, (id) => names.get(id))) || null,
+    excerpt: commentExcerpt(body, (id) => names.get(id)),
     meta: taskMeta(task, projectSnap.data() ?? null),
   });
   if (events.length === 0) return 0;
@@ -223,7 +217,7 @@ export async function notifyAddedMentions(
       actorId: authorId,
       task,
       memberIds: strings(projectSnap.get('memberIds')),
-      excerpt: excerptOf(commentPlainText(body, (id) => names.get(id))) || null,
+      excerpt: commentExcerpt(body, (id) => names.get(id)),
       meta: taskMeta(task, projectSnap.data() ?? null),
     },
   );

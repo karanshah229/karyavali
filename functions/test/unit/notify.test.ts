@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultColumns } from '@karyavali/shared';
 import {
   canSeeTask,
+  commentExcerpt,
   formatDueText,
   formatTime,
   mergeRow,
@@ -243,6 +244,37 @@ describe('mergeRow', () => {
     expect(again.actorIds).toEqual(['ravi', 'amit']);
     expect(again.excerpt).toBe('second');
     expect(again.count).toBe(3);
+  });
+});
+
+describe('commentExcerpt (KD-29)', () => {
+  const names = new Map([['amit', 'Amit']]);
+  const nameOf = (id: string) => names.get(id);
+
+  it('strips the markdown, keeps mentions as names, one line', () => {
+    const body =
+      'Claude: fixed.\n\n### What changed\n- **Comments** show markdown, ask @{amit}\n1. `npm run check`';
+    expect(commentExcerpt(body, nameOf)).toBe(
+      'Claude: fixed. What changed Comments show markdown, ask @Amit 1. npm run check',
+    );
+  });
+
+  it('push body of a markdown comment has no raw syntax', () => {
+    const excerpt = commentExcerpt('## Done\n- [x] [link](https://example.com)', nameOf);
+    expect(
+      pushText({
+        actorName: 'Karan',
+        taskTitle: 'Buy router',
+        projectName: 'Home',
+        type: 'commented',
+        excerpt,
+      }),
+    ).toEqual({ title: 'Karan commented on Buy router', body: '"Done link"' });
+  });
+
+  it('is null for an empty body (a comment with only files)', () => {
+    expect(commentExcerpt('', nameOf)).toBeNull();
+    expect(commentExcerpt('---', nameOf)).toBeNull();
   });
 });
 

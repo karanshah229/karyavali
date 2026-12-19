@@ -4,7 +4,9 @@
  * (ux-spec 16.3 dedup), Inbox row merging, and push texts.
  */
 import {
+  commentPreviewText,
   DEFAULT_LOCALE,
+  excerptOf,
   fillTemplate,
   INBOX_MAX_ACTORS,
   LOCALE_INTL_TAG,
@@ -233,6 +235,17 @@ export interface PushTextInput {
   ruleName?: string | null;
   /** Recipient's language (people.locale, resolved); English when absent. */
   locale?: Locale;
+}
+
+/**
+ * Inbox and push excerpt of a comment body (12.16): markdown stripped (KD-29: no raw `##` or
+ * `**` in a notification), mentions as "@Name", whitespace collapsed, cut at EXCERPT_LIMIT.
+ */
+export function commentExcerpt(
+  body: string,
+  nameOf: (personId: string) => string | null | undefined,
+): string | null {
+  return excerptOf(commentPreviewText(body, nameOf)) || null;
 }
 
 /** Push title and body per ux-spec 16.3, in the recipient's language; null for types that are never pushed. */

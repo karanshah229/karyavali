@@ -18,6 +18,7 @@ import type { Comment, PersonId, ReactionKey } from './types';
 import { REACTION_EMOJI, REACTION_KEYS } from './types';
 import { ContractError, ensure, LIMITS, validateCommentBody } from './validation';
 import { MAX_COMMENT_ATTACHMENTS } from './attachments';
+import { stripMarkdown } from './markdown';
 
 // ---------------------------------------------------------------- mentions
 
@@ -65,6 +66,81 @@ export function commentPlainText(
   return commentSegments(body)
     .map((s) => (s.kind === 'text' ? s.text : `@${nameOf(s.personId) ?? '…'}`))
     .join('');
+}
+
+// ---------------------------------------------------------------- markdown (KD-29)
+
+/**
+ * Comments are shown as the notes' markdown. While the markdown is parsed, each `@{personId}`
+ * token stands in as one private-use character (U+E000 + the person's index), so no markdown rule
+ * can touch it: `@{_ab_}` never turns italic, and a mention inside `**…**`, a link text or code
+ * stays one mention. The renderer swaps the characters back for names.
+ */
+const MENTION_MARK_BASE = 0xe000;
+const MENTION_MARK_LAST = 0xf8ff;
+const MENTION_MARK = /[\uE000-\uF8FF]/g;
+
+export type MaskedComment = { text: string; personIds: PersonId[] };
+
+/** The body with each mention token as one stand-in character; `personIds[i]` is U+E000 + i. */
+export function maskMentions(body: string): MaskedComment {
+  const personIds: PersonId[] = [];
+  // A stand-in the author typed themselves (private-use, so near impossible) is dropped first.
+  const text = body.replace(MENTION_MARK, '').replace(MENTION, (_m, id: string) => {
+    let i = personIds.indexOf(id);
+    if (i < 0) {
+      if (MENTION_MARK_BASE + personIds.length > MENTION_MARK_LAST) return _m;
+      i = personIds.push(id) - 1;
+    }
+    return String.fromCharCode(MENTION_MARK_BASE + i);
+  });
+  return { text, personIds };
+}
+
+export type MaskedSegment =
+  { kind: 'text'; text: string } | { kind: 'mention'; personId: PersonId };
+
+/** Splits masked text (or a piece of it) into text and mention segments. */
+export function maskedSegments(text: string, personIds: readonly PersonId[]): MaskedSegment[] {
+  const out: MaskedSegment[] = [];
+  let last = 0;
+  for (const m of text.matchAll(MENTION_MARK)) {
+    const personId = personIds[m[0].charCodeAt(0) - MENTION_MARK_BASE];
+    if (!personId) continue;
+    if (m.index > last) out.push({ kind: 'text', text: text.slice(last, m.index) });
+    out.push({ kind: 'mention', personId });
+    last = m.index + 1;
+  }
+  if (last < text.length) out.push({ kind: 'text', text: text.slice(last) });
+  return out;
+}
+
+/** Masked text with each stand-in replaced by `render(personId)`. */
+export function unmaskMentions(
+  text: string,
+  personIds: readonly PersonId[],
+  render: (personId: PersonId) => string,
+): string {
+  return maskedSegments(text, personIds)
+    .map((s) => (s.kind === 'text' ? s.text : render(s.personId)))
+    .join('');
+}
+
+/**
+ * Preview text of a comment (KD-29): markdown syntax stripped, mentions as "@Name". For the
+ * Inbox / push excerpt, History details and screen-reader labels; never `## ` or `**`.
+ */
+export function commentPreviewText(
+  body: string,
+  nameOf: (personId: PersonId) => string | null | undefined,
+  options: { at?: boolean } = {},
+): string {
+  const at = options.at ?? true;
+  const { text, personIds } = maskMentions(body);
+  return unmaskMentions(stripMarkdown(text), personIds, (id) => {
+    const name = nameOf(id) ?? '…';
+    return at ? `@${name}` : name;
+  });
 }
 
 /**
