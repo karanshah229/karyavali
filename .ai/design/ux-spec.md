@@ -301,6 +301,7 @@ Further rules:
 - **One sheet header (KD-10.6, audit P16).** Every sheet starts with `SheetHeader` under the grabber: the title on the left in `headline` at the 16 inset, then one control at the end. Which one:
   - **Forms that create or commit** (Copy task, New field, Add status, New tag, Save as template, Share, People picker, Add by number): the × (close, `--primary`, 24) in the header; the primary action is a full-width button in the footer (`SheetFooter`). Add relation, Move to project, Export and the Country page sheet also take the ×; there a row (or Export's own button) commits. The × replaces the old "Cancel" text button; the scrim, Android Back and Escape still close as before.
   - **Pickers and sheets that save as you go** (Date, Tags, Field options, Columns, Time spent, Add to project, Add a task, Rename group, Edit field, Edit status, Edit tag): a "Done" text action in the header. Columns keeps "Reset" as an outline button in the footer.
+  - **Filter and Sort sheets** (KD-10.7, one `OptionsSheet` scaffold, 9.9): Sort sheets save as you go and take "Done" in the header; Filter sheets have the title only and the footer "Reset" · "Save filter" · "Show {n} tasks", whose primary closes.
   - **Menus** (`ActionSheet`, `OptionMenu`), the colour sheet, the Import person picker, Reactions and the explainer sheets (notifications priming, number changed): the title only; a row, a button or the scrim closes them.
   - A step inside a sheet (Repeat, Custom repeat, Add by number) adds a back arrow before the title.
   - Menu rows use the same 16 inset as every other sheet (no 20), with muted leading icons (O4).
@@ -528,7 +529,7 @@ Screen reader label (one element, in this order): "{title}. {ID}. {status}. Due 
 
 **Group header** (`components/group-header.tsx`): `section` text "NAME · n", text 32 from the screen edge, 48 high, on `--background` so it can stick. Optional leading icon (Overdue: alert icon and text in `--destructive`; a task-only project: person icon). A header that folds is a button with a trailing chevron (down = open, right = folded) and `expanded` state; others are headings. 16 above a header that follows a group; none above the first one under the toolbar. Used by List view, My Tasks, Search results, the Calendar agenda (day header and "No due date · {n}", 12A.11) and the Swimlanes lane headers (12A.12, KD-10.8). Inside a Board column (lane headers) it has no screen gutter and no fill: text 12 in from the column's 8 padding, in line with the card text, a leading avatar, priority icon or tag dot, and 8 extra above every lane but the first. Board column titles keep the larger `headline` but use the same "Name · n" count (the " · n" in `--muted-foreground`).
 
-Completing from a row: circle fills with a check (180 ms), success haptic, row stays 1.5 s (so a mistaken tap can be reversed by tapping again), then collapses into "Completed". In "Show completed" mode it stays and the title gets a strikethrough plus `--muted-foreground`.
+Completing from a row: circle fills with a check (180 ms), success haptic, row stays 1.5 s (so a mistaken tap can be reversed by tapping again), then collapses into "Completed". With Completion "All" (My Tasks filter) it stays and the title gets a strikethrough plus `--muted-foreground`.
 
 Swipe actions (both platforms, always mirrored in the long-press menu):
 - Leading swipe (left-to-right): "Complete" / "Reopen".
@@ -604,7 +605,18 @@ The standard bar wherever a screen can be searched or filtered (J3, J1 Projects 
 | Filter icon | "Filter"; "Filter, {n} on"; "Filter, saved filter {name} on" | Opens the screen's Filter sheet. On (tinted, selected) when any filter or a saved filter is on; badge with the count, or a dot for a saved filter at count 0 |
 | Sort icon | "Sort"; "Sort, {sort}" | Opens the Sort sheet. On (tinted, dot) when the sort is not the default. Absent where there is nothing to sort (Calendar view) |
 
-Every target is 48 dp. **Filter sheet:** "Saved filters" first (12.14), then the screen's filter sections, footer "Reset" · "Save filter" · "Show {n} tasks". **Sort sheet:** the sort choices, footer "Done".
+Every target is 48 dp. **Filter sheet:** "Saved filters" first (12.14), then the screen's filter sections, footer "Reset" · "Save filter" · "Show {n} tasks". **Sort sheet:** the sort choices, "Done" in the header.
+
+**One scaffold for every Filter and Sort sheet (KD-10.7, audit F23 / P17).** All eight sheets (project views, My Tasks, Projects, Search) are `OptionsSheet` (`apps/mobile/src/components/options-sheet.tsx`) on the raised sheet surface (§7):
+
+| Part | Rule |
+|---|---|
+| Header | `SheetHeader`, title on the left ("Filter", "Sort"). Sort sheets apply as you go, so the header ends in the "Done" text action (`sort.done`). Filter sheets have no header control; their footer closes |
+| Sections | 24 apart, each a header in the `section` style at the row text inset and one filled group (radius 16, no outline). **Single choice = radio group** (`ChoiceGroup`: `ListRow`s with the check, role radio, inset hairlines). **Multi choice = chips** (`ChipGroup`: chips wrapped in the filled group, 16 in, so they line up with the header) |
+| Completion | The same radio group wherever tasks can be filtered by it: "All" · "Not done" · "Done" in J4; "All" · "Not done" in My Tasks (My Tasks has no "Done only"); Search's "Show" adds "Archived". Titled "Completion" (Search keeps "Show", since Archived is not a completion state) |
+| Sort labels | "Sort by" and "Group by" (My Tasks used "Sort" and "Group"), both radio groups in every Sort sheet; Swimlanes' "Lanes" too |
+| Footer (Filter) | `OptionsFooter`: "Reset" and "Save filter" as text buttons, then the primary "Show {n} tasks" (live count, closes). One row that wraps the primary onto its own full-width line at large text or in long languages. Search has no count before a query and no saved filters: "Reset" · "Done" |
+| Saved filters | First, as a filled group (12.14): bookmark icon and name, `--primary` with a check when on; Move up, Move down and ⋯ beside the row (under it at large text) |
 
 testIDs: `{place}.search-input`, `{place}.search-clear`, `{place}.filter-button`, `{place}.sort-button` (place: `project`, `my-tasks`, `projects`, `search`; Search keeps `search.input` / `search.clear` for its box); `sort.sheet`, `sort.done`; `saved-filter.item-{filterId}`, `saved-filter.up-{filterId}`, `saved-filter.down-{filterId}`, `saved-filter.more-{filterId}`.
 
@@ -836,13 +848,13 @@ Purpose: what needs me, across all projects. "Mine" = tasks assigned to me, plus
 | List | Section "Completed" (collapsed) | Group header "COMPLETED TODAY · n" with a chevron ("COMPLETED · n" when open) | Expands in place |
 | Floating | "+" | "New task" | → T2 New task with the Personal project |
 
-**Filter sheet** (F-4b, replaces the View options menu): "Saved filters" (12.14) · Show: "Mine" ✓ / "Created by me" · Completed: switch "Show completed". Footer "Reset" · "Save filter" · "Show {n} tasks". The filter icon is on when Show or Show completed differs from the default, or a saved filter is on. **Sort sheet:** Sort: "Due date" ✓ / "Priority" · Group: "By due date" ✓ / "By project"; footer "Done". The sort icon is on when either differs from the default ("Sort, Priority · By project").
+**Filter sheet** (F-4b, replaces the View options menu; scaffold 9.9): "Saved filters" (12.14) · Show: "Mine" ✓ / "Created by me" · Completion: "All" / "Not done" ✓ (KD-10.7: the same radio group as J4 and Search; "All" is the former "Show completed" switch: every completed task, unfolded; "Not done" keeps today's completed folded under the list). Footer "Reset" · "Save filter" · "Show {n} tasks". The filter icon is on when Show or Completion differs from the default, or a saved filter is on. **Sort sheet:** Sort by: "Due date" ✓ / "Priority" · Group by: "By due date" ✓ / "By project"; "Done" in the header. The sort icon is on when either differs from the default ("Sort, Priority · By project").
 
 **Collapsible sections (F-4a):** the "Overdue" and "No due date" headers are buttons with a chevron (down = open, right = closed), `expanded` state, hint "Hides the tasks" / "Shows the tasks". Closed shows the header with its count ("OVERDUE · 3"), no rows. Remembered per person on this phone (not synced). Collapsed sections still count as content (no empty state). While the search box has text, every section with matches shows open; the stored state is unchanged, and clearing the search closes them again.
 
 Search with no match: empty state "No matching tasks" / "Try a different word or clear the search." / button "Clear search".
 
-testIDs: `my-tasks.date`, `my-tasks.search-input`, `my-tasks.search-clear`, `my-tasks.filter-button`, `my-tasks.sort-button`, `my-tasks.filter-sheet`, `my-tasks.show-{mine|created}`, `my-tasks.completed-toggle`, `my-tasks.sort-{due|priority}`, `my-tasks.group-{due|project}`, `my-tasks.no-match`, `my-tasks.section-{key}` (the Overdue / No due date toggles), `sort.sheet`, `sort.done`, `filters.reset`, `filters.save`, `filters.show`.
+testIDs: `my-tasks.date`, `my-tasks.search-input`, `my-tasks.search-clear`, `my-tasks.filter-button`, `my-tasks.sort-button`, `my-tasks.filter-sheet`, `my-tasks.show-{mine|created}`, `my-tasks.completed-toggle` (Completion "All"), `my-tasks.completed-off` (Completion "Not done"), `my-tasks.sort-{due|priority}`, `my-tasks.group-{due|project}`, `my-tasks.no-match`, `my-tasks.section-{key}` (the Overdue / No due date toggles), `sort.sheet`, `sort.done`, `filters.reset`, `filters.save`, `filters.show`.
 
 Section headers: the group header (9.2), uppercase `caption` with letter-spacing (old app identity), sticky on scroll, count after the name ("TODAY · 3"). Rows sit in rounded groups (9.2).
 
@@ -871,7 +883,7 @@ Project row: 40 pt rounded-square icon (project colour fill, emoji or 1–2 lett
 
 Swipe: leading "Pin"; trailing "Archive". Long-press menu: "Pin"/"Unpin", "Project settings", "Archive".
 
-**Filter sheet (F-5k):** "Saved filters" (12.14, scope `projects`: tap applies, tap the selected one to clear, Move up / Move down, ⋯ Rename / Update / Delete with confirm), then "Members": "Shared" (2+ members) · "Only me" (incl. Personal), then "Tasks": "Has overdue tasks" · "Has tasks due today" · "Has tasks due this week" · "Has tasks for me" (open tasks on this phone). OR within a section, AND across. Footer "Reset" · "Save filter" · "Show {n} projects". **Sort sheet:** "Default" · "Name" · "Recently updated". Archived projects stay in J11 (no filter). Nothing matches: "No matching projects" / "Try another word or clear the filters." / "Clear filters". testIDs: `projects-filter.kind-{shared|solo}`, `projects-filter.due-{overdue|today|this-week}`, `projects-filter.mine`, `projects-sort.{default|name|updated}`, `projects.no-match`, `projects.clear-filters`.
+**Filter sheet (F-5k):** "Saved filters" (12.14, scope `projects`: tap applies, tap the selected one to clear, Move up / Move down, ⋯ Rename / Update / Delete with confirm), then "Members": "Shared" (2+ members) · "Only me" (incl. Personal), then "Tasks": "Has overdue tasks" · "Has tasks due today" · "Has tasks due this week" · "Has tasks for me" (open tasks on this phone). OR within a section, AND across. Both sections are chips (multi choice, 9.9 scaffold). Footer "Reset" · "Save filter" · "Show {n} projects". **Sort sheet:** "Sort by": "Default" · "Name" · "Recently updated" (radio), "Done" in the header. Archived projects stay in J11 (no filter). Nothing matches: "No matching projects" / "Try another word or clear the filters." / "Clear filters". testIDs: `projects-filter.kind-{shared|solo}`, `projects-filter.due-{overdue|today|this-week}`, `projects-filter.mine`, `projects-sort.{default|name|updated}`, `projects.no-match`, `projects.clear-filters`.
 
 | State | Shows |
 |---|---|
@@ -941,24 +953,25 @@ Group by (from J4) can replace status sections with Priority, Due date, Tag or N
 
 Two sheets from the bar (9.9, F-5h). Medium detent, expands to large on scroll.
 
-**Sort sheet** (sort icon), title "Sort", footer "Done":
+**Sort sheet** (sort icon), title "Sort", "Done" in the header (scaffold 9.9):
 
 | Section | Controls |
 |---|---|
-| Sort by | Radio list: "Manual" (default; Board order), "Due date", "Priority", "Created", "Last updated" + direction toggle "Ascending / Descending". Not in Calendar view |
-| Group by (List view only) | "Status" (default), "Priority", "Due date", "Tag", "None". Swimlane view: "Lanes" instead |
+| Sort by | Radio group: "Manual" (default; Board order), "Due date", "Priority", "Created", "Last updated". Not in Calendar view |
+| Order | Radio group "Ascending" / "Descending" (KD-10.7; was one toggle chip). Hidden for Manual. testIDs `filters.direction` (group), `filters.direction-{asc|desc}` |
+| Group by (List view only) | Radio group: "Status" (default), "Priority", "Due date", "Tag", "None" (spoken "Group by status"…). Swimlane view: "Lanes" (radio group) instead |
 
 **Filter sheet** (filter icon), title "Filter":
 
 | Section | Controls |
 |---|---|
 | Saved filters | First, when there are any (12.14) |
-| Completion | Toggle chips: "Not done", "Done" (both on by default; D5 replaced "Status type". Not done = statuses that don't count as done; at least one stays on) |
+| Completion | Radio group: "All" (default), "Not done", "Done" (D5 replaced "Status type"; KD-10.7 replaced the two toggle chips with the same states. Not done = statuses that don't count as done). testIDs `filters.category-{all|not-done|done}` |
 | Priority | Toggle chips: "Urgent", "High", "Medium", "Low", "No priority" |
-| Due | Single choice: "Any" (default), "Overdue", "Due soon" (next 3 days), "Today", "This week", "No due date" |
+| Due | Radio group: "Any" (default), "Overdue", "Due soon" (next 3 days), "Today", "This week", "No due date" |
 | Tags | Multi-select chips of project tags |
 | (M2) People | "Assignee": "Me" first, then the other people (2+ people only) |
-| Footer | "Reset" (text button, left) · primary "Show {n} tasks" (live count) |
+| Footer | "Reset" (text button, left) · "Save filter" (M2) · primary "Show {n} tasks" (live count) |
 | (M2) | "Save filter" text button |
 
 Filters persist per project per device until reset. When any filter is on, the filter icon shows the count badge and the nav title gets a subtitle "Filtered". The former quick chips map onto the sections: "Mine" → Assignee "Me", "Overdue" / "Due soon" → Due, "High priority" → Priority Urgent + High; saved filters that hold them still apply.
@@ -1108,8 +1121,8 @@ KD-8 (2026-12-18): pasting an image or file (with no text next to it) adds it to
 |---|---|---|---|
 | Header | Large title + avatar | "Search" | Collapses when the field is focused |
 | Field | Search / filter / sort bar (9.9, F-6) | Placeholder "Tasks, projects, IDs" · Filter icon · Sort icon | Tapping the Search tab again focuses the box |
-| Filter sheet | "Show": "All" · "Not done" (default) · "Done" · "Archived" | Footer "Reset" · "Done" | Replaces the former scope chips (`search.scope-*`). No saved filters on Search |
-| Sort sheet | "Best match" (default) · "Recently updated" · "Due date" (no date last) | Footer "Done" | Orders TASKS; PROJECTS keep their order. testIDs `search-sort.{relevance|updated|due}` |
+| Filter sheet | "Show": "All" · "Not done" (default) · "Done" · "Archived" (radio group, the Completion control plus Archived) | Footer "Reset" · "Done" | Replaces the former scope chips (`search.scope-*`). No saved filters on Search |
+| Sort sheet | "Sort by": "Best match" (default) · "Recently updated" · "Due date" (no date last) | "Done" in the header | Orders TASKS; PROJECTS keep their order. testIDs `search-sort.{relevance|updated|due}` |
 | Before typing | "RECENT" list (max 8) with "Clear", in one rounded group | Recent queries and opened tasks | — |
 | Results | Group header "PROJECTS · n" (max 3 rows, then "Show all" as the group's last row) | Project rows in a rounded group, muted folder icon | → J3 |
 | Results | Group header "TASKS · n" | 9.2 rows in a rounded group, with project chip; matched text highlighted (bold, not colour only) | → T3 |
@@ -1792,7 +1805,7 @@ Saved filters are personal (`people/{pid}/savedFilters`) and belong to one place
 
 | Place | Where saved filters show | Behaviour |
 |---|---|---|
-| J3 | Top of the Filter sheet, section "Saved filters": one row each, bookmark icon + name, check when on; trailing "Move up", "Move down", ⋯ | Tap applies it (replaces the current filters, sort and group) and selects it; tap the selected one again to clear it (back to the default view, F-5e). Changing any filter afterwards deselects it. Move up / Move down change the order (no drag, F-5d) |
+| J3 | Top of the Filter sheet, section "Saved filters" (a filled group, 9.9): one row each, bookmark icon + name, in `--primary` with a check when on; "Move up", "Move down", ⋯ beside it (under it at large text) | Tap applies it (replaces the current filters, sort and group) and selects it; tap the selected one again to clear it (back to the default view, F-5e). Changing any filter afterwards deselects it. Move up / Move down change the order (no drag, F-5d) |
 | My Tasks | Top of the Filter sheet, as J3 (F-4b) | Same as J3 |
 
 Manage: a saved row's ⋯: "Rename", "Update with current filters", "Delete" (alert "Delete "{name}"?" / "Delete" · "Cancel", D15).
@@ -2633,7 +2646,7 @@ testIDs: `task.field-row-{fieldId}`, `task.field-input-{fieldId}`, `task.field-e
 
 | Place | Change |
 |---|---|
-| J4 Filter and sort, new section "FIELDS" (only when the project has fields; after Tags) | One control per field, in J18 order. Select: multi-select option chips + "Empty". Yes or no: single choice "Any" · "Yes" · "No". Date: single choice "Any" · "Before today" · "Today" · "This week" · "Later" · "Empty". Number: single choice "Any" · "Has a value" · "Empty". Text: single choice "Any" · "Has a value" · "Empty" (the search button finds words) |
+| J4 Filter and sort, after Tags (only when the project has fields) | One section per field, in J18 order, headed by the field name (KD-10.7: no separate "FIELDS" heading; the group keeps `filters.section-fields`). Select: multi-select option chips + "Empty". Yes or no: single choice "Any" · "Yes" · "No". Date: single choice "Any" · "Before today" · "Today" · "This week" · "Later" · "Empty". Number: single choice "Any" · "Has a value" · "Empty". Text: single choice "Any" · "Has a value" · "Empty" (the search button finds words) |
 | J4 "Sort by" | Adds Number, Date and Select fields by name, after "Last updated" (Select sorts by option order). Text and Yes or no are not sortable. Empty values sort last in both directions |
 | J4 "Group by" (List) | Adds Select fields by name. Sections in option order, then "No {field}" |
 | J4 "Lanes" (Swimlanes) | Adds Select fields after "Tag". Lanes in option order, then "No {field}" (lane key `field-{optionId}`, `field-none`). Drag never changes the lane (A61) |
@@ -2647,7 +2660,7 @@ testIDs: `task.field-row-{fieldId}`, `task.field-input-{fieldId}`, `task.field-e
 | X1 Search and J3 search | Also match Text values and Select option names |
 | Calendar (J15) | Plots due dates only (A60). Date fields are not drawn |
 
-Accessibility: J4 field controls use the same chip and radio roles as the built-in sections, with the field name as the group label. Table rows add visible field columns to their label ("Cost 1,250"), as 12A.10 requires.
+Accessibility: J4 field controls use the same chip and radio roles as the built-in sections, with the field name as the group label (single choices are radio groups of rows, as Due; Select options are chips). Table rows add visible field columns to their label ("Cost 1,250"), as 12A.10 requires.
 
 testIDs: `filters.section-fields`, `filters.field-{fieldId}-{optionId|empty|any|yes|no|has-value|before-today|today|this-week|later}`, `filters.sort-field-{fieldId}`, `filters.group-field-{fieldId}`, `filters.lanes-field-{fieldId}`, `table-columns.toggle-field-{fieldId}`; Table header and cells use the existing patterns with column key `field-{fieldId}`.
 
@@ -3341,7 +3354,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | T1 | Empty first run | Add your first task / Tasks you create or that are assigned to you show up here. / Add your first task |
 | T1 | All done | All done / Nothing left on your plate. Enjoy it. |
 | T1 | Sections | Pinned · Overdue · Today · Upcoming · No due date · Completed today · {n} |
-| T1 | View options | Show · Mine · Created by me · Group · By due date · By project · Sort · Due date · Priority · Show completed |
+| T1 | Filter and Sort | Show · Mine · Created by me · Completion · All · Not done · Sort by · Due date · Priority · Group by · By due date · By project |
 | J1 | Hint (once) | Make a project for home, work or a trip. Tap +. |
 | J1 | Empty | No projects / Projects hold your tasks. Start one for home, work or a trip. / New project |
 | J1 | Row subtitle | {n} open · updated {time} |
@@ -3362,8 +3375,8 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | J3 | Viewer | You can view this project. |
 | J3 | Column menu | Rename · Change type · Move left · Move right · Add status after · Delete status · Archive all done tasks |
 | J3 | Archive all done | Archive {n} done tasks? / They move to Archived tasks. You can restore them anytime. / Archive · Cancel |
-| J4 | Sections | Sort by · Manual · Due date · Priority · Created · Last updated · Group by · Status type · Priority · Due · Tags |
-| J4 | Footer | Reset · Show {n} tasks · Show 1 task · No tasks match |
+| J4 | Sections | Sort by · Manual · Due date · Priority · Created · Last updated · Order · Ascending · Descending · Group by · Completion · All · Not done · Done · Priority · Due · Tags |
+| J4 | Footer | Reset · Save filter · Show {n} tasks · Show 1 task · No tasks match |
 | J5 | Key change | Change key to {KEY}? / Task IDs will show as {KEY}-12. Old IDs won't work in search. / Change key · Cancel |
 | J5 | Archive project | Archive {project}? / It moves to Archived projects. You can unarchive it anytime. / Archive · Cancel |
 | J6 | Rule | Every project needs a status where tasks start and one that counts as done. |

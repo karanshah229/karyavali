@@ -340,6 +340,8 @@ So the same classes give the same picture as on a screen: groups are filled, rad
 
 **Footer.** `SheetFooter` holds the primary action of a sheet that creates or commits, as a full-width button (or two side by side), 16 from the edges, and pads for the bottom safe area itself. It stays below the scrolling body and rides on the keyboard with the sheet.
 
+**Filter and Sort sheets** (KD-10.7). `OptionsSheet` (`apps/mobile/src/components/options-sheet.tsx`) builds all eight on this surface: sections 24 apart (`groups`), each a `section` header at the row text inset 8 above one filled group. A single choice is `ChoiceGroup` (a `ListSection` of radio `ListRow`s, check in `--primary`); a multi choice is `ChipGroup` (chips wrapping inside a `--card` group with 16 / 12 padding, so the first chip lines up with the header text). Unselected chips keep their `--input` outline (P6), which also sets them apart from the group's fill. The Filter footer is `OptionsFooter` on `SheetFooter`: two ghost text buttons and the primary, which grows to the rest of the row and wraps onto its own line when the row is too narrow.
+
 **Menus.** `ActionSheet` and `OptionMenu` rows: 48 minimum, 16 inset, leading icon `md` in `--muted-foreground` (status and priority keep their colour, destructive rows red), a line above every section after the first, titled or not.
 
 ### 7.3 Callouts: banners and info cards (KD-10.10, audit F9)
