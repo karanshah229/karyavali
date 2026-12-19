@@ -6,7 +6,7 @@
 import { hexToHslTriplet } from './color.ts';
 import { colors, cssVarName, overlay, radius, type Palette } from './tokens.ts';
 
-/** `--radius` (Tailwind `rounded-lg`) is the control radius. */
+/** `--radius` (shadcn's base radius) is the control radius, `rounded-control`. */
 const RADIUS = `${radius.control}px`;
 
 function block(selector: string, palette: Palette, extra: string[]): string {

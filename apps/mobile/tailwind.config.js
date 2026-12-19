@@ -95,18 +95,14 @@ module.exports = {
       fontSize: type,
       /**
        * Radius scale (design-tokens.md §6, decision O3): src/theme/tokens.ts `radius`, kept in step
-       * by src/theme/tailwind.test.ts. Use the semantic names. `sm` / `md` / `lg` / `xl` remain
-       * until the KD-10.14 sweep moves their callers over; 10 is retired, so `md` is now 12.
+       * by src/theme/tailwind.test.ts. Only the semantic names: the KD-10.14 sweep moved every
+       * `rounded-sm/md/lg/xl` caller over, and src/theme/design-guardrails.test.ts keeps them out.
        */
       borderRadius: {
         badge: '6px',
         control: '12px',
         group: '16px',
         pill: '9999px',
-        sm: '6px',
-        md: '12px',
-        lg: 'var(--radius)',
-        xl: '16px',
       },
       borderWidth: {
         hairline: hairlineWidth(),
