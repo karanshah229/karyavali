@@ -3,8 +3,7 @@ import { UsersRound } from 'lucide-react-native';
 import * as React from 'react';
 import { View } from 'react-native';
 
-import { Button } from '@/components/ui/button';
-import { Icon } from '@/components/ui/icon';
+import { Callout } from '@/components/callout';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { usePersonDirectory } from '@/features/members/hooks/use-person-directory';
@@ -49,15 +48,25 @@ export function WelcomeCard() {
   };
 
   return (
-    <View testID={TestIds.welcomeCard.card} className="mx-4 mb-3 gap-3 rounded-xl bg-card p-4">
-      <View className="flex-row items-center gap-3">
-        <View className="h-10 w-10 items-center justify-center rounded-xl bg-primary-tint">
-          <Icon as={UsersRound} size={20} className="text-primary" />
-        </View>
-        <Text testID={TestIds.welcomeCard.title} variant="headline" className="flex-1">
-          {model.title}
-        </Text>
-      </View>
+    <Callout
+      testID={TestIds.welcomeCard.card}
+      className="mx-gutter mb-3"
+      icon={UsersRound}
+      title={model.title}
+      titleTestID={TestIds.welcomeCard.title}
+      actions={[
+        {
+          label: IS.welcome.openInbox,
+          testID: TestIds.welcomeCard.openInbox,
+          onPress: () => {
+            dismiss();
+            useUiStore.getState().setLastTab('inbox');
+            router.navigate(INBOX_PATH as never);
+          },
+        },
+        { label: IS.welcome.gotIt, testID: TestIds.welcomeCard.dismiss, onPress: dismiss },
+      ]}
+    >
       <View className="gap-1">
         {model.lines.map((segments, i) => (
           <Text key={i} testID={TestIds.welcomeCard.line(i)} variant="subhead">
@@ -74,22 +83,6 @@ export function WelcomeCard() {
           </Text>
         ) : null}
       </View>
-      <View className="flex-row flex-wrap gap-2">
-        <Button
-          variant="secondary"
-          testID={TestIds.welcomeCard.openInbox}
-          onPress={() => {
-            dismiss();
-            useUiStore.getState().setLastTab('inbox');
-            router.navigate(INBOX_PATH as never);
-          }}
-        >
-          <Text>{IS.welcome.openInbox}</Text>
-        </Button>
-        <Button variant="ghost" testID={TestIds.welcomeCard.dismiss} onPress={dismiss}>
-          <Text>{IS.welcome.gotIt}</Text>
-        </Button>
-      </View>
-    </View>
+    </Callout>
   );
 }

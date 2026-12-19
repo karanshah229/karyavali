@@ -8,6 +8,7 @@ import {
   Trash2,
   TriangleAlert,
   X,
+  Zap,
 } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
@@ -30,6 +31,7 @@ import {
   type RuleProjectContext,
 } from '@karyavali/shared';
 
+import { Callout } from '@/components/callout';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorLine } from '@/components/error-line';
 import { FormField } from '@/components/form-field';
@@ -440,18 +442,15 @@ function Editor({
         contentContainerStyle={{ padding: 16, gap: 24, paddingBottom: 64 }}
       >
         {paused ? (
-          <View
-            testID={TestIds.editRule.pausedBanner}
-            className="flex-row items-start gap-2 rounded-xl bg-muted p-3"
-          >
-            <Icon as={TriangleAlert} size={18} className="text-destructive" />
-            <Text className="flex-1">{fmt(RS.editor.pausedBanner, { reason: paused })}</Text>
-          </View>
+          <Callout testID={TestIds.editRule.pausedBanner} tone="destructive" icon={TriangleAlert}>
+            {fmt(RS.editor.pausedBanner, { reason: paused })}
+          </Callout>
         ) : null}
 
-        <View
+        {/* The rule as one sentence. The Rules icon sets it apart from the rows under it. */}
+        <Callout
           testID={TestIds.editRule.summary}
-          className="rounded-xl bg-muted p-4"
+          icon={Zap}
           accessible
           accessibilityRole="text"
           accessibilityLabel={fmt(RS.editor.summaryLabel, { sentence })}
@@ -459,7 +458,7 @@ function Editor({
           <Text className={draft.trigger ? 'font-medium' : 'text-muted-foreground'}>
             {sentence}
           </Text>
-        </View>
+        </Callout>
 
         <FormField label={RS.editor.name}>
           <TextInput

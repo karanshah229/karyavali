@@ -1,8 +1,9 @@
 import { Stack, useRouter } from 'expo-router';
-import { AtSign, BellOff, Ellipsis, Inbox as InboxIcon, X } from 'lucide-react-native';
+import { AtSign, BellOff, Ellipsis, Inbox as InboxIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, SectionList, View } from 'react-native';
 
+import { Callout } from '@/components/callout';
 import { EmptyState } from '@/components/empty-state';
 import { TabSubtitle } from '@/components/navigation/tab-subtitle';
 import { Icon } from '@/components/ui/icon';
@@ -160,43 +161,29 @@ export function InboxScreen() {
         />
       </View>
       {showOffRow ? (
-        <View
+        <Callout
           testID={TestIds.inbox.notificationsOff}
-          className="mx-4 flex-row items-start gap-3 rounded-xl bg-muted p-3"
+          className="mx-gutter"
+          icon={BellOff}
+          // "Turn on" sits under the message, not beside it: at 200 % text a three-across row left
+          // the message so narrow that words broke mid-word.
+          actions={[
+            {
+              label: IS.turnOn,
+              testID: TestIds.inbox.notificationsTurnOn,
+              onPress: () =>
+                permission === 'denied' ? openSystemSettings() : openPriming('inbox'),
+            },
+          ]}
+          onDismiss={() => {
+            setOffRowHidden(true);
+            saveDismissedCard('inbox_notifications_off');
+          }}
+          dismissLabel={IS.dismissLabel}
+          dismissTestID={TestIds.inbox.notificationsDismiss}
         >
-          <Icon as={BellOff} size={20} className="text-muted-foreground" />
-          {/*
-            "Turn on" sits under the message, not beside it: at 200 % text the three-across row left
-            the message so narrow that words broke mid-word.
-          */}
-          <View className="flex-1 items-start">
-            <Text variant="subhead" className="self-stretch">
-              {IS.notificationsOff}
-            </Text>
-            <Pressable
-              testID={TestIds.inbox.notificationsTurnOn}
-              onPress={() =>
-                permission === 'denied' ? openSystemSettings() : openPriming('inbox')
-              }
-              className="-ml-2 min-h-12 justify-center px-2"
-              accessibilityRole="button"
-            >
-              <Text className="font-semibold text-primary">{IS.turnOn}</Text>
-            </Pressable>
-          </View>
-          <Pressable
-            testID={TestIds.inbox.notificationsDismiss}
-            onPress={() => {
-              setOffRowHidden(true);
-              saveDismissedCard('inbox_notifications_off');
-            }}
-            className="h-12 w-12 items-center justify-center"
-            accessibilityRole="button"
-            accessibilityLabel={IS.dismissLabel}
-          >
-            <Icon as={X} size={20} className="text-muted-foreground" />
-          </Pressable>
-        </View>
+          {IS.notificationsOff}
+        </Callout>
       ) : null}
     </View>
   );

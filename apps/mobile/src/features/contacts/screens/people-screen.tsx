@@ -3,11 +3,11 @@ import { RefreshCw, UserPlus, UsersRound } from 'lucide-react-native';
 import * as React from 'react';
 import { Platform, View } from 'react-native';
 
+import { Callout, type CalloutAction } from '@/components/callout';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorLine } from '@/components/error-line';
 import { ListRow, ListSection } from '@/components/list-row';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
@@ -250,70 +250,67 @@ function PermissionCard({
   // Android "Don't ask again": the system will not show the dialog, so offer Settings.
   const settingsInstead = !denied && !canAskAgain;
   const openSettings = () => openSystemSettings();
+  const title = WEB
+    ? hasPhoneNames
+      ? S.web.contactsSynced
+      : S.web.contactsTitle
+    : denied
+      ? S.people.deniedTitle
+      : S.people.notAskedTitle;
+  const body = WEB
+    ? hasPhoneNames
+      ? S.web.contactsSyncedBody
+      : S.web.contactsBody
+    : denied
+      ? S.people.deniedBody
+      : S.people.notAskedBody;
+  const addByPhone: CalloutAction = {
+    label: S.people.addByPhone,
+    testID: TestIds.people.addByPhone,
+    onPress: onAddByPhone,
+  };
+  const actions: CalloutAction[] = denied
+    ? [
+        { ...addByPhone, primary: true },
+        ...(canPickContacts()
+          ? [
+              {
+                label: S.web.pickContacts,
+                testID: TestIds.people.pickContacts,
+                onPress: () => pid && void addFromContactPicker(pid),
+              },
+            ]
+          : []),
+        ...(WEB
+          ? []
+          : [
+              {
+                label: S.people.openSettings,
+                testID: TestIds.people.openSettings,
+                onPress: openSettings,
+              },
+            ]),
+      ]
+    : [
+        settingsInstead
+          ? {
+              label: S.people.openSettings,
+              testID: TestIds.people.openSettings,
+              onPress: openSettings,
+              primary: true,
+            }
+          : {
+              label: S.people.allow,
+              testID: TestIds.people.allowContacts,
+              onPress: onAllow,
+              primary: true,
+            },
+        addByPhone,
+      ];
+  // No icon: the body keeps the full width, so the P3 text stays within two lines (KD-27).
   return (
-    <Card testID={TestIds.people.permissionCard}>
-      <CardContent className="gap-3">
-        <Text variant="headline" role="heading">
-          {WEB
-            ? hasPhoneNames
-              ? S.web.contactsSynced
-              : S.web.contactsTitle
-            : denied
-              ? S.people.deniedTitle
-              : S.people.notAskedTitle}
-        </Text>
-        <Text variant="muted">
-          {WEB
-            ? hasPhoneNames
-              ? S.web.contactsSyncedBody
-              : S.web.contactsBody
-            : denied
-              ? S.people.deniedBody
-              : S.people.notAskedBody}
-        </Text>
-        <View className="flex-row flex-wrap gap-2">
-          {denied ? (
-            <>
-              <Button testID={TestIds.people.addByPhone} onPress={onAddByPhone}>
-                <Text>{S.people.addByPhone}</Text>
-              </Button>
-              {canPickContacts() ? (
-                <Button
-                  variant="secondary"
-                  testID={TestIds.people.pickContacts}
-                  onPress={() => pid && void addFromContactPicker(pid)}
-                >
-                  <Text>{S.web.pickContacts}</Text>
-                </Button>
-              ) : null}
-              {WEB ? null : (
-                <Button
-                  variant="secondary"
-                  testID={TestIds.people.openSettings}
-                  onPress={openSettings}
-                >
-                  <Text>{S.people.openSettings}</Text>
-                </Button>
-              )}
-            </>
-          ) : (
-            <>
-              {settingsInstead ? (
-                <Button testID={TestIds.people.openSettings} onPress={openSettings}>
-                  <Text>{S.people.openSettings}</Text>
-                </Button>
-              ) : (
-                <Button testID={TestIds.people.allowContacts} onPress={onAllow}>
-                  <Text>{S.people.allow}</Text>
-                </Button>
-              )}
-              <Button variant="secondary" testID={TestIds.people.addByPhone} onPress={onAddByPhone}>
-                <Text>{S.people.addByPhone}</Text>
-              </Button>
-            </>
-          )}
-        </View>
-      </CardContent>
-    </Card>
+    <Callout testID={TestIds.people.permissionCard} title={title} actions={actions}>
+      {body}
+    </Callout>
   );
 }

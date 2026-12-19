@@ -1,13 +1,12 @@
 import { Stack, useFocusEffect } from 'expo-router';
 import { BellOff, BellRing, Settings2 } from 'lucide-react-native';
 import * as React from 'react';
-import { Platform, ScrollView, View } from 'react-native';
+import { Platform, ScrollView } from 'react-native';
 
 import { PUSH_CATEGORIES, REMINDER_LEADS, type ReminderLead } from '@karyavali/shared';
 
+import { Callout } from '@/components/callout';
 import { ListRow, ListSection } from '@/components/list-row';
-import { Button } from '@/components/ui/button';
-import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { OptionMenu, type MenuHandle } from '@/features/tasks/components/option-menu';
@@ -55,42 +54,28 @@ export function NotificationsScreen() {
         contentContainerClassName="gap-groups p-gutter"
       >
         {permission === 'undetermined' || permission === 'denied' ? (
-          <View
+          <Callout
             testID={TestIds.notifications.permissionCard}
-            className="gap-2 rounded-xl bg-card p-4"
+            icon={permission === 'denied' ? BellOff : BellRing}
+            title={permission === 'denied' ? NS.card.deniedTitle : NS.card.askTitle}
+            actions={[
+              permission === 'denied'
+                ? {
+                    label: NS.card.deniedButton,
+                    testID: TestIds.notifications.openSettings,
+                    onPress: () => openSystemSettings(),
+                    primary: true,
+                  }
+                : {
+                    label: NS.card.askButton,
+                    testID: TestIds.notifications.turnOn,
+                    onPress: () => openPriming('inbox'),
+                    primary: true,
+                  },
+            ]}
           >
-            <View className="flex-row items-center gap-3">
-              <Icon
-                as={permission === 'denied' ? BellOff : BellRing}
-                size={22}
-                className="text-primary"
-              />
-              <Text variant="headline" className="flex-1">
-                {permission === 'denied' ? NS.card.deniedTitle : NS.card.askTitle}
-              </Text>
-            </View>
-            <Text variant="muted">
-              {permission === 'denied' ? NS.card.deniedBody : NS.card.askBody}
-            </Text>
-            {permission === 'denied' ? (
-              <Button
-                variant="secondary"
-                className="mt-1 self-start"
-                testID={TestIds.notifications.openSettings}
-                onPress={() => openSystemSettings()}
-              >
-                <Text>{NS.card.deniedButton}</Text>
-              </Button>
-            ) : (
-              <Button
-                className="mt-1 self-start"
-                testID={TestIds.notifications.turnOn}
-                onPress={() => openPriming('inbox')}
-              >
-                <Text>{NS.card.askButton}</Text>
-              </Button>
-            )}
-          </View>
+            {permission === 'denied' ? NS.card.deniedBody : NS.card.askBody}
+          </Callout>
         ) : null}
 
         <ListSection header={NS.pushSection}>

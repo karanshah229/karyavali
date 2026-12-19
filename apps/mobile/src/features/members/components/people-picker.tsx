@@ -3,6 +3,7 @@ import { Check, Minus, Phone, UserPlus, UsersRound, X } from 'lucide-react-nativ
 import * as React from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
+import { Callout } from '@/components/callout';
 import { PersonAvatar } from '@/components/person-avatar';
 import { SearchField } from '@/components/search-filter-bar/search-field';
 import { Button } from '@/components/ui/button';
@@ -482,19 +483,21 @@ function PickerBody({
           </Text>
         ) : null}
         {permission.status === 'undetermined' ? (
-          <View testID={TestIds.peoplePicker.priming} className="gap-2 rounded-xl bg-muted p-3">
-            <Text variant="headline" role="heading">
-              {S.people.notAskedTitle}
-            </Text>
-            <Text variant="muted">{S.people.notAskedBody}</Text>
-            <Button
-              testID={TestIds.peoplePicker.allowContacts}
-              onPress={() => void requestPermission()}
-              className="self-start"
-            >
-              <Text>{S.people.allow}</Text>
-            </Button>
-          </View>
+          // The same callout as People (P3); `--card` is the sheet's raised group fill.
+          <Callout
+            testID={TestIds.peoplePicker.priming}
+            title={S.people.notAskedTitle}
+            actions={[
+              {
+                label: S.people.allow,
+                testID: TestIds.peoplePicker.allowContacts,
+                onPress: () => void requestPermission(),
+                primary: true,
+              },
+            ]}
+          >
+            {S.people.notAskedBody}
+          </Callout>
         ) : null}
         {!online ? (
           <Text

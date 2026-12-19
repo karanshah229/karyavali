@@ -4,6 +4,7 @@ import { ArrowRight, Clock, FileText, Folder, Search, SearchX } from 'lucide-rea
 import * as React from 'react';
 import { AccessibilityInfo, Pressable, TextInput, View } from 'react-native';
 
+import { Callout } from '@/components/callout';
 import { EmptyState } from '@/components/empty-state';
 import { GroupHeader } from '@/components/group-header';
 import { TabSubtitle } from '@/components/navigation/tab-subtitle';
@@ -245,11 +246,12 @@ export function SearchScreen() {
         );
       case 'jump':
         return (
-          <Pressable
+          <Callout
             testID={TestIds.searchTab.goToId}
+            className="mx-gutter mt-3"
+            tone="primary"
+            icon={ArrowRight}
             onPress={() => openTask(item.task)}
-            className="mx-4 mt-3 min-h-12 flex-row items-center gap-3 rounded-lg bg-primary-tint px-4 active:opacity-90"
-            accessibilityRole="button"
             accessibilityLabel={[
               fmt(X.goTo, { id: item.movedFrom ?? item.shortId }),
               item.movedFrom ? fmt(LS.move.nowId, { id: item.shortId }) : null,
@@ -259,8 +261,7 @@ export function SearchScreen() {
               .filter(Boolean)
               .join(', ')}
           >
-            <Icon as={ArrowRight} size={20} className="text-primary" />
-            <View className="flex-1 py-2">
+            <View>
               <Text className="font-semibold text-primary">
                 {fmt(X.goTo, { id: item.movedFrom ?? item.shortId })}
               </Text>
@@ -282,7 +283,7 @@ export function SearchScreen() {
                 {item.task.title}
               </Text>
             </View>
-          </Pressable>
+          </Callout>
         );
       case 'project':
         return (

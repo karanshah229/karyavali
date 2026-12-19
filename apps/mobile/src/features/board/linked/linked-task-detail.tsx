@@ -16,8 +16,8 @@ import { Pressable, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Callout } from '@/components/callout';
 import { EmptyState } from '@/components/empty-state';
-import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -274,54 +274,57 @@ function LinkedTaskBody({
         </View>
 
         {refused ? (
-          <View
+          <Callout
             testID={TestIds.linked.refused}
-            className="mt-2 gap-2 rounded-lg bg-destructive-tint p-3"
+            className="mt-2"
+            tone="destructive"
+            icon={CircleAlert}
             role="alert"
+            actions={[
+              { label: LS.linked.dismiss, testID: TestIds.linked.refusedDismiss, onPress: remove },
+            ]}
           >
-            <View className="flex-row items-center gap-2">
-              <Icon as={CircleAlert} size={18} className="text-destructive" />
-              <Text className="flex-1 text-destructive">{LS.linked.refused}</Text>
-            </View>
-            <Button variant="ghost" testID={TestIds.linked.refusedDismiss} onPress={remove}>
-              <Text>{LS.linked.dismiss}</Text>
-            </Button>
-          </View>
+            {LS.linked.refused}
+          </Callout>
         ) : null}
 
         {/* Header note (replaces the one-line note) */}
-        <View
+        <Callout
           testID={stopped ? TestIds.linked.frozen : TestIds.linked.note}
-          className="mt-2 gap-2 rounded-xl bg-muted p-3"
+          className="mt-2"
+          icon={Layers}
+          actions={[
+            ...(canOpenOriginal && !stopped
+              ? [
+                  {
+                    label: LS.linked.openOriginal,
+                    testID: TestIds.linked.openOriginal,
+                    onPress: openOriginal,
+                  },
+                ]
+              : []),
+            ...(stopped && canPlace
+              ? [
+                  {
+                    label: fmt(LS.linked.removeFrom, { project: projectName }),
+                    testID: TestIds.linked.removeFromNote,
+                    onPress: () => setConfirmRemove(true),
+                  },
+                ]
+              : []),
+          ]}
         >
-          <View className="flex-row items-start gap-2">
-            <Icon as={Layers} size={18} className="mt-0.5 text-muted-foreground" />
-            <View className="flex-1 gap-1">
-              <Text>{note}</Text>
-              {snap?.archived && !stopped ? (
-                <Text className="text-muted-foreground">{LS.linked.originalArchived}</Text>
-              ) : null}
+          {snap?.archived && !stopped ? (
+            <View className="gap-1">
+              <Text variant="subhead">{note}</Text>
+              <Text variant="subhead" className="text-muted-foreground">
+                {LS.linked.originalArchived}
+              </Text>
             </View>
-          </View>
-          <View className="flex-row flex-wrap gap-2">
-            {canOpenOriginal && !stopped ? (
-              <Button variant="ghost" testID={TestIds.linked.openOriginal} onPress={openOriginal}>
-                <Text className="text-primary">{LS.linked.openOriginal}</Text>
-              </Button>
-            ) : null}
-            {stopped && canPlace ? (
-              <Button
-                variant="ghost"
-                testID={TestIds.linked.removeFromNote}
-                onPress={() => setConfirmRemove(true)}
-              >
-                <Text className="text-primary">
-                  {fmt(LS.linked.removeFrom, { project: projectName })}
-                </Text>
-              </Button>
-            ) : null}
-          </View>
-        </View>
+          ) : (
+            note
+          )}
+        </Callout>
 
         {/* Title row: layers tile in place of the circle · read-only title */}
         <View className="mt-3 flex-row items-start gap-3">

@@ -1,12 +1,9 @@
 import { Info } from 'lucide-react-native';
 import * as React from 'react';
-import { View } from 'react-native';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-import { Button } from '@/components/ui/button';
-import { Icon } from '@/components/ui/icon';
-import { Text } from '@/components/ui/text';
+import { Callout } from '@/components/callout';
 import { TestIds } from '@/constants/test-ids';
 import { useWhatsAppInstalled } from '@/features/tasks/data/share';
 import { persistStorage } from '@/lib/persist';
@@ -65,31 +62,26 @@ export function InviteBanner({
   const useWhatsApp = whatsApp === true && !!onSendWhatsApp;
 
   return (
-    <View testID={TestIds.inviteBanner.banner} className="flex-row gap-3 rounded-xl bg-muted p-3">
-      <Icon as={Info} size={20} className="mt-0.5 text-muted-foreground" />
-      <View className="flex-1 gap-2">
-        <Text variant="subhead">{inviteBannerText(people.map((p) => p.name))}</Text>
-        <View className="flex-row flex-wrap gap-2">
-          <Button
-            variant="secondary"
-            testID={TestIds.inviteBanner.send}
-            onPress={() =>
-              useWhatsApp
-                ? onSendWhatsApp?.(people.map((p) => p.personId))
-                : void shareInvite({ kind: 'task', task: taskTitle })
-            }
-          >
-            <Text>{useWhatsApp ? MS.banner.sendOnWhatsApp : MS.banner.sendInvite}</Text>
-          </Button>
-          <Button
-            variant="ghost"
-            testID={TestIds.inviteBanner.notNow}
-            onPress={() => useInviteBannerDismissals.getState().dismiss(key)}
-          >
-            <Text>{MS.banner.notNow}</Text>
-          </Button>
-        </View>
-      </View>
-    </View>
+    <Callout
+      testID={TestIds.inviteBanner.banner}
+      icon={Info}
+      actions={[
+        {
+          label: useWhatsApp ? MS.banner.sendOnWhatsApp : MS.banner.sendInvite,
+          testID: TestIds.inviteBanner.send,
+          onPress: () =>
+            useWhatsApp
+              ? onSendWhatsApp?.(people.map((p) => p.personId))
+              : void shareInvite({ kind: 'task', task: taskTitle }),
+        },
+        {
+          label: MS.banner.notNow,
+          testID: TestIds.inviteBanner.notNow,
+          onPress: () => useInviteBannerDismissals.getState().dismiss(key),
+        },
+      ]}
+    >
+      {inviteBannerText(people.map((p) => p.name))}
+    </Callout>
   );
 }

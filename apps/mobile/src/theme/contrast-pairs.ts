@@ -77,6 +77,12 @@ const LIGHT: ContrastPair[] = [
   t('warning', 'warningTint'),
   t('dormant', 'muted'),
   t('foreground', 'segmentSelected'),
+  // Callout tones (components/callout.tsx, KD-10.10). `neutral` is `--card` (pairs above, and
+  // `--popover` on a dark sheet). `primary` and `destructive` tints carry text, muted subtitles,
+  // the tone icon and `--primary` text actions.
+  t('mutedForeground', 'primaryTint'),
+  t('foreground', 'destructiveTint'),
+  t('primary', 'destructiveTint'),
   ui('input', 'card'),
   ui('input', 'background'),
   ui('ring', 'card'),
@@ -126,6 +132,13 @@ const DARK: ContrastPair[] = [
   // Selected segment label (KD-10.9). Only `--foreground` goes on `--segment-selected`:
   // `--muted-foreground` on it is 3.88 and fails.
   t('foreground', 'segmentSelected'),
+  // Callout tones (components/callout.tsx, KD-10.10). `neutral` is `--card` (pairs above, and
+  // `--popover` on a dark sheet). `primary` and `destructive` tints carry text, muted subtitles,
+  // the tone icon and `--primary` text actions.
+  t('mutedForeground', 'primaryTint'),
+  t('foreground', 'destructiveTint'),
+  t('destructive', 'destructiveTint'),
+  t('primary', 'destructiveTint'),
   ui('input', 'card'),
   ui('input', 'background'),
   ui('input', 'popover'),
