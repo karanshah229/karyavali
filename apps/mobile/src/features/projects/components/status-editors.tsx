@@ -224,7 +224,7 @@ function EditStatusForm({
             accessibilityLabel={PS.editStatus.countsAsDone}
             accessibilityHint={PS.editStatus.countsAsDoneHelp}
             accessibilityState={{ checked: countsAsDone, disabled: lock !== null }}
-            className="min-h-12 flex-row items-center gap-3"
+            className="min-h-12 flex-row items-center gap-3 rounded-group bg-card px-4 py-2"
           >
             <Text className="flex-1">{PS.editStatus.countsAsDone}</Text>
             <Switch
@@ -238,7 +238,7 @@ function EditStatusForm({
           <Text
             testID={TestIds.editStatus.countsAsDoneHelp}
             variant="footnote"
-            className="text-muted-foreground"
+            className="px-4 text-muted-foreground"
           >
             {lock === 'only_done'
               ? PS.editStatus.onlyDone
@@ -342,7 +342,8 @@ export function DeleteStatusDialog({
         setTargetId(null);
       }}
     >
-      <View role="radiogroup" className="overflow-hidden rounded-md border border-border">
+      {/* Inside a dialog (`--popover`), the choices keep a hairline edge: a fill would not show. */}
+      <View role="radiogroup" className="overflow-hidden rounded-group border border-border">
         {others.map((c) => {
           const checked = c.id === chosen;
           return (
@@ -353,10 +354,10 @@ export function DeleteStatusDialog({
               role="radio"
               accessibilityLabel={c.name}
               accessibilityState={{ checked }}
-              className="min-h-12 flex-row items-center gap-3 px-3 active:bg-accent"
+              className="min-h-12 flex-row items-center gap-3 px-4 active:bg-accent"
             >
               <Text className="flex-1">{c.name}</Text>
-              {checked ? <Icon as={Check} size={18} className="text-primary" /> : null}
+              {checked ? <Icon as={Check} size="md" className="text-primary" /> : null}
             </Pressable>
           );
         })}
