@@ -290,6 +290,13 @@ describe('eventSentences (ux-spec §16.3)', () => {
       before: 'x',
       after: 'y',
     });
+    // KD-29: the before / after of a comment shows no markdown syntax; mentions read as names.
+    expect(
+      eventSentences(
+        ev({ type: 'comment_edited', old: '## Plan\n- ask @{amit}', new: '**Done** @{amit}' }),
+        ctx,
+      )[0]?.detail,
+    ).toEqual({ before: 'Plan\nask @Amit', after: 'Done @Amit' });
     expect(texts(ev({ type: 'comment_deleted' }))).toEqual(['You deleted a comment']);
     expect(texts(ev({ type: 'shared_whatsapp' }))).toEqual(['You shared this on WhatsApp']);
   });

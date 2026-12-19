@@ -139,6 +139,12 @@ describe('sentences (16.3)', () => {
     expect(rowExcerpt(many, ctx)).toBe('“ok”');
   });
 
+  it('KD-29: a comment excerpt written before the server stripped markdown shows no syntax', () => {
+    const old = item({ type: 'commented', excerpt: '## Done **all** of `it` [PR](https://x.org)' });
+    expect(rowExcerpt(old, ctx)).toBe('“Done all of it PR”');
+    expect(rowExcerpt(item({ type: 'mentioned', excerpt: '2 * 3 * 4' }), ctx)).toBe('“2 * 3 * 4”');
+  });
+
   it('picks actors and system tiles', () => {
     expect(rowActors(item({ type: 'commented', actorIds: ['a', 'p', 'r'] }))).toEqual(['a', 'p']);
     expect(rowActors(item({ type: 'assigned' }))).toEqual(['k']);

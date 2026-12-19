@@ -5,6 +5,7 @@
  */
 import {
   MENTION_INBOX_TYPES,
+  stripMarkdown,
   type InboxItem,
   type InboxMeta,
   type InboxType,
@@ -248,13 +249,22 @@ export function rowExcerpt(item: InboxDoc, ctx: SentenceContext): string | null 
   // M3 daily summary: "Overdue: Pay rent" / "Today: Buy router and 1 more" (no quotes).
   if (item.type === 'daily_summary') return item.excerpt || null;
   const types = item.types?.length ? item.types : [item.type];
+  const excerpt = item.excerpt ? commentExcerptText(item.excerpt) : null;
   if (item.count > 1 && types.length > 1 && item.last) {
-    if (item.last.type === 'commented' && item.excerpt) return `“${item.excerpt}”`;
+    if (item.last.type === 'commented' && excerpt) return `“${excerpt}”`;
     return plainText(
       eventSegments(item.last.type, item.last.actorId, { ...item.meta, ...item.last.meta }, ctx),
     );
   }
-  return item.excerpt ? `“${item.excerpt}”` : null;
+  return excerpt ? `“${excerpt}”` : null;
+}
+
+/**
+ * KD-29: the server strips markdown from new excerpts; rows written before that may still carry
+ * `**` or a leading `## `, so the row strips again (one line, as stored).
+ */
+function commentExcerptText(excerpt: string): string {
+  return stripMarkdown(excerpt).replace(/\s+/g, ' ').trim();
 }
 
 /** Actors to show: two overlapped avatars for grouped rows with 2+ people, else one. */

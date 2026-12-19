@@ -1,4 +1,5 @@
 import {
+  commentPreviewText,
   floatingDateKey,
   recurrenceSummary,
   type M3HistorySentenceKey,
@@ -402,11 +403,9 @@ function personName(id: string, ctx: SentenceContext): string {
 }
 
 /** Comment bodies in History: mention tokens read as "@Name". */
+/** Before / after text of a comment: markdown syntax stripped (KD-29), mentions as "@Name". */
 function commentText(body: string, ctx: SentenceContext): string {
-  return body.replace(
-    /@\{([A-Za-z0-9_-]{1,128})\}/g,
-    (_m, id: string) => `@${personName(id, ctx)}`,
-  );
+  return commentPreviewText(body, (id) => personName(id, ctx));
 }
 
 function dateBodies(e: HistoryEvent, ctx: SentenceContext, kind: 'due' | 'start'): Body[] {

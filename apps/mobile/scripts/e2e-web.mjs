@@ -2,7 +2,7 @@
 /**
  * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, first-time setup, a project, tasks, mouse
  * drag, keyboard, right-click menu, task detail, text box keys (KD-3, KD-6), date picker, notes
- * (headings, undo, paste; KD-8, KD-11), comment, attachment, search, reload, history (Back), archive
+ * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, search, reload, history (Back), archive
  * and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
  *
@@ -234,6 +234,31 @@ try {
     await field.press('Control+Enter');
     await text('Sent with the shortcut').waitFor();
     assert.equal(await field.inputValue(), '');
+  });
+  await step('a pasted markdown comment keeps its lines and shows formatted (KD-29)', async () => {
+    const field = id('composer.field');
+    const body = '## Plan\n- **First** step\n- Second step\n\nRun `npm run check`';
+    await field.click();
+    // A real paste where the browser allows the clipboard (Chromium); else typed in one go.
+    const pasted = await context
+      .grantPermissions(['clipboard-read', 'clipboard-write'])
+      .then(() => page.evaluate((t) => navigator.clipboard.writeText(t).then(() => true), body))
+      .catch(() => false);
+    if (pasted) await page.keyboard.press('Control+V');
+    else await page.keyboard.insertText(body);
+    assert.equal(await field.inputValue(), body, 'the pasted line breaks are kept');
+    await field.press('Control+Enter');
+    const row = page.locator('[data-testid^="comments.row-"]', { hasText: 'Second step' }).last();
+    await row.waitFor();
+    const shown = await row.innerText();
+    assert.ok(shown.includes('Plan') && shown.includes('First step'), shown);
+    assert.ok(!/##|\*\*|`/.test(shown), `raw markdown in the comment: ${shown}`);
+    assert.equal(
+      await row.getByText('First', { exact: true }).evaluate((e) => getComputedStyle(e).fontWeight),
+      '600',
+    );
+    await row.scrollIntoViewIfNeeded();
+    await shot('comment-markdown');
   });
   await step('set a due date with the date picker', async () => {
     await id('task.due-row').click();

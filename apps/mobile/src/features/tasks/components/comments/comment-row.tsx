@@ -1,9 +1,11 @@
 import { Clock, File as FileIcon } from 'lucide-react-native';
 import * as React from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import {
+  commentPreviewText,
   commentSegments,
+  maskMentions,
   isImageMime,
   reactionSummary,
   type ReactionCount,
@@ -22,13 +24,15 @@ import { AS } from '../../attachment-strings';
 import { CS } from '../../collab-strings';
 import { AttachmentThumb } from '../attachments/attachment-thumb';
 import { useCommentAttachments, useTaskAttachments } from '../attachments/attachments-context';
+import { MarkdownView } from '../markdown-view';
 
 import type { PeopleDirectory } from '../../hooks/use-people-directory';
 
-const URL_RE = /(https?:\/\/[^\s]+)/g;
-const IS_URL = /^https?:\/\//;
-
-/** Body with mention tokens (each viewer's name for the person) and tappable links. */
+/**
+ * Body as the notes' markdown (KD-29): headings, lists, quotes, code, links, with mention tokens
+ * (each viewer's name for the person) highlighted. Mentions are masked before the markdown is
+ * parsed, so no markdown rule can change or split them.
+ */
 export function CommentBody({
   body,
   nameOf,
@@ -36,32 +40,12 @@ export function CommentBody({
   body: string;
   nameOf: (personId: string) => string;
 }) {
-  return (
-    <Text>
-      {commentSegments(body).map((seg, i) => {
-        if (seg.kind === 'mention')
-          return (
-            <Text key={i} className="font-medium text-primary">
-              {`@${nameOf(seg.personId)}`}
-            </Text>
-          );
-        return seg.text.split(URL_RE).map((part, j) =>
-          IS_URL.test(part) ? (
-            <Text
-              key={`${i}-${j}`}
-              className="text-primary underline"
-              onPress={() => void Linking.openURL(part)}
-              accessibilityRole="link"
-            >
-              {part}
-            </Text>
-          ) : (
-            <React.Fragment key={`${i}-${j}`}>{part}</React.Fragment>
-          ),
-        );
-      })}
-    </Text>
+  const masked = React.useMemo(() => maskMentions(body), [body]);
+  const mentions = React.useMemo(
+    () => ({ personIds: masked.personIds, nameOf }),
+    [masked.personIds, nameOf],
   );
+  return <MarkdownView source={masked.text} size="comment" mentions={mentions} />;
 }
 
 /** Mentions show the person's name (never "You"). */
@@ -69,11 +53,16 @@ export function mentionName(directory: PeopleDirectory): (personId: string) => s
   return (personId) => directory.person(personId).name;
 }
 
-/** Plain text for screen readers and copying: mentions read as names, no "at" sign. */
+/** Copied text ("Copy text"): the markdown as written, mentions as names with no "at" sign. */
 export function spokenBody(body: string, nameOf: (personId: string) => string): string {
   return commentSegments(body)
     .map((s) => (s.kind === 'text' ? s.text : nameOf(s.personId)))
     .join('');
+}
+
+/** Screen-reader text (KD-29): markdown syntax stripped, mentions read as names, no "at" sign. */
+export function spokenText(body: string, nameOf: (personId: string) => string): string {
+  return commentPreviewText(body, nameOf, { at: false });
 }
 
 export function reactionChipLabel(r: ReactionCount): string {
@@ -177,7 +166,8 @@ export function CommentRow({
       : CS.comments.waiting
     : relativeTime(comment.createdAtMs as number, nowMs);
   const reactions = reactionSummary(comment, viewerId);
-  const text = spokenBody(comment.body, mentionName(directory));
+  const nameOf = mentionName(directory);
+  const text = spokenText(comment.body, nameOf);
   const actions = [
     ...(canInteract ? [{ name: 'reply', label: CS.comments.reply }] : []),
     ...(canInteract ? [{ name: 'react', label: CS.comments.react }] : []),
@@ -245,7 +235,7 @@ export function CommentRow({
               </Text>
             ) : null}
           </View>
-          <CommentBody body={comment.body} nameOf={mentionName(directory)} />
+          <CommentBody body={comment.body} nameOf={nameOf} />
         </Pressable>
         {files.length ? <CommentAttachments files={files} /> : null}
         {reactions.length ? (

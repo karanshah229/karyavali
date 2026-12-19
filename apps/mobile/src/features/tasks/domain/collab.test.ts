@@ -177,6 +177,14 @@ describe('comments view and composer tokens (12.4.7, 12.4.8)', () => {
       mentions: [{ personId: 'amit', name: 'Amit' }],
     });
   });
+  it('KD-29: a pasted multi-line markdown comment keeps its line breaks and mentions', () => {
+    const state = { text: 'Hi @Amit ', mentions: [{ personId: 'amit', name: 'Amit' }] };
+    const pasted = '\n## Plan\n- one\n- two\n\nThanks';
+    const next = applyTextChange(state, state.text + pasted);
+    expect(next.text).toBe(`Hi @Amit ${pasted}`);
+    expect(toStoredBody(next)).toBe(`Hi ${mentionToken('amit')} \n## Plan\n- one\n- two\n\nThanks`);
+    expect(fromStoredBody(toStoredBody(next), () => 'Amit')).toEqual(next);
+  });
 });
 
 describe('mentions list and warning (12.4.7, E37)', () => {
