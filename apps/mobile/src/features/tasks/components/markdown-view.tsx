@@ -133,7 +133,7 @@ function BlockView({ block }: { block: Block }) {
       );
     case 'code':
       return (
-        <View className="rounded-md bg-muted px-3 py-2">
+        <View className="rounded-control bg-muted px-3 py-2">
           <Text className="text-foreground" style={{ fontFamily: MONO }}>
             {block.text}
           </Text>

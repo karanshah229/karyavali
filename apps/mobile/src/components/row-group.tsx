@@ -28,6 +28,8 @@ const SEPARATOR = { height: StyleSheet.hairlineWidth };
  *
  * `inset` is where the hairline starts, from the group's left edge: the row's text column (after
  * the leading circle, icon or avatar), so the line runs under the text, not under the icons.
+ * Leave it out when the row draws the hairline itself: `ListGroupItem` (list-row.tsx) shares this
+ * slot, and its `ListRow` draws the line from its own text column, which grows with the text.
  */
 export function GroupItem({
   position,
@@ -37,7 +39,7 @@ export function GroupItem({
   children,
 }: {
   position: GroupPosition;
-  inset: number;
+  inset?: number;
   className?: string;
   testID?: string;
   children: React.ReactNode;
@@ -54,7 +56,7 @@ export function GroupItem({
         className,
       )}
     >
-      {first ? null : (
+      {first || inset === undefined ? null : (
         <View
           className="bg-border"
           style={[SEPARATOR, { marginLeft: inset }]}

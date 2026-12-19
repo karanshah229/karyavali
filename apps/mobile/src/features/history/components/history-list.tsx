@@ -53,7 +53,7 @@ export function HistoryList({
           {group.title ? (
             <View className="flex-row items-center gap-1.5 px-4 pb-1 pt-3">
               {group.pending ? (
-                <Icon as={CloudUpload} size={14} className="text-muted-foreground" />
+                <Icon as={CloudUpload} size="sm" className="text-muted-foreground" />
               ) : null}
               <Text variant="section" role="heading">
                 {group.title}
@@ -135,7 +135,7 @@ function HistoryEntry({
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
             >
-              <Icon as={Zap} size={14} className="text-primary" />
+              <Icon as={Zap} size="sm" className="text-primary" />
             </View>
           ) : (
             <PersonAvatar name={avatarName} size="sm" />
@@ -171,7 +171,7 @@ function HistoryEntry({
           </Text>
         ) : null}
         {expanded && row.detail ? (
-          <View testID={TestIds.history.detail} className="mt-1 gap-1 rounded-md bg-muted p-2">
+          <View testID={TestIds.history.detail} className="mt-1 gap-1 rounded-control bg-muted p-2">
             <Text variant="caption" className="font-semibold text-muted-foreground">
               {H.beforeAfter.before}
             </Text>

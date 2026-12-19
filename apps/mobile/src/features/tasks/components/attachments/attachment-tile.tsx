@@ -113,7 +113,7 @@ export function AttachmentTile({
       onLongPress={onLongPress}
       delayLongPress={350}
       style={{ width: size, height: size }}
-      className="overflow-hidden rounded-[10px] bg-muted active:opacity-80"
+      className="overflow-hidden rounded-control bg-muted active:opacity-80"
       accessibilityRole={image ? 'imagebutton' : 'button'}
       accessibilityLabel={label}
       accessibilityActions={[{ name: 'longpress', label: AS.menu.open }]}
@@ -129,7 +129,7 @@ export function AttachmentTile({
         />
       ) : (
         <View className="flex-1 justify-between p-2">
-          <Icon as={fileIcon(attachment.mime)} size={24} className="text-muted-foreground" />
+          <Icon as={fileIcon(attachment.mime)} size="lg" className="text-muted-foreground" />
           <View>
             <Text variant="footnote" numberOfLines={2}>
               {middleTruncate(attachment.name)}
@@ -142,7 +142,7 @@ export function AttachmentTile({
       )}
 
       {isCover && image ? (
-        <View className="absolute bottom-1.5 left-1.5 rounded bg-black/60 px-1.5 py-0.5">
+        <View className="absolute bottom-1.5 left-1.5 rounded-badge bg-black/60 px-1.5 py-0.5">
           <Text variant="caption" className="text-white">
             {AS.section.cover}
           </Text>
@@ -161,12 +161,12 @@ export function AttachmentTile({
       ) : null}
       {state.kind === 'waiting' ? (
         <View className="absolute right-1.5 top-1.5 rounded-full bg-card p-1">
-          <Icon as={Clock} size={14} className="text-muted-foreground" />
+          <Icon as={Clock} size="sm" className="text-muted-foreground" />
         </View>
       ) : null}
       {state.kind === 'failed' ? (
         <View className="absolute inset-0 items-center justify-center bg-black/30">
-          <Icon as={CircleAlert} size={28} className="text-destructive" />
+          <Icon as={CircleAlert} size="lg" className="text-destructive" />
         </View>
       ) : null}
     </Pressable>

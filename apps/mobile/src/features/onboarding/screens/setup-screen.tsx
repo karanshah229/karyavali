@@ -135,7 +135,7 @@ function SetupSlide({ step }: { step: SetupStep }) {
                 <View key={point} className="flex-row gap-3" accessible>
                   <Icon
                     as={slide.pointIcons[i] ?? slide.icon}
-                    size={22}
+                    size="md"
                     className="mt-0.5 text-primary"
                   />
                   <Text variant="subhead" className="flex-1">

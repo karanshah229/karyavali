@@ -42,7 +42,7 @@ export function StatusPill({
       <Text variant="callout" className={meta.fg}>
         {name}
       </Text>
-      {disabled ? null : <Icon as={ChevronDown} size={16} scaleWithText className={meta.fg} />}
+      {disabled ? null : <Icon as={ChevronDown} size="sm" scaleWithText className={meta.fg} />}
     </Pressable>
   );
 }

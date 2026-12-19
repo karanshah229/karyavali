@@ -232,7 +232,7 @@ export function TimeSpentBody({
                   role="button"
                   accessibilityLabel={M.time.cancelEditing}
                 >
-                  <Icon as={X} size={20} className="text-muted-foreground" />
+                  <Icon as={X} size="md" className="text-muted-foreground" />
                 </Pressable>
               </View>
             ) : null}
@@ -346,7 +346,7 @@ export function TimeSpentBody({
                     onLongPress={mine ? () => setActionsFor(entry.id) : undefined}
                     disabled={!mine}
                     className={cn(
-                      'min-h-12 flex-row items-start gap-3 rounded-lg px-1 py-2',
+                      'min-h-12 flex-row items-start gap-3 rounded-control px-1 py-2',
                       fresh === entry.id && 'bg-primary-tint',
                       editing === entry.id && 'bg-card',
                     )}
@@ -389,7 +389,7 @@ export function TimeSpentBody({
                         </Text>
                         {entry.pending ? (
                           <View className="flex-row items-center gap-1">
-                            <Icon as={Clock} size={12} className="text-muted-foreground" />
+                            <Icon as={Clock} size="sm" className="text-muted-foreground" />
                             <Text variant="footnote" className="text-muted-foreground">
                               {M.time.waiting}
                             </Text>

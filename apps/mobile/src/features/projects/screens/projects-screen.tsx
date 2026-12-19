@@ -17,6 +17,7 @@ import { SAVED_FILTER_LIMIT } from '@karyavali/shared';
 
 import { EmptyState } from '@/components/empty-state';
 import { TabSubtitle } from '@/components/navigation/tab-subtitle';
+import { GroupItem, groupPosition, groupPositionAt } from '@/components/row-group';
 import { SearchFilterBar, searchFilterBarTestIDs } from '@/components/search-filter-bar';
 import { ActionSheet, type SheetAction } from '@/components/ui/action-sheet';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -231,13 +232,13 @@ export function ProjectsScreen() {
           onPress={() => router.push(ARCHIVED_PROJECTS_HREF)}
           role="button"
           accessibilityLabel={`${PS.list.archivedRow}, ${archivedCount}`}
-          className="mx-4 min-h-12 flex-row items-center gap-3 rounded-xl bg-card px-4 py-3 active:bg-accent"
+          className="mx-4 min-h-12 flex-row items-center gap-3 rounded-group bg-card px-4 py-3 active:bg-accent"
         >
-          <Icon as={Archive} size={20} className="text-muted-foreground" />
+          <Icon as={Archive} size="md" className="text-muted-foreground" />
           <Text className="flex-1">{PS.list.archivedRow}</Text>
           <Text variant="muted">{archivedCount}</Text>
           {Platform.OS === 'ios' ? (
-            <Icon as={ChevronRight} size={18} className="text-muted-foreground" />
+            <Icon as={ChevronRight} size="md" className="text-muted-foreground" />
           ) : null}
         </Pressable>
       ) : null}
@@ -246,7 +247,7 @@ export function ProjectsScreen() {
 
   const bar = (
     <SearchFilterBar
-      className="mx-4 mb-1"
+      className="mx-gutter mb-stack"
       search={search}
       onSearchChange={setSearch}
       placeholder={PLS.searchPlaceholder}
@@ -273,29 +274,30 @@ export function ProjectsScreen() {
           <TabSubtitle />
           <View
             testID={TestIds.projects.skeleton}
-            className="mx-gutter mt-2 overflow-hidden rounded-group"
+            className="mt-2"
             accessible
             accessibilityLabel={S.projects.loading}
           >
-            {/* Laid out like `ProjectRow` (audit P14): icon, name line, subtitle line. */}
-            {['w-1/2', 'w-2/5', 'w-3/5'].map((width, i) => (
-              <View
+            {/* Laid out like `ProjectRow` (audit P14): icon, name line, subtitle line, in a group
+                with the same inset hairlines. */}
+            {SKELETON_WIDTHS.map((width, i) => (
+              <GroupItem
                 key={width}
-                className={cn(
-                  'min-h-16 flex-row items-center gap-3 bg-card px-4 py-3',
-                  i < 2 && 'border-b border-border',
-                )}
+                position={groupPositionAt(i, SKELETON_WIDTHS.length)}
+                inset={PROJECT_ROW_TEXT_INSET}
               >
-                <Skeleton className="size-10" />
-                <View className="flex-1 gap-0.5">
-                  <View className="h-6 justify-center">
-                    <Skeleton className={cn('h-4', width)} />
-                  </View>
-                  <View className="h-5 justify-center">
-                    <Skeleton className="h-3 w-1/3" />
+                <View className="min-h-16 flex-row items-center gap-3 px-gutter py-3">
+                  <Skeleton className="size-10" />
+                  <View className="flex-1 gap-0.5">
+                    <View className="h-6 justify-center">
+                      <Skeleton className={cn('h-4', width)} />
+                    </View>
+                    <View className="h-5 justify-center">
+                      <Skeleton className="h-3 w-1/3" />
+                    </View>
                   </View>
                 </View>
-              </View>
+              </GroupItem>
             ))}
           </View>
           {elapsed >= STILL_LOADING_MS ? (
@@ -460,6 +462,11 @@ export function ProjectsScreen() {
   );
 }
 
+const SKELETON_WIDTHS = ['w-1/2', 'w-2/5', 'w-3/5'];
+
+/** Hairline inset of a project row: 16 padding + the 40 project icon + 12 gap (design-tokens §7.1). */
+const PROJECT_ROW_TEXT_INSET = 68;
+
 type ProjectRowProps = {
   project: ProjectDoc;
   first: boolean;
@@ -486,39 +493,37 @@ const ProjectRow = React.memo(function ProjectRow({
     ? fmt(PS.list.subtitle, { n: openCount, time: relativeTime(updated, now) })
     : fmt(PS.list.subtitleOpen, { n: openCount });
   return (
-    <Pressable
-      testID={project.personal ? TestIds.projects.personalRow : TestIds.projects.row(project.id)}
-      onPress={onPress}
-      onLongPress={onLongPress}
-      delayLongPress={300}
-      role="button"
-      accessibilityLabel={[project.name, pinned ? PS.list.pinnedLabel : null, subtitle]
-        .filter(Boolean)
-        .join(', ')}
-      accessibilityActions={[{ name: 'longpress', label: PS.list.settings }]}
-      onAccessibilityAction={() => onLongPress()}
-      android_ripple={{ borderless: false }}
-      className={cn(
-        'mx-4 min-h-16 flex-row items-center gap-3 bg-card px-4 py-3 active:bg-accent',
-        first && 'rounded-t-xl',
-        last ? 'rounded-b-xl' : 'border-b border-border',
-      )}
-    >
-      <ProjectIcon name={project.name} color={project.color} avatar={project.avatar} />
-      <View className="flex-1 gap-0.5">
-        <Text className="font-semibold">{project.name}</Text>
-        <Text variant="muted">{subtitle}</Text>
-      </View>
-      {!project.personal && project.memberIds.length >= 2 ? (
-        <Facepile
-          personIds={project.memberIds}
-          testID={TestIds.memberEntry.projectsFacepile(project.id)}
-        />
-      ) : null}
-      {pinned ? <Icon as={Pin} size={16} className="text-muted-foreground" /> : null}
-      {Platform.OS === 'ios' ? (
-        <Icon as={ChevronRight} size={18} className="text-muted-foreground" />
-      ) : null}
-    </Pressable>
+    <GroupItem position={groupPosition(!first, !last)} inset={PROJECT_ROW_TEXT_INSET}>
+      <Pressable
+        testID={project.personal ? TestIds.projects.personalRow : TestIds.projects.row(project.id)}
+        onPress={onPress}
+        onLongPress={onLongPress}
+        delayLongPress={300}
+        role="button"
+        accessibilityLabel={[project.name, pinned ? PS.list.pinnedLabel : null, subtitle]
+          .filter(Boolean)
+          .join(', ')}
+        accessibilityActions={[{ name: 'longpress', label: PS.list.settings }]}
+        onAccessibilityAction={() => onLongPress()}
+        android_ripple={{ borderless: false }}
+        className="min-h-16 flex-row items-center gap-3 px-gutter py-3 active:bg-accent"
+      >
+        <ProjectIcon name={project.name} color={project.color} avatar={project.avatar} />
+        <View className="flex-1 gap-0.5">
+          <Text className="font-semibold">{project.name}</Text>
+          <Text variant="muted">{subtitle}</Text>
+        </View>
+        {!project.personal && project.memberIds.length >= 2 ? (
+          <Facepile
+            personIds={project.memberIds}
+            testID={TestIds.memberEntry.projectsFacepile(project.id)}
+          />
+        ) : null}
+        {pinned ? <Icon as={Pin} size="sm" className="text-muted-foreground" /> : null}
+        {Platform.OS === 'ios' ? (
+          <Icon as={ChevronRight} size="md" className="text-muted-foreground" />
+        ) : null}
+      </Pressable>
+    </GroupItem>
   );
 });

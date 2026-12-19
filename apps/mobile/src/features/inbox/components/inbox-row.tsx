@@ -96,7 +96,7 @@ export const InboxRow = React.memo(function InboxRow({
       overshootLeft={false}
       renderLeftActions={() => (
         <View className="w-24 items-center justify-center gap-1 bg-primary">
-          <Icon as={unread ? MailOpen : Mail} size={22} className="text-primary-foreground" />
+          <Icon as={unread ? MailOpen : Mail} size="lg" className="text-primary-foreground" />
           <Text variant="footnote" className="text-primary-foreground">
             {unread ? IS.swipe.read : IS.swipe.unread}
           </Text>

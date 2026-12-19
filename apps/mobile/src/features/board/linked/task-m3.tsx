@@ -2,12 +2,10 @@ import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { CircleAlert, Copy, FolderInput, Layers } from 'lucide-react-native';
 import * as React from 'react';
-import { AccessibilityInfo, ActivityIndicator, Keyboard, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Keyboard } from 'react-native';
 
-import { Button } from '@/components/ui/button';
+import { Callout } from '@/components/callout';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { Icon } from '@/components/ui/icon';
-import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import {
   moveTaskToProject,
@@ -137,30 +135,31 @@ export function useTaskM3(input: Input) {
   const moving = move.kind === 'moving';
   const banner =
     move.kind === 'moving' ? (
-      <View
+      <Callout
         testID={TestIds.taskM3.moving}
-        className="mt-2 flex-row items-center gap-2 rounded-lg bg-muted p-3"
+        className="mt-2"
+        leading={<ActivityIndicator size="small" />}
         accessibilityLiveRegion="polite"
       >
-        <ActivityIndicator size="small" />
-        <Text className="flex-1">{fmt(LS.move.moving, { project: move.target.name })}</Text>
-      </View>
+        {fmt(LS.move.moving, { project: move.target.name })}
+      </Callout>
     ) : move.kind === 'failed' ? (
-      <View
+      <Callout
         testID={TestIds.taskM3.moveError}
-        className="mt-2 flex-row flex-wrap items-center gap-2 rounded-lg bg-destructive-tint p-3"
+        tone="destructive"
+        icon={CircleAlert}
+        className="mt-2"
         role="alert"
+        actions={[
+          {
+            label: LS.move.retry,
+            onPress: () => void runMove(move.target),
+            testID: TestIds.taskM3.moveRetry,
+          },
+        ]}
       >
-        <Icon as={CircleAlert} size={18} className="text-destructive" />
-        <Text className="flex-1 text-destructive">{LS.move.failed}</Text>
-        <Button
-          variant="outline"
-          testID={TestIds.taskM3.moveRetry}
-          onPress={() => void runMove(move.target)}
-        >
-          <Text>{LS.move.retry}</Text>
-        </Button>
-      </View>
+        {LS.move.failed}
+      </Callout>
     ) : null;
 
   const confirm = moveTarget

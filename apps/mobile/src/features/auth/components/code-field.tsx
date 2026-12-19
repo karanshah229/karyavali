@@ -66,7 +66,7 @@ export function CodeField({
             <View
               key={i}
               className={cn(
-                'min-h-14 flex-1 items-center justify-center rounded-md border bg-card',
+                'min-h-14 flex-1 items-center justify-center rounded-control border bg-card',
                 error
                   ? 'border-2 border-destructive'
                   : active

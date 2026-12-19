@@ -53,7 +53,7 @@ export function AttachmentThumb({
           recyclingKey={path ?? localUri ?? undefined}
         />
       ) : (
-        <Icon as={ImageIcon} size={20} className="text-muted-foreground" />
+        <Icon as={ImageIcon} size="md" className="text-muted-foreground" />
       )}
     </View>
   );

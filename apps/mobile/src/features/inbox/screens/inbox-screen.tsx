@@ -207,7 +207,7 @@ export function InboxScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={IS.more}
                 >
-                  <Icon as={Ellipsis} size={24} className="text-primary" />
+                  <Icon as={Ellipsis} size="lg" className="text-primary" />
                 </Pressable>
               )
             : undefined,

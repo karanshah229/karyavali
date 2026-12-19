@@ -258,7 +258,7 @@ function Editor({ mode, id, name: name0, body: body0, ownCount, copiedFrom }: Ed
 
         <Field label={STS.body} help={readOnly ? undefined : STS.bodyHelp}>
           {readOnly ? (
-            <View className="rounded-xl bg-card p-3">
+            <View className="rounded-group bg-card p-3">
               <Text testID={TestIds.shareTemplates.bodyInput} selectable>
                 {body}
               </Text>
@@ -325,7 +325,7 @@ function Editor({ mode, id, name: name0, body: body0, ownCount, copiedFrom }: Ed
             preview.taskTitle ? fmt(STS.previewOf, { task: preview.taskTitle }) : STS.previewSample
           }
         >
-          <View testID={TestIds.shareTemplates.preview} className="rounded-xl bg-muted p-3">
+          <View testID={TestIds.shareTemplates.preview} className="rounded-group bg-muted p-3">
             <WhatsAppText text={message} />
           </View>
         </Field>

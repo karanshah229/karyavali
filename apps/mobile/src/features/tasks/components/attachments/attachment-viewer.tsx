@@ -228,7 +228,7 @@ export function AttachmentViewer(props: Props) {
                 accessibilityRole="button"
                 accessibilityLabel={AS.viewer.close}
               >
-                <Icon as={X} size={24} color="#fff" />
+                <Icon as={X} size="lg" color="#fff" />
               </Pressable>
               <Text testID={TestIds.viewer.counter} className="text-white">
                 {fmt(AS.viewer.counter, { n: index + 1, m: images.length })}
@@ -240,7 +240,7 @@ export function AttachmentViewer(props: Props) {
                 accessibilityRole="button"
                 accessibilityLabel={AS.viewer.more}
               >
-                <Icon as={Ellipsis} size={24} color="#fff" />
+                <Icon as={Ellipsis} size="lg" color="#fff" />
               </Pressable>
             </View>
           ) : null}

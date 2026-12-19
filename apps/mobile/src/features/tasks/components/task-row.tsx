@@ -206,7 +206,7 @@ export const TaskRow = React.memo(function TaskRow({
         {renderTitle ? renderTitle(task.title) : task.title}
       </Text>
       <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
-        {pinned ? <Icon as={Pin} size={14} className="text-muted-foreground" /> : null}
+        {pinned ? <Icon as={Pin} size="sm" className="text-muted-foreground" /> : null}
         {shortId ? (
           <Text
             variant="footnote"
@@ -221,14 +221,14 @@ export const TaskRow = React.memo(function TaskRow({
         {task.priority ? (
           <Icon
             as={PRIORITY_META[task.priority].icon}
-            size={16}
+            size="sm"
             className={PRIORITY_META[task.priority].fg}
           />
         ) : null}
         {due != null ? (
           <View className="flex-row items-center gap-1">
             {state === 'overdue' ? (
-              <Icon as={CalendarX} size={14} className="text-destructive" />
+              <Icon as={CalendarX} size="sm" className="text-destructive" />
             ) : null}
             <Text
               variant="footnote"
@@ -242,7 +242,7 @@ export const TaskRow = React.memo(function TaskRow({
             </Text>
             {repeats ? (
               <View testID={TestIds.repeat.cardIcon} accessibilityLabel={repeats}>
-                <Icon as={Repeat} size={12} className="text-muted-foreground" />
+                <Icon as={Repeat} size="sm" className="text-muted-foreground" />
               </View>
             ) : null}
           </View>
@@ -270,7 +270,7 @@ export const TaskRow = React.memo(function TaskRow({
                 done: i < progress.done,
               }))}
               done={false}
-              size={14}
+              size={16}
             />
             <Text variant="footnote" className="text-muted-foreground">
               {`${progress.done}/${progress.total}`}
@@ -280,7 +280,7 @@ export const TaskRow = React.memo(function TaskRow({
         {projectName ? (
           <View testID={projectChipTestID} className="flex-row items-center gap-1">
             {projectTaskOnly ? (
-              <Icon as={UserRound} size={12} scaleWithText className="text-muted-foreground" />
+              <Icon as={UserRound} size="sm" scaleWithText className="text-muted-foreground" />
             ) : null}
             <Text variant="footnote" className="text-muted-foreground">
               {projectName}

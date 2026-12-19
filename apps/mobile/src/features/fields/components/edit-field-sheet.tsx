@@ -13,6 +13,7 @@ import {
 } from '@karyavali/shared';
 
 import { ErrorLine } from '@/components/error-line';
+import { ListRow, ListSection } from '@/components/list-row';
 import { ControlledSheet } from '@/components/ui/action-sheet';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -23,6 +24,7 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
 import type { RuleView } from '@/features/rules/data/rules';
+import { RowHairline } from '@/features/tasks/components/property-row';
 import { AUTOSAVE_MS } from '@/hooks/use-autosave-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
@@ -42,6 +44,9 @@ import {
 import { FS } from '../strings';
 
 const PORTAL = 'edit-field-sheet';
+/** Hairline insets (design-tokens §7.1, O2): the option text at 12; "Add option" text after its icon. */
+const OPTION_TEXT_INSET = 12;
+const ADD_OPTION_TEXT_INSET = 12 + 20 + 8;
 
 export type EditFieldTarget = { fieldId: string | null } | null;
 
@@ -295,9 +300,9 @@ function Editor({
               accessibilityLabel={`${FS.edit.type}, ${FS.types[def.type]}`}
             >
               <Text className="flex-1">{FS.edit.type}</Text>
-              <Icon as={fieldIcon(def.type)} size={18} className="text-muted-foreground" />
+              <Icon as={fieldIcon(def.type)} size="md" className="text-muted-foreground" />
               <Text variant="muted">{FS.types[def.type]}</Text>
-              <Icon as={Lock} size={14} className="text-muted-foreground" />
+              <Icon as={Lock} size="sm" className="text-muted-foreground" />
             </View>
             <Text variant="footnote" className="px-1 text-muted-foreground">
               {FS.edit.typeLocked}
@@ -308,13 +313,16 @@ function Editor({
             <Text variant="section" role="heading">
               {FS.edit.typeSection}
             </Text>
-            <View role="radiogroup" className="overflow-hidden rounded-group bg-card">
-              {FIELD_TYPES.map((type: FieldType, i) => {
-                const checked = draft.type === type;
-                return (
-                  <Pressable
+            <View role="radiogroup">
+              <ListSection>
+                {FIELD_TYPES.map((type: FieldType) => (
+                  <ListRow
                     key={type}
                     testID={TestIds.editField.type(type)}
+                    icon={fieldIcon(type)}
+                    title={FS.types[type]}
+                    subtitle={FS.typeHelp[type]}
+                    selected={draft.type === type}
                     onPress={() =>
                       setDraft((d) => ({
                         ...d,
@@ -325,31 +333,11 @@ function Editor({
                             : d.options,
                       }))
                     }
-                    role="radio"
                     accessibilityLabel={FS.types[type]}
                     accessibilityHint={FS.typeHelp[type]}
-                    accessibilityState={{ checked }}
-                    className={cn(
-                      'min-h-14 flex-row items-center gap-3 px-3 py-2 active:bg-accent',
-                      i > 0 && 'border-t border-border',
-                    )}
-                  >
-                    <Icon as={fieldIcon(type)} size={20} className="text-muted-foreground" />
-                    <View className="flex-1">
-                      <Text>{FS.types[type]}</Text>
-                      <Text variant="muted">{FS.typeHelp[type]}</Text>
-                    </View>
-                    <View
-                      className={cn(
-                        'size-5 items-center justify-center rounded-full border-2',
-                        checked ? 'border-primary' : 'border-muted-foreground',
-                      )}
-                    >
-                      {checked ? <View className="size-2.5 rounded-full bg-primary" /> : null}
-                    </View>
-                  </Pressable>
-                );
-              })}
+                  />
+                ))}
+              </ListSection>
             </View>
           </View>
         )}
@@ -364,10 +352,7 @@ function Editor({
                 <View
                   key={o.id}
                   testID={TestIds.editField.option(o.id)}
-                  className={cn(
-                    'min-h-12 flex-row items-center gap-1 pl-3',
-                    i > 0 && 'border-t border-border',
-                  )}
+                  className="min-h-12 flex-row items-center gap-1 pl-3"
                   accessibilityActions={
                     readOnly
                       ? undefined
@@ -408,7 +393,7 @@ function Editor({
                           i === 0 && 'opacity-30',
                         )}
                       >
-                        <Icon as={ChevronUp} size={18} className="text-muted-foreground" />
+                        <Icon as={ChevronUp} size="md" className="text-muted-foreground" />
                       </Pressable>
                       <Pressable
                         onPress={() => moveOption(o.id, 1)}
@@ -420,7 +405,7 @@ function Editor({
                           i === draft.options.length - 1 && 'opacity-30',
                         )}
                       >
-                        <Icon as={ChevronDown} size={18} className="text-muted-foreground" />
+                        <Icon as={ChevronDown} size="md" className="text-muted-foreground" />
                       </Pressable>
                     </>
                   ) : null}
@@ -432,9 +417,11 @@ function Editor({
                       accessibilityLabel={FS.edit.deleteOption}
                       className="size-12 items-center justify-center"
                     >
-                      <Icon as={Trash2} size={18} className="text-destructive" />
+                      <Icon as={Trash2} size="md" className="text-destructive" />
                     </Pressable>
                   ) : null}
+                  {/* Inset hairline (O2) from the option text, 12 in. */}
+                  {i > 0 ? <RowHairline top inset={OPTION_TEXT_INSET} /> : null}
                 </View>
               ))}
               {!readOnly && draft.options.length < FIELD_LIMITS.maxOptions ? (
@@ -443,13 +430,14 @@ function Editor({
                   onPress={() => addOption()}
                   role="button"
                   accessibilityLabel={FS.edit.addOption.replace('+ ', '')}
-                  className={cn(
-                    'min-h-12 flex-row items-center gap-2 px-3 active:bg-accent',
-                    draft.options.length > 0 && 'border-t border-border',
-                  )}
+                  className="min-h-12 flex-row items-center gap-2 px-3 active:bg-accent"
                 >
-                  <Icon as={Plus} size={18} className="text-primary" />
+                  <Icon as={Plus} size="md" className="text-primary" />
                   <Text className="text-primary">{FS.edit.addOption.replace('+ ', '')}</Text>
+                  {/* From its text: 12 padding + 20 icon + 8 gap. */}
+                  {draft.options.length > 0 ? (
+                    <RowHairline top inset={ADD_OPTION_TEXT_INSET} />
+                  ) : null}
                 </Pressable>
               ) : null}
             </View>

@@ -80,7 +80,7 @@ export function FieldsScreen() {
                   {...hiddenWhileEmpty(fields.length === 0)}
                   className="min-h-12 min-w-12 items-center justify-center"
                 >
-                  <Icon as={Plus} size={24} className="text-primary" />
+                  <Icon as={Plus} size="lg" className="text-primary" />
                 </Pressable>
               )
             : undefined,

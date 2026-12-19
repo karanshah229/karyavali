@@ -290,9 +290,9 @@ export function ExportContent({ scope, projectId, fixedProject, onCancel }: Expo
                 file: phase.fileName,
                 size: formatSize(phase.size).text,
               })}
-              className="flex-row items-center gap-3 rounded-xl bg-card p-4"
+              className="flex-row items-center gap-3 rounded-group bg-card p-4"
             >
-              <Icon as={FileIcon} size={28} className="text-primary" />
+              <Icon as={FileIcon} size="lg" className="text-primary" />
               <View className="flex-1 gap-0.5">
                 <Text className="font-semibold">{previewName}</Text>
                 <Text variant="muted">{formatSize(phase.size).text}</Text>

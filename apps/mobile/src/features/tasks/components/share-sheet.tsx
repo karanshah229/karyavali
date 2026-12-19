@@ -1,17 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import {
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Copy,
-  MessageCircle,
-  Pencil,
-  Send,
-  Square,
-  SquareCheck,
-} from 'lucide-react-native';
+import { ChevronDown, ChevronUp, Copy, MessageCircle, Pencil, Send } from 'lucide-react-native';
 import * as React from 'react';
 import {
   AccessibilityInfo,
@@ -30,6 +20,7 @@ import {
   type ShareTemplateTarget,
 } from '@karyavali/shared';
 
+import { ListRow, ListSection } from '@/components/list-row';
 import { PersonAvatar } from '@/components/person-avatar';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -50,7 +41,6 @@ import {
 import { shareTemplatesHref } from '@/features/share-templates/navigation';
 import { STS } from '@/features/share-templates/strings';
 import { fmt } from '@/i18n';
-import { cn } from '@/lib/utils';
 
 import { logShare, useWhatsAppInstalled } from '../data/share';
 import {
@@ -346,66 +336,44 @@ function ShareBody({
           ) : null}
         </View>
 
-        <View className="overflow-hidden rounded-group bg-card">
-          <Pressable
+        <ListSection>
+          <ListRow
             testID={TestIds.shareTemplates.shareRow}
+            title={STS.template}
+            value={template.name}
             onPress={() => setPicking((p) => !p)}
-            className="min-h-12 flex-row items-center gap-3 px-4 py-3 active:bg-accent"
-            accessibilityRole="button"
-            accessibilityState={{ expanded: picking }}
+            expanded={picking}
             accessibilityLabel={`${STS.template}, ${template.name}`}
-          >
-            <Text className="flex-1">{STS.template}</Text>
-            <Text variant="muted">{template.name}</Text>
-            <Icon
-              as={picking ? ChevronUp : ChevronDown}
-              size={18}
-              className="text-muted-foreground"
-            />
-          </Pressable>
+            trailing={
+              <Icon
+                as={picking ? ChevronUp : ChevronDown}
+                size="md"
+                className="text-muted-foreground"
+              />
+            }
+          />
           {picking ? (
             <>
-              {options.map((o) => {
-                const on = o.id === template.id;
-                return (
-                  <Pressable
-                    key={o.id}
-                    testID={TestIds.shareTemplates.shareOption(o.id)}
-                    onPress={() => setChosen(o.id)}
-                    className="min-h-12 flex-row items-center gap-3 py-3 pl-6 pr-3 active:bg-accent"
-                    role="radio"
-                    accessibilityState={{ checked: on }}
-                    accessibilityLabel={[o.name, o.builtin ? STS.builtIn : null]
-                      .filter(Boolean)
-                      .join(', ')}
-                  >
-                    <View className="flex-1">
-                      <Text>{o.name}</Text>
-                      {o.builtin ? <Text variant="muted">{STS.builtIn}</Text> : null}
-                    </View>
-                    {on ? <Icon as={Check} size={20} className="text-primary" /> : null}
-                  </Pressable>
-                );
-              })}
-              <Pressable
-                testID={TestIds.shareTemplates.shareUseForTask}
-                onPress={toggleUseForTask}
-                className="min-h-12 flex-row items-center gap-3 px-4 py-3 active:bg-accent"
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: usedForTask }}
-                accessibilityLabel={STS.useForTask}
-              >
-                <Icon
-                  as={usedForTask ? SquareCheck : Square}
-                  size={22}
-                  className={usedForTask ? 'text-primary' : 'text-muted-foreground'}
+              {options.map((o) => (
+                <ListRow
+                  key={o.id}
+                  testID={TestIds.shareTemplates.shareOption(o.id)}
+                  title={o.name}
+                  subtitle={o.builtin ? STS.builtIn : null}
+                  selected={o.id === template.id}
+                  onPress={() => setChosen(o.id)}
                 />
-                <Text className="flex-1">{STS.useForTask}</Text>
-              </Pressable>
-              <ActionRow
+              ))}
+              <ListRow
+                testID={TestIds.shareTemplates.shareUseForTask}
+                title={STS.useForTask}
+                switch={{ checked: usedForTask, onCheckedChange: () => toggleUseForTask() }}
+              />
+              <ListRow
                 testID={TestIds.shareTemplates.shareManage}
                 icon={Pencil}
-                label={STS.manage}
+                primary
+                title={STS.manage}
                 onPress={() => {
                   close();
                   router.push(shareTemplatesHref());
@@ -413,68 +381,44 @@ function ShareBody({
               />
             </>
           ) : null}
-        </View>
+        </ListSection>
 
         {hasOthers && installed !== false ? (
-          <View className="gap-1">
-            <Text variant="section" role="heading" className="px-4">
-              {SS.sendTo}
-            </Text>
-            <View className="overflow-hidden rounded-group bg-card">
-              {recipients.map((r) => {
-                const usable = !!r.phoneE164;
-                const on = ticked.includes(r.personId);
-                const subtitle = !usable ? SS.noPhone : r.dormant ? SS.dormant : null;
-                return (
-                  <Pressable
-                    key={r.personId}
-                    testID={TestIds.share.row(r.personId)}
-                    disabled={!usable}
-                    onPress={() => toggle(r.personId)}
-                    className={cn(
-                      'min-h-14 flex-row items-center gap-3 px-4 py-2 active:bg-accent',
-                      !usable && 'opacity-50',
-                    )}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: on, disabled: !usable }}
-                    accessibilityLabel={[r.name, subtitle].filter(Boolean).join(', ')}
-                  >
-                    <PersonAvatar name={r.name} size="md" dormant={r.dormant} />
-                    <View className="flex-1">
-                      <Text>{r.name}</Text>
-                      {subtitle ? (
-                        <Text variant="footnote" className="text-muted-foreground">
-                          {subtitle}
-                        </Text>
-                      ) : null}
-                    </View>
-                    {usable ? (
-                      <Icon
-                        as={on ? SquareCheck : Square}
-                        size={24}
-                        className={on ? 'text-primary' : 'text-muted-foreground'}
-                      />
-                    ) : null}
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
+          <ListSection header={SS.sendTo}>
+            {recipients.map((r) => {
+              const usable = !!r.phoneE164;
+              return (
+                <ListRow
+                  key={r.personId}
+                  testID={TestIds.share.row(r.personId)}
+                  avatar={<PersonAvatar name={r.name} size="md" dormant={r.dormant} />}
+                  title={r.name}
+                  subtitle={!usable ? SS.noPhone : r.dormant ? SS.dormant : null}
+                  selected={ticked.includes(r.personId)}
+                  selectionRole="checkbox"
+                  disabled={!usable}
+                  onPress={() => toggle(r.personId)}
+                />
+              );
+            })}
+          </ListSection>
         ) : null}
 
-        <View className="overflow-hidden rounded-group bg-card">
+        <ListSection>
           {hasOthers && installed !== false ? (
-            <ActionRow
+            <ListRow
               testID={TestIds.share.withoutPerson}
               icon={MessageCircle}
-              label={SS.withoutPerson}
+              primary
+              title={SS.withoutPerson}
               onPress={openPicker}
             />
           ) : null}
-          <ActionRow
+          <ListRow
             testID={TestIds.share.copy}
             icon={Copy}
-            label={SS.copy}
+            primary
+            title={SS.copy}
             onPress={copy}
             trailing={
               copied ? (
@@ -484,7 +428,7 @@ function ShareBody({
               ) : null
             }
           />
-        </View>
+        </ListSection>
       </ScrollView>
       <SheetFooter>
         <Button testID={TestIds.share.send} disabled={primaryDisabled} onPress={onPrimary}>
@@ -556,34 +500,6 @@ function SequenceView({
         </>
       ) : null}
     </View>
-  );
-}
-
-function ActionRow({
-  testID,
-  icon,
-  label,
-  onPress,
-  trailing,
-}: {
-  testID: string;
-  icon: typeof Copy;
-  label: string;
-  onPress(): void;
-  trailing?: React.ReactNode;
-}) {
-  return (
-    <Pressable
-      testID={testID}
-      onPress={onPress}
-      className="min-h-12 flex-row items-center gap-3 px-4 py-3 active:bg-accent"
-      accessibilityRole="button"
-      accessibilityLabel={label}
-    >
-      <Icon as={icon} size={20} className="text-primary" />
-      <Text className="flex-1 text-primary">{label}</Text>
-      {trailing}
-    </Pressable>
   );
 }
 

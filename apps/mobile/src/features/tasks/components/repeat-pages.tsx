@@ -1,5 +1,5 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { Check, ChevronRight, Minus, Plus } from 'lucide-react-native';
+import { ChevronRight, Minus, Plus } from 'lucide-react-native';
 import * as React from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 
@@ -11,6 +11,7 @@ import {
   type Weekday,
 } from '@karyavali/shared';
 
+import { ListRow, ListSection } from '@/components/list-row';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -81,25 +82,27 @@ export function RepeatPage({
   return (
     <View testID={TestIds.repeat.screen} className="gap-2">
       <PageHeader title={M.repeat.title} backTestID={TestIds.repeat.back} onBack={onBack} />
-      <View role="radiogroup" className="overflow-hidden rounded-group bg-card">
-        {options.map((o) => (
+      <View role="radiogroup">
+        <ListSection>
+          {options.map((o) => (
+            <ChoiceRow
+              key={o.key}
+              testID={TestIds.repeat.option(o.key)}
+              label={o.label}
+              subtitle={o.subtitle}
+              checked={checked === o.key}
+              onPress={() => onChoose(o.key)}
+            />
+          ))}
           <ChoiceRow
-            key={o.key}
-            testID={TestIds.repeat.option(o.key)}
-            label={o.label}
-            subtitle={o.subtitle}
-            checked={checked === o.key}
-            onPress={() => onChoose(o.key)}
+            testID={TestIds.repeat.option('custom')}
+            label={M.repeat.custom}
+            subtitle={checked === 'custom' && current ? repeatSummary(current) : undefined}
+            checked={checked === 'custom'}
+            chevron
+            onPress={onCustom}
           />
-        ))}
-        <ChoiceRow
-          testID={TestIds.repeat.option('custom')}
-          label={M.repeat.custom}
-          subtitle={checked === 'custom' && current ? repeatSummary(current) : undefined}
-          checked={checked === 'custom'}
-          chevron
-          onPress={onCustom}
-        />
+        </ListSection>
       </View>
       {!hasDue ? (
         <Text
@@ -115,19 +118,21 @@ export function RepeatPage({
           <Text variant="section" role="heading" className="px-1">
             {M.repeat.countFrom.toUpperCase()}
           </Text>
-          <View role="radiogroup" className="overflow-hidden rounded-group bg-card">
-            <ChoiceRow
-              testID={TestIds.repeat.basis('due')}
-              label={M.repeat.basisDue}
-              checked={current.basis === 'due'}
-              onPress={() => onBasis('due')}
-            />
-            <ChoiceRow
-              testID={TestIds.repeat.basis('completion')}
-              label={M.repeat.basisCompletion}
-              checked={current.basis === 'completion'}
-              onPress={() => onBasis('completion')}
-            />
+          <View role="radiogroup">
+            <ListSection>
+              <ChoiceRow
+                testID={TestIds.repeat.basis('due')}
+                label={M.repeat.basisDue}
+                checked={current.basis === 'due'}
+                onPress={() => onBasis('due')}
+              />
+              <ChoiceRow
+                testID={TestIds.repeat.basis('completion')}
+                label={M.repeat.basisCompletion}
+                checked={current.basis === 'completion'}
+                onPress={() => onBasis('completion')}
+              />
+            </ListSection>
           </View>
           <Text variant="footnote" className="px-1 text-muted-foreground">
             {M.repeat.basisFootnote}
@@ -273,37 +278,38 @@ export function CustomRepeatPage({
         <Text variant="section" role="heading">
           {M.repeat.ends.toUpperCase()}
         </Text>
-        <View role="radiogroup" className="overflow-hidden rounded-group bg-card">
-          <ChoiceRow
-            testID={TestIds.repeat.customEnd('never')}
-            label={M.repeat.endsNever}
-            checked={draft.ends === 'never'}
-            onPress={() => set({ ends: 'never' })}
-          />
-          <ChoiceRow
-            testID={TestIds.repeat.customEnd('date')}
-            label={M.repeat.endsOn}
-            checked={draft.ends === 'on'}
-            onPress={() => set({ ends: 'on' })}
-          />
-          <ChoiceRow
-            testID={TestIds.repeat.customEnd('count')}
-            label={M.repeat.endsAfter}
-            checked={draft.ends === 'after'}
-            onPress={() => set({ ends: 'after' })}
-          />
+        <View role="radiogroup">
+          <ListSection>
+            <ChoiceRow
+              testID={TestIds.repeat.customEnd('never')}
+              label={M.repeat.endsNever}
+              checked={draft.ends === 'never'}
+              onPress={() => set({ ends: 'never' })}
+            />
+            <ChoiceRow
+              testID={TestIds.repeat.customEnd('date')}
+              label={M.repeat.endsOn}
+              checked={draft.ends === 'on'}
+              onPress={() => set({ ends: 'on' })}
+            />
+            <ChoiceRow
+              testID={TestIds.repeat.customEnd('count')}
+              label={M.repeat.endsAfter}
+              checked={draft.ends === 'after'}
+              onPress={() => set({ ends: 'after' })}
+            />
+          </ListSection>
         </View>
         {draft.ends === 'on' ? (
-          <Pressable
-            testID={TestIds.repeat.customEndDate}
-            onPress={pickEnd}
-            role="button"
-            accessibilityLabel={`${M.repeat.endsOn}, ${formatDayMonth(endMs, nowMs)}`}
-            className="min-h-12 flex-row items-center justify-between rounded-group bg-card px-3 active:bg-accent"
-          >
-            <Text>{M.repeat.endsOn}</Text>
-            <Text className="text-muted-foreground">{formatDayMonth(endMs, nowMs)}</Text>
-          </Pressable>
+          <ListSection>
+            <ListRow
+              testID={TestIds.repeat.customEndDate}
+              title={M.repeat.endsOn}
+              value={formatDayMonth(endMs, nowMs)}
+              onPress={pickEnd}
+              accessibilityLabel={`${M.repeat.endsOn}, ${formatDayMonth(endMs, nowMs)}`}
+            />
+          </ListSection>
         ) : null}
         {draft.ends === 'on' && endPicker && Platform.OS === 'ios' ? (
           <DateTimePicker
@@ -378,25 +384,16 @@ function ChoiceRow({
   onPress(): void;
 }) {
   return (
-    <Pressable
+    <ListRow
       testID={testID}
+      title={label}
+      subtitle={subtitle}
+      selected={checked}
       onPress={onPress}
-      role="radio"
-      accessibilityState={{ checked }}
-      accessibilityLabel={subtitle ? `${label}, ${subtitle}` : label}
-      className="min-h-12 flex-row items-center gap-3 border-b border-border px-4 py-2 active:bg-accent"
-    >
-      <View className="flex-1 gap-0.5">
-        <Text>{label}</Text>
-        {subtitle ? (
-          <Text variant="footnote" className="text-muted-foreground">
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
-      {checked ? <Icon as={Check} size={18} className="text-primary" /> : null}
-      {chevron ? <Icon as={ChevronRight} size={16} className="text-muted-foreground" /> : null}
-    </Pressable>
+      trailing={
+        chevron ? <Icon as={ChevronRight} size="md" className="text-muted-foreground" /> : undefined
+      }
+    />
   );
 }
 
@@ -432,7 +429,7 @@ function Stepper({
           value <= min && 'opacity-40',
         )}
       >
-        <Icon as={Minus} size={20} className="text-foreground" />
+        <Icon as={Minus} size="md" className="text-foreground" />
       </Pressable>
       <View
         accessible
@@ -458,7 +455,7 @@ function Stepper({
           value >= max && 'opacity-40',
         )}
       >
-        <Icon as={Plus} size={20} className="text-foreground" />
+        <Icon as={Plus} size="md" className="text-foreground" />
       </Pressable>
     </View>
   );

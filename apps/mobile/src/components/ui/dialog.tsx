@@ -100,7 +100,7 @@ function DialogContent({
             accessibilityLabel="Close"
             role="button"
           >
-            <Icon as={X} className={cn('text-foreground size-5 shrink-0')} />
+            <Icon as={X} size="md" className="shrink-0 text-foreground" />
           </DialogPrimitive.Close>
         </DialogPrimitive.Content>
       </DialogOverlay>

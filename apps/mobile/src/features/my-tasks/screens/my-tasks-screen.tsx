@@ -289,7 +289,7 @@ export function MyTasksScreen() {
 
       {empty === 'firstRun' || (loading && tasks.length === 0) ? null : (
         <SearchFilterBar
-          className="mx-4 mb-2"
+          className="mx-gutter mb-stack"
           search={search}
           onSearchChange={setSearch}
           placeholder={M.searchPlaceholder}

@@ -1,15 +1,16 @@
 import * as Haptics from 'expo-haptics';
-import { Check, ChevronDown } from 'lucide-react-native';
+import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { ScrollView, TextInput, View } from 'react-native';
 
 import { LIMITS, validateTaskTitle } from '@karyavali/shared';
 
+import { FormField } from '@/components/form-field';
+import { ListRow, ListSection } from '@/components/list-row';
 import { ControlledSheet } from '@/components/ui/action-sheet';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { SheetFooter, SheetHeader } from '@/components/ui/sheet-header';
-import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import {
@@ -25,7 +26,6 @@ import { ProjectIcon } from '@/features/projects/components/project-icon';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
 import { useSubmitKeys } from '@/lib/submit-keys';
-import { cn } from '@/lib/utils';
 
 import {
   copyAssigneesHint,
@@ -142,87 +142,84 @@ export function CopySheet({
         style={{ flexShrink: 1 }}
         contentContainerStyle={{ paddingBottom: 8 }}
       >
-        <View className="mx-4 mt-2 gap-1">
-          <Text variant="footnote" className="text-muted-foreground">
-            {LS.copy.titleLabel}
-          </Text>
-          <TextInput
-            testID={TestIds.copy.titleInput}
-            value={title}
-            onChangeText={setTitle}
-            maxLength={LIMITS.taskTitle}
-            accessibilityLabel={LS.copy.titleLabel}
-            {...titleKeys}
-            placeholderTextColor={colors.mutedForeground}
-            className="min-h-12 rounded-control border border-input bg-card px-3 text-foreground ios:text-body-ios android:text-body-android"
-          />
+        <View className="mx-4 mt-2 gap-groups">
+          <FormField label={LS.copy.titleLabel}>
+            <TextInput
+              testID={TestIds.copy.titleInput}
+              value={title}
+              onChangeText={setTitle}
+              maxLength={LIMITS.taskTitle}
+              accessibilityLabel={LS.copy.titleLabel}
+              {...titleKeys}
+              placeholderTextColor={colors.mutedForeground}
+              className="min-h-12 rounded-control border border-input bg-card px-3 text-foreground ios:text-body-ios android:text-body-android"
+            />
+          </FormField>
+
+          {/* The choices continue the Project row's group, under inset hairlines (O1, O2). */}
+          <ListSection>
+            <ListRow
+              testID={TestIds.copy.project}
+              title={LS.copy.project}
+              value={target?.name ?? ''}
+              onPress={() => setPickingProject((v) => !v)}
+              expanded={pickingProject}
+              accessibilityLabel={`${LS.copy.project}, ${target?.name ?? ''}`}
+              trailing={
+                <Icon
+                  as={pickingProject ? ChevronUp : ChevronDown}
+                  size="md"
+                  className="text-muted-foreground"
+                />
+              }
+            />
+            {pickingProject
+              ? projects.map((p) => (
+                  <CopyProjectOption
+                    key={p.id}
+                    project={p}
+                    selected={p.id === target?.id}
+                    onPick={() => {
+                      setTargetId(p.id);
+                      setPickingProject(false);
+                    }}
+                  />
+                ))
+              : null}
+          </ListSection>
+
+          {subtasks.length > 0 || checklistCount > 0 || task.assigneeIds.length > 0 ? (
+            <ListSection header={LS.copy.include}>
+              {subtasks.length > 0 ? (
+                <ListRow
+                  testID={TestIds.copy.includeSubtasks}
+                  title={fmt(LS.copy.subtasks, { n: subtasks.length })}
+                  switch={{ checked: withSubtasks, onCheckedChange: setWithSubtasks }}
+                />
+              ) : null}
+              {checklistCount > 0 ? (
+                <ListRow
+                  testID={TestIds.copy.includeChecklist}
+                  title={fmt(LS.copy.checklist, { n: checklistCount })}
+                  subtitle={LS.copy.checklistHint}
+                  switch={{ checked: withChecklist, onCheckedChange: setWithChecklist }}
+                  accessibilityLabel={fmt(LS.copy.checklist, { n: checklistCount })}
+                  accessibilityHint={LS.copy.checklistHint}
+                />
+              ) : null}
+              {task.assigneeIds.length > 0 ? (
+                <ListRow
+                  testID={TestIds.copy.includeAssignees}
+                  title={LS.copy.assignees}
+                  subtitle={assigneesHint}
+                  switch={{ checked: withAssignees, onCheckedChange: setWithAssignees }}
+                  accessibilityLabel={LS.copy.assignees}
+                  accessibilityHint={assigneesHint ?? undefined}
+                />
+              ) : null}
+            </ListSection>
+          ) : null}
         </View>
-
-        <Pressable
-          testID={TestIds.copy.project}
-          onPress={() => setPickingProject((v) => !v)}
-          role="button"
-          accessibilityLabel={`${LS.copy.project}, ${target?.name ?? ''}`}
-          accessibilityState={{ expanded: pickingProject }}
-          className={cn(
-            'mx-4 mt-3 min-h-12 flex-row items-center gap-3 bg-card px-4 active:bg-accent',
-            pickingProject ? 'rounded-t-group' : 'rounded-group',
-          )}
-        >
-          <Text className="flex-1">{LS.copy.project}</Text>
-          <Text className="text-muted-foreground" numberOfLines={1}>
-            {target?.name ?? ''}
-          </Text>
-          <Icon as={ChevronDown} size="md" className="text-muted-foreground" />
-        </Pressable>
-        {pickingProject ? (
-          // The choices continue the Project row's group (filled, no outline: audit F8).
-          <View className="mx-4 overflow-hidden rounded-b-group border-t border-border bg-card">
-            {projects.map((p) => (
-              <CopyProjectOption
-                key={p.id}
-                project={p}
-                selected={p.id === target?.id}
-                onPick={() => {
-                  setTargetId(p.id);
-                  setPickingProject(false);
-                }}
-              />
-            ))}
-          </View>
-        ) : null}
-
-        {subtasks.length > 0 || checklistCount > 0 || task.assigneeIds.length > 0 ? (
-          <Text variant="section" role="heading" className="mx-4 mt-4 pb-1">
-            {LS.copy.include}
-          </Text>
-        ) : null}
-        {subtasks.length > 0 ? (
-          <SwitchRow
-            testID={TestIds.copy.includeSubtasks}
-            label={fmt(LS.copy.subtasks, { n: subtasks.length })}
-            value={withSubtasks}
-            onChange={setWithSubtasks}
-          />
-        ) : null}
-        {checklistCount > 0 ? (
-          <SwitchRow
-            testID={TestIds.copy.includeChecklist}
-            label={fmt(LS.copy.checklist, { n: checklistCount })}
-            hint={LS.copy.checklistHint}
-            value={withChecklist}
-            onChange={setWithChecklist}
-          />
-        ) : null}
-        {task.assigneeIds.length > 0 ? (
-          <SwitchRow
-            testID={TestIds.copy.includeAssignees}
-            label={LS.copy.assignees}
-            hint={assigneesHint ?? undefined}
-            value={withAssignees}
-            onChange={setWithAssignees}
-          />
-        ) : null}
 
         <Text variant="footnote" className="mx-4 mt-3 text-muted-foreground">
           {LS.copy.footnote}
@@ -269,53 +266,14 @@ function CopyProjectOption({
   const { permissions } = useProjectRole(project);
   if (project.archived || !permissions.editTasks) return null;
   return (
-    <Pressable
+    <ListRow
       testID={TestIds.copy.projectOption(project.id)}
+      title={project.name}
+      avatar={
+        <ProjectIcon name={project.name} color={project.color} avatar={project.avatar} size={24} />
+      }
+      selected={selected}
       onPress={onPick}
-      role="radio"
-      accessibilityLabel={project.name}
-      accessibilityState={{ checked: selected }}
-      className="min-h-12 flex-row items-center gap-3 px-4 active:bg-accent"
-    >
-      <ProjectIcon name={project.name} color={project.color} avatar={project.avatar} size={24} />
-      <Text className="flex-1" numberOfLines={1}>
-        {project.name}
-      </Text>
-      {selected ? <Icon as={Check} size="md" className="text-primary" /> : null}
-    </Pressable>
-  );
-}
-
-function SwitchRow({
-  testID,
-  label,
-  hint,
-  value,
-  onChange,
-}: {
-  testID: string;
-  label: string;
-  hint?: string;
-  value: boolean;
-  onChange(v: boolean): void;
-}) {
-  return (
-    <View className="mx-4 min-h-12 flex-row items-center gap-3 py-2">
-      <View className="flex-1">
-        <Text>{label}</Text>
-        {hint ? (
-          <Text variant="footnote" className="text-muted-foreground">
-            {hint}
-          </Text>
-        ) : null}
-      </View>
-      <Switch
-        testID={testID}
-        checked={value}
-        onCheckedChange={onChange}
-        accessibilityLabel={label}
-        accessibilityHint={hint}
-      />
-    </View>
+    />
   );
 }

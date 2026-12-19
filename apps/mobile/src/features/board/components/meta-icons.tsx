@@ -14,7 +14,7 @@ import { View } from 'react-native';
 
 import type { Priority, StatusCategory } from '@karyavali/shared';
 
-import { Icon } from '@/components/ui/icon';
+import { Icon, type IconSize } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 
@@ -33,7 +33,13 @@ export const STATUS_CLASS: Record<StatusCategory, string> = {
   done: 'text-status-done',
 };
 
-export function StatusIcon({ category, size = 16 }: { category: StatusCategory; size?: number }) {
+export function StatusIcon({
+  category,
+  size = 'sm',
+}: {
+  category: StatusCategory;
+  size?: IconSize;
+}) {
   return (
     <Icon as={STATUS_ICON[category]} size={size} scaleWithText className={STATUS_CLASS[category]} />
   );
@@ -54,7 +60,7 @@ export const PRIORITY_CLASS: Record<Priority, string> = {
   low: 'text-priority-low',
 };
 
-export function PriorityIcon({ priority, size = 16 }: { priority: Priority; size?: number }) {
+export function PriorityIcon({ priority, size = 'sm' }: { priority: Priority; size?: IconSize }) {
   return (
     <Icon
       as={PRIORITY_ICON[priority]}
@@ -73,11 +79,11 @@ export function priorityLabel(priority: Priority | null | undefined): string {
 export function PendingChip() {
   return (
     <View
-      className="flex-row items-center gap-1 rounded-sm bg-muted px-1.5 py-0.5"
+      className="flex-row items-center gap-1 rounded-badge bg-muted px-1.5 py-0.5"
       accessible
       accessibilityLabel={BS.card.pendingLabel}
     >
-      <Icon as={CloudUpload} size={12} scaleWithText className="text-muted-foreground" />
+      <Icon as={CloudUpload} size="sm" scaleWithText className="text-muted-foreground" />
       <Text variant="footnote" className="text-muted-foreground">
         {BS.card.pending}
       </Text>

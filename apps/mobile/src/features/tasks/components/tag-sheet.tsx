@@ -1,15 +1,15 @@
-import { Plus, Square, SquareCheck } from 'lucide-react-native';
+import { Plus } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { validateTagName, type Tag } from '@karyavali/shared';
 
+import { EmptyRow } from '@/components/empty-state';
+import { ListRow, ListSection } from '@/components/list-row';
 import { SearchField } from '@/components/search-filter-bar/search-field';
-import { Icon } from '@/components/ui/icon';
 import { Sheet, SheetView, type SheetRef } from '@/components/ui/sheet';
 import { SheetHeader } from '@/components/ui/sheet-header';
-import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { fmt } from '@/i18n';
 
@@ -107,51 +107,36 @@ export function TagSheet({ ref, tags, canCreate, onCreate, onApply }: TagSheetPr
             returnKeyType="done"
             onSubmitEditing={() => (canOfferCreate ? create() : undefined)}
           />
-          {/* One filled group (audit F8): the "Create" row, then the tags. */}
+          {/* One filled group (audit F8): the "Create" row, then the tags, under inset hairlines. */}
           {canOfferCreate || visible.length > 0 ? (
-            <View className="overflow-hidden rounded-group bg-card">
+            <ListSection>
               {canOfferCreate ? (
-                <Pressable
+                <ListRow
                   testID={TestIds.tagPicker.create}
+                  icon={Plus}
+                  primary
+                  title={fmt(T.tags.create, { text: trimmed })}
                   onPress={create}
-                  className="min-h-12 flex-row items-center gap-3 px-4 py-2 active:bg-accent"
-                  accessibilityRole="button"
-                  accessibilityLabel={fmt(T.tags.create, { text: trimmed })}
-                >
-                  <Icon as={Plus} size={20} scaleWithText className="text-primary" />
-                  <Text className="flex-1 text-primary">
-                    {fmt(T.tags.create, { text: trimmed })}
-                  </Text>
-                </Pressable>
+                />
               ) : null}
-              {visible.map(([id, tag]) => {
-                const on = selected.includes(id);
-                return (
-                  <Pressable
-                    key={id}
-                    testID={TestIds.tagPicker.row(id)}
-                    onPress={() => toggle(id)}
-                    className="min-h-12 flex-row items-center gap-3 px-4 py-2 active:bg-accent"
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: on }}
-                    accessibilityLabel={`${tag.name}, ${colorName(tag.color)}`}
-                  >
-                    <TagDot color={tag.color} />
-                    <Text className="flex-1">{tag.name}</Text>
-                    <Icon
-                      as={on ? SquareCheck : Square}
-                      size={22}
-                      className={on ? 'text-primary' : 'text-input'}
-                    />
-                  </Pressable>
-                );
-              })}
-            </View>
+              {visible.map(([id, tag]) => (
+                <ListRow
+                  key={id}
+                  testID={TestIds.tagPicker.row(id)}
+                  avatar={<TagDot color={tag.color} />}
+                  title={tag.name}
+                  selected={selected.includes(id)}
+                  selectionRole="checkbox"
+                  onPress={() => toggle(id)}
+                  accessibilityLabel={`${tag.name}, ${colorName(tag.color)}`}
+                />
+              ))}
+            </ListSection>
           ) : null}
           {entries.length === 0 && !trimmed ? (
-            <Text variant="muted" className="py-2">
-              {canCreate ? T.tags.noTags : T.tags.ownerOnly}
-            </Text>
+            <ListSection>
+              <EmptyRow text={canCreate ? T.tags.noTags : T.tags.ownerOnly} />
+            </ListSection>
           ) : null}
         </View>
       </SheetView>

@@ -80,7 +80,7 @@ export function PhoneField({
         testID={countryTestID}
         onPress={() => setPickerOpen(true)}
         disabled={!editable}
-        className="min-h-12 flex-row items-center gap-1.5 rounded-md border border-input bg-card px-3 active:bg-accent"
+        className="min-h-12 flex-row items-center gap-1.5 rounded-control border border-input bg-card px-3 active:bg-accent"
         accessibilityRole="button"
         accessibilityLabel={fmt(S.phone.countryLabel, {
           country: country.name,
@@ -89,7 +89,7 @@ export function PhoneField({
       >
         <Text importantForAccessibility="no">{flagOf(country.region)}</Text>
         <Text>+{country.callingCode}</Text>
-        <Icon as={ChevronDown} size={16} className="text-muted-foreground" />
+        <Icon as={ChevronDown} size="sm" className="text-muted-foreground" />
       </Pressable>
       <Input
         testID={inputTestID}

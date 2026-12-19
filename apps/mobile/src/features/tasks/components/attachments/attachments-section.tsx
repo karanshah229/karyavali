@@ -123,11 +123,11 @@ export function AttachmentsSection({ task, controller, canAdd, adding, onAddingC
               onPress={() => addMenu.current?.present()}
               disabled={picker.busy}
               style={{ width: size, height: size }}
-              className="items-center justify-center gap-1 rounded-[10px] border border-dashed border-input active:bg-accent"
+              className="items-center justify-center gap-1 rounded-control border border-dashed border-input active:bg-accent"
               accessibilityRole="button"
               accessibilityLabel={AS.section.addLabel}
             >
-              <Icon as={Plus} size={24} className="text-primary" />
+              <Icon as={Plus} size="lg" className="text-primary" />
               <Text variant="subhead" className="text-primary">
                 {AS.section.add}
               </Text>

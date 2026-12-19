@@ -233,7 +233,7 @@ export function CommentRow({
               className="mr-2 flex-row items-center"
             >
               {sending ? (
-                <Icon as={Clock} size={12} scaleWithText className="mr-1 text-muted-foreground" />
+                <Icon as={Clock} size="sm" scaleWithText className="mr-1 text-muted-foreground" />
               ) : null}
               <Text variant="footnote" className="text-muted-foreground">
                 {time}
@@ -322,8 +322,8 @@ function CommentAttachments({ files }: { files: ReturnType<typeof useCommentAtta
                 size={72}
               />
             ) : (
-              <View className="h-[72px] w-[72px] justify-between rounded-[10px] bg-muted p-1.5">
-                <Icon as={FileIcon} size={18} className="text-muted-foreground" />
+              <View className="h-[72px] w-[72px] justify-between rounded-control bg-muted p-1.5">
+                <Icon as={FileIcon} size="md" className="text-muted-foreground" />
                 <Text variant="caption" numberOfLines={2}>
                   {a.name}
                 </Text>

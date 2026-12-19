@@ -124,7 +124,7 @@ function TabItem({
       // The trigger's own style is a row; labels go under the icons unless there is room beside.
       style={{ flexDirection: beside ? 'row' : 'column' }}
       className={cn(
-        'min-h-12 items-center rounded-xl',
+        'min-h-12 items-center rounded-control',
         beside ? 'gap-3 px-3' : 'justify-center gap-0.5 px-1 py-1.5',
         wide ? 'web:hover:bg-accent' : 'flex-1',
         isFocused && wide && 'bg-primary-tint web:hover:bg-primary-tint',
@@ -133,7 +133,7 @@ function TabItem({
       <View>
         <Icon
           as={icon}
-          size={24}
+          size="lg"
           className={isFocused ? 'text-primary' : 'text-muted-foreground'}
         />
         {badge && !beside ? <Badge text={badge} className="absolute -right-3 -top-1.5" /> : null}

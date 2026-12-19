@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LIMITS, ruleReferences, validateTagName, type Tag } from '@karyavali/shared';
 
 import { EmptyState, hiddenWhileEmpty } from '@/components/empty-state';
+import { FormField } from '@/components/form-field';
 import { ListRow, ListSection } from '@/components/list-row';
 import { ControlledSheet } from '@/components/ui/action-sheet';
 import { Button } from '@/components/ui/button';
@@ -27,7 +28,6 @@ import {
 import { TAG_COLOR_CLASSES } from '@/features/board/components/meta-icons';
 import { useRules } from '@/features/rules/data/rules';
 import { useAutosaveText } from '@/hooks/use-autosave-text';
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt, plural, S } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
@@ -85,7 +85,7 @@ export function TagsScreen() {
                   {...hiddenWhileEmpty(entries.length === 0)}
                   className="min-h-12 min-w-12 items-center justify-center"
                 >
-                  <Icon as={Plus} size={24} className="text-primary" />
+                  <Icon as={Plus} size="lg" className="text-primary" />
                 </Pressable>
               )
             : undefined,
@@ -198,7 +198,6 @@ function TagEditor({
   onDelete(id: string): void;
 }) {
   const insets = useSafeAreaInsets();
-  const { colors } = useColorScheme();
   const tagId = editing.id;
   // Edit: the live tag (D14 autosave: name after a pause / blur / close, colour on tap).
   const live = tagId ? (project.tags[tagId] ?? editing.tag) : null;
@@ -245,61 +244,63 @@ function TagEditor({
         />
       )}
       <View className="gap-4 px-4">
-        <SheetTextInput
-          testID={TestIds.tags.nameInput}
-          value={name}
-          onChangeText={live ? nameField.onChangeText : setNewName}
-          onBlur={live ? nameField.onBlur : undefined}
-          autoFocus={!editing.id}
-          maxLength={LIMITS.tagName}
-          placeholder={PS.tags.name}
-          placeholderTextColor={colors.mutedForeground}
-          accessibilityLabel={PS.tags.name}
-          returnKeyType="done"
-          onSubmitEditing={live ? nameField.flush : add}
-          className="min-h-12 rounded-control border border-input bg-card px-3 text-foreground ios:text-body-ios android:text-body-android"
-        />
-        {live && nameField.reverted !== null ? (
-          <Text
-            testID={TestIds.tags.nameReverted}
-            variant="footnote"
-            className="text-destructive"
-            accessibilityLiveRegion="polite"
+        <FormField label={PS.tags.name}>
+          <SheetTextInput
+            testID={TestIds.tags.nameInput}
+            value={name}
+            onChangeText={live ? nameField.onChangeText : setNewName}
+            onBlur={live ? nameField.onBlur : undefined}
+            autoFocus={!editing.id}
+            maxLength={LIMITS.tagName}
+            accessibilityLabel={PS.tags.name}
+            returnKeyType="done"
+            onSubmitEditing={live ? nameField.flush : add}
+            className="min-h-12 rounded-control border border-input bg-card px-3 text-foreground ios:text-body-ios android:text-body-android"
+          />
+          {live && nameField.reverted !== null ? (
+            <Text
+              testID={TestIds.tags.nameReverted}
+              variant="footnote"
+              className="text-destructive"
+              accessibilityLiveRegion="polite"
+            >
+              {fmt(PS.tags.nameReverted, { name: nameField.reverted })}
+            </Text>
+          ) : null}
+        </FormField>
+        <FormField label={PS.tags.colour}>
+          <View
+            role="radiogroup"
+            accessibilityLabel={PS.tags.colour}
+            className="flex-row flex-wrap gap-1"
           >
-            {fmt(PS.tags.nameReverted, { name: nameField.reverted })}
-          </Text>
-        ) : null}
-        <View
-          role="radiogroup"
-          accessibilityLabel={PS.tags.colour}
-          className="flex-row flex-wrap gap-1"
-        >
-          {TAG_NAMES.map((c) => {
-            const selected = c === color;
-            const cls = TAG_COLOR_CLASSES[c];
-            return (
-              <Pressable
-                key={c}
-                testID={TestIds.tags.color(c)}
-                onPress={() => pickColor(c)}
-                role="radio"
-                accessibilityLabel={PS.colours[c]}
-                accessibilityState={{ checked: selected }}
-                className="size-12 items-center justify-center"
-              >
-                <View
-                  className={cn(
-                    'size-9 items-center justify-center rounded-full',
-                    cls?.bg,
-                    selected && 'border-2 border-foreground',
-                  )}
+            {TAG_NAMES.map((c) => {
+              const selected = c === color;
+              const cls = TAG_COLOR_CLASSES[c];
+              return (
+                <Pressable
+                  key={c}
+                  testID={TestIds.tags.color(c)}
+                  onPress={() => pickColor(c)}
+                  role="radio"
+                  accessibilityLabel={PS.colours[c]}
+                  accessibilityState={{ checked: selected }}
+                  className="size-12 items-center justify-center"
                 >
-                  {selected ? <Icon as={Check} size={16} className={cls?.fg} /> : null}
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
+                  <View
+                    className={cn(
+                      'size-9 items-center justify-center rounded-full',
+                      cls?.bg,
+                      selected && 'border-2 border-foreground',
+                    )}
+                  >
+                    {selected ? <Icon as={Check} size="sm" className={cls?.fg} /> : null}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        </FormField>
         {editing.id ? (
           <Button
             variant="ghost"

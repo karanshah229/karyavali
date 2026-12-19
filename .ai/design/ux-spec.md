@@ -554,7 +554,7 @@ Never use red, warning icons or the word "invite" as the dormant marker; the lab
 
 Centred in the remaining space: icon tile → title (`title3` 20/25 semibold) → body (`subhead` 15/20, `--muted-foreground`, max 2 lines) → optional primary button. No illustrations. Old app's sparkle icon tile is kept as the style.
 
-**Icon tile (KD-10.13).** One shape everywhere (`IconTile`, `components/ui/icon-tile.tsx`): a square with the control radius 12, `--primary-tint` fill, icon in `--primary`; decorative, hidden from screen readers. 56 with a 28 icon in empty states, the O6 setup slides (which had a 64 circle in a different tint) and the session error; 40 with a 20 icon for an Inbox system row (bell, sun, phone) in place of an avatar.
+**Icon tile (KD-10.13).** One shape everywhere (`IconTile`, `components/ui/icon-tile.tsx`): a square with the control radius 12, `--primary-tint` fill, icon in `--primary`; decorative, hidden from screen readers. 56 with a 28 icon in empty states, the O6 setup slides (which had a 64 circle in a different tint), the session error, the notifications priming sheet and the Import start and result pages (KD-10.14; the "stopped" result takes the `destructive` tone: `--destructive-tint` fill, `--destructive` icon); 40 with a 20 icon for an Inbox system row (bell, sun, phone) in place of an avatar.
 
 **Where the full empty state goes, and where a row does (audit P14).** The full pattern is only for a screen, or a whole view, with nothing to show. An empty group or panel inside a screen is one **empty row** (`EmptyRow`, in `components/empty-state.tsx`): muted `subhead` text at the row inset (16 inside the group, 32 from the screen edge), 48 high, as the group's only row or followed by its "Add …" row. Used for the Calendar empty day ("Nothing due.", then "+ Add task" as the group's last row), member history in J12 and J13 ("No changes yet."), Transfer owner with no one to choose, and a rule's "Recent runs". J13 with no events at all shows the same row on the background without a group. Search has no empty sections: a results section is left out when it has no rows, and no results at all is the full pattern.
 
@@ -811,7 +811,7 @@ Person rows sit in an inset rounded group under each section header, with inset 
 | Loading (matching) | Rows render from device data at once; "On Karyavali" section shows 3 skeleton rows and "Checking who's on Karyavali…" |
 | Matching failed | Row: "Couldn't check who's on Karyavali." / "Try again" |
 | No contacts at all | Empty state: "No contacts yet" / "Add someone by phone number to work with them." / "Add by phone number" |
-| None on Karyavali | Above the list: "None of your contacts are on Karyavali yet. You can still assign tasks to them. They'll see them when they join." (assignment from M2; in M0 the sentence ends after "yet.") |
+| None on Karyavali | Above the list, as a one-line muted row in its own group (`EmptyRow`, KD-10.14; so is "No people match "{q}"" while searching): "None of your contacts are on Karyavali yet. You can still assign tasks to them. They'll see them when they join." (assignment from M2; in M0 the sentence ends after "yet.") |
 | Offline | List from cache; card "You're offline. Showing people from the last check." |
 
 ### P4 Add by phone number (sheet)
@@ -1007,7 +1007,7 @@ Fields (D5): "Name" (max 24); "Position": chips "First" · "After {status}" for 
 
 ### J8 Tags
 
-List: colour dot + name + task count. "+ New tag" (same as J18: a header "+" button, a "New tag" primary button in the empty state, a "New tag" row (plus icon, `--primary`) as the last row of the group) → inline row with colour picker (9 colours from design-tokens tag palette). Tap → rename/recolour sheet: no Save (D14), the name autosaves (pause, blur, closing the sheet; an emptied name goes back with "A tag needs a name. It's back to {name}."), a colour saves on tap; "New tag" keeps "Cancel" / "Add". Delete: "Delete tag "Urgent"?" / "It will be removed from 6 tasks." / "Delete" · "Cancel".
+List: colour dot + name + task count. "+ New tag" (same as J18: a header "+" button, a "New tag" primary button in the empty state, a "New tag" row (plus icon, `--primary`) as the last row of the group) → inline row with colour picker (9 colours from design-tokens tag palette). Tap → rename/recolour sheet (fields labelled "Tag name" and "Colour" with `FormField`, as the J7 Name and Position, KD-10.14): no Save (D14), the name autosaves (pause, blur, closing the sheet; an emptied name goes back with "A tag needs a name. It's back to {name}."), a colour saves on tap; "New tag" keeps "Cancel" / "Add". Delete: "Delete tag "Urgent"?" / "It will be removed from 6 tasks." / "Delete" · "Cancel".
 
 ### J9 Archived tasks, J10 Deleted tasks, J11 Archived projects
 
@@ -1107,7 +1107,7 @@ Items with icons: "Urgent", "High", "Medium", "Low", "None". Current checked.
 
 ### T7 Tag picker (sheet)
 
-Search/create field "Search or create tag" · list of project tags with colour dot and checkbox · when the typed text matches no tag: row "Create "{text}"" (default colour = next unused). "Done".
+Search/create field "Search or create tag" · list of project tags with colour dot, a check on the chosen ones (checkbox rows, as in the other multi-pick lists; KD-10.14) · when the typed text matches no tag: row "Create "{text}"" (default colour = next unused). One filled group with inset hairlines. "Done".
 
 ### T8 Full history
 
@@ -1596,7 +1596,7 @@ The message comes from a template. Templates and where they are used are persona
 
 | Where | What |
 |---|---|
-| T11, under the preview | Row "Template · {name}" expands to a radio list (built-ins, then yours), a "Use for this task" checkbox and "Edit templates" (closes T11, opens P15). Picking one changes only this share; the checkbox saves it for the task (unticking removes it). |
+| T11, under the preview | Row "Template · {name}" expands to a radio list (built-ins, then yours), a "Use for this task" switch (KD-10.14; a checkbox before) and "Edit templates" (closes T11, opens P15). Picking one changes only this share; the checkbox saves it for the task (unticking removes it). |
 | P1 Settings, General | Row "WhatsApp templates" → P15 |
 | P15 WhatsApp templates | "Default · Used when sharing" (picker; footnote explains task > status > project > default), "Built-in" (Detailed, Short, Reminder: open read-only), "Your templates" (open to edit; long-press "Make a copy" / "Delete" with an alert). Header "New" (off at 20, with a footnote). |
 | P16 Template | Built-in: note "Built-in templates can't be changed…", message, preview, "Make a copy". New (also copies, named "{name} (copy)"): name, message, "Cancel" · "New template" · "Create" in the header (D14, §9.7a). Yours: name and message autosave (0.8 s after typing and on leaving a field), "Make a copy", "Delete template" (alert, D15). Under the message: counter (1,000 max), "Insert a field" chips that insert `{field}` at the cursor, a hint for unknown `{names}`. Preview uses the task last opened in T11, else an example task. |

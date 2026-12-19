@@ -1,11 +1,12 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Calendar, ChevronRight, Clock, Repeat } from 'lucide-react-native';
 import * as React from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { presetRule, type Recurrence } from '@karyavali/shared';
 
+import { ListRow, ListSection } from '@/components/list-row';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Sheet, SheetView, type SheetRef } from '@/components/ui/sheet';
@@ -298,23 +299,19 @@ export function DateSheet({ ref, onApply, onRepeat, now = Date.now }: DateSheetP
           )}
 
           {repeat?.editable ? (
-            <Pressable
-              testID={TestIds.repeat.row}
-              onPress={() => setPage('repeat')}
-              className="min-h-12 flex-row items-center gap-3 rounded-group bg-card px-4 py-3 active:bg-accent"
-              android_ripple={{ borderless: false }}
-              accessibilityRole="button"
-              accessibilityLabel={`${M.repeat.row}, ${
-                repeat.current ? repeatSummary(repeat.current) : M.repeat.never
-              }`}
-            >
-              <Icon as={Repeat} size="md" className="text-muted-foreground" />
-              <Text className="flex-1">{M.repeat.row}</Text>
-              <Text className="shrink text-muted-foreground" numberOfLines={1}>
-                {repeat.current ? repeatSummary(repeat.current) : M.repeat.never}
-              </Text>
-              <Icon as={ChevronRight} size={16} className="text-muted-foreground" />
-            </Pressable>
+            <ListSection>
+              <ListRow
+                testID={TestIds.repeat.row}
+                icon={Repeat}
+                title={M.repeat.row}
+                value={repeat.current ? repeatSummary(repeat.current) : M.repeat.never}
+                onPress={() => setPage('repeat')}
+                accessibilityLabel={`${M.repeat.row}, ${
+                  repeat.current ? repeatSummary(repeat.current) : M.repeat.never
+                }`}
+                trailing={<Icon as={ChevronRight} size="md" className="text-muted-foreground" />}
+              />
+            </ListSection>
           ) : null}
 
           {draft.field ? null : (
@@ -409,16 +406,14 @@ function PickerRow({
   testID: string;
 }) {
   return (
-    <Pressable
-      testID={testID}
-      onPress={onPress}
-      className="min-h-12 flex-row items-center gap-3 rounded-group bg-card px-4 py-3 active:bg-accent"
-      android_ripple={{ borderless: false }}
-      accessibilityRole="button"
-      accessibilityLabel={`${label}, ${value}`}
-    >
-      <Icon as={icon} size="md" className="text-muted-foreground" />
-      <Text className="flex-1">{value}</Text>
-    </Pressable>
+    <ListSection>
+      <ListRow
+        testID={testID}
+        icon={icon}
+        title={value}
+        onPress={onPress}
+        accessibilityLabel={`${label}, ${value}`}
+      />
+    </ListSection>
   );
 }

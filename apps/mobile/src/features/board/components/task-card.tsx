@@ -39,7 +39,7 @@ export function TaskMeta({ info }: { info: CardInfo }) {
       accessibilityElementsHidden
     >
       {info.pinned ? (
-        <Icon as={Pin} size={14} scaleWithText className="text-muted-foreground" />
+        <Icon as={Pin} size="sm" scaleWithText className="text-muted-foreground" />
       ) : null}
       {info.shortId ? (
         <Text variant="footnote" className="text-muted-foreground">
@@ -48,12 +48,12 @@ export function TaskMeta({ info }: { info: CardInfo }) {
       ) : (
         <PendingChip />
       )}
-      {info.priority ? <PriorityIcon priority={info.priority} size={16} /> : null}
+      {info.priority ? <PriorityIcon priority={info.priority} /> : null}
       {info.due ? (
         <View className="flex-row items-center gap-1">
           <Icon
             as={info.due.overdue ? CalendarX : CalendarDays}
-            size={14}
+            size="sm"
             scaleWithText
             className={
               info.due.overdue
@@ -77,14 +77,14 @@ export function TaskMeta({ info }: { info: CardInfo }) {
           </Text>
           {info.due.repeats ? (
             <View testID={TestIds.repeat.cardIcon} accessibilityLabel={info.due.repeats}>
-              <Icon as={Repeat} size={12} scaleWithText className="text-muted-foreground" />
+              <Icon as={Repeat} size="sm" scaleWithText className="text-muted-foreground" />
             </View>
           ) : null}
         </View>
       ) : null}
       {info.subtasks ? (
         <View className="flex-row items-center gap-1">
-          <Icon as={ListTree} size={14} scaleWithText className="text-muted-foreground" />
+          <Icon as={ListTree} size="sm" scaleWithText className="text-muted-foreground" />
           <Text variant="footnote" className="text-muted-foreground">
             {info.subtasks.done}/{info.subtasks.total}
           </Text>
@@ -92,7 +92,7 @@ export function TaskMeta({ info }: { info: CardInfo }) {
       ) : null}
       {info.checklist ? (
         <View className="flex-row items-center gap-1">
-          <Icon as={ListChecks} size={14} scaleWithText className="text-muted-foreground" />
+          <Icon as={ListChecks} size="sm" scaleWithText className="text-muted-foreground" />
           <Text variant="footnote" className="text-muted-foreground">
             {info.checklist.done}/{info.checklist.total}
           </Text>
@@ -116,7 +116,7 @@ export function TaskMeta({ info }: { info: CardInfo }) {
               done: i < info.progress!.done,
             }))}
             done={false}
-            size={14}
+            size={16}
           />
           <Text variant="footnote" className="text-muted-foreground">
             {info.progress.done}/{info.progress.total}
@@ -138,7 +138,7 @@ export function TaskMeta({ info }: { info: CardInfo }) {
       ) : null}
       {info.failed ? (
         <View className="flex-row items-center gap-1">
-          <Icon as={CloudAlert} size={14} scaleWithText className="text-destructive" />
+          <Icon as={CloudAlert} size="sm" scaleWithText className="text-destructive" />
           <Text variant="footnote" className="text-destructive">
             {BS.card.notSaved}
           </Text>
@@ -158,10 +158,10 @@ function LinkedMeta({ info }: { info: CardInfo }) {
       accessibilityElementsHidden
     >
       {info.pinned ? (
-        <Icon as={Pin} size={14} scaleWithText className="text-muted-foreground" />
+        <Icon as={Pin} size="sm" scaleWithText className="text-muted-foreground" />
       ) : null}
       <View testID={TestIds.linked.cardMeta(info.id)} className="flex-row items-center gap-1">
-        <Icon as={Layers} size={14} scaleWithText className="text-muted-foreground" />
+        <Icon as={Layers} size="sm" scaleWithText className="text-muted-foreground" />
         <Text variant="footnote" className="text-muted-foreground">
           {linked.meta}
         </Text>
@@ -171,7 +171,7 @@ function LinkedMeta({ info }: { info: CardInfo }) {
         <View className="flex-row items-center gap-1">
           <Icon
             as={info.due.overdue ? CalendarX : CalendarDays}
-            size={14}
+            size="sm"
             scaleWithText
             className={info.due.overdue ? 'text-destructive' : 'text-muted-foreground'}
           />
@@ -185,7 +185,7 @@ function LinkedMeta({ info }: { info: CardInfo }) {
       ) : null}
       {info.failed ? (
         <View className="flex-row items-center gap-1">
-          <Icon as={CloudAlert} size={14} scaleWithText className="text-destructive" />
+          <Icon as={CloudAlert} size="sm" scaleWithText className="text-destructive" />
           <Text variant="footnote" className="text-destructive">
             {BS.card.notSaved}
           </Text>
@@ -211,7 +211,7 @@ export function TaskCardBody({ info, largeText, lifted, className }: TaskCardBod
   return (
     <View
       className={cn(
-        'gap-2 rounded-lg border border-border bg-card p-3 dark:border-transparent',
+        'gap-2 rounded-control border border-border bg-card p-3 dark:border-transparent',
         lifted && 'border-input bg-card dark:bg-accent',
         info.linked?.stopped && 'opacity-60',
         className,

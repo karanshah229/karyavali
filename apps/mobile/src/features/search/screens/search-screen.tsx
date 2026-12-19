@@ -357,7 +357,7 @@ export function SearchScreen() {
     <View testID={TestIds.search.screen} className="flex-1 bg-background">
       <TabSubtitle />
       <SearchFilterBar
-        className="px-4 pb-2 pt-1"
+        className="px-gutter pb-stack pt-1"
         inputRef={inputRef}
         search={query}
         onSearchChange={(text) => {

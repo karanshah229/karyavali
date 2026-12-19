@@ -27,6 +27,7 @@ import { ActionSheet, ControlledSheet, type SheetAction } from '@/components/ui/
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
+import { IconTile } from '@/components/ui/icon-tile';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SheetHeader } from '@/components/ui/sheet-header';
@@ -1041,9 +1042,7 @@ function FileStep({
   return (
     <View className="gap-4">
       <View className="items-center gap-3 py-4">
-        <View className="h-16 w-16 items-center justify-center rounded-2xl bg-muted">
-          <Icon as={FileDown} size={32} className="text-primary" />
-        </View>
+        <IconTile icon={FileDown} />
         <Text variant="title3" className="text-center">
           {S.startTitle}
         </Text>
@@ -1079,10 +1078,10 @@ function FileStep({
         role="button"
         accessibilityState={{ expanded: jiraOpen }}
         accessibilityLabel={S.jiraHelp}
-        className="min-h-12 flex-row items-center justify-between rounded-xl bg-card px-4 py-3"
+        className="min-h-12 flex-row items-center justify-between rounded-group bg-card px-4 py-3"
       >
         <Text className="text-primary">{S.jiraHelp}</Text>
-        <Icon as={ChevronDown} size={18} className="text-muted-foreground" />
+        <Icon as={ChevronDown} size="md" className="text-muted-foreground" />
       </Pressable>
       {jiraOpen ? (
         <View className="gap-1 px-2">
@@ -1179,7 +1178,7 @@ function ReviewStep({
   const total = payload.tasks.length;
   return (
     <View className="gap-4">
-      <View testID={TestIds.import.summary} accessible className="gap-1 rounded-xl bg-card p-4">
+      <View testID={TestIds.import.summary} accessible className="gap-1 rounded-group bg-card p-4">
         <Text variant="headline">{fmt(S.summaryTasks, { n: sum.tasks, m: sum.subtasks })}</Text>
         <Text>
           {targetInfo.kind === 'existing'
@@ -1214,7 +1213,7 @@ function ReviewStep({
           </Text>
           {shown.map((p, i) => (
             <View key={i} testID={TestIds.import.problem(i)} className="flex-row gap-2 px-2">
-              <Icon as={AlertTriangle} size={16} className="mt-0.5 text-destructive" />
+              <Icon as={AlertTriangle} size="sm" className="mt-0.5 text-destructive" />
               <Text className="flex-1">{problemText(p)}</Text>
             </View>
           ))}
@@ -1294,9 +1293,7 @@ function ImportingBody({
   if (job.state === 'done')
     return (
       <View testID={TestIds.import.done} className="items-center gap-3 py-6">
-        <View className="h-16 w-16 items-center justify-center rounded-2xl bg-muted">
-          <Icon as={CircleCheck} size={32} className="text-primary" />
-        </View>
+        <IconTile icon={CircleCheck} />
         <Text variant="title3" role="heading">
           {plural(job.written, { one: S.doneTitleOne, other: S.doneTitle })}
         </Text>
@@ -1317,7 +1314,7 @@ function ImportingBody({
   if (job.state === 'stopped')
     return (
       <View testID={TestIds.import.stopped} className="items-center gap-3 py-6">
-        <Icon as={AlertTriangle} size={32} className="text-destructive" />
+        <IconTile icon={AlertTriangle} tone="destructive" />
         <Text variant="title3" role="heading">
           {S.stoppedTitle}
         </Text>

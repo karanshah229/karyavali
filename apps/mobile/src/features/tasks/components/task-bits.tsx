@@ -81,7 +81,7 @@ export function PendingChip({ testID, className }: { testID?: string; className?
       accessible
       accessibilityLabel={T.detail.pendingLabel}
     >
-      <Icon as={CloudUpload} size={14} className="text-muted-foreground" />
+      <Icon as={CloudUpload} size="sm" className="text-muted-foreground" />
       <Text variant="footnote" className="text-muted-foreground">
         {T.detail.pending}
       </Text>

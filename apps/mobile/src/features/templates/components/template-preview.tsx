@@ -26,6 +26,7 @@ import { TestIds } from '@/constants/test-ids';
 import { FS } from '@/features/fields/strings';
 import { ProjectIcon } from '@/features/projects/components/project-icon';
 import { ruleText } from '@/features/rules/domain/rule-draft';
+import { RowHairline } from '@/features/tasks/components/property-row';
 import { TagDot } from '@/features/tasks/components/tag-pill';
 import { fmt } from '@/i18n';
 
@@ -126,7 +127,7 @@ export function TemplatePreview({
           <Section title={TS.j23.fields}>
             {t.fieldDefs.map((f) => (
               <View key={f.id} className="min-h-11 flex-row items-center gap-3 bg-card px-4 py-2">
-                <Icon as={fieldTypeIcon(f.type)} size={18} className="text-muted-foreground" />
+                <Icon as={fieldTypeIcon(f.type)} size="md" className="text-muted-foreground" />
                 <Text className="flex-1">{f.name}</Text>
                 <Text variant="muted">
                   {f.type === 'select'
@@ -142,7 +143,7 @@ export function TemplatePreview({
           <Section title={TS.j23.rules} footer={TS.j23.rulesNote}>
             {t.rules.map((r, i) => (
               <View key={`${r.name}-${i}`} className="flex-row gap-3 bg-card px-4 py-3">
-                <Icon as={Zap} size={18} className="mt-0.5 text-primary" />
+                <Icon as={Zap} size="md" className="mt-0.5 text-primary" />
                 <View className="flex-1 gap-0.5">
                   <Text className="font-semibold">{r.name}</Text>
                   <Text variant="muted">{ruleText(r, names)}</Text>
@@ -163,7 +164,9 @@ export function TemplatePreview({
                 </View>
               );
             })}
-            <View className="min-h-12 flex-row items-center gap-3 border-t border-border bg-card px-4 py-2">
+            <View className="min-h-12 flex-row items-center gap-3 bg-card px-4 py-2">
+              {/* Inset hairline (O2) from the row text. */}
+              <RowHairline top inset={16} />
               <Text className="flex-1">{TS.j23.addStarter}</Text>
               <Switch
                 testID={TestIds.templates.previewStarterSwitch}
@@ -200,7 +203,7 @@ function Section({
       <Text variant="section" role="heading" className="px-4">
         {title}
       </Text>
-      {plain ? children : <View className="overflow-hidden rounded-xl">{children}</View>}
+      {plain ? children : <View className="overflow-hidden rounded-group">{children}</View>}
       {footer ? (
         <Text variant="footnote" className="px-4 text-muted-foreground">
           {footer}

@@ -678,7 +678,7 @@ const BoardColumnView = React.memo(function BoardColumnView({
         opacity: followsOriginal ? 0.4 : 1,
       }}
       className={cn(
-        'mt-2 rounded-xl bg-muted pt-1',
+        'mt-2 rounded-group bg-muted pt-1',
         highlighted && !followsOriginal && 'bg-primary-tint',
       )}
     >
@@ -707,7 +707,7 @@ const BoardColumnView = React.memo(function BoardColumnView({
             accessibilityLabel={fmt(BS.columnMenu.label, { status: column.name })}
             className="size-12 items-center justify-center rounded-full active:bg-accent"
           >
-            <Icon as={Ellipsis} size={20} className="text-muted-foreground" />
+            <Icon as={Ellipsis} size="md" className="text-muted-foreground" />
           </Pressable>
         ) : null}
       </View>
@@ -825,9 +825,9 @@ const BoardColumnView = React.memo(function BoardColumnView({
               onPress={() => onAddTask(columnId)}
               role="button"
               accessibilityLabel={fmt(BS.addTaskLabel, { status: column.name })}
-              className="min-h-12 flex-row items-center gap-2 rounded-lg px-2 active:bg-accent"
+              className="min-h-12 flex-row items-center gap-2 rounded-control px-2 active:bg-accent"
             >
-              <Icon as={Plus} size={18} scaleWithText className="text-primary" />
+              <Icon as={Plus} size="md" scaleWithText className="text-primary" />
               <Text className="flex-1 text-primary">{BS.addTask.replace('+ ', '')}</Text>
             </Pressable>
           ) : null}
@@ -1066,7 +1066,7 @@ function LaneHeader({
         lane.kind === 'person' ? (
           <PersonAvatar name={lane.title} size="sm" />
         ) : lane.kind === 'priority' && lane.priority ? (
-          <PriorityIcon priority={lane.priority} size={16} />
+          <PriorityIcon priority={lane.priority} />
         ) : lane.kind === 'tag' ? (
           <View className="size-2.5 rounded-full bg-primary" />
         ) : null

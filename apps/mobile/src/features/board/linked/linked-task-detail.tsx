@@ -223,7 +223,7 @@ function LinkedTaskBody({
               accessibilityRole="button"
               accessibilityLabel={LS.linked.more}
             >
-              <Icon as={Ellipsis} size={24} className="text-primary" />
+              <Icon as={Ellipsis} size="lg" className="text-primary" />
             </Pressable>
           ),
         }}
@@ -257,7 +257,7 @@ function LinkedTaskBody({
             ·
           </Text>
           <View className="min-h-12 flex-row items-center gap-1">
-            <Icon as={Layers} size={14} scaleWithText className="text-muted-foreground" />
+            <Icon as={Layers} size="sm" scaleWithText className="text-muted-foreground" />
             {task.pending && !originalId ? (
               <PendingChip testID={TestIds.task.pendingChip} />
             ) : (
@@ -330,11 +330,11 @@ function LinkedTaskBody({
         {/* Title row: layers tile in place of the circle · read-only title */}
         <View className="mt-3 flex-row items-start gap-3">
           <View
-            className="mt-1 size-6 items-center justify-center rounded-md bg-muted"
+            className="mt-1 size-6 items-center justify-center rounded-badge bg-muted"
             importantForAccessibility="no-hide-descendants"
             accessibilityElementsHidden
           >
-            <Icon as={Layers} size={16} className="text-muted-foreground" />
+            <Icon as={Layers} size="sm" className="text-muted-foreground" />
           </View>
           <Text testID={TestIds.task.title} variant="title3" role="heading" className="flex-1">
             {task.title}

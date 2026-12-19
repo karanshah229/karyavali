@@ -234,7 +234,7 @@ function CurrentRow({ project }: { project: ProjectDoc }) {
           {LS.picker.current}
         </Text>
       </View>
-      <Icon as={Check} size={20} className="text-primary" />
+      <Icon as={Check} size="md" className="text-primary" />
     </View>
   );
 }
@@ -331,11 +331,11 @@ function PickerRow({
         {mode === 'add' ? (
           <Icon
             as={checked ? CircleCheck : Circle}
-            size={24}
+            size="lg"
             className={checked ? 'text-primary' : 'text-muted-foreground'}
           />
         ) : Platform.OS === 'ios' && !dimmed ? (
-          <Icon as={ChevronRight} size={20} className="text-muted-foreground" />
+          <Icon as={ChevronRight} size="md" className="text-muted-foreground" />
         ) : null}
       </Pressable>
       {offline ? (
@@ -345,7 +345,7 @@ function PickerRow({
           accessibilityLiveRegion="polite"
           role="alert"
         >
-          <Icon as={WifiOff} size={16} className="text-destructive" />
+          <Icon as={WifiOff} size="sm" className="text-destructive" />
           <Text variant="footnote" className="flex-1 text-destructive">
             {LS.picker.offline}
           </Text>

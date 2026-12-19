@@ -25,7 +25,7 @@ export function TabSubtitle({ text }: { text?: string }) {
         accessible
         accessibilityLabel={S.shell.offlineLabel}
       >
-        <Icon as={CloudOff} size={16} className="text-muted-foreground" />
+        <Icon as={CloudOff} size="sm" className="text-muted-foreground" />
         <Text variant="subhead" className="flex-1 text-muted-foreground">
           {S.shell.offline}
         </Text>

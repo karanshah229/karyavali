@@ -38,6 +38,8 @@ export type CalloutProps = Omit<ViewProps, 'children'> & {
   tone?: CalloutTone;
   /** Leading 20 icon, scales with text. Leave out where the text needs the full width (P3 card). */
   icon?: LucideIcon;
+  /** A leading element in place of `icon`, in the same column (the spinner of "Moving to …"). */
+  leading?: React.ReactNode;
   /** Optional `headline` title, announced as a heading. */
   title?: string;
   titleTestID?: string;
@@ -65,6 +67,7 @@ export type CalloutProps = Omit<ViewProps, 'children'> & {
 export function Callout({
   tone = 'neutral',
   icon,
+  leading,
   title,
   titleTestID,
   children,
@@ -94,7 +97,9 @@ export function Callout({
           scaleWithText
           className={cn(toneClass.icon, title ? 'mt-0.5' : undefined)}
         />
-      ) : null}
+      ) : (
+        (leading ?? null)
+      )}
       <View className="flex-1 gap-1">
         {title ? (
           <Text testID={titleTestID} variant="headline" role="heading">

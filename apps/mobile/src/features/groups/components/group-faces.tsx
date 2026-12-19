@@ -19,7 +19,7 @@ export function GroupFaces({
   if (faces.length === 0)
     return (
       <View className="size-10 items-center justify-center rounded-full bg-primary-tint">
-        <Icon as={UsersRound} size={20} className="text-primary" />
+        <Icon as={UsersRound} size="md" className="text-primary" />
       </View>
     );
   return (

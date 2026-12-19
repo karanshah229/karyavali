@@ -4,12 +4,12 @@ import * as React from 'react';
 import { Platform, View } from 'react-native';
 
 import { Callout, type CalloutAction } from '@/components/callout';
-import { EmptyState } from '@/components/empty-state';
+import { EmptyRow, EmptyState } from '@/components/empty-state';
 import { ErrorLine } from '@/components/error-line';
 import { ListRow, ListSection } from '@/components/list-row';
+import { SearchField } from '@/components/search-filter-bar/search-field';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
-import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useGroups } from '@/data/groups';
@@ -88,14 +88,12 @@ export function PeopleScreen() {
         />
       </ListSection>
       {rows.length > 0 ? (
-        <Input
+        <SearchField
           testID={TestIds.people.searchInput}
           value={query}
           onChangeText={setQuery}
           placeholder={S.people.search}
-          accessibilityLabel={S.people.search}
-          autoCorrect={false}
-          returnKeyType="search"
+          plainText
         />
       ) : null}
       <PermissionCard
@@ -148,14 +146,14 @@ export function PeopleScreen() {
         </View>
       ) : null}
       {noneOnApp ? (
-        <Text testID={TestIds.people.noneOnApp} variant="muted">
-          {S.people.noneOnApp}
-        </Text>
+        <ListSection>
+          <EmptyRow testID={TestIds.people.noneOnApp} text={S.people.noneOnApp} />
+        </ListSection>
       ) : null}
       {query && visible.length === 0 ? (
-        <Text variant="muted" className="py-4 text-center">
-          {fmt(S.people.noResults, { q: query.trim() })}
-        </Text>
+        <ListSection>
+          <EmptyRow text={fmt(S.people.noResults, { q: query.trim() })} />
+        </ListSection>
       ) : null}
     </View>
   );

@@ -280,7 +280,7 @@ function CandidateRow({
         .filter(Boolean)
         .join('. ')}
     >
-      <Icon as={meta.icon} size={18} scaleWithText className={meta.fg} />
+      <Icon as={meta.icon} size="md" scaleWithText className={meta.fg} />
       <View className="flex-1">
         <Text numberOfLines={2}>{candidate.title}</Text>
         <View className="flex-row flex-wrap gap-x-2">

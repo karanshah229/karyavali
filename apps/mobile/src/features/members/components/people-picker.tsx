@@ -4,6 +4,8 @@ import * as React from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
 import { Callout } from '@/components/callout';
+import { EmptyRow } from '@/components/empty-state';
+import { ListSection } from '@/components/list-row';
 import { PersonAvatar } from '@/components/person-avatar';
 import { SearchField } from '@/components/search-filter-bar/search-field';
 import { Button } from '@/components/ui/button';
@@ -452,7 +454,7 @@ function PickerBody({
             maxLength={40}
             {...groupNameKeys}
             autoCapitalize="words"
-            className="min-h-12 rounded-md border border-input bg-card px-3 py-2 text-foreground ios:text-body-ios android:text-body-android"
+            className="min-h-12 rounded-control border border-input bg-card px-3 py-2 text-foreground ios:text-body-ios android:text-body-android"
           />
         ) : null}
         <SearchField
@@ -529,13 +531,12 @@ function PickerBody({
           </Text>
         ) : null}
         {query.trim() && sections.length === 0 ? (
-          <Text
-            testID={TestIds.peoplePicker.noResults}
-            variant="muted"
-            className="py-2 text-center"
-          >
-            {fmt(P.noResults, { q: query.trim() })}
-          </Text>
+          <ListSection>
+            <EmptyRow
+              testID={TestIds.peoplePicker.noResults}
+              text={fmt(P.noResults, { q: query.trim() })}
+            />
+          </ListSection>
         ) : null}
       </View>
 
@@ -735,7 +736,7 @@ function PickerRowView({
           selected ? 'border-primary bg-primary' : 'border-input',
         )}
       >
-        {selected ? <Icon as={Check} size={14} className="text-primary-foreground" /> : null}
+        {selected ? <Icon as={Check} size="sm" className="text-primary-foreground" /> : null}
       </View>
     </Pressable>
   );
@@ -775,7 +776,7 @@ function GroupRowView({
       <View className="size-10 flex-row items-center">
         {faces.length === 0 ? (
           <View className="size-10 items-center justify-center rounded-full bg-primary-tint">
-            <Icon as={UsersRound} size={20} className="text-primary" />
+            <Icon as={UsersRound} size="md" className="text-primary" />
           </View>
         ) : (
           faces.map((id, i) => {
@@ -807,9 +808,9 @@ function GroupRowView({
         )}
       >
         {check === 'all' ? (
-          <Icon as={Check} size={14} className="text-primary-foreground" />
+          <Icon as={Check} size="sm" className="text-primary-foreground" />
         ) : check === 'some' ? (
-          <Icon as={Minus} size={14} className="text-primary-foreground" />
+          <Icon as={Minus} size="sm" className="text-primary-foreground" />
         ) : null}
       </View>
     </Pressable>
@@ -836,7 +837,7 @@ function ActionRow({
       className="min-h-14 flex-row items-center gap-3 px-4 py-2 active:bg-accent"
     >
       <View className="size-10 items-center justify-center rounded-full bg-primary-tint">
-        <Icon as={icon} size={20} className="text-primary" />
+        <Icon as={icon} size="md" className="text-primary" />
       </View>
       <Text className="flex-1 text-primary">{label}</Text>
     </Pressable>
@@ -873,7 +874,7 @@ function SelectedStrip({
               size="sm"
             />
             <Text variant="subhead">{p.name.split(/\s+/)[0]}</Text>
-            <Icon as={X} size={14} className="text-muted-foreground" />
+            <Icon as={X} size="sm" className="text-muted-foreground" />
           </Pressable>
         ))}
       </View>
@@ -956,7 +957,7 @@ function AddByNumberPage({
               accessibilityLabel={`${P.name}. ${P.nameHelp}`}
               autoCapitalize="words"
               maxLength={100}
-              className="min-h-12 rounded-md border border-input bg-card px-3 py-2 text-foreground ios:text-body-ios android:text-body-android"
+              className="min-h-12 rounded-control border border-input bg-card px-3 py-2 text-foreground ios:text-body-ios android:text-body-android"
             />
             <Text variant="footnote" className="text-muted-foreground">
               {P.nameHelp}

@@ -103,7 +103,7 @@ function RestoreRow({
             accessibilityLabel={actionA11y ?? actionLabel}
             className="min-h-12 flex-row items-center gap-1 px-gutter"
           >
-            <Icon as={actionIcon} size={16} className="text-primary" />
+            <Icon as={actionIcon} size="sm" className="text-primary" />
             <Text variant="subhead" className="font-semibold text-primary">
               {actionLabel}
             </Text>
@@ -123,7 +123,7 @@ function linkedTile(task: TaskDoc) {
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
     >
-      <Icon as={Layers} size={16} className="text-muted-foreground" />
+      <Icon as={Layers} size="sm" className="text-muted-foreground" />
     </View>
   );
 }

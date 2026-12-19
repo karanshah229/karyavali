@@ -526,9 +526,9 @@ export function ProjectScreen() {
           accessible
           accessibilityLabel={BS.newTask}
         >
-          <Skeleton className="h-10 w-full rounded-lg" />
+          <Skeleton className="h-10 w-full rounded-control" />
           {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-20 w-full rounded-lg" />
+            <Skeleton key={i} className="h-20 w-full rounded-control" />
           ))}
         </View>
       </View>
@@ -681,7 +681,7 @@ export function ProjectScreen() {
               accessibilityLabel={BS.unarchive}
               className="min-h-12 flex-row items-center gap-1 px-2"
             >
-              <Icon as={ArchiveRestore} size={16} className="text-primary" />
+              <Icon as={ArchiveRestore} size="sm" className="text-primary" />
               <Text variant="subhead" className="text-primary">
                 {BS.unarchive}
               </Text>
@@ -690,7 +690,7 @@ export function ProjectScreen() {
         </View>
       ) : null}
       <SearchFilterBar
-        className="mx-4"
+        className="mx-gutter"
         search={search}
         onSearchChange={setSearch}
         placeholder={BS.searchPlaceholder}

@@ -124,7 +124,7 @@ export function TableView({
   const sortIcon = (key: TableColumn | 'task') => {
     const state = headerSortState(filters, key, ctx.fieldDefs);
     return state ? (
-      <Icon as={state === 'asc' ? ArrowUp : ArrowDown} size={14} className="text-primary" />
+      <Icon as={state === 'asc' ? ArrowUp : ArrowDown} size="sm" className="text-primary" />
     ) : null;
   };
 
@@ -176,7 +176,7 @@ export function TableView({
               accessibilityLabel={LS.table.columns}
               className="size-12 items-center justify-center"
             >
-              <Icon as={SlidersHorizontal} size={18} className="text-primary" />
+              <Icon as={SlidersHorizontal} size="md" className="text-primary" />
             </Pressable>
           </View>
           <View className="flex-1 overflow-hidden">
@@ -252,12 +252,12 @@ export function TableView({
                           {c === 'status' ? (
                             <Icon
                               as={STATUS_ICON[t.statusCategory]}
-                              size={14}
+                              size="sm"
                               className={STATUS_CLASS[t.statusCategory]}
                             />
                           ) : null}
                           {c === 'due' && cell.tone === 'destructive' ? (
-                            <Icon as={CalendarX} size={14} className="text-destructive" />
+                            <Icon as={CalendarX} size="sm" className="text-destructive" />
                           ) : null}
                           <Text
                             variant="footnote"
@@ -293,7 +293,7 @@ export function TableView({
               accessibilityLabel={LS.table.addTask.replace('+ ', '')}
               className="min-h-12 flex-row items-center gap-1 px-2 active:bg-accent"
             >
-              <Icon as={Plus} size={18} className="text-primary" />
+              <Icon as={Plus} size="md" className="text-primary" />
               <Text className="text-primary">{LS.table.addTask.replace('+ ', '')}</Text>
             </Pressable>
           ) : null}
@@ -376,8 +376,8 @@ function FrozenCell({
           importantForAccessibility="no-hide-descendants"
           accessibilityElementsHidden
         >
-          <View className="size-6 items-center justify-center rounded-md bg-muted">
-            <Icon as={Layers} size={16} className="text-muted-foreground" />
+          <View className="size-6 items-center justify-center rounded-badge bg-muted">
+            <Icon as={Layers} size="sm" className="text-muted-foreground" />
           </View>
         </View>
       ) : (
@@ -396,7 +396,7 @@ function FrozenCell({
         >
           <Icon
             as={STATUS_ICON[task.statusCategory]}
-            size={24}
+            size="lg"
             className={STATUS_CLASS[task.statusCategory]}
           />
         </Pressable>

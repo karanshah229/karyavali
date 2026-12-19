@@ -841,7 +841,7 @@ export function TaskDetail({
               testID={TestIds.taskCollab.accessNote}
               className="flex-row items-center gap-1.5 pb-1"
             >
-              <Icon as={UserRound} size={14} scaleWithText className="text-muted-foreground" />
+              <Icon as={UserRound} size="sm" scaleWithText className="text-muted-foreground" />
               <Text variant="footnote" className="flex-1 text-muted-foreground">
                 {CS.taskOnly.note}
               </Text>
@@ -1032,7 +1032,7 @@ export function TaskDetail({
                     {dueText}
                   </Text>
                   {recurrence && !done ? (
-                    <Icon as={Repeat} size={14} className="text-muted-foreground" />
+                    <Icon as={Repeat} size="sm" className="text-muted-foreground" />
                   ) : null}
                   {dueKind === 'overdue' ? (
                     <Text variant="footnote" className="text-destructive">

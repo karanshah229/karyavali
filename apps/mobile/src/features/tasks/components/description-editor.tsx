@@ -300,7 +300,7 @@ function ToolButton({
       testID={testID}
       onPress={onPress}
       className={cn(
-        'h-12 min-w-12 items-center justify-center rounded-md px-1 active:bg-accent',
+        'h-12 min-w-12 items-center justify-center rounded-control px-1 active:bg-accent',
         (selected || expanded) && 'bg-accent',
       )}
       accessibilityRole="button"
@@ -348,7 +348,7 @@ export function FormatToolbar({
               label={tool.label}
               onPress={() => onFormat(tool.format)}
             >
-              <Icon as={tool.icon} size={20} />
+              <Icon as={tool.icon} size="md" />
             </ToolButton>
           ))}
           <ToolButton
@@ -357,7 +357,7 @@ export function FormatToolbar({
             expanded={levels}
             onPress={() => setLevels((open) => !open)}
           >
-            <Icon as={Heading} size={20} />
+            <Icon as={Heading} size="md" />
           </ToolButton>
           {onPasteImage ? (
             <ToolButton
@@ -365,19 +365,19 @@ export function FormatToolbar({
               label={T.editor.pasteImage}
               onPress={onPasteImage}
             >
-              <Icon as={ClipboardPaste} size={20} />
+              <Icon as={ClipboardPaste} size="md" />
             </ToolButton>
           ) : null}
         </View>
         <Pressable
           testID={TestIds.editor.done}
           onPress={onDone}
-          className="h-12 shrink-0 flex-row items-center gap-1 rounded-md px-3 active:bg-accent"
+          className="h-12 shrink-0 flex-row items-center gap-1 rounded-control px-3 active:bg-accent"
           accessibilityRole="button"
           accessibilityLabel={T.editor.done}
           {...shortcutHint()}
         >
-          <Icon as={Check} size={18} className="text-primary" />
+          <Icon as={Check} size="md" className="text-primary" />
           <Text className="font-semibold text-primary">{T.editor.done}</Text>
         </Pressable>
       </View>

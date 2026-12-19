@@ -30,7 +30,7 @@ export function ErrorLine({ message, testID, className, tone = 'error' }: ErrorL
       accessibilityLabel={message}
     >
       {tone === 'error' ? (
-        <Icon as={CircleAlert} size={18} className={cn('mt-0.5', color)} />
+        <Icon as={CircleAlert} size="md" className={cn('mt-0.5', color)} />
       ) : null}
       <Text variant="subhead" className={cn('flex-1', color)}>
         {message}

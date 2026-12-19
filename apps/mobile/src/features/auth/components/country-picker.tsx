@@ -138,7 +138,7 @@ const CountryRow = React.memo(function CountryRow({
       <Text importantForAccessibility="no">{flagOf(country.region)}</Text>
       <Text className="flex-1">{country.name}</Text>
       <Text variant="muted">+{country.callingCode}</Text>
-      {selected ? <Icon as={Check} size={18} className="text-primary" /> : null}
+      {selected ? <Icon as={Check} size="md" className="text-primary" /> : null}
     </Pressable>
   );
 });

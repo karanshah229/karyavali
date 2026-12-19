@@ -61,7 +61,7 @@ export function WelcomeScreen() {
         <View className="mt-10 gap-6">
           {S.welcome.features.map((f, i) => (
             <View key={f.title} className="flex-row gap-4" accessible>
-              <Icon as={ICONS[i] ?? Columns3} size={28} className="mt-0.5 text-primary" />
+              <Icon as={ICONS[i] ?? Columns3} size="lg" className="mt-0.5 text-primary" />
               <View className="flex-1">
                 <Text variant="headline">{f.title}</Text>
                 <Text variant="subhead" className="text-muted-foreground">

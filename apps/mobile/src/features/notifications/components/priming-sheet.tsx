@@ -3,7 +3,7 @@ import * as React from 'react';
 import { Keyboard, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
-import { Icon } from '@/components/ui/icon';
+import { IconTile } from '@/components/ui/icon-tile';
 import { Sheet, SheetView, type SheetRef } from '@/components/ui/sheet';
 import { SheetFooter, SheetHeader } from '@/components/ui/sheet-header';
 import { Text } from '@/components/ui/text';
@@ -39,9 +39,7 @@ export function PrimingSheetHost() {
       <SheetView testID={TestIds.notify.primingCard}>
         <SheetHeader title={title} />
         <View className="flex-row items-start gap-3 px-4">
-          <View className="size-12 items-center justify-center rounded-control bg-primary-tint">
-            <Icon as={BellRing} size="lg" className="text-primary" />
-          </View>
+          <IconTile icon={BellRing} />
           <Text variant="muted" className="flex-1">
             {NS.priming.body}
           </Text>

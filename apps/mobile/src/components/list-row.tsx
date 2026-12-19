@@ -10,6 +10,7 @@ import {
   type AccessibilityActionInfo,
 } from 'react-native';
 
+import { GroupItem, groupPosition } from '@/components/row-group';
 import { Icon } from '@/components/ui/icon';
 import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
@@ -62,6 +63,8 @@ type ListRowProps = {
   primary?: boolean;
   /** Not pressable for now: dimmed and read as disabled. */
   disabled?: boolean;
+  /** A row that opens choices under it (the Copy sheet's Project row): read as expanded or not. */
+  expanded?: boolean;
   testID?: string;
   accessibilityLabel?: string;
   accessibilityHint?: string;
@@ -102,6 +105,7 @@ export function ListRow({
   destructive,
   primary,
   disabled,
+  expanded,
   testID,
   accessibilityLabel,
   accessibilityHint,
@@ -212,7 +216,9 @@ export function ListRow({
         ? selectionRole === 'button'
           ? { selected }
           : { checked: selected, selected }
-        : undefined;
+        : expanded !== undefined
+          ? { expanded }
+          : undefined;
     main = (
       <Pressable
         testID={testID}
@@ -312,8 +318,8 @@ export function ListSection({
 
 /**
  * One item of a group in a virtualised list (FlashList / FlatList), where the group cannot be a
- * single view: the 16 gutter, `--card` fill, the group radius on the first and last item, and the
- * position its `ListRow` uses for the hairline.
+ * single view: a `GroupItem` (the 16 gutter, `--card` fill, the group radius on the first and last
+ * item) that also passes the position its `ListRow` uses for the hairline.
  */
 export function ListGroupItem({
   first,
@@ -321,16 +327,11 @@ export function ListGroupItem({
   children,
 }: ListPosition & { children: React.ReactNode }) {
   const position = React.useMemo(() => ({ first, last }), [first, last]);
+  // The same slot as `GroupItem` (gutter, fill, corners); the `ListRow` inside draws the hairline.
   return (
-    <View
-      className={cn(
-        'mx-gutter overflow-hidden bg-card',
-        first && 'rounded-t-group',
-        last && 'rounded-b-group',
-      )}
-    >
+    <GroupItem position={groupPosition(!first, !last)}>
       <ListPositionContext.Provider value={position}>{children}</ListPositionContext.Provider>
-    </View>
+    </GroupItem>
   );
 }
 

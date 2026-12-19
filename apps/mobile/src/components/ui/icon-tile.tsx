@@ -15,35 +15,40 @@ const TILE = {
   md: { box: 'size-10', icon: 20 },
 } as const;
 
+/** `primary` by default; `destructive` for a stopped or failed result (the import that stopped). */
+const TONE = {
+  primary: { box: 'bg-primary-tint', icon: 'text-primary' },
+  destructive: { box: 'bg-destructive-tint', icon: 'text-destructive' },
+} as const;
+
 /**
  * The one icon-tile shape (audit P4/P14, F20): a square with the control radius 12, `--primary-tint`
- * fill and the icon in `--primary`. Decorative: the title next to it says what it means, so it is
+ * fill and the icon in `--primary` (or the destructive pair, for a stopped result). Decorative: the title next to it says what it means, so it is
  * hidden from screen readers.
  */
 export function IconTile({
   icon,
   size = 'lg',
+  tone = 'primary',
   className,
   testID,
 }: {
   icon: LucideIcon;
   size?: keyof typeof TILE;
+  tone?: keyof typeof TONE;
   className?: string;
   testID?: string;
 }) {
   const tile = TILE[size];
+  const colors = TONE[tone];
   return (
     <View
       testID={testID}
-      className={cn(
-        'items-center justify-center rounded-control bg-primary-tint',
-        tile.box,
-        className,
-      )}
+      className={cn('items-center justify-center rounded-control', colors.box, tile.box, className)}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Icon as={icon} size={tile.icon} className="text-primary" />
+      <Icon as={icon} size={tile.icon} className={colors.icon} />
     </View>
   );
 }

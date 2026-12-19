@@ -303,7 +303,7 @@ export function CalendarView({
         accessibilityLabel={dayLabel(d.key, stat, isSel)}
         accessibilityState={{ selected: isSel }}
         className={cn(
-          'min-h-12 flex-1 items-center justify-center gap-0.5 rounded-lg py-1',
+          'min-h-12 flex-1 items-center justify-center gap-0.5 rounded-control py-1',
           isSel && 'border-[1.5px] border-primary',
           hot && 'bg-primary-tint',
         )}
@@ -334,7 +334,7 @@ export function CalendarView({
         {stat && stat.count > 0 ? (
           <View className="flex-row items-center gap-0.5">
             {stat.overdue > 0 ? (
-              <Icon as={CircleAlert} size={10} className="text-destructive" />
+              <Icon as={CircleAlert} size="sm" className="text-destructive" />
             ) : null}
             <Text
               variant="caption"
@@ -367,7 +367,7 @@ export function CalendarView({
           accessibilityLabel={largeText ? LS.calendar.prevWeek : LS.calendar.prevMonth}
           className="size-12 items-center justify-center"
         >
-          <Icon as={ChevronLeft} size={22} className="text-primary" />
+          <Icon as={ChevronLeft} size="lg" className="text-primary" />
         </Pressable>
         <Text
           testID={TestIds.calendar.monthTitle}
@@ -386,7 +386,7 @@ export function CalendarView({
           accessibilityLabel={largeText ? LS.calendar.nextWeek : LS.calendar.nextMonth}
           className="size-12 items-center justify-center"
         >
-          <Icon as={ChevronRight} size={22} className="text-primary" />
+          <Icon as={ChevronRight} size="lg" className="text-primary" />
         </Pressable>
         {showToday ? (
           <Pressable
@@ -553,7 +553,7 @@ export function CalendarView({
             },
             ghostStyle,
           ]}
-          className="rounded-lg border border-input bg-card px-3 py-2"
+          className="rounded-control border border-input bg-card px-3 py-2"
         >
           <Text numberOfLines={1}>{drag.title}</Text>
         </Animated.View>
@@ -670,7 +670,7 @@ function AgendaRow({
           <View className="size-8 items-center justify-center">
             <Icon
               as={STATUS_ICON[task.statusCategory]}
-              size={20}
+              size="md"
               className={STATUS_CLASS[task.statusCategory]}
             />
           </View>
@@ -685,7 +685,7 @@ function AgendaRow({
                 {title}
               </Text>
               {task.recurrence ? (
-                <Icon as={Repeat} size={14} className="text-muted-foreground" />
+                <Icon as={Repeat} size="sm" className="text-muted-foreground" />
               ) : null}
             </View>
             {info ? <TaskMeta info={info} /> : null}

@@ -1,10 +1,10 @@
-import { Check, ChevronRight, Pencil, Trash2 } from 'lucide-react-native';
+import { Pencil, Trash2 } from 'lucide-react-native';
 import * as React from 'react';
-import { Platform, Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { validateTemplateName } from '@karyavali/shared';
 
-import { ListSection } from '@/components/list-row';
+import { ListRow, ListSection } from '@/components/list-row';
 import { ActionSheet } from '@/components/ui/action-sheet';
 import {
   AlertDialog,
@@ -15,7 +15,6 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -51,31 +50,19 @@ export function TemplatesPage({ chosenId, saved, onBlank, onOpen }: Props) {
       testID={TestIds.templates.screen}
       contentContainerStyle={{ padding: 16, gap: 24, paddingBottom: 48 }}
     >
-      <View className="overflow-hidden rounded-xl">
-        <Pressable
+      <ListSection>
+        <ListRow
           testID={TestIds.templates.blank}
+          title={TS.j22.blank}
+          subtitle={TS.j22.blankSubtitle}
+          selected={chosenId === null}
           onPress={onBlank}
-          role="radio"
-          accessibilityState={{ checked: chosenId === null, selected: chosenId === null }}
-          accessibilityLabel={`${TS.j22.blank}, ${TS.j22.blankSubtitle}`}
-          className="min-h-12 flex-row items-center gap-3 bg-card px-4 py-3 active:bg-accent"
-        >
-          <View className="flex-1 gap-0.5">
-            <Text>{TS.j22.blank}</Text>
-            <Text variant="muted">{TS.j22.blankSubtitle}</Text>
-          </View>
-          {chosenId === null ? <Icon as={Check} size={20} className="text-primary" /> : null}
-        </Pressable>
-      </View>
+        />
+      </ListSection>
 
       <ListSection header={TS.j22.starters}>
         {builtInEntries().map((entry, i, all) => (
-          <TemplateRow
-            key={entry.id}
-            entry={entry}
-            last={i === all.length - 1}
-            onPress={() => onOpen(entry)}
-          />
+          <TemplateRow key={entry.id} entry={entry} onPress={() => onOpen(entry)} />
         ))}
       </ListSection>
 
@@ -85,7 +72,6 @@ export function TemplatesPage({ chosenId, saved, onBlank, onOpen }: Props) {
             <TemplateRow
               key={entry.id}
               entry={entry}
-              last={i === saved.length - 1}
               onPress={() => onOpen(entry)}
               onLongPress={() => setMenuFor(entry)}
               actions={[
@@ -141,45 +127,35 @@ export function TemplatesPage({ chosenId, saved, onBlank, onOpen }: Props) {
 
 function TemplateRow({
   entry,
-  last,
   onPress,
   onLongPress,
   actions,
   onAction,
 }: {
   entry: TemplateEntry;
-  last: boolean;
   onPress(): void;
   onLongPress?: () => void;
   actions?: { name: string; label: string }[];
   onAction?: (name: string) => void;
 }) {
   return (
-    <Pressable
+    <ListRow
       testID={TestIds.templates.row(entry.id)}
+      avatar={
+        <ProjectIcon
+          name={entry.template.name}
+          color={entry.template.color}
+          avatar={entry.template.icon}
+        />
+      }
+      title={entry.template.name}
+      subtitle={entry.subtitle}
+      navigates
       onPress={onPress}
       onLongPress={onLongPress}
-      role="button"
-      accessibilityLabel={`${entry.template.name}, ${entry.subtitle}`}
       accessibilityActions={actions}
       onAccessibilityAction={(e) => onAction?.(e.nativeEvent.actionName)}
-      className={`min-h-12 flex-row items-center gap-3 bg-card px-4 py-3 active:bg-accent ${
-        last ? '' : 'border-b border-border'
-      }`}
-    >
-      <ProjectIcon
-        name={entry.template.name}
-        color={entry.template.color}
-        avatar={entry.template.icon}
-      />
-      <View className="flex-1 gap-0.5">
-        <Text>{entry.template.name}</Text>
-        <Text variant="muted">{entry.subtitle}</Text>
-      </View>
-      {Platform.OS === 'ios' ? (
-        <Icon as={ChevronRight} size={18} className="text-muted-foreground" />
-      ) : null}
-    </Pressable>
+    />
   );
 }
 

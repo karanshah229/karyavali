@@ -353,7 +353,7 @@ export function Composer({
           className="flex-row items-center gap-2 bg-destructive-tint px-4 py-2"
           accessibilityRole="alert"
         >
-          <Icon as={CircleAlert} size={16} className="text-destructive" />
+          <Icon as={CircleAlert} size="sm" className="text-destructive" />
           <Text variant="subhead" className="flex-1 text-destructive">
             {CS.composer.rejected}
           </Text>
@@ -385,7 +385,7 @@ export function Composer({
             accessibilityRole="button"
             accessibilityLabel={CS.composer.cancelContext}
           >
-            <Icon as={X} size={18} className="text-muted-foreground" />
+            <Icon as={X} size="md" className="text-muted-foreground" />
           </Pressable>
         </View>
       ) : null}
@@ -403,7 +403,7 @@ export function Composer({
                 accessibilityRole="button"
                 accessibilityLabel={fmt(AS.composer.remove, { name: file.name })}
               >
-                <Icon as={X} size={14} className="text-background" />
+                <Icon as={X} size="sm" className="text-background" />
               </Pressable>
             </View>
           ))}
@@ -429,7 +429,7 @@ export function Composer({
             accessibilityRole="button"
             accessibilityLabel={AS.composer.attach}
           >
-            <Icon as={Paperclip} size={22} className="text-muted-foreground" />
+            <Icon as={Paperclip} size="lg" className="text-muted-foreground" />
           </Pressable>
         ) : null}
         <TextInput
@@ -461,7 +461,7 @@ export function Composer({
         >
           <Icon
             as={editing ? Check : ArrowUp}
-            size={22}
+            size="lg"
             className={canSend ? 'text-primary-foreground' : 'text-muted-foreground'}
           />
         </Pressable>

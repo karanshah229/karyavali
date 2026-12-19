@@ -181,7 +181,7 @@ export function TaskPickerSheet({
       >
         <Icon
           as={STATUS_ICON[r.task.statusCategory]}
-          size={20}
+          size="md"
           className={STATUS_CLASS[r.task.statusCategory]}
         />
         <View className="flex-1">
@@ -209,7 +209,7 @@ export function TaskPickerSheet({
         </View>
         <Icon
           as={isAdded || r.state === 'already' ? CircleCheck : Circle}
-          size={24}
+          size="lg"
           className={isAdded ? 'text-primary' : 'text-muted-foreground'}
         />
       </Pressable>

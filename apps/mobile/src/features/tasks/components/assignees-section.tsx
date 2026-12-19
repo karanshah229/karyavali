@@ -134,7 +134,7 @@ export function AssigneesSection({
               <PersonAvatar name={op.name} dormant size="sm" />
               {failed ? null : (
                 <View className="absolute -bottom-1 -right-1 rounded-full bg-card p-px">
-                  <Icon as={Clock} size={12} className="text-muted-foreground" />
+                  <Icon as={Clock} size="sm" className="text-muted-foreground" />
                 </View>
               )}
             </View>
@@ -174,7 +174,7 @@ export function AssigneesSection({
             {modeText}
           </Text>
           {manage ? (
-            <Icon as={ChevronDown} size={16} scaleWithText className="text-primary" />
+            <Icon as={ChevronDown} size="sm" scaleWithText className="text-primary" />
           ) : null}
         </Pressable>
       ) : null}
@@ -216,7 +216,7 @@ export function AssigneesSection({
               <View className="flex-row items-center gap-1">
                 <Icon
                   as={part.done ? Check : Circle}
-                  size={16}
+                  size="sm"
                   scaleWithText
                   className={part.done ? 'text-status-done' : 'text-muted-foreground'}
                 />

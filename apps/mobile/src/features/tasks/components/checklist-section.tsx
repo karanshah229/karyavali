@@ -108,7 +108,7 @@ export function ChecklistSection({
             accessibilityRole="button"
             accessibilityLabel={T.detail.checklistOptions}
           >
-            <Icon as={Ellipsis} size={20} className="text-muted-foreground" />
+            <Icon as={Ellipsis} size="md" className="text-muted-foreground" />
           </Pressable>
         ) : null}
       </View>
@@ -130,7 +130,7 @@ export function ChecklistSection({
             >
               <Icon
                 as={item.done ? SquareCheck : Square}
-                size={22}
+                size="lg"
                 className={item.done ? 'text-primary' : 'text-input'}
               />
             </Pressable>
@@ -182,7 +182,7 @@ export function ChecklistSection({
         {readOnly ? null : adding ? (
           <View ref={fieldRow} collapsable={false} className="min-h-12 flex-row items-center">
             <View className="h-12 w-12 items-center justify-center">
-              <Icon as={Square} size={22} className="text-input" />
+              <Icon as={Square} size="lg" className="text-input" />
             </View>
             <TextInput
               ref={fieldInput}

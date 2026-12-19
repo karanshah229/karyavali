@@ -14,6 +14,8 @@ import {
   type Column,
 } from '@karyavali/shared';
 
+import { FormField } from '@/components/form-field';
+import { ListRow, ListSection } from '@/components/list-row';
 import { ControlledSheet } from '@/components/ui/action-sheet';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
@@ -21,7 +23,6 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { runAfterSheetsClose, SheetTextInput } from '@/components/ui/sheet';
 import { SheetFooter, SheetHeader } from '@/components/ui/sheet-header';
-import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { addColumn, deleteColumn, updateColumn, type ProjectDoc } from '@/data';
@@ -165,10 +166,7 @@ function EditStatusForm({
         />
       )}
       <View className="gap-4 px-4">
-        <View className="gap-1.5">
-          <Text variant="subhead" nativeID="status-name-label">
-            {PS.editStatus.name}
-          </Text>
+        <FormField label={PS.editStatus.name}>
           <SheetTextInput
             testID={TestIds.editStatus.nameInput}
             value={name}
@@ -192,9 +190,8 @@ function EditStatusForm({
               {fmt(PS.editStatus.nameReverted, { name: nameField.reverted })}
             </Text>
           ) : null}
-        </View>
-        <View className="gap-1.5">
-          <Text variant="subhead">{PS.editStatus.position}</Text>
+        </FormField>
+        <FormField label={PS.editStatus.position}>
           <View role="radiogroup" className="flex-row flex-wrap gap-2">
             {[null, ...others.map((c) => c.id)].map((id) => {
               const label =
@@ -214,39 +211,26 @@ function EditStatusForm({
               );
             })}
           </View>
-        </View>
-        <View className="gap-1.5">
-          <Pressable
-            testID={TestIds.editStatus.countsAsDone}
-            disabled={lock !== null}
-            onPress={() => setDone(!countsAsDone)}
-            role="switch"
-            accessibilityLabel={PS.editStatus.countsAsDone}
-            accessibilityHint={PS.editStatus.countsAsDoneHelp}
-            accessibilityState={{ checked: countsAsDone, disabled: lock !== null }}
-            className="min-h-12 flex-row items-center gap-3 rounded-group bg-card px-4 py-2"
-          >
-            <Text className="flex-1">{PS.editStatus.countsAsDone}</Text>
-            <Switch
-              checked={countsAsDone}
-              onCheckedChange={setDone}
-              disabled={lock !== null}
-              importantForAccessibility="no-hide-descendants"
-              accessibilityElementsHidden
-            />
-          </Pressable>
-          <Text
-            testID={TestIds.editStatus.countsAsDoneHelp}
-            variant="footnote"
-            className="px-4 text-muted-foreground"
-          >
-            {lock === 'only_done'
+        </FormField>
+        <ListSection
+          footer={
+            lock === 'only_done'
               ? PS.editStatus.onlyDone
               : lock === 'only_start'
                 ? PS.editStatus.onlyStart
-                : PS.editStatus.countsAsDoneHelp}
-          </Text>
-        </View>
+                : PS.editStatus.countsAsDoneHelp
+          }
+          footerTestID={TestIds.editStatus.countsAsDoneHelp}
+        >
+          <ListRow
+            testID={TestIds.editStatus.countsAsDone}
+            title={PS.editStatus.countsAsDone}
+            switch={{ checked: countsAsDone, onCheckedChange: setDone }}
+            disabled={lock !== null}
+            accessibilityLabel={PS.editStatus.countsAsDone}
+            accessibilityHint={PS.editStatus.countsAsDoneHelp}
+          />
+        </ListSection>
         {editing ? (
           <View className="gap-1">
             <Button

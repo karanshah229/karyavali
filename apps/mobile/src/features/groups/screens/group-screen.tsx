@@ -5,7 +5,7 @@ import { ScrollView, TextInput, View } from 'react-native';
 
 import { GROUP_LIMITS } from '@karyavali/shared';
 
-import { EmptyState } from '@/components/empty-state';
+import { EmptyRow, EmptyState } from '@/components/empty-state';
 import { ListRow, ListSection } from '@/components/list-row';
 import { PersonAvatar } from '@/components/person-avatar';
 import { Button } from '@/components/ui/button';
@@ -155,23 +155,10 @@ function GroupDetail({ group }: { group: GroupDoc }) {
         </View>
 
         {people.length === 0 ? (
-          <View className="gap-stack">
-            <Text variant="section" role="heading" className="px-gutter">
-              {fmt(GS.peopleSection, { n: 0 })}
-            </Text>
-            <View
-              testID={TestIds.groups.emptyPeople}
-              className="items-start gap-2 rounded-group bg-card p-4"
-            >
-              <Text variant="muted">{GS.noOne}</Text>
-              <Button variant="secondary" onPress={addPeople}>
-                <Text>{GS.addPeople}</Text>
-              </Button>
-            </View>
-            <Text variant="footnote" className="px-gutter text-muted-foreground">
-              {GS.footnote}
-            </Text>
-          </View>
+          <ListSection header={fmt(GS.peopleSection, { n: 0 })} footer={GS.footnote}>
+            <EmptyRow testID={TestIds.groups.emptyPeople} text={GS.noOne} />
+            <ListRow icon={UserPlus} title={GS.addPeople} primary onPress={addPeople} />
+          </ListSection>
         ) : (
           <ListSection header={fmt(GS.peopleSection, { n: people.length })} footer={GS.footnote}>
             {people.map((id) => {

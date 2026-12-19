@@ -34,11 +34,11 @@ export function BlockedBadge({
   const body = (
     <View
       className={cn(
-        'flex-row items-center gap-1 self-start rounded-[6px] bg-blocked-tint',
+        'flex-row items-center gap-1 self-start rounded-badge bg-blocked-tint',
         compact ? 'px-1.5 py-0.5' : 'px-2 py-1',
       )}
     >
-      <Icon as={OctagonAlert} size={compact ? 12 : 16} scaleWithText className="text-blocked" />
+      <Icon as={OctagonAlert} size="sm" scaleWithText className="text-blocked" />
       <Text variant={compact ? 'footnote' : 'subhead'} className="font-medium text-blocked">
         {CS.blocked.badge}
       </Text>
