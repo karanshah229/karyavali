@@ -14,7 +14,8 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { runAfterSheetsClose, SheetTextInput } from '@/components/ui/sheet';
-import { SheetFooter, SheetHeader } from '@/components/ui/sheet-header';
+import { SheetBody, SheetFooter, SheetHeader } from '@/components/ui/sheet-header';
+import { useSheetKeyboardOpen } from '@/components/ui/sheet-keyboard';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import {
@@ -198,6 +199,7 @@ function TagEditor({
   onDelete(id: string): void;
 }) {
   const insets = useSafeAreaInsets();
+  const keyboardOpen = useSheetKeyboardOpen();
   const tagId = editing.id;
   // Edit: the live tag (D14 autosave: name after a pause / blur / close, colour on tap).
   const live = tagId ? (project.tags[tagId] ?? editing.tag) : null;
@@ -221,7 +223,9 @@ function TagEditor({
     onClose();
   };
   return (
-    <View style={{ paddingBottom: live ? insets.bottom + 12 : 0 }}>
+    <View
+      style={{ flexShrink: 1, paddingBottom: live ? (keyboardOpen ? 0 : insets.bottom) + 12 : 0 }}
+    >
       {/* Edit saves as you go ("Done" closes); New closes with × and adds from the footer. */}
       {live ? (
         <SheetHeader
@@ -243,7 +247,7 @@ function TagEditor({
           closeTestID={TestIds.tags.cancel}
         />
       )}
-      <View className="gap-4 px-4">
+      <SheetBody contentClassName="gap-4 px-4">
         <FormField label={PS.tags.name}>
           <SheetTextInput
             testID={TestIds.tags.nameInput}
@@ -310,7 +314,7 @@ function TagEditor({
             <Text className="text-destructive">{PS.tags.delete}</Text>
           </Button>
         ) : null}
-      </View>
+      </SheetBody>
       {live ? null : (
         <SheetFooter>
           <Button testID={TestIds.tags.save} disabled={!ok} onPress={add}>

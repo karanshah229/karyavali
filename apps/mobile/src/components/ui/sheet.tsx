@@ -2,6 +2,7 @@ import { PortalHost } from '@rn-primitives/portal';
 import { vars } from 'nativewind';
 import * as React from 'react';
 import {
+  Dimensions,
   Keyboard,
   Modal,
   Platform,
@@ -19,6 +20,7 @@ import { useBackLayer } from '@/lib/back-layer';
 import { hexToHslTriplet } from '@/theme/color';
 import { overlay, radius, type ColorScheme, type ColorToken, type Palette } from '@/theme/tokens';
 
+import { SheetKeyboardContext } from './sheet-keyboard';
 import { beginSheetClose, endSheetCloseAfterCommit } from './sheet-queue';
 
 /**
@@ -94,7 +96,15 @@ function useKeyboardHeight(active: boolean): number {
     if (!active) return;
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const show = Keyboard.addListener(showEvent, (e) => setHeight(e.endCoordinates.height));
+    const show = Keyboard.addListener(showEvent, (e) => {
+      const { height: reported, screenY } = e.endCoordinates;
+      // Android, edge to edge: `height` leaves out the navigation bar under the keyboard, so a
+      // sheet lifted by it sat that much behind the keyboard (KD-17). What the keyboard covers is
+      // everything from its top edge to the bottom of the screen.
+      const covered =
+        Platform.OS === 'android' && screenY > 0 ? Dimensions.get('screen').height - screenY : 0;
+      setHeight(Math.max(reported, covered));
+    });
     const hide = Keyboard.addListener(hideEvent, () => setHeight(0));
     return () => {
       show.remove();
@@ -248,7 +258,11 @@ function Sheet({
               <View style={[styles.grabber, { backgroundColor: colors.input }]} />
             </View>
           )}
-          {children}
+          {/* While the keyboard is up, footers drop the navigation-bar inset and bodies give up
+              their spare height, so a footer's commit stays above the keyboard (KD-17). */}
+          <SheetKeyboardContext.Provider value={keyboard > 0}>
+            {children}
+          </SheetKeyboardContext.Provider>
         </View>
         {portalHost ? (
           <View style={StyleSheet.absoluteFill} pointerEvents="box-none">

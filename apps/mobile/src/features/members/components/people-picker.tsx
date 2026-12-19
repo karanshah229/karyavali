@@ -13,6 +13,7 @@ import { Icon } from '@/components/ui/icon';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Sheet, type SheetRef } from '@/components/ui/sheet';
 import { SheetFooter, SheetHeader } from '@/components/ui/sheet-header';
+import { useSheetKeyboardOpen } from '@/components/ui/sheet-keyboard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
@@ -174,6 +175,7 @@ function PickerBody({
   onDone(result: PeoplePickerResult): void;
 }) {
   const { mode, projectId, projectName, personal, isOwner } = options;
+  const keyboardOpen = useSheetKeyboardOpen();
   const { colors } = useColorScheme();
   const online = useIsOnline();
   const pid = useAuthStore((s) => s.pid);
@@ -433,6 +435,90 @@ function PickerBody({
     (groupMode && (selected.length === 0 || (!options.group && !groupName.trim())));
   const title = groupMode ? (options.group ? GS.picker.addTitle : GS.picker.newTitle) : P.title;
 
+  /* Notices and the contacts callout scroll with the list, so with the keyboard up the role
+     choice and "Done" stay in view (KD-17). */
+  const notices = (
+    <>
+      {limitHit ? (
+        <Text
+          testID={groupMode ? TestIds.groups.pickerLimit : TestIds.peoplePicker.limit}
+          variant="footnote"
+          className="text-destructive"
+        >
+          {groupMode ? GS.picker.limit : P.limit}
+        </Text>
+      ) : null}
+      {groupLimit ? (
+        <Text
+          testID={TestIds.groups.pickerLimit}
+          variant="footnote"
+          className="text-destructive"
+          role="alert"
+        >
+          {groupLimit}
+        </Text>
+      ) : null}
+      {permission.status === 'undetermined' ? (
+        // The same callout as People (P3); `--card` is the sheet's raised group fill.
+        <Callout
+          testID={TestIds.peoplePicker.priming}
+          title={S.people.notAskedTitle}
+          actions={[
+            {
+              label: S.people.allow,
+              testID: TestIds.peoplePicker.allowContacts,
+              onPress: () => void requestPermission(),
+              primary: true,
+            },
+          ]}
+        >
+          {S.people.notAskedBody}
+        </Callout>
+      ) : null}
+      {!online ? (
+        <Text
+          testID={TestIds.peoplePicker.offline}
+          variant="footnote"
+          className="text-muted-foreground"
+        >
+          {P.offline}
+        </Text>
+      ) : matchStatus === 'failed' ? (
+        <View
+          testID={TestIds.peoplePicker.matchError}
+          className="flex-row flex-wrap items-center gap-2"
+        >
+          <Text variant="footnote" className="flex-1 text-destructive">
+            {P.matchFailed}
+          </Text>
+          <Button variant="link" onPress={() => void matchAll()}>
+            <Text>{P.tryAgain}</Text>
+          </Button>
+        </View>
+      ) : checking ? (
+        <Text variant="footnote" className="text-muted-foreground" accessibilityLiveRegion="polite">
+          {P.checking}
+        </Text>
+      ) : null}
+      {query.trim() && sections.length === 0 ? (
+        <ListSection>
+          <EmptyRow
+            testID={TestIds.peoplePicker.noResults}
+            text={fmt(P.noResults, { q: query.trim() })}
+          />
+        </ListSection>
+      ) : null}
+    </>
+  );
+  const hasNotices =
+    limitHit ||
+    !!groupLimit ||
+    permission.status === 'undetermined' ||
+    !online ||
+    matchStatus === 'failed' ||
+    checking ||
+    (!!query.trim() && sections.length === 0);
+
   return (
     <View testID={TestIds.peoplePicker.sheet} style={{ flexShrink: 1 }}>
       {/* KD-10.6: title left and × in the header; the commit ("Add", "Done") is the footer. */}
@@ -465,84 +551,16 @@ function PickerBody({
           plainText
         />
         {selected.length > 0 ? <SelectedStrip people={selected} onRemove={toggle} /> : null}
-        {limitHit ? (
-          <Text
-            testID={groupMode ? TestIds.groups.pickerLimit : TestIds.peoplePicker.limit}
-            variant="footnote"
-            className="text-destructive"
-          >
-            {groupMode ? GS.picker.limit : P.limit}
-          </Text>
-        ) : null}
-        {groupLimit ? (
-          <Text
-            testID={TestIds.groups.pickerLimit}
-            variant="footnote"
-            className="text-destructive"
-            role="alert"
-          >
-            {groupLimit}
-          </Text>
-        ) : null}
-        {permission.status === 'undetermined' ? (
-          // The same callout as People (P3); `--card` is the sheet's raised group fill.
-          <Callout
-            testID={TestIds.peoplePicker.priming}
-            title={S.people.notAskedTitle}
-            actions={[
-              {
-                label: S.people.allow,
-                testID: TestIds.peoplePicker.allowContacts,
-                onPress: () => void requestPermission(),
-                primary: true,
-              },
-            ]}
-          >
-            {S.people.notAskedBody}
-          </Callout>
-        ) : null}
-        {!online ? (
-          <Text
-            testID={TestIds.peoplePicker.offline}
-            variant="footnote"
-            className="text-muted-foreground"
-          >
-            {P.offline}
-          </Text>
-        ) : matchStatus === 'failed' ? (
-          <View
-            testID={TestIds.peoplePicker.matchError}
-            className="flex-row flex-wrap items-center gap-2"
-          >
-            <Text variant="footnote" className="flex-1 text-destructive">
-              {P.matchFailed}
-            </Text>
-            <Button variant="link" onPress={() => void matchAll()}>
-              <Text>{P.tryAgain}</Text>
-            </Button>
-          </View>
-        ) : checking ? (
-          <Text
-            variant="footnote"
-            className="text-muted-foreground"
-            accessibilityLiveRegion="polite"
-          >
-            {P.checking}
-          </Text>
-        ) : null}
-        {query.trim() && sections.length === 0 ? (
-          <ListSection>
-            <EmptyRow
-              testID={TestIds.peoplePicker.noResults}
-              text={fmt(P.noResults, { q: query.trim() })}
-            />
-          </ListSection>
-        ) : null}
       </View>
 
-      <View style={{ flexShrink: 1, minHeight: 200 }}>
+      {/* With the keyboard up the list keeps a smaller minimum (about two rows, scrolling), so the
+          role choice and "Done" stay above the keyboard (KD-17). */}
+      <View style={{ flexShrink: 1, minHeight: keyboardOpen ? 96 : 200 }}>
         <FlashList
           data={items}
+          ListHeaderComponent={
+            hasNotices ? <View className="gap-2 px-4 pb-2">{notices}</View> : null
+          }
           keyExtractor={(item) => item.key}
           getItemType={(item) => item.type}
           extraData={selected}
@@ -676,9 +694,12 @@ function PickerBody({
               { value: 'viewer', label: P.viewer, testID: TestIds.peoplePicker.role('viewer') },
             ]}
           />
-          <Text variant="footnote" className="text-muted-foreground">
-            {fmt(P.roleNote, { project: projectName })}
-          </Text>
+          {/* The explanation steps aside while typing, so the list keeps room above "Done". */}
+          {keyboardOpen ? null : (
+            <Text variant="footnote" className="text-muted-foreground">
+              {fmt(P.roleNote, { project: projectName })}
+            </Text>
+          )}
         </View>
       ) : null}
       <SheetFooter>

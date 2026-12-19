@@ -1,9 +1,10 @@
 import { ArrowLeft, X } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/ui/icon';
+import { useSheetKeyboardOpen } from '@/components/ui/sheet-keyboard';
 import { Text } from '@/components/ui/text';
 import { S } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -126,7 +127,9 @@ export function SheetHeader({
 /**
  * The bottom of a sheet that commits (audit P16): the primary action as a full-width button, or a
  * row of two ("Reset" and the primary). It pads for the bottom safe area itself, so the content
- * above it does not. Stays below the scrolling body and rides on the keyboard with the sheet.
+ * above it does not. Stays below the scrolling body and rides on the keyboard with the sheet:
+ * while the keyboard is up the sheet sits on it, not on the navigation bar, so the bottom inset is
+ * dropped and the button stays in view (KD-17).
  */
 export function SheetFooter({
   children,
@@ -141,13 +144,42 @@ export function SheetFooter({
   testID?: string;
 }) {
   const insets = useSafeAreaInsets();
+  const keyboardOpen = useSheetKeyboardOpen();
   return (
     <View
       testID={testID}
       className={cn('gap-2 px-4 pt-3', row && 'flex-row', className)}
-      style={{ paddingBottom: insets.bottom + 12 }}
+      style={{ paddingBottom: (keyboardOpen ? 0 : insets.bottom) + 12 }}
     >
       {children}
     </View>
   );
 }
+
+/**
+ * The part of a sheet between `SheetHeader` and `SheetFooter`: it scrolls when the sheet is too
+ * short for it (200 % text, or the keyboard up), so the footer always stays in view. The sheet's
+ * root view needs `flexShrink: 1` for it to shrink.
+ */
+export function SheetBody({
+  children,
+  contentClassName,
+  testID,
+}: {
+  children: React.ReactNode;
+  contentClassName?: string;
+  testID?: string;
+}) {
+  return (
+    <ScrollView
+      testID={testID}
+      style={SHRINK}
+      keyboardShouldPersistTaps="handled"
+      contentContainerClassName={contentClassName}
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
+const SHRINK = { flexShrink: 1, flexGrow: 0 } as const;

@@ -22,7 +22,8 @@ import { Chip } from '@/components/ui/chip';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { runAfterSheetsClose, SheetTextInput } from '@/components/ui/sheet';
-import { SheetFooter, SheetHeader } from '@/components/ui/sheet-header';
+import { SheetBody, SheetFooter, SheetHeader } from '@/components/ui/sheet-header';
+import { useSheetKeyboardOpen } from '@/components/ui/sheet-keyboard';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { addColumn, deleteColumn, updateColumn, type ProjectDoc } from '@/data';
@@ -85,6 +86,7 @@ function EditStatusForm({
   onDelete(column: Column): void;
 }) {
   const insets = useSafeAreaInsets();
+  const keyboardOpen = useSheetKeyboardOpen();
   const { colors } = useColorScheme();
   // The live column (the sheet's copy goes stale once an edit saves).
   const editing =
@@ -143,7 +145,12 @@ function EditStatusForm({
   };
 
   return (
-    <View style={{ paddingBottom: editing ? insets.bottom + 12 : 0 }}>
+    <View
+      style={{
+        flexShrink: 1,
+        paddingBottom: editing ? (keyboardOpen ? 0 : insets.bottom) + 12 : 0,
+      }}
+    >
       {/* Edit saves as you go ("Done" closes); Add closes with × and adds from the footer. */}
       {editing ? (
         <SheetHeader
@@ -165,7 +172,7 @@ function EditStatusForm({
           closeTestID={TestIds.editStatus.cancel}
         />
       )}
-      <View className="gap-4 px-4">
+      <SheetBody contentClassName="gap-4 px-4">
         <FormField label={PS.editStatus.name}>
           <SheetTextInput
             testID={TestIds.editStatus.nameInput}
@@ -251,7 +258,7 @@ function EditStatusForm({
             ) : null}
           </View>
         ) : null}
-      </View>
+      </SheetBody>
       {editing ? null : (
         <SheetFooter>
           <Button testID={TestIds.editStatus.add} disabled={!nameOk} onPress={add}>

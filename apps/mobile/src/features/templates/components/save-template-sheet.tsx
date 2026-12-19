@@ -13,7 +13,7 @@ import { ControlledSheet } from '@/components/ui/action-sheet';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
-import { SheetFooter, SheetHeader } from '@/components/ui/sheet-header';
+import { SheetBody, SheetFooter, SheetHeader } from '@/components/ui/sheet-header';
 import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -94,14 +94,14 @@ function SaveTemplateBody({ projectId, onClose }: { projectId: string; onClose()
   };
 
   return (
-    <View>
+    <View style={{ flexShrink: 1 }}>
       <SheetHeader
         title={TS.j24.title}
         onClose={onClose}
         closeLabel={TS.j24.cancel}
         closeTestID={TestIds.saveTemplate.cancel}
       />
-      <View className="gap-4 px-4">
+      <SheetBody contentClassName="gap-4 px-4">
         <View className="gap-1.5">
           <Text variant="subhead" className="px-1 font-semibold">
             {TS.j24.name}
@@ -173,7 +173,7 @@ function SaveTemplateBody({ projectId, onClose }: { projectId: string; onClose()
         <Text variant="footnote" className="px-1 text-muted-foreground">
           {TS.j24.footnote}
         </Text>
-      </View>
+      </SheetBody>
       <SheetFooter>
         <Button
           testID={TestIds.saveTemplate.save}
