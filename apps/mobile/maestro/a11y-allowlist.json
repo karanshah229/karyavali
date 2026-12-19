@@ -42,16 +42,16 @@
     },
     {
       "check": "touch-target",
-      "screen": "task-collab",
+      "screen": "task-collab|notes-editor",
       "id": "comments\\.reply-.*",
       "hitSlop": 8,
-      "reason": "Comment \"Reply\" text button (src/features/tasks/components/comments/comment-row.tsx): 32 dp tall visual with hitSlop 8, so the real target is 48 x 48 dp (ux-spec 12.4.8 footer)."
+      "reason": "Comment \"Reply\" text button (src/features/tasks/components/comments/comment-row.tsx): 32 dp tall visual with hitSlop 8, so the real target is 48 x 48 dp (ux-spec 12.4.8 footer). Since KD-28 the notes sit right above Comments, so the notes-editor step shows it too."
     },
     {
       "check": "duplicate-label",
       "screen": "fields|rules|groups|tags",
-      "id": "fields\\.empty-add|rules\\.empty-add|groups\\.empty-new|tags\\.empty-add",
-      "reason": "J18/J20/P9 and Tags (wave 2 header +) empty state: the header add button gets hiddenWhileEmpty (importantForAccessibility no-hide-descendants), so TalkBack only reaches the empty-state button. The full uiautomator dump still lists not-important views; `uiautomator dump --compressed` on the Pixel (2026-12-06) shows only the empty-state button."
+      "id": "fields\\.empty-add|rules\\.empty-add|groups\\.empty-new|tags\\.empty-add|fields\\.add|rules\\.add|groups\\.new|tags\\.add",
+      "reason": "J18/J20/P9 and Tags empty state: the floating \"+\" (KD-30; before it the header +) gets hiddenWhileEmpty (importantForAccessibility no-hide-descendants), so TalkBack only reaches the empty-state button. The full uiautomator dump still lists not-important views, and since the floating + comes last in reading order the checker reports it rather than the empty-state button; `uiautomator dump --compressed` on the Pixel (2026-12-06, again 2026-12-20 for the floating +) shows only the empty-state button."
     }
   ]
 }
