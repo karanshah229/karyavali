@@ -27,7 +27,7 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
     <TextClassContext.Provider
       value={cn(
         'text-muted-foreground ios:text-subhead-ios android:text-subhead-android font-medium',
-        value === props.value && 'text-foreground',
+        value === props.value && 'font-semibold text-foreground',
       )}
     >
       <TabsPrimitive.Trigger
@@ -37,7 +37,8 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
             web: 'focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:outline-ring inline-flex cursor-default whitespace-nowrap transition-[color,box-shadow] focus-visible:outline-1 focus-visible:ring-[3px] disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0',
           }),
           props.disabled && 'opacity-50',
-          props.value === value && 'bg-card shadow-sm shadow-black/10 dark:bg-accent',
+          // Same selected state as SegmentedControl (KD-10.9, audit P5).
+          props.value === value && 'bg-segment-selected shadow-sm shadow-black/10 dark:shadow-none',
           className,
         )}
         {...props}

@@ -31,6 +31,7 @@
     --warning-tint: 42.2 77.1% 93.1%; /* #FBF3E0 */
     --destructive-tint: 3.3 75% 95.3%; /* #FCEBEA */
     --skeleton: 216 17.2% 94.3%; /* #EEF0F3 */
+    --segment-selected: 0 0% 100%; /* #FFFFFF */
     --status-not-started: 216.5 11.2% 40.2%; /* #5B6472 */
     --status-not-started-tint: 216 17.2% 94.3%; /* #EEF0F3 */
     --status-in-progress: 210 100% 38.4%; /* #0062C4 */
@@ -94,6 +95,7 @@
     --warning-tint: 44 48.4% 12.2%; /* #2E2610 */
     --destructive-tint: 4.5 52.6% 14.9%; /* #3A1512 */
     --skeleton: 230 6.7% 17.6%; /* #2A2B30 */
+    --segment-selected: 233.3 6.1% 28.8%; /* #45464E */
     --status-not-started: 219 11.8% 66.7%; /* #A0A7B4 */
     --status-not-started-tint: 230 6.7% 17.6%; /* #2A2B30 */
     --status-in-progress: 211 100% 65.1%; /* #4DA3FF */

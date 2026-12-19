@@ -3223,7 +3223,7 @@ Easing: iOS-like spring for physical moves; standard ease-out (0.2, 0, 0, 1) for
 | Sheets | UISheetPresentationController detents (medium, large), grabber | Material modal bottom sheet with drag handle; full-screen dialog for large forms (J2) |
 | Alerts | UIAlertController (destructive in red) | Material 3 dialog (destructive text button in error colour) |
 | Date picker | Inline UIDatePicker in a sheet | Material 3 date picker inside the sheet |
-| Segmented control | UISegmentedControl look | Material 3 segmented buttons |
+| Segmented control | UISegmentedControl look | The same control as iOS (as built; see the KD-10.9 note under this table), not Material 3 segmented buttons |
 | Switches | UISwitch | Material 3 switch |
 | Lists | Inset rounded groups (O1), chevrons on navigation rows, highlight on press | Inset rounded groups (O1), no chevrons, ripple on press |
 | Press feedback | Highlight (surface darken) | Ripple |
@@ -3267,6 +3267,8 @@ Easing: iOS-like spring for physical moves; standard ease-out (0.2, 0, 0, 1) for
 | O3 | Corner radii are **6 / 12 / 16 / full** only (badge, control, group, pill); 10 is retired. Groups are 16, matching Settings | design-tokens §6 |
 | O4 | **Leading row icons are muted grey everywhere**, Settings included; `--primary` is kept for "Add …" rows, links and selected checks | design-tokens §2.1 |
 | O5 | The **toolbar search field** uses the decorative `--border` hairline, like the filter and sort buttons beside it; form text fields keep the 3:1 `--input` outline; the 2 pt focus ring stays on both | design-tokens §2.1, `theme/contrast-pairs.ts` |
+
+**Segmented control, the same on every platform (KD-10.9, 2026-12-19).** One cross-platform control in the UISegmentedControl look: a `--muted` track with a 4 inset and the selected segment raised on it. The selected segment uses `--segment-selected`: white with a soft shadow in light, a grey lighter than the track in dark (never darker than what it sits on, audit P5), and its label is semibold `--foreground` (the others `--muted-foreground`). Track and segments are both radius 12. The Board / Swimlanes status strip follows the same label logic with its 2 pt `--primary` underline (§11 J3). Details: design-tokens §2.2, §6, §7.
 
 Engineering note: React Native Reusables components are cross-platform by default. For the items above where platforms differ (menus, date pickers, sheets, segmented control, switches, tab bar), prefer native implementations (expo-router native tabs, @expo/ui or zeego-style native menus, platform date pickers) and use Reusables for content components (buttons, chips, inputs, cards, dialogs).
 

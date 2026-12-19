@@ -72,6 +72,7 @@ const LIGHT: ContrastPair[] = [
   t('priorityLow', 'card'),
   t('warning', 'warningTint'),
   t('dormant', 'muted'),
+  t('foreground', 'segmentSelected'),
   ui('input', 'card'),
   ui('input', 'background'),
   ui('ring', 'card'),
@@ -117,6 +118,9 @@ const DARK: ContrastPair[] = [
   t('priorityLow', 'card'),
   t('warning', 'warningTint'),
   t('dormant', 'muted'),
+  // Selected segment label (KD-10.9). Only `--foreground` goes on `--segment-selected`:
+  // `--muted-foreground` on it is 3.88 and fails.
+  t('foreground', 'segmentSelected'),
   ui('input', 'card'),
   ui('input', 'background'),
   ui('input', 'popover'),

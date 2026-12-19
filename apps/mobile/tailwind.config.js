@@ -66,6 +66,8 @@ module.exports = {
         accent: { DEFAULT: v('accent'), foreground: v('accent-foreground') },
         popover: { DEFAULT: v('popover'), foreground: v('popover-foreground') },
         card: { DEFAULT: v('card'), foreground: v('card-foreground') },
+        /** `bg-segment-selected`: the selected segment, lighter than its `bg-muted` track (P5). */
+        segment: { selected: v('segment-selected') },
         status: {
           'not-started': v('status-not-started'),
           'not-started-tint': v('status-not-started-tint'),

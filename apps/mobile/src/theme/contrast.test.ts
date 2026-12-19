@@ -47,3 +47,16 @@ describe.each<ColorScheme>(['light', 'dark'])('%s theme tokens meet WCAG AA', (s
     expect(ratio).toBeGreaterThanOrEqual(min);
   });
 });
+
+describe('surfaces (audit P5)', () => {
+  it('dark: the selected segment is lighter than its track, never pressed in (KD-10.9)', () => {
+    const { muted, segmentSelected, accent } = colors.dark;
+    expect(relativeLuminance(segmentSelected)).toBeGreaterThan(relativeLuminance(accent));
+    expect(contrastRatio(segmentSelected, muted)).toBeGreaterThanOrEqual(1.4);
+  });
+
+  it('light: the selected segment is lighter than its track', () => {
+    const { muted, segmentSelected } = colors.light;
+    expect(relativeLuminance(segmentSelected)).toBeGreaterThan(relativeLuminance(muted));
+  });
+});

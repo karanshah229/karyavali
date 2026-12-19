@@ -1,6 +1,6 @@
 # Karyavali design tokens — direction
 
-Status: **v1.1, 2026-12-19** (v1.0 2026-11-29; v1.1 adds the KD-10 decisions O1–O5 from [ui-audit-2026-12.md](ui-audit-2026-12.md) §6: radius scale, layout spacing names, icon sizes, separators, row icon colour, toolbar search boundary), written with [ux-spec.md](ux-spec.md). Implemented with NativeWind + React Native Reusables (shadcn for React Native), so colours are CSS variables in the shadcn style (`--background`, `--foreground`, …) holding HSL triplets, used as `hsl(var(--token))`.
+Status: **v1.1, 2026-12-19** (v1.0 2026-11-29; v1.1 adds the KD-10 decisions O1–O5 from [ui-audit-2026-12.md](ui-audit-2026-12.md) §6: radius scale, layout spacing names, icon sizes, separators, row icon colour, toolbar search boundary; then `--segment-selected` for KD-10.9), written with [ux-spec.md](ux-spec.md). Implemented with NativeWind + React Native Reusables (shadcn for React Native), so colours are CSS variables in the shadcn style (`--background`, `--foreground`, …) holding HSL triplets, used as `hsl(var(--token))`.
 
 All contrast ratios below are computed with the WCAG 2.x relative-luminance formula, not estimated. The m0-plan contrast unit test should assert every pair in section 3.
 
@@ -56,6 +56,7 @@ All contrast ratios below are computed with the WCAG 2.x relative-luminance form
 | `--destructive-tint` | `#FCEBEA` | `#3A1512` | Error rows, blocked badge background |
 | `--overlay` | `rgba(11,18,32,0.40)` | `rgba(0,0,0,0.60)` | Sheet and dialog scrim |
 | `--skeleton` | `#EEF0F3` | `#2A2B30` | Loading placeholders (same as `--muted`) |
+| `--segment-selected` | `#FFFFFF` | `#45464E` | The selected segment of a segmented control (and `Tabs`), one step above its `--muted` track. Dark: 1.51:1 lighter than the track, so it reads as raised, not pressed in (audit P5, KD-10.9). Only `--foreground` text goes on it (`--muted-foreground` on it is 3.88 in dark and fails) |
 
 ### 2.3 Status types
 
@@ -143,6 +144,7 @@ AA thresholds: normal text 4.5, large text 3.0, UI boundaries/meaningful icons 3
 | `--muted-foreground` `#5B6472` | `--card` `#FFFFFF` | 5.98 | 4.5 | Pass |
 | `--muted-foreground` `#5B6472` | `--background` `#F2F4F7` | 5.43 | 4.5 | Pass |
 | `--muted-foreground` `#5B6472` | `--muted` `#EEF0F3` | 5.24 | 4.5 | Pass |
+| `--foreground` `#0B1220` | `--segment-selected` `#FFFFFF` | 18.72 | 4.5 | Pass |
 | `--muted-foreground` `#5B6472` | `--accent` `#E8EBF0` | 5.01 | 4.5 | Pass |
 | `--primary-foreground` `#FFFFFF` | `--primary` `#0062C4` | 5.93 | 4.5 | Pass |
 | `--primary` `#0062C4` (link text) | `--card` `#FFFFFF` | 5.93 | 4.5 | Pass |
@@ -184,6 +186,7 @@ AA thresholds: normal text 4.5, large text 3.0, UI boundaries/meaningful icons 3
 | `--muted-foreground` `#A0A7B4` | `--popover` `#242428` | 6.39 | 4.5 | Pass |
 | `--muted-foreground` `#A0A7B4` | `--muted` `#2A2B30` | 5.84 | 4.5 | Pass |
 | `--muted-foreground` `#A0A7B4` | `--accent` `#2E2F35` | 5.51 | 4.5 | Pass |
+| `--foreground` `#F2F4F7` | `--segment-selected` `#45464E` | 8.51 | 4.5 | Pass |
 | `--primary-foreground` `#04121F` | `--primary` `#4DA3FF` | 7.20 | 4.5 | Pass |
 | `--primary` `#4DA3FF` (link text) | `--background` `#0A0A0C` | 7.53 | 4.5 | Pass |
 | `--primary` `#4DA3FF` | `--card` `#1A1A1D` | 6.61 | 4.5 | Pass |
@@ -288,6 +291,7 @@ Four values only, named by what they shape (decision O3, 2026-12-19; replaces th
 - **Project icon**: a rounded square whose radius is a quarter of its size (10 at 40), not a scale value. It is a shape that tells projects (squares) from people (circles).
 - **Comment composer**: stays a 24 pill on purpose (chat convention), not a control radius.
 - Sheet corners on phones use `radius-group`, not a platform value, so sheets match the groups inside them.
+- **Segmented control** (KD-10.9): the track and its segments both use `radius-control` 12, with a 4 inset. Truly concentric segment corners would be 12 − 4 = 8, which is off the scale; at a 48 high segment the 4 difference barely shows, so the scale wins over geometry. Not 6 (`badge`): it reads as square next to the 12 track.
 
 ## 7. Elevation
 
@@ -300,6 +304,8 @@ Light mode uses soft shadows; dark mode uses surface lightness (background → c
 | `elevation-2` | `0 4 12 rgba(11,18,32,0.10)` | surface `--popover` | 3 dp | Menus, popovers, FAB |
 | `elevation-drag` | `0 8 24 rgba(11,18,32,0.18)`, scale 1.03 | surface `--accent` + `0 8 24 rgba(0,0,0,0.5)` + 1 pt `--input` outline | 8 dp | Card being dragged |
 | `elevation-sheet` | system | system | system | Sheets and dialogs over `--overlay` |
+
+**Selected segment** (KD-10.9): in light, `--segment-selected` (white) with a soft shadow (`shadow-sm`, black 10%) on the `--muted` track, like `elevation-1`; in dark, the lighter `--segment-selected` grey and no shadow. The rule from audit P5 applies: a selected or raised thing is never darker than what it sits on. The label is semibold `--foreground` when selected and `--muted-foreground` otherwise, so the state never rests on the fill alone. The Board / Swimlanes status strip uses the same label logic with a 2 pt `--primary` underline instead of a fill.
 
 ### 7.1 Groups and separators (decisions O1 and O2, 2026-12-19)
 

@@ -28,6 +28,12 @@ export function segmentFillsByContent(fontScale: number): boolean {
  * Segmented control ("Board · List", status type). Each segment is a tab with selected state and a
  * 48 dp target (the track adds a 4 dp inset around it). Selection haptic on change (§14.2), always
  * with the visual change.
+ *
+ * Selected state (KD-10.9, audit P5): the selected segment sits one step above the `--muted`
+ * track: `--segment-selected` (white with a soft shadow in light, a lighter grey and no shadow in
+ * dark, never darker than the track), plus a semibold `--foreground` label against the others'
+ * `--muted-foreground`, so it never relies on the fill alone. Track and segments both use
+ * `rounded-control` (12): concentric corners would need 8, which is off the radius scale.
  */
 export function SegmentedControl<T extends string>({
   options,
@@ -66,7 +72,7 @@ export function SegmentedControl<T extends string>({
                 // Large text: no shrinking, so a short word ("Done", "Blocks") never breaks
                 // mid-word; the row wraps instead (J7, T12).
                 segmentFillsByContent(fontScale) ? 'shrink-0 grow basis-auto px-3' : 'flex-1 px-3',
-                selected && 'bg-card',
+                selected && 'bg-segment-selected shadow-sm shadow-black/10 dark:shadow-none',
               )}
             >
               <Text

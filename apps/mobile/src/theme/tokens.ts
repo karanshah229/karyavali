@@ -56,6 +56,8 @@ const light = {
   warningTint: '#FBF3E0',
   destructiveTint: '#FCEBEA',
   skeleton: '#EEF0F3',
+  /** Selected segment of a segmented control, one step above its `--muted` track (audit P5). */
+  segmentSelected: '#FFFFFF',
   // Status types
   statusNotStarted: '#5B6472',
   statusNotStartedTint: '#EEF0F3',
@@ -124,6 +126,7 @@ const dark: Palette = {
   warningTint: '#2E2610',
   destructiveTint: '#3A1512',
   skeleton: '#2A2B30',
+  segmentSelected: '#45464E',
   statusNotStarted: '#A0A7B4',
   statusNotStartedTint: '#2A2B30',
   statusInProgress: '#4DA3FF',

@@ -22,6 +22,11 @@ type StatusStripProps = {
 /**
  * Status strip (ux-spec J3 Board view): name + count per status (D5: no type icon); tap scrolls to the
  * column. The current column is bold with an underline (not colour alone). Role tab + selected.
+ *
+ * Selected-state logic matches SegmentedControl (KD-10.9): selected label semibold `--foreground`,
+ * the others `--muted-foreground`. The strip has no selected fill (the 2 pt `--primary` underline
+ * marks it), so nothing in it can sit darker than the screen in dark mode (audit P5); the drag
+ * target's `--primary-tint` is lighter than `--background` in dark.
  */
 export function StatusStrip({
   groups,
@@ -70,13 +75,13 @@ export function StatusStrip({
             className={cn(
               'min-h-12 flex-row items-center gap-1.5 border-b-2 px-3',
               selected ? 'border-primary' : 'border-transparent',
-              dragTarget === i && 'rounded-md bg-primary-tint',
+              dragTarget === i && 'rounded-control bg-primary-tint',
               dimmedIds && !dimmedIds.has(g.column.id) && 'opacity-40',
             )}
           >
             <Text
               variant="subhead"
-              className={cn(selected ? 'font-semibold' : 'text-muted-foreground')}
+              className={cn(selected ? 'font-semibold text-foreground' : 'text-muted-foreground')}
             >
               {g.column.name}
             </Text>
