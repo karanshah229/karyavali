@@ -135,6 +135,7 @@ export const hi: Translation<BoardStrings> = {
     },
     ascending: 'बढ़ते क्रम में',
     descending: 'घटते क्रम में',
+    direction: 'दिशा',
     groupBy: 'समूह',
     group: { status: 'स्टेटस', priority: 'प्राथमिकता', due: 'अंतिम तिथि', tag: 'टैग', none: 'कोई नहीं' },
     groupLabel: {
@@ -145,7 +146,7 @@ export const hi: Translation<BoardStrings> = {
       none: 'कोई समूह नहीं',
     },
     completionTitle: 'पूरा होना',
-    completion: { not_done: 'पूरे नहीं', done: 'पूरे' },
+    completion: { all: 'सभी', not_done: 'पूरे नहीं', done: 'पूरे' },
     priority: 'प्राथमिकता',
     due: 'अंतिम तिथि',
     dueOptions: {

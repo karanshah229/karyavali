@@ -1,12 +1,7 @@
 import * as React from 'react';
-import { ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button } from '@/components/ui/button';
-import { Sheet, type SheetRef } from '@/components/ui/sheet';
-import { Text } from '@/components/ui/text';
+import { ChoiceGroup, OptionsFooter, OptionsSheet } from '@/components/options-sheet';
 import { TestIds } from '@/constants/test-ids';
-import { RadioRow, Section } from '@/features/projects/components/project-list-sheets';
 
 import { SEARCH_SORTS, type SearchScope, type SearchSort } from '../domain/search-index';
 import { searchStrings as X } from '../strings';
@@ -14,18 +9,11 @@ import { searchStrings as X } from '../strings';
 export const SEARCH_SCOPES: SearchScope[] = ['all', 'notDone', 'done', 'archived'];
 export const DEFAULT_SEARCH_SCOPE: SearchScope = 'notDone';
 
-function useSheet(open: boolean) {
-  const ref = React.useRef<SheetRef>(null);
-  React.useEffect(() => {
-    if (open) ref.current?.present();
-    else ref.current?.dismiss();
-  }, [open]);
-  return ref;
-}
-
 /**
- * X1 Search Filter (F-6): the former scope chips as a "Show" choice — All · Not done (default) ·
- * Done · Archived. Applies live; footer Reset · Done. Search has no saved filters.
+ * X1 Search Filter (F-6; KD-10.7 `OptionsSheet`): the "Show" choice All · Not done (default) ·
+ * Done · Archived, the same radio group as Completion in the project and My Tasks filters (audit
+ * P17), with Archived added. Applies live; footer Reset · Done (Search has no count before a
+ * query and no saved filters).
  */
 export function SearchFilterSheet({
   open,
@@ -38,62 +26,38 @@ export function SearchFilterSheet({
   scope: SearchScope;
   onScopeChange(scope: SearchScope): void;
 }) {
-  const ref = useSheet(open);
-  const insets = useSafeAreaInsets();
   return (
-    <Sheet ref={ref} onDismiss={onClose} maxHeight={0.85} accessibilityLabel={X.filterTitle}>
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        testID={TestIds.filters.sheet}
-        style={{ flexShrink: 1 }}
-        contentContainerStyle={{ paddingBottom: 16, gap: 20, paddingHorizontal: 16 }}
-      >
-        <Text variant="headline" role="heading">
-          {X.filterTitle}
-        </Text>
-        <Section title={X.scopeLabel}>
-          <View
-            className="overflow-hidden rounded-lg border border-border"
-            accessibilityRole="radiogroup"
-            accessibilityLabel={X.scopeLabel}
-          >
-            {SEARCH_SCOPES.map((s) => (
-              <RadioRow
-                key={s}
-                testID={TestIds.searchTab.scope(s)}
-                label={X.scopes[s]}
-                checked={s === scope}
-                onPress={() => onScopeChange(s)}
-              />
-            ))}
-          </View>
-        </Section>
-      </ScrollView>
-      <View
-        className="flex-row items-center gap-3 border-t border-border bg-card px-4 pt-2"
-        style={{ paddingBottom: insets.bottom + 8 }}
-      >
-        <Button
-          variant="ghost"
-          testID={TestIds.filters.reset}
-          onPress={() => onScopeChange(DEFAULT_SEARCH_SCOPE)}
-        >
-          <Text>{X.reset}</Text>
-        </Button>
-        <Button
-          className="flex-1"
-          testID={TestIds.filters.show}
-          onPress={onClose}
-          accessibilityLabel={X.doneLabel}
-        >
-          <Text>{X.done}</Text>
-        </Button>
-      </View>
-    </Sheet>
+    <OptionsSheet
+      open={open}
+      onClose={onClose}
+      title={X.filterTitle}
+      testID={TestIds.filters.sheet}
+      footer={
+        <OptionsFooter
+          reset={{ label: X.reset, onPress: () => onScopeChange(DEFAULT_SEARCH_SCOPE) }}
+          // Spoken apart from the "Done" choice of Show.
+          show={{ label: X.done, onPress: onClose, accessibilityLabel: X.doneLabel }}
+        />
+      }
+    >
+      <ChoiceGroup
+        title={X.scopeLabel}
+        choices={SEARCH_SCOPES.map((s) => ({
+          key: s,
+          label: X.scopes[s],
+          testID: TestIds.searchTab.scope(s),
+        }))}
+        value={scope}
+        onChange={onScopeChange}
+      />
+    </OptionsSheet>
   );
 }
 
-/** X1 Search Sort (F-6): Best match (default) · Recently updated · Due date. Tasks only. */
+/**
+ * X1 Search Sort (F-6; KD-10.7 `OptionsSheet`): "Sort by" Best match (default) · Recently updated
+ * · Due date. Tasks only. "Done" in the header.
+ */
 export function SearchSortSheet({
   open,
   onClose,
@@ -105,41 +69,24 @@ export function SearchSortSheet({
   sort: SearchSort;
   onSortChange(sort: SearchSort): void;
 }) {
-  const ref = useSheet(open);
-  const insets = useSafeAreaInsets();
   return (
-    <Sheet ref={ref} onDismiss={onClose} maxHeight={0.85} accessibilityLabel={X.sortTitle}>
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        testID={TestIds.searchFilterBar.sortSheet}
-        style={{ flexShrink: 1 }}
-        contentContainerStyle={{ paddingBottom: 16, gap: 20, paddingHorizontal: 16 }}
-      >
-        <Text variant="headline" role="heading">
-          {X.sortTitle}
-        </Text>
-        <Section title={X.sortBy}>
-          <View className="overflow-hidden rounded-lg border border-border">
-            {SEARCH_SORTS.map((key) => (
-              <RadioRow
-                key={key}
-                testID={TestIds.searchTabBar.sort(key)}
-                label={X.sorts[key]}
-                checked={sort === key}
-                onPress={() => onSortChange(key)}
-              />
-            ))}
-          </View>
-        </Section>
-      </ScrollView>
-      <View
-        className="flex-row items-center border-t border-border bg-card px-4 pt-2"
-        style={{ paddingBottom: insets.bottom + 8 }}
-      >
-        <Button className="flex-1" testID={TestIds.searchFilterBar.sortDone} onPress={onClose}>
-          <Text>{X.done}</Text>
-        </Button>
-      </View>
-    </Sheet>
+    <OptionsSheet
+      open={open}
+      onClose={onClose}
+      title={X.sortTitle}
+      testID={TestIds.searchFilterBar.sortSheet}
+      done={{ label: X.done, onPress: onClose, testID: TestIds.searchFilterBar.sortDone }}
+    >
+      <ChoiceGroup
+        title={X.sortBy}
+        choices={SEARCH_SORTS.map((key) => ({
+          key,
+          label: X.sorts[key],
+          testID: TestIds.searchTabBar.sort(key),
+        }))}
+        value={sort}
+        onChange={onSortChange}
+      />
+    </OptionsSheet>
   );
 }

@@ -50,9 +50,13 @@ type ListRowProps = {
   onLongPress?: () => void;
   /** Navigation rows get a chevron on iOS (ux-spec §15). */
   navigates?: boolean;
-  /** Defined = a choice row: shows the check when true, read as a radio (or checkbox). */
+  /**
+   * Defined = a choice row: shows the check when true, read as a radio (or checkbox). `button`: an
+   * item a tap turns on and a second tap turns off, read as a button that is selected (a saved
+   * filter).
+   */
   selected?: boolean;
-  selectionRole?: 'radio' | 'checkbox';
+  selectionRole?: 'radio' | 'checkbox' | 'button';
   destructive?: boolean;
   /** "Add …" rows and links: title and icon in `--primary` (O4). */
   primary?: boolean;
@@ -205,7 +209,9 @@ export function ListRow({
     const state = toggle
       ? { checked: toggle.checked }
       : isChoice
-        ? { checked: selected, selected }
+        ? selectionRole === 'button'
+          ? { selected }
+          : { checked: selected, selected }
         : undefined;
     main = (
       <Pressable

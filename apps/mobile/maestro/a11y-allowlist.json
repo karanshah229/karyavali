@@ -24,9 +24,9 @@
     {
       "check": "touch-target",
       "screen": "filters|saved-filters|project-sort|my-tasks-filters|projects-filters|search-filters",
-      "id": "filters\\.(direction|(group|category|priority|tag)-.*)|projects-filter\\..*",
+      "id": "filters\\.(priority|tag|assignee|field)-.*|projects-filter\\..*",
       "hitSlop": 6,
-      "reason": "Filter and sort chips use Chip (src/components/ui/chip.tsx): 36 dp visual with hitSlop 6, real target 48 dp (ux-spec §17)."
+      "reason": "Filter chips (multi choice) use Chip (src/components/ui/chip.tsx): 36 dp visual with hitSlop 6, real target 48 dp (ux-spec §17). Single choices (Completion, Due, Sort by, Order, Group by, Lanes) are 48 dp rows since KD-10.7."
     },
     {
       "check": "touch-target",

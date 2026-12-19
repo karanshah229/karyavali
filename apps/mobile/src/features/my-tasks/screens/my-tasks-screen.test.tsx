@@ -247,8 +247,11 @@ describe('MyTasksScreen (T1)', () => {
     setup([makeTask({ id: 'b', title: 'Water plants' })]);
     await render(<MyTasksScreen />);
     await fireEvent.press(screen.getByTestId(searchFilterBarTestIDs('my-tasks').filter));
+    // Completion (KD-10.7): "All" is the former Show completed switch, "Not done" turns it off.
+    expect(screen.getByTestId(TestIds.myTasksList.completedOff)).toBeChecked();
     await fireEvent.press(screen.getByTestId(TestIds.myTasksList.completedToggle));
     expect(useMyTasksOptions.getState().showCompleted).toBe(true);
+    expect(screen.getByTestId(TestIds.myTasksList.completedToggle)).toBeChecked();
     const filterButton = () => screen.getByTestId(searchFilterBarTestIDs('my-tasks').filter);
     expect(filterButton()).toHaveProp('accessibilityLabel', 'Filter, 1 on');
     await fireEvent.press(screen.getByLabelText('Saved filter, Created'));

@@ -33,13 +33,10 @@ export const de: Translation<MyTasksStrings> = {
     show: 'Anzeigen',
     mine: 'Meine',
     created: 'Von mir erstellt',
-    group: 'Gruppieren',
     byDue: 'Nach Fälligkeit',
     byProject: 'Nach Projekt',
-    sort: 'Sortieren',
     due: 'Fälligkeit',
     priority: 'Priorität',
-    showCompleted: 'Erledigte anzeigen',
     hideCompleted: 'Erledigte ausblenden',
   },
   row: {

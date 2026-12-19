@@ -1,10 +1,9 @@
 import * as React from 'react';
-import { View } from 'react-native';
 
 import { fieldOptions, type FieldDef, type FieldFilterCriterion } from '@karyavali/shared';
 
+import { ChipGroup, ChoiceGroup } from '@/components/options-sheet';
 import { Chip } from '@/components/ui/chip';
-import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 
 import { FS } from '../strings';
@@ -82,8 +81,9 @@ export function toggleOptionCriterion(
 }
 
 /**
- * One field's control in J4 "FIELDS" (12B.6): Select = option chips + "Empty" (multi); Yes or no,
- * Date, Number and Text = single choice. The field name is the group label.
+ * One field's control in J4 (12B.6; KD-10.7 `OptionsSheet`), a section of its own with the field
+ * name as its header: Select = option chips + "Empty" (multi, `ChipGroup`); Yes or no, Date,
+ * Number and Text = a single choice (`ChoiceGroup`, a radio group as Due).
  */
 export function FieldFilterControl({
   fieldId,
@@ -99,47 +99,36 @@ export function FieldFilterControl({
   if (def.type === 'select') {
     const selected = value && value.kind === 'options' ? value : null;
     return (
-      <View className="gap-2" role="group" accessibilityLabel={def.name}>
-        <Text variant="subhead" className="font-semibold">
-          {def.name}
-        </Text>
-        <View className="flex-row flex-wrap gap-2">
-          {fieldOptions(def).map((o) => (
-            <Chip
-              key={o.id}
-              testID={TestIds.fieldFilters.value(fieldId, o.id)}
-              label={o.name}
-              selected={!!selected?.optionIds.includes(o.id)}
-              onPress={() => onChange(toggleOptionCriterion(value, o.id))}
-            />
-          ))}
+      <ChipGroup title={def.name}>
+        {fieldOptions(def).map((o) => (
           <Chip
-            testID={TestIds.fieldFilters.value(fieldId, 'empty')}
-            label={FS.filters.empty}
-            selected={!!selected?.empty}
-            onPress={() => onChange(toggleOptionCriterion(value, null))}
-          />
-        </View>
-      </View>
-    );
-  }
-  const current = choiceKeyOf(value, def.type);
-  return (
-    <View className="gap-2" role="radiogroup" accessibilityLabel={def.name}>
-      <Text variant="subhead" className="font-semibold">
-        {def.name}
-      </Text>
-      <View className="flex-row flex-wrap gap-2">
-        {fieldFilterChoices(def.type).map((c) => (
-          <Chip
-            key={c.key}
-            testID={TestIds.fieldFilters.value(fieldId, c.key)}
-            label={c.label}
-            selected={current === c.key}
-            onPress={() => onChange(c.criterion)}
+            key={o.id}
+            testID={TestIds.fieldFilters.value(fieldId, o.id)}
+            label={o.name}
+            selected={!!selected?.optionIds.includes(o.id)}
+            onPress={() => onChange(toggleOptionCriterion(value, o.id))}
           />
         ))}
-      </View>
-    </View>
+        <Chip
+          testID={TestIds.fieldFilters.value(fieldId, 'empty')}
+          label={FS.filters.empty}
+          selected={!!selected?.empty}
+          onPress={() => onChange(toggleOptionCriterion(value, null))}
+        />
+      </ChipGroup>
+    );
+  }
+  const choices = fieldFilterChoices(def.type);
+  return (
+    <ChoiceGroup
+      title={def.name}
+      choices={choices.map((c) => ({
+        key: c.key,
+        label: c.label,
+        testID: TestIds.fieldFilters.value(fieldId, c.key),
+      }))}
+      value={choiceKeyOf(value, def.type)}
+      onChange={(key) => onChange(choices.find((c) => c.key === key)?.criterion ?? null)}
+    />
   );
 }

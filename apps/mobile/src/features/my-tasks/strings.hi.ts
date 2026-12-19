@@ -33,13 +33,10 @@ export const hi: Translation<MyTasksStrings> = {
     show: 'दिखाएँ',
     mine: 'मेरे',
     created: 'मेरे बनाए',
-    group: 'समूह',
     byDue: 'अंतिम तिथि से',
     byProject: 'प्रोजेक्ट से',
-    sort: 'क्रम',
     due: 'अंतिम तिथि',
     priority: 'प्राथमिकता',
-    showCompleted: 'पूरे हुए दिखाएँ',
     hideCompleted: 'पूरे हुए छिपाएँ',
   },
   row: {

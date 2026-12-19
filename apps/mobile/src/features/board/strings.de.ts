@@ -139,6 +139,7 @@ export const de: Translation<BoardStrings> = {
     },
     ascending: 'Aufsteigend',
     descending: 'Absteigend',
+    direction: 'Reihenfolge',
     groupBy: 'Gruppieren nach',
     group: {
       status: 'Status',
@@ -155,7 +156,7 @@ export const de: Translation<BoardStrings> = {
       none: 'Keine Gruppierung',
     },
     completionTitle: 'Erledigung',
-    completion: { not_done: 'Nicht erledigt', done: 'Erledigt' },
+    completion: { all: 'Alle', not_done: 'Nicht erledigt', done: 'Erledigt' },
     priority: 'Priorität',
     due: 'Fällig',
     dueOptions: {

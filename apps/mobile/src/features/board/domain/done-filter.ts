@@ -1,7 +1,8 @@
 /**
- * J4 "Completion" filter (D5, F-5c): the filter on status types became two chips, Not done and
- * Done. Stored as before in `BoardFilters.categories` (and saved filters' `statusTypes`): Not done
- * is Not started + In progress. Pure, unit-tested (done-filter.test.ts).
+ * J4 "Completion" filter (D5, F-5c; KD-10.7): one choice of All, Not done or Done, the same radio
+ * group as My Tasks and Search (audit P17). Stored as before in `BoardFilters.categories` (and
+ * saved filters' `statusTypes`): Not done is Not started + In progress, All is every category.
+ * Pure, unit-tested (done-filter.test.ts).
  */
 import type { StatusCategory } from '@karyavali/shared';
 
@@ -22,16 +23,20 @@ export function doneChoiceSelected(
   return CATS[choice].some((c) => categories.includes(c));
 }
 
-/** The categories after tapping a chip; null when that would hide every task (never allowed). */
-export function toggleDoneChoice(
-  categories: readonly StatusCategory[],
-  choice: DoneChoice,
-): StatusCategory[] | null {
-  const on = doneChoiceSelected(categories, choice);
-  const next = on
-    ? categories.filter((c) => !CATS[choice].includes(c))
-    : [...categories, ...CATS[choice].filter((c) => !categories.includes(c))];
-  return next.length > 0 ? next : null;
+export type CompletionChoice = 'all' | DoneChoice;
+export const COMPLETION_CHOICES: readonly CompletionChoice[] = ['all', 'not_done', 'done'];
+
+/** Which row of the Completion group is checked (an old partial filter counts as its side). */
+export function completionChoice(categories: readonly StatusCategory[]): CompletionChoice {
+  const notDone = doneChoiceSelected(categories, 'not_done');
+  const done = doneChoiceSelected(categories, 'done');
+  if (notDone && done) return 'all';
+  return done ? 'done' : 'not_done';
+}
+
+/** The categories a Completion row stands for; All is the default (every category). */
+export function completionCategories(choice: CompletionChoice): StatusCategory[] {
+  return choice === 'all' ? [...CATS.not_done, ...CATS.done] : [...CATS[choice]];
 }
 
 /** Summary words for a saved filter's default name; null when nothing is filtered out. */

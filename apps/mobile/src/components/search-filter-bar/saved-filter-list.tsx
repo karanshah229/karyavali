@@ -1,9 +1,9 @@
-import { Bookmark, Check, ChevronDown, ChevronUp, Ellipsis } from 'lucide-react-native';
+import { Bookmark, ChevronDown, ChevronUp, Ellipsis, type LucideIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
+import { ListRow, ListSection } from '@/components/list-row';
 import { Icon } from '@/components/ui/icon';
-import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -45,10 +45,11 @@ export type SavedFilterListProps = {
 };
 
 /**
- * Saved filters at the top of a filter sheet (D12/D13, F-5d, F-5e; ux-spec 12.14). One row per
- * filter: the name (tap applies; tap again clears), Move up, Move down, ⋯ (Rename, Update with
- * current filters, Delete). Renders nothing when there are none. At large text the buttons go
- * under the name.
+ * Saved filters at the top of a filter sheet (D12/D13, F-5d, F-5e; ux-spec 12.14), a filled group
+ * like the other sections (KD-10.7). One row per filter: bookmark icon and name (tap applies; tap
+ * again clears; the one on is in `--primary` with a check), then Move up, Move down and ⋯ (Rename,
+ * Update with current filters, Delete) beside it. Renders nothing when there are none. At large
+ * text the buttons go under the name, so the name keeps the width.
  */
 export function SavedFilterList({
   items,
@@ -62,73 +63,60 @@ export function SavedFilterList({
   const stacked = useWindowDimensions().fontScale >= BAR_STACK_AT;
   if (items.length === 0) return null;
   return (
-    <View className="gap-2">
-      <Text variant="section" role="heading">
-        {SFB.saved.section}
-      </Text>
-      <View className="overflow-hidden rounded-lg border border-border">
-        {items.map((f, i) => {
-          const on = f.id === activeId;
-          const buttons = (
-            <View className="flex-row items-center">
-              <SmallButton
-                testID={testIDs.moveUp(f.id)}
-                icon={ChevronUp}
-                label={fmt(SFB.saved.moveUpLabel, { name: f.name })}
-                disabled={i === 0}
-                onPress={() => onMove(f.id, 'up')}
-              />
-              <SmallButton
-                testID={testIDs.moveDown(f.id)}
-                icon={ChevronDown}
-                label={fmt(SFB.saved.moveDownLabel, { name: f.name })}
-                disabled={i === items.length - 1}
-                onPress={() => onMove(f.id, 'down')}
-              />
-              <SmallButton
-                testID={testIDs.more(f.id)}
-                icon={Ellipsis}
-                label={fmt(SFB.saved.options, { name: f.name })}
-                onPress={() => onOptions(f.id)}
-              />
+    <ListSection header={SFB.saved.section}>
+      {items.map((f, i) => {
+        const on = f.id === activeId;
+        const buttons = (
+          <View className="flex-row items-center">
+            <SmallButton
+              testID={testIDs.moveUp(f.id)}
+              icon={ChevronUp}
+              label={fmt(SFB.saved.moveUpLabel, { name: f.name })}
+              disabled={i === 0}
+              onPress={() => onMove(f.id, 'up')}
+            />
+            <SmallButton
+              testID={testIDs.moveDown(f.id)}
+              icon={ChevronDown}
+              label={fmt(SFB.saved.moveDownLabel, { name: f.name })}
+              disabled={i === items.length - 1}
+              onPress={() => onMove(f.id, 'down')}
+            />
+            <SmallButton
+              testID={testIDs.more(f.id)}
+              icon={Ellipsis}
+              label={fmt(SFB.saved.options, { name: f.name })}
+              onPress={() => onOptions(f.id)}
+            />
+          </View>
+        );
+        const row = (
+          <ListRow
+            key={f.id}
+            testID={testIDs.item(f.id)}
+            icon={Bookmark}
+            title={f.name}
+            primary={on}
+            selected={on}
+            selectionRole="button"
+            onPress={() => (on ? onClear(f.id) : onApply(f.id))}
+            accessibilityLabel={fmt(SFB.saved.item, { name: f.name })}
+            accessibilityHint={on ? SFB.saved.hintClear : SFB.saved.hintApply}
+            accessory={stacked ? undefined : buttons}
+          />
+        );
+        if (!stacked) return row;
+        // Not a `ListRow`, so no hairline between a name and its buttons.
+        return (
+          <React.Fragment key={f.id}>
+            {row}
+            <View key={`${f.id}-buttons`} className="flex-row justify-end bg-card pr-0.5">
+              {buttons}
             </View>
-          );
-          return (
-            <View
-              key={f.id}
-              className={cn(
-                i > 0 && 'border-t border-border',
-                on && 'bg-primary-tint',
-                stacked ? 'pb-1' : 'flex-row items-center',
-              )}
-            >
-              <Pressable
-                testID={testIDs.item(f.id)}
-                onPress={() => (on ? onClear(f.id) : onApply(f.id))}
-                role="button"
-                accessibilityLabel={fmt(SFB.saved.item, { name: f.name })}
-                accessibilityHint={on ? SFB.saved.hintClear : SFB.saved.hintApply}
-                accessibilityState={{ selected: on }}
-                className={cn(
-                  'min-h-12 flex-row items-center gap-2 px-3 py-2 active:bg-accent',
-                  !stacked && 'min-w-0 flex-1',
-                )}
-              >
-                <Icon
-                  as={Bookmark}
-                  size={18}
-                  scaleWithText
-                  className={on ? 'text-primary' : 'text-muted-foreground'}
-                />
-                <Text className={cn('flex-1', on && 'font-semibold text-primary')}>{f.name}</Text>
-                {on ? <Icon as={Check} size={18} className="text-primary" /> : null}
-              </Pressable>
-              {stacked ? <View className="flex-row justify-end">{buttons}</View> : buttons}
-            </View>
-          );
-        })}
-      </View>
-    </View>
+          </React.Fragment>
+        );
+      })}
+    </ListSection>
   );
 }
 
@@ -140,7 +128,7 @@ function SmallButton({
   onPress,
 }: {
   testID: string;
-  icon: typeof Bookmark;
+  icon: LucideIcon;
   label: string;
   disabled?: boolean;
   onPress(): void;
@@ -154,11 +142,11 @@ function SmallButton({
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
       className={cn(
-        'size-12 items-center justify-center active:bg-accent',
+        'size-12 items-center justify-center rounded-full active:bg-accent',
         disabled && 'opacity-40',
       )}
     >
-      <Icon as={icon} size={20} className="text-foreground" />
+      <Icon as={icon} size="md" className="text-muted-foreground" />
     </Pressable>
   );
 }

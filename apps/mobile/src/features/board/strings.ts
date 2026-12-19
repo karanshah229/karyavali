@@ -142,6 +142,7 @@ const en = {
     },
     ascending: 'Ascending',
     descending: 'Descending',
+    direction: 'Order',
     groupBy: 'Group by',
     group: { status: 'Status', priority: 'Priority', due: 'Due date', tag: 'Tag', none: 'None' },
     /** Screen-reader labels for the group chips, so they differ from the Sort by rows. */
@@ -154,7 +155,7 @@ const en = {
     },
     /** D5: was "Status type"; Not done = Not started + In progress. */
     completionTitle: 'Completion',
-    completion: { not_done: 'Not done', done: 'Done' },
+    completion: { all: 'All', not_done: 'Not done', done: 'Done' },
     priority: 'Priority',
     due: 'Due',
     dueOptions: {

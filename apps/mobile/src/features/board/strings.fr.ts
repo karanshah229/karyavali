@@ -139,6 +139,7 @@ export const fr: Translation<BoardStrings> = {
     },
     ascending: 'Croissant',
     descending: 'Décroissant',
+    direction: 'Ordre',
     groupBy: 'Grouper par',
     group: { status: 'Statut', priority: 'Priorité', due: 'Échéance', tag: 'Tag', none: 'Aucun' },
     groupLabel: {
@@ -149,7 +150,7 @@ export const fr: Translation<BoardStrings> = {
       none: 'Sans groupement',
     },
     completionTitle: 'Avancement',
-    completion: { not_done: 'Non terminées', done: 'Terminées' },
+    completion: { all: 'Toutes', not_done: 'Non terminées', done: 'Terminées' },
     priority: 'Priorité',
     due: 'Échéance',
     dueOptions: {

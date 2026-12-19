@@ -204,7 +204,9 @@ export const TestIds = {
     emptyAllDone: 'my-tasks.empty-all-done',
     addFirstTask: 'my-tasks.add-first-task',
     fab: 'my-tasks.fab',
+    /** Completion (KD-10.7): "All" keeps the former switch's id; "Not done" is `completed-off`. */
     completedToggle: 'my-tasks.completed-toggle',
+    completedOff: 'my-tasks.completed-off',
     /** F-4b/F-4c: date in the header, Filter sheet (Show) and Sort sheet (Sort by, Group by). */
     date: 'my-tasks.date',
     filterSheet: 'my-tasks.filter-sheet',
@@ -558,7 +560,9 @@ export const TestIds = {
   filters: {
     sheet: 'filters.sheet',
     sort: (key: string) => `filters.sort-${slug(key)}`,
+    /** The Order group (KD-10.7); its rows are `directionTo('asc' | 'desc')`. */
     direction: 'filters.direction',
+    directionTo: (dir: 'asc' | 'desc') => `filters.direction-${dir}`,
     group: (key: string) => `filters.group-${slug(key)}`,
     category: (key: string) => `filters.category-${slug(key)}`,
     priority: (key: string) => `filters.priority-${slug(key)}`,

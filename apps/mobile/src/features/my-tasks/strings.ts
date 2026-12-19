@@ -36,13 +36,10 @@ const en = {
     show: 'Show',
     mine: 'Mine',
     created: 'Created by me',
-    group: 'Group',
     byDue: 'By due date',
     byProject: 'By project',
-    sort: 'Sort',
     due: 'Due date',
     priority: 'Priority',
-    showCompleted: 'Show completed',
     hideCompleted: 'Hide completed',
   },
   row: {
