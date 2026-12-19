@@ -25,6 +25,7 @@ import {
   type TaskDoc,
 } from '@/data';
 import { ProjectIcon } from '@/features/projects/components/project-icon';
+import { RowHairline } from '@/features/tasks/components/property-row';
 import { useIsOnline } from '@/hooks/use-network';
 import { fmt, S } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -192,9 +193,10 @@ export function ProjectPickerSheet({
           <ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled">
             {/* One filled group, as on screens (audit F8). */}
             <View className="mx-4 overflow-hidden rounded-group bg-card">
-              {listed.map((p) => (
+              {listed.map((p, i) => (
                 <PickerRow
                   key={p.id}
+                  separator={i > 0}
                   mode={mode}
                   project={p}
                   task={task}
@@ -218,6 +220,9 @@ export function ProjectPickerSheet({
   );
 }
 
+/** Where a row's text starts: 16 inset + 32 project icon + 12 gap. */
+const PICKER_ROW_TEXT_INSET = 60;
+
 /** Move mode: the project the task is in now (not a choice). */
 function CurrentRow({ project }: { project: ProjectDoc }) {
   return (
@@ -240,6 +245,7 @@ function CurrentRow({ project }: { project: ProjectDoc }) {
 }
 
 function PickerRow({
+  separator,
   mode,
   project,
   task,
@@ -250,6 +256,8 @@ function PickerRow({
   onUndo,
   onMove,
 }: {
+  /** Not the group's first row: the inset hairline above it (O2). */
+  separator: boolean;
   mode: PickerMode;
   project: ProjectDoc;
   task: TaskDoc;
@@ -305,6 +313,7 @@ function PickerRow({
 
   return (
     <View>
+      {separator ? <RowHairline top inset={PICKER_ROW_TEXT_INSET} /> : null}
       <Pressable
         testID={TestIds.projectPicker.row(project.id)}
         onPress={onPress}
