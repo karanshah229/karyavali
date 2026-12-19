@@ -1,0 +1,16 @@
+# Tour step (KD-30): P15 → the floating "+" ("New template", bottom-right) → P16 new template
+# ("Cancel" · "New template" · "Create"). Step 57 goes back twice, as it did from step 56.
+appId: com.karyavali.app
+---
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'share-templates.screen'
+    timeout: 15000
+- tapOn:
+    id: 'share-templates.new'
+- extendedWaitUntil:
+    visible:
+      id: 'share-template.name-input'
+    timeout: 15000
+- waitForAnimationToEnd

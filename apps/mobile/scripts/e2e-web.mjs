@@ -404,6 +404,38 @@ try {
     await shot('narrow');
     await page.setViewportSize(VIEWPORTS.wide);
   });
+  await step('list screens create from the floating "+", not the header (KD-30)', async () => {
+    const screens = [
+      ['/profile/share-templates', 'share-templates.new', 'share-template.name-input'],
+      ['/profile/people', 'people.add-button', 'add-person.screen'],
+      ['/profile/groups', 'groups.new', 'people-picker.sheet'],
+    ];
+    for (const size of ['wide', 'narrow']) {
+      const viewport = VIEWPORTS[size];
+      await page.setViewportSize(viewport);
+      for (const [route, fabId, opens] of screens) {
+        await page.goto(`${server.url}${route}`);
+        const fab = id(fabId);
+        await fab.waitFor();
+        // One control: nothing left in the header with the same id.
+        assert.equal(await fab.count(), 1, `${route}: one ${fabId}`);
+        const box = await fab.boundingBox();
+        const right = viewport.width - (box.x + box.width);
+        const bottom = viewport.height - (box.y + box.height);
+        assert.ok(right <= 24, `${route} (${size}): FAB ${right} px from the right`);
+        assert.ok(box.y > viewport.height / 2, `${route} (${size}): FAB at y=${box.y}`);
+        if (size === 'narrow') {
+          const bar = await page.getByRole('navigation').boundingBox();
+          assert.ok(box.y + box.height <= bar.y, `${route}: FAB over the bottom bar`);
+        } else assert.ok(bottom <= 24, `${route} (wide): FAB ${bottom} px from the bottom`);
+        if (route === '/profile/share-templates') await shot(`fab-templates-${size}`);
+        await fab.click();
+        await id(opens).waitFor();
+        await page.keyboard.press('Escape');
+      }
+    }
+    await page.setViewportSize(VIEWPORTS.wide);
+  });
 } catch {
   failed = true;
 } finally {

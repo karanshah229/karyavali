@@ -5,7 +5,7 @@
       "check": "duplicate-label",
       "screen": "people",
       "label": "Add by phone number",
-      "reason": "ux-spec P3: the header person-plus button and the permission card button are both 'Add by phone number' and open the same P4 sheet, so the shared label is accurate."
+      "reason": "ux-spec P3: the floating \"+\" (KD-30) and the permission card button are both 'Add by phone number' and open the same P4 sheet, so the shared label is accurate."
     },
     {
       "check": "touch-target",

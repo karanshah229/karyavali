@@ -137,7 +137,8 @@ tags:
     timeout: 15000
 - back
 
-# Tags: header "+" (F-5s) → name + colour → Add; rename (autosave, D14); delete.
+# Tags: the floating "+" (F-5s, KD-30; the empty-state button while there are none) → name +
+# colour → Add; rename (autosave, D14); delete.
 - scrollUntilVisible:
     element:
       id: 'project-settings.tags-row'
@@ -149,7 +150,7 @@ tags:
       id: 'tags.screen'
     timeout: 15000
 - tapOn:
-    id: 'tags.add'
+    id: 'tags.add|tags.empty-add'
 - tapOn:
     id: 'tags.name-input'
 - inputText: 'garden'

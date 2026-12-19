@@ -238,7 +238,13 @@ notifications slides show on every run, because the app data is cleared; the lan
 profile", only while user 4 is new. Step 54 is P14 Language, which has the same list of languages.
 
 Steps 55–57 (F-4d ix) show P15 WhatsApp templates, P16 the Detailed built-in (preview with the
-example task) and T11 for "Plan the trip" with the template list open.
+example task) and T11 for "Plan the trip" with the template list open. Step 561 (KD-30; it sorts
+between 56 and 57) taps P15's floating "+" and shows the new template.
+
+List screens create from the floating "+" (KD-30), never a header "+". The FAB keeps the testID the
+header button had (`share-templates.new`, `people.add-button`, `groups.new`, `group.add-people`,
+`members.add`, `rules.add`, `fields.add`, `tags.add`), so flows tap it by id; while a screen is empty
+the FAB is hidden from screen readers, so flows tap `<id>|<empty-state id>`.
 
 Themes: `light`, `dark` (system `cmd uimode night yes`; the app is on Appearance "System"),
 `large` (light at `font_scale 2.0`). Files: `current/<device>/<screen>-<theme>.png`, where device is
