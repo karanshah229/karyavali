@@ -13,6 +13,7 @@ import { FlatList, Pressable, View } from 'react-native';
 import { shortTaskId } from '@karyavali/shared';
 
 import { EmptyState } from '@/components/empty-state';
+import { GroupItem, groupPositionAt } from '@/components/row-group';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -34,7 +35,6 @@ import { linkedMetaText } from '@/features/board/domain/linked';
 import { projectHref, taskHref } from '@/features/board/navigation';
 import { fmt } from '@/i18n';
 import { relativeTime } from '@/lib/time';
-import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
 import { ProjectIcon } from '../components/project-icon';
@@ -53,8 +53,10 @@ type RestoreRowProps = {
   onPress?: () => void;
   testID: string;
   actionTestID?: string;
-  first: boolean;
-  last: boolean;
+  index: number;
+  count: number;
+  /** Width of `leading` (24 layers tile, 40 project icon); the hairline starts after it. */
+  leadingWidth?: number;
 };
 
 /** Row for J9 / J10 / J11 (9.2 rows without circles) with a trailing Restore button. */
@@ -69,46 +71,46 @@ function RestoreRow({
   onPress,
   testID,
   actionTestID,
-  first,
-  last,
+  index,
+  count,
+  leadingWidth = 0,
 }: RestoreRowProps) {
+  // Inset hairline from the text column: 16 padding, the leading tile and its 12 gap.
+  const inset = leading ? 16 + leadingWidth + 12 : 16;
   return (
-    <View
-      className={cn(
-        'mx-4 min-h-14 flex-row items-center bg-card',
-        first && 'rounded-t-xl',
-        last ? 'rounded-b-xl' : 'border-b border-border',
-      )}
-    >
-      <Pressable
-        testID={testID}
-        onPress={onPress}
-        disabled={!onPress}
-        role={onPress ? 'button' : undefined}
-        accessibilityLabel={[title, subtitle].filter(Boolean).join(', ')}
-        className="min-h-14 flex-1 flex-row items-center gap-3 py-2 pl-4 active:bg-accent"
-      >
-        {leading}
-        <View className="flex-1 gap-0.5">
-          <Text>{title}</Text>
-          {subtitle ? <Text variant="muted">{subtitle}</Text> : null}
-        </View>
-      </Pressable>
-      {onAction && actionLabel ? (
+    <GroupItem position={groupPositionAt(index, count)} inset={inset}>
+      <View className="min-h-14 flex-row items-center">
         <Pressable
-          testID={actionTestID}
-          onPress={onAction}
-          role="button"
-          accessibilityLabel={actionA11y ?? actionLabel}
-          className="min-h-12 flex-row items-center gap-1 px-4"
+          testID={testID}
+          onPress={onPress}
+          disabled={!onPress}
+          role={onPress ? 'button' : undefined}
+          accessibilityLabel={[title, subtitle].filter(Boolean).join(', ')}
+          className="min-h-14 flex-1 flex-row items-center gap-3 py-2 pl-gutter active:bg-accent"
+          android_ripple={{ borderless: false }}
         >
-          <Icon as={actionIcon} size={16} className="text-primary" />
-          <Text variant="subhead" className="font-semibold text-primary">
-            {actionLabel}
-          </Text>
+          {leading}
+          <View className="flex-1 gap-0.5">
+            <Text>{title}</Text>
+            {subtitle ? <Text variant="muted">{subtitle}</Text> : null}
+          </View>
         </Pressable>
-      ) : null}
-    </View>
+        {onAction && actionLabel ? (
+          <Pressable
+            testID={actionTestID}
+            onPress={onAction}
+            role="button"
+            accessibilityLabel={actionA11y ?? actionLabel}
+            className="min-h-12 flex-row items-center gap-1 px-gutter"
+          >
+            <Icon as={actionIcon} size={16} className="text-primary" />
+            <Text variant="subhead" className="font-semibold text-primary">
+              {actionLabel}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </GroupItem>
   );
 }
 
@@ -117,7 +119,7 @@ function linkedTile(task: TaskDoc) {
   if (task.kind !== 'mirror') return undefined;
   return (
     <View
-      className="size-6 items-center justify-center rounded-md bg-muted"
+      className="size-6 items-center justify-center rounded-badge bg-muted"
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
     >
@@ -165,9 +167,10 @@ export function ArchivedTasksScreen() {
               actionTestID={TestIds.archivedTasks.restore(item.id)}
               title={item.title}
               leading={linkedTile(item)}
+              leadingWidth={24}
               subtitle={taskSubtitle(item, project, now)}
-              first={index === 0}
-              last={index === tasks.length - 1}
+              index={index}
+              count={tasks.length}
               onPress={() => router.push(taskHref(projectId, item.id))}
               actionLabel={canRestore ? PS.archivedTasks.restore : undefined}
               actionA11y={fmt(PS.archivedTasks.restoreLabel, { title: item.title })}
@@ -226,14 +229,15 @@ export function DeletedTasksScreen() {
                 actionTestID={TestIds.deletedTasks.restore(item.id)}
                 title={item.title}
                 leading={linkedTile(item)}
+                leadingWidth={24}
                 subtitle={[
                   taskSubtitle(item, project, now),
                   deleted ? relativeTime(deleted, now) : null,
                 ]
                   .filter(Boolean)
                   .join(' · ')}
-                first={index === 0}
-                last={index === direct.length - 1}
+                index={index}
+                count={direct.length}
                 actionLabel={isOwner ? PS.deletedTasks.restore : undefined}
                 actionA11y={fmt(PS.deletedTasks.restoreLabel, { title: item.title })}
                 onAction={isOwner ? () => restoreTask(projectId, item.id) : undefined}
@@ -272,8 +276,9 @@ export function ArchivedProjectsScreen() {
               actionTestID={TestIds.archivedProjects.unarchive(item.id)}
               title={item.name}
               leading={<ProjectIcon name={item.name} color={item.color} avatar={item.avatar} />}
-              first={index === 0}
-              last={index === projects.length - 1}
+              leadingWidth={40}
+              index={index}
+              count={projects.length}
               onPress={() => router.push(projectHref(item.id))}
               actionLabel={item.ownerId === pid ? PS.archivedProjects.unarchive : undefined}
               actionA11y={fmt(PS.archivedProjects.unarchiveLabel, { project: item.name })}

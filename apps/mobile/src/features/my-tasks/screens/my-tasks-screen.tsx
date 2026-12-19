@@ -1,22 +1,15 @@
 import { Stack, useRouter } from 'expo-router';
-import {
-  ChevronDown,
-  ChevronRight,
-  CircleAlert,
-  ListChecks,
-  PartyPopper,
-  SearchX,
-  UserRound,
-} from 'lucide-react-native';
+import { CircleAlert, ListChecks, PartyPopper, SearchX, UserRound } from 'lucide-react-native';
 import * as React from 'react';
-import { AccessibilityInfo, Pressable, SectionList, View } from 'react-native';
+import { AccessibilityInfo, SectionList, View } from 'react-native';
 
 import { SAVED_FILTER_LIMIT } from '@karyavali/shared';
 
 import { EmptyState } from '@/components/empty-state';
+import { GroupHeader } from '@/components/group-header';
 import { formatToday, TabSubtitle } from '@/components/navigation/tab-subtitle';
+import { GroupItem, groupPosition, type GroupPosition } from '@/components/row-group';
 import { SearchFilterBar, searchFilterBarTestIDs, SFB } from '@/components/search-filter-bar';
-import { Icon } from '@/components/ui/icon';
 import { runAfterSheetsClose } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
@@ -40,7 +33,7 @@ import {
 import { WelcomeCard } from '@/features/inbox/components/welcome-card';
 import { useTaskCompletion } from '@/features/tasks/components/completion-gate';
 import { NewTaskFab } from '@/features/tasks/components/new-task-fab';
-import { TaskRow } from '@/features/tasks/components/task-row';
+import { TASK_ROW_TEXT_INSET, TaskRow } from '@/features/tasks/components/task-row';
 import { columnOf, taskShortId } from '@/features/tasks/domain/task-view';
 import { useNow } from '@/features/tasks/hooks/use-now';
 import {
@@ -49,7 +42,7 @@ import {
 } from '@/features/tasks/hooks/use-people-directory';
 import { taskHref } from '@/features/tasks/navigation';
 import { newTaskHref } from '@/features/tasks/new-task';
-import { fmt, formatDate, plural } from '@/i18n';
+import { formatDate, plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
@@ -248,9 +241,11 @@ export function MyTasksScreen() {
   );
 
   const renderItem = React.useCallback(
-    ({ item }: { item: MyTasksItem }) => (
+    ({ item, position, first }: RenderArgs) => (
       <Item
         item={item}
+        position={position}
+        first={first}
         projectsById={projectsById}
         pinned={pinned}
         lingering={lingering}
@@ -394,22 +389,37 @@ export function MyTasksScreen() {
   );
 }
 
+/** Where an item sits: its rounded-group position (task rows) and whether it is the first header. */
+type RenderArgs = { item: MyTasksItem; position?: GroupPosition; first?: boolean };
+
+const isTask = (i: MyTasksItem | undefined) => i?.type === 'task';
+
 function List({
   items,
   renderItem,
 }: {
   items: MyTasksItem[];
-  renderItem: ({ item }: { item: MyTasksItem }) => React.ReactElement;
+  renderItem: (args: RenderArgs) => React.ReactElement;
 }) {
   const sections = React.useMemo(() => toSections(items), [items]);
+  const firstKey = sections[0]?.key;
   return (
     <SectionList<MyTasksItem, MyTasksSection>
       keyboardShouldPersistTaps="handled"
       testID={TestIds.myTasksList.list}
       sections={sections}
       keyExtractor={(item) => item.key}
-      renderItem={renderItem}
-      renderSectionHeader={({ section }) => renderItem({ item: section.header })}
+      // Rows between two day labels (Upcoming) form one group; the label sits between groups.
+      renderItem={({ item, index, section }) =>
+        renderItem({
+          item,
+          position: groupPosition(isTask(section.data[index - 1]), isTask(section.data[index + 1])),
+          first: index === 0,
+        })
+      }
+      renderSectionHeader={({ section }) =>
+        renderItem({ item: section.header, first: section.key === firstKey })
+      }
       // Sticky headers bound to their own section (Android defaults to off).
       stickySectionHeadersEnabled
       contentInsetAdjustmentBehavior="automatic"
@@ -420,6 +430,10 @@ function List({
 
 type ItemProps = {
   item: MyTasksItem;
+  /** Task rows: place in their rounded group. */
+  position?: GroupPosition;
+  /** Headers: the first one under the toolbar; day labels: the first item of the section. */
+  first?: boolean;
   projectsById: Map<string, ProjectDoc>;
   pinned: ReadonlySet<string>;
   lingering: ReadonlySet<string>;
@@ -435,6 +449,8 @@ type ItemProps = {
 
 function Item({
   item,
+  position = 'only',
+  first,
   projectsById,
   pinned,
   lingering,
@@ -446,117 +462,75 @@ function Item({
   onToggleSection,
   directory,
 }: ItemProps) {
-  if (item.type === 'header' && item.collapsible) {
-    // F-4a: tap the header to fold the section; the count stays in the header.
-    const overdue = item.tone === 'overdue';
-    const expanded = item.expanded !== false;
-    const key = item.key.slice(2);
-    return (
-      <Pressable
-        testID={TestIds.myTasksList.section(key)}
-        onPress={() => onToggleSection(key)}
-        className="mt-1 min-h-12 flex-row items-center gap-1.5 bg-background px-4 pb-1 pt-3 active:bg-accent"
-        role="button"
-        accessibilityState={{ expanded }}
-        accessibilityHint={expanded ? M.sectionCollapseHint : M.sectionExpandHint}
-        accessibilityLabel={plural(
-          item.count,
-          { one: M.sectionLabelOne, other: M.sectionLabel },
-          { title: item.title },
-        )}
-      >
-        <Icon
-          as={expanded ? ChevronDown : ChevronRight}
-          size={16}
-          scaleWithText
-          className={overdue ? 'text-destructive' : 'text-muted-foreground'}
-        />
-        {overdue ? <Icon as={CircleAlert} size={14} className="text-destructive" /> : null}
-        <Text variant="section" className={cn('flex-1', overdue && 'text-destructive')}>
-          {fmt(M.sectionHeader, { title: item.title, n: item.count })}
-        </Text>
-      </Pressable>
-    );
-  }
   if (item.type === 'header') {
+    // F-4a: Overdue and No due date fold (tap the header); the count stays in the header.
     const overdue = item.tone === 'overdue';
+    const key = item.key.slice(2);
+    const label = plural(
+      item.count,
+      { one: M.sectionLabelOne, other: M.sectionLabel },
+      { title: item.title },
+    );
+    const expanded = item.expanded !== false;
     return (
-      <View
-        testID={TestIds.myTasksList.section(item.key.slice(2))}
-        className="flex-row items-center gap-1.5 bg-background px-4 pb-1 pt-4"
-        accessible
-        role="heading"
-        accessibilityLabel={plural(
-          item.count,
-          { one: M.sectionLabelOne, other: M.sectionLabel },
-          { title: item.title },
-        )}
-      >
-        {overdue ? <Icon as={CircleAlert} size={14} className="text-destructive" /> : null}
-        {item.taskOnly ? (
-          <Icon as={UserRound} size={14} scaleWithText className="text-muted-foreground" />
-        ) : null}
-        <Text variant="section" className={cn(overdue && 'text-destructive')}>
-          {fmt(M.sectionHeader, { title: item.title, n: item.count })}
-        </Text>
-      </View>
+      <GroupHeader
+        testID={TestIds.myTasksList.section(key)}
+        title={item.title}
+        count={item.count}
+        first={first}
+        tone={overdue ? 'destructive' : 'default'}
+        icon={overdue ? CircleAlert : item.taskOnly ? UserRound : undefined}
+        accessibilityLabel={label}
+        {...(item.collapsible
+          ? {
+              expanded,
+              onToggle: () => onToggleSection(key),
+              accessibilityHint: expanded ? M.sectionCollapseHint : M.sectionExpandHint,
+            }
+          : {})}
+      />
     );
   }
   if (item.type === 'day') {
+    // Upcoming: a day label between two groups of rows, in line with the header text.
     return (
       <Text
         variant="footnote"
-        className="bg-background px-4 pb-1 pt-2 font-semibold text-muted-foreground"
+        className={cn(
+          'mx-gutter px-gutter pb-stack font-semibold text-muted-foreground',
+          first ? 'pt-0' : 'pt-4',
+        )}
         role="heading"
       >
         {item.label}
       </Text>
     );
   }
-  if (item.type === 'waiting') {
+  if (item.type === 'waiting' || item.type === 'completed') {
+    const title =
+      item.type === 'waiting' ? M.waiting : item.expanded ? M.completedTitle : M.completedToday;
     return (
-      <Pressable
-        testID={TestIds.myTasksList.section('waiting')}
-        onPress={onToggleWaiting}
-        className="mt-4 min-h-12 flex-row items-center gap-2 bg-background px-4 active:bg-accent"
-        accessibilityRole="button"
-        accessibilityState={{ expanded: item.expanded }}
-        accessibilityLabel={fmt(M.waitingLabel, { n: item.count })}
-      >
-        <Icon
-          as={item.expanded ? ChevronDown : ChevronRight}
-          size={16}
-          className="text-muted-foreground"
-        />
-        <Text variant="section">{fmt(M.waiting, { n: item.count })}</Text>
-      </Pressable>
-    );
-  }
-  if (item.type === 'completed') {
-    const label = fmt(item.expanded ? M.completed : M.completedToday, { n: item.count });
-    return (
-      <Pressable
-        testID={TestIds.myTasksList.section('completed')}
-        onPress={onToggleCompleted}
-        className="mt-4 min-h-12 flex-row items-center gap-2 bg-background px-4 active:bg-accent"
-        accessibilityRole="button"
-        accessibilityState={{ expanded: item.expanded }}
-        accessibilityLabel={fmt(M.completedToday, { n: item.count })}
-      >
-        <Icon
-          as={item.expanded ? ChevronDown : ChevronRight}
-          size={16}
-          className="text-muted-foreground"
-        />
-        <Text variant="section">{label}</Text>
-      </Pressable>
+      <GroupHeader
+        testID={TestIds.myTasksList.section(item.type)}
+        title={title}
+        count={item.count}
+        first={first}
+        expanded={item.expanded}
+        onToggle={item.type === 'waiting' ? onToggleWaiting : onToggleCompleted}
+        accessibilityLabel={plural(
+          item.count,
+          { one: M.sectionLabelOne, other: M.sectionLabel },
+          { title },
+        )}
+        accessibilityHint={item.expanded ? M.sectionCollapseHint : M.sectionExpandHint}
+      />
     );
   }
   const { task } = item;
   const project = projectsById.get(task.projectId) ?? null;
   const tags = (task.tagIds ?? []).map((id) => project?.tags[id]).filter((t) => !!t);
   return (
-    <View className="border-b border-border">
+    <GroupItem position={position} inset={TASK_ROW_TEXT_INSET}>
       <TaskRow
         testID={TestIds.myTasksList.row(task.id)}
         circleTestID={TestIds.taskRow.circle(task.id)}
@@ -572,6 +546,6 @@ function Item({
         onToggle={onToggle}
         assignees={task.assigneeIds.map((id) => directory.person(id))}
       />
-    </View>
+    </GroupItem>
   );
 }

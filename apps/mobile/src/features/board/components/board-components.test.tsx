@@ -8,7 +8,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { TestIds } from '@/constants/test-ids';
 import { toTaskDoc } from '@/data/mappers';
 
-import { TaskRow } from './list-view';
+import { ListTaskRow } from './list-view';
 import { TaskCardBody } from './task-card';
 import { cardInfo } from '../domain/card';
 
@@ -82,19 +82,19 @@ describe('Chip and SegmentedControl', () => {
   });
 });
 
-describe('TaskRow completion circle (J3 List view)', () => {
+describe('ListTaskRow completion circle (J3 List view)', () => {
   const task = toTaskDoc('home', 't', { title: 'Buy router', columnId: 'todo', number: 7 });
   const info = cardInfo(task, ctx);
 
   it('completes through the shared handler when the row may be completed (assigned Viewer)', async () => {
     const onAction = jest.fn();
-    await render(<TaskRow task={task} info={info} canComplete onAction={onAction} />);
+    await render(<ListTaskRow task={task} info={info} canComplete onAction={onAction} />);
     fireEvent.press(screen.getByTestId(TestIds.listView.circle('t')));
     expect(onAction).toHaveBeenCalledWith(task, { kind: 'complete' });
   });
 
   it('is disabled when the row may not be completed', async () => {
-    await render(<TaskRow task={task} info={info} canComplete={false} onAction={jest.fn()} />);
+    await render(<ListTaskRow task={task} info={info} canComplete={false} onAction={jest.fn()} />);
     expect(screen.getByTestId(TestIds.listView.circle('t')).props.accessibilityState).toMatchObject(
       {
         disabled: true,

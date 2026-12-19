@@ -1,10 +1,10 @@
 import { CloudUpload } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import type { StatusCategory } from '@karyavali/shared';
 
-import { Icon } from '@/components/ui/icon';
+import { Icon, scaledIconSize } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -16,6 +16,8 @@ import { taskStrings as T } from '../strings';
 /**
  * Completion circle (9.2): empty (Not started), half (In progress), filled check (Done). 24 pt
  * visual, 48 dp target. Role checkbox with checked state; label "Complete …" / "Reopen …".
+ * `scaleWithText` (task rows): the circle grows with the font size, up to 1.5x, like the title
+ * next to it (audit F14).
  */
 export function CompletionCircle({
   category,
@@ -25,6 +27,7 @@ export function CompletionCircle({
   size = 24,
   testID,
   ring,
+  scaleWithText,
 }: {
   category: StatusCategory;
   title: string;
@@ -34,7 +37,10 @@ export function CompletionCircle({
   testID?: string;
   /** M2 Everyone completes: a progress ring instead of the circle (12.4.2). */
   ring?: { arcs: readonly { done: boolean }[]; label: string; testID?: string } | null;
+  scaleWithText?: boolean;
 }) {
+  const { fontScale } = useWindowDimensions();
+  const px = scaleWithText ? scaledIconSize(size, fontScale) : size;
   const meta = STATUS_META[category];
   const done = category === 'done';
   return (
@@ -42,7 +48,7 @@ export function CompletionCircle({
       testID={testID}
       onPress={onPress}
       disabled={disabled}
-      className="h-12 w-12 items-center justify-center rounded-full active:bg-accent"
+      className="h-12 w-12 items-center justify-center rounded-pill active:bg-accent"
       accessibilityRole="checkbox"
       accessibilityState={{ checked: done, disabled: !!disabled }}
       accessibilityLabel={[
@@ -54,10 +60,10 @@ export function CompletionCircle({
     >
       {ring ? (
         <View testID={ring.testID}>
-          <ProgressRing arcs={ring.arcs} done={done} size={size} />
+          <ProgressRing arcs={ring.arcs} done={done} size={px} />
         </View>
       ) : (
-        <Icon as={meta.icon} size={size} className={meta.fg} />
+        <Icon as={meta.icon} size={px} className={meta.fg} />
       )}
     </Pressable>
   );

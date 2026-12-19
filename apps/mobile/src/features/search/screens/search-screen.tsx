@@ -5,7 +5,9 @@ import * as React from 'react';
 import { AccessibilityInfo, Pressable, TextInput, View } from 'react-native';
 
 import { EmptyState } from '@/components/empty-state';
+import { GroupHeader } from '@/components/group-header';
 import { TabSubtitle } from '@/components/navigation/tab-subtitle';
+import { GroupItem, groupPositionAt, type GroupPosition } from '@/components/row-group';
 import { SearchFilterBar, type SearchFilterBarTestIDs } from '@/components/search-filter-bar';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -14,7 +16,7 @@ import { usePinLookup, useVisibleCorpus } from '@/data';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
 import { LS } from '@/features/board/m3-strings';
 import { useTaskCompletion } from '@/features/tasks/components/completion-gate';
-import { TaskRow } from '@/features/tasks/components/task-row';
+import { TASK_ROW_TEXT_INSET, TaskRow } from '@/features/tasks/components/task-row';
 import { columnOf } from '@/features/tasks/domain/task-view';
 import { useNow } from '@/features/tasks/hooks/use-now';
 import { usePeopleDirectory } from '@/features/tasks/hooks/use-people-directory';
@@ -48,8 +50,11 @@ const BAR_IDS: SearchFilterBarTestIDs = {
   sort: TestIds.searchFilterBar.sort('search'),
 };
 
+/** Text column of the project rows and "Show all": 16 + the 20 folder icon + 12. */
+const PROJECT_TEXT_INSET = 48;
+
 type Row =
-  | { type: 'header'; key: string; title: string; testID: string }
+  | { type: 'header'; key: string; title: string; count: number; first: boolean; testID: string }
   | {
       type: 'jump';
       key: string;
@@ -58,9 +63,16 @@ type Row =
       movedFrom?: string;
       importedFrom?: string;
     }
-  | { type: 'project'; key: string; project: ProjectDoc }
+  | { type: 'project'; key: string; project: ProjectDoc; position: GroupPosition }
   | { type: 'showAll'; key: string }
-  | { type: 'task'; key: string; task: TaskDoc; shortId: string | null; projectName: string };
+  | {
+      type: 'task';
+      key: string;
+      task: TaskDoc;
+      shortId: string | null;
+      projectName: string;
+      position: GroupPosition;
+    };
 
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = React.useState(value);
@@ -142,22 +154,40 @@ export function SearchScreen() {
         type: 'header',
         key: 'h:projects',
         title: X.projects,
+        count: results.projects.length,
+        first: !results.jump,
         testID: TestIds.searchTab.projectsSection,
       });
       const shown = allProjects ? results.projects : results.projects.slice(0, PROJECTS_PREVIEW);
-      for (const p of shown) out.push({ type: 'project', key: `p:${p.id}`, project: p });
-      if (!allProjects && results.projects.length > PROJECTS_PREVIEW)
-        out.push({ type: 'showAll', key: 'showAll' });
+      // "Show all" is the group's last row.
+      const more = !allProjects && results.projects.length > PROJECTS_PREVIEW;
+      shown.forEach((p, i) =>
+        out.push({
+          type: 'project',
+          key: `p:${p.id}`,
+          project: p,
+          position: groupPositionAt(i, shown.length + (more ? 1 : 0)),
+        }),
+      );
+      if (more) out.push({ type: 'showAll', key: 'showAll' });
     }
     if (results.tasks.length > 0) {
       out.push({
         type: 'header',
         key: 'h:tasks',
         title: X.tasks,
+        count: results.tasks.length,
+        first: !results.jump && results.projects.length === 0,
         testID: TestIds.searchTab.tasksSection,
       });
-      for (const r of results.tasks)
-        out.push({ type: 'task', key: `t:${r.task.projectId}/${r.task.id}`, ...r });
+      results.tasks.forEach((r, i) =>
+        out.push({
+          type: 'task',
+          key: `t:${r.task.projectId}/${r.task.id}`,
+          ...r,
+          position: groupPositionAt(i, results.tasks.length),
+        }),
+      );
     }
     return out;
   }, [results, allProjects]);
@@ -206,14 +236,12 @@ export function SearchScreen() {
     switch (item.type) {
       case 'header':
         return (
-          <Text
+          <GroupHeader
             testID={item.testID}
-            variant="section"
-            role="heading"
-            className="bg-background px-4 pb-1 pt-4"
-          >
-            {item.title}
-          </Text>
+            title={item.title}
+            count={item.count}
+            first={item.first}
+          />
         );
       case 'jump':
         return (
@@ -258,39 +286,45 @@ export function SearchScreen() {
         );
       case 'project':
         return (
-          <Pressable
-            testID={TestIds.searchTab.projectRow(item.project.id)}
-            onPress={() => {
-              remember();
-              router.push({
-                pathname: '/project/[projectId]',
-                params: { projectId: item.project.id },
-              } as never);
-            }}
-            className="min-h-12 flex-row items-center gap-3 border-b border-border bg-card px-4 py-2 active:bg-accent"
-            accessibilityRole="button"
-            accessibilityLabel={fmt(X.projectRowLabel, { name: item.project.name })}
-          >
-            <Icon as={Folder} size={20} className="text-primary" />
-            <Text className="flex-1">{renderTitle(item.project.name)}</Text>
-          </Pressable>
+          <GroupItem position={item.position} inset={PROJECT_TEXT_INSET}>
+            <Pressable
+              testID={TestIds.searchTab.projectRow(item.project.id)}
+              onPress={() => {
+                remember();
+                router.push({
+                  pathname: '/project/[projectId]',
+                  params: { projectId: item.project.id },
+                } as never);
+              }}
+              className="min-h-12 flex-row items-center gap-3 px-gutter py-2 active:bg-accent"
+              android_ripple={{ borderless: false }}
+              accessibilityRole="button"
+              accessibilityLabel={fmt(X.projectRowLabel, { name: item.project.name })}
+            >
+              <Icon as={Folder} size="md" className="text-muted-foreground" />
+              <Text className="flex-1">{renderTitle(item.project.name)}</Text>
+            </Pressable>
+          </GroupItem>
         );
       case 'showAll':
         return (
-          <Pressable
-            testID={TestIds.searchTab.projectsShowAll}
-            onPress={() => setAllProjects(true)}
-            className="min-h-12 justify-center bg-card px-4 active:bg-accent"
-            accessibilityRole="button"
-          >
-            <Text className="text-primary">{X.showAll}</Text>
-          </Pressable>
+          <GroupItem position="last" inset={PROJECT_TEXT_INSET}>
+            <Pressable
+              testID={TestIds.searchTab.projectsShowAll}
+              onPress={() => setAllProjects(true)}
+              className="min-h-12 justify-center pl-12 pr-gutter active:bg-accent"
+              android_ripple={{ borderless: false }}
+              accessibilityRole="button"
+            >
+              <Text className="text-primary">{X.showAll}</Text>
+            </Pressable>
+          </GroupItem>
         );
       default: {
         const project = projectsById.get(item.task.projectId) ?? null;
         const tags = (item.task.tagIds ?? []).map((id) => project?.tags[id]).filter((t) => !!t);
         return (
-          <View className="border-b border-border">
+          <GroupItem position={item.position} inset={TASK_ROW_TEXT_INSET}>
             <TaskRow
               testID={TestIds.searchTab.taskRow(item.task.id)}
               circleTestID={TestIds.taskRow.circle(item.task.id)}
@@ -312,7 +346,7 @@ export function SearchScreen() {
                   : undefined
               }
             />
-          </View>
+          </GroupItem>
         );
       }
     }
@@ -400,30 +434,33 @@ function Recent({
   onTask(entry: Extract<RecentEntry, { kind: 'task' }>): void;
 }) {
   return (
-    <View className="px-4">
-      <View className="flex-row items-center justify-between pt-2">
+    <View>
+      {/* Header text at 32, like GroupHeader; "Clear" ends 16 inside the group's edge. */}
+      <View className="mx-gutter flex-row items-center justify-between pl-gutter">
         <Text testID={TestIds.searchTab.recentHeader} variant="section" role="heading">
           {X.recent}
         </Text>
         <Pressable
           testID={TestIds.searchTab.recentClear}
           onPress={() => useRecentSearches.getState().clear()}
-          className="min-h-12 justify-center px-2"
+          className="min-h-12 justify-center px-gutter"
           accessibilityRole="button"
           accessibilityLabel={X.clearRecentLabel}
         >
           <Text className="text-primary">{X.clearRecent}</Text>
         </Pressable>
       </View>
-      <View className="overflow-hidden rounded-lg bg-card">
-        {recent.map((entry, i) => (
+      {recent.map((entry, i) => (
+        <GroupItem
+          key={entry.kind === 'query' ? `q:${entry.text}` : `t:${entry.projectId}/${entry.taskId}`}
+          position={groupPositionAt(i, recent.length)}
+          inset={PROJECT_TEXT_INSET}
+        >
           <Pressable
-            key={
-              entry.kind === 'query' ? `q:${entry.text}` : `t:${entry.projectId}/${entry.taskId}`
-            }
             testID={TestIds.searchTab.recentRow(i)}
             onPress={() => (entry.kind === 'query' ? onQuery(entry.text) : onTask(entry))}
-            className="min-h-12 flex-row items-center gap-3 border-b border-border px-4 py-2 active:bg-accent"
+            className="min-h-12 flex-row items-center gap-3 px-gutter py-2 active:bg-accent"
+            android_ripple={{ borderless: false }}
             accessibilityRole="button"
             accessibilityLabel={
               entry.kind === 'query'
@@ -433,13 +470,13 @@ function Recent({
           >
             <Icon
               as={entry.kind === 'query' ? Clock : FileText}
-              size={18}
+              size="md"
               className="text-muted-foreground"
             />
             <Text className="flex-1">{entry.kind === 'query' ? entry.text : entry.title}</Text>
           </Pressable>
-        ))}
-      </View>
+        </GroupItem>
+      ))}
     </View>
   );
 }

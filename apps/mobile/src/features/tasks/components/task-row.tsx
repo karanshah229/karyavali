@@ -1,6 +1,6 @@
-import { CalendarX, Pin, Repeat, UserRound } from 'lucide-react-native';
+import { CalendarX, Layers, Pin, Repeat, UserRound } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, type PressableProps } from 'react-native';
 
 import { isBlocked, type Tag } from '@karyavali/shared';
 
@@ -23,6 +23,70 @@ import { m3Strings as M3 } from '../m3-strings';
 import { taskStrings as T } from '../strings';
 
 import type { PersonView } from '../hooks/use-people-directory';
+
+/**
+ * Where a task row's text starts, from the group's left edge: 4 + the 48 leading column. The
+ * circle's 24 visual then starts at 16, in line with the group header text, and the inset hairline
+ * between rows (design-tokens §7.1) starts here.
+ */
+export const TASK_ROW_TEXT_INSET = 52;
+
+type TaskRowFrameProps = Pick<
+  PressableProps,
+  | 'testID'
+  | 'onPress'
+  | 'onLongPress'
+  | 'delayLongPress'
+  | 'accessibilityLabel'
+  | 'accessibilityHint'
+  | 'accessibilityActions'
+  | 'onAccessibilityAction'
+> & {
+  /** The 48 leading column: `CompletionCircle` (with `scaleWithText`) or `LinkedTaskTile`. */
+  leading: React.ReactNode;
+  /** Linked task that stopped updating (12A.6): the whole row at 60%. */
+  dimmed?: boolean;
+  /** Title and meta row. */
+  children: React.ReactNode;
+};
+
+/**
+ * Layout of every task row (ux-spec §9.2, audit KD-10.2): one 48 leading column, then the body,
+ * which opens the task (`active:bg-accent` plus the Android ripple). No fill, margin or separator
+ * of its own: it sits in a `GroupItem` (components/row-group) with `inset={TASK_ROW_TEXT_INSET}`.
+ * Used by My Tasks and Search (`TaskRow`) and by List view (board `ListTaskRow`).
+ */
+export function TaskRowFrame({ leading, dimmed, children, ...pressable }: TaskRowFrameProps) {
+  return (
+    <View className={cn('min-h-12 flex-row items-start pl-1', dimmed && 'opacity-60')}>
+      {leading}
+      <Pressable
+        {...pressable}
+        className="min-h-12 flex-1 gap-1 py-3 pr-gutter active:bg-accent"
+        android_ripple={{ borderless: false }}
+        role="button"
+      >
+        {children}
+      </Pressable>
+    </View>
+  );
+}
+
+/** Linked task (12A.6): a 24 layers tile in the leading column instead of the circle; not a button. */
+export function LinkedTaskTile({ testID }: { testID?: string }) {
+  return (
+    <View
+      testID={testID}
+      className="size-12 items-center justify-center"
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+    >
+      <View className="size-6 items-center justify-center rounded-badge bg-muted">
+        <Icon as={Layers} size="sm" className="text-muted-foreground" />
+      </View>
+    </View>
+  );
+}
 
 export type TaskRowProps = {
   task: TaskDoc;
@@ -116,121 +180,119 @@ export const TaskRow = React.memo(function TaskRow({
     .join('. ');
 
   return (
-    <View className="min-h-12 flex-row items-start bg-card pr-4">
-      <CompletionCircle
-        testID={circleTestID}
-        category={done ? 'done' : task.statusCategory === 'done' ? 'open' : task.statusCategory}
-        title={task.title}
-        onPress={() => onToggle(task)}
-      />
-      <Pressable
-        testID={testID}
-        onPress={() => onOpen(task)}
-        className="min-h-12 flex-1 gap-1 py-3 active:bg-accent"
-        android_ripple={{ borderless: false }}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityActions={[
-          { name: 'activate', label: T.row.open },
-          { name: 'toggle', label: done ? T.row.reopen : T.row.complete },
-        ]}
-        onAccessibilityAction={(e) => {
-          if (e.nativeEvent.actionName === 'toggle') onToggle(task);
-          else onOpen(task);
-        }}
-      >
-        <Text className={cn(done && 'text-muted-foreground line-through')}>
-          {renderTitle ? renderTitle(task.title) : task.title}
-        </Text>
-        <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
-          {pinned ? <Icon as={Pin} size={14} className="text-muted-foreground" /> : null}
-          {shortId ? (
+    <TaskRowFrame
+      testID={testID}
+      onPress={() => onOpen(task)}
+      accessibilityLabel={label}
+      accessibilityActions={[
+        { name: 'activate', label: T.row.open },
+        { name: 'toggle', label: done ? T.row.reopen : T.row.complete },
+      ]}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === 'toggle') onToggle(task);
+        else onOpen(task);
+      }}
+      leading={
+        <CompletionCircle
+          testID={circleTestID}
+          category={done ? 'done' : task.statusCategory === 'done' ? 'open' : task.statusCategory}
+          title={task.title}
+          onPress={() => onToggle(task)}
+          scaleWithText
+        />
+      }
+    >
+      <Text className={cn(done && 'text-muted-foreground line-through')}>
+        {renderTitle ? renderTitle(task.title) : task.title}
+      </Text>
+      <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
+        {pinned ? <Icon as={Pin} size={14} className="text-muted-foreground" /> : null}
+        {shortId ? (
+          <Text
+            variant="footnote"
+            className="text-muted-foreground"
+            style={{ fontVariant: ['tabular-nums'] }}
+          >
+            {shortId}
+          </Text>
+        ) : (
+          <PendingChip />
+        )}
+        {task.priority ? (
+          <Icon
+            as={PRIORITY_META[task.priority].icon}
+            size={16}
+            className={PRIORITY_META[task.priority].fg}
+          />
+        ) : null}
+        {due != null ? (
+          <View className="flex-row items-center gap-1">
+            {state === 'overdue' ? (
+              <Icon as={CalendarX} size={14} className="text-destructive" />
+            ) : null}
             <Text
               variant="footnote"
-              className="text-muted-foreground"
-              style={{ fontVariant: ['tabular-nums'] }}
+              className={cn(
+                'text-muted-foreground',
+                state === 'overdue' && 'text-destructive',
+                state === 'today' && 'text-primary',
+              )}
             >
-              {shortId}
+              {formatDate(due, nowMs, hasTime)}
             </Text>
-          ) : (
-            <PendingChip />
-          )}
-          {task.priority ? (
-            <Icon
-              as={PRIORITY_META[task.priority].icon}
-              size={16}
-              className={PRIORITY_META[task.priority].fg}
+            {repeats ? (
+              <View testID={TestIds.repeat.cardIcon} accessibilityLabel={repeats}>
+                <Icon as={Repeat} size={12} className="text-muted-foreground" />
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+        {checklist.length ? (
+          <Text
+            variant="footnote"
+            className="text-muted-foreground"
+            style={{ fontVariant: ['tabular-nums'] }}
+          >
+            {`${checklistDone}/${checklist.length}`}
+          </Text>
+        ) : null}
+        {shownTags.map((t, i) => (
+          <TagPill key={`${t.name}-${i}`} tag={t} className="py-0.5" />
+        ))}
+        {moreTags > 0 ? (
+          <Text variant="footnote" className="text-muted-foreground">{`+${moreTags}`}</Text>
+        ) : null}
+        {blocked ? <BlockedBadge compact /> : null}
+        {progress ? (
+          <View className="flex-row items-center gap-1">
+            <ProgressRing
+              arcs={Array.from({ length: progress.total }, (_, i) => ({
+                done: i < progress.done,
+              }))}
+              done={false}
+              size={14}
             />
-          ) : null}
-          {due != null ? (
-            <View className="flex-row items-center gap-1">
-              {state === 'overdue' ? (
-                <Icon as={CalendarX} size={14} className="text-destructive" />
-              ) : null}
-              <Text
-                variant="footnote"
-                className={cn(
-                  'text-muted-foreground',
-                  state === 'overdue' && 'text-destructive',
-                  state === 'today' && 'text-primary',
-                )}
-              >
-                {formatDate(due, nowMs, hasTime)}
-              </Text>
-              {repeats ? (
-                <View testID={TestIds.repeat.cardIcon} accessibilityLabel={repeats}>
-                  <Icon as={Repeat} size={12} className="text-muted-foreground" />
-                </View>
-              ) : null}
-            </View>
-          ) : null}
-          {checklist.length ? (
-            <Text
-              variant="footnote"
-              className="text-muted-foreground"
-              style={{ fontVariant: ['tabular-nums'] }}
-            >
-              {`${checklistDone}/${checklist.length}`}
+            <Text variant="footnote" className="text-muted-foreground">
+              {`${progress.done}/${progress.total}`}
             </Text>
-          ) : null}
-          {shownTags.map((t, i) => (
-            <TagPill key={`${t.name}-${i}`} tag={t} className="py-0.5" />
-          ))}
-          {moreTags > 0 ? (
-            <Text variant="footnote" className="text-muted-foreground">{`+${moreTags}`}</Text>
-          ) : null}
-          {blocked ? <BlockedBadge compact /> : null}
-          {progress ? (
-            <View className="flex-row items-center gap-1">
-              <ProgressRing
-                arcs={Array.from({ length: progress.total }, (_, i) => ({
-                  done: i < progress.done,
-                }))}
-                done={false}
-                size={14}
-              />
-              <Text variant="footnote" className="text-muted-foreground">
-                {`${progress.done}/${progress.total}`}
-              </Text>
-            </View>
-          ) : null}
-          {projectName ? (
-            <View testID={projectChipTestID} className="flex-row items-center gap-1">
-              {projectTaskOnly ? (
-                <Icon as={UserRound} size={12} scaleWithText className="text-muted-foreground" />
-              ) : null}
-              <Text variant="footnote" className="text-muted-foreground">
-                {projectName}
-              </Text>
-            </View>
-          ) : null}
-          {assignees.length ? (
-            <View className="ml-auto">
-              <Facepile people={assignees} />
-            </View>
-          ) : null}
-        </View>
-      </Pressable>
-    </View>
+          </View>
+        ) : null}
+        {projectName ? (
+          <View testID={projectChipTestID} className="flex-row items-center gap-1">
+            {projectTaskOnly ? (
+              <Icon as={UserRound} size={12} scaleWithText className="text-muted-foreground" />
+            ) : null}
+            <Text variant="footnote" className="text-muted-foreground">
+              {projectName}
+            </Text>
+          </View>
+        ) : null}
+        {assignees.length ? (
+          <View className="ml-auto">
+            <Facepile people={assignees} />
+          </View>
+        ) : null}
+      </View>
+    </TaskRowFrame>
   );
 });
