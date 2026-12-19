@@ -1,14 +1,14 @@
-import { ArrowUpDown, ListFilter, Search, X } from 'lucide-react-native';
+import { ArrowUpDown, ListFilter } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, TextInput, useWindowDimensions, View } from 'react-native';
+import { Pressable, type TextInput, useWindowDimensions, View } from 'react-native';
 
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 
+import { SearchField } from './search-field';
 import { SFB } from './strings';
 
 /** Font scale from which the icon buttons move under the search box (as ListRow). */
@@ -67,6 +67,11 @@ export type SearchFilterBarProps = {
  * The standard search / filter / sort bar (F-5h, D12/D13; ux-spec §9.4): a full-width row of
  * search box · filter icon · sort icon. At large text the icons move to a second line so the
  * search box keeps the full width. Every target is at least 48 dp.
+ *
+ * One toolbar style (KD-10.3, decision O5): the three controls are 48 high with the same `--card`
+ * fill, radius 12 (`rounded-control`) and `--border` hairline, 8 apart, with 20 icons. A filter or
+ * sort that is on shows a `--primary-tint` fill, a `--primary` edge and icon, and a badge (a count,
+ * or a dot for a saved filter or a non-default sort).
  */
 export function SearchFilterBar({
   search,
@@ -85,7 +90,6 @@ export function SearchFilterBar({
   onSubmitEditing,
   plainText = false,
 }: SearchFilterBarProps) {
-  const { colors } = useColorScheme();
   const stacked = useWindowDimensions().fontScale >= BAR_STACK_AT;
   const filterOn = filterCount > 0 || !!activeSavedFilter;
   const filterLabel = activeSavedFilter
@@ -95,42 +99,22 @@ export function SearchFilterBar({
       : SFB.filter;
 
   const box = (
-    <View
-      className={cn(
-        'min-h-12 flex-row items-center gap-2 rounded-md border border-input bg-card pl-3',
-        stacked ? 'w-full' : 'min-w-0 flex-1',
-      )}
-    >
-      <Icon as={Search} size={18} className="text-muted-foreground" />
-      <TextInput
-        ref={inputRef}
-        testID={testIDs.input}
-        value={search}
-        onChangeText={onSearchChange}
-        onSubmitEditing={onSubmitEditing}
-        placeholder={placeholder}
-        placeholderTextColor={colors.mutedForeground}
-        accessibilityLabel={searchLabel}
-        returnKeyType="search"
-        {...(plainText ? { autoCorrect: false, autoCapitalize: 'none' as const } : {})}
-        className="min-h-12 min-w-0 flex-1 text-foreground ios:text-body-ios android:text-body-android"
-      />
-      {search ? (
-        <Pressable
-          testID={testIDs.clear}
-          onPress={() => onSearchChange('')}
-          role="button"
-          accessibilityLabel={SFB.clearSearch}
-          className="size-12 items-center justify-center"
-        >
-          <Icon as={X} size={18} className="text-muted-foreground" />
-        </Pressable>
-      ) : null}
-    </View>
+    <SearchField
+      inputRef={inputRef}
+      testID={testIDs.input}
+      clearTestID={testIDs.clear}
+      value={search}
+      onChangeText={onSearchChange}
+      onSubmitEditing={onSubmitEditing}
+      placeholder={placeholder}
+      accessibilityLabel={searchLabel}
+      plainText={plainText}
+      className={stacked ? 'w-full' : 'min-w-0 flex-1'}
+    />
   );
 
   const buttons = (
-    <View className="flex-row items-center">
+    <View className="flex-row items-center gap-2">
       <BarButton
         testID={testIDs.filter}
         icon={ListFilter}
@@ -154,12 +138,12 @@ export function SearchFilterBar({
   );
 
   return stacked ? (
-    <View className={cn('gap-1', className)}>
+    <View className={cn('gap-2', className)}>
       {box}
       <View className="flex-row justify-end">{buttons}</View>
     </View>
   ) : (
-    <View className={cn('flex-row items-center gap-1', className)}>
+    <View className={cn('flex-row items-center gap-2', className)}>
       {box}
       {buttons}
     </View>
@@ -175,7 +159,7 @@ function BarButton({
   onPress,
 }: {
   testID: string;
-  icon: typeof Search;
+  icon: typeof ListFilter;
   label: string;
   on: boolean;
   /** A count, a dot (on without a count), or nothing. */
@@ -190,15 +174,15 @@ function BarButton({
       accessibilityLabel={label}
       accessibilityState={{ selected: on }}
       className={cn(
-        'size-12 items-center justify-center rounded-full active:bg-accent',
-        on && 'bg-primary-tint',
+        'size-12 items-center justify-center rounded-control border',
+        on ? 'border-primary bg-primary-tint' : 'border-border bg-card active:bg-accent',
       )}
     >
-      <Icon as={icon} size={22} className={on ? 'text-primary' : 'text-foreground'} />
+      <Icon as={icon} size="md" className={on ? 'text-primary' : 'text-foreground'} />
       {badge === 'dot' ? (
-        <View className="absolute right-2.5 top-2.5 size-2.5 rounded-full bg-primary" />
+        <View className="absolute right-2 top-2 size-2.5 rounded-full bg-primary" />
       ) : badge ? (
-        <View className="absolute right-0.5 top-0.5 min-w-5 items-center rounded-full bg-primary px-1">
+        <View className="absolute right-0.5 top-0.5 min-w-5 items-center rounded-pill bg-primary px-1">
           <Text
             variant="caption"
             className="font-semibold text-primary-foreground"

@@ -5,15 +5,15 @@ import {
   Circle,
   ChevronRight,
   FolderPlus,
-  Search,
   WifiOff,
   X,
 } from 'lucide-react-native';
 import * as React from 'react';
-import { AccessibilityInfo, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EmptyState } from '@/components/empty-state';
+import { SearchField } from '@/components/search-filter-bar/search-field';
 import { ControlledSheet } from '@/components/ui/action-sheet';
 import { Icon } from '@/components/ui/icon';
 import { runAfterSheetsClose } from '@/components/ui/sheet';
@@ -32,7 +32,6 @@ import {
   type TaskDoc,
 } from '@/data';
 import { ProjectIcon } from '@/features/projects/components/project-icon';
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useIsOnline } from '@/hooks/use-network';
 import { fmt, S } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -77,7 +76,6 @@ export function ProjectPickerSheet({
   onPickMove,
 }: Props) {
   const insets = useSafeAreaInsets();
-  const { colors } = useColorScheme();
   const online = useIsOnline();
   const { data: projects, loading } = useProjects();
   const { projects: pinned } = usePinLookup();
@@ -188,18 +186,14 @@ export function ProjectPickerSheet({
           ) : null}
         </View>
         {candidates.length > SEARCH_FROM ? (
-          <View className="mx-4 mb-2 min-h-12 flex-row items-center gap-2 rounded-md border border-input bg-background px-3">
-            <Icon as={Search} size={18} className="text-muted-foreground" />
-            <TextInput
-              testID={TestIds.projectPicker.search}
-              value={search}
-              onChangeText={setSearch}
-              placeholder={LS.picker.search}
-              placeholderTextColor={colors.mutedForeground}
-              accessibilityLabel={LS.picker.search}
-              className="min-h-12 flex-1 text-foreground ios:text-body-ios android:text-body-android"
-            />
-          </View>
+          <SearchField
+            testID={TestIds.projectPicker.search}
+            value={search}
+            onChangeText={setSearch}
+            placeholder={LS.picker.search}
+            surface="sheet"
+            className="mx-4 mb-2"
+          />
         ) : null}
         {mode === 'move' && taskProject ? <CurrentRow project={taskProject} /> : null}
         {candidates.length === 0 && loading ? (

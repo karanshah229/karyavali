@@ -13,6 +13,17 @@ textarea:focus-visible {
   border-radius: 8px;
 }
 
+/* A search field (SearchField, KD-10.3) has its edge on the box around the input, with the icon
+   and the clear button: draw the ring around that box, in the same 2 px / offset 2 px. */
+[data-search-field]:has(input:focus-visible) {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+[data-search-field] input:focus-visible {
+  outline: none;
+}
+
 /* A moved focus (a dialog's container) is not a control. */
 [role='dialog']:focus-visible,
 [role='main']:focus-visible {

@@ -1,9 +1,10 @@
 import * as Haptics from 'expo-haptics';
-import { Circle, CircleCheck, Search, X } from 'lucide-react-native';
+import { Circle, CircleCheck, X } from 'lucide-react-native';
 import * as React from 'react';
-import { AccessibilityInfo, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { SearchField } from '@/components/search-filter-bar/search-field';
 import { ControlledSheet } from '@/components/ui/action-sheet';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -21,7 +22,6 @@ import {
   type TaskDoc,
 } from '@/data';
 import { useRecentTasks } from '@/features/tasks/stores/recent-tasks';
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt, plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
@@ -52,7 +52,6 @@ export function TaskPickerSheet({
   onClose(): void;
 }) {
   const insets = useSafeAreaInsets();
-  const { colors } = useColorScheme();
   const pid = useAuthStore((s) => s.pid);
   const corpus = useSearchCorpus();
   const mine = useMyOpenTasks().data;
@@ -276,20 +275,15 @@ export function TaskPickerSheet({
         <Text variant="footnote" className="px-4 pb-2 text-muted-foreground">
           {LS.taskPicker.help}
         </Text>
-        <View className="mx-4 mb-1 min-h-12 flex-row items-center gap-2 rounded-md border border-input bg-background px-3">
-          <Icon as={Search} size={18} className="text-muted-foreground" />
-          <TextInput
-            testID={TestIds.taskPicker.search}
-            autoFocus
-            value={query}
-            onChangeText={setQuery}
-            placeholder={LS.taskPicker.search}
-            placeholderTextColor={colors.mutedForeground}
-            accessibilityLabel={LS.taskPicker.search}
-            returnKeyType="search"
-            className="min-h-12 flex-1 text-foreground ios:text-body-ios android:text-body-android"
-          />
-        </View>
+        <SearchField
+          testID={TestIds.taskPicker.search}
+          autoFocus
+          value={query}
+          onChangeText={setQuery}
+          placeholder={LS.taskPicker.search}
+          surface="sheet"
+          className="mx-4 mb-1"
+        />
         <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}>
           {section('assigned', LS.taskPicker.assigned, model.assigned)}
           {section('recent', LS.taskPicker.recent, model.recent)}

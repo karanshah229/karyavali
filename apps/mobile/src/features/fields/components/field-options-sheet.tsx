@@ -5,12 +5,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fieldOptions, type FieldDef } from '@karyavali/shared';
 
+import { SearchField } from '@/components/search-filter-bar/search-field';
 import { ControlledSheet } from '@/components/ui/action-sheet';
 import { Icon } from '@/components/ui/icon';
-import { SheetTextInput } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { cn } from '@/lib/utils';
 
 import { FS } from '../strings';
@@ -45,7 +44,6 @@ export function FieldOptionsSheet({
   onClose(): void;
 }) {
   const insets = useSafeAreaInsets();
-  const { colors } = useColorScheme();
   const [q, setQ] = React.useState('');
   const options = fieldOptions(def);
   const shown = filterOptions(options, q);
@@ -98,14 +96,12 @@ export function FieldOptionsSheet({
       </View>
       {options.length > SEARCH_AFTER ? (
         <View className="px-4 pb-2">
-          <SheetTextInput
+          <SearchField
             testID={TestIds.taskFields.pickerSearch}
             value={q}
             onChangeText={setQ}
             placeholder={FS.task.searchOptions}
-            placeholderTextColor={colors.mutedForeground}
-            accessibilityLabel={FS.task.searchOptions}
-            className="min-h-11 rounded-md border border-input bg-card px-3 text-foreground ios:text-body-ios android:text-body-android"
+            surface="sheet"
           />
         </View>
       ) : null}

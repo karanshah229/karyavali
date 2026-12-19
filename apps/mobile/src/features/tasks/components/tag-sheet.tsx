@@ -5,12 +5,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { validateTagName, type Tag } from '@karyavali/shared';
 
+import { SearchField } from '@/components/search-filter-bar/search-field';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
-import { Sheet, SheetTextInput, SheetView, type SheetRef } from '@/components/ui/sheet';
+import { Sheet, SheetView, type SheetRef } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
 
 import { nextTagColor, type TagColor } from './meta';
@@ -42,7 +42,6 @@ type TagSheetProps = {
 export function TagSheet({ ref, tags, canCreate, onCreate, onApply }: TagSheetProps) {
   const sheet = React.useRef<SheetRef>(null);
   const insets = useSafeAreaInsets();
-  const { colors } = useColorScheme();
   const [selected, setSelected] = React.useState<string[]>([]);
   const [query, setQuery] = React.useState('');
   const initial = React.useRef<string[]>([]);
@@ -105,17 +104,14 @@ export function TagSheet({ ref, tags, canCreate, onCreate, onApply }: TagSheetPr
               <Text className="text-primary">{T.tags.done}</Text>
             </Button>
           </View>
-          <SheetTextInput
+          <SearchField
             testID={TestIds.tagPicker.search}
             value={query}
             onChangeText={setQuery}
             placeholder={T.tags.search}
-            placeholderTextColor={colors.mutedForeground}
-            accessibilityLabel={T.tags.search}
-            autoCorrect={false}
+            surface="sheet"
             returnKeyType="done"
             onSubmitEditing={() => (canOfferCreate ? create() : undefined)}
-            className="min-h-12 rounded-md border border-input bg-card px-3 py-2 text-foreground ios:text-body-ios android:text-body-android"
           />
           {canOfferCreate ? (
             <Pressable

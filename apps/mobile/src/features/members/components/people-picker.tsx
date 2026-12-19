@@ -5,6 +5,7 @@ import { Platform, Pressable, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PersonAvatar } from '@/components/person-avatar';
+import { SearchField } from '@/components/search-filter-bar/search-field';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -485,16 +486,13 @@ function PickerBody({
             className="min-h-12 rounded-md border border-input bg-card px-3 py-2 text-foreground ios:text-body-ios android:text-body-android"
           />
         ) : null}
-        <TextInput
+        <SearchField
           testID={TestIds.peoplePicker.search}
           value={query}
           onChangeText={setQuery}
           placeholder={P.search}
-          placeholderTextColor={colors.mutedForeground}
-          accessibilityLabel={P.search}
-          autoCorrect={false}
-          returnKeyType="search"
-          className="min-h-12 rounded-md border border-input bg-card px-3 py-2 text-foreground ios:text-body-ios android:text-body-android"
+          surface="sheet"
+          plainText
         />
         {selected.length > 0 ? <SelectedStrip people={selected} onRemove={toggle} /> : null}
         {limitHit ? (

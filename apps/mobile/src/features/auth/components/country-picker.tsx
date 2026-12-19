@@ -3,9 +3,9 @@ import * as React from 'react';
 import { FlatList, Modal, Platform, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { SearchField } from '@/components/search-filter-bar/search-field';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
-import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { fmt, S } from '@/i18n';
@@ -90,15 +90,12 @@ export function CountryPicker({ visible, selected, onSelect, onClose }: CountryP
           <View className="w-12" />
         </View>
         <View className="px-4 pb-2">
-          <Input
+          <SearchField
             testID={TestIds.country.searchInput}
             value={query}
             onChangeText={setQuery}
             placeholder={S.country.search}
-            accessibilityLabel={S.country.search}
-            autoCorrect={false}
-            autoCapitalize="none"
-            returnKeyType="search"
+            plainText
           />
         </View>
         <FlatList

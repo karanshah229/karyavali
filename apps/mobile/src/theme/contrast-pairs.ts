@@ -17,10 +17,14 @@ export type ContrastPair = {
  * Boundaries (design-tokens.md §2.1, decision O5). `--input` is the ≥ 3:1 outline of form text
  * fields and checkboxes: there the outline is what shows a field is a field (WCAG 1.4.11), so
  * `input` is asserted below. `--border` is decorative (1.3:1) and deliberately has no pair. The
- * toolbar search field may use the `--border` hairline instead of `--input` because it is
- * identified without its outline: a search icon (≥ 3:1, `--muted-foreground`), a placeholder that
- * passes 4.5:1, a `--card` fill that differs from the screen, and its place in the toolbar. The
- * 2 pt `--ring` focus outline (asserted below) still marks it while it has focus.
+ * search field (`SearchField`: the toolbar and every picker that searches, KD-10.3) may use the
+ * `--border` hairline instead of `--input` because it is identified without its outline: a search
+ * icon (≥ 3:1, `--muted-foreground`), a placeholder that passes 4.5:1, a fill that differs from
+ * its surface, and its fixed place above the list it searches. On a screen the fill is `--card`
+ * on `--background`; on a sheet (whose surface is `--card`) it flips to `--background`, so
+ * `mutedForeground` and `foreground` are asserted on both `card` and `background`. The 2 pt
+ * `--ring` focus outline (asserted below) still marks it while it has focus. The toolbar's filter
+ * and sort buttons, when on, show a `--primary` icon on `--primary-tint` (asserted in both themes).
  */
 const t = (fg: ColorToken, bg: ColorToken): ContrastPair => ({ fg, bg, min: AA.text });
 const ui = (fg: ColorToken, bg: ColorToken): ContrastPair => ({ fg, bg, min: AA.nonText });
@@ -100,6 +104,7 @@ const DARK: ContrastPair[] = [
   t('primary', 'background'),
   t('primary', 'card'),
   t('primary', 'popover'),
+  t('primary', 'primaryTint'),
   t('statusInProgress', 'statusInProgressTint'),
   t('destructiveForeground', 'destructive'),
   t('destructive', 'background'),

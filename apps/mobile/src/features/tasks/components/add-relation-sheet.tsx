@@ -1,9 +1,9 @@
 import * as Haptics from 'expo-haptics';
-import { Search } from 'lucide-react-native';
 import * as React from 'react';
-import { FlatList, Pressable, TextInput, View } from 'react-native';
+import { FlatList, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { SearchField } from '@/components/search-filter-bar/search-field';
 import { Icon } from '@/components/ui/icon';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Sheet, type SheetRef } from '@/components/ui/sheet';
@@ -13,7 +13,6 @@ import { millis, useVisibleCorpus } from '@/data';
 import type { RelationDoc } from '@/data/collab-mappers';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
 import { buildSearchIndex, searchIndex } from '@/features/search/domain/search-index';
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 
@@ -85,7 +84,6 @@ function Body({
   onPick(type: UserRelationType, other: TaskDoc): void;
 }) {
   const insets = useSafeAreaInsets();
-  const { colors } = useColorScheme();
   const corpus = useVisibleCorpus();
   const recent = useRecentTasks((s) => s.recent);
   const [type, setType] = React.useState<UserRelationType>('blocked_by');
@@ -187,21 +185,15 @@ function Body({
         <Text variant="footnote" className="text-muted-foreground">
           {CS.addRelation.help[type]}
         </Text>
-        <View className="min-h-12 flex-row items-center gap-2 rounded-md border border-input bg-card px-3">
-          <Icon as={Search} size={18} className="text-muted-foreground" />
-          <TextInput
-            testID={TestIds.addRelation.search}
-            value={query}
-            onChangeText={setQuery}
-            autoFocus
-            placeholder={CS.addRelation.search}
-            placeholderTextColor={colors.mutedForeground}
-            accessibilityLabel={CS.addRelation.search}
-            autoCorrect={false}
-            autoCapitalize="none"
-            className="min-h-12 flex-1 py-2 text-foreground ios:text-body-ios android:text-body-android"
-          />
-        </View>
+        <SearchField
+          testID={TestIds.addRelation.search}
+          value={query}
+          onChangeText={setQuery}
+          autoFocus
+          placeholder={CS.addRelation.search}
+          surface="sheet"
+          plainText
+        />
       </View>
       {query.trim() && rows.length === 0 ? (
         <Text

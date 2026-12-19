@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import * as React from 'react';
 
 import { SavedFilterList } from './saved-filter-list';
+import { SearchField } from './search-field';
 import { SearchFilterBar, searchFilterBarTestIDs } from './search-filter-bar';
 
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
@@ -16,6 +17,13 @@ const atFontScale = (fontScale: number) =>
   useWindowDimensions.mockReturnValue({ width: 412, height: 915, scale: 2.625, fontScale });
 
 const ids = searchFilterBarTestIDs('project');
+
+/** className of the search field's box (walk up from the input to the rounded control). */
+function fieldBox(inputTestID: string): string {
+  let box = screen.getByTestId(inputTestID).parent;
+  while (box && !String(box.props.className ?? '').includes('rounded-control')) box = box.parent;
+  return String(box?.props.className);
+}
 
 function Bar(props: Partial<React.ComponentProps<typeof SearchFilterBar>>) {
   const [search, setSearch] = React.useState('');
@@ -69,10 +77,69 @@ describe('SearchFilterBar', () => {
   it('keeps the search box full width at large text', async () => {
     atFontScale(2);
     await render(<Bar />);
-    // The bordered search box (walk up from the input).
-    let box = screen.getByTestId(ids.input).parent;
-    while (box && !String(box.props.className ?? '').includes('border-input')) box = box.parent;
-    expect(String(box?.props.className)).toContain('w-full');
+    expect(fieldBox(ids.input)).toContain('w-full');
+  });
+
+  it('gives the three controls one style: card fill, radius 12, hairline (O5)', async () => {
+    await render(<Bar />);
+    const box = fieldBox(ids.input);
+    for (const c of ['min-h-12', 'rounded-control', 'border-border', 'bg-card']) {
+      expect(box).toContain(c);
+    }
+    expect(box).not.toContain('border-input');
+    for (const id of [ids.filter, ids.sort]) {
+      const cls = String(screen.getByTestId(id).props.className);
+      for (const c of ['size-12', 'rounded-control', 'border-border', 'bg-card']) {
+        expect(cls).toContain(c);
+      }
+    }
+  });
+
+  it('marks a filter or sort that is on with tint, primary edge and badge', async () => {
+    await render(<Bar filterCount={3} />);
+    const filter = String(screen.getByTestId(ids.filter).props.className);
+    expect(filter).toContain('bg-primary-tint');
+    expect(filter).toContain('border-primary');
+    expect(String(screen.getByTestId(ids.sort).props.className)).toContain('bg-card');
+    expect(screen.getByText('3')).toBeOnTheScreen();
+  });
+});
+
+describe('SearchField', () => {
+  beforeEach(() => atFontScale(1));
+
+  function Field(props: Partial<React.ComponentProps<typeof SearchField>>) {
+    const [value, setValue] = React.useState('');
+    return (
+      <SearchField
+        testID="f.search"
+        value={value}
+        onChangeText={setValue}
+        placeholder="Search names or numbers"
+        {...props}
+      />
+    );
+  }
+
+  it('labels itself from the placeholder and clears', async () => {
+    await render(<Field />);
+    await fireEvent.changeText(screen.getByLabelText('Search names or numbers'), 'ami');
+    await fireEvent.press(screen.getByTestId('f.search-clear'));
+    expect(screen.getByTestId('f.search')).toHaveProp('value', '');
+  });
+
+  it('flips its fill on a sheet so it still stands out from the surface', async () => {
+    await render(<Field surface="sheet" />);
+    const box = fieldBox('f.search');
+    expect(box).toContain('bg-background');
+    expect(box).toContain('border-border');
+  });
+
+  it('grows the search icon with the text, up to 1.5x', async () => {
+    atFontScale(2);
+    await render(<Field />);
+    // 20 x 1.5 (the cap) = 30; the clear button's icon is fixed and absent without text.
+    expect(JSON.stringify(screen.toJSON())).toMatch(/"width":30\b/);
   });
 });
 
