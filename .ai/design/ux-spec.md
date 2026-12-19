@@ -1198,7 +1198,7 @@ There is no delete. Rows stay; old ones page in on scroll (retention is forever,
 | Offline | List from cache; subtitle offline line; "Mark as read" works and syncs later |
 | Target gone | Task deleted → 9.6 deleted state. Access lost → "This task isn't available" / "It was removed or you no longer have access." / "Go to Inbox" |
 
-Platform: iOS rows inset grouped off (plain list, like Mail); Android full-bleed with ripple. Swipe actions: iOS native swipe; Android the same component with a tinted background and icon.
+Platform: rows sit in inset rounded groups on both platforms (O1, §15); highlight on press on iOS, ripple on Android. Swipe actions: iOS native swipe; Android the same component with a tinted background and icon.
 
 Accessibility: each row is one element. Label: "Unread. Karan assigned you Buy router. Home setup. 2 minutes ago." Actions: "Mark as read" / "Mark as unread", "Open project". Day headers are headings. Filter is a segmented control with selected state. When new items arrive while the Inbox is on screen, nothing is announced (the badge is enough); the list does not jump: a pill "New updates" appears at the top if the user has scrolled, tap scrolls up.
 
@@ -1672,7 +1672,7 @@ Transfer needs a connection (server callable, so two owners can never race): off
 | Rejected write | Inline row under the affected person: "Couldn't save this change." · "Try again" |
 | Removed while open | 9.6 unavailable project state |
 
-Platform: iOS inset grouped list with trailing role in `--muted-foreground`; row menu as UIMenu from the row. Android: full-bleed list; row menu as a dropdown anchored to the row.
+Platform: inset rounded group on both platforms (O1, §15) with trailing role in `--muted-foreground`. Row menu: UIMenu from the row on iOS, a dropdown anchored to the row on Android.
 
 Accessibility: row label "Amit, Member" / "Rajesh, not on Karyavali yet, Pending". Rows with a menu have the hint "Double-tap for options". Section headers are headings.
 
@@ -2764,7 +2764,7 @@ After "Save": pops to J20; the row shows with the new-item highlight (or "Waitin
 
 Accessibility: the summary card is a text element labelled "Rule: {sentence}". Section headers are headings. Condition and action rows are buttons with "Remove" and reorder actions. Validation lines are announced when they appear. Multi-pick rows are checkboxes.
 
-Platform: iOS inset grouped form; Android full-bleed form. Menus for short lists are native (UIMenu / dropdown).
+Platform: inset rounded groups on both platforms (O1, §15). Menus for short lists are native (UIMenu / dropdown).
 
 testIDs: `edit-rule.screen`, `edit-rule.cancel`, `edit-rule.save`, `edit-rule.discard-confirm`, `edit-rule.paused-banner`, `edit-rule.summary`, `edit-rule.name-input`, `edit-rule.when-row`, `edit-rule.when-{created|moved|completed|subtasks-done|field-changed}`, `edit-rule.condition-{index}`, `edit-rule.condition-remove-{index}`, `edit-rule.add-condition`, `edit-rule.condition-type-{key}`, `edit-rule.action-{index}`, `edit-rule.action-remove-{index}`, `edit-rule.add-action`, `edit-rule.action-type-{key}`, `edit-rule.value-{valueId}`, `edit-rule.value-done`, `edit-rule.due-days`, `edit-rule.error-{index}`, `edit-rule.enabled`, `edit-rule.run-{runId}`, `edit-rule.runs-empty`, `edit-rule.delete`, `edit-rule.delete-confirm`, `edit-rule.deleted-state`. Condition keys: `priority`, `status`, `has-tag`, `no-tag`, `assignee`, `unassigned`, `subtask`, `not-subtask`, `field-{fieldId}`. Action keys: `move`, `priority`, `add-tag`, `remove-tag`, `assign`, `due`, `field-{fieldId}`, `archive`.
 
@@ -3222,7 +3222,7 @@ Easing: iOS-like spring for physical moves; standard ease-out (0.2, 0, 0, 1) for
 | Date picker | Inline UIDatePicker in a sheet | Material 3 date picker inside the sheet |
 | Segmented control | UISegmentedControl look | Material 3 segmented buttons |
 | Switches | UISwitch | Material 3 switch |
-| Lists | Inset grouped style, chevrons on navigation rows | Full-bleed lists, no chevrons, ripple on press |
+| Lists | Inset rounded groups (O1), chevrons on navigation rows, highlight on press | Inset rounded groups (O1), no chevrons, ripple on press |
 | Press feedback | Highlight (surface darken) | Ripple |
 | Text fields | Rounded fields | Outlined text fields (Material 3) with floating label |
 | Typography | SF Pro (system), Dynamic Type text styles | Roboto (system), Material type scale with font scale |
@@ -3251,9 +3251,19 @@ Easing: iOS-like spring for physical moves; standard ease-out (0.2, 0, 0, 1) for
 | Duration fields (M3, T20) | Number pad | Number keyboard |
 | Number field values (M4, T3) | `decimal-pad` keyboard | Number keyboard with decimal separator |
 | Yes or no field (M4) | UISwitch on the row | Material 3 switch on the row |
-| Rule editor, Fields, Rules (M4) | Inset grouped forms; pushes | Full-bleed forms; pushes |
+| Rule editor, Fields, Rules (M4) | Inset rounded groups (O1); pushes | Inset rounded groups (O1); pushes |
 | Import wizard (M4, P13) | Steps push in P1's sheet stack; modal once a file is chosen | Full-screen dialog; system back = previous step |
 | File pickers (M4) | UIDocumentPicker (import); UIActivityViewController with "Save to Files" (export) | Storage Access Framework open / create document; Android Sharesheet. No storage permission on either |
+
+**Grouped lists, the same on every platform (KD-10 decisions, 2026-12-19).** The owner confirmed five calls from the UI audit (`design/ui-audit-2026-12.md` §6); details and values in `design-tokens.md`.
+
+| # | Decision | Where it is specified |
+|---|---|---|
+| O1 | Lists of rows sit in **inset rounded groups on iOS, Android and the web**: 16 gutter, `--card` fill, radius 16, first and last rows clipped to the group. This replaces the v1 "iOS inset grouped / Android full-bleed" split in the table above and in §12 (Inbox, Members, Rule editor). **Board, Table and the Calendar grid stay edge to edge**: they are canvases that scroll in two directions. Press feedback still differs by platform (highlight on iOS, ripple on Android and the web) | design-tokens §7.1 |
+| O2 | Rows inside a group are separated by **inset hairlines** that start at the text column; none above the first row or below the last | design-tokens §7.1 |
+| O3 | Corner radii are **6 / 12 / 16 / full** only (badge, control, group, pill); 10 is retired. Groups are 16, matching Settings | design-tokens §6 |
+| O4 | **Leading row icons are muted grey everywhere**, Settings included; `--primary` is kept for "Add …" rows, links and selected checks | design-tokens §2.1 |
+| O5 | The **toolbar search field** uses the decorative `--border` hairline, like the filter and sort buttons beside it; form text fields keep the 3:1 `--input` outline; the 2 pt focus ring stays on both | design-tokens §2.1, `theme/contrast-pairs.ts` |
 
 Engineering note: React Native Reusables components are cross-platform by default. For the items above where platforms differ (menus, date pickers, sheets, segmented control, switches, tab bar), prefer native implementations (expo-router native tabs, @expo/ui or zeego-style native menus, platform date pickers) and use Reusables for content components (buttons, chips, inputs, cards, dialogs).
 

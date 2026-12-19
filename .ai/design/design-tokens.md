@@ -1,6 +1,6 @@
 # Karyavali design tokens — direction
 
-Status: **v1.0, 2026-11-29**, written with [ux-spec.md](ux-spec.md). Implemented with NativeWind + React Native Reusables (shadcn for React Native), so colours are CSS variables in the shadcn style (`--background`, `--foreground`, …) holding HSL triplets, used as `hsl(var(--token))`.
+Status: **v1.1, 2026-12-19** (v1.0 2026-11-29; v1.1 adds the KD-10 decisions O1–O5 from [ui-audit-2026-12.md](ui-audit-2026-12.md) §6: radius scale, layout spacing names, icon sizes, separators, row icon colour, toolbar search boundary), written with [ux-spec.md](ux-spec.md). Implemented with NativeWind + React Native Reusables (shadcn for React Native), so colours are CSS variables in the shadcn style (`--background`, `--foreground`, …) holding HSL triplets, used as `hsl(var(--token))`.
 
 All contrast ratios below are computed with the WCAG 2.x relative-luminance formula, not estimated. The m0-plan contrast unit test should assert every pair in section 3.
 
@@ -35,10 +35,14 @@ All contrast ratios below are computed with the WCAG 2.x relative-luminance form
 | `--accent-foreground` | `#0B1220` | `220 48.8% 8.4%` | `#F2F4F7` | `216 23.8% 95.9%` | Text on accent |
 | `--destructive` | `#C4281C` | `4 75% 43.9%` | `#FF6B5E` | `5 100% 68.4%` | Delete, errors, overdue |
 | `--destructive-foreground` | `#FFFFFF` | `0 0% 100%` | `#1A0503` | `5 79.3% 5.7%` | Text on destructive fill |
-| `--border` | `#DCE1E8` | `215 20.7% 88.6%` | `#2E2F35` | `231 7.1% 19.4%` | Decorative hairlines, separators, card outline (light). Not relied on to identify controls |
-| `--input` | `#7A8494` | `217 10.8% 52.9%` | `#6B7280` | `220 8.9% 46.1%` | Text-field and checkbox boundaries (≥ 3:1, WCAG 1.4.11) |
+| `--border` | `#DCE1E8` | `215 20.7% 88.6%` | `#2E2F35` | `231 7.1% 19.4%` | Decorative hairlines, separators, card outline (light), the toolbar search field's outline (O5). Not relied on to identify controls |
+| `--input` | `#7A8494` | `217 10.8% 52.9%` | `#6B7280` | `220 8.9% 46.1%` | Form text-field and checkbox boundaries (≥ 3:1, WCAG 1.4.11). Not the toolbar search field (O5) |
 | `--ring` | `#0062C4` | `210 100% 38.4%` | `#4DA3FF` | `211 100% 65.1%` | Focus ring, 2 pt, offset 2 pt |
-| `--radius` | `12px` | | `12px` | | Base radius (see section 6) |
+| `--radius` | `12px` | | `12px` | | Control radius (`rounded-control`; see section 6) |
+
+**Boundaries: `--input` or `--border` (decision O5, 2026-12-19).** A form text field (name, notes, numbers, the People picker's search while it is a form field) keeps the 3:1 `--input` outline: there the outline is how a person sees that it is a field (WCAG 1.4.11). The **search field in the screen toolbar** (search · filter · sort) uses the decorative `--border` hairline instead, the same as the filter and sort buttons next to it, so the three read as one toolbar. It stays identifiable without a 3:1 outline: a search icon in `--muted-foreground` (≥ 3:1 on `--card`), a placeholder that passes 4.5:1, a `--card` fill that differs from the screen background, and its fixed place at the top of the list. The 2 pt `--ring` focus outline (offset 2 pt) stays on every field, toolbar search included. The reasoning is also written next to the contrast pairs in `apps/mobile/src/theme/contrast-pairs.ts`: `--input` is asserted at 3:1, `--border` deliberately has no pair.
+
+**Leading row icons (decision O4, 2026-12-19).** The icon at the start of a row (Settings, Project settings, task properties, People, Import and export, menus) is `--muted-foreground` at 20 (`icon-md`) everywhere, Settings included. `--primary` on a row icon means an action only: "Add …" rows, links and the selected check. Status, priority and other state icons keep the colours in 2.3–2.5.
 
 ### 2.2 App-specific
 
@@ -251,11 +255,19 @@ Rules:
 | `space-10` | 40 | Onboarding top spacing |
 | `space-12` | 48 | Large separations |
 
+Named layout spacing (decision 2026-12-19, audit P1/P13). Use these names for the layout of a list screen; the numeric scale stays for spacing inside components. Source: `layout` in `apps/mobile/src/theme/tokens.ts`; Tailwind `spacing` names in `tailwind.config.js` (a unit test keeps them in step).
+
+| Name | Value | Tailwind | Use |
+|---|---|---|---|
+| `gutter` | 16 | `px-gutter`, `mx-gutter` | Screen edge to every block: toolbar, group, banner, group-header row. Also the horizontal padding of rows inside a group, so row text sits at 32 from the screen edge |
+| `groups` | 24 | `gap-groups`, `mt-groups` | Between two groups or sections on a screen |
+| `stack` | 8 | `mt-stack`, `mb-stack`, `gap-stack` | Between a group header and its group; between the toolbar and the first block |
+
 | Size token | Value |
 |---|---|
 | `target-min` | 44 pt iOS / 48 dp Android |
 | `row-min` | 44 pt iOS / 48 dp Android single-line; 60 pt with subtitle |
-| `icon-sm` / `icon-md` / `icon-lg` | 16 / 20 / 24 |
+| `icon-sm` / `icon-md` / `icon-lg` | 16 / 20 / 24. The `Icon` component takes them by name: `size="sm"` / `"md"` / `"lg"`. Only these three, plus 28 inside the empty-state tile and on the FAB. `sm`: inline with small text and in chips. `md`: leading and trailing row icons, toolbar. `lg`: header actions. An icon next to text sets `scaleWithText` |
 | `avatar-xs` / `sm` / `md` / `lg` / `xl` | 20 (History, facepile) / 24 / 32 (header) / 40 (rows) / 96 (profile) |
 | `fab` | 56 |
 | `completion-circle` | 24 visual, 44/48 target |
@@ -263,15 +275,19 @@ Rules:
 
 ## 6. Radii
 
-| Token | Value | Use |
-|---|---|---|
-| `--radius` (`lg`) | 12 | Cards, grouped list sections, input groups |
-| `radius-sm` | 6 | Checklist squares, small badges |
-| `radius-md` | 10 | Text fields, buttons |
-| `radius-xl` | 16 | Large tiles (empty-state icon tile), photo thumbnails |
-| `radius-sheet` | system | iOS sheet corners and Android bottom sheet use platform values |
-| `radius-full` | 9999 | Avatars, chips, pills, completion circles, FAB |
-| Project icon | 10 (rounded square) | Distinguishes projects from people (circles) |
+Four values only, named by what they shape (decision O3, 2026-12-19; replaces the v1.0 table of `sm` 6 / `md` 10 / `lg` 12 / `xl` 16). **10 is retired.** Source: `radius` in `apps/mobile/src/theme/tokens.ts`; Tailwind names in `tailwind.config.js`.
+
+| Token | Value | Tailwind | Use |
+|---|---|---|---|
+| `radius-badge` | 6 | `rounded-badge` | Badges, checklist squares, the Blocked pill |
+| `radius-control` (= `--radius`) | 12 | `rounded-control` | Text fields, search, buttons, segmented control (track and segments), tabs, toolbar icon buttons, board cards, icon tiles, skeleton rows |
+| `radius-group` | 16 | `rounded-group` | Grouped lists (Settings look), banners and info cards, board columns, sheet top corners, dialogs (and the sheet shown as a dialog on wide web windows) |
+| `radius-pill` | 9999 | `rounded-pill` | Chips, avatars, completion circles, the FAB, round icon buttons, switches |
+
+- The legacy Tailwind names stay until the KD-10.14 sweep moves their callers: `rounded-sm` = 6, `rounded-md` = **12** (was 10), `rounded-lg` = 12, `rounded-xl` = 16. New code uses the semantic names.
+- **Project icon**: a rounded square whose radius is a quarter of its size (10 at 40), not a scale value. It is a shape that tells projects (squares) from people (circles).
+- **Comment composer**: stays a 24 pill on purpose (chat convention), not a control radius.
+- Sheet corners on phones use `radius-group`, not a platform value, so sheets match the groups inside them.
 
 ## 7. Elevation
 
@@ -284,6 +300,12 @@ Light mode uses soft shadows; dark mode uses surface lightness (background → c
 | `elevation-2` | `0 4 12 rgba(11,18,32,0.10)` | surface `--popover` | 3 dp | Menus, popovers, FAB |
 | `elevation-drag` | `0 8 24 rgba(11,18,32,0.18)`, scale 1.03 | surface `--accent` + `0 8 24 rgba(0,0,0,0.5)` + 1 pt `--input` outline | 8 dp | Card being dragged |
 | `elevation-sheet` | system | system | system | Sheets and dialogs over `--overlay` |
+
+### 7.1 Groups and separators (decisions O1 and O2, 2026-12-19)
+
+- **Lists of rows sit in inset rounded groups on every platform** (O1): 16 gutter, `--card` fill, `radius-group` 16, first and last rows clipped to the group. This replaces the v1 rule "iOS inset grouped, Android full-bleed" (ux-spec §15). Full-bleed stays only for canvases that scroll in two directions: Board, Table and the Calendar grid.
+- **Rows inside a group are separated by one inset hairline** (O2): `--border`, `hairline` width, starting at the row's text column (after the leading icon, avatar or circle) and running to the group's right edge. No hairline above the first row or below the last. Rows do not draw their own separators; the group does.
+- Group header: `section` text style, "Name · n", 8 (`stack`) above its group, text aligned with the row text inside the group.
 
 ## 8. Motion
 
