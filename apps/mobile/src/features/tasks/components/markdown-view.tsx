@@ -177,7 +177,7 @@ function BlockView({ block }: { block: Block }) {
           <Text accessibilityElementsHidden importantForAccessibility="no">
             {block.depth % 2 === 0 ? '•' : '◦'}
           </Text>
-          <Text className="flex-1" style={WRAP}>
+          <Text className="min-w-0 flex-1" style={WRAP}>
             <Inlines inlines={block.inlines} />
           </Text>
         </View>
@@ -186,7 +186,7 @@ function BlockView({ block }: { block: Block }) {
       return (
         <View className="flex-row gap-2" style={indent(block.depth)}>
           <Text style={{ fontVariant: ['tabular-nums'] }}>{`${block.number}.`}</Text>
-          <Text className="flex-1" style={WRAP}>
+          <Text className="min-w-0 flex-1" style={WRAP}>
             <Inlines inlines={block.inlines} />
           </Text>
         </View>
@@ -197,7 +197,7 @@ function BlockView({ block }: { block: Block }) {
         <View className="flex-row gap-2" style={indent(block.depth)}>
           <Text className="text-muted-foreground">{block.checked ? '☑' : '☐'}</Text>
           <Text
-            className={cn('flex-1', block.checked && 'text-muted-foreground line-through')}
+            className={cn('min-w-0 flex-1', block.checked && 'text-muted-foreground line-through')}
             style={WRAP}
           >
             <Inlines inlines={block.inlines} />
