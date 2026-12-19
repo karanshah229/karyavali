@@ -114,7 +114,7 @@ export function ActionSheet({
       accessibilityLabel={title ?? 'Menu'}
       testID={testID}
     >
-      <View style={styles.shrink}>
+      <View style={styles.shrink} className={title ? undefined : 'pt-1'}>
         {title ? <SheetHeader title={title} description={message} /> : null}
         {!title && message ? (
           <Text variant="muted" className="px-4 pb-2">
