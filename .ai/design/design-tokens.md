@@ -21,9 +21,9 @@ All contrast ratios below are computed with the WCAG 2.x relative-luminance form
 |---|---|---|---|---|---|
 | `--background` | `#F2F4F7` | `216 23.8% 95.9%` | `#0A0A0C` | `240 9.1% 4.3%` | Screen background, board background |
 | `--foreground` | `#0B1220` | `220 48.8% 8.4%` | `#F2F4F7` | `216 23.8% 95.9%` | Primary text, icons |
-| `--card` | `#FFFFFF` | `0 0% 100%` | `#1A1A1D` | `240 5.5% 10.8%` | Cards, grouped rows, sheets |
+| `--card` | `#FFFFFF` | `0 0% 100%` | `#1A1A1D` | `240 5.5% 10.8%` | Cards, grouped rows, the sheet surface in dark (§7.2) |
 | `--card-foreground` | `#0B1220` | `220 48.8% 8.4%` | `#F2F4F7` | `216 23.8% 95.9%` | Text on cards |
-| `--popover` | `#FFFFFF` | `0 0% 100%` | `#242428` | `240 5.3% 14.9%` | Menus, popovers, elevated sheets in dark |
+| `--popover` | `#FFFFFF` | `0 0% 100%` | `#242428` | `240 5.3% 14.9%` | Menus, popovers, dialogs; groups and fields inside a sheet in dark (§7.2) |
 | `--popover-foreground` | `#0B1220` | `220 48.8% 8.4%` | `#F2F4F7` | `216 23.8% 95.9%` | Text in menus |
 | `--primary` | `#0062C4` | `210 100% 38.4%` | `#4DA3FF` | `211 100% 65.1%` | Primary buttons, FAB, links, selected states, focus |
 | `--primary-foreground` | `#FFFFFF` | `0 0% 100%` | `#04121F` | `209 77.1% 6.9%` | Text/icons on `--primary` (dark mode uses dark text on light blue: white on `#4DA3FF` fails AA) |
@@ -40,7 +40,7 @@ All contrast ratios below are computed with the WCAG 2.x relative-luminance form
 | `--ring` | `#0062C4` | `210 100% 38.4%` | `#4DA3FF` | `211 100% 65.1%` | Focus ring, 2 pt, offset 2 pt |
 | `--radius` | `12px` | | `12px` | | Control radius (`rounded-control`; see section 6) |
 
-**Boundaries: `--input` or `--border` (decision O5, 2026-12-19).** A form text field (name, notes, numbers, the People picker's group name) keeps the 3:1 `--input` outline: there the outline is how a person sees that it is a field (WCAG 1.4.11). The **search field in the screen toolbar** (search · filter · sort) uses the decorative `--border` hairline instead, the same as the filter and sort buttons next to it, so the three read as one toolbar. It stays identifiable without a 3:1 outline: a search icon in `--muted-foreground` (≥ 3:1 on `--card`), a placeholder that passes 4.5:1, a `--card` fill that differs from the screen background, and its fixed place at the top of the list. The 2 pt `--ring` focus outline (offset 2 pt) stays on every field, toolbar search included; on the web it is drawn around the whole search box (`data-search-field` in `web.css`), not the inner text box. **Search boxes in pickers (KD-10.3)** use the same `SearchField` and the same `--border` hairline. A sheet's surface is `--card`, so there the field's fill flips to `--background` (it still differs from its surface; `--muted-foreground` and `--foreground` pass on `--background` in both themes). The toolbar's filter and sort buttons share the field's fill, radius and hairline; when on they take a `--primary-tint` fill with a `--primary` edge and icon. The reasoning is also written next to the contrast pairs in `apps/mobile/src/theme/contrast-pairs.ts`: `--input` is asserted at 3:1, `--border` deliberately has no pair.
+**Boundaries: `--input` or `--border` (decision O5, 2026-12-19).** A form text field (name, notes, numbers, the People picker's group name) keeps the 3:1 `--input` outline: there the outline is how a person sees that it is a field (WCAG 1.4.11). The **search field in the screen toolbar** (search · filter · sort) uses the decorative `--border` hairline instead, the same as the filter and sort buttons next to it, so the three read as one toolbar. It stays identifiable without a 3:1 outline: a search icon in `--muted-foreground` (≥ 3:1 on `--card`), a placeholder that passes 4.5:1, a `--card` fill that differs from the screen background, and its fixed place at the top of the list. The 2 pt `--ring` focus outline (offset 2 pt) stays on every field, toolbar search included; on the web it is drawn around the whole search box (`data-search-field` in `web.css`), not the inner text box. **Search boxes in pickers (KD-10.3)** use the same `SearchField` and the same `--border` hairline. On a sheet the field keeps its `--card` fill: the sheet remaps `--card` one step above its own surface (§7.2), so it still differs from what is around it. The toolbar's filter and sort buttons share the field's fill, radius and hairline; when on they take a `--primary-tint` fill with a `--primary` edge and icon. The reasoning is also written next to the contrast pairs in `apps/mobile/src/theme/contrast-pairs.ts`: `--input` is asserted at 3:1, `--border` deliberately has no pair.
 
 **Leading row icons (decision O4, 2026-12-19).** The icon at the start of a row (Settings, Project settings, task properties, People, Import and export, menus) is `--muted-foreground` at 20 (`icon-md`) everywhere, Settings included. `--primary` on a row icon means an action only: "Add …" rows, links and the selected check. Status, priority and other state icons keep the colours in 2.3–2.5.
 
@@ -227,7 +227,7 @@ System fonts only: SF Pro on iOS (Text/Display switch is automatic), Roboto on A
 | `text-large-title` | Large Title 34/41 bold | Headline Medium 28/36 regular | Tab-root titles |
 | `text-title1` | Title 1 28/34 bold | Headline Small 24/32 regular | Onboarding titles |
 | `text-title2` | Title 2 22/28 semibold | Title Large 22/28 regular | Task title in detail |
-| `text-title3` | Title 3 20/25 semibold | Title Large 22/28 medium | Empty-state titles, sheet titles |
+| `text-title3` | Title 3 20/25 semibold | Title Large 22/28 medium | Empty-state titles (sheet titles use `headline`, §7.2) |
 | `text-headline` | Headline 17/22 semibold | Title Medium 16/24 medium | Row titles needing emphasis, project names |
 | `text-body` | Body 17/22 regular | Body Large 16/24 regular | Task rows, fields, descriptions |
 | `text-callout` | Callout 16/21 medium | Body Large 16/24 medium | Card titles |
@@ -316,6 +316,24 @@ Light mode uses soft shadows; dark mode uses surface lightness (background → c
 - Built as `ListSection` / `ListRow` in `apps/mobile/src/components/list-row.tsx` (KD-10.4). `ListSection` draws the group, the header and the footnote (both at 16 inside the group, so 32 from the screen edge); each `ListRow` learns its place in the group and draws the hairline above its text column when it is not first, so a leading icon or avatar leaves the hairline short of it. `ListRow` slots: leading `icon` (`--muted-foreground`, `md`, red on destructive rows) or `avatar`, `value`, `switch` (the whole row is the switch), `selected` (check in `--primary`), `detail` (under the text, e.g. a progress bar) and `trailing`. Added for the project settings screens (KD-10.5): `accessory` for controls that act on their own beside the row's button (Move up / Move down on Statuses, a condition's remove X, a rule's switch, the due-date stepper), drawn outside the row's button so no button sits inside another, with the hairline running on under them; `primary` for "Add …" rows and links (title and icon in `--primary`, O4), placed as the last row of their group; `disabled` (dimmed, read as disabled); `richTitle` when the title needs styling (names in bold in member history), the plain `title` staying the spoken label. Virtualised lists (People, Groups) wrap each row in `ListGroupItem` (gutter, fill, radius on the first and last item). A row that is not a `ListRow` gets no hairline: move it onto `ListRow` rather than drawing one by hand. A text field on a grouped-list screen is labelled with `FormField` (`apps/mobile/src/components/form-field.tsx`): the label in the `section` style at the row text inset, 8 above the field, so field labels line up with group headers (P13). The hairline is a `borderTopWidth: StyleSheet.hairlineWidth` style, not the Tailwind `border-*-hairline` class, which compiles to invalid CSS on the web.
 - Virtualised lists (List view, My Tasks, Search, Archived and Deleted tasks) cannot wrap a group in one view, so each row sits in a `GroupItem` (`apps/mobile/src/components/row-group.tsx`) that takes the row's position (first / middle / last / only) and the hairline inset. Task rows: inset 52 (`TASK_ROW_TEXT_INSET`), the text column after the 48 leading circle column. Calendar agenda rows (and the undated rows) sit in `GroupItem`s too, with the same 52 inset (12 padding, 32 status-icon column, 8 gap).
 - Bottom of a list under the FAB: `FAB_CLEARANCE` (`components/ui/fab.tsx`) = 16 (FAB offset) + 56 (FAB) + 24 (`groups`) = 96, on every list of a screen with a FAB, so the last row clears it.
+
+### 7.2 Sheets: surface and header (KD-10.6, audit F8, F17, P16)
+
+**Surface.** A sheet is a raised screen. Its own fill is `--background` in light (`#F2F4F7`) and `--card` in dark (`#1A1A1D`). Inside it, `Sheet` (`apps/mobile/src/components/ui/sheet.tsx`, `SHEET_SURFACE`) sets three CSS variables with NativeWind `vars()`, inherited on native and web:
+
+| Inside a sheet | Light | Dark |
+|---|---|---|
+| `--background` (the sheet surface; sticky bars that must match it) | `#F2F4F7` (`--background`) | `#1A1A1D` (`--card`) |
+| `--card` (groups, `ListSection`, `ListRow`, `Input`, `Chip`, `SearchField`) | `#FFFFFF` (`--card`) | `#242428` (`--popover`) |
+| `--secondary` (secondary buttons, steppers, day chips) | `#FFFFFF` (`--card`) | `#242428` (`--popover`) |
+
+So the same classes give the same picture as on a screen: groups are filled, radius 16, with no outline (P6), and a raised thing is lighter than what it sits on in dark (P5). Do not use `bg-muted` for a fill on the sheet surface (in light it is almost the surface colour); use `bg-card`. Text pairs on `--popover` are asserted in `theme/contrast-pairs.ts`. Dialogs stay `--popover` with no remap, so a list inside a dialog keeps a `--border` hairline edge.
+
+**Header.** `SheetHeader` (`components/ui/sheet-header.tsx`) sits under the grabber: the title on the left in `headline`, at the 16 inset, wrapping at large text; an optional muted description under it; then one control at the end: the × (24, `--primary`, label "Close" or the sheet's own) or a text action in semibold `--primary` ("Done", "Reset"). Never both. A step inside the sheet adds a back arrow (24, `--primary`) before the title. Which sheets get which: ux-spec §7.
+
+**Footer.** `SheetFooter` holds the primary action of a sheet that creates or commits, as a full-width button (or two side by side), 16 from the edges, and pads for the bottom safe area itself. It stays below the scrolling body and rides on the keyboard with the sheet.
+
+**Menus.** `ActionSheet` and `OptionMenu` rows: 48 minimum, 16 inset, leading icon `md` in `--muted-foreground` (status and priority keep their colour, destructive rows red), a line above every section after the first, titled or not.
 
 ## 8. Motion
 

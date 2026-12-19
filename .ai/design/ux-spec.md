@@ -297,7 +297,14 @@ Further rules:
 - Never stack more than one sheet. If a sheet needs a sub-choice, push inside the sheet's own navigation stack (iOS) or replace the sheet content (Android).
 - Sheets with typed input are never dismissed by an accidental swipe without keeping the draft. New project asks "Discard this project?" only if a name was typed.
 - Destructive actions sit last in menus, in red, with an icon, and always go through an alert.
-- Menu and sheet groups are separated by a line; a group of choices (the View group, statuses) also has a heading (KD-5).
+- Menu and sheet groups are separated by a line; a group of choices (the View group, statuses) also has a heading (KD-5). A section without a heading (the project ⋯ menu's project actions under its View choices) still gets the line (audit F24).
+- **One sheet header (KD-10.6, audit P16).** Every sheet starts with `SheetHeader` under the grabber: the title on the left in `headline` at the 16 inset, then one control at the end. Which one:
+  - **Forms that create or commit** (Copy task, New field, Add status, New tag, Save as template, Share, People picker, Add by number): the × (close, `--primary`, 24) in the header; the primary action is a full-width button in the footer (`SheetFooter`). Add relation, Move to project, Export and the Country page sheet also take the ×; there a row (or Export's own button) commits. The × replaces the old "Cancel" text button; the scrim, Android Back and Escape still close as before.
+  - **Pickers and sheets that save as you go** (Date, Tags, Field options, Columns, Time spent, Add to project, Add a task, Rename group, Edit field, Edit status, Edit tag): a "Done" text action in the header. Columns keeps "Reset" as an outline button in the footer.
+  - **Menus** (`ActionSheet`, `OptionMenu`), the colour sheet, the Import person picker, Reactions and the explainer sheets (notifications priming, number changed): the title only; a row, a button or the scrim closes them.
+  - A step inside a sheet (Repeat, Custom repeat, Add by number) adds a back arrow before the title.
+  - Menu rows use the same 16 inset as every other sheet (no 20), with muted leading icons (O4).
+- **Sheet surface (KD-10.6, audit F8).** A sheet is a raised screen: `--background` in light, `--card` in dark. Groups, fields, chips and the search field inside it use the screen's `--card` fill, which the sheet remaps one step up (white in light, `--popover` in dark), so groups need no outline and look the same as on screens (design-tokens §7.2).
 - Menu items, rows and buttons do not end in "…", also when they open another step ("Move to", "Save filter", "Share"). "…" stays only for something in progress ("Sending…"), cut-off text, and rule conditions that are half a sentence ("Priority is…") (KD-5).
 
 ---
@@ -576,7 +583,7 @@ Centred in the remaining space: icon in a 56 pt rounded square tinted `--primary
 
 The standard bar wherever a screen can be searched or filtered (J3, J1 Projects (F-5k), X1 Search (F-6); My Tasks adopts it). One full-width row: search box · filter icon · sort icon. At large text (130% and up) the two icons move to a second line, right-aligned, so the search box keeps the full width.
 
-**One toolbar style (KD-10.3, O5).** The three controls read as one toolbar: each is 48 high with a `--card` fill, radius 12 (`rounded-control`) and the decorative `--border` hairline, 8 apart; icons are 20. The search icon grows with the text (up to 1.5×); the filter and sort icons stay fixed. A filter or sort that is **on** shows a `--primary-tint` fill, a `--primary` edge and `--primary` icon, plus its badge (count, or a dot). The search box is the shared `SearchField`, which every picker that searches also uses (People picker, Add relation, Add a task, Add to another project / Move to project, Tags, Select options, Country): on a sheet, whose surface is `--card`, its fill flips to `--background` so it still stands apart. Form text fields (names, notes, numbers, the group name in the People picker) are not search fields and keep `Input` with the 3:1 `--input` outline.
+**One toolbar style (KD-10.3, O5).** The three controls read as one toolbar: each is 48 high with a `--card` fill, radius 12 (`rounded-control`) and the decorative `--border` hairline, 8 apart; icons are 20. The search icon grows with the text (up to 1.5×); the filter and sort icons stay fixed. A filter or sort that is **on** shows a `--primary-tint` fill, a `--primary` edge and `--primary` icon, plus its badge (count, or a dot). The search box is the shared `SearchField`, which every picker that searches also uses (People picker, Add relation, Add a task, Add to another project / Move to project, Tags, Select options, Country): on a sheet it keeps the `--card` fill, which the sheet remaps one step above its own surface (design-tokens §7.2), so it still stands apart. Form text fields (names, notes, numbers, the group name in the People picker) are not search fields and keep `Input` with the 3:1 `--input` outline.
 
 | Control | Label | Behaviour |
 |---|---|---|
@@ -3226,7 +3233,7 @@ Easing: iOS-like spring for physical moves; standard ease-out (0.2, 0, 0, 1) for
 | Create | Floating "+" (glass tinted on iOS 26) | Material FAB, same position |
 | Context menu | Native UIContextMenu with preview | Popup menu anchored to the item |
 | Menus (status, priority, overflow) | UIMenu pull-down | Dropdown menu |
-| Sheets | UISheetPresentationController detents (medium, large), grabber | Material modal bottom sheet with drag handle; full-screen dialog for large forms (J2) |
+| Sheets | UISheetPresentationController detents (medium, large), grabber | Material modal bottom sheet with drag handle; full-screen dialog for large forms (J2). Both: one `SheetHeader` (title left, × or a text action at the end) and the same raised surface (§7, KD-10.6) |
 | Alerts | UIAlertController (destructive in red) | Material 3 dialog (destructive text button in error colour) |
 | Date picker | Inline UIDatePicker in a sheet | Material 3 date picker inside the sheet |
 | Segmented control | UISegmentedControl look | The same control as iOS (as built; see the KD-10.9 note under this table), not Material 3 segmented buttons |
@@ -3272,7 +3279,7 @@ Easing: iOS-like spring for physical moves; standard ease-out (0.2, 0, 0, 1) for
 | O2 | Rows inside a group are separated by **inset hairlines** that start at the text column; none above the first row or below the last | design-tokens §7.1 |
 | O3 | Corner radii are **6 / 12 / 16 / full** only (badge, control, group, pill); 10 is retired. Groups are 16, matching Settings | design-tokens §6 |
 | O4 | **Leading row icons are muted grey everywhere**, Settings included; `--primary` is kept for "Add …" rows, links and selected checks | design-tokens §2.1 |
-| O5 | The **toolbar search field** uses the decorative `--border` hairline, like the filter and sort buttons beside it; form text fields keep the 3:1 `--input` outline; the 2 pt focus ring stays on both. Built as one `SearchField` (KD-10.3), also used by every picker that searches, with a `--background` fill on sheets (9.9) | design-tokens §2.1, `theme/contrast-pairs.ts` |
+| O5 | The **toolbar search field** uses the decorative `--border` hairline, like the filter and sort buttons beside it; form text fields keep the 3:1 `--input` outline; the 2 pt focus ring stays on both. Built as one `SearchField` (KD-10.3), also used by every picker that searches; on sheets its `--card` fill is remapped above the sheet surface (design-tokens §7.2) | design-tokens §2.1, `theme/contrast-pairs.ts` |
 
 **Segmented control, the same on every platform (KD-10.9, 2026-12-19).** One cross-platform control in the UISegmentedControl look: a `--muted` track with a 4 inset and the selected segment raised on it. The selected segment uses `--segment-selected`: white with a soft shadow in light, a grey lighter than the track in dark (never darker than what it sits on, audit P5), and its label is semibold `--foreground` (the others `--muted-foreground`). Track and segments are both radius 12. The Board / Swimlanes status strip follows the same label logic with its 2 pt `--primary` underline (§11 J3). Details: design-tokens §2.2, §6, §7.
 
