@@ -16,6 +16,7 @@ import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import { Facepile } from './collab-bits';
+import { RowHairline } from './property-row';
 import { CS } from '../collab-strings';
 import { assigneeNames, spokenList } from '../domain/collab-text';
 import { everyoneMode } from '../domain/completion-flow';
@@ -30,7 +31,7 @@ type Props = {
   rights: TaskRights;
   directory: PeopleDirectory;
   viewerId: string | null;
-  /** Inside the Properties group: draws the top border, no bottom border when last. */
+  /** Inside the Properties group: the inset hairline under the row, none when last (O2). */
   last?: boolean;
   onOpenPicker(): void;
   onSetMode(mode: CompletionMode): void;
@@ -76,18 +77,18 @@ export function AssigneesSection({
   const shownParts = showAll ? parts : parts.slice(0, PARTS_PREVIEW);
 
   return (
-    <View className={cn('bg-card', !last && 'border-b border-border')}>
+    <View className="bg-card">
       <Pressable
         testID={TestIds.taskCollab.assigneesRow}
         onPress={manage ? onOpenPicker : undefined}
         disabled={!manage}
-        className="min-h-12 flex-row items-center gap-3 px-4 py-2 active:bg-accent"
+        className="min-h-12 flex-row items-center gap-3 px-gutter py-2 active:bg-accent"
         android_ripple={manage ? { borderless: false } : undefined}
         accessibilityRole="button"
         accessibilityLabel={fmt(CS.assignees.rowLabel, { value })}
         accessibilityState={{ disabled: !manage }}
       >
-        <Icon as={UsersRound} size={20} className="text-muted-foreground" />
+        <Icon as={UsersRound} size="md" scaleWithText className="text-muted-foreground" />
         <View className="flex-1 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <Text>{CS.assignees.row}</Text>
           <View className="shrink flex-row flex-wrap items-center justify-end gap-1.5">
@@ -237,6 +238,7 @@ export function AssigneesSection({
           <Text className="text-primary">{fmt(CS.assignees.showAll, { n: parts.length })}</Text>
         </Pressable>
       ) : null}
+      {last ? null : <RowHairline />}
 
       <ActionSheet
         open={modeMenu}

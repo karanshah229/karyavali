@@ -13,6 +13,7 @@ import type { ProjectDoc, TaskDoc } from '@/data/types';
 import { cn } from '@/lib/utils';
 
 import { STATUS_META } from './meta';
+import { DETAIL_GROUP, RowHairline } from './property-row';
 import { SectionHeader } from './task-bits';
 import { CS } from '../collab-strings';
 import { relationGroups, type RelationGroupKey } from '../domain/relation-view';
@@ -85,7 +86,7 @@ export function RelationsSection({
   return (
     <View onLayout={(e) => onLayout?.(e.nativeEvent.layout.y)}>
       <SectionHeader testID={TestIds.taskCollab.relationsHeader} text={CS.relations.header} />
-      <View className="overflow-hidden rounded-lg bg-card">
+      <View className={DETAIL_GROUP}>
         {groups.map((g) => (
           <View key={g.type}>
             <Text
@@ -102,9 +103,11 @@ export function RelationsSection({
             >
               {CS.relations.groups[g.type]}
             </Text>
-            {g.items.map((r) => (
+            {g.items.map((r, i) => (
               <RelationRow
                 key={r.id}
+                // Hairlines between the rows of one kind; the next kind's heading separates kinds.
+                last={i === g.items.length - 1}
                 relation={r}
                 task={task}
                 project={project}
@@ -126,12 +129,13 @@ export function RelationsSection({
           <Pressable
             testID={TestIds.taskCollab.addRelation}
             onPress={onAdd}
-            className="min-h-12 flex-row items-center gap-3 border-t border-border px-4 active:bg-accent"
+            className="min-h-12 flex-row items-center gap-3 px-gutter active:bg-accent"
             accessibilityRole="button"
             accessibilityLabel={CS.relations.addLabel}
           >
-            <Icon as={Plus} size={20} scaleWithText className="text-primary" />
+            <Icon as={Plus} size="md" scaleWithText className="text-primary" />
             <Text className="text-primary">{CS.relations.addLabel}</Text>
+            <RowHairline top />
           </Pressable>
         ) : null}
       </View>
@@ -174,6 +178,7 @@ function RelationRow({
   task,
   project,
   canEdit,
+  last,
   highlighted,
   onOpen,
   onMenu,
@@ -184,6 +189,7 @@ function RelationRow({
   task: TaskDoc;
   project: ProjectDoc | null;
   canEdit: boolean;
+  last: boolean;
   highlighted: boolean;
   onOpen: Props['onOpen'];
   onMenu(): void;
@@ -210,12 +216,13 @@ function RelationRow({
   const rowActions = [{ name: 'activate', label: CS.relations.open }, ...removeActions];
 
   const base = cn(
-    'min-h-12 flex-row items-center gap-3 px-4 py-2',
+    'min-h-12 flex-row items-center gap-3 px-gutter py-2',
     highlighted && 'bg-primary-tint',
   );
 
+  const hairline = last ? null : <RowHairline />;
   if (!t) {
-    if (other.loading) return <View className={base} />;
+    if (other.loading) return <View className={base}>{hairline}</View>;
     return (
       <View
         testID={TestIds.taskCollab.relationHidden(relation.id)}
@@ -225,7 +232,7 @@ function RelationRow({
         accessibilityActions={removeActions}
         onAccessibilityAction={onRemove}
       >
-        <Icon as={Lock} size={18} scaleWithText className="text-muted-foreground" />
+        <Icon as={Lock} size="md" scaleWithText className="text-muted-foreground" />
         <View className="flex-1">
           <Text className="text-muted-foreground">{CS.relations.hidden}</Text>
           {!sameProject ? (
@@ -234,6 +241,7 @@ function RelationRow({
             </Text>
           ) : null}
         </View>
+        {hairline}
       </View>
     );
   }
@@ -261,7 +269,7 @@ function RelationRow({
     >
       <Icon
         as={done ? CircleCheck : meta.icon}
-        size={18}
+        size="md"
         scaleWithText
         className={done ? 'text-muted-foreground' : meta.fg}
       />
@@ -282,6 +290,7 @@ function RelationRow({
           {shortId}
         </Text>
       ) : null}
+      {hairline}
     </Pressable>
   );
 }

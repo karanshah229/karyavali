@@ -13,6 +13,7 @@ import { fmt, plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import { OptionMenu, type MenuHandle } from './option-menu';
+import { DETAIL_GROUP, LEADING_COLUMN, RowHairline } from './property-row';
 import { SectionHeader } from './task-bits';
 import { useFocusRegion } from '../hooks/use-outside-tap';
 import { taskStrings as T } from '../strings';
@@ -111,8 +112,8 @@ export function ChecklistSection({
           </Pressable>
         ) : null}
       </View>
-      <View className="overflow-hidden rounded-lg bg-card">
-        {items.map((item) => (
+      <View className={DETAIL_GROUP}>
+        {items.map((item, i) => (
           <View
             key={item.id}
             testID={TestIds.task.checklistItem(item.id)}
@@ -172,9 +173,10 @@ export function ChecklistSection({
                 accessibilityRole="button"
                 accessibilityLabel={fmt(T.detail.deleteItemLabel, { text: item.text })}
               >
-                <Icon as={Trash2} size={18} className="text-muted-foreground" />
+                <Icon as={Trash2} size="md" className="text-muted-foreground" />
               </Pressable>
             )}
+            {i < items.length - 1 || !readOnly ? <RowHairline inset={LEADING_COLUMN} /> : null}
           </View>
         ))}
         {readOnly ? null : adding ? (
@@ -206,11 +208,13 @@ export function ChecklistSection({
           <Pressable
             testID={TestIds.task.addItem}
             onPress={() => setAdding(true)}
-            className="min-h-12 flex-row items-center gap-3 px-3 active:bg-accent"
+            className="min-h-12 flex-row items-center active:bg-accent"
             accessibilityRole="button"
             accessibilityLabel={T.detail.addItem}
           >
-            <Icon as={Plus} size={20} scaleWithText className="text-primary" />
+            <View className="w-12 items-center">
+              <Icon as={Plus} size="md" scaleWithText className="text-primary" />
+            </View>
             <Text className="flex-1 text-primary">{T.detail.addItem}</Text>
           </Pressable>
         )}

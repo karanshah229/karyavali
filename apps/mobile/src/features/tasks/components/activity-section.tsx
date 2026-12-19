@@ -34,7 +34,8 @@ type Props = {
 
 /**
  * T3 activity (ux-spec 12.4.6): segmented "Comments · History". Comments oldest first with
- * the composer inline after the last one (F-4d xiv); History newest first as in M1.
+ * the composer inline after the last one (F-4d xiv); History newest first as in M1. Both lists
+ * sit on the same `--card` group surface (`rounded-group`, rows at the row inset; KD-10.11).
  */
 export function ActivitySection({
   task,
@@ -51,7 +52,7 @@ export function ActivitySection({
   composer,
 }: Props) {
   return (
-    <View className="mt-6 gap-2">
+    <View className="mt-groups gap-stack">
       <SegmentedControl<ActivityTab>
         accessibilityLabel={CS.activity.label}
         value={tab}

@@ -10,6 +10,7 @@ import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
+import { RowHairline } from '@/features/tasks/components/property-row';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -34,7 +35,7 @@ type Props = {
   task: TaskDoc;
   /** Owners and Members on a live task (12B.1); everyone else reads. */
   editable: boolean;
-  /** The last rows of the Properties group (no bottom border on the last one). */
+  /** The last rows of the Properties group (no hairline under the last one). */
   last?: boolean;
   /** Table → T3: focus this Text / Number field's inline editor (12B.6). */
   focusFieldId?: string | null;
@@ -127,11 +128,12 @@ function FieldRow({
     setFieldValue(project, task, fieldId, res.value);
   };
 
-  const rowClass = cn(
-    'min-h-12 flex-row items-center gap-3 bg-card px-4 py-2',
-    !last && 'border-b border-border',
+  const rowClass = 'min-h-12 flex-row items-center gap-3 bg-card px-gutter py-2';
+  const icon = (
+    <Icon as={fieldIcon(def.type)} size="md" scaleWithText className="text-muted-foreground" />
   );
-  const icon = <Icon as={fieldIcon(def.type)} size={20} className="text-muted-foreground" />;
+  // The inset hairline under the row (O2), none on the last row of the Properties group.
+  const hairline = last ? null : <RowHairline />;
 
   // Yes or no: a switch row (editors), or the word (readers).
   if (def.type === 'yesno') {
@@ -150,6 +152,7 @@ function FieldRow({
           {icon}
           <Text className="flex-1">{def.name}</Text>
           <Text>{on ? FS.task.yes : FS.task.no}</Text>
+          {hairline}
         </View>
       );
     const toggle = () => {
@@ -174,6 +177,7 @@ function FieldRow({
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
         />
+        {hairline}
       </Pressable>
     );
   }
@@ -208,6 +212,7 @@ function FieldRow({
             </Text>
           ) : null}
         </View>
+        {hairline}
       </View>
     );
   }
@@ -221,7 +226,7 @@ function FieldRow({
         disabled={!onPress}
         role={editable ? 'button' : undefined}
         accessibilityLabel={fieldRowLabel(def.name, def, value)}
-        className={cn(rowClass, editable && 'active:bg-accent', error && 'border-b-0')}
+        className={cn(rowClass, editable && 'active:bg-accent')}
         android_ripple={editable ? { borderless: false } : undefined}
       >
         {icon}
@@ -253,18 +258,22 @@ function FieldRow({
           )}
         </View>
         {editable && !inline && Platform.OS === 'ios' ? (
-          <Icon as={ChevronRight} size={16} className="text-muted-foreground" />
+          <Icon as={ChevronRight} size="md" className="text-muted-foreground" />
         ) : null}
+        {error ? null : hairline}
       </Pressable>
       {error ? (
-        <Text
-          testID={TestIds.taskFields.error(fieldId)}
-          variant="footnote"
-          accessibilityLiveRegion="polite"
-          className={cn('bg-card px-4 pb-2 text-destructive', !last && 'border-b border-border')}
-        >
-          {error}
-        </Text>
+        <View className="bg-card px-gutter pb-2">
+          <Text
+            testID={TestIds.taskFields.error(fieldId)}
+            variant="footnote"
+            accessibilityLiveRegion="polite"
+            className="text-destructive"
+          >
+            {error}
+          </Text>
+          {hairline}
+        </View>
       ) : null}
     </View>
   );

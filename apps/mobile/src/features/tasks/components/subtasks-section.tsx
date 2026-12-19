@@ -12,6 +12,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 
+import { DETAIL_GROUP, LEADING_COLUMN, RowHairline } from './property-row';
 import { CompletionCircle, PendingChip, SectionHeader } from './task-bits';
 import { taskShortId } from '../domain/task-view';
 import { taskStrings as T } from '../strings';
@@ -70,6 +71,8 @@ export function SubtasksSection({
 
   // Secondary section: hidden until it has content or is being added (ux-spec change 6).
   if (subtasks.length === 0 && !adding && !hidden) return null;
+  // A row follows the last subtask (the hidden-subtasks note, Add subtask, the depth note).
+  const moreRows = !!hidden || !readOnly;
 
   return (
     <View>
@@ -80,8 +83,8 @@ export function SubtasksSection({
           m: counts?.total ?? subtasks.length,
         })}
       />
-      <View className="overflow-hidden rounded-lg bg-card">
-        {subtasks.map((sub) => {
+      <View className={DETAIL_GROUP}>
+        {subtasks.map((sub, i) => {
           const id = taskShortId(sub, project);
           return (
             <View key={sub.id} className="min-h-12 flex-row items-center pr-3">
@@ -119,6 +122,7 @@ export function SubtasksSection({
                   <PendingChip />
                 )}
               </Pressable>
+              {i < subtasks.length - 1 || moreRows ? <RowHairline inset={LEADING_COLUMN} /> : null}
             </View>
           );
         })}
@@ -159,11 +163,13 @@ export function SubtasksSection({
           <Pressable
             testID={TestIds.task.addSubtask}
             onPress={() => setAdding(true)}
-            className="min-h-12 flex-row items-center gap-3 px-3 active:bg-accent"
+            className="min-h-12 flex-row items-center active:bg-accent"
             accessibilityRole="button"
             accessibilityLabel={T.detail.addSubtask}
           >
-            <Icon as={Plus} size={20} scaleWithText className="text-primary" />
+            <View className="w-12 items-center">
+              <Icon as={Plus} size="md" scaleWithText className="text-primary" />
+            </View>
             <Text className="flex-1 text-primary">{T.detail.addSubtask}</Text>
           </Pressable>
         )}

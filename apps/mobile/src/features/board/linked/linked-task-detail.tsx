@@ -40,7 +40,7 @@ import type { SentenceAction } from '@/features/history/domain/history-sentences
 import { ActivitySection, type ActivityTab } from '@/features/tasks/components/activity-section';
 import { Composer } from '@/features/tasks/components/comments/composer';
 import { OptionMenu, type MenuHandle } from '@/features/tasks/components/option-menu';
-import { PropertyRow } from '@/features/tasks/components/property-row';
+import { DETAIL_GROUP, PropertyRow } from '@/features/tasks/components/property-row';
 import { StatusPill } from '@/features/tasks/components/status-controls';
 import { PendingChip } from '@/features/tasks/components/task-bits';
 import { copyText } from '@/features/tasks/data/clipboard';
@@ -52,6 +52,7 @@ import { useNow } from '@/features/tasks/hooks/use-now';
 import { usePeopleDirectory } from '@/features/tasks/hooks/use-people-directory';
 import { useRecentTasks } from '@/features/tasks/stores/recent-tasks';
 import { fmt, formatDate as formatIntlDate } from '@/i18n';
+import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
 import {
@@ -368,7 +369,7 @@ function LinkedTaskBody({
         </View>
 
         {/* Properties: Due date only, read-only */}
-        <View className="mt-4 overflow-hidden rounded-lg">
+        <View className={cn('mt-4', DETAIL_GROUP)}>
           <PropertyRow
             testID={TestIds.linked.dueRow}
             icon={dueKind === 'overdue' ? CalendarX : Calendar}

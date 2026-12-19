@@ -73,7 +73,7 @@ export function HistorySection({
               params: { projectId: task.projectId, taskId: task.id },
             } as never)
           }
-          className="mt-2 min-h-12 justify-center rounded-lg bg-card px-4 active:bg-accent"
+          className="mt-2 min-h-12 justify-center rounded-group bg-card px-gutter active:bg-accent"
           accessibilityRole="button"
         >
           <Text className="text-primary">{fmt(H.showAll, { n: total })}</Text>

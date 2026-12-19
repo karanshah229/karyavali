@@ -158,7 +158,7 @@ export function DescriptionEditor({
           setPasted(null);
           setEditingState(true);
         }}
-        className="min-h-12 justify-center rounded-lg bg-card px-4 py-3 active:bg-accent"
+        className="min-h-12 justify-center rounded-group bg-card px-gutter py-3 active:bg-accent"
         accessibilityRole="button"
         accessibilityLabel={empty ? T.detail.notesPlaceholder : T.detail.notesLabel}
         accessibilityHint={readOnly ? undefined : T.detail.notesPlaceholder}
@@ -181,7 +181,7 @@ export function DescriptionEditor({
       <View
         ref={box}
         collapsable={false}
-        className="overflow-hidden rounded-lg border border-input bg-card"
+        className="overflow-hidden rounded-group border border-input bg-card"
       >
         <FormatToolbar
           onFormat={formatWith}

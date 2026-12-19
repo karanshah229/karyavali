@@ -88,8 +88,14 @@ export function AttachmentsSection({ task, controller, canAdd, adding, onAddingC
   };
 
   return (
-    <View className="mt-6" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      <Text testID={TestIds.attachments.header} variant="section" role="heading" className="pb-2">
+    <View className="mt-groups" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {/* Header text at the row inset (32 from the screen edge, P13), 8 above the grid. */}
+      <Text
+        testID={TestIds.attachments.header}
+        variant="section"
+        role="heading"
+        className="px-gutter pb-stack"
+      >
         {attachments.length > 0
           ? fmt(AS.section.headerCount, { n: attachments.length })
           : AS.section.header}

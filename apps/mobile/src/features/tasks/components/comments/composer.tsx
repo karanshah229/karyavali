@@ -240,7 +240,9 @@ export function Composer({
 
   if (!rights.comment)
     return (
-      <View className={inline ? 'py-3' : 'border-t border-border bg-background px-4 py-3'}>
+      <View
+        className={inline ? 'px-gutter py-3' : 'border-t border-border bg-background px-4 py-3'}
+      >
         <Text
           testID={TestIds.composer.viewerNote}
           variant="subhead"
@@ -257,7 +259,7 @@ export function Composer({
 
   return (
     <View
-      className={inline ? 'overflow-hidden rounded-lg' : 'border-t border-border bg-background'}
+      className={inline ? 'overflow-hidden rounded-group' : 'border-t border-border bg-background'}
     >
       {q && candidates.length > 0 ? (
         <View

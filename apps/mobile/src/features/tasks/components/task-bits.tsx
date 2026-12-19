@@ -89,10 +89,14 @@ export function PendingChip({ testID, className }: { testID?: string; className?
   );
 }
 
-/** Uppercase section header with count ("SUBTASKS · 1 of 3"). */
+/**
+ * Section header of task detail ("SUBTASKS · 1 of 3"): the `section` text style (uppercase on
+ * screen; the string stays sentence case), text at the row inset (32 from the screen edge, P13),
+ * 24 above (`groups`) and 8 above its group (`stack`), as in design-tokens §7.1.
+ */
 export function SectionHeader({ text, testID }: { text: string; testID?: string }) {
   return (
-    <Text testID={testID} variant="section" role="heading" className="px-4 pb-1 pt-4">
+    <Text testID={testID} variant="section" role="heading" className="px-gutter pb-stack pt-groups">
       {text}
     </Text>
   );

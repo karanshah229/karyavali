@@ -126,7 +126,7 @@ import { PRIORITY_META, priorityLabel, STATUS_META } from '../components/meta';
 import { OptionMenu, type MenuHandle } from '../components/option-menu';
 import { PresencePill } from '../components/presence-pill';
 import { PriorityMenu } from '../components/priority-menu';
-import { PropertyRow } from '../components/property-row';
+import { DETAIL_GROUP, PropertyRow, RowHairline } from '../components/property-row';
 import { RelationsSection } from '../components/relations-section';
 import { ShareSheet, type ShareSheetHandle } from '../components/share-sheet';
 import { StatusMenu } from '../components/status-controls';
@@ -879,7 +879,7 @@ export function TaskDetail({
           {writeErrors.length > 0 ? (
             <View
               testID={TestIds.task.syncError}
-              className="mt-2 gap-2 rounded-lg bg-destructive-tint p-3"
+              className="mt-2 gap-2 rounded-group bg-destructive-tint p-3"
               accessibilityRole="alert"
             >
               <View className="flex-row items-center gap-2">
@@ -904,7 +904,7 @@ export function TaskDetail({
           {task.archived ? (
             <View
               testID={TestIds.task.archivedBanner}
-              className="mt-2 flex-row flex-wrap items-center gap-2 rounded-lg bg-muted p-3"
+              className="mt-2 flex-row flex-wrap items-center gap-2 rounded-group bg-muted p-3"
             >
               <Icon as={Archive} size={18} className="text-muted-foreground" />
               <Text className="flex-1">{T.detail.archived}</Text>
@@ -955,7 +955,7 @@ export function TaskDetail({
             then Tags, custom fields, Start date and Time spent when set (Tags from Add details,
             KD-4).
           */}
-          <View className="mt-4 overflow-hidden rounded-lg">
+          <View className={cn('mt-4', DETAIL_GROUP)}>
             <PropertyRow
               testID={TestIds.task.statusPill}
               icon={Columns3}
@@ -1058,14 +1058,15 @@ export function TaskDetail({
                 testID={TestIds.repeat.taskLine}
                 onPress={() => openDate('due', 'repeat')}
                 disabled={!repeatEditable}
-                className="min-h-12 flex-row items-center gap-3 border-b border-border bg-card px-4 py-2 active:bg-accent"
+                className="min-h-12 flex-row items-center gap-3 bg-card px-gutter py-2 active:bg-accent"
                 accessibilityRole="button"
                 accessibilityState={{ disabled: !repeatEditable }}
               >
-                <Icon as={Repeat} size={20} className="text-muted-foreground" />
+                <Icon as={Repeat} size="md" scaleWithText className="text-muted-foreground" />
                 <Text variant="subhead" className="flex-1 text-muted-foreground">
                   {repeatsLine(recurrence)}
                 </Text>
+                <RowHairline />
               </Pressable>
             ) : null}
             {recurrence && done && !recurrence.lastOne ? (
@@ -1157,11 +1158,11 @@ export function TaskDetail({
             <Pressable
               testID={TestIds.task.addDetails}
               onPress={() => addMenu.current?.present()}
-              className="mt-4 min-h-12 flex-row items-center gap-3 rounded-lg bg-card px-4 active:bg-accent"
+              className="mt-4 min-h-12 flex-row items-center gap-3 rounded-group bg-card px-gutter active:bg-accent"
               accessibilityRole="button"
               accessibilityLabel={T.detail.addDetails}
             >
-              <Icon as={Plus} size={20} scaleWithText className="text-primary" />
+              <Icon as={Plus} size="md" scaleWithText className="text-primary" />
               <Text className="flex-1 text-primary">{T.detail.addDetails}</Text>
             </Pressable>
           ) : null}
@@ -1542,11 +1543,12 @@ function NextOccurrenceLine({
   if (!nextTaskId) {
     if (!waiting) return null;
     return (
-      <View className="min-h-12 flex-row items-center gap-3 border-b border-border bg-card px-4 py-2">
-        <Icon as={Repeat} size={20} className="text-muted-foreground" />
+      <View className="min-h-12 flex-row items-center gap-3 bg-card px-gutter py-2">
+        <Icon as={Repeat} size="md" scaleWithText className="text-muted-foreground" />
         <Text variant="subhead" className="flex-1 text-muted-foreground">
           {M3.repeat.nextOffline}
         </Text>
+        <RowHairline />
       </View>
     );
   }
@@ -1557,14 +1559,15 @@ function NextOccurrenceLine({
     <Pressable
       testID={TestIds.repeat.nextOccurrence}
       onPress={() => onOpen(nextTaskId)}
-      className="min-h-12 flex-row items-center gap-3 border-b border-border bg-card px-4 py-2 active:bg-accent"
+      className="min-h-12 flex-row items-center gap-3 bg-card px-gutter py-2 active:bg-accent"
       accessibilityRole="link"
       accessibilityLabel={fmt(M3.repeat.nextOneLabel, { id, date })}
     >
-      <Icon as={Repeat} size={20} className="text-primary" />
+      <Icon as={Repeat} size="md" scaleWithText className="text-primary" />
       <Text variant="subhead" className="flex-1 text-primary">
         {fmt(M3.repeat.nextOne, { id, date }).replace(/ · $/, '')}
       </Text>
+      <RowHairline />
     </Pressable>
   );
 }
@@ -1590,7 +1593,7 @@ function DraftArchivedNotice({ text, unarchive }: NonNullable<TaskDraftControlle
     <View
       testID={TestIds.newTask.archivedNotice}
       className={cn(
-        'mt-2 gap-2 rounded-lg bg-muted p-3',
+        'mt-2 gap-2 rounded-group bg-muted p-3',
         stacked ? 'items-start' : 'flex-row flex-wrap items-center',
       )}
     >

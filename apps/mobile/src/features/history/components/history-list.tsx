@@ -60,7 +60,7 @@ export function HistoryList({
               </Text>
             </View>
           ) : null}
-          <View className="overflow-hidden rounded-lg bg-card py-1">
+          <View className="overflow-hidden rounded-group bg-card py-1">
             {group.rows.map((row) => (
               <HistoryEntry
                 key={row.key}

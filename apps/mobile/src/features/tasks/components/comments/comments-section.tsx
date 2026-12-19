@@ -113,68 +113,80 @@ export function CommentsSection({ task, comments, loading, rights, directory, vi
     onDelete: setConfirmDelete,
   };
 
+  // The thread sits on one `--card` group like History's entries (KD-10.11): rows at the row
+  // inset (32 from the screen edge), `rounded-group` 16. The empty line stays outside, as
+  // History's does.
+  const skeleton = loading && comments.length === 0;
+  const surface = skeleton || hidden > 0 || shown.length > 0;
+
   return (
     <View testID={TestIds.comments.list}>
-      {loading && comments.length === 0 ? (
-        <View testID={TestIds.comments.skeleton} className="gap-3 px-1 py-2">
-          {[0, 1].map((i) => (
-            <View key={i} className="flex-row gap-3">
-              <Skeleton className="size-8 rounded-full" />
-              <View className="flex-1 gap-2">
-                <Skeleton className="h-3 w-24" />
-                <Skeleton className="h-4 w-4/5" />
-              </View>
-            </View>
-          ))}
-        </View>
-      ) : threads.length === 0 ? (
+      {!skeleton && threads.length === 0 ? (
         <Text
           testID={TestIds.comments.empty}
           variant="subhead"
-          className="px-1 py-3 text-muted-foreground"
+          className="px-gutter py-3 text-muted-foreground"
         >
           {CS.comments.empty}
         </Text>
       ) : null}
 
-      {hidden > 0 ? (
-        <Pressable
-          testID={TestIds.comments.showEarlier}
-          onPress={() => setShowAll(true)}
-          className="min-h-12 justify-center px-1"
-          accessibilityRole="button"
-        >
-          <Text className="text-primary">{fmt(CS.comments.showEarlier, { n: hidden })}</Text>
-        </Pressable>
-      ) : null}
+      {surface ? (
+        <View className="overflow-hidden rounded-group bg-card py-1">
+          {skeleton ? (
+            <View testID={TestIds.comments.skeleton} className="gap-3 px-gutter py-2">
+              {[0, 1].map((i) => (
+                <View key={i} className="flex-row gap-3">
+                  <Skeleton className="size-8 rounded-full" />
+                  <View className="flex-1 gap-2">
+                    <Skeleton className="h-3 w-24" />
+                    <Skeleton className="h-4 w-4/5" />
+                  </View>
+                </View>
+              ))}
+            </View>
+          ) : null}
 
-      {shown.map(({ comment, replies }) => {
-        const open = expanded.has(comment.id);
-        const r = visibleReplies(replies, open);
-        return (
-          <View key={comment.id}>
-            <CommentRow comment={comment} replyCount={replies.length} {...rowProps} />
-            {r.hidden > 0 ? (
-              <Pressable
-                testID={TestIds.comments.showReplies(comment.id)}
-                onPress={() => setExpanded((s) => new Set(s).add(comment.id))}
-                className="min-h-12 justify-center pl-11"
-                accessibilityRole="button"
-              >
-                <Text variant="subhead" className="text-primary">
-                  {plural(r.hidden, {
-                    one: CS.comments.showReplyOne,
-                    other: CS.comments.showReplies,
-                  })}
-                </Text>
-              </Pressable>
-            ) : null}
-            {r.shown.map((reply) => (
-              <CommentRow key={reply.id} comment={reply} isReply {...rowProps} />
-            ))}
-          </View>
-        );
-      })}
+          {hidden > 0 ? (
+            <Pressable
+              testID={TestIds.comments.showEarlier}
+              onPress={() => setShowAll(true)}
+              className="min-h-12 justify-center px-gutter active:bg-accent"
+              accessibilityRole="button"
+            >
+              <Text className="text-primary">{fmt(CS.comments.showEarlier, { n: hidden })}</Text>
+            </Pressable>
+          ) : null}
+
+          {shown.map(({ comment, replies }) => {
+            const open = expanded.has(comment.id);
+            const r = visibleReplies(replies, open);
+            return (
+              <View key={comment.id} className="px-gutter">
+                <CommentRow comment={comment} replyCount={replies.length} {...rowProps} />
+                {r.hidden > 0 ? (
+                  <Pressable
+                    testID={TestIds.comments.showReplies(comment.id)}
+                    onPress={() => setExpanded((s) => new Set(s).add(comment.id))}
+                    className="min-h-12 justify-center pl-11"
+                    accessibilityRole="button"
+                  >
+                    <Text variant="subhead" className="text-primary">
+                      {plural(r.hidden, {
+                        one: CS.comments.showReplyOne,
+                        other: CS.comments.showReplies,
+                      })}
+                    </Text>
+                  </Pressable>
+                ) : null}
+                {r.shown.map((reply) => (
+                  <CommentRow key={reply.id} comment={reply} isReply {...rowProps} />
+                ))}
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
 
       <ControlledSheet
         open={menu !== null}
