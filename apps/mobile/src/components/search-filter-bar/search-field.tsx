@@ -8,13 +8,6 @@ import { cn } from '@/lib/utils';
 
 import { SFB } from './strings';
 
-/**
- * Where the field sits. `screen`: on the screen background, as in the toolbar (`--card` fill).
- * `sheet`: on a sheet, which is itself `--card`, so the fill flips to `--background`. Either way
- * the fill differs from what is around it (design-tokens.md §2.1, O5).
- */
-export type SearchFieldSurface = 'screen' | 'sheet';
-
 export type SearchFieldProps = {
   value: string;
   onChangeText(text: string): void;
@@ -25,7 +18,6 @@ export type SearchFieldProps = {
   testID?: string;
   /** testID of the clear button. Defaults to `{testID}-clear`. */
   clearTestID?: string;
-  surface?: SearchFieldSurface;
   /** Free-text boxes keep autocorrect; names, numbers and IDs turn it off. */
   plainText?: boolean;
   autoFocus?: boolean;
@@ -37,7 +29,8 @@ export type SearchFieldProps = {
 
 /**
  * The one search box (KD-10.3; design-tokens.md §2.1, decision O5): 48 high, radius 12
- * (`rounded-control`), a fill that differs from its surface, the decorative `--border` hairline, a
+ * (`rounded-control`), the `--card` fill (on a screen, and on a sheet, which remaps `--card` one
+ * step above its own surface: sheet.tsx, KD-10.6), the decorative `--border` hairline, a
  * 20 search icon that grows with the text, and a clear button once there is text. Used by the
  * search / filter / sort bar and by every picker that searches. On web the 2 pt `--ring` focus
  * outline is drawn around the whole field (web.css, `data-search-field`), not the inner input.
@@ -50,7 +43,6 @@ export function SearchField({
   accessibilityLabel,
   testID,
   clearTestID,
-  surface = 'screen',
   plainText = false,
   autoFocus,
   returnKeyType = 'search',
@@ -64,7 +56,7 @@ export function SearchField({
       {...webData}
       className={cn(
         'min-h-12 flex-row items-center gap-2 rounded-control border border-border pl-3',
-        surface === 'sheet' ? 'bg-background' : 'bg-card',
+        'bg-card',
         !value && 'pr-3',
         className,
       )}

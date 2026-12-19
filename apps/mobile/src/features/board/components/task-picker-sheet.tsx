@@ -1,12 +1,13 @@
 import * as Haptics from 'expo-haptics';
-import { Circle, CircleCheck, X } from 'lucide-react-native';
+import { Circle, CircleCheck } from 'lucide-react-native';
 import * as React from 'react';
-import { AccessibilityInfo, Platform, Pressable, ScrollView, View } from 'react-native';
+import { AccessibilityInfo, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SearchField } from '@/components/search-filter-bar/search-field';
 import { ControlledSheet } from '@/components/ui/action-sheet';
 import { Icon } from '@/components/ui/icon';
+import { SheetHeader } from '@/components/ui/sheet-header';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import {
@@ -218,10 +219,11 @@ export function TaskPickerSheet({
   const section = (key: 'assigned' | 'recent' | 'results', title: string, rows: TaskPickerRow[]) =>
     rows.length > 0 ? (
       <View key={key} testID={TestIds.taskPicker.section(key)}>
-        <Text variant="section" role="heading" className="px-4 pb-1 pt-3">
+        <Text variant="section" role="heading" className="px-8 pb-2 pt-4">
           {title}
         </Text>
-        {rows.map(rowView)}
+        {/* A filled group, as on screens (audit F8). */}
+        <View className="mx-4 overflow-hidden rounded-group bg-card">{rows.map(rowView)}</View>
       </View>
     ) : null;
 
@@ -232,7 +234,6 @@ export function TaskPickerSheet({
     : model.assigned.length + model.recent.length === 0
       ? LS.taskPicker.nothing
       : null;
-  const ios = Platform.OS === 'ios';
   const others = project.memberIds.length >= 2 && !project.personal;
 
   return (
@@ -245,33 +246,11 @@ export function TaskPickerSheet({
       snapPoints={['92%']}
     >
       <View style={{ flexShrink: 1, paddingBottom: insets.bottom + 8 }}>
-        <View className="min-h-12 flex-row items-center px-2">
-          <View className="min-w-16 items-start">
-            {!ios ? (
-              <Pressable
-                testID={TestIds.taskPicker.cancel}
-                onPress={onClose}
-                role="button"
-                accessibilityLabel={LS.taskPicker.close}
-                className="min-h-12 justify-center px-2"
-              >
-                <Icon as={X} size={22} className="text-foreground" />
-              </Pressable>
-            ) : null}
-          </View>
-          <Text variant="headline" role="heading" className="flex-1 text-center">
-            {LS.taskPicker.title}
-          </Text>
-          <Pressable
-            testID={TestIds.taskPicker.done}
-            onPress={onClose}
-            role="button"
-            accessibilityLabel={LS.taskPicker.done}
-            className="min-h-12 min-w-16 items-end justify-center px-2"
-          >
-            <Text className="font-semibold text-primary">{LS.taskPicker.done}</Text>
-          </Pressable>
-        </View>
+        {/* Each tap adds at once, so the header ends in "Done". */}
+        <SheetHeader
+          title={LS.taskPicker.title}
+          action={{ label: LS.taskPicker.done, onPress: onClose, testID: TestIds.taskPicker.done }}
+        />
         <Text variant="footnote" className="px-4 pb-2 text-muted-foreground">
           {LS.taskPicker.help}
         </Text>
@@ -281,7 +260,6 @@ export function TaskPickerSheet({
           value={query}
           onChangeText={setQuery}
           placeholder={LS.taskPicker.search}
-          surface="sheet"
           className="mx-4 mb-1"
         />
         <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}>
@@ -298,7 +276,7 @@ export function TaskPickerSheet({
             </Text>
           ) : null}
           {others ? (
-            <Text variant="footnote" className="px-4 pb-2 pt-3 text-muted-foreground">
+            <Text variant="footnote" className="px-8 pb-2 pt-2 text-muted-foreground">
               {fmt(LS.taskPicker.footnote, { project: project.name })}
             </Text>
           ) : null}

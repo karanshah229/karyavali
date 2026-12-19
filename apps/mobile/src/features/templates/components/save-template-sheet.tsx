@@ -1,7 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import * as React from 'react';
 import { AccessibilityInfo, Pressable, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   liveFieldDefs,
@@ -11,14 +10,15 @@ import {
 } from '@karyavali/shared';
 
 import { ControlledSheet } from '@/components/ui/action-sheet';
+import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
+import { SheetFooter, SheetHeader } from '@/components/ui/sheet-header';
 import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useBoardTasks, useProject } from '@/data';
 import { fmt } from '@/i18n';
-import { cn } from '@/lib/utils';
 
 import { saveProjectTemplate, useMyTemplates, useTemplateProjectRules } from '../data/templates';
 import { includesLines, openTasksDetail } from '../domain/templates';
@@ -48,7 +48,6 @@ export function SaveTemplateSheet({ open, onClose, projectId }: SaveTemplateShee
 }
 
 function SaveTemplateBody({ projectId, onClose }: { projectId: string; onClose(): void }) {
-  const insets = useSafeAreaInsets();
   const { data: project } = useProject(projectId);
   const tasks = useBoardTasks(projectId);
   const rules = useTemplateProjectRules(projectId);
@@ -95,104 +94,96 @@ function SaveTemplateBody({ projectId, onClose }: { projectId: string; onClose()
   };
 
   return (
-    <View style={{ paddingBottom: insets.bottom + 12 }} className="gap-4 px-4 pt-1">
-      <View className="flex-row items-center justify-between">
+    <View>
+      <SheetHeader
+        title={TS.j24.title}
+        onClose={onClose}
+        closeLabel={TS.j24.cancel}
+        closeTestID={TestIds.saveTemplate.cancel}
+      />
+      <View className="gap-4 px-4">
+        <View className="gap-1.5">
+          <Text variant="subhead" className="px-1 font-semibold">
+            {TS.j24.name}
+          </Text>
+          <Input
+            testID={TestIds.saveTemplate.nameInput}
+            value={nameValue}
+            onChangeText={setName}
+            maxLength={TEMPLATE_LIMITS.name}
+            accessibilityLabel={TS.j24.name}
+            returnKeyType="done"
+            onSubmitEditing={save}
+          />
+          {name !== null && !trimmed ? (
+            <Text
+              testID={TestIds.saveTemplate.nameError}
+              variant="footnote"
+              className="px-1 text-destructive"
+              accessibilityLiveRegion="polite"
+            >
+              {TS.j24.nameRequired}
+            </Text>
+          ) : null}
+          {atLimit ? (
+            <Text
+              testID={TestIds.saveTemplate.limit}
+              variant="footnote"
+              className="px-1 text-destructive"
+              accessibilityLiveRegion="polite"
+            >
+              {TS.j24.limit}
+            </Text>
+          ) : null}
+        </View>
+
+        {lines.length ? (
+          <View className="gap-2">
+            <Text variant="section" role="heading" className="px-1">
+              {TS.j24.includes}
+            </Text>
+            <View className="gap-1 rounded-group bg-card px-4 py-3">
+              {lines.map((line) => (
+                <Text key={line}>{line}</Text>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
         <Pressable
-          testID={TestIds.saveTemplate.cancel}
-          onPress={onClose}
-          role="button"
-          accessibilityLabel={TS.j24.cancel}
-          className="min-h-12 justify-center pr-2"
+          onPress={() => setIncludeTasks((v) => !v)}
+          role="switch"
+          accessibilityState={{ checked: includeTasks }}
+          accessibilityLabel={`${fmt(TS.j24.openTasks, { n: openCount })}, ${openTasksDetail(openCount)}`}
+          className="min-h-12 flex-row items-center gap-3 rounded-group bg-card px-4 py-3"
         >
-          <Text className="text-primary">{TS.j24.cancel}</Text>
+          <View className="flex-1 gap-0.5">
+            <Text>{fmt(TS.j24.openTasks, { n: openCount })}</Text>
+            <Text variant="muted">{openTasksDetail(openCount)}</Text>
+          </View>
+          <Switch
+            testID={TestIds.saveTemplate.includeTasks}
+            checked={includeTasks}
+            onCheckedChange={setIncludeTasks}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
         </Pressable>
-        <Text variant="headline" role="heading">
-          {TS.j24.title}
+
+        <Text variant="footnote" className="px-1 text-muted-foreground">
+          {TS.j24.footnote}
         </Text>
-        <Pressable
+      </View>
+      <SheetFooter>
+        <Button
           testID={TestIds.saveTemplate.save}
           onPress={save}
           disabled={!canSave}
-          role="button"
           accessibilityLabel={TS.j24.save}
-          accessibilityState={{ disabled: !canSave }}
-          className={cn('min-h-12 justify-center pl-2', !canSave && 'opacity-40')}
         >
-          <Text className="font-semibold text-primary">{TS.j24.save}</Text>
-        </Pressable>
-      </View>
-
-      <View className="gap-1.5">
-        <Text variant="subhead" className="px-1 font-semibold">
-          {TS.j24.name}
-        </Text>
-        <Input
-          testID={TestIds.saveTemplate.nameInput}
-          value={nameValue}
-          onChangeText={setName}
-          maxLength={TEMPLATE_LIMITS.name}
-          accessibilityLabel={TS.j24.name}
-          returnKeyType="done"
-          onSubmitEditing={save}
-        />
-        {name !== null && !trimmed ? (
-          <Text
-            testID={TestIds.saveTemplate.nameError}
-            variant="footnote"
-            className="px-1 text-destructive"
-            accessibilityLiveRegion="polite"
-          >
-            {TS.j24.nameRequired}
-          </Text>
-        ) : null}
-        {atLimit ? (
-          <Text
-            testID={TestIds.saveTemplate.limit}
-            variant="footnote"
-            className="px-1 text-destructive"
-            accessibilityLiveRegion="polite"
-          >
-            {TS.j24.limit}
-          </Text>
-        ) : null}
-      </View>
-
-      {lines.length ? (
-        <View className="gap-2">
-          <Text variant="section" role="heading" className="px-1">
-            {TS.j24.includes}
-          </Text>
-          <View className="gap-1 rounded-xl bg-card px-4 py-3">
-            {lines.map((line) => (
-              <Text key={line}>{line}</Text>
-            ))}
-          </View>
-        </View>
-      ) : null}
-
-      <Pressable
-        onPress={() => setIncludeTasks((v) => !v)}
-        role="switch"
-        accessibilityState={{ checked: includeTasks }}
-        accessibilityLabel={`${fmt(TS.j24.openTasks, { n: openCount })}, ${openTasksDetail(openCount)}`}
-        className="min-h-12 flex-row items-center gap-3 rounded-xl bg-card px-4 py-3"
-      >
-        <View className="flex-1 gap-0.5">
-          <Text>{fmt(TS.j24.openTasks, { n: openCount })}</Text>
-          <Text variant="muted">{openTasksDetail(openCount)}</Text>
-        </View>
-        <Switch
-          testID={TestIds.saveTemplate.includeTasks}
-          checked={includeTasks}
-          onCheckedChange={setIncludeTasks}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        />
-      </Pressable>
-
-      <Text variant="footnote" className="px-1 text-muted-foreground">
-        {TS.j24.footnote}
-      </Text>
+          <Text>{TS.j24.save}</Text>
+        </Button>
+      </SheetFooter>
 
       <ConfirmDialog
         open={replaceOpen}

@@ -1,4 +1,5 @@
 import { PortalHost } from '@rn-primitives/portal';
+import { vars } from 'nativewind';
 import * as React from 'react';
 import {
   Keyboard,
@@ -15,7 +16,8 @@ import {
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useLayout } from '@/hooks/use-layout';
 import { useBackLayer } from '@/lib/back-layer';
-import { overlay, radius } from '@/theme/tokens';
+import { hexToHslTriplet } from '@/theme/color';
+import { overlay, radius, type ColorScheme, type ColorToken, type Palette } from '@/theme/tokens';
 
 import { beginSheetClose, endSheetCloseAfterCommit } from './sheet-queue';
 
@@ -33,7 +35,15 @@ import { beginSheetClose, endSheetCloseAfterCommit } from './sheet-queue';
  *   </Sheet>
  *   ref.current?.present();
  *
- * Content pads for the bottom safe area itself (one padding, owned by the content).
+ * Content pads for the bottom safe area itself (one padding, owned by the content). Start the content
+ * with `SheetHeader` and end a form with `SheetFooter` (sheet-header.tsx, audit P16).
+ *
+ * Surface (audit F8, KD-10.6): a sheet is a raised screen. Its own fill is `SHEET_SURFACE`
+ * (`--background` in light, `--card` in dark) and, inside it, `--background` is that surface while
+ * `--card` and `--secondary` are one step above it. So a group, `ListSection`, `ListRow`, `Input`,
+ * `Chip` or `SearchField` (`bg-card`), and a secondary button or stepper (`bg-secondary`), stands
+ * out from the sheet with no outline (white on grey in light, `--popover` on `--card` in dark),
+ * exactly as on a screen. Sticky bars that must match the sheet use `bg-background`.
  *
  * Dismissed by the scrim, Android back / Escape, or `dismiss()`; `onDismiss` runs every time it
  * closes. The sheet rides on the keyboard. `maxHeight` (or the first `snapPoints` percentage)
@@ -93,6 +103,29 @@ function useKeyboardHeight(active: boolean): number {
     };
   }, [active]);
   return height;
+}
+
+/**
+ * Which tokens a sheet's `--background` (its own surface) and `--card` / `--secondary` (groups and
+ * fills on it) take. Light: grey surface, white groups (on a screen `--secondary` is a grey that
+ * would vanish on the grey surface). Dark: one step up from a screen (P5: raised is lighter).
+ */
+export const SHEET_SURFACE: Record<
+  ColorScheme,
+  { background: ColorToken; card: ColorToken; secondary: ColorToken }
+> = {
+  light: { background: 'background', card: 'card', secondary: 'card' },
+  dark: { background: 'card', card: 'popover', secondary: 'popover' },
+};
+
+/** CSS variables a sheet sets on its content (NativeWind `vars`, inherited on native and web). */
+function sheetVars(scheme: ColorScheme, palette: Palette) {
+  const { background, card, secondary } = SHEET_SURFACE[scheme];
+  return vars({
+    '--background': hexToHslTriplet(palette[background]),
+    '--card': hexToHslTriplet(palette[card]),
+    '--secondary': hexToHslTriplet(palette[secondary]),
+  });
 }
 
 function Sheet({
@@ -159,6 +192,7 @@ function Sheet({
   const absorbed = keyboard > 0 && baseHeight > 0 ? Math.max(0, baseHeight - rootHeight) : 0;
   const lift = Math.max(0, keyboard - absorbed);
   const sheetHeight = windowHeight * fraction - lift;
+  const surfaceVars = React.useMemo(() => sheetVars(colorScheme, colors), [colorScheme, colors]);
 
   return (
     <Modal
@@ -195,14 +229,17 @@ function Sheet({
           {...(Platform.OS === 'web'
             ? null
             : { accessibilityViewIsModal: true, accessibilityLabel })}
-          style={{
-            backgroundColor: colors.card,
-            ...(fill ? { height: sheetHeight } : { maxHeight: sheetHeight }),
-            marginBottom: lift,
-            borderTopLeftRadius: radius.group,
-            borderTopRightRadius: radius.group,
-            ...(wide ? styles.dialog : null),
-          }}
+          style={[
+            surfaceVars,
+            {
+              backgroundColor: colors[SHEET_SURFACE[colorScheme].background],
+              ...(fill ? { height: sheetHeight } : { maxHeight: sheetHeight }),
+              marginBottom: lift,
+              borderTopLeftRadius: radius.group,
+              borderTopRightRadius: radius.group,
+              ...(wide ? styles.dialog : null),
+            },
+          ]}
         >
           {wide ? (
             <View style={styles.dialogTop} />

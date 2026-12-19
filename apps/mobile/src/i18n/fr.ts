@@ -4,6 +4,8 @@ import type { Strings } from './en';
 /** French. Missing keys fall back to English; see .ai/engineering/i18n.md. */
 export const fr: Translation<Strings> = {
   common: {
+    close: 'Fermer',
+    back: 'Retour',
     cancel: 'Annuler',
     done: 'Terminé',
     save: 'Enregistrer',

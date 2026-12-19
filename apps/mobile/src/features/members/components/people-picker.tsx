@@ -1,8 +1,7 @@
 import { FlashList } from '@shopify/flash-list';
-import { Check, ChevronLeft, Minus, Phone, UserPlus, UsersRound, X } from 'lucide-react-native';
+import { Check, Minus, Phone, UserPlus, UsersRound, X } from 'lucide-react-native';
 import * as React from 'react';
-import { Platform, Pressable, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, TextInput, View } from 'react-native';
 
 import { PersonAvatar } from '@/components/person-avatar';
 import { SearchField } from '@/components/search-filter-bar/search-field';
@@ -10,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Sheet, type SheetRef } from '@/components/ui/sheet';
+import { SheetFooter, SheetHeader } from '@/components/ui/sheet-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
@@ -171,7 +171,6 @@ function PickerBody({
   onDone(result: PeoplePickerResult): void;
 }) {
   const { mode, projectId, projectName, personal, isOwner } = options;
-  const insets = useSafeAreaInsets();
   const { colors } = useColorScheme();
   const online = useIsOnline();
   const pid = useAuthStore((s) => s.pid);
@@ -432,45 +431,14 @@ function PickerBody({
   const title = groupMode ? (options.group ? GS.picker.addTitle : GS.picker.newTitle) : P.title;
 
   return (
-    <View
-      testID={TestIds.peoplePicker.sheet}
-      style={{ flexShrink: 1, paddingBottom: insets.bottom }}
-    >
-      <View className="min-h-12 flex-row items-center justify-between px-2">
-        <Pressable
-          testID={TestIds.peoplePicker.cancel}
-          onPress={cancel}
-          role="button"
-          accessibilityLabel={Platform.OS === 'ios' ? P.cancel : P.close}
-          className="min-h-12 min-w-12 items-center justify-center px-2"
-        >
-          {Platform.OS === 'ios' ? (
-            <Text className="text-primary">{P.cancel}</Text>
-          ) : (
-            <Icon as={X} size={22} className="text-foreground" />
-          )}
-        </Pressable>
-        <Text variant="headline" role="heading">
-          {title}
-        </Text>
-        <Pressable
-          testID={
-            groupMode && !options.group ? TestIds.groups.pickerCreate : TestIds.peoplePicker.done
-          }
-          onPress={done}
-          disabled={doneDisabled}
-          role="button"
-          accessibilityLabel={doneLabel}
-          accessibilityState={{ disabled: doneDisabled }}
-          className={cn(
-            'min-h-12 min-w-12 items-center justify-center px-2',
-            doneDisabled && 'opacity-40',
-          )}
-        >
-          <Text className="font-semibold text-primary">{doneLabel}</Text>
-        </Pressable>
-      </View>
-
+    <View testID={TestIds.peoplePicker.sheet} style={{ flexShrink: 1 }}>
+      {/* KD-10.6: title left and × in the header; the commit ("Add", "Done") is the footer. */}
+      <SheetHeader
+        title={title}
+        onClose={cancel}
+        closeLabel={P.close}
+        closeTestID={TestIds.peoplePicker.cancel}
+      />
       <View className="gap-2 px-4 pb-2">
         {groupMode && !options.group ? (
           <TextInput
@@ -491,7 +459,6 @@ function PickerBody({
           value={query}
           onChangeText={setQuery}
           placeholder={P.search}
-          surface="sheet"
           plainText
         />
         {selected.length > 0 ? <SelectedStrip people={selected} onRemove={toggle} /> : null}
@@ -710,6 +677,18 @@ function PickerBody({
           </Text>
         </View>
       ) : null}
+      <SheetFooter>
+        <Button
+          testID={
+            groupMode && !options.group ? TestIds.groups.pickerCreate : TestIds.peoplePicker.done
+          }
+          onPress={done}
+          disabled={doneDisabled}
+          accessibilityLabel={doneLabel}
+        >
+          <Text>{doneLabel}</Text>
+        </Button>
+      </SheetFooter>
     </View>
   );
 }
@@ -909,7 +888,6 @@ function AddByNumberPage({
   onBack(): void;
   onAdded(person: PickedPerson): void;
 }) {
-  const insets = useSafeAreaInsets();
   const { colors } = useColorScheme();
   const pid = useAuthStore((s) => s.pid);
   const contacts = usePeopleRows();
@@ -940,67 +918,59 @@ function AddByNumberPage({
   };
 
   return (
-    <View className="gap-3 px-4" style={{ paddingBottom: insets.bottom + 12 }}>
-      <View className="min-h-12 flex-row items-center justify-between">
-        <Pressable
-          testID={TestIds.peoplePicker.numberBack}
-          onPress={onBack}
-          role="button"
-          accessibilityLabel={P.numberBack}
-          className="min-h-12 min-w-12 flex-row items-center"
-        >
-          <Icon as={ChevronLeft} size={22} className="text-primary" />
-          <Text className="text-primary">{P.numberBack}</Text>
-        </Pressable>
-        <Text variant="headline" role="heading">
-          {P.numberTitle}
+    <View>
+      <SheetHeader
+        title={P.numberTitle}
+        onBack={onBack}
+        backLabel={P.numberBack}
+        backTestID={TestIds.peoplePicker.numberBack}
+      />
+      <View className="gap-3 px-4">
+        <Text variant="subhead" className="font-semibold">
+          {P.phone}
         </Text>
-        <Pressable
+        <PhoneField
+          country={country}
+          onCountryChange={setCountry}
+          digits={digits}
+          onDigitsChange={setDigits}
+          autoFocus={!prefill}
+          countryTestID={`${TestIds.peoplePicker.numberInput}-country`}
+          inputTestID={TestIds.peoplePicker.numberInput}
+        />
+        {existing ? null : (
+          <>
+            <Text variant="subhead" className="font-semibold">
+              {P.name}
+            </Text>
+            <TextInput
+              testID={TestIds.peoplePicker.nameInput}
+              value={name}
+              onChangeText={setName}
+              onSubmitEditing={add}
+              autoFocus={!!prefill}
+              placeholderTextColor={colors.mutedForeground}
+              accessibilityLabel={`${P.name}. ${P.nameHelp}`}
+              autoCapitalize="words"
+              maxLength={100}
+              className="min-h-12 rounded-md border border-input bg-card px-3 py-2 text-foreground ios:text-body-ios android:text-body-android"
+            />
+            <Text variant="footnote" className="text-muted-foreground">
+              {P.nameHelp}
+            </Text>
+          </>
+        )}
+      </View>
+      <SheetFooter>
+        <Button
           testID={TestIds.peoplePicker.numberAdd}
           onPress={add}
           disabled={!canAdd}
-          role="button"
           accessibilityLabel={P.numberAdd}
-          accessibilityState={{ disabled: !canAdd }}
-          className={cn('min-h-12 min-w-12 items-center justify-center', !canAdd && 'opacity-40')}
         >
-          <Text className="font-semibold text-primary">{P.numberAdd}</Text>
-        </Pressable>
-      </View>
-      <Text variant="subhead" className="font-semibold">
-        {P.phone}
-      </Text>
-      <PhoneField
-        country={country}
-        onCountryChange={setCountry}
-        digits={digits}
-        onDigitsChange={setDigits}
-        autoFocus={!prefill}
-        countryTestID={`${TestIds.peoplePicker.numberInput}-country`}
-        inputTestID={TestIds.peoplePicker.numberInput}
-      />
-      {existing ? null : (
-        <>
-          <Text variant="subhead" className="font-semibold">
-            {P.name}
-          </Text>
-          <TextInput
-            testID={TestIds.peoplePicker.nameInput}
-            value={name}
-            onChangeText={setName}
-            onSubmitEditing={add}
-            autoFocus={!!prefill}
-            placeholderTextColor={colors.mutedForeground}
-            accessibilityLabel={`${P.name}. ${P.nameHelp}`}
-            autoCapitalize="words"
-            maxLength={100}
-            className="min-h-12 rounded-md border border-input bg-card px-3 py-2 text-foreground ios:text-body-ios android:text-body-android"
-          />
-          <Text variant="footnote" className="text-muted-foreground">
-            {P.nameHelp}
-          </Text>
-        </>
-      )}
+          <Text>{P.numberAdd}</Text>
+        </Button>
+      </SheetFooter>
     </View>
   );
 }

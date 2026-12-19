@@ -3,10 +3,12 @@ import * as React from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { GroupItem, groupPosition } from '@/components/row-group';
 import { SearchField } from '@/components/search-filter-bar/search-field';
 import { Icon } from '@/components/ui/icon';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Sheet, type SheetRef } from '@/components/ui/sheet';
+import { SheetHeader } from '@/components/ui/sheet-header';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { millis, useVisibleCorpus } from '@/data';
@@ -157,20 +159,12 @@ function Body({
       // and collapses the body so only Cancel peeks out. Shrink instead, like the people picker.
       style={{ flexShrink: 1, paddingBottom: insets.bottom }}
     >
-      <View className="flex-row items-center justify-between px-2">
-        <Pressable
-          testID={TestIds.addRelation.cancel}
-          onPress={onCancel}
-          className="min-h-12 justify-center px-3"
-          accessibilityRole="button"
-        >
-          <Text className="text-primary">{CS.addRelation.cancel}</Text>
-        </Pressable>
-        <Text variant="headline" role="heading">
-          {CS.addRelation.title}
-        </Text>
-        <View className="w-20" />
-      </View>
+      <SheetHeader
+        title={CS.addRelation.title}
+        onClose={onCancel}
+        closeLabel={CS.addRelation.cancel}
+        closeTestID={TestIds.addRelation.cancel}
+      />
       <View className="gap-2 px-4 pb-2">
         <SegmentedControl
           accessibilityLabel={CS.addRelation.typeLabel}
@@ -191,7 +185,6 @@ function Body({
           onChangeText={setQuery}
           autoFocus
           placeholder={CS.addRelation.search}
-          surface="sheet"
           plainText
         />
       </View>
@@ -207,25 +200,34 @@ function Body({
           data={rows}
           keyExtractor={(r) => r.key}
           keyboardShouldPersistTaps="handled"
-          renderItem={({ item }) =>
+          renderItem={({ item, index }) =>
             item.kind === 'header' ? (
               <Text
                 testID={TestIds.addRelation.section(item.section)}
                 variant="section"
                 role="heading"
-                className="px-4 pb-1 pt-3"
+                className="px-8 pb-2 pt-4"
               >
                 {item.title}
               </Text>
             ) : (
-              <CandidateRow
-                candidate={item.task}
-                task={task}
-                type={type}
-                relations={relations}
-                project={projectsById.get(item.task.projectId) ?? null}
-                onPick={() => onPick(type, item.task)}
-              />
+              // Each section's rows form one filled group (O1, audit F8).
+              <GroupItem
+                position={groupPosition(
+                  rows[index - 1]?.kind === 'task',
+                  rows[index + 1]?.kind === 'task',
+                )}
+                inset={CANDIDATE_TEXT_INSET}
+              >
+                <CandidateRow
+                  candidate={item.task}
+                  task={task}
+                  type={type}
+                  relations={relations}
+                  project={projectsById.get(item.task.projectId) ?? null}
+                  onPick={() => onPick(type, item.task)}
+                />
+              </GroupItem>
             )
           }
         />
@@ -233,6 +235,9 @@ function Body({
     </View>
   );
 }
+
+/** Where a candidate row's text starts: 16 padding + the 18 status icon + the 12 gap. */
+const CANDIDATE_TEXT_INSET = 46;
 
 function CandidateRow({
   candidate,
@@ -266,7 +271,7 @@ function CandidateRow({
       onPress={onPick}
       disabled={!!unavailable}
       className={cn(
-        'min-h-12 flex-row items-center gap-3 border-b border-border bg-card px-4 py-2 active:bg-accent',
+        'min-h-12 flex-row items-center gap-3 px-4 py-2 active:bg-accent',
         unavailable && 'opacity-50',
       )}
       accessibilityRole="button"

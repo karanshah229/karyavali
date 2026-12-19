@@ -130,6 +130,13 @@ const DARK: ContrastPair[] = [
   ui('input', 'background'),
   ui('input', 'popover'),
   ui('ring', 'background'),
+  // Inside a sheet (sheet.tsx SHEET_SURFACE, KD-10.6) the surface is `--card` and groups, fields
+  // and chips are `--popover`: the text pairs on both are above; these are the rest used there.
+  ui('ring', 'card'),
+  ui('ring', 'popover'),
+  t('statusDone', 'popover'),
+  t('priorityHigh', 'popover'),
+  t('warning', 'popover'),
   ...tagPairs(),
 ];
 

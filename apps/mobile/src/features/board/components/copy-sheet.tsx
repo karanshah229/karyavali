@@ -2,12 +2,13 @@ import * as Haptics from 'expo-haptics';
 import { Check, ChevronDown } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LIMITS, validateTaskTitle } from '@karyavali/shared';
 
 import { ControlledSheet } from '@/components/ui/action-sheet';
+import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
+import { SheetFooter, SheetHeader } from '@/components/ui/sheet-header';
 import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -60,7 +61,6 @@ export function CopySheet({
   onClose,
   onCopied,
 }: Props) {
-  const insets = useSafeAreaInsets();
   const { colors } = useColorScheme();
   const projects = useProjects().data;
   const [title, setTitle] = React.useState(task.title);
@@ -136,39 +136,12 @@ export function CopySheet({
       accessibilityLabel={LS.copy.title}
       testID={TestIds.copy.sheet}
     >
+      <SheetHeader title={LS.copy.title} onClose={onClose} closeTestID={TestIds.copy.cancel} />
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: insets.bottom + 12 }}
+        style={{ flexShrink: 1 }}
+        contentContainerStyle={{ paddingBottom: 8 }}
       >
-        <View className="min-h-12 flex-row items-center px-2">
-          <Pressable
-            testID={TestIds.copy.cancel}
-            onPress={onClose}
-            role="button"
-            accessibilityLabel={LS.copy.cancel}
-            className="min-h-12 min-w-16 justify-center px-2"
-          >
-            <Text className="text-primary">{LS.copy.cancel}</Text>
-          </Pressable>
-          <Text variant="headline" role="heading" className="flex-1 text-center">
-            {LS.copy.title}
-          </Text>
-          <Pressable
-            testID={TestIds.copy.create}
-            onPress={create}
-            disabled={!titleOk || !target}
-            role="button"
-            accessibilityLabel={LS.copy.create}
-            accessibilityState={{ disabled: !titleOk || !target }}
-            className={cn(
-              'min-h-12 min-w-16 items-end justify-center px-2',
-              (!titleOk || !target) && 'opacity-40',
-            )}
-          >
-            <Text className="font-semibold text-primary">{LS.copy.create}</Text>
-          </Pressable>
-        </View>
-
         <View className="mx-4 mt-2 gap-1">
           <Text variant="footnote" className="text-muted-foreground">
             {LS.copy.titleLabel}
@@ -181,7 +154,7 @@ export function CopySheet({
             accessibilityLabel={LS.copy.titleLabel}
             {...titleKeys}
             placeholderTextColor={colors.mutedForeground}
-            className="min-h-12 rounded-md border border-input bg-background px-3 text-foreground ios:text-body-ios android:text-body-android"
+            className="min-h-12 rounded-control border border-input bg-card px-3 text-foreground ios:text-body-ios android:text-body-android"
           />
         </View>
 
@@ -191,16 +164,20 @@ export function CopySheet({
           role="button"
           accessibilityLabel={`${LS.copy.project}, ${target?.name ?? ''}`}
           accessibilityState={{ expanded: pickingProject }}
-          className="mx-4 mt-3 min-h-12 flex-row items-center gap-3 rounded-lg bg-muted px-3"
+          className={cn(
+            'mx-4 mt-3 min-h-12 flex-row items-center gap-3 bg-card px-4 active:bg-accent',
+            pickingProject ? 'rounded-t-group' : 'rounded-group',
+          )}
         >
           <Text className="flex-1">{LS.copy.project}</Text>
           <Text className="text-muted-foreground" numberOfLines={1}>
             {target?.name ?? ''}
           </Text>
-          <Icon as={ChevronDown} size={18} className="text-muted-foreground" />
+          <Icon as={ChevronDown} size="md" className="text-muted-foreground" />
         </Pressable>
         {pickingProject ? (
-          <View className="mx-4 mt-1 overflow-hidden rounded-lg border border-border">
+          // The choices continue the Project row's group (filled, no outline: audit F8).
+          <View className="mx-4 overflow-hidden rounded-b-group border-t border-border bg-card">
             {projects.map((p) => (
               <CopyProjectOption
                 key={p.id}
@@ -265,6 +242,16 @@ export function CopySheet({
           </Text>
         ) : null}
       </ScrollView>
+      <SheetFooter>
+        <Button
+          testID={TestIds.copy.create}
+          onPress={create}
+          disabled={!titleOk || !target}
+          accessibilityLabel={LS.copy.create}
+        >
+          <Text>{LS.copy.create}</Text>
+        </Button>
+      </SheetFooter>
     </ControlledSheet>
   );
 }
@@ -288,13 +275,13 @@ function CopyProjectOption({
       role="radio"
       accessibilityLabel={project.name}
       accessibilityState={{ checked: selected }}
-      className="min-h-12 flex-row items-center gap-3 px-3 active:bg-accent"
+      className="min-h-12 flex-row items-center gap-3 px-4 active:bg-accent"
     >
       <ProjectIcon name={project.name} color={project.color} avatar={project.avatar} size={24} />
       <Text className="flex-1" numberOfLines={1}>
         {project.name}
       </Text>
-      {selected ? <Icon as={Check} size={18} className="text-primary" /> : null}
+      {selected ? <Icon as={Check} size="md" className="text-primary" /> : null}
     </Pressable>
   );
 }

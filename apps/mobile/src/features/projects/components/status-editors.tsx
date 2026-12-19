@@ -20,6 +20,7 @@ import { Chip } from '@/components/ui/chip';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { runAfterSheetsClose, SheetTextInput } from '@/components/ui/sheet';
+import { SheetFooter, SheetHeader } from '@/components/ui/sheet-header';
 import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -27,7 +28,7 @@ import { addColumn, deleteColumn, updateColumn, type ProjectDoc } from '@/data';
 import { useRules } from '@/features/rules/data/rules';
 import { useAutosaveText } from '@/hooks/use-autosave-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { fmt, plural } from '@/i18n';
+import { fmt, plural, S } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
 import { categoryFor, placeOf, switchLock } from '../domain/status-form';
@@ -141,130 +142,139 @@ function EditStatusForm({
   };
 
   return (
-    <View className="gap-4 px-4 pt-1" style={{ paddingBottom: insets.bottom + 12 }}>
-      <Text variant="headline" role="heading">
-        {editing ? PS.editStatus.titleEdit : PS.editStatus.titleNew}
-      </Text>
-      <View className="gap-1.5">
-        <Text variant="subhead" nativeID="status-name-label">
-          {PS.editStatus.name}
-        </Text>
-        <SheetTextInput
-          testID={TestIds.editStatus.nameInput}
-          value={name}
-          onChangeText={editing ? nameField.onChangeText : setAddName}
-          onBlur={editing ? nameField.onBlur : undefined}
-          autoFocus={!editing}
-          maxLength={LIMITS.statusName}
-          accessibilityLabel={PS.editStatus.name}
-          returnKeyType="done"
-          onSubmitEditing={editing ? nameField.flush : add}
-          placeholderTextColor={colors.mutedForeground}
-          className="min-h-12 rounded-md border border-input bg-card px-3 text-foreground ios:text-body-ios android:text-body-android"
-        />
-        {editing && nameField.reverted !== null ? (
-          <Text
-            testID={TestIds.editStatus.nameReverted}
-            variant="footnote"
-            className="text-destructive"
-            accessibilityLiveRegion="polite"
-          >
-            {fmt(PS.editStatus.nameReverted, { name: nameField.reverted })}
-          </Text>
-        ) : null}
-      </View>
-      <View className="gap-1.5">
-        <Text variant="subhead">{PS.editStatus.position}</Text>
-        <View role="radiogroup" className="flex-row flex-wrap gap-2">
-          {[null, ...others.map((c) => c.id)].map((id) => {
-            const label =
-              id === null
-                ? PS.editStatus.first
-                : fmt(PS.editStatus.after, { status: others.find((c) => c.id === id)?.name ?? '' });
-            return (
-              <Chip
-                key={id ?? 'first'}
-                testID={TestIds.editStatus.position(id ?? 'first')}
-                label={label}
-                selected={place === id}
-                onPress={() => pickPlace(id)}
-              />
-            );
-          })}
-        </View>
-      </View>
-      <View className="gap-1.5">
-        <Pressable
-          testID={TestIds.editStatus.countsAsDone}
-          disabled={lock !== null}
-          onPress={() => setDone(!countsAsDone)}
-          role="switch"
-          accessibilityLabel={PS.editStatus.countsAsDone}
-          accessibilityHint={PS.editStatus.countsAsDoneHelp}
-          accessibilityState={{ checked: countsAsDone, disabled: lock !== null }}
-          className="min-h-12 flex-row items-center gap-3"
-        >
-          <Text className="flex-1">{PS.editStatus.countsAsDone}</Text>
-          <Switch
-            checked={countsAsDone}
-            onCheckedChange={setDone}
-            disabled={lock !== null}
-            importantForAccessibility="no-hide-descendants"
-            accessibilityElementsHidden
-          />
-        </Pressable>
-        <Text
-          testID={TestIds.editStatus.countsAsDoneHelp}
-          variant="footnote"
-          className="text-muted-foreground"
-        >
-          {lock === 'only_done'
-            ? PS.editStatus.onlyDone
-            : lock === 'only_start'
-              ? PS.editStatus.onlyStart
-              : PS.editStatus.countsAsDoneHelp}
-        </Text>
-      </View>
-      {editing ? null : (
-        <View className="flex-row gap-3">
-          <Button
-            variant="outline"
-            className="flex-1"
-            testID={TestIds.editStatus.cancel}
-            onPress={onClose}
-          >
-            <Text>{PS.editStatus.cancel}</Text>
-          </Button>
-          <Button
-            className="flex-1"
-            testID={TestIds.editStatus.add}
-            disabled={!nameOk}
-            onPress={add}
-          >
-            <Text>{PS.editStatus.add}</Text>
-          </Button>
-        </View>
-      )}
+    <View style={{ paddingBottom: editing ? insets.bottom + 12 : 0 }}>
+      {/* Edit saves as you go ("Done" closes); Add closes with × and adds from the footer. */}
       {editing ? (
-        <View className="gap-1">
-          <Button
-            variant="ghost"
-            testID={TestIds.editStatus.delete}
-            disabled={!deletable}
-            onPress={() => {
+        <SheetHeader
+          title={PS.editStatus.titleEdit}
+          action={{
+            label: S.common.done,
+            onPress: () => {
+              nameField.flush();
               onClose();
-              runAfterSheetsClose(() => onDelete(editing));
-            }}
-          >
-            <Text className="text-destructive">{PS.editStatus.delete}</Text>
-          </Button>
-          {!deletable ? (
-            <Text variant="footnote" className="text-center text-muted-foreground">
-              {PS.editStatus.cantDelete}
+            },
+            testID: TestIds.editStatus.done,
+          }}
+        />
+      ) : (
+        <SheetHeader
+          title={PS.editStatus.titleNew}
+          onClose={onClose}
+          closeLabel={PS.editStatus.cancel}
+          closeTestID={TestIds.editStatus.cancel}
+        />
+      )}
+      <View className="gap-4 px-4">
+        <View className="gap-1.5">
+          <Text variant="subhead" nativeID="status-name-label">
+            {PS.editStatus.name}
+          </Text>
+          <SheetTextInput
+            testID={TestIds.editStatus.nameInput}
+            value={name}
+            onChangeText={editing ? nameField.onChangeText : setAddName}
+            onBlur={editing ? nameField.onBlur : undefined}
+            autoFocus={!editing}
+            maxLength={LIMITS.statusName}
+            accessibilityLabel={PS.editStatus.name}
+            returnKeyType="done"
+            onSubmitEditing={editing ? nameField.flush : add}
+            placeholderTextColor={colors.mutedForeground}
+            className="min-h-12 rounded-control border border-input bg-card px-3 text-foreground ios:text-body-ios android:text-body-android"
+          />
+          {editing && nameField.reverted !== null ? (
+            <Text
+              testID={TestIds.editStatus.nameReverted}
+              variant="footnote"
+              className="text-destructive"
+              accessibilityLiveRegion="polite"
+            >
+              {fmt(PS.editStatus.nameReverted, { name: nameField.reverted })}
             </Text>
           ) : null}
         </View>
-      ) : null}
+        <View className="gap-1.5">
+          <Text variant="subhead">{PS.editStatus.position}</Text>
+          <View role="radiogroup" className="flex-row flex-wrap gap-2">
+            {[null, ...others.map((c) => c.id)].map((id) => {
+              const label =
+                id === null
+                  ? PS.editStatus.first
+                  : fmt(PS.editStatus.after, {
+                      status: others.find((c) => c.id === id)?.name ?? '',
+                    });
+              return (
+                <Chip
+                  key={id ?? 'first'}
+                  testID={TestIds.editStatus.position(id ?? 'first')}
+                  label={label}
+                  selected={place === id}
+                  onPress={() => pickPlace(id)}
+                />
+              );
+            })}
+          </View>
+        </View>
+        <View className="gap-1.5">
+          <Pressable
+            testID={TestIds.editStatus.countsAsDone}
+            disabled={lock !== null}
+            onPress={() => setDone(!countsAsDone)}
+            role="switch"
+            accessibilityLabel={PS.editStatus.countsAsDone}
+            accessibilityHint={PS.editStatus.countsAsDoneHelp}
+            accessibilityState={{ checked: countsAsDone, disabled: lock !== null }}
+            className="min-h-12 flex-row items-center gap-3"
+          >
+            <Text className="flex-1">{PS.editStatus.countsAsDone}</Text>
+            <Switch
+              checked={countsAsDone}
+              onCheckedChange={setDone}
+              disabled={lock !== null}
+              importantForAccessibility="no-hide-descendants"
+              accessibilityElementsHidden
+            />
+          </Pressable>
+          <Text
+            testID={TestIds.editStatus.countsAsDoneHelp}
+            variant="footnote"
+            className="text-muted-foreground"
+          >
+            {lock === 'only_done'
+              ? PS.editStatus.onlyDone
+              : lock === 'only_start'
+                ? PS.editStatus.onlyStart
+                : PS.editStatus.countsAsDoneHelp}
+          </Text>
+        </View>
+        {editing ? (
+          <View className="gap-1">
+            <Button
+              variant="ghost"
+              testID={TestIds.editStatus.delete}
+              disabled={!deletable}
+              onPress={() => {
+                onClose();
+                runAfterSheetsClose(() => onDelete(editing));
+              }}
+            >
+              <Text className="text-destructive">{PS.editStatus.delete}</Text>
+            </Button>
+            {!deletable ? (
+              <Text variant="footnote" className="text-center text-muted-foreground">
+                {PS.editStatus.cantDelete}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
+      {editing ? null : (
+        <SheetFooter>
+          <Button testID={TestIds.editStatus.add} disabled={!nameOk} onPress={add}>
+            <Text>{PS.editStatus.add}</Text>
+          </Button>
+        </SheetFooter>
+      )}
     </View>
   );
 }

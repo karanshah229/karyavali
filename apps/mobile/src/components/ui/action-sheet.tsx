@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/ui/icon';
 import { runAfterSheetsClose, Sheet, SheetView, type SheetRef } from '@/components/ui/sheet';
+import { SheetHeader } from '@/components/ui/sheet-header';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 
@@ -90,9 +91,10 @@ type ActionSheetProps = {
 
 /**
  * Menu as a bottom sheet (ux-spec §7 menus: overflow ⋯, card context menu, Move to). Each row is
- * a 48 dp button with icon and label; the sheet closes before the action runs. The title stays put
- * and the rows scroll when they are taller than the sheet's max height (long project pickers,
- * import column targets).
+ * a 48 dp button with icon and label at the 16 sheet inset (audit P16); the sheet closes before
+ * the action runs. The title (`SheetHeader`) stays put and the rows scroll when they are taller
+ * than the sheet's max height (long project pickers, import column targets). Sections after the
+ * first get a line above them, with or without a title.
  */
 export function ActionSheet({
   open,
@@ -112,14 +114,10 @@ export function ActionSheet({
       accessibilityLabel={title ?? 'Menu'}
       testID={testID}
     >
-      <View style={styles.shrink} className="pt-1">
-        {title ? (
-          <Text variant="headline" role="heading" className="px-5 pb-1 pt-1">
-            {title}
-          </Text>
-        ) : null}
-        {message ? (
-          <Text variant="muted" className="px-5 pb-2">
+      <View style={styles.shrink}>
+        {title ? <SheetHeader title={title} description={message} /> : null}
+        {!title && message ? (
+          <Text variant="muted" className="px-4 pb-2">
             {message}
           </Text>
         ) : null}
@@ -131,15 +129,15 @@ export function ActionSheet({
           keyboardShouldPersistTaps="handled"
         >
           {groups.map((group, gi) => (
-            // A line between sections, as in OptionMenu (KD-5: the project ⋯ menu's View choices
-            // and its project actions read as one list without it).
+            // A line between sections, as in OptionMenu (KD-5, audit F24: the project ⋯ menu's View
+            // choices and its untitled project section read as one list without it).
             <View
               key={group.title ?? gi}
               testID={testID && gi > 0 ? `${testID}-divider-${gi}` : undefined}
               className={cn(gi > 0 && 'mt-1 border-t border-border pt-1')}
             >
               {group.title ? (
-                <Text variant="section" role="heading" className="px-5 pb-1 pt-3">
+                <Text variant="section" role="heading" className="px-4 pb-1 pt-3">
                   {group.title}
                 </Text>
               ) : null}
@@ -159,8 +157,9 @@ export function ActionSheet({
                     // Runs once the sheet has finished closing, so a dialog or sheet it opens is shown.
                     runAfterSheetsClose(action.onPress);
                   }}
+                  android_ripple={{ borderless: false }}
                   className={cn(
-                    'min-h-12 flex-row items-center gap-3 px-5 py-3 active:bg-accent',
+                    'min-h-12 flex-row items-center gap-3 px-4 py-3 active:bg-accent',
                     action.disabled && 'opacity-40',
                   )}
                 >
@@ -168,7 +167,9 @@ export function ActionSheet({
                     <Icon
                       as={action.icon}
                       size="md"
-                      className={action.destructive ? 'text-destructive' : 'text-foreground'}
+                      scaleWithText
+                      // Leading row icons are muted (O4), red on destructive rows.
+                      className={action.destructive ? 'text-destructive' : 'text-muted-foreground'}
                     />
                   ) : null}
                   <View className="flex-1">

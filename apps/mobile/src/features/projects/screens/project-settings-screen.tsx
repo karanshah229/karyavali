@@ -35,6 +35,7 @@ import { ActionSheet, ControlledSheet } from '@/components/ui/action-sheet';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
+import { SheetHeader } from '@/components/ui/sheet-header';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import {
@@ -440,10 +441,8 @@ export function ProjectSettingsScreen() {
         accessibilityLabel={PS.settings.colour}
         testID={TestIds.projectSettings.colorSheet}
       >
-        <View className="gap-3 px-4 pb-6 pt-2">
-          <Text variant="section" role="heading" className="text-center">
-            {PS.settings.colour}
-          </Text>
+        <SheetHeader title={PS.settings.colour} />
+        <View className="gap-3 px-4 pb-6">
           <ProjectColorPicker
             value={colorValue}
             testID={TestIds.projectSettings.color}

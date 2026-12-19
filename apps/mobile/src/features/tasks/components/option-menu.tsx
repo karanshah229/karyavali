@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/ui/icon';
 import { runAfterSheetsClose, Sheet, SheetView, type SheetRef } from '@/components/ui/sheet';
+import { SheetHeader } from '@/components/ui/sheet-header';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 
@@ -67,17 +68,16 @@ export function OptionMenu({ ref, title, sections, onSelect, onCancel, testID }:
       }}
     >
       <SheetView>
-        <View testID={testID} className="pb-2" style={{ paddingBottom: insets.bottom + 8 }}>
-          <Text variant="headline" role="heading" className="px-4 pb-2 pt-1">
-            {title}
-          </Text>
+        <View testID={testID} style={{ paddingBottom: insets.bottom + 8 }}>
+          <SheetHeader title={title} />
           {sections.map((section, i) => (
             <View
               key={section.title ?? `s${i}`}
-              className={cn(i > 0 && 'mt-2 border-t border-border pt-2')}
+              // The same section line as ActionSheet.
+              className={cn(i > 0 && 'mt-1 border-t border-border pt-1')}
             >
               {section.title ? (
-                <Text variant="section" role="heading" className="px-4 pb-1 pt-1">
+                <Text variant="section" role="heading" className="px-4 pb-1 pt-3">
                   {section.title}
                 </Text>
               ) : null}
@@ -99,18 +99,20 @@ export function OptionMenu({ ref, title, sections, onSelect, onCancel, testID }:
                     {option.icon ? (
                       <Icon
                         as={option.icon}
-                        size={20}
+                        size="md"
+                        scaleWithText
+                        // Status and priority keep their colour; other leading icons are muted (O4).
                         className={
                           option.destructive
                             ? 'text-destructive'
-                            : (option.iconClassName ?? 'text-foreground')
+                            : (option.iconClassName ?? 'text-muted-foreground')
                         }
                       />
                     ) : null}
                     <Text className={cn('flex-1', option.destructive && 'text-destructive')}>
                       {option.label}
                     </Text>
-                    {option.checked ? <Icon as={Check} size={20} className="text-primary" /> : null}
+                    {option.checked ? <Icon as={Check} size="md" className="text-primary" /> : null}
                   </Pressable>
                 ))}
               </View>

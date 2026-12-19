@@ -610,7 +610,10 @@ export const TestIds = {
     position: (key: string) => `edit-status.position-${slug(key)}`,
     countsAsDone: 'edit-status.counts-as-done',
     countsAsDoneHelp: 'edit-status.counts-as-done-help',
+    /** The × in the sheet header (KD-10.6). */
     cancel: 'edit-status.cancel',
+    /** "Done" in the header of Edit status (it saves as you go). */
+    done: 'edit-status.done',
     save: 'edit-status.save',
     delete: 'edit-status.delete',
     /** D14: Add status keeps one Add; Edit status autosaves. */
@@ -625,7 +628,10 @@ export const TestIds = {
     nameInput: 'tags.name-input',
     color: (name: string) => `tags.color-${slug(name)}`,
     save: 'tags.save',
+    /** The × in the New tag sheet header (KD-10.6). */
     cancel: 'tags.cancel',
+    /** "Done" in the Edit tag sheet header (it saves as you go). */
+    done: 'tags.done',
     delete: 'tags.delete',
     deleteConfirm: 'tags.delete-confirm',
     emptyTitle: 'tags.empty-title',

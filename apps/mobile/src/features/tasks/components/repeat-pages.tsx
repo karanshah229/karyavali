@@ -1,5 +1,5 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { Check, ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react-native';
+import { Check, ChevronRight, Minus, Plus } from 'lucide-react-native';
 import * as React from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 
@@ -14,6 +14,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { SheetHeader, type SheetHeaderAction } from '@/components/ui/sheet-header';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { localDayKey } from '@/data/dates';
@@ -80,7 +81,7 @@ export function RepeatPage({
   return (
     <View testID={TestIds.repeat.screen} className="gap-2">
       <PageHeader title={M.repeat.title} backTestID={TestIds.repeat.back} onBack={onBack} />
-      <View role="radiogroup" className="overflow-hidden rounded-lg bg-secondary">
+      <View role="radiogroup" className="overflow-hidden rounded-group bg-card">
         {options.map((o) => (
           <ChoiceRow
             key={o.key}
@@ -114,7 +115,7 @@ export function RepeatPage({
           <Text variant="section" role="heading" className="px-1">
             {M.repeat.countFrom.toUpperCase()}
           </Text>
-          <View role="radiogroup" className="overflow-hidden rounded-lg bg-secondary">
+          <View role="radiogroup" className="overflow-hidden rounded-group bg-card">
             <ChoiceRow
               testID={TestIds.repeat.basis('due')}
               label={M.repeat.basisDue}
@@ -180,11 +181,11 @@ export function CustomRepeatPage({
         title={M.repeat.customTitle}
         backTestID={TestIds.repeat.customBack}
         onBack={onBack}
-        trailing={
-          <Button variant="ghost" testID={TestIds.repeat.customDone} onPress={() => onDone(draft)}>
-            <Text className="font-semibold text-primary">{M.repeat.done}</Text>
-          </Button>
-        }
+        action={{
+          label: M.repeat.done,
+          onPress: () => onDone(draft),
+          testID: TestIds.repeat.customDone,
+        }}
       />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="gap-3 pb-2">
         <Text
@@ -272,7 +273,7 @@ export function CustomRepeatPage({
         <Text variant="section" role="heading">
           {M.repeat.ends.toUpperCase()}
         </Text>
-        <View role="radiogroup" className="overflow-hidden rounded-lg bg-secondary">
+        <View role="radiogroup" className="overflow-hidden rounded-group bg-card">
           <ChoiceRow
             testID={TestIds.repeat.customEnd('never')}
             label={M.repeat.endsNever}
@@ -298,7 +299,7 @@ export function CustomRepeatPage({
             onPress={pickEnd}
             role="button"
             accessibilityLabel={`${M.repeat.endsOn}, ${formatDayMonth(endMs, nowMs)}`}
-            className="min-h-12 flex-row items-center justify-between rounded-lg bg-secondary px-3 active:bg-accent"
+            className="min-h-12 flex-row items-center justify-between rounded-group bg-card px-3 active:bg-accent"
           >
             <Text>{M.repeat.endsOn}</Text>
             <Text className="text-muted-foreground">{formatDayMonth(endMs, nowMs)}</Text>
@@ -337,34 +338,27 @@ export function CustomRepeatPage({
   );
 }
 
+/** A page inside the date sheet: the sheet header with a back arrow (it spans the 16 padding). */
 function PageHeader({
   title,
   backTestID,
   onBack,
-  trailing,
+  action,
 }: {
   title: string;
   backTestID: string;
   onBack(): void;
-  trailing?: React.ReactNode;
+  action?: SheetHeaderAction;
 }) {
   return (
-    <View className="min-h-12 flex-row items-center justify-between">
-      <Pressable
-        testID={backTestID}
-        onPress={onBack}
-        role="button"
-        accessibilityLabel={M.repeat.back}
-        className="min-h-12 min-w-12 flex-row items-center"
-      >
-        <Icon as={ChevronLeft} size={22} className="text-primary" />
-        {Platform.OS === 'ios' ? <Text className="text-primary">{M.repeat.back}</Text> : null}
-      </Pressable>
-      <Text variant="headline" role="heading">
-        {title}
-      </Text>
-      <View className="min-w-12 items-end">{trailing}</View>
-    </View>
+    <SheetHeader
+      title={title}
+      onBack={onBack}
+      backLabel={M.repeat.back}
+      backTestID={backTestID}
+      action={action}
+      className="-mx-4"
+    />
   );
 }
 
@@ -390,7 +384,7 @@ function ChoiceRow({
       role="radio"
       accessibilityState={{ checked }}
       accessibilityLabel={subtitle ? `${label}, ${subtitle}` : label}
-      className="min-h-12 flex-row items-center gap-3 border-b border-border px-3 py-2 active:bg-accent"
+      className="min-h-12 flex-row items-center gap-3 border-b border-border px-4 py-2 active:bg-accent"
     >
       <View className="flex-1 gap-0.5">
         <Text>{label}</Text>

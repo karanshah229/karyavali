@@ -6,9 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { validateTagName, type Tag } from '@karyavali/shared';
 
 import { SearchField } from '@/components/search-filter-bar/search-field';
-import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Sheet, SheetView, type SheetRef } from '@/components/ui/sheet';
+import { SheetHeader } from '@/components/ui/sheet-header';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { fmt } from '@/i18n';
@@ -92,66 +92,67 @@ export function TagSheet({ ref, tags, canCreate, onCreate, onApply }: TagSheetPr
       snapPoints={['60%', '90%']}
       enableDynamicSizing={false}
     >
-      <SheetView>
-        <View
-          testID={TestIds.tagPicker.sheet}
-          className="gap-2 px-4"
-          style={{ paddingBottom: insets.bottom + 12 }}
-        >
-          <View className="flex-row items-center justify-between">
-            <Text variant="title3">{T.tags.pickerTitle}</Text>
-            <Button variant="ghost" testID={TestIds.tagPicker.done} onPress={done}>
-              <Text className="text-primary">{T.tags.done}</Text>
-            </Button>
-          </View>
+      <SheetView testID={TestIds.tagPicker.sheet}>
+        {/* A picker: "Done" applies the ticks; the scrim or Back leaves the tags unchanged. */}
+        <SheetHeader
+          title={T.tags.pickerTitle}
+          action={{ label: T.tags.done, onPress: done, testID: TestIds.tagPicker.done }}
+        />
+        <View className="gap-2 px-4" style={{ paddingBottom: insets.bottom + 12 }}>
           <SearchField
             testID={TestIds.tagPicker.search}
             value={query}
             onChangeText={setQuery}
             placeholder={T.tags.search}
-            surface="sheet"
             returnKeyType="done"
             onSubmitEditing={() => (canOfferCreate ? create() : undefined)}
           />
-          {canOfferCreate ? (
-            <Pressable
-              testID={TestIds.tagPicker.create}
-              onPress={create}
-              className="min-h-12 flex-row items-center gap-3 py-2 active:bg-accent"
-              accessibilityRole="button"
-              accessibilityLabel={fmt(T.tags.create, { text: trimmed })}
-            >
-              <Icon as={Plus} size={20} scaleWithText className="text-primary" />
-              <Text className="flex-1 text-primary">{fmt(T.tags.create, { text: trimmed })}</Text>
-            </Pressable>
+          {/* One filled group (audit F8): the "Create" row, then the tags. */}
+          {canOfferCreate || visible.length > 0 ? (
+            <View className="overflow-hidden rounded-group bg-card">
+              {canOfferCreate ? (
+                <Pressable
+                  testID={TestIds.tagPicker.create}
+                  onPress={create}
+                  className="min-h-12 flex-row items-center gap-3 px-4 py-2 active:bg-accent"
+                  accessibilityRole="button"
+                  accessibilityLabel={fmt(T.tags.create, { text: trimmed })}
+                >
+                  <Icon as={Plus} size={20} scaleWithText className="text-primary" />
+                  <Text className="flex-1 text-primary">
+                    {fmt(T.tags.create, { text: trimmed })}
+                  </Text>
+                </Pressable>
+              ) : null}
+              {visible.map(([id, tag]) => {
+                const on = selected.includes(id);
+                return (
+                  <Pressable
+                    key={id}
+                    testID={TestIds.tagPicker.row(id)}
+                    onPress={() => toggle(id)}
+                    className="min-h-12 flex-row items-center gap-3 px-4 py-2 active:bg-accent"
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: on }}
+                    accessibilityLabel={`${tag.name}, ${colorName(tag.color)}`}
+                  >
+                    <TagDot color={tag.color} />
+                    <Text className="flex-1">{tag.name}</Text>
+                    <Icon
+                      as={on ? SquareCheck : Square}
+                      size={22}
+                      className={on ? 'text-primary' : 'text-input'}
+                    />
+                  </Pressable>
+                );
+              })}
+            </View>
           ) : null}
           {entries.length === 0 && !trimmed ? (
             <Text variant="muted" className="py-2">
               {canCreate ? T.tags.noTags : T.tags.ownerOnly}
             </Text>
           ) : null}
-          {visible.map(([id, tag]) => {
-            const on = selected.includes(id);
-            return (
-              <Pressable
-                key={id}
-                testID={TestIds.tagPicker.row(id)}
-                onPress={() => toggle(id)}
-                className="min-h-12 flex-row items-center gap-3 py-2 active:bg-accent"
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: on }}
-                accessibilityLabel={`${tag.name}, ${colorName(tag.color)}`}
-              >
-                <TagDot color={tag.color} />
-                <Text className="flex-1">{tag.name}</Text>
-                <Icon
-                  as={on ? SquareCheck : Square}
-                  size={22}
-                  className={on ? 'text-primary' : 'text-input'}
-                />
-              </Pressable>
-            );
-          })}
         </View>
       </SheetView>
     </Sheet>

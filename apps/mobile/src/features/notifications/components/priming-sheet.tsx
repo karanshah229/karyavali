@@ -1,11 +1,11 @@
 import { BellRing } from 'lucide-react-native';
 import * as React from 'react';
 import { Keyboard, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Sheet, SheetView, type SheetRef } from '@/components/ui/sheet';
+import { SheetFooter, SheetHeader } from '@/components/ui/sheet-header';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { fmt } from '@/i18n';
@@ -18,7 +18,6 @@ import { NS } from '../strings';
 export function PrimingSheetHost() {
   const priming = useNotifyLocal((s) => s.priming);
   const sheet = React.useRef<SheetRef>(null);
-  const insets = useSafeAreaInsets();
 
   React.useEffect(() => {
     if (!priming) return;
@@ -37,22 +36,19 @@ export function PrimingSheetHost() {
 
   return (
     <Sheet ref={sheet} onDismiss={close} accessibilityLabel={title}>
-      <SheetView>
-        <View
-          testID={TestIds.notify.primingCard}
-          className="gap-3 px-4 pt-2"
-          style={{ paddingBottom: insets.bottom + 16 }}
-        >
-          <View className="h-14 w-14 items-center justify-center rounded-xl bg-primary-tint">
-            <Icon as={BellRing} size={28} className="text-primary" />
+      <SheetView testID={TestIds.notify.primingCard}>
+        <SheetHeader title={title} />
+        <View className="flex-row items-start gap-3 px-4">
+          <View className="size-12 items-center justify-center rounded-control bg-primary-tint">
+            <Icon as={BellRing} size="lg" className="text-primary" />
           </View>
-          <Text variant="title3" role="heading">
-            {title}
+          <Text variant="muted" className="flex-1">
+            {NS.priming.body}
           </Text>
-          <Text variant="muted">{NS.priming.body}</Text>
+        </View>
+        <SheetFooter>
           <Button
             testID={TestIds.notify.primingTurnOn}
-            className="mt-2"
             onPress={() => {
               sheet.current?.dismiss();
               void askPermission();
@@ -67,7 +63,7 @@ export function PrimingSheetHost() {
           >
             <Text>{NS.priming.notNow}</Text>
           </Button>
-        </View>
+        </SheetFooter>
       </SheetView>
     </Sheet>
   );

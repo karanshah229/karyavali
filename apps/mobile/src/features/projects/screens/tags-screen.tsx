@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { runAfterSheetsClose, SheetTextInput } from '@/components/ui/sheet';
+import { SheetFooter, SheetHeader } from '@/components/ui/sheet-header';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import {
@@ -27,7 +28,7 @@ import { TAG_COLOR_CLASSES } from '@/features/board/components/meta-icons';
 import { useRules } from '@/features/rules/data/rules';
 import { useAutosaveText } from '@/hooks/use-autosave-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { fmt, plural } from '@/i18n';
+import { fmt, plural, S } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 import { TAG_NAMES } from '@/theme/tokens';
@@ -221,89 +222,101 @@ function TagEditor({
     onClose();
   };
   return (
-    <View className="gap-4 px-4 pt-1" style={{ paddingBottom: insets.bottom + 12 }}>
-      <Text variant="headline" role="heading">
-        {editing.id ? PS.tags.edit : PS.tags.newTag.replace('+ ', '')}
-      </Text>
-      <SheetTextInput
-        testID={TestIds.tags.nameInput}
-        value={name}
-        onChangeText={live ? nameField.onChangeText : setNewName}
-        onBlur={live ? nameField.onBlur : undefined}
-        autoFocus={!editing.id}
-        maxLength={LIMITS.tagName}
-        placeholder={PS.tags.name}
-        placeholderTextColor={colors.mutedForeground}
-        accessibilityLabel={PS.tags.name}
-        returnKeyType="done"
-        onSubmitEditing={live ? nameField.flush : add}
-        className="min-h-12 rounded-md border border-input bg-card px-3 text-foreground ios:text-body-ios android:text-body-android"
-      />
-      {live && nameField.reverted !== null ? (
-        <Text
-          testID={TestIds.tags.nameReverted}
-          variant="footnote"
-          className="text-destructive"
-          accessibilityLiveRegion="polite"
+    <View style={{ paddingBottom: live ? insets.bottom + 12 : 0 }}>
+      {/* Edit saves as you go ("Done" closes); New closes with × and adds from the footer. */}
+      {live ? (
+        <SheetHeader
+          title={PS.tags.edit}
+          action={{
+            label: S.common.done,
+            onPress: () => {
+              nameField.flush();
+              onClose();
+            },
+            testID: TestIds.tags.done,
+          }}
+        />
+      ) : (
+        <SheetHeader
+          title={PS.tags.newTag.replace('+ ', '')}
+          onClose={onClose}
+          closeLabel={PS.tags.cancel}
+          closeTestID={TestIds.tags.cancel}
+        />
+      )}
+      <View className="gap-4 px-4">
+        <SheetTextInput
+          testID={TestIds.tags.nameInput}
+          value={name}
+          onChangeText={live ? nameField.onChangeText : setNewName}
+          onBlur={live ? nameField.onBlur : undefined}
+          autoFocus={!editing.id}
+          maxLength={LIMITS.tagName}
+          placeholder={PS.tags.name}
+          placeholderTextColor={colors.mutedForeground}
+          accessibilityLabel={PS.tags.name}
+          returnKeyType="done"
+          onSubmitEditing={live ? nameField.flush : add}
+          className="min-h-12 rounded-control border border-input bg-card px-3 text-foreground ios:text-body-ios android:text-body-android"
+        />
+        {live && nameField.reverted !== null ? (
+          <Text
+            testID={TestIds.tags.nameReverted}
+            variant="footnote"
+            className="text-destructive"
+            accessibilityLiveRegion="polite"
+          >
+            {fmt(PS.tags.nameReverted, { name: nameField.reverted })}
+          </Text>
+        ) : null}
+        <View
+          role="radiogroup"
+          accessibilityLabel={PS.tags.colour}
+          className="flex-row flex-wrap gap-1"
         >
-          {fmt(PS.tags.nameReverted, { name: nameField.reverted })}
-        </Text>
-      ) : null}
-      <View
-        role="radiogroup"
-        accessibilityLabel={PS.tags.colour}
-        className="flex-row flex-wrap gap-1"
-      >
-        {TAG_NAMES.map((c) => {
-          const selected = c === color;
-          const cls = TAG_COLOR_CLASSES[c];
-          return (
-            <Pressable
-              key={c}
-              testID={TestIds.tags.color(c)}
-              onPress={() => pickColor(c)}
-              role="radio"
-              accessibilityLabel={PS.colours[c]}
-              accessibilityState={{ checked: selected }}
-              className="size-12 items-center justify-center"
-            >
-              <View
-                className={cn(
-                  'size-9 items-center justify-center rounded-full',
-                  cls?.bg,
-                  selected && 'border-2 border-foreground',
-                )}
+          {TAG_NAMES.map((c) => {
+            const selected = c === color;
+            const cls = TAG_COLOR_CLASSES[c];
+            return (
+              <Pressable
+                key={c}
+                testID={TestIds.tags.color(c)}
+                onPress={() => pickColor(c)}
+                role="radio"
+                accessibilityLabel={PS.colours[c]}
+                accessibilityState={{ checked: selected }}
+                className="size-12 items-center justify-center"
               >
-                {selected ? <Icon as={Check} size={16} className={cls?.fg} /> : null}
-              </View>
-            </Pressable>
-          );
-        })}
+                <View
+                  className={cn(
+                    'size-9 items-center justify-center rounded-full',
+                    cls?.bg,
+                    selected && 'border-2 border-foreground',
+                  )}
+                >
+                  {selected ? <Icon as={Check} size={16} className={cls?.fg} /> : null}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+        {editing.id ? (
+          <Button
+            variant="ghost"
+            testID={TestIds.tags.delete}
+            onPress={() => onDelete(editing.id as string)}
+          >
+            <Text className="text-destructive">{PS.tags.delete}</Text>
+          </Button>
+        ) : null}
       </View>
       {live ? null : (
-        <View className="flex-row gap-3">
-          <Button
-            variant="outline"
-            className="flex-1"
-            testID={TestIds.tags.cancel}
-            onPress={onClose}
-          >
-            <Text>{PS.tags.cancel}</Text>
-          </Button>
-          <Button className="flex-1" testID={TestIds.tags.save} disabled={!ok} onPress={add}>
+        <SheetFooter>
+          <Button testID={TestIds.tags.save} disabled={!ok} onPress={add}>
             <Text>{PS.tags.add}</Text>
           </Button>
-        </View>
+        </SheetFooter>
       )}
-      {editing.id ? (
-        <Button
-          variant="ghost"
-          testID={TestIds.tags.delete}
-          onPress={() => onDelete(editing.id as string)}
-        >
-          <Text className="text-destructive">{PS.tags.delete}</Text>
-        </Button>
-      ) : null}
     </View>
   );
 }

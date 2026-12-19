@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { Sheet, SheetView, type SheetRef } from '@/components/ui/sheet';
+import { SheetHeader } from '@/components/ui/sheet-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
@@ -215,32 +216,31 @@ function RenameForm({ group, onDone }: { group: GroupDoc; onDone(): void }) {
     onDone();
   };
   return (
-    <View className="gap-3 px-4" style={{ paddingBottom: insets.bottom + 12 }}>
-      <View className="min-h-12 flex-row items-center justify-between">
-        <Text variant="title3" role="heading">
-          {GS.renameTitle}
-        </Text>
-        <Button variant="ghost" testID={TestIds.groups.renameSave} onPress={done}>
-          <Text className="font-semibold text-primary">{GS.done}</Text>
-        </Button>
-      </View>
-      <TextInput
-        testID={TestIds.groups.renameInput}
-        value={name.value}
-        onChangeText={name.onChangeText}
-        onBlur={name.onBlur}
-        onSubmitEditing={done}
-        autoFocus
-        maxLength={GROUP_LIMITS.name}
-        accessibilityLabel={GS.nameLabel}
-        placeholderTextColor={colors.mutedForeground}
-        className="min-h-12 rounded-md border border-input bg-card px-3 py-2 text-foreground ios:text-body-ios android:text-body-android"
+    <View style={{ paddingBottom: insets.bottom + 12 }}>
+      {/* Saves as you type (D14): "Done" closes. */}
+      <SheetHeader
+        title={GS.renameTitle}
+        action={{ label: GS.done, onPress: done, testID: TestIds.groups.renameSave }}
       />
-      {name.reverted !== null ? (
-        <Text variant="footnote" className="text-destructive" accessibilityLiveRegion="polite">
-          {fmt(GS.nameReverted, { name: name.reverted })}
-        </Text>
-      ) : null}
+      <View className="gap-3 px-4">
+        <TextInput
+          testID={TestIds.groups.renameInput}
+          value={name.value}
+          onChangeText={name.onChangeText}
+          onBlur={name.onBlur}
+          onSubmitEditing={done}
+          autoFocus
+          maxLength={GROUP_LIMITS.name}
+          accessibilityLabel={GS.nameLabel}
+          placeholderTextColor={colors.mutedForeground}
+          className="min-h-12 rounded-control border border-input bg-card px-3 py-2 text-foreground ios:text-body-ios android:text-body-android"
+        />
+        {name.reverted !== null ? (
+          <Text variant="footnote" className="text-destructive" accessibilityLiveRegion="polite">
+            {fmt(GS.nameReverted, { name: name.reverted })}
+          </Text>
+        ) : null}
+      </View>
     </View>
   );
 }

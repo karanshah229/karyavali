@@ -1,13 +1,6 @@
 import { File as FileIcon } from 'lucide-react-native';
 import * as React from 'react';
-import {
-  AccessibilityInfo,
-  ActivityIndicator,
-  Platform,
-  Pressable,
-  ScrollView,
-  View,
-} from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Platform, ScrollView, View } from 'react-native';
 
 import { EXPORT_LIMITS, exportFileName, type ExportFormat } from '@karyavali/shared';
 
@@ -16,6 +9,7 @@ import { ActionSheet } from '@/components/ui/action-sheet';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { SheetHeader } from '@/components/ui/sheet-header';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { usePublicPeople } from '@/data/people';
@@ -176,21 +170,12 @@ export function ExportContent({ scope, projectId, fixedProject, onCancel }: Expo
   return (
     <View testID={TestIds.export.sheet} className={onCancel ? undefined : 'flex-1'}>
       {onCancel ? (
-        <View className="min-h-12 flex-row items-center px-2">
-          <Pressable
-            testID={TestIds.export.cancel}
-            onPress={onCancel}
-            role="button"
-            accessibilityLabel={S.cancel}
-            className="min-h-12 min-w-16 justify-center px-2"
-          >
-            <Text className="text-primary">{S.cancel}</Text>
-          </Pressable>
-          <Text variant="headline" role="heading" className="flex-1 text-center">
-            {S.title}
-          </Text>
-          <View className="min-w-16" />
-        </View>
+        <SheetHeader
+          title={S.title}
+          onClose={onCancel}
+          closeLabel={S.cancel}
+          closeTestID={TestIds.export.cancel}
+        />
       ) : null}
       <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 }}>
         {phase.kind === 'form' || phase.kind === 'error' ? (

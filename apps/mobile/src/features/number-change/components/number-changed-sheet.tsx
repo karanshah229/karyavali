@@ -7,6 +7,7 @@ import { reassignCounts } from '@karyavali/shared';
 
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetView, type SheetRef } from '@/components/ui/sheet';
+import { SheetHeader } from '@/components/ui/sheet-header';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useVisibleCorpus } from '@/data/collab';
@@ -172,15 +173,9 @@ function NumberChangedSheet({
         else if (!decided.current) sheet.current?.present();
       }}
     >
-      <SheetView>
-        <View
-          testID={TestIds.numberChanged.sheet}
-          className="gap-3 px-4 pt-2"
-          style={{ paddingBottom: insets.bottom + 16 }}
-        >
-          <Text variant="title3" role="heading">
-            {fmt(NCS.title, { name })}
-          </Text>
+      <SheetView testID={TestIds.numberChanged.sheet}>
+        <SheetHeader title={fmt(NCS.title, { name })} />
+        <View className="gap-3 px-4" style={{ paddingBottom: insets.bottom + 16 }}>
           {step ? (
             <Text
               testID={TestIds.numberChanged.step}
@@ -291,8 +286,9 @@ function OptionCard({
       onPress={onPress}
       disabled={disabled}
       className={cn(
-        'flex-row gap-3 rounded-xl border bg-card p-3',
-        selected ? 'border-primary' : 'border-border',
+        // A filled card on the sheet (audit F8); only the chosen one gets an edge.
+        'flex-row gap-3 rounded-group border bg-card p-3',
+        selected ? 'border-primary' : 'border-transparent',
       )}
       accessibilityRole="radio"
       accessibilityState={{ checked: selected, disabled }}

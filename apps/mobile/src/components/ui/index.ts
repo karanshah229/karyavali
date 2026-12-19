@@ -15,6 +15,7 @@ export * from './label';
 export * from './segmented-control';
 export * from './separator';
 export * from './sheet';
+export * from './sheet-header';
 export * from './skeleton';
 export * from './switch';
 export * from './tabs';

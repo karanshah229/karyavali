@@ -16,6 +16,7 @@ import { ControlledSheet } from '@/components/ui/action-sheet';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { runAfterSheetsClose } from '@/components/ui/sheet';
+import { SheetHeader } from '@/components/ui/sheet-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -201,16 +202,14 @@ export function CommentsSection({ task, comments, loading, rights, directory, vi
         accessibilityLabel={CS.comments.reactions}
         testID={TestIds.comments.reactionsSheet}
       >
+        <SheetHeader title={CS.comments.reactions} />
         <ScrollView
           style={{ maxHeight: 420 }}
           contentContainerStyle={{ paddingBottom: insets.bottom + 8 }}
         >
-          <Text variant="headline" role="heading" className="px-5 pb-2 pt-1">
-            {CS.comments.reactions}
-          </Text>
           {reactionsOf
             ? reactionSummary(reactionsOf, viewerId).map((r) => (
-                <View key={r.key} className="px-5 pb-2">
+                <View key={r.key} className="px-4 pb-2">
                   <Text variant="section" role="heading" className="pb-1 pt-2">
                     {`${r.emoji} ${CS.comments.reactionNames[r.key]} · ${r.count}`}
                   </Text>
@@ -318,7 +317,7 @@ function MenuBody({
   return (
     <View style={{ paddingBottom: bottom + 8 }}>
       {canInteract ? (
-        <View className="flex-row justify-around px-3 pb-2 pt-1">
+        <View className="flex-row justify-around px-4 pb-2 pt-1">
           {REACTION_KEYS.map((k) => (
             <Pressable
               key={k}
@@ -326,8 +325,8 @@ function MenuBody({
               onPress={run(() => onReact(k))}
               className={
                 myKeys.has(k)
-                  ? 'h-12 w-12 items-center justify-center rounded-full border-[1.5px] border-primary bg-muted'
-                  : 'h-12 w-12 items-center justify-center rounded-full bg-muted'
+                  ? 'h-12 w-12 items-center justify-center rounded-full border-[1.5px] border-primary bg-card'
+                  : 'h-12 w-12 items-center justify-center rounded-full bg-card'
               }
               accessibilityRole="button"
               accessibilityLabel={CS.comments.reactionNames[k]}
@@ -343,7 +342,7 @@ function MenuBody({
           key={item.key}
           testID={item.testID}
           onPress={run(item.fn)}
-          className="min-h-12 flex-row items-center gap-3 px-5 py-3 active:bg-accent"
+          className="min-h-12 flex-row items-center gap-3 px-4 py-3 active:bg-accent"
           accessibilityRole="button"
           accessibilityLabel={item.label}
         >
@@ -361,6 +360,10 @@ function MenuBody({
 
 function ItemIcon({ icon, destructive }: { icon: typeof Copy; destructive: boolean }) {
   return (
-    <Icon as={icon} size={20} className={destructive ? 'text-destructive' : 'text-foreground'} />
+    <Icon
+      as={icon}
+      size="md"
+      className={destructive ? 'text-destructive' : 'text-muted-foreground'}
+    />
   );
 }

@@ -28,6 +28,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { SheetHeader } from '@/components/ui/sheet-header';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useMembers } from '@/data/members';
@@ -1359,18 +1360,15 @@ function PersonPicker({
   const others = contactIds.filter((id) => !memberIds.includes(id));
   const byName = (a: string, b: string) => nameOf(a).localeCompare(nameOf(b));
   const row = (id: string | null, label: string) => (
-    <Pressable
+    <ListRow
       key={id ?? 'none'}
+      title={label}
       onPress={() => onPick(id)}
-      role="radio"
-      accessibilityState={{ checked: selected === id }}
-      accessibilityLabel={label}
-      className="min-h-12 flex-row items-center px-5 py-3 active:bg-accent"
-    >
-      <Text className={cn('flex-1', !id && 'text-muted-foreground')}>{label}</Text>
-      {selected === id ? <Icon as={CircleCheck} size={20} className="text-primary" /> : null}
-    </Pressable>
+      selected={selected === id}
+    />
   );
+  const members = [...memberIds].sort(byName);
+  const rest = [...others].sort(byName);
   return (
     <ControlledSheet
       open={open}
@@ -1378,23 +1376,20 @@ function PersonPicker({
       accessibilityLabel={S.choosePerson}
       snapPoints={['70%']}
     >
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 32 }}>
-        <Text variant="headline" role="heading" className="px-5 pb-2 pt-1">
-          {S.choosePerson}
-        </Text>
-        {row(null, S.unassigned)}
-        {memberIds.length ? (
-          <Text variant="section" role="heading" className="px-5 pb-1 pt-3">
-            {S.inThisProject}
-          </Text>
+      <SheetHeader title={S.choosePerson} />
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingBottom: 32, paddingHorizontal: 16, gap: 24 }}
+      >
+        <ListSection>{row(null, S.unassigned)}</ListSection>
+        {members.length ? (
+          <ListSection header={S.inThisProject}>
+            {members.map((id) => row(id, nameOf(id)))}
+          </ListSection>
         ) : null}
-        {[...memberIds].sort(byName).map((id) => row(id, nameOf(id)))}
-        {others.length ? (
-          <Text variant="section" role="heading" className="px-5 pb-1 pt-3">
-            {S.onKaryavali}
-          </Text>
+        {rest.length ? (
+          <ListSection header={S.onKaryavali}>{rest.map((id) => row(id, nameOf(id)))}</ListSection>
         ) : null}
-        {[...others].sort(byName).map((id) => row(id, nameOf(id)))}
       </ScrollView>
     </ControlledSheet>
   );

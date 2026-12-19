@@ -9,6 +9,7 @@ import { presetRule, type Recurrence } from '@karyavali/shared';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Sheet, SheetView, type SheetRef } from '@/components/ui/sheet';
+import { SheetHeader } from '@/components/ui/sheet-header';
 import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -242,23 +243,17 @@ export function DateSheet({ ref, onApply, onRepeat, now = Date.now }: DateSheetP
 
   return (
     <Sheet ref={sheet} accessibilityLabel={title}>
-      <SheetView>
-        <View
-          testID={TestIds.datePicker.sheet}
-          className="gap-3 px-4"
-          style={{ paddingBottom: insets.bottom + 12 }}
-        >
-          <View className="flex-row items-center justify-between">
-            <Text variant="title3">{title}</Text>
-            <Button
-              variant="ghost"
-              testID={TestIds.datePicker.done}
-              onPress={() => apply(draft.valueMs, draft.hasTime)}
-            >
-              <Text className="text-primary">{T.date.done}</Text>
-            </Button>
-          </View>
-
+      <SheetView testID={TestIds.datePicker.sheet}>
+        {/* A picker: "Done" applies the choice; the scrim or Back leaves it unchanged. */}
+        <SheetHeader
+          title={title}
+          action={{
+            label: T.date.done,
+            onPress: () => apply(draft.valueMs, draft.hasTime),
+            testID: TestIds.datePicker.done,
+          }}
+        />
+        <View className="gap-3 px-4" style={{ paddingBottom: insets.bottom + 12 }}>
           <View className="flex-row flex-wrap gap-2">
             <QuickOption
               testID={TestIds.datePicker.today}
@@ -306,14 +301,14 @@ export function DateSheet({ ref, onApply, onRepeat, now = Date.now }: DateSheetP
             <Pressable
               testID={TestIds.repeat.row}
               onPress={() => setPage('repeat')}
-              className="min-h-12 flex-row items-center gap-3 rounded-lg bg-secondary px-3 py-3 active:bg-accent"
+              className="min-h-12 flex-row items-center gap-3 rounded-group bg-card px-4 py-3 active:bg-accent"
               android_ripple={{ borderless: false }}
               accessibilityRole="button"
               accessibilityLabel={`${M.repeat.row}, ${
                 repeat.current ? repeatSummary(repeat.current) : M.repeat.never
               }`}
             >
-              <Icon as={Repeat} size={20} className="text-primary" />
+              <Icon as={Repeat} size="md" className="text-muted-foreground" />
               <Text className="flex-1">{M.repeat.row}</Text>
               <Text className="shrink text-muted-foreground" numberOfLines={1}>
                 {repeat.current ? repeatSummary(repeat.current) : M.repeat.never}
@@ -417,12 +412,12 @@ function PickerRow({
     <Pressable
       testID={testID}
       onPress={onPress}
-      className="min-h-12 flex-row items-center gap-3 rounded-lg bg-secondary px-3 py-3 active:bg-accent"
+      className="min-h-12 flex-row items-center gap-3 rounded-group bg-card px-4 py-3 active:bg-accent"
       android_ripple={{ borderless: false }}
       accessibilityRole="button"
       accessibilityLabel={`${label}, ${value}`}
     >
-      <Icon as={icon} size={20} className="text-primary" />
+      <Icon as={icon} size="md" className="text-muted-foreground" />
       <Text className="flex-1">{value}</Text>
     </Pressable>
   );

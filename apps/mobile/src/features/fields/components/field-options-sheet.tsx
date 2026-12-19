@@ -1,16 +1,14 @@
-import { Check } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fieldOptions, type FieldDef } from '@karyavali/shared';
 
+import { ListRow, ListSection } from '@/components/list-row';
 import { SearchField } from '@/components/search-filter-bar/search-field';
 import { ControlledSheet } from '@/components/ui/action-sheet';
-import { Icon } from '@/components/ui/icon';
-import { Text } from '@/components/ui/text';
+import { SheetHeader } from '@/components/ui/sheet-header';
 import { TestIds } from '@/constants/test-ids';
-import { cn } from '@/lib/utils';
 
 import { FS } from '../strings';
 
@@ -56,20 +54,14 @@ export function FieldOptionsSheet({
     close();
   };
   const row = (id: string | null, label: string, testID: string) => {
-    const checked = value === id;
     return (
-      <Pressable
+      <ListRow
         key={id ?? 'none'}
         testID={testID}
+        title={label}
         onPress={() => pick(id)}
-        role="radio"
-        accessibilityLabel={label}
-        accessibilityState={{ checked }}
-        className="min-h-12 flex-row items-center border-b border-border px-4 active:bg-accent"
-      >
-        <Text className={cn('flex-1', id === null && 'text-muted-foreground')}>{label}</Text>
-        {checked ? <Icon as={Check} size={18} className="text-primary" /> : null}
-      </Pressable>
+        selected={value === id}
+      />
     );
   };
   return (
@@ -80,20 +72,10 @@ export function FieldOptionsSheet({
       testID={TestIds.taskFields.pickerSheet}
       snapPoints={['70%']}
     >
-      <View className="min-h-12 flex-row items-center px-4">
-        <Text variant="headline" role="heading" className="flex-1">
-          {name}
-        </Text>
-        <Pressable
-          testID={TestIds.taskFields.pickerDone}
-          onPress={close}
-          role="button"
-          accessibilityLabel={FS.task.done}
-          className="min-h-12 justify-center px-2"
-        >
-          <Text className="font-semibold text-primary">{FS.task.done}</Text>
-        </Pressable>
-      </View>
+      <SheetHeader
+        title={name}
+        action={{ label: FS.task.done, onPress: close, testID: TestIds.taskFields.pickerDone }}
+      />
       {options.length > SEARCH_AFTER ? (
         <View className="px-4 pb-2">
           <SearchField
@@ -101,7 +83,6 @@ export function FieldOptionsSheet({
             value={q}
             onChangeText={setQ}
             placeholder={FS.task.searchOptions}
-            surface="sheet"
           />
         </View>
       ) : null}
@@ -109,8 +90,10 @@ export function FieldOptionsSheet({
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: insets.bottom + 12 }}
       >
-        {row(null, FS.task.none, TestIds.taskFields.pickerNone)}
-        {shown.map((o) => row(o.id, o.name, TestIds.taskFields.pickerOption(o.id)))}
+        <ListSection className="mx-4">
+          {row(null, FS.task.none, TestIds.taskFields.pickerNone)}
+          {shown.map((o) => row(o.id, o.name, TestIds.taskFields.pickerOption(o.id)))}
+        </ListSection>
       </ScrollView>
     </ControlledSheet>
   );

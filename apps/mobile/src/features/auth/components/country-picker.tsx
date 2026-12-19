@@ -1,11 +1,11 @@
-import { Check, X } from 'lucide-react-native';
+import { Check } from 'lucide-react-native';
 import * as React from 'react';
-import { FlatList, Modal, Platform, Pressable, View } from 'react-native';
+import { FlatList, Modal, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SearchField } from '@/components/search-filter-bar/search-field';
-import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
+import { SheetHeader } from '@/components/ui/sheet-header';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { fmt, S } from '@/i18n';
@@ -68,27 +68,14 @@ export function CountryPicker({ visible, selected, onSelect, onClose }: CountryP
         className="flex-1 bg-background"
         edges={['top', 'bottom']}
       >
-        <View className="flex-row items-center justify-between gap-2 px-2 py-1">
-          {Platform.OS === 'ios' ? (
-            <Button variant="ghost" onPress={close} testID={TestIds.country.cancel}>
-              <Text className="text-primary">{S.common.cancel}</Text>
-            </Button>
-          ) : (
-            <Button
-              variant="ghost"
-              size="icon"
-              onPress={close}
-              testID={TestIds.country.cancel}
-              accessibilityLabel={S.country.close}
-            >
-              <Icon as={X} size={22} />
-            </Button>
-          )}
-          <Text variant="headline" role="heading" className="flex-1 text-center">
-            {S.country.title}
-          </Text>
-          <View className="w-12" />
-        </View>
+        {/* A page sheet: the same header as every sheet (KD-10.6). */}
+        <SheetHeader
+          title={S.country.title}
+          onClose={close}
+          closeLabel={S.country.close}
+          closeTestID={TestIds.country.cancel}
+          className="pt-1"
+        />
         <View className="px-4 pb-2">
           <SearchField
             testID={TestIds.country.searchInput}

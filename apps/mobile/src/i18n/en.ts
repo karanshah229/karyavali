@@ -4,6 +4,8 @@
  */
 export const en = {
   common: {
+    close: 'Close',
+    back: 'Back',
     cancel: 'Cancel',
     done: 'Done',
     save: 'Save',

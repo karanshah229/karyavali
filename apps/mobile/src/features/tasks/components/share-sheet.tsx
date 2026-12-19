@@ -34,6 +34,7 @@ import { PersonAvatar } from '@/components/person-avatar';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Sheet, type SheetRef } from '@/components/ui/sheet';
+import { SheetFooter, SheetHeader } from '@/components/ui/sheet-header';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import {
@@ -323,17 +324,15 @@ function ShareBody({
   };
 
   return (
-    <View testID={TestIds.share.sheet} style={{ flexShrink: 1, paddingBottom: insets.bottom + 8 }}>
-      <View className="min-h-12 flex-row items-center px-2">
-        <Button variant="ghost" testID={TestIds.share.cancel} onPress={close}>
-          <Text className="text-primary">{SS.cancel}</Text>
-        </Button>
-        <Text variant="headline" role="heading" className="flex-1 pr-16 text-center">
-          {SS.title}
-        </Text>
-      </View>
+    <View testID={TestIds.share.sheet} style={{ flexShrink: 1 }}>
+      <SheetHeader
+        title={SS.title}
+        onClose={close}
+        closeLabel={SS.cancel}
+        closeTestID={TestIds.share.cancel}
+      />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="gap-4 px-4 pb-2">
-        <View testID={TestIds.share.preview} className="gap-1 rounded-xl bg-muted p-3">
+        <View testID={TestIds.share.preview} className="gap-1 rounded-group bg-card p-4">
           <WhatsAppText text={preview} lines={expanded ? undefined : PREVIEW_LINES} />
           {!expanded && preview.split('\n').length > PREVIEW_LINES ? (
             <Pressable
@@ -347,11 +346,11 @@ function ShareBody({
           ) : null}
         </View>
 
-        <View className="overflow-hidden rounded-xl bg-background">
+        <View className="overflow-hidden rounded-group bg-card">
           <Pressable
             testID={TestIds.shareTemplates.shareRow}
             onPress={() => setPicking((p) => !p)}
-            className="min-h-12 flex-row items-center gap-3 px-3 py-3 active:bg-accent"
+            className="min-h-12 flex-row items-center gap-3 px-4 py-3 active:bg-accent"
             accessibilityRole="button"
             accessibilityState={{ expanded: picking }}
             accessibilityLabel={`${STS.template}, ${template.name}`}
@@ -391,7 +390,7 @@ function ShareBody({
               <Pressable
                 testID={TestIds.shareTemplates.shareUseForTask}
                 onPress={toggleUseForTask}
-                className="min-h-12 flex-row items-center gap-3 px-3 py-3 active:bg-accent"
+                className="min-h-12 flex-row items-center gap-3 px-4 py-3 active:bg-accent"
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: usedForTask }}
                 accessibilityLabel={STS.useForTask}
@@ -418,10 +417,10 @@ function ShareBody({
 
         {hasOthers && installed !== false ? (
           <View className="gap-1">
-            <Text variant="section" role="heading">
+            <Text variant="section" role="heading" className="px-4">
               {SS.sendTo}
             </Text>
-            <View className="overflow-hidden rounded-xl bg-background">
+            <View className="overflow-hidden rounded-group bg-card">
               {recipients.map((r) => {
                 const usable = !!r.phoneE164;
                 const on = ticked.includes(r.personId);
@@ -433,7 +432,7 @@ function ShareBody({
                     disabled={!usable}
                     onPress={() => toggle(r.personId)}
                     className={cn(
-                      'min-h-14 flex-row items-center gap-3 px-3 py-2 active:bg-accent',
+                      'min-h-14 flex-row items-center gap-3 px-4 py-2 active:bg-accent',
                       !usable && 'opacity-50',
                     )}
                     accessibilityRole="checkbox"
@@ -463,7 +462,7 @@ function ShareBody({
           </View>
         ) : null}
 
-        <View className="overflow-hidden rounded-xl bg-background">
+        <View className="overflow-hidden rounded-group bg-card">
           {hasOthers && installed !== false ? (
             <ActionRow
               testID={TestIds.share.withoutPerson}
@@ -487,12 +486,12 @@ function ShareBody({
           />
         </View>
       </ScrollView>
-      <View className="px-4 pt-2">
+      <SheetFooter>
         <Button testID={TestIds.share.send} disabled={primaryDisabled} onPress={onPrimary}>
-          <Icon as={Send} size={18} className="text-primary-foreground" />
+          <Icon as={Send} size="md" className="text-primary-foreground" />
           <Text>{primaryLabel}</Text>
         </Button>
-      </View>
+      </SheetFooter>
     </View>
   );
 }
@@ -577,7 +576,7 @@ function ActionRow({
     <Pressable
       testID={testID}
       onPress={onPress}
-      className="min-h-12 flex-row items-center gap-3 px-3 py-3 active:bg-accent"
+      className="min-h-12 flex-row items-center gap-3 px-4 py-3 active:bg-accent"
       accessibilityRole="button"
       accessibilityLabel={label}
     >

@@ -1,13 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import {
-  Check,
-  CircleCheck,
-  Circle,
-  ChevronRight,
-  FolderPlus,
-  WifiOff,
-  X,
-} from 'lucide-react-native';
+import { Check, CircleCheck, Circle, ChevronRight, FolderPlus, WifiOff } from 'lucide-react-native';
 import * as React from 'react';
 import { AccessibilityInfo, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +9,7 @@ import { SearchField } from '@/components/search-filter-bar/search-field';
 import { ControlledSheet } from '@/components/ui/action-sheet';
 import { Icon } from '@/components/ui/icon';
 import { runAfterSheetsClose } from '@/components/ui/sheet';
+import { SheetHeader } from '@/components/ui/sheet-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -128,8 +121,6 @@ export function ProjectPickerSheet({
   };
 
   const title = mode === 'add' ? LS.picker.addTitle : LS.picker.moveTitle;
-  const ios = Platform.OS === 'ios';
-  const showLeading = mode === 'move' || !ios;
 
   return (
     <ControlledSheet
@@ -140,41 +131,20 @@ export function ProjectPickerSheet({
       portalHost={HOST}
     >
       <View style={{ flexShrink: 1, paddingBottom: insets.bottom + 8 }}>
-        <View className="min-h-12 flex-row items-center px-2">
-          <View className="min-w-16 items-start">
-            {showLeading ? (
-              <Pressable
-                testID={TestIds.projectPicker.cancel}
-                onPress={onClose}
-                role="button"
-                accessibilityLabel={ios ? LS.picker.cancel : LS.picker.close}
-                className="min-h-12 justify-center px-2"
-              >
-                {ios ? (
-                  <Text className="text-primary">{LS.picker.cancel}</Text>
-                ) : (
-                  <Icon as={X} size={22} className="text-foreground" />
-                )}
-              </Pressable>
-            ) : null}
-          </View>
-          <Text variant="headline" role="heading" className="flex-1 text-center">
-            {title}
-          </Text>
-          <View className="min-w-16 items-end">
-            {mode === 'add' ? (
-              <Pressable
-                testID={TestIds.projectPicker.done}
-                onPress={onClose}
-                role="button"
-                accessibilityLabel={LS.picker.done}
-                className="min-h-12 justify-center px-2"
-              >
-                <Text className="font-semibold text-primary">{LS.picker.done}</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        </View>
+        {/* Add applies each tap at once, so it ends in "Done"; Move closes with ×. */}
+        {mode === 'add' ? (
+          <SheetHeader
+            title={title}
+            action={{ label: LS.picker.done, onPress: onClose, testID: TestIds.projectPicker.done }}
+          />
+        ) : (
+          <SheetHeader
+            title={title}
+            onClose={onClose}
+            closeLabel={LS.picker.close}
+            closeTestID={TestIds.projectPicker.cancel}
+          />
+        )}
         <View className="gap-1 px-4 pb-2">
           <Text variant="footnote" className="text-muted-foreground" numberOfLines={2}>
             {[task.title, shortId].filter(Boolean).join(' · ')}
@@ -191,11 +161,14 @@ export function ProjectPickerSheet({
             value={search}
             onChangeText={setSearch}
             placeholder={LS.picker.search}
-            surface="sheet"
             className="mx-4 mb-2"
           />
         ) : null}
-        {mode === 'move' && taskProject ? <CurrentRow project={taskProject} /> : null}
+        {mode === 'move' && taskProject ? (
+          <View className="mx-4 mb-2 overflow-hidden rounded-group bg-card">
+            <CurrentRow project={taskProject} />
+          </View>
+        ) : null}
         {candidates.length === 0 && loading ? (
           <View
             testID={TestIds.projectPicker.loading}
@@ -217,21 +190,24 @@ export function ProjectPickerSheet({
           </ScrollView>
         ) : (
           <ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled">
-            {listed.map((p) => (
-              <PickerRow
-                key={p.id}
-                mode={mode}
-                project={p}
-                task={task}
-                mirrorId={mirrorId}
-                addedHere={addedHere.has(p.id)}
-                offline={offlineRow === p.id}
-                onAdd={add}
-                onUndo={undo}
-                onMove={pickMove}
-              />
-            ))}
-            <Text variant="footnote" className="px-4 pb-2 pt-3 text-muted-foreground">
+            {/* One filled group, as on screens (audit F8). */}
+            <View className="mx-4 overflow-hidden rounded-group bg-card">
+              {listed.map((p) => (
+                <PickerRow
+                  key={p.id}
+                  mode={mode}
+                  project={p}
+                  task={task}
+                  mirrorId={mirrorId}
+                  addedHere={addedHere.has(p.id)}
+                  offline={offlineRow === p.id}
+                  onAdd={add}
+                  onUndo={undo}
+                  onMove={pickMove}
+                />
+              ))}
+            </View>
+            <Text variant="footnote" className="px-8 pb-2 pt-2 text-muted-foreground">
               {mode === 'add' ? LS.picker.addFootnote : LS.picker.moveFootnote}
             </Text>
           </ScrollView>

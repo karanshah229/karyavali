@@ -128,10 +128,10 @@ describe('SearchField', () => {
     expect(screen.getByTestId('f.search')).toHaveProp('value', '');
   });
 
-  it('flips its fill on a sheet so it still stands out from the surface', async () => {
-    await render(<Field surface="sheet" />);
+  it('takes the --card fill, which a sheet remaps above its own surface', async () => {
+    await render(<Field />);
     const box = fieldBox('f.search');
-    expect(box).toContain('bg-background');
+    expect(box).toContain('bg-card');
     expect(box).toContain('border-border');
   });
 

@@ -10,6 +10,7 @@ import { PersonAvatar } from '@/components/person-avatar';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Sheet, type SheetRef } from '@/components/ui/sheet';
+import { SheetHeader } from '@/components/ui/sheet-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -203,28 +204,25 @@ export function TimeSpentBody({
 
   return (
     <View testID={TestIds.timeSpent.sheet} className="flex-shrink">
-      <View className="min-h-12 flex-row items-center justify-between px-4">
-        <Text variant="title3" role="heading">
-          {M.time.title}
-        </Text>
-        <Button
-          variant="ghost"
-          testID={TestIds.timeSpent.done}
-          onPress={() => {
+      {/* Entries save on "Log"; "Done" closes (and keeps an edit in progress). */}
+      <SheetHeader
+        title={M.time.title}
+        action={{
+          label: M.time.done,
+          onPress: () => {
             flushEdit();
             onDone();
-          }}
-        >
-          <Text className="text-primary">{M.time.done}</Text>
-        </Button>
-      </View>
+          },
+          testID: TestIds.timeSpent.done,
+        }}
+      />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="gap-3 px-4 pb-2">
         {canLog ? (
           <View className="gap-3">
             {editing ? (
               <View
                 testID={TestIds.timeSpent.editingBar}
-                className="min-h-12 flex-row items-center gap-2 rounded-lg bg-muted px-3"
+                className="min-h-12 flex-row items-center gap-2 rounded-group bg-card pl-4 pr-1"
               >
                 <Text className="flex-1 font-semibold">{M.time.editing}</Text>
                 <Pressable
@@ -280,7 +278,7 @@ export function TimeSpentBody({
               accessibilityLabel={M.time.note}
               {...noteKeys}
               maxLength={TIME_LOG_LIMITS.note}
-              className="min-h-12 rounded-md border border-input bg-card px-3 py-2 text-foreground ios:text-body-ios android:text-body-android"
+              className="min-h-12 rounded-control border border-input bg-card px-3 py-2 text-foreground ios:text-body-ios android:text-body-android"
             />
             <Button
               testID={TestIds.timeSpent.log}
@@ -350,7 +348,7 @@ export function TimeSpentBody({
                     className={cn(
                       'min-h-12 flex-row items-start gap-3 rounded-lg px-1 py-2',
                       fresh === entry.id && 'bg-primary-tint',
-                      editing === entry.id && 'bg-muted',
+                      editing === entry.id && 'bg-card',
                     )}
                     accessible
                     accessibilityLabel={[
@@ -478,7 +476,7 @@ function NumberField({
         placeholder="0"
         placeholderTextColor={colors.mutedForeground}
         accessibilityLabel={label}
-        className="min-h-12 rounded-md border border-input bg-card px-3 py-2 text-foreground ios:text-body-ios android:text-body-android"
+        className="min-h-12 rounded-control border border-input bg-card px-3 py-2 text-foreground ios:text-body-ios android:text-body-android"
         style={{ fontVariant: ['tabular-nums'] }}
       />
     </View>

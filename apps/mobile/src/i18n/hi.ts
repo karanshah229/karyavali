@@ -4,6 +4,8 @@ import type { Strings } from './en';
 /** Hindi (Devanagari). Missing keys fall back to English; see .ai/engineering/i18n.md. */
 export const hi: Translation<Strings> = {
   common: {
+    close: 'बंद करें',
+    back: 'वापस',
     cancel: 'रद्द करें',
     done: 'हो गया',
     save: 'सेव करें',

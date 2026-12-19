@@ -14,9 +14,11 @@ import {
 
 import { ErrorLine } from '@/components/error-line';
 import { ControlledSheet } from '@/components/ui/action-sheet';
+import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { SheetTextInput } from '@/components/ui/sheet';
+import { SheetFooter, SheetHeader } from '@/components/ui/sheet-header';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
@@ -135,6 +137,8 @@ function Editor({
   const errors = draftErrors(draft, project.fieldDefs, fieldId ?? undefined);
   const valid = draftValid(draft, project.fieldDefs, fieldId ?? undefined);
   const canAdd = !readOnly && valid && !fieldId;
+  /** A new field the person can add: the footer holds "Add". */
+  const adding = !fieldId && !readOnly;
   const [nameReverted, setNameReverted] = React.useState<string | null>(null);
 
   const add = () => {
@@ -227,56 +231,24 @@ function Editor({
     : 0;
 
   const inputClass =
-    'min-h-12 rounded-md border border-input bg-card px-3 text-foreground ios:text-body-ios android:text-body-android';
+    'min-h-12 rounded-control border border-input bg-card px-3 text-foreground ios:text-body-ios android:text-body-android';
 
   return (
-    <View className="flex-1" style={{ paddingBottom: insets.bottom + 8 }}>
-      <View className="min-h-12 flex-row items-center px-2">
-        {fieldId ? (
-          <View className="min-w-16" />
-        ) : (
-          <Pressable
-            testID={TestIds.editField.cancel}
-            onPress={onCancel}
-            role="button"
-            accessibilityLabel={FS.edit.cancel}
-            className="min-h-12 min-w-16 justify-center px-2"
-          >
-            <Text className="text-primary">{FS.edit.cancel}</Text>
-          </Pressable>
-        )}
-        <Text variant="headline" role="heading" className="flex-1 text-center">
-          {fieldId ? FS.edit.editTitle : FS.edit.newTitle}
-        </Text>
-        {fieldId ? (
-          <Pressable
-            testID={TestIds.editField.done}
-            onPress={done}
-            role="button"
-            accessibilityLabel={FS.edit.done}
-            className="min-h-12 min-w-16 items-end justify-center px-2"
-          >
-            <Text className="font-semibold text-primary">{FS.edit.done}</Text>
-          </Pressable>
-        ) : readOnly ? (
-          <View className="min-w-16" />
-        ) : (
-          <Pressable
-            testID={TestIds.editField.save}
-            onPress={add}
-            disabled={!canAdd}
-            role="button"
-            accessibilityLabel={FS.edit.add}
-            accessibilityState={{ disabled: !canAdd }}
-            className={cn(
-              'min-h-12 min-w-16 items-end justify-center px-2',
-              !canAdd && 'opacity-40',
-            )}
-          >
-            <Text className="font-semibold text-primary">{FS.edit.add}</Text>
-          </Pressable>
-        )}
-      </View>
+    <View className="flex-1" style={{ paddingBottom: adding ? 0 : insets.bottom + 8 }}>
+      {/* Edit saves as you go ("Done" closes); New closes with × and adds from the footer. */}
+      {fieldId ? (
+        <SheetHeader
+          title={FS.edit.editTitle}
+          action={{ label: FS.edit.done, onPress: done, testID: TestIds.editField.done }}
+        />
+      ) : (
+        <SheetHeader
+          title={FS.edit.newTitle}
+          onClose={onCancel}
+          closeLabel={FS.edit.cancel}
+          closeTestID={TestIds.editField.cancel}
+        />
+      )}
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, gap: 16 }}
@@ -318,7 +290,7 @@ function Editor({
           <View className="gap-1.5">
             <View
               testID={TestIds.editField.typeLocked}
-              className="min-h-12 flex-row items-center gap-3 rounded-lg bg-card px-3"
+              className="min-h-12 flex-row items-center gap-3 rounded-group bg-card px-3"
               accessible
               accessibilityLabel={`${FS.edit.type}, ${FS.types[def.type]}`}
             >
@@ -336,7 +308,7 @@ function Editor({
             <Text variant="section" role="heading">
               {FS.edit.typeSection}
             </Text>
-            <View role="radiogroup" className="overflow-hidden rounded-lg bg-card">
+            <View role="radiogroup" className="overflow-hidden rounded-group bg-card">
               {FIELD_TYPES.map((type: FieldType, i) => {
                 const checked = draft.type === type;
                 return (
@@ -387,7 +359,7 @@ function Editor({
             <Text variant="section" role="heading">
               {FS.edit.options}
             </Text>
-            <View className="overflow-hidden rounded-lg bg-card">
+            <View className="overflow-hidden rounded-group bg-card">
               {draft.options.map((o, i) => (
                 <View
                   key={o.id}
@@ -497,12 +469,24 @@ function Editor({
             onPress={() => onDelete(fieldId)}
             role="button"
             accessibilityLabel={FS.edit.deleteField}
-            className="min-h-12 items-center justify-center rounded-lg bg-card active:bg-accent"
+            className="min-h-12 items-center justify-center rounded-group bg-card active:bg-accent"
           >
             <Text className="text-destructive">{FS.edit.deleteField}</Text>
           </Pressable>
         ) : null}
       </ScrollView>
+      {adding ? (
+        <SheetFooter>
+          <Button
+            testID={TestIds.editField.save}
+            onPress={add}
+            disabled={!canAdd}
+            accessibilityLabel={FS.edit.add}
+          >
+            <Text>{FS.edit.add}</Text>
+          </Button>
+        </SheetFooter>
+      ) : null}
       <ConfirmDialog
         open={pendingDelete !== null}
         onClose={() => setPendingDelete(null)}
