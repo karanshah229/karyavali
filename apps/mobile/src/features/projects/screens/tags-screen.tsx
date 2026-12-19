@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LIMITS, ruleReferences, validateTagName, type Tag } from '@karyavali/shared';
 
 import { EmptyState, hiddenWhileEmpty } from '@/components/empty-state';
+import { ListRow, ListSection } from '@/components/list-row';
 import { ControlledSheet } from '@/components/ui/action-sheet';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -91,7 +92,7 @@ export function TagsScreen() {
       />
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        contentContainerClassName="grow gap-3 p-4 pb-12"
+        contentContainerClassName="grow p-gutter pb-12"
       >
         {entries.length === 0 ? (
           <EmptyState
@@ -106,43 +107,39 @@ export function TagsScreen() {
             }
           />
         ) : (
-          <View className="overflow-hidden rounded-xl">
-            {entries.map(([id, tag], i) => {
+          <ListSection>
+            {entries.map(([id, tag]) => {
               const n = countOf(id);
               const count = plural(n, { one: PS.tags.countOne, other: PS.tags.count });
               return (
-                <Pressable
+                <ListRow
                   key={id}
                   testID={TestIds.tags.row(id)}
-                  disabled={!editable}
-                  onPress={() => setEditing({ id, tag })}
-                  role="button"
-                  accessibilityLabel={`${tag.name}, ${count}`}
-                  className={cn(
-                    'min-h-12 flex-row items-center gap-3 bg-card px-4 py-3 active:bg-accent',
-                    i < entries.length - 1 && 'border-b border-border',
-                  )}
-                >
-                  <View className={cn('size-3 rounded-full', TAG_COLOR_CLASSES[tag.color]?.dot)} />
-                  <Text className="flex-1">{tag.name}</Text>
-                  <Text variant="muted">{count}</Text>
-                </Pressable>
+                  // The dot sits in an icon-wide column, so the names line up with "New tag".
+                  avatar={
+                    <View className="size-5 items-center justify-center">
+                      <View
+                        className={cn('size-3 rounded-pill', TAG_COLOR_CLASSES[tag.color]?.dot)}
+                      />
+                    </View>
+                  }
+                  title={tag.name}
+                  value={count}
+                  onPress={editable ? () => setEditing({ id, tag }) : undefined}
+                />
               );
             })}
-          </View>
+            {editable ? (
+              <ListRow
+                testID={TestIds.tags.newTag}
+                icon={Plus}
+                title={newTagLabel}
+                primary
+                onPress={openNew}
+              />
+            ) : null}
+          </ListSection>
         )}
-        {editable && entries.length > 0 ? (
-          <Pressable
-            testID={TestIds.tags.newTag}
-            onPress={openNew}
-            role="button"
-            accessibilityLabel={newTagLabel}
-            className="min-h-12 flex-row items-center gap-2 rounded-xl bg-card px-4 active:bg-accent"
-          >
-            <Icon as={Plus} size={20} className="text-primary" />
-            <Text className="text-primary">{newTagLabel}</Text>
-          </Pressable>
-        ) : null}
       </ScrollView>
       <ControlledSheet
         open={editing !== null}

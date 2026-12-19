@@ -1,17 +1,16 @@
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import {
-  Check,
   ChevronDown,
-  ChevronRight,
   ChevronUp,
   FileQuestion,
   Minus,
   Plus,
+  Trash2,
   TriangleAlert,
   X,
 } from 'lucide-react-native';
 import * as React from 'react';
-import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import {
@@ -33,9 +32,10 @@ import {
 
 import { EmptyState } from '@/components/empty-state';
 import { ErrorLine } from '@/components/error-line';
+import { FormField } from '@/components/form-field';
+import { ListRow, ListSection } from '@/components/list-row';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
-import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useMembers, useProject, useProjectRole, type ProjectDoc } from '@/data';
@@ -437,7 +437,7 @@ function Editor({
       <KeyboardAwareScrollView
         keyboardShouldPersistTaps="handled"
         bottomOffset={24}
-        contentContainerStyle={{ padding: 16, gap: 20, paddingBottom: 64 }}
+        contentContainerStyle={{ padding: 16, gap: 24, paddingBottom: 64 }}
       >
         {paused ? (
           <View
@@ -461,10 +461,7 @@ function Editor({
           </Text>
         </View>
 
-        <View className="gap-1.5">
-          <Text variant="subhead" className="px-1 font-semibold">
-            {RS.editor.name}
-          </Text>
+        <FormField label={RS.editor.name}>
           <TextInput
             testID={TestIds.editRule.nameInput}
             value={draft.name}
@@ -475,9 +472,9 @@ function Editor({
             placeholderTextColor={colors.mutedForeground}
             accessibilityLabel={RS.editor.name}
             {...nameKeys}
-            className="min-h-12 rounded-md border border-input bg-card px-3 text-foreground ios:text-body-ios android:text-body-android"
+            className="min-h-12 rounded-control border border-input bg-card px-3 text-foreground ios:text-body-ios android:text-body-android"
           />
-        </View>
+        </FormField>
 
         <Section title={RS.editor.when}>
           <Row
@@ -503,7 +500,7 @@ function Editor({
                   ? undefined
                   : () => setPage({ kind: 'condition', index: i })
               }
-              trailing={
+              accessory={
                 readOnly ? null : (
                   <IconButton
                     testID={TestIds.editRule.conditionRemove(i)}
@@ -539,7 +536,7 @@ function Editor({
               onPress={
                 readOnly || !needsValue(a) ? undefined : () => setPage({ kind: 'action', index: i })
               }
-              trailing={
+              accessory={
                 readOnly ? null : (
                   <View className="flex-row">
                     {draft.actions.length > 1 ? (
@@ -593,33 +590,22 @@ function Editor({
         </Section>
 
         {/* The whole 48 dp row is the one switch, labelled once (J21; the 28 dp switch read "On, on"). */}
-        <Pressable
-          testID={TestIds.editRule.enabled}
-          disabled={enabledLocked}
-          onPress={() => edit({ type: 'enabled', enabled: !draft.enabled })}
-          role="switch"
-          accessibilityLabel={RS.editor.on}
-          accessibilityState={{ checked: draft.enabled, disabled: enabledLocked }}
-          className="min-h-12 flex-row items-center gap-3 rounded-xl bg-card px-4 active:bg-accent"
-        >
-          <Text className="flex-1">{RS.editor.on}</Text>
-          <Switch
-            checked={draft.enabled}
+        <ListSection>
+          <ListRow
+            testID={TestIds.editRule.enabled}
+            title={RS.editor.on}
             disabled={enabledLocked}
-            onCheckedChange={(enabled) => edit({ type: 'enabled', enabled })}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
+            switch={{
+              checked: draft.enabled,
+              onCheckedChange: (enabled) => edit({ type: 'enabled', enabled }),
+            }}
           />
-        </Pressable>
+        </ListSection>
 
         {ruleId ? (
           <Section title={RS.editor.recentRuns}>
             {runs.length === 0 ? (
-              <Text
-                testID={TestIds.editRule.runsEmpty}
-                variant="muted"
-                className="rounded-xl bg-card px-4 py-3"
-              >
+              <Text testID={TestIds.editRule.runsEmpty} variant="muted" className="px-gutter py-3">
                 {RS.editor.noRuns}
               </Text>
             ) : (
@@ -637,15 +623,15 @@ function Editor({
         ) : null}
 
         {ruleId && !readOnly ? (
-          <Pressable
-            testID={TestIds.editRule.delete}
-            onPress={() => setDeleteOpen(true)}
-            role="button"
-            accessibilityLabel={RS.editor.deleteRule}
-            className="min-h-12 items-center justify-center rounded-xl bg-card active:bg-accent"
-          >
-            <Text className="text-destructive">{RS.editor.deleteRule}</Text>
-          </Pressable>
+          <ListSection>
+            <ListRow
+              testID={TestIds.editRule.delete}
+              icon={Trash2}
+              title={RS.editor.deleteRule}
+              destructive
+              onPress={() => setDeleteOpen(true)}
+            />
+          </ListSection>
         ) : null}
       </KeyboardAwareScrollView>
 
@@ -830,8 +816,8 @@ function NumberConditionPage({
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ padding: 16, gap: 12 }}
     >
-      <View className="overflow-hidden rounded-xl">
-        {ops.map((o, i) => {
+      <ListSection>
+        {ops.map((o) => {
           const op = o.key === 'has-value' ? 'has_value' : o.key;
           const checked = c.op === op;
           return (
@@ -840,8 +826,6 @@ function NumberConditionPage({
               testID={TestIds.editRule.value(o.key)}
               label={o.label}
               checked={checked}
-              radio
-              first={i === 0}
               onPress={() =>
                 onChange({
                   ...c,
@@ -857,7 +841,7 @@ function NumberConditionPage({
             />
           );
         })}
-      </View>
+      </ListSection>
       {numeric ? (
         <TextInput
           testID={TestIds.editRule.valueInput}
@@ -868,7 +852,7 @@ function NumberConditionPage({
           placeholderTextColor={colors.mutedForeground}
           accessibilityLabel={RS.editor.number}
           {...valueKeys}
-          className="min-h-12 rounded-md border border-input bg-card px-3 text-foreground ios:text-body-ios android:text-body-android"
+          className="min-h-12 rounded-control border border-input bg-card px-3 text-foreground ios:text-body-ios android:text-body-android"
         />
       ) : null}
       <DoneButton onPress={onDone} />
@@ -989,29 +973,25 @@ function DueValuePage({
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ padding: 16, gap: 12 }}
     >
-      <View className="overflow-hidden rounded-xl">
+      <ListSection>
         <ItemRow
-          first
-          radio
           label={RS.actions.today}
           checked={v?.mode === 'today'}
           testID={TestIds.editRule.value('today')}
           onPress={() => set({ mode: 'today' })}
         />
         <ItemRow
-          radio
           label={RS.actions.tomorrow}
           checked={v?.mode === 'tomorrow'}
           testID={TestIds.editRule.value('tomorrow')}
           onPress={() => set({ mode: 'tomorrow' })}
         />
         <ItemRow
-          radio
           label={plural(days, { one: RS.actions.inDaysOne, other: RS.actions.inDays })}
           checked={v?.mode === 'in_days'}
           testID={TestIds.editRule.value('in-days')}
           onPress={() => set({ mode: 'in_days', days }, false)}
-          trailing={
+          accessory={
             <View testID={TestIds.editRule.dueDays} className="flex-row items-center">
               <IconButton
                 icon={Minus}
@@ -1030,13 +1010,12 @@ function DueValuePage({
           }
         />
         <ItemRow
-          radio
           label={RS.actions.remove}
           checked={v?.mode === 'remove'}
           testID={TestIds.editRule.value('remove')}
           onPress={() => set({ mode: 'remove' })}
         />
-      </View>
+      </ListSection>
       <DoneButton onPress={onDone} />
     </ScrollView>
   );
@@ -1083,15 +1062,13 @@ function TypedValuePage({
         placeholderTextColor={colors.mutedForeground}
         accessibilityLabel={def?.name ?? RS.editor.value}
         {...valueKeys}
-        className="min-h-12 rounded-md border border-input bg-card px-3 text-foreground ios:text-body-ios android:text-body-android"
+        className="min-h-12 rounded-control border border-input bg-card px-3 text-foreground ios:text-body-ios android:text-body-android"
       />
       {def && a.value !== undefined && a.value !== null ? (
         <Text variant="muted">{fieldDisplay(def, a.value) ?? ''}</Text>
       ) : null}
-      <View className="overflow-hidden rounded-xl">
+      <ListSection>
         <ItemRow
-          first
-          radio
           label={RS.actions.clear}
           checked={a.value === null}
           testID={TestIds.editRule.value('clear')}
@@ -1101,7 +1078,7 @@ function TypedValuePage({
             onDone();
           }}
         />
-      </View>
+      </ListSection>
       <DoneButton onPress={onDone} />
     </ScrollView>
   );
@@ -1128,83 +1105,70 @@ function PickList<T>({
   return (
     <ScrollView
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 48 }}
+      contentContainerClassName="gap-groups p-gutter pb-12"
     >
       {groups.map((g) => (
-        <View key={g.title || 'all'} className="gap-2">
-          {g.title ? (
-            <Text variant="section" role="heading" className="px-4">
-              {g.title}
-            </Text>
-          ) : null}
-          <View className="overflow-hidden rounded-xl">
-            {g.items.map((item, i) => (
-              <ItemRow
-                key={item.key}
-                testID={item.testID ?? TestIds.editRule.value(item.key)}
-                label={item.label}
-                detail={item.detail}
-                category={item.category}
-                checked={selected.includes(item.key)}
-                radio={!multi}
-                multi={multi}
-                first={i === 0}
-                onPress={() => onPick(item)}
-              />
-            ))}
-          </View>
-        </View>
+        <ListSection key={g.title || 'all'} header={g.title || undefined}>
+          {g.items.map((item) => (
+            <ItemRow
+              key={item.key}
+              testID={item.testID ?? TestIds.editRule.value(item.key)}
+              label={item.label}
+              detail={item.detail}
+              category={item.category}
+              checked={selected.includes(item.key)}
+              multi={multi}
+              onPress={() => onPick(item)}
+            />
+          ))}
+        </ListSection>
       ))}
       {multi && onDone ? <DoneButton onPress={onDone} /> : null}
     </ScrollView>
   );
 }
 
+/** A choice on a value page: radio (one value) or checkbox (several), check when chosen. */
 function ItemRow({
   label,
   detail,
   checked,
-  radio,
   multi,
-  first,
   category,
-  trailing,
+  accessory,
   onPress,
   testID,
 }: {
   label: string;
   detail?: string;
   checked: boolean;
-  radio?: boolean;
   multi?: boolean;
-  first?: boolean;
   category?: (typeof STATUS_CATEGORIES)[number];
-  trailing?: React.ReactNode;
+  accessory?: React.ReactNode;
   onPress(): void;
   testID?: string;
 }) {
   return (
-    <Pressable
+    <ListRow
       testID={testID}
+      // The status type icon keeps its colour: it carries meaning (P11).
+      avatar={
+        category ? (
+          <Icon
+            as={STATUS_ICON[category]}
+            size="md"
+            scaleWithText
+            className={STATUS_CLASS[category]}
+          />
+        ) : undefined
+      }
+      title={label}
+      subtitle={detail}
+      selected={checked}
+      selectionRole={multi ? 'checkbox' : 'radio'}
+      accessory={accessory}
       onPress={onPress}
-      role={multi ? 'checkbox' : radio ? 'radio' : 'button'}
-      accessibilityLabel={[label, detail].filter(Boolean).join(', ')}
-      accessibilityState={{ checked }}
-      className={cn(
-        'min-h-12 flex-row items-center gap-3 bg-card px-4 py-2 active:bg-accent',
-        !first && 'border-t border-border',
-      )}
-    >
-      {category ? (
-        <Icon as={STATUS_ICON[category]} size={18} className={STATUS_CLASS[category]} />
-      ) : null}
-      <View className="flex-1">
-        <Text>{label}</Text>
-        {detail ? <Text variant="muted">{detail}</Text> : null}
-      </View>
-      {trailing}
-      {checked ? <Icon as={Check} size={18} className="text-primary" /> : null}
-    </Pressable>
+    />
   );
 }
 
@@ -1218,27 +1182,20 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <View className="gap-2">
-      <Text variant="section" role="heading" className="px-4">
-        {title}
-      </Text>
-      <View className="overflow-hidden rounded-xl">{children}</View>
-      {footnote ? (
-        <Text variant="footnote" className="px-4 text-muted-foreground">
-          {footnote}
-        </Text>
-      ) : null}
-    </View>
+    <ListSection header={title} footer={footnote}>
+      {children}
+    </ListSection>
   );
 }
 
+/** A part of the rule (When, a condition, an action): opens its value page; controls beside it. */
 function Row({
   label,
   muted,
   error,
   errorTestID,
   onPress,
-  trailing,
+  accessory,
   testID,
   actions,
   onAction,
@@ -1248,48 +1205,35 @@ function Row({
   error: string | null;
   errorTestID?: string;
   onPress?: () => void;
-  trailing?: React.ReactNode;
+  accessory?: React.ReactNode;
   testID?: string;
   actions?: { name: string; label: string }[];
   onAction?(name: string): void;
 }) {
   return (
-    <View className="border-b border-border bg-card">
-      <View className="min-h-12 flex-row items-center">
-        <Pressable
-          testID={testID}
-          onPress={onPress}
-          disabled={!onPress}
-          role="button"
-          accessibilityLabel={label}
-          accessibilityActions={actions}
-          onAccessibilityAction={(e) => onAction?.(e.nativeEvent.actionName)}
-          className="min-h-12 flex-1 flex-row items-center gap-2 px-4 py-2 active:bg-accent"
-        >
-          <Text className={cn('flex-1', muted && 'text-muted-foreground')}>{label}</Text>
-          {onPress && Platform.OS === 'ios' ? (
-            <Icon as={ChevronRight} size={16} className="text-muted-foreground" />
-          ) : null}
-        </Pressable>
-        {trailing}
-      </View>
-      {error ? <ErrorLine testID={errorTestID} message={error} className="px-4 pb-2" /> : null}
-    </View>
+    <ListRow
+      testID={testID}
+      title={label}
+      richTitle={muted ? <Text className="text-muted-foreground">{label}</Text> : undefined}
+      detail={error ? <ErrorLine testID={errorTestID} message={error} /> : null}
+      navigates={!!onPress}
+      onPress={onPress}
+      accessibilityActions={actions}
+      onAccessibilityAction={(e) => onAction?.(e.nativeEvent.actionName)}
+      accessory={accessory}
+    />
   );
 }
 
 function AddRow({ label, onPress, testID }: { label: string; onPress(): void; testID: string }) {
   return (
-    <Pressable
+    <ListRow
       testID={testID}
+      icon={Plus}
+      title={label.replace('+ ', '')}
+      primary
       onPress={onPress}
-      role="button"
-      accessibilityLabel={label.replace('+ ', '')}
-      className="min-h-12 flex-row items-center gap-2 bg-card px-4 active:bg-accent"
-    >
-      <Icon as={Plus} size={18} className="text-primary" />
-      <Text className="text-primary">{label.replace('+ ', '')}</Text>
-    </Pressable>
+    />
   );
 }
 
@@ -1316,7 +1260,7 @@ function IconButton({
       accessibilityState={{ disabled: !!disabled }}
       className={cn('size-12 items-center justify-center', disabled && 'opacity-30')}
     >
-      <Icon as={icon} size={18} className="text-muted-foreground" />
+      <Icon as={icon} size="md" className="text-muted-foreground" />
     </Pressable>
   );
 }
@@ -1328,7 +1272,7 @@ function DoneButton({ onPress }: { onPress(): void }) {
       onPress={onPress}
       role="button"
       accessibilityLabel={RS.editor.done}
-      className="min-h-12 items-center justify-center rounded-xl bg-primary active:opacity-80"
+      className="min-h-12 items-center justify-center rounded-control bg-primary active:opacity-80"
     >
       <Text className="font-semibold text-primary-foreground">{RS.editor.done}</Text>
     </Pressable>
@@ -1353,23 +1297,25 @@ function RunRow({
   });
   const when = run.atMs ? formatTimeAgo(run.atMs, nowMs, true) : '';
   return (
-    <Pressable
+    <ListRow
       testID={TestIds.editRule.run(run.id)}
-      onPress={onOpen}
-      role="button"
-      accessibilityLabel={[run.shortId, run.title, line, when].filter(Boolean).join(', ')}
-      className="min-h-12 gap-0.5 border-b border-border bg-card px-4 py-2 active:bg-accent"
-    >
-      <Text numberOfLines={1}>
-        {run.shortId ? <Text className="text-muted-foreground">{`${run.shortId} `}</Text> : null}
-        {run.title}
-      </Text>
-      <Text variant="muted">{line}</Text>
-      {when ? (
-        <Text variant="caption" className="text-muted-foreground">
-          {when}
+      title={run.title}
+      richTitle={
+        <Text numberOfLines={1}>
+          {run.shortId ? <Text className="text-muted-foreground">{`${run.shortId} `}</Text> : null}
+          {run.title}
         </Text>
-      ) : null}
-    </Pressable>
+      }
+      subtitle={line}
+      detail={
+        when ? (
+          <Text variant="caption" className="text-muted-foreground">
+            {when}
+          </Text>
+        ) : null
+      }
+      accessibilityLabel={[run.shortId, run.title, line, when].filter(Boolean).join(', ')}
+      onPress={onOpen}
+    />
   );
 }

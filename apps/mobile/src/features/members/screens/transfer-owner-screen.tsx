@@ -1,7 +1,8 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import * as React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
 
+import { ListRow, ListSection } from '@/components/list-row';
 import { PersonAvatar } from '@/components/person-avatar';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Text } from '@/components/ui/text';
@@ -10,7 +11,6 @@ import { callableErrorCode, transferOwnership, useMembers } from '@/data';
 import { useIsOnline } from '@/hooks/use-network';
 import { fmt } from '@/i18n';
 import { section } from '@/i18n/section';
-import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
 import { transferCandidates } from '../domain/members';
@@ -59,12 +59,12 @@ export function TransferOwnerScreen() {
   return (
     <View className="flex-1 bg-background">
       <Stack.Screen options={{ title: T.title }} />
-      <ScrollView contentContainerClassName="gap-3 p-4">
+      <ScrollView contentContainerClassName="gap-stack p-gutter">
         {!online ? (
           <Text
             testID={TestIds.members.transferOffline}
             variant="footnote"
-            className="px-4 text-muted-foreground"
+            className="px-gutter text-muted-foreground"
           >
             {T.offline}
           </Text>
@@ -72,42 +72,34 @@ export function TransferOwnerScreen() {
         {error ? (
           <Text
             variant="footnote"
-            className="px-4 text-destructive"
+            className="px-gutter text-destructive"
             accessibilityLiveRegion="polite"
           >
             {error}
           </Text>
         ) : null}
-        <View className="overflow-hidden rounded-xl bg-card">
+        <ListSection>
           {sorted.length === 0 && !members.loading ? (
-            <Text variant="muted" className="px-4 py-3">
+            <Text variant="muted" className="px-gutter py-3">
               {T.empty}
             </Text>
           ) : null}
-          {sorted.map((m, i) => {
+          {sorted.map((m) => {
             const info = directory.get(m.personId);
             return (
-              <Pressable
+              <ListRow
                 key={m.personId}
                 testID={TestIds.members.transferRow(m.personId)}
+                avatar={<PersonAvatar name={info.name} uri={info.avatarUrl} />}
+                title={info.name}
+                selected={choice === m.personId}
                 disabled={!online || busy}
+                trailing={busy && pendingId === m.personId ? <ActivityIndicator /> : null}
                 onPress={() => setChoice(m.personId)}
-                role="radio"
-                accessibilityState={{ checked: choice === m.personId, disabled: !online || busy }}
-                accessibilityLabel={info.name}
-                className={cn(
-                  'min-h-14 flex-row items-center gap-3 px-4 py-2 active:bg-accent',
-                  i > 0 && 'border-t border-border',
-                  !online && 'opacity-40',
-                )}
-              >
-                <PersonAvatar name={info.name} uri={info.avatarUrl} />
-                <Text className="flex-1">{info.name}</Text>
-                {busy && pendingId === m.personId ? <ActivityIndicator /> : null}
-              </Pressable>
+              />
             );
           })}
-        </View>
+        </ListSection>
       </ScrollView>
       <ConfirmDialog
         open={choice !== null && !busy}

@@ -29,6 +29,7 @@ import {
 } from '@karyavali/shared';
 
 import { EmptyState } from '@/components/empty-state';
+import { FormField } from '@/components/form-field';
 import { ListRow, ListSection } from '@/components/list-row';
 import { ActionSheet, ControlledSheet } from '@/components/ui/action-sheet';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -189,81 +190,82 @@ export function ProjectSettingsScreen() {
           <Text
             testID={TestIds.memberEntry.settingsOwnerOnly}
             variant="footnote"
-            className="text-muted-foreground"
+            className="px-gutter text-muted-foreground"
           >
             {PS.settings.ownerOnly}
           </Text>
         ) : null}
 
-        <View className="gap-3">
-          <Text variant="section" role="heading" className="px-4">
-            {PS.settings.details}
-          </Text>
-          <View
-            testID={TestIds.projectSettings.iconRow}
-            className="items-center gap-2 rounded-xl bg-card p-4"
-          >
+        <ListSection header={PS.settings.details}>
+          <View testID={TestIds.projectSettings.iconRow} className="items-center bg-card p-4">
             <ProjectIcon name={nameValue} color={project.color} avatar={project.avatar} size={56} />
           </View>
           {editable ? (
             // F-5l: one compact row; the colours open in a sheet.
-            <View className="overflow-hidden rounded-xl">
-              <ListRow
-                testID={TestIds.projectSettings.colorRow}
-                icon={Palette}
-                title={PS.settings.colour}
-                value={projectColorName(colorValue)}
-                trailing={
-                  <View
-                    style={{ backgroundColor: projectFill(colorValue, colorScheme) }}
-                    className="size-6 rounded-full"
-                  />
-                }
-                onPress={() => setColorOpen(true)}
-              />
-            </View>
+            <ListRow
+              testID={TestIds.projectSettings.colorRow}
+              icon={Palette}
+              title={PS.settings.colour}
+              value={projectColorName(colorValue)}
+              trailing={
+                <View
+                  style={{ backgroundColor: projectFill(colorValue, colorScheme) }}
+                  className="size-6 rounded-pill"
+                />
+              }
+              onPress={() => setColorOpen(true)}
+            />
           ) : null}
-          <Labeled label={PS.settings.name}>
-            <Input
-              testID={TestIds.projectSettings.nameInput}
-              value={nameValue}
-              onChangeText={nameField.onChangeText}
-              onBlur={nameField.onBlur}
-              editable={editable}
-              maxLength={LIMITS.projectName}
-              accessibilityLabel={PS.settings.name}
-              {...nameKeys}
-            />
-            {nameField.reverted !== null ? (
-              <Text
-                testID={TestIds.projectSettings.nameError}
-                variant="footnote"
-                className="px-1 text-destructive"
-                accessibilityLiveRegion="polite"
-              >
-                {fmt(PS.settings.nameReverted, { name: nameField.reverted })}
-              </Text>
-            ) : null}
-          </Labeled>
-          <Labeled label={PS.settings.description}>
-            <Input
-              testID={TestIds.projectSettings.descriptionInput}
-              value={descField.value}
-              onChangeText={descField.onChangeText}
-              onBlur={descField.onBlur}
-              editable={editable}
-              multiline
-              maxLength={LIMITS.projectDescription}
-              accessibilityLabel={PS.settings.description}
-              {...descriptionKeys}
-              className="min-h-24 py-3"
-              textAlignVertical="top"
-            />
-          </Labeled>
-        </View>
+        </ListSection>
+        <FormField label={PS.settings.name}>
+          <Input
+            testID={TestIds.projectSettings.nameInput}
+            value={nameValue}
+            onChangeText={nameField.onChangeText}
+            onBlur={nameField.onBlur}
+            editable={editable}
+            maxLength={LIMITS.projectName}
+            accessibilityLabel={PS.settings.name}
+            {...nameKeys}
+          />
+          {nameField.reverted !== null ? (
+            <Text
+              testID={TestIds.projectSettings.nameError}
+              variant="footnote"
+              className="px-gutter text-destructive"
+              accessibilityLiveRegion="polite"
+            >
+              {fmt(PS.settings.nameReverted, { name: nameField.reverted })}
+            </Text>
+          ) : null}
+        </FormField>
+        <FormField label={PS.settings.description}>
+          <Input
+            testID={TestIds.projectSettings.descriptionInput}
+            value={descField.value}
+            onChangeText={descField.onChangeText}
+            onBlur={descField.onBlur}
+            editable={editable}
+            multiline
+            maxLength={LIMITS.projectDescription}
+            accessibilityLabel={PS.settings.description}
+            {...descriptionKeys}
+            className="min-h-24 py-3"
+            textAlignVertical="top"
+          />
+        </FormField>
 
         {shared ? (
-          <ListSection header={MS.settings.people}>
+          <ListSection
+            header={MS.settings.people}
+            // The three lines of help for Default completion (Owner only).
+            footer={
+              isOwner
+                ? [MS.settings.anyHelp, MS.settings.allHelp, MS.settings.defaultFootnote].join('\n')
+                : null
+            }
+            footerTestID={TestIds.projectSettings.completionHelp}
+          >
             <ListRow
               testID={TestIds.memberEntry.settingsMembersRow}
               icon={UsersRound}
@@ -284,20 +286,6 @@ export function ProjectSettingsScreen() {
             ) : null}
           </ListSection>
         ) : null}
-        {shared && isOwner ? (
-          <View testID={TestIds.projectSettings.completionHelp} className="-mt-4 gap-1 px-4">
-            <Text variant="footnote" className="text-muted-foreground">
-              {MS.settings.anyHelp}
-            </Text>
-            <Text variant="footnote" className="text-muted-foreground">
-              {MS.settings.allHelp}
-            </Text>
-            <Text variant="footnote" className="text-muted-foreground">
-              {MS.settings.defaultFootnote}
-            </Text>
-          </View>
-        ) : null}
-
         {editable ? (
           <ListSection header={PS.settings.board}>
             <ListRow
@@ -346,7 +334,7 @@ export function ProjectSettingsScreen() {
               trailing={
                 rulesPaused ? (
                   <View className="flex-row items-center gap-1">
-                    <Icon as={TriangleAlert} size={14} className="text-destructive" />
+                    <Icon as={TriangleAlert} size="sm" className="text-destructive" />
                     <Text variant="footnote" className="text-destructive">
                       {fmt(FS.settings.rulesPaused, { n: rulesPaused })}
                     </Text>
@@ -429,7 +417,7 @@ export function ProjectSettingsScreen() {
           <Text
             testID={TestIds.projectSettings.created}
             variant="footnote"
-            className="px-4 text-muted-foreground"
+            className="px-gutter text-muted-foreground"
           >
             {fmt(PS.settings.created, {
               name: isOwner ? PS.settings.you : '—',
@@ -503,30 +491,6 @@ export function ProjectSettingsScreen() {
             updateProject(project.id, { defaultCompletionMode: mode }),
         }))}
       />
-    </View>
-  );
-}
-
-function Labeled({
-  label,
-  help,
-  children,
-}: {
-  label: string;
-  help?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <View className="gap-1.5">
-      <Text variant="subhead" className="px-1 font-semibold">
-        {label}
-      </Text>
-      {children}
-      {help ? (
-        <Text variant="footnote" className="px-1 text-muted-foreground">
-          {help}
-        </Text>
-      ) : null}
     </View>
   );
 }

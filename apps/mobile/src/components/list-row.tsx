@@ -29,7 +29,10 @@ type ListPosition = { first: boolean; last: boolean };
 const ListPositionContext = React.createContext<ListPosition>({ first: true, last: true });
 
 type ListRowProps = {
+  /** Row text; also the screen-reader label (with subtitle and value) unless one is given. */
   title: string;
+  /** Shown in place of `title` when the text needs styling (names in bold, a muted "Choose…"). */
+  richTitle?: React.ReactNode;
   subtitle?: string | null;
   /** Lines the subtitle may take before it ends with "…" (default: all). */
   subtitleLines?: number;
@@ -51,6 +54,10 @@ type ListRowProps = {
   selected?: boolean;
   selectionRole?: 'radio' | 'checkbox';
   destructive?: boolean;
+  /** "Add …" rows and links: title and icon in `--primary` (O4). */
+  primary?: boolean;
+  /** Not pressable for now: dimmed and read as disabled. */
+  disabled?: boolean;
   testID?: string;
   accessibilityLabel?: string;
   accessibilityHint?: string;
@@ -58,6 +65,11 @@ type ListRowProps = {
   onAccessibilityAction?: (event: AccessibilityActionEvent) => void;
   /** Trailing control. On a row without `onPress` it stays its own screen-reader element. */
   trailing?: React.ReactNode;
+  /**
+   * Controls after the row's pressable part (Move up / Move down, a remove X, a rule's switch):
+   * outside the row's button, so each stays its own target and screen-reader element.
+   */
+  accessory?: React.ReactNode;
   className?: string;
 };
 
@@ -65,10 +77,12 @@ type ListRowProps = {
  * Row of a grouped list (design-tokens §7.1, audit P2/P11/P13): 48 minimum, 16 padding, wraps at
  * large text sizes, one accessible element with role button (radio or checkbox for choices,
  * switch with the switch slot). Leading column: icon or avatar; the text column starts after it,
- * and so does the hairline above the row when it is not first in its group.
+ * and so does the hairline above the row when it is not first in its group. Controls that act on
+ * their own (Move up, remove, a rule's switch) go in `accessory`, beside the row's button.
  */
 export function ListRow({
   title,
+  richTitle,
   subtitle,
   subtitleLines,
   value,
@@ -82,12 +96,15 @@ export function ListRow({
   selected,
   selectionRole = 'radio',
   destructive,
+  primary,
+  disabled,
   testID,
   accessibilityLabel,
   accessibilityHint,
   accessibilityActions,
   onAccessibilityAction,
   trailing,
+  accessory,
   className,
 }: ListRowProps) {
   const { first } = React.useContext(ListPositionContext);
@@ -96,6 +113,8 @@ export function ListRow({
   const stacked = useWindowDimensions().fontScale >= STACK_AT;
   const press = toggle ? () => toggle.onCheckedChange(!toggle.checked) : onPress;
   const pressable = !!press || !!onLongPress;
+  const hairline = first ? undefined : HAIRLINE_TOP;
+  const tone = destructive ? 'text-destructive' : primary ? 'text-primary' : undefined;
   // A row that is not pressable but has a control at the end: the text is one element and the
   // control another (P3 "Invite", the iOS time picker).
   const splitA11y = !pressable && !!trailing;
@@ -103,12 +122,7 @@ export function ListRow({
   const leading =
     avatar ??
     (icon ? (
-      <Icon
-        as={icon}
-        size="md"
-        scaleWithText
-        className={destructive ? 'text-destructive' : 'text-muted-foreground'}
-      />
+      <Icon as={icon} size="md" scaleWithText className={tone ?? 'text-muted-foreground'} />
     ) : null);
 
   const body = (
@@ -117,7 +131,7 @@ export function ListRow({
       accessible={splitA11y || undefined}
       accessibilityLabel={splitA11y ? label : undefined}
     >
-      <Text className={cn(destructive && 'text-destructive')}>{title}</Text>
+      {richTitle ?? <Text className={tone}>{title}</Text>}
       {subtitle ? (
         <Text variant="muted" numberOfLines={subtitleLines}>
           {subtitle}
@@ -130,11 +144,18 @@ export function ListRow({
 
   const content = (
     <>
-      {leading ? <View className="justify-center py-2 pr-3">{leading}</View> : null}
+      {leading ? (
+        <View className={cn('justify-center py-2 pr-3', disabled && 'opacity-40')}>{leading}</View>
+      ) : null}
       <View
-        className="min-h-12 flex-1 flex-row items-center gap-3 border-border py-3 pr-gutter"
+        className={cn(
+          'min-h-12 flex-1 flex-row items-center gap-3 border-border py-3',
+          // The accessory's 48 targets bring their own space at the end.
+          accessory ? 'pr-0' : 'pr-gutter',
+          disabled && 'opacity-40',
+        )}
         // A style, not the Tailwind hairline border width: on the web that class is invalid CSS.
-        style={first ? undefined : HAIRLINE_TOP}
+        style={hairline}
       >
         {body}
         {value && !stacked ? (
@@ -148,6 +169,7 @@ export function ListRow({
           <Switch
             checked={toggle.checked}
             onCheckedChange={toggle.onCheckedChange}
+            disabled={disabled}
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           />
@@ -160,45 +182,61 @@ export function ListRow({
       </View>
     </>
   );
-  const rowClass = cn('flex-row bg-card pl-gutter', className);
+  // With an accessory the row is two parts side by side: the pressable text part and the controls.
+  const rowClass = cn('flex-row pl-gutter', !accessory && cn('bg-card', className));
+  let main: React.ReactElement;
   if (!pressable) {
-    return (
+    main = (
       <View
         testID={testID}
-        className={rowClass}
+        className={cn(rowClass, accessory && 'flex-1')}
         accessible={!splitA11y}
         accessibilityLabel={splitA11y ? undefined : label}
         accessibilityHint={accessibilityHint}
+        accessibilityState={disabled ? { disabled } : undefined}
+        accessibilityActions={splitA11y ? undefined : accessibilityActions}
+        onAccessibilityAction={splitA11y ? undefined : onAccessibilityAction}
       >
         {content}
       </View>
     );
+  } else {
+    const isChoice = selected !== undefined;
+    const state = toggle
+      ? { checked: toggle.checked }
+      : isChoice
+        ? { checked: selected, selected }
+        : undefined;
+    main = (
+      <Pressable
+        testID={testID}
+        onPress={press}
+        onLongPress={onLongPress}
+        disabled={disabled}
+        className={cn(rowClass, accessory && 'flex-1', 'active:bg-accent')}
+        android_ripple={{ borderless: false }}
+        accessibilityRole={
+          toggle ? 'switch' : isChoice ? selectionRole : press ? 'button' : undefined
+        }
+        accessibilityState={disabled ? { ...state, disabled } : state}
+        accessibilityLabel={label}
+        accessibilityHint={accessibilityHint}
+        accessibilityActions={accessibilityActions}
+        onAccessibilityAction={onAccessibilityAction}
+      >
+        {content}
+      </Pressable>
+    );
   }
-  const isChoice = selected !== undefined;
+  if (!accessory) return main;
   return (
-    <Pressable
-      testID={testID}
-      onPress={press}
-      onLongPress={onLongPress}
-      className={cn(rowClass, 'active:bg-accent')}
-      android_ripple={{ borderless: false }}
-      accessibilityRole={
-        toggle ? 'switch' : isChoice ? selectionRole : press ? 'button' : undefined
-      }
-      accessibilityState={
-        toggle
-          ? { checked: toggle.checked }
-          : isChoice
-            ? { checked: selected, selected }
-            : undefined
-      }
-      accessibilityLabel={label}
-      accessibilityHint={accessibilityHint}
-      accessibilityActions={accessibilityActions}
-      onAccessibilityAction={onAccessibilityAction}
-    >
-      {content}
-    </Pressable>
+    <View className={cn('flex-row bg-card', className)}>
+      {main}
+      {/* The hairline runs on under the controls so the separator is one line. */}
+      <View className="flex-row items-center border-border pr-0.5" style={hairline}>
+        {accessory}
+      </View>
+    </View>
   );
 }
 
@@ -227,17 +265,19 @@ export function ListSection({
   children,
   footer,
   footerTestID,
+  testID,
   className,
 }: {
   header?: string;
   children: React.ReactNode;
   footer?: string | null;
   footerTestID?: string;
+  testID?: string;
   className?: string;
 }) {
   const rows = rowsOf(children);
   return (
-    <View className={cn('gap-stack', className)}>
+    <View testID={testID} className={cn('gap-stack', className)}>
       {header ? (
         <Text variant="section" role="heading" className="px-gutter">
           {header}

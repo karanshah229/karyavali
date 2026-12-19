@@ -1,5 +1,5 @@
 import { Stack, useNavigation, useRouter } from 'expo-router';
-import { ChevronLeft, ChevronRight, LayoutTemplate, X } from 'lucide-react-native';
+import { ChevronLeft, LayoutTemplate, X } from 'lucide-react-native';
 import * as React from 'react';
 import { AccessibilityInfo, Keyboard, Platform, Pressable, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
@@ -11,6 +11,8 @@ import {
   validateProjectName,
 } from '@karyavali/shared';
 
+import { FormField } from '@/components/form-field';
+import { ListRow, ListSection } from '@/components/list-row';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
@@ -250,7 +252,7 @@ export function NewProjectScreen() {
         style={page === 'form' ? undefined : { display: 'none' }}
         keyboardShouldPersistTaps="handled"
         bottomOffset={24}
-        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 48 }}
+        contentContainerStyle={{ padding: 16, gap: 24, paddingBottom: 48 }}
       >
         <View className="items-center gap-3">
           <View testID={TestIds.newProject.iconPreview}>
@@ -305,7 +307,7 @@ export function NewProjectScreen() {
           ) : null}
         </View>
 
-        <Field label={PS.newProject.name}>
+        <FormField label={PS.newProject.name}>
           <Input
             testID={TestIds.newProject.nameInput}
             value={name}
@@ -316,9 +318,9 @@ export function NewProjectScreen() {
             returnKeyType="next"
             {...createKeys}
           />
-        </Field>
+        </FormField>
 
-        <Field label={PS.newProject.description}>
+        <FormField label={PS.newProject.description}>
           <Input
             testID={TestIds.newProject.descriptionInput}
             value={description}
@@ -330,56 +332,45 @@ export function NewProjectScreen() {
             className="min-h-24 py-3"
             textAlignVertical="top"
           />
-        </Field>
+        </FormField>
 
-        {chosen ? (
-          <View className="min-h-12 flex-row items-center gap-3 rounded-xl bg-card py-1 pl-4">
-            <Pressable
-              testID={TestIds.m4Entry.templateRow}
-              onPress={openTemplates}
-              role="button"
-              accessibilityLabel={`${TS.j2.template}, ${chosen.entry.template.name}`}
-              className="min-h-12 flex-1 flex-row items-center gap-3"
-            >
-              <Icon as={LayoutTemplate} size={22} className="text-primary" />
-              <Text className="flex-1">{TS.j2.template}</Text>
-              <Text variant="muted">{chosen.entry.template.name}</Text>
-            </Pressable>
-            <Pressable
-              testID={TestIds.m4Entry.templateClear}
-              onPress={clearTemplate}
-              role="button"
-              accessibilityLabel={TS.j2.useBlank}
-              className="min-h-12 min-w-12 items-center justify-center"
-            >
-              <Icon as={X} size={20} className="text-muted-foreground" />
-            </Pressable>
-          </View>
-        ) : (
-          <Pressable
-            testID={TestIds.m4Entry.templateRow}
-            onPress={openTemplates}
-            role="button"
-            accessibilityLabel={TS.j2.startFrom}
-            className="min-h-12 flex-row items-center gap-3 rounded-xl bg-card px-4 py-3 active:bg-accent"
-          >
-            <Icon as={LayoutTemplate} size={22} className="text-primary" />
-            <Text className="flex-1">{TS.j2.startFrom}</Text>
-            {Platform.OS === 'ios' ? (
-              <Icon as={ChevronRight} size={18} className="text-muted-foreground" />
-            ) : null}
-          </Pressable>
-        )}
-
-        <Text
-          testID={chosen ? TestIds.m4Entry.templateFootnote : undefined}
-          variant="footnote"
-          className="text-muted-foreground"
+        <ListSection
+          footer={
+            chosen
+              ? templateFootnote(chosen.entry.template, chosen.includeStarterTasks)
+              : PS.newProject.footnote
+          }
+          footerTestID={chosen ? TestIds.m4Entry.templateFootnote : undefined}
         >
-          {chosen
-            ? templateFootnote(chosen.entry.template, chosen.includeStarterTasks)
-            : PS.newProject.footnote}
-        </Text>
+          {chosen ? (
+            <ListRow
+              testID={TestIds.m4Entry.templateRow}
+              icon={LayoutTemplate}
+              title={TS.j2.template}
+              value={chosen.entry.template.name}
+              onPress={openTemplates}
+              accessory={
+                <Pressable
+                  testID={TestIds.m4Entry.templateClear}
+                  onPress={clearTemplate}
+                  role="button"
+                  accessibilityLabel={TS.j2.useBlank}
+                  className="size-12 items-center justify-center"
+                >
+                  <Icon as={X} size="md" className="text-muted-foreground" />
+                </Pressable>
+              }
+            />
+          ) : (
+            <ListRow
+              testID={TestIds.m4Entry.templateRow}
+              icon={LayoutTemplate}
+              title={TS.j2.startFrom}
+              navigates
+              onPress={openTemplates}
+            />
+          )}
+        </ListSection>
       </KeyboardAwareScrollView>
 
       <ConfirmDialog
@@ -393,30 +384,6 @@ export function NewProjectScreen() {
         cancelTestID={TestIds.newProject.discardCancel}
         onConfirm={() => router.back()}
       />
-    </View>
-  );
-}
-
-function Field({
-  label,
-  help,
-  children,
-}: {
-  label: string;
-  help?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <View className="gap-1.5">
-      <Text variant="subhead" className="font-semibold">
-        {label}
-      </Text>
-      {children}
-      {help ? (
-        <Text variant="footnote" className="text-muted-foreground">
-          {help}
-        </Text>
-      ) : null}
     </View>
   );
 }

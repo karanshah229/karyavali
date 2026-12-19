@@ -5,8 +5,8 @@ import { Pressable, ScrollView, View } from 'react-native';
 
 import { type Column } from '@karyavali/shared';
 
+import { ListRow, ListSection } from '@/components/list-row';
 import { Icon } from '@/components/ui/icon';
-import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { moveColumn, useBoardTasks, useProject } from '@/data';
 import { fmt } from '@/i18n';
@@ -22,7 +22,8 @@ import { PS } from '../strings';
 
 /**
  * J6 Statuses: board-order list of names (D5: no type icon or label). Tap → J7; Move up / Move down
- * buttons reorder (always visible, so no hidden drag); "+ Add status"; the rule as a footnote.
+ * buttons reorder (always visible, so no hidden drag); "Add status" as the last row of the group;
+ * the rule as a footnote.
  */
 export function StatusesScreen() {
   const { projectId = '' } = useLocalSearchParams<{ projectId: string }>();
@@ -39,77 +40,46 @@ export function StatusesScreen() {
   return (
     <View testID={TestIds.statuses.screen} className="flex-1 bg-background">
       <Stack.Screen options={{ title: PS.statuses.title }} />
-      <ScrollView contentContainerClassName="gap-3 p-4 pb-12">
-        <View className="overflow-hidden rounded-xl">
+      <ScrollView contentContainerClassName="p-gutter pb-12">
+        <ListSection footer={PS.statuses.rule} footerTestID={TestIds.statuses.rule}>
           {columns.map((c, i) => (
-            <View
+            <ListRow
               key={c.id}
-              className={cn(
-                'min-h-14 flex-row items-center bg-card',
-                i < columns.length - 1 && 'border-b border-border',
-              )}
-            >
-              <Pressable
-                testID={TestIds.statuses.row(c.id)}
-                disabled={!editable}
-                onPress={() => setEditor({ mode: 'edit', column: c })}
-                role="button"
-                accessibilityLabel={c.name}
-                className="min-h-14 flex-1 flex-row items-center gap-3 px-4 active:bg-accent"
-              >
-                <Text className="flex-1">{c.name}</Text>
-              </Pressable>
-              {editable ? (
-                <>
-                  <Pressable
-                    testID={TestIds.statuses.moveUp(c.id)}
-                    disabled={i === 0}
-                    onPress={() => moveColumn(project, c.id, 'left')}
-                    role="button"
-                    accessibilityLabel={fmt(PS.statuses.moveUp, { status: c.name })}
-                    accessibilityState={{ disabled: i === 0 }}
-                    className={cn('size-12 items-center justify-center', i === 0 && 'opacity-30')}
-                  >
-                    <Icon as={ChevronUp} size={20} className="text-muted-foreground" />
-                  </Pressable>
-                  <Pressable
-                    testID={TestIds.statuses.moveDown(c.id)}
-                    disabled={i === columns.length - 1}
-                    onPress={() => moveColumn(project, c.id, 'right')}
-                    role="button"
-                    accessibilityLabel={fmt(PS.statuses.moveDown, { status: c.name })}
-                    accessibilityState={{ disabled: i === columns.length - 1 }}
-                    className={cn(
-                      'size-12 items-center justify-center',
-                      i === columns.length - 1 && 'opacity-30',
-                    )}
-                  >
-                    <Icon as={ChevronDown} size={20} className="text-muted-foreground" />
-                  </Pressable>
-                </>
-              ) : null}
-            </View>
+              testID={TestIds.statuses.row(c.id)}
+              title={c.name}
+              onPress={editable ? () => setEditor({ mode: 'edit', column: c }) : undefined}
+              accessory={
+                editable ? (
+                  <>
+                    <MoveButton
+                      testID={TestIds.statuses.moveUp(c.id)}
+                      icon={ChevronUp}
+                      label={fmt(PS.statuses.moveUp, { status: c.name })}
+                      disabled={i === 0}
+                      onPress={() => moveColumn(project, c.id, 'left')}
+                    />
+                    <MoveButton
+                      testID={TestIds.statuses.moveDown(c.id)}
+                      icon={ChevronDown}
+                      label={fmt(PS.statuses.moveDown, { status: c.name })}
+                      disabled={i === columns.length - 1}
+                      onPress={() => moveColumn(project, c.id, 'right')}
+                    />
+                  </>
+                ) : null
+              }
+            />
           ))}
-        </View>
-        {editable ? (
-          <Pressable
-            testID={TestIds.statuses.add}
-            onPress={() => setEditor({ mode: 'add' })}
-            role="button"
-            accessibilityLabel={PS.statuses.add.replace('+ ', '')}
-            className="min-h-12 flex-row items-center gap-2 rounded-xl bg-card px-4 active:bg-accent"
-          >
-            <Icon as={Plus} size={20} scaleWithText className="text-primary" />
-            <Text className="flex-1 text-primary">{PS.statuses.add.replace('+ ', '')}</Text>
-          </Pressable>
-        ) : null}
-        <Text
-          testID={TestIds.statuses.rule}
-          variant="footnote"
-          className="px-4 text-muted-foreground"
-        >
-          {PS.statuses.rule}
-        </Text>
+          {editable ? (
+            <ListRow
+              testID={TestIds.statuses.add}
+              icon={Plus}
+              title={PS.statuses.add.replace('+ ', '')}
+              primary
+              onPress={() => setEditor({ mode: 'add' })}
+            />
+          ) : null}
+        </ListSection>
       </ScrollView>
       <EditStatusSheet
         project={project}
@@ -124,5 +94,33 @@ export function StatusesScreen() {
         onClose={() => setDeleting(null)}
       />
     </View>
+  );
+}
+
+function MoveButton({
+  testID,
+  icon,
+  label,
+  disabled,
+  onPress,
+}: {
+  testID: string;
+  icon: typeof ChevronUp;
+  label: string;
+  disabled: boolean;
+  onPress(): void;
+}) {
+  return (
+    <Pressable
+      testID={testID}
+      disabled={disabled}
+      onPress={onPress}
+      role="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      className={cn('size-12 items-center justify-center', disabled && 'opacity-30')}
+    >
+      <Icon as={icon} size="md" className="text-muted-foreground" />
+    </Pressable>
   );
 }

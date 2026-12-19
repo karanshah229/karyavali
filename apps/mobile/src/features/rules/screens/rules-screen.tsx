@@ -1,12 +1,13 @@
 import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronRight, Clock, Plus, TriangleAlert, Zap } from 'lucide-react-native';
+import { Clock, Plus, TriangleAlert, Zap } from 'lucide-react-native';
 import * as React from 'react';
-import { Platform, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { isRuleActive, RULE_LIMITS, ruleExamples } from '@karyavali/shared';
 
 import { EmptyState, hiddenWhileEmpty } from '@/components/empty-state';
+import { ListRow, ListSection } from '@/components/list-row';
 import { ActionSheet } from '@/components/ui/action-sheet';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
@@ -17,7 +18,6 @@ import { TestIds } from '@/constants/test-ids';
 import { useProject, useProjectRole } from '@/data';
 import { usePersonDirectory } from '@/features/members/hooks/use-person-directory';
 import { fmt } from '@/i18n';
-import { cn } from '@/lib/utils';
 
 import { deleteRule, moveRuleTo, toggleRule, useRules, type RuleView } from '../data/rules';
 import { pausedText, ruleNames, ruleText } from '../domain/rule-draft';
@@ -92,11 +92,11 @@ export function RulesScreen() {
 
   if (rulesState.loading)
     return (
-      <View testID={TestIds.rules.screen} className="flex-1 gap-3 bg-background p-4">
+      <View testID={TestIds.rules.screen} className="flex-1 bg-background p-gutter">
         {header}
-        <View testID={TestIds.rules.skeleton} className="gap-3">
+        <View testID={TestIds.rules.skeleton} className="gap-stack">
           {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-16 w-full rounded-xl" />
+            <Skeleton key={i} className="h-16 w-full rounded-control" />
           ))}
         </View>
       </View>
@@ -127,42 +127,28 @@ export function RulesScreen() {
           }
         />
         {examples.length ? (
-          <View className="gap-2 px-4">
-            <Text variant="section" role="heading" className="px-4">
-              {RS.list.examples}
-            </Text>
-            <View className="overflow-hidden rounded-xl">
-              {examples.map((ex, i) => {
-                const sentence = ruleText(
-                  {
-                    trigger: ex.rule.trigger,
-                    conditions: [...(ex.rule.conditions ?? [])],
-                    actions: [...ex.rule.actions],
-                  },
-                  names,
-                );
-                return (
-                  <Pressable
-                    key={ex.key}
-                    testID={TestIds.rules.example(ex.key)}
-                    onPress={() => open('new', ex.key)}
-                    role="button"
-                    accessibilityLabel={sentence}
-                    className={cn(
-                      'min-h-12 flex-row items-center gap-3 bg-card px-4 py-3 active:bg-accent',
-                      i > 0 && 'border-t border-border',
-                    )}
-                  >
-                    <Icon as={Zap} size={18} className="text-primary" />
-                    <Text className="flex-1">{sentence}</Text>
-                    {Platform.OS === 'ios' ? (
-                      <Icon as={ChevronRight} size={16} className="text-muted-foreground" />
-                    ) : null}
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
+          <ListSection header={RS.list.examples} className="mx-gutter">
+            {examples.map((ex) => {
+              const sentence = ruleText(
+                {
+                  trigger: ex.rule.trigger,
+                  conditions: [...(ex.rule.conditions ?? [])],
+                  actions: [...ex.rule.actions],
+                },
+                names,
+              );
+              return (
+                <ListRow
+                  key={ex.key}
+                  testID={TestIds.rules.example(ex.key)}
+                  icon={Zap}
+                  title={sentence}
+                  navigates
+                  onPress={() => open('new', ex.key)}
+                />
+              );
+            })}
+          </ListSection>
         ) : null}
         {project.archived ? (
           <Text
@@ -180,33 +166,59 @@ export function RulesScreen() {
   return (
     <View testID={TestIds.rules.screen} className="flex-1 bg-background">
       {header}
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 48 }}>
-        <Text variant="footnote" className="px-4 text-muted-foreground">
+      <ScrollView contentContainerClassName="gap-stack p-gutter pb-12">
+        <Text variant="footnote" className="px-gutter text-muted-foreground">
           {fmt(RS.list.intro, { project: project.name })}
         </Text>
         {!isOwner ? (
           <Text
             testID={TestIds.rules.readOnlyNote}
             variant="footnote"
-            className="px-4 text-muted-foreground"
+            className="px-gutter text-muted-foreground"
           >
             {RS.list.readOnly}
           </Text>
         ) : null}
-        <View className="overflow-hidden rounded-xl">
+        <ListSection footer={RS.list.footnote}>
           {rules.map((rule, i) => {
             const sentence = ruleText(rule, names);
             const paused = rule.state === 'paused' ? pausedText(rule.pausedReason) : null;
             const on = isRuleActive(rule);
             const state = on ? RS.list.on : RS.list.off;
             return (
-              <Pressable
+              <ListRow
                 key={rule.id}
                 testID={TestIds.rules.row(rule.id)}
+                title={rule.name}
+                subtitle={sentence}
+                detail={
+                  <>
+                    {paused ? (
+                      <View
+                        testID={TestIds.rules.paused(rule.id)}
+                        className="flex-row items-center gap-1.5"
+                      >
+                        <Icon as={TriangleAlert} size="sm" className="text-destructive" />
+                        <Text variant="footnote" className="shrink text-destructive">
+                          {paused}
+                        </Text>
+                      </View>
+                    ) : null}
+                    {rule.pending ? (
+                      <View
+                        testID={TestIds.rules.waiting(rule.id)}
+                        className="flex-row items-center gap-1.5"
+                      >
+                        <Icon as={Clock} size="sm" className="text-muted-foreground" />
+                        <Text variant="footnote" className="text-muted-foreground">
+                          {RS.list.waiting}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </>
+                }
                 onPress={editable ? () => open(rule.id) : undefined}
                 onLongPress={editable ? () => setMenuFor(rule) : undefined}
-                disabled={!editable}
-                role={editable ? 'button' : undefined}
                 accessibilityLabel={[
                   fmt(RS.list.rowLabel, { name: rule.name, sentence, state }),
                   paused ? `${paused}.` : null,
@@ -233,70 +245,38 @@ export function RulesScreen() {
                     moveRuleTo(projectId, rules, rule.id, i + 1);
                   if (n === 'delete') setDeleting(rule);
                 }}
-                className={cn(
-                  'min-h-12 flex-row items-center gap-3 bg-card px-4 py-3',
-                  editable && 'active:bg-accent',
-                  i > 0 && 'border-t border-border',
-                )}
-              >
-                <View className="flex-1 gap-0.5">
-                  <Text className="font-semibold">{rule.name}</Text>
-                  <Text variant="muted">{sentence}</Text>
-                  {paused ? (
-                    <View
-                      testID={TestIds.rules.paused(rule.id)}
-                      className="flex-row items-center gap-1.5"
-                    >
-                      <Icon as={TriangleAlert} size={14} className="text-destructive" />
-                      <Text variant="footnote" className="shrink text-destructive">
-                        {paused}
-                      </Text>
+                // The switch is its own control beside the row (tap the row to edit the rule).
+                accessory={
+                  editable ? (
+                    <View className="pl-3 pr-3.5">
+                      <Switch
+                        testID={TestIds.rules.toggle(rule.id)}
+                        checked={on}
+                        onCheckedChange={(v) => setEnabled(rule, v)}
+                        accessibilityLabel={fmt(RS.list.switchLabel, { name: rule.name, state })}
+                      />
                     </View>
-                  ) : null}
-                  {rule.pending ? (
-                    <View
-                      testID={TestIds.rules.waiting(rule.id)}
-                      className="flex-row items-center gap-1.5"
-                    >
-                      <Icon as={Clock} size={14} className="text-muted-foreground" />
-                      <Text variant="footnote" className="text-muted-foreground">
-                        {RS.list.waiting}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
-                {editable ? (
-                  <Switch
-                    testID={TestIds.rules.toggle(rule.id)}
-                    checked={on}
-                    onCheckedChange={(v) => setEnabled(rule, v)}
-                    accessibilityLabel={fmt(RS.list.switchLabel, { name: rule.name, state })}
-                  />
-                ) : null}
-              </Pressable>
+                  ) : null
+                }
+              />
             );
           })}
-        </View>
-        {canAdd ? (
-          <Pressable
-            testID={TestIds.rules.addRow}
-            onPress={() => open('new')}
-            role="button"
-            accessibilityLabel={RS.list.add}
-            className="min-h-12 flex-row items-center gap-2 rounded-xl bg-card px-4 active:bg-accent"
-          >
-            <Icon as={Plus} size={20} className="text-primary" />
-            <Text className="text-primary">{RS.list.addRow.replace('+ ', '')}</Text>
-          </Pressable>
-        ) : null}
-        <Text variant="footnote" className="px-4 text-muted-foreground">
-          {RS.list.footnote}
-        </Text>
+          {canAdd ? (
+            <ListRow
+              testID={TestIds.rules.addRow}
+              icon={Plus}
+              title={RS.list.addRow.replace('+ ', '')}
+              primary
+              accessibilityLabel={RS.list.add}
+              onPress={() => open('new')}
+            />
+          ) : null}
+        </ListSection>
         {project.archived ? (
           <Text
             testID={TestIds.rules.archivedNote}
             variant="footnote"
-            className="px-4 text-muted-foreground"
+            className="px-gutter text-muted-foreground"
           >
             {RS.list.archived}
           </Text>

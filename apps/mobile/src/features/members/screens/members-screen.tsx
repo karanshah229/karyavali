@@ -12,11 +12,12 @@ import {
   UserPlus,
 } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { ruleReferences } from '@karyavali/shared';
 
 import { EmptyState } from '@/components/empty-state';
+import { ListRow, ListSection } from '@/components/list-row';
 import { PersonAvatar } from '@/components/person-avatar';
 import { ActionSheet, type SheetAction } from '@/components/ui/action-sheet';
 import {
@@ -57,7 +58,6 @@ import { BS } from '@/features/board/strings';
 import { useRules } from '@/features/rules/data/rules';
 import { fmt, plural } from '@/i18n';
 import { section } from '@/i18n/section';
-import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
 import {
@@ -65,7 +65,7 @@ import {
   type PeoplePickerHandle,
   type PeoplePickerResult,
 } from '../components/people-picker';
-import { ProjectHistoryList } from '../components/project-history-list';
+import { projectHistoryRows } from '../components/project-history-list';
 import { resolvePeople, shareInvite } from '../data/invites';
 import {
   assignmentCounts,
@@ -98,8 +98,6 @@ export function MembersScreen() {
   const { projectId = '', add } = useLocalSearchParams<{ projectId: string; add?: string }>();
   const router = useRouter();
   const pid = useAuthStore((s) => s.pid) ?? '';
-  const { fontScale } = useWindowDimensions();
-  const stacked = fontScale >= 1.5;
 
   const projectState = useProject(projectId);
   const project = projectState.data;
@@ -301,39 +299,37 @@ export function MembersScreen() {
             : undefined,
         }}
       />
-      <ScrollView contentContainerClassName="gap-6 p-4 pb-12">
-        <Section
+      <ScrollView contentContainerClassName="gap-groups p-gutter pb-12">
+        <ListSection
           testID={TestIds.members.section('members')}
-          title={fmt(M.section, { n: rows.length }).toUpperCase()}
+          header={fmt(M.section, { n: rows.length })}
         >
           {loading && rows.length === 0 ? (
             <View testID={TestIds.members.skeleton}>
               {[0, 1, 2, 3].map((i) => (
-                <View key={i} className="min-h-14 flex-row items-center gap-3 bg-card px-4 py-2">
-                  <Skeleton className="size-10 rounded-full" />
+                <View key={i} className="min-h-14 flex-row items-center gap-3 px-gutter py-2">
+                  <Skeleton className="size-10 rounded-pill" />
                   <Skeleton className="h-4 flex-1" />
                 </View>
               ))}
             </View>
           ) : (
-            rows.map((row, i) => {
+            rows.map((row) => {
               const info = directory.get(row.personId);
               const items = memberRowMenu(role, row);
               const op = rowOps.get(row.personId);
               const member = members.data.find((m) => m.personId === row.personId);
               const error = rowError(row.personId);
               return (
-                <View key={row.personId} className={cn(i > 0 && 'border-t border-border')}>
-                  <PersonLine
+                <View key={row.personId}>
+                  <PersonRow
                     testID={TestIds.members.row(row.personId)}
-                    roleTestID={TestIds.members.role(row.personId)}
                     name={row.name}
                     avatarName={info.name}
                     avatarUrl={info.avatarUrl}
                     dormant={row.pending}
                     subtitle={row.pending ? M.notOnKaryavali : null}
-                    trailing={row.pending ? M.pending : ROLE_LABEL[row.role]}
-                    stacked={stacked}
+                    role={row.pending ? M.pending : ROLE_LABEL[row.role]}
                     pendingTestID={
                       op?.status === 'pending' || member?.pending
                         ? TestIds.members.pending(row.personId)
@@ -352,47 +348,37 @@ export function MembersScreen() {
             })
           )}
           {isOwner && !loading && rows.length <= 1 ? (
-            <View
+            // The nav "Add people" stays the one control with that label (ux-spec 12.10): the
+            // hint row is one button read as the hint, its "Add people" text a visual cue only.
+            <ListRow
               testID={TestIds.members.onlyYouHint}
-              className="flex-row flex-wrap items-center gap-2 border-t border-border bg-card px-4 py-3"
-            >
-              {/* The nav "Add people" stays the one control with that label (ux-spec 12.10): the
-                  hint's button reads as the hint, and the hint text is not read twice. */}
-              <Text
-                variant="muted"
-                className="flex-1"
-                importantForAccessibility="no"
-                accessibilityElementsHidden
-              >
-                {M.onlyYouHint}
-              </Text>
-              <Button variant="link" onPress={openPicker} accessibilityLabel={M.onlyYouHint}>
-                <Text>{M.add}</Text>
-              </Button>
-            </View>
+              title={M.onlyYouHint}
+              accessibilityLabel={M.onlyYouHint}
+              trailing={<Text className="text-primary">{M.add}</Text>}
+              onPress={openPicker}
+            />
           ) : null}
-        </Section>
+        </ListSection>
 
         {taskOnly.length > 0 ? (
-          <Section
+          <ListSection
             testID={TestIds.members.section('task-only')}
-            title={fmt(M.taskOnlySection, { n: taskOnly.length }).toUpperCase()}
+            header={fmt(M.taskOnlySection, { n: taskOnly.length })}
           >
-            {taskOnly.map((row, i) => {
+            {taskOnly.map((row) => {
               const info = directory.get(row.personId);
               const tasksText = plural(row.taskCount, { one: M.tasksOne, other: M.tasks });
               const error = rowError(row.personId);
               return (
-                <View key={row.personId} className={cn(i > 0 && 'border-t border-border')}>
-                  <PersonLine
+                <View key={row.personId}>
+                  <PersonRow
                     testID={TestIds.members.row(row.personId)}
                     name={row.name}
                     avatarName={info.name}
                     avatarUrl={info.avatarUrl}
                     dormant={info.dormant}
                     subtitle={tasksText}
-                    trailing={null}
-                    stacked={stacked}
+                    role={null}
                     pendingTestID={
                       rowOps.get(row.personId)?.status === 'pending'
                         ? TestIds.members.pending(row.personId)
@@ -405,31 +391,33 @@ export function MembersScreen() {
                 </View>
               );
             })}
-          </Section>
+          </ListSection>
         ) : null}
 
         {isOwner && others.length > 0 ? (
-          <Section>
-            <ActionLine
+          <ListSection>
+            <ListRow
               testID={TestIds.members.transfer}
               icon={Crown}
-              label={M.transfer}
+              title={M.transfer}
+              navigates
               onPress={() => router.push(membersHref(projectId, 'transfer'))}
             />
-          </Section>
+          </ListSection>
         ) : null}
 
-        <Section testID={TestIds.members.section('history')} title={M.historySection.toUpperCase()}>
-          <ProjectHistoryList sentences={sentences.slice(0, 5)} compact />
-          <ActionLine
+        <ListSection testID={TestIds.members.section('history')} header={M.historySection}>
+          {projectHistoryRows(sentences.slice(0, 5))}
+          <ListRow
             testID={TestIds.members.historyShowAll}
-            label={M.showAll}
-            className="border-t border-border"
+            title={M.showAll}
+            primary
+            navigates
             onPress={() => router.push(membersHref(projectId, 'history'))}
           />
-        </Section>
+        </ListSection>
 
-        <Text variant="footnote" className="px-4 text-muted-foreground">
+        <Text variant="footnote" className="px-gutter text-muted-foreground">
           {M.footer}
         </Text>
       </ScrollView>
@@ -519,30 +507,8 @@ function menuAction(item: RowMenuItem, target: MenuTarget, onPress: () => void):
   }
 }
 
-function Section({
-  title,
-  testID,
-  children,
-}: {
-  title?: string;
-  testID?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <View testID={testID} className="gap-2">
-      {title ? (
-        <Text variant="section" role="heading" className="px-4">
-          {title}
-        </Text>
-      ) : null}
-      <View className="overflow-hidden rounded-xl bg-card">{children}</View>
-    </View>
-  );
-}
-
-type PersonLineProps = {
+type PersonRowProps = {
   testID: string;
-  roleTestID?: string;
   pendingTestID: string | null;
   name: string;
   /** Real name for the initials: the viewer's row is labelled "You", its avatar is not "Y". */
@@ -550,99 +516,32 @@ type PersonLineProps = {
   avatarUrl: string | null;
   dormant: boolean;
   subtitle: string | null;
-  trailing: string | null;
-  stacked: boolean;
+  role: string | null;
   label: string;
   onPress?: () => void;
 };
 
-/** Member row: no chevron (rows open a menu, 12.10); role under the name at large text. */
-function PersonLine(props: PersonLineProps) {
-  const {
-    testID,
-    roleTestID,
-    pendingTestID,
-    name,
-    avatarName,
-    avatarUrl,
-    dormant,
-    subtitle,
-    trailing,
-    stacked,
-    label,
-    onPress,
-  } = props;
-  const role = trailing ? (
-    <Text testID={roleTestID} variant="muted">
-      {trailing}
-    </Text>
-  ) : null;
-  const content = (
-    <>
-      <PersonAvatar name={avatarName ?? name} uri={avatarUrl} dormant={dormant} />
-      <View className="flex-1 gap-0.5">
-        <Text>{name}</Text>
-        {subtitle ? <Text variant="muted">{subtitle}</Text> : null}
-        {stacked ? role : null}
-      </View>
-      {pendingTestID ? (
-        <View testID={pendingTestID}>
-          <Icon as={Clock} size={16} className="text-muted-foreground" />
-        </View>
-      ) : null}
-      {stacked ? null : role}
-    </>
-  );
-  const className = 'min-h-14 flex-row items-center gap-3 px-4 py-2';
-  if (!onPress) {
-    return (
-      <View testID={testID} className={className} accessible accessibilityLabel={label}>
-        {content}
-      </View>
-    );
-  }
+/** Member row: no chevron (rows open a menu, 12.10); the role moves under the name at large text. */
+function PersonRow(props: PersonRowProps) {
+  const { testID, pendingTestID, name, avatarName, avatarUrl, dormant, subtitle, role } = props;
   return (
-    <Pressable
+    <ListRow
       testID={testID}
-      onPress={onPress}
-      role="button"
-      accessibilityLabel={label}
-      accessibilityHint={M.rowHint}
-      className={cn(className, 'active:bg-accent')}
-    >
-      {content}
-    </Pressable>
-  );
-}
-
-function ActionLine({
-  testID,
-  icon,
-  label,
-  destructive,
-  className,
-  onPress,
-}: {
-  testID: string;
-  icon?: typeof Crown;
-  label: string;
-  destructive?: boolean;
-  className?: string;
-  onPress(): void;
-}) {
-  return (
-    <Pressable
-      testID={testID}
-      onPress={onPress}
-      role="button"
-      accessibilityLabel={label}
-      className={cn('min-h-12 flex-row items-center gap-3 px-4 py-3 active:bg-accent', className)}
-    >
-      {icon ? (
-        <Icon as={icon} size={20} className={destructive ? 'text-destructive' : 'text-primary'} />
-      ) : null}
-      <Text className={destructive ? 'text-destructive' : 'text-primary'}>{label}</Text>
-    </Pressable>
+      avatar={<PersonAvatar name={avatarName ?? name} uri={avatarUrl} dormant={dormant} />}
+      title={name}
+      subtitle={subtitle}
+      value={role}
+      trailing={
+        pendingTestID ? (
+          <View testID={pendingTestID}>
+            <Icon as={Clock} size="sm" className="text-muted-foreground" />
+          </View>
+        ) : null
+      }
+      accessibilityLabel={props.label}
+      accessibilityHint={props.onPress ? M.rowHint : undefined}
+      onPress={props.onPress}
+    />
   );
 }
 
@@ -650,9 +549,9 @@ function ErrorRow({ personId, onRetry }: { personId: string; onRetry(): void }) 
   return (
     <View
       testID={TestIds.members.error(personId)}
-      className="flex-row flex-wrap items-center gap-2 px-4 pb-2"
+      className="flex-row flex-wrap items-center gap-2 px-gutter pb-2"
     >
-      <Icon as={CircleAlert} size={16} className="text-destructive" />
+      <Icon as={CircleAlert} size="sm" className="text-destructive" />
       <Text variant="footnote" className="flex-1 text-destructive">
         {M.errorRow}
       </Text>

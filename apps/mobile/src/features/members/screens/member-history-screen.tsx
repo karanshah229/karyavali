@@ -3,6 +3,7 @@ import { ListFilter } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
+import { ListSection } from '@/components/list-row';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
@@ -13,7 +14,7 @@ import { OptionMenu, type MenuHandle } from '@/features/tasks/components/option-
 import { relativeTime } from '@/lib/time';
 import { useAuthStore } from '@/stores/auth';
 
-import { ProjectHistoryList } from '../components/project-history-list';
+import { projectHistoryRows } from '../components/project-history-list';
 import {
   matchesProjectFilter,
   PROJECT_HISTORY_FILTERS,
@@ -90,33 +91,23 @@ export function MemberHistoryScreen() {
             : undefined,
         }}
       />
-      <ScrollView contentContainerClassName="gap-4 p-4 pb-12">
+      <ScrollView contentContainerClassName="gap-groups p-gutter pb-12">
         {history.loading ? (
-          <View className="gap-2">
+          <View className="gap-stack">
             {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-12 w-full rounded-lg" />
+              <Skeleton key={i} className="h-12 w-full rounded-control" />
             ))}
           </View>
         ) : groups.length === 0 ? (
-          filter === 'all' ? (
-            <ProjectHistoryList sentences={[]} />
-          ) : (
-            <Text testID={TestIds.memberHistory.empty} variant="muted" className="px-4 py-3">
-              {MS.history.emptyFiltered}
-            </Text>
-          )
+          // The whole screen is empty: one muted line on the background, no group (KD-10.13).
+          <Text testID={TestIds.memberHistory.empty} variant="muted" className="px-gutter py-3">
+            {filter === 'all' ? MS.history.empty : MS.history.emptyFiltered}
+          </Text>
         ) : (
           groups.map((g) => (
-            <View key={g.title} className="gap-2">
-              {g.title ? (
-                <Text variant="section" role="heading" className="px-4">
-                  {g.title}
-                </Text>
-              ) : null}
-              <View className="overflow-hidden rounded-xl bg-card">
-                <ProjectHistoryList sentences={g.rows} />
-              </View>
-            </View>
+            <ListSection key={g.title} header={g.title || undefined}>
+              {projectHistoryRows(g.rows)}
+            </ListSection>
           ))
         )}
       </ScrollView>

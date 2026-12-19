@@ -6,6 +6,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { canAddField, fieldUsage, ruleReferences } from '@karyavali/shared';
 
 import { EmptyState, hiddenWhileEmpty } from '@/components/empty-state';
+import { ListRow, ListSection } from '@/components/list-row';
 import { ActionSheet } from '@/components/ui/action-sheet';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
@@ -15,7 +16,6 @@ import { TestIds } from '@/constants/test-ids';
 import { useArchivedTasks, useBoardTasks, useProject } from '@/data';
 import { useRules } from '@/features/rules/data/rules';
 import { fmt, plural } from '@/i18n';
-import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
 import { EditFieldSheet, type EditFieldTarget } from '../components/edit-field-sheet';
@@ -99,20 +99,22 @@ export function FieldsScreen() {
           }
         />
       ) : (
-        <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 48 }}>
-          <Text variant="footnote" className="px-4 text-muted-foreground">
+        <ScrollView contentContainerClassName="gap-stack p-gutter pb-12">
+          <Text variant="footnote" className="px-gutter text-muted-foreground">
             {fmt(FS.list.intro, { project: project.name })}
           </Text>
-          <View className="overflow-hidden rounded-xl">
+          <ListSection footer={FS.list.footnote} footerTestID={TestIds.fields.limitNote}>
             {fields.map(({ id, def }, i) => {
               const typeLabel = fieldTypeLabel(def);
               return (
-                <Pressable
+                <ListRow
                   key={id}
                   testID={TestIds.fields.row(id)}
+                  icon={fieldIcon(def.type)}
+                  title={def.name}
+                  value={typeLabel}
                   onPress={() => setEditing({ fieldId: id })}
                   onLongPress={readOnly ? undefined : () => setMenuFor(id)}
-                  role="button"
                   accessibilityLabel={fmt(FS.list.rowLabel, { name: def.name, type: typeLabel })}
                   accessibilityHint={FS.list.rowHint}
                   accessibilityActions={
@@ -130,38 +132,21 @@ export function FieldsScreen() {
                     if (name === 'moveDown' && i < fields.length - 1) moveField(project, id, i + 1);
                     if (name === 'delete') setDeleting(id);
                   }}
-                  className={cn(
-                    'min-h-12 flex-row items-center gap-3 bg-card px-4 py-3 active:bg-accent',
-                    i > 0 && 'border-t border-border',
-                    highlight === id && 'bg-accent',
-                  )}
-                >
-                  <Icon as={fieldIcon(def.type)} size={20} className="text-muted-foreground" />
-                  <Text className="flex-1">{def.name}</Text>
-                  <Text variant="muted">{typeLabel}</Text>
-                </Pressable>
+                  className={highlight === id ? 'bg-accent' : undefined}
+                />
               );
             })}
-          </View>
-          {canAdd ? (
-            <Pressable
-              testID={TestIds.fields.addRow}
-              onPress={openNew}
-              role="button"
-              accessibilityLabel={FS.list.add}
-              className="min-h-12 flex-row items-center gap-2 rounded-xl bg-card px-4 active:bg-accent"
-            >
-              <Icon as={Plus} size={20} className="text-primary" />
-              <Text className="text-primary">{FS.list.addRow.replace('+ ', '')}</Text>
-            </Pressable>
-          ) : null}
-          <Text
-            testID={TestIds.fields.limitNote}
-            variant="footnote"
-            className="px-4 text-muted-foreground"
-          >
-            {FS.list.footnote}
-          </Text>
+            {canAdd ? (
+              <ListRow
+                testID={TestIds.fields.addRow}
+                icon={Plus}
+                title={FS.list.addRow.replace('+ ', '')}
+                primary
+                accessibilityLabel={FS.list.add}
+                onPress={openNew}
+              />
+            ) : null}
+          </ListSection>
         </ScrollView>
       )}
 

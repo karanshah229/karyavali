@@ -159,7 +159,9 @@ describe('MembersScreen (J12)', () => {
     mockRole = 'owner';
     await render(<MembersScreen />);
     expect(screen.getByTestId(TestIds.members.add)).toBeTruthy();
-    expect(screen.getByTestId(TestIds.members.role('raj'))).toHaveTextContent('Pending');
+    expect(
+      within(screen.getByTestId(TestIds.members.row('raj'))).getByText('Pending'),
+    ).toBeTruthy();
     expect(screen.getByTestId(TestIds.members.section('task-only'))).toBeTruthy();
     expect(screen.getByTestId(TestIds.members.row('x'))).toBeTruthy();
     expect(screen.getByTestId(TestIds.members.transfer)).toBeTruthy();

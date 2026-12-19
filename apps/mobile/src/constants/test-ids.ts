@@ -680,7 +680,6 @@ export const TestIds = {
     add: 'members.add',
     section: (key: 'members' | 'task-only' | 'history') => `members.section-${key}`,
     row: (personId: string) => `members.row-${slug(personId)}`,
-    role: (personId: string) => `members.role-${slug(personId)}`,
     pending: (personId: string) => `members.pending-${slug(personId)}`,
     error: (personId: string) => `members.error-${slug(personId)}`,
     retry: (personId: string) => `members.retry-${slug(personId)}`,

@@ -100,6 +100,63 @@ describe('ListRow', () => {
     expect(screen.getByLabelText('3 contacts shared')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Choose more' })).toBeOnTheScreen();
   });
+
+  it('keeps accessory controls outside the row button, each its own target', async () => {
+    atFontScale(1);
+    const onPress = jest.fn();
+    const onMove = jest.fn();
+    await render(
+      <ListRow
+        title="In progress"
+        testID="row"
+        onPress={onPress}
+        accessory={
+          <Button variant="ghost" onPress={onMove} accessibilityLabel="Move up">
+            <Text>Up</Text>
+          </Button>
+        }
+      />,
+    );
+    const row = screen.getByRole('button', { name: 'In progress' });
+    expect(screen.getByRole('button', { name: 'Move up' })).not.toBe(row);
+    // Not inside the row's button (no nested interactive elements on the web).
+    let node = screen.getByRole('button', { name: 'Move up' }).parent;
+    while (node) {
+      expect(node).not.toBe(row);
+      node = node.parent;
+    }
+    await fireEvent.press(screen.getByRole('button', { name: 'Move up' }));
+    expect(onMove).toHaveBeenCalled();
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('reads a disabled row as disabled and ignores presses', async () => {
+    atFontScale(1);
+    const onPress = jest.fn();
+    await render(<ListRow title="Asha" testID="row" selected={false} disabled onPress={onPress} />);
+    expect(screen.getByRole('radio', { name: 'Asha' })).toHaveProp('accessibilityState', {
+      checked: false,
+      selected: false,
+      disabled: true,
+    });
+    await fireEvent.press(screen.getByTestId('row'));
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('shows a rich title but reads the plain title', async () => {
+    atFontScale(1);
+    await render(
+      <ListRow
+        title="Amit left the project"
+        richTitle={
+          <Text>
+            <Text className="font-semibold">Amit</Text> left the project
+          </Text>
+        }
+      />,
+    );
+    expect(screen.getByLabelText('Amit left the project')).toBeOnTheScreen();
+  });
 });
 
 describe('ListSection', () => {
@@ -141,5 +198,16 @@ describe('ListSection', () => {
     );
     expect(hasHairline('First')).toBe(false);
     expect(hasHairline('Second')).toBe(true);
+  });
+
+  it('carries the hairline under the accessory of a row that is not first', async () => {
+    await render(
+      <ListSection>
+        <ListRow title="To do" onPress={() => {}} />
+        <ListRow title="Done" onPress={() => {}} accessory={<Text>Up</Text>} />
+      </ListSection>,
+    );
+    expect(hasHairline('Done')).toBe(true);
+    expect(hasHairline('Up')).toBe(true);
   });
 });
