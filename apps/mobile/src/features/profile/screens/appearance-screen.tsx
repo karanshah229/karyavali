@@ -1,10 +1,8 @@
 import { Stack } from 'expo-router';
-import { Check } from 'lucide-react-native';
 import * as React from 'react';
 import { ScrollView } from 'react-native';
 
 import { ListRow, ListSection } from '@/components/list-row';
-import { Icon } from '@/components/ui/icon';
 import { TestIds } from '@/constants/test-ids';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { S } from '@/i18n';
@@ -23,7 +21,7 @@ export function AppearanceScreen() {
     <ScrollView
       testID={TestIds.appearance.screen}
       className="flex-1 bg-background"
-      contentContainerClassName="p-4"
+      contentContainerClassName="p-gutter"
       accessibilityRole="radiogroup"
     >
       <Stack.Screen options={{ title: S.appearance.title }} />
@@ -35,9 +33,6 @@ export function AppearanceScreen() {
             title={S.appearance[o.value]}
             selected={preference === o.value}
             onPress={() => setPreference(o.value)}
-            trailing={
-              preference === o.value ? <Icon as={Check} size={20} className="text-primary" /> : null
-            }
           />
         ))}
       </ListSection>

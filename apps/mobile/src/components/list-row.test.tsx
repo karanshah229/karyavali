@@ -1,7 +1,23 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Bell } from 'lucide-react-native';
 import * as React from 'react';
 
-import { ListRow } from './list-row';
+import { Button } from '@/components/ui/button';
+import { Text } from '@/components/ui/text';
+
+import { ListGroupItem, ListRow, ListSection } from './list-row';
+
+/** Whether a row draws the group's inset hairline: some ancestor of its title has the border. */
+function hasHairline(title: string): boolean {
+  type Node = { props: { className?: unknown }; parent: Node | null };
+  let node: Node | null = screen.getByText(title) as unknown as Node;
+  while (node) {
+    const cls = node.props.className;
+    if (typeof cls === 'string' && cls.includes('border-t-hairline')) return true;
+    node = node.parent;
+  }
+  return false;
+}
 
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
@@ -45,5 +61,85 @@ describe('ListRow', () => {
     atFontScale(1);
     await render(<ListRow title="Appearance" value="System" onPress={() => {}} />);
     expect(screen.getByRole('button', { name: 'Appearance, System' })).toBeOnTheScreen();
+  });
+
+  it('reads a switch row as one switch and toggles from the whole row', async () => {
+    atFontScale(1);
+    const onCheckedChange = jest.fn();
+    await render(
+      <ListRow title="Comments" testID="row" switch={{ checked: true, onCheckedChange }} />,
+    );
+    expect(screen.getByRole('switch', { name: 'Comments' })).toHaveProp('accessibilityState', {
+      checked: true,
+    });
+    await fireEvent.press(screen.getByTestId('row'));
+    expect(onCheckedChange).toHaveBeenCalledWith(false);
+  });
+
+  it('shows the check on the selected choice and reads it as a checked radio', async () => {
+    atFontScale(1);
+    await render(<ListRow title="Dark" selected onPress={() => {}} />);
+    expect(screen.getByRole('radio', { name: 'Dark' })).toHaveProp('accessibilityState', {
+      checked: true,
+      selected: true,
+    });
+  });
+
+  it('keeps a trailing control its own element on a row that is not pressable', async () => {
+    atFontScale(1);
+    await render(
+      <ListRow
+        title="3 contacts shared"
+        trailing={
+          <Button variant="link" onPress={() => {}}>
+            <Text>Choose more</Text>
+          </Button>
+        }
+      />,
+    );
+    expect(screen.getByLabelText('3 contacts shared')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Choose more' })).toBeOnTheScreen();
+  });
+});
+
+describe('ListSection', () => {
+  beforeEach(() => atFontScale(1));
+
+  it('draws an inset hairline between rows, none above the first (O2)', async () => {
+    await render(
+      <ListSection header="General" footer="Footnote">
+        <ListRow title="People" icon={Bell} onPress={() => {}} />
+        {false}
+        <>
+          <ListRow title="Appearance" onPress={() => {}} />
+          <ListRow title="Language" onPress={() => {}} />
+        </>
+      </ListSection>,
+    );
+    expect(hasHairline('People')).toBe(false);
+    expect(hasHairline('Appearance')).toBe(true);
+    expect(hasHairline('Language')).toBe(true);
+    expect(screen.getByText('General')).toHaveProp('role', 'heading');
+    expect(screen.getByText('Footnote')).toBeOnTheScreen();
+  });
+
+  it('draws no hairline on a row outside a group', async () => {
+    await render(<ListRow title="Alone" onPress={() => {}} />);
+    expect(hasHairline('Alone')).toBe(false);
+  });
+
+  it('takes the position from ListGroupItem in virtualised lists', async () => {
+    await render(
+      <>
+        <ListGroupItem first last={false}>
+          <ListRow title="First" />
+        </ListGroupItem>
+        <ListGroupItem first={false} last>
+          <ListRow title="Second" />
+        </ListGroupItem>
+      </>,
+    );
+    expect(hasHairline('First')).toBe(false);
+    expect(hasHairline('Second')).toBe(true);
   });
 });

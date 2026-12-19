@@ -1,9 +1,7 @@
-import { Check } from 'lucide-react-native';
 import * as React from 'react';
 import { View } from 'react-native';
 
 import { ListRow, ListSection } from '@/components/list-row';
-import { Icon } from '@/components/ui/icon';
 import { TestIds } from '@/constants/test-ids';
 import { APP_LOCALES, LOCALE_ENGLISH_NAMES, LOCALE_NATIVE_NAMES, useLocale } from '@/i18n';
 
@@ -29,9 +27,6 @@ export function LanguageOptions({ footer }: { footer?: string }) {
               subtitle={english === native ? null : english}
               selected={locale === l}
               onPress={() => chooseLocale(l)}
-              trailing={
-                locale === l ? <Icon as={Check} size={20} className="text-primary" /> : null
-              }
             />
           );
         })}

@@ -1,10 +1,7 @@
-import { Check } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, View } from 'react-native';
 
+import { ListRow } from '@/components/list-row';
 import { PersonAvatar } from '@/components/person-avatar';
-import { Icon } from '@/components/ui/icon';
-import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { S } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -43,58 +40,21 @@ export const PersonRowView = React.memo(function PersonRowView({
   const subtitle = [row.numberLabel, row.onKaryavali ? null : S.common.notOnKaryavali]
     .filter((part) => !!part)
     .join(' · ');
-  const content = (
-    <>
-      <PersonAvatar name={row.displayName} uri={row.avatarUrl} dormant={!row.onKaryavali} />
-      <View className="flex-1 gap-0.5">
-        <Text>{row.displayName}</Text>
-        {subtitle ? <Text variant="muted">{subtitle}</Text> : null}
-      </View>
-      {selected ? <Icon as={Check} size={20} className="text-primary" /> : null}
-      {trailing}
-    </>
-  );
-  const className = cn(
-    'min-h-14 flex-row items-center gap-3 bg-card px-4 py-2',
-    highlighted && 'bg-primary-tint',
-  );
-  const testID = TestIds.people.row(row.phoneE164);
-  if (!onPress && trailing) {
-    // The trailing button stays its own screen-reader element next to the person.
-    return (
-      <View testID={testID} className={className}>
-        <View
-          className="flex-1 flex-row items-center gap-3"
-          accessible
-          accessibilityLabel={personLabel(row)}
-        >
-          <PersonAvatar name={row.displayName} uri={row.avatarUrl} dormant={!row.onKaryavali} />
-          <View className="flex-1 gap-0.5">
-            <Text>{row.displayName}</Text>
-            {subtitle ? <Text variant="muted">{subtitle}</Text> : null}
-          </View>
-        </View>
-        {trailing}
-      </View>
-    );
-  }
-  if (!onPress) {
-    return (
-      <View testID={testID} className={className} accessible accessibilityLabel={personLabel(row)}>
-        {content}
-      </View>
-    );
-  }
   return (
-    <Pressable
-      testID={testID}
-      className={cn(className, 'active:bg-accent')}
-      onPress={() => onPress(row)}
-      accessibilityRole={selected === undefined ? 'button' : 'checkbox'}
-      accessibilityState={selected === undefined ? undefined : { checked: selected }}
+    <ListRow
+      testID={TestIds.people.row(row.phoneE164)}
+      avatar={
+        <PersonAvatar name={row.displayName} uri={row.avatarUrl} dormant={!row.onKaryavali} />
+      }
+      title={row.displayName}
+      subtitle={subtitle || null}
+      onPress={onPress ? () => onPress(row) : undefined}
+      selected={onPress ? selected : undefined}
+      selectionRole="checkbox"
       accessibilityLabel={personLabel(row)}
-    >
-      {content}
-    </Pressable>
+      // The trailing button ("Invite") stays its own screen-reader element next to the person.
+      trailing={trailing}
+      className={cn(highlighted && 'bg-primary-tint')}
+    />
   );
 });

@@ -1,7 +1,7 @@
 import { Stack, useRouter } from 'expo-router';
-import { ChevronRight, Copy, MessageCircle, Plus, Trash2 } from 'lucide-react-native';
+import { Copy, MessageCircle, Plus, Trash2 } from 'lucide-react-native';
 import * as React from 'react';
-import { Platform, Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { SHARE_TEMPLATE_LIMITS, type ShareTemplateTarget } from '@karyavali/shared';
 
@@ -20,7 +20,6 @@ import {
 } from '@/data/share-templates';
 import { OptionMenu, type MenuHandle } from '@/features/tasks/components/option-menu';
 import { fmt } from '@/i18n';
-import { cn } from '@/lib/utils';
 
 import { templateAt, TemplatePickerSheet } from '../components/template-picker-sheet';
 import { templateOptions } from '../domain/templates';
@@ -83,7 +82,7 @@ export function ShareTemplatesScreen() {
           ),
         }}
       />
-      <ScrollView contentContainerClassName="gap-6 p-4 pb-12">
+      <ScrollView contentContainerClassName="gap-groups p-gutter pb-12">
         <ListSection header={STS.defaultSection} footer={STS.defaultFootnote}>
           <ListRow
             testID={TestIds.shareTemplates.defaultRow}
@@ -95,7 +94,7 @@ export function ShareTemplatesScreen() {
         </ListSection>
 
         <ListSection header={STS.builtIn}>
-          {builtins.map((t, i) => (
+          {builtins.map((t) => (
             <ListRow
               key={t.id}
               testID={TestIds.shareTemplates.row(t.id)}
@@ -103,66 +102,55 @@ export function ShareTemplatesScreen() {
               subtitle={firstLines(t.body)}
               navigates
               onPress={() => open(t.id)}
-              className={i < builtins.length - 1 ? 'border-b border-border' : undefined}
             />
           ))}
         </ListSection>
 
-        <View className="gap-2">
-          <Text variant="section" role="heading" className="px-4">
-            {STS.mine}
-          </Text>
-          {own.loading ? (
-            <Skeleton className="h-14 w-full" />
-          ) : own.data.length === 0 ? (
-            <Text variant="muted" className="px-4">
-              {STS.emptyMine}
+        {own.loading || own.data.length === 0 ? (
+          <View className="gap-stack">
+            <Text variant="section" role="heading" className="px-gutter">
+              {STS.mine}
             </Text>
-          ) : (
-            <View className="overflow-hidden rounded-xl">
-              {own.data.map((t, i) => (
-                <Pressable
-                  key={t.id}
-                  testID={TestIds.shareTemplates.row(t.id)}
-                  onPress={() => open(t.id)}
-                  onLongPress={() => {
-                    setMenuFor(t);
-                    menu.current?.present();
-                  }}
-                  className={cn(
-                    'min-h-12 flex-row items-center gap-3 bg-card px-4 py-3 active:bg-accent',
-                    i < own.data.length - 1 && 'border-b border-border',
-                  )}
-                  android_ripple={{ borderless: false }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${t.name}, ${firstLines(t.body)}`}
-                  accessibilityActions={rowActions}
-                  onAccessibilityAction={(e) => {
-                    if (e.nativeEvent.actionName === 'copy') copyOf(t.id);
-                    else if (e.nativeEvent.actionName === 'delete') askDelete(t);
-                  }}
-                >
-                  <View className="flex-1 gap-0.5">
-                    <Text>{t.name}</Text>
-                    <Text variant="muted" numberOfLines={2}>
-                      {firstLines(t.body)}
-                    </Text>
-                  </View>
-                  {Platform.OS === 'ios' ? (
-                    <Icon as={ChevronRight} size={18} className="text-muted-foreground" />
-                  ) : null}
-                </Pressable>
-              ))}
-            </View>
-          )}
-          <Text
-            testID={full ? TestIds.shareTemplates.limit : undefined}
-            variant="footnote"
-            className="px-4 text-muted-foreground"
+            {own.loading ? (
+              <Skeleton className="h-14 w-full rounded-group" />
+            ) : (
+              <Text variant="muted" className="px-gutter">
+                {STS.emptyMine}
+              </Text>
+            )}
+            <Text variant="footnote" className="px-gutter text-muted-foreground">
+              {STS.personalFootnote}
+            </Text>
+          </View>
+        ) : (
+          <ListSection
+            header={STS.mine}
+            footer={full ? STS.limit : STS.personalFootnote}
+            footerTestID={full ? TestIds.shareTemplates.limit : undefined}
           >
-            {full ? STS.limit : STS.personalFootnote}
-          </Text>
-        </View>
+            {own.data.map((t) => (
+              <ListRow
+                key={t.id}
+                testID={TestIds.shareTemplates.row(t.id)}
+                title={t.name}
+                subtitle={firstLines(t.body)}
+                subtitleLines={2}
+                navigates
+                onPress={() => open(t.id)}
+                onLongPress={() => {
+                  setMenuFor(t);
+                  menu.current?.present();
+                }}
+                accessibilityLabel={`${t.name}, ${firstLines(t.body)}`}
+                accessibilityActions={rowActions}
+                onAccessibilityAction={(e) => {
+                  if (e.nativeEvent.actionName === 'copy') copyOf(t.id);
+                  else if (e.nativeEvent.actionName === 'delete') askDelete(t);
+                }}
+              />
+            ))}
+          </ListSection>
+        )}
       </ScrollView>
 
       <TemplatePickerSheet

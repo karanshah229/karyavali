@@ -29,7 +29,7 @@ export function AboutScreen() {
     <ScrollView
       testID={TestIds.about.screen}
       className="flex-1 bg-background"
-      contentContainerClassName="gap-6 p-4"
+      contentContainerClassName="gap-groups p-gutter"
     >
       <Stack.Screen options={{ title: S.about.title }} />
       <ListSection>

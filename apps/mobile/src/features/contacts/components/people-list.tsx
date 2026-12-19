@@ -2,10 +2,12 @@ import { FlashList } from '@shopify/flash-list';
 import * as React from 'react';
 import { View } from 'react-native';
 
+import { GROUP_HEADER_INSET, ListGroupItem } from '@/components/list-row';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { S } from '@/i18n';
+import { cn } from '@/lib/utils';
 
 import { PersonRowView } from './person-row';
 import { groupRows, type PersonRow } from '../domain/people';
@@ -95,7 +97,13 @@ export function PeopleList({
       ListEmptyComponent={empty}
       refreshing={refreshing}
       onRefresh={onRefresh}
-      renderItem={({ item }) => {
+      renderItem={({ item, index }) => {
+        // Skeleton and person rows sit in an inset rounded group under their section header.
+        const inGroup = (i: number) => {
+          const type = items[i]?.type;
+          return type === 'person' || type === 'skeleton';
+        };
+        const position = { first: !inGroup(index - 1), last: !inGroup(index + 1) };
         switch (item.type) {
           case 'section':
             return (
@@ -103,7 +111,7 @@ export function PeopleList({
                 testID={item.testID}
                 variant="section"
                 role="heading"
-                className="px-4 pb-1 pt-5"
+                className={cn(GROUP_HEADER_INSET, 'pb-stack pt-groups')}
               >
                 {`${item.title} (${item.count})`}
               </Text>
@@ -113,7 +121,7 @@ export function PeopleList({
               <Text
                 testID={TestIds.people.checking}
                 variant="muted"
-                className="px-4 py-2"
+                className={cn(GROUP_HEADER_INSET, 'pb-stack')}
                 accessibilityLiveRegion="polite"
               >
                 {S.people.checking}
@@ -121,23 +129,27 @@ export function PeopleList({
             );
           case 'skeleton':
             return (
-              <View
-                testID={TestIds.people.skeleton}
-                className="min-h-14 flex-row items-center gap-3 bg-card px-4 py-2"
-              >
-                <Skeleton className="size-10 rounded-full" />
-                <Skeleton className="h-4 flex-1" />
-              </View>
+              <ListGroupItem {...position}>
+                <View
+                  testID={TestIds.people.skeleton}
+                  className="min-h-14 flex-row items-center gap-3 px-gutter py-2"
+                >
+                  <Skeleton className="size-10 rounded-pill" />
+                  <Skeleton className="h-4 flex-1" />
+                </View>
+              </ListGroupItem>
             );
           case 'person':
             return (
-              <PersonRowView
-                row={item.row}
-                onPress={onPressRow}
-                selected={selectedKeys ? selectedKeys.has(item.row.phoneE164) : undefined}
-                highlighted={highlightedKey === item.row.phoneE164}
-                trailing={renderTrailing?.(item.row)}
-              />
+              <ListGroupItem {...position}>
+                <PersonRowView
+                  row={item.row}
+                  onPress={onPressRow}
+                  selected={selectedKeys ? selectedKeys.has(item.row.phoneE164) : undefined}
+                  highlighted={highlightedKey === item.row.phoneE164}
+                  trailing={renderTrailing?.(item.row)}
+                />
+              </ListGroupItem>
             );
         }
       }}

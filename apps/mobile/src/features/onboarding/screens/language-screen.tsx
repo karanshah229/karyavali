@@ -13,7 +13,7 @@ export function LanguageScreen() {
     <ScrollView
       testID={TestIds.language.screen}
       className="flex-1 bg-background"
-      contentContainerClassName="p-4"
+      contentContainerClassName="p-gutter"
     >
       <Stack.Screen options={{ title: OS.language.title }} />
       <LanguageOptions footer={OS.language.footer} />

@@ -27,10 +27,7 @@ export function GroupFaces({
       {faces.map((id, i) => {
         const info = person(id);
         return (
-          <View
-            key={id}
-            className={cn('rounded-full border-2 border-background', i > 0 && '-ml-5')}
-          >
+          <View key={id} className={cn('rounded-full border-2 border-card', i > 0 && '-ml-5')}>
             <PersonAvatar name={info.name} uri={info.avatarUrl} dormant={info.dormant} size="sm" />
           </View>
         );

@@ -272,7 +272,6 @@ export function ProjectSettingsScreen() {
               })}
               navigates
               onPress={() => router.push(membersHref(project.id))}
-              className={isOwner ? 'border-b border-border' : undefined}
             />
             {isOwner ? (
               <ListRow
@@ -308,7 +307,6 @@ export function ProjectSettingsScreen() {
               value={String(project.columns.length)}
               navigates
               onPress={() => router.push(projectSubHref(project.id, 'statuses'))}
-              className="border-b border-border"
             />
             <ListRow
               testID={TestIds.projectSettings.tagsRow}
@@ -331,7 +329,6 @@ export function ProjectSettingsScreen() {
                 value={fieldCount ? String(fieldCount) : FS.settings.none}
                 navigates
                 onPress={() => router.push(fieldsHref(project.id))}
-                className="border-b border-border"
               />
             ) : null}
             <ListRow
@@ -371,7 +368,6 @@ export function ProjectSettingsScreen() {
             title={PS.settings.archivedTasks}
             navigates
             onPress={() => router.push(projectSubHref(project.id, 'archived'))}
-            className="border-b border-border"
           />
           <ListRow
             testID={TestIds.projectSettings.deletedTasksRow}
@@ -388,7 +384,6 @@ export function ProjectSettingsScreen() {
             icon={FileUp}
             title={FS.settings.exportProject}
             onPress={() => setExportOpen(true)}
-            className={isOwner ? 'border-b border-border' : undefined}
           />
           {isOwner ? (
             <ListRow
@@ -409,7 +404,6 @@ export function ProjectSettingsScreen() {
                 title={MS.members.leave}
                 destructive
                 onPress={() => setLeaveOpen(true)}
-                className={isOwner ? 'border-b border-border' : undefined}
               />
             ) : null}
             {!isOwner ? null : project.archived ? (

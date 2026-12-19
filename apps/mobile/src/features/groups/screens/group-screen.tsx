@@ -1,11 +1,12 @@
 import { Stack, useRouter } from 'expo-router';
 import { UserMinus, UserPlus, UsersRound } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { ScrollView, TextInput, View } from 'react-native';
 
 import { GROUP_LIMITS } from '@karyavali/shared';
 
 import { EmptyState } from '@/components/empty-state';
+import { ListRow, ListSection } from '@/components/list-row';
 import { PersonAvatar } from '@/components/person-avatar';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog, useConfirm } from '@/components/ui/confirm-dialog';
@@ -45,10 +46,10 @@ export function GroupScreen({ groupId }: { groupId: string }) {
   const group = groups.data.find((g) => g.id === groupId) ?? null;
   if (groups.loading)
     return (
-      <View className="flex-1 gap-3 bg-background p-4">
+      <View className="flex-1 gap-groups bg-background p-gutter">
         <Stack.Screen options={{ title: '' }} />
-        <Skeleton className="h-12 w-full" />
-        <Skeleton className="h-14 w-full" />
+        <Skeleton className="h-12 w-full rounded-group" />
+        <Skeleton className="h-14 w-full rounded-group" />
       </View>
     );
   if (!group)
@@ -121,10 +122,13 @@ function GroupDetail({ group }: { group: GroupDoc }) {
           ),
         }}
       />
-      <ScrollView contentContainerClassName="gap-6 p-4" keyboardShouldPersistTaps="handled">
-        <View className="gap-1">
-          <Text variant="section" role="heading" className="px-4">
-            {GS.name.toUpperCase()}
+      <ScrollView
+        contentContainerClassName="gap-groups p-gutter"
+        keyboardShouldPersistTaps="handled"
+      >
+        <View className="gap-stack">
+          <Text variant="section" role="heading" className="px-gutter">
+            {GS.name}
           </Text>
           <TextInput
             testID={TestIds.groups.nameInput}
@@ -136,13 +140,13 @@ function GroupDetail({ group }: { group: GroupDoc }) {
             accessibilityLabel={GS.nameLabel}
             placeholderTextColor={colors.mutedForeground}
             returnKeyType="done"
-            className="min-h-12 rounded-xl bg-card px-4 py-2 text-foreground ios:text-body-ios android:text-body-android"
+            className="min-h-12 rounded-group bg-card px-4 py-2 text-foreground ios:text-body-ios android:text-body-android"
           />
           {nameField.reverted !== null ? (
             <Text
               testID={TestIds.groups.nameError}
               variant="footnote"
-              className="px-4 text-destructive"
+              className="px-gutter text-destructive"
               role="alert"
             >
               {GS.nameRequired}
@@ -150,60 +154,54 @@ function GroupDetail({ group }: { group: GroupDoc }) {
           ) : null}
         </View>
 
-        <View className="gap-1">
-          <Text variant="section" role="heading" className="px-4">
-            {fmt(GS.peopleSection, { n: people.length }).toUpperCase()}
-          </Text>
-          {people.length === 0 ? (
+        {people.length === 0 ? (
+          <View className="gap-stack">
+            <Text variant="section" role="heading" className="px-gutter">
+              {fmt(GS.peopleSection, { n: 0 })}
+            </Text>
             <View
               testID={TestIds.groups.emptyPeople}
-              className="items-start gap-2 rounded-xl bg-card p-4"
+              className="items-start gap-2 rounded-group bg-card p-4"
             >
               <Text variant="muted">{GS.noOne}</Text>
               <Button variant="secondary" onPress={addPeople}>
                 <Text>{GS.addPeople}</Text>
               </Button>
             </View>
-          ) : (
-            <View className="overflow-hidden rounded-xl bg-card">
-              {people.map((id, i) => {
-                const info = directory.get(id);
-                return (
-                  <Pressable
-                    key={id}
-                    testID={TestIds.groups.member(id)}
-                    onLongPress={() => {
-                      setMenuPerson(id);
-                      menu.current?.present();
-                    }}
-                    className={
-                      i < people.length - 1
-                        ? 'min-h-14 flex-row items-center gap-3 border-b border-border px-4 py-2 active:bg-accent'
-                        : 'min-h-14 flex-row items-center gap-3 px-4 py-2 active:bg-accent'
-                    }
-                    accessibilityLabel={[
-                      info.name,
-                      info.dormant ? S.common.notOnKaryavali.toLowerCase() : null,
-                    ]
-                      .filter(Boolean)
-                      .join(', ')}
-                    accessibilityActions={[{ name: 'remove', label: GS.removeFromGroup }]}
-                    onAccessibilityAction={() => askRemove(id)}
-                  >
+            <Text variant="footnote" className="px-gutter text-muted-foreground">
+              {GS.footnote}
+            </Text>
+          </View>
+        ) : (
+          <ListSection header={fmt(GS.peopleSection, { n: people.length })} footer={GS.footnote}>
+            {people.map((id) => {
+              const info = directory.get(id);
+              return (
+                <ListRow
+                  key={id}
+                  testID={TestIds.groups.member(id)}
+                  avatar={
                     <PersonAvatar name={info.name} uri={info.avatarUrl} dormant={info.dormant} />
-                    <View className="flex-1 gap-0.5">
-                      <Text>{info.name}</Text>
-                      {info.dormant ? <Text variant="muted">{S.common.notOnKaryavali}</Text> : null}
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
-          )}
-          <Text variant="footnote" className="px-4 pt-1.5 text-muted-foreground">
-            {GS.footnote}
-          </Text>
-        </View>
+                  }
+                  title={info.name}
+                  subtitle={info.dormant ? S.common.notOnKaryavali : null}
+                  onLongPress={() => {
+                    setMenuPerson(id);
+                    menu.current?.present();
+                  }}
+                  accessibilityLabel={[
+                    info.name,
+                    info.dormant ? S.common.notOnKaryavali.toLowerCase() : null,
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
+                  accessibilityActions={[{ name: 'remove', label: GS.removeFromGroup }]}
+                  onAccessibilityAction={() => askRemove(id)}
+                />
+              );
+            })}
+          </ListSection>
+        )}
 
         <Button
           variant="ghost"

@@ -1,15 +1,15 @@
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
-import { ChevronRight, RefreshCw, UserPlus, UsersRound } from 'lucide-react-native';
+import { RefreshCw, UserPlus, UsersRound } from 'lucide-react-native';
 import * as React from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { EmptyState } from '@/components/empty-state';
 import { ErrorLine } from '@/components/error-line';
+import { ListRow, ListSection } from '@/components/list-row';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useGroups } from '@/data/groups';
@@ -74,23 +74,19 @@ export function PeopleScreen() {
     rows.length > 0 && !checking && matchStatus === 'idle' && !rows.some((r) => r.onKaryavali);
 
   const header = (
-    <View className="gap-3 px-4 pb-2 pt-3">
+    <View className="gap-groups px-gutter pt-gutter">
       {/* M3 (12A.17): "Groups" above the search, shown even with 0 groups (where groups are made). */}
-      <Pressable
-        testID={TestIds.groups.peopleRow}
-        onPress={() => router.push('/profile/groups' as never)}
-        className="min-h-12 flex-row items-center gap-3 rounded-xl bg-card px-4 py-2 active:bg-accent"
-        android_ripple={{ borderless: false }}
-        accessibilityRole="button"
-        accessibilityLabel={`${GS.row}, ${groupCount}`}
-      >
-        <Icon as={UsersRound} size={20} className="text-primary" />
-        <Text className="flex-1">{GS.row}</Text>
-        <Text variant="muted">{String(groupCount)}</Text>
-        {Platform.OS === 'ios' ? (
-          <Icon as={ChevronRight} size={16} className="text-muted-foreground" />
-        ) : null}
-      </Pressable>
+      <ListSection>
+        <ListRow
+          testID={TestIds.groups.peopleRow}
+          icon={UsersRound}
+          title={GS.row}
+          value={String(groupCount)}
+          navigates
+          onPress={() => router.push('/profile/groups' as never)}
+          accessibilityLabel={`${GS.row}, ${groupCount}`}
+        />
+      </ListSection>
       {rows.length > 0 ? (
         <Input
           testID={TestIds.people.searchInput}
@@ -110,44 +106,33 @@ export function PeopleScreen() {
         hasPhoneNames={deviceCount > 0}
       />
       {granted && !WEB ? (
-        <Pressable
-          testID={TestIds.people.webNames}
-          onPress={() => setWebNames(!webNames)}
-          className="min-h-14 flex-row items-center gap-3 rounded-xl bg-card px-4 py-3 active:bg-accent"
-          accessibilityRole="switch"
-          accessibilityState={{ checked: !!webNames }}
-          accessibilityLabel={S.people.webNames}
-          accessibilityHint={S.people.webNamesHelp}
-        >
-          <View className="flex-1 gap-0.5">
-            <Text>{S.people.webNames}</Text>
-            <Text variant="footnote" className="text-muted-foreground">
-              {S.people.webNamesHelp}
-            </Text>
-          </View>
-          <Switch
-            checked={!!webNames}
-            onCheckedChange={setWebNames}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
+        <ListSection>
+          <ListRow
+            testID={TestIds.people.webNames}
+            title={S.people.webNames}
+            subtitle={S.people.webNamesHelp}
+            switch={{ checked: !!webNames, onCheckedChange: setWebNames }}
+            accessibilityLabel={S.people.webNames}
+            accessibilityHint={S.people.webNamesHelp}
           />
-        </Pressable>
+        </ListSection>
       ) : null}
       {granted && permission.limited ? (
-        <Card testID={TestIds.people.limitedRow}>
-          <CardContent className="flex-row flex-wrap items-center gap-2">
-            <Text className="flex-1">
-              {plural(deviceCount, { one: S.people.limitedOne, other: S.people.limited })}
-            </Text>
-            <Button
-              variant="link"
-              testID={TestIds.people.chooseMore}
-              onPress={() => void chooseMoreContacts()}
-            >
-              <Text>{S.people.chooseMore}</Text>
-            </Button>
-          </CardContent>
-        </Card>
+        <ListSection>
+          <ListRow
+            testID={TestIds.people.limitedRow}
+            title={plural(deviceCount, { one: S.people.limitedOne, other: S.people.limited })}
+            trailing={
+              <Button
+                variant="link"
+                testID={TestIds.people.chooseMore}
+                onPress={() => void chooseMoreContacts()}
+              >
+                <Text>{S.people.chooseMore}</Text>
+              </Button>
+            }
+          />
+        </ListSection>
       ) : null}
       {!online ? (
         <ErrorLine testID={TestIds.people.offline} tone="muted" message={S.people.offline} />
@@ -177,9 +162,9 @@ export function PeopleScreen() {
 
   const footer =
     granted || WEB ? (
-      <View className="items-center px-4 py-6">
+      <View className="items-center px-gutter py-6">
         <Button variant="ghost" testID={TestIds.people.refresh} onPress={() => void refresh()}>
-          <Icon as={RefreshCw} size={18} className="text-primary" />
+          <Icon as={RefreshCw} size="md" className="text-primary" />
           <Text className="text-primary">{S.people.refresh}</Text>
         </Button>
       </View>

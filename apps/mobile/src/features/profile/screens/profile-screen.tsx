@@ -95,12 +95,12 @@ export function ProfileScreen() {
       <ScrollView
         testID={TestIds.profile.screen}
         className="flex-1 bg-background"
-        contentContainerClassName="gap-6 p-4"
+        contentContainerClassName="gap-groups p-gutter"
       >
         <Pressable
           testID={TestIds.profile.headerCard}
           onPress={() => router.push('/profile/edit')}
-          className="flex-row items-center gap-4 rounded-xl bg-card p-4 active:bg-accent"
+          className="flex-row items-center gap-4 rounded-group bg-card p-4 active:bg-accent"
           accessibilityRole="button"
           accessibilityLabel={[
             fmt(S.profile.editProfileLabel, { name }),
@@ -114,7 +114,7 @@ export function ProfileScreen() {
             <PersonAvatar name={name} uri={avatar} size="lg" />
             {photoFailed ? (
               <View className="absolute -right-1 -top-1 rounded-full bg-card">
-                <Icon as={CircleAlert} size={20} className="text-destructive" />
+                <Icon as={CircleAlert} size="md" className="text-destructive" />
               </View>
             ) : null}
           </View>

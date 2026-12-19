@@ -1,12 +1,11 @@
 import { Stack, useRouter } from 'expo-router';
 import { FileDown, FileUp, FolderDown } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { IMPORT_LIMITS } from '@karyavali/shared';
 
 import { ListRow, ListSection } from '@/components/list-row';
-import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { projectHref } from '@/features/board/navigation';
 import { fmt } from '@/i18n';
@@ -40,7 +39,7 @@ export function ImportExportScreen() {
   return (
     <View testID={TestIds.importExport.screen} className="flex-1 bg-background">
       <Stack.Screen options={{ title: S.title }} />
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 24, paddingBottom: 48 }}>
+      <ScrollView contentContainerClassName="gap-groups p-gutter pb-12">
         <ListSection header={S.import} footer={S.importFootnote}>
           <ListRow
             testID={TestIds.importExport.import}
@@ -48,7 +47,6 @@ export function ImportExportScreen() {
             title={S.importRow}
             navigates
             onPress={() => router.push(running && job ? importHref(job.id) : importHref())}
-            className={job ? 'border-b border-border' : undefined}
           />
           {job ? <StatusRow job={job} /> : null}
         </ListSection>
@@ -60,7 +58,6 @@ export function ImportExportScreen() {
             title={S.exportProject}
             navigates
             onPress={() => router.push(exportHref('project'))}
-            className="border-b border-border"
           />
           <ListRow
             testID={TestIds.importExport.exportAll}
@@ -93,18 +90,18 @@ function StatusRow({ job }: { job: ImportJobDoc }) {
     onPress = () => router.push(importHref(job.id));
   }
   return (
-    <Pressable
+    <ListRow
       testID={TestIds.importExport.importStatus}
+      title={title}
+      subtitle={sub}
       onPress={onPress}
-      role="button"
-      accessibilityLabel={[title, sub].filter(Boolean).join(', ')}
-      className="min-h-12 gap-2 bg-card px-4 py-3 active:bg-accent"
-    >
-      <Text>{title}</Text>
-      {sub ? <Text variant="muted">{sub}</Text> : null}
-      {job.state === 'queued' || job.state === 'running' ? (
-        <ProgressBar value={job.total ? job.written / job.total : 0} />
-      ) : null}
-    </Pressable>
+      detail={
+        job.state === 'queued' || job.state === 'running' ? (
+          <View className="pt-1.5">
+            <ProgressBar value={job.total ? job.written / job.total : 0} />
+          </View>
+        ) : null
+      }
+    />
   );
 }

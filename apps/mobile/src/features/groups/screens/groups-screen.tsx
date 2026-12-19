@@ -1,12 +1,13 @@
 import { Stack, useRouter } from 'expo-router';
-import { ChevronRight, Pencil, Plus, Trash2, UsersRound } from 'lucide-react-native';
+import { Pencil, Plus, Trash2, UsersRound } from 'lucide-react-native';
 import * as React from 'react';
-import { FlatList, Platform, Pressable, TextInput, View } from 'react-native';
+import { FlatList, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GROUP_LIMITS } from '@karyavali/shared';
 
 import { EmptyState, hiddenWhileEmpty } from '@/components/empty-state';
+import { ListGroupItem, ListRow } from '@/components/list-row';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
@@ -91,9 +92,9 @@ export function GroupsScreen() {
         }}
       />
       {groups.loading ? (
-        <View className="gap-3 p-4">
+        <View className="gap-stack p-gutter">
           {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-14 w-full" />
+            <Skeleton key={i} className="h-14 w-full rounded-group" />
           ))}
         </View>
       ) : groups.data.length === 0 ? (
@@ -109,21 +110,26 @@ export function GroupsScreen() {
           keyboardShouldPersistTaps="handled"
           data={groups.data}
           keyExtractor={(g) => g.id}
-          contentContainerClassName="py-2"
-          renderItem={({ item }) => {
-            const people = peopleCount(item.memberPersonIds.length);
-            return (
-              <Pressable
+          contentContainerClassName="py-gutter"
+          renderItem={({ item, index }) => (
+            <ListGroupItem first={index === 0} last={index === groups.data.length - 1}>
+              <ListRow
                 testID={TestIds.groups.row(item.id)}
+                avatar={
+                  <GroupFaces personIds={item.memberPersonIds} person={(id) => directory.get(id)} />
+                }
+                title={item.name}
+                subtitle={peopleCount(item.memberPersonIds.length)}
+                navigates
                 onPress={() => router.push(groupHref(item.id) as never)}
                 onLongPress={() => {
                   setMenuGroup(item);
                   menu.current?.present();
                 }}
-                className="min-h-14 flex-row items-center gap-3 bg-background px-4 py-2 active:bg-accent"
-                android_ripple={{ borderless: false }}
-                accessibilityRole="button"
-                accessibilityLabel={fmt(GS.rowLabel, { name: item.name, people })}
+                accessibilityLabel={fmt(GS.rowLabel, {
+                  name: item.name,
+                  people: peopleCount(item.memberPersonIds.length),
+                })}
                 accessibilityActions={[
                   { name: 'rename', label: GS.rename },
                   { name: 'delete', label: GS.delete },
@@ -132,18 +138,9 @@ export function GroupsScreen() {
                   if (e.nativeEvent.actionName === 'rename') setRenaming(item);
                   else if (e.nativeEvent.actionName === 'delete') setDeleting(item);
                 }}
-              >
-                <GroupFaces personIds={item.memberPersonIds} person={(id) => directory.get(id)} />
-                <View className="flex-1 gap-0.5">
-                  <Text>{item.name}</Text>
-                  <Text variant="muted">{people}</Text>
-                </View>
-                {Platform.OS === 'ios' ? (
-                  <Icon as={ChevronRight} size={16} className="text-muted-foreground" />
-                ) : null}
-              </Pressable>
-            );
-          }}
+              />
+            </ListGroupItem>
+          )}
         />
       )}
 

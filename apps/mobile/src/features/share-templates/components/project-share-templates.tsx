@@ -42,9 +42,8 @@ export function ProjectShareTemplates({
           title={STS.projectRow}
           value={templateAt(projectTarget, options, uses).label}
           onPress={() => pick(projectTarget)}
-          className={statuses.length ? 'border-b border-border' : undefined}
         />
-        {statuses.map((s, i) => {
+        {statuses.map((s) => {
           const t: ShareTemplateTarget = { scope: 'status', projectId, statusId: s.id };
           return (
             <ListRow
@@ -53,7 +52,6 @@ export function ProjectShareTemplates({
               title={fmt(STS.statusRow, { name: s.name })}
               value={templateAt(t, options, uses).label}
               onPress={() => pick(t)}
-              className={i < statuses.length - 1 ? 'border-b border-border' : undefined}
             />
           );
         })}

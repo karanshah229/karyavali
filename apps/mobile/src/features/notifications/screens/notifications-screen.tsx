@@ -1,14 +1,13 @@
 import { Stack, useFocusEffect } from 'expo-router';
 import { BellOff, BellRing, Settings2 } from 'lucide-react-native';
 import * as React from 'react';
-import { Platform, Pressable, ScrollView, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 
 import { PUSH_CATEGORIES, REMINDER_LEADS, type ReminderLead } from '@karyavali/shared';
 
 import { ListRow, ListSection } from '@/components/list-row';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
-import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { OptionMenu, type MenuHandle } from '@/features/tasks/components/option-menu';
@@ -53,7 +52,7 @@ export function NotificationsScreen() {
       <ScrollView
         testID={TestIds.notifications.screen}
         className="flex-1 bg-background"
-        contentContainerClassName="gap-6 p-4"
+        contentContainerClassName="gap-groups p-gutter"
       >
         {permission === 'undetermined' || permission === 'denied' ? (
           <View
@@ -97,33 +96,19 @@ export function NotificationsScreen() {
         <ListSection header={NS.pushSection}>
           {PUSH_CATEGORIES.map((key) => {
             const t = NS.toggles[key];
-            const on = prefs.push[key];
             return (
-              <Pressable
+              <ListRow
                 key={key}
                 testID={TestIds.notifications.toggle(key)}
-                onPress={() => savePushPref(key, !on)}
-                className="min-h-14 flex-row items-center gap-3 bg-card px-4 py-3 active:bg-accent"
-                accessibilityRole="switch"
-                accessibilityState={{ checked: on }}
+                title={t.title}
+                subtitle={t.subtitle || null}
+                switch={{
+                  checked: prefs.push[key],
+                  onCheckedChange: (next) => savePushPref(key, next),
+                }}
                 accessibilityLabel={t.title}
                 accessibilityHint={t.subtitle || undefined}
-              >
-                <View className="flex-1 gap-0.5">
-                  <Text>{t.title}</Text>
-                  {t.subtitle ? (
-                    <Text variant="footnote" className="text-muted-foreground">
-                      {t.subtitle}
-                    </Text>
-                  ) : null}
-                </View>
-                <Switch
-                  checked={on}
-                  onCheckedChange={(next) => savePushPref(key, next)}
-                  accessibilityElementsHidden
-                  importantForAccessibility="no-hide-descendants"
-                />
-              </Pressable>
+              />
             );
           })}
         </ListSection>
@@ -161,7 +146,7 @@ export function NotificationsScreen() {
           </ListSection>
         ) : null}
 
-        <Text variant="footnote" className="px-4 text-center text-muted-foreground">
+        <Text variant="footnote" className="px-gutter text-center text-muted-foreground">
           {NS.footer}
         </Text>
       </ScrollView>

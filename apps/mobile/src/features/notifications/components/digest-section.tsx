@@ -1,10 +1,8 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import * as React from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Platform } from 'react-native';
 
 import { ListRow, ListSection } from '@/components/list-row';
-import { Switch } from '@/components/ui/switch';
-import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { clockLabel } from '@/features/inbox/domain/digest-line';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -45,39 +43,22 @@ export function DigestSection({
   const toggle = (next: boolean) => onChange({ enabled: next });
 
   return (
-    <View>
-      <ListSection header={D.section}>
-        <Pressable
-          testID={TestIds.digest.toggle}
-          onPress={() => toggle(!digest.enabled)}
-          className="min-h-14 flex-row items-center gap-3 bg-card px-4 py-3 active:bg-accent"
-          accessibilityRole="switch"
-          accessibilityState={{ checked: digest.enabled }}
-          accessibilityLabel={D.title}
-          accessibilityHint={D.subtitle}
-        >
-          <View className="flex-1 gap-0.5">
-            <Text>{D.title}</Text>
-            <Text variant="footnote" className="text-muted-foreground">
-              {D.subtitle}
-            </Text>
-          </View>
-          <Switch
-            checked={digest.enabled}
-            onCheckedChange={toggle}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          />
-        </Pressable>
-        {digest.enabled ? (
-          Platform.OS === 'ios' ? (
-            <View
-              testID={TestIds.digest.time}
-              className="min-h-12 flex-row items-center justify-between bg-card px-4 py-2"
-              accessible
-              accessibilityLabel={fmt(D.timeLabel, { time: label })}
-            >
-              <Text>{D.time}</Text>
+    <ListSection header={D.section} footer={D.footnote} footerTestID={TestIds.digest.footnote}>
+      <ListRow
+        testID={TestIds.digest.toggle}
+        title={D.title}
+        subtitle={D.subtitle}
+        switch={{ checked: digest.enabled, onCheckedChange: toggle }}
+        accessibilityLabel={D.title}
+        accessibilityHint={D.subtitle}
+      />
+      {digest.enabled ? (
+        Platform.OS === 'ios' ? (
+          <ListRow
+            testID={TestIds.digest.time}
+            title={D.time}
+            accessibilityLabel={fmt(D.timeLabel, { time: label })}
+            trailing={
               <DateTimePicker
                 value={dateAt(digest.time)}
                 mode="time"
@@ -86,33 +67,26 @@ export function DigestSection({
                 themeVariant={colorScheme}
                 onValueChange={(_e, picked) => onChange({ time: hmOf(picked) })}
               />
-            </View>
-          ) : (
-            <ListRow
-              testID={TestIds.digest.time}
-              title={D.time}
-              value={label}
-              navigates
-              accessibilityLabel={fmt(D.timeLabel, { time: label })}
-              onPress={() =>
-                DateTimePickerAndroid.open({
-                  mode: 'time',
-                  is24Hour: uses24h,
-                  value: dateAt(digest.time),
-                  onValueChange: (_e, picked) => onChange({ time: hmOf(picked) }),
-                })
-              }
-            />
-          )
-        ) : null}
-      </ListSection>
-      <Text
-        testID={TestIds.digest.footnote}
-        variant="footnote"
-        className="px-4 pt-1.5 text-muted-foreground"
-      >
-        {D.footnote}
-      </Text>
-    </View>
+            }
+          />
+        ) : (
+          <ListRow
+            testID={TestIds.digest.time}
+            title={D.time}
+            value={label}
+            navigates
+            accessibilityLabel={fmt(D.timeLabel, { time: label })}
+            onPress={() =>
+              DateTimePickerAndroid.open({
+                mode: 'time',
+                is24Hour: uses24h,
+                value: dateAt(digest.time),
+                onValueChange: (_e, picked) => onChange({ time: hmOf(picked) }),
+              })
+            }
+          />
+        )
+      ) : null}
+    </ListSection>
   );
 }
