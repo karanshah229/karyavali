@@ -376,6 +376,12 @@ try {
     await box.press('Control+Enter');
     await id('task.description').getByRole('heading', { name: 'Shop' }).waitFor();
     await id('task.attachments-header').getByText('Attachments · 2').waitFor();
+    // KD-28 (owner, 2026-12-19): sections added from Add details open under it; the notes are the
+    // last block, right above Comments / History.
+    const y = async (testId) => (await id(testId).boundingBox()).y;
+    const order = ['task.add-details', 'task.attachments-header', 'task.description'];
+    const ys = await Promise.all([...order, 'task.activity-comments'].map(y));
+    for (let i = 1; i < ys.length; i++) assert.ok(ys[i - 1] < ys[i], `order at ${i}: ${ys}`);
   });
   await step('reload keeps the page and the data', async () => {
     const url = page.url();

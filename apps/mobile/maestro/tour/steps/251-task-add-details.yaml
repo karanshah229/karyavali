@@ -1,6 +1,6 @@
 # Tour step (KD-4): T3 "Add details" menu of "Water the plants", with Tags first (the task has no
-# tags yet). The next step closes it. Add details is right under the property rows, above the notes
-# (KD-28), so on most phones it needs no scrolling; the scroll stays for 200 % text.
+# tags yet). The next step closes it. Add details is right under the property rows (KD-28), so on
+# most phones it needs no scrolling; the scroll stays for 200 % text.
 appId: com.karyavali.app
 ---
 - scrollUntilVisible:

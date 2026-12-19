@@ -48,7 +48,13 @@ jest.mock(
 );
 jest.mock('@/components/ui/toast', () => ({ toast: jest.fn() }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
-jest.mock('@/features/members/components/invite-banner', () => ({ InviteBanner: () => null }));
+// A stand-in that shows where the screen places the banner (KD-28: at the top, with the others).
+jest.mock('@/features/members/components/invite-banner', () => ({
+  InviteBanner: ({ assigneeIds }: { assigneeIds: readonly string[] }) => {
+    const { View } = require('react-native');
+    return assigneeIds.length > 0 ? <View testID="task.invite-banner" /> : null;
+  },
+}));
 jest.mock('@/features/members/components/people-picker', () => ({ PeoplePicker: () => null }));
 jest.mock('@/features/members/data/invites', () => ({
   resolvePeople: jest.fn(async (p: unknown[]) => p),
@@ -387,30 +393,40 @@ describe('TaskDetailScreen (T3)', () => {
     expect(screen.queryByTestId(TestIds.task.addDetailsTags)).toBeNull();
   });
 
-  it('puts Add details right after the property rows, before the notes (KD-28)', async () => {
-    setup({
-      tagIds: ['t1'],
-      startAt: ts(new Date(2027, 0, 4, 12).getTime()),
-      checklist: [{ id: 'i1', text: 'Milk', done: false }],
-    });
+  it('puts Add details under the property rows, its sections under it and the notes last (KD-28)', async () => {
+    setup(
+      {
+        tagIds: ['t1'],
+        startAt: ts(new Date(2027, 0, 4, 12).getTime()),
+        checklist: [{ id: 'i1', text: 'Milk', done: false }],
+      },
+      { subtasks: [makeTask({ id: 's1', title: 'Pick a model', parentId: 't1' })] },
+    );
     await render(<Screen />);
-    expect(
-      screenOrder([
-        TestIds.task.priorityRow,
-        TestIds.task.tagsRow,
-        TestIds.task.startRow,
-        TestIds.task.addDetails,
-        TestIds.task.description,
-        TestIds.task.checklistHeader,
-      ]),
-    ).toEqual([
+    const order = [
       TestIds.task.priorityRow,
       TestIds.task.tagsRow,
       TestIds.task.startRow,
       TestIds.task.addDetails,
-      TestIds.task.description,
+      TestIds.task.subtasksHeader,
       TestIds.task.checklistHeader,
-    ]);
+      TestIds.task.description,
+      TestIds.taskCollab.activityHistory,
+    ];
+    expect(screenOrder(order)).toEqual(order);
+  });
+
+  it('shows the invite banner at the top with the other banners, not under Add details (KD-28)', async () => {
+    setup({ archived: true, assigneeIds: ['raj'] });
+    await render(<Screen />);
+    const order = [
+      TestIds.task.archivedBanner,
+      TestIds.inviteBanner.banner,
+      TestIds.task.circle,
+      TestIds.task.statusPill,
+      TestIds.task.description,
+    ];
+    expect(screenOrder(order)).toEqual(order);
   });
 
   it('a Viewer sees tags that are set, and no Tags to add', async () => {

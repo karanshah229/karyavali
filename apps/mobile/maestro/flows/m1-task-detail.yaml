@@ -99,8 +99,8 @@ tags:
       text: '.*errand.*'
     timeout: 10000
 
-# Checklist: add an item, check it. "Add details" is under the properties, above the notes
-# (KD-28); the Checklist section is below the notes.
+# Checklist: add an item, check it. "Add details" is under the properties and the sections it
+# adds open right under it; the notes come after them, above History (KD-28).
 - scrollUntilVisible:
     element:
       id: 'task.add-details'
@@ -142,8 +142,8 @@ tags:
     id: 'task.checklist-checkbox-.*'
     checked: true
 
-# Subtask: add, then drill in (parent link shown), back. The checklist step left the screen
-# scrolled below "Add details" (KD-28).
+# Subtask: add, then drill in (parent link shown), back. The checklist step may have left the
+# screen scrolled below "Add details"; Subtasks opens right under it, above the Checklist (KD-28).
 - scrollUntilVisible:
     element:
       id: 'task.add-details'

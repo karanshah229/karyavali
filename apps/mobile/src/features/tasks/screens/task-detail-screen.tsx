@@ -915,6 +915,20 @@ export function TaskDetail({
 
           {draft?.archived ? <DraftArchivedNotice {...draft.archived} /> : null}
 
+          {/*
+            Not-on-Karyavali invite banner (mobile-people, 12.4.3). A banner, so it sits at the top
+            with the others (KD-28, owner 2026-12-19). A new task's draft has no invite yet.
+          */}
+          {draft ? null : (
+            <InviteBanner
+              className="mt-2"
+              taskId={task.id}
+              taskTitle={task.title}
+              assigneeIds={task.assigneeIds}
+              onSendWhatsApp={(ids) => shareSheet.current?.present({ only: ids })}
+            />
+          )}
+
           {/* Title row: circle (ring in Everyone completes) + title */}
           <View className="mt-1 flex-row items-start gap-1">
             <View className="-ml-3">
@@ -1144,8 +1158,8 @@ export function TaskDetail({
           </View>
 
           {/*
-            Add details sits right under the properties, before the notes (KD-28): what it adds
-            first (Tags, Start date, Time spent) shows as rows just above it.
+            Add details sits right under the properties (KD-28): what it adds as rows (Tags, Start
+            date, Time spent) shows just above it, and the sections it adds open just below it.
           */}
           {detailsOptions.length > 0 ? (
             <Pressable
@@ -1159,31 +1173,6 @@ export function TaskDetail({
               <Text className="flex-1 text-primary">{T.detail.addDetails}</Text>
             </Pressable>
           ) : null}
-
-          {/* Not-on-Karyavali invite banner (mobile-people, 12.4.3) */}
-          {draft ? null : (
-            <View className="mt-3">
-              <InviteBanner
-                taskId={task.id}
-                taskTitle={task.title}
-                assigneeIds={task.assigneeIds}
-                onSendWhatsApp={(ids) => shareSheet.current?.present({ only: ids })}
-              />
-            </View>
-          )}
-
-          {/* Description (T9) */}
-          <View className="mt-4">
-            <DescriptionEditor
-              ref={editor}
-              value={task.description ?? ''}
-              readOnly={readOnly}
-              onPasteFiles={draft || readOnly ? undefined : pasteAttachments}
-              onSave={(text) =>
-                draft ? draft.set({ description: text }) : actions.setDescription(task, text)
-              }
-            />
-          </View>
 
           {project && !draft ? (
             <SubtasksSection
@@ -1258,6 +1247,23 @@ export function TaskDetail({
               onAddingChange={setAttachAdding}
             />
           )}
+
+          {/*
+            Notes (T9) are the last content block, right above Comments / History (KD-28, owner
+            2026-12-19): what Add details adds (Subtasks, Checklist, Relations, Attachments) opens
+            between Add details and the notes.
+          */}
+          <View className="mt-4">
+            <DescriptionEditor
+              ref={editor}
+              value={task.description ?? ''}
+              readOnly={readOnly}
+              onPasteFiles={draft || readOnly ? undefined : pasteAttachments}
+              onSave={(text) =>
+                draft ? draft.set({ description: text }) : actions.setDescription(task, text)
+              }
+            />
+          </View>
 
           {draft ? null : (
             <ActivitySection

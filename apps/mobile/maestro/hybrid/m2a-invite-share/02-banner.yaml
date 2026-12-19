@@ -45,6 +45,8 @@ appId: com.karyavali.app
       NAME: 'Not Joined Contact'
 - tapOn:
     id: 'people-picker.done'
+# The banner is at the top of the task with the other banners (KD-28); the Assignees row is near
+# the top, so the screen has not scrolled.
 - extendedWaitUntil:
     visible:
       id: 'task.invite-banner'

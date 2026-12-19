@@ -33,10 +33,13 @@ type InviteBannerProps = {
   assigneeIds: readonly string[];
   /** M2b: opens T11 with only these dormant people ticked ("Send on WhatsApp"). */
   onSendWhatsApp?: (personIds: string[]) => void;
+  /** Spacing from the caller; nothing is drawn when the banner hides. */
+  className?: string;
 };
 
 /**
- * T3 Not-on-Karyavali invite banner (ux-spec 12.4.3), placed by mobile-task under Properties.
+ * T3 Not-on-Karyavali invite banner (ux-spec 12.4.3), placed by mobile-task at the top of the task
+ * with the other banners (KD-28).
  * M2b: "Send on WhatsApp" opens T11 with those people ticked when WhatsApp is installed; otherwise
  * "Send invite" opens the system share sheet with the task invite (12.13). Hides itself when
  * nobody qualifies, after "Not now" for these people, or once they join or are unassigned.
@@ -46,6 +49,7 @@ export function InviteBanner({
   taskTitle,
   assigneeIds,
   onSendWhatsApp,
+  className,
 }: InviteBannerProps) {
   const directory = usePersonDirectory(assigneeIds);
   const whatsApp = useWhatsAppInstalled();
@@ -64,6 +68,7 @@ export function InviteBanner({
   return (
     <Callout
       testID={TestIds.inviteBanner.banner}
+      className={className}
       icon={Info}
       actions={[
         {
