@@ -90,7 +90,11 @@ export function HeaderIconButton({
   onPress(): void;
   testID?: string;
   disabled?: boolean;
-  /** At the start of the bar: the icon sits at the bar's edge inset, like the native back. */
+  /**
+   * At the start of the bar: on iOS and Android the icon sits at the bar's edge inset, where the
+   * native back arrow sits; the web header starts its left slot at the window edge, so there the
+   * icon stays centred in its 48 pt box.
+   */
   leading?: boolean;
 }) {
   return (
@@ -103,7 +107,7 @@ export function HeaderIconButton({
       accessibilityState={{ disabled: !!disabled }}
       className={cn(
         'size-12 justify-center active:opacity-60',
-        leading ? 'items-start' : 'items-center',
+        leading && Platform.OS !== 'web' ? 'items-start' : 'items-center',
         disabled && 'opacity-40',
       )}
     >
