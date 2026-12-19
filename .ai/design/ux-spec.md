@@ -584,7 +584,7 @@ Centred in the remaining space: icon tile → title (`title3` 20/25 semibold) �
 
 | Screen kind | Left | Title | Right | Examples |
 |---|---|---|---|---|
-| Pushed screen (read, or saves as you go) | Back arrow (the stack's own: "‹" on iOS, "←" on Android and the web) | The screen's name | Optional icon actions | Project settings, People, Edit profile, a saved WhatsApp template, Task detail, New task (a T3 draft that autosaves, D7/D8) |
+| Pushed screen (read, or saves as you go) | Back arrow (the stack's own: "‹" on iOS, "←" on Android and the web) | The screen's name | Optional icon actions, never a list's create "+" (that is the floating "+", 9.8, KD-30) | Project settings, People, Edit profile, a saved WhatsApp template, Task detail, New task (a T3 draft that autosaves, D7/D8) |
 | Create or edit screen that commits with a button | "Cancel" | "New project", "New rule", "Edit rule", "Add by phone number", "New template" | The primary text action, semibold: "Create", "Save", "Add" (disabled, at 40 %, until it can run) | J2 New project, J21 New rule / Edit rule, P4 Add by phone number, P16 new WhatsApp template |
 | A step inside such a screen | Back arrow to the previous step | The step's name | The screen's own action if the step has one, else nothing | J22 Templates and J23 preview inside J2; When / Only if / Then inside J21 |
 | Wizard (P13 Import) | Step 1: "Cancel". Later steps: back arrow. While importing: "Close" | "Import" | "Cancel" on the steps after the first; the primary action ("Next", "Import") is the full-width button under the step | P13 |
@@ -595,7 +595,24 @@ Centred in the remaining space: icon tile → title (`title3` 20/25 semibold) �
 
 ### 9.8 Floating "+" button
 
-56 pt circle, `--primary` fill, plus icon in `--primary-foreground`, bottom-right, 16 pt from the edge and 16 pt above the tab bar. Every list that scrolls under it (List view, Board and Swimlanes columns, Table, the Calendar agenda, My Tasks, Projects) ends with 96 pt of bottom padding (`FAB_CLEARANCE` in `components/ui/fab.tsx`: 16 + 56 + 24), so its last row or "Add task" scrolls clear of the button (KD-10.8). Hidden while the keyboard is up and on screens without a create action (Search, Settings). Long-press: none (no hidden features). Accessibility label: "New task" (My Tasks, project), "New project" (Projects). iOS 26: glass-tinted variant; Android: Material 3 FAB (large, primary container is replaced by brand primary).
+56 pt circle, `--primary` fill, plus icon in `--primary-foreground`, bottom-right, 16 pt from the edge and 16 pt above the tab bar (on the web: above the bottom bar in a narrow window, in the content's bottom-right corner beside the rail in a wide one). Every list that scrolls under it (List view, Board and Swimlanes columns, Table, the Calendar agenda, My Tasks, Projects and the KD-30 screens below) ends with 96 pt of bottom padding (`FAB_CLEARANCE` in `components/ui/fab.tsx`: 16 + 56 + 24), so its last row or "Add task" scrolls clear of the button (KD-10.8). Hidden while the keyboard is up and on screens without a create action (Search, Settings). Long-press: none (no hidden features). Built from `Fab` (`components/ui/fab.tsx`); the plus is the only icon, the label names the action.
+
+**When a screen gets the floating "+" (KD-30, 2026-12-19).** A screen whose main content is a list the person adds to gets the floating "+" for that create action, on the phone and the web, and the action leaves the header: a small top-right icon is easy to miss on a wide web window. It is shown only to people who can add (Owner-only lists hide it for others) and goes away at a list's limit (the footnote says why). Kept alongside it: the empty state's button (9.5), during which screen readers skip the floating "+" (`hiddenWhileEmpty`) so the action is announced once; and a "+ Add …" row at the end of a list (Fields, Tags, Rules, like "Add task" at the end of a column). Not for detail and edit screens of one thing (task, rule, template), sheets, or a short fixed list whose "+ Add …" row is already in the content (J7 Statuses).
+
+| Screen | Label | Shown to | testID |
+|---|---|---|---|
+| T1 My Tasks, J3 project | "New task" | Owner, Member | `my-tasks.fab`, `project.fab` |
+| J1 Projects | "New project" | Everyone | `projects.new-project` |
+| P15 WhatsApp templates | "New template" | Everyone, under 20 own templates | `share-templates.new` |
+| P3 People | "Add by phone number" | Everyone | `people.add-button` |
+| P9 Groups | "New group" | Everyone | `groups.new` |
+| P10 Group | "Add people" | Everyone (own groups) | `group.add-people` |
+| J12 Members | "Add people" | Owner | `members.add` |
+| J18 Fields | "Add field" | Owner, under 10 fields, not archived | `fields.add` |
+| J8 Tags | "New tag" | Owner, not archived | `tags.add` |
+| J20 Rules | "Add rule" | Owner, under the rule limit, not archived | `rules.add` |
+
+iOS 26: glass-tinted variant; Android: Material 3 FAB (large, primary container is replaced by brand primary).
 
 ### 9.9 Search / filter / sort bar (F-5h, D12/D13)
 
@@ -793,7 +810,8 @@ Same controls as O5 (avatar, "Change photo", "Name") plus a read-only row "Phone
 
 | Region | Control | Label | Behaviour |
 |---|---|---|---|
-| Nav | Title, trailing | "People" · "Add" (person-plus icon, label "Add by phone number") | "Add" → P4 |
+| Nav | Title | "People" | — |
+| Floating | "+" (9.8, KD-30) | "Add by phone number" | → P4 |
 | Search | Field | "Search people" | Name and number |
 | Permission card | See states. A `Callout` with a title and no icon (§15), so the body keeps the full width | | Above the list |
 | Groups | Row in its own group, above the search | "Groups" · count | → P9 (M3, 12A.17) |
@@ -1007,7 +1025,7 @@ Fields (D5): "Name" (max 24); "Position": chips "First" · "After {status}" for 
 
 ### J8 Tags
 
-List: colour dot + name + task count. "+ New tag" (same as J18: a header "+" button, a "New tag" primary button in the empty state, a "New tag" row (plus icon, `--primary`) as the last row of the group) → inline row with colour picker (9 colours from design-tokens tag palette). Tap → rename/recolour sheet (fields labelled "Tag name" and "Colour" with `FormField`, as the J7 Name and Position, KD-10.14): no Save (D14), the name autosaves (pause, blur, closing the sheet; an emptied name goes back with "A tag needs a name. It's back to {name}."), a colour saves on tap; "New tag" keeps "Cancel" / "Add". Delete: "Delete tag "Urgent"?" / "It will be removed from 6 tasks." / "Delete" · "Cancel".
+List: colour dot + name + task count. "+ New tag" (same as J18: the floating "+" (9.8, KD-30), a "New tag" primary button in the empty state, a "New tag" row (plus icon, `--primary`) as the last row of the group) → inline row with colour picker (9 colours from design-tokens tag palette). Tap → rename/recolour sheet (fields labelled "Tag name" and "Colour" with `FormField`, as the J7 Name and Position, KD-10.14): no Save (D14), the name autosaves (pause, blur, closing the sheet; an emptied name goes back with "A tag needs a name. It's back to {name}."), a colour saves on tap; "New tag" keeps "Cancel" / "Add". Delete: "Delete tag "Urgent"?" / "It will be removed from 6 tasks." / "Delete" · "Cancel".
 
 ### J9 Archived tasks, J10 Deleted tasks, J11 Archived projects
 
@@ -1600,7 +1618,7 @@ The message comes from a template. Templates and where they are used are persona
 |---|---|
 | T11, under the preview | Row "Template · {name}" expands to a radio list (built-ins, then yours), a "Use for this task" switch (KD-10.14; a checkbox before) and "Edit templates" (closes T11, opens P15). Picking one changes only this share; the checkbox saves it for the task (unticking removes it). |
 | P1 Settings, General | Row "WhatsApp templates" → P15 |
-| P15 WhatsApp templates | "Default · Used when sharing" (picker; footnote explains task > status > project > default), "Built-in" (Detailed, Short, Reminder: open read-only), "Your templates" (open to edit; long-press "Make a copy" / "Delete" with an alert). Header "New" (off at 20, with a footnote). |
+| P15 WhatsApp templates | "Default · Used when sharing" (picker; footnote explains task > status > project > default), "Built-in" (Detailed, Short, Reminder: open read-only), "Your templates" (open to edit; long-press "Make a copy" / "Delete" with an alert). The floating "+" "New template" (9.8, KD-30; gone at 20, the footnote says why). |
 | P16 Template | Built-in: note "Built-in templates can't be changed…", message, preview, "Make a copy". New (also copies, named "{name} (copy)"): name, message, "Cancel" · "New template" · "Create" in the header (D14, §9.7a). Yours: name and message autosave (0.8 s after typing and on leaving a field), "Make a copy", "Delete template" (alert, D15). Under the message: counter (1,000 max), "Insert a field" chips that insert `{field}` at the cursor, a hint for unknown `{names}`. Preview uses the task last opened in T11, else an example task. |
 | J5 Project settings | Section "WhatsApp template": "This project" and "Status: {name}" per status, each a picker with "Default ({name})" first. Shown to every member (it is your own choice). |
 
@@ -1681,7 +1699,8 @@ Purpose: who is in this project, and their roles. Entry: J3 facepile; J5 "Member
 
 | Region | Control | Label / content | Behaviour |
 |---|---|---|---|
-| Nav | Title, trailing | "Members" · "Add" (person-plus icon, label "Add people") | "Add" → T10 Add to project. Owner only |
+| Nav | Title | "Members" | — |
+| Floating | "+" (9.8, KD-30) | "Add people" | → T10 Add to project. Owner only |
 | Section "MEMBERS · {n}" | Rows | You first, then Owner, Members, Viewers, Pending; A–Z within each | — |
 | Row | Avatar · name · subtitle · trailing role | Subtitle: pending "Not on Karyavali yet". Trailing: "Owner", "Member", "Viewer", or "Pending" | Tap → row menu (below). No chevron on either platform: rows open a menu, not a screen (a chevron promises navigation). At accessibility text sizes the role moves under the name |
 | Section "ASSIGNED TO TASKS ONLY · {n}" | Rows | Subtitle "{n} tasks" | Shown when task-only assignees exist. Tap → menu |
@@ -2424,7 +2443,8 @@ Purpose: named sets of people you add often ("Family", "Flatmates"). Groups are 
 
 | Region | Control | Label / content | Behaviour |
 |---|---|---|---|
-| Nav | Title, trailing | "Groups" · "New" (plus icon, label "New group") | → T10 in Group mode |
+| Nav | Title | "Groups" | — |
+| Floating | "+" (9.8, KD-30) | "New group" | → T10 in Group mode |
 | List | Rows | Two overlapped 28 pt avatars · name · "{n} people" · chevron (iOS) | Tap → P10. Trailing swipe "Delete". Long-press "Rename" (sheet "Rename group" with the name and "Done"; no Save, D14: the name autosaves), "Delete" |
 | Empty | Empty state | "No groups yet" / "Make a group like Family or Flatmates to add everyone at once." / "New group" | — |
 
@@ -2432,7 +2452,8 @@ Purpose: named sets of people you add often ("Family", "Flatmates"). Groups are 
 
 | Region | Control | Label / content | Behaviour |
 |---|---|---|---|
-| Nav | Title, trailing | Group name · "Add" (person-plus, label "Add people") | → T10 Group mode (adding) |
+| Nav | Title | Group name | — |
+| Floating | "+" (9.8, KD-30) | "Add people" (also a row while the group is empty) | → T10 Group mode (adding) |
 | Field | Text | "Name" | Inline edit, max 40, autosaves (D14: typing pause, blur, leaving). Empty name restores the old one with "A group needs a name." |
 | Section "PEOPLE · {n}" | 9.4 rows | — | Trailing swipe "Remove"; long-press "Remove from group". Asks first (D15): "Remove {name} from this group?" / "They stay in your projects and tasks." / "Remove" (red) · "Cancel" |
 | Empty people | Line + button | "No one in this group yet." · "Add people" | — |
@@ -2559,7 +2580,8 @@ Purpose: the Owner's list of the project's fields. Entry: J5 → "Advanced" → 
 
 | Region | Control | Label / content | Behaviour |
 |---|---|---|---|
-| Nav | Title, trailing | "Fields" · "Add" (plus icon, label "Add field") | → J19 new. Hidden at 10 fields |
+| Nav | Title | "Fields" | — |
+| Floating | "+" (9.8, KD-30) | "Add field" | → J19 new. Hidden at 10 fields |
 | Intro | Footnote, muted | "Fields add your own details to every task in {project}, like Cost or Room. They show in each task, after Assignees." | — |
 | List | Rows, J18 order | Drag handle (iOS Edit mode; Android always visible) · type icon · name · trailing type label, muted: "Text", "Number", "Date", "Select · {n} options", "Yes or no" | Tap → J19 edit. Trailing swipe "Delete". Long-press: "Edit", "Move up", "Move down", "Delete" |
 | List end | Row | "+ Add field" | → J19 new. Hidden at 10 |
@@ -2572,7 +2594,7 @@ Delete alert: "Delete the field {field}?" / "It's removed from {n} tasks. Histor
 | State | Shows |
 |---|---|
 | No fields | Empty state (9.5), icon `list-plus`: "No fields yet" / "Add your own details to tasks, like Cost or Room." / "Add field" |
-| 10 fields | "Add" and "+ Add field" hidden; footnote stays |
+| 10 fields | The floating "+" and "+ Add field" hidden; footnote stays |
 | Loading | Never (fields live on the project, which is always cached) |
 | Offline | Works; changes save on the phone and apply when they sync |
 | Not the Owner (ownership moved while open) | Pops to J5 (12B.1) |
@@ -2742,7 +2764,8 @@ Purpose: the Owner's list of the project's rules. Entry: J5 → "Advanced" → "
 
 | Region | Control | Label / content | Behaviour |
 |---|---|---|---|
-| Nav | Title, trailing | "Rules" · "Add" (plus icon, label "Add rule") | → J21 new. Hidden at 10 rules |
+| Nav | Title | "Rules" | — |
+| Floating | "+" (9.8, KD-30) | "Add rule" | → J21 new. Hidden at 10 rules |
 | Intro | Footnote, muted | "Rules make changes for you when something happens to a task in {project}." | — |
 | List | Rows, run order | Drag handle (Edit mode / always on Android) · name (`body` semibold) · the rule as a sentence (`subhead`, muted, up to 3 lines) · trailing switch | Tap row → J21. Switch turns the rule on/off at once (selection haptic). Long-press: "Edit", "Move up", "Move down", "Turn off" / "Turn on", "Delete" |
 | Row, paused | Under the sentence | Alert-triangle icon + "Paused: {reason}" in `--destructive` | Switch shows off; turning it on opens J21 at the broken part |

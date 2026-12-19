@@ -369,6 +369,20 @@ One component, `Callout` (`apps/mobile/src/components/callout.tsx`), for every b
 
 Text on each fill is asserted in `theme/contrast-pairs.ts` (§3). Never `bg-muted` for a callout: in light it is almost the screen and sheet surface colour.
 
+### 7.4 Floating "+" (FAB) and header actions (KD-30)
+
+One component, `Fab` (`apps/mobile/src/components/ui/fab.tsx`), for every list screen's create action (ux-spec 9.8 lists the screens and the rule). Header actions (`HeaderIconButton`, ux-spec 9.7a) are for other icon actions (filter, More, Share); a list's create "+" is never in the header.
+
+| Part | Value |
+|---|---|
+| Shape | `size.fab` 56 circle (`size-fab`, `radius-pill`), `--primary` fill, `elevation-2` shadow; the same in light and dark (`--primary` is the dark-theme blue there, with `--primary-foreground` on it, §3) |
+| Icon | Plus, 28 (the allow-listed size), `--primary-foreground`. Only the plus: the label says what it makes |
+| Place | Absolute, 16 from the right and 16 above the content bottom (above the tab bar, or the web's narrow bottom bar; beside the rail on a wide web window). Last child of the screen, so it comes after the content in reading order |
+| Label | The glossary wording of the action: "New template", "New group", "Add people", "Add field", "New tag", "Add rule", "Add by phone number", "New task", "New project" |
+| Lists under it | `FAB_CLEARANCE` (96) bottom padding (§7.1 note), so the last row, "+ Add …" row or "Delete group" scrolls clear |
+| While empty | The empty state's button is the one screen readers hear: pass `hiddenWhileEmpty(empty)` (it stays visible) |
+| At a limit, without rights | Not rendered (no disabled FAB); the list's footnote explains the limit |
+
 ## 8. Motion
 
 | Token | Value | Use |
