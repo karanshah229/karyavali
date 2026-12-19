@@ -754,9 +754,12 @@ Same controls as O5 (avatar, "Change photo", "Name") plus a read-only row "Phone
 | Nav | Title, trailing | "People" · "Add" (person-plus icon, label "Add by phone number") | "Add" → P4 |
 | Search | Field | "Search people" | Name and number |
 | Permission card | See states | | Above the list |
+| Groups | Row in its own group, above the search | "Groups" · count | → P9 (M3, 12A.17) |
 | Section | "On Karyavali" ({n}) | Person rows (9.4) | — |
 | Section | "Not on Karyavali yet" ({n}) | Person rows | M2 adds an "Invite" text button on each row (WhatsApp) |
 | Footer | Text button | "Refresh contacts" | Re-reads device contacts and re-matches; also runs automatically on app open when access is granted |
+
+Person rows sit in an inset rounded group under each section header, with inset hairlines from the text column (O1, O2); the Groups row, the "Names on the web app" switch and the Limited row are each their own group (KD-10.4).
 
 | State | Shows |
 |---|---|
