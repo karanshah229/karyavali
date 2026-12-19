@@ -519,7 +519,7 @@ Screen reader label (one element, in this order): "{title}. {ID}. {status}. Due 
 
 **One row, in rounded groups (KD-10, audit KD-10.2).** List view, My Tasks, Search results, Archived tasks and Deleted tasks use the same row layout (`TaskRowFrame` in `tasks/components/task-row.tsx`). Rows sit in inset rounded groups (design-tokens §7.1): 16 gutter, `--card`, radius 16 on the first and last row, an inset hairline between rows from the text column (52), none above the first or below the last. In List view, "Add task" is the group's last row (plus icon in the leading column, text in `--primary` in line with the titles); a section with no tasks shows a group with only that row.
 
-**Group header** (`components/group-header.tsx`, shared with Board, Swimlanes and Calendar later): `section` text "NAME · n", text 32 from the screen edge, 48 high, on `--background` so it can stick. Optional leading icon (Overdue: alert icon and text in `--destructive`; a task-only project: person icon). A header that folds is a button with a trailing chevron (down = open, right = folded) and `expanded` state; others are headings. 16 above a header that follows a group; none above the first one under the toolbar.
+**Group header** (`components/group-header.tsx`): `section` text "NAME · n", text 32 from the screen edge, 48 high, on `--background` so it can stick. Optional leading icon (Overdue: alert icon and text in `--destructive`; a task-only project: person icon). A header that folds is a button with a trailing chevron (down = open, right = folded) and `expanded` state; others are headings. 16 above a header that follows a group; none above the first one under the toolbar. Used by List view, My Tasks, Search results, the Calendar agenda (day header and "No due date · {n}", 12A.11) and the Swimlanes lane headers (12A.12, KD-10.8). Inside a Board column (lane headers) it has no screen gutter and no fill: text 12 in from the column's 8 padding, in line with the card text, a leading avatar, priority icon or tag dot, and 8 extra above every lane but the first. Board column titles keep the larger `headline` but use the same "Name · n" count (the " · n" in `--muted-foreground`).
 
 Completing from a row: circle fills with a check (180 ms), success haptic, row stays 1.5 s (so a mistaken tap can be reversed by tapping again), then collapses into "Completed". In "Show completed" mode it stays and the title gets a strikethrough plus `--muted-foreground`.
 
@@ -570,7 +570,7 @@ Centred in the remaining space: icon in a 56 pt rounded square tinted `--primary
 
 ### 9.8 Floating "+" button
 
-56 pt circle, `--primary` fill, plus icon in `--primary-foreground`, bottom-right, 16 pt from the edge and 16 pt above the tab bar. Hidden while the keyboard is up and on screens without a create action (Search, Settings). Long-press: none (no hidden features). Accessibility label: "New task" (My Tasks, project), "New project" (Projects). iOS 26: glass-tinted variant; Android: Material 3 FAB (large, primary container is replaced by brand primary).
+56 pt circle, `--primary` fill, plus icon in `--primary-foreground`, bottom-right, 16 pt from the edge and 16 pt above the tab bar. Every list that scrolls under it (List view, Board and Swimlanes columns, Table, the Calendar agenda, My Tasks, Projects) ends with 96 pt of bottom padding (`FAB_CLEARANCE` in `components/ui/fab.tsx`: 16 + 56 + 24), so its last row or "Add task" scrolls clear of the button (KD-10.8). Hidden while the keyboard is up and on screens without a create action (Search, Settings). Long-press: none (no hidden features). Accessibility label: "New task" (My Tasks, project), "New project" (Projects). iOS 26: glass-tinted variant; Android: Material 3 FAB (large, primary container is replaced by brand primary).
 
 ### 9.9 Search / filter / sort bar (F-5h, D12/D13)
 
@@ -893,7 +893,7 @@ Two views share one screen. Pushed from J1; tab bar visible.
 |---|---|---|
 | Status strip | Horizontal list of status names with counts: "To do 4 · In progress 2 · Done 7" | Tap → scrolls to column. Current column's item is bold with an underline indicator. Each item: name + count (D5: no type icon) |
 | Columns | Horizontal paging, column width = screen width − 16 pt gutter − 32 pt peek; snaps per column | At accessibility text sizes: full width, no peek |
-| Column header | Name + count + ⋯ (D5: no type icon; the same header in Swimlane view, F-5i) | ⋯: "Edit status" (→ J7), "Move left", "Move right", "Add status after" (→ J7 placed after this status), "Delete status". Columns that count as done add "Archive all done tasks" |
+| Column header | "Name · n" (`headline`, the " · n" in `--muted-foreground`) + ⋯ (D5: no type icon; the same header in Swimlane view, F-5i) | ⋯: "Edit status" (→ J7), "Move left", "Move right", "Add status after" (→ J7 placed after this status), "Delete status". Columns that count as done add "Archive all done tasks" |
 | Column body | Cards (9.1), vertical list, 8 pt gaps | Virtualised |
 | Column footer | Text button "+ Add task" | → T2 New task with this status |
 
@@ -2164,9 +2164,9 @@ Purpose: see tasks by due date, spot busy and overdue days, and reschedule.
 | Month header | Chevrons "Previous month" / "Next month" around "December 2026"; trailing text button "Today" | "Today" hidden when today is visible and selected |
 | Weekday row | Short weekday names; first day of the week from the device locale | — |
 | Month grid | 5–6 week rows; cell = day number + number of tasks due that day (`caption`). Today: number in a filled `--primary` circle. Selected: 1.5 pt ring. Past days with open tasks: the count in `--destructive` with a small alert icon. Days of other months: muted | Tap selects. Swipe left/right changes month |
-| Agenda | Header "{Weekday, d Month}" + count; 9.2 rows for tasks due that day: timed ones first by time (time shown first in the meta row), then date-only by priority | Tap row → T3 |
+| Agenda | Group header (9.2) "{WEEKDAY D MONTH} · n"; rows for tasks due that day in an inset rounded group (design-tokens §7.1): timed ones first by time (time shown first in the meta row), then date-only by priority | Tap row → T3 |
 | Agenda, empty day | Muted "Nothing due." and "+ Add task" (Owner and Members) | → T2 New task with that due date |
-| Agenda footer | "No due date · {n}" with chevron, collapsed | Expands a list of undated tasks in place |
+| Agenda footer | Folding group header (9.2) "NO DUE DATE · {n}" with chevron, collapsed | Expands the undated tasks in place, in their own rounded group |
 
 **Collapsing grid.** Scrolling the agenda up shrinks the grid to the selected week (as iOS Calendar does); scrolling back to the top (or a pull at the top, or tapping the month title) expands it. It collapses only when the agenda is long enough to stay scrollable with the smaller grid, and expands whenever the agenda cannot scroll. While dragging, the grid is always expanded.
 
@@ -2201,7 +2201,7 @@ Purpose: the board split by person, priority or tag, to see who has what in each
 | Region | Content | Behaviour |
 |---|---|---|
 | Status strip, columns, paging | As Board view (section 11) | — |
-| Lane header (inside each column, sticky while the column scrolls) | Avatar, priority icon or tag dot · name · count · collapse chevron | Tap toggles collapse. Long-press: "Collapse all lanes", "Expand all lanes" |
+| Lane header (inside each column, sticky while the column scrolls) | Group header (9.2, column placement): avatar, priority icon or tag dot · "NAME · n" · collapse chevron | Tap toggles collapse. Long-press: "Collapse all lanes", "Expand all lanes" |
 | Lane body | Cards (9.1) | — |
 | Column footer | "+ Add task" | → T2 New task with the column's status |
 
@@ -2215,7 +2215,7 @@ Purpose: the board split by person, priority or tag, to see who has what in each
 
 Rules (A61):
 - Lanes appear in the same order in every column, and collapsing a lane collapses it in every column, so lanes stay aligned while paging.
-- A lane with no cards in this column keeps its header (count 0, muted, no body); lanes empty in every column are hidden.
+- A lane with no cards in this column keeps its header ("· 0", no body); lanes empty in every column are hidden.
 - A task with several assignees or tags appears in each of their lanes. Status-strip counts count each task once.
 - Drag moves a card between statuses within its lane, and reorders it in Manual sort. A card can't be dropped in another lane: other lanes dim while dragging. To change the assignee, priority or tag, open the task. Linked tasks keep their limits (12A.6): only statuses of the original's type.
 - "Collapse all lanes" / "Expand all lanes" are also screen reader actions on every lane header, not only a long-press.
