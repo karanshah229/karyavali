@@ -234,8 +234,8 @@ System fonts only: SF Pro on iOS (Text/Display switch is automatic), Roboto on A
 | `text-large-title` | Large Title 34/41 bold | Headline Medium 28/36 regular | Tab-root titles |
 | `text-title1` | Title 1 28/34 bold | Headline Small 24/32 regular | Onboarding titles |
 | `text-title2` | Title 2 22/28 semibold | Title Large 22/28 regular | Task title in detail |
-| `text-title3` | Title 3 20/25 semibold | Title Large 22/28 medium | Empty-state titles (sheet titles use `headline`, §7.2) |
-| `text-headline` | Headline 17/22 semibold | Title Medium 16/24 medium | Row titles needing emphasis, project names |
+| `text-title3` | Title 3 20/25 semibold | Title Large 22/28 medium | Empty-state titles (sheet titles use `headline`, §7.2); on Android, every header title, the project name on J3 included (`HEADER_TITLE_VARIANT`, ux-spec §9.7a) |
+| `text-headline` | Headline 17/22 semibold | Title Medium 16/24 medium | Row titles needing emphasis, project names; header titles on iOS and the web |
 | `text-body` | Body 17/22 regular | Body Large 16/24 regular | Task rows, fields, descriptions |
 | `text-callout` | Callout 16/21 medium | Body Large 16/24 medium | Card titles |
 | `text-subhead` | Subheadline 15/20 regular | Body Medium 14/20 regular | Subtitles, empty-state body |

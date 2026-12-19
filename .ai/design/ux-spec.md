@@ -575,6 +575,19 @@ Centred in the remaining space: icon in a 56 pt rounded square tinted `--primary
 | Trailing | Optional screen action. My Tasks: today's date, short and localised ("Sat, 12 Dec"; screen reader hears the long date) (F-4c). No avatar: Settings is a tab (D3) | Same |
 | Offline | Subtitle line replaced by cloud-off icon + "Offline · Changes are saved on this phone" | Same |
 
+### 9.7a Header bar on pushed, create and edit screens (KD-10.12, audit P15)
+
+| Screen kind | Left | Title | Right | Examples |
+|---|---|---|---|---|
+| Pushed screen (read, or saves as you go) | Back arrow (the stack's own: "‹" on iOS, "←" on Android and the web) | The screen's name | Optional icon actions | Project settings, People, Edit profile, a saved WhatsApp template, Task detail, New task (a T3 draft that autosaves, D7/D8) |
+| Create or edit screen that commits with a button | "Cancel" | "New project", "New rule", "Edit rule", "Add by phone number", "New template" | The primary text action, semibold: "Create", "Save", "Add" (disabled, at 40 %, until it can run) | J2 New project, J21 New rule / Edit rule, P4 Add by phone number, P16 new WhatsApp template |
+| A step inside such a screen | Back arrow to the previous step | The step's name | The screen's own action if the step has one, else nothing | J22 Templates and J23 preview inside J2; When / Only if / Then inside J21 |
+| Wizard (P13 Import) | Step 1: "Cancel". Later steps: back arrow. While importing: "Close" | "Import" | "Cancel" on the steps after the first; the primary action ("Next", "Import") is the full-width button under the step | P13 |
+
+- Built from `HeaderTextButton`, `HeaderBackButton` and `HeaderIconButton` (`apps/mobile/src/components/navigation/header-buttons.tsx`): 48 pt targets, `--primary`, header icons 24 (`lg`). "Cancel" keeps each screen's unsaved-changes question (New project: "Discard this project?"; Edit rule; Import once a file is picked).
+- Titles are in sentence case in every language ("New project", not "New Project"). Header titles use one style: `headline` (17 semibold) on iOS and the web, title-large (`title3`, 22) on Android, also the project name on J3. At large text a title shrinks to fit, never below its 100 % size, then truncates.
+- Sheets follow §7 (`SheetHeader`), not this table.
+
 ### 9.8 Floating "+" button
 
 56 pt circle, `--primary` fill, plus icon in `--primary-foreground`, bottom-right, 16 pt from the edge and 16 pt above the tab bar. Every list that scrolls under it (List view, Board and Swimlanes columns, Table, the Calendar agenda, My Tasks, Projects) ends with 96 pt of bottom padding (`FAB_CLEARANCE` in `components/ui/fab.tsx`: 16 + 56 + 24), so its last row or "Add task" scrolls clear of the button (KD-10.8). Hidden while the keyboard is up and on screens without a create action (Search, Settings). Long-press: none (no hidden features). Accessibility label: "New task" (My Tasks, project), "New project" (Projects). iOS 26: glass-tinted variant; Android: Material 3 FAB (large, primary container is replaced by brand primary).
@@ -787,7 +800,7 @@ Person rows sit in an inset rounded group under each section header, with inset 
 
 ### P4 Add by phone number (sheet)
 
-Fields: country button (default India +91, D1; never the device region) + "Phone number" (as O2), "Name" with helper "Only you see this name." Buttons: "Cancel" / "Add" (disabled until valid number). Result: person row appears; if on Karyavali, toast-free update of avatar. Duplicate number: "Already in your people as {name}." with "Show".
+Fields: country button (default India +91, D1; never the device region) + "Phone number" (as O2), "Name" with helper "Only you see this name." Nav: "Cancel" · "Add by phone number" · "Add" (disabled until valid number; §9.7a). Result: person row appears; if on Karyavali, toast-free update of avatar. Duplicate number: "Already in your people as {name}." with "Show".
 
 ### P5 Appearance
 
@@ -870,7 +883,7 @@ Swipe: leading "Pin"; trailing "Archive". Long-press menu: "Pin"/"Unpin", "Proje
 
 | Region | Control | Label | Behaviour |
 |---|---|---|---|
-| Nav | Left, title, right | "Cancel" · "New Project" · "Create" | Create disabled until the name is valid |
+| Nav | Left, title, right | "Cancel" · "New project" · "Create" (§9.7a) | Create disabled until the name is valid |
 | Icon | 72 pt preview, tap | "Icon and colour" | Opens inline picker: 12 colours (swatches with names for screen readers), "Letters" or "Emoji" |
 | Field | Text | "Name" | Autofocus; max 40 |
 | Field | Multiline | "Description (optional)" | Max 280 |
@@ -1567,7 +1580,7 @@ The message comes from a template. Templates and where they are used are persona
 | T11, under the preview | Row "Template · {name}" expands to a radio list (built-ins, then yours), a "Use for this task" checkbox and "Edit templates" (closes T11, opens P15). Picking one changes only this share; the checkbox saves it for the task (unticking removes it). |
 | P1 Settings, General | Row "WhatsApp templates" → P15 |
 | P15 WhatsApp templates | "Default · Used when sharing" (picker; footnote explains task > status > project > default), "Built-in" (Detailed, Short, Reminder: open read-only), "Your templates" (open to edit; long-press "Make a copy" / "Delete" with an alert). Header "New" (off at 20, with a footnote). |
-| P16 Template | Built-in: note "Built-in templates can't be changed…", message, preview, "Make a copy". New (also copies, named "{name} (copy)"): name, message, one "Create" button in the header (D14). Yours: name and message autosave (0.8 s after typing and on leaving a field), "Make a copy", "Delete template" (alert, D15). Under the message: counter (1,000 max), "Insert a field" chips that insert `{field}` at the cursor, a hint for unknown `{names}`. Preview uses the task last opened in T11, else an example task. |
+| P16 Template | Built-in: note "Built-in templates can't be changed…", message, preview, "Make a copy". New (also copies, named "{name} (copy)"): name, message, "Cancel" · "New template" · "Create" in the header (D14, §9.7a). Yours: name and message autosave (0.8 s after typing and on leaving a field), "Make a copy", "Delete template" (alert, D15). Under the message: counter (1,000 max), "Insert a field" chips that insert `{field}` at the cursor, a hint for unknown `{names}`. Preview uses the task last opened in T11, else an example task. |
 | J5 Project settings | Section "WhatsApp template": "This project" and "Status: {name}" per status, each a picker with "Default ({name})" first. Shown to every member (it is your own choice). |
 
 Built-ins: Detailed (the `whatsapp-share.md` format plus "Checklist: 2 of 5 done"), Short (bold title, id, link), Reminder ("Just a reminder about *{title}*", due, checklist, link). A line whose fields are all empty is left out.
@@ -2743,7 +2756,7 @@ testIDs: `project-settings.rules-row`, `rules.screen`, `rules.add`, `rules.add-r
 
 Purpose: build or change one rule as a sentence. Entry: J20 "Add", a J20 row, an example, a paused-rule Inbox row, or (Owner) a History entry made by the rule.
 
-Container: **push**, for new rules too. The editor goes deeper (When, Only if, Then lists, value pickers) and shows recent runs that open tasks; section 7 gives places you go deeper from to push. Nav has "Cancel" and "Save" like other edit forms; leaving with unsaved changes asks "Discard changes?" / "Discard" · "Keep editing". Sub-choices push further in the same stack; short value lists (8 or fewer) are menus.
+Container: **push**, for new rules too. The editor goes deeper (When, Only if, Then lists, value pickers) and shows recent runs that open tasks; section 7 gives places you go deeper from to push. Nav has "Cancel" and "Save" like other edit forms; leaving with unsaved changes asks "Discard changes?" / "Discard" · "Keep editing". Sub-choices push further in the same stack, with a back arrow in place of "Cancel" and no "Save" (§9.7a); short value lists (8 or fewer) are menus.
 
 | Region | Control | Label / content | Behaviour |
 |---|---|---|---|
@@ -2884,7 +2897,7 @@ Entry: P11 "Import tasks from a file". Container: on iOS, pushes inside P1's she
 
 | Region | Content | Behaviour |
 |---|---|---|
-| Nav | "Cancel" · "Import" | — |
+| Nav | "Cancel" · "Import" | Steps 2 to 6: back arrow · "Import" · "Cancel"; step 7: "Close" · "Import" (§9.7a) |
 | Body | Icon tile `file-down` · "Bring tasks into Karyavali" / "Choose a CSV file from Jira or a spreadsheet, or a Karyavali JSON file." | — |
 | Button | "Choose a file" | System document picker (iOS UIDocumentPicker, Android Storage Access Framework), types `.csv`, `.json` |
 | Disclosure row | "How to export from Jira" (expands in place) | "1. In Jira, search for the tasks you want, or open your project's list. 2. Choose Export, then CSV (all fields). 3. Save the file to your phone and choose it here." |
@@ -3018,7 +3031,7 @@ Entry: J2 row "Start from a template" (under Description, above the footnote) �
 
 | Region | Control | Label / content | Behaviour |
 |---|---|---|---|
-| Nav | Back, title | "New Project" · "Templates" | — |
+| Nav | Back, title | Back arrow · "Templates" (§9.7a) | — |
 | Row | "Blank project" / "To do, In progress and Done." | Check when chosen (default) | Tap: selects and pops |
 | Section "STARTERS" | Rows: 40 pt icon (template colour) · name · subtitle · chevron | Built-ins | Tap → J23 |
 | Section "YOUR TEMPLATES" (when any) | Same rows; subtitle "{n} statuses · {n} tasks" | Newest first | Tap → J23. Trailing swipe "Delete"; long-press "Rename", "Delete" |
@@ -3064,7 +3077,7 @@ Entry: J5 → "Data" → "Save as template" (Owner). Container: medium sheet.
 | Switch | "Open tasks as starter tasks ({n})" / "Titles, notes, subtasks, checklists, priority, tags and fields. No people or dates." | Off | Over 50 open top-level tasks: subtitle adds "Only the first 50 are saved." |
 | Footnote | Text | "Only you see your templates. People, dates, comments and History are never included." | — |
 
-Save: closes the sheet, success haptic, announcement "Saved as a template". Same name as an existing template: alert "Replace "{name}"?" / "Your old template with this name will be replaced." / "Replace" (red, D15) · "Cancel". 20 templates: inline "You have 20 templates. Delete one in New Project → Templates first."
+Save: closes the sheet, success haptic, announcement "Saved as a template". Same name as an existing template: alert "Replace "{name}"?" / "Your old template with this name will be replaced." / "Replace" (red, D15) · "Cancel". 20 templates: inline "You have 20 templates. Delete one in New project → Templates first."
 
 testIDs: `project-settings.save-template-row`, `save-template.sheet`, `save-template.cancel`, `save-template.save`, `save-template.name-input`, `save-template.name-error`, `save-template.include-tasks`, `save-template.replace-confirm`, `save-template.limit`.
 
@@ -3228,7 +3241,7 @@ Easing: iOS-like spring for physical moves; standard ease-out (0.2, 0, 0, 1) for
 | Element | iOS | Android |
 |---|---|---|
 | Tab bar | UITabBar via native tabs; Liquid Glass on iOS 26; search tab role for Search | Material 3 navigation bar, active indicator pill, labels always shown |
-| Headers | Large titles collapsing to inline | Top app bar (medium → small on scroll) |
+| Headers | Large titles collapsing to inline; pushed, create and edit screens per §9.7a | Top app bar (medium → small on scroll); pushed, create and edit screens per §9.7a, titles in title-large |
 | Back | "‹ Previous title", edge swipe | "←" icon, system back and predictive back gesture |
 | Create | Floating "+" (glass tinted on iOS 26) | Material FAB, same position |
 | Context menu | Native UIContextMenu with preview | Popup menu anchored to the item |
@@ -3333,7 +3346,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | J1 | Empty | No projects / Projects hold your tasks. Start one for home, work or a trip. / New project |
 | J1 | Row subtitle | {n} open · updated {time} |
 | J1 | Archived row | Archived projects |
-| J2 | Title / buttons | New Project / Cancel · Create |
+| J2 | Title / buttons | New project / Cancel · Create |
 | J2 | Fields | Name · Key · Used in task IDs, like HOME-12. · Description (optional) · Icon and colour |
 | J2 | Footnote | Starts with To do, In progress and Done. You can change these later. |
 | J2 | Errors | You already use {KEY}. Try another key. · Use 2 to 5 letters. · Start with a letter. |
@@ -3492,7 +3505,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | X1 (M4) | Imported IDs | Go to {ID} · Imported from {ID} |
 | J2 / J22 / J23 (M4) | Templates | Start from a template · Template · Use a blank project · Templates · Blank project / To do, In progress and Done. · Starters · Your templates · {n} statuses · {n} tasks · Statuses · Tags · Fields · Rules · Rules that name a person start paused until you choose one. · Starter tasks · {n} · Add starter tasks · Use template · Starts with {statuses}, {n} tags, {n} fields and {n} starter tasks. · Rename template · You already have a template called "{name}". · Delete "{template}"? / Projects made from it don't change. / Delete · Cancel |
 | Built-in templates (M4) | Names and content | Home / Errands, repairs and bills · Trip / Travel, stays and bookings · Event / Weddings, parties and get-togethers · Software project / Build and ship an app or website · To do · Doing · Done · Ideas · Planning · Booked · In progress · Waiting on others · Review · Groceries · Repairs · Bills · Cleaning · Travel · Stay · Food · Documents · Venue · Guests · Decor · Bug · Feature · Chore · Cost · Booking reference · Budget · Vendor · Paid · Platform · Android · iOS · Web · Book travel · Book a place to stay · Check passports and visas · Make a packing list · Chargers · Medicines · Plan the first day · Fix the date · Book the venue · Make the guest list · Send invitations · Order food |
-| J24 (M4) | Save as template | Save as Template · Cancel · Save · Name · Includes · Statuses: {list} · {n} tags · {n} fields · {n} rules · Open tasks as starter tasks ({n}) / Titles, notes, subtasks, checklists, priority, tags and fields. No people or dates. · Only the first 50 are saved. · Only you see your templates. People, dates, comments and History are never included. · Replace "{name}"? / Your old template with this name will be replaced. / Replace · Cancel · You have 20 templates. Delete one in New Project → Templates first. · Saved as a template |
+| J24 (M4) | Save as template | Save as Template · Cancel · Save · Name · Includes · Statuses: {list} · {n} tags · {n} fields · {n} rules · Open tasks as starter tasks ({n}) / Titles, notes, subtasks, checklists, priority, tags and fields. No people or dates. · Only the first 50 are saved. · Only you see your templates. People, dates, comments and History are never included. · Replace "{name}"? / Your old template with this name will be replaced. / Replace · Cancel · You have 20 templates. Delete one in New project → Templates first. · Saved as a template |
 | J6 / J8 / J12 / T16 / T19 (M4) | Added lines | {n} rules use {status}. They'll be paused. · {n} rules use this tag. They'll be paused. · {n} rules assign {name}. They'll be paused. · Fields {project} doesn't have are left out: {fields}. · Fields {project} doesn't have are removed: {fields}. |
 | J13 (M4) | Filter | All · People · Fields and rules |
 
