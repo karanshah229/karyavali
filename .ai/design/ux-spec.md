@@ -291,7 +291,7 @@ ID prefixes: O onboarding, S shell, P profile, T tasks, J projects, X search, I 
 | **Sheet** | A short task that ends by returning where you were; creating something | New project, Date picker, Tag picker, People picker, Share, Filter and sort |
 | **Menu** (iOS pull-down / Android dropdown) | Pick one of up to about 8 short options, no explanation needed | Status picker, Priority picker, ⋯ overflow, Sort order |
 | **Alert / dialog** | A decision with consequences, 2–3 buttons | Delete task, Complete while blocked, Sign out, Archive project |
-| **Inline banner** | Optional follow-up that must not block | "Not on Karyavali yet" invite, contacts priming in the picker |
+| **Inline banner** | Optional follow-up that must not block. Always a `Callout` (§15, KD-10.10) | "Not on Karyavali yet" invite, contacts priming in the picker |
 
 Further rules:
 - Never stack more than one sheet. If a sheet needs a sub-choice, push inside the sheet's own navigation stack (iOS) or replace the sheet content (Android).
@@ -766,7 +766,7 @@ Same controls as O5 (avatar, "Change photo", "Name") plus a read-only row "Phone
 |---|---|---|---|
 | Nav | Title, trailing | "People" · "Add" (person-plus icon, label "Add by phone number") | "Add" → P4 |
 | Search | Field | "Search people" | Name and number |
-| Permission card | See states | | Above the list |
+| Permission card | See states. A `Callout` with a title and no icon (§15), so the body keeps the full width | | Above the list |
 | Groups | Row in its own group, above the search | "Groups" · count | → P9 (M3, 12A.17) |
 | Section | "On Karyavali" ({n}) | Person rows (9.4) | — |
 | Section | "Not on Karyavali yet" ({n}) | Person rows | M2 adds an "Invite" text button on each row (WhatsApp) |
@@ -1102,7 +1102,7 @@ KD-8 (2026-12-18): pasting an image or file (with no text next to it) adds it to
 | Results | Group header "TASKS · n" | 9.2 rows in a rounded group, with project chip; matched text highlighted (bold, not colour only) | → T3 |
 | Footnote | Text | "Searching {n} tasks on this phone." | Only when the cache is known to be partial (M2 shared projects not yet synced) |
 
-Exact ID match ("home-12") jumps that task to the top as "Go to HOME-12". Matching: title, description, tags, ID, project name; case- and accent-insensitive; prefix match per word.
+Exact ID match ("home-12") jumps that task to the top as "Go to HOME-12" (a `Callout` in the primary tone that is one button, §15). Matching: title, description, tags, ID, project name; case- and accent-insensitive; prefix match per word.
 
 | State | Shows |
 |---|---|
@@ -1296,9 +1296,9 @@ Shown under the Properties group when at least one assignee is dormant **and** t
 
 | Region | Content |
 |---|---|
-| Container | `--muted` surface, radius 12, 12 pt padding, info icon. Not an error colour |
+| Container | `Callout`, neutral tone (§15): `--card` fill, radius 16, 16 padding, info icon. Not an error colour |
 | Text | One person: "Rajesh isn't on Karyavali yet. Send them the task on WhatsApp so they know." Two: "Rajesh and Priya aren't on Karyavali yet. Send them the task on WhatsApp so they know." Three or more: "3 people aren't on Karyavali yet. Send them the task on WhatsApp so they know." |
-| Buttons | "Send on WhatsApp" (tonal) · "Not now" (text) |
+| Buttons | "Send on WhatsApp" · "Not now", both text buttons (KD-10.10) |
 
 - "Send on WhatsApp" (M2b) → T11 with only those dormant people ticked. Their message ends with the install line (12.6).
 - "Not now" hides the banner for those people on this task, on this device.
@@ -1497,7 +1497,7 @@ Container: large sheet (iOS detent large, Android full-height modal bottom sheet
 | Nav | Trailing | "Done" (Assign) / "Add" (Add to project, disabled until someone is chosen) | Applies |
 | Search | Field | "Search names or numbers" | Matches name and any part of the number. A full valid number that matches nobody adds a row "Add {number}" → P4 prefilled |
 | Selected strip | Chips: avatar 24 + first name + "×" | — | Horizontal scroll. Tap "×" deselects. Hidden when empty |
-| Priming card | Same strings as P3 | "See who's on Karyavali" … "Allow contacts" | When contacts access was never asked. Denied and Limited states as P3 |
+| Priming card | Same strings and the same `Callout` as P3 (§15) | "See who's on Karyavali" … "Allow contacts" | When contacts access was never asked. Denied and Limited states as P3 |
 | Section "You" | Your row | "You" | Assign mode only |
 | Section "In this project" | Members, then pending members (dashed) | Subtitle: role for Viewers ("Viewer"), "Not on Karyavali yet" for pending | Assign mode only. Personal project: section absent |
 | Section "On Karyavali" | Contacts on Karyavali not in the project | Subtitle: number label when the contact has several numbers | — |
@@ -1753,9 +1753,9 @@ No greeting (contact names like "Plumber Rajesh" read badly in a greeting; T11 k
 1. The Personal project is created as for anyone (F1 step 6).
 2. **My Tasks** opens with their assigned tasks in the usual sections (not the first-run empty state).
 3. **From M2b** (it is built from Inbox items, E31), at the top of My Tasks a one-time **welcome card** (not a screen). In M2a there is no card: steps 1, 2 and 4 are the whole experience, and each task's History shows who assigned it.
-   - Icon tile (people) · title: one person "Karan shared work with you" / several "{n} people shared work with you".
+   - A `Callout` (§15): people icon · title: one person "Karan shared work with you" / several "{n} people shared work with you".
    - Up to 3 lines, newest first: "Karan added you to Home setup" · "Amit assigned you Buy router" · "Karan mentioned you on Fix tap". More: "and {n} more in your Inbox".
-   - Buttons: "Open Inbox" (tonal) · "Got it" (text). Either dismisses it for good.
+   - Buttons: "Open Inbox" · "Got it", both text buttons (KD-10.10). Either dismisses it for good.
    - Names use L2. Contacts aren't loaded yet on a fresh install, so profile names show until contacts are allowed.
 4. **Projects** lists the projects they were added to (now active) next to Personal.
 5. (M2b) **Inbox** holds every item created while they were dormant, unread, with the badge. None of these were pushed (they had no device), and no catch-up push is sent.
@@ -2026,7 +2026,7 @@ Screen reader label: "Linked task from Work. Buy router. Review in Work. Doing h
 | Nav bar trailing | Presence pill (12A.16), ⋯ | No Share button (Share is for the original) |
 | ⋯ menu | "Open original" (when visible), "Pin" / "Unpin", "Copy task ID" (the original's ID), "Remove from {project}" (Owner and Members, red) | — |
 | Breadcrumb | Your project (button) · layers icon + the original's ID ("WORK-4", not a button) | — |
-| Header note | `--muted` surface, radius 12, layers icon: "Linked from **Work**. Only its project can change it." + text button "Open original" (only when you can see it) | Replaces the 11 T3 one-line note |
+| Header note | `Callout`, neutral tone (§15), layers icon: "Linked from **Work**. Only its project can change it." + text button "Open original" (only when you can see it) | Replaces the 11 T3 one-line note |
 | Title row | 24 pt layers icon tile in place of the circle · title (read-only) | — |
 | Status row | Placement pill "Doing ▾" (Owner and Members; menu as the card's "Move to") and under it a read-only line (no icon, D5): "In Work: Review" | Viewers: pill read-only |
 | Properties | "Due date" only, read-only ("None" when unset) | Other rows are absent because nothing else is shared (A47) |
@@ -2040,7 +2040,7 @@ Screen reader label: "Linked task from Work. Buy router. Review in Work. Doing h
 | Stopped: no access | "This stopped updating on {date} because you can no longer see the original." (the adder) / "…because {name} can no longer see the original." (others) + "Remove from {project}" |
 | Original archived | Header note gains a second line: "The original is archived." |
 | Added offline | "Pending" chip instead of the ID; header note as usual |
-| Refused on sync | Row under the breadcrumb: "Couldn't add this Linked task. You can't see the original anymore." · "Dismiss" |
+| Refused on sync | `Callout`, destructive tone (§15), under the breadcrumb: "Couldn't add this Linked task. You can't see the original anymore." · "Dismiss" |
 | Removed while open | 9.6 deleted state with "This Linked task was removed" / "{name} removed it from {project} on {date}." Owner: "Restore" |
 | Loading (not cached) | Title skeleton + 2 property skeletons |
 
@@ -2748,8 +2748,8 @@ Container: **push**, for new rules too. The editor goes deeper (When, Only if, T
 | Region | Control | Label / content | Behaviour |
 |---|---|---|---|
 | Nav | Leading / title / trailing | "Cancel" · "New rule" or "Edit rule" · "Save" | "Save" disabled until there is a "When" and at least one valid "Then" |
-| Paused banner (paused rules) | `--muted` surface, alert icon | "Paused: {reason}. Fix the highlighted part, then turn it on." | — |
-| Summary | Card, `--muted` surface, radius 12 | The rule as one sentence, live, picked values bold: "When a task moves to **Review**, if priority is **High or Urgent**, assign **Amit** and set the due date to **in 2 days**." Before a "When": "Choose what starts this rule." | Read by screen readers as plain text |
+| Paused banner (paused rules) | `Callout`, destructive tone (§15), alert icon | "Paused: {reason}. Fix the highlighted part, then turn it on." | — |
+| Summary | `Callout`, neutral tone (§15), with the Rules (lightning) icon so it does not read as a row | The rule as one sentence, live, picked values bold: "When a task moves to **Review**, if priority is **High or Urgent**, assign **Amit** and set the due date to **in 2 days**." Before a "When": "Choose what starts this rule." | Read by screen readers as plain text |
 | Field | Text | "Name", placeholder = the start of the sentence | Max 40. Left empty, the rule is saved with the first 40 characters of the sentence |
 | Section "WHEN" | One row | Value or "Choose" (muted) | → When list (12B.7). Picking "A task moves to a status" or "A field changes" pushes the second list |
 | Section "ONLY IF" | Condition rows ("Priority is High or Urgent") with a trailing remove button (label "Remove condition") | — | Tap a row → its value picker. "+ Add condition" → Only if list; hidden at 3 |
@@ -3282,6 +3282,8 @@ Easing: iOS-like spring for physical moves; standard ease-out (0.2, 0, 0, 1) for
 | O5 | The **toolbar search field** uses the decorative `--border` hairline, like the filter and sort buttons beside it; form text fields keep the 3:1 `--input` outline; the 2 pt focus ring stays on both. Built as one `SearchField` (KD-10.3), also used by every picker that searches; on sheets its `--card` fill is remapped above the sheet surface (design-tokens §7.2) | design-tokens §2.1, `theme/contrast-pairs.ts` |
 
 **Segmented control, the same on every platform (KD-10.9, 2026-12-19).** One cross-platform control in the UISegmentedControl look: a `--muted` track with a 4 inset and the selected segment raised on it. The selected segment uses `--segment-selected`: white with a soft shadow in light, a grey lighter than the track in dark (never darker than what it sits on, audit P5), and its label is semibold `--foreground` (the others `--muted-foreground`). Track and segments are both radius 12. The Board / Swimlanes status strip follows the same label logic with its 2 pt `--primary` underline (§11 J3). Details: design-tokens §2.2, §6, §7.
+
+**Callouts: one layout for banners and info cards (KD-10.10, audit F9, 2026-12-19).** Every banner and info card is a `Callout` (`apps/mobile/src/components/callout.tsx`), the same on every platform: radius 16, 16 padding, no outline (P6), at the 16 gutter; a leading 20 icon that scales with text; then the title (`headline`, a heading), the text (`subhead`; muted under a title) and the actions in one column; an optional 48 dp "×" at the top right. At most one filled button, the action the card asks for ("Allow contacts", "Turn on notifications", "Open Settings", "Add by phone number" when contacts are off); every other action is a text button in `--primary` whose label lines up with the text. Tones: **neutral** (`--card` fill, muted icon) for notes and invitations, **primary** (`--primary-tint`, primary icon) for something to go to, **destructive** (`--destructive-tint`, red icon) for something stopped or refused. On a sheet the neutral fill is the sheet's raised group fill (design-tokens §7.2), so the People picker card reads there. Used by: Inbox "Notifications are off", the My Tasks welcome card (12.13), P7 "Get notified" / "Notifications are off", both "See who's on Karyavali" cards (P3 and the People picker, no icon so the KD-27 text stays within two lines), the invite banner (12.4.3), the rule editor's paused banner and summary, the Linked task header note and refused row (12A.6), and Search "Go to HOME-12". Details: design-tokens §7.3.
 
 Engineering note: React Native Reusables components are cross-platform by default. For the items above where platforms differ (menus, date pickers, sheets, segmented control, switches, tab bar), prefer native implementations (expo-router native tabs, @expo/ui or zeego-style native menus, platform date pickers) and use Reusables for content components (buttons, chips, inputs, cards, dialogs).
 

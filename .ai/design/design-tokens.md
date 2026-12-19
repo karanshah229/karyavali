@@ -166,6 +166,9 @@ AA thresholds: normal text 4.5, large text 3.0, UI boundaries/meaningful icons 3
 | `--priority-medium` / `--warning` `#8A5A00` | `--card` `#FFFFFF` | 5.93 | 4.5 | Pass |
 | `--priority-medium` `#8A5A00` | `--background` `#F2F4F7` | 5.38 | 4.5 | Pass |
 | `--warning` `#8A5A00` | `--warning-tint` `#FBF3E0` | 5.36 | 4.5 | Pass |
+| `--muted-foreground` `#5B6472` (Search "Go to" callout subtitle) | `--primary-tint` `#E6F0FB` | 5.19 | 4.5 | Pass |
+| `--foreground` `#0B1220` (destructive callout text) | `--destructive-tint` `#FCEBEA` | 16.24 | 4.5 | Pass |
+| `--primary` `#0062C4` (callout text action) | `--destructive-tint` `#FCEBEA` | 5.14 | 4.5 | Pass |
 | `--input` `#7A8494` (boundary) | `--card` `#FFFFFF` | 3.78 | 3.0 | Pass |
 | `--input` `#7A8494` (boundary) | `--background` `#F2F4F7` | 3.43 | 3.0 | Pass |
 | `--ring` `#0062C4` | `--card` `#FFFFFF` | 5.93 | 3.0 | Pass |
@@ -206,6 +209,10 @@ AA thresholds: normal text 4.5, large text 3.0, UI boundaries/meaningful icons 3
 | `--priority-high` `#FF9F45` | tint `#33210F` | 7.54 | 4.5 | Pass |
 | `--priority-medium` / `--warning` `#F5C451` | `--card` `#1A1A1D` | 10.66 | 4.5 | Pass |
 | `--warning` `#F5C451` | `--warning-tint` `#2E2610` | 9.21 | 4.5 | Pass |
+| `--muted-foreground` `#A0A7B4` (Search "Go to" callout subtitle) | `--primary-tint` `#0F2740` | 6.27 | 4.5 | Pass |
+| `--foreground` `#F2F4F7` (destructive callout text) | `--destructive-tint` `#3A1512` | 14.71 | 4.5 | Pass |
+| `--destructive` `#FF6B5E` (callout icon) | `--destructive-tint` `#3A1512` | 5.80 | 4.5 | Pass |
+| `--primary` `#4DA3FF` (callout text action) | `--destructive-tint` `#3A1512` | 6.17 | 4.5 | Pass |
 | `--input` `#6B7280` (boundary) | `--card` `#1A1A1D` | 3.59 | 3.0 | Pass |
 | `--input` `#6B7280` (boundary) | `--background` `#0A0A0C` | 4.09 | 3.0 | Pass |
 | `--input` `#6B7280` (boundary) | `--popover` `#242428` | 3.20 | 3.0 | Pass |
@@ -213,7 +220,7 @@ AA thresholds: normal text 4.5, large text 3.0, UI boundaries/meaningful icons 3
 | `--border` `#2E2F35` | `--card` `#1A1A1D` | 1.30 | none (decorative) | n/a |
 
 Rules that follow from these numbers:
-- Never put `--muted-foreground` text on `--primary-tint` or status tints; use the status foreground instead.
+- Never put `--muted-foreground` text on status tints; use the status foreground instead. The one exception is `--primary-tint` in a primary `Callout` (the Search "Go to" subtitles, 5.19 light / 6.27 dark, asserted in `theme/contrast-pairs.ts`).
 - In dark mode, never put white text on `--primary`; use `--primary-foreground`.
 - The WhatsApp green `#25D366` is used only as an icon tint next to a text label; white text on it is 1.98 and fails.
 - Disabled controls (exempt from contrast) use 38% opacity of their normal colours, and are always also explained (dimmed row + reason text where the reason is not obvious).
@@ -334,6 +341,28 @@ So the same classes give the same picture as on a screen: groups are filled, rad
 **Footer.** `SheetFooter` holds the primary action of a sheet that creates or commits, as a full-width button (or two side by side), 16 from the edges, and pads for the bottom safe area itself. It stays below the scrolling body and rides on the keyboard with the sheet.
 
 **Menus.** `ActionSheet` and `OptionMenu` rows: 48 minimum, 16 inset, leading icon `md` in `--muted-foreground` (status and priority keep their colour, destructive rows red), a line above every section after the first, titled or not.
+
+### 7.3 Callouts: banners and info cards (KD-10.10, audit F9)
+
+One component, `Callout` (`apps/mobile/src/components/callout.tsx`), for every banner and info card. It replaces four styles (muted fill radius 16, card fill radius 16, `Card` with an outline radius 12, muted fill on a sheet).
+
+| Part | Value |
+|---|---|
+| Box | `radius-group` 16, 16 padding, no outline (P6), at the 16 gutter (the caller places it: a padded screen, or `mx-gutter` in an edge-to-edge list) |
+| Icon | Optional, leading, `md` 20, scales with text, in the tone's icon colour; 12 gap to the text column. Left out where the text needs the full width (the "See who's on Karyavali" cards, KD-27) |
+| Title | Optional, `headline`, announced as a heading |
+| Text | `subhead`; `--foreground`, or `--muted-foreground` under a title. Rich text (bold names, several lines) is passed in as its own `Text` |
+| Actions | Under the text, wrapping, 8 apart. At most one filled `Button` (the action the card asks for); the others are text buttons in `--primary`, the first one's label in line with the text, their 48 dp target reaching into the padding |
+| Dismiss | Optional 48 dp "×" (`md`, `--muted-foreground`) at the top right, its icon 16 from the corner; a label is required |
+| Whole card as one button | Optional (Search "Go to HOME-12"), pressed at 90% opacity |
+
+| Tone | Fill | Icon | Use |
+|---|---|---|---|
+| `neutral` | `--card` (on a sheet, the raised group fill: white in light, `--popover` in dark, §7.2) | `--muted-foreground` | Notes, invitations, permission asks, the rule summary |
+| `primary` | `--primary-tint` | `--primary` | Something to go to (Search "Go to HOME-12") |
+| `destructive` | `--destructive-tint` | `--destructive` | Something stopped or refused (paused rule, refused Linked task) |
+
+Text on each fill is asserted in `theme/contrast-pairs.ts` (§3). Never `bg-muted` for a callout: in light it is almost the screen and sheet surface colour.
 
 ## 8. Motion
 
