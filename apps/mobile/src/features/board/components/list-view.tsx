@@ -7,6 +7,7 @@ import type { StatusCategory } from '@karyavali/shared';
 
 import { GroupHeader } from '@/components/group-header';
 import { GroupItem, groupPosition } from '@/components/row-group';
+import { FAB_CLEARANCE } from '@/components/ui/fab';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -83,7 +84,7 @@ export function ListView({
       keyExtractor={(t) => t.id}
       stickySectionHeadersEnabled
       ListHeaderComponent={header}
-      contentContainerStyle={{ paddingBottom: 112 }}
+      contentContainerStyle={{ paddingBottom: FAB_CLEARANCE }}
       renderSectionHeader={({ section }) => {
         const isCollapsed = collapsed.has(section.key);
         return (

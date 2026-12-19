@@ -20,7 +20,7 @@ import { TabSubtitle } from '@/components/navigation/tab-subtitle';
 import { SearchFilterBar, searchFilterBarTestIDs } from '@/components/search-filter-bar';
 import { ActionSheet, type SheetAction } from '@/components/ui/action-sheet';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { Fab } from '@/components/ui/fab';
+import { Fab, FAB_CLEARANCE } from '@/components/ui/fab';
 import { Icon } from '@/components/ui/icon';
 import { runAfterSheetsClose } from '@/components/ui/sheet-queue';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -219,7 +219,7 @@ export function ProjectsScreen() {
     : [];
 
   const footer = (
-    <View className="gap-3 pb-28 pt-2">
+    <View className="gap-3 pt-2" style={{ paddingBottom: FAB_CLEARANCE }}>
       {!narrowed && open.length === 1 && open[0]?.personal ? (
         <Text testID={TestIds.projectsList.hint} variant="muted" className="mx-6">
           {PS.list.hint}

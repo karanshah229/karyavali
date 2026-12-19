@@ -21,6 +21,7 @@ import Animated, {
   useSharedValue,
 } from 'react-native-reanimated';
 
+import { FAB_CLEARANCE } from '@/components/ui/fab';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -149,7 +150,7 @@ export function TableView({
     <View testID={TestIds.table.view} className="flex-1">
       <ScrollView
         stickyHeaderIndices={[1]}
-        contentContainerStyle={{ paddingBottom: 112 }}
+        contentContainerStyle={{ paddingBottom: FAB_CLEARANCE }}
         keyboardShouldPersistTaps="handled"
       >
         <View>{header}</View>

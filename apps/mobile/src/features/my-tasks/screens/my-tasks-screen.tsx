@@ -10,6 +10,7 @@ import { GroupHeader } from '@/components/group-header';
 import { formatToday, TabSubtitle } from '@/components/navigation/tab-subtitle';
 import { GroupItem, groupPosition, type GroupPosition } from '@/components/row-group';
 import { SearchFilterBar, searchFilterBarTestIDs, SFB } from '@/components/search-filter-bar';
+import { FAB_CLEARANCE } from '@/components/ui/fab';
 import { runAfterSheetsClose } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
@@ -423,7 +424,7 @@ function List({
       // Sticky headers bound to their own section (Android defaults to off).
       stickySectionHeadersEnabled
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{ paddingBottom: 96 }}
+      contentContainerStyle={{ paddingBottom: FAB_CLEARANCE }}
     />
   );
 }

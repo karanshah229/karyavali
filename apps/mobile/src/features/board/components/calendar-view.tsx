@@ -21,12 +21,16 @@ import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanima
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { EmptyState } from '@/components/empty-state';
+import { GroupHeader } from '@/components/group-header';
+import { GroupItem, groupPositionAt, type GroupPosition } from '@/components/row-group';
+import { FAB_CLEARANCE } from '@/components/ui/fab';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { localDayKey } from '@/data/dates';
 import type { TaskDoc } from '@/data/types';
-import { fmt } from '@/i18n';
+import { TASK_ROW_TEXT_INSET } from '@/features/tasks/components/task-row';
+import { fmt, formatNumber } from '@/i18n';
 import { deviceFirstWeekday } from '@/lib/device-calendar';
 import { cardInputProps, startDrag } from '@/lib/pointer-input';
 import { cn } from '@/lib/utils';
@@ -437,7 +441,7 @@ export function CalendarView({
         ref={agendaRef}
         testID={TestIds.calendar.agenda}
         className="mt-2 flex-1 border-t border-border"
-        contentContainerStyle={{ paddingBottom: 112 }}
+        contentContainerStyle={{ paddingBottom: FAB_CLEARANCE }}
         scrollEventThrottle={32}
         onScroll={(e) => updateShrunk({ offsetY: e.nativeEvent.contentOffset.y })}
         onContentSizeChange={(_, h) => updateShrunk({ contentH: h })}
@@ -446,16 +450,12 @@ export function CalendarView({
       >
         {noResults ?? (
           <>
-            <View className="min-h-12 flex-row items-center gap-2 px-4">
-              <Text
-                testID={TestIds.calendar.agendaTitle}
-                variant="section"
-                role="heading"
-                className="flex-1"
-              >
-                {agendaTitle(selected)} · {agenda.length}
-              </Text>
-            </View>
+            <GroupHeader
+              testID={TestIds.calendar.agendaTitle}
+              title={agendaTitle(selected)}
+              count={agenda.length}
+              first
+            />
             {!anyDue ? (
               <EmptyState
                 testID={TestIds.calendar.empty}
@@ -480,10 +480,11 @@ export function CalendarView({
                 ) : null}
               </View>
             ) : (
-              agenda.map((t) => (
+              agenda.map((t, i) => (
                 <AgendaRow
                   key={t.id}
                   testID={TestIds.calendar.row(t.id)}
+                  position={groupPositionAt(i, agenda.length)}
                   task={t}
                   info={infos.get(t.id)}
                   draggable={canEdit && t.kind !== 'mirror' && !t.archived}
@@ -493,28 +494,19 @@ export function CalendarView({
                 />
               ))
             )}
-            <Pressable
+            {/* The string carries its own " · {n}" (word order differs by language). */}
+            <GroupHeader
               testID={TestIds.calendar.noDate}
-              onPress={() => setNoDateOpen((v) => !v)}
-              role="button"
-              accessibilityState={{ expanded: noDateOpen }}
-              accessibilityLabel={fmt(LS.calendar.noDate, { n: undated.length })}
-              className="mt-2 min-h-12 flex-row items-center gap-2 border-t border-border px-4"
-            >
-              <Text variant="subhead" className="flex-1 text-muted-foreground">
-                {fmt(LS.calendar.noDate, { n: undated.length })}
-              </Text>
-              <Icon
-                as={noDateOpen ? ChevronDown : ChevronRight}
-                size={18}
-                className="text-muted-foreground"
-              />
-            </Pressable>
+              title={fmt(LS.calendar.noDate, { n: formatNumber(undated.length) })}
+              expanded={noDateOpen}
+              onToggle={() => setNoDateOpen((v) => !v)}
+            />
             {noDateOpen
-              ? undated.map((t) => (
+              ? undated.map((t, i) => (
                   <AgendaRow
                     key={t.id}
                     testID={TestIds.calendar.noDateRow(t.id)}
+                    position={groupPositionAt(i, undated.length)}
                     task={t}
                     info={infos.get(t.id)}
                     draggable={canEdit && t.kind !== 'mirror' && !t.archived}
@@ -571,6 +563,7 @@ type DragApi = {
 /** Agenda / undated row (9.2 look): long-press lifts it to drop on a day. */
 function AgendaRow({
   testID,
+  position,
   task,
   info,
   draggable,
@@ -579,6 +572,8 @@ function AgendaRow({
   onAction,
 }: {
   testID: string;
+  /** Place in its inset rounded group (the day's tasks, or the undated ones). */
+  position: GroupPosition;
   task: TaskDoc;
   info: CardInfo | undefined;
   draggable: boolean;
@@ -638,49 +633,51 @@ function AgendaRow({
   ];
 
   return (
-    <GestureDetector gesture={gesture}>
-      <View
-        testID={testID}
-        accessible
-        role="button"
-        accessibilityLabel={info?.label ?? title}
-        accessibilityHint={BS.card.hint}
-        accessibilityActions={actions}
-        onAccessibilityAction={(e) => {
-          const name = e.nativeEvent.actionName;
-          if (name === 'activate') onAction(task, { kind: 'open' });
-          else onAction(task, { kind: 'menu' });
-        }}
-        {...cardInputProps({
-          onMenu: () => onAction(task, { kind: 'menu' }),
-        })}
-        style={{ opacity: dimmed ? 0.35 : 1 }}
-        className="mx-4 flex-row items-start gap-2 border-b border-border py-2"
-      >
-        <View className="size-8 items-center justify-center">
-          <Icon
-            as={STATUS_ICON[task.statusCategory]}
-            size={20}
-            className={STATUS_CLASS[task.statusCategory]}
-          />
-        </View>
-        <View className="flex-1 gap-1">
-          <View className="flex-row items-center gap-2">
-            {time ? (
-              <Text variant="footnote" className="font-semibold text-muted-foreground">
-                {time}
-              </Text>
-            ) : null}
-            <Text className={cn('flex-1', done && 'text-muted-foreground')} numberOfLines={2}>
-              {title}
-            </Text>
-            {task.recurrence ? (
-              <Icon as={Repeat} size={14} className="text-muted-foreground" />
-            ) : null}
+    <GroupItem position={position} inset={TASK_ROW_TEXT_INSET}>
+      <GestureDetector gesture={gesture}>
+        <View
+          testID={testID}
+          accessible
+          role="button"
+          accessibilityLabel={info?.label ?? title}
+          accessibilityHint={BS.card.hint}
+          accessibilityActions={actions}
+          onAccessibilityAction={(e) => {
+            const name = e.nativeEvent.actionName;
+            if (name === 'activate') onAction(task, { kind: 'open' });
+            else onAction(task, { kind: 'menu' });
+          }}
+          {...cardInputProps({
+            onMenu: () => onAction(task, { kind: 'menu' }),
+          })}
+          style={{ opacity: dimmed ? 0.35 : 1 }}
+          className="flex-row items-start gap-2 py-2 pl-3 pr-gutter"
+        >
+          <View className="size-8 items-center justify-center">
+            <Icon
+              as={STATUS_ICON[task.statusCategory]}
+              size={20}
+              className={STATUS_CLASS[task.statusCategory]}
+            />
           </View>
-          {info ? <TaskMeta info={info} /> : null}
+          <View className="flex-1 gap-1">
+            <View className="flex-row items-center gap-2">
+              {time ? (
+                <Text variant="footnote" className="font-semibold text-muted-foreground">
+                  {time}
+                </Text>
+              ) : null}
+              <Text className={cn('flex-1', done && 'text-muted-foreground')} numberOfLines={2}>
+                {title}
+              </Text>
+              {task.recurrence ? (
+                <Icon as={Repeat} size={14} className="text-muted-foreground" />
+              ) : null}
+            </View>
+            {info ? <TaskMeta info={info} /> : null}
+          </View>
         </View>
-      </View>
-    </GestureDetector>
+      </GestureDetector>
+    </GroupItem>
   );
 }

@@ -37,6 +37,38 @@ describe('GroupHeader', () => {
     expect(onToggle).toHaveBeenCalled();
   });
 
+  it('a lane header: leading element, heading role, long-press and actions', async () => {
+    const onToggle = jest.fn();
+    const onLongPress = jest.fn();
+    const onAction = jest.fn();
+    await render(
+      <GroupHeader
+        testID="h"
+        placement="column"
+        title="Amit"
+        count={0}
+        leading={<Text>A</Text>}
+        expanded
+        onToggle={onToggle}
+        onLongPress={onLongPress}
+        heading
+        accessibilityActions={[{ name: 'collapseAll', label: 'Collapse all lanes' }]}
+        onAccessibilityAction={onAction}
+      />,
+    );
+    const header = screen.getByTestId('h');
+    expect(header.props.role).toBe('heading');
+    expect(header.props.accessibilityState).toMatchObject({ expanded: true });
+    expect(screen.getByText('A')).toBeTruthy();
+    expect(screen.getByText('Amit · 0')).toBeTruthy();
+    await fireEvent(header, 'longPress');
+    expect(onLongPress).toHaveBeenCalled();
+    await fireEvent(header, 'accessibilityAction', { nativeEvent: { actionName: 'collapseAll' } });
+    expect(onAction).toHaveBeenCalled();
+    await fireEvent.press(header);
+    expect(onToggle).toHaveBeenCalled();
+  });
+
   it('leaves the count out when none is given', async () => {
     await render(<GroupHeader title="Recent" />);
     expect(screen.getByText('Recent')).toBeTruthy();

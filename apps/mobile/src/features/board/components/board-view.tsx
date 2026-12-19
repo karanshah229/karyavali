@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { ChevronDown, ChevronRight, Ellipsis, Plus } from 'lucide-react-native';
+import { Ellipsis, Plus } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, useWindowDimensions, View, type AccessibilityActionEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -16,8 +16,10 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import type { Column } from '@karyavali/shared';
 
+import { GroupHeader } from '@/components/group-header';
 import { PersonAvatar } from '@/components/person-avatar';
 import { Button } from '@/components/ui/button';
+import { FAB_CLEARANCE } from '@/components/ui/fab';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -25,7 +27,7 @@ import type { BoardColumn, TaskDoc } from '@/data';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useLayout } from '@/hooks/use-layout';
 import { useReduceMotion } from '@/hooks/use-reduce-motion';
-import { fmt, plural } from '@/i18n';
+import { fmt, formatNumber, plural } from '@/i18n';
 import { cardInputProps, startDrag } from '@/lib/pointer-input';
 import { cn } from '@/lib/utils';
 
@@ -98,7 +100,13 @@ const MOVE_SLOP = 8;
 function logDrag(message: string) {
   console.log(`[karyavali] drag ${message}`);
 }
-const COLUMN_CONTENT = { gap: 8, paddingHorizontal: 8, paddingBottom: 16, paddingTop: 4 };
+/** The end of a column scrolls clear of the floating "+" (it sits over the columns' bottom). */
+const COLUMN_CONTENT = {
+  gap: 8,
+  paddingHorizontal: 8,
+  paddingBottom: FAB_CLEARANCE,
+  paddingTop: 4,
+};
 
 type CardLayout = { y: number; h: number };
 type ColumnLayout = { top: number; height: number };
@@ -684,11 +692,11 @@ const BoardColumnView = React.memo(function BoardColumnView({
         </Text>
       ) : null}
       <View className="min-h-12 flex-row items-center gap-2 pl-3 pr-1">
+        {/* "Name · n" like every group header (audit F15); the column keeps the larger title. */}
         <Text variant="headline" role="heading" className="flex-1" numberOfLines={2}>
           {column.name}
-          <Text variant="subhead" className="text-muted-foreground">
-            {'  '}
-            {tasks.length}
+          <Text variant="headline" className="text-muted-foreground">
+            {` · ${formatNumber(tasks.length)}`}
           </Text>
         </Text>
         {canEdit && (canEditStatuses || column.category === 'done') ? (
@@ -725,9 +733,10 @@ const BoardColumnView = React.memo(function BoardColumnView({
           contentContainerStyle={COLUMN_CONTENT}
         >
           {swimlanes && tasks.length > 0 ? (
-            swimlanes.lanes.map((lane) => {
+            swimlanes.lanes.map((lane, laneIndex) => {
               const list = swimlanes.cells.get(columnId)?.get(lane.key) ?? [];
               const collapsed = swimlanes.collapsed.has(lane.key);
+              const firstLane = laneIndex === 0;
               return (
                 <View
                   key={lane.key}
@@ -739,6 +748,7 @@ const BoardColumnView = React.memo(function BoardColumnView({
                     lane={lane}
                     count={list.length}
                     collapsed={collapsed}
+                    first={firstLane}
                     swimlanes={swimlanes}
                   />
                   {collapsed
@@ -1026,71 +1036,64 @@ const DraggableCard = React.memo(function DraggableCard({
 });
 
 /**
- * Lane header inside a column (12A.12): avatar, priority icon or tag dot · name · count ·
- * chevron. Tap toggles; long-press and the screen-reader actions collapse / expand all lanes.
+ * Lane header inside a column (12A.12): the shared `GroupHeader` ("NAME · n", trailing chevron)
+ * with the avatar, priority icon or tag dot in front. Tap toggles; long-press and the
+ * screen-reader actions collapse / expand all lanes. Announced as a heading so screen readers can
+ * jump from lane to lane; the label says the state.
  */
 function LaneHeader({
   lane,
   count,
   collapsed,
+  first,
   swimlanes,
 }: {
   lane: Lane;
   count: number;
   collapsed: boolean;
+  first: boolean;
   swimlanes: SwimlaneProps;
 }) {
   const countText = plural(count, { one: LS.table.countOne, other: LS.table.count });
   return (
-    <Pressable
+    <GroupHeader
       testID={TestIds.swimlanes.laneToggle(lane.key)}
-      onPress={() => swimlanes.onToggle(lane.key)}
+      placement="column"
+      first={first}
+      title={lane.title}
+      count={count}
+      leading={
+        lane.kind === 'person' ? (
+          <PersonAvatar name={lane.title} size="sm" />
+        ) : lane.kind === 'priority' && lane.priority ? (
+          <PriorityIcon priority={lane.priority} size={16} />
+        ) : lane.kind === 'tag' ? (
+          <View className="size-2.5 rounded-full bg-primary" />
+        ) : null
+      }
+      expanded={!collapsed}
+      onToggle={() => swimlanes.onToggle(lane.key)}
       onLongPress={swimlanes.onLaneMenu}
-      delayLongPress={300}
-      accessibilityRole="header"
+      heading
       accessibilityLabel={fmt(LS.lanes.headerLabel, {
         name: lane.title,
         count: countText,
         state: collapsed ? LS.lanes.collapsed : LS.lanes.expanded,
       })}
       accessibilityHint={collapsed ? LS.lanes.hintExpand : LS.lanes.hintCollapse}
-      accessibilityState={{ expanded: !collapsed }}
-      accessibilityActions={[
-        { name: 'activate' },
-        { name: 'collapseAll', label: LS.lanes.collapseAll },
-        { name: 'expandAll', label: LS.lanes.expandAll },
-      ]}
+      accessibilityActions={LANE_ACTIONS}
       onAccessibilityAction={(e) => {
         const name = e.nativeEvent.actionName;
         if (name === 'collapseAll') swimlanes.onCollapseAll();
         else if (name === 'expandAll') swimlanes.onExpandAll();
         else swimlanes.onToggle(lane.key);
       }}
-      className="min-h-12 flex-row items-center gap-2 rounded-md px-1 active:bg-accent"
-    >
-      {lane.kind === 'person' ? (
-        <PersonAvatar name={lane.title} size="sm" />
-      ) : lane.kind === 'priority' && lane.priority ? (
-        <PriorityIcon priority={lane.priority} size={16} />
-      ) : lane.kind === 'tag' ? (
-        <View className="size-2.5 rounded-full bg-primary" />
-      ) : null}
-      <Text
-        variant="subhead"
-        className={cn('flex-1 font-semibold', count === 0 && 'text-muted-foreground')}
-        numberOfLines={2}
-      >
-        {lane.title}
-        <Text variant="footnote" className="text-muted-foreground">
-          {'  '}
-          {count}
-        </Text>
-      </Text>
-      <Icon
-        as={collapsed ? ChevronRight : ChevronDown}
-        size={18}
-        className="text-muted-foreground"
-      />
-    </Pressable>
+    />
   );
 }
+
+const LANE_ACTIONS = [
+  { name: 'activate' },
+  { name: 'collapseAll', label: LS.lanes.collapseAll },
+  { name: 'expandAll', label: LS.lanes.expandAll },
+];
