@@ -513,9 +513,13 @@ Screen reader label (one element, in this order): "{title}. {ID}. {status}. Due 
 
 | Region | Content |
 |---|---|
-| Leading | Completion circle, 24 pt visual, 44 pt target. Empty circle (Not started), half-filled (In progress), filled check (Done). Tapping toggles Done / back to the first Not started status. |
-| Body | Title (`body` 17/22), meta row as cards plus, outside a project, a project chip (colour dot + project name). |
+| Leading | Completion circle, 24 pt visual (grows with the text size, up to 1.5x), 48 target, in a 48 leading column that starts 4 inside the group, so the circle lines up with the group header text. Empty circle (Not started), half-filled (In progress), filled check (Done). Tapping toggles Done / back to the first Not started status. A Linked task shows the 24 layers tile (radius 6) instead, not a button (12A.6). |
+| Body | Title (`body` 17/22), meta row as cards plus, outside a project, a project chip (colour dot + project name). Text starts 52 from the group edge; 12 above and below, 16 on the right. Press: `--accent` highlight plus the Android ripple. |
 | Trailing | Facepile (M2). No chevron (Reminders style). |
+
+**One row, in rounded groups (KD-10, audit KD-10.2).** List view, My Tasks, Search results, Archived tasks and Deleted tasks use the same row layout (`TaskRowFrame` in `tasks/components/task-row.tsx`). Rows sit in inset rounded groups (design-tokens §7.1): 16 gutter, `--card`, radius 16 on the first and last row, an inset hairline between rows from the text column (52), none above the first or below the last. In List view, "Add task" is the group's last row (plus icon in the leading column, text in `--primary` in line with the titles); a section with no tasks shows a group with only that row.
+
+**Group header** (`components/group-header.tsx`, shared with Board, Swimlanes and Calendar later): `section` text "NAME · n", text 32 from the screen edge, 48 high, on `--background` so it can stick. Optional leading icon (Overdue: alert icon and text in `--destructive`; a task-only project: person icon). A header that folds is a button with a trailing chevron (down = open, right = folded) and `expanded` state; others are headings. 16 above a header that follows a group; none above the first one under the toolbar.
 
 Completing from a row: circle fills with a check (180 ms), success haptic, row stays 1.5 s (so a mistaken tap can be reversed by tapping again), then collapses into "Completed". In "Show completed" mode it stays and the title gets a strikethrough plus `--muted-foreground`.
 
@@ -805,9 +809,9 @@ Purpose: what needs me, across all projects. "Mine" = tasks assigned to me, plus
 | List | Section "Pinned" | Rows (9.2) | Only when pins exist |
 | List | Section "Overdue" | Rows | Header text in `--destructive` with icon; count. Collapsible (F-4a) |
 | List | Section "Today" | Rows | — |
-| List | Section "Upcoming" | Rows, sub-labelled by day ("Tomorrow", "Mon 1 Dec") | Next 14 days, then grouped by month |
+| List | Section "Upcoming" | Rows, sub-labelled by day ("Tomorrow", "Mon 1 Dec") | Next 14 days, then grouped by month. Each day label (`footnote` semibold, in line with the header text) starts a new rounded group |
 | List | Section "No due date" | Rows | Sorted by priority, then created. Collapsible (F-4a) |
-| List | Section "Completed" (collapsed) | "Completed today ({n})" chevron | Expands in place |
+| List | Section "Completed" (collapsed) | Group header "COMPLETED TODAY · n" with a chevron ("COMPLETED · n" when open) | Expands in place |
 | Floating | "+" | "New task" | → T2 New task with the Personal project |
 
 **Filter sheet** (F-4b, replaces the View options menu): "Saved filters" (12.14) · Show: "Mine" ✓ / "Created by me" · Completed: switch "Show completed". Footer "Reset" · "Save filter" · "Show {n} tasks". The filter icon is on when Show or Show completed differs from the default, or a saved filter is on. **Sort sheet:** Sort: "Due date" ✓ / "Priority" · Group: "By due date" ✓ / "By project"; footer "Done". The sort icon is on when either differs from the default ("Sort, Priority · By project").
@@ -818,7 +822,7 @@ Search with no match: empty state "No matching tasks" / "Try a different word or
 
 testIDs: `my-tasks.date`, `my-tasks.search-input`, `my-tasks.search-clear`, `my-tasks.filter-button`, `my-tasks.sort-button`, `my-tasks.filter-sheet`, `my-tasks.show-{mine|created}`, `my-tasks.completed-toggle`, `my-tasks.sort-{due|priority}`, `my-tasks.group-{due|project}`, `my-tasks.no-match`, `my-tasks.section-{key}` (the Overdue / No due date toggles), `sort.sheet`, `sort.done`, `filters.reset`, `filters.save`, `filters.show`.
 
-Section headers: uppercase `caption` with letter-spacing (old app identity), sticky on scroll, count after the name ("TODAY · 3").
+Section headers: the group header (9.2), uppercase `caption` with letter-spacing (old app identity), sticky on scroll, count after the name ("TODAY · 3"). Rows sit in rounded groups (9.2).
 
 | State | Shows |
 |---|---|
@@ -895,9 +899,9 @@ Two views share one screen. Pushed from J1; tab bar visible.
 
 | Region | Content | Behaviour |
 |---|---|---|
-| Sections | One per status in board order: header = name + count + collapse chevron | Collapsed state remembered per project. Done-type sections start collapsed when they hold more than 5 tasks |
+| Sections | One per status in board order: group header (9.2) = "NAME · n" + trailing collapse chevron, over a rounded group of rows | Collapsed state remembered per project. Done-type sections start collapsed when they hold more than 5 tasks |
 | Rows | 9.2 rows | Drag handle appears in Manual sort only, via long-press-and-drag (same as board) |
-| Section footer | "+ Add task" | → T2 New task with this status |
+| Last row of the group | "Add task" (plus icon) | → T2 New task with this status |
 
 Group by (from J4) can replace status sections with Priority, Due date, Tag or None.
 
@@ -1084,9 +1088,9 @@ KD-8 (2026-12-18): pasting an image or file (with no text next to it) adds it to
 | Field | Search / filter / sort bar (9.9, F-6) | Placeholder "Tasks, projects, IDs" · Filter icon · Sort icon | Tapping the Search tab again focuses the box |
 | Filter sheet | "Show": "All" · "Not done" (default) · "Done" · "Archived" | Footer "Reset" · "Done" | Replaces the former scope chips (`search.scope-*`). No saved filters on Search |
 | Sort sheet | "Best match" (default) · "Recently updated" · "Due date" (no date last) | Footer "Done" | Orders TASKS; PROJECTS keep their order. testIDs `search-sort.{relevance|updated|due}` |
-| Before typing | "RECENT" list (max 8) with "Clear" | Recent queries and opened tasks | — |
-| Results | Section "PROJECTS" (max 3, "Show all") | Project rows | → J3 |
-| Results | Section "TASKS" | 9.2 rows with project chip; matched text highlighted (bold, not colour only) | → T3 |
+| Before typing | "RECENT" list (max 8) with "Clear", in one rounded group | Recent queries and opened tasks | — |
+| Results | Group header "PROJECTS · n" (max 3 rows, then "Show all" as the group's last row) | Project rows in a rounded group, muted folder icon | → J3 |
+| Results | Group header "TASKS · n" | 9.2 rows in a rounded group, with project chip; matched text highlighted (bold, not colour only) | → T3 |
 | Footnote | Text | "Searching {n} tasks on this phone." | Only when the cache is known to be partial (M2 shared projects not yet synced) |
 
 Exact ID match ("home-12") jumps that task to the top as "Go to HOME-12". Matching: title, description, tags, ID, project name; case- and accent-insensitive; prefix match per word.
@@ -3312,7 +3316,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | Shell | Tab labels | My Tasks · Projects · Inbox · Search |
 | T1 | Empty first run | Add your first task / Tasks you create or that are assigned to you show up here. / Add your first task |
 | T1 | All done | All done / Nothing left on your plate. Enjoy it. |
-| T1 | Sections | Pinned · Overdue · Today · Upcoming · No due date · Completed today ({n}) |
+| T1 | Sections | Pinned · Overdue · Today · Upcoming · No due date · Completed today · {n} |
 | T1 | View options | Show · Mine · Created by me · Group · By due date · By project · Sort · Due date · Priority · Show completed |
 | J1 | Hint (once) | Make a project for home, work or a trip. Tap +. |
 | J1 | Empty | No projects / Projects hold your tasks. Start one for home, work or a trip. / New project |
