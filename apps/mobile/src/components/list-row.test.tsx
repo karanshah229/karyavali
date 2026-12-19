@@ -9,11 +9,11 @@ import { ListGroupItem, ListRow, ListSection } from './list-row';
 
 /** Whether a row draws the group's inset hairline: some ancestor of its title has the border. */
 function hasHairline(title: string): boolean {
-  type Node = { props: { className?: unknown }; parent: Node | null };
+  type Node = { props: { style?: unknown }; parent: Node | null };
   let node: Node | null = screen.getByText(title) as unknown as Node;
   while (node) {
-    const cls = node.props.className;
-    if (typeof cls === 'string' && cls.includes('border-t-hairline')) return true;
+    const style = node.props.style as { borderTopWidth?: number } | undefined;
+    if (style && !Array.isArray(style) && (style.borderTopWidth ?? 0) > 0) return true;
     node = node.parent;
   }
   return false;

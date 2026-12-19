@@ -3,6 +3,7 @@ import * as React from 'react';
 import {
   Platform,
   Pressable,
+  StyleSheet,
   useWindowDimensions,
   View,
   type AccessibilityActionEvent,
@@ -15,6 +16,7 @@ import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 
 const VALUE_STYLE = { maxWidth: '50%', flexShrink: 1, textAlign: 'right' } as const;
+const HAIRLINE_TOP = { borderTopWidth: StyleSheet.hairlineWidth } as const;
 /** Font scale from which the value moves under the title (as elsewhere in the app). */
 export const STACK_AT = 1.3;
 
@@ -130,9 +132,9 @@ export function ListRow({
     <>
       {leading ? <View className="justify-center py-2 pr-3">{leading}</View> : null}
       <View
-        // Not through cn(): tailwind-merge reads `border-t-hairline` as a colour and drops it
-        // in favour of `border-border`.
-        className={`min-h-12 flex-1 flex-row items-center gap-3 py-3 pr-gutter${first ? '' : ' border-t-hairline border-border'}`}
+        className="min-h-12 flex-1 flex-row items-center gap-3 border-border py-3 pr-gutter"
+        // A style, not the Tailwind hairline border width: on the web that class is invalid CSS.
+        style={first ? undefined : HAIRLINE_TOP}
       >
         {body}
         {value && !stacked ? (
