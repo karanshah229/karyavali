@@ -20,11 +20,13 @@ import {
   CloudOff,
 } from 'lucide-react-native';
 import * as React from 'react';
-import { AccessibilityInfo, Pressable, View } from 'react-native';
+import { AccessibilityInfo, Pressable, useWindowDimensions, View } from 'react-native';
 
 import { firstColumnOf, SAVED_FILTER_LIMIT, type Column } from '@karyavali/shared';
 
 import { EmptyState } from '@/components/empty-state';
+import { HeaderIconButton } from '@/components/navigation/header-buttons';
+import { HEADER_TITLE_VARIANT, headerTitleMinScale } from '@/components/navigation/header-title';
 import { SearchFilterBar, searchFilterBarTestIDs } from '@/components/search-filter-bar';
 import { ActionSheet, type SheetAction } from '@/components/ui/action-sheet';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -119,6 +121,7 @@ export function ProjectScreen() {
   const { projectId: rawId } = useLocalSearchParams<{ projectId: string }>();
   const projectId = rawId ?? '';
   const router = useRouter();
+  const { fontScale } = useWindowDimensions();
   const pid = useAuthStore((s) => s.pid);
 
   const projectState = useProject(projectId);
@@ -464,7 +467,13 @@ export function ProjectScreen() {
       >
         <ProjectIcon name={project.name} color={project.color} avatar={project.avatar} size={24} />
         <View className="shrink">
-          <Text variant="headline" numberOfLines={1}>
+          {/* The same title style as every pushed screen (audit P15): title-large on Android. */}
+          <Text
+            variant={HEADER_TITLE_VARIANT}
+            numberOfLines={1}
+            adjustsFontSizeToFit={fontScale > 1}
+            minimumFontScale={headerTitleMinScale(fontScale)}
+          >
             {project.name}
           </Text>
           {isFiltered(filters, search) ? (
@@ -490,15 +499,12 @@ export function ProjectScreen() {
             onPress={() => router.push(membersHref(projectId))}
           />
         ) : null}
-        <Pressable
+        <HeaderIconButton
+          icon={Ellipsis}
           testID={TestIds.project.moreButton}
           onPress={() => setMenuOpen(true)}
-          role="button"
-          accessibilityLabel={BS.more}
-          className="size-12 items-center justify-center"
-        >
-          <Icon as={Ellipsis} size={22} className="text-primary" />
-        </Pressable>
+          label={BS.more}
+        />
       </View>
     ) : null;
 

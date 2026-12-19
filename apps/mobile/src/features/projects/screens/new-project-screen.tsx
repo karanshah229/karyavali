@@ -1,7 +1,7 @@
 import { Stack, useNavigation, useRouter } from 'expo-router';
-import { ChevronLeft, LayoutTemplate, X } from 'lucide-react-native';
+import { LayoutTemplate, X } from 'lucide-react-native';
 import * as React from 'react';
-import { AccessibilityInfo, Keyboard, Platform, Pressable, View } from 'react-native';
+import { AccessibilityInfo, Keyboard, Pressable, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import {
@@ -13,6 +13,7 @@ import {
 
 import { FormField } from '@/components/form-field';
 import { ListRow, ListSection } from '@/components/list-row';
+import { HeaderBackButton, HeaderTextButton } from '@/components/navigation/header-buttons';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
@@ -32,10 +33,9 @@ import {
   type ChosenTemplate,
   type TemplateEntry,
 } from '@/features/templates';
-import { fmt } from '@/i18n';
+import { fmt, S } from '@/i18n';
 import { useBackHandler } from '@/lib/back-layer';
 import { shortcutHint, useSubmitKeys } from '@/lib/submit-keys';
-import { cn } from '@/lib/utils';
 
 import { ProjectColorPicker } from '../components/project-color-picker';
 import { ProjectIcon, type ProjectColor } from '../components/project-icon';
@@ -201,50 +201,35 @@ export function NewProjectScreen() {
               : page === 'templates'
                 ? TS.j22.title
                 : (preview?.entry.template.name ?? TS.j22.title),
+          // P15: Cancel / title / Create; the template pages are steps, so they get Back.
+          headerBackVisible: false,
           headerLeft:
             page !== 'form'
               ? () => (
-                  <Pressable
+                  <HeaderBackButton
+                    label={S.common.back}
                     onPress={() => setPage(page === 'preview' ? 'templates' : 'form')}
-                    role="button"
-                    accessibilityLabel={page === 'preview' ? TS.j22.title : TS.j22.back}
-                    className="min-h-12 min-w-12 flex-row items-center justify-center pr-2"
-                  >
-                    <Icon as={ChevronLeft} size={24} className="text-primary" />
-                    {Platform.OS === 'ios' ? (
-                      <Text className="text-primary">
-                        {page === 'preview' ? TS.j22.title : TS.j22.back}
-                      </Text>
-                    ) : null}
-                  </Pressable>
+                  />
                 )
               : () => (
-                  <Pressable
+                  <HeaderTextButton
                     testID={TestIds.newProject.cancel}
+                    label={PS.newProject.cancel}
                     onPress={cancel}
-                    role="button"
-                    accessibilityLabel={PS.newProject.cancel}
-                    className="min-h-12 justify-center px-2"
-                  >
-                    <Text className="text-primary">{PS.newProject.cancel}</Text>
-                  </Pressable>
+                  />
                 ),
           headerRight:
             page !== 'form'
               ? () => null
               : () => (
-                  <Pressable
+                  <HeaderTextButton
                     testID={TestIds.newProject.create}
+                    label={PS.newProject.create}
                     onPress={create}
                     disabled={!canCreate}
-                    role="button"
-                    accessibilityLabel={PS.newProject.create}
-                    accessibilityState={{ disabled: !canCreate }}
+                    primary
                     {...shortcutHint()}
-                    className={cn('min-h-12 justify-center px-2', !canCreate && 'opacity-40')}
-                  >
-                    <Text className="font-semibold text-primary">{PS.newProject.create}</Text>
-                  </Pressable>
+                  />
                 ),
         }}
       />

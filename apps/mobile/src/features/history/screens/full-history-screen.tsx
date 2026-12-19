@@ -40,7 +40,7 @@ export function FullHistoryScreen({ projectId, taskId }: { projectId: string; ta
               accessibilityRole="button"
               accessibilityLabel={`${H.filterLabel}, ${H.filters[filter]}`}
             >
-              <Icon as={ListFilter} size={22} className="text-primary" />
+              <Icon as={ListFilter} size="lg" className="text-primary" />
             </Pressable>
           ),
         }}

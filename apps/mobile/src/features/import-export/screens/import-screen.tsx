@@ -22,6 +22,7 @@ import {
 
 import { FormField } from '@/components/form-field';
 import { ListRow, ListSection } from '@/components/list-row';
+import { HeaderBackButton, HeaderTextButton } from '@/components/navigation/header-buttons';
 import { ActionSheet, ControlledSheet, type SheetAction } from '@/components/ui/action-sheet';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -45,7 +46,7 @@ import { useSubmitKeys } from '@/lib/submit-keys';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
-import { NavButton, ProgressBar, SwitchRow } from '../components/bits';
+import { ProgressBar, SwitchRow } from '../components/bits';
 import {
   newDocId,
   pickImportFile,
@@ -352,17 +353,19 @@ export function ImportScreen() {
 
   // ---- render
   const num = stepNumber(step, steps);
+  // P15: the first step is Cancel / title; later steps are Back / title / Cancel (the primary
+  // action, Next or Import, is the button under the step); while importing, Close.
   const leftNav =
     step === 'importing' ? (
-      <NavButton testID={TestIds.import.close} label={S.close} onPress={close} />
+      <HeaderTextButton testID={TestIds.import.close} label={S.close} onPress={close} />
     ) : step === 'file' ? (
-      <NavButton testID={TestIds.import.cancel} label={S.cancel} onPress={cancel} />
+      <HeaderTextButton testID={TestIds.import.cancel} label={S.cancel} onPress={cancel} />
     ) : (
-      <NavButton label={S.back} onPress={back} />
+      <HeaderBackButton testID={TestIds.import.back} label={S.back} onPress={back} />
     );
   const rightNav =
     step !== 'file' && step !== 'importing' ? (
-      <NavButton testID={TestIds.import.cancel} label={S.cancel} onPress={cancel} />
+      <HeaderTextButton testID={TestIds.import.cancel} label={S.cancel} onPress={cancel} />
     ) : null;
 
   return (

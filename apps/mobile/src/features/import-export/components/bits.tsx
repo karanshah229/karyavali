@@ -1,9 +1,7 @@
 import * as React from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { ListRow } from '@/components/list-row';
-import { Text } from '@/components/ui/text';
-import { cn } from '@/lib/utils';
 
 /** A labelled switch row (48 dp, whole row toggles), as in T16: a `ListRow` with its switch slot. */
 export function SwitchRow({
@@ -46,34 +44,5 @@ export function ProgressBar({ value, testID }: { value: number; testID?: string 
     >
       <View className="h-full rounded-full bg-primary" style={{ width: `${pct * 100}%` }} />
     </View>
-  );
-}
-
-/** Header bar text button (Cancel / Close / Next) for sheets and wizard steps. */
-export function NavButton({
-  label,
-  onPress,
-  testID,
-  disabled,
-  bold,
-}: {
-  label: string;
-  onPress(): void;
-  testID?: string;
-  disabled?: boolean;
-  bold?: boolean;
-}) {
-  return (
-    <Pressable
-      testID={testID}
-      onPress={onPress}
-      disabled={disabled}
-      role="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !!disabled }}
-      className={cn('min-h-12 min-w-16 justify-center px-2', disabled && 'opacity-40')}
-    >
-      <Text className={cn('text-primary', bold && 'font-semibold')}>{label}</Text>
-    </Pressable>
   );
 }

@@ -85,7 +85,7 @@ export function MemberHistoryScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`${MS.history.filterLabel}, ${MS.history.filters[filter]}`}
                 >
-                  <Icon as={ListFilter} size={22} className="text-primary" />
+                  <Icon as={ListFilter} size="lg" className="text-primary" />
                 </Pressable>
               )
             : undefined,

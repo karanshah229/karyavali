@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { ErrorLine } from '@/components/error-line';
 import { FormScreen } from '@/components/form-screen';
+import { HeaderTextButton } from '@/components/navigation/header-buttons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -55,15 +56,23 @@ export function AddPersonScreen() {
       <Stack.Screen
         options={{
           title: S.addPerson.title,
+          // P15: Cancel / title / Add.
+          headerBackVisible: false,
           headerLeft: () => (
-            <Button variant="ghost" testID={TestIds.addPerson.cancel} onPress={() => router.back()}>
-              <Text className="text-primary">{S.common.cancel}</Text>
-            </Button>
+            <HeaderTextButton
+              testID={TestIds.addPerson.cancel}
+              label={S.common.cancel}
+              onPress={() => router.back()}
+            />
           ),
           headerRight: () => (
-            <Button variant="ghost" testID={TestIds.addPerson.add} disabled={!canAdd} onPress={add}>
-              <Text className="font-semibold text-primary">{S.addPerson.add}</Text>
-            </Button>
+            <HeaderTextButton
+              testID={TestIds.addPerson.add}
+              label={S.addPerson.add}
+              onPress={add}
+              disabled={!canAdd}
+              primary
+            />
           ),
         }}
       />

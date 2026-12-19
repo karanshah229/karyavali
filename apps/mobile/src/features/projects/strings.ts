@@ -28,7 +28,7 @@ const en = {
     archivedCount: '{n} archived',
   },
   newProject: {
-    title: 'New Project',
+    title: 'New project',
     cancel: 'Cancel',
     create: 'Create',
     name: 'Name',

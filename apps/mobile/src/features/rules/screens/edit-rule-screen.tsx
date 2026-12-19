@@ -36,6 +36,7 @@ import { EmptyState } from '@/components/empty-state';
 import { ErrorLine } from '@/components/error-line';
 import { FormField } from '@/components/form-field';
 import { ListRow, ListSection } from '@/components/list-row';
+import { HeaderBackButton, HeaderTextButton } from '@/components/navigation/header-buttons';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -278,36 +279,34 @@ function Editor({
             ? RS.editor.editTitle
             : RS.editor.newTitle;
 
+  // P15: Cancel / title / Save on the rule; its parts (When, Only if, Then) are steps with Back.
   const headerOptions = {
     title: pageTitle,
     headerBackVisible: false,
-    headerLeft: () => (
-      <Pressable
-        testID={TestIds.editRule.cancel}
-        onPress={cancel}
-        role="button"
-        accessibilityLabel={page.kind === 'root' ? RS.editor.cancel : RS.editor.back}
-        className="min-h-12 justify-center px-2"
-      >
-        <Text className="text-primary">
-          {page.kind === 'root' ? RS.editor.cancel : RS.editor.back}
-        </Text>
-      </Pressable>
-    ),
+    headerLeft: () =>
+      page.kind === 'root' ? (
+        <HeaderTextButton
+          testID={TestIds.editRule.cancel}
+          label={RS.editor.cancel}
+          onPress={cancel}
+        />
+      ) : (
+        <HeaderBackButton
+          testID={TestIds.editRule.cancel}
+          label={RS.editor.back}
+          onPress={cancel}
+        />
+      ),
     headerRight:
       page.kind === 'root' && !readOnly
         ? () => (
-            <Pressable
+            <HeaderTextButton
               testID={TestIds.editRule.save}
+              label={RS.editor.save}
               onPress={save}
               disabled={!canSave}
-              role="button"
-              accessibilityLabel={RS.editor.save}
-              accessibilityState={{ disabled: !canSave }}
-              className={cn('min-h-12 justify-center px-2', !canSave && 'opacity-40')}
-            >
-              <Text className="font-semibold text-primary">{RS.editor.save}</Text>
-            </Pressable>
+              primary
+            />
           )
         : () => null,
   };

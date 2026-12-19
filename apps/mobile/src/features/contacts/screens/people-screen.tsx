@@ -196,7 +196,7 @@ export function PeopleScreen() {
               accessibilityLabel={S.people.addLabel}
               onPress={addByPhone}
             >
-              <Icon as={UserPlus} size={22} className="text-primary" />
+              <Icon as={UserPlus} size="lg" className="text-primary" />
             </Button>
           ),
         }}

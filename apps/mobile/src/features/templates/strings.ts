@@ -27,7 +27,6 @@ const en = {
   },
   j22: {
     title: 'Templates',
-    back: 'New Project',
     blank: 'Blank project',
     blankSubtitle: 'To do, In progress and Done.',
     starters: 'Starters',
@@ -86,7 +85,7 @@ const en = {
     replaceTitle: 'Replace "{name}"?',
     replaceBody: 'Your old template with this name will be replaced.',
     replace: 'Replace',
-    limit: 'You have 20 templates. Delete one in New Project → Templates first.',
+    limit: 'You have 20 templates. Delete one in New project → Templates first.',
     saved: 'Saved as a template',
     nameRequired: 'Give the template a name.',
   },

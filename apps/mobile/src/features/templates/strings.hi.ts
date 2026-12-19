@@ -19,7 +19,6 @@ export const hi: Translation<TemplatesStrings> = {
   },
   j22: {
     title: 'टेम्पलेट',
-    back: 'नया प्रोजेक्ट',
     blank: 'खाली प्रोजेक्ट',
     blankSubtitle: 'करना है, चल रहा है और हो गया।',
     starters: 'तैयार टेम्पलेट',

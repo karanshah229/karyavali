@@ -87,7 +87,7 @@ export function GroupsScreen() {
               {...hiddenWhileEmpty(!groups.loading && groups.data.length === 0)}
               onPress={newGroup}
             >
-              <Icon as={Plus} size={22} className="text-primary" />
+              <Icon as={Plus} size="lg" className="text-primary" />
             </Button>
           ),
         }}

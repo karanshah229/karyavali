@@ -77,7 +77,7 @@ export function ShareTemplatesScreen() {
               disabled={full}
               onPress={() => router.push(shareTemplateHref(NEW_TEMPLATE_ID))}
             >
-              <Icon as={Plus} size={22} className="text-primary" />
+              <Icon as={Plus} size="lg" className="text-primary" />
             </Button>
           ),
         }}

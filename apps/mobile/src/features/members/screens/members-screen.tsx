@@ -293,7 +293,7 @@ export function MembersScreen() {
                   accessibilityLabel={M.add}
                   className="size-12 items-center justify-center"
                 >
-                  <Icon as={UserPlus} size={22} className="text-primary" />
+                  <Icon as={UserPlus} size="lg" className="text-primary" />
                 </Pressable>
               )
             : undefined,

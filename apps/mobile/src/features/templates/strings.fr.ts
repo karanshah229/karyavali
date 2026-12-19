@@ -19,7 +19,6 @@ export const fr: Translation<TemplatesStrings> = {
   },
   j22: {
     title: 'Modèles',
-    back: 'Nouveau projet',
     blank: 'Projet vide',
     blankSubtitle: 'À faire, En cours et Terminée.',
     starters: 'Modèles prêts',

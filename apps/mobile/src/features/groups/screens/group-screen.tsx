@@ -117,7 +117,7 @@ function GroupDetail({ group }: { group: GroupDoc }) {
               accessibilityLabel={GS.addLabel}
               onPress={addPeople}
             >
-              <Icon as={UserPlus} size={22} className="text-primary" />
+              <Icon as={UserPlus} size="lg" className="text-primary" />
             </Button>
           ),
         }}

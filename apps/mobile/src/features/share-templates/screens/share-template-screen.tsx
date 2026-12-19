@@ -15,6 +15,7 @@ import {
 } from '@karyavali/shared';
 
 import { EmptyState } from '@/components/empty-state';
+import { HeaderTextButton } from '@/components/navigation/header-buttons';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
@@ -33,7 +34,6 @@ import { buildShareMessage, lastLineFor } from '@/features/tasks/domain/whatsapp
 import { AUTOSAVE_MS } from '@/hooks/use-autosave-text';
 import { fmt, getLocale } from '@/i18n';
 import { shortcutHint, useSubmitKeys } from '@/lib/submit-keys';
-import { cn } from '@/lib/utils';
 
 import { previewTask } from '../domain/templates';
 import { NEW_TEMPLATE_ID, shareTemplateHref } from '../navigation';
@@ -206,26 +206,29 @@ function Editor({ mode, id, name: name0, body: body0, ownCount, copiedFrom }: Ed
       <Stack.Screen
         options={{
           title: mode === 'new' ? STS.newTitle : name0,
-          headerRight:
-            mode === 'new'
-              ? () => (
-                  <Pressable
+          // P15: a new template is Cancel / title / Create; saved ones autosave and keep Back.
+          ...(mode === 'new'
+            ? {
+                headerBackVisible: false,
+                headerLeft: () => (
+                  <HeaderTextButton
+                    testID={TestIds.shareTemplates.cancel}
+                    label={STS.cancel}
+                    onPress={() => router.back()}
+                  />
+                ),
+                headerRight: () => (
+                  <HeaderTextButton
                     testID={TestIds.shareTemplates.create}
+                    label={STS.create}
                     onPress={create}
                     disabled={!nameOk || !bodyOk || full}
-                    role="button"
-                    accessibilityLabel={STS.create}
-                    accessibilityState={{ disabled: !nameOk || !bodyOk || full }}
+                    primary
                     {...shortcutHint()}
-                    className={cn(
-                      'min-h-12 justify-center px-2',
-                      (!nameOk || !bodyOk || full) && 'opacity-40',
-                    )}
-                  >
-                    <Text className="font-semibold text-primary">{STS.create}</Text>
-                  </Pressable>
-                )
-              : undefined,
+                  />
+                ),
+              }
+            : {}),
         }}
       />
       <KeyboardAwareScrollView
