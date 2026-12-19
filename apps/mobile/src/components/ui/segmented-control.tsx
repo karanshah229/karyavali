@@ -42,7 +42,7 @@ export function SegmentedControl<T extends string>({
       role="tablist"
       accessibilityLabel={accessibilityLabel}
       className={cn(
-        'flex-row rounded-lg bg-muted p-1',
+        'flex-row rounded-control bg-muted p-1',
         segmentFillsByContent(fontScale) && 'flex-wrap',
         className,
       )}
@@ -62,7 +62,7 @@ export function SegmentedControl<T extends string>({
                 onChange(option.value);
               }}
               className={cn(
-                'min-h-12 items-center justify-center rounded-md',
+                'min-h-12 items-center justify-center rounded-control',
                 // Large text: no shrinking, so a short word ("Done", "Blocks") never breaks
                 // mid-word; the row wraps instead (J7, T12).
                 segmentFillsByContent(fontScale) ? 'shrink-0 grow basis-auto px-3' : 'flex-1 px-3',

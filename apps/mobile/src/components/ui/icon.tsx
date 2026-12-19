@@ -4,11 +4,33 @@ import { useWindowDimensions } from 'react-native';
 
 import { TextClassContext } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
+import { size as sizeTokens } from '@/theme/tokens';
 
 import type { LucideIcon, LucideProps } from 'lucide-react-native';
 
-type IconProps = LucideProps & {
+/**
+ * Named icon sizes (design-tokens.md §5, audit P9): `sm` 16 (inline with caption/footnote text,
+ * chips), `md` 20 (row leading and trailing icons, toolbar), `lg` 24 (header actions). Prefer a
+ * name; a number is still accepted for the few designed exceptions (the FAB's 28, the empty-state
+ * tile) and for callers not yet moved over.
+ */
+export const ICON_SIZE = {
+  sm: sizeTokens.iconSm,
+  md: sizeTokens.iconMd,
+  lg: sizeTokens.iconLg,
+} as const;
+
+export type IconSize = keyof typeof ICON_SIZE;
+
+/** Pixel size for a named or numeric icon size. */
+export function iconSize(size: IconSize | number): number {
+  return typeof size === 'number' ? size : ICON_SIZE[size];
+}
+
+type IconProps = Omit<LucideProps, 'size'> & {
   as: LucideIcon;
+  /** `sm` 16, `md` 20, `lg` 24, or a number. Defaults to 14 (unchanged until the KD-10.14 sweep). */
+  size?: IconSize | number;
   /**
    * For icons that sit inline with a text label (the + in "Add task", status icons in cards and
    * rows, chip icons): grow with the system font size, capped at 1.5x, so icon and label stay in
@@ -55,31 +77,29 @@ cssInterop(IconImpl, {
  * import { ArrowRight } from 'lucide-react-native';
  * import { Icon } from '@/registry/components/ui/icon';
  *
- * <Icon as={ArrowRight} className="text-red-500" size={16} />
+ * <Icon as={ArrowRight} className="text-muted-foreground" size="sm" />
  * ```
  *
  * @param {LucideIcon} as - The Lucide icon component to render.
  * @param {string} className - Utility classes to style the icon using Nativewind.
- * @param {number} size - Icon size (defaults to 14).
+ * @param {IconSize | number} size - `sm` 16, `md` 20, `lg` 24 or a number (defaults to 14).
  * @param {boolean} scaleWithText - Grow with the system font size (inline-with-label icons only).
  * @param {...LucideProps} ...props - Additional Lucide icon props passed to the "as" icon.
  */
-function Icon({ scaleWithText, ...props }: IconProps) {
+function Icon({ scaleWithText, size = 14, ...props }: IconProps) {
+  const px = iconSize(size);
   // Only text-scaled icons subscribe to window changes (font size), not every icon in the app.
-  return scaleWithText ? <ScaledIcon {...props} /> : <FixedIcon {...props} />;
+  return scaleWithText ? <ScaledIcon size={px} {...props} /> : <FixedIcon size={px} {...props} />;
 }
 
-function ScaledIcon({ size = 14, ...props }: Omit<IconProps, 'scaleWithText'>) {
+type ResolvedIconProps = Omit<IconProps, 'scaleWithText' | 'size'> & { size: number };
+
+function ScaledIcon({ size, ...props }: ResolvedIconProps) {
   const { fontScale } = useWindowDimensions();
-  return <FixedIcon size={scaledIconSize(Number(size), fontScale)} {...props} />;
+  return <FixedIcon size={scaledIconSize(size, fontScale)} {...props} />;
 }
 
-function FixedIcon({
-  as: IconComponent,
-  className,
-  size = 14,
-  ...props
-}: Omit<IconProps, 'scaleWithText'>) {
+function FixedIcon({ as: IconComponent, className, size, ...props }: ResolvedIconProps) {
   const textClass = React.useContext(TextClassContext);
   return (
     <IconImpl

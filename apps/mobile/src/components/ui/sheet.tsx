@@ -15,7 +15,7 @@ import {
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useLayout } from '@/hooks/use-layout';
 import { useBackLayer } from '@/lib/back-layer';
-import { overlay } from '@/theme/tokens';
+import { overlay, radius } from '@/theme/tokens';
 
 import { beginSheetClose, endSheetCloseAfterCommit } from './sheet-queue';
 
@@ -199,8 +199,8 @@ function Sheet({
             backgroundColor: colors.card,
             ...(fill ? { height: sheetHeight } : { maxHeight: sheetHeight }),
             marginBottom: lift,
-            borderTopLeftRadius: 16,
-            borderTopRightRadius: 16,
+            borderTopLeftRadius: radius.group,
+            borderTopRightRadius: radius.group,
             ...(wide ? styles.dialog : null),
           }}
         >
@@ -242,7 +242,7 @@ export const SCRIM_LABEL = 'Close sheet';
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
   rootWide: { justifyContent: 'center', alignItems: 'center' },
-  dialog: { width: 560, maxWidth: '92%', borderRadius: 16, overflow: 'hidden' },
+  dialog: { width: 560, maxWidth: '92%', borderRadius: radius.group, overflow: 'hidden' },
   dialogTop: { height: 12 },
   grabberArea: { alignItems: 'center', paddingTop: 8, paddingBottom: 6 },
   grabber: { width: 36, height: 5, borderRadius: 3 },

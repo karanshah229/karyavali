@@ -25,7 +25,7 @@ function Skeleton({
   return (
     <View
       className={cn(
-        'rounded-md bg-skeleton',
+        'rounded-control bg-skeleton',
         !reduceMotion && pulsing && 'animate-pulse',
         className,
       )}

@@ -25,7 +25,7 @@ export function Fab({ accessibilityLabel, onPress, testID, bottomOffset = 0 }: F
       onPress={onPress}
       role="button"
       accessibilityLabel={accessibilityLabel}
-      className="absolute right-4 size-fab items-center justify-center rounded-full bg-primary shadow-lg shadow-black/20 active:opacity-90"
+      className="absolute right-4 size-fab items-center justify-center rounded-pill bg-primary shadow-lg shadow-black/20 active:opacity-90"
       style={{ bottom: 16 + bottomOffset }}
       android_ripple={{ borderless: true, radius: 28 }}
     >

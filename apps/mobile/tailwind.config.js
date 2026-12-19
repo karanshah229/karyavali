@@ -91,9 +91,18 @@ module.exports = {
         ),
       },
       fontSize: type,
+      /**
+       * Radius scale (design-tokens.md §6, decision O3): src/theme/tokens.ts `radius`, kept in step
+       * by src/theme/tailwind.test.ts. Use the semantic names. `sm` / `md` / `lg` / `xl` remain
+       * until the KD-10.14 sweep moves their callers over; 10 is retired, so `md` is now 12.
+       */
       borderRadius: {
+        badge: '6px',
+        control: '12px',
+        group: '16px',
+        pill: '9999px',
         sm: '6px',
-        md: '10px',
+        md: '12px',
         lg: 'var(--radius)',
         xl: '16px',
       },
@@ -102,7 +111,12 @@ module.exports = {
       },
       minHeight: { target: '48px' },
       minWidth: { target: '48px' },
-      spacing: { fab: '56px' },
+      /**
+       * Named layout spacing (design-tokens.md §5): src/theme/tokens.ts `layout`. `px-gutter`
+       * (16, screen edge and row padding), `gap-groups` / `mt-groups` (24, between groups),
+       * `mt-stack` / `mb-stack` (8, header to its group, toolbar to the first block).
+       */
+      spacing: { fab: '56px', gutter: '16px', groups: '24px', stack: '8px' },
     },
   },
   future: {

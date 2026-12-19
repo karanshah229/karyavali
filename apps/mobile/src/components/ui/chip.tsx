@@ -56,7 +56,7 @@ export function Chip({
           accessibilityLabel={a11yLabel}
           accessibilityState={{ selected: !!selected, disabled: !!disabled }}
           className={cn(
-            'min-h-9 flex-row items-center gap-1.5 rounded-full border px-3 py-1 active:opacity-80',
+            'min-h-9 flex-row items-center gap-1.5 rounded-pill border px-3 py-1 active:opacity-80',
             selected ? 'border-primary bg-primary-tint' : 'border-input bg-card',
             disabled && 'opacity-40',
           )}
@@ -64,7 +64,7 @@ export function Chip({
           {icon ? (
             <Icon
               as={icon}
-              size={16}
+              size="sm"
               scaleWithText
               className={selected ? 'text-primary' : 'text-muted-foreground'}
             />
@@ -76,7 +76,7 @@ export function Chip({
             {label}
           </Text>
           {badge ? (
-            <View className="min-w-5 items-center rounded-full bg-primary px-1.5">
+            <View className="min-w-5 items-center rounded-pill bg-primary px-1.5">
               <Text variant="caption" className="font-semibold text-primary-foreground">
                 {badge}
               </Text>

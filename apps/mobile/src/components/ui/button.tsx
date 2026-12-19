@@ -12,28 +12,31 @@ import { cn } from '@/lib/utils';
  * - `min-h`, not `h`, so labels wrap and the button grows at 200 % font scale;
  * - destructive text uses `--destructive-foreground` (dark mode needs dark text on red).
  */
-const buttonVariants = cva('group shrink-0 flex-row items-center justify-center gap-2 rounded-md', {
-  variants: {
-    variant: {
-      default: 'bg-primary active:opacity-90',
-      destructive: 'bg-destructive active:opacity-90',
-      outline: 'border border-input bg-card active:bg-accent',
-      secondary: 'bg-secondary active:bg-accent',
-      ghost: 'active:bg-accent',
-      link: '',
+const buttonVariants = cva(
+  'group shrink-0 flex-row items-center justify-center gap-2 rounded-control',
+  {
+    variants: {
+      variant: {
+        default: 'bg-primary active:opacity-90',
+        destructive: 'bg-destructive active:opacity-90',
+        outline: 'border border-input bg-card active:bg-accent',
+        secondary: 'bg-secondary active:bg-accent',
+        ghost: 'active:bg-accent',
+        link: '',
+      },
+      size: {
+        default: 'min-h-12 px-4 py-2',
+        sm: 'min-h-10 gap-1.5 px-3 py-1',
+        lg: 'min-h-12 px-6 py-3',
+        icon: 'h-12 w-12',
+      },
     },
-    size: {
-      default: 'min-h-12 px-4 py-2',
-      sm: 'min-h-10 gap-1.5 px-3 py-1',
-      lg: 'min-h-12 px-6 py-3',
-      icon: 'h-12 w-12',
+    defaultVariants: {
+      variant: 'default',
+      size: 'default',
     },
   },
-  defaultVariants: {
-    variant: 'default',
-    size: 'default',
-  },
-});
+);
 
 const buttonTextVariants = cva(
   // shrink-0, not shrink: see text.tsx (labels were clipped to their first words on Android).

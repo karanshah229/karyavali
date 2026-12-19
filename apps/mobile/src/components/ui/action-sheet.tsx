@@ -167,7 +167,7 @@ export function ActionSheet({
                   {action.icon ? (
                     <Icon
                       as={action.icon}
-                      size={20}
+                      size="md"
                       className={action.destructive ? 'text-destructive' : 'text-foreground'}
                     />
                   ) : null}
@@ -177,7 +177,7 @@ export function ActionSheet({
                     </Text>
                     {action.detail ? <Text variant="muted">{action.detail}</Text> : null}
                   </View>
-                  {action.checked ? <Icon as={Check} size={20} className="text-primary" /> : null}
+                  {action.checked ? <Icon as={Check} size="md" className="text-primary" /> : null}
                 </Pressable>
               ))}
             </View>

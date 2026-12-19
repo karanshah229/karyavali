@@ -13,6 +13,15 @@ export type ContrastPair = {
   min: number;
 };
 
+/*
+ * Boundaries (design-tokens.md §2.1, decision O5). `--input` is the ≥ 3:1 outline of form text
+ * fields and checkboxes: there the outline is what shows a field is a field (WCAG 1.4.11), so
+ * `input` is asserted below. `--border` is decorative (1.3:1) and deliberately has no pair. The
+ * toolbar search field may use the `--border` hairline instead of `--input` because it is
+ * identified without its outline: a search icon (≥ 3:1, `--muted-foreground`), a placeholder that
+ * passes 4.5:1, a `--card` fill that differs from the screen, and its place in the toolbar. The
+ * 2 pt `--ring` focus outline (asserted below) still marks it while it has focus.
+ */
 const t = (fg: ColorToken, bg: ColorToken): ContrastPair => ({ fg, bg, min: AA.text });
 const ui = (fg: ColorToken, bg: ColorToken): ContrastPair => ({ fg, bg, min: AA.nonText });
 

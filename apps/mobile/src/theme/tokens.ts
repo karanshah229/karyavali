@@ -191,6 +191,20 @@ export const space = {
   12: 48,
 } as const;
 
+/**
+ * Named layout spacing (design-tokens.md §5, audit P1). Tailwind: `px-gutter`, `gap-groups`,
+ * `mt-stack` (tailwind.config.js `spacing`; the sync test keeps the two in step).
+ * - `gutter`: screen edge to every block (toolbar, group, banner, group-header row), and the
+ *   horizontal padding of rows inside a group.
+ * - `groups`: between two groups (or sections) on a screen.
+ * - `stack`: between a group header and its group, and between the toolbar and the first block.
+ */
+export const layout = {
+  gutter: 16,
+  groups: 24,
+  stack: 8,
+} as const;
+
 export const size = {
   targetMinIos: 44,
   targetMinAndroid: 48,
@@ -206,13 +220,21 @@ export const size = {
   completionCircle: 24,
 } as const;
 
+/**
+ * Corner radii (design-tokens.md §6, decision O3): four values only, named by what they shape.
+ * Tailwind: `rounded-badge`, `rounded-control`, `rounded-group`, `rounded-pill`. 10 is retired.
+ * Project icons are not on the scale: their radius is a quarter of their size (a shape, like a
+ * circle for people).
+ */
 export const radius = {
-  sm: 6,
-  md: 10,
-  lg: 12,
-  xl: 16,
-  full: 9999,
-  projectIcon: 10,
+  /** Badges, checklist squares, the Blocked pill's corners. */
+  badge: 6,
+  /** Text fields, search, buttons, segmented control, toolbar icon buttons, board cards, tiles. */
+  control: 12,
+  /** Grouped lists, banners, board columns, sheet top corners, wide-window dialogs. */
+  group: 16,
+  /** Chips, avatars, the FAB, round icon buttons, completion circles. */
+  pill: 9999,
 } as const;
 
 export const motion = {

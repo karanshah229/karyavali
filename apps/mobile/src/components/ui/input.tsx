@@ -20,7 +20,7 @@ function Input({
       // grey. --muted-foreground on --card passes 4.5:1 in both themes (contrast test pair).
       placeholderTextColor={colors.mutedForeground}
       className={cn(
-        'min-h-12 w-full min-w-0 flex-row items-center rounded-md border border-input bg-card px-3 py-2 text-foreground ios:text-body-ios android:text-body-android placeholder:text-muted-foreground',
+        'min-h-12 w-full min-w-0 flex-row items-center rounded-control border border-input bg-card px-3 py-2 text-foreground ios:text-body-ios android:text-body-android placeholder:text-muted-foreground',
         props.editable === false && 'opacity-40',
         className,
       )}

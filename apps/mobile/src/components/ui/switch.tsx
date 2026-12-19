@@ -7,7 +7,7 @@ type SwitchProps = React.ComponentProps<typeof SwitchPrimitives.Root>;
 
 function trackClass(checked: boolean, disabled: boolean | null | undefined, className?: string) {
   return cn(
-    'flex h-7 w-12 shrink-0 flex-row items-center rounded-full border border-transparent px-0.5',
+    'flex h-7 w-12 shrink-0 flex-row items-center rounded-pill border border-transparent px-0.5',
     Platform.select({
       web: 'focus-visible:border-ring focus-visible:ring-ring/50 peer inline-flex outline-none transition-all focus-visible:ring-[3px] disabled:cursor-not-allowed',
     }),
@@ -23,7 +23,7 @@ function Thumb({ checked, decorative }: { checked: boolean; decorative?: boolean
   return (
     <Part
       className={cn(
-        'bg-card size-6 rounded-full shadow-sm shadow-black/20 transition-transform',
+        'bg-card size-6 rounded-pill shadow-sm shadow-black/20 transition-transform',
         Platform.select({
           web: 'pointer-events-none block ring-0',
         }),

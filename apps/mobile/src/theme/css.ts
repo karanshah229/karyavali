@@ -4,9 +4,10 @@
  * type stripping can run this file directly.
  */
 import { hexToHslTriplet } from './color.ts';
-import { colors, cssVarName, overlay, type Palette } from './tokens.ts';
+import { colors, cssVarName, overlay, radius, type Palette } from './tokens.ts';
 
-const RADIUS = '12px';
+/** `--radius` (Tailwind `rounded-lg`) is the control radius. */
+const RADIUS = `${radius.control}px`;
 
 function block(selector: string, palette: Palette, extra: string[]): string {
   const lines = Object.entries(palette).map(
