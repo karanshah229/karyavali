@@ -207,7 +207,7 @@ export function ExportContent({ scope, projectId, fixedProject, onCancel }: Expo
               />
             </ListSection>
             <View className="gap-2">
-              <Text variant="section" role="heading" className="px-4">
+              <Text variant="section" role="heading" className="px-gutter">
                 {S.format}
               </Text>
               <SegmentedControl
@@ -219,11 +219,13 @@ export function ExportContent({ scope, projectId, fixedProject, onCancel }: Expo
                   { value: 'json', label: S.json, testID: TestIds.export.format('json') },
                 ]}
               />
-              <Text variant="footnote" className="px-4 text-muted-foreground">
+              <Text variant="footnote" className="px-gutter text-muted-foreground">
                 {format === 'csv' ? S.csvHelp : S.jsonHelp}
               </Text>
             </View>
-            <View className="overflow-hidden rounded-xl">
+            <ListSection
+              footer={isOwner && format === 'json' ? `${S.footnote} ${S.rules}` : S.footnote}
+            >
               <SwitchRow
                 testID={TestIds.export.includeArchived}
                 label={S.includeArchived}
@@ -238,10 +240,7 @@ export function ExportContent({ scope, projectId, fixedProject, onCancel }: Expo
                   onChange={setIncludeActivity}
                 />
               ) : null}
-            </View>
-            <Text variant="footnote" className="px-4 text-muted-foreground">
-              {isOwner && format === 'json' ? `${S.footnote} ${S.rules}` : S.footnote}
-            </Text>
+            </ListSection>
             {phase.kind === 'error' ? (
               <View className="gap-2" accessibilityLiveRegion="polite">
                 <Text

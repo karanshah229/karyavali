@@ -20,7 +20,8 @@ import {
   ImportFileError,
 } from '@karyavali/shared';
 
-import { ListSection } from '@/components/list-row';
+import { FormField } from '@/components/form-field';
+import { ListRow, ListSection } from '@/components/list-row';
 import { ActionSheet, ControlledSheet, type SheetAction } from '@/components/ui/action-sheet';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -440,10 +441,7 @@ export function ImportScreen() {
               />
             </ListSection>
             {targetKind === 'new' ? (
-              <View className="gap-1.5">
-                <Text variant="subhead" className="font-semibold">
-                  {S.name}
-                </Text>
+              <FormField label={S.name}>
                 <Input
                   testID={TestIds.import.newNameInput}
                   value={newName}
@@ -452,18 +450,17 @@ export function ImportScreen() {
                   accessibilityLabel={S.name}
                   {...nameKeys}
                 />
-              </View>
+              </FormField>
             ) : (
-              <Pressable
-                testID={TestIds.import.existingProject}
-                onPress={() => setMenu({ kind: 'existing' })}
-                role="button"
-                accessibilityLabel={`${S.existingProject}, ${existing?.name ?? ''}`}
-                className="min-h-12 flex-row items-center justify-between rounded-xl bg-card px-4 py-3"
-              >
-                <Text>{existing?.name ?? '—'}</Text>
-                <Icon as={ChevronDown} size={18} className="text-muted-foreground" />
-              </Pressable>
+              <ListSection>
+                <ListRow
+                  testID={TestIds.import.existingProject}
+                  title={existing?.name ?? '—'}
+                  trailing={<Icon as={ChevronDown} size="md" className="text-muted-foreground" />}
+                  accessibilityLabel={`${S.existingProject}, ${existing?.name ?? ''}`}
+                  onPress={() => setMenu({ kind: 'existing' })}
+                />
+              </ListSection>
             )}
             <Text variant="footnote" className="text-muted-foreground">
               {S.whereFootnote}
@@ -490,18 +487,26 @@ export function ImportScreen() {
                 {announce}
               </Text>
             ) : null}
-            <View className="overflow-hidden rounded-xl">
+            <ListSection>
               {mappings
                 .filter((m) => !SILENT.has(m.target))
                 .map((m) => {
                   const sample = columnSample(csv, m.index);
                   const label = targetLabel(m, targetInfo);
                   return (
-                    <Pressable
+                    <ListRow
                       key={m.index}
                       testID={TestIds.import.column(m.index)}
-                      onPress={() => setMenu({ kind: 'column', index: m.index })}
-                      role="button"
+                      title={m.header}
+                      subtitle={sample ? fmt(S.sample, { value: sample }) : null}
+                      subtitleLines={1}
+                      trailing={
+                        <MenuValue
+                          testID={TestIds.import.columnTarget(m.index)}
+                          label={label}
+                          muted={m.target === 'skip'}
+                        />
+                      }
                       accessibilityLabel={[
                         m.header,
                         sample ? fmt(S.sample, { value: sample }) : null,
@@ -509,31 +514,11 @@ export function ImportScreen() {
                       ]
                         .filter(Boolean)
                         .join(', ')}
-                      className="min-h-12 flex-row items-center gap-3 border-b border-border bg-card px-4 py-3 active:bg-accent"
-                    >
-                      <View className="flex-1 gap-0.5">
-                        <Text className="font-semibold">{m.header}</Text>
-                        {sample ? (
-                          <Text variant="muted" numberOfLines={1} className="shrink">
-                            {fmt(S.sample, { value: sample })}
-                          </Text>
-                        ) : null}
-                      </View>
-                      <View
-                        testID={TestIds.import.columnTarget(m.index)}
-                        className="flex-row items-center gap-1"
-                      >
-                        <Text
-                          className={m.target === 'skip' ? 'text-muted-foreground' : 'text-primary'}
-                        >
-                          {label}
-                        </Text>
-                        <Icon as={ChevronDown} size={16} className="text-muted-foreground" />
-                      </View>
-                    </Pressable>
+                      onPress={() => setMenu({ kind: 'column', index: m.index })}
+                    />
                   );
                 })}
-            </View>
+            </ListSection>
             {fieldLimitExceeded(mappings, targetInfo) ? (
               <Text className="text-destructive">{S.fieldLimit}</Text>
             ) : null}
@@ -662,7 +647,7 @@ export function ImportScreen() {
         {step === 'people' ? (
           <View className="gap-4">
             <Text>{S.peopleIntro}</Text>
-            <View className="overflow-hidden rounded-xl">
+            <ListSection>
               {peopleVals.map((v, i) => {
                 const c = people[v.key];
                 const matched = c?.personId ? directory.get(c.personId).name : null;
@@ -675,45 +660,38 @@ export function ImportScreen() {
                   : c?.ambiguous
                     ? fmt(S.ambiguous, { n: c.ambiguous, name: v.name })
                     : null;
+                const count = plural(v.count, { one: S.tasksCountOne, other: S.tasksCount });
                 return (
-                  <Pressable
+                  <ListRow
                     key={v.key}
                     testID={TestIds.import.person(i)}
-                    onPress={() => setPersonPickerKey(v.key)}
-                    role="button"
-                    accessibilityLabel={[
-                      v.name,
-                      plural(v.count, { one: S.tasksCountOne, other: S.tasksCount }),
-                      matched ?? S.unassigned,
-                      reason,
-                    ]
+                    title={v.name}
+                    value={count}
+                    detail={
+                      <>
+                        <Text className={matched ? undefined : 'text-muted-foreground'}>
+                          {matched ?? S.unassigned}
+                        </Text>
+                        {reason ? <Text variant="muted">{reason}</Text> : null}
+                      </>
+                    }
+                    accessibilityLabel={[v.name, count, matched ?? S.unassigned, reason]
                       .filter(Boolean)
                       .join(', ')}
-                    className="min-h-12 gap-1 border-b border-border bg-card px-4 py-3 active:bg-accent"
-                  >
-                    <View className="flex-row items-center justify-between gap-3">
-                      <Text className="flex-1 font-semibold">{v.name}</Text>
-                      <Text variant="muted">
-                        {plural(v.count, { one: S.tasksCountOne, other: S.tasksCount })}
-                      </Text>
-                    </View>
-                    <Text className={matched ? undefined : 'text-muted-foreground'}>
-                      {matched ?? S.unassigned}
-                    </Text>
-                    {reason ? <Text variant="muted">{reason}</Text> : null}
-                  </Pressable>
+                    onPress={() => setPersonPickerKey(v.key)}
+                  />
                 );
               })}
-            </View>
+            </ListSection>
             {targetInfo.kind === 'existing' && targetInfo.personal ? null : (
-              <View className="overflow-hidden rounded-xl">
+              <ListSection>
                 <SwitchRow
                   testID={TestIds.import.addPeople}
                   label={fmt(S.addPeople, { project: targetName })}
                   value={addPeople}
                   onChange={setAddPeople}
                 />
-              </View>
+              </ListSection>
             )}
             <Text variant="footnote" className="text-muted-foreground">
               {S.peopleFootnote}
@@ -997,27 +975,25 @@ function ChoiceRow({
   testID?: string;
 }) {
   return (
-    <Pressable
+    <ListRow
       testID={testID}
+      title={label}
+      subtitle={detail}
+      selected={selected}
       onPress={onPress}
-      role="radio"
-      accessibilityState={{ checked: selected, selected }}
-      accessibilityLabel={[label, detail].filter(Boolean).join(', ')}
-      className="min-h-12 flex-row items-center gap-3 border-b border-border bg-card px-4 py-3 active:bg-accent"
-    >
-      <View
-        className={cn(
-          'h-5 w-5 items-center justify-center rounded-full border-2',
-          selected ? 'border-primary' : 'border-muted-foreground',
-        )}
-      >
-        {selected ? <View className="h-2.5 w-2.5 rounded-full bg-primary" /> : null}
-      </View>
-      <View className="flex-1">
-        <Text>{label}</Text>
-        {detail ? <Text variant="muted">{detail}</Text> : null}
-      </View>
-    </Pressable>
+    />
+  );
+}
+
+/** The chosen value of a row that opens a menu: `--primary` text and a down chevron. */
+function MenuValue({ label, muted, testID }: { label: string; muted?: boolean; testID?: string }) {
+  return (
+    <View testID={testID} className="max-w-[50%] shrink flex-row items-center gap-1">
+      <Text className={cn('shrink', muted ? 'text-muted-foreground' : 'text-primary')}>
+        {label}
+      </Text>
+      <Icon as={ChevronDown} size="sm" className="text-muted-foreground" />
+    </View>
   );
 }
 
@@ -1035,19 +1011,13 @@ function ValueRow({
   targetTestID?: string;
 }) {
   return (
-    <Pressable
+    <ListRow
       testID={testID}
-      onPress={onPress}
-      role="button"
+      title={label}
+      trailing={<MenuValue testID={targetTestID} label={target} />}
       accessibilityLabel={`${label}, ${target}`}
-      className="min-h-12 flex-row items-center gap-3 border-b border-border bg-card px-4 py-3 active:bg-accent"
-    >
-      <Text className="flex-1">{label}</Text>
-      <View testID={targetTestID} className="flex-row items-center gap-1">
-        <Text className="text-primary">{target}</Text>
-        <Icon as={ChevronDown} size={16} className="text-muted-foreground" />
-      </View>
-    </Pressable>
+      onPress={onPress}
+    />
   );
 }
 
@@ -1162,10 +1132,7 @@ function NewOptions({
   return (
     <ListSection header={S.options}>
       {lists.map((l) => (
-        <View key={l.name} className="gap-0.5 border-b border-border bg-card px-4 py-3">
-          <Text className="font-semibold">{l.name}</Text>
-          <Text variant="muted">{l.options.join(', ')}</Text>
-        </View>
+        <ListRow key={l.name} title={l.name} subtitle={l.options.join(', ')} />
       ))}
     </ListSection>
   );
@@ -1223,24 +1190,17 @@ function ReviewStep({
       </View>
       <ListSection header={S.firstTasks}>
         {payload.tasks.slice(0, 5).map((t, i) => (
-          <View
+          <ListRow
             key={t.row}
             testID={TestIds.import.previewRow(i)}
-            className="gap-0.5 border-b border-border bg-card px-4 py-3"
-          >
-            <Text numberOfLines={2} className="shrink">
-              {t.title}
-            </Text>
-            <Text variant="muted">
-              {[
-                statusName(t.statusRef),
-                t.priority ? S.priorityLevels[t.priority] : null,
-                t.dueDate,
-              ]
+            title={t.title}
+            richTitle={<Text numberOfLines={2}>{t.title}</Text>}
+            subtitle={
+              [statusName(t.statusRef), t.priority ? S.priorityLevels[t.priority] : null, t.dueDate]
                 .filter(Boolean)
-                .join(' · ')}
-            </Text>
-          </View>
+                .join(' · ') || null
+            }
+          />
         ))}
       </ListSection>
       {shown.length ? (

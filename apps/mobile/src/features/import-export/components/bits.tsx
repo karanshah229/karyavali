@@ -1,11 +1,11 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 
-import { Switch } from '@/components/ui/switch';
+import { ListRow } from '@/components/list-row';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 
-/** A labelled switch row (48 dp, whole row toggles), as in T16. */
+/** A labelled switch row (48 dp, whole row toggles), as in T16: a `ListRow` with its switch slot. */
 export function SwitchRow({
   label,
   hint,
@@ -22,31 +22,15 @@ export function SwitchRow({
   disabled?: boolean;
 }) {
   return (
-    <Pressable
+    <ListRow
       testID={testID}
+      title={label}
+      subtitle={hint}
+      switch={{ checked: value, onCheckedChange: onChange }}
       disabled={disabled}
-      onPress={() => onChange(!value)}
-      role="switch"
       accessibilityLabel={label}
       accessibilityHint={hint}
-      accessibilityState={{ checked: value, disabled: !!disabled }}
-      className={cn(
-        'min-h-12 flex-row items-center gap-3 bg-card px-4 py-3',
-        disabled && 'opacity-50',
-      )}
-    >
-      <View className="flex-1 gap-0.5">
-        <Text>{label}</Text>
-        {hint ? <Text variant="muted">{hint}</Text> : null}
-      </View>
-      <Switch
-        checked={value}
-        onCheckedChange={onChange}
-        disabled={disabled}
-        importantForAccessibility="no-hide-descendants"
-        accessibilityElementsHidden
-      />
-    </Pressable>
+    />
   );
 }
 
