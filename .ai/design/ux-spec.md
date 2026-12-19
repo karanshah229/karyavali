@@ -1235,7 +1235,7 @@ Entry points: Inbox tab; tapping a push (opens the Inbox tab with the target pus
 | Leading gutter (16 pt) | Unread dot, 8 pt, `--primary`. Absent when read |
 | Avatar | Actor, 40 pt. Grouped rows with 2+ actors: two 28 pt avatars overlapped. System events (reminder, number change): a 40 pt tinted icon tile (bell, phone) |
 | Sentence | 16.3 Inbox sentences, `subhead` 15/20. Names and task titles are bold. Unread rows: the whole sentence in `--foreground` semibold. Read rows: regular weight, non-bold words in `--muted-foreground` |
-| Excerpt (comments, mentions, replies) | The comment's first 2 lines in quotes, `footnote`, muted. Mentions show as "@Name" |
+| Excerpt (comments, mentions, replies) | The comment's first 2 lines in quotes, `footnote`, muted. Mentions show as "@Name". Plain text: markdown syntax stripped (KD-29) |
 | Meta line | Project colour dot + project name · relative time ("2m", "3h", "Yesterday", "Mon", "3 Dec") |
 
 **Grouping.** Unread items about the same task on the same day merge into one row:
@@ -1438,7 +1438,7 @@ Opening the task does not scroll to the newest comment; details come first. Comm
 | Context bar (conditional) | Text + close | "Replying to Amit" / "Editing comment" + "×" | Above the field. "×" cancels reply or edit (an edit restores the original text) |
 | Attachment strip (conditional, M2b) | Thumbnails 56 pt with "×" (44 pt / 48 dp hit area, label "Remove {name}") | — | Up to 4 per comment |
 | Leading (M2b) | Paperclip button | Label "Attach" | Menu: "Take photo", "Choose photos", "Choose file". Absent in M2a |
-| Field | Multiline | Placeholder "Add a comment" | Grows to 5 lines, then scrolls. Max 4,000 characters; counter "{n} left" after 3,800. Links are detected on send |
+| Field | Multiline | Placeholder "Add a comment" | Grows to 5 lines, then scrolls. Max 4,000 characters; counter "{n} left" after 3,800. Links are detected on send. Markdown is typed by hand or pasted (no formatting bar, KD-29); pasted text keeps its line breaks |
 | Trailing | Send button (circle, arrow up) | Label "Send" (edit mode: check icon, label "Update comment") | Enabled when text is not empty or an attachment is added |
 
 - The composer rides on the keyboard (14.4). Draft text is kept per task on the device until sent.
@@ -1468,7 +1468,7 @@ testIDs: `composer.field`, `composer.send`, `composer.attach`, `composer.attach-
 |---|---|
 | Avatar | 32 pt (replies: 24 pt) |
 | Header line | Name (`subhead` semibold, "You" for yours) · relative time (`footnote` muted; absolute on long-press of the time) · "Edited" (muted) when edited |
-| Body | `body` 17/22. Mention tokens; links underlined and tappable; long words wrap |
+| Body | `body` 17/22, shown as the notes' markdown (KD-29, same subset as T9: headings, bold, italic, strikethrough, inline code and code blocks, quotes, nested lists, task items shown not tickable, links to web and mail only, rules; tables, images and HTML as typed). Headings are scaled down: H1–H2 `headline` (bold), H3–H4 body size bold, so they never outweigh the name line; they are bold lines, not page headings. Mention tokens highlighted inside any of it (also in bold, links and code); links underlined and tappable; long words, addresses and code lines wrap |
 | Attachments | Up to 4 thumbnails, 72 pt, in one row; tap → T14 |
 | Reactions | Chips "👍 2", wrapping to more lines. Each chip has a 44 pt / 48 dp hit area with 8 pt between chips. Your reaction: chip with a 1.5 pt `--primary` border and semibold count (not colour alone) |
 | Footer | Text button "Reply" (top-level comments only, see threads) |
@@ -1479,11 +1479,11 @@ testIDs: `composer.field`, `composer.send`, `composer.attach`, `composer.attach-
 
 **Long-press menu on a comment.** iOS: native context menu with the reaction bar above the preview (Messages style). Android: modal bottom sheet with the reaction row on top, then the list. Items: "Reply", "Copy text", "Edit" (own), "Delete" (own, red, last).
 
-**Edit.** Own comments, no time limit. The composer switches to edit mode ("Editing comment" bar, text loaded, check button labelled "Update comment"; a comment edit keeps an explicit send because it is a message, D14). Saving shows "Edited" on the comment. Newly added mentions are notified; existing ones are not notified again. History: "**Amit** edited a comment" (tap shows before and after).
+**Edit.** Own comments, no time limit. The composer switches to edit mode ("Editing comment" bar, text loaded, check button labelled "Update comment"; a comment edit keeps an explicit send because it is a message, D14). Saving shows "Edited" on the comment. Newly added mentions are notified; existing ones are not notified again. History: "**Amit** edited a comment" (tap shows before and after, as plain text with the markdown syntax stripped, KD-29).
 
 **Delete.** Own comments only (assumption A27). Alert: "Delete this comment?" / "It will be removed from Comments for everyone. History keeps a copy of the text." / "Delete" · "Cancel". (The earlier wording "keeps a record that it was deleted" suggested the text goes away; under A27 it stays readable in History, so the alert says so.) A comment with replies leaves a placeholder "This comment was deleted." so the thread still reads; without replies it disappears.
 
-Accessibility: each comment is one element. Label: "Amit, 2 hours ago. Can you check the router? Edited. Reactions: thumbs up 2, including you. 1 reply." Actions: "Reply", "React" (opens the reaction choices as a menu), "Copy text", "Edit", "Delete". Reaction chip: "Thumbs up, 2 people, including you. Button. Double-tap to remove yours." Mention token reads as "Amit" with no "at sign".
+Accessibility: each comment is one element. Label: "Amit, 2 hours ago. Can you check the router? Edited. Reactions: thumbs up 2, including you. 1 reply." The text in the label has the markdown syntax stripped (KD-29: "## Done" reads "Done"). "Copy text" copies the markdown as written, mentions as names. Actions: "Reply", "React" (opens the reaction choices as a menu), "Copy text", "Edit", "Delete". Reaction chip: "Thumbs up, 2 people, including you. Button. Double-tap to remove yours." Mention token reads as "Amit" with no "at sign".
 
 testIDs: `comments.list`, `comments.empty`, `comments.show-earlier`, `comments.row-{commentId}`, `comments.reply-{commentId}`, `comments.show-replies-{commentId}`, `comments.reaction-{commentId}-{emojiKey}`, `comments.menu`, `comments.menu-reply`, `comments.menu-copy`, `comments.menu-edit`, `comments.menu-delete`, `comments.react-{emojiKey}`, `comments.delete-confirm`, `comments.deleted-placeholder-{commentId}`, `comments.reactions-sheet`, `comments.sending-{commentId}`. Emoji keys: `thumbs-up`, `heart`, `laugh`, `party`, `surprised`, `thanks`. Activity: `task.activity-comments`, `task.activity-history`.
 
@@ -1879,7 +1879,7 @@ testIDs: `search.task-only-chip-{taskId}`; J3 `project.facepile`, `filters.assig
 
 | Aspect | Spec |
 |---|---|
-| Content | Title and body per 16.3. Comment excerpts: first 100 characters, mentions as "@Name" with the sender's profile name (the server can't know the recipient's contact names) |
+| Content | Title and body per 16.3. Comment excerpts: first 100 characters, markdown syntax stripped (KD-29: "## Done" → "Done", "**x**" → "x", "- item" → "item"), mentions as "@Name" with the sender's profile name (the server can't know the recipient's contact names) |
 | Grouping | iOS `threadIdentifier` = task id, summary "{n} more updates on {task}". Android: one group per task with a summary notification |
 | Android channels | "Assignments", "Mentions and replies", "Comments", "Status changes", "Reminders" (match the P7 switches; turning a P7 switch off stops the server sending, the channel remains for system control) |
 | Icon and colour | Android: monochrome small icon, brand primary accent |

@@ -42,3 +42,26 @@ one stage at a time; the owner moves In review to Done.
 - It works only in the feedback project: no other project, people or deletions, and project settings only when a ticket asks (KD-9 added In review).
 - Tasks created by anyone else are read, then confirmed with the owner before any work.
 - Tests never run on prod; a fix is reproduced on karyavali-dev.
+
+## How Claude's comments look (KD-29)
+
+Comments show markdown (as the notes do), so the owner can scan them:
+
+- Start with "Claude:" and a one-line answer.
+- Then short `###` headings, only when there are 2 or more sections.
+- `- ` bullets for lists of 3 or more items; **bold labels** for key facts (**Version:** 0.5.1).
+- Paragraphs of at most 2–3 sentences.
+- Questions for the owner as a numbered list (`1. `), so answers can say "1: yes".
+- End with a "To check:" part, its steps as bullets.
+
+```
+Claude: fixed in 0.5.1, ready to check.
+
+### What changed
+- **Comments** show headings, lists and code.
+- **Previews** (Inbox, push) show plain text.
+
+To check:
+- Open KD-29 on the phone and read this comment.
+- Dark mode and 200 % text: nothing runs off the screen.
+```
