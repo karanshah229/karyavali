@@ -1053,18 +1053,18 @@ Push; tab bar hidden. Scrollable content, nav bar on top.
 | Properties | "Priority" row | Priority icon · "High" or "None" | → T6 menu |
 | Properties (if set) | "Tags" row (KD-4: only when the task has tags; added from "Add details") | Chips | → T7 |
 | Properties (if set) | Custom fields (M4), "Start date", "Time spent" (M3) | Value | → T5 / field editor / time sheet |
-| Add details | Row with plus icon, right under the properties and above the notes (KD-28) | "Add details" | Menu: "Tags" (KD-4, first; → T7), "Subtask", "Checklist", "Start date"; (M2) "Relation", "Attachment"; (M3) "Time spent", "Repeat". Items already present are omitted (a task with tags shows its Tags row instead). Read-only people see the Tags row when tags are set, and no "Tags" item |
-| Description | Rich text | Placeholder "Add notes" | T9 |
+| Add details | Row with plus icon, right under the properties (KD-28); the sections it adds (Subtasks, Checklist, Relations, Attachments) open right under it, above the notes | "Add details" | Menu: "Tags" (KD-4, first; → T7), "Subtask", "Checklist", "Start date"; (M2) "Relation", "Attachment"; (M3) "Time spent", "Repeat". Items already present are omitted (a task with tags shows its Tags row instead). Read-only people see the Tags row when tags are set, and no "Tags" item |
 | Subtasks (if any) | Header "SUBTASKS · 1 of 3" + rows (circle, title, ID) + "Add subtask" row | — | Row → pushes that task. Add → inline field (Return adds next). Hidden at depth 3 with footnote "Subtasks can go 3 levels deep." |
 | Checklist (if any) | Header "CHECKLIST · 2 of 5" + ⋯ (editors) + rows (square checkbox, text) + "Add item" | — | Inline edit; per-item "Delete". ⋯ → "Delete checklist" → alert "Delete checklist?" / "All {n} items will be removed from this task." / "Delete" · "Cancel" (D15); History gets one removal per item. A new checklist left empty disappears when its field loses focus (tap outside / keyboard closed) |
 | Relations (M2, if any) | Header "RELATIONS" grouped: "Blocked by", "Blocks", "Relates to"; (M3) "Clones", "Cloned by" (12A.8) | Rows with status icon + title + ID | Row → push |
 | Attachments (M2, if any) | Thumbnails grid | — | Tap → viewer |
+| Description (notes) | Rich text; the last content block, right above Comments / History (KD-28) | Placeholder "Add notes" | T9 |
 | Activity | M1: header "HISTORY". M2: segmented "Comments · History" | Entries | Latest 20, then "Show all history ({n})" → T8 |
 | (M2) Composer | Inline at the end of the Comments tab (no pinned panel, F-4d xiv); kept above the keyboard by the scroll view | "Add a comment" | See F4 |
 
 Nothing sits below Comments / History (F-4d viii): no "Created by" footer (History has it) and no "Also shown in {n} other projects" line (History has "added this to another project"; the delete alert keeps its sentence).
 
-**Surfaces (KD-10.11, 2026-12-19; Task, New task and Linked task).** Every block of T3 is an inset rounded group (design-tokens §7.1): `--card`, radius 16 (`rounded-group`) for the Properties, Add details, the notes (shown and while editing), Subtasks, Checklist, Relations, the Comments thread and History. The sync-error, archived and "is archived, so this task won't be saved there" banners are `Callout`s (§15), like the linked-task note. Property rows use the shared row look: a 20 leading icon in `--muted-foreground` that grows with the text (an accent colour only when it means something: overdue, today, a priority), text 16 in from the group edge, and an inset hairline from the text column (48) between rows instead of full-width lines; Assignees, custom field rows and the Repeat / Next one lines follow the same rule. Subtask, checklist and relation rows are separated by the same inset hairline (48: after the circle, checkbox or status icon); "Add subtask" and "Add item" put the plus in the circle / checkbox column, so their text lines up with the titles. Comments sit on one `--card` group like History's entries (rows 16 in from the group edge), with "Show earlier comments" as its first row; "No comments yet." and the composer stay outside it. Section headers ("SUBTASKS · 1 of 3", "CHECKLIST · 2 of 5", "RELATIONS", "ATTACHMENTS · 2") use the `section` style (written in sentence case, uppercase on screen), text 32 from the screen edge, 24 above and 8 above their group. The order of sections is unchanged (12.4.1).
+**Surfaces (KD-10.11, 2026-12-19; Task, New task and Linked task).** Every block of T3 is an inset rounded group (design-tokens §7.1): `--card`, radius 16 (`rounded-group`) for the Properties, Add details, the notes (shown and while editing), Subtasks, Checklist, Relations, the Comments thread and History. The sync-error, archived, "is archived, so this task won't be saved there" and invite banners are `Callout`s (§15), like the linked-task note; all of them sit at the top, under the breadcrumb and above the title (KD-28). Property rows use the shared row look: a 20 leading icon in `--muted-foreground` that grows with the text (an accent colour only when it means something: overdue, today, a priority), text 16 in from the group edge, and an inset hairline from the text column (48) between rows instead of full-width lines; Assignees, custom field rows and the Repeat / Next one lines follow the same rule. Subtask, checklist and relation rows are separated by the same inset hairline (48: after the circle, checkbox or status icon); "Add subtask" and "Add item" put the plus in the circle / checkbox column, so their text lines up with the titles. Comments sit on one `--card` group like History's entries (rows 16 in from the group edge), with "Show earlier comments" as its first row; "No comments yet." and the composer stay outside it. Section headers ("SUBTASKS · 1 of 3", "CHECKLIST · 2 of 5", "RELATIONS", "ATTACHMENTS · 2") use the `section` style (written in sentence case, uppercase on screen), text 32 from the screen edge, 24 above and 8 above their group. The order of sections is in 12.4.1.
 
 History entry format: avatar 24 pt · "**You** changed **Priority** from Low to High" · relative time, absolute on long-press. Consecutive entries by the same person within 2 minutes group under one avatar. Entry types render as plain sentences (table in section 16).
 
@@ -1264,7 +1264,7 @@ The M1 layout (section 11) stays. M2 adds or changes these regions, in screen or
 | Title row | Completion circle becomes a progress ring in "Everyone completes" (12.4.2) | M2a |
 | Status row | Blocked badge after the status pill (12.4.4) | M2a |
 | Properties | "Assignees" row, always shown, after Tags (12.4.2) | M2a |
-| Banner | Not-on-Karyavali invite banner under the Properties group (12.4.3) | M2a |
+| Banner | Not-on-Karyavali invite banner at the top with the other banners (12.4.3, KD-28) | M2a |
 | Relations | Section with three groups (12.4.4) | M2a |
 | Attachments | Grid section (12.4.5) | M2b |
 | Add details | Menu adds "Relation" and "Attachment" | M2a / M2b |
@@ -1273,7 +1273,9 @@ The M1 layout (section 11) stays. M2 adds or changes these regions, in screen or
 
 #### 12.4.1 Order of sections
 
-Breadcrumb → header note → title → status → properties (Due date, Priority, Tags when set (KD-4), Assignees, Start date) → Add details → invite banner → description → Subtasks → Checklist → Relations → Attachments → activity → footer. Relations come before Attachments because a Blocked badge points at them. Add details follows the last property row (KD-28, owner 2026-12-18), so the rows it adds (Tags, Start date, Time spent) appear just above it; it was after Attachments before.
+Breadcrumb → header note → banners (moving, sync error, archived, invite banner) → title → status → properties (Due date, Priority, Tags when set (KD-4), Assignees, Start date) → Add details → Subtasks → Checklist → Relations → Attachments → description (notes) → activity. Relations come before Attachments because a Blocked badge points at them.
+
+KD-28 (owner, 2026-12-18 and 2026-12-19): Add details follows the last property row, so the rows it adds (Tags, Start date, Time spent) appear just above it, and the sections it adds (Subtasks, Checklist, Relations, Attachments) open just below it, the new field focused and scrolled into view. The notes are the last content block, right above Comments / History. The invite banner is a banner, so it sits at the top with the others instead of under Add details. A new task's draft shows properties → Add details → notes; its other sections appear once it is written (T2). Before KD-28 Add details came after Attachments, and the notes came right after Add details.
 
 #### 12.4.2 Assignees and completion mode  M2a
 
@@ -1324,7 +1326,7 @@ My Tasks: an open Everyone task where your part is done moves out of your date s
 
 #### 12.4.3 Not-on-Karyavali invite banner  M2a
 
-Shown under the Properties group when at least one assignee is dormant **and** the viewer has a usable phone number for them (in device contacts or P4 manual contacts). Others see masked numbers (L2), so they could not send anything.
+Shown at the top of the task, under the breadcrumb with the other banners (after moving, sync error and archived; KD-28, owner 2026-12-19), when at least one assignee is dormant **and** the viewer has a usable phone number for them (in device contacts or P4 manual contacts). Others see masked numbers (L2), so they could not send anything.
 
 | Region | Content |
 |---|---|
