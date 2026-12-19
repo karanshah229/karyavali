@@ -576,6 +576,8 @@ Centred in the remaining space: icon in a 56 pt rounded square tinted `--primary
 
 The standard bar wherever a screen can be searched or filtered (J3, J1 Projects (F-5k), X1 Search (F-6); My Tasks adopts it). One full-width row: search box · filter icon · sort icon. At large text (130% and up) the two icons move to a second line, right-aligned, so the search box keeps the full width.
 
+**One toolbar style (KD-10.3, O5).** The three controls read as one toolbar: each is 48 high with a `--card` fill, radius 12 (`rounded-control`) and the decorative `--border` hairline, 8 apart; icons are 20. The search icon grows with the text (up to 1.5×); the filter and sort icons stay fixed. A filter or sort that is **on** shows a `--primary-tint` fill, a `--primary` edge and `--primary` icon, plus its badge (count, or a dot). The search box is the shared `SearchField`, which every picker that searches also uses (People picker, Add relation, Add a task, Add to another project / Move to project, Tags, Select options, Country): on a sheet, whose surface is `--card`, its fill flips to `--background` so it still stands apart. Form text fields (names, notes, numbers, the group name in the People picker) are not search fields and keep `Input` with the 3:1 `--input` outline.
+
 | Control | Label | Behaviour |
 |---|---|---|
 | Search box | Placeholder per screen ("Search in this project"); label "Search in project" | Filters as you type. "×" (label "Clear search") empties it |
@@ -3270,7 +3272,7 @@ Easing: iOS-like spring for physical moves; standard ease-out (0.2, 0, 0, 1) for
 | O2 | Rows inside a group are separated by **inset hairlines** that start at the text column; none above the first row or below the last | design-tokens §7.1 |
 | O3 | Corner radii are **6 / 12 / 16 / full** only (badge, control, group, pill); 10 is retired. Groups are 16, matching Settings | design-tokens §6 |
 | O4 | **Leading row icons are muted grey everywhere**, Settings included; `--primary` is kept for "Add …" rows, links and selected checks | design-tokens §2.1 |
-| O5 | The **toolbar search field** uses the decorative `--border` hairline, like the filter and sort buttons beside it; form text fields keep the 3:1 `--input` outline; the 2 pt focus ring stays on both | design-tokens §2.1, `theme/contrast-pairs.ts` |
+| O5 | The **toolbar search field** uses the decorative `--border` hairline, like the filter and sort buttons beside it; form text fields keep the 3:1 `--input` outline; the 2 pt focus ring stays on both. Built as one `SearchField` (KD-10.3), also used by every picker that searches, with a `--background` fill on sheets (9.9) | design-tokens §2.1, `theme/contrast-pairs.ts` |
 
 **Segmented control, the same on every platform (KD-10.9, 2026-12-19).** One cross-platform control in the UISegmentedControl look: a `--muted` track with a 4 inset and the selected segment raised on it. The selected segment uses `--segment-selected`: white with a soft shadow in light, a grey lighter than the track in dark (never darker than what it sits on, audit P5), and its label is semibold `--foreground` (the others `--muted-foreground`). Track and segments are both radius 12. The Board / Swimlanes status strip follows the same label logic with its 2 pt `--primary` underline (§11 J3). Details: design-tokens §2.2, §6, §7.
 
