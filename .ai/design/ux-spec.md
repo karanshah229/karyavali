@@ -552,13 +552,17 @@ Never use red, warning icons or the word "invite" as the dormant marker; the lab
 
 ### 9.5 Empty state pattern
 
-Centred in the remaining space: icon in a 56 pt rounded square tinted `--primary` at 12% → title (`title3` 20/25 semibold) → body (`subhead` 15/20, `--muted-foreground`, max 2 lines) → optional primary button. No illustrations. Old app's sparkle icon tile is kept as the style.
+Centred in the remaining space: icon tile → title (`title3` 20/25 semibold) → body (`subhead` 15/20, `--muted-foreground`, max 2 lines) → optional primary button. No illustrations. Old app's sparkle icon tile is kept as the style.
+
+**Icon tile (KD-10.13).** One shape everywhere (`IconTile`, `components/ui/icon-tile.tsx`): a square with the control radius 12, `--primary-tint` fill, icon in `--primary`; decorative, hidden from screen readers. 56 with a 28 icon in empty states, the O6 setup slides (which had a 64 circle in a different tint) and the session error; 40 with a 20 icon for an Inbox system row (bell, sun, phone) in place of an avatar.
+
+**Where the full empty state goes, and where a row does (audit P14).** The full pattern is only for a screen, or a whole view, with nothing to show. An empty group or panel inside a screen is one **empty row** (`EmptyRow`, in `components/empty-state.tsx`): muted `subhead` text at the row inset (16 inside the group, 32 from the screen edge), 48 high, as the group's only row or followed by its "Add …" row. Used for the Calendar empty day ("Nothing due.", then "+ Add task" as the group's last row), member history in J12 and J13 ("No changes yet."), Transfer owner with no one to choose, and a rule's "Recent runs". J13 with no events at all shows the same row on the background without a group. Search has no empty sections: a results section is left out when it has no rows, and no results at all is the full pattern.
 
 ### 9.6 Loading, error, offline patterns
 
 | Situation | Pattern |
 |---|---|
-| First load of a list with no cache | Skeleton rows (3–5), shimmer off when Reduce Motion is on; after 10 s add "Still loading…" |
+| First load of a list with no cache | Skeleton rows (3–5), shimmer off when Reduce Motion is on; after 10 s add "Still loading…". Skeleton rows have the shape of the rows they replace (KD-10.13): My Tasks a group header bar and task rows in an inset rounded group (24 circle in the 48 leading column, title and meta lines, inset hairlines; `TaskRowsSkeleton`); Inbox a day header bar and rows with the unread-dot column, 40 avatar, sentence and meta lines; Projects rows with the 40 project tile, name and subtitle lines in the projects group; Member history a day header bar and a group of sentence-and-time rows |
 | Any later load | Show cached data at once; no spinner |
 | Action failed (network) | Never block: the action is queued (offline-first) |
 | Action failed (rejected by server) | Inline row on the affected item + P1 sync row; never a modal |
@@ -2198,7 +2202,7 @@ Purpose: see tasks by due date, spot busy and overdue days, and reschedule.
 | Weekday row | Short weekday names; first day of the week from the device locale | — |
 | Month grid | 5–6 week rows; cell = day number + number of tasks due that day (`caption`). Today: number in a filled `--primary` circle. Selected: 1.5 pt ring. Past days with open tasks: the count in `--destructive` with a small alert icon. Days of other months: muted | Tap selects. Swipe left/right changes month |
 | Agenda | Group header (9.2) "{WEEKDAY D MONTH} · n"; rows for tasks due that day in an inset rounded group (design-tokens §7.1): timed ones first by time (time shown first in the meta row), then date-only by priority | Tap row → T3 |
-| Agenda, empty day | Muted "Nothing due." and "+ Add task" (Owner and Members) | → T2 New task with that due date |
+| Agenda, empty day | One inset rounded group: an empty row (9.5) "Nothing due.", then "+ Add task" as its last row (Owner and Members; plus icon in the column of the rows' status icons) | → T2 New task with that due date |
 | Agenda footer | Folding group header (9.2) "NO DUE DATE · {n}" with chevron, collapsed | Expands the undated tasks in place, in their own rounded group |
 
 **Collapsing grid.** Scrolling the agenda up shrinks the grid to the selected week (as iOS Calendar does); scrolling back to the top (or a pull at the top, or tapping the month title) expands it. It collapses only when the agenda is long enough to stay scrollable with the smaller grid, and expands whenever the agenda cannot scroll. While dragging, the grid is always expanded.
@@ -2213,7 +2217,7 @@ Opening: the view opens on today, selected, each time; the selected day is not r
 
 | State | Shows |
 |---|---|
-| No task has a due date | Grid without counts; agenda empty state: "No due dates yet" / "Tasks with a due date show up on the calendar." The "No due date · {n}" footer stays below it, so undated tasks can be opened or dragged onto a day |
+| No task has a due date | Grid without counts; agenda empty state (9.5, calendar icon): "No due dates yet" / "Tasks with a due date show up on the calendar." The "No due date · {n}" footer stays below it, so undated tasks can be opened or dragged onto a day |
 | Filters hide everything | J3 "No matching tasks" state in the agenda |
 | Loading first time | Grid with skeleton counts, 3 skeleton agenda rows |
 | Viewer | No drag, no "+ Add task" |
@@ -2225,7 +2229,7 @@ Platform: one custom component. iOS follows the Calendar app's month view (brand
 
 Accessibility: each day is a button: "Friday 5 December, 3 tasks, 1 overdue, selected". The grid has actions "Next month" / "Previous month"; changing month announces "January 2027". Rows use the 9.2 label plus action "Change due date". Drag has the menu alternative (2.5.7).
 
-testIDs: `calendar.view`, `calendar.month-title`, `calendar.prev`, `calendar.next`, `calendar.today`, `calendar.day-{yyyy-mm-dd}`, `calendar.agenda`, `calendar.agenda-title`, `calendar.row-{taskId}`, `calendar.add-task`, `calendar.no-date`, `calendar.no-date-row-{taskId}`, `calendar.empty`, `calendar.week-prev`, `calendar.week-next`. Row menu: `task-menu.change-due`.
+testIDs: `calendar.view`, `calendar.month-title`, `calendar.prev`, `calendar.next`, `calendar.today`, `calendar.day-{yyyy-mm-dd}`, `calendar.agenda`, `calendar.agenda-title`, `calendar.row-{taskId}`, `calendar.add-task`, `calendar.nothing-due`, `calendar.no-date`, `calendar.no-date-row-{taskId}`, `calendar.empty`, `calendar.week-prev`, `calendar.week-next`. Row menu: `task-menu.change-due`.
 
 ### 12A.12 J16 Swimlanes view
 

@@ -48,7 +48,7 @@ All contrast ratios below are computed with the WCAG 2.x relative-luminance form
 
 | Token | Light hex | Dark hex | Use |
 |---|---|---|---|
-| `--primary-tint` | `#E6F0FB` | `#0F2740` | Selected row, "Today" pill, empty-state icon tile, new-card highlight |
+| `--primary-tint` | `#E6F0FB` | `#0F2740` | Selected row, "Today" pill, icon tile (`IconTile`: empty states, setup slides, Inbox system rows), new-card highlight |
 | `--success` | `#1F7A3A` | `#4CC774` | Success messages, "All changes saved" icon |
 | `--success-tint` | `#E7F4EC` | `#10291A` | Success pill background |
 | `--warning` | `#8A5A00` | `#F5C451` | Offline line icon, cautions |
@@ -291,7 +291,7 @@ Four values only, named by what they shape (decision O3, 2026-12-19; replaces th
 | Token | Value | Tailwind | Use |
 |---|---|---|---|
 | `radius-badge` | 6 | `rounded-badge` | Badges, checklist squares, the Blocked pill |
-| `radius-control` (= `--radius`) | 12 | `rounded-control` | Text fields, search, buttons, segmented control (track and segments), tabs, toolbar icon buttons, board cards, icon tiles, skeleton rows |
+| `radius-control` (= `--radius`) | 12 | `rounded-control` | Text fields, search, buttons, segmented control (track and segments), tabs, toolbar icon buttons, board cards, icon tiles (`IconTile`, 56 and 40), skeleton rows |
 | `radius-group` | 16 | `rounded-group` | Grouped lists (Settings look), banners and info cards, board columns, sheet top corners, dialogs (and the sheet shown as a dialog on wide web windows) |
 | `radius-pill` | 9999 | `rounded-pill` | Chips, avatars, completion circles, the FAB, round icon buttons, switches |
 
