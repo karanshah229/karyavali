@@ -42,6 +42,7 @@ import {
 
 import { Callout } from '@/components/callout';
 import { EmptyState } from '@/components/empty-state';
+import { HeaderIconButton } from '@/components/navigation/header-buttons';
 import { ActionSheet } from '@/components/ui/action-sheet';
 import {
   AlertDialog,
@@ -730,34 +731,25 @@ export function TaskDetail({
               draft ? null : (
                 <View className="flex-row items-center">
                   {onAddAnother ? (
-                    <Pressable
+                    <HeaderIconButton
                       testID={TestIds.newTask.addAnother}
+                      icon={Plus}
+                      label={T.newTask.addAnother}
                       onPress={onAddAnother}
-                      className="h-12 w-12 items-center justify-center"
-                      accessibilityRole="button"
-                      accessibilityLabel={T.newTask.addAnother}
-                    >
-                      <Icon as={Plus} size={24} className="text-primary" />
-                    </Pressable>
+                    />
                   ) : null}
-                  <Pressable
+                  <HeaderIconButton
                     testID={TestIds.taskShare}
+                    icon={Share2}
+                    label={SS.button}
                     onPress={() => shareSheet.current?.present()}
-                    className="h-12 w-12 items-center justify-center"
-                    accessibilityRole="button"
-                    accessibilityLabel={SS.button}
-                  >
-                    <Icon as={Share2} size={22} className="text-primary" />
-                  </Pressable>
-                  <Pressable
+                  />
+                  <HeaderIconButton
                     testID={TestIds.task.more}
+                    icon={Ellipsis}
+                    label={T.detail.more}
                     onPress={() => moreMenu.current?.present()}
-                    className="h-12 w-12 items-center justify-center"
-                    accessibilityRole="button"
-                    accessibilityLabel={T.detail.more}
-                  >
-                    <Icon as={Ellipsis} size={24} className="text-primary" />
-                  </Pressable>
+                  />
                 </View>
               ),
           }}
