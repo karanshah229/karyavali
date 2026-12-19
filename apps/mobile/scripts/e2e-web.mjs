@@ -419,10 +419,11 @@ try {
         await fab.waitFor();
         // One control: nothing left in the header with the same id.
         assert.equal(await fab.count(), 1, `${route}: one ${fabId}`);
+        // Bottom-right of the content (a wide window centres the content column; the FAB stays
+        // at the column's right edge, next to the list).
         const box = await fab.boundingBox();
-        const right = viewport.width - (box.x + box.width);
         const bottom = viewport.height - (box.y + box.height);
-        assert.ok(right <= 24, `${route} (${size}): FAB ${right} px from the right`);
+        assert.ok(box.x > viewport.width / 2, `${route} (${size}): FAB at x=${box.x}`);
         assert.ok(box.y > viewport.height / 2, `${route} (${size}): FAB at y=${box.y}`);
         if (size === 'narrow') {
           const bar = await page.getByRole('navigation').boundingBox();
