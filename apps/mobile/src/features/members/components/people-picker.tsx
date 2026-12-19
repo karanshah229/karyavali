@@ -435,8 +435,8 @@ function PickerBody({
     (groupMode && (selected.length === 0 || (!options.group && !groupName.trim())));
   const title = groupMode ? (options.group ? GS.picker.addTitle : GS.picker.newTitle) : P.title;
 
-  /* Notices and the contacts callout scroll with the list, so with the keyboard up the role
-     choice and "Done" stay in view (KD-17). */
+  /* Notices and the contacts callout sit under the search field; with the keyboard up they move
+     into the list and scroll with it, so the role choice and "Done" stay in view (KD-17). */
   const notices = (
     <>
       {limitHit ? (
@@ -551,6 +551,7 @@ function PickerBody({
           plainText
         />
         {selected.length > 0 ? <SelectedStrip people={selected} onRemove={toggle} /> : null}
+        {keyboardOpen ? null : notices}
       </View>
 
       {/* With the keyboard up the list keeps a smaller minimum (about two rows, scrolling), so the
@@ -559,7 +560,7 @@ function PickerBody({
         <FlashList
           data={items}
           ListHeaderComponent={
-            hasNotices ? <View className="gap-2 px-4 pb-2">{notices}</View> : null
+            keyboardOpen && hasNotices ? <View className="gap-2 px-4 pb-2">{notices}</View> : null
           }
           keyExtractor={(item) => item.key}
           getItemType={(item) => item.type}
