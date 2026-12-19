@@ -3,10 +3,10 @@ import { ListFilter } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
+import { EmptyRow } from '@/components/empty-state';
 import { ListSection } from '@/components/list-row';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { millis, useProject, useProjectHistory, useProjectRole } from '@/data';
 import { dayTitle } from '@/features/history/domain/history-groups';
@@ -93,16 +93,25 @@ export function MemberHistoryScreen() {
       />
       <ScrollView contentContainerClassName="gap-groups p-gutter pb-12">
         {history.loading ? (
+          // Shaped like a day of history: its header, then rows of a sentence and a time.
           <View className="gap-stack">
-            {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-12 w-full rounded-control" />
-            ))}
+            <Skeleton className="mx-gutter my-0.5 h-3 w-24" />
+            <View className="overflow-hidden rounded-group bg-card">
+              {[0, 1, 2, 3].map((i) => (
+                <View key={i} className="min-h-12 justify-center gap-1.5 px-gutter py-3">
+                  <Skeleton className="h-3.5 w-4/5" />
+                  <Skeleton className="h-3 w-1/5" />
+                </View>
+              ))}
+            </View>
           </View>
         ) : groups.length === 0 ? (
-          // The whole screen is empty: one muted line on the background, no group (KD-10.13).
-          <Text testID={TestIds.memberHistory.empty} variant="muted" className="px-gutter py-3">
-            {filter === 'all' ? MS.history.empty : MS.history.emptyFiltered}
-          </Text>
+          // One muted line on the background, no group: the screen is a sub-list of the members
+          // screen, not a place to start something (KD-10.13).
+          <EmptyRow
+            testID={TestIds.memberHistory.empty}
+            text={filter === 'all' ? MS.history.empty : MS.history.emptyFiltered}
+          />
         ) : (
           groups.map((g) => (
             <ListSection key={g.title} header={g.title || undefined}>

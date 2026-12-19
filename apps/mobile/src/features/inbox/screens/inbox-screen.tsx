@@ -22,6 +22,7 @@ import { OptionMenu, type MenuHandle } from '@/features/tasks/components/option-
 import { useNow } from '@/features/tasks/hooks/use-now';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { openSystemSettings } from '@/lib/system-settings';
+import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
 import { InboxRow } from '../components/inbox-row';
@@ -37,6 +38,9 @@ import {
 import { openInboxTarget } from '../navigation';
 import { useInboxUi } from '../stores/inbox-ui';
 import { IS } from '../strings';
+
+/** Sentence widths of the five loading rows (ux-spec 12.3: 5 skeleton rows). */
+const INBOX_SKELETON_WIDTHS = ['w-4/5', 'w-3/5', 'w-11/12', 'w-2/3', 'w-3/4'] as const;
 
 /**
  * I1 Inbox (ux-spec 12.3): what changed for me, newest first, in day sections, 50 rows a page.
@@ -211,17 +215,27 @@ export function InboxScreen() {
       />
       <TabSubtitle />
       {inbox.loading ? (
-        <View testID={TestIds.inbox.skeleton} className="gap-4 p-4" accessibilityLabel={IS.loading}>
-          {[0, 1, 2, 3, 4].map((i) => (
-            <View key={i} className="flex-row gap-3">
-              <Skeleton className="h-10 w-10 rounded-full" />
-              <View className="flex-1 gap-2">
-                <Skeleton className="h-4 w-4/5" />
-                <Skeleton className="h-3 w-2/5" />
+        // Shaped like the list (audit P14): a day header, then rows laid out like `InboxRow`
+        // (unread-dot column, 40 avatar, sentence and meta line).
+        <View testID={TestIds.inbox.skeleton} accessibilityLabel={IS.loading}>
+          <View className="px-4 py-2">
+            <Skeleton className="my-0.5 h-3 w-16" />
+          </View>
+          {INBOX_SKELETON_WIDTHS.map((width, i) => (
+            <View key={i} className="flex-row py-3 pr-4">
+              <View className="w-4" />
+              <Skeleton className="mr-3 size-10 rounded-pill" />
+              <View className="flex-1 gap-1.5 pt-0.5">
+                <Skeleton className={cn('h-3.5', width)} />
+                <Skeleton className="h-3 w-1/3" />
               </View>
             </View>
           ))}
-          {stillLoading ? <Text variant="muted">{IS.stillLoading}</Text> : null}
+          {stillLoading ? (
+            <Text variant="muted" className="px-4 pt-2">
+              {IS.stillLoading}
+            </Text>
+          ) : null}
         </View>
       ) : (
         <SectionList

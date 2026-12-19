@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import * as React from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 
+import { EmptyRow } from '@/components/empty-state';
 import { ListRow, ListSection } from '@/components/list-row';
 import { PersonAvatar } from '@/components/person-avatar';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -79,11 +80,7 @@ export function TransferOwnerScreen() {
           </Text>
         ) : null}
         <ListSection>
-          {sorted.length === 0 && !members.loading ? (
-            <Text variant="muted" className="px-gutter py-3">
-              {T.empty}
-            </Text>
-          ) : null}
+          {sorted.length === 0 && !members.loading ? <EmptyRow text={T.empty} /> : null}
           {sorted.map((m) => {
             const info = directory.get(m.personId);
             return (

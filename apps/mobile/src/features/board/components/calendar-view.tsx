@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import {
-  ChevronDown,
+  CalendarDays,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
@@ -20,7 +20,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { EmptyState } from '@/components/empty-state';
+import { EmptyRow, EmptyState } from '@/components/empty-state';
 import { GroupHeader } from '@/components/group-header';
 import { GroupItem, groupPositionAt, type GroupPosition } from '@/components/row-group';
 import { FAB_CLEARANCE } from '@/components/ui/fab';
@@ -457,28 +457,42 @@ export function CalendarView({
               first
             />
             {!anyDue ? (
+              // The view as a whole has nothing on it: the full empty state, with the Calendar
+              // view's own icon (audit F22).
               <EmptyState
                 testID={TestIds.calendar.empty}
-                icon={ChevronDown}
+                icon={CalendarDays}
                 title={LS.calendar.emptyTitle}
                 body={LS.calendar.emptyBody}
               />
             ) : agenda.length === 0 ? (
-              <View className="items-start gap-1 px-4 py-2">
-                <Text variant="muted">{LS.calendar.nothingDue}</Text>
+              // An empty day is one muted row in the day's group, "Add task" as its last row
+              // (audit P14).
+              <>
+                <GroupItem position={canEdit ? 'first' : 'only'} inset={0}>
+                  <EmptyRow testID={TestIds.calendar.nothingDue} text={LS.calendar.nothingDue} />
+                </GroupItem>
                 {canEdit ? (
-                  <Pressable
-                    testID={TestIds.calendar.addTask}
-                    onPress={() => onAddTask(selected)}
-                    role="button"
-                    accessibilityLabel={LS.calendar.addTask.replace('+ ', '')}
-                    className="min-h-12 flex-row items-center gap-1"
-                  >
-                    <Icon as={Plus} size={18} className="text-primary" />
-                    <Text className="text-primary">{LS.calendar.addTask.replace('+ ', '')}</Text>
-                  </Pressable>
+                  <GroupItem position="last" inset={TASK_ROW_TEXT_INSET}>
+                    <Pressable
+                      testID={TestIds.calendar.addTask}
+                      onPress={() => onAddTask(selected)}
+                      role="button"
+                      accessibilityLabel={LS.calendar.addTask.replace('+ ', '')}
+                      className="min-h-12 flex-row items-center gap-2 pl-3 pr-gutter active:bg-accent"
+                      android_ripple={{ borderless: false }}
+                    >
+                      {/* In the column of the agenda rows' status icons. */}
+                      <View className="size-8 items-center justify-center">
+                        <Icon as={Plus} size="md" scaleWithText className="text-primary" />
+                      </View>
+                      <Text className="flex-1 text-primary">
+                        {LS.calendar.addTask.replace('+ ', '')}
+                      </Text>
+                    </Pressable>
+                  </GroupItem>
                 ) : null}
-              </View>
+              </>
             ) : (
               agenda.map((t, i) => (
                 <AgendaRow

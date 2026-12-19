@@ -10,6 +10,7 @@ export * from './confirm-dialog';
 export * from './dialog';
 export * from './fab';
 export * from './icon';
+export * from './icon-tile';
 export * from './input';
 export * from './label';
 export * from './segmented-control';

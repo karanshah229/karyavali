@@ -32,7 +32,7 @@ import {
 } from '@karyavali/shared';
 
 import { Callout } from '@/components/callout';
-import { EmptyState } from '@/components/empty-state';
+import { EmptyRow, EmptyState } from '@/components/empty-state';
 import { ErrorLine } from '@/components/error-line';
 import { FormField } from '@/components/form-field';
 import { ListRow, ListSection } from '@/components/list-row';
@@ -603,9 +603,7 @@ function Editor({
         {ruleId ? (
           <Section title={RS.editor.recentRuns}>
             {runs.length === 0 ? (
-              <Text testID={TestIds.editRule.runsEmpty} variant="muted" className="px-gutter py-3">
-                {RS.editor.noRuns}
-              </Text>
+              <EmptyRow testID={TestIds.editRule.runsEmpty} text={RS.editor.noRuns} />
             ) : (
               runs.map((run) => (
                 <RunRow

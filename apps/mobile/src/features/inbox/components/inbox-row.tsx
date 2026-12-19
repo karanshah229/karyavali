@@ -7,6 +7,7 @@ import ReanimatedSwipeable, {
 
 import { PersonAvatar } from '@/components/person-avatar';
 import { Icon } from '@/components/ui/icon';
+import { IconTile } from '@/components/ui/icon-tile';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import type { PersonDirectory } from '@/features/members/hooks/use-person-directory';
@@ -130,13 +131,7 @@ export const InboxRow = React.memo(function InboxRow({
         </View>
         <View className="mr-3 h-10 w-10">
           {tile ? (
-            <View className="h-10 w-10 items-center justify-center rounded-xl bg-primary-tint">
-              <Icon
-                as={tile === 'bell' ? Bell : tile === 'sun' ? Sun : Phone}
-                size={20}
-                className="text-primary"
-              />
-            </View>
+            <IconTile size="md" icon={tile === 'bell' ? Bell : tile === 'sun' ? Sun : Phone} />
           ) : actors.length > 1 ? (
             <View className="h-10 w-10">
               <View className="absolute left-0 top-0">

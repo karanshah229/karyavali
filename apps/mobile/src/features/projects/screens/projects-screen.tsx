@@ -273,16 +273,27 @@ export function ProjectsScreen() {
           <TabSubtitle />
           <View
             testID={TestIds.projects.skeleton}
-            className="mx-4 mt-2 overflow-hidden rounded-xl"
+            className="mx-gutter mt-2 overflow-hidden rounded-group"
             accessible
             accessibilityLabel={S.projects.loading}
           >
-            {[0, 1, 2].map((i) => (
-              <View key={i} className="min-h-16 flex-row items-center gap-3 bg-card px-4 py-3">
-                <Skeleton className="size-10 rounded-lg" />
-                <View className="flex-1 gap-2">
-                  <Skeleton className="h-4 w-1/2" />
-                  <Skeleton className="h-3 w-1/3" />
+            {/* Laid out like `ProjectRow` (audit P14): icon, name line, subtitle line. */}
+            {['w-1/2', 'w-2/5', 'w-3/5'].map((width, i) => (
+              <View
+                key={width}
+                className={cn(
+                  'min-h-16 flex-row items-center gap-3 bg-card px-4 py-3',
+                  i < 2 && 'border-b border-border',
+                )}
+              >
+                <Skeleton className="size-10" />
+                <View className="flex-1 gap-0.5">
+                  <View className="h-6 justify-center">
+                    <Skeleton className={cn('h-4', width)} />
+                  </View>
+                  <View className="h-5 justify-center">
+                    <Skeleton className="h-3 w-1/3" />
+                  </View>
                 </View>
               </View>
             ))}

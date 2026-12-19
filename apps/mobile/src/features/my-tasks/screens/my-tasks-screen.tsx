@@ -12,7 +12,6 @@ import { GroupItem, groupPosition, type GroupPosition } from '@/components/row-g
 import { SearchFilterBar, searchFilterBarTestIDs, SFB } from '@/components/search-filter-bar';
 import { FAB_CLEARANCE } from '@/components/ui/fab';
 import { runAfterSheetsClose } from '@/components/ui/sheet';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import {
@@ -35,6 +34,7 @@ import { WelcomeCard } from '@/features/inbox/components/welcome-card';
 import { useTaskCompletion } from '@/features/tasks/components/completion-gate';
 import { NewTaskFab } from '@/features/tasks/components/new-task-fab';
 import { TASK_ROW_TEXT_INSET, TaskRow } from '@/features/tasks/components/task-row';
+import { TaskRowsSkeleton } from '@/features/tasks/components/task-row-skeleton';
 import { columnOf, taskShortId } from '@/features/tasks/domain/task-view';
 import { useNow } from '@/features/tasks/hooks/use-now';
 import {
@@ -305,10 +305,8 @@ export function MyTasksScreen() {
       {/* M2b: one-time card for a dormant person's first sign-in (12.13). */}
       <WelcomeCard />
       {loading && tasks.length === 0 ? (
-        <View testID={TestIds.myTasksList.skeleton} className="gap-3 p-4">
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-14 w-full" />
-          ))}
+        <View testID={TestIds.myTasksList.skeleton}>
+          <TaskRowsSkeleton count={4} />
         </View>
       ) : empty === 'firstRun' ? (
         <EmptyState

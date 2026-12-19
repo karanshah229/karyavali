@@ -4,7 +4,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
-import { Icon } from '@/components/ui/icon';
+import { IconTile } from '@/components/ui/icon-tile';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { S } from '@/i18n';
@@ -24,9 +24,7 @@ export function SessionScreen({ failed, onRetry, onSignOut }: SessionScreenProps
           testID={TestIds.session.error}
           className="flex-1 items-center justify-center gap-3 px-8"
         >
-          <View className="mb-1 h-14 w-14 items-center justify-center rounded-xl bg-primary-tint">
-            <Icon as={CloudOff} size={28} className="text-primary" />
-          </View>
+          <IconTile icon={CloudOff} className="mb-1" />
           <Text variant="title3" className="text-center">
             {S.session.failedTitle}
           </Text>

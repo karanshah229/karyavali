@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
+import { IconTile } from '@/components/ui/icon-tile';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { requestPermission } from '@/features/contacts/data/contacts-service';
@@ -109,13 +110,8 @@ function SetupSlide({ step }: { step: SetupStep }) {
         {...(Platform.OS === 'web' ? { tabIndex: 0 } : null)}
       >
         <View className={`${COLUMN} gap-4`}>
-          <View
-            className="h-16 w-16 items-center justify-center self-center rounded-full bg-primary/10"
-            importantForAccessibility="no-hide-descendants"
-            accessibilityElementsHidden
-          >
-            <Icon as={slide.icon} size={32} className="text-primary" />
-          </View>
+          {/* The same tile as the empty states (audit F20). */}
+          <IconTile icon={slide.icon} className="self-center" />
           {/* Padding inside the text box: at 200 % the Hindi marks above the first line are taller than
               the line and Android cuts off what is outside the box. */}
           <Text
