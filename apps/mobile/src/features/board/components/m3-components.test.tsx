@@ -217,14 +217,21 @@ describe('CalendarView (12A.11)', () => {
     expect(screen.getByTestId(TestIds.calendar.noDateRow('nodate'))).toBeTruthy();
   });
 
-  it('shows the empty state and "+ Add task" on a day with nothing due', async () => {
+  it('shows the empty state, or a "Nothing due." row and "+ Add task" on an empty day', async () => {
     const onAddTask = jest.fn();
     await render(<CalendarView {...base} onAddTask={onAddTask} tasks={[makeTask()]} />);
     expect(screen.getByTestId(TestIds.calendar.empty)).toBeTruthy();
     const other = makeTask({ id: 'x', dueAt: ts(new Date(2020, 0, 1, 12).getTime()) });
     await render(<CalendarView {...base} onAddTask={onAddTask} tasks={[other]} />);
+    // An empty day is one muted row, not the full empty state (KD-10.13).
+    expect(screen.getByTestId(TestIds.calendar.nothingDue)).toHaveTextContent('Nothing due.');
+    expect(screen.queryByTestId(TestIds.calendar.empty)).toBeNull();
     await fireEvent.press(screen.getByTestId(TestIds.calendar.addTask));
     expect(onAddTask).toHaveBeenCalledWith(today);
+    // Viewers: the row without "Add task".
+    await render(<CalendarView {...base} canEdit={false} tasks={[other]} />);
+    expect(screen.getByTestId(TestIds.calendar.nothingDue)).toBeTruthy();
+    expect(screen.queryByTestId(TestIds.calendar.addTask)).toBeNull();
   });
 
   it('keeps two-digit dates whole at large text (one line, capped growth)', async () => {
