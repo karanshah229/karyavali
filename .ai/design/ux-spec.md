@@ -947,7 +947,7 @@ Filters persist per project per device until reset. When any filter is on, the f
 
 | Section | Row | Behaviour |
 |---|---|---|
-| Details | Icon, "Colour" row, Name, Description | No Save (D14): edits save as you go. "Colour" is one row (swatch and name) that opens the 12 colours in a sheet; a pick saves. Name and Description save after a typing pause or when the field loses focus. An emptied name never saves: on leaving the field it goes back to the saved name with "A project needs a name. It's back to {name}." No Key (D9) |
+| Details | Icon and "Colour" row in one group; Name and Description fields below it, each labelled in the section-header style (P13, KD-10.5) | No Save (D14): edits save as you go. "Colour" is one row (swatch and name) that opens the 12 colours in a sheet; a pick saves. Name and Description save after a typing pause or when the field loses focus. An emptied name never saves: on leaving the field it goes back to the saved name with "A project needs a name. It's back to {name}." No Key (D9) |
 | Board | "Statuses" ({n}) | → J6 |
 | Board | "Tags" ({n}) | → J8 |
 | (M2) People | "Members" ({n}), "Default completion" ("Anyone completes" / "Everyone completes") | → J12; menu. Footnote lines: "Anyone completes: the first assignee to mark it done completes the task." / "Everyone completes: the task is done when every assignee has marked it done." / "Applies to new tasks. Each task can change it." |
@@ -958,7 +958,7 @@ Filters persist per project per device until reset. When any filter is on, the f
 
 ### J6 Statuses
 
-Ordered list in board order. Each row: name · Move up / Move down (D5: no type icon or label). Tap row → J7. Bottom: "+ Add status".
+Ordered list in board order, one group (O1). Each row: name · Move up / Move down (D5: no type icon or label), the two buttons beside the row's own button so each is its own target. Tap row → J7. Last row of the group: "Add status" (plus icon, `--primary`).
 
 Rules shown as footnote: "Every project needs a status where tasks start and one that counts as done." Delete is unavailable (dimmed with that reason) for the only start status or the only status that counts as done.
 
@@ -970,7 +970,7 @@ Fields (D5): "Name" (max 24); "Position": chips "First" · "After {status}" for 
 
 ### J8 Tags
 
-List: colour dot + name + task count. "+ New tag" (same as J18: a header "+" button, a "New tag" primary button in the empty state, a "+ New tag" row after the list) → inline row with colour picker (9 colours from design-tokens tag palette). Tap → rename/recolour sheet: no Save (D14), the name autosaves (pause, blur, closing the sheet; an emptied name goes back with "A tag needs a name. It's back to {name}."), a colour saves on tap; "New tag" keeps "Cancel" / "Add". Delete: "Delete tag "Urgent"?" / "It will be removed from 6 tasks." / "Delete" · "Cancel".
+List: colour dot + name + task count. "+ New tag" (same as J18: a header "+" button, a "New tag" primary button in the empty state, a "New tag" row (plus icon, `--primary`) as the last row of the group) → inline row with colour picker (9 colours from design-tokens tag palette). Tap → rename/recolour sheet: no Save (D14), the name autosaves (pause, blur, closing the sheet; an emptied name goes back with "A tag needs a name. It's back to {name}."), a colour saves on tap; "New tag" keeps "Cancel" / "Add". Delete: "Delete tag "Urgent"?" / "It will be removed from 6 tasks." / "Delete" · "Cancel".
 
 ### J9 Archived tasks, J10 Deleted tasks, J11 Archived projects
 
