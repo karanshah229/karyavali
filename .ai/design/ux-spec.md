@@ -1064,6 +1064,8 @@ Push; tab bar hidden. Scrollable content, nav bar on top.
 
 Nothing sits below Comments / History (F-4d viii): no "Created by" footer (History has it) and no "Also shown in {n} other projects" line (History has "added this to another project"; the delete alert keeps its sentence).
 
+**Surfaces (KD-10.11, 2026-12-19; Task, New task and Linked task).** Every block of T3 is an inset rounded group (design-tokens §7.1): `--card`, radius 16 (`rounded-group`) for the Properties, Add details, the notes (shown and while editing), Subtasks, Checklist, Relations, the Comments thread and History, and for the sync-error, archived and linked-task banners. Property rows use the shared row look: a 20 leading icon in `--muted-foreground` that grows with the text (an accent colour only when it means something: overdue, today, a priority), text 16 in from the group edge, and an inset hairline from the text column (48) between rows instead of full-width lines; Assignees, custom field rows and the Repeat / Next one lines follow the same rule. Subtask, checklist and relation rows are separated by the same inset hairline (48: after the circle, checkbox or status icon); "Add subtask" and "Add item" put the plus in the circle / checkbox column, so their text lines up with the titles. Comments sit on one `--card` group like History's entries (rows 16 in from the group edge), with "Show earlier comments" as its first row; "No comments yet." and the composer stay outside it. Section headers ("SUBTASKS · 1 of 3", "CHECKLIST · 2 of 5", "RELATIONS", "ATTACHMENTS · 2") use the `section` style (written in sentence case, uppercase on screen), text 32 from the screen edge, 24 above and 8 above their group. The order of sections is unchanged (12.4.1).
+
 History entry format: avatar 24 pt · "**You** changed **Priority** from Low to High" · relative time, absolute on long-press. Consecutive entries by the same person within 2 minutes group under one avatar. Entry types render as plain sentences (table in section 16).
 
 | State | Shows |
@@ -1397,7 +1399,7 @@ testIDs: `task.attachments-header`, `task.attachment-{attachmentId}`, `task.atta
 | Region | Content | Behaviour |
 |---|---|---|
 | Segmented control | "Comments" · "History" | Default: Comments when the task has comments or more than one person involved (assignees other than you, or a shared project); otherwise History. Opening from a comment push or Inbox item selects Comments |
-| Comments list | Oldest first (a conversation), newest just above the composer | Latest 20 top-level comments, then "Show earlier comments ({n})" at the top of the list |
+| Comments list | Oldest first (a conversation), newest just above the composer. On one `--card` group, like History's entries (KD-10.11) | Latest 20 top-level comments, then "Show earlier comments ({n})" at the top of the list |
 | History list | M1 list, newest first; latest 20, then "Show all history ({n})" → T8 | Comment, people, relation and attachment events appear here too (16.3) |
 
 Opening the task does not scroll to the newest comment; details come first. Comment and mention links do scroll to the comment.
