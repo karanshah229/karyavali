@@ -1176,14 +1176,20 @@ describe('New task (D7/D8, F-4d i–ii): T3 as a draft', () => {
     announce.mockRestore();
   });
 
-  it('puts Unarchive under the sentence at large text', async () => {
+  it('puts Unarchive under the sentence, at any text size (Callout, KD-10.11)', async () => {
     archivedPersonal();
     const view = await render(<NewTaskScreen context={{}} />);
-    const notice = () => screen.getByTestId(TestIds.newTask.archivedNotice).props.className;
-    expect(notice()).toContain('flex-row');
+    // The button sits in the sentence's own column, so it goes under it and never squeezes it.
+    const underSentence = () => {
+      const column = screen.getByText(/^Personal is archived/).parent;
+      let node = screen.getByTestId(TestIds.newTask.unarchive).parent;
+      while (node && node !== column) node = node.parent;
+      return node === column;
+    };
+    expect(underSentence()).toBe(true);
     mockFontScale = 2;
     await view.rerender(<NewTaskScreen context={{}} />);
-    expect(notice()).not.toContain('flex-row');
+    expect(underSentence()).toBe(true);
     mockFontScale = 1;
   });
 

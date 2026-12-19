@@ -27,7 +27,7 @@ import {
   UserRound,
 } from 'lucide-react-native';
 import * as React from 'react';
-import { AccessibilityInfo, Pressable, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Pressable, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -40,8 +40,8 @@ import {
   showsPresence,
 } from '@karyavali/shared';
 
+import { Callout } from '@/components/callout';
 import { EmptyState } from '@/components/empty-state';
-import { STACK_AT } from '@/components/list-row';
 import { ActionSheet } from '@/components/ui/action-sheet';
 import {
   AlertDialog,
@@ -877,47 +877,48 @@ export function TaskDetail({
           {m3.banner}
 
           {writeErrors.length > 0 ? (
-            <View
+            <Callout
               testID={TestIds.task.syncError}
-              className="mt-2 gap-2 rounded-group bg-destructive-tint p-3"
+              className="mt-2"
+              tone="destructive"
+              icon={CircleAlert}
               accessibilityRole="alert"
+              actions={[
+                {
+                  label: T.detail.copyChanges,
+                  testID: TestIds.task.syncErrorCopy,
+                  onPress: copyChanges,
+                },
+                {
+                  label: T.detail.dismiss,
+                  testID: TestIds.task.syncErrorDismiss,
+                  onPress: dismissErrors,
+                },
+              ]}
             >
-              <View className="flex-row items-center gap-2">
-                <Icon as={CircleAlert} size={18} className="text-destructive" />
-                <Text className="flex-1 text-destructive">{T.detail.syncFailed}</Text>
-              </View>
-              <View className="flex-row flex-wrap gap-2">
-                <Button variant="outline" testID={TestIds.task.syncErrorCopy} onPress={copyChanges}>
-                  <Text>{T.detail.copyChanges}</Text>
-                </Button>
-                <Button
-                  variant="ghost"
-                  testID={TestIds.task.syncErrorDismiss}
-                  onPress={dismissErrors}
-                >
-                  <Text>{T.detail.dismiss}</Text>
-                </Button>
-              </View>
-            </View>
+              {T.detail.syncFailed}
+            </Callout>
           ) : null}
 
           {task.archived ? (
-            <View
+            <Callout
               testID={TestIds.task.archivedBanner}
-              className="mt-2 flex-row flex-wrap items-center gap-2 rounded-group bg-muted p-3"
+              className="mt-2"
+              icon={Archive}
+              actions={
+                rights.access === 'full'
+                  ? [
+                      {
+                        label: T.detail.unarchive,
+                        testID: TestIds.task.unarchive,
+                        onPress: () => actions.setArchived(task, false),
+                      },
+                    ]
+                  : undefined
+              }
             >
-              <Icon as={Archive} size={18} className="text-muted-foreground" />
-              <Text className="flex-1">{T.detail.archived}</Text>
-              {rights.access === 'full' ? (
-                <Button
-                  variant="outline"
-                  testID={TestIds.task.unarchive}
-                  onPress={() => actions.setArchived(task, false)}
-                >
-                  <Text>{T.detail.unarchive}</Text>
-                </Button>
-              ) : null}
-            </View>
+              {T.detail.archived}
+            </Callout>
           ) : null}
 
           {draft?.archived ? <DraftArchivedNotice {...draft.archived} /> : null}
@@ -1576,12 +1577,11 @@ function NextOccurrenceLine({
 const ANNOUNCE_AFTER_FOCUS_MS = 1500;
 
 /**
- * New task in an archived project (KD-2). At large text the button goes under the text. Announced
- * after the title, which takes the focus when the screen opens: a live region stays silent about
- * what is already there.
+ * New task in an archived project (KD-2): a `Callout` (KD-10.10) whose Unarchive action goes under
+ * the text and wraps at large text. Announced after the title, which takes the focus when the
+ * screen opens: a live region stays silent about what is already there.
  */
 function DraftArchivedNotice({ text, unarchive }: NonNullable<TaskDraftController['archived']>) {
-  const stacked = useWindowDimensions().fontScale >= STACK_AT;
   React.useEffect(() => {
     const timer = setTimeout(
       () => AccessibilityInfo.announceForAccessibility(text),
@@ -1590,27 +1590,17 @@ function DraftArchivedNotice({ text, unarchive }: NonNullable<TaskDraftControlle
     return () => clearTimeout(timer);
   }, [text]);
   return (
-    <View
+    <Callout
       testID={TestIds.newTask.archivedNotice}
-      className={cn(
-        'mt-2 gap-2 rounded-group bg-muted p-3',
-        stacked ? 'items-start' : 'flex-row flex-wrap items-center',
-      )}
+      className="mt-2"
+      icon={Archive}
+      actions={
+        unarchive
+          ? [{ label: BS.unarchive, testID: TestIds.newTask.unarchive, onPress: unarchive }]
+          : undefined
+      }
     >
-      <View
-        className={cn(
-          'flex-row items-center gap-2',
-          stacked ? 'self-stretch' : 'shrink grow basis-52',
-        )}
-      >
-        <Icon as={Archive} size={18} className="text-muted-foreground" />
-        <Text className="flex-1">{text}</Text>
-      </View>
-      {unarchive ? (
-        <Button variant="outline" testID={TestIds.newTask.unarchive} onPress={unarchive}>
-          <Text>{BS.unarchive}</Text>
-        </Button>
-      ) : null}
-    </View>
+      {text}
+    </Callout>
   );
 }
