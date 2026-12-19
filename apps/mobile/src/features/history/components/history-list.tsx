@@ -131,7 +131,7 @@ function HistoryEntry({
           row.automation ? (
             <View
               testID={TestIds.automation.tile(row.eventId)}
-              className="size-6 items-center justify-center rounded-md bg-primary/10"
+              className="size-6 items-center justify-center rounded-control bg-primary-tint"
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
             >
