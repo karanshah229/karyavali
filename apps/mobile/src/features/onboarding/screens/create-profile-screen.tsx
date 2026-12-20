@@ -2,10 +2,10 @@ import * as React from 'react';
 import { View } from 'react-native';
 
 import { ErrorLine } from '@/components/error-line';
+import { FormField } from '@/components/form-field';
 import { FormScreen } from '@/components/form-screen';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { PhotoPicker } from '@/features/profile/components/photo-picker';
@@ -71,8 +71,7 @@ export function CreateProfileScreen() {
           buttonTestID={TestIds.profileSetup.photoButton}
         />
       </View>
-      <View className="mt-2 gap-2">
-        <Label nativeID="profile-name">{S.profileSetup.name}</Label>
+      <FormField label={S.profileSetup.name} className="mt-2">
         <Input
           testID={TestIds.profileSetup.nameInput}
           value={name}
@@ -81,7 +80,6 @@ export function CreateProfileScreen() {
             if (showError) setShowError(false);
           }}
           onSubmitEditing={() => void done()}
-          accessibilityLabelledBy="profile-name"
           accessibilityLabel={S.profileSetup.name}
           textContentType="name"
           autoComplete="name"
@@ -92,9 +90,10 @@ export function CreateProfileScreen() {
         />
         <ErrorLine
           testID={TestIds.profileSetup.nameError}
+          className="px-gutter"
           message={showError ? S.profileSetup.nameRequired : null}
         />
-      </View>
+      </FormField>
     </FormScreen>
   );
 }

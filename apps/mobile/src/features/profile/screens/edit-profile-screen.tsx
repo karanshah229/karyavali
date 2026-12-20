@@ -3,12 +3,12 @@ import * as React from 'react';
 import { View } from 'react-native';
 
 import { ErrorLine } from '@/components/error-line';
+import { FormField } from '@/components/form-field';
 import { FormScreen } from '@/components/form-screen';
 import { ListRow, ListSection } from '@/components/list-row';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useAutosaveText } from '@/hooks/use-autosave-text';
@@ -85,8 +85,7 @@ export function EditProfileScreen() {
             </Button>
           </View>
         ) : null}
-        <View className="gap-2">
-          <Label nativeID="edit-name">{S.profileSetup.name}</Label>
+        <FormField label={S.profileSetup.name}>
           <Input
             testID={TestIds.editProfile.nameInput}
             value={name}
@@ -94,7 +93,6 @@ export function EditProfileScreen() {
             onBlur={nameField.onBlur}
             onSubmitEditing={nameField.flush}
             accessibilityLabel={S.profileSetup.name}
-            accessibilityLabelledBy="edit-name"
             textContentType="name"
             autoCapitalize="words"
             returnKeyType="done"
@@ -102,6 +100,7 @@ export function EditProfileScreen() {
           />
           <ErrorLine
             testID={TestIds.editProfile.nameError}
+            className="px-gutter"
             message={
               nameField.reverted !== null
                 ? fmt(S.editProfile.nameReverted, { name: nameField.reverted })
@@ -110,7 +109,7 @@ export function EditProfileScreen() {
                   : null
             }
           />
-        </View>
+        </FormField>
         {phone ? (
           <ListSection footer={S.editProfile.phoneFootnote}>
             <ListRow

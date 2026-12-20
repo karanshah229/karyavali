@@ -3,11 +3,11 @@ import * as React from 'react';
 import { View } from 'react-native';
 
 import { ErrorLine } from '@/components/error-line';
+import { FormField } from '@/components/form-field';
 import { FormScreen } from '@/components/form-screen';
 import { HeaderTextButton } from '@/components/navigation/header-buttons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { PhoneField } from '@/features/auth/components/phone-field';
@@ -77,8 +77,7 @@ export function AddPersonScreen() {
         }}
       />
       <FormScreen testID={TestIds.addPerson.screen}>
-        <View className="gap-2">
-          <Label nativeID="add-person-phone">{S.addPerson.phone}</Label>
+        <FormField label={S.addPerson.phone}>
           <PhoneField
             country={country}
             onCountryChange={setCountry}
@@ -92,11 +91,11 @@ export function AddPersonScreen() {
             countryTestID={TestIds.addPerson.countryButton}
             inputTestID={TestIds.addPerson.numberInput}
           />
-          <ErrorLine testID={TestIds.addPerson.error} message={lengthError} />
+          <ErrorLine testID={TestIds.addPerson.error} message={lengthError} className="px-gutter" />
           {duplicate ? (
             <View
               testID={TestIds.addPerson.duplicate}
-              className="flex-row flex-wrap items-center gap-1"
+              className="flex-row flex-wrap items-center gap-1 pl-gutter"
             >
               <View className="flex-1">
                 <ErrorLine message={fmt(S.addPerson.duplicate, { name: duplicate.displayName })} />
@@ -113,25 +112,20 @@ export function AddPersonScreen() {
               </Button>
             </View>
           ) : null}
-        </View>
-        <View className="mt-2 gap-2">
-          <Label nativeID="add-person-name">{S.addPerson.name}</Label>
+        </FormField>
+        <FormField label={S.addPerson.name} help={S.addPerson.nameHelp} className="mt-2">
           <Input
             testID={TestIds.addPerson.nameInput}
             value={name}
             onChangeText={setName}
             onSubmitEditing={add}
             accessibilityLabel={`${S.addPerson.name}. ${S.addPerson.nameHelp}`}
-            accessibilityLabelledBy="add-person-name"
             textContentType="name"
             autoCapitalize="words"
             returnKeyType="done"
             maxLength={NAME_MAX}
           />
-          <Text variant="footnote" className="text-muted-foreground">
-            {S.addPerson.nameHelp}
-          </Text>
-        </View>
+        </FormField>
       </FormScreen>
     </>
   );

@@ -11,7 +11,6 @@ export * from './fab';
 export * from './icon';
 export * from './icon-tile';
 export * from './input';
-export * from './label';
 export * from './segmented-control';
 export * from './separator';
 export * from './sheet';
