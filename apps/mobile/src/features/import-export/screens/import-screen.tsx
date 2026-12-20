@@ -353,7 +353,12 @@ export function ImportScreen() {
   };
 
   // ---- render
-  const num = stepNumber(step, steps);
+  const num = stepNumber(step, steps, !!file);
+  const stepLine = num
+    ? num.m === null
+      ? fmt(S.stepAlone, { n: num.n })
+      : fmt(S.step, { n: num.n, m: num.m })
+    : '';
   // P15: the first step is Cancel / title; later steps are Back / title / Cancel (the primary
   // action, Next or Import, is the button under the step); while importing, Close.
   const leftNav =
@@ -384,13 +389,9 @@ export function ImportScreen() {
         contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 48 }}
       >
         {num ? (
-          <View
-            accessible
-            role="heading"
-            accessibilityLabel={`${fmt(S.step, num)}, ${S.stepNames[step]}`}
-          >
+          <View accessible role="heading" accessibilityLabel={`${stepLine}, ${S.stepNames[step]}`}>
             <Text testID={TestIds.import.step} variant="footnote" className="text-muted-foreground">
-              {fmt(S.step, num)}
+              {stepLine}
             </Text>
             <Text variant="title3">{S.stepNames[step]}</Text>
           </View>

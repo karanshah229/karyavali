@@ -89,14 +89,19 @@ export function neededSteps(input: {
   return steps;
 }
 
-/** "Step {n} of {m}" numbers for a step (null for Importing, which has no step line). */
+/**
+ * "Step {n} of {m}" numbers for a step (null for Importing, which has no step line). Until a file
+ * is chosen the steps it needs are unknown, so step 1 has no total (`m` null: "Step 1"), rather
+ * than a count that changes once the file is read ("Step 1 of 3", then "Step 2 of 5").
+ */
 export function stepNumber(
   step: WizardStep,
   steps: readonly WizardStep[],
-): { n: number; m: number } | null {
+  fileChosen: boolean,
+): { n: number; m: number | null } | null {
   const i = steps.indexOf(step);
   if (i < 0 || step === 'importing') return null;
-  return { n: i + 1, m: steps.length };
+  return { n: i + 1, m: fileChosen ? steps.length : null };
 }
 
 /** The step after / before `step` in this file's steps. */

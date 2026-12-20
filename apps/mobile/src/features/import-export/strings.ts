@@ -68,6 +68,7 @@ const en = {
     close: 'Close',
     back: 'Back',
     step: 'Step {n} of {m}',
+    stepAlone: 'Step {n}',
     stepNames: {
       file: 'Choose a file',
       where: 'Where to',

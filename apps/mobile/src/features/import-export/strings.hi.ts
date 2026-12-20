@@ -61,6 +61,7 @@ export const hi: Translation<ImportExportStrings> = {
     close: 'बंद करें',
     back: 'वापस',
     step: 'चरण {n}/{m}',
+    stepAlone: 'चरण {n}',
     stepNames: {
       file: 'फ़ाइल चुनें',
       where: 'कहाँ',

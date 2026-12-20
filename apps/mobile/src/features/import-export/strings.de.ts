@@ -63,6 +63,7 @@ export const de: Translation<ImportExportStrings> = {
     close: 'Schließen',
     back: 'Zurück',
     step: 'Schritt {n} von {m}',
+    stepAlone: 'Schritt {n}',
     stepNames: {
       file: 'Datei wählen',
       where: 'Ziel',

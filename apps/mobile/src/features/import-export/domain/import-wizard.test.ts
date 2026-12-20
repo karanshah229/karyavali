@@ -76,8 +76,8 @@ describe('steps', () => {
     const mappings = initialMappings(file, NEW);
     const steps = neededSteps({ file, mappings, target: 'new', rows: [] });
     expect(steps).toEqual(['file', 'where', 'columns', 'values', 'people', 'review']);
-    expect(stepNumber('review', steps)).toEqual({ n: 6, m: 6 });
-    expect(stepNumber('importing', steps)).toBeNull();
+    expect(stepNumber('review', steps, true)).toEqual({ n: 6, m: 6 });
+    expect(stepNumber('importing', steps, true)).toBeNull();
     expect(nextStep('review', steps)).toBe('importing');
     expect(previousStep('where', steps)).toBe('file');
     expect(previousStep('file', steps)).toBeNull();
@@ -88,7 +88,18 @@ describe('steps', () => {
     const mappings = initialMappings(file, NEW);
     const steps = neededSteps({ file, mappings, target: 'new', rows: [] });
     expect(steps).toEqual(['file', 'where', 'columns', 'review']);
-    expect(stepNumber('review', steps)).toEqual({ n: 4, m: 4 });
+    expect(stepNumber('review', steps, true)).toEqual({ n: 4, m: 4 });
+  });
+
+  it('gives step 1 no total until a file is chosen, then one count for every step', () => {
+    const before = neededSteps({ file: null, mappings: [], target: 'new', rows: [] });
+    expect(stepNumber('file', before, false)).toEqual({ n: 1, m: null });
+    const file = csvFile('Title,Status\nA,Done\n', 'x.csv');
+    const mappings = initialMappings(file, NEW);
+    const steps = neededSteps({ file, mappings, target: 'new', rows: [] });
+    const totals = steps.filter((s) => s !== 'importing').map((s) => stepNumber(s, steps, true)?.m);
+    expect(new Set(totals)).toEqual(new Set([steps.length]));
+    expect(stepNumber('file', steps, true)).toEqual({ n: 1, m: steps.length });
   });
 });
 
