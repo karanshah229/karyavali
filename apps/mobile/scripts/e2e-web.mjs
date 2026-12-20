@@ -415,6 +415,27 @@ try {
     assert.equal(page.url(), url);
     await text('Beta renamed').waitFor();
   });
+  await step('Projects in the sidebar, pressed again, opens the list (KD-31)', async () => {
+    const tab = (name) => page.getByRole('navigation').getByRole('link', { name, exact: true });
+    const onList = async () => {
+      await id('projects.list').waitFor();
+      assert.equal(new URL(page.url()).pathname, '/projects');
+    };
+    // A project opened from task detail's project link: its Projects tab starts at the project.
+    await id('task.breadcrumb-project').click();
+    await id('project.screen').waitFor();
+    await tab('Projects').click();
+    await onList();
+    // Back from another tab: Projects shows the project again; a second press shows the list.
+    await page.getByRole('button', { name: new RegExp(`^${project}`) }).click();
+    await id('project.screen').waitFor();
+    await tab('My Tasks').click();
+    await id('project.screen').waitFor({ state: 'hidden' });
+    await tab('Projects').click();
+    await id('project.screen').waitFor();
+    await tab('Projects').click();
+    await onList();
+  });
   await step('search finds the task', async () => {
     await page.goto(`${server.url}/search`);
     await page.getByRole('textbox').first().fill('Beta renamed');
