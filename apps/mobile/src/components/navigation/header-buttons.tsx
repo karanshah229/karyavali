@@ -55,6 +55,26 @@ export function HeaderTextButton({
   );
 }
 
+/**
+ * Android top app bar geometry (Material toolbar defaults, which react-native-screens keeps): the
+ * bar's start inset is 16, and with the stack's own back arrow the title starts at 72
+ * (`contentInsetStartWithNavigation`). A screen that draws its own back arrow in `headerLeft` gets
+ * the 16 inset, its 48 button, then the title right after it, at 64. The step back arrow adds the
+ * difference after itself so step titles start where every pushed screen's title starts (KD-10
+ * follow-up to KD-23). iOS centres the title and the web lays the title out after the left slot as
+ * it does for its own back button, so there the gap is 0.
+ */
+export const ANDROID_BAR_INSET = 16;
+export const ANDROID_TITLE_INSET_WITH_BACK = 72;
+const HEADER_BUTTON_SIZE = 48;
+
+/** Space after a leading header button so the title starts at the stack's title inset. */
+export function leadingTitleGap(os: typeof Platform.OS = Platform.OS): number {
+  return os === 'android'
+    ? ANDROID_TITLE_INSET_WITH_BACK - ANDROID_BAR_INSET - HEADER_BUTTON_SIZE
+    : 0;
+}
+
 /** The platform's back glyph: "‹" on iOS, "←" on Android and the web (ux-spec §15). */
 export const BACK_ICON: LucideIcon = Platform.OS === 'ios' ? ChevronLeft : ArrowLeft;
 
@@ -93,7 +113,8 @@ export function HeaderIconButton({
   /**
    * At the start of the bar: on iOS and Android the icon sits at the bar's edge inset, where the
    * native back arrow sits; the web header starts its left slot at the window edge, so there the
-   * icon stays centred in its 48 pt box.
+   * icon stays centred in its 48 pt box. On Android it also keeps the gap after it that puts the
+   * title at the stack's title inset (`leadingTitleGap`).
    */
   leading?: boolean;
 }) {
@@ -105,6 +126,7 @@ export function HeaderIconButton({
       role="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
+      style={leading ? { marginEnd: leadingTitleGap() } : undefined}
       className={cn(
         'size-12 justify-center active:opacity-60',
         leading && Platform.OS !== 'web' ? 'items-start' : 'items-center',

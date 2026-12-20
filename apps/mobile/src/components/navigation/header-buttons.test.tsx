@@ -2,7 +2,12 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Plus } from 'lucide-react-native';
 import * as React from 'react';
 
-import { HeaderBackButton, HeaderIconButton, HeaderTextButton } from './header-buttons';
+import {
+  HeaderBackButton,
+  HeaderIconButton,
+  HeaderTextButton,
+  leadingTitleGap,
+} from './header-buttons';
 
 describe('header buttons (audit P15)', () => {
   it('Cancel is a labelled button that runs on tap', async () => {
@@ -34,5 +39,11 @@ describe('header buttons (audit P15)', () => {
     expect(back).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Back' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Add rule' })).toBeOnTheScreen();
+  });
+
+  it('a step title starts at the stack title inset: 16 + 48 + 8 = 72 on Android', () => {
+    expect(leadingTitleGap('android')).toBe(8);
+    expect(leadingTitleGap('ios')).toBe(0);
+    expect(leadingTitleGap('web')).toBe(0);
   });
 });
