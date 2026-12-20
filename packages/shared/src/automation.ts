@@ -514,10 +514,22 @@ export interface RuleInput {
   actions: readonly RuleAction[];
 }
 
-/** Name of a rule saved with an empty name: the first 40 characters of its sentence. */
+/**
+ * Name of a rule saved with an empty name (and the Name field's placeholder): its sentence, or
+ * when that is over 40 characters, its start cut at the last whole word with "…", the ellipsis
+ * included in the 40 ("When all subtasks are done, move the…", never "…move the tas"). A
+ * sentence with no space in its second half is cut at 39 characters.
+ */
 export function defaultRuleName(sentence: string): string {
   const s = sentence.trim();
-  return s.length <= RULE_LIMITS.name ? s : s.slice(0, RULE_LIMITS.name).trimEnd();
+  const max = RULE_LIMITS.name;
+  if (s.length <= max) return s;
+  let room = s.slice(0, max - 1);
+  // Never keep half of a character that takes two UTF-16 units (an emoji in a name).
+  if (/[\uD800-\uDBFF]$/u.test(room)) room = room.slice(0, -1);
+  const space = s[max - 1] === ' ' ? room.length : room.lastIndexOf(' ');
+  const cut = space >= max / 2 ? room.slice(0, space) : room;
+  return `${cut.replace(/[\s,;:.]+$/u, '')}…`;
 }
 
 /** Thrown when a rule doesn't validate (`errors` say where). */

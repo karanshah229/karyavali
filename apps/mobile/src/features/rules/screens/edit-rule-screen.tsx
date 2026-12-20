@@ -15,6 +15,7 @@ import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import {
+  defaultRuleName,
   isRuleActive,
   liveFieldDef,
   PRIORITIES,
@@ -466,7 +467,7 @@ function Editor({
             onChangeText={(name) => edit({ type: 'name', name })}
             editable={!readOnly}
             maxLength={RULE_LIMITS.name}
-            placeholder={draft.trigger ? sentence.slice(0, RULE_LIMITS.name) : RS.editor.name}
+            placeholder={draft.trigger ? defaultRuleName(sentence) : RS.editor.name}
             placeholderTextColor={colors.mutedForeground}
             accessibilityLabel={RS.editor.name}
             {...nameKeys}

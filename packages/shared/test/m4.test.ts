@@ -6,6 +6,7 @@ import {
   buildImportJob,
   buildImportPayload,
   buildRule,
+  defaultRuleName,
   buildTemplateFromProject,
   BUILT_IN_TEMPLATES,
   conditionsMatch,
@@ -298,6 +299,25 @@ describe('automation rules', () => {
     ).toBe('choose_value');
   });
 
+  it('cuts a long default rule name at a whole word with an ellipsis, within 40', () => {
+    expect(defaultRuleName('When all subtasks are done, move the task to Done.')).toBe(
+      'When all subtasks are done, move the…',
+    );
+    expect(defaultRuleName('  When a task is created, pin it.  ')).toBe(
+      'When a task is created, pin it.',
+    );
+    // Exactly 40 stays whole; a word ending at 39 is kept whole.
+    expect(defaultRuleName('a'.repeat(40))).toBe('a'.repeat(40));
+    expect(defaultRuleName(`${'a'.repeat(39)} more`)).toBe(`${'a'.repeat(39)}…`);
+    // No space in the second half: cut at 39, still 40 with the ellipsis.
+    expect(defaultRuleName('x'.repeat(60))).toBe(`${'x'.repeat(39)}…`);
+    // Never half an emoji.
+    const emoji = defaultRuleName(`${'y'.repeat(38)}😀😀😀`);
+    expect(emoji).toBe(`${'y'.repeat(38)}…`);
+    for (const s of ['When all subtasks are done, move the task to Done.', 'x'.repeat(60)])
+      expect(defaultRuleName(s).length).toBeLessThanOrEqual(40);
+  });
+
   it('builds a rule with the sentence as the default name', () => {
     const names = {
       status: (id: string) => columns.find((c) => c.id === id)?.name ?? null,
@@ -318,7 +338,7 @@ describe('automation rules', () => {
       'When a task moves to Review, if priority is High or Urgent, assign Amit and set the due date to in 2 days.',
     );
     const doc = buildRule({ ...input, order: 'a0', sentence }, project, 'owner', NOW);
-    expect(doc.name).toBe(sentence.slice(0, 40).trimEnd());
+    expect(doc.name).toBe('When a task moves to Review, if…');
     expect(doc.state).toBe('active');
     expect(() =>
       buildRule({ ...input, actions: [], order: 'a0', sentence }, project, 'owner', NOW),

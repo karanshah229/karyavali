@@ -2807,7 +2807,7 @@ Container: **push**, for new rules too. The editor goes deeper (When, Only if, T
 | Nav | Leading / title / trailing | "Cancel" · "New rule" or "Edit rule" · "Save" | "Save" disabled until there is a "When" and at least one valid "Then" |
 | Paused banner (paused rules) | `Callout`, destructive tone (§15), alert icon | "Paused: {reason}. Fix the highlighted part, then turn it on." | — |
 | Summary | `Callout`, neutral tone (§15), with the Rules (lightning) icon so it does not read as a row | The rule as one sentence, live, picked values bold: "When a task moves to **Review**, if priority is **High or Urgent**, assign **Amit** and set the due date to **in 2 days**." Before a "When": "Choose what starts this rule." | Read by screen readers as plain text |
-| Field | Text | "Name", placeholder = the start of the sentence | Max 40. Left empty, the rule is saved with the first 40 characters of the sentence |
+| Field | Text | "Name", placeholder = the start of the sentence | Max 40. Left empty, the rule is saved with the start of the sentence cut at a whole word with "…", within 40 ("When all subtasks are done, move the…"); the placeholder shows the same |
 | Section "WHEN" | One row | Value or "Choose" (muted) | → When list (12B.7). Picking "A task moves to a status" or "A field changes" pushes the second list |
 | Section "ONLY IF" | Condition rows ("Priority is High or Urgent") with a trailing remove button (label "Remove condition") | — | Tap a row → its value picker. "+ Add condition" → Only if list; hidden at 3 |
 | | Footnote | "Optional. All must match." | — |
