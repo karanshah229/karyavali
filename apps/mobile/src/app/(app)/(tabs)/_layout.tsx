@@ -5,6 +5,7 @@ import { Platform, useWindowDimensions } from 'react-native';
 import { inboxBadgeLabel } from '@karyavali/shared';
 
 import { tabLabelFontSize } from '@/components/navigation/tab-label';
+import { resetTabToRoot } from '@/components/navigation/tab-root';
 import { TestIds } from '@/constants/test-ids';
 import { useUnreadCount } from '@/features/inbox';
 import { requestSearchFocus } from '@/features/search';
@@ -23,6 +24,9 @@ import { setAppBadge } from '@/lib/notify-native';
  * D4: the native Material 3 bar stays; its icon pill (active indicator) uses the primary tint and
  * the press ripple uses the primary colour, not the wallpaper (dynamic) colour Android picks by
  * default, which showed as a yellow highlight (F-3b).
+ *
+ * Tapping the open tab again pops its stack to the first screen (native). A stack that does not
+ * start there (a second shell pushed from task detail's project link) is reset to it (KD-31).
  */
 /** My Tasks is the home tab (ux-spec S1, A1). */
 export const unstable_settings = { initialRouteName: '(my-tasks)' };
@@ -51,11 +55,19 @@ export default function TabsLayout() {
       // every label visible (lost when Inbox became the 4th tab).
       labelVisibilityMode="labeled"
     >
-      <NativeTabs.Trigger name="(my-tasks)" indicatorColor={colors.primaryTint}>
+      <NativeTabs.Trigger
+        name="(my-tasks)"
+        indicatorColor={colors.primaryTint}
+        listeners={backToRoot}
+      >
         <NativeTabs.Trigger.Icon sf="checklist" md="checklist" />
         <NativeTabs.Trigger.Label>{S.shell.tabs.myTasks}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="(projects)" indicatorColor={colors.primaryTint}>
+      <NativeTabs.Trigger
+        name="(projects)"
+        indicatorColor={colors.primaryTint}
+        listeners={backToRoot}
+      >
         <NativeTabs.Trigger.Icon sf={{ default: 'folder', selected: 'folder.fill' }} md="folder" />
         <NativeTabs.Trigger.Label>{S.shell.tabs.projects}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
@@ -65,9 +77,11 @@ export default function TabsLayout() {
         indicatorColor={colors.primaryTint}
         // F-6: tapping Search while it is open focuses the search box. tabPress fires before the
         // tab switches, so isFocused() is true only for a repeat tap.
-        listeners={({ navigation }) => ({
+        listeners={({ navigation, route }) => ({
           tabPress: () => {
-            if (navigation.isFocused()) requestSearchFocus();
+            if (!navigation.isFocused()) return;
+            resetTabToRoot(navigation, route.name);
+            requestSearchFocus();
           },
         })}
       >
@@ -77,6 +91,7 @@ export default function TabsLayout() {
       <NativeTabs.Trigger
         name="(inbox)"
         indicatorColor={colors.primaryTint}
+        listeners={backToRoot}
         // iOS adds the badge value to the label natively; Android needs it spelled out (12.2).
         accessibilityLabel={
           Platform.OS === 'android' && badge
@@ -92,6 +107,7 @@ export default function TabsLayout() {
         name="(settings)"
         testID={TestIds.tabs.settings}
         indicatorColor={colors.primaryTint}
+        listeners={backToRoot}
       >
         <NativeTabs.Trigger.Icon
           sf={{ default: 'gearshape', selected: 'gearshape.fill' }}
@@ -102,6 +118,15 @@ export default function TabsLayout() {
     </NativeTabs>
   );
 }
+
+type TriggerListeners = NonNullable<React.ComponentProps<typeof NativeTabs.Trigger>['listeners']>;
+
+/** KD-31: a repeat tap (tabPress fires before a switch, so focused means repeat) reaches the root. */
+const backToRoot: TriggerListeners = ({ navigation, route }) => ({
+  tabPress: () => {
+    if (navigation.isFocused()) resetTabToRoot(navigation, route.name);
+  },
+});
 
 /** `#RRGGBB` plus alpha as `rgba()`; the ripple needs transparency to read as a press, not a fill. */
 function withAlpha(hex: string, alpha: number): string {
