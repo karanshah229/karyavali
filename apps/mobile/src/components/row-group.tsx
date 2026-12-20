@@ -34,12 +34,18 @@ const SEPARATOR = { height: StyleSheet.hairlineWidth };
 export function GroupItem({
   position,
   inset,
+  inGroup,
   className,
   testID,
   children,
 }: {
   position: GroupPosition;
   inset?: number;
+  /**
+   * The row sits in a `RowGroup`, which draws the gutter, fill and corners for all its rows; the
+   * item only draws the hairline.
+   */
+  inGroup?: boolean;
   className?: string;
   testID?: string;
   children: React.ReactNode;
@@ -50,9 +56,9 @@ export function GroupItem({
     <View
       testID={testID}
       className={cn(
-        'mx-gutter overflow-hidden bg-card',
-        first && 'rounded-t-group',
-        last && 'rounded-b-group',
+        !inGroup && 'mx-gutter overflow-hidden bg-card',
+        !inGroup && first && 'rounded-t-group',
+        !inGroup && last && 'rounded-b-group',
         className,
       )}
     >
@@ -64,6 +70,20 @@ export function GroupItem({
           accessibilityElementsHidden
         />
       )}
+      {children}
+    </View>
+  );
+}
+
+/**
+ * One inset rounded group for rows that are not virtualised (the Calendar agenda): 16 gutter,
+ * `--card` fill and radius 16 drawn once for the whole group, so no seam can open between rows
+ * whose heights fall between device pixels (large text). Its rows are `GroupItem`s with `inGroup`,
+ * which draw only the inset hairline.
+ */
+export function RowGroup({ testID, children }: { testID?: string; children: React.ReactNode }) {
+  return (
+    <View testID={testID} className="mx-gutter overflow-hidden rounded-group bg-card">
       {children}
     </View>
   );

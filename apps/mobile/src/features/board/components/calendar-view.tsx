@@ -22,7 +22,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { EmptyRow, EmptyState } from '@/components/empty-state';
 import { GroupHeader } from '@/components/group-header';
-import { GroupItem, groupPositionAt, type GroupPosition } from '@/components/row-group';
+import { GroupItem, groupPositionAt, RowGroup, type GroupPosition } from '@/components/row-group';
 import { FAB_CLEARANCE } from '@/components/ui/fab';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -468,22 +468,22 @@ export function CalendarView({
             ) : agenda.length === 0 ? (
               // An empty day is one muted row in the day's group, "Add task" as its last row
               // (audit P14).
-              <>
-                <GroupItem position={canEdit ? 'first' : 'only'} inset={0}>
+              <RowGroup>
+                <GroupItem position={canEdit ? 'first' : 'only'} inset={0} inGroup>
                   <EmptyRow testID={TestIds.calendar.nothingDue} text={LS.calendar.nothingDue} />
                 </GroupItem>
                 {canEdit ? (
-                  <GroupItem position="last" inset={TASK_ROW_TEXT_INSET}>
+                  <GroupItem position="last" inset={TASK_ROW_TEXT_INSET} inGroup>
                     <Pressable
                       testID={TestIds.calendar.addTask}
                       onPress={() => onAddTask(selected)}
                       role="button"
                       accessibilityLabel={LS.calendar.addTask.replace('+ ', '')}
-                      className="min-h-12 flex-row items-center gap-2 pl-3 pr-gutter active:bg-accent"
+                      className="min-h-12 flex-row items-center pl-1 pr-gutter active:bg-accent"
                       android_ripple={{ borderless: false }}
                     >
-                      {/* In the column of the agenda rows' status icons. */}
-                      <View className="size-8 items-center justify-center">
+                      {/* In the 48 leading column of the agenda rows, like "Add task" in List view. */}
+                      <View className="size-12 items-center justify-center">
                         <Icon as={Plus} size="md" scaleWithText className="text-primary" />
                       </View>
                       <Text className="flex-1 text-primary">
@@ -492,21 +492,23 @@ export function CalendarView({
                     </Pressable>
                   </GroupItem>
                 ) : null}
-              </>
+              </RowGroup>
             ) : (
-              agenda.map((t, i) => (
-                <AgendaRow
-                  key={t.id}
-                  testID={TestIds.calendar.row(t.id)}
-                  position={groupPositionAt(i, agenda.length)}
-                  task={t}
-                  info={infos.get(t.id)}
-                  draggable={canEdit && t.kind !== 'mirror' && !t.archived}
-                  dimmed={drag?.id === t.id}
-                  api={dragApi}
-                  onAction={onAction}
-                />
-              ))
+              <RowGroup>
+                {agenda.map((t, i) => (
+                  <AgendaRow
+                    key={t.id}
+                    testID={TestIds.calendar.row(t.id)}
+                    position={groupPositionAt(i, agenda.length)}
+                    task={t}
+                    info={infos.get(t.id)}
+                    draggable={canEdit && t.kind !== 'mirror' && !t.archived}
+                    dimmed={drag?.id === t.id}
+                    api={dragApi}
+                    onAction={onAction}
+                  />
+                ))}
+              </RowGroup>
             )}
             {/* The string carries its own " · {n}" (word order differs by language). */}
             <GroupHeader
@@ -515,8 +517,9 @@ export function CalendarView({
               expanded={noDateOpen}
               onToggle={() => setNoDateOpen((v) => !v)}
             />
-            {noDateOpen
-              ? undated.map((t, i) => (
+            {noDateOpen && undated.length > 0 ? (
+              <RowGroup>
+                {undated.map((t, i) => (
                   <AgendaRow
                     key={t.id}
                     testID={TestIds.calendar.noDateRow(t.id)}
@@ -528,8 +531,9 @@ export function CalendarView({
                     api={dragApi}
                     onAction={onAction}
                   />
-                ))
-              : null}
+                ))}
+              </RowGroup>
+            ) : null}
           </>
         )}
       </ScrollView>
@@ -574,7 +578,11 @@ type DragApi = {
   cancel(): void;
 };
 
-/** Agenda / undated row (9.2 look): long-press lifts it to drop on a day. */
+/**
+ * Agenda / undated row (9.2 look): long-press lifts it to drop on a day. Same frame as a task row
+ * (`TaskRowFrame`): the 48 leading column holds the status at 24, growing with the text like the
+ * completion circle (KD-13), so the title starts at `TASK_ROW_TEXT_INSET` at every text size.
+ */
 function AgendaRow({
   testID,
   position,
@@ -647,7 +655,7 @@ function AgendaRow({
   ];
 
   return (
-    <GroupItem position={position} inset={TASK_ROW_TEXT_INSET}>
+    <GroupItem position={position} inset={TASK_ROW_TEXT_INSET} inGroup>
       <GestureDetector gesture={gesture}>
         <View
           testID={testID}
@@ -665,16 +673,17 @@ function AgendaRow({
             onMenu: () => onAction(task, { kind: 'menu' }),
           })}
           style={{ opacity: dimmed ? 0.35 : 1 }}
-          className="flex-row items-start gap-2 py-2 pl-3 pr-gutter"
+          className="min-h-12 flex-row items-start pl-1"
         >
-          <View className="size-8 items-center justify-center">
+          <View className="size-12 items-center justify-center">
             <Icon
               as={STATUS_ICON[task.statusCategory]}
-              size="md"
+              size="lg"
+              scaleWithText
               className={STATUS_CLASS[task.statusCategory]}
             />
           </View>
-          <View className="flex-1 gap-1">
+          <View className="flex-1 gap-1 py-3 pr-gutter">
             <View className="flex-row items-center gap-2">
               {time ? (
                 <Text variant="footnote" className="font-semibold text-muted-foreground">

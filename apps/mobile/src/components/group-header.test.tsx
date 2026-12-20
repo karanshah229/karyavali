@@ -4,7 +4,7 @@ import * as React from 'react';
 import { Text } from 'react-native';
 
 import { GroupHeader } from './group-header';
-import { GroupItem, groupPosition, groupPositionAt } from './row-group';
+import { GroupItem, groupPosition, groupPositionAt, RowGroup } from './row-group';
 
 describe('GroupHeader', () => {
   it('reads "Name · n" as a heading when it does not fold', async () => {
@@ -99,5 +99,28 @@ describe('row groups', () => {
       </GroupItem>,
     );
     expect(count()).toBe(2);
+  });
+
+  it('a RowGroup draws the fill once; its rows draw only the hairline (no seam between rows)', async () => {
+    await render(
+      <RowGroup testID="group">
+        <GroupItem testID="a" position="first" inset={52} inGroup>
+          <Text>A</Text>
+        </GroupItem>
+        <GroupItem testID="b" position="last" inset={52} inGroup>
+          <Text>B</Text>
+        </GroupItem>
+      </RowGroup>,
+    );
+    const cls = (id: string) => String(screen.getByTestId(id).props.className ?? '');
+    expect(cls('group')).toContain('bg-card');
+    expect(cls('group')).toContain('rounded-group');
+    for (const id of ['a', 'b']) {
+      expect(cls(id)).not.toContain('bg-card');
+      expect(cls(id)).not.toContain('mx-gutter');
+      expect(cls(id)).not.toContain('rounded');
+    }
+    // The second row still draws its inset hairline.
+    expect(screen.getByTestId('b').children).toHaveLength(2);
   });
 });

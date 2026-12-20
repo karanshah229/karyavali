@@ -38,6 +38,15 @@ jest.mock('react-native-reanimated', () => {
     useAnimatedScrollHandler: () => () => undefined,
   };
 });
+// react-native's jest setup reports font scale 2; this test file sets it where it matters (the
+// module the hook comes from: spying on the barrel export does not reach components).
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: jest.fn(() => ({ width: 750, height: 1334, scale: 2, fontScale: 2 })),
+}));
+const useWindowDimensions = (
+  jest.requireMock('react-native/Libraries/Utilities/useWindowDimensions') as { default: jest.Mock }
+).default;
 jest.mock('expo-localization', () => ({ getCalendars: () => [{ firstWeekday: 2 }] }));
 jest.mock('react-native-gesture-handler', () => {
   const chain: Record<string, unknown> = new Proxy({}, { get: () => () => chain }) as Record<
@@ -240,5 +249,23 @@ describe('CalendarView (12A.11)', () => {
     const number = within(screen.getByTestId(TestIds.calendar.day(today))).getByText(date);
     expect(number.props.numberOfLines).toBe(1);
     expect(number.props.maxFontSizeMultiplier).toBe(DAY_NUMBER_MAX_FONT_SCALE);
+  });
+
+  it('agenda rows use the task row frame: the status grows with the text like the circle', async () => {
+    const due = makeTask({ id: 'due', title: 'Pay rent', dueAt: ts(new Date().setHours(12)) });
+    const iconSizes = async (fontScale: number) => {
+      useWindowDimensions.mockReturnValue({ width: 412, height: 915, scale: 2.625, fontScale });
+      await render(<CalendarView {...base} tasks={[due]} />);
+      type Node = { props: Record<string, unknown>; children: unknown[] };
+      const row = screen.getByTestId(TestIds.calendar.row('due')) as unknown as Node;
+      // The 48 leading column of a task row, then the status icon in it.
+      const leading = row.children[0] as Node;
+      expect(leading.props.className).toContain('size-12');
+      return leading.children.map((icon) => (icon as Node).props.width);
+    };
+    // 24 like the completion circle at 100 %, 36 at 200 % (capped at 1.5x, KD-13).
+    expect(await iconSizes(1)).toEqual([24]);
+    expect(await iconSizes(2)).toEqual([36]);
+    useWindowDimensions.mockReturnValue({ width: 750, height: 1334, scale: 2, fontScale: 2 });
   });
 });
