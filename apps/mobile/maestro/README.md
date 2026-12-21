@@ -56,7 +56,7 @@ Firebase phone-auth test numbers on `karyavali-dev` (no SMS; the codes are dev-o
 |---|---|---|
 | 1 | +91 90000 00001 | Main user: onboarding, profile, appearance, people |
 | 2 | +91 90000 00002 | Second user (the emulator in two-user runs); "On Karyavali" contact |
-| 3 | +91 90000 00003 | Spare |
+| 3 | +91 90000 00003 | Spare in Maestro; owns the Play store demo projects ("Moving house", "Family trip") that `scripts/store-graphics.mjs --capture` signs in to on the web |
 | 4 | +91 90000 00004 | Screenshot and accessibility tour |
 | 5 | +91 90000 00005 | Never signs in: the "Not on Karyavali yet" contact. Do not use it to sign in |
 

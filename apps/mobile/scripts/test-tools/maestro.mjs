@@ -7,7 +7,7 @@
  *   KV_PHONE_<n>  n = 1..5    national digits, default 900000000<n>
  *   KV_CODE_<n> / KV_CODE     default 123456
  *   KV_NAME_<n>               profile name used on a first sign-in
- * Roles: 1 main user, 2 second user (emulator in two-user runs), 3 spare, 4 screenshot/a11y tour,
+ * Roles: 1 main user, 2 second user (emulator in two-user runs), 3 spare (store screenshots on the web), 4 screenshot/a11y tour,
  * 5 never signs in (the "Not on Karyavali yet" contact).
  */
 import { execFile, spawn, spawnSync } from 'node:child_process';
