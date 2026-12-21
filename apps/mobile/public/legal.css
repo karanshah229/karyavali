@@ -1,0 +1,95 @@
+/* Public pages (privacy policy, terms, account deletion): plain CSS, no build step.
+   Colours from .ai/design/design-tokens.md (light / dark). */
+:root {
+  --bg: #f2f4f7;
+  --card: #ffffff;
+  --text: #0b1220;
+  --muted: #5b6472;
+  --line: #dce1e8;
+  --accent: #0062c4;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0a0a0c;
+    --card: #1a1a1d;
+    --text: #f2f4f7;
+    --muted: #a0a7b4;
+    --line: #2e2f35;
+    --accent: #4da3ff;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    16px/1.6 system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+}
+main {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 2rem 1rem 4rem;
+}
+h1 {
+  font-size: 1.75rem;
+  line-height: 1.25;
+  margin: 0 0 0.5rem;
+}
+h2 {
+  font-size: 1.125rem;
+  margin: 0 0 0.5rem;
+}
+section {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  padding: 1rem 1.25rem;
+  margin-top: 1rem;
+}
+p,
+li,
+td {
+  color: var(--muted);
+}
+strong {
+  color: var(--text);
+}
+ul,
+ol {
+  padding-left: 1.25rem;
+  margin: 0.5rem 0;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+th,
+td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.5rem 0.5rem 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+a {
+  color: var(--accent);
+}
+.lead {
+  margin-top: 0;
+}
+footer {
+  margin-top: 2rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+footer a + a {
+  margin-left: 1rem;
+}
