@@ -1,0 +1,39 @@
+{
+  "$comment": "Firebase Authentication templates (KD-32). Apply with: node scripts/auth-templates.mjs --project <id> [--dry-run]. Only the fields Firebase lets us change are here; see .ai/process/auth-templates.md.",
+  "defaultLocale": "en",
+  "email": {
+    "verifyEmailTemplate": {
+      "senderDisplayName": "Karyavali",
+      "senderLocalPart": "noreply",
+      "replyTo": "noreply",
+      "subject": "Confirm your email for Karyavali"
+    },
+    "resetPasswordTemplate": {
+      "senderDisplayName": "Karyavali",
+      "senderLocalPart": "noreply",
+      "replyTo": "noreply",
+      "subject": "Reset your Karyavali password",
+      "bodyFormat": "HTML",
+      "body": [
+        "<p>Hi,</p>",
+        "<p>We got a request to reset the Karyavali password for %EMAIL%. If it was you, choose a new password here:</p>",
+        "<p><a href='%LINK%'>Choose a new password</a></p>",
+        "<p>Or paste this link into your browser: %LINK%</p>",
+        "<p>If you didn't ask for this, you can ignore this email. Your password stays the same.</p>",
+        "<p>Karyavali</p>"
+      ]
+    },
+    "changeEmailTemplate": {
+      "senderDisplayName": "Karyavali",
+      "senderLocalPart": "noreply",
+      "replyTo": "noreply",
+      "subject": "Your Karyavali sign-in email was changed"
+    },
+    "revertSecondFactorAdditionTemplate": {
+      "senderDisplayName": "Karyavali",
+      "senderLocalPart": "noreply",
+      "replyTo": "noreply",
+      "subject": "2-step verification was added to your Karyavali account"
+    }
+  }
+}
