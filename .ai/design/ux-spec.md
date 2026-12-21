@@ -251,7 +251,7 @@ ID prefixes: O onboarding, S shell, P profile, T tasks, J projects, X search, I 
 | J12 | Members | Roles, remove, leave, transfer ownership | Facepile; J5 | Push | M2 |
 | P7 | Notifications | Push toggles, reminder lead time | P1 | Push | M2 |
 | P8 | Number changed | Choose what happens to old-number tasks | Contacts refresh detects change; Inbox item | Sheet (medium, not swipe-dismissable) | M2 |
-| T14 | Attachment viewer | Full-screen photo viewer; files open in the system preview | Attachment tile; comment thumbnail; cover | Full-screen modal | M2 |
+| T14 | Attachment viewer | Full-screen slideshow of all the task's attachments: photos full size, files as a card with "Open" (system preview) (KD-33) | Attachment tile; comment thumbnail; cover | Full-screen modal | M2 |
 | J13 | Member history | Membership events of one project | J12 "Show all" | Push | M2 |
 | — | Saved filters | Save and reuse filters | J4 "Save filter"; My Tasks "Save current view" | Chips in J3; items in the My Tasks menu; name dialog (12.14) | M2 |
 | T15 | Project picker | Add the task to other projects as a Linked task, or pick where to move it | T3 ⋯ "Show in another project", "Move to project" | Sheet (medium, expands) | M3 |
@@ -1389,7 +1389,7 @@ Limits (decisions-log 2026-12-05): 10 MB per file, images compressed on the phon
 | Header | "ATTACHMENTS · {n}" | Heading |
 | Grid | 3 columns of square tiles, 8 pt gaps, radius 10 | First 6 tiles, then "Show all ({n})" expands in place |
 | Image tile | Thumbnail, cropped to fill. Cover image: small "Cover" label bottom-left | Tap → T14 viewer |
-| File tile | File-type icon, name (2 lines, middle-truncated), size ("2.4 MB") on `--muted` | Tap → system preview (12.9) |
+| File tile | File-type icon, name (2 lines, middle-truncated), size ("2.4 MB") on `--muted` | Tap → T14 viewer at its file card; "Open" there → system preview (12.9, KD-33) |
 | Add tile | Dashed outline, plus icon, "Add" | Menu: "Take photo", "Choose photos", "Choose file". Owner and Members only |
 
 Long-press a tile: "Open", "Share", "Set as cover" / "Remove cover" (images; Owner and Members), "Delete" (uploader or Owner; red). Delete alert: "Delete {name}?" / "It will be removed for everyone." / "Delete" · "Cancel".
@@ -1674,25 +1674,31 @@ testIDs: `complete-blocked.dialog`, `complete-blocked.confirm`, `complete-blocke
 
 ### 12.9 T14 Attachment viewer  M2b
 
-Entry: image tile, comment thumbnail, T3 cover.
+Entry: any attachment tile (image or file), comment thumbnail, T3 cover. Opens at the attachment tapped.
 
 Container: full-screen modal (iOS `fullScreenModal`, Android full-screen dialog), black background in both themes.
 
+**Slideshow (KD-33).** The viewer pages through **all** the task's attachments in the grid's order (photos, PDFs and other files alike; comment attachments included, as in the grid), and "{n} of {m}" counts all of them. Before KD-33 it paged through photos only (swipe, and arrow keys on web) and file tiles went straight to the system preview.
+
 | Region | Content | Behaviour |
 |---|---|---|
-| Top bar (fades after 3 s, tap image to toggle) | "Close" (×) · "{n} of {m}" · ⋯ | ⋯: "Share", "Save to Photos" (iOS) / "Save to device" (Android), "Set as cover" / "Remove cover" (Owner and Members), "Delete" (uploader or Owner, red) |
-| Image | Fit to screen | Pinch to zoom up to 4×; double-tap zooms to 2× and back; swipe left/right between the task's images; swipe down closes |
+| Top bar (over a photo fades after 3 s, tap the photo to toggle; over a file it stays) | "Close" (×) · "{n} of {m}" · ⋯ | ⋯: "Share", "Save to Photos" (iOS) / "Save to device" (Android) (photos), "Set as cover" / "Remove cover" (photos; Owner and Members), "Delete" (uploader or Owner, red) |
+| Previous / Next arrows | 48 pt circles (black 60 %, white chevron) at the left and right edges, vertically centred; shown and hidden with the top bar; absent with one attachment | Page one back / forward. At the first / last attachment that arrow is dimmed (35 %) and does nothing. Labels "Previous attachment" / "Next attachment" |
+| Photo | Fit to screen | Pinch to zoom up to 4×; double-tap zooms to 2× and back; swipe left/right pages; swipe down closes |
+| File (PDF, documents, anything without a photo thumbnail) | `--card` group (radius 16, max 360 wide) centred, 72 from the screen sides (clear of the arrows): file-type icon tile, name (wraps, not truncated), size, primary "Open" | "Open" downloads and opens the file as below (spinner on the button meanwhile). Still uploading / waiting / failed: that state ("Waiting to upload"…) replaces "Open". Swipe left/right pages; swipe down closes |
 | Bottom caption | "{uploader} · {date}" and, for comment attachments, "In a comment" (tap → closes and scrolls to it) | — |
 
-Files (PDF, documents): no in-app viewer. Tapping a file tile downloads it to the app cache with a progress ring on the tile, then opens iOS Quick Look or the Android "Open with" chooser. No app can open it: "No app on this phone can open this file." · "Share". Offline and not downloaded before: "Connect to the internet to open this file." on the tile.
+Web: Left / Right arrow keys page, + / − and the wheel zoom a photo, moving the mouse brings the bars back. Focus and screen-reader order: Close, ⋯, Previous, the photo or file card (and its "Open"), Next, caption.
+
+Files (PDF, documents): no in-app file viewer; the card's "Open" downloads the file to the app cache, then opens iOS Quick Look or the Android "Open with" chooser (web: the browser downloads it). No app can open it: "No app on this phone can open this file." · "Share" (a toast inside the viewer). Offline and not downloaded before: "Connect to the internet to open this file." under the card and on the tile.
 
 Saving: iOS asks for add-only Photos access the first time; Android 10+ saves to Pictures/Karyavali without a permission. iOS access denied: alert "Photos access is off" / "Turn on Photos access for Karyavali in Settings to save." / "Open Settings" · "Cancel".
 
 Deleted while open (by someone else): the viewer moves to the next photo, or closes if it was the last, and the grid no longer shows it. No alert.
 
-Accessibility: image label "Photo, added by Amit on 3 Dec, 2 of 5". With a screen reader, the top bar stays visible (no auto-fade), and swipe-between is replaced by "Next photo" / "Previous photo" actions. Zoom is available through the actions "Zoom in" / "Zoom out".
+Accessibility: image label "Photo, added by Amit on 3 Dec, 2 of 5"; file card label "invoice.pdf, 2.4 MB, added by Amit on 3 Dec, 3 of 5". With a screen reader, the top bar and arrows stay visible (no auto-fade); the arrow buttons replace swiping. Zoom is available through the actions "Zoom in" / "Zoom out".
 
-testIDs: `viewer.screen`, `viewer.close`, `viewer.counter`, `viewer.more`, `viewer.share`, `viewer.save`, `viewer.set-cover`, `viewer.delete`, `viewer.caption`.
+testIDs: `viewer.screen`, `viewer.close`, `viewer.counter`, `viewer.more`, `viewer.share`, `viewer.save`, `viewer.set-cover`, `viewer.delete`, `viewer.caption`, `viewer.previous`, `viewer.next`, `viewer.file`, `viewer.open`.
 
 ### 12.10 J12 Members  M2a
 

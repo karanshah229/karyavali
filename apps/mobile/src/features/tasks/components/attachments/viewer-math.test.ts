@@ -1,8 +1,11 @@
 import {
+  canPage,
   clampScale,
   MAX_ZOOM,
   nextIndex,
   shouldClose,
+  slideIndex,
+  slideKind,
   swipeDirection,
   viewerCaptionDate,
 } from './viewer-math';
@@ -36,6 +39,37 @@ describe('viewer gestures', () => {
     expect(nextIndex(2, 1, 3)).toBe(2);
     expect(nextIndex(1, 1, 3)).toBe(2);
     expect(nextIndex(0, 1, 0)).toBe(0);
+  });
+
+  it('disables the arrow at each end, and both with one attachment (KD-33)', () => {
+    expect(canPage(0, -1, 3)).toBe(false);
+    expect(canPage(0, 1, 3)).toBe(true);
+    expect(canPage(1, -1, 3)).toBe(true);
+    expect(canPage(2, 1, 3)).toBe(false);
+    expect(canPage(0, 1, 1)).toBe(false);
+    expect(canPage(0, -1, 1)).toBe(false);
+    expect(canPage(0, 1, 0)).toBe(false);
+  });
+
+  it('shows photos full size and every other type as a file card (KD-33)', () => {
+    expect(slideKind({ mime: 'image/jpeg', thumbPath: 't' })).toBe('image');
+    expect(slideKind({ mime: 'image/png', thumbPath: 't' })).toBe('image');
+    expect(slideKind({ mime: 'image/heic', thumbPath: null })).toBe('file');
+    expect(slideKind({ mime: 'application/pdf', thumbPath: null })).toBe('file');
+    expect(slideKind({ mime: 'text/plain', thumbPath: null })).toBe('file');
+    expect(slideKind({ mime: 'application/zip', thumbPath: null })).toBe('file');
+  });
+
+  it('keeps the place when the open attachment is deleted, and closes after the last', () => {
+    const ids = ['a', 'b', 'c'];
+    expect(slideIndex(ids, { id: 'b', index: 1 })).toBe(1);
+    // Moved in the list (an earlier one deleted): follows the attachment.
+    expect(slideIndex(['b', 'c'], { id: 'b', index: 1 })).toBe(0);
+    // Deleted while open: the next one takes its place.
+    expect(slideIndex(['a', 'c'], { id: 'b', index: 1 })).toBe(1);
+    // The last one deleted: the one before it.
+    expect(slideIndex(['a', 'b'], { id: 'c', index: 2 })).toBe(1);
+    expect(slideIndex([], { id: 'a', index: 0 })).toBe(-1);
   });
 
   it('writes the caption date', () => {

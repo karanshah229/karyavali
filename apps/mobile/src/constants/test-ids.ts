@@ -884,6 +884,11 @@ export const TestIds = {
     setCover: 'viewer.set-cover',
     delete: 'viewer.delete',
     caption: 'viewer.caption',
+    /** KD-33: slideshow arrows and the file card. */
+    previous: 'viewer.previous',
+    next: 'viewer.next',
+    file: 'viewer.file',
+    open: 'viewer.open',
   },
   // ---------------------------------------------------------------------------------------------
   // M2b · mobile-m2b reach section: Inbox (I1), welcome card, push priming, P7, P8. ux-spec

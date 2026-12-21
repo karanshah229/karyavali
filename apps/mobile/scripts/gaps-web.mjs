@@ -181,6 +181,42 @@ await check('W13 photo viewer: wheel, keys, fading bar', async () => {
   assert.equal(new URL(page.url()).pathname, taskPath);
 });
 
+await check('W13b slideshow of photos and files: arrows, keys, file card (KD-33)', async () => {
+  await goto(taskPath, 'task.screen');
+  const tiles = page.locator('[data-testid^="task.attachment-"]:not([data-testid$="-add"])');
+  const count = await tiles.count();
+  await id('task.attachment-add').click();
+  const chooser = page.waitForEvent('filechooser');
+  await text('Choose file').click();
+  await (
+    await chooser
+  ).setFiles({ name: 'kd33-notes.txt', mimeType: 'text/plain', buffer: Buffer.from('KD-33') });
+  await tiles.nth(count).waitFor();
+  await page.waitForTimeout(4000);
+  // A file tile opens the viewer at its card, last of the slideshow.
+  await tiles.nth(count).click();
+  await id('viewer.file').waitFor();
+  const total = count + 1;
+  assert.equal(await id('viewer.counter').innerText(), `${total} of ${total}`);
+  assert.equal(await id('viewer.next').getAttribute('aria-disabled'), 'true', 'next dimmed at end');
+  await page.screenshot({ path: path.join(out, 'slideshow-file.png') });
+  // The bars stay over a file.
+  await page.waitForTimeout(3600);
+  await id('viewer.counter').waitFor();
+  await id('viewer.previous').click();
+  assert.equal(await id('viewer.counter').innerText(), `${count} of ${total}`);
+  assert.equal(await id('viewer.file').count(), 0, 'a photo before the file');
+  await page.keyboard.press('ArrowRight');
+  await id('viewer.file').waitFor();
+  for (let n = 1; n < total; n += 1) await page.keyboard.press('ArrowLeft');
+  assert.equal(await id('viewer.counter').innerText(), `1 of ${total}`);
+  assert.equal(await id('viewer.previous').getAttribute('aria-disabled'), 'true');
+  await id('viewer.next').click();
+  assert.equal(await id('viewer.counter').innerText(), `2 of ${total}`);
+  await page.goBack();
+  await gone(page.getByTestId('viewer.screen'));
+});
+
 await check('W12 webcam photo', async () => {
   await goto(taskPath, 'task.screen');
   const tiles = page.locator('[data-testid^="task.attachment-"]:not([data-testid$="-add"])');

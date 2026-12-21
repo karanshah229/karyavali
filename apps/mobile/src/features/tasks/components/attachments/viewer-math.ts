@@ -1,4 +1,6 @@
-/** Pure gesture maths for T14 (worklet-safe: no closures over React state). */
+/** Pure gesture and paging maths for T14 (worklet-safe: no closures over React state). */
+
+import { isImageMime } from '@karyavali/shared';
 
 import { formatDate } from '@/i18n';
 
@@ -38,6 +40,29 @@ export function swipeDirection(
 export function nextIndex(index: number, delta: number, count: number): number {
   if (count <= 0) return 0;
   return Math.min(count - 1, Math.max(0, index + delta));
+}
+
+/** Whether paging by delta moves anywhere: false at the ends, so that arrow is disabled (KD-33). */
+export function canPage(index: number, delta: number, count: number): boolean {
+  return nextIndex(index, delta, count) !== index;
+}
+
+/**
+ * How T14 shows an attachment (KD-33): a photo with a thumbnail full size, anything else (PDFs,
+ * documents, images without a thumbnail) as a file card. Same test as the grid tile.
+ */
+export function slideKind(a: { mime: string; thumbPath: string | null }): 'image' | 'file' {
+  return isImageMime(a.mime) && !!a.thumbPath ? 'image' : 'file';
+}
+
+/**
+ * The slide to show: where the open attachment is now, or, when it was deleted while open, the
+ * same position (the next one), clamped to the last. -1 when nothing is left (the viewer closes).
+ */
+export function slideIndex(ids: readonly string[], pos: { id: string; index: number }): number {
+  if (ids.length === 0) return -1;
+  const found = ids.indexOf(pos.id);
+  return found >= 0 ? found : Math.min(Math.max(0, pos.index), ids.length - 1);
 }
 
 /** "3 Dec" (year when not this year). */

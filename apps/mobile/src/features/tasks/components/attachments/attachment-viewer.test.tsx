@@ -76,29 +76,63 @@ const photo = {
   createdAtMs: 1,
 } as unknown as AttachmentDoc;
 
+const pdf = {
+  ...photo,
+  id: 'a2',
+  name: 'invoice.pdf',
+  mime: 'application/pdf',
+  size: 2_400_000,
+  storagePath: 'attachments/home/t1/a2/file',
+  thumbPath: null,
+} as unknown as AttachmentDoc;
+
+const zip = {
+  ...photo,
+  id: 'a3',
+  name: 'plans.zip',
+  mime: 'application/zip',
+  size: 5000,
+  storagePath: 'attachments/home/t1/a3/file',
+  thumbPath: null,
+} as unknown as AttachmentDoc;
+
+type ViewerProps = React.ComponentProps<typeof AttachmentViewer>;
+
+async function renderViewer(overrides: Partial<ViewerProps> = {}) {
+  const props: ViewerProps = {
+    items: [photo],
+    startId: 'a1',
+    coverId: null,
+    outbox: {},
+    directory: { person: () => ({ name: 'Karan' }) } as never,
+    viewerId: 'me',
+    canSetCover: false,
+    canDelete: () => false,
+    saveLabel: 'Save to Photos',
+    online: true,
+    opening: null,
+    notes: {},
+    onClose: jest.fn(),
+    onOpenFile: jest.fn(),
+    onShare: jest.fn(),
+    onSave: jest.fn(),
+    onToggleCover: jest.fn(),
+    onDelete: jest.fn(),
+    onShowComment: jest.fn(),
+    ...overrides,
+  };
+  return { props, view: await render(<AttachmentViewer {...props} />) };
+}
+
+const counter = () => screen.getByTestId(TestIds.viewer.counter).props.children;
+const disabled = (testID: string) =>
+  !!screen.getByTestId(testID).props.accessibilityState?.disabled;
+
 describe('AttachmentViewer ⋯ → Delete (F-4d vii)', () => {
   it('opens the delete alert inside the viewer Modal, above the photo', async () => {
     const onDelete = jest.fn();
     // No root PortalHost here: an alert sent to the app root would not render at all.
-    await render(
-      <AttachmentViewer
-        images={[photo]}
-        startId="a1"
-        coverId={null}
-        outbox={{}}
-        directory={{ person: () => ({ name: 'Karan' }) } as never}
-        viewerId="me"
-        canSetCover={false}
-        canDelete={() => true}
-        saveLabel="Save to Photos"
-        onClose={jest.fn()}
-        onShare={jest.fn()}
-        onSave={jest.fn()}
-        onToggleCover={jest.fn()}
-        onDelete={onDelete}
-        onShowComment={jest.fn()}
-      />,
-    );
+    await renderViewer({ canDelete: () => true, onDelete });
     await fireEvent.press(screen.getByTestId(TestIds.viewer.more));
     await act(async () => {
       fireEvent.press(screen.getByTestId(TestIds.viewer.delete));
@@ -118,25 +152,7 @@ describe('AttachmentViewer ⋯ → Delete (F-4d vii)', () => {
 describe('AttachmentViewer ⋯ → Save to Photos', () => {
   it('shows "Saved to Photos" on the viewer\'s own Toaster, inside the Modal', async () => {
     const onSave = jest.fn().mockResolvedValue('saved');
-    await render(
-      <AttachmentViewer
-        images={[photo]}
-        startId="a1"
-        coverId={null}
-        outbox={{}}
-        directory={{ person: () => ({ name: 'Karan' }) } as never}
-        viewerId="me"
-        canSetCover={false}
-        canDelete={() => false}
-        saveLabel="Save to Photos"
-        onClose={jest.fn()}
-        onShare={jest.fn()}
-        onSave={onSave}
-        onToggleCover={jest.fn()}
-        onDelete={jest.fn()}
-        onShowComment={jest.fn()}
-      />,
-    );
+    await renderViewer({ onSave });
     expect(insideViewerModal(screen.getByTestId(`toaster-${VIEWER_TOASTER}`))).toBe(true);
     await fireEvent.press(screen.getByTestId(TestIds.viewer.more));
     await act(async () => {
@@ -144,5 +160,111 @@ describe('AttachmentViewer ⋯ → Save to Photos', () => {
     });
     expect(onSave).toHaveBeenCalledWith(photo);
     expect(toast).toHaveBeenCalledWith('Saved', { toasterId: VIEWER_TOASTER });
+  });
+});
+
+describe('AttachmentViewer slideshow (KD-33)', () => {
+  it('pages through photos and files in order with the arrows, dimmed at the ends', async () => {
+    await renderViewer({ items: [photo, pdf, zip] });
+    expect(counter()).toBe('1 of 3');
+    expect(disabled(TestIds.viewer.previous)).toBe(true);
+    expect(disabled(TestIds.viewer.next)).toBe(false);
+
+    await fireEvent.press(screen.getByTestId(TestIds.viewer.next));
+    expect(counter()).toBe('2 of 3');
+    expect(screen.getByTestId(TestIds.viewer.file)).toBeTruthy();
+    expect(screen.getByText('invoice.pdf')).toBeTruthy();
+    expect(screen.getByText('2.3 MB')).toBeTruthy();
+    expect(disabled(TestIds.viewer.previous)).toBe(false);
+
+    await fireEvent.press(screen.getByTestId(TestIds.viewer.next));
+    expect(counter()).toBe('3 of 3');
+    expect(screen.getByText('plans.zip')).toBeTruthy();
+    expect(disabled(TestIds.viewer.next)).toBe(true);
+
+    // At the end the arrow does nothing.
+    await fireEvent.press(screen.getByTestId(TestIds.viewer.next));
+    expect(counter()).toBe('3 of 3');
+
+    await fireEvent.press(screen.getByTestId(TestIds.viewer.previous));
+    await fireEvent.press(screen.getByTestId(TestIds.viewer.previous));
+    expect(counter()).toBe('1 of 3');
+    expect(screen.queryByTestId(TestIds.viewer.file)).toBeNull();
+  });
+
+  it('labels the arrows for screen readers', async () => {
+    await renderViewer({ items: [photo, pdf] });
+    expect(screen.getByLabelText('Next attachment')).toBeTruthy();
+    expect(screen.getByLabelText('Previous attachment')).toBeTruthy();
+  });
+
+  it('has no arrows with a single attachment', async () => {
+    await renderViewer({ items: [pdf], startId: 'a2' });
+    expect(counter()).toBe('1 of 1');
+    expect(screen.queryByTestId(TestIds.viewer.next)).toBeNull();
+    expect(screen.queryByTestId(TestIds.viewer.previous)).toBeNull();
+  });
+
+  it('starts at the attachment that was tapped, a file too', async () => {
+    await renderViewer({ items: [photo, pdf, zip], startId: 'a2' });
+    expect(counter()).toBe('2 of 3');
+    expect(screen.getByText('invoice.pdf')).toBeTruthy();
+  });
+
+  it('opens a file through the existing open path', async () => {
+    const { props } = await renderViewer({ items: [pdf], startId: 'a2' });
+    await fireEvent.press(screen.getByTestId(TestIds.viewer.open));
+    expect(props.onOpenFile).toHaveBeenCalledWith(pdf);
+  });
+
+  it('describes a file card with its name, size, uploader and position', async () => {
+    await renderViewer({ items: [photo, pdf], startId: 'a2' });
+    expect(
+      screen.getByLabelText(/^invoice\.pdf, 2\.3 MB, added by You on .*, 2 of 2$/),
+    ).toBeTruthy();
+  });
+
+  it('shows the upload state instead of Open while a file waits to upload', async () => {
+    await renderViewer({
+      items: [pdf],
+      startId: 'a2',
+      online: false,
+      outbox: { a2: { id: 'a2', state: 'waiting', progress: 0 } as never },
+    });
+    expect(screen.queryByTestId(TestIds.viewer.open)).toBeNull();
+    expect(screen.getByText('Waiting to upload')).toBeTruthy();
+  });
+
+  it('shows the offline line under a file that could not be opened', async () => {
+    await renderViewer({
+      items: [pdf],
+      startId: 'a2',
+      notes: { a2: 'Connect to the internet to open this file.' },
+    });
+    expect(screen.getByText('Connect to the internet to open this file.')).toBeTruthy();
+  });
+
+  it('offers Save and Set as cover for photos only', async () => {
+    await renderViewer({ items: [photo, pdf], canSetCover: true });
+    await fireEvent.press(screen.getByTestId(TestIds.viewer.more));
+    expect(screen.getByTestId(TestIds.viewer.save)).toBeTruthy();
+    expect(screen.getByTestId(TestIds.viewer.setCover)).toBeTruthy();
+  });
+
+  it("leaves Save and Set as cover out of a file's ⋯", async () => {
+    await renderViewer({ items: [photo, pdf], startId: 'a2', canSetCover: true });
+    await fireEvent.press(screen.getByTestId(TestIds.viewer.more));
+    expect(screen.getByTestId(TestIds.viewer.share)).toBeTruthy();
+    expect(screen.queryByTestId(TestIds.viewer.save)).toBeNull();
+    expect(screen.queryByTestId(TestIds.viewer.setCover)).toBeNull();
+  });
+
+  it('moves to the next attachment when the one on screen is deleted, and closes after the last', async () => {
+    const { props, view } = await renderViewer({ items: [photo, pdf, zip], startId: 'a2' });
+    await view.rerender(<AttachmentViewer {...props} items={[photo, zip]} />);
+    expect(counter()).toBe('2 of 2');
+    expect(screen.getByText('plans.zip')).toBeTruthy();
+    await view.rerender(<AttachmentViewer {...props} items={[]} />);
+    expect(props.onClose).toHaveBeenCalled();
   });
 });

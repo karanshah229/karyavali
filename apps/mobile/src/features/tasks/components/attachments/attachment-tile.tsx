@@ -23,7 +23,8 @@ import { AttachmentThumb } from './attachment-thumb';
 import { AS } from '../../attachment-strings';
 import { middleTruncate, type TileState } from '../../domain/attachments';
 
-function fileIcon(mime: string): LucideIcon {
+/** File-type icon for a file tile and the T14 file card. */
+export function fileIcon(mime: string): LucideIcon {
   if (isImageMime(mime)) return ImageIcon;
   if (mime === 'application/pdf' || mime.startsWith('text/')) return FileText;
   return FileIcon;

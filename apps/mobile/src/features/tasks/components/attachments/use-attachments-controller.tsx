@@ -29,7 +29,7 @@ import type { TaskDoc } from '@/data/types';
 import { useIsOnline } from '@/hooks/use-network';
 import { fmt } from '@/i18n';
 
-import { AttachmentViewer } from './attachment-viewer';
+import { AttachmentViewer, VIEWER_TOASTER } from './attachment-viewer';
 import { AS } from '../../attachment-strings';
 import { openFile, saveImage, shareFile } from '../../data/attachment-files';
 import { OptionMenu, type MenuHandle, type MenuOption } from '../option-menu';
@@ -79,10 +79,6 @@ export function useAttachmentsController({
   }, [allOutbox, task.id]);
 
   const coverId = task.coverAttachmentId ?? null;
-  const images = React.useMemo(
-    () => attachments.filter((a) => isImageMime(a.mime) && !!a.thumbPath),
-    [attachments],
-  );
 
   const setNote = (id: string, note: string | null) =>
     setNotes((n) => {
@@ -92,8 +88,9 @@ export function useAttachmentsController({
       return next;
     });
 
+  /** Downloads and opens a file; `toasterId` when the T14 viewer covers the app's Toaster. */
   const openAttachmentFile = React.useCallback(
-    async (a: AttachmentDoc) => {
+    async (a: AttachmentDoc, toasterId?: string) => {
       setOpening(a.id);
       setNote(a.id, null);
       let url: string | null = null;
@@ -108,19 +105,18 @@ export function useAttachmentsController({
       else if (result === 'no_app' || result === 'failed') {
         toast(AS.tile.noApp, {
           action: { label: AS.menu.share, onClick: () => url && void shareFile(a, url) },
+          ...(toasterId ? { toasterId } : {}),
         });
       }
     },
     [online],
   );
 
-  const open = React.useCallback(
-    (a: AttachmentDoc) => {
-      if (isImageMime(a.mime) && a.thumbPath) setViewer(a.id);
-      else void openAttachmentFile(a);
-    },
-    [openAttachmentFile],
-  );
+  /**
+   * T14 at this attachment, whatever its type (KD-33): the viewer is a slideshow of all of them;
+   * a file shows as a card whose "Open" downloads and opens it.
+   */
+  const open = React.useCallback((a: AttachmentDoc) => setViewer(a.id), []);
 
   const press = (a: AttachmentDoc) => {
     const entry = outbox[a.id];
@@ -210,8 +206,8 @@ export function useAttachmentsController({
     else if (key === 'delete') setConfirmDelete(a);
   };
 
-  const viewerImages = images;
-  const viewerOpen = viewerId_ != null && viewerImages.some((i) => i.id === viewerId_);
+  // The viewer moves on when the one on screen is deleted, and closes itself after the last.
+  const viewerOpen = viewerId_ != null;
 
   const context: TaskAttachmentsValue = React.useMemo(
     () => ({
@@ -249,7 +245,7 @@ export function useAttachmentsController({
       {confirmElement}
       {viewerOpen ? (
         <AttachmentViewer
-          images={viewerImages}
+          items={attachments}
           startId={viewerId_ as string}
           coverId={coverId}
           outbox={outbox}
@@ -258,7 +254,11 @@ export function useAttachmentsController({
           canSetCover={rights.edit}
           canDelete={canDelete}
           saveLabel={Platform.OS === 'ios' ? AS.viewer.saveIos : AS.viewer.saveAndroid}
+          online={online}
+          opening={opening}
+          notes={notes}
           onClose={() => setViewer(null)}
+          onOpenFile={(a) => void openAttachmentFile(a, VIEWER_TOASTER)}
           onShare={(a) => void share(a)}
           onSave={async (a) => {
             try {
