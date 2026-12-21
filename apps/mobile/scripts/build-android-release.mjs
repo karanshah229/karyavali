@@ -1,4 +1,4 @@
-// Builds a standalone release APK (arm64-v8a + x86_64). Reproduces the per-command workarounds
+// Builds a standalone release APK (arm64-v8a + x86_64), or the prod App Bundle for Google Play. Reproduces the per-command workarounds
 // from apps/mobile/README.md without touching global settings: everything is set on the child
 // processes only.
 //
@@ -6,6 +6,8 @@
 //   npm run build:android:release -- --no-prebuild   reuse the existing android/ folder (dev only)
 //   npm run build:android:prod                 prod: karyavali-prod, signed with the upload key
 //   npm run build:android:prod -- --phone      phones only (arm64, compressed libraries): under 30 MB
+//   npm run build:android:prod:aab             prod App Bundle for Google Play (armeabi-v7a,
+//                                              arm64-v8a, x86_64), signed with the upload key
 //
 // Prod reads the upload key from a properties file outside the repository
 // (KARYAVALI_SIGNING_PROPERTIES, default ~/.karyavali/release-signing.properties) and runs
@@ -13,7 +15,8 @@
 // only when android/ was already generated for prod.
 //
 // Output: android/app/build/outputs/apk/release/app-release.apk (prod also copies it to
-// build/karyavali-prod-<version>.apk, or -phone.apk).
+// build/karyavali-prod-<version>.apk, or -phone.apk). --aab: android/app/build/outputs/bundle/
+// release/app-release.aab, copied to build/karyavali-prod-<version>.aab (.ai/process/play-store.md).
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -25,7 +28,13 @@ const androidDir = path.join(root, 'android');
 const isWindows = process.platform === 'win32';
 const args = new Set(process.argv.slice(2));
 const isPhone = args.has('--phone');
-const ARCHS = isPhone ? 'arm64-v8a' : 'arm64-v8a,x86_64';
+const isBundle = args.has('--aab');
+// Play delivers one ABI per device from the bundle, so it also carries 32-bit ARM for older phones.
+const ARCHS = isBundle
+  ? 'armeabi-v7a,arm64-v8a,x86_64'
+  : isPhone
+    ? 'arm64-v8a'
+    : 'arm64-v8a,x86_64';
 
 function log(message) {
   console.log(`[build-android-release] ${message}`);
@@ -45,6 +54,10 @@ function run(command, commandArgs, options) {
 }
 
 const isProd = args.has('--prod');
+if (isBundle && (!isProd || isPhone)) {
+  log('--aab builds the prod bundle for Google Play: use it with --prod and without --phone.');
+  process.exit(1);
+}
 const env = { ...process.env, APP_ENV: isProd ? 'prod' : 'dev', CI: '1' };
 if (process.env.APP_ENV && process.env.APP_ENV !== env.APP_ENV) {
   log(
@@ -170,7 +183,7 @@ const gradlew = isWindows ? `"${path.join(androidDir, 'gradlew.bat')}"` : './gra
 run(
   gradlew,
   [
-    'assembleRelease',
+    isBundle ? 'bundleRelease' : 'assembleRelease',
     // Own short-lived daemon: never stop shared daemons (other projects build in parallel).
     '--no-daemon',
     `-PreactNativeArchitectures=${ARCHS}`,
@@ -183,18 +196,21 @@ run(
   },
 );
 
-const apk = path.join(androidDir, 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk');
-if (!existsSync(apk)) {
-  log(`Build finished but ${apk} is missing.`);
+const output = isBundle
+  ? path.join(androidDir, 'app', 'build', 'outputs', 'bundle', 'release', 'app-release.aab')
+  : path.join(androidDir, 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk');
+if (!existsSync(output)) {
+  log(`Build finished but ${output} is missing.`);
   process.exit(1);
 }
 if (isProd) {
   const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
   const outDir = path.join(root, 'build');
   mkdirSync(outDir, { recursive: true });
-  const named = path.join(outDir, `karyavali-prod-${version}${isPhone ? '-phone' : ''}.apk`);
-  copyFileSync(apk, named);
-  log(`APK (${ARCHS}, upload-key signed, prod): ${named}`);
+  const ext = isBundle ? 'aab' : 'apk';
+  const named = path.join(outDir, `karyavali-prod-${version}${isPhone ? '-phone' : ''}.${ext}`);
+  copyFileSync(output, named);
+  log(`${isBundle ? 'App Bundle' : 'APK'} (${ARCHS}, upload-key signed, prod): ${named}`);
 } else {
-  log(`APK (${ARCHS}, debug-keystore signed, dev): ${apk}`);
+  log(`APK (${ARCHS}, debug-keystore signed, dev): ${output}`);
 }
