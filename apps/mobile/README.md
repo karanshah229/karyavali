@@ -82,6 +82,8 @@ against dev).
 
 `npm run build:android:prod` runs `prebuild --clean` with `APP_ENV=prod` and signs the APK with the
 upload key. Output: `build/karyavali-prod-<version>.apk` (git-ignored).
+`npm run build:android:prod:aab` builds the same as an App Bundle for Google Play
+(`build/karyavali-prod-<version>.aab`; .ai/process/play-store.md).
 
 It needs, outside the repository:
 
