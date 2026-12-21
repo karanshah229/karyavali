@@ -26,6 +26,7 @@ Single home for all product, design, architecture and decision docs. Working nam
 - [features/whatsapp-share.md](features/whatsapp-share.md) — share a task via WhatsApp
 - [process/decision-conflicts.md](process/decision-conflicts.md) — conflicts found and resolved
 - [process/open-questions.md](process/open-questions.md) — things still to settle
+- [process/play-store.md](process/play-store.md) — Google Play release: Data safety, permissions, listing, store graphics, Play Console steps
 
 ## Rules
 

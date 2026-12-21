@@ -134,6 +134,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'android.permission.SYSTEM_ALERT_WINDOW',
       // The O3 SIM country (TelephonyManager.getSimCountryIso) needs no permission (D1).
       'android.permission.READ_PHONE_STATE',
+      // expo-media-library declares read access; "Save to device" only writes
+      // (requestPermissionsAsync(true): WRITE_EXTERNAL_STORAGE up to Android 12, nothing after),
+      // and photos and files are picked with the system picker. Play lists only what is used.
+      'android.permission.READ_EXTERNAL_STORAGE',
+      'android.permission.READ_MEDIA_VISUAL_USER_SELECTED',
     ],
     // Task links (https) open the app; the site confirms it in /.well-known/assetlinks.json.
     intentFilters: [
