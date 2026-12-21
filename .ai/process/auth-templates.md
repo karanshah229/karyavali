@@ -36,7 +36,21 @@ Firebase sends this text; `%APP_NAME%` is the Play Store name, or else the defau
 | de | %LOGIN_CODE% ist Ihr Bestätigungscode für %APP_NAME%. |
 | fr | %LOGIN_CODE% est votre code de validation pour %APP_NAME%. |
 
-The app does not set the auth language code yet, so everyone gets the English SMS.
+**Language (from KD-32, owner's choice 2026-12-22):** each person gets the SMS in their app language.
+Just before the code is sent (first send and every resend), the app sets the Firebase Auth language
+code to the current app language (`en`, `hi`, `fr` or `de`), so a language picked in onboarding or
+Settings a moment earlier applies.
+
+| Where | How | File |
+|---|---|---|
+| Android, iOS | `setLanguageCode(auth, locale)` (React Native Firebase), awaited before `verifyPhoneNumber` / `signInWithPhoneNumber` | `apps/mobile/src/features/auth/data/phone-auth.ts` |
+| Web | `auth.languageCode = locale` (Firebase JS SDK, sent as `X-Firebase-Locale`) before `signInWithPhoneNumber` | `apps/mobile/src/features/auth/data/phone-auth.web.ts` |
+
+- All four app languages have a Firebase SMS text (table above), so no mapping is needed; a language
+  Firebase lacked would get the English text.
+- If setting the language fails on the phone, the code is still sent, in the project default (`en`).
+- The project default template language stays `en`; it only matters for callers that set no code.
+- Tests: `apps/mobile/src/features/auth/data/phone-auth.test.ts`.
 
 ## Email drafts
 

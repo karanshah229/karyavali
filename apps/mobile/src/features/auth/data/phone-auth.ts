@@ -1,11 +1,13 @@
 import {
   PhoneAuthProvider,
+  setLanguageCode,
   signInWithCredential,
   signInWithPhoneNumber,
   verifyPhoneNumber,
 } from '@react-native-firebase/auth';
 import { Platform } from 'react-native';
 
+import { getLocale } from '@/i18n';
 import { APP_ENV } from '@/lib/env';
 import { auth } from '@/lib/firebase';
 
@@ -26,6 +28,20 @@ export type StartOptions = {
 };
 
 /**
+ * The SMS goes out in the app language (KD-32). Firebase writes the text; its language is the auth
+ * language code, read when the code is sent, so a language picked just before (onboarding or
+ * Settings) still applies. A language Firebase lacks gets its English text. If the native call
+ * fails, the code is still sent, in the project's default language.
+ */
+async function applyAppLanguageToSms(): Promise<void> {
+  try {
+    await setLanguageCode(auth(), getLocale());
+  } catch {
+    // keep the previous language rather than block sign-in
+  }
+}
+
+/**
  * Sends the code and resolves with the verification id.
  *
  * Android uses verifyPhoneNumber so Google Play services can read the SMS (SMS Retriever) and so
@@ -33,7 +49,11 @@ export type StartOptions = {
  * keyboard). Either way the code is confirmed with {@link confirmCode}, which only needs the id,
  * so a killed app can resume.
  */
-export function startPhoneVerification(e164: string, options: StartOptions = {}): Promise<string> {
+export async function startPhoneVerification(
+  e164: string,
+  options: StartOptions = {},
+): Promise<string> {
+  await applyAppLanguageToSms();
   // Dev builds only: the karyavali-dev test numbers skip app verification (reCAPTCHA / Play
   // Integrity), so they work on emulators. Real numbers keep normal verification.
   auth().settings.appVerificationDisabledForTesting = isDevTestNumber(e164);

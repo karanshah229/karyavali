@@ -5,6 +5,7 @@ import {
   signInWithPhoneNumber,
 } from 'firebase/auth';
 
+import { getLocale } from '@/i18n';
 import { APP_ENV } from '@/lib/env';
 import { auth } from '@/lib/firebase/index.web';
 
@@ -30,6 +31,8 @@ export async function startPhoneVerification(
   _options: StartOptions = {},
 ): Promise<string> {
   auth().settings.appVerificationDisabledForTesting = isDevTestNumber(e164);
+  // The SMS goes out in the app language (KD-32), read now so a language picked just before applies.
+  auth().languageCode = getLocale();
   const host = document.createElement('div');
   document.body.appendChild(host);
   const verifier = new RecaptchaVerifier(auth(), host, { size: 'invisible' });
