@@ -6,22 +6,37 @@
   outline-offset: 2px;
 }
 
-/* Text boxes sit inside their own border: draw the ring on that edge. */
-input:focus-visible,
-textarea:focus-visible {
-  outline-offset: 0;
-  border-radius: 8px;
-}
-
-/* A search field (SearchField, KD-10.3) has its edge on the box around the input, with the icon
-   and the clear button: draw the ring around that box, in the same 2 px / offset 2 px. */
-[data-search-field]:has(input:focus-visible) {
-  outline: 2px solid hsl(var(--ring));
-  outline-offset: 2px;
-}
-
-[data-search-field] input:focus-visible {
+/* Text boxes (KD-34): browsers show :focus-visible on every click into a text box, so the ring
+   above drew a bright box around the field at each click (the New task title, the notes, the
+   comment box). In a text box the blinking caret marks the focus; a box with an edge (`Input`,
+   the comment box, and the search field and notes box, `textBoxEdge`) also turns that edge to
+   --ring while focused.
+   Buttons, rows and checkboxes keep the ring above, for the keyboard only. */
+:is(
+  textarea,
+  input:not([type]),
+  input[type='text'],
+  input[type='tel'],
+  input[type='search'],
+  input[type='email'],
+  input[type='number'],
+  input[type='password']
+):focus-visible {
   outline: none;
+}
+
+:is(
+  textarea,
+  input:not([type]),
+  input[type='text'],
+  input[type='tel'],
+  input[type='search'],
+  input[type='email'],
+  input[type='number'],
+  input[type='password']
+):focus,
+[data-text-box]:has(:is(input, textarea):focus) {
+  border-color: hsl(var(--ring));
 }
 
 /* A moved focus (a dialog's container) is not a control. */

@@ -20,6 +20,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useLayout } from '@/hooks/use-layout';
 import { fmt, formatNumber } from '@/i18n';
 import { shortcutHint, useSubmitKeys } from '@/lib/submit-keys';
+import { textBoxEdge } from '@/lib/text-box-edge';
 import { cn } from '@/lib/utils';
 
 import { MarkdownView } from './markdown-view';
@@ -181,6 +182,7 @@ export function DescriptionEditor({
       <View
         ref={box}
         collapsable={false}
+        {...textBoxEdge}
         className="overflow-hidden rounded-group border border-input bg-card"
       >
         <FormatToolbar

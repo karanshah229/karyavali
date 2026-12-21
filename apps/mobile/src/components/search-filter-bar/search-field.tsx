@@ -4,6 +4,7 @@ import { Pressable, TextInput, View } from 'react-native';
 
 import { Icon } from '@/components/ui/icon';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { textBoxEdge } from '@/lib/text-box-edge';
 import { cn } from '@/lib/utils';
 
 import { SFB } from './strings';
@@ -32,8 +33,8 @@ export type SearchFieldProps = {
  * (`rounded-control`), the `--card` fill (on a screen, and on a sheet, which remaps `--card` one
  * step above its own surface: sheet.tsx, KD-10.6), the decorative `--border` hairline, a
  * 20 search icon that grows with the text, and a clear button once there is text. Used by the
- * search / filter / sort bar and by every picker that searches. On web the 2 pt `--ring` focus
- * outline is drawn around the whole field (web.css, `data-search-field`), not the inner input.
+ * search / filter / sort bar and by every picker that searches. On web the whole field's edge
+ * turns `--ring` while the inner input has focus (web.css, `textBoxEdge`, KD-34).
  * Form text fields (names, notes, numbers) are not search fields: they keep `Input` and `--input`.
  */
 export function SearchField({
@@ -53,7 +54,7 @@ export function SearchField({
   const { colors } = useColorScheme();
   return (
     <View
-      {...webData}
+      {...textBoxEdge}
       className={cn(
         'min-h-12 flex-row items-center gap-2 rounded-control border border-border pl-3',
         'bg-card',
@@ -92,6 +93,3 @@ export function SearchField({
     </View>
   );
 }
-
-/** react-native-web turns `dataSet` into `data-*` attributes; native ignores it. */
-const webData = { dataSet: { searchField: 'true' } } as object;

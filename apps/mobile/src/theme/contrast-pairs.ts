@@ -22,8 +22,8 @@ export type ContrastPair = {
  * icon (≥ 3:1, `--muted-foreground`), a placeholder that passes 4.5:1, a fill that differs from
  * its surface, and its fixed place above the list it searches. On a screen the fill is `--card`
  * on `--background`; on a sheet (whose surface is `--card`) it flips to `--background`, so
- * `mutedForeground` and `foreground` are asserted on both `card` and `background`. The 2 pt
- * `--ring` focus outline (asserted below) still marks it while it has focus. The toolbar's filter
+ * `mutedForeground` and `foreground` are asserted on both `card` and `background`. While it has
+ * focus its edge turns `--ring` (asserted below; web.css, KD-34) and the caret shows. The toolbar's filter
  * and sort buttons, when on, show a `--primary` icon on `--primary-tint` (asserted in both themes).
  */
 const t = (fg: ColorToken, bg: ColorToken): ContrastPair => ({ fg, bg, min: AA.text });
