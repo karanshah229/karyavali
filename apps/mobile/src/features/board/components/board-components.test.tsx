@@ -93,6 +93,28 @@ describe('ListTaskRow completion circle (J3 List view)', () => {
     expect(onAction).toHaveBeenCalledWith(task, { kind: 'complete' });
   });
 
+  it('the row press spans the circle column; the circle is a sibling, not inside it (KD-35)', async () => {
+    const onAction = jest.fn();
+    await render(<ListTaskRow task={task} info={info} canComplete onAction={onAction} />);
+    const row = screen.getByTestId(TestIds.listView.row('t'));
+    const circle = screen.getByTestId(TestIds.listView.circle('t'));
+    // The highlight sits on the row pressable, which starts at the row's edge (4 in, like the
+    // circle) and holds the empty 48 column the circle is laid over.
+    expect(row.props.className).toContain('active:bg-accent');
+    expect(row.props.className).toContain('pl-1');
+    expect(screen.queryAllByTestId(TestIds.listView.circle('t'))).toHaveLength(1);
+    let node = circle.parent;
+    while (node) {
+      expect(node).not.toBe(row);
+      node = node.parent;
+    }
+    await fireEvent.press(circle);
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(onAction).toHaveBeenCalledWith(task, { kind: 'complete' });
+    await fireEvent.press(row);
+    expect(onAction).toHaveBeenLastCalledWith(task, { kind: 'open' });
+  });
+
   it('is disabled when the row may not be completed', async () => {
     await render(<ListTaskRow task={task} info={info} canComplete={false} onAction={jest.fn()} />);
     expect(screen.getByTestId(TestIds.listView.circle('t')).props.accessibilityState).toMatchObject(

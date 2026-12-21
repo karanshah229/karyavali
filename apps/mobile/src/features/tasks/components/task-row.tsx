@@ -48,25 +48,57 @@ type TaskRowFrameProps = Pick<
   dimmed?: boolean;
   /** Title and meta row. */
   children: React.ReactNode;
+  /** Replaces the body's `gap-1 py-3 pr-gutter` where it differs (subtasks: one wrapping line). */
+  bodyClassName?: string;
+  /** Centres the leading column on the row's height (subtasks) instead of the first line. */
+  centerLeading?: boolean;
+  /** Leading column at the row's edge, not 4 in (subtasks: `LEADING_COLUMN`, task detail). */
+  flush?: boolean;
 };
 
 /**
- * Layout of every task row (ux-spec §9.2, audit KD-10.2): one 48 leading column, then the body,
- * which opens the task (`active:bg-accent` plus the Android ripple). No fill, margin or separator
- * of its own: it sits in a `GroupItem` (components/row-group) with `inset={TASK_ROW_TEXT_INSET}`.
- * Used by My Tasks and Search (`TaskRow`) and by List view (board `ListTaskRow`).
+ * Layout of every task row (ux-spec §9.2, audit KD-10.2): one 48 leading column, then the body.
+ * The row press (`active:bg-accent`, the Android ripple and, on web, the keyboard focus ring) spans
+ * the whole row, the leading column included (KD-35): the pressable runs edge to edge with an empty
+ * 48 column at its start, and the leading control sits over that column as its sibling, not inside
+ * it (a button in a button is not allowed), so pressing the circle completes the task without
+ * opening it, and keeps its own 48 target and label. No fill, margin or separator of its own: it
+ * sits in a `GroupItem` (components/row-group) with `inset={TASK_ROW_TEXT_INSET}`.
+ * Used by My Tasks and Search (`TaskRow`), List view (board `ListTaskRow`) and the subtasks of a
+ * task (`flush`, `centerLeading`, `bodyClassName`).
  */
-export function TaskRowFrame({ leading, dimmed, children, ...pressable }: TaskRowFrameProps) {
+export function TaskRowFrame({
+  leading,
+  dimmed,
+  bodyClassName,
+  centerLeading,
+  flush,
+  children,
+  ...pressable
+}: TaskRowFrameProps) {
   return (
-    <View className={cn('min-h-12 flex-row items-start pl-1', dimmed && 'opacity-60')}>
-      {leading}
+    <View className={cn('min-h-12', dimmed && 'opacity-60')}>
+      {/* First, so screen readers and Tab reach the circle before the row, as before; z-10 keeps
+          it above the row's press area. */}
+      <View
+        className={cn(
+          'absolute top-0 z-10 w-12',
+          flush ? 'left-0' : 'left-1',
+          centerLeading && 'bottom-0 justify-center',
+        )}
+      >
+        {leading}
+      </View>
       <Pressable
         {...pressable}
-        className="min-h-12 flex-1 gap-1 py-3 pr-gutter active:bg-accent"
+        className={cn('min-h-12 flex-row active:bg-accent', !flush && 'pl-1')}
         android_ripple={{ borderless: false }}
         role="button"
       >
-        {children}
+        <View className="w-12" />
+        <View className={cn('min-h-12 flex-1', bodyClassName ?? 'gap-1 py-3 pr-gutter')}>
+          {children}
+        </View>
       </Pressable>
     </View>
   );

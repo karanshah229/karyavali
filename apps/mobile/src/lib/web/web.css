@@ -6,6 +6,12 @@
   outline-offset: 2px;
 }
 
+/* Inside a box that clips (a rounded group of rows), a ring outside the control was cut off: a task
+   row showed only a blue bar on its left edge (KD-35). Draw it just inside the control instead. */
+.overflow-hidden :focus-visible {
+  outline-offset: -2px;
+}
+
 /* Text boxes (KD-34): browsers show :focus-visible on every click into a text box, so the ring
    above drew a bright box around the field at each click (the New task title, the notes, the
    comment box). In a text box the blinking caret marks the focus; a box with an edge (`Input`,

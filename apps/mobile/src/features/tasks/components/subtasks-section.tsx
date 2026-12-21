@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 
 import { DETAIL_GROUP, LEADING_COLUMN, RowHairline } from './property-row';
 import { CompletionCircle, PendingChip, SectionHeader } from './task-bits';
+import { TaskRowFrame } from './task-row';
 import { taskShortId } from '../domain/task-view';
 import { taskStrings as T } from '../strings';
 
@@ -87,23 +88,26 @@ export function SubtasksSection({
         {subtasks.map((sub, i) => {
           const id = taskShortId(sub, project);
           return (
-            <View key={sub.id} className="min-h-12 flex-row items-center pr-3">
-              <CompletionCircle
-                testID={TestIds.task.subtaskCircle(sub.id)}
-                category={sub.statusCategory}
-                title={sub.title}
-                disabled={readOnly && !canToggle}
-                onPress={() => onToggle(sub)}
-              />
-              <Pressable
+            <View key={sub.id}>
+              <TaskRowFrame
                 testID={TestIds.task.subtaskRow(sub.id)}
                 onPress={() => onOpen(sub)}
-                className="min-h-12 flex-1 flex-row flex-wrap items-center gap-x-2 py-2 active:bg-accent"
-                accessibilityRole="button"
                 accessibilityLabel={fmt(T.detail.openSubtaskLabel, {
                   title: sub.title,
                   id: id ?? T.detail.pendingLabel,
                 })}
+                flush
+                centerLeading
+                bodyClassName="flex-row flex-wrap items-center gap-x-2 py-2 pr-3"
+                leading={
+                  <CompletionCircle
+                    testID={TestIds.task.subtaskCircle(sub.id)}
+                    category={sub.statusCategory}
+                    title={sub.title}
+                    disabled={readOnly && !canToggle}
+                    onPress={() => onToggle(sub)}
+                  />
+                }
               >
                 <Text
                   className={cn('shrink', sub.statusCategory === 'done' && 'text-muted-foreground')}
@@ -121,7 +125,7 @@ export function SubtasksSection({
                 ) : (
                   <PendingChip />
                 )}
-              </Pressable>
+              </TaskRowFrame>
               {i < subtasks.length - 1 || moreRows ? <RowHairline inset={LEADING_COLUMN} /> : null}
             </View>
           );

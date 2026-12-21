@@ -522,8 +522,9 @@ Screen reader label (one element, in this order): "{title}. {ID}. {status}. Due 
 | Region | Content |
 |---|---|
 | Leading | Completion circle, 24 pt visual (grows with the text size, up to 1.5x), 48 target, in a 48 leading column that starts 4 inside the group, so the circle lines up with the group header text. Empty circle (Not started), half-filled (In progress), filled check (Done). Tapping toggles Done / back to the first Not started status. A Linked task shows the 24 layers tile (radius 6) instead, not a button (12A.6). |
-| Body | Title (`body` 17/22), meta row as cards plus, outside a project, a project chip (colour dot + project name). Text starts 52 from the group edge; 12 above and below, 16 on the right. Press: `--accent` highlight plus the Android ripple. |
+| Body | Title (`body` 17/22), meta row as cards plus, outside a project, a project chip (colour dot + project name). Text starts 52 from the group edge; 12 above and below, 16 on the right. |
 | Trailing | Facepile (M2). No chevron (Reminders style). |
+| Press | The whole row, the leading column included, gets the `--accent` highlight plus the Android ripple, and on web the keyboard focus ring, drawn just inside the row so the rounded group does not clip it (KD-35). The circle is its own control on top of the row (not inside it): pressing it completes the task without opening it, with its own 48 target and label. Task detail subtasks use the same row. |
 
 **One row, in rounded groups (KD-10, audit KD-10.2).** List view, My Tasks, Search results, Archived tasks and Deleted tasks use the same row layout (`TaskRowFrame` in `tasks/components/task-row.tsx`). Rows sit in inset rounded groups (design-tokens §7.1): 16 gutter, `--card`, radius 16 on the first and last row, an inset hairline between rows from the text column (52), none above the first or below the last. In List view, "Add task" is the group's last row (plus icon in the leading column, text in `--primary` in line with the titles); a section with no tasks shows a group with only that row.
 
