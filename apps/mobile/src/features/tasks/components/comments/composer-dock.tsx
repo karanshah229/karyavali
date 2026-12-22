@@ -68,7 +68,8 @@ function measure(node: ViewNode | null): Promise<Box | null> {
  * Phones: the composer rides on the keyboard (KeyboardStickyView). When its field opens the
  * keyboard the content moves up by as much as the composer did, so the last comments stay just
  * above it; for a reply or edit, only as far as needed to keep that comment in view. Other fields
- * (notes, checklist, subtasks) stay above the keyboard and the composer (KeyboardAwareScrollView).
+ * (notes, checklist, subtasks) stay above the keyboard (KeyboardAwareScrollView); while one of them
+ * has the keyboard the composer steps aside to give it the room.
  */
 export function DetailScrollWithComposer({
   scrollRef,
@@ -82,6 +83,9 @@ export function DetailScrollWithComposer({
   // The hairline over the composer shows only while content continues under it, so at the end
   // of the thread the composer reads as part of the Comments tab (F-4d xiv).
   const [atEnd, setAtEnd] = React.useState(true);
+  // While another field (notes, checklist, a subtask) has the keyboard the composer steps aside,
+  // so that field gets the room above the keyboard (it stays mounted: draft and files are kept).
+  const [elsewhere, setElsewhere] = React.useState(false);
 
   const frame = React.useRef<ViewNode>(null);
   const dock = React.useRef<ViewNode>(null);
@@ -92,6 +96,7 @@ export function DetailScrollWithComposer({
   const anchorNode = React.useRef<ViewNode | null>(null);
   const pendingAnchor = React.useRef<ViewNode | null>(null);
   const keyboardOpen = React.useRef(false);
+  const keyboardClosing = React.useRef(false);
 
   const updateEnd = React.useCallback(() => {
     const end = scrollY.current + viewHeight.current >= contentHeight.current - 2;
@@ -120,6 +125,7 @@ export function DetailScrollWithComposer({
       replyStarted: () => {
         // The field is about to be focused (it may already be, with the keyboard closed).
         focused.current = true;
+        setElsewhere(false);
         const target = anchorNode.current;
         anchorNode.current = null;
         if (target && keyboardOpen.current) follow(0, target);
@@ -127,6 +133,13 @@ export function DetailScrollWithComposer({
       },
       focusChanged: (isFocused) => {
         focused.current = isFocused;
+        if (isFocused) setElsewhere(false);
+        // Focus moved to another field with the keyboard staying up (not the keyboard closing).
+        else
+          setTimeout(() => {
+            if (!focused.current && keyboardOpen.current && !keyboardClosing.current)
+              setElsewhere(true);
+          }, 150);
       },
     }),
     [follow],
@@ -137,6 +150,8 @@ export function DetailScrollWithComposer({
     const show = KeyboardEvents.addListener('keyboardWillShow', (e) => {
       const wasOpen = keyboardOpen.current;
       keyboardOpen.current = true;
+      keyboardClosing.current = false;
+      if (!focused.current) setElsewhere(true);
       const target = pendingAnchor.current;
       pendingAnchor.current = null;
       // Only when the composer's own field opens the keyboard (other fields are handled by the
@@ -144,12 +159,18 @@ export function DetailScrollWithComposer({
       if (wasOpen || !focused.current) return;
       follow(e.height - insets.bottom, target);
     });
+    const closing = KeyboardEvents.addListener('keyboardWillHide', () => {
+      keyboardClosing.current = true;
+    });
     const hide = KeyboardEvents.addListener('keyboardDidHide', () => {
       keyboardOpen.current = false;
+      keyboardClosing.current = false;
       pendingAnchor.current = null;
+      setElsewhere(false);
     });
     return () => {
       show.remove();
+      closing.remove();
       hide.remove();
     };
   }, [docked, insets.bottom, follow]);
@@ -184,7 +205,7 @@ export function DetailScrollWithComposer({
           // Third-party component: plain styles (NativeWind classNames are not mapped onto it).
           style={styles.fill}
           // A focused field stays clear of the keyboard and of the composer riding on it.
-          bottomOffset={docked ? dockHeight + GAP : GAP}
+          bottomOffset={docked && !elsewhere ? dockHeight + GAP : GAP}
           keyboardShouldPersistTaps="handled"
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={[
@@ -211,7 +232,7 @@ export function DetailScrollWithComposer({
               'border-t bg-background px-4',
               atEnd ? 'border-transparent' : 'border-border',
             )}
-            style={{ paddingBottom: insets.bottom }}
+            style={{ paddingBottom: insets.bottom, display: elsewhere ? 'none' : 'flex' }}
           >
             {composer}
           </View>

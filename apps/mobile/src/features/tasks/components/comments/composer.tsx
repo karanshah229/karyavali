@@ -138,7 +138,8 @@ export function Composer({
     if (!context) return;
     // KD-38: keep the comment being answered in view (the field may already have focus).
     dock?.replyStarted();
-    input.current?.focus();
+    // After the frame that shows the composer again if another field had the keyboard.
+    requestAnimationFrame(() => input.current?.focus());
   }, [context, dock]);
 
   const q = mentionQuery(draft.text, cursor);
