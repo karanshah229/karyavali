@@ -104,10 +104,16 @@ describe('ListTaskRow completion circle (J3 List view)', () => {
     expect(row.props.className).toContain('pl-1');
     expect(screen.queryAllByTestId(TestIds.listView.circle('t'))).toHaveLength(1);
     let node = circle.parent;
+    let overlay: typeof node = null;
     while (node) {
       expect(node).not.toBe(row);
+      if (!overlay && node.props.collapsable === false) overlay = node;
       node = node.parent;
     }
+    // Android sorts screen-reader children by position (left edge first): the circle sits in a
+    // row-sized overlay that stays a native view and lets touches through, so it is read first.
+    expect(overlay?.props.className).toContain('inset-0');
+    expect(overlay?.props.pointerEvents).toBe('box-none');
     await fireEvent.press(circle);
     expect(onAction).toHaveBeenCalledTimes(1);
     expect(onAction).toHaveBeenCalledWith(task, { kind: 'complete' });

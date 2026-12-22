@@ -79,15 +79,20 @@ export function TaskRowFrame({
   return (
     <View className={cn('min-h-12', dimmed && 'opacity-60')}>
       {/* First, so screen readers and Tab reach the circle before the row, as before; z-10 keeps
-          it above the row's press area. */}
-      <View
-        className={cn(
-          'absolute top-0 z-10 w-12',
-          flush ? 'left-0' : 'left-1',
-          centerLeading && 'bottom-0 justify-center',
-        )}
-      >
-        {leading}
+          it above the row's press area. Android orders screen-reader children by position, left
+          edge first, not by tree order: the circle alone would start right of the row and come
+          after it. In a row-sized overlay (kept as a view, touches pass through) it ties with the
+          row, and the tie goes to the first child further left: the circle. */}
+      <View className="absolute inset-0 z-10" pointerEvents="box-none" collapsable={false}>
+        <View
+          className={cn(
+            'absolute top-0 w-12',
+            flush ? 'left-0' : 'left-1',
+            centerLeading && 'bottom-0 justify-center',
+          )}
+        >
+          {leading}
+        </View>
       </View>
       <Pressable
         {...pressable}
