@@ -10,6 +10,7 @@ import {
 } from '../attachments/service';
 import { db } from '../lib/admin';
 import { copiedByMove } from './tasks';
+import { projectGoingById } from '../account/service';
 
 const isSet = (v: unknown): boolean => v !== undefined && v !== null;
 
@@ -30,6 +31,11 @@ export const onAttachmentWrite = onDocumentWritten(
     const taskRef = firestore.doc(`projects/${projectId}/tasks/${taskId}`);
     // M3: copied by moveTask (its History came along).
     if (!before && after && (await copiedByMove(taskRef, after.createdAt))) return;
+    // KD-36: removed with a project an account deletion is deleting: only the files go.
+    if (before && !after && (await projectGoingById(firestore, projectId))) {
+      await deleteAttachmentFiles(attachmentObjects(before));
+      return;
+    }
     await writeAuditEvents(
       firestore,
       projectId,

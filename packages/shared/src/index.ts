@@ -36,3 +36,4 @@ export * from './shareTemplates';
 export * from './builtInText';
 export * from './phoneContacts';
 export * from './markdown';
+export * from './account';

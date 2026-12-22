@@ -394,6 +394,25 @@ describe('notifications (M3)', () => {
     expect(planTaskNotifications(null, { ...before, serverOrigin: 'recurrence' }, ctx)).toEqual([]);
     expect(planTaskNotifications(null, before, ctx).map((e) => e.type)).toEqual(['assigned']);
   });
+  it('a person deleting their account is taken off tasks silently (KD-36)', () => {
+    const stamp = { kind: 'bulk', id: 'account_deleted_carol', reason: 'account_deleted' };
+    const after = {
+      ...before,
+      assigneeIds: [],
+      responsibleIds: ['alice'],
+      lastModifiedBy: 'carol',
+      serverWrite: stamp,
+    };
+    expect(planTaskNotifications(before, after, { ...ctx, actorId: 'carol' })).toEqual([]);
+    // Without the stamp the creator hears "unassigned themselves".
+    expect(
+      planTaskNotifications(
+        before,
+        { ...after, serverWrite: null },
+        { ...ctx, actorId: 'carol' },
+      ).map((e) => [e.recipientId, e.type]),
+    ).toEqual([['alice', 'unassigned_self']]);
+  });
   it('the daily summary push is quiet', () => {
     const m = buildDigestMessage('digest_2026-12-05', 3, ['t'], { title: 'a', body: 'b' });
     expect(m.apns?.payload?.aps).toMatchObject({ 'interruption-level': 'passive', badge: 3 });

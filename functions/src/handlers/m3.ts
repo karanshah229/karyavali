@@ -11,6 +11,7 @@ import { MoveError, moveTaskToProject } from '../tasks/move';
 import { diffTimeLog, syncTimeTotals } from '../time/service';
 import { runDigest, syncDigestNextAt } from '../notify/digest';
 import { copiedByMove } from './tasks';
+import { projectGoingById } from '../account/service';
 import { requirePid } from './people';
 
 function idArg(v: unknown, name: string): string {
@@ -60,6 +61,8 @@ export const onTimeLogWrite = onDocumentWritten(
     const after = event.data?.after.data() ?? null;
     const firestore = db();
     const taskRef = firestore.doc(`${COL.projects}/${projectId}/${COL.tasks}/${taskId}`);
+    // KD-36: removed with a project an account deletion is deleting: nothing to record.
+    if (before && !after && (await projectGoingById(firestore, projectId))) return;
     const copied = !before && !!after && (await copiedByMove(taskRef, after.createdAt));
     if (!copied)
       await writeAuditEvents(

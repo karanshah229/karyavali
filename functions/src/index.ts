@@ -22,6 +22,7 @@
  *     import), exportData, createProjectFromTemplate, saveProjectAsTemplate
  *     (callables). Rule evaluation runs inside onTaskWrite; field clean-up and
  *     rule pausing inside onProjectWrite and onMemberWrite.
+ * KD-36: deleteAccount (callable; Settings › Delete account).
  */
 import './globalOptions';
 
@@ -41,3 +42,4 @@ export {
   createProjectFromTemplate,
   saveProjectAsTemplate,
 } from './handlers/m4';
+export { deleteAccount } from './handlers/account';

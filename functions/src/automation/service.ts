@@ -546,7 +546,8 @@ export async function handleRuleWrite(
   }
   const active = all.docs.filter((d) => isRuleActive(d.data() as RuleDoc)).length;
   const project = await projectRef.get();
-  if (!project.exists) return;
+  // KD-36: a project an account deletion is deleting gets no counts or History.
+  if (!project.exists || project.get('deletingAt') != null) return;
   await projectRef.update({ activeRuleCount: active, rulesVersion: FieldValue.increment(1) });
 
   // History for the Owner's own changes (server pauses write their own entry).

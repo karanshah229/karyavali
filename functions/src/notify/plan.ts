@@ -113,6 +113,8 @@ export function planTaskNotifications(
     return [];
   if (before && isSet(before.deletedAt)) return []; // restore
   if (noteSet(before, after, 'number_changed')) return [];
+  // KD-36: a person deleting their account is taken off their tasks silently.
+  if (accountDeletionWrite(before, after)) return [];
   // M3: a task arriving through Move to project, or made by a repeat, notifies no one
   // (12A.7; "the next one is created" is silent, including its assignees).
   if (!before && (isSet(after.movedFrom) || after.serverOrigin === 'recurrence')) return [];
@@ -157,6 +159,14 @@ export function planTaskNotifications(
     }
   }
   return strongestPerRecipient(out);
+}
+
+/** This write is deleteAccount taking the person off the task (its serverWrite stamp is new). */
+export function accountDeletionWrite(before: DocData | null, after: DocData): boolean {
+  const stamp = (d: DocData | null) =>
+    d?.serverWrite as { id?: unknown; reason?: unknown } | null | undefined;
+  const a = stamp(after);
+  return a?.reason === 'account_deleted' && a.id !== stamp(before)?.id;
 }
 
 /** Comment notifications from the M2a plan: mentioned, replied, commented (others). */

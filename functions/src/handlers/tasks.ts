@@ -50,6 +50,7 @@ import { shouldSpawnRepeat, spawnNextRepeat } from '../tasks/recurrence';
 import { linkCopy } from '../tasks/copy';
 import { runRulesForWrite } from '../automation/service';
 import type { Actor, AuditDraft } from '../audit/diff';
+import { projectGoing } from '../account/service';
 
 const TASK_PATH = 'projects/{projectId}/tasks/{taskId}';
 
@@ -102,6 +103,13 @@ export const onTaskWrite = onDocumentWritten(TASK_PATH, async (event) => {
           : [],
       }
     : null;
+
+  // KD-36: a hard delete inside a project an account deletion is removing writes no History
+  // (it would outlive the project); presence access goes, the rest is done by deleteAccount.
+  if (!after && projectGoing(projectData)) {
+    await writeTaskAccess(projectId, taskId, null, memberIds);
+    return;
+  }
 
   // M3: Linked tasks (mirrors) have their own flow.
   if ((after ?? before)?.kind === 'mirror') {
