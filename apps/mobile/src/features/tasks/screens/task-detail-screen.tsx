@@ -737,7 +737,10 @@ export function TaskDetail({
           'member',
         )
       }
-      onSent={() => scroll.current?.scrollToEnd({ animated: true })}
+      onSent={(_id, reply) => {
+        // A reply lands in its thread, in view; a new comment at the end (KD-38).
+        if (!reply) scroll.current?.scrollToEnd({ animated: true });
+      }}
     />
   );
 

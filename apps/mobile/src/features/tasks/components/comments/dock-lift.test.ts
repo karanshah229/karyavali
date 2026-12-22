@@ -30,6 +30,13 @@ describe('keyboardLift (KD-38)', () => {
     expect(keyboardLift({ lift: 300, view, dock, anchor })).toBe(150 - 100 - ANCHOR_MARGIN);
   });
 
+  it('with the keyboard already open, scrolls only if the comment is under the composer', () => {
+    expect(keyboardLift({ lift: 0, view, dock, anchor: { y: 300, height: 100 } })).toBe(0);
+    expect(keyboardLift({ lift: 0, view, dock, anchor: { y: 650, height: 100 } })).toBe(
+      750 + ANCHOR_MARGIN - 700,
+    );
+  });
+
   it('falls back to the full lift when a box could not be measured', () => {
     expect(keyboardLift({ lift: 300, view: null, dock, anchor: { y: 550, height: 100 } })).toBe(
       300,

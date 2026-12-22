@@ -25,10 +25,12 @@ export type DetailScrollRef = React.ComponentRef<typeof KeyboardAwareScrollView>
 export type ViewNode = React.ComponentRef<typeof View>;
 
 type DockApi = {
-  /** The comment row a reply or edit is about: kept in view when the keyboard opens. */
+  /** The comment row a reply or edit may start from (Reply, long-press). */
   anchor(node: ViewNode | null): void;
-  /** The composer field gained or lost focus; `withContext` = it opened for a reply or edit. */
-  focusChanged(focused: boolean, withContext: boolean): void;
+  /** A reply or edit started from the last anchored row: keep that row in view. */
+  replyStarted(): void;
+  /** The composer field gained or lost focus. */
+  focusChanged(focused: boolean): void;
 };
 
 const DockContext = React.createContext<DockApi | null>(null);
@@ -88,7 +90,7 @@ export function DetailScrollWithComposer({
   const contentHeight = React.useRef(0);
   const focused = React.useRef(false);
   const anchorNode = React.useRef<ViewNode | null>(null);
-  const useAnchor = React.useRef(false);
+  const pendingAnchor = React.useRef<ViewNode | null>(null);
   const keyboardOpen = React.useRef(false);
 
   const updateEnd = React.useCallback(() => {
@@ -96,17 +98,38 @@ export function DetailScrollWithComposer({
     setAtEnd((was) => (was === end ? was : end));
   }, []);
 
+  /** Scrolls the task up as the composer rises by `lift`, keeping `target` (if any) in view. */
+  const follow = React.useCallback(
+    (lift: number, target: ViewNode | null) => {
+      const from = scrollY.current;
+      void Promise.all([measure(frame.current), measure(dock.current), measure(target)]).then(
+        ([view, bar, comment]) => {
+          const by = keyboardLift({ lift, view, dock: bar, anchor: comment });
+          if (by > 0) scrollRef.current?.scrollTo({ y: from + by, animated: true });
+        },
+      );
+    },
+    [scrollRef],
+  );
+
   const api = React.useMemo<DockApi>(
     () => ({
       anchor: (node) => {
         anchorNode.current = node;
       },
-      focusChanged: (isFocused, withContext) => {
+      replyStarted: () => {
+        // The field is about to be focused (it may already be, with the keyboard closed).
+        focused.current = true;
+        const target = anchorNode.current;
+        anchorNode.current = null;
+        if (target && keyboardOpen.current) follow(0, target);
+        else pendingAnchor.current = target;
+      },
+      focusChanged: (isFocused) => {
         focused.current = isFocused;
-        useAnchor.current = isFocused && withContext && anchorNode.current != null;
       },
     }),
-    [],
+    [follow],
   );
 
   React.useEffect(() => {
@@ -114,29 +137,22 @@ export function DetailScrollWithComposer({
     const show = KeyboardEvents.addListener('keyboardWillShow', (e) => {
       const wasOpen = keyboardOpen.current;
       keyboardOpen.current = true;
+      const target = pendingAnchor.current;
+      pendingAnchor.current = null;
       // Only when the composer's own field opens the keyboard (other fields are handled by the
       // keyboard-aware scroll view) and not on a resize of an open keyboard.
       if (wasOpen || !focused.current) return;
-      const lift = e.height - insets.bottom;
-      const from = scrollY.current;
-      const target = useAnchor.current ? anchorNode.current : null;
-      useAnchor.current = false;
-      anchorNode.current = null;
-      void Promise.all([measure(frame.current), measure(dock.current), measure(target)]).then(
-        ([view, bar, comment]) => {
-          const by = keyboardLift({ lift, view, dock: bar, anchor: comment });
-          if (by > 0) scrollRef.current?.scrollTo({ y: from + by, animated: true });
-        },
-      );
+      follow(e.height - insets.bottom, target);
     });
     const hide = KeyboardEvents.addListener('keyboardDidHide', () => {
       keyboardOpen.current = false;
+      pendingAnchor.current = null;
     });
     return () => {
       show.remove();
       hide.remove();
     };
-  }, [docked, insets.bottom, scrollRef]);
+  }, [docked, insets.bottom, follow]);
 
   const onScroll = React.useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {

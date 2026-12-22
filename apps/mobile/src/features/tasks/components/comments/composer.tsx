@@ -72,8 +72,8 @@ type Props = {
   mentionInput: Omit<MentionInput, 'person'>;
   /** Owner "Add to project and send". */
   onAddToProject(personIds: string[]): void;
-  /** After a send (the list scrolls to it). */
-  onSent?(commentId: string): void;
+  /** After a send (the list scrolls to it). `reply`: it went into a thread, not at the end. */
+  onSent?(commentId: string, reply: boolean): void;
 };
 
 const ROW_HEIGHT = 56;
@@ -135,8 +135,11 @@ export function Composer({
 
   // Focus the field when a reply or edit starts.
   React.useEffect(() => {
-    if (context) input.current?.focus();
-  }, [context]);
+    if (!context) return;
+    // KD-38: keep the comment being answered in view (the field may already have focus).
+    dock?.replyStarted();
+    input.current?.focus();
+  }, [context, dock]);
 
   const q = mentionQuery(draft.text, cursor);
   const candidates: MentionCandidate[] = q
@@ -203,7 +206,7 @@ export function Composer({
       setFiles([]);
       picker.clearErrors();
       clear(key);
-      onSent?.(id);
+      onSent?.(id, replyTo != null);
     }
     setWarning(null);
     setLimitHit(false);
@@ -432,8 +435,8 @@ export function Composer({
           value={draft.text}
           onChangeText={(text) => update(applyTextChange(draft, text))}
           onSelectionChange={(e) => setCursor(e.nativeEvent.selection.end)}
-          onFocus={() => dock?.focusChanged(true, context != null)}
-          onBlur={() => dock?.focusChanged(false, false)}
+          onFocus={() => dock?.focusChanged(true)}
+          onBlur={() => dock?.focusChanged(false)}
           placeholder={CS.composer.placeholder}
           placeholderTextColor={colors.mutedForeground}
           accessibilityLabel={CS.composer.placeholder}
