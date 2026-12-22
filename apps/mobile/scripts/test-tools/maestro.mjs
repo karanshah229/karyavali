@@ -4,11 +4,12 @@
  *
  * Test users (dev project karyavali-dev, phone auth test numbers; codes are dev-only):
  *   KV_COUNTRY_CODE           default 91 (KV_COUNTRY_NAME India, KV_COUNTRY_REGION in: picked in the Country sheet)
- *   KV_PHONE_<n>  n = 1..5    national digits, default 900000000<n>
+ *   KV_PHONE_<n>  n = 1..6    national digits, default 900000000<n>
  *   KV_CODE_<n> / KV_CODE     default 123456
  *   KV_NAME_<n>               profile name used on a first sign-in
  * Roles: 1 main user, 2 second user (emulator in two-user runs), 3 spare (store screenshots on the web), 4 screenshot/a11y tour,
- * 5 never signs in (the "Not on Karyavali yet" contact).
+ * 5 never signs in (the "Not on Karyavali yet" contact), 6 throwaway: signs up and deletes its account
+ * (delete-account flow, KD-36).
  */
 import { execFile, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -17,12 +18,19 @@ import { dirname, join } from 'node:path';
 
 import { adbBin, isWindows, javaHome, maestroBin, mobileRoot, toolEnv } from './adb.mjs';
 
-const NAMES = { 1: 'Asha E2E', 2: 'Ravi E2E', 3: 'Meera E2E', 4: 'Tour E2E', 5: 'Never Joined' };
+const NAMES = {
+  1: 'Asha E2E',
+  2: 'Ravi E2E',
+  3: 'Meera E2E',
+  4: 'Tour E2E',
+  5: 'Never Joined',
+  6: 'Delete E2E',
+};
 
 export function testUsers() {
   const cc = process.env.KV_COUNTRY_CODE ?? '91';
   const users = {};
-  for (const n of [1, 2, 3, 4, 5]) {
+  for (const n of [1, 2, 3, 4, 5, 6]) {
     const phone = (process.env[`KV_PHONE_${n}`] ?? `900000000${n}`).replace(/\D/g, '');
     const last = phone.slice(-5).split('').join('[ -]?');
     users[n] = {

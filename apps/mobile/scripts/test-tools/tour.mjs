@@ -32,6 +32,9 @@ export const SCREEN_IDS = {
   people: 'people.screen',
   'add-person': 'add-person.screen',
   about: 'about.screen',
+  // KD-36
+  'delete-account': 'delete-account.screen',
+  'delete-account-confirm': 'delete-account.input',
   // M1
   board: 'board.view',
   list: 'list-view.view',

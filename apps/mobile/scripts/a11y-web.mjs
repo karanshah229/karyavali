@@ -103,6 +103,17 @@ const SCREENS = {
   import: route('/profile/import'),
   templates: route('/profile/share-templates'),
   about: route('/profile/about'),
+  // KD-36 P17: the plan only (preview), and the typed confirmation; nothing is deleted.
+  'delete-account': async (page) => {
+    await route('/profile/delete-account')(page);
+    await page.getByTestId('delete-account.stays').filter({ visible: true }).first().waitFor();
+  },
+  'delete-account-confirm': async (page) => {
+    await route('/profile/delete-account')(page);
+    await page.getByTestId('delete-account.stays').filter({ visible: true }).first().waitFor();
+    await page.getByTestId('delete-account.continue').filter({ visible: true }).first().click();
+    await page.getByRole('alertdialog').or(page.getByRole('dialog')).first().waitFor();
+  },
   list: view('List'),
   board: view('Board'),
   table: view('Table'),

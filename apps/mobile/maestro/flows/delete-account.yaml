@@ -1,0 +1,125 @@
+# KD-36 Delete account, as the throwaway test user 6 (never use another user here): the plan
+# lists the Personal project under "Deleted"; Delete account stays disabled until the word is
+# typed; deleting signs out to Welcome; signing in again with the same number starts a new
+# account ("Your profile" step). The new account is deleted again at the end.
+appId: com.karyavali.app
+name: Delete account
+tags:
+  - account
+---
+- runFlow:
+    file: ../subflows/as-user.yaml
+    env:
+      PHONE: ${PHONE_6}
+      SHOWN: ${SHOWN_6}
+      CODE: ${CODE_6}
+      NAME: ${NAME_6}
+      CONTACTS_PERMISSION: ${CONTACTS_PERMISSION}
+- runFlow: ../subflows/open-profile.yaml
+- scrollUntilVisible:
+    element:
+      id: 'profile.delete-account-row'
+    direction: DOWN
+- tapOn:
+    id: 'profile.delete-account-row'
+- extendedWaitUntil:
+    visible:
+      id: 'delete-account.stays'
+    timeout: 30000
+- assertVisible: "This can't be undone"
+- assertVisible:
+    id: 'delete-account.deleted'
+- takeScreenshot: delete-account-01-plan
+- scrollUntilVisible:
+    element:
+      id: 'delete-account.continue'
+    direction: DOWN
+- tapOn:
+    id: 'delete-account.continue'
+- extendedWaitUntil:
+    visible:
+      id: 'delete-account.input'
+    timeout: 10000
+- assertVisible:
+    id: 'delete-account.confirm'
+    enabled: false
+# Cancel keeps everything.
+- tapOn:
+    id: 'delete-account.cancel'
+- assertVisible:
+    id: 'delete-account.screen'
+- tapOn:
+    id: 'delete-account.continue'
+- extendedWaitUntil:
+    visible:
+      id: 'delete-account.input'
+    timeout: 10000
+- tapOn:
+    id: 'delete-account.input'
+- inputText: 'DELETE'
+- hideKeyboard
+- assertVisible:
+    id: 'delete-account.confirm'
+    enabled: true
+- takeScreenshot: delete-account-02-confirm
+- tapOn:
+    id: 'delete-account.confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'onboarding-welcome.continue'
+    timeout: 120000
+- takeScreenshot: delete-account-03-welcome
+
+# Same number again: a new account, so the profile step comes back.
+- tapOn:
+    id: 'onboarding-welcome.continue'
+- extendedWaitUntil:
+    visible:
+      id: 'onboarding-phone.number-input'
+    timeout: 15000
+- runFlow:
+    file: ../subflows/pick-country.yaml
+    env:
+      BUTTON: 'onboarding-phone.country-button'
+      COUNTRY: ${COUNTRY_NAME}
+      REGION: ${COUNTRY_REGION}
+- tapOn:
+    id: 'onboarding-phone.number-input'
+- eraseText: 20
+- inputText:
+    text: ${PHONE_6}
+    label: 'Type the test phone number'
+- hideKeyboard
+- tapOn:
+    id: 'onboarding-phone.continue'
+- extendedWaitUntil:
+    visible:
+      id: 'onboarding-code.code-input'
+    timeout: 120000
+- tapOn:
+    id: 'onboarding-code.code-input'
+- inputText:
+    text: ${CODE_6}
+    label: 'Type the sign-in code'
+- extendedWaitUntil:
+    visible:
+      id: 'onboarding-profile.screen'
+    timeout: 60000
+- takeScreenshot: delete-account-04-fresh-profile
+- tapOn:
+    id: 'onboarding-profile.name-input'
+- inputText: ${NAME_6}
+- hideKeyboard
+- tapOn:
+    id: 'onboarding-profile.done'
+- extendedWaitUntil:
+    visible:
+      id: 'setup.screen|my-tasks.screen'
+    timeout: 60000
+- runFlow: ../subflows/setup.yaml
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.screen|projects.screen|search.screen|inbox.screen|profile.screen'
+    timeout: 60000
+# Leave nothing behind.
+- runFlow: ../subflows/delete-account.yaml

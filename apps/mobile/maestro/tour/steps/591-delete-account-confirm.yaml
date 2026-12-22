@@ -1,0 +1,15 @@
+# Tour step (KD-36): the typed confirmation over P17. Nothing is typed, so nothing can be deleted.
+appId: com.karyavali.app
+---
+- scrollUntilVisible:
+    element:
+      id: 'delete-account.continue'
+    direction: DOWN
+- tapOn:
+    id: 'delete-account.continue'
+- extendedWaitUntil:
+    visible:
+      id: 'delete-account.input'
+    timeout: 10000
+- hideKeyboard
+- waitForAnimationToEnd

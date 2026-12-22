@@ -65,7 +65,7 @@ const RN_TEMPLATE_DEBUG_SHAS = [
 ];
 
 const TEST_PHONE_NUMBERS = Object.fromEntries(
-  [1, 2, 3, 4, 5].map((n) => [`+9190000000${String(n).padStart(2, '0')}`, '123456']),
+  [1, 2, 3, 4, 5, 6].map((n) => [`+9190000000${String(n).padStart(2, '0')}`, '123456']),
 );
 
 const SECRETS = ['PHONE_HMAC_SECRET'];

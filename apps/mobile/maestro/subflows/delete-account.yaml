@@ -1,0 +1,35 @@
+# Deletes the signed-in account from Settings › Delete account (KD-36) and waits for Welcome.
+# Only for the throwaway test user 6.
+appId: com.karyavali.app
+---
+- runFlow: open-profile.yaml
+- scrollUntilVisible:
+    element:
+      id: 'profile.delete-account-row'
+    direction: DOWN
+- tapOn:
+    id: 'profile.delete-account-row'
+- extendedWaitUntil:
+    visible:
+      id: 'delete-account.stays'
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: 'delete-account.continue'
+    direction: DOWN
+- tapOn:
+    id: 'delete-account.continue'
+- extendedWaitUntil:
+    visible:
+      id: 'delete-account.input'
+    timeout: 10000
+- tapOn:
+    id: 'delete-account.input'
+- inputText: 'DELETE'
+- hideKeyboard
+- tapOn:
+    id: 'delete-account.confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'onboarding-welcome.continue'
+    timeout: 120000

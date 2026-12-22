@@ -1,0 +1,22 @@
+# Tour step (KD-36): P17 Delete account from the Settings tab (the plan only; nothing is deleted).
+appId: com.karyavali.app
+---
+- repeat:
+    while:
+      notVisible:
+        id: 'projects.screen|inbox.screen|my-tasks.screen|search.screen|profile.screen'
+    times: 6
+    commands:
+      - back
+- runFlow: ../../subflows/open-profile.yaml
+- scrollUntilVisible:
+    element:
+      id: 'profile.delete-account-row'
+    direction: DOWN
+- tapOn:
+    id: 'profile.delete-account-row'
+- extendedWaitUntil:
+    visible:
+      id: 'delete-account.stays'
+    timeout: 30000
+- waitForAnimationToEnd

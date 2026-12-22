@@ -59,6 +59,7 @@ Firebase phone-auth test numbers on `karyavali-dev` (no SMS; the codes are dev-o
 | 3 | +91 90000 00003 | Spare in Maestro; owns the Play store demo projects ("Moving house", "Family trip") that `scripts/store-graphics.mjs --capture` signs in to on the web |
 | 4 | +91 90000 00004 | Screenshot and accessibility tour |
 | 5 | +91 90000 00005 | Never signs in: the "Not on Karyavali yet" contact. Do not use it to sign in |
+| 6 | +91 90000 00006 | Throwaway (KD-36): `delete-account.yaml` signs it up and deletes the account; it holds nothing worth keeping |
 
 Environment variables (all optional): `KV_COUNTRY_CODE` (91), `KV_PHONE_<n>` (national digits),
 `KV_CODE_<n>` or `KV_CODE` (123456), `KV_NAME_<n>`. The runner turns them into Maestro variables
@@ -93,6 +94,7 @@ login`) and firebase-admin from `functions/node_modules`.
 |---|---|---|
 | `onboarding-new-user.yaml` | onboarding, smoke | Cleared app → Welcome → Phone (Send code disabled until valid) → Code → Your profile (name, photo skipped; Done disabled until a name) → First-time setup (language; contacts slide, system dialog "Don't allow"; notifications slide, "Not now") → My Tasks; Personal project in Projects. Later runs pass through the returning-user path |
 | `sign-out-and-in.yaml` | auth, smoke | Sign out alert (Cancel, copy), sign out → Welcome, sign in again → same name and number, no profile step |
+| `delete-account.yaml` | account | KD-36 as user 6: Settings › Delete account shows the plan (Personal under "Deleted"), Continue disabled until the word is typed, delete → Welcome; signing in again starts a new account ("Your profile" step, empty Projects but a new Personal); deletes it again to leave nothing behind |
 | `profile-edit-name.yaml` | profile | Edit profile: Save disabled until changed / when empty, save a new name, restore it |
 | `appearance-dark.yaml` | profile, appearance | Dark applies, stays after restart, back to System. Needs the options to expose `checked` |
 | `people-permission-denied.yaml` | people | Contacts revoked; "Allow contacts" → system dialog "Don't allow" → "Contacts are off" with Add by phone number and Open Settings; the Add sheet opens |
