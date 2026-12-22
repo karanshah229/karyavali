@@ -66,11 +66,22 @@ if (!html.includes('rel="manifest"')) fail('index.html has no </head>; page deta
 writeFileSync(index, html);
 
 // Android app links: the certificates that may open this site's links in the app (public values).
+// Each environment lists every signing key whose installs may open the links (SHA-256).
 const CERTIFICATES = {
-  // android/app/debug.keystore, React Native's public debug key.
-  dev: 'FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C',
-  // The upload key (`apksigner verify --print-certs` on a prod APK).
-  prod: '70D401E9E514FB842E49872A7903D21AB266A78C20946B113E159190A245CC4C'.match(/../g).join(':'),
+  dev: [
+    // android/app/debug.keystore, React Native's public debug key.
+    'FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C',
+  ],
+  prod: [
+    // The upload key: sideloaded prod APKs (`apksigner verify --print-certs` on a prod APK).
+    '70D401E9E514FB842E49872A7903D21AB266A78C20946B113E159190A245CC4C'.match(/../g).join(':'),
+    // Google Play app signing, current classical key (KD-36; Play Console › App integrity).
+    '08:56:82:98:37:B2:FE:47:54:20:96:B2:0B:89:92:1A:A2:A2:DA:90:2B:A3:35:CE:BD:82:6C:E2:96:F6:AE:B1',
+    // Google Play app signing, current post-quantum key.
+    '8D:B9:AA:26:76:2F:21:51:D2:ED:A9:E4:9E:45:58:53:7A:44:AC:01:8E:A4:93:AC:BF:D9:7D:6A:9E:5D:18:5F',
+    // Google Play app signing, earlier key (the one Play's own Digital Asset Links snippet lists).
+    '48:8E:5A:92:B7:1A:62:4C:68:F4:F0:B6:44:32:F9:FE:24:F2:75:19:0A:7A:B3:36:1F:98:D3:1B:DD:0E:42:9D',
+  ],
 };
 mkdirSync(path.join(outDir, '.well-known'), { recursive: true });
 writeFileSync(
@@ -81,7 +92,7 @@ writeFileSync(
       target: {
         namespace: 'android_app',
         package_name: 'com.karyavali.app',
-        sha256_cert_fingerprints: [CERTIFICATES[appEnv]],
+        sha256_cert_fingerprints: CERTIFICATES[appEnv],
       },
     },
   ]),
