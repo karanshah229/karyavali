@@ -260,6 +260,43 @@ try {
     await row.scrollIntoViewIfNeeded();
     await shot('comment-markdown');
   });
+  await step(
+    'the composer stays pinned to the bottom of the task page while it scrolls (KD-38)',
+    async () => {
+      const dock = id('composer.dock');
+      const screenBox = await id('task.screen').boundingBox();
+      const before = await dock.boundingBox();
+      // In the task page, not the browser window: same column, at its bottom.
+      assert.ok(before.x >= screenBox.x - 1, `dock x ${before.x} vs page ${screenBox.x}`);
+      assert.ok(
+        before.x + before.width <= screenBox.x + screenBox.width + 1,
+        'dock inside the page column',
+      );
+      assert.ok(
+        Math.abs(before.y + before.height - (screenBox.y + screenBox.height)) <= 2,
+        `dock bottom ${before.y + before.height} vs page bottom ${screenBox.y + screenBox.height}`,
+      );
+      // Scroll the task back to its title: the composer does not move and stays usable.
+      const title = id('task.title');
+      // isVisible() ignores scrolling: compare the title's box with the top of the page instead.
+      const titleShown = async () => (await title.boundingBox()).y >= screenBox.y;
+      assert.ok(!(await titleShown()), 'the thread starts scrolled past the title');
+      await page.mouse.move(screenBox.x + screenBox.width / 2, screenBox.y + screenBox.height / 3);
+      for (let i = 0; i < 10 && !(await titleShown()); i++) {
+        await page.mouse.wheel(0, -800);
+        await page.waitForTimeout(200);
+      }
+      assert.ok(await titleShown(), 'scrolled back to the title');
+      assert.deepEqual(await dock.boundingBox(), before, 'the composer moved with the scroll');
+      assert.ok(await id('composer.field').isVisible());
+      await shot('comment-pinned-top');
+      // History has no composer.
+      await id('task.activity-history').click();
+      await dock.waitFor({ state: 'hidden' });
+      await id('task.activity-comments').click();
+      await dock.waitFor();
+    },
+  );
   await step('set a due date with the date picker', async () => {
     await id('task.due-row').click();
     await id('date-picker.calendar').click();

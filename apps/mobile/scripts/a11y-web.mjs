@@ -134,6 +134,12 @@ const SCREENS = {
   'new-task-project': then(route('/project/new-task'), /^Project:/),
   'new-task-add-details': then(route('/project/new-task'), 'Add details'),
   task: openTask,
+  // Comments selected: the composer pinned at the bottom of the task page (KD-38).
+  'task-comments': async (page) => {
+    await openTask(page);
+    await page.getByTestId('task.activity-comments').filter({ visible: true }).click();
+    await page.getByTestId('composer.dock').filter({ visible: true }).waitFor();
+  },
   'task-add-details': then(openTask, 'Add details'),
   'task-due': then(openTask, /^Due/),
   'task-move': then(openTask, /^Project:/),
