@@ -242,6 +242,8 @@ describe('AttachmentViewer slideshow (KD-33)', () => {
       notes: { a2: 'Connect to the internet to open this file.' },
     });
     expect(screen.getByText('Connect to the internet to open this file.')).toBeTruthy();
+    // Labelled itself, so Android does not describe it as just "busy" after a try (KD-33).
+    expect(screen.getByTestId(TestIds.viewer.open).props.accessibilityLabel).toBe('Open');
   });
 
   it('offers Save and Set as cover for photos only', async () => {

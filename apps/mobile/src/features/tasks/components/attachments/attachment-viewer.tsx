@@ -501,6 +501,9 @@ function FileSlide({
               onPress={onOpen}
               disabled={opening}
               className="self-stretch"
+              // A label of its own: on Android a busy state with no label becomes the whole
+              // description ("busy") and stays after the file opened or failed to.
+              accessibilityLabel={AS.menu.open}
               accessibilityState={{ disabled: opening, busy: opening }}
             >
               {opening ? <ActivityIndicator size="small" /> : null}
