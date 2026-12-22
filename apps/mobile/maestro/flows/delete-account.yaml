@@ -57,6 +57,16 @@ tags:
 - tapOn:
     id: 'delete-account.input'
 - inputText: 'DELETE'
+# The keyboard sometimes drops a letter: type again until the button turns on.
+- repeat:
+    while:
+      notVisible:
+        id: 'delete-account.confirm'
+        enabled: true
+    times: 3
+    commands:
+      - eraseText: 20
+      - inputText: 'DELETE'
 - hideKeyboard
 - assertVisible:
     id: 'delete-account.confirm'
