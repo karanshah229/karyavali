@@ -2,6 +2,11 @@
 # under the thread with "Replying to …", riding on the keyboard (the keyboard is masked).
 appId: com.karyavali.app
 ---
+# At 200 % text the Reply button sits under the pinned composer until scrolled up.
+- scrollUntilVisible:
+    element:
+      id: 'comments.reply-.*'
+    direction: DOWN
 - tapOn:
     id: 'comments.reply-.*'
 - extendedWaitUntil:
