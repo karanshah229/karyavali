@@ -105,14 +105,16 @@ export function DeleteAccountScreen() {
     AccessibilityInfo.announceForAccessibility(DAS.deleting);
     try {
       await deleteAccountNow();
-      await signOutAndClear();
-      toast(DAS.done);
     } catch (e) {
       const kind = e instanceof DeleteAccountError ? e.kind : 'failed';
       setError(kind);
       setDeleting(false);
       AccessibilityInfo.announceForAccessibility(errorText(kind));
+      return;
     }
+    // The account is gone: sign out whatever happens next (the server already removed the data).
+    await signOutAndClear().catch(() => undefined);
+    toast(DAS.done);
   };
 
   return (
