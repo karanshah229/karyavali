@@ -1,4 +1,5 @@
 # Tour step (KD-36): the typed confirmation over P17. Nothing is typed, so nothing can be deleted.
+# No hideKeyboard: with no keyboard open it presses Back, which closes the alert.
 appId: com.karyavali.app
 ---
 - scrollUntilVisible:
@@ -11,5 +12,4 @@ appId: com.karyavali.app
     visible:
       id: 'delete-account.input'
     timeout: 10000
-- hideKeyboard
 - waitForAnimationToEnd

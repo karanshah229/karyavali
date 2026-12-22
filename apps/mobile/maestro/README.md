@@ -30,6 +30,7 @@ npm run screenshots -- --emulator
 npm run screenshots -- --compare-only --threshold 0.1 --max-diff 0.002
 npm run a11y:android -- --emulator
 npm run a11y:android -- --from maestro/artifacts/a11y-2026-11-29-13-00-00   # re-check saved dumps
+KV_TOUR_STEPS=delete-account,delete-account-confirm npm run screenshots   # only these tour steps (steps that start from any screen)
 ```
 
 All three scripts always restore the device's font scale and dark mode, force-stop the app, and

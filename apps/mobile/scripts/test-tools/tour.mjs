@@ -133,7 +133,12 @@ export async function runTour({ adb, device, outDir, label = '', onScreen, only 
 
 async function tourSteps({ adb, device, outDir, label, onScreen, only }) {
   const results = [];
-  const steps = listSteps();
+  // KV_TOUR_STEPS=a,b runs only those steps (each must start from any screen, e.g. a new step).
+  const steps = listSteps(
+    process.env.KV_TOUR_STEPS?.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+  );
   let failed = false;
   for (const step of steps) {
     if (failed) {

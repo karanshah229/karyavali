@@ -1,13 +1,8 @@
 # Tour step (KD-36): P17 Delete account from the Settings tab (the plan only; nothing is deleted).
+# Starts with a fresh launch as the tour user, so it also runs on its own (KV_TOUR_STEPS).
 appId: com.karyavali.app
 ---
-- repeat:
-    while:
-      notVisible:
-        id: 'projects.screen|inbox.screen|my-tasks.screen|search.screen|profile.screen'
-    times: 6
-    commands:
-      - back
+- runFlow: ../../subflows/as-user-4.yaml
 - runFlow: ../../subflows/open-profile.yaml
 - scrollUntilVisible:
     element:
