@@ -42,10 +42,10 @@
     },
     {
       "check": "touch-target",
-      "screen": "task-collab|notes-editor",
+      "screen": "task-collab|task-reply|notes-editor",
       "id": "comments\\.reply-.*",
       "hitSlop": 8,
-      "reason": "Comment \"Reply\" text button (src/features/tasks/components/comments/comment-row.tsx): 32 dp tall visual with hitSlop 8, so the real target is 48 x 48 dp (ux-spec 12.4.8 footer). Since KD-28 the notes sit right above Comments, so the notes-editor step shows it too."
+      "reason": "Comment \"Reply\" text button (src/features/tasks/components/comments/comment-row.tsx): 32 dp tall visual with hitSlop 8, so the real target is 48 x 48 dp (ux-spec 12.4.8 footer). Since KD-28 the notes sit right above Comments, so the notes-editor step shows it too; KD-38 step task-reply answers that comment."
     },
     {
       "check": "duplicate-label",

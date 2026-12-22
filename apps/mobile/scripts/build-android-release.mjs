@@ -143,6 +143,9 @@ if (isWindows) {
     env.PATH = `${path.join(vsCmakeDir, 'Ninja')}${path.delimiter}${env.PATH ?? env.Path ?? ''}`;
     delete env.Path;
     log(`Using Visual Studio CMake/Ninja from ${vsCmakeDir}`);
+    // Visual Studio 18 ships CMake 4, which refuses cmake_minimum_required below 3.5 (expo-updates'
+    // CMakeLists.txt asks for less); this lets it configure as the SDK's CMake 3.22 did.
+    env.CMAKE_POLICY_VERSION_MINIMUM ??= '3.5';
   } else {
     log('Visual Studio CMake not found; using the SDK CMake (may fail on long paths).');
   }
