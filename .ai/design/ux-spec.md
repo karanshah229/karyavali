@@ -222,6 +222,7 @@ ID prefixes: O onboarding, S shell, P profile, T tasks, J projects, X search, I 
 | P14 | Language | English, हिन्दी, Français, Deutsch (D16) | P1 "Language" | Push | Wave 3 |
 | P15 | WhatsApp templates | Default used when sharing, built-ins, your templates (F-4d ix, D11; 12.6.1) | P1 "WhatsApp templates"; T11 "Edit templates" | Push | Wave 3 |
 | P16 | WhatsApp template | View a built-in, edit or create one (F-4d ix) | P15 | Push | Wave 3 |
+| P17 | Delete account | What happens to each project, what stays, Export first, then a typed confirmation (KD-36) | P1 "Delete account" | Push | KD-36 |
 | T1 | My Tasks | What needs me, across projects | Tab | Tab root | M0 empty, M1 full |
 | J1 | Projects | All my projects | Tab | Tab root | M0 empty, M1 full |
 | J2 | New project | Create a project | J1 "+" | Sheet (large) | M1 |
@@ -800,8 +801,26 @@ iOS: large sheet with its own nav stack, "Done" at top right. Android: push with
 | Data | "Import and export" | → P11 (12B.12) | M4 |
 | About | "About Karyavali" | → P6 | M0 |
 | (footer) | "Sign out" | Destructive row in its own group: leading log-out icon and label both `--destructive` (KD-26) | M0 |
+| (footer) | "Delete account" | Second destructive row in the same group, trash icon → P17. Offline: alert "Delete account" / "Connect to the internet to delete your account." (as Sign out) | KD-36 |
 
 Sign out: alert "Sign out?" / "Your tasks will be removed from this phone. They stay safe in your account." / "Sign out" (destructive) · "Cancel". Blocked when offline ("Connect to the internet to sign out.") or when changes are pending (F8).
+
+### P17 Delete account (KD-36)
+
+Push from P1, title "Delete account". The plan comes from the `deleteAccount` callable's preview, so the screen says exactly what the deletion will do; it needs a connection.
+
+| Region | Shows |
+|---|---|
+| Top | Destructive `Callout`: "This can't be undone" / "Your profile, your number and your private lists are deleted, along with the projects below. You will be signed out." |
+| Loading | Spinner + "Checking your projects…"; failure: "Couldn't check your projects." + "Try again" |
+| "Deleted, with their tasks" | One row per project (folder icon): the Personal project and projects no one else on Karyavali has joined (pending people don't count). Footer "Your Personal project and projects no one else has joined." |
+| "New Owner" | Projects they own that others joined: project name, value = the person who takes over (longest-standing active Member, else longest-standing Viewer). Footer "They become the Owner of the project, then you leave it." |
+| "You leave" | Other shared projects. Footer "These projects and their tasks stay with their members." |
+| "What stays" | "Tasks, comments and time you added in shared projects stay. Others see them under "Someone"." + "You are taken off {n} tasks." when n > 0 |
+| Row | "Export your data first" (primary, download icon) → P12 Export (everything) |
+| Button | "Continue" (destructive, full width), disabled offline or until the plan loaded; offline note "Connect to the internet to delete your account." under it |
+
+Continue → alert "Delete your account?" / "Your account and the data above are deleted for good." / "Type DELETE to confirm." + field (placeholder the word, capitals, no autocorrect) / "Cancel" · "Delete account" (destructive, enabled once the word is typed; case and outer spaces ignored). The word is translated: SUPPRIMER (fr), LÖSCHEN (de); Hindi keeps DELETE. While deleting: spinner + "Deleting…", the alert can't be closed. Success: the app signs out to Welcome and toasts "Your account was deleted." Failure keeps the person signed in with the alert open: "Some of your data couldn't be deleted yet. Try again." (a step failed; the account is still there) or "Your account couldn't be deleted. Try again.", or the offline line.
 
 ### P2 Edit profile
 

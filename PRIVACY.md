@@ -36,7 +36,7 @@ Every change to a task is recorded in its History, with who made it and when. Hi
 
 ## Export and deletion
 
-Export your projects and tasks as CSV or JSON in Settings → Import and export. To delete your account, see https://karyavali.web.app/delete-account.
+Export your projects and tasks as CSV or JSON in Settings → Import and export. Delete your account and its data in Settings → Delete account (straight away), or by email within 30 days if you can't sign in; details at https://karyavali.web.app/delete-account.
 
 ## Children
 

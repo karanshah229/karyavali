@@ -113,6 +113,7 @@ We go category by category. Order below = review order.
 | G7 | Public project / guest access | OUT | **OUT** |
 | G8 | Issue-level security | OUT | **OUT** |
 | G9 | Leave / remove member, transfer ownership | IN | **IN** |
+| G10 | Delete account (in the app) | IN | **IN** (KD-36, owner 2026-12-22, for Google Play) |
 
 ## H. Search & filters
 | ID | Jira feature | Lean | Decision |

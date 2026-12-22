@@ -1,33 +1,31 @@
 # Google Play release (KD-36)
 
-What Play Console asks for, with Karyavali's answers taken from the code (22 Dec 2026, version 0.6.1, versionCode 8). It follows LendShelf's `docs/release/PLAY-STORE.md`, the owner's other app in the same personal developer account, which is already in closed testing. Check every answer against the app before submitting: Play rejects apps whose Data safety form or permissions don't match what the app does. Change this file in the same commit as any change to data collection, permissions or the public pages.
+What Play Console asks for, with Karyavali's answers taken from the code (22 Dec 2026, version 0.7.0; the owner's answers on KD-36 the same day). It follows LendShelf's `docs/release/PLAY-STORE.md`, the owner's other app in the same personal developer account, which is already in closed testing. Check every answer against the app before submitting: Play rejects apps whose Data safety form or permissions don't match what the app does. Change this file in the same commit as any change to data collection, permissions or the public pages.
 
 ## State
 
 | Item | State |
 |---|---|
 | App id | `com.karyavali.app`, the id the prod APK already uses. Not checked on Play: LendShelf found `com.lendshelf.app` taken and had to use `com.karanshah229.lendshelf`. If Play says the id is taken, the app id has to change in `app.config.ts`, both Firebase projects (new Android app registrations, new `google-services.json`) and the Maestro `appId`s |
-| App Bundle | `npm run build:android:prod:aab` → `apps/mobile/build/karyavali-prod-<version>.aab` (git-ignored), signed with the upload key (below) |
+| App Bundle | EAS Build `prod` profile: `npm run build:eas:prod` (in `apps/mobile`), signed with the upload key from EAS remote credentials (below) |
+| App name | "Karyavali: Task tracker" (owner, 2026-12-22) |
+| Account deletion | In the app (Settings › Delete account, KD-36) and on the web page by email |
 | Public pages | Privacy policy, terms and account deletion in `apps/mobile/public/`, served by the web app's Firebase Hosting (below). Checked on a karyavali-dev preview channel (https://karyavali-dev--kd36-legal-ufqvwma9.web.app/privacy, until 29 Dec 2026); the live dev and prod sites are not redeployed yet |
 | Store graphics | `.ai/process/store/` (below) |
-| Play Console | Nothing created yet. Steps: *Play Console checklist* at the end |
+| Play Console | Created by the orchestrator in the owner's Chrome. Steps: *Play Console checklist* at the end |
 
 ## App Bundle and signing
 
-- `npm run build:android:prod:aab` (from `apps/mobile`, with `JAVA_HOME` set to a JDK 21 for that command) runs `prebuild --clean` with `APP_ENV=prod`, then `gradlew bundleRelease` for `armeabi-v7a`, `arm64-v8a` and `x86_64`. Play hands each phone only its own part, so the 32-bit library for older phones costs others nothing.
-- It is signed with the **upload key**, the same one that signs the sideloaded prod APKs (`~/.karyavali/karyavali-release.jks`, alias `karyavali`, through `release-signing.properties`; apps/mobile/README.md → *Prod builds*). Check the signer with `keytool -printcert -jarfile build/karyavali-prod-<version>.aab` (`CN=Karyavali, O=Karyavali, C=IN`): SHA-1 `B0:F2:FA:B4:02:6C:30:63:5E:D1:74:E2:2D:3B:A2:CE:B1:F9:31:43`, SHA-256 `70:D4:01:E9:E5:14:FB:84:2E:49:87:2A:79:03:D2:1A:B2:66:A7:8C:20:94:6B:11:3E:15:91:90:A2:45:CC:4C`. `jarsigner -verify` says "jar verified" (its warning about the certificate chain is normal for a self-signed upload key).
-- Version: `version` and `android.versionCode` in `app.config.ts` (with `version` in `package.json`). Every upload needs a higher versionCode than any earlier upload; the sideloaded APKs and Play uploads share the sequence.
+- `npm run build:eas:prod` (in `apps/mobile`) builds the App Bundle on EAS (`eas.json` profile `prod`: `app-bundle`, channel `prod`, `APP_ENV=prod`, Node 24.12, all ABIs; apps/mobile/README.md → *EAS builds*). Download the `.aab` from the EAS build page. EAS keeps the versionCode (`appVersionSource: remote`, one more on every `prod-apk` / `prod` build), so every upload is higher than the last.
+- It is signed with the **upload key** that EAS holds as remote credentials (`upload-key`), the same key that signs the sideloaded prod APKs: SHA-1 `B0:F2:FA:B4:02:6C:30:63:5E:D1:74:E2:2D:3B:A2:CE:B1:F9:31:43`, SHA-256 `70:D4:01:E9:E5:14:FB:84:2E:49:87:2A:79:03:D2:1A:B2:66:A7:8C:20:94:6B:11:3E:15:91:90:A2:45:CC:4C` (`CN=Karyavali, O=Karyavali, C=IN`). Check a bundle with `keytool -printcert -jarfile <file>.aab`.
+- Runtime version = app version (`appVersion` policy): a bundle of 0.7.0 takes the same `update:prod` over-the-air updates as the sideloaded 0.7.0 APKs. A native change (permissions, plugins) needs a new `version`.
+- Local fallback (no EAS): `npm run build:android:prod:aab` (JDK 21 for that command) runs `prebuild --clean` with `APP_ENV=prod` and `gradlew bundleRelease` for `armeabi-v7a`, `arm64-v8a` and `x86_64`, signed with the local copy of the upload key (`~/.karyavali`), into `build/karyavali-prod-<version>.aab`. Bump `versionCode` past EAS's first (`npx eas build:version:get -p android`).
 
 ### Play App Signing
 
-Play re-signs what it delivers with an **app signing key**. Two choices when the app is created (owner decision, see the end):
+Play re-signs what it delivers with an **app signing key**. **Decided (owner, 2026-12-22, as LendShelf): Google makes the app signing key.** The upload key stays ours. Copies from Play are signed with Google's key, so a phone with the sideloaded prod APK uninstalls it once before installing from Play (sync first: tasks are in the account; only unsynced changes on that phone would be lost).
 
-| Choice | What happens |
-|---|---|
-| Google makes the app signing key (Play's default, what LendShelf did) | The upload key stays ours. Copies from Play are signed with Google's key, so a phone with the sideloaded prod APK must uninstall it once before installing from Play (tasks are in the account; only unsynced changes on that phone would be lost, so sync first) |
-| Use our key as the app signing key (Play Console → "Use a different key" → export with Play's PEPK tool) | Play signs with the key that signs the sideloaded APKs today, so those phones update from Play without an uninstall, and no new certificate has to be added anywhere. Needs a new upload key afterwards, or Play's agreement to keep this one |
-
-After either choice, Play Console → Test and release → App integrity → App signing shows the **app signing key certificate** (SHA-1 and SHA-256). If it differs from the upload key:
+Then Play Console → Test and release → App integrity → App signing shows the **app signing key certificate** (SHA-1 and SHA-256). The orchestrator copies them into karyavali-prod (owner approved):
 
 1. Firebase console → karyavali-prod → Project settings → Android app `com.karyavali.app` → Add fingerprint: add the app signing key's SHA-1 and SHA-256 (keep the upload key's). Download the new `google-services.json` into the git-ignored `apps/mobile/firebase-config/prod/`. Phone sign-in on Play installs fails without this.
 2. Task links: add the app signing key's SHA-256 to `CERTIFICATES.prod` in `apps/mobile/scripts/build-web.mjs` (make it a list, keeping the upload key), then `npm run build:web:prod` and deploy prod hosting, so `https://karyavali.web.app/.well-known/assetlinks.json` lets Play installs open task links.
@@ -46,7 +44,7 @@ Static HTML in `apps/mobile/public/` (copied into the web build by `expo export`
 - The app's Welcome footnote and Settings → About now open these pages (`src/constants/links.ts`, `WEB_ORIGIN/privacy` and `/terms`) instead of the GitHub files. Deploy prod hosting with the release that carries this change, or the links show the web app's "not found" screen.
 - `PRIVACY.md` and `TERMS.md` at the repository root are the same text in short. Change them together.
 - Deploy: `npm run build:web` then `firebase deploy --only hosting:dev --project karyavali-dev`; for prod, `npm run build:web:prod` then `firebase deploy --only hosting:prod --project karyavali-prod`, with the release.
-- **Owner decisions in the text** (copied from LendShelf's choices; listed again at the end): the contact address `karanshah229+karyavali@gmail.com`; "not meant for children under 13" and "at least 13" in the terms; account deletion by email "within 30 days"; what deletion removes and keeps.
+- **Owner decisions in the text** (as LendShelf; approved on KD-36, listed at the end): the contact address `karanshah229+karyavali@gmail.com`; "not meant for children under 13" and "at least 13" in the terms; account deletion in the app (Settings › Delete account) or by email "within 30 days"; what deletion removes and keeps.
 
 ## Data safety form
 
@@ -56,7 +54,7 @@ The app has no ads, analytics, crash reporting or other tracking SDKs (only Fire
 |---|---|
 | Does the app collect or share any of the required user data types? | Yes |
 | Is all user data encrypted in transit? | Yes |
-| Do you provide a way for users to request that their data is deleted? | Yes: the delete-account URL (by email; see *Account deletion*) |
+| Do you provide a way for users to request that their data is deleted? | Yes: in the app (Settings › Delete account) and at the delete-account URL (by email) |
 
 ### Data types
 
@@ -103,30 +101,31 @@ Removed with `blockedPermissions` in `app.config.ts`, and absent from the bundle
 | Section | Answer |
 |---|---|
 | Privacy policy | https://karyavali.web.app/privacy |
-| App access | "All or some functionality is restricted": everything needs sign-in with a phone number and an SMS code. **Blocked**: prod has no test numbers on purpose (decisions-log 2026-12-09), so a reviewer cannot sign in. Options at the end; once one is chosen, enter its instructions here |
+| App access | "All or some functionality is restricted": everything needs sign-in with a phone number and an SMS code. Reviewer sign-in: the prod test number **+91 90000 00020** with a fixed code (decisions-log 2026-12-22; no SMS is sent). The code is only in the git-ignored `apps/mobile/firebase-config/TEST-NUMBERS.md` of the main checkout: type it into Play Console, never into this repository. Instructions in the checklist (step 2.2) |
 | Ads | No ads |
 | Advertising ID | Not used. The app doesn't use the advertising ID and the merged manifest doesn't have `com.google.android.gms.permission.AD_ID` |
 | Content rating | IARC questionnaire, category "All other app types" (as LendShelf). Yes to: users interact, users share content with each other (tasks, comments, attachments with the people in a project). No to: violence, sexual content, bad language, drugs, gambling, location sharing, digital purchases. LendShelf's similar answers gave 12+ (IARC), Teen (ESRB), PEGI parental guidance, "Users interact" |
-| Target audience | 18 and over. Any group under 18 brings in the Families policy. The privacy policy's "not meant for children under 13" still holds |
+| Target audience | 18 and over (as LendShelf). The app is India-only, and India's data protection law (DPDP Act) treats anyone under 18 as a child whose data needs verifiable parental consent, which the app doesn't collect; Play also brings in the Families policy for any group under 18. Not appealing to children. Terms and privacy keep "at least 13" / "not meant for children under 13", as LendShelf does |
 | News app | No |
 | Government app | No |
 | Financial features | None |
 | Health | None |
 | Data safety | As above |
-| Account deletion | https://karyavali.web.app/delete-account. See below |
+| Account deletion | Yes, in the app and at https://karyavali.web.app/delete-account. See below |
 
 ### Account deletion
 
-Play's policy asks apps that create accounts for both a web link (done: the delete-account page, by email) **and** a way to start deletion inside the app. Karyavali has no "Delete account" in the app: it is not in `features/jira-inventory.md` or the decisions log, so it was not built here. Until it exists:
+Play asks apps that create accounts for a way to start deletion inside the app **and** a web link. Both exist (KD-36, decisions-log 2026-12-22):
 
-- Requests come by email and are carried out by hand on karyavali-prod: delete the Auth user, `people/{pid}` with its subcollections, `peoplePublic/{pid}`, `phoneKeys` for the number, `avatars/{pid}/`, `imports/{pid}/`, `exports/{pid}/`, the Personal project and projects where the person is the only member; hand shared projects to another member first. A script for this would make the 30-day promise safe to keep.
-- Review may reject the app for the missing in-app path. The smallest fix is a Settings → About row "Delete account" that opens the delete-account page (as we read Google's help on account deletion, the in-app path may lead to the web page; check its current wording). An owner decision, listed at the end.
+- **In the app:** Settings › Delete account (ux-spec P17) shows what happens to each project, asks for the typed word DELETE and calls the `deleteAccount` callable, which deletes the account and its data at once and signs the person out (data-model "Delete account"). Same on the web app.
+- **On the web:** https://karyavali.web.app/delete-account explains the in-app path and, for people who can't sign in any more, deletion by email within 30 days. Those requests are carried out by hand on karyavali-prod with the same steps as the `deleteAccount` callable (owner approves each one).
+- **Data safety answers:** deletion is available; what is deleted (account, profile, number, private lists, Personal project and unjoined projects, files) and what is kept (tasks, comments and time in shared projects, shown as "Someone") match the page.
 
 ## Store listing (draft)
 
 Words follow `.ai/product/glossary.md` (Project, Task, View, Status, Relations, Linked task, History, People, Share).
 
-**App name** (30 characters max): `Karyavali: Shared Tasks` (23). Alternatives: `Karyavali: Tasks & Projects` (27), `Karyavali` (9).
+**App name** (30 characters max): `Karyavali: Task tracker` (23; owner, 2026-12-22).
 
 **Short description** (80 characters max):
 
@@ -196,46 +195,46 @@ The screenshots are web captures at a phone size: the same screens as the Androi
 ## Release track
 
 - The developer account is **personal** (same as LendShelf). Personal accounts created after November 2023 must run a closed test with **at least 12 testers opted in for 14 days in a row** before they can apply for production. Plan for the owner's circle (12 or more Google accounts) to opt in through the closed-testing link and keep the app installed for 14 days.
-- Track: Closed testing, a track named like LendShelf's ("Alpha"), countries: India only (sign-in SMS is allowed to India only on prod, decisions-log 2026-12-09). Testers: an email list ("Karyavali testers"), and a feedback email.
+- Track: Closed testing, a track named like LendShelf's ("Alpha"), countries: India only (sign-in SMS is allowed to India only on prod). Testers: an email list "Karyavali testers" with only the owner's account for now (as LendShelf), and the feedback email `karanshah229+karyavali@gmail.com`. More testers (12 or more for the production gate) are added by the owner later.
 - Release notes (en-IN or en-GB, under 500 characters), e.g. "First release on Google Play. Projects, tasks and Views (Board, List, Table, Calendar, Swimlanes), comments, attachments, reminders and sharing over WhatsApp."
-- Each later release: bump `version` and `versionCode`, build the AAB, upload it to the same track, and deploy hosting and functions as usual.
+- Each later release: JavaScript-only fixes reach Play installs through `npm run update:prod` like the sideloaded ones. A native change bumps `version`, then `npm run build:eas:prod` and upload the new AAB to the same track; deploy hosting and functions as usual.
 
 ## Play Console checklist
 
 For the orchestrator, in the owner's Chrome, signed in to Play Console with the personal developer account that has LendShelf. Stop and ask the owner at every step marked **owner**. Never enter a password, payment detail or verification code; leave those to the owner.
 
-Before starting: the *Owner decisions* below are answered; prod hosting is deployed with the public pages (`npm run build:web:prod`, `firebase deploy --only hosting:prod --project karyavali-prod`) and the three prod URLs open; the AAB is built from the release commit.
+Before starting: prod has the KD-36 rules, indexes and functions (`deleteAccount` and the changed triggers) and hosting with the public pages (`npm run build:web:prod`, `firebase deploy --only hosting:prod --project karyavali-prod`), and the three prod URLs open; phones on 0.7.0 have the delete-account screen through `update:prod`; the AAB is built with `npm run build:eas:prod` from the release commit.
 
-1. **Create app** (All apps → Create app): name as decided (draft "Karyavali: Shared Tasks"), default language English (United Kingdom) or English (India), App, Free; tick the declarations (Developer Program Policies, US export laws) — **owner** accepts them. If Play later says `com.karyavali.app` is taken, stop: the app id has to change (see *State*).
+1. **Create app** (All apps → Create app): name "Karyavali: Task tracker", default language English (United Kingdom) or English (India), App, Free; tick the declarations (Developer Program Policies, US export laws) — **owner** accepts them. If Play says `com.karyavali.app` is taken, stop: the app id has to change (see *State*).
 2. **App content** (Policy and programs → App content), in this order:
    1. Privacy policy: `https://karyavali.web.app/privacy`.
-   2. App access: "All or some functionality is restricted" + the reviewer sign-in chosen by the owner (*Owner decisions* 1). Instructions: "Tap Continue, keep India as the country, enter the number, tap Send code, then enter the code. Tap Not now on the setup screens. The account already has a sample project, Moving house." (For option A the **owner** signs in once with the review number on prod and adds that sample project; never seed prod from scripts.)
+   2. App access: "All or some functionality is restricted". Instructions: "Tap Continue, keep India (+91) as the country, enter 90000 00020, tap Send code, then enter the code <code from TEST-NUMBERS.md>. Tap Not now on the setup screens. The account has a sample project." The code is typed here only, never into the repository. The **owner** signs in once with that number on prod and adds the sample project (never seed prod from scripts).
    3. Ads: No.
    4. Content rating: start the questionnaire with the contact email, category "All other app types", answers as in *App content*; save, check the ratings and submit.
    5. Target audience and content: 18 and over; not appealing to children.
    6. News apps: No. Government apps: No. Financial features: none. Health apps: none.
    7. Advertising ID: No.
-   8. Data safety: answers in *Data safety form* (data types table, nothing shared, encrypted in transit, deletion request yes); account creation yes; delete-account URL `https://karyavali.web.app/delete-account`. Check the Firebase data disclosure page first.
-3. **Store settings** (Grow users → Store presence → Store settings): category Productivity, tags; contact email `karanshah229+karyavali@gmail.com` (**owner** confirms the address), website `https://karyavali.web.app`.
+   8. Data safety: answers in *Data safety form* (data types table, nothing shared, encrypted in transit, deletion yes: in the app and at the URL); account creation yes; delete-account URL `https://karyavali.web.app/delete-account`. Check the Firebase data disclosure page first.
+3. **Store settings** (Grow users → Store presence → Store settings): category Productivity, tags; contact email `karanshah229+karyavali@gmail.com`, website `https://karyavali.web.app`.
 4. **Main store listing**: app name, short and full description from *Store listing*; upload `.ai/process/store/icon-512.png`, `feature-graphic.png`, `screenshot-1.png` to `screenshot-5.png` in order (phone screenshots). AI asset declaration: "Don't label". Save.
-5. **Closed testing track** (Test and release → Testing → Closed testing): create a track (e.g. "Alpha"); Countries/regions: India; Testers: create the email list "Karyavali testers" (**owner** gives the addresses, at least 12 for the production gate), feedback email `karanshah229+karyavali@gmail.com`.
-6. **Create release** on that track: Play App Signing as decided (*Owner decisions* 2: Google-generated key, or upload our key with PEPK — **owner** does the export and upload); upload `apps/mobile/build/karyavali-prod-0.6.1.aab` (the file picker needs the owner or the file-upload tool); release name `0.6.1 (8)`; release notes from *Release track*. Fix every error Play shows; warnings about deobfuscation files and native debug symbols can stay.
-7. **App signing fingerprints**: Test and release → App integrity → App signing: copy the app signing key's SHA-1 and SHA-256. If they differ from the upload key, do *Play App Signing* steps 1 and 2 (Firebase prod fingerprints, `assetlinks.json`) before testers install — **owner** approves the change to karyavali-prod.
+5. **Closed testing track** (Test and release → Testing → Closed testing): create "Alpha"; Countries/regions: India; Testers: email list "Karyavali testers" with the owner's account only (as LendShelf); feedback email `karanshah229+karyavali@gmail.com`.
+6. **Create release** on that track: Play App Signing with the key Google makes (decided); upload the `.aab` from the EAS `prod` build (the file picker needs the owner or the file-upload tool); release name `<version> (<versionCode>)`; release notes from *Release track*. Fix every error Play shows; warnings about deobfuscation files and native debug symbols can stay.
+7. **App signing fingerprints**: Test and release → App integrity → App signing: copy the app signing key's SHA-1 and SHA-256, then do *Play App Signing* steps 1 and 2 (karyavali-prod Firebase fingerprints and `google-services.json`, `assetlinks.json`) before testers install.
 8. **Send for review**: Publishing overview → Send changes for review. Review of a new app takes from a few hours to several days.
-9. After approval: copy the closed-testing opt-in link (Testers tab) for the owner to send to the circle; each tester opts in and installs from Play (sideloaded installs uninstall first unless our key became the app signing key). The 14-day clock for production starts once 12 testers are opted in.
+9. After approval: copy the closed-testing opt-in link (Testers tab) for the owner. Testers with the sideloaded APK uninstall it first (Play copies are signed with Google's key). The 14-day production clock starts once 12 testers are opted in.
 
 ## Owner decisions
 
-1. **Reviewer sign-in (blocks the review).** Play's reviewers must sign in, and prod has no test phone numbers on purpose (decisions-log 2026-12-09). Options:
-   - **A (recommended, what LendShelf did):** one Firebase test number on karyavali-prod for review only (e.g. an unused +91 90000 0xxxx with a fixed six-digit code, entered by the owner in Firebase console → Authentication → Sign-in method → Phone; code kept out of the repository). It never sends an SMS and signs in to one account that holds only sample data. Changes the 2026-12-09 decision; log it.
-   - B: a real SIM the owner keeps for reviews and shares the code with Google on request. Slow and not reliable: reviewers test at any hour.
-   - C: an email/password sign-in only for reviewers. New sign-in method and code; not recommended.
-   - D: declare "All functionality is available without special access". Untrue, so the review fails.
-2. **Play App Signing key:** Google-generated (simple; circle phones with the sideloaded APK uninstall once, after syncing) or our upload key as the app signing key (no uninstall; PEPK export). See *Play App Signing*.
-3. **In-app account deletion:** Play wants a way to start deletion inside the app as well as the web page. Recommended: a "Delete account" row in Settings → About that opens the delete-account page (small; strings in four languages; ux-spec P6), and later a real deletion function. Until then requests are handled by hand. Without it the review may fail.
-4. **Contact email** on the store listing and the pages: `karanshah229+karyavali@gmail.com` (LendShelf's pattern). Confirm or give another address.
-5. **Deletion wording:** "within 30 days" by email (as LendShelf); what is deleted and kept (shared projects stay with their members, your tasks and comments in them stay without your name). Confirm.
-6. **Minimum age:** "not meant for children under 13" and "at least 13" (LendShelf's choice), target audience 18 and over.
-7. **App name:** "Karyavali: Shared Tasks" (or "Karyavali: Tasks & Projects", or just "Karyavali").
-8. **Testers:** the 12 or more Google account emails for the closed test, and whether to keep India only.
-9. **Invite link:** invite and share messages still link to GitHub releases (`LINKS.appLink`). Switch to the Play page once the app is in production (closed-test links only work for testers).
+All answered on KD-36 (2026-12-22, decisions-log): "follow how LendShelf has done it".
+
+| Question | Answer |
+|---|---|
+| Reviewer sign-in | Prod test number +91 90000 00020 with a fixed code (code only in the git-ignored TEST-NUMBERS.md); added on prod by the orchestrator |
+| Play App Signing key | Google makes it; sideloaded phones uninstall once |
+| In-app account deletion | Built: Settings › Delete account (P17, `deleteAccount`) |
+| Contact email | `karanshah229+karyavali@gmail.com` on the pages and the listing |
+| Deletion by email | "Within 30 days", for people who can't sign in |
+| Minimum age | Terms and privacy: 13 ("not meant for children under 13"); Play target audience 18 and over (India's DPDP Act treats under-18s as children needing parental consent; no Families policy) |
+| App name | "Karyavali: Task tracker" |
+| Testers | Closed testing, India, email list with the owner only for now |
+| Invite link | Still GitHub releases (`LINKS.appLink`); switch to the Play page once the app is in production |

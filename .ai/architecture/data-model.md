@@ -514,6 +514,23 @@ Personal; never shared with project members. Contracts in `packages/shared/src/s
 - Which template a share uses: task > status > project > global > Detailed (`resolveShareTemplate`). A use whose template was deleted is skipped; deleting a template also deletes its uses (one batch).
 - Body variables: `{name}` (recipient), `{title}`, `{id}`, `{status}`, `{project}`, `{due}`, `{priority}`, `{assignees}` (others), `{checklist}` ("2 of 5 done"), `{blockedBy}`, `{notes}` (120-character excerpt), `{link}` (open/install line). `renderShareTemplate`: a line, or a " · " part, whose variables are all empty is left out; unknown `{names}` stay as written; `{{` `}}` give literal braces; values are inserted once (not re-expanded).
 
+## Delete account (KD-36, 2026-12-22)
+
+Callable `deleteAccount` (asia-south1, `functions/src/handlers/account.ts`, service `functions/src/account/service.ts`, contract and plan `packages/shared/src/account.ts`). `{ preview: true }` returns `DeleteAccountPlan {deleteProjects, handOver[{…, toPersonId}], leaveProjects, assignedTaskCount}`; `{ confirm: 'DELETE' }` carries it out and returns the plan with counts. Every step can run again; the Auth user is deleted only when all steps succeeded (else `internal` with `details.code: 'partial'`, people/{pid} kept so the app still works).
+
+| Step | What |
+|---|---|
+| Plan | Projects with `memberIds` containing the pid (plus `personal_<pid>`); member docs give the successor (`successorOf`: active Member with the earliest `addedAt`, else active Viewer). No other active member → deleted |
+| Hand over | Transaction: `ownerId`, the successor's role `owner`, their own member doc deleted; project History `owner_transferred` (`meta.reason: account_deleted`) and `member_left`, ids `account_owner_<pid>` / `account_left_<pid>` |
+| Leave | Member doc deleted, History `member_left` (`account_left_<pid>`), Owner told (`member_left`) |
+| Unassign | Live tasks (collection group `assigneeIds` CONTAINS + `deletedAt == null`) outside deleted projects: pid out of `assigneeIds`, `responsibleIds` recomputed, `completion.doneBy.<pid>` removed, `lastModifiedBy: pid`, `serverWrite {kind: bulk, id: account_deleted_<pid>, reason: account_deleted}` → History "unassigned themselves", no rules (`bulk`), no notifications (`accountDeletionWrite` in notify/plan) |
+| Groups | Other people's `people/*/groups` with the pid in `memberPersonIds` (collection-group CONTAINS field override) |
+| Delete projects | `deletingAt` set on the project; Storage `attachments/<projectId>/`; `recursiveDelete`; `projectCards/<id>`; inverse Relations on other projects' tasks hard-deleted + blockers recomputed; Linked tasks elsewhere frozen (`refreshMirrorsOfProject` with no source); originals of its own Linked tasks recounted. Triggers skip History for hard deletes in a project that is gone or has `deletingAt` (onTaskWrite, onAttachmentWrite (files still go), onTimeLogWrite, rule writes), so nothing is left under the deleted path |
+| Person | Storage `avatars/<pid>/`, `imports/<pid>/`, `exports/<pid>/`; `recursiveDelete(people/<pid>)` (contacts, phoneContacts, pins, deletedComments, inbox, devices, prefs, savedFilters, templates, imports, exports, shareTemplates, shareTemplateUses, groups); `peoplePublic/<pid>`; `phoneKeys` entries (stored key and the HMAC of the token's number) that point to the pid |
+| Auth | `deleteUser(uid)` (missing user is fine) |
+
+Kept: tasks, comments, reactions, attachments, time logs and History they wrote in projects that stay (their pid resolves to "Someone"); `creatorId` (so `responsibleIds` of their unassigned tasks there still holds the pid; harmless); dormant people they created for others' numbers. RTDB presence entries go with the connection (onDisconnect) and `taskAccess` lists follow the task and member triggers. Clients can't delete any of it themselves (rules test `firestore.account.rules.test.ts`).
+
 ## Queries and indexes
 
 | Screen | Query |
