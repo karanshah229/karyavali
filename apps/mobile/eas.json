@@ -4,7 +4,11 @@
     "appVersionSource": "remote"
   },
   "build": {
+    "base": {
+      "node": "24.12.0"
+    },
     "development": {
+      "extends": "base",
       "developmentClient": true,
       "distribution": "internal",
       "channel": "development",
@@ -19,6 +23,7 @@
       }
     },
     "dev": {
+      "extends": "base",
       "distribution": "internal",
       "channel": "dev",
       "environment": "preview",
@@ -32,6 +37,7 @@
       }
     },
     "prod-apk": {
+      "extends": "base",
       "distribution": "internal",
       "channel": "prod",
       "environment": "production",
@@ -46,6 +52,7 @@
       }
     },
     "prod": {
+      "extends": "base",
       "distribution": "store",
       "channel": "prod",
       "environment": "production",

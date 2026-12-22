@@ -126,6 +126,9 @@ Expo Free plan). The local builds above still work and stay the fallback.
 - **versionCode.** EAS keeps it (`appVersionSource: remote`); `prod-apk` and `prod` add one on every
   build. It started at 10 (0.7.0), after the local builds' 1–9; `android.versionCode` in
   `app.config.ts` is for local builds only. Check it with `npx eas build:version:get -p android`.
+- **Node.** Every profile extends `base`, which pins Node 24.12 on the builder: the EAS default
+  (Node 22, npm 10) rejects this lockfile (`npm ci`: "Missing: typescript@5.9.3"), and the
+  Firebase JS SDK asks for Node 24.12 or later.
 - **Download.** The build page on expo.dev has the file and an install QR code;
   `npx eas build:list -p android` lists them.
 - **Check the signer** before handing out an APK:
