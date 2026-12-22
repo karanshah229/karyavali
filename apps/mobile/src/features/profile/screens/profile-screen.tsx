@@ -8,6 +8,7 @@ import {
   LogOut,
   MessageCircle,
   Palette,
+  Trash2,
   UsersRound,
 } from 'lucide-react-native';
 import * as React from 'react';
@@ -46,11 +47,13 @@ import { formatInternational } from '@/lib/phone';
 import { useAuthStore } from '@/stores/auth';
 import { usePendingWrites } from '@/stores/pending-writes';
 
+import { DAS } from '../delete-strings';
 import { signOutBlocker } from '../domain/sign-out';
 import { useOwnAvatar } from '../hooks/use-own-avatar';
 import { useLocalProfile } from '../stores/local-profile';
 
-type SignOutDialog = { kind: 'confirm' } | { kind: 'blocked'; message: string } | null;
+type SignOutDialog =
+  { kind: 'confirm' } | { kind: 'blocked'; message: string; title?: string } | null;
 
 /** P1 Settings, the Settings tab root (ux-spec §10, D3). */
 export function ProfileScreen() {
@@ -85,6 +88,12 @@ export function ProfileScreen() {
   const startSignOut = async () => {
     const blocker = signOutBlocker(await isOnlineNow(), usePendingWrites.getState().count);
     setDialog(blocker ? { kind: 'blocked', message: blocker } : { kind: 'confirm' });
+  };
+
+  // KD-36: Delete account needs a connection; offline it says so, like Sign out.
+  const startDelete = async () => {
+    if (await isOnlineNow()) router.push('/profile/delete-account' as never);
+    else setDialog({ kind: 'blocked', message: DAS.offline, title: DAS.title });
   };
 
   const name = profile?.displayName ?? '';
@@ -205,6 +214,14 @@ export function ProfileScreen() {
             destructive
             onPress={() => void startSignOut()}
           />
+          <ListRow
+            testID={TestIds.deleteAccount.row}
+            icon={Trash2}
+            title={DAS.row}
+            destructive
+            navigates
+            onPress={() => void startDelete()}
+          />
         </ListSection>
       </ScrollView>
 
@@ -213,7 +230,7 @@ export function ProfileScreen() {
           {dialog?.kind === 'blocked' ? (
             <>
               <AlertDialogHeader>
-                <AlertDialogTitle>{S.profile.signOutTitle}</AlertDialogTitle>
+                <AlertDialogTitle>{dialog.title ?? S.profile.signOutTitle}</AlertDialogTitle>
                 <AlertDialogDescription testID={TestIds.profile.signOutBlocked}>
                   {dialog.message}
                 </AlertDialogDescription>

@@ -124,6 +124,26 @@ export const TestIds = {
     signOutCancel: 'profile.sign-out-cancel',
     signOutBlocked: 'profile.sign-out-blocked',
   },
+  /** P17 Delete account (KD-36) */
+  deleteAccount: {
+    row: 'profile.delete-account-row',
+    screen: 'delete-account.screen',
+    checking: 'delete-account.checking',
+    checkFailed: 'delete-account.check-failed',
+    retry: 'delete-account.retry',
+    deleted: 'delete-account.deleted',
+    handOver: 'delete-account.hand-over',
+    leave: 'delete-account.leave',
+    stays: 'delete-account.stays',
+    export: 'delete-account.export',
+    continue: 'delete-account.continue',
+    offline: 'delete-account.offline',
+    dialog: 'delete-account.dialog',
+    input: 'delete-account.input',
+    error: 'delete-account.error',
+    cancel: 'delete-account.cancel',
+    confirm: 'delete-account.confirm',
+  },
   /** P2 Edit profile */
   editProfile: {
     screen: 'edit-profile.screen',
