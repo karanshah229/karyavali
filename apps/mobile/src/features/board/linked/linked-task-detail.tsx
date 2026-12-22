@@ -13,8 +13,6 @@ import {
 } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Callout } from '@/components/callout';
 import { EmptyState } from '@/components/empty-state';
@@ -39,6 +37,10 @@ import {
 import type { SentenceAction } from '@/features/history/domain/history-sentences';
 import { ActivitySection, type ActivityTab } from '@/features/tasks/components/activity-section';
 import { Composer } from '@/features/tasks/components/comments/composer';
+import {
+  DetailScrollWithComposer,
+  type DetailScrollRef,
+} from '@/features/tasks/components/comments/composer-dock';
 import { OptionMenu, type MenuHandle } from '@/features/tasks/components/option-menu';
 import { DETAIL_GROUP, PropertyRow } from '@/features/tasks/components/property-row';
 import { StatusPill } from '@/features/tasks/components/status-controls';
@@ -72,8 +74,8 @@ const fmtDay = (ms: number) =>
 /**
  * T3 for a Linked task (ux-spec 12A.6): the original's title, status and due date read-only, the
  * placement pill (allowed statuses only), "Open original", the stopped / archived / refused
- * states, a Comments thread of its own and "Remove from {project}". Like T3 (F-4d viii, xiv): no
- * footer, and the composer sits inline at the end of the Comments tab. task-detail-screen.tsx
+ * states, a Comments thread of its own and "Remove from {project}". Like T3 (F-4d viii, KD-38): no
+ * footer, and the composer is pinned under the task while Comments is selected. task-detail-screen.tsx
  * routes here when `task.kind === 'mirror'`.
  */
 export function LinkedTaskDetail({
@@ -99,7 +101,6 @@ function LinkedTaskBody({
   role: TaskRights['role'];
 }) {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const pid = useAuthStore((s) => s.pid);
   const nowMs = useNow();
   const rights = taskRights({ role, task, pid });
@@ -121,7 +122,7 @@ function LinkedTaskBody({
   const boardTasks = useBoardTasks(canPlace ? task.projectId : null).data;
   const moreMenu = React.useRef<MenuHandle>(null);
   const placeMenu = React.useRef<MenuHandle>(null);
-  const scroll = React.useRef<React.ComponentRef<typeof KeyboardAwareScrollView>>(null);
+  const scroll = React.useRef<DetailScrollRef>(null);
   const [tab, setTab] = React.useState<ActivityTab>('comments');
   const [confirmRemove, setConfirmRemove] = React.useState(false);
 
@@ -228,17 +229,32 @@ function LinkedTaskBody({
           ),
         }}
       />
-      {/* Keeps the comment composer at the end of Comments above the keyboard. */}
-      <KeyboardAwareScrollView
-        ref={scroll}
-        bottomOffset={24}
-        keyboardShouldPersistTaps="handled"
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: 8,
-          paddingBottom: insets.bottom + 32,
-        }}
+      {/* The comment composer is pinned under the task while Comments is selected (KD-38). */}
+      <DetailScrollWithComposer
+        scrollRef={scroll}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8 }}
+        composer={
+          tab === 'comments' ? (
+            <Composer
+              task={task}
+              project={project}
+              rights={rights}
+              directory={directory}
+              viewerId={pid}
+              mentionInput={{
+                viewerId: pid,
+                taskOnly: false,
+                assigneeIds: [],
+                creatorId: task.creatorId,
+                commenterIds,
+                memberIds,
+                contacts: [],
+              }}
+              onAddToProject={() => undefined}
+              onSent={() => scroll.current?.scrollToEnd({ animated: true })}
+            />
+          ) : null
+        }
       >
         {/* Breadcrumb: your project (button) · layers + the original's ID (not a button). */}
         <View className="flex-row flex-wrap items-center gap-x-2">
@@ -406,30 +422,9 @@ function LinkedTaskBody({
           directory={directory}
           viewerId={pid}
           onHistoryAction={onHistoryAction}
-          composer={
-            <Composer
-              inline
-              task={task}
-              project={project}
-              rights={rights}
-              directory={directory}
-              viewerId={pid}
-              mentionInput={{
-                viewerId: pid,
-                taskOnly: false,
-                assigneeIds: [],
-                creatorId: task.creatorId,
-                commenterIds,
-                memberIds,
-                contacts: [],
-              }}
-              onAddToProject={() => undefined}
-              onSent={() => scroll.current?.scrollToEnd({ animated: true })}
-            />
-          }
         />
         {/* F-4d viii: nothing below Comments / History (History has who added it). */}
-      </KeyboardAwareScrollView>
+      </DetailScrollWithComposer>
 
       <OptionMenu
         ref={moreMenu}

@@ -28,13 +28,12 @@ type Props = {
   viewerId: string | null;
   onHistoryAction(action: SentenceAction): void;
   taskLabel?: (taskId: string) => string | null;
-  /** F-4d xiv: the comment composer, shown inline at the end of the Comments tab. */
-  composer?: React.ReactNode;
 };
 
 /**
- * T3 activity (ux-spec 12.4.6): segmented "Comments · History". Comments oldest first with
- * the composer inline after the last one (F-4d xiv); History newest first as in M1. Both lists
+ * T3 activity (ux-spec 12.4.6): segmented "Comments · History". Comments oldest first; the
+ * screen pins the composer under the task while Comments is selected (KD-38,
+ * `DetailScrollWithComposer`). History newest first as in M1. Both lists
  * sit on the same `--card` group surface (`rounded-group`, rows at the row inset; KD-10.11).
  */
 export function ActivitySection({
@@ -49,7 +48,6 @@ export function ActivitySection({
   viewerId,
   onHistoryAction,
   taskLabel,
-  composer,
 }: Props) {
   return (
     <View className="mt-groups gap-stack">
@@ -71,17 +69,14 @@ export function ActivitySection({
         ]}
       />
       {tab === 'comments' ? (
-        <>
-          <CommentsSection
-            task={task}
-            comments={comments}
-            loading={commentsLoading}
-            rights={rights}
-            directory={directory}
-            viewerId={viewerId}
-          />
-          {composer}
-        </>
+        <CommentsSection
+          task={task}
+          comments={comments}
+          loading={commentsLoading}
+          rights={rights}
+          directory={directory}
+          viewerId={viewerId}
+        />
       ) : (
         <HistorySection
           task={task}

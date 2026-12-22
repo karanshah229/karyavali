@@ -28,8 +28,6 @@ import {
 } from 'lucide-react-native';
 import * as React from 'react';
 import { AccessibilityInfo, Pressable, View } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   canAddSubtask,
@@ -120,6 +118,10 @@ import { useAttachmentsController } from '../components/attachments/use-attachme
 import { ChecklistSection } from '../components/checklist-section';
 import { BlockedBadge } from '../components/collab-bits';
 import { Composer } from '../components/comments/composer';
+import {
+  DetailScrollWithComposer,
+  type DetailScrollRef,
+} from '../components/comments/composer-dock';
 import { useTaskCompletion } from '../components/completion-gate';
 import { DateSheet, type DateSheetHandle } from '../components/date-sheet';
 import { DescriptionEditor, type DescriptionEditorHandle } from '../components/description-editor';
@@ -319,7 +321,6 @@ export function TaskDetail({
   onAddAnother?: () => void;
 }) {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const pid = useAuthStore((s) => s.pid);
   const nowMs = useNow();
   const rights = taskRights({ role, task, pid });
@@ -376,7 +377,7 @@ export function TaskDetail({
   const relationSheet = React.useRef<AddRelationHandle>(null);
   const shareSheet = React.useRef<ShareSheetHandle>(null);
   const timeSheet = React.useRef<TimeSpentSheetHandle>(null);
-  const scroll = React.useRef<React.ComponentRef<typeof KeyboardAwareScrollView>>(null);
+  const scroll = React.useRef<DetailScrollRef>(null);
   const relationsY = React.useRef(0);
   const blockers = React.useRef(new Map<string, BlockerInfo | null>());
 
@@ -708,6 +709,38 @@ export function TaskDetail({
   // KD-2 (owner, 2026-12-18): the Personal project is named, like everywhere else.
   const projectName = project?.name ?? '';
 
+  // KD-38: pinned under the task (DetailScrollWithComposer) while Comments is selected.
+  const composer = (
+    <Composer
+      task={task}
+      project={project}
+      rights={rights}
+      directory={directory}
+      viewerId={pid}
+      mentionInput={{
+        viewerId: pid,
+        taskOnly,
+        assigneeIds: task.assigneeIds,
+        creatorId: task.creatorId,
+        commenterIds,
+        memberIds,
+        contacts: mentionContacts,
+      }}
+      onAddToProject={(ids) =>
+        project &&
+        addMembers(
+          project.id,
+          ids.map((id) => ({
+            personId: id,
+            personState: directory.person(id).dormant ? 'dormant' : 'active',
+          })),
+          'member',
+        )
+      }
+      onSent={() => scroll.current?.scrollToEnd({ animated: true })}
+    />
+  );
+
   const coverId = attachments.coverId;
   const coverAttachment = coverId
     ? attachments.attachments.find((a) => a.id === coverId)
@@ -756,18 +789,13 @@ export function TaskDetail({
         />
         {/*
           Keeps the focused field above the keyboard (Add details → Checklist / Subtask inputs,
-          the notes box and the comment composer at the end of Comments).
+          the notes box); the comment composer is pinned under it while Comments is selected
+          (KD-38).
         */}
-        <KeyboardAwareScrollView
-          ref={scroll}
-          bottomOffset={24}
-          keyboardShouldPersistTaps="handled"
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={{
-            paddingHorizontal: 16,
-            paddingTop: 8,
-            paddingBottom: insets.bottom + 32,
-          }}
+        <DetailScrollWithComposer
+          scrollRef={scroll}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8 }}
+          composer={draft || tab !== 'comments' ? null : composer}
         >
           {/* Cover hero (12.4.5): above the breadcrumb, scrolls away with the content. */}
           {coverAttachment ? (
@@ -1278,41 +1306,10 @@ export function TaskDetail({
               viewerId={pid}
               onHistoryAction={onHistoryAction}
               taskLabel={taskLabel}
-              composer={
-                <Composer
-                  inline
-                  task={task}
-                  project={project}
-                  rights={rights}
-                  directory={directory}
-                  viewerId={pid}
-                  mentionInput={{
-                    viewerId: pid,
-                    taskOnly,
-                    assigneeIds: task.assigneeIds,
-                    creatorId: task.creatorId,
-                    commenterIds,
-                    memberIds,
-                    contacts: mentionContacts,
-                  }}
-                  onAddToProject={(ids) =>
-                    project &&
-                    addMembers(
-                      project.id,
-                      ids.map((id) => ({
-                        personId: id,
-                        personState: directory.person(id).dormant ? 'dormant' : 'active',
-                      })),
-                      'member',
-                    )
-                  }
-                  onSent={() => scroll.current?.scrollToEnd({ animated: true })}
-                />
-              }
             />
           )}
           {/* F-4d viii: nothing below Comments / History (History has who created it). */}
-        </KeyboardAwareScrollView>
+        </DetailScrollWithComposer>
 
         <StatusMenu
           ref={statusMenu}

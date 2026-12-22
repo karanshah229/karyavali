@@ -20,6 +20,7 @@ import { fmt, plural } from '@/i18n';
 import { relativeTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
 
+import { useComposerDock, type ViewNode } from './composer-dock';
 import { AS } from '../../attachment-strings';
 import { CS } from '../../collab-strings';
 import { AttachmentThumb } from '../attachments/attachment-thumb';
@@ -146,6 +147,10 @@ export function CommentRow({
   const author = directory.person(comment.authorId);
   const mine = comment.authorId === viewerId;
   const files = useCommentAttachments(comment.attachmentIds);
+  // KD-38: a reply or edit started here keeps this row in view when the keyboard opens.
+  const dock = useComposerDock();
+  const row = React.useRef<ViewNode>(null);
+  const markRow = () => dock?.anchor(row.current);
 
   if (comment.deleted)
     return (
@@ -177,12 +182,15 @@ export function CommentRow({
   ];
 
   return (
-    <View className={cn('flex-row gap-3 py-2', isReply && 'pl-10')}>
+    <View ref={row} collapsable={false} className={cn('flex-row gap-3 py-2', isReply && 'pl-10')}>
       <PersonAvatar name={author.name} uri={author.avatarUrl} dormant={author.dormant} size="sm" />
       <View className="flex-1 gap-1">
         <Pressable
           testID={TestIds.comments.row(comment.id)}
-          onLongPress={() => onMenu(comment)}
+          onLongPress={() => {
+            markRow();
+            onMenu(comment);
+          }}
           delayLongPress={350}
           accessible
           accessibilityLabel={commentLabel({
@@ -195,7 +203,9 @@ export function CommentRow({
           })}
           accessibilityActions={actions}
           onAccessibilityAction={(e) => {
-            switch (e.nativeEvent.actionName) {
+            const name = e.nativeEvent.actionName;
+            if (name === 'reply' || name === 'edit') markRow();
+            switch (name) {
               case 'reply':
                 return onReply(comment);
               case 'react':
@@ -272,7 +282,10 @@ export function CommentRow({
         {canInteract && !isReply ? (
           <Pressable
             testID={TestIds.comments.reply(comment.id)}
-            onPress={() => onReply(comment)}
+            onPress={() => {
+              markRow();
+              onReply(comment);
+            }}
             hitSlop={8}
             className="min-h-8 self-start justify-center"
             accessibilityRole="button"

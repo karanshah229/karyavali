@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must use require. */
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import * as React from 'react';
 import { AccessibilityInfo } from 'react-native';
 
@@ -783,6 +783,36 @@ describe('TaskDetailScreen M2a (12.4)', () => {
       null,
       [],
     );
+  });
+
+  it('pins the composer under the task while Comments is selected, after the thread (KD-38)', async () => {
+    setup({ assigneeIds: ['amit'] });
+    m.useComments.mockReturnValue({ data: [comment({})] as never, loading: false, error: null });
+    await render(<Screen />);
+    const dock = screen.getByTestId(TestIds.composer.dock);
+    // The composer lives in the pinned bar, not in the scrolling content, and screen readers
+    // reach it after the comments.
+    expect(within(dock).getByTestId(TestIds.composer.field)).toBeOnTheScreen();
+    expect(within(dock).queryByTestId(TestIds.comments.row('c1'))).toBeNull();
+    const order = [TestIds.comments.row('c1'), TestIds.composer.dock];
+    expect(screenOrder(order)).toEqual(order);
+
+    // A reply from the thread still answers that comment.
+    await fireEvent.press(screen.getByTestId(TestIds.comments.reply('c1')));
+    expect(within(dock).getByTestId(TestIds.composer.contextBar)).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByTestId(TestIds.composer.field), 'Agreed');
+    await fireEvent.press(screen.getByTestId(TestIds.composer.send));
+    expect(m.addComment).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 't1' }),
+      'Agreed',
+      expect.objectContaining({ id: 'c1' }),
+      [],
+    );
+
+    // History: no composer.
+    await fireEvent.press(screen.getByTestId(TestIds.taskCollab.activityHistory));
+    expect(screen.queryByTestId(TestIds.composer.dock)).toBeNull();
+    expect(screen.queryByTestId(TestIds.composer.field)).toBeNull();
   });
 
   it('switches between Comments and History', async () => {

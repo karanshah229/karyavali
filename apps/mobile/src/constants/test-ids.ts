@@ -432,6 +432,8 @@ export const TestIds = {
     mentionSendAnyway: 'composer.mention-send-anyway',
     mentionEdit: 'composer.mention-edit',
     viewerNote: 'composer.viewer-note',
+    /** KD-38: the bar that pins the composer under the task while Comments is selected. */
+    dock: 'composer.dock',
   },
   /** T3 Comments (12.4.8). Emoji keys: thumbs-up, heart, laugh, party, surprised, thanks. */
   comments: {
