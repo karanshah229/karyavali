@@ -108,7 +108,7 @@ Expo Free plan). The local builds above still work and stay the fallback.
 |---|---|---|---|---|---|
 | `development` | `npx eas build -p android --profile development` | dev client APK | karyavali-dev | debug key | `development` |
 | `dev` | `npm run build:eas:dev` | release APK | karyavali-dev | debug key | `dev` |
-| `prod-apk` | `npm run build:eas:prod-apk` | release APK to sideload | karyavali-prod | upload key | `prod` |
+| `prod-apk` | `npm run build:eas:prod-apk` | phones-only APK to sideload (arm64, about 25 MB, like `build:android:prod -- --phone`) | karyavali-prod | upload key | `prod` |
 | `prod` | `npm run build:eas:prod` | app bundle (AAB) for Play | karyavali-prod | upload key | `prod` |
 
 - **Firebase files.** `firebase-config/` is git-ignored, so EAS can't see it. The files are EAS

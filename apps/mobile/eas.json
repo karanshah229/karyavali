@@ -47,6 +47,7 @@
       },
       "android": {
         "buildType": "apk",
+        "gradleCommand": ":app:assembleRelease -PreactNativeArchitectures=arm64-v8a -Pexpo.useLegacyPackaging=true",
         "credentialsSource": "remote",
         "keystoreName": "upload-key"
       }
