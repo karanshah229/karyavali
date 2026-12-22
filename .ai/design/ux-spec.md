@@ -393,8 +393,8 @@ Variants:
 ### F4. Open a task, comment with an @mention, read History (M2)
 
 1. **T1 My Tasks** → tap "Buy router". **T3** pushes; tab bar slides away.
-2. Below the details, a segmented control: "Comments · History". Comments is selected when the task has comments or other people; History otherwise. The composer sits at the end of the Comments list whenever Comments is selected.
-3. Tap the composer ("Add a comment"). Keyboard rises; the composer rides on it.
+2. Below the details, a segmented control: "Comments · History". Comments is selected when the task has comments or other people; History otherwise. Whenever Comments is selected, the composer is pinned to the bottom of the screen and the task and its thread scroll above it, like a chat (KD-38).
+3. Tap the composer ("Add a comment"). Keyboard rises; the composer rides on it, and the comments that were just above it stay just above it.
 4. Type "@am". A suggestion list appears above the composer: project members first, then contacts (decision #10). Each row: avatar, name, and "Not on Karyavali yet" where true.
 5. Tap "Amit". The text becomes a token "@Amit" (primary colour, deleted as one unit by backspace).
 6. If Amit can't see this task: before sending, an inline line above the composer. For the Owner: "Amit can't see this task." with "Add to project and send" and "Send anyway". For others: "Amit can't see this task, so they won't be notified." with "Send anyway" and "Edit". (12.4.7, assumption A24.)
@@ -1098,7 +1098,7 @@ Push; tab bar hidden. Scrollable content, nav bar on top.
 | Attachments (M2, if any) | Thumbnails grid | — | Tap → viewer |
 | Description (notes) | Rich text; the last content block, right above Comments / History (KD-28) | Placeholder "Add notes" | T9 |
 | Activity | M1: header "HISTORY". M2: segmented "Comments · History" | Entries | Latest 20, then "Show all history ({n})" → T8 |
-| (M2) Composer | Inline at the end of the Comments tab (no pinned panel, F-4d xiv); kept above the keyboard by the scroll view | "Add a comment" | See F4 |
+| (M2) Composer | Pinned to the bottom of the screen while Comments is selected (KD-38, owner 2026-12-22; replaces F-4d xiv's inline composer). The task and the thread scroll above it; it rides on the keyboard. A hairline over it only while content continues under it, so at the end of the thread it reads as part of the Comments tab. Absent on History and in a new task's draft | "Add a comment" | See F4 and 12.4.7 |
 
 Nothing sits below Comments / History (F-4d viii): no "Created by" footer (History has it) and no "Also shown in {n} other projects" line (History has "added this to another project"; the delete alert keeps its sentence).
 
@@ -1307,7 +1307,7 @@ The M1 layout (section 11) stays. M2 adds or changes these regions, in screen or
 | Attachments | Grid section (12.4.5) | M2b |
 | Add details | Menu adds "Relation" and "Attachment" | M2a / M2b |
 | Activity | Segmented "Comments · History" (12.4.6) | M2a |
-| Composer | Pinned at the bottom while Comments is selected (12.4.7) | M2a |
+| Composer | Pinned at the bottom while Comments is selected (12.4.7, KD-38) | M2a |
 
 #### 12.4.1 Order of sections
 
@@ -1461,7 +1461,8 @@ Opening the task does not scroll to the newest comment; details come first. Comm
 | Field | Multiline | Placeholder "Add a comment" | Grows to 5 lines, then scrolls. Max 4,000 characters; counter "{n} left" after 3,800. Links are detected on send. Markdown is typed by hand or pasted (no formatting bar, KD-29); pasted text keeps its line breaks |
 | Trailing | Send button (circle, arrow up) | Label "Send" (edit mode: check icon, label "Update comment") | Enabled when text is not empty or an attachment is added |
 
-- The composer rides on the keyboard (14.4). Draft text is kept per task on the device until sent.
+- **Pinned (KD-38).** While Comments is selected the composer is pinned to the bottom of T3 (and of the Linked task screen), under the scrolling task and thread, so you can read a comment higher up and answer it. History and a new task's draft show none. Phones: above the bottom safe area; on the web, at the bottom of the task page (not the browser window). It comes after the thread in screen-reader order, and the thread ends above it, so nothing hides behind it at any text size.
+- The composer rides on the keyboard (14.4). When its field opens the keyboard, the content moves up as far as the composer does, so the comments that were just above it stay there. Starting a reply or an edit from a comment moves the content only as far as needed to keep that comment in view between the top of the screen and the composer. Other fields (notes, checklist, subtasks) stay above the keyboard and the composer. Draft text is kept per task on the device until sent.
 - Send: the comment appears at once with a clock and "Sending"; it turns into the relative time when saved. Light haptic. The list scrolls to it.
 - Offline: "Waiting to send" with a clock; sends on reconnect. Attachments upload after the text is saved; their tiles show "Waiting to upload".
 - Rejected (access lost): the text returns to the composer with "Couldn't send. You no longer have access to this project." (F4).
@@ -2110,7 +2111,7 @@ Screen reader label: "Linked task from Work. Buy router. Review in Work. Doing h
 | Status row | Placement pill "Doing ▾" (Owner and Members; menu as the card's "Move to") and under it a read-only line (no icon, D5): "In Work: Review" | Viewers: pill read-only |
 | Properties | "Due date" only, read-only ("None" when unset) | Other rows are absent because nothing else is shared (A47) |
 | Description, Subtasks, Checklist, Relations, Attachments, Time spent, Add details | Absent | — |
-| Activity | "Comments · History", Comments selected by default | 12.4.6 rules; composer inline at the end of Comments (F-4d xiv) for Owner and Members; Viewers see "You can view this task." |
+| Activity | "Comments · History", Comments selected by default | 12.4.6 rules; composer pinned at the bottom while Comments is selected (KD-38) for Owner and Members; Viewers see "You can view this task." there |
 | Footer | None (F-4d viii); History records who added it | — |
 
 | State | Shows |

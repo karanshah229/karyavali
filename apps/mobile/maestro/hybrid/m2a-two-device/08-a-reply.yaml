@@ -36,7 +36,8 @@ appId: com.karyavali.app
 - extendedWaitUntil:
     visible: 'Editing comment'
     timeout: 10000
-# The composer sits at the end of the Comments tab (F-4d xiv): scroll to it first.
+# The composer is pinned under the task while Comments is selected (KD-38); the scroll only
+# waits for it.
 - scrollUntilVisible:
     element:
       id: 'composer.field'

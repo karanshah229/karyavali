@@ -97,8 +97,8 @@ tags:
     text: '.*First note ${RUN}.*'
 - tapOn:
     id: 'comments.menu-edit'
-# The composer sits at the end of the Comments tab (F-4d xiv); Edit focuses it, which normally
-# scrolls it into view, but scroll in case the keyboard has not come up yet.
+# The composer is pinned under the task (KD-38) and Edit focuses it; the scrolls only wait for the
+# context bar in case the keyboard has not come up yet.
 - scrollUntilVisible:
     element: 'Editing comment'
     direction: DOWN

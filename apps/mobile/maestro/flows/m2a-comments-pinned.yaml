@@ -1,0 +1,150 @@
+# KD-38: the comment composer stays pinned under the task while a long thread scrolls. Sends 12
+# comments, scrolls back up the thread, answers "Note 2" from its long-press menu with the
+# keyboard up (that comment, the "Replying to" bar and Send all on screen), sends, and the reply
+# lands in Note 2's thread. History shows no composer.
+appId: com.karyavali.app
+name: M2a - Pinned composer, reply up in a long thread
+tags:
+  - m2a
+  - comments
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Pinned ${RUN}'
+      KEY: 'D${RUNKEY}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Long thread ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Long thread ${RUN}'
+
+# History (the default for a lone personal task) has no composer.
+- assertNotVisible:
+    id: 'composer.dock'
+- scrollUntilVisible:
+    element:
+      id: 'task.activity-comments'
+    direction: DOWN
+- tapOn:
+    id: 'task.activity-comments'
+- extendedWaitUntil:
+    visible:
+      id: 'comments.empty'
+    timeout: 10000
+# Pinned at once, before anything is scrolled.
+- assertVisible:
+    id: 'composer.dock'
+- runFlow:
+    file: ../subflows/m2a/send-comment.yaml
+    env:
+      TEXT: 'Note 1 ${RUN}'
+- runFlow:
+    file: ../subflows/m2a/send-comment.yaml
+    env:
+      TEXT: 'Note 2 ${RUN}'
+- runFlow:
+    file: ../subflows/m2a/send-comment.yaml
+    env:
+      TEXT: 'Note 3 ${RUN}'
+- runFlow:
+    file: ../subflows/m2a/send-comment.yaml
+    env:
+      TEXT: 'Note 4 ${RUN}'
+- runFlow:
+    file: ../subflows/m2a/send-comment.yaml
+    env:
+      TEXT: 'Note 5 ${RUN}'
+- runFlow:
+    file: ../subflows/m2a/send-comment.yaml
+    env:
+      TEXT: 'Note 6 ${RUN}'
+- runFlow:
+    file: ../subflows/m2a/send-comment.yaml
+    env:
+      TEXT: 'Note 7 ${RUN}'
+- runFlow:
+    file: ../subflows/m2a/send-comment.yaml
+    env:
+      TEXT: 'Note 8 ${RUN}'
+- runFlow:
+    file: ../subflows/m2a/send-comment.yaml
+    env:
+      TEXT: 'Note 9 ${RUN}'
+- runFlow:
+    file: ../subflows/m2a/send-comment.yaml
+    env:
+      TEXT: 'Note 10 ${RUN}'
+- runFlow:
+    file: ../subflows/m2a/send-comment.yaml
+    env:
+      TEXT: 'Note 11 ${RUN}'
+- runFlow:
+    file: ../subflows/m2a/send-comment.yaml
+    env:
+      TEXT: 'Note 12 ${RUN}'
+
+# Back up the thread: the task title scrolls into view, the composer stays where it is.
+- scrollUntilVisible:
+    element:
+      id: 'comments.row-.*'
+      text: '.*Note 2 ${RUN}.*'
+    direction: UP
+    centerElement: true
+    timeout: 20000
+- assertVisible:
+    id: 'composer.field'
+- assertNotVisible:
+    id: 'comments.row-.*'
+    text: '.*Note 12 ${RUN}.*'
+- takeScreenshot: m2a-pinned-01-up-the-thread
+
+# Reply to Note 2 from where it is: the keyboard opens, Note 2 stays in view above the composer.
+- longPressOn:
+    id: 'comments.row-.*'
+    text: '.*Note 2 ${RUN}.*'
+- tapOn:
+    id: 'comments.menu-reply'
+- extendedWaitUntil:
+    visible:
+      id: 'composer.context-bar'
+    timeout: 10000
+- assertVisible: 'Replying to You'
+- inputText: 'Answer to two ${RUN}'
+- waitForAnimationToEnd
+- assertVisible:
+    id: 'comments.row-.*'
+    text: '.*Note 2 ${RUN}.*'
+- assertVisible:
+    id: 'composer.send'
+- takeScreenshot: m2a-pinned-02-reply-keyboard
+- hideKeyboard
+- tapOn:
+    id: 'composer.send'
+- extendedWaitUntil:
+    visible:
+      id: 'comments.row-.*'
+      text: '.*Answer to two ${RUN}.*'
+    timeout: 15000
+- assertNotVisible:
+    id: 'composer.context-bar'
+- takeScreenshot: m2a-pinned-03-replied
+
+# History again: the composer goes away.
+- scrollUntilVisible:
+    element:
+      id: 'task.activity-history'
+    direction: UP
+- tapOn:
+    id: 'task.activity-history'
+- assertNotVisible:
+    id: 'composer.dock'
+- back
+- runFlow: ../subflows/m1/archive-project.yaml

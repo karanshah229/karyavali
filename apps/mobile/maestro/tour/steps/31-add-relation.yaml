@@ -1,6 +1,15 @@
 # Tour step (M2a): T12 Add relation from Add details.
 appId: com.karyavali.app
 ---
+# Step 301 left a reply open in the composer (KD-38): cancel it and close the keyboard.
+- runFlow:
+    when:
+      visible:
+        id: 'composer.context-bar'
+    commands:
+      - tapOn:
+          id: 'composer.context-cancel'
+      - hideKeyboard
 - scrollUntilVisible:
     element:
       id: 'task.add-details'

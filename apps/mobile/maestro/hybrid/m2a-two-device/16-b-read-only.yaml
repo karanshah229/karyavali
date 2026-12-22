@@ -1,7 +1,7 @@
 # B: rights change live: the composer becomes "You can view this task."; no "+" on the board.
 appId: com.karyavali.app
 ---
-# The composer (here its viewer note) sits at the end of the Comments tab (F-4d xiv).
+# The composer (here its viewer note) is pinned under the task while Comments is selected (KD-38).
 - scrollUntilVisible:
     element:
       id: 'composer.viewer-note'

@@ -127,6 +127,7 @@ User 1's "Ravi Contact" (user 2) and "Not Joined Contact" (user 5) come from `pe
 | Flow | Tags | Covers |
 |---|---|---|
 | `m2a-comments.yaml` | m2a, comments | Comments tab, comment, reply ("Replying to You"), react from the long-press menu and toggle the chip off, edit ("Edited"), delete a comment with a reply (placeholder), History "commented / edited / deleted a comment" |
+| `m2a-comments-pinned.yaml` | m2a, comments | KD-38: the composer pinned under the task (none on History); 12 comments, scroll back up the thread (composer still there), reply to "Note 2" from its menu with the keyboard up (the comment and Send on screen), the reply lands in its thread |
 | `m2a-relations.yaml` | m2a, task | T12 "Blocked by" from Add details, Blocked badge, T13 "Complete while blocked?" Cancel then "Complete anyway", History, remove the relation from its menu |
 | `m2a-complete-everyone.yaml` | m2a, task | You + Ravi Contact in "Everyone completes"; status pill → Done → "Complete for everyone?" (Cancel keeps it open, confirm → Done) |
 | `m2a-assign-filter.yaml` | m2a, members | T10 Assign mode (You; a non-member with "Also add to project" off), History "assigned", "Mine" chip appears and filters, J4 People filter |
@@ -225,7 +226,7 @@ the tour, because the view is remembered per project.
 
 M2a steps 28–31 use the project "Tour shared" (key TOURS) with "Plan the trip" assigned to You and
 one comment: J12 Members, T10 People picker (contacts off, so the priming card), T3 scrolled to
-Assignees and Comments, T12 Add relation. The data is created once per dev account by
+Assignees and Comments, (301, KD-38) a reply open in the pinned composer, T12 Add relation. The data is created once per dev account by
 `subflows/m2a/tour-seed.yaml` (step 28 runs it when the project is missing); run
 `npm run e2e -- --emulator maestro/tour/seed-m2a.yaml` once before a first M2a tour so that steps
 05/06/27 (which list it) are the same on every run. T13 needs a relation and is not in the tour.
