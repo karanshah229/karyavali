@@ -1,6 +1,6 @@
 {
   "name": "@karyavali/mobile",
-  "version": "0.6.2",
+  "version": "0.7.0",
   "private": true,
   "license": "MIT",
   "main": "expo-router/entry",
@@ -55,6 +55,7 @@
     "expo-status-bar": "~58.0.5",
     "expo-symbols": "~58.0.5",
     "expo-system-ui": "~58.0.7",
+    "expo-updates": "~58.0.24",
     "expo-web-browser": "~58.1.0",
     "firebase": "13.3.0",
     "libphonenumber-js": "^1.13.17",
@@ -83,6 +84,7 @@
     "@types/jest": "30.0.0",
     "@types/node": "^22.20.7",
     "@types/react": "~19.3.0",
+    "eas-cli": "^28.5.0",
     "eslint": "^9.39.5",
     "eslint-config-expo": "~58.0.4",
     "eslint-config-prettier": "^10.1.9",
@@ -132,7 +134,12 @@
     "e2e:web": "node scripts/e2e-web.mjs",
     "gaps:web": "node scripts/gaps-web.mjs",
     "pair:web": "node scripts/pair-web.mjs",
-    "a11y:web": "node scripts/a11y-web.mjs"
+    "a11y:web": "node scripts/a11y-web.mjs",
+    "build:eas:dev": "eas build --platform android --profile dev",
+    "build:eas:prod-apk": "eas build --platform android --profile prod-apk",
+    "build:eas:prod": "eas build --platform android --profile prod",
+    "update:dev": "node scripts/eas-update.mjs dev",
+    "update:prod": "node scripts/eas-update.mjs prod"
   },
   "jest": {
     "preset": "jest-expo",

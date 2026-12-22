@@ -18,6 +18,11 @@ An independent npm project: run every command from `apps/mobile/`.
 | `npm run theme:css`                  | Regenerates `global.css` from `src/theme/tokens.ts`                  |
 | `npm run check`                      | typecheck + lint + test                                              |
 | `npm run build:android:release`      | prebuild + release APK (arm64-v8a, x86_64), debug-keystore, dev      |
+| `npm run build:android:prod`         | Local prod APK, upload key (see [Prod builds](#prod-builds-karyavali-prod)) |
+| `npm run build:eas:dev`              | EAS Build: dev APK (see [EAS builds](#eas-builds))                   |
+| `npm run build:eas:prod-apk`         | EAS Build: prod APK to sideload                                      |
+| `npm run build:eas:prod`             | EAS Build: prod app bundle (AAB) for Play                            |
+| `npm run update:dev` / `update:prod` | Over-the-air update (see [Over-the-air updates](#over-the-air-updates)) |
 | `npm run countries`                  | Regenerates `src/lib/countries.data.ts` from libphonenumber-js       |
 
 ## Environments and Firebase config
@@ -27,7 +32,7 @@ An independent npm project: run every command from `apps/mobile/`.
 
 Native config files live in `firebase-config/<env>/google-services.json` and
 `GoogleService-Info.plist` (git-ignored). `GOOGLE_SERVICES_JSON` / `GOOGLE_SERVICE_INFO_PLIST`
-override the paths (EAS file variables, CI). When a file is missing, `expo start`, lint and tests
+override the paths (EAS file variables, see [EAS builds](#eas-builds); CI). When a file is missing, `expo start`, lint and tests
 still work (with a warning); `expo prebuild` / `expo run:*` stop with a message naming the file.
 
 **App id:** `com.karyavali.app` for both environments (it is the app registered in
@@ -93,6 +98,85 @@ build:android:release` afterwards to put a dev `android/` back before Maestro ru
 
 Deploy backend changes to prod only after the gates pass: `firebase deploy --project karyavali-prod`
 from the repository root (alias `prod` in `.firebaserc`).
+
+## EAS builds
+
+EAS project: `@karanshah229/karyavali` (id `1f07a46b-bee9-4d51-8321-3cc2a4cf8ed3`, in `app.config.ts`;
+Expo Free plan). The local builds above still work and stay the fallback.
+
+| Profile (`eas.json`) | Command | Output | Firebase | Signed with | Update channel |
+|---|---|---|---|---|---|
+| `development` | `npx eas build -p android --profile development` | dev client APK | karyavali-dev | debug key | `development` |
+| `dev` | `npm run build:eas:dev` | release APK | karyavali-dev | debug key | `dev` |
+| `prod-apk` | `npm run build:eas:prod-apk` | release APK to sideload | karyavali-prod | upload key | `prod` |
+| `prod` | `npm run build:eas:prod` | app bundle (AAB) for Play | karyavali-prod | upload key | `prod` |
+
+- **Firebase files.** `firebase-config/` is git-ignored, so EAS can't see it. The files are EAS
+  "file" environment variables (visibility secret): `GOOGLE_SERVICES_JSON` and
+  `GOOGLE_SERVICE_INFO_PLIST`, the dev files in the `development` and `preview` environments, the
+  prod files in `production`. The profiles map to them (`development` → development, `dev` →
+  preview, `prod-apk` and `prod` → production). To replace one:
+  `npx eas env:set --name GOOGLE_SERVICES_JSON --type file --value firebase-config/prod/google-services.json --visibility secret --environment production`.
+- **Signing.** EAS remote credentials for `com.karyavali.app` hold the same two keys as the local
+  builds, so phones and Firebase see no difference: `upload-key` (default; the upload key from
+  `~/.karyavali`, SHA-1 `B0:F2:FA:B4:…:31:43`) for `prod-apk` and `prod`, and `debug-key` (the
+  standard React Native debug keystore, SHA-1 `5E:8F:16:06:…:F6:25`, registered in karyavali-dev)
+  for `development` and `dev`. Each profile picks its key with `keystoreName`. See them with
+  `npx eas credentials -p android`.
+- **versionCode.** EAS keeps it (`appVersionSource: remote`); `prod-apk` and `prod` add one on every
+  build. It started at 10 (0.7.0), after the local builds' 1–9; `android.versionCode` in
+  `app.config.ts` is for local builds only. Check it with `npx eas build:version:get -p android`.
+- **Download.** The build page on expo.dev has the file and an install QR code;
+  `npx eas build:list -p android` lists them.
+- **Check the signer** before handing out an APK:
+  `apksigner verify --print-certs <file>.apk` (Android SDK build-tools) shows the SHA-1.
+
+## Over-the-air updates
+
+JavaScript, styles and images can reach installed apps through EAS Update, with no new APK. Native
+changes still need a new build.
+
+| Command | Channel | Builds that get it |
+|---|---|---|
+| `npm run update:dev -- --message "<what changed>"` | `dev` | EAS `dev` APKs and local dev builds (`build:android:release`) |
+| `npm run update:prod -- --message "<what changed>"` | `prod` | EAS `prod-apk` / `prod` builds and local prod builds (`build:android:prod`) |
+
+The `development` profile has its own channel (`development`); a dev client loads updates from its
+menu, not at startup.
+
+- **Who gets an update.** A build gets an update only when the update's channel and runtime version
+  match the build's. The runtime version is `version` in `app.config.ts` (the `appVersion` policy).
+  EAS builds take the channel from their profile; local builds ask for `dev` or `prod` from
+  `APP_ENV` (`updates.requestHeaders` in `app.config.ts`).
+- **Native changes.** Bump `version` whenever native code changes: a new native library, an Expo
+  SDK upgrade, a config plugin, a permission, `app.config.ts` fields that end up in the native
+  project. Installed builds then never get an update they can't run.
+- **When it applies.** A release build checks at launch, downloads in the background and uses the
+  update from the next cold start. Seeing it can take two cold starts.
+- **Why the scripts.** `eas update` bundles on this machine and bakes `app.config.ts` into the
+  update (`extra.appEnv` picks the Firebase project in the JavaScript), and that file defaults to
+  dev. `scripts/eas-update.mjs` sets `APP_ENV`, the channel and the EAS environment together, so a
+  prod update never carries dev config. Don't run plain `eas update`.
+- **Newest wins.** A build runs whichever is newer, its own bundle or the newest update for its
+  channel and runtime. A dev update published after a local dev build replaces that build's
+  JavaScript at the next cold start (keep this in mind for Maestro runs on dev 0.7.x builds).
+- **Roll back.** `npx eas update:republish --group <older group id>` or
+  `npx eas update:roll-back-to-embedded --channel <channel> --runtime-version <version>`; list
+  updates with `npx eas update:list --branch <channel>`.
+- **Cost.** Free on the Expo Free plan (1,000 monthly active users for updates, plus the Free
+  plan's monthly build allowance); see expo.dev/pricing.
+- **Which builds can update.** Builds that include `expo-updates`: 0.7.0 and later. 0.6.x and
+  earlier never update over the air.
+- **Web** is not affected: the web app is released with `build:web` and Hosting as before.
+
+### Release steps
+
+1. Gates pass (`npm run check`, device pass, web checks as usual).
+2. JavaScript-only change for a version that is already installed: `npm run update:prod -- --message "<version, tickets>"`.
+   Check it on a phone with the prod build first: two cold starts.
+3. Native change (or a new version): bump `version` in `app.config.ts` and `package.json`, then
+   `npm run build:eas:prod-apk` (APK for the circle) and, for Play, `npm run build:eas:prod`.
+   Check the signer SHA-1, install, then hand the APK out as before.
 
 ## M0 features (wave 2)
 

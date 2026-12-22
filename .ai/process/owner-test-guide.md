@@ -4,13 +4,13 @@ How to install and test the whole app. You and your close circle use the prod bu
 
 ## Install (prod, for you and your circle)
 
-1. Get the APK: `apps/mobile/build/karyavali-prod-0.2.0.apk` (rebuild with `npm run build:android:prod` in `apps/mobile`). Send the file to each phone (WhatsApp, Drive, USB).
+1. Get the APK: from 0.7.0 on, the EAS `prod-apk` build (`npm run build:eas:prod-apk` in `apps/mobile`; download it from the build page on expo.dev). The local build `npm run build:android:prod` (`apps/mobile/build/karyavali-prod-<version>.apk`) still works as a fallback. Send the file to each phone (WhatsApp, Drive, USB).
 2. On the phone, open the file and allow "Install unknown apps" for the app you opened it from.
 3. Play Protect may ask to scan the app: "Don't send" is fine; the app is not from the Play Store.
 4. If a dev build ("Karyavali Dev") is on the phone, uninstall it first: the two are signed with different keys.
 5. Sign in with your own number. SMS goes to Indian numbers only. Everyone you add must also install the APK.
 
-Updates: install a newer APK over the old one; data stays (it lives in Firebase). 0.2.0 (2026-12-14) carries the 2026-12-12 feedback round: five tabs, list view by default, search/filter/sort bar, new task as a draft, WhatsApp templates, intro cards, and the app in English, हिन्दी, Français and Deutsch (Settings → Language).
+Updates: from 0.7.0 on, most changes arrive over the air: the app downloads them in the background, and they show after you close and reopen it (up to two times). Changes to the app's native parts still come as a newer APK: install it over the old one; data stays (it lives in Firebase). 0.2.0 (2026-12-14) carries the 2026-12-12 feedback round: five tabs, list view by default, search/filter/sort bar, new task as a draft, WhatsApp templates, intro cards, and the app in English, हिन्दी, Français and Deutsch (Settings → Language).
 
 ## Web app
 
@@ -18,8 +18,9 @@ https://karyavali.web.app: sign in with the same number and code by SMS; it show
 
 ## Install (dev, automated-test project)
 
-1. Build: in `apps/mobile`, `npm run build:android:release`.
-2. Install on the Pixel: `adb install -r apps/mobile/android/app/build/outputs/apk/release/app-release.apk`.
+1. Build: in `apps/mobile`, `npm run build:android:release` (local), or `npm run build:eas:dev` (EAS; download the APK from the build page).
+2. Install on the Pixel: `adb install -r apps/mobile/android/app/build/outputs/apk/release/app-release.apk` (or the downloaded EAS APK).
+3. JavaScript changes for an installed dev 0.7.x build: `npm run update:dev -- --message "<what changed>"`, then close and reopen the app twice.
 
 ## Accounts
 

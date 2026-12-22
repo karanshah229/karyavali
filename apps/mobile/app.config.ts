@@ -29,6 +29,20 @@ const WEB_HOST = APP_ENV === 'prod' ? 'karyavali.web.app' : 'karyavali-dev.web.a
  */
 const APP_ID = 'com.karyavali.app';
 
+/**
+ * EAS project @karanshah229/karyavali (EAS Build and EAS Update). Not a secret. EAS_PROJECT_ID
+ * overrides it (another account, CI).
+ */
+const EAS_PROJECT_ID_DEFAULT = '1f07a46b-bee9-4d51-8321-3cc2a4cf8ed3';
+const EAS_PROJECT_ID = process.env.EAS_PROJECT_ID || EAS_PROJECT_ID_DEFAULT;
+
+/**
+ * EAS Update channel that builds made outside EAS (scripts/build-android-release.mjs) ask for.
+ * EAS builds take the channel of their eas.json profile instead (development, dev or prod).
+ */
+const UPDATE_CHANNEL = APP_ENV === 'prod' ? 'prod' : 'dev';
+
+/** Env vars that may hold the path of a Firebase config file (EAS "file" variables, CI). */
 const FILE_ENV_VARS = {
   'google-services.json': 'GOOGLE_SERVICES_JSON',
   'GoogleService-Info.plist': 'GOOGLE_SERVICE_INFO_PLIST',
@@ -43,6 +57,10 @@ type FirebaseFile = keyof typeof FILE_ENV_VARS;
 const NATIVE_COMMANDS = ['prebuild', 'run:android', 'run:ios', 'export:embed'];
 const needsNativeFiles =
   process.env.EAS_BUILD === 'true' || process.argv.some((arg) => NATIVE_COMMANDS.includes(arg));
+
+/** An Android build on EAS: its environment may hold only the Android file. */
+const ANDROID_ON_EAS =
+  process.env.EAS_BUILD === 'true' && process.env.EAS_BUILD_PLATFORM === 'android';
 
 const warned = new Set<string>();
 
@@ -62,7 +80,8 @@ function firebaseFile(name: FirebaseFile): string | undefined {
     `Missing Firebase config: apps/mobile/firebase-config/${APP_ENV}/${name}. ` +
     `Download it from the Firebase console (project karyavali-${APP_ENV}, app ${APP_ID}) or with ` +
     `\`firebase apps:sdkconfig --project karyavali-${APP_ENV}\`, or set ${envVar} to its path.`;
-  if (needsNativeFiles) throw new Error(message);
+  const optional = ANDROID_ON_EAS && name === 'GoogleService-Info.plist';
+  if (needsNativeFiles && !optional) throw new Error(message);
   if (!warned.has(name)) {
     warned.add(name);
     console.warn(`[app.config] ${message} Native builds will fail until it exists.`);
@@ -84,7 +103,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: APP_ENV === 'prod' ? 'Karyavali' : 'Karyavali Dev',
   slug: 'karyavali',
   scheme: 'karyavali',
-  version: '0.6.2',
+  // Also the EAS Update runtime version (appVersion policy below): bump it on any native change.
+  version: '0.7.0',
   orientation: 'portrait',
   icon: './assets/images/icon.png',
   userInterfaceStyle: 'automatic',
@@ -97,7 +117,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
   },
   android: {
-    versionCode: 9,
+    // Local builds only. EAS builds take the versionCode from EAS (eas.json appVersionSource remote).
+    versionCode: 10,
     package: APP_ID,
     googleServicesFile: firebaseFile('google-services.json'),
     // Card-stack logo; sources in assets/brand/*.svg (render each to a 1024 px PNG).
@@ -225,11 +246,24 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     output: 'single',
     favicon: './assets/images/icon.png',
   },
+  // Over-the-air updates (EAS Update). A build gets an update only when the update's channel and
+  // runtime version match its own. Runtime version = `version` above (appVersion policy), so bump
+  // `version` whenever native code changes (native library, Expo SDK, config plugin, permission).
+  updates: {
+    url: `https://u.expo.dev/${EAS_PROJECT_ID}`,
+    // Builds made outside EAS (local Gradle) ask for this channel; EAS builds replace it with
+    // their profile's channel.
+    requestHeaders: { 'expo-channel-name': UPDATE_CHANNEL },
+  },
+  runtimeVersion: {
+    policy: 'appVersion',
+  },
   experiments: {
     typedRoutes: true,
   },
   extra: {
     ...config.extra,
+    eas: { ...config.extra?.eas, projectId: EAS_PROJECT_ID },
     appEnv: APP_ENV,
     firebaseWeb: firebaseWebConfig(),
   },

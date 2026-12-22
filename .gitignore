@@ -61,3 +61,6 @@ Thumbs.db
 
 # Firebase Hosting upload cache
 .firebase/
+
+# EAS local credentials (never committed; keys live in EAS or ~/.karyavali)
+credentials.json

@@ -7,28 +7,56 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
+      "channel": "development",
+      "environment": "development",
       "env": {
         "APP_ENV": "dev"
       },
       "android": {
-        "buildType": "apk"
+        "buildType": "apk",
+        "credentialsSource": "remote",
+        "keystoreName": "debug-key"
       }
     },
-    "preview": {
+    "dev": {
       "distribution": "internal",
+      "channel": "dev",
+      "environment": "preview",
       "env": {
         "APP_ENV": "dev"
       },
       "android": {
-        "buildType": "apk"
+        "buildType": "apk",
+        "credentialsSource": "remote",
+        "keystoreName": "debug-key"
       }
     },
-    "production": {
+    "prod-apk": {
+      "distribution": "internal",
+      "channel": "prod",
+      "environment": "production",
+      "autoIncrement": true,
       "env": {
         "APP_ENV": "prod"
       },
       "android": {
-        "buildType": "apk"
+        "buildType": "apk",
+        "credentialsSource": "remote",
+        "keystoreName": "upload-key"
+      }
+    },
+    "prod": {
+      "distribution": "store",
+      "channel": "prod",
+      "environment": "production",
+      "autoIncrement": true,
+      "env": {
+        "APP_ENV": "prod"
+      },
+      "android": {
+        "buildType": "app-bundle",
+        "credentialsSource": "remote",
+        "keystoreName": "upload-key"
       }
     }
   }
