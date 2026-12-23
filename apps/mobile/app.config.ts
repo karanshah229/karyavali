@@ -117,8 +117,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
   },
   android: {
-    // Local builds only. EAS builds take the versionCode from EAS (eas.json appVersionSource remote).
-    versionCode: 10,
+    // Local builds only (keep above the last EAS build so a local APK installs over it). EAS builds
+    // take the versionCode from EAS (eas.json appVersionSource remote).
+    versionCode: 18,
     package: APP_ID,
     googleServicesFile: firebaseFile('google-services.json'),
     // Card-stack logo; sources in assets/brand/*.svg (render each to a 1024 px PNG).
