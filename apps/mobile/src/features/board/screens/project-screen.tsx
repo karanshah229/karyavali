@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import {
   Archive,
   ArchiveRestore,
@@ -80,6 +80,7 @@ import { NewTaskFab } from '@/features/tasks/components/new-task-fab';
 import * as taskActions from '@/features/tasks/data/task-actions';
 import { newTaskHref } from '@/features/tasks/new-task';
 import { useDocumentTitle } from '@/hooks/use-document-title';
+import { useRouter } from '@/hooks/use-router';
 import { fmt, plural } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 

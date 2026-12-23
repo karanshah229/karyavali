@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router';
+import { Stack } from 'expo-router';
 import { FolderInput } from 'lucide-react-native';
 import * as React from 'react';
 import { AccessibilityInfo, ActivityIndicator, View } from 'react-native';
@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/empty-state';
 import { TestIds } from '@/constants/test-ids';
 import { isPermissionDenied, useProject, useTask, type TaskDoc } from '@/data';
 import { usePeopleDirectory } from '@/features/tasks/hooks/use-people-directory';
+import { useRouter } from '@/hooks/use-router';
 import { fmt } from '@/i18n';
 
 import { LS } from '../m3-strings';

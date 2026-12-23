@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router';
+import { Stack } from 'expo-router';
 import { UserMinus, UserPlus, UsersRound } from 'lucide-react-native';
 import * as React from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
@@ -31,6 +31,7 @@ import { usePersonDirectory } from '@/features/members/hooks/use-person-director
 import { OptionMenu, type MenuHandle } from '@/features/tasks/components/option-menu';
 import { useAutosaveText } from '@/hooks/use-autosave-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useRouter } from '@/hooks/use-router';
 import { fmt, S } from '@/i18n';
 
 import { notAddedToast } from './groups-screen';

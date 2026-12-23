@@ -1,6 +1,7 @@
-import { usePathname, useRouter } from 'expo-router';
+import { usePathname } from 'expo-router';
 import * as React from 'react';
 
+import { useRouter } from '@/hooks/use-router';
 import { useLocale } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 import { useUiStore, whenUiHydrated } from '@/stores/ui';

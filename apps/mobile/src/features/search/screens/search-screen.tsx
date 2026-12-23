@@ -1,5 +1,4 @@
 import { FlashList } from '@shopify/flash-list';
-import { useRouter } from 'expo-router';
 import { ArrowRight, Clock, FileText, Folder, Search, SearchX } from 'lucide-react-native';
 import * as React from 'react';
 import { AccessibilityInfo, Pressable, TextInput, View } from 'react-native';
@@ -22,6 +21,7 @@ import { columnOf } from '@/features/tasks/domain/task-view';
 import { useNow } from '@/features/tasks/hooks/use-now';
 import { usePeopleDirectory } from '@/features/tasks/hooks/use-people-directory';
 import { taskHref } from '@/features/tasks/navigation';
+import { useRouter } from '@/hooks/use-router';
 import { fmt, plural } from '@/i18n';
 
 import {

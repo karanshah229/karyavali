@@ -1,8 +1,8 @@
-import { useRouter } from 'expo-router';
 import * as React from 'react';
 
 import { Fab } from '@/components/ui/fab';
 import { TestIds } from '@/constants/test-ids';
+import { useRouter } from '@/hooks/use-router';
 
 import { newTaskHref, type NewTaskContext } from '../new-task';
 import { taskStrings as T } from '../strings';

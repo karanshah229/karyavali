@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useNavigation } from 'expo-router';
 import {
   ChevronDown,
   ChevronUp,
@@ -54,6 +54,7 @@ import {
 import { usePersonDirectory } from '@/features/members/hooks/use-person-directory';
 import { useNow } from '@/features/tasks/hooks/use-now';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useRouter } from '@/hooks/use-router';
 import { fmt, formatTimeAgo, plural } from '@/i18n';
 import { useBackHandler } from '@/lib/back-layer';
 import { useSubmitKeys } from '@/lib/submit-keys';

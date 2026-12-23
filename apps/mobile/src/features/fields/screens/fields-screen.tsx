@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { ListPlus, Plus } from 'lucide-react-native';
 import * as React from 'react';
 import { ScrollView, View } from 'react-native';
@@ -15,6 +15,7 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useArchivedTasks, useBoardTasks, useProject } from '@/data';
 import { useRules } from '@/features/rules/data/rules';
+import { useRouter } from '@/hooks/use-router';
 import { fmt, plural } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 

@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Columns3, type LucideIcon, UsersRound, WifiOff } from 'lucide-react-native';
 import * as React from 'react';
@@ -10,6 +9,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { LINKS } from '@/constants/links';
 import { TestIds } from '@/constants/test-ids';
+import { useRouter } from '@/hooks/use-router';
 import { S } from '@/i18n';
 
 import { isPendingFresh, useOnboardingStore } from '../stores/onboarding';

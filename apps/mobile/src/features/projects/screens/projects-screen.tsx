@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import {
   Archive,
   ChevronRight,
@@ -49,6 +48,7 @@ import {
 } from '@/features/board/navigation';
 import { Facepile, membersHref } from '@/features/members';
 import { MS } from '@/features/members/strings';
+import { useRouter } from '@/hooks/use-router';
 import { fmt, S } from '@/i18n';
 import { relativeTime } from '@/lib/time';
 import { cn } from '@/lib/utils';

@@ -33,6 +33,19 @@ module.exports = defineConfig([
         },
       ],
       'import/no-duplicates': 'error',
+      // KD-43: screens open one screen per tap; the guarded hook ignores repeat taps.
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'expo-router',
+              importNames: ['useRouter'],
+              message: "Use useRouter from '@/hooks/use-router' (one screen per tap, KD-43).",
+            },
+          ],
+        },
+      ],
       'react/jsx-no-useless-fragment': ['error', { allowExpressions: true }],
     },
   },

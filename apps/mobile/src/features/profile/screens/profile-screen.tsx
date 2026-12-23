@@ -1,4 +1,4 @@
-import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { Stack, useFocusEffect } from 'expo-router';
 import {
   ArrowDownUp,
   Bell,
@@ -42,6 +42,7 @@ import { shareTemplatesHref } from '@/features/share-templates/navigation';
 import { STS } from '@/features/share-templates/strings';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { isOnlineNow } from '@/hooks/use-network';
+import { useRouter } from '@/hooks/use-router';
 import { fmt, LOCALE_NATIVE_NAMES, S, useLocale } from '@/i18n';
 import { formatInternational } from '@/lib/phone';
 import { useAuthStore } from '@/stores/auth';

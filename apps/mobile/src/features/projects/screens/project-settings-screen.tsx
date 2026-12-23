@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import {
   Archive,
   ArchiveRestore,
@@ -61,6 +61,7 @@ import { ProjectShareTemplates } from '@/features/share-templates/components/pro
 import { SaveTemplateSheet } from '@/features/templates';
 import { useAutosaveText } from '@/hooks/use-autosave-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useRouter } from '@/hooks/use-router';
 import { fmt, formatDayMonth } from '@/i18n';
 import { useSubmitKeys } from '@/lib/submit-keys';
 import { useAuthStore } from '@/stores/auth';

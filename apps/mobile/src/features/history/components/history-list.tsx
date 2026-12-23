@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { CloudUpload, Zap } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
@@ -10,6 +9,7 @@ import { TestIds } from '@/constants/test-ids';
 import type { ProjectDoc } from '@/data/types';
 import { useRules } from '@/features/rules/data/rules';
 import { editRuleHref } from '@/features/rules/navigation';
+import { useRouter } from '@/hooks/use-router';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';

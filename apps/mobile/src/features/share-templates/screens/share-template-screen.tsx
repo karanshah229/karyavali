@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router';
+import { Stack } from 'expo-router';
 import { MessageCircle } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
@@ -32,6 +32,7 @@ import {
 import { WhatsAppText } from '@/features/tasks/components/share-sheet';
 import { buildShareMessage, lastLineFor } from '@/features/tasks/domain/whatsapp-message';
 import { AUTOSAVE_MS } from '@/hooks/use-autosave-text';
+import { useRouter } from '@/hooks/use-router';
 import { fmt, getLocale } from '@/i18n';
 import { shortcutHint, useSubmitKeys } from '@/lib/submit-keys';
 

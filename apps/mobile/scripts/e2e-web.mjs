@@ -138,6 +138,17 @@ try {
     for (const title of ['Alpha', 'Beta', 'Gamma']) await newTask(title);
     for (const title of ['Alpha', 'Beta', 'Gamma']) await text(title).waitFor();
   });
+  await step(
+    'a double click on New task opens it once; Back returns to the project (KD-43)',
+    async () => {
+      await page.getByRole('button', { name: 'New task' }).dblclick();
+      await id('task.title-input').waitFor();
+      await page.goBack();
+      await id('project.screen').waitFor();
+      await page.waitForTimeout(500);
+      assert.equal(await id('new-task.screen').count(), 0, 'a second New task under the first');
+    },
+  );
   await step('the new task title stays one line tall while typing (KD-6)', async () => {
     await page.getByRole('button', { name: 'New task' }).click();
     const box = id('task.title-input');

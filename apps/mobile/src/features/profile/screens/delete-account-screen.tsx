@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router';
+import { Stack } from 'expo-router';
 import { AlertTriangle, Download, Folder, LogOut, UserRound } from 'lucide-react-native';
 import * as React from 'react';
 import { AccessibilityInfo, ActivityIndicator, ScrollView, View } from 'react-native';
@@ -25,6 +25,7 @@ import { exportHref } from '@/features/import-export/navigation';
 import { usePersonDirectory } from '@/features/members/hooks/use-person-directory';
 import { signOutAndClear } from '@/features/session/firebase-session';
 import { useIsOnline } from '@/hooks/use-network';
+import { useRouter } from '@/hooks/use-router';
 import { fmt, plural } from '@/i18n';
 
 import {

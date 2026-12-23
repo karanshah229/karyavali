@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router';
+import { Stack } from 'expo-router';
 import { FileDown, FileUp, FolderDown } from 'lucide-react-native';
 import * as React from 'react';
 import { ScrollView, View } from 'react-native';
@@ -8,6 +8,7 @@ import { IMPORT_LIMITS } from '@karyavali/shared';
 import { ListRow, ListSection } from '@/components/list-row';
 import { TestIds } from '@/constants/test-ids';
 import { projectHref } from '@/features/board/navigation';
+import { useRouter } from '@/hooks/use-router';
 import { fmt } from '@/i18n';
 import { section } from '@/i18n/section';
 

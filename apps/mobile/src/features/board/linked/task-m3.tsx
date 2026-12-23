@@ -1,5 +1,4 @@
 import * as Haptics from 'expo-haptics';
-import { useRouter } from 'expo-router';
 import { CircleAlert, Copy, FolderInput, Layers } from 'lucide-react-native';
 import * as React from 'react';
 import { AccessibilityInfo, ActivityIndicator, Keyboard } from 'react-native';
@@ -14,6 +13,7 @@ import {
   type ProjectDoc,
   type TaskDoc,
 } from '@/data';
+import { useRouter } from '@/hooks/use-router';
 import { fmt } from '@/i18n';
 
 import { CopySheet } from '../components/copy-sheet';

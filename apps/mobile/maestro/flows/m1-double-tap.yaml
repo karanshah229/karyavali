@@ -1,0 +1,50 @@
+# KD-43: a double tap on a button that opens a screen opens it once. Board "+" twice quickly → one
+# New task screen; leaving it lands straight back on the board (a second New task underneath would
+# keep new-task.screen showing). Same for New project on Projects.
+appId: com.karyavali.app
+name: M1 - Double tap opens one screen
+tags:
+  - m1
+  - task
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Double ${RUN}'
+- doubleTapOn:
+    id: 'project.fab'
+- extendedWaitUntil:
+    visible:
+      id: 'new-task.screen'
+    timeout: 15000
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 10000
+- assertNotVisible:
+    id: 'new-task.screen'
+# Cleanup ends on Projects: double tap New project there.
+- runFlow: ../subflows/m1/archive-project.yaml
+- runFlow: ../subflows/m1/open-projects.yaml
+- doubleTapOn:
+    id: 'projects.new-project|projects.empty-new-project'
+- extendedWaitUntil:
+    visible:
+      id: 'new-project.name-input'
+    timeout: 15000
+# Nothing typed: Back hides the keyboard if it is up, then leaves without asking.
+- back
+- runFlow:
+    when:
+      visible:
+        id: 'new-project.screen'
+    commands:
+      - back
+- extendedWaitUntil:
+    visible:
+      id: 'projects.screen'
+    timeout: 10000
+- assertNotVisible:
+    id: 'new-project.screen'

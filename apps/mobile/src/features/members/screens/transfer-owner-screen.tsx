@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import * as React from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 
@@ -10,6 +10,7 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { callableErrorCode, transferOwnership, useMembers } from '@/data';
 import { useIsOnline } from '@/hooks/use-network';
+import { useRouter } from '@/hooks/use-router';
 import { fmt } from '@/i18n';
 import { section } from '@/i18n/section';
 import { useAuthStore } from '@/stores/auth';

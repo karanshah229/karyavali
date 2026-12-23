@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router';
+import { Stack } from 'expo-router';
 import { Copy, MessageCircle, Trash2 } from 'lucide-react-native';
 import * as React from 'react';
 import { ScrollView, View } from 'react-native';
@@ -18,6 +18,7 @@ import {
   type ShareTemplateDoc,
 } from '@/data/share-templates';
 import { OptionMenu, type MenuHandle } from '@/features/tasks/components/option-menu';
+import { useRouter } from '@/hooks/use-router';
 import { fmt } from '@/i18n';
 
 import { templateAt, TemplatePickerSheet } from '../components/template-picker-sheet';

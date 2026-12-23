@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router';
+import { Stack } from 'expo-router';
 import {
   Calendar,
   CalendarX,
@@ -53,6 +53,7 @@ import { columnOf } from '@/features/tasks/domain/task-view';
 import { useNow } from '@/features/tasks/hooks/use-now';
 import { usePeopleDirectory } from '@/features/tasks/hooks/use-people-directory';
 import { useRecentTasks } from '@/features/tasks/stores/recent-tasks';
+import { useRouter } from '@/hooks/use-router';
 import { fmt, formatDate as formatIntlDate } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';

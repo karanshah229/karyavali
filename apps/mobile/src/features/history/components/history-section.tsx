@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -6,6 +5,7 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useTaskHistory } from '@/data';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
+import { useRouter } from '@/hooks/use-router';
 import { fmt } from '@/i18n';
 
 import { HistoryList } from './history-list';

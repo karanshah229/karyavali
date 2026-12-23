@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router';
+import { Stack } from 'expo-router';
 import { CircleAlert, ListChecks, PartyPopper, SearchX, UserRound } from 'lucide-react-native';
 import * as React from 'react';
 import { AccessibilityInfo, SectionList, View } from 'react-native';
@@ -43,6 +43,7 @@ import {
 } from '@/features/tasks/hooks/use-people-directory';
 import { taskHref } from '@/features/tasks/navigation';
 import { newTaskHref } from '@/features/tasks/new-task';
+import { useRouter } from '@/hooks/use-router';
 import { formatDate, plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';

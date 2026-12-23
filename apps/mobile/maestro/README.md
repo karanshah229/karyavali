@@ -117,6 +117,7 @@ reruns never collide and the Projects list stays short.
 | `m1-task-detail.yaml` | m1, task | T3 rename, priority, due Tomorrow, new tag, checklist add + check, subtask add + drill in, History sentences (§16.3), archive from the menu (pops back, card leaves the board) |
 | `m1-my-tasks.yaml` | m1, task | T1 sections Overdue / Today / Upcoming / No due date (yesterday picked in the system date picker), New task (T3 draft, D7/D8) from the My Tasks "+" |
 | `m1-search.yaml` | m1, task | X1 finds the task and the project; tapping opens T3 |
+| `m1-double-tap.yaml` | m1, task | KD-43: double tap on the board "+" opens one New task and leaving it lands on the board; same for New project |
 
 ### M2a flows (tag `m2a`)
 

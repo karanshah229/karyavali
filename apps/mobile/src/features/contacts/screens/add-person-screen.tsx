@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router';
+import { Stack } from 'expo-router';
 import * as React from 'react';
 import { View } from 'react-native';
 
@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { PhoneField } from '@/features/auth/components/phone-field';
+import { useRouter } from '@/hooks/use-router';
 import { fmt, S } from '@/i18n';
 import { evaluatePhone, INDIA } from '@/lib/phone';
 import { useAuthStore } from '@/stores/auth';

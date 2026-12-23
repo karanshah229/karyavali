@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router';
+import { Stack } from 'expo-router';
 import { Pencil, Trash2, UsersRound } from 'lucide-react-native';
 import * as React from 'react';
 import { FlatList, TextInput, View } from 'react-native';
@@ -27,6 +27,7 @@ import { usePersonDirectory } from '@/features/members/hooks/use-person-director
 import { OptionMenu, type MenuHandle } from '@/features/tasks/components/option-menu';
 import { useAutosaveText } from '@/hooks/use-autosave-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useRouter } from '@/hooks/use-router';
 import { fmt, plural } from '@/i18n';
 
 import { GroupFaces } from '../components/group-faces';

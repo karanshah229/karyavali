@@ -1,4 +1,4 @@
-import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { Stack, useFocusEffect } from 'expo-router';
 import { RefreshCw, UsersRound } from 'lucide-react-native';
 import * as React from 'react';
 import { Platform, View } from 'react-native';
@@ -18,6 +18,7 @@ import { GS } from '@/features/groups/strings';
 import { shareInvite } from '@/features/members/data/invites';
 import { MS } from '@/features/members/strings';
 import { useIsOnline } from '@/hooks/use-network';
+import { useRouter } from '@/hooks/use-router';
 import { fmt, plural, S } from '@/i18n';
 import { canPickContacts } from '@/lib/contact-picker';
 import { openSystemSettings } from '@/lib/system-settings';

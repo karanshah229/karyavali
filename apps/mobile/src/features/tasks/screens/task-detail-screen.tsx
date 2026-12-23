@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router';
+import { Stack } from 'expo-router';
 import {
   Archive,
   Calendar,
@@ -102,6 +102,7 @@ import { resolvePeople } from '@/features/members/data/invites';
 import { requestPriming } from '@/features/notifications/priming';
 import { checklistText } from '@/features/share-templates/domain/templates';
 import { useDocumentTitle } from '@/hooks/use-document-title';
+import { useRouter } from '@/hooks/use-router';
 import { fmt, plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';

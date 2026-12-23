@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useNavigation } from 'expo-router';
 import { AlertTriangle, ChevronDown, CircleCheck, FileDown } from 'lucide-react-native';
 import * as React from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, View } from 'react-native';
@@ -40,6 +40,7 @@ import { projectHref } from '@/features/board/navigation';
 import { usePeopleRows } from '@/features/contacts/hooks/use-people';
 import { usePersonDirectory } from '@/features/members/hooks/use-person-directory';
 import { useIsOnline } from '@/hooks/use-network';
+import { useRouter } from '@/hooks/use-router';
 import { fmt, formatNumber, plural } from '@/i18n';
 import { section } from '@/i18n/section';
 import { useBackHandler } from '@/lib/back-layer';

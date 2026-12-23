@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import {
   CircleAlert,
   Clock,
@@ -57,6 +57,7 @@ import { projectHref, PROJECTS_HREF } from '@/features/board/navigation';
 import { useBoardPrefs } from '@/features/board/stores/board-prefs';
 import { BS } from '@/features/board/strings';
 import { useRules } from '@/features/rules/data/rules';
+import { useRouter } from '@/hooks/use-router';
 import { fmt, plural } from '@/i18n';
 import { section } from '@/i18n/section';
 import { useAuthStore } from '@/stores/auth';

@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { UsersRound } from 'lucide-react-native';
 import * as React from 'react';
 import { View } from 'react-native';
@@ -9,6 +8,7 @@ import { TestIds } from '@/constants/test-ids';
 import { usePersonDirectory } from '@/features/members/hooks/use-person-directory';
 import { deviceClock, saveDismissedCard, usePrefs } from '@/features/notifications/data/prefs';
 import { formatClock } from '@/features/notifications/domain/push-logic';
+import { useRouter } from '@/hooks/use-router';
 import { useUiStore } from '@/stores/ui';
 
 import { useItemsBeforeClaim, useOwnPerson } from '../data/inbox';

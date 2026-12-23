@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import {
   Archive,
   ArchiveRestore,
@@ -33,6 +33,7 @@ import {
 } from '@/data';
 import { linkedMetaText } from '@/features/board/domain/linked';
 import { projectHref, taskHref } from '@/features/board/navigation';
+import { useRouter } from '@/hooks/use-router';
 import { fmt } from '@/i18n';
 import { relativeTime } from '@/lib/time';
 import { useAuthStore } from '@/stores/auth';

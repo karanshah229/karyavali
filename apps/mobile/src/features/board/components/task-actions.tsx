@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import {
   Archive,
   ArrowDown,
@@ -41,6 +40,7 @@ import {
 } from '@/data';
 import type { useTaskCompletion } from '@/features/tasks/components/completion-gate';
 import type { BlockerInfo } from '@/features/tasks/domain/collab-text';
+import { useRouter } from '@/hooks/use-router';
 import { fmt } from '@/i18n';
 
 import { canWorkOn, menuNote } from '../domain/card';

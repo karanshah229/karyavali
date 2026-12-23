@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import * as React from 'react';
 
 import { ErrorLine } from '@/components/error-line';
@@ -7,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useIsOnline } from '@/hooks/use-network';
+import { useRouter } from '@/hooks/use-router';
 import { S } from '@/i18n';
 import { countryFor, evaluatePhone, INDIA, nationalOf, type Country } from '@/lib/phone';
 

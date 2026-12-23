@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { Clock, Plus, TriangleAlert, Zap } from 'lucide-react-native';
 import * as React from 'react';
 import { ScrollView, View } from 'react-native';
@@ -18,6 +18,7 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useProject, useProjectRole } from '@/data';
 import { usePersonDirectory } from '@/features/members/hooks/use-person-directory';
+import { useRouter } from '@/hooks/use-router';
 import { fmt } from '@/i18n';
 
 import { deleteRule, moveRuleTo, toggleRule, useRules, type RuleView } from '../data/rules';

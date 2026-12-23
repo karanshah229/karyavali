@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router';
+import { Stack } from 'expo-router';
 import { AtSign, BellOff, Ellipsis, Inbox as InboxIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, SectionList, View } from 'react-native';
@@ -21,6 +21,7 @@ import { projectFill } from '@/features/projects/components/project-icon';
 import { OptionMenu, type MenuHandle } from '@/features/tasks/components/option-menu';
 import { useNow } from '@/features/tasks/hooks/use-now';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useRouter } from '@/hooks/use-router';
 import { openSystemSettings } from '@/lib/system-settings';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';

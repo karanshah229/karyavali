@@ -1,6 +1,5 @@
 import NetInfo from '@react-native-community/netinfo';
 import * as Haptics from 'expo-haptics';
-import { useRouter } from 'expo-router';
 import * as React from 'react';
 import { ActivityIndicator, TextInput, View } from 'react-native';
 
@@ -9,6 +8,7 @@ import { FormScreen } from '@/components/form-screen';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
+import { useRouter } from '@/hooks/use-router';
 import { fmt, S } from '@/i18n';
 import { formatInternational } from '@/lib/phone';
 

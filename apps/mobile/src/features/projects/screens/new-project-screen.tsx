@@ -1,4 +1,4 @@
-import { Stack, useNavigation, useRouter } from 'expo-router';
+import { Stack, useNavigation } from 'expo-router';
 import { LayoutTemplate, X } from 'lucide-react-native';
 import * as React from 'react';
 import { AccessibilityInfo, Keyboard, Pressable, View } from 'react-native';
@@ -33,6 +33,7 @@ import {
   type ChosenTemplate,
   type TemplateEntry,
 } from '@/features/templates';
+import { useRouter } from '@/hooks/use-router';
 import { fmt, S } from '@/i18n';
 import { useBackHandler } from '@/lib/back-layer';
 import { shortcutHint, useSubmitKeys } from '@/lib/submit-keys';
