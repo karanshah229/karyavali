@@ -15,6 +15,7 @@ import { ensurePersonalProject } from '../projects/service';
 import { writeAuditEvents } from '../audit/service';
 import { activatePendingMemberships, assignedLiveTasks } from '../collab/service';
 import { notifyJoined } from '../notify/triggers';
+import { scheduleDigest } from '../notify/digest';
 import { valuesEqual } from '../lib/equality';
 
 /**
@@ -68,6 +69,11 @@ export const onPersonWritten = onDocumentWritten('people/{personId}', async (eve
       resolveLocale((after as { locale?: unknown }).locale),
     );
     if (created) logger.info('personal project created', { personId });
+    // KD-42: the daily summary is on by default, so schedule the first one now
+    // (onPrefsWrite moves it once the app stores the phone's time zone).
+    await scheduleDigest(db(), personId).catch((err: unknown) => {
+      logger.error('digest schedule failed', { personId, error: String(err) });
+    });
   }
   // A dormant person signed up (M2): pending memberships become active
   // (onMemberWrite writes "joined"), and tasks assigned to them say so.

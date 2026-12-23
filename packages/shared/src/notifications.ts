@@ -430,7 +430,7 @@ export interface Prefs<TS = unknown> {
   timeZone: string;
   /** Card id -> when it was dismissed (ms since epoch; the "×" on the Inbox row hides it for 30 days). */
   dismissedCards: Record<string, number>;
-  /** M3 daily summary (digest.ts): off by default, 08:00. */
+  /** M3 daily summary (digest.ts): on by default (KD-42; explicit false is off), 08:00. */
   digest?: { enabled: boolean; time: string };
   /** M3 one-time notices seen for good (E58), e.g. the T18 Linked task warning. */
   seen?: Partial<Record<SeenNotice, boolean>>;
@@ -483,7 +483,7 @@ export function resolvePrefs(stored: Partial<Prefs> | null | undefined): {
         ? stored.dismissedCards
         : {},
     digest: {
-      enabled: stored?.digest?.enabled === true,
+      enabled: stored?.digest?.enabled !== false,
       time:
         typeof stored?.digest?.time === 'string' &&
         /^([01]\d|2[0-3]):[0-5]\d$/.test(stored.digest.time)

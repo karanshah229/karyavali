@@ -1,8 +1,9 @@
 /**
  * Daily summary (M3: I7; ux-spec 12A.15, E54, A64, A69).
  *
- * Off by default. `prefs/main.digest {enabled, time 'HH:mm'}` (write with
- * `setDigest`, merged). A Function keeps `people/{pid}.digestNextAt` (the
+ * On by default (KD-42, replaces A64's "off"): unset `enabled` means on; only
+ * an explicit `enabled: false` turns it off. `prefs/main.digest {enabled,
+ * time 'HH:mm'}` (write with `setDigest`, merged). A Function keeps `people/{pid}.digestNextAt` (the
  * next run, UTC) from the prefs and time zone; `sendDigest` runs every 15
  * minutes for people whose time has come, and writes one Inbox row
  * `daily_summary` (doc `digest_{date}`, groupKey `digest-{date}`, never
@@ -36,16 +37,22 @@ export interface DigestPrefs {
   time: string;
 }
 
-export const DEFAULT_DIGEST: Readonly<DigestPrefs> = { enabled: false, time: '08:00' };
+export const DEFAULT_DIGEST: Readonly<DigestPrefs> = { enabled: true, time: '08:00' };
 
 /** Android channel and push kind of the daily summary. */
 export const DIGEST_CHANNEL = 'digest';
 
-/** Stored digest prefs with defaults filled in. */
+/** True when the person never set the switch (so the default, on, applies). */
+export function digestUnset(stored: unknown): boolean {
+  const s = (stored && typeof stored === 'object' ? stored : {}) as Partial<DigestPrefs>;
+  return typeof s.enabled !== 'boolean';
+}
+
+/** Stored digest prefs with defaults filled in. Only an explicit `false` is off (KD-42). */
 export function resolveDigest(stored: unknown): DigestPrefs {
   const s = (stored && typeof stored === 'object' ? stored : {}) as Partial<DigestPrefs>;
   return {
-    enabled: s.enabled === true,
+    enabled: s.enabled !== false,
     time: parseHm(s.time) ? (s.time as string) : DEFAULT_DIGEST.time,
   };
 }

@@ -25,9 +25,9 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const hmOf = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
 /**
- * P7 "DAILY SUMMARY" (ux-spec 12A.15): the switch (off by default; it controls the Inbox row and
- * the push, not "push only") and, when on, the time (8:00 by default; iOS compact time picker,
- * Android Material time dialog, device 12/24-hour format).
+ * P7 "DAILY SUMMARY" (ux-spec 12A.15): the switch (on by default, KD-42; it controls the Inbox row
+ * and the push, not "push only") and, when on, the time (8:00 by default; iOS compact time
+ * picker, Android Material time dialog, device 12/24-hour format).
  */
 export function DigestSection({
   digest,

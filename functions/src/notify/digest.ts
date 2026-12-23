@@ -2,8 +2,9 @@
  * Daily summary (M3: I7; ux-spec 12A.15, E54, A64, A69). See
  * packages/shared/src/digest.ts for the contract.
  *
- * - `syncDigestNextAt` (onPrefsWrite): `people/{pid}.digestNextAt` = the next
- *   local summary time, or removed when the summary is off.
+ * - `syncDigestNextAt` (onPrefsWrite, and at sign-up from onPersonWritten):
+ *   `people/{pid}.digestNextAt` = the next local summary time, or removed when
+ *   the summary is off (on unless turned off, KD-42).
  * - `runDigest` (sendDigest, every 15 minutes): for each person whose time has
  *   come, count their open tasks due today or overdue and yesterday's unread
  *   Inbox rows; skip empty days; write the `daily_summary` row once per day
@@ -11,7 +12,12 @@
  */
 /* eslint-disable @typescript-eslint/no-deprecated -- FCM registration tokens, as in ./service.ts. */
 import { logger } from 'firebase-functions';
-import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
+import {
+  FieldValue,
+  Timestamp,
+  type DocumentSnapshot,
+  type Firestore,
+} from 'firebase-admin/firestore';
 import type { MulticastMessage } from 'firebase-admin/messaging';
 import {
   COL,
@@ -33,25 +39,64 @@ import {
 } from '@karyavali/shared';
 import { countUnread, pushToPerson, type PushSender } from './service';
 
-/** Keep people/{pid}.digestNextAt in step with prefs (and the zone). */
+/** The next summary (ms) for this person and their stored prefs; null when off or not active. */
+function nextFor(
+  person: DocumentSnapshot,
+  prefs: Record<string, unknown> | null,
+  nowMs: number,
+): number | null {
+  if (person.get('state') !== 'active') return null;
+  const p = resolvePrefs(prefs);
+  return digestNextAt(resolveDigest(p.digest), p.timeZone, nowMs);
+}
+
+function storedMs(person: DocumentSnapshot): number | null {
+  const cur = person.get('digestNextAt') as unknown;
+  return cur instanceof Timestamp ? cur.toMillis() : null;
+}
+
+const asField = (next: number | null) =>
+  next === null ? FieldValue.delete() : Timestamp.fromMillis(next);
+
+/**
+ * Keep people/{pid}.digestNextAt in step with prefs (and the zone). KD-42: the
+ * summary is on unless prefs say `enabled: false`, so missing prefs schedule
+ * it too; only active people are scheduled (a dormant person has no prefs and
+ * never asked for one).
+ */
 export async function syncDigestNextAt(
   db: Firestore,
   pid: string,
   prefs: Record<string, unknown> | null,
   nowMs = Date.now(),
 ): Promise<number | null> {
-  const p = resolvePrefs(prefs);
-  const next = digestNextAt(resolveDigest(p.digest), p.timeZone, nowMs);
   const ref = db.collection(COL.people).doc(pid);
   const person = await ref.get();
   if (!person.exists) return null;
-  const cur = person.get('digestNextAt') as unknown;
-  const curMs = cur instanceof Timestamp ? cur.toMillis() : null;
-  if (curMs === next) return next;
-  await ref.update({
-    digestNextAt: next === null ? FieldValue.delete() : Timestamp.fromMillis(next),
-  });
+  const next = nextFor(person, prefs, nowMs);
+  if (storedMs(person) === next) return next;
+  await ref.update({ digestNextAt: asField(next) });
   return next;
+}
+
+/**
+ * KD-42 sign-up: schedule the first summary from the stored prefs, read in the
+ * same transaction so a time zone the app stores meanwhile is not overwritten.
+ */
+export async function scheduleDigest(
+  db: Firestore,
+  pid: string,
+  nowMs = Date.now(),
+): Promise<number | null> {
+  const ref = db.collection(COL.people).doc(pid);
+  const prefsRef = ref.collection(COL.prefs).doc('main');
+  return db.runTransaction(async (tx) => {
+    const [person, prefs] = await tx.getAll(ref, prefsRef);
+    if (!person?.exists) return null;
+    const next = nextFor(person, prefs?.exists ? (prefs.data() ?? null) : null, nowMs);
+    if (storedMs(person) !== next) tx.update(ref, { digestNextAt: asField(next) });
+    return next;
+  });
 }
 
 /** The FCM message of a daily summary: quiet (iOS passive, Android low-importance channel). */

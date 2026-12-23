@@ -3,7 +3,12 @@ import { BellOff, BellRing, Settings2 } from 'lucide-react-native';
 import * as React from 'react';
 import { Platform, ScrollView } from 'react-native';
 
-import { PUSH_CATEGORIES, REMINDER_LEADS, type ReminderLead } from '@karyavali/shared';
+import {
+  DEFAULT_DIGEST,
+  PUSH_CATEGORIES,
+  REMINDER_LEADS,
+  type ReminderLead,
+} from '@karyavali/shared';
 
 import { Callout } from '@/components/callout';
 import { ListRow, ListSection } from '@/components/list-row';
@@ -114,7 +119,7 @@ export function NotificationsScreen() {
         ) : null}
 
         <DigestSection
-          digest={prefs.digest ?? { enabled: false, time: '08:00' }}
+          digest={prefs.digest ?? DEFAULT_DIGEST}
           uses24h={uses24h}
           onChange={saveDigest}
         />

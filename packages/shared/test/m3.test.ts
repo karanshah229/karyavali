@@ -9,12 +9,14 @@ import {
   buildTimeLog,
   ContractError,
   dateOnlyInstantMs,
+  DEFAULT_DIGEST,
   defaultColumns,
   deleteTimeLog,
   digestCounts,
   digestExcerpt,
   digestNextAt,
   digestPushText,
+  digestUnset,
   dueDateOf,
   durationMinutes,
   editTask,
@@ -667,7 +669,21 @@ describe('repeats', () => {
 describe('daily summary', () => {
   const tz = 'Asia/Kolkata';
   it('next run and prefs', () => {
-    expect(resolveDigest(undefined)).toEqual({ enabled: false, time: '08:00' });
+    // KD-42: unset means on at 8:00; only an explicit false is off.
+    expect(resolveDigest(undefined)).toEqual({ enabled: true, time: '08:00' });
+    expect(resolveDigest({ time: '07:15' })).toEqual({ enabled: true, time: '07:15' });
+    expect(resolveDigest({ enabled: false })).toEqual({ enabled: false, time: '08:00' });
+    expect(resolveDigest({ enabled: true, time: 'bad' })).toEqual({ enabled: true, time: '08:00' });
+    expect(DEFAULT_DIGEST).toEqual({ enabled: true, time: '08:00' });
+    expect(digestUnset(undefined)).toBe(true);
+    expect(digestUnset({ time: '07:15' })).toBe(true);
+    expect(digestUnset({ enabled: false })).toBe(false);
+    expect(digestUnset({ enabled: true })).toBe(false);
+    expect(resolvePrefs(null).digest).toEqual({ enabled: true, time: '08:00' });
+    expect(resolvePrefs({ digest: { enabled: false, time: '09:00' } }).digest).toEqual({
+      enabled: false,
+      time: '09:00',
+    });
     expect(digestNextAt({ enabled: false, time: '08:00' }, tz, 0)).toBeNull();
     // 08:00 IST = 02:30 UTC. At 03:00 UTC on 5 Dec, the next run is 6 Dec.
     expect(
