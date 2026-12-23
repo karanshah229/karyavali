@@ -1,0 +1,151 @@
+# KD-39 Nudge (ux-spec 12.4.12) on one device. User 1 creates a task, assigns Ravi Contact (user 2,
+# on Karyavali) and Not Joined Contact (user 5, not on Karyavali yet), and nudges from T3 ⋯: the
+# alert says Ravi was nudged and offers WhatsApp for the other one ("Not now"). The ⋯ item is then
+# dimmed until tomorrow. User 2's Inbox has "… nudged you: …"; tapping it opens the task. User 1
+# archives the project at the end. Needs nudgeTask and the nudges rule on karyavali-dev.
+appId: com.karyavali.app
+name: M2b - Nudge
+tags:
+  - m2b
+  - task
+  - two-user
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Nudge ${RUN}'
+      KEY: '${"NU" + RUNKEY.substring(0, 3)}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Fix the gate ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Fix the gate ${RUN}'
+
+# No assignees yet: nobody to nudge, so no item.
+- tapOn:
+    id: 'task.more'
+- extendedWaitUntil:
+    visible:
+      id: 'task.menu'
+    timeout: 10000
+- assertNotVisible:
+    id: 'task.menu-nudge'
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'task.menu'
+    timeout: 10000
+
+# Assign Ravi Contact (on Karyavali) and Not Joined Contact (not yet).
+- tapOn:
+    id: 'task.assignees-row'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- runFlow:
+    file: ../subflows/m2a/pick-person.yaml
+    env:
+      NAME: 'Ravi Contact'
+- runFlow:
+    file: ../subflows/m2a/pick-person.yaml
+    env:
+      NAME: 'Not Joined Contact'
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible:
+      id: 'task.assignees-row'
+      text: 'Assignees: .*Ravi Contact.*'
+    timeout: 20000
+
+# ⋯ → Nudge names both.
+- tapOn:
+    id: 'task.more'
+- extendedWaitUntil:
+    visible:
+      id: 'task.menu-nudge'
+      text: 'Nudge, Remind (Ravi Contact and Not Joined Contact|Not Joined Contact and Ravi Contact) to finish it'
+    timeout: 10000
+- takeScreenshot: m2b-nudge-01-menu
+- tapOn:
+    id: 'task.menu-nudge'
+# Ravi got it; Not Joined Contact is offered WhatsApp instead.
+- extendedWaitUntil:
+    visible: 'Nudged Ravi Contact'
+    timeout: 30000
+- assertVisible: 'Not on Karyavali yet: Not Joined Contact\. Send them a reminder on WhatsApp\?'
+- assertVisible:
+    id: 'task.nudge-whatsapp'
+- takeScreenshot: m2b-nudge-02-whatsapp-offer
+- tapOn: 'Not now'
+- extendedWaitUntil:
+    notVisible: 'Nudged Ravi Contact'
+    timeout: 10000
+
+# Once a day: the item is dimmed and says when.
+- tapOn:
+    id: 'task.more'
+- extendedWaitUntil:
+    visible:
+      id: 'task.menu-nudge'
+      text: 'Nudge, Nudged today\. You can nudge again tomorrow\.'
+      enabled: false
+    timeout: 20000
+- takeScreenshot: m2b-nudge-03-dimmed
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'task.menu'
+    timeout: 10000
+- back
+
+# User 2: the Inbox row opens the task.
+- runFlow: ../subflows/as-user-2.yaml
+- tapOn: 'Inbox.*'
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.screen'
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.row-.*'
+      text: '.*nudged you: Fix the gate ${RUN}.*'
+    timeout: 60000
+- takeScreenshot: m2b-nudge-04-inbox
+- tapOn:
+    id: 'inbox.row-.*'
+    text: '.*nudged you: Fix the gate ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'task.screen'
+    timeout: 30000
+- assertVisible: 'Fix the gate ${RUN}'
+# An assignee is not the creator: no Nudge for them.
+- tapOn:
+    id: 'task.more'
+- extendedWaitUntil:
+    visible:
+      id: 'task.menu'
+    timeout: 10000
+- assertNotVisible:
+    id: 'task.menu-nudge'
+- back
+- back
+
+# Cleanup as user 1.
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow: ../subflows/m1/open-projects.yaml
+- tapOn: 'Nudge ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 20000
+- runFlow: ../subflows/m1/archive-project.yaml

@@ -27,6 +27,7 @@ executionOrder:
     - M2a - Everyone completes, Complete for everyone
     - M2b - Saved filters
     - M2b - Notification settings
+    - M2b - Nudge
     - M3 - Table, Calendar and Swimlanes
     - M3 - Time spent and repeat
     - M3 - Linked task, move and copy

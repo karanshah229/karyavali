@@ -151,6 +151,7 @@ Same pattern as M1/M2a. First run on b5212f5 (2026-12-05); results and open app 
 |---|---|---|
 | `m2b-saved-filters.yaml` | m2b, board | J4 High → "Save filter" dialog → saved chip; Reset; chip re-applies; long-press → Delete |
 | `m2b-notification-settings.yaml` | m2b, profile | P7 switches checked state, kept after reopening; reminders off hides "Remind me"; lead menu |
+| `m2b-nudge.yaml` | m2b, task, two-user | KD-39: no Nudge without assignees; user 1 assigns Ravi Contact and Not Joined Contact, ⋯ → Nudge ("Remind … to finish it") → alert "Nudged Ravi Contact" with the WhatsApp offer for the other ("Not now"); the item is then dimmed ("Nudged today…"); user 2's Inbox row "… nudged you: …" opens the task, and an assignee gets no Nudge item |
 | `m3-views.yaml` | m3, board | More ▾ → Table (rows, "2 tasks"), Calendar ("No due date · 1"), Swimlanes, back to Board |
 | `m3-time-repeat.yaml` | m3, task | T20 30m from Add details (total, entry, T3 row); T21 Every day → "Repeats …"; complete → "Next one: …" and a new open card |
 | `m3-linked-move-copy.yaml` | m3, task | Two projects: Show in another project (T15/T18) → original to Doing → Linked card follows into Doing; Move to project (T19, new ID); Make a copy (T16, Clones relation) |
