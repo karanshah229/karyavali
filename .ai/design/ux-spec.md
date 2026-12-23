@@ -1081,7 +1081,7 @@ Push; tab bar hidden. Scrollable content, nav bar on top.
 |---|---|---|---|
 | Nav bar | Back | Previous screen title | Edge swipe / predictive back |
 | Nav bar trailing | (M2) Share | Share icon, label "Share" | → T11 |
-| Nav bar trailing | ⋯ menu | "More" | "Pin"/"Unpin", "Copy task ID", (M3) "Move to project", "Make a copy", "Show in another project", "Archive", "Delete" |
+| Nav bar trailing | ⋯ menu | "More" | "Pin"/"Unpin", "Copy task ID", (M3) "Move to project", "Make a copy", "Show in another project", (KD-39) "Nudge" (the creator, open task, 12.4.12), "Archive", "Delete" |
 | Breadcrumb | Text buttons | Project icon + "Home setup" · "HOME-12" (or "Pending") | Project → J3. ID long-press → "Copy". If subtask: second line "Subtask of HOME-3 Set up office" → that task |
 | Title row | Completion circle (44 pt target) + title | Title `title2` 22/28 semibold | Title editable in place (tap); multiline; Return ends editing. Empty title on blur restores the previous one with "A task needs a title." |
 | Properties (inset grouped; order per F-4d iii/xiii) | "Status" row (first) | Columns icon · "Doing" + Blocked badge (M2) (D5: no type icon or colour) | → T4 |
@@ -1552,6 +1552,23 @@ testIDs: `task.access-note`, `task.hidden-subtasks`, `task.menu-unassign-me`, `t
 
 `task.share`, `task.cover`, `task.access-note`, `task.assignees-row`, `task.assignee-{personId}`, `task.completion-mode`, `task.completion-mode-any`, `task.completion-mode-all`, `task.part-row-{personId}`, `task.part-mark-done`, `task.part-mark-not-done`, `task.complete-everyone-confirm`, `task.complete-everyone-cancel`, `task.progress-ring`, plus the ids in 12.4.3 to 12.4.9. Existing `task.circle` stays the id for both the circle and the ring.
 
+#### 12.4.12 Nudge (KD-39)
+
+Purpose: the person who created a task reminds its assignees to finish it (owner, KD-39). One nudge per task per day.
+
+| Aspect | Spec |
+|---|---|
+| Where | T3 ⋯ menu, first item of the last group: "Nudge" (bell-ring icon), before "Unassign me", "Archive", "Delete". Not on cards, rows or the Linked task screen |
+| Who sees it | Only the task's creator, while the task is open (its Status doesn't count as done), not archived, in an unarchived project, and at least one assignee other than the creator has not done their part (Everyone completes: people who marked their part done are left out). Not in a new task's draft, never on a Linked task (it has no assignees) |
+| Second line | "Remind {names} to finish it" (names joined as in Share: "Amit and Priya", "Amit, Priya and Dev"). When every assignee left is not on Karyavali yet: "On WhatsApp: {names} not on Karyavali yet" |
+| After a nudge | The item stays, dimmed and not choosable, with the second line "Nudged today. You can nudge again tomorrow." until the creator's next day (their time zone when they nudged) |
+| Tap | Needs a connection ("Connect to the internet to nudge." otherwise). The server sends it (callable `nudgeTask`) and the app shows the toast "Nudged {names}". Assignees not on Karyavali yet can't get it in the app: when some are, an alert follows instead of the toast: "Nudged {names}" / "Not on Karyavali yet: {names}. Send them a reminder on WhatsApp?" / "Send on WhatsApp" · "Not now"; "Send on WhatsApp" opens T11 for just them (12.6, the existing message with the install link). When none is on Karyavali, the tap opens T11 for them directly and nothing is sent |
+| Limit | One nudge per task per day, checked by the server (the dimmed item is only a hint). A second try the same day (another phone, the web) shows the toast "You already nudged today. You can nudge again tomorrow." Other failures: "Couldn't nudge. Try again." |
+| What they get | Each assignee on Karyavali, other than the creator, who can see the task and has not done their part: an Inbox row "**{actor}** nudged you: **{task}**" (avatar of the creator; tap opens the task) and a push "{actor} nudged you" / "{task} · {project} · Due {date}" on the Reminders channel, sent only while their "Due date reminders" switch is on (16.3). Not mergeable with other rows. Nothing to the creator, commenters, or people who added a Linked task of it (a nudge is a direct reminder, not a change of the task) |
+| History | Not recorded: a nudge changes nothing on the task (our call, KD-39) |
+| Accessibility | The item's label reads both lines ("Nudge, Remind Amit and Priya to finish it"); dimmed, it is announced as disabled with "Nudged today. You can nudge again tomorrow." The Inbox row's label follows 12.3 ("Unread. Karan nudged you: Buy router. Home. 2 minutes ago.") |
+| testIDs | `task.menu-nudge`, `task.nudge-whatsapp` (the alert's "Send on WhatsApp") |
+
 ### 12.5 T10 People picker (sheet)  M2a
 
 Purpose: choose people. One component with two modes. @mentions do not use this sheet; they use the inline list in the composer (12.4.7).
@@ -1785,7 +1802,7 @@ Purpose: choose which updates send a push. Entry: P1 "Notifications". Push. Sett
 | | Switch | "Mentions and replies" / "When someone @mentions you or replies to your comment" | Default on |
 | | Switch | "Comments" / "New comments on tasks you're assigned to, created or commented on" | Default on |
 | | Switch | "Status changes" / "When tasks you're assigned to, created or commented on move to another status" | Default on. (Each subtitle stands alone: screen readers read rows one at a time) |
-| | Switch | "Due date reminders" | Default on |
+| | Switch | "Due date reminders" / "And when the creator of a task nudges you" (KD-39) | Default on |
 | Section "REMINDERS" | Row | "Remind me" · value | Menu: "At due time", "1 hour before", "1 day before". Default "At due time". Hidden when reminders are off |
 | Reminders footnote | Text | "Tasks without a time are reminded at 9:00 on the due date (the day before with "1 day before")." | Time in the device's 12/24-hour format ("9:00 AM") |
 | Android only | Row | "More settings" | Opens the system notification settings for Karyavali (channels: sound, vibration, lock screen) |
@@ -3658,6 +3675,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | Dormant person joined | Everyone who assigned or added them while dormant | {name} joined Karyavali | They can now see {task}. · They joined {project}. | **{name}** joined Karyavali and can now see **{task}** · …and joined **{project}** | Assignments |
 | Due reminder | Assignees (the creator when unassigned) whose part is not done, task not in a Done status | {task} is due today · {task} is due at {time} · {task} is due tomorrow | {project} | **{task}** is due today · …at {time} · …tomorrow | Due date reminders |
 | Number changed (local) | You (written by the app) | — | — | **{name}**'s number changed. Review | Inbox only |
+| Nudged (KD-39) | Assignees on Karyavali whose part is not done, except the creator (who nudges); never the #7 set | {actor} nudged you | {task} · {project} · Due {date} | **{actor}** nudged you: **{task}** | Due date reminders (Reminders channel) |
 
 Never notified: reactions, relations, attachments added outside a comment, cover changes, part done or not done, completion mode changes, History-only edits (title, dates, priority, tags, notes, checklist).
 

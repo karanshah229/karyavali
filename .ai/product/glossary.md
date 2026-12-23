@@ -41,6 +41,7 @@ Status: **CONFIRMED 2026-11-29**. Terms marked ✅ were chosen by you; terms mar
 | Notification scheme | **Notifications** *(default)* | Simple settings, push and inbox. |
 | Sharing | **Share** *(default)* | Sends a task summary over WhatsApp; not a link to the app. |
 | My work across projects | **My Tasks** *(default)* | |
+| (no Jira term; KD-39) | **Nudge** | The creator reminds a task's assignees to finish it. Once per task per day. Verb and noun: "Nudge", "nudged you". |
 
 ## Dropped (do not use these words)
 
