@@ -4,6 +4,7 @@
  * the user pauses or leaves the title (or the screen). Pure helpers, no Firebase.
  */
 import {
+  defaultAssigneeFor,
   firstColumnOf,
   projectPermissions,
   sortColumns,
@@ -102,9 +103,32 @@ export function draftProjectsNote(
   return projects.loading || others.some((p) => editable[p.id] === undefined) ? 'loading' : 'none';
 }
 
-/** People with a personId are shown at once; numbers not on Karyavali yet show after creation. */
-export function draftAssigneeIds(fields: TaskDraftFields): string[] {
-  return (fields.assignees?.selected ?? [])
+/**
+ * KD-41: the project's Default assignee while nothing has been picked in the draft (a pick,
+ * even of no one, replaces it). Follows the Project row: another project, its own default.
+ */
+export function draftDefaultAssignee(
+  fields: TaskDraftFields,
+  project: Pick<ProjectDoc, 'memberIds' | 'defaultAssignee'>,
+  pid: string,
+): string | null {
+  return fields.assignees ? null : defaultAssigneeFor(project, pid);
+}
+
+/**
+ * People with a personId are shown at once; numbers not on Karyavali yet show after creation.
+ * Nothing picked: the project's Default assignee (KD-41).
+ */
+export function draftAssigneeIds(
+  fields: TaskDraftFields,
+  project: Pick<ProjectDoc, 'memberIds' | 'defaultAssignee'>,
+  pid: string,
+): string[] {
+  if (!fields.assignees) {
+    const id = draftDefaultAssignee(fields, project, pid);
+    return id ? [id] : [];
+  }
+  return fields.assignees.selected
     .filter((p) => !!p.personId && !!p.state)
     .map((p) => p.personId as string);
 }
@@ -125,7 +149,7 @@ export function draftTask(input: {
   nowMs: number;
 }): TaskDoc {
   const { fields, project, column, pid, id, title, nowMs } = input;
-  const assigneeIds = draftAssigneeIds(fields);
+  const assigneeIds = draftAssigneeIds(fields, project, pid);
   const due = fields.dueMs;
   return {
     id,

@@ -13,6 +13,7 @@ import {
   Tag,
   Trash2,
   TriangleAlert,
+  UserRoundCheck,
   UsersRound,
   Zap,
 } from 'lucide-react-native';
@@ -22,6 +23,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import {
   isRuleActive,
+  liveDefaultAssignee,
   liveFieldDefs,
   LIMITS,
   validateProjectDescription,
@@ -31,7 +33,7 @@ import {
 import { EmptyState } from '@/components/empty-state';
 import { FormField } from '@/components/form-field';
 import { ListRow, ListSection } from '@/components/list-row';
-import { ActionSheet, ControlledSheet } from '@/components/ui/action-sheet';
+import { ActionSheet, ControlledSheet, type SheetAction } from '@/components/ui/action-sheet';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
@@ -52,7 +54,8 @@ import { projectSubHref, PROJECTS_HREF } from '@/features/board/navigation';
 import { BS } from '@/features/board/strings';
 import { FS } from '@/features/fields/strings';
 import { ExportSheet } from '@/features/import-export/components/export-sheet';
-import { leaveOutcome } from '@/features/members/domain/members';
+import { buildMemberRows, leaveOutcome } from '@/features/members/domain/members';
+import { usePersonDirectory } from '@/features/members/hooks/use-person-directory';
 import { membersAddHref, membersHref } from '@/features/members/navigation';
 import { MS } from '@/features/members/strings';
 import { useRules } from '@/features/rules/data/rules';
@@ -73,6 +76,11 @@ import {
   projectFill,
   type ProjectColor,
 } from '../components/project-icon';
+import {
+  defaultAssigneeChoices,
+  defaultAssigneeValue,
+  type DefaultAssigneeChoice,
+} from '../domain/default-assignee';
 import { PS } from '../strings';
 
 /** Typing pause after which a name or description saves (D14 autosave). */
@@ -111,8 +119,11 @@ export function ProjectSettingsScreen() {
   const nameKeys = useSubmitKeys();
   const descriptionKeys = useSubmitKeys({ enter: 'newline' });
   const [completionOpen, setCompletionOpen] = React.useState(false);
+  const [assigneeOpen, setAssigneeOpen] = React.useState(false);
   const shared = !!project && !project.personal;
   const members = useMembers(shared ? projectId : null);
+  // KD-41: names for the Default assignee row and its menu.
+  const directory = usePersonDirectory(shared ? (project?.memberIds ?? []) : []);
   // M4 (12B.18): Advanced (Fields, Rules) and Data (Export, Save as template).
   const { role } = useProjectRole(project);
   const readsRules = role === 'owner' || role === 'member';
@@ -179,6 +190,30 @@ export function ProjectSettingsScreen() {
   const rulesValue =
     rules.length === 0 ? FS.settings.none : fmt(FS.settings.rulesOn, { n: rulesOn });
   const tagCount = Object.keys(project.tags).length;
+  // KD-41 Default assignee (Owner, shared projects).
+  const assigneeLabels = {
+    none: MS.settings.assigneeNone,
+    creator: MS.settings.assigneeCreator,
+    you: MS.picker.you,
+    viewer: MS.picker.viewer,
+    notOnApp: MS.picker.notOnApp,
+  };
+  const assigneeValue = defaultAssigneeValue(project, pid, directory.nameOf, assigneeLabels);
+  const assigneeChoices = defaultAssigneeChoices(
+    buildMemberRows(members.data, pid, directory.nameOf),
+    assigneeLabels,
+  );
+  const currentAssignee = liveDefaultAssignee(project);
+  const assigneeAction = (choice: DefaultAssigneeChoice): SheetAction => ({
+    key: choice.key,
+    label: choice.label,
+    ...(choice.detail ? { detail: choice.detail } : {}),
+    checked: choice.value === currentAssignee,
+    testID: TestIds.memberEntry.settingsAssigneeOption(choice.key),
+    onPress: () =>
+      choice.value !== currentAssignee &&
+      updateProject(project.id, { defaultAssignee: choice.value }),
+  });
 
   return (
     <View testID={TestIds.projectSettings.screen} className="flex-1 bg-background">
@@ -284,6 +319,15 @@ export function ProjectSettingsScreen() {
                 title={MS.settings.defaultCompletion}
                 value={project.defaultCompletionMode === 'all' ? MS.settings.all : MS.settings.any}
                 onPress={() => setCompletionOpen(true)}
+              />
+            ) : null}
+            {isOwner ? (
+              <ListRow
+                testID={TestIds.memberEntry.settingsDefaultAssignee}
+                icon={UserRoundCheck}
+                title={MS.settings.defaultAssignee}
+                value={assigneeValue}
+                onPress={() => setAssigneeOpen(true)}
               />
             ) : null}
           </ListSection>
@@ -490,6 +534,17 @@ export function ProjectSettingsScreen() {
             mode !== project.defaultCompletionMode &&
             updateProject(project.id, { defaultCompletionMode: mode }),
         }))}
+      />
+      <ActionSheet
+        open={assigneeOpen}
+        onClose={() => setAssigneeOpen(false)}
+        title={MS.settings.defaultAssignee}
+        message={MS.settings.assigneeHelp}
+        testID={TestIds.memberEntry.settingsAssigneeSheet}
+        sections={[
+          { actions: assigneeChoices.general.map(assigneeAction) },
+          { title: MS.settings.people, actions: assigneeChoices.people.map(assigneeAction) },
+        ]}
       />
     </View>
   );

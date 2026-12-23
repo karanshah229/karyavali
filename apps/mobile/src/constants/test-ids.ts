@@ -792,6 +792,11 @@ export const TestIds = {
     settingsCompletionOption: (mode: 'any' | 'all') =>
       `project-settings.default-completion-${mode}`,
     settingsOwnerOnly: 'project-settings.owner-only',
+    // KD-41
+    settingsDefaultAssignee: 'project-settings.default-assignee',
+    settingsAssigneeSheet: 'project-settings.default-assignee-sheet',
+    /** 'none', 'creator' or a personId. */
+    settingsAssigneeOption: (key: string) => `project-settings.default-assignee-${slug(key)}`,
   },
 
   // ---------------------------------------------------------------------------------------------

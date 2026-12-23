@@ -23,7 +23,11 @@ import {
   toggleSelection,
   type PickedPerson,
 } from './picker';
-import { projectHistorySentence, projectHistorySentences } from './project-history';
+import {
+  matchesProjectFilter,
+  projectHistorySentence,
+  projectHistorySentences,
+} from './project-history';
 
 const names: Record<string, string> = {
   me: 'Karan',
@@ -160,6 +164,17 @@ describe('project History sentences', () => {
     expect(text(ev('default_completion_changed', { new: 'all' }))).toBe(
       'Amit set the default to Everyone completes',
     );
+    // KD-41
+    expect(text(ev('default_assignee_changed', { new: 'priya' }))).toBe(
+      'Amit set the default assignee to Priya',
+    );
+    expect(text(ev('default_assignee_changed', { old: 'priya', new: 'creator' }))).toBe(
+      'Amit set the default assignee to whoever creates the task',
+    );
+    expect(text(ev('default_assignee_changed', { old: 'creator', new: null }))).toBe(
+      'Amit removed the default assignee',
+    );
+    expect(matchesProjectFilter('default_assignee_changed', 'people')).toBe(true);
   });
 
   it('bolds names and skips unknown events', () => {

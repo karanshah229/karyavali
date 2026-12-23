@@ -88,6 +88,9 @@ const en = {
     owner: '{actor} made {name} the owner',
     defaultAll: '{actor} set the default to Everyone completes',
     defaultAny: '{actor} set the default to Anyone completes',
+    defaultAssigneePerson: '{actor} set the default assignee to {name}',
+    defaultAssigneeCreator: '{actor} set the default assignee to whoever creates the task',
+    defaultAssigneeNone: '{actor} removed the default assignee',
     you: 'You',
     someone: 'Someone',
     // M4 (16.3 "Project history"; the Owner's "Fields and rules" filter).
@@ -189,6 +192,12 @@ const en = {
     all: 'Everyone completes',
     allDetail: 'Done when every assignee has marked their part.',
     ownerOnly: 'Only the owner can change project settings.',
+    // KD-41: who new tasks start assigned to.
+    defaultAssignee: 'Default assignee',
+    assigneeNone: 'None',
+    assigneeCreator: 'Whoever creates the task',
+    assigneeHelp:
+      'New tasks start with this person assigned. Each task can change it. Subtasks start with no one.',
   },
   menu: {
     members: 'Members',

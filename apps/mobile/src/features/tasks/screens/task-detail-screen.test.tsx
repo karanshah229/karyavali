@@ -56,7 +56,21 @@ jest.mock('@/features/members/components/invite-banner', () => ({
     return assigneeIds.length > 0 ? <View testID="task.invite-banner" /> : null;
   },
 }));
-jest.mock('@/features/members/components/people-picker', () => ({ PeoplePicker: () => null }));
+// T10: `present` answers with `mockPickerResult` when a test sets one (else nothing happens).
+let mockPickerResult: unknown = null;
+jest.mock('@/features/members/components/people-picker', () => {
+  const { useImperativeHandle } = require('react');
+  return {
+    PeoplePicker: ({ ref, onDone }: { ref: unknown; onDone(result: unknown): void }) => {
+      useImperativeHandle(ref, () => ({
+        present: () => {
+          if (mockPickerResult) onDone(mockPickerResult);
+        },
+      }));
+      return null;
+    },
+  };
+});
 jest.mock('@/features/members/data/invites', () => ({
   resolvePeople: jest.fn(async (p: unknown[]) => p),
 }));
@@ -245,6 +259,7 @@ function screenOrder(ids: string[]): string[] {
 beforeEach(() => {
   jest.clearAllMocks();
   mockCanMove = false;
+  mockPickerResult = null;
   useAuthStore.setState({ pid: 'me', profile: { displayName: 'Karan', avatarUrl: null } });
   useLocalChanges.getState().reset();
 });
@@ -1055,6 +1070,103 @@ describe('New task (D7/D8, F-4d i–ii): T3 as a draft', () => {
     expect(m.createTask).toHaveBeenCalledWith(
       expect.objectContaining({ project: home, columnId: 'todo' }),
     );
+  });
+
+  describe('Default assignee (KD-41)', () => {
+    function setupDefault(defaultAssignee: string | null, memberIds = ['me', 'amit']) {
+      const project = makeProject({ memberIds, defaultAssignee });
+      setupDraft();
+      m.useProjectAccess.mockReturnValue({ project, role: 'owner', loading: false });
+      return project;
+    }
+    async function writeTitle(title: string) {
+      await fireEvent.changeText(screen.getByTestId(TestIds.task.titleInput), title);
+      await fireEvent(screen.getByTestId(TestIds.task.titleInput), 'blur');
+    }
+
+    it('the draft starts with the default person, assigned once the task is written', async () => {
+      setupDefault('amit');
+      await render(<NewTaskScreen context={{ projectId: 'home' }} />);
+      expect(screen.getByLabelText('Assignees: Amit')).toBeOnTheScreen();
+      expect(m.setAssignees).not.toHaveBeenCalled();
+      await writeTitle('Fix shelf');
+      expect(m.createTask).toHaveBeenCalledTimes(1);
+      expect(m.createTask.mock.calls[0]?.[0]).not.toHaveProperty('assigneeIds');
+      expect(m.setAssignees).toHaveBeenCalledTimes(1);
+      expect(m.setAssignees).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'new1', projectId: 'home', assigneeIds: [] }),
+        ['amit'],
+        {},
+      );
+    });
+
+    it('"Whoever creates the task" assigns you', async () => {
+      setupDefault('creator');
+      await render(<NewTaskScreen context={{ projectId: 'home' }} />);
+      expect(screen.getByLabelText('Assignees: You')).toBeOnTheScreen();
+      await writeTitle('Pay rent');
+      expect(m.setAssignees).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'new1' }),
+        ['me'],
+        {},
+      );
+    });
+
+    it('a pick in the draft replaces the default and is written with the task', async () => {
+      setupDefault('amit', ['me', 'amit', 'raj']);
+      const raj = {
+        key: 'raj',
+        personId: 'raj',
+        phoneE164: null,
+        name: 'Rajesh',
+        avatarUrl: null,
+        dormant: false,
+        state: 'active',
+      };
+      mockPickerResult = {
+        mode: 'assign',
+        selected: [raj],
+        added: [raj],
+        removed: [],
+        alsoAddToProject: false,
+      };
+      await render(<NewTaskScreen context={{ projectId: 'home' }} />);
+      await fireEvent.press(screen.getByTestId(TestIds.taskCollab.assigneesRow));
+      expect(screen.getByLabelText('Assignees: Rajesh')).toBeOnTheScreen();
+      await writeTitle('Fix shelf');
+      expect(m.setAssignees).toHaveBeenCalledTimes(1);
+      expect(m.setAssignees).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'new1', assigneeIds: [] }),
+        ['raj'],
+        { addToProject: [] },
+      );
+    });
+
+    it('picking no one keeps the task without assignees', async () => {
+      setupDefault('amit');
+      mockPickerResult = {
+        mode: 'assign',
+        selected: [],
+        added: [],
+        removed: [],
+        alsoAddToProject: false,
+      };
+      await render(<NewTaskScreen context={{ projectId: 'home' }} />);
+      await fireEvent.press(screen.getByTestId(TestIds.taskCollab.assigneesRow));
+      expect(screen.getByLabelText('Assignees: None')).toBeOnTheScreen();
+      await writeTitle('Fix shelf');
+      expect(m.createTask).toHaveBeenCalledTimes(1);
+      expect(m.setAssignees).not.toHaveBeenCalled();
+    });
+
+    it('none, or a person who has left: the task starts with no one, as before', async () => {
+      setupDefault('raj');
+      await render(<NewTaskScreen context={{ projectId: 'home' }} />);
+      expect(screen.getByLabelText('Assignees: None')).toBeOnTheScreen();
+      await writeTitle('Paint wall');
+      expect(m.createTask).toHaveBeenCalledTimes(1);
+      expect(m.setAssignees).not.toHaveBeenCalled();
+    });
   });
 
   it('after creation the Project row is a Move', async () => {

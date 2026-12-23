@@ -17,10 +17,53 @@ jest.mock(
   '@/components/ui/alert-dialog',
   () => require('@/features/tasks/__fixtures__/stubs').alertDialogStub,
 );
+type MockAction = {
+  key: string;
+  label: string;
+  checked?: boolean;
+  testID?: string;
+  onPress(): void;
+};
 jest.mock('@/components/ui/action-sheet', () => {
-  const { View } = require('react-native');
+  const { Pressable, Text, View } = require('react-native');
   return {
-    ActionSheet: () => null,
+    // Open menus list their rows (title, then each action) so tests can pick one.
+    ActionSheet: ({
+      open,
+      onClose,
+      title,
+      testID,
+      actions,
+      sections,
+    }: {
+      open: boolean;
+      onClose(): void;
+      title?: string;
+      testID?: string;
+      actions?: MockAction[];
+      sections?: { title?: string; actions: MockAction[] }[];
+    }) =>
+      open ? (
+        <View testID={testID}>
+          <Text>{title}</Text>
+          {(sections ?? [{ actions: actions ?? [] }]).flatMap((g) =>
+            g.actions.map((a) => (
+              <Pressable
+                key={a.key}
+                testID={a.testID}
+                role="radio"
+                accessibilityState={{ checked: !!a.checked }}
+                onPress={() => {
+                  onClose();
+                  a.onPress();
+                }}
+              >
+                <Text>{a.label}</Text>
+              </Pressable>
+            )),
+          )}
+        </View>
+      ) : null,
     ControlledSheet: ({
       open,
       testID,
@@ -39,6 +82,11 @@ jest.mock('@/data/share-templates', () => ({
   useShareTemplateUses: () => ({ data: [], loading: false }),
   setShareTemplateUse: jest.fn(),
 }));
+jest.mock('@/features/members/hooks/use-person-directory', () => ({
+  usePersonDirectory: () => ({
+    nameOf: (id: string) => ({ me: 'Karan', amit: 'Amit' })[id] ?? 'Someone',
+  }),
+}));
 jest.mock('@/features/rules/data/rules', () => ({
   useRules: () => ({ data: [], loading: false, error: null }),
 }));
@@ -46,6 +94,7 @@ jest.mock('@/features/rules/data/rules', () => ({
 let mockRole: 'owner' | 'member' = 'owner';
 let mockMembers: { personId: string; role: string; state: string }[] = [];
 let mockPersonal = false;
+let mockDefaultAssignee: string | null = null;
 const mockUpdate = jest.fn();
 const mockLeave = jest.fn();
 const mockArchive = jest.fn();
@@ -66,6 +115,7 @@ jest.mock('@/data', () => ({
       tags: {},
       fieldDefs: {},
       defaultCompletionMode: 'any',
+      defaultAssignee: mockDefaultAssignee,
       createdAt: null,
     },
     loading: false,
@@ -87,6 +137,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockRole = 'owner';
   mockPersonal = false;
+  mockDefaultAssignee = null;
   mockMembers = [me, amit];
   useAuthStore.setState({ pid: 'me' } as never);
 });
@@ -133,6 +184,53 @@ describe('ProjectSettingsScreen (J5)', () => {
   it('explains Default completion (F-5n)', async () => {
     await render(<ProjectSettingsScreen />);
     expect(screen.getByTestId(TestIds.projectSettings.completionHelp)).toBeTruthy();
+  });
+
+  it('Default assignee: None at first; the menu offers who and saves the pick (KD-41)', async () => {
+    await render(<ProjectSettingsScreen />);
+    const row = screen.getByTestId(TestIds.memberEntry.settingsDefaultAssignee);
+    expect(row).toHaveTextContent(/Default assignee.*None/);
+    await fireEvent.press(row);
+    const sheet = screen.getByTestId(TestIds.memberEntry.settingsAssigneeSheet);
+    expect(sheet).toHaveTextContent(/None.*Whoever creates the task.*You.*Amit/);
+    expect(
+      screen.getByTestId(TestIds.memberEntry.settingsAssigneeOption('none')).props
+        .accessibilityState,
+    ).toEqual({ checked: true });
+    await fireEvent.press(screen.getByTestId(TestIds.memberEntry.settingsAssigneeOption('amit')));
+    expect(mockUpdate).toHaveBeenCalledWith('p1', { defaultAssignee: 'amit' });
+  });
+
+  it('Default assignee shows the choice; someone who left reads as None (KD-41)', async () => {
+    mockDefaultAssignee = 'creator';
+    const view = await render(<ProjectSettingsScreen />);
+    expect(screen.getByTestId(TestIds.memberEntry.settingsDefaultAssignee)).toHaveTextContent(
+      /Whoever creates the task/,
+    );
+    mockDefaultAssignee = 'amit';
+    await view.rerender(<ProjectSettingsScreen />);
+    expect(screen.getByTestId(TestIds.memberEntry.settingsDefaultAssignee)).toHaveTextContent(
+      /Amit/,
+    );
+    mockDefaultAssignee = 'gone';
+    await view.rerender(<ProjectSettingsScreen />);
+    expect(screen.getByTestId(TestIds.memberEntry.settingsDefaultAssignee)).toHaveTextContent(
+      /None/,
+    );
+    await fireEvent.press(screen.getByTestId(TestIds.memberEntry.settingsDefaultAssignee));
+    await fireEvent.press(screen.getByTestId(TestIds.memberEntry.settingsAssigneeOption('none')));
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it('Default assignee: Owner only, and not in Personal (KD-41)', async () => {
+    mockRole = 'member';
+    const view = await render(<ProjectSettingsScreen />);
+    expect(screen.queryByTestId(TestIds.memberEntry.settingsDefaultAssignee)).toBeNull();
+    mockRole = 'owner';
+    mockPersonal = true;
+    mockMembers = [me];
+    await view.rerender(<ProjectSettingsScreen />);
+    expect(screen.queryByTestId(TestIds.memberEntry.settingsDefaultAssignee)).toBeNull();
   });
 
   it('Owner with others: Leave asks to transfer ownership first', async () => {

@@ -59,6 +59,11 @@ describe('mappers', () => {
     expect(p.columns.map((c) => c.id)).toEqual(['todo', 'doing', 'done']);
     expect(p.personal).toBe(true);
     expect(p.defaultCompletionMode).toBe('any');
+    expect(p.defaultAssignee).toBeNull();
+    // KD-41: 'creator' or a personId; anything else reads as none.
+    expect(toProjectDoc('p', { defaultAssignee: 'creator' }).defaultAssignee).toBe('creator');
+    expect(toProjectDoc('p', { defaultAssignee: 'asha' }).defaultAssignee).toBe('asha');
+    expect(toProjectDoc('p', { defaultAssignee: '' }).defaultAssignee).toBeNull();
   });
 
   it('reads the project id from a task path', () => {

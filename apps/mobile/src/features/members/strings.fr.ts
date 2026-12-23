@@ -82,6 +82,10 @@ export const fr: Translation<MembersStrings> = {
     owner: '{actor} a nommé {name} propriétaire',
     defaultAll: '{actor} a mis le défaut sur « Tout le monde termine »',
     defaultAny: '{actor} a mis le défaut sur « Une personne termine »',
+    defaultAssigneePerson: '{actor} a mis le responsable par défaut sur {name}',
+    defaultAssigneeCreator:
+      '{actor} a mis le responsable par défaut sur « La personne qui crée la tâche »',
+    defaultAssigneeNone: '{actor} a retiré le responsable par défaut',
     you: 'Vous',
     someone: "Quelqu'un",
     fieldAdded: '{actor} a ajouté le champ {field} ({type})',
@@ -183,6 +187,11 @@ export const fr: Translation<MembersStrings> = {
     all: 'Tout le monde termine',
     allDetail: 'Terminée quand chaque responsable a marqué sa part.',
     ownerOnly: 'Seul le propriétaire peut modifier les réglages du projet.',
+    defaultAssignee: 'Responsable par défaut',
+    assigneeNone: 'Aucun',
+    assigneeCreator: 'La personne qui crée la tâche',
+    assigneeHelp:
+      'Les nouvelles tâches commencent avec cette personne comme responsable. Chaque tâche peut le changer. Les sous-tâches commencent sans responsable.',
   },
   menu: {
     members: 'Membres',

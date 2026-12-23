@@ -83,6 +83,10 @@ export const de: Translation<MembersStrings> = {
     owner: '{actor} hat {name} zum Inhaber gemacht',
     defaultAll: '{actor} hat den Standard auf „Alle erledigen“ gesetzt',
     defaultAny: '{actor} hat den Standard auf „Eine Person erledigt“ gesetzt',
+    defaultAssigneePerson: '{actor} hat {name} als standardmäßig zuständig gesetzt',
+    defaultAssigneeCreator:
+      '{actor} hat „Wer die Aufgabe erstellt“ als standardmäßig zuständig gesetzt',
+    defaultAssigneeNone: '{actor} hat die Standard-Zuständigkeit entfernt',
     you: 'Du',
     someone: 'Jemand',
     fieldAdded: '{actor} hat das Feld {field} hinzugefügt ({type})',
@@ -183,6 +187,11 @@ export const de: Translation<MembersStrings> = {
     all: 'Alle erledigen',
     allDetail: 'Erledigt, wenn alle Zuständigen ihren Teil markiert haben.',
     ownerOnly: 'Nur der Inhaber kann Projekteinstellungen ändern.',
+    defaultAssignee: 'Standardmäßig zuständig',
+    assigneeNone: 'Niemand',
+    assigneeCreator: 'Wer die Aufgabe erstellt',
+    assigneeHelp:
+      'Neue Aufgaben beginnen mit dieser Person als zuständig. Jede Aufgabe kann es ändern. Unteraufgaben beginnen ohne Zuständige.',
   },
   menu: {
     members: 'Mitglieder',

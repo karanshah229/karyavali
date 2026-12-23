@@ -35,6 +35,10 @@ export function toProjectDoc(
     columns: sortColumns(data.columns ?? []),
     tags: data.tags ?? {},
     defaultCompletionMode: data.defaultCompletionMode === 'all' ? 'all' : 'any',
+    defaultAssignee:
+      typeof data.defaultAssignee === 'string' && data.defaultAssignee
+        ? data.defaultAssignee
+        : null,
     archived: data.archived === true,
     personal: data.personal === true || id.startsWith('personal_'),
     color: data.color ?? null,

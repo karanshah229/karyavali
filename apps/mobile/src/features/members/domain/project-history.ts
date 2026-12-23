@@ -56,6 +56,7 @@ const PEOPLE_TYPES = new Set([
   'member_left',
   'owner_transferred',
   'default_completion_changed',
+  'default_assignee_changed',
 ]);
 
 /** People events (M2) vs field, rule, import and template events (16.3 M4). */
@@ -131,6 +132,14 @@ export function projectHistorySentence(e: ProjectEventLike, ctx: Ctx): ProjectSe
       break;
     case 'default_completion_changed':
       template = e.new === 'all' ? H.defaultAll : H.defaultAny;
+      break;
+    // KD-41
+    case 'default_assignee_changed':
+      if (e.new === 'creator') template = H.defaultAssigneeCreator;
+      else if (typeof e.new === 'string' && e.new) {
+        template = H.defaultAssigneePerson;
+        vars.name = person(e.new, ctx);
+      } else template = H.defaultAssigneeNone;
       break;
     // M4 (16.3 "Project history").
     case 'field_added': {

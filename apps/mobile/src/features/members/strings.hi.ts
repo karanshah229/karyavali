@@ -82,6 +82,9 @@ export const hi: Translation<MembersStrings> = {
     owner: '{actor} ने {name} को मालिक बनाया',
     defaultAll: '{actor} ने डिफ़ॉल्ट "सभी पूरा करें" रखा',
     defaultAny: '{actor} ने डिफ़ॉल्ट "कोई भी पूरा करे" रखा',
+    defaultAssigneePerson: '{actor} ने डिफ़ॉल्ट रूप से {name} को सौंपना चुना',
+    defaultAssigneeCreator: '{actor} ने डिफ़ॉल्ट रूप से "जो काम बनाए" उसे सौंपना चुना',
+    defaultAssigneeNone: '{actor} ने डिफ़ॉल्ट रूप से सौंपना हटाया',
     you: 'आप',
     someone: 'कोई',
     fieldAdded: '{actor} ने फ़ील्ड {field} जोड़ा ({type})',
@@ -180,6 +183,11 @@ export const hi: Translation<MembersStrings> = {
     all: 'सभी पूरा करें',
     allDetail: 'जब हर सौंपा गया व्यक्ति अपना हिस्सा कर दे, तब पूरा।',
     ownerOnly: 'सिर्फ़ मालिक प्रोजेक्ट सेटिंग्स बदल सकते हैं।',
+    defaultAssignee: 'डिफ़ॉल्ट रूप से सौंपें',
+    assigneeNone: 'किसी को नहीं',
+    assigneeCreator: 'जो काम बनाए',
+    assigneeHelp:
+      'नए काम इस व्यक्ति को सौंपे हुए शुरू होते हैं। हर काम इसे बदल सकता है। उप-काम किसी को सौंपे बिना शुरू होते हैं।',
   },
   menu: {
     members: 'सदस्य',

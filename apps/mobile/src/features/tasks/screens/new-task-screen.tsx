@@ -39,6 +39,7 @@ import {
   draftProjectChoices,
   draftProjectsNote,
   draftCreateInput,
+  draftDefaultAssignee,
   draftTask,
   initialDraft,
   withProject,
@@ -152,12 +153,19 @@ function NewTaskDraft({
       nowMs: Date.now(),
     });
     createdRef.current = { projectId: p.id, taskId, task };
+    // Assignees follow the write as their own change (History, notifications). The task was
+    // written with none, so that is what they are compared with.
+    const written: TaskDoc = { ...task, assigneeIds: [] };
+    const fallback = draftDefaultAssignee(f, p, me);
     if (f.assignees) {
-      assignPicked(task, p.memberIds, f.assignees, {
+      assignPicked(written, p.memberIds, f.assignees, {
         setAssignees: actions.setAssignees,
         resolve: resolvePeople,
         latestTask: () => fetchTask(p.id, taskId),
       });
+    } else if (fallback) {
+      // KD-41: nothing picked, so the project's Default assignee.
+      actions.setAssignees(written, [fallback]);
     }
     setCreated(createdRef.current);
     return true;
