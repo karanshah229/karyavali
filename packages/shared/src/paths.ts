@@ -33,6 +33,8 @@ export const COL = {
   shareTemplateUses: 'shareTemplateUses',
   /** Names of contacts on Karyavali, saved by each phone for the web app. */
   phoneContacts: 'phoneContacts',
+  /** KD-39: the creator's last nudge per task (server-written). */
+  nudges: 'nudges',
 } as const;
 
 export const USER_OWNED_SUBCOLLECTIONS = [
@@ -50,6 +52,7 @@ export const USER_OWNED_SUBCOLLECTIONS = [
   'shareTemplates',
   'shareTemplateUses',
   'phoneContacts',
+  'nudges',
 ] as const;
 export type UserOwnedSubcollection = (typeof USER_OWNED_SUBCOLLECTIONS)[number];
 
@@ -102,6 +105,7 @@ export const paths = {
     `${COL.people}/${personId}/${COL.shareTemplates}/${templateId}`,
   shareTemplateUse: (personId: string, useId: string) =>
     `${COL.people}/${personId}/${COL.shareTemplateUses}/${useId}`,
+  nudge: (personId: string, taskId: string) => `${COL.people}/${personId}/${COL.nudges}/${taskId}`,
 } as const;
 
 /** Deterministic id of a person's Personal project (created once after sign-up). */

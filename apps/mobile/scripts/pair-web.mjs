@@ -154,6 +154,42 @@ await check('A is asked about notifications once, as on the phone', async () => 
   await a.getByRole('dialog').waitFor({ state: 'detached' });
 });
 
+await check('A nudges B; B gets the Inbox row and a notification (KD-39)', async () => {
+  const other = await contextB.newPage();
+  await other.bringToFront();
+  await id(a, 'task.more').first().click();
+  await id(a, 'task.menu-nudge').getByText('Remind Phone Book Name to finish it').waitFor();
+  await id(a, 'task.menu-nudge').click();
+  await a.getByText('Nudged Phone Book Name').filter(visible).first().waitFor();
+  let shown = [];
+  for (let n = 0; n < 25 && shown.length === 0; n += 1) {
+    await b.waitForTimeout(1000);
+    shown = (
+      await b.evaluate(async () => {
+        const worker = await navigator.serviceWorker.getRegistration();
+        const list = (await worker?.getNotifications()) ?? [];
+        return list.map((x) => `${x.title} | ${x.body}`);
+      })
+    ).filter((x) => /nudged you/.test(x));
+  }
+  await other.close();
+  await b.bringToFront();
+  await b.goto(`${server.url}/inbox`);
+  await id(b, 'inbox.screen')
+    .getByText(/nudged you: Pair task/)
+    .first()
+    .waitFor();
+  assert.ok(shown.length > 0, 'nudge notification shown');
+  // Once a day: the item is now dimmed and says when.
+  await id(a, 'task.more').first().click();
+  const item = id(a, 'task.menu-nudge');
+  await item.getByText('Nudged today. You can nudge again tomorrow.').waitFor();
+  assert.equal(await item.getAttribute('aria-disabled'), 'true');
+  await a.keyboard.press('Escape');
+  await a.getByRole('dialog').waitFor({ state: 'detached' });
+  return shown[0];
+});
+
 await check('both see each other on the task', async () => {
   await b.goto(taskUrl);
   await id(b, 'task.screen').waitFor();

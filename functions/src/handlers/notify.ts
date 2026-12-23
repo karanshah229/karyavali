@@ -7,6 +7,8 @@ import {
   normalizePhone,
   REASSIGN_SCOPES,
   REMINDER_INTERVAL_MINUTES,
+  type NudgeRequest,
+  type NudgeResult,
   type ReassignScope,
 } from '@karyavali/shared';
 import { PHONE_HMAC_SECRET, phoneHmacSecret, REGION } from '../config';
@@ -14,6 +16,7 @@ import { db } from '../lib/admin';
 import { phoneKey } from '../lib/phoneKey';
 import { syncUnread } from '../notify/service';
 import { runDueReminders } from '../notify/reminders';
+import { NudgeError, nudgeTask as runNudge } from '../notify/nudge';
 import { reassignPerson as reassign, ReassignError } from '../people/reassign';
 import { requirePid } from './people';
 
@@ -83,6 +86,42 @@ export const reassignPerson = onCall({ secrets: [PHONE_HMAC_SECRET] }, async (re
         {
           code: err.code,
         },
+      );
+    throw err;
+  }
+});
+
+function idArg(v: unknown, name: string): string {
+  if (typeof v !== 'string' || !v || v.length > 200 || v.includes('/'))
+    throw new HttpsError('invalid-argument', `${name} is required`);
+  return v;
+}
+
+/**
+ * KD-39 Nudge (T3 ⋯ "Nudge"). Request: NudgeRequest; result: NudgeResult. Errors carry
+ * `details.code` from NUDGE_ERROR_CODES: `not-found` (not_found), `permission-denied`
+ * (not_creator), `resource-exhausted` (already_nudged: once per task per day),
+ * `failed-precondition` for the rest.
+ */
+export const nudgeTask = onCall(async (request): Promise<NudgeResult> => {
+  const pid = requirePid(request);
+  const data = (request.data ?? {}) as Partial<Record<keyof NudgeRequest, unknown>>;
+  const projectId = idArg(data.projectId, 'projectId');
+  const taskId = idArg(data.taskId, 'taskId');
+  try {
+    return await runNudge(db(), { callerId: pid, projectId, taskId });
+  } catch (err) {
+    if (err instanceof NudgeError)
+      throw new HttpsError(
+        err.code === 'not_found'
+          ? 'not-found'
+          : err.code === 'not_creator'
+            ? 'permission-denied'
+            : err.code === 'already_nudged'
+              ? 'resource-exhausted'
+              : 'failed-precondition',
+        err.message,
+        { code: err.code },
       );
     throw err;
   }

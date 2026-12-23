@@ -90,6 +90,8 @@ export const hi: Translation<InboxStrings> = {
     import_done: 'इंपोर्ट पूरा: {project} में {n} काम',
     import_done_skipped: 'इंपोर्ट पूरा: {project} में {n} काम, {skipped} पंक्तियाँ छोड़ीं',
     import_stopped: '{project} में इंपोर्ट रुक गया। {m} में से {n} काम जोड़े गए।',
+    // KD-39
+    nudged: '{actor} ने आपको याद दिलाया: {task}',
     aRule: 'एक नियम',
     pausedFallback: 'इसमें इस्तेमाल कुछ बदल गया',
   },

@@ -317,6 +317,11 @@ export function pushText(i: PushTextInput): { title: string; body: string } | nu
           ? f(t.joinedTaskBody, { task: i.taskTitle })
           : f(t.joinedProjectBody, { project }),
       };
+    case 'nudged':
+      return {
+        title: f(t.nudgedTitle, { actor }),
+        body: [task, project, due].filter(Boolean).join(' · '),
+      };
     case 'due_reminder': {
       const title =
         i.reminderKind === 'due_tomorrow'

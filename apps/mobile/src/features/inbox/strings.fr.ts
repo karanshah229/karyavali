@@ -92,6 +92,8 @@ export const fr: Translation<InboxStrings> = {
     import_done: 'Import terminé : {n} tâches dans {project}',
     import_done_skipped: 'Import terminé : {n} tâches dans {project}, {skipped} lignes ignorées',
     import_stopped: "L'import dans {project} s'est arrêté. {n} tâches sur {m} ajoutées.",
+    // KD-39
+    nudged: '{actor} vous a relancé : {task}',
     aRule: 'une règle',
     pausedFallback: 'un élément utilisé a changé',
   },

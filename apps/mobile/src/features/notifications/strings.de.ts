@@ -36,7 +36,10 @@ export const de: Translation<NotificationStrings> = {
       title: 'Statusänderungen',
       subtitle: 'Wenn diese Aufgaben in einen anderen Status wechseln',
     },
-    reminders: { title: 'Erinnerungen an Fälligkeit' },
+    reminders: {
+      title: 'Erinnerungen an Fälligkeit',
+      subtitle: 'Und wenn dich der Ersteller einer Aufgabe erinnert',
+    },
   },
   remindersSection: 'Erinnerungen',
   remindMe: 'Erinnern',

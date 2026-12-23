@@ -35,6 +35,8 @@ export interface PushStrings {
   dueTomorrow: string;
   dueAt: string;
   dueToday: string;
+  /** KD-39 */
+  nudgedTitle: string;
 }
 
 export const PUSH_TEXT: Record<Locale, PushStrings> = {
@@ -67,6 +69,7 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
     dueTomorrow: '{task} is due tomorrow',
     dueAt: '{task} is due at {time}',
     dueToday: '{task} is due today',
+    nudgedTitle: '{actor} nudged you',
   },
   hi: {
     someone: 'कोई',
@@ -97,6 +100,7 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
     dueTomorrow: '{task} कल तक करना है',
     dueAt: '{task} {time} तक करना है',
     dueToday: '{task} आज करना है',
+    nudgedTitle: '{actor} ने आपको याद दिलाया',
   },
   fr: {
     someone: "Quelqu'un",
@@ -127,6 +131,7 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
     dueTomorrow: '{task} : échéance demain',
     dueAt: '{task} : échéance à {time}',
     dueToday: "{task} : échéance aujourd'hui",
+    nudgedTitle: '{actor} vous a relancé',
   },
   de: {
     someone: 'Jemand',
@@ -157,5 +162,6 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
     dueTomorrow: '{task} ist morgen fällig',
     dueAt: '{task} ist um {time} fällig',
     dueToday: '{task} ist heute fällig',
+    nudgedTitle: '{actor} hat dich erinnert',
   },
 };

@@ -34,7 +34,10 @@ export const hi: Translation<NotificationStrings> = {
       title: 'स्टेटस बदलाव',
       subtitle: 'जब आपको सौंपे, आपके बनाए या आपकी टिप्पणी वाले काम दूसरे स्टेटस में जाएँ',
     },
-    reminders: { title: 'अंतिम तिथि रिमाइंडर' },
+    reminders: {
+      title: 'अंतिम तिथि रिमाइंडर',
+      subtitle: 'और जब किसी काम को बनाने वाले आपको याद दिलाएँ',
+    },
   },
   remindersSection: 'रिमाइंडर',
   remindMe: 'याद दिलाएँ',

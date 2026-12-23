@@ -100,6 +100,8 @@ const en = {
     import_done: 'Import finished: {n} tasks in {project}',
     import_done_skipped: 'Import finished: {n} tasks in {project}, {skipped} rows skipped',
     import_stopped: 'The import into {project} stopped. {n} of {m} tasks were added.',
+    // KD-39
+    nudged: '{actor} nudged you: {task}',
     aRule: 'a rule',
     pausedFallback: 'something it uses changed',
   },

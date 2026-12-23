@@ -4,7 +4,14 @@
  */
 import { httpsCallable } from '@react-native-firebase/functions';
 
-import type { MoveTaskRequest, MoveTaskResult, PersonId, PersonState } from '@karyavali/shared';
+import type {
+  MoveTaskRequest,
+  MoveTaskResult,
+  NudgeRequest,
+  NudgeResult,
+  PersonId,
+  PersonState,
+} from '@karyavali/shared';
 
 import { functions } from './index';
 
@@ -62,5 +69,11 @@ export const MATCH_BATCH_MAX = 500;
 /** M3 Move to project (12A.7): the `moveTask` callable. Throws the callable error. */
 export async function callMoveTask(request: MoveTaskRequest): Promise<MoveTaskResult> {
   const call = httpsCallable<MoveTaskRequest, MoveTaskResult>(functions(), 'moveTask');
+  return (await call(request)).data;
+}
+
+/** KD-39 Nudge (T3 ⋯): the `nudgeTask` callable. Throws the callable error. */
+export async function callNudgeTask(request: NudgeRequest): Promise<NudgeResult> {
+  const call = httpsCallable<NudgeRequest, NudgeResult>(functions(), 'nudgeTask');
   return (await call(request)).data;
 }

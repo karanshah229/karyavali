@@ -53,6 +53,8 @@ export const INBOX_TYPES = [
   'import_assigned',
   'import_done',
   'import_stopped',
+  // KD-39: the task's creator nudged you to finish it (nudge.ts).
+  'nudged',
 ] as const;
 export type InboxType = (typeof INBOX_TYPES)[number];
 
@@ -92,6 +94,8 @@ export const INBOX_PUSH_CATEGORY: Readonly<Record<InboxType, PushCategory | null
   import_assigned: null,
   import_done: null,
   import_stopped: null,
+  // KD-39: a reminder from the creator, on the Reminders channel and switch.
+  nudged: 'reminders',
 };
 
 /** Unread rows of these types about the same task on the same day merge into one row (12.3). */
@@ -384,6 +388,8 @@ export const INBOX_SENTENCES = {
   import_done: 'Import finished: {n} tasks in {project}',
   import_done_skipped: 'Import finished: {n} tasks in {project}, {skipped} rows skipped',
   import_stopped: 'The import into {project} stopped. {n} of {m} tasks were added.',
+  // KD-39
+  nudged: '{actor} nudged you: {task}',
 } as const;
 export type InboxSentenceKey = keyof typeof INBOX_SENTENCES;
 

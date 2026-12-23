@@ -123,6 +123,12 @@ service cloud.firestore {
         allow read: if isOwner();
         allow write: if false;
       }
+      // KD-39: the creator's last nudge of each task, written by the nudgeTask callable (once
+      // per task per day). The creator reads it to show "You can nudge again tomorrow".
+      match /nudges/{taskId} {
+        allow read: if isOwner();
+        allow write: if false;
+      }
       // ---------- M2b: Inbox, devices, prefs, saved filters ----------
       // Inbox rows are written by Functions (dormant people too). The owner reads them,
       // flips readAt (mark read / unread) and may create only their own number_changed rows

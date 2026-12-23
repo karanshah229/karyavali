@@ -36,7 +36,11 @@ const en = {
       title: 'Status changes',
       subtitle: "When tasks you're assigned to, created or commented on move to another status",
     },
-    reminders: { title: 'Due date reminders', subtitle: '' },
+    // KD-39: nudges come on this switch and channel too.
+    reminders: {
+      title: 'Due date reminders',
+      subtitle: 'And when the creator of a task nudges you',
+    },
   },
   remindersSection: 'Reminders',
   remindMe: 'Remind me',

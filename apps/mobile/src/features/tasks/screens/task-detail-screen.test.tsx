@@ -21,6 +21,7 @@ let mockCanMove = false;
 const mockBack = jest.fn();
 // Menu follow-ups normally wait for the sheet's close animation; run them at once in tests.
 jest.mock('../data/share', () => ({ useWhatsAppInstalled: () => true, logShare: jest.fn() }));
+jest.mock('../data/nudge', () => ({ useNudgeState: () => null, sendNudge: jest.fn() }));
 jest.mock('@/data/share-templates', () => ({
   useShareTemplates: () => ({ data: [], loading: false }),
   useShareTemplateUses: () => ({ data: [], loading: false }),

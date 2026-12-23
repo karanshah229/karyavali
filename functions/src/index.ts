@@ -23,6 +23,7 @@
  *     (callables). Rule evaluation runs inside onTaskWrite; field clean-up and
  *     rule pausing inside onProjectWrite and onMemberWrite.
  * KD-36: deleteAccount (callable; Settings › Delete account).
+ * KD-39: nudgeTask (callable; T3 ⋯ Nudge).
  */
 import './globalOptions';
 
@@ -32,7 +33,7 @@ export { onTaskWrite, onCommentWrite, recordShare } from './handlers/tasks';
 export { onMemberWrite, leaveProject, removeMember, transferOwnership } from './handlers/members';
 export { onRelationWrite } from './handlers/relations';
 export { onProjectWrite } from './handlers/projects';
-export { onInboxWrite, sendDueReminders, reassignPerson } from './handlers/notify';
+export { onInboxWrite, sendDueReminders, reassignPerson, nudgeTask } from './handlers/notify';
 export { onAttachmentWrite } from './handlers/attachments';
 export { moveTask, onTimeLogWrite, onPrefsWrite, sendDigest } from './handlers/m3';
 export {

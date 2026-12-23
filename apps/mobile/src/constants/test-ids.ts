@@ -254,6 +254,9 @@ export const TestIds = {
     menuCopyId: 'task.menu-copy-id',
     menuArchive: 'task.menu-archive',
     menuDelete: 'task.menu-delete',
+    /** KD-39: ⋯ "Nudge" and the "Send on WhatsApp" offer after it. */
+    menuNudge: 'task.menu-nudge',
+    nudgeWhatsApp: 'task.nudge-whatsapp',
     deleteConfirm: 'task.delete-confirm',
     deleteCancel: 'task.delete-cancel',
     breadcrumbProject: 'task.breadcrumb-project',

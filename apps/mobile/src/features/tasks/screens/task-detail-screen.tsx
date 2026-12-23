@@ -154,6 +154,7 @@ import { columnOf, dueMs, startMs, taskShortId } from '../domain/task-view';
 import { formatDuration, spokenDuration } from '../domain/time-spent';
 import { taskDeepLink, type ShareRecipient } from '../domain/whatsapp-message';
 import { useNow } from '../hooks/use-now';
+import { useNudge } from '../hooks/use-nudge';
 import { useOutsideTapReporter } from '../hooks/use-outside-tap';
 import { usePasteAttachments } from '../hooks/use-paste-attachments';
 import { usePeopleDirectory } from '../hooks/use-people-directory';
@@ -485,6 +486,16 @@ export function TaskDetail({
   const goTask = (target: Pick<TaskDoc, 'projectId' | 'id'>) =>
     router.push(taskHref(target.projectId, target.id) as never);
   const resolveBlocker = (id: string) => blockers.current.get(id) ?? null;
+  // KD-39: "Nudge" for the creator of an open task with assignees left to finish it.
+  const nudge = useNudge({
+    task,
+    projectArchived: project?.archived === true,
+    viewerId: pid,
+    draft: !!draft,
+    person: (id) => directory.person(id),
+    nowMs,
+    onWhatsApp: (ids) => shareSheet.current?.present({ only: ids }),
+  });
 
   const menuOptions = [
     {
@@ -1391,11 +1402,16 @@ export function TaskDetail({
           sections={[
             { options: menuOptions.filter((o) => o.key === 'pin' || o.key === 'copy') },
             ...(m3.options.length > 0 ? [{ title: undefined, options: m3.options }] : []),
-            { options: menuOptions.filter((o) => o.key !== 'pin' && o.key !== 'copy') },
+            {
+              options: [
+                ...nudge.options,
+                ...menuOptions.filter((o) => o.key !== 'pin' && o.key !== 'copy'),
+              ],
+            },
           ].filter((sec) => sec.options.length > 0)}
           testID={TestIds.task.menu}
           onSelect={(key) => {
-            if (!m3.onSelect(key)) onMenu(key);
+            if (!m3.onSelect(key) && !nudge.onSelect(key)) onMenu(key);
           }}
         />
         <OptionMenu
@@ -1515,6 +1531,7 @@ export function TaskDetail({
         {attachments.elements}
         {m3.elements}
         {confirmElement}
+        {nudge.element}
       </View>
     </TaskAttachmentsContext.Provider>
   );

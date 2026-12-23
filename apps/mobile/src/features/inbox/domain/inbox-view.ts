@@ -177,6 +177,8 @@ export function eventSegments(
           meta.pausedLabel ||
           S.pausedFallback,
       });
+    case 'nudged':
+      return segmentsOf(S.nudged, { actor, task });
     case 'import_assigned':
       return segmentsOf(S.import_assigned, { actor, project, n: meta.written ?? meta.total ?? 0 });
     case 'import_done':

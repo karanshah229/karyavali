@@ -35,7 +35,10 @@ export const fr: Translation<NotificationStrings> = {
       title: 'Changements de statut',
       subtitle: 'Quand ces tâches passent à un autre statut',
     },
-    reminders: { title: "Rappels d'échéance" },
+    reminders: {
+      title: "Rappels d'échéance",
+      subtitle: "Et quand le créateur d'une tâche vous relance",
+    },
   },
   remindersSection: 'Rappels',
   remindMe: 'Me rappeler',

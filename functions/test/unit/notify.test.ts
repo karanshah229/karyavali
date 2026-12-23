@@ -324,6 +324,20 @@ describe('pushText', () => {
         reminderTime: '9:00 AM',
       })?.title,
     ).toBe('Buy router is due at 9:00 AM');
+    // KD-39
+    expect(pushText({ ...common, type: 'nudged', dueText: '5 Dec' })).toEqual({
+      title: 'Karan nudged you',
+      body: 'Buy router · Home · Due 5 Dec',
+    });
+    expect(pushText({ ...common, type: 'nudged', locale: 'hi' })?.title).toBe(
+      'Karan ने आपको याद दिलाया',
+    );
+    expect(pushText({ ...common, type: 'nudged', locale: 'fr' })?.title).toBe(
+      'Karan vous a relancé',
+    );
+    expect(pushText({ ...common, type: 'nudged', locale: 'de' })?.title).toBe(
+      'Karan hat dich erinnert',
+    );
     expect(pushText({ ...common, type: 'unassigned' })).toBeNull();
     expect(pushText({ ...common, type: 'role_changed' })).toBeNull();
   });

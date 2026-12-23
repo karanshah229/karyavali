@@ -310,6 +310,25 @@ describe('M3 sentences (16.3)', () => {
   });
 });
 
+describe('KD-39 nudge', () => {
+  it('reads "{actor} nudged you: {task}" and opens the task', () => {
+    const segs = eventSegments('nudged', 'k', { taskTitle: 'Buy router' }, ctx);
+    expect(plainText(segs)).toBe('Karan nudged you: Buy router');
+    expect(segs.filter((s) => s.bold).map((s) => s.text)).toEqual(['Karan', 'Buy router']);
+    expect(systemIcon({ type: 'nudged' })).toBeNull();
+    expect(
+      targetOf({
+        id: 'i1',
+        type: 'nudged',
+        projectId: 'p1',
+        taskId: 't1',
+        commentId: null,
+        meta: { taskTitle: 'Buy router' },
+      }),
+    ).toMatchObject({ kind: 'task', projectId: 'p1', taskId: 't1' });
+  });
+});
+
 describe('M4 sentences (16.3)', () => {
   const say = (type: InboxType, meta: Record<string, unknown>, actor: string | null = 'k') =>
     plainText(eventSegments(type, actor, { projectName: 'Home', ...meta }, ctx));

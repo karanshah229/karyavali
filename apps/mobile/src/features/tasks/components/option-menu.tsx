@@ -17,6 +17,10 @@ export type MenuOption = {
   iconClassName?: string;
   checked?: boolean;
   destructive?: boolean;
+  /** A second, muted line under the label (KD-39 "Remind Amit to finish it"). */
+  description?: string;
+  /** Shown dimmed and not choosable; the description says why (KD-39 "…again tomorrow"). */
+  disabled?: boolean;
   testID?: string;
 };
 
@@ -87,13 +91,24 @@ export function OptionMenu({ ref, title, sections, onSelect, onCancel, testID }:
                   <Pressable
                     key={option.key}
                     testID={option.testID}
-                    onPress={() => choose(option.key)}
-                    className="min-h-12 flex-row items-center gap-3 px-4 py-3 active:bg-accent"
-                    android_ripple={{ borderless: false }}
+                    onPress={option.disabled ? undefined : () => choose(option.key)}
+                    disabled={option.disabled}
+                    className={cn(
+                      'min-h-12 flex-row items-center gap-3 px-4 py-3',
+                      !option.disabled && 'active:bg-accent',
+                    )}
+                    android_ripple={option.disabled ? undefined : { borderless: false }}
                     accessibilityRole="menuitem"
-                    accessibilityLabel={option.label}
+                    accessibilityLabel={
+                      option.description ? `${option.label}, ${option.description}` : option.label
+                    }
                     accessibilityState={
-                      option.checked !== undefined ? { selected: option.checked } : undefined
+                      option.checked !== undefined || option.disabled
+                        ? {
+                            ...(option.checked !== undefined ? { selected: option.checked } : {}),
+                            ...(option.disabled ? { disabled: true } : {}),
+                          }
+                        : undefined
                     }
                   >
                     {option.icon ? (
@@ -109,9 +124,31 @@ export function OptionMenu({ ref, title, sections, onSelect, onCancel, testID }:
                         }
                       />
                     ) : null}
-                    <Text className={cn('flex-1', option.destructive && 'text-destructive')}>
-                      {option.label}
-                    </Text>
+                    {option.description ? (
+                      <View className="flex-1">
+                        <Text
+                          className={cn(
+                            option.destructive && 'text-destructive',
+                            option.disabled && 'text-muted-foreground',
+                          )}
+                        >
+                          {option.label}
+                        </Text>
+                        <Text variant="footnote" className="text-muted-foreground">
+                          {option.description}
+                        </Text>
+                      </View>
+                    ) : (
+                      <Text
+                        className={cn(
+                          'flex-1',
+                          option.destructive && 'text-destructive',
+                          option.disabled && 'text-muted-foreground',
+                        )}
+                      >
+                        {option.label}
+                      </Text>
+                    )}
                     {option.checked ? <Icon as={Check} size="md" className="text-primary" /> : null}
                   </Pressable>
                 ))}
