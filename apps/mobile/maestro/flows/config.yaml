@@ -24,6 +24,7 @@ executionOrder:
     - M2a - Pinned composer, reply up in a long thread
     - M2a - Relations, blocked and complete anyway
     - M2a - Assign, Mine chip and People filter
+    - KD-41 - Default assignee
     - M2a - Everyone completes, Complete for everyone
     - M2b - Saved filters
     - M2b - Notification settings

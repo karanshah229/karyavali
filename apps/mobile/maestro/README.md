@@ -132,6 +132,7 @@ User 1's "Ravi Contact" (user 2) and "Not Joined Contact" (user 5) come from `pe
 | `m2a-relations.yaml` | m2a, task | T12 "Blocked by" from Add details, Blocked badge, T13 "Complete while blocked?" Cancel then "Complete anyway", History, remove the relation from its menu |
 | `m2a-complete-everyone.yaml` | m2a, task | You + Ravi Contact in "Everyone completes"; status pill → Done → "Complete for everyone?" (Cancel keeps it open, confirm → Done) |
 | `m2a-assign-filter.yaml` | m2a, members | T10 Assign mode (You; a non-member with "Also add to project" off), History "assigned", "Mine" chip appears and filters, J4 People filter |
+| `kd41-default-assignee.yaml` | m2a, members | KD-41: J5 "Default assignee" menu (None checked, Whoever creates the task, You), a new task starts with "Assignees: You" and History "You assigned yourself"; back to None, the next draft has no one |
 
 | Hybrid | Tags | Covers |
 |---|---|---|

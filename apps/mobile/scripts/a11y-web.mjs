@@ -123,6 +123,8 @@ const SCREENS = {
   'project-filter': then(view('List'), 'Filter'),
   'project-sort': then(view('List'), /^Sort/),
   'project-settings': sub('/settings'),
+  // KD-41 J5a: the Default assignee menu.
+  'project-default-assignee': then(sub('/settings'), /^Default assignee/),
   statuses: sub('/statuses'),
   tags: sub('/tags'),
   fields: sub('/fields'),

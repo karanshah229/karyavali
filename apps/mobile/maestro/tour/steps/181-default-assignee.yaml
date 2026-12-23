@@ -1,0 +1,15 @@
+# Tour step (KD-41): J5a Default assignee menu, opened from J5 Project settings (step 18).
+appId: com.karyavali.app
+---
+# At 200% font the row is below the fold.
+- scrollUntilVisible:
+    element:
+      id: 'project-settings.default-assignee'
+    direction: DOWN
+- tapOn:
+    id: 'project-settings.default-assignee'
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.default-assignee-sheet'
+    timeout: 15000
+- waitForAnimationToEnd

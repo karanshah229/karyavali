@@ -184,6 +184,36 @@ try {
     await page.goBack();
     await id('project.screen').waitFor();
   });
+  await step('Default assignee: a new task starts with whoever creates it (KD-41)', async () => {
+    const setDefault = async (option, shown) => {
+      await page.getByRole('button', { name: 'More', exact: true }).click();
+      await id('project.menu-settings').click();
+      await id('project-settings.default-assignee').click();
+      await id(`project-settings.default-assignee-${option}`).click();
+      await id('project-settings.default-assignee').getByText(shown, { exact: true }).waitFor();
+    };
+    await setDefault('creator', 'Whoever creates the task');
+    await shot('default-assignee');
+    await page.goBack();
+    await id('project.screen').waitFor();
+    await page.getByRole('button', { name: 'New task' }).click();
+    const assignees = id('task.assignees-row');
+    assert.equal(await assignees.getAttribute('aria-label'), 'Assignees: You');
+    await id('task.title-input').fill('Zeta');
+    await id('task.title-input').press('Enter');
+    await id('task.title').getByText('Zeta', { exact: true }).waitFor();
+    await page.goBack();
+    await id('project.screen').waitFor();
+    // Written with the task: the saved task shows it.
+    await text('Zeta').click();
+    await id('task.screen').waitFor();
+    assert.equal(await id('task.assignees-row').getAttribute('aria-label'), 'Assignees: You');
+    await page.goBack();
+    await id('project.screen').waitFor();
+    await setDefault('none', 'None');
+    await page.goBack();
+    await id('project.screen').waitFor();
+  });
   await step('switch to the board', async () => {
     await page.getByRole('button', { name: 'More', exact: true }).click();
     await dialog().getByText('Board', { exact: true }).click();

@@ -1,0 +1,110 @@
+# KD-41 Default assignee (ux-spec J5a, T2): Project settings › People › "Default assignee" starts at
+# None; the menu offers None, Whoever creates the task and the project's people. With "Whoever
+# creates the task", a new task's draft starts with "Assignees: You", and once the title is written
+# the assignment is saved (History "You assigned yourself", written by the server). Back to None:
+# the next draft starts with no one.
+appId: com.karyavali.app
+name: KD-41 - Default assignee
+tags:
+  - m2a
+  - members
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Default ${RUN}'
+      KEY: 'D${RUNKEY}'
+
+# J5a: None at first; pick "Whoever creates the task".
+- runFlow:
+    file: ../subflows/m1/project-settings-row.yaml
+    env:
+      ROW: 'project-settings.default-assignee'
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.default-assignee-sheet'
+    timeout: 10000
+- assertVisible:
+    id: 'project-settings.default-assignee-none'
+    checked: true
+- assertVisible:
+    id: 'project-settings.default-assignee-creator'
+- assertVisible: 'You'
+- takeScreenshot: kd41-01-menu
+- tapOn:
+    id: 'project-settings.default-assignee-creator'
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.default-assignee'
+      text: '.*Whoever creates the task.*'
+    timeout: 15000
+- takeScreenshot: kd41-02-settings
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+
+# T2: the draft starts with me assigned; the task is written with it.
+- tapOn:
+    id: 'project.fab'
+- extendedWaitUntil:
+    visible:
+      id: 'task.title-input'
+    timeout: 15000
+- assertVisible:
+    id: 'task.assignees-row'
+    text: 'Assignees: You'
+- tapOn:
+    id: 'task.title-input'
+- inputText: 'Default task ${RUN}'
+- extendedWaitUntil:
+    visible:
+      id: 'new-task.add-another'
+    timeout: 15000
+- hideKeyboard
+- takeScreenshot: kd41-03-new-task
+- scrollUntilVisible:
+    element:
+      id: 'task.activity-history'
+    direction: DOWN
+- tapOn:
+    id: 'task.activity-history'
+- scrollUntilVisible:
+    element: '.*You assigned yourself.*'
+    direction: DOWN
+    timeout: 60000
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- extendedWaitUntil:
+    visible: 'Default task ${RUN}.*'
+    timeout: 15000
+
+# Back to None: the next new task starts with no one.
+- runFlow:
+    file: ../subflows/m1/project-settings-row.yaml
+    env:
+      ROW: 'project-settings.default-assignee'
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.default-assignee-sheet'
+    timeout: 10000
+- tapOn:
+    id: 'project-settings.default-assignee-none'
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.default-assignee'
+      text: '.*None.*'
+    timeout: 15000
+- back
+- tapOn:
+    id: 'project.fab'
+- extendedWaitUntil:
+    visible:
+      id: 'task.title-input'
+    timeout: 15000
+- assertVisible:
+    id: 'task.assignees-row'
+    text: 'Assignees: None'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- runFlow: ../subflows/m1/archive-project.yaml

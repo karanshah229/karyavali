@@ -1,6 +1,17 @@
 # Tour step (M1): J6 Statuses.
 appId: com.karyavali.app
 ---
+# Step 181 leaves the Default assignee menu open: close it.
+- runFlow:
+    when:
+      visible:
+        id: 'project-settings.default-assignee-sheet'
+    commands:
+      - back
+      - extendedWaitUntil:
+          notVisible:
+            id: 'project-settings.default-assignee-sheet'
+          timeout: 10000
 # At 200% font the Statuses row is below the fold.
 - scrollUntilVisible:
     element:
