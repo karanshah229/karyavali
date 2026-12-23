@@ -78,6 +78,7 @@
  * | member_left           | members | personId / null               | the person                    |
  * | owner_transferred     | ownerId | old owner id / new owner id   | the old owner                 |
  * | default_completion_changed | defaultCompletionMode | old / new mode | the owner                |
+ * | default_assignee_changed | defaultAssignee | old / new ('creator', personId or null) | the owner (KD-41) |
  *
  * Column and tag names are resolved at write time from the project (including
  * deleted Statuses and tags), so a later rename does not rewrite History.
@@ -372,6 +373,7 @@ export interface ProjectHistoryMeta {
   member_left: { personId: PersonId; role: Role | null };
   owner_transferred: { fromPersonId: PersonId; toPersonId: PersonId };
   default_completion_changed: null;
+  default_assignee_changed: null;
 }
 
 /**
@@ -417,6 +419,9 @@ export const M2_HISTORY_SENTENCES = {
   owner_transferred: '{actor} made {name} the owner',
   default_completion_changed_all: '{actor} set the default to Everyone completes',
   default_completion_changed_any: '{actor} set the default to Anyone completes',
+  default_assignee_changed_person: '{actor} set the default assignee to {name}',
+  default_assignee_changed_creator: '{actor} set the default assignee to whoever creates the task',
+  default_assignee_changed_none: '{actor} removed the default assignee',
   // M2b
   attachment_added: '{actor} attached {file}',
   attachment_removed: '{actor} removed the attachment {file}',

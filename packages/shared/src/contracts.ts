@@ -24,6 +24,7 @@ import type {
   ChecklistItem,
   Column,
   CompletionMode,
+  DefaultAssignee,
   Member,
   PersonId,
   PinDoc,
@@ -165,6 +166,10 @@ export interface ProjectSettingsChanges {
   avatar?: string | null;
   key?: string;
   defaultCompletionMode?: CompletionMode;
+  /**
+   * KD-41: `'creator'`, a personId (rules check it is in `memberIds`) or null for none.
+   */
+  defaultAssignee?: DefaultAssignee | null;
   /** Other projects' keys, checked when `key` changes. */
   keysInUse?: readonly string[];
 }
@@ -192,6 +197,13 @@ export function updateProjectSettings<TS = ServerTimeMarker>(
   }
   if (changes.defaultCompletionMode !== undefined)
     fields.defaultCompletionMode = defaultCompletionMode(changes.defaultCompletionMode);
+  if (changes.defaultAssignee !== undefined) {
+    const value = changes.defaultAssignee;
+    // A document id: 1–128 characters, no slash (rules then check it is one of the people).
+    if (value !== null && (typeof value !== 'string' || !/^[^/]{1,128}$/.test(value)))
+      throw new ContractError('required', 'defaultAssignee');
+    fields.defaultAssignee = value;
+  }
   return stamp(actorId, nowOr(now), fields);
 }
 

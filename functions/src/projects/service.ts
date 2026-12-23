@@ -2,6 +2,7 @@
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import {
   COL,
+  DEFAULT_ASSIGNEE_CREATOR,
   defaultColumns,
   PERSONAL_PROJECT_KEY,
   personalProjectId,
@@ -54,7 +55,10 @@ export async function ensurePersonalProject(
   });
 }
 
-/** Recompute projects/{p}.memberIds from the members subcollection. */
+/**
+ * Recompute projects/{p}.memberIds from the members subcollection. A Default assignee who is
+ * no longer one of the people is cleared in the same write (KD-41: new tasks start with no one).
+ */
 export async function syncMemberIds(db: Firestore, projectId: string): Promise<string[] | null> {
   const projectRef = db.collection(COL.projects).doc(projectId);
   return db.runTransaction(async (tx) => {
@@ -70,7 +74,12 @@ export async function syncMemberIds(db: Firestore, projectId: string): Promise<s
       current.length === ids.length &&
       [...(current as string[])].sort().every((v, i) => v === ids[i]);
     if (same) return null;
-    tx.update(projectRef, { memberIds: ids });
+    const assignee = projectSnap.get('defaultAssignee') as unknown;
+    const left =
+      typeof assignee === 'string' &&
+      assignee !== DEFAULT_ASSIGNEE_CREATOR &&
+      !ids.includes(assignee);
+    tx.update(projectRef, { memberIds: ids, ...(left ? { defaultAssignee: null } : {}) });
     return ids;
   });
 }

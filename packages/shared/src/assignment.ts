@@ -20,7 +20,16 @@ import { completionProgress, isTaskComplete } from './completion';
 import { moveTask, reopenTask, stampPatch, serverTimeOr, type Patch } from './contracts';
 import type { ServerTimeMarker } from './contracts';
 import { computeResponsibleIds } from './task';
-import type { Column, Completion, CompletionMode, PersonId, Project, Task } from './types';
+import {
+  DEFAULT_ASSIGNEE_CREATOR,
+  type Column,
+  type Completion,
+  type CompletionMode,
+  type DefaultAssignee,
+  type PersonId,
+  type Project,
+  type Task,
+} from './types';
 import { ContractError, firstColumnOf, LIMITS } from './validation';
 
 /** UI labels (ux-spec J5 / T3). */
@@ -57,6 +66,33 @@ export function setAssignees<TS = ServerTimeMarker>(
     assigneeIds: ids,
     responsibleIds: computeResponsibleIds(ids, task.creatorId),
   });
+}
+
+type ProjectForDefault = Pick<Project<unknown>, 'memberIds' | 'defaultAssignee'>;
+
+/**
+ * KD-41: the project's Default assignee as it applies now: `'creator'`, a personId that is
+ * still one of the project's people, or null (none set, or that person has left; a Function
+ * also clears it then).
+ */
+export function liveDefaultAssignee(project: ProjectForDefault): DefaultAssignee | null {
+  const value = project.defaultAssignee;
+  if (typeof value !== 'string' || !value) return null;
+  if (value === DEFAULT_ASSIGNEE_CREATOR) return value;
+  return project.memberIds.includes(value) ? value : null;
+}
+
+/**
+ * KD-41: who a new top-level task made by `creatorId` starts assigned to, or null. The person
+ * can still be changed before the task is written; subtasks start with no one.
+ */
+export function defaultAssigneeFor(
+  project: ProjectForDefault,
+  creatorId: PersonId,
+): PersonId | null {
+  const value = liveDefaultAssignee(project);
+  if (value === DEFAULT_ASSIGNEE_CREATOR) return creatorId || null;
+  return value;
 }
 
 /** Add one assignee (no-op payload if already assigned). */

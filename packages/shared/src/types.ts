@@ -108,6 +108,12 @@ export interface Project<TS = TimestampLike> {
   tags: Record<string, Tag>;
   defaultCompletionMode: CompletionMode;
   /**
+   * KD-41 Default assignee of new tasks: `'creator'` (whoever creates the task), a personId
+   * in `memberIds`, or null / missing for none. Owner-written; a Function clears a person
+   * who leaves the project. Subtasks don't use it.
+   */
+  defaultAssignee?: DefaultAssignee | null;
+  /**
    * M4 custom fields (ux-spec E63, fields.ts): fieldId -> definition. Owner-written;
    * deleted ones keep their entry with `deletedAt` so ids are never reused and
    * History can still name them.
@@ -645,6 +651,14 @@ export interface ProjectCard<TS = TimestampLike> {
   updatedAt: TS;
 }
 
+/** KD-41: the stored value meaning "Whoever creates the task". */
+export const DEFAULT_ASSIGNEE_CREATOR = 'creator';
+/**
+ * A project's Default assignee: `DEFAULT_ASSIGNEE_CREATOR` (whoever creates the task) or the
+ * personId of one of the project's people (a string either way).
+ */
+export type DefaultAssignee = PersonId;
+
 /** Project History (projects/{p}/audit/{eventId}, M2): membership events, server-written. */
 export const PROJECT_AUDIT_EVENT_TYPES = [
   'member_added',
@@ -654,6 +668,8 @@ export const PROJECT_AUDIT_EVENT_TYPES = [
   'member_left',
   'owner_transferred',
   'default_completion_changed',
+  // KD-41
+  'default_assignee_changed',
   // M4 (16.3 "Project history"; the Owner's "Fields and rules" filter in J13).
   'field_added',
   'field_renamed',

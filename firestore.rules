@@ -391,7 +391,8 @@ service cloud.firestore {
         return data().keys().hasOnly(['name', 'description', 'color', 'avatar', 'key', 'nextNumber',
             'ownerId', 'memberIds', 'columns', 'tags', 'defaultCompletionMode', 'fieldDefs',
             'archived', 'personal', 'columnMoves', 'deletedColumns', 'deletedTags',
-            'activeRuleCount', 'rulesVersion', 'createdAt', 'updatedAt', 'lastModifiedBy'])
+            'activeRuleCount', 'rulesVersion', 'defaultAssignee', 'createdAt', 'updatedAt',
+            'lastModifiedBy'])
           // M4 custom fields (E63): live ones are capped at 10 by the app and a Function; the
           // map keeps deleted ones too. A field's type never changes (onProjectWrite restores it).
           && (!('fieldDefs' in data()) || (data().fieldDefs is map && data().fieldDefs.size() <= 40))
@@ -403,6 +404,15 @@ service cloud.firestore {
           && data().archived is bool
           && optionalStringOfSize(data(), 'description', 2000)
           && (!('columnMoves' in data()) || data().columnMoves == null || data().columnMoves is map);
+      }
+
+      // KD-41 Default assignee: none (null or missing), 'creator' (whoever creates the task) or
+      // one of the project's people (pending ones too). Checked when it is written: a Function
+      // clears it when that person leaves, together with memberIds.
+      function validDefaultAssignee() {
+        return data().get('defaultAssignee', null) == null
+          || data().defaultAssignee == 'creator'
+          || (data().defaultAssignee is string && data().defaultAssignee in data().memberIds);
       }
 
       // `resource == null`: a listener may attach to a project the creator's batch hasn't
@@ -419,18 +429,20 @@ service cloud.firestore {
         && data().ownerId == pid()
         && data().memberIds == [pid()]
         && data().nextNumber == 1
+        && validDefaultAssignee()
         && !data().keys().hasAny(['personal', 'columnMoves', 'deletedColumns', 'deletedTags',
             'activeRuleCount', 'rulesVersion'])
         && stampedByMe()
         && existsAfter(memberPath(projectId, pid()))
         && getAfter(memberPath(projectId, pid())).data.role == 'owner';
 
-      // Settings (name, key, colour, avatar, Statuses, tags, completion mode,
-      // archived, columnMoves): owner only. Membership, the number counter and
+      // Settings (name, key, colour, avatar, Statuses, tags, completion mode, default
+      // assignee, archived, columnMoves): owner only. Membership, the number counter and
       // the deleted-Status/tag records are server-managed.
       allow update: if (hasRole(projectId, ['owner'])
           && stampedByMe()
           && validProjectFields()
+          && (!changedKeys().hasAny(['defaultAssignee']) || validDefaultAssignee())
           && !changedKeys().hasAny(['ownerId', 'memberIds', 'nextNumber', 'createdAt', 'personal',
               'deletedColumns', 'deletedTags', 'activeRuleCount', 'rulesVersion']))
         || memberAddsTags();

@@ -1,7 +1,7 @@
 import { logger } from 'firebase-functions';
 import { FieldValue } from 'firebase-admin/firestore';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
-import { COL } from '@karyavali/shared';
+import { COL, DEFAULT_ASSIGNEE_CREATOR } from '@karyavali/shared';
 import { db } from '../lib/admin';
 import { planProjectChanges } from '../tasks/integrity';
 import { moveTasksOutOfColumn, removeTagFromTasks, retypeColumnTasks } from '../tasks/service';
@@ -29,7 +29,8 @@ import { pauseRulesFor } from '../automation/service';
  * - a Status that changed type: its tasks get the new statusCategory;
  * - a deleted tag: kept in `deletedTags`, removed from every task.
  * M2: keeps projectCards/{projectId} in step (E13) and writes
- * `default_completion_changed` in the project History (E26).
+ * `default_completion_changed` in the project History (E26); KD-41
+ * `default_assignee_changed` too.
  * M3: members changed → presence access lists of every task (E55) and the
  * access of Linked tasks of its tasks (A46); name, colour, key, archived or
  * Statuses changed → those Linked tasks refresh (E49).
@@ -85,6 +86,7 @@ export const onProjectWrite = onDocumentWritten('projects/{projectId}', async (e
       ],
     );
   }
+  await writeDefaultAssigneeEvent(event.id, projectId, before, after);
   await handleFieldDefs(event.id, projectId, before, after);
   const plan = planProjectChanges(before, after, FieldValue.delete());
   if (!plan.projectUpdate && plan.retyped.length === 0) return;
@@ -112,6 +114,33 @@ export const onProjectWrite = onDocumentWritten('projects/{projectId}', async (e
   for (const t of plan.removedTags)
     await removeTagFromTasks(firestore, projectId, t.id, actorId, event.id);
 });
+
+/**
+ * KD-41: the Owner changed the Default assignee → project History. Not when syncMemberIds
+ * cleared it because that person left (their "left" / "removed" entry says so).
+ */
+async function writeDefaultAssigneeEvent(
+  eventId: string,
+  projectId: string,
+  before: Record<string, unknown> | null,
+  after: Record<string, unknown> | null,
+): Promise<void> {
+  if (!before || !after) return;
+  const old = (before.defaultAssignee as string | null | undefined) ?? null;
+  const next = (after.defaultAssignee as string | null | undefined) ?? null;
+  if (old === next) return;
+  const members = Array.isArray(after.memberIds) ? (after.memberIds as string[]) : [];
+  if (next === null && old !== null && old !== DEFAULT_ASSIGNEE_CREATOR && !members.includes(old))
+    return;
+  const by = typeof after.lastModifiedBy === 'string' ? after.lastModifiedBy : null;
+  await writeProjectAuditEvents(
+    db(),
+    projectId,
+    `${eventId}_assignee`,
+    { actorId: by, actorKind: by ? 'user' : 'system' },
+    [{ type: 'default_assignee_changed', field: 'defaultAssignee', old, new: next, meta: null }],
+  );
+}
 
 /** M4 custom field definition changes (E63, E66). */
 async function handleFieldDefs(
