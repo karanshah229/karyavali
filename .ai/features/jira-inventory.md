@@ -27,6 +27,7 @@ We go category by category. Order below = review order.
 | B5 | Priority | IN (4 levels) | **IN** |
 | B6 | Assignee (single) | IN | **IN** |
 | B7 | Multiple assignees | IN | **IN** (completion mode per task, with default) |
+| B7a | Default assignee per project (Jira "Default assignee" / component lead) | IN | **IN** (KD-41, owner 2026-12-24: None, whoever creates the task, or one of the project's people; new top-level tasks only) |
 | B8 | Reporter / Creator | IN (creator) | **IN** |
 | B9 | Labels | IN (tags) | **IN** |
 | B10 | Due date | IN | **IN** |

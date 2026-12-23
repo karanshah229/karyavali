@@ -62,6 +62,7 @@ Clients get another person's `displayName`, `avatarUrl`, `state` through a **pub
 | columns | `[{id, name, category, order}]` | category = `open` \| `in_progress` \| `done`; default To do / Doing / Done (D10, E1) |
 | tags | map `tagId → {name, color}` | |
 | defaultCompletionMode | `any` \| `all` | default `any` |
+| defaultAssignee | string? | KD-41 Default assignee of new tasks: `creator` (whoever creates the task), a personId in `memberIds` (pending people too), or null / missing = none. Owner-written; rules check the person is in `memberIds` when it changes. `syncMemberIds` sets it to null in the same write when that person leaves or is removed. Changes go to the project History as `default_assignee_changed`. Only the T2 draft applies it (subtasks, copies, repeats, imports and templates don't) |
 | fieldDefs | map | custom fields (M4) |
 | archived | bool | A5 |
 | createdAt, updatedAt, lastModifiedBy | | |
@@ -229,7 +230,7 @@ M2a (shared work) as built and deployed to `karyavali-dev`. Write contracts live
 
 ### Project History (`projects/{p}/audit/{eventId}`, E26)
 
-Same envelope as task History. Types: `member_added`, `member_role_changed`, `member_joined`, `member_removed` (`meta.unassignedCount`), `member_left`, `owner_transferred`, `default_completion_changed`. Readable by members; server-written only.
+Same envelope as task History. Types: `member_added`, `member_role_changed`, `member_joined`, `member_removed` (`meta.unassignedCount`), `member_left`, `owner_transferred`, `default_completion_changed`, `default_assignee_changed` (KD-41; old / new = `creator`, a personId or null; not written when the server clears it because that person left). Readable by members; server-written only.
 
 ### Project cards (`projectCards/{projectId}`, E13)
 

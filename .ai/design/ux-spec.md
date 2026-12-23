@@ -1025,11 +1025,22 @@ Filters persist per project per device until reset. When any filter is on, the f
 | Details | Icon and "Colour" row in one group; Name and Description fields below it, each labelled in the section-header style (P13, KD-10.5) | No Save (D14): edits save as you go. "Colour" is one row (swatch and name) that opens the 12 colours in a sheet; a pick saves. Name and Description save after a typing pause or when the field loses focus. An emptied name never saves: on leaving the field it goes back to the saved name with "A project needs a name. It's back to {name}." No Key (D9) |
 | Board | "Statuses" ({n}) | → J6 |
 | Board | "Tags" ({n}) | → J8 |
-| (M2) People | "Members" ({n}), "Default completion" ("Anyone completes" / "Everyone completes") | → J12; menu. Footnote lines: "Anyone completes: the first assignee to mark it done completes the task." / "Everyone completes: the task is done when every assignee has marked it done." / "Applies to new tasks. Each task can change it." |
+| (M2) People | "Members" ({n}), "Default completion" ("Anyone completes" / "Everyone completes"), "Default assignee" (KD-41: "None" / "Whoever creates the task" / a person) | → J12; menu; menu (J5a). Footnote lines: "Anyone completes: the first assignee to mark it done completes the task." / "Everyone completes: the task is done when every assignee has marked it done." / "Applies to new tasks. Each task can change it." |
 | (M4) Advanced | "Fields", "Rules" | Shown only to owners, only from M4 (12B.18). M4 also adds a "Data" section: "Export project", "Save as template" |
 | Tasks | "Archived tasks", "Deleted tasks" | → J9, J10 |
 | Danger | "Leave project" (shared projects, everyone), "Archive project" (Owner) | Leave: the J12 Leave alerts (12.10). Archive: alert "Archive Home setup?" / "It moves to Archived projects. You can unarchive it anytime." / "Archive" (red) · "Cancel" |
 | Info | Footnote | "Created by You on 3 Dec 2026." |
+
+### J5a Default assignee (menu, KD-41)
+
+Owner only, shared projects (the People section is hidden on Personal). The row shows the choice: "None" (the default), "Whoever creates the task", "You" or the person's name. Tap → menu (`ActionSheet`, radio rows) titled "Default assignee" with the line "New tasks start with this person assigned. Each task can change it. Subtasks start with no one.":
+
+- First group: "None", "Whoever creates the task".
+- Second group "People": the project's people in J12 order (you first as "You", then Owner, Members, Viewers, Pending); a Viewer says "Viewer", a pending person "Not on Karyavali yet" (as in T10). Assigning works as in T10: a Viewer or someone not on Karyavali yet can be assigned.
+
+A pick saves at once (D14) and goes in the project History ("{actor} set the default assignee to {name}" / "… to whoever creates the task" / "{actor} removed the default assignee"). When that person leaves or is removed, the setting goes back to None by itself (no History entry of its own; their "left" / "removed" entry says why) and new tasks start with no one; the row shows "None" at once, even before the server has cleared it.
+
+**Where it applies:** every new task of the project made in T2 (every "New task" entry, phone and web): the Assignees row of the draft starts with that person and can be changed before the task is written (picking, even picking no one, replaces it); the assignment is written right after the task, like a pick in T10 (History "assigned", notifications). A draft moved to another project in the Project row takes that project's default instead, unless someone was picked. Not applied to: subtasks (start with no one), existing tasks, copies, repeats, imports and templates (they keep their own people).
 
 ### J6 Statuses
 
@@ -1061,7 +1072,7 @@ There is no collapsed quick-add sheet. Every "New task" entry pushes T3 in a dra
 | Breadcrumb (project · task ID) | Not shown until the task is written; then project · "Pending" until the number arrives (offline too) |
 | Project row | From My Tasks: the Personal project, shown by its name "Personal" (KD-2, owner 2026-12-18). From a project: that project. Before the first write: a menu of the projects where you can add tasks (Owner or Member; Viewer and archived projects are not listed; Personal is listed by its name like the others); changing it resets status and tags. The task is not written while the menu is open, so the choice is where it is created. While projects load the menu says "Loading projects"; with nothing else to pick, "You have no other projects to add tasks to. You can make one in Projects." (KD-2). Nothing is written in a project where you are a Viewer |
 | Status, Due date | Prefilled from the entry point (column status, calendar day); else the first Not started status, no date |
-| Status, Assignees, Due date, Priority, Notes | Editable in the draft; included when the task is written (assignees right after, through T10's assign) |
+| Status, Assignees, Due date, Priority, Notes | Editable in the draft; included when the task is written (assignees right after, through T10's assign). Assignees start with the project's Default assignee when it has one (J5a, KD-41) |
 | Add details | In the draft it offers only "Tags" (KD-4); the tags picked go with the task when it is written, and the Tags row shows once there are some. The other items appear once the task is written |
 | Header Share / ⋯, completion circle, custom fields, Subtasks, Checklist, Relations, Attachments, Comments / History | Appear once the task is written |
 
@@ -1902,13 +1913,13 @@ testIDs: `filters.save`, `filters.people-assignee`, `filters.people-creator`, `f
 | J1 Projects | Projects shared with you appear in the list. Shared projects show a facepile trailing (max 3). Long-press menu adds "Members" (shared projects) and "Leave project" (non-owners) | M2a |
 | J3 Project screen | Facepile (max 3, + "+n") in the nav bar before ⋯ (F-5f), when the project has 2+ members; label "Members, 4 people"; tap → J12. Members is in J5, not ⋯ (F-5r). Assignee "Me" in J4 when the project has 2+ people (members or task-only assignees; was the "Mine" chip, F-5h). Saved filters (12.14) | M2a / M2b |
 | J4 | People, "Blocked only", "Save filter" (12.14) | M2a / M2b |
-| J5 Project settings | Section "People": "Members ({n})" → J12; "Default completion" menu "Anyone completes" / "Everyone completes" with footnote "Applies to new tasks. Each task can change it." (Owner only). Hidden on Personal | M2a |
+| J5 Project settings | Section "People": "Members ({n})" → J12; "Default completion" menu "Anyone completes" / "Everyone completes" with footnote "Applies to new tasks. Each task can change it." (Owner only); "Default assignee" menu (J5a, KD-41, Owner only). Hidden on Personal | M2a |
 | T2 New task | The T3 Assignees row works in the draft (T10 Assign mode); picks are applied when the task is written | M2a |
 | T8 Full history | Filters "Comments" and "People" go live (M1 list already names them); "People" covers assignee, completion, membership and number events | M2a |
 | X1 Search | See below | M2b |
 | P1 | "Notifications" row → P7, value "On" / "Off" (system permission) | M2b |
 | P3 People | "Invite" text button on "Not on Karyavali yet" rows (system share sheet, 12.13). Sentence "None of your contacts…" gets its M2 ending | M2a |
-| Members and Viewers in a shared project | J3 Board: column ⋯ shows only "Archive all done tasks" (Done columns, Members); no ghost "+ Add status"; no reorder of statuses. J5: details as read-only values, "Members" row, "Archived tasks", "Deleted tasks" (read-only, M1 rule); Statuses, Tags, Default completion and Archive project hidden; footnote "Only the owner can change project settings." T7 Tag picker (Members): same as the Owner, including the "Create" row (E40); renaming and deleting tags stays in J8 (Owner only). Viewers never reach T7 | M2a |
+| Members and Viewers in a shared project | J3 Board: column ⋯ shows only "Archive all done tasks" (Done columns, Members); no ghost "+ Add status"; no reorder of statuses. J5: details as read-only values, "Members" row, "Archived tasks", "Deleted tasks" (read-only, M1 rule); Statuses, Tags, Default completion, Default assignee and Archive project hidden; footnote "Only the owner can change project settings." T7 Tag picker (Members): same as the Owner, including the "Create" row (E40); renaming and deleting tags stays in J8 (Owner only). Viewers never reach T7 | M2a |
 
 **X1 Search in M2.** Global search covers: every project you belong to, and tasks assigned to you in projects you are not a member of (task-only). Both are on-device, from the cached My Tasks and project listeners (m2-plan decision on search scaling).
 - Task-only results show the project chip with the small person icon; tapping opens T3 (task-only view). They never appear in the "PROJECTS" section.
@@ -3654,6 +3665,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | Left | **{name}** left the project |
 | Ownership | **{actor}** made **{name}** the owner |
 | Default completion | **{actor}** set the default to Everyone completes · …to Anyone completes |
+| Default assignee (KD-41) | **{actor}** set the default assignee to **{name}** · …to whoever creates the task · **{actor}** removed the default assignee |
 
 **Inbox and push sentences.** Recipients follow decision #7. The "#7 set" is the task's assignees, its creator, people @mentioned in the comment, and people who have commented on the task. From M3, the person who added each up-to-date Linked task joins the set for status moves and completion of the original (A49; M3 table below). Rules for every row: the actor never gets their own event; people who can't see the task get nothing; dormant people get the Inbox item only (no device); one push per person per event, the strongest reason wins (mention > reply > assignment > comment > status).
 
