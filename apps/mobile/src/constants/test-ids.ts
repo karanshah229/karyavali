@@ -542,6 +542,13 @@ export const TestIds = {
     fab: 'project.fab',
     menuSettings: 'project.menu-settings',
     menuPin: 'project.menu-pin',
+    /** KD-49 "Nudge everyone", its confirm, the WhatsApp offer and list. */
+    menuNudgeEveryone: 'project.menu-nudge-everyone',
+    nudgeEveryoneConfirm: 'project.nudge-everyone-confirm',
+    nudgeEveryoneCancel: 'project.nudge-everyone-cancel',
+    nudgeEveryoneWhatsApp: 'project.nudge-everyone-whatsapp',
+    nudgeWhatsAppSheet: 'project.nudge-whatsapp-sheet',
+    nudgeWhatsAppRow: (personId: string) => `project.nudge-whatsapp-${slug(personId)}`,
     skeleton: 'project.skeleton',
   },
   /** Board view */

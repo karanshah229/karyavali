@@ -94,6 +94,8 @@ export const de: Translation<InboxStrings> = {
     import_stopped: 'Der Import in {project} wurde abgebrochen. {n} von {m} Aufgaben hinzugefügt.',
     // KD-39
     nudged: '{actor} hat dich erinnert: {task}',
+    nudged_tasks: '{actor} hat dich an {n} Aufgaben in {project} erinnert',
+    nudged_tasks_one: '{actor} hat dich an {task} in {project} erinnert',
     aRule: 'eine Regel',
     pausedFallback: 'etwas, das sie nutzt, hat sich geändert',
   },

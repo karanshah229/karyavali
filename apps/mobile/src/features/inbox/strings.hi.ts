@@ -92,6 +92,8 @@ export const hi: Translation<InboxStrings> = {
     import_stopped: '{project} में इंपोर्ट रुक गया। {m} में से {n} काम जोड़े गए।',
     // KD-39
     nudged: '{actor} ने आपको याद दिलाया: {task}',
+    nudged_tasks: '{actor} ने {project} में {n} कामों के लिए आपको याद दिलाया',
+    nudged_tasks_one: '{actor} ने {project} में {task} के लिए आपको याद दिलाया',
     aRule: 'एक नियम',
     pausedFallback: 'इसमें इस्तेमाल कुछ बदल गया',
   },
