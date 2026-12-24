@@ -4,9 +4,9 @@
 # not on Karyavali yet), and nudges from T3 ⋯: the alert says Ravi was nudged and offers WhatsApp
 # for the other one ("Not now"). The ⋯ item is then dimmed until tomorrow. User 2's Inbox has
 # "… nudged you: …"; tapping it opens the task, and user 2 (a Member who did not create it) nudges
-# it too the same day: user 1 and Not Joined Contact, never user 2 themself. User 1's Inbox then
-# has user 2's nudge. User 1 archives the project at the end. Needs nudgeTask and the nudges rule
-# on karyavali-dev.
+# it too the same day: user 1 and user 5 (a masked number to user 2), never user 2 themself.
+# User 1's Inbox then has user 2's nudge. User 1 archives the project at the end. Needs nudgeTask
+# and the nudges rule on karyavali-dev.
 appId: com.karyavali.app
 name: M2b - Nudge
 tags:
@@ -133,7 +133,12 @@ tags:
 - assertVisible:
     id: 'task.nudge-whatsapp'
 - takeScreenshot: m2b-nudge-02-whatsapp-offer
-- tapOn: 'Not now'
+# The dialog's own "Not now" (under Send on WhatsApp): the T3 invite banner for Not Joined
+# Contact has a "Not now" too, earlier on the screen, and a bare text tap hits that one.
+- tapOn:
+    text: 'Not now'
+    below:
+      id: 'task.nudge-whatsapp'
 - extendedWaitUntil:
     notVisible: 'Nudged Ravi Contact'
     timeout: 10000
@@ -177,18 +182,19 @@ tags:
     timeout: 30000
 - assertVisible: 'Fix the gate ${RUN}'
 # User 2 is a Member, not the creator: they can edit the task, so they nudge it too (their own
-# once-a-day limit). It names user 1 and Not Joined Contact, never user 2.
+# once-a-day limit). It names user 1 and the other assignee, never user 2. User 5 is not in user 2's
+# contacts, so user 2 sees them by their masked number (+91 90000-XXXXX), not "Not Joined Contact".
 - tapOn:
     id: 'task.more'
 - extendedWaitUntil:
     visible:
       id: 'task.menu-nudge'
-      text: 'Nudge, Remind .*Not Joined Contact.* to finish it'
+      text: 'Nudge, Remind (${NAME_1} and .+|.+ and ${NAME_1}) to finish it'
       enabled: true
     timeout: 20000
 - assertNotVisible:
     id: 'task.menu-nudge'
-    text: '.*Ravi Contact.*'
+    text: '.*(${NAME_2}|You).*'
 - takeScreenshot: m2b-nudge-05-member-menu
 - tapOn:
     id: 'task.menu-nudge'
@@ -196,8 +202,12 @@ tags:
     visible:
       id: 'task.nudge-whatsapp'
     timeout: 30000
-- assertVisible: 'Not on Karyavali yet: Not Joined Contact\. Send them a reminder on WhatsApp\?'
-- tapOn: 'Not now'
+- assertVisible: 'Not on Karyavali yet: .+\. Send them a reminder on WhatsApp\?'
+# The dialog's own "Not now" (under Send on WhatsApp), as for user 1.
+- tapOn:
+    text: 'Not now'
+    below:
+      id: 'task.nudge-whatsapp'
 - tapOn:
     id: 'task.more'
 - extendedWaitUntil:
