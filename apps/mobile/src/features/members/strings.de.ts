@@ -191,7 +191,7 @@ export const de: Translation<MembersStrings> = {
     assigneeNone: 'Niemand',
     assigneeCreator: 'Wer die Aufgabe erstellt',
     assigneeHelp:
-      'Neue Aufgaben beginnen mit dieser Person als zuständig. Jede Aufgabe kann es ändern. Unteraufgaben beginnen ohne Zuständige.',
+      'Neue Aufgaben und Unteraufgaben beginnen mit dieser Person als zuständig. Jede Aufgabe kann es ändern.',
   },
   menu: {
     members: 'Mitglieder',

@@ -562,6 +562,53 @@ describe('TaskDetailScreen (T3)', () => {
     expect(screen.queryByTestId(TestIds.task.addSubtask)).toBeNull();
   });
 
+  describe('a new subtask starts with the Default assignee (KD-41, owner 2026-12-24)', () => {
+    async function addSubtask(defaultAssignee: string | null, memberIds = ['me', 'amit']) {
+      const sub = makeTask({
+        id: 's1',
+        title: 'Pick a model',
+        parentId: 't1',
+        ancestorIds: ['t1'],
+      });
+      setup({}, { subtasks: [sub], project: makeProject({ memberIds, defaultAssignee }) });
+      await render(<Screen />);
+      await fireEvent.press(screen.getByTestId(TestIds.task.addSubtask));
+      await fireEvent.changeText(screen.getByTestId(TestIds.task.addSubtaskInput), 'Check ports');
+      await fireEvent(screen.getByTestId(TestIds.task.addSubtaskInput), 'submitEditing');
+      expect(m.createSubtask).toHaveBeenCalledTimes(1);
+      expect(m.createSubtask.mock.calls[0]?.[2]).toBe('Check ports');
+    }
+
+    it('a person: assigned right after the subtask is written', async () => {
+      await addSubtask('amit');
+      expect(m.setAssignees).toHaveBeenCalledTimes(1);
+      expect(m.setAssignees).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'sub1', projectId: 'home', assigneeIds: [] }),
+        ['amit'],
+        {},
+      );
+    });
+
+    it('"Whoever creates the task" assigns whoever adds the subtask', async () => {
+      await addSubtask('creator');
+      expect(m.setAssignees).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'sub1', creatorId: 'me' }),
+        ['me'],
+        {},
+      );
+    });
+
+    it('none: the subtask starts with no one, as before', async () => {
+      await addSubtask(null);
+      expect(m.setAssignees).not.toHaveBeenCalled();
+    });
+
+    it('a person who has left the project is skipped', async () => {
+      await addSubtask('raj');
+      expect(m.setAssignees).not.toHaveBeenCalled();
+    });
+  });
+
   it('deletes after confirmation and goes back', async () => {
     setup({});
     await render(<Screen />);

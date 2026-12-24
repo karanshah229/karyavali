@@ -1,8 +1,9 @@
 # KD-41 Default assignee (ux-spec J5a, T2): Project settings › People › "Default assignee" starts at
 # None; the menu offers None, Whoever creates the task and the project's people. With "Whoever
 # creates the task", a new task's draft starts with "Assignees: You", and once the title is written
-# the assignment is saved (History "You assigned yourself", written by the server). Back to None:
-# the next draft starts with no one.
+# the assignment is saved (History "You assigned yourself", written by the server). A subtask added
+# to it starts with "Assignees: You" too (owner 2026-12-24). Back to None: the next draft starts
+# with no one.
 appId: com.karyavali.app
 name: KD-41 - Default assignee
 tags:
@@ -75,6 +76,42 @@ tags:
     element: '.*You assigned yourself.*'
     direction: DOWN
     timeout: 60000
+
+# Subtasks too (owner 2026-12-24): a new subtask starts with me assigned.
+- scrollUntilVisible:
+    element:
+      id: 'task.add-details'
+    direction: UP
+- tapOn:
+    id: 'task.add-details'
+- tapOn: 'Subtask'
+- extendedWaitUntil:
+    visible:
+      id: 'task.add-subtask-input'
+    timeout: 10000
+- inputText: 'Default sub ${RUN}'
+- pressKey: Enter
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'Default sub ${RUN}.*'
+    direction: DOWN
+    timeout: 15000
+- tapOn: 'Default sub ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'task.parent-link'
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: 'task.assignees-row'
+      text: 'Assignees: You'
+    timeout: 15000
+- takeScreenshot: kd41-04-subtask
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'new-task.screen'
+    timeout: 15000
 - runFlow: ../subflows/m1/close-quick-add.yaml
 - extendedWaitUntil:
     visible: 'Default task ${RUN}.*'

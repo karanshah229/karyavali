@@ -191,7 +191,7 @@ export const fr: Translation<MembersStrings> = {
     assigneeNone: 'Aucun',
     assigneeCreator: 'La personne qui crée la tâche',
     assigneeHelp:
-      'Les nouvelles tâches commencent avec cette personne comme responsable. Chaque tâche peut le changer. Les sous-tâches commencent sans responsable.',
+      'Les nouvelles tâches et sous-tâches commencent avec cette personne comme responsable. Chaque tâche peut le changer.',
   },
   menu: {
     members: 'Membres',

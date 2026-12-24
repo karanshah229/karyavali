@@ -62,7 +62,7 @@ Clients get another person's `displayName`, `avatarUrl`, `state` through a **pub
 | columns | `[{id, name, category, order}]` | category = `open` \| `in_progress` \| `done`; default To do / Doing / Done (D10, E1) |
 | tags | map `tagId → {name, color}` | |
 | defaultCompletionMode | `any` \| `all` | default `any` |
-| defaultAssignee | string? | KD-41 Default assignee of new tasks: `creator` (whoever creates the task), a personId in `memberIds` (pending people too), or null / missing = none. Owner-written; rules check the person is in `memberIds` when it changes. `syncMemberIds` sets it to null in the same write when that person leaves or is removed. Changes go to the project History as `default_assignee_changed`. Only the T2 draft applies it (subtasks, copies, repeats, imports and templates don't) |
+| defaultAssignee | string? | KD-41 Default assignee of new tasks: `creator` (whoever creates the task), a personId in `memberIds` (pending people too), or null / missing = none. Owner-written; rules check the person is in `memberIds` when it changes. `syncMemberIds` sets it to null in the same write when that person leaves or is removed. Changes go to the project History as `default_assignee_changed`. The T2 draft and T3 "Add subtask" apply it (owner 2026-12-24; copies, repeats, imports and templates don't) |
 | fieldDefs | map | custom fields (M4) |
 | archived | bool | A5 |
 | createdAt, updatedAt, lastModifiedBy | | |

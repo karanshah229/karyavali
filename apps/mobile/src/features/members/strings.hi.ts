@@ -186,8 +186,7 @@ export const hi: Translation<MembersStrings> = {
     defaultAssignee: 'डिफ़ॉल्ट रूप से सौंपें',
     assigneeNone: 'किसी को नहीं',
     assigneeCreator: 'जो काम बनाए',
-    assigneeHelp:
-      'नए काम इस व्यक्ति को सौंपे हुए शुरू होते हैं। हर काम इसे बदल सकता है। उप-काम किसी को सौंपे बिना शुरू होते हैं।',
+    assigneeHelp: 'नए काम और उप-काम इस व्यक्ति को सौंपे हुए शुरू होते हैं। हर काम इसे बदल सकता है।',
   },
   menu: {
     members: 'सदस्य',

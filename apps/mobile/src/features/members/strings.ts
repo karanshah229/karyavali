@@ -197,7 +197,7 @@ const en = {
     assigneeNone: 'None',
     assigneeCreator: 'Whoever creates the task',
     assigneeHelp:
-      'New tasks start with this person assigned. Each task can change it. Subtasks start with no one.',
+      'New tasks and subtasks start with this person assigned. Each task can change it.',
   },
   menu: {
     members: 'Members',

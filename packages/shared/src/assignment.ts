@@ -83,8 +83,8 @@ export function liveDefaultAssignee(project: ProjectForDefault): DefaultAssignee
 }
 
 /**
- * KD-41: who a new top-level task made by `creatorId` starts assigned to, or null. The person
- * can still be changed before the task is written; subtasks start with no one.
+ * KD-41: who a new task or subtask made by `creatorId` starts assigned to, or null. A new task's
+ * draft can change it before the task is written; a subtask's Assignees row changes it after.
  */
 export function defaultAssigneeFor(
   project: ProjectForDefault,

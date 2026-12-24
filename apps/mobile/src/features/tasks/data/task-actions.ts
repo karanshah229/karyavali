@@ -4,7 +4,12 @@
  * change locally so History can show it under "Waiting to sync" until the server's audit entry
  * arrives (ux-spec F8, E6). Recorded shapes mirror the server events (shared history.ts).
  */
-import type { CompletionMode, Priority, Recurrence } from '@karyavali/shared';
+import {
+  defaultAssigneeFor,
+  type CompletionMode,
+  type Priority,
+  type Recurrence,
+} from '@karyavali/shared';
 
 import * as data from '@/data';
 import type { Pin, ProjectDoc, TaskDoc } from '@/data/types';
@@ -254,6 +259,11 @@ export function unassignMe(task: TaskDoc) {
   });
 }
 
+/**
+ * "Add subtask". KD-41 (owner 2026-12-24): like a new task, the subtask starts with the project's
+ * Default assignee, written right after it as its own change (History, notifications); the
+ * subtask's Assignees row changes it like any task's.
+ */
 export function createSubtask(
   project: ProjectDoc,
   parent: TaskDoc,
@@ -270,6 +280,13 @@ export function createSubtask(
     new: id,
     meta: { taskId: id, title: next, reason: 'created' },
   });
+  const pid = useAuthStore.getState().pid;
+  const assignee = pid ? defaultAssigneeFor(project, pid) : null;
+  if (pid && assignee) {
+    // Written with no assignees, so that is what the assignment is compared with.
+    const written = { projectId: project.id, id, creatorId: pid, assigneeIds: [] } as const;
+    setAssignees(written as unknown as TaskDoc, [assignee]);
+  }
   return id;
 }
 
