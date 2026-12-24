@@ -7,6 +7,7 @@ import {
   nudgeTargets,
   type NudgeRequest,
   type NudgeTask,
+  type Role,
 } from '@karyavali/shared';
 
 import { useConfirm } from '@/components/ui/confirm-dialog';
@@ -28,6 +29,8 @@ type NudgeArgs = {
   /** null while loading, or for task-only people (the server checks the project too). */
   projectArchived: boolean;
   viewerId: string | null;
+  /** The viewer's live project role (null: not a member). Only people who can edit the task nudge. */
+  role: Role | null;
   /** A new task's draft has no ⋯ menu items of its own. */
   draft: boolean;
   person(id: string): { name: string; dormant: boolean };
@@ -40,9 +43,10 @@ type NudgeArgs = {
 };
 
 /**
- * KD-39 Nudge (ux-spec 12.4.12): the T3 ⋯ item for the task's creator while the task is open and
- * has assignees left to finish it. People on Karyavali get an Inbox row and a push from the
- * `nudgeTask` callable (once per task per day: the item is dimmed until tomorrow); people not on
+ * KD-39 Nudge (ux-spec 12.4.12): the T3 ⋯ item for anyone who can edit the task (Owner or Member,
+ * the 12.1 edit right) while the task is open and has assignees other than the viewer left to
+ * finish it. People on Karyavali get an Inbox row and a push from the `nudgeTask` callable (once
+ * per task per day for each person who nudges: the item is dimmed until tomorrow); people not on
  * Karyavali yet get the WhatsApp message instead.
  */
 export function useNudge(args: NudgeArgs): {
@@ -53,7 +57,10 @@ export function useNudge(args: NudgeArgs): {
   const { task, viewerId, person } = args;
   const { confirm, element } = useConfirm();
   const shown =
-    !args.draft && !!viewerId && !args.projectArchived && nudgeBlocker(task, viewerId) === null;
+    !args.draft &&
+    !!viewerId &&
+    !args.projectArchived &&
+    nudgeBlocker(task, viewerId, args.role) === null;
   const state = useNudgeState(shown ? viewerId : null, shown ? task.id : null);
   const targets = shown && viewerId ? nudgeTargets(task, viewerId) : [];
   const onApp = targets.filter((id) => !person(id).dormant);

@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as React from 'react';
 
-import type { NudgeTask } from '@karyavali/shared';
+import type { NudgeTask, Role } from '@karyavali/shared';
 
 import { TestIds } from '@/constants/test-ids';
 
@@ -43,7 +43,6 @@ const baseTask = (over: Partial<NudgeTask> = {}) => ({
   id: 't1',
   projectId: 'p1',
   kind: 'task',
-  creatorId: 'me',
   assigneeIds: ['a', 'p'],
   completion: { doneBy: {} },
   statusCategory: 'open',
@@ -58,6 +57,7 @@ async function setup(
   over: {
     task?: Partial<NudgeTask>;
     viewerId?: string;
+    role?: Role | null;
     projectArchived?: boolean;
     draft?: boolean;
     send?: () => Promise<NudgeOutcome>;
@@ -73,6 +73,7 @@ async function setup(
       task: baseTask(over.task),
       projectArchived: over.projectArchived ?? false,
       viewerId: over.viewerId ?? 'me',
+      role: over.role === undefined ? 'owner' : over.role,
       draft: over.draft ?? false,
       person: (id) => PEOPLE[id] ?? { name: 'Someone', dormant: false },
       nowMs: NOW,
@@ -93,7 +94,7 @@ beforeEach(() => {
 });
 
 describe('KD-39 Nudge in the T3 ⋯ menu', () => {
-  it('is offered to the creator of an open task, naming who it reminds', async () => {
+  it('is offered to an editor of an open task, naming who it reminds', async () => {
     const { api } = await setup();
     expect(api.current?.options).toHaveLength(1);
     expect(api.current?.options[0]).toMatchObject({
@@ -105,8 +106,22 @@ describe('KD-39 Nudge in the T3 ⋯ menu', () => {
     });
   });
 
+  it('is offered to a Member who did not create the task, never reminding themself', async () => {
+    // 'p' is an assignee and a Member; 'me' created the task.
+    const { api } = await setup({ viewerId: 'p', role: 'member' });
+    expect(api.current?.options[0]).toMatchObject({
+      key: NUDGE_KEY,
+      description: 'Remind Amit to finish it',
+      disabled: false,
+    });
+    const other = await setup({ viewerId: 'x', role: 'member' });
+    expect(other.api.current?.options[0]?.description).toBe('Remind Amit and Priya to finish it');
+  });
+
   it.each([
-    ['someone else', { viewerId: 'a' }],
+    ['a Viewer', { viewerId: 'v', role: 'viewer' }],
+    ['an assigned Viewer', { viewerId: 'a', role: 'viewer' }],
+    ['an assignee outside the project', { viewerId: 'a', role: null }],
     ['a done task', { task: { statusCategory: 'done' } }],
     ['an archived task', { task: { archived: true } }],
     ['a Linked task', { task: { kind: 'mirror' } }],

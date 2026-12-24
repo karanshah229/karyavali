@@ -39,7 +39,7 @@ const en = {
     // KD-39: nudges come on this switch and channel too.
     reminders: {
       title: 'Due date reminders',
-      subtitle: 'And when the creator of a task nudges you',
+      subtitle: 'And when someone nudges you about a task',
     },
   },
   remindersSection: 'Reminders',

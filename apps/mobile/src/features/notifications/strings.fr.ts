@@ -37,7 +37,7 @@ export const fr: Translation<NotificationStrings> = {
     },
     reminders: {
       title: "Rappels d'échéance",
-      subtitle: "Et quand le créateur d'une tâche vous relance",
+      subtitle: "Et quand quelqu'un vous relance pour une tâche",
     },
   },
   remindersSection: 'Rappels',

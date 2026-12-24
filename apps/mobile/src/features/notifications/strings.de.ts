@@ -38,7 +38,7 @@ export const de: Translation<NotificationStrings> = {
     },
     reminders: {
       title: 'Erinnerungen an Fälligkeit',
-      subtitle: 'Und wenn dich der Ersteller einer Aufgabe erinnert',
+      subtitle: 'Und wenn dich jemand an eine Aufgabe erinnert',
     },
   },
   remindersSection: 'Erinnerungen',

@@ -36,7 +36,7 @@ export const hi: Translation<NotificationStrings> = {
     },
     reminders: {
       title: 'अंतिम तिथि रिमाइंडर',
-      subtitle: 'और जब किसी काम को बनाने वाले आपको याद दिलाएँ',
+      subtitle: 'और जब कोई आपको किसी काम की याद दिलाए',
     },
   },
   remindersSection: 'रिमाइंडर',
