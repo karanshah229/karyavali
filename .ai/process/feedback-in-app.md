@@ -60,8 +60,11 @@ the repository folder and either type "Follow .ai/process/orchestrator-prompt.md
 claude (Get-Content -Raw .ai/process/orchestrator-prompt.md)
 ```
 
+The prompt is all a new orchestrator needs: no hand-over notes. It holds lasting rules and lessons only;
+where the work stands is read from the tasks, branches, pull requests and the progress log.
+
 Change the prompt and this document together, so they never disagree. For another app, copy the prompt into
-that repository and change the project name in its first line.
+that repository and change what is specific to this one (project name and link, accounts, phone, release steps).
 
 ## Big features (RFCs, from 2026-12-24)
 
