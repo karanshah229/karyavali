@@ -37,6 +37,8 @@ export interface PushStrings {
   dueToday: string;
   /** KD-39 */
   nudgedTitle: string;
+  /** KD-49: body of a nudge about several tasks. */
+  nudgedTasksBody: PluralForms;
 }
 
 export const PUSH_TEXT: Record<Locale, PushStrings> = {
@@ -70,6 +72,7 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
     dueAt: '{task} is due at {time}',
     dueToday: '{task} is due today',
     nudgedTitle: '{actor} nudged you',
+    nudgedTasksBody: { one: '{n} task in {project}', other: '{n} tasks in {project}' },
   },
   hi: {
     someone: 'कोई',
@@ -101,6 +104,7 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
     dueAt: '{task} {time} तक करना है',
     dueToday: '{task} आज करना है',
     nudgedTitle: '{actor} ने आपको याद दिलाया',
+    nudgedTasksBody: { one: '{project} में {n} काम', other: '{project} में {n} काम' },
   },
   fr: {
     someone: "Quelqu'un",
@@ -132,6 +136,7 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
     dueAt: '{task} : échéance à {time}',
     dueToday: "{task} : échéance aujourd'hui",
     nudgedTitle: '{actor} vous a relancé',
+    nudgedTasksBody: { one: '{n} tâche dans {project}', other: '{n} tâches dans {project}' },
   },
   de: {
     someone: 'Jemand',
@@ -163,5 +168,6 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
     dueAt: '{task} ist um {time} fällig',
     dueToday: '{task} ist heute fällig',
     nudgedTitle: '{actor} hat dich erinnert',
+    nudgedTasksBody: { one: '{n} Aufgabe in {project}', other: '{n} Aufgaben in {project}' },
   },
 };

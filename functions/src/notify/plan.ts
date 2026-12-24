@@ -243,6 +243,8 @@ export interface PushTextInput {
   reminderTime?: string | null;
   /** M4: the change was made by this rule (16.3 "M4 Inbox and push sentences"). */
   ruleName?: string | null;
+  /** KD-49 nudged_tasks: how many tasks the person was nudged about. */
+  taskCount?: number | null;
   /** Recipient's language (people.locale, resolved); English when absent. */
   locale?: Locale;
 }
@@ -321,6 +323,15 @@ export function pushText(i: PushTextInput): { title: string; body: string } | nu
       return {
         title: f(t.nudgedTitle, { actor }),
         body: [task, project, due].filter(Boolean).join(' · '),
+      };
+    case 'nudged_tasks':
+      // KD-49: one push per person. One task reads like a KD-39 nudge; several, "{n} tasks in {project}".
+      return {
+        title: f(t.nudgedTitle, { actor }),
+        body:
+          typeof i.taskCount === 'number' && i.taskCount > 1
+            ? pluralText(locale, i.taskCount, t.nudgedTasksBody, { project })
+            : [task, project, due].filter(Boolean).join(' · '),
       };
     case 'due_reminder': {
       const title =

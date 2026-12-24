@@ -350,6 +350,7 @@ async function deliverOne(
     reminderTime:
       typeof m.dueAtMs === 'number' ? formatTime(m.dueAtMs, r.prefs.timeZone, r.locale) : null,
     ruleName: m.ruleName ?? null,
+    taskCount: m.taskCount ?? null,
     locale: r.locale,
   });
   if (!text) return { recipientId: e.recipientId, inboxId, pushed: 0 };
