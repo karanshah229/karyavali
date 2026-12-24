@@ -413,6 +413,17 @@
       .r.sel {
         background: var(--primary-tint);
       }
+      .hold {
+        position: absolute;
+        left: 190px;
+        top: 8px;
+        width: 52px;
+        height: 52px;
+        border-radius: 50%;
+        background: var(--primary);
+        opacity: 0.28;
+        box-shadow: 0 0 0 8px var(--primary-tint);
+      }
       .r .ld {
         width: 48px;
         height: 48px;
@@ -746,7 +757,8 @@
     <h1>KD-48 bulk actions: mockups</h1>
     <p class="lead">
       Drawn with the app's own colours and icons. Names and tasks are made up. The selection bar
-      takes the place of the search, filter and sort row, at the same height. Filters stay on.
+      takes the place of the search, filter and sort row, at the same height. Filters stay on. On
+      phones, holding a task starts selecting; wide screens also have a Select button.
     </p>
     <div id="root"></div>
     <script>
@@ -802,6 +814,8 @@
         'folder-input':
           '<path d="M2 13h8"/><path d="M2 9V5a2 2 0 012-2h3.9a2 2 0 011.69.9l.81 1.2a2 2 0 001.67.9H20a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2v-1"/><path d="m7 16 3-3-3-3"/>',
         contrast: '<circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12v12z"/>',
+        'arrow-up': '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+        'arrow-down': '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
       };
       const ic = (n, s = 20, c = '') =>
         '<svg class="' +
@@ -853,11 +867,14 @@
         t[4] +
         '</span></div>';
       const stc = (t) => (T.indexOf(t) < 3 ? ic('circle', 24, 'm') : ic('contrast', 24, 'p'));
+      const on = (t, sel) => (sel == 'one' ? t === T[1] : !!(sel && t[7]));
       const row = (t, sel) =>
         '<div class="r ' +
-        (sel && t[7] ? 'sel' : '') +
-        '"><div class="ld">' +
-        (sel ? tick(t[7]) : stc(t)) +
+        (on(t, sel) ? 'sel' : '') +
+        '">' +
+        (sel == 'one' && on(t, sel) ? '<i class="hold"></i>' : '') +
+        '<div class="ld">' +
+        (sel ? tick(on(t, sel)) : stc(t)) +
         '</div><div class="bx">' +
         t[0] +
         meta(t) +
@@ -895,16 +912,17 @@
         ic('list-filter') +
         '<span class="n">2</span></div><div class="bb">' +
         ic('arrow-up-down') +
-        '</div><div class="bb">' +
-        ic('copy-check') +
-        (w ? 'Select' : '') +
-        '</div></div>';
+        '</div>' +
+        (w ? '<div class="bb">' + ic('copy-check') + 'Select</div>' : '') +
+        '</div>';
       const ib = (n, c = '') => '<div class="ib ' + c + '">' + ic(n) + '</div>',
         lb = (n, t, c = '') => '<div class="lb ' + c + '">' + ic(n) + t + '</div>';
-      const selbar = (k) =>
+      const selbar = (k, n = 3) =>
         '<div class="bar"><div class="sb">' +
         ib('x') +
-        '<div class="ct"><b>3 selected</b><span>' +
+        '<div class="ct"><b>' +
+        n +
+        ' selected</b><span>' +
         ic('list-filter', 12) +
         (k == 'w' ? 'Filtered · 5 of 24 tasks shown' : k == 'n' ? 'Filtered' : 'Filtered · 5') +
         '</span></div>' +
@@ -991,13 +1009,23 @@
         it('archive', 'Archive') +
         it('trash-2', 'Delete', '', 'd') +
         '</div></div>';
-      const menu =
+      const moreOne =
         '<div class="sheet"><div><h3>Pack the kitchen</h3>' +
         it('external-link', 'Open') +
-        it('copy-check', '<b>Select</b>') +
-        it('arrow-right', 'Move to') +
-        it('circle-check', 'Complete') +
+        '<div class="ln"></div>' +
+        it('bell-ring', 'Nudge') +
+        it('calendar-days', 'Due date') +
+        it('flag', 'Priority') +
+        it('tag', 'Tags') +
         it('pin', 'Pin') +
+        it('arrow-up', 'Move up') +
+        it('arrow-down', 'Move down') +
+        '<div class="ln"></div>' +
+        it('folder-input', 'Move to project') +
+        it('copy', 'Make a copy') +
+        it('layers', 'Show in another project') +
+        it('download', 'Export') +
+        '<div class="ln"></div>' +
         it('archive', 'Archive') +
         it('trash-2', 'Delete', '', 'd') +
         '</div></div>';
@@ -1006,7 +1034,7 @@
         (sel && t[7] ? 'sel' : '') +
         '">' +
         t[0] +
-        (sel ? tick(t[7]) : '') +
+        (sel ? tick(on(t, sel)) : '') +
         meta(t) +
         '</div>';
       const board = (sel) =>
@@ -1027,7 +1055,7 @@
             '<div class="f ' +
             (sel && t[7] ? 's' : '') +
             '"><span class="ld">' +
-            (sel ? tick(t[7]) : stc(t)) +
+            (sel ? tick(on(t, sel)) : stc(t)) +
             '</span>' +
             t[0] +
             '</div><div' +
@@ -1056,7 +1084,9 @@
         normal: () => hd() + normal() + '<div class="body">' + list() + '</div>' + tabs + fab,
         sel: (k) => hd(1) + selbar(k) + '<div class="body">' + list(1) + '</div>' + tabs,
         more: () => hd(1) + selbar() + '<div class="body">' + list(1) + '</div>' + tabs + more,
-        menu: () => hd() + normal() + '<div class="body">' + list() + '</div>' + tabs + menu,
+        held: () => hd(1) + selbar('', 1) + '<div class="body">' + list('one') + '</div>' + tabs,
+        moreOne: () =>
+          hd(1) + selbar('', 1) + '<div class="body">' + list('one') + '</div>' + tabs + moreOne,
         board: () => hd(1) + selbar() + board(1) + tabs,
         big: () =>
           '<div class="hd">' +
@@ -1108,10 +1138,11 @@
           'phone-light',
           'light',
           0,
-          fig('1. List, normal: "Select" joins filter and sort', phone('', P.normal())) +
-            fig('2. Long-press or right-click menu has "Select"', phone('', P.menu())) +
-            fig('3. List, selecting: tap anywhere on a row to tick it', phone('', P.sel())) +
-            fig('4. "More": the other actions', phone('', P.more())),
+          fig('1. List, normal: no Select button on phones', phone('', P.normal())) +
+            fig('2. Hold a task: selecting starts with it ticked', phone('', P.held())) +
+            fig('3. Tap anywhere on other rows to tick them', phone('', P.sel())) +
+            fig('4a. "More" with several tasks', phone('', P.more())) +
+            fig('4b. "More" with one task: adds Open, Move up, Move down', phone('', P.moreOne())),
         ) +
         set(
           'phone-dark',
@@ -1119,7 +1150,10 @@
           0,
           fig('5. List, normal', phone('', P.normal())) +
             fig('6. List, selecting', phone('', P.sel())) +
-            fig('7. Board, selecting', phone('', P.board())),
+            fig(
+              '7. Board: hold and let go selects, hold and move still drags',
+              phone('', P.board()),
+            ),
         ) +
         set(
           'phone-tight',
