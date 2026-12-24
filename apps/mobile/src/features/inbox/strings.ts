@@ -102,6 +102,9 @@ const en = {
     import_stopped: 'The import into {project} stopped. {n} of {m} tasks were added.',
     // KD-39
     nudged: '{actor} nudged you: {task}',
+    // KD-49: one row per person (n is 2 or more; one task reads nudged_tasks_one)
+    nudged_tasks: '{actor} nudged you about {n} tasks in {project}',
+    nudged_tasks_one: '{actor} nudged you about {task} in {project}',
     aRule: 'a rule',
     pausedFallback: 'something it uses changed',
   },

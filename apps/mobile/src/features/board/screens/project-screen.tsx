@@ -78,6 +78,7 @@ import {
 import { blockerResolver, useTaskCompletion } from '@/features/tasks/components/completion-gate';
 import { NewTaskFab } from '@/features/tasks/components/new-task-fab';
 import * as taskActions from '@/features/tasks/data/task-actions';
+import { useNudgeEveryone } from '@/features/tasks/hooks/use-nudge-everyone';
 import { newTaskHref } from '@/features/tasks/new-task';
 import { useDocumentTitle } from '@/hooks/use-document-title';
 import { useRouter } from '@/hooks/use-router';
@@ -243,6 +244,17 @@ export function ProjectScreen() {
     () => new Map(groups.map((g) => [g.column.id, g.tasks] as const)),
     [groups],
   );
+
+  // KD-49 "Nudge everyone" (J3 ⋯, 12.4.13): Owners and Members of a shared, unarchived project.
+  const nudgePerson = React.useCallback((id: string) => directory.get(id), [directory]);
+  const nudgeEveryone = useNudgeEveryone({
+    project,
+    role,
+    viewerId: pid,
+    tasks: allTasks,
+    person: nudgePerson,
+    nowMs: now,
+  });
 
   const myProjectIds = React.useMemo(() => new Set(allProjects.map((p) => p.id)), [allProjects]);
   const pickers = useTaskPickers({
@@ -571,6 +583,7 @@ export function ProjectScreen() {
           },
         ]
       : []),
+    ...(nudgeEveryone.action ? [nudgeEveryone.action] : []),
     {
       key: 'settings',
       label: BS.projectMenu.settings,
@@ -939,6 +952,7 @@ export function ProjectScreen() {
       />
       {savedManager.element}
       {completion.element}
+      {nudgeEveryone.element}
       {pickers.element}
       {fieldPickers.element}
       <TaskPickerSheet

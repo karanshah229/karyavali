@@ -10,6 +10,8 @@ import type {
   NudgeRequest,
   NudgeResult,
   PersonId,
+  ProjectNudgeRequest,
+  ProjectNudgeResult,
   PersonState,
 } from '@karyavali/shared';
 
@@ -75,5 +77,11 @@ export async function callMoveTask(request: MoveTaskRequest): Promise<MoveTaskRe
 /** KD-39 Nudge (T3 ⋯): the `nudgeTask` callable. Throws the callable error. */
 export async function callNudgeTask(request: NudgeRequest): Promise<NudgeResult> {
   const call = httpsCallable<NudgeRequest, NudgeResult>(functions(), 'nudgeTask');
+  return (await call(request)).data;
+}
+
+/** KD-49 "Nudge everyone" (J3 ⋯): the `nudgeProject` callable. Throws the callable error. */
+export async function callNudgeProject(request: ProjectNudgeRequest): Promise<ProjectNudgeResult> {
+  const call = httpsCallable<ProjectNudgeRequest, ProjectNudgeResult>(functions(), 'nudgeProject');
   return (await call(request)).data;
 }

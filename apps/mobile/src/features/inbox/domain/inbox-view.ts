@@ -32,6 +32,8 @@ export type Segment = { text: string; bold: boolean };
 export type InboxTarget =
   | { kind: 'task'; projectId: string; taskId: string; commentId: string | null }
   | { kind: 'project'; projectId: string }
+  /** KD-49 nudge about several tasks: J3 with the People filter set to me. */
+  | { kind: 'project-mine'; projectId: string }
   /** M4: a paused rule → J21 (Owner); a stopped import → P13 with "Try again". */
   | { kind: 'rule'; projectId: string; ruleId: string }
   | { kind: 'import'; importId: string }
@@ -179,6 +181,11 @@ export function eventSegments(
       });
     case 'nudged':
       return segmentsOf(S.nudged, { actor, task });
+    case 'nudged_tasks':
+      // KD-49: one row per person, however many tasks.
+      return (meta.taskCount ?? 1) > 1
+        ? segmentsOf(S.nudged_tasks, { actor, project, n: formatNumber(meta.taskCount ?? 0) })
+        : segmentsOf(S.nudged_tasks_one, { actor, task, project });
     case 'import_assigned':
       return segmentsOf(S.import_assigned, { actor, project, n: meta.written ?? meta.total ?? 0 });
     case 'import_done':
@@ -304,6 +311,12 @@ export function targetOf(
   }
   if (item.type === 'rule_paused' && item.projectId && item.meta?.ruleId)
     return { kind: 'rule', projectId: item.projectId, ruleId: item.meta.ruleId };
+  // KD-49: several tasks → your tasks in the project (J3 filtered to you), or My Tasks when you
+  // are only assigned there (J3 is for members); one task → that task (below).
+  if (item.type === 'nudged_tasks' && !item.taskId && item.projectId)
+    return item.meta?.taskOnly
+      ? { kind: 'my-tasks' }
+      : { kind: 'project-mine', projectId: item.projectId };
   if (item.type === 'import_stopped' && item.meta?.importId)
     return { kind: 'import', importId: item.meta.importId };
   if (item.taskId && item.projectId && item.type !== 'removed_from_project')
