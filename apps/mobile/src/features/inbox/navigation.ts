@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 
-import { DEFAULT_FILTERS } from '@/data';
+import { DEFAULT_FILTERS } from '@/data/board';
 import { useBoardPrefs } from '@/features/board/stores/board-prefs';
 import { importHref } from '@/features/import-export/navigation';
 import { useNumberChange } from '@/features/number-change/stores/number-change';

@@ -69,7 +69,7 @@ export function NudgeWhatsAppSheet({ open, onClose, projectName, people, openUrl
       testID={TestIds.project.nudgeWhatsAppSheet}
     >
       <SheetHeader title={NES.whatsApp.title} onClose={onClose} closeLabel={NES.whatsApp.done} />
-      <ScrollView contentContainerClassName="gap-4 px-4 pb-2">
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="gap-4 px-4 pb-2">
         <ListSection>
           {people.map((p) => {
             const sent = opened.includes(p.personId);
