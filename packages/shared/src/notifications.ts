@@ -53,8 +53,10 @@ export const INBOX_TYPES = [
   'import_assigned',
   'import_done',
   'import_stopped',
-  // KD-39: the task's creator nudged you to finish it (nudge.ts).
+  // KD-39: someone nudged you to finish a task (nudge.ts).
   'nudged',
+  // KD-49: someone nudged you about several tasks of a project at once (one row per person).
+  'nudged_tasks',
 ] as const;
 export type InboxType = (typeof INBOX_TYPES)[number];
 
@@ -96,6 +98,8 @@ export const INBOX_PUSH_CATEGORY: Readonly<Record<InboxType, PushCategory | null
   import_stopped: null,
   // KD-39: a reminder from the creator, on the Reminders channel and switch.
   nudged: 'reminders',
+  // KD-49: the same channel and switch.
+  nudged_tasks: 'reminders',
 };
 
 /** Unread rows of these types about the same task on the same day merge into one row (12.3). */
@@ -150,8 +154,13 @@ export interface InboxMeta {
   dueHasTime?: boolean | null;
   /** person_joined / number_changed: the person the item is about. */
   personId?: PersonId | null;
-  /** person_joined: how many of the actor's tasks / projects they can now see. */
+  /**
+   * person_joined: how many of the actor's tasks / projects they can now see. KD-49 nudged_tasks:
+   * how many tasks you were nudged about (	askTitle is the task's title when it is 1).
+   */
   taskCount?: number | null;
+  /** KD-49 nudged_tasks: you are not a member of the project (tap opens My Tasks, not J3). */
+  taskOnly?: boolean | null;
   projectCount?: number | null;
   /** number_changed (app-written): the person and numbers, own contact only. */
   oldPhoneE164?: string | null;
@@ -390,6 +399,9 @@ export const INBOX_SENTENCES = {
   import_stopped: 'The import into {project} stopped. {n} of {m} tasks were added.',
   // KD-39
   nudged: '{actor} nudged you: {task}',
+  // KD-49 (one row per person, however many tasks)
+  nudged_tasks: '{actor} nudged you about {n} tasks in {project}',
+  nudged_tasks_one: '{actor} nudged you about {task} in {project}',
 } as const;
 export type InboxSentenceKey = keyof typeof INBOX_SENTENCES;
 
