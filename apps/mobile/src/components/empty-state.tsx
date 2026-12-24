@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { IconTile } from '@/components/ui/icon-tile';
@@ -16,20 +16,6 @@ type EmptyStateProps = {
   testID?: string;
   titleTestID?: string;
 };
-
-/**
- * Props for a header button that does the same as the empty state's button ("Add field" twice):
- * while the empty state shows, screen readers skip the header copy so each control is announced
- * once (ux-spec §17; the spec gives both the same label).
- */
-export function hiddenWhileEmpty(empty: boolean): {
-  accessibilityElementsHidden?: boolean;
-  importantForAccessibility?: 'no-hide-descendants';
-} {
-  return empty
-    ? { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' }
-    : {};
-}
 
 /**
  * Empty state pattern (ux-spec §9.5): the 56 `IconTile`, title, body, optional primary button.
@@ -52,6 +38,18 @@ export function EmptyState({ icon, title, body, action, testID, titleTestID }: E
         </Button>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * `EmptyState` as the whole content of a pushed screen (J8 Tags, J18 Fields): centred in the
+ * screen, and scrolls when the window is too short for it (large text, a low browser window).
+ */
+export function EmptyScreen(props: EmptyStateProps) {
+  return (
+    <ScrollView className="flex-1" contentContainerClassName="grow">
+      <EmptyState {...props} />
+    </ScrollView>
   );
 }
 

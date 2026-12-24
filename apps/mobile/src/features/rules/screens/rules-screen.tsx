@@ -6,7 +6,7 @@ import { ScrollView, View } from 'react-native';
 
 import { isRuleActive, RULE_LIMITS, ruleExamples } from '@karyavali/shared';
 
-import { EmptyState, hiddenWhileEmpty } from '@/components/empty-state';
+import { EmptyState } from '@/components/empty-state';
 import { ListRow, ListSection } from '@/components/list-row';
 import { ActionSheet } from '@/components/ui/action-sheet';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -72,15 +72,9 @@ export function RulesScreen() {
   };
 
   const header = <Stack.Screen options={{ title: RS.list.title }} />;
-  // "Add rule" is the floating "+" (KD-30). While the empty state's own button shows, screen
-  // readers skip it so the action is announced once.
+  // "Add rule" is the floating "+" (KD-30), except in the empty state, which has its own button.
   const fab = canAdd ? (
-    <Fab
-      {...hiddenWhileEmpty(!rulesState.loading && rules.length === 0)}
-      accessibilityLabel={RS.list.add}
-      testID={TestIds.rules.add}
-      onPress={() => open('new')}
-    />
+    <Fab accessibilityLabel={RS.list.add} testID={TestIds.rules.add} onPress={() => open('new')} />
   ) : null;
 
   if (rulesState.loading)
@@ -101,7 +95,7 @@ export function RulesScreen() {
     return (
       <View testID={TestIds.rules.screen} className="flex-1 bg-background">
         {header}
-        <ScrollView contentContainerStyle={{ paddingBottom: canAdd ? FAB_CLEARANCE : 48 }}>
+        <ScrollView contentContainerStyle={{ paddingBottom: 48 }}>
           <EmptyState
             icon={Zap}
             title={RS.list.emptyTitle}
@@ -151,7 +145,6 @@ export function RulesScreen() {
             </Text>
           ) : null}
         </ScrollView>
-        {fab}
       </View>
     );
   }

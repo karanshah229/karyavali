@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react-native';
 import { Folder } from 'lucide-react-native';
 import * as React from 'react';
 
-import { EmptyRow, EmptyState, hiddenWhileEmpty } from './empty-state';
+import { EmptyRow, EmptyScreen, EmptyState } from './empty-state';
 
 describe('EmptyState', () => {
   it('shows the title as a heading and the body', async () => {
@@ -36,12 +36,19 @@ describe('EmptyRow', () => {
   });
 });
 
-describe('hiddenWhileEmpty', () => {
-  it('hides the header copy of the empty-state button from screen readers only while empty', () => {
-    expect(hiddenWhileEmpty(true)).toEqual({
-      accessibilityElementsHidden: true,
-      importantForAccessibility: 'no-hide-descendants',
-    });
-    expect(hiddenWhileEmpty(false)).toEqual({});
+describe('EmptyScreen', () => {
+  it('fills the screen, so the content is centred, and scrolls when it does not fit', async () => {
+    await render(
+      <EmptyScreen
+        testID="empty"
+        icon={Folder}
+        title="No tags yet"
+        body="Tags help you group tasks."
+        action={{ label: 'New tag', onPress: () => {} }}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'New tag' })).toBeOnTheScreen();
+    expect(screen.getByTestId('empty').props.className).toContain('flex-1');
+    expect(screen.root?.type).toBe('RCTScrollView');
   });
 });

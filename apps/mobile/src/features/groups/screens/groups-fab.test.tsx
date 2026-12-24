@@ -76,11 +76,16 @@ describe('P9 Groups: "New group" is the floating "+" (KD-30)', () => {
     expect(mockPresent).toHaveBeenCalledWith(expect.objectContaining({ mode: 'group' }));
   });
 
-  it('while empty, screen readers hear the empty-state button only', async () => {
+  it('while empty, the empty-state button is the only one', async () => {
     await render(<GroupsScreen />);
     expect(screen.getByTestId(TestIds.groups.emptyNew)).toBeOnTheScreen();
-    expect(screen.queryByTestId(TestIds.groups.new)).toBeNull();
-    expect(screen.getByTestId(TestIds.groups.new, { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId(TestIds.groups.new, { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('keeps the floating "+" while the groups load', async () => {
+    mockGroups.loading = true;
+    await render(<GroupsScreen />);
+    expect(screen.getByTestId(TestIds.groups.new)).toBeOnTheScreen();
   });
 });
 
@@ -95,11 +100,13 @@ describe('P10 Group: "Add people" is the floating "+" (KD-30)', () => {
     expect(mockPresent).toHaveBeenCalledWith(expect.objectContaining({ mode: 'group' }));
   });
 
-  it('an empty group keeps its "Add people" row; the floating "+" is not read twice', async () => {
+  it('an empty group has its "Add people" row instead of the floating "+"', async () => {
     mockGroups.data = [{ id: 'g1', name: 'Family', memberPersonIds: [] }];
     await render(<GroupScreen groupId="g1" />);
     expect(screen.getByTestId(TestIds.groups.emptyPeople)).toBeOnTheScreen();
     expect(screen.getAllByRole('button', { name: 'Add people' })).toHaveLength(1);
-    expect(screen.queryByTestId(TestIds.groups.addPeople)).toBeNull();
+    expect(
+      screen.queryByTestId(TestIds.groups.addPeople, { includeHiddenElements: true }),
+    ).toBeNull();
   });
 });

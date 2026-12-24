@@ -554,7 +554,7 @@ Never use red, warning icons or the word "invite" as the dormant marker; the lab
 
 ### 9.5 Empty state pattern
 
-Centred in the remaining space: icon tile → title (`title3` 20/25 semibold) → body (`subhead` 15/20, `--muted-foreground`, max 2 lines) → optional primary button. No illustrations. Old app's sparkle icon tile is kept as the style.
+Centred in the remaining space (a pushed screen that is only an empty state, J8 and J18, uses `EmptyScreen`, which also scrolls in a short window or at large text): icon tile → title (`title3` 20/25 semibold) → body (`subhead` 15/20, `--muted-foreground`, max 2 lines) → optional primary button. No illustrations. Old app's sparkle icon tile is kept as the style.
 
 **Icon tile (KD-10.13).** One shape everywhere (`IconTile`, `components/ui/icon-tile.tsx`): a square with the control radius 12, `--primary-tint` fill, icon in `--primary`; decorative, hidden from screen readers. 56 with a 28 icon in empty states, the O6 setup slides (which had a 64 circle in a different tint), the session error, the notifications priming sheet and the Import start and result pages (KD-10.14; the "stopped" result takes the `destructive` tone: `--destructive-tint` fill, `--destructive` icon); 40 with a 20 icon for an Inbox system row (bell, sun, phone) in place of an avatar.
 
@@ -599,20 +599,30 @@ Centred in the remaining space: icon tile → title (`title3` 20/25 semibold) �
 
 56 pt circle, `--primary` fill, plus icon in `--primary-foreground`, bottom-right, 16 pt from the edge and 16 pt above the tab bar (on the web: above the bottom bar in a narrow window, in the content's bottom-right corner beside the rail in a wide one). Every list that scrolls under it (List view, Board and Swimlanes columns, Table, the Calendar agenda, My Tasks, Projects and the KD-30 screens below) ends with 96 pt of bottom padding (`FAB_CLEARANCE` in `components/ui/fab.tsx`: 16 + 56 + 24), so its last row or "Add task" scrolls clear of the button (KD-10.8). Hidden while the keyboard is up and on screens without a create action (Search, Settings). Long-press: none (no hidden features). Built from `Fab` (`components/ui/fab.tsx`); the plus is the only icon, the label names the action.
 
-**When a screen gets the floating "+" (KD-30, 2026-12-19).** A screen whose main content is a list the person adds to gets the floating "+" for that create action, on the phone and the web, and the action leaves the header: a small top-right icon is easy to miss on a wide web window. It is shown only to people who can add (Owner-only lists hide it for others) and goes away at a list's limit (the footnote says why). Kept alongside it: the empty state's button (9.5), during which screen readers skip the floating "+" (`hiddenWhileEmpty`) so the action is announced once; and a "+ Add …" row at the end of a list (Fields, Tags, Rules, like "Add task" at the end of a column). Not for detail and edit screens of one thing (task, rule, template), sheets, or a short fixed list whose "+ Add …" row is already in the content (J7 Statuses).
+**When a screen gets the floating "+" (KD-30, 2026-12-19).** A screen whose main content is a list the person adds to gets the floating "+" for that create action, on the phone and the web, and the action leaves the header: a small top-right icon is easy to miss on a wide web window. It is shown only to people who can add (Owner-only lists hide it for others) and goes away at a list's limit (the footnote says why). Kept alongside it: a "+ Add …" row at the end of a list (Fields, Tags, Rules, like "Add task" at the end of a column). Not for detail and edit screens of one thing (task, rule, template), sheets, or a short fixed list whose "+ Add …" row is already in the content (J7 Statuses).
+
+**While the list is empty (KD-30 follow-up, 2026-12-24).** The floating "+" is not shown while the empty content has its own add button, and comes back with the first item: one add control at a time. It stays where the empty content has no add button (P15), while a list loads, and when a search finds nothing. T1, J3 and J1 are not changed: they keep it at all times.
+
+| Screen | The add control while empty |
+|---|---|
+| P9 Groups, J8 Tags, J18 Fields, J20 Rules | The empty state's button |
+| P3 People | The empty state's button, or "Add by phone number" on the contacts card (always on the web) |
+| P10 Group | The "Add people" row |
+| J12 Members (only you) | The hint row "Add people to share this project." |
+| P15 WhatsApp templates | The floating "+" ("Your templates" is one line of text, with no button) |
 
 | Screen | Label | Shown to | testID |
 |---|---|---|---|
 | T1 My Tasks, J3 project | "New task" | Owner, Member | `my-tasks.fab`, `project.fab` |
 | J1 Projects | "New project" | Everyone | `projects.new-project` |
 | P15 WhatsApp templates | "New template" | Everyone, under 20 own templates | `share-templates.new` |
-| P3 People | "Add by phone number" | Everyone | `people.add-button` |
-| P9 Groups | "New group" | Everyone | `groups.new` |
-| P10 Group | "Add people" | Everyone (own groups) | `group.add-people` |
-| J12 Members | "Add people" | Owner | `members.add` |
-| J18 Fields | "Add field" | Owner, under 10 fields, not archived | `fields.add` |
-| J8 Tags | "New tag" | Owner, not archived | `tags.add` |
-| J20 Rules | "Add rule" | Owner, under the rule limit, not archived | `rules.add` |
+| P3 People | "Add by phone number" | Everyone, once there are people | `people.add-button` |
+| P9 Groups | "New group" | Everyone, once there is a group | `groups.new` |
+| P10 Group | "Add people" | Everyone (own groups), once it has people | `group.add-people` |
+| J12 Members | "Add people" | Owner, once there is another member | `members.add` |
+| J18 Fields | "Add field" | Owner, 1 to 9 fields, not archived | `fields.add` |
+| J8 Tags | "New tag" | Owner, once there is a tag, not archived | `tags.add` |
+| J20 Rules | "Add rule" | Owner, from the first rule up to the limit, not archived | `rules.add` |
 
 iOS 26: glass-tinted variant; Android: Material 3 FAB (large, primary container is replaced by brand primary).
 
@@ -1811,7 +1821,7 @@ Transfer needs a connection (server callable, so two owners can never race): off
 | State | Shows |
 |---|---|
 | Loading | 4 skeleton rows |
-| Only you | Members section with your row; a hint row "Add people to share this project." with "Add people" (Owner) |
+| Only you | Members section with your row; a hint row "Add people to share this project." with "Add people" (Owner), in place of the floating "+" (9.8) |
 | Offline | Cached list; subtitle offline line not shown (not a tab root); pending rows show the clock |
 | Rejected write | Inline row under the affected person: "Couldn't save this change." · "Try again" |
 | Removed while open | 9.6 unavailable project state |
@@ -2530,7 +2540,7 @@ Purpose: named sets of people you add often ("Family", "Flatmates"). Groups are 
 | Region | Control | Label / content | Behaviour |
 |---|---|---|---|
 | Nav | Title | Group name | — |
-| Floating | "+" (9.8, KD-30) | "Add people" (also a row while the group is empty) | → T10 Group mode (adding) |
+| Floating | "+" (9.8, KD-30) | "Add people" (while the group is empty, a row instead) | → T10 Group mode (adding) |
 | Field | Text | "Name" | Inline edit, max 40, autosaves (D14: typing pause, blur, leaving). Empty name restores the old one with "A group needs a name." |
 | Section "PEOPLE · {n}" | 9.4 rows | — | Trailing swipe "Remove"; long-press "Remove from group". Asks first (D15): "Remove {name} from this group?" / "They stay in your projects and tasks." / "Remove" (red) · "Cancel" |
 | Empty people | Line + button | "No one in this group yet." · "Add people" | — |

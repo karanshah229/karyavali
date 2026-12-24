@@ -2,7 +2,7 @@
 appId: com.karyavali.app
 ---
 - tapOn:
-    id: 'members.add'
+    id: 'members.add|members.only-you-hint'
 - extendedWaitUntil:
     visible:
       id: 'people-picker.sheet'

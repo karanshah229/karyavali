@@ -73,11 +73,10 @@ describe('J18 Fields: "Add field" is the floating "+" (KD-30)', () => {
     expect(mockEditTarget).toHaveBeenLastCalledWith({ fieldId: null });
   });
 
-  it('while empty, screen readers hear the empty-state button only', async () => {
+  it('while empty, the empty-state button is the only one', async () => {
     await render(<FieldsScreen />);
     expect(screen.getByTestId(TestIds.fields.emptyAdd)).toBeOnTheScreen();
-    expect(screen.queryByTestId(TestIds.fields.add)).toBeNull();
-    expect(screen.getByTestId(TestIds.fields.add, { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId(TestIds.fields.add, { includeHiddenElements: true })).toBeNull();
   });
 
   it('has no floating "+" at the limit of 10 fields or in an archived project', async () => {

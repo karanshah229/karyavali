@@ -22,30 +22,19 @@ type FabProps = {
   testID?: string;
   /** Extra space under the button, e.g. when the screen has no tab bar. */
   bottomOffset?: number;
-  /**
-   * From `hiddenWhileEmpty(empty)`: while an empty state's button does the same, screen readers
-   * skip the FAB so the action is announced once (ux-spec §17).
-   */
-  accessibilityElementsHidden?: boolean;
-  importantForAccessibility?: 'no-hide-descendants';
 };
 
 /**
  * Floating "+" (ux-spec §9.8, KD-30): 56 dp circle in brand primary, bottom-right, 16 dp from the
  * edge and above the tab bar (native tabs inset the screen, so 16 dp from the content bottom).
  * The one place for a list screen's create action, on the phone and the web: never a header "+".
- * Place it last in the screen so it comes after the content in reading order (§17).
+ * Place it last in the screen so it comes after the content in reading order (§17). Leave it out
+ * while the list is empty and the empty content has its own add button (§9.8), so there is one add
+ * control at a time; keep it while the list loads.
  */
-export function Fab({
-  accessibilityLabel,
-  onPress,
-  testID,
-  bottomOffset = 0,
-  ...hidden
-}: FabProps) {
+export function Fab({ accessibilityLabel, onPress, testID, bottomOffset = 0 }: FabProps) {
   return (
     <Pressable
-      {...hidden}
       testID={testID}
       onPress={onPress}
       role="button"

@@ -5,7 +5,7 @@ import { ScrollView, View } from 'react-native';
 
 import { canAddField, fieldUsage, ruleReferences } from '@karyavali/shared';
 
-import { EmptyState, hiddenWhileEmpty } from '@/components/empty-state';
+import { EmptyScreen } from '@/components/empty-state';
 import { ListRow, ListSection } from '@/components/list-row';
 import { ActionSheet } from '@/components/ui/action-sheet';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -70,7 +70,7 @@ export function FieldsScreen() {
     <View testID={TestIds.fields.screen} className="flex-1 bg-background">
       <Stack.Screen options={{ title: FS.list.title }} />
       {fields.length === 0 ? (
-        <EmptyState
+        <EmptyScreen
           icon={ListPlus}
           title={FS.list.emptyTitle}
           titleTestID={TestIds.fields.emptyTitle}
@@ -136,15 +136,10 @@ export function FieldsScreen() {
         </ScrollView>
       )}
 
-      {canAdd ? (
-        // "Add field" is the floating "+" (KD-30); screen readers skip it while the empty state's
-        // own button shows.
-        <Fab
-          {...hiddenWhileEmpty(fields.length === 0)}
-          accessibilityLabel={FS.list.add}
-          testID={TestIds.fields.add}
-          onPress={openNew}
-        />
+      {canAdd && fields.length > 0 ? (
+        // "Add field" is the floating "+" (KD-30), once there is a field: until then the empty
+        // state has its own button.
+        <Fab accessibilityLabel={FS.list.add} testID={TestIds.fields.add} onPress={openNew} />
       ) : null}
       <EditFieldSheet
         target={editing}

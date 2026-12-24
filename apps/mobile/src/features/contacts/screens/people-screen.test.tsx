@@ -80,16 +80,56 @@ describe('P3 People: "Add by phone number" is the floating "+" (KD-30)', () => {
     expect(mockPush).toHaveBeenCalledWith('/profile/add-person');
   });
 
-  it('while the empty state offers the same button, screen readers skip the floating "+"', async () => {
-    useContactsStore.getState().set({
-      permission: { status: 'granted', canAskAgain: true, limited: false },
-      deviceLoaded: true,
-    });
+  const queryFab = () =>
+    screen.queryByTestId(TestIds.people.addButton, { includeHiddenElements: true });
+  const granted = {
+    permission: { status: 'granted', canAskAgain: true, limited: false },
+    deviceLoaded: true,
+  } as const;
+
+  it('while empty, the empty-state button is the only one', async () => {
+    useContactsStore.getState().set(granted);
     await render(<PeopleScreen />);
-    expect(screen.getByTestId(TestIds.people.emptyTitle)).toBeOnTheScreen();
-    expect(screen.queryByTestId(TestIds.people.addButton)).toBeNull();
-    expect(
-      screen.getByTestId(TestIds.people.addButton, { includeHiddenElements: true }),
-    ).toBeTruthy();
+    expect(queryFab()).toBeNull();
+    await fireEvent.press(screen.getByTestId(TestIds.people.emptyAdd));
+    expect(mockPush).toHaveBeenCalledWith('/profile/add-person');
+  });
+
+  it('keeps the floating "+" while contacts load or are checked', async () => {
+    useContactsStore.getState().set({ ...granted, deviceLoaded: false });
+    const { unmount } = await render(<PeopleScreen />);
+    expect(queryFab()).toBeTruthy();
+    await unmount();
+
+    // Skeleton rows show in place of the empty state.
+    useContactsStore.getState().set({ ...granted, matchStatus: 'checking' });
+    await render(<PeopleScreen />);
+    expect(queryFab()).toBeTruthy();
+  });
+
+  it.each(['undetermined', 'denied'] as const)(
+    'contacts %s: with no one listed, the card has the button; with people, both',
+    async (status) => {
+      useContactsStore
+        .getState()
+        .set({ ...granted, permission: { status, canAskAgain: true, limited: false } });
+      const { unmount } = await render(<PeopleScreen />);
+      expect(screen.getByTestId(TestIds.people.addByPhone)).toBeOnTheScreen();
+      expect(queryFab()).toBeNull();
+      await unmount();
+
+      mockRows = [{ phoneE164: '+911', displayName: 'Asha', onKaryavali: true }];
+      await render(<PeopleScreen />);
+      expect(queryFab()).toBeTruthy();
+    },
+  );
+
+  it('keeps the floating "+" when a search finds no one', async () => {
+    useContactsStore.getState().set(granted);
+    mockRows = [{ phoneE164: '+911', displayName: 'Asha', onKaryavali: true }];
+    await render(<PeopleScreen />);
+    await fireEvent.changeText(screen.getByTestId(TestIds.people.searchInput), 'zzz');
+    expect(screen.queryByTestId(TestIds.people.emptyAdd)).toBeNull();
+    expect(queryFab()).toBeTruthy();
   });
 });
