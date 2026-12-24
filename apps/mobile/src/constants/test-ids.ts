@@ -929,6 +929,8 @@ export const TestIds = {
     next: 'viewer.next',
     file: 'viewer.file',
     open: 'viewer.open',
+    /** KD-55: the photo itself, at its final size from the first frame. */
+    photo: 'viewer.photo',
   },
   // ---------------------------------------------------------------------------------------------
   // M2b · mobile-m2b reach section: Inbox (I1), welcome card, push priming, P7, P8. ux-spec

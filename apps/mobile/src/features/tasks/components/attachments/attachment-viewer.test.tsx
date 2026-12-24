@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must use require. */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Image } from 'expo-image';
 import * as React from 'react';
+import { StyleSheet } from 'react-native';
 
 import { toast } from '@/components/ui/toast';
 import { TestIds } from '@/constants/test-ids';
@@ -19,10 +21,19 @@ jest.mock('@/components/ui/toast', () => {
     Toaster: ({ id }: { id?: string }) => <View testID={`toaster-${id ?? 'root'}`} />,
   };
 });
+/** Storage URLs known so far; the viewer sees null for the others. */
+const mockUrls: Record<string, string> = {};
 jest.mock('@/data/attachment-urls', () => ({
-  useStorageUrl: () => ({ url: null, missing: false }),
+  useStorageUrl: (path: string | null, localUri?: string | null) => ({
+    url: localUri ?? (path ? (mockUrls[path] ?? null) : null),
+    missing: false,
+  }),
+  storageUrl: (path: string) => Promise.resolve(`https://files/${path}`),
 }));
-jest.mock('expo-image', () => ({ Image: require('react-native').View }));
+jest.mock('expo-image', () => {
+  const { View } = require('react-native');
+  return { Image: Object.assign(View, { prefetch: jest.fn(() => Promise.resolve(true)) }) };
+});
 jest.mock('react-native-worklets', () => ({
   scheduleOnRN: (fn: (...a: unknown[]) => void, ...args: unknown[]) => fn(...args),
 }));
@@ -268,5 +279,76 @@ describe('AttachmentViewer slideshow (KD-33)', () => {
     expect(screen.getByText('plans.zip')).toBeTruthy();
     await view.rerender(<AttachmentViewer {...props} items={[]} />);
     expect(props.onClose).toHaveBeenCalled();
+  });
+});
+
+describe('AttachmentViewer photo while it loads (KD-55)', () => {
+  const sized = { ...photo, width: 2000, height: 1000 } as AttachmentDoc;
+  const image = () => screen.getByTestId(TestIds.viewer.photo).props;
+  const size = () => {
+    const { width, height } = StyleSheet.flatten(image().style);
+    return { width, height };
+  };
+  beforeEach(() => {
+    for (const key of Object.keys(mockUrls)) delete mockUrls[key];
+    jest.mocked(Image.prefetch).mockClear();
+  });
+
+  it.each([
+    ['with a stored size', sized, 'fill'],
+    ['without one', { ...photo, width: null, height: null } as AttachmentDoc, 'contain'],
+  ])('keeps one size from nothing to thumbnail to full file, %s', async (_, item, fit) => {
+    const { props, view } = await renderViewer({ items: [item] });
+    const before = size();
+    expect(before.width).toBeGreaterThan(0);
+
+    mockUrls[item.thumbPath as string] = 'https://files/thumb';
+    await view.rerender(<AttachmentViewer {...props} />);
+    // A placeholder, never the source; its fit is explicit (expo-image's default shrinks it).
+    expect(image().source).toBeNull();
+    expect(image().placeholder).toEqual({ uri: 'https://files/thumb' });
+    expect(image().placeholderContentFit).toBe(fit);
+    expect(size()).toEqual(before);
+
+    mockUrls[item.storagePath] = 'https://files/full';
+    await view.rerender(<AttachmentViewer {...props} />);
+    expect(image().source).toEqual({ uri: 'https://files/full' });
+    expect(image().placeholder).toEqual({ uri: 'https://files/thumb' });
+    expect(image().placeholderContentFit).toBe(fit);
+    expect(size()).toEqual(before);
+  });
+
+  it('fetches the next and previous photos: thumbnails at once, files after this one', async () => {
+    const other = (id: string) =>
+      ({ ...sized, id, storagePath: `${id}/file`, thumbPath: `${id}/thumb` }) as AttachmentDoc;
+    const items = [other('b1'), other('b2'), other('b3'), other('b4')];
+    mockUrls['b2/file'] = 'https://files/b2/file';
+    await renderViewer({ items, startId: 'b2' });
+    const fetched = () => jest.mocked(Image.prefetch).mock.calls.map(([url]) => url);
+    expect(fetched()).toEqual(['https://files/b3/thumb', 'https://files/b1/thumb']);
+
+    await act(async () => image().onLoadEnd());
+    expect(fetched().slice(2)).toEqual(['https://files/b3/file', 'https://files/b1/file']);
+  });
+
+  it('fetches a photo next to a file card, never the file or one still uploading', async () => {
+    const waiting = { ...sized, id: 'a9', storagePath: 'a9/file', thumbPath: 'a9/thumb' };
+    await renderViewer({
+      items: [sized, pdf, zip, waiting as AttachmentDoc],
+      startId: 'a2',
+    });
+    expect(jest.mocked(Image.prefetch).mock.calls.map(([url]) => url)).toEqual([
+      `https://files/${sized.thumbPath}`,
+      `https://files/${sized.storagePath}`,
+    ]);
+
+    jest.mocked(Image.prefetch).mockClear();
+    screen.unmount();
+    await renderViewer({
+      items: [zip, waiting as AttachmentDoc],
+      startId: 'a3',
+      outbox: { a9: { id: 'a9', state: 'waiting', progress: 0, fileUri: 'blob:9' } as never },
+    });
+    expect(Image.prefetch).not.toHaveBeenCalled();
   });
 });

@@ -49,10 +49,12 @@ import { useBackLayer } from '@/lib/back-layer';
 import { openSystemSettings } from '@/lib/system-settings';
 
 import { fileIcon } from './attachment-tile';
+import { usePreloadNeighbours } from './use-preload-neighbours';
 import { useViewerInput } from './viewer-input';
 import {
   canPage,
   clampScale,
+  fittedSize,
   nextIndex,
   shouldClose,
   slideIndex,
@@ -116,10 +118,12 @@ const BAR_FILL = 'rgba(0,0,0,0.45)';
  * "Open", which downloads and opens the file as a file tile does. Previous / next arrows at the
  * sides (dimmed at the ends), swipe left/right, and on web the arrow keys page; swipe down closes.
  * Over a photo the bars and arrows fade after 3 s (tap the photo to toggle) unless a screen reader
- * is on; over a file they stay. Deleted while open: moves to the next one, or closes after the last.
+ * is on; over a file they stay. A photo has its final size from the first frame, thumbnail or full
+ * file, and the ones next to it are fetched ahead (KD-55). Deleted while open: moves to the next
+ * one, or closes after the last.
  */
 export function AttachmentViewer(props: Props) {
-  const { items, startId, onClose } = props;
+  const { items, startId, outbox, onClose } = props;
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
   const [pos, setPos] = React.useState<{ id: string; index: number }>(() => ({
@@ -143,6 +147,13 @@ export function AttachmentViewer(props: Props) {
   const index = slideIndex(ids, pos);
   const current = index >= 0 ? items[index] : undefined;
   const count = items.length;
+
+  // The photo whose full file has loaded (or failed to).
+  const [loadedId, setLoadedId] = React.useState<string | null>(null);
+  const ready = !!current && (slideKind(current) !== 'image' || loadedId === current.id);
+  const isLocal = React.useCallback((id: string) => !!outbox[id], [outbox]);
+  usePreloadNeighbours(items, index, ready, isLocal);
+
   React.useEffect(() => {
     if (!current) onClose();
   }, [current, onClose]);
@@ -289,9 +300,10 @@ export function AttachmentViewer(props: Props) {
             <ZoomablePhoto
               key={current.id}
               attachment={current}
-              localUri={props.outbox[current.id]?.fileUri ?? null}
+              localUri={outbox[current.id]?.fileUri ?? null}
               label={fmt(AS.viewer.imageLabel, { name: uploader, date, n: index + 1, m: count })}
               zoomRef={zoomRef}
+              onLoaded={() => setLoadedId(current.id)}
               onToggleBar={() => setBarVisible((v) => !v)}
               onSwipe={go}
               onClose={onClose}
@@ -308,7 +320,7 @@ export function AttachmentViewer(props: Props) {
                 n: index + 1,
                 m: count,
               })}
-              status={fileStatus(props.outbox[current.id], props.online)}
+              status={fileStatus(outbox[current.id], props.online)}
               note={props.notes[current.id] ?? null}
               opening={props.opening === current.id}
               onOpen={() => props.onOpenFile(current)}
@@ -530,6 +542,7 @@ function ZoomablePhoto({
   localUri,
   label,
   zoomRef,
+  onLoaded,
   onToggleBar,
   onSwipe,
   onClose,
@@ -538,15 +551,17 @@ function ZoomablePhoto({
   localUri: string | null;
   label: string;
   zoomRef: React.RefObject<((factor: number) => void) | null>;
+  /** The full file is on screen, or could not be loaded. */
+  onLoaded(): void;
   onToggleBar(): void;
   onSwipe(delta: number): void;
   onClose(): void;
 }) {
   const { width, height } = useWindowDimensions();
-  // Full file; the thumbnail stands in until it loads or while the file is not uploaded yet.
+  // The thumbnail stands in, at the photo's final size, until the full file has loaded.
   const full = useStorageUrl(attachment.storagePath, localUri);
   const thumb = useStorageUrl(attachment.thumbPath, null);
-  const uri = full.url ?? thumb.url;
+  const box = fittedSize(attachment, { width, height });
 
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
@@ -655,16 +670,20 @@ function ZoomablePhoto({
         ]}
         onAccessibilityAction={(e) => zoomBy(e.nativeEvent.actionName === 'zoomIn' ? 2 : 0.5)}
       >
-        {uri ? (
-          <Image
-            source={{ uri }}
-            accessibilityIgnoresInvertColors
-            placeholder={thumb.url ? { uri: thumb.url } : undefined}
-            style={{ width, height }}
-            contentFit="contain"
-            cachePolicy="disk"
-          />
-        ) : null}
+        {/* The thumbnail is only ever the placeholder, never the source, and its fit is set: by
+            default expo-image shows a placeholder no larger than its own 512 px, so the photo
+            shrank between the thumbnail and the full file (KD-55). */}
+        <Image
+          testID={TestIds.viewer.photo}
+          source={full.url ? { uri: full.url } : null}
+          placeholder={thumb.url ? { uri: thumb.url } : null}
+          accessibilityIgnoresInvertColors
+          style={box ?? { width, height }}
+          contentFit="contain"
+          placeholderContentFit={box ? 'fill' : 'contain'}
+          cachePolicy="disk"
+          onLoadEnd={full.url ? onLoaded : undefined}
+        />
       </Animated.View>
     </GestureDetector>
   );
