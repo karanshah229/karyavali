@@ -24,6 +24,7 @@ Single home for all product, design, architecture and decision docs. Working nam
 - [architecture/data-model.md](architecture/data-model.md) — Firestore data model (draft)
 - [product/milestones.md](product/milestones.md) — v1 phasing M0 to M4 (approved)
 - [features/whatsapp-share.md](features/whatsapp-share.md) — share a task via WhatsApp
+- [features/planner-comparison.md](features/planner-comparison.md) — what to learn from Microsoft Planner (KD-46, proposals only)
 - [process/decision-conflicts.md](process/decision-conflicts.md) — conflicts found and resolved
 - [process/open-questions.md](process/open-questions.md) — things still to settle
 - [process/play-store.md](process/play-store.md) — Google Play release: Data safety, permissions, listing, store graphics, Play Console steps
