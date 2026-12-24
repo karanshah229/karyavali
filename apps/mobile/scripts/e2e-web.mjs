@@ -204,6 +204,67 @@ try {
     await id('project.screen').waitFor();
     await text('Epsilon').waitFor();
   });
+  await step('the title does not move on focus, typing or blur (KD-53)', async () => {
+    // Where the first line of text starts (a text box has no element for its text: its padding
+    // edge), and the top of the row below, which moves if the title's height changes.
+    const places = async (testId) => {
+      const title = await id(testId).evaluate((el) => {
+        const round = (n) => Math.round(n * 10) / 10;
+        if (el.tagName !== 'TEXTAREA') {
+          const { x, y } = el.firstElementChild.getBoundingClientRect();
+          return { x: round(x), y: round(y) };
+        }
+        const { x, y } = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        const px = (name) => parseFloat(style.getPropertyValue(name));
+        return {
+          x: round(x + px('border-left-width') + px('padding-left')),
+          y: round(y + px('border-top-width') + px('padding-top') - el.scrollTop),
+        };
+      });
+      return { ...title, below: (await id('task.status-pill').boundingBox()).y };
+    };
+    const box = id('task.title-input');
+    const read = id('task.title');
+    const long = `Eta ${'wraps over more than one line '.repeat(5)}`.trim();
+    for (const size of ['wide', 'narrow']) {
+      await page.getByRole('button', { name: 'New task' }).click();
+      await box.waitFor();
+      await page.setViewportSize(VIEWPORTS[size]);
+      await box.blur();
+      await read.waitFor();
+      const before = await places('task.title');
+      await read.click();
+      await box.waitFor();
+      assert.deepEqual(await places('task.title-input'), before, `${size}: on focus`);
+      await box.press('E');
+      assert.deepEqual(await places('task.title-input'), before, `${size}: first letter`);
+      await box.fill('');
+      await box.blur();
+      await read.waitFor();
+      assert.deepEqual(await places('task.title'), before, `${size}: on blur`);
+      // The same for a title that wraps, once saved.
+      await read.click();
+      await box.fill(long);
+      const editing = await places('task.title-input');
+      assert.ok(editing.below > before.below, `${size}: the long title wraps`);
+      await box.press('Enter');
+      await read.getByText(long, { exact: true }).waitFor();
+      // Saving adds the breadcrumb above the title, so compare heights here and places after it.
+      await id('task.breadcrumb-project').waitFor();
+      const saved = await places('task.title');
+      assert.equal(saved.below - saved.y, editing.below - editing.y, `${size}: long title saved`);
+      await read.click();
+      await box.waitFor();
+      assert.deepEqual(await places('task.title-input'), saved, `${size}: long title, on focus`);
+      await box.blur();
+      await read.waitFor();
+      assert.deepEqual(await places('task.title'), saved, `${size}: long title, on blur`);
+      await page.setViewportSize(VIEWPORTS.wide);
+      await page.goBack();
+      await id('project.screen').waitFor();
+    }
+  });
   await step('the Project menu stays open while a typed title waits (KD-2)', async () => {
     await page.getByRole('button', { name: 'New task' }).click();
     await id('task.title-input').fill('Delta');

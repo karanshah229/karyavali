@@ -8,9 +8,17 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useSubmitKeys } from '@/lib/submit-keys';
+import { cn } from '@/lib/utils';
 
 import { useAutosave } from '../hooks/use-autosave';
 import { taskStrings as T } from '../strings';
+
+/**
+ * Shared by the title being read and being edited, so its text stays put when one replaces the
+ * other. On the web the padding fills the 48 px minimum height around one 28 px line: with less, the
+ * read title was centred in the spare 4 px and the text box started at the top (KD-53).
+ */
+const TITLE_BOX = 'min-h-12 py-2 web:py-2.5';
 
 /**
  * Title, editable in place (ux-spec T3): tap to edit, wraps (one line tall until it does, also on
@@ -78,7 +86,10 @@ export function TitleEditor({
           placeholderTextColor={colors.mutedForeground}
           maxLength={LIMITS.taskTitle}
           accessibilityLabel={T.detail.titleLabel}
-          className="min-h-12 py-2 font-semibold text-foreground ios:text-title2-ios android:text-title2-android"
+          className={cn(
+            TITLE_BOX,
+            'font-semibold text-foreground ios:text-title2-ios android:text-title2-android',
+          )}
         />
       ) : (
         <Pressable
@@ -88,7 +99,7 @@ export function TitleEditor({
             setText(value);
             setEditing(true);
           }}
-          className="min-h-12 justify-center py-2"
+          className={cn(TITLE_BOX, 'justify-center')}
           accessibilityRole="button"
           accessibilityLabel={`${T.detail.titleLabel}: ${value || placeholder || ''}`}
         >
