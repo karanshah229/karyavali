@@ -955,7 +955,7 @@ Two views share one screen. Pushed from J1; tab bar visible.
 | Nav bar | Back | "Projects" (iOS) / "←" | — |
 | Nav bar | Title | Project icon (small) + name | Tap title → J5 (Project settings). (Assumption A6.) |
 | Nav bar trailing | Facepile (12.15) | "Members, {n} people" | Shared projects with 2+ members, before ⋯; tap → J12 |
-| Nav bar trailing | ⋯ menu | Label "More" | Group "View": "Board", "List", "Table", "Calendar", "Swimlanes", the current one checked (12A.9, F-5f). Then, after a line (KD-5), "Add a task from another project" (M3), "Project settings", "Pin project"/"Unpin". Members, Archived tasks, Deleted tasks and Archive project are in J5 only (F-5r). Share is for tasks only; there is no project share |
+| Nav bar trailing | ⋯ menu | Label "More" | Group "View": "Board", "List", "Table", "Calendar", "Swimlanes", the current one checked (12A.9, F-5f). Then, after a line (KD-5), "Add a task from another project" (M3), (KD-49) "Nudge everyone" (Owners and Members of a shared, unarchived project, 12.4.13), "Project settings", "Pin project"/"Unpin". Members, Archived tasks, Deleted tasks and Archive project are in J5 only (F-5r). Share is for tasks only; there is no project share |
 | View | — | — | Opens in List until the user picks a view for this project; the pick is remembered per project on this device (F-5a). No view-switcher row: the space goes to content (F-5f) |
 | Sub-header | Search / filter / sort bar (9.9) | Search box "Search in this project" · Filter icon · Sort icon | Search filters the current view as you type. Filter → J4 Filter sheet; Sort → J4 Sort sheet (F-5h: no chips row) |
 | Content | Board view or List view | See below | — |
@@ -1579,6 +1579,26 @@ Purpose: anyone who can change a task's Status, members of the project or not, r
 | History | Not recorded: a nudge changes nothing on the task (our call, KD-39) |
 | Accessibility | The item's label reads both lines ("Nudge, Remind Amit and Priya to finish it"); dimmed, it is announced as disabled with "Nudged today. You can nudge again tomorrow." The Inbox row's label follows 12.3 ("Unread. Karan nudged you: Buy router. Home. 2 minutes ago.") |
 | testIDs | `task.menu-nudge`, `task.nudge-whatsapp` (the alert's "Send on WhatsApp") |
+
+#### 12.4.13 Nudge everyone (KD-49)
+
+Purpose: an Owner or Member reminds everyone with open work in a project at once (owner's ticket KD-49: "Project level nudge all open tickets feature"). Built on a nudge of several tasks of one project (the same checks as 12.4.12 for each task), so a later bulk Nudge of selected tasks (KD-48) can reuse it.
+
+| Aspect | Spec |
+|---|---|
+| Where | J3 ⋯ menu, after "Add a task from another project", before "Project settings": "Nudge everyone" (bell-ring icon), with a second line |
+| Who sees it | The project's Owners and Members (owner's default; one shared check, `PROJECT_NUDGE_ROLES`, the owner may change). Not Viewers, not people only assigned to tasks (they don't see J3), not on archived projects, not on the Personal project |
+| Which tasks | Open (Status not done), live, unarchived tasks of the project, subtasks included, never Linked tasks, with at least one assignee other than the person who nudges who has not done their part (Everyone completes) and can see the task. Tasks this person already nudged today with T3's Nudge are left out |
+| Second line | "Remind {n} people about their open tasks" (1: "Remind 1 person …", people on Karyavali). When everyone left is not on Karyavali yet: "On WhatsApp: {n} people not on Karyavali yet" |
+| Dimmed | With the reason as its second line, not choosable: "No open tasks with someone to nudge"; after a nudge, "Nudged everyone today. You can nudge again tomorrow." until the next day of the person who nudged (their time zone when they nudged) |
+| Confirm | Alert "Nudge {n} people about {m} open tasks?" ("Nudge 1 person about 1 open task?"), body "Each person gets one reminder in their Inbox for all their tasks.", plus "{k} people not on Karyavali yet can get it on WhatsApp after." when there are some; "Cancel" · "Nudge" (not destructive). Counts are what the app sees; the server checks again |
+| Tap Nudge | Needs a connection ("Connect to the internet to nudge."). The server (callable `nudgeProject`) sends it; toast "Nudged {n} people". When some people are not on Karyavali yet, an alert instead: "Nudged {n} people" / "Not on Karyavali yet: {names}. Send them a reminder on WhatsApp?" / "Send on WhatsApp" · "Not now". When nobody left is on Karyavali, the item opens the WhatsApp list directly and nothing is sent. Same day again (another phone, the web): toast "You already nudged everyone today. You can nudge again tomorrow."; other failures "Couldn't nudge. Try again." |
+| WhatsApp list | Sheet "Remind on WhatsApp": one row per person not on Karyavali yet (avatar, name, "{n} open tasks"; "No phone number" and disabled without a number). Tapping a row opens WhatsApp to them with "Hi {name}, a reminder about your open tasks in *{project}*:" and one "• {title}" line per task (at most 10, then "…and {n} more"), then the install link; the row then shows a check and "Sent" and the sheet stays open for the next one. "Done" closes it. No History line |
+| What they get | ONE Inbox row and ONE push per person, not one per task (16.3): "**{actor}** nudged you about {n} tasks in **{project}**" / push "{actor} nudged you" · "{n} tasks in {project}". With one task: "**{actor}** nudged you about **{task}** in **{project}**", push like 12.4.12, and the row opens that task. Several tasks: tap opens J3 with the People filter set to them ("Filtered", as J12 "Show their tasks"), or My Tasks for people only assigned to tasks there. Push on the Reminders channel and the "Due date reminders" switch. Not mergeable |
+| Limit | Once per project per day for each person who nudges, checked by the server (`people/{pid}/projectNudges/{projectId}`). Every task it covered counts as nudged today for that person (T3's Nudge dims "Nudged today"), so nobody gets the same task twice from one person in a day |
+| History | Not recorded (as 12.4.12) |
+| Accessibility | The item reads both lines ("Nudge everyone, Remind 6 people about their open tasks"); dimmed, it is announced as disabled with its reason. The alert follows §7. Each WhatsApp row reads "{name}, {n} open tasks", plus ", Sent" after. Works at 200% text (lines wrap) and in dark mode |
+| testIDs | `project.menu-nudge-everyone`, `project.nudge-everyone-confirm`, `project.nudge-everyone-cancel`, `project.nudge-everyone-whatsapp` (the alert's "Send on WhatsApp"), `project.nudge-whatsapp-sheet`, `project.nudge-whatsapp-{personId}` |
 
 ### 12.5 T10 People picker (sheet)  M2a
 
@@ -3688,6 +3708,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | Due reminder | Assignees (the creator when unassigned) whose part is not done, task not in a Done status | {task} is due today · {task} is due at {time} · {task} is due tomorrow | {project} | **{task}** is due today · …at {time} · …tomorrow | Due date reminders |
 | Number changed (local) | You (written by the app) | — | — | **{name}**'s number changed. Review | Inbox only |
 | Nudged (KD-39) | Assignees on Karyavali whose part is not done, except the person who nudges (anyone who can change the task's Status, members or not); never the rest of the #7 set | {actor} nudged you | {task} · {project} · Due {date} | **{actor}** nudged you: **{task}** | Due date reminders (Reminders channel) |
+| Nudged about several tasks (KD-49 "Nudge everyone") | Each person on Karyavali with open tasks in the project whose part is not done, except the person who nudges; ONE row and push per person, however many tasks | {actor} nudged you | {n} tasks in {project} (one task: {task} · {project} · Due {date}) | **{actor}** nudged you about {n} tasks in **{project}** (one task: **{actor}** nudged you about **{task}** in **{project}**) | Due date reminders (Reminders channel) |
 
 Never notified: reactions, relations, attachments added outside a comment, cover changes, part done or not done, completion mode changes, History-only edits (title, dates, priority, tags, notes, checklist).
 
