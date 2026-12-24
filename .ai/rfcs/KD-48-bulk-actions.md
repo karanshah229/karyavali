@@ -1,6 +1,6 @@
 # KD-48 · Bulk actions on tasks
 
-**Task:** KD-48 · **Status:** In review · **Started:** 2026-12-24 · **PR:** (link) · **Approved:**
+**Task:** KD-48 · **Status:** In review · **Started:** 2026-12-24 · **PR:** [#30](https://github.com/karanshah229/karyavali/pull/30) · **Approved:**
 
 Select many tasks, then change them all at once. The selection bar takes the place of the search, filter and sort
 row; filters stay on. All 16 actions from [features/bulk-actions.md](../features/bulk-actions.md) are covered, in
