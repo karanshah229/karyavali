@@ -193,8 +193,8 @@ it. Deleting both separately would stop the subtask from coming back with its pa
 ### Notifications
 
 One Inbox row and at most one push per person: "Asha moved 6 tasks to Done". Tapping it opens a list of those tasks.
-The list has every task, however many. Someone with only one task in the change gets today's ordinary notification. Each person's notification settings apply
-as today. If the app loses its connection in the middle of a very large change, a person can get two: one for the first
+The list has every task, however many. Someone with only one task in the change gets today's
+ordinary notification. Each person's notification settings apply as today. If the app loses its connection in the middle of a very large change, a person can get two: one for the first
 part and one for the rest. Actions that notify nobody today still notify nobody.
 
 ## 4. Design
@@ -225,7 +225,6 @@ flowchart TD
 - **`people/{pid}/bulkJobs/{jobId}`** (new): action, target, progress and result of a server job. The task ids sit in
   pages under it, because one Firestore document holds at most 1 MiB. The Inbox list of tasks is stored in pages for the
   same reason.
-
 - No migration for tasks. Old tasks and old app versions work without these fields. Records are deleted after 7 days.
 
 ### Security rules
@@ -268,7 +267,6 @@ them and keeps it as a rules test.
 - **Nudge** uses `nudgeSelectedTasks()`, which is on `main` since KD-49. Two changes: `NUDGE_TASKS_MAX` (100 ids per call)
   is removed and the call gets a longer time limit; and because it handles one project per call, the rows of a selection
   across projects are merged into one per person. One nudge per task per day stays, as it protects the people nudged.
-
 - **Export** accepts a list of task ids and checks that the caller can see each one.
 
 ### Rules can run as often as needed
@@ -286,13 +284,14 @@ The pause at 100 runs an hour is removed, not just counted differently:
 
 **Can a rule loop without the pause?** From reading the code: no. Rules start only on a person's change, and a rule's own write
 carries a stamp that marks it as a rule's. Bulk edits are a person's changes, so each task starts its rules once. A
-repeated delivery of the same event finds its recent-run record and stops. Two small gaps should be closed in the same
+repeated delivery of the same event finds its recent-run record and stops. Three small gaps should be closed in the same
 slice, each with a test:
 
 | Gap | Effect today | Fix |
 |---|---|---|
 | When a rule's write makes the server complete an "everyone completes" task, that follow-up write has no stamp and counts as a person's | Can start rules one more time. It ends by itself, because it needs a newly added person each round | Stamp the follow-up as the server's when a rule caused it |
 | Two deliveries of one event at the same moment can both pass the recent-run check | The rule's change is written twice | Create the run record only if it does not exist, so the second one fails |
+| Only the newest `RULE_LIMITS.keptRuns` run records are kept, and older ones are deleted right after each run. In a change of hundreds of tasks, the record that stops a repeated delivery can already be gone | The rule can run a second time on that task. It cannot loop, but it could overwrite a change made in between | Delete run records only once they are a day old; the screen still shows the newest ones |
 
 ### What very large selections cost
 
@@ -368,7 +367,7 @@ its texts in all four languages.
 
 | # | Slice | Done when (and how it is checked) | Needs | Size |
 |---|---|---|---|---|
-| 1 | No limit on rule runs | A rule runs 300 times in an hour and stays on; rules paused with "too often" are on again; both loop gaps have a test (shared and function tests) | none | S |
+| 1 | No limit on rule runs | A rule runs 300 times in an hour and stays on; rules paused with "too often" are on again; all three gaps have a test (shared and function tests) | none | S |
 | 2 | Select, Change Status, Complete / Reopen (1, 2) | Holding a task selects on every screen, and dragging on the Board still works; everything in today's task menu can still be reached on a phone; the Select button shows only on wide layouts; TalkBack can start selecting; the filter stays visible; 1,000 tasks change, also offline and after closing the app half way; a refused group is reported and can be tried again; each person gets one notification (rules, function and app tests) | 1 | L |
 | 3 | Archive, Delete, Restore (9, 10, 11) | A Member restores one and many deleted tasks and a Viewer cannot; subtasks come back with their parent (rules tests) | 2 | M |
 | 4 | Assign, Unassign, Unassign me (3, 4) | A person given 6 tasks gets one notification; an assignee who cannot edit can leave their tasks | 2 | M |
