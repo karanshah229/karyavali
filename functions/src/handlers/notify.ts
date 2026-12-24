@@ -100,7 +100,7 @@ function idArg(v: unknown, name: string): string {
 /**
  * KD-39 Nudge (T3 ⋯ "Nudge"). Request: NudgeRequest; result: NudgeResult. Errors carry
  * `details.code` from NUDGE_ERROR_CODES: `not-found` (not_found), `permission-denied`
- * (cannot_edit: only people who can edit the task nudge), `resource-exhausted` (already_nudged:
+ * (cannot_nudge: only people who can change the task's Status nudge), `resource-exhausted` (already_nudged:
  * once per task per day per person who nudges),
  * `failed-precondition` for the rest.
  */
@@ -116,7 +116,7 @@ export const nudgeTask = onCall(async (request): Promise<NudgeResult> => {
       throw new HttpsError(
         err.code === 'not_found'
           ? 'not-found'
-          : err.code === 'cannot_edit'
+          : err.code === 'cannot_nudge'
             ? 'permission-denied'
             : err.code === 'already_nudged'
               ? 'resource-exhausted'

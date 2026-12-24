@@ -1,7 +1,11 @@
 /**
  * KD-39 Nudge: people/{pid}/nudges/{taskId} is written only by the nudgeTask callable (Admin
  * SDK), so the once-a-day limit can't be reset from a phone. Its owner may read it. Each person
- * who can edit a task keeps their own state, so two of them can each nudge it the same day.
+ * who may nudge keeps their own state, so two of them can each nudge it the same day.
+ *
+ * Who may nudge (shared `canNudge`) is whoever these rules let change the task's Status: Owners and
+ * Members (`editorUpdate`), and assignees whatever their role, members or not (`assigneeUpdate`).
+ * The last test pins the two together for each kind of person.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -11,8 +15,23 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { deleteDoc, doc, getDoc, setDoc, updateDoc, type Firestore } from 'firebase/firestore';
-import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import {
+  deleteDoc,
+  doc,
+  getDoc,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  type Firestore,
+} from 'firebase/firestore';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  canNudge,
+  defaultColumns,
+  moveTask,
+  replaceServerTime,
+  type Role,
+} from '@karyavali/shared';
 
 let env: RulesTestEnvironment;
 
@@ -82,5 +101,81 @@ describe('KD-39 nudges', () => {
     );
     await assertFails(updateDoc(doc(as('bob'), 'people/bob/nudges/T1'), { dayKey: '2026-12-01' }));
     await assertFails(deleteDoc(doc(as('bob'), 'people/bob/nudges/T1')));
+  });
+  it('canNudge matches who the rules let move the Status, members of the project or not', async () => {
+    const columns = defaultColumns();
+    const task = {
+      kind: 'task',
+      title: 'Fix the gate',
+      description: '',
+      columnId: 'todo',
+      statusCategory: 'open',
+      order: 'a0',
+      priority: null,
+      tagIds: [],
+      assigneeIds: ['carol', 'vera'],
+      responsibleIds: ['carol', 'vera'],
+      completion: { mode: 'all', doneBy: {} },
+      creatorId: 'alice',
+      archived: false,
+      deletedAt: null,
+      parentId: null,
+      ancestorIds: [],
+      checklist: [],
+      lastModifiedBy: 'alice',
+    };
+    // alice Owner, bob Member (not assigned), vera assigned Viewer, erin unassigned Viewer,
+    // carol assigned and not a member (task-only, no members doc), zed a stranger.
+    const roles: Record<string, Role | null> = {
+      alice: 'owner',
+      bob: 'member',
+      vera: 'viewer',
+      erin: 'viewer',
+      carol: null,
+      zed: null,
+    };
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      await setDoc(doc(db, 'projects/P'), {
+        name: 'Home',
+        description: null,
+        key: 'HOME',
+        nextNumber: 9,
+        ownerId: 'alice',
+        memberIds: ['alice', 'bob', 'vera', 'erin'],
+        columns,
+        tags: {},
+        defaultCompletionMode: 'any',
+        archived: false,
+        lastModifiedBy: 'alice',
+      });
+      for (const [pid, role] of Object.entries(roles))
+        if (role)
+          await setDoc(doc(db, `projects/P/members/${pid}`), {
+            role,
+            state: 'active',
+            addedBy: 'alice',
+            via: 'invite',
+          });
+      await setDoc(doc(db, 'projects/P/tasks/T1'), task);
+    });
+    for (const [pid, role] of Object.entries(roles)) {
+      const may = canNudge(task, pid, role);
+      expect(may, pid).toBe(['alice', 'bob', 'vera', 'carol'].includes(pid));
+      const move = updateDoc(
+        doc(as(pid), 'projects/P/tasks/T1'),
+        replaceServerTime(
+          moveTask({
+            project: { columns },
+            task: task as unknown as Parameters<typeof moveTask>[0]['task'],
+            columnId: 'doing',
+            order: 'b0',
+            actorId: pid,
+          }),
+          serverTimestamp(),
+        ),
+      );
+      await (may ? assertSucceeds(move) : assertFails(move));
+    }
   });
 });

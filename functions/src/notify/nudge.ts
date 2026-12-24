@@ -1,7 +1,9 @@
 /**
- * KD-39 Nudge (T3 ⋯ "Nudge"): anyone who can edit an open task reminds its assignees to finish it.
- * Every rule is checked here, not only in the app: the caller can edit the task (their project
- * role is Owner or Member: the 12.1 edit right, firestore.rules `editorUpdate` → `canEdit`), the
+ * KD-39 Nudge (T3 ⋯ "Nudge"): anyone who can change an open task's Status reminds its assignees to
+ * finish it, members of the project or not. Every rule is checked here, not only in the app: the
+ * caller can change the task's Status (12.1; firestore.rules: their project role is Owner or
+ * Member, `canEdit`, or they are one of the task's assignees, `isTaskPerson`, whatever their role
+ * and whether or not they are a member), the
  * task is a live, open (not done), unarchived task (not a Linked task) in an unarchived project,
  * and the caller has not nudged it yet today in their time zone. Then each assignee other than
  * the caller who is on Karyavali, can see the task and has not done their part gets an Inbox row
@@ -45,7 +47,7 @@ export class NudgeError extends Error {
 
 const MESSAGES: Record<NudgeErrorCode, string> = {
   not_found: 'Task not found',
-  cannot_edit: 'Only people who can edit this task can nudge',
+  cannot_nudge: "Only people who can change this task's Status can nudge",
   linked_task: "A Linked task can't be nudged",
   not_open: 'Only open tasks can be nudged',
   project_archived: 'The project is archived',
@@ -98,7 +100,9 @@ export async function nudgeTask(db: Firestore, input: NudgeInput): Promise<Nudge
   };
   // Someone who can't see the task (removed from the project, unassigned) learns nothing about it.
   if (!canSeeTask(callerId, task, memberIds)) fail('not_found');
-  // The edit right: the same check as firestore.rules hasRole(projectId, ['owner', 'member']).
+  // The change-Status right, as firestore.rules decide it: hasRole(projectId, ['owner',
+  // 'member']) from the members doc, or the caller in the task's assigneeIds (isTaskPerson;
+  // task-only assignees have no members doc). `nudgeBlocker` combines the two via taskAccess.
   const role = member.exists ? roleOf(member.get('role')) : null;
   const blocker = nudgeBlocker(nudgeable, callerId, role);
   if (blocker) fail(blocker);

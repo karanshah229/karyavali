@@ -1,7 +1,10 @@
 /**
- * KD-39 Nudge: anyone who can edit an open task reminds its assignees to finish it (T3 ⋯
- * "Nudge"). "Can edit" is the task edit right of ux-spec 12.1 (`taskPermissions(taskAccess(..))
- * .edit`: the project's Owner or a Member; firestore.rules `editorUpdate` → `canEdit(projectId)`).
+ * KD-39 Nudge: anyone who can change an open task's Status reminds its assignees to finish it (T3
+ * ⋯ "Nudge"), members of the project or not. That is the change-Status right of ux-spec 12.1
+ * (`taskPermissions(taskAccess(..)).changeStatus`): the project's Owner and Members, and anyone
+ * assigned to the task (Viewers and people outside the project included); firestore.rules let the
+ * same people move the Status (`editorUpdate` → `canEdit(projectId)`, or `assigneeUpdate` →
+ * `isTaskPerson()`: the caller is in the task's `assigneeIds`).
  * The `nudgeTask` callable checks everything here again on the server and fans out an Inbox row
  * and a push ("{actor} nudged you: {task}") to each assignee other than the nudger who is on
  * Karyavali and has not done their part. Once per task per day per person who nudges, in their
@@ -31,7 +34,7 @@ export interface NudgeResult {
 /** `failed-precondition` / `not-found` / `permission-denied` details.code of `nudgeTask`. */
 export const NUDGE_ERROR_CODES = [
   'not_found',
-  'cannot_edit',
+  'cannot_nudge',
   'linked_task',
   'not_open',
   'project_archived',
@@ -74,22 +77,24 @@ export function nudgeTargets(task: NudgeTask, callerId: PersonId): PersonId[] {
 }
 
 /**
- * Can `callerId` edit this task (ux-spec 12.1)? The same right as the app's T3 `taskRights().edit`
- * and firestore.rules `editorUpdate` (`canEdit(projectId)`): the caller's project role is Owner or
- * Member. Viewers and people with task-only access (assigned, not a member) can't edit, so they
- * can't nudge. `role` is the caller's `projects/{p}/members/{caller}.role` (null if none).
+ * May `callerId` nudge this task? Whoever can change its Status (ux-spec 12.1; the app's T3
+ * `taskRights().changeStatus`): their project role is Owner or Member (firestore.rules
+ * `canEdit(projectId)`), or they are one of its assignees whatever their role, members of the
+ * project or not (`isTaskPerson()`). Unassigned Viewers, people who are only responsible, and
+ * strangers can't. `role` is the caller's `projects/{p}/members/{caller}.role` (null if none:
+ * a task-only assignee has no members doc).
  */
-export function canNudgeAsEditor(
+export function canNudge(
   task: Pick<NudgeTask, 'assigneeIds' | 'responsibleIds'>,
   callerId: PersonId,
   role: Role | null | undefined,
 ): boolean {
-  return taskPermissions(taskAccess(role, task, callerId)).edit;
+  return taskPermissions(taskAccess(role, task, callerId)).changeStatus;
 }
 
 /**
  * Why `callerId` can't nudge this task (null = they can, if `nudgeTargets` is not empty):
- * only someone who can edit it, only an open (not done), live, unarchived task of its own project.
+ * only someone who can change its Status, only an open (not done), live, unarchived task of its own project.
  */
 export function nudgeBlocker(
   task: NudgeTask | null,
@@ -99,7 +104,7 @@ export function nudgeBlocker(
   if (!task) return 'not_found';
   if (task.deletedAt != null || task.movedTo != null) return 'not_found';
   if (task.kind === 'mirror') return 'linked_task';
-  if (!canNudgeAsEditor(task, callerId, role)) return 'cannot_edit';
+  if (!canNudge(task, callerId, role)) return 'cannot_nudge';
   if (task.statusCategory === 'done' || task.archived === true) return 'not_open';
   if (nudgeTargets(task, callerId).length === 0) return 'no_assignees';
   return null;

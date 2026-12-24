@@ -3,7 +3,7 @@ import {
   INBOX_PUSH_CATEGORY,
   INBOX_SENTENCES,
   INBOX_TYPES,
-  canNudgeAsEditor,
+  canNudge,
   nudgeBlocker,
   nudgedToday,
   nudgeEventKey,
@@ -31,7 +31,7 @@ describe('KD-39 nudge', () => {
     expect(nudgeTargets(task({ completion: null }), 'me')).toEqual(['a', 'b']);
   });
 
-  it('anyone who can edit nudges an open, live task of its own with someone to nudge', () => {
+  it('anyone who can change its Status nudges an open, live task of its own with someone to nudge', () => {
     expect(nudgeBlocker(task(), 'me', 'owner')).toBeNull();
     expect(nudgeBlocker(null, 'me', 'owner')).toBe('not_found');
     expect(nudgeBlocker(task({ deletedAt: { seconds: 1 } }), 'me', 'owner')).toBe('not_found');
@@ -47,20 +47,24 @@ describe('KD-39 nudge', () => {
     ).toBe('no_assignees');
   });
 
-  it('follows the task edit right (12.1): Owners and Members, not Viewers or task-only people', () => {
+  it('follows the change-Status right (12.1): Owners, Members and assignees, members or not', () => {
     // A Member who did not create the task nudges like its creator.
     expect(nudgeBlocker(task(), 'm', 'member')).toBeNull();
     expect(nudgeTargets(task(), 'm')).toEqual(['a', 'b']);
     // An assigned Member nudges the other assignees, never themself.
     expect(nudgeBlocker(task(), 'a', 'member')).toBeNull();
     expect(nudgeTargets(task(), 'a')).toEqual(['b']);
-    // Viewers (assigned or not) and assignees outside the project can't edit the task.
-    expect(nudgeBlocker(task(), 'v', 'viewer')).toBe('cannot_edit');
-    expect(nudgeBlocker(task(), 'a', 'viewer')).toBe('cannot_edit');
-    expect(nudgeBlocker(task(), 'a', null)).toBe('cannot_edit');
-    expect(nudgeBlocker(task(), 'x', undefined)).toBe('cannot_edit');
-    expect(canNudgeAsEditor(task(), 'm', 'owner')).toBe(true);
-    expect(canNudgeAsEditor(task({ responsibleIds: ['r'] }), 'r', null)).toBe(false);
+    // An assigned Viewer and an assignee outside the project (no members doc) nudge too.
+    expect(nudgeBlocker(task(), 'a', 'viewer')).toBeNull();
+    expect(nudgeBlocker(task(), 'b', null)).toBeNull();
+    expect(nudgeTargets(task(), 'b')).toEqual(['a']);
+    // Unassigned Viewers, people only responsible, and strangers can't.
+    expect(nudgeBlocker(task(), 'v', 'viewer')).toBe('cannot_nudge');
+    expect(nudgeBlocker(task(), 'x', null)).toBe('cannot_nudge');
+    expect(nudgeBlocker(task(), 'x', undefined)).toBe('cannot_nudge');
+    expect(canNudge(task(), 'm', 'owner')).toBe(true);
+    expect(canNudge(task(), 'a', null)).toBe(true);
+    expect(canNudge(task({ responsibleIds: ['r'] }), 'r', null)).toBe(false);
   });
 
   it('counts one nudge per day in the time zone it was sent in', () => {
