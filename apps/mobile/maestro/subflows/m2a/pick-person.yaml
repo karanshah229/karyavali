@@ -5,6 +5,16 @@ appId: com.karyavali.app
 # Let the sheet finish opening: a tap while it still slides up landed below the field once and
 # the sheet closed (two-device run, 2026-12-06).
 - waitForAnimationToEnd
+# Clear an earlier search with the field's own clear button: at 200% font the tap on the field can
+# put the cursor inside the old text, and eraseText then deletes only what is before it (Pixel
+# 2026-12-24: "Ravi Contact" became "Not Joined Contactct").
+- runFlow:
+    when:
+      visible:
+        id: 'people-picker.search-clear'
+    commands:
+      - tapOn:
+          id: 'people-picker.search-clear'
 - tapOn:
     id: 'people-picker.search'
 - eraseText: 30
