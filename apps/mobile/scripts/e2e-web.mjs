@@ -612,7 +612,8 @@ try {
       return !Object.keys(outbox.state?.entries ?? {}).length;
     });
     try {
-      for (const size of ['narrow', 'wide']) {
+      // Wide first: a 512 px thumbnail shows its own size only where the photo is larger than that.
+      for (const size of ['wide', 'narrow']) {
         await page.setViewportSize(VIEWPORTS[size]);
         await page.reload();
         await tiles.nth(1).locator('img').waitFor();
