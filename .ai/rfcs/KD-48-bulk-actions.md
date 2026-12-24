@@ -1,6 +1,6 @@
 # KD-48 · Bulk actions on tasks
 
-**Task:** KD-48 · **Status:** In review · **Started:** 2026-12-24 · **PR:** [#30](https://github.com/karanshah229/karyavali/pull/30) · **Approved:**
+**Task:** KD-48 · **Status:** Approved · **Started:** 2026-12-24 · **PR:** [#30](https://github.com/karanshah229/karyavali/pull/30) · **Approved:** 2026-12-24
 
 Select many tasks, then change them all at once. The selection bar takes the place of the search, filter and sort
 row; filters stay on. All 16 actions from [features/bulk-actions.md](../features/bulk-actions.md) are covered, in
@@ -13,8 +13,8 @@ opening or long-pressing each one. The only exceptions are "Archive all done tas
 as read" in the Inbox. The people assigned would also get one notification per task.
 
 The owner's brief on KD-48: "Come up with a list of bulk actions that can be performed on tickets. Eg: Delete,
-archive, move, nudge, etc." The owner has since chosen all 16 actions, no limits on
-how many tasks or rule runs, and equal rights for everyone who can edit.
+archive, move, nudge, etc." The owner has since chosen all 16 actions, no limits on how many tasks or rule runs, and
+equal rights for everyone who can edit.
 
 ## 2. Goals and non-goals
 
@@ -27,14 +27,15 @@ Goals:
 - Let Owners **and Members** restore deleted tasks, one at a time or many.
 
 Non-goals (not built under this RFC):
-- Undo after a bulk change (K9 is OUT; a wrong change is fixed with the opposite action or Restore) and keyboard shortcuts (K5 is OUT).
+- Undo after a bulk change (K9 is OUT; a wrong change is fixed with the opposite action or Restore) and keyboard
+  shortcuts (K5 is OUT).
 - A checkbox on hover on web. The owner dropped it.
 - Selecting in Calendar, where a long-press already drags the date.
 - Bulk changes to Relations, subtasks, custom fields or who completes a task; one WhatsApp message for many tasks.
 
-Inventory rows touched on approval: J8 Bulk edit (OUT → IN), J10 Deleted tasks (who can restore), J1 Rules (no pause for
-running often). Neither file is
-changed by this PR.
+Inventory rows touched: J8 Bulk edit (OUT → IN) and J1 Automation rules (stays IN, no pause for running often). Who can
+restore deleted tasks has no inventory row; it is in the decisions log and changes the Deleted tasks screen (J10 in the
+ux-spec).
 
 ## 3. What the user sees
 
@@ -192,10 +193,12 @@ it. Deleting both separately would stop the subtask from coming back with its pa
 
 ### Notifications
 
-One Inbox row and at most one push per person: "Asha moved 6 tasks to Done". Tapping it opens a list of those tasks.
-The list has every task, however many. Someone with only one task in the change gets today's
-ordinary notification. Each person's notification settings apply as today. If the app loses its connection in the middle of a very large change, a person can get two: one for the first
-part and one for the rest. Actions that notify nobody today still notify nobody.
+One Inbox row and at most one push per person: "Asha moved 6 tasks to Done". Tapping it opens a list of those tasks,
+however many there are. Someone with only one task in the change gets today's ordinary notification. Each person's
+notification settings apply as today, and actions that notify nobody today still notify nobody.
+
+If the app loses its connection in the middle of a very large change, a person can get two: one for the first part and
+one for the rest.
 
 ## 4. Design
 
@@ -340,7 +343,7 @@ and 5 writes per task; a matching rule adds about 11 more operations.
 | Run every bulk change on the server | Loses offline use and the instant response that single edits have |
 | Merge notifications by waiting a few seconds after each write | Slow functions would split one change into several pushes, and every ordinary notification would be delayed |
 | One "changed 20 tasks" History entry | Each task must keep its own full History |
-| Holding a task opens the menu, with Select at the top | One more tap every time, and not what people expect from other apps. See question 1 |
+| Holding a task opens the menu, with Select at the top | One more tap every time, and not what people expect from other apps. The owner chose selecting straight away |
 | A Select button on phones too | The owner does not want it there |
 | A limit of 100 tasks | The owner wants no limit. The price is that a large change can partly fail |
 | Edits as server jobs too | They would no longer work offline or show at once |
@@ -348,13 +351,12 @@ and 5 writes per task; a matching rule adds about 11 more operations.
 
 ## 6. Open questions
 
-1. On phones, should holding a task start selecting straight away, with its menu moved into the bar and More? **Default:
-   yes.** It is what people know from mail and photo apps. The price: Archive, Pin and Delete for a single task take one
-   more tap than today. The alternative keeps the menu and puts "Select" at the top of it, which costs one more tap every
-   time someone selects.
+None left.
 
 Answered:
 
+- On phones, should holding a task start selecting straight away, with its menu moved into the bar and More? **Yes**
+  ("Straight away. Other things look fine"). The price: Archive, Pin and Delete for a single task take one more tap.
 - Limits on selected tasks and rule runs: **none** ("Remove all limits - any number of selections and runs is fine.").
 - Can Viewers select? **Yes**, with only the actions they have access to.
 - Shift-click on web ticks every row between the last ticked row and this one, in List, Table, My Tasks and Search. The
@@ -362,8 +364,8 @@ Answered:
 
 ## 7. Slices
 
-Slice 1 comes first because bulk changes would otherwise pause rules; the rest are in order of value. Every slice is also checked in light, dark and at 200% text, on the Pixel and in a browser, and has
-its texts in all four languages.
+Slice 1 comes first because bulk changes would otherwise pause rules; the rest are in order of value. Every slice is
+also checked in light, dark and at 200% text, on the Pixel and in a browser, and has its texts in all four languages.
 
 | # | Slice | Done when (and how it is checked) | Needs | Size |
 |---|---|---|---|---|
@@ -381,10 +383,12 @@ Release order inside a slice: rules and functions first, then the app, so older 
 
 ## 8. Decisions
 
-Settled by the owner before this RFC. They go to features/decisions-log.md on approval:
+Settled by the owner and logged in [features/decisions-log.md](../features/decisions-log.md):
 
 - Build all 16 actions.
 - No limit on how many tasks one change covers, or on how often a rule runs. The pause at 100 runs an hour is removed.
+- On touch, holding a task starts selecting straight away; its menu moves into the bar and More. On the Board, hold and
+  move still drags.
 - No Select button on phones; it shows on wide layouts. Viewers can select, with the actions they have access to.
 - Anyone who can edit can use bulk actions, including Restore. Owners and Members can restore deleted tasks, one or
   many. Rights that are wider today (Change Status by assignees, Pin, Unassign me) stay.
@@ -394,7 +398,15 @@ Settled by the owner before this RFC. They go to features/decisions-log.md on ap
 
 | # | Subtask | Status | Released in | Notes |
 |---|---|---|---|---|
-| 1–9 | Created on approval | To do | | |
+| 1 | No limit on rule runs (key to be added) | To do | | |
+| 2 | Select, Change Status, Complete / Reopen (1, 2) (key to be added) | To do | | |
+| 3 | Archive, Delete, Restore (9, 10, 11) (key to be added) | To do | | |
+| 4 | Assign, Unassign, Unassign me (3, 4) (key to be added) | To do | | |
+| 5 | Due date, Priority, Tags, Pin (5, 6, 7, 8) (key to be added) | To do | | |
+| 6 | Nudge (12) (key to be added) | To do | | |
+| 7 | Server jobs, Move to another project (13) (key to be added) | To do | | |
+| 8 | Make a copy, Show in another project (14, 15) (key to be added) | To do | | |
+| 9 | Export (16) (key to be added) | To do | | |
 
 ## Changelog
 
@@ -402,3 +414,5 @@ Settled by the owner before this RFC. They go to features/decisions-log.md on ap
 - 2026-12-24 · Revised after the owner's review: no Select button on phones (holding a task selects), no limit on selected
   tasks, the rule pause removed in its own slice, copies and Linked tasks as server jobs, KD-49's nudge now on `main`.
   Phone mockups redrawn.
+- 2026-12-24 · Approved by the owner. Question 1 answered: holding a task selects straight away. Decisions logged,
+  inventory updated, one Progress row per slice.
