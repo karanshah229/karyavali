@@ -153,6 +153,7 @@ Same pattern as M1/M2a. First run on b5212f5 (2026-12-05); results and open app 
 | `m2b-saved-filters.yaml` | m2b, board | J4 High → "Save filter" dialog → saved chip; Reset; chip re-applies; long-press → Delete |
 | `m2b-notification-settings.yaml` | m2b, profile | P7 switches checked state, kept after reopening; reminders off hides "Remind me"; lead menu |
 | `m2b-nudge.yaml` | m2b, task, two-user | KD-39: user 1 adds Ravi Contact (user 2) as a Member; no Nudge without assignees; user 1 assigns themself, Ravi Contact and Not Joined Contact, ⋯ → Nudge ("Remind … to finish it") → alert "Nudged Ravi Contact" with the WhatsApp offer for the other ("Not now"); the item is then dimmed ("Nudged today…"); user 2's Inbox row "… nudged you: …" opens the task, and user 2 (a Member, not the creator) nudges it too the same day (user 1 and user 5, whom user 2 sees by masked number, not themself; then dimmed); user 1's Inbox gets user 2's nudge |
+| `kd49-nudge-everyone.yaml` | m2b, project, two-user | KD-49: J3 ⋯ "Nudge everyone" dimmed with nothing to nudge; user 1 adds Ravi Contact as a Member and two tasks for him (one also for Not Joined Contact); the item says "Remind 1 person about their open tasks", the confirm "Nudge 1 person about 2 open tasks?" (Cancel sends nothing), Nudge → alert "Nudged 1 person" with the WhatsApp offer ("Not now"); the item and T3's Nudge are then dimmed; user 2 has ONE Inbox row "… nudged you about 2 tasks in …" that opens the project filtered to them |
 | `m3-views.yaml` | m3, board | More ▾ → Table (rows, "2 tasks"), Calendar ("No due date · 1"), Swimlanes, back to Board |
 | `m3-time-repeat.yaml` | m3, task | T20 30m from Add details (total, entry, T3 row); T21 Every day → "Repeats …"; complete → "Next one: …" and a new open card |
 | `m3-linked-move-copy.yaml` | m3, task | Two projects: Show in another project (T15/T18) → original to Doing → Linked card follows into Doing; Move to project (T19, new ID); Make a copy (T16, Clones relation) |
@@ -247,6 +248,14 @@ profile", only while user 4 is new. Step 54 is P14 Language, which has the same 
 Steps 55–57 (F-4d ix) show P15 WhatsApp templates, P16 the Detailed built-in (preview with the
 example task) and T11 for "Plan the trip" with the template list open. Step 561 (KD-30; it sorts
 between 56 and 57) taps P15's floating "+" and shows the new template.
+
+Steps 451–452 (KD-49; they sort between 45 and 46) show the J3 "Nudge everyone" confirm in
+"Tour nudge" (key TOURN, "Call the plumber" assigned to user 2 as "Tour helper") and the "Remind on
+WhatsApp" list in "Tour WhatsApp" (key TOURW, "Fix the tap" assigned to user 5 as "Tour newcomer",
+so the item opens the list without sending). Both projects are made once per dev account by
+`subflows/kd49/tour-nudge-seed.yaml` (contacts are off, so people are added by number); the tour
+never sends a nudge, so the item is never dimmed. Step 46 closes the list. Step 45's menu now
+also lists "Nudge everyone" (dimmed on Tour board: nobody else is assigned there).
 
 List screens create from the floating "+" (KD-30), never a header "+". The FAB keeps the testID the
 header button had (`share-templates.new`, `people.add-button`, `groups.new`, `group.add-people`,
