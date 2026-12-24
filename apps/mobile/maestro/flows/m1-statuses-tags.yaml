@@ -100,6 +100,16 @@ tags:
     timeout: 10000
 - tapOn:
     id: 'task-menu.status-(?!todo|doing|done).*'
+# At 200% text the fourth status is off the right edge of the strip.
+- runFlow:
+    when:
+      notVisible:
+        id: 'board.strip-(?!todo|doing|done).*'
+    commands:
+      - swipe:
+          from:
+            id: 'board.strip-doing'
+          direction: LEFT
 - tapOn:
     id: 'board.strip-(?!todo|doing|done).*'
 - extendedWaitUntil:
@@ -143,6 +153,8 @@ tags:
     element:
       id: 'project-settings.tags-row'
     direction: DOWN
+    # Slow: a fast swipe can fling past the row, and the search only goes down.
+    speed: 15
 - tapOn:
     id: 'project-settings.tags-row'
 - extendedWaitUntil:
@@ -186,6 +198,15 @@ tags:
 - back
 - back
 # The task fell back to To do.
+- runFlow:
+    when:
+      notVisible:
+        id: 'board.strip-todo'
+    commands:
+      - swipe:
+          from:
+            id: 'board.strip-(doing|done)'
+          direction: RIGHT
 - tapOn:
     id: 'board.strip-todo'
 - extendedWaitUntil:
