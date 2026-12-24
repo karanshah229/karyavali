@@ -65,6 +65,27 @@ export function slideIndex(ids: readonly string[], pos: { id: string; index: num
   return found >= 0 ? found : Math.min(Math.max(0, pos.index), ids.length - 1);
 }
 
+type Size = { width: number; height: number };
+
+/**
+ * The size a photo has on screen, "fit to screen", known before any of it has loaded (KD-55): the
+ * thumbnail and the full photo both fill this box, so nothing moves when one replaces the other.
+ * Null for attachments stored without a pixel size (GIFs added as files).
+ */
+export function fittedSize(
+  photo: { width: number | null; height: number | null },
+  screen: Size,
+): Size | null {
+  if (!photo.width || !photo.height) return null;
+  const scale = Math.min(screen.width / photo.width, screen.height / photo.height);
+  return { width: photo.width * scale, height: photo.height * scale };
+}
+
+/** The slides next to the one on screen, the next one first: people mostly page forward. */
+export function neighbours<T>(items: readonly T[], index: number): T[] {
+  return [items[index + 1], items[index - 1]].filter((i): i is T => i !== undefined);
+}
+
 /** "3 Dec" (year when not this year). */
 export function viewerCaptionDate(ms: number | null, nowMs: number = Date.now()): string {
   if (ms == null) return '';

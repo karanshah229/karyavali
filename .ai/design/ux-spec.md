@@ -1762,9 +1762,11 @@ Container: full-screen modal (iOS `fullScreenModal`, Android full-screen dialog)
 |---|---|---|
 | Top bar (over a photo fades after 3 s, tap the photo to toggle; over a file it stays) | "Close" (×) · "{n} of {m}" · ⋯ | ⋯: "Share", "Save to Photos" (iOS) / "Save to device" (Android) (photos), "Set as cover" / "Remove cover" (photos; Owner and Members), "Delete" (uploader or Owner, red) |
 | Previous / Next arrows | 48 pt circles (black 60 %, white chevron) at the left and right edges, vertically centred; shown and hidden with the top bar; absent with one attachment | Page one back / forward. At the first / last attachment that arrow is dimmed (35 %) and does nothing. Labels "Previous attachment" / "Next attachment" |
-| Photo | Fit to screen | Pinch to zoom up to 4×; double-tap zooms to 2× and back; swipe left/right pages; swipe down closes |
+| Photo | Fit to screen, at its final size from the first frame (see Loading) | Pinch to zoom up to 4×; double-tap zooms to 2× and back; swipe left/right pages; swipe down closes |
 | File (PDF, documents, anything without a photo thumbnail) | `--card` group (radius 16, max 360 wide) centred, 72 from the screen sides (clear of the arrows): file-type icon tile, name (wraps, not truncated), size, primary "Open" | "Open" downloads and opens the file as below (spinner on the button meanwhile). Still uploading / waiting / failed: that state ("Waiting to upload"…) replaces "Open". Swipe left/right pages; swipe down closes |
 | Bottom caption | "{uploader} · {date}" and, for comment attachments, "In a comment" (tap → closes and scrolls to it) | — |
+
+**Loading (KD-55).** A photo never changes size or place while it loads. Its box is worked out from the stored pixel size before anything is fetched; the 512 px thumbnail (usually on the device already, from the grid) fills that box, and the full file takes its place at the same size, with no animation. Attachments stored without a pixel size (GIFs added as files) are fitted to the screen, thumbnail and full file alike, so they do not jump either. The thumbnails of the next and previous photo are fetched straight away and their full files once the photo on screen has loaded, so paging shows them at once; PDFs and other files are never fetched ahead. If the full file can't be loaded (offline), the thumbnail stays at the same size.
 
 Web: Left / Right arrow keys page, + / − and the wheel zoom a photo, moving the mouse brings the bars back. Focus and screen-reader order: Close, ⋯, Previous, the photo or file card (and its "Open"), Next, caption.
 
@@ -1776,7 +1778,7 @@ Deleted while open (by someone else): the viewer moves to the next photo, or clo
 
 Accessibility: image label "Photo, added by Amit on 3 Dec, 2 of 5"; file card label "invoice.pdf, 2.4 MB, added by Amit on 3 Dec, 3 of 5". With a screen reader, the top bar and arrows stay visible (no auto-fade); the arrow buttons replace swiping. Zoom is available through the actions "Zoom in" / "Zoom out".
 
-testIDs: `viewer.screen`, `viewer.close`, `viewer.counter`, `viewer.more`, `viewer.share`, `viewer.save`, `viewer.set-cover`, `viewer.delete`, `viewer.caption`, `viewer.previous`, `viewer.next`, `viewer.file`, `viewer.open`.
+testIDs: `viewer.screen`, `viewer.close`, `viewer.counter`, `viewer.more`, `viewer.share`, `viewer.save`, `viewer.set-cover`, `viewer.delete`, `viewer.caption`, `viewer.previous`, `viewer.next`, `viewer.photo`, `viewer.file`, `viewer.open`.
 
 ### 12.10 J12 Members  M2a
 
