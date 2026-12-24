@@ -156,7 +156,7 @@ export interface InboxMeta {
   personId?: PersonId | null;
   /**
    * person_joined: how many of the actor's tasks / projects they can now see. KD-49 nudged_tasks:
-   * how many tasks you were nudged about (	askTitle is the task's title when it is 1).
+   * how many tasks you were nudged about (`taskTitle` is the task's title when it is 1).
    */
   taskCount?: number | null;
   /** KD-49 nudged_tasks: you are not a member of the project (tap opens My Tasks, not J3). */

@@ -265,4 +265,61 @@ describe('nudgeProject', () => {
     );
     expect((await db.doc(`people/${alice.pid}/projectNudges/alldormant`).get()).exists).toBe(false);
   });
+
+  it('nudges only the tasks it is given (KD-48), several times a day, apart from "Nudge everyone"', async () => {
+    const S = 'nudgesel';
+    const send = (who: TestUser, taskIds: unknown) =>
+      who.call<ProjectNudgeResult>('nudgeProject', { projectId: S, taskIds });
+    const inS = async (pid: string) => (await rows(pid)).filter((r) => r.projectId === S);
+    await setProject(S);
+    await addTask('s1', { assigneeIds: [bob.pid] }, S);
+    await addTask('s2', { assigneeIds: [bob.pid] }, S);
+    await addTask('s3', { assigneeIds: [bob.pid, carol.pid] }, S);
+    await addTask('s4', { assigneeIds: [bob.pid] }, S);
+    await addTask('s5', { assigneeIds: [bob.pid], statusCategory: 'done', columnId: 'done' }, S);
+
+    // A bad list never turns into "everyone".
+    for (const bad of [
+      [],
+      null,
+      's1',
+      [''],
+      ['a/b'],
+      Array.from({ length: 101 }, (_, i) => `x${i}`),
+    ])
+      await expectStatus(send(alice, bad), 'INVALID_ARGUMENT');
+    expect(await inS(bob.pid)).toEqual([]);
+
+    // Done and unknown tasks are skipped; s3 and s4 are not touched.
+    const first = await send(alice, ['s1', 's2', 's2', 's5', 'nope']);
+    expect(first).toMatchObject({ nudgedIds: [bob.pid], taskCount: 2 });
+    expect((await inS(bob.pid)).map((r) => (r.meta as Row).taskCount)).toEqual([2]);
+
+    // The same tasks again: nothing. Other tasks the same day: a second row.
+    await expectStatus(send(alice, ['s2', 's1']), 'FAILED_PRECONDITION');
+    expect(await inS(bob.pid)).toHaveLength(1);
+    expect((await send(alice, ['s1', 's4'])).taskCount).toBe(1);
+    expect(await inS(bob.pid)).toHaveLength(2);
+
+    // The right is per task: Vic (Viewer) none; Carol (only assigned to s3) that one; Sam nothing.
+    await expectStatus(send(vic, ['s3']), 'FAILED_PRECONDITION');
+    expect(await send(carol, ['s3', 's4'])).toMatchObject({ nudgedIds: [bob.pid], taskCount: 1 });
+    await expectStatus(send(carol, ['s4']), 'NOT_FOUND');
+    await expectStatus(send(sam, ['s3']), 'NOT_FOUND');
+
+    // "Nudge everyone" is still there today, for what is left (s3).
+    const all = await alice.call<ProjectNudgeResult>('nudgeProject', { projectId: S });
+    expect(all.taskCount).toBe(1);
+    expect([...all.nudgedIds].sort()).toEqual([bob.pid, carol.pid].sort());
+  });
+
+  it('sends once when the same tasks are nudged twice at the same moment', async () => {
+    const S = 'nudgetwice';
+    await setProject(S);
+    await addTask('w1', { assigneeIds: [bob.pid] }, S);
+    await addTask('w2', { assigneeIds: [bob.pid] }, S);
+    const call = () => alice.call('nudgeProject', { projectId: S, taskIds: ['w1', 'w2'] });
+    await Promise.allSettled([call(), call()]);
+    expect((await rows(bob.pid)).filter((r) => r.projectId === S)).toHaveLength(1);
+  });
 });

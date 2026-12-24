@@ -1582,7 +1582,7 @@ Purpose: anyone who can change a task's Status, members of the project or not, r
 
 #### 12.4.13 Nudge everyone (KD-49)
 
-Purpose: an Owner or Member reminds everyone with open work in a project at once (owner's ticket KD-49: "Project level nudge all open tickets feature"). Built on a nudge of several tasks of one project (the same checks as 12.4.12 for each task), so a later bulk Nudge of selected tasks (KD-48) can reuse it.
+Purpose: an Owner or Member reminds everyone with open work in a project at once (owner's ticket KD-49: "Project level nudge all open tickets feature"). Built on a nudge of several tasks of one project (the same checks as 12.4.12 for each task), so a later bulk Nudge of selected tasks (KD-48) can reuse it (`nudgeProject` with `taskIds`, no UI yet).
 
 | Aspect | Spec |
 |---|---|

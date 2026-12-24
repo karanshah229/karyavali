@@ -1,8 +1,8 @@
 /**
  * KD-49: nudge several tasks of one project at once, and "Nudge everyone" (J3 ⋯) on top of it.
  *
- * The core (`nudgeTasks`) takes the tasks to nudge (a later bulk Nudge of selected tasks, KD-48,
- * passes its ids; "Nudge everyone" passes every open task of the project). Each task goes through
+ * The core (`nudgeTasks`) takes the tasks to nudge ("Nudge everyone" passes every open task of the
+ * project; `nudgeSelectedTasks` the ids it was given, for KD-48 bulk Nudge). Each task goes through
  * the KD-39 checks again (shared `nudgeTasksPlan` → `nudgeBlocker`: the caller can change its
  * Status, it is open, live, unarchived, not a Linked task, someone is left to nudge) and is skipped
  * when the caller already nudged it today. Each person reached gets ONE Inbox row
@@ -14,6 +14,7 @@
  * unarchived project, and once per project per day per person who nudges, in their time zone
  * (`people/{caller}/projectNudges/{projectId}`, claimed in a transaction before anything is sent).
  */
+import { createHash } from 'node:crypto';
 import { FieldValue, type DocumentSnapshot, type Firestore } from 'firebase-admin/firestore';
 import {
   canNudgeProject,
@@ -106,13 +107,24 @@ export interface NudgeTasksContext {
   dayKey: string;
   nowMs: number;
   sender?: PushSender;
-  /** Inbox row id of this nudge (default `tasksNudgeEventKey(project, caller, day)`). */
+  /**
+   * Inbox row id of this nudge. Default: project, caller, day and the tasks it covers, so two
+   * nudges of different tasks the same day both arrive and a repeat of one doesn't.
+   */
   eventKey?: string;
   /**
    * Runs after the plan is known and before anything is written or sent (e.g. claim the
    * once-a-day project limit); throwing stops the nudge.
    */
   claim?(plan: { recipientIds: string[]; taskCount: number }): Promise<void>;
+}
+
+/** Short stable id of a set of tasks, whatever their order. */
+function selectionKey(taskIds: readonly string[]): string {
+  return createHash('sha256')
+    .update([...taskIds].sort().join('/'))
+    .digest('hex')
+    .slice(0, 16);
 }
 
 /** The core: nudge these tasks (snapshots of this project's tasks). */
@@ -199,7 +211,14 @@ export async function nudgeTasks(
     };
   });
   await deliver(db, events, {
-    eventKey: ctx.eventKey ?? tasksNudgeEventKey(projectId, callerId, ctx.dayKey),
+    eventKey:
+      ctx.eventKey ??
+      tasksNudgeEventKey(
+        projectId,
+        callerId,
+        ctx.dayKey,
+        selectionKey(plan.tasks.map(({ task }) => task.id)),
+      ),
     nowMs: ctx.nowMs,
     ...(ctx.sender ? { sender: ctx.sender } : {}),
   });
@@ -257,6 +276,7 @@ export async function nudgeProject(
       timeZone,
       dayKey,
       nowMs,
+      eventKey: tasksNudgeEventKey(projectId, callerId, dayKey),
       ...(input.sender ? { sender: input.sender } : {}),
       claim: async ({ recipientIds, taskCount }) => {
         await db.runTransaction(async (tx) => {
@@ -275,5 +295,55 @@ export async function nudgeProject(
       },
     },
     open.docs,
+  );
+}
+
+export interface NudgeSelectedTasksInput extends NudgeProjectInput {
+  taskIds: readonly string[];
+}
+
+/**
+ * Nudge only these tasks of the project (KD-48 bulk Nudge). Who may is decided per task, as for
+ * T3's Nudge (`nudgeBlocker`), so people only assigned to a task can nudge it too; tasks that
+ * don't qualify, are unknown or were nudged today by the caller are skipped (`no_tasks` when none
+ * is left). The once-per-project limit of "Nudge everyone" is neither checked nor used up.
+ */
+export async function nudgeSelectedTasks(
+  db: Firestore,
+  input: NudgeSelectedTasksInput,
+): Promise<ProjectNudgeResult> {
+  const { callerId, projectId } = input;
+  const nowMs = input.nowMs ?? Date.now();
+  const projectRef = db.collection(COL.projects).doc(projectId);
+  const ids = [...new Set(input.taskIds)];
+  if (ids.length === 0) fail('no_tasks');
+  const [project, member, prefs, snaps] = await Promise.all([
+    projectRef.get(),
+    projectRef.collection(COL.members).doc(callerId).get(),
+    db.doc(`${COL.people}/${callerId}/${COL.prefs}/main`).get(),
+    db.getAll(...ids.map((id) => projectRef.collection(COL.tasks).doc(id))),
+  ]);
+  if (!project.exists) fail('not_found');
+  const data = project.data() ?? {};
+  // Someone who can see none of these tasks learns nothing about them or the project.
+  const memberIds = strings(data.memberIds);
+  const visible = snaps.filter((s) => s.exists && canSeeTask(callerId, s.data() ?? {}, memberIds));
+  if (visible.length === 0) fail('not_found');
+  if (data.archived === true) fail('project_archived');
+
+  const timeZone = resolvePrefs(prefs.exists ? prefs.data() : null).timeZone;
+  return nudgeTasks(
+    db,
+    {
+      callerId,
+      projectId,
+      project: data,
+      role: member.exists ? roleOf(member.get('role')) : null,
+      timeZone,
+      dayKey: localDayKey(nowMs, timeZone),
+      nowMs,
+      ...(input.sender ? { sender: input.sender } : {}),
+    },
+    visible,
   );
 }

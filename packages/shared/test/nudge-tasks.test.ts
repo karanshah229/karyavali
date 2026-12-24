@@ -143,5 +143,8 @@ describe('KD-49 nudge several tasks', () => {
     expect(paths.projectNudge('me', 'p1')).toBe('people/me/projectNudges/p1');
     expect(USER_OWNED_SUBCOLLECTIONS).toContain('projectNudges');
     expect(tasksNudgeEventKey('p1', 'me', '2026-12-24')).toBe('nudgetasks_p1_me_2026-12-24');
+    expect(tasksNudgeEventKey('p1', 'me', '2026-12-24', 'abc')).toBe(
+      'nudgetasks_p1_me_2026-12-24_abc',
+    );
   });
 });

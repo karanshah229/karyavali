@@ -158,8 +158,18 @@ export function canNudgeProject(role: Role | null | undefined): boolean {
   return !!role && PROJECT_NUDGE_ROLES.includes(role);
 }
 
+/** Most task ids one nudge of selected tasks takes (`ProjectNudgeRequest.taskIds`). */
+export const NUDGE_TASKS_MAX = 100;
+
 export interface ProjectNudgeRequest {
   projectId: ProjectId;
+  /**
+   * Only these tasks of the project (1 to `NUDGE_TASKS_MAX`; KD-48 bulk Nudge). Omit the key for
+   * "Nudge everyone". With ids, the right is checked per task (`canNudge`: whoever can change its
+   * Status, as T3's Nudge), tasks that don't qualify are skipped, and the once-per-project limit
+   * neither applies nor is used up; once per task per day per person still holds.
+   */
+  taskIds?: TaskId[];
 }
 
 export interface ProjectNudgeResult {
@@ -272,11 +282,15 @@ export function projectNudgeBlocker(args: {
 /**
  * Inbox row id of one person's nudge of several tasks of a project on one day (each recipient's
  * row lives in their own Inbox, so this is unique per recipient; retries never resend).
+ * `selection` identifies the tasks of a nudge of selected tasks: a person may send several of
+ * those a day, and each needs its own row. "Nudge everyone" (once a day) has none.
  */
 export function tasksNudgeEventKey(
   projectId: ProjectId,
   nudgerId: PersonId,
   dayKey: string,
+  selection?: string,
 ): string {
-  return `nudgetasks_${projectId}_${nudgerId}_${dayKey}`;
+  const key = `nudgetasks_${projectId}_${nudgerId}_${dayKey}`;
+  return selection ? `${key}_${selection}` : key;
 }
