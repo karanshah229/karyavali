@@ -6,9 +6,12 @@ import {
   COL,
   normalizePhone,
   REASSIGN_SCOPES,
+  NUDGE_TASKS_MAX,
   REMINDER_INTERVAL_MINUTES,
   type NudgeRequest,
   type NudgeResult,
+  type ProjectNudgeRequest,
+  type ProjectNudgeResult,
   type ReassignScope,
 } from '@karyavali/shared';
 import { PHONE_HMAC_SECRET, phoneHmacSecret, REGION } from '../config';
@@ -17,6 +20,11 @@ import { phoneKey } from '../lib/phoneKey';
 import { syncUnread } from '../notify/service';
 import { runDueReminders } from '../notify/reminders';
 import { NudgeError, nudgeTask as runNudge } from '../notify/nudge';
+import {
+  nudgeProject as runNudgeProject,
+  nudgeSelectedTasks,
+  ProjectNudgeError,
+} from '../notify/nudge-tasks';
 import { reassignPerson as reassign, ReassignError } from '../people/reassign';
 import { requirePid } from './people';
 
@@ -113,6 +121,47 @@ export const nudgeTask = onCall(async (request): Promise<NudgeResult> => {
     return await runNudge(db(), { callerId: pid, projectId, taskId });
   } catch (err) {
     if (err instanceof NudgeError)
+      throw new HttpsError(
+        err.code === 'not_found'
+          ? 'not-found'
+          : err.code === 'cannot_nudge'
+            ? 'permission-denied'
+            : err.code === 'already_nudged'
+              ? 'resource-exhausted'
+              : 'failed-precondition',
+        err.message,
+        { code: err.code },
+      );
+    throw err;
+  }
+});
+
+function taskIdsArg(v: unknown): string[] {
+  if (!Array.isArray(v) || v.length === 0 || v.length > NUDGE_TASKS_MAX)
+    throw new HttpsError('invalid-argument', `taskIds must list 1 to ${NUDGE_TASKS_MAX} tasks`);
+  return v.map((id) => idArg(id, 'taskIds'));
+}
+
+/**
+ * KD-49 "Nudge everyone" (J3 ⋯), or only `taskIds` of the project when the key is there (KD-48;
+ * the right is then checked per task). Request: ProjectNudgeRequest; result: ProjectNudgeResult.
+ * Errors carry `details.code` from PROJECT_NUDGE_ERROR_CODES: `not-found` (not_found),
+ * `permission-denied` (cannot_nudge: Owners and Members only), `resource-exhausted`
+ * (already_nudged: once per project per day per person who nudges), `failed-precondition` for
+ * the rest.
+ */
+export const nudgeProject = onCall(async (request): Promise<ProjectNudgeResult> => {
+  const pid = requirePid(request);
+  const data = (request.data ?? {}) as Partial<Record<keyof ProjectNudgeRequest, unknown>>;
+  const projectId = idArg(data.projectId, 'projectId');
+  // Any `taskIds` key means "only these": a bad or empty list is refused, never "everyone".
+  const taskIds = 'taskIds' in data ? taskIdsArg(data.taskIds) : null;
+  try {
+    return taskIds
+      ? await nudgeSelectedTasks(db(), { callerId: pid, projectId, taskIds })
+      : await runNudgeProject(db(), { callerId: pid, projectId });
+  } catch (err) {
+    if (err instanceof ProjectNudgeError)
       throw new HttpsError(
         err.code === 'not_found'
           ? 'not-found'

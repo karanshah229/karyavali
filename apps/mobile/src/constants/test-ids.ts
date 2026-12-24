@@ -166,6 +166,8 @@ export const TestIds = {
     permissionCard: 'people.permission-card',
     allowContacts: 'people.allow-contacts',
     addByPhone: 'people.add-by-phone',
+    /** The empty state's "Add by phone number". */
+    emptyAdd: 'people.empty-add',
     openSettings: 'people.open-settings',
     webNames: 'people.web-names',
     pickContacts: 'people.pick-contacts',
@@ -542,6 +544,13 @@ export const TestIds = {
     fab: 'project.fab',
     menuSettings: 'project.menu-settings',
     menuPin: 'project.menu-pin',
+    /** KD-49 "Nudge everyone", its confirm, the WhatsApp offer and list. */
+    menuNudgeEveryone: 'project.menu-nudge-everyone',
+    nudgeEveryoneConfirm: 'project.nudge-everyone-confirm',
+    nudgeEveryoneCancel: 'project.nudge-everyone-cancel',
+    nudgeEveryoneWhatsApp: 'project.nudge-everyone-whatsapp',
+    nudgeWhatsAppSheet: 'project.nudge-whatsapp-sheet',
+    nudgeWhatsAppRow: (personId: string) => `project.nudge-whatsapp-${slug(personId)}`,
     skeleton: 'project.skeleton',
   },
   /** Board view */
@@ -665,7 +674,7 @@ export const TestIds = {
     delete: 'tags.delete',
     deleteConfirm: 'tags.delete-confirm',
     emptyTitle: 'tags.empty-title',
-    /** F-5s: header "+" and the empty-state button, as J18 Fields. */
+    /** F-5s: the floating "+" and the empty-state button, as J18 Fields. */
     add: 'tags.add',
     emptyAdd: 'tags.empty-add',
     /** D14: an emptied tag name goes back with this message. */

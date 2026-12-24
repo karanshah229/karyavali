@@ -329,6 +329,44 @@ describe('KD-39 nudge', () => {
   });
 });
 
+describe('KD-49 nudge about several tasks', () => {
+  const row = (meta: Record<string, unknown>, taskId: string | null = null) => ({
+    id: 'i1',
+    type: 'nudged_tasks' as const,
+    projectId: 'p1',
+    taskId,
+    commentId: null,
+    meta,
+  });
+
+  it('reads one row per person: "about {n} tasks in {project}", or the one task', () => {
+    const many = eventSegments('nudged_tasks', 'k', { projectName: 'Home', taskCount: 3 }, ctx);
+    expect(plainText(many)).toBe('Karan nudged you about 3 tasks in Home');
+    expect(many.filter((s) => s.bold).map((s) => s.text)).toEqual(['Karan', 'Home']);
+    const one = eventSegments(
+      'nudged_tasks',
+      'k',
+      { projectName: 'Home', taskCount: 1, taskTitle: 'Buy router' },
+      ctx,
+    );
+    expect(plainText(one)).toBe('Karan nudged you about Buy router in Home');
+    expect(systemIcon({ type: 'nudged_tasks' })).toBeNull();
+  });
+
+  it('opens your tasks in the project, My Tasks when you are only assigned, or the one task', () => {
+    expect(targetOf(row({ taskCount: 3, taskOnly: false }))).toEqual({
+      kind: 'project-mine',
+      projectId: 'p1',
+    });
+    expect(targetOf(row({ taskCount: 3, taskOnly: true }))).toEqual({ kind: 'my-tasks' });
+    expect(targetOf(row({ taskCount: 1, taskOnly: true }, 't1'))).toMatchObject({
+      kind: 'task',
+      projectId: 'p1',
+      taskId: 't1',
+    });
+  });
+});
+
 describe('M4 sentences (16.3)', () => {
   const say = (type: InboxType, meta: Record<string, unknown>, actor: string | null = 'k') =>
     plainText(eventSegments(type, actor, { projectName: 'Home', ...meta }, ctx));

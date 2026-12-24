@@ -54,6 +54,8 @@ export interface NudgeState<TS = unknown> {
   /** The nudger's time zone when they nudged (prefs.timeZone). */
   timeZone: string;
   recipientIds: PersonId[];
+  /** KD-49: 'tasks' when written by a nudge of several tasks ("Nudge everyone"); absent = T3 Nudge. */
+  via?: 'task' | 'tasks';
 }
 
 export type NudgeTask = {
@@ -125,4 +127,170 @@ export function nudgedToday(
  */
 export function nudgeEventKey(taskId: TaskId, nudgerId: PersonId, dayKey: string): string {
   return `nudge_${taskId}_${nudgerId}_${dayKey}`;
+}
+
+// ---------------------------------------------------------------- KD-49 nudge several tasks
+
+/**
+ * KD-49 "Nudge everyone" (J3 ⋯) is built on a core that nudges a list of tasks of one project at
+ * once (a later bulk Nudge of selected tasks, KD-48, reuses it): each task goes through the KD-39
+ * checks (`nudgeBlocker`: the caller can change its Status, it is open, live, unarchived, not a
+ * Linked task, someone left to nudge) and is skipped when the caller already nudged it today; each
+ * person reached gets ONE Inbox row and ONE push for all their tasks ("{actor} nudged you about
+ * {n} tasks in {project}"), and every task covered counts as nudged today
+ * (`people/{nudger}/nudges/{taskId}`), so T3's item dims "Nudged today".
+ *
+ * "Nudge everyone" = every qualifying open task of the project, for Owners and Members only
+ * (`canNudgeProject`), once per project per day per person who nudges, in their time zone.
+ *
+ * Who writes what:
+ * - `people/{nudger}/projectNudges/{projectId}` (`ProjectNudgeState`): written by the
+ *   `nudgeProject` callable only; the nudger reads it to dim the J3 item until tomorrow.
+ */
+
+/**
+ * Roles that may "Nudge everyone" in a project (owner's default, KD-49: Owners and Members, not
+ * Viewers, not task-only assignees). The one place to change who can.
+ */
+export const PROJECT_NUDGE_ROLES: readonly Role[] = ['owner', 'member'];
+
+export function canNudgeProject(role: Role | null | undefined): boolean {
+  return !!role && PROJECT_NUDGE_ROLES.includes(role);
+}
+
+/** Most task ids one nudge of selected tasks takes (`ProjectNudgeRequest.taskIds`). */
+export const NUDGE_TASKS_MAX = 100;
+
+export interface ProjectNudgeRequest {
+  projectId: ProjectId;
+  /**
+   * Only these tasks of the project (1 to `NUDGE_TASKS_MAX`; KD-48 bulk Nudge). Omit the key for
+   * "Nudge everyone". With ids, the right is checked per task (`canNudge`: whoever can change its
+   * Status, as T3's Nudge), tasks that don't qualify are skipped, and the once-per-project limit
+   * neither applies nor is used up; once per task per day per person still holds.
+   */
+  taskIds?: TaskId[];
+}
+
+export interface ProjectNudgeResult {
+  ok: true;
+  /** People who got the Inbox row (and a push when their Reminders switch is on). */
+  nudgedIds: PersonId[];
+  /** Tasks the nudge covered (each now counts as nudged today). */
+  taskCount: number;
+  /** People not on Karyavali yet, with their open tasks: the app offers WhatsApp for them. */
+  notOnApp: { personId: PersonId; taskIds: TaskId[] }[];
+}
+
+/** details.code of `nudgeProject` errors. */
+export const PROJECT_NUDGE_ERROR_CODES = [
+  'not_found',
+  'cannot_nudge',
+  'project_archived',
+  'no_tasks',
+  'not_on_app',
+  'already_nudged',
+] as const;
+export type ProjectNudgeErrorCode = (typeof PROJECT_NUDGE_ERROR_CODES)[number];
+
+/** people/{pid}/projectNudges/{projectId}: this person's last "Nudge everyone". Server-written. */
+export interface ProjectNudgeState<TS = unknown> {
+  projectId: ProjectId;
+  at: TS;
+  /** `YYYY-MM-DD` of `at` in `timeZone`. */
+  dayKey: string;
+  timeZone: string;
+  recipientIds: PersonId[];
+  taskCount: number;
+}
+
+export type PlannedNudgeTask = NudgeTask & { id: TaskId };
+
+export interface NudgeTasksPlanInput<T extends PlannedNudgeTask> {
+  tasks: readonly T[];
+  callerId: PersonId;
+  /** The caller's project role (null: not a member; assignees may still nudge their tasks). */
+  role: Role | null | undefined;
+  /** On Karyavali (people/{pid}.state == 'active'). Unknown people count as not on it. */
+  isOnApp(personId: PersonId): boolean;
+  /** Tasks the caller already nudged today: left out. */
+  nudgedTodayTaskIds?: ReadonlySet<TaskId> | null;
+  /** Server: may this person see the task (assignees always can). Default: yes. */
+  canSee?(personId: PersonId, task: T): boolean;
+}
+
+export interface NudgeTasksPlan<T extends PlannedNudgeTask> {
+  /** Tasks with at least one person on Karyavali to nudge, in input order. */
+  tasks: { task: T; recipientIds: PersonId[] }[];
+  /** Person on Karyavali → the tasks they are nudged about (input order). */
+  recipients: Map<PersonId, T[]>;
+  /** Person not on Karyavali yet → their open tasks (WhatsApp instead). */
+  notOnApp: Map<PersonId, T[]>;
+}
+
+/**
+ * Which tasks and people a nudge of several tasks reaches (shared by the J3 dialog and the
+ * server). Each task must pass `nudgeBlocker` for the caller and not be nudged by them today;
+ * its targets (`nudgeTargets`: assignees other than the caller who have not done their part) are
+ * split into people on Karyavali (one Inbox row and push each, for all their tasks) and people
+ * not on it yet (WhatsApp).
+ */
+export function nudgeTasksPlan<T extends PlannedNudgeTask>(
+  input: NudgeTasksPlanInput<T>,
+): NudgeTasksPlan<T> {
+  const plan: NudgeTasksPlan<T> = { tasks: [], recipients: new Map(), notOnApp: new Map() };
+  const add = (map: Map<PersonId, T[]>, id: PersonId, task: T) =>
+    map.set(id, [...(map.get(id) ?? []), task]);
+  const seen = new Set<TaskId>();
+  for (const task of input.tasks) {
+    if (seen.has(task.id)) continue;
+    seen.add(task.id);
+    if (input.nudgedTodayTaskIds?.has(task.id)) continue;
+    if (nudgeBlocker(task, input.callerId, input.role) !== null) continue;
+    const onApp: PersonId[] = [];
+    for (const id of nudgeTargets(task, input.callerId)) {
+      if (input.canSee && !input.canSee(id, task)) continue;
+      if (input.isOnApp(id)) onApp.push(id);
+      else add(plan.notOnApp, id, task);
+    }
+    if (onApp.length === 0) continue;
+    plan.tasks.push({ task, recipientIds: onApp });
+    for (const id of onApp) add(plan.recipients, id, task);
+  }
+  return plan;
+}
+
+/**
+ * Why "Nudge everyone" can't run (null = it can): only Owners and Members (`canNudgeProject`),
+ * an unarchived project, not twice the same day, and someone to nudge (people not on Karyavali
+ * count: the app then offers WhatsApp only).
+ */
+export function projectNudgeBlocker(args: {
+  role: Role | null | undefined;
+  projectArchived: boolean;
+  plan: Pick<NudgeTasksPlan<PlannedNudgeTask>, 'recipients' | 'notOnApp'>;
+  state: Pick<ProjectNudgeState, 'dayKey' | 'timeZone'> | null | undefined;
+  nowMs: number;
+}): Exclude<ProjectNudgeErrorCode, 'not_found' | 'not_on_app'> | null {
+  if (!canNudgeProject(args.role)) return 'cannot_nudge';
+  if (args.projectArchived) return 'project_archived';
+  if (nudgedToday(args.state, args.nowMs)) return 'already_nudged';
+  if (args.plan.recipients.size === 0 && args.plan.notOnApp.size === 0) return 'no_tasks';
+  return null;
+}
+
+/**
+ * Inbox row id of one person's nudge of several tasks of a project on one day (each recipient's
+ * row lives in their own Inbox, so this is unique per recipient; retries never resend).
+ * `selection` identifies the tasks of a nudge of selected tasks: a person may send several of
+ * those a day, and each needs its own row. "Nudge everyone" (once a day) has none.
+ */
+export function tasksNudgeEventKey(
+  projectId: ProjectId,
+  nudgerId: PersonId,
+  dayKey: string,
+  selection?: string,
+): string {
+  const key = `nudgetasks_${projectId}_${nudgerId}_${dayKey}`;
+  return selection ? `${key}_${selection}` : key;
 }

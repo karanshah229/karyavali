@@ -153,6 +153,8 @@ Server time only (decided): offline edits appear at sync time.
 | `phoneContacts/{deviceId}` | names of contacts on Karyavali, saved by each phone for the web app | K3 |
 | `groups/{id}` | name, memberPersonIds (G4; see M3 additions) | M3 |
 | `shareTemplates/{id}`, `shareTemplateUses/{id}` | WhatsApp templates and where each is used (see "WhatsApp templates") | F-4d ix |
+| `nudges/{taskId}` | this person's last Nudge of a task `{projectId, taskId, at, dayKey, timeZone, recipientIds, via?}`; `via: 'tasks'` when written by a nudge of several tasks (KD-49). Server-written (`nudgeTask`, `nudgeProject`), owner-readable | KD-39 |
+| `projectNudges/{projectId}` | this person's last "Nudge everyone" of a project `{projectId, at, dayKey, timeZone, recipientIds, taskCount}` (once per project per day). Server-written (`nudgeProject`), owner-readable | KD-49 |
 
 ### Realtime Database (presence only)  (M3)
 
@@ -527,7 +529,7 @@ Callable `deleteAccount` (asia-south1, `functions/src/handlers/account.ts`, serv
 | Unassign | Live tasks (collection group `assigneeIds` CONTAINS + `deletedAt == null`) outside deleted projects: pid out of `assigneeIds`, `responsibleIds` recomputed, `completion.doneBy.<pid>` removed, `lastModifiedBy: pid`, `serverWrite {kind: bulk, id: account_deleted_<pid>, reason: account_deleted}` → History "unassigned themselves", no rules (`bulk`), no notifications (`accountDeletionWrite` in notify/plan) |
 | Groups | Other people's `people/*/groups` with the pid in `memberPersonIds` (collection-group CONTAINS field override) |
 | Delete projects | `deletingAt` set on the project; Storage `attachments/<projectId>/`; `recursiveDelete`; `projectCards/<id>`; inverse Relations on other projects' tasks hard-deleted + blockers recomputed; Linked tasks elsewhere frozen (`refreshMirrorsOfProject` with no source); originals of its own Linked tasks recounted. Triggers skip History for hard deletes in a project that is gone or has `deletingAt` (onTaskWrite, onAttachmentWrite (files still go), onTimeLogWrite, rule writes), so nothing is left under the deleted path |
-| Person | Storage `avatars/<pid>/`, `imports/<pid>/`, `exports/<pid>/`; `recursiveDelete(people/<pid>)` (contacts, phoneContacts, pins, deletedComments, inbox, devices, prefs, savedFilters, templates, imports, exports, shareTemplates, shareTemplateUses, groups); `peoplePublic/<pid>`; `phoneKeys` entries (stored key and the HMAC of the token's number) that point to the pid |
+| Person | Storage `avatars/<pid>/`, `imports/<pid>/`, `exports/<pid>/`; `recursiveDelete(people/<pid>)` (contacts, phoneContacts, pins, deletedComments, inbox, devices, prefs, savedFilters, templates, imports, exports, shareTemplates, shareTemplateUses, groups, nudges, projectNudges); `peoplePublic/<pid>`; `phoneKeys` entries (stored key and the HMAC of the token's number) that point to the pid |
 | Auth | `deleteUser(uid)` (missing user is fine) |
 
 Kept: tasks, comments, reactions, attachments, time logs and History they wrote in projects that stay (their pid resolves to "Someone"); `creatorId` (so `responsibleIds` of their unassigned tasks there still holds the pid; harmless); dormant people they created for others' numbers. RTDB presence entries go with the connection (onDisconnect) and `taskAccess` lists follow the task and member triggers. Clients can't delete any of it themselves (rules test `firestore.account.rules.test.ts`).

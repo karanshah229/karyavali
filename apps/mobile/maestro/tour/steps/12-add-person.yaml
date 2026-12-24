@@ -2,7 +2,7 @@
 appId: com.karyavali.app
 ---
 - tapOn:
-    id: 'people.add-button'
+    id: 'people.add-button|people.empty-add|people.add-by-phone'
 - extendedWaitUntil:
     visible:
       id: 'add-person.number-input'

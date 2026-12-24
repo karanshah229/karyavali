@@ -32,6 +32,7 @@ const context = await browser.newContext({ viewport: VIEWPORTS.wide, locale: 'en
 context.setDefaultTimeout(process.env.KV_BROWSER === 'webkit' ? 90_000 : 20_000);
 const errors = [];
 let page;
+let projectUrl = '';
 let n = 0;
 
 async function step(name, fn) {
@@ -132,8 +133,44 @@ try {
     await id('new-project.description-input').fill('Made by the browser test');
     await id('new-project.description-input').press('Control+Enter');
     await id('project.screen').waitFor();
+    projectUrl = `${server.url}${new URL(page.url()).pathname}`;
     await text('No tasks yet').waitFor();
   });
+  await step(
+    'an empty list has one add control; "+" floats from the first item (KD-30)',
+    async () => {
+      const titleY = {};
+      // [screen, the add control while empty, the floating "+"]
+      for (const [route, emptyId, fabId] of [
+        ['fields', 'fields.empty-add', 'fields.add'],
+        ['rules', 'rules.empty-add', 'rules.add'],
+        ['members', 'members.only-you-hint', 'members.add'],
+        ['tags', 'tags.empty-add', 'tags.add'],
+      ]) {
+        await page.goto(`${projectUrl}/${route}`);
+        await id(emptyId).waitFor();
+        assert.equal(await id(fabId).count(), 0, `${route}: floating "+" on an empty list`);
+        if (route === 'fields' || route === 'tags')
+          titleY[route] = (await id(`${route}.empty-title`).boundingBox()).y;
+      }
+      assert.ok(Math.abs(titleY.tags - titleY.fields) <= 1, `titles: ${JSON.stringify(titleY)}`);
+      // The first tag, by keyboard.
+      await id('tags.empty-add').focus();
+      await page.keyboard.press('Enter');
+      await id('tags.name-input').fill('garden');
+      await page.keyboard.press('Enter');
+      await id('tags.add').waitFor();
+      assert.equal(await id('tags.empty-add').count(), 0);
+      // The last tag deleted.
+      await id(/^tags\.row-/).click();
+      await id('tags.delete').click();
+      await id('tags.delete-confirm').click();
+      await id('tags.empty-add').waitFor();
+      assert.equal(await id('tags.add').count(), 0, 'floating "+" after the last tag is deleted');
+      await page.goto(projectUrl);
+      await id('project.screen').waitFor();
+    },
+  );
   await step('add three tasks', async () => {
     for (const title of ['Alpha', 'Beta', 'Gamma']) await newTask(title);
     for (const title of ['Alpha', 'Beta', 'Gamma']) await text(title).waitFor();
@@ -224,6 +261,22 @@ try {
     await page.goBack();
     await id('project.screen').waitFor();
   });
+  await step(
+    'Nudge everyone: in the project menu, dimmed with nobody to nudge (KD-49)',
+    async () => {
+      await page.getByRole('button', { name: 'More', exact: true }).click();
+      const item = id('project.menu-nudge-everyone');
+      await item.waitFor();
+      // Every task here is assigned to You only: nobody else to remind.
+      assert.equal(
+        await item.getAttribute('aria-label'),
+        'Nudge everyone, No open tasks with someone to nudge',
+      );
+      assert.equal(await item.getAttribute('aria-disabled'), 'true');
+      await page.keyboard.press('Escape');
+      await dialog().waitFor({ state: 'detached' });
+    },
+  );
   await step('About: the version, and no Update line on the web (KD-43 follow-up)', async () => {
     await page.goto(`${server.url}/profile/about`);
     await id('about.version').waitFor();

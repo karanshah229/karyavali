@@ -3,6 +3,20 @@
 # stays as it was; the two filters are saved once and kept.
 appId: com.karyavali.app
 ---
+# Step 452 (KD-49) leaves the WhatsApp list open: close it and open the project menu, so the two
+# Backs below land on Projects as after step 45.
+- runFlow:
+    when:
+      visible:
+        id: 'project.nudge-whatsapp-sheet'
+    commands:
+      - back
+      - extendedWaitUntil:
+          notVisible:
+            id: 'project.nudge-whatsapp-sheet'
+          timeout: 10000
+      - tapOn:
+          id: 'project.more-button'
 - back
 - back
 - extendedWaitUntil:

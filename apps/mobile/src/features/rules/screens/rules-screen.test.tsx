@@ -29,8 +29,9 @@ jest.mock('@/features/members/hooks/use-person-directory', () => ({
   usePersonDirectory: () => ({ get: () => ({ name: 'Amit' }) }),
 }));
 const mockRules: RuleView[] = [];
+let mockLoading = false;
 jest.mock('../data/rules', () => ({
-  useRules: () => ({ data: mockRules, loading: false, error: null }),
+  useRules: () => ({ data: mockRules, loading: mockLoading, error: null }),
   toggleRule: jest.fn(() => true),
   moveRuleTo: jest.fn(),
   deleteRule: jest.fn(),
@@ -59,6 +60,7 @@ describe('J20 Rules (12B.8)', () => {
   beforeEach(() => {
     mockProject = makeProject({ id: 'p1', name: 'Home' });
     mockRules.length = 0;
+    mockLoading = false;
     mockRole = 'owner';
     mockPush.mockClear();
   });
@@ -87,14 +89,19 @@ describe('J20 Rules (12B.8)', () => {
     expect(toggleRule).toHaveBeenCalled();
   });
 
-  it('adds a rule from the floating "+" (KD-30), announced once while empty', async () => {
+  it('while empty, the empty-state button is the only "Add rule" (KD-30)', async () => {
     await render(<RulesScreen />);
-    // Empty: the empty state's button is the one screen readers hear.
     expect(screen.getAllByRole('button', { name: 'Add rule' })).toEqual([
       screen.getByTestId(TestIds.rules.emptyAdd),
     ]);
-    expect(screen.queryByTestId(TestIds.rules.add)).toBeNull();
-    expect(screen.getByTestId(TestIds.rules.add, { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId(TestIds.rules.add, { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('keeps the floating "+" while the rules load', async () => {
+    mockLoading = true;
+    await render(<RulesScreen />);
+    expect(screen.getByTestId(TestIds.rules.skeleton)).toBeTruthy();
+    expect(screen.getByTestId(TestIds.rules.add)).toBeTruthy();
   });
 
   it('keeps the floating "+" with rules and opens a new rule', async () => {

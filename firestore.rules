@@ -130,6 +130,13 @@ service cloud.firestore {
         allow read: if isOwner();
         allow write: if false;
       }
+      // KD-49: this person's last "Nudge everyone" of each project, written by the nudgeProject
+      // callable (once per project per day per person who nudges; Owners and Members). Its owner
+      // reads it to dim the J3 item until tomorrow.
+      match /projectNudges/{projectId} {
+        allow read: if isOwner();
+        allow write: if false;
+      }
       // ---------- M2b: Inbox, devices, prefs, saved filters ----------
       // Inbox rows are written by Functions (dormant people too). The owner reads them,
       // flips readAt (mark read / unread) and may create only their own number_changed rows

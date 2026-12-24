@@ -94,6 +94,8 @@ export const fr: Translation<InboxStrings> = {
     import_stopped: "L'import dans {project} s'est arrêté. {n} tâches sur {m} ajoutées.",
     // KD-39
     nudged: '{actor} vous a relancé : {task}',
+    nudged_tasks: '{actor} vous a relancé pour {n} tâches dans {project}',
+    nudged_tasks_one: '{actor} vous a relancé pour {task} dans {project}',
     aRule: 'une règle',
     pausedFallback: 'un élément utilisé a changé',
   },

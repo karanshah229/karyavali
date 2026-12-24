@@ -338,6 +338,24 @@ describe('pushText', () => {
     expect(pushText({ ...common, type: 'nudged', locale: 'de' })?.title).toBe(
       'Karan hat dich erinnert',
     );
+    // KD-49: one push per person; one task reads like a KD-39 nudge.
+    expect(pushText({ ...common, type: 'nudged_tasks', taskCount: 3 })).toEqual({
+      title: 'Karan nudged you',
+      body: '3 tasks in Home',
+    });
+    expect(pushText({ ...common, type: 'nudged_tasks', taskCount: 1 })).toEqual({
+      title: 'Karan nudged you',
+      body: 'Buy router · Home',
+    });
+    expect(pushText({ ...common, type: 'nudged_tasks', taskCount: 3, locale: 'hi' })?.body).toBe(
+      'Home में 3 काम',
+    );
+    expect(pushText({ ...common, type: 'nudged_tasks', taskCount: 2, locale: 'fr' })?.body).toBe(
+      '2 tâches dans Home',
+    );
+    expect(pushText({ ...common, type: 'nudged_tasks', taskCount: 2, locale: 'de' })?.body).toBe(
+      '2 Aufgaben in Home',
+    );
     expect(pushText({ ...common, type: 'unassigned' })).toBeNull();
     expect(pushText({ ...common, type: 'role_changed' })).toBeNull();
   });

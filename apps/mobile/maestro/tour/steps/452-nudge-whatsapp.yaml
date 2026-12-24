@@ -1,0 +1,45 @@
+# Tour step (KD-49): the "Remind on WhatsApp" list. In "Tour WhatsApp" the only assignee is not on
+# Karyavali yet (user 5, "Tour newcomer"), so "Nudge everyone" opens the list directly and sends
+# nothing. Starts on the step 451 confirm; leaves the list open on a project pushed from Projects
+# (step 46 closes it).
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'project.nudge-everyone-cancel'
+- extendedWaitUntil:
+    notVisible:
+      id: 'project.nudge-everyone-cancel'
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'projects.screen'
+    timeout: 15000
+- runFlow:
+    file: ../../subflows/kd49/tour-nudge-seed.yaml
+    env:
+      NAME: 'Tour WhatsApp'
+      KEY: 'TOURW'
+      TITLE: 'Fix the tap'
+      PHONE: ${PHONE_5}
+      PERSON: 'Tour newcomer'
+- tapOn: 'Tour WhatsApp.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 20000
+- waitForAnimationToEnd
+- tapOn:
+    id: 'project.more-button'
+- extendedWaitUntil:
+    visible:
+      id: 'project.menu-nudge-everyone'
+      text: 'Nudge everyone, On WhatsApp: 1 person not on Karyavali yet'
+    timeout: 15000
+- tapOn:
+    id: 'project.menu-nudge-everyone'
+- extendedWaitUntil:
+    visible:
+      id: 'project.nudge-whatsapp-sheet'
+    timeout: 10000
+- waitForAnimationToEnd

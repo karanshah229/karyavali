@@ -35,6 +35,8 @@ export const COL = {
   phoneContacts: 'phoneContacts',
   /** KD-39: the creator's last nudge per task (server-written). */
   nudges: 'nudges',
+  /** KD-49: the person's last "Nudge everyone" per project (server-written). */
+  projectNudges: 'projectNudges',
 } as const;
 
 export const USER_OWNED_SUBCOLLECTIONS = [
@@ -53,6 +55,7 @@ export const USER_OWNED_SUBCOLLECTIONS = [
   'shareTemplateUses',
   'phoneContacts',
   'nudges',
+  'projectNudges',
 ] as const;
 export type UserOwnedSubcollection = (typeof USER_OWNED_SUBCOLLECTIONS)[number];
 
@@ -106,6 +109,8 @@ export const paths = {
   shareTemplateUse: (personId: string, useId: string) =>
     `${COL.people}/${personId}/${COL.shareTemplateUses}/${useId}`,
   nudge: (personId: string, taskId: string) => `${COL.people}/${personId}/${COL.nudges}/${taskId}`,
+  projectNudge: (personId: string, projectId: string) =>
+    `${COL.people}/${personId}/${COL.projectNudges}/${projectId}`,
 } as const;
 
 /** Deterministic id of a person's Personal project (created once after sign-up). */

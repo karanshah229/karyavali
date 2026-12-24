@@ -17,7 +17,7 @@ appId: com.karyavali.app
       id: 'members.screen'
     timeout: 15000
 - tapOn:
-    id: 'members.add'
+    id: 'members.add|members.only-you-hint'
 - extendedWaitUntil:
     visible:
       id: 'people-picker.sheet'

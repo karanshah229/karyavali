@@ -1,0 +1,284 @@
+# KD-49 "Nudge everyone" (ux-spec 12.4.13) on one device. User 1 creates a project, adds Ravi
+# Contact (user 2, on Karyavali) as a Member, and creates two tasks: "Fix the gate" assigned to
+# Ravi and Not Joined Contact (user 5, not on Karyavali yet), "Paint the door" assigned to Ravi.
+# J3 ⋯ "Nudge everyone" says whom it reminds; the confirm "Nudge 1 person about 2 open tasks?"
+# (Cancel sends nothing); Nudge → alert "Nudged 1 person" with the WhatsApp offer for Not Joined
+# Contact ("Not now"). The item is then dimmed until tomorrow. User 2's Inbox has ONE row
+# "… nudged you about 2 tasks in …"; tapping it opens the project filtered to user 2. User 1
+# archives the project at the end. Needs nudgeProject and the projectNudges rule on karyavali-dev.
+appId: com.karyavali.app
+name: KD-49 - Nudge everyone
+tags:
+  - m2b
+  - project
+  - two-user
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Nudge all ${RUN}'
+      KEY: '${"NE" + RUNKEY.substring(0, 3)}'
+
+# Nothing to nudge yet: the item is there but dimmed, saying why.
+- tapOn:
+    id: 'project.more-button'
+- extendedWaitUntil:
+    visible:
+      id: 'project.menu-nudge-everyone'
+      text: 'Nudge everyone, No open tasks with someone to nudge'
+      enabled: false
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'project.menu'
+    timeout: 10000
+
+# J12: add Ravi Contact as a Member.
+- runFlow:
+    file: ../subflows/m1/project-settings-row.yaml
+    env:
+      ROW: 'project-settings.members-row'
+- extendedWaitUntil:
+    visible:
+      id: 'members.screen'
+    timeout: 15000
+- tapOn:
+    id: 'members.add|members.only-you-hint'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- runFlow:
+    file: ../subflows/m2a/pick-person.yaml
+    env:
+      NAME: 'Ravi Contact'
+- assertVisible:
+    id: 'people-picker.role-member'
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible:
+      id: 'members.row-.*'
+      text: 'Ravi Contact, Member'
+    timeout: 30000
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.screen'
+    timeout: 15000
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+
+# Two tasks for Ravi; the first also for Not Joined Contact.
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Fix the gate ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Fix the gate ${RUN}'
+- tapOn:
+    id: 'task.assignees-row'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- runFlow:
+    file: ../subflows/m2a/pick-person.yaml
+    env:
+      NAME: 'Ravi Contact'
+- runFlow:
+    file: ../subflows/m2a/pick-person.yaml
+    env:
+      NAME: 'Not Joined Contact'
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible:
+      id: 'task.assignees-row'
+      text: 'Assignees: .*Ravi Contact.*'
+    timeout: 20000
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Paint the door ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Paint the door ${RUN}'
+- tapOn:
+    id: 'task.assignees-row'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- runFlow:
+    file: ../subflows/m2a/pick-person.yaml
+    env:
+      NAME: 'Ravi Contact'
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible:
+      id: 'task.assignees-row'
+      text: 'Assignees: Ravi Contact'
+    timeout: 20000
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+
+# ⋯ → Nudge everyone: one person on Karyavali (Ravi), the confirm counts people and tasks.
+- tapOn:
+    id: 'project.more-button'
+- extendedWaitUntil:
+    visible:
+      id: 'project.menu-nudge-everyone'
+      text: 'Nudge everyone, Remind 1 person about their open tasks'
+      enabled: true
+    timeout: 20000
+- takeScreenshot: kd49-nudge-everyone-01-menu
+- tapOn:
+    id: 'project.menu-nudge-everyone'
+- extendedWaitUntil:
+    visible: 'Nudge 1 person about 2 open tasks\?'
+    timeout: 10000
+- assertVisible: '.*1 person not on Karyavali yet can get it on WhatsApp after\.'
+- takeScreenshot: kd49-nudge-everyone-02-confirm
+# Cancel sends nothing: the item is still enabled.
+- tapOn:
+    id: 'project.nudge-everyone-cancel'
+- extendedWaitUntil:
+    notVisible: 'Nudge 1 person about 2 open tasks\?'
+    timeout: 10000
+- tapOn:
+    id: 'project.more-button'
+- extendedWaitUntil:
+    visible:
+      id: 'project.menu-nudge-everyone'
+      enabled: true
+    timeout: 10000
+- tapOn:
+    id: 'project.menu-nudge-everyone'
+- tapOn:
+    id: 'project.nudge-everyone-confirm'
+# Ravi got it; Not Joined Contact is offered WhatsApp instead.
+- extendedWaitUntil:
+    visible: 'Nudged 1 person'
+    timeout: 30000
+- assertVisible: 'Not on Karyavali yet: Not Joined Contact\. Send them a reminder on WhatsApp\?'
+- assertVisible:
+    id: 'project.nudge-everyone-whatsapp'
+- takeScreenshot: kd49-nudge-everyone-03-whatsapp-offer
+- tapOn: 'Not now'
+- extendedWaitUntil:
+    notVisible: 'Nudged 1 person'
+    timeout: 10000
+
+# Once a day per project: the item is dimmed and says when.
+- tapOn:
+    id: 'project.more-button'
+- extendedWaitUntil:
+    visible:
+      id: 'project.menu-nudge-everyone'
+      text: 'Nudge everyone, Nudged everyone today\. You can nudge again tomorrow\.'
+      enabled: false
+    timeout: 20000
+- takeScreenshot: kd49-nudge-everyone-04-dimmed
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'project.menu'
+    timeout: 10000
+# The tasks it covered count as nudged today: T3's Nudge is dimmed too.
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Paint the door ${RUN}'
+- tapOn:
+    id: 'task.more'
+- extendedWaitUntil:
+    visible:
+      id: 'task.menu-nudge'
+      text: 'Nudge, Nudged today\. You can nudge again tomorrow\.'
+      enabled: false
+    timeout: 20000
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'task.menu'
+    timeout: 10000
+- back
+
+# User 2: ONE Inbox row for both tasks; it opens the project filtered to them.
+- runFlow: ../subflows/as-user-2.yaml
+- tapOn: 'Inbox.*'
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.screen'
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.row-.*'
+      text: '.*nudged you about 2 tasks in Nudge all ${RUN}.*'
+    timeout: 60000
+- assertNotVisible:
+    id: 'inbox.row-.*'
+    text: '.*nudged you: (Fix the gate|Paint the door) ${RUN}.*'
+- takeScreenshot: kd49-nudge-everyone-05-inbox
+- tapOn:
+    id: 'inbox.row-.*'
+    text: '.*nudged you about 2 tasks in Nudge all ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 30000
+- assertVisible: 'Filtered'
+- assertVisible: 'Fix the gate ${RUN}'
+- assertVisible: 'Paint the door ${RUN}'
+- takeScreenshot: kd49-nudge-everyone-06-filtered
+# Leave user 2's filter as it was.
+- tapOn:
+    id: 'project.filter-button'
+- extendedWaitUntil:
+    visible:
+      id: 'filters.sheet'
+    timeout: 10000
+- tapOn:
+    id: 'filters.reset'
+- back
+- runFlow:
+    when:
+      visible:
+        id: 'filters.sheet'
+    commands:
+      - back
+
+# Cleanup as user 1.
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow: ../subflows/m1/open-projects.yaml
+- tapOn: 'Nudge all ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 20000
+- runFlow: ../subflows/m1/archive-project.yaml

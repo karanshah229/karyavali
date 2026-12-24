@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GROUP_LIMITS } from '@karyavali/shared';
 
-import { EmptyState, hiddenWhileEmpty } from '@/components/empty-state';
+import { EmptyState } from '@/components/empty-state';
 import { ListGroupItem, ListRow } from '@/components/list-row';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Fab, FAB_CLEARANCE } from '@/components/ui/fab';
@@ -52,9 +52,8 @@ export const notAddedToast = (n: number) =>
   toast(plural(n, { one: GS.notAddedOne, other: GS.notAdded }));
 
 /**
- * P9 Groups (ux-spec 12A.17): my private groups. "New group" (the floating "+", KD-30) opens T10
- * in Group mode; a row opens P10;
- * long-press offers "Rename" and "Delete" (also screen-reader actions).
+ * P9 Groups (ux-spec 12A.17): my private groups. "New group" (the floating "+", KD-30; the empty
+ * state's button while there are none) opens T10 in Group mode; a row opens P10; long-press offers "Rename" and "Delete" (also screen-reader actions).
  */
 export function GroupsScreen() {
   const router = useRouter();
@@ -131,12 +130,9 @@ export function GroupsScreen() {
         />
       )}
 
-      <Fab
-        {...hiddenWhileEmpty(!groups.loading && groups.data.length === 0)}
-        accessibilityLabel={GS.newLabel}
-        testID={TestIds.groups.new}
-        onPress={newGroup}
-      />
+      {groups.loading || groups.data.length > 0 ? (
+        <Fab accessibilityLabel={GS.newLabel} testID={TestIds.groups.new} onPress={newGroup} />
+      ) : null}
       <OptionMenu
         ref={menu}
         title={menuGroup?.name ?? GS.title}

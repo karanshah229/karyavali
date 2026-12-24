@@ -4,7 +4,7 @@ import * as React from 'react';
 import { Platform, View } from 'react-native';
 
 import { Callout, type CalloutAction } from '@/components/callout';
-import { EmptyRow, EmptyState, hiddenWhileEmpty } from '@/components/empty-state';
+import { EmptyRow, EmptyState } from '@/components/empty-state';
 import { ErrorLine } from '@/components/error-line';
 import { ListRow, ListSection } from '@/components/list-row';
 import { SearchField } from '@/components/search-filter-bar/search-field';
@@ -39,7 +39,7 @@ import { useContactsStore } from '../stores/contacts';
 
 /**
  * P3 People (ux-spec §10): who is on Karyavali, contacts permission in context. "Add by phone
- * number" is the floating "+" (KD-30).
+ * number" is the floating "+" (KD-30), away while the list is empty and the content offers it.
  */
 export function PeopleScreen() {
   const router = useRouter();
@@ -74,6 +74,7 @@ export function PeopleScreen() {
   const addByPhone = () => router.push('/profile/add-person');
   const granted = permission.status === 'granted';
   const checking = matchStatus === 'checking';
+  const showChecking = checking && online;
   const visible = filterRows(rows, query);
   const noneOnApp =
     rows.length > 0 && !checking && matchStatus === 'idle' && !rows.some((r) => r.onKaryavali);
@@ -185,17 +186,26 @@ export function PeopleScreen() {
           title={S.people.emptyTitle}
           body={S.people.emptyBody}
           titleTestID={TestIds.people.emptyTitle}
-          action={{ label: S.people.addByPhone, onPress: addByPhone }}
+          action={{
+            label: S.people.addByPhone,
+            onPress: addByPhone,
+            testID: TestIds.people.emptyAdd,
+          }}
         />
       </View>
     ) : null;
+  // With no one listed, "Add by phone number" is already in the content: in the empty state (not
+  // drawn while the skeleton rows show) or on the contacts card, which the web always has.
+  const addInContent =
+    rows.length === 0 &&
+    (hasPermissionCard(permission.status) || (empty !== null && !showChecking));
 
   return (
     <View testID={TestIds.people.screen} className="flex-1 bg-background">
       <Stack.Screen options={{ title: S.people.title }} />
       <PeopleList
         rows={visible}
-        checking={checking && online}
+        checking={showChecking}
         highlightedKey={highlight}
         header={header}
         footer={footer}
@@ -215,18 +225,22 @@ export function PeopleScreen() {
           )
         }
       />
-      <Fab
-        {...hiddenWhileEmpty(empty !== null)}
-        accessibilityLabel={S.people.addLabel}
-        testID={TestIds.people.addButton}
-        onPress={addByPhone}
-      />
+      {addInContent ? null : (
+        <Fab
+          accessibilityLabel={S.people.addLabel}
+          testID={TestIds.people.addButton}
+          onPress={addByPhone}
+        />
+      )}
     </View>
   );
 }
 
 /** Browsers have no address book: no settings to open. */
 const WEB = Platform.OS === 'web';
+
+/** The contacts card shows, with its "Add by phone number", until contacts are allowed. */
+const hasPermissionCard = (status: string) => status === 'undetermined' || status === 'denied';
 
 function PermissionCard({
   status,
@@ -243,7 +257,7 @@ function PermissionCard({
   hasPhoneNames: boolean;
 }) {
   const pid = useAuthStore((s) => s.pid);
-  if (status !== 'undetermined' && status !== 'denied') return null;
+  if (!hasPermissionCard(status)) return null;
   const denied = status === 'denied';
   // Android "Don't ask again": the system will not show the dialog, so offer Settings.
   const settingsInstead = !denied && !canAskAgain;
