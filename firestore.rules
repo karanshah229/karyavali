@@ -123,8 +123,9 @@ service cloud.firestore {
         allow read: if isOwner();
         allow write: if false;
       }
-      // KD-39: the creator's last nudge of each task, written by the nudgeTask callable (once
-      // per task per day). The creator reads it to show "You can nudge again tomorrow".
+      // KD-39: this person's last nudge of each task, written by the nudgeTask callable (once
+      // per task per day per person who nudges; anyone who can edit the task may nudge). Its
+      // owner reads it to show "You can nudge again tomorrow".
       match /nudges/{taskId} {
         allow read: if isOwner();
         allow write: if false;

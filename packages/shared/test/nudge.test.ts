@@ -3,6 +3,7 @@ import {
   INBOX_PUSH_CATEGORY,
   INBOX_SENTENCES,
   INBOX_TYPES,
+  canNudgeAsEditor,
   nudgeBlocker,
   nudgedToday,
   nudgeEventKey,
@@ -14,7 +15,6 @@ import {
 
 const task = (over: Partial<NudgeTask> = {}): NudgeTask => ({
   kind: 'task',
-  creatorId: 'me',
   assigneeIds: ['a', 'b'],
   completion: { doneBy: {} },
   statusCategory: 'open',
@@ -31,21 +31,36 @@ describe('KD-39 nudge', () => {
     expect(nudgeTargets(task({ completion: null }), 'me')).toEqual(['a', 'b']);
   });
 
-  it('only the creator nudges an open, live task of its own with someone to nudge', () => {
-    expect(nudgeBlocker(task(), 'me')).toBeNull();
-    expect(nudgeBlocker(null, 'me')).toBe('not_found');
-    expect(nudgeBlocker(task({ deletedAt: { seconds: 1 } }), 'me')).toBe('not_found');
-    expect(nudgeBlocker(task({ movedTo: { projectId: 'p2' } }), 'me')).toBe('not_found');
-    expect(nudgeBlocker(task({ kind: 'mirror' }), 'me')).toBe('linked_task');
-    expect(nudgeBlocker(task(), 'a')).toBe('not_creator');
-    expect(nudgeBlocker(task({ statusCategory: 'done' }), 'me')).toBe('not_open');
-    expect(nudgeBlocker(task({ statusCategory: 'in_progress' }), 'me')).toBeNull();
-    expect(nudgeBlocker(task({ archived: true }), 'me')).toBe('not_open');
-    expect(nudgeBlocker(task({ assigneeIds: [] }), 'me')).toBe('no_assignees');
-    expect(nudgeBlocker(task({ assigneeIds: ['me'] }), 'me')).toBe('no_assignees');
-    expect(nudgeBlocker(task({ assigneeIds: ['a'], completion: { doneBy: { a: 1 } } }), 'me')).toBe(
-      'no_assignees',
-    );
+  it('anyone who can edit nudges an open, live task of its own with someone to nudge', () => {
+    expect(nudgeBlocker(task(), 'me', 'owner')).toBeNull();
+    expect(nudgeBlocker(null, 'me', 'owner')).toBe('not_found');
+    expect(nudgeBlocker(task({ deletedAt: { seconds: 1 } }), 'me', 'owner')).toBe('not_found');
+    expect(nudgeBlocker(task({ movedTo: { projectId: 'p2' } }), 'me', 'owner')).toBe('not_found');
+    expect(nudgeBlocker(task({ kind: 'mirror' }), 'me', 'owner')).toBe('linked_task');
+    expect(nudgeBlocker(task({ statusCategory: 'done' }), 'me', 'owner')).toBe('not_open');
+    expect(nudgeBlocker(task({ statusCategory: 'in_progress' }), 'me', 'owner')).toBeNull();
+    expect(nudgeBlocker(task({ archived: true }), 'me', 'owner')).toBe('not_open');
+    expect(nudgeBlocker(task({ assigneeIds: [] }), 'me', 'owner')).toBe('no_assignees');
+    expect(nudgeBlocker(task({ assigneeIds: ['me'] }), 'me', 'owner')).toBe('no_assignees');
+    expect(
+      nudgeBlocker(task({ assigneeIds: ['a'], completion: { doneBy: { a: 1 } } }), 'me', 'owner'),
+    ).toBe('no_assignees');
+  });
+
+  it('follows the task edit right (12.1): Owners and Members, not Viewers or task-only people', () => {
+    // A Member who did not create the task nudges like its creator.
+    expect(nudgeBlocker(task(), 'm', 'member')).toBeNull();
+    expect(nudgeTargets(task(), 'm')).toEqual(['a', 'b']);
+    // An assigned Member nudges the other assignees, never themself.
+    expect(nudgeBlocker(task(), 'a', 'member')).toBeNull();
+    expect(nudgeTargets(task(), 'a')).toEqual(['b']);
+    // Viewers (assigned or not) and assignees outside the project can't edit the task.
+    expect(nudgeBlocker(task(), 'v', 'viewer')).toBe('cannot_edit');
+    expect(nudgeBlocker(task(), 'a', 'viewer')).toBe('cannot_edit');
+    expect(nudgeBlocker(task(), 'a', null)).toBe('cannot_edit');
+    expect(nudgeBlocker(task(), 'x', undefined)).toBe('cannot_edit');
+    expect(canNudgeAsEditor(task(), 'm', 'owner')).toBe(true);
+    expect(canNudgeAsEditor(task({ responsibleIds: ['r'] }), 'r', null)).toBe(false);
   });
 
   it('counts one nudge per day in the time zone it was sent in', () => {
@@ -67,6 +82,10 @@ describe('KD-39 nudge', () => {
     expect(INBOX_SENTENCES.nudged).toBe('{actor} nudged you: {task}');
     expect(paths.nudge('p1', 't1')).toBe('people/p1/nudges/t1');
     expect(USER_OWNED_SUBCOLLECTIONS).toContain('nudges');
-    expect(nudgeEventKey('t1', '2026-12-24')).toBe('nudge_t1_2026-12-24');
+    expect(nudgeEventKey('t1', 'me', '2026-12-24')).toBe('nudge_t1_me_2026-12-24');
+    // Two people nudging the same task the same day get separate Inbox rows.
+    expect(nudgeEventKey('t1', 'you', '2026-12-24')).not.toBe(
+      nudgeEventKey('t1', 'me', '2026-12-24'),
+    );
   });
 });

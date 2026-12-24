@@ -1,11 +1,13 @@
 /**
- * KD-39 Nudge (T3 ⋯ "Nudge"): the creator of an open task reminds its assignees to finish it.
- * Every rule is checked here, not only in the app: the caller is the task's creator and can
- * still see it, the task is a live, open (not done), unarchived task (not a Linked task) in an
- * unarchived project, and the creator has not nudged it yet today in their time zone. Then each
- * assignee who is on Karyavali, can see the task and has not done their part gets an Inbox row
- * "{actor} nudged you: {task}" and a push on the Reminders switch. Assignees not on Karyavali
- * yet are returned so the app can offer the WhatsApp message instead.
+ * KD-39 Nudge (T3 ⋯ "Nudge"): anyone who can edit an open task reminds its assignees to finish it.
+ * Every rule is checked here, not only in the app: the caller can edit the task (their project
+ * role is Owner or Member: the 12.1 edit right, firestore.rules `editorUpdate` → `canEdit`), the
+ * task is a live, open (not done), unarchived task (not a Linked task) in an unarchived project,
+ * and the caller has not nudged it yet today in their time zone. Then each assignee other than
+ * the caller who is on Karyavali, can see the task and has not done their part gets an Inbox row
+ * "{actor} nudged you: {task}" and a push on the Reminders switch. Assignees not on Karyavali yet
+ * are returned so the app can offer the WhatsApp message instead. Two people may each nudge the
+ * same task on the same day (the limit is per person who nudges).
  *
  * Recipients (decision #7 read for a nudge): only assignees. The creator, commenters and the
  * people who added a Linked task of this task are not told (a nudge is a direct reminder, not a
@@ -20,10 +22,12 @@ import {
   nudgeEventKey,
   nudgeTargets,
   resolvePrefs,
+  ROLES,
   type NudgeErrorCode,
   type NudgeResult,
   type NudgeState,
   type NudgeTask,
+  type Role,
 } from '@karyavali/shared';
 import type { DocData } from '../audit/diff';
 import { canSeeTask, type NotifyEvent } from './plan';
@@ -41,7 +45,7 @@ export class NudgeError extends Error {
 
 const MESSAGES: Record<NudgeErrorCode, string> = {
   not_found: 'Task not found',
-  not_creator: 'Only the person who created this task can nudge',
+  cannot_edit: 'Only people who can edit this task can nudge',
   linked_task: "A Linked task can't be nudged",
   not_open: 'Only open tasks can be nudged',
   project_archived: 'The project is archived',
@@ -52,6 +56,10 @@ const MESSAGES: Record<NudgeErrorCode, string> = {
 
 function fail(code: NudgeErrorCode): never {
   throw new NudgeError(code, MESSAGES[code]);
+}
+
+function roleOf(v: unknown): Role | null {
+  return typeof v === 'string' && (ROLES as readonly string[]).includes(v) ? (v as Role) : null;
 }
 
 function strings(v: unknown): string[] {
@@ -70,26 +78,29 @@ export async function nudgeTask(db: Firestore, input: NudgeInput): Promise<Nudge
   const { callerId, projectId, taskId } = input;
   const nowMs = input.nowMs ?? Date.now();
   const projectRef = db.collection(COL.projects).doc(projectId);
-  const [project, taskSnap] = await Promise.all([
+  const [project, taskSnap, member] = await Promise.all([
     projectRef.get(),
     projectRef.collection(COL.tasks).doc(taskId).get(),
+    projectRef.collection(COL.members).doc(callerId).get(),
   ]);
   if (!project.exists || !taskSnap.exists) fail('not_found');
   const task = taskSnap.data() as DocData;
   const memberIds = strings(project.get('memberIds'));
   const nudgeable: NudgeTask = {
     kind: typeof task.kind === 'string' ? task.kind : null,
-    creatorId: typeof task.creatorId === 'string' ? task.creatorId : '',
     assigneeIds: strings(task.assigneeIds),
+    responsibleIds: strings(task.responsibleIds),
     completion: task.completion as NudgeTask['completion'],
     statusCategory: typeof task.statusCategory === 'string' ? task.statusCategory : null,
     archived: task.archived === true,
     deletedAt: task.deletedAt ?? null,
     movedTo: task.movedTo ?? null,
   };
-  // A creator who can no longer see the task (removed from the project) learns nothing about it.
+  // Someone who can't see the task (removed from the project, unassigned) learns nothing about it.
   if (!canSeeTask(callerId, task, memberIds)) fail('not_found');
-  const blocker = nudgeBlocker(nudgeable, callerId);
+  // The edit right: the same check as firestore.rules hasRole(projectId, ['owner', 'member']).
+  const role = member.exists ? roleOf(member.get('role')) : null;
+  const blocker = nudgeBlocker(nudgeable, callerId, role);
   if (blocker) fail(blocker);
   if (project.get('archived') === true) fail('project_archived');
 
@@ -104,8 +115,8 @@ export async function nudgeTask(db: Firestore, input: NudgeInput): Promise<Nudge
   }
   if (nudgedIds.length === 0) fail(notOnAppIds.length > 0 ? 'not_on_app' : 'no_assignees');
 
-  // Once per task per day in the creator's zone (the zone it was sent in, so changing the
-  // phone's zone doesn't open a second nudge the same day).
+  // Once per task per day per person who nudges, in their zone (the zone it was sent in, so
+  // changing the phone's zone doesn't open a second nudge the same day).
   const prefs = await db.doc(`${COL.people}/${callerId}/${COL.prefs}/main`).get();
   const timeZone = resolvePrefs(prefs.exists ? prefs.data() : null).timeZone;
   const dayKey = localDayKey(nowMs, timeZone);
@@ -133,7 +144,7 @@ export async function nudgeTask(db: Firestore, input: NudgeInput): Promise<Nudge
     meta,
   }));
   await deliver(db, events, {
-    eventKey: nudgeEventKey(taskId, dayKey),
+    eventKey: nudgeEventKey(taskId, callerId, dayKey),
     nowMs,
     ...(input.sender ? { sender: input.sender } : {}),
   });

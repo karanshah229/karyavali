@@ -1,7 +1,8 @@
 /**
- * KD-39 Nudge end to end on the emulators: only the creator nudges an open task; assignees on
- * Karyavali who haven't done their part get an Inbox row and a push (Reminders channel, their
- * language); people not on Karyavali yet are returned for WhatsApp; once per task per day.
+ * KD-39 Nudge end to end on the emulators: anyone who can edit the task (Owner or Member, not
+ * only its creator) nudges an open task; assignees other than the nudger on Karyavali who haven't
+ * done their part get an Inbox row and a push (Reminders channel, their language); people not on
+ * Karyavali yet are returned for WhatsApp; once per task per day per person who nudges.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -21,6 +22,7 @@ import {
 let alice: TestUser;
 let bob: TestUser;
 let carol: TestUser;
+let vic: TestUser;
 let dan: string;
 const P = 'nudgeproj';
 
@@ -63,12 +65,14 @@ async function addTask(id: string, o: Record<string, unknown> = {}): Promise<voi
 
 beforeAll(async () => {
   await clearFirestore();
-  [alice, bob, carol] = await Promise.all([
+  [alice, bob, carol, vic] = await Promise.all([
+    signUp(nextPhone()),
     signUp(nextPhone()),
     signUp(nextPhone()),
     signUp(nextPhone()),
   ]);
   await db.doc(`people/${alice.pid}`).update({ displayName: 'Alice' });
+  await db.doc(`people/${bob.pid}`).update({ displayName: 'Bob' });
   await db.doc(`people/${carol.pid}`).update({ locale: 'hi' });
   await waitFor(
     async () => (await db.doc(`peoplePublic/${alice.pid}`).get()).get('displayName') === 'Alice',
@@ -81,7 +85,7 @@ beforeAll(async () => {
     key: 'HOME',
     nextNumber: 1,
     ownerId: alice.pid,
-    memberIds: [alice.pid, bob.pid],
+    memberIds: [alice.pid, bob.pid, vic.pid],
     columns: defaultColumns(),
     tags: {},
     defaultCompletionMode: 'any',
@@ -90,6 +94,20 @@ beforeAll(async () => {
     updatedAt: FieldValue.serverTimestamp(),
     lastModifiedBy: alice.pid,
   });
+  // Alice owns the project, Bob is a Member (can edit), Vic a Viewer; Carol and Dan are assigned
+  // to tasks only (not members).
+  for (const [pid, role] of [
+    [alice.pid, 'owner'],
+    [bob.pid, 'member'],
+    [vic.pid, 'viewer'],
+  ] as const)
+    await db.doc(`projects/${P}/members/${pid}`).set({
+      role,
+      state: 'active',
+      addedBy: alice.pid,
+      addedAt: FieldValue.serverTimestamp(),
+      via: 'invite',
+    });
   for (const [pid, token] of [
     [bob.pid, 'tok-nudge-bob'],
     [carol.pid, 'tok-nudge-carol'],
@@ -103,7 +121,7 @@ beforeAll(async () => {
     });
   await addTask('t1', {
     title: 'Fix the gate',
-    assigneeIds: [alice.pid, bob.pid, carol.pid, dan],
+    assigneeIds: [alice.pid, bob.pid, carol.pid, vic.pid, dan],
     completion: { mode: 'all', doneBy: {} },
   });
 });
@@ -113,8 +131,13 @@ afterAll(async () => {
 });
 
 describe('nudgeTask', () => {
-  it('refuses anyone but the creator, and signed-out callers', async () => {
-    await expectStatus(bob.call('nudgeTask', { projectId: P, taskId: 't1' }), 'PERMISSION_DENIED');
+  it('refuses people who can not edit the task, and signed-out callers', async () => {
+    // Carol is assigned but not a member (task-only), Vic is an assigned Viewer: neither edits.
+    for (const who of [carol, vic])
+      await expectStatus(
+        who.call('nudgeTask', { projectId: P, taskId: 't1' }),
+        'PERMISSION_DENIED',
+      );
     await expectStatus(
       callFunction('nudgeTask', { projectId: P, taskId: 't1' }),
       'UNAUTHENTICATED',
@@ -126,7 +149,7 @@ describe('nudgeTask', () => {
   it('nudges assignees on Karyavali, in their language, and returns the others', async () => {
     const res = await alice.call<NudgeResult>('nudgeTask', { projectId: P, taskId: 't1' });
     expect(res.ok).toBe(true);
-    expect([...res.nudgedIds].sort()).toEqual([bob.pid, carol.pid].sort());
+    expect([...res.nudgedIds].sort()).toEqual([bob.pid, carol.pid, vic.pid].sort());
     expect(res.notOnAppIds).toEqual([dan]);
 
     const [row] = await nudgeRows(bob.pid);
@@ -157,19 +180,36 @@ describe('nudgeTask', () => {
     expect(state.get('dayKey')).toBe(localDayKey(Date.now(), state.get('timeZone') as string));
   });
 
-  it('allows one nudge per task per day', async () => {
+  it('allows one nudge per task per day per person who nudges', async () => {
     await expectStatus(
       alice.call('nudgeTask', { projectId: P, taskId: 't1' }),
       'RESOURCE_EXHAUSTED',
     );
     expect(await nudgeRows(bob.pid)).toHaveLength(1);
     expect(await pushes('tok-nudge-bob')).toHaveLength(1);
-    // An earlier day's state lets the creator nudge again. Rows are keyed by task and day
+
+    // Bob, a Member who did not create the task, nudges it the same day: the other assignees
+    // (Alice included, never Bob himself) get their own row from him.
+    const fromBob = await bob.call<NudgeResult>('nudgeTask', { projectId: P, taskId: 't1' });
+    expect([...fromBob.nudgedIds].sort()).toEqual([alice.pid, carol.pid, vic.pid].sort());
+    expect(fromBob.notOnAppIds).toEqual([dan]);
+    const carolRows = await nudgeRows(carol.pid);
+    expect(carolRows.map((r) => r.actorIds).sort()).toEqual([[alice.pid], [bob.pid]].sort());
+    expect(await pushes('tok-nudge-carol')).toHaveLength(2);
+    expect(await nudgeRows(bob.pid)).toHaveLength(1);
+    const [aliceRow] = await nudgeRows(alice.pid);
+    expect(aliceRow?.actorIds).toEqual([bob.pid]);
+    const bobState = await db.doc(`people/${bob.pid}/nudges/t1`).get();
+    expect(bobState.get('recipientIds')).toEqual(fromBob.nudgedIds);
+    await expectStatus(bob.call('nudgeTask', { projectId: P, taskId: 't1' }), 'RESOURCE_EXHAUSTED');
+
+    // An earlier day's state lets Alice nudge again. Rows are keyed by task, nudger and day
     // (nudgeEventKey), so a second delivery on the same day never adds a second row.
     await db.doc(`people/${alice.pid}/nudges/t1`).update({ dayKey: '2000-01-01' });
     const again = await alice.call<NudgeResult>('nudgeTask', { projectId: P, taskId: 't1' });
-    expect(again.nudgedIds).toHaveLength(2);
+    expect(again.nudgedIds).toHaveLength(3);
     expect(await nudgeRows(bob.pid)).toHaveLength(1);
+    expect(await nudgeRows(carol.pid)).toHaveLength(2);
   });
 
   it('skips people who did their part and refuses tasks with no one to nudge', async () => {
