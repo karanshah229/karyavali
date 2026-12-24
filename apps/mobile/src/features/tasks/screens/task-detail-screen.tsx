@@ -486,7 +486,8 @@ export function TaskDetail({
   const goTask = (target: Pick<TaskDoc, 'projectId' | 'id'>) =>
     router.push(taskHref(target.projectId, target.id) as never);
   const resolveBlocker = (id: string) => blockers.current.get(id) ?? null;
-  // KD-39: "Nudge" for anyone who can edit an open task with other assignees left to finish it.
+  // KD-39: "Nudge" for anyone who can change an open task's Status (members or not) with other
+  // assignees left to finish it.
   const nudge = useNudge({
     task,
     projectArchived: project?.archived === true,

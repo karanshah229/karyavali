@@ -94,7 +94,7 @@ beforeEach(() => {
 });
 
 describe('KD-39 Nudge in the T3 ⋯ menu', () => {
-  it('is offered to an editor of an open task, naming who it reminds', async () => {
+  it('is offered to an Owner of an open task, naming who it reminds', async () => {
     const { api } = await setup();
     expect(api.current?.options).toHaveLength(1);
     expect(api.current?.options[0]).toMatchObject({
@@ -119,9 +119,21 @@ describe('KD-39 Nudge in the T3 ⋯ menu', () => {
   });
 
   it.each([
-    ['a Viewer', { viewerId: 'v', role: 'viewer' }],
     ['an assigned Viewer', { viewerId: 'a', role: 'viewer' }],
     ['an assignee outside the project', { viewerId: 'a', role: null }],
+  ] as const)('is offered to %s, never reminding themself', async (_what, over) => {
+    // Anyone who can change the task's Status nudges, members of the project or not.
+    const { api } = await setup(over);
+    expect(api.current?.options[0]).toMatchObject({
+      key: NUDGE_KEY,
+      description: 'Remind Priya to finish it',
+      disabled: false,
+    });
+  });
+
+  it.each([
+    ['an unassigned Viewer', { viewerId: 'v', role: 'viewer' }],
+    ['a stranger', { viewerId: 'x', role: null }],
     ['a done task', { task: { statusCategory: 'done' } }],
     ['an archived task', { task: { archived: true } }],
     ['a Linked task', { task: { kind: 'mirror' } }],
