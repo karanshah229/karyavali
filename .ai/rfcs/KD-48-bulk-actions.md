@@ -398,7 +398,7 @@ Settled by the owner and logged in [features/decisions-log.md](../features/decis
 
 | # | Subtask | Status | Released in | Notes |
 |---|---|---|---|---|
-| 1 | KD-56 · No limit on rule runs | In review | | Run `rules-resume.mjs` once after the functions are deployed |
+| 1 | KD-56 · No limit on rule runs | Released | 25 Dec 2026, server only | `rules-resume.mjs` found no paused rules on prod |
 | 2 | KD-57 · Select, Change Status, Complete / Reopen (1, 2) | To do | | |
 | 3 | KD-58 · Archive, Delete, Restore (9, 10, 11) | To do | | |
 | 4 | KD-59 · Assign, Unassign, Unassign me (3, 4) | To do | | |

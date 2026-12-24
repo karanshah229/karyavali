@@ -12,6 +12,12 @@ appId: com.karyavali.app
     id: 'profile.delete-account-row'
 - extendedWaitUntil:
     visible:
-      id: 'delete-account.stays'
+      id: 'delete-account.screen'
     timeout: 30000
+# At 200% text the project list pushes "What stays" below the fold.
+- scrollUntilVisible:
+    element:
+      id: 'delete-account.stays'
+    direction: DOWN
+    speed: 15
 - waitForAnimationToEnd
