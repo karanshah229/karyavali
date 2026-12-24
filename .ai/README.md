@@ -13,6 +13,7 @@ Single home for all product, design, architecture and decision docs. Working nam
 | `design/` | UX principles, navigation, screen inventory, component notes. |
 | `decisions/` | Short ADRs (one file per decision that is hard to reverse). |
 | `process/` | How we work: review protocol, conventions, open questions. |
+| `rfcs/` | One file per big feature, written and approved before it is built. |
 
 ## Key files
 
@@ -27,6 +28,7 @@ Single home for all product, design, architecture and decision docs. Working nam
 - [features/planner-comparison.md](features/planner-comparison.md) — what to learn from Microsoft Planner (KD-46, proposals only)
 - [process/decision-conflicts.md](process/decision-conflicts.md) — conflicts found and resolved
 - [process/open-questions.md](process/open-questions.md) — things still to settle
+- [rfcs/README.md](rfcs/README.md) — how big features go from a task tagged RFC to approved slices
 - [process/play-store.md](process/play-store.md) — Google Play release: Data safety, permissions, listing, store graphics, Play Console steps
 
 ## Rules
