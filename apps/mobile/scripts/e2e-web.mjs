@@ -224,6 +224,22 @@ try {
     await page.goBack();
     await id('project.screen').waitFor();
   });
+  await step(
+    'Nudge everyone: in the project menu, dimmed with nobody to nudge (KD-49)',
+    async () => {
+      await page.getByRole('button', { name: 'More', exact: true }).click();
+      const item = id('project.menu-nudge-everyone');
+      await item.waitFor();
+      // Every task here is assigned to You only: nobody else to remind.
+      assert.equal(
+        await item.getAttribute('aria-label'),
+        'Nudge everyone, No open tasks with someone to nudge',
+      );
+      assert.equal(await item.getAttribute('aria-disabled'), 'true');
+      await page.keyboard.press('Escape');
+      await dialog().waitFor({ state: 'detached' });
+    },
+  );
   await step('About: the version, and no Update line on the web (KD-43 follow-up)', async () => {
     await page.goto(`${server.url}/profile/about`);
     await id('about.version').waitFor();

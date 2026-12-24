@@ -1,0 +1,60 @@
+# Tour data for KD-49 (test user 4, once per dev account): project NAME (key KEY) with task TITLE
+# assigned to PHONE, added by number as PERSON (contacts are off on the tour user). Step 451 uses
+# "Tour nudge" / user 2 "Tour helper" (on Karyavali: the confirm); step 452 "Tour WhatsApp" / user 5
+# "Tour newcomer" (not on Karyavali: the WhatsApp list). The tour never sends a nudge, so the item
+# is never dimmed. Skipped when the project exists. Starts and ends on Projects.
+appId: com.karyavali.app
+---
+- runFlow:
+    when:
+      notVisible: '${NAME}.*'
+    commands:
+      - runFlow:
+          file: ../m1/create-project.yaml
+          env:
+            NAME: ${NAME}
+            KEY: ${KEY}
+      - tapOn:
+          id: 'project.fab'
+      - runFlow:
+          file: ../m1/quick-add.yaml
+          env:
+            TITLE: ${TITLE}
+      - runFlow: ../m1/close-quick-add.yaml
+      - runFlow:
+          file: ../m1/open-task.yaml
+          env:
+            TITLE: ${TITLE}
+      - tapOn:
+          id: 'task.assignees-row'
+      - extendedWaitUntil:
+          visible:
+            id: 'people-picker.sheet'
+          timeout: 15000
+      # Contacts are off on the tour user: add the person by number.
+      - tapOn:
+          id: 'people-picker.add-by-number'
+      - extendedWaitUntil:
+          visible:
+            id: 'people-picker.number-input'
+          timeout: 10000
+      - tapOn:
+          id: 'people-picker.number-input'
+      - inputText: ${PHONE}
+      - tapOn:
+          id: 'people-picker.name-input'
+      - inputText: ${PERSON}
+      - tapOn:
+          id: 'people-picker.number-add'
+      - tapOn:
+          id: 'people-picker.done'
+      - extendedWaitUntil:
+          visible:
+            id: 'task.assignees-row'
+            text: 'Assignees: .*${PERSON}.*'
+          timeout: 30000
+      - back
+      - back
+- extendedWaitUntil:
+    visible: '${NAME}.*'
+    timeout: 20000
