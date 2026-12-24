@@ -103,6 +103,7 @@ export const de: Translation<Strings> = {
   about: {
     title: 'Über',
     version: 'Version {version} ({build})',
+    update: 'Update vom {date}',
     sourceCode: 'Quellcode',
     privacy: 'Datenschutz',
     terms: 'Nutzungsbedingungen',

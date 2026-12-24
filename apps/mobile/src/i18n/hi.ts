@@ -93,6 +93,7 @@ export const hi: Translation<Strings> = {
   about: {
     title: 'परिचय',
     version: 'वर्ज़न {version} ({build})',
+    update: '{date} का अपडेट',
     sourceCode: 'सोर्स कोड',
     privacy: 'निजता नीति',
     terms: 'शर्तें',

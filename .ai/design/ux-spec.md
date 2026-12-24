@@ -866,7 +866,7 @@ Four options with a checkmark, each in its own script with the English name belo
 
 ### P6 About
 
-Rows: "Version 1.0 (42)", "Source code" (opens GitHub), "Open-source licences" (push list), "Privacy Policy", "Terms", "Send diagnostics" (share sheet with a report that excludes task text, contacts, OTPs; footnote says so). Footer: "Made with care. MIT licence."
+Rows: "Version 1.0 (42)", then, only while the app runs an over-the-air update it downloaded (KD-43 follow-up, 2026-12-24), "Update from 24 Dec 2026, 14:05" (the update's date and time in the app language; selectable, so it can be copied into a ticket; read as one line). No Update line when the app runs the bundle its build came with, in development builds, or on the web (no over-the-air updates there). "Source code" (opens GitHub), "Open-source licences" (push list), "Privacy Policy", "Terms", "Send diagnostics" (share sheet with a report that excludes task text, contacts, OTPs; footnote says so). Footer: "Made with care. MIT licence."
 
 ---
 

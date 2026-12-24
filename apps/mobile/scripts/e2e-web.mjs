@@ -208,9 +208,27 @@ try {
     await text('Zeta').click();
     await id('task.screen').waitFor();
     assert.equal(await id('task.assignees-row').getAttribute('aria-label'), 'Assignees: You');
+    // A new subtask starts with it too (owner 2026-12-24).
+    await id('task.add-details').click();
+    await id('task.add-details-menu').getByText('Subtask', { exact: true }).click();
+    await id('task.add-subtask-input').fill('Zeta part');
+    await id('task.add-subtask-input').press('Enter');
+    await text('Zeta part').click();
+    await id('task.parent-link').waitFor();
+    await id('task.assignees-row').and(page.locator('[aria-label="Assignees: You"]')).waitFor();
+    await page.goBack();
+    await id('task.screen').waitFor();
     await page.goBack();
     await id('project.screen').waitFor();
     await setDefault('none', 'None');
+    await page.goBack();
+    await id('project.screen').waitFor();
+  });
+  await step('About: the version, and no Update line on the web (KD-43 follow-up)', async () => {
+    await page.goto(`${server.url}/profile/about`);
+    await id('about.version').waitFor();
+    assert.match(await id('about.version').innerText(), /^Version \d/);
+    assert.equal(await page.getByTestId('about.update').count(), 0);
     await page.goBack();
     await id('project.screen').waitFor();
   });

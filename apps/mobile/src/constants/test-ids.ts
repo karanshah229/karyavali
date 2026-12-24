@@ -207,6 +207,7 @@ export const TestIds = {
   about: {
     screen: 'about.screen',
     version: 'about.version',
+    update: 'about.update',
     sourceCode: 'about.source-code',
     privacy: 'about.privacy',
     terms: 'about.terms',

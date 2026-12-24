@@ -170,6 +170,8 @@ export const en = {
   about: {
     title: 'About',
     version: 'Version {version} ({build})',
+    /** KD-43 follow-up: the over-the-air update the app runs ("Update from 24 Dec 2026, 14:05"). */
+    update: 'Update from {date}',
     sourceCode: 'Source code',
     privacy: 'Privacy Policy',
     terms: 'Terms',

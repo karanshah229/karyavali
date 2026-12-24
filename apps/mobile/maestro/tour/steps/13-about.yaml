@@ -1,4 +1,6 @@
-# Tour step: P6 About.
+# Tour step: P6 About. The "Update from …" line (KD-43 follow-up) shows only on a build running a
+# downloaded over-the-air update; dev builds and the embedded bundle have none, so the baseline
+# stays as it was.
 appId: com.karyavali.app
 ---
 - tapOn:
