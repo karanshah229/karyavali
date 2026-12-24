@@ -214,12 +214,12 @@ describe('MembersScreen (J12)', () => {
     expect(row.queryByText('Y', { includeHiddenElements: true })).toBeNull();
   });
 
-  it('only you: the hint button does not repeat the floating "Add people" label (12.10)', async () => {
+  it('only you: the hint row is the one add control, without the floating "+" (KD-30, 12.10)', async () => {
     mockRole = 'owner';
     mockOnlyMe = true;
     await render(<MembersScreen />);
     expect(screen.getByTestId(TestIds.members.onlyYouHint)).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: 'Add people' })).toHaveLength(1);
+    expect(screen.queryByTestId(TestIds.members.add, { includeHiddenElements: true })).toBeNull();
     expect(
       screen.getAllByRole('button', { name: 'Add people to share this project.' }),
     ).toHaveLength(1);

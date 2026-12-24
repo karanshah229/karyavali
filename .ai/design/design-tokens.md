@@ -380,7 +380,7 @@ One component, `Fab` (`apps/mobile/src/components/ui/fab.tsx`), for every list s
 | Place | Absolute, 16 from the right and 16 above the content bottom (above the tab bar, or the web's narrow bottom bar; beside the rail on a wide web window). Last child of the screen, so it comes after the content in reading order |
 | Label | The glossary wording of the action: "New template", "New group", "Add people", "Add field", "New tag", "Add rule", "Add by phone number", "New task", "New project" |
 | Lists under it | `FAB_CLEARANCE` (96) bottom padding (§7.1 note), so the last row, "+ Add …" row or "Delete group" scrolls clear |
-| While empty | The empty state's button is the one screen readers hear: pass `hiddenWhileEmpty(empty)` (it stays visible) |
+| While empty | Not rendered when the empty content has its own add button (ux-spec 9.8 lists the screens); rendered while loading |
 | At a limit, without rights | Not rendered (no disabled FAB); the list's footnote explains the limit |
 
 ## 8. Motion

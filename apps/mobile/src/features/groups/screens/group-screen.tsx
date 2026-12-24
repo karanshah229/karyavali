@@ -5,7 +5,7 @@ import { ScrollView, TextInput, View } from 'react-native';
 
 import { GROUP_LIMITS } from '@karyavali/shared';
 
-import { EmptyRow, EmptyState, hiddenWhileEmpty } from '@/components/empty-state';
+import { EmptyRow, EmptyState } from '@/components/empty-state';
 import { ListRow, ListSection } from '@/components/list-row';
 import { PersonAvatar } from '@/components/person-avatar';
 import { Button } from '@/components/ui/button';
@@ -40,8 +40,8 @@ import { GS } from '../strings';
 
 /**
  * P10 Group (ux-spec 12A.17): name (saves on blur), the people (long-press "Remove from group",
- * no alert), "Add people" (the floating "+", KD-30; also a row while the group is empty) opens T10
- * in Group mode, and "Delete group" after an alert.
+ * no alert), "Add people" (the floating "+", KD-30; a row instead while the group is empty) opens
+ * T10 in Group mode, and "Delete group" after an alert.
  */
 export function GroupScreen({ groupId }: { groupId: string }) {
   const groups = useGroups();
@@ -187,12 +187,13 @@ function GroupDetail({ group }: { group: GroupDoc }) {
         </Button>
       </ScrollView>
 
-      <Fab
-        {...hiddenWhileEmpty(people.length === 0)}
-        accessibilityLabel={GS.addLabel}
-        testID={TestIds.groups.addPeople}
-        onPress={addPeople}
-      />
+      {people.length > 0 ? (
+        <Fab
+          accessibilityLabel={GS.addLabel}
+          testID={TestIds.groups.addPeople}
+          onPress={addPeople}
+        />
+      ) : null}
       <OptionMenu
         ref={menu}
         title={menuPerson ? directory.get(menuPerson).name : GS.title}

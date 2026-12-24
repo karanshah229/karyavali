@@ -46,10 +46,9 @@ beforeEach(() => {
 
 /** F-5s: the same add controls as J18 Fields. */
 describe('TagsScreen (J8) add controls', () => {
-  it('shows the floating "+" and the empty-state button when there are no tags', async () => {
+  it('shows only the empty-state button when there are no tags (KD-30)', async () => {
     await render(<TagsScreen />);
-    // As J18: the floating "+" is hidden from screen readers while the empty state offers the button.
-    expect(screen.getByTestId(TestIds.tags.add, { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId(TestIds.tags.add, { includeHiddenElements: true })).toBeNull();
     expect(screen.getByTestId(TestIds.tags.emptyAdd)).toBeTruthy();
     expect(screen.queryByTestId(TestIds.tags.newTag)).toBeNull();
   });

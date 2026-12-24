@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LIMITS, ruleReferences, validateTagName, type Tag } from '@karyavali/shared';
 
-import { EmptyState, hiddenWhileEmpty } from '@/components/empty-state';
+import { EmptyScreen } from '@/components/empty-state';
 import { FormField } from '@/components/form-field';
 import { ListRow, ListSection } from '@/components/list-row';
 import { ControlledSheet } from '@/components/ui/action-sheet';
@@ -66,8 +66,8 @@ export function TagsScreen() {
   const tagRuleCount = deleting
     ? tagRules.filter((r) => ruleReferences(r).tagIds.includes(deleting)).length
     : 0;
-  // F-5s: the same add controls as J18 Fields — the floating "+" (KD-30), a primary button in the
-  // empty state and a "+" row after the list.
+  // F-5s: the same add controls as J18 Fields: a primary button in the empty state; with tags, the
+  // floating "+" (KD-30) and a "+" row after the list.
   const newTagLabel = PS.tags.newTag.replace('+ ', '');
   const openNew = () =>
     setEditing({ id: null, tag: { name: '', color: nextTagColor(project.tags) } });
@@ -75,24 +75,24 @@ export function TagsScreen() {
   return (
     <View testID={TestIds.tags.screen} className="flex-1 bg-background">
       <Stack.Screen options={{ title: PS.tags.title }} />
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerClassName="grow p-gutter"
-        contentContainerStyle={{ paddingBottom: editable ? FAB_CLEARANCE : 48 }}
-      >
-        {entries.length === 0 ? (
-          <EmptyState
-            icon={TagIcon}
-            title={PS.tags.empty}
-            body={PS.tags.emptyBody}
-            titleTestID={TestIds.tags.emptyTitle}
-            action={
-              editable
-                ? { label: newTagLabel, onPress: openNew, testID: TestIds.tags.emptyAdd }
-                : undefined
-            }
-          />
-        ) : (
+      {entries.length === 0 ? (
+        <EmptyScreen
+          icon={TagIcon}
+          title={PS.tags.empty}
+          body={PS.tags.emptyBody}
+          titleTestID={TestIds.tags.emptyTitle}
+          action={
+            editable
+              ? { label: newTagLabel, onPress: openNew, testID: TestIds.tags.emptyAdd }
+              : undefined
+          }
+        />
+      ) : (
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerClassName="p-gutter"
+          contentContainerStyle={{ paddingBottom: editable ? FAB_CLEARANCE : 48 }}
+        >
           <ListSection>
             {entries.map(([id, tag]) => {
               const n = countOf(id);
@@ -125,15 +125,10 @@ export function TagsScreen() {
               />
             ) : null}
           </ListSection>
-        )}
-      </ScrollView>
-      {editable ? (
-        <Fab
-          {...hiddenWhileEmpty(entries.length === 0)}
-          accessibilityLabel={newTagLabel}
-          testID={TestIds.tags.add}
-          onPress={openNew}
-        />
+        </ScrollView>
+      )}
+      {editable && entries.length > 0 ? (
+        <Fab accessibilityLabel={newTagLabel} testID={TestIds.tags.add} onPress={openNew} />
       ) : null}
       <ControlledSheet
         open={editing !== null}

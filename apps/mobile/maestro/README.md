@@ -259,8 +259,9 @@ also lists "Nudge everyone" (dimmed on Tour board: nobody else is assigned there
 
 List screens create from the floating "+" (KD-30), never a header "+". The FAB keeps the testID the
 header button had (`share-templates.new`, `people.add-button`, `groups.new`, `group.add-people`,
-`members.add`, `rules.add`, `fields.add`, `tags.add`), so flows tap it by id; while a screen is empty
-the FAB is hidden from screen readers, so flows tap `<id>|<empty-state id>`.
+`members.add`, `rules.add`, `fields.add`, `tags.add`), so flows tap it by id; while a list is empty
+the FAB is not there, so flows tap `<id>|<empty-state id>` (`members.only-you-hint` for a project with
+only you; `people.empty-add` or `people.add-by-phone` for People).
 
 Themes: `light`, `dark` (system `cmd uimode night yes`; the app is on Appearance "System"),
 `large` (light at `font_scale 2.0`). Files: `current/<device>/<screen>-<theme>.png`, where device is

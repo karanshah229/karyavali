@@ -93,7 +93,7 @@ type MenuTarget = { kind: 'member'; row: MemberRow } | { kind: 'task-only'; row:
 /**
  * J12 Members (ux-spec 12.10): who is in this project and their roles, people with task-only
  * access, transfer ownership, and the last member changes. Not on the Personal project. The
- * Owner adds people with the floating "+" (KD-30).
+ * Owner adds people with the floating "+" (KD-30), or the hint row while they are the only one.
  * Leave project lives in Project settings › Danger (F-5o); its "last member" alert opens this
  * screen with `?add=1`, which opens Add people once.
  */
@@ -281,6 +281,7 @@ export function MembersScreen() {
   };
 
   const loading = projectState.loading || members.loading;
+  const onlyYou = !loading && rows.length <= 1;
 
   return (
     <View testID={TestIds.members.screen} className="flex-1 bg-background">
@@ -336,9 +337,9 @@ export function MembersScreen() {
               );
             })
           )}
-          {isOwner && !loading && rows.length <= 1 ? (
-            // The floating "Add people" stays the one control with that label (ux-spec 12.10): the
-            // hint row is one button read as the hint, its "Add people" text a visual cue only.
+          {isOwner && onlyYou ? (
+            // The add control while the floating "+" is away (ux-spec 9.8, 12.10): one button read
+            // as the hint, its "Add people" text a visual cue only.
             <ListRow
               testID={TestIds.members.onlyYouHint}
               title={M.onlyYouHint}
@@ -411,7 +412,7 @@ export function MembersScreen() {
         </Text>
       </ScrollView>
 
-      {isOwner ? (
+      {isOwner && !onlyYou ? (
         <Fab accessibilityLabel={M.add} testID={TestIds.members.add} onPress={openPicker} />
       ) : null}
       <PeoplePicker ref={picker} onDone={onAddPeople} />
