@@ -104,6 +104,13 @@ jest.mock('@/data', () => {
     }),
   };
 });
+// KD-49 Nudge everyone: no toasts or callables here (the hook has its own tests).
+jest.mock('@/components/ui/toast', () => ({ toast: jest.fn() }));
+jest.mock('@/features/tasks/data/nudge', () => ({
+  useProjectNudgeState: () => null,
+  useNudgedTodayTaskIds: () => new Set(),
+  sendProjectNudge: jest.fn(),
+}));
 jest.mock('@/data/saved-filters', () => ({
   ...jest.requireActual('@/data/saved-filters'),
   useSavedFilters: () => ({ all: [], place: [], loading: false, error: null }),

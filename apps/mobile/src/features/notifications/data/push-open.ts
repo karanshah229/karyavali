@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { paths } from '@karyavali/shared';
 
 import { setRead } from '@/features/inbox/data/inbox';
+import { targetOf, type InboxDoc } from '@/features/inbox/domain/inbox-view';
 import { INBOX_PATH, openInboxTarget } from '@/features/inbox/navigation';
 import { db } from '@/lib/firebase';
 import { useAuthStore } from '@/stores/auth';
@@ -22,6 +23,11 @@ export function openFromPush(message: PushMessage | null): void {
   // M3 daily summary: My Tasks when anything is due or overdue (the row knows; 12A.15).
   if (message?.data?.type === 'daily_summary' && parsed.inboxId) {
     void openDigest(parsed.inboxId);
+    return;
+  }
+  // KD-49: a nudge about several tasks opens J3 or My Tasks; the row knows which.
+  if (message?.data?.type === 'nudged_tasks' && parsed.inboxId && !message.data.taskId) {
+    void openFromRow(parsed.inboxId, parsed.target);
     return;
   }
   useUiStore.getState().setLastTab('inbox');
@@ -46,4 +52,19 @@ async function openDigest(inboxId: string): Promise<void> {
   }
   useUiStore.getState().setLastTab('inbox');
   router.navigate(INBOX_PATH as never);
+}
+
+/** Reads the Inbox row for its tap target (falls back to the push's own target). */
+async function openFromRow(inboxId: string, fallback: ReturnType<typeof targetOf>): Promise<void> {
+  const pid = useAuthStore.getState().pid;
+  let target = fallback;
+  try {
+    const data = pid ? (await getDoc(doc(db(), paths.inboxItem(pid, inboxId)))).data() : undefined;
+    if (data) target = targetOf({ ...(data as InboxDoc), id: inboxId });
+  } catch {
+    // Offline and not cached: the push's own target.
+  }
+  useUiStore.getState().setLastTab('inbox');
+  router.navigate(INBOX_PATH as never);
+  setTimeout(() => openInboxTarget(router as never, target), 50);
 }

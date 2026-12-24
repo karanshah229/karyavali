@@ -1,10 +1,13 @@
 import { router } from 'expo-router';
 
+import { DEFAULT_FILTERS } from '@/data/board';
+import { useBoardPrefs } from '@/features/board/stores/board-prefs';
 import { importHref } from '@/features/import-export/navigation';
 import { useNumberChange } from '@/features/number-change/stores/number-change';
 import { editRuleHref } from '@/features/rules/navigation';
 import { HOME_PATH } from '@/features/session/home-route';
 import { taskHref } from '@/features/tasks/navigation';
+import { useAuthStore } from '@/stores/auth';
 import { useUiStore } from '@/stores/ui';
 
 import type { InboxTarget } from './domain/inbox-view';
@@ -36,6 +39,21 @@ export function openInboxTarget(nav: Nav, target: InboxTarget): void {
         params: { projectId: target.projectId },
       } as never);
       return;
+    case 'project-mine': {
+      // KD-49: the project with the People filter set to me (like J12 "Show their tasks").
+      const me = useAuthStore.getState().pid;
+      if (me)
+        useBoardPrefs.getState().setFilters(target.projectId, {
+          ...DEFAULT_FILTERS,
+          ...useBoardPrefs.getState().byProject[target.projectId]?.filters,
+          assigneeIds: [me],
+        });
+      nav.push({
+        pathname: '/project/[projectId]',
+        params: { projectId: target.projectId },
+      } as never);
+      return;
+    }
     case 'rule':
       nav.push(editRuleHref(target.projectId, target.ruleId) as never);
       return;

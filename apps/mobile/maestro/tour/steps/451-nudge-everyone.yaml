@@ -1,0 +1,44 @@
+# Tour step (KD-49): the J3 "Nudge everyone" confirm ("Nudge 1 person about 1 open task?") in
+# "Tour nudge" (seeded once by subflows/kd49/tour-nudge-seed.yaml). Starts where step 45 left
+# off (the Tour board ⋯ menu open); leaves the confirm open on a project pushed from Projects, so
+# step 46's two Backs land on Projects as before. Never sends (the item stays enabled).
+appId: com.karyavali.app
+---
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'project.menu'
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'projects.screen'
+    timeout: 15000
+- runFlow:
+    file: ../../subflows/kd49/tour-nudge-seed.yaml
+    env:
+      NAME: 'Tour nudge'
+      KEY: 'TOURN'
+      TITLE: 'Call the plumber'
+      PHONE: ${PHONE_2}
+      PERSON: 'Tour helper'
+- tapOn: 'Tour nudge.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 20000
+- waitForAnimationToEnd
+- tapOn:
+    id: 'project.more-button'
+- extendedWaitUntil:
+    visible:
+      id: 'project.menu-nudge-everyone'
+      enabled: true
+    timeout: 15000
+- tapOn:
+    id: 'project.menu-nudge-everyone'
+- extendedWaitUntil:
+    visible:
+      id: 'project.nudge-everyone-confirm'
+    timeout: 10000
+- waitForAnimationToEnd

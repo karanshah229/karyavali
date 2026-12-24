@@ -77,6 +77,15 @@ beforeEach(async () => {
       timeZone: 'Asia/Kolkata',
       recipientIds: ['alice', 'carol'],
     });
+    // KD-49: Alice's "Nudge everyone" of project P today.
+    await setDoc(doc(c.firestore(), 'people/alice/projectNudges/P'), {
+      projectId: 'P',
+      at: null,
+      dayKey: '2026-12-24',
+      timeZone: 'Asia/Kolkata',
+      recipientIds: ['bob'],
+      taskCount: 3,
+    });
   });
 });
 
@@ -177,5 +186,30 @@ describe('KD-39 nudges', () => {
       );
       await (may ? assertSucceeds(move) : assertFails(move));
     }
+  });
+});
+
+describe('KD-49 project nudges', () => {
+  it('only its owner reads the "Nudge everyone" state', async () => {
+    await assertSucceeds(getDoc(doc(as('alice'), 'people/alice/projectNudges/P')));
+    await assertSucceeds(getDoc(doc(as('alice'), 'people/alice/projectNudges/Q')));
+    await assertFails(getDoc(doc(as('bob'), 'people/alice/projectNudges/P')));
+  });
+
+  it('no client writes it, the owner included (the once-a-day limit is the server’s)', async () => {
+    const mine = doc(as('alice'), 'people/alice/projectNudges/P');
+    await assertFails(updateDoc(mine, { dayKey: '2026-12-01' }));
+    await assertFails(deleteDoc(mine));
+    await assertFails(
+      setDoc(doc(as('alice'), 'people/alice/projectNudges/Q'), {
+        projectId: 'Q',
+        at: serverTimestamp(),
+        dayKey: '2026-12-24',
+        timeZone: 'Asia/Kolkata',
+        recipientIds: [],
+        taskCount: 0,
+      }),
+    );
+    await assertFails(setDoc(doc(as('bob'), 'people/alice/projectNudges/Q'), { projectId: 'Q' }));
   });
 });
