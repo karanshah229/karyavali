@@ -142,14 +142,14 @@ We go category by category. Order below = review order.
 ## J. Automation, integrations, reporting
 | ID | Jira feature | Lean | Decision |
 |---|---|---|---|
-| J1 | Automation rules | LATER | **IN** |
+| J1 | Automation rules | LATER | **IN** (no limit on runs: the pause at 100 runs an hour goes away with KD-48, 2026-12-24) |
 | J2 | Webhooks / REST API | LATER | **OUT** |
 | J3 | GitHub / Slack etc. integrations | OUT | **OUT** |
 | J4 | Dashboards & gadgets | OUT | **OUT** |
 | J5 | Reports (burndown, velocity, CFD) | OUT | **OUT** |
 | J6 | Import (CSV/Jira JSON) | LATER | **IN** |
 | J7 | Export (CSV/JSON) | LATER | **IN** |
-| J8 | Bulk edit | LATER | **OUT** |
+| J8 | Bulk edit | LATER | **IN** (KD-48, 2026-12-24: 16 bulk actions on tasks, see `../rfcs/KD-48-bulk-actions.md`) |
 | J9 | Issue templates | LATER | **OUT** |
 | J10 | Forms (intake) | OUT | **OUT** |
 | J11 | Linked mirror of another project's task (fixes "cloning from external boards") | IN | **IN** (category sync for status) |

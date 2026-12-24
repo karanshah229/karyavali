@@ -1,0 +1,1180 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>KD-48 bulk actions: mockups</title>
+    <style>
+      .light {
+        --background: #f2f4f7;
+        --foreground: #0b1220;
+        --card: #ffffff;
+        --card-foreground: #0b1220;
+        --popover: #ffffff;
+        --popover-foreground: #0b1220;
+        --primary: #0062c4;
+        --primary-foreground: #ffffff;
+        --secondary: #eef0f3;
+        --secondary-foreground: #0b1220;
+        --muted: #eef0f3;
+        --muted-foreground: #5b6472;
+        --accent: #e8ebf0;
+        --accent-foreground: #0b1220;
+        --destructive: #c4281c;
+        --destructive-foreground: #ffffff;
+        --border: #dce1e8;
+        --input: #7a8494;
+        --ring: #0062c4;
+        --primary-tint: #e6f0fb;
+        --success: #1f7a3a;
+        --success-tint: #e7f4ec;
+        --warning: #8a5a00;
+        --warning-tint: #fbf3e0;
+        --destructive-tint: #fcebea;
+        --skeleton: #eef0f3;
+        --segment-selected: #ffffff;
+        --status-not-started: #5b6472;
+        --status-not-started-tint: #eef0f3;
+        --status-in-progress: #0062c4;
+        --status-in-progress-tint: #e6f0fb;
+        --status-done: #1f7a3a;
+        --status-done-tint: #e7f4ec;
+        --priority-urgent: #c4281c;
+        --priority-high: #b34700;
+        --priority-high-tint: #fcefe3;
+        --priority-medium: #8a5a00;
+        --priority-low: #5b6472;
+        --blocked: #c4281c;
+        --blocked-tint: #fcebea;
+        --dormant: #5b6472;
+        --tag-gray-fg: #4b5563;
+        --tag-gray-bg: #eef0f3;
+        --tag-red-fg: #b42318;
+        --tag-red-bg: #fdecea;
+        --tag-orange-fg: #a63f00;
+        --tag-orange-bg: #fdeee2;
+        --tag-amber-fg: #7a5200;
+        --tag-amber-bg: #fbf2dc;
+        --tag-green-fg: #1d6b35;
+        --tag-green-bg: #e5f3ea;
+        --tag-teal-fg: #0b6b6b;
+        --tag-teal-bg: #e0f3f2;
+        --tag-blue-fg: #0057b0;
+        --tag-blue-bg: #e5effa;
+        --tag-purple-fg: #6b3fb8;
+        --tag-purple-bg: #f0eafb;
+        --tag-pink-fg: #a3245f;
+        --tag-pink-bg: #fbe8f1;
+        --scrim: rgba(11, 18, 32, 0.4);
+      }
+      .dark {
+        --background: #0a0a0c;
+        --foreground: #f2f4f7;
+        --card: #1a1a1d;
+        --card-foreground: #f2f4f7;
+        --popover: #242428;
+        --popover-foreground: #f2f4f7;
+        --primary: #4da3ff;
+        --primary-foreground: #04121f;
+        --secondary: #242428;
+        --secondary-foreground: #f2f4f7;
+        --muted: #2a2b30;
+        --muted-foreground: #a0a7b4;
+        --accent: #2e2f35;
+        --accent-foreground: #f2f4f7;
+        --destructive: #ff6b5e;
+        --destructive-foreground: #1a0503;
+        --border: #2e2f35;
+        --input: #6b7280;
+        --ring: #4da3ff;
+        --primary-tint: #0f2740;
+        --success: #4cc774;
+        --success-tint: #10291a;
+        --warning: #f5c451;
+        --warning-tint: #2e2610;
+        --destructive-tint: #3a1512;
+        --skeleton: #2a2b30;
+        --segment-selected: #45464e;
+        --status-not-started: #a0a7b4;
+        --status-not-started-tint: #2a2b30;
+        --status-in-progress: #4da3ff;
+        --status-in-progress-tint: #0f2740;
+        --status-done: #4cc774;
+        --status-done-tint: #10291a;
+        --priority-urgent: #ff6b5e;
+        --priority-high: #ff9f45;
+        --priority-high-tint: #33210f;
+        --priority-medium: #f5c451;
+        --priority-low: #a0a7b4;
+        --blocked: #ff6b5e;
+        --blocked-tint: #3a1512;
+        --dormant: #a0a7b4;
+        --tag-gray-fg: #c9ced6;
+        --tag-gray-bg: #2a2b30;
+        --tag-red-fg: #ff8a80;
+        --tag-red-bg: #3a1714;
+        --tag-orange-fg: #ffae6b;
+        --tag-orange-bg: #38220f;
+        --tag-amber-fg: #f2c66d;
+        --tag-amber-bg: #2f2711;
+        --tag-green-fg: #6fd68f;
+        --tag-green-bg: #12291a;
+        --tag-teal-fg: #5fd1cc;
+        --tag-teal-bg: #0f2a2a;
+        --tag-blue-fg: #7db8ff;
+        --tag-blue-bg: #10233b;
+        --tag-purple-fg: #c2a3ff;
+        --tag-purple-bg: #251b3b;
+        --tag-pink-fg: #ff8fc0;
+        --tag-pink-bg: #3a1426;
+        --scrim: rgba(0, 0, 0, 0.6);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        background: #cfd4dc;
+        color: #0b1220;
+        font:
+          16px/24px Roboto,
+          'Segoe UI',
+          system-ui,
+          sans-serif;
+      }
+      h1 {
+        font-size: 24px;
+        line-height: 32px;
+        margin: 0 0 4px;
+      }
+      .lead {
+        margin: 0 0 20px;
+        max-width: 900px;
+      }
+      .set {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 24px;
+        padding: 20px;
+        width: max-content;
+        max-width: 100%;
+        margin-bottom: 24px;
+        border-radius: 16px;
+        background: #dfe3e9;
+      }
+      .set.dk {
+        background: #3a3d44;
+        color: #f2f4f7;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 600;
+        margin-bottom: 8px;
+        max-width: 412px;
+      }
+      .wide figcaption {
+        max-width: 1200px;
+      }
+      svg {
+        display: block;
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .app {
+        background: var(--background);
+        color: var(--foreground);
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        border-radius: 20px;
+      }
+      .phone {
+        width: 412px;
+        height: 760px;
+      }
+      .narrow {
+        width: 360px;
+      }
+      .web {
+        width: 1200px;
+        height: 560px;
+        flex-direction: row;
+        border-radius: 12px;
+      }
+      .main {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .hd {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        height: 64px;
+        padding: 8px 16px;
+        flex: none;
+      }
+      .hd .t {
+        font-size: 22px;
+        line-height: 28px;
+        font-weight: 500;
+        flex: 1;
+        white-space: nowrap;
+      }
+      .hd .t small {
+        display: block;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--muted-foreground);
+        font-weight: 400;
+      }
+      .pi {
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+        background: var(--primary);
+        color: var(--primary-foreground);
+        font-size: 10px;
+        font-weight: 700;
+        display: grid;
+        place-items: center;
+        flex: none;
+      }
+      .p {
+        color: var(--primary);
+      }
+      .m {
+        color: var(--muted-foreground);
+      }
+      .d {
+        color: var(--destructive);
+      }
+      .off {
+        opacity: 0.45;
+      }
+      .bar {
+        display: flex;
+        gap: 8px;
+        margin: 0 16px 8px;
+        flex: none;
+      }
+      .sf {
+        flex: 1;
+        min-width: 0;
+        height: 48px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 12px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--card);
+        color: var(--muted-foreground);
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      .bb {
+        height: 48px;
+        min-width: 48px;
+        padding: 0 13px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--card);
+        position: relative;
+        font-weight: 500;
+        font-size: 14px;
+      }
+      .bb.on {
+        background: var(--primary-tint);
+        border-color: var(--primary);
+        color: var(--primary);
+      }
+      .n {
+        position: absolute;
+        right: 2px;
+        top: 2px;
+        min-width: 20px;
+        height: 16px;
+        border-radius: 9px;
+        background: var(--primary);
+        color: var(--primary-foreground);
+        font-size: 12px;
+        line-height: 16px;
+        text-align: center;
+        font-weight: 600;
+      }
+      .sb {
+        flex: 1;
+        min-width: 0;
+        min-height: 48px;
+        display: flex;
+        align-items: center;
+        border: 1px solid var(--primary);
+        border-radius: 12px;
+        background: var(--primary-tint);
+        overflow: hidden;
+      }
+      .ib {
+        width: 46px;
+        height: 46px;
+        display: grid;
+        place-items: center;
+        flex: none;
+      }
+      .lb {
+        height: 46px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 10px;
+        font-size: 14px;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .ct {
+        flex: 1;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      .ct b {
+        display: block;
+        font-weight: 600;
+        font-size: 15px;
+        line-height: 20px;
+      }
+      .ct span {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--muted-foreground);
+      }
+      .sep {
+        width: 1px;
+        height: 24px;
+        background: var(--border);
+        margin: 0 4px;
+      }
+      .body {
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+      }
+      .gh {
+        display: flex;
+        align-items: center;
+        height: 48px;
+        padding: 0 32px;
+        font-size: 12px;
+        letter-spacing: 0.8px;
+        font-weight: 600;
+        text-transform: uppercase;
+        color: var(--muted-foreground);
+      }
+      .gh i {
+        flex: 1;
+      }
+      .gh .sa {
+        text-transform: none;
+        letter-spacing: 0;
+        font-size: 14px;
+        color: var(--primary);
+        font-weight: 500;
+        margin-right: 16px;
+      }
+      .gr {
+        margin: 0 16px;
+        border-radius: 16px;
+        background: var(--card);
+        overflow: hidden;
+      }
+      .r {
+        display: flex;
+        min-height: 68px;
+        padding-left: 4px;
+        position: relative;
+      }
+      .r.sel {
+        background: var(--primary-tint);
+      }
+      .hold {
+        position: absolute;
+        left: 190px;
+        top: 8px;
+        width: 52px;
+        height: 52px;
+        border-radius: 50%;
+        background: var(--primary);
+        opacity: 0.28;
+        box-shadow: 0 0 0 8px var(--primary-tint);
+      }
+      .r .ld {
+        width: 48px;
+        height: 48px;
+        display: grid;
+        place-items: center;
+        flex: none;
+      }
+      .r .bx {
+        flex: 1;
+        min-width: 0;
+        padding: 12px 16px 10px 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .r:last-child .bx {
+        border: 0;
+      }
+      .mt {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 2px 8px;
+        font-size: 13px;
+        line-height: 18px;
+        color: var(--muted-foreground);
+        margin-top: 4px;
+      }
+      .mt span {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .av {
+        margin-left: auto;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: var(--primary-tint);
+        color: var(--primary);
+        font-size: 10px;
+        font-weight: 700;
+        display: grid !important;
+        place-items: center;
+      }
+      .sel .tg {
+        background: var(--card) !important;
+      }
+      .sel .av {
+        background: var(--card);
+      }
+      .tg {
+        padding: 1px 8px;
+        border-radius: 99px;
+        font-size: 12px;
+      }
+      .tk {
+        width: 24px;
+        height: 24px;
+        border: 1.5px solid var(--input);
+        border-radius: 50%;
+        background: var(--card);
+        display: grid;
+        place-items: center;
+      }
+      .tk.y {
+        background: var(--primary);
+        border-color: var(--primary);
+        color: var(--primary-foreground);
+      }
+      .add {
+        display: flex;
+        align-items: center;
+        height: 48px;
+        padding-left: 4px;
+        color: var(--primary);
+      }
+      .add svg {
+        margin: 0 14px;
+      }
+      .fab {
+        position: absolute;
+        right: 16px;
+        bottom: 88px;
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        background: var(--primary);
+        color: var(--primary-foreground);
+        display: grid;
+        place-items: center;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+      }
+      .web .fab {
+        bottom: 20px;
+      }
+      .tabs {
+        height: 72px;
+        flex: none;
+        display: flex;
+        background: var(--card);
+        border-top: 1px solid var(--border);
+        position: relative;
+      }
+      .tabs div {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--muted-foreground);
+      }
+      .tabs .a {
+        color: var(--primary);
+        font-weight: 600;
+      }
+      .tabs span {
+        padding: 3px 20px;
+        border-radius: 99px;
+      }
+      .tabs .a span {
+        background: var(--primary-tint);
+      }
+      .rail {
+        width: 224px;
+        flex: none;
+        background: var(--card);
+        border-right: 1px solid var(--border);
+        padding: 16px 12px;
+      }
+      .rail div {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        height: 48px;
+        padding: 0 12px;
+        border-radius: 12px;
+        color: var(--muted-foreground);
+        font-weight: 500;
+      }
+      .rail .a {
+        background: var(--primary-tint);
+        color: var(--primary);
+        font-weight: 600;
+      }
+      .sheet {
+        position: absolute;
+        inset: 0;
+        background: var(--scrim);
+        display: flex;
+        align-items: flex-end;
+      }
+      .sheet > div {
+        width: 100%;
+        background: var(--popover);
+        border-radius: 16px 16px 0 0;
+        padding: 8px 0 12px;
+      }
+      .sheet h3 {
+        font-size: 16px;
+        margin: 4px 20px;
+        font-weight: 600;
+      }
+      .it {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        min-height: 40px;
+        padding: 2px 20px;
+      }
+      .it small {
+        display: block;
+        font-size: 13px;
+        line-height: 17px;
+        color: var(--muted-foreground);
+      }
+      .ln {
+        height: 1px;
+        background: var(--border);
+        margin: 4px 0;
+      }
+      .st {
+        display: flex;
+        padding: 0 8px;
+        border-bottom: 1px solid var(--border);
+        font-size: 16px;
+        flex: none;
+      }
+      .st div {
+        padding: 10px 12px;
+        color: var(--muted-foreground);
+      }
+      .st .a {
+        color: var(--foreground);
+        font-weight: 600;
+        border-bottom: 2px solid var(--primary);
+      }
+      .cols {
+        display: flex;
+        gap: 8px;
+        padding: 8px 16px 0;
+        height: 100%;
+      }
+      .col {
+        width: 364px;
+        flex: none;
+        background: var(--muted);
+        border-radius: 16px;
+        padding: 4px 8px;
+      }
+      .col .ch {
+        display: flex;
+        align-items: center;
+        height: 48px;
+        padding: 0 4px;
+        font-weight: 600;
+      }
+      .col .ch i {
+        flex: 1;
+      }
+      .col .ch .sa {
+        font-size: 14px;
+        color: var(--primary);
+        font-weight: 500;
+      }
+      .cd {
+        position: relative;
+        background: var(--card);
+        border: 2px solid transparent;
+        border-radius: 12px;
+        padding: 10px 44px 10px 10px;
+        margin-bottom: 8px;
+        font-weight: 500;
+      }
+      .cd .mt {
+        font-weight: 400;
+      }
+      .cd .tk {
+        position: absolute;
+        right: 10px;
+        top: 10px;
+      }
+      .cd.sel {
+        border-color: var(--primary);
+        background: var(--primary-tint);
+      }
+      .tb {
+        display: grid;
+        grid-template-columns: 400px 150px 130px 130px 1fr;
+        margin-top: 4px;
+      }
+      .tb > div {
+        height: 49px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        border-bottom: 1px solid var(--border);
+        font-size: 13px;
+        padding: 0 8px;
+      }
+      .tb .f {
+        font-size: 16px;
+        padding-left: 4px;
+      }
+      .tb .h {
+        font-weight: 600;
+        color: var(--muted-foreground);
+      }
+      .tb .s {
+        background: var(--primary-tint);
+      }
+      .tb .ld {
+        width: 48px;
+        display: grid;
+        place-items: center;
+      }
+      .big .hd .t {
+        font-size: 32px;
+      }
+      .big .bar {
+        flex-direction: column;
+      }
+      .big .sb {
+        min-height: 52px;
+      }
+      .big .ct b {
+        font-size: 26px;
+        line-height: 30px;
+      }
+      .big .ct span {
+        font-size: 20px;
+        line-height: 24px;
+      }
+      .big .row2 {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+      }
+      .big .gh {
+        font-size: 22px;
+      }
+      .big .gh .sa {
+        font-size: 24px;
+        margin-right: 0;
+      }
+      .big .r {
+        font-size: 28px;
+        line-height: 34px;
+      }
+      .big .mt {
+        font-size: 24px;
+        line-height: 30px;
+      }
+      .big .tk {
+        width: 34px;
+        height: 34px;
+      }
+      .big .av {
+        width: 32px;
+        height: 32px;
+        font-size: 15px;
+      }
+      .big .tg {
+        font-size: 22px;
+        line-height: 28px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>KD-48 bulk actions: mockups</h1>
+    <p class="lead">
+      Drawn with the app's own colours and icons. Names and tasks are made up. The selection bar
+      takes the place of the search, filter and sort row, at the same height. Filters stay on. On
+      phones, holding a task starts selecting; wide screens also have a Select button.
+    </p>
+    <div id="root"></div>
+    <script>
+      const I = {
+        'list-filter': '<path d="M2 5h20"/><path d="M6 12h12"/><path d="M9 19h6"/>',
+        'arrow-up-down':
+          '<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>',
+        search: '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
+        ellipsis:
+          '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+        'arrow-left': '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+        'chevron-down': '<path d="m6 9 6 6 6-6"/>',
+        plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+        x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+        check: '<path d="M20 6 9 17l-5-5"/>',
+        'list-checks':
+          '<path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/>',
+        folder:
+          '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+        inbox:
+          '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+        settings:
+          '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
+        'calendar-days':
+          '<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/>',
+        'calendar-x':
+          '<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="m14 13-4 4"/><path d="m10 13 4 4"/>',
+        circle: '<circle cx="12" cy="12" r="10"/>',
+        'circle-check': '<circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/>',
+        'copy-check':
+          '<path d="m12 15 2 2 4-4"/><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+        'arrow-right': '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+        archive:
+          '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
+        'user-plus':
+          '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/>',
+        'user-minus':
+          '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="22" x2="16" y1="11" y2="11"/>',
+        'trash-2':
+          '<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+        'bell-ring':
+          '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M22 8c0-2.3-.8-4.3-2-6"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/>',
+        pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+        tag: '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
+        flag: '<path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/>',
+        copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+        layers:
+          '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>',
+        download:
+          '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
+        'external-link':
+          '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+        'folder-input':
+          '<path d="M2 13h8"/><path d="M2 9V5a2 2 0 012-2h3.9a2 2 0 011.69.9l.81 1.2a2 2 0 001.67.9H20a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2v-1"/><path d="m7 16 3-3-3-3"/>',
+        contrast: '<circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12v12z"/>',
+        'arrow-up': '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+        'arrow-down': '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+      };
+      const ic = (n, s = 20, c = '') =>
+        '<svg class="' +
+        c +
+        '" width="' +
+        s +
+        '" height="' +
+        s +
+        '" viewBox="0 0 24 24">' +
+        (I[n] || '') +
+        '</svg>';
+      const T = [
+        ['Book the moving van', 'HOME-12', 'calendar-x', 'Yesterday', 'RS', 'red', 'Van', 1],
+        ['Pack the kitchen', 'HOME-15', 'calendar-days', 'Today', 'AK', 'blue', 'Packing', 1],
+        ['Label the boxes', 'HOME-16', 'calendar-days', 'Tomorrow', 'AK', 'blue', 'Packing', 0],
+        [
+          'Change the electricity address',
+          'HOME-18',
+          'calendar-days',
+          'Fri',
+          'MP',
+          'amber',
+          'Papers',
+          1,
+        ],
+        ['Ask for the deposit back', 'HOME-21', 'calendar-days', 'Sat', 'RS', 'amber', 'Papers', 0],
+      ];
+      const tick = (y) =>
+        '<div class="tk ' + (y ? 'y' : '') + '">' + (y ? ic('check', 16) : '') + '</div>';
+      const meta = (t, o = {}) =>
+        '<div class="mt"><span>' +
+        t[1] +
+        '</span><span class="' +
+        (t[2] == 'calendar-x' ? 'd' : '') +
+        '">' +
+        ic(t[2], 16) +
+        t[3] +
+        '</span>' +
+        (o.noTag
+          ? ''
+          : '<span class="tg" style="color:var(--tag-' +
+            t[5] +
+            '-fg);background:var(--tag-' +
+            t[5] +
+            '-bg)">' +
+            t[6] +
+            '</span>') +
+        '<span class="av">' +
+        t[4] +
+        '</span></div>';
+      const stc = (t) => (T.indexOf(t) < 3 ? ic('circle', 24, 'm') : ic('contrast', 24, 'p'));
+      const on = (t, sel) => (sel == 'one' ? t === T[1] : !!(sel && t[7]));
+      const row = (t, sel) =>
+        '<div class="r ' +
+        (on(t, sel) ? 'sel' : '') +
+        '">' +
+        (sel == 'one' && on(t, sel) ? '<i class="hold"></i>' : '') +
+        '<div class="ld">' +
+        (sel ? tick(on(t, sel)) : stc(t)) +
+        '</div><div class="bx">' +
+        t[0] +
+        meta(t) +
+        '</div></div>';
+      const gh = (n, c, sel, all) =>
+        '<div class="gh">' +
+        n +
+        ' · ' +
+        c +
+        '<i></i>' +
+        (sel ? '<span class="sa">' + (all || 'Select all') + '</span>' : '') +
+        ic('chevron-down') +
+        '</div>';
+      const add = (sel) =>
+        '<div class="add ' + (sel ? 'off' : '') + '">' + ic('plus') + 'Add task</div>';
+      const list = (sel) =>
+        gh('To do', 3, sel) +
+        '<div class="gr">' +
+        T.slice(0, 3)
+          .map((t) => row(t, sel))
+          .join('') +
+        add(sel) +
+        '</div>' +
+        gh('In progress', 2, sel) +
+        '<div class="gr">' +
+        T.slice(3)
+          .map((t) => row(t, sel))
+          .join('') +
+        add(sel) +
+        '</div>';
+      const normal = (w) =>
+        '<div class="bar"><div class="sf">' +
+        ic('search') +
+        'Search in this project</div><div class="bb on">' +
+        ic('list-filter') +
+        '<span class="n">2</span></div><div class="bb">' +
+        ic('arrow-up-down') +
+        '</div>' +
+        (w ? '<div class="bb">' + ic('copy-check') + 'Select</div>' : '') +
+        '</div>';
+      const ib = (n, c = '') => '<div class="ib ' + c + '">' + ic(n) + '</div>',
+        lb = (n, t, c = '') => '<div class="lb ' + c + '">' + ic(n) + t + '</div>';
+      const selbar = (k, n = 3) =>
+        '<div class="bar"><div class="sb">' +
+        ib('x') +
+        '<div class="ct"><b>' +
+        n +
+        ' selected</b><span>' +
+        ic('list-filter', 12) +
+        (k == 'w' ? 'Filtered · 5 of 24 tasks shown' : k == 'n' ? 'Filtered' : 'Filtered · 5') +
+        '</span></div>' +
+        (k == 'w'
+          ? '<div class="lb p">Select all 5</div><div class="sep"></div>' +
+            lb('circle-check', 'Complete') +
+            lb('arrow-right', 'Change Status') +
+            lb('user-plus', 'Assign') +
+            lb('bell-ring', 'Nudge') +
+            lb('archive', 'Archive') +
+            lb('ellipsis', 'More')
+          : ib('circle-check') +
+            ib('arrow-right') +
+            (k == 'n' ? '' : ib('user-plus')) +
+            ib('ellipsis')) +
+        '</div></div>';
+      const hd = (sel, back = 1) =>
+        '<div class="hd">' +
+        (back ? ic('arrow-left', 24, 'p') : '') +
+        '<div class="pi">HM</div><div class="t">Home move<small>Filtered</small></div><span class="p ' +
+        (sel ? 'off' : '') +
+        '">' +
+        ic('ellipsis', 24) +
+        '</span></div>';
+      const tabs =
+        '<div class="tabs">' +
+        [
+          ['list-checks', 'My Tasks'],
+          ['folder', 'Projects', 1],
+          ['search', 'Search'],
+          ['inbox', 'Inbox'],
+          ['settings', 'Settings'],
+        ]
+          .map(
+            (t) =>
+              '<div class="' +
+              (t[2] ? 'a' : '') +
+              '"><span>' +
+              ic(t[0], 24) +
+              '</span>' +
+              t[1] +
+              '</div>',
+          )
+          .join('') +
+        '</div>';
+      const rail =
+        '<div class="rail">' +
+        [
+          ['list-checks', 'My Tasks'],
+          ['folder', 'Projects', 1],
+          ['search', 'Search'],
+          ['inbox', 'Inbox'],
+          ['settings', 'Settings'],
+        ]
+          .map((t) => '<div class="' + (t[2] ? 'a' : '') + '">' + ic(t[0], 24) + t[1] + '</div>')
+          .join('') +
+        '</div>';
+      const fab = '<div class="fab">' + ic('plus', 24) + '</div>';
+      const it = (n, t, s, c = '') =>
+        '<div class="it ' +
+        c +
+        '">' +
+        ic(n) +
+        '<div>' +
+        t +
+        (s ? '<small>' + s + '</small>' : '') +
+        '</div></div>';
+      const more =
+        '<div class="sheet"><div><h3>3 selected</h3>' +
+        it('copy-check', 'Select all 5 shown') +
+        '<div class="ln"></div>' +
+        it('bell-ring', 'Nudge', '2 of 3: 1 was nudged today') +
+        it('user-minus', 'Unassign me', '1 of 3: the others are not yours') +
+        it('calendar-days', 'Due date') +
+        it('flag', 'Priority') +
+        it('tag', 'Tags') +
+        it('pin', 'Pin') +
+        '<div class="ln"></div>' +
+        it('folder-input', 'Move to project') +
+        it('copy', 'Make a copy') +
+        it('layers', 'Show in another project') +
+        it('download', 'Export') +
+        '<div class="ln"></div>' +
+        it('archive', 'Archive') +
+        it('trash-2', 'Delete', '', 'd') +
+        '</div></div>';
+      const moreOne =
+        '<div class="sheet"><div><h3>Pack the kitchen</h3>' +
+        it('external-link', 'Open') +
+        '<div class="ln"></div>' +
+        it('bell-ring', 'Nudge') +
+        it('calendar-days', 'Due date') +
+        it('flag', 'Priority') +
+        it('tag', 'Tags') +
+        it('pin', 'Pin') +
+        it('arrow-up', 'Move up') +
+        it('arrow-down', 'Move down') +
+        '<div class="ln"></div>' +
+        it('folder-input', 'Move to project') +
+        it('copy', 'Make a copy') +
+        it('layers', 'Show in another project') +
+        it('download', 'Export') +
+        '<div class="ln"></div>' +
+        it('archive', 'Archive') +
+        it('trash-2', 'Delete', '', 'd') +
+        '</div></div>';
+      const card = (t, sel) =>
+        '<div class="cd ' +
+        (sel && t[7] ? 'sel' : '') +
+        '">' +
+        t[0] +
+        (sel ? tick(on(t, sel)) : '') +
+        meta(t) +
+        '</div>';
+      const board = (sel) =>
+        '<div class="st"><div class="a">To do 3</div><div>In progress 2</div><div>Done 0</div></div><div class="body"><div class="cols"><div class="col"><div class="ch">To do <span class="m">&nbsp;· 3</span><i></i>' +
+        (sel ? '<span class="sa">Select all</span>' : ic('ellipsis', 20, 'm')) +
+        '</div>' +
+        T.slice(0, 3)
+          .map((t) => card(t, sel))
+          .join('') +
+        add(sel) +
+        '</div><div class="col"><div class="ch">In progress</div></div></div></div>';
+      const table = (sel) => {
+        let h =
+          '<div class="tb"><div class="h f" style="font-size:13px;padding-left:16px">Task</div><div class="h">Status</div><div class="h">Due date</div><div class="h">Priority</div><div class="h">Tags</div>';
+        T.forEach((t, i) => {
+          const s = sel && t[7] ? ' class="s"' : '';
+          h +=
+            '<div class="f ' +
+            (sel && t[7] ? 's' : '') +
+            '"><span class="ld">' +
+            (sel ? tick(on(t, sel)) : stc(t)) +
+            '</span>' +
+            t[0] +
+            '</div><div' +
+            s +
+            '>' +
+            (i < 3 ? 'To do' : 'In progress') +
+            '</div><div class="' +
+            (sel && t[7] ? 's ' : '') +
+            (i ? '' : 'd') +
+            '">' +
+            t[3] +
+            '</div><div' +
+            s +
+            '>' +
+            ['Urgent', 'High', 'Medium', 'High', 'Low'][i] +
+            '</div><div' +
+            s +
+            '>' +
+            t[6] +
+            '</div>';
+        });
+        return h + '</div>';
+      };
+      const phone = (c, b, cls = '') => '<div class="app phone ' + cls + '">' + b + '</div>';
+      const P = {
+        normal: () => hd() + normal() + '<div class="body">' + list() + '</div>' + tabs + fab,
+        sel: (k) => hd(1) + selbar(k) + '<div class="body">' + list(1) + '</div>' + tabs,
+        more: () => hd(1) + selbar() + '<div class="body">' + list(1) + '</div>' + tabs + more,
+        held: () => hd(1) + selbar('', 1) + '<div class="body">' + list('one') + '</div>' + tabs,
+        moreOne: () =>
+          hd(1) + selbar('', 1) + '<div class="body">' + list('one') + '</div>' + tabs + moreOne,
+        board: () => hd(1) + selbar() + board(1) + tabs,
+        big: () =>
+          '<div class="hd">' +
+          ic('arrow-left', 24, 'p') +
+          '<div class="pi">HM</div><div class="t">Home move</div></div><div class="bar"><div class="sb">' +
+          ib('x') +
+          '<div class="ct"><b>3 selected</b><span>' +
+          ic('list-filter', 18) +
+          'Filtered · 5</span></div></div><div class="row2">' +
+          ['circle-check', 'arrow-right', 'user-plus', 'ellipsis']
+            .map((n) => '<div class="bb on">' + ic(n) + '</div>')
+            .join('') +
+          '</div></div><div class="body"><div class="gh">To do · 3<i></i><span class="sa">Select all</span></div><div class="gr">' +
+          T.slice(0, 3)
+            .map((t) => row(t, 1))
+            .join('') +
+          '</div></div>' +
+          tabs,
+      };
+      const web = (sel, tb) =>
+        '<div class="app web">' +
+        rail +
+        '<div class="main">' +
+        hd(sel) +
+        (sel ? selbar('w') : normal(1)) +
+        '<div class="body">' +
+        (tb ? table(sel) : list(sel)) +
+        '</div></div>' +
+        (sel ? '' : fab) +
+        '</div>';
+      const fig = (c, h) => '<figure><figcaption>' + c + '</figcaption>' + h + '</figure>';
+      const set = (id, th, wide, h) =>
+        '<section class="set ' +
+        (th == 'dark' ? 'dk ' : '') +
+        (wide ? 'wide' : '') +
+        '" id="' +
+        id +
+        '"><div class="' +
+        th +
+        '" style="display:flex;flex-wrap:' +
+        (wide ? 'wrap' : 'nowrap') +
+        ';gap:24px;' +
+        (wide ? 'width:1200px' : '') +
+        '">' +
+        h +
+        '</div></section>';
+      document.getElementById('root').innerHTML =
+        set(
+          'phone-light',
+          'light',
+          0,
+          fig('1. List, normal: no Select button on phones', phone('', P.normal())) +
+            fig('2. Hold a task: selecting starts with it ticked', phone('', P.held())) +
+            fig('3. Tap anywhere on other rows to tick them', phone('', P.sel())) +
+            fig('4a. "More" with several tasks', phone('', P.more())) +
+            fig('4b. "More" with one task: adds Open, Move up, Move down', phone('', P.moreOne())),
+        ) +
+        set(
+          'phone-dark',
+          'dark',
+          0,
+          fig('5. List, normal', phone('', P.normal())) +
+            fig('6. List, selecting', phone('', P.sel())) +
+            fig(
+              '7. Board: hold and let go selects, hold and move still drags',
+              phone('', P.board()),
+            ),
+        ) +
+        set(
+          'phone-tight',
+          'light',
+          0,
+          fig('8. Narrow phone (360): two actions fit', phone('', P.sel('n'), 'narrow')) +
+            fig('9. 200% text: actions move to a second line', phone('', P.big(), 'big')),
+        ) +
+        set(
+          'web-light',
+          'light',
+          1,
+          fig('10. Web, List, normal', web(0)) +
+            fig('11. Web, List, selecting: same row, same height', web(1)),
+        ) +
+        set(
+          'web-dark',
+          'dark',
+          1,
+          fig('12. Web, Table, normal', web(0, 1)) + fig('13. Web, Table, selecting', web(1, 1)),
+        );
+    </script>
+  </body>
+</html>

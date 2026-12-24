@@ -1,6 +1,6 @@
 # Bulk actions on tasks (KD-48)
 
-Status: **PROPOSALS, not decisions** (2026-12-24). Nothing here is in scope until the owner picks it and it is logged in `decisions-log.md` and `jira-inventory.md`.
+Status: **Superseded** by [rfcs/KD-48-bulk-actions.md](../rfcs/KD-48-bulk-actions.md), approved 2026-12-24. Kept as the groundwork; where they differ (limits, the bar, hover, who restores), the RFC holds.
 
 Owner's ask on KD-48: "Come up with a list of bulk actions that can be performed on tickets. Eg: Delete, archive, move, nudge, etc."
 
