@@ -136,7 +136,7 @@ We go category by category. Order below = review order.
 | I5 | Due-date reminders | IN | **IN** |
 | I6 | Custom reminders (Kamdhenu: WhatsApp destination) | LATER | **OUT** |
 | I7 | Digest / summary | LATER | **IN** |
-| I8 | Nudge: anyone who can edit a task reminds its assignees to finish it while it is open (KD-39; not a Jira feature) | — | **IN** (2026-12-24; once per task per day per person who nudges) |
+| I8 | Nudge: anyone who can change a task's Status, members or not, reminds its assignees to finish it while it is open (KD-39; not a Jira feature) | — | **IN** (2026-12-24; once per task per day per person who nudges) |
 
 ## J. Automation, integrations, reporting
 | ID | Jira feature | Lean | Decision |
