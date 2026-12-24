@@ -292,9 +292,9 @@ slice, each with a test:
 
 | Gap | Effect today | Fix |
 |---|---|---|
-| When a rule's write makes the server complete an "everyone completes" task, that follow-up write has no stamp and counts as a person's | Can start rules one more time. It ends by itself, because it needs a newly added person each round | Stamp the follow-up as the server's when a rule caused it |
+| When a rule assigns someone to a task that was moved back out of Done with its done marks kept, the server completes it again. That follow-up write has no stamp and counts as a person's | Can start rules one more time. It ends by itself, because it needs a newly added person each round | Stamp the follow-up as the server's when a rule caused it |
 | Two deliveries of one event at the same moment can both pass the recent-run check | The rule's change is written twice | Create the run record only if it does not exist, so the second one fails |
-| Only the newest `RULE_LIMITS.keptRuns` run records are kept, and older ones are deleted right after each run. In a change of hundreds of tasks, the record that stops a repeated delivery can already be gone | The rule can run a second time on that task. It cannot loop, but it could overwrite a change made in between | Delete run records only once they are a day old; the screen still shows the newest ones |
+| Only the newest `RULE_LIMITS.keptRuns` run records are kept, and older ones are deleted right after each run. In a change of hundreds of tasks, the record that stops a repeated delivery can already be gone | The rule can run a second time on that task. It cannot loop, but it could overwrite a change made in between | Delete run records only once they are a day old, and keep the newest 50 of those, so the screen still shows them. Look for old ones at most once per rule in 10 minutes per server instance |
 
 ### What very large selections cost
 
@@ -398,15 +398,15 @@ Settled by the owner and logged in [features/decisions-log.md](../features/decis
 
 | # | Subtask | Status | Released in | Notes |
 |---|---|---|---|---|
-| 1 | No limit on rule runs (key to be added) | To do | | |
-| 2 | Select, Change Status, Complete / Reopen (1, 2) (key to be added) | To do | | |
-| 3 | Archive, Delete, Restore (9, 10, 11) (key to be added) | To do | | |
-| 4 | Assign, Unassign, Unassign me (3, 4) (key to be added) | To do | | |
-| 5 | Due date, Priority, Tags, Pin (5, 6, 7, 8) (key to be added) | To do | | |
-| 6 | Nudge (12) (key to be added) | To do | | |
-| 7 | Server jobs, Move to another project (13) (key to be added) | To do | | |
-| 8 | Make a copy, Show in another project (14, 15) (key to be added) | To do | | |
-| 9 | Export (16) (key to be added) | To do | | |
+| 1 | KD-56 · No limit on rule runs | In review | | Run `rules-resume.mjs` once after the functions are deployed |
+| 2 | KD-57 · Select, Change Status, Complete / Reopen (1, 2) | To do | | |
+| 3 | KD-58 · Archive, Delete, Restore (9, 10, 11) | To do | | |
+| 4 | KD-59 · Assign, Unassign, Unassign me (3, 4) | To do | | |
+| 5 | KD-60 · Due date, Priority, Tags, Pin (5, 6, 7, 8) | To do | | |
+| 6 | KD-61 · Nudge (12) | To do | | |
+| 7 | KD-62 · Server jobs, Move to another project (13) | To do | | |
+| 8 | KD-63 · Make a copy, Show in another project (14, 15) | To do | | |
+| 9 | KD-64 · Export (16) | To do | | |
 
 ## Changelog
 
@@ -416,3 +416,6 @@ Settled by the owner and logged in [features/decisions-log.md](../features/decis
   Phone mockups redrawn.
 - 2026-12-24 · Approved by the owner. Question 1 answered: holding a task selects straight away. Decisions logged,
   inventory updated, one Progress row per slice.
+- 2026-12-24 · Slice 1 built (KD-56). The three rule gaps were confirmed with failing tests. The first happens on tasks moved
+  back out of Done, with either way of completing, not only when everyone has to complete. Old run records are looked for
+  at most once per rule in 10 minutes, because doing it on every run costs up to 100 reads. Subtask keys added.

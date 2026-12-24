@@ -9,7 +9,7 @@
  * Storage: `projects/{p}/rules/{ruleId}` (`RuleDoc`). The Owner writes;
  * Owners and Members read (Members see a read-only J20 list, decisions-log
  * M4 validation 1). Recent runs: `rules/{id}/runs/{runId}` (`RuleRunDoc`,
- * server-written, Owner-readable, newest 50).
+ * server-written, Owner-readable; the last day's and the newest 50).
  *
  * How rules run (server, inside onTaskWrite):
  * - Only a person's change to one task starts rules (`writeOriginOf` ===
@@ -22,8 +22,8 @@
  * - A rule never moves a blocked task into a Done status (A81).
  * - "Archive the task" is offered only after a completion-type When
  *   (`ARCHIVE_TRIGGERS`; decisions-log M4 validation 2).
- * - Runaway guard: a rule pauses itself at `RULE_LIMITS.runawayRuns` runs in
- *   an hour (`too_often`; decisions-log M4 validation 4).
+ * - A rule can run any number of times (KD-56). `too_often` is only on rules
+ *   paused before that, and in old History and Inbox rows.
  * - A status, tag, field, option or person a rule uses going away pauses it
  *   (`pauseReasonFor`). Template rules that named a person start paused
  *   with `needs_person` (no Inbox row).
@@ -52,12 +52,14 @@ export const RULE_LIMITS = {
   name: 40,
   /** "In {n} days": 1–365. */
   maxDueDays: 365,
-  /** Recent runs kept per rule (E72); J21 shows the newest 20. */
+  /**
+   * Run records younger than `runRecordMs` are always kept: they stop a repeated
+   * delivery of the same change. Of the older ones the newest `keptRuns` stay (E72).
+   */
   keptRuns: 50,
+  runRecordMs: 86_400_000,
+  /** J21 shows the newest 20. */
   shownRuns: 20,
-  /** Runaway guard: runs in one hour before the rule pauses (decisions-log M4 validation 4). */
-  runawayRuns: 100,
-  runawayWindowMs: 3_600_000,
   /** Max assignees a rule's "Assign…" can fill to (A22). */
   maxAssignees: 10,
 } as const;
@@ -176,6 +178,7 @@ export const RULE_PAUSE_CODES = [
   'field_deleted',
   'option_deleted',
   'person_left',
+  /** Not set any more (KD-56). Kept so old rules, History and Inbox rows can be read. */
   'too_often',
   'needs_person',
 ] as const;
@@ -185,12 +188,6 @@ export type RulePauseCode = (typeof RULE_PAUSE_CODES)[number];
 export interface RulePausedReason {
   code: RulePauseCode;
   label: string | null;
-}
-
-/** Runaway guard bookkeeping (server-only). */
-export interface RuleRunWindow {
-  startMs: number;
-  count: number;
 }
 
 /** projects/{p}/rules/{ruleId} (E71). */
@@ -208,9 +205,6 @@ export interface RuleDoc<TS = unknown> {
   createdAt: TS;
   updatedAt: TS;
   lastModifiedBy: PersonId;
-  /** Server-only. */
-  runWindow?: RuleRunWindow | null;
-  lastRunAt?: TS | null;
 }
 
 /** What one applied action did (J21 "RECENT RUNS" line), with raw values for L2 rendering. */
@@ -1259,18 +1253,6 @@ export function planRuleActions(
 /** Is the task one rules may act on (live, unarchived, not a Linked task)? */
 export function ruleTaskEligible(task: RuleTask | null | undefined): boolean {
   return !!task && task.kind !== 'mirror' && !isSet(task.deletedAt) && task.archived !== true;
-}
-
-/** Runaway guard step: the new window, and whether this run reaches the limit (pause after it). */
-export function nextRunWindow(
-  window: RuleRunWindow | null | undefined,
-  nowMs: number,
-): { window: RuleRunWindow; pause: boolean } {
-  const fresh = !window || nowMs - window.startMs >= RULE_LIMITS.runawayWindowMs;
-  const w = fresh
-    ? { startMs: nowMs, count: 1 }
-    : { startMs: window.startMs, count: window.count + 1 };
-  return { window: w, pause: w.count >= RULE_LIMITS.runawayRuns };
 }
 
 /** `serverWrite` stamp of a rule's write (History actor "Automation "{rule}""). */

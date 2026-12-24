@@ -1,6 +1,6 @@
 /**
  * M4 automation rules on the server (ux-spec 12B.7–12B.10, E71–E76):
- * evaluation inside onTaskWrite, recent runs, the runaway guard, pausing on
+ * evaluation inside onTaskWrite, recent runs, pausing on
  * removed references, the rule count gate and project History for rules.
  * Decisions are pure in packages/shared automation.ts; this file does I/O.
  */
@@ -12,7 +12,6 @@ import {
   conditionsMatch,
   isRuleActive,
   localTodayKey,
-  nextRunWindow,
   pauseReasonFor,
   planRuleActions,
   resolvePrefs,
@@ -53,6 +52,8 @@ const tasksCol = (db: Firestore, projectId: string) =>
 const RULE_CACHE = new Map<string, { version: string; rules: LoadedRule[] }>();
 const TZ_CACHE = new Map<string, { tz: string; at: number }>();
 const TZ_TTL_MS = 60_000;
+const TRIMMED_AT = new Map<string, number>();
+const TRIM_EVERY_MS = 600_000;
 
 /** The project's rules in run order, cached per instance until `rulesVersion` changes (E73). */
 export async function loadRules(
@@ -72,6 +73,7 @@ export async function loadRules(
 export function clearRuleCache(): void {
   RULE_CACHE.clear();
   TZ_CACHE.clear();
+  TRIMMED_AT.clear();
 }
 
 async function ownerTimeZone(db: Firestore, ownerId: string): Promise<string> {
@@ -116,6 +118,9 @@ export function ruleChangeToUpdate(change: RuleChange, stamp: ServerWriteStamp):
   return u;
 }
 
+/** gRPC status of a `create` on a document that exists. */
+const ALREADY_EXISTS = 6;
+
 function hasChange(change: RuleChange): boolean {
   return Object.keys(change).length > 0;
 }
@@ -134,8 +139,10 @@ interface RunContext {
 
 /**
  * One rule on one task: conditions on the task as earlier rules left it,
- * the runaway guard, one task write (stamped), the recent-runs doc. Returns
- * the task as this rule leaves it. Idempotent per (trigger event, rule, task).
+ * one task write (stamped) together with the run record. Returns the task as
+ * this rule leaves it. Idempotent per (trigger event, rule, task): the record
+ * is created, never replaced, so of two deliveries only one writes. The rule
+ * itself is not written: hundreds of runs at once would get in each other's way.
  */
 async function runOneRule(
   rc: RunContext,
@@ -162,27 +169,13 @@ async function runOneRule(
   const runId = safeId(`${rc.eventId}_${rule.id}_${taskId}`).slice(0, 200);
   const ruleRef = rulesCol(db, projectId).doc(rule.id);
   const runRef = ruleRef.collection(COL.runs).doc(runId);
-  if ((await runRef.get()).exists)
-    return (await tasksCol(db, projectId).doc(taskId).get()).data() ?? current;
-
-  // Runaway guard (and the rule may have been paused or turned off meanwhile).
-  const guard = await db.runTransaction(async (tx) => {
-    const snap = await tx.get(ruleRef);
-    const doc = snap.data() as RuleDoc | undefined;
-    if (!doc || !isRuleActive(doc)) return null;
-    const step = nextRunWindow(doc.runWindow ?? null, Date.now());
-    const update: DocumentData = {
-      runWindow: step.window,
-      lastRunAt: FieldValue.serverTimestamp(),
-    };
-    if (step.pause) {
-      update.state = 'paused';
-      update.pausedReason = { code: 'too_often', label: null } satisfies RulePausedReason;
-    }
-    tx.update(ruleRef, update);
-    return step;
-  });
-  if (!guard) return current;
+  const alreadyRan = async () =>
+    (await tasksCol(db, projectId).doc(taskId).get()).data() ?? current;
+  const [ruleSnap, runSnap] = await db.getAll(ruleRef, runRef);
+  if (runSnap?.exists) return alreadyRan();
+  // The rule may have been paused or turned off meanwhile.
+  const latest = ruleSnap?.data() as RuleDoc | undefined;
+  if (!latest || !isRuleActive(latest)) return current;
 
   const key = typeof rc.project.key === 'string' ? rc.project.key : '';
   const shortId = shortTaskId(key, typeof current.number === 'number' ? current.number : null);
@@ -222,7 +215,7 @@ async function runOneRule(
     batch.update(tasksCol(db, projectId).doc(taskId), update);
     next = { ...current, ...(plan.next as Doc), serverWrite: stamp };
   }
-  batch.set(runRef, {
+  batch.create(runRef, {
     at: FieldValue.serverTimestamp(),
     taskId,
     shortId,
@@ -232,19 +225,16 @@ async function runOneRule(
     skipped,
     skipReason: applied.length ? null : (skipped[0]?.reason ?? null),
   });
-  await batch.commit();
+  try {
+    await batch.commit();
+  } catch (err) {
+    // Another delivery of the same event got there first: nothing of this batch was written.
+    if ((err as { code?: unknown }).code === ALREADY_EXISTS) return alreadyRan();
+    throw err;
+  }
 
   if (plan?.change.archived)
     await archiveSubtree(db, projectId, taskId, runId, rule, rc, causeType, causeStatusName);
-  if (guard.pause)
-    await notifyRulePaused(db, {
-      projectId,
-      project: rc.project,
-      ruleId: rule.id,
-      ruleName: rule.doc.name,
-      reason: { code: 'too_often', label: null },
-      eventKey: `${runId}_paused`,
-    });
   await trimRuns(db, projectId, rule.id).catch((err: unknown) => {
     logger.warn('trim runs failed', { projectId, ruleId: rule.id, error: String(err) });
   });
@@ -284,14 +274,24 @@ async function archiveSubtree(
   }
 }
 
-/** Keep the newest RULE_LIMITS.keptRuns runs (E72). */
+/**
+ * Delete run records older than a day, except the newest RULE_LIMITS.keptRuns
+ * of them (E72). Younger ones stay however many there are: they are what stops
+ * a repeated delivery. At most once per rule in 10 minutes per instance, so a
+ * change of many tasks does not pay for this on every run.
+ */
 async function trimRuns(db: Firestore, projectId: string, ruleId: string): Promise<void> {
+  const key = `${projectId}/${ruleId}`;
+  const nowMs = Date.now();
+  if (nowMs - (TRIMMED_AT.get(key) ?? 0) < TRIM_EVERY_MS) return;
+  TRIMMED_AT.set(key, nowMs);
   const old = await rulesCol(db, projectId)
     .doc(ruleId)
     .collection(COL.runs)
+    .where('at', '<', Timestamp.fromMillis(nowMs - RULE_LIMITS.runRecordMs))
     .orderBy('at', 'desc')
     .offset(RULE_LIMITS.keptRuns)
-    .limit(50)
+    .limit(400)
     .get();
   if (old.empty) return;
   const batch = db.batch();
@@ -503,6 +503,7 @@ export async function pauseRulesFor(
 
 // ---------------------------------------------------------------- rule writes
 
+/** Written on every run before KD-56; still on old rules. */
 const SERVER_RULE_KEYS = ['runWindow', 'lastRunAt'];
 const CONTENT_KEYS = ['name', 'trigger', 'conditions', 'actions'];
 

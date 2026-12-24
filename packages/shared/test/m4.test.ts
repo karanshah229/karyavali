@@ -31,11 +31,11 @@ import {
   mapImportPriority,
   matchesFieldFilter,
   matchPersonByName,
-  nextRunWindow,
   parseChecklistCell,
   parseCsv,
   parseFieldInput,
   parseImportDate,
+  pausedReasonText,
   pauseReasonFor,
   planProjectFromTemplate,
   planRuleActions,
@@ -47,7 +47,7 @@ import {
   ruleWriteStamp,
   ruleReferences,
   ruleSentence,
-  RULE_LIMITS,
+  RULE_PAUSE_CODES,
   setColumnTarget,
   setFieldDefOptions,
   setRuleEnabled,
@@ -544,12 +544,9 @@ describe('automation rules', () => {
     });
   });
 
-  it('runaway guard pauses at 100 runs in an hour', () => {
-    let w = nextRunWindow(null, 0);
-    for (let i = 2; i < RULE_LIMITS.runawayRuns; i++) w = nextRunWindow(w.window, i);
-    expect(w.pause).toBe(false);
-    expect(nextRunWindow(w.window, 1000).pause).toBe(true);
-    expect(nextRunWindow(w.window, 3_600_001).window.count).toBe(1);
+  it('rules paused with "ran too often" before KD-56 can still be read', () => {
+    expect(RULE_PAUSE_CODES).toContain('too_often');
+    expect(pausedReasonText({ code: 'too_often', label: null })).toBe('it ran too often');
   });
 
   it('stamps the status name of a "moves to a status" cause (16.3)', () => {

@@ -225,6 +225,16 @@ export const onTaskWrite = onDocumentWritten(TASK_PATH, async (event) => {
         serverNote: { code: 'completed_by_all', at: FieldValue.serverTimestamp() },
       };
   }
+  // KD-56: what the server adds to a rule's write is not a person's change, so it starts no rules.
+  if (update && ruleStamp)
+    update = {
+      ...update,
+      serverWrite: {
+        kind: 'system',
+        id: `rule_follow_up_${event.id}`.slice(0, 300),
+        reason: 'rule_follow_up',
+      } satisfies ServerWriteStamp,
+    };
   if (update) await taskRef.update(update);
   // M4 backstop (E64): values of deleted fields, or of the wrong shape, are dropped.
   if (after.kind !== 'mirror' && after.fields && typeof after.fields === 'object') {

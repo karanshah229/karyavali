@@ -229,7 +229,7 @@ describe('rules', () => {
     await assertFails(getDoc(doc(as('bob'), 'projects/P/rules/R1/runs/run1')));
     await assertFails(setDoc(doc(as('alice'), 'projects/P/rules/R1/runs/x'), { at: ts }));
   });
-  it('clients may pause only for needs_person and never touch the runaway window', async () => {
+  it('clients may pause only for needs_person and never touch the old run counter', async () => {
     const base = ruleDoc('alice');
     await assertSucceeds(
       setDoc(doc(as('alice'), 'projects/P/rules/R4'), {
@@ -260,6 +260,33 @@ describe('rules', () => {
       }),
     );
     await assertFails(setDoc(doc(as('alice'), 'projects/P/rules/R6'), { ...base, actions: [] }));
+  });
+  it('a rule that still has the run counter from before KD-56 can be edited', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'projects/P/rules/OLD'), {
+        ...ruleDoc('alice'),
+        state: 'paused',
+        pausedReason: { code: 'too_often', label: null },
+        runWindow: { startMs: 0, count: 100 },
+        lastRunAt: ts,
+      });
+    });
+    await assertSucceeds(
+      updateDoc(doc(as('alice'), 'projects/P/rules/OLD'), {
+        name: 'Renamed',
+        lastModifiedBy: 'alice',
+        updatedAt: ts,
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(as('alice'), 'projects/P/rules/OLD'), {
+        enabled: true,
+        state: 'active',
+        pausedReason: null,
+        lastModifiedBy: 'alice',
+        updatedAt: ts,
+      }),
+    );
   });
 });
 

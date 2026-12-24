@@ -472,8 +472,9 @@ service cloud.firestore {
       // ---------- automation rules (M4, E71) ----------
       // The Owner writes; Owners and Members read (Members see a read-only J20 list,
       // decisions-log M4 validation 1). Shapes are checked fully by the shared validateRule;
-      // here: keys, sizes, enums. Server-only: runWindow, lastRunAt, and pauses other than
-      // needs_person (template rules that named a person). Recent runs: Owner reads only.
+      // here: keys, sizes, enums. Server-only: pauses other than needs_person (template rules
+      // that named a person), and runWindow and lastRunAt, which are no longer written (KD-56)
+      // but are still on older rules. Recent runs: Owner reads only.
       match /rules/{ruleId} {
         function validRule() {
           return data().keys().hasOnly(['name', 'enabled', 'order', 'trigger', 'conditions',
