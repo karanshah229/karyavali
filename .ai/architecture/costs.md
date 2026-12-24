@@ -192,7 +192,7 @@ Prices: Firestore Mumbai ≈ $0.035 per 100k reads, $0.104 per 100k writes; Clou
 | Item | What runs | Per unit | Community (300 DAU) |
 |---|---|---|---|
 | Rule gate | `onTaskWrite` reads `activeRuleCount` from the project doc it already loaded | 0 extra | $0 for projects without rules |
-| Rule run | Rules list cached per instance by `rulesVersion` (1 query per change); per run: 1 runaway transaction (1 read, 1 write), 1 task write + 1 run doc, the task's own `onTaskWrite` (≈ 3 reads, 1–3 History writes), 1 trim query; owner time zone cached 60 s | ≈ 6 reads, 5 writes | If 10% of edits match a rule: 300 × 30 edits × 0.1 × 11 ops ≈ 10k ops/day ≈ **$0.25/month** |
+| Rule run | Rules list cached per instance by `rulesVersion` (1 query per change); per run: 2 reads (the rule, the run record), 1 task write + 1 run doc, the task's own `onTaskWrite` (≈ 3 reads, 1–3 History writes), old run records deleted at most once per rule in 10 minutes per instance (up to 450 reads and 400 deletes, KD-56); owner time zone cached 60 s | ≈ 6 reads, 4 writes | If 10% of edits match a rule: 300 × 30 edits × 0.1 × 11 ops ≈ 10k ops/day ≈ **$0.25/month** |
 | Rule pause | 1 rules query + 1 write + 1 project History + 1 Inbox row per paused rule | rare | Negligible |
 | Field / option delete | 1 query (n reads) + n task writes + n History writes; each write runs `onTaskWrite` (no rules: bulk origin) | ≈ 4n ops | A field on 200 tasks ≈ 800 ops ≈ $0.0007; rare |
 | Import of 2,000 tasks | Payload download, ≈ 2,000 task + 2,000 History writes, 2,000 `onTaskWrite` runs (≈ 6k reads, numbering skipped), relations, ≤ 30 order queries, Inbox rows; RTDB access lists | ≈ 10k reads, 6k writes, 2k invocations | ≈ $0.01 per import; rare |
@@ -202,6 +202,6 @@ Prices: Firestore Mumbai ≈ $0.035 per 100k reads, $0.104 per 100k writes; Clou
 
 Notes:
 
-- Each rule run is its own task write, so it also runs `onTaskWrite` once more: a busy rule roughly doubles the trigger cost of the edits it matches. The runaway guard (100 runs per rule per hour) caps a misbehaving rule at ≈ 1,100 ops/hour.
+- Each rule run is its own task write, so it also runs `onTaskWrite` once more: a busy rule roughly doubles the trigger cost of the edits it matches. Nothing caps how often a rule runs (KD-56): 10,000 runs in one change is ≈ 100,000 ops, about $0.06. Rules start only on a person's change, so they cannot start each other. Run records are kept for a day, so a very large change leaves one small document per run until the rule runs again a day or more later.
 - Signed export URLs use the IAM `signBlob` API (free); if the runtime account can't sign, the app reads the file through Storage rules instead (same cost).
 - Risk: the import trigger runs up to 540 s with 1 GiB; a 2,000-task import is ≈ 10 batches plus 2,000 trigger runs (≈ 2k × 0.3 s × 0.167 vCPU ≈ 100 vCPU-s), well inside the free 180k vCPU-s.

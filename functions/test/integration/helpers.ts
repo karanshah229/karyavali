@@ -37,11 +37,16 @@ function functionsUrl(): Promise<string> {
 }
 
 export async function clearFirestore(): Promise<void> {
-  const r = await fetch(
-    `${FIRESTORE}/emulator/v1/projects/${PROJECT_ID}/databases/(default)/documents`,
-    { method: 'DELETE' },
-  );
-  if (!r.ok) throw new Error(`Clearing Firestore failed: ${r.status}`);
+  // 409: triggers of the test before this one are still writing. Try again until they are done.
+  for (let tries = 0; ; tries++) {
+    const r = await fetch(
+      `${FIRESTORE}/emulator/v1/projects/${PROJECT_ID}/databases/(default)/documents`,
+      { method: 'DELETE' },
+    );
+    if (r.ok) return;
+    if (r.status !== 409 || tries >= 60) throw new Error(`Clearing Firestore failed: ${r.status}`);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
 }
 
 export async function clearAuth(): Promise<void> {
