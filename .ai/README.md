@@ -26,6 +26,7 @@ Single home for all product, design, architecture and decision docs. Working nam
 - [product/milestones.md](product/milestones.md) — v1 phasing M0 to M4 (approved)
 - [features/whatsapp-share.md](features/whatsapp-share.md) — share a task via WhatsApp
 - [features/planner-comparison.md](features/planner-comparison.md) — what to learn from Microsoft Planner (KD-46, proposals only)
+- [features/bulk-actions.md](features/bulk-actions.md) — bulk actions on selected tasks (KD-48, proposals only)
 - [process/decision-conflicts.md](process/decision-conflicts.md) — conflicts found and resolved
 - [process/open-questions.md](process/open-questions.md) — things still to settle
 - [rfcs/README.md](rfcs/README.md) — how big features go from a task tagged RFC to approved slices
