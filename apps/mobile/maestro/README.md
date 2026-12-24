@@ -350,6 +350,9 @@ only foreign dialog the tooling ever answers is Play Protect's "Don't send" duri
 - Maestro's on-device driver can outlive the CLI and block `uiautomator dump`; `dumpUi()` stops `dev.mobile.maestro` and retries (only between our own runs, under the lock).
 - At 200% font, rows lower on a screen (Project settings → Statuses, Tags) are below the fold:
   `scrollUntilVisible` before tapping them.
+- At 200% font a tap on a field that already holds text can put the cursor inside it, and
+  `eraseText` deletes only what is before the cursor. Clear with the field's clear button
+  (`pick-person`) or tap and erase twice (`sign-in`, whose phone field starts with the last number).
 - On a loaded emulator a tap can arrive as a long press (project row → project menu). Tour step 14
   checks for the menu and taps again; it never taps inside the menu.
 - The phone may be attached over wireless debugging (serial `adb-<serial>-…._adb-tls-connect._tcp`).

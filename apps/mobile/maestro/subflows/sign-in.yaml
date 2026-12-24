@@ -19,9 +19,16 @@ appId: com.karyavali.app
       BUTTON: 'onboarding-phone.country-button'
       COUNTRY: ${COUNTRY_NAME}
       REGION: ${COUNTRY_REGION}
-- tapOn:
-    id: 'onboarding-phone.number-input'
-- eraseText: 20
+# The field starts with the last number used. At 200% font a tap on it can put the cursor inside
+# that number, and eraseText only deletes what is before the cursor: the rest stayed and the typed
+# number became a real one (Pixel 2026-12-24, +91 90000 10000, stopped at the reCAPTCHA tab). A
+# second tap lands after the shorter rest, so tap and erase twice.
+- repeat:
+    times: 2
+    commands:
+      - tapOn:
+          id: 'onboarding-phone.number-input'
+      - eraseText: 20
 - inputText:
     text: ${PHONE}
     label: 'Type the test phone number'
