@@ -91,7 +91,8 @@ tags:
     timeout: 10000
 - inputText: 'Default sub ${RUN}'
 - pressKey: Enter
-- hideKeyboard
+# No hideKeyboard: after Enter the keyboard can already be down, and then hideKeyboard presses
+# Back, which leaves the new task (Pixel 2026-12-24). m1-task-detail does the same.
 - scrollUntilVisible:
     element: 'Default sub ${RUN}.*'
     direction: DOWN
