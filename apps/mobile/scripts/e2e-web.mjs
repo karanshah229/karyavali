@@ -2,7 +2,7 @@
 /**
  * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, first-time setup, a project, tasks, mouse
  * drag, keyboard, right-click menu, task detail, text box keys (KD-3, KD-6), date picker, notes
- * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, search, reload, history (Back), archive
+ * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, photo viewer (KD-55), search, reload, history (Back), archive
  * and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
  *
@@ -617,6 +617,95 @@ try {
     const order = ['task.add-details', 'task.attachments-header', 'task.description'];
     const ys = await Promise.all([...order, 'task.activity-comments'].map(y));
     for (let i = 1; i < ys.length; i++) assert.ok(ys[i - 1] < ys[i], `order at ${i}: ${ys}`);
+  });
+  await step('a photo keeps one size while it loads; the next one is ready (KD-55)', async () => {
+    const tiles = page.locator('[data-testid^="task.attachment-"]:not([data-testid$="-add"])');
+    // A slow connection: the full files arrive well after their thumbnails.
+    const slow = /firebasestorage.*%2Ffile\?/;
+    const downloads = [];
+    let finished = 0;
+    const onFinished = (r) => {
+      if (slow.test(r.url()) && r.url().includes('alt=media')) finished += 1;
+    };
+    page.on('requestfinished', onFinished);
+    await page.route(slow, async (route) => {
+      if (route.request().url().includes('alt=media')) downloads.push(route.request().url());
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      await route.continue();
+    });
+    // The picture as painted, not its element: object-fit decides how large it looks.
+    const record = () =>
+      page.evaluate(() => {
+        const seen = (window.__seen = []);
+        const frame = () => {
+          if (window.__seen !== seen) return;
+          const img = [...document.querySelectorAll('[data-testid="viewer.screen"] img')]
+            .filter((e) => e.complete && e.naturalWidth)
+            .at(-1);
+          if (img) {
+            const box = img.getBoundingClientRect();
+            const [w, h] = [img.naturalWidth, img.naturalHeight];
+            const fit = getComputedStyle(img).objectFit;
+            const contain = Math.min(box.width / w, box.height / h);
+            const scale = fit === 'scale-down' ? Math.min(1, contain) : contain;
+            const size = fit === 'fill' ? [box.width, box.height] : [w * scale, h * scale];
+            seen.push({ natural: w, width: Math.round(size[0]), height: Math.round(size[1]) });
+          }
+          requestAnimationFrame(frame);
+        };
+        frame();
+      });
+    /** The pictures seen and the sizes they had on screen; `except` leaves out the photo before. */
+    const seen = (except = 0) =>
+      page.evaluate((skip) => {
+        const own = window.__seen.filter((s) => s.natural !== skip);
+        const unique = (list) => [...new Set(list)];
+        return {
+          naturals: unique(own.map((s) => s.natural)),
+          sizes: unique(own.map((s) => `${s.width}x${s.height}`)),
+        };
+      }, except);
+    const loaded = (width) =>
+      page.waitForFunction((w) => window.__seen.some((s) => s.natural === w), width);
+    // The image pasted into the notes is uploaded too.
+    await page.waitForFunction(() => {
+      const outbox = JSON.parse(localStorage.getItem('karyavali.attachment-outbox') ?? '{}');
+      return !Object.keys(outbox.state?.entries ?? {}).length;
+    });
+    try {
+      // Wide first: a 512 px thumbnail shows its own size only where the photo is larger than that.
+      for (const size of ['wide', 'narrow']) {
+        await page.setViewportSize(VIEWPORTS[size]);
+        await page.reload();
+        await tiles.nth(1).locator('img').waitFor();
+        downloads.length = 0;
+        finished = 0;
+        await record();
+        await tiles.first().click();
+        await loaded(1920);
+        await page.waitForTimeout(200);
+        const first = await seen();
+        assert.deepEqual(first.naturals, [512, 1920], 'thumbnail first, then the full file');
+        assert.equal(first.sizes.length, 1, `${size}: photo resized: ${first.sizes.join(' > ')}`);
+        // The next photo is fetched ahead: paging to it downloads nothing.
+        for (let k = 0; k < 100 && finished < 2; k += 1) await page.waitForTimeout(100);
+        assert.equal(finished, 2, 'the next photo was not fetched ahead');
+        await record();
+        await page.keyboard.press('ArrowRight');
+        await id('viewer.counter').getByText('2 of 2').waitFor();
+        await page.waitForTimeout(300);
+        const second = await seen(1920);
+        assert.equal(second.naturals.at(-1), 1024, 'the next photo was not ready');
+        assert.equal(second.sizes.length, 1, `${size}: next photo: ${second.sizes.join(' > ')}`);
+        assert.equal(downloads.length, 2, 'paging downloaded the photo again');
+        await id('viewer.close').click();
+        await page.getByTestId('viewer.screen').waitFor({ state: 'detached' });
+      }
+    } finally {
+      await page.unroute(slow);
+      page.off('requestfinished', onFinished);
+      await page.setViewportSize(VIEWPORTS.wide);
+    }
   });
   await step('reload keeps the page and the data', async () => {
     const url = page.url();

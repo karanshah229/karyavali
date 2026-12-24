@@ -1,7 +1,9 @@
 import {
   canPage,
   clampScale,
+  fittedSize,
   MAX_ZOOM,
+  neighbours,
   nextIndex,
   shouldClose,
   slideIndex,
@@ -70,6 +72,24 @@ describe('viewer gestures', () => {
     // The last one deleted: the one before it.
     expect(slideIndex(['a', 'b'], { id: 'c', index: 2 })).toBe(1);
     expect(slideIndex([], { id: 'a', index: 0 })).toBe(-1);
+  });
+
+  it('knows the size of a photo on screen from its stored size (KD-55)', () => {
+    const screen = { width: 400, height: 800 };
+    expect(fittedSize({ width: 2000, height: 1000 }, screen)).toEqual({ width: 400, height: 200 });
+    expect(fittedSize({ width: 500, height: 2000 }, screen)).toEqual({ width: 200, height: 800 });
+    // Smaller than the screen: fills it too, as "fit to screen" always has.
+    expect(fittedSize({ width: 100, height: 100 }, screen)).toEqual({ width: 400, height: 400 });
+    expect(fittedSize({ width: null, height: null }, screen)).toBeNull();
+    expect(fittedSize({ width: 0, height: 10 }, screen)).toBeNull();
+  });
+
+  it('lists the slides next to the open one, the next one first (KD-55)', () => {
+    expect(neighbours(['a', 'b', 'c'], 1)).toEqual(['c', 'a']);
+    expect(neighbours(['a', 'b', 'c'], 0)).toEqual(['b']);
+    expect(neighbours(['a', 'b', 'c'], 2)).toEqual(['b']);
+    expect(neighbours(['a'], 0)).toEqual([]);
+    expect(neighbours([], -1)).toEqual([]);
   });
 
   it('writes the caption date', () => {
