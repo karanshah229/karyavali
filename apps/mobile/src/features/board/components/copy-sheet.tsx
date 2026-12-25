@@ -99,8 +99,8 @@ export function CopySheet({
 
   const checklistCount = (task.checklist ?? []).length;
   const titleOk = validateTaskTitle(title) === null;
-  const tagsNote = target && taskProject ? copyTagsNote(task, taskProject.tags, target) : null;
   const copied = withSubtasks ? [task, ...subtasks] : [task];
+  const tagsNote = target && taskProject ? copyTagsNote(copied, taskProject.tags, target) : null;
   const fieldsNote =
     target && taskProject ? copyFieldsNote(copied, taskProject.fieldDefs, target) : null;
   const assigneesHint = copyAssigneesHint(task, target);

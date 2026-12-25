@@ -164,35 +164,45 @@ describe('Make a copy waits for the subtasks (KD-65)', () => {
   });
 });
 
-describe('the note about fields the project does not have (KD-65)', () => {
+describe('the notes about fields and tags the project does not have (KD-65)', () => {
   const field = (name: string) =>
     ({ name, type: 'number', options: [], order: 'a0', deletedAt: null }) as unknown as NonNullable<
       ProjectDoc['fieldDefs']
     >[string];
   const from = makeProject({ id: 'p', fieldDefs: { c: field('Cost'), h: field('Hours') } });
-  const to = makeProject({ id: 'w', name: 'Work', fieldDefs: { c2: field('Cost') } });
-  const withField = { ...sub, fields: { c: 1, h: 2 } };
+  const to = makeProject({
+    id: 'w',
+    name: 'Work',
+    fieldDefs: { c2: field('Cost') },
+    tags: { x: { name: 'errands', color: 'blue' } },
+  });
+  const full = { ...sub, fields: { c: 1, h: 2 }, tagIds: ['t1', 't2'] };
 
   beforeEach(() => {
     mockOnline = true;
     mockProjects = [from, to];
-    mockTasks = { ...stored(task, withField, deep), answered: true };
+    mockTasks = { ...stored(task, full, deep), answered: true };
   });
   afterEach(() => {
     mockProjects = [];
   });
 
-  it('names those of the subtasks, only while they are copied too', async () => {
+  it('name those of the subtasks, only while they are copied too', async () => {
     await render(sheet({ taskProject: from }));
     expect(screen.queryByTestId(T.fieldsNote)).toBeNull();
+    expect(screen.queryByTestId(T.tagsNote)).toBeNull();
 
     await fireEvent.press(screen.getByTestId(T.project));
     await fireEvent.press(screen.getByTestId(T.projectOption('w')));
     expect(screen.getByTestId(T.fieldsNote)).toHaveTextContent(
       "Fields Work doesn't have are left out: Hours.",
     );
+    expect(screen.getByTestId(T.tagsNote)).toHaveTextContent(
+      'Tags not in Work are left out: Urgent.',
+    );
 
     await fireEvent.press(screen.getByTestId(T.includeSubtasks));
     expect(screen.queryByTestId(T.fieldsNote)).toBeNull();
+    expect(screen.queryByTestId(T.tagsNote)).toBeNull();
   });
 });

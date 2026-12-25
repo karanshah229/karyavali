@@ -154,14 +154,15 @@ export function copyFieldsNote(
     : null;
 }
 
-/** "Tags not in {project} are left out: {tags}." or null. */
+/** "Tags not in {project} are left out: {tags}." or null, for all tasks copied. */
 export function copyTagsNote(
-  task: Pick<TaskDoc, 'tagIds'>,
+  tasks: readonly Pick<TaskDoc, 'tagIds'>[],
   sourceTags: Record<string, Tag>,
   target: Pick<ProjectDoc, 'name' | 'tags'> | null,
 ): string | null {
   if (!target) return null;
-  const { droppedTagNames } = mapTagsByName(task.tagIds ?? [], sourceTags, target.tags);
+  const tagIds = [...new Set(tasks.flatMap((t) => t.tagIds ?? []))];
+  const { droppedTagNames } = mapTagsByName(tagIds, sourceTags, target.tags);
   return droppedTagNames.length
     ? fmt(LS.copy.tagsNote, { project: target.name, tags: droppedTagNames.join(', ') })
     : null;
