@@ -19,7 +19,15 @@ import path from 'node:path';
 import { AxeBuilder } from '@axe-core/playwright';
 
 import { samplePdf } from './test-tools/pdf.mjs';
-import { launch, mobileRoot, resetSetup, serveDist, signIn, VIEWPORTS } from './test-tools/web.mjs';
+import {
+  holdTaskLists,
+  launch,
+  mobileRoot,
+  resetSetup,
+  serveDist,
+  signIn,
+  VIEWPORTS,
+} from './test-tools/web.mjs';
 
 const i = process.argv.indexOf('--url');
 const server = i > 0 ? { url: process.argv[i + 1], close() {} } : await serveDist();
@@ -1288,6 +1296,57 @@ try {
       await text('Beta renamed').waitFor();
     },
   );
+  await step('make a copy waits until all subtasks are loaded (KD-65)', async () => {
+    const original = page.url();
+    await text('Step one').click();
+    await page.waitForFunction((from) => location.href !== from, original);
+    await id('task.add-details').click();
+    await dialog().getByText('Subtask', { exact: true }).click();
+    await id('task.add-subtask-input').fill('Deep step');
+    await page.keyboard.press('Enter');
+    await text('Deep step').waitFor();
+    await page.waitForTimeout(2000);
+    // A new browser, so nothing is stored in it, where task lists get no answer: the task page
+    // shows "Step one" (its own query), but nobody has said that there is a "Deep step".
+    const other = await browser.newContext({ viewport: VIEWPORTS.wide, locale: 'en-GB' });
+    other.setDefaultTimeout(15_000);
+    try {
+      const lists = await holdTaskLists(other);
+      const slow = await signIn(other, server.url, 1);
+      const on = (testId) => slow.getByTestId(testId).filter(visible);
+      const openCopy = async () => {
+        await slow.goto(original);
+        await slow.getByText('Step one', { exact: true }).filter(visible).waitFor();
+        await on('task.more').click();
+        await on('task.menu-copy').click();
+        await on('copy.create').waitFor();
+      };
+      await openCopy();
+      assert.ok(await on('copy.create').isDisabled(), 'Copy is on before the tasks are loaded');
+      await on('copy.loading-subtasks').waitFor();
+      await slow.waitForTimeout(400);
+      await slow.screenshot({ path: path.join(out, 'copy-loading.png') });
+      // It does not wait forever, and then says that some may be missing.
+      await on('copy.subtasks-note').waitFor();
+      assert.ok(await on('copy.create').isEnabled(), 'Copy stays off without an answer');
+      await slow.screenshot({ path: path.join(out, 'copy-incomplete.png') });
+
+      await lists.release();
+      await openCopy();
+      await on('copy.include-subtasks').getByText('Subtasks (2)').waitFor();
+      assert.equal(await on('copy.subtasks-note').count(), 0);
+      await on('copy.create').click();
+      await on('copy.sheet').waitFor({ state: 'detached' });
+      await slow.waitForFunction((from) => location.href !== from, original);
+      await slow.getByText('Step one', { exact: true }).filter(visible).click();
+      await slow.getByText('Deep step', { exact: true }).filter(visible).waitFor();
+      await slow.waitForTimeout(1500);
+    } finally {
+      await other.close();
+    }
+    await page.goto(original);
+    await text('Beta renamed').waitFor();
+  });
   await step('Projects in the sidebar, pressed again, opens the list (KD-31)', async () => {
     const tab = (name) => page.getByRole('navigation').getByRole('link', { name, exact: true });
     const onList = async () => {
