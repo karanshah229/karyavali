@@ -140,6 +140,10 @@ export const fr: Translation<BoardM3Strings> = {
     project: 'Projet',
     include: 'Inclure',
     subtasks: 'Sous-tâches ({n})',
+    loadingSubtasks: 'Chargement des sous-tâches…',
+    someSubtasksMissing:
+      'Certaines sous-tâches ne sont peut-être pas chargées. Elles ne seront pas dans la copie.',
+    noSubtasksHere: 'Les sous-tâches ne sont pas copiées : vous n’avez accès qu’à cette tâche.',
     checklist: 'Checklist ({n})',
     checklistHint: 'Les éléments repartent non cochés.',
     assignees: 'Responsables',
