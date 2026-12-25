@@ -463,7 +463,8 @@ try {
       await bulk('change-status').click();
       await id('bulk.status-sheet').waitFor();
       await dialog().getByText('In progress', { exact: true }).click();
-      await text('Changed 3 tasks').waitFor();
+      // Alpha is there already (dragged above): only real changes count.
+      await text('Changed 2 tasks').waitFor();
       for (const title of ['Alpha', 'Beta', 'Gamma']) await statusOf(title, 'In progress');
       // Saved, not only shown: the same after a reload.
       await page.waitForTimeout(2500);
