@@ -139,39 +139,45 @@ export function defaultCopyTarget(
   return editable.find((p) => p.personal)?.id ?? editable[0]?.id ?? null;
 }
 
-/** M4: "Fields {project} doesn't have are left out: {fields}." or null (T16). */
+/** M4: "Fields {project} doesn't have are left out: {fields}." or null (T16), for all tasks copied. */
 export function copyFieldsNote(
-  task: Pick<TaskDoc, 'fields'>,
+  tasks: readonly Pick<TaskDoc, 'fields'>[],
   sourceDefs: ProjectDoc['fieldDefs'],
   target: Pick<ProjectDoc, 'name' | 'fieldDefs'> | null,
 ): string | null {
   if (!target) return null;
-  const names = droppedFieldNames(task.fields, sourceDefs, target.fieldDefs);
+  const names = [
+    ...new Set(tasks.flatMap((t) => droppedFieldNames(t.fields, sourceDefs, target.fieldDefs))),
+  ];
   return names.length
     ? fmt(LS.copy.fieldsNote, { project: target.name, fields: names.join(', ') })
     : null;
 }
 
-/** "Tags not in {project} are left out: {tags}." or null. */
+/** "Tags not in {project} are left out: {tags}." or null, for all tasks copied. */
 export function copyTagsNote(
-  task: Pick<TaskDoc, 'tagIds'>,
+  tasks: readonly Pick<TaskDoc, 'tagIds'>[],
   sourceTags: Record<string, Tag>,
   target: Pick<ProjectDoc, 'name' | 'tags'> | null,
 ): string | null {
   if (!target) return null;
-  const { droppedTagNames } = mapTagsByName(task.tagIds ?? [], sourceTags, target.tags);
+  const tagIds = [...new Set(tasks.flatMap((t) => t.tagIds ?? []))];
+  const { droppedTagNames } = mapTagsByName(tagIds, sourceTags, target.tags);
   return droppedTagNames.length
     ? fmt(LS.copy.tagsNote, { project: target.name, tags: droppedTagNames.join(', ') })
     : null;
 }
 
-/** "People not in {project} get access to this task only." when some assignees aren't members. */
+/**
+ * "People not in {project} get access to this task only." when some assignees of the tasks copied
+ * aren't members.
+ */
 export function copyAssigneesHint(
-  task: Pick<TaskDoc, 'assigneeIds'>,
+  tasks: readonly Pick<TaskDoc, 'assigneeIds'>[],
   target: Pick<ProjectDoc, 'name' | 'memberIds'> | null,
 ): string | null {
   if (!target) return null;
-  return task.assigneeIds.some((id) => !target.memberIds.includes(id))
+  return tasks.some((t) => t.assigneeIds.some((id) => !target.memberIds.includes(id)))
     ? fmt(LS.copy.assigneesHint, { project: target.name })
     : null;
 }

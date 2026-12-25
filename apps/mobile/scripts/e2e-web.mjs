@@ -1385,14 +1385,26 @@ try {
     await text('Beta renamed').waitFor();
   });
   await step(
-    'make a copy of a task with a subtask; both are still there after a reload (KD-65)',
+    'make a copy of a task with a subtask and a field value; all still there after a reload (KD-65)',
     async () => {
+      const original = page.url();
+      await page.goto(`${projectUrl}/fields`);
+      await id('fields.empty-add').click();
+      await id('edit-field.name-input').fill('Cost');
+      await id('edit-field.type-number').click();
+      await id('edit-field.save').click();
+      await id(/^fields\.row-/).waitFor();
+      await page.goto(original);
+      const cost = id(/^task\.field-row-/);
+      await cost.click();
+      await id(/^task\.field-input-/).fill('12');
+      await page.keyboard.press('Enter');
+      await cost.getByText('12', { exact: true }).waitFor();
       await id('task.add-details').click();
       await dialog().getByText('Subtask', { exact: true }).click();
       await id('task.add-subtask-input').fill('Step one');
       await page.keyboard.press('Enter');
       await text('Step one').waitFor();
-      const original = page.url();
       await id('task.more').click();
       await id('task.menu-copy').click();
       await id('copy.title-input').fill('Copied with steps');
@@ -1404,6 +1416,7 @@ try {
       await page.reload();
       await text('Copied with steps').waitFor();
       await text('Step one').waitFor();
+      await cost.getByText('12', { exact: true }).waitFor();
       await shot('copy-with-subtask');
       await page.goto(original);
       await text('Beta renamed').waitFor();

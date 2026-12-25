@@ -4,7 +4,7 @@ import * as React from 'react';
 
 import { TestIds } from '@/constants/test-ids';
 import * as data from '@/data';
-import type { ListState, TaskDoc } from '@/data/types';
+import type { ListState, ProjectDoc, TaskDoc } from '@/data/types';
 import { makeProject, makeTask } from '@/features/tasks/__fixtures__/tasks';
 
 import { CopySheet } from './copy-sheet';
@@ -13,6 +13,7 @@ import { LS } from '../m3-strings';
 
 let mockOnline = true;
 let mockTasks: ListState<TaskDoc>;
+let mockProjects: ProjectDoc[] = [];
 jest.mock('expo-haptics', () => ({
   notificationAsync: jest.fn(() => Promise.resolve()),
   NotificationFeedbackType: { Success: 'success' },
@@ -30,7 +31,7 @@ jest.mock('@/data', () => ({
   useBoardTasks: (projectId: string | null) =>
     projectId ? mockTasks : { data: [], loading: true, error: null },
   useProjectRole: () => ({ permissions: { editTasks: true } }),
-  useProjects: () => ({ data: [], loading: false, error: null }),
+  useProjects: () => ({ data: mockProjects, loading: false, error: null }),
 }));
 
 const T = TestIds.copy;
@@ -160,5 +161,84 @@ describe('Make a copy waits for the subtasks (KD-65)', () => {
     await render(sheet({ taskOnly: true }));
     ready();
     expect(screen.getByTestId(T.subtasksNote)).toHaveTextContent(LS.copy.noSubtasksHere);
+  });
+});
+
+describe('the notes about fields and tags the project does not have (KD-65)', () => {
+  const field = (name: string) =>
+    ({ name, type: 'number', options: [], order: 'a0', deletedAt: null }) as unknown as NonNullable<
+      ProjectDoc['fieldDefs']
+    >[string];
+  const from = makeProject({ id: 'p', fieldDefs: { c: field('Cost'), h: field('Hours') } });
+  const to = makeProject({
+    id: 'w',
+    name: 'Work',
+    fieldDefs: { c2: field('Cost') },
+    tags: { x: { name: 'errands', color: 'blue' } },
+  });
+  const full = { ...sub, fields: { c: 1, h: 2 }, tagIds: ['t1', 't2'] };
+
+  beforeEach(() => {
+    mockOnline = true;
+    mockProjects = [from, to];
+    mockTasks = { ...stored(task, full, deep), answered: true };
+  });
+  afterEach(() => {
+    mockProjects = [];
+  });
+
+  it('name those of the subtasks, only while they are copied too', async () => {
+    await render(sheet({ taskProject: from }));
+    expect(screen.queryByTestId(T.fieldsNote)).toBeNull();
+    expect(screen.queryByTestId(T.tagsNote)).toBeNull();
+
+    await fireEvent.press(screen.getByTestId(T.project));
+    await fireEvent.press(screen.getByTestId(T.projectOption('w')));
+    expect(screen.getByTestId(T.fieldsNote)).toHaveTextContent(
+      "Fields Work doesn't have are left out: Hours.",
+    );
+    expect(screen.getByTestId(T.tagsNote)).toHaveTextContent(
+      'Tags not in Work are left out: Urgent.',
+    );
+
+    await fireEvent.press(screen.getByTestId(T.includeSubtasks));
+    expect(screen.queryByTestId(T.fieldsNote)).toBeNull();
+    expect(screen.queryByTestId(T.tagsNote)).toBeNull();
+  });
+});
+
+describe('the Assignees switch (KD-65)', () => {
+  const home = makeProject({ id: 'p', name: 'Home', memberIds: ['me', 'amit'] });
+  const inHome = 'People not in Home get access to this task only.';
+  const show = async (own: string[], below: string[]) => {
+    const main = { ...task, assigneeIds: own };
+    mockOnline = true;
+    mockTasks = { ...stored(main, { ...sub, assigneeIds: below }, deep), answered: true };
+    await render(sheet({ task: main, taskProject: home }));
+  };
+
+  it('is there for people only a subtask has, while subtasks are copied too', async () => {
+    await show([], ['zed']);
+    expect(screen.getByTestId(T.includeAssignees)).toHaveTextContent(new RegExp(inHome));
+    await fireEvent.press(screen.getByTestId(T.includeAssignees));
+    await fireEvent.press(screen.getByTestId(T.create));
+    expect(data.copyTask).toHaveBeenLastCalledWith(
+      expect.objectContaining({ includeSubtasks: true, includeAssignees: true }),
+    );
+
+    await fireEvent.press(screen.getByTestId(T.includeSubtasks));
+    expect(screen.queryByTestId(T.includeAssignees)).toBeNull();
+  });
+
+  it('says so for people of a subtask who are not in the project', async () => {
+    await show(['amit'], ['zed']);
+    expect(screen.getByTestId(T.includeAssignees)).toHaveTextContent(new RegExp(inHome));
+    await fireEvent.press(screen.getByTestId(T.includeSubtasks));
+    expect(screen.getByTestId(T.includeAssignees)).not.toHaveTextContent(new RegExp(inHome));
+  });
+
+  it('is not there when nobody is assigned', async () => {
+    await show([], []);
+    expect(screen.queryByTestId(T.includeAssignees)).toBeNull();
   });
 });
