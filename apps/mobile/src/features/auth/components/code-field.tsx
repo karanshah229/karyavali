@@ -65,6 +65,9 @@ export function CodeField({
           return (
             <View
               key={i}
+              // KD-72: without this, Android moves the digit out of its box when the box stops being
+              // dimmed, which blanks the app if the screen is leaving (react-native-screens 4677).
+              collapsable={false}
               className={cn(
                 'min-h-14 flex-1 items-center justify-center rounded-control border bg-card',
                 error

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import * as React from 'react';
 
 import { TestIds } from '@/constants/test-ids';
+import { S } from '@/i18n';
 
 import { CodeScreen, formatCountdown, resendSecondsLeft } from './code-screen';
 import { confirmCode, startPhoneVerification } from '../data/phone-auth';
@@ -55,6 +56,16 @@ describe('CodeScreen (O4)', () => {
     expect(confirm).not.toHaveBeenCalled();
     await fireEvent.changeText(screen.getByTestId(TestIds.code.codeInput), '123456');
     await waitFor(() => expect(confirm).toHaveBeenCalledWith('vid', '123456'));
+  });
+
+  it('does not change its look once the code is accepted (KD-72)', async () => {
+    confirm.mockResolvedValue();
+    await render(<CodeScreen />);
+    await fireEvent.changeText(screen.getByTestId(TestIds.code.codeInput), '123456');
+    await waitFor(() => expect(confirm).toHaveBeenCalled());
+    await act(async () => {});
+    // Still "checking": the screen is on its way out.
+    expect(screen.getByLabelText(S.code.checking)).toBeOnTheScreen();
   });
 
   it('shows the wrong-code message', async () => {

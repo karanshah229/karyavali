@@ -64,7 +64,8 @@ export function CodeScreen() {
         await confirmCode(pending.verificationId, value);
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         // onAuthStateChanged takes over (session bootstrap → Your profile or the shell) and
-        // clears the pending code in the same update, so this screen never redirects.
+        // clears the pending code in the same update, so this screen never redirects. It stays in
+        // "checking": changing how it looks while it is being removed can crash Android (KD-72).
       } catch (error) {
         const next = classifyAuthError(error);
         setProblem(next);
@@ -73,7 +74,6 @@ export function CodeScreen() {
           setShakeKey((k) => k + 1);
           inputRef.current?.focus();
         }
-      } finally {
         setChecking(false);
       }
     },
