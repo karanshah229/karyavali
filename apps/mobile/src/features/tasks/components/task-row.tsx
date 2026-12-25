@@ -9,7 +9,11 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { taskDueMs } from '@/data/dates';
 import type { TaskDoc } from '@/data/types';
+import { SelectTick } from '@/features/bulk/components/select-tick';
+import { selectionKey, tickedProps, useSelecting, useTicked } from '@/features/bulk/selection';
+import { BKS } from '@/features/bulk/strings';
 import { fmt } from '@/i18n';
+import { holdInputProps, withShift } from '@/lib/pointer-input';
 import { cn } from '@/lib/utils';
 
 import { BlockedBadge, Facepile, ProgressRing } from './collab-bits';
@@ -30,6 +34,7 @@ import type { PersonView } from '../hooks/use-people-directory';
  * between rows (design-tokens §7.1) starts here.
  */
 export const TASK_ROW_TEXT_INSET = 52;
+const GAP_BEFORE_LINE = { width: TASK_ROW_TEXT_INSET };
 
 type TaskRowFrameProps = Pick<
   PressableProps,
@@ -52,6 +57,8 @@ type TaskRowFrameProps = Pick<
   bodyClassName?: string;
   /** Centres the leading column on the row's height (subtasks) instead of the first line. */
   centerLeading?: boolean;
+  /** KD-48, while selecting: ticked or not (the row is then a checkbox). Null: not selecting. */
+  ticked?: boolean | null;
   /** Leading column at the row's edge, not 4 in (subtasks: `LEADING_COLUMN`, task detail). */
   flush?: boolean;
 };
@@ -73,11 +80,16 @@ export function TaskRowFrame({
   bodyClassName,
   centerLeading,
   flush,
+  ticked = null,
   children,
   ...pressable
 }: TaskRowFrameProps) {
   return (
-    <View className={cn('min-h-12', dimmed && 'opacity-60')}>
+    <View className={cn('min-h-12', dimmed && 'opacity-60', ticked && 'bg-primary-tint')}>
+      {/* The hairline above starts at the text: fill the gap before it, so ticked rows join up. */}
+      {ticked ? (
+        <View className="absolute -top-px left-0 h-px bg-primary-tint" style={GAP_BEFORE_LINE} />
+      ) : null}
       {/* First, so screen readers and Tab reach the circle before the row, as before; z-10 keeps
           it above the row's press area. Android orders screen-reader children by position, left
           edge first, not by tree order: the circle alone would start right of the row and come
@@ -98,7 +110,7 @@ export function TaskRowFrame({
         {...pressable}
         className={cn('min-h-12 flex-row active:bg-accent', !flush && 'pl-1')}
         android_ripple={{ borderless: false }}
-        role="button"
+        {...tickedProps(ticked)}
       >
         <View className="w-12" />
         <View className={cn('min-h-12 flex-1', bodyClassName ?? 'gap-1 py-3 pr-gutter')}>
@@ -139,8 +151,11 @@ export type TaskRowProps = {
   /** Search: split the title into bold matches (never colour only). */
   renderTitle?: (title: string) => React.ReactNode;
   nowMs: number;
-  onOpen(task: TaskDoc): void;
+  /** `range`: with Shift held (while selecting). */
+  onOpen(task: TaskDoc, range?: boolean): void;
   onToggle(task: TaskDoc): void;
+  /** Right-click: the task's menu (KD-48). */
+  onMenu?(task: TaskDoc): void;
   testID?: string;
   circleTestID?: string;
   /** M2: assignees (facepile, "Assigned to …" in the label). */
@@ -167,12 +182,16 @@ export const TaskRow = React.memo(function TaskRow({
   nowMs,
   onOpen,
   onToggle,
+  onMenu,
   testID,
   circleTestID,
   assignees = [],
   projectTaskOnly,
   projectChipTestID,
 }: TaskRowProps) {
+  const { selection } = useSelecting();
+  const key = selectionKey(task);
+  const ticked = useTicked(key);
   const blocked = isBlocked(task);
   const ids = [...new Set(task.assigneeIds ?? [])];
   const doneBy = task.completion?.doneBy ?? {};
@@ -219,24 +238,44 @@ export const TaskRow = React.memo(function TaskRow({
   return (
     <TaskRowFrame
       testID={testID}
-      onPress={() => onOpen(task)}
+      ticked={ticked}
+      onPress={(e) => (ticked === null ? onOpen(task) : selection?.toggle(key, withShift(e)))}
+      {...(selection
+        ? holdInputProps({
+            onSelect: () => selection.start(key),
+            onMenu: () => (ticked === null && onMenu ? onMenu(task) : selection.start(key)),
+          })
+        : {})}
       accessibilityLabel={label}
-      accessibilityActions={[
-        { name: 'activate', label: T.row.open },
-        { name: 'toggle', label: done ? T.row.reopen : T.row.complete },
-      ]}
+      accessibilityHint={ticked === null ? undefined : BKS.rowHint}
+      accessibilityActions={
+        ticked === null
+          ? [
+              { name: 'activate', label: T.row.open },
+              { name: 'toggle', label: done ? T.row.reopen : T.row.complete },
+              ...(selection ? [{ name: 'select', label: BKS.select }] : []),
+            ]
+          : [{ name: 'activate', label: BKS.select }]
+      }
       onAccessibilityAction={(e) => {
-        if (e.nativeEvent.actionName === 'toggle') onToggle(task);
+        const name = e.nativeEvent.actionName;
+        if (ticked !== null) selection?.toggle(key);
+        else if (name === 'toggle') onToggle(task);
+        else if (name === 'select') selection?.start(key);
         else onOpen(task);
       }}
       leading={
-        <CompletionCircle
-          testID={circleTestID}
-          category={done ? 'done' : task.statusCategory === 'done' ? 'open' : task.statusCategory}
-          title={task.title}
-          onPress={() => onToggle(task)}
-          scaleWithText
-        />
+        ticked !== null ? (
+          <SelectTick column ticked={ticked} testID={TestIds.bulk.tick(task.id)} />
+        ) : (
+          <CompletionCircle
+            testID={circleTestID}
+            category={done ? 'done' : task.statusCategory === 'done' ? 'open' : task.statusCategory}
+            title={task.title}
+            onPress={() => onToggle(task)}
+            scaleWithText
+          />
+        )
       }
     >
       <Text className={cn(done && 'text-muted-foreground line-through')}>

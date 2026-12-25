@@ -50,6 +50,11 @@ jest.mock('@/features/members/hooks/use-person-directory', () => ({
     nameOf: (id: string) => id,
   }),
 }));
+jest.mock('@/features/bulk/data/bulk-write', () => ({ startBulkChange: jest.fn() }));
+jest.mock('@/data/members', () => ({ useMyRoles: () => new Map([['home', 'owner']]) }));
+jest.mock('@/components/ui/action-sheet', () => ({
+  ActionSheet: require('@/features/tasks/__fixtures__/stubs').ActionSheetStub,
+}));
 jest.mock('@/data', () => ({
   useMyTasks: jest.fn(),
   useAllProjects: jest.fn(),
@@ -140,6 +145,28 @@ describe('MyTasksScreen (T1)', () => {
     });
     expect(screen.getByText('All done')).toBeOnTheScreen();
     jest.useRealTimers();
+  });
+
+  it('selects by holding; then a tap ticks and nothing opens or completes (KD-48)', async () => {
+    setup([
+      makeTask({ id: 'a', title: 'Pay rent', dueAt: ts(new Date(2020, 0, 1, 12).getTime()) }),
+      makeTask({ id: 'b', title: 'Water plants' }),
+    ]);
+    await render(<MyTasksScreen />);
+    await fireEvent(screen.getByTestId(TestIds.myTasksList.row('a')), 'longPress');
+    expect(screen.getByTestId(TestIds.bulk.count)).toHaveTextContent('1 selected');
+    expect(screen.queryByTestId(TestIds.taskRow.circle('b'))).toBeNull();
+    expect(screen.getByTestId(TestIds.myTasksList.row('a'))).toBeChecked();
+    await fireEvent.press(screen.getByTestId(TestIds.myTasksList.row('b')));
+    expect(screen.getByTestId(TestIds.bulk.count)).toHaveTextContent('2 selected');
+    await fireEvent.press(screen.getByTestId(TestIds.myTasksList.row('a')));
+    await fireEvent.press(screen.getByTestId(TestIds.bulk.selectAllIn('overdue')));
+    expect(screen.getByTestId(TestIds.bulk.count)).toHaveTextContent('2 selected');
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(m.toggleComplete).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId(TestIds.bulk.stop));
+    expect(screen.queryByTestId(TestIds.bulk.bar)).toBeNull();
+    expect(screen.getByTestId(searchFilterBarTestIDs('my-tasks').input)).toBeOnTheScreen();
   });
 
   it('starts with the Overdue header bound to the overdue task (e2e bug)', async () => {

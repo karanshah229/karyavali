@@ -15,6 +15,8 @@ import { TestIds } from '@/constants/test-ids';
 import { usePinLookup, useVisibleCorpus } from '@/data';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
 import { LS } from '@/features/board/m3-strings';
+import { BKS, BulkBar, SelectButton, SelectionContext } from '@/features/bulk';
+import { useCrossProjectSelection } from '@/features/bulk/hooks/use-cross-project-selection';
 import { useTaskCompletion } from '@/features/tasks/components/completion-gate';
 import { TASK_ROW_TEXT_INSET, TaskRow } from '@/features/tasks/components/task-row';
 import { columnOf } from '@/features/tasks/domain/task-view';
@@ -218,6 +220,21 @@ export function SearchScreen() {
     [projectsById, completion, corpus.taskOnlyProjectIds],
   );
 
+  // KD-48 selecting: the task results; projects and "Go to" are not selectable.
+  const found = React.useMemo(
+    () => (hasQuery ? results.tasks.map((r) => r.task) : []),
+    [hasQuery, results.tasks],
+  );
+  const bulk = useCrossProjectSelection({
+    shown: found,
+    rows: found,
+    tasks: corpus.tasks,
+    projectsById,
+    taskOnly: corpus.taskOnlyProjectIds,
+    completion,
+  });
+  const { selection } = bulk;
+
   const renderTitle = React.useCallback(
     (title: string) =>
       highlightParts(title, results.terms).map((part, i) =>
@@ -242,6 +259,16 @@ export function SearchScreen() {
             title={item.title}
             count={item.count}
             first={item.first}
+            action={
+              selection.active && item.key === 'h:tasks'
+                ? {
+                    label: BKS.selectAll,
+                    accessibilityLabel: fmt(BKS.selectAllIn, { group: item.title }),
+                    testID: TestIds.bulk.selectAllIn('tasks'),
+                    onPress: selection.selectAll,
+                  }
+                : null
+            }
           />
         );
       case 'jump':
@@ -339,6 +366,7 @@ export function SearchScreen() {
               nowMs={nowMs}
               onOpen={openTask}
               onToggle={toggle}
+              onMenu={bulk.openMenu}
               assignees={item.task.assigneeIds.map((id) => directory.person(id))}
               projectTaskOnly={corpus.taskOnlyProjectIds.has(item.task.projectId)}
               projectChipTestID={
@@ -354,74 +382,91 @@ export function SearchScreen() {
   };
 
   return (
-    <View testID={TestIds.search.screen} className="flex-1 bg-background">
-      <TabSubtitle />
-      <SearchFilterBar
-        className="px-gutter pb-stack pt-1"
-        inputRef={inputRef}
-        search={query}
-        onSearchChange={(text) => {
-          setQuery(text);
-          setAllProjects(false);
-        }}
-        onSubmitEditing={remember}
-        placeholder={X.placeholder}
-        searchLabel={X.placeholder}
-        plainText
-        testIDs={BAR_IDS}
-        onFilterPress={() => setFilterOpen(true)}
-        filterCount={scope === DEFAULT_SEARCH_SCOPE ? 0 : 1}
-        onSortPress={() => setSortOpen(true)}
-        activeSort={sort === 'relevance' ? null : X.sorts[sort]}
-      />
-
-      {!hasQuery ? (
-        recent.length > 0 ? (
-          <Recent
-            recent={recent}
-            onQuery={(text) => setQuery(text)}
-            onTask={(e) => router.push(taskHref(e.projectId, e.taskId) as never)}
+    <SelectionContext.Provider value={selection}>
+      <View testID={TestIds.search.screen} className="flex-1 bg-background">
+        <TabSubtitle />
+        {selection.active ? (
+          <BulkBar
+            {...bulk.bar}
+            className="mx-gutter mb-stack mt-1"
+            filter={{ shown: found.length, total: corpus.tasks.length }}
           />
         ) : (
-          <EmptyState
-            icon={Search}
-            title={X.emptyTitle}
-            body={X.emptyBody}
-            titleTestID={TestIds.search.emptyTitle}
+          <SearchFilterBar
+            className="px-gutter pb-stack pt-1"
+            inputRef={inputRef}
+            search={query}
+            onSearchChange={(text) => {
+              setQuery(text);
+              setAllProjects(false);
+            }}
+            onSubmitEditing={remember}
+            placeholder={X.placeholder}
+            searchLabel={X.placeholder}
+            plainText
+            testIDs={BAR_IDS}
+            onFilterPress={() => setFilterOpen(true)}
+            filterCount={scope === DEFAULT_SEARCH_SCOPE ? 0 : 1}
+            onSortPress={() => setSortOpen(true)}
+            activeSort={sort === 'relevance' ? null : X.sorts[sort]}
+            trailing={
+              found.length > 0 ? (
+                <SelectButton place="search" onPress={() => selection.start()} />
+              ) : null
+            }
           />
-        )
-      ) : rows.length === 0 ? (
-        <EmptyState
-          icon={SearchX}
-          title={fmt(X.noResultsTitle, { q: debounced.trim() })}
-          body={X.noResultsBody}
-          titleTestID={TestIds.searchTab.noResults}
+        )}
+
+        {!hasQuery ? (
+          recent.length > 0 ? (
+            <Recent
+              recent={recent}
+              onQuery={(text) => setQuery(text)}
+              onTask={(e) => router.push(taskHref(e.projectId, e.taskId) as never)}
+            />
+          ) : (
+            <EmptyState
+              icon={Search}
+              title={X.emptyTitle}
+              body={X.emptyBody}
+              titleTestID={TestIds.search.emptyTitle}
+            />
+          )
+        ) : rows.length === 0 ? (
+          <EmptyState
+            icon={SearchX}
+            title={fmt(X.noResultsTitle, { q: debounced.trim() })}
+            body={X.noResultsBody}
+            titleTestID={TestIds.searchTab.noResults}
+          />
+        ) : (
+          <FlashList
+            data={rows}
+            renderItem={renderItem}
+            keyExtractor={(r) => r.key}
+            getItemType={(r) => r.type}
+            extraData={selection.active}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            contentContainerStyle={{ paddingBottom: 32 }}
+          />
+        )}
+        <SearchFilterSheet
+          open={filterOpen}
+          onClose={() => setFilterOpen(false)}
+          scope={scope}
+          onScopeChange={setScope}
         />
-      ) : (
-        <FlashList
-          data={rows}
-          renderItem={renderItem}
-          keyExtractor={(r) => r.key}
-          getItemType={(r) => r.type}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          contentContainerStyle={{ paddingBottom: 32 }}
+        <SearchSortSheet
+          open={sortOpen}
+          onClose={() => setSortOpen(false)}
+          sort={sort}
+          onSortChange={setSort}
         />
-      )}
-      <SearchFilterSheet
-        open={filterOpen}
-        onClose={() => setFilterOpen(false)}
-        scope={scope}
-        onScopeChange={setScope}
-      />
-      <SearchSortSheet
-        open={sortOpen}
-        onClose={() => setSortOpen(false)}
-        sort={sort}
-        onSortChange={setSort}
-      />
-      {completion.element}
-    </View>
+        {bulk.element}
+        {completion.element}
+      </View>
+    </SelectionContext.Provider>
   );
 }
 

@@ -12,7 +12,28 @@ export function startDrag(pan: PanGesture, holdMs: number): void {
   pan.activateAfterLongPress(holdMs);
 }
 
+export type HoldHandlers = {
+  /** Holding with a finger: start selecting (KD-48). */
+  onSelect(): void;
+  /** Right-click, or the keyboard's menu key: the task's menu. */
+  onMenu(): void;
+};
+
 /** Extra props for a gesture-driven card (web adds right-click and pointer capture). */
-export function cardInputProps(_handlers: { onMenu(): void }): object {
+export function cardInputProps(_handlers: HoldHandlers): object {
   return {};
 }
+
+/** Holding a pressable row: phones select. On web a right-click opens the menu instead. */
+export function holdInputProps({ onSelect }: HoldHandlers): {
+  onLongPress(): void;
+  delayLongPress: number;
+} {
+  return { onLongPress: onSelect, delayLongPress: 300 };
+}
+
+/** Was the last input a finger (not a mouse or a keyboard)? */
+export const isTouchInput = (): boolean => true;
+
+/** Shift held during a press (web). */
+export const withShift = (_event: unknown): boolean => false;

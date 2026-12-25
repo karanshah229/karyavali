@@ -24,13 +24,14 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import type { BoardColumn, TaskDoc } from '@/data';
+import { BKS, selectionKey, tickedProps, useSelecting, useTicked } from '@/features/bulk/rows';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useLayout } from '@/hooks/use-layout';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useReduceMotion } from '@/hooks/use-reduce-motion';
 import { fmt, formatNumber, plural } from '@/i18n';
 import { useInProgress } from '@/lib/in-progress';
-import { cardInputProps, startDrag } from '@/lib/pointer-input';
+import { cardInputProps, isTouchInput, startDrag } from '@/lib/pointer-input';
 import { cn } from '@/lib/utils';
 
 import { LS } from '../m3-strings';
@@ -57,8 +58,11 @@ export type SwimlaneProps = {
 
 /** Card actions available from the card itself (menu, screen-reader custom actions). */
 export type CardAction =
-  | { kind: 'open' }
+  /** `range`: with Shift held (while selecting: tick the rows in between). */
+  | { kind: 'open'; range?: boolean }
   | { kind: 'menu' }
+  /** KD-48: start selecting with this task ticked. */
+  | { kind: 'select' }
   | { kind: 'move'; columnId: string }
   | { kind: 'complete' }
   | { kind: 'up' }
@@ -120,7 +124,8 @@ type ColumnLayout = { top: number; height: number };
  * Drag runs on the UI thread (gesture-handler + Reanimated): the finger position, the floating
  * card and the drop indicator never touch React state per frame. React state changes only at
  * lift, when the target column changes (strip highlight, haptic), at the screen edges (auto page /
- * auto scroll) and at drop. Releasing a lifted card without moving opens its menu instead.
+ * auto scroll) and at drop. Releasing a lifted card without moving starts selecting instead (KD-48;
+ * with a mouse the menu opens on right-click). While selecting, dragging is off and a tap ticks.
  */
 export function BoardView({
   groups,
@@ -293,11 +298,12 @@ export function BoardView({
     [findTask, endDrag],
   );
 
-  const openMenu = React.useCallback(
+  /** Held and let go without moving: a finger selects; a mouse still gets the menu. */
+  const held = React.useCallback(
     (id: string) => {
       endDrag();
       const task = findTask(id);
-      if (task) callbacks.current.onAction(task, { kind: 'menu' });
+      if (task) callbacks.current.onAction(task, { kind: isTouchInput() ? 'select' : 'menu' });
     },
     [findTask, endDrag],
   );
@@ -471,13 +477,13 @@ export function BoardView({
       computeTarget,
       lift,
       drop,
-      openMenu,
+      held,
       openTask,
       endDrag,
     }),
     // Shared values and the animated ref are stable; computeTarget only reads them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [lift, drop, openMenu, openTask, endDrag],
+    [lift, drop, held, openTask, endDrag],
   );
 
   return (
@@ -604,7 +610,7 @@ type DragShared = {
   computeTarget(): void;
   lift(id: string, lane: string): void;
   drop(id: string, col: number, index: number): void;
-  openMenu(id: string): void;
+  held(id: string): void;
   openTask(id: string): void;
   endDrag(): void;
 };
@@ -665,6 +671,7 @@ const BoardColumnView = React.memo(function BoardColumnView({
   const columnId = column.id;
   // Off while a card is dragged, so dragging it down never starts a refresh.
   const refreshControl = usePullToRefresh({ enabled: draggingId === null });
+  const { selecting, selection } = useSelecting();
   const onScroll = useAnimatedScrollHandler((e) => {
     vScroll.modify((v) => {
       'worklet';
@@ -704,7 +711,15 @@ const BoardColumnView = React.memo(function BoardColumnView({
             {` · ${formatNumber(tasks.length)}`}
           </Text>
         </Text>
-        {canEdit && (canEditStatuses || column.category === 'done') ? (
+        {selecting ? (
+          tasks.length > 0 ? (
+            <SelectAllIn
+              id={columnId}
+              group={column.name}
+              onPress={() => selection?.add(tasks.map(selectionKey))}
+            />
+          ) : null
+        ) : canEdit && (canEditStatuses || column.category === 'done') ? (
           <Pressable
             testID={TestIds.board.columnMenu(columnId)}
             onPress={() => onColumnMenu(column)}
@@ -756,6 +771,18 @@ const BoardColumnView = React.memo(function BoardColumnView({
                     collapsed={collapsed}
                     first={firstLane}
                     swimlanes={swimlanes}
+                    action={
+                      selecting && list.length > 0
+                        ? {
+                            label: BKS.selectAll,
+                            accessibilityLabel: fmt(BKS.selectAllIn, {
+                              group: `${column.name}, ${lane.title}`,
+                            }),
+                            testID: TestIds.bulk.selectAllIn(`${columnId}-${lane.key}`),
+                            onPress: () => selection?.add(list.map(selectionKey)),
+                          }
+                        : null
+                    }
                   />
                   {collapsed
                     ? null
@@ -829,9 +856,14 @@ const BoardColumnView = React.memo(function BoardColumnView({
             <Pressable
               testID={TestIds.board.addTask(columnId)}
               onPress={() => onAddTask(columnId)}
+              disabled={selecting}
               role="button"
               accessibilityLabel={fmt(BS.addTaskLabel, { status: column.name })}
-              className="min-h-12 flex-row items-center gap-2 rounded-control px-2 active:bg-accent"
+              accessibilityState={{ disabled: selecting }}
+              className={cn(
+                'min-h-12 flex-row items-center gap-2 rounded-control px-2 active:bg-accent',
+                selecting && 'opacity-40',
+              )}
             >
               <Icon as={Plus} size="md" scaleWithText className="text-primary" />
               <Text className="flex-1 text-primary">{BS.addTask.replace('+ ', '')}</Text>
@@ -842,6 +874,23 @@ const BoardColumnView = React.memo(function BoardColumnView({
     </View>
   );
 });
+
+/** "Select all" of one Status, in the place of its ⋯ while selecting (KD-48). */
+function SelectAllIn({ id, group, onPress }: { id: string; group: string; onPress(): void }) {
+  return (
+    <Pressable
+      testID={TestIds.bulk.selectAllIn(id)}
+      onPress={onPress}
+      role="button"
+      accessibilityLabel={fmt(BKS.selectAllIn, { group })}
+      className="min-h-12 min-w-12 justify-center rounded-control px-2 active:bg-accent"
+    >
+      <Text variant="subhead" className="font-semibold text-primary">
+        {BKS.selectAll}
+      </Text>
+    </Pressable>
+  );
+}
 
 type DraggableCardProps = {
   task: TaskDoc;
@@ -877,6 +926,8 @@ const DraggableCard = React.memo(function DraggableCard({
 }: DraggableCardProps) {
   const { hRef, dragId, origin, finger, target, hEdge, vEdge, cardLayouts } = shared;
   const id = task.id;
+  const ticked = useTicked(selectionKey(task));
+  const selecting = ticked !== null;
   const [pressed, setPressed] = React.useState(false);
   // Column under the finger when the drag lifted. Edge auto-paging can carry the card to another
   // column with the finger held still, so "moved" also means "the target column changed".
@@ -884,7 +935,7 @@ const DraggableCard = React.memo(function DraggableCard({
 
   const gesture = React.useMemo(() => {
     const pan = Gesture.Pan()
-      .enabled(canEdit)
+      .enabled(canEdit && !selecting)
       .onStart((e) => {
         const m = measure(hRef);
         if (!m) return;
@@ -920,9 +971,9 @@ const DraggableCard = React.memo(function DraggableCard({
           logDrag,
           `end success=${success} tx=${Math.round(e.translationX)} ty=${Math.round(e.translationY)} x=${Math.round(e.absoluteX)} startCol=${startCol.get()} col=${t.col} index=${t.index} moved=${moved}`,
         );
-        // A cancelled pan (another view took the touch) never opens the menu.
+        // A cancelled pan (another view took the touch) never selects.
         if (!moved && !success) scheduleOnRN(shared.endDrag);
-        else if (!moved) scheduleOnRN(shared.openMenu, id);
+        else if (!moved) scheduleOnRN(shared.held, id);
         else if (t.col >= 0) scheduleOnRN(shared.drop, id, t.col, t.index);
         else scheduleOnRN(shared.endDrag);
       })
@@ -948,23 +999,25 @@ const DraggableCard = React.memo(function DraggableCard({
         if (success) scheduleOnRN(shared.openTask, id);
       });
 
-    // Viewers: long-press opens the menu (Open only), no drag (F3).
+    // No drag for Viewers (F3) or while selecting: holding only selects.
     const viewerPress = Gesture.LongPress()
-      .enabled(!canEdit)
+      .enabled(!canEdit || selecting)
       .minDuration(300)
       .onStart(() => {
-        scheduleOnRN(shared.openMenu, id);
+        scheduleOnRN(shared.held, id);
       });
 
     return Gesture.Race(pan, viewerPress, tap);
     // Shared values from shared are stable; setPressed is a state setter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canEdit, id, shared, startCol, lane]);
+  }, [canEdit, id, shared, startCol, lane, selecting]);
 
   // Screen-reader custom actions (§17): Open, Move to {status}, Complete, Move up / down.
   const actions = React.useMemo(() => {
+    if (selecting) return [{ name: 'activate', label: BKS.select }];
     const list: { name: string; label: string }[] = [
       { name: 'activate', label: BS.card.open },
+      { name: 'select', label: BKS.select },
       { name: 'menu', label: BS.card.moveTo },
     ];
     const allowed = info.allowedColumnIds ? new Set(info.allowedColumnIds) : null;
@@ -996,12 +1049,14 @@ const DraggableCard = React.memo(function DraggableCard({
     last,
     info.allowedColumnIds,
     info.linked,
+    selecting,
   ]);
 
   const onA11yAction = (e: AccessibilityActionEvent) => {
     const name = e.nativeEvent.actionName;
     if (name === 'activate') onAction(task, { kind: 'open' });
-    else if (name === 'menu' || name === 'longpress') onAction(task, { kind: 'menu' });
+    else if (name === 'select' || name === 'longpress') onAction(task, { kind: 'select' });
+    else if (name === 'menu') onAction(task, { kind: 'menu' });
     else if (name === 'complete') onAction(task, { kind: 'complete' });
     else if (name === 'up') onAction(task, { kind: 'up' });
     else if (name === 'down') onAction(task, { kind: 'down' });
@@ -1013,13 +1068,14 @@ const DraggableCard = React.memo(function DraggableCard({
       <Animated.View
         testID={TestIds.board.card(id)}
         accessible
-        role="button"
+        {...tickedProps(ticked)}
         accessibilityLabel={`${lanePrefix ?? ''}${info.label}`}
-        accessibilityHint={BS.card.hint}
+        accessibilityHint={selecting ? BKS.rowHint : BS.card.hint}
         accessibilityActions={actions}
         onAccessibilityAction={onA11yAction}
         {...cardInputProps({
-          onMenu: () => onAction(task, { kind: 'menu' }),
+          onSelect: () => onAction(task, { kind: 'select' }),
+          onMenu: () => onAction(task, { kind: selecting ? 'select' : 'menu' }),
         })}
         onLayout={(e) => {
           const { y, height } = e.nativeEvent.layout;
@@ -1034,6 +1090,7 @@ const DraggableCard = React.memo(function DraggableCard({
         <TaskCardBody
           info={info}
           largeText={largeText}
+          ticked={ticked}
           className={pressed ? 'bg-accent' : undefined}
         />
       </Animated.View>
@@ -1053,18 +1110,22 @@ function LaneHeader({
   collapsed,
   first,
   swimlanes,
+  action,
 }: {
   lane: Lane;
   count: number;
   collapsed: boolean;
   first: boolean;
   swimlanes: SwimlaneProps;
+  /** "Select all" of this Status in this lane, while selecting (KD-48). */
+  action: React.ComponentProps<typeof GroupHeader>['action'];
 }) {
   const countText = plural(count, { one: LS.table.countOne, other: LS.table.count });
   return (
     <GroupHeader
       testID={TestIds.swimlanes.laneToggle(lane.key)}
       placement="column"
+      action={action}
       first={first}
       title={lane.title}
       count={count}

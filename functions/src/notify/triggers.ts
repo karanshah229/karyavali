@@ -4,7 +4,12 @@
  * sender-side names), then delivers.
  */
 import { logger } from 'firebase-functions';
-import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
+import {
+  FieldValue,
+  Timestamp,
+  type DocumentReference,
+  type Firestore,
+} from 'firebase-admin/firestore';
 import { COL, shortTaskId, type InboxMeta, type Role } from '@karyavali/shared';
 import type { DocData } from '../audit/diff';
 import { planCommentNotifications } from '../collab/plan';
@@ -16,6 +21,7 @@ import {
   taskWriteMovesStatus,
   type NotifyEvent,
 } from './plan';
+import { storeBulkPart } from './bulk';
 import { deliver, publicNames, type PushSender } from './service';
 
 function strings(v: unknown): string[] {
@@ -96,11 +102,16 @@ export async function notifyTaskWrite(
      * name and no actor (zap tile).
      */
     rule?: { ruleId: string; ruleName: string } | null;
+    /** KD-48: the write is part of this bulk change: store what it would send. */
+    bulk?: DocumentReference | null;
     sender?: PushSender;
   },
 ): Promise<number> {
-  const { before, after, project, projectId, taskId } = input;
-  if (!after || !project) return 0;
+  const { before, after, project, projectId, taskId, bulk } = input;
+  if (!after || !project) {
+    if (bulk) await storeBulkPart(db, bulk, { projectId, taskId, events: [] });
+    return 0;
+  }
   const commenterIds = taskWriteMovesStatus(before, after)
     ? await commentersOf(db, projectId, taskId, after)
     : [];
@@ -114,6 +125,10 @@ export async function notifyTaskWrite(
     columnOf: columnLookup(project),
     meta: taskMeta(after, project),
   });
+  if (bulk) {
+    await storeBulkPart(db, bulk, { projectId, taskId, events, sender: input.sender });
+    return 0;
+  }
   if (events.length === 0) return 0;
   const rule = input.rule;
   const final = rule

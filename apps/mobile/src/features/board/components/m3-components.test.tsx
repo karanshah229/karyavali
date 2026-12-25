@@ -171,6 +171,7 @@ describe('TableView (12A.10)', () => {
         canWork={() => true}
         onHeaderSort={onHeaderSort}
         onColumns={jest.fn()}
+        onHold={jest.fn()}
         onOpen={onOpen}
         onComplete={jest.fn()}
         onEdit={onEdit}

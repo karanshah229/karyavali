@@ -1,0 +1,10 @@
+# Hold a card or row (by its title) and let go: selecting starts with it ticked (KD-57). The bar
+# (bulk.*) has Complete and Change Status; card-menu.yaml goes on to More.
+# Param: TITLE.
+appId: com.karyavali.app
+---
+- longPressOn: '${TITLE}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.bar'
+    timeout: 10000

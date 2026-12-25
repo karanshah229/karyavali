@@ -1,0 +1,11 @@
+# Tour step (KD-57): More with one task ticked: the rest of its menu.
+appId: com.karyavali.app
+---
+- tapOn: 'Book train tickets.*'
+- tapOn:
+    id: 'bulk.more'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.more-sheet'
+    timeout: 10000
+- waitForAnimationToEnd

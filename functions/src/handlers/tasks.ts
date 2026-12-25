@@ -36,6 +36,7 @@ import {
   taskAccessPeople,
 } from '../collab/plan';
 import { attachmentNames } from '../attachments/service';
+import { bulkChangeOf, storeBulkPart } from '../notify/bulk';
 import { notifyAddedMentions, notifyNewComment, notifyTaskWrite } from '../notify/triggers';
 import {
   fanOutBlockers,
@@ -135,6 +136,9 @@ export const onTaskWrite = onDocumentWritten(TASK_PATH, async (event) => {
       after,
       project: projectData,
     });
+    // KD-48: placing a Linked task notifies no one, but the bulk change counts it.
+    const bulk = await bulkChangeOf(firestore, before, after, actor.actorId);
+    if (bulk) await storeBulkPart(firestore, bulk, { projectId, taskId, events: [] });
     return;
   }
   // M3: a tombstone left by moveTask: drop presence access and task-only access here.
@@ -199,6 +203,9 @@ export const onTaskWrite = onDocumentWritten(TASK_PATH, async (event) => {
     after.mirrorCount > 0
       ? await liveMirrorAdders(firestore, { projectId, taskId }).catch(() => [])
       : [];
+  // KD-48: part of a bulk change of this person: stored, and sent once for all its tasks.
+  const bulk =
+    origin === 'person' ? await bulkChangeOf(firestore, before, after, actor.actorId) : null;
   // M2b: Inbox and push (assigned, unassigned, status moved, completed).
   await notifyTaskWrite(firestore, {
     eventId: event.id,
@@ -211,6 +218,7 @@ export const onTaskWrite = onDocumentWritten(TASK_PATH, async (event) => {
     actorId: ruleStamp ? (ruleStamp.causeActorId ?? null) : actor.actorId,
     linkedAdderIds: linkedAdders,
     rule: ruleStamp ? { ruleId: ruleStamp.ruleId ?? '', ruleName: ruleStamp.ruleName ?? '' } : null,
+    bulk,
   }).catch((err: unknown) => {
     logger.error('task notifications failed', { projectId, taskId, error: String(err) });
   });

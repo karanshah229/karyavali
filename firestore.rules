@@ -176,6 +176,11 @@ service cloud.firestore {
             && changedKeys().hasOnly(['readAt', 'resolvedAt'])
             && (data().get('resolvedAt', null) == null || data().resolvedAt == request.time)));
         allow delete: if false;
+        // KD-48: the tasks of a row about many tasks (server-written).
+        match /taskPages/{page} {
+          allow read: if isOwner();
+          allow write: if false;
+        }
       }
       // FCM tokens, one doc per installed app. Functions delete tokens FCM rejects.
       match /devices/{deviceId} {
@@ -369,6 +374,24 @@ service cloud.firestore {
         }
         allow read, delete: if isOwner();
         allow create, update: if isOwner() && validGroup();
+      }
+      // KD-48 bulk changes: the app says what it is about to do and how many tasks to expect; it
+      // may only lower that number (tasks the rules refused). The rest is the server's.
+      match /bulkChanges/{bulkId} {
+        allow read: if isOwner();
+        allow create: if isOwner()
+          && bulkId.size() <= 100
+          && data().keys().hasOnly(['action', 'expected', 'state', 'createdAt', 'updatedAt'])
+          && data().action in ['status', 'complete', 'reopen']
+          && data().expected is int && data().expected >= 1
+          && data().state == 'open'
+          && data().createdAt == request.time && data().updatedAt == request.time;
+        allow update: if isOwner()
+          && changedKeys().hasOnly(['expected', 'updatedAt'])
+          && data().expected is int && data().expected >= 0
+          && data().expected < resource.data.expected
+          && data().updatedAt == request.time;
+        // `parts` (notifications planned per task) has no rule: closed to every client.
       }
     }
 
@@ -596,7 +619,12 @@ service cloud.firestore {
             // Linked task fields source / linkState / snapshot (written by the Function after).
             'dueDate', 'startDate', 'copyOf', 'source', 'linkState', 'snapshot',
             // M4: template starter tasks (create-only provenance; never start rules).
-            'origin', 'templateName'];
+            'origin', 'templateName',
+            // KD-48: the last bulk change that wrote the task.
+            'bulkId'];
+        }
+        function validBulkId() {
+          return optionalStringOfSize(data(), 'bulkId', 100);
         }
         function createOnlyKeys() {
           return ['copyOf', 'source', 'linkState', 'snapshot', 'origin', 'templateName'];
@@ -651,6 +679,7 @@ service cloud.firestore {
             && data().get('startHasTime', false) is bool
             && data().get('checklist', []) is list && data().get('checklist', []).size() <= 200
             && data().get('ancestorIds', []) is list && data().get('ancestorIds', []).size() <= 50
+            && validBulkId()
             && (data().get('dueDate', null) == null || isYmd(data().dueDate))
             && (data().get('startDate', null) == null || isYmd(data().startDate))
             && (data().get('recurrence', null) == null || validRecurrence(data().recurrence))
@@ -756,14 +785,15 @@ service cloud.firestore {
             && stampedByMe()
             && !wasDeleted()
             && changedKeys().hasOnly(['columnId', 'statusCategory', 'order', 'archived', 'deletedAt',
-                'lastModifiedBy', 'updatedAt'])
+                'lastModifiedBy', 'updatedAt', 'bulkId'])
+            && validBulkId()
             && data().columnId is string
             && data().statusCategory in ['open', 'in_progress', 'done']
             && data().archived is bool
             && (!isDeleted() || data().deletedAt == request.time)
             && (resource.data.get('archived', false) == false
               || data().archived == false
-              || changedKeys().hasOnly(['deletedAt', 'lastModifiedBy', 'updatedAt']))
+              || changedKeys().hasOnly(['deletedAt', 'lastModifiedBy', 'updatedAt', 'bulkId']))
             && (!changedKeys().hasAny(['columnId', 'statusCategory'])
               || resource.data.get('linkState', 'live') == 'frozen'
               || liveCategoryOk(data().statusCategory, resource.data.get('snapshot', {})));
@@ -783,7 +813,7 @@ service cloud.firestore {
             && projectActive()
             && stampedByMe()
             && validTask()
-            && changedKeys().hasOnly(['columnId', 'statusCategory', 'order', 'completion', 'checklist', 'lastModifiedBy', 'updatedAt'])
+            && changedKeys().hasOnly(['columnId', 'statusCategory', 'order', 'completion', 'checklist', 'lastModifiedBy', 'updatedAt', 'bulkId'])
             && data().completion.mode == resource.data.completion.mode
             && data().completion.doneBy.diff(resource.data.completion.doneBy).affectedKeys().hasOnly([pid()])
             // Checklist: same items (ticking only); item texts cannot be checked
@@ -808,7 +838,7 @@ service cloud.firestore {
             && (!isDeleted() || data().deletedAt == request.time)
             && (resource.data.get('archived', false) == false
               || data().archived == false
-              || changedKeys().hasOnly(['deletedAt', 'lastModifiedBy', 'updatedAt']))
+              || changedKeys().hasOnly(['deletedAt', 'lastModifiedBy', 'updatedAt', 'bulkId']))
             && (!parentChanged() || validParent());
         }
         // Restore from Deleted tasks: owner only (J10), nothing else changes.
@@ -818,7 +848,8 @@ service cloud.firestore {
             && stampedByMe()
             && wasDeleted()
             && !isDeleted()
-            && changedKeys().hasOnly(['deletedAt', 'deletedWith', 'lastModifiedBy', 'updatedAt'])
+            && changedKeys().hasOnly(['deletedAt', 'deletedWith', 'lastModifiedBy', 'updatedAt', 'bulkId'])
+            && validBulkId()
             && data().get('deletedWith', null) == null;
         }
 
@@ -831,7 +862,9 @@ service cloud.firestore {
             && resource.data.get('archived', false) == false
             && projectActive()
             && stampedByMe()
-            && changedKeys().hasOnly(['assigneeIds', 'responsibleIds', 'lastModifiedBy', 'updatedAt'])
+            && changedKeys().hasOnly(['assigneeIds', 'responsibleIds', 'lastModifiedBy', 'updatedAt',
+                'bulkId'])
+            && validBulkId()
             && data().assigneeIds == left
             && data().get('responsibleIds', []) == (left.size() > 0 ? left : [resource.data.creatorId]);
         }

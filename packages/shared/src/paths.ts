@@ -37,6 +37,11 @@ export const COL = {
   nudges: 'nudges',
   /** KD-49: the person's last "Nudge everyone" per project (server-written). */
   projectNudges: 'projectNudges',
+  /** KD-48: a person's bulk changes, and the notifications planned per task (server only). */
+  bulkChanges: 'bulkChanges',
+  bulkParts: 'parts',
+  /** KD-48: pages of tasks under an Inbox row about many tasks (not `tasks`: My Tasks queries that group). */
+  inboxTaskPages: 'taskPages',
 } as const;
 
 export const USER_OWNED_SUBCOLLECTIONS = [
@@ -56,6 +61,7 @@ export const USER_OWNED_SUBCOLLECTIONS = [
   'phoneContacts',
   'nudges',
   'projectNudges',
+  'bulkChanges',
 ] as const;
 export type UserOwnedSubcollection = (typeof USER_OWNED_SUBCOLLECTIONS)[number];
 
@@ -111,6 +117,11 @@ export const paths = {
   nudge: (personId: string, taskId: string) => `${COL.people}/${personId}/${COL.nudges}/${taskId}`,
   projectNudge: (personId: string, projectId: string) =>
     `${COL.people}/${personId}/${COL.projectNudges}/${projectId}`,
+  bulkChange: (personId: string, bulkId: string) =>
+    `${COL.people}/${personId}/${COL.bulkChanges}/${bulkId}`,
+  /** The tasks behind an Inbox row about many tasks, in pages (`BulkListPage`). */
+  inboxTaskPages: (personId: string, itemId: string) =>
+    `${COL.people}/${personId}/${COL.inbox}/${itemId}/${COL.inboxTaskPages}`,
 } as const;
 
 /** Deterministic id of a person's Personal project (created once after sign-up). */

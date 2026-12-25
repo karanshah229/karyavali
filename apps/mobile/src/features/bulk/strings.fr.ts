@@ -1,0 +1,70 @@
+import type { Translation } from '@/i18n/catalog';
+
+import type { BulkStrings } from './strings';
+
+/** French ("vous"). Missing keys fall back to English. */
+export const fr: Translation<BulkStrings> = {
+  select: 'Sélectionner',
+  selectHint: 'Sélectionner des tâches pour les modifier ensemble',
+  stop: 'Arrêter la sélection',
+  selected: 'Sélection : {n}',
+  selectAll: 'Tout sélectionner',
+  selectAllN: 'Tout sélectionner ({n})',
+  selectAllIn: 'Tout sélectionner dans {group}',
+  selectAllShown: 'Sélectionner les {n} affichées',
+  filtered: 'Filtré',
+  filteredN: 'Filtré · {n}',
+  filteredOf: 'Filtré · {n} tâches affichées sur {m}',
+  more: 'Plus',
+  moreLabel: 'Autres actions',
+  complete: 'Terminer',
+  reopen: 'Rouvrir',
+  changeStatus: 'Changer le statut',
+  oneProject: 'Pour changer le statut, sélectionnez des tâches d’un seul projet.',
+  rowHint: 'Touchez deux fois pour sélectionner ou désélectionner.',
+  ask: {
+    status: 'Modifier {n} tâches sur {m} ?',
+    complete: 'Terminer {n} tâches sur {m} ?',
+    reopen: 'Rouvrir {n} tâches sur {m} ?',
+    statusAll: 'Modifier {n} tâches ?',
+    completeAll: 'Terminer {n} tâches ?',
+    statusAllOne: 'Modifier {n} tâche ?',
+    completeAllOne: 'Terminer {n} tâche ?',
+    statusConfirm: 'Modifier',
+    cancel: 'Annuler',
+  },
+  same: '{n} n’ont pas besoin de changer.',
+  sameOne: '{n} n’a pas besoin de changer.',
+  skip: {
+    view_only: '{n} sont ignorées : vous pouvez seulement les consulter.',
+    view_onlyOne: '{n} est ignorée : vous pouvez seulement la consulter.',
+    archived: '{n} sont ignorées : elles sont archivées.',
+    archivedOne: '{n} est ignorée : elle est archivée.',
+    linked_task: '{n} sont ignorées : ce sont des tâches liées, elles suivent leurs originales.',
+    linked_taskOne: '{n} est ignorée : c’est une tâche liée, elle suit son originale.',
+    project_archived: '{n} sont ignorées : leur projet est archivé.',
+    project_archivedOne: '{n} est ignorée : son projet est archivé.',
+    not_your_part: '{n} sont ignorées : d’autres personnes doivent les terminer.',
+    not_your_partOne: '{n} est ignorée : d’autres personnes doivent la terminer.',
+  },
+  blocked: '{n} sont bloquées par des tâches non terminées.',
+  blockedOne: '{n} est bloquée par une tâche non terminée.',
+  forEveryone:
+    'Pour {n}, d’autres n’ont pas encore fait leur part. Elles seront terminées pour tout le monde.',
+  forEveryoneOne:
+    'Pour {n}, d’autres n’ont pas encore fait leur part. Elle sera terminée pour tout le monde.',
+  result: {
+    saving: 'Enregistrement : {done} tâches sur {n}',
+    changed: '{n} tâches modifiées',
+    changedOne: '{n} tâche modifiée',
+    skipped: 'ignorées : {n}',
+    failed: '{n} n’ont pas pu être modifiées.',
+    failedOne: '{n} n’a pas pu être modifiée.',
+    tryAgain: 'Réessayer',
+  },
+  list: {
+    title: 'Tâches',
+    empty: 'Cette liste n’est plus disponible',
+    emptyBody: 'Ouvrez le projet pour voir ses tâches.',
+  },
+};

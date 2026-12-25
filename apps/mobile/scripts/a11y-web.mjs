@@ -77,6 +77,21 @@ const setup = (slide) => async (page) => {
   await page.getByTestId(`setup.${slide}`).waitFor();
 };
 
+/** Selecting (KD-57): narrow windows have no Select button, so the right-click menu starts it. */
+const selecting = (name, count) => async (page) => {
+  await view(name)(page);
+  const tasks = page
+    .locator(
+      '[data-testid^="list-view.row-"], [data-testid^="board.card-"], [data-testid^="table.row-"]',
+    )
+    .filter({ visible: true });
+  await tasks.first().click({ button: 'right' });
+  await page.getByTestId('task-menu.select').click();
+  await page.getByRole('dialog').first().waitFor({ state: 'detached' });
+  if (count > 1 && (await tasks.count()) > 1) await tasks.nth(1).click();
+  await page.getByTestId('bulk.count').filter({ visible: true }).waitFor();
+};
+
 const SCREENS = {
   'my-tasks': myTasks,
   'my-tasks-filter': then(myTasks, 'Filter'),
@@ -124,6 +139,15 @@ const SCREENS = {
   table: view('Table'),
   calendar: view('Calendar'),
   swimlanes: view('Swimlanes'),
+  // KD-57 selecting: one per view, and the sheet with one ticked.
+  'select-list': selecting('List', 2),
+  'select-board': selecting('Board', 2),
+  'select-table': selecting('Table', 2),
+  'select-more': async (page) => {
+    await selecting('List', 1)(page);
+    await page.getByTestId('bulk.more').filter({ visible: true }).click();
+    await page.getByRole('dialog').first().waitFor();
+  },
   'project-menu': then(view('List'), 'More'),
   'project-filter': then(view('List'), 'Filter'),
   'project-sort': then(view('List'), /^Sort/),

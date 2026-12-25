@@ -1,0 +1,114 @@
+# KD-57 selecting (ux-spec 9.9a) on one device: holding a card selects it, tapping others adds
+# them, nothing opens. Change Status and Complete work on both at once; Reopen brings them back in
+# List. More with one ticked has the rest of the task's menu; Back stops selecting. Needs the
+# KD-57 rules and functions on karyavali-dev.
+appId: com.karyavali.app
+name: KD-57 - Select, Change Status, Complete
+tags:
+  - m1
+  - board
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Select ${RUN}'
+      KEY: 'S${RUNKEY}'
+- runFlow:
+    file: ../subflows/m1/add-tasks.yaml
+    env:
+      TITLE_A: 'First ${RUN}'
+      TITLE_B: 'Second ${RUN}'
+
+# Board: hold, tap the other, Change Status.
+- runFlow:
+    file: ../subflows/m1/card-select.yaml
+    env:
+      TITLE: 'First ${RUN}'
+- assertNotVisible:
+    id: 'project.fab'
+- assertNotVisible:
+    id: 'project.search-input'
+- tapOn: 'Second ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '2 selected'
+    timeout: 10000
+- assertNotVisible:
+    id: 'task.screen'
+- takeScreenshot: kd57-01-board
+- tapOn:
+    id: 'bulk.change-status'
+- waitForAnimationToEnd
+- tapOn:
+    id: 'task-menu.status-doing'
+- extendedWaitUntil:
+    visible: 'Changed 2 tasks'
+    timeout: 10000
+- assertNotVisible:
+    id: 'bulk.bar'
+- tapOn:
+    id: 'board.strip-doing'
+- extendedWaitUntil:
+    visible: 'First ${RUN}..*'
+    timeout: 15000
+- assertVisible: 'Second ${RUN}..*'
+
+# List: complete both, then reopen them.
+- runFlow:
+    file: ../subflows/m3/switch-view.yaml
+    env:
+      VIEW: 'list'
+- runFlow:
+    file: ../subflows/m1/card-select.yaml
+    env:
+      TITLE: 'First ${RUN}'
+- tapOn: 'Second ${RUN}.*'
+- tapOn:
+    id: 'bulk.complete'
+- extendedWaitUntil:
+    visible: 'First ${RUN}..*Done.*'
+    timeout: 15000
+- assertVisible: 'Second ${RUN}..*Done.*'
+- runFlow:
+    file: ../subflows/m1/card-select.yaml
+    env:
+      TITLE: 'First ${RUN}'
+- tapOn:
+    id: 'bulk.more'
+- waitForAnimationToEnd
+- assertVisible:
+    id: 'task-menu.archive'
+- assertVisible:
+    id: 'task-menu.delete'
+- takeScreenshot: kd57-02-more
+- tapOn:
+    id: 'bulk.select-all'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '2 selected'
+    timeout: 10000
+- assertVisible:
+    id: 'bulk.complete'
+    text: 'Reopen'
+- tapOn:
+    id: 'bulk.complete'
+- extendedWaitUntil:
+    visible: 'First ${RUN}..*To do.*'
+    timeout: 15000
+
+# Back stops selecting and stays on the screen.
+- runFlow:
+    file: ../subflows/m1/card-select.yaml
+    env:
+      TITLE: 'First ${RUN}'
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'bulk.bar'
+    timeout: 10000
+- assertVisible:
+    id: 'project.screen'
+- runFlow: ../subflows/m1/archive-project.yaml

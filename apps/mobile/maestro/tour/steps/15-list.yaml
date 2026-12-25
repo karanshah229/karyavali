@@ -1,6 +1,12 @@
 # Tour step (M1): J3 List view.
 appId: com.karyavali.app
 ---
+- tapOn:
+    id: 'bulk.stop'
+- extendedWaitUntil:
+    notVisible:
+      id: 'bulk.bar'
+    timeout: 10000
 - runFlow:
     file: ../../subflows/m3/switch-view.yaml
     env:

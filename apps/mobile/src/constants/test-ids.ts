@@ -577,6 +577,7 @@ export const TestIds = {
   /** Card / row context menu and Move to */
   taskMenu: {
     open: 'task-menu.open',
+    select: 'task-menu.select',
     moveTo: 'task-menu.move-to',
     complete: 'task-menu.complete',
     pin: 'task-menu.pin',
@@ -589,6 +590,27 @@ export const TestIds = {
     deleteCancel: 'task-menu.delete-cancel',
     /** D15: Archive asks first (card menu and task screen). */
     archiveConfirm: 'task-menu.archive-confirm',
+  },
+  /** KD-48 selecting tasks: the bar in place of search, filter and sort, More, and the ticks. */
+  bulk: {
+    selectButton: (place: string) => `${place}.select-button`,
+    bar: 'bulk.bar',
+    stop: 'bulk.stop',
+    count: 'bulk.count',
+    filtered: 'bulk.filtered',
+    selectAll: 'bulk.select-all',
+    selectAllIn: (key: string) => `bulk.select-all-${slug(key)}`,
+    complete: 'bulk.complete',
+    changeStatus: 'bulk.change-status',
+    more: 'bulk.more',
+    moreSheet: 'bulk.more-sheet',
+    statusSheet: 'bulk.status-sheet',
+    tick: (taskId: string) => `bulk.tick-${slug(taskId)}`,
+    confirm: 'bulk.confirm',
+    confirmCancel: 'bulk.confirm-cancel',
+    /** The tasks behind a "many tasks" Inbox row. */
+    listScreen: 'bulk-list.screen',
+    listRow: (taskId: string) => `bulk-list.row-${slug(taskId)}`,
   },
   /** J4 Filter and sort */
   filters: {

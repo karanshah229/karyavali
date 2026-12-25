@@ -39,6 +39,10 @@ export interface PushStrings {
   nudgedTitle: string;
   /** KD-49: body of a nudge about several tasks. */
   nudgedTasksBody: PluralForms;
+  /** KD-48: a bulk change of several tasks. */
+  movedTasksTitle: PluralForms;
+  movedTasksMixedTitle: PluralForms;
+  completedTasksTitle: PluralForms;
 }
 
 export const PUSH_TEXT: Record<Locale, PushStrings> = {
@@ -73,6 +77,18 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
     dueToday: '{task} is due today',
     nudgedTitle: '{actor} nudged you',
     nudgedTasksBody: { one: '{n} task in {project}', other: '{n} tasks in {project}' },
+    movedTasksTitle: {
+      one: '{actor} moved {n} task to {status}',
+      other: '{actor} moved {n} tasks to {status}',
+    },
+    movedTasksMixedTitle: {
+      one: '{actor} changed the Status of {n} task',
+      other: '{actor} changed the Status of {n} tasks',
+    },
+    completedTasksTitle: {
+      one: '{actor} completed {n} task',
+      other: '{actor} completed {n} tasks',
+    },
   },
   hi: {
     someone: 'कोई',
@@ -105,6 +121,15 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
     dueToday: '{task} आज करना है',
     nudgedTitle: '{actor} ने आपको याद दिलाया',
     nudgedTasksBody: { one: '{project} में {n} काम', other: '{project} में {n} काम' },
+    movedTasksTitle: {
+      one: '{actor} ने {n} काम {status} में ले जाया',
+      other: '{actor} ने {n} काम {status} में ले जाए',
+    },
+    movedTasksMixedTitle: {
+      one: '{actor} ने {n} काम का स्टेटस बदला',
+      other: '{actor} ने {n} कामों का स्टेटस बदला',
+    },
+    completedTasksTitle: { one: '{actor} ने {n} काम पूरा किया', other: '{actor} ने {n} काम पूरे किए' },
   },
   fr: {
     someone: "Quelqu'un",
@@ -137,6 +162,18 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
     dueToday: "{task} : échéance aujourd'hui",
     nudgedTitle: '{actor} vous a relancé',
     nudgedTasksBody: { one: '{n} tâche dans {project}', other: '{n} tâches dans {project}' },
+    movedTasksTitle: {
+      one: '{actor} a déplacé {n} tâche vers {status}',
+      other: '{actor} a déplacé {n} tâches vers {status}',
+    },
+    movedTasksMixedTitle: {
+      one: '{actor} a changé le statut de {n} tâche',
+      other: '{actor} a changé le statut de {n} tâches',
+    },
+    completedTasksTitle: {
+      one: '{actor} a terminé {n} tâche',
+      other: '{actor} a terminé {n} tâches',
+    },
   },
   de: {
     someone: 'Jemand',
@@ -169,5 +206,17 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
     dueToday: '{task} ist heute fällig',
     nudgedTitle: '{actor} hat dich erinnert',
     nudgedTasksBody: { one: '{n} Aufgabe in {project}', other: '{n} Aufgaben in {project}' },
+    movedTasksTitle: {
+      one: '{actor} hat {n} Aufgabe nach {status} verschoben',
+      other: '{actor} hat {n} Aufgaben nach {status} verschoben',
+    },
+    movedTasksMixedTitle: {
+      one: '{actor} hat den Status von {n} Aufgabe geändert',
+      other: '{actor} hat den Status von {n} Aufgaben geändert',
+    },
+    completedTasksTitle: {
+      one: '{actor} hat {n} Aufgabe erledigt',
+      other: '{actor} hat {n} Aufgaben erledigt',
+    },
   },
 };

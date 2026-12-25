@@ -183,6 +183,10 @@ Notes:
 - Risk: a project with thousands of tasks makes each member change re-write that many RTDB access lists in one Function run (batched 500 paths per update). Still cheap, but it is the largest single burst M3 adds; watch the run time if a project grows past ~10k tasks.
 - Moving a task copies its History, so a moved task's storage is written twice (old copy deleted afterwards); deletes are $0.012 per 100k.
 
+### Bulk changes (KD-57)
+
+Per task on top of a single edit: about 3 reads (record, part, sending) and 1 to 2 writes (the part, a share of the row). 1,000 tasks add about 5,000 operations, about $0.003. Pushes and Inbox rows go down: one per person for the change instead of one per task.
+
 ## 9. M4 additions: rules, field clean-up, import, export, templates (backend-m4, 2026-12-05)
 
 **Answer:** M4 adds **well under $1 a month** in every scenario above. Rules cost nothing in projects without active rules (one integer on the project doc, already read by `onTaskWrite`); the only new recurring item is Storage for import uploads and export files, which are small and deleted within a day.
