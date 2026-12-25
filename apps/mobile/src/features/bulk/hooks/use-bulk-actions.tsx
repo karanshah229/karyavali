@@ -12,6 +12,7 @@ import {
 import type { TaskDoc } from '@/data';
 import { useAuthStore } from '@/stores/auth';
 
+import { useBulkFields } from './use-bulk-fields';
 import { useBulkPeople } from './use-bulk-people';
 import { useBulkRun } from './use-bulk-run';
 
@@ -42,6 +43,7 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
   const pid = useAuthStore((s) => s.pid) ?? '';
   const { run, element } = useBulkRun({ selection, tasksIn });
   const people = useBulkPeople({ run, stop: selection.stop });
+  const fields = useBulkFields({ run, stop: selection.stop });
 
   const items = React.useMemo(
     () => [...ids].map(itemOf).filter((i): i is BulkTask => i !== null),
@@ -54,6 +56,7 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
   const allowed = React.useMemo(() => {
     const movable = planBulk('status', items, { pid }).change;
     const oneProject = new Set(items.map((i) => i.task.projectId)).size <= 1;
+    const editable = planBulk('due', items, { pid }).change.length > 0;
     return {
       status: oneProject && movable.length > 0,
       /** Hidden only because the tasks are from several projects: More says so. */
@@ -66,7 +69,11 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
       // One ticked task: Assign shows its people, ticked, to add or take off.
       unassign: items.length > 1 && planBulk('unassign', items, { pid }).change.length > 0,
       unassignMe: planBulk('unassign_me', items, { pid }).change.length > 0,
+      due: editable,
+      priority: editable,
+      tags: oneProject && editable,
       // One ticked task has these from its own menu.
+      pin: items.length > 1,
       archive: items.length > 1 && planBulk(archiveKind, items, { pid }).change.length > 0,
       delete: items.length > 1 && planBulk('delete', items, { pid }).change.length > 0,
     };
@@ -99,12 +106,18 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
     assign: () => (only ? people.pickForOne(only) : people.pick(items)),
     unassign: () => people.pickToRemove(items),
     unassignMe: () => (only ? people.leaveOne(only) : run('unassign_me', items)),
+    due: () => fields.due(items),
+    priority: () => fields.priority(items),
+    tags: () => fields.tags(items),
+    pinKind: fields.pinKind(items),
+    pin: () => fields.pin(items),
     archive: () => run(archiveKind, items),
     remove: () => run('delete', items),
     element: (
       <>
         {element}
         {people.element}
+        {fields.element}
       </>
     ),
   };

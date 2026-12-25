@@ -18,6 +18,7 @@ import {
   getDoc,
   serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
   writeBatch,
   type DocumentData,
@@ -32,11 +33,14 @@ import {
   bulkPatch,
   bulkTargetColumn,
   COL,
+  dueAfter,
   isValidOrderKey,
   keysBetween,
   paths,
   planBulk,
+  tagsAfter,
   type BulkAction,
+  type BulkFields,
   type BulkItem,
   type ListWrites,
   type Member,
@@ -46,6 +50,7 @@ import {
 } from '@karyavali/shared';
 
 import { toast } from '@/components/ui/toast';
+import { localNoonOfDay, taskDueMs } from '@/data/dates';
 import { guardUntilSaved } from '@/data/local-save';
 import { toProjectDoc, toTaskDoc } from '@/data/mappers';
 import { roleOf } from '@/data/members';
@@ -74,6 +79,8 @@ export type BulkRequest = {
   columnId?: string | null;
   /** Who to add or take off (`action` "assign", "unassign"). */
   personIds?: readonly string[];
+  /** The new value (`action` "due", "priority", "tags"). */
+  fields?: BulkFields;
   /** `planBulk().change`. */
   items: readonly BulkTask[];
   /** `planBulk().skipped.length`, for the message. */
@@ -93,6 +100,7 @@ const LISTS: ListWrites = {
   remove: (ids) => arrayRemove(...ids),
 };
 
+const toTime = (ms: number) => Timestamp.fromMillis(ms);
 const now = (): FieldValue => serverTimestamp();
 const ref = (path: string) => doc(db(), path);
 
@@ -141,6 +149,43 @@ function localPeople({ action, personIds = [] }: BulkRequest, item: BulkTask, pi
       new: added ? id : null,
       meta: !added && id === pid ? { self: true } : null,
     }));
+}
+
+/** The same for Due date, Priority and Tags; shapes as in tasks/data/task-actions. */
+function localFields({ action, fields = {} }: BulkRequest, item: BulkTask): LocalChangeInput[] {
+  const { task, project } = item;
+  const changed = (
+    field: string,
+    old: unknown,
+    next: unknown,
+    meta: LocalChange['meta'] = null,
+  ): LocalChangeInput => ({ type: 'field_changed', field, old, new: next, meta });
+  if (action === 'priority')
+    return [changed('priority', task.priority ?? null, fields.priority ?? null)];
+  if (action === 'due') {
+    const next = fields.due && dueAfter(task, fields.due);
+    if (!next) return [];
+    return [
+      changed('dueAt', taskDueMs(task), next.hasTime ? next.atMs : localNoonOfDay(next.day), {
+        oldHasTime: task.dueHasTime === true,
+        newHasTime: next.hasTime,
+      }),
+    ];
+  }
+  if (action !== 'tags' || !fields.tags) return [];
+  const before = task.tagIds ?? [];
+  const after = tagsAfter(before, fields.tags);
+  const tag = (id: string, added: boolean): LocalChangeInput => ({
+    type: added ? 'tag_added' : 'tag_removed',
+    field: 'tagIds',
+    old: added ? null : id,
+    new: added ? id : null,
+    meta: { tagId: id, name: project?.tags[id]?.name ?? null },
+  });
+  return [
+    ...after.filter((id) => !before.includes(id)).map((id) => tag(id, true)),
+    ...before.filter((id) => !after.includes(id)).map((id) => tag(id, false)),
+  ];
 }
 
 /** What History shows under "Waiting to sync" (the same shape as one task's change). */
@@ -346,6 +391,8 @@ export function startBulkChange(request: BulkRequest): void {
             order,
             columnId: request.columnId ?? null,
             personIds: request.personIds,
+            fields: request.fields,
+            toTime,
             lists: LISTS,
           },
           now(),
@@ -379,6 +426,7 @@ export function startBulkChange(request: BulkRequest): void {
         pid,
         columnId: request.columnId ?? null,
         personIds: request.personIds,
+        fields: request.fields,
       });
       const keep = plan.change.map((item) => ({
         item,
@@ -404,7 +452,9 @@ export function startBulkChange(request: BulkRequest): void {
   const history: Record<string, LocalChangeInput[]> = {};
   for (const item of request.items) {
     const change = localChange(request, item, pid);
-    const list = change ? [change] : localPeople(request, item, pid);
+    const list = change
+      ? [change]
+      : [...localPeople(request, item, pid), ...localFields(request, item)];
     if (list.length > 0) history[selectionKey(item.task)] = list;
   }
   useLocalChanges.getState().recordMany(history);

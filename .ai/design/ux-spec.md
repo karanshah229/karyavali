@@ -654,9 +654,9 @@ Every target is 48 dp. **Filter sheet:** "Saved filters" first (12.14), then the
 
 testIDs: `{place}.search-input`, `{place}.search-clear`, `{place}.filter-button`, `{place}.sort-button` (place: `project`, `my-tasks`, `projects`, `search`; Search keeps `search.input` / `search.clear` for its box); `sort.sheet`, `sort.done`; `saved-filter.item-{filterId}`, `saved-filter.up-{filterId}`, `saved-filter.down-{filterId}`, `saved-filter.more-{filterId}`.
 
-### 9.9a Selecting tasks and the selection bar (KD-48, KD-57, KD-58, KD-59)
+### 9.9a Selecting tasks and the selection bar (KD-48, KD-57 to KD-60)
 
-Select many tasks, then change them at once. Design and all 16 actions: `../rfcs/KD-48-bulk-actions.md`. Built so far: Change Status, Complete / Reopen, Assign, Unassign, Unassign me, Archive / Unarchive, Delete, Restore. Used by J3 (List, Board, Swimlanes, Table), T1 My Tasks, X1 Search, and J9 and J10 (Restore only). Calendar (J15) has no selecting.
+Select many tasks, then change them at once. Design and all 16 actions: `../rfcs/KD-48-bulk-actions.md`. Built so far: Change Status, Complete / Reopen, Assign, Unassign, Unassign me, Due date, Priority, Tags, Pin / Unpin, Archive / Unarchive, Delete, Restore. Used by J3 (List, Board, Swimlanes, Table), T1 My Tasks, X1 Search, and J9 and J10 (Restore only). Calendar (J15) has no selecting.
 
 | Starts with | Where | Ticked at the start |
 |---|---|---|
@@ -676,9 +676,9 @@ It stops with "×" (label "Stop selecting"), with Back (the browser's Back on we
 | 640 and wider | Icons with words, "Select all {n}", "Filtered · {n} of {m} tasks shown"; no More unless it has something. 2 actions, 3 from 800, 4 from 960 |
 | Text at 130% and above | Two lines: count, then the icon buttons (3 actions), right-aligned, as the 9.9 bar does |
 
-Places go to Complete, Change Status, Assign, Archive, in this order. When one of them is not possible the next takes its place, then Unassign and Unassign me.
+Places go to Complete, Change Status, Assign, Archive, in this order. When one of them is not possible the next takes its place, then the others in the order of More.
 
-**More** (sheet): "Select all {n} shown" (narrow bars), then the actions that have no place in the bar, in the order Assign, Unassign, Unassign me, Archive, Delete (last and red). With exactly one task ticked also the rest of that task's menu: Open or Open original, Pin, Move up, Move down, Archive, Remove from {project}, Delete. With tasks of several projects a footnote says why Change Status is missing: "To change the Status, select tasks from one project only."
+**More** (sheet): "Select all {n} shown" (narrow bars), then the actions that have no place in the bar, in the order Assign, Unassign, Unassign me, Due date, Priority, Tags, Pin, Archive, Delete (last and red). With exactly one task ticked also the rest of that task's menu: Open or Open original, Move up, Move down, Archive, Remove from {project}, Delete. With tasks of several projects a footnote says why Change Status and Tags are missing: "To change the Status or tags, select tasks from one project only."
 
 **While selecting**
 - Anywhere on a row, card or Table row ticks or unticks it. Nothing opens, no Table cell picker, no swipe, no drag.
@@ -712,6 +712,18 @@ With skipped tasks the title is "Archive 4 of 6 tasks?" and each reason has a li
 
 A task that would have more than 10 people is skipped, with a line in the alert. Someone picked by number who is not on Karyavali yet is added as a second change once their number is known (offline: when online again); its message has one "Send invite" for all of them. Failed: "Couldn't assign {name}. Try again."
 
+**Due date, Priority, Tags, Pin (KD-60).** The first three are for Owners and Members, Pin for everyone who sees the task. One ticked task opens its own picker and is saved as from T3. None of them tells anyone.
+
+| Action, two or more tasks | Shows | Then |
+|---|---|---|
+| Due date | T5, starting on the date they share, else today. Under "Add a time" a row "Move by days" (not when none of them has a date); "Tasks that have a time keep it." when one of them has a time and "Add a time" is off | A new day keeps each task's time; a time set here goes on all. "No date" clears |
+| Due date → "Move by days" | Sheet: Later / Earlier, − {n} days + (1 to 365), quick 1, 7, 14, 30 days, "Each task keeps its own time.", "Change" | Tasks without a date are skipped: "1 is skipped: it has no due date." |
+| Priority | T6; ticked only when they all have the same | Set on all |
+| Tags (one project) | T7: a tag on all is ticked; on some it has a dash and "On 2 of 3 tasks". Tapping that one goes dash → on all → off all → dash | Only tapped tags change |
+| Pin; Unpin when all are pinned | Nothing | Your own pins; "Pinned 3 tasks" / "Unpinned 3 tasks". New pins go last |
+
+They ask only when some tasks are skipped ("Change the due date of 4 of 6 tasks?"), or when "No date" would stop tasks repeating: "Remove the due date of 6 tasks?" · "2 of them repeat. Without a due date they stop repeating." A task that would have more than 50 tags is skipped.
+
 **J9 and J10.** Selecting starts the same ways ("Select" sits above the list on the right; the right-click menu is Open (J9), Select, Restore). The tick takes the place of the row's Restore button and the bar has Restore. Not for Viewers, nor in J9 of an archived project.
 
 | After | Message |
@@ -726,7 +738,7 @@ No Undo (K9). Offline it works the same; the rest is saved when the app is open 
 
 Accessibility: on phones a row or card has role checkbox with its checked state; on web it stays the same button with `aria-pressed`, so keyboard focus is not lost when selecting starts. The count is a polite live region. Space or Enter ticks. Every icon button has its label.
 
-testIDs: `{place}.select-button`, `bulk.bar`, `bulk.stop`, `bulk.count`, `bulk.filtered`, `bulk.select-all`, `bulk.select-all-{group}`, `bulk.complete`, `bulk.change-status`, `bulk.archive`, `bulk.delete`, `bulk.restore`, `bulk.more`, `bulk.more-sheet`, `bulk.status-sheet`, `bulk.tick-{taskId}`, `bulk.confirm`, `bulk.confirm-cancel`, `task-menu.select`, `archived-tasks.menu-{key}`, `deleted-tasks.menu-{key}`, `bulk-list.screen`, `bulk-list.row-{taskId}`.
+testIDs: `{place}.select-button`, `bulk.bar`, `bulk.stop`, `bulk.count`, `bulk.filtered`, `bulk.select-all`, `bulk.select-all-{group}`, `bulk.complete`, `bulk.change-status`, `bulk.archive`, `bulk.delete`, `bulk.restore`, `bulk.more`, `bulk.more-sheet`, `bulk.status-sheet`, `bulk.tick-{taskId}`, `bulk.confirm`, `bulk.confirm-cancel`, `bulk.due`, `bulk.priority`, `bulk.tags`, `bulk.pin`, `date-picker.move-by-days`, `bulk.move-days-sheet`, `bulk.move-days-later`, `bulk.move-days-earlier`, `bulk.move-days-count`, `bulk.move-days-{n}`, `bulk.move-days-done`, `task-menu.select`, `archived-tasks.menu-{key}`, `deleted-tasks.menu-{key}`, `bulk-list.screen`, `bulk-list.row-{taskId}`.
 
 ---
 

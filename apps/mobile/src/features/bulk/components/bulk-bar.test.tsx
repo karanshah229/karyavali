@@ -10,6 +10,7 @@ import * as taskActions from '@/features/tasks/data/task-actions';
 import { useAuthStore } from '@/stores/auth';
 
 import { BulkBar } from './bulk-bar';
+import { pinMany } from '../data/bulk-pins';
 import { startBulkChange, type BulkTask } from '../data/bulk-write';
 import { createSelection, selectionKey, type Selection } from '../selection';
 
@@ -17,6 +18,19 @@ jest.mock('../data/bulk-write', () => ({
   startBulkChange: jest.fn(),
   readTasksAgain: (_action: string, items: unknown) => Promise.resolve(items),
 }));
+jest.mock('../data/bulk-pins', () => ({ pinMany: jest.fn() }));
+const mockDate = jest.fn();
+let mockApplyDate: (kind: 'due', ms: number | null, hasTime: boolean) => void;
+jest.mock('@/features/tasks/components/date-sheet', () => {
+  const R = require('react');
+  return {
+    DateSheet: ({ ref, onApply }: { ref: unknown; onApply: typeof mockApplyDate }) => {
+      R.useImperativeHandle(ref, () => ({ present: mockDate }));
+      mockApplyDate = onApply;
+      return null;
+    },
+  };
+});
 jest.mock('@/components/ui/sheet-queue', () => ({
   ...jest.requireActual('@/components/ui/sheet-queue'),
   runAfterSheetsClose: (fn: () => void) => fn(),
@@ -47,8 +61,18 @@ jest.mock('@/features/members/hooks/use-person-directory', () => ({
 jest.mock('@/features/tasks/data/task-actions', () => ({
   setAssignees: jest.fn(),
   unassignMe: jest.fn(),
+  setDate: jest.fn(),
+  setPriority: jest.fn(),
+  setTags: jest.fn(),
 }));
-jest.mock('@/data', () => ({ fetchTask: jest.fn(), newId: () => 'op' }));
+let mockPinned = new Set<string>();
+jest.mock('@/data', () => ({
+  fetchTask: jest.fn(),
+  newId: () => 'op',
+  createTag: jest.fn(),
+  usePinLookup: () => ({ projects: new Set(), tasks: mockPinned, pins: [] }),
+  taskDueMs: jest.requireActual('@/data/dates').taskDueMs,
+}));
 jest.mock(
   '@/components/ui/alert-dialog',
   () => require('@/features/tasks/__fixtures__/stubs').alertDialogStub,
@@ -110,6 +134,7 @@ const theirs = (id: string): BulkTask => ({
 beforeEach(() => {
   jest.clearAllMocks();
   mockPicked = undefined;
+  mockPinned = new Set();
   Dimensions.set({ window: { width: 900, height: 800, scale: 2, fontScale: 1 } });
   useAuthStore.setState({ pid: 'me' });
 });
@@ -173,8 +198,10 @@ describe('BulkBar (KD-48)', () => {
     expect(screen.queryByTestId(T.changeStatus)).toBeNull();
     await fireEvent.press(screen.getByTestId(T.more));
     expect(
-      screen.getByText('To change the Status, select tasks from one project only.'),
+      screen.getByText('To change the Status or tags, select tasks from one project only.'),
     ).toBeOnTheScreen();
+    expect(screen.queryByTestId(T.tags)).toBeNull();
+    expect(screen.getByTestId(T.due)).toBeOnTheScreen();
   });
 
   it('with one task ticked uses its ordinary actions, and More has the rest of its menu', async () => {
@@ -392,6 +419,136 @@ describe('BulkBar (KD-48)', () => {
       await fireEvent.press(screen.getByTestId(T.more));
       expect(screen.queryByTestId(T.unassign)).toBeNull();
       expect(screen.queryByTestId(T.unassignMe)).toBeNull();
+    });
+  });
+
+  describe('Due date, Priority, Tags and Pin (KD-60)', () => {
+    const noon = (y: number, m: number, d: number) => new Date(y, m, d, 12).getTime();
+    const dueOn = (day: string, extra: Partial<TaskDoc> = {}) => ({
+      dueAt: Date.parse(`${day}T12:00:00Z`) as never,
+      dueDate: day,
+      ...extra,
+    });
+    const press = async (id: string) => {
+      await fireEvent.press(screen.getByTestId(T.more));
+      await fireEvent.press(screen.getByTestId(id));
+    };
+    const requested = () =>
+      started.mock.calls.map(([r]) => {
+        const { action, fields, items, skipped } = r as {
+          action: string;
+          fields: unknown;
+          items: BulkTask[];
+          skipped: number;
+        };
+        return { action, fields, ids: items.map((i) => i.task.id), skipped };
+      });
+
+    it('sets a day on all, keeping times; says so when a task has one', async () => {
+      const timed = { dueAt: noon(2026, 11, 28) as never, dueHasTime: true };
+      const { selection, element } = setup([mine('a', dueOn('2026-12-28')), mine('b', timed)]);
+      await render(element);
+      await press(T.due);
+      expect(mockDate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          valueMs: noon(2026, 11, 28),
+          hasTime: false,
+          several: expect.objectContaining({ note: 'Tasks that have a time keep it.' }),
+        }),
+      );
+      await act(async () => mockApplyDate('due', noon(2027, 0, 2), false));
+      await act(async () => mockApplyDate('due', new Date(2027, 0, 2, 9, 5).getTime(), true));
+      expect(requested().map((r) => r.fields)).toEqual([
+        { due: { kind: 'day', day: '2027-01-02', time: null } },
+        { due: { kind: 'day', day: '2027-01-02', time: '09:05' } },
+      ]);
+      expect(selection.store.getState().active).toBe(false);
+    });
+
+    it('asks before removing the date of repeating tasks', async () => {
+      const recurrence = { freq: 'weekly' } as never;
+      const items = [
+        mine('a', dueOn('2026-12-28', { recurrence })),
+        mine('b', dueOn('2026-12-29')),
+      ];
+      await render(setup(items).element);
+      await press(T.due);
+      await act(async () => mockApplyDate('due', null, false));
+      expect(started).not.toHaveBeenCalled();
+      expect(screen.getByText('Remove the due date of 2 tasks?')).toBeOnTheScreen();
+      expect(
+        screen.getByText('1 of them repeats. Without a due date it stops repeating.'),
+      ).toBeOnTheScreen();
+      await fireEvent.press(screen.getByTestId(T.confirm));
+      expect(requested()[0]).toMatchObject({ action: 'due', fields: { due: { kind: 'clear' } } });
+    });
+
+    it('moves by days, earlier or later; tasks without a date are skipped, after asking', async () => {
+      await render(setup([mine('a', dueOn('2026-12-28')), mine('b')]).element);
+      await press(T.due);
+      const [open] = mockDate.mock.calls[0] as [{ several: { move: { onPress(): void } } }];
+      await act(async () => open.several.move.onPress());
+      await fireEvent.press(screen.getByTestId(T.moveDaysTo('earlier')));
+      await fireEvent.press(screen.getByTestId(T.moveDaysQuick(7)));
+      await fireEvent.press(screen.getByTestId(`${T.moveDaysCount}-increase`));
+      await fireEvent.press(screen.getByTestId(T.moveDaysDone));
+      expect(screen.getByText('Change the due date of 1 of 2 tasks?')).toBeOnTheScreen();
+      expect(screen.getByText('1 is skipped: it has no due date.')).toBeOnTheScreen();
+      await fireEvent.press(screen.getByTestId(T.confirm));
+      expect(requested()).toEqual([
+        { action: 'due', fields: { due: { kind: 'move', days: -8 } }, ids: ['a'], skipped: 1 },
+      ]);
+    });
+
+    it('offers no moving when none has a date', async () => {
+      await render(setup([mine('a'), mine('b')]).element);
+      await press(T.due);
+      expect(mockDate).toHaveBeenCalledWith(
+        expect.objectContaining({ several: { move: null, note: null } }),
+      );
+    });
+
+    it('sets the Priority on the tasks that have another one', async () => {
+      await render(setup([mine('a', { priority: 'high' }), mine('b')]).element);
+      await press(T.priority);
+      await fireEvent.press(screen.getByTestId(TestIds.task.priorityOption('high')));
+      expect(requested()).toEqual([
+        { action: 'priority', fields: { priority: 'high' }, ids: ['b'], skipped: 0 },
+      ]);
+    });
+
+    it('one task is saved as from its own page', async () => {
+      const { selection, element } = setup([mine('a')]);
+      await render(element);
+      await press(T.priority);
+      await fireEvent.press(screen.getByTestId(TestIds.task.priorityOption('low')));
+      expect(taskActions.setPriority).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'a' }),
+        'low',
+      );
+      expect(started).not.toHaveBeenCalled();
+      expect(selection.store.getState().active).toBe(false);
+    });
+
+    it('pins those not pinned yet, also for a Viewer; Unpin when all are', async () => {
+      mockPinned = new Set(['shop/c']);
+      const view = await render(setup([theirs('c'), theirs('d')]).element);
+      await press(T.pin);
+      expect(pinMany).toHaveBeenCalledWith([expect.objectContaining({ id: 'd' })], true, []);
+      await view.unmount();
+
+      mockPinned = new Set(['shop/c', 'shop/d']);
+      const { selection, element } = setup([theirs('c'), theirs('d')]);
+      await render(element);
+      await fireEvent.press(screen.getByLabelText('Unpin'));
+      expect((pinMany as jest.Mock).mock.calls[1]?.slice(1)).toEqual([false, []]);
+      expect(selection.store.getState().active).toBe(false);
+    });
+
+    it('is not for a Viewer, except Pin', async () => {
+      await render(setup([theirs('c'), theirs('d')]).element);
+      await fireEvent.press(screen.getByTestId(T.more));
+      for (const id of [T.due, T.priority, T.tags]) expect(screen.queryByTestId(id)).toBeNull();
     });
   });
 });

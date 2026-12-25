@@ -1,11 +1,10 @@
 # Tour step (M1): J4 Filter sheet (filter icon of the F-5h bar).
 appId: com.karyavali.app
 ---
-- tapOn:
-    id: 'people-picker.cancel'
+- back
 - extendedWaitUntil:
     notVisible:
-      id: 'people-picker.sheet'
+      id: 'date-picker.sheet'
     timeout: 10000
 - tapOn:
     id: 'bulk.stop'

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, first-time setup, a project, tasks, mouse
- * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign; `KV_OLD_RULES=1` leaves out saving many at once, for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, notes
+ * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign, KD-60: Due date, Priority, Tags, Pin; `KV_OLD_RULES=1` leaves out saving many at once, for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, notes
  * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, photo viewer (KD-55), PDF in the viewer (KD-33), search, reload, history (Back), archive
  * and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
@@ -624,34 +624,133 @@ try {
     await bulk('bar').waitFor({ state: 'detached' });
     await mineIs('Beta', false);
   });
-  // Needs the KD-59 rules; KV_OLD_RULES=1 leaves it out against a project that has older ones.
+  await step('assign, unassign and leave several at once (KD-59)', async () => {
+    const three = ['Alpha', 'Beta', 'Gamma'];
+    await tick(three);
+    await act('assign');
+    await pickMe();
+    await text('Changed 3 tasks').waitFor();
+    await page.waitForTimeout(2500);
+    await page.reload();
+    for (const title of three) await mineIs(title, true);
+    await tick(three);
+    await act('unassign');
+    await text('On 3 of 3 tasks').waitFor();
+    await dialog().getByRole('checkbox', { name: /^You/ }).click();
+    await id('bulk.unassign-done').click();
+    await text('Changed 3 tasks').waitFor();
+    await mineIs('Alpha', false);
+    await tick(three);
+    await act('assign');
+    await pickMe();
+    await bulk('bar').waitFor({ state: 'detached' });
+    await tick(three);
+    await act('unassign-me');
+    await text('Unassign yourself from 3 tasks?').waitFor();
+    await bulk('confirm').click();
+    await bulk('bar').waitFor({ state: 'detached' });
+    for (const title of three) await mineIs(title, false);
+    assert.equal(await page.getByText("couldn't be changed").count(), 0);
+  });
+  // ---------- KD-60: Due date, Priority, Tags, Pin ----------
+  /** The row in List says this (its label has the date, Priority and tags). */
+  const says = (title, words) =>
+    page
+      .locator(`[data-testid^="list-view.row-"][aria-label*="${title}"][aria-label*="${words}"]`)
+      .waitFor();
+  const saysNot = (title, words) =>
+    page
+      .locator(`[data-testid^="list-view.row-"][aria-label*="${title}"][aria-label*="${words}"]`)
+      .waitFor({ state: 'detached' });
+  const closeSheet = async () => {
+    await page.keyboard.press('Escape');
+    await dialog().waitFor({ state: 'detached' });
+  };
+  const three = ['Alpha', 'Beta', 'Gamma'];
+  await step('Due date, Priority and Tags of ticked tasks; Pin and Unpin (KD-60)', async () => {
+    await tick(['Beta']);
+    await act('priority');
+    await id('task.priority-option-high').click();
+    await bulk('bar').waitFor({ state: 'detached' });
+    await says('Beta', 'High');
+    await tick(['Beta', 'Gamma']);
+    await act('due');
+    // Neither has a date: there is nothing to move.
+    await id('date-picker.sheet').waitFor();
+    assert.equal(await id('date-picker.move-by-days').count(), 0);
+    await closeSheet();
+    await selected(2);
+    await act('tags');
+    await id('tag-picker.sheet').waitFor();
+    await closeSheet();
+    await selected(2);
+    await bulk('stop').click();
+    await tick(three);
+    await act('pin');
+    await text('Pinned 3 tasks').waitFor();
+    await tick(three);
+    await bulk('more').click();
+    assert.equal(await bulk('pin').innerText(), 'Unpin');
+    await bulk('pin').click();
+    await text('Unpinned 3 tasks').waitFor();
+  });
+  // Needs the KD-60 rules; KV_OLD_RULES=1 leaves it out against a project that has older ones.
   if (!process.env.KV_OLD_RULES)
-    await step('assign, unassign and leave several at once (KD-59)', async () => {
-      const three = ['Alpha', 'Beta', 'Gamma'];
+    await step('set, move and clear dates, Priority and tags of several (KD-60)', async () => {
       await tick(three);
-      await act('assign');
-      await pickMe();
+      await act('due');
+      await id('date-picker.today').click();
       await text('Changed 3 tasks').waitFor();
+      for (const title of three) await says(title, 'Today');
+      await tick(three);
+      await act('due');
+      await id('date-picker.move-by-days').waitFor();
+      await page.waitForTimeout(300);
+      await shot('due-many');
+      await id('date-picker.move-by-days').click();
+      await id('bulk.move-days-done').waitFor();
+      await page.waitForTimeout(300);
+      await shot('move-by-days');
+      await id('bulk.move-days-done').click();
+      for (const title of three) await says(title, 'Tomorrow');
+      await tick(three);
+      await act('priority');
+      await id('task.priority-option-high').click();
+      // Beta has it already.
+      await text('Changed 2 tasks').waitFor();
+      for (const title of three) await says(title, 'High');
+      await tick(['Alpha', 'Beta']);
+      await act('tags');
+      await id('tag-picker.search').fill('garden');
+      await id('tag-picker.create').click();
+      await id('tag-picker.done').click();
+      for (const title of ['Alpha', 'Beta']) await says(title, 'garden');
+      // Saved, not only shown.
       await page.waitForTimeout(2500);
       await page.reload();
-      for (const title of three) await mineIs(title, true);
+      for (const title of three) await says(title, 'Tomorrow');
+      for (const title of ['Alpha', 'Beta']) await says(title, 'garden');
       await tick(three);
-      await act('unassign');
-      await text('On 3 of 3 tasks').waitFor();
-      await dialog().getByRole('checkbox', { name: /^You/ }).click();
-      await id('bulk.unassign-done').click();
-      await text('Changed 3 tasks').waitFor();
-      await mineIs('Alpha', false);
+      await act('tags');
+      const garden = dialog().getByRole('checkbox', { name: /^garden/ });
+      await text('On 2 of 3 tasks').waitFor();
+      assert.equal(await garden.getAttribute('aria-checked'), 'mixed');
+      await page.waitForTimeout(300);
+      await shot('tags-many');
+      await garden.click();
+      await garden.click();
+      await id('tag-picker.done').click();
+      for (const title of ['Alpha', 'Beta']) await saysNot(title, 'garden');
       await tick(three);
-      await act('assign');
-      await pickMe();
-      await bulk('bar').waitFor({ state: 'detached' });
+      await act('due');
+      await id('date-picker.no-date').click();
       await tick(three);
-      await act('unassign-me');
-      await text('Unassign yourself from 3 tasks?').waitFor();
-      await bulk('confirm').click();
-      await bulk('bar').waitFor({ state: 'detached' });
-      for (const title of three) await mineIs(title, false);
+      await act('priority');
+      await id('task.priority-option-none').click();
+      for (const title of three) {
+        await saysNot(title, 'Tomorrow');
+        await saysNot(title, 'High');
+      }
       assert.equal(await page.getByText("couldn't be changed").count(), 0);
     });
   await step('back to the board', async () => {

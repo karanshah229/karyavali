@@ -156,6 +156,7 @@ Same pattern as M1/M2a. First run on b5212f5 (2026-12-05); results and open app 
 | `kd57-select.yaml` | m1, board | KD-57: hold a card selects it, a tap adds another, nothing opens; Change Status and Complete change both at once, Reopen brings them back; More with one ticked has Archive and Delete; Back stops selecting. Needs the KD-57 rules on karyavali-dev |
 | `kd58-archive-delete-restore.yaml` | m1, board | KD-58: two tasks at once: Archive (asks; Cancel keeps the selection) → J9, hold and tap to select → Restore; Delete (asks) → J10 → Restore. Needs the KD-58 rules on karyavali-dev |
 | `kd59-bulk-assign.yaml` | m1, board, members | KD-59: two tasks at once: Assign (nobody ticked, "People already assigned stay") to You, then Ravi Contact; Unassign Ravi ("On 2 of 2 tasks"); Unassign me (asks). Needs the KD-59 rules on karyavali-dev |
+| `kd60-bulk-fields.yaml` | m1, board | KD-60: two tasks at once: due tomorrow, moved 7 days later, Priority High, a new tag, no date, Pin and Unpin. Needs the KD-60 rules on karyavali-dev |
 | `kd49-nudge-everyone.yaml` | m2b, project, two-user | KD-49: J3 ⋯ "Nudge everyone" dimmed with nothing to nudge; user 1 adds Ravi Contact as a Member and two tasks for him (one also for Not Joined Contact); the item says "Remind 1 person about their open tasks", the confirm "Nudge 1 person about 2 open tasks?" (Cancel sends nothing), Nudge → alert "Nudged 1 person" with the WhatsApp offer ("Not now"); the item and T3's Nudge are then dimmed; user 2 has ONE Inbox row "… nudged you about 2 tasks in …" that opens the project filtered to them |
 | `m3-views.yaml` | m3, board | More ▾ → Table (rows, "2 tasks"), Calendar ("No due date · 1"), Swimlanes, back to Board |
 | `m3-time-repeat.yaml` | m3, task | T20 30m from Add details (total, entry, T3 row); T21 Every day → "Repeats …"; complete → "Next one: …" and a new open card |
@@ -261,7 +262,10 @@ so the item opens the list without sending). Both projects are made once per dev
 never sends a nudge, so the item is never dimmed. Step 46 closes the list. Step 45's menu now
 also lists "Nudge everyone" (dimmed on Tour board: nobody else is assigned there).
 
-KD-59: `154-select-assign` cancels that question and shows the People picker for the two tasks (step 16
+KD-60: `155-select-due` closes that picker and shows the Due date sheet for the two tasks (step 16 closes
+it). Nothing is saved. "Move by days" is only there when a task has a date, so the tour has no picture of it.
+
+KD-59: `154-select-assign` cancels that question and shows the People picker for the two tasks (step 155
 closes it).
 
 KD-58: `153-select-delete` shows the question for two tasks (step 154 cancels it) and
