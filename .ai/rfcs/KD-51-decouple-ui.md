@@ -1,6 +1,6 @@
 # KD-51 · Decouple UI
 
-**Task:** KD-51 · **Status:** In review · **Started:** 2026-12-24 · **PR:** (link) · **Approved:** (not yet)
+**Task:** KD-51 · **Status:** In review · **Started:** 2026-12-24 · **PR:** [#56](https://github.com/karanshah229/karyavali/pull/56) · **Approved:** (not yet)
 
 **Recommendation:** go for a shared core with a separate web app, but in two steps. First separate the core inside
 today's app and build **two real screens** in plain React (slices 1 and 2, roughly two to three weeks). Then compare
