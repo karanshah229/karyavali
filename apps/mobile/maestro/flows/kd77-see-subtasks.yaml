@@ -50,8 +50,10 @@ tags:
       TITLE: 'Train ${RUN}'
 
 - runFlow: ../subflows/as-user-2.yaml
-- extendedWaitUntil:
-    visible: 'Trip ${RUN}.*'
+# Below the other tasks without a due date.
+- scrollUntilVisible:
+    element: 'Trip ${RUN}.*'
+    direction: DOWN
     timeout: 90000
 # Not theirs, so not in My Tasks.
 - assertNotVisible: 'Train ${RUN}.*'
