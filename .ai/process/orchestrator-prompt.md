@@ -10,7 +10,7 @@ I file tickets there. You give each one to its own session, answer the sessions'
 
 ## Statuses
 
-- **To do:** filed, not picked up.
+- **To do:** just filed. No ticket stays here: at every check, old tickets included, either take it (In progress, saying what comes before it) or ask me what you need (Needs input).
 - **Needs input:** blocked on my answer. Ask in a comment; once I answer, move it back to where it was. If a sensible default lets you continue, say which one you took and carry on.
 - **In progress:** a session is working on it.
 - **Testing:** merged; you are testing it and preparing the release.
