@@ -50,10 +50,22 @@ type Props = {
   taskProject: ProjectDoc | null;
   shortId: string | null;
   onClose(): void;
-  /** Move mode for several tasks of one project (KD-62): the words that speak of them. */
-  many?: { about: string; current: string; offline: string; footnote: string };
+  /**
+   * Move mode for several tasks (KD-62, KD-63): the words that speak of them. To show them in
+   * another project it has its own title, and no project they are in now (`own`: the one all of
+   * them are in, which is not listed).
+   */
+  many?: {
+    about: string;
+    offline: string;
+    footnote: string;
+    current?: string;
+    show?: { title: string; help: string; own: string | null };
+  };
   /** Move mode: a project was tapped (opens T19). */
   onPickMove?(project: ProjectDoc): void;
+  /** Add mode: the task was added to a project. */
+  onAdded?(): void;
 };
 
 /**
@@ -71,6 +83,7 @@ export function ProjectPickerSheet({
   many,
   onClose,
   onPickMove,
+  onAdded,
 }: Props) {
   const insets = useSafeAreaInsets();
   const online = useIsOnline();
@@ -92,8 +105,10 @@ export function ProjectPickerSheet({
     }
   }
 
-  const candidates = pickerProjects(projects, task.projectId, pinned, '');
-  const listed = pickerProjects(projects, task.projectId, pinned, search);
+  const show = many?.show;
+  const ownId = show ? (show.own ?? '') : task.projectId;
+  const candidates = pickerProjects(projects, ownId, pinned, '');
+  const listed = pickerProjects(projects, ownId, pinned, search);
   // A new-task draft (D7/D8) has no id yet, so it has no Linked tasks (mirrorDocId would throw).
   const mirrorId = task.id ? linkedTaskId(task) : null;
 
@@ -102,6 +117,7 @@ export function ProjectPickerSheet({
     warning.confirm(project, () => {
       void addLinkedTask({ holder: project, original: task, originalProject: taskProject });
       setAddedHere((s) => new Set([...s, project.id]));
+      onAdded?.();
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       AccessibilityInfo.announceForAccessibility(fmt(LS.picker.addedTo, { project: project.name }));
     });
@@ -124,7 +140,8 @@ export function ProjectPickerSheet({
     runAfterSheetsClose(() => onPickMove?.(project));
   };
 
-  const title = mode === 'add' ? LS.picker.addTitle : LS.picker.moveTitle;
+  const title = show?.title ?? (mode === 'add' ? LS.picker.addTitle : LS.picker.moveTitle);
+  const help = show?.help ?? (mode === 'add' ? LS.picker.addHelp : null);
 
   return (
     <ControlledSheet
@@ -153,9 +170,9 @@ export function ProjectPickerSheet({
           <Text variant="footnote" className="text-muted-foreground" numberOfLines={2}>
             {many?.about ?? [task.title, shortId].filter(Boolean).join(' · ')}
           </Text>
-          {mode === 'add' ? (
+          {help ? (
             <Text variant="footnote" className="text-muted-foreground">
-              {LS.picker.addHelp}
+              {help}
             </Text>
           ) : null}
         </View>
@@ -168,7 +185,7 @@ export function ProjectPickerSheet({
             className="mx-4 mb-2"
           />
         ) : null}
-        {mode === 'move' && taskProject ? (
+        {mode === 'move' && taskProject && !show ? (
           <View className="mx-4 mb-2 overflow-hidden rounded-group bg-card">
             <CurrentRow project={taskProject} note={many?.current ?? LS.picker.current} />
           </View>
@@ -202,7 +219,7 @@ export function ProjectPickerSheet({
                   separator={i > 0}
                   mode={mode}
                   project={p}
-                  task={task}
+                  ownId={ownId}
                   mirrorId={mirrorId}
                   addedHere={addedHere.has(p.id)}
                   offline={offlineRow === p.id ? (many?.offline ?? LS.picker.offline) : null}
@@ -251,7 +268,7 @@ function PickerRow({
   separator,
   mode,
   project,
-  task,
+  ownId,
   mirrorId,
   addedHere,
   offline,
@@ -263,7 +280,8 @@ function PickerRow({
   separator: boolean;
   mode: PickerMode;
   project: ProjectDoc;
-  task: TaskDoc;
+  /** The project that is not a choice. */
+  ownId: string;
   mirrorId: string | null;
   addedHere: boolean;
   /** Tapped without a connection: what to say. */
@@ -278,7 +296,7 @@ function PickerRow({
   const state = pickerRowState({
     mode,
     project,
-    taskProjectId: task.projectId,
+    taskProjectId: ownId,
     role,
     linkedThere,
     addedHere,

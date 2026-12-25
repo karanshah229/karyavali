@@ -79,33 +79,3 @@ export function bulkMoveLines(input: {
   if (all.some((t) => (t.mirrorCount ?? 0) > 0)) lines.push(M.linked);
   return { title, lines };
 }
-
-/** Why the server could not move a task (its codes; an unknown one: something went wrong). */
-export function moveReason(code: string): string {
-  const R = BKS.moveJob.reason;
-  return code in R ? R[code as keyof typeof R] : R.failed;
-}
-
-/** How many tasks a message names. */
-const NAMED = 3;
-
-/** The end of a job: "Moved 247 tasks to Garden. 3 couldn't be moved." and which. */
-export function moveResult(
-  job: { done: number; failed: number; toProjectName: string },
-  failures: readonly { title: string; code: string }[],
-): { text: string; detail: string | null } {
-  const M = BKS.moveJob;
-  const moved = plural(
-    job.done,
-    { one: M.movedOne, other: M.moved },
-    { project: job.toProjectName },
-  );
-  if (job.failed === 0) return { text: moved, detail: null };
-  const failed = plural(job.failed, { one: M.failedOne, other: M.failed });
-  const named = failures
-    .slice(0, NAMED)
-    .map((f) => [f.title, moveReason(f.code)].filter(Boolean).join(': '));
-  const rest = job.failed - named.length;
-  if (named.length > 0 && rest > 0) named.push(fmt(M.andMore, { n: formatNumber(rest) }));
-  return { text: `${moved}. ${failed}`, detail: named.length ? named.join('\n') : null };
-}

@@ -1,0 +1,116 @@
+# KD-63 (ux-spec 9.9a) on one device. Two tasks ticked together are copied to another project, then
+# shown there as Linked tasks, both as server jobs. Nobody else is in that project, so the privacy
+# alert does not show. Needs the KD-63 version of `startBulkJob`, `onBulkJobRun` and `onTaskWrite`
+# on karyavali-dev.
+appId: com.karyavali.app
+name: KD-63 - Copy and show several
+tags:
+  - m3
+  - board
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Copy target ${RUN}'
+      KEY: '${"CT" + RUNKEY.substring(0, 3)}'
+- runFlow: ../subflows/m1/open-projects.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Copy many ${RUN}'
+      KEY: '${"CM" + RUNKEY.substring(0, 3)}'
+
+- runFlow:
+    file: ../subflows/m1/add-tasks.yaml
+    env:
+      TITLE_A: 'First ${RUN}'
+      TITLE_B: 'Second ${RUN}'
+- runFlow:
+    file: ../subflows/m1/card-select.yaml
+    env:
+      TITLE: 'First ${RUN}'
+- tapOn: 'Second ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '2 selected'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.more'
+- waitForAnimationToEnd
+- tapOn:
+    id: 'bulk.copy'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.copy-sheet'
+    timeout: 10000
+- tapOn:
+    id: 'copy.project'
+- scrollUntilVisible:
+    element:
+      id: 'copy.project-option-.*'
+      text: 'Copy target ${RUN}.*'
+    direction: DOWN
+- tapOn:
+    id: 'copy.project-option-.*'
+    text: 'Copy target ${RUN}.*'
+- waitForAnimationToEnd
+- takeScreenshot: kd63-01-copy
+- tapOn:
+    id: 'copy.create'
+- extendedWaitUntil:
+    visible: 'Copied 2 tasks to Copy target ${RUN}'
+    timeout: 60000
+- takeScreenshot: kd63-02-copied
+- assertVisible: 'First ${RUN}.*'
+
+- runFlow:
+    file: ../subflows/m1/card-select.yaml
+    env:
+      TITLE: 'First ${RUN}'
+- tapOn: 'Second ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '2 selected'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.more'
+- waitForAnimationToEnd
+- tapOn:
+    id: 'bulk.show-in'
+- extendedWaitUntil:
+    visible:
+      id: 'project-picker.sheet'
+    timeout: 10000
+- takeScreenshot: kd63-03-show-in
+- tapOn:
+    id: 'project-picker.row-.*'
+    text: 'Copy target ${RUN}.*'
+- extendedWaitUntil:
+    visible: 'Added 2 tasks to Copy target ${RUN}'
+    timeout: 60000
+- takeScreenshot: kd63-04-added
+- runFlow: ../subflows/m1/archive-project.yaml
+
+- tapOn: 'Inbox.*'
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.row-.*'
+      text: '.*Added 2 tasks to Copy target ${RUN}.*'
+    timeout: 30000
+- assertVisible:
+    id: 'inbox.row-.*'
+    text: '.*Copied 2 tasks to Copy target ${RUN}.*'
+- tapOn:
+    id: 'inbox.row-.*'
+    text: '.*Added 2 tasks to Copy target ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 20000
+- assertVisible: 'First ${RUN}.*'
+- assertVisible: 'Second ${RUN}.*'
+- takeScreenshot: kd63-05-target
+- runFlow: ../subflows/m1/archive-project.yaml

@@ -10,157 +10,32 @@ import { getApps } from 'firebase-admin/app';
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  defaultColumns,
-  type BulkJob,
-  type BulkJobFailure,
-  type BulkListTask,
-  type StartBulkJobResult,
-} from '@karyavali/shared';
+import { type StartBulkJobResult } from '@karyavali/shared';
 import { moveWork } from '../../src/jobs/move';
 import { JobBusy, runJob } from '../../src/jobs/service';
 import type { JobWork } from '../../src/jobs/work';
 import { moveTaskSteps } from '../../src/tasks/move';
+import { cleanup, db, expectStatus, PROJECT_ID, waitFor, type TestUser } from './helpers';
 import {
-  cleanup,
-  clearFirestore,
-  db,
-  expectStatus,
-  nextPhone,
-  PROJECT_ID,
-  signUp,
-  waitFor,
-  type TestUser,
-} from './helpers';
+  addTasks,
+  failuresOf,
+  finished,
+  get,
+  jobOf,
+  listOf,
+  rows,
+  setProject,
+  setRole,
+  signUpAll,
+  task,
+  who,
+  writeJob,
+  type Doc,
+} from './job-helpers';
 
 let alice: TestUser;
 let bob: TestUser;
 let carol: TestUser;
-type Doc = Record<string, unknown>;
-
-const get = async (path: string): Promise<Doc | null> => (await db.doc(path).get()).data() ?? null;
-const task = (project: string, id: string) => get(`projects/${project}/tasks/${id}`);
-const jobOf = (id: string) => get(`people/${alice.pid}/bulkJobs/${id}`) as Promise<BulkJob | null>;
-const rows = async (pid: string, type: string) =>
-  (await db.collection(`people/${pid}/inbox`).where('type', '==', type).get()).docs;
-const listOf = async (pid: string, itemId: string) =>
-  (
-    await db.collection(`people/${pid}/inbox/${itemId}/taskPages`).orderBy('index').get()
-  ).docs.flatMap((d) => d.get('tasks') as BulkListTask[]);
-const failuresOf = async (id: string) =>
-  (
-    await db.collection(`people/${alice.pid}/bulkJobs/${id}/failures`).orderBy('index').get()
-  ).docs.map((d) => d.data() as BulkJobFailure);
-const finished = (id: string, ms = 60_000) =>
-  waitFor(
-    async () => {
-      const j = await jobOf(id);
-      return j?.state === 'done' ? j : null;
-    },
-    `job ${id}`,
-    ms,
-  );
-
-/** Alice owns every project; Bob is a Member of it. */
-async function setProject(id: string, name: string, key: string, o: Doc = {}): Promise<void> {
-  await db.doc(`projects/${id}`).set({
-    name,
-    key,
-    nextNumber: 1,
-    ownerId: alice.pid,
-    memberIds: [alice.pid, bob.pid],
-    columns: defaultColumns(),
-    tags: {},
-    defaultCompletionMode: 'any',
-    archived: false,
-    createdAt: FieldValue.serverTimestamp(),
-    updatedAt: FieldValue.serverTimestamp(),
-    lastModifiedBy: alice.pid,
-    ...o,
-  });
-  for (const [pid, role] of [
-    [alice.pid, 'owner'],
-    [bob.pid, 'member'],
-  ] as const)
-    await setRole(id, pid, role);
-}
-const setRole = (project: string, pid: string, role: string) =>
-  db.doc(`projects/${project}/members/${pid}`).set({
-    role,
-    state: 'active',
-    addedBy: alice.pid,
-    addedAt: FieldValue.serverTimestamp(),
-    via: 'invite',
-  });
-
-const taskDoc = (id: string, o: Doc = {}) => ({
-  kind: 'task',
-  title: `Task ${id}`,
-  description: '',
-  columnId: 'todo',
-  statusCategory: 'open',
-  order: 'a0',
-  priority: null,
-  tagIds: [],
-  assigneeIds: [],
-  completion: { mode: 'any', doneBy: {} },
-  creatorId: alice.pid,
-  archived: false,
-  deletedAt: null,
-  parentId: null,
-  createdAt: FieldValue.serverTimestamp(),
-  updatedAt: FieldValue.serverTimestamp(),
-  lastModifiedBy: alice.pid,
-  ...o,
-});
-/** Adds tasks and waits until the server has given each its number. */
-async function addTasks(project: string, ids: readonly string[], o: Doc = {}): Promise<void> {
-  const col = db.collection(`projects/${project}/tasks`);
-  for (let i = 0; i < ids.length; i += 400) {
-    const batch = db.batch();
-    for (const id of ids.slice(i, i + 400)) batch.set(col.doc(id), taskDoc(id, o));
-    await batch.commit();
-  }
-  await waitFor(
-    async () =>
-      (await db.getAll(...ids.map((id) => col.doc(id)))).every(
-        (d) => typeof d.get('number') === 'number',
-      ),
-    `${ids.length} tasks to get numbers`,
-    240_000,
-  );
-}
-
-/** A job as `startBulkJob` leaves it, but without its first run: the test runs it itself. */
-async function writeJob(id: string, from: string, to: string, taskIds: string[]): Promise<void> {
-  const ref = db.doc(`people/${alice.pid}/bulkJobs/${id}`);
-  await ref
-    .collection('pages')
-    .doc('00000')
-    .set({
-      index: 0,
-      tasks: taskIds.map((taskId) => ({ taskId, title: `Task ${taskId}`, shortId: null })),
-    });
-  await ref.set({
-    action: 'move',
-    projectId: from,
-    projectName: from,
-    toProjectId: to,
-    toProjectName: to,
-    total: taskIds.length,
-    done: 0,
-    failed: 0,
-    state: 'running',
-    createdAt: FieldValue.serverTimestamp(),
-    updatedAt: FieldValue.serverTimestamp(),
-    finishedAt: null,
-    next: 0,
-    run: 0,
-    leaseUntilMs: 0,
-    startedAt: -1,
-    attempts: 0,
-  } satisfies BulkJob);
-}
 const run = (jobId: string, work?: JobWork) =>
   runJob(db, { personId: alice.pid, jobId, run: 0 }, work ? { work } : {});
 
@@ -193,12 +68,8 @@ const moveInput = (from: string, to: string, taskId: string) => ({
 });
 
 beforeAll(async () => {
-  await clearFirestore();
-  [alice, bob, carol] = await Promise.all([
-    signUp(nextPhone()),
-    signUp(nextPhone()),
-    signUp(nextPhone()),
-  ]);
+  await signUpAll();
+  ({ alice, bob, carol } = who);
 });
 afterAll(cleanup);
 
@@ -214,7 +85,7 @@ describe('startBulkJob', () => {
       toProjectId: 'jobB',
       taskIds: ['x1'],
     };
-    for (const o of [{ action: 'copy' }, { taskIds: [] }, { taskIds: ['a/b'] }, { jobId: '' }])
+    for (const o of [{ action: 'archive' }, { taskIds: [] }, { taskIds: ['a/b'] }, { jobId: '' }])
       await expectStatus(alice.call('startBulkJob', { ...base, ...o }), 'INVALID_ARGUMENT');
     await expectStatus(carol.call('startBulkJob', base), 'FAILED_PRECONDITION');
     await setRole('jobB', bob.pid, 'viewer');

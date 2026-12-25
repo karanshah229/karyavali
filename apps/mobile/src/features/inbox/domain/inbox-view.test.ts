@@ -453,6 +453,20 @@ describe('KD-62 moving many tasks', () => {
     expect(say('bulk_job_done', null, { ...mine, taskCount: 247, failedCount: 3 })).toBe(
       'Moved 247 of 250 tasks to Garden',
     );
+    // KD-63: the same row for copies and Linked tasks.
+    const some = { ...mine, taskCount: 247, failedCount: 3 };
+    expect(say('bulk_job_done', null, { ...mine, jobAction: 'copy', taskCount: 1 })).toBe(
+      'Copied 1 task to Garden',
+    );
+    expect(say('bulk_job_done', null, { ...some, jobAction: 'copy' })).toBe(
+      'Copied 247 of 250 tasks to Garden',
+    );
+    expect(say('bulk_job_done', null, { ...mine, jobAction: 'link', taskCount: 12 })).toBe(
+      'Added 12 tasks to Garden',
+    );
+    expect(say('bulk_job_done', null, { ...some, jobAction: 'link' })).toBe(
+      'Added 247 of 250 tasks to Garden',
+    );
   });
 
   it('opens the tasks that could not be moved, else the project', () => {

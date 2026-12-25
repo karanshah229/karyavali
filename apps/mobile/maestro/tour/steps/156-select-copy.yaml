@@ -1,0 +1,18 @@
+# Tour step (KD-63): Make a copy for two tasks. Nothing is copied: the next step closes it.
+appId: com.karyavali.app
+---
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'date-picker.sheet'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.more'
+- waitForAnimationToEnd
+- tapOn:
+    id: 'bulk.copy'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.copy-sheet'
+    timeout: 15000
+- waitForAnimationToEnd

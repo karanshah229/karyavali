@@ -654,9 +654,9 @@ Every target is 48 dp. **Filter sheet:** "Saved filters" first (12.14), then the
 
 testIDs: `{place}.search-input`, `{place}.search-clear`, `{place}.filter-button`, `{place}.sort-button` (place: `project`, `my-tasks`, `projects`, `search`; Search keeps `search.input` / `search.clear` for its box); `sort.sheet`, `sort.done`; `saved-filter.item-{filterId}`, `saved-filter.up-{filterId}`, `saved-filter.down-{filterId}`, `saved-filter.more-{filterId}`.
 
-### 9.9a Selecting tasks and the selection bar (KD-48, KD-57 to KD-62)
+### 9.9a Selecting tasks and the selection bar (KD-48, KD-57 to KD-63)
 
-Select many tasks, then change them at once. Design and all 16 actions: `../rfcs/KD-48-bulk-actions.md`. Built so far: Change Status, Complete / Reopen, Assign, Unassign, Unassign me, Nudge, Due date, Priority, Tags, Pin / Unpin, Move to project, Archive / Unarchive, Delete, Restore. Used by J3 (List, Board, Swimlanes, Table), T1 My Tasks, X1 Search, and J9 and J10 (Restore only). Calendar (J15) has no selecting.
+Select many tasks, then change them at once. Design and all 16 actions: `../rfcs/KD-48-bulk-actions.md`. Built so far: Change Status, Complete / Reopen, Assign, Unassign, Unassign me, Nudge, Due date, Priority, Tags, Pin / Unpin, Move to project, Make a copy, Show in another project, Archive / Unarchive, Delete, Restore. Used by J3 (List, Board, Swimlanes, Table), T1 My Tasks, X1 Search, and J9 and J10 (Restore only). Calendar (J15) has no selecting.
 
 | Starts with | Where | Ticked at the start |
 |---|---|---|
@@ -678,7 +678,7 @@ It stops with "×" (label "Stop selecting"), with Back (the browser's Back on we
 
 Places go to Complete, Change Status, Assign, Nudge, Archive, in this order. When one of them is not possible the next takes its place, then the others in the order of More.
 
-**More** (sheet): "Select all {n} shown" (narrow bars), then the actions that have no place in the bar, in the order Nudge, Assign, Unassign, Unassign me, Due date, Priority, Tags, Pin, Move to project, Archive, Delete (last and red). With exactly one task ticked also the rest of that task's menu: Open or Open original, Move up, Move down, Archive, Remove from {project}, Delete. With tasks of several projects a footnote says why Change Status, Tags and Move to project are missing: "To change the Status or tags, or to move tasks, select tasks from one project only."
+**More** (sheet): "Select all {n} shown" (narrow bars), then the actions that have no place in the bar, in the order Nudge, Assign, Unassign, Unassign me, Due date, Priority, Tags, Pin, Move to project, Make a copy, Show in another project, Archive, Delete (last and red). With exactly one task ticked also the rest of that task's menu: Open or Open original, Move up, Move down, Archive, Remove from {project}, Delete. With tasks of several projects a footnote says why Change Status, Tags and Move to project are missing: "To change the Status or tags, or to move tasks, select tasks from one project only."
 
 **While selecting**
 - Anywhere on a row, card or Table row ticks or unticks it. Nothing opens, no Table cell picker, no swipe, no drag.
@@ -731,6 +731,29 @@ Each person gets one Inbox row and one push for all their tasks (16.3). One nudg
 | Not started | "Connect to the internet to move tasks." / "Couldn't move the tasks. Try again." |
 
 A task that can't be moved stays where it was, complete. Rights are checked for each task when its turn comes. The person who moved them also gets an Inbox row with the result (16.3), so it can be read later; it opens the list of the tasks that stayed, each with its reason, or the project. testID `bulk.move`.
+
+**Make a copy (KD-63).** For everyone who can see the task, over any number of projects. One ticked task: T16 as from its own page, offline too. Two or more: T16 without "Title", with one set of choices for all; the server makes the copies, so it needs a connection to start.
+
+| Part | Content |
+|---|---|
+| Project | The project all of them are in, when you are Owner or Member there; else your Default project |
+| INCLUDE | "Subtasks ({n})", on · "Checklists", on · "Assignees", off, with "People not in {project} get access to these tasks only." Each only when a task has some |
+| Note | A line per skip reason (archived, Linked task, project archived) · "Tags not in {project} are left out: {tags}." · the same for fields |
+| Footnote | "Notes, priority, tags, dates and repeat are copied. Comments, History, attachments and time spent are not. Each copy and its original show each other under Relations. You can close the app meanwhile." |
+| Button | "Copy {n} tasks" |
+| Offline, after a tap on the button | "Connect to the internet to copy tasks." in the sheet; the tasks stay ticked |
+
+With "Subtasks" on, a subtask ticked together with its parent goes with it and is not counted. With it off, each ticked subtask is copied by itself. testIDs `bulk.copy`, `bulk.copy-sheet`, `bulk.copy-note`, `bulk.copy-offline`, and those of T16.
+
+**Show in another project (KD-63).** For everyone who can see the tasks, over any number of projects, when there is another project to show them in. Not for a task seen only through one above it. One ticked task: T15 in Add mode, as from its own page. Two or more: T15 with one tap on one project (rows as in Move mode, without "This task is here now"), then:
+
+1. "Show 4 of 6 tasks in Garden?" · "Show", only when some can't: "2 are in Garden already." and a line per skip reason.
+2. The privacy alert T18 in its words for several tasks, once per account for one or many.
+3. The server adds them one by one. Subtasks don't come along; a ticked subtask is shown by itself.
+
+testID `bulk.show-in`.
+
+**Messages of the three server jobs.** As for Move above, in their own words: "Copying 40 of 250 tasks to Garden", "Copied 247 tasks to Garden. 3 couldn't be copied." · "Adding 40 of 250 tasks to Garden", "Added 247 tasks to Garden. 3 couldn't be added." with the reason per task, among them "that project shows it already" and "you can't open it" (then without its title). A task that failed leaves nothing in the target.
 
 **Assign, Unassign, Unassign me (KD-59).** Assign and Unassign are for Owners and Members, Unassign me for every assignee, also a Viewer or someone with the task only.
 
@@ -2201,6 +2224,8 @@ Purpose: choose another project, to add a Linked task or to move the task. One s
 | Add to another project | T3 ⋯ → "Show in another project" | Adds a Linked task to each project you tick |
 | Move to project | T3 ⋯ → "Move to project" | Opens T19 for the project you tap |
 
+For several ticked tasks see 9.9a: Move mode in the plural, and for "Show in another project" the same list with the title "Show in another project", the help line "They show there and stay up to date. Only their own project can change them." and the footnote in the plural. Their own project is left out when they all have the same one (KD-63).
+
 "Show in another project" is shown when you can see the task and are Owner or Member of at least one other unarchived project (Personal counts). "Move to project" is shown to the Owner and Members of the task's project. Neither appears on a Linked task, an archived or deleted task, or a task in an archived project.
 
 Container: medium sheet, expands to large on scroll (iOS detents; Android modal bottom sheet).
@@ -2255,6 +2280,8 @@ Trigger: the first time you add a Linked task (from T15 or T17) into a project t
 | Title | "Show this task in {project}?" (never "Share": that word means WhatsApp, glossary watch-outs) |
 | Body | "Everyone in {project} will see this task's title, status and due date, and the name of its project. Its notes, comments and people stay private." |
 | Buttons | "Add" (preferred, not destructive) · "Cancel" |
+
+For several tasks at once (KD-63): "Show these tasks in {project}?" and "Everyone in {project} will see these tasks' titles, status and due dates, and the names of their projects. Their notes, comments and people stay private." Seen once in either form, it is not shown again.
 
 "Cancel" adds nothing and the warning will show again next time. "Add" adds the task and records that the warning was seen.
 
@@ -2373,7 +2400,7 @@ testIDs: `move-confirm.dialog`, `move-confirm.move`, `move-confirm.cancel`, `tas
 
 ### 12A.8 T16 Make a copy (sheet) and the Clones relation (C12, C5)
 
-Purpose: start a new task from an existing one, in this project or another. Entry: T3 ⋯ → "Make a copy" (anyone who can see the task and is Owner or Member of an unarchived project). Not on Linked tasks: use "Open original" first.
+Purpose: start a new task from an existing one, in this project or another. Entry: T3 ⋯ → "Make a copy" (anyone who can see the task and is Owner or Member of an unarchived project). Not on Linked tasks: use "Open original" first. Several tasks at once: 9.9a (KD-63).
 
 Container: medium sheet; keyboard down until the title is tapped.
 
@@ -3881,6 +3908,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | Several tasks moved or completed in one change (KD-57) | Whoever would be told about each task singly; ONE row and push per person for the whole change. One task for that person: today's row for it | {actor} · {n} tasks | The first titles | **{actor}** moved {n} tasks to **{status}** / changed the Status of {n} tasks (several Statuses) / completed {n} tasks. Opens the list of those tasks (9.9a) | Task status |
 | Several tasks moved to another project at once (KD-62) | Assignees and creators, except the person who moves; ONE row per person. One task for that person: as for a single move | — | — | **{actor}** moved {n} tasks to **{project}**. Opens the list of those tasks | Inbox only |
 | Your move of several tasks ended (KD-62) | The person who moved them | — | — | Moved {n} tasks to **{project}** (opens it) · Moved {n} of {m} tasks to **{project}** (opens the list of those that stayed, with why) | Inbox only |
+| Your copies, or the tasks you show elsewhere, are ready (KD-63) | The person who did it | — | — | Copied {n} tasks to **{project}** · Added {n} tasks to **{project}** · with some left out: Copied {n} of {m} tasks to **{project}**, Added {n} of {m} tasks to **{project}**. Opens as for a move. Assignees of the copies get one row "assigned you {n} tasks"; nobody is told about Linked tasks | Inbox only |
 | Several tasks assigned to you in one change (KD-59) | Each person added, except the actor; ONE row and push per person. One task for that person: today's row for it. Someone not on Karyavali yet gets it when they join | {actor} assigned you {n} tasks | {project} (nothing with several projects) | **{actor}** assigned you {n} tasks. Opens the list of those tasks | Assignments |
 | Taken off several tasks in one change (KD-59) | Each person taken off; ONE row each | — | — | **{actor}** unassigned you from {n} tasks | Inbox only |
 | Someone left several tasks in one change (KD-59) | Each creator, except the actor; ONE row each. Both this and the row above for one person: **{actor}** changed the assignees of {n} tasks | — | — | **{actor}** unassigned themselves from {n} tasks | Inbox only |

@@ -5,8 +5,10 @@ import {
   BellRing,
   Calendar,
   CircleCheck,
+  Copy,
   Flag,
   FolderInput,
+  Layers,
   Pin,
   PinOff,
   RotateCcw,
@@ -21,6 +23,7 @@ import * as React from 'react';
 import { ActionSheet, type SheetAction } from '@/components/ui/action-sheet';
 import { TestIds } from '@/constants/test-ids';
 import type { TaskDoc } from '@/data';
+import { LS } from '@/features/board/m3-strings';
 
 import { SelectionBar, type BarAction } from './selection-bar';
 import { useBulkActions, type SingleTaskActions } from '../hooks/use-bulk-actions';
@@ -177,6 +180,24 @@ export function BulkBar({
       icon: FolderInput,
       testID: TestIds.bulk.move,
       onPress: bulk.move,
+    },
+    {
+      key: 'copy',
+      shown: bulk.allowed.copy,
+      later: true,
+      label: LS.menu.copy,
+      icon: Copy,
+      testID: TestIds.bulk.copy,
+      onPress: bulk.copy,
+    },
+    {
+      key: 'link',
+      shown: bulk.allowed.link,
+      later: true,
+      label: LS.menu.showIn,
+      icon: Layers,
+      testID: TestIds.bulk.showIn,
+      onPress: bulk.link,
     },
     ...(bulk.only
       ? [

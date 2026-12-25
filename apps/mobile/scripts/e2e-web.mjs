@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, first-time setup, a project, tasks, mouse
- * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign, KD-60: Due date, Priority, Tags, Pin, KD-61: Nudge, KD-62: the question of Move to project; `KV_OLD_FUNCTIONS=1` answers `nudgeTasks` itself, for a project without it; `KV_OLD_RULES=1` leaves out saving many at once and a subtask of an assigned task (KD-77), for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, notes
+ * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign, KD-60: Due date, Priority, Tags, Pin, KD-61: Nudge, KD-62: the question of Move to project, KD-63: the sheets of Make a copy and Show in another project; `KV_OLD_FUNCTIONS=1` answers `nudgeTasks` itself, for a project without it; `KV_OLD_RULES=1` leaves out saving many at once and a subtask of an assigned task (KD-77), for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, notes
  * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, photo viewer (KD-55), PDF in the viewer (KD-33), search, reload, history (Back), archive
  * and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
@@ -845,6 +845,23 @@ try {
       await bulk('stop').click();
     },
   );
+  // ---------- KD-63: the sheets (the jobs themselves: e2e-shared-web.mjs) ----------
+  await step('Make a copy and Show in another project for two tasks (KD-63)', async () => {
+    await tick(['Alpha', 'Beta']);
+    await act('copy');
+    await id('copy.create').getByText('Copy 2 tasks').waitFor();
+    await page.waitForTimeout(300);
+    await shot('copy-many');
+    await id('copy.cancel').click();
+    await selected(2);
+    await act('show-in');
+    await dialog().locator('[data-testid^="project-picker.row-"]').first().waitFor();
+    await page.waitForTimeout(300);
+    await shot('show-in-many');
+    await page.keyboard.press('Escape');
+    await selected(2);
+    await bulk('stop').click();
+  });
   await step('back to the board', async () => {
     await showView('Board');
     await card('Beta').waitFor();

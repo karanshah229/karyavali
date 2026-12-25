@@ -10,7 +10,7 @@ import { makeProject, makeTask } from '@/features/tasks/__fixtures__/tasks';
 import { useAuthStore } from '@/stores/auth';
 
 import { useBulkMove } from './use-bulk-move';
-import { startMoveJob } from '../data/bulk-jobs';
+import { startJob } from '../data/bulk-jobs';
 import { createSelection } from '../selection';
 
 import type { BulkTask } from '../data/bulk-write';
@@ -20,7 +20,7 @@ jest.mock('../data/bulk-write', () => ({}));
 jest.mock('../data/bulk-jobs', () => ({
   jobToastId: (id: string) => `job-${id}`,
   forgetJob: jest.fn(),
-  startMoveJob: jest.fn(),
+  startJob: jest.fn(),
 }));
 const mockToast = jest.fn();
 jest.mock('@/components/ui/toast', () => ({
@@ -58,7 +58,7 @@ jest.mock('@/features/board/components/project-picker-sheet', () => {
 
 const T = TestIds.bulk;
 const home = makeProject();
-const start = startMoveJob as jest.Mock;
+const start = startJob as jest.Mock;
 const single = moveTaskToProject as jest.Mock;
 const item = (id: string, patch: Partial<TaskDoc> = {}): BulkTask => ({
   task: makeTask({ id, title: `Task ${id}`, ...patch }),
@@ -91,7 +91,7 @@ async function moveToGarden(items: readonly BulkTask[]) {
 beforeEach(() => {
   jest.clearAllMocks();
   useAuthStore.setState({ pid: 'me' });
-  start.mockImplementation((_request: unknown, onId: (id: string) => void) => {
+  start.mockImplementation((_request: unknown, _again: unknown, onId: (id: string) => void) => {
     onId('j1');
     return Promise.resolve({ ok: true });
   });
@@ -104,7 +104,8 @@ describe('useBulkMove (KD-62)', () => {
     expect(screen.getByText('Move 2 tasks to Garden?')).toBeOnTheScreen();
     expect(start).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId(T.confirm));
-    expect(start.mock.calls[0]?.[0]).toMatchObject({
+    expect(start.mock.calls[0]?.[0]).toEqual({
+      action: 'move',
       projectId: home.id,
       toProjectId: 'garden',
       taskIds: ['a', 'b'],
@@ -135,7 +136,7 @@ describe('useBulkMove (KD-62)', () => {
   });
 
   it('says so when it could not start', async () => {
-    start.mockImplementation((_request: unknown, onId: (id: string) => void) => {
+    start.mockImplementation((_request: unknown, _again: unknown, onId: (id: string) => void) => {
       onId('j1');
       return Promise.resolve({ ok: false, code: 'unavailable', network: true });
     });
