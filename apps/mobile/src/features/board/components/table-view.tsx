@@ -27,6 +27,7 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import type { BoardFilters, TaskDoc } from '@/data';
 import { useLayout } from '@/hooks/use-layout';
+import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 
@@ -146,9 +147,12 @@ export function TableView({
     </Pressable>
   );
 
+  const refreshControl = usePullToRefresh();
+
   return (
     <View testID={TestIds.table.view} className="flex-1">
       <ScrollView
+        refreshControl={refreshControl}
         stickyHeaderIndices={[1]}
         contentContainerStyle={{ paddingBottom: FAB_CLEARANCE }}
         keyboardShouldPersistTaps="handled"

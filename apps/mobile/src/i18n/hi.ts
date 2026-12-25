@@ -11,6 +11,7 @@ export const hi: Translation<Strings> = {
     save: 'सेव करें',
     add: 'जोड़ें',
     tryAgain: 'फिर से कोशिश करें',
+    refreshFailed: 'रीफ़्रेश नहीं हो सका। अपना कनेक्शन जाँचें।',
     stillLoading: 'लोड हो रहा है…',
     notOnKaryavali: 'अभी Karyavali पर नहीं',
     you: 'आप',

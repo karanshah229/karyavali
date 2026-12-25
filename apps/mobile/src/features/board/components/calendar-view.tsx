@@ -30,6 +30,7 @@ import { TestIds } from '@/constants/test-ids';
 import { localDayKey } from '@/data/dates';
 import type { TaskDoc } from '@/data/types';
 import { TASK_ROW_TEXT_INSET } from '@/features/tasks/components/task-row';
+import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { fmt, formatNumber } from '@/i18n';
 import { deviceFirstWeekday } from '@/lib/device-calendar';
 import { cardInputProps, startDrag } from '@/lib/pointer-input';
@@ -123,6 +124,7 @@ export function CalendarView({
   const agenda = agendaOrder(byDay.get(selected) ?? []);
 
   // Collapse to the selected week on scroll down; full month again at the top (F-5g / D6).
+  const refreshControl = usePullToRefresh();
   const agendaRef = React.useRef<React.ComponentRef<typeof ScrollView>>(null);
   const scrollM = React.useRef({ offsetY: 0, contentH: 0, viewportH: 0, rowH: 0 });
   const hiddenRows = largeText ? 0 : weeks.length - 1;
@@ -439,6 +441,7 @@ export function CalendarView({
       <ScrollView
         keyboardShouldPersistTaps="handled"
         ref={agendaRef}
+        refreshControl={refreshControl}
         testID={TestIds.calendar.agenda}
         className="mt-2 flex-1 border-t border-border"
         contentContainerStyle={{ paddingBottom: FAB_CLEARANCE }}

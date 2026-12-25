@@ -43,6 +43,7 @@ import {
 } from '@/features/tasks/hooks/use-people-directory';
 import { taskHref } from '@/features/tasks/navigation';
 import { newTaskHref } from '@/features/tasks/new-task';
+import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useRouter } from '@/hooks/use-router';
 import { formatDate, plural } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -403,8 +404,10 @@ function List({
 }) {
   const sections = React.useMemo(() => toSections(items), [items]);
   const firstKey = sections[0]?.key;
+  const refreshControl = usePullToRefresh();
   return (
     <SectionList<MyTasksItem, MyTasksSection>
+      refreshControl={refreshControl}
       keyboardShouldPersistTaps="handled"
       testID={TestIds.myTasksList.list}
       sections={sections}

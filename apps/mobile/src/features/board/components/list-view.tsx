@@ -18,6 +18,7 @@ import {
   TASK_ROW_TEXT_INSET,
   TaskRowFrame,
 } from '@/features/tasks/components/task-row';
+import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 
@@ -74,10 +75,12 @@ export function ListView({
     data: collapsed.has(s.key) ? [] : s.tasks,
   }));
   const firstKey = sections[0]?.key;
+  const refreshControl = usePullToRefresh();
   // "Add task" is the last row of an open status group (audit F2).
   const hasAddRow = (s: ListSectionModel) => canEdit && !!s.columnId && !collapsed.has(s.key);
   return (
     <SectionList
+      refreshControl={refreshControl}
       keyboardShouldPersistTaps="handled"
       testID={TestIds.listView.view}
       sections={data}
