@@ -50,6 +50,8 @@ type Props = {
   taskProject: ProjectDoc | null;
   shortId: string | null;
   onClose(): void;
+  /** Move mode for several tasks of one project (KD-62): the words that speak of them. */
+  many?: { about: string; current: string; offline: string; footnote: string };
   /** Move mode: a project was tapped (opens T19). */
   onPickMove?(project: ProjectDoc): void;
 };
@@ -66,6 +68,7 @@ export function ProjectPickerSheet({
   task,
   taskProject,
   shortId,
+  many,
   onClose,
   onPickMove,
 }: Props) {
@@ -148,7 +151,7 @@ export function ProjectPickerSheet({
         )}
         <View className="gap-1 px-4 pb-2">
           <Text variant="footnote" className="text-muted-foreground" numberOfLines={2}>
-            {[task.title, shortId].filter(Boolean).join(' · ')}
+            {many?.about ?? [task.title, shortId].filter(Boolean).join(' · ')}
           </Text>
           {mode === 'add' ? (
             <Text variant="footnote" className="text-muted-foreground">
@@ -167,7 +170,7 @@ export function ProjectPickerSheet({
         ) : null}
         {mode === 'move' && taskProject ? (
           <View className="mx-4 mb-2 overflow-hidden rounded-group bg-card">
-            <CurrentRow project={taskProject} />
+            <CurrentRow project={taskProject} note={many?.current ?? LS.picker.current} />
           </View>
         ) : null}
         {candidates.length === 0 && loading ? (
@@ -202,7 +205,7 @@ export function ProjectPickerSheet({
                   task={task}
                   mirrorId={mirrorId}
                   addedHere={addedHere.has(p.id)}
-                  offline={offlineRow === p.id}
+                  offline={offlineRow === p.id ? (many?.offline ?? LS.picker.offline) : null}
                   onAdd={add}
                   onUndo={undo}
                   onMove={pickMove}
@@ -210,7 +213,7 @@ export function ProjectPickerSheet({
               ))}
             </View>
             <Text variant="footnote" className="px-8 pb-2 pt-2 text-muted-foreground">
-              {mode === 'add' ? LS.picker.addFootnote : LS.picker.moveFootnote}
+              {mode === 'add' ? LS.picker.addFootnote : (many?.footnote ?? LS.picker.moveFootnote)}
             </Text>
           </ScrollView>
         )}
@@ -224,19 +227,19 @@ export function ProjectPickerSheet({
 const PICKER_ROW_TEXT_INSET = 60;
 
 /** Move mode: the project the task is in now (not a choice). */
-function CurrentRow({ project }: { project: ProjectDoc }) {
+function CurrentRow({ project, note }: { project: ProjectDoc; note: string }) {
   return (
     <View
       testID={TestIds.projectPicker.current}
       accessible
-      accessibilityLabel={`${project.name}, ${LS.picker.current}`}
+      accessibilityLabel={`${project.name}, ${note}`}
       className="min-h-14 flex-row items-center gap-3 px-4 py-2"
     >
       <ProjectIcon name={project.name} color={project.color} avatar={project.avatar} size={32} />
       <View className="flex-1">
         <Text numberOfLines={1}>{project.name}</Text>
         <Text variant="footnote" className="text-muted-foreground">
-          {LS.picker.current}
+          {note}
         </Text>
       </View>
       <Icon as={Check} size="md" className="text-primary" />
@@ -263,7 +266,8 @@ function PickerRow({
   task: TaskDoc;
   mirrorId: string | null;
   addedHere: boolean;
-  offline: boolean;
+  /** Tapped without a connection: what to say. */
+  offline: string | null;
   onAdd(p: ProjectDoc): void;
   onUndo(p: ProjectDoc): void;
   onMove(p: ProjectDoc): void;
@@ -356,7 +360,7 @@ function PickerRow({
         >
           <Icon as={WifiOff} size="sm" className="text-destructive" />
           <Text variant="footnote" className="flex-1 text-destructive">
-            {LS.picker.offline}
+            {offline}
           </Text>
         </View>
       ) : null}

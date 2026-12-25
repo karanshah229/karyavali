@@ -232,9 +232,18 @@ export async function mirrorRelation(
 ): Promise<boolean> {
   const otherTask = tasksCol(db, String(relation.otherProjectId)).doc(String(relation.otherTaskId));
   const otherRef = otherTask.collection(COL.links).doc(relationDocId(self.projectId, self.taskId));
+  const ownRef = tasksCol(db, self.projectId)
+    .doc(self.taskId)
+    .collection(COL.links)
+    .doc(relationDocId(String(relation.otherProjectId), String(relation.otherTaskId)));
   return db.runTransaction(async (tx) => {
-    const [task, existing] = await Promise.all([tx.get(otherTask), tx.get(otherRef)]);
-    if (!task.exists) return false;
+    const [task, existing, own] = await Promise.all([
+      tx.get(otherTask),
+      tx.get(otherRef),
+      tx.get(ownRef),
+    ]);
+    // KD-62: a move took this side away before the event came; it has seen to the other side.
+    if (!task.exists || !own.exists) return false;
     const type = inverseRelation(relation.type as RelationType);
     const live = relation.deletedAt == null;
     const cur = existing.data();

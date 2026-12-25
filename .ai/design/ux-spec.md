@@ -654,9 +654,9 @@ Every target is 48 dp. **Filter sheet:** "Saved filters" first (12.14), then the
 
 testIDs: `{place}.search-input`, `{place}.search-clear`, `{place}.filter-button`, `{place}.sort-button` (place: `project`, `my-tasks`, `projects`, `search`; Search keeps `search.input` / `search.clear` for its box); `sort.sheet`, `sort.done`; `saved-filter.item-{filterId}`, `saved-filter.up-{filterId}`, `saved-filter.down-{filterId}`, `saved-filter.more-{filterId}`.
 
-### 9.9a Selecting tasks and the selection bar (KD-48, KD-57 to KD-61)
+### 9.9a Selecting tasks and the selection bar (KD-48, KD-57 to KD-62)
 
-Select many tasks, then change them at once. Design and all 16 actions: `../rfcs/KD-48-bulk-actions.md`. Built so far: Change Status, Complete / Reopen, Assign, Unassign, Unassign me, Nudge, Due date, Priority, Tags, Pin / Unpin, Archive / Unarchive, Delete, Restore. Used by J3 (List, Board, Swimlanes, Table), T1 My Tasks, X1 Search, and J9 and J10 (Restore only). Calendar (J15) has no selecting.
+Select many tasks, then change them at once. Design and all 16 actions: `../rfcs/KD-48-bulk-actions.md`. Built so far: Change Status, Complete / Reopen, Assign, Unassign, Unassign me, Nudge, Due date, Priority, Tags, Pin / Unpin, Move to project, Archive / Unarchive, Delete, Restore. Used by J3 (List, Board, Swimlanes, Table), T1 My Tasks, X1 Search, and J9 and J10 (Restore only). Calendar (J15) has no selecting.
 
 | Starts with | Where | Ticked at the start |
 |---|---|---|
@@ -678,7 +678,7 @@ It stops with "×" (label "Stop selecting"), with Back (the browser's Back on we
 
 Places go to Complete, Change Status, Assign, Nudge, Archive, in this order. When one of them is not possible the next takes its place, then the others in the order of More.
 
-**More** (sheet): "Select all {n} shown" (narrow bars), then the actions that have no place in the bar, in the order Nudge, Assign, Unassign, Unassign me, Due date, Priority, Tags, Pin, Archive, Delete (last and red). With exactly one task ticked also the rest of that task's menu: Open or Open original, Move up, Move down, Archive, Remove from {project}, Delete. With tasks of several projects a footnote says why Change Status and Tags are missing: "To change the Status or tags, select tasks from one project only."
+**More** (sheet): "Select all {n} shown" (narrow bars), then the actions that have no place in the bar, in the order Nudge, Assign, Unassign, Unassign me, Due date, Priority, Tags, Pin, Move to project, Archive, Delete (last and red). With exactly one task ticked also the rest of that task's menu: Open or Open original, Move up, Move down, Archive, Remove from {project}, Delete. With tasks of several projects a footnote says why Change Status, Tags and Move to project are missing: "To change the Status or tags, or to move tasks, select tasks from one project only."
 
 **While selecting**
 - Anywhere on a row, card or Table row ticks or unticks it. Nothing opens, no Table cell picker, no swipe, no drag.
@@ -712,6 +712,25 @@ With skipped tasks the title is "Archive 4 of 6 tasks?" and each reason has a li
 | Offline, or it fails | "Connect to the internet to nudge." / "Couldn't nudge. Try again."; the tasks stay ticked |
 
 Each person gets one Inbox row and one push for all their tasks (16.3). One nudge per task per day for each person who nudges: a second selection the same day is sent for the tasks not nudged yet. "Nudge everyone" has its own limit and stays possible. testIDs `bulk.nudge`, `bulk.nudge-whatsapp`.
+
+**Move to project (KD-62).** For Owners and Members, with tasks of one project; needs a connection. T15 in Move mode ("{n} tasks", "These tasks are here now"), then an alert. The server moves them one by one, so there is no limit and closing the app stops nothing. One ticked task moves as in 12A.7.
+
+| Part | Content |
+|---|---|
+| Title | "Move 6 tasks to Garden?" · with skipped ones "Move 4 of 6 tasks to Garden?" |
+| Always | "They get new IDs. Status: To do → To do, Doing → In progress." (each Status the tasks have now, and the first of the same type there) |
+| When they apply | "Their 4 subtasks move with them." · "2 of them will no longer be subtasks." · tags and fields as in 12A.7 · "{name} isn't in Garden and will keep access to these tasks only." / "{n} assignees aren't in Garden and will keep access to these tasks only." · "Their Linked tasks in other projects keep following them." · a line per skip reason |
+| Last | "You can close the app meanwhile." |
+| Buttons | "Move" · "Cancel" (keeps the selection) |
+
+| Then | Message |
+|---|---|
+| At work, on every screen, also after the app was closed and opened again | "Moving 40 of 250 tasks to Garden". Swiping it away hides it until the end |
+| All moved | "Moved 250 tasks to Garden" |
+| Some could not be moved | "Moved 247 tasks to Garden. 3 couldn't be moved." with up to three of them and why ("Pay rent: it is archived"), then "and {n} more". It stays until closed. "Try again" ticks those tasks, on the screen where the move was started |
+| Not started | "Connect to the internet to move tasks." / "Couldn't move the tasks. Try again." |
+
+A task that can't be moved stays where it was, complete. Rights are checked for each task when its turn comes. The person who moved them also gets an Inbox row with the result (16.3), so it can be read later; it opens the list of the tasks that stayed, each with its reason, or the project. testID `bulk.move`.
 
 **Assign, Unassign, Unassign me (KD-59).** Assign and Unassign are for Owners and Members, Unassign me for every assignee, also a Viewer or someone with the task only.
 
@@ -3860,6 +3879,8 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | Nudged about several tasks (KD-49 "Nudge everyone") | Each person on Karyavali with open tasks in the project whose part is not done, except the person who nudges; ONE row and push per person, however many tasks | {actor} nudged you | {n} tasks in {project} (one task: {task} · {project} · Due {date}) | **{actor}** nudged you about {n} tasks in **{project}** (one task: **{actor}** nudged you about **{task}** in **{project}**) | Due date reminders (Reminders channel) |
 | Nudged about selected tasks (KD-61) | As above, for the selected tasks of any number of projects; ONE row and push per person. One task for that person: as above | {actor} nudged you | {n} tasks in {project} (several projects: {n} tasks) | **{actor}** nudged you about {n} tasks in **{project}** (several projects: **{actor}** nudged you about {n} tasks). Opens the list of those tasks (9.9a) | Due date reminders (Reminders channel) |
 | Several tasks moved or completed in one change (KD-57) | Whoever would be told about each task singly; ONE row and push per person for the whole change. One task for that person: today's row for it | {actor} · {n} tasks | The first titles | **{actor}** moved {n} tasks to **{status}** / changed the Status of {n} tasks (several Statuses) / completed {n} tasks. Opens the list of those tasks (9.9a) | Task status |
+| Several tasks moved to another project at once (KD-62) | Assignees and creators, except the person who moves; ONE row per person. One task for that person: as for a single move | — | — | **{actor}** moved {n} tasks to **{project}**. Opens the list of those tasks | Inbox only |
+| Your move of several tasks ended (KD-62) | The person who moved them | — | — | Moved {n} tasks to **{project}** (opens it) · Moved {n} of {m} tasks to **{project}** (opens the list of those that stayed, with why) | Inbox only |
 | Several tasks assigned to you in one change (KD-59) | Each person added, except the actor; ONE row and push per person. One task for that person: today's row for it. Someone not on Karyavali yet gets it when they join | {actor} assigned you {n} tasks | {project} (nothing with several projects) | **{actor}** assigned you {n} tasks. Opens the list of those tasks | Assignments |
 | Taken off several tasks in one change (KD-59) | Each person taken off; ONE row each | — | — | **{actor}** unassigned you from {n} tasks | Inbox only |
 | Someone left several tasks in one change (KD-59) | Each creator, except the actor; ONE row each. Both this and the row above for one person: **{actor}** changed the assignees of {n} tasks | — | — | **{actor}** unassigned themselves from {n} tasks | Inbox only |

@@ -165,6 +165,30 @@ export function eventSegments(
         task,
         project: meta.toProjectName || IS.aProject,
       });
+    case 'moved_tasks':
+      return segmentsOf(S.moved_tasks, {
+        actor,
+        n: formatNumber(meta.taskCount ?? 0),
+        project: meta.toProjectName || IS.aProject,
+      });
+    case 'bulk_job_done': {
+      // KD-62: your own move of several tasks; `projectName` is where they are now.
+      const n = meta.taskCount ?? 0;
+      const failed = meta.failedCount ?? 0;
+      if (failed > 0)
+        return segmentsOf(S.bulk_moved_some, {
+          n: formatNumber(n),
+          m: formatNumber(n + failed),
+          project,
+        });
+      return segmentsOf(
+        plural(n, { one: S.bulk_moved_one, other: S.bulk_moved }, { project: '{project}' }),
+        {
+          n: formatNumber(n),
+          project,
+        },
+      );
+    }
     case 'daily_summary':
       return segmentsOf(S.daily_summary, { name: S.yourDay, counts: dailyCounts(meta) });
     case 'rule_paused':
@@ -306,7 +330,8 @@ export function rowActors(item: InboxDoc): string[] {
 }
 
 /** System rows show an icon tile instead of an avatar. */
-export function systemIcon(item: Pick<InboxDoc, 'type'>): 'bell' | 'phone' | 'sun' | null {
+export function systemIcon(item: Pick<InboxDoc, 'type'>): 'bell' | 'phone' | 'sun' | 'move' | null {
+  if (item.type === 'bulk_job_done') return 'move';
   if (item.type === 'daily_summary') return 'sun';
   if (item.type === 'due_reminder') return 'bell';
   if (item.type === 'number_changed') return 'phone';
@@ -334,6 +359,9 @@ export function targetOf(
   }
   if (item.type === 'rule_paused' && item.projectId && item.meta?.ruleId)
     return { kind: 'rule', projectId: item.projectId, ruleId: item.meta.ruleId };
+  // KD-62: the tasks that could not be moved, else the project the others are in now.
+  if (item.type === 'bulk_job_done' && item.meta?.failedCount && item.id)
+    return { kind: 'task-list', itemId: item.id };
   // KD-61: selected tasks → the list of those.
   if (item.type === 'nudged_tasks' && !item.taskId && item.meta?.taskList && item.id)
     return { kind: 'task-list', itemId: item.id };

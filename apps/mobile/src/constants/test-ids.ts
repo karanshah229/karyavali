@@ -614,6 +614,7 @@ export const TestIds = {
     assign: 'bulk.assign',
     nudge: 'bulk.nudge',
     nudgeWhatsApp: 'bulk.nudge-whatsapp',
+    move: 'bulk.move',
     unassign: 'bulk.unassign',
     unassignMe: 'bulk.unassign-me',
     unassignSheet: 'bulk.unassign-sheet',

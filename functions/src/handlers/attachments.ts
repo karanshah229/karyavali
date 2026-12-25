@@ -31,6 +31,8 @@ export const onAttachmentWrite = onDocumentWritten(
     const taskRef = firestore.doc(`projects/${projectId}/tasks/${taskId}`);
     // M3: copied by moveTask (its History came along).
     if (!before && after && (await copiedByMove(taskRef, after.createdAt))) return;
+    // KD-62: a copy that `undoMove` took back; it deleted the files itself.
+    if (before?.moveUndone === true) return;
     // KD-36: removed with a project an account deletion is deleting: only the files go.
     if (before && !after && (await projectGoingById(firestore, projectId))) {
       await deleteAttachmentFiles(attachmentObjects(before));

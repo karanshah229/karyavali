@@ -2,7 +2,9 @@
 /**
  * Two people on the web app against the local emulators, for access that no single test user shows:
  * someone assigned to a task, outside the project, sees all its subtasks and can't change them (KD-77),
- * and has the project in Projects, with only those tasks (KD-79). The dev build runs with its Firebase addresses pointed at the emulators; every request to
+ * and has the project in Projects, with only those tasks (KD-79). Then moving 250 tasks to another
+ * project, a job of the server (KD-62): progress, the app closed meanwhile, a task that can't move.
+ * The dev build runs with its Firebase addresses pointed at the emulators; every request to
  * a real Firebase project is refused. Rules and Functions are the ones in this checkout.
  *
  *   npm run build:web && npm --prefix ../../functions run build && npm run e2e:shared-web
@@ -128,7 +130,12 @@ async function signUp(name, phone) {
     const found = await db.collection('peoplePublic').get();
     return found.docs.find((d) => JSON.stringify(d.data()).includes(`"${name}"`))?.id;
   }, `${name} in people`);
-  return { page, pid, id: (testId) => page.getByTestId(testId).filter({ visible: true }).first() };
+  return {
+    page,
+    context,
+    pid,
+    id: (testId) => page.getByTestId(testId).filter({ visible: true }).first(),
+  };
 }
 
 let failed = false;
@@ -397,6 +404,137 @@ try {
     await sharedRow().waitFor({ state: 'detached' });
     const personal = await db.doc(`projects/personal_${asha.pid}`).get();
     assert.deepEqual(personal.get('memberIds'), [asha.pid], 'Ravi became a member');
+  });
+
+  // ---------- KD-62: Move to another project, as a server job ----------
+  const MANY = 250;
+  const seedProject = async (projectId, name, key) => {
+    const at = FieldValue.serverTimestamp();
+    const by = { createdAt: at, updatedAt: at, lastModifiedBy: asha.pid };
+    await db.doc(`projects/${projectId}`).set({
+      ...{ name, key, columns, nextNumber: 1, ownerId: asha.pid, memberIds: [asha.pid] },
+      ...{ tags: {}, defaultCompletionMode: 'any', archived: false, ...by },
+    });
+    await db
+      .doc(`projects/${projectId}/members/${asha.pid}`)
+      .set({ role: 'owner', state: 'active', addedBy: asha.pid, addedAt: at, via: 'invite' });
+  };
+  const live = async (projectId) =>
+    (await db.collection(`projects/${projectId}/tasks`).get()).docs.filter(
+      (d) => !d.get('movedTo') && !d.get('deletedAt'),
+    );
+  const say = (pattern) => asha.page.getByText(pattern).filter({ visible: true }).first();
+  const openOffice = async () => {
+    await asha.page.goto(`${server.url}/project/office`);
+    await asha.id('project.screen').waitFor();
+  };
+  const moveTo = async (projectId) => {
+    await asha.page.waitForTimeout(400);
+    if ((await asha.id('bulk.move').count()) === 0) await asha.id('bulk.more').click();
+    await asha.id('bulk.move').click();
+    await asha.id(`project-picker.row-${projectId}`).waitFor();
+    await asha.page.waitForTimeout(400);
+  };
+
+  await step(`${MANY} tasks to move`, async () => {
+    await seedProject('office', 'Office', 'OFF');
+    await seedProject('garden', 'Garden', 'GRD');
+    tasks = db.collection('projects/office/tasks');
+    const ids = Array.from({ length: MANY }, (_, i) => `m${String(i).padStart(3, '0')}`);
+    for (const [i, id] of ids.entries())
+      await write(id, {
+        title: `Paper ${id}`,
+        order: `a${String(i).padStart(3, '0')}x`,
+        // Two for Ravi: one Inbox row for both.
+        ...(i < 2 ? { assigneeIds: [ravi.pid] } : {}),
+      });
+    await until(
+      async () => (await tasks.get()).docs.every((d) => d.get('number')),
+      'numbers',
+      240_000,
+    );
+  });
+
+  await step('the server moves them, and says how far it is', async () => {
+    await openOffice();
+    await asha.id('project.select-button').click();
+    await asha.id('bulk.select-all').click();
+    await asha.id('bulk.count').getByText(`${MANY} selected`).waitFor();
+    await moveTo('garden');
+    await asha.page.getByText('These tasks are here now').waitFor();
+    await asha.page.screenshot({ path: path.join(out, 'move-pick-project.png') });
+    await asha.id('project-picker.row-garden').click();
+    await asha.page.getByText(`Move ${MANY} tasks to Garden?`).waitFor();
+    await asha.page.waitForTimeout(400);
+    await asha.page.screenshot({ path: path.join(out, 'move-question.png') });
+    await asha.id('bulk.confirm').click();
+    await say(`Moving 0 of ${MANY} tasks to Garden`).waitFor();
+    await asha.id('bulk.bar').waitFor({ state: 'detached' });
+    await say(/Moving [1-9]\d* of 250 tasks to Garden/).waitFor({ timeout: 60_000 });
+    // Someone archives these two before the server comes to them.
+    await Promise.all(['m248', 'm249'].map((id) => tasks.doc(id).update({ archived: true })));
+    await look(asha.page, 'move-progress');
+  });
+
+  await step('closing the app stops nothing; opened again it shows the progress', async () => {
+    await asha.page.goto('about:blank');
+    const before = (await live('garden')).length;
+    await until(async () => (await live('garden')).length > before + 5, 'more tasks moved');
+    assert.ok((await live('garden')).length < MANY - 2, 'it was over before the app opened');
+    await asha.page.goto(`${server.url}/projects`);
+    await say(/Moving \d+ of 250 tasks to Garden/).waitFor();
+  });
+
+  await step('what could not be moved stays, and is named', async () => {
+    await say("Moved 248 tasks to Garden. 2 couldn't be moved.").waitFor({ timeout: 240_000 });
+    await say(/Paper m248: it is archived/).waitFor();
+    await look(asha.page, 'move-result');
+    assert.deepEqual(
+      (await live('office')).map((d) => d.id),
+      ['m248', 'm249'],
+    );
+    const there = await live('garden');
+    assert.equal(there.length, MANY - 2);
+    assert.equal(new Set(there.map((d) => d.get('number'))).size, MANY - 2, 'the same ID twice');
+    await asha.page.goto(`${server.url}/inbox`);
+    await say(/Moved 248 of 250 tasks to Garden/).click();
+    await asha.id('bulk-list.row-m249').waitFor();
+    await look(asha.page, 'move-not-moved-list');
+    await ravi.page.goto(`${server.url}/inbox`);
+    await ravi.page
+      .getByText(/moved 2 tasks to Garden/)
+      .filter({ visible: true })
+      .first()
+      .waitFor();
+  });
+
+  await step('Try again ticks the tasks that stayed', async () => {
+    for (const id of ['a1', 'a2', 'a3']) await write(id, { title: `Late ${id}` });
+    await openOffice();
+    await asha.id('project.select-button').click();
+    await asha.id('bulk.select-all').click();
+    await asha.id('bulk.count').getByText('3 selected').waitFor();
+    await moveTo('garden');
+    await asha.id('project-picker.row-garden').click();
+    await asha.page.getByText('Move 3 tasks to Garden?').waitFor();
+    // Archived by someone else between the question and the server.
+    await asha.context.route('**/startBulkJob', async (route) => {
+      if (route.request().method() === 'POST') await tasks.doc('a3').update({ archived: true });
+      return route.continue();
+    });
+    await asha.id('bulk.confirm').click();
+    await say("Moved 2 tasks to Garden. 1 couldn't be moved.").waitFor({ timeout: 60_000 });
+    await tasks.doc('a3').update({ archived: false });
+    await asha.page.waitForTimeout(1000);
+    await asha.page.getByText('Try again', { exact: true }).click();
+    await asha.id('bulk.count').getByText('1 selected').waitFor();
+    // One task goes as from its own page.
+    await moveTo('garden');
+    await asha.id('project-picker.row-garden').click();
+    await asha.page.getByText('Move to Garden?').waitFor();
+    await asha.id('bulk.confirm').click();
+    await say('Moved to Garden').waitFor();
+    assert.equal((await db.doc('projects/garden/tasks/a3').get()).exists, true);
   });
 
   assert.deepEqual(errors, [], 'errors on the page');

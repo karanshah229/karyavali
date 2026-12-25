@@ -19,6 +19,9 @@ jest.mock('../data/bulk-write', () => ({
   readTasksAgain: (_action: string, items: unknown) => Promise.resolve(items),
 }));
 jest.mock('../data/bulk-pins', () => ({ pinMany: jest.fn() }));
+jest.mock('../hooks/use-bulk-move', () => ({
+  useBulkMove: () => ({ allowed: false, pick: jest.fn(), element: null }),
+}));
 jest.mock('@/features/tasks/data/nudge', () => ({ useNudgedTaskIds: () => new Set() }));
 const mockDate = jest.fn();
 let mockApplyDate: (kind: 'due', ms: number | null, hasTime: boolean) => void;
@@ -199,7 +202,9 @@ describe('BulkBar (KD-48)', () => {
     expect(screen.queryByTestId(T.changeStatus)).toBeNull();
     await fireEvent.press(screen.getByTestId(T.more));
     expect(
-      screen.getByText('To change the Status or tags, select tasks from one project only.'),
+      screen.getByText(
+        'To change the Status or tags, or to move tasks, select tasks from one project only.',
+      ),
     ).toBeOnTheScreen();
     expect(screen.queryByTestId(T.tags)).toBeNull();
     expect(screen.getByTestId(T.due)).toBeOnTheScreen();

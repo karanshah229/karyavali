@@ -54,7 +54,14 @@ import { runRulesForWrite } from '../automation/service';
 import type { Actor, AuditDraft } from '../audit/diff';
 import { projectGoing } from '../account/service';
 
-const TASK_PATH = 'projects/{projectId}/tasks/{taskId}';
+/**
+ * A bulk action writes a hundred tasks in one go, and an instance that runs out of memory loses every
+ * event it was working on: tasks without a number, people not told (seen on karyavali-dev, 256 MiB).
+ */
+const TASK_WRITE_OPTIONS = {
+  document: 'projects/{projectId}/tasks/{taskId}',
+  memory: '1GiB',
+} as const;
 
 const isSet = (v: unknown): boolean => v !== undefined && v !== null;
 
@@ -74,7 +81,7 @@ const isSet = (v: unknown): boolean => v !== undefined && v !== null;
  *    parents' subtask counts, task-only access on the project card.
  * The Function's own derived-field writes are not audited, so this settles.
  */
-export const onTaskWrite = onDocumentWritten(TASK_PATH, async (event) => {
+export const onTaskWrite = onDocumentWritten(TASK_WRITE_OPTIONS, async (event) => {
   const { projectId, taskId } = event.params;
   const before = event.data?.before.data() ?? null;
   const after = event.data?.after.data() ?? null;
