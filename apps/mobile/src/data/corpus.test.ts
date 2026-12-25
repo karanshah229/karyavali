@@ -21,7 +21,8 @@ const makeQuery = (projectId: string, scope: 'board' | 'archived') => ({
   key: `${scope}:${projectId}`,
 });
 
-const snap = (ids: string[]) => ({
+const snap = (ids: string[], fromCache = true) => ({
+  metadata: { fromCache },
   docs: ids.map((id) => ({
     id,
     data: () => ({ title: id }),
@@ -47,6 +48,16 @@ describe('shared search corpus listeners', () => {
     expect(mockUnsubs.slice(0, before).every((u) => u.mock.calls.length === 0)).toBe(true);
     c.release();
     expect(corpusListenerCount()).toBe(0);
+  });
+
+  it("no tasks in this phone's cache is not an answer yet (KD-66)", () => {
+    const c = registerCorpusConsumer(makeQuery);
+    c.update(['a']);
+    mockNexts.get('board:a')?.(snap([]));
+    expect(corpusBoardTasks('a')).toBeNull();
+    mockNexts.get('board:a')?.(snap([], false));
+    expect(corpusBoardTasks('a')).toEqual([]);
+    c.release();
   });
 
   it('is shared between consumers and torn down with the last one', () => {

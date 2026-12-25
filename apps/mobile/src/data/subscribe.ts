@@ -8,6 +8,8 @@ import {
 } from '@react-native-firebase/firestore';
 import * as React from 'react';
 
+import { isOnlineNow } from '@/hooks/use-network';
+
 import type { DocState, ListState, SyncMeta } from './types';
 
 /**
@@ -57,6 +59,14 @@ function metaOf(snap: { metadata: { hasPendingWrites: boolean; fromCache: boolea
   return { pending: snap.metadata.hasPendingWrites, fromCache: snap.metadata.fromCache };
 }
 
+/** Nothing stored here, and the server has not said yet whether there is anything. */
+export function isUnconfirmedEmpty(snap: {
+  docs: readonly unknown[];
+  metadata?: { fromCache: boolean };
+}): boolean {
+  return snap.docs.length === 0 && snap.metadata?.fromCache === true;
+}
+
 /** Attempt counter that belongs to one key (a new key starts again at 0). */
 function useAttempt(key: string | null): [number, () => void] {
   const [attempt, setAttempt] = React.useState<{ key: string | null; n: number }>({
@@ -87,6 +97,8 @@ type SharedQuery = {
   timer: ReturnType<typeof setTimeout> | undefined;
   attempt: number;
   hadData: boolean;
+  /** Runs while a first "nothing in the cache" waits for the server (KD-66). */
+  emptyTimer: ReturnType<typeof setTimeout> | undefined;
 };
 
 const sharedQueries = new Map<string, SharedQuery>();
@@ -94,6 +106,27 @@ const sharedQueries = new Map<string, SharedQuery>();
 function setShared(entry: SharedQuery, value: ListState<unknown>) {
   entry.value = value;
   for (const fn of entry.subs) fn();
+}
+
+/**
+ * KD-66: when the server is slow to answer (a busy computer, a poor connection), Firestore hands
+ * over what is stored here, which may be nothing. That is not "no tasks": the list is marked
+ * unconfirmed until the server answers, for FIRST_ANSWER_MS at most. Offline there is nothing to
+ * wait for.
+ */
+function holdEmpty(key: string, entry: SharedQuery) {
+  if (entry.emptyTimer) return;
+  const accept = () => {
+    clearTimeout(entry.emptyTimer);
+    entry.emptyTimer = undefined;
+    if (sharedQueries.get(key) === entry && entry.value.unconfirmed)
+      setShared(entry, { data: [], loading: false, error: null });
+  };
+  setShared(entry, { data: [], loading: false, error: null, unconfirmed: true });
+  entry.emptyTimer = setTimeout(accept, FIRST_ANSWER_MS);
+  void isOnlineNow().then((online) => {
+    if (!online && entry.emptyTimer) accept();
+  });
 }
 
 function attachShared(key: string, entry: SharedQuery) {
@@ -107,6 +140,10 @@ function attachShared(key: string, entry: SharedQuery) {
         if (item !== null) data.push(item);
       }
       entry.hadData = true;
+      if ((entry.value.loading || entry.value.unconfirmed) && isUnconfirmedEmpty(snap))
+        return holdEmpty(key, entry);
+      clearTimeout(entry.emptyTimer);
+      entry.emptyTimer = undefined;
       setShared(entry, { data, loading: false, error: null });
     },
     (error) => {
@@ -145,6 +182,7 @@ function acquireShared(
       timer: undefined,
       attempt: 0,
       hadData: false,
+      emptyTimer: undefined,
     };
     sharedQueries.set(key, entry);
     attachShared(key, entry);
@@ -157,6 +195,7 @@ function releaseShared(key: string, entry: SharedQuery) {
   entry.refs -= 1;
   if (entry.refs > 0) return;
   if (entry.timer) clearTimeout(entry.timer);
+  clearTimeout(entry.emptyTimer);
   entry.unsubscribe?.();
   sharedQueries.delete(key);
 }

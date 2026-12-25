@@ -52,6 +52,11 @@ export type ListState<T> = {
   /** No answer yet from the cache or the server. */
   loading: boolean;
   error: string | null;
+  /**
+   * Nothing is stored here and the server has not answered yet, so this may not be empty at all
+   * (KD-66). Goes away when the server answers, when offline, and after FIRST_ANSWER_MS.
+   */
+  unconfirmed?: boolean;
 };
 
 /** Result shape of every single-document hook. */

@@ -9,6 +9,7 @@ import { useRouter } from '@/hooks/use-router';
 import { fmt } from '@/i18n';
 
 import { HistoryList } from './history-list';
+import { HistorySkeleton } from './history-skeleton';
 import { useHistoryGroups } from '../hooks/use-history';
 import { historyStrings as H } from '../strings';
 
@@ -37,7 +38,7 @@ export function HistorySection({
   taskLabel?: (taskId: string) => string | null;
 }) {
   const router = useRouter();
-  const { data: events } = useTaskHistory(task.projectId, task.id);
+  const { data: events, loading, unconfirmed } = useTaskHistory(task.projectId, task.id);
   const { groups, total } = useHistoryGroups({
     task,
     project,
@@ -53,7 +54,9 @@ export function HistorySection({
           {H.title}
         </Text>
       ) : null}
-      {groups.length === 0 ? (
+      {groups.length === 0 && (loading || unconfirmed) ? (
+        <HistorySkeleton />
+      ) : groups.length === 0 ? (
         <Text
           testID={TestIds.history.empty}
           variant="footnote"

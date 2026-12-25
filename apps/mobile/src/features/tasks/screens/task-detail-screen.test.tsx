@@ -685,6 +685,17 @@ describe('TaskDetailScreen (T3)', () => {
     expect(m.restoreTask).toHaveBeenCalledWith('home', 't1');
   });
 
+  it('does not say "No history yet" before the server has answered (KD-66)', async () => {
+    setup({});
+    m.useTaskHistory.mockReturnValue({ data: [], loading: false, error: null, unconfirmed: true });
+    const view = await render(<Screen />);
+    expect(screen.queryByTestId(TestIds.history.empty)).toBeNull();
+    expect(screen.getByTestId(TestIds.history.skeleton)).toBeOnTheScreen();
+    m.useTaskHistory.mockReturnValue({ data: [], loading: false, error: null });
+    await view.rerender(<Screen />);
+    expect(screen.getByTestId(TestIds.history.empty)).toBeOnTheScreen();
+  });
+
   it('renders History sentences from audit events', async () => {
     setup({});
     m.useTaskHistory.mockReturnValue({

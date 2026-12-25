@@ -4,6 +4,7 @@ import * as React from 'react';
 import type { Task, TimestampLike } from '@karyavali/shared';
 
 import { toTaskDoc } from './mappers';
+import { isUnconfirmedEmpty } from './subscribe';
 
 import type { TaskDoc } from './types';
 
@@ -60,6 +61,7 @@ function attach(key: string, makeQuery: QueryFactory) {
         data(): unknown;
         metadata: { hasPendingWrites: boolean; fromCache: boolean };
       }[];
+      metadata?: { fromCache: boolean };
     }) => {
       entry.tasks = snap.docs.map((d) =>
         toTaskDoc(projectId, d.id, d.data() as Partial<Task<TimestampLike>>, {
@@ -67,7 +69,8 @@ function attach(key: string, makeQuery: QueryFactory) {
           fromCache: d.metadata.fromCache,
         }),
       );
-      entry.loaded = true;
+      // An empty answer from this phone alone is not "no tasks" yet (KD-66).
+      entry.loaded ||= !isUnconfirmedEmpty(snap);
       notify();
     },
     () => undefined,

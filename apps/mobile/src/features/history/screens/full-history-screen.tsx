@@ -11,6 +11,7 @@ import { useProject, useTask, useTaskHistory } from '@/data';
 import { OptionMenu, type MenuHandle } from '@/features/tasks/components/option-menu';
 
 import { HistoryList } from '../components/history-list';
+import { HistorySkeleton } from '../components/history-skeleton';
 import { useHistoryGroups } from '../hooks/use-history';
 import { historyStrings as H } from '../strings';
 
@@ -23,7 +24,7 @@ export function FullHistoryScreen({ projectId, taskId }: { projectId: string; ta
   const insets = useSafeAreaInsets();
   const task = useTask(projectId, taskId).data;
   const project = useProject(projectId).data;
-  const { data: events } = useTaskHistory(projectId, taskId);
+  const { data: events, loading, unconfirmed } = useTaskHistory(projectId, taskId);
   const [filter, setFilter] = React.useState<HistoryFilter>('all');
   const menu = React.useRef<MenuHandle>(null);
 
@@ -50,6 +51,7 @@ export function FullHistoryScreen({ projectId, taskId }: { projectId: string; ta
           task={task}
           project={project}
           events={events}
+          waiting={events.length === 0 && (loading || !!unconfirmed)}
           filter={filter}
           bottom={insets.bottom}
         />
@@ -77,16 +79,20 @@ function HistoryBody({
   task,
   project,
   events,
+  waiting,
   filter,
   bottom,
 }: {
   task: NonNullable<ReturnType<typeof useTask>['data']>;
   project: ReturnType<typeof useProject>['data'];
   events: ReturnType<typeof useTaskHistory>['data'];
+  /** The server has not answered yet: "No history yet" may be wrong (KD-66). */
+  waiting: boolean;
   filter: HistoryFilter;
   bottom: number;
 }) {
   const { groups } = useHistoryGroups({ task, project, events, byDay: true, filter });
+  if (groups.length === 0 && waiting) return <HistorySkeleton />;
   if (groups.length === 0)
     return (
       <View testID={TestIds.history.empty} className="flex-1">
