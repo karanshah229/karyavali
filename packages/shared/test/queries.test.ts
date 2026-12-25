@@ -30,7 +30,10 @@ describe('TASK_QUERIES', () => {
     const using = Object.entries(TASK_QUERIES).filter(([, q]) =>
       JSON.stringify(q).includes('inheritedIds'),
     );
-    expect(using.map(([name]) => name)).toEqual(['subtasksSharedWithMe']);
+    expect(using.map(([name, q]) => [name, q.scope])).toEqual([
+      ['subtasksSharedWithMe', 'collection'],
+      ['projectBelowMine', 'collection'],
+    ]);
   });
   it('every query has a scope', () => {
     for (const q of Object.values(TASK_QUERIES))

@@ -22,7 +22,9 @@ import type { TaskDoc } from './types';
  */
 
 export type QueryFactory = (projectId: string, scope: CorpusScope) => unknown;
-export type CorpusScope = 'board' | 'archived';
+/** `assigned` and `below`: projects I am not a member of (KD-79, `useSharedProjects`). */
+export type CorpusScope = 'board' | 'archived' | 'assigned' | 'below';
+/** Everything in a project of mine. */
 export const ALL_SCOPES: readonly CorpusScope[] = ['board', 'archived'];
 
 /** One listener: a project's live (board) or archived tasks. `loaded` after its first snapshot. */
@@ -114,11 +116,14 @@ export function registerCorpusConsumer(makeQuery: QueryFactory) {
   };
 }
 
-/** All cached tasks of the given projects (live and, where listened to, archived). */
-export function corpusTasks(projectIds: readonly string[]): TaskDoc[] {
+/** The cached tasks of the given projects in `scopes` (live and archived by default). */
+export function corpusTasks(
+  projectIds: readonly string[],
+  scopes: readonly CorpusScope[] = ALL_SCOPES,
+): TaskDoc[] {
   const out: TaskDoc[] = [];
   for (const id of projectIds) {
-    for (const scope of ALL_SCOPES) {
+    for (const scope of scopes) {
       const e = entries.get(entryKey(scope, id));
       if (e) out.push(...e.tasks);
     }
@@ -133,6 +138,11 @@ export function corpusTasks(projectIds: readonly string[]): TaskDoc[] {
 export function corpusBoardTasks(projectId: string): TaskDoc[] | null {
   const e = entries.get(entryKey('board', projectId));
   return e?.loaded ? e.tasks : null;
+}
+
+/** Has this listener answered? */
+export function corpusLoaded(projectId: string, scope: CorpusScope): boolean {
+  return entries.get(entryKey(scope, projectId))?.loaded === true;
 }
 
 /** Number of active listeners (tests / diagnostics). */
@@ -184,5 +194,5 @@ export function useCorpusTasks(
 
   const v = React.useSyncExternalStore(subscribeCorpus, corpusVersion);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  return React.useMemo(() => corpusTasks(key ? key.split('|') : []), [v, key]);
+  return React.useMemo(() => corpusTasks(key ? key.split('|') : [], scopes), [v, key, scopeKey]);
 }

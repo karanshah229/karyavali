@@ -196,6 +196,29 @@ describe('reading', () => {
     );
   });
 
+  it('KD-79: a project gives its tasks by person, and nothing else', async () => {
+    const list = (pid: string, field: string, whose = pid) =>
+      getDocs(
+        query(
+          collection(as(pid), 'projects/P/tasks'),
+          where(field, 'array-contains', whose),
+          where('archived', '==', false),
+          where('deletedAt', '==', null),
+        ),
+      );
+    const ids = async (pid: string, field: string) =>
+      (await assertSucceeds(list(pid, field))).docs.map((d) => d.id).sort();
+    expect(await ids('carol', 'assigneeIds')).toEqual(['R']);
+    expect(await ids('carol', 'inheritedIds')).toEqual(['G', 'S']);
+    expect(await ids('dave', 'assigneeIds')).toEqual(['S']);
+    expect(await ids('dave', 'inheritedIds')).toEqual(['G']);
+    // Without a task there: an empty answer, not somebody else's.
+    expect(await ids('erin', 'assigneeIds')).toEqual([]);
+    expect(await ids('erin', 'inheritedIds')).toEqual([]);
+    for (const field of ['assigneeIds', 'inheritedIds'])
+      await assertFails(list('erin', field, 'carol'));
+  });
+
   it('app 0.7.0 still gets its own list', async () => {
     const mine = await assertSucceeds(
       getDocs(

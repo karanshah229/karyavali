@@ -179,6 +179,10 @@ Server time only (decided): offline edits appear at sync time.
 
 Assigning someone not in `memberIds` does **not** make them a member. They get task-only access through `assigneeIds`/`responsibleIds`: read the task, change status and their own completion, tick the checklist, comment. An explicit "Also add to project" adds them as `member` (`via: assignment`, pending for dormant people). Audited either way.
 
+### Projects you only have tasks in  (KD-79)
+
+No new data. The Projects list adds the cards (`projectCards`) of open projects you are not in, each while a live task there is assigned to you. Per such project two listeners, `TASK_QUERIES.projectAssignedToMe` and `projectBelowMine` (`inheritedIds`), shared by the list and the project's screen (`corpus.ts`); each has a composite index (`assigneeIds` or `inheritedIds` CONTAINS, `archived`, `deletedAt`). The rules did not change: the project, its members and its History stay closed. The card alone does not decide, because it also names the creator of an unassigned task and follows an "Unassign me" only once the Function has run.
+
 ### Subtasks of an assigned task  (KD-77, slice 1)
 
 Someone assigned to a task may read all its subtasks, at every level, with their comments, attachments, relations, time entries and History. Each subtask carries `inheritedIds`; rules cannot look up a chain of parents, and a query can only be allowed by a field.

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Two people on the web app against the local emulators, for access that no single test user shows
- * (KD-77: someone assigned to a task, outside the project, sees all its subtasks and can't change
- * them). The dev build runs with its Firebase addresses pointed at the emulators; every request to
+ * Two people on the web app against the local emulators, for access that no single test user shows:
+ * someone assigned to a task, outside the project, sees all its subtasks and can't change them (KD-77),
+ * and has the project in Projects, with only those tasks (KD-79). The dev build runs with its Firebase addresses pointed at the emulators; every request to
  * a real Firebase project is refused. Rules and Functions are the ones in this checkout.
  *
  *   npm run build:web && npm --prefix ../../functions run build && npm run e2e:shared-web
@@ -230,6 +230,7 @@ try {
       parentId: 'train',
       ancestorIds: ['trip', 'train'],
     });
+    await write('secret', { title: 'Buy a present', order: 'a2' });
     await until(async () => (await peopleAbove('seats')).includes(ravi.pid), 'Ravi above seats');
   });
 
@@ -281,6 +282,61 @@ try {
     assert.deepEqual(made[0].get('inheritedIds'), [ravi.pid]);
   });
 
+  const sharedRow = () =>
+    ravi.page.locator('[data-testid^="projects.shared-"]').filter({ visible: true });
+  const projects = async () => {
+    await ravi.page.goto(`${server.url}/projects`);
+    await ravi.id('projects.row-personal').waitFor();
+  };
+
+  await step(
+    'the project is in the Projects list of Ravi, with the tasks they can see',
+    async () => {
+      await projects();
+      // Trip, train, seats, bags and snacks; not the present.
+      await sharedRow().getByText('Shared tasks · 5 open').waitFor();
+      assert.equal(await sharedRow().count(), 1);
+      await look(ravi.page, 'projects-with-shared');
+      // Asha's own list has no such line.
+      await asha.page.goto(`${server.url}/projects`);
+      await asha.id('projects.row-personal').waitFor();
+      assert.equal(await asha.page.locator('[data-testid^="projects.shared-"]').count(), 0);
+    },
+  );
+
+  await step('it opens as a list of only those tasks, with nothing for members', async () => {
+    await sharedRow().click();
+    await ravi.id('project.shared-list').waitFor();
+    for (const id of ['trip', 'train', 'seats', 'bags'])
+      await ravi.id(`list-view.row-${id}`).waitFor();
+    await shown(ravi, 'Buy snacks').first().waitFor();
+    assert.equal(await shown(ravi, 'Buy a present').count(), 0, 'a task of Asha is shown');
+    for (const gone of ['project.more-button', 'project.fab', 'project.facepile'])
+      assert.equal(
+        await ravi.page.getByTestId(gone).filter({ visible: true }).count(),
+        0,
+        `${gone} is offered`,
+      );
+    await look(ravi.page, 'shared-project');
+    // Their own subtask is completed and reopened from here; Asha's can't be.
+    assert.ok(await ravi.id('list-view.circle-train').isDisabled(), "Asha's circle works");
+    await ravi.id('list-view.circle-bags').click();
+    await until(
+      async () => (await tasks.doc('bags').get()).get('statusCategory') === 'done',
+      'bags done',
+    );
+    await ravi.id('list-view.circle-bags').click();
+    await until(
+      async () => (await tasks.doc('bags').get()).get('statusCategory') !== 'done',
+      'bags open',
+    );
+    // A task opens from it, and links back to the project.
+    await ravi.id('list-view.row-train').click();
+    await ravi.id('task.parent-link').waitFor();
+    await ravi.id('task.breadcrumb-project').click();
+    await ravi.id('project.shared-list').waitFor();
+  });
+
   await step('My Tasks, Search and the Inbox stay as they were', async () => {
     await ravi.page.goto(`${server.url}/projects`);
     await ravi.page.getByRole('link', { name: 'My Tasks' }).click();
@@ -325,6 +381,22 @@ try {
     await ravi.id('task.title').getByText('Pack bags').waitFor();
     // Asha is assigned to "Book train", above it.
     assert.deepEqual(await peopleAbove('seats'), [asha.pid]);
+  });
+
+  await step('the project leaves the list with "Unassign me" on the last task', async () => {
+    await projects();
+    await sharedRow().getByText('Shared tasks · 1 open').waitFor();
+    await sharedRow().click();
+    await ravi.id('list-view.row-bags').click();
+    await ravi.id('task.more').click();
+    await ravi.id('task.menu-unassign-me').click();
+    await ravi.id('task.unassign-confirm').click();
+    await ravi.id('project.unavailable').waitFor();
+    await ravi.id('project.go-to-projects').click();
+    await ravi.id('projects.row-personal').waitFor();
+    await sharedRow().waitFor({ state: 'detached' });
+    const personal = await db.doc(`projects/personal_${asha.pid}`).get();
+    assert.deepEqual(personal.get('memberIds'), [asha.pid], 'Ravi became a member');
   });
 
   assert.deepEqual(errors, [], 'errors on the page');

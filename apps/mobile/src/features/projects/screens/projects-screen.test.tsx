@@ -3,18 +3,26 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import * as React from 'react';
 
 import { TestIds } from '@/constants/test-ids';
+import { makeProject, makeTask } from '@/features/tasks/__fixtures__/tasks';
 
 import { ProjectsScreen } from './projects-screen';
 
 const mockSaved: { id: string; name: string; query: object; scope: string; projectId: null }[] = [];
 const mockMove = jest.fn();
+let mockShared: { projects: object[]; tasks: object[] } = { projects: [], tasks: [] };
+const mockMenu = jest.fn();
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('@/stores/auth', () => ({
   useAuthStore: (sel: (s: { pid: string }) => unknown) => sel({ pid: 'me' }),
 }));
 jest.mock('@/hooks/use-network', () => ({ useIsOnline: () => true }));
-jest.mock('@/components/ui/action-sheet', () => ({ ActionSheet: () => null }));
+jest.mock('@/components/ui/action-sheet', () => ({
+  ActionSheet: (p: { open: boolean; actions?: { key: string }[] }) => {
+    if (p.open) mockMenu(p.actions?.map((a) => a.key));
+    return null;
+  },
+}));
 jest.mock('@/components/ui/confirm-dialog', () => ({ ConfirmDialog: () => null }));
 jest.mock('@/components/ui/sheet-queue', () => ({ runAfterSheetsClose: (fn: () => void) => fn() }));
 // The sheets render their content inline (the real one needs a presented portal).
@@ -28,7 +36,10 @@ jest.mock('@/features/board/components/saved-filter-dialogs', () => ({
   useSavedFilterManager: () => ({ element: null, openSave: jest.fn(), openManage: jest.fn() }),
 }));
 jest.mock('@/features/members', () => ({
-  Facepile: () => null,
+  Facepile: ({ testID }: { testID: string }) => {
+    const { View } = require('react-native');
+    return <View testID={testID} />;
+  },
   membersHref: (id: string) => `/members/${id}`,
 }));
 jest.mock('@/data/saved-filters', () => ({
@@ -49,6 +60,7 @@ jest.mock('@/data', () => {
     useAllProjects: () => ({ data: projects, loading: false }),
     usePinLookup: () => ({ pins: [], projects: new Set(), tasks: new Set() }),
     useOpenProjectsTasks: () => tasks,
+    useSharedProjects: () => mockShared,
     archiveProject: jest.fn(),
     leaveProject: jest.fn(),
     pinProject: jest.fn(),
@@ -61,6 +73,47 @@ const rows = () =>
     .queryAllByTestId(/^projects\.row-/)
     .map((el) => el.props.testID as string)
     .filter((id) => id !== TestIds.projects.personalRow);
+
+describe('a project I only have tasks in (KD-79)', () => {
+  const kitchen = makeProject({
+    id: 'kitchen',
+    name: 'Kitchen',
+    ownerId: 'asha',
+    memberIds: ['asha', 'amit'],
+  });
+  const task = (patch: object) => makeTask({ projectId: 'kitchen', ...patch });
+  beforeEach(() => {
+    mockShared = {
+      projects: [kitchen],
+      tasks: [
+        task({ id: 'a', assigneeIds: ['me'] }),
+        task({ id: 'b', parentId: 'a' }),
+        task({ id: 'c', parentId: 'a', statusCategory: 'done' }),
+      ],
+    };
+  });
+  afterEach(() => {
+    mockShared = { projects: [], tasks: [] };
+  });
+
+  it('is in the list with "Shared tasks" and the open tasks I can see, without its people', async () => {
+    await render(<ProjectsScreen />);
+    const row = screen.getByTestId(TestIds.projects.row('kitchen'));
+    expect(row).toHaveProp('accessibilityLabel', 'Kitchen, Shared tasks · 2 open');
+    expect(screen.getByTestId(TestIds.projectsList.sharedRow('kitchen'))).toBeOnTheScreen();
+    expect(screen.queryByTestId(TestIds.memberEntry.projectsFacepile('kitchen'))).toBeNull();
+    expect(screen.getByTestId(TestIds.memberEntry.projectsFacepile('cafe'))).toBeOnTheScreen();
+    expect(screen.queryByTestId(TestIds.projectsList.sharedRow('cafe'))).toBeNull();
+  });
+
+  it('can be pinned; settings, members, leaving and archiving are not offered', async () => {
+    await render(<ProjectsScreen />);
+    await fireEvent(screen.getByTestId(TestIds.projects.row('kitchen')), 'longPress');
+    expect(mockMenu).toHaveBeenLastCalledWith(['pin']);
+    await fireEvent(screen.getByTestId(TestIds.projects.row('cafe')), 'longPress');
+    expect(mockMenu).toHaveBeenLastCalledWith(expect.arrayContaining(['settings', 'members']));
+  });
+});
 
 describe('ProjectsScreen bar (F-5k)', () => {
   beforeEach(() => {
