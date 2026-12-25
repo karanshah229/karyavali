@@ -1,0 +1,155 @@
+# KD-77 · What an assignee can see and edit
+
+**Task:** KD-77, and KD-79 (Projects list) · **Status:** In review · **Started:** 2026-12-25 · **PR:** (this one) · **Approved:** (date)
+
+## 1. Problem
+
+Someone who is assigned a task but is not in the project sees that one task and nothing around it.
+
+- KD-77: "I was recently assigned a [task] with 5 subtasks. The user only assigned the main task and hence I can't see
+  any of the 5 subtasks. We need to put some defaults - if user is assigned a task they can edit that task and all its
+  subtasks."
+- KD-79: "Once I have been assigned a task by someone in their project I thought I would be auto added to that project
+  and can see all tasks visible to me."
+
+Today they read "5 subtasks you can't see", can change Status, tick the checklist and comment, but not fix a title or a
+date. The project never shows in Projects.
+
+## 2. Goals and non-goals
+
+Goals:
+
+- Being assigned a task gives access to all its subtasks, at every level, including ones added later.
+- An assignee can edit the task and its subtasks.
+- A project where I have tasks shows in my Projects list and opens with only the tasks I can see.
+- Everything else in the project stays private.
+
+Non-goals:
+
+- Making an assignee a Member automatically. "Also add to project" stays as it is.
+- New roles, guest links or public projects (G7 stays OUT).
+- Showing subtasks in My Tasks when only the parent is assigned to me. My Tasks stays "assigned to me".
+
+Decisions this changes: 2026-11-29 #5 revised (task-only access was status, own completion, comments, checklist) and
+ux-spec 12.1, 12.4.9 ("Never in the Projects tab"). Inventory rows touched: none new.
+
+## 3. What the user sees
+
+Pictures: [mockups](KD-77-assignee-access/mockup.png).
+
+**Task (T3), assigned to me, not a Member**
+
+- The note under the breadcrumb stays: "You can see this task because it's assigned to you."
+- SUBTASKS lists all of them. The line "5 subtasks you can't see" goes away.
+- Title, Notes, dates, Priority, Tags and checklist items can be edited, and "Add subtask" shows.
+- Opening a subtask that isn't assigned to me shows: "You can see this task because you're assigned to {parent title}."
+
+**Projects list**
+
+- The project shows with the others, with a person icon and "Shared tasks" in place of the member count. The open count
+  covers only the tasks I can see.
+- It leaves the list when I have no task left there.
+
+**Project opened this way**
+
+- List view only, with the tasks assigned to me and their subtasks. A note says "You see only the tasks shared with you."
+- No Members, History, settings, "Add task" or Board. A Board with most cards missing would look wrong.
+
+### Who can do what
+
+"Assignee" is anyone assigned to the task or to a task above it, also a Viewer. **Bold** is new.
+
+| Action | Assignee, today | Assignee, new |
+|---|---|---|
+| See the task's subtasks | Only ones assigned to them | **All** |
+| Change Status, tick checklist, comment, attach in a comment | Yes | Yes, **on subtasks too** |
+| Edit title, notes, dates, priority, tags, checklist items | No | **Yes** |
+| Add subtasks | No | **Yes** |
+| Delete or archive | No | **Only subtasks they created** |
+| Change who is assigned | No, only "Unassign me" | No, only "Unassign me" |
+| Move to another project, relations, repeat, custom fields, cover | No | No |
+
+Changing who is assigned stays with Members because it lets new people into the project's tasks. "Unassign me" shows only
+on the task that is really assigned to me.
+
+### What stays private
+
+Other tasks, the member list, the project's History, project settings and Deleted tasks. A related task they cannot open
+still reads "A task you can't see". Seeing a subtask through its parent sends no notifications; they come only for tasks
+assigned to me or where I am mentioned.
+
+## 4. Design
+
+**Data.** Each subtask gets `inheritedIds`: the people assigned to any task above it. At most three levels are used in the
+app, so this is at most 100 ids.
+
+- `onTaskWrite` rewrites it on every task below when a task's assignees change, and when a subtask moves to another
+  parent. It already does the same walk for `ancestorIds`.
+- The app writes it when it creates a subtask, so a new subtask shows at once and offline. Rules check that it equals the
+  parent's `assigneeIds` plus the parent's `inheritedIds`. After that only the server changes it.
+- New query `subtasksSharedWithMe`: `parentId ==`, `inheritedIds array-contains me`, `deletedAt == null`, by `order`. It
+  needs one new index.
+
+**Security rules.** `canReadTaskDoc` also accepts `inheritedIds`, on the same document, so no extra read per task. A new
+`assigneeEdit()` allows the fields in the table above and nothing else. Comments, attachments and `storage.rules` use the
+same check.
+
+**Functions.** Nudge decides who may nudge from `assigneeIds`; it follows the new check. Exports, the Inbox and the
+project card (`projectCards.accessIds`) are checked in slice 1 so that inherited access adds nothing there by accident.
+
+**Projects list.** No new data. `projectCards` already holds the name, colour and Statuses of every project where I have a
+task, readable by me. The list adds the cards of projects I am not a Member of.
+
+**Existing tasks.** A script fills `inheritedIds` once: dry run first, then dev, then prod. It only adds access and can be
+run again safely. Until it has run, people see what they see today.
+
+**Older app versions** keep working. They ask only for subtasks assigned to the person, so they show the old line until
+the app updates.
+
+**Delay.** When someone is assigned or unassigned, the parent changes at once and the subtasks follow when the Function has
+run. Someone who was just unassigned can still open a subtask during that short time.
+
+## 5. Options considered
+
+| Option | Why not |
+|---|---|
+| Rules look up the parent task on each read | A list query cannot be proven safe that way, so the subtask list would be refused; it also costs an extra read per task |
+| Copy the parent's assignees into each subtask's assignees | Every subtask would land in My Tasks, send notifications and count as assigned |
+| Add an assignee to the project as a Member | They would see every task and the member list. This was dropped on 2026-11-29 for privacy |
+| Add an assignee as a Viewer | Same privacy problem, and Viewers cannot edit |
+
+## 6. Open questions
+
+1. Can an assignee change who is assigned to the task or its subtasks? **[no, only Members can]**
+2. Can an assignee delete or archive? **[only subtasks they created, never the task they were given]**
+3. In Projects, should these projects sit in the same list or in their own section, "Shared with me"? **[the same list,
+   with a person icon]**
+
+## 7. Slices
+
+| # | Slice | Done when (and how it is checked) | Needs | Size |
+|---|---|---|---|---|
+| 1 | See all subtasks (KD-77) | An assignee sees all subtasks at every level, also new and moved ones; unassigning takes them away; someone else still sees nothing (rules and function tests for every role); the backfill dry run matches a hand count on dev | none | M |
+| 2 | Edit the task and its subtasks (KD-77) | Every row of the table in section 3 has a rules test, allowed and refused; edits work offline; checked on the Pixel and in a browser | 1 | M |
+| 3 | Projects list (KD-79) | A project with one shared task shows, opens with only the visible tasks, and leaves the list after "Unassign me" | 1 | M |
+
+Every slice is also checked in light, dark and at 200% text, with texts in all four languages.
+
+**With bulk actions (KD-48):** KD-58 changes the restore rule and KD-59 "Unassign me" in the same part of
+`firestore.rules`. Slices 1 and 2 should land before those two. KD-57 can be built at the same time.
+
+## 8. Decisions
+
+Filled in on approval.
+
+## 9. Progress
+
+| # | Subtask | Status | Released in | Notes |
+|---|---|---|---|---|
+| 1 | (added on approval) | To do | | |
+| 2 | (added on approval) | To do | | |
+| 3 | KD-79 | To do | | |
+
+## Changelog
+
+- 2026-12-25 · Draft opened and sent for review.
