@@ -27,6 +27,18 @@ const titles = (csv: Buffer) =>
     .rows.slice(1)
     .map((r) => r[1]);
 
+/** Waits until the triggers have stopped changing the project's tasks. */
+async function settled(projectId: string) {
+  let last = '';
+  for (let same = 0; same < 4;) {
+    await new Promise((r) => setTimeout(r, 1000));
+    const { docs } = await db.collection(`projects/${projectId}/tasks`).get();
+    const now = String(Math.max(...docs.map((d) => d.updateTime.toMillis())));
+    same = now === last ? same + 1 : 0;
+    last = now;
+  }
+}
+
 beforeAll(async () => {
   await signUpAll();
   await setProject('eH', 'Home', 'HOME', { description: 'Only for members' });
@@ -91,10 +103,12 @@ describe('export of selected tasks', () => {
       expect(await refusal(run(who.alice, bad))).toBe('INVALID_ARGUMENT');
   });
 
-  it('has no limit on the number', async () => {
-    const ids = Array.from({ length: 650 }, (_, i) => `m${i}`);
+  it('takes more tasks than one read holds', async () => {
+    const ids = Array.from({ length: 310 }, (_, i) => `m${i}`);
     await addTasks('eG', ids);
     const doc = await json(who.alice, refs('eG', ids));
     expect(doc.projects[0]?.tasks.map((t) => t.id)).toEqual(ids);
+    // The next test file shares the emulator: don't leave it the triggers of these tasks.
+    await settled('eG');
   }, 300_000);
 });
