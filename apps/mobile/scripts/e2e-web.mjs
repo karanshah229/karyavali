@@ -518,6 +518,32 @@ try {
     await text('Sent with the shortcut').waitFor();
     assert.equal(await field.inputValue(), '');
   });
+  await step('a link in a comment is a real link (KD-54)', async () => {
+    await context.route('https://example.com/**', (r) =>
+      r.fulfill({ contentType: 'text/html', body: 'example' }),
+    );
+    await id('composer.field').fill('See https://example.com/one');
+    await id('composer.field').press('Enter');
+    const link = page.getByRole('link', { name: 'https://example.com/one' }).filter(visible);
+    await link.waitFor();
+    assert.equal(await link.getAttribute('href'), 'https://example.com/one');
+    const here = page.url();
+    const [tab] = await Promise.all([
+      context.waitForEvent('page'),
+      link.click({ modifiers: ['ControlOrMeta'] }),
+    ]);
+    await tab.close();
+    assert.equal(page.url(), here, 'Ctrl+click leaves the app where it is');
+    // Right-click: the browser's own menu, not the comment's.
+    await page.evaluate(() =>
+      addEventListener('contextmenu', (e) => (window.kvBlocked = e.defaultPrevented)),
+    );
+    await link.click({ button: 'right' });
+    await page.waitForTimeout(500);
+    assert.equal(await page.evaluate(() => window.kvBlocked ?? false), false);
+    assert.equal(await text('Copy text').count(), 0, "the comment's menu stays closed");
+    await page.keyboard.press('Escape');
+  });
   await step('a pasted markdown comment keeps its lines and shows formatted (KD-29)', async () => {
     const field = id('composer.field');
     const body = '## Plan\n- **First** step\n- Second step\n\nRun `npm run check`';
