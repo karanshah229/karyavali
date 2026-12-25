@@ -150,12 +150,19 @@ export function ListRow({
     </View>
   );
 
+  // Not collapsable: see code-field.tsx (KD-72); a row can be enabled again as its screen leaves.
   const content = (
     <>
       {leading ? (
-        <View className={cn('justify-center py-2 pr-3', disabled && 'opacity-40')}>{leading}</View>
+        <View
+          collapsable={false}
+          className={cn('justify-center py-2 pr-3', disabled && 'opacity-40')}
+        >
+          {leading}
+        </View>
       ) : null}
       <View
+        collapsable={false}
         className={cn(
           'min-h-12 flex-1 flex-row items-center gap-3 border-border py-3',
           // The accessory's 48 targets bring their own space at the end.
