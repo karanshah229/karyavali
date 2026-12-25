@@ -132,6 +132,7 @@ import { PresencePill } from '../components/presence-pill';
 import { PriorityMenu } from '../components/priority-menu';
 import { DETAIL_GROUP, PropertyRow, RowHairline } from '../components/property-row';
 import { RelationsSection } from '../components/relations-section';
+import { RepeatSheet, type RepeatSheetHandle } from '../components/repeat-sheet';
 import { ShareSheet, type ShareSheetHandle } from '../components/share-sheet';
 import { StatusMenu } from '../components/status-controls';
 import { SubtasksSection } from '../components/subtasks-section';
@@ -149,7 +150,7 @@ import { everyoneMode, ringArcs } from '../domain/completion-flow';
 import { dueState, formatDate, formatDateSpoken } from '../domain/dates';
 import { defaultActivityTab } from '../domain/mention-people';
 import { existingRelation, type RelationGroupKey } from '../domain/relation-view';
-import { repeatsLine } from '../domain/repeat';
+import { repeatSummary } from '../domain/repeat';
 import { columnOf, dueMs, startMs, taskShortId } from '../domain/task-view';
 import { formatDuration, spokenDuration } from '../domain/time-spent';
 import { taskDeepLink, type ShareRecipient } from '../domain/whatsapp-message';
@@ -375,6 +376,7 @@ export function TaskDetail({
   const moreMenu = React.useRef<MenuHandle>(null);
   const addMenu = React.useRef<MenuHandle>(null);
   const dateSheet = React.useRef<DateSheetHandle>(null);
+  const repeatSheet = React.useRef<RepeatSheetHandle>(null);
   const tagSheet = React.useRef<TagSheetHandle>(null);
   const editor = React.useRef<DescriptionEditorHandle>(null);
   const picker = React.useRef<PeoplePickerHandle>(null);
@@ -486,6 +488,9 @@ export function TaskDetail({
       }),
   });
   const repeatEditable = rights.edit && !linked;
+  // KD-86: its own row under Due date. A new task's draft has none; a done task shows "Next one".
+  const showRepeatRow = !draft && !done && (repeatEditable || !!recurrence);
+  const repeatText = recurrence ? repeatSummary(recurrence) : M3.repeat.never;
 
   const goTask = (target: Pick<TaskDoc, 'projectId' | 'id'>) =>
     router.push(taskHref(target.projectId, target.id) as never);
@@ -604,16 +609,6 @@ export function TaskDetail({
           },
         ]
       : []),
-    ...(repeatEditable && !recurrence
-      ? [
-          {
-            key: 'repeat',
-            label: M3.repeat.addDetailsItem,
-            icon: Repeat,
-            testID: TestIds.repeat.addDetails,
-          },
-        ]
-      : []),
   ];
   // Assigned Viewers and task-only people can log time though they don't edit (12A.1).
   // A new task's draft holds only Tags of these; the rest are offered once it is written.
@@ -621,17 +616,13 @@ export function TaskDetail({
     readOnly ? addOptions.filter((o) => o.key === 'time') : addOptions
   ).filter((o) => !draft || o.key === 'tags');
 
-  const openDate = (kind: 'due' | 'start', page: 'root' | 'repeat' = 'root') =>
+  const openDate = (kind: 'due' | 'start') =>
     dateSheet.current?.present({
       kind,
       valueMs: kind === 'due' ? due : start,
       hasTime: kind === 'due' ? task.dueHasTime === true : task.startHasTime === true,
       otherMs: kind === 'start' ? due : start,
-      repeat:
-        linked || draft
-          ? undefined
-          : { current: recurrence, taskId: task.id, editable: repeatEditable },
-      page,
+      repeats: !!recurrence,
     });
 
   const copyChanges = () =>
@@ -1088,9 +1079,6 @@ export function TaskDetail({
                   >
                     {dueText}
                   </Text>
-                  {recurrence && !done ? (
-                    <Icon as={Repeat} size="sm" className="text-muted-foreground" />
-                  ) : null}
                   {dueKind === 'overdue' ? (
                     <Text variant="footnote" className="text-destructive">
                       {T.detail.overdue}
@@ -1103,21 +1091,26 @@ export function TaskDetail({
                 </Text>
               )}
             </PropertyRow>
-            {recurrence && !done ? (
-              <Pressable
-                testID={TestIds.repeat.taskLine}
-                onPress={() => openDate('due', 'repeat')}
-                disabled={!repeatEditable}
-                className="min-h-12 flex-row items-center gap-3 bg-card px-gutter py-2 active:bg-accent"
-                accessibilityRole="button"
-                accessibilityState={{ disabled: !repeatEditable }}
+            {showRepeatRow ? (
+              <PropertyRow
+                testID={TestIds.repeat.taskRow}
+                icon={Repeat}
+                label={M3.repeat.row}
+                readOnly={!repeatEditable}
+                onPress={() =>
+                  repeatSheet.current?.present({
+                    taskId: task.id,
+                    current: recurrence,
+                    dueMs: due,
+                    dueHasTime: task.dueHasTime === true,
+                  })
+                }
+                accessibilityLabel={`${M3.repeat.row}, ${repeatText}`}
               >
-                <Icon as={Repeat} size="md" scaleWithText className="text-muted-foreground" />
-                <Text variant="subhead" className="flex-1 text-muted-foreground">
-                  {repeatsLine(recurrence)}
+                <Text className={recurrence ? 'shrink text-right' : 'text-muted-foreground'}>
+                  {repeatText}
                 </Text>
-                <RowHairline />
-              </Pressable>
+              </PropertyRow>
             ) : null}
             {recurrence && done && !recurrence.lastOne ? (
               <NextOccurrenceLine
@@ -1335,8 +1328,14 @@ export function TaskDetail({
               ? kind === 'due' && draft.set({ dueMs: valueMs, dueHasTime: hasTime })
               : actions.setDate(task, kind, valueMs, hasTime, kind === 'due' ? due : start)
           }
-          onRepeat={repeatEditable && !draft ? (next) => actions.setRepeat(task, next) : undefined}
         />
+        {repeatEditable && !draft ? (
+          <RepeatSheet
+            ref={repeatSheet}
+            onSetDue={(valueMs) => actions.setDate(task, 'due', valueMs, false, due)}
+            onRepeat={(next) => actions.setRepeat(task, next)}
+          />
+        ) : null}
         {!linked ? (
           <TimeSpentSheet
             ref={timeSheet}
@@ -1406,7 +1405,6 @@ export function TaskDetail({
             if (key === 'tags') tagSheet.current?.present(task.tagIds ?? []);
             else if (key === 'start') openDate('start');
             else if (key === 'time') openTime();
-            else if (key === 'repeat') openDate('due', 'repeat');
             else if (key === 'relation') relationSheet.current?.present();
             else if (key === 'attachment') setAttachAdding(true);
             else if (key === 'subtask' || key === 'checklist')

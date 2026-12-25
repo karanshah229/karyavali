@@ -1024,35 +1024,55 @@ describe('TaskDetailScreen M3 (mobile-m3-task)', () => {
     previousShortId: null,
   };
 
-  it('shows Time spent once logged and the repeat line under the due date', async () => {
-    setup({
-      timeLoggedMinutes: 90,
-      recurrence: rec,
-      dueAt: ts(Date.UTC(2026, 11, 4, 12)),
-      dueDate: '2026-12-04',
-    });
+  const friday = { dueAt: ts(Date.UTC(2026, 11, 4, 12)), dueDate: '2026-12-04' };
+
+  it('shows Time spent once logged', async () => {
+    setup({ timeLoggedMinutes: 90 });
     await render(<Screen />);
     expect(screen.getByTestId(TestIds.timeSpent.row)).toHaveTextContent(/1h 30m/);
     expect(screen.getByLabelText('Time spent: 1 hour 30 minutes')).toBeOnTheScreen();
-    expect(screen.getByTestId(TestIds.repeat.taskLine)).toHaveTextContent(
-      'Repeats every week on Friday',
-    );
   });
 
-  it('offers Time spent and Repeat in Add details', async () => {
+  it('shows Repeat in a row of its own; it opens the choices (KD-86)', async () => {
+    setup({ recurrence: rec, ...friday });
+    await render(<Screen />);
+    expect(screen.getByTestId(TestIds.repeat.taskRow)).toHaveTextContent(
+      /^Repeat\s*Every week on Friday$/,
+    );
+    expect(screen.getByLabelText('Repeat, Every week on Friday')).toBeEnabled();
+    expect(screen.getByTestId(TestIds.task.dueRow)).not.toHaveTextContent(/week|Repeat/);
+    await fireEvent.press(screen.getByTestId(TestIds.repeat.taskRow));
+    expect(screen.getByTestId(TestIds.repeat.option('weekly'))).toBeChecked();
+    expect(screen.queryByTestId(TestIds.datePicker.sheet)).toBeNull();
+  });
+
+  it('a task that does not repeat says "Never"; Add details has no Repeat', async () => {
     setup({});
     await render(<Screen />);
+    expect(screen.getByLabelText('Repeat, Never')).toBeEnabled();
     await fireEvent.press(screen.getByTestId(TestIds.task.addDetails));
     expect(screen.getByTestId(TestIds.timeSpent.addDetails)).toBeOnTheScreen();
-    expect(screen.getByTestId(TestIds.repeat.addDetails)).toBeOnTheScreen();
+    expect(screen.queryByTestId('task.add-details-repeat')).toBeNull();
   });
 
-  it('lets an assigned Viewer log time but not set a repeat', async () => {
+  it('people who cannot edit see Repeat only when the task repeats', async () => {
     setup({ assigneeIds: ['me'] }, { role: 'viewer' });
-    await render(<Screen />);
+    const view = await render(<Screen />);
+    expect(screen.queryByTestId(TestIds.repeat.taskRow)).toBeNull();
     await fireEvent.press(screen.getByTestId(TestIds.task.addDetails));
     expect(screen.getByTestId(TestIds.timeSpent.addDetails)).toBeOnTheScreen();
-    expect(screen.queryByTestId(TestIds.repeat.addDetails)).toBeNull();
+    await view.unmount();
+
+    setup({ assigneeIds: ['me'], recurrence: rec, ...friday }, { role: 'viewer' });
+    await render(<Screen />);
+    expect(screen.getByLabelText('Repeat, Every week on Friday')).toBeDisabled();
+  });
+
+  it('a done task has no Repeat row', async () => {
+    setup({ statusCategory: 'done', recurrence: { ...rec, lastOne: true }, ...friday });
+    await render(<Screen />);
+    expect(screen.getByTestId(TestIds.task.dueRow)).toBeOnTheScreen();
+    expect(screen.queryByTestId(TestIds.repeat.taskRow)).toBeNull();
   });
 });
 

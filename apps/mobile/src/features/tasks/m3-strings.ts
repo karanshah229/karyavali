@@ -54,7 +54,6 @@ const en = {
   },
   repeat: {
     row: 'Repeat',
-    addDetailsItem: 'Repeat',
     title: 'Repeat',
     never: 'Never',
     daily: 'Every day',
