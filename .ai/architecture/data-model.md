@@ -154,7 +154,7 @@ Server time only (decided): offline edits appear at sync time.
 | `phoneContacts/{deviceId}` | names of contacts on Karyavali, saved by each phone for the web app | K3 |
 | `groups/{id}` | name, memberPersonIds (G4; see M3 additions) | M3 |
 | `shareTemplates/{id}`, `shareTemplateUses/{id}` | WhatsApp templates and where each is used (see "WhatsApp templates") | F-4d ix |
-| `nudges/{taskId}` | this person's last Nudge of a task `{projectId, taskId, at, dayKey, timeZone, recipientIds, via?}`; `via: 'tasks'` when written by a nudge of several tasks (KD-49). Server-written (`nudgeTask`, `nudgeProject`), owner-readable | KD-39 |
+| `nudges/{taskId}` | this person's last Nudge of a task `{projectId, taskId, at, dayKey, timeZone, recipientIds, via?}`; `via: 'tasks'` when written by a nudge of several tasks (KD-49, KD-61). Server-written (`nudgeTask`, `nudgeProject`, `nudgeTasks`), owner-readable | KD-39 |
 | `projectNudges/{projectId}` | this person's last "Nudge everyone" of a project `{projectId, at, dayKey, timeZone, recipientIds, taskCount}` (once per project per day). Server-written (`nudgeProject`), owner-readable | KD-49 |
 | `bulkChanges/{bulkId}` | one bulk change of tasks `{action, expected, state, createdAt, updatedAt}`, written by the app before the first group of tasks; the app may only lower `expected` (to 0). Deleted after 7 days | KD-57 |
 | `bulkChanges/{bulkId}/parts/{projectId}~{taskId}` | the notifications planned for one task; server only, closed to clients | KD-57 |

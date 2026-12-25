@@ -2,6 +2,7 @@ import {
   Archive,
   ArchiveRestore,
   ArrowRight,
+  BellRing,
   Calendar,
   CircleCheck,
   Flag,
@@ -103,6 +104,15 @@ export function BulkBar({
       icon: UserPlus,
       testID: TestIds.bulk.assign,
       onPress: bulk.assign,
+    },
+    {
+      key: 'nudge',
+      shown: none || bulk.allowed.nudge,
+      firstInMore: true,
+      label: BKS.nudge,
+      icon: BellRing,
+      testID: TestIds.bulk.nudge,
+      onPress: bulk.nudge,
     },
     {
       key: 'unassign',

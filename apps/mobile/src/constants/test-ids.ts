@@ -608,6 +608,8 @@ export const TestIds = {
     delete: 'bulk.delete',
     restore: 'bulk.restore',
     assign: 'bulk.assign',
+    nudge: 'bulk.nudge',
+    nudgeWhatsApp: 'bulk.nudge-whatsapp',
     unassign: 'bulk.unassign',
     unassignMe: 'bulk.unassign-me',
     unassignSheet: 'bulk.unassign-sheet',

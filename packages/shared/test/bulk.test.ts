@@ -14,6 +14,7 @@ import {
   isMergeableInboxType,
   losesSight,
   planBulk,
+  planBulkNudge,
   USER_OWNED_SUBCOLLECTIONS,
   type BulkAction,
   type BulkItem,
@@ -529,5 +530,55 @@ describe('Due date, Priority and Tags (KD-60)', () => {
   it('refuses a write without its value', () => {
     for (const action of ['due', 'priority', 'tags'] as const)
       expect(() => bulkPatch(action, item(), write, 0)).toThrow();
+  });
+});
+
+describe('planBulkNudge (KD-61)', () => {
+  const opts = {
+    ...me,
+    isOnApp: (id: string) => id !== 'dormant',
+    nudgedToday: new Set<string>(['again']),
+  };
+
+  it('groups the tasks per person, across projects', () => {
+    const a = item({ assigneeIds: ['asha', 'me'] });
+    const b = item({ projectId: 'Q', assigneeIds: ['asha', 'dormant'] });
+    // Not in the project, but assigned to it.
+    const c = item({ projectId: 'R', role: null, assigneeIds: ['me', 'kim'] });
+    const plan = planBulkNudge([a, b, c], opts);
+    expect(plan.change).toEqual([a, b, c]);
+    expect([...plan.recipients]).toEqual([
+      ['asha', [a, b]],
+      ['kim', [c]],
+    ]);
+    expect([...plan.notOnApp]).toEqual([['dormant', [b]]]);
+    expect(plan.skipped).toEqual([]);
+  });
+
+  it('says why a task is skipped', () => {
+    const on = { assigneeIds: ['asha'] };
+    const plan = planBulkNudge(
+      [
+        item({ ...on, role: 'viewer' }),
+        item({ ...on, archived: true }),
+        item({ ...on, kind: 'mirror' }),
+        item({ ...on, project: { ...project, archived: true } }),
+        item({ ...on, ...isDone }),
+        item({ assigneeIds: ['me'] }),
+        item(all(['me', 'asha'], { asha: 1 })),
+        item({ ...on, id: 'again' }),
+      ],
+      opts,
+    );
+    expect(plan.change).toEqual([]);
+    expect(countSkips(plan.skipped)).toEqual([
+      { reason: 'view_only', count: 1 },
+      { reason: 'archived', count: 1 },
+      { reason: 'linked_task', count: 1 },
+      { reason: 'project_archived', count: 1 },
+      { reason: 'done', count: 1 },
+      { reason: 'nobody_to_nudge', count: 2 },
+      { reason: 'nudged_today', count: 1 },
+    ]);
   });
 });

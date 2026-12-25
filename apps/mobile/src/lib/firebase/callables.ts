@@ -9,6 +9,8 @@ import type {
   MoveTaskResult,
   NudgeRequest,
   NudgeResult,
+  NudgeTasksRequest,
+  NudgeTasksResult,
   PersonId,
   ProjectNudgeRequest,
   ProjectNudgeResult,
@@ -83,5 +85,13 @@ export async function callNudgeTask(request: NudgeRequest): Promise<NudgeResult>
 /** KD-49 "Nudge everyone" (J3 ⋯): the `nudgeProject` callable. Throws the callable error. */
 export async function callNudgeProject(request: ProjectNudgeRequest): Promise<ProjectNudgeResult> {
   const call = httpsCallable<ProjectNudgeRequest, ProjectNudgeResult>(functions(), 'nudgeProject');
+  return (await call(request)).data;
+}
+
+/** KD-61 Nudge the selected tasks: the `nudgeTasks` callable, as long as it may take there. */
+export async function callNudgeTasks(request: NudgeTasksRequest): Promise<NudgeTasksResult> {
+  const call = httpsCallable<NudgeTasksRequest, NudgeTasksResult>(functions(), 'nudgeTasks', {
+    timeout: 540_000,
+  });
   return (await call(request)).data;
 }

@@ -93,6 +93,7 @@ export const hi: Translation<InboxStrings> = {
     // KD-39
     nudged: '{actor} ने आपको याद दिलाया: {task}',
     nudged_tasks: '{actor} ने {project} में {n} कामों के लिए आपको याद दिलाया',
+    nudged_tasks_mixed: '{actor} ने {n} कामों के लिए आपको याद दिलाया',
     nudged_tasks_one: '{actor} ने {project} में {task} के लिए आपको याद दिलाया',
     status_moved_tasks: '{actor} ने {n} काम {status} में ले जाए',
     status_moved_tasks_mixed: '{actor} ने {n} कामों का स्टेटस बदला',

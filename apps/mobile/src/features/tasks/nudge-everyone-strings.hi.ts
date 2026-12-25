@@ -40,6 +40,7 @@ export const hi: Translation<NudgeEveryoneStrings> = {
     opened: 'भेजा',
     done: 'हो गया',
     message: 'नमस्ते {name}, *{project}* में आपके खुले कामों की याद:\n{list}\n\n{link}',
+    messageMixed: 'नमस्ते {name}, आपके खुले कामों की याद:\n{list}\n\n{link}',
     more: '…और {n}',
   },
   offline: 'याद दिलाने के लिए इंटरनेट से जुड़ें।',
