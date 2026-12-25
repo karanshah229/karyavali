@@ -1,0 +1,7 @@
+# A message ("Changed 2 tasks") covers the top of the screen for 4 s, the ⋯ and the selection bar
+# included: a tap there lands on the message. Waits until it is gone.
+appId: com.karyavali.app
+---
+- extendedWaitUntil:
+    notVisible: '(Changed|Archived|Deleted|Restored|Pinned|Unpinned|Moved|Copied|Added|Nudged) \d+ (tasks?|person|people).*'
+    timeout: 10000

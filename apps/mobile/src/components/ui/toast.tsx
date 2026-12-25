@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Platform } from 'react-native';
 import { Toaster as SonnerToaster, toast } from 'sonner-native';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -10,6 +11,9 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
  * - No `richColors`: tinted titles miss 4.5:1 in places; the icon carries the colour cue.
  * - Every toast can be closed, and close/action buttons reach 48 dp.
  * - Text scales with the system font size.
+ * - Android: the library's container has no height of its own, and Android hides what sticks out of
+ *   such a view from TalkBack (and Maestro): no way to "Try again" or Close. It reaches down to the
+ *   bottom instead; touches next to a toast go through it.
  *
  * A full-screen Modal covers the root Toaster: mount a named one inside it
  * (`<Toaster id="viewer" />`) and send its toasts with `toast(…, { toasterId: 'viewer' })`.
@@ -23,6 +27,7 @@ function Toaster({ id }: { id?: string } = {}) {
       fullWindowOverlay={!id}
       position="top-center"
       offset={56}
+      positionerStyle={Platform.OS === 'android' ? { bottom: 0 } : undefined}
       closeButton
       allowFontScaling
       theme={isDark ? 'dark' : 'light'}
