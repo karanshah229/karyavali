@@ -5,7 +5,6 @@
  * so presence rules read this list. onTaskWrite does the rest of its work also
  * when this fails, and is then called again.
  */
-import { logger } from 'firebase-functions';
 import { getDatabase, type Database } from 'firebase-admin/database';
 import type { Firestore } from 'firebase-admin/firestore';
 import { COL, presenceKey, presencePaths, taskAccessList } from '@karyavali/shared';
@@ -98,13 +97,9 @@ export async function writeProjectTaskAccess(
   for (const d of snap.docs)
     updates[presencePaths.access(presenceKey(projectId, d.id))] = accessValue(d.data(), memberIds);
   const entries = Object.entries(updates);
-  try {
-    for (let i = 0; i < entries.length; i += 500)
-      await database()
-        .ref()
-        .update(Object.fromEntries(entries.slice(i, i + 500)));
-  } catch (err) {
-    logger.error('project taskAccess fan-out failed', { projectId, error: String(err) });
-  }
+  for (let i = 0; i < entries.length; i += 500)
+    await database()
+      .ref()
+      .update(Object.fromEntries(entries.slice(i, i + 500)));
   return entries.length;
 }

@@ -1,9 +1,18 @@
 import { logger } from 'firebase-functions';
 import { FieldValue } from 'firebase-admin/firestore';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
-import { COL, DEFAULT_ASSIGNEE_CREATOR } from '@karyavali/shared';
+import {
+  COL,
+  DEFAULT_ASSIGNEE_CREATOR,
+  fieldOptions,
+  liveFieldDef,
+  MIRROR_PROJECT_FIELDS,
+} from '@karyavali/shared';
+import { projectGoing } from '../account/service';
+import type { Actor } from '../audit/diff';
 import { db } from '../lib/admin';
-import { planProjectChanges } from '../tasks/integrity';
+import { retried, Steps, untilSettled } from '../lib/events';
+import { fallbackColumn, planProjectChanges, projectInfo } from '../tasks/integrity';
 import { moveTasksOutOfColumn, removeTagFromTasks, retypeColumnTasks } from '../tasks/service';
 import { writeProjectAuditEvents } from '../audit/service';
 import { cardSourceChanged } from '../collab/plan';
@@ -11,12 +20,13 @@ import { refreshProjectCard } from '../collab/service';
 import { valuesEqual } from '../lib/equality';
 import { refreshMirrorsOfProject } from '../mirrors/service';
 import { writeProjectTaskAccess } from '../presence/service';
-import { MIRROR_PROJECT_FIELDS } from '@karyavali/shared';
 import {
   clearFieldValues,
+  defsOf,
   fieldDefAuditDrafts,
   planFieldDefChanges,
   removedFieldRefs,
+  type FieldDefChanges,
 } from '../fields/service';
 import { pauseRulesFor } from '../automation/service';
 
@@ -38,82 +48,170 @@ import { pauseRulesFor } from '../automation/service';
  * cleared from every task when a field or option is deleted (History per
  * task, bulk origin); rules that use a deleted status, tag, field or option
  * pause (E66, E75).
+ * KD-48: History says what the event changed; everything else follows the project as it is now,
+ * so an event that comes twice or late does not undo a newer change.
  */
-export const onProjectWrite = onDocumentWritten('projects/{projectId}', async (event) => {
-  const { projectId } = event.params;
-  const before = event.data?.before.data() ?? null;
-  const after = event.data?.after.data() ?? null;
+export const onProjectWrite = onDocumentWritten(
+  { document: 'projects/{projectId}', retry: true },
+  retried('onProjectWrite', async (event) => {
+    const { projectId } = event.params;
+    const before = event.data?.before.data() ?? null;
+    const after = event.data?.after.data() ?? null;
+    if (before && after && !changesSettings(before, after)) return;
+    const firestore = db();
+    const steps = new Steps({ projectId, eventId: event.id });
+    await steps.run('card', async () => {
+      if (cardSourceChanged(before, after)) await refreshProjectCard(firestore, projectId);
+    });
+    const now = (await firestore.collection(COL.projects).doc(projectId).get()).data();
+    if (!after || !now || projectGoing(now)) {
+      steps.finish();
+      return;
+    }
+
+    const membersChanged = !valuesEqual(before?.memberIds ?? null, after.memberIds ?? null);
+    await steps.run('presence', async () => {
+      if (!membersChanged) return;
+      await withCurrent(projectId, ['memberIds'], async (project) => {
+        const memberIds = Array.isArray(project.memberIds) ? (project.memberIds as string[]) : [];
+        const n = await writeProjectTaskAccess(firestore, projectId, memberIds);
+        logger.debug('task access lists', { projectId, n });
+      });
+    });
+    if (!before) {
+      steps.finish();
+      return;
+    }
+
+    await steps.run('linked tasks', async () => {
+      if (!membersChanged && !MIRROR_PROJECT_FIELDS.some((f) => !valuesEqual(before[f], after[f])))
+        return;
+      await withCurrent(projectId, [...MIRROR_PROJECT_FIELDS, 'memberIds'], async (project) => {
+        const n = await refreshMirrorsOfProject(firestore, projectId, project, event.id, true);
+        if (n) logger.debug('linked tasks refreshed', { projectId, n });
+      });
+    });
+    await steps.run('history', async () => {
+      if (before.defaultCompletionMode !== after.defaultCompletionMode)
+        await writeProjectAuditEvents(firestore, projectId, event.id, byOf(after), [
+          {
+            type: 'default_completion_changed',
+            field: 'defaultCompletionMode',
+            old: before.defaultCompletionMode ?? null,
+            new: after.defaultCompletionMode ?? null,
+            meta: null,
+          },
+        ]);
+      await writeDefaultAssigneeEvent(event.id, projectId, before, after);
+    });
+    const change = { eventId: event.id, projectId, before, after, now };
+    await handleFieldDefs(steps, change);
+    await handleColumnsAndTags(steps, change);
+    steps.finish();
+  }),
+);
+
+type Doc = Record<string, unknown>;
+
+/** One project write, and the project as it is now. */
+interface ProjectChange {
+  eventId: string;
+  projectId: string;
+  before: Doc;
+  after: Doc;
+  now: Doc;
+}
+
+/** Written with every new task or rule: nothing here depends on them. */
+const COUNTERS = ['nextNumber', 'activeRuleCount', 'rulesVersion', 'updatedAt', 'lastModifiedBy'];
+
+function changesSettings(before: Doc, after: Doc): boolean {
+  return Object.keys({ ...before, ...after }).some(
+    (k) => !COUNTERS.includes(k) && !valuesEqual(before[k], after[k]),
+  );
+}
+
+function byOf(after: Doc): Actor {
+  const by = typeof after.lastModifiedBy === 'string' ? after.lastModifiedBy : null;
+  return { actorId: by, actorKind: by ? 'user' : 'system' };
+}
+
+/**
+ * Do `work` with the project as it is now, and again when one of these fields changed meanwhile:
+ * of two runs at once, the one with the older project may be the last to write.
+ */
+async function withCurrent(
+  projectId: string,
+  fields: readonly string[],
+  work: (project: Doc) => Promise<void>,
+): Promise<void> {
+  let used: Doc | null = null;
+  await untilSettled(async () => {
+    const project = (await db().collection(COL.projects).doc(projectId).get()).data();
+    const last = used;
+    if (!project || (last && fields.every((f) => valuesEqual(last[f], project[f])))) return false;
+    used = project;
+    await work(project);
+    return true;
+  });
+}
+
+/** Deleted Statuses and tags, and Statuses that changed type. What is back since is left alone. */
+async function handleColumnsAndTags(steps: Steps, change: ProjectChange): Promise<void> {
+  const { eventId, projectId, before, after, now } = change;
   const firestore = db();
-  if (cardSourceChanged(before, after)) await refreshProjectCard(firestore, projectId);
-  const membersChanged =
-    !!after && !valuesEqual(before?.memberIds ?? null, after.memberIds ?? null);
-  if (after && membersChanged) {
-    const n = await writeProjectTaskAccess(
-      firestore,
-      projectId,
-      Array.isArray(after.memberIds) ? (after.memberIds as string[]) : [],
-    );
-    logger.debug('task access lists', { projectId, n });
-  }
-  if (
-    before &&
-    after &&
-    (membersChanged || MIRROR_PROJECT_FIELDS.some((f) => !valuesEqual(before[f], after[f])))
-  ) {
-    const n = await refreshMirrorsOfProject(firestore, projectId, after, event.id).catch(
-      (err: unknown) => {
-        logger.error('linked tasks refresh failed', { projectId, error: String(err) });
-        return 0;
-      },
-    );
-    if (n) logger.debug('linked tasks refreshed', { projectId, n });
-  }
-  if (before && after && before.defaultCompletionMode !== after.defaultCompletionMode) {
-    const by = typeof after.lastModifiedBy === 'string' ? after.lastModifiedBy : null;
-    await writeProjectAuditEvents(
-      firestore,
-      projectId,
-      event.id,
-      { actorId: by, actorKind: by ? 'user' : 'system' },
-      [
-        {
-          type: 'default_completion_changed',
-          field: 'defaultCompletionMode',
-          old: before.defaultCompletionMode ?? null,
-          new: after.defaultCompletionMode ?? null,
-          meta: null,
-        },
-      ],
-    );
-  }
-  await writeDefaultAssigneeEvent(event.id, projectId, before, after);
-  await handleFieldDefs(event.id, projectId, before, after);
   const plan = planProjectChanges(before, after, FieldValue.delete());
-  if (!plan.projectUpdate && plan.retyped.length === 0) return;
-  if (plan.projectUpdate)
-    await firestore.collection(COL.projects).doc(projectId).update(plan.projectUpdate);
-  const actorId = typeof after?.lastModifiedBy === 'string' ? after.lastModifiedBy : '';
+  const { columns, deletedColumns } = projectInfo(now);
+  const columnNow = (id: string) => columns.find((c) => c.id === id);
+  const removed = plan.removed.filter((r) => !columnNow(r.id));
+  const removedTags = plan.removedTags.filter((t) => !(t.id in ((now.tags ?? {}) as Doc)));
+  const retyped = plan.retyped.flatMap((c) => columnNow(c.id) ?? []);
+
   // M4: rules that use a deleted status or tag pause first (12B.7 failures).
-  if (plan.removed.length || plan.removedTags.length)
-    await pauseRulesFor(
+  await steps.run('rules', () =>
+    pauseRulesFor(
       firestore,
       projectId,
       {
-        columns: plan.removed.map((r) => ({ id: r.id, name: r.name })),
-        tags: plan.removedTags.map((t) => ({ id: t.id, name: t.name })),
+        columns: removed.map((r) => ({ id: r.id, name: r.name })),
+        tags: removedTags.map((t) => ({ id: t.id, name: t.name })),
       },
-      event.id,
-    ).catch((err: unknown) => {
-      logger.error('pausing rules failed', { projectId, error: String(err) });
-    });
-  for (const r of plan.removed) {
-    const n = await moveTasksOutOfColumn(firestore, projectId, r.id, r.movedTo, actorId, event.id);
-    logger.info('status deleted', { projectId, columnId: r.id, movedTo: r.movedTo.id, tasks: n });
-  }
-  for (const col of plan.retyped) await retypeColumnTasks(firestore, projectId, col, event.id);
-  for (const t of plan.removedTags)
-    await removeTagFromTasks(firestore, projectId, t.id, actorId, event.id);
-});
+      eventId,
+    ),
+  );
+  await steps.run('statuses and tags', async () => {
+    const back = [
+      ...plan.removed.filter((r) => !removed.includes(r)).map((r) => `deletedColumns.${r.id}`),
+      ...plan.removedTags.filter((t) => !removedTags.includes(t)).map((t) => `deletedTags.${t.id}`),
+    ];
+    const update = Object.fromEntries(
+      Object.entries(plan.projectUpdate ?? {}).filter(([k]) => !back.includes(k)),
+    );
+    // The names first: History of the tasks below shows them.
+    if (Object.keys(update).length)
+      await firestore.collection(COL.projects).doc(projectId).update(update);
+    const actorId = byOf(after).actorId ?? '';
+    for (const { id: columnId, movedTo } of removed) {
+      // That one deleted since too: where its own tasks went.
+      const target =
+        columnNow(movedTo.id) ??
+        fallbackColumn(columns, deletedColumns[movedTo.id]?.movedTo, movedTo.category);
+      if (!target) continue;
+      const n = await moveTasksOutOfColumn(
+        firestore,
+        projectId,
+        columnId,
+        target,
+        actorId,
+        eventId,
+      );
+      logger.info('status deleted', { projectId, columnId, movedTo: target.id, tasks: n });
+    }
+    for (const col of retyped) await retypeColumnTasks(firestore, projectId, col, eventId);
+    for (const t of removedTags)
+      await removeTagFromTasks(firestore, projectId, t.id, actorId, eventId);
+  });
+}
 
 /**
  * KD-41: the Owner changed the Default assignee → project History. Not when syncMemberIds
@@ -122,82 +220,76 @@ export const onProjectWrite = onDocumentWritten('projects/{projectId}', async (e
 async function writeDefaultAssigneeEvent(
   eventId: string,
   projectId: string,
-  before: Record<string, unknown> | null,
-  after: Record<string, unknown> | null,
+  before: Doc,
+  after: Doc,
 ): Promise<void> {
-  if (!before || !after) return;
   const old = (before.defaultAssignee as string | null | undefined) ?? null;
   const next = (after.defaultAssignee as string | null | undefined) ?? null;
   if (old === next) return;
   const members = Array.isArray(after.memberIds) ? (after.memberIds as string[]) : [];
   if (next === null && old !== null && old !== DEFAULT_ASSIGNEE_CREATOR && !members.includes(old))
     return;
-  const by = typeof after.lastModifiedBy === 'string' ? after.lastModifiedBy : null;
-  await writeProjectAuditEvents(
-    db(),
-    projectId,
-    `${eventId}_assignee`,
-    { actorId: by, actorKind: by ? 'user' : 'system' },
-    [{ type: 'default_assignee_changed', field: 'defaultAssignee', old, new: next, meta: null }],
-  );
+  await writeProjectAuditEvents(db(), projectId, `${eventId}_assignee`, byOf(after), [
+    { type: 'default_assignee_changed', field: 'defaultAssignee', old, new: next, meta: null },
+  ]);
 }
 
-/** M4 custom field definition changes (E63, E66). */
-async function handleFieldDefs(
-  eventId: string,
-  projectId: string,
-  before: Record<string, unknown> | null,
-  after: Record<string, unknown> | null,
-): Promise<void> {
-  if (!before || !after || valuesEqual(before.fieldDefs ?? null, after.fieldDefs ?? null)) return;
+/** M4 custom field definition changes (E63, E66). What is back since keeps its values. */
+async function handleFieldDefs(steps: Steps, change: ProjectChange): Promise<void> {
+  const { eventId, projectId, before, after, now } = change;
+  if (valuesEqual(before.fieldDefs ?? null, after.fieldDefs ?? null)) return;
   const firestore = db();
   const changes = planFieldDefChanges(before, after);
-  if (changes.typeReverts.length) {
-    const update: Record<string, unknown> = {};
-    for (const r of changes.typeReverts) update[`fieldDefs.${r.id}.type`] = r.type;
-    await firestore.collection(COL.projects).doc(projectId).update(update);
+  await steps.run('field types', async () => {
+    // The rules make every person sign their write. The one below is not signed, so that its own
+    // event does not set the type back again.
+    if (!changes.typeReverts.length || !byOf(after).actorId) return;
+    const ref = firestore.collection(COL.projects).doc(projectId);
+    await firestore.runTransaction(async (tx) => {
+      const defs = defsOf((await tx.get(ref)).data());
+      const update: Doc = {};
+      for (const r of changes.typeReverts)
+        if (defs[r.id] && defs[r.id]?.type !== r.type) update[`fieldDefs.${r.id}.type`] = r.type;
+      if (Object.keys(update).length)
+        tx.update(ref, { ...update, lastModifiedBy: FieldValue.delete() });
+    });
     logger.warn('field type change reverted', {
       projectId,
       fields: changes.typeReverts.map((r) => r.id),
     });
-  }
-  const by = typeof after.lastModifiedBy === 'string' ? after.lastModifiedBy : null;
-  await writeProjectAuditEvents(
-    firestore,
-    projectId,
-    `${eventId}_fields`,
-    { actorId: by, actorKind: by ? 'user' : 'system' },
-    fieldDefAuditDrafts(changes),
+  });
+  await steps.run('field history', () =>
+    writeProjectAuditEvents(
+      firestore,
+      projectId,
+      `${eventId}_fields`,
+      byOf(after),
+      fieldDefAuditDrafts(changes),
+    ),
   );
-  const removed = removedFieldRefs(changes);
-  if (removed.fields?.length || removed.options?.length)
-    await pauseRulesFor(firestore, projectId, removed, `${eventId}_fields`).catch(
-      (err: unknown) => {
-        logger.error('pausing rules failed', { projectId, error: String(err) });
-      },
-    );
-  for (const f of changes.deleted) {
-    const n = await clearFieldValues(firestore, {
-      projectId,
-      fieldId: f.id,
-      def: f.def,
-      actorId: by,
-      eventKey: eventId,
-    });
-    logger.info('field deleted', { projectId, fieldId: f.id, tasks: n });
-  }
-  for (const o of changes.optionsDeleted) {
-    const def = (after.fieldDefs as Record<string, unknown>)[o.fieldId] as Parameters<
-      typeof clearFieldValues
-    >[1]['def'];
-    const n = await clearFieldValues(firestore, {
-      projectId,
-      fieldId: o.fieldId,
-      def,
-      option: o.option,
-      actorId: by,
-      eventKey: eventId,
-    });
-    logger.info('field option deleted', { projectId, fieldId: o.fieldId, tasks: n });
-  }
+
+  const defs = defsOf(now);
+  const gone: FieldDefChanges = {
+    ...changes,
+    deleted: changes.deleted.filter((f) => !liveFieldDef(defs, f.id)),
+    optionsDeleted: changes.optionsDeleted.filter(
+      (o) => !fieldOptions(liveFieldDef(defs, o.fieldId)).some((x) => x.id === o.option.id),
+    ),
+  };
+  await steps.run('field rules', () =>
+    pauseRulesFor(firestore, projectId, removedFieldRefs(gone), `${eventId}_fields`),
+  );
+  await steps.run('field values', async () => {
+    const info = { projectId, actorId: byOf(after).actorId, eventKey: eventId };
+    for (const f of gone.deleted) {
+      const n = await clearFieldValues(firestore, { ...info, fieldId: f.id, def: f.def });
+      logger.info('field deleted', { projectId, fieldId: f.id, tasks: n });
+    }
+    for (const { fieldId, option } of gone.optionsDeleted) {
+      const def = defsOf(after)[fieldId];
+      if (!def) continue;
+      const n = await clearFieldValues(firestore, { ...info, fieldId, def, option });
+      logger.info('field option deleted', { projectId, fieldId, tasks: n });
+    }
+  });
 }

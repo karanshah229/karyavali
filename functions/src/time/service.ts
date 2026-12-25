@@ -8,6 +8,7 @@ import { type Firestore } from 'firebase-admin/firestore';
 import { COL, timeTotals, type TimeLog } from '@karyavali/shared';
 import type { AuditDraft, DocData } from '../audit/diff';
 import { valuesEqual } from '../lib/equality';
+import { untilSettled } from '../lib/events';
 
 const isSet = (v: unknown): boolean => v !== undefined && v !== null;
 const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
@@ -68,6 +69,14 @@ export function diffTimeLog(
 
 /** Recompute the task's totals from its live entries. Returns true when they changed. */
 export async function syncTimeTotals(
+  db: Firestore,
+  projectId: string,
+  taskId: string,
+): Promise<boolean> {
+  return untilSettled(() => syncTimeTotalsOnce(db, projectId, taskId));
+}
+
+async function syncTimeTotalsOnce(
   db: Firestore,
   projectId: string,
   taskId: string,
