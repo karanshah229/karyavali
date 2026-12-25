@@ -988,6 +988,31 @@ try {
     assert.equal(page.url(), url);
     await text('Beta renamed').waitFor();
   });
+  await step(
+    'make a copy of a task with a subtask; both are still there after a reload (KD-65)',
+    async () => {
+      await id('task.add-details').click();
+      await dialog().getByText('Subtask', { exact: true }).click();
+      await id('task.add-subtask-input').fill('Step one');
+      await page.keyboard.press('Enter');
+      await text('Step one').waitFor();
+      const original = page.url();
+      await id('task.more').click();
+      await id('task.menu-copy').click();
+      await id('copy.title-input').fill('Copied with steps');
+      await id('copy.create').click();
+      await id('copy.sheet').waitFor({ state: 'detached' });
+      await page.waitForFunction((from) => location.href !== from, original);
+      // The server used to refuse the save, and the copy went away again a moment later.
+      await page.waitForTimeout(3000);
+      await page.reload();
+      await text('Copied with steps').waitFor();
+      await text('Step one').waitFor();
+      await shot('copy-with-subtask');
+      await page.goto(original);
+      await text('Beta renamed').waitFor();
+    },
+  );
   await step('Projects in the sidebar, pressed again, opens the list (KD-31)', async () => {
     const tab = (name) => page.getByRole('navigation').getByRole('link', { name, exact: true });
     const onList = async () => {

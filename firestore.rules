@@ -693,11 +693,12 @@ service cloud.firestore {
         function isMirrorDoc() {
           return resource.data.get('kind', 'task') == 'mirror';
         }
-        // A parent must be another task of this project.
+        // A parent must be another task of this project. It may be created by the same save: Make
+        // a copy writes the copy and its subtasks together (KD-65).
         function validParent() {
           let p = data().get('parentId', null);
           return p == null
-            || (p is string && p != taskId && exists(taskPath(projectId, p)));
+            || (p is string && p != taskId && existsAfter(taskPath(projectId, p)));
         }
         function parentChanged() {
           return data().get('parentId', null) != resource.data.get('parentId', null);
