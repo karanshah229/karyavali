@@ -154,7 +154,7 @@ tags:
     timeout: 60000
 - assertVisible:
     id: 'inbox.row-.*'
-    text: '.*nudged you about Third ${RUN} in Nudge many ${RUN}.*'
+    text: '.*nudged you: Third ${RUN}.*'
 - takeScreenshot: kd61-03-inbox
 - tapOn:
     id: 'inbox.row-.*'

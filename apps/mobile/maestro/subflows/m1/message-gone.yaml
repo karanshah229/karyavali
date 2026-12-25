@@ -4,4 +4,5 @@ appId: com.karyavali.app
 ---
 - extendedWaitUntil:
     notVisible: '(Changed|Archived|Deleted|Restored|Pinned|Unpinned|Moved|Copied|Added|Nudged) \d+ (tasks?|person|people).*'
-    timeout: 10000
+    # Counted from the last tap, and the server may have worked for up to a minute since.
+    timeout: 75000

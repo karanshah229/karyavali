@@ -65,9 +65,10 @@ tags:
     visible:
       id: 'people-picker.sheet'
     timeout: 15000
-- tapOn:
-    id: 'people-picker.row-.*'
-    text: 'Ravi Contact.*'
+- runFlow:
+    file: ../subflows/m2a/pick-person.yaml
+    env:
+      NAME: 'Ravi Contact'
 - tapOn:
     id: 'people-picker.done'
 - extendedWaitUntil:
