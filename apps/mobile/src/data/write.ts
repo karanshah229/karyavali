@@ -3,6 +3,8 @@ import { useShallow } from 'zustand/react/shallow';
 
 import { trackWrite } from '@/stores/pending-writes';
 
+import { guardUntilSaved } from './local-save';
+
 /**
  * Offline-first writes (ux-spec §4, F8). Firestore applies a write to the local cache at once and
  * resolves the promise only when the server acknowledges it, which never happens while offline.
@@ -38,6 +40,7 @@ export type CommitContext = { label: string; projectId?: string | null; taskId?:
 
 /** Fire-and-forget a Firestore write. Never throws; failures land in `useWriteErrors`. */
 export function commit(write: Promise<unknown>, context: CommitContext): void {
+  guardUntilSaved();
   trackWrite(write).catch((error: unknown) => {
     const code =
       typeof error === 'object' && error && 'code' in error
