@@ -264,6 +264,97 @@ describe('a late event does not undo a newer change', () => {
     expect((await kinds('a')).filter((t) => t.startsWith('link_'))).toEqual(['link_added']);
   });
 
+  describe('a task deleted for good with a live relation (KD-85)', () => {
+    /** `a` is blocked by `b`, both sides live and counted. */
+    const relate = async () => {
+      await create('a');
+      await create('b');
+      const [ab, ba] = [
+        `projects/${P}/tasks/a/links/${relationDocId(P, 'b')}`,
+        `projects/${P}/tasks/b/links/${relationDocId(P, 'a')}`,
+      ] as const;
+      await deliverLink(
+        await change(ab, {
+          type: 'blocked_by',
+          otherProjectId: P,
+          otherTaskId: 'b',
+          createdBy: ANN,
+          createdAt: ts(),
+          updatedAt: ts(),
+          deletedAt: null,
+          lastModifiedBy: ANN,
+        }),
+      );
+      expect(await data('a')).toMatchObject({ blockedByIds: ['b'], openBlockerCount: 1 });
+      return { ab, ba, b: `projects/${P}/tasks/b` };
+    };
+    const nothingLeft = async (ab: string) => {
+      expect((await db.doc(ab).get()).exists).toBe(false);
+      expect(await data('a')).toMatchObject({
+        blockedByIds: [],
+        openBlockerIds: [],
+        openBlockerCount: 0,
+      });
+    };
+
+    it('the relation first, its event while the task is still there', async () => {
+      const { ab, ba, b } = await relate();
+      await deliverLink(await change(ba, null));
+      const gone = await change(b, null);
+      await deliver(gone);
+      await nothingLeft(ab);
+      await deliver(gone);
+      await nothingLeft(ab);
+    });
+
+    it('the task first, its event while the relation is still there', async () => {
+      const { ab, ba, b } = await relate();
+      await deliver(await change(b, null));
+      await deliverLink(await change(ba, null));
+      await nothingLeft(ab);
+    });
+
+    it('both gone before any event, in either order of delivery', async () => {
+      for (const linkFirst of [true, false]) {
+        const { ab, ba, b } = await relate();
+        const link = await change(ba, null);
+        const gone = await change(b, null);
+        await (linkFirst ? deliverLink(link) : deliver(gone));
+        await (linkFirst ? deliver(gone) : deliverLink(link));
+        await nothingLeft(ab);
+      }
+    });
+
+    it('with its whole project, or while its account is being deleted', async () => {
+      for (const whole of [true, false]) {
+        const { ab, ba, b } = await relate();
+        // The other side is in a project that stays.
+        const far = `projects/${P}-far${whole}/tasks/x`;
+        await db.doc(far).set(taskDoc({ blockedByIds: ['b'], openBlockerCount: 1 }));
+        const side = `${far}/links/${relationDocId(P, 'b')}`;
+        await db.doc(side).set({ ...(await db.doc(ab).get()).data() });
+        await deliverLink(await change(ba, null));
+        const gone = await change(b, null);
+        const project = db.doc(`projects/${P}`);
+        const kept = (await project.get()).data() as Doc;
+        if (whole) await project.delete();
+        else await project.update({ deletingAt: ts() });
+        await deliver(gone);
+        expect((await db.doc(side).get()).exists).toBe(false);
+        expect((await db.doc(far).get()).get('openBlockerCount')).toBe(0);
+        await project.set(kept);
+      }
+    });
+
+    it('a moved task: its old place going away touches no relation', async () => {
+      const { ab, ba, b } = await relate();
+      await change(b, { movedTo: { projectId: 'elsewhere', taskId: 'b' }, deletedAt: ts() });
+      await deliverLink(await change(ba, null));
+      await deliver(await change(b, null));
+      expect((await db.doc(ab).get()).get('deletedAt')).toBeNull();
+    });
+  });
+
   it('an event older than an hour is left alone', async () => {
     const e = await changeTask('t', taskDoc());
     await deliver({ ...e, time: new Date(Date.now() - 61 * 60_000).toISOString() });

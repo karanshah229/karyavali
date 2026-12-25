@@ -51,7 +51,7 @@ import {
   saveDeletedCommentText,
   syncTaskAccess,
 } from '../collab/service';
-import { settleRelationsOf } from '../collab/deleted-relations';
+import { dropOrphansOf, settleRelationsOf } from '../collab/deleted-relations';
 import { requirePid } from './people';
 import { handleMirrorWrite, liveMirrorAdders, refreshMirrorsOf } from '../mirrors/service';
 import { accessChanged, refreshTaskAccess, writeTaskAccess } from '../presence/service';
@@ -127,11 +127,18 @@ async function handleTaskWrite(event: TaskEvent): Promise<void> {
   };
   const parent = parentSnap ? parentInfo(parentSnap) : null;
 
+  // KD-85: gone for good, also with its whole project: nothing on other tasks may point to it. A
+  // moved task took its relations along. Thrown at the end, so that the rest is done first.
+  const orphans = new Steps({ projectId, taskId, eventId: event.id });
+  if (!after && before && !isSet(before.movedTo) && before.kind !== 'mirror')
+    await orphans.run('relations', () => dropOrphansOf(firestore, { projectId, taskId }));
+
   // KD-36: a hard delete inside a project an account deletion is removing writes no History
   // (it would outlive the project); presence access goes, the rest is done by deleteAccount.
   // The same for an event that comes after its project is gone.
   if (!projectSnap.exists || (!after && projectGoing(projectData))) {
     await writeTaskAccess(projectId, taskId, null, memberIds);
+    orphans.finish();
     return;
   }
 
@@ -223,6 +230,7 @@ async function handleTaskWrite(event: TaskEvent): Promise<void> {
     await steps.run('collaboration', () => settleCollaboration(projectId, taskId, before, after));
     await steps.run('presence', () => refreshTaskAccess(firestore, projectId, taskId, memberIds));
     steps.finish();
+    orphans.finish();
     return;
   }
   // M2b: Inbox and push (assigned, unassigned, status moved, completed).

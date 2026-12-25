@@ -150,3 +150,23 @@ export async function dropOrphan(
   if (dropped) await recomputeBlockers(db, other);
   return dropped;
 }
+
+/**
+ * A task is gone for good. Its relation docs may have gone before it, with their events come too
+ * early for `dropOrphan`, so the other sides are looked up (index: `links.otherTaskId`, collection
+ * group). One that still has its own side is left to the event of that doc.
+ */
+export async function dropOrphansOf(db: Firestore, gone: TaskSource): Promise<number> {
+  const { docs } = await db
+    .collectionGroup(COL.links)
+    .where('otherTaskId', '==', gone.taskId)
+    .get();
+  let n = 0;
+  for (const d of docs) {
+    const task = d.ref.parent.parent;
+    const projectId = task?.parent.parent?.id;
+    if (!task || !projectId || d.get('otherProjectId') !== gone.projectId) continue;
+    if (await dropOrphan(db, gone, { projectId, taskId: task.id })) n++;
+  }
+  return n;
+}

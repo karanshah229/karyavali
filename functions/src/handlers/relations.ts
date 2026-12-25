@@ -24,12 +24,15 @@ export const onRelationWrite = onDocumentWritten(
     const firestore = db();
     const self = { projectId, taskId };
     if (!after) {
-      // Hard deletes are Admin-only; nothing to mirror. KD-85: with its task gone, the other side goes.
-      if (before)
-        await dropOrphan(firestore, self, {
-          projectId: String(before.otherProjectId),
-          taskId: String(before.otherTaskId),
-        });
+      // Hard deletes are Admin-only; nothing to mirror. KD-85: with its task gone, the other side goes
+      // (with the task still there, the task's own event does it).
+      if (!before) return;
+      await dropOrphan(firestore, self, {
+        projectId: String(before.otherProjectId),
+        taskId: String(before.otherTaskId),
+      });
+      // This side can be the one that was dropped: a blocker that is gone doesn't count.
+      if (before.type === 'blocked_by') await recomputeBlockers(firestore, self);
       return;
     }
     const other = { projectId: String(after.otherProjectId), taskId: String(after.otherTaskId) };
