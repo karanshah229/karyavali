@@ -622,35 +622,39 @@ service cloud.firestore {
 
       // ---------- tasks ----------
       match /tasks/{taskId} {
-        // Fields a client may write. Server-only: number, deletedWith,
+        // Fields an editor may change. Server-only: number, deletedWith,
         // serverNote, blocker/time/mirror denormalisations.
-        function clientTaskKeys() {
-          return ['kind', 'title', 'description', 'columnId', 'statusCategory', 'order', 'priority',
-            'tagIds', 'assigneeIds', 'responsibleIds', 'completion', 'creatorId', 'startAt',
+        function editableTaskKeys() {
+          return ['title', 'description', 'columnId', 'statusCategory', 'order', 'priority',
+            'tagIds', 'assigneeIds', 'responsibleIds', 'completion', 'startAt',
             'startHasTime', 'dueAt', 'dueHasTime', 'parentId', 'ancestorIds', 'checklist', 'fields',
-            'coverAttachmentId', 'recurrence', 'archived', 'deletedAt', 'createdAt', 'updatedAt',
+            'coverAttachmentId', 'recurrence', 'archived', 'deletedAt', 'updatedAt',
             'lastModifiedBy',
-            // M3: floating date-only days (E60); create-only: copyOf (Make a copy) and the
-            // Linked task fields source / linkState / snapshot (written by the Function after).
-            'dueDate', 'startDate', 'copyOf', 'source', 'linkState', 'snapshot',
-            // M4: template starter tasks (create-only provenance; never start rules).
-            'origin', 'templateName',
-            // KD-77: create-only, checked by inheritedOk; then kept by onTaskWrite.
-            'inheritedIds',
+            // M3: floating date-only days (E60).
+            'dueDate', 'startDate',
             // KD-48: the last bulk change that wrote the task.
             'bulkId'];
         }
+        // Fields a client may write when it creates a task, and never change after.
+        function createOnlyKeys() {
+          return ['kind', 'creatorId', 'createdAt',
+            // M3: copyOf (Make a copy) and the Linked task fields source / linkState / snapshot
+            // (written by the Function after).
+            'copyOf', 'source', 'linkState', 'snapshot',
+            // M4: template starter tasks (provenance; never start rules).
+            'origin', 'templateName',
+            // KD-77: checked by inheritedOk; then kept by onTaskWrite.
+            'inheritedIds'];
+        }
         function validBulkId() {
           return optionalStringOfSize(data(), 'bulkId', 100);
-        }
-        function createOnlyKeys() {
-          return ['copyOf', 'source', 'linkState', 'snapshot', 'origin', 'templateName', 'inheritedIds'];
         }
         function isYmd(v) {
           return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
         }
         // M3 repeat (E53; packages/shared recurrence.ts). Series bookkeeping is server-kept.
         function validRecurrence(r) {
+          let ends = r.ends;
           return r is map
             && r.keys().hasAll(['freq', 'interval', 'byWeekday', 'monthMode', 'ends', 'basis', 'tz',
                 'anchor', 'seriesId', 'index'])
@@ -663,10 +667,10 @@ service cloud.firestore {
             && r.byWeekday.hasOnly(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])
             && (r.freq != 'weekly' || r.byWeekday.size() >= 1)
             && r.monthMode in ['day', 'weekday']
-            && r.ends is map && r.ends.get('type', '') in ['never', 'on', 'after']
-            && (r.ends.type != 'on' || isYmd(r.ends.get('on', null)))
-            && (r.ends.type != 'after'
-              || (r.ends.get('count', null) is int && r.ends.count >= 1 && r.ends.count <= 999))
+            && ends is map && ends.get('type', '') in ['never', 'on', 'after']
+            && (ends.type != 'on' || isYmd(ends.get('on', null)))
+            && (ends.type != 'after'
+              || (ends.get('count', null) is int && ends.count >= 1 && ends.count <= 999))
             && r.basis in ['due', 'completion']
             && isStringOfSize(r.tz, 1, 64)
             && r.anchor is map
@@ -677,32 +681,42 @@ service cloud.firestore {
         // must match it: rules cannot search the columns list, so onTaskWrite
         // enforces both (redirects / corrects) and History uses the project's
         // names and types.
+        // One write may use 1,000 expressions, and this is most of them: every call, field and `.`
+        // counts. So the document and the fields named twice are read once (`let`).
         function validTask() {
-          return data().kind in ['task', 'mirror']
-            && isStringOfSize(data().title, 1, 500)
-            && optionalStringOfSize(data(), 'description', 20000)
-            && data().columnId is string
-            && data().statusCategory in ['open', 'in_progress', 'done']
-            && data().order is string
-            && data().assigneeIds is list && data().assigneeIds.size() <= 50
-            && data().get('responsibleIds', []) is list
-            && data().tagIds is list && data().tagIds.size() <= 50
-            && data().completion is map
-            && data().completion.mode in ['any', 'all']
-            && data().completion.doneBy is map
-            && data().archived is bool
-            && data().get('priority', null) in [null, 'low', 'medium', 'high', 'urgent']
-            && data().get('dueHasTime', false) is bool
-            && data().get('startHasTime', false) is bool
-            && data().get('checklist', []) is list && data().get('checklist', []).size() <= 200
-            && data().get('ancestorIds', []) is list && data().get('ancestorIds', []).size() <= 50
-            && validBulkId()
-            && (data().get('dueDate', null) == null || isYmd(data().dueDate))
-            && (data().get('startDate', null) == null || isYmd(data().startDate))
-            && (data().get('recurrence', null) == null || validRecurrence(data().recurrence))
+          let d = request.resource.data;
+          let completion = d.completion;
+          let checklist = d.get('checklist', []);
+          let ancestorIds = d.get('ancestorIds', []);
+          let dueDate = d.get('dueDate', null);
+          let startDate = d.get('startDate', null);
+          let recurrence = d.get('recurrence', null);
+          let fields = d.get('fields', {});
+          return d.kind in ['task', 'mirror']
+            && isStringOfSize(d.title, 1, 500)
+            && optionalStringOfSize(d, 'description', 20000)
+            && d.columnId is string
+            && d.statusCategory in ['open', 'in_progress', 'done']
+            && d.order is string
+            && d.assigneeIds is list && d.assigneeIds.size() <= 50
+            && d.get('responsibleIds', []) is list
+            && d.tagIds is list && d.tagIds.size() <= 50
+            && completion is map
+            && completion.mode in ['any', 'all']
+            && completion.doneBy is map
+            && d.archived is bool
+            && d.get('priority', null) in [null, 'low', 'medium', 'high', 'urgent']
+            && d.get('dueHasTime', false) is bool
+            && d.get('startHasTime', false) is bool
+            && checklist is list && checklist.size() <= 200
+            && ancestorIds is list && ancestorIds.size() <= 50
+            && optionalStringOfSize(d, 'bulkId', 100)
+            && (dueDate == null || isYmd(dueDate))
+            && (startDate == null || isYmd(startDate))
+            && (recurrence == null || validRecurrence(recurrence))
             // M4 custom field values (E64): at most 10; shapes are checked by the shared
             // contracts and an onTaskWrite backstop drops values that don't fit their field.
-            && data().get('fields', {}) is map && data().get('fields', {}).size() <= 10;
+            && fields is map && fields.size() <= 10;
         }
         function isTombstone() {
           return resource.data.get('movedTo', null) != null;
@@ -759,7 +773,7 @@ service cloud.firestore {
         allow create: if canEdit(projectId)
           && projectActive()
           && stampedByMe()
-          && data().keys().hasOnly(clientTaskKeys())
+          && data().keys().hasOnly(editableTaskKeys().concat(createOnlyKeys()))
           && validTask()
           && data().creatorId == pid()
           && data().get('deletedAt', null) == null
@@ -862,16 +876,16 @@ service cloud.firestore {
         // deletedAt to server time. Archived tasks are read-only until
         // unarchived (A10), except that they can still be deleted.
         function editorUpdate() {
-          return !isMirrorDoc()
+          // The role first: an assignee who can't edit goes on to assigneeUpdate() with most of
+          // the 1,000 expressions left.
+          return canEdit(projectId)
+            && !isMirrorDoc()
             && !isTombstone()
-            && !changedKeys().hasAny(createOnlyKeys())
-            && canEdit(projectId)
             && projectActive()
             && stampedByMe()
             && !wasDeleted()
+            && changedKeys().hasOnly(editableTaskKeys())
             && validTask()
-            && changedKeys().hasOnly(clientTaskKeys())
-            && !changedKeys().hasAny(['creatorId', 'createdAt', 'kind'])
             && (!isDeleted() || data().deletedAt == request.time)
             && (resource.data.get('archived', false) == false
               || data().archived == false
@@ -880,10 +894,10 @@ service cloud.firestore {
         }
         // Restore from Deleted tasks: Owners and Members (J10, KD-48), nothing else changes.
         function editorRestore() {
-          return !isTombstone()
+          return wasDeleted()
+            && !isTombstone()
             && canEdit(projectId)
             && stampedByMe()
-            && wasDeleted()
             && !isDeleted()
             && changedKeys().hasOnly(['deletedAt', 'deletedWith', 'lastModifiedBy', 'updatedAt', 'bulkId'])
             && validBulkId()
