@@ -544,7 +544,8 @@ try {
     await asha.page.goto(`${server.url}/project/books`);
     await asha.id('project.screen').waitFor();
     await asha.id('project.select-button').click();
-    await asha.id('bulk.select-all').click();
+    // The rows may still be loading.
+    await asha.id('bulk.select-all').getByText(`Select all ${n}`).click();
     await asha.id('bulk.count').getByText(`${n} selected`).waitFor();
   };
   const more = async (testId) => {
@@ -627,7 +628,7 @@ try {
     await write('door', own);
     await asha.page.goto(`${server.url}/project/barn`);
     await asha.id('project.select-button').click();
-    await asha.id('bulk.select-all').click();
+    await asha.id('bulk.select-all').getByText('Select all 11').click();
     await asha.id('bulk.count').getByText('11 selected').waitFor();
     await more('bulk.copy');
     await asha
