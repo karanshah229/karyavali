@@ -2387,7 +2387,7 @@ Container: medium sheet; keyboard down until the title is tapped.
 | | Switch | "Checklist ({n})" / "Items start unchecked.", on | Only when it has items |
 | | Switch | "Assignees", off | Only when it has assignees. Subtitle when some aren't in the chosen project: "People not in {project} get access to this task only." |
 | Note | Text | "Some subtasks may not have loaded. Those are left out of the copy." | After loading ended without an answer, when the counts say some are missing or nothing could be read. Someone with access to this task only: "Subtasks are left out: you only have access to this task." |
-| Footnote | Text | "Notes, priority, tags, dates and repeat are copied. Comments, History, attachments and time spent are not. The copy and the original show each other under Relations." | Adds "Tags not in {project} are left out: {tags}." when it applies |
+| Footnote | Text | "Notes, priority, tags, dates and repeat are copied. Comments, History, attachments and time spent are not. The copy and the original show each other under Relations." | Adds "Tags not in {project} are left out: {tags}." and "Fields {project} doesn't have are left out: {fields}." when they apply; the fields of the subtasks count while "Subtasks" is on. Custom field values are copied, to another project by name and type (E68) |
 
 On "Copy": the sheet closes, success haptic, and the copy's T3 is pushed on top of the original (Back returns to the original). The copy starts in the first Not started status of its project, with you as creator, and its own History. Subtasks are copied (with their checklists when that switch is on) but get no relation of their own. Works offline (the copy shows "Pending").
 

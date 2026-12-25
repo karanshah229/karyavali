@@ -139,14 +139,16 @@ export function defaultCopyTarget(
   return editable.find((p) => p.personal)?.id ?? editable[0]?.id ?? null;
 }
 
-/** M4: "Fields {project} doesn't have are left out: {fields}." or null (T16). */
+/** M4: "Fields {project} doesn't have are left out: {fields}." or null (T16), for all tasks copied. */
 export function copyFieldsNote(
-  task: Pick<TaskDoc, 'fields'>,
+  tasks: readonly Pick<TaskDoc, 'fields'>[],
   sourceDefs: ProjectDoc['fieldDefs'],
   target: Pick<ProjectDoc, 'name' | 'fieldDefs'> | null,
 ): string | null {
   if (!target) return null;
-  const names = droppedFieldNames(task.fields, sourceDefs, target.fieldDefs);
+  const names = [
+    ...new Set(tasks.flatMap((t) => droppedFieldNames(t.fields, sourceDefs, target.fieldDefs))),
+  ];
   return names.length
     ? fmt(LS.copy.fieldsNote, { project: target.name, fields: names.join(', ') })
     : null;

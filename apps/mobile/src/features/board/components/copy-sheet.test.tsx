@@ -4,7 +4,7 @@ import * as React from 'react';
 
 import { TestIds } from '@/constants/test-ids';
 import * as data from '@/data';
-import type { ListState, TaskDoc } from '@/data/types';
+import type { ListState, ProjectDoc, TaskDoc } from '@/data/types';
 import { makeProject, makeTask } from '@/features/tasks/__fixtures__/tasks';
 
 import { CopySheet } from './copy-sheet';
@@ -13,6 +13,7 @@ import { LS } from '../m3-strings';
 
 let mockOnline = true;
 let mockTasks: ListState<TaskDoc>;
+let mockProjects: ProjectDoc[] = [];
 jest.mock('expo-haptics', () => ({
   notificationAsync: jest.fn(() => Promise.resolve()),
   NotificationFeedbackType: { Success: 'success' },
@@ -30,7 +31,7 @@ jest.mock('@/data', () => ({
   useBoardTasks: (projectId: string | null) =>
     projectId ? mockTasks : { data: [], loading: true, error: null },
   useProjectRole: () => ({ permissions: { editTasks: true } }),
-  useProjects: () => ({ data: [], loading: false, error: null }),
+  useProjects: () => ({ data: mockProjects, loading: false, error: null }),
 }));
 
 const T = TestIds.copy;
@@ -160,5 +161,38 @@ describe('Make a copy waits for the subtasks (KD-65)', () => {
     await render(sheet({ taskOnly: true }));
     ready();
     expect(screen.getByTestId(T.subtasksNote)).toHaveTextContent(LS.copy.noSubtasksHere);
+  });
+});
+
+describe('the note about fields the project does not have (KD-65)', () => {
+  const field = (name: string) =>
+    ({ name, type: 'number', options: [], order: 'a0', deletedAt: null }) as unknown as NonNullable<
+      ProjectDoc['fieldDefs']
+    >[string];
+  const from = makeProject({ id: 'p', fieldDefs: { c: field('Cost'), h: field('Hours') } });
+  const to = makeProject({ id: 'w', name: 'Work', fieldDefs: { c2: field('Cost') } });
+  const withField = { ...sub, fields: { c: 1, h: 2 } };
+
+  beforeEach(() => {
+    mockOnline = true;
+    mockProjects = [from, to];
+    mockTasks = { ...stored(task, withField, deep), answered: true };
+  });
+  afterEach(() => {
+    mockProjects = [];
+  });
+
+  it('names those of the subtasks, only while they are copied too', async () => {
+    await render(sheet({ taskProject: from }));
+    expect(screen.queryByTestId(T.fieldsNote)).toBeNull();
+
+    await fireEvent.press(screen.getByTestId(T.project));
+    await fireEvent.press(screen.getByTestId(T.projectOption('w')));
+    expect(screen.getByTestId(T.fieldsNote)).toHaveTextContent(
+      "Fields Work doesn't have are left out: Hours.",
+    );
+
+    await fireEvent.press(screen.getByTestId(T.includeSubtasks));
+    expect(screen.queryByTestId(T.fieldsNote)).toBeNull();
   });
 });
