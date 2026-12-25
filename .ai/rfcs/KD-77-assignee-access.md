@@ -39,10 +39,9 @@ Pictures: [mockups](KD-77-assignee-access/mockup.png).
 
 **Task (T3), assigned to me, not a Member**
 
-- The note under the breadcrumb stays: "You can see this task because it's assigned to you."
+- No line says why I can see the task (KD-80), also not on a subtask I see through its parent.
 - SUBTASKS lists all of them. The line "5 subtasks you can't see" goes away.
 - Title, Notes, dates, Priority, Tags and checklist items can be edited, and "Add subtask" shows.
-- Opening a subtask that isn't assigned to me shows: "You can see this task because you're assigned to {parent title}."
 
 **Projects list**
 
@@ -52,7 +51,7 @@ Pictures: [mockups](KD-77-assignee-access/mockup.png).
 
 **Project opened this way**
 
-- List view only, with the tasks assigned to me and their subtasks. A note says "You see only the tasks shared with you."
+- List view only, with the tasks assigned to me and their subtasks.
 - No Members, History, settings, "Add task" or Board. A Board with most cards missing would look wrong.
 
 ### Who can do what
@@ -153,3 +152,4 @@ Filled in on approval.
 ## Changelog
 
 - 2026-12-25 · Draft opened and sent for review.
+- 2026-12-25 · Notes explaining why a task or project is visible left out, after the owner's KD-80.
