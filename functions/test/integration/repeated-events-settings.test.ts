@@ -461,7 +461,13 @@ describe('time entries', () => {
     const events = await Promise.all(
       Array.from({ length: 40 }, (_, i) => log(`l${i}`, logDoc({ minutes: i + 1 }))),
     );
-    await Promise.all([...events, ...events.slice(0, 10)].map(deliverLog));
+    // Like Cloud Functions: an event that lost the wait for the task's lock comes again.
+    const settle = async (e: Event, again = 5): Promise<unknown> =>
+      deliverLog(e).catch((err: unknown) => {
+        if ((err as { code?: unknown }).code !== 10 || again === 0) throw err;
+        return settle(e, again - 1);
+      });
+    await Promise.all([...events, ...events.slice(0, 10)].map((e) => settle(e)));
     expect((await task('t').get()).get('timeLoggedMinutes')).toBe(820);
     expect(await types(`projects/${P}/tasks/t`)).toHaveLength(40);
   });
