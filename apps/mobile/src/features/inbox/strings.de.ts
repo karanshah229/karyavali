@@ -79,6 +79,10 @@ export const de: Translation<InboxStrings> = {
     mirror_frozen_no_access:
       '{task} wird in {project} nicht mehr aktualisiert: Du siehst das Original nicht mehr',
     moved_project: '{actor} hat {task} nach {project} verschoben',
+    moved_tasks: '{actor} hat {n} Aufgaben nach {project} verschoben',
+    bulk_moved: '{n} Aufgaben nach {project} verschoben',
+    bulk_moved_one: '1 Aufgabe nach {project} verschoben',
+    bulk_moved_some: '{n} von {m} Aufgaben nach {project} verschoben',
     daily_summary: '{name}: {counts}',
     yourDay: 'Dein Tag',
     dueToday: '{n} heute fällig',

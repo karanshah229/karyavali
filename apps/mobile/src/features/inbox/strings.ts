@@ -86,6 +86,11 @@ const en = {
     mirror_frozen_no_access:
       '{task} stopped updating in {project}: you can no longer see the original',
     moved_project: '{actor} moved {task} to {project}',
+    // KD-62: a job that moved several tasks (n is 2 or more for moved_tasks)
+    moved_tasks: '{actor} moved {n} tasks to {project}',
+    bulk_moved: 'Moved {n} tasks to {project}',
+    bulk_moved_one: 'Moved 1 task to {project}',
+    bulk_moved_some: 'Moved {n} of {m} tasks to {project}',
     daily_summary: '{name}: {counts}',
     yourDay: 'Your day',
     dueToday: '{n} due today',

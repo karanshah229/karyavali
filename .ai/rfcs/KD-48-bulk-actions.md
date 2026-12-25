@@ -404,8 +404,8 @@ Settled by the owner and logged in [features/decisions-log.md](../features/decis
 | 3 | KD-58 · Archive, Delete, Restore (9, 10, 11) | Merged | | PR [#59](https://github.com/karanshah229/karyavali/pull/59). Not run on a phone yet |
 | 4 | KD-59 · Assign, Unassign, Unassign me (3, 4) | Merged | | PR [#61](https://github.com/karanshah229/karyavali/pull/61). Needs its rules and Functions first. Not run on a phone yet |
 | 5 | KD-60 · Due date, Priority, Tags, Pin (5, 6, 7, 8) | Merged | | PR [#62](https://github.com/karanshah229/karyavali/pull/62). Needs its rules first; no change to Functions. Not run on a phone yet |
-| 6 | KD-61 · Nudge (12) | In review | | Needs its Functions first (`nudgeTasks`); no change to rules or indexes. Not run on a phone yet |
-| 7 | KD-62 · Server jobs, Move to another project (13) | To do | | |
+| 6 | KD-61 · Nudge (12) | Merged | | PR [#66](https://github.com/karanshah229/karyavali/pull/66). Needs its Functions first (`nudgeTasks`); no change to rules or indexes. Not run on a phone yet |
+| 7 | KD-62 · Server jobs, Move to another project (13) | In review | | Needs its rules and Functions first (`startBulkJob`, `onBulkJobRun`, `moveTask`); no index. Not run on a phone yet |
 | 8 | KD-63 · Make a copy, Show in another project (14, 15) | To do | | |
 | 9 | KD-64 · Export (16) | To do | | |
 
@@ -446,3 +446,8 @@ Settled by the owner and logged in [features/decisions-log.md](../features/decis
   whose rows are merged afterwards: `nudgeProject` is only "Nudge everyone" again. Filled in where this RFC says nothing: the
   tasks stay ticked until the nudge is sent, because the WhatsApp list may follow; two more skip reasons (done, nobody else
   has to finish it); when all were nudged today the button stays and says so. The wide bar has a fifth place from 1120.
+- 2026-12-25 · Slice 7 built (KD-62). Filled in or changed: the app starts a job with a call (`startBulkJob`) instead of writing
+  the job itself, so clients need no write access; tasks move one after the other, because two related tasks moved at once
+  could leave their relation half moved; the single move now writes its tombstones in one transaction, which is the point where
+  a task changes projects, so a stopped move can go on or be taken back; a task is tried 3 times; the result is also an Inbox
+  row for the person who moved; tasks of one project at a time. KD-63 adds its own `check`, `run` and `undo` to the runner.

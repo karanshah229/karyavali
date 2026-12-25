@@ -6,6 +6,7 @@ import {
   Calendar,
   CircleCheck,
   Flag,
+  FolderInput,
   Pin,
   PinOff,
   RotateCcw,
@@ -167,6 +168,15 @@ export function BulkBar({
       icon: bulk.pinKind === 'unpin' ? PinOff : Pin,
       testID: pin,
       onPress: bulk.pin,
+    },
+    {
+      key: 'move',
+      shown: bulk.allowed.move,
+      later: true,
+      label: BKS.move,
+      icon: FolderInput,
+      testID: TestIds.bulk.move,
+      onPress: bulk.move,
     },
     ...(bulk.only
       ? [

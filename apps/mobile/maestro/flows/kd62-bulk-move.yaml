@@ -1,0 +1,88 @@
+# KD-62 (ux-spec 9.9a) on one device. Three tasks ticked together move to another project as a server
+# job: the question, the progress message, the result, also in the Inbox. Needs `startBulkJob`,
+# `onBulkJobRun` and the rules of `bulkJobs` on karyavali-dev.
+appId: com.karyavali.app
+name: KD-62 - Move several
+tags:
+  - m3
+  - board
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Move target ${RUN}'
+      KEY: '${"MT" + RUNKEY.substring(0, 3)}'
+- runFlow: ../subflows/m1/open-projects.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Move many ${RUN}'
+      KEY: '${"MM" + RUNKEY.substring(0, 3)}'
+
+- runFlow:
+    file: ../subflows/m1/add-tasks.yaml
+    env:
+      TITLE_A: 'First ${RUN}'
+      TITLE_B: 'Second ${RUN}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Third ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+
+- runFlow:
+    file: ../subflows/m1/card-select.yaml
+    env:
+      TITLE: 'First ${RUN}'
+- tapOn: 'Second ${RUN}.*'
+- tapOn: 'Third ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '3 selected'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.more'
+- waitForAnimationToEnd
+- tapOn:
+    id: 'bulk.move'
+- extendedWaitUntil:
+    visible: 'These tasks are here now'
+    timeout: 10000
+- takeScreenshot: kd62-01-pick
+- tapOn:
+    id: 'project-picker.row-.*'
+    text: 'Move target ${RUN}.*'
+- extendedWaitUntil:
+    visible: 'Move 3 tasks to Move target ${RUN}\?'
+    timeout: 10000
+- takeScreenshot: kd62-02-question
+- tapOn:
+    id: 'bulk.confirm'
+- extendedWaitUntil:
+    visible: 'Moved 3 tasks to Move target ${RUN}'
+    timeout: 60000
+- takeScreenshot: kd62-03-moved
+- assertNotVisible: 'First ${RUN}.*'
+- runFlow: ../subflows/m1/archive-project.yaml
+
+- tapOn: 'Inbox.*'
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.row-.*'
+      text: '.*Moved 3 tasks to Move target ${RUN}.*'
+    timeout: 30000
+- tapOn:
+    id: 'inbox.row-.*'
+    text: '.*Moved 3 tasks to Move target ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 20000
+- assertVisible: 'First ${RUN}.*'
+- assertVisible: 'Third ${RUN}.*'
+- takeScreenshot: kd62-04-target
+- runFlow: ../subflows/m1/archive-project.yaml
