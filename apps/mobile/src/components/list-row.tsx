@@ -1,4 +1,4 @@
-import { Check, ChevronRight, type LucideIcon } from 'lucide-react-native';
+import { Check, ChevronRight, Minus, type LucideIcon } from 'lucide-react-native';
 import * as React from 'react';
 import {
   Platform,
@@ -54,9 +54,9 @@ type ListRowProps = {
   /**
    * Defined = a choice row: shows the check when true, read as a radio (or checkbox). `button`: an
    * item a tap turns on and a second tap turns off, read as a button that is selected (a saved
-   * filter).
+   * filter). `mixed` (checkbox): on for some of the things it is about, shown as a dash.
    */
-  selected?: boolean;
+  selected?: boolean | 'mixed';
   selectionRole?: 'radio' | 'checkbox' | 'button';
   destructive?: boolean;
   /** "Add …" rows and links: title and icon in `--primary` (O4). */
@@ -190,7 +190,9 @@ export function ListRow({
           />
         ) : null}
         {trailing}
-        {selected ? <Icon as={Check} size="md" className="text-primary" /> : null}
+        {selected ? (
+          <Icon as={selected === 'mixed' ? Minus : Check} size="md" className="text-primary" />
+        ) : null}
         {navigates && Platform.OS === 'ios' ? (
           <Icon as={ChevronRight} size="md" className="text-muted-foreground" />
         ) : null}
@@ -221,8 +223,8 @@ export function ListRow({
       ? { checked: toggle.checked }
       : isChoice
         ? selectionRole === 'button'
-          ? { selected }
-          : { checked: selected, selected }
+          ? { selected: selected === true }
+          : { checked: selected, selected: selected === true }
         : expanded !== undefined
           ? { expanded }
           : undefined;

@@ -1,7 +1,7 @@
 /**
  * Bulk actions on tasks (KD-48, .ai/rfcs/KD-48-bulk-actions.md): Change Status, Complete, Reopen
  * (slice 2), Archive, Unarchive, Delete and Restore (slice 3), Assign, Unassign and Unassign me
- * (slice 4).
+ * (slice 4), Due date, Priority and Tags (slice 5). Pins are your own and need no bulk change.
  *
  * - `planBulk` says what an action does to each selected task: changed, already so, or skipped
  *   with a reason. The bar, the sheets and the write all use it.
@@ -14,6 +14,7 @@ import { setAssignees, uncompleteTask, unassignMe } from './assignment';
 import { RULE_LIMITS } from './automation';
 import {
   completeTask,
+  editTask,
   moveTask,
   reopenTask,
   restoreTask,
@@ -23,11 +24,21 @@ import {
   type ServerTimeMarker,
 } from './contracts';
 import type { Patch } from './contracts';
+import { addDays, dateOnlyInstantMs, dueDateOf, parseHm, parseYmd, ymdKey } from './dates';
 import { taskAccess, taskPermissions } from './members';
 import { mirrorPlacementAllowed, placeMirror } from './mirrors';
 import { isBlocked } from './relations';
-import type { Column, PersonId, ProjectId, Role, Task, TaskId } from './types';
-import { ContractError, sortColumns } from './validation';
+import type {
+  Column,
+  PersonId,
+  Priority,
+  ProjectId,
+  Role,
+  Task,
+  TaskId,
+  TimestampLike,
+} from './types';
+import { ContractError, LIMITS, sortColumns } from './validation';
 
 export const BULK_ACTIONS = [
   'status',
@@ -41,6 +52,9 @@ export const BULK_ACTIONS = [
   'assign',
   'unassign',
   'unassign_me',
+  'due',
+  'priority',
+  'tags',
 ] as const;
 export type BulkAction = (typeof BULK_ACTIONS)[number];
 
@@ -127,6 +141,12 @@ type TaskForBulk<TS = unknown> = Pick<
   | 'openBlockerIds'
   | 'linkState'
   | 'snapshot'
+  | 'dueAt'
+  | 'dueHasTime'
+  | 'dueDate'
+  | 'priority'
+  | 'tagIds'
+  | 'recurrence'
 >;
 
 export interface BulkItem<TS = unknown> {
@@ -145,7 +165,11 @@ export type BulkSkipReason =
   /** Everyone has to complete it and the viewer isn't one of them. */
   | 'not_your_part'
   /** Assign: more than `BULK_MAX_ASSIGNEES` people would be on it. */
-  | 'too_many_people';
+  | 'too_many_people'
+  /** Moving the due date by days: it has none. */
+  | 'no_due_date'
+  /** Tags: more than `LIMITS.maxTagsPerTask` would be on it. */
+  | 'too_many_tags';
 /** The order the reasons are listed in. */
 export const BULK_SKIP_REASONS: readonly BulkSkipReason[] = [
   'view_only',
@@ -154,6 +178,8 @@ export const BULK_SKIP_REASONS: readonly BulkSkipReason[] = [
   'project_archived',
   'not_your_part',
   'too_many_people',
+  'no_due_date',
+  'too_many_tags',
 ];
 
 export interface BulkPlan<I> {
@@ -170,6 +196,29 @@ export interface BulkPlan<I> {
   blocked: I[];
   /** …and ones others still have to do their part of ("Complete for everyone?"). */
   forEveryone: I[];
+  /** Due date removed from a repeating task: it stops repeating, as for one task (12A.14). */
+  stopsRepeat: I[];
+}
+
+/** What Due date does. Times are in the phone's time zone, as in the date sheet. */
+export type DueChange =
+  | { kind: 'clear' }
+  /** `day` 'YYYY-MM-DD'. Without a `time` ('HH:mm') a task that has a time keeps it. */
+  | { kind: 'day'; day: string; time?: string | null }
+  /** By whole days, later or (negative) earlier; each task keeps its own time. */
+  | { kind: 'move'; days: number };
+
+/** What Tags does: other tags stay. */
+export interface TagChange {
+  add: readonly string[];
+  remove: readonly string[];
+}
+
+/** The new values for `due`, `priority` and `tags`. Absent: not picked yet. */
+export interface BulkFields {
+  due?: DueChange;
+  priority?: Priority | null;
+  tags?: TagChange;
 }
 
 const uniqueAssignees = (t: Pick<TaskForBulk, 'assigneeIds'>) => [...new Set(t.assigneeIds)];
@@ -178,22 +227,107 @@ const needsEveryone = (t: Pick<TaskForBulk, 'assigneeIds' | 'completion'>) =>
 const doneSet = (t: Pick<TaskForBulk, 'completion'>) =>
   new Set(Object.keys(t.completion.doneBy ?? {}));
 
+const msOf = (v: unknown): number | null =>
+  typeof v === 'number'
+    ? v
+    : typeof (v as TimestampLike | null | undefined)?.toMillis === 'function'
+      ? (v as TimestampLike).toMillis()
+      : null;
+
+export interface DueValue {
+  atMs: number | null;
+  hasTime: boolean;
+  /** The floating day of a date without a time. */
+  day: string | null;
+}
+const NO_DUE: DueValue = { atMs: null, hasTime: false, day: null };
+
+/**
+ * The due date a task gets, or null when there is none to move. Uses the device's own time zone:
+ * 9:00 stays 9:00 across a change to or from summer time.
+ */
+export function dueAfter(
+  task: Pick<Task<unknown>, 'dueAt' | 'dueHasTime' | 'dueDate'>,
+  change: DueChange,
+): DueValue | null {
+  if (change.kind === 'clear') return NO_DUE;
+  const atMs = msOf(task.dueAt);
+  const timed = atMs !== null && task.dueHasTime === true;
+  if (change.kind === 'move') {
+    if (atMs === null) return null;
+    if (timed) {
+      const at = new Date(atMs);
+      at.setDate(at.getDate() + change.days);
+      return { atMs: at.getTime(), hasTime: true, day: null };
+    }
+    const from = parseYmd(dueDateOf({ ...task, dueAt: atMs, dueHasTime: false }));
+    if (!from) return null;
+    const day = ymdKey(addDays(from, change.days));
+    return { atMs: dateOnlyInstantMs(day), hasTime: false, day };
+  }
+  const to = parseYmd(change.day);
+  if (!to) throw new ContractError('invalid', 'dueDate');
+  if (change.time != null) {
+    const time = parseHm(change.time);
+    if (!time) throw new ContractError('invalid', 'dueAt');
+    const at = new Date(to.year, to.month - 1, to.day, time[0], time[1]);
+    return { atMs: at.getTime(), hasTime: true, day: null };
+  }
+  if (timed) {
+    const at = new Date(atMs);
+    at.setFullYear(to.year, to.month - 1, to.day);
+    return { atMs: at.getTime(), hasTime: true, day: null };
+  }
+  return { atMs: dateOnlyInstantMs(to), hasTime: false, day: change.day };
+}
+
+function sameDue(task: TaskForBulk, change: DueChange): boolean {
+  const next = dueAfter(task, change);
+  if (!next) return false;
+  const atMs = msOf(task.dueAt);
+  if (next.atMs === null || atMs === null) return next.atMs === atMs;
+  const hasTime = task.dueHasTime === true;
+  if (next.hasTime !== hasTime) return false;
+  return hasTime ? next.atMs === atMs : next.day === dueDateOf({ ...task, dueAt: atMs });
+}
+
+/** The tags a task has after `change`, in its own order, new ones last. */
+export function tagsAfter(tagIds: readonly string[], change: TagChange): string[] {
+  const kept = tagIds.filter((id) => !change.remove.includes(id));
+  return [...new Set([...kept, ...change.add])];
+}
+
 const isLifecycle = (action: BulkAction) =>
   action === 'archive' || action === 'unarchive' || action === 'delete' || action === 'restore';
 
 const isAboutPeople = (action: BulkAction) =>
   action === 'assign' || action === 'unassign' || action === 'unassign_me';
 
+const isField = (action: BulkAction) =>
+  action === 'due' || action === 'priority' || action === 'tags';
+
 /**
  * Already as `action` would make it (Change Status and Complete have their own checks).
- * `personIds` empty: not picked yet.
+ * `personIds` empty or a field absent: not picked yet.
  */
 function alreadySo(
   action: BulkAction,
   task: TaskForBulk,
   pid: PersonId,
   personIds: readonly PersonId[],
+  fields: BulkFields,
 ): boolean {
+  if (action === 'due') return !!fields.due && sameDue(task, fields.due);
+  if (action === 'priority')
+    return fields.priority !== undefined && (task.priority ?? null) === fields.priority;
+  if (action === 'tags') {
+    const has = task.tagIds ?? [];
+    return (
+      !!fields.tags &&
+      fields.tags.add.every((id) => has.includes(id)) &&
+      !fields.tags.remove.some((id) => has.includes(id))
+    );
+  }
   const on = (id: PersonId) => task.assigneeIds.includes(id);
   if (action === 'assign') return personIds.length > 0 && personIds.every(on);
   if (action === 'unassign')
@@ -239,6 +373,7 @@ function skipReason(
   pid: PersonId,
   columnId: string | null,
   personIds: readonly PersonId[],
+  fields: BulkFields,
 ): BulkSkipReason | null {
   const { task, role, project } = item;
   if (!project) return 'view_only';
@@ -248,8 +383,9 @@ function skipReason(
   if (mirror ? !access.edit : !access.changeStatus) return 'view_only';
   // As for one task: only someone who can edit; a deleted task of an archived project comes back.
   if (action === 'restore') return access.edit ? null : 'view_only';
-  // Taking yourself off is for every assignee; other people are the Owner's and Members' to change.
-  const editorsOnly = isLifecycle(action) || action === 'assign' || action === 'unassign';
+  // Taking yourself off is for every assignee; the rest is the Owner's and Members' to change.
+  const editorsOnly =
+    isLifecycle(action) || isField(action) || action === 'assign' || action === 'unassign';
   if (editorsOnly && !access.edit) return 'view_only';
   if (project.archived) return 'project_archived';
   // Archived tasks are read-only, but can be deleted. Linked tasks: their place here, not the original.
@@ -263,6 +399,13 @@ function skipReason(
   }
   if (action === 'assign' && new Set([...task.assigneeIds, ...personIds]).size > BULK_MAX_ASSIGNEES)
     return 'too_many_people';
+  if (action === 'due' && fields.due && !dueAfter(task, fields.due)) return 'no_due_date';
+  if (
+    action === 'tags' &&
+    fields.tags?.add.length &&
+    tagsAfter(task.tagIds ?? [], fields.tags).length > LIMITS.maxTagsPerTask
+  )
+    return 'too_many_tags';
   if (
     action === 'complete' &&
     task.statusCategory !== 'done' &&
@@ -276,12 +419,17 @@ function skipReason(
 /**
  * What `action` does to each selected task. For `status`, `columnId` is the chosen Status, or null
  * before one is picked (then every task the viewer may move counts as a change); `personIds` for
- * `assign` and `unassign` likewise.
+ * `assign` and `unassign`, and `fields` for `due`, `priority` and `tags`, likewise.
  */
 export function planBulk<I extends BulkItem>(
   action: BulkAction,
   items: readonly I[],
-  opts: { pid: PersonId; columnId?: string | null; personIds?: readonly PersonId[] },
+  opts: {
+    pid: PersonId;
+    columnId?: string | null;
+    personIds?: readonly PersonId[];
+    fields?: BulkFields;
+  },
 ): BulkPlan<I> {
   const plan: BulkPlan<I> = {
     change: [],
@@ -290,9 +438,11 @@ export function planBulk<I extends BulkItem>(
     skipped: [],
     blocked: [],
     forEveryone: [],
+    stopsRepeat: [],
   };
   const columnId = opts.columnId ?? null;
   const personIds = opts.personIds ?? [];
+  const fields = opts.fields ?? {};
   for (const item of items) {
     const { task, project } = item;
     // Already in the chosen Status: nothing to do and nothing to explain.
@@ -300,17 +450,19 @@ export function planBulk<I extends BulkItem>(
       plan.same.push(item);
       continue;
     }
-    if (alreadySo(action, task, opts.pid, personIds)) {
+    if (alreadySo(action, task, opts.pid, personIds, fields)) {
       plan.same.push(item);
       continue;
     }
-    const reason = skipReason(item, action, opts.pid, columnId, personIds);
+    const reason = skipReason(item, action, opts.pid, columnId, personIds, fields);
     if (reason) {
       plan.skipped.push({ item, reason });
       continue;
     }
-    if (isLifecycle(action) || isAboutPeople(action)) {
+    if (isLifecycle(action) || isAboutPeople(action) || isField(action)) {
       plan.change.push(item);
+      if (action === 'due' && fields.due?.kind === 'clear' && task.recurrence)
+        plan.stopsRepeat.push(item);
       continue;
     }
     const isDone = task.statusCategory === 'done';
@@ -399,7 +551,7 @@ export function bulkTargetColumn(
   pid: PersonId,
   columnId?: string | null,
 ): string | null {
-  if (isLifecycle(action) || isAboutPeople(action)) return null;
+  if (isLifecycle(action) || isAboutPeople(action) || isField(action)) return null;
   const columns = sortColumns(item.project?.columns ?? []);
   const first = (category: Column['category']) => columns.find((c) => c.category === category);
   if (action === 'status') return columnId ?? null;
@@ -416,8 +568,8 @@ export function bulkTargetColumn(
 
 /** Firestore's arrayUnion and arrayRemove (this package has no Firestore). */
 export interface ListWrites {
-  add(ids: PersonId[]): unknown;
-  remove(ids: PersonId[]): unknown;
+  add(ids: string[]): unknown;
+  remove(ids: string[]): unknown;
 }
 
 /**
@@ -446,6 +598,46 @@ function peoplePatch<TS>(
   return { ...patch, assigneeIds: change, ...(fromCreator ? {} : { responsibleIds: change }) };
 }
 
+/**
+ * Due date, Priority or Tags on one task. With `lists`, adding or removing tags leaves tags someone
+ * else set meanwhile alone; one change that does both writes the whole list.
+ */
+function fieldPatch<TS>(
+  action: BulkAction,
+  task: TaskForBulk<TS>,
+  pid: PersonId,
+  { due, priority, tags }: BulkFields,
+  toTime: ((ms: number) => TS) | undefined,
+  lists: ListWrites | undefined,
+  now?: TS,
+): Patch<TS> {
+  if (action === 'due') {
+    const next = due && dueAfter(task, due);
+    if (!next || !toTime) throw new ContractError('required', 'dueAt');
+    return editTask<TS>(
+      pid,
+      {
+        dueAt: next.atMs === null ? null : toTime(next.atMs),
+        dueHasTime: next.hasTime,
+        dueDate: next.day,
+        repeating: !!task.recurrence,
+      },
+      now,
+    );
+  }
+  if (action === 'priority') {
+    if (priority === undefined) throw new ContractError('required', 'priority');
+    return editTask<TS>(pid, { priority }, now);
+  }
+  if (!tags) throw new ContractError('required', 'tagIds');
+  const patch = editTask<TS>(pid, { tagIds: tagsAfter(task.tagIds ?? [], tags) }, now);
+  if (!lists || (tags.add.length > 0 && tags.remove.length > 0)) return patch;
+  return {
+    ...patch,
+    tagIds: tags.add.length > 0 ? lists.add([...tags.add]) : lists.remove([...tags.remove]),
+  };
+}
+
 /** The patch for one changed task: what the single action writes, plus `bulkId`. */
 export function bulkPatch<TS = ServerTimeMarker>(
   action: BulkAction,
@@ -456,6 +648,9 @@ export function bulkPatch<TS = ServerTimeMarker>(
     order: string;
     columnId?: string | null;
     personIds?: readonly PersonId[];
+    fields?: BulkFields;
+    /** Due date: a time as Firestore stores it. */
+    toTime?: (ms: number) => TS;
     lists?: ListWrites;
   },
   now?: TS,
@@ -475,6 +670,8 @@ export function bulkPatch<TS = ServerTimeMarker>(
   else if (action === 'unassign_me') patch = unassignMe(task, write.pid, now);
   else if (action === 'assign' || action === 'unassign')
     patch = peoplePatch(action, task, write.personIds ?? [], write.pid, write.lists, now);
+  else if (isField(action))
+    patch = fieldPatch(action, task, write.pid, write.fields ?? {}, write.toTime, write.lists, now);
   else if (action === 'reopen')
     patch = needsEveryone(task)
       ? uncompleteTask({ ...base, onlyOwnCompletion }, now)

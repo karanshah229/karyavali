@@ -397,7 +397,8 @@ function ChoiceRow({
   );
 }
 
-function Stepper({
+/** A number with − and + (one adjustable element for a screen reader). */
+export function Stepper({
   testID,
   value,
   text,

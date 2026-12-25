@@ -17,7 +17,8 @@ export function PriorityMenu({
   onSelect,
 }: {
   ref?: React.Ref<MenuHandle>;
-  value: Priority | null;
+  /** `undefined`: nothing ticked (several tasks with different ones). */
+  value: Priority | null | undefined;
   onSelect(priority: Priority | null): void;
 }) {
   const options = [

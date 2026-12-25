@@ -4,6 +4,7 @@ import {
   losesSight,
   planBulk,
   type BulkAction,
+  type BulkFields,
   type BulkPlan,
 } from '@karyavali/shared';
 
@@ -34,6 +35,9 @@ export function askLines(plan: BulkPlan<BulkTask>): string[] {
     ...(plan.blocked.length > 0 ? [count(plan.blocked.length, BKS.blockedOne, BKS.blocked)] : []),
     ...(plan.forEveryone.length > 0
       ? [count(plan.forEveryone.length, BKS.forEveryoneOne, BKS.forEveryone)]
+      : []),
+    ...(plan.stopsRepeat.length > 0
+      ? [count(plan.stopsRepeat.length, BKS.stopsRepeatOne, BKS.stopsRepeat)]
       : []),
   ];
 }
@@ -84,6 +88,8 @@ function askTitle(action: BulkAction, change: number, total: number, skips: bool
   if (action === 'archive') return count(change, A.archiveAllOne, A.archiveAll);
   if (action === 'delete') return count(change, A.deleteAllOne, A.deleteAll);
   if (action === 'unassign_me') return count(change, A.unassignMeAllOne, A.unassignMeAll);
+  // Asked without skipped tasks only when repeating ones lose their date.
+  if (action === 'due') return count(change, A.dueAllOne, A.dueAll);
   return action === 'status'
     ? count(change, A.statusAllOne, A.statusAll)
     : count(change, A.completeAllOne, A.completeAll);
@@ -97,6 +103,7 @@ type Options = {
 export type RunOptions = {
   columnId?: string | null;
   personIds?: readonly string[];
+  fields?: BulkFields;
   /** Assign: more people follow (not on Karyavali yet). Gets the tasks once the change starts. */
   afterwards?(items: readonly BulkTask[]): void;
   /** Assign: offers an invite with the result. */
@@ -114,10 +121,15 @@ export function useBulkRun({ selection, tasksIn }: Options) {
   const run = (
     action: BulkAction,
     items: readonly BulkTask[],
-    { columnId = null, personIds, afterwards, onInvite }: RunOptions = {},
+    { columnId = null, personIds, fields, afterwards, onInvite }: RunOptions = {},
   ) => {
     // With more people to come, any task that can get someone counts.
-    const plan = planBulk(action, items, { pid, columnId, personIds: afterwards ? [] : personIds });
+    const plan = planBulk(action, items, {
+      pid,
+      columnId,
+      personIds: afterwards ? [] : personIds,
+      fields,
+    });
     if (plan.change.length === 0) return;
     const start = () => {
       selection.stop();
@@ -139,6 +151,7 @@ export function useBulkRun({ selection, tasksIn }: Options) {
         action,
         columnId,
         personIds,
+        fields,
         onInvite,
         items: plan.change,
         skipped: plan.skipped.length,
@@ -161,7 +174,7 @@ export function useBulkRun({ selection, tasksIn }: Options) {
       ),
       description: lines.join('\n'),
       confirmLabel:
-        action === 'status'
+        action === 'status' || action === 'due' || action === 'priority' || action === 'tags'
           ? BKS.ask.statusConfirm
           : action === 'unassign_me'
             ? CS.unassign.confirm

@@ -53,8 +53,10 @@ jest.mock('@/features/members/hooks/use-person-directory', () => ({
   }),
 }));
 jest.mock('@/features/bulk/data/bulk-write', () => ({ startBulkChange: jest.fn() }));
+jest.mock('@/features/bulk/data/bulk-pins', () => ({ pinMany: jest.fn() }));
 jest.mock('@/data/members', () => ({ useMyRoles: () => new Map([['home', 'owner']]) }));
 jest.mock('@/components/ui/action-sheet', () => ({
+  ControlledSheet: () => null,
   ActionSheet: require('@/features/tasks/__fixtures__/stubs').ActionSheetStub,
 }));
 jest.mock('@/data', () => ({

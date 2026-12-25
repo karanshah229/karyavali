@@ -402,8 +402,8 @@ Settled by the owner and logged in [features/decisions-log.md](../features/decis
 | 1 | KD-56 · No limit on rule runs | Released | 25 Dec 2026, server only | `rules-resume.mjs` found no paused rules on prod |
 | 2 | KD-57 · Select, Change Status, Complete / Reopen (1, 2) | In review | | 1,000 tasks on the Pixel still to be measured |
 | 3 | KD-58 · Archive, Delete, Restore (9, 10, 11) | Merged | | PR [#59](https://github.com/karanshah229/karyavali/pull/59). Not run on a phone yet |
-| 4 | KD-59 · Assign, Unassign, Unassign me (3, 4) | In review | | Needs its rules and Functions first. Not run on a phone yet |
-| 5 | KD-60 · Due date, Priority, Tags, Pin (5, 6, 7, 8) | To do | | |
+| 4 | KD-59 · Assign, Unassign, Unassign me (3, 4) | Merged | | PR [#61](https://github.com/karanshah229/karyavali/pull/61). Needs its rules and Functions first. Not run on a phone yet |
+| 5 | KD-60 · Due date, Priority, Tags, Pin (5, 6, 7, 8) | In review | | Needs its rules first; no change to Functions. Not run on a phone yet |
 | 6 | KD-61 · Nudge (12) | To do | | |
 | 7 | KD-62 · Server jobs, Move to another project (13) | To do | | |
 | 8 | KD-63 · Make a copy, Show in another project (14, 15) | To do | | |
@@ -438,3 +438,7 @@ Settled by the owner and logged in [features/decisions-log.md](../features/decis
   offered for several tasks (KD-79 is open); with tasks of several projects the picker has no "In this project" section; people
   not on Karyavali yet are added as a second change and get one invite offer, in the message. The bar has three actions from
   340 (icons) and from 800 (words), a fourth (Archive) from 960. Nudge is still to come.
+- 2026-12-25 · Slice 5 built (KD-60). Filled in where this RFC says nothing: a new day without a time also keeps each task's own
+  time, not only moving by days; removing the date of repeating tasks asks first, because it stops them repeating and there is
+  no Undo; tasks without a date are skipped when moving by days; Tags is one list with a dash for a tag on some of the tasks,
+  so adding and removing are one step; pins need no bulk change record.
