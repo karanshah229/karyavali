@@ -1,6 +1,6 @@
 # KD-86 · Repeating tasks without a due date
 
-**Task:** KD-86 · **Status:** In review · **Started:** 2026-12-26 · **PR:** @@PR@@ · **Approved:** (date)
+**Task:** KD-86 · **Status:** In review · **Started:** 2026-12-26 · **PR:** [#77](https://github.com/karanshah229/karyavali/pull/77) · **Approved:** (date)
 
 **Yes, a task can repeat without a due date.** Repeat gets its own row under Due date, and choosing a repeat no longer
 sets a date. When you finish such a task, the next one appears on its next day, not at once. Without a due date it is
