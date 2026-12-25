@@ -737,7 +737,7 @@ A task that can't be moved stays where it was, complete. Rights are checked for 
 | Part | Content |
 |---|---|
 | Project | The project all of them are in, when you are Owner or Member there; else your Default project |
-| INCLUDE | "Subtasks ({n})", on · "Checklists", on · "Assignees", off, with "People not in {project} get access to these tasks only." Each only when a task has some |
+| INCLUDE | "Subtasks ({n})", on · "Checklists", on · "Assignees", off, with "People not in {project} get access to these tasks only." Each only when a task has some; while "Subtasks" is on, theirs count too, and "Checklists" and "Assignees" are also there when some subtasks are not on this device |
 | Note | A line per skip reason (archived, Linked task, project archived) · "Tags not in {project} are left out: {tags}." · the same for fields |
 | Footnote | "Notes, priority, tags, dates and repeat are copied. Comments, History, attachments and time spent are not. Each copy and its original show each other under Relations. You can close the app meanwhile." |
 | Button | "Copy {n} tasks" |
@@ -2423,7 +2423,7 @@ Container: medium sheet; keyboard down until the title is tapped.
 | Row | "Project" · project name ▾ | Defaults to the task's project if you are Owner or Member there, else your Default project | Menu of projects where you are Owner or Member (unarchived) |
 | Section "INCLUDE" | Switch | "Subtasks ({n})", on | Only when the task has subtasks |
 | | Row while loading | "Loading subtasks…" with a spinner, in place of the Subtasks switch | Until the server has answered; not once offline with the stored tasks at hand, not when loading fails, 10 seconds at most |
-| | Switch | "Checklist ({n})" / "Items start unchecked.", on | Only when it has items |
+| | Switch | "Checklist ({n})" / "Items start unchecked.", on | Only when it, or a subtask while "Subtasks" is on, has items; {n} counts them all |
 | | Switch | "Assignees", off | Only when it, or a subtask while "Subtasks" is on, has assignees. Subtitle when some aren't in the chosen project: "People not in {project} get access to this task only." |
 | Note | Text | "Some subtasks may not have loaded. Those are left out of the copy." | After loading ended without an answer, when the counts say some are missing or nothing could be read. Someone with access to this task only: "Subtasks are left out: you only have access to this task." |
 | Footnote | Text | "Notes, priority, tags, dates and repeat are copied. Comments, History, attachments and time spent are not. The copy and the original show each other under Relations." | Adds "Tags not in {project} are left out: {tags}." and "Fields {project} doesn't have are left out: {fields}." when they apply; the tags and fields of the subtasks count while "Subtasks" is on. Custom field values are copied, to another project by name and type (E68) |
