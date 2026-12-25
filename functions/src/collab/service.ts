@@ -336,16 +336,16 @@ export async function assignedLiveTasks(db: Firestore, personId: string): Promis
   return snap.docs.map((d) => ({ projectId: d.ref.parent.parent?.id ?? '', taskId: d.id }));
 }
 
-/** Keep a deleted comment's text where only its author can read it (A27 revised). */
+/** Keep a deleted comment's text where only its author can read it (A27 revised), while they exist. */
 export async function saveDeletedCommentText(
   db: Firestore,
   authorId: string,
   ref: TaskRef & { commentId: string },
   body: string,
 ): Promise<void> {
-  await db
-    .collection(COL.people)
-    .doc(authorId)
+  const author = db.collection(COL.people).doc(authorId);
+  if (!(await author.get()).exists) return;
+  await author
     .collection('deletedComments')
     .doc(deletedCommentDocId(ref.projectId, ref.taskId, ref.commentId))
     .set({ ...ref, body, deletedAt: FieldValue.serverTimestamp() });
