@@ -6,6 +6,7 @@ import { MainLandmark } from '@/components/main-landmark';
 import { PrimingSheetHost } from '@/features/notifications';
 import { NumberChangedHost } from '@/features/number-change';
 import { SetupScreen, useSetup } from '@/features/onboarding';
+import { useLaunch } from '@/features/session/launch';
 import { useSignedInEffects } from '@/features/session/use-signed-in-effects';
 import { useTabMemory } from '@/features/session/use-tab-memory';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -19,6 +20,10 @@ export const unstable_settings = { initialRouteName: '(tabs)' };
  */
 export default function AppLayout() {
   const { step, ready } = useSetup();
+  const setupShown = step !== null && ready;
+  React.useEffect(() => {
+    if (setupShown) useLaunch.getState().setFirstScreenReady();
+  }, [setupShown]);
   if (!step) return <Shell />;
   return (
     <MainLandmark>

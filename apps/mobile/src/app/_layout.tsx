@@ -10,11 +10,13 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { loadTabIcons } from '@/components/navigation/tab-icons';
 import { SheetProvider } from '@/components/ui/sheet';
 import { Toaster } from '@/components/ui/toast';
 import { setBackgroundHandler } from '@/features/notifications/data/push';
 import { captureEntryLink, dropEntryLink } from '@/features/session/entry-link';
 import { firebaseSessionDeps, signOutAndClear } from '@/features/session/firebase-session';
+import { canHideSplash, SPLASH_LIMIT_MS, useLaunch } from '@/features/session/launch';
 import { retrySession, startSession } from '@/features/session/session-controller';
 import { SessionScreen } from '@/features/session/session-screen';
 import { useApplyTheme, useColorScheme } from '@/hooks/use-color-scheme';
@@ -29,6 +31,8 @@ void SplashScreen.preventAutoHideAsync();
 setBackgroundHandler();
 // A cold-start deep link is opened once the session resolves to signed in (useTabMemory).
 captureEntryLink();
+// The tab bar's icons are ready before the bar shows (KD-82).
+void loadTabIcons();
 
 export default function RootLayout() {
   useApplyTheme();
@@ -59,7 +63,7 @@ export default function RootLayout() {
 
 /**
  * Auth gate (Expo Router protected routes), driven by the auth store (src/stores/auth.ts):
- *   loading                → splash
+ *   loading                → splash (also while `ready` has not reached its first screen, KD-82)
  *   signedOut              → (auth) Welcome → Phone → Code
  *   settingUp/setupFailed  → session screen (not a route)
  *   needsProfile           → (auth) Your profile
@@ -68,8 +72,21 @@ export default function RootLayout() {
 function RootNavigator() {
   const status = useAuthStore(selectStatus);
 
+  const firstScreenReady = useLaunch((s) => s.firstScreenReady);
+  const hideSplash = canHideSplash(status, firstScreenReady);
+
   React.useEffect(() => {
-    if (status !== 'loading') void SplashScreen.hideAsync();
+    if (hideSplash) {
+      // One frame later, so the first screen is drawn when the splash goes.
+      const frame = requestAnimationFrame(() => void SplashScreen.hideAsync());
+      return () => cancelAnimationFrame(frame);
+    }
+    if (status === 'loading') return;
+    const timer = setTimeout(() => void SplashScreen.hideAsync(), SPLASH_LIMIT_MS);
+    return () => clearTimeout(timer);
+  }, [status, hideSplash]);
+
+  React.useEffect(() => {
     // Signed out at launch: Welcome, and the launch link does not survive sign-in / sign-up.
     if (status === 'signedOut' || status === 'needsProfile') dropEntryLink();
   }, [status]);
