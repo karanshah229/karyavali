@@ -1,6 +1,6 @@
 # KD-68 · More views in My Tasks
 
-**Task:** KD-68 · **Status:** In review · **Started:** 2026-12-25 · **PR:** (link) · **Approved:** (date)
+**Task:** KD-68 · **Status:** In review · **Started:** 2026-12-25 · **PR:** [#60](https://github.com/karanshah229/karyavali/pull/60) · **Approved:** (date)
 
 My Tasks gets Board, Table and Calendar next to List. Board has one column per project. Swimlanes is left out.
 
