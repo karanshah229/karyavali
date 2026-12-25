@@ -227,6 +227,43 @@ describe('a late event does not undo a newer change', () => {
     expect(other.get('deletedAt')).not.toBeNull();
   });
 
+  it('a task with a relation deleted, then restored: the late delete changes nothing (KD-85)', async () => {
+    await create('a');
+    await create('b');
+    const [ab, ba] = [
+      `projects/${P}/tasks/a/links/${relationDocId(P, 'b')}`,
+      `projects/${P}/tasks/b/links/${relationDocId(P, 'a')}`,
+    ] as const;
+    await deliverLink(
+      await change(ab, {
+        type: 'relates_to',
+        otherProjectId: P,
+        otherTaskId: 'b',
+        createdBy: ANN,
+        createdAt: ts(),
+        updatedAt: ts(),
+        deletedAt: null,
+        lastModifiedBy: ANN,
+      }),
+    );
+    const live = async (path: string) => (await db.doc(path).get()).get('deletedAt') === null;
+    const gone = await changeTask('b', { deletedAt: ts() });
+    const before = await db.doc(ab).get();
+    await deliver(gone);
+    await deliver(gone);
+    expect([await live(ab), await live(ba)]).toEqual([false, true]);
+    // The event of the server's own write is no removal by a person.
+    const own: Event = { id: 'ev-own', path: ab, before, after: await db.doc(ab).get() };
+    await deliverLink(own);
+    expect([await live(ab), await live(ba)]).toEqual([false, true]);
+
+    await deliver(await changeTask('b', { deletedAt: null }));
+    await deliver(gone);
+    await deliverLink(own);
+    expect([await live(ab), await live(ba)]).toEqual([true, true]);
+    expect((await kinds('a')).filter((t) => t.startsWith('link_'))).toEqual(['link_added']);
+  });
+
   it('an event older than an hour is left alone', async () => {
     const e = await changeTask('t', taskDoc());
     await deliver({ ...e, time: new Date(Date.now() - 61 * 60_000).toISOString() });

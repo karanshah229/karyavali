@@ -1557,7 +1557,7 @@ testIDs: `task.invite-banner`, `task.invite-send`, `task.invite-not-now`.
 
 **Blocked badge.** Octagon-alert icon + "Blocked", `--blocked` text on `--blocked-tint`, radius 6. Shown on cards, rows and in the T3 status row when `openBlockerCount > 0` and the task is not in a Done status. In T3, tapping the badge scrolls to Relations and highlights the "Blocked by" rows for 1 s. Screen reader: "Blocked by 1 open task. Button." (T3) / part of the card label (9.1).
 
-**Relations section** (shown once any relation exists):
+**Relations section** (shown once any relation exists; one to a deleted task doesn't count):
 
 | Region | Content | Behaviour |
 |---|---|---|
@@ -1565,6 +1565,7 @@ testIDs: `task.invite-banner`, `task.invite-send`, `task.invite-not-now`.
 | Groups | "Blocked by", "Blocks", "Relates to" (sub-headers, `footnote` muted). Empty groups are omitted | — |
 | Row | Status-type icon · title (1 line) · ID · project chip when in another project | Tap → push that task. Done tasks: muted with a check, sorted last |
 | Hidden row | Lock icon · "A task you can't see" · subtitle "In another project" only when it is in a different project from this task (a task-only assignee also sees hidden tasks from the same project, with no subtitle) | Not tappable. Still counts towards Blocked. Screen reader: "A task you can't see. Dimmed." |
+| Deleted task | Nothing: no row, and no heading or section when it was the only one (KD-85). Not counted towards Blocked | Restoring the task brings the relation back, on both tasks |
 | Footer | "+ Add relation" | → T12. Owner and Members only |
 
 Remove: trailing swipe "Remove", or long-press → "Open", "Remove relation". Asks first (D15): "Remove this relation?" / "Both tasks stay. History keeps a record." / "Remove" (red) · "Cancel". Both tasks' History record the removal.

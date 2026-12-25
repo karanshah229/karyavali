@@ -1422,6 +1422,39 @@ try {
       await text('Beta renamed').waitFor();
     },
   );
+  await step(
+    'the relation to a deleted copy goes, and is back when it is restored (KD-85)',
+    async () => {
+      const original = page.url();
+      const row = id(/^task\.relation-(?!hidden|remove|menu)/).filter({
+        hasText: 'Copied with steps',
+      });
+      const nothing = async () => {
+        await id('task.relations-header').waitFor({ state: 'hidden' });
+        assert.equal(await page.getByTestId(/^task\.relation-hidden-/).count(), 0);
+      };
+      await row.click();
+      await page.waitForFunction((from) => location.href !== from, original);
+      await id('task.more').click();
+      await id('task.menu-delete').click();
+      await id('task.delete-confirm').click();
+      await page.waitForTimeout(500);
+      await page.goto(original);
+      await text('Beta renamed').waitFor();
+      await page.waitForTimeout(1500);
+      await nothing();
+      // The server has switched it off as well.
+      await page.waitForTimeout(3000);
+      await page.reload();
+      await text('Beta renamed').waitFor();
+      await page.waitForTimeout(1500);
+      await nothing();
+      await restoreFrom('deleted', ['Copied with steps']);
+      await page.goto(original);
+      await row.waitFor();
+      await shot('relation-restored');
+    },
+  );
   await step('make a copy waits until all subtasks are loaded (KD-65)', async () => {
     const original = page.url();
     await text('Step one').click();

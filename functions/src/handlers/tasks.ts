@@ -51,6 +51,7 @@ import {
   saveDeletedCommentText,
   syncTaskAccess,
 } from '../collab/service';
+import { settleRelationsOf } from '../collab/deleted-relations';
 import { requirePid } from './people';
 import { handleMirrorWrite, liveMirrorAdders, refreshMirrorsOf } from '../mirrors/service';
 import { accessChanged, refreshTaskAccess, writeTaskAccess } from '../presence/service';
@@ -84,6 +85,7 @@ const isSet = (v: unknown): boolean => v !== undefined && v !== null;
  *    inheritedIds of children.
  * 4. Short number on first sync.
  * 5. M2: completion resolution (complete but not Done -> first Done status),
+ *    relations go off with a deleted task and come back with it (KD-85),
  *    blocked tasks recomputed when this task's done/deleted state changes,
  *    parents' subtask counts, task-only access on the project card.
  * The Function's own derived-field writes are not audited, so this settles.
@@ -517,6 +519,12 @@ async function settleCollaboration(
   after: Record<string, unknown> | null,
 ): Promise<void> {
   const firestore = db();
+  // KD-85: before the blockers, which leave out relations that are off. A move brings its own along.
+  const flipped = before && after && isSet(before.deletedAt) !== isSet(after.deletedAt);
+  if (flipped && !isSet(after.movedTo)) {
+    const n = await settleRelationsOf(firestore, { projectId, taskId });
+    if (n) logger.debug('relations follow', { projectId, taskId, n });
+  }
   if (blockerStateChanged(before, after)) {
     const n = await fanOutBlockers(firestore, { projectId, taskId });
     if (n) logger.debug('blockers recomputed', { projectId, taskId, n });
