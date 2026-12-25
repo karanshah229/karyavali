@@ -161,6 +161,17 @@ function releaseShared(key: string, entry: SharedQuery) {
   sharedQueries.delete(key);
 }
 
+/** Pull to refresh: list listeners that gave up, or wait for their next try, start again now. */
+export function restartFailedQueries() {
+  for (const [key, entry] of sharedQueries) {
+    if (entry.unsubscribe) continue;
+    if (entry.timer) clearTimeout(entry.timer);
+    entry.timer = undefined;
+    entry.attempt = 0;
+    attachShared(key, entry);
+  }
+}
+
 /**
  * Subscribes to a query while `key` is non-null. `key` identifies the query (re-subscribes when it
  * changes); `build` creates it. `map` turns each document into a view model (null drops it).

@@ -11,6 +11,7 @@ export const en = {
     save: 'Save',
     add: 'Add',
     tryAgain: 'Try again',
+    refreshFailed: "Couldn't refresh. Check your connection.",
     stillLoading: 'Still loading…',
     notOnKaryavali: 'Not on Karyavali yet',
     you: 'You',

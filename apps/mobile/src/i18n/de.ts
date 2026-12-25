@@ -11,6 +11,7 @@ export const de: Translation<Strings> = {
     save: 'Speichern',
     add: 'Hinzufügen',
     tryAgain: 'Erneut versuchen',
+    refreshFailed: 'Aktualisieren nicht möglich. Prüfe deine Verbindung.',
     stillLoading: 'Wird geladen…',
     notOnKaryavali: 'Noch nicht bei Karyavali',
     you: 'Du',

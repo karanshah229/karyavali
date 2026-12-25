@@ -21,6 +21,7 @@ import { projectFill } from '@/features/projects/components/project-icon';
 import { OptionMenu, type MenuHandle } from '@/features/tasks/components/option-menu';
 import { useNow } from '@/features/tasks/hooks/use-now';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useRouter } from '@/hooks/use-router';
 import { openSystemSettings } from '@/lib/system-settings';
 import { cn } from '@/lib/utils';
@@ -67,6 +68,7 @@ export function InboxScreen() {
   const [stillLoading, setStillLoading] = React.useState(false);
   const [newUpdates, setNewUpdates] = React.useState(false);
   const scrolledDown = React.useRef(false);
+  const refreshControl = usePullToRefresh();
   const firstId = React.useRef<string | null>(null);
   const { uses24h } = deviceClock();
 
@@ -240,6 +242,7 @@ export function InboxScreen() {
         </View>
       ) : (
         <SectionList
+          refreshControl={refreshControl}
           ref={list}
           sections={sections}
           keyExtractor={(item) => item.id}

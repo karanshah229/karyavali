@@ -18,6 +18,10 @@ jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,
 );
+// sonner-native loads Reanimated's native side, which Jest does not have.
+jest.mock('@/components/ui/toast', () => ({ toast: jest.fn(), Toaster: () => null }));
+// Pull to refresh is on every main list; its Firestore calls have their own test.
+jest.mock('@/data/refresh', () => ({ refreshFromServer: jest.fn(() => Promise.resolve()) }));
 // Phone language for every test: English (UK), so dates read "Sat 5 Dec" and numbers "1,234.5"
 // whatever the machine's settings. A test can still override with its own jest.mock.
 jest.mock('expo-localization', () => ({

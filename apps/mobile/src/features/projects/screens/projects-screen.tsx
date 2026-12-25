@@ -48,6 +48,7 @@ import {
 } from '@/features/board/navigation';
 import { Facepile, membersHref } from '@/features/members';
 import { MS } from '@/features/members/strings';
+import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useRouter } from '@/hooks/use-router';
 import { fmt, S } from '@/i18n';
 import { relativeTime } from '@/lib/time';
@@ -97,6 +98,7 @@ type Section = { key: 'pinned' | 'projects'; title: string; data: ProjectDoc[] }
  */
 export function ProjectsScreen() {
   const router = useRouter();
+  const refreshControl = usePullToRefresh();
   const pid = useAuthStore((s) => s.pid);
   const all = useAllProjects();
   const { pins, projects: pinnedIds } = usePinLookup();
@@ -348,6 +350,7 @@ export function ProjectsScreen() {
         </>
       ) : (
         <SectionList
+          refreshControl={refreshControl}
           testID={TestIds.projects.list}
           sections={sections}
           keyExtractor={(p) => p.id}
