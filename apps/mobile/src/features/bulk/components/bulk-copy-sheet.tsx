@@ -11,7 +11,7 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useProjects, type ProjectDoc, type TaskDoc } from '@/data';
 import { CopyTarget } from '@/features/board/components/copy-target';
-import { defaultCopyTarget } from '@/features/board/domain/m3-flows';
+import { defaultCopyTarget, lacksSubtasks } from '@/features/board/domain/m3-flows';
 import { LS } from '@/features/board/m3-strings';
 import { useIsOnline } from '@/hooks/use-network';
 import { fmt, plural } from '@/i18n';
@@ -70,6 +70,20 @@ export function BulkCopySheet({ open, items, pid, tasksIn, onClose, onCopy }: Pr
     countSubtasksOf(roots, here),
     roots.reduce((n, t) => n + (t.subtaskCount ?? 0), 0),
   );
+  // Everything that is copied, as far as it is on this phone. When subtasks are missing here, what
+  // they have is not known: the choices are offered (KD-65).
+  const ticked = new Set(all.map((t) => t.id));
+  const copied = copy.subtasks
+    ? [
+        ...all,
+        ...here.filter(
+          (t) => !ticked.has(t.id) && (t.ancestorIds ?? []).some((id) => ticked.has(id)),
+        ),
+      ]
+    : all;
+  const unknown = copy.subtasks && lacksSubtasks(copied);
+  const anyChecklist = unknown || copied.some((t) => (t.checklist ?? []).length > 0);
+  const anyAssignees = unknown || copied.some((t) => t.assigneeIds.length > 0);
 
   // The project all of them are in, when tasks can be added there; else the Default project.
   const first = plan.change[0];
@@ -85,7 +99,8 @@ export function BulkCopySheet({ open, items, pid, tasksIn, onClose, onCopy }: Pr
         ));
   const target = projects.find((p) => p.id === chosen) ?? null;
   const outsiders =
-    target !== null && all.some((t) => t.assigneeIds.some((id) => !target.memberIds.includes(id)));
+    target !== null &&
+    (unknown || copied.some((t) => t.assigneeIds.some((id) => !target.memberIds.includes(id))));
   const assigneesHint =
     outsiders && target ? fmt(BKS.copyJob.assigneesHint, { project: target.name }) : null;
   const notes = [...askLines(plan), ...(target ? copyDropLines(plan.change, target) : [])];
@@ -116,8 +131,7 @@ export function BulkCopySheet({ open, items, pid, tasksIn, onClose, onCopy }: Pr
       >
         <View className="mx-4 mt-2 gap-groups">
           <CopyTarget key={String(open)} target={target} onPick={setTargetId} />
-          {subtasks > 0 ||
-          all.some((t) => (t.checklist ?? []).length > 0 || t.assigneeIds.length > 0) ? (
+          {subtasks > 0 || anyChecklist || anyAssignees ? (
             <ListSection header={LS.copy.include}>
               {subtasks > 0 ? (
                 <ListRow
@@ -126,7 +140,7 @@ export function BulkCopySheet({ open, items, pid, tasksIn, onClose, onCopy }: Pr
                   switch={{ checked: copy.subtasks, onCheckedChange: set('subtasks') }}
                 />
               ) : null}
-              {all.some((t) => (t.checklist ?? []).length > 0) ? (
+              {anyChecklist ? (
                 <ListRow
                   testID={TestIds.copy.includeChecklist}
                   title={BKS.copyJob.checklists}
@@ -136,7 +150,7 @@ export function BulkCopySheet({ open, items, pid, tasksIn, onClose, onCopy }: Pr
                   accessibilityHint={LS.copy.checklistHint}
                 />
               ) : null}
-              {all.some((t) => t.assigneeIds.length > 0) ? (
+              {anyAssignees ? (
                 <ListRow
                   testID={TestIds.copy.includeAssignees}
                   title={LS.copy.assignees}

@@ -1530,7 +1530,8 @@ try {
   await step('search finds the task', async () => {
     await page.goto(`${server.url}/search`);
     await page.getByRole('textbox').first().fill('Beta renamed');
-    await page.getByText(project).filter(visible).first().waitFor();
+    // Test user 1 has many projects on karyavali-dev; the newest is found last.
+    await page.getByText(project).filter(visible).first().waitFor({ timeout: 60_000 });
     await shot('search');
   });
   await step('narrow window: bottom bar and sheet', async () => {
