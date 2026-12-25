@@ -8,6 +8,7 @@ import {
   nudgeTasksPlan,
   paths,
   projectNudgeBlocker,
+  selectedNudgeEventKey,
   tasksNudgeEventKey,
   USER_OWNED_SUBCOLLECTIONS,
   type PlannedNudgeTask,
@@ -143,8 +144,12 @@ describe('KD-49 nudge several tasks', () => {
     expect(paths.projectNudge('me', 'p1')).toBe('people/me/projectNudges/p1');
     expect(USER_OWNED_SUBCOLLECTIONS).toContain('projectNudges');
     expect(tasksNudgeEventKey('p1', 'me', '2026-12-24')).toBe('nudgetasks_p1_me_2026-12-24');
-    expect(tasksNudgeEventKey('p1', 'me', '2026-12-24', 'abc')).toBe(
-      'nudgetasks_p1_me_2026-12-24_abc',
+  });
+
+  it('names a nudge of selected tasks by who, the day and the tasks (KD-61)', () => {
+    expect(INBOX_SENTENCES.nudged_tasks_mixed).toBe('{actor} nudged you about {n} tasks');
+    expect(selectedNudgeEventKey('me', '2026-12-24', 'abc')).toBe(
+      'nudgeselected_me_2026-12-24_abc',
     );
   });
 });

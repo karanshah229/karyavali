@@ -365,6 +365,16 @@ describe('KD-49 nudge about several tasks', () => {
       taskId: 't1',
     });
   });
+
+  it('opens the list of the selected tasks, also of one project (KD-61)', () => {
+    const list = { kind: 'task-list', itemId: 'i1' };
+    expect(targetOf({ ...row({ taskCount: 3, taskList: true }), projectId: null })).toEqual(list);
+    expect(targetOf(row({ taskCount: 3, taskList: true, taskOnly: false }))).toEqual(list);
+    const text = (meta: Record<string, unknown>) =>
+      plainText(eventSegments('nudged_tasks', 'k', { taskCount: 3, taskList: true, ...meta }, ctx));
+    expect(text({ projectName: null })).toBe('Karan nudged you about 3 tasks');
+    expect(text({ projectName: 'Home' })).toBe('Karan nudged you about 3 tasks in Home');
+  });
 });
 
 describe('KD-48 bulk changes', () => {

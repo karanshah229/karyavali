@@ -103,6 +103,7 @@ export function useNudgeEveryone(args: Args): {
       personId,
       name: person(personId).name,
       phoneE164: person(personId).phoneE164 ?? null,
+      projectName: project.name,
       titles: taskIds.map((id) => titleOf.get(id) ?? ''),
     }));
   const localNotOnApp = [...plan.notOnApp].map(([personId, ts]) => ({
@@ -180,7 +181,6 @@ export function useNudgeEveryone(args: Args): {
         <NudgeWhatsAppSheet
           open={whatsApp !== null}
           onClose={() => setWhatsApp(null)}
-          projectName={project.name}
           people={whatsApp ?? []}
           {...(args.openUrl ? { openUrl: args.openUrl } : {})}
         />

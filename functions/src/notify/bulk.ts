@@ -195,7 +195,7 @@ async function deliverGrouped(
 }
 
 /** The tasks behind a row, in pages (one document holds at most 1 MiB). */
-async function writeTaskList(
+export async function writeTaskList(
   db: Firestore,
   personId: string,
   itemId: string,

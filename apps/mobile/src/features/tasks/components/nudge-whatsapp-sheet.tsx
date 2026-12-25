@@ -20,24 +20,25 @@ export type NudgeWhatsAppPerson = {
   personId: string;
   name: string;
   phoneE164: string | null;
+  /** null: their tasks are from several projects. */
+  projectName: string | null;
   titles: string[];
 };
 
 type Props = {
   open: boolean;
   onClose(): void;
-  projectName: string;
   people: readonly NudgeWhatsAppPerson[];
   /** Tests swap the opener. */
   openUrl?: (url: string) => Promise<unknown>;
 };
 
 /**
- * KD-49: people not on Karyavali yet, each with their open tasks of the project. Tapping a row
+ * KD-49: people not on Karyavali yet, each with their open tasks. Tapping a row
  * opens WhatsApp with a reminder listing their tasks and the install link; the row then shows
  * "Sent" and the sheet stays open for the next person (ux-spec 12.4.13).
  */
-export function NudgeWhatsAppSheet({ open, onClose, projectName, people, openUrl }: Props) {
+export function NudgeWhatsAppSheet({ open, onClose, people, openUrl }: Props) {
   // Who WhatsApp was opened for, for this list (a new list starts empty).
   const [state, setState] = React.useState<{ list: readonly NudgeWhatsAppPerson[]; ids: string[] }>(
     {
@@ -49,7 +50,7 @@ export function NudgeWhatsAppSheet({ open, onClose, projectName, people, openUrl
   const send = (p: NudgeWhatsAppPerson) => {
     if (!p.phoneE164) return;
     const url = whatsAppUrl(
-      nudgeWhatsAppMessage({ name: p.name, projectName, titles: p.titles }),
+      nudgeWhatsAppMessage({ name: p.name, projectName: p.projectName, titles: p.titles }),
       p.phoneE164,
     );
     void (openUrl ?? ((u: string) => Linking.openURL(u)))(url)

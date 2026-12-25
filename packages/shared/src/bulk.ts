@@ -27,6 +27,7 @@ import type { Patch } from './contracts';
 import { addDays, dateOnlyInstantMs, dueDateOf, parseHm, parseYmd, ymdKey } from './dates';
 import { taskAccess, taskPermissions } from './members';
 import { mirrorPlacementAllowed, placeMirror } from './mirrors';
+import { nudgeBlocker, nudgeTargets } from './nudge';
 import { isBlocked } from './relations';
 import type {
   Column,
@@ -169,7 +170,11 @@ export type BulkSkipReason =
   /** Moving the due date by days: it has none. */
   | 'no_due_date'
   /** Tags: more than `LIMITS.maxTagsPerTask` would be on it. */
-  | 'too_many_tags';
+  | 'too_many_tags'
+  /** Nudge (KD-61): it is done, no one else is left to finish it, or you nudged about it today. */
+  | 'done'
+  | 'nobody_to_nudge'
+  | 'nudged_today';
 /** The order the reasons are listed in. */
 export const BULK_SKIP_REASONS: readonly BulkSkipReason[] = [
   'view_only',
@@ -180,6 +185,9 @@ export const BULK_SKIP_REASONS: readonly BulkSkipReason[] = [
   'too_many_people',
   'no_due_date',
   'too_many_tags',
+  'done',
+  'nobody_to_nudge',
+  'nudged_today',
 ];
 
 export interface BulkPlan<I> {
@@ -490,6 +498,77 @@ export function planBulk<I extends BulkItem>(
     plan.change = plan.change.filter((i) => !below(i));
   }
   return plan;
+}
+
+// ---------------------------------------------------------------- Nudge (KD-61)
+
+export interface BulkNudgePlan<I> extends BulkPlan<I> {
+  /** Person on Karyavali → the tasks they are nudged about. */
+  recipients: Map<PersonId, I[]>;
+  /** Person not on Karyavali yet → their tasks (WhatsApp instead). */
+  notOnApp: Map<PersonId, I[]>;
+}
+
+/**
+ * What Nudge does to each selected task, with the rules of one task (`nudgeBlocker`). It is no
+ * bulk change: nothing is written to the tasks, the `nudgeTasks` callable does it and checks again.
+ */
+export function planBulkNudge<I extends BulkItem>(
+  items: readonly I[],
+  opts: {
+    pid: PersonId;
+    isOnApp(personId: PersonId): boolean;
+    /** Tasks this person already nudged about today. */
+    nudgedToday: ReadonlySet<TaskId>;
+  },
+): BulkNudgePlan<I> {
+  const plan: BulkNudgePlan<I> = {
+    change: [],
+    same: [],
+    withParent: [],
+    skipped: [],
+    blocked: [],
+    forEveryone: [],
+    stopsRepeat: [],
+    recipients: new Map(),
+    notOnApp: new Map(),
+  };
+  for (const item of items) {
+    const reason = nudgeSkipReason(item, opts.pid, opts.nudgedToday);
+    if (reason) {
+      plan.skipped.push({ item, reason });
+      continue;
+    }
+    plan.change.push(item);
+    for (const id of nudgeTargets(item.task, opts.pid)) {
+      const map = opts.isOnApp(id) ? plan.recipients : plan.notOnApp;
+      const list = map.get(id);
+      if (list) list.push(item);
+      else map.set(id, [item]);
+    }
+  }
+  return plan;
+}
+
+function nudgeSkipReason(
+  { task, role, project }: BulkItem,
+  pid: PersonId,
+  nudgedToday: ReadonlySet<TaskId>,
+): BulkSkipReason | null {
+  if (project?.archived) return 'project_archived';
+  switch (nudgeBlocker(task, pid, role)) {
+    case 'linked_task':
+      return 'linked_task';
+    case 'not_open':
+      return task.archived ? 'archived' : 'done';
+    case 'no_assignees':
+      return 'nobody_to_nudge';
+    case 'cannot_nudge':
+    case 'not_found':
+      return 'view_only';
+    case null:
+      return nudgedToday.has(task.id) ? 'nudged_today' : null;
+  }
 }
 
 /** Complete, or Reopen when every selected task is done. */

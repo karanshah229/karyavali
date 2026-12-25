@@ -17,16 +17,18 @@ import type { Selection } from '../selection';
 
 /** From this bar width the buttons have words and "Select all" is in the bar. */
 export const BAR_WORDS_AT = 640;
-/** With words, a third and a fourth action fit from these widths (German is the longest). */
+/** With words, a third, fourth and fifth action fit from these widths (German is the longest). */
 const BAR_THREE_AT = 800;
 const BAR_FOUR_AT = 960;
+const BAR_FIVE_AT = 1120;
 /** Below this bar width: two actions, and no room for the number after "Filtered". */
 const BAR_NARROW = 340;
 
 /** How many actions are in the bar (RFC KD-48, "The bar"); the rest are in More. */
 function placesFor(width: number, words: boolean, stacked: boolean): number {
   if (stacked) return 3;
-  if (words) return width >= BAR_FOUR_AT ? 4 : width >= BAR_THREE_AT ? 3 : 2;
+  if (words)
+    return width >= BAR_FIVE_AT ? 5 : width >= BAR_FOUR_AT ? 4 : width >= BAR_THREE_AT ? 3 : 2;
   return width >= BAR_NARROW ? 3 : 2;
 }
 
@@ -38,6 +40,8 @@ export type BarAction = {
   onPress(): void;
   /** Gets a place in the bar only when the others leave one free. */
   later?: boolean;
+  /** In More: before the others. */
+  firstInMore?: boolean;
   /** In More: red. */
   destructive?: boolean;
   /** In More: another testID (the task menu's own). */
@@ -114,7 +118,11 @@ export function SelectionBar({
         ? []
         : actions
             .filter((a) => !inBar.includes(a))
-            .map(({ menuTestID, ...a }) => ({ ...a, testID: menuTestID ?? a.testID })),
+            .sort((a, b) => Number(!!b.firstInMore) - Number(!!a.firstInMore))
+            .map(({ menuTestID, firstInMore: _first, ...a }) => ({
+              ...a,
+              testID: menuTestID ?? a.testID,
+            })),
     },
   ].filter((s) => s.actions.length > 0);
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, first-time setup, a project, tasks, mouse
- * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign, KD-60: Due date, Priority, Tags, Pin; `KV_OLD_RULES=1` leaves out saving many at once and a subtask of an assigned task (KD-77), for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, notes
+ * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign, KD-60: Due date, Priority, Tags, Pin, KD-61: Nudge; `KV_OLD_FUNCTIONS=1` answers `nudgeTasks` itself, for a project without it; `KV_OLD_RULES=1` leaves out saving many at once and a subtask of an assigned task (KD-77), for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, notes
  * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, photo viewer (KD-55), PDF in the viewer (KD-33), search, reload, history (Back), archive
  * and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
@@ -767,6 +767,65 @@ try {
       }
       assert.equal(await page.getByText("couldn't be changed").count(), 0);
     });
+  // ---------- KD-61: Nudge ----------
+  await step('nudge one task, then several: the one from today is left out (KD-61)', async () => {
+    const ravi = () => dialog().getByRole('checkbox', { name: /^Ravi Contact/ });
+    await tick(three);
+    assert.equal(await bulk('nudge').count(), 0, 'Nudge with nobody assigned');
+    await bulk('stop').click();
+    await tick(three);
+    await act('assign');
+    await id('people-picker.sheet').waitFor();
+    await ravi().click();
+    await id('people-picker.done').click();
+    await text('Changed 3 tasks').waitFor();
+    // The server has them.
+    await page.waitForTimeout(2500);
+    await tick(['Beta']);
+    await act('nudge');
+    await text('Nudged Ravi Contact').waitFor();
+    await bulk('bar').waitFor({ state: 'detached' });
+    await tick(['Beta']);
+    await act('nudge');
+    await text('You already nudged today. You can nudge again tomorrow.').waitFor();
+    await bulk('stop').click();
+
+    const sent = [];
+    await context.route('**/nudgeTasks', async (route) => {
+      const request = route.request();
+      if (request.method() === 'POST') sent.push(request.postDataJSON().data);
+      if (!process.env.KV_OLD_FUNCTIONS) return route.continue();
+      return route.fulfill({
+        status: request.method() === 'POST' ? 200 : 204,
+        headers: {
+          'access-control-allow-origin': '*',
+          'access-control-allow-headers': '*, authorization, content-type',
+        },
+        contentType: 'application/json',
+        body: JSON.stringify({
+          result: { ok: true, nudgedIds: ['someone'], taskCount: 2, notOnApp: [] },
+        }),
+      });
+    });
+    await tick(three);
+    await act('nudge');
+    await text('Nudge about 2 of 3 tasks?').waitFor();
+    await text('1 is skipped: you already nudged about it today.').waitFor();
+    await page.waitForTimeout(300);
+    await shot('nudge-many');
+    await bulk('confirm').click();
+    await text('Nudged 1 person').waitFor();
+    await bulk('bar').waitFor({ state: 'detached' });
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].tasks.length, 2);
+    await context.unroute('**/nudgeTasks');
+    // As they were.
+    await tick(three);
+    await act('unassign');
+    await ravi().click();
+    await id('bulk.unassign-done').click();
+    await text('Changed 3 tasks').waitFor();
+  });
   await step('back to the board', async () => {
     await showView('Board');
     await card('Beta').waitFor();

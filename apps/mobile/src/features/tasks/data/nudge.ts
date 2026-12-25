@@ -3,11 +3,14 @@ import * as React from 'react';
 
 import {
   COL,
+  localDayKey,
   nudgedToday,
   paths,
   type NudgeRequest,
   type NudgeResult,
   type NudgeState,
+  type NudgeTasksRequest,
+  type NudgeTasksResult,
   type ProjectNudgeRequest,
   type ProjectNudgeResult,
   type ProjectNudgeState,
@@ -16,7 +19,7 @@ import {
 import { callableErrorCode, isNetworkError } from '@/data/member-ops';
 import { useLiveDoc, useLiveQuery } from '@/data/subscribe';
 import { db } from '@/lib/firebase';
-import { callNudgeProject, callNudgeTask } from '@/lib/firebase/callables';
+import { callNudgeProject, callNudgeTask, callNudgeTasks } from '@/lib/firebase/callables';
 
 /**
  * KD-39 Nudge. The creator's last nudge of a task (people/{me}/nudges/{taskId}, written by the
@@ -98,6 +101,44 @@ export async function sendProjectNudge(
   request: ProjectNudgeRequest,
   call: typeof callNudgeProject = callNudgeProject,
 ): Promise<ProjectNudgeOutcome> {
+  try {
+    return { ok: true, result: await call(request) };
+  } catch (error) {
+    return { ok: false, code: callableErrorCode(error), network: isNetworkError(error) };
+  }
+}
+
+// ---------- KD-61 Nudge the selected tasks ----------
+
+const DAY_MS = 24 * 60 * 60_000;
+
+/** Every task I nudged today, in any project. */
+export function useNudgedTaskIds(viewerId: string | null, nowMs: number): ReadonlySet<string> {
+  // Two days back covers "today" in every time zone.
+  const since = localDayKey(nowMs - 2 * DAY_MS, 'UTC');
+  const state = useLiveQuery(
+    viewerId ? `nudges-since:${viewerId}:${since}` : null,
+    () =>
+      query(
+        collection(db(), `${COL.people}/${viewerId as string}/${COL.nudges}`),
+        where('dayKey', '>=', since),
+      ),
+    (d) => ({ id: d.id, ...(d.data() as NudgeState) }),
+  );
+  return React.useMemo(
+    () => new Set(state.data.filter((s) => nudgedToday(s, nowMs)).map((s) => s.id)),
+    [state.data, nowMs],
+  );
+}
+
+export type TasksNudgeOutcome =
+  { ok: true; result: NudgeTasksResult } | { ok: false; code: string; network: boolean };
+
+/** Calls `nudgeTasks`; never throws. */
+export async function sendTasksNudge(
+  request: NudgeTasksRequest,
+  call: typeof callNudgeTasks = callNudgeTasks,
+): Promise<TasksNudgeOutcome> {
   try {
     return { ok: true, result: await call(request) };
   } catch (error) {

@@ -39,6 +39,8 @@ export interface PushStrings {
   nudgedTitle: string;
   /** KD-49: body of a nudge about several tasks. */
   nudgedTasksBody: PluralForms;
+  /** KD-61: the same for tasks of several projects. */
+  nudgedTasksMixedBody: PluralForms;
   /** KD-48: a bulk change of several tasks. */
   movedTasksTitle: PluralForms;
   movedTasksMixedTitle: PluralForms;
@@ -78,6 +80,7 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
     dueToday: '{task} is due today',
     nudgedTitle: '{actor} nudged you',
     nudgedTasksBody: { one: '{n} task in {project}', other: '{n} tasks in {project}' },
+    nudgedTasksMixedBody: { one: '{n} task', other: '{n} tasks' },
     movedTasksTitle: {
       one: '{actor} moved {n} task to {status}',
       other: '{actor} moved {n} tasks to {status}',
@@ -126,6 +129,7 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
     dueToday: '{task} आज करना है',
     nudgedTitle: '{actor} ने आपको याद दिलाया',
     nudgedTasksBody: { one: '{project} में {n} काम', other: '{project} में {n} काम' },
+    nudgedTasksMixedBody: { one: '{n} काम', other: '{n} काम' },
     movedTasksTitle: {
       one: '{actor} ने {n} काम {status} में ले जाया',
       other: '{actor} ने {n} काम {status} में ले जाए',
@@ -171,6 +175,7 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
     dueToday: "{task} : échéance aujourd'hui",
     nudgedTitle: '{actor} vous a relancé',
     nudgedTasksBody: { one: '{n} tâche dans {project}', other: '{n} tâches dans {project}' },
+    nudgedTasksMixedBody: { one: '{n} tâche', other: '{n} tâches' },
     movedTasksTitle: {
       one: '{actor} a déplacé {n} tâche vers {status}',
       other: '{actor} a déplacé {n} tâches vers {status}',
@@ -219,6 +224,7 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
     dueToday: '{task} ist heute fällig',
     nudgedTitle: '{actor} hat dich erinnert',
     nudgedTasksBody: { one: '{n} Aufgabe in {project}', other: '{n} Aufgaben in {project}' },
+    nudgedTasksMixedBody: { one: '{n} Aufgabe', other: '{n} Aufgaben' },
     movedTasksTitle: {
       one: '{actor} hat {n} Aufgabe nach {status} verschoben',
       other: '{actor} hat {n} Aufgaben nach {status} verschoben',

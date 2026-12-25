@@ -188,6 +188,8 @@ export interface InboxMeta {
   mixed?: boolean | null;
   /** KD-49 nudged_tasks: you are not a member of the project (tap opens My Tasks, not J3). */
   taskOnly?: boolean | null;
+  /** KD-61 nudged_tasks about selected tasks: they are listed under the row (tap opens the list). */
+  taskList?: boolean | null;
   projectCount?: number | null;
   /** number_changed (app-written): the person and numbers, own contact only. */
   oldPhoneE164?: string | null;
@@ -428,6 +430,8 @@ export const INBOX_SENTENCES = {
   nudged: '{actor} nudged you: {task}',
   // KD-49 (one row per person, however many tasks)
   nudged_tasks: '{actor} nudged you about {n} tasks in {project}',
+  // KD-61 (tasks of several projects)
+  nudged_tasks_mixed: '{actor} nudged you about {n} tasks',
   nudged_tasks_one: '{actor} nudged you about {task} in {project}',
   // KD-48 (one row per person, however many tasks)
   status_moved_tasks: '{actor} moved {n} tasks to {status}',
