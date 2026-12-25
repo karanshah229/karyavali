@@ -2,6 +2,7 @@
 # open animation first, and retries once if the tap landed while it was still moving.
 appId: com.karyavali.app
 ---
+- runFlow: message-gone.yaml
 - tapOn:
     id: 'project.more-button'
 - extendedWaitUntil:
