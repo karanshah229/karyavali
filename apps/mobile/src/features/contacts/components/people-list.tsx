@@ -95,6 +95,9 @@ export function PeopleList({
       ListHeaderComponent={header}
       ListFooterComponent={footer}
       ListEmptyComponent={empty}
+      // KD-71: rows change height while contacts load (more at large text). Keeping the "visible"
+      // row in place then scrolled the header (Groups, search) off a list nobody had touched.
+      maintainVisibleContentPosition={{ disabled: true }}
       refreshing={refreshing}
       onRefresh={onRefresh}
       renderItem={({ item, index }) => {
