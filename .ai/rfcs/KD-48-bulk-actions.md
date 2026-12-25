@@ -403,8 +403,8 @@ Settled by the owner and logged in [features/decisions-log.md](../features/decis
 | 2 | KD-57 · Select, Change Status, Complete / Reopen (1, 2) | In review | | 1,000 tasks on the Pixel still to be measured |
 | 3 | KD-58 · Archive, Delete, Restore (9, 10, 11) | Merged | | PR [#59](https://github.com/karanshah229/karyavali/pull/59). Not run on a phone yet |
 | 4 | KD-59 · Assign, Unassign, Unassign me (3, 4) | Merged | | PR [#61](https://github.com/karanshah229/karyavali/pull/61). Needs its rules and Functions first. Not run on a phone yet |
-| 5 | KD-60 · Due date, Priority, Tags, Pin (5, 6, 7, 8) | In review | | Needs its rules first; no change to Functions. Not run on a phone yet |
-| 6 | KD-61 · Nudge (12) | To do | | |
+| 5 | KD-60 · Due date, Priority, Tags, Pin (5, 6, 7, 8) | Merged | | PR [#62](https://github.com/karanshah229/karyavali/pull/62). Needs its rules first; no change to Functions. Not run on a phone yet |
+| 6 | KD-61 · Nudge (12) | In review | | Needs its Functions first (`nudgeTasks`); no change to rules or indexes. Not run on a phone yet |
 | 7 | KD-62 · Server jobs, Move to another project (13) | To do | | |
 | 8 | KD-63 · Make a copy, Show in another project (14, 15) | To do | | |
 | 9 | KD-64 · Export (16) | To do | | |
@@ -442,3 +442,7 @@ Settled by the owner and logged in [features/decisions-log.md](../features/decis
   time, not only moving by days; removing the date of repeating tasks asks first, because it stops them repeating and there is
   no Undo; tasks without a date are skipped when moving by days; Tags is one list with a dash for a tag on some of the tasks,
   so adding and removing are one step; pins need no bulk change record.
+- 2026-12-25 · Slice 6 built (KD-61). One call, `nudgeTasks`, takes the tasks of all projects, instead of one call per project
+  whose rows are merged afterwards: `nudgeProject` is only "Nudge everyone" again. Filled in where this RFC says nothing: the
+  tasks stay ticked until the nudge is sent, because the WhatsApp list may follow; two more skip reasons (done, nobody else
+  has to finish it); when all were nudged today the button stays and says so. The wide bar has a fifth place from 1120.

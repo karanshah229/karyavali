@@ -133,7 +133,7 @@ export function nudgeEventKey(taskId: TaskId, nudgerId: PersonId, dayKey: string
 
 /**
  * KD-49 "Nudge everyone" (J3 ⋯) is built on a core that nudges a list of tasks of one project at
- * once (a later bulk Nudge of selected tasks, KD-48, reuses it): each task goes through the KD-39
+ * once (KD-61's Nudge of selected tasks uses it too): each task goes through the KD-39
  * checks (`nudgeBlocker`: the caller can change its Status, it is open, live, unarchived, not a
  * Linked task, someone left to nudge) and is skipped when the caller already nudged it today; each
  * person reached gets ONE Inbox row and ONE push for all their tasks ("{actor} nudged you about
@@ -158,18 +158,8 @@ export function canNudgeProject(role: Role | null | undefined): boolean {
   return !!role && PROJECT_NUDGE_ROLES.includes(role);
 }
 
-/** Most task ids one nudge of selected tasks takes (`ProjectNudgeRequest.taskIds`). */
-export const NUDGE_TASKS_MAX = 100;
-
 export interface ProjectNudgeRequest {
   projectId: ProjectId;
-  /**
-   * Only these tasks of the project (1 to `NUDGE_TASKS_MAX`; KD-48 bulk Nudge). Omit the key for
-   * "Nudge everyone". With ids, the right is checked per task (`canNudge`: whoever can change its
-   * Status, as T3's Nudge), tasks that don't qualify are skipped, and the once-per-project limit
-   * neither applies nor is used up; once per task per day per person still holds.
-   */
-  taskIds?: TaskId[];
 }
 
 export interface ProjectNudgeResult {
@@ -280,17 +270,47 @@ export function projectNudgeBlocker(args: {
 }
 
 /**
- * Inbox row id of one person's nudge of several tasks of a project on one day (each recipient's
- * row lives in their own Inbox, so this is unique per recipient; retries never resend).
- * `selection` identifies the tasks of a nudge of selected tasks: a person may send several of
- * those a day, and each needs its own row. "Nudge everyone" (once a day) has none.
+ * Inbox row id of one person's "Nudge everyone" of a project on one day (each recipient's row
+ * lives in their own Inbox, so this is unique per recipient; retries never resend).
  */
 export function tasksNudgeEventKey(
   projectId: ProjectId,
   nudgerId: PersonId,
   dayKey: string,
-  selection?: string,
 ): string {
-  const key = `nudgetasks_${projectId}_${nudgerId}_${dayKey}`;
-  return selection ? `${key}_${selection}` : key;
+  return `nudgetasks_${projectId}_${nudgerId}_${dayKey}`;
+}
+
+// ---------------------------------------------------------------- KD-61 nudge selected tasks
+
+/**
+ * KD-61 bulk Nudge (KD-48 RFC, action 12): the ticked tasks of any number of projects in one call,
+ * without a limit. The right is checked per task, as for T3's Nudge; tasks that don't qualify or
+ * were nudged by the caller today are left out. Each person gets ONE Inbox row and ONE push for all
+ * their tasks. The once-per-project limit of "Nudge everyone" neither applies nor is used up.
+ */
+export interface NudgeTasksRequest {
+  tasks: NudgeRequest[];
+}
+
+export interface NudgeTasksResult {
+  ok: true;
+  /** People who got the Inbox row (and a push when their Reminders switch is on). */
+  nudgedIds: PersonId[];
+  /** Tasks the nudge covered; 0 when none of them had anyone left to nudge. */
+  taskCount: number;
+  /** People not on Karyavali yet, with their tasks: the app offers WhatsApp for them. */
+  notOnApp: { personId: PersonId; tasks: NudgeRequest[] }[];
+}
+
+/**
+ * Inbox row id of one nudge of selected tasks. `selection` identifies the tasks it covered: a
+ * person may send several a day, about other tasks each time, and each needs its own row.
+ */
+export function selectedNudgeEventKey(
+  nudgerId: PersonId,
+  dayKey: string,
+  selection: string,
+): string {
+  return `nudgeselected_${nudgerId}_${dayKey}_${selection}`;
 }

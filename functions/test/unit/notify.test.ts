@@ -366,6 +366,17 @@ describe('pushText', () => {
     expect(pushText({ ...common, type: 'nudged_tasks', taskCount: 2, locale: 'de' })?.body).toBe(
       '2 Aufgaben in Home',
     );
+    // KD-61: tasks of several projects have no project to name.
+    for (const [locale, body] of [
+      ['en', '2 tasks'],
+      ['hi', '2 काम'],
+      ['fr', '2 tâches'],
+      ['de', '2 Aufgaben'],
+    ] as const)
+      expect(
+        pushText({ ...common, projectName: null, type: 'nudged_tasks', taskCount: 2, locale })
+          ?.body,
+      ).toBe(body);
     expect(pushText({ ...common, type: 'unassigned' })).toBeNull();
     expect(pushText({ ...common, type: 'role_changed' })).toBeNull();
   });

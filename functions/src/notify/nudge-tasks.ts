@@ -1,21 +1,26 @@
 /**
- * KD-49: nudge several tasks of one project at once, and "Nudge everyone" (J3 ⋯) on top of it.
+ * Nudging several tasks at once: "Nudge everyone" in a project (KD-49, J3 ⋯) and the selected
+ * tasks of any number of projects (KD-61, bulk Nudge).
  *
- * The core (`nudgeTasks`) takes the tasks to nudge ("Nudge everyone" passes every open task of the
- * project; `nudgeSelectedTasks` the ids it was given, for KD-48 bulk Nudge). Each task goes through
- * the KD-39 checks again (shared `nudgeTasksPlan` → `nudgeBlocker`: the caller can change its
- * Status, it is open, live, unarchived, not a Linked task, someone is left to nudge) and is skipped
- * when the caller already nudged it today. Each person reached gets ONE Inbox row
- * (`nudged_tasks`) and ONE push for all their tasks, and every task covered is recorded as nudged
- * today in `people/{caller}/nudges/{taskId}` (so the T3 item dims "Nudged today"). People not on
- * Karyavali yet are returned with their tasks so the app offers WhatsApp. No History line.
+ * Both plan first (`planNudge`): each task goes through the KD-39 checks again (shared
+ * `nudgeTasksPlan` → `nudgeBlocker`: the caller can change its Status, it is open, live,
+ * unarchived, not a Linked task, someone is left to nudge) and is left out when the caller already
+ * nudged it today. Then `sendPlan` marks every task covered as nudged today in
+ * `people/{caller}/nudges/{taskId}` (T3 dims its item) and gives each person ONE Inbox row
+ * (`nudged_tasks`) and ONE push for all their tasks. People not on Karyavali yet are returned with
+ * their tasks so the app offers WhatsApp. No History line.
  *
- * "Nudge everyone" (`nudgeProject`) adds: only Owners and Members (`canNudgeProject`), an
- * unarchived project, and once per project per day per person who nudges, in their time zone
+ * "Nudge everyone" adds: only Owners and Members (`canNudgeProject`), an unarchived project, and
+ * once per project per day per person who nudges, in their time zone
  * (`people/{caller}/projectNudges/{projectId}`, claimed in a transaction before anything is sent).
  */
 import { createHash } from 'node:crypto';
-import { FieldValue, type DocumentSnapshot, type Firestore } from 'firebase-admin/firestore';
+import {
+  FieldValue,
+  type DocumentReference,
+  type DocumentSnapshot,
+  type Firestore,
+} from 'firebase-admin/firestore';
 import {
   canNudgeProject,
   COL,
@@ -24,10 +29,13 @@ import {
   nudgeTasksPlan,
   resolvePrefs,
   ROLES,
+  selectedNudgeEventKey,
   tasksNudgeEventKey,
   type InboxMeta,
+  type NudgeRequest,
   type NudgeState,
   type NudgeTask,
+  type NudgeTasksResult,
   type PlannedNudgeTask,
   type ProjectNudgeErrorCode,
   type ProjectNudgeResult,
@@ -35,8 +43,9 @@ import {
   type Role,
 } from '@karyavali/shared';
 import type { DocData } from '../audit/diff';
+import { writeTaskList } from './bulk';
 import { canSeeTask, type NotifyEvent } from './plan';
-import { deliver, type PushSender } from './service';
+import { deliver, safeId, type PushSender } from './service';
 import { taskMeta } from './triggers';
 
 export class ProjectNudgeError extends Error {
@@ -69,9 +78,8 @@ function strings(v: unknown): string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && !!x) : [];
 }
 
-/** Firestore `getAll` and batch sizes for large projects. */
+/** Documents per read and per transaction. */
 const READ_CHUNK = 100;
-const WRITE_CHUNK = 400;
 
 function chunks<T>(items: readonly T[], size: number): T[][] {
   const out: T[][] = [];
@@ -97,26 +105,199 @@ function toNudgeTask(snap: DocumentSnapshot): LoadedTask {
   };
 }
 
-export interface NudgeTasksContext {
-  callerId: string;
+/** Tasks of one project to nudge about, with what is needed to check them. */
+interface NudgeGroup {
   projectId: string;
   project: DocData;
   /** The caller's role in the project (null: not a member). */
   role: Role | null;
+  tasks: LoadedTask[];
+  /** Tasks the caller already nudged today. */
+  nudgedToday: ReadonlySet<string>;
+}
+type Planned = { task: LoadedTask; group: NudgeGroup };
+interface NudgePlan {
+  /** Tasks with someone on Karyavali to nudge. */
+  tasks: (Planned & { recipientIds: string[] })[];
+  /** Person not on Karyavali yet → their tasks. */
+  notOnApp: Map<string, Planned[]>;
+}
+interface NudgeContext {
+  callerId: string;
   timeZone: string;
   dayKey: string;
   nowMs: number;
   sender?: PushSender;
-  /**
-   * Inbox row id of this nudge. Default: project, caller, day and the tasks it covers, so two
-   * nudges of different tasks the same day both arrive and a repeat of one doesn't.
-   */
-  eventKey?: string;
-  /**
-   * Runs after the plan is known and before anything is written or sent (e.g. claim the
-   * once-a-day project limit); throwing stops the nudge.
-   */
-  claim?(plan: { recipientIds: string[]; taskCount: number }): Promise<void>;
+}
+
+const nudgeRef = (db: Firestore, callerId: string, taskId: string) =>
+  db.doc(`${COL.people}/${callerId}/${COL.nudges}/${taskId}`);
+
+function push<T>(map: Map<string, T[]>, key: string, value: T): void {
+  const list = map.get(key);
+  if (list) list.push(value);
+  else map.set(key, [value]);
+}
+
+async function getAll(
+  db: Firestore,
+  refs: readonly DocumentReference[],
+): Promise<DocumentSnapshot[]> {
+  const parts = await Promise.all(chunks(refs, READ_CHUNK).map((part) => db.getAll(...part)));
+  return parts.flat();
+}
+
+/** Which of these tasks to nudge about, and whom (nothing is written). */
+async function planNudge(
+  db: Firestore,
+  callerId: string,
+  groups: readonly NudgeGroup[],
+): Promise<NudgePlan> {
+  // Who is on Karyavali (people docs of every assignee who could be nudged).
+  const candidates = new Set(groups.flatMap((g) => g.tasks.flatMap((t) => t.assigneeIds)));
+  candidates.delete(callerId);
+  const people = await getAll(
+    db,
+    [...candidates].map((id) => db.collection(COL.people).doc(id)),
+  );
+  const state = new Map(people.filter((s) => s.exists).map((s) => [s.id, s.get('state')]));
+
+  const out: NudgePlan = { tasks: [], notOnApp: new Map() };
+  for (const group of groups) {
+    const memberIds = strings(group.project.memberIds);
+    const plan = nudgeTasksPlan({
+      tasks: group.tasks,
+      callerId,
+      role: group.role,
+      nudgedTodayTaskIds: group.nudgedToday,
+      isOnApp: (id) => state.get(id) === 'active',
+      // Unknown people are skipped; the rest only if they can see the task (assignees can).
+      canSee: (id, t) => state.has(id) && canSeeTask(id, t.data, memberIds),
+    });
+    for (const { task, recipientIds } of plan.tasks) out.tasks.push({ task, group, recipientIds });
+    for (const [id, tasks] of plan.notOnApp)
+      for (const task of tasks) push(out.notOnApp, id, { task, group });
+  }
+  return out;
+}
+
+/**
+ * Marks the tasks as nudged today and returns the ones this call marked: when the same tasks are
+ * nudged twice at the same moment, each task goes to one of the two calls only.
+ */
+async function claimTasks(
+  db: Firestore,
+  ctx: NudgeContext,
+  tasks: NudgePlan['tasks'],
+): Promise<NudgePlan['tasks']> {
+  const claimed: NudgePlan['tasks'] = [];
+  for (const part of chunks(tasks, READ_CHUNK)) {
+    const free = await db.runTransaction(async (tx) => {
+      const refs = part.map(({ task }) => nudgeRef(db, ctx.callerId, task.id));
+      const states = await tx.getAll(...refs);
+      const open = part.filter(
+        (_, i) => !nudgedToday(states[i]?.data() as NudgeState | undefined, ctx.nowMs),
+      );
+      for (const { task, group, recipientIds } of open)
+        tx.set(nudgeRef(db, ctx.callerId, task.id), {
+          projectId: group.projectId,
+          taskId: task.id,
+          at: FieldValue.serverTimestamp(),
+          dayKey: ctx.dayKey,
+          timeZone: ctx.timeZone,
+          recipientIds,
+          via: 'tasks',
+        } satisfies NudgeState<FieldValue>);
+      return open;
+    });
+    claimed.push(...free);
+  }
+  return claimed;
+}
+
+/** The one row for one person's tasks, of one project or several. */
+function nudgeRow(
+  callerId: string,
+  recipientId: string,
+  list: readonly Planned[],
+  taskList: boolean,
+): NotifyEvent {
+  const { task, group } = list[0] as Planned;
+  const single = list.length === 1;
+  const oneProject = list.every((p) => p.group === group);
+  const meta: InboxMeta = {
+    ...(single
+      ? taskMeta(task.data, group.project)
+      : { projectName: oneProject ? ((group.project.name as string) ?? null) : null }),
+    taskCount: list.length,
+    ...(oneProject ? { taskOnly: !strings(group.project.memberIds).includes(recipientId) } : {}),
+    ...(taskList && !single ? { taskList } : {}),
+  };
+  return {
+    type: 'nudged_tasks',
+    recipientId,
+    actorId: callerId,
+    projectId: oneProject ? group.projectId : null,
+    // One task: the row and the push open it; several: the list, or the person's tasks in the project.
+    taskId: single ? task.id : null,
+    meta,
+  };
+}
+
+/** Claims the planned tasks, then sends one row and one push per person, however many tasks. */
+async function sendPlan(
+  db: Firestore,
+  ctx: NudgeContext,
+  plan: NudgePlan,
+  opts: { eventKey(taskIds: string[]): string; taskList: boolean },
+): Promise<{ nudgedIds: string[]; taskCount: number }> {
+  const tasks = await claimTasks(db, ctx, plan.tasks);
+  if (tasks.length === 0) return { nudgedIds: [], taskCount: 0 };
+  const byPerson = new Map<string, Planned[]>();
+  for (const { recipientIds, ...planned } of tasks)
+    for (const id of recipientIds) push(byPerson, id, planned);
+  const eventKey = opts.eventKey(tasks.map(({ task }) => task.id));
+
+  // The list first, so the row never opens an empty one.
+  if (opts.taskList)
+    for (const [recipientId, list] of byPerson)
+      if (list.length > 1)
+        await writeTaskList(
+          db,
+          recipientId,
+          safeId(eventKey),
+          list.map(({ task, group }) => ({
+            type: 'nudged_tasks',
+            recipientId,
+            actorId: ctx.callerId,
+            projectId: group.projectId,
+            taskId: task.id,
+            meta: taskMeta(task.data, group.project),
+          })),
+        );
+  await deliver(
+    db,
+    [...byPerson].map(([id, list]) => nudgeRow(ctx.callerId, id, list, opts.taskList)),
+    { eventKey, nowMs: ctx.nowMs, ...(ctx.sender ? { sender: ctx.sender } : {}) },
+  );
+  return { nudgedIds: [...byPerson.keys()], taskCount: tasks.length };
+}
+
+/** The caller's day, in their own time zone. */
+async function contextOf(
+  db: Firestore,
+  input: { callerId: string; nowMs?: number; sender?: PushSender },
+): Promise<NudgeContext> {
+  const prefs = await db.doc(`${COL.people}/${input.callerId}/${COL.prefs}/main`).get();
+  const nowMs = input.nowMs ?? Date.now();
+  const timeZone = resolvePrefs(prefs.exists ? prefs.data() : null).timeZone;
+  return {
+    callerId: input.callerId,
+    timeZone,
+    dayKey: localDayKey(nowMs, timeZone),
+    nowMs,
+    ...(input.sender ? { sender: input.sender } : {}),
+  };
 }
 
 /** Short stable id of a set of tasks, whatever their order. */
@@ -125,104 +306,6 @@ function selectionKey(taskIds: readonly string[]): string {
     .update([...taskIds].sort().join('/'))
     .digest('hex')
     .slice(0, 16);
-}
-
-/** The core: nudge these tasks (snapshots of this project's tasks). */
-export async function nudgeTasks(
-  db: Firestore,
-  ctx: NudgeTasksContext,
-  taskSnaps: readonly DocumentSnapshot[],
-): Promise<ProjectNudgeResult> {
-  const { callerId, projectId, project } = ctx;
-  const memberIds = strings(project.memberIds);
-  const tasks = taskSnaps.filter((s) => s.exists).map(toNudgeTask);
-
-  // Tasks this person already nudged today (one by one, or an earlier nudge of several).
-  const states = await db
-    .collection(COL.people)
-    .doc(callerId)
-    .collection(COL.nudges)
-    .where('projectId', '==', projectId)
-    .get();
-  const nudgedTodayTaskIds = new Set(
-    states.docs.filter((d) => nudgedToday(d.data() as NudgeState, ctx.nowMs)).map((d) => d.id),
-  );
-
-  // Who is on Karyavali (people docs of every assignee who could be nudged).
-  const candidates = [
-    ...new Set(tasks.flatMap((t) => t.assigneeIds).filter((id) => id !== callerId)),
-  ];
-  const state = new Map<string, string | null>();
-  for (const part of chunks(candidates, READ_CHUNK)) {
-    const snaps = await db.getAll(...part.map((id) => db.collection(COL.people).doc(id)));
-    for (const s of snaps) if (s.exists) state.set(s.id, (s.get('state') as string) ?? null);
-  }
-
-  const plan = nudgeTasksPlan({
-    tasks,
-    callerId,
-    role: ctx.role,
-    nudgedTodayTaskIds,
-    isOnApp: (id) => state.get(id) === 'active',
-    // Unknown people are skipped; the rest only if they can see the task (assignees can).
-    canSee: (id, t) => state.has(id) && canSeeTask(id, t.data, memberIds),
-  });
-  const notOnApp = [...plan.notOnApp].map(([personId, ts]) => ({
-    personId,
-    taskIds: ts.map((t) => t.id),
-  }));
-  if (plan.tasks.length === 0) fail(notOnApp.length > 0 ? 'not_on_app' : 'no_tasks');
-
-  const recipientIds = [...plan.recipients.keys()];
-  await ctx.claim?.({ recipientIds, taskCount: plan.tasks.length });
-
-  // Each task covered counts as nudged today (T3 dims its item; no second nudge of it today).
-  for (const part of chunks(plan.tasks, WRITE_CHUNK)) {
-    const batch = db.batch();
-    for (const { task, recipientIds: ids } of part)
-      batch.set(db.doc(`${COL.people}/${callerId}/${COL.nudges}/${task.id}`), {
-        projectId,
-        taskId: task.id,
-        at: FieldValue.serverTimestamp(),
-        dayKey: ctx.dayKey,
-        timeZone: ctx.timeZone,
-        recipientIds: ids,
-        via: 'tasks',
-      } satisfies NudgeState<FieldValue>);
-    await batch.commit();
-  }
-
-  // One row and one push per person, however many tasks.
-  const events: NotifyEvent[] = [...plan.recipients].map(([recipientId, ts]) => {
-    const only = ts.length === 1 ? ts[0] : undefined;
-    const meta: InboxMeta = {
-      ...(only ? taskMeta(only.data, project) : { projectName: (project.name as string) ?? null }),
-      taskCount: ts.length,
-      taskOnly: !memberIds.includes(recipientId),
-    };
-    return {
-      type: 'nudged_tasks',
-      recipientId,
-      actorId: callerId,
-      projectId,
-      // One task: the row and the push open it; several: the person's tasks in the project.
-      taskId: only?.id ?? null,
-      meta,
-    };
-  });
-  await deliver(db, events, {
-    eventKey:
-      ctx.eventKey ??
-      tasksNudgeEventKey(
-        projectId,
-        callerId,
-        ctx.dayKey,
-        selectionKey(plan.tasks.map(({ task }) => task.id)),
-      ),
-    nowMs: ctx.nowMs,
-    ...(ctx.sender ? { sender: ctx.sender } : {}),
-  });
-  return { ok: true, nudgedIds: recipientIds, taskCount: plan.tasks.length, notOnApp };
 }
 
 export interface NudgeProjectInput {
@@ -238,12 +321,11 @@ export async function nudgeProject(
   input: NudgeProjectInput,
 ): Promise<ProjectNudgeResult> {
   const { callerId, projectId } = input;
-  const nowMs = input.nowMs ?? Date.now();
   const projectRef = db.collection(COL.projects).doc(projectId);
-  const [project, member, prefs] = await Promise.all([
+  const [project, member, ctx] = await Promise.all([
     projectRef.get(),
     projectRef.collection(COL.members).doc(callerId).get(),
-    db.doc(`${COL.people}/${callerId}/${COL.prefs}/main`).get(),
+    contextOf(db, input),
   ]);
   if (!project.exists) fail('not_found');
   const data = project.data() ?? {};
@@ -254,96 +336,133 @@ export async function nudgeProject(
   if (data.archived === true) fail('project_archived');
 
   // Once per project per day in the caller's zone (the zone it was sent in).
-  const timeZone = resolvePrefs(prefs.exists ? prefs.data() : null).timeZone;
-  const dayKey = localDayKey(nowMs, timeZone);
+  const { nowMs, dayKey, timeZone } = ctx;
   const stateRef = db.doc(`${COL.people}/${callerId}/${COL.projectNudges}/${projectId}`);
   const before = await stateRef.get();
   if (before.exists && nudgedToday(before.data() as ProjectNudgeState, nowMs))
     fail('already_nudged');
 
-  const open = await projectRef
-    .collection(COL.tasks)
-    .where('statusCategory', 'in', ['open', 'in_progress'])
-    .get();
-
-  return nudgeTasks(
-    db,
+  const [open, states] = await Promise.all([
+    projectRef.collection(COL.tasks).where('statusCategory', 'in', ['open', 'in_progress']).get(),
+    // Tasks this person already nudged today (one by one, or an earlier nudge of several).
+    db
+      .collection(`${COL.people}/${callerId}/${COL.nudges}`)
+      .where('projectId', '==', projectId)
+      .get(),
+  ]);
+  const plan = await planNudge(db, callerId, [
     {
-      callerId,
       projectId,
       project: data,
       role,
-      timeZone,
-      dayKey,
-      nowMs,
-      eventKey: tasksNudgeEventKey(projectId, callerId, dayKey),
-      ...(input.sender ? { sender: input.sender } : {}),
-      claim: async ({ recipientIds, taskCount }) => {
-        await db.runTransaction(async (tx) => {
-          const prev = await tx.get(stateRef);
-          if (prev.exists && nudgedToday(prev.data() as ProjectNudgeState, nowMs))
-            fail('already_nudged');
-          tx.set(stateRef, {
-            projectId,
-            at: FieldValue.serverTimestamp(),
-            dayKey,
-            timeZone,
-            recipientIds,
-            taskCount,
-          } satisfies ProjectNudgeState<FieldValue>);
-        });
-      },
+      tasks: open.docs.map(toNudgeTask),
+      nudgedToday: new Set(
+        states.docs.filter((d) => nudgedToday(d.data() as NudgeState, nowMs)).map((d) => d.id),
+      ),
     },
-    open.docs,
-  );
+  ]);
+  if (plan.tasks.length === 0) fail(plan.notOnApp.size > 0 ? 'not_on_app' : 'no_tasks');
+
+  await db.runTransaction(async (tx) => {
+    const prev = await tx.get(stateRef);
+    if (prev.exists && nudgedToday(prev.data() as ProjectNudgeState, nowMs)) fail('already_nudged');
+    tx.set(stateRef, {
+      projectId,
+      at: FieldValue.serverTimestamp(),
+      dayKey,
+      timeZone,
+      recipientIds: [...new Set(plan.tasks.flatMap((t) => t.recipientIds))],
+      taskCount: plan.tasks.length,
+    } satisfies ProjectNudgeState<FieldValue>);
+  });
+  const sent = await sendPlan(db, ctx, plan, {
+    eventKey: () => tasksNudgeEventKey(projectId, callerId, dayKey),
+    taskList: false,
+  });
+  return {
+    ok: true,
+    ...sent,
+    notOnApp: [...plan.notOnApp].map(([personId, list]) => ({
+      personId,
+      taskIds: list.map(({ task }) => task.id),
+    })),
+  };
 }
 
-export interface NudgeSelectedTasksInput extends NudgeProjectInput {
-  taskIds: readonly string[];
+export interface NudgeTasksInput {
+  callerId: string;
+  tasks: readonly NudgeRequest[];
+  nowMs?: number;
+  sender?: PushSender;
 }
 
 /**
- * Nudge only these tasks of the project (KD-48 bulk Nudge). Who may is decided per task, as for
- * T3's Nudge (`nudgeBlocker`), so people only assigned to a task can nudge it too; tasks that
- * don't qualify, are unknown or were nudged today by the caller are skipped (`no_tasks` when none
- * is left). The once-per-project limit of "Nudge everyone" is neither checked nor used up.
+ * KD-61: nudge the selected tasks, of any number of projects. Who may is decided per task, as for
+ * T3's Nudge (`nudgeBlocker`), so people only assigned to a task can nudge it too. Tasks that are
+ * unknown, can't be seen, don't qualify, or were nudged today by the caller are left out, and
+ * nothing says which. The once-per-project limit of "Nudge everyone" is neither checked nor used up.
  */
-export async function nudgeSelectedTasks(
-  db: Firestore,
-  input: NudgeSelectedTasksInput,
-): Promise<ProjectNudgeResult> {
-  const { callerId, projectId } = input;
-  const nowMs = input.nowMs ?? Date.now();
-  const projectRef = db.collection(COL.projects).doc(projectId);
-  const ids = [...new Set(input.taskIds)];
-  if (ids.length === 0) fail('no_tasks');
-  const [project, member, prefs, snaps] = await Promise.all([
-    projectRef.get(),
-    projectRef.collection(COL.members).doc(callerId).get(),
-    db.doc(`${COL.people}/${callerId}/${COL.prefs}/main`).get(),
-    db.getAll(...ids.map((id) => projectRef.collection(COL.tasks).doc(id))),
+export async function nudgeTasks(db: Firestore, input: NudgeTasksInput): Promise<NudgeTasksResult> {
+  const { callerId } = input;
+  const idsOf = new Map<string, Set<string>>();
+  for (const { projectId, taskId } of input.tasks)
+    idsOf.set(projectId, (idsOf.get(projectId) ?? new Set()).add(taskId));
+  const projectIds = [...idsOf.keys()];
+  const projectRef = (id: string) => db.collection(COL.projects).doc(id);
+  const [ctx, projects, members, tasks, states] = await Promise.all([
+    contextOf(db, input),
+    getAll(db, projectIds.map(projectRef)),
+    getAll(
+      db,
+      projectIds.map((id) => projectRef(id).collection(COL.members).doc(callerId)),
+    ),
+    getAll(
+      db,
+      [...idsOf].flatMap(([id, taskIds]) =>
+        [...taskIds].map((taskId) => projectRef(id).collection(COL.tasks).doc(taskId)),
+      ),
+    ),
+    getAll(
+      db,
+      [...new Set(input.tasks.map((t) => t.taskId))].map((id) => nudgeRef(db, callerId, id)),
+    ),
   ]);
-  if (!project.exists) fail('not_found');
-  const data = project.data() ?? {};
-  // Someone who can see none of these tasks learns nothing about them or the project.
-  const memberIds = strings(data.memberIds);
-  const visible = snaps.filter((s) => s.exists && canSeeTask(callerId, s.data() ?? {}, memberIds));
-  if (visible.length === 0) fail('not_found');
-  if (data.archived === true) fail('project_archived');
-
-  const timeZone = resolvePrefs(prefs.exists ? prefs.data() : null).timeZone;
-  return nudgeTasks(
-    db,
-    {
-      callerId,
-      projectId,
-      project: data,
-      role: member.exists ? roleOf(member.get('role')) : null,
-      timeZone,
-      dayKey: localDayKey(nowMs, timeZone),
-      nowMs,
-      ...(input.sender ? { sender: input.sender } : {}),
-    },
-    visible,
+  const nudged = new Set(
+    states
+      .filter((s) => nudgedToday(s.data() as NudgeState | undefined, ctx.nowMs))
+      .map((s) => s.id),
   );
+  const tasksOf = new Map<string, DocumentSnapshot[]>();
+  for (const s of tasks) push(tasksOf, s.ref.parent.parent?.id ?? '', s);
+
+  const groups = projects.flatMap((project, i): NudgeGroup[] => {
+    const data = project.data();
+    if (!data || data.archived === true) return [];
+    const memberIds = strings(data.memberIds);
+    const member = members[i];
+    return [
+      {
+        projectId: project.id,
+        project: data,
+        role: member?.exists ? roleOf(member.get('role')) : null,
+        tasks: (tasksOf.get(project.id) ?? [])
+          .filter((s) => s.exists && canSeeTask(callerId, s.data() ?? {}, memberIds))
+          .map(toNudgeTask),
+        nudgedToday: nudged,
+      },
+    ];
+  });
+  const plan = await planNudge(db, callerId, groups);
+  const sent = await sendPlan(db, ctx, plan, {
+    eventKey: (ids) => selectedNudgeEventKey(callerId, ctx.dayKey, selectionKey(ids)),
+    taskList: true,
+  });
+  return {
+    ok: true,
+    ...sent,
+    notOnApp: [...plan.notOnApp].map(([personId, list]) => ({
+      personId,
+      tasks: list.map(({ task, group }) => ({ projectId: group.projectId, taskId: task.id })),
+    })),
+  };
 }

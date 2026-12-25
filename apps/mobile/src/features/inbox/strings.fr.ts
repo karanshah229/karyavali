@@ -95,6 +95,7 @@ export const fr: Translation<InboxStrings> = {
     // KD-39
     nudged: '{actor} vous a relancé : {task}',
     nudged_tasks: '{actor} vous a relancé pour {n} tâches dans {project}',
+    nudged_tasks_mixed: '{actor} vous a relancé pour {n} tâches',
     nudged_tasks_one: '{actor} vous a relancé pour {task} dans {project}',
     status_moved_tasks: '{actor} a déplacé {n} tâches vers {status}',
     status_moved_tasks_mixed: '{actor} a changé le statut de {n} tâches',

@@ -19,6 +19,7 @@ jest.mock('../data/bulk-write', () => ({
   readTasksAgain: (_action: string, items: unknown) => Promise.resolve(items),
 }));
 jest.mock('../data/bulk-pins', () => ({ pinMany: jest.fn() }));
+jest.mock('@/features/tasks/data/nudge', () => ({ useNudgedTaskIds: () => new Set() }));
 const mockDate = jest.fn();
 let mockApplyDate: (kind: 'due', ms: number | null, hasTime: boolean) => void;
 jest.mock('@/features/tasks/components/date-sheet', () => {
@@ -550,5 +551,22 @@ describe('BulkBar (KD-48)', () => {
       await fireEvent.press(screen.getByTestId(T.more));
       for (const id of [T.due, T.priority, T.tags]) expect(screen.queryByTestId(id)).toBeNull();
     });
+  });
+
+  it('has Nudge in the bar when it is wide, else first in More (KD-61)', async () => {
+    const { element } = setup([
+      mine('a', { assigneeIds: ['me', 'bob'] }),
+      mine('b', { assigneeIds: ['bob'] }),
+    ]);
+    await render(element);
+    const layout = (width: number) =>
+      fireEvent(screen.getByTestId(T.bar), 'layout', { nativeEvent: { layout: { width } } });
+    await layout(1200);
+    for (const word of ['Complete', 'Change Status', 'Assign', 'Nudge', 'Archive'])
+      expect(screen.getByText(word)).toBeOnTheScreen();
+    await layout(330);
+    expect(screen.queryByTestId(T.nudge)).toBeNull();
+    await fireEvent.press(screen.getByTestId(T.more));
+    expect(screen.getByTestId(T.nudge)).toBeOnTheScreen();
   });
 });

@@ -21,6 +21,8 @@ type ConfirmDialogProps = {
   cancelLabel?: string;
   destructive?: boolean;
   onConfirm(): void;
+  /** Cancel, Back or a tap outside. */
+  onCancel?(): void;
   confirmTestID?: string;
   cancelTestID?: string;
   /** testID of the dialog itself (M3 T18 / T19). */
@@ -63,6 +65,7 @@ export function useConfirm(): {
       testID={request?.testID}
       portalHost={request?.portalHost}
       onConfirm={() => request?.onConfirm()}
+      onCancel={() => request?.onCancel?.()}
     />
   );
   return { confirm, element };
@@ -81,6 +84,7 @@ export function ConfirmDialog({
   cancelLabel = 'Cancel',
   destructive,
   onConfirm,
+  onCancel,
   confirmTestID,
   cancelTestID,
   testID,
@@ -90,6 +94,10 @@ export function ConfirmDialog({
   // The action closes the dialog itself: skip the "closed" report that follows its press, so
   // onClose runs once and never after onConfirm (which may open the next dialog).
   const settled = React.useRef(false);
+  const cancel = () => {
+    onClose();
+    onCancel?.();
+  };
   return (
     <AlertDialog
       open={open}
@@ -99,7 +107,7 @@ export function ConfirmDialog({
           settled.current = false;
           return;
         }
-        onClose();
+        cancel();
       }}
     >
       <AlertDialogContent testID={testID} portalHost={portalHost}>
@@ -109,7 +117,7 @@ export function ConfirmDialog({
         </AlertDialogHeader>
         {children}
         <AlertDialogFooter>
-          <AlertDialogCancel testID={cancelTestID} onPress={onClose}>
+          <AlertDialogCancel testID={cancelTestID} onPress={cancel}>
             <Text>{cancelLabel}</Text>
           </AlertDialogCancel>
           <AlertDialogAction

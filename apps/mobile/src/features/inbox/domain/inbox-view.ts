@@ -187,7 +187,11 @@ export function eventSegments(
     case 'nudged_tasks':
       // KD-49: one row per person, however many tasks.
       return (meta.taskCount ?? 1) > 1
-        ? segmentsOf(S.nudged_tasks, { actor, project, n: formatNumber(meta.taskCount ?? 0) })
+        ? segmentsOf(meta.taskList && !meta.projectName ? S.nudged_tasks_mixed : S.nudged_tasks, {
+            actor,
+            project,
+            n: formatNumber(meta.taskCount ?? 0),
+          })
         : segmentsOf(S.nudged_tasks_one, { actor, task, project });
     case 'status_moved_tasks': {
       // KD-48: one row per person; no Status name when the tasks went to different ones.
@@ -330,8 +334,11 @@ export function targetOf(
   }
   if (item.type === 'rule_paused' && item.projectId && item.meta?.ruleId)
     return { kind: 'rule', projectId: item.projectId, ruleId: item.meta.ruleId };
-  // KD-49: several tasks → your tasks in the project (J3 filtered to you), or My Tasks when you
-  // are only assigned there (J3 is for members); one task → that task (below).
+  // KD-61: selected tasks → the list of those.
+  if (item.type === 'nudged_tasks' && !item.taskId && item.meta?.taskList && item.id)
+    return { kind: 'task-list', itemId: item.id };
+  // KD-49 "Nudge everyone": several tasks → your tasks in the project (J3 filtered to you), or My
+  // Tasks when you are only assigned there (J3 is for members); one task → that task (below).
   if (item.type === 'nudged_tasks' && !item.taskId && item.projectId)
     return item.meta?.taskOnly
       ? { kind: 'my-tasks' }

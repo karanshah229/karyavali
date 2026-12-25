@@ -336,7 +336,9 @@ export function pushText(i: PushTextInput): { title: string; body: string } | nu
         title: f(t.nudgedTitle, { actor }),
         body:
           typeof i.taskCount === 'number' && i.taskCount > 1
-            ? pluralText(locale, i.taskCount, t.nudgedTasksBody, { project })
+            ? project
+              ? pluralText(locale, i.taskCount, t.nudgedTasksBody, { project })
+              : pluralText(locale, i.taskCount, t.nudgedTasksMixedBody)
             : [task, project, due].filter(Boolean).join(' · '),
       };
     case 'status_moved_tasks':

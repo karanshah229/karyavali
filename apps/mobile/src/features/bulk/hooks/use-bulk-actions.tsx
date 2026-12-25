@@ -13,6 +13,7 @@ import type { TaskDoc } from '@/data';
 import { useAuthStore } from '@/stores/auth';
 
 import { useBulkFields } from './use-bulk-fields';
+import { useBulkNudge } from './use-bulk-nudge';
 import { useBulkPeople } from './use-bulk-people';
 import { useBulkRun } from './use-bulk-run';
 
@@ -49,6 +50,7 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
     () => [...ids].map(itemOf).filter((i): i is BulkTask => i !== null),
     [ids, itemOf],
   );
+  const nudge = useBulkNudge({ items, stop: selection.stop });
   const only = items.length === 1 ? (items[0] as BulkTask) : null;
   const kind = completeOrReopen(items.map((i) => i.task));
   const archiveKind = archiveOrUnarchive(items.map((i) => i.task));
@@ -97,13 +99,14 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
     only,
     kind,
     archiveKind,
-    allowed,
+    allowed: { ...allowed, nudge: nudge.allowed },
     statuses,
     current,
     complete: () => (only ? single.complete(only.task, selection.stop) : run(kind, items)),
     changeStatus: (columnId: string) =>
       only ? single.move(only.task, columnId, selection.stop) : run('status', items, { columnId }),
     assign: () => (only ? people.pickForOne(only) : people.pick(items)),
+    nudge: nudge.nudge,
     unassign: () => people.pickToRemove(items),
     unassignMe: () => (only ? people.leaveOne(only) : run('unassign_me', items)),
     due: () => fields.due(items),
@@ -118,6 +121,7 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
         {element}
         {people.element}
         {fields.element}
+        {nudge.element}
       </>
     ),
   };
