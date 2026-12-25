@@ -450,8 +450,8 @@ describe('limits: 1,000 expressions and 100 tasks in one save', () => {
       description: 'n'.repeat(5000),
       priority: 'high',
       tagIds: many(50, 'tag'),
-      assigneeIds: ['bob', 'dave', ...many(48, 'on')],
-      responsibleIds: ['bob', 'dave', ...many(48, 'on')],
+      assigneeIds: ['bob', 'dave', 'vera', ...many(47, 'on')],
+      responsibleIds: ['bob', 'dave', 'vera', ...many(47, 'on')],
       parentId: 'big',
       ancestorIds: ['top', 'big'],
       checklist: many(200, 'c').map((id) => ({ id, text: 'Item', done: false })),
@@ -505,7 +505,7 @@ describe('limits: 1,000 expressions and 100 tasks in one save', () => {
           action,
           {
             task: { ...full(), id, projectId: 'P' } as unknown as BulkItem['task'],
-            role: pid === 'bob' ? 'member' : null,
+            role: pid === 'bob' ? 'member' : pid === 'vera' ? 'viewer' : null,
             project: { columns },
           },
           {
@@ -530,19 +530,52 @@ describe('limits: 1,000 expressions and 100 tasks in one save', () => {
     await assertSucceeds(patch('bob', 'delete'));
   });
 
-  it('completes 100 of them as an assignee outside the project', async () => {
-    // Without a start date: with one, and a repeat that ends after some times, this save was over
-    // the limit before KD-77 as well.
-    for (const part of [ids.slice(0, 50), ids.slice(50)])
-      await seed((_db, set) => {
-        for (const id of part) set(`projects/P/tasks/${id}`, full({ startDate: null }));
-      });
-    await assertSucceeds(patch('dave', 'complete'));
+  // With both days and a weekly repeat that ends after some times: too many expressions for
+  // someone who can't edit, until validTask() read each field once.
+  for (const [pid, who] of [
+    ['dave', 'outside the project'],
+    ['vera', 'who is a Viewer'],
+  ] as const)
+    it(`changes the status of 100 of them, and completes them, as an assignee ${who}`, async () => {
+      await assertSucceeds(patch(pid, 'status'));
+      await assertSucceeds(patch(pid, 'complete'));
+    });
+
+  it('an assignee outside the project still changes nothing else, nor a broken repeat', async () => {
+    const mine = doc(as('dave'), 'projects/P/tasks/t0');
+    const stamp = { lastModifiedBy: 'dave', updatedAt: ts };
+    const { recurrence } = full() as unknown as { recurrence: object };
+    for (const change of [
+      { title: 'New' },
+      { dueDate: '2027-01-01' },
+      { recurrence: { ...recurrence, interval: 2 } },
+      { completion: { mode: 'any', doneBy: { bob: ts } } },
+      { completion: { mode: 'all', doneBy: {} } },
+      { statusCategory: 'x' },
+    ])
+      await assertFails(updateDoc(mine, { ...stamp, ...change }));
+    await seed((_db, set) => {
+      set('projects/P/tasks/t0', full({ recurrence: { ...recurrence, ends: { type: 'after' } } }));
+    });
+    await assertFails(
+      updateDoc(mine, { ...stamp, columnId: 'doing', statusCategory: 'in_progress' }),
+    );
   });
 
   it('refuses the same from someone who only sees them', async () => {
     await assertFails(patch('big0', 'complete'));
     await assertFails(patch('big0', 'status'));
+  });
+
+  it('saves a copy of a full task that repeats', async () => {
+    const task = {
+      ...full({ creatorId: 'bob', parentId: null, ancestorIds: [] }),
+      copyOf: { projectId: 'P', taskId: 'big' },
+      createdAt: ts,
+      updatedAt: ts,
+    };
+    delete (task as { inheritedIds?: string[] }).inheritedIds;
+    await assertSucceeds(setDoc(doc(as('bob'), 'projects/P/tasks/copy'), task));
   });
 
   it('saves a copy with 200 subtasks on two levels, everyone above them included', async () => {
