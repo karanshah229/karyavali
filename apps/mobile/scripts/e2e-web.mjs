@@ -991,10 +991,10 @@ try {
   await step(
     'make a copy of a task with a subtask; both are still there after a reload (KD-65)',
     async () => {
-      await id('task.add-subtask').click();
+      await id('task.add-details').click();
+      await dialog().getByText('Subtask', { exact: true }).click();
       await id('task.add-subtask-input').fill('Step one');
       await page.keyboard.press('Enter');
-      await page.keyboard.press('Escape');
       await text('Step one').waitFor();
       const original = page.url();
       await id('task.more').click();
