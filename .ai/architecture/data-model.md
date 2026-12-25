@@ -593,6 +593,8 @@ Kept: tasks, comments, reactions, attachments, time logs and History they wrote 
 | `audit` | as parent task | **none** (Functions only) |
 | `inbox`, `devices`, `prefs`, `savedFilters`, `pins`, `groups` | owner | owner |
 
+**The limit of 1,000 expressions.** The emulator counts them per written document, also in a save of 100 (KD-48 batches). Every call, operator, literal and `.` counts, and a refusal for this reason looks like any other. So the task rules read a field once (`let`), check the role before anything else for editors, and check the changed fields before the whole task for assignees. Room left on the fullest task (50 people, both days, a weekly repeat that ends after some times), measured 2026-12-25: a Member's change about 170 to 200, an assignee's status or completion about 150 to 170, creating a task about 90, a copy about 60, one from a template about 45. Measure again when adding to them; `firestore.inherited.rules.test.ts` ("limits") fails when a write goes over.
+
 ## Cloud Functions
 
 | Function | Trigger | Does |
