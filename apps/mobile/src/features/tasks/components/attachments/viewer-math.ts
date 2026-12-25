@@ -48,11 +48,13 @@ export function canPage(index: number, delta: number, count: number): boolean {
 }
 
 /**
- * How T14 shows an attachment (KD-33): a photo with a thumbnail full size, anything else (PDFs,
- * documents, images without a thumbnail) as a file card. Same test as the grid tile.
+ * How T14 shows an attachment (KD-33): a photo with a thumbnail full size (same test as the grid
+ * tile), a PDF in the browser's PDF view (web; elsewhere a file card), anything else (documents,
+ * images without a thumbnail) as a file card.
  */
-export function slideKind(a: { mime: string; thumbPath: string | null }): 'image' | 'file' {
-  return isImageMime(a.mime) && !!a.thumbPath ? 'image' : 'file';
+export function slideKind(a: { mime: string; thumbPath: string | null }): 'image' | 'pdf' | 'file' {
+  if (isImageMime(a.mime) && a.thumbPath) return 'image';
+  return a.mime === 'application/pdf' ? 'pdf' : 'file';
 }
 
 /**

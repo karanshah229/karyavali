@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Download,
   Ellipsis,
+  ExternalLink,
   Image as ImageIcon,
   Share2,
   Trash2,
@@ -49,6 +50,7 @@ import { useBackLayer } from '@/lib/back-layer';
 import { openSystemSettings } from '@/lib/system-settings';
 
 import { fileIcon } from './attachment-tile';
+import { canShowPdf, PdfSlide } from './pdf-slide';
 import { usePreloadNeighbours } from './use-preload-neighbours';
 import { useViewerInput } from './viewer-input';
 import {
@@ -114,8 +116,9 @@ const BAR_FILL = 'rgba(0,0,0,0.45)';
 /**
  * T14 Attachment viewer (ux-spec 12.9): full-screen, black in both themes, a slideshow of all
  * the task's attachments in the grid's order (KD-33). Photos show full size: pinch to zoom up to
- * 4×, double-tap 2× and back. PDFs and other files show as a card (icon, name, size) with
- * "Open", which downloads and opens the file as a file tile does. Previous / next arrows at the
+ * 4×, double-tap 2× and back. On the web a PDF shows in the browser's own PDF view, where there is
+ * one. Other files, and PDFs elsewhere, show as a card (icon, name, size) with "Open", which
+ * downloads and opens the file as a file tile does. Previous / next arrows at the
  * sides (dimmed at the ends), swipe left/right, and on web the arrow keys page; swipe down closes.
  * Over a photo the bars and arrows fade after 3 s (tap the photo to toggle) unless a screen reader
  * is on; over a file they stay. A photo has its final size from the first frame, thumbnail or full
@@ -148,9 +151,21 @@ export function AttachmentViewer(props: Props) {
   const current = index >= 0 ? items[index] : undefined;
   const count = items.length;
 
-  // The photo whose full file has loaded (or failed to).
+  // PDFs that could not be shown in the viewer: they get the file card.
+  const [pdfFailed, setPdfFailed] = React.useState<ReadonlySet<string>>(() => new Set());
+  const [barHeights, setBarHeights] = React.useState({ top: 0, bottom: 0 });
+  // One still in the outbox keeps the card, which tells how its upload is going.
+  const showsPdf =
+    !!current &&
+    slideKind(current) === 'pdf' &&
+    canShowPdf() &&
+    !outbox[current.id] &&
+    !pdfFailed.has(current.id);
+
+  // The photo or PDF whose full file has loaded (or failed to).
   const [loadedId, setLoadedId] = React.useState<string | null>(null);
-  const ready = !!current && (slideKind(current) !== 'image' || loadedId === current.id);
+  const ready =
+    !!current && ((slideKind(current) !== 'image' && !showsPdf) || loadedId === current.id);
   const isLocal = React.useCallback((id: string) => !!outbox[id], [outbox]);
   usePreloadNeighbours(items, index, ready, isLocal);
 
@@ -204,7 +219,20 @@ export function AttachmentViewer(props: Props) {
   const date = viewerCaptionDate(current.createdAtMs);
   const isCover = props.coverId === current.id;
 
+  const fileLabel = fmt(AS.viewer.fileLabel, {
+    file: current.name,
+    size: formatFileSize(current.size),
+    name: uploader,
+    date,
+    n: index + 1,
+    m: count,
+  });
+
   const options: MenuOption[] = [
+    // A file card has its own button for this.
+    ...(showsPdf
+      ? [{ key: 'open', label: AS.menu.open, icon: ExternalLink, testID: TestIds.viewer.menuOpen }]
+      : []),
     { key: 'share', label: AS.viewer.share, icon: Share2, testID: TestIds.viewer.share },
     ...(kind === 'image'
       ? [{ key: 'save', label: props.saveLabel, icon: Download, testID: TestIds.viewer.save }]
@@ -233,7 +261,8 @@ export function AttachmentViewer(props: Props) {
   ];
 
   const onMenu = async (key: string) => {
-    if (key === 'share') props.onShare(current);
+    if (key === 'open') props.onOpenFile(current);
+    else if (key === 'share') props.onShare(current);
     else if (key === 'cover') props.onToggleCover(current);
     else if (key === 'delete') setConfirmDelete(true);
     else if (key === 'save') {
@@ -245,7 +274,7 @@ export function AttachmentViewer(props: Props) {
   };
 
   // Over a file there is nothing to look at behind the bars: they stay.
-  const showBar = barVisible || screenReader || kind === 'file';
+  const showBar = barVisible || screenReader || kind !== 'image';
   const counter = fmt(AS.viewer.counter, { n: index + 1, m: count });
   const arrows = count > 1;
 
@@ -265,6 +294,10 @@ export function AttachmentViewer(props: Props) {
               The slide comes in the middle of that order, so the bars sit above it by zIndex. */}
           {showBar ? (
             <View
+              onLayout={(e) => {
+                const top = e.nativeEvent.layout.height;
+                setBarHeights((h) => (h.top === top ? h : { ...h, top }));
+              }}
               className="absolute left-0 right-0 top-0 flex-row items-center justify-between px-2"
               style={{ paddingTop: insets.top + 4, backgroundColor: BAR_FILL, zIndex: 1 }}
             >
@@ -308,18 +341,21 @@ export function AttachmentViewer(props: Props) {
               onSwipe={go}
               onClose={onClose}
             />
+          ) : showsPdf ? (
+            <PdfSlide
+              key={current.id}
+              storagePath={current.storagePath}
+              label={fileLabel}
+              top={barHeights.top}
+              bottom={barHeights.bottom}
+              onLoaded={() => setLoadedId(current.id)}
+              onFailed={() => setPdfFailed((ids) => new Set(ids).add(current.id))}
+            />
           ) : (
             <FileSlide
               key={current.id}
               attachment={current}
-              label={fmt(AS.viewer.fileLabel, {
-                file: current.name,
-                size: formatFileSize(current.size),
-                name: uploader,
-                date,
-                n: index + 1,
-                m: count,
-              })}
+              label={fileLabel}
               status={fileStatus(outbox[current.id], props.online)}
               note={props.notes[current.id] ?? null}
               opening={props.opening === current.id}
@@ -335,6 +371,10 @@ export function AttachmentViewer(props: Props) {
 
           {showBar ? (
             <View
+              onLayout={(e) => {
+                const bottom = e.nativeEvent.layout.height;
+                setBarHeights((h) => (h.bottom === bottom ? h : { ...h, bottom }));
+              }}
               className="absolute bottom-0 left-0 right-0 px-4 pt-3"
               style={{
                 paddingBottom: insets.bottom + 12,
@@ -449,8 +489,9 @@ function fileStatus(entry: OutboxEntry | undefined, online: boolean): string | n
 }
 
 /**
- * A PDF or other file in the slideshow (KD-33): a `--card` group with the file-type icon, the
- * name and size, and "Open". Swipe left/right pages and swipe down closes, as over a photo.
+ * A file in the slideshow (KD-33), or a PDF that is not shown in the viewer: a `--card` group with
+ * the file-type icon, the name and size, and "Open". Swipe left/right pages and swipe down closes,
+ * as over a photo.
  */
 function FileSlide({
   attachment,

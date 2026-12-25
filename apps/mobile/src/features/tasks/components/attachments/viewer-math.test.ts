@@ -53,11 +53,11 @@ describe('viewer gestures', () => {
     expect(canPage(0, 1, 0)).toBe(false);
   });
 
-  it('shows photos full size and every other type as a file card (KD-33)', () => {
+  it('shows photos full size, PDFs as PDFs and every other type as a file card (KD-33)', () => {
     expect(slideKind({ mime: 'image/jpeg', thumbPath: 't' })).toBe('image');
     expect(slideKind({ mime: 'image/png', thumbPath: 't' })).toBe('image');
     expect(slideKind({ mime: 'image/heic', thumbPath: null })).toBe('file');
-    expect(slideKind({ mime: 'application/pdf', thumbPath: null })).toBe('file');
+    expect(slideKind({ mime: 'application/pdf', thumbPath: null })).toBe('pdf');
     expect(slideKind({ mime: 'text/plain', thumbPath: null })).toBe('file');
     expect(slideKind({ mime: 'application/zip', thumbPath: null })).toBe('file');
   });

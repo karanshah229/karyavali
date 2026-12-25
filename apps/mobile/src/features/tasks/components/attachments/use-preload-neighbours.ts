@@ -9,7 +9,7 @@ import { neighbours, slideKind } from './viewer-math';
 /**
  * Has the photos before and after the one on screen ready when the person pages (KD-55): their
  * thumbnails at once, their full files when `ready` (the photo on screen has loaded, so they never
- * compete with it for a slow connection). Files are not fetched: "Open" downloads those.
+ * compete with it for a slow connection). PDFs and other files are not fetched ahead.
  */
 export function usePreloadNeighbours(
   items: readonly AttachmentDoc[],
