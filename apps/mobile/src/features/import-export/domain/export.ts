@@ -2,7 +2,7 @@ import { EXPORT_NAME_COLUMNS, parseCsv, toCsv } from '@karyavali/shared';
 
 /** P12 pure helpers (ux-spec 12B.13): error kinds, sizes, names as they appear on this phone. */
 
-export type ExportErrorKind = 'daily_limit' | 'expired' | 'failed';
+export type ExportErrorKind = 'daily_limit' | 'expired' | 'no_access' | 'failed';
 
 /** Maps a callable error to what P12 shows (`failed-precondition` carries `details.code`). */
 export function exportErrorKind(error: unknown): ExportErrorKind {
@@ -10,6 +10,7 @@ export function exportErrorKind(error: unknown): ExportErrorKind {
   const code = e?.details?.code;
   if (code === 'daily_limit') return 'daily_limit';
   if (code === 'expired') return 'expired';
+  if (code === 'no_access') return 'no_access';
   return 'failed';
 }
 

@@ -654,9 +654,9 @@ Every target is 48 dp. **Filter sheet:** "Saved filters" first (12.14), then the
 
 testIDs: `{place}.search-input`, `{place}.search-clear`, `{place}.filter-button`, `{place}.sort-button` (place: `project`, `my-tasks`, `projects`, `search`; Search keeps `search.input` / `search.clear` for its box); `sort.sheet`, `sort.done`; `saved-filter.item-{filterId}`, `saved-filter.up-{filterId}`, `saved-filter.down-{filterId}`, `saved-filter.more-{filterId}`.
 
-### 9.9a Selecting tasks and the selection bar (KD-48, KD-57 to KD-63)
+### 9.9a Selecting tasks and the selection bar (KD-48, KD-57 to KD-64)
 
-Select many tasks, then change them at once. Design and all 16 actions: `../rfcs/KD-48-bulk-actions.md`. Built so far: Change Status, Complete / Reopen, Assign, Unassign, Unassign me, Nudge, Due date, Priority, Tags, Pin / Unpin, Move to project, Make a copy, Show in another project, Archive / Unarchive, Delete, Restore. Used by J3 (List, Board, Swimlanes, Table), T1 My Tasks, X1 Search, and J9 and J10 (Restore only). Calendar (J15) has no selecting.
+Select many tasks, then change them at once. Design and all 16 actions: `../rfcs/KD-48-bulk-actions.md`. Built so far: Change Status, Complete / Reopen, Assign, Unassign, Unassign me, Nudge, Due date, Priority, Tags, Pin / Unpin, Move to project, Make a copy, Show in another project, Export, Archive / Unarchive, Delete, Restore. Used by J3 (List, Board, Swimlanes, Table), T1 My Tasks, X1 Search, and J9 and J10 (Restore only). Calendar (J15) has no selecting.
 
 | Starts with | Where | Ticked at the start |
 |---|---|---|
@@ -678,7 +678,7 @@ It stops with "×" (label "Stop selecting"), with Back (the browser's Back on we
 
 Places go to Complete, Change Status, Assign, Nudge, Archive, in this order. When one of them is not possible the next takes its place, then the others in the order of More.
 
-**More** (sheet): "Select all {n} shown" (narrow bars), then the actions that have no place in the bar, in the order Nudge, Assign, Unassign, Unassign me, Due date, Priority, Tags, Pin, Move to project, Make a copy, Show in another project, Archive, Delete (last and red). With exactly one task ticked also the rest of that task's menu: Open or Open original, Move up, Move down, Archive, Remove from {project}, Delete. With tasks of several projects a footnote says why Change Status, Tags and Move to project are missing: "To change the Status or tags, or to move tasks, select tasks from one project only."
+**More** (sheet): "Select all {n} shown" (narrow bars), then the actions that have no place in the bar, in the order Nudge, Assign, Unassign, Unassign me, Due date, Priority, Tags, Pin, Move to project, Make a copy, Show in another project, Export, Archive, Delete (last and red). With exactly one task ticked also the rest of that task's menu: Open or Open original, Move up, Move down, Archive, Remove from {project}, Delete. With tasks of several projects a footnote says why Change Status, Tags and Move to project are missing: "To change the Status or tags, or to move tasks, select tasks from one project only."
 
 **While selecting**
 - Anywhere on a row, card or Table row ticks or unticks it. Nothing opens, no Table cell picker, no swipe, no drag.
@@ -752,6 +752,18 @@ With "Subtasks" on, a subtask ticked together with its parent goes with it and i
 3. The server adds them one by one. Subtasks don't come along; a ticked subtask is shown by itself.
 
 testID `bulk.show-in`.
+
+**Export (KD-64).** For everyone who can see the tasks, over any number of projects and tasks; needs a connection. P12 (12B.13) with "Tasks · {n} tasks" in place of the project, for one ticked task too.
+
+| Part | Content |
+|---|---|
+| In the file | Exactly the ticked tasks, archived ones too. A subtask only when it is ticked itself |
+| Not in it | Linked tasks (a line says so: "1 is skipped: it is a Linked task and follows its original."), rules |
+| Tasks of one project | "{KEY}-{yyyy-mm-dd}.csv" or ".json" |
+| Tasks of several | CSV: "karyavali-{yyyy-mm-dd}.zip" with one CSV per project. JSON: one file, "karyavali-{yyyy-mm-dd}.json" |
+| One of them is gone or can't be seen any more | No file: "Some of these tasks are gone, or you can't see them any more. Close this and select them again." |
+
+There is no "Include archived tasks" switch. Each file counts as one of the 10 exports a day. The tasks stay ticked until a file was made and the sheet is closed. testIDs `bulk.export`, `export.note`, and those of P12.
 
 **Messages of the three server jobs.** As for Move above, in their own words: "Copying 40 of 250 tasks to Garden", "Copied 247 tasks to Garden. 3 couldn't be copied." · "Adding 40 of 250 tasks to Garden", "Added 247 tasks to Garden. 3 couldn't be added." with the reason per task, among them "that project shows it already" and "you can't open it" (then without its title). A task that failed leaves nothing in the target.
 
@@ -3171,7 +3183,7 @@ testIDs: `profile.import-export-row`, `import-export.screen`, `import-export.imp
 
 ### 12B.13 P12 Export (sheet)
 
-Entry: P11 rows; J5 → "Data" → "Export project" (project fixed). Container: medium sheet from J5; from P11 on iOS, a push in P1's stack (12B.12).
+Entry: P11 rows; J5 → "Data" → "Export project" (project fixed); the selection bar → "Export" for the ticked tasks (9.9a, KD-64). Container: medium sheet from J5 and the bar; from P11 on iOS, a push in P1's stack (12B.12).
 
 | Region | Control | Label / content | Behaviour |
 |---|---|---|---|

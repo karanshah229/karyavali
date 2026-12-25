@@ -13,6 +13,7 @@ import type { TaskDoc } from '@/data';
 import { useAuthStore } from '@/stores/auth';
 
 import { useBulkCopy } from './use-bulk-copy';
+import { useBulkExport } from './use-bulk-export';
 import { useBulkFields } from './use-bulk-fields';
 import { useBulkLink } from './use-bulk-link';
 import { useBulkMove } from './use-bulk-move';
@@ -57,6 +58,7 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
   const move = useBulkMove({ items, selection, tasksIn });
   const copy = useBulkCopy({ items, selection, tasksIn });
   const link = useBulkLink({ items, selection });
+  const file = useBulkExport({ items, selection });
   const only = items.length === 1 ? (items[0] as BulkTask) : null;
   const kind = completeOrReopen(items.map((i) => i.task));
   const archiveKind = archiveOrUnarchive(items.map((i) => i.task));
@@ -111,6 +113,7 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
       move: move.allowed,
       copy: copy.allowed,
       link: link.allowed,
+      export: file.allowed,
     },
     statuses,
     current,
@@ -122,6 +125,7 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
     move: move.pick,
     copy: copy.open,
     link: link.pick,
+    export: file.open,
     unassign: () => people.pickToRemove(items),
     unassignMe: () => (only ? people.leaveOne(only) : run('unassign_me', items)),
     due: () => fields.due(items),
@@ -140,6 +144,7 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
         {move.element}
         {copy.element}
         {link.element}
+        {file.element}
       </>
     ),
   };

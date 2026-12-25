@@ -4,7 +4,7 @@ appId: com.karyavali.app
 - back
 - extendedWaitUntil:
     notVisible:
-      id: 'bulk.copy-sheet'
+      id: 'export.sheet'
     timeout: 10000
 - tapOn:
     id: 'bulk.stop'

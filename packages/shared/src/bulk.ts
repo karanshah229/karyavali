@@ -565,6 +565,20 @@ function addSkipReason(
   return action === 'link' && !direct ? 'view_only' : null;
 }
 
+// ---------------------------------------------------------------- Export (KD-64)
+
+/** What Export puts in the file: every selected task but Linked tasks, archived ones too. */
+export function planBulkExport<I extends BulkItem>(
+  items: readonly I[],
+  opts: { pid: PersonId },
+): BulkPlan<I> {
+  const plan = planBulk('priority', [], opts) as BulkPlan<I>;
+  for (const item of items)
+    if (item.task.kind === 'mirror') plan.skipped.push({ item, reason: 'linked_task' });
+    else plan.change.push(item);
+  return plan;
+}
+
 // ---------------------------------------------------------------- Nudge (KD-61)
 
 export interface BulkNudgePlan<I> extends BulkPlan<I> {

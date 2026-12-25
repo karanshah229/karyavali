@@ -6,6 +6,7 @@ import {
   Calendar,
   CircleCheck,
   Copy,
+  FileUp,
   Flag,
   FolderInput,
   Layers,
@@ -24,6 +25,7 @@ import { ActionSheet, type SheetAction } from '@/components/ui/action-sheet';
 import { TestIds } from '@/constants/test-ids';
 import type { TaskDoc } from '@/data';
 import { LS } from '@/features/board/m3-strings';
+import { IES } from '@/features/import-export/strings';
 
 import { SelectionBar, type BarAction } from './selection-bar';
 import { useBulkActions, type SingleTaskActions } from '../hooks/use-bulk-actions';
@@ -198,6 +200,15 @@ export function BulkBar({
       icon: Layers,
       testID: TestIds.bulk.showIn,
       onPress: bulk.link,
+    },
+    {
+      key: 'export',
+      shown: bulk.allowed.export,
+      later: true,
+      label: IES.p12.export,
+      icon: FileUp,
+      testID: TestIds.bulk.export,
+      onPress: bulk.export,
     },
     ...(bulk.only
       ? [

@@ -30,6 +30,7 @@ import {
   type FieldValue,
   type Priority,
   type StatusCategory,
+  type TaskSource,
 } from './types';
 import { isFieldType } from './fields';
 import { serverTimeOr, type ServerTimeMarker } from './contracts';
@@ -1369,11 +1370,15 @@ export const EXPORT_LIMITS = {
 
 export const EXPORT_FORMATS = ['csv', 'json'] as const;
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];
+export type ExportScope = 'project' | 'all' | 'tasks';
 
 /** Request of the `exportData` callable (E79). */
 export interface ExportRequest {
-  scope: 'project' | 'all';
+  /** `tasks`: exactly these tasks, of any projects (KD-64). */
+  scope: ExportScope;
   projectId?: string | null;
+  /** Scope `tasks`: any number. One the caller can't see, or that is gone, refuses the call. */
+  tasks?: TaskSource[];
   format: ExportFormat;
   includeArchived: boolean;
   /** JSON only: comments and History. */
@@ -1404,6 +1409,7 @@ export const EXPORT_ERROR_CODES = [
   'not_found',
   'expired',
   'invalid',
+  'no_access',
 ] as const;
 export type ExportErrorCode = (typeof EXPORT_ERROR_CODES)[number];
 
@@ -1413,13 +1419,13 @@ export interface ExportRecord<TS = unknown> {
   fileName: string;
   size: number;
   format: ExportFormat;
-  scope: 'project' | 'all';
+  scope: ExportScope;
   projectId: string | null;
   createdAt: TS;
   expiresAtMs: number;
 }
 
-/** P12 file names: "{KEY}-{yyyy-mm-dd}.csv|.json"; everything "karyavali-{date}.zip|.json". */
+/** P12 file names: "{KEY}-{yyyy-mm-dd}.csv|.json"; everything, and tasks of several projects, "karyavali-{date}.zip|.json". */
 export function exportFileName(
   scope: 'project' | 'all',
   format: ExportFormat,

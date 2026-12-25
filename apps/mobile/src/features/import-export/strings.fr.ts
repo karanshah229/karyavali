@@ -28,6 +28,11 @@ export const fr: Translation<ImportExportStrings> = {
     title: 'Exporter',
     cancel: 'Annuler',
     project: 'Projet',
+    tasks: 'Tâches',
+    nTasks: '{n} tâches',
+    oneTask: '{n} tâche',
+    noAccess:
+      'Certaines de ces tâches n’existent plus, ou vous ne pouvez plus les voir. Fermez ceci et sélectionnez-les à nouveau.',
     everything: 'Tout',
     projects: '{n} projets',
     archived: 'Archivés',

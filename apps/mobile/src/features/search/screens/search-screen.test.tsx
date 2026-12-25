@@ -48,6 +48,9 @@ jest.mock('@/features/bulk/data/bulk-jobs', () => ({}));
 jest.mock('@/features/bulk/hooks/use-bulk-move', () => ({
   useBulkMove: () => ({ allowed: false, pick: jest.fn(), element: null }),
 }));
+jest.mock('@/features/bulk/hooks/use-bulk-export', () => ({
+  useBulkExport: () => ({ allowed: false, open: jest.fn(), element: null }),
+}));
 jest.mock('@/features/bulk/hooks/use-bulk-copy', () => ({
   useBulkCopy: () => ({ allowed: false, open: jest.fn(), element: null }),
 }));

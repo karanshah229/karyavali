@@ -118,7 +118,7 @@ export const onImportJobWrite = onDocumentWritten(
 /**
  * Export (12B.13, E79). Request: ExportRequest; result: ExportResult.
  * Errors: `failed-precondition` with `details.code` in EXPORT_ERROR_CODES
- * (`daily_limit`, `not_member`, `expired`), `not-found`, `invalid-argument`.
+ * (`daily_limit`, `not_member`, `expired`, `no_access`), `not-found`, `invalid-argument`.
  */
 export const exportData = onCall(
   { timeoutSeconds: 300, memory: '1GiB' },

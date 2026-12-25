@@ -2,7 +2,12 @@ import { File as FileIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { AccessibilityInfo, ActivityIndicator, Platform, ScrollView, View } from 'react-native';
 
-import { EXPORT_LIMITS, exportFileName, type ExportFormat } from '@karyavali/shared';
+import {
+  EXPORT_LIMITS,
+  exportFileName,
+  type ExportFormat,
+  type TaskSource,
+} from '@karyavali/shared';
 
 import { ListRow, ListSection } from '@/components/list-row';
 import { ActionSheet } from '@/components/ui/action-sheet';
@@ -16,7 +21,7 @@ import { usePublicPeople } from '@/data/people';
 import { useAllProjects } from '@/data/queries';
 import { usePersonDirectory } from '@/features/members/hooks/use-person-directory';
 import { useIsOnline } from '@/hooks/use-network';
-import { fmt } from '@/i18n';
+import { fmt, plural } from '@/i18n';
 import { section } from '@/i18n/section';
 import { useInProgress } from '@/lib/in-progress';
 import { useAuthStore } from '@/stores/auth';
@@ -51,21 +56,41 @@ type Phase =
   | { kind: 'ready'; file: ExportFile; fileName: string; size: number }
   | { kind: 'error'; error: ExportErrorKind };
 
+/** The ticked tasks to export (KD-64). */
+export type ExportTasks = {
+  tasks: readonly TaskSource[];
+  /** Everyone the file can name. */
+  personIds: readonly string[];
+  /** Which ticked tasks are left out, and why. */
+  notes: readonly string[];
+};
+
 export type ExportContentProps = {
-  scope: 'project' | 'all';
+  scope: 'project' | 'all' | 'tasks';
+  /** Scope `tasks`. */
+  selected?: ExportTasks;
   /** Preselected project (scope `project`). */
   projectId?: string | null;
   /** From J5: the project can't be changed (no ▾). */
   fixedProject?: boolean;
+  /** The file is ready. */
+  onReady?: () => void;
   /** Header "Cancel" (sheet) — omit when the screen header has its own back button. */
   onCancel?: () => void;
 };
 
 /**
- * P12 Export content (ux-spec 12B.13), shared by the J5 sheet and the P11 push. Never closes
+ * P12 Export content (ux-spec 12B.13), shared by the J5 sheet, the selection bar and the P11 push. Never closes
  * itself; the file stays in the cache until this unmounts.
  */
-export function ExportContent({ scope, projectId, fixedProject, onCancel }: ExportContentProps) {
+export function ExportContent({
+  scope,
+  selected,
+  projectId,
+  fixedProject,
+  onReady,
+  onCancel,
+}: ExportContentProps) {
   const pid = useAuthStore((s) => s.pid);
   const online = useIsOnline();
   const { data: projects } = useAllProjects();
@@ -81,20 +106,24 @@ export function ExportContent({ scope, projectId, fixedProject, onCancel }: Expo
   const run = React.useRef(0);
 
   const project = projects.find((p) => p.id === selectedId) ?? null;
+  // Rules are never in a file of selected tasks.
   const isOwner = scope === 'all' || (!!project && project.ownerId === pid);
 
   // Names as they appear on this phone (L2), for every person the file can name.
   const personIds = React.useMemo(() => {
-    const list =
-      scope === 'all' ? projects.flatMap((p) => p.memberIds) : (project?.memberIds ?? EMPTY);
+    const list = selected
+      ? selected.personIds
+      : scope === 'all'
+        ? projects.flatMap((p) => p.memberIds)
+        : (project?.memberIds ?? EMPTY);
     return [...new Set(list)];
-  }, [scope, projects, project]);
+  }, [scope, selected, projects, project]);
   const publicPeople = usePublicPeople(personIds);
   const directory = usePersonDirectory(personIds);
 
   React.useEffect(() => () => clearExportCache(), []);
 
-  const canExport = online && (scope === 'all' || !!project);
+  const canExport = online && (selected ? selected.tasks.length > 0 : scope === 'all' || !!project);
 
   const start = async () => {
     if (!canExport) return;
@@ -114,6 +143,7 @@ export function ExportContent({ scope, projectId, fixedProject, onCancel }: Expo
       const result = await callExportData({
         scope,
         projectId: scope === 'project' ? (project?.id ?? null) : null,
+        ...(selected ? { tasks: [...selected.tasks] } : {}),
         format,
         includeArchived,
         includeActivity: format === 'json' && includeActivity,
@@ -138,6 +168,7 @@ export function ExportContent({ scope, projectId, fixedProject, onCancel }: Expo
       if (run.current !== myRun) return;
       const size = file.size ?? result.size;
       setPhase({ kind: 'ready', file, fileName: result.fileName, size });
+      onReady?.();
       const s = formatSize(size);
       AccessibilityInfo.announceForAccessibility(
         fmt(S.fileReady, {
@@ -167,7 +198,12 @@ export function ExportContent({ scope, projectId, fixedProject, onCancel }: Expo
   const previewName =
     phase.kind === 'ready'
       ? phase.fileName
-      : exportFileName(scope, format, localDateKey(), project?.key);
+      : exportFileName(
+          scope === 'project' ? 'project' : 'all',
+          format,
+          localDateKey(),
+          project?.key,
+        );
 
   return (
     <View testID={TestIds.export.sheet} className={onCancel ? undefined : 'flex-1'}>
@@ -185,14 +221,27 @@ export function ExportContent({ scope, projectId, fixedProject, onCancel }: Expo
             <ListSection>
               <ListRow
                 testID={TestIds.export.project}
-                title={S.project}
-                value={projectLabel}
+                title={selected ? S.tasks : S.project}
+                value={
+                  selected
+                    ? plural(selected.tasks.length, { one: S.oneTask, other: S.nTasks })
+                    : projectLabel
+                }
                 onPress={
                   scope === 'project' && !fixedProject ? () => setPickerOpen(true) : undefined
                 }
                 navigates={scope === 'project' && !fixedProject}
               />
             </ListSection>
+            {selected && selected.notes.length > 0 ? (
+              <Text
+                testID={TestIds.export.note}
+                variant="footnote"
+                className="px-gutter text-foreground"
+              >
+                {selected.notes.join('\n')}
+              </Text>
+            ) : null}
             <View className="gap-2">
               <Text variant="section" role="heading" className="px-gutter">
                 {S.format}
@@ -213,12 +262,14 @@ export function ExportContent({ scope, projectId, fixedProject, onCancel }: Expo
             <ListSection
               footer={isOwner && format === 'json' ? `${S.footnote} ${S.rules}` : S.footnote}
             >
-              <SwitchRow
-                testID={TestIds.export.includeArchived}
-                label={S.includeArchived}
-                value={includeArchived}
-                onChange={setIncludeArchived}
-              />
+              {selected ? null : (
+                <SwitchRow
+                  testID={TestIds.export.includeArchived}
+                  label={S.includeArchived}
+                  value={includeArchived}
+                  onChange={setIncludeArchived}
+                />
+              )}
               {format === 'json' ? (
                 <SwitchRow
                   testID={TestIds.export.includeActivity}
@@ -236,7 +287,11 @@ export function ExportContent({ scope, projectId, fixedProject, onCancel }: Expo
                   }
                   className="text-destructive"
                 >
-                  {phase.error === 'daily_limit' ? S.limit : S.failed}
+                  {phase.error === 'daily_limit'
+                    ? S.limit
+                    : phase.error === 'no_access'
+                      ? S.noAccess
+                      : S.failed}
                 </Text>
               </View>
             ) : null}

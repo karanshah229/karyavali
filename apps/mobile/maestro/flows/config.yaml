@@ -21,6 +21,7 @@ executionOrder:
     - KD-61 - Nudge several
     - KD-62 - Move several
     - KD-63 - Copy and show several
+    - KD-64 - Export several
     - M1 - Statuses and tags
     - M1 - List view, filter and sort
     - M1 - Task detail edits and History
