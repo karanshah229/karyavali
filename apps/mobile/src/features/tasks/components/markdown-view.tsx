@@ -5,6 +5,7 @@ import { Platform, View } from 'react-native';
 import { maskedSegments, unmaskMentions, type PersonId } from '@karyavali/shared';
 
 import { Text } from '@/components/ui/text';
+import { isTouchInput } from '@/lib/pointer-input';
 import { cn } from '@/lib/utils';
 
 import { parseMarkdown, type Block, type HeadingLevel, type Inline } from '../domain/markdown';
@@ -73,6 +74,24 @@ function marksClass(part: Inline): string {
   return cn(part.bold && 'font-semibold', part.italic && 'italic', part.strike && 'line-through');
 }
 
+/**
+ * Phones open the address. Browsers get a real link (KD-54), so Ctrl+click, middle-click and the
+ * right-click menu work as anywhere else. Both events stay here: a click around notes starts
+ * editing, and a right-click on a comment opens its menu. A held finger still opens that menu.
+ */
+function linkProps(url: string): object {
+  if (Platform.OS !== 'web') return { onPress: () => void Linking.openURL(url) };
+  type Stoppable = { stopPropagation(): void };
+  return {
+    href: url,
+    hrefAttrs: { rel: 'noopener noreferrer' },
+    onClick: (event: Stoppable) => event.stopPropagation(),
+    onContextMenu: (event: Stoppable) => {
+      if (!isTouchInput()) event.stopPropagation();
+    },
+  };
+}
+
 function Inlines({ inlines }: { inlines: Inline[] }) {
   const { mentions } = React.useContext(MarkdownContext);
   const unmask = useUnmask();
@@ -85,13 +104,11 @@ function Inlines({ inlines }: { inlines: Inline[] }) {
               key={i}
               className={cn('text-primary underline', marksClass(part))}
               role="link"
-              onPress={() =>
-                void Linking.openURL(
-                  mentions
-                    ? unmaskMentions(part.url, mentions.personIds, (id) => `@{${id}}`)
-                    : part.url,
-                )
-              }
+              {...linkProps(
+                mentions
+                  ? unmaskMentions(part.url, mentions.personIds, (id) => `@{${id}}`)
+                  : part.url,
+              )}
             >
               {unmask(part.text)}
             </Text>
