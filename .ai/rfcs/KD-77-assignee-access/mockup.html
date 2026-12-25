@@ -1,12 +1,167 @@
-<!doctype html><meta charset="utf-8"><title>KD-77 mockup</title>
-<style>body{margin:0;padding:28px;background:#e9ebef;font:15px/1.35 system-ui,sans-serif;color:#16181d;display:flex;gap:28px;width:1160px}
-.c{flex:1}.c h2{font-size:15px;margin:0 0 10px}.p{background:#f6f7f9;border-radius:26px;padding:18px 14px;height:610px;border:1px solid #cfd3da}
-.t{font-size:24px;font-weight:700;margin:2px 4px 6px}.n{color:#5b616d;font-size:13px;margin:0 4px 12px}.g{background:#fff;border-radius:14px;margin-bottom:14px}
-.r{display:flex;align-items:center;gap:10px;padding:12px;border-bottom:1px solid #eceef1}.r:last-child{border:0}.r b{font-weight:600}.r small{display:block;color:#5b616d;font-size:13px}
-.r span.v{margin-left:auto;color:#5b616d}.o{width:18px;height:18px;border:2px solid #8a909c;border-radius:50%;flex:none}.d{background:#1f7a4d;border-color:#1f7a4d}
-.s{font-size:12px;font-weight:600;color:#5b616d;margin:0 6px 6px}.a{width:34px;height:34px;border-radius:9px;color:#fff;display:grid;place-items:center;font-weight:700;flex:none}.l{color:#1f5fbf;font-weight:600}</style>
-<div class="c"><h2>1. Task assigned to me: all subtasks, editable</h2><div class="p"><div class="n">Kitchen · KIT-12</div><div class="t">Renovate the kitchen</div>
-<div class="n">You can see this task because it's assigned to you.</div><div class="g"><div class="r">Status<span class="v">In progress</span></div><div class="r">Due date<span class="v">Fri 8 Jan ›</span></div><div class="r">Priority<span class="v">High ›</span></div></div>
-<div class="s">SUBTASKS · 1 of 4</div><div class="g"><div class="r"><i class="o d"></i>Measure the walls</div><div class="r"><i class="o"></i>Choose tiles</div><div class="r"><i class="o"></i>Book the plumber</div><div class="r"><i class="o"></i>Order cabinets</div><div class="r l">+ Add subtask</div></div></div></div>
-<div class="c"><h2>2. Projects: the project shows in my list</h2><div class="p"><div class="t">Projects</div><div class="g"><div class="r"><i class="a" style="background:#6b4fbb">P</i><div><b>Personal</b><small>3 open</small></div></div><div class="r"><i class="a" style="background:#1f7a4d">G</i><div><b>Garden</b><small>8 open · 4 people</small></div></div><div class="r"><i class="a" style="background:#b4531a">K</i><div><b>Kitchen</b><small>&#128100; Shared tasks · 4 open</small></div></div></div></div></div>
-<div class="c"><h2>3. Opened: only the tasks I can see</h2><div class="p"><div class="t">Kitchen</div><div class="n">You see only the tasks shared with you.</div><div class="s">IN PROGRESS · 1</div><div class="g"><div class="r"><i class="o"></i><div><b>Renovate the kitchen</b><small>Fri 8 Jan · 1 of 4 subtasks</small></div></div></div><div class="s">TO DO · 3</div><div class="g"><div class="r"><i class="o"></i><div>Choose tiles<small>Subtask of Renovate the kitchen</small></div></div><div class="r"><i class="o"></i><div>Book the plumber<small>Subtask of Renovate the kitchen</small></div></div><div class="r"><i class="o"></i><div>Order cabinets<small>Subtask of Renovate the kitchen</small></div></div></div></div></div>
+<!doctype html><meta charset="utf-8" /><title>KD-77 mockup</title>
+<style>
+  body {
+    margin: 0;
+    padding: 28px;
+    background: #e9ebef;
+    font:
+      15px/1.35 system-ui,
+      sans-serif;
+    color: #16181d;
+    display: flex;
+    gap: 28px;
+    width: 1160px;
+  }
+  .c {
+    flex: 1;
+  }
+  .c h2 {
+    font-size: 15px;
+    margin: 0 0 10px;
+  }
+  .p {
+    background: #f6f7f9;
+    border-radius: 26px;
+    padding: 18px 14px;
+    height: 610px;
+    border: 1px solid #cfd3da;
+  }
+  .t {
+    font-size: 24px;
+    font-weight: 700;
+    margin: 2px 4px 6px;
+  }
+  .n {
+    color: #5b616d;
+    font-size: 13px;
+    margin: 0 4px 12px;
+  }
+  .g {
+    background: #fff;
+    border-radius: 14px;
+    margin-bottom: 14px;
+  }
+  .r {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    border-bottom: 1px solid #eceef1;
+  }
+  .r:last-child {
+    border: 0;
+  }
+  .r b {
+    font-weight: 600;
+  }
+  .r small {
+    display: block;
+    color: #5b616d;
+    font-size: 13px;
+  }
+  .r span.v {
+    margin-left: auto;
+    color: #5b616d;
+  }
+  .o {
+    width: 18px;
+    height: 18px;
+    border: 2px solid #8a909c;
+    border-radius: 50%;
+    flex: none;
+  }
+  .d {
+    background: #1f7a4d;
+    border-color: #1f7a4d;
+  }
+  .s {
+    font-size: 12px;
+    font-weight: 600;
+    color: #5b616d;
+    margin: 0 6px 6px;
+  }
+  .a {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    flex: none;
+  }
+  .l {
+    color: #1f5fbf;
+    font-weight: 600;
+  }
+</style>
+<div class="c">
+  <h2>1. Task assigned to me: all subtasks, editable</h2>
+  <div class="p">
+    <div class="n">Kitchen · KIT-12</div>
+    <div class="t">Renovate the kitchen</div>
+    <div class="n">You can see this task because it's assigned to you.</div>
+    <div class="g">
+      <div class="r">Status<span class="v">In progress</span></div>
+      <div class="r">Due date<span class="v">Fri 8 Jan ›</span></div>
+      <div class="r">Priority<span class="v">High ›</span></div>
+    </div>
+    <div class="s">SUBTASKS · 1 of 4</div>
+    <div class="g">
+      <div class="r"><i class="o d"></i>Measure the walls</div>
+      <div class="r"><i class="o"></i>Choose tiles</div>
+      <div class="r"><i class="o"></i>Book the plumber</div>
+      <div class="r"><i class="o"></i>Order cabinets</div>
+      <div class="r l">+ Add subtask</div>
+    </div>
+  </div>
+</div>
+<div class="c">
+  <h2>2. Projects: the project shows in my list</h2>
+  <div class="p">
+    <div class="t">Projects</div>
+    <div class="g">
+      <div class="r">
+        <i class="a" style="background: #6b4fbb">P</i>
+        <div><b>Personal</b><small>3 open</small></div>
+      </div>
+      <div class="r">
+        <i class="a" style="background: #1f7a4d">G</i>
+        <div><b>Garden</b><small>8 open · 4 people</small></div>
+      </div>
+      <div class="r">
+        <i class="a" style="background: #b4531a">K</i>
+        <div><b>Kitchen</b><small>&#128100; Shared tasks · 4 open</small></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="c">
+  <h2>3. Opened: only the tasks I can see</h2>
+  <div class="p">
+    <div class="t">Kitchen</div>
+    <div class="n">You see only the tasks shared with you.</div>
+    <div class="s">IN PROGRESS · 1</div>
+    <div class="g">
+      <div class="r">
+        <i class="o"></i>
+        <div><b>Renovate the kitchen</b><small>Fri 8 Jan · 1 of 4 subtasks</small></div>
+      </div>
+    </div>
+    <div class="s">TO DO · 3</div>
+    <div class="g">
+      <div class="r">
+        <i class="o"></i>
+        <div>Choose tiles<small>Subtask of Renovate the kitchen</small></div>
+      </div>
+      <div class="r">
+        <i class="o"></i>
+        <div>Book the plumber<small>Subtask of Renovate the kitchen</small></div>
+      </div>
+      <div class="r">
+        <i class="o"></i>
+        <div>Order cabinets<small>Subtask of Renovate the kitchen</small></div>
+      </div>
+    </div>
+  </div>
+</div>
