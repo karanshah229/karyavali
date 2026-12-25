@@ -1234,7 +1234,7 @@ Three project roles (glossary) plus **task-only access**: a person assigned to a
 
 UI rules:
 - A control the person can't use is **hidden**, not disabled, except where hiding would make the screen change shape (property rows): those become read-only (no chevron, no "Add", value only).
-- One plain footnote explains a missing ability where people will look for it: J3 Viewer "You can view this project.", T3 Viewer composer "You can view this task.", T3 task-only header note (12.4.9).
+- One plain footnote explains a missing ability where people will look for it: J3 Viewer "You can view this project.", T3 Viewer composer "You can view this task.".
 - The Personal project (`personal_<pid>`) never has other members: Members is absent from its menus and settings. Its tasks can still be assigned to people, who get task-only access (assumption A21).
 - Owner-only project controls are hidden for Members and Viewers in shared projects (12.15, "Members and Viewers" row): status editing on the board, tag creation, project settings edits.
 - Rights can change while a screen is open (role changed, removed, unassigned). Screens update live to the new rights without an alert; an edit in progress is kept as a draft only where a draft already exists (composer). See 12.4.10.
@@ -1319,7 +1319,6 @@ The M1 layout (section 11) stays. M2 adds or changes these regions, in screen or
 |---|---|---|
 | Cover | Hero image above the breadcrumb when a cover is set (12.4.5) | M2b |
 | Nav bar trailing | "Share" button before ⋯ (→ T11). ⋯ adds "Unassign me" for assignees | M2a / M2b |
-| Header note | Task-only access note under the breadcrumb (12.4.9) | M2a |
 | Title row | Completion circle becomes a progress ring in "Everyone completes" (12.4.2) | M2a |
 | Status row | Blocked badge after the status pill (12.4.4) | M2a |
 | Properties | "Assignees" row, always shown, after Tags (12.4.2) | M2a |
@@ -1332,7 +1331,7 @@ The M1 layout (section 11) stays. M2 adds or changes these regions, in screen or
 
 #### 12.4.1 Order of sections
 
-Breadcrumb → header note → banners (moving, sync error, archived, invite banner) → title → status → properties (Due date, Priority, Tags when set (KD-4), Assignees, Start date) → Add details → Subtasks → Checklist → Relations → Attachments → description (notes) → activity. Relations come before Attachments because a Blocked badge points at them.
+Breadcrumb → banners (moving, sync error, archived, invite banner) → title → status → properties (Due date, Priority, Tags when set (KD-4), Assignees, Start date) → Add details → Subtasks → Checklist → Relations → Attachments → description (notes) → activity. Relations come before Attachments because a Blocked badge points at them.
 
 KD-28 (owner, 2026-12-18 and 2026-12-19): Add details follows the last property row, so the rows it adds (Tags, Start date, Time spent) appear just above it, and the sections it adds (Subtasks, Checklist, Relations, Attachments) open just below it, the new field focused and scrolled into view. The notes are the last content block, right above Comments / History. The invite banner is a banner, so it sits at the top with the others instead of under Add details. A new task's draft shows properties → Add details → notes; its other sections appear once it is written (T2). Before KD-28 Add details came after Attachments, and the notes came right after Add details.
 
@@ -1536,7 +1535,6 @@ What they see differs from a Member's T3 as follows. Everything else matches the
 | Region | Task-only assignee |
 |---|---|
 | Breadcrumb | Project icon + name as plain text (not a button; they can't open the project) · ID |
-| Header note | Person icon + "You can see this task because it's assigned to you." (`footnote`, muted, one line) |
 | Status pill | Works; lists the project's statuses |
 | Due date, Priority, Tags | Read-only values |
 | Assignees | Read-only; their own line in Everyone mode has "Mark done" |
@@ -1553,7 +1551,7 @@ What they see differs from a Member's T3 as follows. Everything else matches the
 
 Where task-only tasks appear: My Tasks, Search, Inbox. Never in the Projects tab. In My Tasks "By project" grouping, the section header shows the project name with the same person icon.
 
-testIDs: `task.access-note`, `task.hidden-subtasks`, `task.menu-unassign-me`, `task.unassign-confirm`.
+testIDs: `task.hidden-subtasks`, `task.menu-unassign-me`, `task.unassign-confirm`.
 
 #### 12.4.10 New T3 states
 
@@ -1562,7 +1560,7 @@ testIDs: `task.access-note`, `task.hidden-subtasks`, `task.menu-unassign-me`, `t
 | Viewer, not assigned | Fields read-only; Share still available; composer replaced with "You can view this task." |
 | Viewer, assigned | Assignee rights on this task (12.1): status, own part, checklist ticks, comments |
 | Access lost while open | Content replaced: "This task isn't available" / "It was removed or you no longer have access." / "Go back" |
-| Removed from the project while open, still assigned | No replacement: the screen switches live to the task-only view (12.4.9): header note appears, edit controls become read-only, breadcrumb stops being a button. No alert |
+| Removed from the project while open, still assigned | No replacement: the screen switches live to the task-only view (12.4.9): edit controls become read-only, breadcrumb stops being a button. No alert |
 | Role changed to Viewer while open | Fields become read-only in place (assignee rights stay if assigned). A title or notes edit in progress is saved if the write is still allowed, else the F8 "Couldn't save your changes" row with "Copy my changes" |
 | Deleted while open | Content replaced with the 9.6 deleted state ("This task was deleted" / "{name} deleted it on {date}." / Owner: "Restore"). If the composer held text: an extra "Copy my comment" button |
 | Unassigned by someone else while open (task-only) | Same as "Access lost while open" |
@@ -1571,7 +1569,7 @@ testIDs: `task.access-note`, `task.hidden-subtasks`, `task.menu-unassign-me`, `t
 
 #### 12.4.11 T3 testIDs added in M2
 
-`task.share`, `task.cover`, `task.access-note`, `task.assignees-row`, `task.assignee-{personId}`, `task.completion-mode`, `task.completion-mode-any`, `task.completion-mode-all`, `task.part-row-{personId}`, `task.part-mark-done`, `task.part-mark-not-done`, `task.complete-everyone-confirm`, `task.complete-everyone-cancel`, `task.progress-ring`, plus the ids in 12.4.3 to 12.4.9. Existing `task.circle` stays the id for both the circle and the ring.
+`task.share`, `task.cover`, `task.assignees-row`, `task.assignee-{personId}`, `task.completion-mode`, `task.completion-mode-any`, `task.completion-mode-all`, `task.part-row-{personId}`, `task.part-mark-done`, `task.part-mark-not-done`, `task.complete-everyone-confirm`, `task.complete-everyone-cancel`, `task.progress-ring`, plus the ids in 12.4.3 to 12.4.9. Existing `task.circle` stays the id for both the circle and the ring.
 
 #### 12.4.12 Nudge (KD-39)
 
@@ -3552,7 +3550,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | T3 (M2) | Assignees | Assignees · Anyone completes · Everyone completes · {n} of {m} done · The first person to mark it done completes it. · Done when every assignee has marked their part. · Completes the task now · Mark done · Mark not done · Done · Not done · Show all {n} |
 | T3 (M2) | Complete for everyone | Complete for everyone? / {name} hasn't marked their part done. · {n} people haven't marked their part done. / Complete for everyone · Cancel |
 | T3 (M2) | Invite banner | {name} isn't on Karyavali yet. Send them the task on WhatsApp so they know. · {a} and {b} aren't on Karyavali yet. … · {n} people aren't on Karyavali yet. … / Send on WhatsApp · Send invite · Not now |
-| T3 (M2) | Task-only | You can see this task because it's assigned to you. · {n} subtasks you can't see · A task you can't see · In another project |
+| T3 (M2) | Task-only | {n} subtasks you can't see · A task you can't see · In another project |
 | T3 (M2) | Unassign me | Unassign me · Unassign yourself? / You'll stop seeing this task. {creator} will be told. · You'll stay in the project. / Unassign · Cancel |
 | T3 (M2) | Relations / attachments | Relations · Blocked by · Blocks · Relates to · + Add relation · Remove · Remove relation · Attachments · {n} · Show all ({n}) · Add · Take photo · Choose photos · Choose file · Set as cover · Remove cover · Share… · Cover |
 | T3 (M2) | Attachment errors | {name} is over 10 MB. · Videos can't be attached. · Waiting to upload · Try again · Remove · Cancel upload · Delete {name}? / It will be removed for everyone. / Delete · Cancel |

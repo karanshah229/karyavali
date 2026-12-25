@@ -782,7 +782,7 @@ describe('TaskDetailScreen M2a (12.4)', () => {
     expect(m.toggleComplete).toHaveBeenCalled();
   });
 
-  it('task-only view: note, plain breadcrumb, read-only fields, hidden subtasks, Unassign me', async () => {
+  it('task-only view: plain breadcrumb, read-only fields, hidden subtasks, Unassign me', async () => {
     setup(
       {
         assigneeIds: ['me'],
@@ -795,9 +795,8 @@ describe('TaskDetailScreen M2a (12.4)', () => {
       { role: null, project: makeProject({ ownerId: 'amit', memberIds: ['amit'] }) },
     );
     await render(<Screen />);
-    expect(screen.getByTestId(TestIds.taskCollab.accessNote)).toHaveTextContent(
-      "You can see this task because it's assigned to you.",
-    );
+    // KD-80: no line saying why the task is visible.
+    expect(screen.queryByText(/You can see this task/)).toBeNull();
     expect(screen.queryByTestId(TestIds.task.breadcrumbProject)).toBeNull();
     expect(screen.getByTestId(TestIds.task.dueRow)).toBeDisabled();
     expect(screen.getByTestId(TestIds.task.subtasksHeader)).toHaveTextContent('Subtasks · 1 of 3');

@@ -96,7 +96,6 @@ export const de: Translation<CollabStrings> = {
     typeLabel: 'Art der Beziehung',
   },
   taskOnly: {
-    note: 'Du siehst diese Aufgabe, weil sie dir zugewiesen ist.',
     hiddenSubtasks: '{n} Unteraufgaben, die du nicht sehen kannst',
     hiddenSubtasksOne: '{n} Unteraufgabe, die du nicht sehen kannst',
   },

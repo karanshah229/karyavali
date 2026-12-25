@@ -14,9 +14,8 @@ appId: com.karyavali.app
 - tapOn: 'Private task ${RUN}.*'
 - extendedWaitUntil:
     visible:
-      id: 'task.access-note'
+      id: 'task.status-pill'
     timeout: 20000
-- assertVisible: "You can see this task because it's assigned to you."
 - takeScreenshot: pair-12-b-task-only
 - scrollUntilVisible:
     element:

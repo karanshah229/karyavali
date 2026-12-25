@@ -96,7 +96,6 @@ export const fr: Translation<CollabStrings> = {
     typeLabel: 'Type de relation',
   },
   taskOnly: {
-    note: "Vous voyez cette tâche parce qu'elle vous est attribuée.",
     hiddenSubtasks: '{n} sous-tâches que vous ne voyez pas',
     hiddenSubtasksOne: '{n} sous-tâche que vous ne voyez pas',
   },
