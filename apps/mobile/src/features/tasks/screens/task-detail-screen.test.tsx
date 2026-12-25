@@ -796,7 +796,19 @@ describe('TaskDetailScreen M2a (12.4)', () => {
     expect(m.toggleComplete).toHaveBeenCalled();
   });
 
-  it('task-only view: plain breadcrumb, read-only fields, all subtasks, Unassign me', async () => {
+  it.each([
+    ['project', {}, { archived: true }],
+    ['task', { archived: true }, {}],
+  ])('task-only view: no link to the project from an archived %s', async (_what, task, project) => {
+    setup(
+      { assigneeIds: ['me'], responsibleIds: ['me'], creatorId: 'amit', ...task },
+      { role: null, project: makeProject({ ownerId: 'amit', memberIds: ['amit'], ...project }) },
+    );
+    await render(<Screen />);
+    expect(screen.queryByTestId(TestIds.task.breadcrumbProject)).toBeNull();
+  });
+
+  it('task-only view: read-only fields, all subtasks, Unassign me', async () => {
     setup(
       {
         assigneeIds: ['me'],
@@ -826,7 +838,8 @@ describe('TaskDetailScreen M2a (12.4)', () => {
     await render(<Screen />);
     // KD-80: no line saying why the task is visible.
     expect(screen.queryByText(/You can see this task/)).toBeNull();
-    expect(screen.queryByTestId(TestIds.task.breadcrumbProject)).toBeNull();
+    // KD-79: the project opens with the tasks I can see.
+    expect(screen.getByTestId(TestIds.task.breadcrumbProject)).toBeOnTheScreen();
     expect(screen.getByTestId(TestIds.task.dueRow)).toBeDisabled();
     expect(screen.getByTestId(TestIds.task.subtasksHeader)).toHaveTextContent('Subtasks · 1 of 2');
     // KD-77: every subtask is there; the circle works only on my own.

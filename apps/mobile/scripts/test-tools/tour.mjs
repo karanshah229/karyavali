@@ -66,6 +66,8 @@ export const SCREEN_IDS = {
   'my-tasks-list': 'my-tasks.list',
   // KD-77: a subtask seen through the task above it.
   'shared-subtask': 'task.parent-link',
+  // KD-79: its project, for someone who only has tasks there.
+  'shared-project': 'project.shared-list',
   // M2a
   members: 'members.screen',
   'people-picker': 'people-picker.sheet',

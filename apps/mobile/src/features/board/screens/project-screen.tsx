@@ -61,6 +61,7 @@ import {
   usePinLookup,
   useProject,
   useProjectRole,
+  useSharedProject,
   useWriteErrors,
   type BoardFilters,
   type TaskDoc,
@@ -94,6 +95,7 @@ import { S, fmt, plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
+import { SharedProjectScreen } from './shared-project-screen';
 import { BoardView, type CardAction, type SwimlaneProps } from '../components/board-view';
 import { CalendarView } from '../components/calendar-view';
 import { FilterSheet, SortSheet } from '../components/filter-sheet';
@@ -129,6 +131,20 @@ import { BS } from '../strings';
  * the status in view) and the card / row menus.
  */
 export function ProjectScreen() {
+  const { projectId = '' } = useLocalSearchParams<{ projectId: string }>();
+  const shared = useSharedProject(projectId);
+  // Opened with tasks only (KD-79). It stays that screen when the last task is taken away, and
+  // changes to the full one when I am added to the project.
+  const [sharedId, setSharedId] = React.useState<string | null>(null);
+  if (shared.project && sharedId !== projectId) setSharedId(projectId);
+  return !shared.member && (shared.project || sharedId === projectId) ? (
+    <SharedProjectScreen shared={shared} />
+  ) : (
+    <MemberProjectScreen />
+  );
+}
+
+function MemberProjectScreen() {
   const { projectId: rawId } = useLocalSearchParams<{ projectId: string }>();
   const projectId = rawId ?? '';
   const router = useRouter();

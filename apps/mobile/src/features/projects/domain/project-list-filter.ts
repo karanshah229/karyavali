@@ -114,17 +114,22 @@ const DUE_FACT: Record<ProjectDue, keyof ProjectTaskFacts> = {
   this_week: 'week',
 };
 
+const NONE: ReadonlySet<string> = new Set();
+
 /** Does the project match the search text (name, case- and accent-insensitive) and filters? */
 export function matchesProjectList(
   p: ProjectDoc,
   o: ProjectListOptions,
   search: string,
   facts: ReadonlyMap<string, ProjectTaskFacts>,
+  /** Projects I only have tasks in (KD-79): somebody else's, so always "Shared". */
+  sharedIds: ReadonlySet<string> = NONE,
 ): boolean {
   const q = foldText(search.trim());
   if (q && !foldText(p.name).includes(q)) return false;
   if (o.kinds.length) {
-    const kind: ProjectKindFilter = p.memberIds.length >= 2 ? 'shared' : 'solo';
+    const kind: ProjectKindFilter =
+      sharedIds.has(p.id) || p.memberIds.length >= 2 ? 'shared' : 'solo';
     if (!o.kinds.includes(kind)) return false;
   }
   const f = facts.get(p.id);

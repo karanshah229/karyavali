@@ -3,6 +3,7 @@ import {
   corpusListenerCount,
   corpusTasks,
   registerCorpusConsumer,
+  type CorpusScope,
 } from './corpus';
 
 const mockUnsubs: jest.Mock[] = [];
@@ -17,7 +18,7 @@ jest.mock('@react-native-firebase/firestore', () => ({
   },
 }));
 
-const makeQuery = (projectId: string, scope: 'board' | 'archived') => ({
+const makeQuery = (projectId: string, scope: CorpusScope) => ({
   key: `${scope}:${projectId}`,
 });
 

@@ -2,7 +2,7 @@
 # time (subflows/m2a/tour-seed.yaml).
 appId: com.karyavali.app
 ---
-# Step 271 may have left a subtask open (no tab bar there).
+# Step 271 or 272 may have left a subtask open (no tab bar there).
 - runFlow:
     when:
       visible:
