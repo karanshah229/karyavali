@@ -77,6 +77,11 @@ function patchOf(is: Side, want: SideState): DocumentData | null {
 const linkRef = (db: Firestore, of: TaskSource, to: TaskSource) =>
   db.doc(paths.link(of.projectId, of.taskId, relationDocId(to.projectId, to.taskId)));
 
+export async function anyDeleted(db: Firestore, ...tasks: TaskSource[]): Promise<boolean> {
+  const snaps = await db.getAll(...tasks.map((t) => db.doc(paths.task(t.projectId, t.taskId))));
+  return snaps.some((s) => s.get('deletedAt') != null);
+}
+
 /** Put both docs of a relation right. A task that is moving or not there is left to its own code. */
 export async function settleRelation(
   db: Firestore,

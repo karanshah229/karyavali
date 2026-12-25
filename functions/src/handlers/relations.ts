@@ -4,7 +4,7 @@ import { diffRelation, resolveActor } from '../audit/diff';
 import { taskAuditEntries } from '../audit/service';
 import { db } from '../lib/admin';
 import { retried } from '../lib/events';
-import { dropOrphan, settleRelation } from '../collab/deleted-relations';
+import { anyDeleted, dropOrphan, settleRelation } from '../collab/deleted-relations';
 import { mirrorRelation, recomputeBlockers, taskNaming } from '../collab/service';
 
 /**
@@ -60,7 +60,9 @@ export const onRelationWrite = onDocumentWritten(
       ];
     });
     // Each side's own event (this one, and the echo of the write above) counts its blockers.
-    await settleRelation(firestore, self, other);
+    // A delete that comes after this look settles its relations itself.
+    if (after.deletedAt == null && (await anyDeleted(firestore, self, other)))
+      await settleRelation(firestore, self, other);
     await recomputeBlockers(firestore, self);
     if (!changed) return;
     logger.debug('relation synced', {
