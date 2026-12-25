@@ -47,7 +47,7 @@ The proposal is a good base: a small tab set, My Tasks as home, progressive disc
 | 6 | Task detail **always shows Status, Due date and Priority** rows (Assignees from M2). Secondary items (Tags since KD-4, Start date, Subtasks, Checklist, Relations, Attachments, Time spent) hide until added. | Hiding all empty rows makes the screen change shape between tasks, so people can't learn where things are. |
 | 7 | **"My Tasks" in M1 includes unassigned tasks you created.** | In a solo M1 app nothing is assigned, so the proposal's default tab would be empty while the user has tasks. Needs one denormalised field (section 18). |
 | 8 | Board: one column per screen with a peek, plus a **status strip** at the top to jump between statuses, and a non-drag **"Move to"** action everywhere. | Paging alone gets lost past 4 statuses. WCAG 2.2 (2.5.7) requires a non-drag alternative. |
-| 9 | **Long-press on a card lifts it; letting go without moving opens the context menu.** One gesture, two outcomes, as on iOS home screen and Files. | The proposal gave long-press to both drag and quick actions without saying how they coexist. |
+| 9 | **Long-press on a card lifts it; letting go without moving selects it (KD-57; it opened the context menu before).** One gesture, two outcomes, as on iOS home screen and Files. | The proposal gave long-press to both drag and quick actions without saying how they coexist. |
 | 10 | Create is a **floating "+" button on both platforms** (bottom-right, above the tab bar), contextual per tab. | Keeps the old app's identity, sits under the thumb, and avoids stacking an iOS toolbar on top of a tab bar. |
 | 11 | "Invite on WhatsApp" after assigning someone not on Karyavali is an **inline banner in the task**, not an interruption. | The assignment already worked; the invite is a nice-to-have, so it should not block. |
 | 12 | Checklist items use **square** checkboxes; tasks and subtasks use **circles**. | Keeps the three ways to split work (decision #9) visually distinct. |
@@ -66,7 +66,7 @@ The proposal is a good base: a small tab set, My Tasks as home, progressive disc
 | Project header | Name, colour, facepile | Agree | Facepile appears only when the project has 2 or more members (M2). In M1 it is never shown. |
 | View switcher | Segmented Board · List, later "More views" | Agree | Segmented control in M1–M3; since F-5f (2026-12-12) the views are a "View" group in the J3 ⋯ menu. The last view used per project is remembered; none stored opens List (F-5a). |
 | Board on a phone | One column per screen with peek | Agree, add | Status strip to jump; ghost "Add status" page at the end; auto-page while dragging near the edge. |
-| Long-press | Quick actions | Clarify | Long-press lifts; release without moving shows the context menu. |
+| Long-press | Quick actions | Clarify | Long-press lifts; release without moving selects the card (9.9a); right-click shows the context menu. |
 | Quick filters | Chips: Mine, Due soon, tags | Adjust | M1 chips: Due soon, Overdue, High priority, then the project's tags. "Mine" arrives in M2 when there are other people. A "Filter" chip opens the full sheet. |
 | Task detail container | Full-height sheet | Change | Push. Tab bar hides on detail (as in Messages) to free room for the comment composer later. |
 | Task detail hierarchy | Title, status, rows, "Add details", description, collapsed sections, Comments · History | Mostly agree | Fixed core rows (change 6). Subtasks and Checklist are expanded, not collapsed, when present: they are what you came for. M1 shows History alone; Comments · History segmented from M2. |
@@ -368,13 +368,13 @@ Variants:
 ### F3. Move a card, and complete a task with an open blocker (M1 move, M2 blocker)
 
 Drag path:
-1. **J3 Board view.** Long-press a card for 300 ms. It lifts (scale 1.03, shadow), a light haptic fires. The context menu does **not** open as long as the finger moves more than 8 pt.
+1. **J3 Board view.** Long-press a card for 300 ms. It lifts (scale 1.03, shadow), a light haptic fires. Selecting does **not** start as long as the finger moves more than 8 pt.
 2. Drag towards the right edge. Within 24 pt of the edge, the board pages to the next column after 400 ms; a selection haptic fires each time the target column changes. The status strip highlights the column under the finger.
 3. Drop between two cards. A placeholder gap shows where it will land. The card settles (spring, 220 ms); medium haptic. History later shows "You moved this from Doing to Done".
-4. If the card is released without moving: the context menu opens instead (Open, Move to, Pin, Archive, Delete).
+4. If the card is released without moving: selecting starts with it ticked (9.9a). Pin, Archive and Delete are then in More.
 
 Non-drag path (also the screen-reader path):
-1. Card context menu → "Move to" → T4 Status picker listing statuses grouped by type, current one ticked.
+1. Hold the card → "Change Status" in the bar (9.9a), or right-click → "Move to" → T4 Status picker listing statuses grouped by type, current one ticked.
 2. Or in T3 tap the Status pill, or tap the completion circle (moves to the first Done status of the project).
 3. VoiceOver/TalkBack: custom actions on every card: "Move to {status}" for each status, "Complete", "Pin", "Open".
 
@@ -387,8 +387,8 @@ Completing with an open blocker (M2):
 
 Variants:
 - **Sorted view:** when the project is sorted by anything other than "Manual", reordering inside a column is off. Dragging still moves between columns; the card lands in its sorted place. Footnote under the chips: "Sorted by Due date. Drag to reorder is off."
-- **Viewer:** long-press opens the menu with Open only; drag does nothing; the menu explains "You can view this project but not change it."
-- **Viewer assigned to the task (M2, 12.1):** the menu adds "Move to" and "Complete" for that card only; drag stays off for Viewers so the board behaves the same on every card.
+- **Viewer:** holding a card selects it, with Open and Pin in More; drag does nothing; the right-click menu explains "You can view this project but not change it."
+- **Viewer assigned to the task (M2, 12.1):** the bar has Change Status and Complete for that card (the right-click menu "Move to" and "Complete"); drag stays off for Viewers so the board behaves the same on every card.
 - **Offline:** identical; the move is saved on the phone.
 
 ### F4. Open a task, comment with an @mention, read History (M2)
@@ -653,6 +653,55 @@ Every target is 48 dp. **Filter sheet:** "Saved filters" first (12.14), then the
 | Saved filters | First, as a filled group (12.14): bookmark icon and name, `--primary` with a check when on; Move up, Move down and ⋯ beside the row (under it at large text) |
 
 testIDs: `{place}.search-input`, `{place}.search-clear`, `{place}.filter-button`, `{place}.sort-button` (place: `project`, `my-tasks`, `projects`, `search`; Search keeps `search.input` / `search.clear` for its box); `sort.sheet`, `sort.done`; `saved-filter.item-{filterId}`, `saved-filter.up-{filterId}`, `saved-filter.down-{filterId}`, `saved-filter.more-{filterId}`.
+
+### 9.9a Selecting tasks and the selection bar (KD-48, KD-57)
+
+Select many tasks, then change them at once. Design and all 16 actions: `../rfcs/KD-48-bulk-actions.md`. Built so far: Change Status, Complete / Reopen. Used by J3 (List, Board, Swimlanes, Table), T1 My Tasks and X1 Search. Calendar (J15) has no selecting.
+
+| Starts with | Where | Ticked at the start |
+|---|---|---|
+| Hold a task and let go | Touch, every width. On the Board, hold and move still drags | That task |
+| "Select" button at the end of the 9.9 row | Windows 600 or wider | Nothing |
+| "Select" in the right-click menu, after "Open" | Mouse, keyboard menu key | That task |
+| Screen reader action "Select" on the row or card | Everywhere | That task |
+
+It stops with "×" (label "Stop selecting"), with Back (the browser's Back on web), and when an action has started. Closing a sheet or an alert keeps the selection.
+
+**Bar (`BulkBar`).** Takes the place of the 9.9 bar at the same height, 48: `--primary-tint` fill, `--primary` edge, radius 12. "×" · "{n} selected" with "Filtered · {n}" under it while a filter or search is on · actions · More. In List and Table it stays fixed at the top instead of scrolling with the header.
+
+| Width of the bar | Shows |
+|---|---|
+| Under 340 | Icons; "Filtered" without a number |
+| 340 to 639 | Icons; "Filtered · {n}" |
+| 640 and wider | Icons with words, "Select all {n}", "Filtered · {n} of {m} tasks shown"; no More unless it has something |
+| Text at 130% and above | Two lines: count, then the icon buttons, right-aligned, as the 9.9 bar does |
+
+**More** (sheet): "Select all {n} shown" (narrow bars). With exactly one task ticked also the rest of that task's menu: Open or Open original, Pin, Move up, Move down, Archive, Remove from {project}, Delete. With tasks of several projects a footnote says why Change Status is missing: "To change the Status, select tasks from one project only."
+
+**While selecting**
+- Anywhere on a row, card or Table row ticks or unticks it. Nothing opens, no Table cell picker, no swipe, no drag.
+- The completion circle is replaced by a round tick (24, `--primary` when ticked); on cards it sits at the top right. A ticked row or card has a `--primary-tint` fill, a ticked card also a `--primary` edge.
+- "Select all" in each group header, Board column and Swimlanes cell, for the tasks shown there.
+- "+" is hidden, "Add task" is dimmed in place, the header ⋯ is disabled.
+- A task that stops matching the filter leaves the selection. Folded groups count as shown.
+- Shift-click (web; List, Table, My Tasks, Search) ticks every visible row between the last ticked one and this one.
+- Viewers can select; they see only the actions they may use.
+
+**Actions.** An action shows when at least one ticked task allows it. Complete becomes Reopen when all are done. One ticked task takes the ordinary path of that task (same alerts, same notification). For two or more, one alert comes first when some would be skipped, are Blocked, or still wait for other people's part: "Change 4 of 6 tasks?" with one line per reason. Tasks already in that Status are "need no change".
+
+| After | Message |
+|---|---|
+| All saved | "Changed 4 tasks", with " · 2 skipped" |
+| More than 100 tasks | "Saving 300 of 1,240 tasks" until the server has them all |
+| Some refused | "Changed 1,140 tasks. 100 couldn't be changed." · "Try again" (selects those). Stays until dismissed |
+
+No Undo (K9). Offline it works the same; the rest is saved when the app is open and online again.
+
+**Tasks behind an Inbox row.** A row about several tasks opens "Tasks", a list of them however many there are; each opens its task. One task in the change gives the ordinary row.
+
+Accessibility: on phones a row or card has role checkbox with its checked state; on web it stays the same button with `aria-pressed`, so keyboard focus is not lost when selecting starts. The count is a polite live region. Space or Enter ticks. Every icon button has its label.
+
+testIDs: `{place}.select-button`, `bulk.bar`, `bulk.stop`, `bulk.count`, `bulk.filtered`, `bulk.select-all`, `bulk.select-all-{group}`, `bulk.complete`, `bulk.change-status`, `bulk.more`, `bulk.more-sheet`, `bulk.status-sheet`, `bulk.tick-{taskId}`, `bulk.confirm`, `bulk.confirm-cancel`, `task-menu.select`, `bulk-list.screen`, `bulk-list.row-{taskId}`.
 
 ---
 
@@ -919,7 +968,7 @@ Section headers: the group header (9.2), uppercase `caption` with letter-spacing
 | Loading first time | Skeleton rows |
 | Offline | Subtitle line only |
 
-Interactions: tap row → T3 (push). Circle → complete (9.2). Long-press → menu: "Open", "Move to", "Pin"/"Unpin", "Open project", "Delete". Pull-to-refresh: none (data is live).
+Interactions: tap row → T3 (push). Circle → complete (9.2). Long-press → selecting (9.9a); right-click → the List's menu. Pull-to-refresh: none (data is live).
 
 ### J1 Projects
 
@@ -987,7 +1036,7 @@ Two views share one screen. Pushed from J1; tab bar visible.
 | Region | Content | Behaviour |
 |---|---|---|
 | Sections | One per status in board order: group header (9.2) = "NAME · n" + trailing collapse chevron, over a rounded group of rows | Collapsed state remembered per project. Done-type sections start collapsed when they hold more than 5 tasks |
-| Rows | 9.2 rows | Drag handle appears in Manual sort only, via long-press-and-drag (same as board) |
+| Rows | 9.2 rows | Long-press selects (9.9a); order changes with "Move up" / "Move down" in More or the right-click menu |
 | Last row of the group | "Add task" (plus icon) | → T2 New task with this status |
 
 Group by (from J4) can replace status sections with Priority, Due date, Tag or None.
@@ -3306,7 +3355,8 @@ Rule: a feature appears only in the milestone that ships it. No disabled "coming
 |---|---|---|
 | Tap | Card / row | Open task (push) |
 | Long-press (300 ms) then move | Card / row (Manual sort) | Drag |
-| Long-press and release | Card / row / project row | Context menu (iOS: native context menu with preview; Android: popup menu anchored to the item) |
+| Long-press and release | Task card / task row | Selects it (9.9a). Calendar rows keep their menu |
+| Long-press and release | Project row | Context menu (iOS: native context menu with preview; Android: popup menu anchored to the item) |
 | Swipe left/right on board content | Board | Page between columns (snap) |
 | Swipe on row | List view, My Tasks, Projects | Swipe actions (9.2) |
 | Edge swipe / back gesture | Everywhere pushed | Back. Android 14+: predictive back animation supported; sheets close with predictive back too |
@@ -3745,6 +3795,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | Number changed (local) | You (written by the app) | — | — | **{name}**'s number changed. Review | Inbox only |
 | Nudged (KD-39) | Assignees on Karyavali whose part is not done, except the person who nudges (anyone who can change the task's Status, members or not); never the rest of the #7 set | {actor} nudged you | {task} · {project} · Due {date} | **{actor}** nudged you: **{task}** | Due date reminders (Reminders channel) |
 | Nudged about several tasks (KD-49 "Nudge everyone") | Each person on Karyavali with open tasks in the project whose part is not done, except the person who nudges; ONE row and push per person, however many tasks | {actor} nudged you | {n} tasks in {project} (one task: {task} · {project} · Due {date}) | **{actor}** nudged you about {n} tasks in **{project}** (one task: **{actor}** nudged you about **{task}** in **{project}**) | Due date reminders (Reminders channel) |
+| Several tasks moved or completed in one change (KD-57) | Whoever would be told about each task singly; ONE row and push per person for the whole change. One task for that person: today's row for it | {actor} · {n} tasks | The first titles | **{actor}** moved {n} tasks to **{status}** / changed the Status of {n} tasks (several Statuses) / completed {n} tasks. Opens the list of those tasks (9.9a) | Task status |
 
 Never notified: reactions, relations, attachments added outside a comment, cover changes, part done or not done, completion mode changes, History-only edits (title, dates, priority, tags, notes, checklist).
 

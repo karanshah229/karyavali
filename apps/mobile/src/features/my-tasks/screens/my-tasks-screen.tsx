@@ -30,6 +30,15 @@ import {
   queryToMyTasks,
   sameQuery,
 } from '@/features/board/domain/saved-filter-query';
+import {
+  BKS,
+  BulkBar,
+  SelectButton,
+  SelectionContext,
+  selectionKey,
+  useSelecting,
+} from '@/features/bulk';
+import { useCrossProjectSelection } from '@/features/bulk/hooks/use-cross-project-selection';
 import { WelcomeCard } from '@/features/inbox/components/welcome-card';
 import { useTaskCompletion } from '@/features/tasks/components/completion-gate';
 import { NewTaskFab } from '@/features/tasks/components/new-task-fab';
@@ -45,7 +54,7 @@ import { taskHref } from '@/features/tasks/navigation';
 import { newTaskHref } from '@/features/tasks/new-task';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useRouter } from '@/hooks/use-router';
-import { formatDate, plural } from '@/i18n';
+import { fmt, formatDate, plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
@@ -195,6 +204,34 @@ export function MyTasksScreen() {
       searching,
     ],
   );
+  // KD-48 selecting: folded sections count as shown, like the number in the Filter sheet.
+  const isTaskItem = (i: MyTasksItem) => (i.type === 'task' ? [i.task] : []);
+  const rowTasks = React.useMemo(() => items.flatMap(isTaskItem), [items]);
+  const shownTasks = React.useMemo(
+    () =>
+      buildMyTasks({
+        tasks: searchedTasks,
+        pid,
+        projectNames,
+        pinned,
+        nowMs,
+        options,
+        completedExpanded,
+        waitingExpanded: true,
+      }).flatMap(isTaskItem),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [searchedTasks, pid, projectNames, pinned, options, completedExpanded],
+  );
+  const bulk = useCrossProjectSelection({
+    shown: shownTasks,
+    rows: rowTasks,
+    tasks: visibleTasks,
+    projectsById,
+    taskOnly: taskOnlyProjects,
+    completion,
+  });
+  const { selection } = bulk;
+  const openMenu = React.useEffectEvent(bulk.openMenu);
   const empty = loading ? null : myTasksEmptyState(visibleTasks, items, options, searching);
   // Open tasks on screen, collapsed sections included (Filter sheet footer).
   const openCount = items.reduce(
@@ -244,9 +281,10 @@ export function MyTasksScreen() {
   );
 
   const renderItem = React.useCallback(
-    ({ item, position, first }: RenderArgs) => (
+    ({ item, group, position, first }: RenderArgs) => (
       <Item
         item={item}
+        group={group}
         position={position}
         first={first}
         projectsById={projectsById}
@@ -255,6 +293,7 @@ export function MyTasksScreen() {
         nowMs={nowMs}
         onOpen={open}
         onToggle={toggle}
+        onMenu={openMenu}
         onToggleCompleted={() => setCompletedExpanded((v) => !v)}
         onToggleWaiting={() => setWaitingExpanded((v) => !v)}
         onToggleSection={(key) => {
@@ -267,131 +306,152 @@ export function MyTasksScreen() {
     [projectsById, pinned, lingering, open, toggle, directory, pid],
   );
 
+  const filtered = searching || options.show !== 'mine';
   return (
-    <View testID={TestIds.myTasks.screen} className="flex-1 bg-background">
-      {/* F-4c: "My Tasks" left (the stack title), today's date right; no settings button (D3). */}
-      <Stack.Screen
-        options={{
-          headerRight: () => (
-            <Text
-              testID={TestIds.myTasksList.date}
-              variant="subhead"
-              numberOfLines={1}
-              maxFontSizeMultiplier={1.5}
-              accessibilityLabel={formatToday(new Date(nowMs))}
-              className="px-2 text-muted-foreground"
-            >
-              {formatTodayShort(new Date(nowMs))}
-            </Text>
-          ),
-        }}
-      />
-      {/* Offline line only. */}
-      <TabSubtitle />
-
-      {empty === 'firstRun' || (loading && tasks.length === 0) ? null : (
-        <SearchFilterBar
-          className="mx-gutter mb-stack"
-          search={search}
-          onSearchChange={setSearch}
-          placeholder={M.searchPlaceholder}
-          searchLabel={M.searchLabel}
-          testIDs={searchFilterBarTestIDs('my-tasks')}
-          onFilterPress={() => setFilterOpen(true)}
-          filterCount={filterCount}
-          activeSavedFilter={activeSaved?.name ?? null}
-          onSortPress={() => setSortOpen(true)}
-          activeSort={sortParts.length ? sortParts.join(' · ') : null}
-        />
-      )}
-      {/* M2b: one-time card for a dormant person's first sign-in (12.13). */}
-      <WelcomeCard />
-      {loading && tasks.length === 0 ? (
-        <View testID={TestIds.myTasksList.skeleton}>
-          <TaskRowsSkeleton count={4} />
-        </View>
-      ) : empty === 'firstRun' ? (
-        <EmptyState
-          icon={ListChecks}
-          title={M.firstRunTitle}
-          body={M.firstRunBody}
-          titleTestID={TestIds.myTasks.emptyTitle}
-          action={{
-            label: M.firstRunButton,
-            testID: TestIds.myTasksList.addFirstTask,
-            onPress: () => router.push(newTaskHref()),
+    <SelectionContext.Provider value={selection}>
+      <View testID={TestIds.myTasks.screen} className="flex-1 bg-background">
+        {/* F-4c: "My Tasks" left (the stack title), today's date right; no settings button (D3). */}
+        <Stack.Screen
+          options={{
+            headerRight: () => (
+              <Text
+                testID={TestIds.myTasksList.date}
+                variant="subhead"
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.5}
+                accessibilityLabel={formatToday(new Date(nowMs))}
+                className="px-2 text-muted-foreground"
+              >
+                {formatTodayShort(new Date(nowMs))}
+              </Text>
+            ),
           }}
         />
-      ) : empty === 'allDone' || empty === 'noneCreated' || empty === 'noneFromOthers' ? (
-        <View className="flex-1">
-          <EmptyState
-            icon={PartyPopper}
-            title={emptyText(empty).title}
-            body={emptyText(empty).body}
-            testID={TestIds.myTasksList.emptyAllDone}
-          />
-          {items.length > 0 ? <List items={items} renderItem={renderItem} /> : null}
-        </View>
-      ) : empty === 'noMatch' ? (
-        <View className="flex-1">
-          <EmptyState
-            icon={SearchX}
-            title={M.noMatchTitle}
-            body={M.noMatchBody}
-            testID={TestIds.myTasksList.noMatch}
-            action={{ label: SFB.clearSearch, onPress: () => setSearch('') }}
-          />
-          {items.length > 0 ? <List items={items} renderItem={renderItem} /> : null}
-        </View>
-      ) : (
-        <List items={items} renderItem={renderItem} />
-      )}
+        {/* Offline line only. */}
+        <TabSubtitle />
 
-      <MyTasksFilterSheet
-        open={filterOpen}
-        onClose={() => setFilterOpen(false)}
-        options={options}
-        onChange={options.set}
-        onReset={options.reset}
-        count={openCount}
-        saved={{
-          items: saved.place,
-          activeId: activeSaved?.id ?? null,
-          onApply: (id) => {
-            const f = saved.place.find((x) => x.id === id);
-            if (f) options.set(queryToMyTasks(f.query));
-          },
-          // F-5e: tapping the selected one clears it (back to the default view).
-          onClear: () => options.reset(),
-          onMove: (id, direction) => moveSavedFilterDoc(saved.place, { id }, direction),
-          onOptions: (id) => {
-            const f = saved.place.find((x) => x.id === id);
-            if (!f) return;
+        {selection.active ? (
+          <BulkBar
+            {...bulk.bar}
+            className="mx-gutter mb-stack"
+            filter={filtered ? { shown: shownTasks.length, total: visibleTasks.length } : null}
+          />
+        ) : empty === 'firstRun' || (loading && tasks.length === 0) ? null : (
+          <SearchFilterBar
+            className="mx-gutter mb-stack"
+            search={search}
+            onSearchChange={setSearch}
+            placeholder={M.searchPlaceholder}
+            searchLabel={M.searchLabel}
+            testIDs={searchFilterBarTestIDs('my-tasks')}
+            onFilterPress={() => setFilterOpen(true)}
+            filterCount={filterCount}
+            activeSavedFilter={activeSaved?.name ?? null}
+            onSortPress={() => setSortOpen(true)}
+            activeSort={sortParts.length ? sortParts.join(' · ') : null}
+            trailing={
+              shownTasks.length > 0 ? (
+                <SelectButton place="my-tasks" onPress={() => selection.start()} />
+              ) : null
+            }
+          />
+        )}
+        {/* M2b: one-time card for a dormant person's first sign-in (12.13). */}
+        <WelcomeCard />
+        {loading && tasks.length === 0 ? (
+          <View testID={TestIds.myTasksList.skeleton}>
+            <TaskRowsSkeleton count={4} />
+          </View>
+        ) : empty === 'firstRun' ? (
+          <EmptyState
+            icon={ListChecks}
+            title={M.firstRunTitle}
+            body={M.firstRunBody}
+            titleTestID={TestIds.myTasks.emptyTitle}
+            action={{
+              label: M.firstRunButton,
+              testID: TestIds.myTasksList.addFirstTask,
+              onPress: () => router.push(newTaskHref()),
+            }}
+          />
+        ) : empty === 'allDone' || empty === 'noneCreated' || empty === 'noneFromOthers' ? (
+          <View className="flex-1">
+            <EmptyState
+              icon={PartyPopper}
+              title={emptyText(empty).title}
+              body={emptyText(empty).body}
+              testID={TestIds.myTasksList.emptyAllDone}
+            />
+            {items.length > 0 ? <List items={items} renderItem={renderItem} /> : null}
+          </View>
+        ) : empty === 'noMatch' ? (
+          <View className="flex-1">
+            <EmptyState
+              icon={SearchX}
+              title={M.noMatchTitle}
+              body={M.noMatchBody}
+              testID={TestIds.myTasksList.noMatch}
+              action={{ label: SFB.clearSearch, onPress: () => setSearch('') }}
+            />
+            {items.length > 0 ? <List items={items} renderItem={renderItem} /> : null}
+          </View>
+        ) : (
+          <List items={items} renderItem={renderItem} />
+        )}
+
+        <MyTasksFilterSheet
+          open={filterOpen}
+          onClose={() => setFilterOpen(false)}
+          options={options}
+          onChange={options.set}
+          onReset={options.reset}
+          count={openCount}
+          saved={{
+            items: saved.place,
+            activeId: activeSaved?.id ?? null,
+            onApply: (id) => {
+              const f = saved.place.find((x) => x.id === id);
+              if (f) options.set(queryToMyTasks(f.query));
+            },
+            // F-5e: tapping the selected one clears it (back to the default view).
+            onClear: () => options.reset(),
+            onMove: (id, direction) => moveSavedFilterDoc(saved.place, { id }, direction),
+            onOptions: (id) => {
+              const f = saved.place.find((x) => x.id === id);
+              if (!f) return;
+              setFilterOpen(false);
+              runAfterSheetsClose(() => savedManager.openManage(f));
+            },
+          }}
+          canSaveFilter={canSaveFilter}
+          onSaveFilter={() => {
             setFilterOpen(false);
-            runAfterSheetsClose(() => savedManager.openManage(f));
-          },
-        }}
-        canSaveFilter={canSaveFilter}
-        onSaveFilter={() => {
-          setFilterOpen(false);
-          runAfterSheetsClose(() => savedManager.openSave(myTasksSummary(options, M.options)));
-        }}
-      />
-      <MyTasksSortSheet
-        open={sortOpen}
-        onClose={() => setSortOpen(false)}
-        options={options}
-        onChange={options.set}
-      />
-      {savedManager.element}
-      <NewTaskFab testID={TestIds.myTasksList.fab} />
-      {completion.element}
-    </View>
+            runAfterSheetsClose(() => savedManager.openSave(myTasksSummary(options, M.options)));
+          }}
+        />
+        <MyTasksSortSheet
+          open={sortOpen}
+          onClose={() => setSortOpen(false)}
+          options={options}
+          onChange={options.set}
+        />
+        {savedManager.element}
+        {selection.active ? null : <NewTaskFab testID={TestIds.myTasksList.fab} />}
+        {bulk.element}
+        {completion.element}
+      </View>
+    </SelectionContext.Provider>
   );
 }
 
 /** Where an item sits: its rounded-group position (task rows) and whether it is the first header. */
-type RenderArgs = { item: MyTasksItem; position?: GroupPosition; first?: boolean };
+type RenderArgs = {
+  item: MyTasksItem;
+  /** The rows of its section. */
+  group: readonly MyTasksItem[];
+  position?: GroupPosition;
+  first?: boolean;
+};
 
 function emptyText(state: 'allDone' | 'noneCreated' | 'noneFromOthers') {
   if (state === 'noneCreated') return { title: M.options.created, body: M.noneCreated };
@@ -422,12 +482,13 @@ function List({
       renderItem={({ item, index, section }) =>
         renderItem({
           item,
+          group: section.data,
           position: groupPosition(isTask(section.data[index - 1]), isTask(section.data[index + 1])),
           first: index === 0,
         })
       }
       renderSectionHeader={({ section }) =>
-        renderItem({ item: section.header, first: section.key === firstKey })
+        renderItem({ item: section.header, group: section.data, first: section.key === firstKey })
       }
       // Sticky headers bound to their own section (Android defaults to off).
       stickySectionHeadersEnabled
@@ -439,6 +500,7 @@ function List({
 
 type ItemProps = {
   item: MyTasksItem;
+  group: readonly MyTasksItem[];
   /** Task rows: place in their rounded group. */
   position?: GroupPosition;
   /** Headers: the first one under the toolbar; day labels: the first item of the section. */
@@ -449,6 +511,7 @@ type ItemProps = {
   nowMs: number;
   onOpen(task: TaskDoc): void;
   onToggle(task: TaskDoc): void;
+  onMenu(task: TaskDoc): void;
   onToggleCompleted(): void;
   onToggleWaiting(): void;
   /** F-4a: fold or unfold Overdue / No due date. */
@@ -458,6 +521,7 @@ type ItemProps = {
 
 function Item({
   item,
+  group,
   position = 'only',
   first,
   projectsById,
@@ -466,11 +530,24 @@ function Item({
   nowMs,
   onOpen,
   onToggle,
+  onMenu,
   onToggleCompleted,
   onToggleWaiting,
   onToggleSection,
   directory,
 }: ItemProps) {
+  const { selecting, selection } = useSelecting();
+  const selectAll = (title: string, key: string) => {
+    const keys = group.flatMap((i) => (i.type === 'task' ? [selectionKey(i.task)] : []));
+    return selecting && keys.length > 0
+      ? {
+          label: BKS.selectAll,
+          accessibilityLabel: fmt(BKS.selectAllIn, { group: title }),
+          testID: TestIds.bulk.selectAllIn(key),
+          onPress: () => selection?.add(keys),
+        }
+      : null;
+  };
   if (item.type === 'header') {
     // F-4a: Overdue and No due date fold (tap the header); the count stays in the header.
     const overdue = item.tone === 'overdue';
@@ -490,6 +567,7 @@ function Item({
         tone={overdue ? 'destructive' : 'default'}
         icon={overdue ? CircleAlert : item.taskOnly ? UserRound : undefined}
         accessibilityLabel={label}
+        action={selectAll(item.title, key)}
         {...(item.collapsible
           ? {
               expanded,
@@ -525,6 +603,7 @@ function Item({
         count={item.count}
         first={first}
         expanded={item.expanded}
+        action={selectAll(title, item.type)}
         onToggle={item.type === 'waiting' ? onToggleWaiting : onToggleCompleted}
         accessibilityLabel={plural(
           item.count,
@@ -553,6 +632,7 @@ function Item({
         nowMs={nowMs}
         onOpen={onOpen}
         onToggle={onToggle}
+        onMenu={onMenu}
         assignees={task.assigneeIds.map((id) => directory.person(id))}
       />
     </GroupItem>

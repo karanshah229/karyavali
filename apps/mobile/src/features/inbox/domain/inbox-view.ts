@@ -6,6 +6,7 @@
 import {
   MENTION_INBOX_TYPES,
   stripMarkdown,
+  TASK_LIST_INBOX_TYPES,
   type InboxItem,
   type InboxMeta,
   type InboxType,
@@ -34,6 +35,8 @@ export type InboxTarget =
   | { kind: 'project'; projectId: string }
   /** KD-49 nudge about several tasks: J3 with the People filter set to me. */
   | { kind: 'project-mine'; projectId: string }
+  /** KD-48: a bulk change → the list of those tasks. */
+  | { kind: 'task-list'; itemId: string }
   /** M4: a paused rule → J21 (Owner); a stopped import → P13 with "Try again". */
   | { kind: 'rule'; projectId: string; ruleId: string }
   | { kind: 'import'; importId: string }
@@ -186,6 +189,15 @@ export function eventSegments(
       return (meta.taskCount ?? 1) > 1
         ? segmentsOf(S.nudged_tasks, { actor, project, n: formatNumber(meta.taskCount ?? 0) })
         : segmentsOf(S.nudged_tasks_one, { actor, task, project });
+    case 'status_moved_tasks': {
+      // KD-48: one row per person; no Status name when the tasks went to different ones.
+      const n = formatNumber(meta.taskCount ?? 0);
+      return meta.statusName
+        ? segmentsOf(S.status_moved_tasks, { actor, n, status: meta.statusName })
+        : segmentsOf(S.status_moved_tasks_mixed, { actor, n });
+    }
+    case 'completed_tasks':
+      return segmentsOf(S.completed_tasks, { actor, n: formatNumber(meta.taskCount ?? 0) });
     case 'import_assigned':
       return segmentsOf(S.import_assigned, { actor, project, n: meta.written ?? meta.total ?? 0 });
     case 'import_done':
@@ -317,6 +329,8 @@ export function targetOf(
     return item.meta?.taskOnly
       ? { kind: 'my-tasks' }
       : { kind: 'project-mine', projectId: item.projectId };
+  if (TASK_LIST_INBOX_TYPES.includes(item.type) && item.id)
+    return { kind: 'task-list', itemId: item.id };
   if (item.type === 'import_stopped' && item.meta?.importId)
     return { kind: 'import', importId: item.meta.importId };
   if (item.taskId && item.projectId && item.type !== 'removed_from_project')

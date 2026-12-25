@@ -155,6 +155,9 @@ Server time only (decided): offline edits appear at sync time.
 | `shareTemplates/{id}`, `shareTemplateUses/{id}` | WhatsApp templates and where each is used (see "WhatsApp templates") | F-4d ix |
 | `nudges/{taskId}` | this person's last Nudge of a task `{projectId, taskId, at, dayKey, timeZone, recipientIds, via?}`; `via: 'tasks'` when written by a nudge of several tasks (KD-49). Server-written (`nudgeTask`, `nudgeProject`), owner-readable | KD-39 |
 | `projectNudges/{projectId}` | this person's last "Nudge everyone" of a project `{projectId, at, dayKey, timeZone, recipientIds, taskCount}` (once per project per day). Server-written (`nudgeProject`), owner-readable | KD-49 |
+| `bulkChanges/{bulkId}` | one bulk change of tasks `{action, expected, state, createdAt, updatedAt}`, written by the app before the first group of tasks; the app may only lower `expected` (to 0). Deleted after 7 days | KD-57 |
+| `bulkChanges/{bulkId}/parts/{projectId}~{taskId}` | the notifications planned for one task; server only, closed to clients | KD-57 |
+| `inbox/{id}/taskPages/{00000…}` | the tasks behind an Inbox row about several tasks, 300 per page, server-written, owner-readable | KD-57 |
 
 ### Realtime Database (presence only)  (M3)
 
@@ -546,6 +549,14 @@ Kept: tasks, comments, reactions, attachments, time logs and History they wrote 
 | Calendar | `tasks where dueAt in range` |
 | Inbox | `inbox order by createdAt desc` |
 | Due reminders | scheduled Function every 15 min: collection group `tasks` live, not done, `dueAt` in a window; per person `remindedFor` (M2b) |
+
+## Bulk changes (KD-48, slice 2, KD-57)
+
+- `tasks.bulkId` (optional string): the last bulk change that wrote the task. Bookkeeping: no History entry; Move and Make a copy do not carry it over. Allowed for everyone who may make the change itself.
+- `onTaskWrite` treats a write as bulk only when `bulkId` changed in it and `people/{lastModifiedBy}/bulkChanges/{bulkId}` exists. It then stores the planned notifications as a part instead of sending them. History, subtask counts, repeats and rules run as for a single change.
+- When as many parts as `expected` are in, or nothing new came for 15 minutes (existing schedule), one function takes a lease on the change and sends one Inbox row and at most one push per person. Row ids come from the change, so a retry sends nothing twice.
+- Inbox types `status_moved_tasks` and `completed_tasks`, category `status`, not mergeable. A person with one task in the change gets the ordinary single type.
+- Who and what is allowed: `planBulk()` in `packages/shared/src/bulk.ts`, used by the bar and by the check after a refusal. The app writes groups of 100 per project.
 
 ## Security rules (summary)
 

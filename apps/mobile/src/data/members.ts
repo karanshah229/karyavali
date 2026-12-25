@@ -2,6 +2,7 @@ import {
   collection,
   doc,
   limit,
+  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
@@ -191,6 +192,47 @@ export function useProjectRole(project: ProjectDoc | null | undefined): {
       loading: !!project && !isOwner && membership.loading,
     };
   }, [pid, project, membership.data, membership.loading, isOwner]);
+}
+
+const NO_ROLES: ReadonlyMap<string, Role> = new Map();
+
+/**
+ * My role in many projects at once (KD-48: tasks of several projects selected together). Listens
+ * only while `enabled`; the projects I own need no read. A role that hasn't arrived is missing
+ * from the map.
+ */
+export function useMyRoles(
+  projects: readonly Pick<ProjectDoc, 'id' | 'ownerId'>[],
+  enabled: boolean,
+): ReadonlyMap<string, Role> {
+  const pid = usePid();
+  const [read, setRead] = React.useState(NO_ROLES);
+  const others = projects
+    .filter((p) => p.ownerId !== pid)
+    .map((p) => p.id)
+    .sort()
+    .join('|');
+  React.useEffect(() => {
+    if (!enabled || !pid || !others) return;
+    const stops = others.split('|').map((projectId) =>
+      onSnapshot(
+        doc(db(), paths.member(projectId, pid)),
+        (snap) => {
+          const data = snap.data() as Partial<Member<TimestampLike>> | undefined;
+          if (!data) return;
+          const { role } = toMemberDoc(pid, data, { pending: false, fromCache: false });
+          setRead((m) => (m.get(projectId) === role ? m : new Map(m).set(projectId, role)));
+        },
+        () => undefined,
+      ),
+    );
+    return () => stops.forEach((stop) => stop());
+  }, [enabled, pid, others]);
+  return React.useMemo(() => {
+    const roles = new Map(read);
+    for (const p of projects) if (p.ownerId === pid) roles.set(p.id, 'owner');
+    return roles;
+  }, [read, projects, pid]);
 }
 
 // ---------- writes ----------

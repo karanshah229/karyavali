@@ -16,6 +16,7 @@ import { attachmentThumbPath } from '@karyavali/shared';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
+import { SelectTick } from '@/features/bulk/components/select-tick';
 import { AttachmentThumb } from '@/features/tasks/components/attachments/attachment-thumb';
 import { BlockedBadge, Facepile, ProgressRing } from '@/features/tasks/components/collab-bits';
 import { cn } from '@/lib/utils';
@@ -200,6 +201,8 @@ type TaskCardBodyProps = {
   /** Large text: up to 5 title lines instead of 3. */
   largeText?: boolean;
   lifted?: boolean;
+  /** KD-48, while selecting: ticked or not, at the top right. Null: not selecting. */
+  ticked?: boolean | null;
   className?: string;
 };
 
@@ -207,12 +210,19 @@ type TaskCardBodyProps = {
  * Card surface (ux-spec §9.1): `--card`, radius 12, padding 12, 1 pt border in light mode only.
  * Title muted in a Done status (no strikethrough on the board).
  */
-export function TaskCardBody({ info, largeText, lifted, className }: TaskCardBodyProps) {
+export function TaskCardBody({
+  info,
+  largeText,
+  lifted,
+  ticked = null,
+  className,
+}: TaskCardBodyProps) {
   return (
     <View
       className={cn(
         'gap-2 rounded-control border border-border bg-card p-3 dark:border-transparent',
         lifted && 'border-input bg-card dark:bg-accent',
+        ticked && 'border-primary bg-primary-tint dark:border-primary',
         info.linked?.stopped && 'opacity-60',
         className,
       )}
@@ -225,13 +235,18 @@ export function TaskCardBody({ info, largeText, lifted, className }: TaskCardBod
           style={{ width: '100%', height: 96 }}
         />
       ) : null}
-      <Text
-        variant="callout"
-        numberOfLines={largeText ? 5 : 3}
-        className={cn(info.category === 'done' && 'text-muted-foreground')}
-      >
-        {info.title}
-      </Text>
+      <View className="flex-row items-start gap-2">
+        <Text
+          variant="callout"
+          numberOfLines={largeText ? 5 : 3}
+          className={cn('flex-1', info.category === 'done' && 'text-muted-foreground')}
+        >
+          {info.title}
+        </Text>
+        {ticked === null ? null : (
+          <SelectTick ticked={ticked} testID={TestIds.bulk.tick(info.id)} />
+        )}
+      </View>
       <TaskMeta info={info} />
     </View>
   );

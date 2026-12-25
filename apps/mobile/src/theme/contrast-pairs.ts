@@ -29,6 +29,18 @@ export type ContrastPair = {
 const t = (fg: ColorToken, bg: ColorToken): ContrastPair => ({ fg, bg, min: AA.text });
 const ui = (fg: ColorToken, bg: ColorToken): ContrastPair => ({ fg, bg, min: AA.nonText });
 
+/** What a task row, card or Table row shows, on the tint it has while ticked (KD-57). */
+const TICKED: ContrastPair[] = [
+  t('destructive', 'primaryTint'),
+  t('statusNotStarted', 'primaryTint'),
+  t('statusInProgress', 'primaryTint'),
+  t('statusDone', 'primaryTint'),
+  t('priorityUrgent', 'primaryTint'),
+  t('priorityHigh', 'primaryTint'),
+  t('priorityMedium', 'primaryTint'),
+  t('priorityLow', 'primaryTint'),
+];
+
 function tagPairs(): ContrastPair[] {
   return TAG_NAMES.map((name) => {
     const cap = `${name[0]?.toUpperCase()}${name.slice(1)}`;
@@ -86,6 +98,7 @@ const LIGHT: ContrastPair[] = [
   ui('input', 'card'),
   ui('input', 'background'),
   ui('ring', 'card'),
+  ...TICKED,
   ...tagPairs(),
 ];
 
@@ -150,6 +163,7 @@ const DARK: ContrastPair[] = [
   t('statusDone', 'popover'),
   t('priorityHigh', 'popover'),
   t('warning', 'popover'),
+  ...TICKED,
   ...tagPairs(),
 ];
 

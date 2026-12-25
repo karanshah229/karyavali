@@ -12,6 +12,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import type { TaskDoc } from '@/data';
+import { BKS, selectionKey, SelectTick, useSelecting, useTicked } from '@/features/bulk/rows';
 import { CompletionCircle } from '@/features/tasks/components/task-bits';
 import {
   LinkedTaskTile,
@@ -20,6 +21,7 @@ import {
 } from '@/features/tasks/components/task-row';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { fmt } from '@/i18n';
+import { holdInputProps, withShift } from '@/lib/pointer-input';
 import { cn } from '@/lib/utils';
 
 import { BS } from '../strings';
@@ -56,8 +58,8 @@ type ListViewProps = {
 /**
  * List view (ux-spec J3, §9.2): one section per status (or per group from J4), collapsible; each
  * section is a `GroupHeader` over an inset rounded group of task rows, with "Add task" as the
- * group's last row (design-tokens §7.1). Long-press opens the same menu as cards (Move to, Move
- * up / down replace drag here).
+ * group's last row (design-tokens §7.1). Holding a row starts selecting (KD-48); a right-click
+ * opens the same menu as cards (Move to, Move up / down replace drag here).
  */
 export function ListView({
   sections,
@@ -76,6 +78,7 @@ export function ListView({
   }));
   const firstKey = sections[0]?.key;
   const refreshControl = usePullToRefresh();
+  const { selecting, selection } = useSelecting();
   // "Add task" is the last row of an open status group (audit F2).
   const hasAddRow = (s: ListSectionModel) => canEdit && !!s.columnId && !collapsed.has(s.key);
   return (
@@ -102,6 +105,16 @@ export function ListView({
             accessibilityHint={fmt(isCollapsed ? BS.expand : BS.collapse, {
               section: section.title,
             })}
+            action={
+              selecting && section.tasks.length > 0
+                ? {
+                    label: BKS.selectAll,
+                    accessibilityLabel: fmt(BKS.selectAllIn, { group: section.title }),
+                    testID: TestIds.bulk.selectAllIn(section.key),
+                    onPress: () => selection?.add(section.tasks.map(selectionKey)),
+                  }
+                : null
+            }
           />
         );
       }}
@@ -114,9 +127,15 @@ export function ListView({
             <Pressable
               testID={TestIds.listView.addTask(section.key)}
               onPress={() => section.columnId && onAddTask(section.columnId)}
+              // Stays in place, dimmed, so nothing jumps when selecting starts.
+              disabled={selecting}
               role="button"
+              accessibilityState={{ disabled: selecting }}
               accessibilityLabel={fmt(BS.addTaskLabel, { status: section.title })}
-              className="min-h-12 flex-row items-center pl-1 pr-gutter active:bg-accent"
+              className={cn(
+                'min-h-12 flex-row items-center pl-1 pr-gutter active:bg-accent',
+                selecting && 'opacity-40',
+              )}
               android_ripple={{ borderless: false }}
             >
               <View className="size-12 items-center justify-center">
@@ -161,8 +180,8 @@ type TaskRowProps = {
 
 /**
  * List-view task row (ux-spec §9.2): the shared `TaskRowFrame` with the board's card info: the
- * completion circle (or the Linked task tile), title and the card meta row. Long-press opens the
- * same menu as cards.
+ * completion circle (or the Linked task tile), title and the card meta row. While selecting, the
+ * circle is a tick mark and the whole row ticks.
  */
 export const ListTaskRow = React.memo(function ListTaskRow({
   task,
@@ -172,34 +191,46 @@ export const ListTaskRow = React.memo(function ListTaskRow({
 }: TaskRowProps) {
   const done = task.statusCategory === 'done';
   const linked = !!info.linked;
+  const ticked = useTicked(selectionKey(task));
+  const selecting = ticked !== null;
   const actions = React.useMemo(
-    () => [
-      { name: 'activate', label: BS.card.open },
-      { name: 'menu', label: BS.card.moveTo },
-      ...(canComplete && !linked
-        ? [{ name: 'complete', label: done ? BS.card.reopen : BS.card.complete }]
-        : []),
-    ],
-    [canComplete, done, linked],
+    () =>
+      selecting
+        ? [{ name: 'activate', label: BKS.select }]
+        : [
+            { name: 'activate', label: BS.card.open },
+            { name: 'select', label: BKS.select },
+            { name: 'menu', label: BS.card.moveTo },
+            ...(canComplete && !linked
+              ? [{ name: 'complete', label: done ? BS.card.reopen : BS.card.complete }]
+              : []),
+          ],
+    [canComplete, done, linked, selecting],
   );
   return (
     <TaskRowFrame
       testID={TestIds.listView.row(task.id)}
       dimmed={!!info.linked?.stopped}
-      onPress={() => onAction(task, { kind: 'open' })}
-      onLongPress={() => onAction(task, { kind: 'menu' })}
-      delayLongPress={300}
+      ticked={ticked}
+      onPress={(e) => onAction(task, { kind: 'open', ...(withShift(e) ? { range: true } : {}) })}
+      {...holdInputProps({
+        onSelect: () => onAction(task, { kind: 'select' }),
+        onMenu: () => onAction(task, { kind: 'menu' }),
+      })}
       accessibilityLabel={info.label}
-      accessibilityHint={BS.card.hint}
+      accessibilityHint={selecting ? BKS.rowHint : BS.card.hint}
       accessibilityActions={actions}
       onAccessibilityAction={(e) => {
         const name = e.nativeEvent.actionName;
         if (name === 'activate') onAction(task, { kind: 'open' });
         else if (name === 'complete') onAction(task, { kind: 'complete' });
+        else if (name === 'select' || name === 'longpress') onAction(task, { kind: 'select' });
         else onAction(task, { kind: 'menu' });
       }}
       leading={
-        linked ? (
+        ticked !== null ? (
+          <SelectTick column ticked={ticked} testID={TestIds.bulk.tick(task.id)} />
+        ) : linked ? (
           <LinkedTaskTile testID={TestIds.linked.rowTile(task.id)} />
         ) : (
           <CompletionCircle

@@ -1,9 +1,16 @@
-# Long-press a card (by its title) to open the card menu.
+# The rest of a task's menu on a phone: hold the card (by its title), then More in the selection
+# bar (KD-57). Complete and Change Status are in the bar itself: use card-select.yaml for those.
 # Param: TITLE.
 appId: com.karyavali.app
 ---
-- longPressOn: '${TITLE}.*'
+- runFlow:
+    file: card-select.yaml
+    env:
+      TITLE: ${TITLE}
+- tapOn:
+    id: 'bulk.more'
 - extendedWaitUntil:
     visible:
       id: 'task-menu.open'
     timeout: 10000
+- waitForAnimationToEnd

@@ -21,6 +21,8 @@ import {
   numberChangedItemId,
   paths,
   setInboxRead,
+  type BulkListPage,
+  type BulkListTask,
   type InboxItem,
   type Person,
   type TimestampLike,
@@ -121,6 +123,17 @@ export function useUnreadInbox(): ListState<InboxDoc> {
     () => query(inboxCol(pid as string), where('readAt', '==', null), limit(500)),
     mapRow,
   );
+}
+
+/** KD-48: the tasks behind a "moved 12 tasks" row, as they were then, in order. */
+export function useInboxTaskList(itemId: string): ListState<BulkListTask> {
+  const pid = usePid();
+  const state = useLiveQuery(
+    pid && itemId ? `inbox-tasks:${pid}:${itemId}` : null,
+    () => query(collection(db(), paths.inboxTaskPages(pid as string, itemId)), orderBy('index')),
+    (d) => (d.data() as Partial<BulkListPage>).tasks ?? [],
+  );
+  return React.useMemo(() => ({ ...state, data: state.data.flat() }), [state]);
 }
 
 export type OwnPerson = { inboxUnread: number | null; claimedAtMs: number | null };

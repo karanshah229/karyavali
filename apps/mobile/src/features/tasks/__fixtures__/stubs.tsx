@@ -46,3 +46,36 @@ export function flashListStub() {
   const { FlatList } = require('react-native');
   return { FlashList: FlatList };
 }
+
+/** An open action sheet drawn inline: its title, message, footnote and one button per action. */
+export function ActionSheetStub(props: {
+  open: boolean;
+  onClose(): void;
+  title?: string;
+  footnote?: string;
+  testID?: string;
+  actions?: { key: string; label: string; testID?: string; onPress(): void }[];
+  sections?: { actions: { key: string; label: string; testID?: string; onPress(): void }[] }[];
+}) {
+  if (!props.open) return null;
+  const actions = [...(props.sections ?? []).flatMap((s) => s.actions), ...(props.actions ?? [])];
+  return (
+    <View testID={props.testID}>
+      <Text>{props.title}</Text>
+      {props.footnote ? <Text>{props.footnote}</Text> : null}
+      {actions.map((a) => (
+        <Pressable
+          key={a.key}
+          testID={a.testID}
+          role="button"
+          onPress={() => {
+            props.onClose();
+            a.onPress();
+          }}
+        >
+          <Text>{a.label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}

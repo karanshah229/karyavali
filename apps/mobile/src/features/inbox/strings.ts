@@ -105,6 +105,10 @@ const en = {
     // KD-49: one row per person (n is 2 or more; one task reads nudged_tasks_one)
     nudged_tasks: '{actor} nudged you about {n} tasks in {project}',
     nudged_tasks_one: '{actor} nudged you about {task} in {project}',
+    // KD-48: a bulk change, one row per person (n is 2 or more)
+    status_moved_tasks: '{actor} moved {n} tasks to {status}',
+    status_moved_tasks_mixed: '{actor} changed the Status of {n} tasks',
+    completed_tasks: '{actor} completed {n} tasks',
     aRule: 'a rule',
     pausedFallback: 'something it uses changed',
   },

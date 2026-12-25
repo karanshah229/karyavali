@@ -87,6 +87,8 @@ type ActionSheetProps = {
   testID?: string;
   /** Optional text under the title (e.g. "You can view this project but not change it."). */
   message?: string;
+  /** Optional muted line after the last action (why an action is missing). */
+  footnote?: string;
 };
 
 /**
@@ -104,6 +106,7 @@ export function ActionSheet({
   sections,
   testID,
   message,
+  footnote,
 }: ActionSheetProps) {
   const insets = useSafeAreaInsets();
   const groups = sections ?? [{ actions: actions ?? [] }];
@@ -183,6 +186,11 @@ export function ActionSheet({
               ))}
             </View>
           ))}
+          {footnote ? (
+            <Text variant="footnote" className="px-4 pb-1 pt-3 text-muted-foreground">
+              {footnote}
+            </Text>
+          ) : null}
         </ScrollView>
       </View>
     </ControlledSheet>

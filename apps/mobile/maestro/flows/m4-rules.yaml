@@ -85,11 +85,11 @@ tags:
       id: 'project.screen'
     timeout: 15000
 - runFlow:
-    file: ../subflows/m1/card-menu.yaml
+    file: ../subflows/m1/card-select.yaml
     env:
       TITLE: 'Ruled ${RUN}'
 - tapOn:
-    id: 'task-menu.complete'
+    id: 'bulk.complete'
 - tapOn:
     id: 'board.strip-done'
 - runFlow:

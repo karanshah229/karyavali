@@ -17,6 +17,7 @@ import {
 import { PHONE_HMAC_SECRET, phoneHmacSecret, REGION } from '../config';
 import { db } from '../lib/admin';
 import { phoneKey } from '../lib/phoneKey';
+import { sweepBulkChanges } from '../notify/bulk';
 import { syncUnread } from '../notify/service';
 import { runDueReminders } from '../notify/reminders';
 import { NudgeError, nudgeTask as runNudge } from '../notify/nudge';
@@ -41,7 +42,10 @@ export const onInboxWrite = onDocumentWritten(
   },
 );
 
-/** Due-date reminders every 15 minutes (per-person lead time and zone; idempotent). */
+/**
+ * Every 15 minutes: due-date reminders (per-person lead time and zone; idempotent), and bulk
+ * changes that stopped arriving half way (KD-48).
+ */
 export const sendDueReminders = onSchedule(
   {
     schedule: `every ${REMINDER_INTERVAL_MINUTES} minutes`,
@@ -52,6 +56,8 @@ export const sendDueReminders = onSchedule(
   async () => {
     const r = await runDueReminders(db(), Date.now());
     if (r.sent) logger.info('due reminders sent', r);
+    const bulk = await sweepBulkChanges(db(), Date.now());
+    if (bulk.sent || bulk.deleted) logger.info('bulk changes swept', bulk);
   },
 );
 

@@ -57,6 +57,9 @@ export const INBOX_TYPES = [
   'nudged',
   // KD-49: someone nudged you about several tasks of a project at once (one row per person).
   'nudged_tasks',
+  // KD-48: a bulk change of several tasks (one row per person; the tasks are listed under it).
+  'status_moved_tasks',
+  'completed_tasks',
 ] as const;
 export type InboxType = (typeof INBOX_TYPES)[number];
 
@@ -100,7 +103,16 @@ export const INBOX_PUSH_CATEGORY: Readonly<Record<InboxType, PushCategory | null
   nudged: 'reminders',
   // KD-49: the same channel and switch.
   nudged_tasks: 'reminders',
+  // KD-48: the same channel and switch as one task.
+  status_moved_tasks: 'status',
+  completed_tasks: 'status',
 };
+
+/** Rows about many tasks whose tap opens the list of those tasks. */
+export const TASK_LIST_INBOX_TYPES: readonly InboxType[] = [
+  'status_moved_tasks',
+  'completed_tasks',
+];
 
 /** Unread rows of these types about the same task on the same day merge into one row (12.3). */
 export const MERGEABLE_INBOX_TYPES: readonly InboxType[] = [
@@ -157,6 +169,7 @@ export interface InboxMeta {
   /**
    * person_joined: how many of the actor's tasks / projects they can now see. KD-49 nudged_tasks:
    * how many tasks you were nudged about (`taskTitle` is the task's title when it is 1).
+   * KD-48 *_tasks: how many of your tasks changed.
    */
   taskCount?: number | null;
   /** KD-49 nudged_tasks: you are not a member of the project (tap opens My Tasks, not J3). */
@@ -402,6 +415,10 @@ export const INBOX_SENTENCES = {
   // KD-49 (one row per person, however many tasks)
   nudged_tasks: '{actor} nudged you about {n} tasks in {project}',
   nudged_tasks_one: '{actor} nudged you about {task} in {project}',
+  // KD-48 (one row per person, however many tasks)
+  status_moved_tasks: '{actor} moved {n} tasks to {status}',
+  status_moved_tasks_mixed: '{actor} changed the Status of {n} tasks',
+  completed_tasks: '{actor} completed {n} tasks',
 } as const;
 export type InboxSentenceKey = keyof typeof INBOX_SENTENCES;
 

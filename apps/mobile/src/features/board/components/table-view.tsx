@@ -26,9 +26,18 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import type { BoardFilters, TaskDoc } from '@/data';
+import {
+  BKS,
+  selectionKey,
+  SelectTick,
+  tickedProps,
+  useSelecting,
+  useTicked,
+} from '@/features/bulk/rows';
 import { useLayout } from '@/hooks/use-layout';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { plural } from '@/i18n';
+import { holdInputProps, withShift } from '@/lib/pointer-input';
 import { cn } from '@/lib/utils';
 
 import {
@@ -78,7 +87,10 @@ type Props = {
   header?: React.ReactNode;
   onHeaderSort(column: TableColumn | 'task'): void;
   onColumns(): void;
-  onOpen(task: TaskDoc): void;
+  /** `range`: with Shift held (while selecting). */
+  onOpen(task: TaskDoc, range?: boolean): void;
+  /** KD-48: held with a finger (select) or right-clicked (menu). */
+  onHold(task: TaskDoc, kind: 'select' | 'menu'): void;
   onComplete(task: TaskDoc): void;
   onEdit(task: TaskDoc, kind: EditKind): void;
   /** M4 field cells (Owners and Members): open the field's editor (12B.6). */
@@ -102,11 +114,13 @@ export function TableView({
   onHeaderSort,
   onColumns,
   onOpen,
+  onHold,
   onComplete,
   onEdit,
   onEditField,
   onAddTask,
 }: Props) {
+  const { selecting } = useSelecting();
   const { fontScale } = useWindowDimensions();
   const { contentWidth: width, wide } = useLayout();
   const largeText = fontScale >= 1.3;
@@ -205,6 +219,7 @@ export function TableView({
                 canEdit={canEdit}
                 canChangeStatus={canWork(t)}
                 onOpen={onOpen}
+                onHold={onHold}
                 onComplete={onComplete}
                 onEdit={onEdit}
               />
@@ -222,62 +237,20 @@ export function TableView({
             >
               <View style={{ width: contentW }}>
                 {tasks.map((t) => (
-                  <View
+                  <RowCells
                     key={t.id}
-                    style={{ height: rowH }}
-                    className="flex-row border-b border-border"
-                    importantForAccessibility="no-hide-descendants"
-                    accessibilityElementsHidden
-                  >
-                    {columns.map((c) => {
-                      const cell = tableCell(t, c, ctx);
-                      const kind = editableCell(t, c);
-                      const fieldId = fieldOfColumn(c);
-                      const fieldEditable =
-                        !!fieldId && !!onEditField && canEdit && !t.archived && t.kind !== 'mirror';
-                      const editable =
-                        !!kind && (kind === 'status' ? canWork(t) : canEdit) && !t.archived;
-                      return (
-                        <Pressable
-                          key={c}
-                          testID={TestIds.table.cell(t.id, c)}
-                          role="button"
-                          accessibilityLabel={`${columnTitle(c, ctx.fieldDefs)}: ${cell.text}`}
-                          onPress={() =>
-                            fieldEditable && fieldId
-                              ? onEditField?.(t, fieldId)
-                              : editable && kind
-                                ? onEdit(t, kind)
-                                : onOpen(t)
-                          }
-                          style={{ width: widthOf(c) }}
-                          className="flex-row items-center gap-1 px-2 active:bg-accent"
-                        >
-                          {c === 'status' ? (
-                            <Icon
-                              as={STATUS_ICON[t.statusCategory]}
-                              size="sm"
-                              className={STATUS_CLASS[t.statusCategory]}
-                            />
-                          ) : null}
-                          {c === 'due' && cell.tone === 'destructive' ? (
-                            <Icon as={CalendarX} size="sm" className="text-destructive" />
-                          ) : null}
-                          <Text
-                            variant="footnote"
-                            numberOfLines={largeText ? 2 : 1}
-                            className={cn(
-                              'shrink',
-                              cell.tone === 'destructive' && 'text-destructive',
-                              cell.tone === 'muted' && 'text-muted-foreground',
-                            )}
-                          >
-                            {cell.text}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
+                    task={t}
+                    columns={columns}
+                    ctx={ctx}
+                    height={rowH}
+                    largeText={largeText}
+                    canEdit={canEdit}
+                    canChangeStatus={canWork(t)}
+                    onOpen={onOpen}
+                    onHold={onHold}
+                    onEdit={onEdit}
+                    onEditField={onEditField}
+                  />
                 ))}
               </View>
             </Animated.ScrollView>
@@ -293,9 +266,14 @@ export function TableView({
             <Pressable
               testID={TestIds.table.addTask}
               onPress={onAddTask}
+              disabled={selecting}
               role="button"
               accessibilityLabel={LS.table.addTask.replace('+ ', '')}
-              className="min-h-12 flex-row items-center gap-1 px-2 active:bg-accent"
+              accessibilityState={{ disabled: selecting }}
+              className={cn(
+                'min-h-12 flex-row items-center gap-1 px-2 active:bg-accent',
+                selecting && 'opacity-40',
+              )}
             >
               <Icon as={Plus} size="md" className="text-primary" />
               <Text className="text-primary">{LS.table.addTask.replace('+ ', '')}</Text>
@@ -317,6 +295,91 @@ function Fade() {
   );
 }
 
+/** The scrolling cells of one row (hidden from screen readers: the frozen cell reads them all). */
+function RowCells({
+  task: t,
+  columns,
+  ctx,
+  height,
+  largeText,
+  canEdit,
+  canChangeStatus,
+  onOpen,
+  onHold,
+  onEdit,
+  onEditField,
+}: {
+  task: TaskDoc;
+  height: number;
+  largeText: boolean;
+  canChangeStatus: boolean;
+} & Pick<Props, 'columns' | 'ctx' | 'canEdit' | 'onOpen' | 'onHold' | 'onEdit' | 'onEditField'>) {
+  const ticked = useTicked(selectionKey(t));
+  return (
+    <View
+      style={{ height }}
+      className={cn('flex-row border-b border-border', ticked && 'bg-primary-tint')}
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+    >
+      {columns.map((c) => {
+        const cell = tableCell(t, c, ctx);
+        const kind = editableCell(t, c);
+        const fieldId = fieldOfColumn(c);
+        const fieldEditable =
+          !!fieldId && !!onEditField && canEdit && !t.archived && t.kind !== 'mirror';
+        const editable = !!kind && (kind === 'status' ? canChangeStatus : canEdit) && !t.archived;
+        return (
+          <Pressable
+            key={c}
+            testID={TestIds.table.cell(t.id, c)}
+            role="button"
+            accessibilityLabel={`${columnTitle(c, ctx.fieldDefs)}: ${cell.text}`}
+            // While selecting, a cell ticks its row and never opens a picker.
+            onPress={(e) =>
+              ticked !== null
+                ? onOpen(t, withShift(e))
+                : fieldEditable && fieldId
+                  ? onEditField?.(t, fieldId)
+                  : editable && kind
+                    ? onEdit(t, kind)
+                    : onOpen(t)
+            }
+            {...holdInputProps({
+              onSelect: () => onHold(t, 'select'),
+              onMenu: () => onHold(t, 'menu'),
+            })}
+            style={{ width: widthOf(c) }}
+            className="flex-row items-center gap-1 px-2 active:bg-accent"
+          >
+            {c === 'status' ? (
+              <Icon
+                as={STATUS_ICON[t.statusCategory]}
+                size="sm"
+                className={STATUS_CLASS[t.statusCategory]}
+              />
+            ) : null}
+            {c === 'due' && cell.tone === 'destructive' ? (
+              <Icon as={CalendarX} size="sm" className="text-destructive" />
+            ) : null}
+            <Text
+              variant="footnote"
+              numberOfLines={largeText ? 2 : 1}
+              className={cn(
+                'shrink',
+                cell.tone === 'destructive' && 'text-destructive',
+                cell.tone === 'muted' && 'text-muted-foreground',
+              )}
+            >
+              {cell.text}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 function FrozenCell({
   task,
   height,
@@ -326,6 +389,7 @@ function FrozenCell({
   canEdit,
   canChangeStatus,
   onOpen,
+  onHold,
   onComplete,
   onEdit,
 }: {
@@ -336,33 +400,45 @@ function FrozenCell({
   canComplete: boolean;
   canEdit: boolean;
   canChangeStatus: boolean;
-  onOpen(task: TaskDoc): void;
+  onOpen(task: TaskDoc, range?: boolean): void;
+  onHold(task: TaskDoc, kind: 'select' | 'menu'): void;
   onComplete(task: TaskDoc): void;
   onEdit(task: TaskDoc, kind: EditKind): void;
 }) {
+  const ticked = useTicked(selectionKey(task));
   const linked = task.kind === 'mirror';
   const done = task.statusCategory === 'done';
   const live = !task.archived;
   // Row actions (12A.10); Linked tasks: no Complete, no due date (12A.6).
-  const actions = [
-    { name: 'activate', label: LS.table.actions.open },
-    ...(canComplete && live
-      ? [{ name: 'complete', label: done ? LS.table.actions.reopen : LS.table.actions.complete }]
-      : []),
-    ...(canChangeStatus && live ? [{ name: 'status', label: LS.table.actions.status }] : []),
-    ...(canEdit && live && !linked
-      ? [
-          { name: 'due', label: LS.table.actions.due },
-          { name: 'priority', label: LS.table.actions.priority },
-          { name: 'assignees', label: LS.table.actions.assignees },
-        ]
-      : []),
-  ];
+  const actions =
+    ticked !== null
+      ? [{ name: 'activate', label: BKS.select }]
+      : [
+          { name: 'activate', label: LS.table.actions.open },
+          { name: 'select', label: BKS.select },
+          ...(canComplete && live
+            ? [
+                {
+                  name: 'complete',
+                  label: done ? LS.table.actions.reopen : LS.table.actions.complete,
+                },
+              ]
+            : []),
+          ...(canChangeStatus && live ? [{ name: 'status', label: LS.table.actions.status }] : []),
+          ...(canEdit && live && !linked
+            ? [
+                { name: 'due', label: LS.table.actions.due },
+                { name: 'priority', label: LS.table.actions.priority },
+                { name: 'assignees', label: LS.table.actions.assignees },
+              ]
+            : []),
+        ];
   const onAction = (e: AccessibilityActionEvent) => {
     const name = e.nativeEvent.actionName;
     if (name === 'complete') onComplete(task);
     else if (name === 'status' || name === 'due' || name === 'priority' || name === 'assignees')
       onEdit(task, name);
+    else if (name === 'select') onHold(task, 'select');
     else onOpen(task);
   };
   return (
@@ -372,9 +448,20 @@ function FrozenCell({
       className={cn(
         'flex-row items-center border-b border-border pl-2',
         linked && task.linkState === 'frozen' && 'opacity-60',
+        ticked && 'bg-primary-tint',
       )}
     >
-      {linked ? (
+      {ticked !== null ? (
+        <Pressable
+          onPress={(e) => onOpen(task, withShift(e))}
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+          role="button"
+          accessibilityLabel={label}
+        >
+          <SelectTick column ticked={ticked} testID={TestIds.bulk.tick(task.id)} />
+        </Pressable>
+      ) : linked ? (
         <View
           className="size-12 items-center justify-center"
           importantForAccessibility="no-hide-descendants"
@@ -406,10 +493,14 @@ function FrozenCell({
         </Pressable>
       )}
       <Pressable
-        onPress={() => onOpen(task)}
-        role="button"
+        onPress={(e) => onOpen(task, withShift(e))}
+        {...holdInputProps({
+          onSelect: () => onHold(task, 'select'),
+          onMenu: () => onHold(task, 'menu'),
+        })}
+        {...tickedProps(ticked)}
         accessibilityLabel={label}
-        accessibilityHint={BS.card.hint}
+        accessibilityHint={ticked === null ? BS.card.hint : BKS.rowHint}
         accessibilityActions={actions}
         onAccessibilityAction={onAction}
         className="h-full flex-1 justify-center pr-2 active:bg-accent"

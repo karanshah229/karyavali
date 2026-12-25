@@ -1,0 +1,15 @@
+# Tour step (KD-57): selecting on the Board, two cards ticked.
+appId: com.karyavali.app
+---
+- longPressOn: 'Water the plants.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.bar'
+    timeout: 15000
+- tapOn: 'Book train tickets.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '2 selected'
+    timeout: 10000
+- waitForAnimationToEnd

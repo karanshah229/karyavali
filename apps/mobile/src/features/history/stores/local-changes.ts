@@ -18,7 +18,10 @@ export type LocalChange = Pick<HistoryEvent, 'type' | 'field' | 'old' | 'new' | 
 type LocalChangesState = {
   byTask: Record<string, LocalChange[]>;
   record(taskKey: string, change: Omit<LocalChange, 'id'>): void;
+  /** One change on each of many tasks (a bulk change): stored once, not once per task. */
+  recordMany(changes: Readonly<Record<string, Omit<LocalChange, 'id'>>>): void;
   clear(taskKey: string): void;
+  clearMany(taskKeys: readonly string[]): void;
   reset(): void;
 };
 
@@ -38,11 +41,27 @@ export const useLocalChanges = create<LocalChangesState>()(
             ],
           },
         })),
+      recordMany: (changes) =>
+        set((s) => {
+          const byTask = { ...s.byTask };
+          for (const [key, change] of Object.entries(changes))
+            byTask[key] = [
+              ...(byTask[key] ?? []),
+              { ...change, id: `local-${Date.now()}-${seq++}` },
+            ];
+          return { byTask };
+        }),
       clear: (taskKey) =>
         set((s) => {
           if (!s.byTask[taskKey]) return s;
           const { [taskKey]: _removed, ...rest } = s.byTask;
           return { byTask: rest };
+        }),
+      clearMany: (taskKeys) =>
+        set((s) => {
+          const byTask = { ...s.byTask };
+          for (const key of taskKeys) delete byTask[key];
+          return { byTask };
         }),
       reset: () => set({ byTask: {} }),
     }),

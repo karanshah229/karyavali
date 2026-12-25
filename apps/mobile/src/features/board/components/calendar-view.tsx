@@ -673,6 +673,7 @@ function AgendaRow({
             else onAction(task, { kind: 'menu' });
           }}
           {...cardInputProps({
+            onSelect: () => onAction(task, { kind: 'menu' }),
             onMenu: () => onAction(task, { kind: 'menu' }),
           })}
           style={{ opacity: dimmed ? 0.35 : 1 }}
