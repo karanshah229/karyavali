@@ -47,3 +47,8 @@ appId: com.karyavali.app
       id: 'task.assignees-row'
       text: 'Assignees: Ravi Contact'
     timeout: 20000
+# KD-77: B sees it too, though nobody assigned it to them.
+- runFlow:
+    file: ../../subflows/m2a/add-subtask.yaml
+    env:
+      TITLE: 'Private part ${RUN}'

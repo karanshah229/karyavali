@@ -378,6 +378,38 @@ describe('make a copy', () => {
     expect(r.subtasks[0]?.task.checklist).toEqual([{ id: 'k', text: 'x', done: false }]);
     expect(r.subtasks[0]?.task.copyOf).toBeUndefined();
   });
+
+  it('KD-77: a copy has the people of the copy above its subtasks, not of the original', () => {
+    let n = 0;
+    const copy = (includeAssignees: boolean) =>
+      buildTaskCopy(
+        {
+          original: {
+            projectId: 'P',
+            taskId: 'o',
+            task: { title: 'T', assigneeIds: ['amy'], inheritedIds: ['boss'] },
+            tags: {},
+          },
+          target: { projectId: 'P', columns: defaultColumns(), tags: {} },
+          title: 'Copy',
+          includeSubtasks: true,
+          includeChecklist: false,
+          includeAssignees,
+          subtasks: [
+            { id: 's', task: { title: 'S', parentId: 'o', assigneeIds: ['bob'] } },
+            { id: 'g', task: { title: 'G', parentId: 's', inheritedIds: ['amy', 'bob', 'boss'] } },
+          ],
+          newId: () => `n${++n}`,
+          actorId: 'me',
+          order: 'a0',
+        } as never,
+        NOW,
+      );
+    const people = (r: ReturnType<typeof copy>) =>
+      [r.root, ...r.subtasks].map((t) => t.task.inheritedIds);
+    expect(people(copy(true))).toEqual([undefined, ['amy'], ['amy', 'bob']]);
+    expect(people(copy(false))).toEqual([undefined, undefined, undefined]);
+  });
 });
 
 describe('time spent', () => {

@@ -129,6 +129,11 @@ export async function spawnNextRepeat(
     updatedAt: now,
     lastModifiedBy: actor ?? src.creatorId,
   });
+  // KD-77: the next task and its subtasks have the same people above them.
+  const inherited = (src: Record<string, unknown>) =>
+    Array.isArray(src.inheritedIds) && src.inheritedIds.length
+      ? { inheritedIds: src.inheritedIds as string[] }
+      : {};
   const next: DocumentData = {
     ...base(after),
     startAt: plan.startAtMs === null ? null : Timestamp.fromMillis(plan.startAtMs),
@@ -139,6 +144,7 @@ export async function spawnNextRepeat(
     dueDate: plan.dueDate,
     parentId: after.parentId ?? null,
     ancestorIds: Array.isArray(after.ancestorIds) ? after.ancestorIds : [],
+    ...inherited(after),
     recurrence: followingRecurrence(rec, taskId, oldShortId),
   };
 
@@ -172,6 +178,7 @@ export async function spawnNextRepeat(
         dueDate: null,
         parentId: parent,
         ancestorIds: anc,
+        ...inherited(data),
         recurrence: null,
       },
     };

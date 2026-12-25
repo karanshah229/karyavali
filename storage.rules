@@ -3,8 +3,9 @@ rules_version = '2';
 // Avatars (M0): avatars/{pid}/{file}. Anyone signed in can read; only the owner writes.
 //
 // Attachments (M2b, decisions-log 2026-12-05): attachments/{projectId}/{taskId}/{attachmentId}/
-// {file|thumb}. Access mirrors the task (project members, assignees, responsible people), read
-// through cross-service Firestore lookups. The attachment doc
+// {file|thumb}. Access mirrors the task (project members, assignees, responsible people, and
+// people assigned to a task above it, KD-77), read through cross-service Firestore lookups. The
+// attachment doc
 // (projects/{p}/tasks/{t}/attachments/{id}) is written first and decides who may attach
 // (firestore.rules); an upload is allowed only while that doc is live and names the caller as
 // uploader. 10 MB per file, no video; the 512 px thumbnail is a JPEG of at most 1 MB. Objects
@@ -41,6 +42,7 @@ service firebase.storage {
           && task != null
           && (me in task.data.get('assigneeIds', [])
             || me in task.data.get('responsibleIds', [])
+            || me in task.data.get('inheritedIds', [])
             || me in firestore.get(/databases/(default)/documents/projects/$(projectId)).data.get('memberIds', []));
       }
       function liveAttachment() {

@@ -2,6 +2,18 @@
 # time (subflows/m2a/tour-seed.yaml).
 appId: com.karyavali.app
 ---
+# Step 271 may have left a subtask open (no tab bar there).
+- runFlow:
+    when:
+      visible:
+        id: 'task.parent-link'
+    commands:
+      - back
+      - extendedWaitUntil:
+          notVisible:
+            id: 'task.parent-link'
+          timeout: 10000
+      - back
 - tapOn: 'Projects'
 - extendedWaitUntil:
     visible:

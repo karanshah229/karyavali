@@ -1,0 +1,39 @@
+# On T3: adds the subtask TITLE ("Add details" → Subtask when there are none yet).
+appId: com.karyavali.app
+---
+- runFlow:
+    when:
+      notVisible:
+        id: 'task.add-subtask|task.add-subtask-input'
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: 'task.add-subtask|task.add-details'
+          direction: DOWN
+- runFlow:
+    when:
+      notVisible:
+        id: 'task.add-subtask|task.add-subtask-input'
+    commands:
+      - tapOn:
+          id: 'task.add-details'
+      - tapOn: 'Subtask'
+- runFlow:
+    when:
+      notVisible:
+        id: 'task.add-subtask-input'
+      visible:
+        id: 'task.add-subtask'
+    commands:
+      - tapOn:
+          id: 'task.add-subtask'
+- extendedWaitUntil:
+    visible:
+      id: 'task.add-subtask-input'
+    timeout: 10000
+- inputText: ${TITLE}
+- pressKey: Enter
+- hideKeyboard
+- extendedWaitUntil:
+    visible: '${TITLE}.*'
+    timeout: 15000

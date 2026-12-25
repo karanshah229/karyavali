@@ -1,0 +1,341 @@
+#!/usr/bin/env node
+/**
+ * Two people on the web app against the local emulators, for access that no single test user shows
+ * (KD-77: someone assigned to a task, outside the project, sees all its subtasks and can't change
+ * them). The dev build runs with its Firebase addresses pointed at the emulators; every request to
+ * a real Firebase project is refused. Rules and Functions are the ones in this checkout.
+ *
+ *   npm run build:web && npm --prefix ../../functions run build && npm run e2e:shared-web
+ *
+ * Screenshots, and axe-core (as in a11y-web.mjs) on the screens this access changes, in light and
+ * dark, wide, narrow and at 400 % zoom: web-artifacts/e2e-shared/. Needs Java 21 for the emulators.
+ */
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { AxeBuilder } from '@axe-core/playwright';
+
+import { launch, mobileRoot, passSetup, serveDist, VIEWPORTS } from './test-tools/web.mjs';
+
+const { allow } = JSON.parse(
+  readFileSync(path.join(mobileRoot, 'scripts/a11y-web-allowlist.json'), 'utf8'),
+);
+const PROJECT = 'demo-karyavali';
+const functionsRoot = path.resolve(mobileRoot, '../../functions');
+
+// Starts itself again inside the emulators.
+if (!process.env.FIRESTORE_EMULATOR_HOST) {
+  const self = fileURLToPath(import.meta.url);
+  const { status } = spawnSync(
+    process.execPath,
+    [
+      'scripts/firebase.mjs',
+      'emulators:exec',
+      '--config',
+      '../firebase.test.json',
+      '--project',
+      PROJECT,
+      '--only',
+      'auth,firestore,functions,storage,database',
+      `node "${self}"`,
+    ],
+    { cwd: functionsRoot, stdio: 'inherit' },
+  );
+  process.exit(status ?? 1);
+}
+
+const req = createRequire(path.join(functionsRoot, 'package.json'));
+const load = (name) => import(pathToFileURL(req.resolve(name)).href);
+const { initializeApp } = await load('firebase-admin/app');
+const { getFirestore, FieldValue } = await load('firebase-admin/firestore');
+initializeApp({ projectId: PROJECT });
+const db = getFirestore();
+
+const out = path.join(mobileRoot, 'web-artifacts', 'e2e-shared');
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+const server = await serveDist();
+const browser = await launch();
+const errors = [];
+const reached = new Set();
+const people = {};
+
+async function until(read, what, ms = 30_000) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const value = await read();
+    if (value) return value;
+    if (Date.now() > end) throw new Error(`timed out: ${what}`);
+    await new Promise((r) => setTimeout(r, 250));
+  }
+}
+
+/** A new person in their own browser, signed in with the code the Auth emulator made. */
+async function signUp(name, phone) {
+  const context = await browser.newContext({ viewport: VIEWPORTS.wide, locale: 'en-GB' });
+  context.setDefaultTimeout(30_000);
+  await context.addInitScript(() => {
+    globalThis.__FIREBASE_DEFAULTS__ = {
+      emulatorHosts: {
+        auth: '127.0.0.1:29099',
+        functions: '127.0.0.1:25001',
+        database: '127.0.0.1:29000',
+        storage: '127.0.0.1:29199',
+      },
+    };
+  });
+  await context.route(/^http:\/\/localhost:\d+\/.*\.js(\?|$)/, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text())
+      .replaceAll('karyavali-dev.firebasestorage', `${PROJECT}.firebasestorage`)
+      .replaceAll('"karyavali-dev"', `"${PROJECT}"`)
+      .replaceAll('\\"karyavali-dev\\"', `\\"${PROJECT}\\"`)
+      .replace(/="firestore\.googleapis\.com",(\w+)=!0/, '="127.0.0.1:28080",$1=!1');
+    await route.fulfill({ response, body });
+  });
+  // The route added last wins: nothing may reach a real project.
+  await context.route(/karyavali-(dev|prod)|firestore\.googleapis|cloudfunctions\.net/, (route) => {
+    reached.add(new URL(route.request().url()).host);
+    return route.abort();
+  });
+  const page = await context.newPage();
+  people[name] = page;
+  page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
+  await page.addLocatorHandler(page.getByTestId('notify.priming-card'), () =>
+    page.getByTestId('notify.priming-not-now').click(),
+  );
+  await page.goto(`${server.url}/phone`);
+  await page.getByTestId('onboarding-phone.number-input').fill(phone);
+  await page.getByTestId('onboarding-phone.continue').click();
+  await page.getByTestId('onboarding-code.code-input').waitFor();
+  const code = await until(async () => {
+    const r = await fetch(
+      `http://127.0.0.1:29099/emulator/v1/projects/${PROJECT}/verificationCodes`,
+    );
+    const { verificationCodes = [] } = await r.json();
+    return verificationCodes.findLast((c) => c.phoneNumber.endsWith(phone))?.code;
+  }, 'sign-in code');
+  await page.getByTestId('onboarding-code.code-input').pressSequentially(code);
+  await page.getByTestId('onboarding-profile.name-input').fill(name);
+  await page.getByTestId('onboarding-profile.done').click();
+  await passSetup(page);
+  // Each account makes its own Personal project: that names the person.
+  const pid = await until(async () => {
+    const found = await db.collection('peoplePublic').get();
+    return found.docs.find((d) => JSON.stringify(d.data()).includes(`"${name}"`))?.id;
+  }, `${name} in people`);
+  return { page, pid, id: (testId) => page.getByTestId(testId).filter({ visible: true }).first() };
+}
+
+let failed = false;
+async function step(name, fn) {
+  const started = Date.now();
+  try {
+    await fn();
+    console.log(`ok   ${name} (${Date.now() - started} ms)`);
+  } catch (error) {
+    failed = true;
+    console.log(`FAIL ${name}\n     ${error.message.split('\n').slice(0, 8).join('\n     ')}`);
+    for (const [who, page] of Object.entries(people))
+      await page.screenshot({ path: path.join(out, `FAILED-${who}.png`) }).catch(() => {});
+    throw error;
+  }
+}
+
+/** Screenshots and axe in every theme and size; the page ends light and wide again. */
+async function look(page, name) {
+  for (const theme of ['light', 'dark'])
+    for (const size of ['wide', 'narrow', 'zoomed']) {
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+      await page.setViewportSize(VIEWPORTS[size]);
+      await page.waitForTimeout(700);
+      await page.screenshot({ path: path.join(out, `${name}-${theme}-${size}.png`) });
+      const wider = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      assert.ok(wider <= 1, `${name} (${theme}, ${size}) is ${wider} px wider than the window`);
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      assert.deepEqual(
+        violations
+          .filter((v) => !allow.some((a) => a.rule === v.id && (!a.screen || a.screen === 'task')))
+          .map((v) => `${v.id}: ${v.nodes[0]?.html.slice(0, 160)}`),
+        [],
+        `${name} (${theme}, ${size})`,
+      );
+    }
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.setViewportSize(VIEWPORTS.wide);
+}
+
+try {
+  let asha;
+  let ravi;
+  let tasks;
+  let columns;
+  const write = (id, data) =>
+    tasks.doc(id).set({
+      kind: 'task',
+      title: id,
+      description: '',
+      columnId: columns[0].id,
+      statusCategory: columns[0].category,
+      order: 'a0',
+      priority: null,
+      tagIds: [],
+      assigneeIds: [],
+      responsibleIds: data.assigneeIds ?? [asha.pid],
+      completion: { mode: 'any', doneBy: {} },
+      checklist: [],
+      creatorId: asha.pid,
+      parentId: null,
+      ancestorIds: [],
+      archived: false,
+      deletedAt: null,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+      lastModifiedBy: asha.pid,
+      ...data,
+    });
+  const peopleAbove = async (id) => (await tasks.doc(id).get()).get('inheritedIds') ?? [];
+  const shown = (who, text) => who.page.getByText(text, { exact: true }).filter({ visible: true });
+  const open = (who, id) => who.page.goto(`${server.url}/project/personal_${asha.pid}/task/${id}`);
+
+  await step('two people sign up', async () => {
+    asha = await signUp('Asha', '9000000001');
+    ravi = await signUp('Ravi', '9000000002');
+    const personal = db.doc(`projects/personal_${asha.pid}`);
+    columns = await until(async () => (await personal.get()).get('columns'), "Asha's project");
+    tasks = personal.collection('tasks');
+  });
+
+  await step('Ravi is assigned to a task; its subtasks come from an older app', async () => {
+    const ravis = { assigneeIds: [ravi.pid] };
+    const inTrip = { parentId: 'trip', ancestorIds: ['trip'] };
+    await write('trip', { title: 'Plan trip', ...ravis });
+    await write('train', {
+      title: 'Book train',
+      ...inTrip,
+      assigneeIds: [asha.pid],
+      checklist: [{ id: 'c1', text: 'Compare times', done: false }],
+    });
+    await write('bags', { title: 'Pack bags', ...inTrip, order: 'a1', ...ravis });
+    await write('seats', {
+      title: 'Reserve seats',
+      parentId: 'train',
+      ancestorIds: ['trip', 'train'],
+    });
+    await until(async () => (await peopleAbove('seats')).includes(ravi.pid), 'Ravi above seats');
+  });
+
+  await step('Ravi sees every subtask and can complete only their own', async () => {
+    await ravi.page.getByRole('link', { name: 'My Tasks' }).click();
+    await shown(ravi, 'Plan trip').first().click();
+    await ravi.id('task.subtask-train').waitFor();
+    await ravi.id('task.subtask-bags').waitFor();
+    assert.match(await ravi.id('task.subtasks-header').innerText(), /0 of 2/i);
+    assert.equal(await ravi.page.getByText(/you can't see/).count(), 0);
+    assert.ok(await ravi.id('task.subtask-circle-train').isDisabled(), "Asha's circle works");
+    assert.ok(await ravi.id('task.subtask-circle-bags').isEnabled(), "Ravi's circle is off");
+    await look(ravi.page, 'task-with-subtasks');
+  });
+
+  await step('a subtask of someone else opens read-only, with the way back up', async () => {
+    await ravi.id('task.subtask-train').click();
+    await ravi
+      .id('task.parent-link')
+      .getByText(/Plan trip/)
+      .waitFor();
+    await ravi.id('task.subtask-seats').waitFor();
+    for (const gone of ['task.add-details', 'task.add-subtask', 'composer.input'])
+      assert.equal(
+        await ravi.page.getByTestId(gone).filter({ visible: true }).count(),
+        0,
+        `${gone} is offered`,
+      );
+    await look(ravi.page, 'subtask-read-only');
+    await ravi.id('task.activity-comments').click();
+    await ravi.page.getByText('You can view this task.').filter({ visible: true }).waitFor();
+    await ravi.id('task.subtask-seats').click();
+    await ravi
+      .id('task.parent-link')
+      .getByText(/Book train/)
+      .waitFor();
+  });
+
+  await step('a subtask Asha adds in the app is there at once', async () => {
+    await open(ravi, 'trip');
+    await ravi.id('task.subtask-bags').waitFor();
+    await open(asha, 'trip');
+    await asha.id('task.add-subtask').click();
+    await asha.id('task.add-subtask-input').fill('Buy snacks');
+    await asha.id('task.add-subtask-input').press('Enter');
+    await shown(ravi, 'Buy snacks').first().waitFor();
+    const made = (await tasks.where('title', '==', 'Buy snacks').get()).docs;
+    assert.equal(made.length, 1);
+    assert.deepEqual(made[0].get('inheritedIds'), [ravi.pid]);
+  });
+
+  await step('My Tasks, Search and the Inbox stay as they were', async () => {
+    await ravi.page.goto(`${server.url}/projects`);
+    await ravi.page.getByRole('link', { name: 'My Tasks' }).click();
+    await shown(ravi, 'Pack bags').first().waitFor();
+    assert.equal(await shown(ravi, 'Book train').count(), 0, 'in My Tasks');
+    await ravi.page.goto(`${server.url}/search`);
+    const field = ravi.page.getByRole('searchbox').or(ravi.page.getByRole('textbox')).first();
+    await field.fill('Pack');
+    await ravi.page
+      .getByText(/Pack bags/)
+      .filter({ visible: true })
+      .first()
+      .waitFor();
+    await field.fill('train');
+    await ravi.page.waitForTimeout(1500);
+    assert.equal(
+      await ravi.page
+        .getByText(/Book train/)
+        .filter({ visible: true })
+        .count(),
+      0,
+    );
+    const inbox = await db.collection(`people/${ravi.pid}/inbox`).get();
+    const about = new Set(inbox.docs.map((d) => d.get('taskId')).filter(Boolean));
+    assert.deepEqual([...about].sort(), ['bags', 'trip']);
+  });
+
+  await step('unassigning takes it away on every level, also while it is open', async () => {
+    await open(ravi, 'seats');
+    await ravi.id('task.parent-link').waitFor();
+    await tasks.doc('trip').update({
+      assigneeIds: [],
+      responsibleIds: [asha.pid],
+      updatedAt: FieldValue.serverTimestamp(),
+      lastModifiedBy: asha.pid,
+    });
+    await ravi.id('task.unavailable').waitFor();
+    await open(ravi, 'train');
+    await ravi.id('task.unavailable').waitFor();
+    // Still assigned to this one.
+    await open(ravi, 'bags');
+    await ravi.id('task.title').getByText('Pack bags').waitFor();
+    // Asha is assigned to "Book train", above it.
+    assert.deepEqual(await peopleAbove('seats'), [asha.pid]);
+  });
+
+  assert.deepEqual(errors, [], 'errors on the page');
+  console.log(`\nAll passed. Screenshots: ${path.relative(mobileRoot, out)}`);
+} catch (error) {
+  if (!failed) console.log(`FAIL ${error.message}`);
+  if (errors.length) console.log(errors.slice(0, 10).join('\n'));
+  process.exitCode = 1;
+} finally {
+  if (reached.size) console.log(`Refused, as meant: ${[...reached].join(', ')}`);
+  await browser.close();
+  server.close();
+}
+process.exit(process.exitCode ?? 0);

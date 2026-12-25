@@ -1,4 +1,4 @@
-# B: the task appears in My Tasks; task-only view (access note), comment, status, Unassign me.
+# B: the task appears in My Tasks; every subtask (KD-77), comment, status, Unassign me.
 appId: com.karyavali.app
 ---
 # B is on T3 (no tab bar there): back to the board first.
@@ -16,6 +16,10 @@ appId: com.karyavali.app
     visible:
       id: 'task.status-pill'
     timeout: 20000
+- scrollUntilVisible:
+    element: 'Private part ${RUN}.*'
+    direction: DOWN
+    timeout: 60000
 - takeScreenshot: pair-12-b-task-only
 - scrollUntilVisible:
     element:

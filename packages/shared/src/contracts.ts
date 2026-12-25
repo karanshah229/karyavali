@@ -15,7 +15,7 @@
  *   `number`) are also maintained by onTaskWrite; the builders set them
  *   correctly so the UI is right while offline.
  */
-import { computeResponsibleIds, defaultColumns } from './task';
+import { computeResponsibleIds, defaultColumns, inheritedField } from './task';
 import { defaultCompletionMode, isTaskComplete } from './completion';
 import { keyBetween } from './ordering';
 import { isYmdKey } from './dates';
@@ -419,8 +419,13 @@ export interface NewTaskInput<TS> {
   startDate?: string | null;
   checklist?: readonly ChecklistItem[];
   completionMode?: CompletionMode;
-  /** For a subtask: the parent's id and ancestorIds. */
-  parent?: { id: TaskId; ancestorIds?: readonly TaskId[] | null } | null;
+  /** For a subtask: the parent's id, ancestorIds and people (they may see the subtask, KD-77). */
+  parent?: {
+    id: TaskId;
+    ancestorIds?: readonly TaskId[] | null;
+    assigneeIds?: readonly PersonId[] | null;
+    inheritedIds?: readonly PersonId[] | null;
+  } | null;
 }
 
 /** dueDate/startDate to store: the given floating day for a date-only value, else null. */
@@ -495,6 +500,7 @@ export function buildNewTask<TS = ServerTimeMarker>(input: NewTaskInput<TS>, now
     dueDate: floatingInput(input.dueAt, input.dueHasTime, input.dueDate),
     parentId: parent ? parent.id : null,
     ancestorIds: parent ? [...(parent.ancestorIds ?? []), parent.id] : [],
+    ...inheritedField(parent),
     checklist,
     archived: false,
     deletedAt: null,

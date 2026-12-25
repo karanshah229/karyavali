@@ -24,12 +24,8 @@ type Props = {
   /** False at depth 3: subtasks can go 3 levels deep. */
   canAdd: boolean;
   readOnly?: boolean;
-  /** Circles work even when read-only (task-only assignees complete their own subtasks). */
-  canToggle?: boolean;
-  /** M2 task-only view: header counts from the parent's subtaskCount / subtaskDoneCount. */
-  counts?: { done: number; total: number } | null;
-  /** Subtasks this person can't see ("2 subtasks you can't see", 12.4.9). */
-  hidden?: React.ReactNode;
+  /** Whose circle works, also when read-only: assignees complete their own subtasks. */
+  canToggle(task: TaskDoc): boolean;
   addRequest?: number;
   onOpen(task: TaskDoc): void;
   onToggle(task: TaskDoc): void;
@@ -46,8 +42,6 @@ export function SubtasksSection({
   canAdd,
   readOnly,
   canToggle,
-  counts,
-  hidden,
   addRequest,
   onOpen,
   onToggle,
@@ -71,17 +65,17 @@ export function SubtasksSection({
   };
 
   // Secondary section: hidden until it has content or is being added (ux-spec change 6).
-  if (subtasks.length === 0 && !adding && !hidden) return null;
-  // A row follows the last subtask (the hidden-subtasks note, Add subtask, the depth note).
-  const moreRows = !!hidden || !readOnly;
+  if (subtasks.length === 0 && !adding) return null;
+  // A row follows the last subtask (Add subtask, or the depth note).
+  const moreRows = !readOnly;
 
   return (
     <View>
       <SectionHeader
         testID={TestIds.task.subtasksHeader}
         text={fmt(T.detail.subtasksHeader, {
-          n: counts?.done ?? done,
-          m: counts?.total ?? subtasks.length,
+          n: done,
+          m: subtasks.length,
         })}
       />
       <View className={DETAIL_GROUP}>
@@ -104,7 +98,7 @@ export function SubtasksSection({
                     testID={TestIds.task.subtaskCircle(sub.id)}
                     category={sub.statusCategory}
                     title={sub.title}
-                    disabled={readOnly && !canToggle}
+                    disabled={!canToggle(sub)}
                     onPress={() => onToggle(sub)}
                   />
                 }
@@ -130,7 +124,6 @@ export function SubtasksSection({
             </View>
           );
         })}
-        {hidden}
         {readOnly ? null : !canAdd ? (
           <Text
             testID={TestIds.task.depthNote}

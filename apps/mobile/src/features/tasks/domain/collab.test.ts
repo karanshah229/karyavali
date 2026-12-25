@@ -61,6 +61,34 @@ describe('taskRights (ux-spec 12.1)', () => {
     const r = taskRights({ role: null, task, pid: 'amit' });
     expect(r).toMatchObject({ taskOnlyView: true, onlyOwnCompletion: true, edit: false });
   });
+  it('KD-77: assigned to a task above it: reads it, from outside the project only', () => {
+    const under = { ...task, inheritedIds: ['me', 'amit'] };
+    expect(taskRights({ role: null, task: under, pid: 'me' })).toMatchObject({
+      access: 'read',
+      edit: false,
+      changeStatus: false,
+      tickChecklist: false,
+      comment: false,
+      unassignSelf: false,
+      viewerReadOnly: true,
+      taskOnlyView: true,
+      inherited: true,
+      inheritedOnly: true,
+    });
+    // Assigned to both: works on it, and can open the one above.
+    expect(taskRights({ role: null, task: under, pid: 'amit' })).toMatchObject({
+      access: 'task_only',
+      changeStatus: true,
+      inherited: true,
+      inheritedOnly: false,
+    });
+    expect(taskRights({ role: 'member', task: under, pid: 'me' })).toMatchObject({
+      edit: true,
+      taskOnlyView: false,
+      inherited: false,
+      inheritedOnly: false,
+    });
+  });
   it('archived tasks are read-only', () => {
     const r = taskRights({ role: 'owner', task: { ...task, archived: true }, pid: 'me' });
     expect(r.edit).toBe(false);
@@ -227,6 +255,8 @@ describe('mentions list and warning (12.4.7, E37)', () => {
       responsibleIds: ['amit'],
     };
     expect(mentionWarning({ ...base, mentionedIds: ['raj', 'amit'] })).toBeNull();
+    // KD-77: assigned to a task above it.
+    expect(mentionWarning({ ...base, inheritedIds: ['sam'], mentionedIds: ['sam'] })).toBeNull();
     expect(mentionWarning({ ...base, mentionedIds: ['sam'] })).toEqual({
       kind: 'cantSee',
       personIds: ['sam'],

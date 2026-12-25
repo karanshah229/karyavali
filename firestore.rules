@@ -67,9 +67,15 @@ service cloud.firestore {
     function projectIsActive(projectId) {
       return get(projectPath(projectId)).data.get('archived', false) == false;
     }
-    function canReadTaskDoc(projectId, task) {
+    function isOnTaskDoc(projectId, task) {
       return isProjectMember(projectId)
         || (hasPid() && (pid() in task.get('assigneeIds', []) || pid() in task.get('responsibleIds', [])));
+    }
+    // KD-77: also someone assigned to a task above it (inheritedIds). That is reading only: it
+    // gives no right to change the task, and it can't be linked or related from elsewhere.
+    function canReadTaskDoc(projectId, task) {
+      return isOnTaskDoc(projectId, task)
+        || (hasPid() && pid() in task.get('inheritedIds', []));
     }
 
     // ---------- people ----------
@@ -621,6 +627,8 @@ service cloud.firestore {
             'dueDate', 'startDate', 'copyOf', 'source', 'linkState', 'snapshot',
             // M4: template starter tasks (create-only provenance; never start rules).
             'origin', 'templateName',
+            // KD-77: create-only, checked by inheritedOk; then kept by onTaskWrite.
+            'inheritedIds',
             // KD-48: the last bulk change that wrote the task.
             'bulkId'];
         }
@@ -628,7 +636,7 @@ service cloud.firestore {
           return optionalStringOfSize(data(), 'bulkId', 100);
         }
         function createOnlyKeys() {
-          return ['copyOf', 'source', 'linkState', 'snapshot', 'origin', 'templateName'];
+          return ['copyOf', 'source', 'linkState', 'snapshot', 'origin', 'templateName', 'inheritedIds'];
         }
         function isYmd(v) {
           return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
@@ -701,6 +709,21 @@ service cloud.firestore {
           return p == null
             || (p is string && p != taskId && existsAfter(taskPath(projectId, p)));
         }
+        // KD-77: the app may name the people assigned above a new subtask, so they see it at once.
+        // Only people who are there now, or members, who see every task anyway. A phone that was
+        // offline may know fewer or older ones: onTaskWrite completes the list, and a member
+        // unassigned meanwhile does not cost the person their new subtask.
+        function inheritedOk() {
+          return !('inheritedIds' in data())
+            || (data().inheritedIds is list && (data().inheritedIds.size() == 0
+              || (data().get('parentId', null) != null
+                && inheritedFrom(getAfter(taskPath(projectId, data().parentId)).data))));
+        }
+        function inheritedFrom(parent) {
+          return data().inheritedIds.hasOnly(parent.get('assigneeIds', [])
+            .concat(parent.get('inheritedIds', []))
+            .concat(get(projectPath(projectId)).data.memberIds));
+        }
         function parentChanged() {
           return data().get('parentId', null) != resource.data.get('parentId', null);
         }
@@ -737,6 +760,7 @@ service cloud.firestore {
           && ((data().kind == 'task'
               && !data().keys().hasAny(['source', 'linkState', 'snapshot'])
               && validParent()
+              && inheritedOk()
               && copyOk())
             || mirrorCreate());
 
@@ -750,7 +774,7 @@ service cloud.firestore {
           return exists(path)
             && get(path).data.get('kind', 'task') == 'task'
             && get(path).data.get('deletedAt', null) == null
-            && canReadTaskDoc(src.projectId, get(path).data);
+            && isOnTaskDoc(src.projectId, get(path).data);
         }
         function liveCategoryOk(category, snap) {
           return category == snap.get('statusCategory', '')
@@ -771,6 +795,7 @@ service cloud.firestore {
             && data().get('priority', null) == null
             && data().get('dueAt', null) == null
             && data().get('parentId', null) == null
+            && !('inheritedIds' in data())
             && data().get('checklist', []).size() == 0
             && data().get('recurrence', null) == null
             && data().get('copyOf', null) == null
@@ -991,7 +1016,7 @@ service cloud.firestore {
           // Not a Linked task (M3: Relations are absent on them, A47).
           function otherReadable() {
             let other = taskPath(data().otherProjectId, data().otherTaskId);
-            return exists(other) && canReadTaskDoc(data().otherProjectId, get(other).data)
+            return exists(other) && isOnTaskDoc(data().otherProjectId, get(other).data)
               && get(other).data.get('kind', 'task') == 'task';
           }
 
@@ -1122,7 +1147,7 @@ service cloud.firestore {
     }
 
     // My Tasks across projects: collection-group query on responsibleIds
-    // (or assigneeIds).
+    // (or assigneeIds). Never inheritedIds: those tasks are not mine (KD-77).
     match /{path=**}/tasks/{taskId} {
       allow read: if hasPid() && (pid() in resource.data.responsibleIds || pid() in resource.data.assigneeIds);
     }

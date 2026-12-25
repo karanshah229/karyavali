@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, first-time setup, a project, tasks, mouse
- * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign, KD-60: Due date, Priority, Tags, Pin; `KV_OLD_RULES=1` leaves out saving many at once, for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, notes
+ * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign, KD-60: Due date, Priority, Tags, Pin; `KV_OLD_RULES=1` leaves out saving many at once and a subtask of an assigned task (KD-77), for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, notes
  * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, photo viewer (KD-55), PDF in the viewer (KD-33), search, reload, history (Back), archive
  * and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
@@ -317,16 +317,22 @@ try {
     await text('Zeta').click();
     await id('task.screen').waitFor();
     assert.equal(await id('task.assignees-row').getAttribute('aria-label'), 'Assignees: You');
-    // A new subtask starts with it too (owner 2026-12-24).
-    await id('task.add-details').click();
-    await id('task.add-details-menu').getByText('Subtask', { exact: true }).click();
-    await id('task.add-subtask-input').fill('Zeta part');
-    await id('task.add-subtask-input').press('Enter');
-    await text('Zeta part').click();
-    await id('task.parent-link').waitFor();
-    await id('task.assignees-row').and(page.locator('[aria-label="Assignees: You"]')).waitFor();
-    await page.goBack();
-    await id('task.screen').waitFor();
+    // A new subtask starts with it too (owner 2026-12-24). Needs the KD-77 rules: older ones refuse
+    // the subtask's first save, and the assignment behind it.
+    if (!process.env.KV_OLD_RULES) {
+      await id('task.add-details').click();
+      await id('task.add-details-menu').getByText('Subtask', { exact: true }).click();
+      await id('task.add-subtask-input').fill('Zeta part');
+      await id('task.add-subtask-input').press('Enter');
+      await text('Zeta part').click();
+      await id('task.parent-link').waitFor();
+      await id('task.assignees-row').and(page.locator('[aria-label="Assignees: You"]')).waitFor();
+      // KD-77: a subtask below an assigned task is really saved.
+      await page.reload();
+      await id('task.parent-link').waitFor();
+      await page.goBack();
+      await id('task.screen').waitFor();
+    }
     await page.goBack();
     await id('project.screen').waitFor();
     await setDefault('none', 'None');

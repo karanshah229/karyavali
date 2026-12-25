@@ -101,14 +101,11 @@ const en = {
     empty: 'No tasks match "{q}"',
     typeLabel: 'Relation type',
   },
-  taskOnly: {
-    hiddenSubtasks: "{n} subtasks you can't see",
-    hiddenSubtasksOne: "1 subtask you can't see",
-  },
   unassign: {
     menu: 'Unassign me',
     title: 'Unassign yourself?',
     taskOnly: "You'll stop seeing this task.",
+    inherited: "You'll still see this task, because a task above it is assigned to you.",
     member: "You'll stay in the project.",
     confirm: 'Unassign',
     cancel: 'Cancel',

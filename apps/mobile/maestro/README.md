@@ -137,7 +137,7 @@ User 1's "Ravi Contact" (user 2) and "Not Joined Contact" (user 5) come from `pe
 | Hybrid | Tags | Covers |
 |---|---|---|
 | `m2a-invite-share` | m2a, members, invite | T3 invite banner for a dormant assignee and J12 pending row → "Send invite" open the system share sheet; the hybrid checks the focused window is the chooser, saves `artifacts/m2a-share-sheets/*.png` and closes it with Back only (nothing is sent). The opening tap is an adb tap on our own button, so the focus guard never meets the sheet mid-run |
-| `m2a-two-device` | m2a, two-device | `devices: 2`, run by `npm run e2e:pair` (skipped by `npm run e2e`): A = user 1 on the emulator, B = user 2 on the phone. Share via J12 → B sees it live; J5 default completion; Everyone completes with both parts (ring, "Waiting on others"); @mention comment, thread reply, reaction, edit, delete seen live; task-only access (access note, comment, status, Unassign me); Viewer read-only live; transfer ownership; Remove and unassign |
+| `m2a-two-device` | m2a, two-device | `devices: 2`, run by `npm run e2e:pair` (skipped by `npm run e2e`): A = user 1 on the emulator, B = user 2 on the phone. Share via J12 → B sees it live; J5 default completion; Everyone completes with both parts (ring, "Waiting on others"); @mention comment, thread reply, reaction, edit, delete seen live; task-only access (every subtask, comment, status, Unassign me); Viewer read-only live; transfer ownership; Remove and unassign |
 
 `npm run e2e:pair` (`scripts/e2e-pair.mjs`) boots the emulator, takes the phone lock for the whole
 run, optionally installs `--apk` on both, streams `logcat-a.txt` / `logcat-b.txt` and restores both
@@ -157,6 +157,7 @@ Same pattern as M1/M2a. First run on b5212f5 (2026-12-05); results and open app 
 | `kd58-archive-delete-restore.yaml` | m1, board | KD-58: two tasks at once: Archive (asks; Cancel keeps the selection) → J9, hold and tap to select → Restore; Delete (asks) → J10 → Restore. Needs the KD-58 rules on karyavali-dev |
 | `kd59-bulk-assign.yaml` | m1, board, members | KD-59: two tasks at once: Assign (nobody ticked, "People already assigned stay") to You, then Ravi Contact; Unassign Ravi ("On 2 of 2 tasks"); Unassign me (asks). Needs the KD-59 rules on karyavali-dev |
 | `kd60-bulk-fields.yaml` | m1, board | KD-60: two tasks at once: due tomorrow, moved 7 days later, Priority High, a new tag, no date, Pin and Unpin. Needs the KD-60 rules on karyavali-dev |
+| `kd77-see-subtasks.yaml` | m2a, task, two-user | KD-77: user 1 assigns a task with a subtask to Ravi Contact, who is not in the project; user 2 sees the subtask in the task (not in My Tasks), opens it read-only ("Subtask of …", "You can view this task."); unassigned, the task is gone. Needs the KD-77 rules, index and functions on karyavali-dev |
 | `kd49-nudge-everyone.yaml` | m2b, project, two-user | KD-49: J3 ⋯ "Nudge everyone" dimmed with nothing to nudge; user 1 adds Ravi Contact as a Member and two tasks for him (one also for Not Joined Contact); the item says "Remind 1 person about their open tasks", the confirm "Nudge 1 person about 2 open tasks?" (Cancel sends nothing), Nudge → alert "Nudged 1 person" with the WhatsApp offer ("Not now"); the item and T3's Nudge are then dimmed; user 2 has ONE Inbox row "… nudged you about 2 tasks in …" that opens the project filtered to them |
 | `m3-views.yaml` | m3, board | More ▾ → Table (rows, "2 tasks"), Calendar ("No due date · 1"), Swimlanes, back to Board |
 | `m3-time-repeat.yaml` | m3, task | T20 30m from Add details (total, entry, T3 row); T21 Every day → "Repeats …"; complete → "Next one: …" and a new open card |
@@ -239,6 +240,11 @@ Assignees and Comments, (301, KD-38) a reply open in the pinned composer, T12 Ad
 `subflows/m2a/tour-seed.yaml` (step 28 runs it when the project is missing); run
 `npm run e2e -- --emulator maestro/tour/seed-m2a.yaml` once before a first M2a tour so that steps
 05/06/27 (which list it) are the same on every run. T13 needs a relation and is not in the tour.
+
+Step 271 (KD-77; it sorts between 27 and 28) opens "Book the hall", a subtask of "Plan the reunion" in
+"Tour family" of user 1, which user 4 is assigned to without being in the project: read-only, with the
+link to the task above. Made once per dev account by `npm run e2e -- --emulator
+maestro/tour/seed-kd77.yaml`; without it the step is skipped.
 
 M2b/M3/M4 steps 32–43 continue in "Tour shared" and the account screens: T20 Time spent, J14 Table,
 J15 Calendar (day cells, month title and agenda masked: they follow today), J16 Swimlanes (the view is

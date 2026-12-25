@@ -64,6 +64,8 @@ export const SCREEN_IDS = {
   'task-add-details': 'task.add-details-menu',
   'search-results': 'search.tasks-section',
   'my-tasks-list': 'my-tasks.list',
+  // KD-77: a subtask seen through the task above it.
+  'shared-subtask': 'task.parent-link',
   // M2a
   members: 'members.screen',
   'people-picker': 'people-picker.sheet',

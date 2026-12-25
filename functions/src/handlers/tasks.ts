@@ -5,6 +5,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import {
   COL,
   cleanSharePersonIds,
+  inheritedIdsOf,
   invalidFieldKeys,
   MIRROR_SOURCE_FIELDS,
   writeOriginOf,
@@ -28,7 +29,7 @@ import { db } from '../lib/admin';
 import { valuesEqual } from '../lib/equality';
 import { assignTaskNumber } from '../projects/service';
 import { planTaskFixes, projectInfo, type ParentInfo } from '../tasks/integrity';
-import { cascadeDelete, cascadeRestore, updateChildAncestors } from '../tasks/service';
+import { cascadeDelete, cascadeRestore, updateChildren } from '../tasks/service';
 import {
   blockerStateChanged,
   parentsToRecount,
@@ -63,8 +64,10 @@ const isSet = (v: unknown): boolean => v !== undefined && v !== null;
  *    and tag names from the project; "subtask added/removed" on parents.
  * 2. Derived fields: statusCategory from the Status (tasks in a deleted
  *    Status move to its replacement), ancestorIds from the parent chain
- *    (a cycle is reverted and flagged), responsibleIds, missing defaults.
- * 3. Cascades: soft delete / restore of descendants, ancestorIds of children.
+ *    (a cycle is reverted and flagged), inheritedIds (KD-77), responsibleIds,
+ *    missing defaults.
+ * 3. Cascades: soft delete / restore of descendants, ancestorIds and
+ *    inheritedIds of children.
  * 4. Short number on first sync.
  * 5. M2: completion resolution (complete but not Done -> first Done status),
  *    blocked tasks recomputed when this task's done/deleted state changes,
@@ -102,6 +105,8 @@ export const onTaskWrite = onDocumentWritten(TASK_PATH, async (event) => {
         ancestorIds: Array.isArray(parentSnap.get('ancestorIds'))
           ? (parentSnap.get('ancestorIds') as string[])
           : [],
+        assigneeIds: (parentSnap.get('assigneeIds') ?? []) as string[],
+        inheritedIds: (parentSnap.get('inheritedIds') ?? []) as string[],
       }
     : null;
 
@@ -280,13 +285,15 @@ export const onTaskWrite = onDocumentWritten(TASK_PATH, async (event) => {
     const n = await cascadeRestore(firestore, projectId, taskId, actorId);
     if (n) logger.debug('cascade restore', { projectId, taskId, n });
   }
-  // Children follow once this task's own ancestorIds are settled.
+  // Children follow: once this task's own ancestorIds are settled, and whenever the people
+  // assigned to it or above it change (KD-77).
   if (
-    !plan.update?.ancestorIds &&
     before &&
-    !valuesEqual(before.ancestorIds ?? [], after.ancestorIds ?? [])
+    ((!plan.update?.ancestorIds &&
+      !valuesEqual(before.ancestorIds ?? [], after.ancestorIds ?? [])) ||
+      !valuesEqual(inheritedIdsOf(before), inheritedIdsOf(after)))
   ) {
-    await updateChildAncestors(firestore, projectId, taskId, plan.ancestorIds);
+    await updateChildren(firestore, projectId, taskId);
   }
 
   if (needsNumber(after)) {
@@ -523,7 +530,8 @@ export const recordShare = onCall(async (request) => {
   const memberIds = (project.get('memberIds') ?? []) as unknown[];
   const responsible = (task.get('responsibleIds') ?? []) as unknown[];
   const assignees = (task.get('assigneeIds') ?? []) as unknown[];
-  if (!memberIds.includes(pid) && !responsible.includes(pid) && !assignees.includes(pid)) {
+  const inherited = (task.get('inheritedIds') ?? []) as unknown[];
+  if (![memberIds, responsible, assignees, inherited].some((ids) => ids.includes(pid))) {
     throw new HttpsError('permission-denied', 'No access to this task');
   }
   await writeAuditEvents(

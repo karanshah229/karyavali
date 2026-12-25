@@ -415,7 +415,6 @@ export const TestIds = {
     relationHidden: (relationId: string) => `task.relation-hidden-${slug(relationId)}`,
     addRelation: 'task.add-relation',
     relationMenu: 'task.relation-menu',
-    hiddenSubtasks: 'task.hidden-subtasks',
     menuUnassignMe: 'task.menu-unassign-me',
     unassignConfirm: 'task.unassign-confirm',
     unassignCancel: 'task.unassign-cancel',

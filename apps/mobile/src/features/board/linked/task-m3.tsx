@@ -39,6 +39,8 @@ type Input = {
   /** Owner or Member of the task's project. */
   canEdit: boolean;
   taskOnly: boolean;
+  /** False when I see the task only through a task above it (KD-77): rules refuse the Linked task. */
+  canShowElsewhere?: boolean;
   shortId: string | null;
   parentShortId: string | null;
   nameOf(id: string): string;
@@ -58,6 +60,7 @@ type MoveState =
  */
 export function useTaskM3(input: Input) {
   const { task, project, canEdit, taskOnly, shortId, parentShortId, nameOf } = input;
+  const canShowElsewhere = input.canShowElsewhere ?? true;
   const router = useRouter();
   const projects = useProjects().data;
   const [pickerMode, setPickerMode] = React.useState<'add' | 'move'>('add');
@@ -92,7 +95,7 @@ export function useTaskM3(input: Input) {
       icon: Copy,
       testID: TestIds.taskM3.menuCopy,
     });
-  if (live && otherProjects)
+  if (live && otherProjects && canShowElsewhere)
     options.push({
       key: 'm3-show-in',
       label: LS.menu.showIn,
