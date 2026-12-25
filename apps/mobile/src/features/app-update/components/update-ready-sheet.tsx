@@ -18,6 +18,9 @@ import { US } from '../strings';
 /** How often a waiting prompt looks whether it may show. */
 export const WAIT_STEP_MS = 1000;
 
+/** The first check waits this long after the shell mounts, so it never slows the first screen. */
+export const START_DELAY_MS = 3000;
+
 /** Dev app only: any page with `?preview=update-ready` opens the sheet without an update (tour). */
 export const PREVIEW = 'update-ready';
 
@@ -41,7 +44,10 @@ function UpdateReadyPrompt() {
   const phase = useUpdatePrompt((s) => s.phase);
 
   React.useEffect(() => {
-    void useUpdatePrompt.getState().check(Date.now());
+    const start = setTimeout(
+      () => void useUpdatePrompt.getState().check(Date.now()),
+      START_DELAY_MS,
+    );
     let away = false;
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'background') away = true;
@@ -50,6 +56,7 @@ function UpdateReadyPrompt() {
       void useUpdatePrompt.getState().returned(Date.now());
     });
     return () => {
+      clearTimeout(start);
       sub.remove();
       useUpdatePrompt.getState().hidden();
     };

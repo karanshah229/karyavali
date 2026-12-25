@@ -1993,7 +1993,7 @@ Over-the-air updates stay silent: downloaded at start, used the next time the ap
 | Aspect | Spec |
 |---|---|
 | Which updates | The downloaded update's `extra.criticalUpdate` is higher than the running one's. So a normal update that follows a missed critical one asks too |
-| Looking for one | At app start and on each return from the background, at most every 15 minutes. The sheet comes only after the whole download, so the restart is quick and works offline. A failed check or download shows nothing; the next check tries again |
+| Looking for one | At app start (3 seconds after the first screen, so it never slows it) and on each return from the background, at most every 15 minutes. The sheet comes only after the whole download, so the restart is quick and works offline. A failed check or download shows nothing; the next check tries again |
 | Restart now | Restarts the app on the update. Never without this tap |
 | Later | Also the scrim and Android's Back. The sheet comes back when the app returns from the background an hour or more after it, until the update is used. Closing and opening the app uses it as well |
 | Waits while | A text box has the focus or the keyboard is up; a sheet, menu or dialog is open; a form is open (new project, new task before its first title, edit rule, own WhatsApp template, import, add by phone number, edit profile, delete account), also one left open in another tab; files are picked but not sent, or a comment is being answered or edited; a card is dragged; an export is prepared; an attachment uploads. It shows about two seconds after the last of these ends |

@@ -9,7 +9,7 @@ import { TestIds } from '@/constants/test-ids';
 import { useAttachmentOutbox, type OutboxEntry } from '@/data/attachment-outbox';
 import { useLocaleStore } from '@/i18n';
 
-import { UpdateReadyHost } from './update-ready-sheet';
+import { START_DELAY_MS, UpdateReadyHost } from './update-ready-sheet';
 import * as updates from '../data/updates';
 import { CHECK_EVERY_MS, LATER_MS } from '../domain/update-prompt';
 import { useUpdatePrompt } from '../stores/update-prompt';
@@ -63,6 +63,7 @@ afterEach(() => {
 describe('Update ready (KD-67)', () => {
   it('shows after the download; only a tap restarts', async () => {
     await render(<UpdateReadyHost />);
+    await wait(START_DELAY_MS);
     await wait(3000);
     expect(screen.getByText('Update ready')).toBeTruthy();
     expect(
@@ -73,9 +74,18 @@ describe('Update ready (KD-67)', () => {
     expect(u.restartOnUpdate).toHaveBeenCalledTimes(1);
   });
 
+  it('the first check starts after the first screen, not with it', async () => {
+    await render(<UpdateReadyHost />);
+    await wait(START_DELAY_MS - 1);
+    expect(u.downloadCriticalUpdate).not.toHaveBeenCalled();
+    await wait(1);
+    expect(u.downloadCriticalUpdate).toHaveBeenCalledTimes(1);
+  });
+
   it('a normal update, a failed check and an unsupported build show nothing', async () => {
     u.downloadCriticalUpdate.mockResolvedValueOnce(false);
     const first = await render(<UpdateReadyHost />);
+    await wait(START_DELAY_MS);
     await wait(3000);
     expect(shown()).toBe(false);
     // Next time, but not within 15 minutes.
@@ -92,6 +102,7 @@ describe('Update ready (KD-67)', () => {
     u.updatesSupported.mockReturnValue(false);
     u.downloadCriticalUpdate.mockClear();
     await render(<UpdateReadyHost />);
+    await wait(START_DELAY_MS);
     await wait(3000);
     expect(shown()).toBe(false);
     expect(u.downloadCriticalUpdate).not.toHaveBeenCalled();
@@ -99,6 +110,7 @@ describe('Update ready (KD-67)', () => {
 
   it('Later: back on a return an hour later, not before and not without leaving', async () => {
     await render(<UpdateReadyHost />);
+    await wait(START_DELAY_MS);
     await wait(3000);
     await fireEvent.press(screen.getByTestId(id.later));
     await wait(1000);
@@ -150,6 +162,7 @@ describe('Update ready (KD-67)', () => {
   it('a restart that fails closes the sheet as Later does', async () => {
     u.restartOnUpdate.mockRejectedValueOnce(new Error('no'));
     await render(<UpdateReadyHost />);
+    await wait(START_DELAY_MS);
     await wait(3000);
     await fireEvent.press(screen.getByTestId(id.restart));
     await wait(1000);
