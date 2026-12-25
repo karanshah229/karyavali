@@ -502,6 +502,8 @@ export const TestIds = {
     menuPin: 'projects.menu-pin',
     menuSettings: 'projects.menu-settings',
     menuArchive: 'projects.menu-archive',
+    /** KD-79: the "Shared tasks" line of a project I only have tasks in. */
+    sharedRow: (projectId: string) => `projects.shared-${slug(projectId)}`,
     /** Letters or emoji inside every project icon (a11y allowlist: fixed-size badge). */
     iconLetters: 'projects.icon-letters',
   },
@@ -539,6 +541,8 @@ export const TestIds = {
     emptyTitle: 'project.empty-title',
     emptyAddTask: 'project.empty-add-task',
     unavailable: 'project.unavailable',
+    /** KD-79: the list of a project I only have tasks in. */
+    sharedList: 'project.shared-list',
     goToProjects: 'project.go-to-projects',
     stalled: 'project.stalled',
     fab: 'project.fab',

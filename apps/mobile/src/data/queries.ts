@@ -27,7 +27,13 @@ import {
 import { db } from '@/lib/firebase';
 import { useAuthStore } from '@/stores/auth';
 
-import { corpusBoardTasks, corpusVersion, subscribeCorpus, useCorpusTasks } from './corpus';
+import {
+  corpusBoardTasks,
+  corpusVersion,
+  subscribeCorpus,
+  useCorpusTasks,
+  type CorpusScope,
+} from './corpus';
 import {
   millis,
   projectIdFromTaskPath,
@@ -307,8 +313,8 @@ export function usePinLookup(): { projects: Set<string>; tasks: Set<string>; pin
 
 // ---------- search corpus ----------
 
-const corpusQuery = (projectId: string, scope: 'board' | 'archived') =>
-  buildTaskQuery(scope, { projectId });
+const corpusQuery = (projectId: string, scope: CorpusScope) =>
+  buildTaskQuery(scope === 'archived' ? 'archived' : 'board', { projectId });
 
 /**
  * Everything on this phone for on-device Search (X1): my projects (archived included) and, per

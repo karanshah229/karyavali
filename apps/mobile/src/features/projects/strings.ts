@@ -19,6 +19,8 @@ const en = {
     newProject: 'New project',
     subtitle: '{n} open · updated {time}',
     subtitleOpen: '{n} open',
+    /** KD-79: a project I only have tasks in. */
+    subtitleShared: 'Shared tasks · {n} open',
     archivedRow: 'Archived projects',
     pin: 'Pin',
     unpin: 'Unpin',

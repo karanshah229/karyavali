@@ -91,6 +91,29 @@ export const TASK_QUERIES = {
     ],
     orderBy: [['order', 'asc']],
   },
+  /**
+   * KD-79, a project I am not a member of (Projects list and its screen): the
+   * live tasks assigned to me there…
+   */
+  projectAssignedToMe: {
+    scope: 'collection',
+    where: [
+      ['assigneeIds', 'array-contains', PARAM],
+      ['archived', '==', false],
+      ['deletedAt', '==', null],
+    ],
+    orderBy: [],
+  },
+  /** …and the live subtasks at any level below them (`inheritedIds`, KD-77). */
+  projectBelowMine: {
+    scope: 'collection',
+    where: [
+      ['inheritedIds', 'array-contains', PARAM],
+      ['archived', '==', false],
+      ['deletedAt', '==', null],
+    ],
+    orderBy: [],
+  },
   /** T1 My Tasks, open sections: param = my pid. Due/priority grouping on the device. */
   myTasksOpen: {
     scope: 'collectionGroup',

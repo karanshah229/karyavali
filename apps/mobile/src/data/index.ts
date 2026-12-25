@@ -10,6 +10,7 @@ export * from './members';
 export * from './people';
 // M2 shared work (mobile-task): comments, relations, assignees, project cards, public profiles.
 export * from './collab';
+export * from './shared-projects';
 export * from './collab-mappers';
 export * from './collab-mutations';
 // M2b saved filters (people/{pid}/savedFilters, ux-spec 12.14).

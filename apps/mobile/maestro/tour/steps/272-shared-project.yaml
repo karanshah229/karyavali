@@ -1,0 +1,29 @@
+# Tour step (KD-79): the project of step 271's task, for someone who only has tasks there: a list of
+# those tasks. Needs tour/seed-kd77.yaml once; without that data the step is skipped.
+appId: com.karyavali.app
+---
+- runFlow:
+    when:
+      visible:
+        id: 'task.parent-link'
+    commands:
+      - back
+      - extendedWaitUntil:
+          notVisible:
+            id: 'task.parent-link'
+          timeout: 10000
+      - back
+      - tapOn: 'Projects'
+      - extendedWaitUntil:
+          visible:
+            id: 'projects.screen'
+          timeout: 20000
+      - scrollUntilVisible:
+          element: 'Tour family.*'
+          direction: DOWN
+      - tapOn: 'Tour family.*'
+      - extendedWaitUntil:
+          visible:
+            id: 'project.shared-list'
+          timeout: 20000
+- waitForAnimationToEnd

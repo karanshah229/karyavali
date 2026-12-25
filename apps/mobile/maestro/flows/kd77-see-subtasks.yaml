@@ -1,6 +1,7 @@
-# KD-77 (ux-spec 12.4.9) on one device, two accounts: user 1 assigns a task with a subtask to Ravi
+# KD-77 and KD-79 (ux-spec 12.4.9, 12.4.9a) on one device, two accounts: user 1 assigns a task with a subtask to Ravi
 # Contact (user 2), who is not in the project. User 2 sees the subtask, opens it read-only and goes
-# back up; after user 1 unassigns them the task is gone from My Tasks. Needs the KD-77 rules, index and
+# back up; the project is in their Projects list and opens with those two tasks. After user 1
+# unassigns them the task and the project are gone. Needs the KD-77 rules, index and
 # functions on karyavali-dev, and "Ravi Contact" in the contacts of user 1.
 appId: com.karyavali.app
 name: KD-77 - See the subtasks of an assigned task
@@ -85,6 +86,26 @@ tags:
     visible: 'You can view this task.'
     timeout: 10000
 
+# KD-79: the project, with those two tasks only.
+- back
+- back
+- runFlow: ../subflows/m1/open-projects.yaml
+- scrollUntilVisible:
+    element: 'See subtasks ${RUN}, Shared tasks · 2 open'
+    direction: DOWN
+- takeScreenshot: kd79-01-projects
+- tapOn: 'See subtasks ${RUN}, Shared tasks.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.shared-list'
+    timeout: 20000
+- assertVisible: 'Trip ${RUN}.*'
+- assertVisible: 'Train ${RUN}.*'
+- assertNotVisible:
+    id: 'project.fab|project.more-button'
+- takeScreenshot: kd79-02-project
+- back
+
 # Unassigned again: nothing left to see.
 - runFlow: ../subflows/as-user-1.yaml
 - runFlow: ../subflows/m1/open-projects.yaml
@@ -123,3 +144,5 @@ tags:
 - extendedWaitUntil:
     notVisible: 'Trip ${RUN}.*'
     timeout: 60000
+- runFlow: ../subflows/m1/open-projects.yaml
+- assertNotVisible: 'See subtasks ${RUN}.*'

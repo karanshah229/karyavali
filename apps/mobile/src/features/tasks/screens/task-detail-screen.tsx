@@ -833,12 +833,13 @@ export function TaskDetail({
             />
           ) : null}
           {/*
-            Breadcrumb: project · short ID (or Pending). Plain text for task-only people. A new
+            Breadcrumb: project · short ID (or Pending). Everyone who sees a task can open its
+            project (KD-79); plain text only where that has nothing to show. A new
             task's draft has neither yet (F-4d ii): it appears once the task is written.
           */}
           {draft ? null : (
             <View className="flex-row flex-wrap items-center gap-x-2">
-              {taskOnly ? (
+              {taskOnly && (project?.archived || task.archived) ? (
                 <View className="min-h-12 justify-center">
                   <Text variant="subhead" className="text-muted-foreground">
                     {project?.name ?? ''}

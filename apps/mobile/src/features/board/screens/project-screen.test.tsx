@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react-native';
 import * as React from 'react';
 
 import { TestIds } from '@/constants/test-ids';
+import type { SharedProject } from '@/data';
 import { toTaskDoc } from '@/data/mappers';
 import { makeProject } from '@/features/tasks/__fixtures__/tasks';
 import { useAuthStore } from '@/stores/auth';
@@ -85,6 +86,7 @@ jest.mock('expo-router', () => ({
 }));
 const mockScreenTitles: (string | undefined)[] = [];
 let mockTasksState: unknown = null;
+let mockShared: SharedProject = { project: null, tasks: [], member: true, loading: false };
 jest.mock(
   '@/components/ui/alert-dialog',
   () => require('@/features/tasks/__fixtures__/stubs').alertDialogStub,
@@ -94,6 +96,7 @@ jest.mock('@/data', () => {
   const { projectPermissions } = jest.requireActual('@karyavali/shared');
   return {
     ...actual,
+    useSharedProject: () => mockShared,
     useProject: () => ({ data: mockProject, loading: false, missing: false, error: null }),
     useAllProjects: () => ({ data: [mockProject], loading: false, error: null }),
     useBoardTasks: () => mockTasksState ?? { data: mockTasks, loading: false, error: null },
@@ -183,6 +186,54 @@ describe.each(['list', 'board', 'table'] as const)('KD-66: no tasks here yet, %s
     mockProject.nextNumber = 1;
     await render(<ProjectScreen />);
     expect(screen.queryByTestId(TestIds.project.tasksSkeleton)).toBeNull();
+  });
+});
+
+describe('KD-79: a project I only have tasks in', () => {
+  const task = (id: string, patch: object) =>
+    toTaskDoc('home', id, { title: id, columnId: 'todo', order: 'a0', number: 2, ...patch });
+  const shared: SharedProject = {
+    project: mockProject,
+    member: false,
+    loading: false,
+    tasks: [
+      task('Plan trip', { assigneeIds: ['me'], number: 1 }),
+      task('Book train', { parentId: 'Plan trip', inheritedIds: ['me'], assigneeIds: ['amit'] }),
+    ],
+  };
+  beforeEach(() => {
+    mockShared = shared;
+    // Whatever was chosen before, it is a list.
+    useBoardPrefs.getState().setView('home', 'board');
+  });
+  afterEach(() => {
+    mockShared = { project: null, tasks: [], member: true, loading: false };
+  });
+
+  it('lists those tasks and their subtasks, and nothing for members', async () => {
+    await render(<ProjectScreen />);
+    expect(screen.getByTestId(TestIds.project.sharedList)).toBeOnTheScreen();
+    expect(screen.getByText(/^Subtask of .* Plan trip$/)).toBeOnTheScreen();
+    expect(screen.queryByText('Buy router')).toBeNull();
+    for (const id of [
+      ...addEntries,
+      TestIds.project.moreButton,
+      TestIds.memberEntry.projectFacepile,
+    ])
+      expect(screen.queryByTestId(id)).toBeNull();
+    expect(screen.getByTestId(TestIds.listView.circle('Plan trip'))).toBeEnabled();
+    expect(screen.getByTestId(TestIds.listView.circle('Book train'))).toBeDisabled();
+  });
+
+  it('says so when the last task is taken away, and opens in full once I am a member', async () => {
+    const ui = await render(<ProjectScreen />);
+    mockShared = { ...shared, project: null, tasks: [] };
+    await ui.rerender(<ProjectScreen />);
+    expect(screen.getByTestId(TestIds.project.unavailable)).toBeOnTheScreen();
+    mockRole = 'member';
+    mockShared = { ...mockShared, member: true };
+    await ui.rerender(<ProjectScreen />);
+    expect(screen.getByTestId(TestIds.project.fab)).toBeOnTheScreen();
   });
 });
 

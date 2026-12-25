@@ -1634,7 +1634,7 @@ What they see differs from a Member's T3 as follows. Everything else matches the
 
 | Region | Task-only assignee |
 |---|---|
-| Breadcrumb | Project icon + name as plain text (not a button; they can't open the project) · ID |
+| Breadcrumb | As for members: opens the project (12.4.9a, KD-79). Plain text when the project or the task is archived |
 | Status pill | Works; lists the project's statuses |
 | Due date, Priority, Tags | Read-only values |
 | Assignees | Read-only; their own line in Everyone mode has "Mark done" |
@@ -1649,11 +1649,19 @@ What they see differs from a Member's T3 as follows. Everything else matches the
 
 "Unassign me" (also offered to Members and Viewers who are assigned): alert "Unassign yourself?" / "You'll stop seeing this task. {creator} will be told." (Members: "You'll stay in the project." replaces the first sentence. The second sentence is left out in M2a, where there is no Inbox yet, and when you are the creator.) / "Unassign" · "Cancel". Then T3 pops for task-only people; Members and Viewers stay on the task. From M2b the creator gets an Inbox item (16.3). This lets anyone back out of an unwanted assignment.
 
-Where task-only tasks appear: My Tasks, Search, Inbox. Never in the Projects tab. In My Tasks "By project" grouping, the section header shows the project name with the same person icon.
+Where task-only tasks appear: My Tasks, Search, Inbox, and their project in the Projects tab (12.4.9a). In My Tasks "By project" grouping, the section header shows the project name with the same person icon.
 
 **A subtask seen through the task above it (KD-77).** Someone assigned to a task, but not to its subtask, opens the subtask like an unassigned Viewer: every field read-only, "You can view this task." in place of the composer, no "Unassign me", no Nudge, no time entry, no "Show in another project" ("Make a copy" stays). "Subtask of {ID} {title}" above the title opens the task above. Nothing says why they see it (KD-80). It is not in My Tasks, Search or Inbox and tells them nothing, except when somebody mentions them on it. Unassigned from the task above, they lose it at every level, also while it is open. Someone assigned to both keeps their own rights on the subtask; "Unassign me" there says "You'll still see this task, because a task above it is assigned to you." and leaves it open.
 
 testIDs: `task.menu-unassign-me`, `task.unassign-confirm`.
+
+#### 12.4.9a A project you only have tasks in  (KD-79)
+
+Someone who is not a member, but has at least one live task assigned to them in a project, has it in **J1 Projects** with the others: person icon and "Shared tasks · {n} open" as the subtitle, no facepile. {n} counts the open tasks they can see, subtasks included. Same order, search and filters as other projects ("Shared" under Members); another person's Personal project is not lifted to the top. Long-press menu: "Pin" / "Unpin" only. Archived projects are left out. It leaves the list with the last task ("Unassign me", unassigned, archived or deleted).
+
+**Opened:** one list, sections by Status (only those with tasks; a Done one with more than 5 starts folded). Rows are the tasks assigned to them and every subtask below, a task right before its subtasks; a subtask reads "Subtask of {ID} {title}". The circle works only on tasks assigned to them. No other views, search bar, selecting, "+", ⋯, facepile, Members, History or settings, and the title is not a button. When the last task is taken away while it is open: "This project isn't available" / "Go to Projects". Added to the project meanwhile, it changes to the full screen. No line says why they see it (KD-80).
+
+testIDs: `projects.shared-{projectId}`, `project.shared-list`; rows and circles as in the List view.
 
 #### 12.4.10 New T3 states
 
@@ -3605,6 +3613,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | J1 | Hint (once) | Make a project for home, work or a trip. Tap +. |
 | J1 | Empty | No projects / Projects hold your tasks. Start one for home, work or a trip. / New project |
 | J1 | Row subtitle | {n} open · updated {time} |
+| J1 | Row subtitle, a project you only have tasks in (KD-79) | Shared tasks · {n} open |
 | J1 | Archived row | Archived projects |
 | J2 | Title / buttons | New project / Cancel · Create |
 | J2 | Fields | Name · Key · Used in task IDs, like HOME-12. · Description (optional) · Icon and colour |
