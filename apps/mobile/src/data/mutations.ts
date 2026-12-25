@@ -27,6 +27,7 @@ import { useAuthStore } from '@/stores/auth';
 
 import { orderAtEnd } from './board';
 import { dateWrite } from './dates';
+import { appendOrder } from './new-task-order';
 import { commit } from './write';
 
 import type { Pin, ProjectDoc, TaskDoc } from './types';
@@ -228,7 +229,7 @@ export type NewTaskFields = {
   project: ProjectForTask;
   title: string;
   columnId: string;
-  /** Fractional order (orderAtEnd / orderAtIndex). */
+  /** Fractional order at the end (orderAtEnd); moved on if that place was just given out. */
   order: string;
   description?: string;
   priority?: Priority | null;
@@ -251,6 +252,7 @@ export function createTask(input: NewTaskFields): string {
   const data = C.buildNewTask<unknown>(
     {
       ...rest,
+      order: appendOrder(`${project.id}/${parent?.id ?? rest.columnId}`, rest.order),
       project,
       creatorId: pid,
       ...dueEdits(dueAt, rest.dueHasTime),
