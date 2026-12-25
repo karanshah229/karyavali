@@ -248,6 +248,13 @@ describe('a late event does not undo a newer change', () => {
     expect((await task('t').get()).exists).toBe(false);
   });
 
+  it('a project that is gone: leaves nothing behind', async () => {
+    const e = await changeTask('t', taskDoc());
+    await db.recursiveDelete(db.doc(`projects/${P}`));
+    await deliver(e);
+    expect(await history('t')).toHaveLength(0);
+  });
+
   it('a relation added, then removed', async () => {
     await create('a');
     await create('b');

@@ -127,7 +127,8 @@ async function handleTaskWrite(event: TaskEvent): Promise<void> {
 
   // KD-36: a hard delete inside a project an account deletion is removing writes no History
   // (it would outlive the project); presence access goes, the rest is done by deleteAccount.
-  if (!after && projectGoing(projectData)) {
+  // The same for an event that comes after its project is gone.
+  if (!projectSnap.exists || (!after && projectGoing(projectData))) {
     await writeTaskAccess(projectId, taskId, null, memberIds);
     return;
   }
