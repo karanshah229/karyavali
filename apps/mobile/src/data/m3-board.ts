@@ -192,8 +192,8 @@ export function firstOpenTasks(
 
 export type CopyRequest = {
   original: TaskDoc;
-  originalProject: Pick<ProjectDoc, 'id' | 'tags'>;
-  target: Pick<ProjectDoc, 'id' | 'columns' | 'tags' | 'defaultCompletionMode'>;
+  originalProject: Pick<ProjectDoc, 'id' | 'tags' | 'fieldDefs'>;
+  target: Pick<ProjectDoc, 'id' | 'columns' | 'tags' | 'defaultCompletionMode' | 'fieldDefs'>;
   title: string;
   includeSubtasks: boolean;
   includeChecklist: boolean;
@@ -215,12 +215,14 @@ export function copyTask(req: CopyRequest): { projectId: string; taskId: string 
         taskId: req.original.id,
         task: req.original,
         tags: req.originalProject.tags,
+        fieldDefs: req.originalProject.fieldDefs,
       },
       target: {
         projectId: req.target.id,
         columns: req.target.columns,
         tags: req.target.tags,
         defaultCompletionMode: req.target.defaultCompletionMode,
+        fieldDefs: req.target.fieldDefs,
       },
       title: req.title,
       includeSubtasks: req.includeSubtasks,

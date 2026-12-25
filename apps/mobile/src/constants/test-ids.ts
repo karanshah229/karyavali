@@ -1242,6 +1242,7 @@ export const TestIds = {
     includeChecklist: 'copy.include-checklist',
     includeAssignees: 'copy.include-assignees',
     tagsNote: 'copy.tags-note',
+    fieldsNote: 'copy.fields-note',
     relationsGroup: (key: 'clones' | 'cloned-by') => `task.relations-group-${key}`,
   },
   /** M3 J3 views in the project ⋯ menu "View" group (12A.9, F-5f) */
