@@ -32,7 +32,7 @@ import {
 } from '@karyavali/shared';
 import type { DocData } from '../audit/diff';
 import { strongestPerRecipient, type NotifyEvent } from './plan';
-import { deliver, safeId, type PushSender } from './service';
+import { deliver, safeId, throwIfUndelivered, type PushSender } from './service';
 
 /** How long one sender has before another may take over. */
 const LEASE_MS = 2 * 60_000;
@@ -115,11 +115,17 @@ export async function sendBulkChange(
   const actorId = ref.parent.parent?.id ?? '';
   const events = parts.flatMap((d) => (d.get('events') as NotifyEvent[] | undefined) ?? []);
   if (events.length > 0)
-    await deliverGrouped(db, events, {
-      eventKey: `bulk_${actorId}_${ref.id}_${claim.round}`,
-      nowMs,
-      ...(opts.sender ? { sender: opts.sender } : {}),
-    });
+    try {
+      await deliverGrouped(db, events, {
+        eventKey: `bulk_${actorId}_${ref.id}_${claim.round}`,
+        nowMs,
+        ...(opts.sender ? { sender: opts.sender } : {}),
+      });
+    } catch (err) {
+      // Same round next time, so who has their row gets no second one.
+      await ref.update({ leaseUntilMs: 0 });
+      throw err;
+    }
 
   // Done when every expected part is sent. `expected` is read again: the app may have lowered it.
   const total = (await partsOf(ref).count().get()).data().count;
@@ -191,7 +197,7 @@ async function deliverGrouped(
     if (list.length > 1 && (await db.doc(paths.person(personId)).get()).exists)
       await writeTaskList(db, personId, safeId(opts.eventKey), list);
   }
-  await deliver(db, [...byPerson.values()].map(groupedEvent), opts);
+  throwIfUndelivered(await deliver(db, [...byPerson.values()].map(groupedEvent), opts));
 }
 
 /** The tasks behind a row, in pages (one document holds at most 1 MiB). */

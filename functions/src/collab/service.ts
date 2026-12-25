@@ -13,7 +13,9 @@ import {
   shortTaskId,
   type RelationType,
 } from '@karyavali/shared';
+import type { AuditEntry } from '../audit/service';
 import { valuesEqual } from '../lib/equality';
+import { untilSettled } from '../lib/events';
 import { cardFields, sameCard } from './plan';
 
 const BATCH = 400;
@@ -70,15 +72,34 @@ export async function syncTaskAccess(
   personIds: readonly string[],
 ): Promise<{ added: string[]; removed: string[] }> {
   const unique = [...new Set(personIds.filter(Boolean))];
-  if (unique.length === 0) return { added: [], removed: [] };
-  const project = await db.collection(COL.projects).doc(projectId).get();
-  if (!project.exists) return { added: [], removed: [] };
+  const all = { added: [] as string[], removed: [] as string[] };
+  if (unique.length === 0) return all;
+  await untilSettled(async () => {
+    const r = await syncTaskAccessOnce(db, projectId, unique);
+    all.added.push(...r.added);
+    all.removed.push(...r.removed);
+    return r.added.length + r.removed.length > 0;
+  });
+  return all;
+}
+
+async function syncTaskAccessOnce(
+  db: Firestore,
+  projectId: string,
+  unique: readonly string[],
+): Promise<{ added: string[]; removed: string[] }> {
+  const cardRef = db.collection(COL.projectCards).doc(projectId);
+  const [project, cardNow] = await db.getAll(db.collection(COL.projects).doc(projectId), cardRef);
+  if (!project?.exists) return { added: [], removed: [] };
   const memberIds = strings(project.get('memberIds'));
   const want = new Map<string, boolean>();
   for (const id of unique)
     want.set(id, !memberIds.includes(id) && (await onAnyLiveTask(db, projectId, id)));
+  // Already so (hundreds of tasks at once for the same people): no transaction on the card.
+  const has = strings(cardNow?.get('taskAccessIds'));
+  if (cardNow?.exists && unique.every((id) => has.includes(id) === want.get(id)))
+    return { added: [], removed: [] };
 
-  const cardRef = db.collection(COL.projectCards).doc(projectId);
   return db.runTransaction(async (tx) => {
     const [p, card] = await Promise.all([
       tx.get(db.collection(COL.projects).doc(projectId)),
@@ -118,6 +139,10 @@ interface TaskRef {
  * its live "blocked by" relations. Not audited (derived fields).
  */
 export async function recomputeBlockers(db: Firestore, ref: TaskRef): Promise<boolean> {
+  return untilSettled(() => recomputeBlockersOnce(db, ref));
+}
+
+async function recomputeBlockersOnce(db: Firestore, ref: TaskRef): Promise<boolean> {
   const taskRef = tasksCol(db, ref.projectId).doc(ref.taskId);
   const links = await taskRef.collection(COL.links).get();
   const blockers: TaskRef[] = links.docs
@@ -176,21 +201,24 @@ export async function recomputeSubtaskCounts(
   parentId: string,
 ): Promise<boolean> {
   const parentRef = tasksCol(db, projectId).doc(parentId);
-  const snap = await tasksCol(db, projectId)
+  const live = tasksCol(db, projectId)
     .where('parentId', '==', parentId)
-    .where('deletedAt', '==', null)
-    .get();
-  const subtaskCount = snap.size;
-  const subtaskDoneCount = snap.docs.filter((d) => d.get('statusCategory') === 'done').length;
-  return db.runTransaction(async (tx) => {
-    const parent = await tx.get(parentRef);
-    if (!parent.exists) return false;
+    .where('deletedAt', '==', null);
+  return untilSettled(async () => {
+    const [all, done, parent] = await Promise.all([
+      live.count().get(),
+      live.where('statusCategory', '==', 'done').count().get(),
+      parentRef.get(),
+    ]);
+    const subtaskCount = all.data().count;
+    const subtaskDoneCount = done.data().count;
     if (
-      parent.get('subtaskCount') === subtaskCount &&
-      parent.get('subtaskDoneCount') === subtaskDoneCount
+      !parent.exists ||
+      (parent.get('subtaskCount') === subtaskCount &&
+        parent.get('subtaskDoneCount') === subtaskDoneCount)
     )
       return false;
-    tx.update(parentRef, { subtaskCount, subtaskDoneCount });
+    await parentRef.update({ subtaskCount, subtaskDoneCount });
     return true;
   });
 }
@@ -222,23 +250,37 @@ export async function taskNaming(db: Firestore, ref: TaskRef): Promise<TaskNamin
 
 /**
  * Make the other task's relation doc the inverse of this one. Returns false
- * when it already matches (this write is the Function's own echo) or the
- * other task does not exist.
+ * when it already matches (this write is the Function's own echo), the other
+ * task does not exist, or this relation has changed since (the event of that
+ * change does it). `history` gives the entries to write in the same transaction: a repeated
+ * event finds both or neither.
  */
 export async function mirrorRelation(
   db: Firestore,
   self: TaskRef,
   relation: DocumentData,
+  history: () => Promise<AuditEntry[]>,
 ): Promise<boolean> {
   const otherTask = tasksCol(db, String(relation.otherProjectId)).doc(String(relation.otherTaskId));
   const otherRef = otherTask.collection(COL.links).doc(relationDocId(self.projectId, self.taskId));
+  const ownRef = tasksCol(db, self.projectId)
+    .doc(self.taskId)
+    .collection(COL.links)
+    .doc(relationDocId(String(relation.otherProjectId), String(relation.otherTaskId)));
   return db.runTransaction(async (tx) => {
-    const [task, existing] = await Promise.all([tx.get(otherTask), tx.get(otherRef)]);
+    const [task, existing, own] = await Promise.all([
+      tx.get(otherTask),
+      tx.get(otherRef),
+      tx.get(ownRef),
+    ]);
     if (!task.exists) return false;
+    if (own.get('type') !== relation.type) return false;
+    if ((own.get('deletedAt') == null) !== (relation.deletedAt == null)) return false;
     const type = inverseRelation(relation.type as RelationType);
     const live = relation.deletedAt == null;
     const cur = existing.data();
     if (cur && cur.type === type && (cur.deletedAt == null) === live) return false;
+    const entries = await history();
     tx.set(otherRef, {
       type,
       otherProjectId: self.projectId,
@@ -252,6 +294,7 @@ export async function mirrorRelation(
       updatedAt: FieldValue.serverTimestamp(),
       lastModifiedBy: (relation.lastModifiedBy ?? null) as unknown,
     });
+    for (const e of entries) tx.create(e.ref, e.data);
     return true;
   });
 }

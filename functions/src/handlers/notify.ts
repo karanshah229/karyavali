@@ -17,6 +17,7 @@ import {
 } from '@karyavali/shared';
 import { PHONE_HMAC_SECRET, phoneHmacSecret, REGION } from '../config';
 import { db } from '../lib/admin';
+import { retried } from '../lib/events';
 import { phoneKey } from '../lib/phoneKey';
 import { sweepBulkChanges } from '../notify/bulk';
 import { syncUnread } from '../notify/service';
@@ -32,15 +33,15 @@ import { requirePid } from './people';
 
 /** Keep people/{pid}.inboxUnread = unread Inbox rows (tab badge, iOS app badge). */
 export const onInboxWrite = onDocumentWritten(
-  `${COL.people}/{personId}/inbox/{itemId}`,
-  async (event) => {
+  { document: `${COL.people}/{personId}/inbox/{itemId}`, retry: true },
+  retried('onInboxWrite', async (event) => {
     const before = event.data?.before.data() ?? null;
     const after = event.data?.after.data() ?? null;
     const wasUnread = !!before && before.readAt == null;
     const isUnread = !!after && after.readAt == null;
     if (wasUnread === isUnread && before && after) return;
     await syncUnread(db(), event.params.personId);
-  },
+  }),
 );
 
 /**
