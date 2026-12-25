@@ -24,6 +24,7 @@ const en = {
   allDoneTitle: 'All done',
   allDoneBody: 'Nothing left on your plate. Enjoy it.',
   noneCreated: "You haven't created any open tasks.",
+  noneFromOthers: 'No open tasks that someone else created.',
   /** F-4b/F-4c search · filter · sort bar and F-4a collapsible sections. */
   searchPlaceholder: 'Search my tasks',
   searchLabel: 'Search in My Tasks',
@@ -36,6 +37,7 @@ const en = {
     show: 'Show',
     mine: 'Mine',
     created: 'Created by me',
+    notCreated: 'Not created by me',
     byDue: 'By due date',
     byProject: 'By project',
     due: 'Due date',

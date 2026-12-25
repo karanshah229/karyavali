@@ -7,7 +7,8 @@ import { formatMonthYear } from '@/i18n/format';
 
 import { myTasksStrings as M } from '../strings';
 
-export type ShowFilter = 'mine' | 'created';
+/** `not_created` (KD-76): tasks other people created and assigned to me. */
+export type ShowFilter = 'mine' | 'created' | 'not_created';
 export type GroupBy = 'due' | 'project';
 export type SortBy = 'due' | 'priority';
 
@@ -150,6 +151,10 @@ function pushSection(
     out.push({ type: 'task', key: `t:${key}:${task.projectId}/${task.id}`, task, section: key });
 }
 
+function showMatches(show: ShowFilter, createdByMe: boolean): boolean {
+  return show === 'mine' || createdByMe === (show === 'created');
+}
+
 /**
  * T1 My Tasks list as flat items for a virtualised list: Pinned · Overdue · Today · Upcoming (with
  * day sub-labels for 14 days, then months) · No due date · "Completed today (n)". Or one section
@@ -160,7 +165,7 @@ export function buildMyTasks(input: Input): MyTasksItem[] {
   const lingering = input.lingering ?? new Set<string>();
   const archivedProjects = input.archivedProjects ?? new Set<string>();
   const shown = input.tasks.filter(
-    (t) => !archivedProjects.has(t.projectId) && (options.show === 'mine' || t.creatorId === pid),
+    (t) => !archivedProjects.has(t.projectId) && showMatches(options.show, t.creatorId === pid),
   );
   const isOpen = (t: TaskDoc) => t.statusCategory !== 'done' || lingering.has(t.id);
   const waiting = shown
@@ -289,7 +294,7 @@ export function myTasksEmptyState(
   items: readonly MyTasksItem[],
   options: MyTasksOptions,
   searching = false,
-): 'firstRun' | 'allDone' | 'noneCreated' | 'noMatch' | null {
+): 'firstRun' | 'allDone' | 'noneCreated' | 'noneFromOthers' | 'noMatch' | null {
   if (items.some((i) => i.type === 'waiting')) return null;
   // A collapsed section (F-4a) still counts as content.
   if (items.some((i) => i.type === 'header')) return null;
@@ -297,6 +302,7 @@ export function myTasksEmptyState(
   if (tasks.length === 0) return 'firstRun';
   if (searching) return 'noMatch';
   if (options.show === 'created') return 'noneCreated';
+  if (options.show === 'not_created') return 'noneFromOthers';
   return 'allDone';
 }
 

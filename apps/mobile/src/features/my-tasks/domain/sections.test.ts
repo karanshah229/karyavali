@@ -131,6 +131,18 @@ describe('buildMyTasks', () => {
     );
     expect(out).toEqual(['# No due date 1', '- mine']);
   });
+
+  it('"Not created by me" keeps only tasks other people created (KD-76)', () => {
+    const options = { ...DEFAULT_OPTIONS, show: 'not_created' } as const;
+    const mine = makeTask({ id: 'mine' });
+    const theirs = makeTask({ id: 'theirs', creatorId: 'amit' });
+    expect(summary(buildMyTasks({ ...base, tasks: [mine, theirs], options }))).toEqual([
+      '# No due date 1',
+      '- theirs',
+    ]);
+    const none = buildMyTasks({ ...base, tasks: [mine], options });
+    expect(myTasksEmptyState([mine], none, options)).toBe('noneFromOthers');
+  });
 });
 
 describe('archived projects', () => {

@@ -321,12 +321,12 @@ export function MyTasksScreen() {
             onPress: () => router.push(newTaskHref()),
           }}
         />
-      ) : empty === 'allDone' || empty === 'noneCreated' ? (
+      ) : empty === 'allDone' || empty === 'noneCreated' || empty === 'noneFromOthers' ? (
         <View className="flex-1">
           <EmptyState
             icon={PartyPopper}
-            title={empty === 'allDone' ? M.allDoneTitle : M.options.created}
-            body={empty === 'allDone' ? M.allDoneBody : M.noneCreated}
+            title={emptyText(empty).title}
+            body={emptyText(empty).body}
             testID={TestIds.myTasksList.emptyAllDone}
           />
           {items.length > 0 ? <List items={items} renderItem={renderItem} /> : null}
@@ -391,6 +391,12 @@ export function MyTasksScreen() {
 
 /** Where an item sits: its rounded-group position (task rows) and whether it is the first header. */
 type RenderArgs = { item: MyTasksItem; position?: GroupPosition; first?: boolean };
+
+function emptyText(state: 'allDone' | 'noneCreated' | 'noneFromOthers') {
+  if (state === 'noneCreated') return { title: M.options.created, body: M.noneCreated };
+  if (state === 'noneFromOthers') return { title: M.options.notCreated, body: M.noneFromOthers };
+  return { title: M.allDoneTitle, body: M.allDoneBody };
+}
 
 const isTask = (i: MyTasksItem | undefined) => i?.type === 'task';
 

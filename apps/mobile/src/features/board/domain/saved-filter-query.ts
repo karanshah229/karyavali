@@ -133,11 +133,16 @@ export const DEFAULT_MY_TASKS: MyTasksOptions = {
   showCompleted: false,
 };
 
-/** My Tasks view → stored query. "Created by me" is `creatorIds: [me]`. */
+/**
+ * My Tasks view → stored query. "Created by me" is `creatorIds: [me]`. "Not created by me" (KD-76)
+ * is `mine: true`, a key the rules already allow and My Tasks did not use: app versions that don't
+ * know it show all of my tasks.
+ */
 export function myTasksToQuery(o: MyTasksOptions, me: string): StoredQuery {
   return compact<StoredQuery>({
     sort: o.sort === DEFAULT_MY_TASKS.sort ? undefined : o.sort,
     creatorIds: o.show === 'created' ? [me] : undefined,
+    mine: o.show === 'not_created' || undefined,
     groupBy: o.group === 'project' ? 'project' : undefined,
     showCompleted: o.showCompleted || undefined,
   });
@@ -145,7 +150,7 @@ export function myTasksToQuery(o: MyTasksOptions, me: string): StoredQuery {
 
 export function queryToMyTasks(q: StoredQuery): MyTasksOptions {
   return {
-    show: q.creatorIds?.length ? 'created' : 'mine',
+    show: q.creatorIds?.length ? 'created' : q.mine ? 'not_created' : 'mine',
     group: q.groupBy === 'project' ? 'project' : 'due',
     sort: q.sort === 'priority' ? 'priority' : 'due',
     showCompleted: q.showCompleted === true,
@@ -226,6 +231,7 @@ export function boardSummary(
 export function myTasksSummary(o: MyTasksOptions, labels: Record<string, string>): string {
   const parts: string[] = [];
   if (o.show === 'created') parts.push(labels.created ?? '');
+  if (o.show === 'not_created') parts.push(labels.notCreated ?? '');
   if (o.group === 'project') parts.push(labels.byProject ?? '');
   if (o.sort === 'priority') parts.push(`${BS.savedFilters.sortedBy} ${labels.priority ?? ''}`);
   if (o.showCompleted) parts.push(labels.showCompleted ?? '');
