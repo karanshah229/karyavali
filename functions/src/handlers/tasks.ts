@@ -61,7 +61,6 @@ import { projectGoing } from '../account/service';
 const TASK_WRITE_OPTIONS = {
   document: 'projects/{projectId}/tasks/{taskId}',
   memory: '1GiB',
-  concurrency: 40,
 } as const;
 
 const isSet = (v: unknown): boolean => v !== undefined && v !== null;
