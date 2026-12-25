@@ -5,7 +5,7 @@ import {
   type Firestore,
   type QuerySnapshot,
 } from 'firebase-admin/firestore';
-import { COL, type Column, type ServerWriteStamp } from '@karyavali/shared';
+import { COL, inheritedIdsOf, type Column, type ServerWriteStamp } from '@karyavali/shared';
 
 /**
  * M4: stamp of a write that changes many tasks from one settings action
@@ -85,20 +85,36 @@ export async function cascadeRestore(
 }
 
 /**
- * Give direct children ancestorIds = parent's + parent id. Their own trigger
- * runs then pass it on to grandchildren. Not audited (derived field).
+ * Give direct children (live, archived and deleted) ancestorIds = parent's + parent id, and
+ * inheritedIds = the people assigned to the parent or above it (KD-77). Their own trigger runs
+ * then pass it on to grandchildren. Not audited (derived fields).
+ *
+ * The parent is read here, not taken from the event: events can arrive out of order, and someone
+ * unassigned must not get back in through a late one. A child that still ends up with an old
+ * value is put right by its own trigger, which reads the parent again.
  */
-export async function updateChildAncestors(
+export async function updateChildren(
   db: Firestore,
   projectId: string,
   taskId: string,
-  ancestorIds: string[],
 ): Promise<number> {
-  const snap = await tasksCol(db, projectId).where('parentId', '==', taskId).get();
-  const want = [...ancestorIds, taskId];
-  const updates = snap.docs
-    .filter((d) => !valuesEqual(d.get('ancestorIds'), want))
-    .map((d) => ({ ref: d.ref, data: { ancestorIds: want } }));
+  const [parent, children] = await Promise.all([
+    tasksCol(db, projectId).doc(taskId).get(),
+    tasksCol(db, projectId).where('parentId', '==', taskId).get(),
+  ]);
+  if (!parent.exists || children.empty) return 0;
+  const strings = (v: unknown) => (Array.isArray(v) ? (v as string[]) : []);
+  const ancestorIds = [...strings(parent.get('ancestorIds')), taskId];
+  const inheritedIds = inheritedIdsOf({
+    assigneeIds: strings(parent.get('assigneeIds')),
+    inheritedIds: strings(parent.get('inheritedIds')),
+  });
+  const updates = children.docs.flatMap((d) => {
+    const data: Record<string, unknown> = {};
+    if (!valuesEqual(d.get('ancestorIds'), ancestorIds)) data.ancestorIds = ancestorIds;
+    if (!valuesEqual(d.get('inheritedIds') ?? [], inheritedIds)) data.inheritedIds = inheritedIds;
+    return Object.keys(data).length ? [{ ref: d.ref, data }] : [];
+  });
   return updateAll(db, updates);
 }
 

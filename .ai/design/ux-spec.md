@@ -1614,7 +1614,7 @@ What they see differs from a Member's T3 as follows. Everything else matches the
 | Status pill | Works; lists the project's statuses |
 | Due date, Priority, Tags | Read-only values |
 | Assignees | Read-only; their own line in Everyone mode has "Mark done" |
-| Subtasks | Header shows the full count ("SUBTASKS · 1 of 3"). Rows only for subtasks also assigned to them; the rest collapse into one muted line "2 subtasks you can't see" |
+| Subtasks | All of them, at every level, also those assigned to nobody or to someone else (KD-77). The circle works only on subtasks assigned to them; no "Add subtask". A subtask that is not theirs opens read-only, see below |
 | Checklist | Tick and untick only; no "Add item", no delete or reorder |
 | Relations | Rows for tasks they can see; others as "A task you can't see" |
 | Attachments | View, share; no Add tile; attach through the composer |
@@ -1627,7 +1627,9 @@ What they see differs from a Member's T3 as follows. Everything else matches the
 
 Where task-only tasks appear: My Tasks, Search, Inbox. Never in the Projects tab. In My Tasks "By project" grouping, the section header shows the project name with the same person icon.
 
-testIDs: `task.hidden-subtasks`, `task.menu-unassign-me`, `task.unassign-confirm`.
+**A subtask seen through the task above it (KD-77).** Someone assigned to a task, but not to its subtask, opens the subtask like an unassigned Viewer: every field read-only, "You can view this task." in place of the composer, no "Unassign me", no Nudge, no time entry, no "Show in another project" ("Make a copy" stays). "Subtask of {ID} {title}" above the title opens the task above. Nothing says why they see it (KD-80). It is not in My Tasks, Search or Inbox and tells them nothing, except when somebody mentions them on it. Unassigned from the task above, they lose it at every level, also while it is open. Someone assigned to both keeps their own rights on the subtask; "Unassign me" there says "You'll still see this task, because a task above it is assigned to you." and leaves it open.
+
+testIDs: `task.menu-unassign-me`, `task.unassign-confirm`.
 
 #### 12.4.10 New T3 states
 
@@ -3652,7 +3654,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | T3 (M2) | Assignees | Assignees · Anyone completes · Everyone completes · {n} of {m} done · The first person to mark it done completes it. · Done when every assignee has marked their part. · Completes the task now · Mark done · Mark not done · Done · Not done · Show all {n} |
 | T3 (M2) | Complete for everyone | Complete for everyone? / {name} hasn't marked their part done. · {n} people haven't marked their part done. / Complete for everyone · Cancel |
 | T3 (M2) | Invite banner | {name} isn't on Karyavali yet. Send them the task on WhatsApp so they know. · {a} and {b} aren't on Karyavali yet. … · {n} people aren't on Karyavali yet. … / Send on WhatsApp · Send invite · Not now |
-| T3 (M2) | Task-only | {n} subtasks you can't see · A task you can't see · In another project |
+| T3 (M2) | Task-only | You'll still see this task, because a task above it is assigned to you. (KD-77) · A task you can't see · In another project |
 | T3 (M2) | Unassign me | Unassign me · Unassign yourself? / You'll stop seeing this task. {creator} will be told. · You'll stay in the project. / Unassign · Cancel |
 | T3 (M2) | Relations / attachments | Relations · Blocked by · Blocks · Relates to · + Add relation · Remove · Remove relation · Attachments · {n} · Show all ({n}) · Add · Take photo · Choose photos · Choose file · Set as cover · Remove cover · Share… · Cover |
 | T3 (M2) | Attachment errors | {name} is over 10 MB. · Videos can't be attached. · Waiting to upload · Try again · Remove · Cancel upload · Delete {name}? / It will be removed for everyone. / Delete · Cancel |
@@ -4026,7 +4028,7 @@ Things this spec needs that are not yet explicit in `architecture/data-model.md`
 | # | Need | Suggestion |
 |---|---|---|
 | E13 | A task-only assignee can't read `projects/{id}`, but T3 needs the project's name, key, colour, statuses and tags (status pill, tags row, breadcrumb, My Tasks grouping, Search chip) | A Function-maintained projection, e.g. `projectCards/{projectId}` `{name, key, color, avatar, columns, tags, accessIds}`, where `accessIds` = members + current task-only assignees. Rule: readable when `pid in accessIds` |
-| E14 | Task-only view shows "SUBTASKS · 1 of 3" and "2 subtasks you can't see" without reading the hidden subtasks | Denormalise `subtaskCount` and `subtaskDoneCount` on the parent. Subtask queries by an assignee must add `assigneeIds array-contains pid` so rules allow them |
+| E14 | Task-only view lists every subtask (KD-77; it used to show only their own and "2 subtasks you can't see") | `inheritedIds` on each subtask: everyone assigned to a task above it. Their subtask query must add `inheritedIds array-contains pid` so rules allow it |
 | E15 | Assignee rights follow the assignment, not the role (12.1): Viewers and non-members who are assigned can change status, their own `doneBy` entry, checklist `done` flags, and comment, react and attach in comments | Rules: on a task where `pid in assigneeIds`, allow those fields only. Comments and storage rules: create allowed for members (not viewers) and for assignees of that task |
 | E16 | "Unassign me" | Rule allowing an assignee to remove only their own id from `assigneeIds` (and `responsibleIds`). History `assignee_removed` with `meta.self: true`; Inbox item to the creator |
 | E17 | Comments with attachments | `comments.attachmentIds: string[]` (max 4) and `attachments.commentId?`. One storage object serves both the comment and the task grid |

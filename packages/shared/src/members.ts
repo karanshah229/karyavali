@@ -153,20 +153,30 @@ const OWNER: ProjectPermissions = {
  *   Viewer; rights follow the assignment, ux-spec 12.1/E15): change status,
  *   their own completion, tick the checklist, comment and react,
  *   "Unassign me". Nothing else.
- * - `read`: a Viewer who is not assigned, or a non-member who is only the
- *   responsible creator of an unassigned task.
+ * - `read`: a Viewer who is not assigned, a non-member who is only the
+ *   responsible creator of an unassigned task, or someone assigned to a task
+ *   above this one (`inheritedIds`, KD-77).
  * - `none`.
  */
 export type TaskAccess = 'full' | 'task_only' | 'read' | 'none';
 
 export function taskAccess(
   role: Role | null | undefined,
-  task: { assigneeIds?: readonly PersonId[] | null; responsibleIds?: readonly PersonId[] | null },
+  task: {
+    assigneeIds?: readonly PersonId[] | null;
+    responsibleIds?: readonly PersonId[] | null;
+    inheritedIds?: readonly PersonId[] | null;
+  },
   personId: PersonId,
 ): TaskAccess {
   if (role === 'owner' || role === 'member') return 'full';
   if ((task.assigneeIds ?? []).includes(personId)) return 'task_only';
-  if (role === 'viewer' || (task.responsibleIds ?? []).includes(personId)) return 'read';
+  if (
+    role === 'viewer' ||
+    (task.responsibleIds ?? []).includes(personId) ||
+    (task.inheritedIds ?? []).includes(personId)
+  )
+    return 'read';
   return 'none';
 }
 

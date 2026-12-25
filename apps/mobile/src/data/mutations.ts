@@ -1,3 +1,4 @@
+import NetInfo from '@react-native-community/netinfo';
 import {
   collection,
   doc,
@@ -225,6 +226,9 @@ type TaskForMove = Pick<
   'id' | 'columnId' | 'statusCategory' | 'completion' | 'assigneeIds'
 >;
 
+/** What a new subtask takes from the task above it: its place, and who may see it (KD-77). */
+type SubtaskParent = Pick<TaskDoc, 'id' | 'ancestorIds' | 'assigneeIds' | 'inheritedIds'>;
+
 export type NewTaskFields = {
   project: ProjectForTask;
   title: string;
@@ -241,8 +245,18 @@ export type NewTaskFields = {
   startHasTime?: boolean;
   assigneeIds?: readonly string[];
   completionMode?: CompletionMode;
-  parent?: Pick<TaskDoc, 'id' | 'ancestorIds'> | null;
+  parent?: SubtaskParent | null;
 };
+
+/**
+ * KD-77: only a connected device names the people above a new subtask. Offline it may know older
+ * ones; the rules would refuse the subtask, and with it every change queued behind it (assignee,
+ * due date, notes). onTaskWrite adds the people when the subtask arrives.
+ */
+let connected = false;
+NetInfo.addEventListener((s) => {
+  connected = s.isConnected === true && s.isInternetReachable !== false;
+});
 
 /** Creates a task (offline-safe). Returns its id. The short number is added by a Function. */
 export function createTask(input: NewTaskFields): string {
@@ -257,11 +271,25 @@ export function createTask(input: NewTaskFields): string {
       creatorId: pid,
       ...dueEdits(dueAt, rest.dueHasTime),
       ...startEdits(startAt, rest.startHasTime),
-      parent: parent ? { id: parent.id, ancestorIds: parent.ancestorIds ?? [] } : null,
+      parent: parent ?? null,
     },
     now(),
   );
-  commit(setDoc(ref(paths.task(project.id, taskId)), data as DocumentData), {
+  const { inheritedIds: people, ...withoutPeople } = data;
+  const inheritedIds = connected ? people : undefined;
+  const target = ref(paths.task(project.id, taskId));
+  const write = setDoc(target, (inheritedIds ? data : withoutPeople) as DocumentData);
+  // Somebody may have been unassigned above it this very moment, and the rules then refuse the
+  // list. The subtask matters more: save it without, and onTaskWrite adds them (KD-77).
+  const saved = inheritedIds
+    ? write.catch((e: unknown) => {
+        // Android and iOS say `firestore/permission-denied`.
+        const code = String((e as { code?: unknown } | null)?.code);
+        if (!code.includes('permission-denied')) throw e;
+        return setDoc(target, withoutPeople as DocumentData);
+      })
+    : write;
+  commit(saved, {
     label: 'Add task',
     projectId: project.id,
     taskId,
@@ -272,7 +300,7 @@ export function createTask(input: NewTaskFields): string {
 /** Creates a subtask under `parent`, in the first Not started status, appended to `siblings`. */
 export function createSubtask(
   project: ProjectForTask,
-  parent: Pick<TaskDoc, 'id' | 'ancestorIds'>,
+  parent: SubtaskParent,
   title: string,
   siblings: readonly Pick<TaskDoc, 'order'>[] = [],
 ): string {

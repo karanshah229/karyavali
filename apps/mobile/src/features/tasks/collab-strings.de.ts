@@ -95,14 +95,11 @@ export const de: Translation<CollabStrings> = {
     empty: 'Keine Aufgaben passen zu „{q}“',
     typeLabel: 'Art der Beziehung',
   },
-  taskOnly: {
-    hiddenSubtasks: '{n} Unteraufgaben, die du nicht sehen kannst',
-    hiddenSubtasksOne: '{n} Unteraufgabe, die du nicht sehen kannst',
-  },
   unassign: {
     menu: 'Mich entfernen',
     title: 'Dich entfernen?',
     taskOnly: 'Du siehst diese Aufgabe dann nicht mehr.',
+    inherited: 'Du siehst diese Aufgabe weiter, weil dir eine Aufgabe darüber zugewiesen ist.',
     member: 'Du bleibst im Projekt.',
     confirm: 'Entfernen',
     cancel: 'Abbrechen',

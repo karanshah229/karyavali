@@ -70,7 +70,7 @@ import {
   useProjectAccess,
   useRelations,
   useSubtasks,
-  useSubtasksAssignedToMe,
+  useSubtasksSharedWithMe,
   useTask,
   useTaskWriteErrors,
   useWriteErrors,
@@ -328,9 +328,12 @@ export function TaskDetail({
   const taskOnly = rights.taskOnlyView;
 
   const allSubtasks = useSubtasks(task.projectId, taskOnly ? null : task.id).data;
-  const mySubtasks = useSubtasksAssignedToMe(task.projectId, task.id, taskOnly).data;
-  const subtasks = (taskOnly ? mySubtasks : allSubtasks).filter((t) => !t.archived);
-  const parent = useTask(task.projectId, taskOnly ? null : (task.parentId ?? null)).data;
+  const sharedSubtasks = useSubtasksSharedWithMe(task.projectId, task.id, taskOnly).data;
+  const subtasks = (taskOnly ? sharedSubtasks : allSubtasks).filter((t) => !t.archived);
+  const parent = useTask(
+    task.projectId,
+    taskOnly && !rights.inherited ? null : (task.parentId ?? null),
+  ).data;
   const { tasks: pinnedTasks, pins } = usePinLookup();
   const taskWriteErrors = useTaskWriteErrors(task.id);
   const writeErrors = taskWriteErrors.filter(
@@ -424,6 +427,7 @@ export function TaskDetail({
     project,
     canEdit: rights.access === 'full',
     taskOnly,
+    canShowElsewhere: !rights.inheritedOnly,
     shortId,
     parentShortId: parent ? taskShortId(parent, project) : null,
     nameOf: (id) => directory.person(id).name,
@@ -474,6 +478,7 @@ export function TaskDetail({
     enabled:
       !!pid &&
       !draft &&
+      !rights.inheritedOnly &&
       showsPresence({
         projectMemberCount: project?.memberIds.length ?? 1,
         assigneeIds: task.assigneeIds,
@@ -712,7 +717,11 @@ export function TaskDetail({
       .map((id) => blockers.current.get(id)?.title)
       .filter((t): t is string => !!t);
 
-  const unassignBody = taskOnly ? CS.unassign.taskOnly : CS.unassign.member;
+  const unassignBody = rights.inherited
+    ? CS.unassign.inherited
+    : taskOnly
+      ? CS.unassign.taskOnly
+      : CS.unassign.member;
   // F-4d ix(b), xii: taps outside the notes / checklist field end editing.
   const outsideTap = useOutsideTapReporter();
   useDocumentTitle(task.title || T.newTask.newTask);
@@ -1213,25 +1222,8 @@ export function TaskDetail({
               project={project}
               canAdd={depthOk}
               readOnly={readOnly}
-              canToggle={rights.changeStatus}
-              counts={
-                taskOnly && task.subtaskCount != null
-                  ? { done: task.subtaskDoneCount ?? 0, total: task.subtaskCount }
-                  : null
-              }
-              hidden={
-                taskOnly && (task.subtaskCount ?? 0) > subtasks.length ? (
-                  <Text
-                    testID={TestIds.taskCollab.hiddenSubtasks}
-                    variant="subhead"
-                    className="px-4 py-3 text-muted-foreground"
-                  >
-                    {plural((task.subtaskCount ?? 0) - subtasks.length, {
-                      one: CS.taskOnly.hiddenSubtasksOne,
-                      other: CS.taskOnly.hiddenSubtasks,
-                    })}
-                  </Text>
-                ) : null
+              canToggle={(sub) =>
+                !readOnly || (!task.archived && taskRights({ role, task: sub, pid }).changeStatus)
               }
               addRequest={addRequest.subtask}
               onOpen={goTask}
@@ -1477,7 +1469,7 @@ export function TaskDetail({
           cancelTestID={TestIds.taskCollab.unassignCancel}
           onConfirm={() => {
             actions.unassignMe(task);
-            if (taskOnly) router.back();
+            if (taskOnly && !rights.inherited) router.back();
           }}
         />
 

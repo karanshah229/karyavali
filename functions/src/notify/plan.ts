@@ -196,9 +196,15 @@ export function planCommentEvents(
   for (const id of plan.mentioned) out.push({ ...base, type: 'mentioned', recipientId: id });
   if (plan.repliedTo) out.push({ ...base, type: 'replied', recipientId: plan.repliedTo });
   for (const id of plan.others) out.push({ ...base, type: 'commented', recipientId: id });
+  // KD-77: someone who sees the task only because they are assigned above it hears about it when
+  // they are mentioned, and about nothing else.
+  const inherited = strings(ctx.task.inheritedIds);
   return strongestPerRecipient(
     out.filter(
-      (e) => e.recipientId !== ctx.actorId && canSeeTask(e.recipientId, ctx.task, ctx.memberIds),
+      (e) =>
+        e.recipientId !== ctx.actorId &&
+        (canSeeTask(e.recipientId, ctx.task, ctx.memberIds) ||
+          (e.type === 'mentioned' && inherited.includes(e.recipientId))),
     ),
   );
 }

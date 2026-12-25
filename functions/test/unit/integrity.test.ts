@@ -121,6 +121,30 @@ describe('planTaskFixes', () => {
     ).toBeNull();
   });
 
+  it('KD-77: inheritedIds are the people of the task above, and those above it', () => {
+    const parent = {
+      exists: true,
+      ancestorIds: [],
+      assigneeIds: ['zoe', 'amy'],
+      inheritedIds: ['bob', 'amy'],
+    };
+    const plan = (o: DocData, p: typeof parent | null = parent) =>
+      planTaskFixes('T', null, task(o), project, p, NOW).update;
+    const sub = { parentId: 'P', ancestorIds: ['P'] };
+    const want = ['amy', 'bob', 'zoe'];
+    expect(plan(sub)).toEqual({ inheritedIds: want });
+    expect(plan({ ...sub, inheritedIds: ['mallory'] })).toEqual({ inheritedIds: want });
+    expect(plan({ ...sub, inheritedIds: want })).toBeNull();
+    // Nobody above, a parent that is gone, and no parent: an empty list, written only if needed.
+    expect(plan(sub, { ...parent, assigneeIds: [], inheritedIds: [] })).toBeNull();
+    expect(plan({ ...sub, inheritedIds: want }, { ...parent, exists: false })).toEqual({
+      inheritedIds: [],
+    });
+    expect(plan({ inheritedIds: want }, null)).toEqual({ inheritedIds: [] });
+    // Its own assignees are not above it; a Linked task has no people above.
+    expect(plan({ assigneeIds: ['me'], responsibleIds: ['me'] }, null)).toBeNull();
+  });
+
   it('computes ancestorIds from the parent chain', () => {
     const p = planTaskFixes(
       'T',

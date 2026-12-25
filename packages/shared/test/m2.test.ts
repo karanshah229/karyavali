@@ -123,6 +123,12 @@ describe('members', () => {
     expect(taskAccess('viewer', t, 'c')).toBe('task_only');
     expect(taskAccess('viewer', t, 'v')).toBe('read');
     expect(taskAccess(null, t, 'x')).toBe('none');
+    // KD-77: assigned to a task above it; the higher right wins.
+    const under = { ...t, inheritedIds: ['up', 'c'] };
+    expect(taskAccess(null, under, 'up')).toBe('read');
+    expect(taskAccess(null, under, 'c')).toBe('task_only');
+    expect(taskAccess('member', under, 'up')).toBe('full');
+    expect(taskAccess(null, under, 'x')).toBe('none');
     expect(taskPermissions('task_only')).toEqual({
       edit: false,
       changeStatus: true,

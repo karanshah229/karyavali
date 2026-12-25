@@ -28,6 +28,7 @@ import {
 } from 'firebase-admin/firestore';
 import {
   COL,
+  inheritedIdsOf,
   mapColumnByCategory,
   mapFieldsByName,
   mapTagsByName,
@@ -165,6 +166,17 @@ export async function moveTaskToProject(
   const movedAt = Timestamp.now();
   const dropped = new Set<string>();
   const b = new Batcher(db);
+  // KD-77: people assigned above the moved task stay behind; inside it they come along. Parents
+  // first, so each subtask adds to what its parent has.
+  docs.sort((x, y) => strings(x.get('ancestorIds')).length - strings(y.get('ancestorIds')).length);
+  const peopleBelow = new Map<string, string[]>();
+  const inheritedIn = (d: DocumentSnapshot): string[] =>
+    d.id === taskId ? [] : (peopleBelow.get(String(d.get('parentId'))) ?? []);
+  for (const d of docs)
+    peopleBelow.set(
+      d.id,
+      inheritedIdsOf({ assigneeIds: strings(d.get('assigneeIds')), inheritedIds: inheritedIn(d) }),
+    );
   for (const d of docs) {
     const data = (d.data() ?? {}) as Record<string, unknown>;
     const isRoot = d.id === taskId;
@@ -189,6 +201,8 @@ export async function moveTaskToProject(
     delete rest.serverWrite;
     delete rest.fields;
     delete rest.bulkId;
+    delete rest.inheritedIds;
+    const inheritedIds = inheritedIn(d);
     await b.room(1);
     b.set(toTasks.doc(d.id), {
       ...rest,
@@ -200,6 +214,7 @@ export async function moveTaskToProject(
       previousShortIds: [...strings(data.previousShortIds), ...(oldShort ? [oldShort] : [])],
       parentId: isRoot ? null : (data.parentId ?? null),
       ancestorIds: isRoot ? [] : anc.slice(Math.max(0, anc.indexOf(taskId))),
+      ...(inheritedIds.length ? { inheritedIds } : {}),
       movedFrom: { projectId, taskId: d.id, at: movedAt },
       movedTo: null,
       lastModifiedBy: callerId,
@@ -352,6 +367,8 @@ export async function moveTaskToProject(
       tagIds: [],
       assigneeIds: strings(data.assigneeIds),
       responsibleIds: strings(data.responsibleIds),
+      // Someone who has the subtask open follows it (KD-77).
+      ...(strings(data.inheritedIds).length ? { inheritedIds: strings(data.inheritedIds) } : {}),
       completion: data.completion ?? { mode: 'any', doneBy: {} },
       creatorId: data.creatorId ?? null,
       number: data.number ?? null,

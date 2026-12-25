@@ -382,6 +382,12 @@ export interface Task<TS = TimestampLike> {
   dueHasTime?: boolean;
   parentId?: TaskId | null;
   ancestorIds?: TaskId[];
+  /**
+   * KD-77: everyone assigned to a task above this one (sorted); absent = nobody. They may read
+   * this task, nothing more: it is not assigned to them. The app writes it on create
+   * (`inheritedIdsOf`), onTaskWrite keeps it right after that.
+   */
+  inheritedIds?: PersonId[];
   checklist?: ChecklistItem[];
   /** M4 custom field values, fieldId -> value (E64, fields.ts). Editors (Owner, Member) only. */
   fields?: Record<string, FieldValue>;

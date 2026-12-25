@@ -23,9 +23,13 @@ export type TaskRights = {
   unassignSelf: boolean;
   /** Pass to moveTask / reopen so only my completion entry changes. */
   onlyOwnCompletion: boolean;
-  /** Not a member, assigned: plain breadcrumb, hidden subtasks (12.4.9). */
+  /** Not a member, assigned to it or to a task above it (KD-77): plain breadcrumb (12.4.9). */
   taskOnlyView: boolean;
-  /** Viewer who is not assigned: "You can view this task." in place of the composer. */
+  /** Not a member, assigned to a task above this one: that one can be opened too (KD-77). */
+  inherited: boolean;
+  /** Sees this task only because of `inherited`: reads it, and can't show it elsewhere. */
+  inheritedOnly: boolean;
+  /** Reads only (e.g. a Viewer who is not assigned): "You can view this task." in place of the composer. */
   viewerReadOnly: boolean;
   isOwner: boolean;
   isAssignee: boolean;
@@ -33,13 +37,14 @@ export type TaskRights = {
 
 export function taskRights(input: {
   role: Role | null;
-  task: Pick<TaskDoc, 'assigneeIds' | 'responsibleIds' | 'archived'>;
+  task: Pick<TaskDoc, 'assigneeIds' | 'responsibleIds' | 'inheritedIds' | 'archived'>;
   pid: string | null;
 }): TaskRights {
   const { role, task, pid } = input;
   const access = pid ? taskAccess(role, task, pid) : 'none';
   const perms = taskPermissions(access);
   const isAssignee = !!pid && (task.assigneeIds ?? []).includes(pid);
+  const inherited = !!pid && role === null && (task.inheritedIds ?? []).includes(pid);
   // Archived tasks are read-only for everyone until unarchived (A10).
   const live = !task.archived;
   return {
@@ -53,7 +58,10 @@ export function taskRights(input: {
     editRelations: perms.edit && live,
     unassignSelf: isAssignee,
     onlyOwnCompletion: perms.onlyOwnCompletion,
-    taskOnlyView: role === null && access === 'task_only',
+    taskOnlyView: role === null && (access === 'task_only' || inherited),
+    inherited,
+    inheritedOnly:
+      inherited && access === 'read' && !(task.responsibleIds ?? []).includes(pid as string),
     viewerReadOnly: access === 'read',
     isOwner: role === 'owner',
     isAssignee,

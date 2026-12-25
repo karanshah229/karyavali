@@ -253,7 +253,7 @@ const DATE_FIELDS = [
  *
  * Not audited on purpose: `order` (reordering inside a status), derived or
  * server-maintained fields (`statusCategory`, `number`, `responsibleIds`,
- * `ancestorIds`, `deletedWith`, `serverNote`, `openBlockerCount`,
+ * `ancestorIds`, `inheritedIds`, `deletedWith`, `serverNote`, `openBlockerCount`,
  * `openBlockerIds`, `blockedByIds`, `timeLoggedMinutes`, `snapshot`,
  * `linkState`) and bookkeeping (`updatedAt`, `lastModifiedBy`, `createdAt`).
  * The Function's own derived-field writes therefore produce no entries, so

@@ -98,6 +98,7 @@ Automation: `{trigger, conditions, actions, enabled}`.
 | startAt, dueAt | timestamp? | |
 | parentId | taskId? | null = top level |
 | ancestorIds | taskId[] | for subtree queries; model allows any depth, UI shows 3 levels |
+| inheritedIds | personId[]? | KD-77: everyone assigned to a task above it (parent's `assigneeIds` + `inheritedIds`, sorted); absent = nobody. Gives reading only |
 | checklist | `[{id, text, done}]` | embedded, no assignee |
 | fields | map `fieldId → value` | custom fields (M4) |
 | blockedByIds, openBlockerCount | | denormalised by Function from links; drives the Blocked badge |
@@ -178,6 +179,18 @@ Server time only (decided): offline edits appear at sync time.
 
 Assigning someone not in `memberIds` does **not** make them a member. They get task-only access through `assigneeIds`/`responsibleIds`: read the task, change status and their own completion, tick the checklist, comment. An explicit "Also add to project" adds them as `member` (`via: assignment`, pending for dormant people). Audited either way.
 
+### Subtasks of an assigned task  (KD-77, slice 1)
+
+Someone assigned to a task may read all its subtasks, at every level, with their comments, attachments, relations, time entries and History. Each subtask carries `inheritedIds`; rules cannot look up a chain of parents, and a query can only be allowed by a field.
+
+| Who writes it | When |
+|---|---|
+| App (`buildNewTask`, `buildTaskCopy`) | On create while connected, from the parent it has, so the subtask shows at once. Offline it leaves the list to `onTaskWrite`: an old list would be refused, and so would every change queued behind the subtask. Rules (`inheritedOk`): only people assigned above it now, or project members; no list at all is fine (app 0.7.0). If refused, the app saves the subtask once more without the list. Never changed by the app after that |
+| `onTaskWrite` | Works it out from the parent on every write of the subtask, and writes it to the direct children (also archived and deleted) when the people of a task or its place change; each child's own run passes it on |
+| `moveTask`, repeats, import | With the tasks they write. A moved task leaves the people above it behind; tombstones keep the list, so an open subtask follows the move |
+
+It gives `read` (`taskAccess`), nothing else: no change, comment, time entry, Linked task or relation (`isOnTaskDoc` in the rules leaves it out), and it is left out of `responsibleIds`, `projectCards.accessIds`, presence access lists, the collection-group rule, exports and notifications. The one exception: a mention on the subtask reaches them. Existing subtasks: `functions/scripts/inherited-backfill.mjs` (`npm run inherited:backfill`, dry run unless `--write`), after the functions are deployed.
+
 ## Additions from the UX spec (2026-11-29)
 
 - `responsibleIds`: assigneeIds, or [creatorId] when unassigned; drives My Tasks.
@@ -251,7 +264,7 @@ Function-maintained projection `{name, key, color, avatar, columns, tags, delete
 
 ### Subtask counts (E14)
 
-`subtaskCount` / `subtaskDoneCount` on the parent (live direct subtasks; done = Done type), server-written on subtask create, delete/restore, reparent and done-ness change. A task-only person lists their visible subtasks with `TASK_QUERIES.subtasksAssignedToMe`.
+`subtaskCount` / `subtaskDoneCount` on the parent (live direct subtasks; done = Done type), server-written on subtask create, delete/restore, reparent and done-ness change. A task-only person lists all subtasks with `TASK_QUERIES.subtasksSharedWithMe` (KD-77; app 0.7.0: `subtasksAssignedToMe`, only their own).
 
 ### Comments
 
@@ -283,7 +296,8 @@ Function-maintained projection `{name, key, color, avatar, columns, tags, delete
 |---|---|
 | `tasks` (group): `assigneeIds` CONTAINS, `archived`, `deletedAt`, `updatedAt` desc | `assignedToMe` (Search, E34), `person_joined` fan-out |
 | `tasks`: `responsibleIds` CONTAINS, `deletedAt` | task-only access check, remove-and-unassign |
-| `tasks`: `assigneeIds` CONTAINS, `parentId`, `deletedAt`, `order` | `subtasksAssignedToMe` |
+| `tasks`: `assigneeIds` CONTAINS, `parentId`, `deletedAt`, `order` | `subtasksAssignedToMe` (app 0.7.0; the index was missing until KD-77) |
+| `tasks`: `inheritedIds` CONTAINS, `parentId`, `deletedAt`, `order` | `subtasksSharedWithMe` (KD-77) |
 
 ### Notifications hook (M2b)
 
@@ -358,7 +372,7 @@ M2b (reach) backend as built. Contracts live in `packages/shared/src/{notificati
 
 - `tasks/{t}/attachments/{id}` `{uploaderId, name, mime, size, storagePath, thumbPath, width, height, commentId, createdAt, deletedAt, updatedAt, lastModifiedBy}` (`buildAttachment`). Storage: `attachments/{p}/{t}/{id}/file` and `/thumb` (512 px JPEG made on the phone; **no server thumbnailing**, it would need a native image library in Functions).
 - Write order: doc first (offline), then upload. Firestore rules: Owners and Members attach on a live, unarchived task; assignees (any role or task-only) only with `commentId`; 10 MB, no `video/*`, paths fixed. Soft delete by the uploader or the Owner; the uploader may fill in `width/height/thumbPath`.
-- Storage rules (cross-service): upload only while the doc is live and names the caller, content type equals the doc's `mime` (thumb: `image/jpeg` ≤ 1 MB), ≤ 10 MB, no video, no overwrite, no client delete; read mirrors task access (members, assignees, responsible) while the doc is live.
+- Storage rules (cross-service): upload only while the doc is live and names the caller, content type equals the doc's `mime` (thumb: `image/jpeg` ≤ 1 MB), ≤ 10 MB, no video, no overwrite, no client delete; read mirrors task access (members, assignees, responsible, people assigned above it) while the doc is live.
 - `onAttachmentWrite`: History `attachment_added` / `attachment_removed` (`meta {attachmentId, name, mime, size, commentId}`); on soft delete removes both objects and clears `coverAttachmentId` if it pointed there (credited to the deleter: "removed the cover").
 - Cover History: `field_changed` on `coverAttachmentId` now carries `meta.oldName / newName`.
 - Comments: `attachmentIds` (max 4, create only; `buildNewComment({attachmentIds})`).

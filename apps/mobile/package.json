@@ -134,6 +134,7 @@
     "build:web:prod": "node scripts/build-web.mjs --prod",
     "store:graphics": "node scripts/store-graphics.mjs",
     "e2e:web": "node scripts/e2e-web.mjs",
+    "e2e:shared-web": "node scripts/e2e-shared-web.mjs",
     "gaps:web": "node scripts/gaps-web.mjs",
     "pair:web": "node scripts/pair-web.mjs",
     "a11y:web": "node scripts/a11y-web.mjs",

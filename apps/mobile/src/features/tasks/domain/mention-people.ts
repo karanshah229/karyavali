@@ -83,8 +83,14 @@ export function mentionWarning(input: {
   memberIds: readonly string[];
   assigneeIds: readonly string[];
   responsibleIds: readonly string[];
+  /** Assigned to a task above it: they see it, and hear about a mention (KD-77). */
+  inheritedIds?: readonly string[];
 }): MentionWarning | null {
-  const onTask = new Set([...input.assigneeIds, ...input.responsibleIds]);
+  const onTask = new Set([
+    ...input.assigneeIds,
+    ...input.responsibleIds,
+    ...(input.inheritedIds ?? []),
+  ]);
   const members = new Set(input.memberIds);
   const others = input.mentionedIds.filter((id) => id !== input.viewerId && !onTask.has(id));
   if (input.taskOnly) return others.length ? { kind: 'maySee', personIds: others } : null;

@@ -170,6 +170,16 @@ describe('planCommentEvents', () => {
     expect(events.every((e) => e.excerpt === 'hi' && e.commentId === 'c1')).toBe(true);
   });
 
+  it('KD-77: someone assigned above the task hears about a mention, and nothing else', () => {
+    const above = { ...base, task: { ...t, inheritedIds: ['zed'] }, actorId: 'bob' };
+    const from = (o: object) =>
+      byRecipient(planCommentEvents({ mentioned: [], repliedTo: null, others: [], ...o }, above));
+    expect(from({ mentioned: ['zed', 'nobody'] })).toEqual({ zed: 'mentioned' });
+    expect(from({ repliedTo: 'zed' })).toEqual({});
+    expect(from({ others: ['zed'] })).toEqual({});
+    expect(canSeeTask('zed', above.task, ['alice'])).toBe(false);
+  });
+
   it('previous commenters who can see the task get "commented"', () => {
     const plan = planCommentNotifications({
       authorId: 'carol',

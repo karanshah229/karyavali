@@ -1,0 +1,21 @@
+# Tour step (KD-77): a subtask seen through the task above it: read-only, with the link up. Needs
+# tour/seed-kd77.yaml once; without that data the screen stays on My Tasks and the step is skipped.
+appId: com.karyavali.app
+---
+- runFlow:
+    when:
+      visible: 'Plan the reunion.*'
+    commands:
+      - runFlow:
+          file: ../../subflows/m1/open-task.yaml
+          env:
+            TITLE: 'Plan the reunion'
+      - scrollUntilVisible:
+          element: 'Book the hall.*'
+          direction: DOWN
+      - tapOn: 'Book the hall.*'
+      - extendedWaitUntil:
+          visible:
+            id: 'task.parent-link'
+          timeout: 20000
+- waitForAnimationToEnd
