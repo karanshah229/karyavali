@@ -22,7 +22,7 @@ import {
   type NotifyEvent,
 } from './plan';
 import { storeBulkPart } from './bulk';
-import { deliver, publicNames, type PushSender } from './service';
+import { deliver, publicNames, throwIfUndelivered, type PushSender } from './service';
 
 function strings(v: unknown): string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && !!x) : [];
@@ -139,6 +139,7 @@ export async function notifyTaskWrite(
       }))
     : events;
   const r = await deliver(db, final, { eventKey: input.eventId, sender: input.sender });
+  throwIfUndelivered(r);
   logger.debug('task notifications', { projectId, taskId, n: r.length });
   return r.length;
 }

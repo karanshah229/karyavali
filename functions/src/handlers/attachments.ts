@@ -9,6 +9,7 @@ import {
   diffAttachment,
 } from '../attachments/service';
 import { db } from '../lib/admin';
+import { retried } from '../lib/events';
 import { copiedByMove } from './tasks';
 import { projectGoingById } from '../account/service';
 
@@ -21,8 +22,8 @@ const isSet = (v: unknown): boolean => v !== undefined && v !== null;
  * in comments reach people through the comment.
  */
 export const onAttachmentWrite = onDocumentWritten(
-  'projects/{projectId}/tasks/{taskId}/attachments/{attachmentId}',
-  async (event) => {
+  { document: 'projects/{projectId}/tasks/{taskId}/attachments/{attachmentId}', retry: true },
+  retried('onAttachmentWrite', async (event) => {
     const { projectId, taskId, attachmentId } = event.params;
     const before = event.data?.before.data() ?? null;
     const after = event.data?.after.data() ?? null;
@@ -57,5 +58,5 @@ export const onAttachmentWrite = onDocumentWritten(
       const n = await deleteAttachmentFiles(attachmentObjects(before));
       logger.debug('attachment deleted', { projectId, taskId, attachmentId, files: n, cleared });
     }
-  },
+  }),
 );

@@ -225,6 +225,9 @@ async function runOneRule(
     skipped,
     skipReason: applied.length ? null : (skipped[0]?.reason ?? null),
   });
+  // Its subtasks first: the run record is what stops a repeated event from coming here.
+  if (plan?.change.archived)
+    await archiveSubtree(db, projectId, taskId, runId, rule, rc, causeType, causeStatusName);
   try {
     await batch.commit();
   } catch (err) {
@@ -233,8 +236,6 @@ async function runOneRule(
     throw err;
   }
 
-  if (plan?.change.archived)
-    await archiveSubtree(db, projectId, taskId, runId, rule, rc, causeType, causeStatusName);
   await trimRuns(db, projectId, rule.id).catch((err: unknown) => {
     logger.warn('trim runs failed', { projectId, ruleId: rule.id, error: String(err) });
   });

@@ -84,22 +84,85 @@ export async function syncMemberIds(db: Firestore, projectId: string): Promise<s
   });
 }
 
-/** Give a task the next short number of its project, once. Returns the number or null. */
-export async function assignTaskNumber(
+interface Waiting {
+  taskId: string;
+  done: (number: number | null) => void;
+  failed: (err: unknown) => void;
+}
+
+/** Tasks numbered in one transaction. */
+const NUMBER_GROUP = 200;
+/** Per project: tasks of this instance waiting for a number while a transaction runs. */
+const WAITING = new Map<string, Waiting[]>();
+
+/**
+ * Give a task the next short number of its project, once. Returns the number, or null when it
+ * has one already or is gone. Every number comes from the project's one counter, so tasks that
+ * are saved together are numbered together: while one transaction runs, the others wait here and
+ * the next one takes them all.
+ */
+export function assignTaskNumber(
   db: Firestore,
   projectId: string,
   taskId: string,
 ): Promise<number | null> {
+  return new Promise((done, failed) => {
+    const waiting = WAITING.get(projectId);
+    const entry = { taskId, done, failed };
+    if (waiting) waiting.push(entry);
+    else {
+      WAITING.set(projectId, [entry]);
+      void numberWaiting(db, projectId);
+    }
+  });
+}
+
+async function numberWaiting(db: Firestore, projectId: string): Promise<void> {
+  for (;;) {
+    const group = WAITING.get(projectId)?.splice(0, NUMBER_GROUP) ?? [];
+    if (group.length === 0) {
+      WAITING.delete(projectId);
+      return;
+    }
+    try {
+      const numbers = await numberTasks(
+        db,
+        projectId,
+        group.map((w) => w.taskId),
+      );
+      for (const w of group) {
+        w.done(numbers.get(w.taskId) ?? null);
+        numbers.delete(w.taskId); // Asked for twice: the second gets null, as if it came later.
+      }
+    } catch (err) {
+      for (const w of group) w.failed(err);
+    }
+  }
+}
+
+/** The next numbers for these tasks, in one transaction. Tasks that have one, or that moved away, are left out. */
+async function numberTasks(
+  db: Firestore,
+  projectId: string,
+  taskIds: readonly string[],
+): Promise<Map<string, number>> {
   const projectRef = db.collection(COL.projects).doc(projectId);
-  const taskRef = projectRef.collection(COL.tasks).doc(taskId);
+  const refs = [...new Set(taskIds)].map((id) => projectRef.collection(COL.tasks).doc(id));
   return db.runTransaction(async (tx) => {
-    const [projectSnap, taskSnap] = await Promise.all([tx.get(projectRef), tx.get(taskRef)]);
-    if (!projectSnap.exists || !taskSnap.exists) return null;
-    if (typeof taskSnap.get('number') === 'number') return null;
-    const next = projectSnap.get('nextNumber') as unknown;
-    const n = typeof next === 'number' && Number.isInteger(next) && next >= 1 ? next : 1;
-    tx.update(taskRef, { number: n });
-    tx.update(projectRef, { nextNumber: n + 1 });
-    return n;
+    const [project, ...tasks] = await tx.getAll(projectRef, ...refs, {
+      fieldMask: ['number', 'nextNumber', 'movedTo'],
+    });
+    const numbers = new Map<string, number>();
+    if (!project?.exists) return numbers;
+    const next = project.get('nextNumber') as unknown;
+    let n = typeof next === 'number' && Number.isInteger(next) && next >= 1 ? next : 1;
+    for (const task of tasks) {
+      if (!task.exists || typeof task.get('number') === 'number' || task.get('movedTo')) continue;
+      numbers.set(task.id, n);
+      tx.update(task.ref, { number: n });
+      n++;
+    }
+    if (numbers.size) tx.update(projectRef, { nextNumber: n });
+    return numbers;
   });
 }

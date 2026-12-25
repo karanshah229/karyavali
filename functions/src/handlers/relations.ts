@@ -1,20 +1,21 @@
 import { logger } from 'firebase-functions';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { diffRelation, resolveActor } from '../audit/diff';
-import { writeAuditEvents } from '../audit/service';
+import { taskAuditEntries } from '../audit/service';
 import { db } from '../lib/admin';
+import { retried } from '../lib/events';
 import { mirrorRelation, recomputeBlockers, taskNaming } from '../collab/service';
 
 /**
  * A relation doc written by a client on one task (projects/{p}/tasks/{t}/links/{id}):
  * 1. write the inverse on the other task (so both show it); when the other
- *    side already matches, this write is the Function's own echo: stop;
- * 2. History on both tasks, each phrased from its side;
- * 3. blockedByIds / openBlockerIds / openBlockerCount on both tasks.
+ *    side already matches, this write is the Function's own echo;
+ * 2. with it, History on both tasks, each phrased from its side;
+ * 3. blockedByIds / openBlockerIds / openBlockerCount on this task (the echo does the other).
  */
 export const onRelationWrite = onDocumentWritten(
-  'projects/{projectId}/tasks/{taskId}/links/{relationId}',
-  async (event) => {
+  { document: 'projects/{projectId}/tasks/{taskId}/links/{relationId}', retry: true },
+  retried('onRelationWrite', async (event) => {
     const { projectId, taskId } = event.params;
     const before = event.data?.before.data() ?? null;
     const after = event.data?.after.data() ?? null;
@@ -23,42 +24,39 @@ export const onRelationWrite = onDocumentWritten(
     const self = { projectId, taskId };
     const other = { projectId: String(after.otherProjectId), taskId: String(after.otherTaskId) };
 
-    const changed = await mirrorRelation(firestore, self, after);
+    const changed = await mirrorRelation(firestore, self, after, async () => {
+      const [selfName, otherName] = await Promise.all([
+        taskNaming(firestore, self),
+        taskNaming(firestore, other),
+      ]);
+      const actor = resolveActor(before, after);
+      const entries = (at: typeof self, id: string, named: typeof otherName, inverse: boolean) =>
+        taskAuditEntries(
+          firestore,
+          at.projectId,
+          at.taskId,
+          id,
+          actor,
+          diffRelation(
+            before,
+            after,
+            { ...(inverse ? self : other), title: named.title, shortId: named.shortId },
+            inverse,
+          ),
+        );
+      return [
+        ...entries(self, event.id, otherName, false),
+        ...entries(other, `${event.id}_inv`, selfName, true),
+      ];
+    });
+    // Each side's own event (this one, and the echo of the write above) counts its blockers.
+    await recomputeBlockers(firestore, self);
     if (!changed) return;
-
-    const [selfName, otherName] = await Promise.all([
-      taskNaming(firestore, self),
-      taskNaming(firestore, other),
-    ]);
-    const actor = resolveActor(before, after);
-    await writeAuditEvents(
-      firestore,
-      projectId,
-      taskId,
-      event.id,
-      actor,
-      diffRelation(before, after, { ...other, title: otherName.title, shortId: otherName.shortId }),
-    );
-    if (otherName.exists)
-      await writeAuditEvents(
-        firestore,
-        other.projectId,
-        other.taskId,
-        `${event.id}_inv`,
-        actor,
-        diffRelation(
-          before,
-          after,
-          { ...self, title: selfName.title, shortId: selfName.shortId },
-          true,
-        ),
-      );
-    await Promise.all([recomputeBlockers(firestore, self), recomputeBlockers(firestore, other)]);
     logger.debug('relation synced', {
       self,
       other,
       type: after.type as unknown,
       deleted: after.deletedAt != null,
     });
-  },
+  }),
 );

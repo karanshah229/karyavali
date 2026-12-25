@@ -2,6 +2,8 @@ import {
   FieldValue,
   Timestamp,
   type CollectionReference,
+  type DocumentData,
+  type DocumentReference,
   type Firestore,
 } from 'firebase-admin/firestore';
 import { COL } from '@karyavali/shared';
@@ -32,6 +34,9 @@ export interface WriteOptions {
 
 type Meta = Record<string, unknown>;
 
+/** gRPC status of a `create` on a document that exists. */
+const ALREADY_EXISTS = 6;
+
 /** Merge a newer description draft into the previous entry's fields. */
 export function mergeDescription(
   last: { old: unknown; meta: Meta | null },
@@ -56,6 +61,7 @@ export function mergeDescription(
 
 async function coalesce(
   col: CollectionReference,
+  triggerEventId: string,
   actor: Actor,
   d: AuditDraft,
   sourceMs: number,
@@ -77,8 +83,45 @@ async function coalesce(
     new: merged.new,
     meta: merged.meta,
     at: FieldValue.serverTimestamp(),
+    joinedEvents: FieldValue.arrayUnion(triggerEventId),
   });
   return true;
+}
+
+/** The same event again, after other entries: its description was joined to an earlier one. */
+async function joinedBefore(col: CollectionReference, triggerEventId: string): Promise<boolean> {
+  const found = await col.where('joinedEvents', 'array-contains', triggerEventId).limit(1).get();
+  return !found.empty;
+}
+
+export interface AuditEntry {
+  ref: DocumentReference;
+  data: DocumentData;
+}
+
+function entries(
+  col: CollectionReference,
+  triggerEventId: string,
+  actor: Actor,
+  drafts: AuditDraft<string>[],
+): AuditEntry[] {
+  const ids = auditEventIds(triggerEventId, drafts.length);
+  return drafts.map((d, i) => ({
+    ref: col.doc(ids[i] as string),
+    data: { ...d, ...actor, at: FieldValue.serverTimestamp() },
+  }));
+}
+
+/** A task's History entries, for a caller that writes them together with the change itself. */
+export function taskAuditEntries(
+  db: Firestore,
+  projectId: string,
+  taskId: string,
+  triggerEventId: string,
+  actor: Actor,
+  drafts: AuditDraft[],
+): AuditEntry[] {
+  return entries(taskAudit(db, projectId, taskId), triggerEventId, actor, drafts);
 }
 
 async function write(
@@ -96,23 +139,27 @@ async function write(
     const kept: AuditDraft<string>[] = [];
     for (const d of drafts) {
       if (d.type === 'field_changed' && d.field === 'description') {
-        if (await coalesce(col, actor, d as AuditDraft, sourceMs)) continue;
+        if (await joinedBefore(col, triggerEventId)) continue;
+        if (await coalesce(col, triggerEventId, actor, d as AuditDraft, sourceMs)) continue;
         kept.push({ ...d, meta: { ...(d.meta ?? {}), sourceMs } });
       } else kept.push(d);
     }
     list = kept;
   }
   if (list.length === 0) return 0;
-  const ids = auditEventIds(triggerEventId, list.length);
   const batch = db.batch();
-  list.forEach((d, i) => {
-    batch.set(col.doc(ids[i] as string), { ...d, ...actor, at: FieldValue.serverTimestamp() });
-  });
-  await batch.commit();
+  for (const e of entries(col, triggerEventId, actor, list)) batch.create(e.ref, e.data);
+  try {
+    await batch.commit();
+  } catch (err) {
+    // The same event delivered again: its entries are there, with the time they first got.
+    if ((err as { code?: unknown }).code !== ALREADY_EXISTS) throw err;
+    return 0;
+  }
   return list.length;
 }
 
-/** Write History entries for a task. Deterministic ids make retries overwrite, not duplicate. */
+/** Write History entries for a task. Deterministic ids: a repeated event adds nothing. */
 export async function writeAuditEvents(
   db: Firestore,
   projectId: string,
