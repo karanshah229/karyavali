@@ -93,7 +93,7 @@ jobs:
 
       - name: Upload coverage
         if: steps.detect.outputs.exists == 'true' && always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-${{ matrix.name }}
           path: ${{ matrix.dir }}/coverage/lcov.info
