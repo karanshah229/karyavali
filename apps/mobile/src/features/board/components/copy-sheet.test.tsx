@@ -206,3 +206,39 @@ describe('the notes about fields and tags the project does not have (KD-65)', ()
     expect(screen.queryByTestId(T.tagsNote)).toBeNull();
   });
 });
+
+describe('the Assignees switch (KD-65)', () => {
+  const home = makeProject({ id: 'p', name: 'Home', memberIds: ['me', 'amit'] });
+  const inHome = 'People not in Home get access to this task only.';
+  const show = async (own: string[], below: string[]) => {
+    const main = { ...task, assigneeIds: own };
+    mockOnline = true;
+    mockTasks = { ...stored(main, { ...sub, assigneeIds: below }, deep), answered: true };
+    await render(sheet({ task: main, taskProject: home }));
+  };
+
+  it('is there for people only a subtask has, while subtasks are copied too', async () => {
+    await show([], ['zed']);
+    expect(screen.getByTestId(T.includeAssignees)).toHaveTextContent(new RegExp(inHome));
+    await fireEvent.press(screen.getByTestId(T.includeAssignees));
+    await fireEvent.press(screen.getByTestId(T.create));
+    expect(data.copyTask).toHaveBeenLastCalledWith(
+      expect.objectContaining({ includeSubtasks: true, includeAssignees: true }),
+    );
+
+    await fireEvent.press(screen.getByTestId(T.includeSubtasks));
+    expect(screen.queryByTestId(T.includeAssignees)).toBeNull();
+  });
+
+  it('says so for people of a subtask who are not in the project', async () => {
+    await show(['amit'], ['zed']);
+    expect(screen.getByTestId(T.includeAssignees)).toHaveTextContent(new RegExp(inHome));
+    await fireEvent.press(screen.getByTestId(T.includeSubtasks));
+    expect(screen.getByTestId(T.includeAssignees)).not.toHaveTextContent(new RegExp(inHome));
+  });
+
+  it('is not there when nobody is assigned', async () => {
+    await show([], []);
+    expect(screen.queryByTestId(T.includeAssignees)).toBeNull();
+  });
+});
