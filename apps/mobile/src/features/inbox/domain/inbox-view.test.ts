@@ -382,6 +382,14 @@ describe('KD-48 bulk changes', () => {
     expect(plainText(eventSegments('completed_tasks', 'k', { taskCount: 1200 }, ctx))).toBe(
       'Karan completed 1,200 tasks',
     );
+    const people = [
+      ['assigned_tasks', {}, 'Karan assigned you 3 tasks'],
+      ['unassigned_tasks', {}, 'Karan unassigned you from 3 tasks'],
+      ['unassigned_tasks', { mixed: true }, 'Karan changed the assignees of 3 tasks'],
+      ['unassigned_self_tasks', {}, 'Karan unassigned themselves from 3 tasks'],
+    ] as const;
+    for (const [type, meta, text] of people)
+      expect(plainText(eventSegments(type, 'k', { taskCount: 3, ...meta }, ctx))).toBe(text);
     expect(
       targetOf({
         id: 'i9',

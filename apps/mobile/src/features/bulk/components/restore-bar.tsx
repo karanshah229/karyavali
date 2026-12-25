@@ -15,7 +15,6 @@ import { BKS } from '../strings';
 import type { BulkTask } from '../data/bulk-write';
 import type { Selection } from '../selection';
 
-const SLOTS = { normal: 1, wide: 1 };
 const NO_TASKS = (): readonly TaskDoc[] => [];
 
 /**
@@ -69,7 +68,6 @@ export function RestoreBar({
               ]
             : []
         }
-        slots={SLOTS}
         className={className}
       />
       {element}

@@ -1,0 +1,153 @@
+# KD-59 (ux-spec 9.9a) on one device: assign two tasks to You, then also to Ravi Contact (You stay),
+# take Ravi off both, then leave both. Needs the KD-59 rules and functions on karyavali-dev.
+appId: com.karyavali.app
+name: KD-59 - Assign and Unassign several
+tags:
+  - m1
+  - board
+  - members
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Assign many ${RUN}'
+      KEY: 'B${RUNKEY}'
+- runFlow:
+    file: ../subflows/m1/add-tasks.yaml
+    env:
+      TITLE_A: 'First ${RUN}'
+      TITLE_B: 'Second ${RUN}'
+
+- runFlow:
+    file: ../subflows/m1/card-select.yaml
+    env:
+      TITLE: 'First ${RUN}'
+- tapOn: 'Second ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '2 selected'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.assign'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- extendedWaitUntil:
+    visible: 'They are added to 2 tasks. People already assigned stay.'
+    timeout: 10000
+- tapOn:
+    id: 'people-picker.row-.*'
+    text: 'You.*'
+- takeScreenshot: kd59-01-assign
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible: 'Changed 2 tasks'
+    timeout: 10000
+
+# A second person: the first stays.
+- runFlow:
+    file: ../subflows/m1/card-select.yaml
+    env:
+      TITLE: 'First ${RUN}'
+- tapOn: 'Second ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '2 selected'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.assign'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- tapOn:
+    id: 'people-picker.row-.*'
+    text: 'Ravi Contact.*'
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible: 'Changed 2 tasks'
+    timeout: 10000
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Second ${RUN}'
+- extendedWaitUntil:
+    visible:
+      id: 'task.assignees-row'
+      text: 'Assignees: .*You.*Ravi.*|Assignees: .*Ravi.*You.*'
+    timeout: 15000
+- back
+
+- runFlow:
+    file: ../subflows/m1/card-select.yaml
+    env:
+      TITLE: 'First ${RUN}'
+- tapOn: 'Second ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '2 selected'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.more'
+- waitForAnimationToEnd
+- tapOn:
+    id: 'bulk.unassign'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.unassign-sheet'
+    timeout: 15000
+- tapOn:
+    id: 'bulk.unassign-row-.*'
+    text: 'Ravi.*On 2 of 2 tasks'
+- takeScreenshot: kd59-02-unassign
+- tapOn:
+    id: 'bulk.unassign-done'
+- extendedWaitUntil:
+    visible: 'Changed 2 tasks'
+    timeout: 10000
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Second ${RUN}'
+- extendedWaitUntil:
+    visible:
+      id: 'task.assignees-row'
+      text: 'Assignees: You'
+    timeout: 15000
+- back
+
+- runFlow:
+    file: ../subflows/m1/card-select.yaml
+    env:
+      TITLE: 'First ${RUN}'
+- tapOn: 'Second ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '2 selected'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.more'
+- waitForAnimationToEnd
+- tapOn:
+    id: 'bulk.unassign-me'
+- extendedWaitUntil:
+    visible: 'Unassign yourself from 2 tasks\?'
+    timeout: 10000
+- extendedWaitUntil:
+    visible: 'You can still see them.'
+    timeout: 10000
+- takeScreenshot: kd59-03-unassign-me
+- tapOn:
+    id: 'bulk.confirm'
+- extendedWaitUntil:
+    visible: 'Changed 2 tasks'
+    timeout: 10000
+- runFlow: ../subflows/m1/archive-project.yaml

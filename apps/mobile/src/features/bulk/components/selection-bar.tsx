@@ -17,10 +17,18 @@ import type { Selection } from '../selection';
 
 /** From this bar width the buttons have words and "Select all" is in the bar. */
 export const BAR_WORDS_AT = 640;
-/** From this width a third action fits beside the count in every language (German is the longest). */
-const BAR_WIDE_AT = 800;
-/** Below this bar width there is no room for the number after "Filtered". */
+/** With words, a third and a fourth action fit from these widths (German is the longest). */
+const BAR_THREE_AT = 800;
+const BAR_FOUR_AT = 960;
+/** Below this bar width: two actions, and no room for the number after "Filtered". */
 const BAR_NARROW = 340;
+
+/** How many actions are in the bar (RFC KD-48, "The bar"); the rest are in More. */
+function placesFor(width: number, words: boolean, stacked: boolean): number {
+  if (stacked) return 3;
+  if (words) return width >= BAR_FOUR_AT ? 4 : width >= BAR_THREE_AT ? 3 : 2;
+  return width >= BAR_NARROW ? 3 : 2;
+}
 
 export type BarAction = {
   key: string;
@@ -28,6 +36,8 @@ export type BarAction = {
   icon: LucideIcon;
   testID: string;
   onPress(): void;
+  /** Gets a place in the bar only when the others leave one free. */
+  later?: boolean;
   /** In More: red. */
   destructive?: boolean;
   /** In More: another testID (the task menu's own). */
@@ -37,10 +47,8 @@ export type BarAction = {
 type SelectionBarProps = {
   selection: Selection;
   count: number;
-  /** What the ticked tasks allow, in order: the first ones are in the bar, the rest in More. */
+  /** What the ticked tasks allow, in the order of More: as many as fit are in the bar instead. */
   actions: readonly BarAction[];
-  /** How many have a place in the bar: normally, and from `BAR_WIDE_AT`. */
-  slots: { normal: number; wide: number };
   /** More: sections between "Select all" and the actions that have no place in the bar. */
   more?: readonly SheetActionSection[];
   /** More: its title (the count when missing) and the line at its end. */
@@ -60,7 +68,6 @@ export function SelectionBar({
   selection,
   count,
   actions,
-  slots,
   more = [],
   moreTitle,
   footnote,
@@ -83,7 +90,10 @@ export function SelectionBar({
         : fmt(BKS.filteredN, { n: formatNumber(filter.shown) });
 
   const none = count === 0;
-  const places = words && width >= BAR_WIDE_AT ? slots.wide : slots.normal;
+  const inBar = [...actions.filter((a) => !a.later), ...actions.filter((a) => a.later)].slice(
+    0,
+    placesFor(width, words, stacked),
+  );
   const sections: SheetActionSection[] = [
     {
       actions: words
@@ -102,16 +112,15 @@ export function SelectionBar({
     {
       actions: none
         ? []
-        : actions.slice(places).map(({ menuTestID, ...a }) => ({
-            ...a,
-            testID: menuTestID ?? a.testID,
-          })),
+        : actions
+            .filter((a) => !inBar.includes(a))
+            .map(({ menuTestID, ...a }) => ({ ...a, testID: menuTestID ?? a.testID })),
     },
   ].filter((s) => s.actions.length > 0);
 
   const buttons = (
     <>
-      {actions.slice(0, places).map((a) => (
+      {inBar.map((a) => (
         <BarButton key={a.key} action={a} words={words} stacked={stacked} disabled={none} />
       ))}
       {sections.length > 0 || footnote ? (

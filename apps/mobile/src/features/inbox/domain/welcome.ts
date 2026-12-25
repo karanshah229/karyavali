@@ -7,7 +7,7 @@ import { fmt } from '@/i18n';
 import { IS } from '../strings';
 import { eventSegments, type InboxDoc, type SentenceContext, type Segment } from './inbox-view';
 
-const WELCOME_TYPES = new Set(['added_to_project', 'assigned', 'mentioned']);
+const WELCOME_TYPES = new Set(['added_to_project', 'assigned', 'assigned_tasks', 'mentioned']);
 export const WELCOME_MAX_LINES = 3;
 
 export type WelcomeModel = {

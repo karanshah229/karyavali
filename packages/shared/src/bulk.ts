@@ -1,6 +1,7 @@
 /**
  * Bulk actions on tasks (KD-48, .ai/rfcs/KD-48-bulk-actions.md): Change Status, Complete, Reopen
- * (slice 2), Archive, Unarchive, Delete and Restore (slice 3).
+ * (slice 2), Archive, Unarchive, Delete and Restore (slice 3), Assign, Unassign and Unassign me
+ * (slice 4).
  *
  * - `planBulk` says what an action does to each selected task: changed, already so, or skipped
  *   with a reason. The bar, the sheets and the write all use it.
@@ -9,7 +10,8 @@
  *   `BULK_BATCH`. onTaskWrite stores each task's notifications as a part of that record; when all
  *   expected parts are in, each person gets one Inbox row and at most one push.
  */
-import { uncompleteTask } from './assignment';
+import { setAssignees, uncompleteTask, unassignMe } from './assignment';
+import { RULE_LIMITS } from './automation';
 import {
   completeTask,
   moveTask,
@@ -36,6 +38,9 @@ export const BULK_ACTIONS = [
   'delete',
   /** Deleted tasks only; out of the archive is `unarchive`. */
   'restore',
+  'assign',
+  'unassign',
+  'unassign_me',
 ] as const;
 export type BulkAction = (typeof BULK_ACTIONS)[number];
 
@@ -43,6 +48,8 @@ export type BulkAction = (typeof BULK_ACTIONS)[number];
 export const BULK_BATCH = 100;
 /** Selections larger than this show "Saving 300 of 1,240 tasks". */
 export const BULK_PROGRESS_FROM = 100;
+/** People on one task, as in the People picker and in project rules. */
+export const BULK_MAX_ASSIGNEES = RULE_LIMITS.maxAssignees;
 /** With no new part for this long, what has arrived is sent. */
 export const BULK_IDLE_MS = 15 * 60_000;
 /** Records are deleted after this long. */
@@ -111,6 +118,7 @@ type TaskForBulk<TS = unknown> = Pick<
   | 'completion'
   | 'assigneeIds'
   | 'responsibleIds'
+  | 'creatorId'
   | 'archived'
   | 'deletedAt'
   | 'parentId'
@@ -135,7 +143,9 @@ export type BulkSkipReason =
   | 'linked_task'
   | 'project_archived'
   /** Everyone has to complete it and the viewer isn't one of them. */
-  | 'not_your_part';
+  | 'not_your_part'
+  /** Assign: more than `BULK_MAX_ASSIGNEES` people would be on it. */
+  | 'too_many_people';
 /** The order the reasons are listed in. */
 export const BULK_SKIP_REASONS: readonly BulkSkipReason[] = [
   'view_only',
@@ -143,6 +153,7 @@ export const BULK_SKIP_REASONS: readonly BulkSkipReason[] = [
   'linked_task',
   'project_archived',
   'not_your_part',
+  'too_many_people',
 ];
 
 export interface BulkPlan<I> {
@@ -170,8 +181,24 @@ const doneSet = (t: Pick<TaskForBulk, 'completion'>) =>
 const isLifecycle = (action: BulkAction) =>
   action === 'archive' || action === 'unarchive' || action === 'delete' || action === 'restore';
 
-/** Already as `action` would make it (Change Status and Complete have their own checks). */
-function alreadySo(action: BulkAction, task: TaskForBulk): boolean {
+const isAboutPeople = (action: BulkAction) =>
+  action === 'assign' || action === 'unassign' || action === 'unassign_me';
+
+/**
+ * Already as `action` would make it (Change Status and Complete have their own checks).
+ * `personIds` empty: not picked yet.
+ */
+function alreadySo(
+  action: BulkAction,
+  task: TaskForBulk,
+  pid: PersonId,
+  personIds: readonly PersonId[],
+): boolean {
+  const on = (id: PersonId) => task.assigneeIds.includes(id);
+  if (action === 'assign') return personIds.length > 0 && personIds.every(on);
+  if (action === 'unassign')
+    return personIds.length > 0 ? !personIds.some(on) : task.assigneeIds.length === 0;
+  if (action === 'unassign_me') return !on(pid);
   const deleted = task.deletedAt != null;
   if (action === 'archive') return task.archived;
   if (action === 'unarchive') return !task.archived;
@@ -211,6 +238,7 @@ function skipReason(
   action: BulkAction,
   pid: PersonId,
   columnId: string | null,
+  personIds: readonly PersonId[],
 ): BulkSkipReason | null {
   const { task, role, project } = item;
   if (!project) return 'view_only';
@@ -220,7 +248,9 @@ function skipReason(
   if (mirror ? !access.edit : !access.changeStatus) return 'view_only';
   // As for one task: only someone who can edit; a deleted task of an archived project comes back.
   if (action === 'restore') return access.edit ? null : 'view_only';
-  if (isLifecycle(action) && !access.edit) return 'view_only';
+  // Taking yourself off is for every assignee; other people are the Owner's and Members' to change.
+  const editorsOnly = isLifecycle(action) || action === 'assign' || action === 'unassign';
+  if (editorsOnly && !access.edit) return 'view_only';
   if (project.archived) return 'project_archived';
   // Archived tasks are read-only, but can be deleted. Linked tasks: their place here, not the original.
   if (isLifecycle(action)) return null;
@@ -231,6 +261,8 @@ function skipReason(
       return 'linked_task';
     return null;
   }
+  if (action === 'assign' && new Set([...task.assigneeIds, ...personIds]).size > BULK_MAX_ASSIGNEES)
+    return 'too_many_people';
   if (
     action === 'complete' &&
     task.statusCategory !== 'done' &&
@@ -243,12 +275,13 @@ function skipReason(
 
 /**
  * What `action` does to each selected task. For `status`, `columnId` is the chosen Status, or null
- * before one is picked (then every task the viewer may move counts as a change).
+ * before one is picked (then every task the viewer may move counts as a change); `personIds` for
+ * `assign` and `unassign` likewise.
  */
 export function planBulk<I extends BulkItem>(
   action: BulkAction,
   items: readonly I[],
-  opts: { pid: PersonId; columnId?: string | null },
+  opts: { pid: PersonId; columnId?: string | null; personIds?: readonly PersonId[] },
 ): BulkPlan<I> {
   const plan: BulkPlan<I> = {
     change: [],
@@ -259,6 +292,7 @@ export function planBulk<I extends BulkItem>(
     forEveryone: [],
   };
   const columnId = opts.columnId ?? null;
+  const personIds = opts.personIds ?? [];
   for (const item of items) {
     const { task, project } = item;
     // Already in the chosen Status: nothing to do and nothing to explain.
@@ -266,16 +300,16 @@ export function planBulk<I extends BulkItem>(
       plan.same.push(item);
       continue;
     }
-    if (alreadySo(action, task)) {
+    if (alreadySo(action, task, opts.pid, personIds)) {
       plan.same.push(item);
       continue;
     }
-    const reason = skipReason(item, action, opts.pid, columnId);
+    const reason = skipReason(item, action, opts.pid, columnId, personIds);
     if (reason) {
       plan.skipped.push({ item, reason });
       continue;
     }
-    if (isLifecycle(action)) {
+    if (isLifecycle(action) || isAboutPeople(action)) {
       plan.change.push(item);
       continue;
     }
@@ -322,6 +356,30 @@ export function archiveOrUnarchive(
   return tasks.length > 0 && tasks.every((t) => t.archived) ? 'unarchive' : 'archive';
 }
 
+/** The people on these tasks and on how many each, most tasks first. */
+export function countAssignees(
+  tasks: readonly Pick<Task, 'assigneeIds'>[],
+): { personId: PersonId; count: number }[] {
+  const counts = new Map<PersonId, number>();
+  for (const t of tasks)
+    for (const id of uniqueAssignees(t)) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return [...counts]
+    .map(([personId, count]) => ({ personId, count }))
+    .sort((a, b) => b.count - a.count);
+}
+
+/**
+ * "Unassign me": will this person no longer see the task? They saw it only as its assignee, unless
+ * they are in the project, or made the task and nobody else is left on it.
+ */
+export function losesSight(
+  { task, role }: { task: Pick<Task, 'assigneeIds' | 'creatorId'>; role: Role | null },
+  pid: PersonId,
+): boolean {
+  if (role !== null || !task.assigneeIds.includes(pid)) return false;
+  return task.creatorId !== pid || task.assigneeIds.some((id) => id !== pid);
+}
+
 /** Skipped tasks per reason, in `BULK_SKIP_REASONS` order, without empty ones. */
 export function countSkips(
   skipped: readonly { reason: BulkSkipReason }[],
@@ -341,7 +399,7 @@ export function bulkTargetColumn(
   pid: PersonId,
   columnId?: string | null,
 ): string | null {
-  if (isLifecycle(action)) return null;
+  if (isLifecycle(action) || isAboutPeople(action)) return null;
   const columns = sortColumns(item.project?.columns ?? []);
   const first = (category: Column['category']) => columns.find((c) => c.category === category);
   if (action === 'status') return columnId ?? null;
@@ -356,11 +414,50 @@ export function bulkTargetColumn(
   return ((partsLeft ? first('in_progress') : null) ?? first('open'))?.id ?? null;
 }
 
+/** Firestore's arrayUnion and arrayRemove (this package has no Firestore). */
+export interface ListWrites {
+  add(ids: PersonId[]): unknown;
+  remove(ids: PersonId[]): unknown;
+}
+
+/**
+ * Assign or Unassign on one task. With `lists` only the picked people are added or removed, so
+ * someone assigned meanwhile, for example while this phone was offline, stays. responsibleIds is
+ * the creator while nobody is assigned; the server puts it right if that changed meanwhile.
+ */
+function peoplePatch<TS>(
+  action: 'assign' | 'unassign',
+  task: TaskForBulk<TS>,
+  personIds: readonly PersonId[],
+  pid: PersonId,
+  lists: ListWrites | undefined,
+  now?: TS,
+): Patch<TS> {
+  const ids = [...new Set(personIds)];
+  if (ids.length === 0) throw new ContractError('required', 'personIds');
+  const adding = action === 'assign';
+  const next = adding
+    ? [...task.assigneeIds, ...ids]
+    : task.assigneeIds.filter((id) => !ids.includes(id));
+  const patch = setAssignees(task, next, pid, now);
+  if (!lists) return patch;
+  const change = adding ? lists.add(ids) : lists.remove(ids);
+  const fromCreator = adding ? task.assigneeIds.length === 0 : next.length === 0;
+  return { ...patch, assigneeIds: change, ...(fromCreator ? {} : { responsibleIds: change }) };
+}
+
 /** The patch for one changed task: what the single action writes, plus `bulkId`. */
 export function bulkPatch<TS = ServerTimeMarker>(
   action: BulkAction,
   item: BulkItem<TS>,
-  write: { pid: PersonId; bulkId: string; order: string; columnId?: string | null },
+  write: {
+    pid: PersonId;
+    bulkId: string;
+    order: string;
+    columnId?: string | null;
+    personIds?: readonly PersonId[];
+    lists?: ListWrites;
+  },
   now?: TS,
 ): Patch<TS> {
   const { task, role, project } = item;
@@ -375,6 +472,9 @@ export function bulkPatch<TS = ServerTimeMarker>(
     patch = setTaskArchived(write.pid, action === 'archive', now);
   else if (action === 'delete') patch = softDeleteTask(write.pid, now);
   else if (action === 'restore') patch = restoreTask(write.pid, now);
+  else if (action === 'unassign_me') patch = unassignMe(task, write.pid, now);
+  else if (action === 'assign' || action === 'unassign')
+    patch = peoplePatch(action, task, write.personIds ?? [], write.pid, write.lists, now);
   else if (action === 'reopen')
     patch = needsEveryone(task)
       ? uncompleteTask({ ...base, onlyOwnCompletion }, now)

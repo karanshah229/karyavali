@@ -172,6 +172,15 @@ const SCREENS = {
       .click();
     await page.getByTestId(/^(bulk\.confirm|task-menu\.delete-confirm)$/).waitFor();
   },
+  // KD-59: who to add to several tasks (with a single task on the board, its own picker).
+  'select-assign': async (page) => {
+    await selecting('List', 2)(page);
+    const assign = page.getByTestId('bulk.assign').filter({ visible: true });
+    if ((await assign.count()) === 0)
+      await page.getByTestId('bulk.more').filter({ visible: true }).click();
+    await assign.click();
+    await page.getByTestId('people-picker.sheet').waitFor();
+  },
   'project-menu': then(view('List'), 'More'),
   'project-filter': then(view('List'), 'Filter'),
   'project-sort': then(view('List'), /^Sort/),

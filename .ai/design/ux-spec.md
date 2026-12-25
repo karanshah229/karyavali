@@ -654,9 +654,9 @@ Every target is 48 dp. **Filter sheet:** "Saved filters" first (12.14), then the
 
 testIDs: `{place}.search-input`, `{place}.search-clear`, `{place}.filter-button`, `{place}.sort-button` (place: `project`, `my-tasks`, `projects`, `search`; Search keeps `search.input` / `search.clear` for its box); `sort.sheet`, `sort.done`; `saved-filter.item-{filterId}`, `saved-filter.up-{filterId}`, `saved-filter.down-{filterId}`, `saved-filter.more-{filterId}`.
 
-### 9.9a Selecting tasks and the selection bar (KD-48, KD-57, KD-58)
+### 9.9a Selecting tasks and the selection bar (KD-48, KD-57, KD-58, KD-59)
 
-Select many tasks, then change them at once. Design and all 16 actions: `../rfcs/KD-48-bulk-actions.md`. Built so far: Change Status, Complete / Reopen, Archive / Unarchive, Delete, Restore. Used by J3 (List, Board, Swimlanes, Table), T1 My Tasks, X1 Search, and J9 and J10 (Restore only). Calendar (J15) has no selecting.
+Select many tasks, then change them at once. Design and all 16 actions: `../rfcs/KD-48-bulk-actions.md`. Built so far: Change Status, Complete / Reopen, Assign, Unassign, Unassign me, Archive / Unarchive, Delete, Restore. Used by J3 (List, Board, Swimlanes, Table), T1 My Tasks, X1 Search, and J9 and J10 (Restore only). Calendar (J15) has no selecting.
 
 | Starts with | Where | Ticked at the start |
 |---|---|---|
@@ -671,12 +671,14 @@ It stops with "×" (label "Stop selecting"), with Back (the browser's Back on we
 
 | Width of the bar | Shows |
 |---|---|
-| Under 340 | Icons; "Filtered" without a number |
-| 340 to 639 | Icons; "Filtered · {n}" |
-| 640 and wider | Icons with words, "Select all {n}", "Filtered · {n} of {m} tasks shown"; no More unless it has something. From 800 up to 3 actions (Complete, Change Status, Archive), else 2. When one of them is not possible the next takes its place |
-| Text at 130% and above | Two lines: count, then the icon buttons, right-aligned, as the 9.9 bar does |
+| Under 340 | 2 actions, icons; "Filtered" without a number |
+| 340 to 639 | 3 actions, icons; "Filtered · {n}" |
+| 640 and wider | Icons with words, "Select all {n}", "Filtered · {n} of {m} tasks shown"; no More unless it has something. 2 actions, 3 from 800, 4 from 960 |
+| Text at 130% and above | Two lines: count, then the icon buttons (3 actions), right-aligned, as the 9.9 bar does |
 
-**More** (sheet): "Select all {n} shown" (narrow bars), then the actions that have no place in the bar; Delete is always here, last and red. With exactly one task ticked also the rest of that task's menu: Open or Open original, Pin, Move up, Move down, Archive, Remove from {project}, Delete. With tasks of several projects a footnote says why Change Status is missing: "To change the Status, select tasks from one project only."
+Places go to Complete, Change Status, Assign, Archive, in this order. When one of them is not possible the next takes its place, then Unassign and Unassign me.
+
+**More** (sheet): "Select all {n} shown" (narrow bars), then the actions that have no place in the bar, in the order Assign, Unassign, Unassign me, Archive, Delete (last and red). With exactly one task ticked also the rest of that task's menu: Open or Open original, Pin, Move up, Move down, Archive, Remove from {project}, Delete. With tasks of several projects a footnote says why Change Status is missing: "To change the Status, select tasks from one project only."
 
 **While selecting**
 - Anywhere on a row, card or Table row ticks or unticks it. Nothing opens, no Table cell picker, no swipe, no drag.
@@ -698,6 +700,17 @@ Archive and Delete always ask. Archive is Unarchive when every ticked task is ar
 | Unarchive, Restore | "Restore 4 of 6 tasks?" | Only when some are skipped |
 
 With skipped tasks the title is "Archive 4 of 6 tasks?" and each reason has a line. A subtask ticked together with its parent goes with the parent: it is in the text, not in the number.
+
+**Assign, Unassign, Unassign me (KD-59).** Assign and Unassign are for Owners and Members, Unassign me for every assignee, also a Viewer or someone with the task only.
+
+| Action | Shows | Then |
+|---|---|---|
+| Assign, two or more tasks | T10 with nobody ticked and the line "They are added to 6 tasks. People already assigned stay." The button is "Add". No "Also add to project". Tasks of several projects: no "In this project" section | Saved at once; an alert only when some are skipped |
+| Assign, one task | T10 with its assignees ticked, as from T3 | As from T3 |
+| Unassign, two or more tasks | Sheet "Unassign people": each person on the tasks with "On 4 of 6 tasks", most tasks first; tick them, then "Unassign" | Taken off the tasks they are on |
+| Unassign me | Alert "Unassign yourself from 6 tasks?" with one of: "You will no longer see 2 of them." · "You will no longer see them." · "You can still see them." | "Unassign" |
+
+A task that would have more than 10 people is skipped, with a line in the alert. Someone picked by number who is not on Karyavali yet is added as a second change once their number is known (offline: when online again); its message has one "Send invite" for all of them. Failed: "Couldn't assign {name}. Try again."
 
 **J9 and J10.** Selecting starts the same ways ("Select" sits above the list on the right; the right-click menu is Open (J9), Select, Restore). The tick takes the place of the row's Restore button and the bar has Restore. Not for Viewers, nor in J9 of an archived project.
 
@@ -3809,6 +3822,9 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | Nudged (KD-39) | Assignees on Karyavali whose part is not done, except the person who nudges (anyone who can change the task's Status, members or not); never the rest of the #7 set | {actor} nudged you | {task} · {project} · Due {date} | **{actor}** nudged you: **{task}** | Due date reminders (Reminders channel) |
 | Nudged about several tasks (KD-49 "Nudge everyone") | Each person on Karyavali with open tasks in the project whose part is not done, except the person who nudges; ONE row and push per person, however many tasks | {actor} nudged you | {n} tasks in {project} (one task: {task} · {project} · Due {date}) | **{actor}** nudged you about {n} tasks in **{project}** (one task: **{actor}** nudged you about **{task}** in **{project}**) | Due date reminders (Reminders channel) |
 | Several tasks moved or completed in one change (KD-57) | Whoever would be told about each task singly; ONE row and push per person for the whole change. One task for that person: today's row for it | {actor} · {n} tasks | The first titles | **{actor}** moved {n} tasks to **{status}** / changed the Status of {n} tasks (several Statuses) / completed {n} tasks. Opens the list of those tasks (9.9a) | Task status |
+| Several tasks assigned to you in one change (KD-59) | Each person added, except the actor; ONE row and push per person. One task for that person: today's row for it. Someone not on Karyavali yet gets it when they join | {actor} assigned you {n} tasks | {project} (nothing with several projects) | **{actor}** assigned you {n} tasks. Opens the list of those tasks | Assignments |
+| Taken off several tasks in one change (KD-59) | Each person taken off; ONE row each | — | — | **{actor}** unassigned you from {n} tasks | Inbox only |
+| Someone left several tasks in one change (KD-59) | Each creator, except the actor; ONE row each. Both this and the row above for one person: **{actor}** changed the assignees of {n} tasks | — | — | **{actor}** unassigned themselves from {n} tasks | Inbox only |
 
 Never notified: reactions, relations, attachments added outside a comment, cover changes, part done or not done, completion mode changes, History-only edits (title, dates, priority, tags, notes, checklist).
 

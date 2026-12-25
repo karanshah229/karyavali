@@ -19,7 +19,7 @@ type LocalChangesState = {
   byTask: Record<string, LocalChange[]>;
   record(taskKey: string, change: Omit<LocalChange, 'id'>): void;
   /** One change on each of many tasks (a bulk change): stored once, not once per task. */
-  recordMany(changes: Readonly<Record<string, Omit<LocalChange, 'id'>>>): void;
+  recordMany(changes: Readonly<Record<string, readonly Omit<LocalChange, 'id'>[]>>): void;
   clear(taskKey: string): void;
   clearMany(taskKeys: readonly string[]): void;
   reset(): void;
@@ -44,10 +44,10 @@ export const useLocalChanges = create<LocalChangesState>()(
       recordMany: (changes) =>
         set((s) => {
           const byTask = { ...s.byTask };
-          for (const [key, change] of Object.entries(changes))
+          for (const [key, list] of Object.entries(changes))
             byTask[key] = [
               ...(byTask[key] ?? []),
-              { ...change, id: `local-${Date.now()}-${seq++}` },
+              ...list.map((change) => ({ ...change, id: `local-${Date.now()}-${seq++}` })),
             ];
           return { byTask };
         }),

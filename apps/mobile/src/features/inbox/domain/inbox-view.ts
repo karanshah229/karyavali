@@ -197,7 +197,14 @@ export function eventSegments(
         : segmentsOf(S.status_moved_tasks_mixed, { actor, n });
     }
     case 'completed_tasks':
-      return segmentsOf(S.completed_tasks, { actor, n: formatNumber(meta.taskCount ?? 0) });
+    case 'assigned_tasks':
+    case 'unassigned_self_tasks':
+      return segmentsOf(S[type], { actor, n: formatNumber(meta.taskCount ?? 0) });
+    case 'unassigned_tasks':
+      return segmentsOf(meta.mixed ? S.unassigned_tasks_mixed : S.unassigned_tasks, {
+        actor,
+        n: formatNumber(meta.taskCount ?? 0),
+      });
     case 'import_assigned':
       return segmentsOf(S.import_assigned, { actor, project, n: meta.written ?? meta.total ?? 0 });
     case 'import_done':

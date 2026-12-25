@@ -2,10 +2,10 @@
 appId: com.karyavali.app
 ---
 - tapOn:
-    id: 'bulk.confirm-cancel'
+    id: 'people-picker.cancel'
 - extendedWaitUntil:
     notVisible:
-      id: 'bulk.confirm'
+      id: 'people-picker.sheet'
     timeout: 10000
 - tapOn:
     id: 'bulk.stop'

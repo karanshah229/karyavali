@@ -12,6 +12,7 @@ import {
 import type { TaskDoc } from '@/data';
 import { useAuthStore } from '@/stores/auth';
 
+import { useBulkPeople } from './use-bulk-people';
 import { useBulkRun } from './use-bulk-run';
 
 import type { BulkTask } from '../data/bulk-write';
@@ -40,6 +41,7 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
   const ids = useStore(selection.store, (s) => s.ids);
   const pid = useAuthStore((s) => s.pid) ?? '';
   const { run, element } = useBulkRun({ selection, tasksIn });
+  const people = useBulkPeople({ run, stop: selection.stop });
 
   const items = React.useMemo(
     () => [...ids].map(itemOf).filter((i): i is BulkTask => i !== null),
@@ -60,6 +62,10 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
         items.length === 1
           ? movable.length > 0 && movable[0]?.task.kind !== 'mirror'
           : planBulk(kind, items, { pid }).change.length > 0,
+      assign: planBulk('assign', items, { pid }).change.length > 0,
+      // One ticked task: Assign shows its people, ticked, to add or take off.
+      unassign: items.length > 1 && planBulk('unassign', items, { pid }).change.length > 0,
+      unassignMe: planBulk('unassign_me', items, { pid }).change.length > 0,
       // One ticked task has these from its own menu.
       archive: items.length > 1 && planBulk(archiveKind, items, { pid }).change.length > 0,
       delete: items.length > 1 && planBulk('delete', items, { pid }).change.length > 0,
@@ -89,9 +95,17 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
     current,
     complete: () => (only ? single.complete(only.task, selection.stop) : run(kind, items)),
     changeStatus: (columnId: string) =>
-      only ? single.move(only.task, columnId, selection.stop) : run('status', items, columnId),
+      only ? single.move(only.task, columnId, selection.stop) : run('status', items, { columnId }),
+    assign: () => (only ? people.pickForOne(only) : people.pick(items)),
+    unassign: () => people.pickToRemove(items),
+    unassignMe: () => (only ? people.leaveOne(only) : run('unassign_me', items)),
     archive: () => run(archiveKind, items),
     remove: () => run('delete', items),
-    element,
+    element: (
+      <>
+        {element}
+        {people.element}
+      </>
+    ),
   };
 }

@@ -367,7 +367,7 @@ export async function notifyJoined(
     .collection(COL.people)
     .doc(input.personId)
     .collection(COL.inbox)
-    .where('type', 'in', ['assigned', 'added_to_project'])
+    .where('type', 'in', ['assigned', 'assigned_tasks', 'added_to_project'])
     .limit(300)
     .get();
   const events = planJoinedEvents(

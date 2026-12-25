@@ -5,11 +5,13 @@ import {
   bulkPatch,
   bulkTargetColumn,
   completeOrReopen,
+  countAssignees,
   countSkips,
   countSubtasksOf,
   defaultColumns,
   INBOX_PUSH_CATEGORY,
   isMergeableInboxType,
+  losesSight,
   planBulk,
   USER_OWNED_SUBCOLLECTIONS,
   type BulkAction,
@@ -37,6 +39,7 @@ function item({ role = 'member', project: p = project, ...task }: Overrides = {}
       completion: { mode: 'any', doneBy: {} },
       assigneeIds: [],
       responsibleIds: [],
+      creatorId: 'maker',
       archived: false,
       ...task,
     },
@@ -275,9 +278,124 @@ describe('the bulk change record', () => {
 
   it('is deleted with the account; its rows are pushed as Status changes and never merge', () => {
     expect(USER_OWNED_SUBCOLLECTIONS).toContain('bulkChanges');
+    expect(INBOX_PUSH_CATEGORY.assigned_tasks).toBe('assignments');
+    // As for one task: Inbox only.
+    expect(INBOX_PUSH_CATEGORY.unassigned_tasks).toBeNull();
+    expect(INBOX_PUSH_CATEGORY.unassigned_self_tasks).toBeNull();
     for (const type of ['status_moved_tasks', 'completed_tasks'] as const) {
       expect(INBOX_PUSH_CATEGORY[type]).toBe('status');
       expect(isMergeableInboxType(type)).toBe(false);
     }
+  });
+});
+
+describe('Assign, Unassign and Unassign me (KD-59)', () => {
+  const write = { pid: 'me', bulkId: 'b', order: 'a1' };
+  const lists = {
+    add: (ids: string[]) => ({ add: ids }),
+    remove: (ids: string[]) => ({ remove: ids }),
+  };
+
+  it('Assign is for Owners and Members, on tasks that can change', () => {
+    const ok = item({ assigneeIds: ['kim'] });
+    const has = item({ assigneeIds: ['asha', 'kim'] });
+    // Assigned to me, but I am not in the project: I can't bring in others.
+    const mine = item({ role: null, assigneeIds: ['me'] });
+    const viewer = item({ role: 'viewer' });
+    const archived = item({ archived: true });
+    const linked = item({ kind: 'mirror' });
+    const full = item({ assigneeIds: Array.from({ length: 10 }, (_, i) => `p${i}`) });
+    const plan = planBulk('assign', [ok, has, mine, viewer, archived, linked, full], {
+      ...me,
+      personIds: ['asha'],
+    });
+    expect(plan.change).toEqual([ok]);
+    expect(plan.same).toEqual([has]);
+    expect(countSkips(plan.skipped)).toEqual([
+      { reason: 'view_only', count: 2 },
+      { reason: 'archived', count: 1 },
+      { reason: 'linked_task', count: 1 },
+      { reason: 'too_many_people', count: 1 },
+    ]);
+    // Before anyone is picked: every task that could get someone.
+    expect(planBulk('assign', [ok, has, viewer], me).change).toEqual([ok, has]);
+  });
+
+  it('Assign keeps the people already there', () => {
+    const patch = bulkPatch(
+      'assign',
+      item({ assigneeIds: ['kim'] }),
+      {
+        ...write,
+        personIds: ['asha', 'kim'],
+      },
+      0,
+    );
+    expect(patch).toMatchObject({
+      assigneeIds: ['kim', 'asha'],
+      responsibleIds: ['kim', 'asha'],
+      bulkId: 'b',
+      lastModifiedBy: 'me',
+    });
+  });
+
+  it('writes only who is added or removed, so someone assigned meanwhile stays', () => {
+    const go = (action: BulkAction, assigneeIds: string[]) => {
+      const p = bulkPatch(
+        action,
+        item({ assigneeIds }),
+        { ...write, personIds: ['asha'], lists },
+        0,
+      );
+      return [p.assigneeIds, p.responsibleIds];
+    };
+    expect(go('assign', ['kim'])).toEqual([{ add: ['asha'] }, { add: ['asha'] }]);
+    // Until now its creator was responsible; not any more.
+    expect(go('assign', [])).toEqual([{ add: ['asha'] }, ['asha']]);
+    expect(go('unassign', ['asha', 'kim'])).toEqual([{ remove: ['asha'] }, { remove: ['asha'] }]);
+    expect(go('unassign', ['asha'])).toEqual([{ remove: ['asha'] }, ['maker']]);
+    expect(() => bulkPatch('assign', item(), write, 0)).toThrow();
+  });
+
+  it('Unassign changes the tasks one of the picked people is on', () => {
+    const [both, one, none] = [
+      item({ assigneeIds: ['asha', 'kim'] }),
+      item({ assigneeIds: ['kim'] }),
+      item(),
+    ];
+    const items = [both, one, none];
+    expect(planBulk('unassign', items, me).change).toEqual([both, one]);
+    const plan = planBulk('unassign', items, { ...me, personIds: ['asha'] });
+    expect(plan.change).toEqual([both]);
+    expect(plan.same).toEqual([one, none]);
+    expect(countAssignees(items.map((i) => i.task))).toEqual([
+      { personId: 'kim', count: 2 },
+      { personId: 'asha', count: 1 },
+    ]);
+  });
+
+  it('Unassign me is for every assignee, also a Viewer or someone outside the project', () => {
+    const outside = item({ role: null, assigneeIds: ['me', 'kim'] });
+    const viewer = item({ role: 'viewer', assigneeIds: ['me'] });
+    const notMine = item({ assigneeIds: ['kim'] });
+    const archived = item({ assigneeIds: ['me'], archived: true });
+    const plan = planBulk('unassign_me', [outside, viewer, notMine, archived], me);
+    expect(plan.change).toEqual([outside, viewer]);
+    expect(plan.same).toEqual([notMine]);
+    expect(plan.skipped.map((s) => s.reason)).toEqual(['archived']);
+    expect(bulkPatch('unassign_me', viewer, write, 0)).toMatchObject({
+      assigneeIds: [],
+      responsibleIds: ['maker'],
+      bulkId: 'b',
+    });
+  });
+
+  it('knows which tasks I no longer see after Unassign me', () => {
+    const sees = (o: Overrides) => !losesSight(item(o), 'me');
+    expect(sees({ role: null, assigneeIds: ['me'] })).toBe(false);
+    expect(sees({ role: 'viewer', assigneeIds: ['me'] })).toBe(true);
+    // I made it: with nobody left it comes back to me.
+    expect(sees({ role: null, assigneeIds: ['me'], creatorId: 'me' })).toBe(true);
+    expect(sees({ role: null, assigneeIds: ['me', 'kim'], creatorId: 'me' })).toBe(false);
   });
 });

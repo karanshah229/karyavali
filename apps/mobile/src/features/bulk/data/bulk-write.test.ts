@@ -18,6 +18,8 @@ const mockGuard = jest.fn();
 jest.mock('@react-native-firebase/firestore', () => ({
   doc: (_db: unknown, path: string) => path,
   serverTimestamp: () => 'now',
+  arrayUnion: (...ids: string[]) => ({ add: ids }),
+  arrayRemove: (...ids: string[]) => ({ remove: ids }),
   setDoc: (...a: unknown[]) => mockSet(...a),
   updateDoc: (...a: unknown[]) => mockUpdate(...a),
   getDoc: (path: string) => Promise.resolve({ data: () => mockDocs[path] }),
@@ -161,6 +163,28 @@ describe('Archive, Delete and Restore', () => {
   const gone = { deletedAt: { toMillis: () => 1 } } as unknown as Partial<TaskDoc>;
   const docOf = (id: string, patch: Partial<TaskDoc> = {}) => ({
     [`projects/home/tasks/${id}`]: { ...makeTask({ id, ...patch }) },
+  });
+
+  it('Assign adds to the people there; History has one entry for each new person', async () => {
+    start([item('a', { assigneeIds: ['kim'] })], { action: 'assign', personIds: ['kim', 'asha'] });
+    await flush();
+    expect(mockCommitted[0]?.[0]?.patch).toMatchObject({
+      bulkId: 'bulk1',
+      assigneeIds: { add: ['kim', 'asha'] },
+      responsibleIds: { add: ['kim', 'asha'] },
+    });
+    expect(useLocalChanges.getState().byTask['home/a']).toEqual([
+      expect.objectContaining({ type: 'assignee_added', new: 'asha' }),
+    ]);
+  });
+
+  it('Unassign me is my own removal in History', async () => {
+    start([item('a', { assigneeIds: ['me', 'kim'] })], { action: 'unassign_me' });
+    await flush();
+    expect(mockCommitted[0]?.[0]?.patch).toMatchObject({ assigneeIds: ['kim'] });
+    expect(useLocalChanges.getState().byTask['home/a']).toEqual([
+      expect.objectContaining({ type: 'assignee_removed', old: 'me', meta: { self: true } }),
+    ]);
   });
 
   it('writes only what the action changes, and History waits to sync', async () => {

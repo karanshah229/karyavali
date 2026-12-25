@@ -43,6 +43,7 @@ export interface PushStrings {
   movedTasksTitle: PluralForms;
   movedTasksMixedTitle: PluralForms;
   completedTasksTitle: PluralForms;
+  assignedTasksTitle: PluralForms;
 }
 
 export const PUSH_TEXT: Record<Locale, PushStrings> = {
@@ -89,6 +90,10 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
       one: '{actor} completed {n} task',
       other: '{actor} completed {n} tasks',
     },
+    assignedTasksTitle: {
+      one: '{actor} assigned you {n} task',
+      other: '{actor} assigned you {n} tasks',
+    },
   },
   hi: {
     someone: 'कोई',
@@ -130,6 +135,10 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
       other: '{actor} ने {n} कामों का स्टेटस बदला',
     },
     completedTasksTitle: { one: '{actor} ने {n} काम पूरा किया', other: '{actor} ने {n} काम पूरे किए' },
+    assignedTasksTitle: {
+      one: '{actor} ने आपको {n} काम सौंपा',
+      other: '{actor} ने आपको {n} काम सौंपे',
+    },
   },
   fr: {
     someone: "Quelqu'un",
@@ -174,6 +183,10 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
       one: '{actor} a terminé {n} tâche',
       other: '{actor} a terminé {n} tâches',
     },
+    assignedTasksTitle: {
+      one: '{actor} vous a attribué {n} tâche',
+      other: '{actor} vous a attribué {n} tâches',
+    },
   },
   de: {
     someone: 'Jemand',
@@ -217,6 +230,10 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
     completedTasksTitle: {
       one: '{actor} hat {n} Aufgabe erledigt',
       other: '{actor} hat {n} Aufgaben erledigt',
+    },
+    assignedTasksTitle: {
+      one: '{actor} hat dir {n} Aufgabe zugewiesen',
+      other: '{actor} hat dir {n} Aufgaben zugewiesen',
     },
   },
 };

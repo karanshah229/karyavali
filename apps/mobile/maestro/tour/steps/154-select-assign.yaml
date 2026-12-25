@@ -1,0 +1,16 @@
+# Tour step (KD-59): the People picker for two tasks. Nobody is added: the next step closes it.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'bulk.confirm-cancel'
+- extendedWaitUntil:
+    notVisible:
+      id: 'bulk.confirm'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.assign'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- waitForAnimationToEnd

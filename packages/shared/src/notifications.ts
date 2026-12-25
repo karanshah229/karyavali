@@ -60,6 +60,9 @@ export const INBOX_TYPES = [
   // KD-48: a bulk change of several tasks (one row per person; the tasks are listed under it).
   'status_moved_tasks',
   'completed_tasks',
+  'assigned_tasks',
+  'unassigned_tasks',
+  'unassigned_self_tasks',
 ] as const;
 export type InboxType = (typeof INBOX_TYPES)[number];
 
@@ -106,12 +109,18 @@ export const INBOX_PUSH_CATEGORY: Readonly<Record<InboxType, PushCategory | null
   // KD-48: the same channel and switch as one task.
   status_moved_tasks: 'status',
   completed_tasks: 'status',
+  assigned_tasks: 'assignments',
+  unassigned_tasks: null,
+  unassigned_self_tasks: null,
 };
 
 /** Rows about many tasks whose tap opens the list of those tasks. */
 export const TASK_LIST_INBOX_TYPES: readonly InboxType[] = [
   'status_moved_tasks',
   'completed_tasks',
+  'assigned_tasks',
+  'unassigned_tasks',
+  'unassigned_self_tasks',
 ];
 
 /** Unread rows of these types about the same task on the same day merge into one row (12.3). */
@@ -172,6 +181,11 @@ export interface InboxMeta {
    * KD-48 *_tasks: how many of your tasks changed.
    */
   taskCount?: number | null;
+  /**
+   * KD-59 unassigned_tasks: the actor took you off some of them and themselves off others (you made
+   * those), so the row only says that the assignees changed.
+   */
+  mixed?: boolean | null;
   /** KD-49 nudged_tasks: you are not a member of the project (tap opens My Tasks, not J3). */
   taskOnly?: boolean | null;
   projectCount?: number | null;
@@ -419,6 +433,10 @@ export const INBOX_SENTENCES = {
   status_moved_tasks: '{actor} moved {n} tasks to {status}',
   status_moved_tasks_mixed: '{actor} changed the Status of {n} tasks',
   completed_tasks: '{actor} completed {n} tasks',
+  assigned_tasks: '{actor} assigned you {n} tasks',
+  unassigned_tasks: '{actor} unassigned you from {n} tasks',
+  unassigned_tasks_mixed: '{actor} changed the assignees of {n} tasks',
+  unassigned_self_tasks: '{actor} unassigned themselves from {n} tasks',
 } as const;
 export type InboxSentenceKey = keyof typeof INBOX_SENTENCES;
 
