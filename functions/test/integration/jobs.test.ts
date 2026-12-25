@@ -469,10 +469,16 @@ describe('a run', () => {
     await setProject('dupB', 'Garden', 'GRD');
     await addTasks('dupA', ['d1', 'd2', 'd3']);
     await writeJob('dup', 'dupA', 'dupB', ['d1', 'd2', 'd3']);
-    const results = await Promise.allSettled([run('dup'), run('dup')]);
-    const failed = results.filter((r) => r.status === 'rejected');
-    expect(failed).toHaveLength(1);
-    expect((failed[0] as PromiseRejectedResult).reason).toBeInstanceOf(JobBusy);
+    // The second one comes while the first is at its first task.
+    let second: unknown;
+    await run('dup', {
+      ...moveWork,
+      run: async (d, item) => {
+        second ??= await run('dup').catch((err: unknown) => err);
+        return moveWork.run(d, item);
+      },
+    });
+    expect(second).toBeInstanceOf(JobBusy);
     expect(await run('dup')).toBe('over');
     expect(await jobOf('dup')).toMatchObject({ state: 'done', done: 3 });
     expect((await get('projects/dupB'))?.nextNumber).toBe(4);
