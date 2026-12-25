@@ -102,7 +102,6 @@ const en = {
     typeLabel: 'Relation type',
   },
   taskOnly: {
-    note: "You can see this task because it's assigned to you.",
     hiddenSubtasks: "{n} subtasks you can't see",
     hiddenSubtasksOne: "1 subtask you can't see",
   },

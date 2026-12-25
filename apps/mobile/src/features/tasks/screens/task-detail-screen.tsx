@@ -24,7 +24,6 @@ import {
   Tag as TagIcon,
   Trash2,
   UserMinus,
-  UserRound,
 } from 'lucide-react-native';
 import * as React from 'react';
 import { AccessibilityInfo, Pressable, View } from 'react-native';
@@ -881,17 +880,6 @@ export function TaskDetail({
               )}
             </View>
           )}
-          {taskOnly ? (
-            <View
-              testID={TestIds.taskCollab.accessNote}
-              className="flex-row items-center gap-1.5 pb-1"
-            >
-              <Icon as={UserRound} size="sm" scaleWithText className="text-muted-foreground" />
-              <Text variant="footnote" className="flex-1 text-muted-foreground">
-                {CS.taskOnly.note}
-              </Text>
-            </View>
-          ) : null}
           {parent ? (
             <Pressable
               testID={TestIds.task.parentLink}

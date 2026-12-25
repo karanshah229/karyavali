@@ -96,7 +96,6 @@ export const hi: Translation<CollabStrings> = {
     typeLabel: 'संबंध का प्रकार',
   },
   taskOnly: {
-    note: 'आप यह काम देख सकते हैं क्योंकि यह आपको सौंपा गया है।',
     hiddenSubtasks: '{n} उप-काम जो आपको नहीं दिखते',
     hiddenSubtasksOne: '{n} उप-काम जो आपको नहीं दिखता',
   },

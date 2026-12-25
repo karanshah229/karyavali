@@ -389,7 +389,6 @@ export const TestIds = {
 
   /** T3 additions in M2a (12.4.11). Existing `task.circle` is both the circle and the ring. */
   taskCollab: {
-    accessNote: 'task.access-note',
     assigneesRow: 'task.assignees-row',
     assignee: (personId: string) => `task.assignee-${slug(personId)}`,
     /** Queued dormant assignee (offline, F2); `personKey` is the E.164 number. */

@@ -23,7 +23,7 @@ export type TaskRights = {
   unassignSelf: boolean;
   /** Pass to moveTask / reopen so only my completion entry changes. */
   onlyOwnCompletion: boolean;
-  /** Not a member, assigned: header note, plain breadcrumb, hidden subtasks (12.4.9). */
+  /** Not a member, assigned: plain breadcrumb, hidden subtasks (12.4.9). */
   taskOnlyView: boolean;
   /** Viewer who is not assigned: "You can view this task." in place of the composer. */
   viewerReadOnly: boolean;
