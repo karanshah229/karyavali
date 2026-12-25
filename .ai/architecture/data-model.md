@@ -615,6 +615,25 @@ Kept: tasks, comments, reactions, attachments, time logs and History they wrote 
 | recurrence | schedule + on completion | next instance of a recurring task |
 | runAutomation | Firestore | project rules (M4) |
 
+### Events are tried again (KD-48)
+
+`onTaskWrite`, `onInboxWrite`, `onRelationWrite` and `onAttachmentWrite` have `retry: true`: an event whose function fails, crashes or gets no instance is delivered again, with waits of 10 seconds up to 10 minutes. `functions/src/lib/events.ts` ends events older than an hour and errors that cannot pass (a wrong request, a bug), both with an error in the log. So these handlers must give the same result when an event comes **twice** or **late**:
+
+| What | How |
+|---|---|
+| History | Entry ids are made of the event id and only ever created, so an entry keeps its first time. A description joined to an earlier entry leaves the event id there (`joinedEvents`) |
+| Inbox | One row per person and event, also after that row was read (`eventIds`). A push is sent at most once: if the function stops between the row and the push, the row is there without a push |
+| Bulk change | A part per task. If sending fails, the same round is sent again: who has their row gets no second one |
+| The task's own derived fields | Written only on the version the event is about; if the task changed since, worked out again from the task as it is now |
+| Delete and restore of subtasks, presence access, Relations, Linked tasks | Follow the documents as they are now, never the event's older copy |
+| Totals (subtasks, open blockers, unread, people on the project card) | Counted again after writing, until nothing changes |
+| Next repeat | One per series and index; a second run writes what is missing (History, Linked tasks) |
+| Rules | One run record per event, rule and task, kept for a day |
+
+A step that fails does not stop the others; the event fails at the end. A new step in one of these handlers needs a test in `functions/test/integration/repeated-events.test.ts`.
+
+**Short numbers.** All of a project's numbers come from `nextNumber`. Tasks that wait in one instance are numbered together, up to 200 in one transaction (`assignTaskNumber`).
+
 ## Notification recipients (decided)
 
 Assignees, creator, @mentioned people, people who have commented, and the people on a mirrored task's source. No follow button.
