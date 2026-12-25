@@ -21,6 +21,7 @@
  * new row.
  */
 import { serverTimeOr, type ServerTimeMarker } from './contracts';
+import type { BulkJobAction } from './bulkJobs';
 import type { PersonId, ProjectId, Role, TaskId } from './types';
 import { ContractError } from './validation';
 
@@ -63,6 +64,9 @@ export const INBOX_TYPES = [
   'assigned_tasks',
   'unassigned_tasks',
   'unassigned_self_tasks',
+  'moved_tasks',
+  // KD-62: to the person who started it, when a server job (bulkJobs.ts) is done.
+  'bulk_job_done',
 ] as const;
 export type InboxType = (typeof INBOX_TYPES)[number];
 
@@ -112,6 +116,9 @@ export const INBOX_PUSH_CATEGORY: Readonly<Record<InboxType, PushCategory | null
   assigned_tasks: 'assignments',
   unassigned_tasks: null,
   unassigned_self_tasks: null,
+  // As for one task moved; the result is in the app and the Inbox.
+  moved_tasks: null,
+  bulk_job_done: null,
 };
 
 /** Rows about many tasks whose tap opens the list of those tasks. */
@@ -121,6 +128,7 @@ export const TASK_LIST_INBOX_TYPES: readonly InboxType[] = [
   'assigned_tasks',
   'unassigned_tasks',
   'unassigned_self_tasks',
+  'moved_tasks',
 ];
 
 /** Unread rows of these types about the same task on the same day merge into one row (12.3). */
@@ -198,7 +206,10 @@ export interface InboxMeta {
   // M3
   /** mirror_frozen: why the Linked task stopped updating. */
   frozenReason?: 'deleted' | 'no_access' | null;
-  /** moved_project: the project the task moved to (projectName is the old one). */
+  /** KD-62 bulk_job_done: tasks that stayed as they were (listed under the row). */
+  failedCount?: number | null;
+  jobAction?: BulkJobAction | null;
+  /** moved_project, moved_tasks: the project the task moved to (projectName is the old one). */
   toProjectName?: string | null;
   /** status_moved / completed sent to the adder of a Linked task (A49). */
   viaLinkedTask?: boolean | null;
@@ -416,6 +427,10 @@ export const INBOX_SENTENCES = {
   mirror_frozen_no_access:
     '{task} stopped updating in {project}: you can no longer see the original',
   moved_project: '{actor} moved {task} to {project}',
+  // KD-62 (one row per person; bulk_job_done: to the person who moved them)
+  moved_tasks: '{actor} moved {n} tasks to {project}',
+  bulk_moved: 'Moved {n} tasks to {project}',
+  bulk_moved_some: 'Moved {n} of {m} tasks to {project}',
   daily_summary: 'Your day: {counts}',
   // M4 (16.3 "M4 Inbox and push sentences"). {rule} = meta.ruleName.
   assigned_by_rule: 'Automation "{rule}" assigned you {task}',

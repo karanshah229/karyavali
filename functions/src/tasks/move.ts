@@ -4,17 +4,22 @@
  *
  * Order (each step is safe to repeat if a call fails half way):
  * 1. checks; short numbers taken from the target counter in one transaction
- *    (a retry reuses the numbers of tasks already created there);
+ *    (a retry reuses the numbers and the time of tasks already created there);
  * 2. the task and its subtree are created under the target with the same ids
  *    and `movedFrom` (onTaskWrite records nothing for them and notifies no one);
  * 3. subcollections are copied (comments, attachments with their files, time
  *    entries, History; relations with their other sides re-pointed in the
  *    same batch, so onRelationWrite sees both sides matching), and a
  *    `moved_project` History entry is added;
- * 4. Linked tasks are re-pointed and refreshed; pins move;
- * 5. the old docs become tombstones `{movedTo, movedAt, deletedAt}` and the
- *    old subcollections are deleted (old files go with the attachment docs);
+ * 4. the old docs become tombstones `{movedTo, movedAt, deletedAt}`, in a
+ *    transaction: from here the task is in its new project, and only there.
+ *    Of two moves of one task to different projects, the second finds it moved;
+ * 5. Linked tasks are re-pointed and refreshed; pins move; the old
+ *    subcollections are deleted (old files go with the attachment docs);
  * 6. assignees and the creator (not the mover) get an Inbox row.
+ *
+ * A server job (KD-62, ../jobs) runs the same steps with `resume`: a task whose move stopped after
+ * step 4 is finished, not refused as moved. `undoMove` takes back steps 1 to 3 when it gives up.
  */
 import { logger } from 'firebase-functions';
 import {
@@ -32,6 +37,7 @@ import {
   mapColumnByCategory,
   mapFieldsByName,
   mapTagsByName,
+  paths,
   pinId,
   relationDocId,
   shortTaskId,
@@ -42,6 +48,8 @@ import {
   type Tag,
 } from '@karyavali/shared';
 import { storage } from '../lib/admin';
+import { recomputeBlockers } from '../collab/service';
+import type { NotifyEvent } from '../notify/plan';
 import { deliver } from '../notify/service';
 import { refreshMirrorsOf, repointMirrorsForMove } from '../mirrors/service';
 import { projectInfo } from './integrity';
@@ -94,40 +102,76 @@ function attachmentPath(projectId: string, taskId: string, id: string, kind: str
   return `attachments/${projectId}/${taskId}/${id}/${kind}`;
 }
 
-export async function moveTaskToProject(
+export interface MoveInput {
+  callerId: string;
+  projectId: string;
+  taskId: string;
+  toProjectId: string;
+}
+
+/** What a move did, and the Inbox rows it owes (`eventKey` makes them once). */
+export interface Moved {
+  result: MoveTaskResult;
+  events: NotifyEvent[];
+  eventKey: string;
+}
+
+/** Can this person move tasks from one project to the other at all? Throws MoveError. */
+export async function checkMoveProjects(
   db: Firestore,
-  input: { callerId: string; projectId: string; taskId: string; toProjectId: string },
-): Promise<MoveTaskResult> {
-  const { callerId, projectId, taskId, toProjectId } = input;
+  { callerId, projectId, toProjectId }: Omit<MoveInput, 'taskId'>,
+): Promise<{ from: DocumentData; to: DocumentData }> {
   if (projectId === toProjectId) throw new MoveError('same_project', 'Already in this project');
   const projects = db.collection(COL.projects);
-  const fromTasks = projects.doc(projectId).collection(COL.tasks);
-  const toTasks = projects.doc(toProjectId).collection(COL.tasks);
-  const [fromProject, toProject, rootSnap, fromRole, toRole] = await Promise.all([
+  const [fromProject, toProject, fromRole, toRole] = await Promise.all([
     projects.doc(projectId).get(),
     projects.doc(toProjectId).get(),
-    fromTasks.doc(taskId).get(),
     roleOf(db, projectId, callerId),
     roleOf(db, toProjectId, callerId),
   ]);
-  if (!fromProject.exists || !toProject.exists || !rootSnap.exists)
-    throw new MoveError('not_found', 'Task or project not found');
-  const root = rootSnap.data() as DocumentData;
-  if (isSet(root.movedTo)) throw new MoveError('moved', 'This task was already moved');
-  if (root.kind === 'mirror') throw new MoveError('linked_task', 'Linked tasks cannot be moved');
+  const from = fromProject.data();
+  const to = toProject.data();
+  if (!from || !to) throw new MoveError('not_found', 'Project not found');
   if (fromRole !== 'owner' && fromRole !== 'member')
     throw new MoveError('not_editor', 'Only Owners and Members can move tasks');
   if (toRole !== 'owner' && toRole !== 'member')
     throw new MoveError('target_not_editor', 'You can only move into your projects');
+  if (from.archived === true) throw new MoveError('project_archived', 'This project is archived');
+  if (to.archived === true) throw new MoveError('target_archived', 'That project is archived');
+  return { from, to };
+}
+
+export async function moveTaskToProject(db: Firestore, input: MoveInput): Promise<MoveTaskResult> {
+  const { result, events, eventKey } = await moveTaskSteps(db, input);
+  if (events.length)
+    await deliver(db, events, { eventKey }).catch((err: unknown) => {
+      logger.error('move notifications failed', { taskId: input.taskId, error: String(err) });
+    });
+  return result;
+}
+
+/** The move without its notifications. */
+export async function moveTaskSteps(
+  db: Firestore,
+  input: MoveInput & { resume?: boolean },
+): Promise<Moved> {
+  const { callerId, projectId, taskId, toProjectId } = input;
+  const projects = db.collection(COL.projects);
+  const fromTasks = projects.doc(projectId).collection(COL.tasks);
+  const toTasks = projects.doc(toProjectId).collection(COL.tasks);
+  const rootSnap = await fromTasks.doc(taskId).get();
+  const movedTo = rootSnap.get('movedTo.projectId') as unknown;
+  // It is there already, so rights no longer matter: only the rest of the move is left to do.
+  if (input.resume && movedTo === toProjectId) return finishMove(db, input);
+  // A task whose project is gone or closed to this person says so before anything about the task.
+  const { from: fromData, to: toData } = await checkMoveProjects(db, input);
+  const root = rootSnap.data();
+  if (!root) throw new MoveError('not_found', 'Task not found');
+  if (isSet(root.movedTo)) throw new MoveError('moved', 'This task was already moved');
+  if (root.kind === 'mirror') throw new MoveError('linked_task', 'Linked tasks cannot be moved');
   if (isSet(root.deletedAt)) throw new MoveError('deleted', 'This task is deleted');
   if (root.archived === true) throw new MoveError('archived', 'This task is archived');
-  if (fromProject.get('archived') === true)
-    throw new MoveError('project_archived', 'This project is archived');
-  if (toProject.get('archived') === true)
-    throw new MoveError('target_archived', 'That project is archived');
 
-  const fromData = fromProject.data() as DocumentData;
-  const toData = toProject.data() as DocumentData;
   const subs = await fromTasks.where('ancestorIds', 'array-contains', taskId).get();
   const docs: DocumentSnapshot[] = [rootSnap, ...subs.docs].filter((d) => !isSet(d.get('movedTo')));
   const movedIds = new Set(docs.map((d) => d.id));
@@ -140,16 +184,17 @@ export async function moveTaskToProject(
   const toFields = (toData.fieldDefs ?? {}) as Record<string, FieldDef<unknown>>;
   const droppedFields = new Set<string>();
 
-  // 1. Numbers (reuse those of tasks already created by an earlier, failed call).
+  // 1. Numbers (reuse those of tasks already created by an earlier, failed call, and its time, so
+  // History gets one entry).
   const existing = await db.getAll(...docs.map((d) => toTasks.doc(d.id)));
   const numbers = new Map<string, number>();
-  for (const e of existing)
-    if (
-      e.exists &&
-      e.get('movedFrom.projectId') === projectId &&
-      typeof e.get('number') === 'number'
-    )
-      numbers.set(e.id, e.get('number') as number);
+  let startedAt: Timestamp | null = null;
+  for (const e of existing) {
+    if (!isCopyFrom(e, projectId)) continue;
+    if (typeof e.get('number') === 'number') numbers.set(e.id, e.get('number') as number);
+    const at = e.get('movedFrom.at') as unknown;
+    if (e.id === taskId && at instanceof Timestamp) startedAt = at;
+  }
   const need = docs.filter((d) => !numbers.has(d.id));
   if (need.length) {
     const first = await db.runTransaction(async (tx) => {
@@ -163,7 +208,7 @@ export async function moveTaskToProject(
   }
 
   // 2. The tasks in their new home.
-  const movedAt = Timestamp.now();
+  const movedAt = startedAt ?? Timestamp.now();
   const dropped = new Set<string>();
   const b = new Batcher(db);
   // KD-77: people assigned above the moved task stay behind; inside it they come along. Parents
@@ -323,21 +368,103 @@ export async function moveTaskToProject(
   }
   await b.flush();
 
-  // 4. Linked tasks follow; pins move.
+  // 4. Tombstones: the root and as many subtasks as fit in one transaction; finishMove does the rest.
+  await db.runTransaction(async (tx) => {
+    const [now, copy] = await tx.getAll(fromTasks.doc(taskId), toTasks.doc(taskId));
+    if (!now?.exists || isSet(now.get('movedTo')))
+      throw new MoveError('moved', 'This task was moved meanwhile');
+    if (!copy || !isCopyFrom(copy, projectId)) throw new Error('the copy in the target is gone');
+    for (const d of docs.slice(0, BATCH))
+      tx.set(d.ref, tombstone(d, { toProjectId, movedAt, callerId }));
+  });
+
+  const moved = await finishMove(db, input);
+  return { ...moved, result: { ...moved.result, droppedTagNames, droppedFieldNames } };
+}
+
+/** A task made here by a move out of `fromProjectId` (a tombstone here is an older, finished move). */
+const isCopyFrom = (d: DocumentSnapshot, fromProjectId: string): boolean =>
+  d.exists && d.get('movedFrom.projectId') === fromProjectId && !isSet(d.get('movedTo'));
+
+function tombstone(
+  d: DocumentSnapshot,
+  move: { toProjectId: string; movedAt: Timestamp; callerId: string },
+): DocumentData {
+  const data = (d.data() ?? {}) as Record<string, unknown>;
+  return {
+    kind: 'task',
+    title: data.title ?? '',
+    columnId: data.columnId ?? '',
+    statusCategory: data.statusCategory ?? 'open',
+    order: data.order ?? 'a0',
+    priority: null,
+    tagIds: [],
+    assigneeIds: strings(data.assigneeIds),
+    responsibleIds: strings(data.responsibleIds),
+    // Someone who has the subtask open follows it (KD-77).
+    ...(strings(data.inheritedIds).length ? { inheritedIds: strings(data.inheritedIds) } : {}),
+    completion: data.completion ?? { mode: 'any', doneBy: {} },
+    creatorId: data.creatorId ?? null,
+    number: data.number ?? null,
+    archived: false,
+    parentId: null,
+    ancestorIds: [],
+    deletedAt: move.movedAt,
+    deletedWith: null,
+    movedTo: { projectId: move.toProjectId, taskId: d.id },
+    movedAt: move.movedAt,
+    createdAt: data.createdAt ?? move.movedAt,
+    updatedAt: FieldValue.serverTimestamp(),
+    lastModifiedBy: move.callerId,
+  };
+}
+
+/** Steps 5 and 6, for a task that is a tombstone already. Safe to run again at any point. */
+async function finishMove(db: Firestore, input: MoveInput): Promise<Moved> {
+  const { projectId, taskId, toProjectId } = input;
+  const projects = db.collection(COL.projects);
+  const fromTasks = projects.doc(projectId).collection(COL.tasks);
+  const toTasks = projects.doc(toProjectId).collection(COL.tasks);
+  const [fromProject, toProject, root, target] = await Promise.all([
+    projects.doc(projectId).get(),
+    projects.doc(toProjectId).get(),
+    fromTasks.doc(taskId).get(),
+    toTasks.doc(taskId).get(),
+  ]);
+  const movedAt = root.get('movedAt') as Timestamp;
+  const callerId = String(root.get('lastModifiedBy') ?? input.callerId);
+  const b = new Batcher(db);
+
+  // Subtasks that did not fit in the transaction of step 4: copied, but no tombstone yet.
+  const left = (await fromTasks.where('ancestorIds', 'array-contains', taskId).get()).docs;
+  if (left.length) {
+    const copies = await db.getAll(...left.map((d) => toTasks.doc(d.id)));
+    for (const [i, d] of left.entries()) {
+      if (!copies[i] || !isCopyFrom(copies[i], projectId)) continue;
+      await b.room(1);
+      b.set(d.ref, tombstone(d, { toProjectId, movedAt, callerId }));
+    }
+    await b.flush();
+  }
+  const docs = (await fromTasks.where('movedAt', '==', movedAt).get()).docs.filter(
+    (d) => d.get('movedTo.projectId') === toProjectId,
+  );
+
+  // 5. Linked tasks follow; pins move; the old subcollections go.
   for (const d of docs) {
     const from = { projectId, taskId: d.id };
     const to = { projectId: toProjectId, taskId: d.id };
-    const n = await repointMirrorsForMove(db, from, to);
-    if (n) {
-      const moved = await toTasks.doc(d.id).get();
+    const repointed = await repointMirrorsForMove(db, from, to);
+    const moved = d.id === taskId ? target : await toTasks.doc(d.id).get();
+    // Or they were re-pointed by a call that stopped before refreshing them.
+    if (repointed || Number(moved.get('mirrorTotal') ?? 0) > 0)
       await refreshMirrorsOf(db, {
         source: to,
-        sourceData: moved.data() ?? null,
-        sourceProject: toData,
+        sourceData: (await toTasks.doc(d.id).get()).data() ?? null,
+        sourceProject: toProject.data() ?? null,
         actorId: callerId,
         eventKey: `move_${movedAt.toMillis()}`,
       });
-    }
     const pins = await db.collectionGroup(COL.pins).where('taskId', '==', d.id).get();
     for (const p of pins.docs) {
       if (p.get('projectId') !== projectId) continue;
@@ -352,88 +479,122 @@ export async function moveTaskToProject(
     }
   }
   await b.flush();
-
-  // 5. Tombstones, then the old subcollections.
-  for (const d of docs) {
-    const data = (d.data() ?? {}) as Record<string, unknown>;
-    await b.room(1);
-    b.set(fromTasks.doc(d.id), {
-      kind: 'task',
-      title: data.title ?? '',
-      columnId: data.columnId ?? '',
-      statusCategory: data.statusCategory ?? 'open',
-      order: data.order ?? 'a0',
-      priority: null,
-      tagIds: [],
-      assigneeIds: strings(data.assigneeIds),
-      responsibleIds: strings(data.responsibleIds),
-      // Someone who has the subtask open follows it (KD-77).
-      ...(strings(data.inheritedIds).length ? { inheritedIds: strings(data.inheritedIds) } : {}),
-      completion: data.completion ?? { mode: 'any', doneBy: {} },
-      creatorId: data.creatorId ?? null,
-      number: data.number ?? null,
-      archived: false,
-      parentId: null,
-      ancestorIds: [],
-      deletedAt: movedAt,
-      deletedWith: null,
-      movedTo: { projectId: toProjectId, taskId: d.id },
-      movedAt,
-      createdAt: data.createdAt ?? movedAt,
-      updatedAt: FieldValue.serverTimestamp(),
-      lastModifiedBy: callerId,
-    });
-  }
-  await b.flush();
-  for (const d of docs) {
-    for (const c of [COL.comments, COL.attachments, COL.timeLogs, COL.links, COL.audit]) {
-      const snap = await fromTasks.doc(d.id).collection(c).get();
-      for (const x of snap.docs) {
-        await b.room(1);
-        b.delete(x.ref);
-      }
-    }
-  }
+  for (const d of docs) await deleteSubcollections(b, d.ref);
   await b.flush();
 
   // 6. Inbox: assignees and creator, never the mover (Inbox only).
-  const toNumber = numbers.get(taskId) ?? 0;
-  const shortId = shortTaskId(toKey, toNumber) ?? '';
+  const toKey = String(toProject.get('key') ?? '');
+  const number = Number(target.get('number') ?? 0);
+  const shortId = shortTaskId(toKey, number) ?? '';
+  const nameOf = (v: unknown) => (typeof v === 'string' ? v : null);
+  const creatorId = nameOf(root.get('creatorId'));
   const recipients = [
-    ...new Set([
-      ...strings(root.assigneeIds),
-      ...(typeof root.creatorId === 'string' ? [root.creatorId] : []),
-    ]),
+    ...new Set([...strings(root.get('assigneeIds')), ...(creatorId ? [creatorId] : [])]),
   ].filter((id) => id !== callerId);
-  if (recipients.length)
-    await deliver(
-      db,
-      recipients.map((id) => ({
-        type: 'moved_project' as const,
-        recipientId: id,
-        actorId: callerId,
-        projectId: toProjectId,
-        taskId,
-        meta: {
-          taskTitle: typeof root.title === 'string' ? root.title : null,
-          shortId,
-          projectName: typeof fromData.name === 'string' ? fromData.name : null,
-          toProjectName: typeof toData.name === 'string' ? toData.name : null,
-        },
-      })),
-      { eventKey: `move_${projectId}_${taskId}_${movedAt.toMillis()}` },
-    ).catch((err: unknown) => {
-      logger.error('move notifications failed', { taskId, error: String(err) });
-    });
-
+  // Someone else moved it there before a job came to it: they were told then.
+  const mine = callerId === input.callerId;
   logger.info('task moved', { projectId, taskId, toProjectId, moved: docs.length });
   return {
-    projectId: toProjectId,
-    taskId,
-    number: toNumber,
-    shortId,
-    movedCount: docs.length,
-    droppedTagNames,
-    droppedFieldNames,
+    result: {
+      projectId: toProjectId,
+      taskId,
+      number,
+      shortId,
+      movedCount: docs.length,
+      droppedTagNames: [],
+      droppedFieldNames: [],
+    },
+    events: (mine ? recipients : []).map((id) => ({
+      type: 'moved_project' as const,
+      recipientId: id,
+      actorId: callerId,
+      projectId: toProjectId,
+      taskId,
+      meta: {
+        taskTitle: nameOf(root.get('title')),
+        shortId,
+        projectName: nameOf(fromProject.get('name')),
+        toProjectName: nameOf(toProject.get('name')),
+      },
+    })),
+    eventKey: `move_${projectId}_${taskId}_${movedAt.toMillis()}`,
   };
+}
+
+const SUBCOLLECTIONS = [COL.comments, COL.attachments, COL.timeLogs, COL.links, COL.audit];
+
+async function deleteSubcollections(b: Batcher, task: DocumentReference): Promise<void> {
+  for (const c of SUBCOLLECTIONS)
+    for (const x of (await task.collection(c).get()).docs) {
+      await b.room(1);
+      b.delete(x.ref);
+    }
+}
+
+/**
+ * Takes back a move that stopped before step 4, so the task is only where it was. Does nothing when
+ * nothing was made in the target, or when the task did move (then the answer is true).
+ */
+export async function undoMove(db: Firestore, input: MoveInput): Promise<boolean> {
+  const { projectId, taskId, toProjectId } = input;
+  const projects = db.collection(COL.projects);
+  const source = projects.doc(projectId).collection(COL.tasks).doc(taskId);
+  const toTasks = projects.doc(toProjectId).collection(COL.tasks);
+  const below = await toTasks.where('ancestorIds', 'array-contains', taskId).get();
+  // The root goes in a transaction: step 4 of a move that is still running then fails.
+  const home = await db.runTransaction(async (tx) => {
+    const [now, copy] = await tx.getAll(source, toTasks.doc(taskId));
+    const at = (now?.get('movedTo.projectId') as string | undefined) ?? projectId;
+    if (at === toProjectId) return at;
+    if (!now?.exists || !copy || !isCopyFrom(copy, projectId)) return null;
+    tx.delete(copy.ref);
+    return at;
+  });
+  if (!home || home === toProjectId) return home !== null;
+  const ids = [taskId, ...below.docs.filter((d) => isCopyFrom(d, projectId)).map((d) => d.id)];
+  const b = new Batcher(db);
+  const related: { projectId: string; taskId: string }[] = [];
+  for (const id of ids) {
+    const copy = toTasks.doc(id);
+    const [links, files] = await Promise.all([
+      copy.collection(COL.links).get(),
+      copy.collection(COL.attachments).get(),
+    ]);
+    for (const l of links.docs) {
+      const other = {
+        projectId: String(l.get('otherProjectId')),
+        taskId: String(l.get('otherTaskId')),
+      };
+      if (other.projectId === toProjectId && ids.includes(other.taskId)) continue;
+      const otherLinks = db.doc(paths.task(other.projectId, other.taskId)).collection(COL.links);
+      const inv = await otherLinks.doc(relationDocId(toProjectId, id)).get();
+      if (!inv.exists) continue;
+      await b.room(2);
+      b.set(otherLinks.doc(relationDocId(home, id)), { ...inv.data(), otherProjectId: home });
+      b.delete(inv.ref);
+      related.push(other);
+    }
+    // onAttachmentWrite would delete the files later, when a new try may have copied them again.
+    for (const f of files.docs) {
+      await b.room(1);
+      b.set(f.ref, { ...f.data(), moveUndone: true });
+    }
+    await b.flush();
+    if (files.size)
+      try {
+        const prefix = `attachments/${toProjectId}/${id}/`;
+        await storage().bucket().deleteFiles({ prefix, force: true });
+      } catch (err) {
+        logger.warn('files of an undone move not deleted', { taskId: id, error: String(err) });
+      }
+    await deleteSubcollections(b, copy);
+    if (id !== taskId) {
+      await b.room(1);
+      b.delete(copy);
+    }
+  }
+  await b.flush();
+  for (const other of related) await recomputeBlockers(db, other);
+  logger.warn('move undone', { projectId, taskId, toProjectId, tasks: ids.length });
+  return false;
 }

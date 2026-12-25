@@ -25,6 +25,7 @@ import {
 } from './contracts';
 import type { Patch } from './contracts';
 import { addDays, dateOnlyInstantMs, dueDateOf, parseHm, parseYmd, ymdKey } from './dates';
+import { withoutTheirSubtasks } from './bulkJobs';
 import { taskAccess, taskPermissions } from './members';
 import { mirrorPlacementAllowed, placeMirror } from './mirrors';
 import { nudgeBlocker, nudgeTargets } from './nudge';
@@ -100,6 +101,8 @@ export interface BulkListTask {
   title: string;
   shortId: string | null;
   projectName: string | null;
+  /** KD-62, tasks a job could not do: why. */
+  code?: string;
 }
 export interface BulkListPage {
   index: number;
@@ -498,6 +501,25 @@ export function planBulk<I extends BulkItem>(
     plan.change = plan.change.filter((i) => !below(i));
   }
   return plan;
+}
+
+/**
+ * Move to another project (KD-62): for whoever may edit the task, and not for archived or Linked
+ * tasks. A subtask goes with its parent (`withParent`). The server does it (bulkJobs.ts) and checks
+ * each task again.
+ */
+export function planBulkMove<I extends BulkItem>(
+  items: readonly I[],
+  opts: { pid: PersonId },
+): BulkPlan<I> {
+  const plan = planBulk('priority', items, opts);
+  const { below } = withoutTheirSubtasks(plan.change.map((i) => i.task));
+  const goAlong = new Set(below.map((t) => t.id));
+  return {
+    ...plan,
+    change: plan.change.filter((i) => !goAlong.has(i.task.id)),
+    withParent: plan.change.filter((i) => goAlong.has(i.task.id)),
+  };
 }
 
 // ---------------------------------------------------------------- Nudge (KD-61)

@@ -96,3 +96,20 @@ describe('assignee changes (KD-59)', () => {
     expect(pushText({ ...base, type: 'unassigned_self_tasks' })).toBeNull();
   });
 });
+
+describe('moved tasks (KD-62)', () => {
+  it('says where they went, once per person', () => {
+    const moved = (taskId: string): NotifyEvent => ({
+      ...event(taskId),
+      type: 'moved_project',
+      projectId: 'B',
+      meta: { taskTitle: taskId, projectName: 'Office', toProjectName: 'Garden' },
+    });
+    expect(groupedEvent([moved('t1'), moved('t2')])).toMatchObject({
+      type: 'moved_tasks',
+      projectId: 'B',
+      taskId: null,
+      meta: { taskCount: 2, projectName: 'Office', toProjectName: 'Garden' },
+    });
+  });
+});
