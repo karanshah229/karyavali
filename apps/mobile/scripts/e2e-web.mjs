@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, first-time setup, a project, tasks, mouse
- * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore; `KV_OLD_RULES=1` leaves out saving many at once, for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, notes
+ * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore; for a project with older rules `KV_OLD_RULES=1` leaves out saving many at once, `KV_OLD_RULES=kd58` only the KD-58 part), task detail, text box keys (KD-3, KD-6), date picker, notes
  * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, photo viewer (KD-55), PDF in the viewer (KD-33), search, reload, history (Back), archive
  * and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
@@ -451,7 +451,7 @@ try {
     await id('task-menu.complete').click();
   });
   // Needs the KD-57 rules; KV_OLD_RULES=1 leaves it out against a project that has older ones.
-  if (!process.env.KV_OLD_RULES)
+  if (!process.env.KV_OLD_RULES || process.env.KV_OLD_RULES === 'kd58')
     await step('change the Status of several tasks, then complete and reopen them', async () => {
       const statusOf = async (title, status) =>
         page
