@@ -97,12 +97,12 @@ export function CopySheet({
     projects.find((p) => p.id === chosen) ?? (chosen === task.projectId ? taskProject : null);
   const targetTasks = useBoardTasks(open && target ? target.id : null).data;
 
-  const checklistCount = (task.checklist ?? []).length;
   const titleOk = validateTaskTitle(title) === null;
   const copied = withSubtasks ? [task, ...subtasks] : [task];
   const tagsNote = target && taskProject ? copyTagsNote(copied, taskProject.tags, target) : null;
   const fieldsNote =
     target && taskProject ? copyFieldsNote(copied, taskProject.fieldDefs, target) : null;
+  const checklistCount = copied.reduce((n, t) => n + (t.checklist ?? []).length, 0);
   const anyAssignees = copied.some((t) => t.assigneeIds.length > 0);
   const assigneesHint = copyAssigneesHint(copied, target);
 

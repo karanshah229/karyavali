@@ -207,6 +207,42 @@ describe('the notes about fields and tags the project does not have (KD-65)', ()
   });
 });
 
+describe('the Checklist switch (KD-65)', () => {
+  const list = (...ids: string[]) =>
+    ids.map((id) => ({ id, text: id, done: true })) as TaskDoc['checklist'];
+  const show = async (own: string[], below: string[]) => {
+    const main = { ...task, checklist: list(...own) };
+    mockOnline = true;
+    mockTasks = { ...stored(main, sub, { ...deep, checklist: list(...below) }), answered: true };
+    await render(sheet({ task: main }));
+  };
+
+  it('is there for a checklist only a subtask has, while subtasks are copied too', async () => {
+    await show([], ['a', 'b']);
+    expect(screen.getByTestId(T.includeChecklist)).toHaveTextContent(/Checklist \(2\)/);
+    await fireEvent.press(screen.getByTestId(T.includeChecklist));
+    await fireEvent.press(screen.getByTestId(T.create));
+    expect(data.copyTask).toHaveBeenLastCalledWith(
+      expect.objectContaining({ includeSubtasks: true, includeChecklist: false }),
+    );
+
+    await fireEvent.press(screen.getByTestId(T.includeSubtasks));
+    expect(screen.queryByTestId(T.includeChecklist)).toBeNull();
+  });
+
+  it('counts the items of all tasks copied', async () => {
+    await show(['x'], ['a', 'b']);
+    expect(screen.getByTestId(T.includeChecklist)).toHaveTextContent(/Checklist \(3\)/);
+    await fireEvent.press(screen.getByTestId(T.includeSubtasks));
+    expect(screen.getByTestId(T.includeChecklist)).toHaveTextContent(/Checklist \(1\)/);
+  });
+
+  it('is not there without any checklist', async () => {
+    await show([], []);
+    expect(screen.queryByTestId(T.includeChecklist)).toBeNull();
+  });
+});
+
 describe('the Assignees switch (KD-65)', () => {
   const home = makeProject({ id: 'p', name: 'Home', memberIds: ['me', 'amit'] });
   const inHome = 'People not in Home get access to this task only.';
