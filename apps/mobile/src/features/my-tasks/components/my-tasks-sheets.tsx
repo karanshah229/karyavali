@@ -70,6 +70,11 @@ export function MyTasksFilterSheet({
         choices={[
           { key: 'mine', label: M.options.mine, testID: TestIds.myTasksList.show('mine') },
           { key: 'created', label: M.options.created, testID: TestIds.myTasksList.show('created') },
+          {
+            key: 'not_created',
+            label: M.options.notCreated,
+            testID: TestIds.myTasksList.show('not_created'),
+          },
         ]}
         value={options.show}
         onChange={(show) => onChange({ show })}

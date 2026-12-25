@@ -123,6 +123,13 @@ describe('My Tasks <-> saved query', () => {
     expect(queryToMyTasks({})).toEqual(DEFAULT_MY_TASKS);
   });
 
+  it('keeps "Not created by me" (KD-76)', () => {
+    const o = { ...DEFAULT_MY_TASKS, show: 'not_created' } as const;
+    expect(myTasksToQuery(o, 'me')).toEqual({ mine: true });
+    expect(queryToMyTasks({ mine: true })).toEqual(o);
+    expect(myTasksSummary(o, { notCreated: 'Not created by me' })).toBe('Not created by me');
+  });
+
   it('summarises the view', () => {
     const labels = {
       created: 'Created by me',
