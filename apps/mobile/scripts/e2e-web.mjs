@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, first-time setup, a project, tasks, mouse
- * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore; `KV_OLD_RULES=1` leaves out saving many at once, for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, notes
+ * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign; `KV_OLD_RULES=1` leaves out saving many at once, for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, notes
  * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, photo viewer (KD-55), PDF in the viewer (KD-33), search, reload, history (Back), archive
  * and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
@@ -426,8 +426,8 @@ try {
     assert.ok(all > 3, `Select all offers ${all}`);
     await bulk('select-all').click();
     await selected(all);
-    // Two or more ticked on a wide window: only Delete is not in the bar.
-    await bulk('archive').waitFor();
+    // Two or more ticked on a wide window: Assign is in the bar, Delete never is.
+    await bulk('assign').waitFor();
     await bulk('more').click();
     await bulk('delete').waitFor();
     await page.keyboard.press('Escape');
@@ -450,40 +450,36 @@ try {
     await row('Beta').click({ button: 'right' });
     await id('task-menu.complete').click();
   });
-  // Needs the KD-57 rules; KV_OLD_RULES=1 leaves it out against a project that has older ones.
-  if (!process.env.KV_OLD_RULES)
-    await step('change the Status of several tasks, then complete and reopen them', async () => {
-      const statusOf = async (title, status) =>
-        page
-          .locator(
-            `[data-testid^="list-view.row-"][aria-label*="${title}"][aria-label*="${status}"]`,
-          )
-          .waitFor();
-      const selectThree = async () => {
-        await id('project.select-button').click();
-        for (const title of ['Alpha', 'Beta', 'Gamma']) await row(title).click();
-        await selected(3);
-      };
-      await selectThree();
-      await bulk('change-status').click();
-      await id('bulk.status-sheet').waitFor();
-      await dialog().getByText('In progress', { exact: true }).click();
-      // Alpha is there already (dragged above): only real changes count.
-      await text('Changed 2 tasks').waitFor();
-      for (const title of ['Alpha', 'Beta', 'Gamma']) await statusOf(title, 'In progress');
-      // Saved, not only shown: the same after a reload.
-      await page.waitForTimeout(2500);
-      await page.reload();
-      for (const title of ['Alpha', 'Beta', 'Gamma']) await statusOf(title, 'In progress');
-      await selectThree();
-      await bulk('complete').click();
-      for (const title of ['Alpha', 'Beta', 'Gamma']) await statusOf(title, 'Done');
-      await selectThree();
-      assert.equal(await bulk('complete').innerText(), 'Reopen');
-      await bulk('complete').click();
-      for (const title of ['Alpha', 'Beta', 'Gamma']) await statusOf(title, 'To do');
-      assert.equal(await page.getByText("couldn't be changed").count(), 0);
-    });
+  await step('change the Status of several tasks, then complete and reopen them', async () => {
+    const statusOf = async (title, status) =>
+      page
+        .locator(`[data-testid^="list-view.row-"][aria-label*="${title}"][aria-label*="${status}"]`)
+        .waitFor();
+    const selectThree = async () => {
+      await id('project.select-button').click();
+      for (const title of ['Alpha', 'Beta', 'Gamma']) await row(title).click();
+      await selected(3);
+    };
+    await selectThree();
+    await bulk('change-status').click();
+    await id('bulk.status-sheet').waitFor();
+    await dialog().getByText('In progress', { exact: true }).click();
+    // Alpha is there already (dragged above): only real changes count.
+    await text('Changed 2 tasks').waitFor();
+    for (const title of ['Alpha', 'Beta', 'Gamma']) await statusOf(title, 'In progress');
+    // Saved, not only shown: the same after a reload.
+    await page.waitForTimeout(2500);
+    await page.reload();
+    for (const title of ['Alpha', 'Beta', 'Gamma']) await statusOf(title, 'In progress');
+    await selectThree();
+    await bulk('complete').click();
+    for (const title of ['Alpha', 'Beta', 'Gamma']) await statusOf(title, 'Done');
+    await selectThree();
+    assert.equal(await bulk('complete').innerText(), 'Reopen');
+    await bulk('complete').click();
+    for (const title of ['Alpha', 'Beta', 'Gamma']) await statusOf(title, 'To do');
+    assert.equal(await page.getByText("couldn't be changed").count(), 0);
+  });
   // ---------- KD-58: Archive, Delete, Restore ----------
   const tick = async (titles) => {
     await id('project.select-button').click();
@@ -543,24 +539,119 @@ try {
     await row('Gamma').waitFor({ state: 'detached' });
     await restoreFrom('deleted', ['Gamma']);
   });
-  // Needs the KD-58 rules.
+  await step('archive, delete and restore several at once (KD-58)', async () => {
+    const three = ['Alpha', 'Beta', 'Gamma'];
+    await tick(three);
+    await bulk('archive').click();
+    await bulk('confirm').click();
+    await text('Archived 3 tasks').waitFor();
+    for (const title of three) await row(title).waitFor({ state: 'detached' });
+    await restoreFrom('archived', three);
+    await tick(three);
+    await bulk('more').click();
+    await bulk('delete').click();
+    await bulk('confirm').click();
+    await text('Deleted 3 tasks').waitFor();
+    // Gone from the list = stored in the browser; leaving before that loses the change (KD-70).
+    for (const title of three) await row(title).waitFor({ state: 'detached' });
+    await restoreFrom('deleted', three);
+    assert.equal(await page.getByText("couldn't be changed").count(), 0);
+  });
+  // ---------- KD-59: Assign, Unassign, Unassign me ----------
+  /** The button of an action: in the bar, or else in More. */
+  const act = async (name) => {
+    // The bar has more places once it knows its width.
+    await page.waitForTimeout(300);
+    if ((await bulk(name).count()) === 0) await bulk('more').click();
+    await bulk(name).click();
+  };
+  const pickMe = async () => {
+    await id('people-picker.sheet').waitFor();
+    await dialog().getByRole('checkbox', { name: /^You/ }).click();
+    await id('people-picker.done').click();
+    await id('people-picker.sheet').waitFor({ state: 'detached' });
+  };
+  /** Opens the task and says whether it is assigned to me. */
+  const mineIs = async (title, mine) => {
+    await row(title).click();
+    await id('task.screen').waitFor();
+    if (mine)
+      await page
+        .getByLabel(/^Assignees: You/)
+        .filter(visible)
+        .waitFor();
+    else
+      await page
+        .getByLabel(/^Assignees: You/)
+        .filter(visible)
+        .waitFor({ state: 'detached' });
+    await page.goBack();
+    await row(title).waitFor();
+  };
+  await step('assign and leave one ticked task (KD-59)', async () => {
+    await tick(['Beta']);
+    await act('assign');
+    await pickMe();
+    await bulk('bar').waitFor({ state: 'detached' });
+    await mineIs('Beta', true);
+    await tick(['Beta', 'Gamma']);
+    await act('assign');
+    await text('They are added to 2 tasks. People already assigned stay.').waitFor();
+    assert.equal(await dialog().getByRole('checkbox', { checked: true }).count(), 0);
+    assert.ok(await id('people-picker.done').isDisabled(), 'Add works with nobody picked');
+    await page.waitForTimeout(300);
+    await shot('assign-many');
+    await id('people-picker.cancel').click();
+    await selected(2);
+    await act('unassign');
+    await text('On 1 of 2 tasks').waitFor();
+    await page.waitForTimeout(300);
+    await shot('unassign-many');
+    await page.keyboard.press('Escape');
+    await dialog().waitFor({ state: 'detached' });
+    await selected(2);
+    await act('unassign-me');
+    await text('Unassign yourself from 1 task?').waitFor();
+    await text('You can still see it.').waitFor();
+    await page.waitForTimeout(300);
+    await shot('unassign-me');
+    await bulk('confirm-cancel').click();
+    await selected(2);
+    await bulk('stop').click();
+    await tick(['Beta']);
+    await act('unassign-me');
+    await bulk('confirm').click();
+    await bulk('bar').waitFor({ state: 'detached' });
+    await mineIs('Beta', false);
+  });
+  // Needs the KD-59 rules; KV_OLD_RULES=1 leaves it out against a project that has older ones.
   if (!process.env.KV_OLD_RULES)
-    await step('archive, delete and restore several at once (KD-58)', async () => {
+    await step('assign, unassign and leave several at once (KD-59)', async () => {
       const three = ['Alpha', 'Beta', 'Gamma'];
       await tick(three);
-      await bulk('archive').click();
-      await bulk('confirm').click();
-      await text('Archived 3 tasks').waitFor();
-      for (const title of three) await row(title).waitFor({ state: 'detached' });
-      await restoreFrom('archived', three);
+      await act('assign');
+      await pickMe();
+      await text('Changed 3 tasks').waitFor();
+      await page.waitForTimeout(2500);
+      await page.reload();
+      for (const title of three) await mineIs(title, true);
       await tick(three);
-      await bulk('more').click();
-      await bulk('delete').click();
+      await act('unassign');
+      await text('On 3 of 3 tasks').waitFor();
+      await dialog().getByRole('checkbox', { name: /^You/ }).click();
+      await id('bulk.unassign-done').click();
+      await text('Changed 3 tasks').waitFor();
+      await mineIs('Alpha', false);
+      await tick(three);
+      await act('assign');
+      await pickMe();
+      await bulk('bar').waitFor({ state: 'detached' });
+      await tick(three);
+      await act('unassign-me');
+      await text('Unassign yourself from 3 tasks?').waitFor();
       await bulk('confirm').click();
-      await text('Deleted 3 tasks').waitFor();
-      // Gone from the list = stored in the browser; leaving before that loses the change (KD-70).
-      for (const title of three) await row(title).waitFor({ state: 'detached' });
-      await restoreFrom('deleted', three);
+      await bulk('bar').waitFor({ state: 'detached' });
+      for (const title of three) await mineIs(title, false);
       assert.equal(await page.getByText("couldn't be changed").count(), 0);
     });
   await step('back to the board', async () => {

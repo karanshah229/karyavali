@@ -12,6 +12,8 @@
  * reported with "Try again".
  */
 import {
+  arrayRemove,
+  arrayUnion,
   doc,
   getDoc,
   serverTimestamp,
@@ -36,6 +38,7 @@ import {
   planBulk,
   type BulkAction,
   type BulkItem,
+  type ListWrites,
   type Member,
   type Project,
   type Task,
@@ -50,6 +53,7 @@ import { newId } from '@/data/mutations';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
 import { commit } from '@/data/write';
 import { useLocalChanges, type LocalChange } from '@/features/history/stores/local-changes';
+import { MS } from '@/features/members/strings';
 import { fmt, formatNumber, plural } from '@/i18n';
 import { db } from '@/lib/firebase';
 import { useAuthStore } from '@/stores/auth';
@@ -68,6 +72,8 @@ export type BulkRequest = {
   action: BulkAction;
   /** The Status to move to (`action` "status"). */
   columnId?: string | null;
+  /** Who to add or take off (`action` "assign", "unassign"). */
+  personIds?: readonly string[];
   /** `planBulk().change`. */
   items: readonly BulkTask[];
   /** `planBulk().skipped.length`, for the message. */
@@ -76,9 +82,16 @@ export type BulkRequest = {
   tasksIn(projectId: string): readonly TaskDoc[];
   /** "Try again": select the tasks that could not be changed. Absent: no button. */
   onTryAgain?(keys: string[]): void;
+  /** Assign: some of these people are not on Karyavali yet, so the message offers an invite. */
+  onInvite?(): void;
 };
 
 type Write = { item: BulkTask; order: string };
+
+const LISTS: ListWrites = {
+  add: (ids) => arrayUnion(...ids),
+  remove: (ids) => arrayRemove(...ids),
+};
 
 const now = (): FieldValue => serverTimestamp();
 const ref = (path: string) => doc(db(), path);
@@ -113,6 +126,21 @@ export function bulkOrders(
     keysBetween(last, null, list.length).forEach((key, i) => orders.set(list[i] as BulkTask, key));
   }
   return request.items.map((item) => ({ item, order: orders.get(item) ?? item.task.order }));
+}
+
+/** History's "Waiting to sync" for Assign, Unassign and Unassign me: one entry per person. */
+function localPeople({ action, personIds = [] }: BulkRequest, item: BulkTask, pid: string) {
+  const added = action === 'assign';
+  const ids = action === 'unassign_me' ? [pid] : added || action === 'unassign' ? personIds : [];
+  return ids
+    .filter((id) => item.task.assigneeIds.includes(id) !== added)
+    .map((id): LocalChangeInput => ({
+      type: added ? 'assignee_added' : 'assignee_removed',
+      field: 'assigneeIds',
+      old: added ? null : id,
+      new: added ? id : null,
+      meta: !added && id === pid ? { self: true } : null,
+    }));
 }
 
 /** What History shows under "Waiting to sync" (the same shape as one task's change). */
@@ -166,7 +194,7 @@ async function readProjectAgain(item: BulkTask, pid: string): Promise<ProjectAga
   return { project, role: roleOf(pid, project, member) };
 }
 
-/** Reads a refused group (one project) again. Null: gone, or no longer visible. */
+/** Reads tasks of one project again (a refused group). Null: gone, or no longer visible. */
 async function readAgain(
   action: BulkAction,
   items: readonly BulkTask[],
@@ -189,6 +217,23 @@ async function readAgain(
       }
     }),
   );
+}
+
+/**
+ * These tasks as they are now, for a change that starts later than it was asked for. Ones that are
+ * gone are left out.
+ */
+export async function readTasksAgain(
+  action: BulkAction,
+  items: readonly BulkTask[],
+): Promise<BulkTask[]> {
+  const pid = useAuthStore.getState().pid;
+  if (!pid) return [];
+  const byProject = new Map<string, BulkTask[]>();
+  for (const i of items)
+    byProject.set(i.task.projectId, [...(byProject.get(i.task.projectId) ?? []), i]);
+  const read = await Promise.all([...byProject.values()].map((l) => readAgain(action, l, pid)));
+  return read.flat().filter((i): i is BulkTask => i !== null);
 }
 
 function doneWords(action: BulkAction): { one: string; other: string } {
@@ -261,7 +306,10 @@ export function startBulkChange(request: BulkRequest): void {
     toast(text, {
       id: toastId,
       // A failure stays until it is read; everything else goes by itself.
-      duration: failed.length > 0 ? Infinity : 4000,
+      duration: failed.length > 0 ? Infinity : request.onInvite ? 10_000 : 4000,
+      ...(!again && request.onInvite
+        ? { action: { label: MS.banner.sendInvite, onClick: request.onInvite } }
+        : {}),
       ...(again
         ? {
             action: {
@@ -292,7 +340,14 @@ export function startBulkChange(request: BulkRequest): void {
         bulkPatch<unknown>(
           request.action,
           item,
-          { pid, bulkId, order, columnId: request.columnId ?? null },
+          {
+            pid,
+            bulkId,
+            order,
+            columnId: request.columnId ?? null,
+            personIds: request.personIds,
+            lists: LISTS,
+          },
           now(),
         ) as DocumentData,
       );
@@ -320,7 +375,11 @@ export function startBulkChange(request: BulkRequest): void {
       );
       const orderOf = new Map(writes.map((w) => [selectionKey(w.item.task), w.order]));
       const readable = fresh.filter((i): i is BulkTask => i !== null);
-      const plan = planBulk(request.action, readable, { pid, columnId: request.columnId ?? null });
+      const plan = planBulk(request.action, readable, {
+        pid,
+        columnId: request.columnId ?? null,
+        personIds: request.personIds,
+      });
       const keep = plan.change.map((item) => ({
         item,
         order: orderOf.get(selectionKey(item.task)) ?? item.task.order,
@@ -342,10 +401,11 @@ export function startBulkChange(request: BulkRequest): void {
     await Promise.all([save(writes.slice(0, half), true), save(writes.slice(half), true)]);
   };
 
-  const history: Record<string, LocalChangeInput> = {};
+  const history: Record<string, LocalChangeInput[]> = {};
   for (const item of request.items) {
     const change = localChange(request, item, pid);
-    if (change) history[selectionKey(item.task)] = change;
+    const list = change ? [change] : localPeople(request, item, pid);
+    if (list.length > 0) history[selectionKey(item.task)] = list;
   }
   useLocalChanges.getState().recordMany(history);
 

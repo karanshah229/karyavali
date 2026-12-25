@@ -85,6 +85,11 @@ export type PeoplePickerOptions = {
   /** Assign mode: the task's current assignees (personIds). */
   initialIds?: readonly string[];
   /**
+   * Assign mode for several tasks (KD-59): people are only added, so nobody is ticked to start with
+   * and the button is "Add". The line says what happens to the people already there.
+   */
+  addingNote?: string;
+  /**
    * M3 Group mode (12A.17): the group people are added to (P10 "Add"); absent = "New group" with a
    * name field. Pass `personal: true` and empty project fields in this mode.
    */
@@ -427,11 +432,11 @@ function PickerBody({
     ? options.group
       ? GS.picker.add
       : GS.picker.create
-    : mode === 'assign'
+    : mode === 'assign' && !options.addingNote
       ? P.done
       : P.add;
   const doneDisabled =
-    (mode === 'add' && selected.length === 0) ||
+    ((mode === 'add' || !!options.addingNote) && selected.length === 0) ||
     (groupMode && (selected.length === 0 || (!options.group && !groupName.trim())));
   const title = groupMode ? (options.group ? GS.picker.addTitle : GS.picker.newTitle) : P.title;
 
@@ -524,6 +529,7 @@ function PickerBody({
       {/* KD-10.6: title left and × in the header; the commit ("Add", "Done") is the footer. */}
       <SheetHeader
         title={title}
+        description={options.addingNote}
         onClose={cancel}
         closeLabel={P.close}
         closeTestID={TestIds.peoplePicker.cancel}

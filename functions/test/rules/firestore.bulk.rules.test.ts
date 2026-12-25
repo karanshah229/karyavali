@@ -11,6 +11,8 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
+  arrayRemove,
+  arrayUnion,
   deleteDoc,
   doc,
   getDoc,
@@ -129,7 +131,17 @@ beforeEach(async () => {
   });
 });
 
-function group(pid: string, role: Role | null, action: BulkAction, columnId?: string) {
+const lists = {
+  add: (l: string[]) => arrayUnion(...l),
+  remove: (l: string[]) => arrayRemove(...l),
+};
+function group(
+  pid: string,
+  role: Role | null,
+  action: BulkAction,
+  columnId?: string,
+  personIds?: string[],
+) {
   const db = as(pid);
   const batch = writeBatch(db);
   for (const id of ids) {
@@ -139,7 +151,7 @@ function group(pid: string, role: Role | null, action: BulkAction, columnId?: st
       bulkPatch<unknown>(
         action,
         { task, role, project: { columns } },
-        { pid, bulkId: 'b1', order: 'a1', columnId: columnId ?? null },
+        { pid, bulkId: 'b1', order: 'a1', columnId: columnId ?? null, personIds, lists },
         serverTimestamp(),
       ),
     );
@@ -211,6 +223,41 @@ describe('Archive, Delete and Restore', () => {
     await seed({ kind: 'mirror', assigneeIds: [], linkState: 'live', snapshot: {} });
     for (const action of ['archive', 'unarchive', 'delete', 'restore'] as const)
       await assertSucceeds(group('bob', 'member', action));
+  });
+});
+
+describe('Assign, Unassign and Unassign me (KD-59)', () => {
+  const people = async () => {
+    const t = await getDoc(doc(as('bob'), 'projects/P/tasks/t99'));
+    return [t.get('assigneeIds') as string[], t.get('responsibleIds') as string[]];
+  };
+
+  it('takes a full group from a Member; the people already there stay', async () => {
+    for (const action of ['assign', 'unassign', 'unassign_me'] as const)
+      await assertSucceeds(
+        setDoc(
+          doc(as('bob'), `people/bob/bulkChanges/${action}`),
+          buildBulkChange<unknown>({ action, expected: BULK_BATCH }, serverTimestamp()),
+        ),
+      );
+    // Also someone outside the project, as on one task.
+    await assertSucceeds(group('bob', 'member', 'assign', undefined, ['alice', 'dan']));
+    const all = ['carol', 'bob', 'alice', 'dan'];
+    expect(await people()).toEqual([all, all]);
+    await assertSucceeds(group('bob', 'member', 'unassign', undefined, ['carol']));
+    expect(await people()).toEqual([all.slice(1), all.slice(1)]);
+  });
+
+  it('lets an assignee outside the project leave, but not change other people', async () => {
+    await assertFails(group('carol', null, 'assign', undefined, ['dan']));
+    await assertFails(group('carol', null, 'unassign', undefined, ['bob']));
+    await assertSucceeds(group('carol', null, 'unassign_me'));
+    expect(await people()).toEqual([['bob'], ['bob']]);
+  });
+
+  it('is refused from a Viewer who is not assigned', async () => {
+    await assertFails(group('vic', 'viewer', 'assign', undefined, ['vic']));
+    await assertFails(group('vic', 'viewer', 'unassign', undefined, ['bob']));
   });
 });
 

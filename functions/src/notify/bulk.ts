@@ -28,6 +28,7 @@ import {
   type BulkListPage,
   type BulkListTask,
   type InboxMeta,
+  type InboxType,
 } from '@karyavali/shared';
 import type { DocData } from '../audit/diff';
 import { strongestPerRecipient, type NotifyEvent } from './plan';
@@ -145,17 +146,31 @@ function common<T>(values: readonly (T | null | undefined)[]): T | null {
   return first != null && values.every((v) => v === first) ? first : null;
 }
 
+/** The "many tasks" type for these events, and whether they are of two kinds. */
+function groupedType(list: readonly NotifyEvent[]): { type: InboxType; mixed?: true } {
+  const all = (...types: InboxType[]) => list.every((e) => types.includes(e.type));
+  if (all('assigned')) return { type: 'assigned_tasks' };
+  if (all('unassigned')) return { type: 'unassigned_tasks' };
+  if (all('unassigned_self')) return { type: 'unassigned_self_tasks' };
+  if (all('unassigned', 'unassigned_self')) return { type: 'unassigned_tasks', mixed: true };
+  return { type: all('completed') ? 'completed_tasks' : 'status_moved_tasks' };
+}
+
 /** The row for one person's tasks: today's ordinary one for a single task. */
 export function groupedEvent(list: readonly NotifyEvent[]): NotifyEvent {
   const first = list[0] as NotifyEvent;
   if (list.length === 1) return first;
+  const { type, mixed } = groupedType(list);
   const meta: InboxMeta = {
     taskCount: list.length,
     projectName: common(list.map((e) => e.meta.projectName)),
     statusName: common(list.map((e) => e.meta.statusName)),
+    // One of them by name: "They can now see {task}" when a person not on Karyavali yet joins.
+    ...(type === 'assigned_tasks' ? { taskTitle: first.meta.taskTitle ?? null } : {}),
+    ...(mixed ? { mixed } : {}),
   };
   return {
-    type: list.every((e) => e.type === 'completed') ? 'completed_tasks' : 'status_moved_tasks',
+    type,
     recipientId: first.recipientId,
     actorId: first.actorId,
     projectId: common(list.map((e) => e.projectId)),

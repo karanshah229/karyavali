@@ -5,6 +5,9 @@ import {
   CircleCheck,
   RotateCcw,
   Trash2,
+  UserMinus,
+  UserPlus,
+  UserX,
 } from 'lucide-react-native';
 import * as React from 'react';
 
@@ -24,8 +27,6 @@ const MORE_SECTIONS: readonly (readonly string[])[] = [
   ['open', 'original'],
   ['pin', 'up', 'down'],
 ];
-/** Phones: Complete and Change Status; a third place is for Assign (KD-59). */
-const SLOTS = { normal: 2, wide: 3 };
 
 export type BulkBarProps = {
   selection: Selection;
@@ -59,7 +60,18 @@ export function BulkBar({
   /** One ticked task: the action of its own menu, with that menu's question. */
   const own = (key: string, testID: string): (BarAction & { shown: boolean })[] => {
     const a = menu.find((m) => m.key === key);
-    return a?.icon ? [{ ...a, icon: a.icon, testID, menuTestID: a.testID, shown: true }] : [];
+    return a?.icon
+      ? [
+          {
+            ...a,
+            icon: a.icon,
+            testID,
+            menuTestID: a.testID,
+            shown: true,
+            later: key !== 'archive',
+          },
+        ]
+      : [];
   };
   const { archive, delete: remove } = TestIds.bulk;
   const actions: (BarAction & { shown: boolean })[] = [
@@ -79,6 +91,32 @@ export function BulkBar({
       testID: TestIds.bulk.changeStatus,
       onPress: () => setStatusOpen(true),
     },
+    {
+      key: 'assign',
+      shown: none || bulk.allowed.assign,
+      label: BKS.assign,
+      icon: UserPlus,
+      testID: TestIds.bulk.assign,
+      onPress: bulk.assign,
+    },
+    {
+      key: 'unassign',
+      shown: bulk.allowed.unassign,
+      later: true,
+      label: BKS.unassign,
+      icon: UserMinus,
+      testID: TestIds.bulk.unassign,
+      onPress: bulk.unassign,
+    },
+    {
+      key: 'unassign-me',
+      shown: bulk.allowed.unassignMe,
+      later: true,
+      label: BKS.unassign_me,
+      icon: UserX,
+      testID: TestIds.bulk.unassignMe,
+      onPress: bulk.unassignMe,
+    },
     ...(bulk.only
       ? [...own('archive', archive), ...own('remove', remove), ...own('delete', remove)]
       : [
@@ -96,6 +134,7 @@ export function BulkBar({
             label: BKS.delete,
             icon: Trash2,
             destructive: true,
+            later: true,
             testID: remove,
             onPress: bulk.remove,
           },
@@ -108,7 +147,6 @@ export function BulkBar({
         selection={selection}
         count={bulk.count}
         actions={actions.filter((a) => a.shown)}
-        slots={SLOTS}
         more={MORE_SECTIONS.map((keys) => ({
           actions: keys
             .map((key) => menu.find((a) => a.key === key))

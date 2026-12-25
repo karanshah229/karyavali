@@ -330,13 +330,21 @@ export function useOpenProjectsTasks(): TaskDoc[] {
   return useCorpusTasks(ids, corpusQuery, LIVE_ONLY);
 }
 
-export function useSearchCorpus(): {
+/**
+ * `enabled: false` starts no task listeners. Pass it from anything that is mounted but not shown: two
+ * listeners per project keep Firestore's one queue busy, and every change made meanwhile waits
+ * behind them, also on this phone (KD-59: 4 s after a page load with 500 projects).
+ */
+export function useSearchCorpus({ enabled = true }: { enabled?: boolean } = {}): {
   projects: ProjectDoc[];
   tasks: TaskDoc[];
   loading: boolean;
 } {
   const projects = useAllProjects();
-  const ids = React.useMemo(() => projects.data.map((p) => p.id), [projects.data]);
+  const ids = React.useMemo(
+    () => (enabled ? projects.data.map((p) => p.id) : []),
+    [projects.data, enabled],
+  );
   const tasks = useCorpusTasks(ids, corpusQuery);
   return { projects: projects.data, tasks, loading: projects.loading };
 }

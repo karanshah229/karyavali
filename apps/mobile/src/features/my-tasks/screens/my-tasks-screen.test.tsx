@@ -16,6 +16,8 @@ const mockPush = jest.fn();
 // Menu follow-ups normally wait for the sheet's close animation; run them at once in tests.
 const mockSaved = { all: [] as unknown[], place: [] as unknown[], loading: false };
 const mockMove = jest.fn();
+jest.mock('@/features/members/components/people-picker', () => ({ PeoplePicker: () => null }));
+jest.mock('@/features/members/data/invites', () => ({}));
 jest.mock('@/data/saved-filters', () => ({
   useSavedFilters: () => mockSaved,
   moveSavedFilterDoc: (...args: unknown[]) => mockMove(...args),

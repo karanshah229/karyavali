@@ -550,14 +550,15 @@ Kept: tasks, comments, reactions, attachments, time logs and History they wrote 
 | Inbox | `inbox order by createdAt desc` |
 | Due reminders | scheduled Function every 15 min: collection group `tasks` live, not done, `dueAt` in a window; per person `remindedFor` (M2b) |
 
-## Bulk changes (KD-48, slices 2 and 3, KD-57, KD-58)
+## Bulk changes (KD-48, slices 2 to 4, KD-57, KD-58, KD-59)
 
 - `tasks.bulkId` (optional string): the last bulk change that wrote the task. Bookkeeping: no History entry; Move and Make a copy do not carry it over. Allowed for everyone who may make the change itself.
 - `onTaskWrite` treats a write as bulk only when `bulkId` changed in it and `people/{lastModifiedBy}/bulkChanges/{bulkId}` exists. It then stores the planned notifications as a part instead of sending them. History, subtask counts, repeats and rules run as for a single change.
 - When as many parts as `expected` are in, or nothing new came for 15 minutes (existing schedule), one function takes a lease on the change and sends one Inbox row and at most one push per person. Row ids come from the change, so a retry sends nothing twice.
-- Inbox types `status_moved_tasks` and `completed_tasks`, category `status`, not mergeable. A person with one task in the change gets the ordinary single type.
+- Inbox types `status_moved_tasks` and `completed_tasks` (category `status`), `assigned_tasks` (category `assignments`), `unassigned_tasks` and `unassigned_self_tasks` (Inbox only); none is mergeable. `meta.mixed` on `unassigned_tasks`: the actor took this person off some tasks and themselves off others. A person with one task in the change gets the ordinary single type.
 - Who and what is allowed: `planBulk()` in `packages/shared/src/bulk.ts`, used by the bar and by the check after a refusal. The app writes groups of 100 per project.
-- Actions: `status`, `complete`, `reopen`, `archive`, `unarchive`, `delete`, `restore`. The last four notify nobody, but their parts are still counted. A task whose ancestor is in the same delete or restore is not written: `onTaskWrite` marks it `deletedWith` and brings it back with the ancestor.
+- Actions: `status`, `complete`, `reopen`, `archive`, `unarchive`, `delete`, `restore`, `assign`, `unassign`, `unassign_me`. Archive to Restore notify nobody, but their parts are still counted. A task whose ancestor is in the same delete or restore is not written: `onTaskWrite` marks it `deletedWith` and brings it back with the ancestor.
+- `assign` and `unassign` write `assigneeIds` and `responsibleIds` with `arrayUnion` / `arrayRemove`, so an assignee added meanwhile (or while this phone was offline) stays. `responsibleIds` is written whole only when the creator stops or starts being responsible; `onTaskWrite` repairs it if that was out of date. `unassign_me` writes the same patch as for one task. At most 10 people per task, as in the People picker (the security rules accept 50): a task that would have more is skipped.
 
 ## Security rules (summary)
 

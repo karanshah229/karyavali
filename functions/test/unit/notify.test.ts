@@ -369,6 +369,26 @@ describe('pushText', () => {
 });
 
 describe('planJoinedEvents', () => {
+  it('counts the tasks of a row about many (KD-59)', () => {
+    const row = {
+      type: 'assigned_tasks',
+      actorIds: ['karan'],
+      projectId: 'p1',
+      taskId: null,
+      meta: { taskTitle: 'A', projectName: 'Home', taskCount: 6 },
+    };
+    const single = { ...row, type: 'assigned', taskId: 't9', meta: { taskTitle: 'Z' } };
+    expect(planJoinedEvents('new', [row, single])).toEqual([
+      expect.objectContaining({
+        type: 'person_joined',
+        recipientId: 'karan',
+        projectId: 'p1',
+        taskId: null,
+        meta: expect.objectContaining({ taskTitle: 'A', taskCount: 7 }) as unknown,
+      }),
+    ]);
+  });
+
   it('one summary per person who assigned or added them; projects win', () => {
     const items = [
       {

@@ -383,7 +383,7 @@ service cloud.firestore {
           && bulkId.size() <= 100
           && data().keys().hasOnly(['action', 'expected', 'state', 'createdAt', 'updatedAt'])
           && data().action in ['status', 'complete', 'reopen', 'archive', 'unarchive', 'delete',
-              'restore']
+              'restore', 'assign', 'unassign', 'unassign_me']
           && data().expected is int && data().expected >= 1
           && data().state == 'open'
           && data().createdAt == request.time && data().updatedAt == request.time;
@@ -814,8 +814,10 @@ service cloud.firestore {
             && resource.data.get('archived', false) == false
             && projectActive()
             && stampedByMe()
-            && validTask()
+            // Before validTask(): "Unassign me" on a full task stops here and stays within the
+            // 1,000 expressions one write may use (KD-59).
             && changedKeys().hasOnly(['columnId', 'statusCategory', 'order', 'completion', 'checklist', 'lastModifiedBy', 'updatedAt', 'bulkId'])
+            && validTask()
             && data().completion.mode == resource.data.completion.mode
             && data().completion.doneBy.diff(resource.data.completion.doneBy).affectedKeys().hasOnly([pid()])
             // Checklist: same items (ticking only); item texts cannot be checked

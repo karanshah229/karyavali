@@ -340,6 +340,11 @@ export function pushText(i: PushTextInput): { title: string; body: string } | nu
           : pluralText(locale, i.taskCount ?? 0, t.movedTasksMixedTitle, { actor }),
         body: project,
       };
+    case 'assigned_tasks':
+      return {
+        title: pluralText(locale, i.taskCount ?? 0, t.assignedTasksTitle, { actor }),
+        body: project,
+      };
     case 'completed_tasks':
       return {
         title: pluralText(locale, i.taskCount ?? 0, t.completedTasksTitle, { actor }),
@@ -408,11 +413,13 @@ export function planJoinedEvents(personId: string, items: readonly DocData[]): N
       meta: InboxMeta;
       tasks: Set<string>;
       projects: Set<string>;
+      /** From rows about many tasks (KD-59), which name only one. */
+      more: number;
     }
   >();
   for (const it of items) {
     const type = it.type;
-    if (type !== 'assigned' && type !== 'added_to_project') continue;
+    if (type !== 'assigned' && type !== 'assigned_tasks' && type !== 'added_to_project') continue;
     const meta = (it.meta ?? {}) as InboxMeta;
     const projectId = typeof it.projectId === 'string' ? it.projectId : null;
     const taskId = typeof it.taskId === 'string' ? it.taskId : null;
@@ -424,6 +431,7 @@ export function planJoinedEvents(personId: string, items: readonly DocData[]): N
         meta: {},
         tasks: new Set<string>(),
         projects: new Set<string>(),
+        more: 0,
       };
       if (type === 'added_to_project' && projectId) {
         if (cur.projects.size === 0) {
@@ -432,8 +440,8 @@ export function planJoinedEvents(personId: string, items: readonly DocData[]): N
           cur.meta = { projectName: meta.projectName ?? null };
         }
         cur.projects.add(projectId);
-      } else if (taskId) {
-        if (cur.projects.size === 0 && cur.tasks.size === 0) {
+      } else if (taskId || type === 'assigned_tasks') {
+        if (cur.projects.size === 0 && cur.tasks.size + cur.more === 0) {
           cur.projectId = projectId;
           cur.taskId = taskId;
           cur.meta = {
@@ -442,7 +450,8 @@ export function planJoinedEvents(personId: string, items: readonly DocData[]): N
             projectName: meta.projectName ?? null,
           };
         }
-        cur.tasks.add(taskId);
+        if (taskId) cur.tasks.add(taskId);
+        else cur.more += meta.taskCount ?? 0;
       }
       byActor.set(actor, cur);
     }
@@ -453,6 +462,6 @@ export function planJoinedEvents(personId: string, items: readonly DocData[]): N
     actorId: personId,
     projectId: v.projectId,
     taskId: v.taskId,
-    meta: { ...v.meta, personId, taskCount: v.tasks.size, projectCount: v.projects.size },
+    meta: { ...v.meta, personId, taskCount: v.tasks.size + v.more, projectCount: v.projects.size },
   }));
 }

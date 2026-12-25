@@ -12,6 +12,8 @@ import { requestSearchFocus } from '../focus-request';
 import { useRecentSearches } from '../stores/recent-searches';
 
 const mockPush = jest.fn();
+jest.mock('@/features/members/components/people-picker', () => ({ PeoplePicker: () => null }));
+jest.mock('@/features/members/data/invites', () => ({}));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('@shopify/flash-list', () =>
   require('@/features/tasks/__fixtures__/stubs').flashListStub(),

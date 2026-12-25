@@ -16,6 +16,7 @@ executionOrder:
     - M1 - Move to and complete
     - M1 - Archive and delete with restore
     - KD-58 - Archive, Delete and Restore several
+    - KD-59 - Assign and Unassign several
     - M1 - Statuses and tags
     - M1 - List view, filter and sort
     - M1 - Task detail edits and History

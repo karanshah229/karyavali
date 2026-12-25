@@ -57,12 +57,20 @@ async function addTasks(ids: string[], o: (id: string) => Record<string, unknown
 const change = (bulkId: string, ids: string[], columnId: string, expected = ids.length) =>
   act(alice, 'status', bulkId, ids, { columnId, expected });
 
+const lists = {
+  add: (l: string[]) => FieldValue.arrayUnion(...l),
+  remove: (l: string[]) => FieldValue.arrayRemove(...l),
+};
 async function act(
   by: TestUser,
   action: BulkAction,
   bulkId: string,
   ids: string[],
-  { columnId = null, expected = ids.length }: { columnId?: string | null; expected?: number } = {},
+  {
+    columnId = null,
+    expected = ids.length,
+    personIds,
+  }: { columnId?: string | null; expected?: number; personIds?: string[] } = {},
 ) {
   await db
     .doc(`people/${by.pid}/bulkChanges/${bulkId}`)
@@ -76,7 +84,7 @@ async function act(
       bulkPatch<unknown>(
         action,
         { task, role: 'owner', project: { columns } },
-        { pid: by.pid, bulkId, order: 'a1', columnId },
+        { pid: by.pid, bulkId, order: 'a1', columnId, personIds, lists },
         now(),
       ),
     );
@@ -268,6 +276,56 @@ describe('a bulk change', () => {
     const inbox = await db.collection(`people/${alice.pid}/inbox`).get();
     expect(inbox.docs.filter((d) => d.id.startsWith(`bulk_${bob.pid}_`))).toEqual([]);
     expect(inbox.docs.filter((d) => /^d\d/.test(String(d.get('taskId'))))).toEqual([]);
+  });
+
+  it('assigns many tasks: one row and one push for each person; leaving tells the creator', async () => {
+    const ids = Array.from({ length: 12 }, (_, i) => `p${i}`);
+    // Bob is on the last one already, so he gets 11; Carol gets one.
+    await addTasks(ids, (id) => ({ assigneeIds: id === 'p11' ? [bob.pid] : [] }));
+    const sent = (by: TestUser, bulkId: string) =>
+      waitFor(
+        async () =>
+          (await db.doc(`people/${by.pid}/bulkChanges/${bulkId}`).get()).get('state') === 'sent',
+        `${bulkId} sent`,
+      );
+    // Making them told Bob about "p11"; from here on he gets no push for one task.
+    const single = (await pushes('assigned')).length;
+    await act(alice, 'assign', 'asg1', ids, { personIds: [bob.pid] });
+    await sent(alice, 'asg1');
+    const [row, ...more] = await rows(bob.pid, 'asg1');
+    expect(more).toEqual([]);
+    expect(row?.data()).toMatchObject({
+      type: 'assigned_tasks',
+      projectId: P,
+      taskId: null,
+      meta: { taskCount: 11, projectName: 'Home' },
+    });
+    const pushed = await pushes('assigned_tasks');
+    expect(pushed.map((m) => (m.notification as { title: string }).title)).toEqual([
+      'Alice assigned you 11 tasks',
+    ]);
+    expect(await pushes('assigned')).toHaveLength(single);
+
+    await act(alice, 'assign', 'asg2', ['p0'], { personIds: [carol.pid] });
+    await sent(alice, 'asg2');
+    expect((await rows(carol.pid, 'asg2'))[0]?.data()).toMatchObject({
+      type: 'assigned',
+      taskId: 'p0',
+    });
+    const p0 = await db.doc(`projects/${P}/tasks/p0`).get();
+    expect(p0.get('assigneeIds')).toEqual([bob.pid, carol.pid]);
+
+    await act(bob, 'unassign_me', 'una2', ids);
+    await sent(bob, 'una2');
+    const inbox = await db.collection(`people/${alice.pid}/inbox`).get();
+    const told = inbox.docs.find((d) => d.id.startsWith(`bulk_${bob.pid}_una2_`));
+    expect(told?.data()).toMatchObject({ type: 'unassigned_self_tasks', meta: { taskCount: 12 } });
+    const p5 = await db.doc(`projects/${P}/tasks/p5`).get();
+    expect([p5.get('assigneeIds'), p5.get('responsibleIds')]).toEqual([[], [alice.pid]]);
+    const audit = await db.collection(`projects/${P}/tasks/p5/audit`).get();
+    const types = audit.docs.map((d) => d.get('type') as string);
+    expect(types.filter((x) => x === 'assignee_added')).toHaveLength(1);
+    expect(types.filter((x) => x === 'assignee_removed')).toHaveLength(1);
   });
 
   it('treats a bulkId without a record of the writer as an ordinary change', async () => {
