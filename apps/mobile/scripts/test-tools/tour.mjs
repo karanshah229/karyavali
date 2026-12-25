@@ -49,6 +49,8 @@ export const SCREEN_IDS = {
   'select-due': 'date-picker.sheet',
   // KD-63: copies of several tasks.
   'select-copy': 'bulk.copy-sheet',
+  // KD-64: a file of several tasks.
+  'select-export': 'export.sheet',
   list: 'list-view.view',
   filters: 'filters.sheet',
   'new-task-draft': 'new-task.screen',

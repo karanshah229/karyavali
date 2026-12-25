@@ -197,6 +197,11 @@ const SCREENS = {
     await selectingThen(page, 'bulk.tags');
     await page.getByTestId('tag-picker.sheet').waitFor();
   },
+  // KD-64: the file of the ticked tasks.
+  'select-export': async (page) => {
+    await selectingThen(page, 'bulk.export');
+    await page.getByTestId('export.sheet').waitFor();
+  },
   'project-menu': then(view('List'), 'More'),
   'project-filter': then(view('List'), 'Filter'),
   'project-sort': then(view('List'), /^Sort/),

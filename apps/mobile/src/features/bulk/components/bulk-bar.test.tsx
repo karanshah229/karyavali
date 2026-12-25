@@ -22,6 +22,9 @@ jest.mock('../data/bulk-pins', () => ({ pinMany: jest.fn() }));
 jest.mock('../hooks/use-bulk-move', () => ({
   useBulkMove: () => ({ allowed: false, pick: jest.fn(), element: null }),
 }));
+jest.mock('../hooks/use-bulk-export', () => ({
+  useBulkExport: () => ({ allowed: false, open: jest.fn(), element: null }),
+}));
 jest.mock('../hooks/use-bulk-copy', () => ({
   useBulkCopy: () => ({ allowed: false, open: jest.fn(), element: null }),
 }));

@@ -4,7 +4,7 @@
  * someone assigned to a task, outside the project, sees all its subtasks and can't change them (KD-77),
  * and has the project in Projects, with only those tasks (KD-79). Then moving 250 tasks to another
  * project, a job of the server (KD-62): progress, the app closed meanwhile, a task that can't move;
- * and copies and Linked tasks of several tasks (KD-63).
+ * and copies and Linked tasks of several tasks (KD-63), and a file of several tasks (KD-64).
  * The dev build runs with its Firebase addresses pointed at the emulators; every request to
  * a real Firebase project is refused. Rules and Functions are the ones in this checkout.
  *
@@ -94,7 +94,8 @@ async function signUp(name, phone) {
   await context.route(/^http:\/\/localhost:\d+\/.*\.js(\?|$)/, async (route) => {
     const response = await route.fetch();
     const body = (await response.text())
-      .replaceAll('karyavali-dev.firebasestorage', `${PROJECT}.firebasestorage`)
+      // The bucket the Functions emulator writes to.
+      .replaceAll('karyavali-dev.firebasestorage.app', `${PROJECT}.appspot.com`)
       .replaceAll('"karyavali-dev"', `"${PROJECT}"`)
       .replaceAll('\\"karyavali-dev\\"', `\\"${PROJECT}\\"`)
       .replace(/="firestore\.googleapis\.com",(\w+)=!0/, '="127.0.0.1:28080",$1=!1');
@@ -636,6 +637,61 @@ try {
       .getByText(/10 are skipped/)
       .waitFor();
     await asha.id('copy.create').getByText('Copy 1 task').waitFor();
+  });
+
+  // ---------- KD-64: Export ----------
+  await step('a file of exactly the ticked tasks (KD-64)', async () => {
+    const file = async (who) => {
+      await who.id('export.start').click();
+      await who.id('export.file').waitFor({ timeout: 60_000 });
+      const download = who.page.waitForEvent('download');
+      await who.id('export.share').click();
+      const d = await download;
+      return { name: d.suggestedFilename(), text: readFileSync(await d.path(), 'utf8') };
+    };
+    // One task and ten Linked tasks: the Linked tasks are left out, and the sheet says so.
+    await asha.page.goto(`${server.url}/project/barn`);
+    await asha.id('project.select-button').click();
+    await asha.id('bulk.select-all').getByText('Select all 11').click();
+    await asha.id('bulk.count').getByText('11 selected').waitFor();
+    await more('bulk.export');
+    await asha.id('export.project').getByText('1 task').waitFor();
+    await asha
+      .id('export.note')
+      .getByText(/10 are skipped/)
+      .waitFor();
+    await look(asha.page, 'export-sheet');
+    const one = await file(asha);
+    assert.match(one.name, /^BRN-[\d-]+\.csv$/);
+    assert.deepEqual(one.text.match(/Barn door|Book \d/g), ['Barn door']);
+    await asha.id('export.cancel').click();
+    await asha.id('bulk.bar').waitFor({ state: 'detached' });
+
+    await tickAll(10);
+    await asha.page.getByText('Book 3', { exact: true }).filter({ visible: true }).click();
+    await asha.id('bulk.count').getByText('9 selected').waitFor();
+    await more('bulk.export');
+    await asha.id('export.format-json').click();
+    const many = await file(asha);
+    assert.match(many.name, /^BKS-[\d-]+\.json$/);
+    const { projects } = JSON.parse(many.text);
+    assert.deepEqual(
+      projects.map((p) => p.tasks.map((t) => t.title).sort()),
+      [[0, 1, 2, 4, 5, 6, 7, 8, 9].map((n) => `Book ${n}`)],
+    );
+
+    // Someone outside the projects: their own tasks, from My Tasks.
+    await ravi.page.goto(`${server.url}/projects`);
+    await ravi.page.getByRole('link', { name: 'My Tasks' }).click();
+    const mine = ravi.page.getByText('Book 0', { exact: true }).filter({ visible: true });
+    await mine.first().click({ button: 'right' });
+    await ravi.id('task-menu.select').click();
+    await ravi.id('bulk.bar').waitFor();
+    await ravi.page.waitForTimeout(400);
+    if ((await ravi.id('bulk.export').count()) === 0) await ravi.id('bulk.more').click();
+    await ravi.id('bulk.export').click();
+    const his = await file(ravi);
+    assert.deepEqual(his.text.match(/Book \d|Chapter/g), ['Book 0']);
   });
 
   assert.deepEqual(errors, [], 'errors on the page');

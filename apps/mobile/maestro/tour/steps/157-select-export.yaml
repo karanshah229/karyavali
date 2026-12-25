@@ -1,0 +1,22 @@
+# Tour step (KD-64): Export for two tasks. No file is made: the next step closes it.
+appId: com.karyavali.app
+---
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'bulk.copy-sheet'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.more'
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: 'bulk.export'
+    direction: DOWN
+- tapOn:
+    id: 'bulk.export'
+- extendedWaitUntil:
+    visible:
+      id: 'export.sheet'
+    timeout: 15000
+- waitForAnimationToEnd

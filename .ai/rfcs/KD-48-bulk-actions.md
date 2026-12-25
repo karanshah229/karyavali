@@ -406,8 +406,8 @@ Settled by the owner and logged in [features/decisions-log.md](../features/decis
 | 5 | KD-60 · Due date, Priority, Tags, Pin (5, 6, 7, 8) | Merged | | PR [#62](https://github.com/karanshah229/karyavali/pull/62). Needs its rules first; no change to Functions. Not run on a phone yet |
 | 6 | KD-61 · Nudge (12) | Merged | | PR [#66](https://github.com/karanshah229/karyavali/pull/66). Needs its Functions first (`nudgeTasks`); no change to rules or indexes. Not run on a phone yet |
 | 7 | KD-62 · Server jobs, Move to another project (13) | Merged | | PR [#67](https://github.com/karanshah229/karyavali/pull/67). Needs its rules and Functions first (`startBulkJob`, `onBulkJobRun`, `moveTask`); no index. Not run on a phone yet |
-| 8 | KD-63 · Make a copy, Show in another project (14, 15) | In review | | PR [#70](https://github.com/karanshah229/karyavali/pull/70). Needs its Functions first (`startBulkJob`, `onBulkJobRun`, `onTaskWrite`); no change to rules or indexes. Not run on a phone yet |
-| 9 | KD-64 · Export (16) | To do | | |
+| 8 | KD-63 · Make a copy, Show in another project (14, 15) | Merged | | PR [#70](https://github.com/karanshah229/karyavali/pull/70). Needs its Functions first (`startBulkJob`, `onBulkJobRun`, `onTaskWrite`); no change to rules or indexes. Not run on a phone yet |
+| 9 | KD-64 · Export (16) | In review | | PR [#73](https://github.com/karanshah229/karyavali/pull/73). Needs its Function first (`exportData`); no change to rules or indexes. Not run on a phone yet |
 
 ## Changelog
 
@@ -455,3 +455,6 @@ Settled by the owner and logged in [features/decisions-log.md](../features/decis
   a move does, so many at once don't wait for `onTaskWrite`; with Subtasks off a ticked subtask is copied by itself; Show in
   another project goes to one project per selection (one ticked task keeps the list where several can be ticked); a task seen
   only through one above it can be copied but not shown elsewhere; the result is an Inbox row, as for a move.
+- 2026-12-25 · Slice 9 built (KD-64). Filled in: tasks of several projects as for "Export everything" (a zip of CSVs, or one JSON);
+  no subtasks that are not ticked, no rules, Linked tasks left out; one task that can't be seen refuses the whole file, so a file
+  never misses a task without saying so; the tasks stay ticked until a file was made.

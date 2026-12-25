@@ -1,0 +1,65 @@
+# KD-64 (ux-spec 9.9a) on one device. Two of three tasks ticked together become a file. The system
+# share sheet is not opened. Needs the KD-64 version of `exportData` on karyavali-dev.
+appId: com.karyavali.app
+name: KD-64 - Export several
+tags:
+  - m4
+  - board
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Export many ${RUN}'
+      KEY: '${"EX" + RUNKEY.substring(0, 3)}'
+
+- runFlow:
+    file: ../subflows/m1/add-tasks.yaml
+    env:
+      TITLE_A: 'First ${RUN}'
+      TITLE_B: 'Second ${RUN}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Third ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+
+- runFlow:
+    file: ../subflows/m1/card-select.yaml
+    env:
+      TITLE: 'First ${RUN}'
+- tapOn: 'Second ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '2 selected'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.more'
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: 'bulk.export'
+    direction: DOWN
+- tapOn:
+    id: 'bulk.export'
+- extendedWaitUntil:
+    visible: '.*2 tasks.*'
+    timeout: 10000
+- takeScreenshot: kd64-01-export
+- tapOn:
+    id: 'export.start'
+- extendedWaitUntil:
+    visible:
+      id: 'export.file'
+    timeout: 60000
+- takeScreenshot: kd64-02-file
+- tapOn:
+    id: 'export.cancel'
+- extendedWaitUntil:
+    notVisible:
+      id: 'bulk.bar'
+    timeout: 10000
+- runFlow: ../subflows/m1/archive-project.yaml

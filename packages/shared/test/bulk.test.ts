@@ -15,6 +15,7 @@ import {
   losesSight,
   planBulk,
   planBulkAdd,
+  planBulkExport,
   planBulkMove,
   planBulkNudge,
   USER_OWNED_SUBCOLLECTIONS,
@@ -654,5 +655,20 @@ describe('planBulkAdd (KD-63)', () => {
     expect(together.change).toEqual([parent]);
     expect(together.withParent).toEqual([child]);
     expect(planBulkAdd('copy', [child, parent], me).change).toEqual([child, parent]);
+  });
+});
+
+describe('planBulkExport (KD-64)', () => {
+  it('takes every task that can be seen, archived ones too, but no Linked task', () => {
+    const items = [
+      item({ role: 'viewer' }),
+      item({ role: null, assigneeIds: [] }),
+      item({ archived: true }),
+      item({ project: { ...project, archived: true } }),
+    ];
+    const linked = item({ kind: 'mirror' });
+    const plan = planBulkExport([...items, linked], me);
+    expect(plan.change).toEqual(items);
+    expect(plan.skipped).toEqual([{ item: linked, reason: 'linked_task' }]);
   });
 });
