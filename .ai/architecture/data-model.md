@@ -137,7 +137,7 @@ Append-only. Clients cannot write; Functions can. Fields: `at` (server time), `a
 
 **Who made the change?** A Firestore trigger does not know the caller. So every client write sets `lastModifiedBy`, and security rules require `lastModifiedBy == request.auth.token.pid`. The trigger diffs before/after and logs `lastModifiedBy` as the actor. A modified client cannot lie about identity, because the rule rejects the write.
 
-Why soft delete: a hard delete leaves the trigger with no `lastModifiedBy`. Deletes are `deletedAt` updates. Deleted tasks are kept forever (decided), hidden from the UI, and restorable by the owner.
+Why soft delete: a hard delete leaves the trigger with no `lastModifiedBy`. Deletes are `deletedAt` updates. Deleted tasks are kept forever (decided), hidden from the UI, and restorable by Owners and Members (KD-58).
 
 Server time only (decided): offline edits appear at sync time.
 
@@ -206,7 +206,7 @@ Assigning someone not in `memberIds` does **not** make them a member. They get t
 - `onProjectWrite` function: moves tasks out of deleted statuses (History credited to the owner, reason `status_deleted`), rewrites statusCategory when a status changes type, strips deleted tags.
 - `onTaskWrite` maintains ancestorIds (reverts cycles with `serverNote`), cascades soft delete/restore to subtrees, corrects statusCategory.
 - Board query includes subtasks; cards show `parentId == null`. Queries: board, archived, deleted, subtasks, myTasksOpen, myTasksDone (see `TASK_QUERIES`).
-- Restore is owner-only; archived tasks and archived projects are read-only in the rules. Project key is 2–5 characters.
+- Restore is for Owners and Members (KD-58; owner-only before); archived tasks and archived projects are read-only in the rules. Project key is 2–5 characters.
 
 ## M2 additions (backend-m2, 2026-12-05)
 
@@ -550,13 +550,14 @@ Kept: tasks, comments, reactions, attachments, time logs and History they wrote 
 | Inbox | `inbox order by createdAt desc` |
 | Due reminders | scheduled Function every 15 min: collection group `tasks` live, not done, `dueAt` in a window; per person `remindedFor` (M2b) |
 
-## Bulk changes (KD-48, slice 2, KD-57)
+## Bulk changes (KD-48, slices 2 and 3, KD-57, KD-58)
 
 - `tasks.bulkId` (optional string): the last bulk change that wrote the task. Bookkeeping: no History entry; Move and Make a copy do not carry it over. Allowed for everyone who may make the change itself.
 - `onTaskWrite` treats a write as bulk only when `bulkId` changed in it and `people/{lastModifiedBy}/bulkChanges/{bulkId}` exists. It then stores the planned notifications as a part instead of sending them. History, subtask counts, repeats and rules run as for a single change.
 - When as many parts as `expected` are in, or nothing new came for 15 minutes (existing schedule), one function takes a lease on the change and sends one Inbox row and at most one push per person. Row ids come from the change, so a retry sends nothing twice.
 - Inbox types `status_moved_tasks` and `completed_tasks`, category `status`, not mergeable. A person with one task in the change gets the ordinary single type.
 - Who and what is allowed: `planBulk()` in `packages/shared/src/bulk.ts`, used by the bar and by the check after a refusal. The app writes groups of 100 per project.
+- Actions: `status`, `complete`, `reopen`, `archive`, `unarchive`, `delete`, `restore`. The last four notify nobody, but their parts are still counted. A task whose ancestor is in the same delete or restore is not written: `onTaskWrite` marks it `deletedWith` and brings it back with the ancestor.
 
 ## Security rules (summary)
 

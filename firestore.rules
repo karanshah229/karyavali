@@ -382,7 +382,8 @@ service cloud.firestore {
         allow create: if isOwner()
           && bulkId.size() <= 100
           && data().keys().hasOnly(['action', 'expected', 'state', 'createdAt', 'updatedAt'])
-          && data().action in ['status', 'complete', 'reopen']
+          && data().action in ['status', 'complete', 'reopen', 'archive', 'unarchive', 'delete',
+              'restore']
           && data().expected is int && data().expected >= 1
           && data().state == 'open'
           && data().createdAt == request.time && data().updatedAt == request.time;
@@ -842,10 +843,10 @@ service cloud.firestore {
               || changedKeys().hasOnly(['deletedAt', 'lastModifiedBy', 'updatedAt', 'bulkId']))
             && (!parentChanged() || validParent());
         }
-        // Restore from Deleted tasks: owner only (J10), nothing else changes.
-        function ownerRestore() {
+        // Restore from Deleted tasks: Owners and Members (J10, KD-48), nothing else changes.
+        function editorRestore() {
           return !isTombstone()
-            && hasRole(projectId, ['owner'])
+            && canEdit(projectId)
             && stampedByMe()
             && wasDeleted()
             && !isDeleted()
@@ -870,7 +871,7 @@ service cloud.firestore {
             && data().get('responsibleIds', []) == (left.size() > 0 ? left : [resource.data.creatorId]);
         }
 
-        allow update: if editorUpdate() || ownerRestore() || assigneeUpdate() || unassignSelf()
+        allow update: if editorUpdate() || editorRestore() || assigneeUpdate() || unassignSelf()
           || mirrorUpdate();
 
         // Hard delete never: History needs the deleter (soft delete only).

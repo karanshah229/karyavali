@@ -456,7 +456,7 @@ export function softDeleteTask(projectId: string, taskId: string) {
   });
 }
 
-/** Restore (owner, J10); subtasks deleted with it come back too. */
+/** Restore (Owners and Members, J10); subtasks deleted with it come back too. */
 export function restoreTask(projectId: string, taskId: string) {
   update(paths.task(projectId, taskId), C.restoreTask(requirePid(), now()), 'Restore task', {
     projectId,

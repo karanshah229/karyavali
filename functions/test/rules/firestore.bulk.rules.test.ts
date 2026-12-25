@@ -168,6 +168,52 @@ describe('a full group of tasks', () => {
   });
 });
 
+describe('Archive, Delete and Restore', () => {
+  /** A Linked task and an ordinary one, besides the full group. */
+  const seed = (fields: Record<string, unknown>) =>
+    env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore() as unknown as Firestore;
+      const batch = writeBatch(db);
+      for (const id of ids) batch.update(doc(db, `projects/P/tasks/${id}`), fields);
+      await batch.commit();
+    });
+  const deleted = { deletedAt: new Date(), deletedWith: null };
+
+  it('takes a full group from a Member: archive, unarchive, delete, restore', async () => {
+    for (const action of ['archive', 'unarchive', 'delete', 'restore'] as const) {
+      await assertSucceeds(
+        setDoc(
+          doc(as('bob'), `people/bob/bulkChanges/${action}`),
+          buildBulkChange<unknown>({ action, expected: BULK_BATCH }, serverTimestamp()),
+        ),
+      );
+      await assertSucceeds(group('bob', 'member', action));
+    }
+    const task = await getDoc(doc(as('bob'), 'projects/P/tasks/t99'));
+    expect(task.get('deletedAt')).toBeNull();
+    expect(task.get('archived')).toBe(false);
+  });
+
+  it('is refused from a Viewer and from an assignee outside the project', async () => {
+    for (const pid of ['vic', 'carol']) {
+      await assertFails(group(pid, 'viewer', 'archive'));
+      await assertFails(group(pid, 'viewer', 'delete'));
+    }
+    await seed({ archived: true });
+    await assertFails(group('vic', 'viewer', 'unarchive'));
+    await seed({ archived: false, ...deleted });
+    await assertFails(group('vic', 'viewer', 'restore'));
+    await assertFails(group('carol', null, 'restore'));
+    await assertSucceeds(group('alice', 'owner', 'restore'));
+  });
+
+  it('works on Linked tasks: archive, remove, restore', async () => {
+    await seed({ kind: 'mirror', assigneeIds: [], linkState: 'live', snapshot: {} });
+    for (const action of ['archive', 'unarchive', 'delete', 'restore'] as const)
+      await assertSucceeds(group('bob', 'member', action));
+  });
+});
+
 describe('bulkId', () => {
   it('is a short string', async () => {
     const ref = doc(as('bob'), 'projects/P/tasks/t0');

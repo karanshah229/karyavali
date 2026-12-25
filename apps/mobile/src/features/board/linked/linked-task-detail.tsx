@@ -14,6 +14,8 @@ import {
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 
+import { projectPermissions } from '@karyavali/shared';
+
 import { Callout } from '@/components/callout';
 import { EmptyState } from '@/components/empty-state';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -88,7 +90,7 @@ export function LinkedTaskDetail({
   project: ProjectDoc | null;
   role: TaskRights['role'];
 }) {
-  if (task.deletedAt) return <RemovedLinkedTask task={task} project={project} />;
+  if (task.deletedAt) return <RemovedLinkedTask task={task} project={project} role={role} />;
   return <LinkedTaskBody task={task} project={project} role={role} />;
 }
 
@@ -465,12 +467,19 @@ function LinkedTaskBody({
   );
 }
 
-/** Removed while open (or refused on sync): 9.6 state; the Owner can restore it. */
-function RemovedLinkedTask({ task, project }: { task: TaskDoc; project: ProjectDoc | null }) {
+/** Removed while open (or refused on sync): 9.6 state; Owners and Members can restore it. */
+function RemovedLinkedTask({
+  task,
+  project,
+  role,
+}: {
+  task: TaskDoc;
+  project: ProjectDoc | null;
+  role: TaskRights['role'];
+}) {
   const router = useRouter();
   const pid = useAuthStore((s) => s.pid);
   const directory = usePeopleDirectory([task.lastModifiedBy]);
-  const isOwner = !!project && project.ownerId === pid;
   const refused = wasRefused(task);
   const at = task.deletedAt?.toMillis?.() ?? null;
   const name = task.lastModifiedBy === pid ? LS.linked.you : directory.nameOf(task.lastModifiedBy);
@@ -487,7 +496,7 @@ function RemovedLinkedTask({ task, project }: { task: TaskDoc; project: ProjectD
         title={refused ? LS.linked.refused : LS.linked.removedTitle}
         body={refused ? '' : body}
         action={
-          isOwner && !refused
+          projectPermissions(role).restoreTasks && !refused
             ? {
                 label: LS.linked.restore,
                 testID: TestIds.task.restore,

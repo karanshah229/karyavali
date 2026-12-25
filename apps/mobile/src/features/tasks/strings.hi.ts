@@ -60,7 +60,7 @@ export const hi: Translation<TaskStrings> = {
     copyChanges: 'मेरे बदलाव कॉपी करें',
     dismiss: 'बंद करें',
     deleteTitle: 'यह काम हटाएँ?',
-    deleteBody: 'यह सबके लिए हट जाएगा। मालिक इसे हटाए गए कामों से वापस ला सकते हैं।',
+    deleteBody: 'यह सबके लिए हट जाएगा। मालिक और सदस्य इसे हटाए गए कामों से वापस ला सकते हैं।',
     deleteSubtasks: 'इसके {n} उप-काम भी हट जाएँगे।',
     deleteSubtasksOne: 'इसका {n} उप-काम भी हट जाएगा।',
     deleteConfirm: 'हटाएँ',

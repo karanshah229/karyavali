@@ -150,7 +150,7 @@ export const fr: Translation<ProjectsStrings> = {
     title: 'Tâches supprimées',
     emptyTitle: 'Aucune tâche supprimée',
     emptyBody: 'Les tâches supprimées peuvent être restaurées ici.',
-    nonOwner: 'Seul le propriétaire du projet peut restaurer des tâches.',
+    nonOwner: 'Seuls les propriétaires et les membres peuvent restaurer des tâches.',
     restore: 'Restaurer',
     restoreLabel: 'Restaurer {title}',
   },

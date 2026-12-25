@@ -67,7 +67,8 @@ const en = {
     copyChanges: 'Copy my changes',
     dismiss: 'Dismiss',
     deleteTitle: 'Delete this task?',
-    deleteBody: 'It will be removed for everyone. The owner can restore it from Deleted tasks.',
+    deleteBody:
+      'It will be removed for everyone. Owners and Members can restore it from Deleted tasks.',
     deleteSubtasks: 'Its {n} subtasks will be deleted too.',
     deleteSubtasksOne: 'Its 1 subtask will be deleted too.',
     deleteConfirm: 'Delete',

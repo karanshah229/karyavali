@@ -84,7 +84,7 @@ export interface ProjectPermissions {
   manageMembers: boolean;
   /** Add a non-member as Member while assigning ("Also add to project", owner only). */
   addByAssignment: boolean;
-  /** Restore deleted tasks. */
+  /** Restore deleted tasks (Owners and Members, KD-48). */
   restoreTasks: boolean;
   /** Leave the project (everyone but the owner, who must transfer first). */
   leave: boolean;
@@ -124,6 +124,7 @@ export function projectPermissions(
         editTasks: true,
         comment: true,
         createTags: true,
+        restoreTasks: true,
         leave: true,
       };
     case 'viewer':

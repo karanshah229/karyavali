@@ -1,5 +1,6 @@
 import {
   Archive,
+  ArchiveRestore,
   ArrowDown,
   ArrowRight,
   ArrowUp,
@@ -34,6 +35,7 @@ import {
   setStatus,
   softDeleteTask,
   toggleComplete,
+  unarchiveTask,
   unpinTask,
   type Pin as PinDoc,
   type ProjectDoc,
@@ -258,6 +260,27 @@ export function useTaskActions({
         isPinned ? unpinTask(t.projectId, t.id) : pinTask(t.projectId, t.id, pins),
       ),
     };
+    // Search lists archived tasks too: those come back, without a question.
+    const archive: SheetAction = {
+      key: 'archive',
+      label: t.archived ? BS.unarchive : BS.card.archive,
+      icon: t.archived ? ArchiveRestore : Archive,
+      testID: TestIds.taskMenu.archive,
+      onPress: t.archived
+        ? doneAfter(() =>
+            isLinked(t)
+              ? setLinkedArchived(t.projectId, t.id, false)
+              : unarchiveTask(t.projectId, t.id),
+          )
+        : () =>
+            askArchive(
+              doneAfter(() =>
+                isLinked(t)
+                  ? setLinkedArchived(t.projectId, t.id, true)
+                  : archiveTask(t.projectId, t.id),
+              ),
+            ),
+    };
     if (isLinked(t)) {
       // 12A.6 context menu: Open, Move to, Open original, Pin, Archive, Remove from {project}.
       menuActions.push(
@@ -288,23 +311,14 @@ export function useTaskActions({
         });
       menuActions.push(pin);
       if (canEdit)
-        menuActions.push(
-          {
-            key: 'archive',
-            label: BS.card.archive,
-            icon: Archive,
-            testID: TestIds.taskMenu.archive,
-            onPress: () => askArchive(doneAfter(() => setLinkedArchived(t.projectId, t.id, true))),
-          },
-          {
-            key: 'remove',
-            label: fmt(LS.linked.removeFrom, { project: project.name }),
-            icon: ListX,
-            destructive: true,
-            testID: TestIds.linked.cardMenuRemove,
-            onPress: () => setRemoveLinked({ task: t, onDone }),
-          },
-        );
+        menuActions.push(archive, {
+          key: 'remove',
+          label: fmt(LS.linked.removeFrom, { project: project.name }),
+          icon: ListX,
+          destructive: true,
+          testID: TestIds.linked.cardMenuRemove,
+          onPress: () => setRemoveLinked({ task: t, onDone }),
+        });
     } else {
       const col = visible.get(t.columnId) ?? [];
       const idx = col.findIndex((x) => x.id === t.id);
@@ -364,23 +378,14 @@ export function useTaskActions({
         });
       menuActions.push(pin);
       if (canEdit) {
-        menuActions.push(
-          {
-            key: 'archive',
-            label: BS.card.archive,
-            icon: Archive,
-            testID: TestIds.taskMenu.archive,
-            onPress: () => askArchive(doneAfter(() => archiveTask(t.projectId, t.id))),
-          },
-          {
-            key: 'delete',
-            label: BS.card.delete,
-            icon: Trash2,
-            destructive: true,
-            testID: TestIds.taskMenu.delete,
-            onPress: () => setDeleteTask({ task: t, onDone }),
-          },
-        );
+        menuActions.push(archive, {
+          key: 'delete',
+          label: BS.card.delete,
+          icon: Trash2,
+          destructive: true,
+          testID: TestIds.taskMenu.delete,
+          onPress: () => setDeleteTask({ task: t, onDone }),
+        });
       }
     }
     return menuActions;

@@ -11,6 +11,7 @@ import {
   buildBulkChange,
   bulkPatch,
   defaultColumns,
+  type BulkAction,
   type BulkItem,
 } from '@karyavali/shared';
 import { sweepBulkChanges } from '../../src/notify/bulk';
@@ -53,10 +54,19 @@ async function addTasks(ids: string[], o: (id: string) => Record<string, unknown
   }, 'numbers');
 }
 
-async function change(bulkId: string, ids: string[], columnId: string, expected = ids.length) {
+const change = (bulkId: string, ids: string[], columnId: string, expected = ids.length) =>
+  act(alice, 'status', bulkId, ids, { columnId, expected });
+
+async function act(
+  by: TestUser,
+  action: BulkAction,
+  bulkId: string,
+  ids: string[],
+  { columnId = null, expected = ids.length }: { columnId?: string | null; expected?: number } = {},
+) {
   await db
-    .doc(`people/${alice.pid}/bulkChanges/${bulkId}`)
-    .set(buildBulkChange<unknown>({ action: 'status', expected }, now()));
+    .doc(`people/${by.pid}/bulkChanges/${bulkId}`)
+    .set(buildBulkChange<unknown>({ action, expected }, now()));
   const snaps = await db.getAll(...ids.map((id) => db.doc(`projects/${P}/tasks/${id}`)));
   const batch = db.batch();
   for (const s of snaps) {
@@ -64,9 +74,9 @@ async function change(bulkId: string, ids: string[], columnId: string, expected 
     batch.update(
       s.ref,
       bulkPatch<unknown>(
-        'status',
+        action,
         { task, role: 'owner', project: { columns } },
-        { pid: alice.pid, bulkId, order: 'a1', columnId },
+        { pid: by.pid, bulkId, order: 'a1', columnId },
         now(),
       ),
     );
@@ -213,6 +223,51 @@ describe('a bulk change', () => {
     await waitFor(async () => (await record('half')).get('state') === 'sent', 'the rest sent');
     got = await rows(bob.pid, 'half');
     expect(got.map((r) => r.get('meta.taskCount') as number).sort()).toEqual([2, 3]);
+  });
+
+  it('deletes and restores with the subtasks, tells no one, and keeps History per task', async () => {
+    const parents = Array.from({ length: 12 }, (_, i) => `d${i}`);
+    const subs = parents.map((id) => `${id}s`);
+    await addTasks(parents, () => ({ assigneeIds: [alice.pid] }));
+    await addTasks([...subs, 'alone'], (id) => ({
+      parentId: id === 'alone' ? 'd0' : id.slice(0, -1),
+      ancestorIds: [id === 'alone' ? 'd0' : id.slice(0, -1)],
+      assigneeIds: [alice.pid],
+    }));
+    const live = async (ids: string[]) =>
+      (await db.getAll(...ids.map((id) => db.doc(`projects/${P}/tasks/${id}`)))).filter(
+        (s) => s.get('deletedAt') == null,
+      ).length;
+    const sent = (bulkId: string) =>
+      waitFor(
+        async () =>
+          (await db.doc(`people/${bob.pid}/bulkChanges/${bulkId}`).get()).get('state') === 'sent',
+        `${bulkId} counted`,
+      );
+    // This one was deleted by itself before: it does not come back with its parent.
+    await act(bob, 'delete', 'del0', ['alone']);
+    await sent('del0');
+
+    await act(bob, 'delete', 'del1', parents);
+    await sent('del1');
+    await waitFor(async () => (await live([...parents, ...subs])) === 0, 'subtasks deleted too');
+    await act(bob, 'restore', 'res1', parents);
+    await sent('res1');
+    await waitFor(async () => (await live([...parents, ...subs])) === 24, 'subtasks back too');
+    expect(await live(['alone'])).toBe(0);
+
+    await act(bob, 'archive', 'arc1', parents);
+    await sent('arc1');
+    await act(bob, 'unarchive', 'una1', parents);
+    await sent('una1');
+
+    const audit = await db.collection(`projects/${P}/tasks/d3/audit`).get();
+    const count = (type: string) => audit.docs.filter((d) => d.get('type') === type).length;
+    for (const type of ['task_deleted', 'task_restored', 'task_archived', 'task_unarchived'])
+      expect(count(type), type).toBe(1);
+    const inbox = await db.collection(`people/${alice.pid}/inbox`).get();
+    expect(inbox.docs.filter((d) => d.id.startsWith(`bulk_${bob.pid}_`))).toEqual([]);
+    expect(inbox.docs.filter((d) => /^d\d/.test(String(d.get('taskId'))))).toEqual([]);
   });
 
   it('treats a bulkId without a record of the writer as an ordinary change', async () => {

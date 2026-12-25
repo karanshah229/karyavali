@@ -1,10 +1,11 @@
 # Tour step (M1): J4 Filter sheet (filter icon of the F-5h bar).
 appId: com.karyavali.app
 ---
-- back
+- tapOn:
+    id: 'bulk.confirm-cancel'
 - extendedWaitUntil:
     notVisible:
-      id: 'bulk.more-sheet'
+      id: 'bulk.confirm'
     timeout: 10000
 - tapOn:
     id: 'bulk.stop'

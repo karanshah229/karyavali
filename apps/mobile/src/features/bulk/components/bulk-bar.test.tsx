@@ -141,8 +141,75 @@ describe('BulkBar (KD-48)', () => {
     expect(selection.store.getState().active).toBe(false);
   });
 
+  const wide = (width = 900) =>
+    fireEvent(screen.getByTestId(T.bar), 'layout', { nativeEvent: { layout: { width } } });
+
+  it('has Archive in the bar from 800, below that in More (German needs the room)', async () => {
+    await render(setup([mine('a'), mine('b')]).element);
+    await wide(799);
+    expect(screen.queryByTestId(T.archive)).toBeNull();
+    await wide(800);
+    expect(screen.getByTestId(T.archive)).toBeOnTheScreen();
+    await wide(799);
+    await fireEvent.press(screen.getByTestId(T.more));
+    expect(screen.getByTestId(T.archive)).toBeOnTheScreen();
+  });
+
+  it('archives several tasks after asking; the button is in More on a phone, in the bar on wide', async () => {
+    const { selection, element } = setup([mine('a'), mine('b'), theirs('c')]);
+    await render(element);
+    // Two places: Complete, and Archive where Change Status can't be (two projects).
+    await fireEvent.press(screen.getByTestId(T.archive));
+    expect(screen.getByText('Archive 2 of 3 tasks?')).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        'They move to Archived tasks. You can restore them anytime.\n1 is skipped: you can only view it.',
+      ),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId(T.confirmCancel));
+    expect(started).not.toHaveBeenCalled();
+    expect(selection.store.getState().ids.size).toBe(3);
+    await fireEvent.press(screen.getByTestId(T.archive));
+    await fireEvent.press(screen.getByTestId(T.confirm));
+    expect(started).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'archive', skipped: 1 }),
+    );
+    expect(selection.store.getState().active).toBe(false);
+  });
+
+  it('deletes with the subtasks: the question counts them, the write leaves them to their parent', async () => {
+    const child = mine('kid', { parentId: 'a', ancestorIds: ['a'] });
+    const linked = mine('link', { kind: 'mirror' });
+    await render(setup([mine('a'), mine('b'), child, linked]).element);
+    expect(screen.queryByTestId(T.delete)).toBeNull();
+    await fireEvent.press(screen.getByTestId(T.more));
+    await fireEvent.press(screen.getByTestId(T.delete));
+    expect(screen.getByText('Delete 3 tasks?')).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        'They and their 1 subtask are removed for everyone. Owners and Members can restore them from Deleted tasks.\n1 is a Linked task: it is removed here, its original stays.',
+      ),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId(T.confirm));
+    const [{ items }] = started.mock.calls[0] as [{ items: BulkTask[] }];
+    expect(items.map((i) => i.task.id)).toEqual(['a', 'b', 'link']);
+  });
+
+  it('offers Unarchive, without a question, when every selected task is archived (Search)', async () => {
+    const old = { archived: true };
+    await render(setup([mine('a', old), mine('b', old)]).element);
+    await wide();
+    expect(screen.queryByTestId(T.complete)).toBeNull();
+    await fireEvent.press(screen.getByText('Unarchive'));
+    expect(started).toHaveBeenCalledWith(expect.objectContaining({ action: 'unarchive' }));
+  });
+
   it('hides the actions a Viewer has no access to', async () => {
     await render(setup([theirs('c'), theirs('d')]).element);
+    expect(screen.queryByTestId(T.archive)).toBeNull();
+    await fireEvent.press(screen.getByTestId(T.more));
+    expect(screen.queryByTestId(T.archive)).toBeNull();
+    expect(screen.queryByTestId(T.delete)).toBeNull();
     expect(screen.queryByTestId(T.complete)).toBeNull();
     expect(screen.queryByTestId(T.changeStatus)).toBeNull();
   });

@@ -604,6 +604,9 @@ export const TestIds = {
     selectAllIn: (key: string) => `bulk.select-all-${slug(key)}`,
     complete: 'bulk.complete',
     changeStatus: 'bulk.change-status',
+    archive: 'bulk.archive',
+    delete: 'bulk.delete',
+    restore: 'bulk.restore',
     more: 'bulk.more',
     moreSheet: 'bulk.more-sheet',
     statusSheet: 'bulk.status-sheet',
@@ -708,6 +711,8 @@ export const TestIds = {
     screen: 'archived-tasks.screen',
     row: (taskId: string) => `archived-tasks.row-${slug(taskId)}`,
     restore: (taskId: string) => `archived-tasks.restore-${slug(taskId)}`,
+    /** Right-click menu of a row (KD-58). */
+    menuItem: (key: string) => `archived-tasks.menu-${slug(key)}`,
     emptyTitle: 'archived-tasks.empty-title',
   },
   /** J10 Deleted tasks */
@@ -715,6 +720,7 @@ export const TestIds = {
     screen: 'deleted-tasks.screen',
     row: (taskId: string) => `deleted-tasks.row-${slug(taskId)}`,
     restore: (taskId: string) => `deleted-tasks.restore-${slug(taskId)}`,
+    menuItem: (key: string) => `deleted-tasks.menu-${slug(key)}`,
     nonOwner: 'deleted-tasks.non-owner',
     emptyTitle: 'deleted-tasks.empty-title',
   },

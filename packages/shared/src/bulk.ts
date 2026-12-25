@@ -1,6 +1,6 @@
 /**
- * Bulk actions on tasks (KD-48, .ai/rfcs/KD-48-bulk-actions.md). Slice 2: Change Status, Complete
- * and Reopen.
+ * Bulk actions on tasks (KD-48, .ai/rfcs/KD-48-bulk-actions.md): Change Status, Complete, Reopen
+ * (slice 2), Archive, Unarchive, Delete and Restore (slice 3).
  *
  * - `planBulk` says what an action does to each selected task: changed, already so, or skipped
  *   with a reason. The bar, the sheets and the write all use it.
@@ -14,7 +14,10 @@ import {
   completeTask,
   moveTask,
   reopenTask,
+  restoreTask,
   serverTimeOr,
+  setTaskArchived,
+  softDeleteTask,
   type ServerTimeMarker,
 } from './contracts';
 import type { Patch } from './contracts';
@@ -24,7 +27,16 @@ import { isBlocked } from './relations';
 import type { Column, PersonId, ProjectId, Role, Task, TaskId } from './types';
 import { ContractError, sortColumns } from './validation';
 
-export const BULK_ACTIONS = ['status', 'complete', 'reopen'] as const;
+export const BULK_ACTIONS = [
+  'status',
+  'complete',
+  'reopen',
+  'archive',
+  'unarchive',
+  'delete',
+  /** Deleted tasks only; out of the archive is `unarchive`. */
+  'restore',
+] as const;
 export type BulkAction = (typeof BULK_ACTIONS)[number];
 
 /** Tasks per Firestore batch (rules allow 1,000 expressions a batch; 100 is the size tested). */
@@ -100,6 +112,9 @@ type TaskForBulk<TS = unknown> = Pick<
   | 'assigneeIds'
   | 'responsibleIds'
   | 'archived'
+  | 'deletedAt'
+  | 'parentId'
+  | 'ancestorIds'
   | 'openBlockerCount'
   | 'openBlockerIds'
   | 'linkState'
@@ -132,8 +147,13 @@ export const BULK_SKIP_REASONS: readonly BulkSkipReason[] = [
 
 export interface BulkPlan<I> {
   change: I[];
-  /** Already in that Status, already done, or your part is done: nothing to write. */
+  /** Already as asked (in that Status, done, your part done, archived…): nothing to write. */
   same: I[];
+  /**
+   * Delete: subtasks of a task in `change`. They go with it, and only so do they come back with
+   * it: deleted by themselves they would stay deleted when their parent is restored.
+   */
+  withParent: I[];
   skipped: { item: I; reason: BulkSkipReason }[];
   /** Tasks to ask about first, as for one task (ux-spec 12.8): Blocked ones this completes… */
   blocked: I[];
@@ -147,6 +167,45 @@ const needsEveryone = (t: Pick<TaskForBulk, 'assigneeIds' | 'completion'>) =>
 const doneSet = (t: Pick<TaskForBulk, 'completion'>) =>
   new Set(Object.keys(t.completion.doneBy ?? {}));
 
+const isLifecycle = (action: BulkAction) =>
+  action === 'archive' || action === 'unarchive' || action === 'delete' || action === 'restore';
+
+/** Already as `action` would make it (Change Status and Complete have their own checks). */
+function alreadySo(action: BulkAction, task: TaskForBulk): boolean {
+  const deleted = task.deletedAt != null;
+  if (action === 'archive') return task.archived;
+  if (action === 'unarchive') return !task.archived;
+  if (action === 'delete') return deleted;
+  return action === 'restore' && !deleted;
+}
+
+/** Is a task above this one (its parent, or higher) in `ids`? */
+const isBelow = (task: Pick<TaskForBulk, 'parentId' | 'ancestorIds'>, ids: ReadonlySet<TaskId>) =>
+  (task.parentId != null && ids.has(task.parentId)) ||
+  (task.ancestorIds ?? []).some((id) => ids.has(id));
+
+function idsByProject(tasks: readonly { id: TaskId; projectId: ProjectId }[]) {
+  const ids = new Map<ProjectId, Set<TaskId>>();
+  for (const t of tasks) ids.set(t.projectId, (ids.get(t.projectId) ?? new Set()).add(t.id));
+  return ids;
+}
+const NO_IDS: ReadonlySet<TaskId> = new Set();
+
+/** How many of `tasks` are deleted along with their parents in `deleted`. */
+export function countSubtasksOf(
+  deleted: readonly { id: TaskId; projectId: ProjectId }[],
+  tasks: readonly (Pick<TaskForBulk, 'parentId' | 'ancestorIds'> & {
+    id: TaskId;
+    projectId: ProjectId;
+  })[],
+): number {
+  const ids = idsByProject(deleted);
+  return tasks.filter((t) => {
+    const here = ids.get(t.projectId) ?? NO_IDS;
+    return !here.has(t.id) && isBelow(t, here);
+  }).length;
+}
+
 function skipReason(
   item: BulkItem,
   action: BulkAction,
@@ -159,7 +218,12 @@ function skipReason(
   const mirror = task.kind === 'mirror';
   // A Linked task has no people of its own: only Owners and Members place it.
   if (mirror ? !access.edit : !access.changeStatus) return 'view_only';
+  // As for one task: only someone who can edit; a deleted task of an archived project comes back.
+  if (action === 'restore') return access.edit ? null : 'view_only';
+  if (isLifecycle(action) && !access.edit) return 'view_only';
   if (project.archived) return 'project_archived';
+  // Archived tasks are read-only, but can be deleted. Linked tasks: their place here, not the original.
+  if (isLifecycle(action)) return null;
   if (task.archived) return 'archived';
   if (mirror) {
     if (action !== 'status') return 'linked_task';
@@ -186,7 +250,14 @@ export function planBulk<I extends BulkItem>(
   items: readonly I[],
   opts: { pid: PersonId; columnId?: string | null },
 ): BulkPlan<I> {
-  const plan: BulkPlan<I> = { change: [], same: [], skipped: [], blocked: [], forEveryone: [] };
+  const plan: BulkPlan<I> = {
+    change: [],
+    same: [],
+    withParent: [],
+    skipped: [],
+    blocked: [],
+    forEveryone: [],
+  };
   const columnId = opts.columnId ?? null;
   for (const item of items) {
     const { task, project } = item;
@@ -195,9 +266,17 @@ export function planBulk<I extends BulkItem>(
       plan.same.push(item);
       continue;
     }
+    if (alreadySo(action, task)) {
+      plan.same.push(item);
+      continue;
+    }
     const reason = skipReason(item, action, opts.pid, columnId);
     if (reason) {
       plan.skipped.push({ item, reason });
+      continue;
+    }
+    if (isLifecycle(action)) {
+      plan.change.push(item);
       continue;
     }
     const isDone = task.statusCategory === 'done';
@@ -218,6 +297,12 @@ export function planBulk<I extends BulkItem>(
     if (toDone && isBlocked(task)) plan.blocked.push(item);
     if (toDone && action === 'status' && everyone && others.length > 0) plan.forEveryone.push(item);
   }
+  if (action === 'delete') {
+    const ids = idsByProject(plan.change.map((i) => i.task));
+    const below = (i: I) => isBelow(i.task, ids.get(i.task.projectId) ?? NO_IDS);
+    plan.withParent = plan.change.filter(below);
+    plan.change = plan.change.filter((i) => !below(i));
+  }
   return plan;
 }
 
@@ -228,6 +313,13 @@ export function completeOrReopen(
   return tasks.length > 0 && tasks.every((t) => t.statusCategory === 'done')
     ? 'reopen'
     : 'complete';
+}
+
+/** Archive, or Unarchive when every selected task is archived (Search). */
+export function archiveOrUnarchive(
+  tasks: readonly Pick<Task, 'archived'>[],
+): 'archive' | 'unarchive' {
+  return tasks.length > 0 && tasks.every((t) => t.archived) ? 'unarchive' : 'archive';
 }
 
 /** Skipped tasks per reason, in `BULK_SKIP_REASONS` order, without empty ones. */
@@ -249,6 +341,7 @@ export function bulkTargetColumn(
   pid: PersonId,
   columnId?: string | null,
 ): string | null {
+  if (isLifecycle(action)) return null;
   const columns = sortColumns(item.project?.columns ?? []);
   const first = (category: Column['category']) => columns.find((c) => c.category === category);
   if (action === 'status') return columnId ?? null;
@@ -278,6 +371,10 @@ export function bulkPatch<TS = ServerTimeMarker>(
   const onlyOwnCompletion = taskPermissions(taskAccess(role, task, write.pid)).onlyOwnCompletion;
   let patch: Patch<TS>;
   if (action === 'complete') patch = completeTask(base, now);
+  else if (action === 'archive' || action === 'unarchive')
+    patch = setTaskArchived(write.pid, action === 'archive', now);
+  else if (action === 'delete') patch = softDeleteTask(write.pid, now);
+  else if (action === 'restore') patch = restoreTask(write.pid, now);
   else if (action === 'reopen')
     patch = needsEveryone(task)
       ? uncompleteTask({ ...base, onlyOwnCompletion }, now)

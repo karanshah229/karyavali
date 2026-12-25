@@ -155,7 +155,7 @@ const en = {
     title: 'Deleted tasks',
     emptyTitle: 'No deleted tasks',
     emptyBody: 'Deleted tasks can be restored from here.',
-    nonOwner: 'Only the project owner can restore tasks.',
+    nonOwner: 'Only Owners and Members can restore tasks.',
     restore: 'Restore',
     restoreLabel: 'Restore {title}',
   },

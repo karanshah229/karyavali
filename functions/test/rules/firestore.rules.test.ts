@@ -768,13 +768,14 @@ describe('M1 tasks', () => {
     );
   });
 
-  it('soft delete uses server time; deleted tasks are frozen; only the owner restores', async () => {
+  it('soft delete uses server time; deleted tasks are frozen; only Owners and Members restore', async () => {
     await assertFails(updateDoc(T(as('bob')), { deletedAt: new Date(), lastModifiedBy: 'bob' }));
     await assertSucceeds(
       updateDoc(T(as('bob')), { deletedAt: serverTimestamp(), lastModifiedBy: 'bob' }),
     );
     await assertFails(updateDoc(T(as('bob')), { title: 'x', lastModifiedBy: 'bob' }));
-    await assertFails(updateDoc(T(as('bob')), { deletedAt: null, lastModifiedBy: 'bob' }));
+    for (const pid of ['vera', 'carol', 'mallory'])
+      await assertFails(updateDoc(T(as(pid)), { deletedAt: null, lastModifiedBy: pid }));
     await assertFails(
       updateDoc(T(as('alice')), { deletedAt: null, title: 'x', lastModifiedBy: 'alice' }),
     );
@@ -784,6 +785,13 @@ describe('M1 tasks', () => {
     await assertFails(updateDoc(T(as('alice')), { deletedAt: null, lastModifiedBy: 'bob' }));
     await assertSucceeds(
       updateDoc(T(as('alice')), { deletedAt: null, deletedWith: null, lastModifiedBy: 'alice' }),
+    );
+    // KD-48: a Member too.
+    await assertSucceeds(
+      updateDoc(T(as('bob')), { deletedAt: serverTimestamp(), lastModifiedBy: 'bob' }),
+    );
+    await assertSucceeds(
+      updateDoc(T(as('bob')), { deletedAt: null, deletedWith: null, lastModifiedBy: 'bob' }),
     );
   });
 

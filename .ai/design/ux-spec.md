@@ -233,7 +233,7 @@ ID prefixes: O onboarding, S shell, P profile, T tasks, J projects, X search, I 
 | J7 | Edit status | Name, position and "Counts as done" (D5) | J6 row, "Add status", column ⋯ | Sheet (medium) | M1 |
 | J8 | Tags | Add, rename, recolour, delete tags | J5 | Push | M1 |
 | J9 | Archived tasks | Restore archived tasks | J5; Done column menu | Push | M1 |
-| J10 | Deleted tasks | Restore deleted tasks (owner) | J5 | Push | M1 |
+| J10 | Deleted tasks | Restore deleted tasks (Owners and Members) | J5 | Push | M1 |
 | J11 | Archived projects | Restore archived projects | J1 bottom row | Push | M1 |
 | T2 | New task (D7/D8: T3 as a draft; was Quick add) | Create a task | "+" on T1 and J3; column / section / day "+ Add task" | Push (T3 layout) | M1 |
 | T3 | Task detail | Everything about one task | Card or row tap; push; Inbox; Search; subtask row | Push | M1 |
@@ -654,9 +654,9 @@ Every target is 48 dp. **Filter sheet:** "Saved filters" first (12.14), then the
 
 testIDs: `{place}.search-input`, `{place}.search-clear`, `{place}.filter-button`, `{place}.sort-button` (place: `project`, `my-tasks`, `projects`, `search`; Search keeps `search.input` / `search.clear` for its box); `sort.sheet`, `sort.done`; `saved-filter.item-{filterId}`, `saved-filter.up-{filterId}`, `saved-filter.down-{filterId}`, `saved-filter.more-{filterId}`.
 
-### 9.9a Selecting tasks and the selection bar (KD-48, KD-57)
+### 9.9a Selecting tasks and the selection bar (KD-48, KD-57, KD-58)
 
-Select many tasks, then change them at once. Design and all 16 actions: `../rfcs/KD-48-bulk-actions.md`. Built so far: Change Status, Complete / Reopen. Used by J3 (List, Board, Swimlanes, Table), T1 My Tasks and X1 Search. Calendar (J15) has no selecting.
+Select many tasks, then change them at once. Design and all 16 actions: `../rfcs/KD-48-bulk-actions.md`. Built so far: Change Status, Complete / Reopen, Archive / Unarchive, Delete, Restore. Used by J3 (List, Board, Swimlanes, Table), T1 My Tasks, X1 Search, and J9 and J10 (Restore only). Calendar (J15) has no selecting.
 
 | Starts with | Where | Ticked at the start |
 |---|---|---|
@@ -673,10 +673,10 @@ It stops with "×" (label "Stop selecting"), with Back (the browser's Back on we
 |---|---|
 | Under 340 | Icons; "Filtered" without a number |
 | 340 to 639 | Icons; "Filtered · {n}" |
-| 640 and wider | Icons with words, "Select all {n}", "Filtered · {n} of {m} tasks shown"; no More unless it has something |
+| 640 and wider | Icons with words, "Select all {n}", "Filtered · {n} of {m} tasks shown"; no More unless it has something. From 800 up to 3 actions (Complete, Change Status, Archive), else 2. When one of them is not possible the next takes its place |
 | Text at 130% and above | Two lines: count, then the icon buttons, right-aligned, as the 9.9 bar does |
 
-**More** (sheet): "Select all {n} shown" (narrow bars). With exactly one task ticked also the rest of that task's menu: Open or Open original, Pin, Move up, Move down, Archive, Remove from {project}, Delete. With tasks of several projects a footnote says why Change Status is missing: "To change the Status, select tasks from one project only."
+**More** (sheet): "Select all {n} shown" (narrow bars), then the actions that have no place in the bar; Delete is always here, last and red. With exactly one task ticked also the rest of that task's menu: Open or Open original, Pin, Move up, Move down, Archive, Remove from {project}, Delete. With tasks of several projects a footnote says why Change Status is missing: "To change the Status, select tasks from one project only."
 
 **While selecting**
 - Anywhere on a row, card or Table row ticks or unticks it. Nothing opens, no Table cell picker, no swipe, no drag.
@@ -689,9 +689,21 @@ It stops with "×" (label "Stop selecting"), with Back (the browser's Back on we
 
 **Actions.** An action shows when at least one ticked task allows it. Complete becomes Reopen when all are done. One ticked task takes the ordinary path of that task (same alerts, same notification). For two or more, one alert comes first when some would be skipped, are Blocked, or still wait for other people's part: "Change 4 of 6 tasks?" with one line per reason. Tasks already in that Status are "need no change".
 
+Archive and Delete always ask. Archive is Unarchive when every ticked task is archived (X1).
+
+| Action | Title | Text |
+|---|---|---|
+| Archive | "Archive 6 tasks?" | "They move to Archived tasks. You can restore them anytime." |
+| Delete | "Delete 6 tasks?" | "They and their 4 subtasks are removed for everyone. Owners and Members can restore them from Deleted tasks." With Linked tasks also "1 is a Linked task: it is removed here, its original stays." |
+| Unarchive, Restore | "Restore 4 of 6 tasks?" | Only when some are skipped |
+
+With skipped tasks the title is "Archive 4 of 6 tasks?" and each reason has a line. A subtask ticked together with its parent goes with the parent: it is in the text, not in the number.
+
+**J9 and J10.** Selecting starts the same ways ("Select" sits above the list on the right; the right-click menu is Open (J9), Select, Restore). The tick takes the place of the row's Restore button and the bar has Restore. Not for Viewers, nor in J9 of an archived project.
+
 | After | Message |
 |---|---|
-| All saved | "Changed 4 tasks", with " · 2 skipped" |
+| All saved | "Changed 4 tasks", with " · 2 skipped". Also "Archived", "Deleted" and "Restored 4 tasks" |
 | More than 100 tasks | "Saving 300 of 1,240 tasks" until the server has them all |
 | Some refused | "Changed 1,140 tasks. 100 couldn't be changed." · "Try again" (selects those). Stays until dismissed |
 
@@ -701,7 +713,7 @@ No Undo (K9). Offline it works the same; the rest is saved when the app is open 
 
 Accessibility: on phones a row or card has role checkbox with its checked state; on web it stays the same button with `aria-pressed`, so keyboard focus is not lost when selecting starts. The count is a polite live region. Space or Enter ticks. Every icon button has its label.
 
-testIDs: `{place}.select-button`, `bulk.bar`, `bulk.stop`, `bulk.count`, `bulk.filtered`, `bulk.select-all`, `bulk.select-all-{group}`, `bulk.complete`, `bulk.change-status`, `bulk.more`, `bulk.more-sheet`, `bulk.status-sheet`, `bulk.tick-{taskId}`, `bulk.confirm`, `bulk.confirm-cancel`, `task-menu.select`, `bulk-list.screen`, `bulk-list.row-{taskId}`.
+testIDs: `{place}.select-button`, `bulk.bar`, `bulk.stop`, `bulk.count`, `bulk.filtered`, `bulk.select-all`, `bulk.select-all-{group}`, `bulk.complete`, `bulk.change-status`, `bulk.archive`, `bulk.delete`, `bulk.restore`, `bulk.more`, `bulk.more-sheet`, `bulk.status-sheet`, `bulk.tick-{taskId}`, `bulk.confirm`, `bulk.confirm-cancel`, `task-menu.select`, `archived-tasks.menu-{key}`, `deleted-tasks.menu-{key}`, `bulk-list.screen`, `bulk-list.row-{taskId}`.
 
 ---
 
@@ -1120,7 +1132,7 @@ List: colour dot + name + task count. "+ New tag" (same as J18: the floating "+"
 
 ### J9 Archived tasks, J10 Deleted tasks, J11 Archived projects
 
-Same list layout (9.2 rows without circles). Each row: swipe or menu "Restore" (J10: owner only; others see the list read-only with footnote "Only the project owner can restore tasks."). Empty states: "No archived tasks" / "Archive done tasks to keep your project tidy. They wait here." · "No deleted tasks" / "Deleted tasks can be restored from here." · "No archived projects".
+Same list layout (9.2 rows without circles). Each row: swipe or menu "Restore" (Owners and Members; Viewers see both lists read-only, J10 with the footnote "Only Owners and Members can restore tasks."). Several at once: 9.9a. Empty states: "No archived tasks" / "Archive done tasks to keep your project tidy. They wait here." · "No deleted tasks" / "Deleted tasks can be restored from here." · "No archived projects".
 
 ### T2 New task (T3 draft; replaces Quick add, D7/D8, F-4d i–ii)
 
@@ -1190,7 +1202,7 @@ History entry format: avatar 24 pt · "**You** changed **Priority** from Low to 
 | Loading (opened from a push, not cached) | Title skeleton + 4 property skeleton rows; never a full-screen spinner |
 | New task draft (D7/D8) | Title focused, no breadcrumb/ID, property rows and notes edit the draft; the rest appears once the task is written (T2) |
 
-Delete: alert "Delete this task?" / "It will be removed for everyone. The owner can restore it from Deleted tasks." (with subtasks: "Its 3 subtasks will be deleted too.") / "Delete" · "Cancel". After delete: pops back.
+Delete: alert "Delete this task?" / "It will be removed for everyone. Owners and Members can restore it from Deleted tasks." (with subtasks: "Its 3 subtasks will be deleted too.") / "Delete" · "Cancel". After delete: pops back.
 
 Archive asks first (D15): "Archive this task?" / "It moves to Archived tasks. You can restore it anytime." / "Archive" (red) · "Cancel"; then the screen pops back. The card menu Archive (board, List, Linked task) asks the same.
 
@@ -1277,7 +1289,8 @@ Three project roles (glossary) plus **task-only access**: a person assigned to a
 | Add or remove relations | Yes | Yes | No | No |
 | Share on WhatsApp | Yes | Yes | Yes | Yes |
 | Create, archive, delete tasks | Yes | Yes | No | No |
-| Restore deleted tasks; project settings; tags; statuses | Yes | No | No | No |
+| Restore deleted tasks (KD-58) | Yes | Yes | No | No |
+| Project settings; tags; statuses | Yes | No | No | No |
 | Add people, change roles, remove people | Yes | No | No | No |
 | Transfer ownership | Yes | No | No | No |
 | Leave the project | After transferring ownership | Yes | Yes | Not a member. "Unassign me" per task |
@@ -2002,7 +2015,7 @@ testIDs: `filters.save`, `filters.people-assignee`, `filters.people-creator`, `f
 | X1 Search | See below | M2b |
 | P1 | "Notifications" row → P7, value "On" / "Off" (system permission) | M2b |
 | P3 People | "Invite" text button on "Not on Karyavali yet" rows (system share sheet, 12.13). Sentence "None of your contacts…" gets its M2 ending | M2a |
-| Members and Viewers in a shared project | J3 Board: column ⋯ shows only "Archive all done tasks" (Done columns, Members); no ghost "+ Add status"; no reorder of statuses. J5: details as read-only values, "Members" row, "Archived tasks", "Deleted tasks" (read-only, M1 rule); Statuses, Tags, Default completion, Default assignee and Archive project hidden; footnote "Only the owner can change project settings." T7 Tag picker (Members): same as the Owner, including the "Create" row (E40); renaming and deleting tags stays in J8 (Owner only). Viewers never reach T7 | M2a |
+| Members and Viewers in a shared project | J3 Board: column ⋯ shows only "Archive all done tasks" (Done columns, Members); no ghost "+ Add status"; no reorder of statuses. J5: details as read-only values, "Members" row, "Archived tasks", "Deleted tasks" (Members restore, Viewers read-only; KD-58); Statuses, Tags, Default completion, Default assignee and Archive project hidden; footnote "Only the owner can change project settings." T7 Tag picker (Members): same as the Owner, including the "Create" row (E40); renaming and deleting tags stays in J8 (Owner only). Viewers never reach T7 | M2a |
 
 **X1 Search in M2.** Global search covers: every project you belong to, and tasks assigned to you in projects you are not a member of (task-only). Both are on-device, from the cached My Tasks and project listeners (m2-plan decision on search scaling).
 - Task-only results show the project chip with the small person icon; tapping opens T3 (task-only view). They never appear in the "PROJECTS" section.
@@ -2257,7 +2270,7 @@ Screen reader label: "Linked task from Work. Buy router. Review in Work. Doing h
 | Removed while open | 9.6 deleted state with "This Linked task was removed" / "{name} removed it from {project} on {date}." Owner: "Restore" |
 | Loading (not cached) | Title skeleton + 2 property skeletons |
 
-Remove alert: "Remove from {project}?" / "The original stays in {original project}. Comments here are removed too." / "Remove" (red) · "Cancel". It goes to Deleted tasks (J10, restorable by the Owner; a restored Linked task checks access again).
+Remove alert: "Remove from {project}?" / "The original stays in {original project}. Comments here are removed too." / "Remove" (red) · "Cancel". It goes to Deleted tasks (J10, restorable by Owners and Members; a restored Linked task checks access again).
 
 **The original's T3.** (F-4d viii: the "Also shown in {n} other projects" footer line is removed; History shows "added this to another project".) Its delete alert adds: "It's also shown in {n} other projects. It will stop updating there."
 
@@ -3577,7 +3590,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | J7 | Counts as done | Counts as done · Tasks here count as complete in My Tasks and progress. · Position · First · After {status} |
 | J8 | Delete tag | Delete tag "{tag}"? / It will be removed from {n} tasks. / Delete · Cancel |
 | J9 | Empty | No archived tasks / Archive done tasks to keep your project tidy. They wait here. |
-| J10 | Empty / non-owner | No deleted tasks / Deleted tasks can be restored from here. · Only the project owner can restore tasks. |
+| J10 | Empty / Viewer | No deleted tasks / Deleted tasks can be restored from here. · Only Owners and Members can restore tasks. |
 | T2 | Title placeholder | New task |
 | T2 | Project menu | Project (title) · {project name} (Personal by its name, KD-2) · You have no other projects to add tasks to. You can make one in Projects. |
 | T2 | Archived project | {project} is archived, so this task won't be saved there. / Unarchive · "{title}" wasn't saved because {project} is archived. (toast) |
@@ -3589,7 +3602,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | T3 | Menu | Pin · Unpin · Copy task ID · Archive · Delete |
 | T3 | Errors | A task needs a title. · Subtasks can go 3 levels deep. · Couldn't save your changes. · Copy my changes · Dismiss |
 | T3 | Archived | This task is archived. Unarchive |
-| T3 | Delete | Delete this task? / It will be removed for everyone. The owner can restore it from Deleted tasks. / Its {n} subtasks will be deleted too. / Delete · Cancel |
+| T3 | Delete | Delete this task? / It will be removed for everyone. Owners and Members can restore it from Deleted tasks. / Its {n} subtasks will be deleted too. / Delete · Cancel |
 | T3 | Footer | Created by {name} · {date} |
 | T3 | Pending | Pending · Waiting to sync |
 | T5 | Quick options | Today · Tomorrow · Next week · No date · Add a time · Start date is after the due date. |

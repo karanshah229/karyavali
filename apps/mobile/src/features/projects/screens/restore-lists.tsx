@@ -2,18 +2,21 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import {
   Archive,
   ArchiveRestore,
+  CopyCheck,
+  ExternalLink,
   FolderArchive,
   Layers,
   RotateCcw,
   Trash2,
 } from 'lucide-react-native';
 import * as React from 'react';
-import { FlatList, Pressable, View } from 'react-native';
+import { FlatList, Pressable, useWindowDimensions, View } from 'react-native';
 
-import { shortTaskId } from '@karyavali/shared';
+import { shortTaskId, type Role } from '@karyavali/shared';
 
 import { EmptyState } from '@/components/empty-state';
 import { GroupItem, groupPositionAt } from '@/components/row-group';
+import { ActionSheet, type SheetAction } from '@/components/ui/action-sheet';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -28,14 +31,31 @@ import {
   useArchivedTasks,
   useDeletedTasks,
   useProject,
+  useProjectRole,
   type ProjectDoc,
   type TaskDoc,
 } from '@/data';
 import { linkedMetaText } from '@/features/board/domain/linked';
 import { projectHref, taskHref } from '@/features/board/navigation';
+import { BS } from '@/features/board/strings';
+import {
+  BKS,
+  RestoreBar,
+  SELECT_BUTTON_AT,
+  SelectButton,
+  SelectionContext,
+  selectionKey,
+  SelectTick,
+  tickedProps,
+  useSelection,
+  useTicked,
+  type BulkTask,
+} from '@/features/bulk';
 import { useRouter } from '@/hooks/use-router';
 import { fmt } from '@/i18n';
+import { holdInputProps, withShift } from '@/lib/pointer-input';
 import { relativeTime } from '@/lib/time';
+import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
 import { ProjectIcon } from '../components/project-icon';
@@ -58,6 +78,17 @@ type RestoreRowProps = {
   count: number;
   /** Width of `leading` (24 layers tile, 40 project icon); the hairline starts after it. */
   leadingWidth?: number;
+  /** Selecting (KD-58). Absent: the row can't be selected. */
+  select?: {
+    /** Null: not selecting now. */
+    ticked: boolean | null;
+    tickTestID: string;
+    onStart(): void;
+    /** `range`: with Shift held. */
+    onToggle(range: boolean): void;
+    /** Right-click. */
+    onMenu(): void;
+  };
 };
 
 /** Row for J9 / J10 / J11 (9.2 rows without circles) with a trailing Restore button. */
@@ -75,18 +106,35 @@ function RestoreRow({
   index,
   count,
   leadingWidth = 0,
+  select,
 }: RestoreRowProps) {
   // Inset hairline from the text column: 16 padding, the leading tile and its 12 gap.
   const inset = leading ? 16 + leadingWidth + 12 : 16;
+  const ticked = select?.ticked ?? null;
   return (
     <GroupItem position={groupPositionAt(index, count)} inset={inset}>
-      <View className="min-h-14 flex-row items-center">
+      <View className={cn('min-h-14 flex-row items-center', ticked && 'bg-primary-tint')}>
         <Pressable
           testID={testID}
-          onPress={onPress}
-          disabled={!onPress}
-          role={onPress ? 'button' : undefined}
+          onPress={select && ticked !== null ? (e) => select.onToggle(withShift(e)) : onPress}
+          disabled={!onPress && !select}
+          // A deleted task opens nothing: no stop for the keyboard until it can be ticked.
+          focusable={!!onPress || ticked !== null}
+          {...(ticked === null ? { role: onPress ? 'button' : undefined } : tickedProps(ticked))}
+          {...(select
+            ? holdInputProps({
+                onSelect: select.onStart,
+                onMenu: ticked === null ? select.onMenu : select.onStart,
+              })
+            : {})}
           accessibilityLabel={[title, subtitle].filter(Boolean).join(', ')}
+          accessibilityHint={ticked === null ? undefined : BKS.rowHint}
+          accessibilityActions={
+            select && ticked === null ? [{ name: 'select', label: BKS.select }] : undefined
+          }
+          onAccessibilityAction={(e) => {
+            if (e.nativeEvent.actionName === 'select') select?.onStart();
+          }}
           className="min-h-14 flex-1 flex-row items-center gap-3 py-2 pl-gutter active:bg-accent"
           android_ripple={{ borderless: false }}
         >
@@ -95,8 +143,13 @@ function RestoreRow({
             <Text>{title}</Text>
             {subtitle ? <Text variant="muted">{subtitle}</Text> : null}
           </View>
+          {select && ticked !== null ? (
+            <View className="pr-gutter">
+              <SelectTick ticked={ticked} testID={select.tickTestID} />
+            </View>
+          ) : null}
         </Pressable>
-        {onAction && actionLabel ? (
+        {ticked === null && onAction && actionLabel ? (
           <Pressable
             testID={actionTestID}
             onPress={onAction}
@@ -139,14 +192,197 @@ function taskSubtitle(task: TaskDoc, project: ProjectDoc | null, now: number): s
   return [id, due ? formatDueDate(due, now) : null].filter(Boolean).join(' · ');
 }
 
-/** J9 Archived tasks: restore (unarchive) any; tap opens the task. */
+type TaskListProps = {
+  from: 'archived' | 'deleted';
+  project: ProjectDoc | null;
+  tasks: readonly TaskDoc[];
+  /** May this person restore here? Others see the list only: nothing to select for. */
+  canRestore: boolean;
+  role: Role | null;
+  subtitle(task: TaskDoc): string;
+  onOpen?(task: TaskDoc): void;
+  onRestore(task: TaskDoc): void;
+  /** A line above the list. */
+  note?: React.ReactNode;
+};
+
+/**
+ * The tasks of J9 and J10. Selecting (KD-58, ux-spec 9.9a) starts as in List: hold a row, the
+ * Select button on wide windows, right-click or the screen reader action. The bar has Restore.
+ */
+function RestoreTaskList({
+  from,
+  project,
+  tasks,
+  canRestore,
+  role,
+  subtitle,
+  onOpen,
+  onRestore,
+  note,
+}: TaskListProps) {
+  const ids = from === 'archived' ? TestIds.archivedTasks : TestIds.deletedTasks;
+  const words = from === 'archived' ? PS.archivedTasks : PS.deletedTasks;
+  const wide = useWindowDimensions().width >= SELECT_BUTTON_AT;
+  const [menuTask, setMenuTask] = React.useState<TaskDoc | null>(null);
+  const keys = React.useMemo(
+    () => (canRestore ? tasks.map(selectionKey) : []),
+    [tasks, canRestore],
+  );
+  const selection = useSelection(keys);
+  const byKey = React.useMemo(() => new Map(tasks.map((t) => [selectionKey(t), t])), [tasks]);
+  const itemOf = React.useCallback(
+    (key: string): BulkTask | null => {
+      const task = byKey.get(key);
+      return task ? { task, project, role } : null;
+    },
+    [byKey, project, role],
+  );
+  const { active, stop } = selection;
+  // The last task left (restored here or by someone else): nothing to select any more.
+  const over = active && keys.length === 0;
+  React.useEffect(() => {
+    if (over) stop();
+  }, [over, stop]);
+
+  return (
+    <SelectionContext.Provider value={selection}>
+      {active ? (
+        <RestoreBar
+          className="mx-gutter mt-2"
+          selection={selection}
+          itemOf={itemOf}
+          from={from}
+          onRestoreOne={onRestore}
+        />
+      ) : canRestore && wide ? (
+        <View className="mx-gutter mt-2 flex-row justify-end">
+          <SelectButton place={`${from}-tasks`} onPress={() => selection.start()} />
+        </View>
+      ) : null}
+      <FlatList
+        data={tasks}
+        keyExtractor={(t) => t.id}
+        contentContainerClassName="py-4"
+        ListHeaderComponent={note ? <>{note}</> : undefined}
+        renderItem={({ item, index }) => (
+          <RestoreTaskRow
+            testID={ids.row(item.id)}
+            actionTestID={ids.restore(item.id)}
+            task={item}
+            subtitle={subtitle(item)}
+            index={index}
+            count={tasks.length}
+            onOpen={onOpen}
+            onMenu={setMenuTask}
+            actionLabel={words.restore}
+            actionA11y={fmt(words.restoreLabel, { title: item.title })}
+            actionIcon={from === 'archived' ? ArchiveRestore : RotateCcw}
+            onRestore={canRestore ? onRestore : undefined}
+          />
+        )}
+      />
+      <ActionSheet
+        open={menuTask !== null}
+        onClose={() => setMenuTask(null)}
+        title={menuTask?.title}
+        actions={menuTask ? menuOf(menuTask) : []}
+      />
+    </SelectionContext.Provider>
+  );
+
+  function menuOf(task: TaskDoc): SheetAction[] {
+    return [
+      ...(onOpen
+        ? [
+            {
+              key: 'open',
+              label: BS.card.open,
+              icon: ExternalLink,
+              testID: ids.menuItem('open'),
+              onPress: () => onOpen(task),
+            },
+          ]
+        : []),
+      {
+        key: 'select',
+        label: BKS.select,
+        icon: CopyCheck,
+        testID: ids.menuItem('select'),
+        onPress: () => selection.start(selectionKey(task)),
+      },
+      {
+        key: 'restore',
+        label: words.restore,
+        icon: from === 'archived' ? ArchiveRestore : RotateCcw,
+        testID: ids.menuItem('restore'),
+        onPress: () => onRestore(task),
+      },
+    ];
+  }
+}
+
+type RestoreTaskRowProps = {
+  task: TaskDoc;
+  subtitle: string;
+  index: number;
+  count: number;
+  testID: string;
+  actionTestID: string;
+  actionLabel: string;
+  actionA11y: string;
+  actionIcon: LucideIcon;
+  onOpen?(task: TaskDoc): void;
+  onMenu(task: TaskDoc): void;
+  /** Absent: read-only, so no Restore and no selecting. */
+  onRestore?(task: TaskDoc): void;
+};
+
+/** A task in J9 / J10. While selecting, the tick is where Restore was, so the text stays put. */
+function RestoreTaskRow({
+  task,
+  onOpen,
+  onMenu,
+  onRestore,
+  actionLabel,
+  ...row
+}: RestoreTaskRowProps) {
+  const selection = React.useContext(SelectionContext);
+  const key = selectionKey(task);
+  const ticked = useTicked(key);
+  const selectable = !!onRestore && !!selection;
+  return (
+    <RestoreRow
+      {...row}
+      title={task.title}
+      leading={linkedTile(task)}
+      leadingWidth={24}
+      onPress={ticked === null && onOpen ? () => onOpen(task) : undefined}
+      actionLabel={onRestore ? actionLabel : undefined}
+      onAction={onRestore ? () => onRestore(task) : undefined}
+      select={
+        selectable
+          ? {
+              ticked,
+              tickTestID: TestIds.bulk.tick(task.id),
+              onStart: () => selection.start(key),
+              onToggle: (range) => selection.toggle(key, range),
+              onMenu: () => onMenu(task),
+            }
+          : undefined
+      }
+    />
+  );
+}
+
+/** J9 Archived tasks: Owners and Members restore (unarchive), one or many; tap opens the task. */
 export function ArchivedTasksScreen() {
   const { projectId = '' } = useLocalSearchParams<{ projectId: string }>();
   const router = useRouter();
   const { data: project } = useProject(projectId);
+  const { role, permissions } = useProjectRole(project);
   const { data: tasks, loading } = useArchivedTasks(projectId);
   const [now] = React.useState(() => Date.now());
-  const canRestore = !!project && !project.archived;
   return (
     <View testID={TestIds.archivedTasks.screen} className="flex-1 bg-background">
       <Stack.Screen options={{ title: PS.archivedTasks.title }} />
@@ -158,44 +394,31 @@ export function ArchivedTasksScreen() {
           titleTestID={TestIds.archivedTasks.emptyTitle}
         />
       ) : (
-        <FlatList
-          data={tasks}
-          keyExtractor={(t) => t.id}
-          contentContainerClassName="py-4"
-          renderItem={({ item, index }) => (
-            <RestoreRow
-              testID={TestIds.archivedTasks.row(item.id)}
-              actionTestID={TestIds.archivedTasks.restore(item.id)}
-              title={item.title}
-              leading={linkedTile(item)}
-              leadingWidth={24}
-              subtitle={taskSubtitle(item, project, now)}
-              index={index}
-              count={tasks.length}
-              onPress={() => router.push(taskHref(projectId, item.id))}
-              actionLabel={canRestore ? PS.archivedTasks.restore : undefined}
-              actionA11y={fmt(PS.archivedTasks.restoreLabel, { title: item.title })}
-              actionIcon={ArchiveRestore}
-              onAction={canRestore ? () => unarchiveTask(projectId, item.id) : undefined}
-            />
-          )}
+        <RestoreTaskList
+          from="archived"
+          project={project}
+          role={role}
+          tasks={tasks}
+          canRestore={!!project && !project.archived && permissions.editTasks}
+          subtitle={(t) => taskSubtitle(t, project, now)}
+          onOpen={(t) => router.push(taskHref(projectId, t.id))}
+          onRestore={(t) => unarchiveTask(projectId, t.id)}
         />
       )}
     </View>
   );
 }
 
-/** J10 Deleted tasks: owner restores; others see the list read-only with a footnote. */
+/** J10 Deleted tasks: Owners and Members restore; Viewers see the list with a footnote. */
 export function DeletedTasksScreen() {
   const { projectId = '' } = useLocalSearchParams<{ projectId: string }>();
-  const pid = useAuthStore((s) => s.pid);
   const { data: project } = useProject(projectId);
+  const { role, permissions, loading: roleLoading } = useProjectRole(project);
   const { data: tasks, loading } = useDeletedTasks(projectId);
   const [now] = React.useState(() => Date.now());
-  const isOwner = !!project && project.ownerId === pid;
   // Subtasks deleted with a parent come back with it: list only what was deleted directly.
   // M3: a moved task's old path (tombstone, `movedTo`) is not a deleted task (data model).
-  const direct = tasks.filter((t) => !t.deletedWith && !t.movedTo);
+  const direct = React.useMemo(() => tasks.filter((t) => !t.deletedWith && !t.movedTo), [tasks]);
   return (
     <View testID={TestIds.deletedTasks.screen} className="flex-1 bg-background">
       <Stack.Screen options={{ title: PS.deletedTasks.title }} />
@@ -207,12 +430,21 @@ export function DeletedTasksScreen() {
           titleTestID={TestIds.deletedTasks.emptyTitle}
         />
       ) : (
-        <FlatList
-          data={direct}
-          keyExtractor={(t) => t.id}
-          contentContainerClassName="py-4"
-          ListHeaderComponent={
-            !isOwner ? (
+        <RestoreTaskList
+          from="deleted"
+          project={project}
+          role={role}
+          tasks={direct}
+          canRestore={permissions.restoreTasks}
+          subtitle={(t) => {
+            const deleted = millis(t.deletedAt);
+            return [taskSubtitle(t, project, now), deleted ? relativeTime(deleted, now) : null]
+              .filter(Boolean)
+              .join(' · ');
+          }}
+          onRestore={(t) => restoreTask(projectId, t.id)}
+          note={
+            project && !roleLoading && !permissions.restoreTasks ? (
               <Text
                 testID={TestIds.deletedTasks.nonOwner}
                 variant="footnote"
@@ -220,31 +452,8 @@ export function DeletedTasksScreen() {
               >
                 {PS.deletedTasks.nonOwner}
               </Text>
-            ) : undefined
+            ) : null
           }
-          renderItem={({ item, index }) => {
-            const deleted = millis(item.deletedAt);
-            return (
-              <RestoreRow
-                testID={TestIds.deletedTasks.row(item.id)}
-                actionTestID={TestIds.deletedTasks.restore(item.id)}
-                title={item.title}
-                leading={linkedTile(item)}
-                leadingWidth={24}
-                subtitle={[
-                  taskSubtitle(item, project, now),
-                  deleted ? relativeTime(deleted, now) : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                index={index}
-                count={direct.length}
-                actionLabel={isOwner ? PS.deletedTasks.restore : undefined}
-                actionA11y={fmt(PS.deletedTasks.restoreLabel, { title: item.title })}
-                onAction={isOwner ? () => restoreTask(projectId, item.id) : undefined}
-              />
-            );
-          }}
         />
       )}
     </View>

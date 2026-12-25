@@ -61,7 +61,7 @@ export const de: Translation<TaskStrings> = {
     dismiss: 'Schließen',
     deleteTitle: 'Diese Aufgabe löschen?',
     deleteBody:
-      'Sie wird für alle entfernt. Der Inhaber kann sie unter Gelöschte Aufgaben wiederherstellen.',
+      'Sie wird für alle entfernt. Inhaber und Mitglieder können sie unter Gelöschte Aufgaben wiederherstellen.',
     deleteSubtasks: 'Ihre {n} Unteraufgaben werden auch gelöscht.',
     deleteSubtasksOne: 'Ihre Unteraufgabe wird auch gelöscht.',
     deleteConfirm: 'Löschen',

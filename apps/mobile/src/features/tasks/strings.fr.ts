@@ -61,7 +61,7 @@ export const fr: Translation<TaskStrings> = {
     dismiss: 'Ignorer',
     deleteTitle: 'Supprimer cette tâche ?',
     deleteBody:
-      'Elle sera supprimée pour tout le monde. Le propriétaire peut la restaurer depuis Tâches supprimées.',
+      'Elle sera supprimée pour tout le monde. Les propriétaires et les membres peuvent la restaurer depuis Tâches supprimées.',
     deleteSubtasks: 'Ses {n} sous-tâches seront aussi supprimées.',
     deleteSubtasksOne: 'Sa sous-tâche sera aussi supprimée.',
     deleteConfirm: 'Supprimer',

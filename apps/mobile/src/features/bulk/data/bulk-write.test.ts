@@ -157,6 +157,47 @@ describe('startBulkChange', () => {
   });
 });
 
+describe('Archive, Delete and Restore', () => {
+  const gone = { deletedAt: { toMillis: () => 1 } } as unknown as Partial<TaskDoc>;
+  const docOf = (id: string, patch: Partial<TaskDoc> = {}) => ({
+    [`projects/home/tasks/${id}`]: { ...makeTask({ id, ...patch }) },
+  });
+
+  it('writes only what the action changes, and History waits to sync', async () => {
+    start([item('a'), item('b')], { action: 'archive' });
+    await flush();
+    expect(mockCommitted[0]?.[0]?.patch).toEqual({
+      archived: true,
+      bulkId: 'bulk1',
+      lastModifiedBy: 'me',
+      updatedAt: 'now',
+    });
+    expect(lastToast()[0]).toBe('Archived 2 tasks');
+    expect(useLocalChanges.getState().byTask['home/a']?.[0]?.type).toBe('task_archived');
+  });
+
+  it('counts a task someone else deleted meanwhile as deleted', async () => {
+    let first = true;
+    mockRefuse = () => first && !(first = false);
+    mockDocs = { ...docOf('a'), ...docOf('b', gone), 'projects/home': { ...project } };
+    start([item('a'), item('b')], { action: 'delete' });
+    await flush();
+    expect(written()).toEqual(['projects/home/tasks/a']);
+    expect(lastToast()[0]).toBe('Deleted 2 tasks');
+  });
+
+  it('restores deleted tasks after a refusal, but not one that was moved away', async () => {
+    let first = true;
+    mockRefuse = () => first && !(first = false);
+    const moved = { ...gone, movedTo: { projectId: 'x', taskId: 'c' } };
+    mockDocs = { ...docOf('a', gone), ...docOf('c', moved), 'projects/home': { ...project } };
+    start([item('a', gone), item('c', gone)], { action: 'restore' });
+    await flush();
+    expect(written()).toEqual(['projects/home/tasks/a']);
+    expect(lastToast()[0]).toBe("Restored 1 task. 1 couldn't be changed.");
+  });
+});
+
 describe('bulkOrders', () => {
   it('puts the tasks after the last one of the Status, in the order given', () => {
     const last = makeTask({ id: 'z', columnId: 'doing', order: 'a5' });
@@ -176,6 +217,10 @@ describe('bulkOrders', () => {
 });
 
 it('resultText uses the singular forms', () => {
-  expect(resultText(1, 0, 0)).toBe('Changed 1 task');
-  expect(resultText(1140, 3, 100)).toBe("Changed 1,140 tasks. 100 couldn't be changed.");
+  expect(resultText('status', 1, 0, 0)).toBe('Changed 1 task');
+  expect(resultText('delete', 1, 0, 0)).toBe('Deleted 1 task');
+  expect(resultText('unarchive', 4, 2, 0)).toBe('Restored 4 tasks · 2 skipped');
+  expect(resultText('complete', 1140, 3, 100)).toBe(
+    "Changed 1,140 tasks. 100 couldn't be changed.",
+  );
 });

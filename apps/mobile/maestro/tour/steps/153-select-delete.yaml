@@ -1,0 +1,25 @@
+# Tour step (KD-58): the question before deleting two tasks. Nothing is deleted: the next step
+# cancels.
+appId: com.karyavali.app
+---
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'bulk.more-sheet'
+    timeout: 10000
+- tapOn: 'Book train tickets.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '2 selected'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.more'
+- waitForAnimationToEnd
+- tapOn:
+    id: 'bulk.delete'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.confirm'
+    timeout: 10000
+- waitForAnimationToEnd

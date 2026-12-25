@@ -1,6 +1,12 @@
 # Tour step (M1): J2 New project (empty form).
 appId: com.karyavali.app
 ---
+- tapOn:
+    id: 'bulk.stop'
+- extendedWaitUntil:
+    notVisible:
+      id: 'bulk.bar'
+    timeout: 10000
 - back
 - back
 - extendedWaitUntil:
