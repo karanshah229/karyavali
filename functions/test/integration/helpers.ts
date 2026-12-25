@@ -20,7 +20,13 @@ export const REGION = 'asia-south1';
 const AUTH = `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}`;
 const FIRESTORE = `http://${process.env.FIRESTORE_EMULATOR_HOST}`;
 
-const app = getApps()[0] ?? initializeApp({ projectId: PROJECT_ID });
+const app =
+  getApps()[0] ??
+  initializeApp({
+    projectId: PROJECT_ID,
+    // For tests that run server code here, not in the emulator.
+    storageBucket: `${PROJECT_ID}.appspot.com`,
+  });
 export const db: Firestore = getFirestore(app);
 
 export const testPhoneKey = (e164: string): string => phoneKey(e164, TEST_PHONE_HMAC_SECRET);

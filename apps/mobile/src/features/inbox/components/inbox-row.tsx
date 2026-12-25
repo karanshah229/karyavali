@@ -1,4 +1,4 @@
-import { Bell, Mail, MailOpen, Phone, Sun } from 'lucide-react-native';
+import { Bell, FolderInput, Mail, MailOpen, Phone, Sun } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import ReanimatedSwipeable, {
@@ -29,6 +29,8 @@ import {
   type SentenceContext,
 } from '../domain/inbox-view';
 import { IS } from '../strings';
+
+const TILES = { bell: Bell, sun: Sun, phone: Phone, move: FolderInput } as const;
 
 type InboxRowProps = {
   item: InboxDoc;
@@ -131,7 +133,7 @@ export const InboxRow = React.memo(function InboxRow({
         </View>
         <View className="mr-3 h-10 w-10">
           {tile ? (
-            <IconTile size="md" icon={tile === 'bell' ? Bell : tile === 'sun' ? Sun : Phone} />
+            <IconTile size="md" icon={TILES[tile]} />
           ) : actors.length > 1 ? (
             <View className="h-10 w-10">
               <View className="absolute left-0 top-0">

@@ -14,6 +14,7 @@ import {
   isMergeableInboxType,
   losesSight,
   planBulk,
+  planBulkMove,
   planBulkNudge,
   USER_OWNED_SUBCOLLECTIONS,
   type BulkAction,
@@ -579,6 +580,40 @@ describe('planBulkNudge (KD-61)', () => {
       { reason: 'done', count: 1 },
       { reason: 'nobody_to_nudge', count: 2 },
       { reason: 'nudged_today', count: 1 },
+    ]);
+  });
+});
+
+describe('planBulkMove (KD-62)', () => {
+  it('moves what may be edited, and lets subtasks go with their parent', () => {
+    const parent = item({ id: 'p' });
+    const child = item({ id: 'c', parentId: 'p', ancestorIds: ['p'] });
+    const deep = item({ id: 'd', parentId: 'x', ancestorIds: ['p', 'x'] });
+    const lone = item({ id: 'l', parentId: 'other', ancestorIds: ['other'] });
+    const plan = planBulkMove([child, parent, deep, lone], { pid: 'me' });
+    expect(plan.change).toEqual([parent, lone]);
+    expect(plan.withParent).toEqual([child, deep]);
+    expect(plan.skipped).toEqual([]);
+  });
+
+  it('says why a task is skipped; its subtask then moves by itself', () => {
+    const archived = item({ id: 'p', archived: true });
+    const child = item({ id: 'c', parentId: 'p', ancestorIds: ['p'] });
+    const plan = planBulkMove(
+      [
+        archived,
+        child,
+        item({ id: 'v', role: 'viewer' }),
+        item({ id: 'm', kind: 'mirror' }),
+        item({ id: 'a', role: null, assigneeIds: ['me'] }),
+      ],
+      { pid: 'me' },
+    );
+    expect(plan.change).toEqual([child]);
+    expect(countSkips(plan.skipped)).toEqual([
+      { reason: 'view_only', count: 2 },
+      { reason: 'archived', count: 1 },
+      { reason: 'linked_task', count: 1 },
     ]);
   });
 });

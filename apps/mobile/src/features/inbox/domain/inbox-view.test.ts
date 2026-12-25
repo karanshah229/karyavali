@@ -1,4 +1,4 @@
-import type { InboxType } from '@karyavali/shared';
+import type { InboxMeta, InboxType } from '@karyavali/shared';
 
 import {
   dailyCounts,
@@ -433,5 +433,37 @@ describe('M4 sentences (16.3)', () => {
     expect(say('import_assigned', { written: 4 })).toBe(
       'Karan imported 4 tasks assigned to you into Home',
     );
+  });
+});
+
+describe('KD-62 moving many tasks', () => {
+  const say = (type: InboxType, actor: string | null, meta: InboxMeta) =>
+    plainText(eventSegments(type, actor, meta, ctx));
+
+  it('tells people where their tasks went, and the mover how it ended', () => {
+    const to = { projectName: 'Office', toProjectName: 'Garden' };
+    expect(say('moved_tasks', 'k', { taskCount: 12, ...to })).toBe(
+      'Karan moved 12 tasks to Garden',
+    );
+    const mine = { projectName: 'Garden', failedCount: 0 };
+    expect(say('bulk_job_done', null, { ...mine, taskCount: 1200 })).toBe(
+      'Moved 1,200 tasks to Garden',
+    );
+    expect(say('bulk_job_done', null, { ...mine, taskCount: 1 })).toBe('Moved 1 task to Garden');
+    expect(say('bulk_job_done', null, { ...mine, taskCount: 247, failedCount: 3 })).toBe(
+      'Moved 247 of 250 tasks to Garden',
+    );
+  });
+
+  it('opens the tasks that could not be moved, else the project', () => {
+    const row = { id: 'i1', type: 'bulk_job_done', projectId: 'B', taskId: null, commentId: null };
+    expect(targetOf({ ...row, meta: { failedCount: 3 } } as never)).toEqual({
+      kind: 'task-list',
+      itemId: 'i1',
+    });
+    expect(targetOf({ ...row, meta: { failedCount: 0 } } as never)).toEqual({
+      kind: 'project',
+      projectId: 'B',
+    });
   });
 });

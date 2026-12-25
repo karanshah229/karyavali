@@ -159,6 +159,7 @@ function groupedType(list: readonly NotifyEvent[]): { type: InboxType; mixed?: t
   if (all('unassigned')) return { type: 'unassigned_tasks' };
   if (all('unassigned_self')) return { type: 'unassigned_self_tasks' };
   if (all('unassigned', 'unassigned_self')) return { type: 'unassigned_tasks', mixed: true };
+  if (all('moved_project')) return { type: 'moved_tasks' };
   return { type: all('completed') ? 'completed_tasks' : 'status_moved_tasks' };
 }
 
@@ -174,6 +175,9 @@ export function groupedEvent(list: readonly NotifyEvent[]): NotifyEvent {
     // One of them by name: "They can now see {task}" when a person not on Karyavali yet joins.
     ...(type === 'assigned_tasks' ? { taskTitle: first.meta.taskTitle ?? null } : {}),
     ...(mixed ? { mixed } : {}),
+    ...(type === 'moved_tasks'
+      ? { toProjectName: common(list.map((e) => e.meta.toProjectName)) }
+      : {}),
   };
   return {
     type,
@@ -185,7 +189,8 @@ export function groupedEvent(list: readonly NotifyEvent[]): NotifyEvent {
   };
 }
 
-async function deliverGrouped(
+/** One row (and at most one push) per person for all of these; the tasks are listed under it. */
+export async function deliverGrouped(
   db: Firestore,
   events: readonly NotifyEvent[],
   opts: { eventKey: string; nowMs: number; sender?: PushSender },
@@ -212,8 +217,18 @@ export async function writeTaskList(
     taskId: e.taskId ?? '',
     title: e.meta.taskTitle ?? '',
     shortId: e.meta.shortId ?? null,
-    projectName: e.meta.projectName ?? null,
+    // A moved task is listed where it is now.
+    projectName: e.meta.toProjectName ?? e.meta.projectName ?? null,
   }));
+  await writeListPages(db, personId, itemId, tasks);
+}
+
+export async function writeListPages(
+  db: Firestore,
+  personId: string,
+  itemId: string,
+  tasks: readonly BulkListTask[],
+): Promise<void> {
   const pages = db.collection(paths.inboxTaskPages(personId, itemId));
   for (let index = 0; index * BULK_LIST_PAGE < tasks.length; index++)
     await pages.doc(String(index).padStart(5, '0')).set({

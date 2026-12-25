@@ -39,3 +39,4 @@ export * from './markdown';
 export * from './account';
 export * from './nudge';
 export * from './bulk';
+export * from './bulkJobs';

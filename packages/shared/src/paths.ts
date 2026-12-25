@@ -40,6 +40,11 @@ export const COL = {
   /** KD-48: a person's bulk changes, and the notifications planned per task (server only). */
   bulkChanges: 'bulkChanges',
   bulkParts: 'parts',
+  /** KD-62: a person's server jobs (bulkJobs.ts); `parts` too, for what each task notifies. */
+  bulkJobs: 'bulkJobs',
+  bulkJobPages: 'pages',
+  bulkJobRuns: 'runs',
+  bulkJobFailures: 'failures',
   /** KD-48: pages of tasks under an Inbox row about many tasks (not `tasks`: My Tasks queries that group). */
   inboxTaskPages: 'taskPages',
 } as const;
@@ -62,6 +67,7 @@ export const USER_OWNED_SUBCOLLECTIONS = [
   'nudges',
   'projectNudges',
   'bulkChanges',
+  'bulkJobs',
 ] as const;
 export type UserOwnedSubcollection = (typeof USER_OWNED_SUBCOLLECTIONS)[number];
 
@@ -119,6 +125,8 @@ export const paths = {
     `${COL.people}/${personId}/${COL.projectNudges}/${projectId}`,
   bulkChange: (personId: string, bulkId: string) =>
     `${COL.people}/${personId}/${COL.bulkChanges}/${bulkId}`,
+  bulkJob: (personId: string, jobId: string) =>
+    `${COL.people}/${personId}/${COL.bulkJobs}/${jobId}`,
   /** The tasks behind an Inbox row about many tasks, in pages (`BulkListPage`). */
   inboxTaskPages: (personId: string, itemId: string) =>
     `${COL.people}/${personId}/${COL.inbox}/${itemId}/${COL.inboxTaskPages}`,

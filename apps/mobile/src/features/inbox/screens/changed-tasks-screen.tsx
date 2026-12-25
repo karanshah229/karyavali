@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/empty-state';
 import { GroupItem, groupPositionAt } from '@/components/row-group';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
+import { moveReason } from '@/features/bulk/domain/move-lines';
 import { BKS } from '@/features/bulk/strings';
 import { TaskRowsSkeleton } from '@/features/tasks/components/task-row-skeleton';
 import { taskHref } from '@/features/tasks/navigation';
@@ -27,7 +28,9 @@ export function ChangedTasksScreen() {
   const { data, loading } = useInboxTaskList(itemId ?? '');
 
   const renderItem = ({ item, index }: { item: BulkListTask; index: number }) => {
-    const meta = [item.projectName, item.shortId].filter(Boolean).join(' · ');
+    // KD-62: tasks that could not be moved say why.
+    const why = item.code ? moveReason(item.code) : null;
+    const meta = [item.projectName, item.shortId, why].filter(Boolean).join(' · ');
     return (
       <GroupItem position={groupPositionAt(index, data.length)} inset={16}>
         <Pressable

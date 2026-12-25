@@ -15,6 +15,8 @@ import type {
   ProjectNudgeRequest,
   ProjectNudgeResult,
   PersonState,
+  StartBulkJobRequest,
+  StartBulkJobResult,
 } from '@karyavali/shared';
 
 import { functions } from './index';
@@ -92,6 +94,14 @@ export async function callNudgeProject(request: ProjectNudgeRequest): Promise<Pr
 export async function callNudgeTasks(request: NudgeTasksRequest): Promise<NudgeTasksResult> {
   const call = httpsCallable<NudgeTasksRequest, NudgeTasksResult>(functions(), 'nudgeTasks', {
     timeout: 540_000,
+  });
+  return (await call(request)).data;
+}
+
+/** KD-62 Move the selected tasks: `startBulkJob` starts it; the server then goes on by itself. */
+export async function callStartBulkJob(request: StartBulkJobRequest): Promise<StartBulkJobResult> {
+  const call = httpsCallable<StartBulkJobRequest, StartBulkJobResult>(functions(), 'startBulkJob', {
+    timeout: 300_000,
   });
   return (await call(request)).data;
 }

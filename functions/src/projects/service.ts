@@ -140,7 +140,7 @@ async function numberWaiting(db: Firestore, projectId: string): Promise<void> {
   }
 }
 
-/** The next numbers for these tasks, in one transaction. Tasks that have one are left out. */
+/** The next numbers for these tasks, in one transaction. Tasks that have one, or that moved away, are left out. */
 async function numberTasks(
   db: Firestore,
   projectId: string,
@@ -150,14 +150,14 @@ async function numberTasks(
   const refs = [...new Set(taskIds)].map((id) => projectRef.collection(COL.tasks).doc(id));
   return db.runTransaction(async (tx) => {
     const [project, ...tasks] = await tx.getAll(projectRef, ...refs, {
-      fieldMask: ['number', 'nextNumber'],
+      fieldMask: ['number', 'nextNumber', 'movedTo'],
     });
     const numbers = new Map<string, number>();
     if (!project?.exists) return numbers;
     const next = project.get('nextNumber') as unknown;
     let n = typeof next === 'number' && Number.isInteger(next) && next >= 1 ? next : 1;
     for (const task of tasks) {
-      if (!task.exists || typeof task.get('number') === 'number') continue;
+      if (!task.exists || typeof task.get('number') === 'number' || task.get('movedTo')) continue;
       numbers.set(task.id, n);
       tx.update(task.ref, { number: n });
       n++;

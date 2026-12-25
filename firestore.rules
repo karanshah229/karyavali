@@ -400,6 +400,14 @@ service cloud.firestore {
           && data().updatedAt == request.time;
         // `parts` (notifications planned per task) has no rule: closed to every client.
       }
+      // KD-62: server jobs (Move the selected tasks). `startBulkJob` makes them and the server does
+      // the rest; the owner reads how far it is, and which tasks failed.
+      match /bulkJobs/{jobId} {
+        allow read: if isOwner();
+        match /failures/{failureId} {
+          allow read: if isOwner();
+        }
+      }
     }
 
     // Public projection (state, displayName, avatarUrl, phoneMasked).

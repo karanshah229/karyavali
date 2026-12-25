@@ -60,7 +60,15 @@ import { runRulesForWrite } from '../automation/service';
 import type { Actor, AuditDraft } from '../audit/diff';
 import { projectGoing } from '../account/service';
 
-const TASK_PATH = 'projects/{projectId}/tasks/{taskId}';
+/**
+ * A bulk action writes a hundred tasks in one go, and an instance that runs out of memory loses every
+ * event it was working on: tasks without a number, people not told (seen on karyavali-dev, 256 MiB).
+ */
+const TASK_WRITE_OPTIONS = {
+  document: 'projects/{projectId}/tasks/{taskId}',
+  memory: '1GiB',
+  retry: true,
+} as const;
 
 const isSet = (v: unknown): boolean => v !== undefined && v !== null;
 
@@ -86,7 +94,7 @@ const isSet = (v: unknown): boolean => v !== undefined && v !== null;
  * written from the event: a late event must not undo a newer change.
  */
 export const onTaskWrite = onDocumentWritten(
-  { document: TASK_PATH, retry: true },
+  TASK_WRITE_OPTIONS,
   retried('onTaskWrite', handleTaskWrite),
 );
 
@@ -338,7 +346,9 @@ async function handleTaskWrite(event: TaskEvent): Promise<void> {
   steps.finish();
 }
 
-type TaskEvent = Parameters<Parameters<typeof onDocumentWritten<typeof TASK_PATH>>[1]>[0];
+type TaskEvent = Parameters<
+  Parameters<typeof onDocumentWritten<typeof TASK_WRITE_OPTIONS.document>>[1]
+>[0];
 
 /** gRPC statuses of an `update` whose precondition is not met, or on a missing document. */
 const FAILED_PRECONDITION = 9;
