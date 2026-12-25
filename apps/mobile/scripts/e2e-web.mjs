@@ -503,7 +503,7 @@ try {
   const restoreRow = (list, title) =>
     page.locator(`[data-testid^="${list}-tasks.row-"]`, { hasText: title });
   /** Opens Archived or Deleted tasks, ticks these and restores them, then opens the project. */
-  const restoreFrom = async (list, titles) => {
+  const restoreFrom = async (list, titles, { inList = true } = {}) => {
     await page.waitForTimeout(1500);
     await page.goto(`${projectUrl}/${list}`);
     await restoreRow(list, titles[0]).waitFor();
@@ -518,6 +518,7 @@ try {
     await bulk('restore').click();
     for (const title of titles) await restoreRow(list, title).waitFor({ state: 'detached' });
     await page.waitForTimeout(1500);
+    if (!inList) return;
     await page.goto(projectUrl);
     for (const title of titles) await row(title).waitFor();
   };
@@ -1449,7 +1450,8 @@ try {
       await text('Beta renamed').waitFor();
       await page.waitForTimeout(1500);
       await nothing();
-      await restoreFrom('deleted', ['Copied with steps']);
+      // The project is on Board by now: the relation shows that the task is back.
+      await restoreFrom('deleted', ['Copied with steps'], { inList: false });
       await page.goto(original);
       await row.waitFor();
       await shot('relation-restored');
