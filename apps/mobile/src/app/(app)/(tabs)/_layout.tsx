@@ -4,6 +4,7 @@ import { Platform, useWindowDimensions } from 'react-native';
 
 import { inboxBadgeLabel } from '@karyavali/shared';
 
+import { useTabIcons } from '@/components/navigation/tab-icons';
 import { tabLabelFontSize } from '@/components/navigation/tab-label';
 import { resetTabToRoot } from '@/components/navigation/tab-root';
 import { TestIds } from '@/constants/test-ids';
@@ -33,6 +34,7 @@ export const unstable_settings = { initialRouteName: '(my-tasks)' };
 
 export default function TabsLayout() {
   const { colors } = useColorScheme();
+  const icon = useTabIcons();
   const unread = useUnreadCount();
   const badge = inboxBadgeLabel(unread);
   React.useEffect(() => setAppBadge(unread), [unread]);
@@ -60,7 +62,7 @@ export default function TabsLayout() {
         indicatorColor={colors.primaryTint}
         listeners={backToRoot}
       >
-        <NativeTabs.Trigger.Icon sf="checklist" md="checklist" />
+        <NativeTabs.Trigger.Icon sf="checklist" {...icon('checklist')} />
         <NativeTabs.Trigger.Label>{S.shell.tabs.myTasks}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger
@@ -68,7 +70,10 @@ export default function TabsLayout() {
         indicatorColor={colors.primaryTint}
         listeners={backToRoot}
       >
-        <NativeTabs.Trigger.Icon sf={{ default: 'folder', selected: 'folder.fill' }} md="folder" />
+        <NativeTabs.Trigger.Icon
+          sf={{ default: 'folder', selected: 'folder.fill' }}
+          {...icon('folder')}
+        />
         <NativeTabs.Trigger.Label>{S.shell.tabs.projects}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger
@@ -85,7 +90,7 @@ export default function TabsLayout() {
           },
         })}
       >
-        <NativeTabs.Trigger.Icon sf="magnifyingglass" md="search" />
+        <NativeTabs.Trigger.Icon sf="magnifyingglass" {...icon('search')} />
         <NativeTabs.Trigger.Label>{S.shell.tabs.search}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger
@@ -99,7 +104,10 @@ export default function TabsLayout() {
             : undefined
         }
       >
-        <NativeTabs.Trigger.Icon sf={{ default: 'tray', selected: 'tray.fill' }} md="inbox" />
+        <NativeTabs.Trigger.Icon
+          sf={{ default: 'tray', selected: 'tray.fill' }}
+          {...icon('inbox')}
+        />
         <NativeTabs.Trigger.Label>{S.shell.tabs.inbox}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Badge hidden={!badge}>{badge ?? undefined}</NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
@@ -111,7 +119,7 @@ export default function TabsLayout() {
       >
         <NativeTabs.Trigger.Icon
           sf={{ default: 'gearshape', selected: 'gearshape.fill' }}
-          md="settings"
+          {...icon('settings')}
         />
         <NativeTabs.Trigger.Label>{S.shell.tabs.settings}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>

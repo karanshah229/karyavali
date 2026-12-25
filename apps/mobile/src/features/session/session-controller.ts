@@ -4,12 +4,14 @@
  *   onAuthStateChanged(null)  → signedOut
  *   onAuthStateChanged(user)  → settingUp (splash at launch) → ensure pid claim (≤ ~10 s)
  *                             → subscribe people/{pid} → needsProfile | ready
+ *   A uid seen on this phone before opens with its kept pid; the claim is checked behind it (KD-82).
  *   claim or document missing → setupFailed (retry() starts again)
  *
  * Firebase access goes through `SessionDeps` so the transitions are unit-tested without native
  * modules.
  */
 import { useLocalProfile } from '@/features/profile/stores/local-profile';
+import { whenHydrated } from '@/lib/persist';
 import { useAuthStore, type AuthUser, type OwnProfile } from '@/stores/auth';
 
 import { ensurePid, type ClaimsReader } from './ensure-pid';
@@ -32,6 +34,9 @@ let currentUser: SessionUser | null = null;
 let stopPerson: (() => void) | null = null;
 let personTimer: ReturnType<typeof setTimeout> | null = null;
 let generation = 0;
+/** The token has confirmed the pid in use; until then a failed profile read is held back. */
+let pidConfirmed = false;
+let personFailed = false;
 let activeDeps: SessionDeps | null = null;
 
 function clearPerson() {
@@ -50,28 +55,56 @@ export function mergeLocalProfile(profile: OwnProfile): OwnProfile {
 async function bootstrap(deps: SessionDeps, user: SessionUser) {
   const run = ++generation;
   clearPerson();
-  const store = useAuthStore.getState();
-  store.setSettingUp({ uid: user.uid, phoneNumber: user.phoneNumber });
+  useAuthStore.getState().setSettingUp({ uid: user.uid, phoneNumber: user.phoneNumber });
+  await whenHydrated(useAuthStore);
+  if (run !== generation) return;
+
+  // KD-82: someone who was signed in on this phone before opens the app with the pid kept here;
+  // the token is read behind it, because refreshing an expired one needs the network.
+  const known = useAuthStore.getState().knownPids[user.uid] ?? null;
+  if (known) openAs(deps, user, known, run, false);
 
   let pid: string;
   try {
     pid = await ensurePid(user.readClaims, {
       timeoutMs: deps.claimTimeoutMs,
-      fallbackPid: store.knownPids[user.uid] ?? null,
+      fallbackPid: known,
     });
   } catch {
-    if (run === generation) useAuthStore.getState().setSetupFailed();
-    return;
-  }
-  if (run !== generation) return;
-  useAuthStore.getState().setPid(user.uid, pid);
-
-  personTimer = setTimeout(() => {
     if (run === generation && !useAuthStore.getState().profile) {
       useAuthStore.getState().setSetupFailed();
     }
-  }, deps.personTimeoutMs ?? 10_000);
+    return;
+  }
+  if (run !== generation) return;
+  if (pid !== known) {
+    clearPerson();
+    openAs(deps, user, pid, run, true);
+  } else {
+    pidConfirmed = true;
+    if (personFailed && !useAuthStore.getState().profile) useAuthStore.getState().setSetupFailed();
+  }
+}
 
+/** Reads the person's profile, which opens the app. */
+function openAs(
+  deps: SessionDeps,
+  user: SessionUser,
+  pid: string,
+  run: number,
+  confirmed: boolean,
+) {
+  pidConfirmed = confirmed;
+  personFailed = false;
+  useAuthStore.getState().setPid(user.uid, pid);
+
+  const fail = () => {
+    if (run !== generation || useAuthStore.getState().profile) return;
+    personFailed = true;
+    // With a pid the token has not confirmed yet, wait for the token's answer.
+    if (pidConfirmed) useAuthStore.getState().setSetupFailed();
+  };
+  personTimer = setTimeout(fail, deps.personTimeoutMs ?? 10_000);
   stopPerson = deps.subscribePerson(
     pid,
     (profile) => {
@@ -80,11 +113,7 @@ async function bootstrap(deps: SessionDeps, user: SessionUser) {
       personTimer = null;
       useAuthStore.getState().setProfile(mergeLocalProfile(profile));
     },
-    () => {
-      if (run === generation && !useAuthStore.getState().profile) {
-        useAuthStore.getState().setSetupFailed();
-      }
-    },
+    fail,
   );
 }
 

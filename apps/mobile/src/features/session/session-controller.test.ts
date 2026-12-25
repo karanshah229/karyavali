@@ -145,6 +145,63 @@ describe('session controller', () => {
     stop();
   });
 
+  describe('a person seen on this phone before (KD-82)', () => {
+    /** A token whose read finishes only when told to, like a refresh over a slow network. */
+    function slowToken() {
+      let answer: (claims: Record<string, unknown>) => void = () => {};
+      const read = new Promise<{ claims: Record<string, unknown> }>((resolve) => {
+        answer = (claims) => resolve({ claims });
+      });
+      return { user: { uid: 'u1', phoneNumber: null, readClaims: () => read }, answer };
+    }
+
+    beforeEach(() => useAuthStore.setState({ knownPids: { u1: 'p1' } }));
+
+    it('opens without waiting for the token', async () => {
+      const h = harness();
+      const stop = startSession(h.deps);
+      const token = slowToken();
+      h.emitAuth(token.user);
+      await flush();
+      h.emitPerson({ displayName: 'Asha', avatarUrl: null });
+      expect(useAuthStore.getState().status).toBe('ready');
+      token.answer({ pid: 'p1' });
+      await flush();
+      expect(h.subscribedPids).toEqual(['p1']);
+      expect(useAuthStore.getState().status).toBe('ready');
+      stop();
+    });
+
+    it('moves to the pid in the token when it is another one', async () => {
+      const h = harness();
+      const stop = startSession(h.deps);
+      const token = slowToken();
+      h.emitAuth(token.user);
+      await flush();
+      h.failPerson(); // the old pid's profile may no longer be readable
+      expect(useAuthStore.getState().status).toBe('loading');
+      token.answer({ pid: 'p2' });
+      await flush();
+      expect(h.subscribedPids).toEqual(['p1', 'p2']);
+      h.emitPerson({ displayName: 'Asha', avatarUrl: null });
+      expect(useAuthStore.getState()).toMatchObject({ status: 'ready', pid: 'p2' });
+      stop();
+    });
+
+    it('fails once the token confirms the pid and the profile could not be read', async () => {
+      const h = harness();
+      const stop = startSession(h.deps);
+      const token = slowToken();
+      h.emitAuth(token.user);
+      await flush();
+      h.failPerson();
+      token.answer({ pid: 'p1' });
+      await flush();
+      expect(useAuthStore.getState().status).toBe('setupFailed');
+      stop();
+    });
+  });
+
   it('signs out cleanly after being signed in', async () => {
     const h = harness();
     const stop = startSession(h.deps);

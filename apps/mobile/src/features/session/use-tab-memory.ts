@@ -1,6 +1,7 @@
 import { usePathname } from 'expo-router';
 import * as React from 'react';
 
+import { loadTabIcons } from '@/components/navigation/tab-icons';
 import { useRouter } from '@/hooks/use-router';
 import { useLocale } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
@@ -8,6 +9,7 @@ import { useUiStore, whenUiHydrated } from '@/stores/ui';
 
 import { pathOnly, takeEntryLink } from './entry-link';
 import { entryTarget, shouldRedirect, tabForPath } from './home-route';
+import { useLaunch } from './launch';
 
 /** Last shell mount in this JS session: the same person in another language means a re-mount. */
 let lastShell: { pid: string | null; locale: string } | null = null;
@@ -73,6 +75,8 @@ export function useTabMemory() {
     if (!arrived.current) {
       if (pathname !== target && pathname === entryPath) return;
       arrived.current = true;
+      // The splash was waiting for this screen, and for the tab bar's icons (KD-82).
+      void loadTabIcons().then(() => useLaunch.getState().setFirstScreenReady());
     }
     const tab = tabForPath(pathname);
     if (tab && useUiStore.getState().lastTab !== tab) useUiStore.getState().setLastTab(tab);
