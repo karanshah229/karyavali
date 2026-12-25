@@ -405,7 +405,7 @@ Settled by the owner and logged in [features/decisions-log.md](../features/decis
 | 4 | KD-59 · Assign, Unassign, Unassign me (3, 4) | Merged | | PR [#61](https://github.com/karanshah229/karyavali/pull/61). Needs its rules and Functions first. Not run on a phone yet |
 | 5 | KD-60 · Due date, Priority, Tags, Pin (5, 6, 7, 8) | Merged | | PR [#62](https://github.com/karanshah229/karyavali/pull/62). Needs its rules first; no change to Functions. Not run on a phone yet |
 | 6 | KD-61 · Nudge (12) | Merged | | PR [#66](https://github.com/karanshah229/karyavali/pull/66). Needs its Functions first (`nudgeTasks`); no change to rules or indexes. Not run on a phone yet |
-| 7 | KD-62 · Server jobs, Move to another project (13) | In review | | Needs its rules and Functions first (`startBulkJob`, `onBulkJobRun`, `moveTask`); no index. Not run on a phone yet |
+| 7 | KD-62 · Server jobs, Move to another project (13) | In review | | PR [#67](https://github.com/karanshah229/karyavali/pull/67). Needs its rules and Functions first (`startBulkJob`, `onBulkJobRun`, `moveTask`); no index. Not run on a phone yet |
 | 8 | KD-63 · Make a copy, Show in another project (14, 15) | To do | | |
 | 9 | KD-64 · Export (16) | To do | | |
 
