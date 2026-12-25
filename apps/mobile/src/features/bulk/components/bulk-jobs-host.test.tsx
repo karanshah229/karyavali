@@ -80,6 +80,21 @@ describe('BulkJobsHost (KD-62)', () => {
     expect(onTryAgain).toHaveBeenCalledWith(['home/t9']);
   });
 
+  it('says what the job does: copies, or tasks shown elsewhere (KD-63)', async () => {
+    await show(
+      [job({ action: 'copy', done: 3 })],
+      [job({ action: 'copy', done: 250, state: 'done' })],
+      [job({ id: 'j2', action: 'link', done: 3 })],
+      [job({ id: 'j2', action: 'link', done: 249, failed: 1, state: 'done' })],
+    );
+    expect(texts()).toEqual([
+      'Copying 3 of 250 tasks to Garden',
+      'Copied 250 tasks to Garden',
+      'Adding 3 of 250 tasks to Garden',
+      "Added 249 tasks to Garden. 1 couldn't be added.",
+    ]);
+  });
+
   it('stays quiet once closed, but still says how it ended', async () => {
     mockJobs = [job()];
     const view = await render(<BulkJobsHost />);

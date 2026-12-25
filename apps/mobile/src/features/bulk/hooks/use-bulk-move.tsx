@@ -14,8 +14,7 @@ import { fmt, plural } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
 import { askLines } from './use-bulk-run';
-import { movingText } from '../components/bulk-jobs-host';
-import { jobToastId, forgetJob, startMoveJob } from '../data/bulk-jobs';
+import { launchJob } from '../data/launch-job';
 import { bulkMoveLines } from '../domain/move-lines';
 import { BKS } from '../strings';
 
@@ -68,32 +67,13 @@ export function useBulkMove({ items, selection, tasksIn }: Options) {
       });
   };
 
-  const moveMany = async (tasks: readonly TaskDoc[], target: ProjectDoc) => {
+  const moveMany = (tasks: readonly TaskDoc[], target: ProjectDoc) => {
     const from = tasks[0]?.projectId;
     if (!from) return;
-    selection.stop();
-    let jobId = '';
-    const out = await startMoveJob(
-      {
-        projectId: from,
-        toProjectId: target.id,
-        taskIds: tasks.map((t) => t.id),
-        onTryAgain: selection.select,
-      },
-      (id) => {
-        jobId = id;
-        toast(movingText({ done: 0, failed: 0, total: tasks.length, toProjectName: target.name }), {
-          id: jobToastId(id),
-          duration: Infinity,
-        });
-      },
+    void launchJob(
+      { action: 'move', projectId: from, toProjectId: target.id, taskIds: tasks.map((t) => t.id) },
+      { total: tasks.length, target, selection },
     );
-    if (out.ok) return;
-    forgetJob(jobId);
-    toast(out.network ? BKS.moveJob.offline : BKS.moveJob.notStarted, {
-      id: jobToastId(jobId),
-      duration: 6000,
-    });
   };
 
   const ask = (target: ProjectDoc) => {
@@ -116,9 +96,7 @@ export function useBulkMove({ items, selection, tasksIn }: Options) {
       : bulkMoveLines({ plan, source, target, tasks, nameOf });
     confirm({
       title,
-      description: [...lines, ...askLines(plan), ...(only ? [] : [BKS.moveJob.background])].join(
-        '\n',
-      ),
+      description: [...lines, ...askLines(plan), ...(only ? [] : [BKS.job.background])].join('\n'),
       confirmLabel: BKS.moveJob.confirm,
       cancelLabel: BKS.ask.cancel,
       destructive: false,
@@ -150,7 +128,10 @@ export function useBulkMove({ items, selection, tasksIn }: Options) {
             many={
               items.length > 1
                 ? {
-                    about: plural(plan.change.length, { one: first.task.title, other: M.about }),
+                    about: plural(plan.change.length, {
+                      one: first.task.title,
+                      other: BKS.job.about,
+                    }),
                     current: M.current,
                     offline: M.offline,
                     footnote: M.footnote,

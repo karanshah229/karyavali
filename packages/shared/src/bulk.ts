@@ -522,6 +522,49 @@ export function planBulkMove<I extends BulkItem>(
   };
 }
 
+// ---------------------------------------------------------------- Copy, show elsewhere (KD-63)
+
+/**
+ * What Make a copy or Show in another project does to each selected task, as from its own page:
+ * seeing a task is enough. The server checks again (functions/src/jobs). With `together` (copies
+ * that take their subtasks along) a subtask of another selected task goes with it.
+ */
+export function planBulkAdd<I extends BulkItem>(
+  action: 'copy' | 'link',
+  items: readonly I[],
+  opts: { pid: PersonId; together?: boolean },
+): BulkPlan<I> {
+  // Nothing is asked of the task itself, so every other part of the plan stays empty.
+  const plan = planBulk('priority', [], opts) as BulkPlan<I>;
+  for (const item of items) {
+    const reason = addSkipReason(item, action, opts.pid);
+    if (reason) plan.skipped.push({ item, reason });
+    else plan.change.push(item);
+  }
+  if (!opts.together) return plan;
+  const { below } = withoutTheirSubtasks(plan.change.map((i) => i.task));
+  const goAlong = new Set(below.map((t) => t.id));
+  return {
+    ...plan,
+    change: plan.change.filter((i) => !goAlong.has(i.task.id)),
+    withParent: plan.change.filter((i) => goAlong.has(i.task.id)),
+  };
+}
+
+function addSkipReason(
+  { task, role, project }: BulkItem,
+  action: 'copy' | 'link',
+  pid: PersonId,
+): BulkSkipReason | null {
+  if (task.kind === 'mirror') return 'linked_task';
+  if (project?.archived) return 'project_archived';
+  if (task.archived) return 'archived';
+  // Seen only through a task above it (KD-77): the Linked task would stop at once.
+  const direct =
+    role !== null || task.assigneeIds.includes(pid) || (task.responsibleIds ?? []).includes(pid);
+  return action === 'link' && !direct ? 'view_only' : null;
+}
+
 // ---------------------------------------------------------------- Nudge (KD-61)
 
 export interface BulkNudgePlan<I> extends BulkPlan<I> {

@@ -1,5 +1,5 @@
 /**
- * Server jobs for bulk actions (KD-62; contract in packages/shared/src/bulkJobs.ts).
+ * Server jobs for bulk actions (KD-62, KD-63; contract in packages/shared/src/bulkJobs.ts).
  *
  * `startJob` writes the list of tasks in pages, then the job and its first run. Each run
  * (`runs/{n}`, a Firestore event) does tasks for some minutes, writing down each one, and then
@@ -35,13 +35,18 @@ import {
   type BulkJobFailure,
   type BulkJobFailureCode,
   type BulkJobPage,
+  type BulkJobTask,
   type StartBulkJobRequest,
   type StartBulkJobResult,
+  type TaskSource,
 } from '@karyavali/shared';
 import { deliverGrouped, writeListPages } from '../notify/bulk';
 import type { NotifyEvent } from '../notify/plan';
 import { deliver, safeId } from '../notify/service';
+import { copyWork } from './copy';
+import { linkWork } from './link';
 import { moveWork } from './move';
+import { projectsFor, seesTask } from './rights';
 import { JobRefused, type JobItem, type JobWork } from './work';
 
 /** Longer than a run can live (the function's timeout is 540 s). */
@@ -51,7 +56,11 @@ const RUN_BUDGET_MS = 4 * 60_000;
 const MAX_ATTEMPTS = 3;
 const READ_CHUNK = 300;
 
-const WORK: Record<BulkJobAction, JobWork> = { move: moveWork };
+const WORK: Record<BulkJobAction, JobWork> = {
+  move: moveWork,
+  copy: copyWork,
+  link: linkWork,
+};
 
 const id5 = (n: number) => String(n).padStart(5, '0');
 const id7 = (n: number) => String(n).padStart(7, '0');
@@ -62,17 +71,25 @@ export async function startJob(
   personId: string,
   request: StartBulkJobRequest,
 ): Promise<StartBulkJobResult> {
-  const { jobId, action, projectId, toProjectId } = request;
+  const { jobId, action, toProjectId } = request;
   const ref = db.doc(paths.bulkJob(personId, jobId));
   // The same call again (its answer was lost): the job is there.
   const known = await ref.get();
   if (known.exists) return { jobId, total: Number(known.get('total')) };
-  const names = await WORK[action].check(db, { personId, projectId, toProjectId });
+  const wanted: TaskSource[] =
+    request.action === 'move'
+      ? request.taskIds.map((taskId) => ({ projectId: request.projectId, taskId }))
+      : request.tasks;
+  const projectIds = [...new Set(wanted.map((t) => t.projectId))];
+  const { to } = await WORK[action].check(db, { personId, projectIds, toProjectId });
   await deleteOldJobs(db, personId).catch((err: unknown) => {
     logger.warn('old jobs not deleted', { personId, error: String(err) });
   });
 
-  const tasks = await readTasks(db, projectId, [...new Set(request.taskIds)]);
+  // A Linked task stands by itself, and so does a copy without its subtasks.
+  const together = action === 'move' || (request.action === 'copy' && request.copy.subtasks);
+  const tasks = await readTasks(db, personId, wanted, together);
+  const one = projectIds.length === 1 ? tasks[0] : undefined;
   for (let index = 0; index * BULK_JOB_PAGE < tasks.length; index++)
     await ref
       .collection(COL.bulkJobPages)
@@ -83,10 +100,11 @@ export async function startJob(
       } satisfies BulkJobPage);
   const job: BulkJob = {
     action,
-    projectId,
-    projectName: names.from,
+    projectId: one?.projectId ?? null,
+    projectName: one?.projectName ?? null,
+    ...(request.action === 'copy' ? { copy: request.copy } : {}),
     toProjectId,
-    toProjectName: names.to,
+    toProjectName: to,
     total: tasks.length,
     done: 0,
     failed: 0,
@@ -112,26 +130,41 @@ export async function startJob(
   return { jobId, total: tasks.length };
 }
 
+/** The tasks in the order they were selected, with names only where this person can see them. */
 async function readTasks(
   db: Firestore,
-  projectId: string,
-  ids: readonly string[],
-): Promise<BulkJobPage['tasks']> {
-  const project = db.doc(paths.project(projectId));
-  const key = String((await project.get()).get('key') ?? '');
-  const read: (BulkJobPage['tasks'][number] & { id: string; ancestorIds: string[] })[] = [];
-  for (let i = 0; i < ids.length; i += READ_CHUNK) {
-    const snaps = await db.getAll(
-      ...ids.slice(i, i + READ_CHUNK).map((id) => project.collection(COL.tasks).doc(id)),
-      { fieldMask: ['title', 'number', 'parentId', 'ancestorIds'] },
-    );
-    for (const s of snaps) {
+  personId: string,
+  wanted: readonly TaskSource[],
+  together: boolean,
+): Promise<BulkJobTask[]> {
+  const unique = [...new Map(wanted.map((t) => [`${t.projectId}/${t.taskId}`, t])).values()];
+  const projects = await projectsFor(db, personId, [...new Set(unique.map((t) => t.projectId))]);
+  const read: (BulkJobTask & { id: string; ancestorIds: string[] })[] = [];
+  for (let i = 0; i < unique.length; i += READ_CHUNK) {
+    const part = unique.slice(i, i + READ_CHUNK);
+    const snaps = await db.getAll(...part.map((t) => db.doc(paths.task(t.projectId, t.taskId))), {
+      fieldMask: [
+        'title',
+        'number',
+        'parentId',
+        'ancestorIds',
+        'assigneeIds',
+        'responsibleIds',
+        'inheritedIds',
+      ],
+    });
+    for (const [n, s] of snaps.entries()) {
+      const { projectId, taskId } = part[n] as TaskSource;
+      const project = projects.get(projectId);
+      const sees = !!project && s.exists && seesTask(project.role, s.data() ?? {}, personId);
       const parent = s.get('parentId') as unknown;
       read.push({
-        id: s.id,
-        taskId: s.id,
-        title: String(s.get('title') ?? ''),
-        shortId: shortTaskId(key, s.get('number') as number | null),
+        id: taskId,
+        projectId,
+        projectName: sees ? project.name : null,
+        taskId,
+        title: sees ? String(s.get('title') ?? '') : '',
+        shortId: sees ? shortTaskId(project.key, s.get('number') as number | null) : null,
         ancestorIds: [
           ...((s.get('ancestorIds') as string[] | undefined) ?? []),
           ...(typeof parent === 'string' ? [parent] : []),
@@ -139,7 +172,10 @@ async function readTasks(
       });
     }
   }
-  return withoutTheirSubtasks(read).roots.map(({ taskId, title, shortId }) => ({
+  const tasks = together ? withoutTheirSubtasks(read).roots : read;
+  return tasks.map(({ projectId, projectName, taskId, title, shortId }) => ({
+    projectId,
+    projectName,
     taskId,
     title,
     shortId,
@@ -201,9 +237,12 @@ export async function runJob(
       if (!task) throw new Error(`task ${next} is missing from its page`);
       const item: JobItem = {
         personId,
-        projectId: job.projectId,
+        jobId,
+        // Pages written by an older version have no project of their own.
+        projectId: task.projectId ?? job.projectId,
         toProjectId: job.toProjectId,
         taskId: task.taskId,
+        copy: job.copy,
       };
       const tries = MAX_ATTEMPTS - (first ? job.attempts - 1 : 0);
       const result = await runItem(db, work, item, tries);
@@ -214,8 +253,8 @@ export async function runJob(
         failed++;
         batch.set(ref.collection(COL.bulkJobFailures).doc(id7(next)), {
           index: next,
-          projectId: job.projectId,
           ...task,
+          projectId: item.projectId,
           code: result,
         } satisfies BulkJobFailure);
       } else {
@@ -288,8 +327,15 @@ async function finishJob(
       personId,
       safeId(mine),
       failures.docs.map((d) => {
-        const { projectId, taskId, title, shortId, code } = d.data() as BulkJobFailure;
-        return { projectId, taskId, title, shortId, projectName: job.projectName, code };
+        const { projectId, taskId, title, shortId, projectName, code } = d.data() as BulkJobFailure;
+        return {
+          projectId,
+          taskId,
+          title,
+          shortId,
+          projectName: projectName ?? job.projectName,
+          code,
+        };
       }),
     );
   }

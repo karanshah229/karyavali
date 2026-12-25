@@ -1,6 +1,6 @@
 /**
  * Bulk actions the server does as a job (KD-48 RFC, "Large selections"): Move to another project
- * (KD-62). Make a copy and Show in another project (KD-63) use the same runner.
+ * (KD-62), Make a copy and Show in another project (KD-63).
  *
  * - The app calls `startBulkJob` with an id it made, so calling again after a lost answer starts
  *   nothing twice. It needs a connection.
@@ -11,9 +11,9 @@
  * - At the end each person gets one Inbox row, and the one who started it a row with the result.
  */
 import type { MoveErrorCode } from './move';
-import type { ProjectId, TaskId } from './types';
+import type { ProjectId, TaskId, TaskSource } from './types';
 
-export const BULK_JOB_ACTIONS = ['move'] as const;
+export const BULK_JOB_ACTIONS = ['move', 'copy', 'link'] as const;
 export type BulkJobAction = (typeof BULK_JOB_ACTIONS)[number];
 
 /** Tasks per page (a document holds at most 1 MiB). */
@@ -23,15 +23,37 @@ export const BULK_JOB_KEEP_MS = 7 * 24 * 60 * 60_000;
 /** A job without news for this long is not shown as running any more. */
 export const BULK_JOB_STALE_MS = 30 * 60_000;
 
-export interface StartBulkJobRequest {
+/** Make a copy: what the copies take along, for all tasks the same (the switches of T16). */
+export interface BulkCopyOptions {
+  subtasks: boolean;
+  checklist: boolean;
+  assignees: boolean;
+}
+
+interface BulkJobStart {
   /** Made by the app. */
   jobId: string;
-  action: BulkJobAction;
-  projectId: ProjectId;
   toProjectId: ProjectId;
-  /** Any number, all of `projectId`. Subtasks of another one in the list go with it. */
+}
+/** Tasks of one project. Subtasks of another one in the list go with it. */
+export interface StartMoveJobRequest extends BulkJobStart {
+  action: 'move';
+  projectId: ProjectId;
   taskIds: TaskId[];
 }
+/** Tasks of any projects. With `copy.subtasks`, subtasks of another one in the list go with it. */
+export interface StartCopyJobRequest extends BulkJobStart {
+  action: 'copy';
+  tasks: TaskSource[];
+  copy: BulkCopyOptions;
+}
+/** Tasks of any projects, each shown as a Linked task. */
+export interface StartLinkJobRequest extends BulkJobStart {
+  action: 'link';
+  tasks: TaskSource[];
+}
+/** Any number of tasks. */
+export type StartBulkJobRequest = StartMoveJobRequest | StartCopyJobRequest | StartLinkJobRequest;
 export interface StartBulkJobResult {
   jobId: string;
   /** Tasks the job works through (without subtasks that go with a parent). */
@@ -41,8 +63,11 @@ export interface StartBulkJobResult {
 /** people/{pid}/bulkJobs/{jobId}: written by the server only, read by its owner. */
 export interface BulkJob<TS = unknown> {
   action: BulkJobAction;
-  projectId: ProjectId;
-  projectName: string;
+  /** Null: the tasks are of several projects (each has its own in the pages). */
+  projectId: ProjectId | null;
+  projectName: string | null;
+  /** action `copy` only. */
+  copy?: BulkCopyOptions;
   toProjectId: ProjectId;
   toProjectName: string;
   total: number;
@@ -67,18 +92,28 @@ export interface BulkJob<TS = unknown> {
 /** …/pages/{n} (server only): the tasks, in the order they were selected. */
 export interface BulkJobPage {
   index: number;
-  tasks: { taskId: TaskId; title: string; shortId: string | null }[];
+  tasks: BulkJobTask[];
 }
-
-export type BulkJobFailureCode = MoveErrorCode | 'failed';
-
-/** …/failures/{n}: a task that stayed where it was, read by the owner. */
-export interface BulkJobFailure {
-  index: number;
+export interface BulkJobTask {
   projectId: ProjectId;
+  projectName: string | null;
   taskId: TaskId;
+  /** Empty when the person can't see the task: they read it in `failures`. */
   title: string;
   shortId: string | null;
+}
+
+export type BulkJobFailureCode =
+  | MoveErrorCode
+  /** They can't see the task, or (link) see it only through a task above it. */
+  | 'no_access'
+  /** link: that project shows it already. */
+  | 'already_here'
+  | 'failed';
+
+/** …/failures/{n}: a task that could not be done, read by the owner. */
+export interface BulkJobFailure extends BulkJobTask {
+  index: number;
   code: BulkJobFailureCode;
 }
 

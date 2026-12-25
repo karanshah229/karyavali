@@ -91,8 +91,8 @@ export interface CopyTaskInput<TS> {
   includeAssignees: boolean;
   /** Live descendants of the original (any depth), each with its parentId. */
   subtasks?: readonly { id: TaskId; task: CopyableTask<TS> }[];
-  /** New client ids (Firestore `doc(collection(...)).id`). */
-  newId: () => TaskId;
+  /** New client ids (Firestore `doc(collection(...)).id`), or the server's own for each original. */
+  newId: (originalId: TaskId) => TaskId;
   actorId: PersonId;
   /** Order key of the copy in the target's first Not started status. */
   order: string;
@@ -194,7 +194,7 @@ export function buildTaskCopy<TS = ServerTimeMarker>(
     };
   };
 
-  const rootId = input.newId();
+  const rootId = input.newId(input.original.taskId);
   const root = make(input.original.task, rootId, input.title, null, input.order);
   root.copyOf = { projectId: input.original.projectId, taskId: input.original.taskId };
 
@@ -217,7 +217,7 @@ export function buildTaskCopy<TS = ServerTimeMarker>(
           next.push(s);
           continue;
         }
-        const id = input.newId();
+        const id = input.newId(s.id);
         const task = make(s.task, id, s.task.title, parent, s.task.order ?? 'a0');
         subtasks.push({ id, task });
         idMap.set(s.id, {

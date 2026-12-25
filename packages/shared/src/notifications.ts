@@ -427,10 +427,14 @@ export const INBOX_SENTENCES = {
   mirror_frozen_no_access:
     '{task} stopped updating in {project}: you can no longer see the original',
   moved_project: '{actor} moved {task} to {project}',
-  // KD-62 (one row per person; bulk_job_done: to the person who moved them)
+  // KD-62, KD-63 (one row per person; bulk_job_done: to the person who did it, per action)
   moved_tasks: '{actor} moved {n} tasks to {project}',
   bulk_moved: 'Moved {n} tasks to {project}',
   bulk_moved_some: 'Moved {n} of {m} tasks to {project}',
+  bulk_copied: 'Copied {n} tasks to {project}',
+  bulk_copied_some: 'Copied {n} of {m} tasks to {project}',
+  bulk_linked: 'Added {n} tasks to {project}',
+  bulk_linked_some: 'Added {n} of {m} tasks to {project}',
   daily_summary: 'Your day: {counts}',
   // M4 (16.3 "M4 Inbox and push sentences"). {rule} = meta.ruleName.
   assigned_by_rule: 'Automation "{rule}" assigned you {task}',

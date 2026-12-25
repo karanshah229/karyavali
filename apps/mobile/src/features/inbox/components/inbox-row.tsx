@@ -1,4 +1,4 @@
-import { Bell, FolderInput, Mail, MailOpen, Phone, Sun } from 'lucide-react-native';
+import { Bell, Copy, FolderInput, Layers, Mail, MailOpen, Phone, Sun } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import ReanimatedSwipeable, {
@@ -30,7 +30,14 @@ import {
 } from '../domain/inbox-view';
 import { IS } from '../strings';
 
-const TILES = { bell: Bell, sun: Sun, phone: Phone, move: FolderInput } as const;
+const TILES = {
+  bell: Bell,
+  sun: Sun,
+  phone: Phone,
+  move: FolderInput,
+  copy: Copy,
+  link: Layers,
+} as const;
 
 type InboxRowProps = {
   item: InboxDoc;

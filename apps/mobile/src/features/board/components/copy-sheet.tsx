@@ -1,5 +1,4 @@
 import * as Haptics from 'expo-haptics';
-import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import * as React from 'react';
 import { ActivityIndicator, ScrollView, TextInput, View } from 'react-native';
 
@@ -9,7 +8,6 @@ import { FormField } from '@/components/form-field';
 import { ListRow, ListSection } from '@/components/list-row';
 import { ControlledSheet } from '@/components/ui/action-sheet';
 import { Button } from '@/components/ui/button';
-import { Icon } from '@/components/ui/icon';
 import { SheetFooter, SheetHeader } from '@/components/ui/sheet-header';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -17,16 +15,15 @@ import {
   copyTask,
   firstOpenTasks,
   useBoardTasks,
-  useProjectRole,
   useProjects,
   type ProjectDoc,
   type TaskDoc,
 } from '@/data';
-import { ProjectIcon } from '@/features/projects/components/project-icon';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
 import { useSubmitKeys } from '@/lib/submit-keys';
 
+import { CopyTarget } from './copy-target';
 import {
   copyAssigneesHint,
   copyFieldsNote,
@@ -66,7 +63,6 @@ export function CopySheet({
   const projects = useProjects().data;
   const [title, setTitle] = React.useState(task.title);
   const [targetId, setTargetId] = React.useState<string | null>(null);
-  const [pickingProject, setPickingProject] = React.useState(false);
   const [withSubtasks, setWithSubtasks] = React.useState(true);
   const [withChecklist, setWithChecklist] = React.useState(true);
   const [withAssignees, setWithAssignees] = React.useState(false);
@@ -77,7 +73,6 @@ export function CopySheet({
     if (open) {
       setTitle(task.title);
       setTargetId(null);
-      setPickingProject(false);
       setWithSubtasks(true);
       setWithChecklist(true);
       setWithAssignees(false);
@@ -156,37 +151,7 @@ export function CopySheet({
             />
           </FormField>
 
-          {/* The choices continue the Project row's group, under inset hairlines (O1, O2). */}
-          <ListSection>
-            <ListRow
-              testID={TestIds.copy.project}
-              title={LS.copy.project}
-              value={target?.name ?? ''}
-              onPress={() => setPickingProject((v) => !v)}
-              expanded={pickingProject}
-              accessibilityLabel={`${LS.copy.project}, ${target?.name ?? ''}`}
-              trailing={
-                <Icon
-                  as={pickingProject ? ChevronUp : ChevronDown}
-                  size="md"
-                  className="text-muted-foreground"
-                />
-              }
-            />
-            {pickingProject
-              ? projects.map((p) => (
-                  <CopyProjectOption
-                    key={p.id}
-                    project={p}
-                    selected={p.id === target?.id}
-                    onPick={() => {
-                      setTargetId(p.id);
-                      setPickingProject(false);
-                    }}
-                  />
-                ))
-              : null}
-          </ListSection>
+          <CopyTarget key={String(open)} target={target} onPick={setTargetId} />
 
           {waiting || subtasks.length > 0 || checklistCount > 0 || task.assigneeIds.length > 0 ? (
             <ListSection header={LS.copy.include}>
@@ -266,30 +231,5 @@ export function CopySheet({
         </Button>
       </SheetFooter>
     </ControlledSheet>
-  );
-}
-
-/** One project in the "Project" menu: only where you are Owner or Member (unarchived). */
-function CopyProjectOption({
-  project,
-  selected,
-  onPick,
-}: {
-  project: ProjectDoc;
-  selected: boolean;
-  onPick(): void;
-}) {
-  const { permissions } = useProjectRole(project);
-  if (project.archived || !permissions.editTasks) return null;
-  return (
-    <ListRow
-      testID={TestIds.copy.projectOption(project.id)}
-      title={project.name}
-      avatar={
-        <ProjectIcon name={project.name} color={project.color} avatar={project.avatar} size={24} />
-      }
-      selected={selected}
-      onPress={onPick}
-    />
   );
 }
