@@ -1,6 +1,6 @@
 # KD-87 · Get photos ready before adding them
 
-**Task:** KD-87 · **Status:** In review · **Started:** 2026-12-26 · **PR:** (link) · **Approved:** (date)
+**Task:** KD-87 · **Status:** In review · **Started:** 2026-12-26 · **PR:** [#78](https://github.com/karanshah229/karyavali/pull/78) · **Approved:** (date)
 
 After you take or choose photos, a new screen lets you crop, rotate, draw, write, point and hide things before they are
 added. It works on phone and web, and needs no new Android build. Voice notes can follow in 2027. Video stays out.
