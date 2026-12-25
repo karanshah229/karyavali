@@ -8,6 +8,7 @@ import { db } from '../lib/admin';
 import { resolveActor } from '../audit/diff';
 import { writeAuditEvents } from '../audit/service';
 import { MoveError, moveTaskToProject } from '../tasks/move';
+import { retried, Steps } from '../lib/events';
 import { diffTimeLog, syncTimeTotals } from '../time/service';
 import { runDigest, syncDigestNextAt } from '../notify/digest';
 import { copiedByMove } from './tasks';
@@ -54,17 +55,20 @@ export const moveTask = onCall(
  * entry", "deleted a time entry") and the task's totals. Never notified.
  */
 export const onTimeLogWrite = onDocumentWritten(
-  'projects/{projectId}/tasks/{taskId}/timeLogs/{logId}',
-  async (event) => {
+  { document: 'projects/{projectId}/tasks/{taskId}/timeLogs/{logId}', retry: true },
+  retried('onTimeLogWrite', async (event) => {
     const { projectId, taskId, logId } = event.params;
     const before = event.data?.before.data() ?? null;
     const after = event.data?.after.data() ?? null;
     const firestore = db();
     const taskRef = firestore.doc(`${COL.projects}/${projectId}/${COL.tasks}/${taskId}`);
-    // KD-36: removed with a project an account deletion is deleting: nothing to record.
-    if (before && !after && (await projectGoingById(firestore, projectId))) return;
-    const copied = !before && !!after && (await copiedByMove(taskRef, after.createdAt));
-    if (!copied)
+    // KD-36: a project that is gone or being deleted, or a task that is gone: nothing to record.
+    if (await projectGoingById(firestore, projectId)) return;
+    const task = await taskRef.get();
+    if (!task.exists) return;
+    const steps = new Steps({ projectId, taskId, logId, eventId: event.id });
+    await steps.run('history', async () => {
+      if (!before && !!after && copiedByMove(task, after.createdAt)) return;
       await writeAuditEvents(
         firestore,
         projectId,
@@ -73,8 +77,10 @@ export const onTimeLogWrite = onDocumentWritten(
         resolveActor(before, after, 'personId'),
         diffTimeLog(logId, before, after),
       );
-    await syncTimeTotals(firestore, projectId, taskId);
-  },
+    });
+    await steps.run('totals', () => syncTimeTotals(firestore, projectId, taskId));
+    steps.finish();
+  }),
 );
 
 /** P7 Daily summary (E54): keep people/{pid}.digestNextAt in step with prefs and zone. */

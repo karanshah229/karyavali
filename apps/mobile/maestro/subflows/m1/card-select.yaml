@@ -3,6 +3,7 @@
 # Param: TITLE.
 appId: com.karyavali.app
 ---
+- runFlow: message-gone.yaml
 - longPressOn: '${TITLE}.*'
 - extendedWaitUntil:
     visible:

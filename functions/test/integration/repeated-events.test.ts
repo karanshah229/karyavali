@@ -6,7 +6,7 @@
 import './no-triggers';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { getDatabase } from 'firebase-admin/database';
-import { FieldValue, Timestamp, type DocumentSnapshot } from 'firebase-admin/firestore';
+import { Timestamp } from 'firebase-admin/firestore';
 import { defaultColumns, presenceKey, presencePaths, relationDocId } from '@karyavali/shared';
 import { onRelationWrite } from '../../src/handlers/relations';
 import { onTaskWrite } from '../../src/handlers/tasks';
@@ -15,67 +15,15 @@ import { deliver as notify, syncUnread } from '../../src/notify/service';
 import type { NotifyEvent } from '../../src/notify/plan';
 import { assignTaskNumber } from '../../src/projects/service';
 import { cleanup, db } from './helpers';
+import { ANN, BOB, change, run, taskDoc, ts, type Doc, type Event } from './repeated-helpers';
 
-type Doc = Record<string, unknown>;
-const ANN = 'ann';
-const BOB = 'bob';
 let n = 0;
 let P = '';
-const ts = () => FieldValue.serverTimestamp();
 const task = (id: string) => db.doc(`projects/${P}/tasks/${id}`);
 const data = async (id: string): Promise<Doc> => (await task(id).get()).data() ?? {};
 
-const taskDoc = (o: Doc = {}): Doc => ({
-  kind: 'task',
-  title: 'Paint wall',
-  description: '',
-  columnId: 'todo',
-  statusCategory: 'open',
-  order: 'a0',
-  priority: null,
-  tagIds: [],
-  assigneeIds: [],
-  responsibleIds: [ANN],
-  ancestorIds: [],
-  completion: { mode: 'any', doneBy: {} },
-  creatorId: ANN,
-  archived: false,
-  deletedAt: null,
-  parentId: null,
-  createdAt: ts(),
-  updatedAt: ts(),
-  lastModifiedBy: ANN,
-  ...o,
-});
-
-interface Event {
-  id: string;
-  path: string;
-  before: DocumentSnapshot;
-  after: DocumentSnapshot;
-  time?: string;
-}
-
-/** Make a change and return its event, not delivered yet. */
-async function change(path: string, write: Doc | null, merge = true): Promise<Event> {
-  const ref = db.doc(path);
-  const before = await ref.get();
-  if (!write) await ref.delete();
-  else if (before.exists && merge) await ref.update({ updatedAt: ts(), ...write });
-  else await ref.set(write);
-  return { id: `ev-${++n}`, path, before, after: await ref.get() };
-}
 const changeTask = (id: string, write: Doc | null) => change(`projects/${P}/tasks/${id}`, write);
 
-const run = (fn: { run: (e: never) => unknown }, e: Event, params: Doc) =>
-  Promise.resolve(
-    fn.run({
-      id: e.id,
-      time: e.time ?? new Date().toISOString(),
-      params,
-      data: { before: e.before, after: e.after },
-    } as never),
-  );
 const deliver = (e: Event) => run(onTaskWrite, e, { projectId: P, taskId: e.path.split('/')[3] });
 const deliverLink = (e: Event) =>
   run(onRelationWrite, e, {

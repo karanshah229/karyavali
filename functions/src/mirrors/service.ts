@@ -20,7 +20,7 @@ import { COL, type Column, type TaskSource } from '@karyavali/shared';
 import type { Actor, AuditDraft, DocData } from '../audit/diff';
 import { writeAuditEvents } from '../audit/service';
 import { projectInfo } from '../tasks/integrity';
-import { deliver } from '../notify/service';
+import { deliver, throwIfUndelivered } from '../notify/service';
 import {
   adderCanSee,
   mirrorCategoryFix,
@@ -95,12 +95,13 @@ async function tellFrozen(
   holder: DocumentData | null,
   actorId: string | null,
   eventKey: string,
+  retried: boolean,
 ): Promise<void> {
   const data: DocData = 'ref' in mirror ? mirror.data() : mirror.data;
   const holderId = 'ref' in mirror ? holderOf(mirror) : mirror.holderId;
   const adder = data.creatorId;
   if (typeof adder !== 'string' || !adder || adder === actorId) return;
-  await deliver(
+  const told = await deliver(
     db,
     [
       {
@@ -119,8 +120,11 @@ async function tellFrozen(
     ],
     { eventKey: `${eventKey}_frozen_${holderId}_${mirror.id}` },
   ).catch((err: unknown) => {
+    if (retried) throw err;
     logger.error('mirror frozen notification failed', { mirror: mirror.id, error: String(err) });
+    return [];
   });
+  if (retried) throwIfUndelivered(told);
 }
 
 /** Keep `mirrorCount` (live, not deleted Linked tasks) on the original. */
@@ -156,6 +160,8 @@ export async function refreshMirrorsOf(
     eventKey: string;
     mirrors?: QueryDocumentSnapshot[];
     cache?: ProjectCache;
+    /** The caller's event comes again after an error: throw when someone could not be told. */
+    retried?: boolean;
   },
 ): Promise<{ refreshed: number; live: number }> {
   const mirrors = input.mirrors ?? (await mirrorsOfSource(db, input.source));
@@ -176,7 +182,7 @@ export async function refreshMirrorsOf(
     if (!plan.update) continue;
     // Told first (once per event): after a stop here the repeated event still finds it to do.
     if (plan.froze && m.get('deletedAt') == null)
-      await tellFrozen(db, m, plan.froze, holder, input.actorId, input.eventKey);
+      await tellFrozen(db, m, plan.froze, holder, input.actorId, input.eventKey, !!input.retried);
     await m.ref.update(plan.update);
     refreshed++;
   }
@@ -190,6 +196,7 @@ export async function refreshMirrorsOfProject(
   projectId: string,
   project: DocData | null,
   eventKey: string,
+  retried = false,
 ): Promise<number> {
   const snap = await db.collectionGroup(COL.tasks).where('source.projectId', '==', projectId).get();
   const byTask = new Map<string, QueryDocumentSnapshot[]>();
@@ -210,6 +217,7 @@ export async function refreshMirrorsOfProject(
       eventKey,
       mirrors,
       cache,
+      retried,
     });
     n += r.refreshed;
   }

@@ -330,6 +330,7 @@ async function handleTaskWrite(event: TaskEvent): Promise<void> {
         sourceProject: projectData,
         actorId: personActor.actorId,
         eventKey: event.id,
+        retried: true,
       });
   });
 
@@ -485,12 +486,8 @@ function hasLinkedTasks(before: Record<string, unknown>, after: Record<string, u
  * A subcollection doc created by moveTask (copied with its original
  * createdAt, before the task's movedFrom.at): its History is already copied.
  */
-export async function copiedByMove(
-  taskRef: DocumentReference,
-  createdAt: unknown,
-): Promise<boolean> {
+export function copiedByMove(task: DocumentSnapshot, createdAt: unknown): boolean {
   if (!(createdAt instanceof Timestamp)) return false;
-  const task = await taskRef.get();
   const at = task.get('movedFrom.at') as unknown;
   return at instanceof Timestamp && createdAt.toMillis() <= at.toMillis();
 }
@@ -540,8 +537,8 @@ async function settleCollaboration(
  * newly added mentions on an edit.
  */
 export const onCommentWrite = onDocumentWritten(
-  'projects/{projectId}/tasks/{taskId}/comments/{commentId}',
-  async (event) => {
+  { document: 'projects/{projectId}/tasks/{taskId}/comments/{commentId}', retry: true },
+  retried('onCommentWrite', async (event) => {
     const { projectId, taskId, commentId } = event.params;
     const before = event.data?.before.data() ?? null;
     const after = event.data?.after.data() ?? null;
@@ -553,62 +550,67 @@ export const onCommentWrite = onDocumentWritten(
       .doc(projectId)
       .collection(COL.tasks)
       .doc(taskId);
-    if (!before && (await copiedByMove(taskRef, after.createdAt))) return;
+    // As they are now: a late event must not record or send what is gone.
+    const [project, task, comment] = await firestore.getAll(
+      firestore.collection(COL.projects).doc(projectId),
+      taskRef,
+      taskRef.collection(COL.comments).doc(commentId),
+    );
+    if (!task || projectGoing(project?.data())) return;
+    if (!before && copiedByMove(task, after.createdAt)) return;
+    const steps = new Steps({ projectId, taskId, commentId, eventId: event.id });
     let parentAuthorId: string | null = null;
-    const parentCommentId = (!before && after ? after.parentCommentId : null) as unknown;
+    const parentCommentId = (!before ? after.parentCommentId : null) as unknown;
     if (typeof parentCommentId === 'string' && parentCommentId) {
       const parent = await taskRef.collection(COL.comments).doc(parentCommentId).get();
       const a = parent.get('authorId') as unknown;
       parentAuthorId = typeof a === 'string' ? a : null;
     }
     const drafts = diffComment(commentId, before, after, parentAuthorId);
-    await writeAuditEvents(
-      firestore,
-      projectId,
-      taskId,
-      event.id,
-      resolveActor(before, after, 'authorId'),
-      drafts,
-    );
-    const deletedNow = before && before.deletedAt == null && (!after || after.deletedAt != null);
-    if (deletedNow && typeof before.authorId === 'string' && typeof before.body === 'string')
-      await saveDeletedCommentText(
-        firestore,
-        before.authorId,
-        { projectId, taskId, commentId },
-        before.body,
-      );
-
-    try {
-      if (!before && after && typeof after.authorId === 'string')
-        await notifyNewComment(firestore, {
-          eventId: event.id,
+    // A task that is gone or moved away has its History elsewhere, or none.
+    await steps.run('history', async () => {
+      if (task.exists && !isSet(task.get('movedTo')))
+        await writeAuditEvents(
+          firestore,
           projectId,
           taskId,
-          commentId,
-          comment: after,
+          event.id,
+          resolveActor(before, after, 'authorId'),
+          drafts,
+        );
+    });
+    await steps.run('deleted text', async () => {
+      const deletedNow = before && before.deletedAt == null && after.deletedAt != null;
+      if (deletedNow && typeof before.authorId === 'string' && typeof before.body === 'string')
+        await saveDeletedCommentText(
+          firestore,
+          before.authorId,
+          { projectId, taskId, commentId },
+          before.body,
+        );
+    });
+    await steps.run('notifications', async () => {
+      const now = comment?.data();
+      if (!now || isSet(now.deletedAt)) return;
+      const mentioned = (ids: unknown) =>
+        ((ids ?? []) as string[]).filter((id) => ((now.mentionIds ?? []) as string[]).includes(id));
+      const info = { eventId: event.id, projectId, taskId, commentId };
+      if (!before && typeof after.authorId === 'string')
+        await notifyNewComment(firestore, {
+          ...info,
+          // People mentioned by an edit since are told by the event of that edit.
+          comment: { ...after, body: now.body, mentionIds: mentioned(after.mentionIds) },
           parentAuthorId,
         });
       const edited = drafts.find((d) => d.type === 'comment_edited');
-      const added = (edited?.meta?.addedMentionIds ?? []) as string[];
-      if (after && edited && added.length)
-        await notifyAddedMentions(firestore, {
-          eventId: event.id,
-          projectId,
-          taskId,
-          commentId,
-          comment: after,
-          addedMentionIds: added,
-        });
-    } catch (err) {
-      logger.error('comment notifications failed', {
-        projectId,
-        taskId,
-        commentId,
-        error: String(err),
+      await notifyAddedMentions(firestore, {
+        ...info,
+        comment: { ...after, body: now.body, mentionIds: now.mentionIds },
+        addedMentionIds: mentioned(edited?.meta?.addedMentionIds),
       });
-    }
-  },
+    });
+    steps.finish();
+  }),
 );
 
 /**

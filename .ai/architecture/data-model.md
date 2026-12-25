@@ -618,7 +618,7 @@ Kept: tasks, comments, reactions, attachments, time logs and History they wrote 
 
 ### Events are tried again (KD-48)
 
-`onTaskWrite`, `onInboxWrite`, `onRelationWrite` and `onAttachmentWrite` have `retry: true`: an event whose function fails, crashes or gets no instance is delivered again, with waits of 10 seconds up to 10 minutes. `functions/src/lib/events.ts` ends events older than an hour and errors that cannot pass (a wrong request, a bug), both with an error in the log. So these handlers must give the same result when an event comes **twice** or **late**:
+`onTaskWrite`, `onInboxWrite`, `onRelationWrite`, `onAttachmentWrite`, `onCommentWrite`, `onMemberWrite`, `onProjectWrite` and `onTimeLogWrite` have `retry: true`: an event whose function fails, crashes or gets no instance is delivered again, with waits of 10 seconds up to 10 minutes. `functions/src/lib/events.ts` ends events older than an hour and errors that cannot pass (a wrong request, a bug), both with an error in the log. So these handlers must give the same result when an event comes **twice** or **late**:
 
 | What | How |
 |---|---|
@@ -627,11 +627,16 @@ Kept: tasks, comments, reactions, attachments, time logs and History they wrote 
 | Bulk change | A part per task. If sending fails, the same round is sent again: who has their row gets no second one |
 | The task's own derived fields | Written only on the version the event is about; if the task changed since, worked out again from the task as it is now |
 | Delete and restore of subtasks, presence access, Relations, Linked tasks | Follow the documents as they are now, never the event's older copy |
-| Totals (subtasks, open blockers, unread, people on the project card) | Counted again after writing, until nothing changes |
+| Totals (subtasks, open blockers, unread, people on the project card, time spent) | Counted again after writing, until nothing changes |
 | Next repeat | One per series and index; a second run writes what is missing (History, Linked tasks) |
 | Rules | One run record per event, rule and task, kept for a day |
+| Comments | A comment deleted since is sent to no one; the text and the mentions are those it has now |
+| People of a project | Someone who left since is not told, not made active and not let in again; a rule naming someone who is back stays on |
+| Project settings | A Status, tag, field or option that is back since is left alone; tasks go to a Status that still exists; presence lists and Linked tasks take the project as it is now |
 
-A step that fails does not stop the others; the event fails at the end. A new step in one of these handlers needs a test in `functions/test/integration/repeated-events.test.ts`.
+Where a step changes something and tells someone, it tells first: the row is written once per event, and a repeated event still finds the change to do. When the project is gone or being deleted, an event writes nothing.
+
+A step that fails does not stop the others; the event fails at the end. A new step in one of these handlers needs a test in `functions/test/integration/repeated-events.test.ts` (tasks, Relations) or `repeated-events-settings.test.ts` (the rest).
 
 **Short numbers.** All of a project's numbers come from `nextNumber`. Tasks that wait in one instance are numbered together, up to 200 in one transaction (`assignTaskNumber`).
 

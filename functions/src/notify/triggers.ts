@@ -194,7 +194,9 @@ export async function notifyNewComment(
     meta: taskMeta(task, projectSnap.data() ?? null),
   });
   if (events.length === 0) return 0;
-  return (await deliver(db, events, { eventKey: input.eventId, sender: input.sender })).length;
+  const r = await deliver(db, events, { eventKey: input.eventId, sender: input.sender });
+  throwIfUndelivered(r);
+  return r.length;
 }
 
 /** A comment edit added mentions: tell the newly mentioned people (they can see the task). */
@@ -237,7 +239,9 @@ export async function notifyAddedMentions(
       meta: taskMeta(task, projectSnap.data() ?? null),
     },
   );
-  return (await deliver(db, events, { eventKey: input.eventId, sender: input.sender })).length;
+  const r = await deliver(db, events, { eventKey: input.eventId, sender: input.sender });
+  throwIfUndelivered(r);
+  return r.length;
 }
 
 /** Open tasks of a project ("You're a Member. 4 open tasks."). */
@@ -311,7 +315,9 @@ export async function notifyMemberWrite(
     };
   }
   if (!e) return 0;
-  return (await deliver(db, [e], { eventKey: input.eventId, sender: input.sender })).length;
+  const r = await deliver(db, [e], { eventKey: input.eventId, sender: input.sender });
+  throwIfUndelivered(r);
+  return r.length;
 }
 
 /** Callables (leave, remove, transfer): one project event for one person. */

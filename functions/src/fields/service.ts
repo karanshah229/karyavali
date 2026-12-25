@@ -22,7 +22,7 @@ import { bulkStamp } from '../tasks/service';
 type Defs = Record<string, FieldDef<unknown>>;
 type Doc = Record<string, unknown>;
 
-function defsOf(d: Doc | null): Defs {
+export function defsOf(d: Doc | null | undefined): Defs {
   const v = d?.fieldDefs;
   return v && typeof v === 'object' ? (v as Defs) : {};
 }
