@@ -158,7 +158,9 @@ menu, not at startup.
   SDK upgrade, a config plugin, a permission, `app.config.ts` fields that end up in the native
   project. Installed builds then never get an update they can't run.
 - **When it applies.** A release build checks at launch, downloads in the background and uses the
-  update from the next cold start. Seeing it can take two cold starts.
+  update from the next cold start. Seeing it can take two cold starts. An update marked critical
+  (`extra.criticalUpdate` in `app.config.ts`) also shows the "Update ready" sheet in the running app
+  (KD-67; when to raise the number: `.ai/process/play-store.md`, Release track).
 - **Why the scripts.** `eas update` bundles on this machine and bakes `app.config.ts` into the
   update (`extra.appEnv` picks the Firebase project in the JavaScript), and that file defaults to
   dev. `scripts/eas-update.mjs` sets `APP_ENV`, the channel and the EAS environment together, so a
@@ -178,9 +180,11 @@ menu, not at startup.
 ### Release steps
 
 1. Gates pass (`npm run check`, device pass, web checks as usual).
-2. JavaScript-only change for a version that is already installed: `npm run update:prod -- --message "<version, tickets>"`.
+2. Critical fix (`.ai/process/play-store.md`, Release track): raise `extra.criticalUpdate` in
+   `app.config.ts` by 1 and commit it.
+3. JavaScript-only change for a version that is already installed: `npm run update:prod -- --message "<version, tickets>"`.
    Check it on a phone with the prod build first: two cold starts.
-3. Native change (or a new version): bump `version` in `app.config.ts` and `package.json`, then
+4. Native change (or a new version): bump `version` in `app.config.ts` and `package.json`, then
    `npm run build:eas:prod-apk` (APK for the circle) and, for Play, `npm run build:eas:prod`.
    Check the signer SHA-1, install, then hand the APK out as before.
 

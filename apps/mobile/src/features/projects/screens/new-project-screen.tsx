@@ -36,6 +36,7 @@ import {
 import { useRouter } from '@/hooks/use-router';
 import { fmt, S } from '@/i18n';
 import { useBackHandler } from '@/lib/back-layer';
+import { useInProgress } from '@/lib/in-progress';
 import { shortcutHint, useSubmitKeys } from '@/lib/submit-keys';
 
 import { ProjectColorPicker } from '../components/project-color-picker';
@@ -96,6 +97,7 @@ export function NewProjectScreen() {
     navigation.setOptions({ gestureEnabled: !dirty });
   }, [navigation, dirty]);
 
+  useInProgress(true);
   // Back walks back through the template pages, then asks before dropping a typed name.
   useBackHandler(page !== 'form' || dirty, () => {
     if (page === 'form') setDiscardOpen(true);

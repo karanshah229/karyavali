@@ -28,6 +28,7 @@ import type { PeoplePickerResult } from '@/features/members/components/people-pi
 import { resolvePeople } from '@/features/members/data/invites';
 import { requestPriming } from '@/features/notifications/priming';
 import { fmt, S } from '@/i18n';
+import { useInProgress } from '@/lib/in-progress';
 import { useAuthStore } from '@/stores/auth';
 
 import { DetailSkeleton, TaskDetail, type TaskDraftController } from './task-detail-screen';
@@ -95,6 +96,8 @@ function NewTaskDraft({
   const boardTasks = useBoardTasks(project?.id ?? null).data;
 
   const [created, setCreated] = React.useState<Created | null>(null);
+  // Nothing is written before the first title.
+  useInProgress(!created);
   const live = useTask(created?.projectId, created?.taskId).data;
 
   // Read by `create`, which can run from the title's unmount flush (leaving the screen).

@@ -44,6 +44,7 @@ import { useRouter } from '@/hooks/use-router';
 import { fmt, formatNumber, plural } from '@/i18n';
 import { section } from '@/i18n/section';
 import { useBackHandler } from '@/lib/back-layer';
+import { useInProgress } from '@/lib/in-progress';
 import { useSubmitKeys } from '@/lib/submit-keys';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
@@ -301,6 +302,7 @@ export function ImportScreen() {
     if (prev) setStep(prev);
   }, [step, steps]);
 
+  useInProgress(true);
   // Back goes one step back, and asks first when that would drop the picked file.
   useBackHandler(step === 'file' ? !!picked : step !== 'importing', () =>
     step === 'file' ? setDiscardOpen(true) : back(),

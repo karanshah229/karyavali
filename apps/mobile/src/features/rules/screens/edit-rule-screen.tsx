@@ -57,6 +57,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useRouter } from '@/hooks/use-router';
 import { fmt, formatTimeAgo, plural } from '@/i18n';
 import { useBackHandler } from '@/lib/back-layer';
+import { useInProgress } from '@/lib/in-progress';
 import { useSubmitKeys } from '@/lib/submit-keys';
 import { cn } from '@/lib/utils';
 
@@ -235,6 +236,7 @@ function Editor({
   React.useEffect(() => {
     navigation.setOptions({ gestureEnabled: !dirty && page.kind === 'root' });
   }, [navigation, dirty, page.kind]);
+  useInProgress(!readOnly);
   useBackHandler(page.kind !== 'root' || (dirty && !readOnly), () => {
     if (!leaving.current) cancel();
   });

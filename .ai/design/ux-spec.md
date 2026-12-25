@@ -252,6 +252,7 @@ ID prefixes: O onboarding, S shell, P profile, T tasks, J projects, X search, I 
 | J12 | Members | Roles, remove, leave, transfer ownership | Facepile; J5 | Push | M2 |
 | P7 | Notifications | Push toggles, reminder lead time | P1 | Push | M2 |
 | P8 | Number changed | Choose what happens to old-number tasks | Contacts refresh detects change; Inbox item | Sheet (medium, not swipe-dismissable) | M2 |
+| P18 | Update ready (KD-67) | Restart on a critical over-the-air update | By itself, once such an update is downloaded (12.17) | Sheet (small) | after M4 |
 | T14 | Attachment viewer | Full-screen slideshow of all the task's attachments: photos full size, files as a card with "Open" (system preview) (KD-33) | Attachment tile; comment thumbnail; cover | Full-screen modal | M2 |
 | J13 | Member history | Membership events of one project | J12 "Show all" | Push | M2 |
 | — | Saved filters | Save and reuse filters | J4 "Save filter"; My Tasks "Save current view" | Chips in J3; items in the My Tasks menu; name dialog (12.14) | M2 |
@@ -1977,6 +1978,28 @@ testIDs: `search.task-only-chip-{taskId}`; J3 `project.facepile`, `filters.assig
 | Never pushed | Reactions; relations; attachments added outside a comment; role changes; removal; unassignment; someone leaving; part done in Everyone mode. These either go to the Inbox only or nowhere (16.3) |
 | Badge | iOS app badge = unread Inbox rows, sent in the payload |
 
+### 12.17 P18 Update ready (sheet)  KD-67
+
+Over-the-air updates stay silent: downloaded at start, used the next time the app is opened. Only an update marked **critical** (`process/play-store.md`, Release track) asks. Android app only.
+
+```
+  Update ready
+  This update fixes an important problem. Restarting takes a few seconds.
+
+  [ Restart now ]
+      Later
+```
+
+| Aspect | Spec |
+|---|---|
+| Which updates | The downloaded update's `extra.criticalUpdate` is higher than the running one's. So a normal update that follows a missed critical one asks too |
+| Looking for one | At app start (3 seconds after the first screen, so it never slows it) and on each return from the background, at most every 15 minutes. The sheet comes only after the whole download, so the restart is quick and works offline. A failed check or download shows nothing; the next check tries again |
+| Restart now | Restarts the app on the update. Never without this tap |
+| Later | Also the scrim and Android's Back. The sheet comes back when the app returns from the background an hour or more after it, until the update is used. Closing and opening the app uses it as well |
+| Waits while | A text box has the focus or the keyboard is up; a sheet, menu or dialog is open; a form is open (new project, new task before its first title, edit rule, own WhatsApp template, import, add by phone number, edit profile, delete account), also one left open in another tab; files are picked but not sent, or a comment is being answered or edited; a card is dragged; an export is prepared; an attachment uploads. It shows about two seconds after the last of these ends |
+| Never | On sign-in and first-time setup, when signed out, on the web |
+| Preview | Dev app only: any page opened with `?preview=update-ready` shows the sheet without an update, for the screen tour and the accessibility check. Its buttons only close it |
+
 ---
 
 ## 12A. M3 screen specs
@@ -3578,6 +3601,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | P7 (M2) | Notifications | Notifications · Push notifications · Assignments / When someone assigns you a task or adds you to a project · Mentions and replies / When someone @mentions you or replies to your comment · Comments / New comments on tasks you're assigned to, created or commented on · Status changes / When tasks you're assigned to, created or commented on move to another status · Due date reminders · Reminders · Remind me · At due time · 1 hour before · 1 day before · More settings · Everything still shows up in your Inbox. |
 | P7 (M2) | Footnote / card | Tasks without a time are reminded at 9:00 on the due date (the day before with "1 day before"). · Get notified / Hear about assignments, mentions and replies. / Turn on notifications · Notifications are off / Turn them on in Settings to hear about assignments and mentions. / Open Settings |
 | P8 (M2) | Progress / result | {n} of {m} · Moving {n} tasks… · Moved {n} tasks to {name}'s new number. · Will finish when you're online. · Couldn't move the tasks. Try again. |
+| P18 (KD-67) | All | Update ready · This update fixes an important problem. Restarting takes a few seconds. · Restart now · Later |
 | Welcome card (M2) | Dormant first sign-in | {name} shared work with you · {n} people shared work with you · {name} added you to {project} · {name} assigned you {task} · {name} mentioned you on {task} · and {n} more in your Inbox · Open Inbox · Got it |
 | Invite (M2) | Share sheet texts | See the 12.13 table (project, task, general) |
 | X1 (M2) | Empty body | Find tasks and projects, including tasks shared with you. |

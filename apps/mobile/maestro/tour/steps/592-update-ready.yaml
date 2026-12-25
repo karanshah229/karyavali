@@ -1,0 +1,16 @@
+# Tour step (KD-67): the "Update ready" sheet. No real update is needed: in the dev app any page
+# opened with ?preview=update-ready shows it, and its buttons only close it.
+# Starts with a fresh launch as the tour user, so it also runs on its own (KV_TOUR_STEPS).
+appId: com.karyavali.app
+---
+- runFlow: ../../subflows/as-user-4.yaml
+- openLink: karyavali:///profile/about?preview=update-ready
+- extendedWaitUntil:
+    visible:
+      id: 'update-ready.sheet'
+    timeout: 30000
+- assertVisible:
+    id: 'update-ready.restart'
+- assertVisible:
+    id: 'update-ready.later'
+- waitForAnimationToEnd

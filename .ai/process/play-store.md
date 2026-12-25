@@ -198,6 +198,11 @@ The screenshots are web captures at a phone size: the same screens as the Androi
 - Track: Closed testing, a track named like LendShelf's ("Alpha"), countries: India only (sign-in SMS is allowed to India only on prod). Testers: an email list "Karyavali testers" with only the owner's account for now (as LendShelf), and the feedback email `karanshah229+karyavali@gmail.com`. More testers (12 or more for the production gate) are added by the owner later.
 - Release notes (en-IN or en-GB, under 500 characters), e.g. "First release on Google Play. Projects, tasks and Views (Board, List, Table, Calendar, Swimlanes), comments, attachments, reminders and sharing over WhatsApp."
 - Each later release: JavaScript-only fixes reach Play installs through `npm run update:prod` like the sideloaded ones. A native change bumps `version`, then `npm run build:eas:prod` and upload the new AAB to the same track; deploy hosting and functions as usual.
+- **Critical fix in the release (KD-67)?** Then, before `npm run update:prod`, raise `extra.criticalUpdate` in `apps/mobile/app.config.ts` by 1 and commit it with the release. Phones that run a lower number get the "Update ready" sheet once the update is downloaded (ux-spec 12.17); all other updates stay silent.
+  - Critical means: data loss; a security or privacy problem; a crash or being unable to sign in; an app version that no longer works with the server. Nothing else.
+  - Never lower the number or set it back to 0: later releases keep it, so someone who missed the critical update is still asked.
+  - Rolling back a critical update that turned out bad: publish the fix as a new update with the number raised again. Republishing an older group brings back its lower number, so nobody is asked.
+  - It works from the first update that contains KD-67. It cannot ask for a new Play Store version (a native change).
 
 ## Play Console checklist
 

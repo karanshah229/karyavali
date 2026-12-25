@@ -27,6 +27,7 @@ import { signOutAndClear } from '@/features/session/firebase-session';
 import { useIsOnline } from '@/hooks/use-network';
 import { useRouter } from '@/hooks/use-router';
 import { fmt, plural } from '@/i18n';
+import { useInProgress } from '@/lib/in-progress';
 
 import {
   DeleteAccountError,
@@ -86,6 +87,7 @@ export function DeleteAccountScreen() {
   const owners = React.useMemo(() => plan?.handOver.map((p) => p.toPersonId) ?? [], [plan]);
   const people = usePersonDirectory(owners);
   const word = DAS.word;
+  useInProgress(true);
   const confirmed = isDeleteConfirmed(typed, word);
 
   const openConfirm = () => {

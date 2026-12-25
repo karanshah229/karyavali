@@ -3,6 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useInProgress } from '@/lib/in-progress';
+
 type FormScreenProps = {
   children: React.ReactNode;
   /** Primary action attached above the keyboard (ux-spec §14.4). */
@@ -25,6 +27,7 @@ const FOOTER_CLEARANCE = 96;
  */
 export function FormScreen({ children, footer, testID, topInset = false }: FormScreenProps) {
   const insets = useSafeAreaInsets();
+  useInProgress(true);
   return (
     <SafeAreaView testID={testID} className="flex-1 bg-background" edges={topInset ? ['top'] : []}>
       <KeyboardAwareScrollView

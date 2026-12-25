@@ -103,6 +103,11 @@ const SCREENS = {
   import: route('/profile/import'),
   templates: route('/profile/share-templates'),
   about: route('/profile/about'),
+  // KD-67: Android only; the dev web app shows its preview, with no real update.
+  'update-ready': async (page) => {
+    await route('/profile/about?preview=update-ready')(page);
+    await page.getByTestId('update-ready.sheet').waitFor();
+  },
   // KD-36 P17: the plan only (preview), and the typed confirmation; nothing is deleted.
   'delete-account': async (page) => {
     await route('/profile/delete-account')(page);

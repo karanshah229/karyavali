@@ -995,6 +995,12 @@ export const TestIds = {
     step: 'number-changed.step',
     done: 'number-changed.done',
   },
+  /** KD-67 Update ready */
+  updateReady: {
+    sheet: 'update-ready.sheet',
+    restart: 'update-ready.restart',
+    later: 'update-ready.later',
+  },
   /** M3 (mobile-m3-task): T20 Time spent (12A.13). Keys on T3 keep the `task.` prefix. */
   timeSpent: {
     row: 'task.time-row',
