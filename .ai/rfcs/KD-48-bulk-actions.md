@@ -401,7 +401,7 @@ Settled by the owner and logged in [features/decisions-log.md](../features/decis
 |---|---|---|---|---|
 | 1 | KD-56 · No limit on rule runs | Released | 25 Dec 2026, server only | `rules-resume.mjs` found no paused rules on prod |
 | 2 | KD-57 · Select, Change Status, Complete / Reopen (1, 2) | In review | | 1,000 tasks on the Pixel still to be measured |
-| 3 | KD-58 · Archive, Delete, Restore (9, 10, 11) | In review | | Not run on a phone yet |
+| 3 | KD-58 · Archive, Delete, Restore (9, 10, 11) | In review | | PR [#59](https://github.com/karanshah229/karyavali/pull/59). Not run on a phone yet |
 | 4 | KD-59 · Assign, Unassign, Unassign me (3, 4) | To do | | |
 | 5 | KD-60 · Due date, Priority, Tags, Pin (5, 6, 7, 8) | To do | | |
 | 6 | KD-61 · Nudge (12) | To do | | |
