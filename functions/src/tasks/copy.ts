@@ -26,7 +26,8 @@ export async function linkCopy(
   if (original.projectId === input.copy.projectId && original.taskId === input.copy.taskId)
     return false;
   const [orig, copy] = await Promise.all([taskNaming(db, original), taskNaming(db, input.copy)]);
-  if (!orig.exists) return false;
+  // The copy can be gone already (a job took it back, KD-63).
+  if (!orig.exists || !copy.exists) return false;
   const tasks = (p: string) => db.collection(COL.projects).doc(p).collection(COL.tasks);
   const now = FieldValue.serverTimestamp();
   const base = {

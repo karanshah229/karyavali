@@ -22,6 +22,12 @@ jest.mock('../data/bulk-pins', () => ({ pinMany: jest.fn() }));
 jest.mock('../hooks/use-bulk-move', () => ({
   useBulkMove: () => ({ allowed: false, pick: jest.fn(), element: null }),
 }));
+jest.mock('../hooks/use-bulk-copy', () => ({
+  useBulkCopy: () => ({ allowed: false, open: jest.fn(), element: null }),
+}));
+jest.mock('../hooks/use-bulk-link', () => ({
+  useBulkLink: () => ({ allowed: false, pick: jest.fn(), element: null }),
+}));
 jest.mock('@/features/tasks/data/nudge', () => ({ useNudgedTaskIds: () => new Set() }));
 const mockDate = jest.fn();
 let mockApplyDate: (kind: 'due', ms: number | null, hasTime: boolean) => void;

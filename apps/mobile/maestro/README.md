@@ -160,6 +160,7 @@ Same pattern as M1/M2a. First run on b5212f5 (2026-12-05); results and open app 
 | `kd77-see-subtasks.yaml` | m2a, task, two-user | KD-77: user 1 assigns a task with a subtask to Ravi Contact, who is not in the project; user 2 sees the subtask in the task (not in My Tasks), opens it read-only ("Subtask of …", "You can view this task."); KD-79: the project is in Projects ("Shared tasks · 2 open") and opens with those two tasks; unassigned, task and project are gone. Needs the KD-77 rules, index and functions on karyavali-dev |
 | `kd61-bulk-nudge.yaml` | m2b, board, two-user | KD-61: two tasks for Ravi Contact (user 2), ticked together: Nudge → "Nudged 1 person"; a third one with them the same day asks "Nudge about 1 of 3 tasks?"; user 2 has one Inbox row "… nudged you about 2 tasks in …" that opens the list of the two. Needs `nudgeTasks` on karyavali-dev |
 | `kd62-bulk-move.yaml` | m3, board | KD-62: three tasks ticked together, More → Move to project → "Move 3 tasks to …?" → "Moved 3 tasks to …"; the Inbox row with the result opens the other project, where they are. Needs `startBulkJob`, `onBulkJobRun` and the `bulkJobs` rules on karyavali-dev |
+| `kd63-bulk-copy-show.yaml` | m3, board | KD-63: two tasks ticked together, More → Make a copy → Project: the target → "Copy 2 tasks" → "Copied 2 tasks to …"; then More → Show in another project → the target → "Added 2 tasks to …" (the privacy alert does not show: nobody else is in it); the target has two tasks and two Linked tasks. Needs the KD-63 version of `startBulkJob`, `onBulkJobRun` and `onTaskWrite` on karyavali-dev |
 | `kd49-nudge-everyone.yaml` | m2b, project, two-user | KD-49: J3 ⋯ "Nudge everyone" dimmed with nothing to nudge; user 1 adds Ravi Contact as a Member and two tasks for him (one also for Not Joined Contact); the item says "Remind 1 person about their open tasks", the confirm "Nudge 1 person about 2 open tasks?" (Cancel sends nothing), Nudge → alert "Nudged 1 person" with the WhatsApp offer ("Not now"); the item and T3's Nudge are then dimmed; user 2 has ONE Inbox row "… nudged you about 2 tasks in …" that opens the project filtered to them |
 | `m3-views.yaml` | m3, board | More ▾ → Table (rows, "2 tasks"), Calendar ("No due date · 1"), Swimlanes, back to Board |
 | `m3-time-repeat.yaml` | m3, task | T20 30m from Add details (total, entry, T3 row); T21 Every day → "Repeats …"; complete → "Next one: …" and a new open card |
@@ -272,10 +273,13 @@ so the item opens the list without sending). Both projects are made once per dev
 never sends a nudge, so the item is never dimmed. Step 46 closes the list. Step 45's menu now
 also lists "Nudge everyone" (dimmed on Tour board: nobody else is assigned there).
 
-KD-60: `155-select-due` closes that picker and shows the Due date sheet for the two tasks (step 16 closes
+KD-60: `155-select-due` closes that picker and shows the Due date sheet for the two tasks (step 156 closes
 it). Nothing is saved. "Move by days" is only there when a task has a date, so the tour has no picture of it.
 
 KD-62 has no tour step: Move to project is a menu item, the project picker the tour already shows, an alert and a message.
+
+KD-63: `156-select-copy` closes that sheet and shows Make a copy for the two tasks (step 16 closes it). Nothing
+is copied. Show in another project is a menu item, the project picker the tour already shows, and alerts.
 
 KD-61 has no tour step: Nudge has no screen of its own (a button, a message, KD-49's WhatsApp list), and the tour never
 sends a nudge.

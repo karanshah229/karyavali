@@ -3,7 +3,8 @@
  * Two people on the web app against the local emulators, for access that no single test user shows:
  * someone assigned to a task, outside the project, sees all its subtasks and can't change them (KD-77),
  * and has the project in Projects, with only those tasks (KD-79). Then moving 250 tasks to another
- * project, a job of the server (KD-62): progress, the app closed meanwhile, a task that can't move.
+ * project, a job of the server (KD-62): progress, the app closed meanwhile, a task that can't move;
+ * and copies and Linked tasks of several tasks (KD-63).
  * The dev build runs with its Firebase addresses pointed at the emulators; every request to
  * a real Firebase project is refused. Rules and Functions are the ones in this checkout.
  *
@@ -524,6 +525,7 @@ try {
     });
     await asha.id('bulk.confirm').click();
     await say("Moved 2 tasks to Garden. 1 couldn't be moved.").waitFor({ timeout: 60_000 });
+    await asha.context.unroute('**/startBulkJob');
     await tasks.doc('a3').update({ archived: false });
     await asha.page.waitForTimeout(1000);
     await asha.page.getByText('Try again', { exact: true }).click();
@@ -535,6 +537,104 @@ try {
     await asha.id('bulk.confirm').click();
     await say('Moved to Garden').waitFor();
     assert.equal((await db.doc('projects/garden/tasks/a3').get()).exists, true);
+  });
+
+  // ---------- KD-63: Make a copy and Show in another project, as server jobs ----------
+  const tickAll = async (n) => {
+    await asha.page.goto(`${server.url}/project/books`);
+    await asha.id('project.screen').waitFor();
+    await asha.id('project.select-button').click();
+    await asha.id('bulk.select-all').click();
+    await asha.id('bulk.count').getByText(`${n} selected`).waitFor();
+  };
+  const more = async (testId) => {
+    await asha.page.waitForTimeout(400);
+    if ((await asha.id(testId).count()) === 0) await asha.id('bulk.more').click();
+    await asha.id(testId).click();
+    await asha.page.waitForTimeout(400);
+  };
+
+  await step('copies of many tasks, with their subtasks and assignees (KD-63)', async () => {
+    await seedProject('books', 'Books', 'BKS');
+    await seedProject('shed', 'Shed', 'SHD');
+    tasks = db.collection('projects/books/tasks');
+    for (let i = 0; i < 10; i += 1)
+      await write(`b${i}`, {
+        title: `Book ${i}`,
+        order: `a${i}x`,
+        ...(i < 2 ? { assigneeIds: [ravi.pid] } : {}),
+      });
+    for (const id of ['c1', 'c2'])
+      await write(id, { title: `Chapter ${id}`, parentId: 'b0', ancestorIds: ['b0'] });
+    await until(async () => (await tasks.get()).docs.every((d) => d.get('number')), 'numbers');
+    await tickAll(10);
+    await more('bulk.copy');
+    await asha.id('copy.project').click();
+    await asha.id('copy.project-option-shed').click();
+    await asha.id('copy.include-assignees').click();
+    await asha.page.getByText('People not in Shed get access to these tasks only.').waitFor();
+    await look(asha.page, 'copy-sheet');
+    await asha.id('copy.create').getByText('Copy 10 tasks').click();
+    await asha.id('bulk.bar').waitFor({ state: 'detached' });
+    await say('Copied 10 tasks to Shed').waitFor({ timeout: 60_000 });
+    const copies = await live('shed');
+    assert.equal(copies.length, 12, 'ten tasks and two subtasks');
+    assert.equal(new Set(copies.map((d) => d.get('number'))).size, 12, 'the same ID twice');
+    const parent = copies.find((d) => d.get('title') === 'Book 0');
+    for (const c of copies.filter((d) => d.get('title').startsWith('Chapter')))
+      assert.equal(c.get('parentId'), parent.id);
+    assert.equal((await live('books')).length, 12, 'the originals stay');
+    await ravi.page.goto(`${server.url}/inbox`);
+    await ravi.page
+      .getByText(/assigned you 2 tasks/)
+      .filter({ visible: true })
+      .first()
+      .waitFor();
+  });
+
+  await step('many tasks shown in another project; the privacy alert comes once', async () => {
+    // The alert is only for a project with other people.
+    await seedProject('barn', 'Barn', 'BRN');
+    await db.doc(`projects/barn/members/${ravi.pid}`).set({
+      ...{ role: 'viewer', state: 'active', via: 'invite' },
+      ...{ addedBy: asha.pid, addedAt: FieldValue.serverTimestamp() },
+    });
+    await db.doc('projects/barn').update({ memberIds: [asha.pid, ravi.pid] });
+    await tickAll(10);
+    await more('bulk.show-in');
+    await asha.id('project-picker.row-barn').waitFor();
+    assert.equal(await asha.id('project-picker.row-books').count(), 0, 'their own project');
+    await look(asha.page, 'show-in-pick-project');
+    await asha.id('project-picker.row-barn').click();
+    await asha.page.getByText('Show these tasks in Barn?').waitFor();
+    await look(asha.page, 'show-in-warning');
+    await asha.id('linked-warning.add').click();
+    await say('Added 10 tasks to Barn').waitFor({ timeout: 60_000 });
+    const linked = async () => (await live('barn')).filter((d) => d.get('kind') === 'mirror');
+    assert.equal((await linked()).length, 10);
+
+    // Again: no alert, and each says that it is there.
+    await tickAll(10);
+    await more('bulk.show-in');
+    await asha.id('project-picker.row-barn').click();
+    await say(/10 couldn't be added\./).waitFor({ timeout: 60_000 });
+    await say(/Book 0: that project shows it already/).waitFor();
+    assert.equal((await linked()).length, 10, 'shown twice');
+
+    // A Linked task can't be copied.
+    const own = { title: 'Barn door', order: 'a9z' };
+    tasks = db.collection('projects/barn/tasks');
+    await write('door', own);
+    await asha.page.goto(`${server.url}/project/barn`);
+    await asha.id('project.select-button').click();
+    await asha.id('bulk.select-all').click();
+    await asha.id('bulk.count').getByText('11 selected').waitFor();
+    await more('bulk.copy');
+    await asha
+      .id('bulk.copy-note')
+      .getByText(/10 are skipped/)
+      .waitFor();
+    await asha.id('copy.create').getByText('Copy 1 task').waitFor();
   });
 
   assert.deepEqual(errors, [], 'errors on the page');

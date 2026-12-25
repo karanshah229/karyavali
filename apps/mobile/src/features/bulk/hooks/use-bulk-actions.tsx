@@ -12,7 +12,9 @@ import {
 import type { TaskDoc } from '@/data';
 import { useAuthStore } from '@/stores/auth';
 
+import { useBulkCopy } from './use-bulk-copy';
 import { useBulkFields } from './use-bulk-fields';
+import { useBulkLink } from './use-bulk-link';
 import { useBulkMove } from './use-bulk-move';
 import { useBulkNudge } from './use-bulk-nudge';
 import { useBulkPeople } from './use-bulk-people';
@@ -53,6 +55,8 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
   );
   const nudge = useBulkNudge({ items, stop: selection.stop });
   const move = useBulkMove({ items, selection, tasksIn });
+  const copy = useBulkCopy({ items, selection, tasksIn });
+  const link = useBulkLink({ items, selection });
   const only = items.length === 1 ? (items[0] as BulkTask) : null;
   const kind = completeOrReopen(items.map((i) => i.task));
   const archiveKind = archiveOrUnarchive(items.map((i) => i.task));
@@ -101,7 +105,13 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
     only,
     kind,
     archiveKind,
-    allowed: { ...allowed, nudge: nudge.allowed, move: move.allowed },
+    allowed: {
+      ...allowed,
+      nudge: nudge.allowed,
+      move: move.allowed,
+      copy: copy.allowed,
+      link: link.allowed,
+    },
     statuses,
     current,
     complete: () => (only ? single.complete(only.task, selection.stop) : run(kind, items)),
@@ -110,6 +120,8 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
     assign: () => (only ? people.pickForOne(only) : people.pick(items)),
     nudge: nudge.nudge,
     move: move.pick,
+    copy: copy.open,
+    link: link.pick,
     unassign: () => people.pickToRemove(items),
     unassignMe: () => (only ? people.leaveOne(only) : run('unassign_me', items)),
     due: () => fields.due(items),
@@ -126,6 +138,8 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
         {fields.element}
         {nudge.element}
         {move.element}
+        {copy.element}
+        {link.element}
       </>
     ),
   };

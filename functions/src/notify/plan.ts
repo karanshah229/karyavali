@@ -118,6 +118,8 @@ export function planTaskNotifications(
   // M3: a task arriving through Move to project, or made by a repeat, notifies no one
   // (12A.7; "the next one is created" is silent, including its assignees).
   if (!before && (isSet(after.movedFrom) || after.serverOrigin === 'recurrence')) return [];
+  // KD-63: copies made by a server job: it sends one row for all of them.
+  if (!before && after.serverOrigin === 'copy_job') return [];
   // M4: imported tasks (one Inbox row per assignee, from the import job) and template
   // starter tasks notify no one.
   if (!before && (after.origin === 'import' || after.origin === 'template')) return [];

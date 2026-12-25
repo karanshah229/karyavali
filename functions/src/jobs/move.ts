@@ -10,13 +10,10 @@ const inputOf = ({ personId, projectId, toProjectId, taskId }: JobItem) => ({
 });
 
 export const moveWork: JobWork = {
-  async check(db, { personId, projectId, toProjectId }) {
-    const { from, to } = await checkMoveProjects(db, {
-      callerId: personId,
-      projectId,
-      toProjectId,
-    });
-    return { from: String(from.name ?? ''), to: String(to.name ?? '') };
+  async check(db, { personId, projectIds, toProjectId }) {
+    const [projectId = ''] = projectIds;
+    const { to } = await checkMoveProjects(db, { callerId: personId, projectId, toProjectId });
+    return { to: String(to.name ?? '') };
   },
   async run(db, item) {
     try {

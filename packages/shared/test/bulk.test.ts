@@ -14,6 +14,7 @@ import {
   isMergeableInboxType,
   losesSight,
   planBulk,
+  planBulkAdd,
   planBulkMove,
   planBulkNudge,
   USER_OWNED_SUBCOLLECTIONS,
@@ -615,5 +616,43 @@ describe('planBulkMove (KD-62)', () => {
       { reason: 'archived', count: 1 },
       { reason: 'linked_task', count: 1 },
     ]);
+  });
+});
+
+describe('planBulkAdd (KD-63)', () => {
+  it('seeing a task is enough; a Linked task and what is archived are skipped', () => {
+    const mine = item({ role: null, assigneeIds: ['me'] });
+    const seen = item({ role: 'viewer' });
+    const skipped = [
+      item({ kind: 'mirror' }),
+      item({ archived: true }),
+      item({ project: { ...project, archived: true } }),
+    ];
+    for (const action of ['copy', 'link'] as const) {
+      const plan = planBulkAdd(action, [mine, seen, ...skipped], me);
+      expect(plan.change).toEqual([mine, seen]);
+      expect(countSkips(plan.skipped)).toEqual([
+        { reason: 'archived', count: 1 },
+        { reason: 'linked_task', count: 1 },
+        { reason: 'project_archived', count: 1 },
+      ]);
+    }
+  });
+
+  it('a task seen only through one above it can be copied, not shown elsewhere', () => {
+    const below = item({ role: null, responsibleIds: ['maker'] });
+    expect(planBulkAdd('copy', [below], me).change).toEqual([below]);
+    expect(planBulkAdd('link', [below], me).skipped).toEqual([
+      { item: below, reason: 'view_only' },
+    ]);
+  });
+
+  it('subtasks go with their parent only when copies take them along', () => {
+    const parent = item({ id: 'p' });
+    const child = item({ id: 'c', parentId: 'p', ancestorIds: ['p'] });
+    const together = planBulkAdd('copy', [child, parent], { ...me, together: true });
+    expect(together.change).toEqual([parent]);
+    expect(together.withParent).toEqual([child]);
+    expect(planBulkAdd('copy', [child, parent], me).change).toEqual([child, parent]);
   });
 });

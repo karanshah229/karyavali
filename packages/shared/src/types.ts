@@ -483,8 +483,11 @@ export interface Task<TS = TimestampLike> {
   templateName?: string | null;
   /** origin `import`: the original ID from the file (Jira key or Karyavali ID), ≤ 32 (E78). */
   importRef?: string | null;
-  /** Server: set on a repeat-created task (M3). */
-  serverOrigin?: 'recurrence' | null;
+  /**
+   * Server: set on a repeat-created task (M3), and on a copy made by a server job (KD-63: the job
+   * tells the assignees, in one row).
+   */
+  serverOrigin?: 'recurrence' | 'copy_job' | null;
   /** Server: stamp of the latest rule or bulk write (never client-written). */
   serverWrite?: ServerWriteStamp | null;
 }

@@ -405,8 +405,8 @@ Settled by the owner and logged in [features/decisions-log.md](../features/decis
 | 4 | KD-59 · Assign, Unassign, Unassign me (3, 4) | Merged | | PR [#61](https://github.com/karanshah229/karyavali/pull/61). Needs its rules and Functions first. Not run on a phone yet |
 | 5 | KD-60 · Due date, Priority, Tags, Pin (5, 6, 7, 8) | Merged | | PR [#62](https://github.com/karanshah229/karyavali/pull/62). Needs its rules first; no change to Functions. Not run on a phone yet |
 | 6 | KD-61 · Nudge (12) | Merged | | PR [#66](https://github.com/karanshah229/karyavali/pull/66). Needs its Functions first (`nudgeTasks`); no change to rules or indexes. Not run on a phone yet |
-| 7 | KD-62 · Server jobs, Move to another project (13) | In review | | PR [#67](https://github.com/karanshah229/karyavali/pull/67). Needs its rules and Functions first (`startBulkJob`, `onBulkJobRun`, `moveTask`); no index. Not run on a phone yet |
-| 8 | KD-63 · Make a copy, Show in another project (14, 15) | To do | | |
+| 7 | KD-62 · Server jobs, Move to another project (13) | Merged | | PR [#67](https://github.com/karanshah229/karyavali/pull/67). Needs its rules and Functions first (`startBulkJob`, `onBulkJobRun`, `moveTask`); no index. Not run on a phone yet |
+| 8 | KD-63 · Make a copy, Show in another project (14, 15) | In review | | PR PRLINK. Needs its Functions first (`startBulkJob`, `onBulkJobRun`, `onTaskWrite`); no change to rules or indexes. Not run on a phone yet |
 | 9 | KD-64 · Export (16) | To do | | |
 
 ## Changelog
@@ -451,3 +451,7 @@ Settled by the owner and logged in [features/decisions-log.md](../features/decis
   could leave their relation half moved; the single move now writes its tombstones in one transaction, which is the point where
   a task changes projects, so a stopped move can go on or be taken back; a task is tried 3 times; the result is also an Inbox
   row for the person who moved; tasks of one project at a time. KD-63 adds its own `check`, `run` and `undo` to the runner.
+- 2026-12-25 · Slice 8 built (KD-63). Filled in: both take tasks of several projects; the copies get their numbers in the job, as
+  a move does, so many at once don't wait for `onTaskWrite`; with Subtasks off a ticked subtask is copied by itself; Show in
+  another project goes to one project per selection (one ticked task keeps the list where several can be ticked); a task seen
+  only through one above it can be copied but not shown elsewhere; the result is an Inbox row, as for a move.

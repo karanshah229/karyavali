@@ -172,22 +172,25 @@ export function eventSegments(
         project: meta.toProjectName || IS.aProject,
       });
     case 'bulk_job_done': {
-      // KD-62: your own move of several tasks; `projectName` is where they are now.
+      // KD-62, KD-63: what you did to several tasks; `projectName` is where they are now.
+      const words = {
+        move: [S.bulk_moved_one, S.bulk_moved, S.bulk_moved_some],
+        copy: [S.bulk_copied_one, S.bulk_copied, S.bulk_copied_some],
+        link: [S.bulk_linked_one, S.bulk_linked, S.bulk_linked_some],
+      } as const;
+      const [one, other, some] = words[meta.jobAction ?? 'move'] ?? words.move;
       const n = meta.taskCount ?? 0;
       const failed = meta.failedCount ?? 0;
       if (failed > 0)
-        return segmentsOf(S.bulk_moved_some, {
+        return segmentsOf(some, {
           n: formatNumber(n),
           m: formatNumber(n + failed),
           project,
         });
-      return segmentsOf(
-        plural(n, { one: S.bulk_moved_one, other: S.bulk_moved }, { project: '{project}' }),
-        {
-          n: formatNumber(n),
-          project,
-        },
-      );
+      return segmentsOf(plural(n, { one, other }, { project: '{project}' }), {
+        n: formatNumber(n),
+        project,
+      });
     }
     case 'daily_summary':
       return segmentsOf(S.daily_summary, { name: S.yourDay, counts: dailyCounts(meta) });
@@ -330,8 +333,10 @@ export function rowActors(item: InboxDoc): string[] {
 }
 
 /** System rows show an icon tile instead of an avatar. */
-export function systemIcon(item: Pick<InboxDoc, 'type'>): 'bell' | 'phone' | 'sun' | 'move' | null {
-  if (item.type === 'bulk_job_done') return 'move';
+export function systemIcon(
+  item: Pick<InboxDoc, 'type'> & { meta?: Pick<InboxDoc['meta'], 'jobAction'> },
+): 'bell' | 'phone' | 'sun' | 'move' | 'copy' | 'link' | null {
+  if (item.type === 'bulk_job_done') return item.meta?.jobAction ?? 'move';
   if (item.type === 'daily_summary') return 'sun';
   if (item.type === 'due_reminder') return 'bell';
   if (item.type === 'number_changed') return 'phone';

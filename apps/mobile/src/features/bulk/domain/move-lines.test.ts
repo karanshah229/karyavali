@@ -3,7 +3,7 @@ import type { BulkPlan, Tag } from '@karyavali/shared';
 import type { TaskDoc } from '@/data/types';
 import { makeProject, makeTask } from '@/features/tasks/__fixtures__/tasks';
 
-import { bulkMoveLines, moveReason, moveResult } from './move-lines';
+import { bulkMoveLines } from './move-lines';
 
 import type { BulkTask } from '../data/bulk-write';
 
@@ -58,21 +58,5 @@ describe('bulkMoveLines (KD-62)', () => {
       "Tags Garden doesn't have are removed: Urgent.",
       "Name kim isn't in Garden and will keep access to these tasks only.",
     ]);
-  });
-});
-
-describe('moveResult', () => {
-  const job = { done: 247, failed: 0, toProjectName: 'Garden' };
-  it('counts, and names up to three tasks that stayed', () => {
-    expect(moveResult(job, [])).toEqual({ text: 'Moved 247 tasks to Garden', detail: null });
-    const failures = ['One', 'Two', 'Three', 'Four'].map((title) => ({ title, code: 'archived' }));
-    expect(moveResult({ ...job, failed: 4 }, failures)).toEqual({
-      text: "Moved 247 tasks to Garden. 4 couldn't be moved.",
-      detail: 'One: it is archived\nTwo: it is archived\nThree: it is archived\nand 1 more',
-    });
-  });
-
-  it('has words for a reason of a newer server', () => {
-    expect(moveReason('brand_new')).toBe('something went wrong');
   });
 });

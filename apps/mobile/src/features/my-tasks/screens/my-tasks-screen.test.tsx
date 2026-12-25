@@ -58,6 +58,12 @@ jest.mock('@/features/bulk/data/bulk-jobs', () => ({}));
 jest.mock('@/features/bulk/hooks/use-bulk-move', () => ({
   useBulkMove: () => ({ allowed: false, pick: jest.fn(), element: null }),
 }));
+jest.mock('@/features/bulk/hooks/use-bulk-copy', () => ({
+  useBulkCopy: () => ({ allowed: false, open: jest.fn(), element: null }),
+}));
+jest.mock('@/features/bulk/hooks/use-bulk-link', () => ({
+  useBulkLink: () => ({ allowed: false, pick: jest.fn(), element: null }),
+}));
 jest.mock('@/features/tasks/data/nudge', () => ({ useNudgedTaskIds: () => new Set() }));
 jest.mock('@/data/members', () => ({ useMyRoles: () => new Map([['home', 'owner']]) }));
 jest.mock('@/components/ui/action-sheet', () => ({

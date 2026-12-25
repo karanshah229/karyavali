@@ -17,6 +17,7 @@ import {
   paths,
   type BulkJob,
   type BulkJobFailure,
+  type StartBulkJobRequest,
   type TimestampLike,
 } from '@karyavali/shared';
 
@@ -41,21 +42,19 @@ export const jobToastId = (id: string) => `job-${id}`;
 
 export type StartOutcome = { ok: true } | { ok: false; code: string; network: boolean };
 
-/** Starts moving these tasks; never throws. `onId` gets the job's id before the call. */
-export async function startMoveJob(
-  request: {
-    projectId: string;
-    toProjectId: string;
-    taskIds: string[];
-    onTryAgain?(keys: string[]): void;
-  },
+type WithoutId<T> = T extends unknown ? Omit<T, 'jobId'> : never;
+export type JobRequest = WithoutId<StartBulkJobRequest>;
+
+/** Starts a job; never throws. `onId` gets the job's id before the call. */
+export async function startJob(
+  request: JobRequest,
+  onTryAgain: ((keys: string[]) => void) | undefined,
   onId: (id: string) => void,
 ): Promise<StartOutcome> {
-  const { onTryAgain, ...rest } = request;
   const jobId = newId(COL.projects);
   startedHere.set(jobId, { onTryAgain });
   onId(jobId);
-  const start = () => callStartBulkJob({ jobId, action: 'move', ...rest });
+  const start = () => callStartBulkJob({ jobId, ...request });
   try {
     await start().catch((error: unknown) => {
       // The answer may be all that was lost. The same id again starts nothing twice.

@@ -4,7 +4,7 @@ appId: com.karyavali.app
 - back
 - extendedWaitUntil:
     notVisible:
-      id: 'date-picker.sheet'
+      id: 'bulk.copy-sheet'
     timeout: 10000
 - tapOn:
     id: 'bulk.stop'
