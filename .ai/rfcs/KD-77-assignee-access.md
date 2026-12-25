@@ -1,6 +1,7 @@
 # KD-77 · What an assignee can see and edit
 
-**Task:** KD-77, and KD-79 (Projects list) · **Status:** In review · **Started:** 2026-12-25 · **PR:** (this one) · **Approved:** (date)
+**Task:** KD-77, and KD-79 (Projects list) · **Status:** In progress · **Started:** 2026-12-25 · **PR:** #42 · **Approved:** 2026-12-25
+(slices 1 and 3; slice 2 waits for one confirmation, see section 8)
 
 ## 1. Problem
 
@@ -134,22 +135,33 @@ run. Someone who was just unassigned can still open a subtask during that short 
 
 Every slice is also checked in light, dark and at 200% text, with texts in all four languages.
 
-**With bulk actions (KD-48):** KD-58 changes the restore rule and KD-59 "Unassign me" in the same part of
-`firestore.rules`. Slices 1 and 2 should land before those two. KD-57 can be built at the same time.
+**With bulk actions (KD-48):** KD-58 (merged) changed the restore rule and KD-59 changes "Unassign me" in the same part of
+`firestore.rules`, so slice 1 starts after KD-59. One write may use at most 1,000 rule expressions, and KD-59 came close to
+that: test `assigneeEdit()` with a full task and a batch of bulk changes.
 
 ## 8. Decisions
 
-Filled in on approval.
+The owner answered the three questions on KD-77 on 2026-12-25.
+
+- **Questions 1 and 2** (change who is assigned; delete or archive): "If they have edit permission, then yes."
+  Read as: an assignee may edit the task and its subtasks, so they may also do both, on the task they were given too.
+  This replaces the rows "Delete or archive" and "Change who is assigned" in section 3, and the defaults in section 6.
+  The other reading, "only with an edit role in the project", would leave both to Owners and Members. **Slice 2 waits until
+  the owner confirms the reading on the ticket**, because the first one lets an assignee bring more people to a task and
+  shows them the names of the people in the project.
+- **Question 3:** the same Projects list, with an icon.
+- Slices 1 and 3 don't depend on this and go ahead. Slice 1 starts after KD-59, which changes the same security rules.
 
 ## 9. Progress
 
 | # | Subtask | Status | Released in | Notes |
 |---|---|---|---|---|
-| 1 | (added on approval) | To do | | |
-| 2 | (added on approval) | To do | | |
+| 1 | KD-77 | Next, after KD-59 | | |
+| 2 | KD-77 | Waits for the owner's confirmation | | |
 | 3 | KD-79 | To do | | |
 
 ## Changelog
 
 - 2026-12-25 · Draft opened and sent for review.
+- 2026-12-25 · Owner's answers recorded in section 8; slices 1 and 3 approved.
 - 2026-12-25 · Notes explaining why a task or project is visible left out, after the owner's KD-80.
