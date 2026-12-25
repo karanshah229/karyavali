@@ -1226,6 +1226,8 @@ export const TestIds = {
     project: 'copy.project',
     projectOption: (projectId: string) => `copy.project-option-${slug(projectId)}`,
     includeSubtasks: 'copy.include-subtasks',
+    loadingSubtasks: 'copy.loading-subtasks',
+    subtasksNote: 'copy.subtasks-note',
     includeChecklist: 'copy.include-checklist',
     includeAssignees: 'copy.include-assignees',
     tagsNote: 'copy.tags-note',

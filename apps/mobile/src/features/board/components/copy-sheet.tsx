@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import * as React from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { ActivityIndicator, ScrollView, TextInput, View } from 'react-native';
 
 import { LIMITS, validateTaskTitle } from '@karyavali/shared';
 
@@ -33,6 +33,7 @@ import {
   copyTagsNote,
   defaultCopyTarget,
 } from '../domain/m3-flows';
+import { useCopySubtasks } from '../hooks/use-copy-subtasks';
 import { LS } from '../m3-strings';
 
 type Props = {
@@ -83,15 +84,14 @@ export function CopySheet({
     }
   }
 
-  // The whole subtree (any depth) from the project's live tasks; task-only people see none.
-  const projectTasks = useBoardTasks(open && !taskOnly ? task.projectId : null).data;
-  const subtasks = React.useMemo(
-    () =>
-      projectTasks.filter(
-        (t) => !t.deletedAt && t.kind !== 'mirror' && (t.ancestorIds ?? []).includes(task.id),
-      ),
-    [projectTasks, task.id],
-  );
+  const { subtasks, waiting, incomplete } = useCopySubtasks(open, task, taskOnly);
+  // The copy never lacks subtasks without a word (KD-65).
+  const subtasksNote =
+    taskOnly && (task.subtaskCount ?? 0) > 0
+      ? LS.copy.noSubtasksHere
+      : incomplete && withSubtasks
+        ? LS.copy.someSubtasksMissing
+        : null;
 
   const fallback = defaultCopyTarget(
     canEditHere ? task.projectId : '',
@@ -110,7 +110,7 @@ export function CopySheet({
   const assigneesHint = copyAssigneesHint(task, target);
 
   const create = () => {
-    if (!titleOk || !target || !taskProject) return;
+    if (!titleOk || !target || !taskProject || waiting) return;
     const copy = copyTask({
       original: task,
       originalProject: taskProject,
@@ -188,9 +188,15 @@ export function CopySheet({
               : null}
           </ListSection>
 
-          {subtasks.length > 0 || checklistCount > 0 || task.assigneeIds.length > 0 ? (
+          {waiting || subtasks.length > 0 || checklistCount > 0 || task.assigneeIds.length > 0 ? (
             <ListSection header={LS.copy.include}>
-              {subtasks.length > 0 ? (
+              {waiting ? (
+                <ListRow
+                  testID={TestIds.copy.loadingSubtasks}
+                  title={LS.copy.loadingSubtasks}
+                  trailing={<ActivityIndicator color={colors.mutedForeground} />}
+                />
+              ) : subtasks.length > 0 ? (
                 <ListRow
                   testID={TestIds.copy.includeSubtasks}
                   title={fmt(LS.copy.subtasks, { n: subtasks.length })}
@@ -221,6 +227,16 @@ export function CopySheet({
           ) : null}
         </View>
 
+        {subtasksNote ? (
+          <Text
+            testID={TestIds.copy.subtasksNote}
+            variant="footnote"
+            className="mx-4 mt-3 text-foreground"
+            accessibilityLiveRegion="polite"
+          >
+            {subtasksNote}
+          </Text>
+        ) : null}
         <Text variant="footnote" className="mx-4 mt-3 text-muted-foreground">
           {LS.copy.footnote}
         </Text>
@@ -243,7 +259,7 @@ export function CopySheet({
         <Button
           testID={TestIds.copy.create}
           onPress={create}
-          disabled={!titleOk || !target}
+          disabled={!titleOk || !target || waiting}
           accessibilityLabel={LS.copy.create}
         >
           <Text>{LS.copy.create}</Text>

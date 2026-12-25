@@ -254,13 +254,13 @@ describe('an empty list the server has not confirmed (KD-66)', () => {
     await act(async () => listeners[0]?.next(nothingStored));
     expect(result.current).toMatchObject({ loading: false, data: [], unconfirmed: true });
     await act(async () => listeners[0]?.next({ docs: [task], metadata: meta }));
-    expect(result.current).toEqual({ loading: false, data: ['t1'], error: null });
+    expect(result.current).toEqual({ loading: false, data: ['t1'], error: null, answered: true });
   });
 
   it('is empty at once when the server says so', async () => {
     const { result } = await list('e2');
     await act(async () => listeners[0]?.next({ docs: [], metadata: meta }));
-    expect(result.current).toEqual({ loading: false, data: [], error: null });
+    expect(result.current).toEqual({ loading: false, data: [], error: null, answered: true });
   });
 
   it('is empty at once offline, and after 10 s when the server stays silent', async () => {
@@ -283,6 +283,18 @@ describe('an empty list the server has not confirmed (KD-66)', () => {
     const { result } = await list('e5');
     await act(async () => listeners[0]?.next({ docs: [task], metadata: meta }));
     await act(async () => listeners[0]?.next(nothingStored));
-    expect(result.current).toEqual({ loading: false, data: [], error: null });
+    expect(result.current).toEqual({ loading: false, data: [], error: null, answered: true });
+  });
+
+  it('says when a list is all there is, not only what is stored here (KD-65)', async () => {
+    const { result } = await list('e6');
+    const stored = { docs: [task], metadata: { ...meta, fromCache: true } };
+    await act(async () => listeners[0]?.next(stored));
+    expect(result.current).toEqual({ loading: false, data: ['t1'], error: null });
+    await act(async () => listeners[0]?.next({ docs: [task], metadata: meta }));
+    expect(result.current.answered).toBe(true);
+    // Going offline later takes nothing away.
+    await act(async () => listeners[0]?.next(stored));
+    expect(result.current.answered).toBe(true);
   });
 });

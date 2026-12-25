@@ -97,6 +97,8 @@ type SharedQuery = {
   timer: ReturnType<typeof setTimeout> | undefined;
   attempt: number;
   hadData: boolean;
+  /** The server has answered at least once: `value.answered`. */
+  answered: boolean;
   /** Runs while a first "nothing in the cache" waits for the server (KD-66). */
   emptyTimer: ReturnType<typeof setTimeout> | undefined;
 };
@@ -140,11 +142,17 @@ function attachShared(key: string, entry: SharedQuery) {
         if (item !== null) data.push(item);
       }
       entry.hadData = true;
+      if (snap.metadata?.fromCache === false) entry.answered = true;
       if ((entry.value.loading || entry.value.unconfirmed) && isUnconfirmedEmpty(snap))
         return holdEmpty(key, entry);
       clearTimeout(entry.emptyTimer);
       entry.emptyTimer = undefined;
-      setShared(entry, { data, loading: false, error: null });
+      setShared(entry, {
+        data,
+        loading: false,
+        error: null,
+        ...(entry.answered ? { answered: true } : {}),
+      });
     },
     (error) => {
       const attempt = entry.attempt;
@@ -182,6 +190,7 @@ function acquireShared(
       timer: undefined,
       attempt: 0,
       hadData: false,
+      answered: false,
       emptyTimer: undefined,
     };
     sharedQueries.set(key, entry);
