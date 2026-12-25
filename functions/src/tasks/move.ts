@@ -568,10 +568,12 @@ export async function undoMove(db: Firestore, input: MoveInput): Promise<boolean
       if (other.projectId === toProjectId && ids.includes(other.taskId)) continue;
       const otherLinks = db.doc(paths.task(other.projectId, other.taskId)).collection(COL.links);
       const inv = await otherLinks.doc(relationDocId(toProjectId, id)).get();
-      if (!inv.exists) continue;
-      await b.room(2);
-      b.set(otherLinks.doc(relationDocId(home, id)), { ...inv.data(), otherProjectId: home });
+      // Both sides in one write: onRelationWrite, coming late, then has nothing to mirror.
+      await b.room(3);
+      b.delete(l.ref);
       b.delete(inv.ref);
+      if (!inv.exists) continue;
+      b.set(otherLinks.doc(relationDocId(home, id)), { ...inv.data(), otherProjectId: home });
       related.push(other);
     }
     // onAttachmentWrite would delete the files later, when a new try may have copied them again.
