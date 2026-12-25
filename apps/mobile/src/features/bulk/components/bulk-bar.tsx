@@ -2,8 +2,13 @@ import {
   Archive,
   ArchiveRestore,
   ArrowRight,
+  Calendar,
   CircleCheck,
+  Flag,
+  Pin,
+  PinOff,
   RotateCcw,
+  Tag,
   Trash2,
   UserMinus,
   UserPlus,
@@ -25,7 +30,7 @@ import type { Selection } from '../selection';
 /** The rest of one ticked task's menu in More, by section (RFC order). */
 const MORE_SECTIONS: readonly (readonly string[])[] = [
   ['open', 'original'],
-  ['pin', 'up', 'down'],
+  ['up', 'down'],
 ];
 
 export type BulkBarProps = {
@@ -73,7 +78,7 @@ export function BulkBar({
         ]
       : [];
   };
-  const { archive, delete: remove } = TestIds.bulk;
+  const { archive, delete: remove, pin } = TestIds.bulk;
   const actions: (BarAction & { shown: boolean })[] = [
     {
       key: 'complete',
@@ -117,8 +122,49 @@ export function BulkBar({
       testID: TestIds.bulk.unassignMe,
       onPress: bulk.unassignMe,
     },
+    {
+      key: 'due',
+      shown: bulk.allowed.due,
+      later: true,
+      label: BKS.due,
+      icon: Calendar,
+      testID: TestIds.bulk.due,
+      onPress: bulk.due,
+    },
+    {
+      key: 'priority',
+      shown: bulk.allowed.priority,
+      later: true,
+      label: BKS.priority,
+      icon: Flag,
+      testID: TestIds.bulk.priority,
+      onPress: bulk.priority,
+    },
+    {
+      key: 'tags',
+      shown: bulk.allowed.tags,
+      later: true,
+      label: BKS.tags,
+      icon: Tag,
+      testID: TestIds.bulk.tags,
+      onPress: bulk.tags,
+    },
+    {
+      key: 'pin',
+      shown: bulk.allowed.pin,
+      later: true,
+      label: BKS[bulk.pinKind],
+      icon: bulk.pinKind === 'unpin' ? PinOff : Pin,
+      testID: pin,
+      onPress: bulk.pin,
+    },
     ...(bulk.only
-      ? [...own('archive', archive), ...own('remove', remove), ...own('delete', remove)]
+      ? [
+          ...own('pin', pin),
+          ...own('archive', archive),
+          ...own('remove', remove),
+          ...own('delete', remove),
+        ]
       : [
           {
             key: 'archive',

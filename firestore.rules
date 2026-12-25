@@ -389,7 +389,7 @@ service cloud.firestore {
           && bulkId.size() <= 100
           && data().keys().hasOnly(['action', 'expected', 'state', 'createdAt', 'updatedAt'])
           && data().action in ['status', 'complete', 'reopen', 'archive', 'unarchive', 'delete',
-              'restore', 'assign', 'unassign', 'unassign_me']
+              'restore', 'assign', 'unassign', 'unassign_me', 'due', 'priority', 'tags']
           && data().expected is int && data().expected >= 1
           && data().state == 'open'
           && data().createdAt == request.time && data().updatedAt == request.time;

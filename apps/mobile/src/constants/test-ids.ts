@@ -328,6 +328,7 @@ export const TestIds = {
     timeToggle: 'date-picker.time-toggle',
     time: 'date-picker.time',
     startAfterDue: 'date-picker.start-after-due',
+    moveByDays: 'date-picker.move-by-days',
   },
   /** T7 Tag picker sheet */
   tagPicker: {
@@ -612,6 +613,15 @@ export const TestIds = {
     unassignSheet: 'bulk.unassign-sheet',
     unassignRow: (personId: string) => `bulk.unassign-row-${slug(personId)}`,
     unassignDone: 'bulk.unassign-done',
+    due: 'bulk.due',
+    priority: 'bulk.priority',
+    tags: 'bulk.tags',
+    pin: 'bulk.pin',
+    moveDaysSheet: 'bulk.move-days-sheet',
+    moveDaysTo: (key: 'later' | 'earlier') => `bulk.move-days-${key}`,
+    moveDaysCount: 'bulk.move-days-count',
+    moveDaysQuick: (n: number) => `bulk.move-days-${n}`,
+    moveDaysDone: 'bulk.move-days-done',
     more: 'bulk.more',
     moreSheet: 'bulk.more-sheet',
     statusSheet: 'bulk.status-sheet',

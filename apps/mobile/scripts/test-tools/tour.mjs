@@ -45,6 +45,8 @@ export const SCREEN_IDS = {
   'select-delete': 'bulk.confirm',
   // KD-59: who to add to several tasks.
   'select-assign': 'people-picker.sheet',
+  // KD-60: the date of several tasks.
+  'select-due': 'date-picker.sheet',
   list: 'list-view.view',
   filters: 'filters.sheet',
   'new-task-draft': 'new-task.screen',

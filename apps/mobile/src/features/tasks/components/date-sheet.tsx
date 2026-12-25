@@ -1,5 +1,5 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { Calendar, ChevronRight, Clock, Repeat } from 'lucide-react-native';
+import { Calendar, CalendarRange, ChevronRight, Clock, Repeat } from 'lucide-react-native';
 import * as React from 'react';
 import { Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +9,7 @@ import { presetRule, type Recurrence } from '@karyavali/shared';
 import { ListRow, ListSection } from '@/components/list-row';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
-import { Sheet, SheetView, type SheetRef } from '@/components/ui/sheet';
+import { runAfterSheetsClose, Sheet, SheetView, type SheetRef } from '@/components/ui/sheet';
 import { SheetHeader } from '@/components/ui/sheet-header';
 import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
@@ -54,6 +54,11 @@ export type DateSheetOpen = {
   page?: 'root' | 'repeat';
   /** M4 field variant (12B.5): header = the field name, date only (no time, no Repeat). */
   field?: { title: string };
+  /**
+   * KD-60: the date is for several tasks. `move` adds the row that moves their dates by days
+   * instead; `note` says what happens to tasks that have a time.
+   */
+  several?: { move: { label: string; onPress(): void } | null; note: string | null };
 };
 
 export type DateSheetHandle = { present(open: DateSheetOpen): void };
@@ -347,6 +352,26 @@ export function DateSheet({ ref, onApply, onRepeat, now = Date.now }: DateSheetP
                 onPress={() => openAndroid('time')}
               />
             )
+          ) : null}
+
+          {draft.several?.move ? (
+            <ListSection>
+              <ListRow
+                testID={TestIds.datePicker.moveByDays}
+                icon={CalendarRange}
+                title={draft.several.move.label}
+                onPress={() => {
+                  close();
+                  runAfterSheetsClose(draft.several?.move?.onPress ?? (() => {}));
+                }}
+                trailing={<Icon as={ChevronRight} size="md" className="text-muted-foreground" />}
+              />
+            </ListSection>
+          ) : null}
+          {draft.several?.note && !draft.hasTime ? (
+            <Text variant="footnote" className="text-muted-foreground">
+              {draft.several.note}
+            </Text>
           ) : null}
 
           {repeat?.current ? (

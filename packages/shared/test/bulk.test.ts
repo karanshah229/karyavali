@@ -8,6 +8,7 @@ import {
   countAssignees,
   countSkips,
   countSubtasksOf,
+  dueAfter,
   defaultColumns,
   INBOX_PUSH_CATEGORY,
   isMergeableInboxType,
@@ -41,6 +42,7 @@ function item({ role = 'member', project: p = project, ...task }: Overrides = {}
       responsibleIds: [],
       creatorId: 'maker',
       archived: false,
+      tagIds: [],
       ...task,
     },
   };
@@ -397,5 +399,135 @@ describe('Assign, Unassign and Unassign me (KD-59)', () => {
     // I made it: with nobody left it comes back to me.
     expect(sees({ role: null, assigneeIds: ['me'], creatorId: 'me' })).toBe(true);
     expect(sees({ role: null, assigneeIds: ['me', 'kim'], creatorId: 'me' })).toBe(false);
+  });
+});
+
+describe('Due date, Priority and Tags (KD-60)', () => {
+  const write = { pid: 'me', bulkId: 'b', order: 'a1', toTime: (ms: number) => ms };
+  const noon = (day: string) => Date.parse(`${day}T12:00:00Z`);
+  const dated = (day: string) => ({ dueAt: noon(day), dueHasTime: false, dueDate: day });
+  const timed = (...at: [number, number, number, number, number]) => ({
+    dueAt: new Date(...at).getTime(),
+    dueHasTime: true,
+    dueDate: null,
+  });
+
+  it('is for Owners and Members, on tasks that can change', () => {
+    const ok = item();
+    const mine = item({ role: null, assigneeIds: ['me'] });
+    const viewer = item({ role: 'viewer' });
+    const archived = item({ archived: true });
+    const linked = item({ kind: 'mirror' });
+    for (const action of ['due', 'priority', 'tags'] as const) {
+      const plan = planBulk(action, [ok, mine, viewer, archived, linked], me);
+      expect(plan.change).toEqual([ok]);
+      expect(countSkips(plan.skipped)).toEqual([
+        { reason: 'view_only', count: 2 },
+        { reason: 'archived', count: 1 },
+        { reason: 'linked_task', count: 1 },
+      ]);
+      expect(bulkTargetColumn(action, ok, 'me')).toBeNull();
+    }
+  });
+
+  it('a new day keeps the time of a task that has one; a new time goes on all', () => {
+    const at = timed(2026, 11, 28, 17, 30);
+    const day = { kind: 'day', day: '2027-01-05' } as const;
+    expect(dueAfter(at, day)).toEqual({
+      atMs: new Date(2027, 0, 5, 17, 30).getTime(),
+      hasTime: true,
+      day: null,
+    });
+    expect(dueAfter(dated('2026-12-28'), day)).toEqual({
+      atMs: noon('2027-01-05'),
+      hasTime: false,
+      day: '2027-01-05',
+    });
+    const nine = { atMs: new Date(2027, 0, 5, 9, 0).getTime(), hasTime: true, day: null };
+    expect(dueAfter(at, { ...day, time: '09:00' })).toEqual(nine);
+    expect(dueAfter({ dueAt: null }, { ...day, time: '09:00' })).toEqual(nine);
+    expect(() => dueAfter(at, { kind: 'day', day: 'soon' })).toThrow();
+    expect(() => dueAfter(at, { ...day, time: '25:00' })).toThrow();
+  });
+
+  it('moves by days, over a month and a change of the clocks, each with its own time', () => {
+    expect(dueAfter(dated('2026-12-30'), { kind: 'move', days: 3 })?.day).toBe('2027-01-02');
+    expect(dueAfter(dated('2027-03-02'), { kind: 'move', days: -2 })?.day).toBe('2027-02-28');
+    const moved = dueAfter(timed(2027, 2, 1, 9, 15), { kind: 'move', days: 60 });
+    expect(moved?.atMs).toBe(new Date(2027, 2, 61, 9, 15).getTime());
+    const none = item();
+    const some = item(dated('2026-12-30'));
+    const plan = planBulk('due', [none, some], {
+      ...me,
+      fields: { due: { kind: 'move', days: 1 } },
+    });
+    expect(plan.change).toEqual([some]);
+    expect(plan.skipped).toEqual([{ item: none, reason: 'no_due_date' }]);
+  });
+
+  it('says which repeating tasks stop when the date is removed, and stops them', () => {
+    const recurrence = { freq: 'weekly' } as unknown as NonNullable<BulkItem['task']['recurrence']>;
+    const weekly = item({ ...dated('2026-12-30'), recurrence });
+    const once = item(dated('2026-12-30'));
+    const fields = { due: { kind: 'clear' } } as const;
+    const plan = planBulk('due', [weekly, once, item()], { ...me, fields });
+    expect(plan.change).toEqual([weekly, once]);
+    expect(plan.same).toHaveLength(1);
+    expect(plan.stopsRepeat).toEqual([weekly]);
+    expect(bulkPatch('due', weekly, { ...write, fields }, 0)).toMatchObject({
+      dueAt: null,
+      dueDate: null,
+      dueHasTime: false,
+      recurrence: null,
+      bulkId: 'b',
+    });
+    expect(bulkPatch('due', once, { ...write, fields }, 0)).not.toHaveProperty('recurrence');
+    const later = { due: { kind: 'move', days: 1 } } as const;
+    expect(bulkPatch('due', weekly, { ...write, fields: later }, 0)).not.toHaveProperty(
+      'recurrence',
+    );
+  });
+
+  it('leaves tasks that already have the value alone', () => {
+    const a = item({ ...dated('2026-12-30'), priority: 'high', tagIds: ['x', 'y'] });
+    const same = (action: BulkAction, fields: object) =>
+      planBulk(action, [a], { ...me, fields }).same.length === 1;
+    expect(same('due', { due: { kind: 'day', day: '2026-12-30' } })).toBe(true);
+    expect(same('due', { due: { kind: 'day', day: '2026-12-30', time: '09:00' } })).toBe(false);
+    expect(same('priority', { priority: 'high' })).toBe(true);
+    expect(same('priority', { priority: null })).toBe(false);
+    expect(same('tags', { tags: { add: ['x'], remove: ['z'] } })).toBe(true);
+    expect(same('tags', { tags: { add: [], remove: ['y'] } })).toBe(false);
+    expect(planBulk('priority', [item()], { ...me, fields: { priority: null } }).same).toHaveLength(
+      1,
+    );
+  });
+
+  it('adds or removes only the picked tags, so one set meanwhile stays', () => {
+    const lists = {
+      add: (ids: string[]) => ({ add: ids }),
+      remove: (ids: string[]) => ({ remove: ids }),
+    };
+    const go = (add: string[], remove: string[]) =>
+      bulkPatch(
+        'tags',
+        item({ tagIds: ['x', 'y'] }),
+        { ...write, lists, fields: { tags: { add, remove } } },
+        0,
+      ).tagIds;
+    expect(go(['z'], [])).toEqual({ add: ['z'] });
+    expect(go([], ['x'])).toEqual({ remove: ['x'] });
+    // Firestore can't do both to one list in one write.
+    expect(go(['z'], ['x'])).toEqual(['y', 'z']);
+    const full = item({ tagIds: Array.from({ length: 50 }, (_, i) => `g${i}`) });
+    const plan = (add: string[], remove: string[]) =>
+      planBulk('tags', [full], { ...me, fields: { tags: { add, remove } } });
+    expect(plan(['new'], []).skipped[0]?.reason).toBe('too_many_tags');
+    expect(plan(['new'], ['g1']).change).toEqual([full]);
+  });
+
+  it('refuses a write without its value', () => {
+    for (const action of ['due', 'priority', 'tags'] as const)
+      expect(() => bulkPatch(action, item(), write, 0)).toThrow();
   });
 });

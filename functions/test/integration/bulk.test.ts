@@ -12,6 +12,7 @@ import {
   bulkPatch,
   defaultColumns,
   type BulkAction,
+  type BulkFields,
   type BulkItem,
 } from '@karyavali/shared';
 import { sweepBulkChanges } from '../../src/notify/bulk';
@@ -70,7 +71,13 @@ async function act(
     columnId = null,
     expected = ids.length,
     personIds,
-  }: { columnId?: string | null; expected?: number; personIds?: string[] } = {},
+    fields,
+  }: {
+    columnId?: string | null;
+    expected?: number;
+    personIds?: string[];
+    fields?: BulkFields;
+  } = {},
 ) {
   await db
     .doc(`people/${by.pid}/bulkChanges/${bulkId}`)
@@ -84,7 +91,16 @@ async function act(
       bulkPatch<unknown>(
         action,
         { task, role: 'owner', project: { columns } },
-        { pid: by.pid, bulkId, order: 'a1', columnId, personIds, lists },
+        {
+          pid: by.pid,
+          bulkId,
+          order: 'a1',
+          columnId,
+          ...(personIds ? { personIds } : {}),
+          ...(fields ? { fields } : {}),
+          toTime: (ms) => Timestamp.fromMillis(ms),
+          lists,
+        },
         now(),
       ),
     );
@@ -326,6 +342,40 @@ describe('a bulk change', () => {
     const types = audit.docs.map((d) => d.get('type') as string);
     expect(types.filter((x) => x === 'assignee_added')).toHaveLength(1);
     expect(types.filter((x) => x === 'assignee_removed')).toHaveLength(1);
+  });
+
+  it('changes dates, Priority and tags: History per task, and tells no one', async () => {
+    const ids = Array.from({ length: 12 }, (_, i) => `f${i}`);
+    await addTasks(ids, () => ({ assigneeIds: [bob.pid] }));
+    await db.doc(`projects/${P}`).update({ 'tags.g1': { name: 'garden', color: 'green' } });
+    const go = async (action: BulkAction, bulkId: string, fields: BulkFields) => {
+      await act(alice, action, bulkId, ids, { fields });
+      await waitFor(
+        async () => (await record(bulkId)).get('state') === 'sent',
+        `${bulkId} counted`,
+      );
+    };
+    await go('due', 'due1', { due: { kind: 'day', day: '2027-01-30' } });
+    await go('due', 'due2', { due: { kind: 'move', days: 3 } });
+    await go('priority', 'pri1', { priority: 'high' });
+    await go('tags', 'tag1', { tags: { add: ['g1'], remove: [] } });
+    const task = await db.doc(`projects/${P}/tasks/f7`).get();
+    expect([task.get('dueDate'), task.get('priority'), task.get('tagIds')]).toEqual([
+      '2027-02-02',
+      'high',
+      ['g1'],
+    ]);
+    const audit = await db.collection(`projects/${P}/tasks/f7/audit`).get();
+    const fieldsChanged = audit.docs.map((d) => d.get('field') as string | null);
+    expect(fieldsChanged.filter((f) => f === 'dueAt')).toHaveLength(2);
+    expect(fieldsChanged.filter((f) => f === 'priority')).toHaveLength(1);
+    expect(audit.docs.filter((d) => d.get('type') === 'tag_added')).toHaveLength(1);
+    const inbox = await db.collection(`people/${bob.pid}/inbox`).get();
+    const about = inbox.docs.filter(
+      (d) => /^f\d/.test(String(d.get('taskId'))) || /_(due|pri|tag)\d_/.test(d.id),
+    );
+    // Only the rows from creating them, already assigned: nothing from the four changes.
+    expect(about.map((d) => d.get('type') as string)).toEqual(ids.map(() => 'assigned'));
   });
 
   it('treats a bulkId without a record of the writer as an ordinary change', async () => {

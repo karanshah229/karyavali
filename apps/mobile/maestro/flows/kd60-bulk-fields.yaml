@@ -1,0 +1,218 @@
+# KD-60 (ux-spec 9.9a) on one device: two tasks at once: due tomorrow, moved by 7 days, Priority High,
+# a new tag, then no date (nothing repeats, so no question) and Pin / Unpin. Needs the KD-60 rules on
+# karyavali-dev.
+appId: com.karyavali.app
+name: KD-60 - Due date, Priority, Tags and Pin of several
+tags:
+  - m1
+  - board
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Change many ${RUN}'
+      KEY: 'F${RUNKEY}'
+- runFlow:
+    file: ../subflows/m1/add-tasks.yaml
+    env:
+      TITLE_A: 'First ${RUN}'
+      TITLE_B: 'Second ${RUN}'
+
+- runFlow:
+    file: ../subflows/m1/card-select.yaml
+    env:
+      TITLE: 'First ${RUN}'
+- tapOn: 'Second ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '2 selected'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.more'
+- waitForAnimationToEnd
+- tapOn:
+    id: 'bulk.due'
+- extendedWaitUntil:
+    visible:
+      id: 'date-picker.tomorrow'
+    timeout: 15000
+- takeScreenshot: kd60-01-due
+- tapOn:
+    id: 'date-picker.tomorrow'
+- extendedWaitUntil:
+    visible: 'Changed 2 tasks'
+    timeout: 10000
+- extendedWaitUntil:
+    visible: '.*Tomorrow.*'
+    timeout: 10000
+
+- runFlow:
+    file: ../subflows/m1/card-select.yaml
+    env:
+      TITLE: 'First ${RUN}'
+- tapOn: 'Second ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '2 selected'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.more'
+- waitForAnimationToEnd
+- tapOn:
+    id: 'bulk.due'
+- extendedWaitUntil:
+    visible:
+      id: 'date-picker.move-by-days'
+    timeout: 15000
+- tapOn:
+    id: 'date-picker.move-by-days'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.move-days-done'
+    timeout: 15000
+- tapOn:
+    id: 'bulk.move-days-7'
+- takeScreenshot: kd60-02-move-by-days
+- tapOn:
+    id: 'bulk.move-days-done'
+- extendedWaitUntil:
+    visible: 'Changed 2 tasks'
+    timeout: 10000
+- extendedWaitUntil:
+    notVisible: '.*Tomorrow.*'
+    timeout: 10000
+
+- runFlow:
+    file: ../subflows/m1/card-select.yaml
+    env:
+      TITLE: 'First ${RUN}'
+- tapOn: 'Second ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '2 selected'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.more'
+- waitForAnimationToEnd
+- tapOn:
+    id: 'bulk.priority'
+- extendedWaitUntil:
+    visible:
+      id: 'task.priority-menu'
+    timeout: 15000
+- tapOn:
+    id: 'task.priority-option-high'
+- extendedWaitUntil:
+    visible: 'Changed 2 tasks'
+    timeout: 10000
+
+- runFlow:
+    file: ../subflows/m1/card-select.yaml
+    env:
+      TITLE: 'First ${RUN}'
+- tapOn: 'Second ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '2 selected'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.more'
+- waitForAnimationToEnd
+- tapOn:
+    id: 'bulk.tags'
+- extendedWaitUntil:
+    visible:
+      id: 'tag-picker.sheet'
+    timeout: 15000
+- tapOn:
+    id: 'tag-picker.search'
+- inputText: 'garden'
+- tapOn:
+    id: 'tag-picker.create'
+- takeScreenshot: kd60-03-tags
+- tapOn:
+    id: 'tag-picker.done'
+- extendedWaitUntil:
+    visible: 'Changed 2 tasks'
+    timeout: 10000
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Second ${RUN}'
+- extendedWaitUntil:
+    visible: '.*garden.*'
+    timeout: 15000
+- assertVisible: '.*High.*'
+- back
+
+- runFlow:
+    file: ../subflows/m1/card-select.yaml
+    env:
+      TITLE: 'First ${RUN}'
+- tapOn: 'Second ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '2 selected'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.more'
+- waitForAnimationToEnd
+- tapOn:
+    id: 'bulk.due'
+- extendedWaitUntil:
+    visible:
+      id: 'date-picker.no-date'
+    timeout: 15000
+- tapOn:
+    id: 'date-picker.no-date'
+- extendedWaitUntil:
+    visible: 'Changed 2 tasks'
+    timeout: 10000
+
+- runFlow:
+    file: ../subflows/m1/card-select.yaml
+    env:
+      TITLE: 'First ${RUN}'
+- tapOn: 'Second ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '2 selected'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.more'
+- waitForAnimationToEnd
+- tapOn:
+    id: 'bulk.pin'
+- extendedWaitUntil:
+    visible: 'Pinned 2 tasks'
+    timeout: 10000
+
+- runFlow:
+    file: ../subflows/m1/card-select.yaml
+    env:
+      TITLE: 'First ${RUN}'
+- tapOn: 'Second ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '2 selected'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.more'
+- waitForAnimationToEnd
+- assertVisible:
+    id: 'bulk.pin'
+    text: 'Unpin'
+- tapOn:
+    id: 'bulk.pin'
+- extendedWaitUntil:
+    visible: 'Unpinned 2 tasks'
+    timeout: 10000
+- runFlow: ../subflows/m1/archive-project.yaml

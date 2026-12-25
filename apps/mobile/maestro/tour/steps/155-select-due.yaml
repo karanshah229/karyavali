@@ -1,0 +1,20 @@
+# Tour step (KD-60): the Due date sheet for two tasks. No date is set: the next step closes it. They
+# have no date, so "Move by days" is not there (Maestro kd60-bulk-fields shows it).
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'people-picker.cancel'
+- extendedWaitUntil:
+    notVisible:
+      id: 'people-picker.sheet'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.more'
+- waitForAnimationToEnd
+- tapOn:
+    id: 'bulk.due'
+- extendedWaitUntil:
+    visible:
+      id: 'date-picker.sheet'
+    timeout: 15000
+- waitForAnimationToEnd

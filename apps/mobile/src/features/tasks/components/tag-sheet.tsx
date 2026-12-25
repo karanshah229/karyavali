@@ -18,7 +18,20 @@ import { TagDot } from './tag-pill';
 import { foldText } from '../domain/text';
 import { taskStrings as T } from '../strings';
 
-export type TagSheetHandle = { present(selected: readonly string[]): void };
+/** KD-60: the tags of several tasks. */
+export type SeveralTags = {
+  /** On how many of the tasks each tag is; absent: on none. */
+  counts: ReadonlyMap<string, number>;
+  total: number;
+  /** "On 2 of 5 tasks", under a tag that is on some of them. */
+  label(count: number): string;
+};
+
+export type TagSheetHandle = {
+  present(selected: readonly string[]): void;
+  /** A tag on some of the tasks starts as mixed: left alone unless it is tapped. */
+  presentSeveral(several: SeveralTags): void;
+};
 
 function colorName(color: string | null | undefined): string {
   const names: Record<string, string> = T.tags.colors;
@@ -33,25 +46,46 @@ type TagSheetProps = {
   /** Creates a tag and returns its id (src/data createTag). */
   onCreate(name: string, color: TagColor): string;
   onApply(tagIds: string[]): void;
+  onApplySeveral?(change: { add: string[]; remove: string[] }): void;
 };
 
 /**
  * T7 Tag picker (sheet): "Search or create tag" field, project tags with a colour dot and a
  * checkbox, "Create "{text}"" when nothing matches. Changes apply on Done (one write).
  */
-export function TagSheet({ ref, tags, canCreate, onCreate, onApply }: TagSheetProps) {
+export function TagSheet({
+  ref,
+  tags,
+  canCreate,
+  onCreate,
+  onApply,
+  onApplySeveral,
+}: TagSheetProps) {
   const sheet = React.useRef<SheetRef>(null);
   const insets = useSafeAreaInsets();
   const [selected, setSelected] = React.useState<string[]>([]);
   const [query, setQuery] = React.useState('');
   const initial = React.useRef<string[]>([]);
+  const [several, setSeveral] = React.useState<SeveralTags | null>(null);
+  const [mixed, setMixed] = React.useState<string[]>([]);
 
+  const open = (ids: readonly string[], of: SeveralTags | null, some: string[]) => {
+    initial.current = [...ids];
+    setSelected([...ids]);
+    setSeveral(of);
+    setMixed(some);
+    setQuery('');
+    sheet.current?.present();
+  };
   React.useImperativeHandle(ref, () => ({
-    present: (ids) => {
-      initial.current = [...ids];
-      setSelected([...ids]);
-      setQuery('');
-      sheet.current?.present();
+    present: (ids) => open(ids, null, []),
+    presentSeveral: (of) => {
+      const on = [...of.counts].filter(([, n]) => n > 0);
+      open(
+        on.filter(([, n]) => n >= of.total).map(([id]) => id),
+        of,
+        on.filter(([, n]) => n < of.total).map(([id]) => id),
+      );
     },
   }));
 
@@ -68,8 +102,19 @@ export function TagSheet({ ref, tags, canCreate, onCreate, onApply }: TagSheetPr
   const trimmed = query.trim();
   const canOfferCreate = canCreate && !!trimmed && !exact && validateTagName(trimmed) === null;
 
-  const toggle = (id: string) =>
-    setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const isPartial = (id: string) => {
+    const n = several?.counts.get(id) ?? 0;
+    return several !== null && n > 0 && n < several.total;
+  };
+  /** Off → on → off; a tag on some of the tasks: as it is → on all → off all → as it is. */
+  const toggle = (id: string) => {
+    if (mixed.includes(id)) {
+      setMixed((m) => m.filter((x) => x !== id));
+      setSelected((s) => [...s, id]);
+    } else if (selected.includes(id)) setSelected((s) => s.filter((x) => x !== id));
+    else if (isPartial(id)) setMixed((m) => [...m, id]);
+    else setSelected((s) => [...s, id]);
+  };
 
   const create = () => {
     const id = onCreate(trimmed, nextTagColor(entries.map(([, t]) => t.color)));
@@ -78,6 +123,15 @@ export function TagSheet({ ref, tags, canCreate, onCreate, onApply }: TagSheetPr
   };
 
   const done = () => {
+    if (several) {
+      const add = selected.filter((id) => (several.counts.get(id) ?? 0) < several.total);
+      const remove = [...several.counts]
+        .filter(([id, n]) => n > 0 && !selected.includes(id) && !mixed.includes(id))
+        .map(([id]) => id);
+      sheet.current?.dismiss();
+      if (add.length + remove.length > 0) onApplySeveral?.({ add, remove });
+      return;
+    }
     const before = initial.current;
     const changed =
       before.length !== selected.length || before.some((id) => !selected.includes(id));
@@ -125,10 +179,17 @@ export function TagSheet({ ref, tags, canCreate, onCreate, onApply }: TagSheetPr
                   testID={TestIds.tagPicker.row(id)}
                   avatar={<TagDot color={tag.color} />}
                   title={tag.name}
-                  selected={selected.includes(id)}
+                  subtitle={isPartial(id) ? several?.label(several.counts.get(id) ?? 0) : null}
+                  selected={mixed.includes(id) ? 'mixed' : selected.includes(id)}
                   selectionRole="checkbox"
                   onPress={() => toggle(id)}
-                  accessibilityLabel={`${tag.name}, ${colorName(tag.color)}`}
+                  accessibilityLabel={[
+                    tag.name,
+                    colorName(tag.color),
+                    isPartial(id) ? several?.label(several.counts.get(id) ?? 0) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
                 />
               ))}
             </ListSection>
