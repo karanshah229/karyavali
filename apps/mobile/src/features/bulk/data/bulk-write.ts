@@ -43,6 +43,7 @@ import {
 } from '@karyavali/shared';
 
 import { toast } from '@/components/ui/toast';
+import { guardUntilSaved } from '@/data/local-save';
 import { toProjectDoc, toTaskDoc } from '@/data/mappers';
 import { roleOf } from '@/data/members';
 import { newId } from '@/data/mutations';
@@ -261,7 +262,10 @@ export function startBulkChange(request: BulkRequest): void {
           now(),
         ) as DocumentData,
       );
-    return trackWrite(batch.commit());
+    const sent = batch.commit();
+    // Every group, not only the record: a large change takes seconds to store in a browser (KD-70).
+    guardUntilSaved();
+    return trackWrite(sent);
   };
 
   /** One group; `checked`: its tasks were read again after a refusal. */

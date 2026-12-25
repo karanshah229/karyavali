@@ -14,6 +14,7 @@ const mockUpdate = jest.fn((..._a: unknown[]) => Promise.resolve());
 let mockRefuse: (batch: Update[]) => boolean = () => false;
 let mockDocs: Record<string, unknown> = {};
 
+const mockGuard = jest.fn();
 jest.mock('@react-native-firebase/firestore', () => ({
   doc: (_db: unknown, path: string) => path,
   serverTimestamp: () => 'now',
@@ -33,6 +34,7 @@ jest.mock('@react-native-firebase/firestore', () => ({
   },
 }));
 jest.mock('@/lib/firebase', () => ({ db: () => ({}) }));
+jest.mock('@/data/local-save', () => ({ guardUntilSaved: () => mockGuard() }));
 jest.mock('@/data/mutations', () => ({ newId: () => 'bulk1' }));
 jest.mock('@/data/members', () => ({
   roleOf: (pid: string, p: { ownerId?: string } | null, m: { role?: string } | null) =>
@@ -95,6 +97,8 @@ describe('startBulkChange', () => {
   it('splits by project and in groups of 100, with progress above 100', async () => {
     const many = Array.from({ length: 230 }, (_, i) => item(`t${i}`));
     start([...many, item('x', { projectId: 'other' })]);
+    // The browser asks before leaving until the record and each of the 4 groups is stored (KD-70).
+    expect(mockGuard).toHaveBeenCalledTimes(5);
     expect(lastToast()[0]).toBe('Saving 0 of 231 tasks');
     await flush();
     expect(mockCommitted.map((b) => b.length).sort((a, b) => a - b)).toEqual([1, 30, 100, 100]);
