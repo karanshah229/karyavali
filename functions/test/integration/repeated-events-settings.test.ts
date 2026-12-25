@@ -389,16 +389,17 @@ describe('project settings', () => {
 
   it('a changed field type goes back once, and not back and forth', async () => {
     await settings({ fieldDefs: { cost: field() } });
-    await deliverSettings(await settings({ 'fieldDefs.cost.type': 'number' }));
-    const type = async () => (await project().get()).get('fieldDefs.cost.type') as string;
-    expect(await type()).toBe('text');
-    // The write above has an event too. It is not a person's change: updatedAt stays.
-    const now = await project().get();
-    await project().update({ 'fieldDefs.cost.type': 'number' });
+    // An altered app need not set updatedAt; the rules do make it sign the write.
     const before = await project().get();
-    await project().update({ 'fieldDefs.cost.type': 'text' });
-    await deliverSettings({ id: `back${n}`, path: now.ref.path, before, after: now });
-    expect(await type()).toBe('text');
+    await project().update({ 'fieldDefs.cost.type': 'number', lastModifiedBy: ANN });
+    const changed = await project().get();
+    const path = project().path;
+    await deliverSettings({ id: `type${n}`, path, before, after: changed });
+    const back = await project().get();
+    expect(back.get('fieldDefs.cost.type')).toBe('text');
+    // Going back is a write too, with its own event.
+    await deliverSettings({ id: `back${n}`, path, before: changed, after: back });
+    expect((await project().get()).get('fieldDefs.cost.type')).toBe('text');
   });
 
   it('a rule that uses a deleted tag: a failed notification comes with the repeated event', async () => {

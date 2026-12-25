@@ -241,15 +241,17 @@ async function handleFieldDefs(steps: Steps, change: ProjectChange): Promise<voi
   const firestore = db();
   const changes = planFieldDefChanges(before, after);
   await steps.run('field types', async () => {
-    // Every write of a person sets updatedAt. The one below does not, so it is not undone in turn.
-    if (!changes.typeReverts.length || valuesEqual(before.updatedAt, after.updatedAt)) return;
+    // The rules make every person sign their write. The one below is not signed, so that its own
+    // event does not set the type back again.
+    if (!changes.typeReverts.length || !byOf(after).actorId) return;
     const ref = firestore.collection(COL.projects).doc(projectId);
     await firestore.runTransaction(async (tx) => {
       const defs = defsOf((await tx.get(ref)).data());
       const update: Doc = {};
       for (const r of changes.typeReverts)
         if (defs[r.id] && defs[r.id]?.type !== r.type) update[`fieldDefs.${r.id}.type`] = r.type;
-      if (Object.keys(update).length) tx.update(ref, update);
+      if (Object.keys(update).length)
+        tx.update(ref, { ...update, lastModifiedBy: FieldValue.delete() });
     });
     logger.warn('field type change reverted', {
       projectId,
