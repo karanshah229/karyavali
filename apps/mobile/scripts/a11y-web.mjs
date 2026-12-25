@@ -175,6 +175,8 @@ const SCREENS = {
   // KD-59: who to add to several tasks (with a single task on the board, its own picker).
   'select-assign': async (page) => {
     await selecting('List', 2)(page);
+    // The bar has more places once it knows its width.
+    await page.waitForTimeout(300);
     const assign = page.getByTestId('bulk.assign').filter({ visible: true });
     if ((await assign.count()) === 0)
       await page.getByTestId('bulk.more').filter({ visible: true }).click();

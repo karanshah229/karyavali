@@ -560,6 +560,8 @@ try {
   // ---------- KD-59: Assign, Unassign, Unassign me ----------
   /** The button of an action: in the bar, or else in More. */
   const act = async (name) => {
+    // The bar has more places once it knows its width.
+    await page.waitForTimeout(300);
     if ((await bulk(name).count()) === 0) await bulk('more').click();
     await bulk(name).click();
   };
