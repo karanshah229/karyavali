@@ -28,7 +28,7 @@ When something gets in your way (a failing tool, a flaky test, a session that wi
 
 ## Sessions
 
-- One Claude Code session per ticket, in its own git worktree, named like "KD-40 · Short title". Start it with the desktop app's session tool, not as a background agent, so I can open and steer it.
+- One Claude Code session per ticket, in its own git worktree, named like "KD-40 · Short title". Start it with the desktop app's session tool, not as a background agent, so I can open and steer it. Never leave a session for me to start with a click: when the app won't let you start one, give the ticket to a session that is already open, or do it yourself.
 - At most 3 at once. Tickets that touch the same files run one after another.
 - Sessions don't use my browser, my phone or prod, so put everything they need in the brief and pass on my later comments.
 - What I tell a session directly wins over your brief. Note the change on the ticket.
