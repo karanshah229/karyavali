@@ -23,6 +23,7 @@ import {
   type PushData,
 } from '@karyavali/shared';
 import { adminApp } from '../lib/admin';
+import { untilSettled } from '../lib/events';
 import { isEmulator } from '../config';
 import {
   formatDueText,
@@ -154,11 +155,12 @@ export async function upsertInboxRow(
           .limit(1),
       );
       const row = open.docs[0];
+      // The same event again, after its row was read: that person knows.
+      const told = await tx.get(col.where('eventIds', 'array-contains', eventKey).limit(1));
+      if (!told.empty) return null;
       if (row) {
-        const data = row.data();
-        if (Array.isArray(data.eventIds) && data.eventIds.includes(eventKey)) return null;
         tx.update(row.ref, {
-          ...mergeRow(data, e, eventKey),
+          ...mergeRow(row.data(), e, eventKey),
           createdAt: FieldValue.serverTimestamp(),
         });
         return row.id;
@@ -196,16 +198,16 @@ export async function countUnread(db: Firestore, pid: string): Promise<number> {
 /** Recount `people/{pid}.inboxUnread` (onInboxWrite). Returns the count, or null if no person. */
 export async function syncUnread(db: Firestore, pid: string): Promise<number | null> {
   const personRef = peopleCol(db).doc(pid);
-  return db.runTransaction(async (tx) => {
-    const [person, agg] = await Promise.all([
-      tx.get(personRef),
-      tx.get(inboxCol(db, pid).where('readAt', '==', null).count()),
-    ]);
-    if (!person.exists) return null;
-    const count = agg.data().count;
-    if (person.get('inboxUnread') !== count) tx.update(personRef, { inboxUnread: count });
-    return count;
+  let count: number | null = null;
+  // No transaction: hundreds of rows at once would wait for each other on the person.
+  await untilSettled(async () => {
+    const [person, unread] = await Promise.all([personRef.get(), countUnread(db, pid)]);
+    count = person.exists ? unread : null;
+    if (!person.exists || person.get('inboxUnread') === unread) return false;
+    await personRef.update({ inboxUnread: unread });
+    return true;
   });
+  return count;
 }
 
 export async function deviceTokens(
@@ -278,6 +280,14 @@ export interface Delivered {
   recipientId: string;
   inboxId: string | null;
   pushed: number;
+  /** Why this one was not delivered. The same eventKey again delivers what is missing. */
+  error?: unknown;
+}
+
+/** Throw if one was not delivered, so that the event comes again. */
+export function throwIfUndelivered(list: readonly Delivered[]): void {
+  const failed = list.find((d) => d.error !== undefined);
+  if (failed) throw failed.error;
 }
 
 /**
@@ -308,7 +318,7 @@ export async function deliver(
         type: e.type,
         error: String(err),
       });
-      out.push({ recipientId: e.recipientId, inboxId: null, pushed: 0 });
+      out.push({ recipientId: e.recipientId, inboxId: null, pushed: 0, error: err });
     }
   }
   return out;

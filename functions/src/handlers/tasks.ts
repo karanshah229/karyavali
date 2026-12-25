@@ -1,5 +1,10 @@
 import { logger } from 'firebase-functions';
-import { FieldValue, Timestamp, type DocumentReference } from 'firebase-admin/firestore';
+import {
+  FieldValue,
+  Timestamp,
+  type DocumentReference,
+  type DocumentSnapshot,
+} from 'firebase-admin/firestore';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import {
@@ -26,9 +31,10 @@ import {
 } from '../audit/diff';
 import { writeAuditEvents } from '../audit/service';
 import { db } from '../lib/admin';
+import { retried, Steps } from '../lib/events';
 import { valuesEqual } from '../lib/equality';
 import { assignTaskNumber } from '../projects/service';
-import { planTaskFixes, projectInfo, type ParentInfo } from '../tasks/integrity';
+import { planTaskFixes, projectInfo, type ParentInfo, type ProjectInfo } from '../tasks/integrity';
 import { cascadeDelete, cascadeRestore, updateChildren } from '../tasks/service';
 import {
   blockerStateChanged,
@@ -47,7 +53,7 @@ import {
 } from '../collab/service';
 import { requirePid } from './people';
 import { handleMirrorWrite, liveMirrorAdders, refreshMirrorsOf } from '../mirrors/service';
-import { accessChanged, writeTaskAccess } from '../presence/service';
+import { accessChanged, refreshTaskAccess, writeTaskAccess } from '../presence/service';
 import { shouldSpawnRepeat, spawnNextRepeat } from '../tasks/recurrence';
 import { linkCopy } from '../tasks/copy';
 import { runRulesForWrite } from '../automation/service';
@@ -61,6 +67,7 @@ import { projectGoing } from '../account/service';
 const TASK_WRITE_OPTIONS = {
   document: 'projects/{projectId}/tasks/{taskId}',
   memory: '1GiB',
+  retry: true,
 } as const;
 
 const isSet = (v: unknown): boolean => v !== undefined && v !== null;
@@ -80,8 +87,18 @@ const isSet = (v: unknown): boolean => v !== undefined && v !== null;
  *    blocked tasks recomputed when this task's done/deleted state changes,
  *    parents' subtask counts, task-only access on the project card.
  * The Function's own derived-field writes are not audited, so this settles.
+ *
+ * KD-48: an event that fails comes again, up to an hour later (lib/events). So History, Inbox
+ * rows, the next repeat and rule runs have ids made of the event (or of what they create) and are
+ * written once, and everything else is worked out from the documents as they are now, never
+ * written from the event: a late event must not undo a newer change.
  */
-export const onTaskWrite = onDocumentWritten(TASK_WRITE_OPTIONS, async (event) => {
+export const onTaskWrite = onDocumentWritten(
+  TASK_WRITE_OPTIONS,
+  retried('onTaskWrite', handleTaskWrite),
+);
+
+async function handleTaskWrite(event: TaskEvent): Promise<void> {
   const { projectId, taskId } = event.params;
   const before = event.data?.before.data() ?? null;
   const after = event.data?.after.data() ?? null;
@@ -106,23 +123,17 @@ export const onTaskWrite = onDocumentWritten(TASK_WRITE_OPTIONS, async (event) =
     deletedTags: (projectData?.deletedTags ?? {}) as DiffContext['deletedTags'],
     fieldDefs: (projectData?.fieldDefs ?? {}) as Record<string, FieldDef<unknown>>,
   };
-  const parent: ParentInfo | null = parentSnap
-    ? {
-        exists: parentSnap.exists,
-        ancestorIds: Array.isArray(parentSnap.get('ancestorIds'))
-          ? (parentSnap.get('ancestorIds') as string[])
-          : [],
-        assigneeIds: (parentSnap.get('assigneeIds') ?? []) as string[],
-        inheritedIds: (parentSnap.get('inheritedIds') ?? []) as string[],
-      }
-    : null;
+  const parent = parentSnap ? parentInfo(parentSnap) : null;
 
   // KD-36: a hard delete inside a project an account deletion is removing writes no History
   // (it would outlive the project); presence access goes, the rest is done by deleteAccount.
-  if (!after && projectGoing(projectData)) {
+  // The same for an event that comes after its project is gone.
+  if (!projectSnap.exists || (!after && projectGoing(projectData))) {
     await writeTaskAccess(projectId, taskId, null, memberIds);
     return;
   }
+
+  const steps = new Steps({ projectId, taskId, eventId: event.id });
 
   // M3: Linked tasks (mirrors) have their own flow.
   if ((after ?? before)?.kind === 'mirror') {
@@ -139,38 +150,40 @@ export const onTaskWrite = onDocumentWritten(TASK_WRITE_OPTIONS, async (event) =
       { actorId: null, actorKind: 'system' },
       system,
     );
-    if (accessChanged(before, after)) await writeTaskAccess(projectId, taskId, after, memberIds);
-    await handleMirrorWrite(firestore, {
-      eventId: event.id,
-      projectId,
-      taskId,
-      before,
-      after,
-      project: projectData,
+    await steps.run('presence', async () => {
+      if (accessChanged(before, after))
+        await refreshTaskAccess(firestore, projectId, taskId, memberIds);
     });
+    await steps.run('linked task', () =>
+      handleMirrorWrite(firestore, {
+        eventId: event.id,
+        projectId,
+        taskId,
+        before,
+        after,
+        project: projectData,
+      }),
+    );
     // KD-48: placing a Linked task notifies no one, but the bulk change counts it.
-    const bulk = await bulkChangeOf(firestore, before, after, actor.actorId);
-    if (bulk) await storeBulkPart(firestore, bulk, { projectId, taskId, events: [] });
+    await steps.run('notifications', async () => {
+      const bulk = await bulkChangeOf(firestore, before, after, actor.actorId);
+      if (bulk) await storeBulkPart(firestore, bulk, { projectId, taskId, events: [] });
+    });
+    steps.finish();
     return;
   }
   // M3: a tombstone left by moveTask: drop presence access and task-only access here.
   if (after && isSet(after.movedTo)) {
     if (!before || !isSet(before.movedTo)) {
-      await writeTaskAccess(projectId, taskId, null, memberIds);
+      await refreshTaskAccess(firestore, projectId, taskId, memberIds);
       await settleCollaboration(projectId, taskId, before, after);
     }
     return;
   }
 
+  const project = projectSnap.exists ? projectInfo(projectData) : null;
   const plan = after
-    ? planTaskFixes(
-        taskId,
-        before,
-        after,
-        projectSnap.exists ? projectInfo(projectData) : null,
-        parent,
-        FieldValue.serverTimestamp(),
-      )
+    ? planTaskFixes(taskId, before, after, project, parent, FieldValue.serverTimestamp())
     : null;
 
   // History. A rejected (cyclic) parent change is not recorded.
@@ -184,11 +197,12 @@ export const onTaskWrite = onDocumentWritten(TASK_WRITE_OPTIONS, async (event) =
   let drafts = diffTask(before, after, { ...ctx, actorId: personActor.actorId });
   if (ruleStamp) drafts = withAutomationMeta(drafts, ruleStamp);
   if (plan?.cycle) drafts = drafts.filter((d) => d.field !== 'parentId');
-  drafts = await withCoverNames(projectId, taskId, drafts);
   const updatedAt = after?.updatedAt as unknown;
   const sourceMs = updatedAt instanceof Timestamp ? updatedAt.toMillis() : null;
-  await writeAuditEvents(firestore, projectId, taskId, event.id, actor, drafts, { sourceMs });
-  if (!plan?.cycle) {
+  await steps.run('history', async () => {
+    const named = await withCoverNames(projectId, taskId, drafts);
+    await writeAuditEvents(firestore, projectId, taskId, event.id, actor, named, { sourceMs });
+    if (plan?.cycle) return;
     const byParent = new Map<string, ReturnType<typeof subtaskDrafts>>();
     for (const p of subtaskDrafts(taskId, before, after))
       byParent.set(p.parentId, [...(byParent.get(p.parentId) ?? []), p]);
@@ -201,157 +215,243 @@ export const onTaskWrite = onDocumentWritten(TASK_WRITE_OPTIONS, async (event) =
         actor,
         list.map((p) => p.draft),
       );
-  }
+  });
 
   if (!after || !plan) {
-    await settleCollaboration(projectId, taskId, before, after);
-    if (!after) await writeTaskAccess(projectId, taskId, null, memberIds);
+    await steps.run('collaboration', () => settleCollaboration(projectId, taskId, before, after));
+    await steps.run('presence', () => refreshTaskAccess(firestore, projectId, taskId, memberIds));
+    steps.finish();
     return;
   }
-  const linkedAdders =
-    before &&
-    !valuesEqual(before.columnId, after.columnId) &&
-    typeof after.mirrorCount === 'number' &&
-    after.mirrorCount > 0
-      ? await liveMirrorAdders(firestore, { projectId, taskId }).catch(() => [])
-      : [];
-  // KD-48: part of a bulk change of this person: stored, and sent once for all its tasks.
-  const bulk =
-    origin === 'person' ? await bulkChangeOf(firestore, before, after, actor.actorId) : null;
   // M2b: Inbox and push (assigned, unassigned, status moved, completed).
-  await notifyTaskWrite(firestore, {
-    eventId: event.id,
-    projectId,
-    taskId,
-    before,
-    after,
-    project: projectData,
-    // A rule's change notifies as the person's would; that person counts as the actor (E76).
-    actorId: ruleStamp ? (ruleStamp.causeActorId ?? null) : actor.actorId,
-    linkedAdderIds: linkedAdders,
-    rule: ruleStamp ? { ruleId: ruleStamp.ruleId ?? '', ruleName: ruleStamp.ruleName ?? '' } : null,
-    bulk,
-  }).catch((err: unknown) => {
-    logger.error('task notifications failed', { projectId, taskId, error: String(err) });
-  });
-  // Completion resolution (E22), unless the column is being redirected anyway.
-  let update = plan.update;
-  if (!update?.columnId && projectSnap.exists) {
-    const move = planCompletionResolution(before, after, projectInfo(projectData).columns);
-    if (move)
-      update = {
-        ...(update ?? {}),
-        ...move,
-        serverNote: { code: 'completed_by_all', at: FieldValue.serverTimestamp() },
-      };
-  }
-  // KD-56: what the server adds to a rule's write is not a person's change, so it starts no rules.
-  if (update && ruleStamp)
-    update = {
-      ...update,
-      serverWrite: {
-        kind: 'system',
-        id: `rule_follow_up_${event.id}`.slice(0, 300),
-        reason: 'rule_follow_up',
-      } satisfies ServerWriteStamp,
-    };
-  if (update) await taskRef.update(update);
-  // M4 backstop (E64): values of deleted fields, or of the wrong shape, are dropped.
-  if (after.kind !== 'mirror' && after.fields && typeof after.fields === 'object') {
-    // Values of a just-deleted field or option are left to the clean-up in onProjectWrite,
-    // which records History for each task (E66).
-    const values = after.fields as Record<string, unknown>;
-    const bad = invalidFieldKeys(ctx.fieldDefs, values).filter((k) => {
-      const d = ctx.fieldDefs?.[k];
-      if (!d) return true;
-      if (d.deletedAt != null) return false;
-      return !(d.type === 'select' && typeof values[k] === 'string');
-    });
-    if (bad.length) {
-      const drop: Record<string, unknown> = {
-        serverWrite: {
-          kind: 'system',
-          id: `field_backstop_${event.id}`.slice(0, 300),
-          reason: 'field_backstop',
-        } satisfies ServerWriteStamp,
-      };
-      for (const k of bad) drop[`fields.${k}`] = FieldValue.delete();
-      await taskRef.update(drop);
-    }
-  }
-  // M2 derived state on other docs, once this task's own fields (responsibleIds) are written.
-  await settleCollaboration(projectId, taskId, before, after);
-
-  // Cascades from the root of a delete / restore (not from cascaded writes).
-  const actorId = actor.actorId ?? '';
-  if (before && !isSet(before.deletedAt) && isSet(after.deletedAt) && !isSet(after.deletedWith)) {
-    const n = await cascadeDelete(firestore, projectId, taskId, actorId);
-    if (n) logger.debug('cascade delete', { projectId, taskId, n });
-  }
-  if (before && isSet(before.deletedAt) && !isSet(after.deletedAt) && !isSet(before.deletedWith)) {
-    const n = await cascadeRestore(firestore, projectId, taskId, actorId);
-    if (n) logger.debug('cascade restore', { projectId, taskId, n });
-  }
-  // Children follow: once this task's own ancestorIds are settled, and whenever the people
-  // assigned to it or above it change (KD-77).
-  if (
-    before &&
-    ((!plan.update?.ancestorIds &&
-      !valuesEqual(before.ancestorIds ?? [], after.ancestorIds ?? [])) ||
-      !valuesEqual(inheritedIdsOf(before), inheritedIdsOf(after)))
-  ) {
-    await updateChildren(firestore, projectId, taskId);
-  }
-
-  if (needsNumber(after)) {
-    const n = await assignTaskNumber(firestore, projectId, taskId);
-    if (n !== null) logger.debug('task numbered', { projectId, taskId, number: n });
-  }
-
-  // M3 ------------------------------------------------------------------
-  if (accessChanged(before, after)) await writeTaskAccess(projectId, taskId, after, memberIds);
-  // Make a copy: the Clones pair and "created this as a copy" History (after the number).
-  if (!before && isSet(after.copyOf) && !isSet(after.movedFrom))
-    await linkCopy(firestore, {
-      eventId: event.id,
-      copy: { projectId, taskId },
-      copyData: after,
-      actorId: actor.actorId,
-    }).catch((err: unknown) => {
-      logger.error('copy relations failed', { projectId, taskId, error: String(err) });
-    });
-  // A repeating task was completed: create the next one once.
-  if (shouldSpawnRepeat(before, after))
-    await spawnNextRepeat(firestore, {
+  await steps.run('notifications', async () => {
+    const linkedAdderIds =
+      before &&
+      !valuesEqual(before.columnId, after.columnId) &&
+      typeof after.mirrorCount === 'number' &&
+      after.mirrorCount > 0
+        ? await liveMirrorAdders(firestore, { projectId, taskId })
+        : [];
+    // KD-48: part of a bulk change of this person: stored, and sent once for all its tasks.
+    const bulk =
+      origin === 'person' ? await bulkChangeOf(firestore, before, after, actor.actorId) : null;
+    await notifyTaskWrite(firestore, {
       eventId: event.id,
       projectId,
       taskId,
+      before,
       after,
       project: projectData,
-      actorId: actor.actorId,
+      // A rule's change notifies as the person's would; that person counts as the actor (E76).
+      actorId: ruleStamp ? (ruleStamp.causeActorId ?? null) : actor.actorId,
+      linkedAdderIds,
+      rule: ruleStamp
+        ? { ruleId: ruleStamp.ruleId ?? '', ruleName: ruleStamp.ruleName ?? '' }
+        : null,
+      bulk,
     });
+  });
+  // This task's own derived fields.
+  const info = { eventId: event.id, taskId, before, ctx, project, ruleStamp };
+  await steps.run('own fields', async () => {
+    const version = event.data?.after.updateTime;
+    await fixTask(taskRef, after, parent, version, (t, p) => ownFields(info, t, p));
+    await fixTask(taskRef, after, parent, version, (t) => badFieldValues(info, t));
+  });
+  // M2 derived state on other docs, once this task's own fields (responsibleIds) are written.
+  await steps.run('collaboration', () => settleCollaboration(projectId, taskId, before, after));
+
+  // Cascades from the root of a delete / restore (not from cascaded writes).
+  await steps.run('subtasks', async () => {
+    const actorId = actor.actorId ?? '';
+    const deleted =
+      before && !isSet(before.deletedAt) && isSet(after.deletedAt) && !isSet(after.deletedWith);
+    const restored =
+      before && isSet(before.deletedAt) && !isSet(after.deletedAt) && !isSet(before.deletedWith);
+    if (deleted || restored) {
+      // Restored or deleted again since: that change's own event does its subtasks.
+      const now = await taskRef.get();
+      if (now.exists && isSet(now.get('deletedAt')) === isSet(after.deletedAt)) {
+        const cascade = deleted ? cascadeDelete : cascadeRestore;
+        const n = await cascade(firestore, projectId, taskId, actorId);
+        if (n) logger.debug('cascade', { projectId, taskId, deleted: !!deleted, n });
+      }
+    }
+    // Children follow: once this task's own ancestorIds are settled, and whenever the people
+    // assigned to it or above it change (KD-77).
+    if (
+      before &&
+      ((!plan.update?.ancestorIds &&
+        !valuesEqual(before.ancestorIds ?? [], after.ancestorIds ?? [])) ||
+        !valuesEqual(inheritedIdsOf(before), inheritedIdsOf(after)))
+    )
+      await updateChildren(firestore, projectId, taskId);
+  });
+
+  await steps.run('number', async () => {
+    if (!needsNumber(after)) return;
+    const n = await assignTaskNumber(firestore, projectId, taskId);
+    if (n !== null) logger.debug('task numbered', { projectId, taskId, number: n });
+  });
+
+  // M3 ------------------------------------------------------------------
+  await steps.run('presence', async () => {
+    if (accessChanged(before, after))
+      await refreshTaskAccess(firestore, projectId, taskId, memberIds);
+  });
+  // Make a copy: the Clones pair and "created this as a copy" History (after the number).
+  await steps.run('copy', async () => {
+    if (!before && isSet(after.copyOf) && !isSet(after.movedFrom))
+      await linkCopy(firestore, {
+        eventId: event.id,
+        copy: { projectId, taskId },
+        copyData: after,
+        actorId: actor.actorId,
+      });
+  });
+  // A repeating task was completed: create the next one once.
+  await steps.run('repeat', async () => {
+    if (shouldSpawnRepeat(before, after))
+      await spawnNextRepeat(firestore, {
+        projectId,
+        taskId,
+        eventId: event.id,
+        after,
+        project: projectData,
+        actorId: actor.actorId,
+      });
+  });
   // Its Linked tasks elsewhere: refresh, stop or resume.
-  if (before && mirrorRelevantChange(before, after) && hasLinkedTasks(before, after))
-    await refreshMirrorsOf(firestore, {
-      source: { projectId, taskId },
-      sourceData: (await taskRef.get()).data() ?? null,
-      sourceProject: projectData,
-      actorId: personActor.actorId,
-      eventKey: event.id,
-    });
+  await steps.run('linked tasks', async () => {
+    if (before && mirrorRelevantChange(before, after) && hasLinkedTasks(before, after))
+      await refreshMirrorsOf(firestore, {
+        source: { projectId, taskId },
+        sourceData: (await taskRef.get()).data() ?? null,
+        sourceProject: projectData,
+        actorId: personActor.actorId,
+        eventKey: event.id,
+      });
+  });
 
   // M4: automation rules, last (a person's change to one task only; E73).
-  await runRulesForWrite(firestore, {
-    eventId: event.id,
-    projectId,
-    taskId,
-    before,
-    after,
-    project: projectData,
-  }).catch((err: unknown) => {
-    logger.error('rules failed', { projectId, taskId, error: String(err) });
+  await steps.run('rules', () =>
+    runRulesForWrite(firestore, {
+      eventId: event.id,
+      projectId,
+      taskId,
+      before,
+      after,
+      project: projectData,
+    }),
+  );
+  steps.finish();
+}
+
+type TaskEvent = Parameters<
+  Parameters<typeof onDocumentWritten<typeof TASK_WRITE_OPTIONS.document>>[1]
+>[0];
+
+/** gRPC statuses of an `update` whose precondition is not met, or on a missing document. */
+const FAILED_PRECONDITION = 9;
+const NOT_FOUND = 5;
+
+function parentInfo(snap: DocumentSnapshot): ParentInfo {
+  const ids = (field: string) =>
+    Array.isArray(snap.get(field)) ? (snap.get(field) as string[]) : [];
+  return {
+    exists: snap.exists,
+    ancestorIds: ids('ancestorIds'),
+    assigneeIds: ids('assigneeIds'),
+    inheritedIds: ids('inheritedIds'),
+  };
+}
+
+type Doc = Record<string, unknown>;
+
+/**
+ * Write what `fixes` finds on a task. When the task changed since the event, or the event was
+ * handled before, that is worked out again from the task as it is now.
+ */
+async function fixTask(
+  taskRef: DocumentReference,
+  after: Doc,
+  parent: ParentInfo | null,
+  version: Timestamp | undefined,
+  fixes: (task: Doc, parent: ParentInfo | null) => Doc,
+): Promise<void> {
+  const update = fixes(after, parent);
+  if (Object.keys(update).length === 0) return;
+  if (version)
+    try {
+      await taskRef.update(update, { lastUpdateTime: version });
+      return;
+    } catch (err) {
+      const code = (err as { code?: unknown }).code;
+      if (code !== FAILED_PRECONDITION && code !== NOT_FOUND) throw err;
+    }
+  await taskRef.firestore.runTransaction(async (tx) => {
+    const now = (await tx.get(taskRef)).data();
+    if (!now || isSet(now.movedTo)) return;
+    const parentId = typeof now.parentId === 'string' && now.parentId ? now.parentId : null;
+    const nowParent =
+      parentId && parentId !== taskRef.id ? await tx.get(taskRef.parent.doc(parentId)) : null;
+    const again = fixes(now, nowParent && parentInfo(nowParent));
+    if (Object.keys(again).length) tx.update(taskRef, again);
   });
-});
+}
+
+interface FixInfo {
+  eventId: string;
+  taskId: string;
+  before: Doc | null;
+  ctx: DiffContext;
+  project: ProjectInfo | null;
+  ruleStamp: ServerWriteStamp | null;
+}
+
+/** The task's derived fields that are missing or wrong. */
+function ownFields(info: FixInfo, task: Doc, parent: ParentInfo | null): Doc {
+  const { taskId, before, project } = info;
+  const now = FieldValue.serverTimestamp();
+  const own = { ...planTaskFixes(taskId, before, task, project, parent, now).update };
+  // Completion resolution (E22), unless the column is being redirected anyway.
+  const move =
+    !own.columnId && project ? planCompletionResolution(before, task, project.columns) : null;
+  if (move) Object.assign(own, move, { serverNote: { code: 'completed_by_all', at: now } });
+  // KD-56: what the server adds to a rule's write is not a person's change, so it starts no rules.
+  if (Object.keys(own).length && info.ruleStamp)
+    own.serverWrite = {
+      kind: 'system',
+      id: `rule_follow_up_${info.eventId}`.slice(0, 300),
+      reason: 'rule_follow_up',
+    } satisfies ServerWriteStamp;
+  return own;
+}
+
+/** M4 backstop (E64): values of deleted fields, or of the wrong shape, are dropped. */
+function badFieldValues(info: FixInfo, task: Doc): Doc {
+  if (!task.fields || typeof task.fields !== 'object') return {};
+  // Values of a just-deleted field or option are left to the clean-up in onProjectWrite,
+  // which records History for each task (E66).
+  const values = task.fields as Doc;
+  const defs = info.ctx.fieldDefs;
+  const bad = invalidFieldKeys(defs, values).filter((k) => {
+    const d = defs?.[k];
+    if (!d) return true;
+    if (d.deletedAt != null) return false;
+    return !(d.type === 'select' && typeof values[k] === 'string');
+  });
+  if (bad.length === 0) return {};
+  const drop: Doc = {
+    serverWrite: {
+      kind: 'system',
+      id: `field_backstop_${info.eventId}`.slice(0, 300),
+      reason: 'field_backstop',
+    } satisfies ServerWriteStamp,
+  };
+  for (const k of bad) drop[`fields.${k}`] = FieldValue.delete();
+  return drop;
+}
 
 /** Add the rule and the change that started it to every entry of a rule's write (E74). */
 function withAutomationMeta(drafts: AuditDraft[], stamp: ServerWriteStamp): AuditDraft[] {

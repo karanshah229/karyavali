@@ -2,8 +2,8 @@
  * Presence access lists in the Realtime Database (M3, ux-spec E55,
  * decisions-log 2026-12-05): `/taskAccess/{presenceKey}/{pid}: true` for
  * everyone who may see a task's presence. RTDB rules can't read Firestore,
- * so presence rules read this list. Failures are logged, never thrown: the
- * Firestore side of a write must not fail because of presence.
+ * so presence rules read this list. onTaskWrite does the rest of its work also
+ * when this fails, and is then called again.
  */
 import { logger } from 'firebase-functions';
 import { getDatabase, type Database } from 'firebase-admin/database';
@@ -57,13 +57,28 @@ export async function writeTaskAccess(
   task: DocData | null,
   memberIds: readonly string[],
 ): Promise<void> {
-  try {
-    await database()
-      .ref(presencePaths.access(presenceKey(projectId, taskId)))
-      .set(accessValue(task, memberIds));
-  } catch (err) {
-    logger.error('taskAccess write failed', { projectId, taskId, error: String(err) });
-  }
+  await database()
+    .ref(presencePaths.access(presenceKey(projectId, taskId)))
+    .set(accessValue(task, memberIds));
+}
+
+/**
+ * The same from the task as it is now, not as an event has it: a late event must not let someone
+ * back in who was unassigned since.
+ */
+export async function refreshTaskAccess(
+  db: Firestore,
+  projectId: string,
+  taskId: string,
+  memberIds: readonly string[],
+): Promise<void> {
+  const task = await db
+    .collection(COL.projects)
+    .doc(projectId)
+    .collection(COL.tasks)
+    .doc(taskId)
+    .get();
+  await writeTaskAccess(projectId, taskId, task.data() ?? null, memberIds);
 }
 
 /** A project's members changed: rewrite the list of every task in it (live and archived). */
