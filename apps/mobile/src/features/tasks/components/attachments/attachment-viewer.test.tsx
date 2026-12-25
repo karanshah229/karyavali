@@ -30,6 +30,15 @@ jest.mock('@/data/attachment-urls', () => ({
   }),
   storageUrl: (path: string) => Promise.resolve(`https://files/${path}`),
 }));
+/** Whether this device shows PDFs in the viewer: browsers with a PDF view, never phones. */
+let mockCanShowPdf = false;
+jest.mock('./pdf-slide', () => {
+  const { View } = require('react-native');
+  return {
+    canShowPdf: () => mockCanShowPdf,
+    PdfSlide: (props: object) => <View testID="viewer.pdf" {...props} />,
+  };
+});
 jest.mock('expo-image', () => {
   const { View } = require('react-native');
   return { Image: Object.assign(View, { prefetch: jest.fn(() => Promise.resolve(true)) }) };
@@ -343,12 +352,68 @@ describe('AttachmentViewer photo while it loads (KD-55)', () => {
     ]);
 
     jest.mocked(Image.prefetch).mockClear();
-    screen.unmount();
+    await screen.unmount();
     await renderViewer({
       items: [zip, waiting as AttachmentDoc],
       startId: 'a3',
       outbox: { a9: { id: 'a9', state: 'waiting', progress: 0, fileUri: 'blob:9' } as never },
     });
     expect(Image.prefetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('AttachmentViewer PDF on the web (KD-33)', () => {
+  const pdfSlide = () => screen.getByTestId(TestIds.viewer.pdf).props;
+  beforeEach(() => {
+    mockCanShowPdf = true;
+    jest.mocked(Image.prefetch).mockClear();
+  });
+  afterEach(() => {
+    mockCanShowPdf = false;
+  });
+
+  it('shows a PDF itself, named for screen readers; other files keep the card', async () => {
+    await renderViewer({ items: [photo, pdf, zip], startId: 'a2' });
+    expect(pdfSlide().label).toMatch(/^invoice\.pdf, 2\.3 MB, added by You on .*, 2 of 3$/);
+    expect(pdfSlide().storagePath).toBe(pdf.storagePath);
+    expect(screen.queryByTestId(TestIds.viewer.file)).toBeNull();
+    await fireEvent.press(screen.getByTestId(TestIds.viewer.next));
+    expect(screen.queryByTestId(TestIds.viewer.pdf)).toBeNull();
+    expect(screen.getByTestId(TestIds.viewer.file)).toBeTruthy();
+  });
+
+  it('offers Open in ⋯, since there is no card with it', async () => {
+    const { props } = await renderViewer({ items: [pdf], startId: 'a2' });
+    await fireEvent.press(screen.getByTestId(TestIds.viewer.more));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId(TestIds.viewer.menuOpen));
+    });
+    expect(props.onOpenFile).toHaveBeenCalledWith(pdf);
+  });
+
+  it('falls back to the card when the PDF cannot be shown', async () => {
+    await renderViewer({ items: [photo, pdf], startId: 'a2' });
+    await act(async () => pdfSlide().onFailed());
+    expect(screen.queryByTestId(TestIds.viewer.pdf)).toBeNull();
+    expect(screen.getByTestId(TestIds.viewer.open)).toBeTruthy();
+  });
+
+  it('keeps the card, with the upload state, while the PDF waits to upload', async () => {
+    await renderViewer({
+      items: [pdf],
+      startId: 'a2',
+      online: false,
+      outbox: { a2: { id: 'a2', state: 'waiting', progress: 0 } as never },
+    });
+    expect(screen.queryByTestId(TestIds.viewer.pdf)).toBeNull();
+    expect(screen.getByText('Waiting to upload')).toBeTruthy();
+  });
+
+  it('fetches the full photos next to it only after the PDF has loaded', async () => {
+    await renderViewer({ items: [photo, pdf], startId: 'a2' });
+    const fetched = () => jest.mocked(Image.prefetch).mock.calls.map(([url]) => url);
+    expect(fetched()).toEqual([`https://files/${photo.thumbPath}`]);
+    await act(async () => pdfSlide().onLoaded());
+    expect(fetched().slice(1)).toEqual([`https://files/${photo.storagePath}`]);
   });
 });

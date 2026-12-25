@@ -2,7 +2,7 @@
 /**
  * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, first-time setup, a project, tasks, mouse
  * drag, keyboard, right-click menu, task detail, text box keys (KD-3, KD-6), date picker, notes
- * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, photo viewer (KD-55), search, reload, history (Back), archive
+ * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, photo viewer (KD-55), PDF in the viewer (KD-33), search, reload, history (Back), archive
  * and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
  *
@@ -16,6 +16,9 @@ import { Buffer } from 'node:buffer';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 
+import { AxeBuilder } from '@axe-core/playwright';
+
+import { samplePdf } from './test-tools/pdf.mjs';
 import { launch, mobileRoot, resetSetup, serveDist, signIn, VIEWPORTS } from './test-tools/web.mjs';
 
 const i = process.argv.indexOf('--url');
@@ -704,6 +707,144 @@ try {
     } finally {
       await page.unroute(slow);
       page.off('requestfinished', onFinished);
+      await page.setViewportSize(VIEWPORTS.wide);
+    }
+  });
+  await step('a PDF opens in the viewer and leaves it the keyboard (KD-33)', async () => {
+    const tiles = page.locator('[data-testid^="task.attachment-"]:not([data-testid$="-add"])');
+    const count = await tiles.count();
+    const chooser = page.waitForEvent('filechooser');
+    await id('task.attachment-add').click();
+    await page.getByText('Choose file', { exact: true }).click();
+    const pdf = (name, buffer) => ({ name, mimeType: 'application/pdf', buffer });
+    await (
+      await chooser
+    ).setFiles([
+      pdf('invoice.pdf', samplePdf()),
+      { name: 'list.txt', mimeType: 'text/plain', buffer: Buffer.from('Milk') },
+      // A web page that says it is a PDF.
+      pdf('page.pdf', Buffer.from('<script>top.document.title = "broken in"</script>')),
+    ]);
+    await page.waitForFunction(
+      (n) => {
+        const all = document.querySelectorAll(
+          '[data-testid^="task.attachment-"]:not([data-testid$="-add"])',
+        );
+        const outbox = JSON.parse(localStorage.getItem('karyavali.attachment-outbox') ?? '{}');
+        return all.length === n && !Object.keys(outbox.state?.entries ?? {}).length;
+      },
+      count + 3,
+      { timeout: 90_000 },
+    );
+    const total = count + 3;
+    const at = async (n) => id('viewer.counter').getByText(`${n} of ${total}`).waitFor();
+    const frame = id('viewer.pdf');
+    const opened = async (settle = 300) => {
+      await at(count + 1);
+      await frame.waitFor();
+      await page.getByRole('progressbar', { name: 'Opening' }).waitFor({ state: 'detached' });
+      await page.waitForTimeout(settle);
+    };
+    const clickPdf = async () => {
+      const box = await frame.boundingBox();
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(150);
+    };
+    const closed = () => page.getByTestId('viewer.screen').waitFor({ state: 'detached' });
+    const tile = page.getByRole('button', { name: /^invoice\.pdf/ }).filter(visible);
+    try {
+      for (const colorScheme of ['light', 'dark']) {
+        for (const size of ['wide', 'narrow']) {
+          await page.emulateMedia({ colorScheme });
+          await page.setViewportSize(VIEWPORTS[size]);
+          await tile.click();
+          await opened(1000);
+          assert.match(await frame.getAttribute('title'), /^invoice\.pdf, .*added by You on /);
+          await shot(`viewer-pdf-${size}-${colorScheme}`);
+          const { violations } = await new AxeBuilder({ page })
+            .include('[data-testid="viewer.screen"]')
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+            .analyze();
+          // A longer target is inside the frame: the browser's own PDF page, not ours.
+          const ours = violations.flatMap((v) =>
+            v.nodes.filter((node) => node.target.length === 1).map((n) => `${v.id}: ${n.html}`),
+          );
+          assert.equal(ours.join(' | '), '');
+          // Every key and button, before a click in the PDF and after one. Colours do not matter
+          // to keys, so each size does this in one theme; the others get the short round below.
+          const full = (size === 'wide') === (colorScheme === 'light');
+          for (const click of full ? [false, true] : []) {
+            const go = async (act, n) => {
+              if (click) await clickPdf();
+              await act();
+              await at(n);
+            };
+            await go(() => page.keyboard.press('ArrowLeft'), count);
+            await page.keyboard.press('ArrowRight');
+            await opened();
+            await go(() => page.keyboard.press('ArrowRight'), count + 2);
+            await id('viewer.file').getByText('list.txt').waitFor();
+            await page.keyboard.press('ArrowLeft');
+            await opened();
+            await go(() => id('viewer.next').click(), count + 2);
+            await id('viewer.previous').click();
+            await opened();
+            await go(() => id('viewer.previous').click(), count);
+            await id('viewer.next').click();
+            await opened();
+            if (click) await clickPdf();
+            await page.keyboard.press('Escape');
+            await closed();
+            await tile.click();
+            await opened();
+          }
+          await clickPdf();
+          await page.keyboard.press('ArrowRight');
+          await at(count + 2);
+          await page.keyboard.press('ArrowLeft');
+          await opened();
+          await clickPdf();
+          await id('viewer.close').click();
+          await closed();
+        }
+      }
+      // Tab goes into the PDF, stays there to scroll it, and leads out to the next button.
+      await tile.click();
+      await opened();
+      const focused = () => page.evaluate(() => document.activeElement?.dataset.testid);
+      await id('viewer.previous').focus();
+      await page.keyboard.press('Tab');
+      await page.waitForTimeout(700);
+      assert.equal(await focused(), 'viewer.pdf');
+      for (let k = 0; k < 8 && (await focused()) === 'viewer.pdf'; k += 1) {
+        await page.keyboard.press('Tab');
+        await page.waitForTimeout(100);
+      }
+      assert.equal(await focused(), 'viewer.next');
+      // The menu opens above the PDF; its Open downloads the file.
+      await id('viewer.more').click();
+      await id('viewer.menu-open').waitFor();
+      await page.waitForTimeout(500);
+      await shot('viewer-pdf-menu');
+      const download = page.waitForEvent('download');
+      await id('viewer.menu-open').click();
+      assert.equal((await download).suggestedFilename(), 'invoice.pdf');
+      await id('viewer.close').click();
+      await closed();
+      // The disguised web page is never given to the browser: it keeps the card.
+      const title = await page.title();
+      await page
+        .getByRole('button', { name: /^page\.pdf/ })
+        .filter(visible)
+        .click();
+      await id('viewer.file').getByText('page.pdf').waitFor();
+      assert.equal(await page.getByTestId('viewer.pdf').count(), 0);
+      assert.equal(await page.title(), title);
+      await shot('viewer-pdf-disguised');
+      await id('viewer.close').click();
+      await closed();
+    } finally {
+      await page.emulateMedia({ colorScheme: null });
       await page.setViewportSize(VIEWPORTS.wide);
     }
   });

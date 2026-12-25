@@ -930,6 +930,9 @@ export const TestIds = {
     open: 'viewer.open',
     /** KD-55: the photo itself, at its final size from the first frame. */
     photo: 'viewer.photo',
+    /** KD-33, web: the frame with the browser's PDF view, and "Open" in its ⋯. */
+    pdf: 'viewer.pdf',
+    menuOpen: 'viewer.menu-open',
   },
   // ---------------------------------------------------------------------------------------------
   // M2b · mobile-m2b reach section: Inbox (I1), welcome card, push priming, P7, P8. ux-spec

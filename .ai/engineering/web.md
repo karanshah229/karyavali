@@ -66,6 +66,9 @@ only the dev test numbers skip that check.
   `gcloud storage buckets update gs://karyavali-<env>.firebasestorage.app --cors-file=… --project …`.
 - Back: `src/lib/web/history-layers.ts` gives every open menu, sheet and unsaved form its own history
   entry. Use `useBackLayer` / `useBackHandler` from `src/lib/back-layer.ts`, never `BackHandler` directly.
+- PDFs in the attachment viewer (KD-33, `pdf-slide.web.tsx`): Chrome and Edge refuse a PDF in a sandboxed frame, so
+  the frame gets a `blob:` copy instead, checked to be a PDF and typed `application/pdf`; never put a Storage URL in a
+  frame. Keys pressed in a frame do not reach the page, so the viewer takes the focus back unless Tab moved it.
 - Offline: `scripts/build-web.mjs` lists every built file in `sw.js`; a new release replaces the cache.
 - Files waiting to upload are kept in IndexedDB (`src/lib/web/file-store.ts`) and continue after a restart.
 - Addresses: dev `karyavali-dev.web.app`, prod `karyavali.web.app` (a second Hosting site in karyavali-prod).
