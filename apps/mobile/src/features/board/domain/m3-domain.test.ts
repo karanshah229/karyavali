@@ -256,7 +256,7 @@ describe('T15 / T19 / T16 flows', () => {
     expect(
       copyTagsNote([makeTask({ tagIds: ['t1'] })], project.tags, { name: 'W', tags: {} }),
     ).toBe('Tags not in W are left out: Errands.');
-    expect(copyAssigneesHint(makeTask({ assigneeIds: ['zed'] }), other)).toMatch(/not in Work/);
+    expect(copyAssigneesHint([makeTask({ assigneeIds: ['zed'] })], other)).toMatch(/not in Work/);
   });
 });
 

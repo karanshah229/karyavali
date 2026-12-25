@@ -168,13 +168,16 @@ export function copyTagsNote(
     : null;
 }
 
-/** "People not in {project} get access to this task only." when some assignees aren't members. */
+/**
+ * "People not in {project} get access to this task only." when some assignees of the tasks copied
+ * aren't members.
+ */
 export function copyAssigneesHint(
-  task: Pick<TaskDoc, 'assigneeIds'>,
+  tasks: readonly Pick<TaskDoc, 'assigneeIds'>[],
   target: Pick<ProjectDoc, 'name' | 'memberIds'> | null,
 ): string | null {
   if (!target) return null;
-  return task.assigneeIds.some((id) => !target.memberIds.includes(id))
+  return tasks.some((t) => t.assigneeIds.some((id) => !target.memberIds.includes(id)))
     ? fmt(LS.copy.assigneesHint, { project: target.name })
     : null;
 }

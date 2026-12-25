@@ -103,7 +103,8 @@ export function CopySheet({
   const tagsNote = target && taskProject ? copyTagsNote(copied, taskProject.tags, target) : null;
   const fieldsNote =
     target && taskProject ? copyFieldsNote(copied, taskProject.fieldDefs, target) : null;
-  const assigneesHint = copyAssigneesHint(task, target);
+  const anyAssignees = copied.some((t) => t.assigneeIds.length > 0);
+  const assigneesHint = copyAssigneesHint(copied, target);
 
   const create = () => {
     if (!titleOk || !target || !taskProject || waiting) return;
@@ -154,7 +155,7 @@ export function CopySheet({
 
           <CopyTarget key={String(open)} target={target} onPick={setTargetId} />
 
-          {waiting || subtasks.length > 0 || checklistCount > 0 || task.assigneeIds.length > 0 ? (
+          {waiting || subtasks.length > 0 || checklistCount > 0 || anyAssignees ? (
             <ListSection header={LS.copy.include}>
               {waiting ? (
                 <ListRow
@@ -179,7 +180,7 @@ export function CopySheet({
                   accessibilityHint={LS.copy.checklistHint}
                 />
               ) : null}
-              {task.assigneeIds.length > 0 ? (
+              {anyAssignees ? (
                 <ListRow
                   testID={TestIds.copy.includeAssignees}
                   title={LS.copy.assignees}
