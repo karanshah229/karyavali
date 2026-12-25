@@ -54,6 +54,9 @@ export function openInboxTarget(nav: Nav, target: InboxTarget): void {
       } as never);
       return;
     }
+    case 'task-list':
+      nav.push({ pathname: '/changed-tasks/[itemId]', params: { itemId: target.itemId } } as never);
+      return;
     case 'rule':
       nav.push(editRuleHref(target.projectId, target.ruleId) as never);
       return;

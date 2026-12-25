@@ -43,6 +43,7 @@ Status: **CONFIRMED 2026-11-29**. Terms marked ✅ were chosen by you; terms mar
 | My work across projects | **My Tasks** *(default)* | |
 | (no Jira term; KD-39) | **Nudge** | Anyone who can change a task's Status (members of the project or not) reminds its assignees to finish it. Once per task per day for each person who nudges. Verb and noun: "Nudge", "nudged you". |
 | (no Jira term; KD-49) | **Nudge everyone** | The project ⋯ action: an Owner or Member nudges everyone with open tasks in the project at once; each person gets one reminder for all their tasks. Once per project per day for each person who nudges. Inbox: "nudged you about {n} tasks in {project}". |
+| Bulk change | **Select** / **Selected** | Tick several tasks, then change them together with the selection bar (KD-48). The words "bulk" and "multi-select" are not shown to users. |
 
 ## Dropped (do not use these words)
 

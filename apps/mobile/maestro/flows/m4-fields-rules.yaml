@@ -196,11 +196,11 @@ tags:
 
 # --- The rule runs when "Fix tap" is completed ---
 - runFlow:
-    file: ../subflows/m1/card-menu.yaml
+    file: ../subflows/m1/card-select.yaml
     env:
       TITLE: 'Fix tap ${RUN}'
 - tapOn:
-    id: 'task-menu.complete'
+    id: 'bulk.complete'
 - tapOn:
     id: 'board.strip-done'
 - runFlow:

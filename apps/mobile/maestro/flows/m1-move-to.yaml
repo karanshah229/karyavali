@@ -1,4 +1,4 @@
-# Card menu (long press) → "Move to" → Doing; then "Complete" moves it to Done (F3, 9.1).
+# Hold a card → Change Status in the bar → Doing; hold again → Complete moves it to Done (KD-57).
 # Drag between columns is covered by maestro/hybrid/board-drag (needs adb draganddrop).
 appId: com.karyavali.app
 name: M1 - Move to and complete
@@ -20,12 +20,12 @@ tags:
       TITLE: 'Move me ${RUN}'
 - runFlow: ../subflows/m1/close-quick-add.yaml
 - runFlow:
-    file: ../subflows/m1/card-menu.yaml
+    file: ../subflows/m1/card-select.yaml
     env:
       TITLE: 'Move me ${RUN}'
 - takeScreenshot: m1-move-01-menu
 - tapOn:
-    id: 'task-menu.move-to'
+    id: 'bulk.change-status'
 - extendedWaitUntil:
     visible:
       id: 'task-menu.status-doing'
@@ -40,13 +40,13 @@ tags:
     timeout: 15000
 - assertNotVisible:
     text: 'Move me ${RUN}..*To do.*'
-# Complete from the menu → Done column.
+# Complete from the bar → Done column.
 - runFlow:
-    file: ../subflows/m1/card-menu.yaml
+    file: ../subflows/m1/card-select.yaml
     env:
       TITLE: 'Move me ${RUN}'
 - tapOn:
-    id: 'task-menu.complete'
+    id: 'bulk.complete'
 - tapOn:
     id: 'board.strip-done'
 - extendedWaitUntil:

@@ -66,6 +66,14 @@ import {
   type TaskDoc,
 } from '@/data';
 import { moveSavedFilterDoc, useSavedFilters } from '@/data/saved-filters';
+import {
+  BulkBar,
+  SelectButton,
+  SelectionContext,
+  selectionKey,
+  useSelection,
+  type BulkTask,
+} from '@/features/bulk';
 import { useFieldPickers } from '@/features/fields/components/use-field-pickers';
 import { Facepile, membersHref } from '@/features/members';
 import { usePersonDirectory } from '@/features/members/hooks/use-person-directory';
@@ -83,6 +91,7 @@ import { newTaskHref } from '@/features/tasks/new-task';
 import { useDocumentTitle } from '@/hooks/use-document-title';
 import { useRouter } from '@/hooks/use-router';
 import { S, fmt, plural } from '@/i18n';
+import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
 import { BoardView, type CardAction, type SwimlaneProps } from '../components/board-view';
@@ -265,22 +274,6 @@ export function ProjectScreen() {
     completion,
     resolveBlocker,
   });
-  const actions = useTaskActions({
-    project,
-    tasks: allTasks,
-    visible,
-    pins,
-    pinned: pinnedTasks,
-    canEdit,
-    manual,
-    viewerId: pid,
-    completion,
-    resolveBlocker,
-    myProjectIds,
-    // J15 row menu: "Change due date" (the non-drag path, 12A.11).
-    onChangeDue: view === 'calendar' ? (t) => pickers.open(t, 'due') : undefined,
-  });
-
   const matchCount = React.useMemo(
     () =>
       topLevel.filter((t) => matchesFilters(t, filters, now, search, project?.key ?? '', fieldDefs))
@@ -330,9 +323,80 @@ export function ProjectScreen() {
     return set;
   }, [prefs.collapsed, prefs.touched, listSections]);
 
+  // ---------- selecting (KD-48) ----------
+  const tableTasks = React.useMemo(
+    () =>
+      sortTasks(
+        topLevel.filter((t) =>
+          matchesFilters(t, filters, now, search, project?.key ?? '', fieldDefs),
+        ),
+        filters.sort,
+        filters.direction,
+        fieldDefs,
+      ),
+    [topLevel, filters, now, search, project?.key, fieldDefs],
+  );
+  // Every task the filter shows, folded groups included, in the order of the view…
+  const shownKeys = React.useMemo(
+    () =>
+      (view === 'list'
+        ? listSections.flatMap((s) => s.tasks)
+        : view === 'table'
+          ? tableTasks
+          : groups.flatMap((g) => g.tasks)
+      ).map(selectionKey),
+    [view, listSections, tableTasks, groups],
+  );
+  // …and the ones with a row, for Shift-click.
+  const rowKeys = React.useMemo(
+    () =>
+      view === 'list'
+        ? listSections
+            .filter((s) => !collapsed.has(s.key))
+            .flatMap((s) => s.tasks.map(selectionKey))
+        : shownKeys,
+    [view, listSections, collapsed, shownKeys],
+  );
+  const selection = useSelection(shownKeys, rowKeys);
+  const tasksByKey = React.useMemo(
+    () => new Map(allTasks.map((t) => [selectionKey(t), t])),
+    [allTasks],
+  );
+  const itemOf = React.useCallback(
+    (key: string): BulkTask | null => {
+      const task = tasksByKey.get(key);
+      return task ? { task, project, role } : null;
+    },
+    [tasksByKey, project, role],
+  );
+
+  const actions = useTaskActions({
+    project,
+    tasks: allTasks,
+    visible,
+    pins,
+    pinned: pinnedTasks,
+    canEdit,
+    manual,
+    viewerId: pid,
+    completion,
+    resolveBlocker,
+    myProjectIds,
+    // J15 row menu: "Change due date" (the non-drag path, 12A.11).
+    // Calendar has no selecting (KD-48).
+    onSelect: view === 'calendar' ? undefined : (t) => selection.start(selectionKey(t)),
+    onChangeDue: view === 'calendar' ? (t) => pickers.open(t, 'due') : undefined,
+  });
+
+  // While selecting, whatever would open, complete or show the menu of a task only ticks it.
   const onAction = React.useCallback(
-    (task: TaskDoc, action: CardAction) => actions.handle(task, action),
-    [actions],
+    (task: TaskDoc, action: CardAction) => {
+      if (!selection.active) actions.handle(task, action);
+      else if (action.kind === 'open') selection.toggle(selectionKey(task), action.range);
+      else if (action.kind === 'complete') selection.toggle(selectionKey(task));
+      else selection.start(selectionKey(task));
+    },
+    [actions, selection],
   );
 
   const onDrop = React.useCallback(
@@ -380,18 +444,6 @@ export function ProjectScreen() {
   const tableColumns = React.useMemo(
     () => visibleColumns(prefs.tableColumns ?? null, peopleIds.length, fieldDefs),
     [prefs.tableColumns, peopleIds.length, fieldDefs],
-  );
-  const tableTasks = React.useMemo(
-    () =>
-      sortTasks(
-        topLevel.filter((t) =>
-          matchesFilters(t, filters, now, search, project?.key ?? '', fieldDefs),
-        ),
-        filters.sort,
-        filters.direction,
-        fieldDefs,
-      ),
-    [topLevel, filters, now, search, project?.key, fieldDefs],
   );
   const cellCtx: CellContext = React.useMemo(
     () => ({
@@ -516,6 +568,7 @@ export function ProjectScreen() {
           icon={Ellipsis}
           testID={TestIds.project.moreButton}
           onPress={() => setMenuOpen(true)}
+          disabled={selection.active}
           label={BS.more}
         />
       </View>
@@ -686,8 +739,27 @@ export function ProjectScreen() {
   const fabDue =
     view === 'calendar' && calendarDay ? (localNoonOfDay(calendarDay) ?? undefined) : undefined;
 
+  const filtered = isFiltered(filters, search);
+  const hasNotes = project.archived || !manual || !!viewerNote;
+  const bulkBar = (
+    <BulkBar
+      className="mx-gutter"
+      selection={selection}
+      itemOf={itemOf}
+      tasksIn={() => allTasks}
+      single={{
+        complete: (t, onDone) => actions.handle(t, { kind: 'complete' }, onDone),
+        move: (t, columnId, onDone) => actions.handle(t, { kind: 'move', columnId }, onDone),
+      }}
+      menuFor={(t) => actions.menuFor(t, selection.stop)}
+      filter={filtered ? { shown: shownKeys.length, total: topLevel.length } : null}
+    />
+  );
+  // List and Table scroll their header away: there the bar leaves it and stays at the top.
+  const barFixed = selection.active && (view === 'list' || view === 'table');
+
   const subHeader = (
-    <View className="gap-2 pb-2 pt-1">
+    <View className={cn('gap-2 pb-2', barFixed ? (hasNotes ? 'pt-2' : undefined) : 'pt-1')}>
       {project.archived ? (
         <View testID={TestIds.project.archivedNote} className="mx-4 flex-row items-center gap-2">
           <Text variant="footnote" className="flex-1 text-muted-foreground">
@@ -709,20 +781,31 @@ export function ProjectScreen() {
           ) : null}
         </View>
       ) : null}
-      <SearchFilterBar
-        className="mx-gutter"
-        search={search}
-        onSearchChange={setSearch}
-        placeholder={BS.searchPlaceholder}
-        searchLabel={BS.searchInProject}
-        testIDs={searchFilterBarTestIDs('project')}
-        onFilterPress={() => setFilterOpen(true)}
-        filterCount={filterCount}
-        activeSavedFilter={activeSaved?.name ?? null}
-        // Calendar has no sort (12A.9); its sheet would be empty.
-        onSortPress={view === 'calendar' ? undefined : () => setSortOpen(true)}
-        activeSort={manual ? null : sortName}
-      />
+      {selection.active ? (
+        barFixed ? null : (
+          bulkBar
+        )
+      ) : (
+        <SearchFilterBar
+          className="mx-gutter"
+          search={search}
+          onSearchChange={setSearch}
+          placeholder={BS.searchPlaceholder}
+          searchLabel={BS.searchInProject}
+          testIDs={searchFilterBarTestIDs('project')}
+          onFilterPress={() => setFilterOpen(true)}
+          filterCount={filterCount}
+          activeSavedFilter={activeSaved?.name ?? null}
+          // Calendar has no sort (12A.9); its sheet would be empty.
+          onSortPress={view === 'calendar' ? undefined : () => setSortOpen(true)}
+          activeSort={manual ? null : sortName}
+          trailing={
+            view !== 'calendar' && shownKeys.length > 0 ? (
+              <SelectButton place="project" onPress={() => selection.start()} />
+            ) : null
+          }
+        />
+      )}
       {!manual ? (
         <Text
           testID={TestIds.project.sortedNote}
@@ -763,295 +846,301 @@ export function ProjectScreen() {
   ) : null;
 
   return (
-    <View testID={TestIds.project.screen} className="flex-1 bg-background">
-      <Stack.Screen options={screenOptions} />
-      {view === 'board' || view === 'swimlanes' ? subHeader : null}
-      {waitingForTasks ? (
-        <>
-          {view === 'board' || view === 'swimlanes' ? null : subHeader}
-          <TasksSkeleton />
-        </>
-      ) : noResults && view !== 'calendar' ? (
-        <>
-          {view === 'board' || view === 'swimlanes' ? null : subHeader}
-          <EmptyState
-            testID={TestIds.project.noResults}
-            icon={SearchX}
-            title={BS.noResults.title}
-            body={BS.noResults.body}
-            action={{
-              label: BS.noResults.action,
-              testID: TestIds.project.clearFilters,
-              onPress: clearFilters,
+    <SelectionContext.Provider value={selection}>
+      <View testID={TestIds.project.screen} className="flex-1 bg-background">
+        <Stack.Screen options={screenOptions} />
+        {barFixed ? <View className="pt-1">{bulkBar}</View> : null}
+        {view === 'board' || view === 'swimlanes' ? subHeader : null}
+        {waitingForTasks ? (
+          <>
+            {view === 'board' || view === 'swimlanes' ? null : subHeader}
+            <TasksSkeleton />
+          </>
+        ) : noResults && view !== 'calendar' ? (
+          <>
+            {view === 'board' || view === 'swimlanes' ? null : subHeader}
+            <EmptyState
+              testID={TestIds.project.noResults}
+              icon={SearchX}
+              title={BS.noResults.title}
+              body={BS.noResults.body}
+              action={{
+                label: BS.noResults.action,
+                testID: TestIds.project.clearFilters,
+                onPress: clearFilters,
+              }}
+            />
+          </>
+        ) : view === 'calendar' ? (
+          <CalendarView
+            tasks={calendarTasks}
+            infos={infos}
+            canEdit={canEdit}
+            header={subHeader}
+            nowMs={now}
+            noResults={
+              noResults ? (
+                <EmptyState
+                  testID={TestIds.project.noResults}
+                  icon={SearchX}
+                  title={BS.noResults.title}
+                  body={BS.noResults.body}
+                  action={{
+                    label: BS.noResults.action,
+                    testID: TestIds.project.clearFilters,
+                    onPress: clearFilters,
+                  }}
+                />
+              ) : null
+            }
+            onAction={onAction}
+            onReschedule={(task, key) => {
+              const next = rescheduleTo(task, key);
+              taskActions.setDate(task, 'due', next.dueAt, next.dueHasTime, taskDueMs(task));
             }}
+            onAddTask={(key) =>
+              router.push(newTaskHref({ projectId, dueMs: localNoonOfDay(key) ?? undefined }))
+            }
+            onSelectDay={setCalendarDay}
           />
-        </>
-      ) : view === 'calendar' ? (
-        <CalendarView
-          tasks={calendarTasks}
-          infos={infos}
-          canEdit={canEdit}
-          header={subHeader}
-          nowMs={now}
-          noResults={
-            noResults ? (
-              <EmptyState
-                testID={TestIds.project.noResults}
-                icon={SearchX}
-                title={BS.noResults.title}
-                body={BS.noResults.body}
-                action={{
-                  label: BS.noResults.action,
-                  testID: TestIds.project.clearFilters,
-                  onPress: clearFilters,
-                }}
-              />
-            ) : null
-          }
-          onAction={onAction}
-          onReschedule={(task, key) => {
-            const next = rescheduleTo(task, key);
-            taskActions.setDate(task, 'due', next.dueAt, next.dueHasTime, taskDueMs(task));
-          }}
-          onAddTask={(key) =>
-            router.push(newTaskHref({ projectId, dueMs: localNoonOfDay(key) ?? undefined }))
-          }
-          onSelectDay={setCalendarDay}
-        />
-      ) : view === 'table' ? (
-        noTasks ? (
+        ) : view === 'table' ? (
+          noTasks ? (
+            <>
+              {subHeader}
+              {emptyList}
+            </>
+          ) : (
+            <TableView
+              tasks={tableTasks}
+              columns={tableColumns}
+              filters={filters}
+              ctx={cellCtx}
+              canEdit={canEdit}
+              canWork={actions.canWork}
+              header={subHeader}
+              onHeaderSort={(key) => {
+                const next = nextHeaderSort(filters, key, fieldDefs);
+                if (next) setFilters({ ...filters, ...next });
+              }}
+              onColumns={() => setColumnsOpen(true)}
+              onOpen={(t, range) => onAction(t, { kind: 'open', range })}
+              onHold={(t, kind) => onAction(t, { kind })}
+              onComplete={(t) => onAction(t, { kind: 'complete' })}
+              onEdit={(t, kind) => pickers.open(t, kind)}
+              onEditField={(t, fieldId) => {
+                // Text and Number edit in T3, scrolled to the row with its field focused (12B.6).
+                const type = fieldDefs?.[fieldId]?.type;
+                if (type === 'text' || type === 'number')
+                  router.push(
+                    `${taskHrefString(projectId, t.id)}?field=${encodeURIComponent(fieldId)}` as never,
+                  );
+                else fieldPickers.open(t, fieldId);
+              }}
+              onAddTask={() => addTaskIn()}
+            />
+          )
+        ) : view === 'board' || view === 'swimlanes' ? (
+          <BoardView
+            groups={groups}
+            infos={infos}
+            canEdit={canEdit}
+            manual={view === 'board' && manual}
+            emptyProject={noTasks}
+            initialPage={page}
+            onPageChange={setPage}
+            onAction={onAction}
+            onDrop={view === 'swimlanes' ? onLaneDrop : onDrop}
+            swimlanes={swimlanes}
+            onAddTask={addTaskIn}
+            canEditStatuses={isOwner}
+            onColumnMenu={setColumnMenu}
+          />
+        ) : noTasks ? (
           <>
             {subHeader}
             {emptyList}
           </>
         ) : (
-          <TableView
-            tasks={tableTasks}
-            columns={tableColumns}
-            filters={filters}
-            ctx={cellCtx}
+          <ListView
+            sections={listSections}
+            infos={infos}
+            collapsed={collapsed}
             canEdit={canEdit}
-            canWork={actions.canWork}
+            canComplete={actions.canWork}
             header={subHeader}
-            onHeaderSort={(key) => {
-              const next = nextHeaderSort(filters, key, fieldDefs);
-              if (next) setFilters({ ...filters, ...next });
-            }}
-            onColumns={() => setColumnsOpen(true)}
-            onOpen={(t) => onAction(t, { kind: 'open' })}
-            onComplete={(t) => onAction(t, { kind: 'complete' })}
-            onEdit={(t, kind) => pickers.open(t, kind)}
-            onEditField={(t, fieldId) => {
-              // Text and Number edit in T3, scrolled to the row with its field focused (12B.6).
-              const type = fieldDefs?.[fieldId]?.type;
-              if (type === 'text' || type === 'number')
-                router.push(
-                  `${taskHrefString(projectId, t.id)}?field=${encodeURIComponent(fieldId)}` as never,
-                );
-              else fieldPickers.open(t, fieldId);
-            }}
-            onAddTask={() => addTaskIn()}
+            onToggleSection={(key, collapse) =>
+              useBoardPrefs.getState().toggleSection(projectId, key, collapse)
+            }
+            onAction={onAction}
+            onAddTask={addTaskIn}
           />
-        )
-      ) : view === 'board' || view === 'swimlanes' ? (
-        <BoardView
-          groups={groups}
-          infos={infos}
-          canEdit={canEdit}
-          manual={view === 'board' && manual}
-          emptyProject={noTasks}
-          initialPage={page}
-          onPageChange={setPage}
-          onAction={onAction}
-          onDrop={view === 'swimlanes' ? onLaneDrop : onDrop}
-          swimlanes={swimlanes}
-          onAddTask={addTaskIn}
-          canEditStatuses={isOwner}
-          onColumnMenu={setColumnMenu}
-        />
-      ) : noTasks ? (
-        <>
-          {subHeader}
-          {emptyList}
-        </>
-      ) : (
-        <ListView
-          sections={listSections}
-          infos={infos}
-          collapsed={collapsed}
-          canEdit={canEdit}
-          canComplete={actions.canWork}
-          header={subHeader}
-          onToggleSection={(key, collapse) =>
-            useBoardPrefs.getState().toggleSection(projectId, key, collapse)
-          }
-          onAction={onAction}
-          onAddTask={addTaskIn}
-        />
-      )}
-      {canEdit ? (
-        <NewTaskFab
-          testID={TestIds.project.fab}
-          context={{
-            projectId,
-            ...(fabColumn && view !== 'calendar' ? { columnId: fabColumn } : {}),
-            ...(fabDue != null ? { dueMs: fabDue } : {}),
+        )}
+        {canEdit && !selection.active ? (
+          <NewTaskFab
+            testID={TestIds.project.fab}
+            context={{
+              projectId,
+              ...(fabColumn && view !== 'calendar' ? { columnId: fabColumn } : {}),
+              ...(fabDue != null ? { dueMs: fabDue } : {}),
+            }}
+          />
+        ) : null}
+
+        {actions.element}
+        <FilterSheet
+          open={filterOpen}
+          onClose={() => setFilterOpen(false)}
+          filters={filters}
+          onChange={setFilters}
+          onReset={clearFilters}
+          count={matchCount}
+          tags={project.tags}
+          fieldDefs={fieldDefs}
+          people={peopleIds.map((id) => ({ personId: id, name: directory.get(id).name }))}
+          me={pid}
+          saved={{
+            items: saved.place,
+            activeId: activeSaved?.id ?? null,
+            onApply: (id) => {
+              const f = saved.place.find((x) => x.id === id);
+              if (f) setFilters(queryToBoard(f.query));
+            },
+            // F-5e: tapping the selected one clears it (filters, sort and group back to default).
+            onClear: () => useBoardPrefs.getState().resetFilters(projectId),
+            onMove: (id, direction) => moveSavedFilterDoc(saved.place, { id }, direction),
+            onOptions: (id) => {
+              const f = saved.place.find((x) => x.id === id);
+              if (!f) return;
+              setFilterOpen(false);
+              runAfterSheetsClose(() => savedManager.openManage(f));
+            },
+          }}
+          canSaveFilter={canSaveFilter}
+          onSaveFilter={() => {
+            setFilterOpen(false);
+            runAfterSheetsClose(() =>
+              savedManager.openSave(
+                boardSummary(filters, {
+                  me: pid,
+                  tagName: (id) => project?.tags[id]?.name ?? null,
+                  personName: (id) => directory.get(id).name,
+                  fieldName: (id) => fieldDefs?.[id]?.name ?? null,
+                }),
+              ),
+            );
           }}
         />
-      ) : null}
-
-      {actions.element}
-      <FilterSheet
-        open={filterOpen}
-        onClose={() => setFilterOpen(false)}
-        filters={filters}
-        onChange={setFilters}
-        onReset={clearFilters}
-        count={matchCount}
-        tags={project.tags}
-        fieldDefs={fieldDefs}
-        people={peopleIds.map((id) => ({ personId: id, name: directory.get(id).name }))}
-        me={pid}
-        saved={{
-          items: saved.place,
-          activeId: activeSaved?.id ?? null,
-          onApply: (id) => {
-            const f = saved.place.find((x) => x.id === id);
-            if (f) setFilters(queryToBoard(f.query));
-          },
-          // F-5e: tapping the selected one clears it (filters, sort and group back to default).
-          onClear: () => useBoardPrefs.getState().resetFilters(projectId),
-          onMove: (id, direction) => moveSavedFilterDoc(saved.place, { id }, direction),
-          onOptions: (id) => {
-            const f = saved.place.find((x) => x.id === id);
-            if (!f) return;
-            setFilterOpen(false);
-            runAfterSheetsClose(() => savedManager.openManage(f));
-          },
-        }}
-        canSaveFilter={canSaveFilter}
-        onSaveFilter={() => {
-          setFilterOpen(false);
-          runAfterSheetsClose(() =>
-            savedManager.openSave(
-              boardSummary(filters, {
-                me: pid,
-                tagName: (id) => project?.tags[id]?.name ?? null,
-                personName: (id) => directory.get(id).name,
-                fieldName: (id) => fieldDefs?.[id]?.name ?? null,
-              }),
-            ),
-          );
-        }}
-      />
-      <SortSheet
-        open={sortOpen}
-        onClose={() => setSortOpen(false)}
-        filters={filters}
-        onChange={setFilters}
-        showGroup={view === 'list'}
-        showSort={view !== 'calendar'}
-        lanes={
-          view === 'swimlanes'
-            ? {
-                value: lanesBy,
-                onChange: (v) => useBoardPrefs.getState().setLanesBy(projectId, v),
-              }
-            : undefined
-        }
-        fieldDefs={fieldDefs}
-      />
-      {savedManager.element}
-      {completion.element}
-      {nudgeEveryone.element}
-      {pickers.element}
-      {fieldPickers.element}
-      <TaskPickerSheet
-        open={taskPickerOpen}
-        project={project}
-        holderTasks={allTasks}
-        onClose={() => setTaskPickerOpen(false)}
-      />
-      <TableColumnsSheet
-        open={columnsOpen}
-        columns={tableColumns}
-        onChange={(next) => useBoardPrefs.getState().setTableColumns(projectId, next)}
-        onReset={() => useBoardPrefs.getState().setTableColumns(projectId, null)}
-        onClose={() => setColumnsOpen(false)}
-        fieldDefs={fieldDefs}
-      />
-      <ActionSheet
-        open={laneMenuOpen}
-        onClose={() => setLaneMenuOpen(false)}
-        title={LS.lanes.title}
-        testID={TestIds.swimlanes.laneMenu}
-        actions={[
-          {
-            key: 'collapse',
-            label: LS.lanes.collapseAll,
-            icon: ChevronsDownUp,
-            testID: TestIds.swimlanes.collapseAll,
-            onPress: () => swimlanes?.onCollapseAll(),
-          },
-          {
-            key: 'expand',
-            label: LS.lanes.expandAll,
-            icon: ChevronsUpDown,
-            testID: TestIds.swimlanes.expandAll,
-            onPress: () => swimlanes?.onExpandAll(),
-          },
-        ]}
-      />
-      <ActionSheet
-        open={menuOpen}
-        onClose={() => setMenuOpen(false)}
-        title={project.name}
-        testID={TestIds.project.menu}
-        sections={[
-          // F-5f: the view choice lives here instead of a row on the screen. KD-5: a line
-          // separates it from the project actions below.
-          viewMenuSection(view, (v) => useBoardPrefs.getState().setView(projectId, v)),
-          { actions: menuActions },
-        ]}
-      />
-      <ActionSheet
-        open={columnMenu !== null}
-        onClose={() => setColumnMenu(null)}
-        title={columnMenu?.name}
-        actions={visibleColumnActions}
-      />
-      <EditStatusSheet
-        project={project}
-        state={statusEditor}
-        onClose={() => setStatusEditor(null)}
-        onDelete={setDeleteStatus}
-      />
-      <DeleteStatusDialog
-        project={project}
-        column={deleteStatus}
-        taskCount={deleteStatus ? allTasks.filter((t) => t.columnId === deleteStatus.id).length : 0}
-        onClose={() => setDeleteStatus(null)}
-      />
-      <ConfirmDialog
-        open={archiveDone !== null}
-        onClose={() => setArchiveDone(null)}
-        title={plural(doneCount(archiveDone, topLevel), {
-          one: BS.archiveDone.titleOne,
-          other: BS.archiveDone.title,
-        })}
-        description={BS.archiveDone.body}
-        confirmLabel={BS.archiveDone.confirm}
-        destructive
-        confirmTestID={TestIds.board.archiveDoneConfirm}
-        onConfirm={() => {
-          if (!archiveDone) return;
-          archiveTasks(
-            project.id,
-            topLevel.filter((t) => t.columnId === archiveDone.id).map((t) => t.id),
-          );
-        }}
-      />
-    </View>
+        <SortSheet
+          open={sortOpen}
+          onClose={() => setSortOpen(false)}
+          filters={filters}
+          onChange={setFilters}
+          showGroup={view === 'list'}
+          showSort={view !== 'calendar'}
+          lanes={
+            view === 'swimlanes'
+              ? {
+                  value: lanesBy,
+                  onChange: (v) => useBoardPrefs.getState().setLanesBy(projectId, v),
+                }
+              : undefined
+          }
+          fieldDefs={fieldDefs}
+        />
+        {savedManager.element}
+        {completion.element}
+        {nudgeEveryone.element}
+        {pickers.element}
+        {fieldPickers.element}
+        <TaskPickerSheet
+          open={taskPickerOpen}
+          project={project}
+          holderTasks={allTasks}
+          onClose={() => setTaskPickerOpen(false)}
+        />
+        <TableColumnsSheet
+          open={columnsOpen}
+          columns={tableColumns}
+          onChange={(next) => useBoardPrefs.getState().setTableColumns(projectId, next)}
+          onReset={() => useBoardPrefs.getState().setTableColumns(projectId, null)}
+          onClose={() => setColumnsOpen(false)}
+          fieldDefs={fieldDefs}
+        />
+        <ActionSheet
+          open={laneMenuOpen}
+          onClose={() => setLaneMenuOpen(false)}
+          title={LS.lanes.title}
+          testID={TestIds.swimlanes.laneMenu}
+          actions={[
+            {
+              key: 'collapse',
+              label: LS.lanes.collapseAll,
+              icon: ChevronsDownUp,
+              testID: TestIds.swimlanes.collapseAll,
+              onPress: () => swimlanes?.onCollapseAll(),
+            },
+            {
+              key: 'expand',
+              label: LS.lanes.expandAll,
+              icon: ChevronsUpDown,
+              testID: TestIds.swimlanes.expandAll,
+              onPress: () => swimlanes?.onExpandAll(),
+            },
+          ]}
+        />
+        <ActionSheet
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          title={project.name}
+          testID={TestIds.project.menu}
+          sections={[
+            // F-5f: the view choice lives here instead of a row on the screen. KD-5: a line
+            // separates it from the project actions below.
+            viewMenuSection(view, (v) => useBoardPrefs.getState().setView(projectId, v)),
+            { actions: menuActions },
+          ]}
+        />
+        <ActionSheet
+          open={columnMenu !== null}
+          onClose={() => setColumnMenu(null)}
+          title={columnMenu?.name}
+          actions={visibleColumnActions}
+        />
+        <EditStatusSheet
+          project={project}
+          state={statusEditor}
+          onClose={() => setStatusEditor(null)}
+          onDelete={setDeleteStatus}
+        />
+        <DeleteStatusDialog
+          project={project}
+          column={deleteStatus}
+          taskCount={
+            deleteStatus ? allTasks.filter((t) => t.columnId === deleteStatus.id).length : 0
+          }
+          onClose={() => setDeleteStatus(null)}
+        />
+        <ConfirmDialog
+          open={archiveDone !== null}
+          onClose={() => setArchiveDone(null)}
+          title={plural(doneCount(archiveDone, topLevel), {
+            one: BS.archiveDone.titleOne,
+            other: BS.archiveDone.title,
+          })}
+          description={BS.archiveDone.body}
+          confirmLabel={BS.archiveDone.confirm}
+          destructive
+          confirmTestID={TestIds.board.archiveDoneConfirm}
+          onConfirm={() => {
+            if (!archiveDone) return;
+            archiveTasks(
+              project.id,
+              topLevel.filter((t) => t.columnId === archiveDone.id).map((t) => t.id),
+            );
+          }}
+        />
+      </View>
+    </SelectionContext.Provider>
   );
 }
 

@@ -448,6 +448,8 @@ export interface Task<TS = TimestampLike> {
   createdAt: TS;
   updatedAt: TS;
   lastModifiedBy: PersonId;
+  /** KD-48: the last bulk change that wrote this task (bulk.ts). Makes no History entry. */
+  bulkId?: string | null;
   // Linked task (mirror) fields, M3 (see mirrors.ts).
   source?: TaskSource;
   linkState?: LinkState;

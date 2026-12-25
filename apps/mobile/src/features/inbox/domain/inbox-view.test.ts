@@ -367,6 +367,34 @@ describe('KD-49 nudge about several tasks', () => {
   });
 });
 
+describe('KD-48 bulk changes', () => {
+  it('reads one row per person and opens the list of those tasks', () => {
+    const moved = eventSegments(
+      'status_moved_tasks',
+      'k',
+      { taskCount: 12, statusName: 'Doing' },
+      ctx,
+    );
+    expect(plainText(moved)).toBe('Karan moved 12 tasks to Doing');
+    expect(plainText(eventSegments('status_moved_tasks', 'k', { taskCount: 3 }, ctx))).toBe(
+      'Karan changed the Status of 3 tasks',
+    );
+    expect(plainText(eventSegments('completed_tasks', 'k', { taskCount: 1200 }, ctx))).toBe(
+      'Karan completed 1,200 tasks',
+    );
+    expect(
+      targetOf({
+        id: 'i9',
+        type: 'completed_tasks',
+        projectId: 'p1',
+        taskId: null,
+        commentId: null,
+        meta: {},
+      }),
+    ).toEqual({ kind: 'task-list', itemId: 'i9' });
+  });
+});
+
 describe('M4 sentences (16.3)', () => {
   const say = (type: InboxType, meta: Record<string, unknown>, actor: string | null = 'k') =>
     plainText(eventSegments(type, actor, { projectName: 'Home', ...meta }, ctx));

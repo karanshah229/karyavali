@@ -110,7 +110,7 @@ reruns never collide and the Projects list stays short.
 | Flow | Tags | Covers |
 |---|---|---|
 | `m1-projects-quick-add.yaml` | m1, board | J2 create, empty board (To do / Doing / Done, "Add your first task"), T2 from "+" (sheet stays open, "2 added"), T2 from the Doing footer (status follows the column), strip counts, pin / unpin (Pinned section) |
-| `m1-move-to.yaml` | m1, board | Long-press card menu → "Move to" → Doing; "Complete" → Done |
+| `m1-move-to.yaml` | m1, board | Hold a card → Change Status in the selection bar → Doing; Complete → Done (KD-57) |
 | `m1-archive-delete.yaml` | m1, board | Archive → J9 Archived tasks → restore; Delete (confirm) → J10 Deleted tasks → restore |
 | `m1-statuses-tags.yaml` | m1, settings | J6/J7 add "Review" (In progress), rename, move a task into it, delete with fallback to To do; J8 tag create / rename / delete |
 | `m1-list-filter.yaml` | m1, board | List view, J4 priority filter, Reset, "High priority" chip, sort by Due date ("Sorted by" note, order) |
@@ -153,6 +153,7 @@ Same pattern as M1/M2a. First run on b5212f5 (2026-12-05); results and open app 
 | `m2b-saved-filters.yaml` | m2b, board | J4 High → "Save filter" dialog → saved chip; Reset; chip re-applies; long-press → Delete |
 | `m2b-notification-settings.yaml` | m2b, profile | P7 switches checked state, kept after reopening; reminders off hides "Remind me"; lead menu |
 | `m2b-nudge.yaml` | m2b, task, two-user | KD-39: user 1 adds Ravi Contact (user 2) as a Member; no Nudge without assignees; user 1 assigns themself, Ravi Contact and Not Joined Contact, ⋯ → Nudge ("Remind … to finish it") → alert "Nudged Ravi Contact" with the WhatsApp offer for the other ("Not now"); the item is then dimmed ("Nudged today…"); user 2's Inbox row "… nudged you: …" opens the task, and user 2 (a Member, not the creator) nudges it too the same day (user 1 and user 5, whom user 2 sees by masked number, not themself; then dimmed); user 1's Inbox gets user 2's nudge |
+| `kd57-select.yaml` | m1, board | KD-57: hold a card selects it, a tap adds another, nothing opens; Change Status and Complete change both at once, Reopen brings them back; More with one ticked has Archive and Delete; Back stops selecting. Needs the KD-57 rules on karyavali-dev |
 | `kd49-nudge-everyone.yaml` | m2b, project, two-user | KD-49: J3 ⋯ "Nudge everyone" dimmed with nothing to nudge; user 1 adds Ravi Contact as a Member and two tasks for him (one also for Not Joined Contact); the item says "Remind 1 person about their open tasks", the confirm "Nudge 1 person about 2 open tasks?" (Cancel sends nothing), Nudge → alert "Nudged 1 person" with the WhatsApp offer ("Not now"); the item and T3's Nudge are then dimmed; user 2 has ONE Inbox row "… nudged you about 2 tasks in …" that opens the project filtered to them |
 | `m3-views.yaml` | m3, board | More ▾ → Table (rows, "2 tasks"), Calendar ("No due date · 1"), Swimlanes, back to Board |
 | `m3-time-repeat.yaml` | m3, task | T20 30m from Add details (total, entry, T3 row); T21 Every day → "Repeats …"; complete → "Next one: …" and a new open card |
@@ -201,7 +202,8 @@ When a hybrid Maestro step fails, `failure.png` and `failure.xml` (uiautomator d
 | `subflows/pick-country.yaml` | Country sheet → COUNTRY_NAME / COUNTRY_REGION |
 | `subflows/m1/create-project.yaml` | Projects → New project → NAME, KEY → Create → project screen |
 | `subflows/m1/quick-add.yaml`, `add-tasks.yaml`, `close-quick-add.yaml` | T2: type TITLE + Add (sheet stays open); two tasks from the project "+"; dismiss |
-| `subflows/m1/card-menu.yaml` | Long-press a card by TITLE → card menu |
+| `subflows/m1/card-select.yaml` | Hold a card by TITLE → selecting, with the bar (Complete, Change Status) |
+| `subflows/m1/card-menu.yaml` | Hold a card by TITLE → bar → More (Open, Pin, Move up / down, Archive, Delete) |
 | `subflows/m1/project-menu.yaml` | Project ⋯ → ITEM (a testID) |
 | `subflows/m1/open-task.yaml`, `open-projects.yaml`, `archive-project.yaml` | Open T3 by title; Projects tab; archive the open project (cleanup) |
 

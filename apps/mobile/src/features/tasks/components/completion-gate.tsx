@@ -147,6 +147,8 @@ type CompletionOpts = {
   /** Tasks in the status the task lands in (order key). */
   targetTasks?: readonly Pick<TaskDoc, 'order'>[];
   resolveBlocker?: (taskId: string) => BlockerInfo | null;
+  /** The write was made (not on Cancel). */
+  onDone?: () => void;
 };
 
 /**
@@ -164,14 +166,16 @@ export function useTaskCompletion() {
         task,
         action: intent,
         resolveBlocker: opts.resolveBlocker,
-        onConfirm: () =>
+        onConfirm: () => {
           actions.applyCircleIntent(
             project,
             task,
             intent,
             opts.onlyOwnCompletion,
             opts.targetTasks,
-          ),
+          );
+          opts.onDone?.();
+        },
       });
     },
     [guard, pid],

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, first-time setup, a project, tasks, mouse
- * drag, keyboard, right-click menu, task detail, text box keys (KD-3, KD-6), date picker, notes
+ * drag, keyboard, right-click menu, selecting tasks (KD-57; `KV_OLD_RULES=1` leaves out saving many at once, for a project without its rules), task detail, text box keys (KD-3, KD-6), date picker, notes
  * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, photo viewer (KD-55), PDF in the viewer (KD-33), search, reload, history (Back), archive
  * and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
@@ -374,6 +374,113 @@ try {
     await shot('card-menu');
     await page.keyboard.press('Escape');
     await dialog().waitFor({ state: 'detached' });
+  });
+  // ---------- KD-48 / KD-57: selecting tasks ----------
+  const bulk = (name) => id(`bulk.${name}`);
+  const selected = async (n) =>
+    page.waitForFunction(
+      (want) =>
+        [...document.querySelectorAll('[data-testid="bulk.count"]')].some(
+          (e) => e.checkVisibility() && e.textContent.startsWith(`${want} `),
+        ),
+      n,
+    );
+  const showView = async (name) => {
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await dialog().getByText(name, { exact: true }).click();
+    await dialog().waitFor({ state: 'detached' });
+  };
+  const row = (title) => page.locator('[data-testid^="list-view.row-"]', { hasText: title });
+  await step('Select on the board: clicks tick, nothing drags or opens (KD-57)', async () => {
+    const searchBox = await id('project.search-input').boundingBox();
+    await id('project.select-button').click();
+    await selected(0);
+    const bar = await bulk('bar').boundingBox();
+    assert.ok(Math.abs(bar.height - 48) <= 1, `the bar is ${bar.height} high, not 48`);
+    assert.ok(Math.abs(bar.y - searchBox.y) <= 2, 'the bar is not where the search row was');
+    await card('Alpha').click();
+    await card('Beta').click();
+    await selected(2);
+    assert.equal(await card('Beta').getAttribute('aria-pressed'), 'true');
+    assert.equal(await id('task.screen').count(), 0, 'a card opened while selecting');
+    await shot('select-board');
+    // Browser Back stops selecting and stays on the project.
+    await page.goBack();
+    await bulk('bar').waitFor({ state: 'detached' });
+    await id('project.search-input').waitFor();
+  });
+  await step('right-click → Select; Shift-click ticks the rows between (KD-57)', async () => {
+    await showView('List');
+    // To do starts with Beta, Gamma, Epsilon.
+    await row('Beta').click({ button: 'right' });
+    await id('task-menu.select').click();
+    await selected(1);
+    await row('Epsilon').click({ modifiers: ['Shift'] });
+    await selected(3);
+    await row('Gamma').focus();
+    await page.keyboard.press('Space');
+    await selected(2);
+    await shot('select-list');
+    const all = Number((await bulk('select-all').innerText()).match(/\d+/)[0]);
+    assert.ok(all > 3, `Select all offers ${all}`);
+    await bulk('select-all').click();
+    await selected(all);
+    // Two or more ticked on a wide window: every action is in the bar already.
+    assert.equal(await bulk('more').count(), 0);
+    await bulk('stop').click();
+  });
+  await step('one ticked task keeps its whole menu in the bar and More (KD-57)', async () => {
+    await id('project.select-button').click();
+    await row('Beta').click();
+    await bulk('more').click();
+    for (const action of ['open', 'pin', 'archive', 'delete'])
+      await id(`task-menu.${action}`).waitFor();
+    await page.waitForTimeout(400);
+    await shot('select-more');
+    await page.keyboard.press('Escape');
+    await dialog().waitFor({ state: 'detached' });
+    await selected(1);
+    await bulk('complete').click();
+    await bulk('bar').waitFor({ state: 'detached' });
+    await row('Beta').click({ button: 'right' });
+    await id('task-menu.complete').click();
+  });
+  // Needs the KD-57 rules; KV_OLD_RULES=1 leaves it out against a project that has older ones.
+  if (!process.env.KV_OLD_RULES)
+    await step('change the Status of several tasks, then complete and reopen them', async () => {
+      const statusOf = async (title, status) =>
+        page
+          .locator(
+            `[data-testid^="list-view.row-"][aria-label*="${title}"][aria-label*="${status}"]`,
+          )
+          .waitFor();
+      const selectThree = async () => {
+        await id('project.select-button').click();
+        for (const title of ['Alpha', 'Beta', 'Gamma']) await row(title).click();
+        await selected(3);
+      };
+      await selectThree();
+      await bulk('change-status').click();
+      await id('bulk.status-sheet').waitFor();
+      await dialog().getByText('In progress', { exact: true }).click();
+      await text('Changed 3 tasks').waitFor();
+      for (const title of ['Alpha', 'Beta', 'Gamma']) await statusOf(title, 'In progress');
+      // Saved, not only shown: the same after a reload.
+      await page.waitForTimeout(2500);
+      await page.reload();
+      for (const title of ['Alpha', 'Beta', 'Gamma']) await statusOf(title, 'In progress');
+      await selectThree();
+      await bulk('complete').click();
+      for (const title of ['Alpha', 'Beta', 'Gamma']) await statusOf(title, 'Done');
+      await selectThree();
+      assert.equal(await bulk('complete').innerText(), 'Reopen');
+      await bulk('complete').click();
+      for (const title of ['Alpha', 'Beta', 'Gamma']) await statusOf(title, 'To do');
+      assert.equal(await page.getByText("couldn't be changed").count(), 0);
+    });
+  await step('back to the board', async () => {
+    await showView('Board');
+    await card('Beta').waitFor();
   });
   await step('open a card with the keyboard, go Back', async () => {
     await card('Beta').focus();

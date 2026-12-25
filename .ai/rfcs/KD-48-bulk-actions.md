@@ -172,8 +172,8 @@ group is reported, those tasks simply show their old values when it opens again.
 1. An action is shown when **at least one** selected task allows it. Otherwise it is hidden, not greyed.
 2. If some will be skipped, the user is told before anything changes, even for actions that do not normally ask:
    "Change 4 of 6 tasks? 2 are skipped: you can only view them."
-3. Reasons, one line each: you can only view it, it is archived, it is a Linked task, it is in an archived project, it
-   was nudged today.
+3. Reasons, one line each: you can only view it, it is archived, it is a Linked task, it is in an archived project, only
+   other people have to complete it, it was nudged today. Tasks that are already as asked "need no change".
 4. Afterwards: "Changed 4 tasks · 2 skipped".
 
 Change Status, Tags and Move need tasks from one project. With a mixed selection they are hidden, and a line at the
@@ -223,8 +223,9 @@ flowchart TD
 - **`bulkId`** on a task (optional string): the last bulk change that wrote it. It is bookkeeping, so it makes no
   History entry. Move and Copy do not carry it over.
 - **`people/{pid}/bulkChanges/{bulkId}`** (new): the action, how many tasks to expect (no upper limit) and the time. It is
-  written with the first group, with the total for all groups. If a group is refused for good, the app lowers the number.
-- **`…/bulkChanges/{bulkId}/parts/{taskId}`** (new, server only): the notifications planned for one task.
+  written just before the first group, as a write of its own, with the total for all groups. If a group is refused for
+  good, the app lowers the number (to 0 if everything was refused).
+- **`…/bulkChanges/{bulkId}/parts/{projectId}~{taskId}`** (new, server only): the notifications planned for one task.
 - **`people/{pid}/bulkJobs/{jobId}`** (new): action, target, progress and result of a server job. The task ids sit in
   pages under it, because one Firestore document holds at most 1 MiB. The Inbox list of tasks is stored in pages for the
   same reason.
@@ -251,8 +252,8 @@ Checked in the local emulator against today's rules, with only the restore line 
 
 So edits go in groups (batches) of 100 per project. That is the largest size tested, not a limit for the user. New copies
 and Linked tasks hit the limit at 9, which is one reason they become server jobs; the server is not bound by these rules
-and checks the rights itself. `bulkId` and the bulk change record were **not** part of this check; slice 2 repeats it with
-them and keeps it as a rules test.
+and checks the rights itself. `bulkId` and the bulk change record were not part of this check; slice 2 repeated it with
+them: 100 per group is accepted (`functions/test/rules/firestore.bulk.rules.test.ts`).
 
 ### Functions
 
@@ -399,7 +400,7 @@ Settled by the owner and logged in [features/decisions-log.md](../features/decis
 | # | Subtask | Status | Released in | Notes |
 |---|---|---|---|---|
 | 1 | KD-56 · No limit on rule runs | Released | 25 Dec 2026, server only | `rules-resume.mjs` found no paused rules on prod |
-| 2 | KD-57 · Select, Change Status, Complete / Reopen (1, 2) | To do | | |
+| 2 | KD-57 · Select, Change Status, Complete / Reopen (1, 2) | In review | | 1,000 tasks on the Pixel still to be measured |
 | 3 | KD-58 · Archive, Delete, Restore (9, 10, 11) | To do | | |
 | 4 | KD-59 · Assign, Unassign, Unassign me (3, 4) | To do | | |
 | 5 | KD-60 · Due date, Priority, Tags, Pin (5, 6, 7, 8) | To do | | |
@@ -419,3 +420,10 @@ Settled by the owner and logged in [features/decisions-log.md](../features/decis
 - 2026-12-24 · Slice 1 built (KD-56). The three rule gaps were confirmed with failing tests. The first happens on tasks moved
   back out of Done, with either way of completing, not only when everyone has to complete. Old run records are looked for
   at most once per rule in 10 minutes, because doing it on every run costs up to 100 reads. Subtask keys added.
+- 2026-12-25 · Slice 2 built (KD-57). Corrections from the code: the bulk change record is a write of its own before the first
+  group, so a refused group cannot take it along; parts are keyed by project and task; the Inbox list of tasks is in pages
+  of 300 under the Inbox row; one more skip reason (only other people have to complete it); a change into Done asks once
+  when tasks are Blocked or wait for others. One ticked task uses the ordinary single-task path. Today's task menu has no
+  Assign, Due date, Priority, Tags or Nudge, so More gets those with their own slices. In Search the bar always says "Filtered".
+  Measured in Chrome on a laptop against the emulators, 1,000 tasks: all changed on screen after 3.2 s (offline 2.7 s) and
+  saved after about 17 s. The Pixel is still to be measured.

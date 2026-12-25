@@ -47,6 +47,8 @@ export type GroupHeaderProps = {
   onLongPress?: () => void;
   accessibilityActions?: readonly AccessibilityActionInfo[];
   onAccessibilityAction?: (e: AccessibilityActionEvent) => void;
+  /** A text button before the chevron, a target of its own ("Select all" while selecting). */
+  action?: { label: string; accessibilityLabel: string; onPress(): void; testID?: string } | null;
   /** The first header under the toolbar: no space above it (the toolbar's own 8 is enough). */
   first?: boolean;
   accessibilityLabel?: string;
@@ -73,6 +75,7 @@ export function GroupHeader({
   onLongPress,
   accessibilityActions,
   onAccessibilityAction,
+  action,
   first,
   accessibilityLabel,
   accessibilityHint,
@@ -81,6 +84,14 @@ export function GroupHeader({
   const destructive = tone === 'destructive';
   const inColumn = placement === 'column';
   const text = count == null ? title : `${title} · ${formatNumber(count)}`;
+  const chevron = (
+    <Icon
+      as={expanded ? ChevronDown : ChevronRight}
+      size="md"
+      scaleWithText
+      className={destructive ? 'text-destructive' : 'text-muted-foreground'}
+    />
+  );
   const content = (
     <>
       {leading ??
@@ -95,20 +106,17 @@ export function GroupHeader({
       <Text variant="section" className={cn('flex-1', destructive && 'text-destructive')}>
         {text}
       </Text>
-      {onToggle ? (
-        <Icon
-          as={expanded ? ChevronDown : ChevronRight}
-          size="md"
-          scaleWithText
-          className={destructive ? 'text-destructive' : 'text-muted-foreground'}
-        />
-      ) : null}
+      {onToggle && !action ? chevron : null}
     </>
   );
-  const rowClass = cn('min-h-12 flex-row items-center gap-2', inColumn ? 'px-3' : 'px-gutter');
+  const rowClass = cn(
+    'min-h-12 flex-row items-center gap-2',
+    inColumn ? 'pl-3' : 'pl-gutter',
+    action ? 'min-w-0 flex-1' : inColumn ? 'pr-3' : 'pr-gutter',
+  );
   const space = first ? 'pt-0' : inColumn ? 'pt-2' : 'pt-4';
-  return (
-    <View className={cn(inColumn ? undefined : 'bg-background px-gutter', space)}>
+  const header = (
+    <>
       {onToggle ? (
         <Pressable
           testID={testID}
@@ -136,6 +144,41 @@ export function GroupHeader({
         >
           {content}
         </View>
+      )}
+    </>
+  );
+  return (
+    <View className={cn(inColumn ? undefined : 'bg-background px-gutter', space)}>
+      {action ? (
+        <View className="flex-row items-center">
+          {header}
+          <Pressable
+            testID={action.testID}
+            onPress={action.onPress}
+            role="button"
+            accessibilityLabel={action.accessibilityLabel}
+            className="min-h-12 min-w-12 justify-center rounded-control px-2 active:bg-accent"
+          >
+            <Text variant="subhead" className="font-semibold text-primary">
+              {action.label}
+            </Text>
+          </Pressable>
+          {onToggle ? (
+            // The chevron still folds the group; screen readers use the header itself.
+            <Pressable
+              onPress={onToggle}
+              className={cn('min-h-12 justify-center pl-1', inColumn ? 'pr-3' : 'pr-gutter')}
+              role="button"
+              accessibilityLabel={accessibilityLabel ?? text}
+              importantForAccessibility="no-hide-descendants"
+              accessibilityElementsHidden
+            >
+              {chevron}
+            </Pressable>
+          ) : null}
+        </View>
+      ) : (
+        header
       )}
     </View>
   );

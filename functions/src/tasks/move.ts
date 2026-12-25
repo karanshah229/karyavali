@@ -188,6 +188,7 @@ export async function moveTaskToProject(
     delete rest.serverNote;
     delete rest.serverWrite;
     delete rest.fields;
+    delete rest.bulkId;
     await b.room(1);
     b.set(toTasks.doc(d.id), {
       ...rest,

@@ -88,11 +88,11 @@ tags:
       id: 'project.screen'
     timeout: 15000
 - runFlow:
-    file: ../subflows/m1/card-menu.yaml
+    file: ../subflows/m1/card-select.yaml
     env:
       TITLE: 'Status task ${RUN}'
 - tapOn:
-    id: 'task-menu.move-to'
+    id: 'bulk.change-status'
 # The only status that is not a default one (ids todo/doing/done) is the new one.
 - extendedWaitUntil:
     visible:

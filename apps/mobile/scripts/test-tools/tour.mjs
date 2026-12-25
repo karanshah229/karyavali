@@ -37,6 +37,10 @@ export const SCREEN_IDS = {
   'delete-account-confirm': 'delete-account.input',
   // M1
   board: 'board.view',
+  // KD-57: selecting tasks.
+  'select-board': 'bulk.bar',
+  'select-list': 'bulk.bar',
+  'select-more': 'bulk.more-sheet',
   list: 'list-view.view',
   filters: 'filters.sheet',
   'new-task-draft': 'new-task.screen',

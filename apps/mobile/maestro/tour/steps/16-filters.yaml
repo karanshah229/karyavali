@@ -1,6 +1,17 @@
 # Tour step (M1): J4 Filter sheet (filter icon of the F-5h bar).
 appId: com.karyavali.app
 ---
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'bulk.more-sheet'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.stop'
+- extendedWaitUntil:
+    notVisible:
+      id: 'bulk.bar'
+    timeout: 10000
 - tapOn:
     id: 'project.filter-button'
 - extendedWaitUntil:
