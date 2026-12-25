@@ -357,6 +357,7 @@ export const TestIds = {
   /** History (T3 section and T8 full screen) */
   history: {
     section: 'history.section',
+    skeleton: 'history.skeleton',
     showAll: 'history.show-all',
     screen: 'history.screen',
     filter: 'history.filter',
@@ -551,6 +552,7 @@ export const TestIds = {
     nudgeWhatsAppSheet: 'project.nudge-whatsapp-sheet',
     nudgeWhatsAppRow: (personId: string) => `project.nudge-whatsapp-${slug(personId)}`,
     skeleton: 'project.skeleton',
+    tasksSkeleton: 'project.tasks-skeleton',
   },
   /** Board view */
   board: {

@@ -84,6 +84,7 @@ jest.mock('expo-router', () => ({
   },
 }));
 const mockScreenTitles: (string | undefined)[] = [];
+let mockTasksState: unknown = null;
 jest.mock(
   '@/components/ui/alert-dialog',
   () => require('@/features/tasks/__fixtures__/stubs').alertDialogStub,
@@ -95,7 +96,7 @@ jest.mock('@/data', () => {
     ...actual,
     useProject: () => ({ data: mockProject, loading: false, missing: false, error: null }),
     useAllProjects: () => ({ data: [mockProject], loading: false, error: null }),
-    useBoardTasks: () => ({ data: mockTasks, loading: false, error: null }),
+    useBoardTasks: () => mockTasksState ?? { data: mockTasks, loading: false, error: null },
     usePinLookup: () => ({ projects: new Set(), tasks: new Set(), pins: [] }),
     useProjectRole: () => ({
       role: mockRole,
@@ -152,6 +153,36 @@ describe.each(['list', 'board', 'table', 'calendar'] as const)('ProjectScreen %s
     expect(screen.getByTestId(TestIds.project.fab)).toBeOnTheScreen();
     // The views' own "+ Add task" entries render too (Calendar shows its one per selected day).
     if (view !== 'calendar') expect(screen.getAllByText(/Add task/).length).toBeGreaterThan(0);
+  });
+});
+
+describe.each(['list', 'board', 'table'] as const)('KD-66: no tasks here yet, %s view', (view) => {
+  const nextNumber = mockProject.nextNumber;
+  beforeEach(() => {
+    mockRole = 'member';
+    useBoardPrefs.getState().setView('home', view);
+    mockTasksState = { data: [], loading: false, error: null, unconfirmed: true };
+  });
+  afterEach(() => {
+    mockTasksState = null;
+    mockProject.nextNumber = nextNumber;
+  });
+
+  it('shows the tasks as loading until the server has answered', async () => {
+    mockProject.nextNumber = 4;
+    const ui = await render(<ProjectScreen />);
+    expect(screen.getByTestId(TestIds.project.tasksSkeleton)).toBeOnTheScreen();
+    expect(screen.queryByTestId(TestIds.project.emptyTitle)).toBeNull();
+    expect(screen.queryByTestId(TestIds.board.addFirstTask)).toBeNull();
+    mockTasksState = { data: [], loading: false, error: null };
+    await ui.rerender(<ProjectScreen />);
+    expect(screen.queryByTestId(TestIds.project.tasksSkeleton)).toBeNull();
+  });
+
+  it('a new project does not wait: it has never had a task', async () => {
+    mockProject.nextNumber = 1;
+    await render(<ProjectScreen />);
+    expect(screen.queryByTestId(TestIds.project.tasksSkeleton)).toBeNull();
   });
 });
 

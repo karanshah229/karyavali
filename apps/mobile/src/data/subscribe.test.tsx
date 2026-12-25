@@ -25,6 +25,9 @@ jest.mock('@react-native-firebase/firestore', () => ({
   },
 }));
 
+let mockOnline = true;
+jest.mock('@/hooks/use-network', () => ({ isOnlineNow: () => Promise.resolve(mockOnline) }));
+
 const meta = { hasPendingWrites: false, fromCache: false };
 const docSnap = (data: Record<string, unknown> | null, pending = false) => ({
   exists: () => data !== null,
@@ -224,5 +227,62 @@ describe('J3 never waits forever', () => {
       jest.advanceTimersByTime(1);
     });
     expect(result.current).toMatchObject({ loading: false, missing: false, error: 'timeout' });
+  });
+});
+
+describe('an empty list the server has not confirmed (KD-66)', () => {
+  beforeEach(() => {
+    listeners.length = 0;
+    mockOnline = true;
+    jest.useFakeTimers();
+  });
+  afterEach(() => jest.useRealTimers());
+
+  const list = (key: string) =>
+    renderHook(() =>
+      useLiveQuery(
+        key,
+        () => ({}) as never,
+        (d) => d.id,
+      ),
+    );
+  const nothingStored = { docs: [], metadata: { ...meta, fromCache: true } };
+  const task = { id: 't1', metadata: meta, data: () => ({}) };
+
+  it('is unconfirmed until the server answers', async () => {
+    const { result } = await list('e1');
+    await act(async () => listeners[0]?.next(nothingStored));
+    expect(result.current).toMatchObject({ loading: false, data: [], unconfirmed: true });
+    await act(async () => listeners[0]?.next({ docs: [task], metadata: meta }));
+    expect(result.current).toEqual({ loading: false, data: ['t1'], error: null });
+  });
+
+  it('is empty at once when the server says so', async () => {
+    const { result } = await list('e2');
+    await act(async () => listeners[0]?.next({ docs: [], metadata: meta }));
+    expect(result.current).toEqual({ loading: false, data: [], error: null });
+  });
+
+  it('is empty at once offline, and after 10 s when the server stays silent', async () => {
+    mockOnline = false;
+    const offline = await list('e3');
+    await act(async () => listeners[0]?.next(nothingStored));
+    expect(offline.result.current).toEqual({ loading: false, data: [], error: null });
+
+    mockOnline = true;
+    const silent = await list('e4');
+    await act(async () => listeners[1]?.next(nothingStored));
+    expect(silent.result.current.unconfirmed).toBe(true);
+    await act(async () => {
+      jest.advanceTimersByTime(FIRST_ANSWER_MS);
+    });
+    expect(silent.result.current).toEqual({ loading: false, data: [], error: null });
+  });
+
+  it('shows an empty list at once when its last task goes while offline', async () => {
+    const { result } = await list('e5');
+    await act(async () => listeners[0]?.next({ docs: [task], metadata: meta }));
+    await act(async () => listeners[0]?.next(nothingStored));
+    expect(result.current).toEqual({ loading: false, data: [], error: null });
   });
 });

@@ -82,7 +82,7 @@ import { useNudgeEveryone } from '@/features/tasks/hooks/use-nudge-everyone';
 import { newTaskHref } from '@/features/tasks/new-task';
 import { useDocumentTitle } from '@/hooks/use-document-title';
 import { useRouter } from '@/hooks/use-router';
-import { fmt, plural } from '@/i18n';
+import { S, fmt, plural } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
 import { BoardView, type CardAction, type SwimlaneProps } from '../components/board-view';
@@ -671,6 +671,12 @@ export function ProjectScreen() {
     ? (fieldDefs?.[fieldIdOf(filters.sort) as string]?.name ?? '')
     : BS.filters.sort[filters.sort as keyof typeof BS.filters.sort];
   const noTasks = topLevel.length === 0;
+  // KD-66: no tasks here, and the server has not said there are none. A project that never had a
+  // task (its next number is still 1) is empty for sure.
+  const waitingForTasks =
+    tasksState.data.length === 0 &&
+    (tasksState.loading || !!tasksState.unconfirmed) &&
+    (project?.nextNumber ?? 1) > 1;
   const noResults = !noTasks && matchCount === 0 && isFiltered(filters, search);
   const fabColumn =
     view === 'board' || view === 'swimlanes'
@@ -760,7 +766,12 @@ export function ProjectScreen() {
     <View testID={TestIds.project.screen} className="flex-1 bg-background">
       <Stack.Screen options={screenOptions} />
       {view === 'board' || view === 'swimlanes' ? subHeader : null}
-      {noResults && view !== 'calendar' ? (
+      {waitingForTasks ? (
+        <>
+          {view === 'board' || view === 'swimlanes' ? null : subHeader}
+          <TasksSkeleton />
+        </>
+      ) : noResults && view !== 'calendar' ? (
         <>
           {view === 'board' || view === 'swimlanes' ? null : subHeader}
           <EmptyState
@@ -1046,4 +1057,20 @@ export function ProjectScreen() {
 
 function doneCount(column: Column | null, tasks: readonly TaskDoc[]): number {
   return column ? tasks.filter((t) => t.columnId === column.id).length : 0;
+}
+
+/** Tasks on their way (KD-66): in place of "No tasks yet" until the server has answered. */
+function TasksSkeleton() {
+  return (
+    <View
+      testID={TestIds.project.tasksSkeleton}
+      className="gap-3 p-4"
+      accessible
+      accessibilityLabel={S.common.stillLoading}
+    >
+      {[0, 1, 2, 3].map((i) => (
+        <Skeleton key={i} className="h-20 w-full rounded-control" />
+      ))}
+    </View>
+  );
 }
