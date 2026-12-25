@@ -2,23 +2,19 @@ import * as React from 'react';
 import { useStore } from 'zustand';
 
 import {
+  archiveOrUnarchive,
   completeOrReopen,
-  countSkips,
   planBulk,
   sortColumns,
-  type BulkAction,
   type Column,
 } from '@karyavali/shared';
 
-import { useConfirm } from '@/components/ui/confirm-dialog';
-import { TestIds } from '@/constants/test-ids';
 import type { TaskDoc } from '@/data';
-import { formatNumber, fmt, plural } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
-import { startBulkChange, type BulkTask } from '../data/bulk-write';
-import { BKS } from '../strings';
+import { useBulkRun } from './use-bulk-run';
 
+import type { BulkTask } from '../data/bulk-write';
 import type { Selection } from '../selection';
 
 /** What one ticked task does today, from the screen's own task menu (asks first when needed). */
@@ -35,42 +31,15 @@ type Options = {
   single: SingleTaskActions;
 };
 
-/** Lines under "Change 4 of 6 tasks?": what is skipped and why, then what to know first. */
-export function askLines(plan: ReturnType<typeof planBulk<BulkTask>>): string[] {
-  const n = (count: number, one: string, other: string) => plural(count, { one, other });
-  const skips = countSkips(plan.skipped).map(({ reason, count }) =>
-    n(count, BKS.skip[`${reason}One`], BKS.skip[reason]),
-  );
-  return [
-    ...skips,
-    ...(plan.skipped.length > 0 && plan.same.length > 0
-      ? [n(plan.same.length, BKS.sameOne, BKS.same)]
-      : []),
-    ...(plan.blocked.length > 0 ? [n(plan.blocked.length, BKS.blockedOne, BKS.blocked)] : []),
-    ...(plan.forEveryone.length > 0
-      ? [n(plan.forEveryone.length, BKS.forEveryoneOne, BKS.forEveryone)]
-      : []),
-  ];
-}
-
-function askTitle(action: BulkAction, change: number, total: number, skips: boolean): string {
-  const vars = { n: formatNumber(change), m: formatNumber(total) };
-  if (skips) return fmt(BKS.ask[action], vars);
-  return action === 'status'
-    ? plural(change, { one: BKS.ask.statusAllOne, other: BKS.ask.statusAll })
-    : plural(change, { one: BKS.ask.completeAllOne, other: BKS.ask.completeAll });
-}
-
 /**
  * What the ticked tasks allow, and doing it (KD-48). One ticked task goes through the same path as
  * its menu does (ordinary notification, the same questions); two or more become one bulk change.
- * An action is there when at least one ticked task allows it; if some are skipped, the person is
- * told before anything is saved. Starting an action stops selecting; Cancel keeps the selection.
+ * An action is there when at least one ticked task allows it.
  */
 export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) {
   const ids = useStore(selection.store, (s) => s.ids);
   const pid = useAuthStore((s) => s.pid) ?? '';
-  const { confirm, element } = useConfirm();
+  const { run, element } = useBulkRun({ selection, tasksIn });
 
   const items = React.useMemo(
     () => [...ids].map(itemOf).filter((i): i is BulkTask => i !== null),
@@ -78,6 +47,7 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
   );
   const only = items.length === 1 ? (items[0] as BulkTask) : null;
   const kind = completeOrReopen(items.map((i) => i.task));
+  const archiveKind = archiveOrUnarchive(items.map((i) => i.task));
 
   const allowed = React.useMemo(() => {
     const movable = planBulk('status', items, { pid }).change;
@@ -90,8 +60,11 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
         items.length === 1
           ? movable.length > 0 && movable[0]?.task.kind !== 'mirror'
           : planBulk(kind, items, { pid }).change.length > 0,
+      // One ticked task has these from its own menu.
+      archive: items.length > 1 && planBulk(archiveKind, items, { pid }).change.length > 0,
+      delete: items.length > 1 && planBulk('delete', items, { pid }).change.length > 0,
     };
-  }, [items, pid, kind]);
+  }, [items, pid, kind, archiveKind]);
 
   /** Statuses at least one ticked task can go to (a Linked task follows its original). */
   const statuses = React.useMemo<Column[]>(() => {
@@ -106,47 +79,19 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
     ? (items[0]?.task.columnId ?? null)
     : null;
 
-  const run = (action: BulkAction, columnId: string | null) => {
-    const plan = planBulk(action, items, { pid, columnId });
-    if (plan.change.length === 0) return;
-    const start = () => {
-      selection.stop();
-      startBulkChange({
-        action,
-        columnId,
-        items: plan.change,
-        skipped: plan.skipped.length,
-        tasksIn,
-        onTryAgain: selection.select,
-      });
-    };
-    const lines = askLines(plan);
-    if (lines.length === 0) {
-      start();
-      return;
-    }
-    confirm({
-      title: askTitle(action, plan.change.length, items.length, plan.skipped.length > 0),
-      description: lines.join('\n'),
-      confirmLabel: action === 'status' ? BKS.ask.statusConfirm : BKS[action],
-      cancelLabel: BKS.ask.cancel,
-      destructive: false,
-      confirmTestID: TestIds.bulk.confirm,
-      cancelTestID: TestIds.bulk.confirmCancel,
-      onConfirm: start,
-    });
-  };
-
   return {
     count: ids.size,
     only,
     kind,
+    archiveKind,
     allowed,
     statuses,
     current,
-    complete: () => (only ? single.complete(only.task, selection.stop) : run(kind, null)),
+    complete: () => (only ? single.complete(only.task, selection.stop) : run(kind, items)),
     changeStatus: (columnId: string) =>
-      only ? single.move(only.task, columnId, selection.stop) : run('status', columnId),
+      only ? single.move(only.task, columnId, selection.stop) : run('status', items, columnId),
+    archive: () => run(archiveKind, items),
+    remove: () => run('delete', items),
     element,
   };
 }

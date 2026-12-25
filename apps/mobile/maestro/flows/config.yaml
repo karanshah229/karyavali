@@ -15,6 +15,7 @@ executionOrder:
     - M1 - Back on an unsaved new project
     - M1 - Move to and complete
     - M1 - Archive and delete with restore
+    - KD-58 - Archive, Delete and Restore several
     - M1 - Statuses and tags
     - M1 - List view, filter and sort
     - M1 - Task detail edits and History

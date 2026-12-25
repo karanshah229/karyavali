@@ -111,7 +111,7 @@ export function linkedTaskId(original: Pick<TaskDoc, 'projectId' | 'id' | 'kind'
   return C.mirrorDocId(s.projectId, s.taskId);
 }
 
-/** Undo within T15 / T17 and "Remove from {project}": soft delete (the Owner can restore). */
+/** Undo within T15 / T17 and "Remove from {project}": soft delete (Owners and Members can restore). */
 export function removeLinkedTask(projectId: string, taskId: string) {
   commit(updateDoc(ref(paths.task(projectId, taskId)), C.removeMirror(requirePid(), now())), {
     label: 'Remove Linked task',

@@ -34,6 +34,7 @@ import {
   canSetFieldValues,
   isBlocked,
   liveFieldDefs,
+  projectPermissions,
   showsPresence,
 } from '@karyavali/shared';
 
@@ -209,7 +210,7 @@ export function TaskDetailScreen({
   if (isMovedTombstone(task)) return <MovedTask task={task} />;
   if (task.kind === 'mirror')
     return <LinkedTaskDetail task={task} project={access.project} role={access.role} />;
-  if (task.deletedAt) return <DeletedTask task={task} project={access.project} />;
+  if (task.deletedAt) return <DeletedTask task={task} role={access.role} />;
   return (
     <TaskDetail
       task={task}
@@ -238,12 +239,11 @@ export function DetailSkeleton() {
   );
 }
 
-function DeletedTask({ task, project }: { task: TaskDoc; project: ProjectDoc | null }) {
+function DeletedTask({ task, role }: { task: TaskDoc; role: TaskRights['role'] }) {
   const router = useRouter();
   const pid = useAuthStore((s) => s.pid);
   const nowMs = useNow();
   const draft = useDraft(draftKey(task.projectId, task.id));
-  const isOwner = !!project && project.ownerId === pid;
   const deletedMs = task.deletedAt?.toMillis?.() ?? null;
   const by = task.lastModifiedBy === pid ? T.detail.you : null;
   const body =
@@ -258,7 +258,7 @@ function DeletedTask({ task, project }: { task: TaskDoc; project: ProjectDoc | n
         title={T.detail.deletedTitle}
         body={body}
         action={
-          isOwner
+          projectPermissions(role).restoreTasks
             ? {
                 label: T.detail.restore,
                 testID: TestIds.task.restore,

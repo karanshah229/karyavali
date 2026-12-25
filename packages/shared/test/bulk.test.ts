@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
+  archiveOrUnarchive,
   buildBulkChange,
   bulkPatch,
   bulkTargetColumn,
   completeOrReopen,
   countSkips,
+  countSubtasksOf,
   defaultColumns,
   INBOX_PUSH_CATEGORY,
   isMergeableInboxType,
   planBulk,
   USER_OWNED_SUBCOLLECTIONS,
+  type BulkAction,
   type BulkItem,
 } from '../src';
 
@@ -135,6 +138,75 @@ describe('planBulk', () => {
   });
 });
 
+describe('planBulk: Archive, Delete, Restore', () => {
+  const gone = { deletedAt: 1 as unknown as null };
+
+  it('is for Owners and Members; an assignee or a Viewer is told why', () => {
+    const mine = item({ role: 'owner' });
+    const assignee = item({ role: null, assigneeIds: ['me'] });
+    const viewer = item({ role: 'viewer' });
+    const closed = item({ project: { ...project, archived: true } });
+    for (const action of ['archive', 'delete'] as const) {
+      const plan = planBulk(action, [mine, assignee, viewer, closed], me);
+      expect(plan.change).toEqual([mine]);
+      expect(plan.skipped.map((s) => s.reason)).toEqual([
+        'view_only',
+        'view_only',
+        'project_archived',
+      ]);
+    }
+    const back = planBulk('restore', [item(gone), item({ ...gone, role: 'viewer' })], me);
+    expect(back.change).toHaveLength(1);
+    expect(back.skipped.map((s) => s.reason)).toEqual(['view_only']);
+  });
+
+  it('includes Linked tasks, and deletes archived tasks too', () => {
+    const linked = item({ kind: 'mirror' });
+    const archived = item({ archived: true });
+    expect(planBulk('archive', [linked, archived], me)).toMatchObject({
+      change: [linked],
+      same: [archived],
+      skipped: [],
+    });
+    expect(planBulk('unarchive', [linked, archived], me)).toMatchObject({
+      change: [archived],
+      same: [linked],
+    });
+    expect(planBulk('delete', [linked, archived], me).change).toEqual([linked, archived]);
+  });
+
+  it('counts what someone else already deleted or restored as done', () => {
+    expect(planBulk('delete', [item(gone)], me).same).toHaveLength(1);
+    expect(planBulk('restore', [item()], me).same).toHaveLength(1);
+  });
+
+  it('leaves a subtask to its parent when both are deleted', () => {
+    const parent = item();
+    const child = item({ parentId: parent.task.id });
+    const grandchild = item({ parentId: child.task.id, ancestorIds: [parent.task.id] });
+    const elsewhere = item({ projectId: 'Q', parentId: parent.task.id });
+    const plan = planBulk('delete', [child, grandchild, parent, elsewhere], me);
+    expect(plan.change).toEqual([parent, elsewhere]);
+    expect(plan.withParent).toEqual([child, grandchild]);
+    expect(plan.skipped).toEqual([]);
+    // Without its parent it is deleted itself; archiving takes no subtasks along.
+    expect(planBulk('delete', [child], me).change).toEqual([child]);
+    expect(planBulk('archive', [parent, child], me).change).toHaveLength(2);
+
+    const all = [parent, child, grandchild, elsewhere].map((i) => i.task);
+    expect(countSubtasksOf([parent.task], all)).toBe(2);
+    expect(countSubtasksOf([child.task], all)).toBe(1);
+    expect(countSubtasksOf([grandchild.task], all)).toBe(0);
+  });
+
+  it('offers Unarchive only when everything is archived', () => {
+    const [a, b] = [item({ archived: true }).task, item().task];
+    expect(archiveOrUnarchive([a, a])).toBe('unarchive');
+    expect(archiveOrUnarchive([a, b])).toBe('archive');
+    expect(archiveOrUnarchive([])).toBe('archive');
+  });
+});
+
 describe('bulkPatch', () => {
   const write = { pid: 'me', bulkId: 'b1', order: 'a5' };
 
@@ -171,6 +243,16 @@ describe('bulkPatch', () => {
       'completion.doneBy': { bob: 1 },
     });
     expect(bulkTargetColumn('reopen', shared, 'me')).toBe(doing);
+  });
+
+  it('archives, deletes and restores without moving the task', () => {
+    const by = { lastModifiedBy: 'me', updatedAt: 0, bulkId: 'b1' };
+    const patch = (action: BulkAction) => bulkPatch(action, item(isDone), write, 0);
+    expect(patch('archive')).toEqual({ archived: true, ...by });
+    expect(patch('unarchive')).toEqual({ archived: false, ...by });
+    expect(patch('delete')).toEqual({ deletedAt: 0, ...by });
+    expect(patch('restore')).toEqual({ deletedAt: null, deletedWith: null, ...by });
+    expect(bulkTargetColumn('delete', item(isDone), 'me')).toBeNull();
   });
 
   it('refuses a write without a Status or a usable id', () => {

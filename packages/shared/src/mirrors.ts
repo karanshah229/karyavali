@@ -273,7 +273,7 @@ export function placeMirror<TS = ServerTimeMarker>(
   });
 }
 
-/** "Remove from {project}" (soft delete; the Owner can restore it from Deleted tasks). */
+/** "Remove from {project}" (soft delete; Owners and Members can restore it from Deleted tasks). */
 export function removeMirror<TS = ServerTimeMarker>(actorId: PersonId, now?: TS): Patch<TS> {
   const t = serverTimeOr(now);
   return stampPatch(actorId, t, { deletedAt: t });

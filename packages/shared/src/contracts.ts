@@ -692,7 +692,7 @@ export function softDeleteTask<TS = ServerTimeMarker>(actorId: PersonId, now?: T
   return stamp(actorId, t, { deletedAt: t });
 }
 
-/** Restore a soft-deleted task (owner only, J10). */
+/** Restore a soft-deleted task (Owners and Members, J10). */
 export function restoreTask<TS = ServerTimeMarker>(actorId: PersonId, now?: TS): Patch<TS> {
   return stamp(actorId, nowOr(now), { deletedAt: null, deletedWith: null });
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, first-time setup, a project, tasks, mouse
- * drag, keyboard, right-click menu, selecting tasks (KD-57; `KV_OLD_RULES=1` leaves out saving many at once, for a project without its rules), task detail, text box keys (KD-3, KD-6), date picker, notes
+ * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore; `KV_OLD_RULES=1` leaves out saving many at once, for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, notes
  * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, photo viewer (KD-55), PDF in the viewer (KD-33), search, reload, history (Back), archive
  * and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
@@ -411,13 +411,14 @@ try {
   });
   await step('right-click → Select; Shift-click ticks the rows between (KD-57)', async () => {
     await showView('List');
-    // To do starts with Beta, Gamma, Epsilon.
-    await row('Beta').click({ button: 'right' });
+    // By place, not title: Shift-click is about neighbours, whichever tasks they are.
+    const nth = (i) => page.locator('[data-testid^="list-view.row-"]').filter(visible).nth(i);
+    await nth(0).click({ button: 'right' });
     await id('task-menu.select').click();
     await selected(1);
-    await row('Epsilon').click({ modifiers: ['Shift'] });
+    await nth(2).click({ modifiers: ['Shift'] });
     await selected(3);
-    await row('Gamma').focus();
+    await nth(1).focus();
     await page.keyboard.press('Space');
     await selected(2);
     await shot('select-list');
@@ -425,21 +426,25 @@ try {
     assert.ok(all > 3, `Select all offers ${all}`);
     await bulk('select-all').click();
     await selected(all);
-    // Two or more ticked on a wide window: every action is in the bar already.
-    assert.equal(await bulk('more').count(), 0);
+    // Two or more ticked on a wide window: only Delete is not in the bar.
+    await bulk('archive').waitFor();
+    await bulk('more').click();
+    await bulk('delete').waitFor();
+    await page.keyboard.press('Escape');
+    await dialog().waitFor({ state: 'detached' });
     await bulk('stop').click();
   });
   await step('one ticked task keeps its whole menu in the bar and More (KD-57)', async () => {
     await id('project.select-button').click();
     await row('Beta').click();
     await bulk('more').click();
-    for (const action of ['open', 'pin', 'archive', 'delete'])
-      await id(`task-menu.${action}`).waitFor();
+    for (const action of ['open', 'pin', 'delete']) await id(`task-menu.${action}`).waitFor();
     await page.waitForTimeout(400);
     await shot('select-more');
     await page.keyboard.press('Escape');
     await dialog().waitFor({ state: 'detached' });
     await selected(1);
+    await bulk('archive').waitFor();
     await bulk('complete').click();
     await bulk('bar').waitFor({ state: 'detached' });
     await row('Beta').click({ button: 'right' });
@@ -477,6 +482,82 @@ try {
       assert.equal(await bulk('complete').innerText(), 'Reopen');
       await bulk('complete').click();
       for (const title of ['Alpha', 'Beta', 'Gamma']) await statusOf(title, 'To do');
+      assert.equal(await page.getByText("couldn't be changed").count(), 0);
+    });
+  // ---------- KD-58: Archive, Delete, Restore ----------
+  const tick = async (titles) => {
+    await id('project.select-button').click();
+    for (const title of titles) await row(title).click();
+    await selected(titles.length);
+  };
+  const restoreRow = (list, title) =>
+    page.locator(`[data-testid^="${list}-tasks.row-"]`, { hasText: title });
+  /** Opens Archived or Deleted tasks, ticks these and restores them, then opens the project. */
+  const restoreFrom = async (list, titles) => {
+    await page.waitForTimeout(1500);
+    await page.goto(`${projectUrl}/${list}`);
+    await restoreRow(list, titles[0]).waitFor();
+    // The menu starts selecting too.
+    await restoreRow(list, titles[0]).click({ button: 'right' });
+    await id(`${list}-tasks.menu-select`).click();
+    for (const title of titles.slice(1)) await restoreRow(list, title).click();
+    await selected(titles.length);
+    await page.waitForTimeout(300);
+    await shot(`select-${list}`);
+    await bulk('restore').click();
+    for (const title of titles) await restoreRow(list, title).waitFor({ state: 'detached' });
+    await page.waitForTimeout(1500);
+    await page.goto(projectUrl);
+    for (const title of titles) await row(title).waitFor();
+  };
+  await step('Archive and Delete ask first; Cancel keeps the selection (KD-58)', async () => {
+    await tick(['Beta', 'Gamma']);
+    await bulk('archive').click();
+    await text('Archive 2 tasks?').waitFor();
+    await text('They move to Archived tasks. You can restore them anytime.').waitFor();
+    await page.waitForTimeout(300);
+    await shot('archive-two');
+    await bulk('confirm-cancel').click();
+    await selected(2);
+    await bulk('more').click();
+    await bulk('delete').click();
+    await text('Delete 2 tasks?').waitFor();
+    await page.getByText('Owners and Members can restore them').filter(visible).waitFor();
+    await page.waitForTimeout(300);
+    await shot('delete-two');
+    await bulk('confirm-cancel').click();
+    await selected(2);
+    await bulk('stop').click();
+  });
+  await step('archive one, delete one, restore them by selecting (KD-58)', async () => {
+    await tick(['Gamma']);
+    await bulk('archive').click();
+    await id('task-menu.archive-confirm').click();
+    await row('Gamma').waitFor({ state: 'detached' });
+    await restoreFrom('archived', ['Gamma']);
+    await tick(['Gamma']);
+    await bulk('more').click();
+    await id('task-menu.delete').click();
+    await id('task-menu.delete-confirm').click();
+    await row('Gamma').waitFor({ state: 'detached' });
+    await restoreFrom('deleted', ['Gamma']);
+  });
+  // Needs the KD-58 rules.
+  if (!process.env.KV_OLD_RULES)
+    await step('archive, delete and restore several at once (KD-58)', async () => {
+      const three = ['Alpha', 'Beta', 'Gamma'];
+      await tick(three);
+      await bulk('archive').click();
+      await bulk('confirm').click();
+      await text('Archived 3 tasks').waitFor();
+      for (const title of three) await row(title).waitFor({ state: 'detached' });
+      await restoreFrom('archived', three);
+      await tick(three);
+      await bulk('more').click();
+      await bulk('delete').click();
+      await bulk('confirm').click();
+      await text('Deleted 3 tasks').waitFor();
+      await restoreFrom('deleted', three);
       assert.equal(await page.getByText("couldn't be changed").count(), 0);
     });
   await step('back to the board', async () => {

@@ -151,7 +151,7 @@ export const de: Translation<ProjectsStrings> = {
     title: 'Gelöschte Aufgaben',
     emptyTitle: 'Keine gelöschten Aufgaben',
     emptyBody: 'Gelöschte Aufgaben kannst du hier wiederherstellen.',
-    nonOwner: 'Nur der Projektinhaber kann Aufgaben wiederherstellen.',
+    nonOwner: 'Nur Inhaber und Mitglieder können Aufgaben wiederherstellen.',
     restore: 'Wiederherstellen',
     restoreLabel: '{title} wiederherstellen',
   },

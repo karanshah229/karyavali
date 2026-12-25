@@ -121,6 +121,14 @@ function localChange(request: BulkRequest, item: BulkTask, pid: string): LocalCh
   const columns = item.project?.columns ?? [];
   const oldCol = columns.find((c) => c.id === item.task.columnId);
   const newCol = columns.find((c) => c.id === to);
+  const { action } = request;
+  if (action === 'archive' || action === 'unarchive') {
+    const archived = action === 'archive';
+    const type = archived ? 'task_archived' : 'task_unarchived';
+    return { type, field: 'archived', old: !archived, new: archived, meta: null };
+  }
+  if (action === 'restore')
+    return { type: 'task_restored', field: 'deletedAt', old: null, new: null, meta: null };
   if (!newCol || newCol.id === item.task.columnId) return null;
   return {
     type: 'status_moved',
@@ -159,7 +167,13 @@ async function readProjectAgain(item: BulkTask, pid: string): Promise<ProjectAga
 }
 
 /** Reads a refused group (one project) again. Null: gone, or no longer visible. */
-async function readAgain(items: readonly BulkTask[], pid: string): Promise<(BulkTask | null)[]> {
+async function readAgain(
+  action: BulkAction,
+  items: readonly BulkTask[],
+  pid: string,
+): Promise<(BulkTask | null)[]> {
+  // For these a deleted task is not gone: `planBulk` says what is left to do.
+  const deletedToo = action === 'delete' || action === 'restore';
   const first = items[0];
   if (!first) return [];
   const project = readProjectAgain(first, pid);
@@ -168,7 +182,7 @@ async function readAgain(items: readonly BulkTask[], pid: string): Promise<(Bulk
       try {
         const snap = await getDoc(ref(paths.task(projectId, id)));
         const data = snap.data() as Partial<Task<TimestampLike>> | undefined;
-        if (!data || data.deletedAt) return null;
+        if (!data || data.movedTo || (data.deletedAt && !deletedToo)) return null;
         return { task: toTaskDoc(projectId, id, data, FRESH), ...(await project) };
       } catch {
         return null;
@@ -177,10 +191,30 @@ async function readAgain(items: readonly BulkTask[], pid: string): Promise<(Bulk
   );
 }
 
-/** The end of one bulk change: what the message says, and which tasks "Try again" selects. */
-export function resultText(changed: number, skipped: number, failed: number): string {
+function doneWords(action: BulkAction): { one: string; other: string } {
   const R = BKS.result;
-  const done = plural(changed, { one: R.changedOne, other: R.changed });
+  switch (action) {
+    case 'archive':
+      return { one: R.archivedOne, other: R.archived };
+    case 'delete':
+      return { one: R.deletedOne, other: R.deleted };
+    case 'unarchive':
+    case 'restore':
+      return { one: R.restoredOne, other: R.restored };
+    default:
+      return { one: R.changedOne, other: R.changed };
+  }
+}
+
+/** The end of one bulk change: what the message says, and which tasks "Try again" selects. */
+export function resultText(
+  action: BulkAction,
+  changed: number,
+  skipped: number,
+  failed: number,
+): string {
+  const R = BKS.result;
+  const done = plural(changed, doneWords(action));
   if (failed > 0) return `${done}. ${plural(failed, { one: R.failedOne, other: R.failed })}`;
   return skipped > 0 ? `${done} · ${fmt(R.skipped, { n: formatNumber(skipped) })}` : done;
 }
@@ -222,7 +256,7 @@ export function startBulkChange(request: BulkRequest): void {
     });
 
   const showResult = () => {
-    const text = resultText(total - failed.length, request.skipped, failed.length);
+    const text = resultText(request.action, total - failed.length, request.skipped, failed.length);
     const again = failed.length > 0 ? request.onTryAgain : undefined;
     toast(text, {
       id: toastId,
@@ -280,6 +314,7 @@ export function startBulkChange(request: BulkRequest): void {
     }
     if (!checked) {
       const fresh = await readAgain(
+        request.action,
         writes.map((w) => w.item),
         pid,
       );

@@ -96,7 +96,7 @@ export const de: Translation<BoardStrings> = {
   },
   deleteTask: {
     title: 'Diese Aufgabe löschen?',
-    body: 'Sie wird für alle entfernt. Der Inhaber kann sie unter Gelöschte Aufgaben wiederherstellen.',
+    body: 'Sie wird für alle entfernt. Inhaber und Mitglieder können sie unter Gelöschte Aufgaben wiederherstellen.',
     subtasks: 'Ihre {n} Unteraufgaben werden auch gelöscht.',
     confirm: 'Löschen',
   },

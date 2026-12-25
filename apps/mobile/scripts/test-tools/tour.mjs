@@ -41,6 +41,8 @@ export const SCREEN_IDS = {
   'select-board': 'bulk.bar',
   'select-list': 'bulk.bar',
   'select-more': 'bulk.more-sheet',
+  // KD-58: the question before deleting several.
+  'select-delete': 'bulk.confirm',
   list: 'list-view.view',
   filters: 'filters.sheet',
   'new-task-draft': 'new-task.screen',
@@ -50,6 +52,8 @@ export const SCREEN_IDS = {
   tags: 'tags.screen',
   'archived-tasks': 'archived-tasks.screen',
   'deleted-tasks': 'deleted-tasks.screen',
+  // KD-58: selecting there, the bar with Restore.
+  'select-deleted': 'bulk.bar',
   'new-project': 'new-project.screen',
   task: 'task.screen',
   // KD-4: the Add details menu, Tags first.

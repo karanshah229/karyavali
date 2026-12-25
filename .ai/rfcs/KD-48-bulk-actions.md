@@ -401,7 +401,7 @@ Settled by the owner and logged in [features/decisions-log.md](../features/decis
 |---|---|---|---|---|
 | 1 | KD-56 · No limit on rule runs | Released | 25 Dec 2026, server only | `rules-resume.mjs` found no paused rules on prod |
 | 2 | KD-57 · Select, Change Status, Complete / Reopen (1, 2) | In review | | 1,000 tasks on the Pixel still to be measured |
-| 3 | KD-58 · Archive, Delete, Restore (9, 10, 11) | To do | | |
+| 3 | KD-58 · Archive, Delete, Restore (9, 10, 11) | In review | | Not run on a phone yet |
 | 4 | KD-59 · Assign, Unassign, Unassign me (3, 4) | To do | | |
 | 5 | KD-60 · Due date, Priority, Tags, Pin (5, 6, 7, 8) | To do | | |
 | 6 | KD-61 · Nudge (12) | To do | | |
@@ -427,3 +427,8 @@ Settled by the owner and logged in [features/decisions-log.md](../features/decis
   Assign, Due date, Priority, Tags or Nudge, so More gets those with their own slices. In Search the bar always says "Filtered".
   Measured in Chrome on a laptop against the emulators, 1,000 tasks: all changed on screen after 3.2 s (offline 2.7 s) and
   saved after about 17 s. The Pixel is still to be measured.
+- 2026-12-25 · Slice 3 built (KD-58). Filled in where this RFC says nothing: bulk Delete includes Linked tasks (for them it is
+  "Remove from {project}"; a line in the question says the originals stay); subtasks selected with their parent are counted in
+  the text, not in the number; Archive becomes Unarchive when every selected task is archived (Search); Unarchive and Restore
+  ask only when some tasks are skipped. Until Assign and Nudge exist, a bar of 800 or wider has Complete, Change Status and
+  Archive, and every narrower bar has two actions: in German a third one with words cut the count off at 690.

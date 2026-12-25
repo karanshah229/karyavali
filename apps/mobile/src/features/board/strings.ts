@@ -102,7 +102,7 @@ const en = {
   },
   deleteTask: {
     title: 'Delete this task?',
-    body: 'It will be removed for everyone. The owner can restore it from Deleted tasks.',
+    body: 'It will be removed for everyone. Owners and Members can restore it from Deleted tasks.',
     subtasks: 'Its {n} subtasks will be deleted too.',
     confirm: 'Delete',
   },

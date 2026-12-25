@@ -92,6 +92,19 @@ const selecting = (name, count) => async (page) => {
   await page.getByTestId('bulk.count').filter({ visible: true }).waitFor();
 };
 
+/** Selecting in Archived or Deleted tasks (KD-58). */
+const selectingIn = (list) => async (page) => {
+  await sub(`/${list}`)(page);
+  const rows = page.locator(`[data-testid^="${list}-tasks.row-"]`).filter({ visible: true });
+  const empty = page.getByTestId(`${list}-tasks.empty-title`);
+  await rows.first().or(empty).first().waitFor();
+  if ((await rows.count()) === 0) return;
+  await rows.first().click({ button: 'right' });
+  await page.getByTestId(`${list}-tasks.menu-select`).click();
+  await page.getByRole('dialog').first().waitFor({ state: 'detached' });
+  await page.getByTestId('bulk.restore').filter({ visible: true }).waitFor();
+};
+
 const SCREENS = {
   'my-tasks': myTasks,
   'my-tasks-filter': then(myTasks, 'Filter'),
@@ -148,6 +161,17 @@ const SCREENS = {
     await page.getByTestId('bulk.more').filter({ visible: true }).click();
     await page.getByRole('dialog').first().waitFor();
   },
+  // KD-58: the Delete question.
+  'select-delete': async (page) => {
+    await selecting('List', 2)(page);
+    await page.getByTestId('bulk.more').filter({ visible: true }).click();
+    // With a single task on the board this is that task's own question.
+    await page
+      .getByTestId(/^(bulk|task-menu)\.delete$/)
+      .filter({ visible: true })
+      .click();
+    await page.getByTestId(/^(bulk\.confirm|task-menu\.delete-confirm)$/).waitFor();
+  },
   'project-menu': then(view('List'), 'More'),
   'project-filter': then(view('List'), 'Filter'),
   'project-sort': then(view('List'), /^Sort/),
@@ -161,6 +185,9 @@ const SCREENS = {
   members: sub('/members'),
   'archived-tasks': sub('/archived'),
   'deleted-tasks': sub('/deleted'),
+  // KD-58: selecting there (left as they are when the list is empty).
+  'select-archived': selectingIn('archived'),
+  'select-deleted': selectingIn('deleted'),
   'new-task': route('/project/new-task'),
   'new-task-project': then(route('/project/new-task'), /^Project:/),
   'new-task-add-details': then(route('/project/new-task'), 'Add details'),

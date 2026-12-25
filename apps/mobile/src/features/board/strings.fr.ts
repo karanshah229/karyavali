@@ -96,7 +96,7 @@ export const fr: Translation<BoardStrings> = {
   },
   deleteTask: {
     title: 'Supprimer cette tâche ?',
-    body: 'Elle sera supprimée pour tout le monde. Le propriétaire peut la restaurer depuis Tâches supprimées.',
+    body: 'Elle sera supprimée pour tout le monde. Les propriétaires et les membres peuvent la restaurer depuis Tâches supprimées.',
     subtasks: 'Ses {n} sous-tâches seront aussi supprimées.',
     confirm: 'Supprimer',
   },

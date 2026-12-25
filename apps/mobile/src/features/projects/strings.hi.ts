@@ -147,7 +147,7 @@ export const hi: Translation<ProjectsStrings> = {
     title: 'हटाए गए काम',
     emptyTitle: 'कोई हटाया गया काम नहीं',
     emptyBody: 'हटाए गए काम यहाँ से वापस ला सकते हैं।',
-    nonOwner: 'सिर्फ़ प्रोजेक्ट के मालिक काम वापस ला सकते हैं।',
+    nonOwner: 'सिर्फ़ मालिक और सदस्य काम वापस ला सकते हैं।',
     restore: 'वापस लाएँ',
     restoreLabel: '{title} वापस लाएँ',
   },

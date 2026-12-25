@@ -1,0 +1,53 @@
+# Tour step (KD-58): selecting in J10 Deleted tasks, the bar with Restore. An empty list first gets
+# one deleted task ("Old shopping list").
+appId: com.karyavali.app
+---
+- runFlow:
+    when:
+      notVisible:
+        id: 'deleted-tasks.row-.*'
+    commands:
+      - back
+      - extendedWaitUntil:
+          visible:
+            id: 'project-settings.screen'
+          timeout: 15000
+      - back
+      - extendedWaitUntil:
+          visible:
+            id: 'project.screen'
+          timeout: 15000
+      - tapOn:
+          id: 'project.fab'
+      - runFlow:
+          file: ../../subflows/m1/quick-add.yaml
+          env:
+            TITLE: 'Old shopping list'
+      - runFlow: ../../subflows/m1/close-quick-add.yaml
+      - runFlow:
+          file: ../../subflows/m1/card-menu.yaml
+          env:
+            TITLE: 'Old shopping list'
+      - tapOn:
+          id: 'task-menu.delete'
+      - tapOn:
+          id: 'task-menu.delete-confirm'
+      - extendedWaitUntil:
+          notVisible: 'Old shopping list.*'
+          timeout: 15000
+      - runFlow:
+          file: ../../subflows/m1/project-settings-row.yaml
+          env:
+            ROW: 'project-settings.deleted-tasks-row'
+      - extendedWaitUntil:
+          visible:
+            id: 'deleted-tasks.row-.*'
+          timeout: 20000
+- longPressOn:
+    id: 'deleted-tasks.row-.*'
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.restore'
+    timeout: 10000
+- waitForAnimationToEnd
