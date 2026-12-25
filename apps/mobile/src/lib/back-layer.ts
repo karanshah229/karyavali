@@ -1,15 +1,20 @@
 import * as React from 'react';
 import { BackHandler } from 'react-native';
 
+import { useInProgress } from './in-progress';
+
 /**
  * Something the Back button should close or ask about before it leaves the screen. Android's modals
- * already handle Back by themselves, so phones need nothing here; browsers do (back-layer.web.ts).
+ * already handle Back by themselves; browsers need help (back-layer.web.ts). On phones an open layer
+ * only counts as something in progress (in-progress.ts).
  */
 export function useBackLayer(
-  _active: boolean,
+  active: boolean,
   _onBack: () => void,
   _options?: { guard?: boolean },
-): void {}
+): void {
+  useInProgress(active);
+}
 
 /**
  * Back while `active` (an unsaved form, a page inside a screen). Phones: the hardware Back button;
@@ -20,6 +25,7 @@ export function useBackHandler(
   onBack: () => void,
   _options?: { guard?: boolean },
 ): void {
+  useInProgress(active);
   const latest = React.useRef(onBack);
   React.useEffect(() => {
     latest.current = onBack;

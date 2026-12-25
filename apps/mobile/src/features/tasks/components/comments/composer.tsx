@@ -22,6 +22,7 @@ import { addAttachment, newAttachmentId, type PreparedFile } from '@/data/attach
 import type { ProjectDoc, TaskDoc } from '@/data/types';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
+import { useInProgress } from '@/lib/in-progress';
 import { shortcutHint, useSubmitKeys } from '@/lib/submit-keys';
 import { cn } from '@/lib/utils';
 
@@ -109,6 +110,8 @@ export function Composer({
   const attachMenu = React.useRef<MenuHandle>(null);
   const picker = useAttachmentPicker();
   const [files, setFiles] = React.useState<PreparedFile[]>([]);
+  // The typed text is kept on the phone; files not sent and the comment answered or edited are not.
+  useInProgress(files.length > 0 || context !== null);
   const nameOfRef = React.useRef((id: string) => directory.person(id).name);
   React.useEffect(() => {
     nameOfRef.current = (id: string) => directory.person(id).name;

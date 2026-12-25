@@ -2,6 +2,7 @@ import * as React from 'react';
 
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import type { PreparedFile } from '@/data/attachments';
+import { useInProgress } from '@/lib/in-progress';
 import { openSystemSettings } from '@/lib/system-settings';
 
 import { AS } from '../../attachment-strings';
@@ -17,6 +18,7 @@ export function useAttachmentPicker() {
   const [errors, setErrors] = React.useState<string[]>([]);
   const [cameraOff, setCameraOff] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
+  useInProgress(busy);
 
   const pick = React.useCallback(async (source: PickSource, max?: number) => {
     setErrors([]);

@@ -34,6 +34,7 @@ import { buildShareMessage, lastLineFor } from '@/features/tasks/domain/whatsapp
 import { AUTOSAVE_MS } from '@/hooks/use-autosave-text';
 import { useRouter } from '@/hooks/use-router';
 import { fmt, getLocale } from '@/i18n';
+import { useInProgress } from '@/lib/in-progress';
 import { shortcutHint, useSubmitKeys } from '@/lib/submit-keys';
 
 import { previewTask } from '../domain/templates';
@@ -125,6 +126,7 @@ function Editor({ mode, id, name: name0, body: body0, ownCount, copiedFrom }: Ed
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const deleted = React.useRef(false);
   const readOnly = mode === 'builtin';
+  useInProgress(!readOnly);
   const full = ownCount >= SHARE_TEMPLATE_LIMITS.count;
 
   const nameOk = name.trim().length > 0;

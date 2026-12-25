@@ -18,6 +18,7 @@ import { usePersonDirectory } from '@/features/members/hooks/use-person-director
 import { useIsOnline } from '@/hooks/use-network';
 import { fmt } from '@/i18n';
 import { section } from '@/i18n/section';
+import { useInProgress } from '@/lib/in-progress';
 import { useAuthStore } from '@/stores/auth';
 
 import { SwitchRow } from './bits';
@@ -73,6 +74,7 @@ export function ExportContent({ scope, projectId, fixedProject, onCancel }: Expo
   const [includeArchived, setIncludeArchived] = React.useState(true);
   const [includeActivity, setIncludeActivity] = React.useState(true);
   const [phase, setPhase] = React.useState<Phase>({ kind: 'form' });
+  useInProgress(phase.kind === 'preparing');
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const [saved, setSaved] = React.useState(false);
   const last = React.useRef<{ exportId: string; atMs: number } | null>(null);

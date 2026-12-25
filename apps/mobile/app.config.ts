@@ -271,6 +271,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ...config.extra,
     eas: { ...config.extra?.eas, projectId: EAS_PROJECT_ID },
     appEnv: APP_ENV,
+    // KD-67: raise by 1 in a release that carries a critical fix (what counts as critical:
+    // .ai/process/play-store.md, Release track). Phones on a lower number get the "Update ready"
+    // sheet. Never lower it.
+    criticalUpdate: 0,
     firebaseWeb: firebaseWebConfig(),
   },
 });

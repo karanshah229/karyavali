@@ -29,6 +29,7 @@ import { useLayout } from '@/hooks/use-layout';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useReduceMotion } from '@/hooks/use-reduce-motion';
 import { fmt, formatNumber, plural } from '@/i18n';
+import { useInProgress } from '@/lib/in-progress';
 import { cardInputProps, startDrag } from '@/lib/pointer-input';
 import { cn } from '@/lib/utils';
 
@@ -162,6 +163,7 @@ export function BoardView({
   React.useEffect(() => {
     infosRef.current = infos;
   }, [infos]);
+  useInProgress(drag !== null);
   const [dragCol, setDragCol] = React.useState(-1);
   const [boardH, setBoardH] = React.useState(0);
 

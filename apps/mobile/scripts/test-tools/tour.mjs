@@ -82,6 +82,8 @@ export const SCREEN_IDS = {
   'my-tasks-sort': 'sort.sheet',
   'projects-filters': 'filters.sheet',
   'search-filters': 'filters.sheet',
+  // KD-67
+  'update-ready': 'update-ready.sheet',
 };
 
 export function listSteps(only) {
