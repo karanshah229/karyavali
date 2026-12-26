@@ -2,6 +2,12 @@
 # tour/seed-kd77.yaml once; without that data the screen stays on My Tasks and the step is skipped.
 appId: com.karyavali.app
 ---
+# Below the tasks other flows left on this account.
+- scrollUntilVisible:
+    element: 'Plan the reunion.*'
+    direction: DOWN
+    timeout: 40000
+    optional: true
 - runFlow:
     when:
       visible: 'Plan the reunion.*'
