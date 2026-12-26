@@ -16,6 +16,10 @@ appId: com.karyavali.app
 - tapOn:
     id: 'bulk.more'
 - waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: 'bulk.delete'
+    direction: DOWN
 - tapOn:
     id: 'bulk.delete'
 - extendedWaitUntil:

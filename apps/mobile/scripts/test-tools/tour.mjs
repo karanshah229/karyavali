@@ -51,6 +51,8 @@ export const SCREEN_IDS = {
   'select-copy': 'bulk.copy-sheet',
   // KD-64: a file of several tasks.
   'select-export': 'export.sheet',
+  // KD-89: one WhatsApp message for several tasks.
+  'select-share': 'share.sheet',
   list: 'list-view.view',
   filters: 'filters.sheet',
   'new-task-draft': 'new-task.screen',

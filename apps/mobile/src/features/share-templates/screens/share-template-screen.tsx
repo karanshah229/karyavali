@@ -29,7 +29,7 @@ import {
   useShareTemplates,
   useShareTemplateUses,
 } from '@/data/share-templates';
-import { WhatsAppText } from '@/features/tasks/components/share-sheet';
+import { WhatsAppText } from '@/features/tasks/components/share-parts';
 import { buildShareMessage, lastLineFor } from '@/features/tasks/domain/whatsapp-message';
 import { AUTOSAVE_MS } from '@/hooks/use-autosave-text';
 import { useRouter } from '@/hooks/use-router';

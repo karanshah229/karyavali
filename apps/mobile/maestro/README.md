@@ -164,6 +164,7 @@ Same pattern as M1/M2a. First run on b5212f5 (2026-12-05); results and open app 
 | `kd62-bulk-move.yaml` | m3, board | KD-62: three tasks ticked together, More → Move to project → "Move 3 tasks to …?" → "Moved 3 tasks to …"; the Inbox row with the result opens the other project, where they are. Needs `startBulkJob`, `onBulkJobRun` and the `bulkJobs` rules on karyavali-dev |
 | `kd63-bulk-copy-show.yaml` | m3, board | KD-63: two tasks ticked together, More → Make a copy → Project: the target → "Copy 2 tasks" → "Copied 2 tasks to …"; then More → Show in another project → the target → "Added 2 tasks to …" (the privacy alert does not show: nobody else is in it); the target has two tasks and two Linked tasks. Needs the KD-63 version of `startBulkJob`, `onBulkJobRun` and `onTaskWrite` on karyavali-dev |
 | `kd64-bulk-export.yaml` | m4, board | KD-64: two of three tasks ticked together, More → Export → "2 tasks" → CSV → the file card with its name; closing it stops selecting. Uses one of the test user's 10 exports a day. Needs the KD-64 version of `exportData` on karyavali-dev |
+| `kd89-bulk-share.yaml` | m2b, share | KD-89: three tasks ticked together, two for Ravi Contact, one of them also for Not Joined Contact, one for nobody: More → Share on WhatsApp → "Send to 2 people", "2 tasks", "1 task · Not on Karyavali yet", "1 task has nobody else assigned"; Cancel keeps the selection; one ticked task opens T11 with its templates. Nothing is sent. Needs WhatsApp on the device |
 | `kd65-copy-subtasks.yaml` | m3, task | KD-65: four tasks added in a row keep their order (KD-84); a subtask on the first; ⋯ → Make a copy with Subtasks on → the copy stays, with its subtask and the relation to the original |
 | `kd76-not-created-by-me.yaml` | m2a, task, two-user | KD-76: user 1 gives user 2 a task; user 2 adds one of their own and filters My Tasks by "Not created by me": only user 1's task shows. Resets the filter before and after |
 | `kd49-nudge-everyone.yaml` | m2b, project, two-user | KD-49: J3 ⋯ "Nudge everyone" dimmed with nothing to nudge; user 1 adds Ravi Contact as a Member and two tasks for him (one also for Not Joined Contact); the item says "Remind 1 person about their open tasks", the confirm "Nudge 1 person about 2 open tasks?" (Cancel sends nothing), Nudge → alert "Nudged 1 person" with the WhatsApp offer ("Not now"); the item and T3's Nudge are then dimmed; user 2 has ONE Inbox row "… nudged you about 2 tasks in …" that opens the project filtered to them |
@@ -179,6 +180,7 @@ Same pattern as M1/M2a. First run on b5212f5 (2026-12-05); results and open app 
 |---|---|---|
 | `m2b-attachments` | m2b, attachments | Emulator only. Pushes `fixtures/test-photo.png`, T3 → Add details → Attachment → Choose photos (adb tap) → system photo picker: taps the photo and the picker's Add → upload, Set as cover, T14 viewer, Delete. The camera path is not driven |
 | `m2b-share-export` | m2b, m4, share | T3 Share → T11 primary (adb tap): WhatsApp chat picker when installed, else the share sheet; J5 → Export project CSV → file row → Share… → share sheet. Both closed with Back only |
+| `kd89-bulk-share` | m2b, share | Needs WhatsApp (else it checks nothing). The sheet of `kd89-bulk-share.yaml` → "Send to 2 people" (adb tap) → WhatsApp, closed with Back → "Next: …", "1 of 2 sent" → Skip → the selection is gone and History has the share |
 | `m4-import` | m4, import | Emulator only. Pushes `fixtures/import-small.csv` to Download; P11 → Import → Choose a file (adb tap) → document picker: taps the file (Downloads root if needed) → wizard to the end → 3 tasks in the new project |
 | `m2b-push-inbox-pair` | m2b, m3, two-device | `devices: 2` (`npm run e2e:pair -- --hybrid m2b-push-inbox-pair`). B in background; A shares a project and assigns "Ping" to B → push on B (`dumpsys notification`, our package) → tap it in the shade → T3 on the Inbox tab (no push within 120 s: fails at the end but goes on with `03b`, the Inbox row opened from the tab); A @mentions B → unread row, "Inbox, n unread", Mentions filter, Mark all as read; presence pill on both; B leaves → pill gone |
 
@@ -277,6 +279,9 @@ so the item opens the list without sending). Both projects are made once per dev
 `subflows/kd49/tour-nudge-seed.yaml` (contacts are off, so people are added by number); the tour
 never sends a nudge, so the item is never dimmed. Step 46 closes the list. Step 45's menu now
 also lists "Nudge everyone" (dimmed on Tour board: nobody else is assigned there).
+
+Step 453 (KD-89, `453-select-share`) stays in "Tour WhatsApp": it closes that list, adds "Order new tiles" once and shows
+Share on WhatsApp for the two tasks. Nothing is sent. Step 46 closes the sheet and the selection.
 
 KD-60: `155-select-due` closes that picker and shows the Due date sheet for the two tasks (step 156 closes
 it). Nothing is saved. "Move by days" is only there when a task has a date, so the tour has no picture of it.

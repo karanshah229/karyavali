@@ -4,7 +4,27 @@
 appId: com.karyavali.app
 ---
 # Step 452 (KD-49) leaves the WhatsApp list open: close it and open the project menu, so the two
-# Backs below land on Projects as after step 45.
+# Backs below land on Projects as after step 45. Step 453 (KD-89) leaves the share sheet open over a
+# selection: close both first.
+- runFlow:
+    when:
+      visible:
+        id: 'share.sheet'
+    commands:
+      - tapOn:
+          id: 'share.cancel'
+      - extendedWaitUntil:
+          notVisible:
+            id: 'share.sheet'
+          timeout: 10000
+      - tapOn:
+          id: 'bulk.stop'
+      - extendedWaitUntil:
+          notVisible:
+            id: 'bulk.bar'
+          timeout: 10000
+      - tapOn:
+          id: 'project.more-button'
 - runFlow:
     when:
       visible:

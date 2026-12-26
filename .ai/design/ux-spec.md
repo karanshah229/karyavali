@@ -654,9 +654,9 @@ Every target is 48 dp. **Filter sheet:** "Saved filters" first (12.14), then the
 
 testIDs: `{place}.search-input`, `{place}.search-clear`, `{place}.filter-button`, `{place}.sort-button` (place: `project`, `my-tasks`, `projects`, `search`; Search keeps `search.input` / `search.clear` for its box); `sort.sheet`, `sort.done`; `saved-filter.item-{filterId}`, `saved-filter.up-{filterId}`, `saved-filter.down-{filterId}`, `saved-filter.more-{filterId}`.
 
-### 9.9a Selecting tasks and the selection bar (KD-48, KD-57 to KD-64)
+### 9.9a Selecting tasks and the selection bar (KD-48, KD-57 to KD-64, KD-89)
 
-Select many tasks, then change them at once. Design and all 16 actions: `../rfcs/KD-48-bulk-actions.md`. Built so far: Change Status, Complete / Reopen, Assign, Unassign, Unassign me, Nudge, Due date, Priority, Tags, Pin / Unpin, Move to project, Make a copy, Show in another project, Export, Archive / Unarchive, Delete, Restore. Used by J3 (List, Board, Swimlanes, Table), T1 My Tasks, X1 Search, and J9 and J10 (Restore only). Calendar (J15) has no selecting.
+Select many tasks, then change them at once. Design and all 16 actions: `../rfcs/KD-48-bulk-actions.md`. Built so far: Change Status, Complete / Reopen, Assign, Unassign, Unassign me, Nudge, Share on WhatsApp, Due date, Priority, Tags, Pin / Unpin, Move to project, Make a copy, Show in another project, Export, Archive / Unarchive, Delete, Restore. Used by J3 (List, Board, Swimlanes, Table), T1 My Tasks, X1 Search, and J9 and J10 (Restore only). Calendar (J15) has no selecting.
 
 | Starts with | Where | Ticked at the start |
 |---|---|---|
@@ -665,7 +665,7 @@ Select many tasks, then change them at once. Design and all 16 actions: `../rfcs
 | "Select" in the right-click menu, after "Open" | Mouse, keyboard menu key | That task |
 | Screen reader action "Select" on the row or card | Everywhere | That task |
 
-It stops with "×" (label "Stop selecting"), with Back (the browser's Back on web), and when an action has started (Nudge: when it is sent). Closing a sheet or an alert keeps the selection.
+It stops with "×" (label "Stop selecting"), with Back (the browser's Back on web), and when an action has started (Nudge: when it is sent; Share on WhatsApp: when something was shared and the sheet is closed). Closing a sheet or an alert keeps the selection.
 
 **Bar (`BulkBar`).** Takes the place of the 9.9 bar at the same height, 48: `--primary-tint` fill, `--primary` edge, radius 12. "×" · "{n} selected" with "Filtered · {n}" under it while a filter or search is on · actions · More. In List and Table it stays fixed at the top instead of scrolling with the header.
 
@@ -678,7 +678,7 @@ It stops with "×" (label "Stop selecting"), with Back (the browser's Back on we
 
 Places go to Complete, Change Status, Assign, Nudge, Archive, in this order. When one of them is not possible the next takes its place, then the others in the order of More.
 
-**More** (sheet): "Select all {n} shown" (narrow bars), then the actions that have no place in the bar, in the order Nudge, Assign, Unassign, Unassign me, Due date, Priority, Tags, Pin, Move to project, Make a copy, Show in another project, Export, Archive, Delete (last and red). With exactly one task ticked also the rest of that task's menu: Open or Open original, Move up, Move down, Archive, Remove from {project}, Delete. With tasks of several projects a footnote says why Change Status, Tags and Move to project are missing: "To change the Status or tags, or to move tasks, select tasks from one project only."
+**More** (sheet): "Select all {n} shown" (narrow bars), then the actions that have no place in the bar, in the order Nudge, Share on WhatsApp, Assign, Unassign, Unassign me, Due date, Priority, Tags, Pin, Move to project, Make a copy, Show in another project, Export, Archive, Delete (last and red). With exactly one task ticked also the rest of that task's menu: Open or Open original, Move up, Move down, Archive, Remove from {project}, Delete. With tasks of several projects a footnote says why Change Status, Tags and Move to project are missing: "To change the Status or tags, or to move tasks, select tasks from one project only."
 
 **While selecting**
 - Anywhere on a row, card or Table row ticks or unticks it. Nothing opens, no Table cell picker, no swipe, no drag.
@@ -712,6 +712,20 @@ With skipped tasks the title is "Archive 4 of 6 tasks?" and each reason has a li
 | Offline, or it fails | "Connect to the internet to nudge." / "Couldn't nudge. Try again."; the tasks stay ticked |
 
 Each person gets one Inbox row and one push for all their tasks (16.3). One nudge per task per day for each person who nudges: a second selection the same day is sent for the tasks not nudged yet. "Nudge everyone" has its own limit and stays possible. testIDs `bulk.nudge`, `bulk.nudge-whatsapp`.
+
+**Share on WhatsApp (KD-89).** For everyone who can see the tasks, over any number of projects; works offline. One ticked task: T11 (12.6) as from its own page, templates included. Two or more: one sheet in which each person gets one message with only their tasks. Texts of the messages: `../features/whatsapp-share.md`.
+
+| Region | Label / content | Behaviour |
+|---|---|---|
+| Header | "Share on WhatsApp", under it "{n} tasks" | — |
+| Preview | The first message of the first ticked person; nobody ticked: the one for any chat | As in T11: 8 lines, then "Show full message" |
+| "SEND TO" | The assignees of the ticked tasks except you, all ticked, each with "{n} tasks" and, when the list is split, "{n} messages" | No number: dimmed, "2 tasks · No phone number". Not on Karyavali yet: "Gets the install link" |
+| "Send without choosing a person" | "{n} tasks" | The whole list, without a greeting, in WhatsApp's chat picker |
+| "Copy message" | — | Copies the whole list as one text, never split |
+| Lines under it, when they apply | "Too long for one WhatsApp message: sent as numbered messages." · "Very long titles are shortened." · "2 tasks have nobody else assigned. Only “Send without choosing a person” includes them." · "1 is skipped: it is a Linked task and follows its original." | testID `share.note` |
+| Button | "Send to {n} people" / "Send to Amit" / disabled "Choose someone"; no other assignee on any task: "Choose a chat on WhatsApp"; WhatsApp not installed: "Share" (the whole list) | Starts the sequence |
+
+The sequence is that of 12.6. With a split list each message is a step: "Next: Amit, message 2 of 3" (any chat: "Next: message 2 of 3"), and "1 of 4 sent" counts messages. History gets one "shared this on WhatsApp with {names}" per task, with the people whose message with that task was opened; offline it follows later. Closing the sheet without sharing keeps the selection. Not there when only Linked tasks are ticked. No templates for several tasks: they are written for one. testIDs `bulk.share`, `share.note`, and those of T11.
 
 **Move to project (KD-62).** For Owners and Members, with tasks of one project; needs a connection. T15 in Move mode ("{n} tasks", "These tasks are here now"), then an alert. The server moves them one by one, so there is no limit and closing the app stops nothing. One ticked task moves as in 12A.7.
 
@@ -1827,7 +1841,7 @@ testIDs: `people-picker.sheet`, `people-picker.cancel`, `people-picker.done`, `p
 
 ### 12.6 T11 Share on WhatsApp (sheet)  M2b
 
-Purpose and flow: F5 and `features/whatsapp-share.md`. Entry: T3 nav bar "Share"; T3 invite banner (preselects dormant people).
+Purpose and flow: F5 and `features/whatsapp-share.md`. Entry: T3 nav bar "Share"; T3 invite banner (preselects dormant people); "Share on WhatsApp" with one task ticked (9.9a, which also has the sheet for several tasks).
 
 Container: medium sheet, expands to large.
 

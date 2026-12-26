@@ -1,4 +1,4 @@
-import { flushPendingShares, logShare, usePendingShares } from './share';
+import { flushPendingShares, logShare, logShares, usePendingShares } from './share';
 
 jest.mock('@react-native-firebase/functions', () => ({ httpsCallable: jest.fn() }));
 jest.mock('@/lib/firebase', () => ({ functions: jest.fn() }));
@@ -43,5 +43,33 @@ describe('share records', () => {
     );
     await flushPendingShares(send);
     expect(usePendingShares.getState().pending.map((r) => r.taskId)).toEqual(['b']);
+  });
+
+  it('keeps every record of a share of many tasks, and those that waited before it', async () => {
+    usePendingShares.getState().add(record);
+    const many = Array.from({ length: 120 }, (_, i) => ({ ...record, taskId: `m${i}` }));
+    logShares(many, () => Promise.reject(new Error('offline')));
+    expect(usePendingShares.getState().pending).toEqual([record, ...many]);
+    await flush();
+    expect(usePendingShares.getState().pending).toEqual([record, ...many]);
+
+    const send = jest.fn(() => Promise.resolve());
+    await flushPendingShares(send);
+    expect(send).toHaveBeenCalledTimes(121);
+    expect(usePendingShares.getState().pending).toHaveLength(0);
+  });
+
+  it('sends no record twice when two flushes meet, and what came meanwhile too', async () => {
+    const sent: string[] = [];
+    const send = (r: typeof record) => {
+      sent.push(r.taskId);
+      return flush().then(() => undefined);
+    };
+    logShares([record, { ...record, taskId: 't2' }], send);
+    void flushPendingShares(send);
+    logShares([{ ...record, taskId: 't3' }], send);
+    await flushPendingShares(send);
+    expect(sent.sort()).toEqual(['t1', 't2', 't3']);
+    expect(usePendingShares.getState().pending).toHaveLength(0);
   });
 });

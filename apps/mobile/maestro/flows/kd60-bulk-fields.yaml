@@ -98,6 +98,10 @@ tags:
 - tapOn:
     id: 'bulk.more'
 - waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: 'bulk.priority'
+    direction: DOWN
 - tapOn:
     id: 'bulk.priority'
 - extendedWaitUntil:
@@ -123,6 +127,10 @@ tags:
 - tapOn:
     id: 'bulk.more'
 - waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: 'bulk.tags'
+    direction: DOWN
 - tapOn:
     id: 'bulk.tags'
 - extendedWaitUntil:
@@ -188,6 +196,10 @@ tags:
 - tapOn:
     id: 'bulk.more'
 - waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: 'bulk.pin'
+    direction: DOWN
 - tapOn:
     id: 'bulk.pin'
 - extendedWaitUntil:

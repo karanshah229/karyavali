@@ -47,6 +47,10 @@ tags:
 - tapOn:
     id: 'bulk.more'
 - waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: 'bulk.move'
+    direction: DOWN
 - tapOn:
     id: 'bulk.move'
 - extendedWaitUntil:

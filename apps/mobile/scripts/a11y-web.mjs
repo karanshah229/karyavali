@@ -202,6 +202,11 @@ const SCREENS = {
     await selectingThen(page, 'bulk.export');
     await page.getByTestId('export.sheet').waitFor();
   },
+  // KD-89: one WhatsApp message for the ticked tasks.
+  'select-share': async (page) => {
+    await selectingThen(page, 'bulk.share');
+    await page.getByTestId('share.sheet').waitFor();
+  },
   'project-menu': then(view('List'), 'More'),
   'project-filter': then(view('List'), 'Filter'),
   'project-sort': then(view('List'), /^Sort/),

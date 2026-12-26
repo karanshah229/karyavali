@@ -615,6 +615,7 @@ export const TestIds = {
     assign: 'bulk.assign',
     nudge: 'bulk.nudge',
     nudgeWhatsApp: 'bulk.nudge-whatsapp',
+    share: 'bulk.share',
     move: 'bulk.move',
     copy: 'bulk.copy',
     showIn: 'bulk.show-in',
@@ -881,6 +882,8 @@ export const TestIds = {
     previewExpand: 'share.preview-expand',
     row: (personId: string) => `share.row-${slug(personId)}`,
     withoutPerson: 'share.without-person',
+    /** Several tasks (KD-89): split lists, tasks without another assignee, Linked tasks. */
+    note: 'share.note',
     copy: 'share.copy',
     copied: 'share.copied',
     send: 'share.send',
