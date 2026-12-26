@@ -250,18 +250,22 @@ export function useMyDoneTasks(max = 50): ListState<TaskDoc> {
   );
 }
 
-/** Open + recent done tasks I am responsible for (both My Tasks queries merged). */
+/**
+ * Open + recent done tasks I am responsible for (both My Tasks queries merged). `loading` until
+ * the open ones are known: the done ones alone would look like "nothing to do". With open tasks
+ * it does not wait for the done ones.
+ */
 export function useMyTasks(): ListState<TaskDoc> {
   const open = useMyOpenTasks();
   const done = useMyDoneTasks();
-  return React.useMemo(
-    () => ({
+  return React.useMemo(() => {
+    const waiting = (list: ListState<TaskDoc>) => list.loading || !!list.unconfirmed;
+    return {
       data: [...open.data, ...done.data],
-      loading: open.loading || done.loading,
+      loading: waiting(open) || (open.data.length === 0 && waiting(done)),
       error: open.error ?? done.error,
-    }),
-    [open, done],
-  );
+    };
+  }, [open, done]);
 }
 
 /** History of a task, newest first (audit/{eventId}, written by Functions). */

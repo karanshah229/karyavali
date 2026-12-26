@@ -4,6 +4,7 @@ export * from './dates';
 export * from './mappers';
 export * from './mutations';
 export * from './queries';
+export { useOpenTasksKnown } from './corpus';
 export * from './types';
 export * from './write';
 export * from './members';
