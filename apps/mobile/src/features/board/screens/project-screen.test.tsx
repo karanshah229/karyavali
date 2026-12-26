@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must use require. */
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import * as React from 'react';
 
 import { TestIds } from '@/constants/test-ids';
 import type { SharedProject } from '@/data';
+import { DEFAULT_FILTERS } from '@/data/board';
 import { toTaskDoc } from '@/data/mappers';
 import { makeProject } from '@/features/tasks/__fixtures__/tasks';
 import { useAuthStore } from '@/stores/auth';
@@ -113,6 +114,7 @@ jest.mock('@/components/ui/toast', () => ({ toast: jest.fn() }));
 jest.mock('@/features/tasks/data/nudge', () => ({
   useProjectNudgeState: () => null,
   useNudgedTodayTaskIds: () => new Set(),
+  useNudgedTaskIds: () => new Set(),
   sendProjectNudge: jest.fn(),
 }));
 jest.mock('@/data/saved-filters', () => ({
@@ -156,6 +158,31 @@ describe.each(['list', 'board', 'table', 'calendar'] as const)('ProjectScreen %s
     expect(screen.getByTestId(TestIds.project.fab)).toBeOnTheScreen();
     // The views' own "+ Add task" entries render too (Calendar shows its one per selected day).
     if (view !== 'calendar') expect(screen.getAllByText(/Add task/).length).toBeGreaterThan(0);
+  });
+});
+
+describe.each(['board', 'swimlanes'] as const)('KD-57: selecting, %s view', (view) => {
+  beforeEach(() => {
+    mockRole = 'member';
+    useBoardPrefs.getState().setView('home', view);
+  });
+  afterEach(() => useBoardPrefs.getState().resetFilters('home'));
+
+  it('the bar is all there is in the place of the search row, so nothing below moves', async () => {
+    await render(<ProjectScreen />);
+    const place = screen.getByTestId(TestIds.project.subHeader);
+    expect(place.children.length).toBe(1);
+    await fireEvent.press(screen.getByTestId(TestIds.bulk.selectButton('project')));
+    expect(screen.getByTestId(TestIds.bulk.bar)).toBeOnTheScreen();
+    expect(place.children.length).toBe(1);
+  });
+
+  it('keeps the "sorted by" note under the bar', async () => {
+    useBoardPrefs.getState().setFilters('home', { ...DEFAULT_FILTERS, sort: 'dueAt' });
+    await render(<ProjectScreen />);
+    await fireEvent.press(screen.getByTestId(TestIds.bulk.selectButton('project')));
+    expect(screen.getByTestId(TestIds.project.sortedNote)).toBeOnTheScreen();
+    expect(screen.getByTestId(TestIds.project.subHeader).children.length).toBe(2);
   });
 });
 

@@ -20,6 +20,7 @@ import {
   UserX,
 } from 'lucide-react-native';
 import * as React from 'react';
+import { View } from 'react-native';
 
 import { ActionSheet, type SheetAction } from '@/components/ui/action-sheet';
 import { TestIds } from '@/constants/test-ids';
@@ -240,7 +241,8 @@ export function BulkBar({
   ];
 
   return (
-    <>
+    // One view: each closed dialog is an empty view, and in a column with a gap each would add one.
+    <View>
       <SelectionBar
         selection={selection}
         count={bulk.count}
@@ -269,6 +271,6 @@ export function BulkBar({
         }))}
       />
       {bulk.element}
-    </>
+    </View>
   );
 }

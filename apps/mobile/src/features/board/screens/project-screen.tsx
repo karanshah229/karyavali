@@ -775,7 +775,10 @@ function MemberProjectScreen() {
   const barFixed = selection.active && (view === 'list' || view === 'table');
 
   const subHeader = (
-    <View className={cn('gap-2 pb-2', barFixed ? (hasNotes ? 'pt-2' : undefined) : 'pt-1')}>
+    <View
+      testID={TestIds.project.subHeader}
+      className={cn('gap-2 pb-2', barFixed ? (hasNotes ? 'pt-2' : undefined) : 'pt-1')}
+    >
       {project.archived ? (
         <View testID={TestIds.project.archivedNote} className="mx-4 flex-row items-center gap-2">
           <Text variant="footnote" className="flex-1 text-muted-foreground">
