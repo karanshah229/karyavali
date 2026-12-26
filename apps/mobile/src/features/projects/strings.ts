@@ -21,6 +21,9 @@ const en = {
     subtitleOpen: '{n} open',
     /** KD-79: a project I only have tasks in. */
     subtitleShared: 'Shared tasks · {n} open',
+    /** Before the number of open tasks is known. */
+    subtitleNoCount: 'updated {time}',
+    subtitleSharedNoCount: 'Shared tasks',
     archivedRow: 'Archived projects',
     pin: 'Pin',
     unpin: 'Unpin',

@@ -336,7 +336,7 @@ export function MyTasksScreen() {
             className="mx-gutter mb-stack"
             filter={filtered ? { shown: shownTasks.length, total: visibleTasks.length } : null}
           />
-        ) : empty === 'firstRun' || (loading && tasks.length === 0) ? null : (
+        ) : empty === 'firstRun' || loading ? null : (
           <SearchFilterBar
             className="mx-gutter mb-stack"
             search={search}
@@ -358,7 +358,7 @@ export function MyTasksScreen() {
         )}
         {/* M2b: one-time card for a dormant person's first sign-in (12.13). */}
         <WelcomeCard />
-        {loading && tasks.length === 0 ? (
+        {loading ? (
           <View testID={TestIds.myTasksList.skeleton}>
             <TaskRowsSkeleton count={4} />
           </View>

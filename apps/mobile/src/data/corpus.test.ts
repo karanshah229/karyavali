@@ -10,7 +10,7 @@ const mockUnsubs: jest.Mock[] = [];
 const mockNexts = new Map<string, (snap: unknown) => void>();
 
 jest.mock('@react-native-firebase/firestore', () => ({
-  onSnapshot: (query: { key: string }, next: (snap: unknown) => void) => {
+  onSnapshot: (query: { key: string }, _opts: unknown, next: (snap: unknown) => void) => {
     const u = jest.fn();
     mockUnsubs.push(u);
     mockNexts.set(query.key, next);
