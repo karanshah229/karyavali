@@ -5,7 +5,7 @@ import { useAuthStore } from '@/stores/auth';
 import { projectCardAsProject } from './collab-mappers';
 import { corpusLoaded, useCorpusTasks, type CorpusScope } from './corpus';
 import { useProjectCards, type ProjectCardDoc } from './members';
-import { buildTaskQuery, useAllProjects } from './queries';
+import { buildTaskQuery, useAllProjects, useMyTasks } from './queries';
 
 import type { ProjectDoc, TaskDoc } from './types';
 
@@ -58,19 +58,27 @@ function useCardsOfOthers(): { cards: ProjectCardDoc[]; mine: ReadonlySet<string
  * For the Projects list: a project is in it while at least one live task there is assigned to me.
  * The card alone is not enough: it also names the creator of an unassigned task, and it follows
  * an "Unassign me" only when the server has run.
+ *
+ * Its own tasks are asked for once its card is here, so they come a step later than my projects.
+ * Until they have answered, My Tasks says whether one is mine: that is asked for together with the
+ * projects, so the whole list shows at once (KD-93).
  */
 export function useSharedProjects(): { projects: ProjectDoc[]; tasks: TaskDoc[] } {
   const pid = useAuthStore((s) => s.pid);
   const { cards } = useCardsOfOthers();
+  const myTasks = useMyTasks().data;
   const ids = React.useMemo(() => cards.map((c) => c.id), [cards]);
   const tasks = useSharedTasks(ids);
   return React.useMemo(() => {
     const withTasks = projectsWithMyTasks(tasks, pid);
+    const inMyTasks = projectsWithMyTasks(myTasks, pid);
+    const listed = (id: string) =>
+      withTasks.has(id) || (inMyTasks.has(id) && !corpusLoaded(id, 'assigned'));
     return {
-      projects: cards.filter((c) => withTasks.has(c.id)).map(asSharedProject),
-      tasks: tasks.filter((t) => withTasks.has(t.projectId)),
+      projects: cards.filter((c) => listed(c.id)).map(asSharedProject),
+      tasks: tasks.filter((t) => listed(t.projectId)),
     };
-  }, [cards, tasks, pid]);
+  }, [cards, tasks, myTasks, pid]);
 }
 
 export type SharedProject = {
