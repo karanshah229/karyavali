@@ -236,6 +236,9 @@ export const TestIds = {
     sortBy: (key: string) => `my-tasks.sort-${slug(key)}`,
     groupBy: (key: string) => `my-tasks.group-${slug(key)}`,
     noMatch: 'my-tasks.no-match',
+    /** KD-90: nothing in the picked projects or people. */
+    noneFiltered: 'my-tasks.none-filtered',
+    clearFilters: 'my-tasks.clear-filters',
     /** Section header by key: overdue, today, upcoming, no-date, pinned, completed, project-<id>. */
     section: (key: string) => `my-tasks.section-${slug(key)}`,
     /** Row by task id. */
@@ -382,6 +385,7 @@ export const TestIds = {
     taskRow: (taskId: string) => `search.task-${slug(taskId)}`,
     goToId: 'search.go-to-id',
     noResults: 'search.no-results',
+    clearFilters: 'search.clear-filters',
   },
 
   // ---------------------------------------------------------------------------------------------
@@ -660,6 +664,17 @@ export const TestIds = {
     tag: (tagId: string) => `filters.tag-${slug(tagId)}`,
     /** M2 People filter chip by personId. */
     assignee: (personId: string) => `filters.assignee-${slug(personId)}`,
+    /** KD-90: Project and People in the My Tasks and Search filters (a row that opens its choices). */
+    projects: {
+      row: 'filters.projects',
+      search: 'filters.projects-search',
+      option: (projectId: string) => `filters.project-${slug(projectId)}`,
+    },
+    people: {
+      row: 'filters.people',
+      search: 'filters.people-search',
+      option: (personId: string) => `filters.person-${slug(personId)}`,
+    },
     reset: 'filters.reset',
     show: 'filters.show',
   },

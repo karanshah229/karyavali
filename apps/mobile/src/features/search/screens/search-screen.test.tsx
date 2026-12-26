@@ -210,4 +210,23 @@ describe('SearchScreen (X1)', () => {
     expect(screen.queryByTestId(TestIds.searchTab.projectRow('shop'))).toBeNull();
     expect(screen.getByTestId(TestIds.searchTab.taskRow('c'))).toBeOnTheScreen();
   });
+
+  it('filters by project and assignee, and clears both (KD-90)', async () => {
+    const F = TestIds.filters;
+    await render(<SearchScreen />);
+    await type('p');
+    const button = () => screen.getByTestId(TestIds.searchFilterBar.filter('search'));
+    await fireEvent.press(button());
+    await fireEvent.press(screen.getByTestId(F.people.row));
+    await fireEvent.press(screen.getByTestId(F.people.option('amit')));
+    expect(screen.getByTestId(TestIds.searchTab.taskRow('c'))).toBeOnTheScreen();
+    expect(button()).toHaveProp('accessibilityLabel', 'Filter, 1 on');
+    await fireEvent.press(screen.getByTestId(F.projects.row));
+    await fireEvent.press(screen.getByTestId(F.projects.option('home')));
+    expect(screen.queryByTestId(TestIds.searchTab.taskRow('c'))).toBeNull();
+    expect(button()).toHaveProp('accessibilityLabel', 'Filter, 2 on');
+    await fireEvent.press(screen.getByTestId(TestIds.searchTab.clearFilters));
+    expect(screen.getByTestId(TestIds.searchTab.taskRow('c'))).toBeOnTheScreen();
+    expect(button()).toHaveProp('accessibilityLabel', 'Filter');
+  });
 });

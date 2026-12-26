@@ -1,0 +1,15 @@
+# Tour step (KD-90): the Project choices of the My Tasks filter, open. Nothing is picked; step 49
+# closes the sheet.
+appId: com.karyavali.app
+---
+- scrollUntilVisible:
+    element:
+      id: 'filters.projects'
+    direction: DOWN
+- tapOn:
+    id: 'filters.projects'
+- extendedWaitUntil:
+    visible:
+      id: 'filters.project-.*'
+    timeout: 10000
+- waitForAnimationToEnd

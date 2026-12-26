@@ -166,6 +166,7 @@ Same pattern as M1/M2a. First run on b5212f5 (2026-12-05); results and open app 
 | `kd64-bulk-export.yaml` | m4, board | KD-64: two of three tasks ticked together, More → Export → "2 tasks" → CSV → the file card with its name; closing it stops selecting. Uses one of the test user's 10 exports a day. Needs the KD-64 version of `exportData` on karyavali-dev |
 | `kd65-copy-subtasks.yaml` | m3, task | KD-65: four tasks added in a row keep their order (KD-84); a subtask on the first; ⋯ → Make a copy with Subtasks on → the copy stays, with its subtask and the relation to the original |
 | `kd76-not-created-by-me.yaml` | m2a, task, two-user | KD-76: user 1 gives user 2 a task; user 2 adds one of their own and filters My Tasks by "Not created by me": only user 1's task shows. Resets the filter before and after |
+| `kd90-filter-project-people.yaml` | m2a, task | KD-90: a task shared with Ravi in a new project and one in Personal; My Tasks filtered by project, then by person, and Search by assignee, show only the shared one. Resets the filters |
 | `kd49-nudge-everyone.yaml` | m2b, project, two-user | KD-49: J3 ⋯ "Nudge everyone" dimmed with nothing to nudge; user 1 adds Ravi Contact as a Member and two tasks for him (one also for Not Joined Contact); the item says "Remind 1 person about their open tasks", the confirm "Nudge 1 person about 2 open tasks?" (Cancel sends nothing), Nudge → alert "Nudged 1 person" with the WhatsApp offer ("Not now"); the item and T3's Nudge are then dimmed; user 2 has ONE Inbox row "… nudged you about 2 tasks in …" that opens the project filtered to them |
 | `m3-views.yaml` | m3, board | More ▾ → Table (rows, "2 tasks"), Calendar ("No due date · 1"), Swimlanes, back to Board |
 | `m3-time-repeat.yaml` | m3, task | T20 30m from Add details (total, entry, T3 row); T21 from the Repeat row (KD-86), Every day; complete → "Next one: …" and a new open card |
@@ -287,6 +288,9 @@ KD-63: `156-select-copy` closes that sheet and shows Make a copy for the two tas
 is copied. Show in another project is a menu item, the project picker the tour already shows, and alerts.
 
 KD-64: `157-select-export` closes that sheet and shows Export for the two tasks (step 16 closes it). No file is made.
+
+KD-90: `481-my-tasks-filter-project` and `511-search-filter-project` open the Project row of the filter sheet that
+steps 48 and 51 leave open (user 4 has tasks in more than one project); steps 49 and 52 close it.
 
 KD-61 has no tour step: Nudge has no screen of its own (a button, a message, KD-49's WhatsApp list), and the tour never
 sends a nudge.
