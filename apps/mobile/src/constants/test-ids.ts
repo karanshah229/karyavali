@@ -71,7 +71,6 @@ export const TestIds = {
     takePhoto: 'photo-menu.take-photo',
     choosePhoto: 'photo-menu.choose-photo',
     removePhoto: 'photo-menu.remove-photo',
-    cancel: 'photo-menu.cancel',
   },
   /** Session bootstrap (after sign-in, before the shell) */
   session: {
