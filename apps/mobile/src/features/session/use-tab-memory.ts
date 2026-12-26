@@ -11,6 +11,9 @@ import { pathOnly, takeEntryLink } from './entry-link';
 import { entryTarget, shouldRedirect, tabForPath } from './home-route';
 import { useLaunch } from './launch';
 
+/** The screens open anyway after this long, should the redirect to the last tab not land. */
+const ENTRY_LIMIT_MS = 1000;
+
 /** Last shell mount in this JS session: the same person in another language means a re-mount. */
 let lastShell: { pid: string | null; locale: string } | null = null;
 
@@ -22,8 +25,12 @@ let lastShell: { pid: string | null; locale: string } | null = null;
  * - afterwards, remember each tab the user switches to.
  * A language change (D16) re-mounts the shell on the URL it was on (Settings → Language): that is
  * not a new entry, so nothing is redirected.
+ *
+ * Returns whether the screens can be built. A tab is chosen before that (KD-82): once the native tab
+ * bar is up, it changes tab in a deferred render, seconds after the URL when there are many projects,
+ * and My Tasks showed until then. A link's page is opened over the tabs, so after they are built.
  */
-export function useTabMemory() {
+export function useTabMemory(): boolean {
   const router = useRouter();
   const pathname = usePathname();
   const locale = useLocale();
@@ -37,11 +44,13 @@ export function useTabMemory() {
   const [target, setTarget] = React.useState<string | null>(() =>
     localeRemount ? pathOnly(entryPath) : null,
   );
+  const [link, setLink] = React.useState<string | null>(null);
   const arrived = React.useRef(false);
   // The entry target is worked out once (the launch link can be taken only once), and the
   // redirect happens once, even if the effect re-runs.
   const entry = React.useRef<Promise<string> | null>(null);
   const redirected = React.useRef(false);
+  const [late, setLate] = React.useState(false);
 
   React.useEffect(() => {
     if (localeRemount) {
@@ -49,24 +58,33 @@ export function useTabMemory() {
       return;
     }
     let active = true;
-    entry.current ??= Promise.all([whenUiHydrated(), takeEntryLink()]).then(([, link]) =>
-      entryTarget(useUiStore.getState().lastTab, link),
+    entry.current ??= Promise.all([whenUiHydrated(), takeEntryLink()]).then(([, entryLink]) =>
+      entryTarget(useUiStore.getState().lastTab, entryLink),
     );
     void entry.current.then((next) => {
       if (!active || redirected.current) return;
       redirected.current = true;
-      if (shouldRedirect(entryPath, next)) {
-        // Settings' stack starts on P1 (initialRouteName, for deep links): replacing to /profile
-        // would stack a second P1 with a Back arrow; navigate lands on the one already there.
-        if (tabForPath(next) === 'settings') router.navigate(next as never);
-        else router.replace(next as never);
-      }
+      if (tabForPath(next) && shouldRedirect(entryPath, next)) router.replace(next as never);
+      else if (!tabForPath(next)) setLink(next);
       setTarget(pathOnly(next));
     });
     return () => {
       active = false;
     };
   }, [entryPath, router, localeRemount]);
+
+  React.useEffect(() => {
+    if (link && shouldRedirect(entryPath, link)) router.replace(link as never);
+  }, [link, entryPath, router]);
+
+  // Once built, the screens stay, whatever the URL is.
+  const [open, setOpen] = React.useState(localeRemount);
+  if (!open && target && (!tabForPath(target) || pathname === target || late)) setOpen(true);
+  React.useEffect(() => {
+    if (!target || open) return;
+    const timer = setTimeout(() => setLate(true), ENTRY_LIMIT_MS);
+    return () => clearTimeout(timer);
+  }, [target, open]);
 
   React.useEffect(() => {
     if (!target) return;
@@ -81,4 +99,6 @@ export function useTabMemory() {
     const tab = tabForPath(pathname);
     if (tab && useUiStore.getState().lastTab !== tab) useUiStore.getState().setLastTab(tab);
   }, [pathname, target, entryPath]);
+
+  return open;
 }
