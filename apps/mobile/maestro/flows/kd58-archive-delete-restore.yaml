@@ -28,6 +28,10 @@ tags:
 - tapOn:
     id: 'bulk.more'
 - waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: 'bulk.archive'
+    direction: DOWN
 - tapOn:
     id: 'bulk.archive'
 - extendedWaitUntil:
@@ -45,6 +49,10 @@ tags:
 - tapOn:
     id: 'bulk.more'
 - waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: 'bulk.archive'
+    direction: DOWN
 - tapOn:
     id: 'bulk.archive'
 - tapOn:
@@ -98,6 +106,10 @@ tags:
 - tapOn:
     id: 'bulk.more'
 - waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: 'bulk.delete'
+    direction: DOWN
 - tapOn:
     id: 'bulk.delete'
 - extendedWaitUntil:

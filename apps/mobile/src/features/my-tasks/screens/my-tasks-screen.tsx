@@ -30,6 +30,7 @@ import {
   queryToMyTasks,
   sameQuery,
 } from '@/features/board/domain/saved-filter-query';
+import { BS } from '@/features/board/strings';
 import {
   BKS,
   BulkBar,
@@ -44,6 +45,12 @@ import { useTaskCompletion } from '@/features/tasks/components/completion-gate';
 import { NewTaskFab } from '@/features/tasks/components/new-task-fab';
 import { TASK_ROW_TEXT_INSET, TaskRow } from '@/features/tasks/components/task-row';
 import { TaskRowsSkeleton } from '@/features/tasks/components/task-row-skeleton';
+import {
+  countPicks,
+  involvedPeople,
+  NO_PICKS,
+  pickChoices,
+} from '@/features/tasks/domain/project-people';
 import { columnOf, taskShortId } from '@/features/tasks/domain/task-view';
 import { useNow } from '@/features/tasks/hooks/use-now';
 import {
@@ -66,9 +73,10 @@ import {
   myTasksEmptyState,
   toSections,
   type MyTasksItem,
+  type MyTasksOptions,
   type MyTasksSection,
 } from '../domain/sections';
-import { useMyTasksOptions } from '../stores/my-tasks-options';
+import { useMyTasksOptions, useMyTasksView } from '../stores/my-tasks-options';
 import { myTasksStrings as M } from '../strings';
 
 /** A completed row stays in place this long so a mistaken tap can be undone (ux-spec 9.2). */
@@ -110,11 +118,20 @@ export function MyTasksScreen() {
     [projects, memberProjectIds],
   );
   const completion = useTaskCompletion();
-  const directory = usePeopleDirectory([...new Set(tasks.flatMap((t) => t.assigneeIds))]);
   const [waitingExpanded, setWaitingExpanded] = React.useState(false);
   const { tasks: pinned } = usePinLookup();
-  const options = useMyTasksOptions();
-  const collapsedKeys = options.collapsed[pid ?? ''] ?? NO_SECTIONS;
+  const options = useMyTasksView(pid);
+  const setOptions = (patch: Partial<MyTasksOptions>) => {
+    if (pid) useMyTasksOptions.getState().set(pid, patch);
+  };
+  const resetOptions = () => {
+    if (pid) useMyTasksOptions.getState().reset(pid);
+  };
+  // Assignees on rows; creators and picked people in the filter (KD-90).
+  const directory = usePeopleDirectory([
+    ...new Set([...tasks.flatMap(involvedPeople), ...options.personIds].filter(Boolean)),
+  ]);
+  const collapsedKeys = useMyTasksOptions((s) => s.collapsed[pid ?? '']) ?? NO_SECTIONS;
   const collapsed = React.useMemo(() => new Set(collapsedKeys), [collapsedKeys]);
   // F-4b/F-4c: search · filter · sort bar (ux-spec 9.9).
   const [search, setSearch] = React.useState('');
@@ -123,19 +140,7 @@ export function MyTasksScreen() {
   // Saved filters of My Tasks (12.14, D12/D13): at the top of the Filter sheet.
   const me = pid;
   const saved = useSavedFilters('my_tasks');
-  const currentQuery = React.useMemo(
-    () =>
-      myTasksToQuery(
-        {
-          show: options.show,
-          group: options.group,
-          sort: options.sort,
-          showCompleted: options.showCompleted,
-        },
-        me ?? '',
-      ),
-    [options.show, options.group, options.sort, options.showCompleted, me],
-  );
+  const currentQuery = React.useMemo(() => myTasksToQuery(options, me ?? ''), [options, me]);
   const savedManager = useSavedFilterManager({
     scope: 'my_tasks',
     projectId: null,
@@ -222,6 +227,26 @@ export function MyTasksScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [searchedTasks, pid, projectNames, pinned, options, completedExpanded],
   );
+  // KD-90: the filter offers the projects and people of what Show and Completion let through.
+  const choices = React.useMemo(
+    () =>
+      pickChoices(
+        buildMyTasks({
+          tasks: visibleTasks,
+          pid,
+          projectNames,
+          pinned,
+          nowMs,
+          options: { ...options, ...NO_PICKS },
+          completedExpanded: true,
+          waitingExpanded: true,
+        }).flatMap(isTaskItem),
+        options,
+        involvedPeople,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [visibleTasks, pid, projectNames, pinned, options],
+  );
   const bulk = useCrossProjectSelection({
     shown: shownTasks,
     rows: rowTasks,
@@ -238,7 +263,9 @@ export function MyTasksScreen() {
     (n, i) => (i.type === 'header' || i.type === 'waiting' ? n + i.count : n),
     0,
   );
-  const filterCount = (options.show !== 'mine' ? 1 : 0) + (options.showCompleted ? 1 : 0);
+  const pickCount = countPicks(options);
+  const filterCount =
+    (options.show !== 'mine' ? 1 : 0) + (options.showCompleted ? 1 : 0) + pickCount;
   const sortParts = (
     [
       options.sort !== DEFAULT_OPTIONS.sort ? M.options.priority : null,
@@ -306,7 +333,7 @@ export function MyTasksScreen() {
     [projectsById, pinned, lingering, open, toggle, directory, pid],
   );
 
-  const filtered = searching || options.show !== 'mine';
+  const filtered = searching || options.show !== 'mine' || pickCount > 0;
   return (
     <SelectionContext.Provider value={selection}>
       <View testID={TestIds.myTasks.screen} className="flex-1 bg-background">
@@ -384,6 +411,28 @@ export function MyTasksScreen() {
             />
             {items.length > 0 ? <List items={items} renderItem={renderItem} /> : null}
           </View>
+        ) : empty === 'noneFiltered' ? (
+          <View className="flex-1">
+            <EmptyState
+              icon={SearchX}
+              title={BS.noResults.title}
+              body={BS.noResults.body}
+              testID={TestIds.myTasksList.noneFiltered}
+              action={{
+                label: BS.noResults.action,
+                testID: TestIds.myTasksList.clearFilters,
+                onPress: () => {
+                  setSearch('');
+                  setOptions({
+                    ...NO_PICKS,
+                    show: DEFAULT_OPTIONS.show,
+                    showCompleted: DEFAULT_OPTIONS.showCompleted,
+                  });
+                },
+              }}
+            />
+            {items.length > 0 ? <List items={items} renderItem={renderItem} /> : null}
+          </View>
         ) : empty === 'noMatch' ? (
           <View className="flex-1">
             <EmptyState
@@ -403,18 +452,19 @@ export function MyTasksScreen() {
           open={filterOpen}
           onClose={() => setFilterOpen(false)}
           options={options}
-          onChange={options.set}
-          onReset={options.reset}
+          onChange={setOptions}
+          onReset={resetOptions}
+          picks={{ choices, projectsById, directory, me }}
           count={openCount}
           saved={{
             items: saved.place,
             activeId: activeSaved?.id ?? null,
             onApply: (id) => {
               const f = saved.place.find((x) => x.id === id);
-              if (f) options.set(queryToMyTasks(f.query));
+              if (f) setOptions(queryToMyTasks(f.query));
             },
             // F-5e: tapping the selected one clears it (back to the default view).
-            onClear: () => options.reset(),
+            onClear: resetOptions,
             onMove: (id, direction) => moveSavedFilterDoc(saved.place, { id }, direction),
             onOptions: (id) => {
               const f = saved.place.find((x) => x.id === id);
@@ -426,14 +476,18 @@ export function MyTasksScreen() {
           canSaveFilter={canSaveFilter}
           onSaveFilter={() => {
             setFilterOpen(false);
-            runAfterSheetsClose(() => savedManager.openSave(myTasksSummary(options, M.options)));
+            const name = myTasksSummary(options, M.options, {
+              project: (id) => projectsById.get(id)?.name ?? null,
+              person: (id) => directory.person(id).name,
+            });
+            runAfterSheetsClose(() => savedManager.openSave(name));
           }}
         />
         <MyTasksSortSheet
           open={sortOpen}
           onClose={() => setSortOpen(false)}
           options={options}
-          onChange={options.set}
+          onChange={setOptions}
         />
         {savedManager.element}
         {selection.active ? null : <NewTaskFab testID={TestIds.myTasksList.fab} />}

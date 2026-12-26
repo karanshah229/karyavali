@@ -4,6 +4,12 @@ import { taskDueMs } from '@/data/dates';
 import { millis } from '@/data/mappers';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
 import { markdownToPlain } from '@/features/tasks/domain/markdown';
+import {
+  assignedPeople,
+  matchesPicks,
+  NO_PICKS,
+  type Picks,
+} from '@/features/tasks/domain/project-people';
 import { taskShortId } from '@/features/tasks/domain/task-view';
 import { foldText } from '@/features/tasks/domain/text';
 
@@ -135,6 +141,11 @@ function inScope(e: IndexedTask, scope: SearchScope): boolean {
   return scope === 'done' ? t.statusCategory === 'done' : t.statusCategory !== 'done';
 }
 
+/** The tasks Show lets through, whatever is typed: the filter offers their projects and people. */
+export function tasksInScope(index: SearchIndex, scope: SearchScope): TaskDoc[] {
+  return index.tasks.filter((e) => inScope(e, scope)).map((e) => e.task);
+}
+
 const ID_RE = /^[a-z][a-z0-9]{1,4}-\d+$/i;
 /** Imported IDs (Jira keys can be longer than Karyavali keys). */
 const IMPORT_ID_RE = /^[a-z][a-z0-9_]*-\d+$/i;
@@ -143,6 +154,7 @@ export function searchIndex(
   index: SearchIndex,
   query: string,
   scope: SearchScope = 'notDone',
+  picks: Picks = NO_PICKS,
 ): SearchResults {
   const q = query.trim();
   if (!q) return EMPTY;
@@ -156,7 +168,12 @@ export function searchIndex(
   if (terms.length === 0) return EMPTY;
 
   const tasks = index.tasks
-    .filter((e) => inScope(e, scope) && matchesAll(terms, e.words))
+    .filter(
+      (e) =>
+        inScope(e, scope) &&
+        matchesPicks(e.task, picks, assignedPeople) &&
+        matchesAll(terms, e.words),
+    )
     .sort((a, b) => {
       const aTitle = matchesAll(terms, a.titleWords) ? 0 : 1;
       const bTitle = matchesAll(terms, b.titleWords) ? 0 : 1;
@@ -168,6 +185,12 @@ export function searchIndex(
   const projects = index.projects
     .filter((p) =>
       scope === 'archived' ? p.project.archived : scope === 'all' || !p.project.archived,
+    )
+    // KD-90: a project is not assigned to anyone, so picked people leave no projects.
+    .filter(
+      (p) =>
+        picks.personIds.length === 0 &&
+        (picks.projectIds.length === 0 || picks.projectIds.includes(p.project.id)),
     )
     .filter((p) => matchesAll(terms, p.words))
     .map((p) => p.project);

@@ -768,6 +768,53 @@ try {
       }
       assert.equal(await page.getByText("couldn't be changed").count(), 0);
     });
+  // ---------- KD-89: Share on WhatsApp ----------
+  await step('ticked tasks go in one WhatsApp message per person (KD-89)', async () => {
+    const ravi = () => dialog().getByRole('checkbox', { name: /^Ravi Contact/ });
+    // Never opens WhatsApp: only the links count.
+    const links = [];
+    await context.route(/wa\.me|whatsapp\.com/, (route) => {
+      links.push(new URL(route.request().url()));
+      return route.fulfill({ contentType: 'text/html', body: 'stopped by the test' });
+    });
+    await tick(['Alpha', 'Beta']);
+    await act('assign');
+    await id('people-picker.sheet').waitFor();
+    await ravi().click();
+    await id('people-picker.done').click();
+    await text('Changed 2 tasks').waitFor();
+    await tick(three);
+    await act('share');
+    await id('share.sheet').waitFor();
+    await dialog()
+      .getByText(/^1 task has nobody else assigned/)
+      .waitFor();
+    await dialog()
+      .getByRole('checkbox', { name: /^Ravi Contact.*2 tasks/ })
+      .waitFor();
+    await page.waitForTimeout(300);
+    await shot('share-many');
+    await id('share.cancel').click();
+    await dialog().waitFor({ state: 'detached' });
+    await selected(3);
+    await act('share');
+    await id('share.send').getByText('Send to Ravi Contact').click();
+    await page.waitForTimeout(1500);
+    assert.equal(links.length, 1, `${links.length} chats opened`);
+    const message = links[0].searchParams.get('text');
+    assert.match(message, /Alpha/);
+    assert.match(message, /Beta/);
+    assert.doesNotMatch(message, /Gamma/, 'Ravi got a task that is not theirs');
+    for (const p of context.pages()) if (p !== page) await p.close();
+    await context.unroute(/wa\.me|whatsapp\.com/);
+    await page.goto(projectUrl);
+    // As they were.
+    await tick(['Alpha', 'Beta']);
+    await act('unassign');
+    await ravi().click();
+    await id('bulk.unassign-done').click();
+    await text('Changed 2 tasks').waitFor();
+  });
   // ---------- KD-61: Nudge ----------
   await step('nudge one task, then several: the one from today is left out (KD-61)', async () => {
     const ravi = () => dialog().getByRole('checkbox', { name: /^Ravi Contact/ });

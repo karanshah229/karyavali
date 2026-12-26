@@ -9,6 +9,10 @@ appId: com.karyavali.app
 - tapOn:
     id: 'bulk.more'
 - waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: 'bulk.copy'
+    direction: DOWN
 - tapOn:
     id: 'bulk.copy'
 - extendedWaitUntil:
