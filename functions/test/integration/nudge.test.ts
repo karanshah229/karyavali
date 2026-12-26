@@ -84,7 +84,10 @@ beforeAll(async () => {
   );
   dan = (await alice.call<{ personId: string }>('ensureDormantPerson', { phone: nextPhone() }))
     .personId;
-  await db.doc(`projects/${P}`).set({
+  // In one save, as the app does it: onMemberWrite makes memberIds from the members it finds, so one
+  // by one the last of them is off the project for a moment.
+  const home = db.batch();
+  home.set(db.doc(`projects/${P}`), {
     name: 'Home',
     key: 'HOME',
     nextNumber: 1,
@@ -106,13 +109,14 @@ beforeAll(async () => {
     [vic.pid, 'viewer'],
     [val.pid, 'viewer'],
   ] as const)
-    await db.doc(`projects/${P}/members/${pid}`).set({
+    home.set(db.doc(`projects/${P}/members/${pid}`), {
       role,
       state: 'active',
       addedBy: alice.pid,
       addedAt: FieldValue.serverTimestamp(),
       via: 'invite',
     });
+  await home.commit();
   for (const [pid, token] of [
     [bob.pid, 'tok-nudge-bob'],
     [carol.pid, 'tok-nudge-carol'],
