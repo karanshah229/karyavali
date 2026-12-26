@@ -53,6 +53,14 @@ type BoardPrefsState = {
   reset(): void;
 };
 
+type ByProject = BoardPrefsState['byProject'];
+
+/**
+ * Changes made while the saved choices are still being read (null afterwards). They are made again
+ * on top of the saved ones, which would otherwise replace them.
+ */
+let early: ((saved: ByProject) => ByProject)[] | null = [];
+
 /**
  * Device-local per-project view memory (ux-spec E11, J3, J4): last view, filters and sort,
  * collapsed List sections. Not synced.
@@ -60,10 +68,14 @@ type BoardPrefsState = {
 export const useBoardPrefs = create<BoardPrefsState>()(
   persist(
     (set) => {
+      const change = (fn: (byProject: ByProject) => ByProject) => {
+        early?.push(fn);
+        set((s) => ({ byProject: fn(s.byProject) }));
+      };
       const patch = (projectId: string, fn: (p: ProjectPrefs) => Partial<ProjectPrefs>) =>
-        set((s) => {
-          const current = s.byProject[projectId] ?? DEFAULT_PREFS;
-          return { byProject: { ...s.byProject, [projectId]: { ...current, ...fn(current) } } };
+        change((byProject) => {
+          const current = byProject[projectId] ?? DEFAULT_PREFS;
+          return { ...byProject, [projectId]: { ...current, ...fn(current) } };
         });
       return {
         byProject: {},
@@ -84,7 +96,7 @@ export const useBoardPrefs = create<BoardPrefsState>()(
         setLanesBy: (projectId, lanesBy) => patch(projectId, () => ({ lanesBy })),
         setCollapsedLanes: (projectId, collapsedLanes) =>
           patch(projectId, () => ({ collapsedLanes: [...new Set(collapsedLanes)] })),
-        reset: () => set({ byProject: {} }),
+        reset: () => change(() => ({})),
       };
     },
     {
@@ -92,6 +104,17 @@ export const useBoardPrefs = create<BoardPrefsState>()(
       storage: persistStorage,
       version: 2,
       migrate: (persisted, version) => migrateBoardPrefs(persisted, version) as BoardPrefsState,
+      merge: (persisted, current) => {
+        const saved = (persisted as Partial<BoardPrefsState> | undefined)?.byProject;
+        if (!saved) return current;
+        return { ...current, byProject: (early ?? []).reduce((all, fn) => fn(all), saved) };
+      },
+      onRehydrateStorage: () => () => {
+        const changed = !!early?.length;
+        early = null;
+        // An early change was stored without the saved choices: store them together.
+        if (changed) useBoardPrefs.setState({});
+      },
     },
   ),
 );
