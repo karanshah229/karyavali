@@ -17,6 +17,8 @@ appId: com.karyavali.app
       - tapOn:
           id: 'filters.${SECTION}-search'
       - inputText: ${NAME}
+      # The keyboard covers the choice in a short sheet.
+      - hideKeyboard
 - scrollUntilVisible:
     element:
       id: 'filters.${OPTION}-.*'

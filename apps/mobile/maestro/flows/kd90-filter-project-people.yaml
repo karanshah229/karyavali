@@ -122,8 +122,10 @@ tags:
 - tapOn:
     id: 'my-tasks.search-clear'
 
-# Search.
-- tapOn: 'Search'
+# Search. The keyboard is still open and has a "Search" key of its own.
+- hideKeyboard
+- tapOn:
+    id: 'tab.search'
 - extendedWaitUntil:
     visible:
       id: 'search.input'
