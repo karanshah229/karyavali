@@ -4,6 +4,7 @@ import { ChoiceGroup, OptionsFooter, OptionsSheet } from '@/components/options-s
 import { SavedFilterList, type SavedFilterListProps } from '@/components/search-filter-bar';
 import { TestIds } from '@/constants/test-ids';
 import { BS } from '@/features/board/strings';
+import { ProjectPeopleFilter } from '@/features/tasks/components/project-people-filter';
 import { plural } from '@/i18n';
 
 import { myTasksStrings as M } from '../strings';
@@ -22,11 +23,16 @@ type FilterProps = {
   saved: SavedFilterListProps;
   onSaveFilter(): void;
   canSaveFilter: boolean;
+  /** KD-90: the Project and People sections. */
+  picks: Pick<
+    React.ComponentProps<typeof ProjectPeopleFilter>,
+    'choices' | 'projectsById' | 'directory' | 'me'
+  >;
 };
 
 /**
  * My Tasks Filter sheet (F-4b, D12/D13; ux-spec T1; KD-10.7 `OptionsSheet`): saved filters at the
- * top, then Show (Mine / Created by me) and Completion. Completion is the same radio group as the
+ * top, then Show (Mine / Created by me), Project and People (KD-90) and Completion. Completion is the same radio group as the
  * project and Search filters (audit P17): "Not done" (default: open tasks, today's completed
  * folded away) or "All" (every completed task too, the former "Show completed" switch). Changes
  * apply live; footer Reset · Save filter · Show.
@@ -41,6 +47,7 @@ export function MyTasksFilterSheet({
   saved,
   onSaveFilter,
   canSaveFilter,
+  picks,
 }: FilterProps) {
   const showLabel =
     count === 0
@@ -78,6 +85,13 @@ export function MyTasksFilterSheet({
         ]}
         value={options.show}
         onChange={(show) => onChange({ show })}
+      />
+      <ProjectPeopleFilter
+        {...picks}
+        open={open}
+        picks={options}
+        onChange={onChange}
+        people="involved"
       />
       <ChoiceGroup
         title={BS.filters.completionTitle}

@@ -47,13 +47,14 @@ export interface SavedFilterQuery {
   due?: DueFilter[];
   /** Project only. */
   tagIds?: string[];
+  /** Assigned to any of these. My Tasks (KD-90): created by them, or assigned to them too. */
   assigneeIds?: string[];
   creatorIds?: string[];
   mine?: boolean;
   blockedOnly?: boolean;
   /** J3 quick chips. Project only. */
   quick?: QuickFilter[];
-  /** My Tasks only. */
+  /** In any of these projects. My Tasks only. */
   projectIds?: string[];
   /** My Tasks grouping ("By project"; absent = by due date). My Tasks only. */
   groupBy?: 'project' | null;

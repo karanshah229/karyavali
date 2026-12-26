@@ -1,4 +1,4 @@
-import { ContractError } from '@karyavali/shared';
+import { buildSavedFilter, ContractError } from '@karyavali/shared';
 
 import { DEFAULT_FILTERS, type BoardFilters } from '@/data/board';
 
@@ -111,7 +111,13 @@ describe('board <-> saved query', () => {
 describe('My Tasks <-> saved query', () => {
   it('round-trips the view', () => {
     expect(myTasksToQuery(DEFAULT_MY_TASKS, 'me')).toEqual({});
-    const o = { show: 'created', group: 'project', sort: 'priority', showCompleted: true } as const;
+    const o = {
+      ...DEFAULT_MY_TASKS,
+      show: 'created',
+      group: 'project',
+      sort: 'priority',
+      showCompleted: true,
+    } as const;
     const q = myTasksToQuery(o, 'me');
     expect(q).toEqual({
       sort: 'priority',
@@ -130,6 +136,26 @@ describe('My Tasks <-> saved query', () => {
     expect(myTasksSummary(o, { notCreated: 'Not created by me' })).toBe('Not created by me');
   });
 
+  it('keeps picked projects and people (KD-90)', () => {
+    const o = { ...DEFAULT_MY_TASKS, projectIds: ['p1', 'p2'], personIds: ['amit'] };
+    const q = myTasksToQuery(o, 'me');
+    expect(q).toEqual({ projectIds: ['p1', 'p2'], assigneeIds: ['amit'] });
+    expect(queryToMyTasks(q)).toEqual(o);
+    // What is stored comes back whole, and still reads as the filter on screen.
+    const stored = buildSavedFilter({ name: 'x', scope: 'my_tasks', query: q, existing: [] }).query;
+    expect(sameQuery(stored, q)).toBe(true);
+    // One saved before KD-90 has neither.
+    expect(queryToMyTasks({ creatorIds: ['me'] })).toEqual({
+      ...DEFAULT_MY_TASKS,
+      show: 'created',
+    });
+    const names = {
+      project: (id: string) => (id === 'p1' ? 'Home' : null),
+      person: () => 'Amit',
+    };
+    expect(myTasksSummary(o, {}, names)).toBe('Home · Amit');
+  });
+
   it('summarises the view', () => {
     const labels = {
       created: 'Created by me',
@@ -137,12 +163,9 @@ describe('My Tasks <-> saved query', () => {
       priority: 'Priority',
       showCompleted: 'Show completed',
     };
-    expect(
-      myTasksSummary(
-        { show: 'created', group: 'due', sort: 'priority', showCompleted: false },
-        labels,
-      ),
-    ).toBe('Created by me · Sorted by Priority');
+    expect(myTasksSummary({ ...DEFAULT_MY_TASKS, show: 'created', sort: 'priority' }, labels)).toBe(
+      'Created by me · Sorted by Priority',
+    );
     expect(myTasksSummary(DEFAULT_MY_TASKS, labels)).toBe('My filter');
   });
 });

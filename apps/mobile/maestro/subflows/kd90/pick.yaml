@@ -1,0 +1,29 @@
+# With the Filter sheet open: opens the Project (SECTION projects, OPTION project) or People
+# (SECTION people, OPTION person) row and picks NAME, through the search box when there is one.
+appId: com.karyavali.app
+---
+- scrollUntilVisible:
+    element:
+      id: 'filters.${SECTION}'
+    direction: DOWN
+- tapOn:
+    id: 'filters.${SECTION}'
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible:
+        id: 'filters.${SECTION}-search'
+    commands:
+      - tapOn:
+          id: 'filters.${SECTION}-search'
+      - inputText: ${NAME}
+      # The keyboard covers the choice in a short sheet.
+      - hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: 'filters.${OPTION}-.*'
+      text: '${NAME}.*'
+    direction: DOWN
+- tapOn:
+    id: 'filters.${OPTION}-.*'
+    text: '${NAME}.*'

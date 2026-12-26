@@ -69,6 +69,13 @@ const myTasks = async (page) => {
   await page.getByRole('link', { name: 'My Tasks' }).filter({ visible: true }).first().click();
 };
 
+/** KD-90: a Filter sheet with its Project choices open. */
+const projectChoices = (open) => async (page) => {
+  await then(open, /^Filter/)(page);
+  await page.getByTestId('filters.projects').filter({ visible: true }).click();
+  await page.locator('[data-testid^="filters.project-"]').first().waitFor();
+};
+
 /** O6 as a new account sees it; kept last in the list and answered after the round. */
 const setup = (slide) => async (page) => {
   await resetSetup(page, { newAccount: true });
@@ -119,6 +126,7 @@ const selectingIn = (list) => async (page) => {
 const SCREENS = {
   'my-tasks': myTasks,
   'my-tasks-filter': then(myTasks, 'Filter'),
+  'my-tasks-filter-project': projectChoices(myTasks),
   'my-tasks-sort': then(myTasks, /^Sort/),
   projects: route('/projects'),
   'projects-filter': then(route('/projects'), /^Filter/),
@@ -127,6 +135,7 @@ const SCREENS = {
   'archived-projects': route('/archived-projects'),
   search: route('/search'),
   'search-filter': then(route('/search'), /^Filter/),
+  'search-filter-project': projectChoices(route('/search')),
   'search-sort': then(route('/search'), /^Sort/),
   inbox: route('/inbox'),
   settings: route('/profile'),

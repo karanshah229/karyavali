@@ -1,0 +1,15 @@
+# Tour step (KD-90): the Project choices of the Search filter, open. Nothing is picked; step 52
+# closes the sheet.
+appId: com.karyavali.app
+---
+- scrollUntilVisible:
+    element:
+      id: 'filters.projects'
+    direction: DOWN
+- tapOn:
+    id: 'filters.projects'
+- extendedWaitUntil:
+    visible:
+      id: 'filters.project-.*'
+    timeout: 10000
+- waitForAnimationToEnd
