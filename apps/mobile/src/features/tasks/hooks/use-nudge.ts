@@ -31,7 +31,7 @@ type NudgeArgs = {
   viewerId: string | null;
   /**
    * The viewer's live project role (null: not a member). Only people who can change the task's
-   * Status nudge: Owners, Members and its assignees, members of the project or not.
+   * Status nudge: Owners, Members and the people assigned to it or above it, in the project or not.
    */
   role: Role | null;
   /** A new task's draft has no ⋯ menu items of its own. */
@@ -47,8 +47,8 @@ type NudgeArgs = {
 
 /**
  * KD-39 Nudge (ux-spec 12.4.12): the T3 ⋯ item for anyone who can change the task's Status (12.1:
- * Owners, Members and its assignees, members of the project or not) while the task is open and has assignees other than the viewer left to
- * finish it. People on Karyavali get an Inbox row and a push from the `nudgeTask` callable (once
+ * Owners, Members and the people assigned to it or above it) while the task is open and has
+ * assignees other than the viewer left to finish it. People on Karyavali get an Inbox row and a push from the `nudgeTask` callable (once
  * per task per day for each person who nudges: the item is dimmed until tomorrow); people not on
  * Karyavali yet get the WhatsApp message instead.
  */

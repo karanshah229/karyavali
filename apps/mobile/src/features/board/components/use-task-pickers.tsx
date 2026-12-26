@@ -68,6 +68,8 @@ export function useTaskPickers({
           kind: 'due',
           valueMs: taskDueMs(t),
           hasTime: t.dueHasTime === true,
+          repeats: !!t.recurrence,
+          keepDate: !!t.recurrence && !canEdit,
         });
       } else if (kind === 'assignees')
         people.current?.present({
@@ -79,7 +81,7 @@ export function useTaskPickers({
           initialIds: t.assigneeIds,
         });
     },
-    [project, isOwner],
+    [project, isOwner, canEdit],
   );
 
   // Menus read `task` when rendered: open them after the state update lands.
@@ -166,7 +168,7 @@ export function useTaskPickers({
           onApply={(ids) => task && actions.setTags(task, project, ids)}
         />
       ) : null}
-      {canEdit ? <PeoplePicker ref={people} onDone={onPicked} /> : null}
+      <PeoplePicker ref={people} onDone={onPicked} />
     </>
   );
 

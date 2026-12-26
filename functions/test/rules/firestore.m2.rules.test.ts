@@ -395,17 +395,17 @@ describe('M2 task-only access (rights follow the assignment)', () => {
       );
     });
 
-    it(`${who} (assignee) cannot edit, reassign, add checklist items or complete for others`, async () => {
-      await assertFails(
+    it(`${who} (assignee) edits, reassigns, adds checklist items and deletes; never completes for others`, async () => {
+      await assertSucceeds(
         updateDoc(t1(as(who)), replaceServerTime(editTask(who, { title: 'X' }), ts)),
       );
-      await assertFails(
+      await assertSucceeds(
         updateDoc(
           t1(as(who)),
           replaceServerTime(setAssignees(task1, ['carol', 'vera', 'erin'], who), ts),
         ),
       );
-      await assertFails(
+      await assertSucceeds(
         updateDoc(
           t1(as(who)),
           replaceServerTime(addChecklistItem(task1, { id: 'i2', text: 'x' }, who), ts),
@@ -419,25 +419,17 @@ describe('M2 task-only access (rights follow the assignment)', () => {
           updatedAt: ts,
         }),
       );
-      await assertFails(
+      await assertSucceeds(
         updateDoc(t1(as(who)), { deletedAt: ts, lastModifiedBy: who, updatedAt: ts }),
       );
     });
 
-    it(`${who} can "Unassign me", never someone else`, async () => {
+    it(`${who} can "Unassign me"`, async () => {
       await assertSucceeds(updateDoc(t1(as(who)), replaceServerTime(unassignMe(task1, who), ts)));
     });
   }
 
-  it('unassigning someone else, or a wrong responsibleIds, is refused', async () => {
-    await assertFails(
-      updateDoc(t1(as('carol')), {
-        assigneeIds: ['carol'],
-        responsibleIds: ['carol'],
-        lastModifiedBy: 'carol',
-        updatedAt: ts,
-      }),
-    );
+  it('a wrong responsibleIds is refused; the last assignee leaves it to the creator', async () => {
     await assertFails(
       updateDoc(t1(as('carol')), {
         assigneeIds: ['vera'],

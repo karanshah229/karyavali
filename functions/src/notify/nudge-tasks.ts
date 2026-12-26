@@ -97,6 +97,7 @@ function toNudgeTask(snap: DocumentSnapshot): LoadedTask {
     kind: typeof t.kind === 'string' ? t.kind : null,
     assigneeIds: strings(t.assigneeIds),
     responsibleIds: strings(t.responsibleIds),
+    inheritedIds: strings(t.inheritedIds),
     completion: t.completion as NudgeTask['completion'],
     statusCategory: typeof t.statusCategory === 'string' ? t.statusCategory : null,
     archived: t.archived === true,
@@ -446,7 +447,13 @@ export async function nudgeTasks(db: Firestore, input: NudgeTasksInput): Promise
         project: data,
         role: member?.exists ? roleOf(member.get('role')) : null,
         tasks: (tasksOf.get(project.id) ?? [])
-          .filter((s) => s.exists && canSeeTask(callerId, s.data() ?? {}, memberIds))
+          .filter(
+            (s) =>
+              s.exists &&
+              // As for one task: also someone assigned above it (KD-77).
+              (canSeeTask(callerId, s.data() ?? {}, memberIds) ||
+                strings(s.get('inheritedIds')).includes(callerId)),
+          )
           .map(toNudgeTask),
         nudgedToday: nudged,
       },

@@ -808,7 +808,7 @@ describe('TaskDetailScreen M2a (12.4)', () => {
     expect(screen.queryByTestId(TestIds.task.breadcrumbProject)).toBeNull();
   });
 
-  it('task-only view: read-only fields, all subtasks, Unassign me', async () => {
+  it('task-only view: edits the task and all subtasks (KD-77), Unassign me', async () => {
     setup(
       {
         assigneeIds: ['me'],
@@ -840,26 +840,72 @@ describe('TaskDetailScreen M2a (12.4)', () => {
     expect(screen.queryByText(/You can see this task/)).toBeNull();
     // KD-79: the project opens with the tasks I can see.
     expect(screen.getByTestId(TestIds.task.breadcrumbProject)).toBeOnTheScreen();
-    expect(screen.getByTestId(TestIds.task.dueRow)).toBeDisabled();
+    expect(screen.getByTestId(TestIds.task.dueRow)).toBeEnabled();
+    expect(screen.getByTestId(TestIds.task.priorityRow)).toBeEnabled();
+    expect(screen.getByTestId(TestIds.taskCollab.assigneesRow)).toBeEnabled();
     expect(screen.getByTestId(TestIds.task.subtasksHeader)).toHaveTextContent('Subtasks · 1 of 2');
-    // KD-77: every subtask is there; the circle works only on my own.
+    // KD-77: every subtask is there, and mine to complete.
     expect(m.useSubtasksSharedWithMe).toHaveBeenLastCalledWith('home', 't1', true);
     expect(screen.queryByText(/you can't see/)).toBeNull();
     expect(screen.getByTestId(TestIds.task.subtaskRow('s1'))).toBeOnTheScreen();
-    expect(screen.getByTestId(TestIds.task.subtaskCircle('s1'))).toBeDisabled();
+    expect(screen.getByTestId(TestIds.task.subtaskCircle('s1'))).toBeEnabled();
     expect(screen.getByTestId(TestIds.task.subtaskCircle('s2'))).toBeEnabled();
-    expect(screen.queryByTestId(TestIds.task.addSubtask)).toBeNull();
-    // Tick only, no delete.
-    expect(screen.getByTestId(TestIds.task.checklistCheckbox('i1'))).not.toBeDisabled();
-    expect(screen.queryByTestId(TestIds.task.checklistDelete('i1'))).toBeNull();
-    // Assignees may only tick: no Delete checklist.
-    expect(screen.queryByTestId(TestIds.task.checklistOptions)).toBeNull();
+    expect(screen.getByTestId(TestIds.task.addSubtask)).toBeOnTheScreen();
+    expect(screen.getByTestId(TestIds.task.checklistCheckbox('i1'))).toBeEnabled();
+    expect(screen.getByTestId(TestIds.task.checklistDelete('i1'))).toBeOnTheScreen();
+    expect(screen.getByTestId(TestIds.task.checklistOptions)).toBeOnTheScreen();
+    // Not for them: Repeat, relations, attachments of the task, and moving it.
+    expect(screen.queryByTestId(TestIds.repeat.taskRow)).toBeNull();
+    expect(mockTaskM3).toHaveBeenLastCalledWith(expect.objectContaining({ canEdit: false }));
+    await fireEvent.press(screen.getByTestId(TestIds.task.addDetails));
+    expect(screen.queryByText('Relation')).toBeNull();
+    expect(screen.queryByText('Attachment')).toBeNull();
+    expect(screen.getByText('Start date')).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId(TestIds.task.more));
-    expect(screen.queryByTestId(TestIds.task.menuDelete)).toBeNull();
+    expect(screen.getByTestId(TestIds.task.menuArchive)).toBeOnTheScreen();
+    expect(screen.getByTestId(TestIds.task.menuDelete)).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId(TestIds.taskCollab.menuUnassignMe));
     expect(screen.getByText("You'll stop seeing this task.")).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId(TestIds.taskCollab.unassignConfirm));
     expect(m.unassignMe).toHaveBeenCalled();
+    expect(mockBack).toHaveBeenCalled();
+  });
+
+  it('KD-77: an assignee deletes the task they were given', async () => {
+    setup({ assigneeIds: ['me'], responsibleIds: ['me'], creatorId: 'amit' }, { role: null });
+    await render(<Screen />);
+    await fireEvent.press(screen.getByTestId(TestIds.task.more));
+    await fireEvent.press(screen.getByTestId(TestIds.task.menuDelete));
+    await fireEvent.press(screen.getByTestId(TestIds.task.deleteConfirm));
+    expect(m.softDeleteTask).toHaveBeenCalledWith('home', 't1');
+    expect(mockBack).toHaveBeenCalled();
+  });
+
+  it('KD-77: an assignee sees the completion mode but does not change it', async () => {
+    setup({ assigneeIds: ['me', 'amit'] }, { role: 'viewer' });
+    await render(<Screen />);
+    expect(screen.getByTestId(TestIds.taskCollab.completionMode)).toBeDisabled();
+    expect(screen.getByTestId(TestIds.taskCollab.assigneesRow)).toBeEnabled();
+  });
+
+  it('KD-77: handing my task to somebody else leaves it, as Unassign me does', async () => {
+    setup({ assigneeIds: ['me'], responsibleIds: ['me'], creatorId: 'amit' }, { role: null });
+    const person = (personId: string) => ({ key: personId, personId, state: 'active', name: 'x' });
+    mockPickerResult = {
+      mode: 'assign',
+      selected: [person('raj')],
+      added: [person('raj')],
+      removed: [person('me')],
+      alsoAddToProject: false,
+    };
+    await render(<Screen />);
+    await fireEvent.press(screen.getByTestId(TestIds.taskCollab.assigneesRow));
+    mockPickerResult = null;
+    expect(m.setAssignees).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 't1' }),
+      ['raj'],
+      expect.anything(),
+    );
     expect(mockBack).toHaveBeenCalled();
   });
 
@@ -891,17 +937,16 @@ describe('TaskDetailScreen M2a (12.4)', () => {
       await render(<Screen />);
     };
 
-    it('is read-only, links to the task above, and shares nothing about me', async () => {
+    it('is mine to edit, links to the task above, and shares nothing about me', async () => {
       await open({ checklist: [{ id: 'i1', text: 'Milk', done: false }] });
       await fireEvent.press(screen.getByTestId(TestIds.task.parentLink));
       expect(mockPush).toHaveBeenCalledWith(
         expect.objectContaining({ params: { projectId: 'home', taskId: 'p1' } }),
       );
-      expect(screen.getByTestId(TestIds.composer.viewerNote)).toHaveTextContent(
-        'You can view this task.',
-      );
-      expect(screen.getByTestId(TestIds.task.checklistCheckbox('i1'))).toBeDisabled();
-      expect(screen.queryByTestId(TestIds.task.addDetails)).toBeNull();
+      expect(screen.queryByTestId(TestIds.composer.viewerNote)).toBeNull();
+      expect(screen.getByTestId(TestIds.task.checklistCheckbox('i1'))).toBeEnabled();
+      expect(screen.getByTestId(TestIds.task.dueRow)).toBeEnabled();
+      expect(screen.getByTestId(TestIds.task.addDetails)).toBeOnTheScreen();
       expect(jest.mocked(usePresence)).toHaveBeenLastCalledWith(
         expect.objectContaining({ enabled: false }),
       );

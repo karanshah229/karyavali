@@ -95,6 +95,8 @@ describe('card rights (12.1, F3 Viewer variants)', () => {
     expect(canWorkOn(theirs, open, false, 'me')).toBe(false);
     expect(canWorkOn(mine, archived, false, 'me')).toBe(false);
     expect(canWorkOn(theirs, open, true, 'me')).toBe(true);
+    // KD-77: assigned to a task above it.
+    expect(canWorkOn({ ...theirs, inheritedIds: ['me'] }, open, false, 'me')).toBe(true);
   });
 
   it('shows the archived note only for archived projects and the Viewer note otherwise', () => {

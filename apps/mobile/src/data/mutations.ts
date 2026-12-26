@@ -276,12 +276,18 @@ export function createTask(input: NewTaskFields): string {
     now(),
   );
   const { inheritedIds: people, ...withoutPeople } = data;
-  const inheritedIds = connected ? people : undefined;
+  // Offline the list may be old by the time it is sent, so the server makes it. Only their own name
+  // stays in: without it someone outside the project would not see their new subtask till then, nor
+  // may they change it, and it is as good as their right to add it.
+  const inheritedIds = connected ? people : people?.filter((id) => id === pid);
   const target = ref(paths.task(project.id, taskId));
-  const write = setDoc(target, (inheritedIds ? data : withoutPeople) as DocumentData);
+  const write = setDoc(
+    target,
+    (inheritedIds?.length ? { ...withoutPeople, inheritedIds } : withoutPeople) as DocumentData,
+  );
   // Somebody may have been unassigned above it this very moment, and the rules then refuse the
   // list. The subtask matters more: save it without, and onTaskWrite adds them (KD-77).
-  const saved = inheritedIds
+  const saved = inheritedIds?.length
     ? write.catch((e: unknown) => {
         // Android and iOS say `firestore/permission-denied`.
         const code = String((e as { code?: unknown } | null)?.code);

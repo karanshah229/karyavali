@@ -1,4 +1,4 @@
-# Tour step (KD-77): a subtask seen through the task above it: read-only, with the link up. Needs
+# Tour step (KD-77): a subtask seen through the task above it: open to edit, with the link up. Needs
 # tour/seed-kd77.yaml once; without that data the screen stays on My Tasks and the step is skipped.
 appId: com.karyavali.app
 ---

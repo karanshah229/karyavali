@@ -788,7 +788,7 @@ A task that would have more than 10 people is skipped, with a line in the alert.
 | Tags (one project) | T7: a tag on all is ticked; on some it has a dash and "On 2 of 3 tasks". Tapping that one goes dash → on all → off all → dash | Only tapped tags change |
 | Pin; Unpin when all are pinned | Nothing | Your own pins; "Pinned 3 tasks" / "Unpinned 3 tasks". New pins go last |
 
-They ask only when some tasks are skipped ("Change the due date of 4 of 6 tasks?"), or when "No date" would stop tasks repeating: "Remove the due date of 6 tasks?" · "2 of them repeat. Without a due date they stop repeating." A task that would have more than 50 tags is skipped.
+They ask only when some tasks are skipped ("Change the due date of 4 of 6 tasks?"), or when "No date" would stop tasks repeating: "Remove the due date of 6 tasks?" · "2 of them repeat. Without a due date they stop repeating." A task that would have more than 50 tags is skipped. For someone who is only assigned (KD-77), "No date" skips repeating tasks: "2 are skipped: they repeat, and only Owners and Members can remove their due date." Move to project skips tasks they may edit but not move: "2 are skipped: only Owners and Members of their project can move them."
 
 **J9 and J10.** Selecting starts the same ways ("Select" sits above the list on the right; the right-click menu is Open (J9), Select, Restore). The tick takes the place of the row's Restore button and the bar has Restore. Not for Viewers, nor in J9 of an archived project.
 
@@ -1366,20 +1366,22 @@ testIDs follow `apps/mobile/src/constants/test-ids.ts`: `<screen>.<element>`, ke
 
 ### 12.1 Who can do what (roles and task-only access)  M2a
 
-Three project roles (glossary) plus **task-only access**: a person assigned to a task who is not a project member (decision #5 revised). Being assigned gives the "Assignee" rights on that task whatever the person's role, so a Viewer assigned to a task can work on that task.
+Three project roles (glossary) plus **task-only access**: a person assigned to a task who is not a project member (decision #5 revised). Being assigned gives the "Assignee" rights on that task and all its subtasks, whatever the person's role, so a Viewer assigned to a task can edit it (KD-77). "Assigned to them" below means: this task, or a task above it.
 
 | Action | Owner | Member | Viewer | Assignee only (not a member) |
 |---|---|---|---|---|
-| See the project and all its tasks | Yes | Yes | Yes | No. Only the tasks assigned to them |
+| See the project and all its tasks | Yes | Yes | Yes | No. Only the tasks assigned to them, with their subtasks |
 | Change status; mark own part done | Yes | Yes | Only on tasks assigned to them | Yes |
-| Edit title, notes, dates, priority, tags | Yes | Yes | No | No |
-| Tick checklist items | Yes | Yes | Only on tasks assigned to them | Yes (tick only, no add or delete) |
-| Add or remove assignees, change completion mode | Yes | Yes | No | No. "Unassign me" only |
+| Edit title, notes, dates, priority, tags (KD-77) | Yes | Yes | Only on tasks assigned to them | Yes. The due date of a repeating task can be changed, not removed |
+| Tick, add, edit, delete checklist items (KD-77) | Yes | Yes | Only on tasks assigned to them | Yes |
+| Add or remove assignees (KD-77) | Yes | Yes | Only on tasks assigned to them | Yes |
+| Change completion mode, set a repeat, custom fields, move to another project | Yes | Yes | No | No |
 | Comment, reply, react, attach files in a comment (attach from M2b) | Yes | Yes | Only on tasks assigned to them | Yes |
 | Add attachments from "Add details", set the cover | Yes | Yes | No | No |
 | Add or remove relations | Yes | Yes | No | No |
 | Share on WhatsApp | Yes | Yes | Yes | Yes |
-| Create, archive, delete tasks | Yes | Yes | No | No |
+| Create tasks | Yes | Yes | Only subtasks of tasks assigned to them (KD-77) | Only subtasks (KD-77) |
+| Archive, unarchive, delete tasks (KD-77) | Yes | Yes | Only tasks assigned to them | Yes, also the task they were given |
 | Restore deleted tasks (KD-58) | Yes | Yes | No | No |
 | Project settings; tags; statuses | Yes | No | No | No |
 | Add people, change roles, remove people | Yes | No | No | No |
@@ -1605,7 +1607,7 @@ The system photo picker is used (no library permission); camera permission is as
 - T3: hero image 180 pt high, full width above the breadcrumb, scrolls away with content. Tap → T14. At accessibility text sizes 120 pt.
 - Deleting the cover image clears the cover. History "**Karan** set photo.jpg as the cover" / "removed the cover".
 
-Attachments in comments: the composer paperclip (12.4.7) adds files to the comment **and** to this grid (one storage object). Task-only assignees and assigned Viewers can attach this way only.
+Attachments in comments: the composer paperclip (12.4.7) adds files to the comment **and** to this grid (one storage object). Task-only assignees and assigned Viewers can attach this way only, also after KD-77.
 
 testIDs: `task.attachments-header`, `task.attachment-{attachmentId}`, `task.attachments-show-all`, `task.attachment-add`, `task.attachment-add-camera`, `task.attachment-add-photos`, `task.attachment-add-file`, `task.attachment-menu`, `task.attachment-set-cover`, `task.attachment-delete`, `task.attachment-delete-confirm`, `task.attachment-error`, `task.cover`.
 
@@ -1691,22 +1693,22 @@ What they see differs from a Member's T3 as follows. Everything else matches the
 |---|---|
 | Breadcrumb | As for members: opens the project (12.4.9a, KD-79). Plain text when the project or the task is archived |
 | Status pill | Works; lists the project's statuses |
-| Due date, Priority, Tags | Read-only values |
-| Assignees | Read-only; their own line in Everyone mode has "Mark done" |
-| Subtasks | All of them, at every level, also those assigned to nobody or to someone else (KD-77). The circle works only on subtasks assigned to them; no "Add subtask". A subtask that is not theirs opens read-only, see below |
-| Checklist | Tick and untick only; no "Add item", no delete or reorder |
+| Title, notes, Due date, Priority, Tags | Editable (KD-77). Tags: choose, not create. A repeating task's due date can't be removed: T5 has no "No date" and says "Only Owners and Members can remove the date, because that stops the repeat." Repeat is read-only |
+| Assignees | Editable (KD-77), see 12.5 "From outside the project". The completion mode is a read-only line; their own line in Everyone mode has "Mark done". Taking yourself off closes the task, as "Unassign me" does |
+| Subtasks | All of them, at every level, also those assigned to nobody or to someone else (KD-77). All can be completed, opened and edited, and "Add subtask" works, also offline. See below |
+| Checklist | As for members (KD-77) |
 | Relations | Rows for tasks they can see; others as "A task you can't see" |
 | Attachments | View, share; no Add tile; attach through the composer |
 | Comments | Full: comment, reply, react, edit and delete their own |
 | History | Full |
-| ⋯ menu | "Pin" / "Unpin", "Copy task ID", "Unassign me" |
+| ⋯ menu | "Pin" / "Unpin", "Copy task ID", "Unassign me", "Archive", "Delete" (KD-77). Restoring a deleted task stays with Owners and Members |
 | Share | Available |
 
 "Unassign me" (also offered to Members and Viewers who are assigned): alert "Unassign yourself?" / "You'll stop seeing this task. {creator} will be told." (Members: "You'll stay in the project." replaces the first sentence. The second sentence is left out in M2a, where there is no Inbox yet, and when you are the creator.) / "Unassign" · "Cancel". Then T3 pops for task-only people; Members and Viewers stay on the task. From M2b the creator gets an Inbox item (16.3). This lets anyone back out of an unwanted assignment.
 
 Where task-only tasks appear: My Tasks, Search, Inbox, and their project in the Projects tab (12.4.9a). In My Tasks "By project" grouping, the section header shows the project name with the same person icon.
 
-**A subtask seen through the task above it (KD-77).** Someone assigned to a task, but not to its subtask, opens the subtask like an unassigned Viewer: every field read-only, "You can view this task." in place of the composer, no "Unassign me", no Nudge, no time entry, no "Show in another project" ("Make a copy" stays). "Subtask of {ID} {title}" above the title opens the task above. Nothing says why they see it (KD-80). It is not in My Tasks, Search or Inbox and tells them nothing, except when somebody mentions them on it. Unassigned from the task above, they lose it at every level, also while it is open. Someone assigned to both keeps their own rights on the subtask; "Unassign me" there says "You'll still see this task, because a task above it is assigned to you." and leaves it open.
+**A subtask seen through the task above it (KD-77).** Someone assigned to a task, but not to its subtask, has the same rights on it as on their own task: edit, comment, complete, assign, archive, delete, Nudge. What is only for the people assigned to the subtask itself is not there: "Unassign me", time entry, "Show in another project" ("Make a copy" stays), and they don't show as "here". A subtask they add themself starts with nobody assigned; as its creator they have it in My Tasks and keep it when they are unassigned above. "Subtask of {ID} {title}" above the title opens the task above. Nothing says why they see it (KD-80). It is not in My Tasks, Search or Inbox and tells them nothing, except when somebody mentions them on it. Unassigned from the task above, they lose it at every level, also while it is open. Someone assigned to both keeps their own rights on the subtask; "Unassign me" there says "You'll still see this task, because a task above it is assigned to you." and leaves it open.
 
 testIDs: `task.menu-unassign-me`, `task.unassign-confirm`.
 
@@ -1714,7 +1716,7 @@ testIDs: `task.menu-unassign-me`, `task.unassign-confirm`.
 
 Someone who is not a member, but has at least one live task assigned to them in a project, has it in **J1 Projects** with the others: person icon and "Shared tasks · {n} open" as the subtitle, no facepile. {n} counts the open tasks they can see, subtasks included. Same order, search and filters as other projects ("Shared" under Members); another person's Personal project is not lifted to the top. Long-press menu: "Pin" / "Unpin" only. Archived projects are left out. It leaves the list with the last task ("Unassign me", unassigned, archived or deleted).
 
-**Opened:** one list, sections by Status (only those with tasks; a Done one with more than 5 starts folded). Rows are the tasks assigned to them and every subtask below, a task right before its subtasks; a subtask reads "Subtask of {ID} {title}". The circle works only on tasks assigned to them. No other views, search bar, selecting, "+", ⋯, facepile, Members, History or settings, and the title is not a button. When the last task is taken away while it is open: "This project isn't available" / "Go to Projects". Added to the project meanwhile, it changes to the full screen. No line says why they see it (KD-80).
+**Opened:** one list, sections by Status (only those with tasks; a Done one with more than 5 starts folded). Rows are the tasks assigned to them and every subtask below, a task right before its subtasks; a subtask reads "Subtask of {ID} {title}". The circle works on all of them (KD-77). No other views, search bar, selecting, "+", ⋯, facepile, Members, History or settings, and the title is not a button. When the last task is taken away while it is open: "This project isn't available" / "Go to Projects". Added to the project meanwhile, it changes to the full screen. No line says why they see it (KD-80).
 
 testIDs: `projects.shared-{projectId}`, `project.shared-list`; rows and circles as in the List view.
 
@@ -1725,7 +1727,7 @@ testIDs: `projects.shared-{projectId}`, `project.shared-list`; rows and circles 
 | Viewer, not assigned | Fields read-only; Share still available; composer replaced with "You can view this task." |
 | Viewer, assigned | Assignee rights on this task (12.1): status, own part, checklist ticks, comments |
 | Access lost while open | Content replaced: "This task isn't available" / "It was removed or you no longer have access." / "Go back" |
-| Removed from the project while open, still assigned | No replacement: the screen switches live to the task-only view (12.4.9): edit controls become read-only, breadcrumb stops being a button. No alert |
+| Removed from the project while open, still assigned | No replacement: the screen switches live to the task-only view (12.4.9). No alert |
 | Role changed to Viewer while open | Fields become read-only in place (assignee rights stay if assigned). A title or notes edit in progress is saved if the write is still allowed, else the F8 "Couldn't save your changes" row with "Copy my changes" |
 | Deleted while open | Content replaced with the 9.6 deleted state ("This task was deleted" / "{name} deleted it on {date}." / Owner: "Restore"). If the composer held text: an extra "Copy my comment" button |
 | Unassigned by someone else while open (task-only) | Same as "Access lost while open" |
@@ -1743,7 +1745,7 @@ Purpose: anyone who can change a task's Status, members of the project or not, r
 | Aspect | Spec |
 |---|---|
 | Where | T3 ⋯ menu, first item of the last group: "Nudge" (bell-ring icon), before "Unassign me", "Archive", "Delete". Not on cards, rows or the Linked task screen |
-| Who sees it | Anyone who can change the task's Status (12.1 "Change status; mark own part done"): the project's Owner and Members, whether or not they created it, and every assignee whatever their role, members of the project or not (an assigned Viewer, a person with task-only access). Unassigned Viewers don't see it. Shown while the task is open (its Status doesn't count as done), not archived, in an unarchived project, and at least one assignee other than the viewer has not done their part (Everyone completes: people who marked their part done are left out). Not in a new task's draft, never on a Linked task (it has no assignees) |
+| Who sees it | Anyone who can change the task's Status (12.1 "Change status; mark own part done"): the project's Owner and Members, whether or not they created it, and every assignee whatever their role, members of the project or not (an assigned Viewer, a person with task-only access), also when they are assigned to a task above it (KD-77). Unassigned Viewers don't see it. Shown while the task is open (its Status doesn't count as done), not archived, in an unarchived project, and at least one assignee other than the viewer has not done their part (Everyone completes: people who marked their part done are left out). Not in a new task's draft, never on a Linked task (it has no assignees) |
 | Second line | "Remind {names} to finish it" (names joined as in Share: "Amit and Priya", "Amit, Priya and Dev"). When every assignee left is not on Karyavali yet: "On WhatsApp: {names} not on Karyavali yet" |
 | After a nudge | The item stays, dimmed and not choosable, with the second line "Nudged today. You can nudge again tomorrow." until the next day of the person who nudged (their time zone when they nudged). Each person keeps their own limit: someone else who can change the task's Status may still nudge it that day |
 | Tap | Needs a connection ("Connect to the internet to nudge." otherwise). The server sends it (callable `nudgeTask`) and the app shows the toast "Nudged {names}". Assignees not on Karyavali yet can't get it in the app: when some are, an alert follows instead of the toast: "Nudged {names}" / "Not on Karyavali yet: {names}. Send them a reminder on WhatsApp?" / "Send on WhatsApp" · "Not now"; "Send on WhatsApp" opens T11 for just them (12.6, the existing message with the install link). When none is on Karyavali, the tap opens T11 for them directly and nothing is sent |
@@ -1793,7 +1795,7 @@ Container: large sheet (iOS detent large, Android full-height modal bottom sheet
 | Selected strip | Chips: avatar 24 + first name + "×" | — | Horizontal scroll. Tap "×" deselects. Hidden when empty |
 | Priming card | Same strings and the same `Callout` as P3 (§15) | "See who's on Karyavali" … "Allow contacts" | When contacts access was never asked. Denied and Limited states as P3 |
 | Section "You" | Your row | "You" | Assign mode only |
-| Section "In this project" | Members, then pending members (dashed) | Subtitle: role for Viewers ("Viewer"), "Not on Karyavali yet" for pending | Assign mode only. Personal project: section absent |
+| Section "In this project" | Members, then pending members (dashed) | Subtitle: role for Viewers ("Viewer"), "Not on Karyavali yet" for pending | Assign mode only. Personal project: section absent (except from outside, below) |
 | Section "On Karyavali" | Contacts on Karyavali not in the project | Subtitle: number label when the contact has several numbers | — |
 | Section "Not on Karyavali yet" | Dormant-capable contacts | Subtitle "Not on Karyavali yet" | One row per number |
 | Footer row | "Add by phone number" | Person-plus icon | → P4 inside the sheet; the new person returns selected |
@@ -1803,6 +1805,8 @@ Container: large sheet (iOS detent large, Android full-height modal bottom sheet
 Rows: 9.4 person row + trailing check circle (multi-select; filled `--primary` with a check when chosen). Contacts with no number: dimmed, "No phone number", not selectable. iOS: A–Z index scrubber when there are more than 30 contacts. Android: sticky letter headers instead.
 
 Limits: up to 10 assignees per task (A22). Choosing an 11th shows "Up to 10 people can be assigned." under the strip.
+
+**From outside the project (KD-77).** An assignee who is not in the project sees its people by name and photo only: no role and no number. Someone who has no name yet is left out, unless they are in the viewer's own contacts. In somebody's Personal project the section shows its owner. "Also add to project" is not offered. Whoever is assigned gets that task and its subtasks, nothing else.
 
 Behaviour on Done (Assign):
 - Added people are assigned. Not-yet-members get task-only access unless "Also add to project" is on.
@@ -2655,6 +2659,7 @@ Edge rules:
 - Assignees are not notified that the next one exists (no "assigned you" either); due reminders work as usual.
 - Month end: a day the month doesn't have uses that month's last day ("Every month on the 31st" → 30 Apr, 28 Feb), and the next month returns to the 31st. "Every year on 29 February" uses 28 February in other years (A68).
 - Time zones and clock changes: dates are counted in the time zone saved with the repeat (the phone that set it). A timed task keeps its clock time, so 9:00 stays 9:00 across daylight saving changes (A68).
+- An assignee who is not an Owner or Member has no "No date" there; the footnote says why (12.4.9).
 - "No date" in T5 on a repeating task also stops the repeat; while a repeat is set, T5 shows the footnote "Removing the date stops the repeat." History records "stopped the repeat".
 - Completion basis keeps the task's time of day, if it has one.
 
@@ -3796,7 +3801,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | J16 / J4 (M3) | Swimlanes | Lanes · Assignee · Priority · Tag · Unassigned · No priority · No tag · Linked tasks · Collapse all lanes · Expand all lanes |
 | T20 (M3) | Time spent | Time spent · Done · 15m · 30m · 1h · 2h · Hours · Minutes · Date · Today · Yesterday · Pick a date… · Note (optional) · What did you work on? · Log time · Total · Entries · Edit · Delete · Editing entry · Save · Log up to 24 hours at a time. · Delete this time entry? / {duration} on {date} will be removed. History keeps a record. / Delete · Cancel · Couldn't save this entry. · Try again · Waiting to sync |
 | T21 / T22 (M3) | Repeat | Repeat · Never · Every day · Every weekday · Monday to Friday · Every week on {weekday} · Every month on the {ordinal} · Every year on {date} · Custom… · Count from · Due date · Completion date · Due date keeps a fixed schedule. Completion date starts the next one from the day you finish it. · Sets the due date to today. · Repeats every {n} {unit} on {days} · Every · days · weeks · months · years · On day {n} · On the {ordinal} {weekday} · Ends · Never · On a date · After a number of times · {n} times · Done |
-| T3 (M3) | Repeat row and lines | Repeat · Never · {rule} · Next one: {ID} · {date} · Next one is created when you're online. · It won't repeat anymore. · Removing the date stops the repeat. |
+| T3 (M3) | Repeat row and lines | Repeat · Never · {rule} · Next one: {ID} · {date} · Next one is created when you're online. · It won't repeat anymore. · Removing the date stops the repeat. · Only Owners and Members can remove the date, because that stops the repeat. (KD-77) |
 | P7 (M3) | Daily summary | Daily summary / Each morning: what's due, what's overdue and what changed yesterday · Time · Skipped on days with nothing due and no updates. |
 | Inbox / push (M3) | Daily summary | Your day: {n} due today, {n} overdue, {n} updates yesterday · Overdue: {titles} · Today: {titles} and {n} more · Daily summary · {time} · {n} updates yesterday · Open your Inbox to catch up. · Notification settings |
 | T3 (M3) | Presence | {name} is here · {a} and {b} are here · {n} people are here · Here now |

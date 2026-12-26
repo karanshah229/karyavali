@@ -12,6 +12,8 @@ import {
 
 import { filterRows, sortByName, type PersonRow } from '@/features/contacts/domain/people';
 
+import type { PersonDirectory } from './directory';
+
 /** M3 adds 'group': T10 Group mode (make a group, or add people to one; 12A.17). */
 export type PickerMode = 'assign' | 'add' | 'group';
 
@@ -35,9 +37,28 @@ export type ProjectPerson = {
   personId: string;
   name: string;
   avatarUrl: string | null;
-  role: Role;
+  /** null: not known to the viewer (`peopleFromCard`). */
+  role: Role | null;
   pending: boolean;
 };
+
+/**
+ * KD-77: the people of a project the viewer is not in, from its card. Someone without a name is
+ * left out (only part of their number is known), unless they are in the viewer's own contacts.
+ */
+export function peopleFromCard(
+  memberIds: readonly string[],
+  viewerId: string | null,
+  directory: Pick<PersonDirectory, 'get'>,
+  profileName: (id: string) => string | null | undefined,
+): ProjectPerson[] {
+  return memberIds.flatMap((personId) => {
+    if (personId === viewerId) return [];
+    const { name, avatarUrl, dormant, phoneE164 } = directory.get(personId);
+    if (!phoneE164 && !profileName(personId)?.trim()) return [];
+    return [{ personId, name, avatarUrl, role: null, pending: dormant }];
+  });
+}
 
 export type PickerRow = PickedPerson & { subtitle: string | null; selectable: boolean };
 

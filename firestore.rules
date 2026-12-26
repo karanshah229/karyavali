@@ -71,8 +71,8 @@ service cloud.firestore {
       return isProjectMember(projectId)
         || (hasPid() && (pid() in task.get('assigneeIds', []) || pid() in task.get('responsibleIds', [])));
     }
-    // KD-77: also someone assigned to a task above it (inheritedIds). That is reading only: it
-    // gives no right to change the task, and it can't be linked or related from elsewhere.
+    // KD-77: also someone assigned to a task above it (inheritedIds). It can't be linked or
+    // related from elsewhere; what they may change: assigneeEdit().
     function canReadTaskDoc(projectId, task) {
       return isOnTaskDoc(projectId, task)
         || (hasPid() && pid() in task.get('inheritedIds', []));
@@ -684,13 +684,17 @@ service cloud.firestore {
         // One write may use 1,000 expressions, and this is most of them: every call, field and `.`
         // counts. So the document and the fields named twice are read once (`let`).
         function validTask() {
+          let recurrence = request.resource.data.get('recurrence', null);
+          return validTaskButRepeat() && (recurrence == null || validRecurrence(recurrence));
+        }
+        // Without the repeat, which is the longest to check: for writes that can't change it.
+        function validTaskButRepeat() {
           let d = request.resource.data;
           let completion = d.completion;
           let checklist = d.get('checklist', []);
           let ancestorIds = d.get('ancestorIds', []);
           let dueDate = d.get('dueDate', null);
           let startDate = d.get('startDate', null);
-          let recurrence = d.get('recurrence', null);
           let fields = d.get('fields', {});
           return d.kind in ['task', 'mirror']
             && isStringOfSize(d.title, 1, 500)
@@ -713,7 +717,6 @@ service cloud.firestore {
             && optionalStringOfSize(d, 'bulkId', 100)
             && (dueDate == null || isYmd(dueDate))
             && (startDate == null || isYmd(startDate))
-            && (recurrence == null || validRecurrence(recurrence))
             // M4 custom field values (E64): at most 10; shapes are checked by the shared
             // contracts and an onTaskWrite backstop drops values that don't fit their field.
             && fields is map && fields.size() <= 10;
@@ -770,7 +773,33 @@ service cloud.firestore {
               && exists(taskPath(c.projectId, c.taskId))
               && canReadTaskDoc(c.projectId, get(taskPath(c.projectId, c.taskId)).data));
         }
-        allow create: if canEdit(projectId)
+        // KD-77: someone assigned to a task adds plain subtasks below it, at every level: nothing
+        // that is for Owners and Members (repeat, custom fields, cover, copies, templates).
+        function assigneeCreates() {
+          let d = data();
+          let p = d.get('parentId', null);
+          return hasPid()
+            && p is string
+            && d.kind == 'task'
+            && d.archived == false
+            && d.get('recurrence', null) == null
+            && d.get('fields', {}).size() == 0
+            && d.get('coverAttachmentId', null) == null
+            && d.get('copyOf', null) == null
+            && d.get('origin', null) == null
+            && d.completion.doneBy.keys().hasOnly([pid()])
+            && peopleFollow(d)
+            && mayAddBelow(getAfter(taskPath(projectId, p)).data, p);
+        }
+        function mayAddBelow(parent, p) {
+          return isPersonOf(parent)
+            && parent.get('kind', 'task') == 'task'
+            && parent.get('deletedAt', null) == null
+            && parent.get('archived', false) == false
+            && parent.get('movedTo', null) == null
+            && data().get('ancestorIds', []) == parent.get('ancestorIds', []).concat([p]);
+        }
+        allow create: if (canEdit(projectId) || assigneeCreates())
           && projectActive()
           && stampedByMe()
           && data().keys().hasOnly(editableTaskKeys().concat(createOnlyKeys()))
@@ -848,35 +877,60 @@ service cloud.firestore {
               || liveCategoryOk(data().statusCategory, resource.data.get('snapshot', {})));
         }
 
-        // Assignee rights follow the assignment, not the role (ux-spec 12.1, E15): any
-        // assignee (a Viewer, or a non-member with task-only access) may move the status, mark
-        // their own completion and tick checklist items. Nothing else (no editing, deleting).
-        function isTaskPerson() {
-          return hasPid() && pid() in resource.data.get('assigneeIds', []);
+        // Assignee rights follow the assignment, not the role (ux-spec 12.1, E15): a Viewer, or a
+        // person outside the project, who is assigned to the task or to a task above it (KD-77).
+        function isPersonOf(task) {
+          return hasPid()
+            && (pid() in task.get('assigneeIds', []) || pid() in task.get('inheritedIds', []));
         }
-        function assigneeUpdate() {
+        function isTaskPerson() {
+          return isPersonOf(resource.data);
+        }
+        // Who is responsible gets access too, so an assignee can't name anybody there who is not
+        // assigned.
+        function peopleFollow(d) {
+          return d.get('responsibleIds', [])
+            == (d.assigneeIds.size() > 0 ? d.assigneeIds : [d.creatorId]);
+        }
+        // They edit the task (owner, KD-77), also who is assigned, archive and delete it. Not in the
+        // list, so for Owners and Members only: parentId, relations, recurrence, fields, cover,
+        // moving to another project, and restoring. inheritedIds is the server's.
+        function assigneeEdit() {
+          let changed = changedKeys();
+          let old = resource.data;
+          let d = data();
           return isTaskPerson()
             && !isMirrorDoc()
+            && !isTombstone()
             && !wasDeleted()
-            && resource.data.get('archived', false) == false
             && projectActive()
             && stampedByMe()
-            // Before validTask(): "Unassign me" on a full task stops here and stays within the
-            // 1,000 expressions one write may use (KD-59).
-            && changedKeys().hasOnly(['columnId', 'statusCategory', 'order', 'completion', 'checklist', 'lastModifiedBy', 'updatedAt', 'bulkId'])
-            && validTask()
-            && data().completion.mode == resource.data.completion.mode
-            && data().completion.doneBy.diff(resource.data.completion.doneBy).affectedKeys().hasOnly([pid()])
-            // Checklist: same items (ticking only); item texts cannot be checked
-            // per element in rules, so only the length is enforced.
-            && data().get('checklist', []).size() == resource.data.get('checklist', []).size();
+            // Before the values, which take most of the 1,000 expressions one write may use.
+            && changed.hasOnly(['title', 'description', 'columnId', 'statusCategory', 'order',
+                'priority', 'tagIds', 'assigneeIds', 'responsibleIds', 'completion', 'startAt',
+                'startHasTime', 'startDate', 'dueAt', 'dueHasTime', 'dueDate', 'checklist',
+                'archived', 'deletedAt', 'updatedAt', 'lastModifiedBy', 'bulkId'])
+            && (!isDeleted() || d.deletedAt == request.time)
+            // Archived: read-only until unarchived, but it can be deleted (as for editors).
+            && (old.get('archived', false) == false
+              || d.archived == false
+              || changed.hasOnly(['deletedAt', 'lastModifiedBy', 'updatedAt', 'bulkId']))
+            && (!changed.hasAny(['assigneeIds', 'responsibleIds']) || peopleFollow(d))
+            // Without a due date the server stops the repeat, which is not theirs to change.
+            && (old.get('recurrence', null) == null || d.get('dueAt', null) != null
+              || old.get('dueAt', null) == null)
+            // They complete for themselves only, by the mode the task has.
+            && (!changed.hasAny(['completion'])
+              || (d.completion.mode == old.completion.mode
+                && d.completion.doneBy.diff(old.completion.doneBy).affectedKeys().hasOnly([pid()])))
+            && validTaskButRepeat();
         }
 
         // Editors (owner, member) on a live, unarchived task. Soft delete sets
         // deletedAt to server time. Archived tasks are read-only until
         // unarchived (A10), except that they can still be deleted.
         function editorUpdate() {
-          // The role first: an assignee who can't edit goes on to assigneeUpdate() with most of
+          // The role first: an assignee who can't edit goes on to assigneeEdit() with most of
           // the 1,000 expressions left.
           return canEdit(projectId)
             && !isMirrorDoc()
@@ -907,8 +961,13 @@ service cloud.firestore {
         // "Unassign me" (E16): an assignee removes only their own id; responsibleIds follows
         // (the creator when nobody is left).
         function unassignSelf() {
-          let left = resource.data.get('assigneeIds', []).removeAll([pid()]);
-          return isTaskPerson()
+          // First what tells it from every other change: those go on to assigneeEdit().
+          return hasPid() && !(pid() in data().assigneeIds)
+            && unassignedOnlyMe(resource.data.get('assigneeIds', []));
+        }
+        function unassignedOnlyMe(before) {
+          let left = before.removeAll([pid()]);
+          return pid() in before
             && !wasDeleted()
             && resource.data.get('archived', false) == false
             && projectActive()
@@ -920,7 +979,8 @@ service cloud.firestore {
             && data().get('responsibleIds', []) == (left.size() > 0 ? left : [resource.data.creatorId]);
         }
 
-        allow update: if editorUpdate() || editorRestore() || assigneeUpdate() || unassignSelf()
+        // unassignSelf() is small and goes first; it also works on a task validTask() refuses.
+        allow update: if editorUpdate() || editorRestore() || unassignSelf() || assigneeEdit()
           || mirrorUpdate();
 
         // Hard delete never: History needs the deleter (soft delete only).
@@ -930,17 +990,17 @@ service cloud.firestore {
         }
 
         // ---------- comments (M2) ----------
-        // Owners, members and the task's assignees (any role, or no role) comment, reply and
-        // react; Viewers who are not assigned do not (A11). Authors edit and soft-delete their
-        // own (no moderation). Threads are one level deep. Reactions: six fixed keys, each
-        // person changes only their own entry, not audited.
+        // Owners, members and the people assigned to the task or to one above it (any role, or no
+        // role) comment, reply and react; Viewers who are not assigned do not (A11). Authors edit
+        // and soft-delete their own (no moderation). Threads are one level deep. Reactions: six
+        // fixed keys, each person changes only their own entry, not audited.
         match /comments/{commentId} {
           function commentPath(id) {
             return /databases/$(database)/documents/projects/$(projectId)/tasks/$(taskId)/comments/$(id);
           }
           function mayComment() {
             let task = get(taskPath(projectId, taskId)).data;
-            return (canEdit(projectId) || (hasPid() && pid() in task.get('assigneeIds', [])))
+            return (canEdit(projectId) || isPersonOf(task))
               && task.get('deletedAt', null) == null
               && task.get('archived', false) == false
               && projectActive();
@@ -1093,7 +1153,7 @@ service cloud.firestore {
               && task.get('archived', false) == false
               && projectActive()
               && (canEdit(projectId)
-                || (hasPid() && pid() in task.get('assigneeIds', [])
+                || (isPersonOf(task)
                   && data().get('commentId', null) is string));
           }
           function live() {

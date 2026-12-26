@@ -172,8 +172,8 @@ import type { TaskDraftFields } from '../domain/task-draft';
  * T3 Task detail (push, tab bar hidden). Everything autosaves (§14.5): each change is one write
  * and one History entry. Offline edits are instant; the short ID shows "Pending" until synced.
  *
- * M2a: rights come from live listeners (role, assignees; E41): Owner and Members edit, assigned
- * people (task-only or Viewers) work on the task, unassigned Viewers read (12.1). Assignees and
+ * M2a: rights come from live listeners (role, assignees; E41): Owner, Members and the people
+ * assigned to it or above it edit (KD-77), unassigned Viewers read (12.1). Assignees and
  * completion mode, relations with the Blocked badge, "Comments · History" with a composer.
  */
 export function TaskDetailScreen({
@@ -401,7 +401,7 @@ export function TaskDetail({
     onShowComment: () => setTabChoice('comments'),
   });
   // KD-8: images pasted into the notes become attachments (Owners and Members, as the grid).
-  const pasteAttachments = usePasteAttachments(rights.edit ? task : null);
+  const pasteAttachments = usePasteAttachments(rights.full ? task : null);
   const [tabChoice, setTabChoice] = React.useState<ActivityTab | null>(null);
   const [highlight, setHighlight] = React.useState<{
     group?: RelationGroupKey;
@@ -487,7 +487,7 @@ export function TaskDetail({
         me: pid,
       }),
   });
-  const repeatEditable = rights.edit && !linked;
+  const repeatEditable = rights.full && !linked;
   // KD-86: its own row under Due date. A new task's draft has none; a done task shows "Next one".
   const showRepeatRow = !draft && !done && (repeatEditable || !!recurrence);
   const repeatText = recurrence ? repeatSummary(recurrence) : M3.repeat.never;
@@ -528,7 +528,7 @@ export function TaskDetail({
           },
         ]
       : []),
-    ...(task.archived || rights.access !== 'full'
+    ...(task.archived || !rights.remove
       ? []
       : [
           {
@@ -538,7 +538,7 @@ export function TaskDetail({
             testID: TestIds.task.menuArchive,
           },
         ]),
-    ...(rights.access === 'full'
+    ...(rights.remove
       ? [
           {
             key: 'delete',
@@ -574,7 +574,7 @@ export function TaskDetail({
   // KD-4: Tags is in Add details; the row shows once the task has tags, like Start date.
   const hasTags = tags.length > 0;
   const addOptions = [
-    ...(!hasTags && project
+    ...(!hasTags && project && (rights.full || Object.keys(project.tags).length > 0)
       ? [
           {
             key: 'tags',
@@ -596,7 +596,7 @@ export function TaskDetail({
     ...(rights.editRelations
       ? [{ key: 'relation', label: CS.relations.addDetailsItem, icon: GitBranch }]
       : []),
-    ...(rights.edit && attachments.attachments.length === 0 && !attachAdding
+    ...(rights.full && attachments.attachments.length === 0 && !attachAdding
       ? [{ key: 'attachment', label: AS.section.addDetailsItem, icon: Paperclip }]
       : []),
     ...(mayLogTime && !showTimeRow
@@ -610,7 +610,6 @@ export function TaskDetail({
         ]
       : []),
   ];
-  // Assigned Viewers and task-only people can log time though they don't edit (12A.1).
   // A new task's draft holds only Tags of these; the rest are offered once it is written.
   const detailsOptions = (
     readOnly ? addOptions.filter((o) => o.key === 'time') : addOptions
@@ -623,6 +622,7 @@ export function TaskDetail({
       hasTime: kind === 'due' ? task.dueHasTime === true : task.startHasTime === true,
       otherMs: kind === 'start' ? due : start,
       repeats: !!recurrence,
+      keepDate: !!recurrence && !rights.full,
     });
 
   const copyChanges = () =>
@@ -641,6 +641,7 @@ export function TaskDetail({
       personal: project.personal,
       isOwner,
       initialIds: task.assigneeIds,
+      cardMemberIds: role === null ? project.memberIds : undefined,
     });
 
   const pendingAssignees = opsForTask(memberOps, task.id);
@@ -660,6 +661,9 @@ export function TaskDetail({
     // F6 (M2b): the first time you assign someone else, offer notifications for their replies.
     const other = result.added.find((p) => p.personId !== pid);
     if (other) requestPriming('assign', other.name);
+    // As after "Unassign me": the task is no longer theirs to see.
+    if (taskOnly && !rights.inherited && result.removed.some((p) => p.personId === pid))
+      router.back();
   };
 
   const showBlockedBy = () => {
@@ -932,7 +936,7 @@ export function TaskDetail({
               className="mt-2"
               icon={Archive}
               actions={
-                rights.access === 'full'
+                rights.remove
                   ? [
                       {
                         label: T.detail.unarchive,
@@ -1221,7 +1225,11 @@ export function TaskDetail({
               }
               addRequest={addRequest.subtask}
               onOpen={goTask}
-              onToggle={(sub) => completion.toggle(project, sub, { onlyOwnCompletion: taskOnly })}
+              onToggle={(sub) =>
+                completion.toggle(project, sub, {
+                  onlyOwnCompletion: taskRights({ role, task: sub, pid }).onlyOwnCompletion,
+                })
+              }
               onAdd={(title) => actions.createSubtask(project, task, title, subtasks)}
             />
           ) : null}
@@ -1261,7 +1269,7 @@ export function TaskDetail({
             <AttachmentsSection
               task={task}
               controller={attachments}
-              canAdd={rights.edit}
+              canAdd={rights.full}
               adding={attachAdding}
               onAddingChange={setAttachAdding}
             />
@@ -1277,7 +1285,7 @@ export function TaskDetail({
               ref={editor}
               value={task.description ?? ''}
               readOnly={readOnly}
-              onPasteFiles={draft || readOnly ? undefined : pasteAttachments}
+              onPasteFiles={draft || readOnly || !rights.full ? undefined : pasteAttachments}
               onSave={(text) =>
                 draft ? draft.set({ description: text }) : actions.setDescription(task, text)
               }
@@ -1371,7 +1379,7 @@ export function TaskDetail({
           <TagSheet
             ref={tagSheet}
             tags={project.tags}
-            canCreate={rights.access === 'full'}
+            canCreate={rights.full}
             onCreate={(name, color) => createTag(project, { name, color })}
             onApply={(ids) =>
               draft ? draft.set({ tagIds: [...ids] }) : actions.setTags(task, project, ids)
