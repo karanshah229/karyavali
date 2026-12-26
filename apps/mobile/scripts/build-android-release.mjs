@@ -191,6 +191,8 @@ run(
     '--no-daemon',
     `-PreactNativeArchitectures=${ARCHS}`,
     ...(isPhone ? ['-Pexpo.useLegacyPackaging=true'] : []),
+    // Extra arguments for this build only, separated by spaces (time-android-build.mjs).
+    ...(process.env.KARYAVALI_GRADLE_ARGS?.split(' ').filter(Boolean) ?? []),
     isWindows ? `"-Dorg.gradle.jvmargs=${jvmArgs}"` : `-Dorg.gradle.jvmargs=${jvmArgs}`,
   ],
   {
