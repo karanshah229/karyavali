@@ -35,6 +35,7 @@ KV_TOUR_STEPS=delete-account,delete-account-confirm npm run screenshots   # only
 
 All three scripts always restore the device's font scale and dark mode, force-stop the app, and
 leave the phone awake on the home screen. On a physical phone they hold the lock for the whole run.
+They stop when the installed app is not a dev build (`karyavali-dev`): the live app has the same package name.
 
 ## Requirements
 
