@@ -253,6 +253,8 @@ const failures = [];
 let checked = 0;
 
 async function check(page, screen, theme, size) {
+  // A page just loaded is empty until the session is known, which can take longer than the wait below.
+  await page.waitForFunction(() => document.body.innerText.trim() !== '');
   // Let data, fonts and the open animation settle.
   await page.waitForTimeout(1500);
   await page.screenshot({ path: path.join(out, `${screen}-${theme}-${size}.png`) });

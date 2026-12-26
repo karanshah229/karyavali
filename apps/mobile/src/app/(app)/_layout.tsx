@@ -36,10 +36,14 @@ export default function AppLayout() {
 
 /** The tab shell (Settings is a tab, D3) plus task detail over it. */
 function Shell() {
+  // Opens the last-used tab (My Tasks the first time) and remembers tab switches (ux-spec S1).
+  const open = useTabMemory();
+  return open ? <ShellScreens /> : <View className="flex-1 bg-background" />;
+}
+
+function ShellScreens() {
   const { colors } = useColorScheme();
   useSignedInEffects();
-  // Opens the last-used tab (My Tasks the first time) and remembers tab switches (ux-spec S1).
-  useTabMemory();
   return (
     <>
       <Stack

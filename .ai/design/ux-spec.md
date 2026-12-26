@@ -887,7 +887,7 @@ States: no results → "No countries match "{q}"".
 | Title | Text | "Your profile" | Heading |
 | Body | Text | "Your name and photo are shown to people you work with." | — |
 | Avatar | 96 pt circle | Initials of the typed name, else person glyph | Tap = same as "Add photo" |
-| Avatar action | Text button | "Add photo" / "Change photo" | Menu: "Take photo", "Choose photo", "Remove photo" (if set). Uses the system photo picker (no library permission needed). Camera permission asked only on "Take photo". Square crop step. |
+| Avatar action | Text button | "Add photo" / "Change photo" | Menu (the same sheet as "Add attachment", 12.4.5): "Take photo", "Choose photo", "Remove photo" (if set). Uses the system photo picker (no library permission needed). Camera permission asked only on "Take photo". Square crop step. |
 | Name | Text field, label above | "Name" | `textContentType=name`, words capitalised, max 40 characters, autofocus |
 | Bottom (keyboard-attached) | Primary button | "Done" | Disabled until the trimmed name is not empty |
 
