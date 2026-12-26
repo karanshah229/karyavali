@@ -20,6 +20,7 @@ import { useBulkMove } from './use-bulk-move';
 import { useBulkNudge } from './use-bulk-nudge';
 import { useBulkPeople } from './use-bulk-people';
 import { useBulkRun } from './use-bulk-run';
+import { useBulkShare } from './use-bulk-share';
 
 import type { BulkTask } from '../data/bulk-write';
 import type { Selection } from '../selection';
@@ -55,6 +56,7 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
     [ids, itemOf],
   );
   const nudge = useBulkNudge({ items, stop: selection.stop });
+  const share = useBulkShare({ items, stop: selection.stop });
   const move = useBulkMove({ items, selection, tasksIn });
   const copy = useBulkCopy({ items, selection, tasksIn });
   const link = useBulkLink({ items, selection });
@@ -110,6 +112,7 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
     allowed: {
       ...allowed,
       nudge: nudge.allowed,
+      share: share.allowed,
       move: move.allowed,
       copy: copy.allowed,
       link: link.allowed,
@@ -122,6 +125,7 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
       only ? single.move(only.task, columnId, selection.stop) : run('status', items, { columnId }),
     assign: () => (only ? people.pickForOne(only) : people.pick(items)),
     nudge: nudge.nudge,
+    share: share.open,
     move: move.pick,
     copy: copy.open,
     link: link.pick,
@@ -141,6 +145,7 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
         {people.element}
         {fields.element}
         {nudge.element}
+        {share.element}
         {move.element}
         {copy.element}
         {link.element}

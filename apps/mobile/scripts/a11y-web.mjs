@@ -59,14 +59,16 @@ const sub = (pathname) => (page) => page.goto(`${page.kv.project}${pathname}`);
 /** Opens a sheet on top of another screen. */
 const then = (open, name) => async (page) => {
   await open(page);
-  await page.getByRole('button', { name }).first().click();
+  // Visible: a tab that was open before keeps its own Filter in the page.
+  await page.getByRole('button', { name }).filter({ visible: true }).first().click();
   await page.getByRole('dialog').first().waitFor();
 };
 
 /** "/" opens the tab used last, so My Tasks is chosen in the tab bar. */
 const myTasks = async (page) => {
   await page.goto(page.kv.url);
-  await page.getByRole('link', { name: 'My Tasks' }).filter({ visible: true }).first().click();
+  await page.getByRole('link', { name: 'My Tasks' }).filter({ visible: true }).first().click(); // The tab from before is gone, with its own Filter and Sort.
+  await page.getByTestId('my-tasks.filter-button').filter({ visible: true }).waitFor();
 };
 
 /** KD-90: a Filter sheet with its Project choices open. */
@@ -125,7 +127,7 @@ const selectingIn = (list) => async (page) => {
 
 const SCREENS = {
   'my-tasks': myTasks,
-  'my-tasks-filter': then(myTasks, 'Filter'),
+  'my-tasks-filter': then(myTasks, /^Filter/),
   'my-tasks-filter-project': projectChoices(myTasks),
   'my-tasks-sort': then(myTasks, /^Sort/),
   projects: route('/projects'),
@@ -210,6 +212,11 @@ const SCREENS = {
   'select-export': async (page) => {
     await selectingThen(page, 'bulk.export');
     await page.getByTestId('export.sheet').waitFor();
+  },
+  // KD-89: one WhatsApp message for the ticked tasks.
+  'select-share': async (page) => {
+    await selectingThen(page, 'bulk.share');
+    await page.getByTestId('share.sheet').waitFor();
   },
   'project-menu': then(view('List'), 'More'),
   'project-filter': then(view('List'), 'Filter'),
@@ -317,7 +324,11 @@ try {
 
   const page = await signIn(context, server.url, 4);
   await page.getByRole('link', { name: 'Projects' }).click();
-  await page.getByRole('button', { name: /^Tour board/ }).click();
+  // The newest: every full run of the tour's data steps leaves one.
+  await page
+    .getByRole('button', { name: /^Tour board/ })
+    .first()
+    .click();
   await page.waitForURL(/\/project\//);
   page.kv = {
     url: server.url,

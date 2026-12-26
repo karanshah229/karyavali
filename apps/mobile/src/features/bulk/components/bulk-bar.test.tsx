@@ -22,6 +22,8 @@ jest.mock('../data/bulk-pins', () => ({ pinMany: jest.fn() }));
 jest.mock('../hooks/use-bulk-move', () => ({
   useBulkMove: () => ({ allowed: false, pick: jest.fn(), element: null }),
 }));
+const mockShare = { allowed: false, open: jest.fn(), element: null };
+jest.mock('../hooks/use-bulk-share', () => ({ useBulkShare: () => mockShare }));
 jest.mock('../hooks/use-bulk-export', () => ({
   useBulkExport: () => ({ allowed: false, open: jest.fn(), element: null }),
 }));
@@ -153,6 +155,15 @@ beforeEach(() => {
 });
 
 describe('BulkBar (KD-48)', () => {
+  it('shares several tasks from More, also for a Viewer (KD-89)', async () => {
+    mockShare.allowed = true;
+    await render(setup([theirs('a'), theirs('b')]).element);
+    await fireEvent.press(screen.getByTestId(T.more));
+    await fireEvent.press(screen.getByTestId(T.share));
+    expect(mockShare.open).toHaveBeenCalledTimes(1);
+    mockShare.allowed = false;
+  });
+
   it('says how many are selected and that the list is filtered', async () => {
     const { element } = setup([mine('a'), mine('b')], { shown: 2, total: 9 });
     await render(element);

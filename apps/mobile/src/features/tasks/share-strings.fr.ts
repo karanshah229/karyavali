@@ -41,4 +41,23 @@ export const fr: Translation<ShareStrings> = {
     openInApp: 'Ouvrir dans Karyavali : {appLink}',
     install: 'Installez Karyavali et connectez-vous avec ce numéro pour la voir : {appLink}',
   },
+  list: {
+    tasks: '{n} tâches',
+    tasksOne: '{n} tâche',
+    messages: '{n} messages',
+    messagesOne: '{n} message',
+    split: 'Trop long pour un seul message WhatsApp : envoyé en messages numérotés.',
+    shortened: 'Les titres très longs sont raccourcis.',
+    nobody:
+      '{n} tâches ne sont attribuées à personne d’autre. Seul « Envoyer sans choisir de personne » les inclut.',
+    nobodyOne:
+      '{n} tâche n’est attribuée à personne d’autre. Seul « Envoyer sans choisir de personne » l’inclut.',
+    nextPart: 'Suivant : {name}, message {part} sur {parts}',
+    nextChat: 'Suivant : message {part} sur {parts}',
+    forYou: '{n} tâches pour vous dans Karyavali',
+    forYouOne: '{n} tâche pour vous dans Karyavali',
+    anyone: '{n} tâches dans Karyavali',
+    anyoneOne: '{n} tâche dans Karyavali',
+    install: 'Installez Karyavali et connectez-vous avec ce numéro pour les voir : {appLink}',
+  },
 };
