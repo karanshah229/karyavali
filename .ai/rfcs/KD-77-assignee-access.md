@@ -1,7 +1,7 @@
 # KD-77 · What an assignee can see and edit
 
 **Task:** KD-77, and KD-79 (Projects list) · **Status:** In progress · **Started:** 2026-12-25 · **PR:** #42 · **Approved:** 2026-12-25
-(slices 1 and 3; slice 2 waits for one confirmation, see section 8)
+(slices 1 and 3), 2026-12-26 (slice 2, see section 8)
 
 ## 1. Problem
 
@@ -65,16 +65,19 @@ Pictures: [mockups](KD-77-assignee-access/mockup.png).
 | Change Status, tick checklist, comment, attach in a comment | Yes | Yes, **on subtasks too** |
 | Edit title, notes, dates, priority, tags, checklist items | No | **Yes** |
 | Add subtasks | No | **Yes** |
-| Delete or archive | No | **Only subtasks they created** |
-| Change who is assigned | No, only "Unassign me" | No, only "Unassign me" |
+| Change who is assigned, seeing the names of the project's people | No, only "Unassign me" | **Yes** |
+| Archive, unarchive and delete, also the task they were given | No | **Yes** |
+| Restore a deleted task | No | No, Owners and Members |
 | Move to another project, relations, repeat, custom fields, cover | No | No |
+| Anyone / Everyone completes, create tags, log time on a task assigned to someone else | No | No |
 
-Changing who is assigned stays with Members because it lets new people into the project's tasks. "Unassign me" shows only
-on the task that is really assigned to me.
+"Unassign me" shows only on the task that is really assigned to me. The due date of a repeating task can be changed but
+not removed, because removing it stops the repeat.
 
 ### What stays private
 
-Other tasks, the member list, the project's History, project settings and Deleted tasks. A related task they cannot open
+Other tasks, the member list (roles, who was invited, phone numbers), the project's History, project settings and Deleted
+tasks. A related task they cannot open
 still reads "A task you can't see". Seeing a subtask through its parent sends no notifications; they come only for tasks
 assigned to me or where I am mentioned.
 
@@ -91,8 +94,14 @@ app, so this is at most 100 ids.
   needs one new index.
 
 **Security rules.** `canReadTaskDoc` also accepts `inheritedIds`, on the same document, so no extra read per task. A new
-`assigneeEdit()` allows the fields in the table above and nothing else. Comments, attachments and `storage.rules` use the
-same check.
+`assigneeEdit()` allows the fields in the table above and nothing else, and `assigneeCreates()` a plain subtask below a task
+they are assigned to. `responsibleIds` must follow the assignees, so nobody gets access without being assigned. Comments
+and attachments in them use the same check; `storage.rules` already do for reading.
+
+**Choosing people.** No new data and no new right to read. `projectCards.memberIds`, which an assignee can already read,
+says who is in the project, and `peoplePublic` has their names. The picker loads them when it opens, shows no roles, and
+leaves out people who have no name yet, because only a masked number is known of them. Someone assigned this way sees that
+task and its subtasks, nothing else.
 
 **Functions.** Nudge decides who may nudge from `assigneeIds`; it follows the new check. Exports, the Inbox and the
 project card (`projectCards.accessIds`) are checked in slice 1 so that inherited access adds nothing there by accident.
@@ -120,8 +129,10 @@ run. Someone who was just unassigned can still open a subtask during that short 
 
 ## 6. Open questions
 
-1. Can an assignee change who is assigned to the task or its subtasks? **[no, only Members can]**
-2. Can an assignee delete or archive? **[only subtasks they created, never the task they were given]**
+All answered, see section 8.
+
+1. Can an assignee change who is assigned to the task or its subtasks? **[yes]**
+2. Can an assignee delete or archive? **[yes, also the task they were given]**
 3. In Projects, should these projects sit in the same list or in their own section, "Shared with me"? **[the same list,
    with a person icon]**
 
@@ -145,23 +156,23 @@ The owner answered the three questions on KD-77 on 2026-12-25.
 
 - **Questions 1 and 2** (change who is assigned; delete or archive): "If they have edit permission, then yes."
   Read as: an assignee may edit the task and its subtasks, so they may also do both, on the task they were given too.
-  This replaces the rows "Delete or archive" and "Change who is assigned" in section 3, and the defaults in section 6.
-  The other reading, "only with an edit role in the project", would leave both to Owners and Members. **Slice 2 waits until
-  the owner confirms the reading on the ticket**, because the first one lets an assignee bring more people to a task and
-  shows them the names of the people in the project.
+- **Confirmed on 2026-12-26.** Asked whether an assignee, who can edit the task, may therefore also change who is assigned
+  and delete or archive it, including the task they were given: "If they have edit permission on task yes". Section 3 has
+  the result. Restoring a deleted task stays with Owners and Members (KD-58).
 - **Question 3:** the same Projects list, with an icon.
-- Slices 1 and 3 don't depend on this and go ahead. Slice 1 starts after KD-59, which changes the same security rules.
 
 ## 9. Progress
 
 | # | Subtask | Status | Released in | Notes |
 |---|---|---|---|---|
-| 1 | KD-77 | Next, after KD-59 | | |
-| 2 | KD-77 | Waits for the owner's confirmation | | |
-| 3 | KD-79 | To do | | |
+| 1 | KD-77 | On main | | Seeing the subtasks, `inheritedIds` |
+| 2 | KD-77 | In progress | | Branch `kd77/assignee-edit` |
+| 3 | KD-79 | On main | | |
 
 ## Changelog
 
 - 2026-12-25 · Draft opened and sent for review.
 - 2026-12-25 · Owner's answers recorded in section 8; slices 1 and 3 approved.
 - 2026-12-25 · Notes explaining why a task or project is visible left out, after the owner's KD-80.
+- 2026-12-26 · The owner confirmed that an assignee may change who is assigned, archive and delete. Sections 3, 4, 6 and 8
+  say so, and how the names of the project's people are shown.
