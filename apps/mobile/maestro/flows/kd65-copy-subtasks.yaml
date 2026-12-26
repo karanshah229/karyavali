@@ -1,0 +1,104 @@
+# KD-65: Make a copy of a task with subtasks. The copy stays (it used to vanish again when the server
+# refused it) and has its subtasks. KD-84: tasks added one right after another keep their order.
+appId: com.karyavali.app
+name: KD-65 - Make a copy with subtasks
+tags:
+  - m3
+  - task
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Copy subs ${RUN}'
+      KEY: 'S${RUNKEY}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Aa ${RUN}'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Bb ${RUN}'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Cc ${RUN}'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Dd ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- waitForAnimationToEnd
+# KD-84: in the order they were added.
+- assertVisible:
+    text: 'Bb ${RUN}.*'
+    below:
+      text: 'Aa ${RUN}.*'
+- assertVisible:
+    text: 'Cc ${RUN}.*'
+    below:
+      text: 'Bb ${RUN}.*'
+- takeScreenshot: kd84-01-order
+
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Aa ${RUN}'
+- scrollUntilVisible:
+    element:
+      id: 'task.add-details'
+    direction: DOWN
+- tapOn:
+    id: 'task.add-details'
+- tapOn: 'Subtask'
+- extendedWaitUntil:
+    visible:
+      id: 'task.add-subtask-input'
+    timeout: 10000
+- inputText: 'Sub ${RUN}'
+- pressKey: Enter
+- scrollUntilVisible:
+    element: 'Sub ${RUN}.*'
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: 'task.more'
+- tapOn:
+    id: 'task.menu-copy'
+- extendedWaitUntil:
+    visible:
+      id: 'copy.include-subtasks'
+    timeout: 20000
+- takeScreenshot: kd65-01-sheet
+- tapOn:
+    id: 'copy.create'
+- extendedWaitUntil:
+    notVisible:
+      id: 'copy.sheet'
+    timeout: 15000
+# The server has had time to refuse it; the copy must still be here, with its subtask.
+- scrollUntilVisible:
+    element:
+      id: 'task.relations-group-.*'
+    direction: DOWN
+    timeout: 30000
+- scrollUntilVisible:
+    element: 'Sub ${RUN}.*'
+    direction: UP
+    timeout: 15000
+- takeScreenshot: kd65-02-copy
+- repeat:
+    while:
+      notVisible:
+        id: 'project.screen'
+    times: 4
+    commands:
+      - back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- runFlow: ../subflows/m1/archive-project.yaml
