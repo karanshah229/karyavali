@@ -6,6 +6,7 @@ import { SAVED_FILTER_LIST_MAX } from '@karyavali/shared';
 
 import { EmptyRow } from '@/components/empty-state';
 import { ListRow, ListSection } from '@/components/list-row';
+import { SheetSearchFocus } from '@/components/options-sheet-search';
 import { PersonAvatar } from '@/components/person-avatar';
 import { SearchField } from '@/components/search-filter-bar/search-field';
 import { Icon } from '@/components/ui/icon';
@@ -143,6 +144,8 @@ function PickSection({
 }) {
   const [expanded, setExpanded] = React.useState(false);
   const [search, setSearch] = React.useState('');
+  const searchBox = React.useRef<React.ComponentRef<typeof View>>(null);
+  const onSearchFocus = React.use(SheetSearchFocus);
   const [wasOpen, setWasOpen] = React.useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
@@ -181,11 +184,13 @@ function PickSection({
         }
       />
       {expanded && searchable ? (
-        <View className="px-gutter pb-3">
+        <View ref={searchBox} collapsable={false} className="px-gutter pb-3">
           <SearchField
             testID={testIDs.search}
             value={search}
             onChangeText={setSearch}
+            onFocus={() => onSearchFocus(searchBox.current)}
+            onBlur={() => onSearchFocus(null)}
             placeholder={searchLabel}
             plainText
           />

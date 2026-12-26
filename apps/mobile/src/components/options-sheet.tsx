@@ -9,6 +9,8 @@ import { SheetFooter, SheetHeader, type SheetHeaderAction } from '@/components/u
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 
+import { offsetIn, SheetSearchFocus, type Measurable } from './options-sheet-search';
+
 /**
  * The one scaffold of the Filter and Sort sheets (audit F23 and P17, KD-10.7; ux-spec 9.9, J4):
  * `SheetHeader` with the title on the left, a scrolling body of sections on the raised sheet
@@ -43,10 +45,31 @@ export function OptionsSheet({
     if (open) ref.current?.present();
     else ref.current?.dismiss();
   }, [open]);
+
+  const scroll = React.useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const top = React.useRef<React.ComponentRef<typeof View>>(null);
+  const searchBox = React.useRef<Measurable | null>(null);
+  // Again when the body gets shorter: the keyboard comes up after the focus.
+  const showSearchBox = React.useCallback(() => {
+    if (!top.current || !searchBox.current) return;
+    offsetIn(top.current, searchBox.current, (y) =>
+      scroll.current?.scrollTo({ y: Math.max(0, y - 8), animated: true }),
+    );
+  }, []);
+  const onSearchFocus = React.useCallback(
+    (box: Measurable | null) => {
+      searchBox.current = box;
+      showSearchBox();
+    },
+    [showSearchBox],
+  );
+
   return (
     <Sheet ref={ref} onDismiss={onClose} maxHeight={0.85} accessibilityLabel={title}>
       <SheetHeader title={title} action={done} />
       <ScrollView
+        ref={scroll}
+        onLayout={showSearchBox}
         keyboardShouldPersistTaps="handled"
         testID={testID}
         style={{ flexShrink: 1 }}
@@ -58,7 +81,8 @@ export function OptionsSheet({
           paddingBottom: footer ? 16 : insets.bottom + 16,
         }}
       >
-        {children}
+        <View ref={top} collapsable={false} className="absolute left-0 top-0" />
+        <SheetSearchFocus value={onSearchFocus}>{children}</SheetSearchFocus>
       </ScrollView>
       {footer}
     </Sheet>
