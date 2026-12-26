@@ -27,7 +27,7 @@ Single home for all product, design, architecture and decision docs. Working nam
 - [features/whatsapp-share.md](features/whatsapp-share.md) — share a task via WhatsApp
 - [features/planner-comparison.md](features/planner-comparison.md) — what to learn from Microsoft Planner (KD-46, proposals only)
 - [features/bulk-actions.md](features/bulk-actions.md) — bulk actions on selected tasks (KD-48, proposals only)
-- [engineering/decoupled-ui-plan.md](engineering/decoupled-ui-plan.md) — plan to split a shared core from separate phone, web and desktop UIs (KD-50, draft)
+- [rfcs/KD-51-decouple-ui.md](rfcs/KD-51-decouple-ui.md) — RFC: one shared core with separate phone, web and desktop UIs (KD-51, in review)
 - [process/decision-conflicts.md](process/decision-conflicts.md) — conflicts found and resolved
 - [process/open-questions.md](process/open-questions.md) — things still to settle
 - [rfcs/README.md](rfcs/README.md) — how big features go from a task tagged RFC to approved slices
