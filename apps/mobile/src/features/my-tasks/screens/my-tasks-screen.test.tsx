@@ -128,6 +128,13 @@ describe('MyTasksScreen (T1)', () => {
     expect(screen.getByTestId(TestIds.myTasksList.skeleton)).toBeOnTheScreen();
   });
 
+  it('keeps the skeleton while only completed tasks are there', async () => {
+    setup([makeTask({ id: 'd', statusCategory: 'done', updatedAt: ts(Date.now()) })], true);
+    await render(<MyTasksScreen />);
+    expect(screen.getByTestId(TestIds.myTasksList.skeleton)).toBeOnTheScreen();
+    expect(screen.queryByText(/^Completed today/)).toBeNull();
+  });
+
   it('lists tasks in sections with the project name on rows', async () => {
     setup([
       makeTask({ id: 'a', title: 'Pay rent', dueAt: ts(new Date(2020, 0, 1, 12).getTime()) }),

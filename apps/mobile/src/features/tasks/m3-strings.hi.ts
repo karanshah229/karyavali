@@ -51,7 +51,6 @@ export const hi: Translation<M3Strings> = {
   },
   repeat: {
     row: 'दोहराएँ',
-    addDetailsItem: 'दोहराएँ',
     title: 'दोहराएँ',
     never: 'कभी नहीं',
     daily: 'हर दिन',

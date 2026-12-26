@@ -532,6 +532,8 @@ export const TestIds = {
     menu: 'project.menu',
     viewBoard: 'project.view-board',
     viewList: 'project.view-list',
+    /** The search row, or the selection bar, and the notes under it. */
+    subHeader: 'project.sub-header',
     sortedNote: 'project.sorted-note',
     archivedNote: 'project.archived-note',
     viewerNote: 'project.viewer-note',
@@ -1085,16 +1087,14 @@ export const TestIds = {
     error: (logId: string) => `time.error-${slug(logId)}`,
     skeleton: 'time.skeleton',
   },
-  /** M3: T21 Repeat and T22 Custom repeat inside T5 (12A.14), and the T3 repeat lines. */
+  /** M3: T21 Repeat and T22 Custom repeat (12A.14), the T3 Repeat row (KD-86) and "Next one" line. */
   repeat: {
-    row: 'date-picker.repeat-row',
     stopsNote: 'date-picker.repeat-stops-note',
     screen: 'repeat.screen',
     option: (key: 'never' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly' | 'custom') =>
       `repeat.option-${key}`,
     basis: (key: 'due' | 'completion') => `repeat.basis-${key}`,
     setsTodayNote: 'repeat.sets-today-note',
-    back: 'repeat.back',
     done: 'repeat.done',
     customScreen: 'repeat-custom.screen',
     customSummary: 'repeat-custom.summary',
@@ -1109,9 +1109,8 @@ export const TestIds = {
     customEndCount: 'repeat-custom.end-count',
     customDone: 'repeat-custom.done',
     customBack: 'repeat-custom.back',
-    taskLine: 'task.repeat-line',
+    taskRow: 'task.repeat-row',
     nextOccurrence: 'task.next-occurrence',
-    addDetails: 'task.add-details-repeat',
     cardIcon: 'card.repeat-icon',
   },
   /** M3: presence pill in the T3 nav bar (12A.16). */

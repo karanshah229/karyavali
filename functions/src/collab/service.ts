@@ -275,6 +275,9 @@ export async function mirrorRelation(
     ]);
     // KD-62: a move took this side away before the event came; it has seen to the other side.
     if (!task.exists || !own.exists) return false;
+    // KD-85: off because its task is deleted, not removed by a person.
+    if (own.get('otherSideHidden') === true || existing.get('otherSideHidden') === true)
+      return false;
     if (own.get('type') !== relation.type) return false;
     if ((own.get('deletedAt') == null) !== (relation.deletedAt == null)) return false;
     const type = inverseRelation(relation.type as RelationType);

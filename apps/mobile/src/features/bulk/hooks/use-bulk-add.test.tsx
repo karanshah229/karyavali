@@ -104,8 +104,15 @@ const item = (id: string, patch: Partial<TaskDoc> = {}, o: Partial<BulkTask> = {
 });
 const selection = createSelection();
 
+/** Tasks on this phone that are not ticked. */
+let others: TaskDoc[] = [];
+
 function Harness({ items, which }: { items: readonly BulkTask[]; which: 'copy' | 'link' }) {
-  const copy = useBulkCopy({ items, selection, tasksIn: () => items.map((i) => i.task) });
+  const copy = useBulkCopy({
+    items,
+    selection,
+    tasksIn: () => [...items.map((i) => i.task), ...others],
+  });
   const link = useBulkLink({ items, selection });
   const { allowed, element } = which === 'copy' ? copy : link;
   return (
@@ -127,6 +134,7 @@ const ref = (taskId: string, projectId = home.id) => ({ projectId, taskId });
 beforeEach(() => {
   jest.clearAllMocks();
   mockOnline = true;
+  others = [];
   mockProjects = [home, garden];
   useAuthStore.setState({ pid: 'me' });
   start.mockImplementation((_r: unknown, _again: unknown, onId: (id: string) => void) => {
@@ -169,6 +177,45 @@ describe('Make a copy of many (KD-63)', () => {
       tasks: [ref('a'), ref('c')],
       copy: { subtasks: false },
     });
+  });
+
+  it('offers what only a subtask that is not ticked has (KD-65)', async () => {
+    others = [
+      makeTask({
+        id: 's',
+        parentId: 'a',
+        ancestorIds: ['a'],
+        assigneeIds: ['zed'],
+        checklist: [{ id: 'k', text: 'Buy', done: false }] as TaskDoc['checklist'],
+      }),
+    ];
+    await open('copy', [item('a', { subtaskCount: 1 }), item('b')]);
+    expect(screen.getByTestId(T.copy.includeAssignees)).toHaveTextContent(/get access/);
+    await fireEvent.press(screen.getByTestId(T.copy.includeChecklist));
+    await fireEvent.press(screen.getByTestId(T.copy.includeSubtasks));
+    expect(screen.queryByTestId(T.copy.includeChecklist)).toBeNull();
+    expect(screen.queryByTestId(T.copy.includeAssignees)).toBeNull();
+    await fireEvent.press(screen.getByTestId(T.copy.includeSubtasks));
+    await fireEvent.press(screen.getByTestId(T.copy.create));
+    expect(request()).toMatchObject({
+      copy: { subtasks: true, checklist: false, assignees: false },
+    });
+  });
+
+  it('offers the choices when subtasks are not on this phone, not without subtasks', async () => {
+    await open('copy', [item('a', { subtaskCount: 1 }), item('b')]);
+    expect(screen.getByTestId(T.copy.includeChecklist)).toBeOnTheScreen();
+    expect(screen.getByTestId(T.copy.includeAssignees)).toHaveTextContent(/get access/);
+    await fireEvent.press(screen.getByTestId(T.copy.includeSubtasks));
+    expect(screen.queryByTestId(T.copy.includeChecklist)).toBeNull();
+    expect(screen.queryByTestId(T.copy.includeAssignees)).toBeNull();
+  });
+
+  it('offers neither when all subtasks are here and have none', async () => {
+    others = [makeTask({ id: 's', parentId: 'a', ancestorIds: ['a'] })];
+    await open('copy', [item('a', { subtaskCount: 1 }), item('b')]);
+    expect(screen.queryByTestId(T.copy.includeChecklist)).toBeNull();
+    expect(screen.queryByTestId(T.copy.includeAssignees)).toBeNull();
   });
 
   it('says what is skipped, and copies tasks of several projects, seen ones too', async () => {

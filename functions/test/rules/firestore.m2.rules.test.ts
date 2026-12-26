@@ -764,6 +764,47 @@ describe('M2 relations', () => {
     );
   });
 
+  it("otherSideHidden is the server's: nobody writes it, on a deleted task or a live one (KD-85)", async () => {
+    const asServer = (f: (db: Firestore) => Promise<void>) =>
+      env.withSecurityRulesDisabled((ctx) => f(ctx.firestore() as unknown as Firestore));
+    const change = (by: string) => replaceServerTime(changeRelationType('blocks', by), ts);
+    const remove = (by: string) => replaceServerTime(removeRelation(by), ts);
+    const stamp = (by: string) => ({ lastModifiedBy: by, updatedAt: ts });
+    const at = (by: string) => lref(as(by), 'T1', 'P__T3');
+
+    // A live task: not added, alone or with an allowed change, nor on a new relation.
+    for (const by of ['alice', 'bob']) {
+      await assertFails(updateDoc(at(by), { otherSideHidden: true, ...stamp(by) }));
+      await assertFails(updateDoc(at(by), { ...change(by), otherSideHidden: true }));
+      const r = rel(by, { otherTaskId: 'T4' });
+      await assertFails(setDoc(lref(as(by), 'T3', r.id), { ...r.relation, otherSideHidden: true }));
+      await assertFails(
+        setDoc(lref(as(by), 'T3', r.id), { ...r.relation, otherSideHidden: false }),
+      );
+    }
+
+    // On the doc, the task deleted: no change at all, and it can't be taken off.
+    const refused = async () => {
+      for (const by of ['alice', 'bob']) {
+        await assertFails(updateDoc(at(by), change(by)));
+        await assertFails(updateDoc(at(by), remove(by)));
+        await assertFails(updateDoc(at(by), { otherSideHidden: false, ...stamp(by) }));
+        await assertFails(updateDoc(at(by), { otherSideHidden: deleteField(), ...stamp(by) }));
+        await assertFails(updateDoc(at(by), { ...remove(by), otherSideHidden: deleteField() }));
+      }
+    };
+    await asServer(async (db) => {
+      await updateDoc(lref(db, 'T1', 'P__T3'), { otherSideHidden: true });
+      await updateDoc(doc(db, 'projects/P/tasks/T1'), { deletedAt: new Date() });
+    });
+    await refused();
+    // Restored, for the moment until the server has taken it off: the same.
+    await asServer((db) => updateDoc(doc(db, 'projects/P/tasks/T1'), { deletedAt: null }));
+    await refused();
+    await asServer((db) => updateDoc(lref(db, 'T1', 'P__T3'), { otherSideHidden: deleteField() }));
+    await assertSucceeds(updateDoc(at('bob'), remove('bob')));
+  });
+
   it('readable like the task (assignees included)', async () => {
     await assertSucceeds(getDocs(collection(as('carol'), 'projects/P/tasks/T1/links')));
     await assertSucceeds(getDoc(lref(as('vera'), 'T1', 'P__T3')));

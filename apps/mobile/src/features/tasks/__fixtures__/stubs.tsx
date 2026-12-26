@@ -14,7 +14,8 @@ const Press = ({ children, onPress, testID }: P) => (
 
 /** components/ui/alert-dialog without Reanimated or portals. */
 export const alertDialogStub = {
-  AlertDialog: ({ children, open }: P) => (open ? <View>{children}</View> : null),
+  // Closed, the real one is still an empty view: it counts as a child of a column with a gap.
+  AlertDialog: ({ children, open }: P) => <View>{open ? children : null}</View>,
   AlertDialogContent: Pass,
   AlertDialogHeader: Pass,
   AlertDialogTitle: Words,

@@ -48,6 +48,26 @@ export function installApk(serial, apk) {
 }
 
 /**
+ * Tests run only against karyavali-dev. The live app has the same package name, so when an install
+ * fails it can still be on the phone, and a test would then sign in on the live server.
+ */
+export function assertDevApp(adb, serial) {
+  const apk = adb
+    .shell('pm', 'path', APP_ID)
+    .split('\n')
+    .map((line) => line.trim().replace(/^package:/, ''))
+    .find((path) => path.endsWith('/base.apk'));
+  if (!apk) throw new Error(`${APP_ID} is not installed on ${serial}. Pass --apk <path>.`);
+  const count = adb
+    .shell(`unzip -p '${apk}' resources.arsc | grep -c karyavali-dev || true`)
+    .trim();
+  if (!/^[1-9]\d*$/.test(count))
+    throw new Error(
+      `The app on ${serial} is not a dev build (karyavali-dev). Tests never run on the live app: install a dev APK first.`,
+    );
+}
+
+/**
  * Runs fn({ serial, adb, isEmulator }) on the chosen device. Physical phones: holds the shared
  * phone lock (waiting politely, refreshed by the helper) unless KARYAVALI_PHONE_LOCK_HELD=1
  * (an outer script already holds it). Afterwards the phone is woken and left on the home screen.
@@ -67,8 +87,7 @@ export async function withTarget(opts, purpose, fn) {
     // guard (rightly) treats as a foreign window. Home is a key press, nothing in that app is touched.
     if (!isEmulator) adb.goHome();
     if (opts.apk) installApk(serial, opts.apk);
-    const installed = adb.shell('pm', 'list', 'packages', APP_ID).includes(`package:${APP_ID}`);
-    if (!installed) throw new Error(`${APP_ID} is not installed on ${serial}. Pass --apk <path>.`);
+    assertDevApp(adb, serial);
     try {
       return await fn({ serial, adb, isEmulator });
     } finally {

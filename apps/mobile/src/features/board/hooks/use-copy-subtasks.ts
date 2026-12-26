@@ -3,15 +3,10 @@ import * as React from 'react';
 import { useBoardTasks, type TaskDoc } from '@/data';
 import { useIsOnline } from '@/hooks/use-network';
 
+import { lacksSubtasks } from '../domain/m3-flows';
+
 /** How long "Make a copy" waits for the server before it goes on with what is stored here. */
 export const COPY_WAIT_MS = 10_000;
-
-/** Fewer subtasks here than the server counted (`subtaskCount`: direct ones, archived included). */
-function lacksSome(task: TaskDoc, subtasks: readonly TaskDoc[]): boolean {
-  const found = new Map<string, number>();
-  for (const t of subtasks) if (t.parentId) found.set(t.parentId, (found.get(t.parentId) ?? 0) + 1);
-  return [task, ...subtasks].some((t) => (t.subtaskCount ?? 0) > (found.get(t.id) ?? 0));
-}
 
 /**
  * The subtasks "Make a copy" takes along (any depth), and whether they are all here (KD-65). What
@@ -51,6 +46,6 @@ export function useCopySubtasks(open: boolean, task: TaskDoc, taskOnly: boolean)
     waiting,
     /** Not waiting any more, and some may be missing. */
     incomplete:
-      active && !waiting && !answered && (loading || !!error || lacksSome(task, subtasks)),
+      active && !waiting && !answered && (loading || !!error || lacksSubtasks([task, ...subtasks])),
   };
 }

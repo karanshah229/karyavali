@@ -169,6 +169,18 @@ export function copyTagsNote(
 }
 
 /**
+ * Subtasks of these tasks are missing here: fewer than the server counted (`subtaskCount`: direct
+ * ones, archived included).
+ */
+export function lacksSubtasks(
+  tasks: readonly Pick<TaskDoc, 'id' | 'parentId' | 'subtaskCount'>[],
+): boolean {
+  const found = new Map<string, number>();
+  for (const t of tasks) if (t.parentId) found.set(t.parentId, (found.get(t.parentId) ?? 0) + 1);
+  return tasks.some((t) => (t.subtaskCount ?? 0) > (found.get(t.id) ?? 0));
+}
+
+/**
  * "People not in {project} get access to this task only." when some assignees of the tasks copied
  * aren't members.
  */

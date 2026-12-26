@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, first-time setup, a project, tasks, mouse
- * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign, KD-60: Due date, Priority, Tags, Pin, KD-61: Nudge, KD-62: the question of Move to project, KD-63: the sheets of Make a copy and Show in another project, KD-64: the sheet of Export; `KV_OLD_FUNCTIONS=1` answers `nudgeTasks` itself, for a project without it; `KV_OLD_RULES=1` leaves out saving many at once and a subtask of an assigned task (KD-77), for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, notes
+ * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign, KD-60: Due date, Priority, Tags, Pin, KD-61: Nudge, KD-62: the question of Move to project, KD-63: the sheets of Make a copy and Show in another project, KD-64: the sheet of Export; `KV_OLD_FUNCTIONS=1` answers `nudgeTasks` itself, for a project without it; `KV_OLD_RULES=1` leaves out saving many at once and a subtask of an assigned task (KD-77), for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, Repeat (KD-86), notes
  * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, photo viewer (KD-55), PDF in the viewer (KD-33), search, reload, history (Back), archive
  * and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
@@ -503,7 +503,7 @@ try {
   const restoreRow = (list, title) =>
     page.locator(`[data-testid^="${list}-tasks.row-"]`, { hasText: title });
   /** Opens Archived or Deleted tasks, ticks these and restores them, then opens the project. */
-  const restoreFrom = async (list, titles) => {
+  const restoreFrom = async (list, titles, { inList = true } = {}) => {
     await page.waitForTimeout(1500);
     await page.goto(`${projectUrl}/${list}`);
     await restoreRow(list, titles[0]).waitFor();
@@ -518,6 +518,7 @@ try {
     await bulk('restore').click();
     for (const title of titles) await restoreRow(list, title).waitFor({ state: 'detached' });
     await page.waitForTimeout(1500);
+    if (!inList) return;
     await page.goto(projectUrl);
     for (const title of titles) await row(title).waitFor();
   };
@@ -1013,6 +1014,34 @@ try {
     await id('task.due-row').getByText('15 Mar').waitFor();
     await shot('task');
   });
+  await step('Repeat has its own row; mouse and keyboard (KD-86)', async () => {
+    const row = id('task.repeat-row');
+    await row.and(page.getByRole('button', { name: 'Repeat, Never' })).waitFor();
+    await row.click();
+    await id('repeat.screen').waitFor();
+    assert.equal(await id('repeat.sets-today-note').count(), 0, 'the task has a due date');
+    await shot('repeat');
+    await id('repeat.option-weekly').click();
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await row.getByText('Every week on Monday').waitFor();
+    assert.match(await id('task.due-row').innerText(), /^Due date\n[^\n]*15 Mar 2027$/);
+    await shot('repeat-row');
+    // Escape changes nothing and gives the row the focus back; Enter opens the sheet again.
+    await row.focus();
+    await page.keyboard.press('Enter');
+    await id('repeat.screen').waitFor();
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute('data-testid') === 'task.repeat-row',
+    );
+    await page.keyboard.press('Enter');
+    await id('repeat.option-never').focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await row.getByText('Never').waitFor();
+    await id('task.due-row').getByText('15 Mar').waitFor();
+  });
   await step('write notes', async () => {
     await id('task.description').click();
     await id('task.description-input').fill('First line\n**bold** words');
@@ -1422,6 +1451,40 @@ try {
       await text('Beta renamed').waitFor();
     },
   );
+  await step(
+    'the relation to a deleted copy goes, and is back when it is restored (KD-85)',
+    async () => {
+      const original = page.url();
+      const row = id(/^task\.relation-(?!hidden|remove|menu)/).filter({
+        hasText: 'Copied with steps',
+      });
+      const nothing = async () => {
+        await id('task.relations-header').waitFor({ state: 'hidden' });
+        assert.equal(await page.getByTestId(/^task\.relation-hidden-/).count(), 0);
+      };
+      await row.click();
+      await page.waitForFunction((from) => location.href !== from, original);
+      await id('task.more').click();
+      await id('task.menu-delete').click();
+      await id('task.delete-confirm').click();
+      await page.waitForTimeout(500);
+      await page.goto(original);
+      await text('Beta renamed').waitFor();
+      await page.waitForTimeout(1500);
+      await nothing();
+      // The server has switched it off as well.
+      await page.waitForTimeout(3000);
+      await page.reload();
+      await text('Beta renamed').waitFor();
+      await page.waitForTimeout(1500);
+      await nothing();
+      // The project is on Board by now: the relation shows that the task is back.
+      await restoreFrom('deleted', ['Copied with steps'], { inList: false });
+      await page.goto(original);
+      await row.waitFor();
+      await shot('relation-restored');
+    },
+  );
   await step('make a copy waits until all subtasks are loaded (KD-65)', async () => {
     const original = page.url();
     await text('Step one').click();
@@ -1497,7 +1560,8 @@ try {
   await step('search finds the task', async () => {
     await page.goto(`${server.url}/search`);
     await page.getByRole('textbox').first().fill('Beta renamed');
-    await page.getByText(project).filter(visible).first().waitFor();
+    // Test user 1 has many projects on karyavali-dev; the newest is found last.
+    await page.getByText(project).filter(visible).first().waitFor({ timeout: 60_000 });
     await shot('search');
   });
   await step('narrow window: bottom bar and sheet', async () => {

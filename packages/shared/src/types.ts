@@ -555,7 +555,8 @@ export type RelationType = (typeof RELATION_TYPES)[number];
  * per pair of tasks on each side; id = relationDocId(otherProjectId, otherTaskId).
  * The client writes one side; onRelationWrite writes the inverse on the other
  * task and maintains blockedByIds / openBlockerIds / openBlockerCount.
- * Removal is a soft delete (`deletedAt`).
+ * Removal is a soft delete (`deletedAt`). When the other task is deleted the server sets
+ * `deletedAt` too, until it is restored (KD-85).
  */
 export interface Relation<TS = TimestampLike> {
   type: RelationType;
@@ -564,6 +565,8 @@ export interface Relation<TS = TimestampLike> {
   createdBy: PersonId;
   createdAt: TS;
   deletedAt: TS | null;
+  /** Server-written, on a deleted task only: a restore brings the other side back (KD-85). */
+  otherSideHidden?: true;
   updatedAt: TS;
   lastModifiedBy: PersonId;
 }
