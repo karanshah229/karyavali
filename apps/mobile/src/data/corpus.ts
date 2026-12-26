@@ -3,8 +3,10 @@ import * as React from 'react';
 
 import type { Task, TimestampLike } from '@karyavali/shared';
 
+import { isOnlineNow } from '@/hooks/use-network';
+
 import { toTaskDoc } from './mappers';
-import { isUnconfirmedEmpty } from './subscribe';
+import { FIRST_ANSWER_MS, isUnconfirmedEmpty } from './subscribe';
 
 import type { TaskDoc } from './types';
 
@@ -28,7 +30,18 @@ export type CorpusScope = 'board' | 'archived' | 'assigned' | 'below';
 export const ALL_SCOPES: readonly CorpusScope[] = ['board', 'archived'];
 
 /** One listener: a project's live (board) or archived tasks. `loaded` after its first snapshot. */
-type Entry = { unsub: () => void; tasks: TaskDoc[]; loaded: boolean };
+type Entry = {
+  unsub: () => void;
+  tasks: TaskDoc[];
+  loaded: boolean;
+  /**
+   * `tasks` can be counted: the server has answered, or there is no waiting for it. What is stored
+   * here can be a part of them, for example only those in My Tasks.
+   */
+  known: boolean;
+  /** Runs while waiting for the server. */
+  knownTimer: ReturnType<typeof setTimeout> | undefined;
+};
 
 /** Keyed `${scope}|${projectId}`. */
 const entries = new Map<string, Entry>();
@@ -51,12 +64,41 @@ function notify() {
   }, 50);
 }
 
+/** What is stored here counts offline, and when the server stays silent (as in subscribe.ts). */
+function waitForServer(entry: Entry) {
+  if (entry.known || entry.knownTimer) return;
+  const accept = () => {
+    clearTimeout(entry.knownTimer);
+    entry.knownTimer = undefined;
+    entry.known = true;
+    notify();
+  };
+  entry.knownTimer = setTimeout(accept, FIRST_ANSWER_MS);
+  void isOnlineNow().then((online) => {
+    if (!online && entry.knownTimer) accept();
+  });
+}
+
+function stopWaiting(entry: Entry) {
+  clearTimeout(entry.knownTimer);
+  entry.knownTimer = undefined;
+}
+
 function attach(key: string, makeQuery: QueryFactory) {
   const [scope, projectId] = key.split('|') as [CorpusScope, string];
-  const entry: Entry = { unsub: () => undefined, tasks: [], loaded: false };
+  const entry: Entry = {
+    unsub: () => undefined,
+    tasks: [],
+    loaded: false,
+    known: false,
+    knownTimer: undefined,
+  };
   entries.set(key, entry);
   entry.unsub = onSnapshot(
     makeQuery(projectId, scope) as never,
+    // Without this, a server answer equal to what is stored here is never told (`known`). Archived
+    // tasks are not counted.
+    { includeMetadataChanges: scope !== 'archived' },
     (snap: {
       docs: {
         id: string;
@@ -73,15 +115,22 @@ function attach(key: string, makeQuery: QueryFactory) {
       );
       // An empty answer from this phone alone is not "no tasks" yet (KD-66).
       entry.loaded ||= !isUnconfirmedEmpty(snap);
+      if (snap.metadata?.fromCache) waitForServer(entry);
+      else {
+        entry.known = true;
+        stopWaiting(entry);
+      }
       notify();
     },
-    () => undefined,
+    // Not readable: how many there are stays unknown.
+    () => stopWaiting(entry),
   );
 }
 
 function detach(key: string) {
   const entry = entries.get(key);
   if (!entry) return;
+  stopWaiting(entry);
   entry.unsub();
   entries.delete(key);
   notify();
@@ -145,6 +194,14 @@ export function corpusLoaded(projectId: string, scope: CorpusScope): boolean {
   return entries.get(entryKey(scope, projectId))?.loaded === true;
 }
 
+const OPEN_SCOPES: readonly CorpusScope[] = ['board', 'assigned', 'below'];
+
+/** Are the open tasks of this project known, so that they can be counted? */
+function openTasksKnown(projectId: string): boolean {
+  const open = OPEN_SCOPES.flatMap((s) => entries.get(entryKey(s, projectId)) ?? []);
+  return open.length > 0 && open.every((e) => e.known);
+}
+
 /** Number of active listeners (tests / diagnostics). */
 export function corpusListenerCount(): number {
   return entries.size;
@@ -164,6 +221,17 @@ export function subscribeCorpus(fn: () => void) {
 
 export function corpusVersion(): number {
   return version;
+}
+
+/**
+ * Hook: tells whether a project's open tasks are known. Until then a count of 0 only means "not
+ * loaded yet". Starts no listeners of its own.
+ */
+export function useOpenTasksKnown(): (projectId: string) => boolean {
+  const v = React.useSyncExternalStore(subscribeCorpus, corpusVersion);
+  // A new function per change, so that what is computed with it is computed again.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return React.useCallback((projectId: string) => openTasksKnown(projectId), [v]);
 }
 
 /**
