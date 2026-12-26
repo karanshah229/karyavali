@@ -532,6 +532,8 @@ export const TestIds = {
     menu: 'project.menu',
     viewBoard: 'project.view-board',
     viewList: 'project.view-list',
+    /** The search row, or the selection bar, and the notes under it. */
+    subHeader: 'project.sub-header',
     sortedNote: 'project.sorted-note',
     archivedNote: 'project.archived-note',
     viewerNote: 'project.viewer-note',
