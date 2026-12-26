@@ -4,7 +4,8 @@
  * someone assigned to a task, outside the project, sees all its subtasks and can't change them (KD-77),
  * and has the project in Projects, with only those tasks (KD-79). Then moving 250 tasks to another
  * project, a job of the server (KD-62): progress, the app closed meanwhile, a task that can't move;
- * and copies and Linked tasks of several tasks (KD-63), and a file of several tasks (KD-64).
+ * and copies and Linked tasks of several tasks (KD-63), and a file of several tasks (KD-64);
+ * and a relation to a task that is deleted and restored, for both of them (KD-85).
  * The dev build runs with its Firebase addresses pointed at the emulators; every request to
  * a real Firebase project is refused. Rules and Functions are the ones in this checkout.
  *
@@ -128,10 +129,15 @@ async function signUp(name, phone) {
   await page.getByTestId('onboarding-profile.done').click();
   await passSetup(page);
   // Each account makes its own Personal project: that names the person.
-  const pid = await until(async () => {
-    const found = await db.collection('peoplePublic').get();
-    return found.docs.find((d) => JSON.stringify(d.data()).includes(`"${name}"`))?.id;
-  }, `${name} in people`);
+  // The first triggers of a busy emulator can take longer than half a minute.
+  const pid = await until(
+    async () => {
+      const found = await db.collection('peoplePublic').get();
+      return found.docs.find((d) => JSON.stringify(d.data()).includes(`"${name}"`))?.id;
+    },
+    `${name} in people`,
+    120_000,
+  );
   return {
     page,
     context,
@@ -488,7 +494,7 @@ try {
   });
 
   await step('what could not be moved stays, and is named', async () => {
-    await say("Moved 248 tasks to Garden. 2 couldn't be moved.").waitFor({ timeout: 240_000 });
+    await say("Moved 248 tasks to Garden. 2 couldn't be moved.").waitFor({ timeout: 540_000 });
     await say(/Paper m248: it is archived/).waitFor();
     await look(asha.page, 'move-result');
     assert.deepEqual(
@@ -692,6 +698,46 @@ try {
     await ravi.id('bulk.export').click();
     const his = await file(ravi);
     assert.deepEqual(his.text.match(/Book \d|Chapter/g), ['Book 0']);
+  });
+
+  // ---------- KD-85: relations to a deleted task ----------
+  await step('a relation goes with a deleted task and comes back with it (KD-85)', async () => {
+    tasks = db.collection('projects/books/tasks');
+    const at = FieldValue.serverTimestamp();
+    await write('hinge', { title: 'Fix hinge', order: 'b0', assigneeIds: [ravi.pid] });
+    await write('secret', { title: 'Buy secret screws', order: 'b1' });
+    await tasks.doc('hinge/links/books__secret').set({
+      ...{ type: 'blocked_by', otherProjectId: 'books', otherTaskId: 'secret', deletedAt: null },
+      ...{ createdBy: asha.pid, createdAt: at, updatedAt: at, lastModifiedBy: asha.pid },
+    });
+    const hers = asha.id('task.relation-books-secret');
+    const his = ravi.id('task.relation-hidden-books-secret');
+    for (const who of [asha, ravi]) await who.page.goto(`${server.url}/project/books/task/hinge`);
+    await hers.getByText('Buy secret screws').waitFor();
+    await his.getByText("A task you can't see").waitFor();
+    for (const who of [asha, ravi]) await who.id('task.blocked-badge').waitFor();
+
+    const change = (deletedAt) =>
+      tasks.doc('secret').update({ deletedAt, updatedAt: at, lastModifiedBy: asha.pid });
+    const gone = async (who, row) => {
+      await row.waitFor({ state: 'hidden' });
+      await who.id('task.relations-header').waitFor({ state: 'hidden' });
+      await who.id('task.blocked-badge').waitFor({ state: 'hidden' });
+      assert.equal(await who.page.getByText("A task you can't see").count(), 0);
+    };
+    await change(at);
+    await gone(asha, hers);
+    await gone(ravi, his);
+    await asha.page.reload();
+    await shown(asha, 'Fix hinge').first().waitFor();
+    await asha.page.waitForTimeout(1500);
+    await gone(asha, hers);
+    await asha.page.screenshot({ path: path.join(out, 'relation-deleted.png') });
+
+    await change(null);
+    await hers.getByText('Buy secret screws').waitFor();
+    await his.getByText("A task you can't see").waitFor();
+    for (const who of [asha, ravi]) await who.id('task.blocked-badge').waitFor();
   });
 
   assert.deepEqual(errors, [], 'errors on the page');

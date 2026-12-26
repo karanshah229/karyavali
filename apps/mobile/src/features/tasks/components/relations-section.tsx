@@ -40,7 +40,7 @@ const HIGHLIGHT_MS = 1000;
 
 /**
  * T3 Relations (ux-spec 12.4.4): groups Blocked by · Blocks · Relates to, done tasks muted and
- * last, hidden tasks as "A task you can't see". Long-press a row: Open, Remove relation (asks
+ * last, hidden tasks as "A task you can't see", deleted tasks not at all (KD-85). Long-press a row: Open, Remove relation (asks
  * first, D15; History records it). "+ Add relation" for Owner and Members.
  */
 export function RelationsSection({
@@ -56,6 +56,8 @@ export function RelationsSection({
   onLayout,
 }: Props) {
   const [doneById, setDoneById] = React.useState<Record<string, boolean>>({});
+  // The server switches these relations off too; this is for the time until then, and offline.
+  const [deletedById, setDeletedById] = React.useState<Record<string, boolean>>({});
   const [menu, setMenu] = React.useState<RelationDoc | null>(null);
   const { confirm, element: confirmElement } = useConfirm();
   const askRemove = (relationId: string) =>
@@ -77,18 +79,26 @@ export function RelationsSection({
 
   const groups = relationGroups(relations, (r) => doneById[r.id] === true);
   if (groups.length === 0) return null;
+  // Rows of deleted tasks stay mounted, showing nothing: a restored task is there again at once.
+  const isShown = (r: RelationDoc) => deletedById[r.id] !== true;
+  const nothing = !groups.some((g) => g.items.some(isShown));
 
-  const report = (r: RelationDoc, info: BlockerInfo | null, done: boolean) => {
+  const report = (r: RelationDoc, info: BlockerInfo | null, done: boolean, deleted: boolean) => {
+    if ((deletedById[r.id] ?? false) !== deleted)
+      setDeletedById((s) => ({ ...s, [r.id]: deleted }));
     if (doneById[r.id] !== done) setDoneById((s) => ({ ...s, [r.id]: done }));
     onResolve(r.otherTaskId, info, done);
   };
 
   return (
-    <View onLayout={(e) => onLayout?.(e.nativeEvent.layout.y)}>
+    <View
+      className={nothing ? 'hidden' : undefined}
+      onLayout={(e) => onLayout?.(e.nativeEvent.layout.y)}
+    >
       <SectionHeader testID={TestIds.taskCollab.relationsHeader} text={CS.relations.header} />
       <View className={DETAIL_GROUP}>
         {groups.map((g) => (
-          <View key={g.type}>
+          <View key={g.type} className={g.items.some(isShown) ? undefined : 'hidden'}>
             <Text
               testID={
                 g.type === 'clones'
@@ -103,11 +113,11 @@ export function RelationsSection({
             >
               {CS.relations.groups[g.type]}
             </Text>
-            {g.items.map((r, i) => (
+            {g.items.map((r) => (
               <RelationRow
                 key={r.id}
                 // Hairlines between the rows of one kind; the next kind's heading separates kinds.
-                last={i === g.items.length - 1}
+                last={r === g.items.findLast(isShown)}
                 relation={r}
                 task={task}
                 project={project}
@@ -120,7 +130,7 @@ export function RelationsSection({
                 onOpen={onOpen}
                 onMenu={() => setMenu(r)}
                 onRemove={() => askRemove(r.id)}
-                onResolve={(info, done) => report(r, info, done)}
+                onResolve={(info, done, deleted) => report(r, info, done, deleted)}
               />
             ))}
           </View>
@@ -194,20 +204,25 @@ function RelationRow({
   onOpen: Props['onOpen'];
   onMenu(): void;
   onRemove(): void;
-  onResolve(info: BlockerInfo | null, done: boolean): void;
+  onResolve(info: BlockerInfo | null, done: boolean, deleted: boolean): void;
 }) {
   const sameProject = relation.otherProjectId === task.projectId;
   const other = useOtherTask(relation.otherProjectId, relation.otherTaskId);
   const card = useProjectCard(sameProject ? null : relation.otherProjectId);
   const otherProject = sameProject ? project : card.data ? projectCardAsProject(card.data) : null;
-  const t = other.data && !other.data.deletedAt ? other.data : null;
+  const deleted = other.data?.deletedAt != null;
+  const t = deleted ? null : other.data;
   const shortId = t ? taskShortId(t, otherProject) : null;
   const column = t ? columnOf(otherProject, t.columnId) : null;
   const done = t?.statusCategory === 'done';
 
   const info = t ? { title: t.title, shortId, statusName: column?.name ?? null } : null;
-  const infoKey = info ? `${info.title}|${info.shortId}|${info.statusName}|${done}` : 'hidden';
-  const resolve = React.useEffectEvent(() => onResolve(info, done));
+  const infoKey = info
+    ? `${info.title}|${info.shortId}|${info.statusName}|${done}`
+    : deleted
+      ? 'deleted'
+      : 'hidden';
+  const resolve = React.useEffectEvent(() => onResolve(info, done, deleted));
   React.useEffect(() => {
     if (!other.loading) resolve();
   }, [infoKey, other.loading]);
@@ -221,6 +236,7 @@ function RelationRow({
   );
 
   const hairline = last ? null : <RowHairline />;
+  if (deleted) return null;
   if (!t) {
     if (other.loading) return <View className={base}>{hairline}</View>;
     return (
