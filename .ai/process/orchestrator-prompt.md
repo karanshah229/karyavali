@@ -40,6 +40,6 @@ When something gets in your way (a failing tool, a flaky test, a session that wi
 - The repo is public: keep personal details and secrets out of it.
 - Work too big for one ticket, or tagged RFC, starts with an RFC and no code: follow .ai/rfcs/README.md.
 - Never test on prod. Test on my phone, not an emulator, in light mode, dark mode and 200% text, and leave the phone as you found it.
-- I use the laptop from 07:00 to 23:00, so in those hours release only a batch of changes. Build freely at night.
+- Use my laptop and phone at any hour, day or night, to build, test and release. Don't wait for the night. Release changes in batches, not one by one.
 
 Start now.
