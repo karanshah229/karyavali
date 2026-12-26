@@ -6,6 +6,7 @@ import { useUiStore } from '@/stores/ui';
 
 import { captureEntryLink, dropEntryLink, resetEntryLinkForTests } from './entry-link';
 import { entryTarget, HOME_PATH, pathForTab, shouldRedirect, tabForPath } from './home-route';
+import { useLaunch } from './launch';
 import { useTabMemory } from './use-tab-memory';
 
 const mockReplace = jest.fn();
@@ -120,8 +121,7 @@ describe('useTabMemory', () => {
     mockPathname = '/';
     const { rerender } = await renderHook(() => useTabMemory());
     await flush();
-    expect(mockNavigate).toHaveBeenCalledWith('/profile');
-    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith('/profile');
     mockPathname = '/profile';
     await rerender({});
     await flush();
@@ -164,6 +164,42 @@ describe('useTabMemory', () => {
     expect(mockReplace).toHaveBeenCalledWith(HOME_PATH);
     useLocaleStore.setState({ locale: 'en' });
     useAuthStore.setState({ pid: null });
+  });
+
+  it('KD-82: the screens are built only once the last tab is chosen', async () => {
+    useAuthStore.setState({ pid: 'p3' });
+    useLaunch.setState({ firstScreenReady: false });
+    useUiStore.setState({ lastTab: 'projects' });
+    mockPathname = '/';
+    const { result, rerender } = await renderHook(() => useTabMemory());
+    await flush();
+    expect(mockReplace).toHaveBeenCalledWith('/projects');
+    expect(result.current).toBe(false);
+    expect(useLaunch.getState().firstScreenReady).toBe(false);
+    mockPathname = '/projects';
+    await rerender({});
+    await flush();
+    expect(result.current).toBe(true);
+    expect(useLaunch.getState().firstScreenReady).toBe(true);
+    // Another tab, or a task: the screens stay.
+    mockPathname = '/inbox';
+    await rerender({});
+    expect(result.current).toBe(true);
+    mockPathname = '/project/p1';
+    await rerender({});
+    expect(result.current).toBe(true);
+    expect(useUiStore.getState().lastTab).toBe('inbox');
+    useAuthStore.setState({ pid: null });
+  });
+
+  it('a link opens over the tabs, so they are built first', async () => {
+    resetEntryLinkForTests();
+    captureEntryLink(async () => 'karyavali:///project/p1');
+    mockPathname = '/';
+    const { result } = await renderHook(() => useTabMemory());
+    await flush();
+    expect(result.current).toBe(true);
+    expect(mockReplace).toHaveBeenCalledWith('/project/p1');
   });
 
   it('sign-out forgets the tab', () => {
