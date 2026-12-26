@@ -1,0 +1,17 @@
+# On My Tasks: opens the Filter sheet, taps Reset and closes it.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'my-tasks.filter-button'
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.filter-sheet'
+    timeout: 10000
+- tapOn:
+    id: 'filters.reset'
+- tapOn:
+    id: 'filters.show'
+- extendedWaitUntil:
+    notVisible:
+      id: 'my-tasks.filter-sheet'
+    timeout: 10000

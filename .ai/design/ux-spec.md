@@ -1067,7 +1067,16 @@ Purpose: what needs me, across all projects. "Mine" = tasks assigned to me, plus
 | List | Section "Completed" (collapsed) | Group header "COMPLETED TODAY · n" with a chevron ("COMPLETED · n" when open) | Expands in place |
 | Floating | "+" | "New task" | → T2 New task with the Personal project |
 
-**Filter sheet** (F-4b, replaces the View options menu; scaffold 9.9): "Saved filters" (12.14) · Show: "Mine" ✓ / "Created by me" · Completion: "All" / "Not done" ✓ (KD-10.7: the same radio group as J4 and Search; "All" is the former "Show completed" switch: every completed task, unfolded; "Not done" keeps today's completed folded under the list). Footer "Reset" · "Save filter" · "Show {n} tasks". The filter icon is on when Show or Completion differs from the default, or a saved filter is on. **Sort sheet:** Sort by: "Due date" ✓ / "Priority" · Group by: "By due date" ✓ / "By project"; "Done" in the header. The sort icon is on when either differs from the default ("Sort, Priority · By project").
+**Filter sheet** (F-4b, replaces the View options menu; scaffold 9.9): "Saved filters" (12.14) · Show: "Mine" ✓ / "Created by me" / "Not created by me" · Project and People (KD-90, below) · Completion: "All" / "Not done" ✓ (KD-10.7: the same radio group as J4 and Search; "All" is the former "Show completed" switch: every completed task, unfolded; "Not done" keeps today's completed folded under the list). Footer "Reset" · "Save filter" · "Show {n} tasks". The filter icon is on when Show or Completion differs from the default, a project or person is picked, or a saved filter is on. **Sort sheet:** Sort by: "Due date" ✓ / "Priority" · Group by: "By due date" ✓ / "By project"; "Done" in the header. The sort icon is on when either differs from the default ("Sort, Priority · By project").
+
+**Project and People in the filter (KD-90, My Tasks and Search).** Each is one row, "Project" / "Any", that opens its choices under it, like the Project row of T16, so 50 projects don't fill the sheet. Closed again at every visit. Value: "Any", the one name, or "{n} selected". Choices are checkboxes with the project icon or avatar, A to Z; more than 8 get a search box ("Search projects", "Search people"; "No matches"). Up to 50 picks per section, what a saved filter holds.
+- **Offered:** projects and people of the tasks that Show and Completion let through, plus everything picked. A section with nothing to choose between is not shown.
+- **Several picks** in one section: any of them. Sections combine with "and". Each section counts 1 on the filter icon.
+- **People in My Tasks:** all tasks here are mine, so a person is someone who created the task or is assigned to it too. Line under the row: "Tasks they created or are also assigned to." I am not in the list. **In Search** the row is "Assignee", as in J4, with "Me" first.
+- **A picked project that is archived** stays picked, with "Archived" under its name (My Tasks never shows its tasks); one that was deleted or left reads "A project you can't see", last. The filter never gets wider by itself.
+- **Nothing left:** "No matching tasks" / "Try a different word or clear filters." / "Clear filters" (My Tasks: also clears the search, keeps sort and grouping). Search keeps its title "No results for …".
+- Picks in My Tasks are remembered per signed-in person on the device and kept in saved filters. Search forgets them with the screen.
+- testIDs: `filters.projects`, `filters.projects-search`, `filters.project-{projectId}`, `filters.people`, `filters.people-search`, `filters.person-{personId}`, `my-tasks.none-filtered`, `my-tasks.clear-filters`, `search.clear-filters`.
 
 **Collapsible sections (F-4a):** the "Overdue" and "No due date" headers are buttons with a chevron (down = open, right = closed), `expanded` state, hint "Hides the tasks" / "Shows the tasks". Closed shows the header with its count ("OVERDUE · 3"), no rows. Remembered per person on this phone (not synced). Collapsed sections still count as content (no empty state). While the search box has text, every section with matches shows open; the stored state is unchanged, and clearing the search closes them again.
 
@@ -1353,7 +1362,7 @@ KD-8 (2026-12-18): pasting an image or file (with no text next to it) adds it to
 |---|---|---|---|
 | Header | Large title + avatar | "Search" | Collapses when the field is focused |
 | Field | Search / filter / sort bar (9.9, F-6) | Placeholder "Tasks, projects, IDs" · Filter icon · Sort icon | Tapping the Search tab again focuses the box |
-| Filter sheet | "Show": "All" · "Not done" (default) · "Done" · "Archived" (radio group, the Completion control plus Archived) | Footer "Reset" · "Done" | Replaces the former scope chips (`search.scope-*`). No saved filters on Search |
+| Filter sheet | "Show": "All" · "Not done" (default) · "Done" · "Archived" (radio group, the Completion control plus Archived) · "Project" · "Assignee" (KD-90, see T1) | Footer "Reset" · "Done" | Replaces the former scope chips (`search.scope-*`). With a project picked, PROJECTS lists only picked ones; with a person picked it is empty. "Go to {ID}" ignores the filter. No saved filters on Search |
 | Sort sheet | "Sort by": "Best match" (default) · "Recently updated" · "Due date" (no date last) | "Done" in the header | Orders TASKS; PROJECTS keep their order. testIDs `search-sort.{relevance|updated|due}` |
 | Before typing | "RECENT" list (max 8) with "Clear", in one rounded group | Recent queries and opened tasks | — |
 | Results | Group header "PROJECTS · n" (max 3 rows, then "Show all" as the group's last row) | Project rows in a rounded group, muted folder icon | → J3 |
@@ -3687,7 +3696,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | T1 | Empty first run | Add your first task / Tasks you create or that are assigned to you show up here. / Add your first task |
 | T1 | All done | All done / Nothing left on your plate. Enjoy it. |
 | T1 | Sections | Pinned · Overdue · Today · Upcoming · No due date · Completed today · {n} |
-| T1 | Filter and Sort | Show · Mine · Created by me · Completion · All · Not done · Sort by · Due date · Priority · Group by · By due date · By project |
+| T1 | Filter and Sort | Show · Mine · Created by me · Project · People · Tasks they created or are also assigned to. · Any · {n} selected · Search projects · Search people · No matches · Archived · A project you can't see · Completion · All · Not done · Sort by · Due date · Priority · Group by · By due date · By project |
 | J1 | Hint (once) | Make a project for home, work or a trip. Tap +. |
 | J1 | Empty | No projects / Projects hold your tasks. Start one for home, work or a trip. / New project |
 | J1 | Row subtitle | {n} open · updated {time} |

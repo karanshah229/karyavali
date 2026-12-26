@@ -110,7 +110,7 @@ function setup(tasks: ReturnType<typeof makeTask>[], loading = false) {
 beforeEach(() => {
   jest.clearAllMocks();
   useAuthStore.setState({ pid: 'me' });
-  useMyTasksOptions.setState({ ...DEFAULT_OPTIONS, collapsed: {} });
+  useMyTasksOptions.setState({ ...DEFAULT_OPTIONS, collapsed: {}, picks: {} });
   mockSaved.all = [];
   mockSaved.place = [];
 });
@@ -359,5 +359,106 @@ describe('MyTasksScreen (T1)', () => {
     expect(screen.queryByText('Pay rent')).toBeNull();
     expect(screen.queryByText('Water plants')).toBeNull();
     expect(screen.getByTestId(TestIds.myTasksList.section('overdue'))).toBeCollapsed();
+  });
+
+  describe('Project and People (KD-90)', () => {
+    const work = makeProject({ id: 'work', name: 'Work', key: 'WORK' });
+    const F = TestIds.filters;
+    const button = () => screen.getByTestId(searchFilterBarTestIDs('my-tasks').filter);
+    beforeEach(() => {
+      m.useMyTasks.mockReturnValue({
+        data: [
+          makeTask({ id: 'h', title: 'Paint wall', assigneeIds: ['me'], creatorId: 'me' }),
+          makeTask({
+            id: 'w1',
+            projectId: 'work',
+            title: 'Send report',
+            assigneeIds: ['me', 'amit'],
+            creatorId: 'me',
+          }),
+          makeTask({
+            id: 'w2',
+            projectId: 'work',
+            title: 'Book room',
+            assigneeIds: ['me'],
+            creatorId: 'ravi',
+          }),
+        ],
+        loading: false,
+        error: null,
+      });
+      m.useAllProjects.mockReturnValue({ data: [project, work], loading: false, error: null });
+    });
+
+    it('filters by project, then by person too; Reset clears both', async () => {
+      await render(<MyTasksScreen />);
+      await fireEvent.press(button());
+      await fireEvent.press(screen.getByTestId(F.projects.row));
+      await fireEvent.press(screen.getByTestId(F.projects.option('work')));
+      expect(screen.queryByText('Paint wall')).toBeNull();
+      expect(screen.getByText('Show 2 tasks')).toBeOnTheScreen();
+      expect(button()).toHaveProp('accessibilityLabel', 'Filter, 1 on');
+      await fireEvent.press(screen.getByTestId(F.people.row));
+      // The creator counts, although the task is not assigned to them.
+      await fireEvent.press(screen.getByTestId(F.people.option('ravi')));
+      expect(screen.getByText('Book room')).toBeOnTheScreen();
+      expect(screen.queryByText('Send report')).toBeNull();
+      expect(screen.getByText('Show 1 task')).toBeOnTheScreen();
+      expect(button()).toHaveProp('accessibilityLabel', 'Filter, 2 on');
+      await fireEvent.press(screen.getByTestId(F.people.option('amit')));
+      expect(screen.getByText('Show 2 tasks')).toBeOnTheScreen();
+      await fireEvent.press(screen.getByTestId(F.reset));
+      expect(screen.getByText('Show 3 tasks')).toBeOnTheScreen();
+      expect(button()).toHaveProp('accessibilityLabel', 'Filter');
+    });
+
+    it('applies a saved filter with projects and people', async () => {
+      mockSaved.place = [
+        {
+          id: 'f1',
+          name: 'Amit at work',
+          scope: 'my_tasks',
+          query: { projectIds: ['work'], assigneeIds: ['amit'] },
+        },
+      ];
+      await render(<MyTasksScreen />);
+      await fireEvent.press(button());
+      await fireEvent.press(screen.getByLabelText('Saved filter, Amit at work'));
+      expect(screen.getByText('Send report')).toBeOnTheScreen();
+      expect(screen.queryByText('Book room')).toBeNull();
+      expect(button()).toHaveProp('accessibilityLabel', 'Filter, saved filter Amit at work on');
+    });
+
+    it('keeps the picks of each signed-in person apart', async () => {
+      useMyTasksOptions.getState().set('other', { projectIds: ['work'] });
+      await render(<MyTasksScreen />);
+      expect(screen.getByText('Paint wall')).toBeOnTheScreen();
+      expect(button()).toHaveProp('accessibilityLabel', 'Filter');
+    });
+
+    it('says the filter hides everything when the picked project is gone, and clears it', async () => {
+      useMyTasksOptions.getState().set('me', { projectIds: ['gone'], sort: 'priority' });
+      await render(<MyTasksScreen />);
+      expect(screen.getByTestId(TestIds.myTasksList.noneFiltered)).toBeOnTheScreen();
+      expect(screen.queryByText('All done')).toBeNull();
+      await fireEvent.press(screen.getByTestId(TestIds.myTasksList.clearFilters));
+      expect(screen.getByText('Paint wall')).toBeOnTheScreen();
+      expect(useMyTasksOptions.getState().sort).toBe('priority');
+    });
+
+    it('drops a ticked task that the filter no longer shows', async () => {
+      useMyTasksOptions.getState().set('me', { personIds: ['amit', 'ravi'] });
+      const view = await render(<MyTasksScreen />);
+      await fireEvent(screen.getByTestId(TestIds.myTasksList.row('w1')), 'longPress');
+      await fireEvent.press(screen.getByTestId(TestIds.myTasksList.row('w2')));
+      expect(screen.getByTestId(TestIds.bulk.count)).toHaveTextContent('2 selected');
+      expect(screen.getByTestId(TestIds.bulk.filtered)).toBeOnTheScreen();
+      const tasks = m
+        .useMyTasks()
+        .data.map((t) => (t.id === 'w1' ? { ...t, assigneeIds: ['me'] } : t));
+      m.useMyTasks.mockReturnValue({ data: tasks, loading: false, error: null });
+      await view.rerender(<MyTasksScreen />);
+      expect(screen.getByTestId(TestIds.bulk.count)).toHaveTextContent('1 selected');
+    });
   });
 });

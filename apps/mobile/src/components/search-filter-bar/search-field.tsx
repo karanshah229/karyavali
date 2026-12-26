@@ -24,6 +24,8 @@ export type SearchFieldProps = {
   autoFocus?: boolean;
   returnKeyType?: 'search' | 'done';
   onSubmitEditing?: () => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
   inputRef?: React.Ref<React.ComponentRef<typeof TextInput>>;
   className?: string;
 };
@@ -48,6 +50,8 @@ export function SearchField({
   autoFocus,
   returnKeyType = 'search',
   onSubmitEditing,
+  onFocus,
+  onBlur,
   inputRef,
   className,
 }: SearchFieldProps) {
@@ -69,6 +73,8 @@ export function SearchField({
         value={value}
         onChangeText={onChangeText}
         onSubmitEditing={onSubmitEditing}
+        onFocus={onFocus}
+        onBlur={onBlur}
         placeholder={placeholder}
         // Explicit: the placeholder: class is not applied on Android. --muted-foreground passes
         // 4.5:1 on --card and on --background in both themes (contrast-pairs.ts).

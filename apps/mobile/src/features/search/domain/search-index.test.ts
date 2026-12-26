@@ -5,6 +5,7 @@ import {
   highlightParts,
   searchIndex,
   sortSearchTasks,
+  tasksInScope,
   words,
 } from './search-index';
 import { pushRecent, MAX_RECENT, type RecentEntry } from '../stores/recent-searches';
@@ -165,5 +166,39 @@ describe('sortSearchTasks (F-6)', () => {
     expect(ids(sortSearchTasks(list, 'relevance'))).toEqual(['a', 'b', 'c']);
     expect(ids(sortSearchTasks(list, 'updated'))).toEqual(['b', 'c', 'a']);
     expect(ids(sortSearchTasks(list, 'due'))).toEqual(['c', 'b', 'a']);
+  });
+});
+
+describe('Project and Assignee filter (KD-90)', () => {
+  const list = [
+    makeTask({ id: 'h', number: 1, title: 'Move desk', assigneeIds: ['amit'] }),
+    makeTask({ id: 'w', number: 2, projectId: 'work', title: 'Move plants', assigneeIds: ['me'] }),
+    makeTask({ id: 'x', number: 3, projectId: 'work', title: 'Move', statusCategory: 'done' }),
+  ];
+  const i = buildSearchIndex([home, work], list);
+  const find = (projectIds: string[], personIds: string[], q = 'move') => {
+    const r = searchIndex(i, q, 'notDone', { projectIds, personIds });
+    return { tasks: r.tasks.map((t) => t.task.id), projects: r.projects.map((p) => p.id) };
+  };
+
+  it('keeps picked projects in both sections', () => {
+    expect(find([], [])).toEqual({ tasks: ['h', 'w'], projects: ['work'] });
+    expect(find(['work'], [])).toEqual({ tasks: ['w'], projects: ['work'] });
+    expect(find(['home'], [])).toEqual({ tasks: ['h'], projects: [] });
+  });
+
+  it('keeps tasks assigned to a picked person, and no projects', () => {
+    expect(find([], ['amit', 'me'])).toEqual({ tasks: ['h', 'w'], projects: [] });
+    expect(find(['work'], ['amit'])).toEqual({ tasks: [], projects: [] });
+  });
+
+  it('still goes to an exact ID', () => {
+    const r = searchIndex(i, 'home-1', 'notDone', { projectIds: ['work'], personIds: [] });
+    expect(r.jump?.task.id).toBe('h');
+  });
+
+  it('offers the tasks that Show lets through', () => {
+    expect(tasksInScope(i, 'notDone').map((t) => t.id)).toEqual(['h', 'w']);
+    expect(tasksInScope(i, 'done').map((t) => t.id)).toEqual(['x']);
   });
 });

@@ -59,14 +59,23 @@ const sub = (pathname) => (page) => page.goto(`${page.kv.project}${pathname}`);
 /** Opens a sheet on top of another screen. */
 const then = (open, name) => async (page) => {
   await open(page);
-  await page.getByRole('button', { name }).first().click();
+  // Visible: a tab that was open before keeps its own Filter in the page.
+  await page.getByRole('button', { name }).filter({ visible: true }).first().click();
   await page.getByRole('dialog').first().waitFor();
 };
 
 /** "/" opens the tab used last, so My Tasks is chosen in the tab bar. */
 const myTasks = async (page) => {
   await page.goto(page.kv.url);
-  await page.getByRole('link', { name: 'My Tasks' }).filter({ visible: true }).first().click();
+  await page.getByRole('link', { name: 'My Tasks' }).filter({ visible: true }).first().click(); // The tab from before is gone, with its own Filter and Sort.
+  await page.getByTestId('my-tasks.filter-button').filter({ visible: true }).waitFor();
+};
+
+/** KD-90: a Filter sheet with its Project choices open. */
+const projectChoices = (open) => async (page) => {
+  await then(open, /^Filter/)(page);
+  await page.getByTestId('filters.projects').filter({ visible: true }).click();
+  await page.locator('[data-testid^="filters.project-"]').first().waitFor();
 };
 
 /** O6 as a new account sees it; kept last in the list and answered after the round. */
@@ -118,7 +127,8 @@ const selectingIn = (list) => async (page) => {
 
 const SCREENS = {
   'my-tasks': myTasks,
-  'my-tasks-filter': then(myTasks, 'Filter'),
+  'my-tasks-filter': then(myTasks, /^Filter/),
+  'my-tasks-filter-project': projectChoices(myTasks),
   'my-tasks-sort': then(myTasks, /^Sort/),
   projects: route('/projects'),
   'projects-filter': then(route('/projects'), /^Filter/),
@@ -127,6 +137,7 @@ const SCREENS = {
   'archived-projects': route('/archived-projects'),
   search: route('/search'),
   'search-filter': then(route('/search'), /^Filter/),
+  'search-filter-project': projectChoices(route('/search')),
   'search-sort': then(route('/search'), /^Sort/),
   inbox: route('/inbox'),
   settings: route('/profile'),
@@ -313,7 +324,11 @@ try {
 
   const page = await signIn(context, server.url, 4);
   await page.getByRole('link', { name: 'Projects' }).click();
-  await page.getByRole('button', { name: /^Tour board/ }).click();
+  // The newest: every full run of the tour's data steps leaves one.
+  await page
+    .getByRole('button', { name: /^Tour board/ })
+    .first()
+    .click();
   await page.waitForURL(/\/project\//);
   page.kv = {
     url: server.url,

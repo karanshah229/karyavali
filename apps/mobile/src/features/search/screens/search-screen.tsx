@@ -15,16 +15,25 @@ import { TestIds } from '@/constants/test-ids';
 import { usePinLookup, useVisibleCorpus } from '@/data';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
 import { LS } from '@/features/board/m3-strings';
+import { BS } from '@/features/board/strings';
 import { BKS, BulkBar, SelectButton, SelectionContext } from '@/features/bulk';
 import { useCrossProjectSelection } from '@/features/bulk/hooks/use-cross-project-selection';
 import { useTaskCompletion } from '@/features/tasks/components/completion-gate';
 import { TASK_ROW_TEXT_INSET, TaskRow } from '@/features/tasks/components/task-row';
+import {
+  assignedPeople,
+  countPicks,
+  NO_PICKS,
+  pickChoices,
+  type Picks,
+} from '@/features/tasks/domain/project-people';
 import { columnOf } from '@/features/tasks/domain/task-view';
 import { useNow } from '@/features/tasks/hooks/use-now';
 import { usePeopleDirectory } from '@/features/tasks/hooks/use-people-directory';
 import { taskHref } from '@/features/tasks/navigation';
 import { useRouter } from '@/hooks/use-router';
 import { fmt, plural } from '@/i18n';
+import { useAuthStore } from '@/stores/auth';
 
 import {
   DEFAULT_SEARCH_SCOPE,
@@ -36,6 +45,7 @@ import {
   highlightParts,
   searchIndex,
   sortSearchTasks,
+  tasksInScope,
   type SearchScope,
   type SearchSort,
 } from '../domain/search-index';
@@ -107,6 +117,8 @@ export function SearchScreen() {
   const recent = useRecentSearches((s) => s.recent);
   const [query, setQuery] = React.useState('');
   const [scope, setScope] = React.useState<SearchScope>(DEFAULT_SEARCH_SCOPE);
+  const [picks, setPicks] = React.useState<Picks>(NO_PICKS);
+  const me = useAuthStore((s) => s.pid);
   const [sort, setSort] = React.useState<SearchSort>('relevance');
   const [filterOpen, setFilterOpen] = React.useState(false);
   const [sortOpen, setSortOpen] = React.useState(false);
@@ -124,9 +136,18 @@ export function SearchScreen() {
     [corpus.projects, corpus.tasks, directory, corpus.taskOnlyProjectIds],
   );
   const results = React.useMemo(() => {
-    const r = searchIndex(index, debounced, scope);
+    const r = searchIndex(index, debounced, scope, picks);
     return sort === 'relevance' ? r : { ...r, tasks: sortSearchTasks(r.tasks, sort) };
-  }, [index, debounced, scope, sort]);
+  }, [index, debounced, scope, picks, sort]);
+  const choices = React.useMemo(
+    () => pickChoices(tasksInScope(index, scope), picks, assignedPeople),
+    [index, scope, picks],
+  );
+  const pickCount = countPicks(picks);
+  const resetFilters = () => {
+    setScope(DEFAULT_SEARCH_SCOPE);
+    setPicks(NO_PICKS);
+  };
   const projectsById = React.useMemo(
     () => new Map(corpus.projects.map((p) => [p.id, p])),
     [corpus.projects],
@@ -406,7 +427,7 @@ export function SearchScreen() {
             plainText
             testIDs={BAR_IDS}
             onFilterPress={() => setFilterOpen(true)}
-            filterCount={scope === DEFAULT_SEARCH_SCOPE ? 0 : 1}
+            filterCount={(scope === DEFAULT_SEARCH_SCOPE ? 0 : 1) + pickCount}
             onSortPress={() => setSortOpen(true)}
             activeSort={sort === 'relevance' ? null : X.sorts[sort]}
             trailing={
@@ -436,7 +457,16 @@ export function SearchScreen() {
           <EmptyState
             icon={SearchX}
             title={fmt(X.noResultsTitle, { q: debounced.trim() })}
-            body={X.noResultsBody}
+            body={pickCount > 0 ? BS.noResults.body : X.noResultsBody}
+            action={
+              pickCount > 0
+                ? {
+                    label: BS.noResults.action,
+                    testID: TestIds.searchTab.clearFilters,
+                    onPress: resetFilters,
+                  }
+                : undefined
+            }
             titleTestID={TestIds.searchTab.noResults}
           />
         ) : (
@@ -456,6 +486,10 @@ export function SearchScreen() {
           onClose={() => setFilterOpen(false)}
           scope={scope}
           onScopeChange={setScope}
+          picks={picks}
+          onPicksChange={(patch) => setPicks((p) => ({ ...p, ...patch }))}
+          onReset={resetFilters}
+          sections={{ choices, projectsById, directory, me }}
         />
         <SearchSortSheet
           open={sortOpen}
