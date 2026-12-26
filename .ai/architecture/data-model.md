@@ -98,7 +98,7 @@ Automation: `{trigger, conditions, actions, enabled}`.
 | startAt, dueAt | timestamp? | |
 | parentId | taskId? | null = top level |
 | ancestorIds | taskId[] | for subtree queries; model allows any depth, UI shows 3 levels |
-| inheritedIds | personId[]? | KD-77: everyone assigned to a task above it (parent's `assigneeIds` + `inheritedIds`, sorted); absent = nobody. Gives reading only |
+| inheritedIds | personId[]? | KD-77: everyone assigned to a task above it (parent's `assigneeIds` + `inheritedIds`, sorted); absent = nobody. Gives the same rights as being assigned, except those listed under "Subtasks of an assigned task" |
 | checklist | `[{id, text, done}]` | embedded, no assignee |
 | fields | map `fieldId → value` | custom fields (M4) |
 | blockedByIds, openBlockerCount | | denormalised by Function from links; drives the Blocked badge |
@@ -186,17 +186,27 @@ Assigning someone not in `memberIds` does **not** make them a member. They get t
 
 No new data. The Projects list adds the cards (`projectCards`) of open projects you are not in, each while a live task there is assigned to you. Per such project two listeners, `TASK_QUERIES.projectAssignedToMe` and `projectBelowMine` (`inheritedIds`), shared by the list and the project's screen (`corpus.ts`); each has a composite index (`assigneeIds` or `inheritedIds` CONTAINS, `archived`, `deletedAt`). The rules did not change: the project, its members and its History stay closed. The card alone does not decide, because it also names the creator of an unassigned task and follows an "Unassign me" only once the Function has run.
 
-### Subtasks of an assigned task  (KD-77, slice 1)
+### Subtasks of an assigned task  (KD-77)
 
-Someone assigned to a task may read all its subtasks, at every level, with their comments, attachments, relations, time entries and History. Each subtask carries `inheritedIds`; rules cannot look up a chain of parents, and a query can only be allowed by a field.
+Someone assigned to a task may read and edit it and all its subtasks, at every level, with their comments, attachments, relations, time entries and History. Each subtask carries `inheritedIds`; rules cannot look up a chain of parents, and a query can only be allowed by a field.
 
 | Who writes it | When |
 |---|---|
-| App (`buildNewTask`, `buildTaskCopy`) | On create while connected, from the parent it has, so the subtask shows at once. Offline it leaves the list to `onTaskWrite`: an old list would be refused, and so would every change queued behind the subtask. Rules (`inheritedOk`): only people assigned above it now, or project members; no list at all is fine (app 0.7.0). If refused, the app saves the subtask once more without the list. Never changed by the app after that |
+| App (`buildNewTask`, `buildTaskCopy`) | On create while connected, from the parent it has, so the subtask shows at once. Offline it leaves the list to `onTaskWrite`, but for the person's own name: an old list would be refused, and so would every change queued behind the subtask; without their own name someone outside the project would not see what they added, nor be allowed the changes they queue on it. Rules (`inheritedOk`): only people assigned above it now, or project members; no list at all is fine (app 0.7.0). If refused, the app saves the subtask once more without the list. Never changed by the app after that |
 | `onTaskWrite` | Works it out from the parent on every write of the subtask, and writes it to the direct children (also archived and deleted) when the people of a task or its place change; each child's own run passes it on |
 | `moveTask`, repeats, import | With the tasks they write. A moved task leaves the people above it behind; tombstones keep the list, so an open subtask follows the move |
 
-It gives `read` (`taskAccess`), nothing else: no change, comment, time entry, Linked task or relation (`isOnTaskDoc` in the rules leaves it out), and it is left out of `responsibleIds`, `projectCards.accessIds`, presence access lists, the collection-group rule, exports of a project and notifications (Export of selected tasks takes them, KD-64). The one exception: a mention on the subtask reaches them. Existing subtasks: `functions/scripts/inherited-backfill.mjs` (`npm run inherited:backfill`, dry run unless `--write`), after the functions are deployed.
+**What an assignee may change** (rules `assigneeEdit`, `assigneeCreates`; shared `taskPermissions().edit`; `full` = Owners and Members). An assignee is anyone in `assigneeIds` or `inheritedIds`, a Viewer or someone outside the project too.
+
+| Allowed | Refused |
+|---|---|
+| Title, notes, dates, priority, tags, checklist, status, order | `projectId`, `parentId`, `inheritedIds`, `recurrence`, `fields`, `cover`, relations |
+| `assigneeIds`, with `responsibleIds` following it | `completion.mode`, someone else's part in `completion.doneBy` |
+| Archive, unarchive, soft delete | Restore; any other change of an archived task |
+| A plain subtask below such a task | A task at the top, a Linked task, a subtask elsewhere |
+| A new due date for a repeating task | Removing the due date of a repeating task |
+
+The names in the People picker need no new access: `memberIds` is on the project card, and names are in `peoplePublic`. The member list and roles stay closed. `inheritedIds` alone gives no time entry, Linked task or relation (`isOnTaskDoc` in the rules leaves it out), and it is left out of `responsibleIds`, `projectCards.accessIds`, presence access lists, the collection-group rule, exports of a project and notifications (Export of selected tasks takes them, KD-64). The one exception: a mention on the subtask reaches them. Existing subtasks: `functions/scripts/inherited-backfill.mjs` (`npm run inherited:backfill`, dry run unless `--write`), after the functions are deployed.
 
 ## Additions from the UX spec (2026-11-29)
 

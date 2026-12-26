@@ -804,7 +804,8 @@ describe('limits: 1,000 expressions and 100 tasks in one save', () => {
       await assertSucceeds(patch(pid, 'unarchive'));
       await assertSucceeds(patch(pid, 'delete'));
       await assertFails(patch(pid, 'restore'));
-    });
+      // Ten saves of 100 tasks: more than the usual 30 s on a busy machine.
+    }, 120_000);
 
   it('an assignee creates a full subtask, with 50 people on it and 100 above', async () => {
     const plain = full({ creatorId: 'big0', lastModifiedBy: 'big0', recurrence: null, fields: {} });
