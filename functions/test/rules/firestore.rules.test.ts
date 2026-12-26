@@ -457,9 +457,6 @@ describe('tasks', () => {
     await assertFails(updateDoc(t(as('bob')), { kind: 'mirror', lastModifiedBy: 'bob' }));
     await assertFails(updateDoc(t(as('vera')), { title: 'x', lastModifiedBy: 'vera' }));
     await assertFails(updateDoc(t(as('mallory')), { title: 'x', lastModifiedBy: 'mallory' }));
-    await assertFails(
-      updateDoc(doc(as('carol'), 'projects/Q/tasks/T2'), { title: 'x', lastModifiedBy: 'carol' }),
-    );
   });
 
   it('assignees outside the project get task-only updates', async () => {
@@ -484,8 +481,9 @@ describe('tasks', () => {
         lastModifiedBy: 'carol',
       }),
     );
-    // Not allowed: other fields, other people's completion, mode, reassigning, deleting, spoofing.
-    await assertFails(updateDoc(t2(as('carol')), { title: 'Mine now', lastModifiedBy: 'carol' }));
+    // KD-77: also the title; every other field: firestore.inherited.rules.test.ts.
+    await assertSucceeds(updateDoc(t2(as('carol')), { title: 'New', lastModifiedBy: 'carol' }));
+    // Not allowed: people without responsibleIds, other people's completion, mode, spoofing.
     await assertFails(
       updateDoc(t2(as('carol')), { assigneeIds: ['carol'], lastModifiedBy: 'carol' }),
     );
@@ -501,9 +499,8 @@ describe('tasks', () => {
     await assertFails(
       updateDoc(t2(as('carol')), { 'completion.mode': 'any', lastModifiedBy: 'carol' }),
     );
-    await assertFails(updateDoc(t2(as('carol')), { checklist: [], lastModifiedBy: 'carol' }));
     await assertFails(
-      updateDoc(t2(as('carol')), { deletedAt: serverTimestamp(), lastModifiedBy: 'carol' }),
+      updateDoc(t2(as('carol')), { deletedAt: new Date(0), lastModifiedBy: 'carol' }),
     );
     await assertFails(
       updateDoc(t2(as('carol')), {

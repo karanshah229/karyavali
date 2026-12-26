@@ -92,6 +92,7 @@ export async function nudgeTask(db: Firestore, input: NudgeInput): Promise<Nudge
     kind: typeof task.kind === 'string' ? task.kind : null,
     assigneeIds: strings(task.assigneeIds),
     responsibleIds: strings(task.responsibleIds),
+    inheritedIds: strings(task.inheritedIds),
     completion: task.completion as NudgeTask['completion'],
     statusCategory: typeof task.statusCategory === 'string' ? task.statusCategory : null,
     archived: task.archived === true,
@@ -99,9 +100,10 @@ export async function nudgeTask(db: Firestore, input: NudgeInput): Promise<Nudge
     movedTo: task.movedTo ?? null,
   };
   // Someone who can't see the task (removed from the project, unassigned) learns nothing about it.
-  if (!canSeeTask(callerId, task, memberIds)) fail('not_found');
+  if (!canSeeTask(callerId, task, memberIds) && !strings(task.inheritedIds).includes(callerId))
+    fail('not_found');
   // The change-Status right, as firestore.rules decide it: hasRole(projectId, ['owner',
-  // 'member']) from the members doc, or the caller in the task's assigneeIds (isTaskPerson;
+  // 'member']) from the members doc, or the caller in the task's assigneeIds or inheritedIds (isTaskPerson;
   // task-only assignees have no members doc). `nudgeBlocker` combines the two via taskAccess.
   const role = member.exists ? roleOf(member.get('role')) : null;
   const blocker = nudgeBlocker(nudgeable, callerId, role);

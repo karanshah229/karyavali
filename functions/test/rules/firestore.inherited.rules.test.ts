@@ -1,6 +1,6 @@
 /**
- * KD-77: someone assigned to a task sees all its subtasks, at every level (`inheritedIds`), and can
- * do nothing more with them. Every role on every path, what the app may write, and the limits of
+ * KD-77: someone assigned to a task sees all its subtasks, at every level (`inheritedIds`), and
+ * edits the task and them. Every role on every path, what the app may write, and the limits of
  * 1,000 expressions and 100 tasks per save.
  */
 import { readFileSync } from 'node:fs';
@@ -34,11 +34,13 @@ import {
   buildRelation,
   buildTaskCopy,
   bulkPatch,
+  type BulkAction,
   completeTask,
   defaultColumns,
   editTask,
   moveTask,
   replaceServerTime,
+  setAssignees,
   setChecklistItemDone,
   softDeleteTask,
   unassignMe,
@@ -253,71 +255,235 @@ describe('reading', () => {
   });
 });
 
-describe('seeing a subtask gives no right to change it', () => {
-  const item = { ...S, id: 'S' } as never;
-  const patches: Record<string, () => object> = {
-    status: () =>
+/**
+ * What an assignee may do on the task and on its subtasks (RFC KD-77, section 3). carol: assigned
+ * to R, so also S and G. dave: assigned to S. vera: a Viewer, made an assignee of R here.
+ */
+describe('editing: assigned to the task or to a task above it', () => {
+  const stamp = (pid: string) => ({ lastModifiedBy: pid, updatedAt: ts });
+  const day = new Date('2026-12-31T00:00:00Z');
+  const item = { ...S, id: 'S' };
+  const allowed: Record<string, (pid: string) => object> = {
+    status: (pid) =>
       moveTask<unknown>(
-        { project, task: item, columnId: 'doing', order: 'a1', actorId: 'carol' },
+        { project, task: item as never, columnId: 'doing', order: 'a1', actorId: pid },
         ts,
       ),
-    complete: () =>
-      completeTask<unknown>({ project, task: item, order: 'a1', actorId: 'carol' }, ts),
-    checklist: () => setChecklistItemDone(S as never, 'i1', true, 'carol', ts),
-    title: () => editTask('carol', { title: 'Mine' }, ts),
-    delete: () => softDeleteTask('carol', ts),
-    'inherited list': () => ({ inheritedIds: [], lastModifiedBy: 'carol', updatedAt: ts }),
-    'join the assignees': () => ({
-      assigneeIds: ['dave', 'carol'],
-      responsibleIds: ['dave', 'carol'],
-      lastModifiedBy: 'carol',
-      updatedAt: ts,
-    }),
+    'their own part': (pid) =>
+      completeTask<unknown>({ project, task: item as never, order: 'a1', actorId: pid }, ts),
+    'ticking the checklist': (pid) => setChecklistItemDone(S as never, 'i1', true, pid, ts),
+    title: (pid) => editTask(pid, { title: 'New' }, ts),
+    notes: (pid) => editTask(pid, { description: 'New' }, ts),
+    'due date': (pid) => editTask<unknown>(pid, { dueAt: day, dueDate: '2026-12-31' }, ts),
+    'start date': (pid) => editTask<unknown>(pid, { startAt: day, startDate: '2026-12-31' }, ts),
+    'no due date': (pid) => editTask<unknown>(pid, { dueAt: null }, ts),
+    priority: (pid) => editTask(pid, { priority: 'high' }, ts),
+    tags: (pid) => editTask(pid, { tagIds: ['g1'] }, ts),
+    'checklist items': (pid) => ({ checklist: [], ...stamp(pid) }),
+    assignees: (pid) => setAssignees<unknown>(item, ['dave', 'erin'], pid, ts),
+    'nobody assigned': (pid) => setAssignees<unknown>(item, [], pid, ts),
+    archive: (pid) => ({ archived: true, ...stamp(pid) }),
+    delete: (pid) => softDeleteTask(pid, ts),
   };
-  for (const [name, patch] of Object.entries(patches))
-    it(`refused: ${name}`, async () => {
-      await assertFails(updateDoc(ref('carol', 'S'), patch() as Record<string, never>));
+  const refused: Record<string, (pid: string) => object> = {
+    'the people above': (pid) => ({ inheritedIds: ['carol', 'dave', 'erin'], ...stamp(pid) }),
+    'another parent': (pid) => ({ parentId: 'O', ancestorIds: ['O'], ...stamp(pid) }),
+    'to the top': (pid) => ({ parentId: null, ancestorIds: [], ...stamp(pid) }),
+    'the task numbers above': (pid) => ({ ancestorIds: ['O'], ...stamp(pid) }),
+    'moved elsewhere': (pid) => ({ movedTo: { projectId: 'H', taskId: 'x' }, ...stamp(pid) }),
+    creator: (pid) => ({ creatorId: pid, ...stamp(pid) }),
+    kind: (pid) => ({ kind: 'mirror', ...stamp(pid) }),
+    repeat: (pid) => ({ recurrence: { freq: 'daily' }, ...stamp(pid) }),
+    'custom fields': (pid) => ({ fields: { f1: 1 }, ...stamp(pid) }),
+    cover: (pid) => ({ coverAttachmentId: 'a1', ...stamp(pid) }),
+    'relation counts': (pid) => ({ openBlockerCount: 0, ...stamp(pid) }),
+    'responsible without being assigned': (pid) => ({
+      responsibleIds: ['dave', 'erin'],
+      ...stamp(pid),
+    }),
+    'assigned without being responsible': (pid) => ({ assigneeIds: ['erin'], ...stamp(pid) }),
+    'Everyone completes': (pid) => ({ completion: { mode: 'all', doneBy: {} }, ...stamp(pid) }),
+    'the part of somebody else': (pid) => ({
+      completion: { mode: 'any', doneBy: { bob: ts } },
+      ...stamp(pid),
+    }),
+    'a wrong value': (pid) => ({ priority: 'max', ...stamp(pid) }),
+    'a delete in the past': (pid) => ({ deletedAt: day, ...stamp(pid) }),
+    'deleted with another task': (pid) => ({
+      deletedAt: ts,
+      deletedWith: 'R',
+      ...stamp(pid),
+    }),
+    'in the name of somebody else': () => ({ title: 'New', ...stamp('bob') }),
+  };
+  const change = (pid: string, id: string, patch: object) =>
+    updateDoc(ref(pid, id), patch as Record<string, never>);
+  const put = (id: string, data: object) =>
+    seed((_db, set) => {
+      set(`projects/P/tasks/${id}`, data);
+    });
+  /** vera, a Viewer, is assigned to R (and so above S). */
+  const assignVera = async () => {
+    await put('R', { ...R, assigneeIds: ['carol', 'vera'], responsibleIds: ['carol', 'vera'] });
+    await put('S', { ...S, inheritedIds: ['carol', 'vera'] });
+  };
+
+  for (const [name, patch] of Object.entries(allowed))
+    it(`allowed: ${name}`, async () => {
+      await assignVera();
+      for (const pid of ['carol', 'dave', 'vera', 'bob', 'alice']) {
+        await put('S', { ...S, inheritedIds: ['carol', 'vera'] });
+        await assertSucceeds(change(pid, 'S', patch(pid)));
+      }
+      await put('S', S);
+      // A Viewer who is not assigned, and a stranger.
+      for (const pid of ['vera', 'erin']) await assertFails(change(pid, 'S', patch(pid)));
+      // dave is assigned below R, not to it; O is another task of the project.
+      await assertFails(change('dave', 'R', patch('dave')));
+      await assertFails(change('carol', 'O', patch('carol')));
     });
 
-  it('refused: comment, attach in a comment, log time, react', async () => {
+  for (const [name, patch] of Object.entries(refused))
+    it(`refused: ${name}`, async () => {
+      await assignVera();
+      for (const pid of ['carol', 'dave', 'vera', 'erin'])
+        await assertFails(change(pid, 'S', patch(pid)));
+    });
+
+  it('the same on the task they were given, also deleting it', async () => {
+    await assertSucceeds(change('carol', 'R', editTask('carol', { title: 'New' }, ts)));
+    await assertSucceeds(
+      change('carol', 'R', setAssignees<unknown>(R, ['carol', 'erin'], 'carol', ts)),
+    );
+    await assertSucceeds(getDoc(ref('erin', 'R')));
+    await assertFails(getDoc(ref('erin', 'O')));
+    await assertSucceeds(change('carol', 'R', { archived: true, ...stamp('carol') }));
+    await assertSucceeds(change('carol', 'R', softDeleteTask('carol', ts)));
+  });
+
+  it('nothing after being unassigned', async () => {
+    await assertSucceeds(change('carol', 'R', unassignMe(R, 'carol', ts)));
+    await assertFails(change('carol', 'R', editTask('carol', { title: 'New' }, ts)));
+    // The server then takes them out of the list below it.
+    await put('S', { ...S, inheritedIds: [] });
+    for (const patch of Object.values(allowed))
+      await assertFails(change('carol', 'S', patch('carol')));
+  });
+
+  it('archived: unarchive or delete only; deleted: nothing, restoring is for Members', async () => {
+    await put('S', { ...S, archived: true });
+    await assertFails(change('carol', 'S', editTask('carol', { title: 'New' }, ts)));
+    await assertFails(change('carol', 'S', { archived: true, title: 'New', ...stamp('carol') }));
+    await assertSucceeds(change('carol', 'S', { archived: false, ...stamp('carol') }));
+    await put('S', { ...S, archived: true });
+    await assertSucceeds(change('carol', 'S', softDeleteTask('carol', ts)));
+    const back = { deletedAt: null, deletedWith: null };
+    for (const pid of ['carol', 'dave'])
+      await assertFails(change(pid, 'S', { ...back, ...stamp(pid) }));
+    await assertFails(change('carol', 'S', editTask('carol', { title: 'New' }, ts)));
+    await assertSucceeds(change('bob', 'S', { ...back, ...stamp('bob') }));
+  });
+
+  it('a repeating task: its due date moves, but is not removed', async () => {
+    const recurrence = {
+      freq: 'daily',
+      interval: 1,
+      byWeekday: [],
+      monthMode: 'day',
+      ends: { type: 'never' },
+      basis: 'due',
+      tz: 'Asia/Kolkata',
+      anchor: { day: 28 },
+      seriesId: 's',
+      index: 0,
+    };
+    await put('S', { ...S, recurrence, dueAt: day, dueDate: '2026-12-31' });
+    const due = (dueAt: Date | null, dueDate: string | null, pid = 'carol') => ({
+      dueAt,
+      dueDate,
+      dueHasTime: false,
+      ...stamp(pid),
+    });
+    await assertSucceeds(change('carol', 'S', due(new Date('2027-01-01'), '2027-01-01')));
+    await assertFails(change('carol', 'S', due(null, null)));
+    await assertFails(change('carol', 'S', { ...due(null, null), recurrence: null }));
+    await assertSucceeds(change('bob', 'S', { ...due(null, null, 'bob'), recurrence: null }));
+  });
+
+  it('nothing in an archived project, on a moved task or a Linked task', async () => {
+    const title = editTask('carol', { title: 'New' }, ts);
+    await put('S', { ...S, movedTo: { projectId: 'H', taskId: 'x' } });
+    await assertFails(change('carol', 'S', title));
+    await put('S', { ...S, kind: 'mirror' });
+    await assertFails(change('carol', 'S', title));
+    await put('S', S);
+    await env.withSecurityRulesDisabled((c) =>
+      updateDoc(doc(c.firestore() as unknown as Firestore, 'projects/P'), { archived: true }),
+    );
+    await assertFails(change('carol', 'S', title));
+  });
+
+  it('comments, reacts and attaches in a comment on subtasks; logs time only when assigned', async () => {
     const base = 'projects/P/tasks/S';
-    const db = as('carol');
-    await assertFails(
+    const comment = (pid: string) =>
       setDoc(
-        doc(db, `${base}/comments/n`),
-        buildNewComment<unknown>({ authorId: 'carol', body: 'Hi' }, ts) as object,
-      ),
-    );
-    await assertFails(
-      updateDoc(doc(db, `${base}/comments/c1`), {
-        'reactions.carol': ['heart'],
-        lastModifiedBy: 'carol',
-        updatedAt: ts,
-      }),
-    );
-    await assertFails(
-      setDoc(doc(db, `${base}/attachments/n`), {
-        uploaderId: 'carol',
+        doc(as(pid), `${base}/comments/n-${pid}`),
+        buildNewComment<unknown>({ authorId: pid, body: 'Hi' }, ts) as object,
+      );
+    const react = (pid: string) =>
+      updateDoc(doc(as(pid), `${base}/comments/c1`), {
+        [`reactions.${pid}`]: ['heart'],
+        ...stamp(pid),
+      });
+    const attach = (pid: string, commentId: string | null) =>
+      setDoc(doc(as(pid), `${base}/attachments/n-${pid}`), {
+        uploaderId: pid,
         name: 'a.png',
         mime: 'image/png',
         size: 5,
-        storagePath: 'attachments/P/S/n/file',
-        commentId: 'c1',
+        storagePath: `attachments/P/S/n-${pid}/file`,
+        commentId,
         createdAt: ts,
         deletedAt: null,
-        lastModifiedBy: 'carol',
-      }),
-    );
-    await assertFails(
-      setDoc(doc(db, `${base}/timeLogs/n`), {
-        personId: 'carol',
+        lastModifiedBy: pid,
+      });
+    for (const pid of ['carol', 'dave']) {
+      await assertSucceeds(comment(pid));
+      await assertSucceeds(react(pid));
+      await assertFails(attach(pid, null));
+      await assertSucceeds(attach(pid, 'c1'));
+    }
+    for (const pid of ['vera', 'erin']) {
+      await assertFails(comment(pid));
+      await assertFails(react(pid));
+      await assertFails(attach(pid, 'c1'));
+    }
+    const log = (pid: string) =>
+      setDoc(doc(as(pid), `${base}/timeLogs/n-${pid}`), {
+        personId: pid,
         minutes: 5,
         workDate: '2026-12-25',
         createdAt: ts,
         deletedAt: null,
-        lastModifiedBy: 'carol',
-      }),
-    );
+        lastModifiedBy: pid,
+      });
+    await assertSucceeds(log('dave'));
+    await assertFails(log('carol'));
+  });
+
+  it('adds no relation', async () => {
+    const relation = buildRelation<unknown>(
+      {
+        projectId: 'P',
+        taskId: 'S',
+        type: 'relates_to',
+        otherProjectId: 'P',
+        otherTaskId: 'R',
+        actorId: 'carol',
+      },
+      ts,
+    ).relation as object;
+    await assertFails(setDoc(doc(as('carol'), 'projects/P/tasks/S/links/P__R'), relation));
   });
 
   it('the task that is assigned keeps its rights: status and "Unassign me"', async () => {
@@ -427,9 +593,89 @@ describe('creating a subtask', () => {
     );
   });
 
-  it('refuses a Viewer and the assignees outside the project', async () => {
-    for (const pid of ['vera', 'carol', 'dave', 'erin'])
-      await assertFails(create(pid, `n-${pid}`, {}));
+  it('takes a plain subtask from someone assigned above it, on every level', async () => {
+    for (const pid of ['carol', 'dave']) {
+      await assertSucceeds(create(pid, `n1-${pid}`, {}));
+      await assertSucceeds(create(pid, `n2-${pid}`, { inheritedIds: [pid] }));
+      await assertSucceeds(create(pid, `n3-${pid}`, { inheritedIds: ['carol', 'dave'] }));
+      await assertSucceeds(getDoc(ref(pid, `n3-${pid}`)));
+    }
+    await assertSucceeds(create('carol', 'n4', { parentId: 'R', ancestorIds: ['R'] }));
+    // One below the new one, once the list names them (the app writes at least their own name).
+    const below = { parentId: 'n3-carol', ancestorIds: ['R', 'S', 'n3-carol'] };
+    await assertSucceeds(create('carol', 'n5', below));
+    // Someone may be assigned at once.
+    await assertSucceeds(
+      create('carol', 'n6', { assigneeIds: ['erin'], responsibleIds: ['erin'] }),
+    );
+  });
+
+  it('takes one from an assigned Viewer', async () => {
+    await assertFails(create('vera', 'n1', {}));
+    await seed((_db, set) => {
+      set('projects/P/tasks/S', { ...S, inheritedIds: ['carol', 'vera'] });
+    });
+    await assertSucceeds(create('vera', 'n1', { inheritedIds: ['vera'] }));
+  });
+
+  it('refuses it from a stranger, on other tasks, and at the top of the project', async () => {
+    await assertFails(create('erin', 'n1', {}));
+    await assertFails(create('dave', 'n1', { parentId: 'R', ancestorIds: ['R'] }));
+    await assertFails(create('carol', 'n1', { parentId: 'O', ancestorIds: ['O'] }));
+    await assertFails(create('carol', 'n1', { parentId: null, ancestorIds: [] }));
+    await assertFails(create('carol', 'n1', { parentId: 'nope', ancestorIds: ['nope'] }));
+    // Its own parent, or two that are each other's parent.
+    await assertFails(create('erin', 'n1', { parentId: 'n1', assigneeIds: ['erin'] }));
+    const db = as('erin');
+    const batch = writeBatch(db);
+    for (const [id, parentId] of [
+      ['x', 'y'],
+      ['y', 'x'],
+    ])
+      batch.set(doc(db, `projects/P/tasks/${id}`), {
+        ...task({ creatorId: 'erin', lastModifiedBy: 'erin' }),
+        assigneeIds: ['erin'],
+        responsibleIds: ['erin'],
+        parentId,
+        ancestorIds: [parentId],
+      });
+    await assertFails(batch.commit());
+  });
+
+  it('refuses what is for Owners and Members, and wider access', async () => {
+    for (const o of [
+      { ancestorIds: ['S'] },
+      { ancestorIds: ['O', 'S'] },
+      { inheritedIds: ['carol', 'erin'] },
+      { responsibleIds: ['carol', 'erin'] },
+      { creatorId: 'bob' },
+      { recurrence: { freq: 'daily' } },
+      { fields: { f1: 1 } },
+      { coverAttachmentId: 'a1' },
+      { copyOf: { projectId: 'P', taskId: 'S' } },
+      { origin: 'template' },
+      { kind: 'mirror' },
+      { archived: true },
+      { deletedAt: ts },
+      { completion: { mode: 'any', doneBy: { bob: ts } } },
+      { number: 7 },
+    ])
+      await assertFails(create('carol', 'n1', o));
+    await assertSucceeds(create('carol', 'n1', { recurrence: null, fields: {}, copyOf: null }));
+  });
+
+  it('refuses it below an archived, deleted, moved or Linked task', async () => {
+    for (const o of [
+      { archived: true },
+      { deletedAt: new Date() },
+      { movedTo: { projectId: 'H', taskId: 'x' } },
+      { kind: 'mirror' },
+    ]) {
+      await seed((_db, set) => {
+        set('projects/P/tasks/S', { ...S, ...o });
+      });
+      await assertFails(create('carol', 'n1', {}));
+    }
   });
 
   it('nobody changes the list afterwards; a Member may still edit and move the subtask', async () => {
@@ -495,7 +741,7 @@ describe('limits: 1,000 expressions and 100 tasks in one save', () => {
     await assertSucceeds(batch.commit());
   });
 
-  const patch = (pid: string, action: 'status' | 'complete' | 'unassign_me' | 'delete') => {
+  const patch = (pid: string, action: BulkAction, more: object = {}) => {
     const db = as(pid);
     const batch = writeBatch(db);
     for (const id of ids)
@@ -513,8 +759,10 @@ describe('limits: 1,000 expressions and 100 tasks in one save', () => {
             bulkId: 'b1',
             order: 'a1',
             columnId: 'doing',
+            ...more,
+            toTime: (ms: number) => new Date(ms),
             lists: {
-              add: () => [],
+              add: (l) => [...full().assigneeIds, ...l],
               remove: (l) => full().assigneeIds.filter((x) => !l.includes(x)),
             },
           },
@@ -541,30 +789,47 @@ describe('limits: 1,000 expressions and 100 tasks in one save', () => {
       await assertSucceeds(patch(pid, 'complete'));
     });
 
-  it('an assignee outside the project still changes nothing else, nor a broken repeat', async () => {
+  // KD-77. Someone only assigned above them (big0) has the most to check.
+  for (const pid of ['dave', 'vera', 'big0'])
+    it(`${pid} changes 100 of them in every way an assignee may`, async () => {
+      await assertSucceeds(patch(pid, 'status'));
+      await assertSucceeds(patch(pid, 'complete'));
+      await assertSucceeds(patch(pid, 'priority', { fields: { priority: 'low' } }));
+      await assertSucceeds(
+        patch(pid, 'due', { fields: { due: { kind: 'day', day: '2027-01-05', time: '09:00' } } }),
+      );
+      await assertSucceeds(patch(pid, 'tags', { fields: { tags: { add: [], remove: ['tag1'] } } }));
+      await assertSucceeds(patch(pid, 'unassign', { personIds: ['bob'] }));
+      await assertSucceeds(patch(pid, 'archive'));
+      await assertSucceeds(patch(pid, 'unarchive'));
+      await assertSucceeds(patch(pid, 'delete'));
+      await assertFails(patch(pid, 'restore'));
+    });
+
+  it('an assignee creates a full subtask, with 50 people on it and 100 above', async () => {
+    const plain = full({ creatorId: 'big0', lastModifiedBy: 'big0', recurrence: null, fields: {} });
+    await assertSucceeds(
+      setDoc(doc(as('big0'), 'projects/P/tasks/new'), { ...plain, createdAt: ts, updatedAt: ts }),
+    );
+  });
+
+  it('an assignee outside the project changes nothing else', async () => {
     const mine = doc(as('dave'), 'projects/P/tasks/t0');
     const stamp = { lastModifiedBy: 'dave', updatedAt: ts };
     const { recurrence } = full() as unknown as { recurrence: object };
     for (const change of [
-      { title: 'New' },
-      { dueDate: '2027-01-01' },
+      { dueDate: 'tomorrow' },
       { recurrence: { ...recurrence, interval: 2 } },
       { completion: { mode: 'any', doneBy: { bob: ts } } },
       { completion: { mode: 'all', doneBy: {} } },
       { statusCategory: 'x' },
     ])
       await assertFails(updateDoc(mine, { ...stamp, ...change }));
-    await seed((_db, set) => {
-      set('projects/P/tasks/t0', full({ recurrence: { ...recurrence, ends: { type: 'after' } } }));
-    });
-    await assertFails(
-      updateDoc(mine, { ...stamp, columnId: 'doing', statusCategory: 'in_progress' }),
-    );
   });
 
-  it('refuses the same from someone who only sees them', async () => {
-    await assertFails(patch('big0', 'complete'));
-    await assertFails(patch('big0', 'status'));
+  it('refuses the same from a stranger', async () => {
+    await assertFails(patch('erin', 'complete'));
+    await assertFails(patch('erin', 'status'));
   });
 
   it('saves a copy of a full task that repeats', async () => {

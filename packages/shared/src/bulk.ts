@@ -136,6 +136,7 @@ type TaskForBulk<TS = unknown> = Pick<
   | 'completion'
   | 'assigneeIds'
   | 'responsibleIds'
+  | 'inheritedIds'
   | 'creatorId'
   | 'archived'
   | 'deletedAt'
@@ -174,6 +175,8 @@ export type BulkSkipReason =
   | 'no_due_date'
   /** Tags: more than `LIMITS.maxTagsPerTask` would be on it. */
   | 'too_many_tags'
+  /** Removing the due date would stop the repeat, which is for Owners and Members (KD-77). */
+  | 'repeats'
   /** Nudge (KD-61): it is done, no one else is left to finish it, or you nudged about it today. */
   | 'done'
   | 'nobody_to_nudge'
@@ -188,6 +191,7 @@ export const BULK_SKIP_REASONS: readonly BulkSkipReason[] = [
   'too_many_people',
   'no_due_date',
   'too_many_tags',
+  'repeats',
   'done',
   'nobody_to_nudge',
   'nudged_today',
@@ -391,13 +395,9 @@ function skipReason(
   const access = taskPermissions(taskAccess(role, task, pid));
   const mirror = task.kind === 'mirror';
   // A Linked task has no people of its own: only Owners and Members place it.
-  if (mirror ? !access.edit : !access.changeStatus) return 'view_only';
-  // As for one task: only someone who can edit; a deleted task of an archived project comes back.
-  if (action === 'restore') return access.edit ? null : 'view_only';
-  // Taking yourself off is for every assignee; the rest is the Owner's and Members' to change.
-  const editorsOnly =
-    isLifecycle(action) || isField(action) || action === 'assign' || action === 'unassign';
-  if (editorsOnly && !access.edit) return 'view_only';
+  if (mirror ? !access.full : !access.changeStatus) return 'view_only';
+  // As for one task: Owners and Members; a deleted task of an archived project comes back.
+  if (action === 'restore') return access.full ? null : 'view_only';
   if (project.archived) return 'project_archived';
   // Archived tasks are read-only, but can be deleted. Linked tasks: their place here, not the original.
   if (isLifecycle(action)) return null;
@@ -411,6 +411,8 @@ function skipReason(
   if (action === 'assign' && new Set([...task.assigneeIds, ...personIds]).size > BULK_MAX_ASSIGNEES)
     return 'too_many_people';
   if (action === 'due' && fields.due && !dueAfter(task, fields.due)) return 'no_due_date';
+  if (action === 'due' && fields.due?.kind === 'clear' && task.recurrence && !access.full)
+    return 'repeats';
   if (
     action === 'tags' &&
     fields.tags?.add.length &&
@@ -504,15 +506,18 @@ export function planBulk<I extends BulkItem>(
 }
 
 /**
- * Move to another project (KD-62): for whoever may edit the task, and not for archived or Linked
- * tasks. A subtask goes with its parent (`withParent`). The server does it (bulkJobs.ts) and checks
- * each task again.
+ * Move to another project (KD-62): for Owners and Members of its project, and not for archived or
+ * Linked tasks. A subtask goes with its parent (`withParent`). The server does it (bulkJobs.ts) and
+ * checks each task again.
  */
 export function planBulkMove<I extends BulkItem>(
   items: readonly I[],
   opts: { pid: PersonId },
 ): BulkPlan<I> {
-  const plan = planBulk('priority', items, opts);
+  // Only Owners and Members: an assignee may edit the task, not take it out of the project (KD-77).
+  const may = (i: I) => taskPermissions(taskAccess(i.role, i.task, opts.pid)).full;
+  const plan = planBulk('priority', items.filter(may), opts);
+  for (const item of items) if (!may(item)) plan.skipped.push({ item, reason: 'view_only' });
   const { below } = withoutTheirSubtasks(plan.change.map((i) => i.task));
   const goAlong = new Set(below.map((t) => t.id));
   return {

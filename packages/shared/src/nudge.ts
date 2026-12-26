@@ -62,6 +62,8 @@ export type NudgeTask = {
   kind?: string | null;
   assigneeIds: readonly PersonId[];
   responsibleIds?: readonly PersonId[] | null;
+  /** People assigned to a task above it (KD-77). */
+  inheritedIds?: readonly PersonId[] | null;
   completion?: { doneBy?: Record<string, unknown> | null } | null;
   statusCategory?: string | null;
   archived?: boolean | null;
@@ -81,13 +83,13 @@ export function nudgeTargets(task: NudgeTask, callerId: PersonId): PersonId[] {
 /**
  * May `callerId` nudge this task? Whoever can change its Status (ux-spec 12.1; the app's T3
  * `taskRights().changeStatus`): their project role is Owner or Member (firestore.rules
- * `canEdit(projectId)`), or they are one of its assignees whatever their role, members of the
- * project or not (`isTaskPerson()`). Unassigned Viewers, people who are only responsible, and
+ * `canEdit(projectId)`), or they are assigned to it or to a task above it whatever their role,
+ * members of the project or not (`isTaskPerson()`). Unassigned Viewers, people who are only responsible, and
  * strangers can't. `role` is the caller's `projects/{p}/members/{caller}.role` (null if none:
  * a task-only assignee has no members doc).
  */
 export function canNudge(
-  task: Pick<NudgeTask, 'assigneeIds' | 'responsibleIds'>,
+  task: Pick<NudgeTask, 'assigneeIds' | 'responsibleIds' | 'inheritedIds'>,
   callerId: PersonId,
   role: Role | null | undefined,
 ): boolean {

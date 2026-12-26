@@ -150,23 +150,27 @@ describe('planBulk', () => {
 describe('planBulk: Archive, Delete, Restore', () => {
   const gone = { deletedAt: 1 as unknown as null };
 
-  it('is for Owners and Members; an assignee or a Viewer is told why', () => {
+  it('is for Owners, Members and assignees; a Viewer is told why. Restore is not for assignees', () => {
     const mine = item({ role: 'owner' });
     const assignee = item({ role: null, assigneeIds: ['me'] });
     const viewer = item({ role: 'viewer' });
     const closed = item({ project: { ...project, archived: true } });
     for (const action of ['archive', 'delete'] as const) {
       const plan = planBulk(action, [mine, assignee, viewer, closed], me);
-      expect(plan.change).toEqual([mine]);
-      expect(plan.skipped.map((s) => s.reason)).toEqual([
-        'view_only',
-        'view_only',
-        'project_archived',
-      ]);
+      expect(plan.change).toEqual([mine, assignee]);
+      expect(plan.skipped.map((s) => s.reason)).toEqual(['view_only', 'project_archived']);
     }
-    const back = planBulk('restore', [item(gone), item({ ...gone, role: 'viewer' })], me);
+    const back = planBulk(
+      'restore',
+      [
+        item(gone),
+        item({ ...gone, role: 'viewer' }),
+        item({ ...gone, role: null, assigneeIds: ['me'] }),
+      ],
+      me,
+    );
     expect(back.change).toHaveLength(1);
-    expect(back.skipped.map((s) => s.reason)).toEqual(['view_only']);
+    expect(back.skipped.map((s) => s.reason)).toEqual(['view_only', 'view_only']);
   });
 
   it('includes Linked tasks, and deletes archived tasks too', () => {
@@ -302,23 +306,24 @@ describe('Assign, Unassign and Unassign me (KD-59)', () => {
     remove: (ids: string[]) => ({ remove: ids }),
   };
 
-  it('Assign is for Owners and Members, on tasks that can change', () => {
+  it('Assign is for whoever may edit the task, on tasks that can change', () => {
     const ok = item({ assigneeIds: ['kim'] });
     const has = item({ assigneeIds: ['asha', 'kim'] });
-    // Assigned to me, but I am not in the project: I can't bring in others.
+    // KD-77: I am not in the project, but assigned to the task, or to one above it.
     const mine = item({ role: null, assigneeIds: ['me'] });
+    const above = item({ role: null, inheritedIds: ['me'] });
     const viewer = item({ role: 'viewer' });
     const archived = item({ archived: true });
     const linked = item({ kind: 'mirror' });
     const full = item({ assigneeIds: Array.from({ length: 10 }, (_, i) => `p${i}`) });
-    const plan = planBulk('assign', [ok, has, mine, viewer, archived, linked, full], {
+    const plan = planBulk('assign', [ok, has, mine, above, viewer, archived, linked, full], {
       ...me,
       personIds: ['asha'],
     });
-    expect(plan.change).toEqual([ok]);
+    expect(plan.change).toEqual([ok, mine, above]);
     expect(plan.same).toEqual([has]);
     expect(countSkips(plan.skipped)).toEqual([
-      { reason: 'view_only', count: 2 },
+      { reason: 'view_only', count: 1 },
       { reason: 'archived', count: 1 },
       { reason: 'linked_task', count: 1 },
       { reason: 'too_many_people', count: 1 },
@@ -416,7 +421,7 @@ describe('Due date, Priority and Tags (KD-60)', () => {
     dueDate: null,
   });
 
-  it('is for Owners and Members, on tasks that can change', () => {
+  it('is for whoever may edit the task, on tasks that can change', () => {
     const ok = item();
     const mine = item({ role: null, assigneeIds: ['me'] });
     const viewer = item({ role: 'viewer' });
@@ -424,14 +429,25 @@ describe('Due date, Priority and Tags (KD-60)', () => {
     const linked = item({ kind: 'mirror' });
     for (const action of ['due', 'priority', 'tags'] as const) {
       const plan = planBulk(action, [ok, mine, viewer, archived, linked], me);
-      expect(plan.change).toEqual([ok]);
+      expect(plan.change).toEqual([ok, mine]);
       expect(countSkips(plan.skipped)).toEqual([
-        { reason: 'view_only', count: 2 },
+        { reason: 'view_only', count: 1 },
         { reason: 'archived', count: 1 },
         { reason: 'linked_task', count: 1 },
       ]);
       expect(bulkTargetColumn(action, ok, 'me')).toBeNull();
     }
+  });
+
+  it('an assignee moves the due date of a repeating task, but does not stop the repeat', () => {
+    const repeats = { ...dated('2026-12-28'), recurrence: { freq: 'daily' } as never };
+    const ok = item(repeats);
+    const mine = item({ ...repeats, role: null, assigneeIds: ['me'] });
+    const plan = planBulk('due', [ok, mine], { ...me, fields: { due: { kind: 'clear' } } });
+    expect(plan.change).toEqual([ok]);
+    expect(plan.skipped).toEqual([{ item: mine, reason: 'repeats' }]);
+    const later = { due: { kind: 'move', days: 1 } } as const;
+    expect(planBulk('due', [ok, mine], { ...me, fields: later }).change).toEqual([ok, mine]);
   });
 
   it('a new day keeps the time of a task that has one; a new time goes on all', () => {
