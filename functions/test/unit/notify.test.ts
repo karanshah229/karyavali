@@ -170,6 +170,16 @@ describe('planCommentEvents', () => {
     expect(events.every((e) => e.excerpt === 'hi' && e.commentId === 'c1')).toBe(true);
   });
 
+  it('KD-77: someone assigned above the task hears about a mention, and nothing else', () => {
+    const above = { ...base, task: { ...t, inheritedIds: ['zed'] }, actorId: 'bob' };
+    const from = (o: object) =>
+      byRecipient(planCommentEvents({ mentioned: [], repliedTo: null, others: [], ...o }, above));
+    expect(from({ mentioned: ['zed', 'nobody'] })).toEqual({ zed: 'mentioned' });
+    expect(from({ repliedTo: 'zed' })).toEqual({});
+    expect(from({ others: ['zed'] })).toEqual({});
+    expect(canSeeTask('zed', above.task, ['alice'])).toBe(false);
+  });
+
   it('previous commenters who can see the task get "commented"', () => {
     const plan = planCommentNotifications({
       authorId: 'carol',
@@ -356,6 +366,17 @@ describe('pushText', () => {
     expect(pushText({ ...common, type: 'nudged_tasks', taskCount: 2, locale: 'de' })?.body).toBe(
       '2 Aufgaben in Home',
     );
+    // KD-61: tasks of several projects have no project to name.
+    for (const [locale, body] of [
+      ['en', '2 tasks'],
+      ['hi', '2 काम'],
+      ['fr', '2 tâches'],
+      ['de', '2 Aufgaben'],
+    ] as const)
+      expect(
+        pushText({ ...common, projectName: null, type: 'nudged_tasks', taskCount: 2, locale })
+          ?.body,
+      ).toBe(body);
     expect(pushText({ ...common, type: 'unassigned' })).toBeNull();
     expect(pushText({ ...common, type: 'role_changed' })).toBeNull();
   });
@@ -369,6 +390,26 @@ describe('pushText', () => {
 });
 
 describe('planJoinedEvents', () => {
+  it('counts the tasks of a row about many (KD-59)', () => {
+    const row = {
+      type: 'assigned_tasks',
+      actorIds: ['karan'],
+      projectId: 'p1',
+      taskId: null,
+      meta: { taskTitle: 'A', projectName: 'Home', taskCount: 6 },
+    };
+    const single = { ...row, type: 'assigned', taskId: 't9', meta: { taskTitle: 'Z' } };
+    expect(planJoinedEvents('new', [row, single])).toEqual([
+      expect.objectContaining({
+        type: 'person_joined',
+        recipientId: 'karan',
+        projectId: 'p1',
+        taskId: null,
+        meta: expect.objectContaining({ taskTitle: 'A', taskCount: 7 }) as unknown,
+      }),
+    ]);
+  });
+
   it('one summary per person who assigned or added them; projects win', () => {
     const items = [
       {

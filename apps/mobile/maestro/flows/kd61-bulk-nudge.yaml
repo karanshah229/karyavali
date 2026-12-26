@@ -1,0 +1,179 @@
+# KD-61 (ux-spec 9.9a) on one device. User 1 adds Ravi Contact (user 2) as a Member and assigns three
+# tasks to him. Nudging two of them gives him ONE Inbox row, which opens the list of the two; the
+# same day all three ask first and send the third only. Needs `nudgeTasks` on karyavali-dev.
+appId: com.karyavali.app
+name: KD-61 - Nudge several
+tags:
+  - m2b
+  - board
+  - two-user
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Nudge many ${RUN}'
+      KEY: '${"NM" + RUNKEY.substring(0, 3)}'
+
+# J12: add Ravi Contact as a Member.
+- runFlow:
+    file: ../subflows/m1/project-settings-row.yaml
+    env:
+      ROW: 'project-settings.members-row'
+- extendedWaitUntil:
+    visible:
+      id: 'members.screen'
+    timeout: 15000
+- tapOn:
+    id: 'members.add|members.only-you-hint'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- runFlow:
+    file: ../subflows/m2a/pick-person.yaml
+    env:
+      NAME: 'Ravi Contact'
+- assertVisible:
+    id: 'people-picker.role-member'
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible:
+      id: 'members.row-.*'
+      text: 'Ravi Contact, Member'
+    timeout: 30000
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.screen'
+    timeout: 15000
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+
+- runFlow:
+    file: ../subflows/m1/add-tasks.yaml
+    env:
+      TITLE_A: 'First ${RUN}'
+      TITLE_B: 'Second ${RUN}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Third ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+
+# All three to Ravi.
+- runFlow:
+    file: ../subflows/m1/card-select.yaml
+    env:
+      TITLE: 'First ${RUN}'
+- tapOn: 'Second ${RUN}.*'
+- tapOn: 'Third ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '3 selected'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.assign'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- runFlow:
+    file: ../subflows/m2a/pick-person.yaml
+    env:
+      NAME: 'Ravi Contact'
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible: 'Changed 3 tasks'
+    timeout: 10000
+
+# Two of them: sent without a question.
+- runFlow:
+    file: ../subflows/m1/card-select.yaml
+    env:
+      TITLE: 'First ${RUN}'
+- tapOn: 'Second ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '2 selected'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.more'
+- waitForAnimationToEnd
+- tapOn:
+    id: 'bulk.nudge'
+- extendedWaitUntil:
+    visible: 'Nudged 1 person'
+    timeout: 30000
+- takeScreenshot: kd61-01-nudged
+
+# All three the same day: only the third is left.
+- runFlow:
+    file: ../subflows/m1/card-select.yaml
+    env:
+      TITLE: 'First ${RUN}'
+- tapOn: 'Second ${RUN}.*'
+- tapOn: 'Third ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '3 selected'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.more'
+- waitForAnimationToEnd
+- tapOn:
+    id: 'bulk.nudge'
+- extendedWaitUntil:
+    visible: 'Nudge about 1 of 3 tasks\?'
+    timeout: 10000
+- assertVisible: '.*2 are skipped: you already nudged about them today\..*'
+- takeScreenshot: kd61-02-question
+- tapOn:
+    id: 'bulk.confirm'
+- extendedWaitUntil:
+    visible: 'Nudged 1 person'
+    timeout: 30000
+
+# User 2: one row for the two, one for the third.
+- runFlow: ../subflows/as-user-2.yaml
+- tapOn: 'Inbox.*'
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.row-.*'
+      text: '.*nudged you about 2 tasks in Nudge many ${RUN}.*'
+    timeout: 60000
+- assertVisible:
+    id: 'inbox.row-.*'
+    text: '.*nudged you: Third ${RUN}.*'
+- takeScreenshot: kd61-03-inbox
+- tapOn:
+    id: 'inbox.row-.*'
+    text: '.*nudged you about 2 tasks in Nudge many ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk-list.screen'
+    timeout: 30000
+- assertVisible: '.*First ${RUN}.*'
+- assertVisible: '.*Second ${RUN}.*'
+- assertNotVisible: '.*Third ${RUN}.*'
+- takeScreenshot: kd61-04-list
+- back
+
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow: ../subflows/m1/open-projects.yaml
+- tapOn: 'Nudge many ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 20000
+- runFlow: ../subflows/m1/archive-project.yaml

@@ -12,6 +12,8 @@ import { requestSearchFocus } from '../focus-request';
 import { useRecentSearches } from '../stores/recent-searches';
 
 const mockPush = jest.fn();
+jest.mock('@/features/members/components/people-picker', () => ({ PeoplePicker: () => null }));
+jest.mock('@/features/members/data/invites', () => ({}));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('@shopify/flash-list', () =>
   require('@/features/tasks/__fixtures__/stubs').flashListStub(),
@@ -41,8 +43,24 @@ jest.mock('@/features/members/hooks/use-person-directory', () => ({
   },
 }));
 jest.mock('@/features/bulk/data/bulk-write', () => ({ startBulkChange: jest.fn() }));
+jest.mock('@/features/bulk/data/bulk-pins', () => ({ pinMany: jest.fn() }));
+jest.mock('@/features/bulk/data/bulk-jobs', () => ({}));
+jest.mock('@/features/bulk/hooks/use-bulk-move', () => ({
+  useBulkMove: () => ({ allowed: false, pick: jest.fn(), element: null }),
+}));
+jest.mock('@/features/bulk/hooks/use-bulk-export', () => ({
+  useBulkExport: () => ({ allowed: false, open: jest.fn(), element: null }),
+}));
+jest.mock('@/features/bulk/hooks/use-bulk-copy', () => ({
+  useBulkCopy: () => ({ allowed: false, open: jest.fn(), element: null }),
+}));
+jest.mock('@/features/bulk/hooks/use-bulk-link', () => ({
+  useBulkLink: () => ({ allowed: false, pick: jest.fn(), element: null }),
+}));
+jest.mock('@/features/tasks/data/nudge', () => ({ useNudgedTaskIds: () => new Set() }));
 jest.mock('@/data/members', () => ({ useMyRoles: () => new Map([['home', 'owner']]) }));
 jest.mock('@/components/ui/action-sheet', () => ({
+  ControlledSheet: () => null,
   ActionSheet: require('@/features/tasks/__fixtures__/stubs').ActionSheetStub,
 }));
 jest.mock('@/data', () => ({

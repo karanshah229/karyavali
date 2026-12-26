@@ -126,3 +126,37 @@ export async function signIn(context, url, user = 1, { prompts = false, setup = 
   if (!setup) await passSetup(page);
   return page;
 }
+
+/**
+ * Firestore never answers the lists of tasks (My Tasks, a project's tasks) in this context, as on a
+ * very slow connection; everything else loads. Each of those queries is swapped for a document that
+ * does not exist, under another target id. Call it before `signIn`. `release()` ends it for pages
+ * loaded afterwards.
+ */
+export async function holdTaskLists(context) {
+  const OTHER = 1_000_000;
+  const held = new Set();
+  const pattern = /Listen\/channel/;
+  const isTaskList = (target) => {
+    const q = target?.query?.structuredQuery;
+    return q?.from?.[0]?.collectionId === 'tasks' && JSON.stringify(q).includes('"archived"');
+  };
+  const swap = (m) => {
+    const t = m.addTarget;
+    if (isTaskList(t)) {
+      held.add(t.targetId);
+      const documents = [`${m.database}/documents/none/none`];
+      return { ...m, addTarget: { documents: { documents }, targetId: t.targetId + OTHER } };
+    }
+    return held.has(m.removeTarget) ? { ...m, removeTarget: m.removeTarget + OTHER } : m;
+  };
+  await context.route(pattern, (route) => {
+    const body = route.request().method() === 'POST' ? route.request().postData() : null;
+    if (!body) return route.continue();
+    const form = new URLSearchParams(body);
+    for (const [key, value] of [...form])
+      if (key.endsWith('___data__')) form.set(key, JSON.stringify(swap(JSON.parse(value))));
+    return route.continue({ postData: form.toString() });
+  });
+  return { release: () => context.unroute(pattern) };
+}

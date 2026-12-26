@@ -21,6 +21,7 @@
  * new row.
  */
 import { serverTimeOr, type ServerTimeMarker } from './contracts';
+import type { BulkJobAction } from './bulkJobs';
 import type { PersonId, ProjectId, Role, TaskId } from './types';
 import { ContractError } from './validation';
 
@@ -60,6 +61,12 @@ export const INBOX_TYPES = [
   // KD-48: a bulk change of several tasks (one row per person; the tasks are listed under it).
   'status_moved_tasks',
   'completed_tasks',
+  'assigned_tasks',
+  'unassigned_tasks',
+  'unassigned_self_tasks',
+  'moved_tasks',
+  // KD-62: to the person who started it, when a server job (bulkJobs.ts) is done.
+  'bulk_job_done',
 ] as const;
 export type InboxType = (typeof INBOX_TYPES)[number];
 
@@ -106,12 +113,22 @@ export const INBOX_PUSH_CATEGORY: Readonly<Record<InboxType, PushCategory | null
   // KD-48: the same channel and switch as one task.
   status_moved_tasks: 'status',
   completed_tasks: 'status',
+  assigned_tasks: 'assignments',
+  unassigned_tasks: null,
+  unassigned_self_tasks: null,
+  // As for one task moved; the result is in the app and the Inbox.
+  moved_tasks: null,
+  bulk_job_done: null,
 };
 
 /** Rows about many tasks whose tap opens the list of those tasks. */
 export const TASK_LIST_INBOX_TYPES: readonly InboxType[] = [
   'status_moved_tasks',
   'completed_tasks',
+  'assigned_tasks',
+  'unassigned_tasks',
+  'unassigned_self_tasks',
+  'moved_tasks',
 ];
 
 /** Unread rows of these types about the same task on the same day merge into one row (12.3). */
@@ -172,8 +189,15 @@ export interface InboxMeta {
    * KD-48 *_tasks: how many of your tasks changed.
    */
   taskCount?: number | null;
+  /**
+   * KD-59 unassigned_tasks: the actor took you off some of them and themselves off others (you made
+   * those), so the row only says that the assignees changed.
+   */
+  mixed?: boolean | null;
   /** KD-49 nudged_tasks: you are not a member of the project (tap opens My Tasks, not J3). */
   taskOnly?: boolean | null;
+  /** KD-61 nudged_tasks about selected tasks: they are listed under the row (tap opens the list). */
+  taskList?: boolean | null;
   projectCount?: number | null;
   /** number_changed (app-written): the person and numbers, own contact only. */
   oldPhoneE164?: string | null;
@@ -182,7 +206,10 @@ export interface InboxMeta {
   // M3
   /** mirror_frozen: why the Linked task stopped updating. */
   frozenReason?: 'deleted' | 'no_access' | null;
-  /** moved_project: the project the task moved to (projectName is the old one). */
+  /** KD-62 bulk_job_done: tasks that stayed as they were (listed under the row). */
+  failedCount?: number | null;
+  jobAction?: BulkJobAction | null;
+  /** moved_project, moved_tasks: the project the task moved to (projectName is the old one). */
   toProjectName?: string | null;
   /** status_moved / completed sent to the adder of a Linked task (A49). */
   viaLinkedTask?: boolean | null;
@@ -400,6 +427,14 @@ export const INBOX_SENTENCES = {
   mirror_frozen_no_access:
     '{task} stopped updating in {project}: you can no longer see the original',
   moved_project: '{actor} moved {task} to {project}',
+  // KD-62, KD-63 (one row per person; bulk_job_done: to the person who did it, per action)
+  moved_tasks: '{actor} moved {n} tasks to {project}',
+  bulk_moved: 'Moved {n} tasks to {project}',
+  bulk_moved_some: 'Moved {n} of {m} tasks to {project}',
+  bulk_copied: 'Copied {n} tasks to {project}',
+  bulk_copied_some: 'Copied {n} of {m} tasks to {project}',
+  bulk_linked: 'Added {n} tasks to {project}',
+  bulk_linked_some: 'Added {n} of {m} tasks to {project}',
   daily_summary: 'Your day: {counts}',
   // M4 (16.3 "M4 Inbox and push sentences"). {rule} = meta.ruleName.
   assigned_by_rule: 'Automation "{rule}" assigned you {task}',
@@ -414,11 +449,17 @@ export const INBOX_SENTENCES = {
   nudged: '{actor} nudged you: {task}',
   // KD-49 (one row per person, however many tasks)
   nudged_tasks: '{actor} nudged you about {n} tasks in {project}',
+  // KD-61 (tasks of several projects)
+  nudged_tasks_mixed: '{actor} nudged you about {n} tasks',
   nudged_tasks_one: '{actor} nudged you about {task} in {project}',
   // KD-48 (one row per person, however many tasks)
   status_moved_tasks: '{actor} moved {n} tasks to {status}',
   status_moved_tasks_mixed: '{actor} changed the Status of {n} tasks',
   completed_tasks: '{actor} completed {n} tasks',
+  assigned_tasks: '{actor} assigned you {n} tasks',
+  unassigned_tasks: '{actor} unassigned you from {n} tasks',
+  unassigned_tasks_mixed: '{actor} changed the assignees of {n} tasks',
+  unassigned_self_tasks: '{actor} unassigned themselves from {n} tasks',
 } as const;
 export type InboxSentenceKey = keyof typeof INBOX_SENTENCES;
 

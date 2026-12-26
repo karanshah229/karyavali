@@ -382,6 +382,12 @@ export interface Task<TS = TimestampLike> {
   dueHasTime?: boolean;
   parentId?: TaskId | null;
   ancestorIds?: TaskId[];
+  /**
+   * KD-77: everyone assigned to a task above this one (sorted); absent = nobody. They may read
+   * this task, nothing more: it is not assigned to them. The app writes it on create
+   * (`inheritedIdsOf`), onTaskWrite keeps it right after that.
+   */
+  inheritedIds?: PersonId[];
   checklist?: ChecklistItem[];
   /** M4 custom field values, fieldId -> value (E64, fields.ts). Editors (Owner, Member) only. */
   fields?: Record<string, FieldValue>;
@@ -477,8 +483,11 @@ export interface Task<TS = TimestampLike> {
   templateName?: string | null;
   /** origin `import`: the original ID from the file (Jira key or Karyavali ID), ≤ 32 (E78). */
   importRef?: string | null;
-  /** Server: set on a repeat-created task (M3). */
-  serverOrigin?: 'recurrence' | null;
+  /**
+   * Server: set on a repeat-created task (M3), and on a copy made by a server job (KD-63: the job
+   * tells the assignees, in one row).
+   */
+  serverOrigin?: 'recurrence' | 'copy_job' | null;
   /** Server: stamp of the latest rule or bulk write (never client-written). */
   serverWrite?: ServerWriteStamp | null;
 }
@@ -546,7 +555,8 @@ export type RelationType = (typeof RELATION_TYPES)[number];
  * per pair of tasks on each side; id = relationDocId(otherProjectId, otherTaskId).
  * The client writes one side; onRelationWrite writes the inverse on the other
  * task and maintains blockedByIds / openBlockerIds / openBlockerCount.
- * Removal is a soft delete (`deletedAt`).
+ * Removal is a soft delete (`deletedAt`). When the other task is deleted the server sets
+ * `deletedAt` too, until it is restored (KD-85).
  */
 export interface Relation<TS = TimestampLike> {
   type: RelationType;
@@ -555,6 +565,8 @@ export interface Relation<TS = TimestampLike> {
   createdBy: PersonId;
   createdAt: TS;
   deletedAt: TS | null;
+  /** Server-written, on a deleted task only: a restore brings the other side back (KD-85). */
+  otherSideHidden?: true;
   updatedAt: TS;
   lastModifiedBy: PersonId;
 }

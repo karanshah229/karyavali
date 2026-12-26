@@ -98,6 +98,7 @@ Automation: `{trigger, conditions, actions, enabled}`.
 | startAt, dueAt | timestamp? | |
 | parentId | taskId? | null = top level |
 | ancestorIds | taskId[] | for subtree queries; model allows any depth, UI shows 3 levels |
+| inheritedIds | personId[]? | KD-77: everyone assigned to a task above it (parent's `assigneeIds` + `inheritedIds`, sorted); absent = nobody. Gives reading only |
 | checklist | `[{id, text, done}]` | embedded, no assignee |
 | fields | map `fieldId → value` | custom fields (M4) |
 | blockedByIds, openBlockerCount | | denormalised by Function from links; drives the Blocked badge |
@@ -153,9 +154,12 @@ Server time only (decided): offline edits appear at sync time.
 | `phoneContacts/{deviceId}` | names of contacts on Karyavali, saved by each phone for the web app | K3 |
 | `groups/{id}` | name, memberPersonIds (G4; see M3 additions) | M3 |
 | `shareTemplates/{id}`, `shareTemplateUses/{id}` | WhatsApp templates and where each is used (see "WhatsApp templates") | F-4d ix |
-| `nudges/{taskId}` | this person's last Nudge of a task `{projectId, taskId, at, dayKey, timeZone, recipientIds, via?}`; `via: 'tasks'` when written by a nudge of several tasks (KD-49). Server-written (`nudgeTask`, `nudgeProject`), owner-readable | KD-39 |
+| `nudges/{taskId}` | this person's last Nudge of a task `{projectId, taskId, at, dayKey, timeZone, recipientIds, via?}`; `via: 'tasks'` when written by a nudge of several tasks (KD-49, KD-61). Server-written (`nudgeTask`, `nudgeProject`, `nudgeTasks`), owner-readable | KD-39 |
 | `projectNudges/{projectId}` | this person's last "Nudge everyone" of a project `{projectId, at, dayKey, timeZone, recipientIds, taskCount}` (once per project per day). Server-written (`nudgeProject`), owner-readable | KD-49 |
 | `bulkChanges/{bulkId}` | one bulk change of tasks `{action, expected, state, createdAt, updatedAt}`, written by the app before the first group of tasks; the app may only lower `expected` (to 0). Deleted after 7 days | KD-57 |
+| `bulkJobs/{jobId}` | one server job (KD-62, KD-63) `{action: 'move', 'copy' or 'link', projectId, projectName (null for tasks of several projects), copy? (what to include), toProjectId, toProjectName, total, done, failed, state: 'running' or 'done', createdAt, updatedAt, finishedAt}` and what the server needs to go on `{next, run, leaseUntilMs, startedAt, attempts}`. Written by `startBulkJob` and `onBulkJobRun` only; the owner reads it. Deleted after 7 days, when the person starts another job | KD-62 |
+| `bulkJobs/{jobId}/failures/{index}` | a task that could not be done `{index, projectId, projectName, taskId, title, shortId, code}`; title and ID are empty when the person can't see the task; owner-readable | KD-62 |
+| `bulkJobs/{jobId}/pages, parts, runs` | the tasks in pages of 300, the notifications owed per task, one document per run (each starts `onBulkJobRun`). Server only; deleted when the job is done | KD-62 |
 | `bulkChanges/{bulkId}/parts/{projectId}~{taskId}` | the notifications planned for one task; server only, closed to clients | KD-57 |
 | `inbox/{id}/taskPages/{00000…}` | the tasks behind an Inbox row about several tasks, 300 per page, server-written, owner-readable | KD-57 |
 
@@ -177,6 +181,22 @@ Server time only (decided): offline edits appear at sync time.
 ## Assignment gives task-only access  (M2, revised 2026-11-29)
 
 Assigning someone not in `memberIds` does **not** make them a member. They get task-only access through `assigneeIds`/`responsibleIds`: read the task, change status and their own completion, tick the checklist, comment. An explicit "Also add to project" adds them as `member` (`via: assignment`, pending for dormant people). Audited either way.
+
+### Projects you only have tasks in  (KD-79)
+
+No new data. The Projects list adds the cards (`projectCards`) of open projects you are not in, each while a live task there is assigned to you. Per such project two listeners, `TASK_QUERIES.projectAssignedToMe` and `projectBelowMine` (`inheritedIds`), shared by the list and the project's screen (`corpus.ts`); each has a composite index (`assigneeIds` or `inheritedIds` CONTAINS, `archived`, `deletedAt`). The rules did not change: the project, its members and its History stay closed. The card alone does not decide, because it also names the creator of an unassigned task and follows an "Unassign me" only once the Function has run.
+
+### Subtasks of an assigned task  (KD-77, slice 1)
+
+Someone assigned to a task may read all its subtasks, at every level, with their comments, attachments, relations, time entries and History. Each subtask carries `inheritedIds`; rules cannot look up a chain of parents, and a query can only be allowed by a field.
+
+| Who writes it | When |
+|---|---|
+| App (`buildNewTask`, `buildTaskCopy`) | On create while connected, from the parent it has, so the subtask shows at once. Offline it leaves the list to `onTaskWrite`: an old list would be refused, and so would every change queued behind the subtask. Rules (`inheritedOk`): only people assigned above it now, or project members; no list at all is fine (app 0.7.0). If refused, the app saves the subtask once more without the list. Never changed by the app after that |
+| `onTaskWrite` | Works it out from the parent on every write of the subtask, and writes it to the direct children (also archived and deleted) when the people of a task or its place change; each child's own run passes it on |
+| `moveTask`, repeats, import | With the tasks they write. A moved task leaves the people above it behind; tombstones keep the list, so an open subtask follows the move |
+
+It gives `read` (`taskAccess`), nothing else: no change, comment, time entry, Linked task or relation (`isOnTaskDoc` in the rules leaves it out), and it is left out of `responsibleIds`, `projectCards.accessIds`, presence access lists, the collection-group rule, exports of a project and notifications (Export of selected tasks takes them, KD-64). The one exception: a mention on the subtask reaches them. Existing subtasks: `functions/scripts/inherited-backfill.mjs` (`npm run inherited:backfill`, dry run unless `--write`), after the functions are deployed.
 
 ## Additions from the UX spec (2026-11-29)
 
@@ -251,7 +271,7 @@ Function-maintained projection `{name, key, color, avatar, columns, tags, delete
 
 ### Subtask counts (E14)
 
-`subtaskCount` / `subtaskDoneCount` on the parent (live direct subtasks; done = Done type), server-written on subtask create, delete/restore, reparent and done-ness change. A task-only person lists their visible subtasks with `TASK_QUERIES.subtasksAssignedToMe`.
+`subtaskCount` / `subtaskDoneCount` on the parent (live direct subtasks; done = Done type), server-written on subtask create, delete/restore, reparent and done-ness change. A task-only person lists all subtasks with `TASK_QUERIES.subtasksSharedWithMe` (KD-77; app 0.7.0: `subtasksAssignedToMe`, only their own).
 
 ### Comments
 
@@ -270,6 +290,7 @@ Function-maintained projection `{name, key, color, avatar, columns, tags, delete
 - Types `blocked_by`, `blocks`, `relates_to`, `clones`, `cloned_by` (the sheet offers the first three).
 - Owners and members write one side (`buildRelation`, `changeRelationType`, `removeRelation` = soft delete); the other task must exist and be readable by them (cross-project allowed).
 - `onRelationWrite` writes the inverse on the other task (skips when it already matches, so the echo stops), writes `link_added` / `link_removed` on both tasks phrased from each side (`meta {relationType, otherProjectId, otherTaskId, otherTitle, otherShortId}`), and recomputes `blockedByIds`, `openBlockerIds`, `openBlockerCount` on both. `onTaskWrite` recomputes the tasks a task blocks when its done-ness or deletion changes. A blocker blocks while it is not done and not deleted.
+- **Deleted tasks (KD-85).** When a task is deleted, `onTaskWrite` sets `deletedAt` on the relation doc of each other task, as for a removed relation, without History; so the app, Blocked and exports leave it out, and someone who can't see the deleted task can't tell the two apart. The doc on the deleted task stays live and gets `otherSideHidden: true` (server-written; readable only with that task). A restore clears it and brings the other side back; with both tasks deleted, the pair comes back when the second one is restored. `onRelationWrite` does the same for a relation made just after the delete. Always worked out from both tasks and both docs in one transaction (`functions/src/collab/deleted-relations.ts`). A task deleted for good takes the other side's docs along, whichever of its relation docs and itself goes first: the event of each looks whether both are gone, and the task's own finds the other sides by `links.otherTaskId` (collection group; only on a hard delete, never for a moved task). No one can write `otherSideHidden`, and a doc that has it can't be changed by a person. Older data: `functions/scripts/deleted-relations.mjs`.
 
 ### History size (costs.md risk 3)
 
@@ -283,7 +304,9 @@ Function-maintained projection `{name, key, color, avatar, columns, tags, delete
 |---|---|
 | `tasks` (group): `assigneeIds` CONTAINS, `archived`, `deletedAt`, `updatedAt` desc | `assignedToMe` (Search, E34), `person_joined` fan-out |
 | `tasks`: `responsibleIds` CONTAINS, `deletedAt` | task-only access check, remove-and-unassign |
-| `tasks`: `assigneeIds` CONTAINS, `parentId`, `deletedAt`, `order` | `subtasksAssignedToMe` |
+| `tasks`: `assigneeIds` CONTAINS, `parentId`, `deletedAt`, `order` | `subtasksAssignedToMe` (app 0.7.0; the index was missing until KD-77) |
+| `tasks`: `inheritedIds` CONTAINS, `parentId`, `deletedAt`, `order` | `subtasksSharedWithMe` (KD-77) |
+| `links` field override `otherTaskId` (+ collection-group ascending) | relations to a task that was deleted for good (KD-85) |
 
 ### Notifications hook (M2b)
 
@@ -358,7 +381,7 @@ M2b (reach) backend as built. Contracts live in `packages/shared/src/{notificati
 
 - `tasks/{t}/attachments/{id}` `{uploaderId, name, mime, size, storagePath, thumbPath, width, height, commentId, createdAt, deletedAt, updatedAt, lastModifiedBy}` (`buildAttachment`). Storage: `attachments/{p}/{t}/{id}/file` and `/thumb` (512 px JPEG made on the phone; **no server thumbnailing**, it would need a native image library in Functions).
 - Write order: doc first (offline), then upload. Firestore rules: Owners and Members attach on a live, unarchived task; assignees (any role or task-only) only with `commentId`; 10 MB, no `video/*`, paths fixed. Soft delete by the uploader or the Owner; the uploader may fill in `width/height/thumbPath`.
-- Storage rules (cross-service): upload only while the doc is live and names the caller, content type equals the doc's `mime` (thumb: `image/jpeg` ≤ 1 MB), ≤ 10 MB, no video, no overwrite, no client delete; read mirrors task access (members, assignees, responsible) while the doc is live.
+- Storage rules (cross-service): upload only while the doc is live and names the caller, content type equals the doc's `mime` (thumb: `image/jpeg` ≤ 1 MB), ≤ 10 MB, no video, no overwrite, no client delete; read mirrors task access (members, assignees, responsible, people assigned above it) while the doc is live.
 - `onAttachmentWrite`: History `attachment_added` / `attachment_removed` (`meta {attachmentId, name, mime, size, commentId}`); on soft delete removes both objects and clears `coverAttachmentId` if it pointed there (credited to the deleter: "removed the cover").
 - Cover History: `field_changed` on `coverAttachmentId` now carries `meta.oldName / newName`.
 - Comments: `attachmentIds` (max 4, create only; `buildNewComment({attachmentIds})`).
@@ -493,7 +516,8 @@ M4 (Power) backend as built. Contracts live in `packages/shared/src/{fields,auto
 
 ### Export (E79)
 
-- Callable `exportData(ExportRequest {scope, projectId?, format csv|json, includeArchived, includeActivity, retryExportId?, timeZone?})` → `ExportResult {exportId, fileName, path, size, url|null, expiresAtMs, countToday, reused}`. Members of any role; live tasks only (no Linked tasks, tombstones, deleted); rules only for the Owner. CSV columns `EXPORT_CSV_COLUMNS` + one per field, BOM, formula guard; "everything" CSV = zip of per-project CSVs; JSON = `KaryavaliExport` (person ids + profile names, no phone numbers). File `exports/{pid}/{exportId}.{csv|json|zip}` (owner may read it), record `people/{pid}/exports/{exportId}` (owner reads), count `people/{pid}.exportCount {date, n}` (10/day, counted when ready). Errors `failed-precondition` `details.code` `daily_limit | not_member | expired`.
+- **Selected tasks (KD-64):** `scope: 'tasks'` with `tasks: TaskSource[]`, any number, of any projects. Allowed for each task `taskAccess` lets the caller see (so also with one task only, or through `inheritedIds`); one that can't be seen, is deleted, moved, or is a Linked task refuses the whole call with `no_access` and counts nothing. The file holds exactly those tasks, without rules; someone outside the project gets no project description (as `projectCards`).
+- Callable `exportData(ExportRequest {scope project|all|tasks, projectId?, tasks?, format csv|json, includeArchived, includeActivity, retryExportId?, timeZone?})` → `ExportResult {exportId, fileName, path, size, url|null, expiresAtMs, countToday, reused}`. Members of any role; live tasks only (no Linked tasks, tombstones, deleted); rules only for the Owner. CSV columns `EXPORT_CSV_COLUMNS` + one per field, BOM, formula guard; "everything" CSV = zip of per-project CSVs; JSON = `KaryavaliExport` (person ids + profile names, no phone numbers). File `exports/{pid}/{exportId}.{csv|json|zip}` (owner may read it), record `people/{pid}/exports/{exportId}` (owner reads), count `people/{pid}.exportCount {date, n}` (10/day, counted when ready). Errors `failed-precondition` `details.code` `daily_limit | not_member | expired | no_access`.
 
 ### Templates (E80)
 
@@ -550,14 +574,20 @@ Kept: tasks, comments, reactions, attachments, time logs and History they wrote 
 | Inbox | `inbox order by createdAt desc` |
 | Due reminders | scheduled Function every 15 min: collection group `tasks` live, not done, `dueAt` in a window; per person `remindedFor` (M2b) |
 
-## Bulk changes (KD-48, slices 2 and 3, KD-57, KD-58)
+## Bulk changes (KD-48, slices 2 to 8, KD-57 to KD-63)
 
 - `tasks.bulkId` (optional string): the last bulk change that wrote the task. Bookkeeping: no History entry; Move and Make a copy do not carry it over. Allowed for everyone who may make the change itself.
 - `onTaskWrite` treats a write as bulk only when `bulkId` changed in it and `people/{lastModifiedBy}/bulkChanges/{bulkId}` exists. It then stores the planned notifications as a part instead of sending them. History, subtask counts, repeats and rules run as for a single change.
+- **Server jobs (KD-62).** `startBulkJob` writes the job; `onBulkJobRun` does its tasks one by one, for 4 minutes per run, then creates the next run. One run at a time holds a lease of 10 minutes (longer than a function can live). `next` moves on in the same write as the count, so a run that stopped goes on at the task it was at. A task is tried 3 times, then what it left behind is taken back (`undoMove`) and it is listed in `failures`. An action adds `check`, `run` and `undo` (`functions/src/jobs/work.ts`).
+- **Copies and Linked tasks by a job (KD-63).** Rights are read again for each task: seeing it is enough, and Owner or Member of the target. The ID of a copy is a hash of person, job and original, so a second try finds its own work and nothing is copied twice; a copy and its subtasks are written in one transaction with their numbers (400 tasks at most, then the next), so `onTaskWrite` has none to give out. `serverOrigin: 'copy_job'` (server only, like `'recurrence'`) keeps `onTaskWrite` from telling assignees: the job does, one row per person. History, Clones, `inheritedIds` and rules run as for a single copy. A Linked task carries the job's ID in `bulkId`, which tells a second try from "already there".
+- **A move can stop at any point and go on (KD-62).** The task is copied with everything in it, then the old documents become tombstones in one transaction. Until then the task is in its old project; from then on only in the new one. Linked tasks, pins and deleting the old subcollections come after that. A second try reuses the new ID and the time of the first, so History gets one entry.
 - When as many parts as `expected` are in, or nothing new came for 15 minutes (existing schedule), one function takes a lease on the change and sends one Inbox row and at most one push per person. Row ids come from the change, so a retry sends nothing twice.
-- Inbox types `status_moved_tasks` and `completed_tasks`, category `status`, not mergeable. A person with one task in the change gets the ordinary single type.
+- Inbox types `status_moved_tasks` and `completed_tasks` (category `status`), `assigned_tasks` (category `assignments`), `unassigned_tasks` and `unassigned_self_tasks` (Inbox only); none is mergeable. `meta.mixed` on `unassigned_tasks`: the actor took this person off some tasks and themselves off others. A person with one task in the change gets the ordinary single type.
 - Who and what is allowed: `planBulk()` in `packages/shared/src/bulk.ts`, used by the bar and by the check after a refusal. The app writes groups of 100 per project.
-- Actions: `status`, `complete`, `reopen`, `archive`, `unarchive`, `delete`, `restore`. The last four notify nobody, but their parts are still counted. A task whose ancestor is in the same delete or restore is not written: `onTaskWrite` marks it `deletedWith` and brings it back with the ancestor.
+- Actions: `status`, `complete`, `reopen`, `archive`, `unarchive`, `delete`, `restore`, `assign`, `unassign`, `unassign_me`, `due`, `priority`, `tags`. Archive to Restore, `due`, `priority` and `tags` notify nobody, but their parts are still counted. A task whose ancestor is in the same delete or restore is not written: `onTaskWrite` marks it `deletedWith` and brings it back with the ancestor.
+- `assign` and `unassign` write `assigneeIds` and `responsibleIds` with `arrayUnion` / `arrayRemove`, so an assignee added meanwhile (or while this phone was offline) stays. `responsibleIds` is written whole only when the creator stops or starts being responsible; `onTaskWrite` repairs it if that was out of date. `unassign_me` writes the same patch as for one task. At most 10 people per task, as in the People picker (the security rules accept 50): a task that would have more is skipped.
+- `due` writes `dueAt`, `dueHasTime` and `dueDate` (and `recurrence: null` when the date of a repeating task is removed). New dates are worked out per task on the phone, in its time zone: a new day without a time, and moving by days, keep the time a task has. `tags` uses `arrayUnion` or `arrayRemove`; a change that adds and removes at once writes the whole list, because Firestore can't do both to one field in one write.
+- Pin and Unpin for several tasks are plain writes to `people/{pid}/pins`, 100 per batch, with no bulk change record.
 
 ## Security rules (summary)
 
@@ -572,6 +602,8 @@ Kept: tasks, comments, reactions, attachments, time logs and History they wrote 
 | `audit` | as parent task | **none** (Functions only) |
 | `inbox`, `devices`, `prefs`, `savedFilters`, `pins`, `groups` | owner | owner |
 
+**The limit of 1,000 expressions.** The emulator counts them per written document, also in a save of 100 (KD-48 batches). Every call, operator, literal and `.` counts, and a refusal for this reason looks like any other. So the task rules read a field once (`let`), check the role before anything else for editors, and check the changed fields before the whole task for assignees. Room left on the fullest task (50 people, both days, a weekly repeat that ends after some times), measured 2026-12-25: a Member's change about 170 to 200, an assignee's status or completion about 150 to 170, creating a task about 90, a copy about 60, one from a template about 45. Measure again when adding to them; `firestore.inherited.rules.test.ts` ("limits") fails when a write goes over.
+
 ## Cloud Functions
 
 | Function | Trigger | Does |
@@ -585,6 +617,30 @@ Kept: tasks, comments, reactions, attachments, time logs and History they wrote 
 | sendDigest | schedule | daily digest |
 | recurrence | schedule + on completion | next instance of a recurring task |
 | runAutomation | Firestore | project rules (M4) |
+
+### Events are tried again (KD-48)
+
+`onTaskWrite`, `onInboxWrite`, `onRelationWrite`, `onAttachmentWrite`, `onCommentWrite`, `onMemberWrite`, `onProjectWrite` and `onTimeLogWrite` have `retry: true`: an event whose function fails, crashes or gets no instance is delivered again, with waits of 10 seconds up to 10 minutes. `functions/src/lib/events.ts` ends events older than an hour and errors that cannot pass (a wrong request, a bug), both with an error in the log. So these handlers must give the same result when an event comes **twice** or **late**:
+
+| What | How |
+|---|---|
+| History | Entry ids are made of the event id and only ever created, so an entry keeps its first time. A description joined to an earlier entry leaves the event id there (`joinedEvents`) |
+| Inbox | One row per person and event, also after that row was read (`eventIds`). A push is sent at most once: if the function stops between the row and the push, the row is there without a push |
+| Bulk change | A part per task. If sending fails, the same round is sent again: who has their row gets no second one |
+| The task's own derived fields | Written only on the version the event is about; if the task changed since, worked out again from the task as it is now |
+| Delete and restore of subtasks, presence access, Relations, Linked tasks | Follow the documents as they are now, never the event's older copy |
+| Totals (subtasks, open blockers, unread, people on the project card, time spent) | Counted again after writing, until nothing changes |
+| Next repeat | One per series and index; a second run writes what is missing (History, Linked tasks) |
+| Rules | One run record per event, rule and task, kept for a day |
+| Comments | A comment deleted since is sent to no one; the text and the mentions are those it has now |
+| People of a project | Someone who left since is not told, not made active and not let in again; a rule naming someone who is back stays on |
+| Project settings | A Status, tag, field or option that is back since is left alone; tasks go to a Status that still exists; presence lists and Linked tasks take the project as it is now |
+
+Where a step changes something and tells someone, it tells first: the row is written once per event, and a repeated event still finds the change to do. When the project is gone or being deleted, an event writes nothing.
+
+A step that fails does not stop the others; the event fails at the end. A new step in one of these handlers needs a test in `functions/test/integration/repeated-events.test.ts` (tasks, Relations) or `repeated-events-settings.test.ts` (the rest).
+
+**Short numbers.** All of a project's numbers come from `nextNumber`. Tasks that wait in one instance are numbered together, up to 200 in one transaction (`assignTaskNumber`).
 
 ## Notification recipients (decided)
 

@@ -109,6 +109,56 @@ describe('TagSheet (T7)', () => {
     expect(onApply).toHaveBeenCalledWith(['new1']);
   });
 
+  it('for several tasks: a tag on some of them stays as it is unless tapped (KD-60)', async () => {
+    const onApplySeveral = jest.fn();
+    const ref = React.createRef<TagSheetHandle>();
+    const three = { ...tags, t3: { name: 'Home', color: 'green' } };
+    await render(
+      <TagSheet
+        ref={ref}
+        tags={three}
+        canCreate
+        onCreate={jest.fn()}
+        onApply={jest.fn()}
+        onApplySeveral={onApplySeveral}
+      />,
+    );
+    const several = {
+      counts: new Map([
+        ['t1', 2],
+        ['t2', 3],
+      ]),
+      total: 3,
+      label: (n: number) => `On ${n} of 3 tasks`,
+    };
+    const open = () => act(async () => ref.current?.presentSeveral(several));
+    const row = (id: string) => screen.getByTestId(TestIds.tagPicker.row(id));
+    const done = () => fireEvent.press(screen.getByTestId(TestIds.tagPicker.done));
+    await open();
+    expect(row('t1')).toBePartiallyChecked();
+    expect(row('t2')).toBeChecked();
+    expect(screen.getByText('On 2 of 3 tasks')).toBeOnTheScreen();
+    await done();
+    expect(onApplySeveral).not.toHaveBeenCalled();
+
+    await open();
+    await fireEvent.press(row('t1'));
+    expect(row('t1')).toBeChecked();
+    await fireEvent.press(row('t2'));
+    await fireEvent.press(row('t3'));
+    await done();
+    expect(onApplySeveral).toHaveBeenLastCalledWith({ add: ['t1', 't3'], remove: ['t2'] });
+
+    await open();
+    await fireEvent.press(row('t1'));
+    await fireEvent.press(row('t1'));
+    await done();
+    expect(onApplySeveral).toHaveBeenLastCalledWith({ add: [], remove: ['t1'] });
+    await open();
+    for (let i = 0; i < 3; i++) await fireEvent.press(row('t1'));
+    expect(row('t1')).toBePartiallyChecked();
+  });
+
   it('hides Create for non-owners', async () => {
     const ref = React.createRef<TagSheetHandle>();
     await render(

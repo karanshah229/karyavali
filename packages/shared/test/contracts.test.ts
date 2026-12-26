@@ -373,6 +373,23 @@ describe('buildNewTask', () => {
       }),
     ).toMatchObject({ ancestorIds: ['P'], completion: { mode: 'all' } });
   });
+  it('names the people assigned above a subtask (KD-77); no field when there are none', () => {
+    const make = (parent?: Parameters<typeof buildNewTask>[0]['parent']) =>
+      buildNewTask({
+        project,
+        title: 'x',
+        columnId: 'todo',
+        order: 'a',
+        creatorId: 'b',
+        assigneeIds: ['own'],
+        ...(parent ? { parent } : {}),
+      });
+    expect(
+      make({ id: 'P', assigneeIds: ['z', 'a'], inheritedIds: ['m', 'a'] }).inheritedIds,
+    ).toEqual(['a', 'm', 'z']);
+    expect(make({ id: 'P', assigneeIds: [] })).not.toHaveProperty('inheritedIds');
+    expect(make()).not.toHaveProperty('inheritedIds');
+  });
   it('rejects invalid input', () => {
     const base = { project, title: 'x', columnId: 'todo', order: 'a0', creatorId: 'b' };
     expect(code(() => buildNewTask({ ...base, title: '' }))).toBe('title:required');

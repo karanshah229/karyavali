@@ -28,10 +28,11 @@ import {
   type BulkListPage,
   type BulkListTask,
   type InboxMeta,
+  type InboxType,
 } from '@karyavali/shared';
 import type { DocData } from '../audit/diff';
 import { strongestPerRecipient, type NotifyEvent } from './plan';
-import { deliver, safeId, type PushSender } from './service';
+import { deliver, safeId, throwIfUndelivered, type PushSender } from './service';
 
 /** How long one sender has before another may take over. */
 const LEASE_MS = 2 * 60_000;
@@ -114,11 +115,17 @@ export async function sendBulkChange(
   const actorId = ref.parent.parent?.id ?? '';
   const events = parts.flatMap((d) => (d.get('events') as NotifyEvent[] | undefined) ?? []);
   if (events.length > 0)
-    await deliverGrouped(db, events, {
-      eventKey: `bulk_${actorId}_${ref.id}_${claim.round}`,
-      nowMs,
-      ...(opts.sender ? { sender: opts.sender } : {}),
-    });
+    try {
+      await deliverGrouped(db, events, {
+        eventKey: `bulk_${actorId}_${ref.id}_${claim.round}`,
+        nowMs,
+        ...(opts.sender ? { sender: opts.sender } : {}),
+      });
+    } catch (err) {
+      // Same round next time, so who has their row gets no second one.
+      await ref.update({ leaseUntilMs: 0 });
+      throw err;
+    }
 
   // Done when every expected part is sent. `expected` is read again: the app may have lowered it.
   const total = (await partsOf(ref).count().get()).data().count;
@@ -145,17 +152,35 @@ function common<T>(values: readonly (T | null | undefined)[]): T | null {
   return first != null && values.every((v) => v === first) ? first : null;
 }
 
+/** The "many tasks" type for these events, and whether they are of two kinds. */
+function groupedType(list: readonly NotifyEvent[]): { type: InboxType; mixed?: true } {
+  const all = (...types: InboxType[]) => list.every((e) => types.includes(e.type));
+  if (all('assigned')) return { type: 'assigned_tasks' };
+  if (all('unassigned')) return { type: 'unassigned_tasks' };
+  if (all('unassigned_self')) return { type: 'unassigned_self_tasks' };
+  if (all('unassigned', 'unassigned_self')) return { type: 'unassigned_tasks', mixed: true };
+  if (all('moved_project')) return { type: 'moved_tasks' };
+  return { type: all('completed') ? 'completed_tasks' : 'status_moved_tasks' };
+}
+
 /** The row for one person's tasks: today's ordinary one for a single task. */
 export function groupedEvent(list: readonly NotifyEvent[]): NotifyEvent {
   const first = list[0] as NotifyEvent;
   if (list.length === 1) return first;
+  const { type, mixed } = groupedType(list);
   const meta: InboxMeta = {
     taskCount: list.length,
     projectName: common(list.map((e) => e.meta.projectName)),
     statusName: common(list.map((e) => e.meta.statusName)),
+    // One of them by name: "They can now see {task}" when a person not on Karyavali yet joins.
+    ...(type === 'assigned_tasks' ? { taskTitle: first.meta.taskTitle ?? null } : {}),
+    ...(mixed ? { mixed } : {}),
+    ...(type === 'moved_tasks'
+      ? { toProjectName: common(list.map((e) => e.meta.toProjectName)) }
+      : {}),
   };
   return {
-    type: list.every((e) => e.type === 'completed') ? 'completed_tasks' : 'status_moved_tasks',
+    type,
     recipientId: first.recipientId,
     actorId: first.actorId,
     projectId: common(list.map((e) => e.projectId)),
@@ -164,7 +189,8 @@ export function groupedEvent(list: readonly NotifyEvent[]): NotifyEvent {
   };
 }
 
-async function deliverGrouped(
+/** One row (and at most one push) per person for all of these; the tasks are listed under it. */
+export async function deliverGrouped(
   db: Firestore,
   events: readonly NotifyEvent[],
   opts: { eventKey: string; nowMs: number; sender?: PushSender },
@@ -176,11 +202,11 @@ async function deliverGrouped(
     if (list.length > 1 && (await db.doc(paths.person(personId)).get()).exists)
       await writeTaskList(db, personId, safeId(opts.eventKey), list);
   }
-  await deliver(db, [...byPerson.values()].map(groupedEvent), opts);
+  throwIfUndelivered(await deliver(db, [...byPerson.values()].map(groupedEvent), opts));
 }
 
 /** The tasks behind a row, in pages (one document holds at most 1 MiB). */
-async function writeTaskList(
+export async function writeTaskList(
   db: Firestore,
   personId: string,
   itemId: string,
@@ -191,8 +217,18 @@ async function writeTaskList(
     taskId: e.taskId ?? '',
     title: e.meta.taskTitle ?? '',
     shortId: e.meta.shortId ?? null,
-    projectName: e.meta.projectName ?? null,
+    // A moved task is listed where it is now.
+    projectName: e.meta.toProjectName ?? e.meta.projectName ?? null,
   }));
+  await writeListPages(db, personId, itemId, tasks);
+}
+
+export async function writeListPages(
+  db: Firestore,
+  personId: string,
+  itemId: string,
+  tasks: readonly BulkListTask[],
+): Promise<void> {
   const pages = db.collection(paths.inboxTaskPages(personId, itemId));
   for (let index = 0; index * BULK_LIST_PAGE < tasks.length; index++)
     await pages.doc(String(index).padStart(5, '0')).set({

@@ -65,10 +65,22 @@ export const TASK_QUERIES = {
     orderBy: [['order', 'asc']],
   },
   /**
-   * T3 subtasks for a task-only person (ux-spec E14): only the subtasks
-   * assigned to me (rules deny the others). Use the parent's
-   * subtaskCount / subtaskDoneCount for "SUBTASKS · 1 of 3". Params: parent
-   * task id, then my pid.
+   * T3 subtasks for someone who is assigned but not a member (KD-77): every
+   * subtask of a task they can see, because `inheritedIds` names everyone
+   * assigned above it. Params: parent task id, then my pid.
+   */
+  subtasksSharedWithMe: {
+    scope: 'collection',
+    where: [
+      ['parentId', '==', PARAM],
+      ['inheritedIds', 'array-contains', PARAM],
+      ['deletedAt', '==', null],
+    ],
+    orderBy: [['order', 'asc']],
+  },
+  /**
+   * The same list as app 0.7.0 and older ask for it: only the subtasks
+   * assigned to me. Kept for them (rules test and index).
    */
   subtasksAssignedToMe: {
     scope: 'collection',
@@ -78,6 +90,29 @@ export const TASK_QUERIES = {
       ['deletedAt', '==', null],
     ],
     orderBy: [['order', 'asc']],
+  },
+  /**
+   * KD-79, a project I am not a member of (Projects list and its screen): the
+   * live tasks assigned to me there…
+   */
+  projectAssignedToMe: {
+    scope: 'collection',
+    where: [
+      ['assigneeIds', 'array-contains', PARAM],
+      ['archived', '==', false],
+      ['deletedAt', '==', null],
+    ],
+    orderBy: [],
+  },
+  /** …and the live subtasks at any level below them (`inheritedIds`, KD-77). */
+  projectBelowMine: {
+    scope: 'collection',
+    where: [
+      ['inheritedIds', 'array-contains', PARAM],
+      ['archived', '==', false],
+      ['deletedAt', '==', null],
+    ],
+    orderBy: [],
   },
   /** T1 My Tasks, open sections: param = my pid. Due/priority grouping on the device. */
   myTasksOpen: {

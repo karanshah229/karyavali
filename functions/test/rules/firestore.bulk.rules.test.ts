@@ -11,11 +11,14 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
+  arrayRemove,
+  arrayUnion,
   deleteDoc,
   doc,
   getDoc,
   serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
   writeBatch,
   type Firestore,
@@ -24,9 +27,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   BULK_BATCH,
   buildBulkChange,
+  buildPin,
   bulkPatch,
   defaultColumns,
+  pinId,
   type BulkAction,
+  type BulkFields,
   type BulkItem,
   type Role,
 } from '@karyavali/shared';
@@ -129,7 +135,18 @@ beforeEach(async () => {
   });
 });
 
-function group(pid: string, role: Role | null, action: BulkAction, columnId?: string) {
+const lists = {
+  add: (l: string[]) => arrayUnion(...l),
+  remove: (l: string[]) => arrayRemove(...l),
+};
+function group(
+  pid: string,
+  role: Role | null,
+  action: BulkAction,
+  columnId?: string,
+  personIds?: string[],
+  fields?: BulkFields,
+) {
   const db = as(pid);
   const batch = writeBatch(db);
   for (const id of ids) {
@@ -139,7 +156,16 @@ function group(pid: string, role: Role | null, action: BulkAction, columnId?: st
       bulkPatch<unknown>(
         action,
         { task, role, project: { columns } },
-        { pid, bulkId: 'b1', order: 'a1', columnId: columnId ?? null },
+        {
+          pid,
+          bulkId: 'b1',
+          order: 'a1',
+          columnId: columnId ?? null,
+          ...(personIds ? { personIds } : {}),
+          ...(fields ? { fields } : {}),
+          toTime: (ms) => Timestamp.fromMillis(ms),
+          lists,
+        },
         serverTimestamp(),
       ),
     );
@@ -211,6 +237,93 @@ describe('Archive, Delete and Restore', () => {
     await seed({ kind: 'mirror', assigneeIds: [], linkState: 'live', snapshot: {} });
     for (const action of ['archive', 'unarchive', 'delete', 'restore'] as const)
       await assertSucceeds(group('bob', 'member', action));
+  });
+});
+
+describe('Assign, Unassign and Unassign me (KD-59)', () => {
+  const people = async () => {
+    const t = await getDoc(doc(as('bob'), 'projects/P/tasks/t99'));
+    return [t.get('assigneeIds') as string[], t.get('responsibleIds') as string[]];
+  };
+
+  it('takes a full group from a Member; the people already there stay', async () => {
+    for (const action of ['assign', 'unassign', 'unassign_me'] as const)
+      await assertSucceeds(
+        setDoc(
+          doc(as('bob'), `people/bob/bulkChanges/${action}`),
+          buildBulkChange<unknown>({ action, expected: BULK_BATCH }, serverTimestamp()),
+        ),
+      );
+    // Also someone outside the project, as on one task.
+    await assertSucceeds(group('bob', 'member', 'assign', undefined, ['alice', 'dan']));
+    const all = ['carol', 'bob', 'alice', 'dan'];
+    expect(await people()).toEqual([all, all]);
+    await assertSucceeds(group('bob', 'member', 'unassign', undefined, ['carol']));
+    expect(await people()).toEqual([all.slice(1), all.slice(1)]);
+  });
+
+  it('lets an assignee outside the project leave, but not change other people', async () => {
+    await assertFails(group('carol', null, 'assign', undefined, ['dan']));
+    await assertFails(group('carol', null, 'unassign', undefined, ['bob']));
+    await assertSucceeds(group('carol', null, 'unassign_me'));
+    expect(await people()).toEqual([['bob'], ['bob']]);
+  });
+
+  it('is refused from a Viewer who is not assigned', async () => {
+    await assertFails(group('vic', 'viewer', 'assign', undefined, ['vic']));
+    await assertFails(group('vic', 'viewer', 'unassign', undefined, ['bob']));
+  });
+});
+
+describe('Due date, Priority, Tags and Pin (KD-60)', () => {
+  const changes = [
+    ['due', { due: { kind: 'day', day: '2027-01-05', time: '09:00' } }],
+    ['due', { due: { kind: 'day', day: '2027-01-05' } }],
+    ['priority', { priority: 'low' }],
+    ['tags', { tags: { add: ['g3'], remove: [] } }],
+    ['tags', { tags: { add: [], remove: ['g1'] } }],
+    ['due', { due: { kind: 'clear' } }],
+  ] as const satisfies readonly (readonly [BulkAction, BulkFields])[];
+
+  it('takes a full group from a Member, with its record', async () => {
+    for (const [i, [action, fields]] of changes.entries()) {
+      await assertSucceeds(
+        setDoc(
+          doc(as('bob'), `people/bob/bulkChanges/f${i}`),
+          buildBulkChange<unknown>({ action, expected: BULK_BATCH }, serverTimestamp()),
+        ),
+      );
+      await assertSucceeds(group('bob', 'member', action, undefined, undefined, fields));
+    }
+    const t = await getDoc(doc(as('bob'), 'projects/P/tasks/t99'));
+    expect(t.get('priority')).toBe('low');
+    expect(t.get('tagIds')).toEqual(['g2', 'g3']);
+    expect([t.get('dueAt'), t.get('dueDate'), t.get('recurrence')]).toEqual([null, null, null]);
+  });
+
+  it('is refused from a Viewer and from an assignee outside the project', async () => {
+    for (const [pid, role] of [
+      ['vic', 'viewer'],
+      ['carol', null],
+    ] as const)
+      for (const [action, fields] of changes)
+        await assertFails(group(pid, role, action, undefined, undefined, fields));
+  });
+
+  it('a Viewer pins and unpins 100 tasks for themselves', async () => {
+    const db = as('vic');
+    const all = (each: (batch: ReturnType<typeof writeBatch>, id: string) => void) => {
+      const batch = writeBatch(db);
+      for (const id of ids) each(batch, id);
+      return batch.commit();
+    };
+    const pin = (id: string) => doc(db, `people/vic/pins/${pinId('task', 'P', id)}`);
+    await assertSucceeds(
+      all((b, id) =>
+        b.set(pin(id), buildPin({ kind: 'task', projectId: 'P', taskId: id, order: 'a1' })),
+      ),
+    );
+    await assertSucceeds(all((b, id) => b.delete(pin(id))));
   });
 });
 

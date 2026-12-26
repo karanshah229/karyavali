@@ -25,6 +25,8 @@
  * KD-36: deleteAccount (callable; Settings › Delete account).
  * KD-39: nudgeTask (callable; T3 ⋯ Nudge).
  * KD-49: nudgeProject (callable; J3 ⋯ Nudge everyone).
+ * KD-61: nudgeTasks (callable; Nudge the selected tasks).
+ * KD-62: startBulkJob (callable; Move the selected tasks), onBulkJobRun (does it).
  */
 import './globalOptions';
 
@@ -40,7 +42,9 @@ export {
   reassignPerson,
   nudgeTask,
   nudgeProject,
+  nudgeTasks,
 } from './handlers/notify';
+export { startBulkJob, onBulkJobRun } from './handlers/jobs';
 export { onAttachmentWrite } from './handlers/attachments';
 export { moveTask, onTimeLogWrite, onPrefsWrite, sendDigest } from './handlers/m3';
 export {

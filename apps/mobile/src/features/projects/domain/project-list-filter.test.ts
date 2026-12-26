@@ -50,6 +50,15 @@ describe('Projects list filters (F-5k)', () => {
     expect(shown(opts(), '')).toEqual(['personal', 'cafe', 'office']);
   });
 
+  it('a project I only have tasks in counts as Shared (KD-79)', () => {
+    const only = (kinds: ProjectListOptions['kinds']) =>
+      projects
+        .filter((p) => matchesProjectList(p, opts({ kinds }), '', facts, new Set(['office'])))
+        .map((p) => p.id);
+    expect(only(['shared'])).toEqual(['cafe', 'office']);
+    expect(only(['solo'])).toEqual(['personal']);
+  });
+
   it('filters by members: Shared (2+) and Only me (incl. Personal)', () => {
     expect(shown(opts({ kinds: ['shared'] }))).toEqual(['cafe']);
     expect(shown(opts({ kinds: ['solo'] }))).toEqual(['personal', 'office']);

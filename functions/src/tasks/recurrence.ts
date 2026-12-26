@@ -83,7 +83,13 @@ export async function spawnNextRepeat(
   );
   const system = { actorId: null, actorKind: 'system' as const };
   if (plan.last) {
-    await oldRef.update({ 'recurrence.lastOne': true });
+    const marked = await db.runTransaction(async (tx) => {
+      const cur = await tx.get(oldRef);
+      if (cur.get('recurrence.seriesId') !== rec.seriesId) return false; // Repeat removed since.
+      tx.update(oldRef, { 'recurrence.lastOne': true });
+      return true;
+    });
+    if (!marked) return null;
     await writeAuditEvents(db, projectId, taskId, `${input.eventId}_repeat`, system, [
       { type: 'recurrence_spawned', field: null, old: null, new: null, meta: { last: true } },
     ]);
@@ -129,6 +135,11 @@ export async function spawnNextRepeat(
     updatedAt: now,
     lastModifiedBy: actor ?? src.creatorId,
   });
+  // KD-77: the next task and its subtasks have the same people above them.
+  const inherited = (src: Record<string, unknown>) =>
+    Array.isArray(src.inheritedIds) && src.inheritedIds.length
+      ? { inheritedIds: src.inheritedIds as string[] }
+      : {};
   const next: DocumentData = {
     ...base(after),
     startAt: plan.startAtMs === null ? null : Timestamp.fromMillis(plan.startAtMs),
@@ -139,6 +150,7 @@ export async function spawnNextRepeat(
     dueDate: plan.dueDate,
     parentId: after.parentId ?? null,
     ancestorIds: Array.isArray(after.ancestorIds) ? after.ancestorIds : [],
+    ...inherited(after),
     recurrence: followingRecurrence(rec, taskId, oldShortId),
   };
 
@@ -172,6 +184,7 @@ export async function spawnNextRepeat(
         dueDate: null,
         parentId: parent,
         ancestorIds: anc,
+        ...inherited(data),
         recurrence: null,
       },
     };
@@ -181,29 +194,33 @@ export async function spawnNextRepeat(
   // The next task gets its short number here, so History can name it ("Next one created:
   // {ID}, due {date}") without the next task being on the phone.
   const projectRef = db.collection(COL.projects).doc(projectId);
-  let nextNumber: number | null = null;
-  const created = await db.runTransaction(async (tx) => {
+  const made = await db.runTransaction(async (tx) => {
     const [cur, existing, proj] = await Promise.all([
       tx.get(oldRef),
       tx.get(tasks.doc(nextId)),
       tx.get(projectRef),
     ]);
     const curRec = cur.get('recurrence') as Partial<Recurrence> | null | undefined;
-    if (!cur.exists || !curRec || curRec.nextTaskId) return false;
-    if (!existing.exists) {
-      const counter = proj.get('nextNumber') as unknown;
-      const n =
-        typeof counter === 'number' && Number.isInteger(counter) && counter >= 1 ? counter : 1;
-      nextNumber = proj.exists ? n : null;
-      tx.create(tasks.doc(nextId), nextNumber === null ? next : { ...next, number: nextNumber });
-      if (proj.exists) tx.update(projectRef, { nextNumber: n + 1 });
-      for (const s of subDocs.slice(0, 400)) tx.set(tasks.doc(s.id), s.doc);
+    if (!cur.exists || !curRec) return null;
+    // Made by an earlier run that may not have got further: the rest below is done again.
+    if (existing.exists) {
+      if (!curRec.nextTaskId) tx.update(oldRef, { 'recurrence.nextTaskId': nextId });
+      return existing.data() as DocumentData;
     }
+    if (curRec.nextTaskId) return null;
+    const counter = proj.get('nextNumber') as unknown;
+    const n =
+      typeof counter === 'number' && Number.isInteger(counter) && counter >= 1 ? counter : 1;
+    const doc = proj.exists ? { ...next, number: n } : next;
+    tx.create(tasks.doc(nextId), doc);
+    if (proj.exists) tx.update(projectRef, { nextNumber: n + 1 });
+    for (const s of subDocs.slice(0, 400)) tx.set(tasks.doc(s.id), s.doc);
     tx.update(oldRef, { 'recurrence.nextTaskId': nextId });
-    return !existing.exists;
+    return doc;
   });
-  if (!created) return nextId;
-  await writeAuditEvents(db, projectId, taskId, `${input.eventId}_repeat`, system, [
+  if (!made) return nextId;
+  // Named after the next task, not the event: completed twice in a row is still one entry.
+  await writeAuditEvents(db, projectId, taskId, `repeat_${nextId}`, system, [
     {
       type: 'recurrence_spawned',
       field: null,
@@ -211,10 +228,10 @@ export async function spawnNextRepeat(
       new: nextId,
       meta: {
         nextTaskId: nextId,
-        nextShortId: key && nextNumber !== null ? shortTaskId(key, nextNumber) : null,
-        dueAtMs: plan.dueAtMs,
-        dueHasTime: plan.dueHasTime,
-        dueDate: plan.dueDate,
+        nextShortId: key && typeof made.number === 'number' ? shortTaskId(key, made.number) : null,
+        dueAtMs: ms(made.dueAt) ?? plan.dueAtMs,
+        dueHasTime: made.dueHasTime === true,
+        dueDate: (made.dueDate as string | null | undefined) ?? null,
       },
     },
   ]);
@@ -223,14 +240,7 @@ export async function spawnNextRepeat(
     { projectId, taskId },
     { projectId, taskId: nextId },
     input.eventId,
-  ).catch((err: unknown) => {
-    logger.error('linked tasks did not follow the repeat', {
-      projectId,
-      taskId,
-      error: String(err),
-    });
-    return 0;
-  });
+  );
   logger.info('repeat created', { projectId, taskId, nextId, subtasks: subDocs.length, followed });
   return nextId;
 }

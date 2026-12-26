@@ -57,6 +57,11 @@ export type ListState<T> = {
    * (KD-66). Goes away when the server answers, when offline, and after FIRST_ANSWER_MS.
    */
   unconfirmed?: boolean;
+  /**
+   * The server has answered, so nothing is missing from `data` (KD-65). Until then it is what is
+   * stored on this device, which can be a part of the list.
+   */
+  answered?: boolean;
 };
 
 /** Result shape of every single-document hook. */

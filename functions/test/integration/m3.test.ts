@@ -617,8 +617,8 @@ describe('repeats', () => {
     expect(String(next.dueDate) > '2026-12-07').toBe(true);
     const subs = (
       await db.collection(`projects/${P2}/tasks`).where('parentId', '==', `${R}_r1`).get()
-    ).docs.map((d) => d.get('title') as string);
-    expect(subs).toEqual(['Fill can']);
+    ).docs.map((d) => [d.get('title'), d.get('inheritedIds')] as unknown[]);
+    expect(subs).toEqual([['Fill can', [carol.pid]]]);
     expect((await get(`projects/${P2}/tasks/${R}`))?.recurrence).toMatchObject({
       nextTaskId: `${R}_r1`,
     });

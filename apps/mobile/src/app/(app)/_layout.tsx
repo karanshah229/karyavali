@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { MainLandmark } from '@/components/main-landmark';
 import { UpdateReadyHost } from '@/features/app-update';
+import { BulkJobsHost } from '@/features/bulk';
 import { PrimingSheetHost } from '@/features/notifications';
 import { NumberChangedHost } from '@/features/number-change';
 import { SetupScreen, useSetup } from '@/features/onboarding';
@@ -54,6 +55,8 @@ function Shell() {
       {/* M2b: notification priming card (F6) and P8 Number changed (F9). */}
       <PrimingSheetHost />
       <NumberChangedHost />
+      {/* KD-62: how far the server is with moving many tasks, on every screen. */}
+      <BulkJobsHost />
       {/* KD-67: a critical over-the-air update is downloaded. */}
       <UpdateReadyHost />
     </>

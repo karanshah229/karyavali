@@ -4,6 +4,7 @@
  */
 import {
   computeResponsibleIds,
+  inheritedIdsOf,
   dateOnlyInstantMs,
   floatingDateFor,
   isYmdKey,
@@ -90,6 +91,9 @@ export function floatingDay(at: unknown, hasTime: unknown, given: unknown): stri
 export interface ParentInfo {
   exists: boolean;
   ancestorIds: string[];
+  /** KD-77: for the subtask's inheritedIds. */
+  assigneeIds?: string[];
+  inheritedIds?: string[];
 }
 
 export interface TaskFixPlan {
@@ -107,6 +111,8 @@ export interface TaskFixPlan {
  *   statusCategory always equals its Status's type;
  * - ancestorIds = parent's ancestorIds + parentId (parent change that would
  *   form a cycle is reverted and flagged with serverNote);
+ * - inheritedIds = the people assigned to a task above it (KD-77); a rejected parent change
+ *   leaves it to the write that puts the old parent back;
  * - responsibleIds = assignees, else [creator];
  * - deletedAt / parentId / archived are present, so equality queries match.
  * `nowSentinel` is stored in serverNote.at.
@@ -156,6 +162,10 @@ export function planTaskFixes(
   }
   if (!Array.isArray(after.ancestorIds) || !valuesEqual(after.ancestorIds, ancestorIds))
     update.ancestorIds = ancestorIds;
+  if (!cycle && after.kind !== 'mirror') {
+    const inheritedIds = parentId && parent?.exists ? inheritedIdsOf(parent) : [];
+    if (!valuesEqual(after.inheritedIds ?? [], inheritedIds)) update.inheritedIds = inheritedIds;
+  }
 
   if (after.kind !== 'mirror') {
     const want = computeResponsibleIds(

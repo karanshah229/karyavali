@@ -16,6 +16,8 @@ const mockPush = jest.fn();
 // Menu follow-ups normally wait for the sheet's close animation; run them at once in tests.
 const mockSaved = { all: [] as unknown[], place: [] as unknown[], loading: false };
 const mockMove = jest.fn();
+jest.mock('@/features/members/components/people-picker', () => ({ PeoplePicker: () => null }));
+jest.mock('@/features/members/data/invites', () => ({}));
 jest.mock('@/data/saved-filters', () => ({
   useSavedFilters: () => mockSaved,
   moveSavedFilterDoc: (...args: unknown[]) => mockMove(...args),
@@ -51,8 +53,24 @@ jest.mock('@/features/members/hooks/use-person-directory', () => ({
   }),
 }));
 jest.mock('@/features/bulk/data/bulk-write', () => ({ startBulkChange: jest.fn() }));
+jest.mock('@/features/bulk/data/bulk-pins', () => ({ pinMany: jest.fn() }));
+jest.mock('@/features/bulk/data/bulk-jobs', () => ({}));
+jest.mock('@/features/bulk/hooks/use-bulk-move', () => ({
+  useBulkMove: () => ({ allowed: false, pick: jest.fn(), element: null }),
+}));
+jest.mock('@/features/bulk/hooks/use-bulk-export', () => ({
+  useBulkExport: () => ({ allowed: false, open: jest.fn(), element: null }),
+}));
+jest.mock('@/features/bulk/hooks/use-bulk-copy', () => ({
+  useBulkCopy: () => ({ allowed: false, open: jest.fn(), element: null }),
+}));
+jest.mock('@/features/bulk/hooks/use-bulk-link', () => ({
+  useBulkLink: () => ({ allowed: false, pick: jest.fn(), element: null }),
+}));
+jest.mock('@/features/tasks/data/nudge', () => ({ useNudgedTaskIds: () => new Set() }));
 jest.mock('@/data/members', () => ({ useMyRoles: () => new Map([['home', 'owner']]) }));
 jest.mock('@/components/ui/action-sheet', () => ({
+  ControlledSheet: () => null,
   ActionSheet: require('@/features/tasks/__fixtures__/stubs').ActionSheetStub,
 }));
 jest.mock('@/data', () => ({

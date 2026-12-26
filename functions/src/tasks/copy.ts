@@ -11,6 +11,9 @@ import type { DocData } from '../audit/diff';
 import { writeAuditEvents } from '../audit/service';
 import { taskNaming } from '../collab/service';
 
+/** gRPC status of a `create` on a document that exists. */
+const ALREADY_EXISTS = 6;
+
 export async function linkCopy(
   db: Firestore,
   input: {
@@ -26,7 +29,8 @@ export async function linkCopy(
   if (original.projectId === input.copy.projectId && original.taskId === input.copy.taskId)
     return false;
   const [orig, copy] = await Promise.all([taskNaming(db, original), taskNaming(db, input.copy)]);
-  if (!orig.exists) return false;
+  // The copy can be gone already (a job took it back, KD-63).
+  if (!orig.exists || !copy.exists) return false;
   const tasks = (p: string) => db.collection(COL.projects).doc(p).collection(COL.tasks);
   const now = FieldValue.serverTimestamp();
   const base = {
@@ -36,15 +40,16 @@ export async function linkCopy(
     updatedAt: now,
     lastModifiedBy: input.actorId,
   };
+  // `create`: when the event comes again, a relation that was removed since stays removed.
   const batch = db.batch();
-  batch.set(
+  batch.create(
     tasks(input.copy.projectId)
       .doc(input.copy.taskId)
       .collection(COL.links)
       .doc(relationDocId(original.projectId, original.taskId)),
     { type: 'clones', otherProjectId: original.projectId, otherTaskId: original.taskId, ...base },
   );
-  batch.set(
+  batch.create(
     tasks(original.projectId)
       .doc(original.taskId)
       .collection(COL.links)
@@ -56,7 +61,11 @@ export async function linkCopy(
       ...base,
     },
   );
-  await batch.commit();
+  try {
+    await batch.commit();
+  } catch (err) {
+    if ((err as { code?: unknown }).code !== ALREADY_EXISTS) throw err;
+  }
   const actor = { actorId: input.actorId, actorKind: input.actorId ? 'user' : 'system' } as const;
   await writeAuditEvents(
     db,

@@ -2,15 +2,31 @@ import {
   Archive,
   ArchiveRestore,
   ArrowRight,
+  BellRing,
+  Calendar,
   CircleCheck,
+  Copy,
+  FileUp,
+  Flag,
+  FolderInput,
+  Layers,
+  Pin,
+  PinOff,
   RotateCcw,
+  Tag,
   Trash2,
+  UserMinus,
+  UserPlus,
+  UserX,
 } from 'lucide-react-native';
 import * as React from 'react';
+import { View } from 'react-native';
 
 import { ActionSheet, type SheetAction } from '@/components/ui/action-sheet';
 import { TestIds } from '@/constants/test-ids';
 import type { TaskDoc } from '@/data';
+import { LS } from '@/features/board/m3-strings';
+import { IES } from '@/features/import-export/strings';
 
 import { SelectionBar, type BarAction } from './selection-bar';
 import { useBulkActions, type SingleTaskActions } from '../hooks/use-bulk-actions';
@@ -22,10 +38,8 @@ import type { Selection } from '../selection';
 /** The rest of one ticked task's menu in More, by section (RFC order). */
 const MORE_SECTIONS: readonly (readonly string[])[] = [
   ['open', 'original'],
-  ['pin', 'up', 'down'],
+  ['up', 'down'],
 ];
-/** Phones: Complete and Change Status; a third place is for Assign (KD-59). */
-const SLOTS = { normal: 2, wide: 3 };
 
 export type BulkBarProps = {
   selection: Selection;
@@ -59,9 +73,20 @@ export function BulkBar({
   /** One ticked task: the action of its own menu, with that menu's question. */
   const own = (key: string, testID: string): (BarAction & { shown: boolean })[] => {
     const a = menu.find((m) => m.key === key);
-    return a?.icon ? [{ ...a, icon: a.icon, testID, menuTestID: a.testID, shown: true }] : [];
+    return a?.icon
+      ? [
+          {
+            ...a,
+            icon: a.icon,
+            testID,
+            menuTestID: a.testID,
+            shown: true,
+            later: key !== 'archive',
+          },
+        ]
+      : [];
   };
-  const { archive, delete: remove } = TestIds.bulk;
+  const { archive, delete: remove, pin } = TestIds.bulk;
   const actions: (BarAction & { shown: boolean })[] = [
     {
       key: 'complete',
@@ -79,8 +104,120 @@ export function BulkBar({
       testID: TestIds.bulk.changeStatus,
       onPress: () => setStatusOpen(true),
     },
+    {
+      key: 'assign',
+      shown: none || bulk.allowed.assign,
+      label: BKS.assign,
+      icon: UserPlus,
+      testID: TestIds.bulk.assign,
+      onPress: bulk.assign,
+    },
+    {
+      key: 'nudge',
+      shown: none || bulk.allowed.nudge,
+      firstInMore: true,
+      label: BKS.nudge,
+      icon: BellRing,
+      testID: TestIds.bulk.nudge,
+      onPress: bulk.nudge,
+    },
+    {
+      key: 'unassign',
+      shown: bulk.allowed.unassign,
+      later: true,
+      label: BKS.unassign,
+      icon: UserMinus,
+      testID: TestIds.bulk.unassign,
+      onPress: bulk.unassign,
+    },
+    {
+      key: 'unassign-me',
+      shown: bulk.allowed.unassignMe,
+      later: true,
+      label: BKS.unassign_me,
+      icon: UserX,
+      testID: TestIds.bulk.unassignMe,
+      onPress: bulk.unassignMe,
+    },
+    {
+      key: 'due',
+      shown: bulk.allowed.due,
+      later: true,
+      label: BKS.due,
+      icon: Calendar,
+      testID: TestIds.bulk.due,
+      onPress: bulk.due,
+    },
+    {
+      key: 'priority',
+      shown: bulk.allowed.priority,
+      later: true,
+      label: BKS.priority,
+      icon: Flag,
+      testID: TestIds.bulk.priority,
+      onPress: bulk.priority,
+    },
+    {
+      key: 'tags',
+      shown: bulk.allowed.tags,
+      later: true,
+      label: BKS.tags,
+      icon: Tag,
+      testID: TestIds.bulk.tags,
+      onPress: bulk.tags,
+    },
+    {
+      key: 'pin',
+      shown: bulk.allowed.pin,
+      later: true,
+      label: BKS[bulk.pinKind],
+      icon: bulk.pinKind === 'unpin' ? PinOff : Pin,
+      testID: pin,
+      onPress: bulk.pin,
+    },
+    {
+      key: 'move',
+      shown: bulk.allowed.move,
+      later: true,
+      label: BKS.move,
+      icon: FolderInput,
+      testID: TestIds.bulk.move,
+      onPress: bulk.move,
+    },
+    {
+      key: 'copy',
+      shown: bulk.allowed.copy,
+      later: true,
+      label: LS.menu.copy,
+      icon: Copy,
+      testID: TestIds.bulk.copy,
+      onPress: bulk.copy,
+    },
+    {
+      key: 'link',
+      shown: bulk.allowed.link,
+      later: true,
+      label: LS.menu.showIn,
+      icon: Layers,
+      testID: TestIds.bulk.showIn,
+      onPress: bulk.link,
+    },
+    {
+      key: 'export',
+      shown: bulk.allowed.export,
+      later: true,
+      label: IES.p12.export,
+      icon: FileUp,
+      testID: TestIds.bulk.export,
+      onPress: bulk.export,
+    },
     ...(bulk.only
-      ? [...own('archive', archive), ...own('remove', remove), ...own('delete', remove)]
+      ? [
+          ...own('pin', pin),
+          ...own('archive', archive),
+          ...own('remove', remove),
+          ...own('delete', remove),
+        ]
       : [
           {
             key: 'archive',
@@ -96,6 +233,7 @@ export function BulkBar({
             label: BKS.delete,
             icon: Trash2,
             destructive: true,
+            later: true,
             testID: remove,
             onPress: bulk.remove,
           },
@@ -103,12 +241,12 @@ export function BulkBar({
   ];
 
   return (
-    <>
+    // One view: each closed dialog is an empty view, and in a column with a gap each would add one.
+    <View>
       <SelectionBar
         selection={selection}
         count={bulk.count}
         actions={actions.filter((a) => a.shown)}
-        slots={SLOTS}
         more={MORE_SECTIONS.map((keys) => ({
           actions: keys
             .map((key) => menu.find((a) => a.key === key))
@@ -133,6 +271,6 @@ export function BulkBar({
         }))}
       />
       {bulk.element}
-    </>
+    </View>
   );
 }

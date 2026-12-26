@@ -22,7 +22,7 @@ import {
   type NotifyEvent,
 } from './plan';
 import { storeBulkPart } from './bulk';
-import { deliver, publicNames, type PushSender } from './service';
+import { deliver, publicNames, throwIfUndelivered, type PushSender } from './service';
 
 function strings(v: unknown): string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && !!x) : [];
@@ -139,6 +139,7 @@ export async function notifyTaskWrite(
       }))
     : events;
   const r = await deliver(db, final, { eventKey: input.eventId, sender: input.sender });
+  throwIfUndelivered(r);
   logger.debug('task notifications', { projectId, taskId, n: r.length });
   return r.length;
 }
@@ -193,7 +194,9 @@ export async function notifyNewComment(
     meta: taskMeta(task, projectSnap.data() ?? null),
   });
   if (events.length === 0) return 0;
-  return (await deliver(db, events, { eventKey: input.eventId, sender: input.sender })).length;
+  const r = await deliver(db, events, { eventKey: input.eventId, sender: input.sender });
+  throwIfUndelivered(r);
+  return r.length;
 }
 
 /** A comment edit added mentions: tell the newly mentioned people (they can see the task). */
@@ -236,7 +239,9 @@ export async function notifyAddedMentions(
       meta: taskMeta(task, projectSnap.data() ?? null),
     },
   );
-  return (await deliver(db, events, { eventKey: input.eventId, sender: input.sender })).length;
+  const r = await deliver(db, events, { eventKey: input.eventId, sender: input.sender });
+  throwIfUndelivered(r);
+  return r.length;
 }
 
 /** Open tasks of a project ("You're a Member. 4 open tasks."). */
@@ -310,7 +315,9 @@ export async function notifyMemberWrite(
     };
   }
   if (!e) return 0;
-  return (await deliver(db, [e], { eventKey: input.eventId, sender: input.sender })).length;
+  const r = await deliver(db, [e], { eventKey: input.eventId, sender: input.sender });
+  throwIfUndelivered(r);
+  return r.length;
 }
 
 /** Callables (leave, remove, transfer): one project event for one person. */
@@ -367,7 +374,7 @@ export async function notifyJoined(
     .collection(COL.people)
     .doc(input.personId)
     .collection(COL.inbox)
-    .where('type', 'in', ['assigned', 'added_to_project'])
+    .where('type', 'in', ['assigned', 'assigned_tasks', 'added_to_project'])
     .limit(300)
     .get();
   const events = planJoinedEvents(

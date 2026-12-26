@@ -6,6 +6,10 @@
  * - Any role may export a project; "everything" = projects where the caller
  *   is Owner, Member or Viewer. Task-only tasks of others' projects, deleted
  *   tasks, Linked tasks and moved-away tombstones are never exported.
+ * - Selected tasks (KD-64): exactly those, of any projects, for everyone who can
+ *   see each of them (taskAccess); if one can't be seen or is gone, there is no
+ *   file. Without rules, and to people outside the project only what its
+ *   projectCard shows them.
  * - Names are profile names (the app rewrites the name columns with phone
  *   names before sharing); phone numbers never appear. JSON carries opaque
  *   person ids. Rules only when the caller owns the project.
@@ -41,14 +45,16 @@ import {
   type KaryavaliExportProject,
   type KaryavaliExportTask,
   type StatusCategory,
+  type TaskSource,
 } from '@karyavali/shared';
+import { projectsFor, seesTask } from '../jobs/rights';
 import { storage } from '../lib/admin';
 import { buildZip } from '../lib/zip';
 import { publicNames } from '../notify/service';
 
 export class ExportFailure extends Error {
   constructor(
-    readonly code: 'daily_limit' | 'not_member' | 'not_found' | 'expired' | 'invalid',
+    readonly code: 'daily_limit' | 'not_member' | 'not_found' | 'expired' | 'invalid' | 'no_access',
     message: string,
   ) {
     super(message);
@@ -106,6 +112,50 @@ async function loadTasks(db: Firestore, projectId: string, includeArchived: bool
         t.data.movedTo == null &&
         (includeArchived || t.data.archived !== true),
     );
+}
+
+const READ_CHUNK = 300;
+
+/** The selected tasks by project, in the order given; refuses when one is not the caller's to see. */
+async function loadSelected(
+  db: Firestore,
+  pid: string,
+  wanted: readonly TaskSource[],
+): Promise<LoadedProject[]> {
+  const projects = await projectsFor(db, pid, [...new Set(wanted.map((t) => t.projectId))]);
+  const loaded = new Map<string, LoadedProject>();
+  for (let i = 0; i < wanted.length; i += READ_CHUNK) {
+    const part = wanted.slice(i, i + READ_CHUNK);
+    const snaps = await db.getAll(
+      ...part.map((t) =>
+        db.collection(COL.projects).doc(t.projectId).collection(COL.tasks).doc(t.taskId),
+      ),
+    );
+    for (const [n, snap] of snaps.entries()) {
+      const projectId = (part[n] as TaskSource).projectId;
+      const project = projects.get(projectId);
+      const data = snap.data();
+      // The same answer for all: it doesn't tell which tasks exist.
+      if (
+        !project ||
+        !data ||
+        data.deletedAt != null ||
+        data.movedTo != null ||
+        data.kind === 'mirror' ||
+        !seesTask(project.role, data, pid)
+      )
+        throw new ExportFailure('no_access', 'A selected task is gone or not yours to see');
+      const known: LoadedProject = loaded.get(projectId) ?? {
+        id: projectId,
+        data: project.role ? project.data : { ...project.data, description: null },
+        role: project.role,
+        tasks: [],
+      };
+      known.tasks.push({ id: snap.id, data });
+      loaded.set(projectId, known);
+    }
+  }
+  return [...loaded.values()];
 }
 
 /** CSV rows of one project (12B.13 columns, then one per field). */
@@ -203,10 +253,12 @@ export function projectCsvRows(
   return rows;
 }
 
+const JSON_AT_ONCE = 25;
+
 async function projectJson(
   db: Firestore,
   p: LoadedProject,
-  opts: { includeActivity: boolean },
+  opts: { includeActivity: boolean; includeRules: boolean },
 ): Promise<KaryavaliExportProject> {
   const d = p.data;
   const columns = (Array.isArray(d.columns) ? d.columns : []) as Column[];
@@ -214,7 +266,7 @@ async function projectJson(
   const key = typeof d.key === 'string' ? d.key : '';
   const ref = db.collection(COL.projects).doc(p.id);
   let rules: KaryavaliExportProject['rules'];
-  if (p.role === 'owner') {
+  if (opts.includeRules && p.role === 'owner') {
     const snap = await ref.collection(COL.rules).orderBy('order').get();
     rules = snap.docs.map((r) => {
       const x = r.data();
@@ -227,8 +279,7 @@ async function projectJson(
       };
     });
   }
-  const tasks: KaryavaliExportTask[] = [];
-  for (const t of p.tasks) {
+  const taskJson = async (t: LoadedProject['tasks'][number]): Promise<KaryavaliExportTask> => {
     const x = t.data;
     const col = columns.find((c) => c.id === x.columnId);
     const taskRef = ref.collection(COL.tasks).doc(t.id);
@@ -304,8 +355,12 @@ async function projectJson(
         };
       });
     }
-    tasks.push(task);
-  }
+    return task;
+  };
+  // Several at once: one by one, thousands of tasks would take longer than the function may.
+  const tasks: KaryavaliExportTask[] = [];
+  for (let i = 0; i < p.tasks.length; i += JSON_AT_ONCE)
+    tasks.push(...(await Promise.all(p.tasks.slice(i, i + JSON_AT_ONCE).map(taskJson))));
   return {
     id: p.id,
     name: text(d.name),
@@ -331,7 +386,7 @@ async function projectJson(
 /** Validate an ExportRequest from the client. */
 export function parseExportRequest(data: unknown): ExportRequest {
   const d = (data ?? {}) as Partial<Record<keyof ExportRequest, unknown>>;
-  const scope = d.scope === 'all' ? 'all' : d.scope === 'project' ? 'project' : null;
+  const scope = d.scope === 'all' || d.scope === 'project' || d.scope === 'tasks' ? d.scope : null;
   const format = d.format === 'json' ? 'json' : d.format === 'csv' ? 'csv' : null;
   if (!scope || !format) throw new ExportFailure('invalid', 'scope and format are required');
   const id = (v: unknown) =>
@@ -339,9 +394,20 @@ export function parseExportRequest(data: unknown): ExportRequest {
   const projectId = id(d.projectId);
   if (scope === 'project' && !projectId)
     throw new ExportFailure('invalid', 'projectId is required');
+  const tasks = new Map<string, TaskSource>();
+  if (scope === 'tasks')
+    for (const t of Array.isArray(d.tasks) ? (d.tasks as unknown[]) : []) {
+      const { projectId: p, taskId } = (t ?? {}) as Partial<Record<keyof TaskSource, unknown>>;
+      const [inProject, task] = [id(p), id(taskId)];
+      if (!inProject || !task) throw new ExportFailure('invalid', 'tasks: a bad id');
+      tasks.set(`${inProject}/${task}`, { projectId: inProject, taskId: task });
+    }
+  if (scope === 'tasks' && tasks.size === 0)
+    throw new ExportFailure('invalid', 'tasks is required');
   return {
     scope,
     projectId,
+    ...(scope === 'tasks' ? { tasks: [...tasks.values()] } : {}),
     format,
     includeArchived: d.includeArchived !== false,
     includeActivity: format === 'json' && d.includeActivity !== false,
@@ -362,6 +428,41 @@ async function signedUrl(path: string, expiresAtMs: number): Promise<string | nu
     logger.warn('export: signed URL unavailable, returning the path only', { error: String(err) });
     return null;
   }
+}
+
+/** What the request asks for, as far as the caller may see it. */
+async function loadScope(db: Firestore, pid: string, req: ExportRequest): Promise<LoadedProject[]> {
+  if (req.scope === 'tasks') return loadSelected(db, pid, req.tasks ?? []);
+  // Projects the caller can see as a member (any role).
+  let projectDocs: { id: string; data: Doc }[];
+  if (req.scope === 'project') {
+    const snap = await db
+      .collection(COL.projects)
+      .doc(req.projectId as string)
+      .get();
+    if (!snap.exists) throw new ExportFailure('not_found', 'Project not found');
+    if (!strings(snap.get('memberIds')).includes(pid))
+      throw new ExportFailure('not_member', 'Not a member');
+    projectDocs = [{ id: snap.id, data: snap.data() as Doc }];
+  } else {
+    const snap = await db.collection(COL.projects).where('memberIds', 'array-contains', pid).get();
+    projectDocs = snap.docs.map((d) => ({ id: d.id, data: d.data() }));
+  }
+  const loaded: LoadedProject[] = [];
+  for (const p of projectDocs) {
+    const member = await db
+      .collection(COL.projects)
+      .doc(p.id)
+      .collection(COL.members)
+      .doc(pid)
+      .get();
+    loaded.push({
+      ...p,
+      role: (member.get('role') as string | null) ?? null,
+      tasks: await loadTasks(db, p.id, req.includeArchived),
+    });
+  }
+  return loaded;
 }
 
 /** Make (or reuse) an export for the caller. */
@@ -399,35 +500,10 @@ export async function runExport(
   if (countToday >= EXPORT_LIMITS.perDay)
     throw new ExportFailure('daily_limit', 'Daily export limit reached');
 
-  // Projects the caller can see as a member (any role).
-  let projectDocs: { id: string; data: Doc }[];
-  if (req.scope === 'project') {
-    const snap = await db
-      .collection(COL.projects)
-      .doc(req.projectId as string)
-      .get();
-    if (!snap.exists) throw new ExportFailure('not_found', 'Project not found');
-    if (!strings(snap.get('memberIds')).includes(pid))
-      throw new ExportFailure('not_member', 'Not a member');
-    projectDocs = [{ id: snap.id, data: snap.data() as Doc }];
-  } else {
-    const snap = await db.collection(COL.projects).where('memberIds', 'array-contains', pid).get();
-    projectDocs = snap.docs.map((d) => ({ id: d.id, data: d.data() }));
-  }
-  const loaded: LoadedProject[] = [];
-  for (const p of projectDocs) {
-    const member = await db
-      .collection(COL.projects)
-      .doc(p.id)
-      .collection(COL.members)
-      .doc(pid)
-      .get();
-    loaded.push({
-      ...p,
-      role: (member.get('role') as string | null) ?? null,
-      tasks: await loadTasks(db, p.id, req.includeArchived),
-    });
-  }
+  const loaded = await loadScope(db, pid, req);
+  // One project: a plain CSV with its key as the name. Selected tasks may be of several.
+  const single = req.scope !== 'all' && loaded.length === 1 ? loaded[0] : undefined;
+  const nameScope = single ? 'project' : 'all';
   const people = new Set<string>();
   for (const p of loaded)
     for (const t of p.tasks) {
@@ -437,14 +513,18 @@ export async function runExport(
   const names = await publicNames(db, [...people]);
 
   const exportId = personRef.collection(COL.exports).doc().id;
-  const key = req.scope === 'project' ? text(loaded[0]?.data.key) : null;
-  const fileName = exportFileName(req.scope, req.format, dateKey, key);
+  const fileName = exportFileName(nameScope, req.format, dateKey, text(single?.data.key));
   let body: Buffer;
   let contentType: string;
   if (req.format === 'json') {
     const projects: KaryavaliExportProject[] = [];
     for (const p of loaded)
-      projects.push(await projectJson(db, p, { includeActivity: req.includeActivity }));
+      projects.push(
+        await projectJson(db, p, {
+          includeActivity: req.includeActivity,
+          includeRules: req.scope !== 'tasks',
+        }),
+      );
     for (const p of projects)
       for (const t of p.tasks) for (const c of t.comments ?? []) people.add(c.authorId);
     const allNames = await publicNames(db, [...people]);
@@ -457,8 +537,8 @@ export async function runExport(
     };
     body = Buffer.from(JSON.stringify(doc, null, 2), 'utf8');
     contentType = 'application/json';
-  } else if (req.scope === 'project') {
-    body = Buffer.from(toCsv(projectCsvRows(loaded[0] as LoadedProject, names, tz)), 'utf8');
+  } else if (single) {
+    body = Buffer.from(toCsv(projectCsvRows(single, names, tz)), 'utf8');
     contentType = 'text/csv; charset=utf-8';
   } else {
     const used = new Set<string>();
@@ -471,7 +551,7 @@ export async function runExport(
     body = buildZip(files);
     contentType = 'application/zip';
   }
-  const ext = req.format === 'json' ? 'json' : req.scope === 'all' ? 'zip' : 'csv';
+  const ext = req.format === 'json' ? 'json' : single ? 'csv' : 'zip';
   const path = `exports/${pid}/${exportId}.${ext}`;
   await storage()
     .bucket()
@@ -497,7 +577,7 @@ export async function runExport(
     size: body.length,
     format: req.format,
     scope: req.scope,
-    projectId: req.scope === 'project' ? (req.projectId ?? null) : null,
+    projectId: single?.id ?? null,
     createdAt: FieldValue.serverTimestamp(),
     expiresAtMs,
   };

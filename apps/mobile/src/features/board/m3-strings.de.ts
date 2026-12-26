@@ -141,6 +141,10 @@ export const de: Translation<BoardM3Strings> = {
     project: 'Projekt',
     include: 'Übernehmen',
     subtasks: 'Unteraufgaben ({n})',
+    loadingSubtasks: 'Unteraufgaben werden geladen …',
+    someSubtasksMissing:
+      'Einige Unteraufgaben wurden vielleicht nicht geladen. Sie fehlen dann in der Kopie.',
+    noSubtasksHere: 'Unteraufgaben werden nicht kopiert: Du hast nur Zugriff auf diese Aufgabe.',
     checklist: 'Checkliste ({n})',
     checklistHint: 'Punkte starten unabgehakt.',
     assignees: 'Zuständige',

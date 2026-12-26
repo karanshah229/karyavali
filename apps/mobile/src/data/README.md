@@ -113,7 +113,7 @@ Built on the backend's contracts in `@karyavali/shared` (`contracts.ts` builders
 | --- | --- |
 | `useProjectAccess(projectId)` | `{ project, role, loading }` from live listeners (E41): members read the project and their member doc; others fall back to the project card. A refused project listener (removed while open) switches to task-only. |
 | `useComments`, `useRelations`, `useOtherTask` | T3 comments (oldest first, deleted included), relation docs, and the other task of a relation (`retry: false`: unreadable = hidden row). |
-| `useAssignedToMe`, `useSubtasksAssignedToMe` | Tasks assigned to me anywhere; subtasks for task-only people. |
+| `useAssignedToMe`, `useSubtasksSharedWithMe` | Tasks assigned to me anywhere; all subtasks of a task, for people outside the project. |
 | `useVisibleCorpus()` | Search / T12 corpus: my projects + tasks assigned to me elsewhere with their cards (`taskOnlyProjectIds`). |
 | `setAssignees`, `unassignMe`, `setCompletionMode`, `markPartDone`, `markPartNotDone` | Shared `assignment.ts` builders. |
 | `addComment`, `editComment`, `deleteComment`, `toggleReaction` | Shared `comments.ts`; a refused send has label `COMMENT_WRITE_LABEL`. |

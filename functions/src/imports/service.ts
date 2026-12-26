@@ -26,6 +26,7 @@ import { FieldValue, Timestamp, type DocumentData, type Firestore } from 'fireba
 import {
   COL,
   computeResponsibleIds,
+  inheritedIdsOf,
   dateOnlyInstantMs,
   defaultColumns,
   FIELD_LIMITS,
@@ -488,11 +489,25 @@ export async function runImport(
   const ordered = parentsFirst(payload.tasks);
   const rowIndex = new Map(payload.tasks.map((t, i) => [t.row, i]));
   const ancestors = new Map<number, string[]>();
+  const assigneesOf = (t: (typeof ordered)[number]) =>
+    [...new Set(t.assigneeRefs.map((r) => personFor.get(r)).filter((x): x is string => !!x))].slice(
+      0,
+      IMPORT_LIMITS.maxAssignees,
+    );
+  // KD-77: row -> the people assigned to it or above it.
+  const people = new Map<number, string[]>();
   for (const t of ordered) {
     const parent = t.parentRow !== null ? importTaskId(importId, t.parentRow) : null;
     ancestors.set(
       t.row,
       parent && t.parentRow !== null ? [...(ancestors.get(t.parentRow) ?? []), parent] : [],
+    );
+    people.set(
+      t.row,
+      inheritedIdsOf({
+        assigneeIds: assigneesOf(t),
+        inheritedIds: t.parentRow !== null ? people.get(t.parentRow) : [],
+      }),
     );
   }
   // Order keys appended per status.
@@ -535,9 +550,8 @@ export async function runImport(
     const batch = db.batch();
     let creates = 0;
     slice.forEach((t, k) => {
-      const assignees = [
-        ...new Set(t.assigneeRefs.map((r) => personFor.get(r)).filter((x): x is string => !!x)),
-      ].slice(0, IMPORT_LIMITS.maxAssignees);
+      const assignees = assigneesOf(t);
+      const inheritedIds = t.parentRow !== null ? (people.get(t.parentRow) ?? []) : [];
       for (const a of assignees)
         if (a !== pid) assignedCount.set(a, (assignedCount.get(a) ?? 0) + 1);
       if (snaps[k]?.exists) return;
@@ -572,6 +586,7 @@ export async function runImport(
         dueDate: due.day,
         parentId: t.parentRow !== null ? importTaskId(importId, t.parentRow) : null,
         ancestorIds: ancestors.get(t.row) ?? [],
+        ...(inheritedIds.length ? { inheritedIds } : {}),
         checklist: (t.checklist ?? [])
           .slice(0, 200)
           .map((c, n) => ({ id: `c${n + 1}`, text: c.text.slice(0, 500), done: c.done })),

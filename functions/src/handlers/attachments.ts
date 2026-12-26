@@ -9,6 +9,7 @@ import {
   diffAttachment,
 } from '../attachments/service';
 import { db } from '../lib/admin';
+import { retried } from '../lib/events';
 import { copiedByMove } from './tasks';
 import { projectGoingById } from '../account/service';
 
@@ -21,8 +22,8 @@ const isSet = (v: unknown): boolean => v !== undefined && v !== null;
  * in comments reach people through the comment.
  */
 export const onAttachmentWrite = onDocumentWritten(
-  'projects/{projectId}/tasks/{taskId}/attachments/{attachmentId}',
-  async (event) => {
+  { document: 'projects/{projectId}/tasks/{taskId}/attachments/{attachmentId}', retry: true },
+  retried('onAttachmentWrite', async (event) => {
     const { projectId, taskId, attachmentId } = event.params;
     const before = event.data?.before.data() ?? null;
     const after = event.data?.after.data() ?? null;
@@ -30,7 +31,9 @@ export const onAttachmentWrite = onDocumentWritten(
     const actor = resolveActor(before, after, 'uploaderId');
     const taskRef = firestore.doc(`projects/${projectId}/tasks/${taskId}`);
     // M3: copied by moveTask (its History came along).
-    if (!before && after && (await copiedByMove(taskRef, after.createdAt))) return;
+    if (!before && after && copiedByMove(await taskRef.get(), after.createdAt)) return;
+    // KD-62: a copy that `undoMove` took back; it deleted the files itself.
+    if (before?.moveUndone === true) return;
     // KD-36: removed with a project an account deletion is deleting: only the files go.
     if (before && !after && (await projectGoingById(firestore, projectId))) {
       await deleteAttachmentFiles(attachmentObjects(before));
@@ -55,5 +58,5 @@ export const onAttachmentWrite = onDocumentWritten(
       const n = await deleteAttachmentFiles(attachmentObjects(before));
       logger.debug('attachment deleted', { projectId, taskId, attachmentId, files: n, cleared });
     }
-  },
+  }),
 );

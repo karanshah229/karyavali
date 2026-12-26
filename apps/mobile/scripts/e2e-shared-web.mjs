@@ -1,0 +1,754 @@
+#!/usr/bin/env node
+/**
+ * Two people on the web app against the local emulators, for access that no single test user shows:
+ * someone assigned to a task, outside the project, sees all its subtasks and can't change them (KD-77),
+ * and has the project in Projects, with only those tasks (KD-79). Then moving 250 tasks to another
+ * project, a job of the server (KD-62): progress, the app closed meanwhile, a task that can't move;
+ * and copies and Linked tasks of several tasks (KD-63), and a file of several tasks (KD-64);
+ * and a relation to a task that is deleted and restored, for both of them (KD-85).
+ * The dev build runs with its Firebase addresses pointed at the emulators; every request to
+ * a real Firebase project is refused. Rules and Functions are the ones in this checkout.
+ *
+ *   npm run build:web && npm --prefix ../../functions run build && npm run e2e:shared-web
+ *
+ * Screenshots, and axe-core (as in a11y-web.mjs) on the screens this access changes, in light and
+ * dark, wide, narrow and at 400 % zoom: web-artifacts/e2e-shared/. Needs Java 21 for the emulators.
+ */
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { AxeBuilder } from '@axe-core/playwright';
+
+import { launch, mobileRoot, passSetup, serveDist, VIEWPORTS } from './test-tools/web.mjs';
+
+const { allow } = JSON.parse(
+  readFileSync(path.join(mobileRoot, 'scripts/a11y-web-allowlist.json'), 'utf8'),
+);
+const PROJECT = 'demo-karyavali';
+const functionsRoot = path.resolve(mobileRoot, '../../functions');
+
+// Starts itself again inside the emulators.
+if (!process.env.FIRESTORE_EMULATOR_HOST) {
+  const self = fileURLToPath(import.meta.url);
+  const { status } = spawnSync(
+    process.execPath,
+    [
+      'scripts/firebase.mjs',
+      'emulators:exec',
+      '--config',
+      '../firebase.test.json',
+      '--project',
+      PROJECT,
+      '--only',
+      'auth,firestore,functions,storage,database',
+      `node "${self}"`,
+    ],
+    { cwd: functionsRoot, stdio: 'inherit' },
+  );
+  process.exit(status ?? 1);
+}
+
+const req = createRequire(path.join(functionsRoot, 'package.json'));
+const load = (name) => import(pathToFileURL(req.resolve(name)).href);
+const { initializeApp } = await load('firebase-admin/app');
+const { getFirestore, FieldValue } = await load('firebase-admin/firestore');
+initializeApp({ projectId: PROJECT });
+const db = getFirestore();
+
+const out = path.join(mobileRoot, 'web-artifacts', 'e2e-shared');
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+const server = await serveDist();
+const browser = await launch();
+const errors = [];
+const reached = new Set();
+const people = {};
+
+async function until(read, what, ms = 30_000) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const value = await read();
+    if (value) return value;
+    if (Date.now() > end) throw new Error(`timed out: ${what}`);
+    await new Promise((r) => setTimeout(r, 250));
+  }
+}
+
+/** A new person in their own browser, signed in with the code the Auth emulator made. */
+async function signUp(name, phone) {
+  const context = await browser.newContext({ viewport: VIEWPORTS.wide, locale: 'en-GB' });
+  context.setDefaultTimeout(30_000);
+  await context.addInitScript(() => {
+    globalThis.__FIREBASE_DEFAULTS__ = {
+      emulatorHosts: {
+        auth: '127.0.0.1:29099',
+        functions: '127.0.0.1:25001',
+        database: '127.0.0.1:29000',
+        storage: '127.0.0.1:29199',
+      },
+    };
+  });
+  await context.route(/^http:\/\/localhost:\d+\/.*\.js(\?|$)/, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text())
+      // The bucket the Functions emulator writes to.
+      .replaceAll('karyavali-dev.firebasestorage.app', `${PROJECT}.appspot.com`)
+      .replaceAll('"karyavali-dev"', `"${PROJECT}"`)
+      .replaceAll('\\"karyavali-dev\\"', `\\"${PROJECT}\\"`)
+      .replace(/="firestore\.googleapis\.com",(\w+)=!0/, '="127.0.0.1:28080",$1=!1');
+    await route.fulfill({ response, body });
+  });
+  // The route added last wins: nothing may reach a real project.
+  await context.route(/karyavali-(dev|prod)|firestore\.googleapis|cloudfunctions\.net/, (route) => {
+    reached.add(new URL(route.request().url()).host);
+    return route.abort();
+  });
+  const page = await context.newPage();
+  people[name] = page;
+  page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
+  await page.addLocatorHandler(page.getByTestId('notify.priming-card'), () =>
+    page.getByTestId('notify.priming-not-now').click(),
+  );
+  await page.goto(`${server.url}/phone`);
+  await page.getByTestId('onboarding-phone.number-input').fill(phone);
+  await page.getByTestId('onboarding-phone.continue').click();
+  await page.getByTestId('onboarding-code.code-input').waitFor();
+  const code = await until(async () => {
+    const r = await fetch(
+      `http://127.0.0.1:29099/emulator/v1/projects/${PROJECT}/verificationCodes`,
+    );
+    const { verificationCodes = [] } = await r.json();
+    return verificationCodes.findLast((c) => c.phoneNumber.endsWith(phone))?.code;
+  }, 'sign-in code');
+  await page.getByTestId('onboarding-code.code-input').pressSequentially(code);
+  await page.getByTestId('onboarding-profile.name-input').fill(name);
+  await page.getByTestId('onboarding-profile.done').click();
+  await passSetup(page);
+  // Each account makes its own Personal project: that names the person.
+  // The first triggers of a busy emulator can take longer than half a minute.
+  const pid = await until(
+    async () => {
+      const found = await db.collection('peoplePublic').get();
+      return found.docs.find((d) => JSON.stringify(d.data()).includes(`"${name}"`))?.id;
+    },
+    `${name} in people`,
+    120_000,
+  );
+  return {
+    page,
+    context,
+    pid,
+    id: (testId) => page.getByTestId(testId).filter({ visible: true }).first(),
+  };
+}
+
+let failed = false;
+async function step(name, fn) {
+  const started = Date.now();
+  try {
+    await fn();
+    console.log(`ok   ${name} (${Date.now() - started} ms)`);
+  } catch (error) {
+    failed = true;
+    console.log(`FAIL ${name}\n     ${error.message.split('\n').slice(0, 8).join('\n     ')}`);
+    for (const [who, page] of Object.entries(people))
+      await page.screenshot({ path: path.join(out, `FAILED-${who}.png`) }).catch(() => {});
+    throw error;
+  }
+}
+
+/** Screenshots and axe in every theme and size; the page ends light and wide again. */
+async function look(page, name) {
+  for (const theme of ['light', 'dark'])
+    for (const size of ['wide', 'narrow', 'zoomed']) {
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+      await page.setViewportSize(VIEWPORTS[size]);
+      await page.waitForTimeout(700);
+      await page.screenshot({ path: path.join(out, `${name}-${theme}-${size}.png`) });
+      const wider = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      assert.ok(wider <= 1, `${name} (${theme}, ${size}) is ${wider} px wider than the window`);
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      assert.deepEqual(
+        violations
+          .filter((v) => !allow.some((a) => a.rule === v.id && (!a.screen || a.screen === 'task')))
+          .map((v) => `${v.id}: ${v.nodes[0]?.html.slice(0, 160)}`),
+        [],
+        `${name} (${theme}, ${size})`,
+      );
+    }
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.setViewportSize(VIEWPORTS.wide);
+}
+
+try {
+  let asha;
+  let ravi;
+  let tasks;
+  let columns;
+  const write = (id, data) =>
+    tasks.doc(id).set({
+      kind: 'task',
+      title: id,
+      description: '',
+      columnId: columns[0].id,
+      statusCategory: columns[0].category,
+      order: 'a0',
+      priority: null,
+      tagIds: [],
+      assigneeIds: [],
+      responsibleIds: data.assigneeIds ?? [asha.pid],
+      completion: { mode: 'any', doneBy: {} },
+      checklist: [],
+      creatorId: asha.pid,
+      parentId: null,
+      ancestorIds: [],
+      archived: false,
+      deletedAt: null,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+      lastModifiedBy: asha.pid,
+      ...data,
+    });
+  const peopleAbove = async (id) => (await tasks.doc(id).get()).get('inheritedIds') ?? [];
+  const shown = (who, text) => who.page.getByText(text, { exact: true }).filter({ visible: true });
+  const open = (who, id) => who.page.goto(`${server.url}/project/personal_${asha.pid}/task/${id}`);
+
+  await step('two people sign up', async () => {
+    asha = await signUp('Asha', '9000000001');
+    ravi = await signUp('Ravi', '9000000002');
+    const personal = db.doc(`projects/personal_${asha.pid}`);
+    columns = await until(async () => (await personal.get()).get('columns'), "Asha's project");
+    tasks = personal.collection('tasks');
+  });
+
+  await step('Ravi is assigned to a task; its subtasks come from an older app', async () => {
+    const ravis = { assigneeIds: [ravi.pid] };
+    const inTrip = { parentId: 'trip', ancestorIds: ['trip'] };
+    await write('trip', { title: 'Plan trip', ...ravis });
+    await write('train', {
+      title: 'Book train',
+      ...inTrip,
+      assigneeIds: [asha.pid],
+      checklist: [{ id: 'c1', text: 'Compare times', done: false }],
+    });
+    await write('bags', { title: 'Pack bags', ...inTrip, order: 'a1', ...ravis });
+    await write('seats', {
+      title: 'Reserve seats',
+      parentId: 'train',
+      ancestorIds: ['trip', 'train'],
+    });
+    await write('secret', { title: 'Buy a present', order: 'a2' });
+    await until(async () => (await peopleAbove('seats')).includes(ravi.pid), 'Ravi above seats');
+  });
+
+  await step('Ravi sees every subtask and can complete only their own', async () => {
+    await ravi.page.getByRole('link', { name: 'My Tasks' }).click();
+    await shown(ravi, 'Plan trip').first().click();
+    await ravi.id('task.subtask-train').waitFor();
+    await ravi.id('task.subtask-bags').waitFor();
+    assert.match(await ravi.id('task.subtasks-header').innerText(), /0 of 2/i);
+    assert.equal(await ravi.page.getByText(/you can't see/).count(), 0);
+    assert.ok(await ravi.id('task.subtask-circle-train').isDisabled(), "Asha's circle works");
+    assert.ok(await ravi.id('task.subtask-circle-bags').isEnabled(), "Ravi's circle is off");
+    await look(ravi.page, 'task-with-subtasks');
+  });
+
+  await step('a subtask of someone else opens read-only, with the way back up', async () => {
+    await ravi.id('task.subtask-train').click();
+    await ravi
+      .id('task.parent-link')
+      .getByText(/Plan trip/)
+      .waitFor();
+    await ravi.id('task.subtask-seats').waitFor();
+    for (const gone of ['task.add-details', 'task.add-subtask', 'composer.input'])
+      assert.equal(
+        await ravi.page.getByTestId(gone).filter({ visible: true }).count(),
+        0,
+        `${gone} is offered`,
+      );
+    await look(ravi.page, 'subtask-read-only');
+    await ravi.id('task.activity-comments').click();
+    await ravi.page.getByText('You can view this task.').filter({ visible: true }).waitFor();
+    await ravi.id('task.subtask-seats').click();
+    await ravi
+      .id('task.parent-link')
+      .getByText(/Book train/)
+      .waitFor();
+  });
+
+  await step('a subtask Asha adds in the app is there at once', async () => {
+    await open(ravi, 'trip');
+    await ravi.id('task.subtask-bags').waitFor();
+    await open(asha, 'trip');
+    await asha.id('task.add-subtask').click();
+    await asha.id('task.add-subtask-input').fill('Buy snacks');
+    await asha.id('task.add-subtask-input').press('Enter');
+    await shown(ravi, 'Buy snacks').first().waitFor();
+    const made = (await tasks.where('title', '==', 'Buy snacks').get()).docs;
+    assert.equal(made.length, 1);
+    assert.deepEqual(made[0].get('inheritedIds'), [ravi.pid]);
+  });
+
+  const sharedRow = () =>
+    ravi.page.locator('[data-testid^="projects.shared-"]').filter({ visible: true });
+  const projects = async () => {
+    await ravi.page.goto(`${server.url}/projects`);
+    await ravi.id('projects.row-personal').waitFor();
+  };
+
+  await step(
+    'the project is in the Projects list of Ravi, with the tasks they can see',
+    async () => {
+      await projects();
+      // Trip, train, seats, bags and snacks; not the present.
+      await sharedRow().getByText('Shared tasks · 5 open').waitFor();
+      assert.equal(await sharedRow().count(), 1);
+      await look(ravi.page, 'projects-with-shared');
+      // Asha's own list has no such line.
+      await asha.page.goto(`${server.url}/projects`);
+      await asha.id('projects.row-personal').waitFor();
+      assert.equal(await asha.page.locator('[data-testid^="projects.shared-"]').count(), 0);
+    },
+  );
+
+  await step('it opens as a list of only those tasks, with nothing for members', async () => {
+    await sharedRow().click();
+    await ravi.id('project.shared-list').waitFor();
+    for (const id of ['trip', 'train', 'seats', 'bags'])
+      await ravi.id(`list-view.row-${id}`).waitFor();
+    await shown(ravi, 'Buy snacks').first().waitFor();
+    assert.equal(await shown(ravi, 'Buy a present').count(), 0, 'a task of Asha is shown');
+    for (const gone of ['project.more-button', 'project.fab', 'project.facepile'])
+      assert.equal(
+        await ravi.page.getByTestId(gone).filter({ visible: true }).count(),
+        0,
+        `${gone} is offered`,
+      );
+    await look(ravi.page, 'shared-project');
+    // Their own subtask is completed and reopened from here; Asha's can't be.
+    assert.ok(await ravi.id('list-view.circle-train').isDisabled(), "Asha's circle works");
+    await ravi.id('list-view.circle-bags').click();
+    await until(
+      async () => (await tasks.doc('bags').get()).get('statusCategory') === 'done',
+      'bags done',
+    );
+    await ravi.id('list-view.circle-bags').click();
+    await until(
+      async () => (await tasks.doc('bags').get()).get('statusCategory') !== 'done',
+      'bags open',
+    );
+    // A task opens from it, and links back to the project.
+    await ravi.id('list-view.row-train').click();
+    await ravi.id('task.parent-link').waitFor();
+    await ravi.id('task.breadcrumb-project').click();
+    await ravi.id('project.shared-list').waitFor();
+  });
+
+  await step('My Tasks, Search and the Inbox stay as they were', async () => {
+    await ravi.page.goto(`${server.url}/projects`);
+    await ravi.page.getByRole('link', { name: 'My Tasks' }).click();
+    await shown(ravi, 'Pack bags').first().waitFor();
+    assert.equal(await shown(ravi, 'Book train').count(), 0, 'in My Tasks');
+    await ravi.page.goto(`${server.url}/search`);
+    const field = ravi.page.getByRole('searchbox').or(ravi.page.getByRole('textbox')).first();
+    await field.fill('Pack');
+    await ravi.page
+      .getByText(/Pack bags/)
+      .filter({ visible: true })
+      .first()
+      .waitFor();
+    await field.fill('train');
+    await ravi.page.waitForTimeout(1500);
+    assert.equal(
+      await ravi.page
+        .getByText(/Book train/)
+        .filter({ visible: true })
+        .count(),
+      0,
+    );
+    const inbox = await db.collection(`people/${ravi.pid}/inbox`).get();
+    const about = new Set(inbox.docs.map((d) => d.get('taskId')).filter(Boolean));
+    assert.deepEqual([...about].sort(), ['bags', 'trip']);
+  });
+
+  await step('unassigning takes it away on every level, also while it is open', async () => {
+    await open(ravi, 'seats');
+    await ravi.id('task.parent-link').waitFor();
+    await tasks.doc('trip').update({
+      assigneeIds: [],
+      responsibleIds: [asha.pid],
+      updatedAt: FieldValue.serverTimestamp(),
+      lastModifiedBy: asha.pid,
+    });
+    await ravi.id('task.unavailable').waitFor();
+    await open(ravi, 'train');
+    await ravi.id('task.unavailable').waitFor();
+    // Still assigned to this one.
+    await open(ravi, 'bags');
+    await ravi.id('task.title').getByText('Pack bags').waitFor();
+    // Asha is assigned to "Book train", above it.
+    assert.deepEqual(await peopleAbove('seats'), [asha.pid]);
+  });
+
+  await step('the project leaves the list with "Unassign me" on the last task', async () => {
+    await projects();
+    await sharedRow().getByText('Shared tasks · 1 open').waitFor();
+    await sharedRow().click();
+    await ravi.id('list-view.row-bags').click();
+    await ravi.id('task.more').click();
+    await ravi.id('task.menu-unassign-me').click();
+    await ravi.id('task.unassign-confirm').click();
+    await ravi.id('project.unavailable').waitFor();
+    await ravi.id('project.go-to-projects').click();
+    await ravi.id('projects.row-personal').waitFor();
+    await sharedRow().waitFor({ state: 'detached' });
+    const personal = await db.doc(`projects/personal_${asha.pid}`).get();
+    assert.deepEqual(personal.get('memberIds'), [asha.pid], 'Ravi became a member');
+  });
+
+  // ---------- KD-62: Move to another project, as a server job ----------
+  const MANY = 250;
+  const seedProject = async (projectId, name, key) => {
+    const at = FieldValue.serverTimestamp();
+    const by = { createdAt: at, updatedAt: at, lastModifiedBy: asha.pid };
+    await db.doc(`projects/${projectId}`).set({
+      ...{ name, key, columns, nextNumber: 1, ownerId: asha.pid, memberIds: [asha.pid] },
+      ...{ tags: {}, defaultCompletionMode: 'any', archived: false, ...by },
+    });
+    await db
+      .doc(`projects/${projectId}/members/${asha.pid}`)
+      .set({ role: 'owner', state: 'active', addedBy: asha.pid, addedAt: at, via: 'invite' });
+  };
+  const live = async (projectId) =>
+    (await db.collection(`projects/${projectId}/tasks`).get()).docs.filter(
+      (d) => !d.get('movedTo') && !d.get('deletedAt'),
+    );
+  const say = (pattern) => asha.page.getByText(pattern).filter({ visible: true }).first();
+  const openOffice = async () => {
+    await asha.page.goto(`${server.url}/project/office`);
+    await asha.id('project.screen').waitFor();
+  };
+  const moveTo = async (projectId) => {
+    await asha.page.waitForTimeout(400);
+    if ((await asha.id('bulk.move').count()) === 0) await asha.id('bulk.more').click();
+    await asha.id('bulk.move').click();
+    await asha.id(`project-picker.row-${projectId}`).waitFor();
+    await asha.page.waitForTimeout(400);
+  };
+
+  await step(`${MANY} tasks to move`, async () => {
+    await seedProject('office', 'Office', 'OFF');
+    await seedProject('garden', 'Garden', 'GRD');
+    tasks = db.collection('projects/office/tasks');
+    const ids = Array.from({ length: MANY }, (_, i) => `m${String(i).padStart(3, '0')}`);
+    for (const [i, id] of ids.entries())
+      await write(id, {
+        title: `Paper ${id}`,
+        order: `a${String(i).padStart(3, '0')}x`,
+        // Two for Ravi: one Inbox row for both.
+        ...(i < 2 ? { assigneeIds: [ravi.pid] } : {}),
+      });
+    await until(
+      async () => (await tasks.get()).docs.every((d) => d.get('number')),
+      'numbers',
+      240_000,
+    );
+  });
+
+  await step('the server moves them, and says how far it is', async () => {
+    await openOffice();
+    await asha.id('project.select-button').click();
+    await asha.id('bulk.select-all').click();
+    await asha.id('bulk.count').getByText(`${MANY} selected`).waitFor();
+    await moveTo('garden');
+    await asha.page.getByText('These tasks are here now').waitFor();
+    await asha.page.screenshot({ path: path.join(out, 'move-pick-project.png') });
+    await asha.id('project-picker.row-garden').click();
+    await asha.page.getByText(`Move ${MANY} tasks to Garden?`).waitFor();
+    await asha.page.waitForTimeout(400);
+    await asha.page.screenshot({ path: path.join(out, 'move-question.png') });
+    await asha.id('bulk.confirm').click();
+    await say(`Moving 0 of ${MANY} tasks to Garden`).waitFor();
+    await asha.id('bulk.bar').waitFor({ state: 'detached' });
+    await say(/Moving [1-9]\d* of 250 tasks to Garden/).waitFor({ timeout: 60_000 });
+    // Someone archives these two before the server comes to them.
+    await Promise.all(['m248', 'm249'].map((id) => tasks.doc(id).update({ archived: true })));
+    await look(asha.page, 'move-progress');
+  });
+
+  await step('closing the app stops nothing; opened again it shows the progress', async () => {
+    await asha.page.goto('about:blank');
+    const before = (await live('garden')).length;
+    await until(async () => (await live('garden')).length > before + 5, 'more tasks moved');
+    assert.ok((await live('garden')).length < MANY - 2, 'it was over before the app opened');
+    await asha.page.goto(`${server.url}/projects`);
+    await say(/Moving \d+ of 250 tasks to Garden/).waitFor();
+  });
+
+  await step('what could not be moved stays, and is named', async () => {
+    await say("Moved 248 tasks to Garden. 2 couldn't be moved.").waitFor({ timeout: 540_000 });
+    await say(/Paper m248: it is archived/).waitFor();
+    await look(asha.page, 'move-result');
+    assert.deepEqual(
+      (await live('office')).map((d) => d.id),
+      ['m248', 'm249'],
+    );
+    const there = await live('garden');
+    assert.equal(there.length, MANY - 2);
+    assert.equal(new Set(there.map((d) => d.get('number'))).size, MANY - 2, 'the same ID twice');
+    await asha.page.goto(`${server.url}/inbox`);
+    await say(/Moved 248 of 250 tasks to Garden/).click();
+    await asha.id('bulk-list.row-m249').waitFor();
+    await look(asha.page, 'move-not-moved-list');
+    await ravi.page.goto(`${server.url}/inbox`);
+    await ravi.page
+      .getByText(/moved 2 tasks to Garden/)
+      .filter({ visible: true })
+      .first()
+      .waitFor();
+  });
+
+  await step('Try again ticks the tasks that stayed', async () => {
+    for (const id of ['a1', 'a2', 'a3']) await write(id, { title: `Late ${id}` });
+    await openOffice();
+    await asha.id('project.select-button').click();
+    await asha.id('bulk.select-all').click();
+    await asha.id('bulk.count').getByText('3 selected').waitFor();
+    await moveTo('garden');
+    await asha.id('project-picker.row-garden').click();
+    await asha.page.getByText('Move 3 tasks to Garden?').waitFor();
+    // Archived by someone else between the question and the server.
+    await asha.context.route('**/startBulkJob', async (route) => {
+      if (route.request().method() === 'POST') await tasks.doc('a3').update({ archived: true });
+      return route.continue();
+    });
+    await asha.id('bulk.confirm').click();
+    await say("Moved 2 tasks to Garden. 1 couldn't be moved.").waitFor({ timeout: 60_000 });
+    await asha.context.unroute('**/startBulkJob');
+    await tasks.doc('a3').update({ archived: false });
+    await asha.page.waitForTimeout(1000);
+    await asha.page.getByText('Try again', { exact: true }).click();
+    await asha.id('bulk.count').getByText('1 selected').waitFor();
+    // One task goes as from its own page.
+    await moveTo('garden');
+    await asha.id('project-picker.row-garden').click();
+    await asha.page.getByText('Move to Garden?').waitFor();
+    await asha.id('bulk.confirm').click();
+    await say('Moved to Garden').waitFor();
+    assert.equal((await db.doc('projects/garden/tasks/a3').get()).exists, true);
+  });
+
+  // ---------- KD-63: Make a copy and Show in another project, as server jobs ----------
+  const tickAll = async (n) => {
+    await asha.page.goto(`${server.url}/project/books`);
+    await asha.id('project.screen').waitFor();
+    await asha.id('project.select-button').click();
+    // The rows may still be loading.
+    await asha.id('bulk.select-all').getByText(`Select all ${n}`).click();
+    await asha.id('bulk.count').getByText(`${n} selected`).waitFor();
+  };
+  const more = async (testId) => {
+    await asha.page.waitForTimeout(400);
+    if ((await asha.id(testId).count()) === 0) await asha.id('bulk.more').click();
+    await asha.id(testId).click();
+    await asha.page.waitForTimeout(400);
+  };
+
+  await step('copies of many tasks, with their subtasks and assignees (KD-63)', async () => {
+    await seedProject('books', 'Books', 'BKS');
+    await seedProject('shed', 'Shed', 'SHD');
+    tasks = db.collection('projects/books/tasks');
+    for (let i = 0; i < 10; i += 1)
+      await write(`b${i}`, {
+        title: `Book ${i}`,
+        order: `a${i}x`,
+        ...(i < 2 ? { assigneeIds: [ravi.pid] } : {}),
+      });
+    for (const id of ['c1', 'c2'])
+      await write(id, { title: `Chapter ${id}`, parentId: 'b0', ancestorIds: ['b0'] });
+    await until(async () => (await tasks.get()).docs.every((d) => d.get('number')), 'numbers');
+    await tickAll(10);
+    await more('bulk.copy');
+    await asha.id('copy.project').click();
+    await asha.id('copy.project-option-shed').click();
+    await asha.id('copy.include-assignees').click();
+    await asha.page.getByText('People not in Shed get access to these tasks only.').waitFor();
+    await look(asha.page, 'copy-sheet');
+    await asha.id('copy.create').getByText('Copy 10 tasks').click();
+    await asha.id('bulk.bar').waitFor({ state: 'detached' });
+    await say('Copied 10 tasks to Shed').waitFor({ timeout: 60_000 });
+    const copies = await live('shed');
+    assert.equal(copies.length, 12, 'ten tasks and two subtasks');
+    assert.equal(new Set(copies.map((d) => d.get('number'))).size, 12, 'the same ID twice');
+    const parent = copies.find((d) => d.get('title') === 'Book 0');
+    for (const c of copies.filter((d) => d.get('title').startsWith('Chapter')))
+      assert.equal(c.get('parentId'), parent.id);
+    assert.equal((await live('books')).length, 12, 'the originals stay');
+    await ravi.page.goto(`${server.url}/inbox`);
+    await ravi.page
+      .getByText(/assigned you 2 tasks/)
+      .filter({ visible: true })
+      .first()
+      .waitFor();
+  });
+
+  await step('many tasks shown in another project; the privacy alert comes once', async () => {
+    // The alert is only for a project with other people.
+    await seedProject('barn', 'Barn', 'BRN');
+    await db.doc(`projects/barn/members/${ravi.pid}`).set({
+      ...{ role: 'viewer', state: 'active', via: 'invite' },
+      ...{ addedBy: asha.pid, addedAt: FieldValue.serverTimestamp() },
+    });
+    await db.doc('projects/barn').update({ memberIds: [asha.pid, ravi.pid] });
+    await tickAll(10);
+    await more('bulk.show-in');
+    await asha.id('project-picker.row-barn').waitFor();
+    assert.equal(await asha.id('project-picker.row-books').count(), 0, 'their own project');
+    await look(asha.page, 'show-in-pick-project');
+    await asha.id('project-picker.row-barn').click();
+    await asha.page.getByText('Show these tasks in Barn?').waitFor();
+    await look(asha.page, 'show-in-warning');
+    await asha.id('linked-warning.add').click();
+    await say('Added 10 tasks to Barn').waitFor({ timeout: 60_000 });
+    const linked = async () => (await live('barn')).filter((d) => d.get('kind') === 'mirror');
+    assert.equal((await linked()).length, 10);
+
+    // Again: no alert, and each says that it is there.
+    await tickAll(10);
+    await more('bulk.show-in');
+    await asha.id('project-picker.row-barn').click();
+    await say(/10 couldn't be added\./).waitFor({ timeout: 60_000 });
+    await say(/Book 0: that project shows it already/).waitFor();
+    assert.equal((await linked()).length, 10, 'shown twice');
+
+    // A Linked task can't be copied.
+    const own = { title: 'Barn door', order: 'a9z' };
+    tasks = db.collection('projects/barn/tasks');
+    await write('door', own);
+    await asha.page.goto(`${server.url}/project/barn`);
+    await asha.id('project.select-button').click();
+    await asha.id('bulk.select-all').getByText('Select all 11').click();
+    await asha.id('bulk.count').getByText('11 selected').waitFor();
+    await more('bulk.copy');
+    await asha
+      .id('bulk.copy-note')
+      .getByText(/10 are skipped/)
+      .waitFor();
+    await asha.id('copy.create').getByText('Copy 1 task').waitFor();
+  });
+
+  // ---------- KD-64: Export ----------
+  await step('a file of exactly the ticked tasks (KD-64)', async () => {
+    const file = async (who) => {
+      await who.id('export.start').click();
+      await who.id('export.file').waitFor({ timeout: 60_000 });
+      const download = who.page.waitForEvent('download');
+      await who.id('export.share').click();
+      const d = await download;
+      return { name: d.suggestedFilename(), text: readFileSync(await d.path(), 'utf8') };
+    };
+    // One task and ten Linked tasks: the Linked tasks are left out, and the sheet says so.
+    await asha.page.goto(`${server.url}/project/barn`);
+    await asha.id('project.select-button').click();
+    await asha.id('bulk.select-all').getByText('Select all 11').click();
+    await asha.id('bulk.count').getByText('11 selected').waitFor();
+    await more('bulk.export');
+    await asha.id('export.project').getByText('1 task').waitFor();
+    await asha
+      .id('export.note')
+      .getByText(/10 are skipped/)
+      .waitFor();
+    await look(asha.page, 'export-sheet');
+    const one = await file(asha);
+    assert.match(one.name, /^BRN-[\d-]+\.csv$/);
+    assert.deepEqual(one.text.match(/Barn door|Book \d/g), ['Barn door']);
+    await asha.id('export.cancel').click();
+    await asha.id('bulk.bar').waitFor({ state: 'detached' });
+
+    await tickAll(10);
+    await asha.page.getByText('Book 3', { exact: true }).filter({ visible: true }).click();
+    await asha.id('bulk.count').getByText('9 selected').waitFor();
+    await more('bulk.export');
+    await asha.id('export.format-json').click();
+    const many = await file(asha);
+    assert.match(many.name, /^BKS-[\d-]+\.json$/);
+    const { projects } = JSON.parse(many.text);
+    assert.deepEqual(
+      projects.map((p) => p.tasks.map((t) => t.title).sort()),
+      [[0, 1, 2, 4, 5, 6, 7, 8, 9].map((n) => `Book ${n}`)],
+    );
+
+    // Someone outside the projects: their own tasks, from My Tasks.
+    await ravi.page.goto(`${server.url}/projects`);
+    await ravi.page.getByRole('link', { name: 'My Tasks' }).click();
+    const mine = ravi.page.getByText('Book 0', { exact: true }).filter({ visible: true });
+    await mine.first().click({ button: 'right' });
+    await ravi.id('task-menu.select').click();
+    await ravi.id('bulk.bar').waitFor();
+    await ravi.page.waitForTimeout(400);
+    if ((await ravi.id('bulk.export').count()) === 0) await ravi.id('bulk.more').click();
+    await ravi.id('bulk.export').click();
+    const his = await file(ravi);
+    assert.deepEqual(his.text.match(/Book \d|Chapter/g), ['Book 0']);
+  });
+
+  // ---------- KD-85: relations to a deleted task ----------
+  await step('a relation goes with a deleted task and comes back with it (KD-85)', async () => {
+    tasks = db.collection('projects/books/tasks');
+    const at = FieldValue.serverTimestamp();
+    await write('hinge', { title: 'Fix hinge', order: 'b0', assigneeIds: [ravi.pid] });
+    await write('secret', { title: 'Buy secret screws', order: 'b1' });
+    await tasks.doc('hinge/links/books__secret').set({
+      ...{ type: 'blocked_by', otherProjectId: 'books', otherTaskId: 'secret', deletedAt: null },
+      ...{ createdBy: asha.pid, createdAt: at, updatedAt: at, lastModifiedBy: asha.pid },
+    });
+    const hers = asha.id('task.relation-books-secret');
+    const his = ravi.id('task.relation-hidden-books-secret');
+    for (const who of [asha, ravi]) await who.page.goto(`${server.url}/project/books/task/hinge`);
+    await hers.getByText('Buy secret screws').waitFor();
+    await his.getByText("A task you can't see").waitFor();
+    for (const who of [asha, ravi]) await who.id('task.blocked-badge').waitFor();
+
+    const change = (deletedAt) =>
+      tasks.doc('secret').update({ deletedAt, updatedAt: at, lastModifiedBy: asha.pid });
+    const gone = async (who, row) => {
+      await row.waitFor({ state: 'hidden' });
+      await who.id('task.relations-header').waitFor({ state: 'hidden' });
+      await who.id('task.blocked-badge').waitFor({ state: 'hidden' });
+      assert.equal(await who.page.getByText("A task you can't see").count(), 0);
+    };
+    await change(at);
+    await gone(asha, hers);
+    await gone(ravi, his);
+    await asha.page.reload();
+    await shown(asha, 'Fix hinge').first().waitFor();
+    await asha.page.waitForTimeout(1500);
+    await gone(asha, hers);
+    await asha.page.screenshot({ path: path.join(out, 'relation-deleted.png') });
+
+    await change(null);
+    await hers.getByText('Buy secret screws').waitFor();
+    await his.getByText("A task you can't see").waitFor();
+    for (const who of [asha, ravi]) await who.id('task.blocked-badge').waitFor();
+  });
+
+  assert.deepEqual(errors, [], 'errors on the page');
+  console.log(`\nAll passed. Screenshots: ${path.relative(mobileRoot, out)}`);
+} catch (error) {
+  if (!failed) console.log(`FAIL ${error.message}`);
+  if (errors.length) console.log(errors.slice(0, 10).join('\n'));
+  process.exitCode = 1;
+} finally {
+  if (reached.size) console.log(`Refused, as meant: ${[...reached].join(', ')}`);
+  await browser.close();
+  server.close();
+}
+process.exit(process.exitCode ?? 0);

@@ -15,6 +15,7 @@ export const fr: Translation<ProjectsStrings> = {
     newProject: 'Nouveau projet',
     subtitle: '{n} ouvertes · mis à jour {time}',
     subtitleOpen: '{n} ouvertes',
+    subtitleShared: 'Tâches partagées · {n} ouvertes',
     archivedRow: 'Projets archivés',
     pin: 'Épingler',
     unpin: 'Désépingler',

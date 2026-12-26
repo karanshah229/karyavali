@@ -95,14 +95,11 @@ export const hi: Translation<CollabStrings> = {
     empty: '"{q}" से कोई काम नहीं मिला',
     typeLabel: 'संबंध का प्रकार',
   },
-  taskOnly: {
-    hiddenSubtasks: '{n} उप-काम जो आपको नहीं दिखते',
-    hiddenSubtasksOne: '{n} उप-काम जो आपको नहीं दिखता',
-  },
   unassign: {
     menu: 'मुझे हटाएँ',
     title: 'खुद को हटाएँ?',
     taskOnly: 'यह काम आपको दिखना बंद हो जाएगा।',
+    inherited: 'यह काम आपको दिखता रहेगा, क्योंकि इसके ऊपर का एक काम आपको सौंपा गया है।',
     member: 'आप प्रोजेक्ट में बने रहेंगे।',
     confirm: 'हटाएँ',
     cancel: 'रद्द करें',

@@ -6,6 +6,7 @@ import { AccessibilityInfo } from 'react-native';
 import { toast } from '@/components/ui/toast';
 import { TestIds } from '@/constants/test-ids';
 import * as data from '@/data';
+import { usePresence } from '@/data/presence';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
 import { taskKey, useLocalChanges } from '@/features/history/stores/local-changes';
 import { useAuthStore } from '@/stores/auth';
@@ -89,8 +90,10 @@ jest.mock('@/features/members/hooks/use-person-directory', () => ({
 }));
 jest.mock('@/features/contacts/hooks/use-people', () => ({ usePeopleRows: () => [] }));
 // M3 board parts (mobile-m3-board) have their own tests (features/board).
+const mockTaskM3 = jest.fn();
 jest.mock('@/features/board/linked/task-m3', () => ({
-  useTaskM3: () => ({
+  useTaskM3: (input: unknown) => ({
+    ...mockTaskM3(input),
     options: [],
     onSelect: () => false,
     banner: null,
@@ -146,7 +149,7 @@ jest.mock('@/data', () => ({
   isPermissionDenied: (code: string | null) => !!code && code.includes('permission-denied'),
   useComments: jest.fn(() => ({ data: [], loading: false, error: null })),
   useRelations: jest.fn(() => ({ data: [], loading: false, error: null })),
-  useSubtasksAssignedToMe: jest.fn(() => ({ data: [], loading: false, error: null })),
+  useSubtasksSharedWithMe: jest.fn(() => ({ data: [], loading: false, error: null })),
   useOtherTask: jest.fn(() => ({ data: null, loading: false, missing: true, error: null })),
   useProjectCard: jest.fn(() => ({ data: null, loading: false, missing: true, error: null })),
   projectCardAsProject: jest.fn(),
@@ -793,7 +796,19 @@ describe('TaskDetailScreen M2a (12.4)', () => {
     expect(m.toggleComplete).toHaveBeenCalled();
   });
 
-  it('task-only view: plain breadcrumb, read-only fields, hidden subtasks, Unassign me', async () => {
+  it.each([
+    ['project', {}, { archived: true }],
+    ['task', { archived: true }, {}],
+  ])('task-only view: no link to the project from an archived %s', async (_what, task, project) => {
+    setup(
+      { assigneeIds: ['me'], responsibleIds: ['me'], creatorId: 'amit', ...task },
+      { role: null, project: makeProject({ ownerId: 'amit', memberIds: ['amit'], ...project }) },
+    );
+    await render(<Screen />);
+    expect(screen.queryByTestId(TestIds.task.breadcrumbProject)).toBeNull();
+  });
+
+  it('task-only view: read-only fields, all subtasks, Unassign me', async () => {
     setup(
       {
         assigneeIds: ['me'],
@@ -805,15 +820,35 @@ describe('TaskDetailScreen M2a (12.4)', () => {
       },
       { role: null, project: makeProject({ ownerId: 'amit', memberIds: ['amit'] }) },
     );
+    m.useSubtasksSharedWithMe.mockReturnValue({
+      data: [
+        makeTask({ id: 's1', title: 'Theirs', parentId: 't1', inheritedIds: ['me'] }),
+        makeTask({
+          id: 's2',
+          title: 'Mine too',
+          parentId: 't1',
+          statusCategory: 'done',
+          assigneeIds: ['me'],
+          inheritedIds: ['me'],
+        }),
+      ],
+      loading: false,
+      error: null,
+    });
     await render(<Screen />);
     // KD-80: no line saying why the task is visible.
     expect(screen.queryByText(/You can see this task/)).toBeNull();
-    expect(screen.queryByTestId(TestIds.task.breadcrumbProject)).toBeNull();
+    // KD-79: the project opens with the tasks I can see.
+    expect(screen.getByTestId(TestIds.task.breadcrumbProject)).toBeOnTheScreen();
     expect(screen.getByTestId(TestIds.task.dueRow)).toBeDisabled();
-    expect(screen.getByTestId(TestIds.task.subtasksHeader)).toHaveTextContent('Subtasks · 1 of 3');
-    expect(screen.getByTestId(TestIds.taskCollab.hiddenSubtasks)).toHaveTextContent(
-      "3 subtasks you can't see",
-    );
+    expect(screen.getByTestId(TestIds.task.subtasksHeader)).toHaveTextContent('Subtasks · 1 of 2');
+    // KD-77: every subtask is there; the circle works only on my own.
+    expect(m.useSubtasksSharedWithMe).toHaveBeenLastCalledWith('home', 't1', true);
+    expect(screen.queryByText(/you can't see/)).toBeNull();
+    expect(screen.getByTestId(TestIds.task.subtaskRow('s1'))).toBeOnTheScreen();
+    expect(screen.getByTestId(TestIds.task.subtaskCircle('s1'))).toBeDisabled();
+    expect(screen.getByTestId(TestIds.task.subtaskCircle('s2'))).toBeEnabled();
+    expect(screen.queryByTestId(TestIds.task.addSubtask)).toBeNull();
     // Tick only, no delete.
     expect(screen.getByTestId(TestIds.task.checklistCheckbox('i1'))).not.toBeDisabled();
     expect(screen.queryByTestId(TestIds.task.checklistDelete('i1'))).toBeNull();
@@ -826,6 +861,66 @@ describe('TaskDetailScreen M2a (12.4)', () => {
     await fireEvent.press(screen.getByTestId(TestIds.taskCollab.unassignConfirm));
     expect(m.unassignMe).toHaveBeenCalled();
     expect(mockBack).toHaveBeenCalled();
+  });
+
+  describe('a subtask I see through the task above it (KD-77)', () => {
+    const open = async (patch: Partial<TaskDoc> = {}) => {
+      const outside = makeProject({ ownerId: 'amit', memberIds: ['amit', 'raj'] });
+      setup(
+        {
+          parentId: 'p1',
+          ancestorIds: ['p1'],
+          creatorId: 'amit',
+          responsibleIds: ['amit'],
+          inheritedIds: ['me'],
+          ...patch,
+        },
+        { role: null, project: outside },
+      );
+      const show = m.useTask.getMockImplementation();
+      m.useTask.mockImplementation((p, id) =>
+        id === 'p1'
+          ? {
+              data: makeTask({ id: 'p1', title: 'Plan trip', assigneeIds: ['me'] }),
+              loading: false,
+              missing: false,
+              error: null,
+            }
+          : (show as NonNullable<typeof show>)(p, id),
+      );
+      await render(<Screen />);
+    };
+
+    it('is read-only, links to the task above, and shares nothing about me', async () => {
+      await open({ checklist: [{ id: 'i1', text: 'Milk', done: false }] });
+      await fireEvent.press(screen.getByTestId(TestIds.task.parentLink));
+      expect(mockPush).toHaveBeenCalledWith(
+        expect.objectContaining({ params: { projectId: 'home', taskId: 'p1' } }),
+      );
+      expect(screen.getByTestId(TestIds.composer.viewerNote)).toHaveTextContent(
+        'You can view this task.',
+      );
+      expect(screen.getByTestId(TestIds.task.checklistCheckbox('i1'))).toBeDisabled();
+      expect(screen.queryByTestId(TestIds.task.addDetails)).toBeNull();
+      expect(jest.mocked(usePresence)).toHaveBeenLastCalledWith(
+        expect.objectContaining({ enabled: false }),
+      );
+      expect(mockTaskM3).toHaveBeenLastCalledWith(
+        expect.objectContaining({ canEdit: false, taskOnly: true, canShowElsewhere: false }),
+      );
+      await fireEvent.press(screen.getByTestId(TestIds.task.more));
+      expect(screen.queryByTestId(TestIds.taskCollab.menuUnassignMe)).toBeNull();
+    });
+
+    it('that is mine too: unassigning leaves it open, and says so', async () => {
+      await open({ assigneeIds: ['me'], responsibleIds: ['me'] });
+      await fireEvent.press(screen.getByTestId(TestIds.task.more));
+      await fireEvent.press(screen.getByTestId(TestIds.taskCollab.menuUnassignMe));
+      expect(screen.getByText(/You'll still see this task/)).toBeOnTheScreen();
+      await fireEvent.press(screen.getByTestId(TestIds.taskCollab.unassignConfirm));
+      expect(m.unassignMe).toHaveBeenCalled();
+      expect(mockBack).not.toHaveBeenCalled();
+    });
   });
 
   it('an unassigned Viewer reads comments with no composer, no Reply', async () => {
@@ -929,35 +1024,55 @@ describe('TaskDetailScreen M3 (mobile-m3-task)', () => {
     previousShortId: null,
   };
 
-  it('shows Time spent once logged and the repeat line under the due date', async () => {
-    setup({
-      timeLoggedMinutes: 90,
-      recurrence: rec,
-      dueAt: ts(Date.UTC(2026, 11, 4, 12)),
-      dueDate: '2026-12-04',
-    });
+  const friday = { dueAt: ts(Date.UTC(2026, 11, 4, 12)), dueDate: '2026-12-04' };
+
+  it('shows Time spent once logged', async () => {
+    setup({ timeLoggedMinutes: 90 });
     await render(<Screen />);
     expect(screen.getByTestId(TestIds.timeSpent.row)).toHaveTextContent(/1h 30m/);
     expect(screen.getByLabelText('Time spent: 1 hour 30 minutes')).toBeOnTheScreen();
-    expect(screen.getByTestId(TestIds.repeat.taskLine)).toHaveTextContent(
-      'Repeats every week on Friday',
-    );
   });
 
-  it('offers Time spent and Repeat in Add details', async () => {
+  it('shows Repeat in a row of its own; it opens the choices (KD-86)', async () => {
+    setup({ recurrence: rec, ...friday });
+    await render(<Screen />);
+    expect(screen.getByTestId(TestIds.repeat.taskRow)).toHaveTextContent(
+      /^Repeat\s*Every week on Friday$/,
+    );
+    expect(screen.getByLabelText('Repeat, Every week on Friday')).toBeEnabled();
+    expect(screen.getByTestId(TestIds.task.dueRow)).not.toHaveTextContent(/week|Repeat/);
+    await fireEvent.press(screen.getByTestId(TestIds.repeat.taskRow));
+    expect(screen.getByTestId(TestIds.repeat.option('weekly'))).toBeChecked();
+    expect(screen.queryByTestId(TestIds.datePicker.sheet)).toBeNull();
+  });
+
+  it('a task that does not repeat says "Never"; Add details has no Repeat', async () => {
     setup({});
     await render(<Screen />);
+    expect(screen.getByLabelText('Repeat, Never')).toBeEnabled();
     await fireEvent.press(screen.getByTestId(TestIds.task.addDetails));
     expect(screen.getByTestId(TestIds.timeSpent.addDetails)).toBeOnTheScreen();
-    expect(screen.getByTestId(TestIds.repeat.addDetails)).toBeOnTheScreen();
+    expect(screen.queryByTestId('task.add-details-repeat')).toBeNull();
   });
 
-  it('lets an assigned Viewer log time but not set a repeat', async () => {
+  it('people who cannot edit see Repeat only when the task repeats', async () => {
     setup({ assigneeIds: ['me'] }, { role: 'viewer' });
-    await render(<Screen />);
+    const view = await render(<Screen />);
+    expect(screen.queryByTestId(TestIds.repeat.taskRow)).toBeNull();
     await fireEvent.press(screen.getByTestId(TestIds.task.addDetails));
     expect(screen.getByTestId(TestIds.timeSpent.addDetails)).toBeOnTheScreen();
-    expect(screen.queryByTestId(TestIds.repeat.addDetails)).toBeNull();
+    await view.unmount();
+
+    setup({ assigneeIds: ['me'], recurrence: rec, ...friday }, { role: 'viewer' });
+    await render(<Screen />);
+    expect(screen.getByLabelText('Repeat, Every week on Friday')).toBeDisabled();
+  });
+
+  it('a done task has no Repeat row', async () => {
+    setup({ statusCategory: 'done', recurrence: { ...rec, lastOne: true }, ...friday });
+    await render(<Screen />);
+    expect(screen.getByTestId(TestIds.task.dueRow)).toBeOnTheScreen();
+    expect(screen.queryByTestId(TestIds.repeat.taskRow)).toBeNull();
   });
 });
 

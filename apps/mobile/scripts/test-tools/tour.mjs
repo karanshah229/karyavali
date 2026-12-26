@@ -43,6 +43,14 @@ export const SCREEN_IDS = {
   'select-more': 'bulk.more-sheet',
   // KD-58: the question before deleting several.
   'select-delete': 'bulk.confirm',
+  // KD-59: who to add to several tasks.
+  'select-assign': 'people-picker.sheet',
+  // KD-60: the date of several tasks.
+  'select-due': 'date-picker.sheet',
+  // KD-63: copies of several tasks.
+  'select-copy': 'bulk.copy-sheet',
+  // KD-64: a file of several tasks.
+  'select-export': 'export.sheet',
   list: 'list-view.view',
   filters: 'filters.sheet',
   'new-task-draft': 'new-task.screen',
@@ -58,8 +66,14 @@ export const SCREEN_IDS = {
   task: 'task.screen',
   // KD-4: the Add details menu, Tags first.
   'task-add-details': 'task.add-details-menu',
+  // KD-86: the choices of the Repeat row.
+  'task-repeat': 'repeat.screen',
   'search-results': 'search.tasks-section',
   'my-tasks-list': 'my-tasks.list',
+  // KD-77: a subtask seen through the task above it.
+  'shared-subtask': 'task.parent-link',
+  // KD-79: its project, for someone who only has tasks there.
+  'shared-project': 'project.shared-list',
   // M2a
   members: 'members.screen',
   'people-picker': 'people-picker.sheet',

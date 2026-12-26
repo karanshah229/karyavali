@@ -1,16 +1,16 @@
 # Tour step (M1): X1 Search with results for "Water".
 appId: com.karyavali.app
 ---
-# Closes the Add details menu step 251 left open.
+# Closes the Repeat sheet step 252 left open.
 - runFlow:
     when:
       visible:
-        id: 'task.add-details-menu'
+        id: 'repeat.screen'
     commands:
       - back
       - extendedWaitUntil:
           notVisible:
-            id: 'task.add-details-menu'
+            id: 'repeat.screen'
           timeout: 10000
 - back
 - back

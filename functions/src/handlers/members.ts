@@ -5,7 +5,9 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { COL, type MemberCallableErrorCode, type ProjectAuditEventType } from '@karyavali/shared';
 import { diffMember } from '../audit/diff';
 import { writeAuditEvents, writeProjectAuditEvents } from '../audit/service';
+import { projectGoing } from '../account/service';
 import { db } from '../lib/admin';
+import { retried, Steps } from '../lib/events';
 import { syncMemberIds } from '../projects/service';
 import { syncTaskAccess, unassignEverywhere } from '../collab/service';
 import { notifyMemberWrite, notifyProjectEvent } from '../notify/triggers';
@@ -23,32 +25,47 @@ import { pauseRulesFor } from '../automation/service';
  * 5. (M2b) Inbox / push: "added you to {project}", "made you a {role}".
  */
 export const onMemberWrite = onDocumentWritten(
-  'projects/{projectId}/members/{personId}',
-  async (event) => {
+  { document: 'projects/{projectId}/members/{personId}', retry: true },
+  retried('onMemberWrite', async (event) => {
     const { projectId, personId } = event.params;
     const before = event.data?.before.data() ?? null;
     const after = event.data?.after.data() ?? null;
     const firestore = db();
-    await syncMemberIds(firestore, projectId);
+    const projectRef = firestore.collection(COL.projects).doc(projectId);
+    const memberRef = projectRef.collection(COL.members).doc(personId);
+    const steps = new Steps({ projectId, personId, eventId: event.id });
+    await steps.run('memberIds', () => syncMemberIds(firestore, projectId));
 
-    if (after?.state === 'pending') {
-      const pub = await firestore.collection(COL.peoplePublic).doc(personId).get();
-      if (pub.get('state') === 'active') {
-        await event.data?.after.ref.update({ state: 'active' });
-        logger.info('pending member already active', { projectId, personId });
-      }
+    // As they are now: a late event must not bring back or tell someone who has left since.
+    const [project, member] = await firestore.getAll(projectRef, memberRef);
+    if (projectGoing(project?.data())) {
+      steps.finish();
+      return;
     }
+    const now = member?.data() ?? null;
 
-    const { drafts, actor } = diffMember(personId, before, after);
-    await writeProjectAuditEvents(firestore, projectId, event.id, actor, drafts);
+    await steps.run('state', async () => {
+      if (after?.state !== 'pending') return;
+      const joined = await firestore.runTransaction(async (tx) => {
+        const [current, pub] = await tx.getAll(
+          memberRef,
+          firestore.collection(COL.peoplePublic).doc(personId),
+        );
+        if (current?.get('state') !== 'pending' || pub?.get('state') !== 'active') return false;
+        tx.update(memberRef, { state: 'active' });
+        return true;
+      });
+      if (joined) logger.info('pending member already active', { projectId, personId });
+    });
 
-    if (!before && after?.via === 'assignment' && typeof after.viaTaskId === 'string') {
-      const task = await firestore
-        .collection(COL.projects)
-        .doc(projectId)
-        .collection(COL.tasks)
-        .doc(after.viaTaskId)
-        .get();
+    await steps.run('history', async () => {
+      const { drafts, actor } = diffMember(personId, before, after);
+      await writeProjectAuditEvents(firestore, projectId, event.id, actor, drafts);
+    });
+
+    await steps.run('task history', async () => {
+      if (before || after?.via !== 'assignment' || typeof after.viaTaskId !== 'string') return;
+      const task = await projectRef.collection(COL.tasks).doc(after.viaTaskId).get();
       if (task.exists)
         await writeAuditEvents(
           firestore,
@@ -66,32 +83,37 @@ export const onMemberWrite = onDocumentWritten(
             },
           ],
         );
-    }
+    });
 
-    if (!before || !after) await syncTaskAccess(firestore, projectId, [personId]);
+    await steps.run('task access', async () => {
+      if (!before || !after) await syncTaskAccess(firestore, projectId, [personId]);
+    });
     // M4 (E75): rules naming a person who left or was removed pause.
-    if (before && !after) {
+    await steps.run('rules', async () => {
+      if (!before || after || now) return;
       const names = await publicNames(firestore, [personId]);
       await pauseRulesFor(
         firestore,
         projectId,
         { people: [{ id: personId, name: names.get(personId) ?? null }] },
         event.id,
-      ).catch((err: unknown) => {
-        logger.error('pausing rules failed', { projectId, personId, error: String(err) });
-      });
-    }
-
-    await notifyMemberWrite(firestore, {
-      eventId: event.id,
-      projectId,
-      personId,
-      before,
-      after,
-    }).catch((err: unknown) => {
-      logger.error('member notification failed', { projectId, personId, error: String(err) });
+      );
     });
-  },
+
+    await steps.run('notifications', async () => {
+      if (!now) return;
+      // A role that changed again since: the event of that change tells them.
+      if (before && now.role !== after?.role) return;
+      await notifyMemberWrite(firestore, {
+        eventId: event.id,
+        projectId,
+        personId,
+        before,
+        after,
+      });
+    });
+    steps.finish();
+  }),
 );
 
 // ---------------------------------------------------------------- callables

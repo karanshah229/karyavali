@@ -44,16 +44,17 @@ export function nudgeEveryoneConfirm(args: { people: number; tasks: number; notO
 /** The WhatsApp message for one person not on Karyavali yet (install link last). */
 export function nudgeWhatsAppMessage(args: {
   name: string;
-  projectName: string;
+  /** null: tasks of several projects. */
+  projectName: string | null;
   titles: readonly string[];
   appLink?: string;
 }): string {
   const shown = args.titles.slice(0, WHATSAPP_TASK_LIMIT).map((t) => `• ${t}`);
   const rest = args.titles.length - shown.length;
   if (rest > 0) shown.push(fmt(NES.whatsApp.more, { n: rest }));
-  return fmt(NES.whatsApp.message, {
+  return fmt(args.projectName === null ? NES.whatsApp.messageMixed : NES.whatsApp.message, {
     name: args.name,
-    project: args.projectName,
+    project: args.projectName ?? '',
     list: shown.join('\n'),
     link: args.appLink ?? LINKS.appLink,
   });

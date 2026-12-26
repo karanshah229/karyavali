@@ -19,7 +19,7 @@ tags:
       TITLE_A: 'First ${RUN}'
       TITLE_B: 'Second ${RUN}'
 
-# Archive both: on a phone the third place is not used yet, so Archive is in More.
+# Archive both: on a phone the third place is Assign, so Archive is in More.
 - runFlow:
     file: ../subflows/m1/card-select.yaml
     env:

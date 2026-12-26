@@ -6,16 +6,18 @@ import {
   COL,
   normalizePhone,
   REASSIGN_SCOPES,
-  NUDGE_TASKS_MAX,
   REMINDER_INTERVAL_MINUTES,
   type NudgeRequest,
   type NudgeResult,
+  type NudgeTasksRequest,
+  type NudgeTasksResult,
   type ProjectNudgeRequest,
   type ProjectNudgeResult,
   type ReassignScope,
 } from '@karyavali/shared';
 import { PHONE_HMAC_SECRET, phoneHmacSecret, REGION } from '../config';
 import { db } from '../lib/admin';
+import { retried } from '../lib/events';
 import { phoneKey } from '../lib/phoneKey';
 import { sweepBulkChanges } from '../notify/bulk';
 import { syncUnread } from '../notify/service';
@@ -23,7 +25,7 @@ import { runDueReminders } from '../notify/reminders';
 import { NudgeError, nudgeTask as runNudge } from '../notify/nudge';
 import {
   nudgeProject as runNudgeProject,
-  nudgeSelectedTasks,
+  nudgeTasks as runNudgeTasks,
   ProjectNudgeError,
 } from '../notify/nudge-tasks';
 import { reassignPerson as reassign, ReassignError } from '../people/reassign';
@@ -31,15 +33,15 @@ import { requirePid } from './people';
 
 /** Keep people/{pid}.inboxUnread = unread Inbox rows (tab badge, iOS app badge). */
 export const onInboxWrite = onDocumentWritten(
-  `${COL.people}/{personId}/inbox/{itemId}`,
-  async (event) => {
+  { document: `${COL.people}/{personId}/inbox/{itemId}`, retry: true },
+  retried('onInboxWrite', async (event) => {
     const before = event.data?.before.data() ?? null;
     const after = event.data?.after.data() ?? null;
     const wasUnread = !!before && before.readAt == null;
     const isUnread = !!after && after.readAt == null;
     if (wasUnread === isUnread && before && after) return;
     await syncUnread(db(), event.params.personId);
-  },
+  }),
 );
 
 /**
@@ -142,30 +144,20 @@ export const nudgeTask = onCall(async (request): Promise<NudgeResult> => {
   }
 });
 
-function taskIdsArg(v: unknown): string[] {
-  if (!Array.isArray(v) || v.length === 0 || v.length > NUDGE_TASKS_MAX)
-    throw new HttpsError('invalid-argument', `taskIds must list 1 to ${NUDGE_TASKS_MAX} tasks`);
-  return v.map((id) => idArg(id, 'taskIds'));
-}
-
 /**
- * KD-49 "Nudge everyone" (J3 ⋯), or only `taskIds` of the project when the key is there (KD-48;
- * the right is then checked per task). Request: ProjectNudgeRequest; result: ProjectNudgeResult.
- * Errors carry `details.code` from PROJECT_NUDGE_ERROR_CODES: `not-found` (not_found),
- * `permission-denied` (cannot_nudge: Owners and Members only), `resource-exhausted`
- * (already_nudged: once per project per day per person who nudges), `failed-precondition` for
- * the rest.
+ * KD-49 "Nudge everyone" (J3 ⋯). Request: ProjectNudgeRequest; result: ProjectNudgeResult. Errors
+ * carry `details.code` from PROJECT_NUDGE_ERROR_CODES: `not-found` (not_found), `permission-denied`
+ * (cannot_nudge: Owners and Members only), `resource-exhausted` (already_nudged: once per project
+ * per day per person who nudges), `failed-precondition` for the rest.
  */
 export const nudgeProject = onCall(async (request): Promise<ProjectNudgeResult> => {
   const pid = requirePid(request);
   const data = (request.data ?? {}) as Partial<Record<keyof ProjectNudgeRequest, unknown>>;
   const projectId = idArg(data.projectId, 'projectId');
-  // Any `taskIds` key means "only these": a bad or empty list is refused, never "everyone".
-  const taskIds = 'taskIds' in data ? taskIdsArg(data.taskIds) : null;
+  // Someone who names tasks doesn't mean everyone: that is `nudgeTasks` (KD-61).
+  if ('taskIds' in data) throw new HttpsError('invalid-argument', 'Use nudgeTasks for some tasks');
   try {
-    return taskIds
-      ? await nudgeSelectedTasks(db(), { callerId: pid, projectId, taskIds })
-      : await runNudgeProject(db(), { callerId: pid, projectId });
+    return await runNudgeProject(db(), { callerId: pid, projectId });
   } catch (err) {
     if (err instanceof ProjectNudgeError)
       throw new HttpsError(
@@ -182,3 +174,25 @@ export const nudgeProject = onCall(async (request): Promise<ProjectNudgeResult> 
     throw err;
   }
 });
+
+/**
+ * KD-61 Nudge the selected tasks, of any number of projects and without a limit. Request:
+ * NudgeTasksRequest; result: NudgeTasksResult. Tasks that don't qualify are left out, so with
+ * nothing to nudge the result is empty, not an error.
+ */
+export const nudgeTasks = onCall(
+  { timeoutSeconds: 540, memory: '512MiB' },
+  async (request): Promise<NudgeTasksResult> => {
+    const pid = requirePid(request);
+    const { tasks } = (request.data ?? {}) as Partial<Record<keyof NudgeTasksRequest, unknown>>;
+    if (!Array.isArray(tasks) || tasks.length === 0)
+      throw new HttpsError('invalid-argument', 'tasks is required');
+    return runNudgeTasks(db(), {
+      callerId: pid,
+      tasks: tasks.map((t: Partial<Record<keyof NudgeRequest, unknown>> | null) => ({
+        projectId: idArg(t?.projectId, 'projectId'),
+        taskId: idArg(t?.taskId, 'taskId'),
+      })),
+    });
+  },
+);

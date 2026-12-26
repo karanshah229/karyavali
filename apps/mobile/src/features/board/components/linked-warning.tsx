@@ -10,7 +10,8 @@ import { fmt } from '@/i18n';
 
 import { LS } from '../m3-strings';
 
-type Pending = { project: Pick<ProjectDoc, 'name'>; run(): void };
+type Words = { title: string; body: string };
+type Pending = { project: Pick<ProjectDoc, 'name'>; run(): void; words: Words };
 
 /**
  * T18 Linked task privacy warning (ux-spec 12A.4): before the first Linked task into a project
@@ -29,13 +30,18 @@ export function useLinkedWarning(portalHost?: string) {
   const seen = seenHere || prefs.seen?.linkedTaskWarning === true;
 
   const confirm = React.useCallback(
-    (project: Pick<ProjectDoc, 'name' | 'personal' | 'memberIds'>, run: () => void) => {
+    (
+      project: Pick<ProjectDoc, 'name' | 'personal' | 'memberIds'>,
+      run: () => void,
+      /** For several tasks at once (KD-63). */
+      words: Words = LS.warning,
+    ) => {
       const needed = needsLinkedTaskWarning({
         seenWarning: seen,
         holderPersonal: project.personal,
         holderMemberCount: project.memberIds.length,
       });
-      if (needed) setPending({ project, run });
+      if (needed) setPending({ project, run, words });
       else run();
     },
     [seen],
@@ -47,8 +53,8 @@ export function useLinkedWarning(portalHost?: string) {
       onClose={() => setPending(null)}
       testID={TestIds.linkedWarning.dialog}
       portalHost={portalHost}
-      title={fmt(LS.warning.title, { project: pending?.project.name ?? '' })}
-      description={fmt(LS.warning.body, { project: pending?.project.name ?? '' })}
+      title={fmt(pending?.words.title ?? '', { project: pending?.project.name ?? '' })}
+      description={fmt(pending?.words.body ?? '', { project: pending?.project.name ?? '' })}
       confirmLabel={LS.warning.add}
       cancelLabel={LS.warning.cancel}
       confirmTestID={TestIds.linkedWarning.add}

@@ -95,14 +95,11 @@ export const fr: Translation<CollabStrings> = {
     empty: 'Aucune tâche ne correspond à « {q} »',
     typeLabel: 'Type de relation',
   },
-  taskOnly: {
-    hiddenSubtasks: '{n} sous-tâches que vous ne voyez pas',
-    hiddenSubtasksOne: '{n} sous-tâche que vous ne voyez pas',
-  },
   unassign: {
     menu: 'Me retirer',
     title: 'Vous retirer ?',
     taskOnly: 'Vous ne verrez plus cette tâche.',
+    inherited: 'Vous verrez toujours cette tâche, car une tâche au-dessus vous est attribuée.',
     member: 'Vous restez dans le projet.',
     confirm: 'Retirer',
     cancel: 'Annuler',

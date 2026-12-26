@@ -15,7 +15,7 @@ import { ListRow, ListSection } from '@/components/list-row';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { SheetHeader, type SheetHeaderAction } from '@/components/ui/sheet-header';
+import { SheetBody, SheetHeader } from '@/components/ui/sheet-header';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { localDayKey } from '@/data/dates';
@@ -47,7 +47,7 @@ import { m3Strings as M } from '../m3-strings';
 export type RepeatChoice = 'never' | (typeof FIXED_PRESETS)[number];
 
 /**
- * T21 Repeat (inside T5): single choice with labels built from the due date, "Count from" when a
+ * T21 Repeat: single choice with labels built from the due date, "Count from" when a
  * repeat is set, and the "Sets the due date to today." note when there is no due date yet.
  */
 export function RepeatPage({
@@ -55,7 +55,7 @@ export function RepeatPage({
   hasDue,
   tz,
   current,
-  onBack,
+  onDone,
   onChoose,
   onBasis,
   onCustom,
@@ -65,7 +65,7 @@ export function RepeatPage({
   hasDue: boolean;
   tz: string;
   current: Recurrence | null;
-  onBack(): void;
+  onDone(): void;
   onChoose(choice: RepeatChoice): void;
   onBasis(basis: RecurrenceRule['basis']): void;
   onCustom(): void;
@@ -80,65 +80,71 @@ export function RepeatPage({
     })),
   ];
   return (
-    <View testID={TestIds.repeat.screen} className="gap-2">
-      <PageHeader title={M.repeat.title} backTestID={TestIds.repeat.back} onBack={onBack} />
-      <View role="radiogroup">
-        <ListSection>
-          {options.map((o) => (
+    <View testID={TestIds.repeat.screen} className="shrink gap-2">
+      <SheetHeader
+        title={M.repeat.title}
+        action={{ label: M.repeat.done, onPress: onDone, testID: TestIds.repeat.done }}
+        className="-mx-4"
+      />
+      <SheetBody contentClassName="gap-2">
+        <View role="radiogroup">
+          <ListSection>
+            {options.map((o) => (
+              <ChoiceRow
+                key={o.key}
+                testID={TestIds.repeat.option(o.key)}
+                label={o.label}
+                subtitle={o.subtitle}
+                checked={checked === o.key}
+                onPress={() => onChoose(o.key)}
+              />
+            ))}
             <ChoiceRow
-              key={o.key}
-              testID={TestIds.repeat.option(o.key)}
-              label={o.label}
-              subtitle={o.subtitle}
-              checked={checked === o.key}
-              onPress={() => onChoose(o.key)}
+              testID={TestIds.repeat.option('custom')}
+              label={M.repeat.custom}
+              subtitle={checked === 'custom' && current ? repeatSummary(current) : undefined}
+              checked={checked === 'custom'}
+              chevron
+              onPress={onCustom}
             />
-          ))}
-          <ChoiceRow
-            testID={TestIds.repeat.option('custom')}
-            label={M.repeat.custom}
-            subtitle={checked === 'custom' && current ? repeatSummary(current) : undefined}
-            checked={checked === 'custom'}
-            chevron
-            onPress={onCustom}
-          />
-        </ListSection>
-      </View>
-      {!hasDue ? (
-        <Text
-          testID={TestIds.repeat.setsTodayNote}
-          variant="footnote"
-          className="px-1 text-muted-foreground"
-        >
-          {M.repeat.setsToday}
-        </Text>
-      ) : null}
-      {current ? (
-        <View className="gap-1 pt-2">
-          <Text variant="section" role="heading" className="px-1">
-            {M.repeat.countFrom.toUpperCase()}
-          </Text>
-          <View role="radiogroup">
-            <ListSection>
-              <ChoiceRow
-                testID={TestIds.repeat.basis('due')}
-                label={M.repeat.basisDue}
-                checked={current.basis === 'due'}
-                onPress={() => onBasis('due')}
-              />
-              <ChoiceRow
-                testID={TestIds.repeat.basis('completion')}
-                label={M.repeat.basisCompletion}
-                checked={current.basis === 'completion'}
-                onPress={() => onBasis('completion')}
-              />
-            </ListSection>
-          </View>
-          <Text variant="footnote" className="px-1 text-muted-foreground">
-            {M.repeat.basisFootnote}
-          </Text>
+          </ListSection>
         </View>
-      ) : null}
+        {!hasDue ? (
+          <Text
+            testID={TestIds.repeat.setsTodayNote}
+            variant="footnote"
+            className="px-1 text-muted-foreground"
+          >
+            {M.repeat.setsToday}
+          </Text>
+        ) : null}
+        {current ? (
+          <View className="gap-1 pt-2">
+            <Text variant="section" role="heading" className="px-1">
+              {M.repeat.countFrom.toUpperCase()}
+            </Text>
+            <View role="radiogroup">
+              <ListSection>
+                <ChoiceRow
+                  testID={TestIds.repeat.basis('due')}
+                  label={M.repeat.basisDue}
+                  checked={current.basis === 'due'}
+                  onPress={() => onBasis('due')}
+                />
+                <ChoiceRow
+                  testID={TestIds.repeat.basis('completion')}
+                  label={M.repeat.basisCompletion}
+                  checked={current.basis === 'completion'}
+                  onPress={() => onBasis('completion')}
+                />
+              </ListSection>
+            </View>
+            <Text variant="footnote" className="px-1 text-muted-foreground">
+              {M.repeat.basisFootnote}
+            </Text>
+          </View>
+        ) : null}
+      </SheetBody>
     </View>
   );
 }
@@ -182,10 +188,12 @@ export function CustomRepeatPage({
 
   return (
     <View testID={TestIds.repeat.customScreen} className="flex-shrink gap-2">
-      <PageHeader
+      <SheetHeader
         title={M.repeat.customTitle}
-        backTestID={TestIds.repeat.customBack}
         onBack={onBack}
+        backLabel={M.repeat.back}
+        backTestID={TestIds.repeat.customBack}
+        className="-mx-4"
         action={{
           label: M.repeat.done,
           onPress: () => onDone(draft),
@@ -344,30 +352,6 @@ export function CustomRepeatPage({
   );
 }
 
-/** A page inside the date sheet: the sheet header with a back arrow (it spans the 16 padding). */
-function PageHeader({
-  title,
-  backTestID,
-  onBack,
-  action,
-}: {
-  title: string;
-  backTestID: string;
-  onBack(): void;
-  action?: SheetHeaderAction;
-}) {
-  return (
-    <SheetHeader
-      title={title}
-      onBack={onBack}
-      backLabel={M.repeat.back}
-      backTestID={backTestID}
-      action={action}
-      className="-mx-4"
-    />
-  );
-}
-
 function ChoiceRow({
   testID,
   label,
@@ -397,7 +381,8 @@ function ChoiceRow({
   );
 }
 
-function Stepper({
+/** A number with − and + (one adjustable element for a screen reader). */
+export function Stepper({
   testID,
   value,
   text,

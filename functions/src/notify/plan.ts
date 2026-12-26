@@ -118,6 +118,8 @@ export function planTaskNotifications(
   // M3: a task arriving through Move to project, or made by a repeat, notifies no one
   // (12A.7; "the next one is created" is silent, including its assignees).
   if (!before && (isSet(after.movedFrom) || after.serverOrigin === 'recurrence')) return [];
+  // KD-63: copies made by a server job: it sends one row for all of them.
+  if (!before && after.serverOrigin === 'copy_job') return [];
   // M4: imported tasks (one Inbox row per assignee, from the import job) and template
   // starter tasks notify no one.
   if (!before && (after.origin === 'import' || after.origin === 'template')) return [];
@@ -196,9 +198,15 @@ export function planCommentEvents(
   for (const id of plan.mentioned) out.push({ ...base, type: 'mentioned', recipientId: id });
   if (plan.repliedTo) out.push({ ...base, type: 'replied', recipientId: plan.repliedTo });
   for (const id of plan.others) out.push({ ...base, type: 'commented', recipientId: id });
+  // KD-77: someone who sees the task only because they are assigned above it hears about it when
+  // they are mentioned, and about nothing else.
+  const inherited = strings(ctx.task.inheritedIds);
   return strongestPerRecipient(
     out.filter(
-      (e) => e.recipientId !== ctx.actorId && canSeeTask(e.recipientId, ctx.task, ctx.memberIds),
+      (e) =>
+        e.recipientId !== ctx.actorId &&
+        (canSeeTask(e.recipientId, ctx.task, ctx.memberIds) ||
+          (e.type === 'mentioned' && inherited.includes(e.recipientId))),
     ),
   );
 }
@@ -330,7 +338,9 @@ export function pushText(i: PushTextInput): { title: string; body: string } | nu
         title: f(t.nudgedTitle, { actor }),
         body:
           typeof i.taskCount === 'number' && i.taskCount > 1
-            ? pluralText(locale, i.taskCount, t.nudgedTasksBody, { project })
+            ? project
+              ? pluralText(locale, i.taskCount, t.nudgedTasksBody, { project })
+              : pluralText(locale, i.taskCount, t.nudgedTasksMixedBody)
             : [task, project, due].filter(Boolean).join(' · '),
       };
     case 'status_moved_tasks':
@@ -338,6 +348,11 @@ export function pushText(i: PushTextInput): { title: string; body: string } | nu
         title: i.statusName
           ? pluralText(locale, i.taskCount ?? 0, t.movedTasksTitle, { actor, status })
           : pluralText(locale, i.taskCount ?? 0, t.movedTasksMixedTitle, { actor }),
+        body: project,
+      };
+    case 'assigned_tasks':
+      return {
+        title: pluralText(locale, i.taskCount ?? 0, t.assignedTasksTitle, { actor }),
         body: project,
       };
     case 'completed_tasks':
@@ -408,11 +423,13 @@ export function planJoinedEvents(personId: string, items: readonly DocData[]): N
       meta: InboxMeta;
       tasks: Set<string>;
       projects: Set<string>;
+      /** From rows about many tasks (KD-59), which name only one. */
+      more: number;
     }
   >();
   for (const it of items) {
     const type = it.type;
-    if (type !== 'assigned' && type !== 'added_to_project') continue;
+    if (type !== 'assigned' && type !== 'assigned_tasks' && type !== 'added_to_project') continue;
     const meta = (it.meta ?? {}) as InboxMeta;
     const projectId = typeof it.projectId === 'string' ? it.projectId : null;
     const taskId = typeof it.taskId === 'string' ? it.taskId : null;
@@ -424,6 +441,7 @@ export function planJoinedEvents(personId: string, items: readonly DocData[]): N
         meta: {},
         tasks: new Set<string>(),
         projects: new Set<string>(),
+        more: 0,
       };
       if (type === 'added_to_project' && projectId) {
         if (cur.projects.size === 0) {
@@ -432,8 +450,8 @@ export function planJoinedEvents(personId: string, items: readonly DocData[]): N
           cur.meta = { projectName: meta.projectName ?? null };
         }
         cur.projects.add(projectId);
-      } else if (taskId) {
-        if (cur.projects.size === 0 && cur.tasks.size === 0) {
+      } else if (taskId || type === 'assigned_tasks') {
+        if (cur.projects.size === 0 && cur.tasks.size + cur.more === 0) {
           cur.projectId = projectId;
           cur.taskId = taskId;
           cur.meta = {
@@ -442,7 +460,8 @@ export function planJoinedEvents(personId: string, items: readonly DocData[]): N
             projectName: meta.projectName ?? null,
           };
         }
-        cur.tasks.add(taskId);
+        if (taskId) cur.tasks.add(taskId);
+        else cur.more += meta.taskCount ?? 0;
       }
       byActor.set(actor, cur);
     }
@@ -453,6 +472,6 @@ export function planJoinedEvents(personId: string, items: readonly DocData[]): N
     actorId: personId,
     projectId: v.projectId,
     taskId: v.taskId,
-    meta: { ...v.meta, personId, taskCount: v.tasks.size, projectCount: v.projects.size },
+    meta: { ...v.meta, personId, taskCount: v.tasks.size + v.more, projectCount: v.projects.size },
   }));
 }

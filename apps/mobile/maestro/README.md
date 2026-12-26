@@ -137,7 +137,7 @@ User 1's "Ravi Contact" (user 2) and "Not Joined Contact" (user 5) come from `pe
 | Hybrid | Tags | Covers |
 |---|---|---|
 | `m2a-invite-share` | m2a, members, invite | T3 invite banner for a dormant assignee and J12 pending row → "Send invite" open the system share sheet; the hybrid checks the focused window is the chooser, saves `artifacts/m2a-share-sheets/*.png` and closes it with Back only (nothing is sent). The opening tap is an adb tap on our own button, so the focus guard never meets the sheet mid-run |
-| `m2a-two-device` | m2a, two-device | `devices: 2`, run by `npm run e2e:pair` (skipped by `npm run e2e`): A = user 1 on the emulator, B = user 2 on the phone. Share via J12 → B sees it live; J5 default completion; Everyone completes with both parts (ring, "Waiting on others"); @mention comment, thread reply, reaction, edit, delete seen live; task-only access (access note, comment, status, Unassign me); Viewer read-only live; transfer ownership; Remove and unassign |
+| `m2a-two-device` | m2a, two-device | `devices: 2`, run by `npm run e2e:pair` (skipped by `npm run e2e`): A = user 1 on the emulator, B = user 2 on the phone. Share via J12 → B sees it live; J5 default completion; Everyone completes with both parts (ring, "Waiting on others"); @mention comment, thread reply, reaction, edit, delete seen live; task-only access (every subtask, comment, status, Unassign me); Viewer read-only live; transfer ownership; Remove and unassign |
 
 `npm run e2e:pair` (`scripts/e2e-pair.mjs`) boots the emulator, takes the phone lock for the whole
 run, optionally installs `--apk` on both, streams `logcat-a.txt` / `logcat-b.txt` and restores both
@@ -155,9 +155,16 @@ Same pattern as M1/M2a. First run on b5212f5 (2026-12-05); results and open app 
 | `m2b-nudge.yaml` | m2b, task, two-user | KD-39: user 1 adds Ravi Contact (user 2) as a Member; no Nudge without assignees; user 1 assigns themself, Ravi Contact and Not Joined Contact, ⋯ → Nudge ("Remind … to finish it") → alert "Nudged Ravi Contact" with the WhatsApp offer for the other ("Not now"); the item is then dimmed ("Nudged today…"); user 2's Inbox row "… nudged you: …" opens the task, and user 2 (a Member, not the creator) nudges it too the same day (user 1 and user 5, whom user 2 sees by masked number, not themself; then dimmed); user 1's Inbox gets user 2's nudge |
 | `kd57-select.yaml` | m1, board | KD-57: hold a card selects it, a tap adds another, nothing opens; Change Status and Complete change both at once, Reopen brings them back; More with one ticked has Archive and Delete; Back stops selecting. Needs the KD-57 rules on karyavali-dev |
 | `kd58-archive-delete-restore.yaml` | m1, board | KD-58: two tasks at once: Archive (asks; Cancel keeps the selection) → J9, hold and tap to select → Restore; Delete (asks) → J10 → Restore. Needs the KD-58 rules on karyavali-dev |
+| `kd59-bulk-assign.yaml` | m1, board, members | KD-59: two tasks at once: Assign (nobody ticked, "People already assigned stay") to You, then Ravi Contact; Unassign Ravi ("On 2 of 2 tasks"); Unassign me (asks). Needs the KD-59 rules on karyavali-dev |
+| `kd60-bulk-fields.yaml` | m1, board | KD-60: two tasks at once: due tomorrow, moved 7 days later, Priority High, a new tag, no date, Pin and Unpin. Needs the KD-60 rules on karyavali-dev |
+| `kd77-see-subtasks.yaml` | m2a, task, two-user | KD-77: user 1 assigns a task with a subtask to Ravi Contact, who is not in the project; user 2 sees the subtask in the task (not in My Tasks), opens it read-only ("Subtask of …", "You can view this task."); KD-79: the project is in Projects ("Shared tasks · 2 open") and opens with those two tasks; unassigned, task and project are gone. Needs the KD-77 rules, index and functions on karyavali-dev |
+| `kd61-bulk-nudge.yaml` | m2b, board, two-user | KD-61: two tasks for Ravi Contact (user 2), ticked together: Nudge → "Nudged 1 person"; a third one with them the same day asks "Nudge about 1 of 3 tasks?"; user 2 has one Inbox row "… nudged you about 2 tasks in …" that opens the list of the two. Needs `nudgeTasks` on karyavali-dev |
+| `kd62-bulk-move.yaml` | m3, board | KD-62: three tasks ticked together, More → Move to project → "Move 3 tasks to …?" → "Moved 3 tasks to …"; the Inbox row with the result opens the other project, where they are. Needs `startBulkJob`, `onBulkJobRun` and the `bulkJobs` rules on karyavali-dev |
+| `kd63-bulk-copy-show.yaml` | m3, board | KD-63: two tasks ticked together, More → Make a copy → Project: the target → "Copy 2 tasks" → "Copied 2 tasks to …"; then More → Show in another project → the target → "Added 2 tasks to …" (the privacy alert does not show: nobody else is in it); the target has two tasks and two Linked tasks. Needs the KD-63 version of `startBulkJob`, `onBulkJobRun` and `onTaskWrite` on karyavali-dev |
+| `kd64-bulk-export.yaml` | m4, board | KD-64: two of three tasks ticked together, More → Export → "2 tasks" → CSV → the file card with its name; closing it stops selecting. Uses one of the test user's 10 exports a day. Needs the KD-64 version of `exportData` on karyavali-dev |
 | `kd49-nudge-everyone.yaml` | m2b, project, two-user | KD-49: J3 ⋯ "Nudge everyone" dimmed with nothing to nudge; user 1 adds Ravi Contact as a Member and two tasks for him (one also for Not Joined Contact); the item says "Remind 1 person about their open tasks", the confirm "Nudge 1 person about 2 open tasks?" (Cancel sends nothing), Nudge → alert "Nudged 1 person" with the WhatsApp offer ("Not now"); the item and T3's Nudge are then dimmed; user 2 has ONE Inbox row "… nudged you about 2 tasks in …" that opens the project filtered to them |
 | `m3-views.yaml` | m3, board | More ▾ → Table (rows, "2 tasks"), Calendar ("No due date · 1"), Swimlanes, back to Board |
-| `m3-time-repeat.yaml` | m3, task | T20 30m from Add details (total, entry, T3 row); T21 Every day → "Repeats …"; complete → "Next one: …" and a new open card |
+| `m3-time-repeat.yaml` | m3, task | T20 30m from Add details (total, entry, T3 row); T21 from the Repeat row (KD-86), Every day; complete → "Next one: …" and a new open card |
 | `m3-linked-move-copy.yaml` | m3, task | Two projects: Show in another project (T15/T18) → original to Doing → Linked card follows into Doing; Move to project (T19, new ID); Make a copy (T16, Clones relation) |
 | `m3-groups.yaml` | m3, people | P3 → Groups → New (T10 group mode, name + Ravi Contact) → row "1 person" → P10 → Delete group |
 | `m4-fields-rules.yaml` | m4, settings | J18/J19 Select field Room (Kitchen/Garden); J20/J21 rule When completed → Set Room Garden; T3 value; J4 FIELDS filter; completing runs the rule, History Automation tile |
@@ -238,6 +245,13 @@ Assignees and Comments, (301, KD-38) a reply open in the pinned composer, T12 Ad
 `npm run e2e -- --emulator maestro/tour/seed-m2a.yaml` once before a first M2a tour so that steps
 05/06/27 (which list it) are the same on every run. T13 needs a relation and is not in the tour.
 
+Step 271 (KD-77; it sorts between 27 and 28) opens "Book the hall", a subtask of "Plan the reunion" in
+"Tour family" of user 1, which user 4 is assigned to without being in the project: read-only, with the
+link to the task above. Made once per dev account by `npm run e2e -- --emulator
+maestro/tour/seed-kd77.yaml`; without it the step is skipped. Step 272 (KD-79) opens the project itself
+from Projects, with those two tasks only. With that data, "Tour family" is also in the Projects list of
+every later step.
+
 M2b/M3/M4 steps 32–43 continue in "Tour shared" and the account screens: T20 Time spent, J14 Table,
 J15 Calendar (day cells, month title and agenda masked: they follow today), J16 Swimlanes (the view is
 put back to Board in step 36), J18 Fields, J20 Rules, J21 New rule, I1 Inbox, P7 Notifications, P11
@@ -260,7 +274,23 @@ so the item opens the list without sending). Both projects are made once per dev
 never sends a nudge, so the item is never dimmed. Step 46 closes the list. Step 45's menu now
 also lists "Nudge everyone" (dimmed on Tour board: nobody else is assigned there).
 
-KD-58: `153-select-delete` shows the question for two tasks (step 16 cancels it) and
+KD-60: `155-select-due` closes that picker and shows the Due date sheet for the two tasks (step 156 closes
+it). Nothing is saved. "Move by days" is only there when a task has a date, so the tour has no picture of it.
+
+KD-62 has no tour step: Move to project is a menu item, the project picker the tour already shows, an alert and a message.
+
+KD-63: `156-select-copy` closes that sheet and shows Make a copy for the two tasks (step 157 closes it). Nothing
+is copied. Show in another project is a menu item, the project picker the tour already shows, and alerts.
+
+KD-64: `157-select-export` closes that sheet and shows Export for the two tasks (step 16 closes it). No file is made.
+
+KD-61 has no tour step: Nudge has no screen of its own (a button, a message, KD-49's WhatsApp list), and the tour never
+sends a nudge.
+
+KD-59: `154-select-assign` cancels that question and shows the People picker for the two tasks (step 155
+closes it).
+
+KD-58: `153-select-delete` shows the question for two tasks (step 154 cancels it) and
 `231-select-deleted` selects in Deleted tasks; an empty list first gets the deleted task "Old shopping
 list", so the baseline of step 23 has a row from the second run on.
 

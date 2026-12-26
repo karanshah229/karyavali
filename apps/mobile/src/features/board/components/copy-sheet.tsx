@@ -1,7 +1,6 @@
 import * as Haptics from 'expo-haptics';
-import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import * as React from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { ActivityIndicator, ScrollView, TextInput, View } from 'react-native';
 
 import { LIMITS, validateTaskTitle } from '@karyavali/shared';
 
@@ -9,7 +8,6 @@ import { FormField } from '@/components/form-field';
 import { ListRow, ListSection } from '@/components/list-row';
 import { ControlledSheet } from '@/components/ui/action-sheet';
 import { Button } from '@/components/ui/button';
-import { Icon } from '@/components/ui/icon';
 import { SheetFooter, SheetHeader } from '@/components/ui/sheet-header';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -17,22 +15,22 @@ import {
   copyTask,
   firstOpenTasks,
   useBoardTasks,
-  useProjectRole,
   useProjects,
   type ProjectDoc,
   type TaskDoc,
 } from '@/data';
-import { ProjectIcon } from '@/features/projects/components/project-icon';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
 import { useSubmitKeys } from '@/lib/submit-keys';
 
+import { CopyTarget } from './copy-target';
 import {
   copyAssigneesHint,
   copyFieldsNote,
   copyTagsNote,
   defaultCopyTarget,
 } from '../domain/m3-flows';
+import { useCopySubtasks } from '../hooks/use-copy-subtasks';
 import { LS } from '../m3-strings';
 
 type Props = {
@@ -65,7 +63,6 @@ export function CopySheet({
   const projects = useProjects().data;
   const [title, setTitle] = React.useState(task.title);
   const [targetId, setTargetId] = React.useState<string | null>(null);
-  const [pickingProject, setPickingProject] = React.useState(false);
   const [withSubtasks, setWithSubtasks] = React.useState(true);
   const [withChecklist, setWithChecklist] = React.useState(true);
   const [withAssignees, setWithAssignees] = React.useState(false);
@@ -76,22 +73,20 @@ export function CopySheet({
     if (open) {
       setTitle(task.title);
       setTargetId(null);
-      setPickingProject(false);
       setWithSubtasks(true);
       setWithChecklist(true);
       setWithAssignees(false);
     }
   }
 
-  // The whole subtree (any depth) from the project's live tasks; task-only people see none.
-  const projectTasks = useBoardTasks(open && !taskOnly ? task.projectId : null).data;
-  const subtasks = React.useMemo(
-    () =>
-      projectTasks.filter(
-        (t) => !t.deletedAt && t.kind !== 'mirror' && (t.ancestorIds ?? []).includes(task.id),
-      ),
-    [projectTasks, task.id],
-  );
+  const { subtasks, waiting, incomplete } = useCopySubtasks(open, task, taskOnly);
+  // The copy never lacks subtasks without a word (KD-65).
+  const subtasksNote =
+    taskOnly && (task.subtaskCount ?? 0) > 0
+      ? LS.copy.noSubtasksHere
+      : incomplete && withSubtasks
+        ? LS.copy.someSubtasksMissing
+        : null;
 
   const fallback = defaultCopyTarget(
     canEditHere ? task.projectId : '',
@@ -102,15 +97,17 @@ export function CopySheet({
     projects.find((p) => p.id === chosen) ?? (chosen === task.projectId ? taskProject : null);
   const targetTasks = useBoardTasks(open && target ? target.id : null).data;
 
-  const checklistCount = (task.checklist ?? []).length;
   const titleOk = validateTaskTitle(title) === null;
-  const tagsNote = target && taskProject ? copyTagsNote(task, taskProject.tags, target) : null;
+  const copied = withSubtasks ? [task, ...subtasks] : [task];
+  const tagsNote = target && taskProject ? copyTagsNote(copied, taskProject.tags, target) : null;
   const fieldsNote =
-    target && taskProject ? copyFieldsNote(task, taskProject.fieldDefs, target) : null;
-  const assigneesHint = copyAssigneesHint(task, target);
+    target && taskProject ? copyFieldsNote(copied, taskProject.fieldDefs, target) : null;
+  const checklistCount = copied.reduce((n, t) => n + (t.checklist ?? []).length, 0);
+  const anyAssignees = copied.some((t) => t.assigneeIds.length > 0);
+  const assigneesHint = copyAssigneesHint(copied, target);
 
   const create = () => {
-    if (!titleOk || !target || !taskProject) return;
+    if (!titleOk || !target || !taskProject || waiting) return;
     const copy = copyTask({
       original: task,
       originalProject: taskProject,
@@ -156,41 +153,17 @@ export function CopySheet({
             />
           </FormField>
 
-          {/* The choices continue the Project row's group, under inset hairlines (O1, O2). */}
-          <ListSection>
-            <ListRow
-              testID={TestIds.copy.project}
-              title={LS.copy.project}
-              value={target?.name ?? ''}
-              onPress={() => setPickingProject((v) => !v)}
-              expanded={pickingProject}
-              accessibilityLabel={`${LS.copy.project}, ${target?.name ?? ''}`}
-              trailing={
-                <Icon
-                  as={pickingProject ? ChevronUp : ChevronDown}
-                  size="md"
-                  className="text-muted-foreground"
-                />
-              }
-            />
-            {pickingProject
-              ? projects.map((p) => (
-                  <CopyProjectOption
-                    key={p.id}
-                    project={p}
-                    selected={p.id === target?.id}
-                    onPick={() => {
-                      setTargetId(p.id);
-                      setPickingProject(false);
-                    }}
-                  />
-                ))
-              : null}
-          </ListSection>
+          <CopyTarget key={String(open)} target={target} onPick={setTargetId} />
 
-          {subtasks.length > 0 || checklistCount > 0 || task.assigneeIds.length > 0 ? (
+          {waiting || subtasks.length > 0 || checklistCount > 0 || anyAssignees ? (
             <ListSection header={LS.copy.include}>
-              {subtasks.length > 0 ? (
+              {waiting ? (
+                <ListRow
+                  testID={TestIds.copy.loadingSubtasks}
+                  title={LS.copy.loadingSubtasks}
+                  trailing={<ActivityIndicator color={colors.mutedForeground} />}
+                />
+              ) : subtasks.length > 0 ? (
                 <ListRow
                   testID={TestIds.copy.includeSubtasks}
                   title={fmt(LS.copy.subtasks, { n: subtasks.length })}
@@ -207,7 +180,7 @@ export function CopySheet({
                   accessibilityHint={LS.copy.checklistHint}
                 />
               ) : null}
-              {task.assigneeIds.length > 0 ? (
+              {anyAssignees ? (
                 <ListRow
                   testID={TestIds.copy.includeAssignees}
                   title={LS.copy.assignees}
@@ -221,6 +194,16 @@ export function CopySheet({
           ) : null}
         </View>
 
+        {subtasksNote ? (
+          <Text
+            testID={TestIds.copy.subtasksNote}
+            variant="footnote"
+            className="mx-4 mt-3 text-foreground"
+            accessibilityLiveRegion="polite"
+          >
+            {subtasksNote}
+          </Text>
+        ) : null}
         <Text variant="footnote" className="mx-4 mt-3 text-muted-foreground">
           {LS.copy.footnote}
         </Text>
@@ -234,7 +217,11 @@ export function CopySheet({
           </Text>
         ) : null}
         {fieldsNote ? (
-          <Text variant="footnote" className="mx-4 mt-1 text-muted-foreground">
+          <Text
+            testID={TestIds.copy.fieldsNote}
+            variant="footnote"
+            className="mx-4 mt-1 text-muted-foreground"
+          >
             {fieldsNote}
           </Text>
         ) : null}
@@ -243,37 +230,12 @@ export function CopySheet({
         <Button
           testID={TestIds.copy.create}
           onPress={create}
-          disabled={!titleOk || !target}
+          disabled={!titleOk || !target || waiting}
           accessibilityLabel={LS.copy.create}
         >
           <Text>{LS.copy.create}</Text>
         </Button>
       </SheetFooter>
     </ControlledSheet>
-  );
-}
-
-/** One project in the "Project" menu: only where you are Owner or Member (unarchived). */
-function CopyProjectOption({
-  project,
-  selected,
-  onPick,
-}: {
-  project: ProjectDoc;
-  selected: boolean;
-  onPick(): void;
-}) {
-  const { permissions } = useProjectRole(project);
-  if (project.archived || !permissions.editTasks) return null;
-  return (
-    <ListRow
-      testID={TestIds.copy.projectOption(project.id)}
-      title={project.name}
-      avatar={
-        <ProjectIcon name={project.name} color={project.color} avatar={project.avatar} size={24} />
-      }
-      selected={selected}
-      onPress={onPick}
-    />
   );
 }

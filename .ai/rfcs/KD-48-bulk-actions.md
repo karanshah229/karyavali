@@ -401,13 +401,13 @@ Settled by the owner and logged in [features/decisions-log.md](../features/decis
 |---|---|---|---|---|
 | 1 | KD-56 · No limit on rule runs | Released | 25 Dec 2026, server only | `rules-resume.mjs` found no paused rules on prod |
 | 2 | KD-57 · Select, Change Status, Complete / Reopen (1, 2) | In review | | 1,000 tasks on the Pixel still to be measured |
-| 3 | KD-58 · Archive, Delete, Restore (9, 10, 11) | In review | | PR [#59](https://github.com/karanshah229/karyavali/pull/59). Not run on a phone yet |
-| 4 | KD-59 · Assign, Unassign, Unassign me (3, 4) | To do | | |
-| 5 | KD-60 · Due date, Priority, Tags, Pin (5, 6, 7, 8) | To do | | |
-| 6 | KD-61 · Nudge (12) | To do | | |
-| 7 | KD-62 · Server jobs, Move to another project (13) | To do | | |
-| 8 | KD-63 · Make a copy, Show in another project (14, 15) | To do | | |
-| 9 | KD-64 · Export (16) | To do | | |
+| 3 | KD-58 · Archive, Delete, Restore (9, 10, 11) | Merged | | PR [#59](https://github.com/karanshah229/karyavali/pull/59). Not run on a phone yet |
+| 4 | KD-59 · Assign, Unassign, Unassign me (3, 4) | Merged | | PR [#61](https://github.com/karanshah229/karyavali/pull/61). Needs its rules and Functions first. Not run on a phone yet |
+| 5 | KD-60 · Due date, Priority, Tags, Pin (5, 6, 7, 8) | Merged | | PR [#62](https://github.com/karanshah229/karyavali/pull/62). Needs its rules first; no change to Functions. Not run on a phone yet |
+| 6 | KD-61 · Nudge (12) | Merged | | PR [#66](https://github.com/karanshah229/karyavali/pull/66). Needs its Functions first (`nudgeTasks`); no change to rules or indexes. Not run on a phone yet |
+| 7 | KD-62 · Server jobs, Move to another project (13) | Merged | | PR [#67](https://github.com/karanshah229/karyavali/pull/67). Needs its rules and Functions first (`startBulkJob`, `onBulkJobRun`, `moveTask`); no index. Not run on a phone yet |
+| 8 | KD-63 · Make a copy, Show in another project (14, 15) | Merged | | PR [#70](https://github.com/karanshah229/karyavali/pull/70). Needs its Functions first (`startBulkJob`, `onBulkJobRun`, `onTaskWrite`); no change to rules or indexes. Not run on a phone yet |
+| 9 | KD-64 · Export (16) | In review | | PR [#73](https://github.com/karanshah229/karyavali/pull/73). Needs its Function first (`exportData`); no change to rules or indexes. Not run on a phone yet |
 
 ## Changelog
 
@@ -432,3 +432,29 @@ Settled by the owner and logged in [features/decisions-log.md](../features/decis
   the text, not in the number; Archive becomes Unarchive when every selected task is archived (Search); Unarchive and Restore
   ask only when some tasks are skipped. Until Assign and Nudge exist, a bar of 800 or wider has Complete, Change Status and
   Archive, and every narrower bar has two actions: in German a third one with words cut the count off at 690.
+- 2026-12-25 · Slice 4 built (KD-59). Filled in where this RFC says nothing: Assign and Unassign write only who is added or
+  taken off, so someone assigned meanwhile stays; Unassign is a list of the people on the ticked tasks ("On 4 of 6 tasks");
+  one ticked task opens its ordinary picker with its people ticked and has no separate Unassign; "Also add to project" is not
+  offered for several tasks (KD-79 is open); with tasks of several projects the picker has no "In this project" section; people
+  not on Karyavali yet are added as a second change and get one invite offer, in the message. The bar has three actions from
+  340 (icons) and from 800 (words), a fourth (Archive) from 960. Nudge is still to come.
+- 2026-12-25 · Slice 5 built (KD-60). Filled in where this RFC says nothing: a new day without a time also keeps each task's own
+  time, not only moving by days; removing the date of repeating tasks asks first, because it stops them repeating and there is
+  no Undo; tasks without a date are skipped when moving by days; Tags is one list with a dash for a tag on some of the tasks,
+  so adding and removing are one step; pins need no bulk change record.
+- 2026-12-25 · Slice 6 built (KD-61). One call, `nudgeTasks`, takes the tasks of all projects, instead of one call per project
+  whose rows are merged afterwards: `nudgeProject` is only "Nudge everyone" again. Filled in where this RFC says nothing: the
+  tasks stay ticked until the nudge is sent, because the WhatsApp list may follow; two more skip reasons (done, nobody else
+  has to finish it); when all were nudged today the button stays and says so. The wide bar has a fifth place from 1120.
+- 2026-12-25 · Slice 7 built (KD-62). Filled in or changed: the app starts a job with a call (`startBulkJob`) instead of writing
+  the job itself, so clients need no write access; tasks move one after the other, because two related tasks moved at once
+  could leave their relation half moved; the single move now writes its tombstones in one transaction, which is the point where
+  a task changes projects, so a stopped move can go on or be taken back; a task is tried 3 times; the result is also an Inbox
+  row for the person who moved; tasks of one project at a time. KD-63 adds its own `check`, `run` and `undo` to the runner.
+- 2026-12-25 · Slice 8 built (KD-63). Filled in: both take tasks of several projects; the copies get their numbers in the job, as
+  a move does, so many at once don't wait for `onTaskWrite`; with Subtasks off a ticked subtask is copied by itself; Show in
+  another project goes to one project per selection (one ticked task keeps the list where several can be ticked); a task seen
+  only through one above it can be copied but not shown elsewhere; the result is an Inbox row, as for a move.
+- 2026-12-25 · Slice 9 built (KD-64). Filled in: tasks of several projects as for "Export everything" (a zip of CSVs, or one JSON);
+  no subtasks that are not ticked, no rules, Linked tasks left out; one task that can't be seen refuses the whole file, so a file
+  never misses a task without saying so; the tasks stay ticked until a file was made.

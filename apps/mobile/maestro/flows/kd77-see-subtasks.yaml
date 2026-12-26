@@ -1,0 +1,150 @@
+# KD-77 and KD-79 (ux-spec 12.4.9, 12.4.9a) on one device, two accounts: user 1 assigns a task with a subtask to Ravi
+# Contact (user 2), who is not in the project. User 2 sees the subtask, opens it read-only and goes
+# back up; the project is in their Projects list and opens with those two tasks. After user 1
+# unassigns them the task and the project are gone. Needs the KD-77 rules, index and
+# functions on karyavali-dev, and "Ravi Contact" in the contacts of user 1.
+appId: com.karyavali.app
+name: KD-77 - See the subtasks of an assigned task
+tags:
+  - m2a
+  - task
+  - two-user
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'See subtasks ${RUN}'
+      KEY: 'U${RUNKEY}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Trip ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Trip ${RUN}'
+- tapOn:
+    id: 'task.assignees-row'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- runFlow:
+    file: ../subflows/m2a/pick-person.yaml
+    env:
+      NAME: 'Ravi Contact'
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible:
+      id: 'task.assignees-row'
+      text: 'Assignees: Ravi Contact'
+    timeout: 20000
+- runFlow:
+    file: ../subflows/m2a/add-subtask.yaml
+    env:
+      TITLE: 'Train ${RUN}'
+
+- runFlow: ../subflows/as-user-2.yaml
+# Below the other tasks without a due date.
+- scrollUntilVisible:
+    element: 'Trip ${RUN}.*'
+    direction: DOWN
+    timeout: 90000
+# Not theirs, so not in My Tasks.
+- assertNotVisible: 'Train ${RUN}.*'
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Trip ${RUN}'
+- scrollUntilVisible:
+    element: 'Train ${RUN}.*'
+    direction: DOWN
+    timeout: 30000
+- assertNotVisible: ".*you can't see.*"
+- assertNotVisible:
+    id: 'task.add-subtask'
+- takeScreenshot: kd77-01-subtasks
+- tapOn: 'Train ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'task.parent-link'
+      text: '.*Trip ${RUN}.*'
+    timeout: 20000
+- assertNotVisible:
+    id: 'task.add-details'
+- takeScreenshot: kd77-02-read-only
+- scrollUntilVisible:
+    element:
+      id: 'task.activity-comments'
+    direction: DOWN
+- tapOn:
+    id: 'task.activity-comments'
+- extendedWaitUntil:
+    visible: 'You can view this task.'
+    timeout: 10000
+
+# KD-79: the project, with those two tasks only.
+- back
+- back
+- runFlow: ../subflows/m1/open-projects.yaml
+- scrollUntilVisible:
+    element: 'See subtasks ${RUN}, Shared tasks · 2 open'
+    direction: DOWN
+- takeScreenshot: kd79-01-projects
+- tapOn: 'See subtasks ${RUN}, Shared tasks.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.shared-list'
+    timeout: 20000
+- assertVisible: 'Trip ${RUN}.*'
+- assertVisible: 'Train ${RUN}.*'
+- assertNotVisible:
+    id: 'project.fab|project.more-button'
+- takeScreenshot: kd79-02-project
+- back
+
+# Unassigned again: nothing left to see.
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow: ../subflows/m1/open-projects.yaml
+- scrollUntilVisible:
+    element: 'See subtasks ${RUN}.*'
+    direction: DOWN
+- tapOn: 'See subtasks ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 20000
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Trip ${RUN}'
+- tapOn:
+    id: 'task.assignees-row'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- runFlow:
+    file: ../subflows/m2a/pick-person.yaml
+    env:
+      NAME: 'Ravi Contact'
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible:
+      id: 'task.assignees-row'
+      text: 'Assignees: None'
+    timeout: 20000
+- back
+- runFlow: ../subflows/m1/archive-project.yaml
+- runFlow: ../subflows/as-user-2.yaml
+- extendedWaitUntil:
+    notVisible: 'Trip ${RUN}.*'
+    timeout: 60000
+- runFlow: ../subflows/m1/open-projects.yaml
+- assertNotVisible: 'See subtasks ${RUN}.*'

@@ -51,7 +51,6 @@ export const de: Translation<M3Strings> = {
   },
   repeat: {
     row: 'Wiederholen',
-    addDetailsItem: 'Wiederholung',
     title: 'Wiederholen',
     never: 'Nie',
     daily: 'Jeden Tag',

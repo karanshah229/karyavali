@@ -1,4 +1,4 @@
-import type { InboxType } from '@karyavali/shared';
+import type { InboxMeta, InboxType } from '@karyavali/shared';
 
 import {
   dailyCounts,
@@ -365,6 +365,16 @@ describe('KD-49 nudge about several tasks', () => {
       taskId: 't1',
     });
   });
+
+  it('opens the list of the selected tasks, also of one project (KD-61)', () => {
+    const list = { kind: 'task-list', itemId: 'i1' };
+    expect(targetOf({ ...row({ taskCount: 3, taskList: true }), projectId: null })).toEqual(list);
+    expect(targetOf(row({ taskCount: 3, taskList: true, taskOnly: false }))).toEqual(list);
+    const text = (meta: Record<string, unknown>) =>
+      plainText(eventSegments('nudged_tasks', 'k', { taskCount: 3, taskList: true, ...meta }, ctx));
+    expect(text({ projectName: null })).toBe('Karan nudged you about 3 tasks');
+    expect(text({ projectName: 'Home' })).toBe('Karan nudged you about 3 tasks in Home');
+  });
 });
 
 describe('KD-48 bulk changes', () => {
@@ -382,6 +392,14 @@ describe('KD-48 bulk changes', () => {
     expect(plainText(eventSegments('completed_tasks', 'k', { taskCount: 1200 }, ctx))).toBe(
       'Karan completed 1,200 tasks',
     );
+    const people = [
+      ['assigned_tasks', {}, 'Karan assigned you 3 tasks'],
+      ['unassigned_tasks', {}, 'Karan unassigned you from 3 tasks'],
+      ['unassigned_tasks', { mixed: true }, 'Karan changed the assignees of 3 tasks'],
+      ['unassigned_self_tasks', {}, 'Karan unassigned themselves from 3 tasks'],
+    ] as const;
+    for (const [type, meta, text] of people)
+      expect(plainText(eventSegments(type, 'k', { taskCount: 3, ...meta }, ctx))).toBe(text);
     expect(
       targetOf({
         id: 'i9',
@@ -415,5 +433,51 @@ describe('M4 sentences (16.3)', () => {
     expect(say('import_assigned', { written: 4 })).toBe(
       'Karan imported 4 tasks assigned to you into Home',
     );
+  });
+});
+
+describe('KD-62 moving many tasks', () => {
+  const say = (type: InboxType, actor: string | null, meta: InboxMeta) =>
+    plainText(eventSegments(type, actor, meta, ctx));
+
+  it('tells people where their tasks went, and the mover how it ended', () => {
+    const to = { projectName: 'Office', toProjectName: 'Garden' };
+    expect(say('moved_tasks', 'k', { taskCount: 12, ...to })).toBe(
+      'Karan moved 12 tasks to Garden',
+    );
+    const mine = { projectName: 'Garden', failedCount: 0 };
+    expect(say('bulk_job_done', null, { ...mine, taskCount: 1200 })).toBe(
+      'Moved 1,200 tasks to Garden',
+    );
+    expect(say('bulk_job_done', null, { ...mine, taskCount: 1 })).toBe('Moved 1 task to Garden');
+    expect(say('bulk_job_done', null, { ...mine, taskCount: 247, failedCount: 3 })).toBe(
+      'Moved 247 of 250 tasks to Garden',
+    );
+    // KD-63: the same row for copies and Linked tasks.
+    const some = { ...mine, taskCount: 247, failedCount: 3 };
+    expect(say('bulk_job_done', null, { ...mine, jobAction: 'copy', taskCount: 1 })).toBe(
+      'Copied 1 task to Garden',
+    );
+    expect(say('bulk_job_done', null, { ...some, jobAction: 'copy' })).toBe(
+      'Copied 247 of 250 tasks to Garden',
+    );
+    expect(say('bulk_job_done', null, { ...mine, jobAction: 'link', taskCount: 12 })).toBe(
+      'Added 12 tasks to Garden',
+    );
+    expect(say('bulk_job_done', null, { ...some, jobAction: 'link' })).toBe(
+      'Added 247 of 250 tasks to Garden',
+    );
+  });
+
+  it('opens the tasks that could not be moved, else the project', () => {
+    const row = { id: 'i1', type: 'bulk_job_done', projectId: 'B', taskId: null, commentId: null };
+    expect(targetOf({ ...row, meta: { failedCount: 3 } } as never)).toEqual({
+      kind: 'task-list',
+      itemId: 'i1',
+    });
+    expect(targetOf({ ...row, meta: { failedCount: 0 } } as never)).toEqual({
+      kind: 'project',
+      projectId: 'B',
+    });
   });
 });

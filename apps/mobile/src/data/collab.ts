@@ -162,22 +162,22 @@ export function useAssignedToMe(max = 200): ListState<TaskDoc> {
   );
 }
 
-/** T3 subtasks for a task-only person: only those also assigned to me. */
-export function useSubtasksAssignedToMe(
+/** T3 subtasks for someone outside the project: all of them, through a task above (KD-77). */
+export function useSubtasksSharedWithMe(
   projectId: string | null | undefined,
   parentId: string | null | undefined,
   enabled: boolean,
 ): ListState<TaskDoc> {
   const pid = usePid();
   return useLiveQuery(
-    enabled && pid && projectId && parentId ? `subtasks-mine:${projectId}/${parentId}` : null,
+    enabled && pid && projectId && parentId ? `subtasks-shared:${projectId}/${parentId}` : null,
     () => {
       // Two PARAMs (parent id, then my pid): build by hand.
       const base = collection(db(), `${paths.project(projectId as string)}/${COL.tasks}`);
       return query(
         base,
         where('parentId', '==', parentId),
-        where('assigneeIds', 'array-contains', pid),
+        where('inheritedIds', 'array-contains', pid),
         where('deletedAt', '==', null),
         orderBy('order', 'asc'),
       );

@@ -189,6 +189,7 @@ export function Composer({
         memberIds: project?.memberIds ?? [],
         assigneeIds: task.assigneeIds,
         responsibleIds: task.responsibleIds ?? [],
+        inheritedIds: task.inheritedIds ?? [],
       });
       if (w) {
         setWarning(w);

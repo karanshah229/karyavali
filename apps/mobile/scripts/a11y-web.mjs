@@ -92,6 +92,17 @@ const selecting = (name, count) => async (page) => {
   await page.getByTestId('bulk.count').filter({ visible: true }).waitFor();
 };
 
+/** Two tasks ticked in List, then an action of the bar or, where it has no place, of More. */
+const selectingThen = async (page, action) => {
+  await selecting('List', 2)(page);
+  // The bar has more places once it knows its width.
+  await page.waitForTimeout(300);
+  const button = page.getByTestId(action).filter({ visible: true });
+  if ((await button.count()) === 0)
+    await page.getByTestId('bulk.more').filter({ visible: true }).click();
+  await button.click();
+};
+
 /** Selecting in Archived or Deleted tasks (KD-58). */
 const selectingIn = (list) => async (page) => {
   await sub(`/${list}`)(page);
@@ -171,6 +182,25 @@ const SCREENS = {
       .filter({ visible: true })
       .click();
     await page.getByTestId(/^(bulk\.confirm|task-menu\.delete-confirm)$/).waitFor();
+  },
+  // KD-59: who to add to several tasks (with a single task on the board, its own picker).
+  'select-assign': async (page) => {
+    await selectingThen(page, 'bulk.assign');
+    await page.getByTestId('people-picker.sheet').waitFor();
+  },
+  // KD-60: with a single task on the board these are its own pickers.
+  'select-due': async (page) => {
+    await selectingThen(page, 'bulk.due');
+    await page.getByTestId('date-picker.sheet').waitFor();
+  },
+  'select-tags': async (page) => {
+    await selectingThen(page, 'bulk.tags');
+    await page.getByTestId('tag-picker.sheet').waitFor();
+  },
+  // KD-64: the file of the ticked tasks.
+  'select-export': async (page) => {
+    await selectingThen(page, 'bulk.export');
+    await page.getByTestId('export.sheet').waitFor();
   },
   'project-menu': then(view('List'), 'More'),
   'project-filter': then(view('List'), 'Filter'),

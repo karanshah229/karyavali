@@ -54,7 +54,10 @@ export function TaskPickerSheet({
 }) {
   const insets = useSafeAreaInsets();
   const pid = useAuthStore((s) => s.pid);
-  const corpus = useSearchCorpus();
+  // The sheet is mounted, closed, with every project: its tasks are read from the first opening on.
+  const [opened, setOpened] = React.useState(open);
+  if (open && !opened) setOpened(true);
+  const corpus = useSearchCorpus({ enabled: opened });
   const mine = useMyOpenTasks().data;
   const cards = useProjectCards().data;
   const recent = useRecentTasks((s) => s.recent);

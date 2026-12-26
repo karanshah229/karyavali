@@ -41,6 +41,7 @@ export const fr: Translation<NudgeEveryoneStrings> = {
     done: 'Terminé',
     message:
       'Bonjour {name}, un rappel de vos tâches ouvertes dans *{project}* :\n{list}\n\n{link}',
+    messageMixed: 'Bonjour {name}, un rappel de vos tâches ouvertes :\n{list}\n\n{link}',
     more: '…et {n} de plus',
   },
   offline: 'Connectez-vous à Internet pour relancer.',

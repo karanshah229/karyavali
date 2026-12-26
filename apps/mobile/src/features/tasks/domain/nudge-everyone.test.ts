@@ -47,6 +47,8 @@ describe('KD-49 Nudge everyone texts', () => {
     expect(msg).toBe(
       'Hi Dev, a reminder about your open tasks in *Home*:\n• Fix the gate\n• Paint\n\nhttps://example.test/app',
     );
+    const mixed = nudgeWhatsAppMessage({ name: 'Dev', projectName: null, titles: ['A', 'B'] });
+    expect(mixed).toContain('Hi Dev, a reminder about your open tasks:\n• A\n• B');
     const many = nudgeWhatsAppMessage({
       name: 'Dev',
       projectName: 'Home',

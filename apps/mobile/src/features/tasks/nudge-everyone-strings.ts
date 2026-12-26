@@ -52,6 +52,8 @@ const en = {
     done: 'Done',
     /** The message for one person. `{list}` is one "• {title}" line per task. */
     message: 'Hi {name}, a reminder about your open tasks in *{project}*:\n{list}\n\n{link}',
+    /** The same for tasks of several projects. */
+    messageMixed: 'Hi {name}, a reminder about your open tasks:\n{list}\n\n{link}',
     more: '…and {n} more',
   },
   offline: 'Connect to the internet to nudge.',

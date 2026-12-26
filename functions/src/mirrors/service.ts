@@ -20,7 +20,7 @@ import { COL, type Column, type TaskSource } from '@karyavali/shared';
 import type { Actor, AuditDraft, DocData } from '../audit/diff';
 import { writeAuditEvents } from '../audit/service';
 import { projectInfo } from '../tasks/integrity';
-import { deliver } from '../notify/service';
+import { deliver, throwIfUndelivered } from '../notify/service';
 import {
   adderCanSee,
   mirrorCategoryFix,
@@ -95,12 +95,13 @@ async function tellFrozen(
   holder: DocumentData | null,
   actorId: string | null,
   eventKey: string,
+  retried: boolean,
 ): Promise<void> {
   const data: DocData = 'ref' in mirror ? mirror.data() : mirror.data;
   const holderId = 'ref' in mirror ? holderOf(mirror) : mirror.holderId;
   const adder = data.creatorId;
   if (typeof adder !== 'string' || !adder || adder === actorId) return;
-  await deliver(
+  const told = await deliver(
     db,
     [
       {
@@ -119,8 +120,11 @@ async function tellFrozen(
     ],
     { eventKey: `${eventKey}_frozen_${holderId}_${mirror.id}` },
   ).catch((err: unknown) => {
+    if (retried) throw err;
     logger.error('mirror frozen notification failed', { mirror: mirror.id, error: String(err) });
+    return [];
   });
+  if (retried) throwIfUndelivered(told);
 }
 
 /** Keep `mirrorCount` (live, not deleted Linked tasks) on the original. */
@@ -156,6 +160,8 @@ export async function refreshMirrorsOf(
     eventKey: string;
     mirrors?: QueryDocumentSnapshot[];
     cache?: ProjectCache;
+    /** The caller's event comes again after an error: throw when someone could not be told. */
+    retried?: boolean;
   },
 ): Promise<{ refreshed: number; live: number }> {
   const mirrors = input.mirrors ?? (await mirrorsOfSource(db, input.source));
@@ -174,10 +180,11 @@ export async function refreshMirrorsOf(
     });
     if (plan.live && m.get('deletedAt') == null) live++;
     if (!plan.update) continue;
+    // Told first (once per event): after a stop here the repeated event still finds it to do.
+    if (plan.froze && m.get('deletedAt') == null)
+      await tellFrozen(db, m, plan.froze, holder, input.actorId, input.eventKey, !!input.retried);
     await m.ref.update(plan.update);
     refreshed++;
-    if (plan.froze && m.get('deletedAt') == null)
-      await tellFrozen(db, m, plan.froze, holder, input.actorId, input.eventKey);
   }
   await recountMirrors(db, input.source);
   return { refreshed, live };
@@ -189,6 +196,7 @@ export async function refreshMirrorsOfProject(
   projectId: string,
   project: DocData | null,
   eventKey: string,
+  retried = false,
 ): Promise<number> {
   const snap = await db.collectionGroup(COL.tasks).where('source.projectId', '==', projectId).get();
   const byTask = new Map<string, QueryDocumentSnapshot[]>();
@@ -209,6 +217,7 @@ export async function refreshMirrorsOfProject(
       eventKey,
       mirrors,
       cache,
+      retried,
     });
     n += r.refreshed;
   }
@@ -249,6 +258,9 @@ export async function handleMirrorWrite(
   const { before, after, projectId, taskId } = input;
   if (!after) return;
   const ref = taskRef(db, projectId, taskId);
+  // As it is now: a late event must not write over newer changes.
+  const now = (await ref.get()).data();
+  if (!now) return;
   const source = after.source as TaskSource | undefined;
   const columns = columnsOf(input.project);
   const note = (after.serverNote as { code?: string } | null | undefined)?.code;
@@ -257,7 +269,7 @@ export async function handleMirrorWrite(
   const removed = !!before && !isSet(before.deletedAt) && isSet(after.deletedAt);
 
   if (!source || typeof source.projectId !== 'string' || typeof source.taskId !== 'string') {
-    if (created)
+    if (created && !isSet(now.deletedAt))
       await ref.update({
         deletedAt: FieldValue.serverTimestamp(),
         serverNote: { code: 'mirror_denied', at: FieldValue.serverTimestamp() },
@@ -294,7 +306,10 @@ export async function handleMirrorWrite(
       )
     )
       refusal = 'duplicate';
+    // Refused by an earlier run of this event, or removed since: nothing to place.
+    const gone = isSet(now.deletedAt);
     if (refusal && (created || refusal === 'duplicate' || refusal === 'same_project')) {
+      if (gone) return;
       await ref.update({
         deletedAt: FieldValue.serverTimestamp(),
         serverNote: {
@@ -306,14 +321,14 @@ export async function handleMirrorWrite(
       return;
     }
     const plan = planMirrorRefresh({
-      mirror: after,
+      mirror: now,
       source: sourceData,
       sourceProject,
       holderColumns: columns,
       now: FieldValue.serverTimestamp(),
     });
     // A server move keeps its serverNote, so History never credits the adder with it.
-    if (plan.update) await ref.update(plan.update);
+    if (plan.update && !gone) await ref.update(plan.update);
     if (sourceData && !refusal) {
       const adder = typeof after.lastModifiedBy === 'string' ? after.lastModifiedBy : null;
       await writeAuditEvents(
@@ -350,11 +365,11 @@ export async function handleMirrorWrite(
     return;
   }
 
-  if (isSet(after.deletedAt)) return;
+  if (isSet(now.deletedAt)) return;
   const fix: Record<string, unknown> = {};
-  const category = mirrorCategoryFix(after, columns);
+  const category = mirrorCategoryFix(now, columns);
   if (category) fix.statusCategory = category;
-  const move = planMirrorPlacement(after, columns, null);
+  const move = planMirrorPlacement(now, columns, null);
   if (move)
     Object.assign(fix, move, {
       serverNote: { code: 'mirror_synced', at: FieldValue.serverTimestamp() },
@@ -376,7 +391,8 @@ export async function followNextRepeat(
   const mirrors = (await mirrorsOfSource(db, from)).filter(
     (d) => d.get('linkState') !== 'frozen' && d.get('deletedAt') == null,
   );
-  if (mirrors.length === 0) return 0;
+  // None left here: they may have moved in an earlier run that stopped before the refresh.
+  if (mirrors.length === 0 && (await mirrorsOfSource(db, to)).length === 0) return 0;
   for (const m of mirrors)
     await m.ref.update({
       source: { projectId: to.projectId, taskId: to.taskId },

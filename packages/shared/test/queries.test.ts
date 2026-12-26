@@ -18,6 +18,23 @@ describe('TASK_QUERIES', () => {
       expect(q.where[0]).toEqual(['responsibleIds', 'array-contains', PARAM]);
     }
   });
+  it('KD-77: inherited subtasks are asked for in one project only, never in My Tasks', () => {
+    expect(TASK_QUERIES.subtasksSharedWithMe).toEqual({
+      ...TASK_QUERIES.subtasksAssignedToMe,
+      where: [
+        ['parentId', '==', PARAM],
+        ['inheritedIds', 'array-contains', PARAM],
+        ['deletedAt', '==', null],
+      ],
+    });
+    const using = Object.entries(TASK_QUERIES).filter(([, q]) =>
+      JSON.stringify(q).includes('inheritedIds'),
+    );
+    expect(using.map(([name, q]) => [name, q.scope])).toEqual([
+      ['subtasksSharedWithMe', 'collection'],
+      ['projectBelowMine', 'collection'],
+    ]);
+  });
   it('every query has a scope', () => {
     for (const q of Object.values(TASK_QUERIES))
       expect(['collection', 'collectionGroup']).toContain(q.scope);

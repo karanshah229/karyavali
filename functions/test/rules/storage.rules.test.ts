@@ -89,6 +89,8 @@ beforeEach(async () => {
       title: 'Buy router',
       assigneeIds: ['carol'],
       responsibleIds: ['carol'],
+      // KD-77: assigned to the task above this one.
+      inheritedIds: ['dana'],
       creatorId: 'bob',
       deletedAt: null,
       archived: false,
@@ -127,6 +129,7 @@ describe('attachment uploads', () => {
   it('nobody else, and nothing without a live doc', async () => {
     await assertFails(put('alice', FILE, 1000, 'image/jpeg'));
     await assertFails(put('mallory', FILE, 1000, 'image/jpeg'));
+    await assertFails(put('dana', FILE, 1000, 'image/jpeg'));
     await assertFails(put('bob', attachmentStoragePath('P', 'T1', 'nodoc'), 10, 'image/jpeg'));
     await assertFails(put('bob', attachmentStoragePath('P', 'T1', 'gone'), 10, 'image/jpeg'));
     await assertFails(put('bob', 'attachments/P/T1/a1/other', 10, 'image/jpeg'));
@@ -154,8 +157,8 @@ describe('attachment uploads', () => {
 
 describe('attachment reads', () => {
   const ready = attachmentStoragePath('P', 'T1', 'ready');
-  it('mirror task access: members, viewers, assignees', async () => {
-    for (const p of ['alice', 'bob', 'vera', 'carol'])
+  it('mirror task access: members, viewers, assignees, people assigned above', async () => {
+    for (const p of ['alice', 'bob', 'vera', 'carol', 'dana'])
       await assertSucceeds(storageAs(p).ref(ready).getMetadata());
     await assertFails(storageAs('mallory').ref(ready).getMetadata());
     await assertFails(env.unauthenticatedContext().storage().ref(ready).getMetadata());

@@ -165,6 +165,33 @@ export function eventSegments(
         task,
         project: meta.toProjectName || IS.aProject,
       });
+    case 'moved_tasks':
+      return segmentsOf(S.moved_tasks, {
+        actor,
+        n: formatNumber(meta.taskCount ?? 0),
+        project: meta.toProjectName || IS.aProject,
+      });
+    case 'bulk_job_done': {
+      // KD-62, KD-63: what you did to several tasks; `projectName` is where they are now.
+      const words = {
+        move: [S.bulk_moved_one, S.bulk_moved, S.bulk_moved_some],
+        copy: [S.bulk_copied_one, S.bulk_copied, S.bulk_copied_some],
+        link: [S.bulk_linked_one, S.bulk_linked, S.bulk_linked_some],
+      } as const;
+      const [one, other, some] = words[meta.jobAction ?? 'move'] ?? words.move;
+      const n = meta.taskCount ?? 0;
+      const failed = meta.failedCount ?? 0;
+      if (failed > 0)
+        return segmentsOf(some, {
+          n: formatNumber(n),
+          m: formatNumber(n + failed),
+          project,
+        });
+      return segmentsOf(plural(n, { one, other }, { project: '{project}' }), {
+        n: formatNumber(n),
+        project,
+      });
+    }
     case 'daily_summary':
       return segmentsOf(S.daily_summary, { name: S.yourDay, counts: dailyCounts(meta) });
     case 'rule_paused':
@@ -187,7 +214,11 @@ export function eventSegments(
     case 'nudged_tasks':
       // KD-49: one row per person, however many tasks.
       return (meta.taskCount ?? 1) > 1
-        ? segmentsOf(S.nudged_tasks, { actor, project, n: formatNumber(meta.taskCount ?? 0) })
+        ? segmentsOf(meta.taskList && !meta.projectName ? S.nudged_tasks_mixed : S.nudged_tasks, {
+            actor,
+            project,
+            n: formatNumber(meta.taskCount ?? 0),
+          })
         : segmentsOf(S.nudged_tasks_one, { actor, task, project });
     case 'status_moved_tasks': {
       // KD-48: one row per person; no Status name when the tasks went to different ones.
@@ -197,7 +228,14 @@ export function eventSegments(
         : segmentsOf(S.status_moved_tasks_mixed, { actor, n });
     }
     case 'completed_tasks':
-      return segmentsOf(S.completed_tasks, { actor, n: formatNumber(meta.taskCount ?? 0) });
+    case 'assigned_tasks':
+    case 'unassigned_self_tasks':
+      return segmentsOf(S[type], { actor, n: formatNumber(meta.taskCount ?? 0) });
+    case 'unassigned_tasks':
+      return segmentsOf(meta.mixed ? S.unassigned_tasks_mixed : S.unassigned_tasks, {
+        actor,
+        n: formatNumber(meta.taskCount ?? 0),
+      });
     case 'import_assigned':
       return segmentsOf(S.import_assigned, { actor, project, n: meta.written ?? meta.total ?? 0 });
     case 'import_done':
@@ -295,7 +333,10 @@ export function rowActors(item: InboxDoc): string[] {
 }
 
 /** System rows show an icon tile instead of an avatar. */
-export function systemIcon(item: Pick<InboxDoc, 'type'>): 'bell' | 'phone' | 'sun' | null {
+export function systemIcon(
+  item: Pick<InboxDoc, 'type'> & { meta?: Pick<InboxDoc['meta'], 'jobAction'> },
+): 'bell' | 'phone' | 'sun' | 'move' | 'copy' | 'link' | null {
+  if (item.type === 'bulk_job_done') return item.meta?.jobAction ?? 'move';
   if (item.type === 'daily_summary') return 'sun';
   if (item.type === 'due_reminder') return 'bell';
   if (item.type === 'number_changed') return 'phone';
@@ -323,8 +364,14 @@ export function targetOf(
   }
   if (item.type === 'rule_paused' && item.projectId && item.meta?.ruleId)
     return { kind: 'rule', projectId: item.projectId, ruleId: item.meta.ruleId };
-  // KD-49: several tasks → your tasks in the project (J3 filtered to you), or My Tasks when you
-  // are only assigned there (J3 is for members); one task → that task (below).
+  // KD-62: the tasks that could not be moved, else the project the others are in now.
+  if (item.type === 'bulk_job_done' && item.meta?.failedCount && item.id)
+    return { kind: 'task-list', itemId: item.id };
+  // KD-61: selected tasks → the list of those.
+  if (item.type === 'nudged_tasks' && !item.taskId && item.meta?.taskList && item.id)
+    return { kind: 'task-list', itemId: item.id };
+  // KD-49 "Nudge everyone": several tasks → your tasks in the project (J3 filtered to you), or My
+  // Tasks when you are only assigned there (J3 is for members); one task → that task (below).
   if (item.type === 'nudged_tasks' && !item.taskId && item.projectId)
     return item.meta?.taskOnly
       ? { kind: 'my-tasks' }

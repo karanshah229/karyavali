@@ -33,7 +33,8 @@ import {
   type ServerWriteStamp,
 } from '@karyavali/shared';
 import { writeProjectAuditEvents } from '../audit/service';
-import { deliver, publicNames, safeId } from '../notify/service';
+import { isRetryable } from '../lib/events';
+import { deliver, publicNames, safeId, throwIfUndelivered } from '../notify/service';
 import { projectInfo } from '../tasks/integrity';
 
 type Doc = Record<string, unknown>;
@@ -225,6 +226,9 @@ async function runOneRule(
     skipped,
     skipReason: applied.length ? null : (skipped[0]?.reason ?? null),
   });
+  // Its subtasks first: the run record is what stops a repeated event from coming here.
+  if (plan?.change.archived)
+    await archiveSubtree(db, projectId, taskId, runId, rule, rc, causeType, causeStatusName);
   try {
     await batch.commit();
   } catch (err) {
@@ -233,8 +237,6 @@ async function runOneRule(
     throw err;
   }
 
-  if (plan?.change.archived)
-    await archiveSubtree(db, projectId, taskId, runId, rule, rc, causeType, causeStatusName);
   await trimRuns(db, projectId, rule.id).catch((err: unknown) => {
     logger.warn('trim runs failed', { projectId, ruleId: rule.id, error: String(err) });
   });
@@ -434,7 +436,7 @@ export async function notifyRulePaused(
   if (input.reason.code === 'needs_person') return;
   const ownerId = typeof input.project?.ownerId === 'string' ? input.project.ownerId : null;
   if (!ownerId) return;
-  await deliver(
+  const told = await deliver(
     db,
     [
       {
@@ -454,6 +456,7 @@ export async function notifyRulePaused(
     ],
     { eventKey: input.eventKey },
   );
+  throwIfUndelivered(told);
 }
 
 /**
@@ -487,7 +490,7 @@ export async function pauseRulesFor(
       rule.pausedReason.label === reason.label
     )
       continue;
-    await d.ref.update({ state: 'paused', pausedReason: reason });
+    // Told first (once per event): after a stop here the repeated event still finds it to do.
     await notifyRulePaused(db, {
       projectId,
       project,
@@ -495,7 +498,11 @@ export async function pauseRulesFor(
       ruleName: rule.name,
       reason,
       eventKey: `${eventKey}_pause_${d.id}`,
+    }).catch((err: unknown) => {
+      if (isRetryable(err)) throw err;
+      logger.error('rule pause not told', { projectId, ruleId: d.id, error: String(err) });
     });
+    await d.ref.update({ state: 'paused', pausedReason: reason });
     n++;
   }
   return n;

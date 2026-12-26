@@ -18,6 +18,9 @@ const mockGuard = jest.fn();
 jest.mock('@react-native-firebase/firestore', () => ({
   doc: (_db: unknown, path: string) => path,
   serverTimestamp: () => 'now',
+  Timestamp: { fromMillis: (ms: number) => ({ at: ms }) },
+  arrayUnion: (...ids: string[]) => ({ add: ids }),
+  arrayRemove: (...ids: string[]) => ({ remove: ids }),
   setDoc: (...a: unknown[]) => mockSet(...a),
   updateDoc: (...a: unknown[]) => mockUpdate(...a),
   getDoc: (path: string) => Promise.resolve({ data: () => mockDocs[path] }),
@@ -163,6 +166,28 @@ describe('Archive, Delete and Restore', () => {
     [`projects/home/tasks/${id}`]: { ...makeTask({ id, ...patch }) },
   });
 
+  it('Assign adds to the people there; History has one entry for each new person', async () => {
+    start([item('a', { assigneeIds: ['kim'] })], { action: 'assign', personIds: ['kim', 'asha'] });
+    await flush();
+    expect(mockCommitted[0]?.[0]?.patch).toMatchObject({
+      bulkId: 'bulk1',
+      assigneeIds: { add: ['kim', 'asha'] },
+      responsibleIds: { add: ['kim', 'asha'] },
+    });
+    expect(useLocalChanges.getState().byTask['home/a']).toEqual([
+      expect.objectContaining({ type: 'assignee_added', new: 'asha' }),
+    ]);
+  });
+
+  it('Unassign me is my own removal in History', async () => {
+    start([item('a', { assigneeIds: ['me', 'kim'] })], { action: 'unassign_me' });
+    await flush();
+    expect(mockCommitted[0]?.[0]?.patch).toMatchObject({ assigneeIds: ['kim'] });
+    expect(useLocalChanges.getState().byTask['home/a']).toEqual([
+      expect.objectContaining({ type: 'assignee_removed', old: 'me', meta: { self: true } }),
+    ]);
+  });
+
   it('writes only what the action changes, and History waits to sync', async () => {
     start([item('a'), item('b')], { action: 'archive' });
     await flush();
@@ -195,6 +220,56 @@ describe('Archive, Delete and Restore', () => {
     await flush();
     expect(written()).toEqual(['projects/home/tasks/a']);
     expect(lastToast()[0]).toBe("Restored 1 task. 1 couldn't be changed.");
+  });
+});
+
+describe('Due date, Priority and Tags (KD-60)', () => {
+  const history = (id: string) => useLocalChanges.getState().byTask[`home/${id}`];
+  const noon = (day: string) => Date.parse(`${day}T12:00:00Z`);
+
+  it('moves each date by days; History has the old and the new date', async () => {
+    const at = (h: number, day: number) => new Date(2026, 11, day, h, 30).getTime();
+    start(
+      [
+        item('a', { dueAt: noon('2026-12-30') as never, dueDate: '2026-12-30' }),
+        item('b', { dueAt: at(17, 28) as never, dueHasTime: true }),
+      ],
+      { action: 'due', fields: { due: { kind: 'move', days: 2 } } },
+    );
+    await flush();
+    expect(mockCommitted[0]?.map((u) => u.patch)).toEqual([
+      expect.objectContaining({
+        dueAt: { at: noon('2027-01-01') },
+        dueDate: '2027-01-01',
+        dueHasTime: false,
+        bulkId: 'bulk1',
+      }),
+      expect.objectContaining({ dueAt: { at: at(17, 30) }, dueDate: null, dueHasTime: true }),
+    ]);
+    expect(history('a')).toEqual([
+      expect.objectContaining({
+        field: 'dueAt',
+        old: new Date(2026, 11, 30, 12).getTime(),
+        new: new Date(2027, 0, 1, 12).getTime(),
+        meta: { oldHasTime: false, newHasTime: false },
+      }),
+    ]);
+  });
+
+  it('writes the Priority, and only the added or removed tags', async () => {
+    start([item('a')], { action: 'priority', fields: { priority: 'high' } });
+    start([item('b', { tagIds: ['x'] })], {
+      action: 'tags',
+      fields: { tags: { add: ['x', 'y'], remove: [] } },
+    });
+    await flush();
+    expect(mockCommitted.map((b) => b[0]?.patch)).toEqual([
+      expect.objectContaining({ priority: 'high', bulkId: 'bulk1' }),
+      expect.objectContaining({ tagIds: { add: ['x', 'y'] }, bulkId: 'bulk1' }),
+    ]);
+    expect(history('a')).toEqual([expect.objectContaining({ field: 'priority', new: 'high' })]);
+    expect(history('b')).toEqual([expect.objectContaining({ type: 'tag_added', new: 'y' })]);
+    expect(lastToast()[0]).toBe('Changed 1 task');
   });
 });
 

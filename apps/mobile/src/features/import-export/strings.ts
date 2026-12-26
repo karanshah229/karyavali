@@ -33,6 +33,11 @@ const en = {
     title: 'Export',
     cancel: 'Cancel',
     project: 'Project',
+    tasks: 'Tasks',
+    nTasks: '{n} tasks',
+    oneTask: '1 task',
+    noAccess:
+      "Some of these tasks are gone, or you can't see them any more. Close this and select them again.",
     everything: 'Everything',
     projects: '{n} projects',
     archived: 'Archived',

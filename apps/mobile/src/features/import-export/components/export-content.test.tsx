@@ -6,7 +6,7 @@ import { useIsOnline } from '@/hooks/use-network';
 import { useAuthStore } from '@/stores/auth';
 
 import { ExportContent } from './export-content';
-import { callExportData, ExportError } from '../data/export';
+import { callExportData, downloadExport, ExportError } from '../data/export';
 import { IES } from '../strings';
 
 jest.mock('@/components/ui/sheet-queue', () => ({
@@ -91,5 +91,49 @@ describe('ExportContent (P12)', () => {
     expect(callExportData).toHaveBeenCalledWith(
       expect.objectContaining({ scope: 'project', projectId: 'p1', format: 'csv' }),
     );
+  });
+
+  describe('for ticked tasks (KD-64)', () => {
+    const selected = {
+      tasks: [
+        { projectId: 'p1', taskId: 'a' },
+        { projectId: 'p2', taskId: 'b' },
+      ],
+      personIds: ['me'],
+      notes: ['1 is skipped'],
+    };
+
+    it('says how many, asks nothing about archived tasks or rules, and sends just them', async () => {
+      const onReady = jest.fn();
+      (callExportData as jest.Mock).mockResolvedValue({
+        exportId: 'e1',
+        fileName: 'karyavali-2026-12-25.zip',
+        size: 2048,
+      });
+      (downloadExport as jest.Mock).mockResolvedValue({ size: 2048 });
+      await render(<ExportContent scope="tasks" selected={selected} onReady={onReady} />);
+      expect(screen.getByText('2 tasks')).toBeTruthy();
+      expect(screen.getByTestId(TestIds.export.note)).toHaveTextContent('1 is skipped');
+      expect(screen.queryByTestId(TestIds.export.includeArchived)).toBeNull();
+      await fireEvent.press(screen.getByTestId(TestIds.export.format('json')));
+      expect(screen.getByText(S.footnote)).toBeTruthy();
+      await act(async () => {
+        fireEvent.press(screen.getByTestId(TestIds.export.start));
+      });
+      expect(await screen.findByTestId(TestIds.export.file)).toBeTruthy();
+      expect(onReady).toHaveBeenCalledTimes(1);
+      expect(callExportData).toHaveBeenCalledWith(
+        expect.objectContaining({ scope: 'tasks', projectId: null, tasks: selected.tasks }),
+      );
+    });
+
+    it('says so when one of them can not be seen any more', async () => {
+      (callExportData as jest.Mock).mockRejectedValue(new ExportError('no_access'));
+      await render(<ExportContent scope="tasks" selected={selected} />);
+      await act(async () => {
+        fireEvent.press(screen.getByTestId(TestIds.export.start));
+      });
+      expect(await screen.findByText(S.noAccess)).toBeTruthy();
+    });
   });
 });

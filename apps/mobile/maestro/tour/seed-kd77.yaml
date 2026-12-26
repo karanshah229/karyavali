@@ -1,0 +1,33 @@
+# One-off seed for the KD-77 tour step 271 (once per dev account): user 1 makes "Tour family" with
+# "Plan the reunion" assigned to the tour user (user 4, added by number, not in the project) and the
+# subtask "Book the hall". Without it the step is skipped.
+#   npm run e2e -- --emulator maestro/tour/seed-kd77.yaml
+appId: com.karyavali.app
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow: ../subflows/m1/open-projects.yaml
+- runFlow:
+    file: ../subflows/kd49/tour-nudge-seed.yaml
+    env:
+      NAME: 'Tour family'
+      KEY: 'TOURF'
+      TITLE: 'Plan the reunion'
+      PHONE: ${PHONE_4}
+      PERSON: 'Tour user'
+- tapOn: 'Tour family.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 20000
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Plan the reunion'
+- runFlow:
+    when:
+      notVisible: 'Book the hall.*'
+    commands:
+      - runFlow:
+          file: ../subflows/m2a/add-subtask.yaml
+          env:
+            TITLE: 'Book the hall'

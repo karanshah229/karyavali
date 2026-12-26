@@ -20,7 +20,7 @@
  * starts in the first Not started status with the copier as creator.
  */
 import { serverTimeOr, type ServerTimeMarker } from './contracts';
-import { computeResponsibleIds } from './task';
+import { computeResponsibleIds, inheritedField } from './task';
 import { mapTagsByName } from './move';
 import { mapFieldsByName } from './fields';
 import type {
@@ -61,6 +61,13 @@ type CopyableTask<TS> = Pick<Task<TS>, 'title'> &
     >
   >;
 
+type CopiedParent = {
+  id: TaskId;
+  ancestorIds: TaskId[];
+  assigneeIds: PersonId[];
+  inheritedIds: PersonId[];
+};
+
 export interface CopyTaskInput<TS> {
   original: {
     projectId: ProjectId;
@@ -84,8 +91,8 @@ export interface CopyTaskInput<TS> {
   includeAssignees: boolean;
   /** Live descendants of the original (any depth), each with its parentId. */
   subtasks?: readonly { id: TaskId; task: CopyableTask<TS> }[];
-  /** New client ids (Firestore `doc(collection(...)).id`). */
-  newId: () => TaskId;
+  /** New client ids (Firestore `doc(collection(...)).id`), or the server's own for each original. */
+  newId: (originalId: TaskId) => TaskId;
   actorId: PersonId;
   /** Order key of the copy in the target's first Not started status. */
   order: string;
@@ -137,7 +144,7 @@ export function buildTaskCopy<TS = ServerTimeMarker>(
     src: CopyableTask<TS>,
     id: TaskId,
     title: string,
-    parent: { id: TaskId; ancestorIds: TaskId[] } | null,
+    parent: CopiedParent | null,
     order: string,
   ): Task<TS> => {
     const tags = mapTagsByName(src.tagIds ?? [], input.original.tags, input.target.tags);
@@ -175,6 +182,7 @@ export function buildTaskCopy<TS = ServerTimeMarker>(
       dueDate: dueAt !== null && src.dueHasTime !== true ? (src.dueDate ?? null) : null,
       parentId: parent ? parent.id : null,
       ancestorIds: parent ? [...parent.ancestorIds, parent.id] : [],
+      ...inheritedField(parent),
       checklist: input.includeChecklist ? uncheck(src.checklist) : [],
       ...(Object.keys(mapped.fields).length ? { fields: mapped.fields } : {}),
       recurrence: parent ? null : copyRecurrence(src.recurrence, id),
@@ -186,14 +194,17 @@ export function buildTaskCopy<TS = ServerTimeMarker>(
     };
   };
 
-  const rootId = input.newId();
+  const rootId = input.newId(input.original.taskId);
   const root = make(input.original.task, rootId, input.title, null, input.order);
   root.copyOf = { projectId: input.original.projectId, taskId: input.original.taskId };
 
   const subtasks: { id: TaskId; task: Task<TS> }[] = [];
   if (input.includeSubtasks && input.subtasks?.length) {
-    const idMap = new Map<TaskId, { id: TaskId; ancestorIds: TaskId[] }>([
-      [input.original.taskId, { id: rootId, ancestorIds: [] }],
+    const idMap = new Map<TaskId, CopiedParent>([
+      [
+        input.original.taskId,
+        { id: rootId, ancestorIds: [], assigneeIds: root.assigneeIds, inheritedIds: [] },
+      ],
     ]);
     // Parents before children: repeat passes until every reachable subtask is placed.
     let pending = [...input.subtasks];
@@ -206,10 +217,15 @@ export function buildTaskCopy<TS = ServerTimeMarker>(
           next.push(s);
           continue;
         }
-        const id = input.newId();
+        const id = input.newId(s.id);
         const task = make(s.task, id, s.task.title, parent, s.task.order ?? 'a0');
         subtasks.push({ id, task });
-        idMap.set(s.id, { id, ancestorIds: [...parent.ancestorIds, parent.id] });
+        idMap.set(s.id, {
+          id,
+          ancestorIds: task.ancestorIds ?? [],
+          assigneeIds: task.assigneeIds,
+          inheritedIds: task.inheritedIds ?? [],
+        });
       }
       pending = next;
     }

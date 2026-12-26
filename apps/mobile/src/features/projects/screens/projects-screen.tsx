@@ -7,6 +7,7 @@ import {
   Pin,
   PinOff,
   Settings,
+  UserRound,
   UsersRound,
 } from 'lucide-react-native';
 import * as React from 'react';
@@ -36,6 +37,7 @@ import {
   useAllProjects,
   usePinLookup,
   useOpenProjectsTasks,
+  useSharedProjects,
   type ProjectDoc,
 } from '@/data';
 import { moveSavedFilterDoc, useSavedFilters } from '@/data/saved-filters';
@@ -103,7 +105,14 @@ export function ProjectsScreen() {
   const all = useAllProjects();
   const { pins, projects: pinnedIds } = usePinLookup();
   // Live tasks of open projects only (counts, due / mine filters): no archived listeners.
-  const tasks = useOpenProjectsTasks();
+  const ownTasks = useOpenProjectsTasks();
+  // KD-79: projects I am not a member of, but have tasks in, with only those tasks.
+  const shared = useSharedProjects();
+  const sharedIds = React.useMemo(
+    () => new Set(shared.projects.map((p) => p.id)),
+    [shared.projects],
+  );
+  const tasks = React.useMemo(() => [...ownTasks, ...shared.tasks], [ownTasks, shared.tasks]);
   const elapsed = useElapsed([STILL_LOADING_MS, PERSONAL_WAIT_MS]);
   const [now] = React.useState(() => Date.now());
   const [menuFor, setMenuFor] = React.useState<ProjectDoc | null>(null);
@@ -124,26 +133,31 @@ export function ProjectsScreen() {
     currentQuery,
   });
 
-  const allOpen = React.useMemo(() => sortProjectsForList(all.data), [all.data]);
+  const allOpen = React.useMemo(
+    () => sortProjectsForList([...all.data, ...shared.projects]),
+    [all.data, shared.projects],
+  );
   const facts = React.useMemo(() => projectTaskFacts(tasks, pid, now), [tasks, pid, now]);
   const narrowed = search.trim().length > 0 || countProjectListFilters(options) > 0;
   const open = React.useMemo(
     () =>
       sortProjectList(
-        allOpen.filter((p) => matchesProjectList(p, options, search, facts)),
+        allOpen.filter((p) => matchesProjectList(p, options, search, facts, sharedIds)),
         options.sort,
       ),
-    [allOpen, options, search, facts],
+    [allOpen, options, search, facts, sharedIds],
   );
   const archivedCount = all.data.filter((p) => p.archived).length;
   const openCounts = React.useMemo(() => {
     const counts = new Map<string, number>();
     for (const t of tasks) {
-      if (t.archived || t.statusCategory === 'done' || t.parentId) continue;
+      if (t.archived || t.statusCategory === 'done') continue;
+      // A shared project lists its subtasks as rows, so they count.
+      if (t.parentId && !sharedIds.has(t.projectId)) continue;
       counts.set(t.projectId, (counts.get(t.projectId) ?? 0) + 1);
     }
     return counts;
-  }, [tasks]);
+  }, [tasks, sharedIds]);
 
   const sections: Section[] = React.useMemo(() => {
     const pinnedOrder = pins.filter((p) => p.kind === 'project').map((p) => p.projectId);
@@ -165,6 +179,8 @@ export function ProjectsScreen() {
 
   const waiting = all.loading || (all.data.length === 0 && elapsed < PERSONAL_WAIT_MS);
 
+  // Settings, members, leaving and archiving are for its members (KD-79).
+  const menuShared = !!menuFor && sharedIds.has(menuFor.id);
   const menuActions: SheetAction[] = menuFor
     ? [
         {
@@ -175,15 +191,19 @@ export function ProjectsScreen() {
           onPress: () =>
             pinnedIds.has(menuFor.id) ? unpinProject(menuFor.id) : pinProject(menuFor.id, pins),
         },
-        {
-          key: 'settings',
-          label: PS.list.settings,
-          icon: Settings,
-          testID: TestIds.projectsList.menuSettings,
-          onPress: () => router.push(projectSubHref(menuFor.id, 'settings')),
-        },
+        ...(!menuShared
+          ? [
+              {
+                key: 'settings',
+                label: PS.list.settings,
+                icon: Settings,
+                testID: TestIds.projectsList.menuSettings,
+                onPress: () => router.push(projectSubHref(menuFor.id, 'settings')),
+              },
+            ]
+          : []),
         // M2a (12.15): Members on shared projects, Leave for non-owners.
-        ...(!menuFor.personal
+        ...(!menuFor.personal && !menuShared
           ? [
               {
                 key: 'members',
@@ -194,7 +214,7 @@ export function ProjectsScreen() {
               },
             ]
           : []),
-        ...(!menuFor.personal && menuFor.ownerId !== pid
+        ...(!menuFor.personal && !menuShared && menuFor.ownerId !== pid
           ? [
               {
                 key: 'leave',
@@ -383,6 +403,7 @@ export function ProjectsScreen() {
               first={index === 0}
               last={index === section.data.length - 1}
               pinned={pinnedIds.has(item.id)}
+              shared={sharedIds.has(item.id)}
               openCount={openCounts.get(item.id) ?? 0}
               now={now}
               onPress={() => router.push(projectHref(item.id))}
@@ -475,6 +496,8 @@ type ProjectRowProps = {
   first: boolean;
   last: boolean;
   pinned: boolean;
+  /** I only have tasks in it (KD-79): person icon, no people, "Pin" as its only menu item. */
+  shared: boolean;
   openCount: number;
   now: number;
   onPress(): void;
@@ -486,15 +509,18 @@ const ProjectRow = React.memo(function ProjectRow({
   first,
   last,
   pinned,
+  shared,
   openCount,
   now,
   onPress,
   onLongPress,
 }: ProjectRowProps) {
   const updated = millis(project.updatedAt);
-  const subtitle = updated
-    ? fmt(PS.list.subtitle, { n: openCount, time: relativeTime(updated, now) })
-    : fmt(PS.list.subtitleOpen, { n: openCount });
+  const subtitle = shared
+    ? fmt(PS.list.subtitleShared, { n: openCount })
+    : updated
+      ? fmt(PS.list.subtitle, { n: openCount, time: relativeTime(updated, now) })
+      : fmt(PS.list.subtitleOpen, { n: openCount });
   return (
     <GroupItem position={groupPosition(!first, !last)} inset={PROJECT_ROW_TEXT_INSET}>
       <Pressable
@@ -506,7 +532,9 @@ const ProjectRow = React.memo(function ProjectRow({
         accessibilityLabel={[project.name, pinned ? PS.list.pinnedLabel : null, subtitle]
           .filter(Boolean)
           .join(', ')}
-        accessibilityActions={[{ name: 'longpress', label: PS.list.settings }]}
+        accessibilityActions={[
+          { name: 'longpress', label: shared ? PS.list.pin : PS.list.settings },
+        ]}
         onAccessibilityAction={() => onLongPress()}
         android_ripple={{ borderless: false }}
         className="min-h-16 flex-row items-center gap-3 px-gutter py-3 active:bg-accent"
@@ -514,9 +542,21 @@ const ProjectRow = React.memo(function ProjectRow({
         <ProjectIcon name={project.name} color={project.color} avatar={project.avatar} />
         <View className="flex-1 gap-0.5">
           <Text className="font-semibold">{project.name}</Text>
-          <Text variant="muted">{subtitle}</Text>
+          {shared ? (
+            <View
+              testID={TestIds.projectsList.sharedRow(project.id)}
+              className="flex-row items-center gap-1"
+            >
+              <Icon as={UserRound} size="sm" scaleWithText className="text-muted-foreground" />
+              <Text variant="muted" className="shrink">
+                {subtitle}
+              </Text>
+            </View>
+          ) : (
+            <Text variant="muted">{subtitle}</Text>
+          )}
         </View>
-        {!project.personal && project.memberIds.length >= 2 ? (
+        {!shared && !project.personal && project.memberIds.length >= 2 ? (
           <Facepile
             personIds={project.memberIds}
             testID={TestIds.memberEntry.projectsFacepile(project.id)}

@@ -27,7 +27,13 @@ import {
 import { db } from '@/lib/firebase';
 import { useAuthStore } from '@/stores/auth';
 
-import { corpusBoardTasks, corpusVersion, subscribeCorpus, useCorpusTasks } from './corpus';
+import {
+  corpusBoardTasks,
+  corpusVersion,
+  subscribeCorpus,
+  useCorpusTasks,
+  type CorpusScope,
+} from './corpus';
 import {
   millis,
   projectIdFromTaskPath,
@@ -307,8 +313,8 @@ export function usePinLookup(): { projects: Set<string>; tasks: Set<string>; pin
 
 // ---------- search corpus ----------
 
-const corpusQuery = (projectId: string, scope: 'board' | 'archived') =>
-  buildTaskQuery(scope, { projectId });
+const corpusQuery = (projectId: string, scope: CorpusScope) =>
+  buildTaskQuery(scope === 'archived' ? 'archived' : 'board', { projectId });
 
 /**
  * Everything on this phone for on-device Search (X1): my projects (archived included) and, per
@@ -330,13 +336,21 @@ export function useOpenProjectsTasks(): TaskDoc[] {
   return useCorpusTasks(ids, corpusQuery, LIVE_ONLY);
 }
 
-export function useSearchCorpus(): {
+/**
+ * `enabled: false` starts no task listeners. Pass it from anything that is mounted but not shown: two
+ * listeners per project keep Firestore's one queue busy, and every change made meanwhile waits
+ * behind them, also on this phone (KD-59: 4 s after a page load with 500 projects).
+ */
+export function useSearchCorpus({ enabled = true }: { enabled?: boolean } = {}): {
   projects: ProjectDoc[];
   tasks: TaskDoc[];
   loading: boolean;
 } {
   const projects = useAllProjects();
-  const ids = React.useMemo(() => projects.data.map((p) => p.id), [projects.data]);
+  const ids = React.useMemo(
+    () => (enabled ? projects.data.map((p) => p.id) : []),
+    [projects.data, enabled],
+  );
   const tasks = useCorpusTasks(ids, corpusQuery);
   return { projects: projects.data, tasks, loading: projects.loading };
 }
