@@ -162,7 +162,7 @@ export function useAttachmentsController({
         : [
             { key: 'open', label: AS.menu.open, icon: ExternalLink },
             { key: 'share', label: AS.menu.share, icon: Share2 },
-            ...(rights.edit && isImageMime(target.attachment.mime) && target.attachment.thumbPath
+            ...(rights.full && isImageMime(target.attachment.mime) && target.attachment.thumbPath
               ? [
                   {
                     key: 'cover',
@@ -251,7 +251,7 @@ export function useAttachmentsController({
           outbox={outbox}
           directory={directory}
           viewerId={viewerId}
-          canSetCover={rights.edit}
+          canSetCover={rights.full}
           canDelete={canDelete}
           saveLabel={Platform.OS === 'ios' ? AS.viewer.saveIos : AS.viewer.saveAndroid}
           online={online}

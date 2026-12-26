@@ -43,7 +43,7 @@ type Props = {
 
 /**
  * T3 "Assignees" row, the completion mode line and the per-person list (ux-spec 12.4.2). Always
- * shown. Owner and Members open T10 and the mode menu; others see plain values (12.1).
+ * shown. Whoever may edit the task opens T10; the mode menu is for Owner and Members (12.1).
  */
 export function AssigneesSection({
   task,
@@ -63,6 +63,7 @@ export function AssigneesSection({
   const summary = completionSummary(task);
   const everyone = everyoneMode(task);
   const manage = rights.manageAssignees;
+  const setsMode = rights.full;
   const anyDone = Object.keys(task.completion.doneBy ?? {}).length > 0;
 
   const modeText = everyone
@@ -164,16 +165,16 @@ export function AssigneesSection({
       {people.length >= 2 ? (
         <Pressable
           testID={TestIds.taskCollab.completionMode}
-          onPress={manage ? () => setModeMenu(true) : undefined}
-          disabled={!manage}
+          onPress={setsMode ? () => setModeMenu(true) : undefined}
+          disabled={!setsMode}
           className="min-h-12 flex-row items-center gap-1.5 pb-2 pl-12 pr-4"
-          accessibilityRole={manage ? 'button' : 'text'}
+          accessibilityRole={setsMode ? 'button' : 'text'}
           accessibilityLabel={modeText}
         >
-          <Text variant="subhead" className={manage ? 'text-primary' : 'text-muted-foreground'}>
+          <Text variant="subhead" className={setsMode ? 'text-primary' : 'text-muted-foreground'}>
             {modeText}
           </Text>
-          {manage ? (
+          {setsMode ? (
             <Icon as={ChevronDown} size="sm" scaleWithText className="text-primary" />
           ) : null}
         </Pressable>

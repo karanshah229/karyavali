@@ -177,6 +177,8 @@ export type BulkSkipReason =
   | 'too_many_tags'
   /** Removing the due date would stop the repeat, which is for Owners and Members (KD-77). */
   | 'repeats'
+  /** Move to another project: an assignee edits the task, but it stays in its project (KD-77). */
+  | 'members_only'
   /** Nudge (KD-61): it is done, no one else is left to finish it, or you nudged about it today. */
   | 'done'
   | 'nobody_to_nudge'
@@ -192,6 +194,7 @@ export const BULK_SKIP_REASONS: readonly BulkSkipReason[] = [
   'no_due_date',
   'too_many_tags',
   'repeats',
+  'members_only',
   'done',
   'nobody_to_nudge',
   'nudged_today',
@@ -515,9 +518,15 @@ export function planBulkMove<I extends BulkItem>(
   opts: { pid: PersonId },
 ): BulkPlan<I> {
   // Only Owners and Members: an assignee may edit the task, not take it out of the project (KD-77).
-  const may = (i: I) => taskPermissions(taskAccess(i.role, i.task, opts.pid)).full;
-  const plan = planBulk('priority', items.filter(may), opts);
-  for (const item of items) if (!may(item)) plan.skipped.push({ item, reason: 'view_only' });
+  const may = (i: I) => taskPermissions(taskAccess(i.role, i.task, opts.pid));
+  const plan = planBulk(
+    'priority',
+    items.filter((i) => may(i).full),
+    opts,
+  );
+  for (const item of items)
+    if (!may(item).full)
+      plan.skipped.push({ item, reason: may(item).edit ? 'members_only' : 'view_only' });
   const { below } = withoutTheirSubtasks(plan.change.map((i) => i.task));
   const goAlong = new Set(below.map((t) => t.id));
   return {

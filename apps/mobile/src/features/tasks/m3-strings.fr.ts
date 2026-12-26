@@ -64,6 +64,8 @@ export const fr: Translation<M3Strings> = {
       "L'échéance garde un calendrier fixe. La date d'achèvement fait partir la suivante du jour où vous terminez la tâche.",
     setsToday: "Fixe l'échéance à aujourd'hui.",
     stopsNote: 'Retirer la date arrête la répétition.',
+    keepDateNote:
+      'Seuls les propriétaires et les membres peuvent retirer la date, car cela arrête la répétition.',
     back: 'Retour',
     done: 'Terminé',
     customTitle: 'Répétition personnalisée',

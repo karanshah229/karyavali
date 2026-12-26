@@ -113,6 +113,14 @@ export const de: Translation<BulkStrings> = {
     too_many_peopleOne: '1 wird übersprungen: Sie hätte mehr als 10 Personen.',
     no_due_date: '{n} werden übersprungen: Sie haben keine Fälligkeit.',
     no_due_dateOne: '1 wird übersprungen: Sie hat keine Fälligkeit.',
+    repeats:
+      '{n} werden übersprungen: Sie wiederholen sich, und nur Inhaber und Mitglieder können ihre Fälligkeit entfernen.',
+    repeatsOne:
+      '1 wird übersprungen: Sie wiederholt sich, und nur Inhaber und Mitglieder können ihre Fälligkeit entfernen.',
+    members_only:
+      '{n} werden übersprungen: Nur Inhaber und Mitglieder ihres Projekts können sie verschieben.',
+    members_onlyOne:
+      '1 wird übersprungen: Nur Inhaber und Mitglieder ihres Projekts können sie verschieben.',
     too_many_tags: '{n} werden übersprungen: Sie hätten mehr als 50 Tags.',
     too_many_tagsOne: '1 wird übersprungen: Sie hätte mehr als 50 Tags.',
     done: '{n} werden übersprungen: Sie sind erledigt.',

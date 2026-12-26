@@ -222,11 +222,11 @@ function linkedCardInfo(task: TaskDoc, ctx: CardContext, statusName: string): Ca
 }
 
 /**
- * Status and completion on a card or row (12.1, F3 variant): editors, or the task's assignees
- * (an assigned Viewer included). Never in an archived project.
+ * Changing a task from a card or row (12.1, F3 variant): editors, or the people assigned to it or
+ * to a task above it (a Viewer included, KD-77). Never in an archived project.
  */
 export function canWorkOn(
-  task: Pick<TaskDoc, 'assigneeIds'> & Partial<Pick<TaskDoc, 'kind'>>,
+  task: Pick<TaskDoc, 'assigneeIds'> & Partial<Pick<TaskDoc, 'kind' | 'inheritedIds'>>,
   project: Pick<ProjectDoc, 'archived'> | null,
   canEdit: boolean,
   viewerId: string | null,
@@ -234,7 +234,12 @@ export function canWorkOn(
   if (canEdit) return true;
   // Linked tasks can't be assigned: only Owner and Members place them (12A.1).
   if (task.kind === 'mirror') return false;
-  return !!project && !project.archived && !!viewerId && task.assigneeIds.includes(viewerId);
+  return (
+    !!project &&
+    !project.archived &&
+    !!viewerId &&
+    (task.assigneeIds.includes(viewerId) || (task.inheritedIds ?? []).includes(viewerId))
+  );
 }
 
 /**

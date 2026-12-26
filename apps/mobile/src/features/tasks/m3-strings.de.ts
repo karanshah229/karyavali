@@ -64,6 +64,8 @@ export const de: Translation<M3Strings> = {
       'Mit der Fälligkeit bleibt der Plan fest. Mit dem Erledigungsdatum startet die nächste ab dem Tag, an dem du sie erledigst.',
     setsToday: 'Setzt die Fälligkeit auf heute.',
     stopsNote: 'Ohne Datum endet die Wiederholung.',
+    keepDateNote:
+      'Nur Inhaber und Mitglieder können das Datum entfernen, weil dann die Wiederholung endet.',
     back: 'Zurück',
     done: 'Fertig',
     customTitle: 'Eigene Wiederholung',

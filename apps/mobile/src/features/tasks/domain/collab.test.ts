@@ -31,6 +31,8 @@ describe('taskRights (ux-spec 12.1)', () => {
     const r = taskRights({ role: 'member', task, pid: 'me' });
     expect(r).toMatchObject({
       edit: true,
+      full: true,
+      remove: true,
       manageAssignees: true,
       editRelations: true,
       comment: true,
@@ -41,15 +43,21 @@ describe('taskRights (ux-spec 12.1)', () => {
     const r = taskRights({ role: 'viewer', task, pid: 'me' });
     expect(r).toMatchObject({
       edit: false,
+      full: false,
+      remove: false,
       changeStatus: false,
       comment: false,
       viewerReadOnly: true,
     });
   });
-  it('an assigned Viewer works on the task but keeps the project view', () => {
+  it('an assigned Viewer edits the task (KD-77) but keeps the project view', () => {
     const r = taskRights({ role: 'viewer', task, pid: 'amit' });
     expect(r).toMatchObject({
-      edit: false,
+      edit: true,
+      remove: true,
+      manageAssignees: true,
+      full: false,
+      editRelations: false,
       changeStatus: true,
       tickChecklist: true,
       comment: true,
@@ -59,18 +67,25 @@ describe('taskRights (ux-spec 12.1)', () => {
   });
   it('a non-member assignee gets the task-only view', () => {
     const r = taskRights({ role: null, task, pid: 'amit' });
-    expect(r).toMatchObject({ taskOnlyView: true, onlyOwnCompletion: true, edit: false });
+    expect(r).toMatchObject({
+      taskOnlyView: true,
+      onlyOwnCompletion: true,
+      edit: true,
+      full: false,
+    });
   });
-  it('KD-77: assigned to a task above it: reads it, from outside the project only', () => {
+  it('KD-77: assigned to a task above it: edits it too, and is only a guest on it', () => {
     const under = { ...task, inheritedIds: ['me', 'amit'] };
     expect(taskRights({ role: null, task: under, pid: 'me' })).toMatchObject({
-      access: 'read',
-      edit: false,
-      changeStatus: false,
-      tickChecklist: false,
-      comment: false,
+      access: 'task_only',
+      edit: true,
+      full: false,
+      remove: true,
+      changeStatus: true,
+      tickChecklist: true,
+      comment: true,
       unassignSelf: false,
-      viewerReadOnly: true,
+      viewerReadOnly: false,
       taskOnlyView: true,
       inherited: true,
       inheritedOnly: true,
@@ -93,6 +108,8 @@ describe('taskRights (ux-spec 12.1)', () => {
     const r = taskRights({ role: 'owner', task: { ...task, archived: true }, pid: 'me' });
     expect(r.edit).toBe(false);
     expect(r.changeStatus).toBe(false);
+    // But they can be unarchived or deleted.
+    expect(r.remove).toBe(true);
   });
 });
 

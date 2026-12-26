@@ -69,7 +69,7 @@ type Options = {
   pinned: ReadonlySet<string>;
   canEdit: boolean | ((task: TaskDoc) => boolean);
   manual: boolean;
-  /** M2: assigned Viewers get "Move to" and "Complete" on their own cards (F3 variant). */
+  /** Assigned Viewers change their own cards too: all but their place in the list (F3, KD-77). */
   viewerId?: string | null;
   /** M2: completing paths ask first when blocked / Everyone completes (T13). */
   completion?: ReturnType<typeof useTaskCompletion>;
@@ -78,7 +78,7 @@ type Options = {
   myProjectIds?: ReadonlySet<string>;
   /** KD-48: "Select" after "Open" in the menu (right-click): starts selecting with this task. */
   onSelect?: (task: TaskDoc) => void;
-  /** M3 J15: adds "Change due date" to the menu of ordinary tasks (editors). */
+  /** M3 J15: adds "Change due date" to the menu of ordinary tasks. */
   onChangeDue?: (task: TaskDoc) => void;
 };
 
@@ -368,7 +368,7 @@ export function useTaskActions({
             onPress: doneAfter(() => handle(t, { kind: 'down' })),
           });
       }
-      if (onChangeDue && canEdit)
+      if (onChangeDue && canWork(t))
         menuActions.push({
           key: 'change-due',
           label: LS.calendar.changeDue,
@@ -377,7 +377,7 @@ export function useTaskActions({
           onPress: () => onChangeDue(t),
         });
       menuActions.push(pin);
-      if (canEdit) {
+      if (canWork(t)) {
         menuActions.push(archive, {
           key: 'delete',
           label: BS.card.delete,

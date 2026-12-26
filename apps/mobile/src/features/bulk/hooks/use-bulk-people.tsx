@@ -105,6 +105,7 @@ export function useBulkPeople({ run, stop }: Options) {
       projectName: project?.name ?? '',
       personal: project?.personal ?? true,
       isOwner: false,
+      cardMemberIds: project && first?.role === null ? project.memberIds : undefined,
     };
   };
 

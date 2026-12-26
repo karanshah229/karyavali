@@ -80,9 +80,9 @@ type Props = {
   columns: readonly TableColumn[];
   filters: Pick<BoardFilters, 'sort' | 'direction'>;
   ctx: CellContext;
-  /** Owner and Members (cell edits, "+ Add task"). */
+  /** Owner and Members (custom fields, "+ Add task"). */
   canEdit: boolean;
-  /** Status and completion: editors, or the task's assignees. */
+  /** The other cells and completion: editors, or the people assigned to the task (KD-77). */
   canWork(task: TaskDoc): boolean;
   header?: React.ReactNode;
   onHeaderSort(column: TableColumn | 'task'): void;
@@ -216,8 +216,7 @@ export function TableView({
                 largeText={largeText}
                 label={tableRowLabel(t, columns, ctx)}
                 canComplete={canWork(t) && t.kind !== 'mirror'}
-                canEdit={canEdit}
-                canChangeStatus={canWork(t)}
+                canChange={canWork(t)}
                 onOpen={onOpen}
                 onHold={onHold}
                 onComplete={onComplete}
@@ -245,7 +244,7 @@ export function TableView({
                     height={rowH}
                     largeText={largeText}
                     canEdit={canEdit}
-                    canChangeStatus={canWork(t)}
+                    canChange={canWork(t)}
                     onOpen={onOpen}
                     onHold={onHold}
                     onEdit={onEdit}
@@ -303,7 +302,7 @@ function RowCells({
   height,
   largeText,
   canEdit,
-  canChangeStatus,
+  canChange,
   onOpen,
   onHold,
   onEdit,
@@ -312,7 +311,7 @@ function RowCells({
   task: TaskDoc;
   height: number;
   largeText: boolean;
-  canChangeStatus: boolean;
+  canChange: boolean;
 } & Pick<Props, 'columns' | 'ctx' | 'canEdit' | 'onOpen' | 'onHold' | 'onEdit' | 'onEditField'>) {
   const ticked = useTicked(selectionKey(t));
   return (
@@ -328,7 +327,7 @@ function RowCells({
         const fieldId = fieldOfColumn(c);
         const fieldEditable =
           !!fieldId && !!onEditField && canEdit && !t.archived && t.kind !== 'mirror';
-        const editable = !!kind && (kind === 'status' ? canChangeStatus : canEdit) && !t.archived;
+        const editable = !!kind && canChange && !t.archived;
         return (
           <Pressable
             key={c}
@@ -386,8 +385,7 @@ function FrozenCell({
   largeText,
   label,
   canComplete,
-  canEdit,
-  canChangeStatus,
+  canChange,
   onOpen,
   onHold,
   onComplete,
@@ -398,8 +396,7 @@ function FrozenCell({
   largeText: boolean;
   label: string;
   canComplete: boolean;
-  canEdit: boolean;
-  canChangeStatus: boolean;
+  canChange: boolean;
   onOpen(task: TaskDoc, range?: boolean): void;
   onHold(task: TaskDoc, kind: 'select' | 'menu'): void;
   onComplete(task: TaskDoc): void;
@@ -424,8 +421,8 @@ function FrozenCell({
                 },
               ]
             : []),
-          ...(canChangeStatus && live ? [{ name: 'status', label: LS.table.actions.status }] : []),
-          ...(canEdit && live && !linked
+          ...(canChange && live ? [{ name: 'status', label: LS.table.actions.status }] : []),
+          ...(canChange && live && !linked
             ? [
                 { name: 'due', label: LS.table.actions.due },
                 { name: 'priority', label: LS.table.actions.priority },

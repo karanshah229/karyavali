@@ -110,6 +110,14 @@ export const fr: Translation<BulkStrings> = {
     too_many_peopleOne: '{n} est ignorée : elle aurait plus de 10 personnes.',
     no_due_date: '{n} sont ignorées : elles n’ont pas d’échéance.',
     no_due_dateOne: '{n} est ignorée : elle n’a pas d’échéance.',
+    repeats:
+      '{n} sont ignorées : elles se répètent, et seuls les propriétaires et les membres peuvent retirer leur échéance.',
+    repeatsOne:
+      '{n} est ignorée : elle se répète, et seuls les propriétaires et les membres peuvent retirer son échéance.',
+    members_only:
+      '{n} sont ignorées : seuls les propriétaires et les membres de leur projet peuvent les déplacer.',
+    members_onlyOne:
+      '{n} est ignorée : seuls les propriétaires et les membres de son projet peuvent la déplacer.',
     too_many_tags: '{n} sont ignorées : elles auraient plus de 50 tags.',
     too_many_tagsOne: '{n} est ignorée : elle aurait plus de 50 tags.',
     done: '{n} sont ignorées : elles sont terminées.',

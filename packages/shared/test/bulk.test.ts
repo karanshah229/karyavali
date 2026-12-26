@@ -629,9 +629,10 @@ describe('planBulkMove (KD-62)', () => {
     );
     expect(plan.change).toEqual([child]);
     expect(countSkips(plan.skipped)).toEqual([
-      { reason: 'view_only', count: 2 },
+      { reason: 'view_only', count: 1 },
       { reason: 'archived', count: 1 },
       { reason: 'linked_task', count: 1 },
+      { reason: 'members_only', count: 1 },
     ]);
   });
 });

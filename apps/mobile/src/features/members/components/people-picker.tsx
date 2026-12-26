@@ -20,6 +20,7 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useGroups } from '@/data/groups';
 import { useMembers } from '@/data/members';
+import { usePublicPeople } from '@/data/people';
 import { PhoneField } from '@/features/auth/components/phone-field';
 import {
   addFromContactPicker,
@@ -57,6 +58,7 @@ import {
   showAlsoAdd,
   toggleSelection,
   MAX_ASSIGNEES,
+  peopleFromCard,
   type PickedPerson,
   type PickerMode,
   type PickerRow,
@@ -82,6 +84,11 @@ export type PeoplePickerOptions = {
   personal: boolean;
   /** Owner: "Also add to project" (Assign) is offered. */
   isOwner: boolean;
+  /**
+   * KD-77, Assign mode, set when the viewer is not in the project: they can't read its member list,
+   * so its people are the ids on the project card, by name only (no role, no number).
+   */
+  cardMemberIds?: readonly string[];
   /** Assign mode: the task's current assignees (personIds). */
   initialIds?: readonly string[];
   /**
@@ -179,7 +186,9 @@ function PickerBody({
   onClose(): void;
   onDone(result: PeoplePickerResult): void;
 }) {
-  const { mode, projectId, projectName, personal, isOwner } = options;
+  const { mode, projectId, projectName, isOwner, cardMemberIds } = options;
+  // Someone from outside may hand the task back to the owner of a personal project.
+  const personal = options.personal && !cardMemberIds;
   const keyboardOpen = useSheetKeyboardOpen();
   const { colors } = useColorScheme();
   const online = useIsOnline();
@@ -187,14 +196,19 @@ function PickerBody({
   const contacts = usePeopleRows();
   const permission = useContactsStore((s) => s.permission);
   const matchStatus = useContactsStore((s) => s.matchStatus);
-  const members = useMembers(personal ? null : projectId);
+  const members = useMembers(personal || cardMemberIds ? null : projectId);
   const groupMode = mode === 'group';
   // M3: "Groups" section in Assign and Add to project modes (hidden in Group mode).
   const groups = useGroups(!groupMode).data;
 
   const memberIds = React.useMemo(
-    () => new Set(members.data.map((m) => m.personId).concat(pid ? [pid] : [])),
-    [members.data, pid],
+    () =>
+      new Set(
+        (cardMemberIds ?? members.data.map((m) => m.personId)).concat(
+          !cardMemberIds && pid ? pid : [],
+        ),
+      ),
+    [members.data, cardMemberIds, pid],
   );
   const lookupIds = React.useMemo(
     () => [
@@ -206,22 +220,23 @@ function PickerBody({
   );
   const directory = usePersonDirectory(lookupIds);
 
-  const projectPeople: ProjectPerson[] = React.useMemo(
-    () =>
-      members.data
-        .filter((m) => m.personId !== pid)
-        .map((m) => {
-          const info = directory.get(m.personId);
-          return {
-            personId: m.personId,
-            name: info.name,
-            avatarUrl: info.avatarUrl,
-            role: m.role,
-            pending: m.state === 'pending',
-          };
-        }),
-    [members.data, pid, directory],
-  );
+  const profiles = usePublicPeople(cardMemberIds ?? NO_CARD);
+  const projectPeople: ProjectPerson[] = React.useMemo(() => {
+    if (cardMemberIds)
+      return peopleFromCard(cardMemberIds, pid, directory, (id) => profiles[id]?.displayName);
+    return members.data
+      .filter((m) => m.personId !== pid)
+      .map((m) => {
+        const info = directory.get(m.personId);
+        return {
+          personId: m.personId,
+          name: info.name,
+          avatarUrl: info.avatarUrl,
+          role: m.role,
+          pending: m.state === 'pending',
+        };
+      });
+  }, [members.data, cardMemberIds, profiles, pid, directory]);
 
   const initial = React.useMemo<PickedPerson[]>(
     () =>
@@ -771,6 +786,7 @@ function PickerRowView({
 }
 
 const NO_IDS: ReadonlySet<string> = new Set();
+const NO_CARD: readonly string[] = [];
 
 /** T10 group row: overlapped avatars · name · "{n} people" · check (none, some "–", all). */
 function GroupRowView({
