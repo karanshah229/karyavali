@@ -1,6 +1,6 @@
 # KD-91 · Finish a task only with approval, or with a photo
 
-**Task:** KD-91 · **Status:** In review · **Started:** 2026-12-26 · **PR:** (link) · **Approved:** (date)
+**Task:** KD-91 · **Status:** In review · **Started:** 2026-12-26 · **PR:** [#94](https://github.com/karanshah229/karyavali/pull/94) · **Approved:** (date)
 
 A task gets two switches: **Needs approval** and **Needs a photo**. With approval on, the people doing the work say they are
 finished, and the task counts as done only when its creator or the project's Owner approves. With a photo on, a new photo is
