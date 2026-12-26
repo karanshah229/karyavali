@@ -12,6 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { runAfterSheetsClose } from '@/components/ui/sheet-queue';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
@@ -69,8 +70,11 @@ export function useCompletionGate(): {
         return;
       }
       void Haptics.notificationAsync?.(Haptics.NotificationFeedbackType.Warning);
-      current.current = { ...request, gate };
-      setPendingState(current.current);
+      // Picked in a menu that is still closing, the alert would be hidden under it.
+      runAfterSheetsClose(() => {
+        current.current = { ...request, gate };
+        setPendingState(current.current);
+      });
     },
     [pid],
   );
