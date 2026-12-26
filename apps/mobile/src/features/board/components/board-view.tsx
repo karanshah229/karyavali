@@ -26,6 +26,7 @@ import { TestIds } from '@/constants/test-ids';
 import type { BoardColumn, TaskDoc } from '@/data';
 import { BKS, selectionKey, tickedProps, useSelecting, useTicked } from '@/features/bulk/rows';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useGrowingCount } from '@/hooks/use-growing-count';
 import { useLayout } from '@/hooks/use-layout';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useReduceMotion } from '@/hooks/use-reduce-motion';
@@ -672,6 +673,7 @@ const BoardColumnView = React.memo(function BoardColumnView({
   // Off while a card is dragged, so dragging it down never starts a refresh.
   const refreshControl = usePullToRefresh({ enabled: draggingId === null });
   const { selecting, selection } = useSelecting();
+  const drawn = useGrowingCount(tasks.length);
   const onScroll = useAnimatedScrollHandler((e) => {
     vScroll.modify((v) => {
       'worklet';
@@ -831,7 +833,7 @@ const BoardColumnView = React.memo(function BoardColumnView({
               ) : null}
             </View>
           ) : (
-            tasks.map((task, i) => {
+            tasks.slice(0, drawn).map((task, i) => {
               const info = infos.get(task.id);
               if (!info) return null;
               return (

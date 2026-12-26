@@ -23,6 +23,7 @@ import * as React from 'react';
 import { View } from 'react-native';
 
 import { ActionSheet, type SheetAction } from '@/components/ui/action-sheet';
+import { runAfterSheetsClose } from '@/components/ui/sheet-queue';
 import { TestIds } from '@/constants/test-ids';
 import type { TaskDoc } from '@/data';
 import { LS } from '@/features/board/m3-strings';
@@ -267,7 +268,8 @@ export function BulkBar({
           label: c.name,
           checked: c.id === bulk.current,
           testID: TestIds.taskMenu.status(c.id),
-          onPress: () => bulk.changeStatus(c.id),
+          // It may ask first: the question shows once this sheet is gone.
+          onPress: () => runAfterSheetsClose(() => bulk.changeStatus(c.id)),
         }))}
       />
       {bulk.element}

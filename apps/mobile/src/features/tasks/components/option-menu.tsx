@@ -15,6 +15,10 @@ export type MenuOption = {
   icon?: LucideIcon;
   /** Tailwind text colour class for the icon (status/priority colour). */
   iconClassName?: string;
+  /**
+   * A value to pick (true: the current one). It is applied at once, while the menu closes: a
+   * question it may ask has to wait for `runAfterSheetsClose` itself.
+   */
   checked?: boolean;
   destructive?: boolean;
   /** A second, muted line under the label (KD-39 "Remind Amit to finish it"). */
@@ -57,11 +61,13 @@ export function OptionMenu({ ref, title, sections, onSelect, onCancel, testID }:
     },
     dismiss: () => sheet.current?.dismiss(),
   }));
-  const choose = (key: string) => {
+  const choose = (option: MenuOption) => {
     chose.current = true;
     sheet.current?.dismiss();
-    // After the close animation, so a confirm dialog or sheet it opens is shown (sheet-queue.ts).
-    runAfterSheetsClose(() => onSelect(key));
+    // A value shows at once (KD-92). Anything else may open a dialog or a sheet, which only shows
+    // after the close animation (sheet-queue.ts).
+    if (option.checked !== undefined) onSelect(option.key);
+    else runAfterSheetsClose(() => onSelect(option.key));
   };
   return (
     <Sheet
@@ -91,7 +97,7 @@ export function OptionMenu({ ref, title, sections, onSelect, onCancel, testID }:
                   <Pressable
                     key={option.key}
                     testID={option.testID}
-                    onPress={option.disabled ? undefined : () => choose(option.key)}
+                    onPress={option.disabled ? undefined : () => choose(option)}
                     disabled={option.disabled}
                     className={cn(
                       'min-h-12 flex-row items-center gap-3 px-4 py-3',
