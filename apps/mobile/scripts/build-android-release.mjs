@@ -14,6 +14,9 @@
 // prebuild --clean, so android/ never mixes dev and prod Firebase files. --no-prebuild is accepted
 // only when android/ was already generated for prod.
 //
+// Results of earlier local builds are reused through build-cache.mjs (Gradle build cache, ccache).
+// KARYAVALI_BUILD_CACHE=off builds without them.
+//
 // Output: android/app/build/outputs/apk/release/app-release.apk (prod also copies it to
 // build/karyavali-prod-<version>.apk, or -phone.apk). --aab: android/app/build/outputs/bundle/
 // release/app-release.aab, copied to build/karyavali-prod-<version>.aab (.ai/process/play-store.md).
@@ -22,6 +25,8 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { buildCache } from './build-cache.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const androidDir = path.join(root, 'android');
@@ -181,6 +186,9 @@ const gradleProps = readFileSync(path.join(androidDir, 'gradle.properties'), 'ut
 if (!gradleProps.includes('MaxMetaspaceSize=1024m'))
   log('gradle.properties lacks the jvmargs; passing them explicitly.');
 
+const cache = buildCache({ repoRoot: path.resolve(root, '..', '..'), env, log });
+Object.assign(env, cache.env);
+
 // Absolute path: cmd may not search the current directory (NoDefaultCurrentDirectoryInExePath).
 const gradlew = isWindows ? `"${path.join(androidDir, 'gradlew.bat')}"` : './gradlew';
 run(
@@ -191,6 +199,7 @@ run(
     '--no-daemon',
     `-PreactNativeArchitectures=${ARCHS}`,
     ...(isPhone ? ['-Pexpo.useLegacyPackaging=true'] : []),
+    ...cache.gradleArgs.map((arg) => (isWindows ? `"${arg}"` : arg)),
     // Extra arguments for this build only, separated by spaces (time-android-build.mjs).
     ...(process.env.KARYAVALI_GRADLE_ARGS?.split(' ').filter(Boolean) ?? []),
     isWindows ? `"-Dorg.gradle.jvmargs=${jvmArgs}"` : `-Dorg.gradle.jvmargs=${jvmArgs}`,
@@ -200,6 +209,7 @@ run(
     env,
   },
 );
+cache.report();
 
 const output = isBundle
   ? path.join(androidDir, 'app', 'build', 'outputs', 'bundle', 'release', 'app-release.aab')

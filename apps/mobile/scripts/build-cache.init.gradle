@@ -1,0 +1,9 @@
+// Used by build-android-release.mjs (KD-69): keeps this project's Gradle build cache in its own
+// folder instead of the Gradle user home, which other projects share.
+gradle.settingsEvaluated { settings ->
+    settings.buildCache {
+        local {
+            directory = new File(System.getenv('KARYAVALI_GRADLE_CACHE_DIR'))
+        }
+    }
+}
