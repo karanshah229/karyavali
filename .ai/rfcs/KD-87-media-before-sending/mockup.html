@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>KD-87 Add photos: mockup</title>
+    <style>
+      .light {
+        --fg: #0b1220;
+        --card: #fff;
+        --primary: #0062c4;
+        --on: #fff;
+        --mfg: #5b6472;
+        --border: #dce1e8;
+        --tint: #e6f0fb;
+      }
+      .dark {
+        --fg: #f2f4f7;
+        --card: #1a1a1d;
+        --primary: #4da3ff;
+        --on: #04121f;
+        --mfg: #a0a7b4;
+        --border: #2e2f35;
+        --tint: #0f2740;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        width: 1840px;
+        background: #dfe3e9;
+        color: #0b1220;
+        font:
+          16px/24px Roboto,
+          'Segoe UI',
+          system-ui,
+          sans-serif;
+      }
+      .row {
+        display: flex;
+        gap: 24px;
+        margin-bottom: 28px;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        font-weight: 600;
+        font-size: 15px;
+        margin-bottom: 8px;
+      }
+      .app {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        background: var(--card);
+        color: var(--fg);
+      }
+      .phone {
+        width: 430px;
+        height: 780px;
+        border-radius: 20px;
+      }
+      .web {
+        width: 1220px;
+        height: 640px;
+        border-radius: 16px;
+      }
+      .hd {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 64px;
+        padding: 0 12px;
+      }
+      .hd b {
+        flex: 1;
+        font-size: 20px;
+        font-weight: 500;
+      }
+      .ib {
+        min-width: 48px;
+        height: 48px;
+        display: grid;
+        place-items: center;
+        font-size: 24px;
+      }
+      .off {
+        opacity: 0.35;
+      }
+      .btn {
+        background: var(--primary);
+        color: var(--on);
+        border-radius: 12px;
+        min-height: 48px;
+        padding: 0 20px;
+        display: grid;
+        place-items: center;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .stage {
+        flex: 1;
+        min-height: 0;
+        background: #000;
+        display: grid;
+        place-items: center;
+      }
+      .tools {
+        display: flex;
+        padding: 8px 6px;
+        border-top: 1px solid var(--border);
+        overflow: hidden;
+      }
+      .t {
+        flex: 1;
+        min-width: 64px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        padding: 6px 4px;
+        border-radius: 12px;
+        font-size: 13px;
+        line-height: 18px;
+        color: var(--mfg);
+      }
+      .t i {
+        font-style: normal;
+        font-size: 24px;
+        line-height: 28px;
+        height: 28px;
+      }
+      .t.on {
+        background: var(--tint);
+        color: var(--primary);
+        font-weight: 600;
+      }
+      .strip {
+        display: flex;
+        gap: 8px;
+        padding: 10px 12px;
+        align-items: center;
+      }
+      .strip svg {
+        width: 56px;
+        height: 56px;
+        border-radius: 8px;
+      }
+      .strip .sel {
+        outline: 3px solid var(--primary);
+        outline-offset: 1px;
+      }
+      .strip span {
+        flex: 1;
+        text-align: right;
+        color: var(--primary);
+      }
+      .dots {
+        display: flex;
+        gap: 14px;
+        padding: 12px 16px;
+        align-items: center;
+        justify-content: center;
+      }
+      .dots u {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        border: 2px solid var(--border);
+      }
+      .dots u.sel {
+        outline: 3px solid var(--primary);
+        outline-offset: 2px;
+      }
+      .body {
+        display: flex;
+        flex: 1;
+        min-height: 0;
+      }
+      .side {
+        width: 112px;
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .side .t {
+        flex: none;
+      }
+      .big {
+        font-size: 32px;
+        line-height: 42px;
+      }
+      .big .hd b {
+        font-size: 34px;
+      }
+      .big .t {
+        font-size: 26px;
+        line-height: 34px;
+        min-width: 130px;
+        flex: none;
+      }
+      .big .btn {
+        padding: 8px 20px;
+      }
+      .big .strip {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute">
+      <symbol id="photo" viewBox="0 0 400 300">
+        <rect width="400" height="300" fill="#b98d5c" />
+        <path d="M0 40H400M0 110H400M0 190H400M0 260H400" stroke="#a87c4c" stroke-width="3" />
+        <rect x="70" y="50" width="260" height="190" fill="#d9b27c" />
+        <path d="M185 50h30v190h-30z" fill="#c79a5e" />
+        <rect x="92" y="120" width="140" height="96" fill="#fff" />
+        <g fill="#222" font-family="Segoe UI, sans-serif" font-size="13">
+          <text x="100" y="140" font-weight="700">Parcel 2 of 3</text>
+          <text x="100" y="160">Asha Example</text>
+          <text x="100" y="177">12 Sample Street</text>
+          <text x="100" y="205">||| || |||| | ||| ||</text>
+        </g>
+        <path d="M330 50l-46 10 18 22-14 16 42 14z" fill="#6e4a22" />
+      </symbol>
+      <symbol id="marks" viewBox="0 0 400 300">
+        <rect x="96" y="147" width="122" height="36" fill="#000" stroke="#fff" />
+        <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M262 190L292 112M292 112l-18 14M292 112l5 22" stroke="#fff" stroke-width="10" />
+          <path
+            d="M262 190L292 112M292 112l-18 14M292 112l5 22"
+            stroke="#e0281a"
+            stroke-width="6"
+          />
+        </g>
+        <text
+          x="236"
+          y="216"
+          font-family="Segoe UI, sans-serif"
+          font-size="22"
+          font-weight="700"
+          fill="#e0281a"
+          stroke="#fff"
+          stroke-width="4"
+          paint-order="stroke"
+        >
+          Torn here
+        </text>
+      </symbol>
+    </svg>
+    <div class="row" id="r1"></div>
+    <div class="row" id="r2"></div>
+    <script>
+      const tools = [
+        ['⛶', 'Crop'],
+        ['✎', 'Draw'],
+        ['↗', 'Arrow'],
+        ['▢', 'Box'],
+        ['T', 'Text'],
+        ['■', 'Hide'],
+      ];
+      const bar = (on) =>
+        tools
+          .map(([i, n]) => `<div class="t ${n === on ? 'on' : ''}"><i>${i}</i>${n}</div>`)
+          .join('');
+      const pic = (w, marks, extra = '') =>
+        `<svg width="${w}" height="${w * 0.75}" viewBox="0 0 400 300"><use width="400" height="300" href="#photo"/>${marks ? '<use width="400" height="300" href="#marks"/>' : ''}${extra}</svg>`;
+      const crop = `<path d="M0 0H400V300H0zM60 38V252H345V38z" fill="#000" fill-opacity=".55" fill-rule="evenodd"/>
+        <path d="M60 38H345V252H60zM155 38V252M250 38V252M60 109H345M60 181H345" fill="none" stroke="#fff" stroke-width="1.5"/>
+        <path d="M60 62V38H84M321 38H345V62M345 228V252H321M84 252H60V228" fill="none" stroke="#fff" stroke-width="6"/>`;
+      const head = (n, undo) =>
+        `<div class="hd"><span class="ib">✕</span><b>${n}</b><span class="ib ${undo ? '' : 'off'}">↶</span><span class="ib off">↷</span><span class="btn">Add 3</span></div>`;
+      const thumbs = (
+        m,
+      ) => `<div class="strip"><svg class="sel" viewBox="50 0 300 300"><use width="400" height="300" href="#photo"/>${m ? '<use width="400" height="300" href="#marks"/>' : ''}</svg>
+        <svg viewBox="80 100 150 150"><use width="400" height="300" href="#photo"/></svg><svg viewBox="230 30 120 120"><use width="400" height="300" href="#photo"/></svg><span>Remove</span></div>`;
+      const dots = `<div class="dots">${['#e0281a', '#f5c451', '#0062c4', '#fff', '#000'].map((c, i) => `<u class="${i ? '' : 'sel'}" style="background:${c}"></u>`).join('')}</div>`;
+      const phone = (cap, theme, inner, big = '') =>
+        `<figure><figcaption>${cap}</figcaption><div class="app phone ${theme} ${big}">${inner}</div></figure>`;
+      r1.innerHTML =
+        phone(
+          '1. Phone: photos chosen, not added yet',
+          'light',
+          head('1 of 3', 0) +
+            `<div class="stage">${pic(430)}</div>` +
+            thumbs() +
+            `<div class="tools">${bar()}</div>`,
+        ) +
+        phone(
+          '2. Crop and rotate',
+          'light',
+          head('Crop', 1) +
+            `<div class="stage">${pic(430, 0, crop)}</div><div class="tools">${[
+              ['⟳', 'Rotate'],
+              ['⛶', 'Free'],
+              ['▭', 'Original'],
+              ['▢', 'Square'],
+              ['✓', 'Done'],
+            ]
+              .map(([i, n]) => `<div class="t ${n === 'Free' ? 'on' : ''}"><i>${i}</i>${n}</div>`)
+              .join('')}</div>`,
+        ) +
+        phone(
+          '3. Arrow, text and a hidden address (dark)',
+          'dark',
+          head('1 of 3', 1) +
+            `<div class="stage">${pic(430, 1)}</div>` +
+            dots +
+            `<div class="tools">${bar('Arrow')}</div>`,
+        ) +
+        phone(
+          '4. 200% text: tools scroll sideways',
+          'light',
+          `<div class="hd"><span class="ib">✕</span><b></b><span class="ib">↶</span><span class="ib off">↷</span><span class="btn">Add 3</span></div><div class="stage">${pic(430, 1)}</div><div class="tools">${bar('Arrow')}</div>`,
+          'big',
+        );
+      r2.innerHTML = `<figure><figcaption>5. Web: a large dialog, tools on the left</figcaption><div class="app web light">${head('Add photos · 1 of 3', 1)}<div class="body"><div class="side">${bar('Hide')}</div><div class="stage">${pic(660, 1)}</div></div>${thumbs(1)}</div></figure>`;
+    </script>
+  </body>
+</html>
