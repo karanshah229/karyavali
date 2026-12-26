@@ -39,7 +39,7 @@ import { createDeviceState } from './test-tools/device-state.mjs';
 import { startEmulator } from './test-tools/emulator.mjs';
 import { loadHybrids, makeCtx } from './test-tools/hybrid.mjs';
 import { maestroVersion } from './test-tools/maestro.mjs';
-import { installApk } from './test-tools/target.mjs';
+import { assertDevApp, installApk } from './test-tools/target.mjs';
 
 const args = process.argv.slice(2);
 const apk = takeOpt(args, '--apk');
@@ -108,10 +108,7 @@ async function main() {
     phoneAdb.goHome();
     for (const d of devices) {
       if (apk) installApk(d.serial, apk);
-      const installed = makeAdb(d.serial)
-        .shell('pm', 'list', 'packages', APP_ID)
-        .includes(`package:${APP_ID}`);
-      if (!installed) throw new Error(`${APP_ID} is not installed on ${d.serial}. Pass --apk.`);
+      assertDevApp(makeAdb(d.serial), d.serial);
     }
     const states = devices.map((d) => createDeviceState(d.serial));
     const logcats = devices.map((d) => logcatTo(d.serial, join(out, `logcat-${d.role}.txt`)));
