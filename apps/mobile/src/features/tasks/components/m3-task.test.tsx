@@ -10,6 +10,7 @@ import { AUTOSAVE_MS } from '@/hooks/use-autosave-text';
 
 import { DateSheet, type DateSheetHandle } from './date-sheet';
 import { PresencePill, presenceText } from './presence-pill';
+import { RepeatSheet, type RepeatSheetHandle } from './repeat-sheet';
 import { TimeSpentBody, type TimeSpentBodyProps } from './time-spent-sheet';
 
 jest.mock(
@@ -170,28 +171,33 @@ describe('T20 Time spent', () => {
   });
 });
 
-describe('T5 Repeat (T21/T22)', () => {
-  async function open(valueMs: number | null, current: ReturnType<typeof buildRecurrence> | null) {
-    const onApply = jest.fn();
+describe('Repeat sheet (T21/T22)', () => {
+  const weekly = () => {
+    const due = { dueAtMs: Date.UTC(2026, 11, 4, 12), dueHasTime: false, dueDate: '2026-12-04' };
+    return buildRecurrence({
+      rule: presetRule('weekly', due, 'Asia/Kolkata'),
+      due,
+      seriesId: 't1',
+    });
+  };
+
+  async function open(dueMs: number | null, current: ReturnType<typeof buildRecurrence> | null) {
+    const onSetDue = jest.fn();
     const onRepeat = jest.fn();
-    const ref = React.createRef<DateSheetHandle>();
-    await render(<DateSheet ref={ref} onApply={onApply} onRepeat={onRepeat} now={() => NOW} />);
-    await act(async () =>
-      ref.current?.present({
-        kind: 'due',
-        valueMs,
-        hasTime: false,
-        repeat: { current, taskId: 't1', editable: true },
-      }),
-    );
-    return { onApply, onRepeat };
+    const ref = React.createRef<RepeatSheetHandle>();
+    await render(<RepeatSheet ref={ref} onSetDue={onSetDue} onRepeat={onRepeat} now={() => NOW} />);
+    const present = (rec: typeof current) =>
+      act(async () =>
+        ref.current?.present({ taskId: 't1', current: rec, dueMs, dueHasTime: false }),
+      );
+    await present(current);
+    return { onSetDue, onRepeat, present };
   }
 
-  it('sets a weekly repeat from the due date', async () => {
-    const { onApply, onRepeat } = await open(noon(2026, 11, 4), null); // Friday
-    expect(screen.getByTestId(TestIds.repeat.row)).toHaveTextContent(/Never/);
-    expect(screen.queryByTestId(TestIds.repeat.stopsNote)).toBeNull();
-    await fireEvent.press(screen.getByTestId(TestIds.repeat.row));
+  it('opens on the choices; one sets a weekly repeat from the due date and closes', async () => {
+    const { onSetDue, onRepeat } = await open(noon(2026, 11, 4), null); // Friday
+    expect(screen.getByTestId(TestIds.repeat.option('never'))).toBeChecked();
+    expect(screen.queryByTestId(TestIds.repeat.setsTodayNote)).toBeNull();
     expect(screen.getByTestId(TestIds.repeat.option('weekly'))).toHaveTextContent(
       'Every week on Friday',
     );
@@ -199,43 +205,51 @@ describe('T5 Repeat (T21/T22)', () => {
       'Every month on the 4th',
     );
     await fireEvent.press(screen.getByTestId(TestIds.repeat.option('weekly')));
-    expect(onApply).not.toHaveBeenCalled();
+    expect(onSetDue).not.toHaveBeenCalled();
     expect(onRepeat).toHaveBeenCalledWith(
       expect.objectContaining({ freq: 'weekly', byWeekday: ['fri'], seriesId: 't1', basis: 'due' }),
     );
-    // Back on T5, the row shows the repeat and the footnote.
-    expect(screen.getByTestId(TestIds.repeat.row)).toHaveTextContent(/Every week on Friday/);
-    expect(screen.getByTestId(TestIds.repeat.stopsNote)).toHaveTextContent(
-      'Removing the date stops the repeat.',
+    expect(screen.queryByTestId(TestIds.repeat.screen)).toBeNull();
+  });
+
+  it('with no due date, says it sets today, and does so before the repeat', async () => {
+    const { onSetDue, onRepeat } = await open(null, null);
+    expect(screen.getByTestId(TestIds.repeat.setsTodayNote)).toHaveTextContent(
+      'Sets the due date to today.',
+    );
+    await fireEvent.press(screen.getByTestId(TestIds.repeat.option('daily')));
+    expect(onSetDue).toHaveBeenCalledWith(noon(2026, 11, 5));
+    expect(onRepeat).toHaveBeenCalledWith(expect.objectContaining({ freq: 'daily' }));
+    expect(onSetDue.mock.invocationCallOrder[0]).toBeLessThan(
+      onRepeat.mock.invocationCallOrder[0] as number,
     );
   });
 
-  it('with no due date, choosing a repeat sets the due date to today', async () => {
-    const { onApply, onRepeat } = await open(null, null);
-    await fireEvent.press(screen.getByTestId(TestIds.repeat.row));
-    expect(screen.getByTestId(TestIds.repeat.setsTodayNote)).toBeOnTheScreen();
-    await fireEvent.press(screen.getByTestId(TestIds.repeat.option('daily')));
-    expect(onApply).toHaveBeenCalledWith('due', noon(2026, 11, 5), false);
-    expect(onRepeat).toHaveBeenCalledWith(expect.objectContaining({ freq: 'daily' }));
+  it('"Never" on a task that does not repeat, and "Done", write nothing', async () => {
+    const { onSetDue, onRepeat, present } = await open(null, null);
+    await fireEvent.press(screen.getByTestId(TestIds.repeat.option('never')));
+    await present(null);
+    await fireEvent.press(screen.getByTestId(TestIds.repeat.done));
+    expect(screen.queryByTestId(TestIds.repeat.screen)).toBeNull();
+    expect(onSetDue).not.toHaveBeenCalled();
+    expect(onRepeat).not.toHaveBeenCalled();
   });
 
   it('changes the basis, builds a custom repeat and stops it', async () => {
-    const due = { dueAtMs: Date.UTC(2026, 11, 4, 12), dueHasTime: false, dueDate: '2026-12-04' };
-    const current = buildRecurrence({
-      rule: presetRule('weekly', due, 'Asia/Kolkata'),
-      due,
-      seriesId: 't1',
-    });
-    const { onRepeat } = await open(noon(2026, 11, 4), current);
-    await fireEvent.press(screen.getByTestId(TestIds.repeat.row));
+    const { onRepeat, present } = await open(noon(2026, 11, 4), weekly());
     expect(screen.getByTestId(TestIds.repeat.option('weekly'))).toBeChecked();
     await fireEvent.press(screen.getByTestId(TestIds.repeat.basis('completion')));
     expect(onRepeat).toHaveBeenLastCalledWith(expect.objectContaining({ basis: 'completion' }));
+    // The sheet stays open and shows the choice.
+    expect(screen.getByTestId(TestIds.repeat.basis('completion'))).toBeChecked();
 
     await fireEvent.press(screen.getByTestId(TestIds.repeat.option('custom')));
     expect(screen.getByTestId(TestIds.repeat.customSummary)).toHaveTextContent(
       'Repeats every week on Friday',
     );
+    await fireEvent.press(screen.getByTestId(TestIds.repeat.customBack));
+    expect(screen.getByTestId(TestIds.repeat.screen)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId(TestIds.repeat.option('custom')));
     await fireEvent.press(screen.getByTestId(`${TestIds.repeat.customInterval}-increase`));
     await fireEvent.press(screen.getByTestId(TestIds.repeat.customWeekday('mon')));
     expect(screen.getByTestId(TestIds.repeat.customSummary)).toHaveTextContent(
@@ -251,33 +265,28 @@ describe('T5 Repeat (T21/T22)', () => {
         ends: { type: 'after', on: null, count: 5 },
       }),
     );
+    expect(screen.queryByTestId(TestIds.repeat.customScreen)).toBeNull();
 
-    await fireEvent.press(screen.getByTestId(TestIds.repeat.row));
+    await present(weekly());
     await fireEvent.press(screen.getByTestId(TestIds.repeat.option('never')));
     expect(onRepeat).toHaveBeenLastCalledWith(null);
   });
+});
 
-  it('has no Repeat row on the start date or for people who cannot edit', async () => {
+describe('Due date sheet of a repeating task (T5)', () => {
+  it('says that removing the due date stops the repeat, on the due date only', async () => {
     const ref = React.createRef<DateSheetHandle>();
-    await render(<DateSheet ref={ref} onApply={jest.fn()} onRepeat={jest.fn()} now={() => NOW} />);
-    await act(async () =>
-      ref.current?.present({
-        kind: 'start',
-        valueMs: null,
-        hasTime: false,
-        repeat: { current: null, taskId: 't1', editable: true },
-      }),
+    await render(<DateSheet ref={ref} onApply={jest.fn()} now={() => NOW} />);
+    const present = (kind: 'due' | 'start', repeats: boolean) =>
+      act(async () => ref.current?.present({ kind, valueMs: null, hasTime: false, repeats }));
+    await present('due', true);
+    expect(screen.getByTestId(TestIds.repeat.stopsNote)).toHaveTextContent(
+      'Removing the date stops the repeat.',
     );
-    expect(screen.queryByTestId(TestIds.repeat.row)).toBeNull();
-    await act(async () =>
-      ref.current?.present({
-        kind: 'due',
-        valueMs: null,
-        hasTime: false,
-        repeat: { current: null, taskId: 't1', editable: false },
-      }),
-    );
-    expect(screen.queryByTestId(TestIds.repeat.row)).toBeNull();
+    await present('start', true);
+    expect(screen.queryByTestId(TestIds.repeat.stopsNote)).toBeNull();
+    await present('due', false);
+    expect(screen.queryByTestId(TestIds.repeat.stopsNote)).toBeNull();
   });
 });
 

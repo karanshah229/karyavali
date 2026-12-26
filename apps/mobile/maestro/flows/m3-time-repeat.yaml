@@ -1,5 +1,5 @@
 # T20 Time spent (ux-spec 12A.13) and T21 Repeat (12A.14): log 30 minutes from Add details → the
-# T3 row and the sheet total show it; Repeat "Every day" → "Repeats …" line; completing the task
+# T3 row and the sheet total show it; the Repeat row → "Every day"; completing the task
 # creates the next one ("Next one: …" line, and a new open card on the board), History records it.
 appId: com.karyavali.app
 name: M3 - Time spent and repeat
@@ -65,44 +65,37 @@ tags:
     id: 'task.time-row'
     text: '.*30.*'
 
-# Repeat every day (sets the due date to today when there is none).
+# Repeat every day, from its own row (KD-86). It sets the due date to today when there is none.
 - scrollUntilVisible:
     element:
-      id: 'task.add-details'
-    direction: DOWN
+      id: 'task.repeat-row'
+    direction: UP
+- assertVisible:
+    id: 'task.repeat-row'
+    text: 'Repeat, Never'
 - tapOn:
-    id: 'task.add-details'
-- tapOn:
-    id: 'task.add-details-repeat'
+    id: 'task.repeat-row'
 - extendedWaitUntil:
     visible:
       id: 'repeat.screen'
     timeout: 10000
+- assertVisible:
+    id: 'repeat.sets-today-note'
 - tapOn:
     id: 'repeat.option-daily'
-- runFlow:
-    when:
-      visible:
-        id: 'repeat.done'
-    commands:
-      - tapOn:
-          id: 'repeat.done'
-- runFlow:
-    when:
-      visible:
-        id: 'date-picker.done'
-    commands:
-      - tapOn:
-          id: 'date-picker.done'
-- scrollUntilVisible:
-    element:
-      id: 'task.repeat-line'
-    direction: UP
+- extendedWaitUntil:
+    notVisible:
+      id: 'repeat.screen'
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: 'task.repeat-row'
+      text: 'Repeat, Every day'
     timeout: 20000
 - assertVisible:
-    id: 'task.repeat-line'
-    text: 'Repeats .*'
-- takeScreenshot: m3-repeat-01-line
+    id: 'task.due-row'
+    text: '.*Today.*'
+- takeScreenshot: m3-repeat-01-row
 
 # Complete → next one created.
 - scrollUntilVisible:

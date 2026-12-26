@@ -262,7 +262,7 @@ ID prefixes: O onboarding, S shell, P profile, T tasks, J projects, X search, I 
 | T18 | Linked task warning | One-time privacy warning | First Linked task into a shared project | Alert / dialog | M3 |
 | T19 | Move confirmation | Say what moving changes | T15 Move mode | Alert / dialog | M3 |
 | T20 | Time spent | Log, edit and read time entries | T3 "Add details" → "Time spent"; T3 "Time spent" row | Sheet (medium, expands) | M3 |
-| T21 | Repeat | Choose a repeat schedule | T5 "Repeat" row; T3 "Add details" → "Repeat" | Push inside the T5 sheet | M3 |
+| T21 | Repeat | Choose a repeat schedule | T3 "Repeat" row (KD-86) | Sheet (medium, expands) | M3 |
 | T22 | Custom repeat | Interval, weekdays, month mode, end | T21 "Custom" | Push inside the T5 sheet | M3 |
 | J14 | Table view | Tasks as rows, fields as columns | J3 "More ▾" → "Table" | View inside J3 | M3 |
 | J15 | Calendar view | Tasks by due date; drag to reschedule | J3 "More ▾" → "Calendar" | View inside J3 | M3 |
@@ -305,7 +305,7 @@ Further rules:
   - **Pickers and sheets that save as you go** (Date, Tags, Field options, Columns, Time spent, Add to project, Add a task, Rename group, Edit field, Edit status, Edit tag): a "Done" text action in the header. Columns keeps "Reset" as an outline button in the footer.
   - **Filter and Sort sheets** (KD-10.7, one `OptionsSheet` scaffold, 9.9): Sort sheets save as you go and take "Done" in the header; Filter sheets have the title only and the footer "Reset" · "Save filter" · "Show {n} tasks", whose primary closes.
   - **Menus** (`ActionSheet`, `OptionMenu`), the colour sheet, the Import person picker, Reactions and the explainer sheets (notifications priming, number changed): the title only; a row, a button or the scrim closes them.
-  - A step inside a sheet (Repeat, Custom repeat, Add by number) adds a back arrow before the title.
+  - A step inside a sheet (Custom repeat, Add by number) adds a back arrow before the title.
   - Menu rows use the same 16 inset as every other sheet (no 20), with muted leading icons (O4).
 - **Sheet surface (KD-10.6, audit F8).** A sheet is a raised screen: `--background` in light, `--card` in dark. Groups, fields, chips and the search field inside it use the screen's `--card` fill, which the sheet remaps one step up (white in light, `--popover` in dark), so groups need no outline and look the same as on screens (design-tokens §7.2).
 - Menu items, rows and buttons do not end in "…", also when they open another step ("Move to", "Save filter", "Share"). "…" stays only for something in progress ("Sending…"), cut-off text, and rule conditions that are half a sentence ("Priority is…") (KD-5).
@@ -1262,10 +1262,11 @@ Push; tab bar hidden. Scrollable content, nav bar on top.
 | Properties | "Project" row | Folder icon · project name; the Personal project reads "Personal", its name, as everywhere else (KD-2, owner 2026-12-18; was "No project" under D7) | → the existing "Move to project" flow (T15 move → T19 confirm, online only). Opens with only one project too: T15 shows where the task is and says there is no other (KD-2). Read-only when moving isn't allowed (Viewers, task-only people, archived) |
 | Properties (M2) | "Assignees" row | Facepile + names ("Amit, Rajesh") or "Add" | → T10. With 2+ assignees: second line "Anyone can complete" / "Everyone completes · 1 of 2 done" |
 | Properties | "Due date" row | Calendar icon · value or "Add" (muted) | → T5. Overdue value in `--destructive` + "Overdue" text |
+| Properties (M3) | "Repeat" row (KD-86: a row of its own, right under Due date) | Repeat icon · "Every week on Friday", or "Never" (muted) | → T21. People who can't edit see it only when the task repeats, and it doesn't open. None on a new task's draft; a done task shows the "Next one" line instead |
 | Properties | "Priority" row | Priority icon · "High" or "None" | → T6 menu |
 | Properties (if set) | "Tags" row (KD-4: only when the task has tags; added from "Add details") | Chips | → T7 |
 | Properties (if set) | Custom fields (M4), "Start date", "Time spent" (M3) | Value | → T5 / field editor / time sheet |
-| Add details | Row with plus icon, right under the properties (KD-28); the sections it adds (Subtasks, Checklist, Relations, Attachments) open right under it, above the notes | "Add details" | Menu: "Tags" (KD-4, first; → T7), "Subtask", "Checklist", "Start date"; (M2) "Relation", "Attachment"; (M3) "Time spent", "Repeat". Items already present are omitted (a task with tags shows its Tags row instead). Read-only people see the Tags row when tags are set, and no "Tags" item |
+| Add details | Row with plus icon, right under the properties (KD-28); the sections it adds (Subtasks, Checklist, Relations, Attachments) open right under it, above the notes | "Add details" | Menu: "Tags" (KD-4, first; → T7), "Subtask", "Checklist", "Start date"; (M2) "Relation", "Attachment"; (M3) "Time spent". Items already present are omitted (a task with tags shows its Tags row instead). Read-only people see the Tags row when tags are set, and no "Tags" item |
 | Subtasks (if any) | Header "SUBTASKS · 1 of 3" + rows (circle, title, ID) + "Add subtask" row | — | Row → pushes that task. Add → inline field (Return adds next); a new subtask starts with the project's Default assignee (J5a). Hidden at depth 3 with footnote "Subtasks can go 3 levels deep." |
 | Checklist (if any) | Header "CHECKLIST · 2 of 5" + ⋯ (editors) + rows (square checkbox, text) + "Add item" | — | Inline edit; per-item "Delete". ⋯ → "Delete checklist" → alert "Delete checklist?" / "All {n} items will be removed from this task." / "Delete" · "Cancel" (D15); History gets one removal per item. A new checklist left empty disappears when its field loses focus (tap outside / keyboard closed) |
 | Relations (M2, if any) | Header "RELATIONS" grouped: "Blocked by", "Blocks", "Relates to"; (M3) "Clones", "Cloned by" (12A.8) | Rows with status icon + title + ID | Row → push |
@@ -1276,7 +1277,7 @@ Push; tab bar hidden. Scrollable content, nav bar on top.
 
 Nothing sits below Comments / History (F-4d viii): no "Created by" footer (History has it) and no "Also shown in {n} other projects" line (History has "added this to another project"; the delete alert keeps its sentence).
 
-**Surfaces (KD-10.11, 2026-12-19; Task, New task and Linked task).** Every block of T3 is an inset rounded group (design-tokens §7.1): `--card`, radius 16 (`rounded-group`) for the Properties, Add details, the notes (shown and while editing), Subtasks, Checklist, Relations, the Comments thread and History. The sync-error, archived, "is archived, so this task won't be saved there" and invite banners are `Callout`s (§15), like the linked-task note; all of them sit at the top, under the breadcrumb and above the title (KD-28). Property rows use the shared row look: a 20 leading icon in `--muted-foreground` that grows with the text (an accent colour only when it means something: overdue, today, a priority), text 16 in from the group edge, and an inset hairline from the text column (48) between rows instead of full-width lines; Assignees, custom field rows and the Repeat / Next one lines follow the same rule. Subtask, checklist and relation rows are separated by the same inset hairline (48: after the circle, checkbox or status icon); "Add subtask" and "Add item" put the plus in the circle / checkbox column, so their text lines up with the titles. Comments sit on one `--card` group like History's entries (rows 16 in from the group edge), with "Show earlier comments" as its first row; "No comments yet." and the composer stay outside it. Section headers ("SUBTASKS · 1 of 3", "CHECKLIST · 2 of 5", "RELATIONS", "ATTACHMENTS · 2") use the `section` style (written in sentence case, uppercase on screen), text 32 from the screen edge, 24 above and 8 above their group. The order of sections is in 12.4.1.
+**Surfaces (KD-10.11, 2026-12-19; Task, New task and Linked task).** Every block of T3 is an inset rounded group (design-tokens §7.1): `--card`, radius 16 (`rounded-group`) for the Properties, Add details, the notes (shown and while editing), Subtasks, Checklist, Relations, the Comments thread and History. The sync-error, archived, "is archived, so this task won't be saved there" and invite banners are `Callout`s (§15), like the linked-task note; all of them sit at the top, under the breadcrumb and above the title (KD-28). Property rows use the shared row look: a 20 leading icon in `--muted-foreground` that grows with the text (an accent colour only when it means something: overdue, today, a priority), text 16 in from the group edge, and an inset hairline from the text column (48) between rows instead of full-width lines; Assignees, custom field rows and the Next one lines follow the same rule. Subtask, checklist and relation rows are separated by the same inset hairline (48: after the circle, checkbox or status icon); "Add subtask" and "Add item" put the plus in the circle / checkbox column, so their text lines up with the titles. Comments sit on one `--card` group like History's entries (rows 16 in from the group edge), with "Show earlier comments" as its first row; "No comments yet." and the composer stay outside it. Section headers ("SUBTASKS · 1 of 3", "CHECKLIST · 2 of 5", "RELATIONS", "ATTACHMENTS · 2") use the `section` style (written in sentence case, uppercase on screen), text 32 from the screen edge, 24 above and 8 above their group. The order of sections is in 12.4.1.
 
 History entry format: avatar 24 pt · "**You** changed **Priority** from Low to High" · relative time, absolute on long-press. Consecutive entries by the same person within 2 minutes group under one avatar. Entry types render as plain sentences (table in section 16).
 
@@ -1309,7 +1310,6 @@ One list in board order (D5: no type groups or icons). Each item: name; current 
 | Quick options | Buttons: "Today", "Tomorrow", "Next week" (next Monday), "No date" |
 | Calendar | iOS: inline UIDatePicker (calendar style). Android: Material 3 date picker embedded in the sheet |
 | Time | Toggle "Add a time" → time wheel/clock. Off by default (date-only due dates, assumption A7) |
-| (M3) | Row "Repeat" → repeat options |
 
 Selecting a quick option applies and closes. Start date after due date: inline warning "Start date is after the due date." (allowed, not blocked).
 
@@ -2611,7 +2611,7 @@ testIDs: `task.time-row`, `time.sheet`, `time.done`, `time.days-input`, `time.ho
 
 ### 12A.14 Recurring tasks: T21 Repeat, T22 Custom repeat
 
-Entry: T5 (Due date sheet only) gains a row "Repeat" · "Never" after the calendar, which pushes T21 inside the sheet (iOS nav stack in the sheet; Android replaces the sheet content with a back arrow; section 7 rule). T3 "Add details" → "Repeat" opens T5 directly on T21.
+Entry (KD-86, 2026-12-26): the "Repeat" row of T3, right under Due date, opens T21 as a sheet of its own. Before, Repeat was a row in the Due date sheet and an item of "Add details"; both are gone. Choosing an option applies it and closes the sheet; "Count from" applies and stays; "Done" closes. "Custom" replaces the content with T22, with a back arrow (section 7 rule); its "Done" applies and closes.
 
 **T21 Repeat** (single choice, labels built from the due date):
 
@@ -2638,7 +2638,7 @@ Section "COUNT FROM" (when not Never): "Due date" ✓ / "Completion date", footn
 | Ends | "Never" ✓ · "On a date" (date row) · "After a number of times" (stepper "{n} times"; this task counts as the first) |
 | Nav | Back · "Done" |
 
-**On T3, cards and rows.** The Due date row shows the date with a repeat icon and a second line "Repeats every week on Friday" (tap → T5 on T21). Cards and rows show a repeat icon right after the due date (no text; screen reader "Repeats weekly").
+**On T3, cards and rows.** The Due date row shows only the date. The Repeat row under it reads "Every week on Friday" or "Never" (screen reader "Repeat, Every week on Friday"). Cards and rows show a repeat icon right after the due date (no text; screen reader "Repeats weekly").
 
 **Completing a repeating task** (any path: circle, status, drag, last part in Everyone completes):
 1. It completes as usual.
@@ -2660,7 +2660,7 @@ Edge rules:
 
 Accessibility: T21 options are radio items; the T22 stepper is adjustable ("Every 2 weeks, adjustable"); weekday chips are checkboxes with full day names.
 
-testIDs: `date-picker.repeat-row`, `date-picker.repeat-stops-note`, `repeat.screen`, `repeat.option-{never|daily|weekdays|weekly|monthly|yearly|custom}`, `repeat.basis-{due|completion}`, `repeat.sets-today-note`, `repeat-custom.screen`, `repeat-custom.summary`, `repeat-custom.interval`, `repeat-custom.unit`, `repeat-custom.unit-{day|week|month|year}`, `repeat-custom.weekday-{mon|tue|wed|thu|fri|sat|sun}`, `repeat-custom.month-{day|weekday}`, `repeat-custom.end-{never|date|count}`, `repeat-custom.end-date`, `repeat-custom.end-count`, `repeat-custom.done`, `task.repeat-line`, `task.next-occurrence`, `task.add-details-repeat`.
+testIDs: `task.repeat-row`, `date-picker.repeat-stops-note`, `repeat.screen`, `repeat.done`, `repeat.option-{never|daily|weekdays|weekly|monthly|yearly|custom}`, `repeat.basis-{due|completion}`, `repeat.sets-today-note`, `repeat-custom.screen`, `repeat-custom.summary`, `repeat-custom.interval`, `repeat-custom.unit`, `repeat-custom.unit-{day|week|month|year}`, `repeat-custom.weekday-{mon|tue|wed|thu|fri|sat|sun}`, `repeat-custom.month-{day|weekday}`, `repeat-custom.end-{never|date|count}`, `repeat-custom.end-date`, `repeat-custom.end-count`, `repeat-custom.done`, `task.next-occurrence`.
 
 ### 12A.15 Daily summary (I7)
 
@@ -2770,8 +2770,8 @@ testIDs: `people.groups-row`, `groups.screen`, `groups.new`, `groups.row-{groupI
 | J3 Project screen | Views in the ⋯ menu "View" group (12A.9, F-5f). ⋯ adds "Add a task from another project" (Owner and Members; not on archived projects) |
 | J4 Filter and sort | "Lanes" section in Swimlanes; Group by hidden in Table and Calendar; Sort by hidden in Calendar |
 | J9 / J10 | Linked tasks listed with the layers tile; restoring a Linked task checks access again |
-| T3 Task detail | ⋯ order: "Pin", "Copy task ID", "Move to project", "Make a copy", "Show in another project", "Unassign me" (when assigned), "Archive", "Delete". The three M3 items form their own menu section (iOS inline UIMenu section; Android divider) so the menu stays scannable. "Add details" adds "Time spent" and "Repeat". Properties: "Time spent" row after Start date; repeat line under Due date. Relations: "Clones", "Cloned by" groups. (Footer removed in F-4d viii.) Presence pill in the nav bar |
-| T5 Date picker | "Repeat" row in the Due date sheet only (12A.14) |
+| T3 Task detail | ⋯ order: "Pin", "Copy task ID", "Move to project", "Make a copy", "Show in another project", "Unassign me" (when assigned), "Archive", "Delete". The three M3 items form their own menu section (iOS inline UIMenu section; Android divider) so the menu stays scannable. "Add details" adds "Time spent". Properties: "Time spent" row after Start date; "Repeat" row under Due date (KD-86). Relations: "Clones", "Cloned by" groups. (Footer removed in F-4d viii.) Presence pill in the nav bar |
+| T5 Date picker | Due date of a repeating task: footnote "Removing the date stops the repeat." (12A.14) |
 | T8 Full history | New events (16.3) appear under "All"; time entries and repeat changes also under "Field changes"; Linked-task, move and copy events under "All" only |
 | T10 People picker | "Groups" section and Group mode (12A.17) |
 | P3 People | "Groups" row (12A.17) |
@@ -3457,7 +3457,7 @@ Rule: a feature appears only in the milestone that ships it. No disabled "coming
 | Move, Copy (+ Clones relation) | M3 (12A.7, 12A.8) | T3 ⋯ → "Move to project", "Make a copy" | T15 Move mode + T19 alert; T16 sheet; "Clones" / "Cloned by" groups in Relations |
 | Table, Calendar, Swimlanes | M3 (12A.9–12A.12) | Segmented becomes "Board · List · More ▾" | J14, J15, J16 inside J3; last view remembered per project; J4 "Lanes" |
 | Time spent | M3 (12A.13) | "Add details" → "Time spent" | Row "Time spent · 2h 30m" → T20 sheet; Table column |
-| Recurring tasks | M3 (12A.14) | T5 "Repeat" row; "Add details" → "Repeat" | T21 / T22; repeat icon in card meta; "Next one" line on completed tasks |
+| Recurring tasks | M3 (12A.14) | T3 "Repeat" row (KD-86) | T21 / T22; repeat icon in card meta; "Next one" line on completed tasks |
 | Daily digest | M3 (12A.15) | P7 "Daily summary" + "Time" | Inbox row each morning (push optional, quiet); tap lands on My Tasks |
 | Presence | M3 (12A.16) | T3 nav bar: small facepile "Amit is here" | Live avatars, "Here now" menu, no extra screen |
 | Groups | M3 (12A.17) | People picker section "Groups"; P1 → People → "Groups" | P9 / P10; group rows that add several people at once; T10 Group mode |
@@ -3705,7 +3705,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | T2 | Archived project | {project} is archived, so this task won't be saved there. / Unarchive · "{title}" wasn't saved because {project} is archived. (toast) |
 | T2 | A11y labels | New task ("+") · Add another task (header "+") |
 | T3 | Rows | Due date · Priority · Tags (when set) · Assignees · Start date · Add · None |
-| T3 | Add details menu | Tags (KD-4) · Subtask · Checklist · Start date · Relation · Attachment · Time spent · Repeat |
+| T3 | Add details menu | Tags (KD-4) · Subtask · Checklist · Start date · Relation · Attachment · Time spent |
 | T3 | Placeholders | Add notes · Add subtask · Add item · Add details |
 | T3 | Section headers | Subtasks · {n} of {m} / Checklist · {n} of {m} / Relations / History |
 | T3 | Menu | Pin · Unpin · Copy task ID · Archive · Delete |
@@ -3780,7 +3780,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | Welcome card (M2) | Dormant first sign-in | {name} shared work with you · {n} people shared work with you · {name} added you to {project} · {name} assigned you {task} · {name} mentioned you on {task} · and {n} more in your Inbox · Open Inbox · Got it |
 | Invite (M2) | Share sheet texts | See the 12.13 table (project, task, general) |
 | X1 (M2) | Empty body | Find tasks and projects, including tasks shared with you. |
-| T3 (M3) | Menu / Add details | Move to project · Make a copy · Show in another project · Open original · Remove from {project} · Time spent · Repeat |
+| T3 (M3) | Menu / Add details | Move to project · Make a copy · Show in another project · Open original · Remove from {project} · Time spent |
 | T15 (M3) | Project picker | Add to another project · Move to project · Done · Search projects · Only you · {n} people · Added · Already here · You can view this project · It shows there and stays up to date. Only its own project can change it. · Everyone in the project you pick sees this task's title, status, due date and project name. · Comments, History, attachments and time spent move with it. · Added to {project} · Removed from {project} · No other projects / Make another project to move tasks into it. · Connect to the internet to move this task. |
 | T18 (M3) | Linked task warning | Show this task in {project}? / Everyone in {project} will see this task's title, status and due date, and the name of its project. Its notes, comments and people stay private. / Add · Cancel |
 | T17 (M3) | Task picker | Add a task · It shows here and stays up to date. Only its own project can change it. · Everyone in {project} sees its title, status, due date and project name. · Search tasks or IDs · Assigned to you · Recent · Tasks · Already here · You can't see the original · Search for a task in your other projects. · No tasks match "{q}" |
@@ -3796,7 +3796,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | J16 / J4 (M3) | Swimlanes | Lanes · Assignee · Priority · Tag · Unassigned · No priority · No tag · Linked tasks · Collapse all lanes · Expand all lanes |
 | T20 (M3) | Time spent | Time spent · Done · 15m · 30m · 1h · 2h · Hours · Minutes · Date · Today · Yesterday · Pick a date… · Note (optional) · What did you work on? · Log time · Total · Entries · Edit · Delete · Editing entry · Save · Log up to 24 hours at a time. · Delete this time entry? / {duration} on {date} will be removed. History keeps a record. / Delete · Cancel · Couldn't save this entry. · Try again · Waiting to sync |
 | T21 / T22 (M3) | Repeat | Repeat · Never · Every day · Every weekday · Monday to Friday · Every week on {weekday} · Every month on the {ordinal} · Every year on {date} · Custom… · Count from · Due date · Completion date · Due date keeps a fixed schedule. Completion date starts the next one from the day you finish it. · Sets the due date to today. · Repeats every {n} {unit} on {days} · Every · days · weeks · months · years · On day {n} · On the {ordinal} {weekday} · Ends · Never · On a date · After a number of times · {n} times · Done |
-| T3 (M3) | Repeat lines | Repeats {rule} · Next one: {ID} · {date} · Next one is created when you're online. · It won't repeat anymore. · Removing the date stops the repeat. |
+| T3 (M3) | Repeat row and lines | Repeat · Never · {rule} · Next one: {ID} · {date} · Next one is created when you're online. · It won't repeat anymore. · Removing the date stops the repeat. |
 | P7 (M3) | Daily summary | Daily summary / Each morning: what's due, what's overdue and what changed yesterday · Time · Skipped on days with nothing due and no updates. |
 | Inbox / push (M3) | Daily summary | Your day: {n} due today, {n} overdue, {n} updates yesterday · Overdue: {titles} · Today: {titles} and {n} more · Daily summary · {time} · {n} updates yesterday · Open your Inbox to catch up. · Notification settings |
 | T3 (M3) | Presence | {name} is here · {a} and {b} are here · {n} people are here · Here now |

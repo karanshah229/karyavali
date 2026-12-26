@@ -85,8 +85,7 @@ export function useBulkFields({ run, stop }: Options) {
           kind: 'due',
           valueMs: taskDueMs(task),
           hasTime: task.dueHasTime === true,
-          // Only for its note: "Removing the date stops the repeat."
-          repeat: { current: task.recurrence ?? null, taskId: task.id, editable: false },
+          repeats: !!task.recurrence,
         });
         return;
       }
@@ -173,7 +172,6 @@ export function useBulkFields({ run, stop }: Options) {
         <DateSheet
           ref={dateSheet}
           onApply={(_kind, valueMs, hasTime) => onDate(valueMs, hasTime)}
-          onRepeat={() => {}}
         />
         <MoveDaysSheet
           open={moving}
