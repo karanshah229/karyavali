@@ -15,6 +15,8 @@ export const hi: Translation<ProjectsStrings> = {
     subtitle: '{n} खुले · {time} अपडेट हुआ',
     subtitleOpen: '{n} खुले',
     subtitleShared: 'साझा काम · {n} खुले',
+    subtitleNoCount: '{time} अपडेट हुआ',
+    subtitleSharedNoCount: 'साझा काम',
     archivedRow: 'आर्काइव किए प्रोजेक्ट',
     pin: 'पिन करें',
     unpin: 'पिन हटाएँ',

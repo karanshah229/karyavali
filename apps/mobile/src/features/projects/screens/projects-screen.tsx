@@ -37,6 +37,7 @@ import {
   useAllProjects,
   usePinLookup,
   useOpenProjectsTasks,
+  useOpenTasksKnown,
   useSharedProjects,
   type ProjectDoc,
 } from '@/data';
@@ -106,6 +107,7 @@ export function ProjectsScreen() {
   const { pins, projects: pinnedIds } = usePinLookup();
   // Live tasks of open projects only (counts, due / mine filters): no archived listeners.
   const ownTasks = useOpenProjectsTasks();
+  const tasksKnown = useOpenTasksKnown();
   // KD-79: projects I am not a member of, but have tasks in, with only those tasks.
   const shared = useSharedProjects();
   const sharedIds = React.useMemo(
@@ -158,6 +160,12 @@ export function ProjectsScreen() {
     }
     return counts;
   }, [tasks, sharedIds]);
+
+  /** Null until the open tasks are known. A project that never had a task has none for sure. */
+  const openCountOf = (p: ProjectDoc) =>
+    tasksKnown(p.id) || (!sharedIds.has(p.id) && p.nextNumber <= 1)
+      ? (openCounts.get(p.id) ?? 0)
+      : null;
 
   const sections: Section[] = React.useMemo(() => {
     const pinnedOrder = pins.filter((p) => p.kind === 'project').map((p) => p.projectId);
@@ -404,7 +412,7 @@ export function ProjectsScreen() {
               last={index === section.data.length - 1}
               pinned={pinnedIds.has(item.id)}
               shared={sharedIds.has(item.id)}
-              openCount={openCounts.get(item.id) ?? 0}
+              openCount={openCountOf(item)}
               now={now}
               onPress={() => router.push(projectHref(item.id))}
               onLongPress={() => setMenuFor(item)}
@@ -498,7 +506,8 @@ type ProjectRowProps = {
   pinned: boolean;
   /** I only have tasks in it (KD-79): person icon, no people, "Pin" as its only menu item. */
   shared: boolean;
-  openCount: number;
+  /** Null: not known yet, so the row shows no number. */
+  openCount: number | null;
   now: number;
   onPress(): void;
   onLongPress(): void;
@@ -516,11 +525,38 @@ const ProjectRow = React.memo(function ProjectRow({
   onLongPress,
 }: ProjectRowProps) {
   const updated = millis(project.updatedAt);
-  const subtitle = shared
-    ? fmt(PS.list.subtitleShared, { n: openCount })
-    : updated
-      ? fmt(PS.list.subtitle, { n: openCount, time: relativeTime(updated, now) })
-      : fmt(PS.list.subtitleOpen, { n: openCount });
+  const time = updated ? relativeTime(updated, now) : '';
+  const withCount = (n: number) =>
+    shared
+      ? fmt(PS.list.subtitleShared, { n })
+      : updated
+        ? fmt(PS.list.subtitle, { n, time })
+        : fmt(PS.list.subtitleOpen, { n });
+  const subtitle =
+    openCount !== null
+      ? withCount(openCount)
+      : shared
+        ? PS.list.subtitleSharedNoCount
+        : updated
+          ? fmt(PS.list.subtitleNoCount, { time })
+          : '';
+  const subtitleText =
+    openCount !== null ? (
+      <Text variant="muted" className="shrink">
+        {subtitle}
+      </Text>
+    ) : (
+      // Takes the room of the text with a number (two lines with large text), so that nothing
+      // moves when the number comes.
+      <View className="shrink">
+        <Text variant="muted" className="opacity-0" aria-hidden>
+          {withCount(0)}
+        </Text>
+        <Text variant="muted" className="absolute inset-x-0 top-0">
+          {subtitle}
+        </Text>
+      </View>
+    );
   return (
     <GroupItem position={groupPosition(!first, !last)} inset={PROJECT_ROW_TEXT_INSET}>
       <Pressable
@@ -548,12 +584,10 @@ const ProjectRow = React.memo(function ProjectRow({
               className="flex-row items-center gap-1"
             >
               <Icon as={UserRound} size="sm" scaleWithText className="text-muted-foreground" />
-              <Text variant="muted" className="shrink">
-                {subtitle}
-              </Text>
+              {subtitleText}
             </View>
           ) : (
-            <Text variant="muted">{subtitle}</Text>
+            subtitleText
           )}
         </View>
         {!shared && !project.personal && project.memberIds.length >= 2 ? (
