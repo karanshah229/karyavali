@@ -4,6 +4,7 @@ import { diffRelation, resolveActor } from '../audit/diff';
 import { taskAuditEntries } from '../audit/service';
 import { db } from '../lib/admin';
 import { retried } from '../lib/events';
+import { anyDeleted, dropOrphan, settleRelation } from '../collab/deleted-relations';
 import { mirrorRelation, recomputeBlockers, taskNaming } from '../collab/service';
 
 /**
@@ -11,7 +12,8 @@ import { mirrorRelation, recomputeBlockers, taskNaming } from '../collab/service
  * 1. write the inverse on the other task (so both show it); when the other
  *    side already matches, this write is the Function's own echo;
  * 2. with it, History on both tasks, each phrased from its side;
- * 3. blockedByIds / openBlockerIds / openBlockerCount on this task (the echo does the other).
+ * 3. blockedByIds / openBlockerIds / openBlockerCount on this task (the echo does the other);
+ * 4. KD-85: off again when one of the tasks is deleted (made or mirrored just after that).
  */
 export const onRelationWrite = onDocumentWritten(
   { document: 'projects/{projectId}/tasks/{taskId}/links/{relationId}', retry: true },
@@ -19,9 +21,20 @@ export const onRelationWrite = onDocumentWritten(
     const { projectId, taskId } = event.params;
     const before = event.data?.before.data() ?? null;
     const after = event.data?.after.data() ?? null;
-    if (!after) return; // hard deletes are Admin-only; nothing to mirror
     const firestore = db();
     const self = { projectId, taskId };
+    if (!after) {
+      // Hard deletes are Admin-only; nothing to mirror. KD-85: with its task gone, the other side goes
+      // (with the task still there, the task's own event does it).
+      if (!before) return;
+      await dropOrphan(firestore, self, {
+        projectId: String(before.otherProjectId),
+        taskId: String(before.otherTaskId),
+      });
+      // This side can be the one that was dropped: a blocker that is gone doesn't count.
+      if (before.type === 'blocked_by') await recomputeBlockers(firestore, self);
+      return;
+    }
     const other = { projectId: String(after.otherProjectId), taskId: String(after.otherTaskId) };
 
     const changed = await mirrorRelation(firestore, self, after, async () => {
@@ -50,6 +63,9 @@ export const onRelationWrite = onDocumentWritten(
       ];
     });
     // Each side's own event (this one, and the echo of the write above) counts its blockers.
+    // A delete that comes after this look settles its relations itself.
+    if (after.deletedAt == null && (await anyDeleted(firestore, self, other)))
+      await settleRelation(firestore, self, other);
     await recomputeBlockers(firestore, self);
     if (!changed) return;
     logger.debug('relation synced', {
