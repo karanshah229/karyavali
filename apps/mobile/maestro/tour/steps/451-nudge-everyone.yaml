@@ -33,6 +33,36 @@ appId: com.karyavali.app
 - extendedWaitUntil:
     visible:
       id: 'project.menu-nudge-everyone'
+    timeout: 15000
+# A seed that stopped half-way left the task without a person: add them now.
+- runFlow:
+    when:
+      visible: '.*No open tasks with someone to nudge.*'
+    commands:
+      - back
+      - extendedWaitUntil:
+          notVisible:
+            id: 'project.menu'
+          timeout: 10000
+      - runFlow:
+          file: ../../subflows/m1/open-task.yaml
+          env:
+            TITLE: 'Call the plumber'
+      - runFlow:
+          file: ../../subflows/kd49/tour-nudge-assign.yaml
+          env:
+            PHONE: ${PHONE_2}
+            PERSON: 'Tour helper'
+      - back
+      - extendedWaitUntil:
+          visible:
+            id: 'project.screen'
+          timeout: 20000
+      - tapOn:
+          id: 'project.more-button'
+- extendedWaitUntil:
+    visible:
+      id: 'project.menu-nudge-everyone'
       enabled: true
     timeout: 15000
 - tapOn:

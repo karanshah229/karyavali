@@ -1,0 +1,8 @@
+# KD-72 by hand: change accounts again and again; signing in must never leave a blank app.
+appId: com.karyavali.app
+---
+- repeat:
+    times: 4
+    commands:
+      - runFlow: ../subflows/as-user-2.yaml
+      - runFlow: ../subflows/as-user-1.yaml

@@ -25,34 +25,11 @@ appId: com.karyavali.app
           file: ../m1/open-task.yaml
           env:
             TITLE: ${TITLE}
-      - tapOn:
-          id: 'task.assignees-row'
-      - extendedWaitUntil:
-          visible:
-            id: 'people-picker.sheet'
-          timeout: 15000
-      # Contacts are off on the tour user: add the person by number.
-      - tapOn:
-          id: 'people-picker.add-by-number'
-      - extendedWaitUntil:
-          visible:
-            id: 'people-picker.number-input'
-          timeout: 10000
-      - tapOn:
-          id: 'people-picker.number-input'
-      - inputText: ${PHONE}
-      - tapOn:
-          id: 'people-picker.name-input'
-      - inputText: ${PERSON}
-      - tapOn:
-          id: 'people-picker.number-add'
-      - tapOn:
-          id: 'people-picker.done'
-      - extendedWaitUntil:
-          visible:
-            id: 'task.assignees-row'
-            text: 'Assignees: .*${PERSON}.*'
-          timeout: 30000
+      - runFlow:
+          file: tour-nudge-assign.yaml
+          env:
+            PHONE: ${PHONE}
+            PERSON: ${PERSON}
       - back
       - back
 - extendedWaitUntil:
