@@ -91,6 +91,7 @@ import { useNudgeEveryone } from '@/features/tasks/hooks/use-nudge-everyone';
 import { newTaskHref } from '@/features/tasks/new-task';
 import { useDocumentTitle } from '@/hooks/use-document-title';
 import { useRouter } from '@/hooks/use-router';
+import { useStableCallback } from '@/hooks/use-stable-callback';
 import { S, fmt, plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
@@ -405,15 +406,13 @@ function MemberProjectScreen() {
   });
 
   // While selecting, whatever would open, complete or show the menu of a task only ticks it.
-  const onAction = React.useCallback(
-    (task: TaskDoc, action: CardAction) => {
-      if (!selection.active) actions.handle(task, action);
-      else if (action.kind === 'open') selection.toggle(selectionKey(task), action.range);
-      else if (action.kind === 'complete') selection.toggle(selectionKey(task));
-      else selection.start(selectionKey(task));
-    },
-    [actions, selection],
-  );
+  // Stable, so opening a menu does not redraw every row and card (KD-92).
+  const onAction = useStableCallback((task: TaskDoc, action: CardAction) => {
+    if (!selection.active) actions.handle(task, action);
+    else if (action.kind === 'open') selection.toggle(selectionKey(task), action.range);
+    else if (action.kind === 'complete') selection.toggle(selectionKey(task));
+    else selection.start(selectionKey(task));
+  });
 
   const onDrop = React.useCallback(
     (task: TaskDoc, columnId: string, index: number) => {
