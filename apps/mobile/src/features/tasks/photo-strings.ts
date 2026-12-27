@@ -27,6 +27,8 @@ const en = {
     choose: 'Choose photo',
     without: 'Complete without a photo',
   },
+  preparing: 'Preparing your photo…',
+  notPrepared: "Your photo couldn't be prepared, so the task isn't finished. Try again.",
   sent: 'Sending your photo. The task is done once it has arrived.',
   sentPart: 'Sending your photo. Your part is done once it has arrived.',
   sentApprover: 'Sending your photo. The approver is asked once it has arrived.',

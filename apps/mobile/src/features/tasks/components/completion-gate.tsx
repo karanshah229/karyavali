@@ -27,6 +27,7 @@ import { useAuthStore } from '@/stores/auth';
 import { APS } from '../approval-strings';
 import { CS } from '../collab-strings';
 import { useAttachmentPicker } from './attachments/use-attachment-picker';
+import { beginPhoto, endPhoto, isPreparingPhoto } from '../data/photo-preparing';
 import * as actions from '../data/task-actions';
 import { blockedBody, notDoneLine, type BlockerInfo } from '../domain/collab-text';
 import {
@@ -221,31 +222,50 @@ type PhotoRequest = {
   onSent(): void;
 };
 
+const photoToastId = (task: TaskDoc) => `photo-${task.projectId}-${task.id}`;
+
 /** KD-91 "Add a photo to finish": the sheet, the camera or the gallery, then the write. */
 function usePhotoToFinish(): { ask(request: PhotoRequest): void; element: React.ReactElement } {
   const [open, setOpen] = React.useState(false);
   const [request, setRequest] = React.useState<PhotoRequest | null>(null);
   const picker = useAttachmentPicker();
 
-  const ask = React.useCallback(
-    (next: PhotoRequest) =>
-      // From a menu that is still closing (the Status menu, a card's menu).
-      runAfterSheetsClose(() => {
-        setRequest(next);
-        setOpen(true);
-      }),
-    [],
-  );
+  const ask = React.useCallback((next: PhotoRequest) => {
+    if (isPreparingPhoto(next.task)) return;
+    // From a menu that is still closing (the Status menu, a card's menu).
+    runAfterSheetsClose(() => {
+      setRequest(next);
+      setOpen(true);
+    });
+  }, []);
 
   const take = async (source: 'camera' | 'photos') => {
     if (!request) return;
-    const { files, errors } = await picker.pickWithErrors(source, 1);
-    const [file] = files;
-    if (file) {
-      actions.finishWithPhoto(request.task, file);
-      toast(request.sent);
-      request.onSent();
-    } else if (errors[0]) toast(errors[0]);
+    const { task } = request;
+    // One toast that changes: preparing a camera photo takes seconds, on whatever screen they are.
+    const id = photoToastId(task);
+    const say = (text: string) => toast(text, { id, duration: 4000 });
+    let begun = false;
+    let second = false;
+    const { files, errors, failed } = await picker.pickWithErrors(source, 1, () => {
+      begun = beginPhoto(task);
+      second = !begun;
+      if (begun) toast(PHS.preparing, { id, duration: Infinity });
+    });
+    if (second) return;
+    try {
+      const [file] = files;
+      if (file) {
+        actions.finishWithPhoto(task, file);
+        say(request.sent);
+        request.onSent();
+      } else if (failed) say(PHS.notPrepared);
+      else if (errors[0]) say(errors[0]);
+    } catch {
+      say(PHS.notPrepared);
+    } finally {
+      if (begun) endPhoto(task);
+    }
   };
 
   const element = (
@@ -312,6 +332,11 @@ export function useTaskCompletion() {
       opts: CompletionOpts & { onCancel?: () => void },
       write: () => void,
     ) => {
+      if (isPreparingPhoto(task)) {
+        opts.onCancel?.();
+        toast(PHS.preparing, { id: photoToastId(task), duration: Infinity });
+        return;
+      }
       const step: PhotoStep | null = photoStep(task, pid, project, action);
       if (step === 'theirs') {
         opts.onCancel?.();

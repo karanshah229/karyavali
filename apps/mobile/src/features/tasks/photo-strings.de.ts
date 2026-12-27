@@ -25,6 +25,9 @@ export const de: Translation<PhotoStrings> = {
     choose: 'Foto auswählen',
     without: 'Ohne Foto erledigen',
   },
+  preparing: 'Dein Foto wird vorbereitet…',
+  notPrepared:
+    'Dein Foto konnte nicht vorbereitet werden, deshalb ist die Aufgabe nicht erledigt. Versuche es noch einmal.',
   sent: 'Dein Foto wird gesendet. Danach ist die Aufgabe erledigt.',
   sentPart: 'Dein Foto wird gesendet. Danach ist dein Teil erledigt.',
   sentApprover: 'Dein Foto wird gesendet. Danach wird die Freigabe angefragt.',

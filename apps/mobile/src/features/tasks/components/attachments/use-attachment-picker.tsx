@@ -20,21 +20,25 @@ export function useAttachmentPicker() {
   const [busy, setBusy] = React.useState(false);
   useInProgress(busy);
 
-  const pickWithErrors = React.useCallback(async (source: PickSource, max?: number) => {
-    setErrors([]);
-    setBusy(true);
-    try {
-      const outcome = await pickAttachments(source, max);
-      if (outcome.cameraDenied) setCameraOff(true);
-      const lines = rejectionLines(outcome.rejected);
-      setErrors(lines);
-      return { files: outcome.files, errors: lines };
-    } catch {
-      return { files: [] as PreparedFile[], errors: [] };
-    } finally {
-      setBusy(false);
-    }
-  }, []);
+  const pickWithErrors = React.useCallback(
+    async (source: PickSource, max?: number, onPicked?: () => void) => {
+      setErrors([]);
+      setBusy(true);
+      try {
+        const outcome = await pickAttachments(source, max, onPicked);
+        if (outcome.cameraDenied) setCameraOff(true);
+        const lines = rejectionLines(outcome.rejected);
+        setErrors(lines);
+        const failed = outcome.rejected.some((r) => r.reason === 'failed');
+        return { files: outcome.files, errors: lines, failed };
+      } catch {
+        return { files: [] as PreparedFile[], errors: [], failed: true };
+      } finally {
+        setBusy(false);
+      }
+    },
+    [],
+  );
   const pick = React.useCallback(
     async (source: PickSource, max?: number) => (await pickWithErrors(source, max)).files,
     [pickWithErrors],
@@ -54,7 +58,10 @@ export function useAttachmentPicker() {
 
   return {
     pick,
-    /** With the lines about files that were refused, for a place that does not show `errors`. */
+    /**
+     * With the lines about files that were refused, for a place that does not show `errors`;
+     * `failed`: something went wrong, rather than a file being refused or nothing chosen.
+     */
     pickWithErrors,
     errors,
     busy,

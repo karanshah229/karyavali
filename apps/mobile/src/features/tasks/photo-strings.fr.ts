@@ -25,6 +25,8 @@ export const fr: Translation<PhotoStrings> = {
     choose: 'Choisir une photo',
     without: 'Terminer sans photo',
   },
+  preparing: 'Préparation de votre photo…',
+  notPrepared: "Votre photo n'a pas pu être préparée, la tâche n'est donc pas terminée. Réessayez.",
   sent: "Photo en cours d'envoi. La tâche est terminée dès son arrivée.",
   sentPart: "Photo en cours d'envoi. Votre partie est terminée dès son arrivée.",
   sentApprover: "Photo en cours d'envoi. L'approbation est demandée dès son arrivée.",
