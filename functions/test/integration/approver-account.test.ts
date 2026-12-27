@@ -155,6 +155,9 @@ describe('naming someone on the account', () => {
   it('is copied to every project the person owns, and told once', async () => {
     await setAccount(owner, ravi.pid);
     await Promise.all([HOME, SHOP, CLUB, `personal_${owner.pid}`].map((p) => copied(p, ravi.pid)));
+    // In one write, so that the Owner's phone reads its list of projects again only once.
+    const written = await db.getAll(...[HOME, SHOP, CLUB].map((p) => db.doc(`projects/${p}`)));
+    expect(new Set(written.map((d) => d.updateTime?.toMillis())).size).toBe(1);
     const rows = await toldTimes(ravi, 1);
     expect(rows).toMatchObject([{ projectId: HOME, taskId: null, actorIds: [] }]);
     expect((rows[0]?.meta as Doc).projectCount).toBeUndefined();

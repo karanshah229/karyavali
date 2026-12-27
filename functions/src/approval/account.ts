@@ -40,7 +40,7 @@ export async function ownerApproverField(
 }
 
 /**
- * Bring a project's copy in step with its Owner's account. `byOwner`: they changed it themselves,
+ * Bring one project's copy in step with its Owner's account. `byOwner`: they changed it themselves,
  * so what follows is signed by them (History, finished tasks) and not told to them.
  */
 export async function syncOwnerApprover(
@@ -65,6 +65,35 @@ export async function syncOwnerApprover(
   });
 }
 
+/**
+ * Projects written together. Every phone and browser of the Owner reads its whole list of projects
+ * again after each write: 658 projects written one by one kept a phone busy for 100 seconds.
+ */
+const AT_ONCE = 100;
+
+/** `syncOwnerApprover` for many projects of one person, in one write. */
+async function syncOwnedProjects(
+  db: Firestore,
+  ownerId: string,
+  projects: readonly DocumentSnapshot[],
+  byOwner: boolean,
+): Promise<void> {
+  await db.runTransaction(async (tx) => {
+    const { ownerApprover } = await ownerApproverField(db, tx, ownerId);
+    const named = typeof ownerApprover === 'string' ? ownerApprover : null;
+    for (const snap of await tx.getAll(...projects.map((p) => p.ref))) {
+      const project = snap.data();
+      // Handed over since: the transfer took the new Owner's setting.
+      if (!project || projectGoing(project) || project.ownerId !== ownerId) continue;
+      if ((project.ownerApprover ?? null) === named) continue;
+      tx.update(snap.ref, {
+        ownerApprover,
+        lastModifiedBy: byOwner ? ownerId : FieldValue.delete(),
+      });
+    }
+  });
+}
+
 /** Did the person change it in the app? The server's own changes leave `updatedAt` as it is. */
 const byThePerson = (before: Doc | null, after: Doc | null): boolean =>
   !valuesEqual(before?.updatedAt ?? null, after?.updatedAt ?? null);
@@ -83,7 +112,8 @@ export async function onAccountApprover(
   if (accountApproverOf(before) === named) return;
   const byOwner = byThePerson(before, after);
   const owned = await db.collection(COL.projects).where('ownerId', '==', personId).get();
-  await inGroups(owned.docs, (p) => syncOwnerApprover(db, p.id, byOwner));
+  for (let i = 0; i < owned.docs.length; i += AT_ONCE)
+    await syncOwnedProjects(db, personId, owned.docs.slice(i, i + AT_ONCE), byOwner);
 
   if (!named || (byOwner && named === personId)) return;
   // Changed again since: that change's own event tells.
