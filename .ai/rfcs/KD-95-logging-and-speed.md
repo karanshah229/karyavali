@@ -36,20 +36,18 @@ traces like we would on New Relic or PostHog? Are we logging the correct amount 
 The pattern fits a server that starts from zero after a quiet time, which takes 2 to 3 seconds. With few testers most calls may
 be such a first call. That is a guess until slice 1 measures it on the live app.
 
-**Seen on the live web app** on 2026-12-27, in an account with five projects, while the computer was also building the app:
+**The web app on the test project,** 2026-12-27, opening one task, in an account with 18 projects:
 
-| When | A sent comment shows after |
-|---|---|
-| Right after opening the page | More than 4 seconds, twice. One was not stored after 6 seconds |
-| Once the page had settled | 0.1 seconds |
+| | Fast computer | Slowed down 6 times |
+|---|---|---|
+| The task shows after | 1.4 to 1.6 s | 4.1 to 5.4 s |
+| A comment sent right away shows after | under 0.2 s | 0.3 to 1.3 s |
+| A comment sent later shows after | under 0.1 s | 0.1 to 0.4 s |
 
-In one load the page was blocked for 9.8 of its first 25 seconds, once for 1.2 seconds in a row. On the
-test project, with 18 projects and the computer less busy, the same page shows in 1.4 seconds, is never blocked for longer than
-0.06 seconds and answers a tap at once. So the cause is not known yet. The app also loads all 2,151 icon files of its icon
-package at every start, 30 % of the web app's code, and uses about 130 of them. That costs download time and is fixed apart from
-this plan, but it doesn't explain the blocked seconds.
+A second open tab makes no difference. On the slow setting the time is spread over drawing, reading the stored data and starting
+the app, with no single cause. So slow devices may explain what testers see, but only measurements from their devices can tell.
 
-Otherwise a change you make yourself shows at once, before the server answers. So "slow task updates" can mean three things: the app is
+A change you make yourself shows at once, before the server answers. So "slow task updates" can mean three things: the app is
 slow to draw, the other person sees it late, or something the server adds (numbers, counts, notifications) comes late. The
 measurements below tell them apart.
 
