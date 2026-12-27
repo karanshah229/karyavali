@@ -1671,6 +1671,41 @@ try {
         .waitFor({ state: 'detached' });
     }).catch(() => (failed = true));
   if (page && !failed)
+    await step('a slow start keeps the person signed in (KD-95)', async () => {
+      // Firebase gives up on the browser's storage after two tries of 2.5 seconds; here it takes 7, once.
+      const slow = await page.context().newPage();
+      await slow.addInitScript(() => {
+        if (sessionStorage.getItem('test.slow')) return;
+        sessionStorage.setItem('test.slow', '1');
+        let until = 0;
+        const success = Object.getOwnPropertyDescriptor(IDBRequest.prototype, 'onsuccess');
+        const add = EventTarget.prototype.addEventListener;
+        const late = (fn) => {
+          until ||= Date.now() + 7000;
+          return function (event) {
+            setTimeout(() => fn.call(this, event), Math.max(0, until - Date.now()));
+          };
+        };
+        IDBOpenDBRequest.prototype.addEventListener = function (type, fn, options) {
+          return add.call(this, type, type === 'success' ? late(fn) : fn, options);
+        };
+        Object.defineProperty(IDBOpenDBRequest.prototype, 'onsuccess', {
+          configurable: true,
+          get: success.get,
+          set(fn) {
+            success.set.call(this, fn && late(fn));
+          },
+        });
+      });
+      let welcome = false;
+      slow.on('framenavigated', (f) => (welcome ||= f.url().endsWith('/welcome')));
+      await slow.goto(`${server.url}/projects`);
+      await slow.getByTestId('projects.new-project').filter({ visible: true }).first().waitFor();
+      assert.equal(welcome, false, 'the Welcome page came first');
+      assert.equal(await slow.evaluate(() => performance.navigation.type), 1, 'loaded again');
+      await slow.close();
+    }).catch(() => (failed = true));
+  if (page && !failed)
     await step('sign out clears the data in this browser', async () => {
       await page.goto(`${server.url}/profile`);
       await id('profile.sign-out').click();
