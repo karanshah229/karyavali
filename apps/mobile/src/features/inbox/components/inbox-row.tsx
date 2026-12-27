@@ -187,15 +187,19 @@ export const InboxRow = React.memo(function InboxRow({
               </Text>
             ))}
           </Text>
-          {excerpt ? (
-            <Text
-              variant="footnote"
-              className="text-muted-foreground"
-              numberOfLines={digest ? 3 : 2}
-            >
-              {excerpt}
-            </Text>
-          ) : null}
+          {/* The daily summary has a line for each kind: a long one never pushes the next out. */}
+          {(digest ? (excerpt ?? '').split('\n') : [excerpt]).map((line) =>
+            line ? (
+              <Text
+                key={line}
+                variant="footnote"
+                className="text-muted-foreground"
+                numberOfLines={2}
+              >
+                {line}
+              </Text>
+            ) : null,
+          )}
           <View className="flex-row items-center gap-1.5">
             {projectName ? (
               <>

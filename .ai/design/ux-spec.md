@@ -2773,7 +2773,7 @@ On by default (KD-42): a new account is scheduled at sign-up for 8:00 in its tim
 
 **What it holds** (computed at your time, in your time zone): open tasks due today and overdue among your tasks (assigned to you, or unassigned and created by you; task-only tasks included; Linked tasks excluded), the finished tasks that wait for **your** approval (KD-91; due or not, in projects that aren't archived; never what someone else approves), and the number of Inbox rows from yesterday that are still unread (rows you already read are not "updates" to catch up on).
 
-**Inbox row.** System row with a sun icon tile. Sentence: "**Your day**: 3 due today, 2 overdue" (+ ", 1 to approve" and ", 5 updates yesterday"; parts at zero are left out). Excerpt, up to 3 lines: "Overdue: Pay rent" / "Today: Buy router, Call electrician and 1 more" / "To approve: Paint the wall". Meta line: "Daily summary · 8:00". Never merges with other rows.
+**Inbox row.** System row with a sun icon tile. Sentence: "**Your day**: 3 due today, 2 overdue" (+ ", 1 to approve" and ", 5 updates yesterday"; parts at zero are left out). Excerpt, up to 3 lines: "Overdue: Pay rent" / "Today: Buy router, Call electrician and 1 more" / "To approve: Paint the wall". Each may wrap once, so a long one never pushes out the next. Meta line: "Daily summary · 8:00". Never merges with other rows.
 
 | Interaction | Result |
 |---|---|
