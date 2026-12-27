@@ -1,9 +1,34 @@
-// Used by build-android-release.mjs (KD-69): keeps this project's Gradle build cache in its own
-// folder instead of the Gradle user home, which other projects share.
-gradle.settingsEvaluated { settings ->
-    settings.buildCache {
-        local {
-            directory = new File(System.getenv('KARYAVALI_GRADLE_CACHE_DIR'))
+// Used by build-android-release.mjs (KD-69), with the environment build-cache.mjs sets.
+
+// This project's Gradle build cache in its own folder instead of the Gradle user home, which other
+// projects share.
+if (System.getenv('KARYAVALI_GRADLE_CACHE_DIR')) {
+    gradle.settingsEvaluated { settings ->
+        settings.buildCache {
+            local {
+                directory = new File(System.getenv('KARYAVALI_GRADLE_CACHE_DIR'))
+            }
+        }
+    }
+}
+
+// ccache in front of the C++ compiler. Not for these two: CMake writes the worktree's path into their
+// precompiled headers, so no file is ever found again from another worktree, and a miss takes about
+// twice as long as compiling without ccache.
+def withoutCcache = ['react-native-reanimated', 'react-native-worklets']
+def launcher = System.getenv('KARYAVALI_CCACHE_LAUNCHER')
+if (launcher) {
+    gradle.allprojects { project ->
+        if (project.name in withoutCcache) return
+        ['com.android.application', 'com.android.library'].each { plugin ->
+            project.plugins.withId(plugin) {
+                project.extensions.getByName('androidComponents').finalizeDsl { android ->
+                    android.defaultConfig.externalNativeBuild.cmake.arguments.addAll([
+                        "-DCMAKE_C_COMPILER_LAUNCHER=${launcher}".toString(),
+                        "-DCMAKE_CXX_COMPILER_LAUNCHER=${launcher}".toString(),
+                    ])
+                }
+            }
         }
     }
 }

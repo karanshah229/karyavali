@@ -61,7 +61,7 @@ export function buildCache({ repoRoot, env = process.env, log = () => {} }) {
     mkdirSync(dir, { recursive: true });
     const { deleted } = pruneOldest(dir, MAX_GRADLE_BYTES);
     if (deleted) log(`Gradle build cache was full: deleted the ${deleted} oldest results.`);
-    gradleArgs.push('--build-cache', '--init-script', path.join(here, 'build-cache.init.gradle'));
+    gradleArgs.push('--build-cache');
     extraEnv.KARYAVALI_GRADLE_CACHE_DIR = dir;
     log(`Gradle build cache: ${dir}`);
   }
@@ -75,15 +75,17 @@ export function buildCache({ repoRoot, env = process.env, log = () => {} }) {
       const statsLog = path.join(dir, `stats-${process.pid}.log`);
       const launcher = ccache.replace(/\\/g, '/');
       Object.assign(extraEnv, {
-        CMAKE_C_COMPILER_LAUNCHER: launcher,
-        CMAKE_CXX_COMPILER_LAUNCHER: launcher,
+        // build-cache.init.gradle puts it in front of the compiler, per library.
+        KARYAVALI_CCACHE_LAUNCHER: launcher,
         CCACHE_DIR: dir,
         CCACHE_MAXSIZE: MAX_CCACHE_SIZE,
         CCACHE_STATSLOG: statsLog,
+        // Finds the included files in the compiler's own list: a miss costs less.
+        CCACHE_DEPEND: '1',
         // Hits from another worktree: paths inside the repository count as relative.
         CCACHE_BASEDIR: repoRoot,
         CCACHE_NOHASHDIR: '1',
-        // Precompiled headers (expo-modules-core, reanimated, worklets); ccache manual,
+        // Precompiled headers (expo-modules-core); ccache manual,
         // "Precompiled headers", and expo-modules-core/android/cmake/pch-ccache.cmake.
         CCACHE_PCH_EXTSUM: '1',
         CCACHE_SLOPPINESS: 'pch_defines,time_macros,include_file_mtime,include_file_ctime',
@@ -102,6 +104,8 @@ export function buildCache({ repoRoot, env = process.env, log = () => {} }) {
       log(`ccache not found at ${ccache}; C++ is compiled without it (apps/mobile/README.md).`);
     }
   }
+  if (Object.keys(extraEnv).length)
+    gradleArgs.push('--init-script', path.join(here, 'build-cache.init.gradle'));
   return { gradleArgs, env: extraEnv, report: () => reports.forEach((run) => run()) };
 }
 
