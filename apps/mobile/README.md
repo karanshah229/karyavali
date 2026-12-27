@@ -90,6 +90,9 @@ builds are not affected (`scripts/build-cache.mjs`, `scripts/build-cache.init.gr
 | Gradle build cache | `gradle/` | compiled Kotlin and Java, resources, code shrinking | 5 GB, oldest results go first; unused ones after 7 days |
 | ccache (optional) | `ccache/` | compiled C++ | 5 GB, set in ccache |
 
+Prod bundle on the owner's laptop, December 2026: repeat 27.5 → 13.5 minutes, new worktree 41 → 23,
+empty caches 50 → 49. The caches took about 600 MB.
+
 - **Clear them:** delete `~/.karyavali/build-cache` while no build runs. The next build is slower and
   fills it again. Don't delete `~/.karyavali` itself: it holds the upload key.
 - **Turn them off** for one build: `KARYAVALI_BUILD_CACHE=off` (or `gradle` / `ccache` to keep only
