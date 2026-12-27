@@ -1,6 +1,6 @@
 # KD-96 · Look into someone's account to help them
 
-**Task:** KD-96 (subtask of KD-95) · **Status:** In review · **Started:** 2026-12-27 · **PR:** (link) · **Approved:** (date)
+**Task:** KD-96 (subtask of KD-95) · **Status:** In review · **Started:** 2026-12-27 · **PR:** [#107](https://github.com/karanshah229/karyavali/pull/107) · **Approved:** (date)
 
 You can open Karyavali as someone else sees it, without their code, to find out what is wrong and later to fix it. This is
 usually called "impersonation" or "log in as". Here it is called **Help session**. The person allows it, it ends by itself, and
