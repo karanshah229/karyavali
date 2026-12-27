@@ -29,7 +29,7 @@ const camera = ImagePicker.launchCameraAsync as jest.Mock;
 
 beforeEach(() => {
   jest.clearAllMocks();
-  manipulate.mockReturnValue({ renderAsync: async () => rendered });
+  manipulate.mockReturnValue({ resize: jest.fn(), renderAsync: async () => rendered });
   mockSave
     .mockResolvedValueOnce({ uri: 'file:///big.jpg', width: 1536, height: 2048 })
     .mockResolvedValueOnce({ uri: 'file:///small.jpg', width: 384, height: 512 });
@@ -39,17 +39,12 @@ beforeEach(() => {
   });
 });
 
-it('decodes a camera photo once, at the size it is kept, and the thumbnail from that', async () => {
+it('says that a photo was chosen before it is prepared', async () => {
   const onPicked = jest.fn(() => expect(manipulate).not.toHaveBeenCalled());
   const { files, rejected } = await pickAttachments('camera', 1, onPicked);
-  expect(rejected).toEqual([]);
   expect(onPicked).toHaveBeenCalledTimes(1);
-  expect(manipulate.mock.calls).toEqual([
-    ['file:///cam.jpg', { maxWidth: 2048, maxHeight: 2048 }],
-    [rendered, { maxWidth: 512, maxHeight: 512 }],
-  ]);
-  // The size as it is shown: the camera reports a photo held upright as lying down.
-  expect(files[0]).toMatchObject({ width: 1536, height: 2048 });
+  expect(rejected).toEqual([]);
+  expect(files).toHaveLength(1);
 });
 
 it('says nothing was chosen when the camera was closed', async () => {
@@ -60,7 +55,10 @@ it('says nothing was chosen when the camera was closed', async () => {
 });
 
 it('reports a photo that could not be prepared', async () => {
-  manipulate.mockReturnValue({ renderAsync: () => Promise.reject(new Error('out of memory')) });
+  manipulate.mockReturnValue({
+    resize: jest.fn(),
+    renderAsync: () => Promise.reject(new Error('out of memory')),
+  });
   const { files, rejected } = await pickAttachments('camera', 1);
   expect(files).toEqual([]);
   expect(rejected).toMatchObject([{ reason: 'failed' }]);

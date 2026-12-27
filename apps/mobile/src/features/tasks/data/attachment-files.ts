@@ -4,13 +4,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform, Share } from 'react-native';
 
-import {
-  IMAGE_JPEG_QUALITY,
-  IMAGE_MAX_EDGE,
-  MAX_PHOTOS_PER_PICK,
-  THUMB_MAX_EDGE,
-  isImageMime,
-} from '@karyavali/shared';
+import { IMAGE_JPEG_QUALITY, MAX_PHOTOS_PER_PICK, isImageMime } from '@karyavali/shared';
 
 import type { PreparedFile } from '@/data/attachments';
 
@@ -20,6 +14,7 @@ import {
   mimeOf,
   nameOf,
   precheck,
+  resizedSize,
   type PickedFile,
   type Rejection,
 } from '../domain/attachments';
@@ -69,30 +64,30 @@ function keep(uri: string, name: string): string {
 
 async function prepareImage(file: PickedFile, mime: string, name: string): Promise<PreparedFile> {
   const plan = imagePlan({ name, width: file.width, height: file.height, mime });
-  // Made smaller while it is decoded: a camera photo is never in memory at its full size.
-  const image = await ImageManipulator.manipulate(file.uri, {
-    maxWidth: IMAGE_MAX_EDGE,
-    maxHeight: IMAGE_MAX_EDGE,
-  }).renderAsync();
+  const main = ImageManipulator.manipulate(file.uri);
+  if (plan.resize) main.resize(plan.resize);
+  const image = await main.renderAsync();
   const saved = await image.saveAsync({
     format: plan.format === 'png' ? SaveFormat.PNG : SaveFormat.JPEG,
     compress: IMAGE_JPEG_QUALITY,
   });
-  // From the picture in memory, not by reading the saved file again.
-  const thumbImage = await ImageManipulator.manipulate(image, {
-    maxWidth: THUMB_MAX_EDGE,
-    maxHeight: THUMB_MAX_EDGE,
-  }).renderAsync();
+  const thumbCtx = ImageManipulator.manipulate(saved.uri);
+  thumbCtx.resize(plan.thumbResize);
+  const thumbImage = await thumbCtx.renderAsync();
   const thumb = await thumbImage.saveAsync({ format: SaveFormat.JPEG, compress: 0.7 });
   const size = new File(saved.uri).size;
+  const dims =
+    saved.width && saved.height
+      ? { width: saved.width, height: saved.height }
+      : resizedSize(file.width ?? 0, file.height ?? 0, plan.resize);
   return {
     name: plan.name,
     mime: plan.mime,
     size,
     uri: keep(saved.uri, plan.name),
     thumbUri: keep(thumb.uri, `thumb-${plan.name.replace(/\.[a-z]+$/i, '')}.jpg`),
-    width: saved.width || null,
-    height: saved.height || null,
+    width: dims.width || null,
+    height: dims.height || null,
   };
 }
 
