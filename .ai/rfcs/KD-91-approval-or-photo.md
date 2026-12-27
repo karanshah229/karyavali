@@ -333,10 +333,10 @@ Approved by the owner on 2026-12-27. Also in features/decisions-log.md.
 
 | # | Subtask | Status | Released in | Notes |
 |---|---|---|---|---|
-| 1 | KD-94, approver on a project and a task | Merged ([#109](https://github.com/karanshah229/karyavali/pull/109)) | | |
-| 2 | KD-94, approver for everything you own | In review ([#113](https://github.com/karanshah229/karyavali/pull/113)) | | The three levels together in the browser and the look on screens are still to check |
-| 3 | KD-91, needs a photo | In review | | An upload that is offline or interrupted, the camera and the look on screens are still to check on a phone |
-| 4 | | To do | | |
+| 1 | KD-94, approver on a project and a task | Released ([#109](https://github.com/karanshah229/karyavali/pull/109)) | 2026-12-27, d9d9123 | |
+| 2 | KD-94, approver for everything you own | Released ([#113](https://github.com/karanshah229/karyavali/pull/113)) | 2026-12-27, ffb4ba3 | |
+| 3 | KD-91, needs a photo | Released ([#114](https://github.com/karanshah229/karyavali/pull/114)) | 2026-12-27, ffb4ba3 | |
+| 4 | KD-91, less to remember | In progress | | |
 
 ## Changelog
 
