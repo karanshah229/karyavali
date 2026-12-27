@@ -1,6 +1,6 @@
 # KD-95 · See what is slow, and what fails
 
-**Task:** KD-95 · **Status:** In review · **Started:** 2026-12-27 · **PR:** (link) · **Approved:** (date)
+**Task:** KD-95 · **Status:** In review · **Started:** 2026-12-27 · **PR:** [#106](https://github.com/karanshah229/karyavali/pull/106) · **Approved:** (date)
 
 Testers say that changing a task is slow and that things take long to load. Today we can't look that up: the phone and the
 browser report nothing. This plan measures the flows people use, first with what we already have, then with Sentry.
@@ -36,7 +36,17 @@ traces like we would on New Relic or PostHog? Are we logging the correct amount 
 The pattern fits a server that starts from zero after a quiet time, which takes 2 to 3 seconds. With few testers most calls may
 be such a first call. That is a guess until slice 1 measures it on the live app.
 
-A change you make yourself shows at once, before the server answers. So "slow task updates" can mean three things: the app is
+**Seen on the live web app** on 2026-12-27, in an account with many projects, while the computer was also building the app:
+
+| When | A sent comment shows after |
+|---|---|
+| Right after opening the page | More than 4 seconds, twice. One was not stored after 6 seconds |
+| Once the page had settled | 0.1 seconds |
+
+In one load the page was blocked for 9.8 of its first 25 seconds, once for 1.2 seconds in a row. So the likely cause is that
+opening the app loads a lot at once, and changes wait behind it. Slice 1 has to show how often this happens to people.
+
+Otherwise a change you make yourself shows at once, before the server answers. So "slow task updates" can mean three things: the app is
 slow to draw, the other person sees it late, or something the server adds (numbers, counts, notifications) comes late. The
 measurements below tell them apart.
 
