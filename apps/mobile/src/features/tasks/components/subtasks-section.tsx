@@ -2,7 +2,7 @@ import { Plus } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
-import { LIMITS } from '@karyavali/shared';
+import { isWaitingForApproval, LIMITS } from '@karyavali/shared';
 
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -13,8 +13,9 @@ import { fmt } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import { DETAIL_GROUP, LEADING_COLUMN, RowHairline } from './property-row';
-import { CompletionCircle, PendingChip, SectionHeader } from './task-bits';
+import { CompletionCircle, PendingChip, SectionHeader, WaitingMeta } from './task-bits';
 import { TaskRowFrame } from './task-row';
+import { APS } from '../approval-strings';
 import { taskShortId } from '../domain/task-view';
 import { taskStrings as T } from '../strings';
 
@@ -81,15 +82,21 @@ export function SubtasksSection({
       <View className={DETAIL_GROUP}>
         {subtasks.map((sub, i) => {
           const id = taskShortId(sub, project);
+          const waiting = isWaitingForApproval(sub, project);
           return (
             <View key={sub.id}>
               <TaskRowFrame
                 testID={TestIds.task.subtaskRow(sub.id)}
                 onPress={() => onOpen(sub)}
-                accessibilityLabel={fmt(T.detail.openSubtaskLabel, {
-                  title: sub.title,
-                  id: id ?? T.detail.pendingLabel,
-                })}
+                accessibilityLabel={[
+                  fmt(T.detail.openSubtaskLabel, {
+                    title: sub.title,
+                    id: id ?? T.detail.pendingLabel,
+                  }),
+                  waiting ? APS.waiting : null,
+                ]
+                  .filter(Boolean)
+                  .join('. ')}
                 flush
                 centerLeading
                 bodyClassName="flex-row flex-wrap items-center gap-x-2 py-2 pr-3"
@@ -98,6 +105,7 @@ export function SubtasksSection({
                     testID={TestIds.task.subtaskCircle(sub.id)}
                     category={sub.statusCategory}
                     title={sub.title}
+                    waiting={waiting}
                     disabled={!canToggle(sub)}
                     onPress={() => onToggle(sub)}
                   />
@@ -119,6 +127,7 @@ export function SubtasksSection({
                 ) : (
                   <PendingChip />
                 )}
+                {waiting ? <WaitingMeta /> : null}
               </TaskRowFrame>
               {i < subtasks.length - 1 || moreRows ? <RowHairline inset={LEADING_COLUMN} /> : null}
             </View>

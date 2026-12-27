@@ -220,10 +220,21 @@ export function deleteTag(project: ProjectTags, tagId: string) {
 
 // ---------- tasks ----------
 
-type ProjectForTask = Pick<ProjectDoc, 'id' | 'columns' | 'defaultCompletionMode'>;
+/** With what names the approver (KD-94). */
+type ProjectForTask = Pick<
+  ProjectDoc,
+  | 'id'
+  | 'columns'
+  | 'defaultCompletionMode'
+  | 'approver'
+  | 'ownerApprover'
+  | 'cannotApprove'
+  | 'ownerId'
+  | 'memberIds'
+>;
 type TaskForMove = Pick<
   TaskDoc,
-  'id' | 'columnId' | 'statusCategory' | 'completion' | 'assigneeIds'
+  'id' | 'kind' | 'columnId' | 'statusCategory' | 'completion' | 'assigneeIds' | 'approver'
 >;
 
 /** What a new subtask takes from the task above it: its place, and who may see it (KD-77). */

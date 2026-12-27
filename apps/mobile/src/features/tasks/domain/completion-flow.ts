@@ -1,4 +1,11 @@
-import { isBlocked } from '@karyavali/shared';
+import {
+  decidingApprover,
+  isBlocked,
+  isTaskComplete,
+  isWaitingForApproval,
+  mayFinish,
+  type ProjectForApprover,
+} from '@karyavali/shared';
 
 import type { TaskDoc } from '@/data/types';
 
@@ -11,7 +18,8 @@ import type { TaskDoc } from '@/data/types';
 type TaskForCompletion = Pick<
   TaskDoc,
   'statusCategory' | 'assigneeIds' | 'completion' | 'openBlockerCount' | 'openBlockerIds'
->;
+> &
+  Partial<Pick<TaskDoc, 'approver' | 'kind'>>;
 
 /** "Everyone completes" only has an effect with 2+ assignees (12.4.2). */
 export function everyoneMode(task: Pick<TaskDoc, 'completion' | 'assigneeIds'>): boolean {
@@ -29,16 +37,37 @@ export type CircleIntent =
   /** Anyone completes (or 0–1 assignees): completes for everyone. */
   | { kind: 'complete' }
   /** Not an assignee in Everyone completes: "Complete for everyone?". */
-  | { kind: 'complete-for-everyone' };
+  | { kind: 'complete-for-everyone' }
+  /** KD-94: everyone has finished and I am the approver. */
+  | { kind: 'approve' }
+  /** KD-94: my part is finished; `completes`: the approver is asked now. */
+  | { kind: 'ask'; completes: boolean; approverId: string }
+  /** KD-94: nothing I can do: it waits for the approver, or only they can finish it. */
+  | { kind: 'approver-only'; waiting: boolean; approverId: string };
 
 const doneIds = (task: Pick<TaskDoc, 'completion'>) =>
   new Set(Object.keys(task.completion.doneBy ?? {}));
 
 /** What tapping the completion circle (or ring) means for `pid`. */
-export function circleIntent(task: TaskForCompletion, pid: string | null): CircleIntent {
+export function circleIntent(
+  task: TaskForCompletion,
+  pid: string | null,
+  project?: ProjectForApprover | null,
+): CircleIntent {
   const everyone = everyoneMode(task);
   if (task.statusCategory === 'done')
     return everyone ? { kind: 'reopen-part' } : { kind: 'reopen' };
+  const waiting = isWaitingForApproval(task, project);
+  const approverId = decidingApprover(task, project);
+  if (approverId && !mayFinish(task, project, pid ?? '')) {
+    if (pid && doneIds(task).has(pid)) return { kind: 'part-undone' };
+    if (!pid || waiting || (everyone && !task.assigneeIds.includes(pid)))
+      return { kind: 'approver-only', waiting, approverId };
+    const doneBy = { ...task.completion.doneBy, [pid]: null };
+    const completes = isTaskComplete({ mode: task.completion.mode, doneBy }, task.assigneeIds);
+    return { kind: 'ask', completes, approverId };
+  }
+  if (waiting) return { kind: 'approve' };
   if (!everyone) return { kind: 'complete' };
   const assignees = [...new Set(task.assigneeIds)];
   if (!pid || !assignees.includes(pid)) return { kind: 'complete-for-everyone' };
@@ -81,12 +110,31 @@ export function completionGate(
       return { notDoneIds, blocked };
     }
     case 'part-done':
+    case 'ask':
       return { notDoneIds: [], blocked: action.completes && blocked };
     case 'complete':
+    case 'approve':
       return { notDoneIds: [], blocked };
     default:
       return NO_GATE;
   }
+}
+
+/**
+ * KD-94: moving the task to a Status that counts as done. Null: just move it. Otherwise it is the
+ * same as tapping the circle; someone who has finished already does not take that back this way.
+ */
+export function moveToDoneIntent(
+  task: TaskForCompletion,
+  pid: string | null,
+  project: ProjectForApprover | null | undefined,
+): CircleIntent | null {
+  const approverId = decidingApprover(task, project);
+  if (!approverId || task.statusCategory === 'done' || mayFinish(task, project, pid ?? ''))
+    return null;
+  const intent = circleIntent(task, pid, project);
+  if (intent.kind !== 'part-undone') return intent;
+  return { kind: 'approver-only', waiting: isWaitingForApproval(task, project), approverId };
 }
 
 /** Ring arcs: one per assignee, mine drawn last (12.4.2). */

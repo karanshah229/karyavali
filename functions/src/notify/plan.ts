@@ -5,6 +5,7 @@
  */
 import {
   commentPreviewText,
+  decidingApprover,
   DEFAULT_LOCALE,
   excerptOf,
   fillTemplate,
@@ -15,11 +16,18 @@ import {
   NOTIFY_STRENGTH,
   type InboxMeta,
   type InboxType,
+  type ProjectForApprover,
   type ReminderKind,
   type Role,
 } from '@karyavali/shared';
+import {
+  APPROVER_REMOVED,
+  completionOf,
+  taskForApprover,
+  waitsForApproval,
+} from '../approval/plan';
 import { valuesEqual } from '../lib/equality';
-import type { DocData } from '../audit/diff';
+import { sentBackNow, type DocData } from '../audit/diff';
 import type { CommentNotificationPlan } from '../collab/plan';
 import { PUSH_TEXT } from './text';
 
@@ -82,6 +90,8 @@ export interface TaskNotifyContext {
    * moves and completion when they can still see it and aren't the actor.
    */
   linkedAdderIds?: readonly string[];
+  /** KD-94: who approves tasks of this project. */
+  approval?: ProjectForApprover;
   /** Status name and type by column id (deleted Statuses included). */
   columnOf: (columnId: unknown) => {
     name: string | null;
@@ -113,8 +123,12 @@ export function planTaskNotifications(
     return [];
   if (before && isSet(before.deletedAt)) return []; // restore
   if (noteSet(before, after, 'number_changed')) return [];
+  // KD-94: put back where it was; the move into Done told nobody either.
+  if (noteSet(before, after, 'approval_needed')) return [];
   // KD-36: a person deleting their account is taken off their tasks silently.
   if (accountDeletionWrite(before, after)) return [];
+  // KD-94: many tasks done at once because the project has no approver any more.
+  if (stampReason(before, after) === APPROVER_REMOVED) return [];
   // M3: a task arriving through Move to project, or made by a repeat, notifies no one
   // (12A.7; "the next one is created" is silent, including its assignees).
   if (!before && (isSet(after.movedFrom) || after.serverOrigin === 'recurrence')) return [];
@@ -143,6 +157,7 @@ export function planTaskNotifications(
     }
   }
 
+  out.push(...approvalEvents(before, after, ctx));
   if (taskWriteMovesStatus(before, after)) {
     const from = ctx.columnOf(before?.columnId);
     const to = ctx.columnOf(after.columnId);
@@ -150,7 +165,9 @@ export function planTaskNotifications(
       const toDone = (to.category ?? after.statusCategory) === 'done';
       const fromDone = (from.category ?? before?.statusCategory) === 'done';
       const type: InboxType = toDone && !fromDone ? 'completed' : 'status_moved';
-      const meta = { ...ctx.meta, statusName: to.name };
+      const approved =
+        type === 'completed' && !!before && waitsForApproval(before, ctx.approval ?? {});
+      const meta = { ...ctx.meta, statusName: to.name, ...(approved ? { approved } : {}) };
       const set = decisionSevenSet(after, ctx.commenterIds);
       for (const id of set)
         if (id !== actor && canSeeTask(id, after, ctx.memberIds))
@@ -163,12 +180,52 @@ export function planTaskNotifications(
   return strongestPerRecipient(out);
 }
 
-/** This write is deleteAccount taking the person off the task (its serverWrite stamp is new). */
-export function accountDeletionWrite(before: DocData | null, after: DocData): boolean {
+/**
+ * KD-94: the approver hears that a task waits for them, and those who had finished it that it was
+ * sent back. Nobody is told what they did themselves.
+ */
+function approvalEvents(
+  before: DocData | null,
+  after: DocData,
+  ctx: TaskNotifyContext,
+): NotifyEvent[] {
+  const { actorId, projectId, taskId, meta } = ctx;
+  const project = ctx.approval ?? {};
+  const base = { actorId, projectId, taskId, meta };
+  const partsOf = (d: DocData | null) => (d ? Object.keys(completionOf(d).doneBy) : []);
+  if (before && sentBackNow(before, after)) {
+    const { reason } = after.sentBack as { reason?: string | null };
+    return partsOf(before)
+      .filter((id) => id !== actorId && canSeeTask(id, after, ctx.memberIds))
+      .map((recipientId) => ({
+        ...base,
+        type: 'sent_back',
+        recipientId,
+        excerpt: reason ? excerptOf(reason) : null,
+      }));
+  }
+  // Reopened: the server clears the parts, so it does not wait.
+  if (!waitsForApproval(after, project) || before?.statusCategory === 'done') return [];
+  const recipientId = decidingApprover(taskForApprover(after), project);
+  if (!recipientId || recipientId === actorId) return [];
+  const waited = !!before && waitsForApproval(before, project);
+  if (!waited && partsOf(after).some((id) => !partsOf(before).includes(id)))
+    return [{ ...base, type: 'approval_asked', recipientId }];
+  // It waits because of another change, or for someone else than before.
+  if (waited && decidingApprover(taskForApprover(before), project) === recipientId) return [];
+  return [{ ...base, type: 'approver_changed', actorId: null, recipientId }];
+}
+
+function stampReason(before: DocData | null, after: DocData): unknown {
   const stamp = (d: DocData | null) =>
     d?.serverWrite as { id?: unknown; reason?: unknown } | null | undefined;
   const a = stamp(after);
-  return a?.reason === 'account_deleted' && a.id !== stamp(before)?.id;
+  return a && a.id !== stamp(before)?.id ? a.reason : null;
+}
+
+/** This write is deleteAccount taking the person off the task (its serverWrite stamp is new). */
+export function accountDeletionWrite(before: DocData | null, after: DocData): boolean {
+  return stampReason(before, after) === 'account_deleted';
 }
 
 /** Comment notifications from the M2a plan: mentioned, replied, commented (others). */
@@ -253,6 +310,10 @@ export interface PushTextInput {
   ruleName?: string | null;
   /** KD-49 nudged_tasks, KD-48 *_tasks: how many tasks the row is about. */
   taskCount?: number | null;
+  /** KD-94 completed, completed_tasks: this approved them. */
+  approved?: boolean | null;
+  /** KD-94 approver_changed: who can't approve, so that the Owner does. */
+  personName?: string | null;
   /** Recipient's language (people.locale, resolved); English when absent. */
   locale?: Locale;
 }
@@ -308,7 +369,10 @@ export function pushText(i: PushTextInput): { title: string; body: string } | nu
     case 'status_moved':
       return { title: f(t.movedTitle, { actor, task, status }), body: project };
     case 'completed':
-      return { title: f(t.completedTitle, { actor, task }), body: project };
+      return {
+        title: f(i.approved ? t.approvedTitle : t.completedTitle, { actor, task }),
+        body: project,
+      };
     case 'added_to_project': {
       const role = i.role ? f(t.addedRole, { role: t.roles[i.role] }) : '';
       const n =
@@ -357,9 +421,38 @@ export function pushText(i: PushTextInput): { title: string; body: string } | nu
       };
     case 'completed_tasks':
       return {
-        title: pluralText(locale, i.taskCount ?? 0, t.completedTasksTitle, { actor }),
+        title: pluralText(
+          locale,
+          i.taskCount ?? 0,
+          i.approved ? t.approvedTasksTitle : t.completedTasksTitle,
+          { actor },
+        ),
         body: project,
       };
+    case 'approval_asked':
+      return {
+        title: f(t.approvalAskedTitle, { actor, task }),
+        body: [t.approvalAskedBody, project].filter(Boolean).join(' · '),
+      };
+    case 'approval_asked_tasks':
+      return {
+        title: pluralText(locale, i.taskCount ?? 0, t.approvalAskedTasksTitle, { actor }),
+        body: [t.approvalAskedBody, project].filter(Boolean).join(' · '),
+      };
+    case 'approver_changed': {
+      if (i.taskTitle) return { title: f(t.approverTaskTitle, { task }), body: project };
+      const count = i.taskCount
+        ? pluralText(locale, i.taskCount, t.approverTasksBody)
+        : t.approverBody;
+      return {
+        title: i.personName
+          ? f(t.approverOwnerTitle, { name: i.personName, project })
+          : f(t.approverTitle, { project }),
+        body: count,
+      };
+    }
+    case 'sent_back':
+      return { title: f(t.sentBackTitle, { actor, task }), body: quoted || project };
     case 'due_reminder': {
       const title =
         i.reminderKind === 'due_tomorrow'

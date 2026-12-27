@@ -37,6 +37,7 @@ import {
   mapColumnByCategory,
   mapFieldsByName,
   mapTagsByName,
+  mayMoveOut,
   paths,
   pinId,
   relationDocId,
@@ -48,6 +49,7 @@ import {
   type Tag,
 } from '@karyavali/shared';
 import { storage } from '../lib/admin';
+import { approvalOf, taskForApprover } from '../approval/plan';
 import { recomputeBlockers } from '../collab/service';
 import type { NotifyEvent } from '../notify/plan';
 import { deliver } from '../notify/service';
@@ -174,6 +176,16 @@ export async function moveTaskSteps(
 
   const subs = await fromTasks.where('ancestorIds', 'array-contains', taskId).get();
   const docs: DocumentSnapshot[] = [rootSnap, ...subs.docs].filter((d) => !isSet(d.get('movedTo')));
+  const approval = approvalOf(fromData);
+  if (
+    docs.some(
+      (d) =>
+        d.get('statusCategory') !== 'done' &&
+        d.get('kind') !== 'mirror' &&
+        !mayMoveOut(taskForApprover(d.data() ?? {}), approval, callerId),
+    )
+  )
+    throw new MoveError('needs_approver', 'Only its approver or the project Owner can move this');
   const movedIds = new Set(docs.map((d) => d.id));
   const fromKey = typeof fromData.key === 'string' ? fromData.key : '';
   const toKey = typeof toData.key === 'string' ? toData.key : '';
@@ -246,6 +258,9 @@ export async function moveTaskSteps(
     delete rest.serverWrite;
     delete rest.fields;
     delete rest.bulkId;
+    // KD-94: the other project's approver counts there.
+    delete rest.approver;
+    delete rest.sentBack;
     delete rest.inheritedIds;
     const inheritedIds = inheritedIn(d);
     await b.room(1);

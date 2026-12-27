@@ -24,6 +24,7 @@ import {
   Tag as TagIcon,
   Trash2,
   UserMinus,
+  BadgeCheck,
 } from 'lucide-react-native';
 import * as React from 'react';
 import { AccessibilityInfo, Pressable, View } from 'react-native';
@@ -55,6 +56,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog, useConfirm } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
+import { runAfterSheetsClose } from '@/components/ui/sheet-queue';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -106,6 +108,7 @@ import { fmt, plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
+import { APS } from '../approval-strings';
 import { AS } from '../attachment-strings';
 import { CS } from '../collab-strings';
 import { ActivitySection, type ActivityTab } from '../components/activity-section';
@@ -159,6 +162,7 @@ import { useNudge } from '../hooks/use-nudge';
 import { useOutsideTapReporter } from '../hooks/use-outside-tap';
 import { usePasteAttachments } from '../hooks/use-paste-attachments';
 import { usePeopleDirectory } from '../hooks/use-people-directory';
+import { useTaskApprover } from '../hooks/use-task-approver';
 import { m3Strings as M3 } from '../m3-strings';
 import { taskHref } from '../navigation';
 import { shareStrings as SS } from '../share-strings';
@@ -495,6 +499,17 @@ export function TaskDetail({
   const goTask = (target: Pick<TaskDoc, 'projectId' | 'id'>) =>
     router.push(taskHref(target.projectId, target.id) as never);
   const resolveBlocker = (id: string) => blockers.current.get(id) ?? null;
+  const toggleDone = () =>
+    project && completion.toggle(project, task, { onlyOwnCompletion: onlyOwn, resolveBlocker });
+  const approval = useTaskApprover({
+    task,
+    project,
+    viewerId: pid,
+    canEdit: rights.full && !task.archived && !m3.moving,
+    canFinish: rights.changeStatus && !task.archived && !m3.moving,
+    draft: !!draft,
+    onApprove: toggleDone,
+  });
   // KD-39: "Nudge" for anyone who can change an open task's Status (members or not) with other
   // assignees left to finish it.
   const nudge = useNudge({
@@ -581,6 +596,16 @@ export function TaskDetail({
             label: T.detail.rows.tags,
             icon: TagIcon,
             testID: TestIds.task.addDetailsTags,
+          },
+        ]
+      : []),
+    ...(approval.canAdd
+      ? [
+          {
+            key: 'approver',
+            label: APS.row,
+            icon: BadgeCheck,
+            testID: TestIds.approval.addDetails,
           },
         ]
       : []),
@@ -955,6 +980,8 @@ export function TaskDetail({
             />
           )}
 
+          {approval.notice}
+
           {/* Title row: circle (ring in Everyone completes) + title */}
           <View className="mt-1 flex-row items-start gap-1">
             <View className="-ml-3">
@@ -965,13 +992,8 @@ export function TaskDetail({
                 disabled={!rights.changeStatus || !project || !!draft}
                 size={28}
                 ring={ring}
-                onPress={() =>
-                  project &&
-                  completion.toggle(project, task, {
-                    onlyOwnCompletion: onlyOwn,
-                    resolveBlocker,
-                  })
-                }
+                waiting={approval.waiting}
+                onPress={toggleDone}
               />
             </View>
             <TitleEditor
@@ -1038,6 +1060,7 @@ export function TaskDetail({
                 })
               }
             />
+            {approval.row}
             <PropertyRow
               testID={TestIds.task.dueRow}
               icon={dueKind === 'overdue' ? CalendarX : Calendar}
@@ -1401,6 +1424,7 @@ export function TaskDetail({
             if (key === 'tags') tagSheet.current?.present(task.tagIds ?? []);
             else if (key === 'start') openDate('start');
             else if (key === 'time') openTime();
+            else if (key === 'approver') runAfterSheetsClose(approval.openMenu);
             else if (key === 'relation') relationSheet.current?.present();
             else if (key === 'attachment') setAttachAdding(true);
             else if (key === 'subtask' || key === 'checklist')
@@ -1438,6 +1462,7 @@ export function TaskDetail({
           />
         ) : null}
         {completion.element}
+        {approval.elements}
         <ShareSheet
           ref={shareSheet}
           projectId={task.projectId}

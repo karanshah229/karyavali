@@ -89,6 +89,13 @@ export const copyWork: JobWork = {
       FieldValue.serverTimestamp(),
     );
     const copies = [built.root, ...built.subtasks];
+    // KD-94: as linkCopy does for one copy, and for its subtasks too.
+    const approvers = new Map(
+      [{ id: taskId, data: task }, ...below.map((d) => ({ id: d.id, data: d.data() }))]
+        .filter((o) => toProjectId === projectId && typeof o.data.approver === 'string')
+        .map((o) => [copyId(item, o.id), String(o.data.approver)]),
+    );
+    const ownApprover = (id: string) => (approvers.has(id) ? { approver: approvers.get(id) } : {});
     const project = db.doc(paths.project(toProjectId));
     const numbers = new Map<string, number>();
     for (let i = 0; i < copies.length; i += CHUNK) {
@@ -103,7 +110,7 @@ export const copyWork: JobWork = {
           const ref = refs[k];
           const there = known[k];
           if (!ref || there?.exists) return [c.id, Number(there?.get('number') ?? 0)] as const;
-          tx.create(ref, { ...c.task, number, serverOrigin: 'copy_job' });
+          tx.create(ref, { ...c.task, ...ownApprover(c.id), number, serverOrigin: 'copy_job' });
           return [c.id, number++] as const;
         });
         if (number > first) tx.update(project, { nextNumber: number });

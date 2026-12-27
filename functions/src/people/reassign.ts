@@ -12,6 +12,7 @@ import {
   type ReassignPersonResult,
   type ReassignScope,
 } from '@karyavali/shared';
+import { replaceTaskApprover } from '../approval/service';
 import { ensureDormant } from './service';
 import { toPublicFields } from './projection';
 
@@ -162,10 +163,12 @@ export async function reassignPerson(
     if (p.get('ownerId') !== callerId) continue;
     const members = p.ref.collection(COL.members);
     const moved = await db.runTransaction(async (tx) => {
-      const [old, existing] = await Promise.all([
+      const [old, existing, project] = await Promise.all([
         tx.get(members.doc(fromPersonId)),
         tx.get(members.doc(to.personId)),
+        tx.get(p.ref),
       ]);
+      const approver = project.get('approver') as unknown;
       if (!old.exists || old.get('addedBy') !== callerId || old.get('role') === 'owner')
         return false;
       if (!existing.exists)
@@ -178,6 +181,13 @@ export async function reassignPerson(
           viaTaskId: null,
         });
       tx.delete(old.ref);
+      // KD-94: the new number approves what the old one did.
+      if (approver === fromPersonId)
+        tx.update(p.ref, {
+          approver: to.personId,
+          lastModifiedBy: callerId,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
       tx.set(p.ref.collection(COL.audit).doc(`reassign_${Date.now()}_${fromPersonId}`), {
         type: 'member_removed',
         field: 'members',
@@ -196,7 +206,10 @@ export async function reassignPerson(
       });
       return true;
     });
-    if (moved) base.movedMemberships++;
+    if (moved) {
+      await replaceTaskApprover(db, p.id, fromPersonId, to.personId);
+      base.movedMemberships++;
+    }
   }
 
   // M3 (E56): the caller's groups now hold the new person.

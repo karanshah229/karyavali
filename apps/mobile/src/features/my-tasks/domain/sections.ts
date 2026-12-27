@@ -66,6 +66,8 @@ type Input = {
   lingering?: ReadonlySet<string>;
   /** Projects that are archived: their tasks never show in My Tasks (owner decision). */
   archivedProjects?: ReadonlySet<string>;
+  /** KD-94: finished, and someone else has to approve it. */
+  waitsForApprover?: (task: TaskDoc) => boolean;
   completedExpanded?: boolean;
   /** M2 "Waiting on others" section open. */
   waitingExpanded?: boolean;
@@ -181,7 +183,12 @@ export function buildMyTasks(input: Input): MyTasksItem[] {
   );
   const isOpen = (t: TaskDoc) => t.statusCategory !== 'done' || lingering.has(t.id);
   const waiting = shown
-    .filter((t) => isOpen(t) && !lingering.has(t.id) && isWaitingOnOthers(t, pid))
+    .filter(
+      (t) =>
+        isOpen(t) &&
+        !lingering.has(t.id) &&
+        (isWaitingOnOthers(t, pid) || input.waitsForApprover?.(t) === true),
+    )
     .sort(compare(options.sort));
   const waitingIds = new Set(waiting.map((t) => t.id));
   const open = shown.filter((t) => isOpen(t) && !waitingIds.has(t.id)).sort(compare(options.sort));

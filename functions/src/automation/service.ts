@@ -35,6 +35,7 @@ import {
 import { writeProjectAuditEvents } from '../audit/service';
 import { isRetryable } from '../lib/events';
 import { deliver, publicNames, safeId, throwIfUndelivered } from '../notify/service';
+import { approvalOf } from '../approval/plan';
 import { projectInfo } from '../tasks/integrity';
 
 type Doc = Record<string, unknown>;
@@ -158,6 +159,7 @@ async function runOneRule(
     columns: rc.columns,
     tags: (rc.project.tags ?? {}) as Record<string, { name: string }>,
     fieldDefs: (rc.project.fieldDefs ?? {}) as Record<string, FieldDef<unknown>>,
+    ...approvalOf(rc.project),
     memberIds: strings(rc.project.memberIds),
   };
   if (

@@ -437,8 +437,8 @@ service cloud.firestore {
         return data().keys().hasOnly(['name', 'description', 'color', 'avatar', 'key', 'nextNumber',
             'ownerId', 'memberIds', 'columns', 'tags', 'defaultCompletionMode', 'fieldDefs',
             'archived', 'personal', 'columnMoves', 'deletedColumns', 'deletedTags',
-            'activeRuleCount', 'rulesVersion', 'defaultAssignee', 'createdAt', 'updatedAt',
-            'lastModifiedBy'])
+            'activeRuleCount', 'rulesVersion', 'defaultAssignee', 'approver', 'ownerApprover',
+            'cannotApprove', 'createdAt', 'updatedAt', 'lastModifiedBy'])
           // M4 custom fields (E63): live ones are capped at 10 by the app and a Function; the
           // map keeps deleted ones too. A field's type never changes (onProjectWrite restores it).
           && (!('fieldDefs' in data()) || (data().fieldDefs is map && data().fieldDefs.size() <= 40))
@@ -461,6 +461,15 @@ service cloud.firestore {
           || (data().defaultAssignee is string && data().defaultAssignee in data().memberIds);
       }
 
+      // KD-94 Approver: missing or null (as the Owner's account says), 'none' or one of the
+      // project's people (pending ones too). Not cleared when that person leaves: the Owner
+      // approves then. The server writes ownerApprover (its copy of the account setting) and
+      // cannotApprove (who can't approve now, for the app).
+      function validProjectApprover() {
+        let a = data().get('approver', null);
+        return a == null || a == 'none' || (a is string && a in data().memberIds);
+      }
+
       // `resource == null`: a listener may attach to a project the creator's batch hasn't
       // committed yet (offline-first create). It only reveals that this id doesn't exist.
       // Task-only people read projectCards/{projectId} instead (name, key, Statuses, tags).
@@ -476,8 +485,9 @@ service cloud.firestore {
         && data().memberIds == [pid()]
         && data().nextNumber == 1
         && validDefaultAssignee()
+        && validProjectApprover()
         && !data().keys().hasAny(['personal', 'columnMoves', 'deletedColumns', 'deletedTags',
-            'activeRuleCount', 'rulesVersion'])
+            'activeRuleCount', 'rulesVersion', 'ownerApprover', 'cannotApprove'])
         && stampedByMe()
         && existsAfter(memberPath(projectId, pid()))
         && getAfter(memberPath(projectId, pid())).data.role == 'owner';
@@ -489,8 +499,10 @@ service cloud.firestore {
           && stampedByMe()
           && validProjectFields()
           && (!changedKeys().hasAny(['defaultAssignee']) || validDefaultAssignee())
+          && (!changedKeys().hasAny(['approver']) || validProjectApprover())
           && !changedKeys().hasAny(['ownerId', 'memberIds', 'nextNumber', 'createdAt', 'personal',
-              'deletedColumns', 'deletedTags', 'activeRuleCount', 'rulesVersion']))
+              'deletedColumns', 'deletedTags', 'activeRuleCount', 'rulesVersion',
+              'ownerApprover', 'cannotApprove']))
         || memberAddsTags();
 
       // M2 (ux-spec E40): a Member may add new tags (T7). Renaming and deleting tags stay
@@ -633,7 +645,9 @@ service cloud.firestore {
             // M3: floating date-only days (E60).
             'dueDate', 'startDate',
             // KD-48: the last bulk change that wrote the task.
-            'bulkId'];
+            'bulkId',
+            // KD-94: who approves this task, and the last time it was sent back.
+            'approver', 'sentBack'];
         }
         // Fields a client may write when it creates a task, and never change after.
         function createOnlyKeys() {
@@ -677,6 +691,49 @@ service cloud.firestore {
             && isStringOfSize(r.seriesId, 1, 300)
             && r.index is int && r.index >= 0;
         }
+        // ---------- Approver (KD-94; packages/shared approver.ts) ----------
+        // The nearest level that says something wins: the task, the project, its Owner's account
+        // (the server's copy). 'none' = no approver.
+        function projectApprover(project) {
+          let own = project.get('approver', null);
+          return own != null ? own : project.get('ownerApprover', 'none');
+        }
+        // Only the approver takes a task into Done, or sends it back. The Owner instead while that
+        // person can't: not in the project, a Viewer, or not on Karyavali yet. `task` is the task as
+        // it was before the write, so nobody takes the approver off and finishes in one save.
+        function mayFinish(task) {
+          let project = get(projectPath(projectId)).data;
+          let own = task.get('approver', null);
+          let approver = own != null ? own : projectApprover(project);
+          return approver == 'none'
+            || (approver == pid() && approves(approver))
+            || (project.ownerId == pid() && !approves(approver));
+        }
+        function approves(person) {
+          let path = memberPath(projectId, person);
+          return exists(path)
+            && get(path).data.role in ['owner', 'member']
+            && get(path).data.state == 'active';
+        }
+        // The project's Owner; or the task's creator while nobody above names an approver and they
+        // are not assigned to it. The caller has checked that they are an Owner or Member.
+        function mayChooseApprover(task) {
+          let project = get(projectPath(projectId)).data;
+          let a = data().get('approver', null);
+          return (a == null || a == 'none' || (a is string && a in project.memberIds))
+            && (project.ownerId == pid()
+              || (task.creatorId == pid()
+                && projectApprover(project) == 'none'
+                && !(pid() in task.assigneeIds)
+                && !(pid() in task.get('inheritedIds', []))));
+        }
+        function validSentBack() {
+          let s = data().get('sentBack', null);
+          return s == null
+            || (s is map && s.keys().hasOnly(['by', 'at', 'reason']) && s.by == pid()
+              && s.at == request.time && optionalStringOfSize(s, 'reason', 500));
+        }
+
         // columnId must name one of the project's Statuses and statusCategory
         // must match it: rules cannot search the columns list, so onTaskWrite
         // enforces both (redirects / corrects) and History uses the project's
@@ -806,6 +863,10 @@ service cloud.firestore {
           && validTask()
           && data().creatorId == pid()
           && data().get('deletedAt', null) == null
+          // Straight into Done: only where the person may finish it. A Linked task only follows.
+          && (data().statusCategory != 'done' || data().kind == 'mirror' || mayFinish(data()))
+          // Chosen right after creating: with the checks for it the fullest task is over the limit.
+          && !data().keys().hasAny(['approver', 'sentBack'])
           && (data().get('origin', null) == null
             || (data().origin == 'template' && optionalStringOfSize(data(), 'templateName', 40)))
           && ((data().kind == 'task'
@@ -916,6 +977,7 @@ service cloud.firestore {
               || d.archived == false
               || changed.hasOnly(['deletedAt', 'lastModifiedBy', 'updatedAt', 'bulkId']))
             && (!changed.hasAny(['assigneeIds', 'responsibleIds']) || peopleFollow(d))
+            && (d.statusCategory != 'done' || old.statusCategory == 'done' || mayFinish(old))
             // Without a due date the server stops the repeat, which is not theirs to change.
             && (old.get('recurrence', null) == null || d.get('dueAt', null) != null
               || old.get('dueAt', null) == null)
@@ -939,6 +1001,10 @@ service cloud.firestore {
             && stampedByMe()
             && !wasDeleted()
             && changedKeys().hasOnly(editableTaskKeys())
+            && (data().statusCategory != 'done' || resource.data.statusCategory == 'done'
+              || mayFinish(resource.data))
+            && (!changedKeys().hasAny(['approver']) || mayChooseApprover(resource.data))
+            && (!changedKeys().hasAny(['sentBack']) || (validSentBack() && mayFinish(resource.data)))
             && validTask()
             && (!isDeleted() || data().deletedAt == request.time)
             && (resource.data.get('archived', false) == false

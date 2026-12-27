@@ -60,6 +60,7 @@ export function SharedProjectScreen({ shared }: { shared: SharedProject }) {
     if (!project) return new Map<string, ReturnType<typeof cardInfo>>();
     const ctx = {
       projectKey: project.key,
+      approval: project,
       columns: project.columns,
       tags: project.tags,
       children: childrenByParent(tasks),
@@ -195,6 +196,7 @@ export function SharedProjectScreen({ shared }: { shared: SharedProject }) {
                       testID={TestIds.listView.circle(item.id)}
                       category={item.statusCategory}
                       title={item.title}
+                      waiting={info.waiting}
                       disabled={!canWorkOn(item, project, false, pid)}
                       scaleWithText
                       onPress={() => complete(item)}

@@ -91,6 +91,9 @@ const en = {
     defaultAssigneePerson: '{actor} set the default assignee to {name}',
     defaultAssigneeCreator: '{actor} set the default assignee to whoever creates the task',
     defaultAssigneeNone: '{actor} removed the default assignee',
+    approverPerson: '{actor} set the approver to {name}',
+    approverNone: '{actor} set No approver',
+    approverInherit: '{actor} removed the approver',
     you: 'You',
     someone: 'Someone',
     // M4 (16.3 "Project history"; the Owner's "Fields and rules" filter).

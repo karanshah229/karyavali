@@ -126,8 +126,9 @@ export function eventSegments(
     case 'mentioned':
     case 'replied':
     case 'commented':
-    case 'completed':
       return segmentsOf(S[type], { actor, task });
+    case 'completed':
+      return segmentsOf(meta.approved ? S.approved : S.completed, { actor, task });
     case 'status_moved':
       return segmentsOf(S.status_moved, { actor, task, status: meta.statusName || '' });
     case 'added_to_project':
@@ -227,7 +228,33 @@ export function eventSegments(
         ? segmentsOf(S.status_moved_tasks, { actor, n, status: meta.statusName })
         : segmentsOf(S.status_moved_tasks_mixed, { actor, n });
     }
+    // KD-94
+    case 'approval_asked':
+    case 'sent_back':
+      return segmentsOf(S[type], { actor, task });
+    case 'approval_asked_tasks':
+      return segmentsOf(S.approval_asked_tasks, { actor, n: formatNumber(meta.taskCount ?? 0) });
+    case 'approver_changed': {
+      if (meta.taskTitle) return segmentsOf(S.approver_changed_task, { task });
+      const vars = {
+        project,
+        name: meta.personId ? ctx.nameOf(meta.personId) : '',
+        n: formatNumber(meta.taskCount ?? 0),
+      };
+      const template = meta.personId
+        ? meta.taskCount
+          ? S.approver_changed_owner_tasks
+          : S.approver_changed_owner
+        : meta.taskCount
+          ? S.approver_changed_tasks
+          : S.approver_changed;
+      return segmentsOf(template, vars);
+    }
     case 'completed_tasks':
+      return segmentsOf(meta.approved ? S.approved_tasks : S.completed_tasks, {
+        actor,
+        n: formatNumber(meta.taskCount ?? 0),
+      });
     case 'assigned_tasks':
     case 'unassigned_self_tasks':
       return segmentsOf(S[type], { actor, n: formatNumber(meta.taskCount ?? 0) });

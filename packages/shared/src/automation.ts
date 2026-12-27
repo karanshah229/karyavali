@@ -19,7 +19,8 @@
  * - Rules run in `order`; each checks its conditions on the task as the
  *   earlier rules left it; one write per rule (stamped `serverWrite.kind:
  *   'rule'`). Actions that change nothing, or can't apply, are skipped.
- * - A rule never moves a blocked task into a Done status (A81).
+ * - A rule never moves a blocked task into a Done status (A81), or one that has an approver
+ *   (KD-94).
  * - "Archive the task" is offered only after a completion-type When
  *   (`ARCHIVE_TRIGGERS`; decisions-log M4 validation 2).
  * - A rule can run any number of times (KD-56). `too_often` is only on rules
@@ -28,6 +29,7 @@
  *   (`pauseReasonFor`). Template rules that named a person start paused
  *   with `needs_person` (no Inbox row).
  */
+import { approverOf, type ProjectForApprover, type TaskForApprover } from './approver';
 import { stampPatch, serverTimeOr, type Patch, type ServerTimeMarker } from './contracts';
 import { fieldIdOfKey, fieldOptions, isValidFieldValue, liveFieldDef } from './fields';
 import { addDays, dateOnlyInstantMs, parseYmd, ymdKey, zonedHm, zonedInstant } from './dates';
@@ -219,6 +221,8 @@ export interface RuleAppliedAction {
 
 export const RULE_SKIP_REASONS = [
   'blocked',
+  /** KD-94: it would finish a task that has an approver. */
+  'needs_approval',
   'assignees_full',
   'no_change',
   'task_gone',
@@ -271,7 +275,7 @@ export interface RuleError {
 }
 
 /** Project data the validator and engine need. */
-export interface RuleProjectContext {
+export interface RuleProjectContext extends Pick<ProjectForApprover, 'approver' | 'ownerApprover'> {
   columns: readonly Column[];
   tags: Record<string, { name: string }>;
   fieldDefs?: Record<string, FieldDef<unknown>> | null;
@@ -1087,6 +1091,11 @@ export function planRuleActions(
         const wasDone = categoryOf(columns, next.columnId, next.statusCategory) === 'done';
         if (col.category === 'done' && !wasDone && Number(next.openBlockerCount ?? 0) > 0) {
           skip('move', 'blocked');
+          break;
+        }
+        // KD-94: only a person finishes a task that has an approver.
+        if (col.category === 'done' && !wasDone && approverOf(next as TaskForApprover, ctx)) {
+          skip('move', 'needs_approval');
           break;
         }
         change.columnId = col.id;

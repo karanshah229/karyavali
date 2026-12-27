@@ -206,6 +206,17 @@ jest.mock('@/data', () => ({
   useAllProjects: jest.fn(() => ({ data: [], loading: false, error: null })),
   unarchiveProject: jest.fn(),
   useBoardTasks: jest.fn(() => ({ data: [], loading: false, error: null })),
+  useMembers: jest.fn(() => ({
+    data: [
+      { personId: 'me', role: 'owner', state: 'active' },
+      { personId: 'raj', role: 'member', state: 'active' },
+      { personId: 'amit', role: 'viewer', state: 'active' },
+    ],
+    loading: false,
+    error: null,
+  })),
+  setTaskApprover: jest.fn(),
+  sendBackTask: jest.fn(),
   useProjectRole: jest.fn((p: { id: string } | null) => {
     const role = p ? (mockRoles[p.id] ?? 'owner') : null;
     return {
@@ -391,9 +402,9 @@ describe('TaskDetailScreen (T3)', () => {
     await render(<Screen />);
     expect(screen.queryByTestId(TestIds.task.tagsRow)).toBeNull();
     await fireEvent.press(screen.getByTestId(TestIds.task.addDetails));
-    // First in the menu, before Subtask, Checklist and Start date.
+    // First in the menu, then Approver (KD-94), Subtask, Checklist and Start date.
     const items = screen.getAllByRole('menuitem').map((i) => i.props.accessibilityLabel);
-    expect(items.slice(0, 4)).toEqual(['Tags', 'Subtask', 'Checklist', 'Start date']);
+    expect(items.slice(0, 5)).toEqual(['Tags', 'Approver', 'Subtask', 'Checklist', 'Start date']);
     await fireEvent.press(screen.getByTestId(TestIds.task.addDetailsTags));
     await fireEvent.press(screen.getByTestId(TestIds.tagPicker.row('t2')));
     await fireEvent.press(screen.getByTestId(TestIds.tagPicker.done));
@@ -1654,5 +1665,85 @@ describe('New task (D7/D8, F-4d i–ii): T3 as a draft', () => {
     });
     await view.unmount();
     expect(m.createTask).not.toHaveBeenCalled();
+  });
+});
+
+describe('Approver (KD-94)', () => {
+  const people = { memberIds: ['me', 'raj', 'amit'] };
+  const finished = {
+    assigneeIds: ['raj'],
+    completion: { mode: 'any' as const, doneBy: { raj: ts(1) } },
+  } as Partial<TaskDoc>;
+
+  it('the approver sees who finished it and approves', async () => {
+    setup(finished, { project: makeProject({ ...people, approver: 'me' }) });
+    await render(<Screen />);
+    expect(screen.getByTestId(TestIds.approval.callout)).toHaveTextContent(
+      /Waiting for approval.*Rajesh finished this\. Is it done\?/,
+    );
+    await fireEvent.press(screen.getByTestId(TestIds.approval.approve));
+    expect(m.toggleComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends it back with a reason', async () => {
+    setup(finished, { project: makeProject({ ...people, approver: 'me' }) });
+    await render(<Screen />);
+    await fireEvent.press(screen.getByTestId(TestIds.approval.sendBack));
+    await fireEvent.changeText(screen.getByTestId(TestIds.approval.reason), 'The sink is full.');
+    await fireEvent.press(screen.getByTestId(TestIds.approval.reasonConfirm));
+    expect(m.sendBackTask).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 't1' }),
+      'The sink is full.',
+    );
+  });
+
+  it('everyone else sees who is asked, without buttons', async () => {
+    setup(finished, { project: makeProject({ ...people, approver: 'raj' }) });
+    await render(<Screen />);
+    expect(screen.getByTestId(TestIds.approval.callout)).toHaveTextContent(
+      /Rajesh has been asked to approve\./,
+    );
+    expect(screen.queryByTestId(TestIds.approval.approve)).toBeNull();
+  });
+
+  it('a task sent back says by whom and why, until it is finished again', async () => {
+    const sentBack = { by: 'raj', at: ts(1), reason: 'The sink is full.' };
+    setup({ sentBack }, { project: makeProject({ ...people, approver: 'raj' }) });
+    await render(<Screen />);
+    expect(screen.getByTestId(TestIds.approval.sentBack)).toHaveTextContent(
+      /Rajesh sent this back.*The sink is full\./,
+    );
+  });
+
+  it('the row chooses among the Owner and Members; removing it asks when the task waits', async () => {
+    setup({ ...finished, approver: 'raj' }, { project: makeProject(people) });
+    await render(<Screen />);
+    await fireEvent.press(screen.getByTestId(TestIds.approval.row));
+    expect(screen.queryByTestId(TestIds.approval.option('amit'))).toBeNull();
+    await fireEvent.press(screen.getByTestId(TestIds.approval.option('me')));
+    expect(m.setTaskApprover).toHaveBeenLastCalledWith(expect.anything(), 'me');
+    await fireEvent.press(screen.getByTestId(TestIds.approval.row));
+    await fireEvent.press(screen.getByTestId(TestIds.approval.option('none')));
+    expect(m.setTaskApprover).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByTestId(TestIds.approval.removeConfirm));
+    expect(m.setTaskApprover).toHaveBeenLastCalledWith(expect.anything(), 'none');
+  });
+
+  it('without an approver there is no row; Add details offers it to who may choose', async () => {
+    setup({}, { project: makeProject(people) });
+    await render(<Screen />);
+    expect(screen.queryByTestId(TestIds.approval.row)).toBeNull();
+    await fireEvent.press(screen.getByTestId(TestIds.task.addDetails));
+    expect(screen.getByTestId(TestIds.approval.addDetails)).toBeOnTheScreen();
+  });
+
+  it('a Member who did not create the task is not offered it', async () => {
+    setup(
+      { creatorId: 'raj' },
+      { project: makeProject({ ...people, ownerId: 'raj' }), role: 'member' },
+    );
+    await render(<Screen />);
+    await fireEvent.press(screen.getByTestId(TestIds.task.addDetails));
+    expect(screen.queryByTestId(TestIds.approval.addDetails)).toBeNull();
   });
 });

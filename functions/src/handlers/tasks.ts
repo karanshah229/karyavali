@@ -52,6 +52,7 @@ import {
   syncTaskAccess,
 } from '../collab/service';
 import { dropOrphansOf, settleRelationsOf } from '../collab/deleted-relations';
+import { approvalOf, refusedFinish, reopenedComplete } from '../approval/plan';
 import { requirePid } from './people';
 import { handleMirrorWrite, liveMirrorAdders, refreshMirrorsOf } from '../mirrors/service';
 import { accessChanged, refreshTaskAccess, writeTaskAccess } from '../presence/service';
@@ -124,6 +125,7 @@ async function handleTaskWrite(event: TaskEvent): Promise<void> {
     tags: (projectData?.tags ?? {}) as DiffContext['tags'],
     deletedTags: (projectData?.deletedTags ?? {}) as DiffContext['deletedTags'],
     fieldDefs: (projectData?.fieldDefs ?? {}) as Record<string, FieldDef<unknown>>,
+    approval: approvalOf(projectData),
   };
   const parent = parentSnap ? parentInfo(parentSnap) : null;
 
@@ -206,6 +208,9 @@ async function handleTaskWrite(event: TaskEvent): Promise<void> {
   let drafts = diffTask(before, after, { ...ctx, actorId: personActor.actorId });
   if (ruleStamp) drafts = withAutomationMeta(drafts, ruleStamp);
   if (plan?.cycle) drafts = drafts.filter((d) => d.field !== 'parentId');
+  // KD-94: moved into Done by someone who can't: put back below, so it never happened.
+  const refused = refusedFinish(before, after, project?.columns ?? [], approvalOf(projectData));
+  if (refused) drafts = drafts.filter((d) => d.type !== 'status_moved');
   const updatedAt = after?.updatedAt as unknown;
   const sourceMs = updatedAt instanceof Timestamp ? updatedAt.toMillis() : null;
   await steps.run('history', async () => {
@@ -235,6 +240,7 @@ async function handleTaskWrite(event: TaskEvent): Promise<void> {
   }
   // M2b: Inbox and push (assigned, unassigned, status moved, completed).
   await steps.run('notifications', async () => {
+    if (refused) return;
     const linkedAdderIds =
       before &&
       !valuesEqual(before.columnId, after.columnId) &&
@@ -262,7 +268,7 @@ async function handleTaskWrite(event: TaskEvent): Promise<void> {
     });
   });
   // This task's own derived fields.
-  const info = { eventId: event.id, taskId, before, ctx, project, ruleStamp };
+  const info = { eventId: event.id, taskId, before, after, ctx, project, ruleStamp, refused };
   await steps.run('own fields', async () => {
     const version = event.data?.after.updateTime;
     await fixTask(taskRef, after, parent, version, (t, p) => ownFields(info, t, p));
@@ -345,16 +351,17 @@ async function handleTaskWrite(event: TaskEvent): Promise<void> {
   });
 
   // M4: automation rules, last (a person's change to one task only; E73).
-  await steps.run('rules', () =>
-    runRulesForWrite(firestore, {
+  await steps.run('rules', async () => {
+    if (refused) return;
+    await runRulesForWrite(firestore, {
       eventId: event.id,
       projectId,
       taskId,
       before,
       after,
       project: projectData,
-    }),
-  );
+    });
+  });
   steps.finish();
 }
 
@@ -415,19 +422,43 @@ interface FixInfo {
   eventId: string;
   taskId: string;
   before: Doc | null;
+  after: Doc;
   ctx: DiffContext;
   project: ProjectInfo | null;
   ruleStamp: ServerWriteStamp | null;
+  /** KD-94: where the task goes back to (`refusedFinish`). */
+  refused: Doc | null;
 }
 
 /** The task's derived fields that are missing or wrong. */
 function ownFields(info: FixInfo, task: Doc, parent: ParentInfo | null): Doc {
-  const { taskId, before, project } = info;
+  const { taskId, before, after, project, refused } = info;
+  const approval = info.ctx.approval ?? {};
   const now = FieldValue.serverTimestamp();
   const own = { ...planTaskFixes(taskId, before, task, project, parent, now).update };
+  if (refused && valuesEqual(task.columnId, after.columnId))
+    return {
+      ...own,
+      ...refused,
+      serverNote: { code: 'approval_needed', at: now },
+      serverWrite: {
+        kind: 'system',
+        id: `approval_needed_${info.eventId}`.slice(0, 300),
+        reason: 'approval_needed',
+      } satisfies ServerWriteStamp,
+    };
+  if (task.statusCategory === 'done' && isSet(task.sentBack)) own.sentBack = null;
+  if (
+    reopenedComplete(before, task, approval) &&
+    valuesEqual(task.completion, after.completion) &&
+    valuesEqual(task.columnId, after.columnId)
+  )
+    return { ...own, 'completion.doneBy': {} };
   // Completion resolution (E22), unless the column is being redirected anyway.
   const move =
-    !own.columnId && project ? planCompletionResolution(before, task, project.columns) : null;
+    !own.columnId && project
+      ? planCompletionResolution(before, task, project.columns, approval)
+      : null;
   if (move) Object.assign(own, move, { serverNote: { code: 'completed_by_all', at: now } });
   // KD-56: what the server adds to a rule's write is not a person's change, so it starts no rules.
   if (Object.keys(own).length && info.ruleStamp)

@@ -54,6 +54,8 @@ export const MOVE_ERROR_CODES = [
   'project_archived',
   'target_archived',
   'moved',
+  /** KD-94: it has an approver, and this is neither that person nor the Owner. */
+  'needs_approver',
 ] as const;
 export type MoveErrorCode = (typeof MOVE_ERROR_CODES)[number];
 

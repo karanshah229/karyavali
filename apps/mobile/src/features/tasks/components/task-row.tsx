@@ -19,7 +19,8 @@ import { cn } from '@/lib/utils';
 import { BlockedBadge, Facepile, ProgressRing } from './collab-bits';
 import { PRIORITY_META, STATUS_META } from './meta';
 import { TagPill } from './tag-pill';
-import { CompletionCircle, PendingChip } from './task-bits';
+import { CompletionCircle, PendingChip, WaitingMeta } from './task-bits';
+import { APS } from '../approval-strings';
 import { CS } from '../collab-strings';
 import { spokenList } from '../domain/collab-text';
 import { dueState, formatDate, formatDateSpoken } from '../domain/dates';
@@ -146,6 +147,8 @@ export type TaskRowProps = {
   statusName?: string | null;
   tags: Tag[];
   pinned?: boolean;
+  /** KD-94: finished, waiting for its approver. */
+  waiting?: boolean;
   /** Overrides the circle (a just-completed row lingers checked, 9.2). */
   checked?: boolean;
   /** Search: split the title into bold matches (never colour only). */
@@ -177,6 +180,7 @@ export const TaskRow = React.memo(function TaskRow({
   statusName,
   tags,
   pinned,
+  waiting,
   checked,
   renderTitle,
   nowMs,
@@ -222,6 +226,7 @@ export const TaskRow = React.memo(function TaskRow({
       : null,
     due != null ? repeats : null,
     task.priority ? fmt(T.row.priority, { p: PRIORITY_META[task.priority].label }) : null,
+    waiting ? APS.waiting : null,
     blocked ? CS.blocked.badge : null,
     checklist.length ? fmt(T.row.checklist, { n: checklistDone, m: checklist.length }) : null,
     tags.length ? fmt(T.row.tags, { list: tags.map((t) => t.name).join(', ') }) : null,
@@ -272,6 +277,7 @@ export const TaskRow = React.memo(function TaskRow({
             testID={circleTestID}
             category={done ? 'done' : task.statusCategory === 'done' ? 'open' : task.statusCategory}
             title={task.title}
+            waiting={waiting && !done}
             onPress={() => onToggle(task)}
             scaleWithText
           />
@@ -338,6 +344,7 @@ export const TaskRow = React.memo(function TaskRow({
         {moreTags > 0 ? (
           <Text variant="footnote" className="text-muted-foreground">{`+${moreTags}`}</Text>
         ) : null}
+        {waiting && !done ? <WaitingMeta /> : null}
         {blocked ? <BlockedBadge compact /> : null}
         {progress ? (
           <View className="flex-row items-center gap-1">

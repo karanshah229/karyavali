@@ -9,6 +9,8 @@ import {
   type Locale,
 } from '@karyavali/shared';
 
+import { valuesEqual } from '../lib/equality';
+
 export const PERSONAL_PROJECT_NAME = 'Personal';
 
 /**
@@ -58,6 +60,8 @@ export async function ensurePersonalProject(
 /**
  * Recompute projects/{p}.memberIds from the members subcollection. A Default assignee who is
  * no longer one of the people is cleared in the same write (KD-41: new tasks start with no one).
+ * An approver is not (KD-94): `cannotApprove` says who of the people can't approve (Viewers, not on
+ * Karyavali yet), and the Owner does it for them.
  */
 export async function syncMemberIds(db: Firestore, projectId: string): Promise<string[] | null> {
   const projectRef = db.collection(COL.projects).doc(projectId);
@@ -73,13 +77,27 @@ export async function syncMemberIds(db: Firestore, projectId: string): Promise<s
       Array.isArray(current) &&
       current.length === ids.length &&
       [...(current as string[])].sort().every((v, i) => v === ids[i]);
-    if (same) return null;
+    const cannotApprove = membersSnap.docs
+      .filter(
+        (d) => d.get('state') !== 'active' || !['owner', 'member'].includes(String(d.get('role'))),
+      )
+      .map((d) => d.id)
+      .sort();
+    const listed = projectSnap.get('cannotApprove') as string[] | undefined;
+    const sameList = listed
+      ? valuesEqual(listed, cannotApprove)
+      : cannotApprove.length === 0 && projectSnap.get('approver') == null;
+    if (same && sameList) return null;
     const assignee = projectSnap.get('defaultAssignee') as unknown;
     const left =
       typeof assignee === 'string' &&
       assignee !== DEFAULT_ASSIGNEE_CREATOR &&
       !ids.includes(assignee);
-    tx.update(projectRef, { memberIds: ids, ...(left ? { defaultAssignee: null } : {}) });
+    tx.update(projectRef, {
+      ...(same ? {} : { memberIds: ids }),
+      ...(sameList ? {} : { cannotApprove }),
+      ...(left ? { defaultAssignee: null } : {}),
+    });
     return ids;
   });
 }

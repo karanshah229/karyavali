@@ -52,6 +52,36 @@ export const COMMENT_WRITE_LABEL = 'Send comment';
 
 // ---------- assignees and completion ----------
 
+/** With what names the approver (KD-94). */
+type ProjectForCompletion = Pick<ProjectDoc, 'id' | 'columns' | ApproverFields>;
+type ApproverFields = 'approver' | 'ownerApprover' | 'cannotApprove' | 'ownerId' | 'memberIds';
+type TaskForCompletion = Pick<
+  TaskDoc,
+  'projectId' | 'id' | 'kind' | 'statusCategory' | 'completion' | 'assigneeIds' | 'approver'
+>;
+
+/** KD-94: who approves this task. */
+export function setTaskApprover(task: Pick<TaskDoc, 'projectId' | 'id'>, approver: string | null) {
+  commit(
+    updateDoc(
+      ref(paths.task(task.projectId, task.id)),
+      C.setTaskApprover<unknown>(requirePid(), approver, now()) as DocumentData,
+    ),
+    { label: 'Edit task', ...ids(task) },
+  );
+}
+
+/** KD-94 "Send back": everyone's part is open again. */
+export function sendBackTask(task: Pick<TaskDoc, 'projectId' | 'id'>, reason: string | null) {
+  commit(
+    updateDoc(
+      ref(paths.task(task.projectId, task.id)),
+      C.sendBackTask<unknown>(requirePid(), reason, now()) as DocumentData,
+    ),
+    { label: 'Reopen task', ...ids(task) },
+  );
+}
+
 export type AssignOptions = {
   /** "Also add to project" (owner only): these people become Members in the same batch. */
   addToProject?: readonly { personId: string; state: C.PersonState }[];
@@ -108,15 +138,21 @@ export function unassignMe(task: Pick<TaskDoc, 'projectId' | 'id' | 'creatorId' 
  * done completes the task now ("Completes the task now"): the move is written in the same update.
  */
 export function setCompletionMode(
-  project: Pick<ProjectDoc, 'id' | 'columns'>,
-  task: Pick<TaskDoc, 'projectId' | 'id' | 'statusCategory' | 'completion' | 'assigneeIds'>,
+  project: ProjectForCompletion,
+  task: TaskForCompletion,
   mode: CompletionMode,
   targetTasks: readonly Pick<TaskDoc, 'order'>[] = [],
 ) {
   const pid = requirePid();
   let patch: DocumentData = C.setCompletionMode<unknown>(pid, mode, now());
   const doneCount = Object.keys(task.completion.doneBy ?? {}).length;
-  if (mode === 'any' && doneCount > 0 && task.statusCategory !== 'done') {
+  // KD-94: with an approver it waits for them instead.
+  if (
+    mode === 'any' &&
+    doneCount > 0 &&
+    task.statusCategory !== 'done' &&
+    !C.approverOf(task, project)
+  ) {
     const done = C.firstColumnOf(project.columns, 'done');
     if (done)
       patch = {
@@ -137,8 +173,8 @@ export function setCompletionMode(
  * the first Done status when that completes it (shared completeTask).
  */
 export function markPartDone(
-  project: Pick<ProjectDoc, 'id' | 'columns'>,
-  task: Pick<TaskDoc, 'projectId' | 'id' | 'statusCategory' | 'completion' | 'assigneeIds'>,
+  project: ProjectForCompletion,
+  task: TaskForCompletion,
   targetTasks: readonly Pick<TaskDoc, 'order'>[] = [],
 ) {
   const pid = requirePid();

@@ -117,3 +117,12 @@ describe('projectFootnote (J3 Viewer)', () => {
     expect(projectFootnote(null, 'viewer')).toBeNull();
   });
 });
+
+it('a card that waits for its approver says so in words (KD-94)', () => {
+  const approval = { ownerId: 'amit', memberIds: ['amit', 'raj'], approver: 'raj' };
+  const task = base({ completion: { mode: 'any', doneBy: { amit: stamp(1) } } } as never);
+  const info = cardInfo(task, ctx({ approval }));
+  expect(info.waiting).toBe(true);
+  expect(info.label).toContain('Waiting for approval');
+  expect(cardInfo(task, ctx()).waiting).toBe(false);
+});

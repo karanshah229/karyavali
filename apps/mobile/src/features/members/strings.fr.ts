@@ -86,6 +86,9 @@ export const fr: Translation<MembersStrings> = {
     defaultAssigneeCreator:
       '{actor} a mis le responsable par défaut sur « La personne qui crée la tâche »',
     defaultAssigneeNone: '{actor} a retiré le responsable par défaut',
+    approverPerson: "{actor} a confié l'approbation à {name}",
+    approverNone: '{actor} a choisi « Sans approbation »',
+    approverInherit: "{actor} a retiré l'approbation",
     you: 'Vous',
     someone: "Quelqu'un",
     fieldAdded: '{actor} a ajouté le champ {field} ({type})',

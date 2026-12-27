@@ -3,6 +3,8 @@ import { CircleAlert, Copy, FolderInput, Layers } from 'lucide-react-native';
 import * as React from 'react';
 import { AccessibilityInfo, ActivityIndicator, Keyboard } from 'react-native';
 
+import { mayMoveOut } from '@karyavali/shared';
+
 import { Callout } from '@/components/callout';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { TestIds } from '@/constants/test-ids';
@@ -15,6 +17,7 @@ import {
 } from '@/data';
 import { useRouter } from '@/hooks/use-router';
 import { fmt } from '@/i18n';
+import { useAuthStore } from '@/stores/auth';
 
 import { CopySheet } from '../components/copy-sheet';
 import { ProjectPickerSheet } from '../components/project-picker-sheet';
@@ -79,7 +82,9 @@ export function useTaskM3(input: Input) {
     : 0;
 
   // Also with nowhere to go: T15 then says so (12A.3 empty state). A dead row said nothing (KD-2).
-  const canMove = live && canEdit;
+  // KD-94: a task with an approver stays, except for its approver and the project's Owner.
+  const pid = useAuthStore((s) => s.pid);
+  const canMove = live && canEdit && mayMoveOut(task, project, pid ?? '');
   const options: MenuOption[] = [];
   if (canMove)
     options.push({

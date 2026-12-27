@@ -160,6 +160,7 @@ function groupedType(list: readonly NotifyEvent[]): { type: InboxType; mixed?: t
   if (all('unassigned_self')) return { type: 'unassigned_self_tasks' };
   if (all('unassigned', 'unassigned_self')) return { type: 'unassigned_tasks', mixed: true };
   if (all('moved_project')) return { type: 'moved_tasks' };
+  if (all('approval_asked')) return { type: 'approval_asked_tasks' };
   return { type: all('completed') ? 'completed_tasks' : 'status_moved_tasks' };
 }
 
@@ -175,6 +176,7 @@ export function groupedEvent(list: readonly NotifyEvent[]): NotifyEvent {
     // One of them by name: "They can now see {task}" when a person not on Karyavali yet joins.
     ...(type === 'assigned_tasks' ? { taskTitle: first.meta.taskTitle ?? null } : {}),
     ...(mixed ? { mixed } : {}),
+    ...(list.every((e) => e.meta.approved) ? { approved: true } : {}),
     ...(type === 'moved_tasks'
       ? { toProjectName: common(list.map((e) => e.meta.toProjectName)) }
       : {}),
@@ -195,6 +197,12 @@ export async function deliverGrouped(
   events: readonly NotifyEvent[],
   opts: { eventKey: string; nowMs: number; sender?: PushSender },
 ): Promise<void> {
+  // KD-94: what someone has to approve is a row of its own, not one of "changed 8 tasks".
+  const asks = events.filter((e) => e.type === 'approval_asked');
+  if (asks.length > 0 && asks.length < events.length) {
+    await deliverGrouped(db, asks, { ...opts, eventKey: `${opts.eventKey}_approval` });
+    events = events.filter((e) => e.type !== 'approval_asked');
+  }
   const byPerson = new Map<string, NotifyEvent[]>();
   for (const e of events) byPerson.set(e.recipientId, [...(byPerson.get(e.recipientId) ?? []), e]);
   for (const [personId, list] of byPerson) {
