@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must use require. */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as React from 'react';
+import { AccessibilityInfo } from 'react-native';
 
 import { searchFilterBarTestIDs } from '@/components/search-filter-bar';
 import { TestIds } from '@/constants/test-ids';
@@ -173,6 +174,24 @@ describe('MyTasksScreen (T1)', () => {
     });
     expect(screen.getByText('All done')).toBeOnTheScreen();
     jest.useRealTimers();
+  });
+
+  it('says nothing about completed when the approver is asked (KD-94)', async () => {
+    const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    m.useMyTasks.mockReturnValue({
+      data: [makeTask({ id: 'b', title: 'Water plants', assigneeIds: ['me'] })],
+      loading: false,
+      error: null,
+    });
+    m.useAllProjects.mockReturnValue({
+      data: [makeProject({ approver: 'raj', memberIds: ['me', 'raj'] })],
+      loading: false,
+      error: null,
+    });
+    await render(<MyTasksScreen />);
+    await fireEvent.press(screen.getByTestId(TestIds.taskRow.circle('b')));
+    expect(m.toggleComplete).not.toHaveBeenCalled();
+    expect(said).not.toHaveBeenCalledWith('Completed');
   });
 
   it('selects by holding; then a tap ticks and nothing opens or completes (KD-48)', async () => {

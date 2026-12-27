@@ -126,6 +126,10 @@ export const fr: Translation<BulkStrings> = {
     nobody_to_nudgeOne: '{n} est ignorée : personne d’autre ne doit la terminer.',
     nudged_today: '{n} sont ignorées : vous avez déjà relancé aujourd’hui.',
     nudged_todayOne: '{n} est ignorée : vous avez déjà relancé aujourd’hui.',
+    needs_approver:
+      '{n} sont ignorées : seuls la personne qui les approuve ou le propriétaire peuvent les déplacer vers un autre projet.',
+    needs_approverOne:
+      "{n} est ignorée : seuls la personne qui l'approuve ou le propriétaire peuvent la déplacer vers un autre projet.",
   },
   stopsRepeat: '{n} se répètent. Sans échéance, elles ne se répètent plus.',
   stopsRepeatOne: '{n} se répète. Sans échéance, elle ne se répète plus.',
@@ -141,6 +145,8 @@ export const fr: Translation<BulkStrings> = {
     'Pour {n}, d’autres n’ont pas encore fait leur part. Elles seront terminées pour tout le monde.',
   forEveryoneOne:
     'Pour {n}, d’autres n’ont pas encore fait leur part. Elle sera terminée pour tout le monde.',
+  forApproval: '{n} ne seront pas encore terminées : une approbation est demandée.',
+  forApprovalOne: '{n} ne sera pas encore terminée : une approbation est demandée.',
   result: {
     saving: 'Enregistrement : {done} tâches sur {n}',
     changed: '{n} tâches modifiées',
@@ -173,6 +179,7 @@ export const fr: Translation<BulkStrings> = {
       linked_task: 'c’est une tâche liée',
       project_archived: 'son projet est archivé',
       target_archived: 'l’autre projet est archivé',
+      needs_approver: "seuls la personne qui l'approuve ou le propriétaire peuvent la déplacer",
       moved: 'elle a déjà été déplacée',
       no_access: 'vous ne pouvez pas l’ouvrir',
       already_here: 'ce projet l’affiche déjà',

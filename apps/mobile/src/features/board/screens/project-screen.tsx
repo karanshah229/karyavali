@@ -250,6 +250,7 @@ function MemberProjectScreen() {
     if (!project) return map;
     const ctx = {
       projectKey: project.key,
+      approval: project,
       columns,
       tags: project.tags,
       children: childrenByParent(allTasks),

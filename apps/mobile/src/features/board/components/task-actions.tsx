@@ -179,7 +179,11 @@ export function useTaskActions({
           onDone?.();
         };
         if (completion)
-          completion.moveTo(project, task, action.columnId, { write, resolveBlocker });
+          completion.moveTo(project, task, action.columnId, {
+            write,
+            resolveBlocker,
+            onDone: () => onDone?.(),
+          });
         else write();
         break;
       }
@@ -195,13 +199,16 @@ export function useTaskActions({
             onlyOwnCompletion: !canEdit,
             targetTasks,
             resolveBlocker,
-            onDone,
+            onDone: (moved) => {
+              if (moved && target) announceMove(project, target.id);
+              onDone?.();
+            },
           });
         else {
           toggleComplete(project, task, targetTasks);
+          if (target) announceMove(project, target.id);
           onDone?.();
         }
-        if (target) announceMove(project, target.id);
         break;
       }
       case 'original':

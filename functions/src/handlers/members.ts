@@ -8,7 +8,7 @@ import { writeAuditEvents, writeProjectAuditEvents } from '../audit/service';
 import { projectGoing } from '../account/service';
 import { db } from '../lib/admin';
 import { retried, Steps } from '../lib/events';
-import { syncMemberIds } from '../projects/service';
+import { approves, syncMemberIds } from '../projects/service';
 import { syncTaskAccess, unassignEverywhere } from '../collab/service';
 import { notifyMemberWrite, notifyProjectEvent } from '../notify/triggers';
 import { requirePid } from './people';
@@ -34,7 +34,9 @@ export const onMemberWrite = onDocumentWritten(
     const projectRef = firestore.collection(COL.projects).doc(projectId);
     const memberRef = projectRef.collection(COL.members).doc(personId);
     const steps = new Steps({ projectId, personId, eventId: event.id });
-    await steps.run('memberIds', () => syncMemberIds(firestore, projectId));
+    await steps.run('memberIds', () =>
+      syncMemberIds(firestore, projectId, before && approves(before) ? personId : null),
+    );
 
     // As they are now: a late event must not bring back or tell someone who has left since.
     const [project, member] = await firestore.getAll(projectRef, memberRef);

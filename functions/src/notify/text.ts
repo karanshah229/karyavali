@@ -46,6 +46,18 @@ export interface PushStrings {
   movedTasksMixedTitle: PluralForms;
   completedTasksTitle: PluralForms;
   assignedTasksTitle: PluralForms;
+  /** KD-94 */
+  approvedTitle: string;
+  approvedTasksTitle: PluralForms;
+  approvalAskedTitle: string;
+  approvalAskedBody: string;
+  approvalAskedTasksTitle: PluralForms;
+  approverTitle: string;
+  approverOwnerTitle: string;
+  approverBody: string;
+  approverTasksBody: PluralForms;
+  approverTaskTitle: string;
+  sentBackTitle: string;
 }
 
 export const PUSH_TEXT: Record<Locale, PushStrings> = {
@@ -97,6 +109,23 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
       one: '{actor} assigned you {n} task',
       other: '{actor} assigned you {n} tasks',
     },
+    approvedTitle: '{actor} approved {task}',
+    approvedTasksTitle: { one: '{actor} approved {n} task', other: '{actor} approved {n} tasks' },
+    approvalAskedTitle: '{actor} finished {task}',
+    approvalAskedBody: 'Waiting for your approval',
+    approvalAskedTasksTitle: {
+      one: '{actor} finished {n} task',
+      other: '{actor} finished {n} tasks',
+    },
+    approverTitle: 'You now approve tasks in {project}',
+    approverOwnerTitle: "{name} can't approve in {project}. You do.",
+    approverBody: 'Finished tasks wait for you before they are done.',
+    approverTasksBody: {
+      one: '{n} task is waiting for your approval',
+      other: '{n} tasks are waiting for your approval',
+    },
+    approverTaskTitle: '{task} is waiting for your approval',
+    sentBackTitle: '{actor} sent back {task}',
   },
   hi: {
     someone: 'कोई',
@@ -143,6 +172,26 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
       one: '{actor} ने आपको {n} काम सौंपा',
       other: '{actor} ने आपको {n} काम सौंपे',
     },
+    approvedTitle: '{actor} ने {task} को मंज़ूरी दी',
+    approvedTasksTitle: {
+      one: '{actor} ने {n} काम को मंज़ूरी दी',
+      other: '{actor} ने {n} कामों को मंज़ूरी दी',
+    },
+    approvalAskedTitle: '{actor} ने {task} पूरा किया',
+    approvalAskedBody: 'आपकी मंज़ूरी का इंतज़ार है',
+    approvalAskedTasksTitle: {
+      one: '{actor} ने {n} काम पूरा किया',
+      other: '{actor} ने {n} काम पूरे किए',
+    },
+    approverTitle: 'अब {project} के कामों को आप मंज़ूरी देते हैं',
+    approverOwnerTitle: '{name} {project} में मंज़ूरी नहीं दे सकते। अब आप देते हैं।',
+    approverBody: 'पूरे हुए काम आपकी मंज़ूरी के बाद ही पूरे माने जाते हैं।',
+    approverTasksBody: {
+      one: '{n} काम को आपकी मंज़ूरी का इंतज़ार है',
+      other: '{n} कामों को आपकी मंज़ूरी का इंतज़ार है',
+    },
+    approverTaskTitle: '{task} को आपकी मंज़ूरी का इंतज़ार है',
+    sentBackTitle: '{actor} ने {task} वापस भेजा',
   },
   fr: {
     someone: "Quelqu'un",
@@ -192,6 +241,26 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
       one: '{actor} vous a attribué {n} tâche',
       other: '{actor} vous a attribué {n} tâches',
     },
+    approvedTitle: '{actor} a approuvé {task}',
+    approvedTasksTitle: {
+      one: '{actor} a approuvé {n} tâche',
+      other: '{actor} a approuvé {n} tâches',
+    },
+    approvalAskedTitle: '{actor} a fini {task}',
+    approvalAskedBody: 'En attente de votre approbation',
+    approvalAskedTasksTitle: {
+      one: '{actor} a fini {n} tâche',
+      other: '{actor} a fini {n} tâches',
+    },
+    approverTitle: 'Vous approuvez maintenant les tâches de {project}',
+    approverOwnerTitle: "{name} ne peut pas approuver dans {project}. C'est à vous.",
+    approverBody: "Les tâches finies attendent votre accord avant d'être terminées.",
+    approverTasksBody: {
+      one: '{n} tâche attend votre approbation',
+      other: '{n} tâches attendent votre approbation',
+    },
+    approverTaskTitle: '{task} attend votre approbation',
+    sentBackTitle: '{actor} a renvoyé {task}',
   },
   de: {
     someone: 'Jemand',
@@ -241,5 +310,25 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
       one: '{actor} hat dir {n} Aufgabe zugewiesen',
       other: '{actor} hat dir {n} Aufgaben zugewiesen',
     },
+    approvedTitle: '{actor} hat {task} freigegeben',
+    approvedTasksTitle: {
+      one: '{actor} hat {n} Aufgabe freigegeben',
+      other: '{actor} hat {n} Aufgaben freigegeben',
+    },
+    approvalAskedTitle: '{actor} ist fertig mit {task}',
+    approvalAskedBody: 'Wartet auf deine Freigabe',
+    approvalAskedTasksTitle: {
+      one: '{actor} ist mit {n} Aufgabe fertig',
+      other: '{actor} ist mit {n} Aufgaben fertig',
+    },
+    approverTitle: 'Du gibst jetzt Aufgaben in {project} frei',
+    approverOwnerTitle: '{name} kann in {project} nichts freigeben. Das machst du.',
+    approverBody: 'Fertige Aufgaben warten auf dich, bevor sie erledigt sind.',
+    approverTasksBody: {
+      one: '{n} Aufgabe wartet auf deine Freigabe',
+      other: '{n} Aufgaben warten auf deine Freigabe',
+    },
+    approverTaskTitle: '{task} wartet auf deine Freigabe',
+    sentBackTitle: '{actor} hat {task} zurückgegeben',
   },
 };

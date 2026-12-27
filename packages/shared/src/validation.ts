@@ -25,6 +25,7 @@ export const LIMITS = {
   maxAssignees: 50,
   commentBody: 10_000,
   maxMentions: 50,
+  sentBackReason: 500,
 } as const;
 
 /** The UI creates and shows subtasks up to this depth (top-level task = depth 1). The model allows any depth. */

@@ -293,3 +293,16 @@ describe('Waiting on others (M2, 12.4.2)', () => {
     expect(items[0]).toMatchObject({ type: 'header', title: 'Shop', taskOnly: true });
   });
 });
+
+it('a task that waits for someone else to approve is under Waiting on others (KD-94)', () => {
+  const tasks = [makeTask({ id: 'mine' }), makeTask({ id: 'waits' })];
+  const items = buildMyTasks({
+    ...base,
+    tasks,
+    waitsForApprover: (t) => t.id === 'waits',
+    waitingExpanded: true,
+  });
+  const lines = summary(items);
+  expect(lines.indexOf('- waits')).toBeGreaterThan(lines.indexOf('w 1 open'));
+  expect(lines.indexOf('- mine')).toBeLessThan(lines.indexOf('w 1 open'));
+});

@@ -237,6 +237,7 @@ export const ListTaskRow = React.memo(function ListTaskRow({
             testID={TestIds.listView.circle(task.id)}
             category={task.statusCategory}
             title={task.title}
+            waiting={info.waiting}
             disabled={!canComplete}
             scaleWithText
             onPress={() => {

@@ -22,6 +22,7 @@ import {
   type PlanProject,
   type ServerWriteStamp,
 } from '@karyavali/shared';
+import { replaceTaskApprover } from '../approval/service';
 import { recomputeBlockers } from '../collab/service';
 import { recountMirrors, refreshMirrorsOfProject } from '../mirrors/service';
 import { notifyProjectEvent } from '../notify/triggers';
@@ -153,6 +154,10 @@ async function leave(
   toPersonId: string | null,
 ): Promise<boolean> {
   const projectRef = db.collection(COL.projects).doc(projectId);
+  // KD-94: the Owner takes their place as approver. The tasks first: a second try finds the rest.
+  const owner = toPersonId ?? ((await projectRef.get()).get('ownerId') as unknown);
+  if (typeof owner === 'string' && owner !== pid)
+    await replaceTaskApprover(db, projectId, pid, owner);
   const left = await db.runTransaction(async (tx) => {
     const [project, me, target] = await Promise.all([
       tx.get(projectRef),
@@ -167,14 +172,16 @@ async function leave(
       const now = FieldValue.serverTimestamp();
       tx.update(projectRef, { ownerId: toPersonId, lastModifiedBy: pid, updatedAt: now });
       tx.update(target.ref, { role: 'owner', lastModifiedBy: pid, updatedAt: now });
-      const owner = projectAudit(db, projectId, `account_owner_${pid}`, pid, 'owner_transferred', {
+      const handed = projectAudit(db, projectId, `account_owner_${pid}`, pid, 'owner_transferred', {
         field: 'ownerId',
         old: pid,
         new: toPersonId,
         meta: { fromPersonId: pid, toPersonId, reason: ACCOUNT_DELETED_REASON },
       });
-      tx.set(owner.ref, owner.data);
+      tx.set(handed.ref, handed.data);
     }
+    if (project.get('approver') === pid)
+      tx.update(projectRef, { approver: owns ? toPersonId : (project.get('ownerId') as string) });
     tx.delete(me.ref);
     const gone = projectAudit(db, projectId, `account_left_${pid}`, pid, 'member_left', {
       field: 'members',

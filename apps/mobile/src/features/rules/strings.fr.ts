@@ -170,6 +170,7 @@ export const fr: Translation<RulesStrings> = {
     archive: 'tâche archivée',
     blocked: '{ID} est bloquée',
     assignees_full: '{ID} a déjà 10 responsables',
+    needs_approval: '{ID} attend une approbation',
     archived: '{ID} était archivée',
     task_gone: '{ID} a été supprimée',
     no_change: 'Rien à changer',

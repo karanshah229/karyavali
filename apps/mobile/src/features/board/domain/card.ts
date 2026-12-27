@@ -1,7 +1,15 @@
-import { isBlocked, shortTaskId, type Column, type Tag } from '@karyavali/shared';
+import {
+  isBlocked,
+  isWaitingForApproval,
+  shortTaskId,
+  type Column,
+  type ProjectForApprover,
+  type Tag,
+} from '@karyavali/shared';
 
 import { formatDueDate, isDueToday, isOverdue, taskDueMs } from '@/data/dates';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
+import { APS } from '@/features/tasks/approval-strings';
 import { m3Strings as M3 } from '@/features/tasks/m3-strings';
 import { fmt } from '@/i18n';
 
@@ -38,6 +46,8 @@ export type CardInfo = {
   category: TaskDoc['statusCategory'];
   /** M2: Blocked badge (open blockers, not in a Done status). */
   blocked: boolean;
+  /** KD-94: finished, waiting for its approver. */
+  waiting?: boolean;
   /** M2: assignees, for the facepile. */
   assignees: CardPerson[];
   /** M2: Everyone completes with 2+ assignees: ring "1/3". */
@@ -53,6 +63,8 @@ export type CardInfo = {
 };
 
 export type CardContext = {
+  /** KD-94: whose approval its tasks need. */
+  approval?: ProjectForApprover;
   projectKey: string;
   columns: readonly Column[];
   tags: Record<string, Tag>;
@@ -114,6 +126,7 @@ export function cardInfo(task: TaskDoc, ctx: CardContext): CardInfo {
         ? { done: kids.filter((k) => k.statusCategory === 'done').length, total: kids.length }
         : null;
   const blocked = isBlocked(task);
+  const waiting = isWaitingForApproval(task, ctx.approval);
   const assigneeIds = [...new Set(task.assigneeIds ?? [])];
   const assignees: CardPerson[] = ctx.person
     ? assigneeIds.map((id) => ({ personId: id, ...ctx.person!(id) }))
@@ -142,6 +155,7 @@ export function cardInfo(task: TaskDoc, ctx: CardContext): CardInfo {
       : null,
     due?.repeats ?? null,
     task.priority ? fmt(BS.card.priority, { priority: BS.priority[task.priority] }) : null,
+    waiting ? APS.waiting : null,
     blocked ? BS.card.blocked : null,
     subtasks ? fmt(BS.card.subtasks, { n: subtasks.done, m: subtasks.total }) : null,
     checklist ? fmt(BS.card.checklist, { n: checklist.done, m: checklist.total }) : null,
@@ -171,6 +185,7 @@ export function cardInfo(task: TaskDoc, ctx: CardContext): CardInfo {
     statusName,
     category: task.statusCategory,
     blocked,
+    waiting,
     assignees,
     progress,
     label: parts.filter(Boolean).join('. '),

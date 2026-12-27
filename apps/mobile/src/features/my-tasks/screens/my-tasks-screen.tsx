@@ -3,7 +3,7 @@ import { CircleAlert, ListChecks, PartyPopper, SearchX, UserRound } from 'lucide
 import * as React from 'react';
 import { AccessibilityInfo, SectionList, View } from 'react-native';
 
-import { SAVED_FILTER_LIMIT } from '@karyavali/shared';
+import { isWaitingForApproval, mayFinish, SAVED_FILTER_LIMIT } from '@karyavali/shared';
 
 import { EmptyState } from '@/components/empty-state';
 import { GroupHeader } from '@/components/group-header';
@@ -177,6 +177,13 @@ export function MyTasksScreen() {
     [projects],
   );
   const nowMs = useNow();
+  const waitsForApprover = React.useCallback(
+    (t: TaskDoc) => {
+      const project = projectsById.get(t.projectId);
+      return isWaitingForApproval(t, project) && !mayFinish(t, project, pid ?? '');
+    },
+    [projectsById, pid],
+  );
   const items = React.useMemo(
     () =>
       buildMyTasks({
@@ -187,6 +194,7 @@ export function MyTasksScreen() {
         nowMs,
         options,
         lingering,
+        waitsForApprover,
         completedExpanded,
         waitingExpanded,
         taskOnlyProjects,
@@ -197,6 +205,7 @@ export function MyTasksScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       searchedTasks,
+      waitsForApprover,
       pid,
       projectNames,
       pinned,
@@ -221,11 +230,12 @@ export function MyTasksScreen() {
         pinned,
         nowMs,
         options,
+        waitsForApprover,
         completedExpanded,
         waitingExpanded: true,
       }).flatMap(isTaskItem),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [searchedTasks, pid, projectNames, pinned, options, completedExpanded],
+    [searchedTasks, waitsForApprover, pid, projectNames, pinned, options, completedExpanded],
   );
   // KD-90: the filter offers the projects and people of what Show and Completion let through.
   const choices = React.useMemo(
@@ -238,6 +248,7 @@ export function MyTasksScreen() {
           pinned,
           nowMs,
           options: { ...options, ...NO_PICKS },
+          waitsForApprover,
           completedExpanded: true,
           waitingExpanded: true,
         }).flatMap(isTaskItem),
@@ -245,7 +256,7 @@ export function MyTasksScreen() {
         involvedPeople,
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [visibleTasks, pid, projectNames, pinned, options],
+    [visibleTasks, waitsForApprover, pid, projectNames, pinned, options],
   );
   const bulk = useCrossProjectSelection({
     shown: shownTasks,
@@ -287,22 +298,28 @@ export function MyTasksScreen() {
       const project = projectsById.get(task.projectId);
       if (!project) return;
       const completing = task.statusCategory !== 'done';
-      completion.toggle(project, task, { onlyOwnCompletion: taskOnlyProjects.has(project.id) });
-      AccessibilityInfo.announceForAccessibility(
-        completing ? M.completedAnnouncement : M.reopenedAnnouncement,
-      );
-      if (completing) {
-        setLingering((s) => new Set(s).add(task.id));
+      const linger = () => {
+        setLingering((ids) => new Set(ids).add(task.id));
         setTimeout(
           () =>
-            setLingering((s) => {
-              const next = new Set(s);
+            setLingering((ids) => {
+              const next = new Set(ids);
               next.delete(task.id);
               return next;
             }),
           LINGER_MS,
         );
-      }
+      };
+      completion.toggle(project, task, {
+        onlyOwnCompletion: taskOnlyProjects.has(project.id),
+        onDone: (moved) => {
+          if (!moved) return;
+          AccessibilityInfo.announceForAccessibility(
+            completing ? M.completedAnnouncement : M.reopenedAnnouncement,
+          );
+          if (completing) linger();
+        },
+      });
     },
     [projectsById, completion, taskOnlyProjects],
   );
@@ -682,6 +699,7 @@ function Item({
         statusName={columnOf(project, task.columnId)?.name ?? null}
         tags={tags}
         pinned={pinned.has(`${task.projectId}/${task.id}`)}
+        waiting={isWaitingForApproval(task, project)}
         checked={lingering.has(task.id) ? true : undefined}
         nowMs={nowMs}
         onOpen={onOpen}

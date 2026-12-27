@@ -42,6 +42,7 @@ import {
   type ProjectNudgeState,
   type Role,
 } from '@karyavali/shared';
+import { approvalOf, waitsForApproval } from '../approval/plan';
 import type { DocData } from '../audit/diff';
 import { writeTaskList } from './bulk';
 import { canSeeTask, type NotifyEvent } from './plan';
@@ -89,7 +90,7 @@ function chunks<T>(items: readonly T[], size: number): T[][] {
 
 type LoadedTask = PlannedNudgeTask & { data: DocData };
 
-function toNudgeTask(snap: DocumentSnapshot): LoadedTask {
+function toNudgeTask(snap: DocumentSnapshot, project: DocData): LoadedTask {
   const t: DocData = snap.data() ?? {};
   return {
     id: snap.id,
@@ -103,6 +104,7 @@ function toNudgeTask(snap: DocumentSnapshot): LoadedTask {
     archived: t.archived === true,
     deletedAt: t.deletedAt ?? null,
     movedTo: t.movedTo ?? null,
+    waiting: waitsForApproval(t, approvalOf(project)),
   };
 }
 
@@ -356,7 +358,7 @@ export async function nudgeProject(
       projectId,
       project: data,
       role,
-      tasks: open.docs.map(toNudgeTask),
+      tasks: open.docs.map((d) => toNudgeTask(d, data)),
       nudgedToday: new Set(
         states.docs.filter((d) => nudgedToday(d.data() as NudgeState, nowMs)).map((d) => d.id),
       ),
@@ -454,7 +456,7 @@ export async function nudgeTasks(db: Firestore, input: NudgeTasksInput): Promise
               (canSeeTask(callerId, s.data() ?? {}, memberIds) ||
                 strings(s.get('inheritedIds')).includes(callerId)),
           )
-          .map(toNudgeTask),
+          .map((s) => toNudgeTask(s, data)),
         nudgedToday: nudged,
       },
     ];

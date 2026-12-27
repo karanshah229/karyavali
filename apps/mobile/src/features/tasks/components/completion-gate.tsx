@@ -14,16 +14,21 @@ import {
 } from '@/components/ui/alert-dialog';
 import { runAfterSheetsClose } from '@/components/ui/sheet-queue';
 import { Text } from '@/components/ui/text';
+import { toast } from '@/components/ui/toast';
 import { TestIds } from '@/constants/test-ids';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
+import { fmt } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
+import { APS } from '../approval-strings';
 import { CS } from '../collab-strings';
 import * as actions from '../data/task-actions';
 import { blockedBody, notDoneLine, type BlockerInfo } from '../domain/collab-text';
 import {
   circleIntent,
   completionGate,
+  moveToDoneIntent,
+  movesTask,
   needsConfirm,
   type CircleIntent,
   type CompletionGate,
@@ -151,9 +156,35 @@ type CompletionOpts = {
   /** Tasks in the status the task lands in (order key). */
   targetTasks?: readonly Pick<TaskDoc, 'order'>[];
   resolveBlocker?: (taskId: string) => BlockerInfo | null;
-  /** The write was made (not on Cancel). */
-  onDone?: () => void;
+  /**
+   * The write was made (not on Cancel). `moved`: it completed or reopened the task; false when only
+   * my part changed, also when that asks the approver (KD-94).
+   */
+  onDone?: (moved: boolean) => void;
 };
+
+type ApproverNotice = { template: string; approverId: string };
+/** Time for the approver's name to arrive. */
+const NOTICE_DELAY_MS = 300;
+
+/** KD-94: "Ravi has been asked to approve.", where the screen itself may not show it. */
+function useApproverNotice(): (notice: ApproverNotice) => void {
+  const [notice, setNotice] = React.useState<ApproverNotice | null>(null);
+  const directory = usePeopleDirectory(notice ? [notice.approverId] : []);
+  const latest = React.useRef(directory);
+  React.useEffect(() => {
+    latest.current = directory;
+  }, [directory]);
+  React.useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => {
+      toast(fmt(notice.template, { name: latest.current.person(notice.approverId).name }));
+      setNotice(null);
+    }, NOTICE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  return setNotice;
+}
 
 /**
  * Every completing path in one place (circle, per-person line, status pill, Move to, drag): it
@@ -162,10 +193,15 @@ type CompletionOpts = {
 export function useTaskCompletion() {
   const pid = useAuthStore((s) => s.pid);
   const { guard, element } = useCompletionGate();
+  const notify = useApproverNotice();
 
-  const toggle = React.useCallback(
-    (project: ProjectDoc, task: TaskDoc, opts: CompletionOpts = {}) => {
-      const intent = circleIntent(task, pid);
+  /** Asks first when needed, then writes what `intent` means (KD-94: and says who is asked). */
+  const run = React.useCallback(
+    (project: ProjectDoc, task: TaskDoc, intent: CircleIntent, opts: CompletionOpts) => {
+      if (intent.kind === 'approver-only') {
+        notify({ template: intent.waiting ? APS.waits : APS.only, approverId: intent.approverId });
+        return;
+      }
       guard({
         task,
         action: intent,
@@ -178,37 +214,33 @@ export function useTaskCompletion() {
             opts.onlyOwnCompletion,
             opts.targetTasks,
           );
-          opts.onDone?.();
+          if (intent.kind === 'ask' && intent.completes)
+            notify({ template: APS.asked, approverId: intent.approverId });
+          opts.onDone?.(movesTask(intent));
         },
       });
     },
-    [guard, pid],
+    [guard, notify],
+  );
+
+  const toggle = React.useCallback(
+    (project: ProjectDoc, task: TaskDoc, opts: CompletionOpts = {}) =>
+      run(project, task, circleIntent(task, pid, project), opts),
+    [run, pid],
   );
 
   /** "Mark done" / "Mark not done" on my line (Everyone completes). */
   const markPart = React.useCallback(
     (project: ProjectDoc, task: TaskDoc, done: boolean, opts: CompletionOpts = {}) => {
-      const intent = circleIntent(task, pid);
+      const intent = circleIntent(task, pid, project);
       const action: CircleIntent = done
-        ? intent.kind === 'part-done'
+        ? intent.kind === 'part-done' || intent.kind === 'ask'
           ? intent
           : { kind: 'part-done', completes: false }
         : { kind: 'part-undone' };
-      guard({
-        task,
-        action,
-        resolveBlocker: opts.resolveBlocker,
-        onConfirm: () =>
-          actions.applyCircleIntent(
-            project,
-            task,
-            action,
-            opts.onlyOwnCompletion,
-            opts.targetTasks,
-          ),
-      });
+      run(project, task, action, { ...opts, onDone: undefined });
     },
-    [guard, pid],
+    [run, pid],
   );
 
   /**
@@ -231,6 +263,13 @@ export function useTaskCompletion() {
         write();
         return;
       }
+      const intent = moveToDoneIntent(task, pid, project);
+      if (intent) {
+        // The card goes back to its place: its Status does not change.
+        opts.onCancel?.();
+        run(project, task, intent, opts);
+        return;
+      }
       guard({
         task,
         action: { kind: 'move-to-done' },
@@ -239,7 +278,7 @@ export function useTaskCompletion() {
         onCancel: opts.onCancel,
       });
     },
-    [guard],
+    [guard, run, pid],
   );
 
   return { toggle, markPart, moveTo, element };

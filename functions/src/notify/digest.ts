@@ -28,6 +28,7 @@ import {
   digestItemId,
   digestNextAt,
   digestPushText,
+  isTaskComplete,
   planDigest,
   resolveDigest,
   resolveLocale,
@@ -37,6 +38,7 @@ import {
   type DigestTask,
   type PushData,
 } from '@karyavali/shared';
+import { approvalOf, completionOf, waitsForApproval } from '../approval/plan';
 import { countUnread, pushToPerson, type PushSender } from './service';
 
 /** The next summary (ms) for this person and their stored prefs; null when off or not active. */
@@ -145,8 +147,24 @@ async function contentFor(
     .limit(500)
     .get();
   const list: DigestTask[] = [];
+  // KD-94: a finished task that waits for its approver is nothing left to do. Only projects of
+  // tasks with someone's part done are read.
+  const finished = tasks.docs.filter((d) =>
+    isTaskComplete(completionOf(d.data()), (d.get('assigneeIds') ?? []) as string[]),
+  );
+  const projectIds = [...new Set(finished.map((d) => d.ref.parent.parent?.id ?? ''))].filter(
+    Boolean,
+  );
+  const projects = new Map(
+    projectIds.length
+      ? (await db.getAll(...projectIds.map((id) => db.collection(COL.projects).doc(id)))).map(
+          (p) => [p.id, approvalOf(p.data())] as const,
+        )
+      : [],
+  );
   for (const d of tasks.docs) {
     if (d.get('kind') === 'mirror') continue;
+    if (waitsForApproval(d.data(), projects.get(d.ref.parent.parent?.id ?? '') ?? {})) continue;
     const due = d.get('dueAt') as unknown;
     if (!(due instanceof Timestamp)) continue;
     list.push({

@@ -1211,7 +1211,7 @@ Filters persist per project per device until reset. When any filter is on, the f
 | Details | Icon and "Colour" row in one group; Name and Description fields below it, each labelled in the section-header style (P13, KD-10.5) | No Save (D14): edits save as you go. "Colour" is one row (swatch and name) that opens the 12 colours in a sheet; a pick saves. Name and Description save after a typing pause or when the field loses focus. An emptied name never saves: on leaving the field it goes back to the saved name with "A project needs a name. It's back to {name}." No Key (D9) |
 | Board | "Statuses" ({n}) | → J6 |
 | Board | "Tags" ({n}) | → J8 |
-| (M2) People | "Members" ({n}), "Default completion" ("Anyone completes" / "Everyone completes"), "Default assignee" (KD-41: "None" / "Whoever creates the task" / a person) | → J12; menu; menu (J5a). Footnote lines: "Anyone completes: the first assignee to mark it done completes the task." / "Everyone completes: the task is done when every assignee has marked it done." / "Applies to new tasks. Each task can change it." |
+| (M2) People | "Members" ({n}), "Default completion" ("Anyone completes" / "Everyone completes"), "Default assignee" (KD-41: "None" / "Whoever creates the task" / a person), "Approver" (KD-94: "No approver" / a person) | → J12; menu; menu (J5a); menu (J5b). Footnote lines: "Anyone completes: the first assignee to mark it done completes the task." / "Everyone completes: the task is done when every assignee has marked it done." / "Applies to new tasks. Each task can change it." |
 | (M4) Advanced | "Fields", "Rules" | Shown only to owners, only from M4 (12B.18). M4 also adds a "Data" section: "Export project", "Save as template" |
 | Tasks | "Archived tasks", "Deleted tasks" | → J9, J10 |
 | Danger | "Leave project" (shared projects, everyone), "Archive project" (Owner) | Leave: the J12 Leave alerts (12.10). Archive: alert "Archive Home setup?" / "It moves to Archived projects. You can unarchive it anytime." / "Archive" (red) · "Cancel" |
@@ -1227,6 +1227,15 @@ Owner only, shared projects (the People section is hidden on Personal). The row 
 A pick saves at once (D14) and goes in the project History ("{actor} set the default assignee to {name}" / "… to whoever creates the task" / "{actor} removed the default assignee"). When that person leaves or is removed, the setting goes back to None by itself (no History entry of its own; their "left" / "removed" entry says why) and new tasks and subtasks start with no one; the row shows "None" at once, even before the server has cleared it.
 
 **Where it applies:** every new task of the project made in T2 (every "New task" entry, phone and web): the Assignees row of the draft starts with that person and can be changed before the task is written (picking, even picking no one, replaces it); the assignment is written right after the task, like a pick in T10 (History "assigned", notifications). A draft moved to another project in the Project row takes that project's default instead, unless someone was picked. Every subtask added in T3 ("Add subtask", owner 2026-12-24) starts with it too: the subtask is written on Return and the assignment right after it, the same way ("Whoever creates the task" = whoever adds the subtask; a person no longer in the project is skipped); change it in the subtask's Assignees row. Not applied to: existing tasks, copies, repeats, imports and templates (they keep their own people).
+
+### J5b Approver (menu, KD-94)
+
+Owner only, shared projects. The row shows "No approver" (the default), "You" or the person's name, and under it "{name} can't approve here. You do." while that person is a Viewer, has left or isn't on Karyavali yet. Tap → menu (`ActionSheet`, radio rows) titled "Approver" with the line "Only this person can mark tasks in this project done. It counts at once for all open tasks. A task can have its own approver.":
+
+- First group: "No approver".
+- Second group "People": the Owner and Members (you first), and pending ones with "Can't approve yet. The Owner does until they join." Viewers aren't listed.
+
+A pick saves at once (D14). "No approver" asks first when tasks are waiting: "Remove the approver?" / "3 tasks are waiting for approval. They will be marked done." / "Remove" · "Cancel".
 
 ### J6 Statuses
 
@@ -1797,6 +1806,30 @@ Purpose: an Owner or Member reminds everyone with open work in a project at once
 | History | Not recorded (as 12.4.12) |
 | Accessibility | The item reads both lines ("Nudge everyone, Remind 6 people about their open tasks"); dimmed, it is announced as disabled with its reason. The alert follows §7. Each WhatsApp row reads "{name}, {n} open tasks", plus ", Sent" after. Works at 200% text (lines wrap) and in dark mode |
 | testIDs | `project.menu-nudge-everyone`, `project.nudge-everyone-confirm`, `project.nudge-everyone-cancel`, `project.nudge-everyone-whatsapp` (the alert's "Send on WhatsApp"), `project.nudge-whatsapp-sheet`, `project.nudge-whatsapp-{personId}` |
+
+#### 12.4.14 Approver (KD-94)
+
+Rules and reasons: `../rfcs/KD-91-approval-or-photo.md`, section 3.
+
+| Part | What it shows |
+|---|---|
+| **Approver row**, after Assignees, once any level names someone (or the task says "No approver") | "Ravi", or "Ravi · from the project"; under it "Ravi can't approve here. Asha does." while they can't. Everyone who sees the task sees it; it opens the menu for who may choose (the project's Owner; the creator while the project names nobody and they aren't assigned) |
+| **Add details › Approver** | For who may choose, while there is no row. Not in a new task's draft: chosen once the task exists |
+| **Menu** | "Same as the project" (with "Now: Ravi"), "No approver"; "People": Owner and Members, as in J5b. Removing it from a waiting task asks first |
+| **Waiting, for the approver** (callout at the top, `--primary-tint`) | "Waiting for approval" / "Asha finished this. Is it done?" / "Approve" (filled) · "Send back" |
+| **Waiting, for everyone else** | "Waiting for approval" / "Ravi has been asked to approve." |
+| **Send back** (sheet) | "What still needs doing?", an optional text up to 500 characters, "Send back" |
+| **Sent back** (callout, until it is finished again) | "Ravi sent this back" and the reason |
+
+The circle of a waiting task is a clock. Rows and cards (Board, List, My Tasks, Search, Subtasks, a project you only have tasks in) also say "Waiting for approval": never the clock alone. My Tasks puts a task that waits for someone else under "Waiting on others".
+
+| Someone who isn't the approver | Result |
+|---|---|
+| Taps the circle, picks a Done Status, drags to one | Their part is finished; when that finishes the task, "Ravi has been asked to approve." A dragged card goes back to its place |
+| Taps the circle again | Takes it back |
+| Taps the circle after someone else finished it | "Waiting for Ravi to approve." |
+| Isn't assigned, in "Everyone completes" | "Only Ravi can mark this done." There is no "Complete for everyone" |
+| Wants to move the task to another project | Not offered, except to the project's Owner |
 
 ### 12.5 T10 People picker (sheet)  M2a
 

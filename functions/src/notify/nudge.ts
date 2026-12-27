@@ -31,6 +31,7 @@ import {
   type NudgeTask,
   type Role,
 } from '@karyavali/shared';
+import { approvalOf, waitsForApproval } from '../approval/plan';
 import type { DocData } from '../audit/diff';
 import { canSeeTask, type NotifyEvent } from './plan';
 import { deliver, type PushSender } from './service';
@@ -98,6 +99,7 @@ export async function nudgeTask(db: Firestore, input: NudgeInput): Promise<Nudge
     archived: task.archived === true,
     deletedAt: task.deletedAt ?? null,
     movedTo: task.movedTo ?? null,
+    waiting: waitsForApproval(task, approvalOf(project.data())),
   };
   // Someone who can't see the task (removed from the project, unassigned) learns nothing about it.
   if (!canSeeTask(callerId, task, memberIds) && !strings(task.inheritedIds).includes(callerId))

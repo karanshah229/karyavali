@@ -129,6 +129,10 @@ export const de: Translation<BulkStrings> = {
     nobody_to_nudgeOne: '1 wird übersprungen: Niemand sonst muss sie erledigen.',
     nudged_today: '{n} werden übersprungen: Du hast heute schon daran erinnert.',
     nudged_todayOne: '1 wird übersprungen: Du hast heute schon daran erinnert.',
+    needs_approver:
+      '{n} werden übersprungen: Nur wer sie freigibt oder der Inhaber kann sie in ein anderes Projekt verschieben.',
+    needs_approverOne:
+      '1 wird übersprungen: Nur wer sie freigibt oder der Inhaber kann sie in ein anderes Projekt verschieben.',
   },
   stopsRepeat: '{n} davon wiederholen sich. Ohne Fälligkeit endet die Wiederholung.',
   stopsRepeatOne: '1 davon wiederholt sich. Ohne Fälligkeit endet die Wiederholung.',
@@ -144,6 +148,8 @@ export const de: Translation<BulkStrings> = {
     'Bei {n} haben andere ihren Teil noch nicht erledigt. Sie werden damit für alle erledigt.',
   forEveryoneOne:
     'Bei 1 haben andere ihren Teil noch nicht erledigt. Sie wird damit für alle erledigt.',
+  forApproval: '{n} sind danach noch nicht erledigt: Es wird um Freigabe gebeten.',
+  forApprovalOne: '1 ist danach noch nicht erledigt: Es wird um Freigabe gebeten.',
   result: {
     saving: '{done} von {n} Aufgaben gespeichert',
     changed: '{n} Aufgaben geändert',
@@ -176,6 +182,7 @@ export const de: Translation<BulkStrings> = {
       linked_task: 'sie ist eine verknüpfte Aufgabe',
       project_archived: 'ihr Projekt ist archiviert',
       target_archived: 'das andere Projekt ist archiviert',
+      needs_approver: 'nur wer sie freigibt oder der Inhaber kann sie verschieben',
       moved: 'sie wurde schon verschoben',
       no_access: 'du kannst sie nicht öffnen',
       already_here: 'das Projekt zeigt sie schon',

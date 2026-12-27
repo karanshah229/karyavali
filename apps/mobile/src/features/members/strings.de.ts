@@ -87,6 +87,9 @@ export const de: Translation<MembersStrings> = {
     defaultAssigneeCreator:
       '{actor} hat „Wer die Aufgabe erstellt“ als standardmäßig zuständig gesetzt',
     defaultAssigneeNone: '{actor} hat die Standard-Zuständigkeit entfernt',
+    approverPerson: '{actor} hat die Freigabe {name} übertragen',
+    approverNone: '{actor} hat „Keine Freigabe“ gewählt',
+    approverInherit: '{actor} hat die Freigabe entfernt',
     you: 'Du',
     someone: 'Jemand',
     fieldAdded: '{actor} hat das Feld {field} hinzugefügt ({type})',

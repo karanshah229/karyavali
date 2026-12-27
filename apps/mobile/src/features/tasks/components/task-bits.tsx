@@ -1,4 +1,4 @@
-import { CloudUpload } from 'lucide-react-native';
+import { Clock, CloudUpload } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 
 import { ProgressRing } from './collab-bits';
 import { STATUS_META } from './meta';
+import { APS } from '../approval-strings';
 import { taskStrings as T } from '../strings';
 
 /**
@@ -27,6 +28,7 @@ export function CompletionCircle({
   size = 24,
   testID,
   ring,
+  waiting,
   scaleWithText,
 }: {
   category: StatusCategory;
@@ -37,6 +39,8 @@ export function CompletionCircle({
   testID?: string;
   /** M2 Everyone completes: a progress ring instead of the circle (12.4.2). */
   ring?: { arcs: readonly { done: boolean }[]; label: string; testID?: string } | null;
+  /** KD-94: finished, waiting for its approver. The words are beside it, never the clock alone. */
+  waiting?: boolean;
   scaleWithText?: boolean;
 }) {
   const { fontScale } = useWindowDimensions();
@@ -53,12 +57,14 @@ export function CompletionCircle({
       accessibilityState={{ checked: done, disabled: !!disabled }}
       accessibilityLabel={[
         fmt(done ? T.detail.reopenLabel : T.detail.completeLabel, { title }),
-        ring?.label,
+        waiting ? APS.waiting : ring?.label,
       ]
         .filter(Boolean)
         .join(', ')}
     >
-      {ring ? (
+      {waiting ? (
+        <Icon as={Clock} size={px} className="text-primary" />
+      ) : ring ? (
         <View testID={ring.testID}>
           <ProgressRing arcs={ring.arcs} done={done} size={px} />
         </View>
@@ -66,6 +72,18 @@ export function CompletionCircle({
         <Icon as={meta.icon} size={px} className={meta.fg} />
       )}
     </Pressable>
+  );
+}
+
+/** KD-94, in the meta line of a card or row: the clock with its words. */
+export function WaitingMeta({ testID }: { testID?: string }) {
+  return (
+    <View testID={testID} className="flex-row items-center gap-1">
+      <Icon as={Clock} size="sm" scaleWithText className="text-primary" />
+      <Text variant="footnote" className="shrink text-primary">
+        {APS.waiting}
+      </Text>
+    </View>
   );
 }
 
