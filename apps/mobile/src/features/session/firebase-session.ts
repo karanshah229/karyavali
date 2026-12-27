@@ -19,14 +19,21 @@ import { useLocaleStore } from '@/i18n/locale';
 import { auth, clearLocalFirestore, db } from '@/lib/firebase';
 import { useUiStore } from '@/stores/ui';
 
+import { confirmSignedOut } from './saved-sign-in';
 import type { SessionDeps } from './session-controller';
 
 /** Real Firebase implementation of the session dependencies. */
 export const firebaseSessionDeps: SessionDeps = {
   onAuthChanged(callback) {
-    return onAuthStateChanged(auth(), (user) => {
+    let answers = 0;
+    const stop = onAuthStateChanged(auth(), (user) => {
+      answers += 1;
       if (!user) {
-        callback(null);
+        if (answers > 1) callback(null);
+        else
+          confirmSignedOut(() => {
+            if (answers === 1) callback(null);
+          });
         return;
       }
       // Signed in: the sent code is used up (same tick as the session update, see code-screen).
@@ -40,6 +47,10 @@ export const firebaseSessionDeps: SessionDeps = {
         },
       });
     });
+    return () => {
+      answers += 1;
+      stop();
+    };
   },
   subscribePerson(pid, onData, onError) {
     return onSnapshot(
