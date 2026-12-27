@@ -3,8 +3,6 @@ import { ArrowRight, Clock, FileText, Folder, Search, SearchX } from 'lucide-rea
 import * as React from 'react';
 import { AccessibilityInfo, Pressable, TextInput, View } from 'react-native';
 
-import { isWaitingForApproval } from '@karyavali/shared';
-
 import { Callout } from '@/components/callout';
 import { EmptyState } from '@/components/empty-state';
 import { GroupHeader } from '@/components/group-header';
@@ -22,6 +20,7 @@ import { BKS, BulkBar, SelectButton, SelectionContext } from '@/features/bulk';
 import { useCrossProjectSelection } from '@/features/bulk/hooks/use-cross-project-selection';
 import { useTaskCompletion } from '@/features/tasks/components/completion-gate';
 import { TASK_ROW_TEXT_INSET, TaskRow } from '@/features/tasks/components/task-row';
+import { waitingWords } from '@/features/tasks/domain/approver';
 import {
   assignedPeople,
   countPicks,
@@ -385,7 +384,7 @@ export function SearchScreen() {
               statusName={columnOf(project, item.task.columnId)?.name ?? null}
               tags={tags}
               pinned={pinned.has(`${item.task.projectId}/${item.task.id}`)}
-              waiting={isWaitingForApproval(item.task, project)}
+              waiting={waitingWords(item.task, project)}
               renderTitle={renderTitle}
               nowMs={nowMs}
               onOpen={openTask}

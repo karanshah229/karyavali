@@ -60,11 +60,17 @@ export function reassignTaskUpdate(
       reason: 'number_changed',
     },
   };
-  const completion = task.completion as { doneBy?: Record<string, unknown> } | undefined;
+  const completion = task.completion as
+    { doneBy?: Record<string, unknown>; photos?: Record<string, unknown> } | undefined;
   const doneBy = completion?.doneBy ?? {};
   if (fromPersonId in doneBy) {
     update[`completion.doneBy.${fromPersonId}`] = FieldValue.delete();
     if (!(toPersonId in doneBy)) update[`completion.doneBy.${toPersonId}`] = doneBy[fromPersonId];
+  }
+  const photos = completion?.photos ?? {};
+  if (fromPersonId in photos) {
+    update[`completion.photos.${fromPersonId}`] = FieldValue.delete();
+    if (!(toPersonId in photos)) update[`completion.photos.${toPersonId}`] = photos[fromPersonId];
   }
   return update;
 }

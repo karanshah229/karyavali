@@ -47,7 +47,7 @@ Status: **CONFIRMED 2026-11-29**. Terms marked ✅ were chosen by you; terms mar
 | Approval | **Approver** | The one person who can move a task to Done (KD-94). Set on the account, a project or a task; the nearest wins. **No approver** switches it off there |
 | Pending approval | **Waiting for approval** | The work is finished and the approver has been asked. Not a Status |
 | Approve / reject | **Approve** / **Send back** | "Send back" opens the task again, with an optional reason; the task then says "{name} **sent this back**". Do not say "reject" |
-| (no Jira term; KD-91) | **Needs a photo** | A new photo is part of finishing the task. While it uploads: **Waiting for the photo** (slice 3) |
+| (no Jira term; KD-91) | **Needs a photo** | A new photo is part of finishing the task. While it uploads: **Waiting for the photo** |
 
 ## Dropped (do not use these words)
 

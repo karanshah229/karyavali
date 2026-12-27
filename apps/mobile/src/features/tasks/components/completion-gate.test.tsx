@@ -1,7 +1,10 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must use require. */
-import { act, renderHook } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
+import * as React from 'react';
+import { Pressable } from 'react-native';
 
 import { toast } from '@/components/ui/toast';
+import { TestIds } from '@/constants/test-ids';
 import { useAuthStore } from '@/stores/auth';
 
 import { useTaskCompletion } from './completion-gate';
@@ -13,6 +16,15 @@ jest.mock('@/components/ui/toast', () => ({ toast: jest.fn() }));
 jest.mock('../data/task-actions', () => ({
   applyCircleIntent: jest.fn(),
   changeStatus: jest.fn(),
+  finishWithPhoto: jest.fn(),
+}));
+const mockPick = jest.fn();
+jest.mock('../data/attachment-files', () => ({
+  pickAttachments: (...args: unknown[]) => mockPick(...args),
+}));
+jest.mock('@/components/ui/sheet-queue', () => ({
+  ...jest.requireActual('@/components/ui/sheet-queue'),
+  runAfterSheetsClose: (fn: () => void) => fn(),
 }));
 jest.mock('@/features/members/hooks/use-person-directory', () => ({
   usePersonDirectory: () => ({ get: (id: string) => ({ personId: id, name: 'Rajesh' }) }),
@@ -69,4 +81,164 @@ it('the approver just moves it', async () => {
   await settle();
   expect(write).toHaveBeenCalledTimes(1);
   expect(toast).not.toHaveBeenCalled();
+});
+
+describe('a task that needs a photo (KD-91)', () => {
+  const photoProject = makeProject({ ownerId: 'raj', memberIds: ['me', 'raj'] });
+  const photoTask = makeTask({ assigneeIds: ['me'], creatorId: 'raj', needsPhoto: true } as never);
+  const file = { name: 'p.jpg' };
+  const onDone = jest.fn();
+
+  function Circle() {
+    const { toggle, element } = useTaskCompletion();
+    return (
+      <>
+        <Pressable
+          role="button"
+          testID="circle"
+          onPress={() => toggle(photoProject, photoTask, { onDone })}
+        />
+        {element}
+      </>
+    );
+  }
+  const open = async () => {
+    await render(<Circle />);
+    await fireEvent.press(screen.getByTestId('circle'));
+    await settle();
+  };
+
+  /** The camera returns at once; `finish` ends the preparing. */
+  const slowPhoto = () => {
+    let finish: (outcome: unknown) => void = () => undefined;
+    let fail: (error: Error) => void = () => undefined;
+    mockPick.mockImplementation((_source, _max, onPicked: () => void) => {
+      onPicked();
+      return new Promise((resolve, reject) => {
+        finish = resolve;
+        fail = reject;
+      });
+    });
+    return {
+      finish: (outcome: unknown) => act(async () => finish(outcome)),
+      fail: () => act(async () => fail(new Error('out of memory'))),
+    };
+  };
+  const id = `photo-${photoTask.projectId}-${photoTask.id}`;
+
+  it('opens the sheet, says that it prepares the photo, and finishes with it', async () => {
+    const photo = slowPhoto();
+    await open();
+    expect(screen.queryByTestId(TestIds.photo.without)).toBeNull();
+    await fireEvent.press(screen.getByTestId(TestIds.photo.take));
+    await settle();
+    expect(mockPick).toHaveBeenCalledWith('camera', 1, expect.any(Function));
+    expect(toast).toHaveBeenLastCalledWith('Preparing your photo…', { id, duration: Infinity });
+    expect(actions.finishWithPhoto).not.toHaveBeenCalled();
+    await photo.finish({ files: [file], rejected: [] });
+    expect(actions.finishWithPhoto).toHaveBeenCalledWith(photoTask, file);
+    // In place of the first message.
+    expect(toast).toHaveBeenLastCalledWith(expect.stringMatching(/^Sending your photo/), {
+      id,
+      duration: 4000,
+    });
+    expect(actions.applyCircleIntent).not.toHaveBeenCalled();
+    expect(onDone).toHaveBeenCalledWith(false);
+  });
+
+  it('asks for no second photo while one is prepared: circle, Mark done and Done Status', async () => {
+    const photo = slowPhoto();
+    await open();
+    await fireEvent.press(screen.getByTestId(TestIds.photo.take));
+    await settle();
+    expect(screen.queryByTestId(TestIds.photo.sheet)).toBeNull();
+    await fireEvent.press(screen.getByTestId('circle'));
+    await settle();
+    expect(screen.queryByTestId(TestIds.photo.sheet)).toBeNull();
+
+    // Another screen has its own hook, and knows too.
+    const other = await renderHook(() => useTaskCompletion());
+    const write = jest.fn();
+    const onCancel = jest.fn();
+    jest.mocked(toast).mockClear();
+    await act(async () => {
+      other.result.current.moveTo(photoProject, photoTask, 'done', { write, onCancel });
+      other.result.current.markPart(photoProject, photoTask, true);
+      other.result.current.newPhoto(photoProject, photoTask);
+    });
+    await settle();
+    expect(toast).toHaveBeenCalledTimes(2);
+    expect(toast).toHaveBeenLastCalledWith('Preparing your photo…', { id, duration: Infinity });
+    expect(onCancel).toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
+    expect(mockPick).toHaveBeenCalledTimes(1);
+
+    await photo.finish({ files: [file], rejected: [] });
+    expect(actions.finishWithPhoto).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes one photo when two were chosen for the same task', async () => {
+    const photo = slowPhoto();
+    await open();
+    const take = screen.getByTestId(TestIds.photo.take);
+    await fireEvent.press(take);
+    const finishFirst = photo.finish;
+    mockPick.mockImplementation(async (_source, _max, onPicked: () => void) => {
+      onPicked();
+      return { files: [{ name: 'second.jpg' }], rejected: [] };
+    });
+    await fireEvent.press(take);
+    await settle();
+    expect(actions.finishWithPhoto).not.toHaveBeenCalled();
+    await finishFirst({ files: [file], rejected: [] });
+    expect(actions.finishWithPhoto).toHaveBeenCalledTimes(1);
+    expect(actions.finishWithPhoto).toHaveBeenCalledWith(photoTask, file);
+  });
+
+  it.each(['throws', 'is reported', 'comes from the write'])(
+    'says that the photo could not be prepared, and lets them try again: it %s',
+    async (how) => {
+      const photo = slowPhoto();
+      await open();
+      await fireEvent.press(screen.getByTestId(TestIds.photo.take));
+      await settle();
+      if (how === 'throws') await photo.fail();
+      else if (how === 'is reported')
+        await photo.finish({ files: [], rejected: [{ name: 'p.jpg', reason: 'failed' }] });
+      else {
+        jest.mocked(actions.finishWithPhoto).mockImplementationOnce(() => {
+          throw new Error('Not signed in');
+        });
+        await photo.finish({ files: [file], rejected: [] });
+      }
+      expect(toast).toHaveBeenLastCalledWith(expect.stringMatching(/couldn't be prepared/), {
+        id,
+        duration: 4000,
+      });
+      expect(onDone).not.toHaveBeenCalled();
+      await fireEvent.press(screen.getByTestId('circle'));
+      await settle();
+      expect(screen.getByTestId(TestIds.photo.sheet)).toBeTruthy();
+    },
+  );
+
+  it('writes nothing when no photo was chosen', async () => {
+    mockPick.mockResolvedValue({ files: [], rejected: [] });
+    await open();
+    await fireEvent.press(screen.getByTestId(TestIds.photo.choose));
+    await settle();
+    expect(actions.finishWithPhoto).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('asks who gave the work whether to complete it anyway', async () => {
+    useAuthStore.setState({ pid: 'raj' } as never);
+    await open();
+    expect(screen.getByText('No photo yet')).toBeTruthy();
+    expect(actions.applyCircleIntent).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByText('Complete'));
+    await settle();
+    expect(actions.applyCircleIntent).toHaveBeenCalledTimes(1);
+  });
 });

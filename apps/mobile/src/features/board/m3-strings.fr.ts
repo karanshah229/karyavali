@@ -126,6 +126,9 @@ export const fr: Translation<BoardM3Strings> = {
     /** KD-94: it, or an open subtask, has an approver who is someone else. */
     needsApprover:
       'Seuls la personne qui approuve cette tâche et ses sous-tâches ou le propriétaire du projet peuvent la déplacer.',
+    /** KD-91 */
+    needsPhoto:
+      "Cette tâche ou une sous-tâche nécessite une photo. Seuls la personne qui l'a créée ou le propriétaire du projet peuvent la déplacer.",
     retry: 'Réessayer',
     movedAnnouncement: 'Déplacée vers {project}. Nouvel ID {id}.',
     movedTo: 'Déplacée vers {project}',

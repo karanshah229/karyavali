@@ -10,7 +10,12 @@
  *   `BULK_BATCH`. onTaskWrite stores each task's notifications as a part of that record; when all
  *   expected parts are in, each person gets one Inbox row and at most one push.
  */
-import { isWaitingForApproval, mayFinish, mayMoveOut, type ProjectForApprover } from './approver';
+import {
+  decidingApprover,
+  isWaitingForApproval,
+  mayFinish,
+  type ProjectForApprover,
+} from './approver';
 import { setAssignees, uncompleteTask, unassignMe } from './assignment';
 import { RULE_LIMITS } from './automation';
 import {
@@ -31,6 +36,7 @@ import { taskAccess, taskPermissions } from './members';
 import { isTaskComplete } from './completion';
 import { mirrorPlacementAllowed, placeMirror } from './mirrors';
 import { nudgeBlocker, nudgeTargets } from './nudge';
+import { lacksPhoto, mayMoveOut } from './photos';
 import { isBlocked } from './relations';
 import type {
   Column,
@@ -155,6 +161,7 @@ type TaskForBulk<TS = unknown> = Pick<
   | 'tagIds'
   | 'recurrence'
   | 'approver'
+  | 'needsPhoto'
 >;
 
 export interface BulkItem<TS = unknown> {
@@ -184,6 +191,10 @@ export type BulkSkipReason =
   | 'members_only'
   /** Move to another project: only its approver or the project's Owner (KD-94). */
   | 'needs_approver'
+  /** Complete, or a Status that counts as done: it needs a photo, which is added one by one (KD-91). */
+  | 'needs_photo'
+  /** Move to another project: it needs a photo, so only its creator or the Owner (KD-91). */
+  | 'photo_owner'
   /** Nudge (KD-61): it is done, no one else is left to finish it, or you nudged about it today. */
   | 'done'
   | 'nobody_to_nudge'
@@ -201,6 +212,8 @@ export const BULK_SKIP_REASONS: readonly BulkSkipReason[] = [
   'repeats',
   'members_only',
   'needs_approver',
+  'needs_photo',
+  'photo_owner',
   'done',
   'nobody_to_nudge',
   'nudged_today',
@@ -445,6 +458,11 @@ function skipReason(
   )
     return 'too_many_tags';
   if (
+    (action === 'complete' || (action === 'status' && isDoneColumn(item, columnId))) &&
+    lacksPhoto(task, project)
+  )
+    return 'needs_photo';
+  if (
     (action === 'complete' || (columnId !== null && asksApprover(item, columnId, pid))) &&
     task.statusCategory !== 'done' &&
     needsEveryone(task) &&
@@ -575,7 +593,11 @@ export function planBulkMove<I extends BulkItem>(
   for (const item of items)
     if (!may(item).full)
       plan.skipped.push({ item, reason: may(item).edit ? 'members_only' : 'view_only' });
-    else if (!mayTake(item)) plan.skipped.push({ item, reason: 'needs_approver' });
+    else if (!mayTake(item))
+      plan.skipped.push({
+        item,
+        reason: decidingApprover(item.task, item.project) ? 'needs_approver' : 'photo_owner',
+      });
   const { below } = withoutTheirSubtasks(plan.change.map((i) => i.task));
   const goAlong = new Set(below.map((t) => t.id));
   return {

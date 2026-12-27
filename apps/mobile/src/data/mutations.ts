@@ -234,7 +234,16 @@ type ProjectForTask = Pick<
 >;
 type TaskForMove = Pick<
   TaskDoc,
-  'id' | 'kind' | 'columnId' | 'statusCategory' | 'completion' | 'assigneeIds' | 'approver'
+  | 'id'
+  | 'kind'
+  | 'columnId'
+  | 'statusCategory'
+  | 'completion'
+  | 'assigneeIds'
+  | 'inheritedIds'
+  | 'creatorId'
+  | 'approver'
+  | 'needsPhoto'
 >;
 
 /** What a new subtask takes from the task above it: its place, and who may see it (KD-77). */

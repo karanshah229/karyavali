@@ -25,6 +25,7 @@ import {
   type RelationType,
 } from '@karyavali/shared';
 import { APPROVER_CARRIED, taskForApprover, waitsForApproval } from '../approval/plan';
+import { finishedWithoutPhoto } from '../photos/plan';
 import { toStorable, valuesEqual } from '../lib/equality';
 
 /** An audit event before `at` and the actor are stamped on it. */
@@ -354,6 +355,7 @@ export function diffTask(
     if (oldCol.deleted) meta.reason = 'status_deleted';
     if (noteSet(b, a, 'completed_by_all')) meta.reason = 'completed_by_all';
     else if (waits(b) && meta.newCategory === 'done') meta.approved = true;
+    if (finishedWithoutPhoto(b, a, ctx.approval ?? {})) meta.noPhoto = true;
     // "Completed this for everyone": moved into Done before every part was marked.
     if (meta.newCategory === 'done' && meta.oldCategory !== 'done') {
       const completion = a.completion as Partial<Completion<unknown>> | undefined;
@@ -428,6 +430,9 @@ export function diffTask(
       if (!afterDone.includes(id))
         out.push(draft('completion_undone', 'completion.doneBy', id, null, meta));
   }
+
+  if ((b.needsPhoto === true) !== (a.needsPhoto === true))
+    out.push(draft('field_changed', 'needsPhoto', b.needsPhoto === true, a.needsPhoto === true));
 
   const beforeTags = stringArray(b.tagIds);
   const afterTags = stringArray(a.tagIds);

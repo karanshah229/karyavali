@@ -171,6 +171,7 @@ export const fr: Translation<RulesStrings> = {
     blocked: '{ID} est bloquée',
     assignees_full: '{ID} a déjà 10 responsables',
     needs_approval: '{ID} attend une approbation',
+    needs_photo: '{ID} nécessite une photo',
     archived: '{ID} était archivée',
     task_gone: '{ID} a été supprimée',
     no_change: 'Rien à changer',

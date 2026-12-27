@@ -45,6 +45,7 @@ import { useTaskCompletion } from '@/features/tasks/components/completion-gate';
 import { NewTaskFab } from '@/features/tasks/components/new-task-fab';
 import { TASK_ROW_TEXT_INSET, TaskRow } from '@/features/tasks/components/task-row';
 import { TaskRowsSkeleton } from '@/features/tasks/components/task-row-skeleton';
+import { waitingWords } from '@/features/tasks/domain/approver';
 import {
   countPicks,
   involvedPeople,
@@ -699,7 +700,7 @@ function Item({
         statusName={columnOf(project, task.columnId)?.name ?? null}
         tags={tags}
         pinned={pinned.has(`${task.projectId}/${task.id}`)}
-        waiting={isWaitingForApproval(task, project)}
+        waiting={waitingWords(task, project)}
         checked={lingering.has(task.id) ? true : undefined}
         nowMs={nowMs}
         onOpen={onOpen}

@@ -2,7 +2,7 @@ import { Check, ChevronDown, Circle, Clock, UsersRound } from 'lucide-react-nati
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 
-import { completionSummary, type CompletionMode } from '@karyavali/shared';
+import { completionSummary, waitsForPhotoOf, type CompletionMode } from '@karyavali/shared';
 
 import { PersonAvatar } from '@/components/person-avatar';
 import { ActionSheet } from '@/components/ui/action-sheet';
@@ -20,6 +20,7 @@ import { RowHairline } from './property-row';
 import { CS } from '../collab-strings';
 import { assigneeNames, spokenList } from '../domain/collab-text';
 import { everyoneMode } from '../domain/completion-flow';
+import { PHS } from '../photo-strings';
 
 import type { TaskRights } from '../domain/access';
 import type { PeopleDirectory } from '../hooks/use-people-directory';
@@ -186,6 +187,9 @@ export function AssigneesSection({
       {shownParts.map((part) => {
         const p = directory.person(part.personId);
         const mine = part.personId === viewerId;
+        // KD-91: finished, and the photo is on its way.
+        const waiting = waitsForPhotoOf(task, part.personId);
+        const state = waiting ? PHS.waiting : part.done ? CS.assignees.done : CS.assignees.notDone;
         return (
           <View
             key={part.personId}
@@ -194,29 +198,38 @@ export function AssigneesSection({
             accessible={!mine || !rights.changeStatus}
             accessibilityLabel={fmt(CS.assignees.partLabel, {
               name: p.label,
-              state: part.done ? CS.assignees.done : CS.assignees.notDone,
+              state,
             })}
           >
             <PersonAvatar name={p.name} uri={p.avatarUrl} dormant={p.dormant} size="sm" />
-            <Text className="flex-1" numberOfLines={1}>
-              {p.label}
-            </Text>
+            <View className="flex-1">
+              <Text numberOfLines={1}>{p.label}</Text>
+              {waiting ? (
+                <Text variant="footnote" className="text-primary">
+                  {PHS.waiting}
+                </Text>
+              ) : null}
+            </View>
             {mine && rights.changeStatus ? (
               <Pressable
                 testID={
-                  part.done ? TestIds.taskCollab.partMarkNotDone : TestIds.taskCollab.partMarkDone
+                  part.done || waiting
+                    ? TestIds.taskCollab.partMarkNotDone
+                    : TestIds.taskCollab.partMarkDone
                 }
-                onPress={() => onMarkPart(!part.done)}
+                onPress={() => onMarkPart(!part.done && !waiting)}
                 hitSlop={8}
                 className="min-h-12 justify-center px-2"
                 accessibilityRole="button"
-                accessibilityLabel={part.done ? CS.assignees.markNotDone : CS.assignees.markDone}
+                accessibilityLabel={
+                  part.done || waiting ? CS.assignees.markNotDone : CS.assignees.markDone
+                }
               >
                 <Text className="font-medium text-primary">
-                  {part.done ? CS.assignees.markNotDone : CS.assignees.markDone}
+                  {part.done || waiting ? CS.assignees.markNotDone : CS.assignees.markDone}
                 </Text>
               </Pressable>
-            ) : (
+            ) : waiting ? null : (
               <View className="flex-row items-center gap-1">
                 <Icon
                   as={part.done ? Check : Circle}

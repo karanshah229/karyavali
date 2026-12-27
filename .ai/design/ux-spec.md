@@ -1841,6 +1841,23 @@ The circle of a waiting task is a clock. Rows and cards (Board, List, My Tasks, 
 | Isn't assigned, in "Everyone completes" | "Only Ravi can mark this done." There is no "Complete for everyone" |
 | Wants to move the task to another project | Not offered, except to the project's Owner |
 
+#### 12.4.15 Needs a photo (KD-91)
+
+Rules and reasons: `../rfcs/KD-91-approval-or-photo.md`, section 4.
+
+| Part | What it shows |
+|---|---|
+| **Add details › Needs a photo** | For the project's Owner and the creator, while it is off. One tap turns it on. Not in a new task's draft |
+| **Needs a photo row**, after Approver, while it is on | A switch with "Whoever finishes this adds a new photo"; read-only "Yes" for everyone else, and for a creator who is assigned to the task |
+| **Add a photo to finish** (menu, from the circle, "Mark done", a Done Status or a drag) | "The task is done once your photo has arrived." (with an approver: "The approver is asked once your photo has arrived."); "Take photo", "Choose photo"; "Complete without a photo" for who may go without and could take one. Closing it changes nothing; a dragged card goes back |
+| **Preparing** (toast, from the moment the camera or gallery returns) | "Preparing your photo…", replaced by "Sending your photo. The task is done once it has arrived." or "Your photo couldn't be prepared, so the task isn't finished. Try again." Until then the circle, "Mark done" and a Done Status only say it again |
+| **No photo yet** (alert) | "Complete anyway?" "Complete" · "Cancel": for who may go without and doesn't do the work, or completes for everyone |
+| **Waiting for the photo** (callout) | "Your photo is being sent. It is saved on this phone until then."; failed: "Your photo didn't upload." with "Try again"; not on this phone: "Your photo hasn't arrived yet. If the phone you took it on no longer has it, add a new one." with "Add a new photo"; for others "Asha finished this. The photo is on its way." |
+| **Beside Approve** | The photos, 72 dp, in the "Waiting for approval" callout; tap opens the viewer |
+| **"Everyone completes"** | One photo each. "Waiting for the photo" stands under the name; "Mark not done" takes it back |
+
+Rows and cards show the clock with "Waiting for the photo", as for approval. Someone who isn't assigned, in "Everyone completes": "Everyone assigned finishes this with their own photo."
+
 ### 12.5 T10 People picker (sheet)  M2a
 
 Purpose: choose people. One component with two modes. @mentions do not use this sheet; they use the inline list in the composer (12.4.7).

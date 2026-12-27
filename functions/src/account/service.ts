@@ -242,6 +242,8 @@ async function unassign(db: Firestore, pid: string, refs: DocumentReference[]): 
       };
       const doneBy = (s.get('completion.doneBy') ?? {}) as Record<string, unknown>;
       if (pid in doneBy) update[`completion.doneBy.${pid}`] = FieldValue.delete();
+      const photos = (s.get('completion.photos') ?? {}) as Record<string, unknown>;
+      if (pid in photos) update[`completion.photos.${pid}`] = FieldValue.delete();
       batch.update(s.ref, update);
       writes++;
     }

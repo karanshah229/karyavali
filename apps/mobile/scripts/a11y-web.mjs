@@ -258,6 +258,18 @@ const SCREENS = {
     await page.getByTestId('editor.heading').filter({ visible: true }).click();
     await page.getByTestId('editor.heading-levels').filter({ visible: true }).waitFor();
   },
+  // KD-91: "Add a photo to finish". The task keeps "Needs a photo" for the next round.
+  'task-photo': async (page) => {
+    await openTask(page);
+    const visible = (id) => page.getByTestId(id).filter({ visible: true });
+    if ((await visible('photo.row').count()) === 0) {
+      await visible('task.add-details').click();
+      await visible('task.add-details-photo').click();
+      await visible('photo.row').waitFor();
+    }
+    await visible('task.circle').click();
+    await visible('photo.sheet').waitFor();
+  },
   // Last: these put the account back into first-time setup until the round ends.
   'setup-language': setup('language'),
   'setup-notifications': setup('notifications'),

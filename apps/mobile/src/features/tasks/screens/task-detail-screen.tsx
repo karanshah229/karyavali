@@ -4,6 +4,7 @@ import {
   Calendar,
   CalendarClock,
   CalendarX,
+  Camera,
   CircleAlert,
   Columns3,
   Copy,
@@ -147,6 +148,7 @@ import { assignPicked } from '../data/assign-picked';
 import { copyText } from '../data/clipboard';
 import * as actions from '../data/task-actions';
 import { taskRights, type TaskRights } from '../domain/access';
+import { waitingWords } from '../domain/approver';
 import { type BlockerInfo } from '../domain/collab-text';
 import { everyoneMode, ringArcs } from '../domain/completion-flow';
 import { dueState, formatDate, formatDateSpoken } from '../domain/dates';
@@ -163,8 +165,10 @@ import { useOutsideTapReporter } from '../hooks/use-outside-tap';
 import { usePasteAttachments } from '../hooks/use-paste-attachments';
 import { usePeopleDirectory } from '../hooks/use-people-directory';
 import { useTaskApprover } from '../hooks/use-task-approver';
+import { useTaskPhoto } from '../hooks/use-task-photo';
 import { m3Strings as M3 } from '../m3-strings';
 import { taskHref } from '../navigation';
+import { PHS } from '../photo-strings';
 import { shareStrings as SS } from '../share-strings';
 import { draftKey, useDraft } from '../stores/comment-drafts';
 import { useRecentTasks } from '../stores/recent-tasks';
@@ -501,14 +505,25 @@ export function TaskDetail({
   const resolveBlocker = (id: string) => blockers.current.get(id) ?? null;
   const toggleDone = () =>
     project && completion.toggle(project, task, { onlyOwnCompletion: onlyOwn, resolveBlocker });
+  const canEditNow = rights.full && !task.archived && !m3.moving;
+  const photo = useTaskPhoto({
+    task,
+    project,
+    viewerId: pid,
+    canEdit: canEditNow,
+    draft: !!draft,
+    attachments,
+    onNewPhoto: () => project && completion.newPhoto(project, task),
+  });
   const approval = useTaskApprover({
     task,
     project,
     viewerId: pid,
-    canEdit: rights.full && !task.archived && !m3.moving,
+    canEdit: canEditNow,
     canFinish: rights.changeStatus && !task.archived && !m3.moving,
     draft: !!draft,
     onApprove: toggleDone,
+    photos: photo.strip,
   });
   // KD-39: "Nudge" for anyone who can change an open task's Status (members or not) with other
   // assignees left to finish it.
@@ -608,6 +623,9 @@ export function TaskDetail({
             testID: TestIds.approval.addDetails,
           },
         ]
+      : []),
+    ...(photo.canAdd
+      ? [{ key: 'photo', label: PHS.row, icon: Camera, testID: TestIds.photo.addDetails }]
       : []),
     ...(subtasks.length === 0 && depthOk
       ? [{ key: 'subtask', label: T.detail.addDetailsMenu.subtask, icon: ListTree }]
@@ -981,6 +999,7 @@ export function TaskDetail({
           )}
 
           {approval.notice}
+          {photo.notice}
 
           {/* Title row: circle (ring in Everyone completes) + title */}
           <View className="mt-1 flex-row items-start gap-1">
@@ -992,7 +1011,7 @@ export function TaskDetail({
                 disabled={!rights.changeStatus || !project || !!draft}
                 size={28}
                 ring={ring}
-                waiting={approval.waiting}
+                waiting={draft ? null : waitingWords(task, project)}
                 onPress={toggleDone}
               />
             </View>
@@ -1062,6 +1081,7 @@ export function TaskDetail({
               }
             />
             {approval.row}
+            {photo.row}
             <PropertyRow
               testID={TestIds.task.dueRow}
               icon={dueKind === 'overdue' ? CalendarX : Calendar}
@@ -1426,6 +1446,7 @@ export function TaskDetail({
             else if (key === 'start') openDate('start');
             else if (key === 'time') openTime();
             else if (key === 'approver') runAfterSheetsClose(approval.openMenu);
+            else if (key === 'photo') photo.turnOn();
             else if (key === 'relation') relationSheet.current?.present();
             else if (key === 'attachment') setAttachAdding(true);
             else if (key === 'subtask' || key === 'checklist')

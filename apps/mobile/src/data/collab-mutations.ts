@@ -57,7 +57,16 @@ type ProjectForCompletion = Pick<ProjectDoc, 'id' | 'columns' | ApproverFields>;
 type ApproverFields = 'approver' | 'ownerApprover' | 'cannotApprove' | 'ownerId' | 'memberIds';
 type TaskForCompletion = Pick<
   TaskDoc,
-  'projectId' | 'id' | 'kind' | 'statusCategory' | 'completion' | 'assigneeIds' | 'approver'
+  | 'projectId'
+  | 'id'
+  | 'kind'
+  | 'statusCategory'
+  | 'completion'
+  | 'assigneeIds'
+  | 'inheritedIds'
+  | 'creatorId'
+  | 'approver'
+  | 'needsPhoto'
 >;
 
 /** KD-94: who approves this task. */
@@ -71,12 +80,27 @@ export function setTaskApprover(task: Pick<TaskDoc, 'projectId' | 'id'>, approve
   );
 }
 
-/** KD-94 "Send back": everyone's part is open again. */
-export function sendBackTask(task: Pick<TaskDoc, 'projectId' | 'id'>, reason: string | null) {
+/** KD-91: finishing this task takes a photo, or not any more. */
+export function setNeedsPhoto(task: Pick<TaskDoc, 'projectId' | 'id'>, value: boolean) {
   commit(
     updateDoc(
       ref(paths.task(task.projectId, task.id)),
-      C.sendBackTask<unknown>(requirePid(), reason, now()) as DocumentData,
+      C.setNeedsPhoto<unknown>(requirePid(), value, now()) as DocumentData,
+    ),
+    { label: 'Edit task', ...ids(task) },
+  );
+}
+
+/** KD-94 "Send back": everyone's part is open again. */
+export function sendBackTask(
+  task: Pick<TaskDoc, 'projectId' | 'id' | 'completion'>,
+  reason: string | null,
+) {
+  const hadPhotos = Object.keys(task.completion.photos ?? {}).length > 0;
+  commit(
+    updateDoc(
+      ref(paths.task(task.projectId, task.id)),
+      C.sendBackTask<unknown>(requirePid(), reason, now(), hadPhotos) as DocumentData,
     ),
     { label: 'Reopen task', ...ids(task) },
   );
@@ -146,12 +170,13 @@ export function setCompletionMode(
   const pid = requirePid();
   let patch: DocumentData = C.setCompletionMode<unknown>(pid, mode, now());
   const doneCount = Object.keys(task.completion.doneBy ?? {}).length;
-  // KD-94: with an approver it waits for them instead.
+  // KD-94: with an approver it waits for them instead. KD-91: the server checks the photos.
   if (
     mode === 'any' &&
     doneCount > 0 &&
     task.statusCategory !== 'done' &&
-    !C.approverOf(task, project)
+    !C.approverOf(task, project) &&
+    !C.needsPhoto(task)
   ) {
     const done = C.firstColumnOf(project.columns, 'done');
     if (done)

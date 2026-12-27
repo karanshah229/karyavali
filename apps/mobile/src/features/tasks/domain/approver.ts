@@ -6,6 +6,7 @@ import {
   approverOf,
   canApproveIn,
   isWaitingForApproval,
+  isWaitingForPhoto,
   NO_APPROVER,
   type ProjectForApprover,
   type TaskForApprover,
@@ -16,7 +17,17 @@ import type { MemberRow } from '@/features/members/domain/members';
 import { fmt } from '@/i18n';
 
 import { APS } from '../approval-strings';
+import { PHS } from '../photo-strings';
 import { joinNames } from './whatsapp-message';
+
+/** What a finished task waits for, in words: its approver, or the photo (KD-91). */
+export function waitingWords(
+  task: TaskForApprover,
+  project: ProjectForApprover | null | undefined,
+): string | null {
+  if (isWaitingForApproval(task, project)) return APS.waiting;
+  return isWaitingForPhoto(task) ? PHS.waiting : null;
+}
 
 export type ApproverChoice = {
   /** 'inherit', 'none' or the personId. */

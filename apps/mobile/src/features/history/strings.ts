@@ -106,6 +106,9 @@ const en = {
     // KD-94
     finishedWaiting: 'finished this. Waiting for {name} to approve',
     approved: 'approved this',
+    withoutPhoto: 'completed this without a photo',
+    photoOn: 'turned on Needs a photo',
+    photoOff: 'turned off Needs a photo',
     sentBack: 'sent this back',
     sentBackReason: 'sent this back: {reason}',
     approverPerson: 'set the approver to {name}',

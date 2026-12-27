@@ -217,6 +217,7 @@ jest.mock('@/data', () => ({
   })),
   setTaskApprover: jest.fn(),
   sendBackTask: jest.fn(),
+  setNeedsPhoto: jest.fn(),
   useProjectRole: jest.fn((p: { id: string } | null) => {
     const role = p ? (mockRoles[p.id] ?? 'owner') : null;
     return {
@@ -402,9 +403,15 @@ describe('TaskDetailScreen (T3)', () => {
     await render(<Screen />);
     expect(screen.queryByTestId(TestIds.task.tagsRow)).toBeNull();
     await fireEvent.press(screen.getByTestId(TestIds.task.addDetails));
-    // First in the menu, then Approver (KD-94), Subtask, Checklist and Start date.
+    // First in the menu, then Approver (KD-94), Needs a photo (KD-91), Subtask and Checklist.
     const items = screen.getAllByRole('menuitem').map((i) => i.props.accessibilityLabel);
-    expect(items.slice(0, 5)).toEqual(['Tags', 'Approver', 'Subtask', 'Checklist', 'Start date']);
+    expect(items.slice(0, 5)).toEqual([
+      'Tags',
+      'Approver',
+      'Needs a photo',
+      'Subtask',
+      'Checklist',
+    ]);
     await fireEvent.press(screen.getByTestId(TestIds.task.addDetailsTags));
     await fireEvent.press(screen.getByTestId(TestIds.tagPicker.row('t2')));
     await fireEvent.press(screen.getByTestId(TestIds.tagPicker.done));
@@ -1745,5 +1752,52 @@ describe('Approver (KD-94)', () => {
     await render(<Screen />);
     await fireEvent.press(screen.getByTestId(TestIds.task.addDetails));
     expect(screen.queryByTestId(TestIds.approval.addDetails)).toBeNull();
+  });
+});
+
+describe('Needs a photo (KD-91)', () => {
+  it('is turned on from Add details and off on its row', async () => {
+    setup({});
+    await render(<Screen />);
+    expect(screen.queryByTestId(TestIds.photo.row)).toBeNull();
+    await fireEvent.press(screen.getByTestId(TestIds.task.addDetails));
+    await fireEvent.press(screen.getByTestId(TestIds.photo.addDetails));
+    expect(m.setNeedsPhoto).toHaveBeenCalledWith(expect.objectContaining({ id: 't1' }), true);
+  });
+
+  it('the row turns it off', async () => {
+    setup({ needsPhoto: true });
+    await render(<Screen />);
+    await fireEvent.press(screen.getByTestId(TestIds.photo.row));
+    expect(m.setNeedsPhoto).toHaveBeenCalledWith(expect.objectContaining({ id: 't1' }), false);
+  });
+
+  it('says that the photo is on its way', async () => {
+    setup({
+      needsPhoto: true,
+      assigneeIds: ['me'],
+      completion: { mode: 'any', doneBy: {}, photos: { me: 'a1' } },
+    } as never);
+    await render(<Screen />);
+    expect(screen.getByTestId(TestIds.photo.callout)).toHaveTextContent(
+      /Waiting for the photo.*Your photo is being sent/,
+    );
+  });
+
+  it('a photo that is not on this phone can be taken again', async () => {
+    jest.requireMock('@/data/attachments').useAttachments.mockReturnValue({
+      data: [{ id: 'a1', uploaderId: 'me', name: 'p.jpg', mime: 'image/jpeg', storagePath: 's' }],
+      loading: false,
+      error: null,
+    });
+    setup({
+      needsPhoto: true,
+      assigneeIds: ['me'],
+      completion: { mode: 'any', doneBy: {}, photos: { me: 'a1' } },
+    } as never);
+    await render(<Screen />);
+    expect(screen.getByTestId(TestIds.photo.callout)).toHaveTextContent(/hasn't arrived yet/);
+    await fireEvent.press(screen.getByTestId(TestIds.photo.newPhoto));
+    expect(screen.getByTestId(TestIds.photo.sheet)).toBeTruthy();
   });
 });

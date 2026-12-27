@@ -7,6 +7,7 @@ export * from './task';
 export * from './validation';
 export * from './contracts';
 export * from './approver';
+export * from './photos';
 export * from './queries';
 export * from './history';
 export * from './members';

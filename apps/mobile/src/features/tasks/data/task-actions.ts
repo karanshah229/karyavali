@@ -174,6 +174,8 @@ export function applyCircleIntent(
 ) {
   switch (intent.kind) {
     case 'approver-only':
+    case 'photo-waiting':
+    case 'photo-theirs':
       return;
     case 'ask':
       data.markPartDone(project, task, targetTasks);
@@ -232,6 +234,19 @@ export function setApprover(task: TaskDoc, approver: string | null) {
     new: approver,
     meta: null,
   });
+}
+
+/** KD-91: finishing takes a photo, or not any more. */
+export function setNeedsPhoto(task: TaskDoc, value: boolean) {
+  const before = task.needsPhoto === true;
+  if (value === before) return;
+  data.setNeedsPhoto(task, value);
+  record(task, field('needsPhoto', before, value));
+}
+
+/** KD-91: finish my part with this photo. It counts once it has arrived on the server. */
+export function finishWithPhoto(task: TaskDoc, file: data.PreparedFile) {
+  data.addAttachment(task, file, { finishes: true });
 }
 
 /** KD-94 "Send back": open again, with what still needs doing. */

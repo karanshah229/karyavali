@@ -334,8 +334,8 @@ Approved by the owner on 2026-12-27. Also in features/decisions-log.md.
 | # | Subtask | Status | Released in | Notes |
 |---|---|---|---|---|
 | 1 | KD-94, approver on a project and a task | Merged ([#109](https://github.com/karanshah229/karyavali/pull/109)) | | |
-| 2 | KD-94, approver for everything you own | In review | | The three levels together in the browser and the look on screens are still to check |
-| 3 | | To do | | |
+| 2 | KD-94, approver for everything you own | In review ([#113](https://github.com/karanshah229/karyavali/pull/113)) | | The three levels together in the browser and the look on screens are still to check |
+| 3 | KD-91, needs a photo | In review | | An upload that is offline or interrupted, the camera and the look on screens are still to check on a phone |
 | 4 | | To do | | |
 
 ## Changelog
@@ -349,3 +349,6 @@ Approved by the owner on 2026-12-27. Also in features/decisions-log.md.
   own choice does not go along to another project.
 - 2026-12-27 · Slice 2 built. The account names someone from the projects you own. That person gets one Inbox row for all of
   them, not one for each project.
+- 2026-12-27 · Slice 3 built. The server marks a part done once the photo is there, so the approver, reminders and
+  History needed no second state. A creator who is assigned can't go without a photo either. Only who may go without one
+  moves the task to another project.

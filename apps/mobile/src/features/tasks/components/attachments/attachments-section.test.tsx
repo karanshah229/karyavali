@@ -263,7 +263,7 @@ describe('AttachmentsSection (12.4.5)', () => {
     await act(async () => {
       fireEvent.press(screen.getByTestId(TestIds.attachments.addPhotos));
     });
-    expect(pickAttachments).toHaveBeenCalledWith('photos', undefined);
+    expect(pickAttachments).toHaveBeenCalledWith('photos', undefined, undefined);
     expect(addAttachment).toHaveBeenCalledWith(task, file);
     expect(screen.getByTestId(TestIds.attachments.error)).toHaveTextContent(
       "Videos can't be attached.big.pdf is over 10 MB.",

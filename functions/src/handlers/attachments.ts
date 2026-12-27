@@ -10,6 +10,7 @@ import {
 } from '../attachments/service';
 import { db } from '../lib/admin';
 import { retried } from '../lib/events';
+import { photoArrived, photoRemoved } from '../photos/service';
 import { copiedByMove } from './tasks';
 import { projectGoingById } from '../account/service';
 
@@ -20,6 +21,8 @@ const isSet = (v: unknown): boolean => v !== undefined && v !== null;
  * attachment {file}"; on soft delete the Storage objects are removed and the
  * cover is cleared if it was this image. Never notified (16.3); attachments
  * in comments reach people through the comment.
+ * KD-91: a photo that finishes someone's part of the task counts once it has arrived, and
+ * deleting it opens that part again (photos/service.ts).
  */
 export const onAttachmentWrite = onDocumentWritten(
   { document: 'projects/{projectId}/tasks/{taskId}/attachments/{attachmentId}', retry: true },
@@ -47,6 +50,8 @@ export const onAttachmentWrite = onDocumentWritten(
       actor,
       diffAttachment(attachmentId, before, after),
     );
+    if (after && !isSet(before?.uploadedAt) && isSet(after.uploadedAt) && !isSet(after.deletedAt))
+      await photoArrived(firestore, { projectId, taskId, attachmentId }, after);
     const deletedNow = !!before && !isSet(before.deletedAt) && (!after || isSet(after.deletedAt));
     if (deletedNow) {
       const cleared = await clearCoverIf(
@@ -55,6 +60,7 @@ export const onAttachmentWrite = onDocumentWritten(
         attachmentId,
         actor.actorId,
       );
+      await photoRemoved(firestore, { projectId, taskId, attachmentId }, actor.actorId);
       const n = await deleteAttachmentFiles(attachmentObjects(before));
       logger.debug('attachment deleted', { projectId, taskId, attachmentId, files: n, cleared });
     }

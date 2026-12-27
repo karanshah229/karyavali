@@ -18,6 +18,8 @@ export type OutboxEntry = {
   projectId: string;
   taskId: string;
   commentId: string | null;
+  /** KD-91: the photo someone finishes a task with; the server is told when it is there. */
+  finishes?: boolean;
   name: string;
   mime: string;
   size: number;
