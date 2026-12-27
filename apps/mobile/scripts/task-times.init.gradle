@@ -1,0 +1,28 @@
+// Used only by time-android-build.mjs: writes "start<TAB>end<TAB>result<TAB>task" for every task.
+import org.gradle.api.services.BuildService
+import org.gradle.api.services.BuildServiceParameters
+import org.gradle.build.event.BuildEventsListenerRegistry
+import org.gradle.tooling.events.FinishEvent
+import org.gradle.tooling.events.OperationCompletionListener
+import org.gradle.tooling.events.task.TaskFailureResult
+import org.gradle.tooling.events.task.TaskFinishEvent
+import org.gradle.tooling.events.task.TaskSkippedResult
+
+abstract class TaskTimes implements BuildService<BuildServiceParameters.None>, OperationCompletionListener {
+    private final File out = new File(System.getenv('KARYAVALI_TASK_TIMES'))
+
+    synchronized void onFinish(FinishEvent event) {
+        if (!(event instanceof TaskFinishEvent)) return
+        def result = event.result
+        def how = result instanceof TaskSkippedResult ? 'skipped'
+            : result instanceof TaskFailureResult ? 'failed'
+            : result.fromCache ? 'from-cache'
+            : result.upToDate ? 'up-to-date' : 'executed'
+        out << "${result.startTime}\t${result.endTime}\t${how}\t${event.descriptor.taskPath}\n"
+    }
+}
+
+if (gradle.parent == null) {
+    def times = gradle.sharedServices.registerIfAbsent('karyavaliTaskTimes', TaskTimes) {}
+    gradle.services.get(BuildEventsListenerRegistry).onTaskCompletion(times)
+}

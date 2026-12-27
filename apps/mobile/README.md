@@ -78,6 +78,43 @@ mkdir -p android/.jtmp && export JAVA_TOOL_OPTIONS="-Djdk.net.unixdomain.tmpdir=
 Use `assembleRelease` for a standalone APK (signed with the debug keystore, so it only works
 against dev).
 
+## Build caches
+
+The local release builds (`build:android:release`, `build:android:prod`, `build:android:prod:aab`)
+reuse results of earlier builds, also from other worktrees. Everything sits in
+`~/.karyavali/build-cache`; no global Gradle, Java or PATH setting changes, and other projects'
+builds are not affected (`scripts/build-cache.mjs`, `scripts/build-cache.init.gradle`).
+
+| Cache | Folder | Reuses | Size limit |
+|---|---|---|---|
+| Gradle build cache | `gradle/` | compiled Kotlin and Java, resources, code shrinking | 5 GB, oldest results go first; unused ones after 7 days |
+| ccache (optional) | `ccache/` | compiled C++ | 5 GB, set in ccache |
+
+Prod bundle on the owner's laptop, December 2026: repeat 27.5 → 13.5 minutes, new worktree 41 → 23,
+empty caches 50 → 49. The caches took about 600 MB.
+
+- **Clear them:** delete `~/.karyavali/build-cache` while no build runs. The next build is slower and
+  fills it again. Don't delete `~/.karyavali` itself: it holds the upload key.
+- **Turn them off** for one build: `KARYAVALI_BUILD_CACHE=off` (or `gradle` / `ccache` to keep only
+  that one).
+- **Always made new:** the JavaScript bundle, the app config and the update resources.
+  `prebuild --clean` runs as before.
+- **Without ccache** the build works the same, only the C++ part takes longer.
+- **ccache leaves out** `react-native-reanimated` and `react-native-worklets`: CMake writes the
+  worktree's path into their precompiled headers, so they never match from another worktree, and a
+  miss costs more than compiling without ccache.
+- C++ results are tied to the Gradle home folder (`GRADLE_USER_HOME`), because the compiler reads
+  headers from it. After moving that folder the first build fills ccache again.
+
+**Install ccache** (Windows): download `ccache-<version>-windows-x86_64.zip` and its `.minisig` from
+the [official releases](https://github.com/ccache/ccache/releases), check the signature with the
+public key on [ccache.dev](https://ccache.dev/download.html), and put `ccache.exe` in
+`~/.karyavali/tools/ccache/` (or point `KARYAVALI_CCACHE` at it). Keep it off the PATH: React Native
+uses any ccache it finds there, without these settings. Measured with 4.14.4.
+
+**Time a build:** `node scripts/time-android-build.mjs --label <name> --out <folder>` saves the time of
+each part and what else the laptop was doing; the options are at the top of the script.
+
 ## Prod builds (karyavali-prod)
 
 `npm run build:android:prod` runs `prebuild --clean` with `APP_ENV=prod` and signs the APK with the
