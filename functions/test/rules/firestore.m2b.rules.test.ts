@@ -39,6 +39,7 @@ import {
   replaceServerTime,
   setCover,
   setInboxRead,
+  setAccountApprover,
   setPushPref,
   softDeleteAttachment,
 } from '@karyavali/shared';
@@ -296,6 +297,14 @@ describe('devices, prefs, saved filters', () => {
     await assertFails(updateDoc(ref, { 'push.status': 'no' }));
     await assertFails(updateDoc(ref, { 'push.digest': true }));
     await assertFails(updateDoc(ref, { timeZone: '' }));
+    // KD-94: the approver of everything alice owns.
+    await assertSucceeds(setDoc(ref, setAccountApprover('bob', ts), { merge: true }));
+    await assertSucceeds(updateDoc(ref, { reminderLead: '1h', updatedAt: ts }));
+    await assertSucceeds(setDoc(ref, setAccountApprover(null, ts), { merge: true }));
+    await assertFails(updateDoc(ref, { approver: '' }));
+    await assertFails(updateDoc(ref, { approver: 'a/b' }));
+    await assertFails(updateDoc(ref, { approver: 7 }));
+    await assertFails(updateDoc(doc(as('bob'), 'people/alice/prefs/main'), { approver: 'bob' }));
     await assertFails(setDoc(doc(as('alice'), 'people/alice/prefs/other'), p));
     await assertFails(setDoc(doc(as('bob'), 'people/alice/prefs/main'), p));
     await assertFails(getDoc(doc(as('bob'), 'people/alice/prefs/main')));

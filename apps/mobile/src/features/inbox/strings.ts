@@ -132,6 +132,7 @@ const en = {
     approved_tasks: '{actor} approved {n} tasks',
     sent_back: '{actor} sent back {task}',
     approver_changed: 'You now approve tasks in {project}',
+    approver_changed_projects: 'You now approve tasks in {project} and {n} more',
     approver_changed_tasks: 'You now approve tasks in {project}. Waiting for you: {n}',
     approver_changed_task: '{task} is waiting for your approval',
     approver_changed_owner: "{name} can't approve in {project}. You do",

@@ -1,5 +1,5 @@
 # KD-94 Approver on one device (ux-spec J5b, 12.4.14): Project settings › People › "Approver" starts
-# at No approver; the Owner names themselves. A task then has the row "You · from the project";
+# at Same as my account (No approver there); the Owner names themselves. A task then has the row "You · from the project";
 # finishing it is one tap, because the approver has nobody to ask. "No approver" on the task wins
 # over the project. Asking, approving and sending back need two people: see the README.
 appId: com.karyavali.app
@@ -23,7 +23,7 @@ tags:
       TITLE: 'Clean the kitchen ${RUN}'
 - runFlow: ../subflows/m1/close-quick-add.yaml
 
-# J5b: No approver at first; pick You.
+# J5b: Same as my account at first; pick You.
 - runFlow:
     file: ../subflows/m1/project-settings-row.yaml
     env:
@@ -33,7 +33,7 @@ tags:
       id: 'project-settings.approver-sheet'
     timeout: 10000
 - assertVisible:
-    id: 'project-settings.approver-none'
+    id: 'project-settings.approver-inherit'
     checked: true
 - takeScreenshot: kd94-01-project-menu
 - tapOn: 'You'

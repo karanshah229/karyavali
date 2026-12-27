@@ -50,6 +50,7 @@ import { usePendingWrites } from '@/stores/pending-writes';
 
 import { DAS } from '../delete-strings';
 import { signOutBlocker } from '../domain/sign-out';
+import { useAccountApprover } from '../hooks/use-account-approver';
 import { useOwnAvatar } from '../hooks/use-own-avatar';
 import { useLocalProfile } from '../stores/local-profile';
 
@@ -67,6 +68,7 @@ export function ProfileScreen() {
   const { preference } = useColorScheme();
   const pushPermission = useNotifyLocal((s) => s.permission);
   const locale = useLocale();
+  const approver = useAccountApprover();
   const [dialog, setDialog] = React.useState<SignOutDialog>(null);
 
   useFocusEffect(
@@ -140,7 +142,11 @@ export function ProfileScreen() {
           </View>
         </Pressable>
 
-        <ListSection header={S.profile.general}>
+        <ListSection
+          header={S.profile.general}
+          footer={approver.note}
+          footerTestID={TestIds.profile.approverNote}
+        >
           <ListRow
             testID={TestIds.profile.peopleRow}
             icon={UsersRound}
@@ -165,6 +171,8 @@ export function ProfileScreen() {
             navigates
             onPress={() => router.push('/profile/language' as never)}
           />
+          {/* KD-94: for every project you own. */}
+          {approver.row}
           <ListRow
             testID={TestIds.notifications.profileRow}
             icon={Bell}
@@ -183,6 +191,7 @@ export function ProfileScreen() {
             onPress={() => router.push(shareTemplatesHref())}
           />
         </ListSection>
+        {approver.callout}
 
         <ListSection header={IES.profile.data}>
           <ListRow
@@ -225,6 +234,7 @@ export function ProfileScreen() {
           />
         </ListSection>
       </ScrollView>
+      {approver.elements}
 
       <AlertDialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
         <AlertDialogContent>

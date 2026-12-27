@@ -1,7 +1,7 @@
 /**
  * Approver (KD-94): one named person who takes tasks into Done.
  *
- * Set on a task, a project, or (slice 2) the project Owner's account. The nearest level that says
+ * Set on a task, a project, or the project Owner's account. The nearest level that says
  * something wins, and `'none'` ("No approver") is something: it switches off what is above it.
  * Everyone else finishes their part as before, and the task then waits for the approver.
  *
@@ -158,6 +158,28 @@ export function setTaskApprover<TS = ServerTimeMarker>(
 /** The same for a project (null: "Same as my account"). */
 export function projectApproverField(approver: PersonId | null): { approver: PersonId | null } {
   return { approver: checkApprover(approver) };
+}
+
+/** What an account names: a person or nobody. "No approver" is the same as nothing there. */
+export function accountApproverOf(
+  prefs: { approver?: unknown } | null | undefined,
+): PersonId | null {
+  const value = said(prefs?.approver);
+  return value === NO_APPROVER ? null : value;
+}
+
+/**
+ * The approver of every project you own that names none itself: people/{pid}/prefs/main, merged. The
+ * server copies it to those projects (`ownerApprover`), where the rules and the members read it.
+ */
+export function setAccountApprover<TS = ServerTimeMarker>(
+  approver: PersonId | null,
+  now?: TS,
+): { approver: PersonId | null; updatedAt: TS } {
+  return {
+    approver: accountApproverOf({ approver: checkApprover(approver) }),
+    updatedAt: serverTimeOr(now),
+  };
 }
 
 /** "Send back": the task is open again, everyone's part is cleared, with an optional reason. */

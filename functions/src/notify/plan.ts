@@ -315,6 +315,8 @@ export interface PushTextInput {
   taskCount?: number | null;
   /** KD-94 completed, completed_tasks: this approved them. */
   approved?: boolean | null;
+  /** KD-94 approver_changed: how many projects, when an account names them. */
+  projectCount?: number | null;
   /** KD-94 approver_changed: who can't approve, so that the Owner does. */
   personName?: string | null;
   /** Recipient's language (people.locale, resolved); English when absent. */
@@ -447,6 +449,12 @@ export function pushText(i: PushTextInput): { title: string; body: string } | nu
       const count = i.taskCount
         ? pluralText(locale, i.taskCount, t.approverTasksBody)
         : t.approverBody;
+      const more = (i.projectCount ?? 1) - 1;
+      if (more > 0)
+        return {
+          title: pluralText(locale, more, t.approverProjectsTitle, { project }),
+          body: count,
+        };
       return {
         title: i.personName
           ? f(t.approverOwnerTitle, { name: i.personName, project })

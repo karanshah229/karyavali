@@ -120,6 +120,7 @@ export const de: Translation<InboxStrings> = {
     approved_tasks: '{actor} hat {n} Aufgaben freigegeben',
     sent_back: '{actor} hat {task} zurückgegeben',
     approver_changed: 'Du gibst jetzt Aufgaben in {project} frei',
+    approver_changed_projects: 'Du gibst jetzt Aufgaben in {project} und {n} weiteren frei',
     approver_changed_tasks: 'Du gibst jetzt Aufgaben in {project} frei. Warten auf dich: {n}',
     approver_changed_task: '{task} wartet auf deine Freigabe',
     approver_changed_owner: '{name} kann in {project} nichts freigeben. Das machst du',

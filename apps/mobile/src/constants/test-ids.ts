@@ -118,6 +118,13 @@ export const TestIds = {
     peopleRow: 'profile.people-row',
     appearanceRow: 'profile.appearance-row',
     aboutRow: 'profile.about-row',
+    /** KD-94: who approves in everything you own. */
+    approverRow: 'profile.approver-row',
+    approverSheet: 'profile.approver-sheet',
+    approverNote: 'profile.approver-note',
+    approverCallout: 'profile.approver-callout',
+    /** 'none' or a personId. */
+    approverOption: (key: string) => `profile.approver-${slug(key)}`,
     signOut: 'profile.sign-out',
     signOutConfirm: 'profile.sign-out-confirm',
     signOutCancel: 'profile.sign-out-cancel',
@@ -884,7 +891,7 @@ export const TestIds = {
     // KD-94
     settingsApprover: 'project-settings.approver',
     settingsApproverSheet: 'project-settings.approver-sheet',
-    /** 'none' or a personId. */
+    /** 'inherit', 'none' or a personId. */
     settingsApproverOption: (key: string) => `project-settings.approver-${slug(key)}`,
   },
 

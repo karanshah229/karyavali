@@ -333,8 +333,8 @@ Approved by the owner on 2026-12-27. Also in features/decisions-log.md.
 
 | # | Subtask | Status | Released in | Notes |
 |---|---|---|---|---|
-| 1 | KD-94, approver on a project and a task | In review | | Two people in the browser, offline, an older app version and the look on screens are still to check |
-| 2 | | To do | | |
+| 1 | KD-94, approver on a project and a task | Merged ([#109](https://github.com/karanshah229/karyavali/pull/109)) | | |
+| 2 | KD-94, approver for everything you own | In review | | The three levels together in the browser and the look on screens are still to check |
 | 3 | | To do | | |
 | 4 | | To do | | |
 
@@ -347,3 +347,5 @@ Approved by the owner on 2026-12-27. Also in features/decisions-log.md.
 - 2026-12-27 · Slice 1 built. The rule checks fit in the 1,000 expressions, so creating stays checked by the
   rules too. An approver of one task is chosen right after creating it, not while creating. A task's
   own choice does not go along to another project.
+- 2026-12-27 · Slice 2 built. The account names someone from the projects you own. That person gets one Inbox row for all of
+  them, not one for each project.

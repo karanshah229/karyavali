@@ -379,4 +379,18 @@ it('project History says who approves (KD-94)', () => {
     expect(text(value)).toMatch(/^Amit /);
     expect(text(value)).not.toMatch(/[{}]/);
   }
+  const account = (value: unknown) =>
+    projectHistorySentence(
+      {
+        id: 'e',
+        type: 'approver_changed',
+        actorId: 'amit',
+        old: null,
+        new: value,
+        meta: { account: true },
+      },
+      ctx,
+    )?.text;
+  expect(account('priya')).toBe("The approver is now Priya, from the Owner's account");
+  expect(account(null)).toBe("The Owner's account no longer names an approver");
 });

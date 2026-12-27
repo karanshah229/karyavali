@@ -53,6 +53,8 @@ export interface PushStrings {
   approvalAskedBody: string;
   approvalAskedTasksTitle: PluralForms;
   approverTitle: string;
+  /** `{n}`: how many besides `{project}`. */
+  approverProjectsTitle: PluralForms;
   approverOwnerTitle: string;
   approverBody: string;
   approverTasksBody: PluralForms;
@@ -118,6 +120,10 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
       other: '{actor} finished {n} tasks',
     },
     approverTitle: 'You now approve tasks in {project}',
+    approverProjectsTitle: {
+      one: 'You now approve tasks in {project} and {n} more project',
+      other: 'You now approve tasks in {project} and {n} more projects',
+    },
     approverOwnerTitle: "{name} can't approve in {project}. You do.",
     approverBody: 'Finished tasks wait for you before they are done.',
     approverTasksBody: {
@@ -184,6 +190,10 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
       other: '{actor} ने {n} काम पूरे किए',
     },
     approverTitle: 'अब {project} के कामों को आप मंज़ूरी देते हैं',
+    approverProjectsTitle: {
+      one: 'अब {project} और {n} अन्य प्रोजेक्ट के कामों को आप मंज़ूरी देते हैं',
+      other: 'अब {project} और {n} अन्य प्रोजेक्ट के कामों को आप मंज़ूरी देते हैं',
+    },
     approverOwnerTitle: '{name} {project} में मंज़ूरी नहीं दे सकते। अब आप देते हैं।',
     approverBody: 'पूरे हुए काम आपकी मंज़ूरी के बाद ही पूरे माने जाते हैं।',
     approverTasksBody: {
@@ -253,6 +263,10 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
       other: '{actor} a fini {n} tâches',
     },
     approverTitle: 'Vous approuvez maintenant les tâches de {project}',
+    approverProjectsTitle: {
+      one: 'Vous approuvez maintenant les tâches de {project} et de {n} autre projet',
+      other: 'Vous approuvez maintenant les tâches de {project} et de {n} autres projets',
+    },
     approverOwnerTitle: "{name} ne peut pas approuver dans {project}. C'est à vous.",
     approverBody: "Les tâches finies attendent votre accord avant d'être terminées.",
     approverTasksBody: {
@@ -322,6 +336,10 @@ export const PUSH_TEXT: Record<Locale, PushStrings> = {
       other: '{actor} ist mit {n} Aufgaben fertig',
     },
     approverTitle: 'Du gibst jetzt Aufgaben in {project} frei',
+    approverProjectsTitle: {
+      one: 'Du gibst jetzt Aufgaben in {project} und {n} weiteren Projekt frei',
+      other: 'Du gibst jetzt Aufgaben in {project} und {n} weiteren Projekten frei',
+    },
     approverOwnerTitle: '{name} kann in {project} nichts freigeben. Das machst du.',
     approverBody: 'Fertige Aufgaben warten auf dich, bevor sie erledigt sind.',
     approverTasksBody: {

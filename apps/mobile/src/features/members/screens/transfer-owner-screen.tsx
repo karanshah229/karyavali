@@ -8,7 +8,7 @@ import { PersonAvatar } from '@/components/person-avatar';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
-import { callableErrorCode, transferOwnership, useMembers } from '@/data';
+import { callableErrorCode, transferOwnership, useMembers, useProject } from '@/data';
 import { useIsOnline } from '@/hooks/use-network';
 import { useRouter } from '@/hooks/use-router';
 import { fmt } from '@/i18n';
@@ -31,6 +31,7 @@ export function TransferOwnerScreen() {
   const pid = useAuthStore((s) => s.pid) ?? '';
   const online = useIsOnline();
   const members = useMembers(projectId);
+  const project = useProject(projectId).data;
   const candidates = transferCandidates(members.data, pid);
   const directory = usePersonDirectory(candidates.map((m) => m.personId));
   const [choice, setChoice] = React.useState<string | null>(null);
@@ -103,7 +104,15 @@ export function TransferOwnerScreen() {
         open={choice !== null && !busy}
         onClose={() => setChoice(null)}
         title={fmt(T.confirmTitle, { name: chosenName })}
-        description={fmt(T.confirmBody, { name: chosenName })}
+        description={[
+          fmt(T.confirmBody, { name: chosenName }),
+          // KD-94: "Same as my account" will mean theirs.
+          project?.ownerApprover && !project.approver
+            ? fmt(T.confirmApprover, { name: chosenName })
+            : null,
+        ]
+          .filter(Boolean)
+          .join(' ')}
         confirmLabel={T.confirm}
         confirmTestID={TestIds.members.transferConfirm}
         onConfirm={() => {
