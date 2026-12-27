@@ -36,15 +36,16 @@ traces like we would on New Relic or PostHog? Are we logging the correct amount 
 The pattern fits a server that starts from zero after a quiet time, which takes 2 to 3 seconds. With few testers most calls may
 be such a first call. That is a guess until slice 1 measures it on the live app.
 
-**Seen on the live web app** on 2026-12-27, in an account with many projects, while the computer was also building the app:
+**Seen on the live web app** on 2026-12-27, in an account with five projects, while the computer was also building the app:
 
 | When | A sent comment shows after |
 |---|---|
 | Right after opening the page | More than 4 seconds, twice. One was not stored after 6 seconds |
 | Once the page had settled | 0.1 seconds |
 
-In one load the page was blocked for 9.8 of its first 25 seconds, once for 1.2 seconds in a row. So the likely cause is that
-opening the app loads a lot at once, and changes wait behind it. Slice 1 has to show how often this happens to people.
+In one load the page was blocked for 9.8 of its first 25 seconds, once for 1.2 seconds in a row. So opening
+the app does a lot of work at once, and changes wait behind it. One cause is found: the app loads all 2,151 icon files of its icon
+package at every start, 30 % of the web app's code, and uses about 130 of them. That is fixed apart from this plan. Slice 1 has to show how often this happens to people.
 
 Otherwise a change you make yourself shows at once, before the server answers. So "slow task updates" can mean three things: the app is
 slow to draw, the other person sees it late, or something the server adds (numbers, counts, notifications) comes late. The
