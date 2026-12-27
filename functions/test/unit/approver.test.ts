@@ -255,6 +255,8 @@ describe('Inbox and push', () => {
       pushText({ ...base, type: 'approval_asked_tasks', taskTitle: null, taskCount: 3 }),
       pushText({ ...base, type: 'approver_changed', taskTitle: null, taskCount: 2 }),
       pushText({ ...base, type: 'approver_changed', taskTitle: null, personName: 'Ravi' }),
+      pushText({ ...base, type: 'approver_changed', taskTitle: null, projectCount: 2 }),
+      pushText({ ...base, type: 'approver_changed', taskTitle: null, projectCount: 4 }),
       pushText({ ...base, type: 'approver_changed', taskTitle: 'Clean' }),
       pushText({ ...base, type: 'sent_back', taskTitle: 'Clean', excerpt: 'The oven' }),
       pushText({ ...base, type: 'completed', taskTitle: 'Clean', approved: true }),

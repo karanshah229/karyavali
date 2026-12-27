@@ -1,0 +1,115 @@
+# KD-94 Approver for everything you own, on one device (ux-spec P1, J5b): Settings › General ›
+# "Approver" names You; a project that says nothing itself then shows "You" from your account, and a
+# task of it "You · from the project"; "No approver" in the project wins; back to "Same as my
+# account". Ends with No approver on the account, as other flows expect.
+# Test user 3: user 1 owns hundreds of projects of earlier runs, and choosing an approver changes them
+# all, which keeps the app busy for longer than the steps wait.
+appId: com.karyavali.app
+name: KD-94 - Approver on the account
+tags:
+  - m2a
+  - members
+---
+- runFlow: ../subflows/as-user-3.yaml
+- runFlow: ../subflows/open-profile.yaml
+- scrollUntilVisible:
+    element:
+      id: 'profile.approver-row'
+    direction: DOWN
+- tapOn:
+    id: 'profile.approver-row'
+- extendedWaitUntil:
+    visible:
+      id: 'profile.approver-sheet'
+    timeout: 10000
+- takeScreenshot: kd94-11-account-menu
+- tapOn: 'You'
+- extendedWaitUntil:
+    visible:
+      id: 'profile.approver-row'
+      text: '.*You.*'
+    timeout: 15000
+- takeScreenshot: kd94-12-account-you
+
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Account ${RUN}'
+      # Every single-letter prefix + RUNKEY is taken by another flow in the same run.
+      KEY: '${"QB" + RUNKEY.substring(0, 3)}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Water the plants ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+
+# J5b: the server has copied it to the new project.
+- runFlow:
+    file: ../subflows/m1/project-settings-row.yaml
+    env:
+      ROW: 'project-settings.approver'
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.approver-sheet'
+    timeout: 10000
+- assertVisible:
+    id: 'project-settings.approver-inherit'
+    checked: true
+- takeScreenshot: kd94-13-project-menu
+- tapOn:
+    id: 'project-settings.approver-none'
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.approver'
+      text: '.*No approver.*'
+    timeout: 15000
+- tapOn:
+    id: 'project-settings.approver'
+- tapOn:
+    id: 'project-settings.approver-inherit'
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.approver'
+      text: '.*From your account.*'
+    timeout: 30000
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Water the plants ${RUN}'
+- extendedWaitUntil:
+    visible:
+      id: 'approval.row'
+      text: 'Approver: You . from the project'
+    timeout: 15000
+- back
+- runFlow: ../subflows/m1/archive-project.yaml
+
+# As it was. It asks first when something of an earlier run is waiting.
+- runFlow: ../subflows/open-profile.yaml
+- scrollUntilVisible:
+    element:
+      id: 'profile.approver-row'
+    direction: DOWN
+- tapOn:
+    id: 'profile.approver-row'
+- tapOn:
+    id: 'profile.approver-none'
+- runFlow:
+    when:
+      visible:
+        id: 'approval.remove-confirm'
+    commands:
+      - tapOn:
+          id: 'approval.remove-confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'profile.approver-row'
+      text: '.*No approver.*'
+    timeout: 15000

@@ -493,6 +493,7 @@ describe('approval (KD-94)', () => {
     ['completed_tasks', { taskCount: 4, approved: true }, ['approved', '4']],
     ['approver_changed', base, ['Buy router']],
     ['approver_changed', { projectName: 'Home setup' }, ['Home setup']],
+    ['approver_changed', { projectName: 'Home setup', projectCount: 4 }, ['Home setup', '3']],
     ['approver_changed', { projectName: 'Home setup', taskCount: 2 }, ['Home setup', '2']],
     ['approver_changed', { projectName: 'Home setup', personId: 'r' }, ['Rajesh', 'Home setup']],
     [

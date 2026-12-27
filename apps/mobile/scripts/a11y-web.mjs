@@ -141,6 +141,8 @@ const SCREENS = {
   'search-sort': then(route('/search'), /^Sort/),
   inbox: route('/inbox'),
   settings: route('/profile'),
+  // KD-94: who approves in everything you own.
+  'account-approver': then(route('/profile'), /^Approver/),
   'edit-profile': route('/profile/edit'),
   appearance: route('/profile/appearance'),
   language: route('/profile/language'),

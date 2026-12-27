@@ -2,7 +2,14 @@ import { NO_APPROVER } from '@karyavali/shared';
 
 import type { TaskDoc } from '@/data/types';
 
-import { approverPeople, approverRow, finishedBy, taskApproverChoices } from './approver';
+import {
+  accountApproverPeople,
+  approverPeople,
+  approverRow,
+  finishedBy,
+  taskApproverChoices,
+  whereCannotApprove,
+} from './approver';
 import { circleIntent, completionGate, moveToDoneIntent, needsConfirm } from './completion-flow';
 import { makeProject, makeTask, ts } from '../__fixtures__/tasks';
 
@@ -145,5 +152,43 @@ describe('the Approver row and menu (KD-94)', () => {
       finishedBy(tasks, project, (task) => ({ task, project: { ...project, approver } }));
     expect(to('none')).toBe(1);
     expect(to('amit')).toBe(0);
+  });
+});
+
+describe('the account (KD-94)', () => {
+  const own = (name: string, over: object = {}) =>
+    makeProject({ id: name, name, ownerId: 'me', memberIds: ['me'], approver: null, ...over });
+  const person = (id: string) => ({ name: nameOf(id), dormant: id === 'zed' });
+
+  it('offers the people of your projects, you first, without those who are only Viewers', () => {
+    const owned = [
+      own('Home', { memberIds: ['me', 'raj', 'amit'], cannotApprove: ['amit'] }),
+      own('Shop', { memberIds: ['me', 'raj', 'zed'], cannotApprove: ['raj', 'zed'] }),
+    ];
+    expect(accountApproverPeople(owned, 'me', person).map((c) => [c.key, !!c.detail])).toEqual([
+      ['me', false],
+      ['raj', false],
+      ['zed', true],
+    ]);
+  });
+
+  it('says where that person cannot approve', () => {
+    const owned = [
+      own('Home', { memberIds: ['me', 'raj'] }),
+      own('Shop'),
+      own('Garden'),
+      own('Club', { memberIds: ['me', 'raj'], cannotApprove: ['raj'] }),
+      own('Other', { approver: 'none' }),
+      own('Old', { archived: true }),
+      own('Personal', { personal: true }),
+    ];
+    expect(whereCannotApprove(owned, 'raj', 'Rajesh')).toEqual([
+      "Rajesh isn't in Garden and Shop. You approve there until you add them.",
+      "Rajesh can't approve in Club yet. You do.",
+    ]);
+    expect(whereCannotApprove(owned, 'me', 'You')).toEqual([]);
+    expect(whereCannotApprove(owned, null, '')).toEqual([]);
+    const many = 'ABCDEFG'.split('').map((n) => own(n));
+    expect(whereCannotApprove(many, 'raj', 'Rajesh')[0]).toContain('A, B, C, D, E and 2 more');
   });
 });

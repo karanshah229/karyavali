@@ -53,6 +53,8 @@ export async function settleApprover(
     project: Doc;
     /** Who chose it; null when it follows from someone joining, leaving or a new role. */
     actorId: string | null;
+    /** It follows from the Owner's account: `onAccountApprover` tells once for all projects. */
+    fromAccount?: boolean;
   },
 ): Promise<void> {
   const { eventId, projectId, project, actorId } = input;
@@ -82,6 +84,7 @@ export async function settleApprover(
 
   const decides = decidingApprover(null, now);
   if (
+    !input.fromAccount &&
     decides &&
     decides !== decidingApprover(null, was) &&
     decides === decidingApprover(null, current) &&

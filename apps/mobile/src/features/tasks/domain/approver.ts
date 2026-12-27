@@ -11,10 +11,12 @@ import {
   type TaskForApprover,
 } from '@karyavali/shared';
 
+import type { ProjectDoc } from '@/data/types';
 import type { MemberRow } from '@/features/members/domain/members';
 import { fmt } from '@/i18n';
 
 import { APS } from '../approval-strings';
+import { joinNames } from './whatsapp-message';
 
 export type ApproverChoice = {
   /** 'inherit', 'none' or the personId. */
@@ -89,4 +91,89 @@ export function finishedBy<T extends TaskForApprover>(
     const next = change(t);
     return approverOf(next.task, next.project) === null;
   }).length;
+}
+
+/** The first group of a project's menu: as the Owner's account says, or nobody. */
+export function projectApproverChoices(
+  project: ProjectForApprover,
+  nameOf: NameOf,
+): ApproverChoice[] {
+  const account = project.ownerApprover;
+  return [
+    {
+      key: 'inherit',
+      value: null,
+      label: APS.sameAccount,
+      detail: fmt(APS.sameDetail, { name: account ? nameOf(account) : APS.none }),
+    },
+    { key: 'none', value: NO_APPROVER, label: APS.none, detail: null },
+  ];
+}
+
+type OwnedProject = Pick<
+  ProjectDoc,
+  'id' | 'name' | 'ownerId' | 'memberIds' | 'cannotApprove' | 'approver' | 'archived' | 'personal'
+>;
+
+/**
+ * Who your account can name: the people of the projects you own, you first. Not those who are only
+ * Viewers there; someone not on Karyavali yet can be named and approves once they join.
+ */
+export function accountApproverPeople(
+  owned: readonly OwnedProject[],
+  viewerId: string,
+  person: (personId: string) => { name: string; dormant: boolean },
+): ApproverChoice[] {
+  const others = [...new Set(owned.flatMap((p) => p.memberIds))]
+    .filter((id) => id !== viewerId)
+    .map((id) => ({ id, ...person(id) }))
+    .filter((p) => p.dormant || owned.some((project) => canApproveIn(project, p.id)))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return [
+    { key: viewerId, value: viewerId, label: APS.you, detail: null },
+    ...others.map((p) => ({
+      key: p.id,
+      value: p.id,
+      label: p.name,
+      detail: p.dormant ? APS.cantDetail : null,
+    })),
+  ];
+}
+
+/** Project names listed in a sentence before it says "4 more". */
+const LISTED = 5;
+
+/**
+ * Where the person your account names can't approve, so that you do: one line for the projects they
+ * are not in and one for those where they are a Viewer or have not joined. Projects with their own
+ * choice are left out, and Personal, where nobody can be added.
+ */
+export function whereCannotApprove(
+  owned: readonly OwnedProject[],
+  approver: string | null,
+  name: string,
+): string[] {
+  if (!approver) return [];
+  const gaps = owned.filter(
+    (p) => !p.archived && !p.personal && !p.approver && !canApproveIn(p, approver),
+  );
+  const line = (template: string, projects: readonly OwnedProject[]) => {
+    if (projects.length === 0) return [];
+    const names = projects.map((p) => p.name).sort((a, b) => a.localeCompare(b));
+    const shown =
+      names.length > LISTED
+        ? [...names.slice(0, LISTED), fmt(APS.more, { n: names.length - LISTED })]
+        : names;
+    return [fmt(template, { name, projects: joinNames(shown) })];
+  };
+  return [
+    ...line(
+      APS.notIn,
+      gaps.filter((p) => !p.memberIds.includes(approver)),
+    ),
+    ...line(
+      APS.cantIn,
+      gaps.filter((p) => p.memberIds.includes(approver)),
+    ),
+  ];
 }

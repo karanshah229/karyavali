@@ -236,6 +236,9 @@ export function eventSegments(
       return segmentsOf(S.approval_asked_tasks, { actor, n: formatNumber(meta.taskCount ?? 0) });
     case 'approver_changed': {
       if (meta.taskTitle) return segmentsOf(S.approver_changed_task, { task });
+      const more = (meta.projectCount ?? 1) - 1;
+      if (more > 0)
+        return segmentsOf(S.approver_changed_projects, { project, n: formatNumber(more) });
       const vars = {
         project,
         name: meta.personId ? ctx.nameOf(meta.personId) : '',

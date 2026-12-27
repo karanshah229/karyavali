@@ -590,6 +590,20 @@
       ]
     },
     {
+      "collectionGroup": "prefs",
+      "fieldPath": "approver",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    },
+    {
       "collectionGroup": "groups",
       "fieldPath": "memberPersonIds",
       "indexes": [

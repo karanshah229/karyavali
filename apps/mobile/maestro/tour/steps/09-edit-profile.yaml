@@ -1,6 +1,21 @@
 # Tour step: P2 Edit profile.
 appId: com.karyavali.app
 ---
+# Step 081 leaves the Approver menu open: close it.
+- runFlow:
+    when:
+      visible:
+        id: 'profile.approver-sheet'
+    commands:
+      - back
+      - extendedWaitUntil:
+          notVisible:
+            id: 'profile.approver-sheet'
+          timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: 'profile.header-card'
+    direction: UP
 - tapOn:
     id: 'profile.header-card'
 - extendedWaitUntil:

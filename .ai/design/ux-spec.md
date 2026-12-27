@@ -973,12 +973,22 @@ iOS: large sheet with its own nav stack, "Done" at top right. Android: push with
 | General | "People" | Subtitle "Contacts: On / Off / Limited" → P3 | M0 |
 | General | "Appearance" | "System" / "Light" / "Dark" → P5 | M0 |
 | General | "Language" | Current language in its own script → P14 (D16) | Wave 3 |
+| General | "Approver" (KD-94) | "No approver" (the default) / "You" / a name → menu (P1a). Once someone is named, under the group: "Only the approver can mark tasks done in the projects you own. A project or a task can have its own." and, where that person can't approve, a callout (P1a) | KD-94 |
 | General | "Default project" | Project name → picker; used by New task outside a project (D7/D8 today: the Personal project) | M1 |
 | General | "Notifications" | → P7 | M2 |
 | Data | "Import and export" | → P11 (12B.12) | M4 |
 | About | "About Karyavali" | → P6 | M0 |
 | (footer) | "Sign out" | Destructive row in its own group: leading log-out icon and label both `--destructive` (KD-26) | M0 |
 | (footer) | "Delete account" | Second destructive row in the same group, trash icon → P17. Offline: alert "Delete account" / "Connect to the internet to delete your account." (as Sign out) | KD-36 |
+
+**P1a Approver (menu, KD-94).** Who approves in every project you own that says "Same as my account". `ActionSheet`, radio rows, titled "Approver" with the line "Only this person can mark tasks done, in every project you own. It counts at once for all open tasks. A project or a task can have its own approver.":
+
+- First group: "No approver".
+- Second group "People in your projects": "You", then by name the Owners and Members of the projects you own. People not on Karyavali yet say "Can't approve yet. The Owner does until they join." People who are only Viewers aren't listed.
+
+A pick saves at once, offline too. Removing it asks first when tasks are waiting, as in J5b, with the number for all projects together; while that isn't known: "Tasks that are waiting for approval will be marked done." The callout under the group lists where that person can't approve: "Ravi isn't in Garden and Shop. You approve there until you add them." / "Ravi can't approve in Club yet. You do." (a Viewer there, or not on Karyavali yet). Up to five names, then "2 more". Not listed: archived projects, projects with their own choice, and Personal, where you always approve. Nobody gets to see a project because of this setting.
+
+The person named gets one Inbox row and push for all projects: "You now approve tasks in Home and 3 more". A project where tasks are waiting already has its own row, with those tasks.
 
 Sign out: alert "Sign out?" / "Your tasks will be removed from this phone. They stay safe in your account." / "Sign out" (destructive) · "Cancel". Blocked when offline ("Connect to the internet to sign out.") or when changes are pending (F8).
 
@@ -1211,7 +1221,7 @@ Filters persist per project per device until reset. When any filter is on, the f
 | Details | Icon and "Colour" row in one group; Name and Description fields below it, each labelled in the section-header style (P13, KD-10.5) | No Save (D14): edits save as you go. "Colour" is one row (swatch and name) that opens the 12 colours in a sheet; a pick saves. Name and Description save after a typing pause or when the field loses focus. An emptied name never saves: on leaving the field it goes back to the saved name with "A project needs a name. It's back to {name}." No Key (D9) |
 | Board | "Statuses" ({n}) | → J6 |
 | Board | "Tags" ({n}) | → J8 |
-| (M2) People | "Members" ({n}), "Default completion" ("Anyone completes" / "Everyone completes"), "Default assignee" (KD-41: "None" / "Whoever creates the task" / a person), "Approver" (KD-94: "No approver" / a person) | → J12; menu; menu (J5a); menu (J5b). Footnote lines: "Anyone completes: the first assignee to mark it done completes the task." / "Everyone completes: the task is done when every assignee has marked it done." / "Applies to new tasks. Each task can change it." |
+| (M2) People | "Members" ({n}), "Default completion" ("Anyone completes" / "Everyone completes"), "Default assignee" (KD-41: "None" / "Whoever creates the task" / a person), "Approver" (KD-94: "Same as my account" / "No approver" / a person) | → J12; menu; menu (J5a); menu (J5b). Footnote lines: "Anyone completes: the first assignee to mark it done completes the task." / "Everyone completes: the task is done when every assignee has marked it done." / "Applies to new tasks. Each task can change it." |
 | (M4) Advanced | "Fields", "Rules" | Shown only to owners, only from M4 (12B.18). M4 also adds a "Data" section: "Export project", "Save as template" |
 | Tasks | "Archived tasks", "Deleted tasks" | → J9, J10 |
 | Danger | "Leave project" (shared projects, everyone), "Archive project" (Owner) | Leave: the J12 Leave alerts (12.10). Archive: alert "Archive Home setup?" / "It moves to Archived projects. You can unarchive it anytime." / "Archive" (red) · "Cancel" |
@@ -1230,12 +1240,12 @@ A pick saves at once (D14) and goes in the project History ("{actor} set the def
 
 ### J5b Approver (menu, KD-94)
 
-Owner only, shared projects. The row shows "No approver" (the default), "You" or the person's name, and under it "{name} can't approve here. You do." while that person is a Viewer, has left or isn't on Karyavali yet. Tap → menu (`ActionSheet`, radio rows) titled "Approver" with the line "Only this person can mark tasks in this project done. It counts at once for all open tasks. A task can have its own approver.":
+Owner only, shared projects. The row shows who approves: "No approver", "You" or the person's name, under it "From your account" when the project says nothing itself, and "{name} can't approve here. You do." while that person is a Viewer, has left or isn't on Karyavali yet. Tap → menu (`ActionSheet`, radio rows) titled "Approver" with the line "Only this person can mark tasks in this project done. It counts at once for all open tasks. A task can have its own approver.":
 
-- First group: "No approver".
+- First group: "Same as my account" (the default, with "Now: Ravi") and "No approver", which wins over the account.
 - Second group "People": the Owner and Members (you first), and pending ones with "Can't approve yet. The Owner does until they join." Viewers aren't listed.
 
-A pick saves at once (D14). "No approver" asks first when tasks are waiting: "Remove the approver?" / "3 tasks are waiting for approval. They will be marked done." / "Remove" · "Cancel".
+A pick saves at once (D14). A choice that leaves nobody asks first when tasks are waiting: "Remove the approver?" / "3 tasks are waiting for approval. They will be marked done." / "Remove" · "Cancel".
 
 ### J6 Statuses
 

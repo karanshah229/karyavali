@@ -15,6 +15,7 @@ import { retried, Steps, untilSettled } from '../lib/events';
 import { fallbackColumn, planProjectChanges, projectInfo } from '../tasks/integrity';
 import { moveTasksOutOfColumn, removeTagFromTasks, retypeColumnTasks } from '../tasks/service';
 import { writeProjectAuditEvents } from '../audit/service';
+import { syncOwnerApprover } from '../approval/account';
 import { APPROVER_FIELDS, settleApprover } from '../approval/service';
 import { syncMemberIds } from '../projects/service';
 import { cardSourceChanged } from '../collab/plan';
@@ -81,6 +82,8 @@ export const onProjectWrite = onDocumentWritten(
       });
     });
     if (!before) {
+      // KD-94: however it was made (the app, a template, an import), its Owner's account counts.
+      await steps.run('approver', () => syncOwnerApprover(firestore, projectId, true));
       steps.finish();
       return;
     }
@@ -113,7 +116,13 @@ export const onProjectWrite = onDocumentWritten(
         ? {}
         : { cannotApprove: (after.cannotApprove ?? null) as string[] | null };
       const was: Doc = { ...before, ...listed };
-      if (APPROVER_FIELDS.every((f) => valuesEqual(was[f] ?? null, after[f] ?? null))) return;
+      const changed = APPROVER_FIELDS.filter((f) => !valuesEqual(was[f] ?? null, after[f] ?? null));
+      // Behind the project's own choice the account's makes no difference.
+      if (changed.every((f) => f === 'ownerApprover' && before.approver)) return;
+      const fromAccount =
+        changed.includes('ownerApprover') &&
+        !changed.includes('ownerId') &&
+        !changed.includes('approver');
       const chosen = !valuesEqual(before.approver ?? null, after.approver ?? null);
       if (chosen) await syncMemberIds(firestore, projectId);
       const project = (await firestore.collection(COL.projects).doc(projectId).get()).data();
@@ -127,7 +136,9 @@ export const onProjectWrite = onDocumentWritten(
           cannotApprove: (after.cannotApprove ?? project.cannotApprove) as unknown,
         },
         project,
-        actorId: chosen ? byOf(after).actorId : null,
+        // Who changed their account signs the copy too; the server's own changes have no name.
+        actorId: chosen || fromAccount ? byOf(after).actorId : null,
+        fromAccount,
       });
     });
     const change = { eventId: event.id, projectId, before, after, now };
@@ -261,8 +272,8 @@ async function writeDefaultAssigneeEvent(
 }
 
 /**
- * KD-94: the Owner chose another approver → project History. Not when the Owner took the place of
- * someone who deleted their account (their "left" entry says so).
+ * KD-94: the Owner chose another approver, here or on their account → project History. Not when the
+ * Owner took the place of someone who deleted their account (their "left" entry says so).
  */
 async function writeApproverEvent(
   eventId: string,
@@ -272,6 +283,13 @@ async function writeApproverEvent(
 ): Promise<void> {
   const old = (before.approver as string | null | undefined) ?? null;
   const next = (after.approver as string | null | undefined) ?? null;
+  const was = (before.ownerApprover as string | null | undefined) ?? null;
+  const is = (after.ownerApprover as string | null | undefined) ?? null;
+  // From the Owner's account, also when the project got another Owner.
+  if (!old && !next && was !== is)
+    await writeProjectAuditEvents(db(), projectId, `${eventId}_approver`, byOf(after), [
+      { type: 'approver_changed', field: 'approver', old: was, new: is, meta: { account: true } },
+    ]);
   if (old === next || valuesEqual(before.updatedAt, after.updatedAt)) return;
   await writeProjectAuditEvents(db(), projectId, `${eventId}_approver`, byOf(after), [
     { type: 'approver_changed', field: 'approver', old, new: next, meta: null },

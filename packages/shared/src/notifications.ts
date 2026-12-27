@@ -20,6 +20,7 @@
  * and project events never merge. Once a row is read, a new event starts a
  * new row.
  */
+import { accountApproverOf } from './approver';
 import { serverTimeOr, type ServerTimeMarker } from './contracts';
 import type { BulkJobAction } from './bulkJobs';
 import type { PersonId, ProjectId, Role, TaskId } from './types';
@@ -218,6 +219,7 @@ export interface InboxMeta {
   taskList?: boolean | null;
   /** KD-94 completed, completed_tasks: they waited for approval, and this approved them. */
   approved?: boolean | null;
+  /** KD-94 approver_changed: named on an account, for this many projects (`projectName` is one). */
   projectCount?: number | null;
   /** number_changed (app-written): the person and numbers, own contact only. */
   oldPhoneE164?: string | null;
@@ -488,6 +490,7 @@ export const INBOX_SENTENCES = {
   approved_tasks: '{actor} approved {n} tasks',
   sent_back: '{actor} sent back {task}',
   approver_changed: 'You now approve tasks in {project}',
+  approver_changed_projects: 'You now approve tasks in {project} and {n} more',
   approver_changed_tasks: '{n} tasks in {project} are waiting for your approval',
   approver_changed_task: '{task} is waiting for your approval',
   approver_changed_owner: "{name} can't approve in {project}. You do.",
@@ -541,6 +544,8 @@ export interface Prefs<TS = unknown> {
   digest?: { enabled: boolean; time: string };
   /** M3 one-time notices seen for good (E58), e.g. the T18 Linked task warning. */
   seen?: Partial<Record<SeenNotice, boolean>>;
+  /** KD-94: who approves in the projects this person owns (`setAccountApprover`); null: nobody. */
+  approver?: PersonId | null;
   updatedAt: TS;
 }
 
@@ -577,6 +582,7 @@ export function resolvePrefs(stored: Partial<Prefs> | null | undefined): {
   /** M3; always filled in (optional in the type so older callers still compile). */
   digest?: { enabled: boolean; time: string };
   seen?: Partial<Record<SeenNotice, boolean>>;
+  approver?: PersonId | null;
 } {
   const push = defaultPushPrefs();
   for (const c of PUSH_CATEGORIES) if (stored?.push?.[c] === false) push[c] = false;
@@ -598,6 +604,7 @@ export function resolvePrefs(stored: Partial<Prefs> | null | undefined): {
           : '08:00',
     },
     seen: stored?.seen && typeof stored.seen === 'object' ? { ...stored.seen } : {},
+    approver: accountApproverOf(stored),
   };
 }
 

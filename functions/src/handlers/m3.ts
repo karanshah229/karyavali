@@ -2,7 +2,7 @@ import { logger } from 'firebase-functions';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
-import { COL, type MoveTaskRequest, type MoveTaskResult } from '@karyavali/shared';
+import { COL, paths, type MoveTaskRequest, type MoveTaskResult } from '@karyavali/shared';
 import { REGION } from '../config';
 import { db } from '../lib/admin';
 import { resolveActor } from '../audit/diff';
@@ -11,6 +11,7 @@ import { MoveError, moveTaskToProject } from '../tasks/move';
 import { retried, Steps } from '../lib/events';
 import { diffTimeLog, syncTimeTotals } from '../time/service';
 import { runDigest, syncDigestNextAt } from '../notify/digest';
+import { onAccountApprover } from '../approval/account';
 import { copiedByMove } from './tasks';
 import { projectGoingById } from '../account/service';
 import { requirePid } from './people';
@@ -83,14 +84,31 @@ export const onTimeLogWrite = onDocumentWritten(
   }),
 );
 
-/** P7 Daily summary (E54): keep people/{pid}.digestNextAt in step with prefs and zone. */
+/**
+ * P7 Daily summary (E54): keep people/{pid}.digestNextAt in step with prefs and zone. KD-94: copy
+ * the approver of everything the person owns to their projects.
+ */
 export const onPrefsWrite = onDocumentWritten(
-  `${COL.people}/{personId}/${COL.prefs}/{docId}`,
-  async (event) => {
-    if (event.params.docId !== 'main') return;
-    const after = event.data?.after.data() ?? null;
-    await syncDigestNextAt(db(), event.params.personId, after);
-  },
+  { document: `${COL.people}/{personId}/${COL.prefs}/{docId}`, retry: true },
+  retried('onPrefsWrite', async (event) => {
+    const { personId, docId } = event.params;
+    if (docId !== 'main') return;
+    const steps = new Steps({ personId, eventId: event.id });
+    await steps.run('daily summary', async () => {
+      // As it is now: the event may come late or twice.
+      const prefs = await db().doc(paths.prefs(personId)).get();
+      await syncDigestNextAt(db(), personId, prefs.data() ?? null);
+    });
+    await steps.run('approver', () =>
+      onAccountApprover(db(), {
+        eventId: event.id,
+        personId,
+        before: event.data?.before.data() ?? null,
+        after: event.data?.after.data() ?? null,
+      }),
+    );
+    steps.finish();
+  }),
 );
 
 /** Daily summary, every 15 minutes for people whose local summary time has come (UTC). */

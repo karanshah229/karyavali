@@ -64,7 +64,7 @@ Clients get another person's `displayName`, `avatarUrl`, `state` through a **pub
 | defaultCompletionMode | `any` \| `all` | default `any` |
 | defaultAssignee | string? | KD-41 Default assignee of new tasks: `creator` (whoever creates the task), a personId in `memberIds` (pending people too), or null / missing = none. Owner-written; rules check the person is in `memberIds` when it changes. `syncMemberIds` sets it to null in the same write when that person leaves or is removed. Changes go to the project History as `default_assignee_changed`. The T2 draft and T3 "Add subtask" apply it (owner 2026-12-24; copies, repeats, imports and templates don't) |
 | approver | string? | KD-94: the one person who takes tasks of this project into Done. A personId in `memberIds` (pending people too), `'none'` = no approver, or null / missing = as the Owner's account says. Owner-written. Not cleared when that person leaves: the Owner approves then. Changes go to the project History as `approver_changed` |
-| ownerApprover | string? | KD-94, server-written: the Owner's account setting (slice 2; until then missing = no approver) |
+| ownerApprover | string? | KD-94, server-written copy of the Owner's account setting. Missing = no approver; never null, which the rules would read as someone |
 | cannotApprove | personId[]? | KD-94, server-written: people in `memberIds` who can't approve now (Viewers, pending). For the app; the rules read the member document |
 | fieldDefs | map | custom fields (M4) |
 | archived | bool | A5 |
@@ -154,7 +154,7 @@ Server time only (decided): offline edits appear at sync time.
 |---|---|---|
 | `devices/{deviceId}` | FCM token, platform | M2 |
 | `inbox/{id}` | type, taskRef, actorId, createdAt, readAt | M2 |
-| `prefs/main` | notification toggles, digest time | M2 |
+| `prefs/main` | notification toggles, digest time, `approver` (KD-94) | M2 |
 | `savedFilters/{id}` | name, query object | M2 |
 | `pins/{id}` | pinned project or task | M1 |
 | `phoneContacts/{deviceId}` | names of contacts on Karyavali, saved by each phone for the web app | K3 |
@@ -271,7 +271,7 @@ M2a (shared work) as built and deployed to `karyavali-dev`. Write contracts live
 
 ### Project History (`projects/{p}/audit/{eventId}`, E26)
 
-Same envelope as task History. Types: `member_added`, `member_role_changed`, `member_joined`, `member_removed` (`meta.unassignedCount`), `member_left`, `owner_transferred`, `default_completion_changed`, `approver_changed` (KD-94; old / new = a personId, `'none'` or null), `default_assignee_changed` (KD-41; old / new = `creator`, a personId or null; not written when the server clears it because that person left). Readable by members; server-written only.
+Same envelope as task History. Types: `member_added`, `member_role_changed`, `member_joined`, `member_removed` (`meta.unassignedCount`), `member_left`, `owner_transferred`, `default_completion_changed`, `approver_changed` (KD-94; old / new = a personId, `'none'` or null; `meta.account` when it follows from the Owner's account), `default_assignee_changed` (KD-41; old / new = `creator`, a personId or null; not written when the server clears it because that person left). Readable by members; server-written only.
 
 ### Project cards (`projectCards/{projectId}`, E13)
 
@@ -285,13 +285,14 @@ Function-maintained projection `{name, key, color, avatar, columns, tags, delete
 - A move into Done in "Everyone completes" before every part is marked records `meta.forced: true, doneCount, total` on `status_moved`. `completed_by` / `completion_undone` meta now carry `mode, done, total`.
 - `serverNote.code` is now `parent_cycle | completed_by_all | member_removed`.
 
-### Approver (KD-94, slice 1)
+### Approver (KD-94)
 
 - **Who:** `approverOf(task, project)` in `packages/shared/src/approver.ts`: task, then project, then `ownerApprover`; the nearest that says something wins, `'none'` included. `decidingApprover` gives the project's Owner while the named person can't approve (not a member, a Viewer, pending).
 - **Waiting is not stored.** A task waits when its completion is complete by its mode, it has an approver and it is not in a Done status (`isWaitingForApproval`). Everyone else finishes by writing their own `doneBy`; `planCompletionResolution` doesn't move the task to Done then.
 - **Rules:** entering a done `statusCategory` is for `mayFinish` on the task and project as they were before the write; `sentBack` too. Creating a task straight in Done is checked the same way. The approver can't be chosen while creating: with those checks too, the fullest task would be over the limit of 1,000 expressions.
 - **`onTaskWrite`** puts a task back that someone who isn't the approver got into a Done status under another type, or into a deleted one whose tasks go to such a status (no History, no notifications), clears `sentBack` when the task is done, and clears all parts when a task with an approver leaves Done.
 - **A changed approver** (chosen, or the person joined, left or got another role) is settled by `approval/service.ts` `settleApprover`: waiting tasks go to whoever approves now, in one Inbox row, or become done when nobody does. `cannotApprove` is kept by `syncMemberIds`; missing means nobody is noted yet.
+- **The account setting** is `people/{pid}/prefs/main.approver` (`setAccountApprover`; null = nobody), private to that person. `approval/account.ts` copies it to `ownerApprover` of every project they own, 100 projects and their cards per write (each write makes the Owner's phone read its whole lists again), reading the setting in the same transaction, so the last event to run leaves the right value: `onPrefsWrite` when it changes, `onProjectWrite` for a new project however it was made, and `transferOwnership` and account deletion with the new Owner's setting in the same write. History gets `approver_changed` with `meta.account`, unless the project has its own choice. The person named gets one `approver_changed` row for all projects (`meta.projectCount`), besides those of projects where tasks wait. A change of number (`reassignPerson`) and a deleted account are carried through; the latter needs the collection group index on `prefs.approver`. Those server changes leave `prefs.updatedAt` as it is when the person did not make them, so that they are told.
 - **Copies and repeats** keep the task's own choice. Exception: subtasks copied along by a single Make a copy follow the project, because the app doesn't say what each was copied from (copying in bulk keeps theirs). In another project it is dropped: that project's approver counts.
 - **Moving to another project** is refused (`moveTask`, bulk) except for the approver and the project's Owner. Rule actions that would finish a task are skipped with `needs_approval`.
 - **History:** task `approver_changed`, `sent_back`, `completed_by` with `meta.waitingFor`, `status_moved` with `meta.approved`. Project `approver_changed`.

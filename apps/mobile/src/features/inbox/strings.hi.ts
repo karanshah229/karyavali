@@ -118,6 +118,7 @@ export const hi: Translation<InboxStrings> = {
     approved_tasks: '{actor} ने {n} कामों को मंज़ूरी दी',
     sent_back: '{actor} ने {task} वापस भेजा',
     approver_changed: 'अब {project} के कामों को आप मंज़ूरी देते हैं',
+    approver_changed_projects: 'अब {project} और {n} अन्य प्रोजेक्ट के कामों को आप मंज़ूरी देते हैं',
     approver_changed_tasks: 'अब {project} के कामों को आप मंज़ूरी देते हैं। आपका इंतज़ार: {n}',
     approver_changed_task: '{task} को आपकी मंज़ूरी का इंतज़ार है',
     approver_changed_owner: '{name} {project} में मंज़ूरी नहीं दे सकते। अब आप देते हैं',

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  accountApproverOf,
   approverOf,
   buildNewTask,
   bulkTargetColumn,
@@ -18,6 +19,8 @@ import {
   planBulkNudge,
   planRuleActions,
   sendBackTask,
+  resolvePrefs,
+  setAccountApprover,
   setTaskApprover,
   updateProjectSettings,
   type BulkItem,
@@ -307,5 +310,18 @@ describe('rules', () => {
     expect(run({ approver: 'ravi' }, task({ approver: NO_APPROVER }), done).applied).toHaveLength(
       1,
     );
+  });
+});
+
+describe('the account', () => {
+  it('names a person or nobody; No approver is the same as nobody', () => {
+    expect(setAccountApprover('ravi', 1)).toEqual({ approver: 'ravi', updatedAt: 1 });
+    expect(setAccountApprover(null, 1).approver).toBeNull();
+    expect(setAccountApprover(NO_APPROVER, 1).approver).toBeNull();
+    expect(() => setAccountApprover('a/b')).toThrow();
+    for (const approver of [undefined, null, '', 3, NO_APPROVER])
+      expect(accountApproverOf({ approver })).toBeNull();
+    expect(resolvePrefs({ approver: 'ravi' }).approver).toBe('ravi');
+    expect(resolvePrefs(null).approver).toBeNull();
   });
 });

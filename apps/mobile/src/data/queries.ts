@@ -340,6 +340,11 @@ export function useOpenProjectsTasks(): TaskDoc[] {
   return useCorpusTasks(ids, corpusQuery, LIVE_ONLY);
 }
 
+/** Live tasks of these projects, for a count while something is open (none: no listeners). */
+export function useProjectsTasks(projectIds: readonly string[]): TaskDoc[] {
+  return useCorpusTasks(projectIds, corpusQuery, LIVE_ONLY);
+}
+
 /**
  * `enabled: false` starts no task listeners. Pass it from anything that is mounted but not shown: two
  * listeners per project keep Firestore's one queue busy, and every change made meanwhile waits

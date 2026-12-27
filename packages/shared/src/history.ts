@@ -85,7 +85,7 @@
  * | owner_transferred     | ownerId | old owner id / new owner id   | the old owner                 |
  * | default_completion_changed | defaultCompletionMode | old / new mode | the owner                |
  * | default_assignee_changed | defaultAssignee | old / new ('creator', personId or null) | the owner (KD-41) |
- * | approver_changed | approver | old / new (personId, 'none' or null) | the owner (KD-94) |
+ * | approver_changed | approver | old / new (personId, 'none' or null) | the owner (KD-94); `meta.account`: on their account |
  *
  * Column and tag names are resolved at write time from the project (including
  * deleted Statuses and tags), so a later rename does not rewrite History.
@@ -390,7 +390,8 @@ export interface ProjectHistoryMeta {
   owner_transferred: { fromPersonId: PersonId; toPersonId: PersonId };
   default_completion_changed: null;
   default_assignee_changed: null;
-  approver_changed: null;
+  /** `account`: it follows from the Owner's account; missing: chosen in the project. */
+  approver_changed: { account: true } | null;
 }
 
 /**

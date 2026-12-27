@@ -23,6 +23,16 @@ const en = {
   help: 'Only this person can mark the task done. Everyone else asks by finishing it.',
   projectHelp:
     'Only this person can mark tasks in this project done. It counts at once for all open tasks. A task can have its own approver.',
+  sameAccount: 'Same as my account',
+  fromAccount: 'From your account',
+  accountHelp:
+    'Only this person can mark tasks done, in every project you own. It counts at once for all open tasks. A project or a task can have its own approver.',
+  accountNote:
+    'Only the approver can mark tasks done in the projects you own. A project or a task can have its own.',
+  accountPeople: 'People in your projects',
+  notIn: "{name} isn't in {projects}. You approve there until you add them.",
+  cantIn: "{name} can't approve in {projects} yet. You do.",
+  more: '{n} more',
   waiting: 'Waiting for approval',
   asked: '{name} has been asked to approve.',
   askYou: '{names} finished this. Is it done?',
@@ -44,6 +54,7 @@ const en = {
     task: 'This task is waiting for approval. It will be marked done.',
     one: '1 task is waiting for approval. It will be marked done.',
     other: '{n} tasks are waiting for approval. They will be marked done.',
+    any: 'Tasks that are waiting for approval will be marked done.',
     confirm: 'Remove',
     cancel: 'Cancel',
   },

@@ -96,6 +96,7 @@ let mockMembers: { personId: string; role: string; state: string }[] = [];
 let mockPersonal = false;
 let mockDefaultAssignee: string | null = null;
 let mockApprover: string | null = null;
+let mockOwnerApprover: string | null = null;
 let mockTasks: unknown[] = [];
 const mockUpdate = jest.fn();
 const mockLeave = jest.fn();
@@ -119,6 +120,7 @@ jest.mock('@/data', () => ({
       defaultCompletionMode: 'any',
       defaultAssignee: mockDefaultAssignee,
       approver: mockApprover,
+      ownerApprover: mockOwnerApprover,
       createdAt: null,
     },
     loading: false,
@@ -143,6 +145,7 @@ beforeEach(() => {
   mockPersonal = false;
   mockDefaultAssignee = null;
   mockApprover = null;
+  mockOwnerApprover = null;
   mockTasks = [];
   mockMembers = [me, amit];
   useAuthStore.setState({ pid: 'me' } as never);
@@ -233,6 +236,27 @@ describe('ProjectSettingsScreen (J5)', () => {
     expect(screen.getByText(/1 task is waiting for approval/)).toBeTruthy();
     await fireEvent.press(screen.getByTestId(TestIds.approval.removeConfirm));
     expect(mockUpdate).toHaveBeenCalledWith('p1', { approver: 'none' });
+  });
+
+  it('Same as my account: the row says who that is, and No approver wins over it (KD-94)', async () => {
+    mockOwnerApprover = 'amit';
+    const view = await render(<ProjectSettingsScreen />);
+    const row = () => screen.getByTestId(TestIds.memberEntry.settingsApprover);
+    expect(row()).toHaveTextContent(/Amit/);
+    expect(row()).toHaveTextContent(/From your account/);
+    await fireEvent.press(row());
+    const option = (key: string) =>
+      screen.getByTestId(TestIds.memberEntry.settingsApproverOption(key));
+    expect(option('inherit')).toBeChecked();
+    await fireEvent.press(option('none'));
+    expect(mockUpdate).toHaveBeenCalledWith('p1', { approver: 'none' });
+    mockApprover = 'none';
+    await view.rerender(<ProjectSettingsScreen />);
+    expect(row()).toHaveTextContent(/No approver/);
+    expect(row()).not.toHaveTextContent(/From your account/);
+    await fireEvent.press(row());
+    await fireEvent.press(option('inherit'));
+    expect(mockUpdate).toHaveBeenCalledWith('p1', { approver: null });
   });
 
   it('Approver is for the Owner only', async () => {

@@ -67,6 +67,7 @@ const en = {
   transfer: {
     title: 'Choose the new owner',
     confirmTitle: 'Make {name} the owner?',
+    confirmApprover: "{name}'s account decides who approves then.",
     confirmBody: "{name} will manage members and settings. You'll become a Member.",
     confirm: 'Make owner',
     offline: 'Connect to the internet to transfer ownership.',
@@ -93,7 +94,9 @@ const en = {
     defaultAssigneeNone: '{actor} removed the default assignee',
     approverPerson: '{actor} set the approver to {name}',
     approverNone: '{actor} set No approver',
-    approverInherit: '{actor} removed the approver',
+    approverInherit: "{actor} set the approver to the same as the Owner's account",
+    approverAccount: "The approver is now {name}, from the Owner's account",
+    approverAccountNone: "The Owner's account no longer names an approver",
     you: 'You',
     someone: 'Someone',
     // M4 (16.3 "Project history"; the Owner's "Fields and rules" filter).

@@ -1,0 +1,15 @@
+# Tour step (KD-94): the Approver menu in P1 Settings › General. The next step closes it.
+appId: com.karyavali.app
+---
+# At 200% font the row is below the fold.
+- scrollUntilVisible:
+    element:
+      id: 'profile.approver-row'
+    direction: DOWN
+- tapOn:
+    id: 'profile.approver-row'
+- extendedWaitUntil:
+    visible:
+      id: 'profile.approver-sheet'
+    timeout: 15000
+- waitForAnimationToEnd

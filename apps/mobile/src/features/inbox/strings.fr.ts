@@ -120,6 +120,8 @@ export const fr: Translation<InboxStrings> = {
     approved_tasks: '{actor} a approuvé {n} tâches',
     sent_back: '{actor} a renvoyé {task}',
     approver_changed: 'Vous approuvez maintenant les tâches de {project}',
+    approver_changed_projects:
+      'Vous approuvez maintenant les tâches de {project} et de {n} de plus',
     approver_changed_tasks: 'Vous approuvez maintenant les tâches de {project}. En attente : {n}',
     approver_changed_task: '{task} attend votre approbation',
     approver_changed_owner: "{name} ne peut pas approuver dans {project}. C'est à vous",

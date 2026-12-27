@@ -23,10 +23,10 @@ import { View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import {
+  approverOf,
   canApproveIn,
   isRuleActive,
   liveDefaultAssignee,
-  NO_APPROVER,
   liveFieldDefs,
   LIMITS,
   validateProjectDescription,
@@ -67,7 +67,12 @@ import { useRules } from '@/features/rules/data/rules';
 import { fieldsHref, rulesHref } from '@/features/rules/navigation';
 import { ProjectShareTemplates } from '@/features/share-templates/components/project-share-templates';
 import { APS } from '@/features/tasks/approval-strings';
-import { approverPeople, finishedBy, type ApproverChoice } from '@/features/tasks/domain/approver';
+import {
+  approverPeople,
+  finishedBy,
+  projectApproverChoices,
+  type ApproverChoice,
+} from '@/features/tasks/domain/approver';
 import { SaveTemplateSheet } from '@/features/templates';
 import { useAutosaveText } from '@/hooks/use-autosave-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -133,8 +138,12 @@ export function ProjectSettingsScreen() {
   const { confirm, element: confirmElement } = useConfirm();
   const shared = !!project && !project.personal;
   const members = useMembers(shared ? projectId : null);
-  // KD-41: names for the Default assignee row and its menu.
-  const directory = usePersonDirectory(shared ? (project?.memberIds ?? []) : []);
+  // KD-41: names for the Default assignee row and its menu. KD-94: the account's approver may be
+  // someone who isn't in this project.
+  const accountApprover = project?.ownerApprover;
+  const directory = usePersonDirectory(
+    shared ? [...(project?.memberIds ?? []), ...(accountApprover ? [accountApprover] : [])] : [],
+  );
   // M4 (12B.18): Advanced (Fields, Rules) and Data (Export, Save as template).
   const { role } = useProjectRole(project);
   const readsRules = role === 'owner' || role === 'member';
@@ -226,19 +235,19 @@ export function ProjectSettingsScreen() {
       updateProject(project.id, { defaultAssignee: choice.value }),
   });
   // KD-94 Approver (Owner, shared projects): counts at once for all open tasks.
-  const currentApprover = project.approver ?? NO_APPROVER;
-  const approverIsYou = currentApprover === pid;
-  const approverValue =
-    currentApprover === NO_APPROVER
-      ? APS.none
-      : approverIsYou
-        ? APS.you
-        : directory.nameOf(currentApprover);
-  const approverNote =
-    currentApprover !== NO_APPROVER && !canApproveIn(project, currentApprover)
+  const currentApprover = project.approver ?? null;
+  const approver = approverOf(null, project);
+  const approverName = (id: string) => (id === pid ? APS.you : directory.nameOf(id));
+  const approverValue = approver ? approverName(approver.personId) : APS.none;
+  const approverNote = [
+    approver?.level === 'account' ? APS.fromAccount : null,
+    approver && !canApproveIn(project, approver.personId)
       ? fmt(APS.cantYou, { name: approverValue })
-      : null;
-  const chooseApprover = (value: string) => {
+      : null,
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const chooseApprover = (value: string | null) => {
     const apply = () => updateProject(project.id, { approver: value });
     const n = finishedBy(approverTasks.data, project, (task) => ({
       task,
@@ -264,7 +273,7 @@ export function ProjectSettingsScreen() {
     ...(choice.detail ? { detail: choice.detail } : {}),
     checked: choice.value === currentApprover,
     testID: TestIds.memberEntry.settingsApproverOption(choice.key),
-    onPress: () => choice.value && choice.value !== currentApprover && chooseApprover(choice.value),
+    onPress: () => choice.value !== currentApprover && chooseApprover(choice.value),
   });
 
   return (
@@ -387,7 +396,7 @@ export function ProjectSettingsScreen() {
                 testID={TestIds.memberEntry.settingsApprover}
                 icon={BadgeCheck}
                 title={APS.row}
-                subtitle={approverNote ?? undefined}
+                subtitle={approverNote || undefined}
                 value={approverValue}
                 onPress={() => setApproverOpen(true)}
               />
@@ -616,9 +625,7 @@ export function ProjectSettingsScreen() {
         testID={TestIds.memberEntry.settingsApproverSheet}
         sections={[
           {
-            actions: [{ key: 'none', value: NO_APPROVER, label: APS.none, detail: null }].map(
-              approverAction,
-            ),
+            actions: projectApproverChoices(project, approverName).map(approverAction),
           },
           {
             title: APS.people,

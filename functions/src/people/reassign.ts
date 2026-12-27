@@ -168,7 +168,8 @@ export async function reassignPerson(
         tx.get(members.doc(to.personId)),
         tx.get(p.ref),
       ]);
-      const approver = project.get('approver') as unknown;
+      const own = project.get('approver') === fromPersonId;
+      const fromAccount = project.get('ownerApprover') === fromPersonId;
       const withoutOld = (ids: unknown) => strings(ids).filter((id) => id !== fromPersonId);
       if (!old.exists || old.get('addedBy') !== callerId || old.get('role') === 'owner')
         return false;
@@ -183,9 +184,10 @@ export async function reassignPerson(
         });
       tx.delete(old.ref);
       // KD-94: the new number approves what the old one did.
-      if (approver === fromPersonId)
+      if (own || fromAccount)
         tx.update(p.ref, {
-          approver: to.personId,
+          ...(own ? { approver: to.personId } : {}),
+          ...(fromAccount ? { ownerApprover: to.personId } : {}),
           // At once: the approver changes once, not again when the lists follow the members.
           memberIds: [...new Set([...withoutOld(project.get('memberIds')), to.personId])].sort(),
           cannotApprove: [
@@ -220,6 +222,14 @@ export async function reassignPerson(
       base.movedMemberships++;
     }
   }
+
+  // KD-94: the caller's account names the new number. After the projects above, where the approver
+  // so changes together with the members.
+  const prefsRef = db.collection(COL.people).doc(callerId).collection(COL.prefs).doc('main');
+  await db.runTransaction(async (tx) => {
+    if ((await tx.get(prefsRef)).get('approver') === fromPersonId)
+      tx.update(prefsRef, { approver: to.personId, updatedAt: FieldValue.serverTimestamp() });
+  });
 
   // M3 (E56): the caller's groups now hold the new person.
   const groups = await db

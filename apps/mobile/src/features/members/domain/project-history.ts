@@ -144,7 +144,11 @@ export function projectHistorySentence(e: ProjectEventLike, ctx: Ctx): ProjectSe
       break;
     // KD-94
     case 'approver_changed':
-      if (typeof e.new !== 'string' || !e.new) template = H.approverInherit;
+      if (e.meta?.account) {
+        // It follows from the Owner's account, so nobody is named as the one who did it here.
+        template = e.new ? H.approverAccount : H.approverAccountNone;
+        vars.name = person(e.new, ctx);
+      } else if (typeof e.new !== 'string' || !e.new) template = H.approverInherit;
       else if (e.new === NO_APPROVER) template = H.approverNone;
       else {
         template = H.approverPerson;
