@@ -20,6 +20,7 @@ import { auth, clearLocalFirestore, db } from '@/lib/firebase';
 import { useUiStore } from '@/stores/ui';
 
 import { confirmSignedOut } from './saved-sign-in';
+
 import type { SessionDeps } from './session-controller';
 
 /** Real Firebase implementation of the session dependencies. */
