@@ -121,7 +121,10 @@ export const onProjectWrite = onDocumentWritten(
           projectId,
           before: { ...before, ...listed },
           project,
-          actorId: chosen ? byOf(after).actorId : null,
+          // Of the project as it is now: a choice made since is settled here too.
+          actorId: valuesEqual(before.approver ?? null, project.approver ?? null)
+            ? null
+            : byOf(project).actorId,
         }),
       );
     });

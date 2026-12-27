@@ -307,10 +307,14 @@ describe('repeats and copies', () => {
       recurrence: {
         freq: 'daily',
         interval: 1,
-        seriesId: 'rep',
-        index: 1,
+        byWeekday: [],
+        monthMode: 'day',
         ends: { type: 'never' },
-        anchor: 'due',
+        basis: 'due',
+        tz: 'UTC',
+        anchor: { day: due.toDate().getUTCDate() },
+        seriesId: 'rep',
+        index: 0,
       },
     });
     await finish('rep', asha);
