@@ -108,18 +108,19 @@ export const onProjectWrite = onDocumentWritten(
       await writeApproverEvent(event.id, projectId, before, after);
     });
     await steps.run('approver', async () => {
-      if (APPROVER_FIELDS.every((f) => valuesEqual(before[f] ?? null, after[f] ?? null))) return;
-      const chosen = !valuesEqual(before.approver ?? null, after.approver ?? null);
-      // Who can't approve is kept from the first choice on; noting it is no change of approver.
-      if (chosen) await syncMemberIds(firestore, projectId);
+      // The first note of who can't approve is no change: `syncMemberIds` writes one that is after it.
       const listed = before.cannotApprove
         ? {}
-        : { cannotApprove: (after.cannotApprove ?? []) as string[] };
+        : { cannotApprove: (after.cannotApprove ?? null) as string[] | null };
+      const was: Doc = { ...before, ...listed };
+      if (APPROVER_FIELDS.every((f) => valuesEqual(was[f] ?? null, after[f] ?? null))) return;
+      const chosen = !valuesEqual(before.approver ?? null, after.approver ?? null);
+      if (chosen) await syncMemberIds(firestore, projectId);
       await withCurrent(projectId, APPROVER_FIELDS, (project) =>
         settleApprover(firestore, {
           eventId: event.id,
           projectId,
-          before: { ...before, ...listed },
+          before: was,
           project,
           // Of the project as it is now: a choice made since is settled here too.
           actorId: valuesEqual(before.approver ?? null, project.approver ?? null)

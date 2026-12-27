@@ -58,8 +58,8 @@ export const waitsForApproval = (task: Doc, project: ProjectForApprover): boolea
 
 /**
  * Someone who is not the approver put the task in a Status that counts as done, under another type
- * (rules see only the type the app says), or in a deleted one whose tasks go to such a Status; or
- * created it there. Where it goes back to, or null when there is nothing wrong.
+ * (rules see only the type the app says), or in a deleted one whose tasks go to such a Status.
+ * Where it goes back to, or null when there is nothing wrong.
  *
  * Only for a person's own move: tasks of a Status that the Owner deletes or retypes go along.
  */
@@ -76,8 +76,8 @@ export function refusedFinish(
   if (before && valuesEqual(before.columnId, after.columnId)) return null;
   const categoryOf = (d: Doc) => landingColumn(d, statuses)?.category ?? d.statusCategory;
   if (categoryOf(after) !== 'done') return null;
-  // The rules checked that this person may finish it. They can't for a new task (1,000 expressions).
-  if (before && after.statusCategory === 'done') return null;
+  // The rules checked that this person may finish it.
+  if (after.statusCategory === 'done') return null;
   if (before && categoryOf(before) === 'done') return null;
   const by = text(after.lastModifiedBy);
   // As it was before the write, like the rules.

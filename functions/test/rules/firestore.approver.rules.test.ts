@@ -427,7 +427,17 @@ describe('limits: 1,000 expressions and 100 tasks in one save', () => {
       ['plain', 'bob', {}],
       ['in Done', 'bob', inDone],
       ['in Done, by the Owner', 'olga', inDone],
-      ['a copy', 'bob', { copyOf: { projectId: 'P', taskId: 'big' } }],
+      // Never below another task (buildTaskCopy): with that too it would be over the limit.
+      [
+        'a copy',
+        'bob',
+        {
+          copyOf: { projectId: 'P', taskId: 'big' },
+          parentId: null,
+          ancestorIds: [],
+          inheritedIds: [],
+        },
+      ],
       ['from a template', 'bob', { origin: 'template', templateName: 'Trip' }],
       [
         'in Done, by an assignee of 50',

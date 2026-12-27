@@ -216,8 +216,8 @@ describe('finish, send back, finish, approve', () => {
 });
 
 describe('ways around it', () => {
-  it('a new one in Done is there, but not done', async () => {
-    await addTask('new', { columnId: done, statusCategory: 'done', lastModifiedBy: asha.pid });
+  it('a new one in Done under another type is there, but not done', async () => {
+    await addTask('new', { columnId: done, lastModifiedBy: asha.pid });
     const t = await until(
       `projects/${P}/tasks/new`,
       (d) => (d.serverNote as Doc | null)?.code === 'approval_needed',

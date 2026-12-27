@@ -204,7 +204,9 @@ Finishing opens "Add a photo to finish": **Take photo** or **Choose photo**.
 | Slice | Where | Field | Meaning |
 |---|---|---|---|
 | 1 | Task | `approver` | A personId, `'none'`, or missing = same as the project |
+| 1 | Task | `approverBy` | Who chose it: a creator may change only their own choice |
 | 1 | Project | `approver` | A personId, `'none'`, or missing = same as the Owner's account |
+| 1 | Project | `cannotApprove` | Written by the server: people of the project who can't approve now |
 | 1 | Task | `sentBack: { by, at, reason }` | The last time it was sent back. The server clears it when the task is done |
 | 2 | `people/{pid}/prefs/main` | `approver` | The account setting. Private to that person |
 | 2 | Project | `ownerApprover` | Written by the server: the Owner's account setting, where members and rules can read it |
@@ -331,7 +333,7 @@ Approved by the owner on 2026-12-27. Also in features/decisions-log.md.
 
 | # | Subtask | Status | Released in | Notes |
 |---|---|---|---|---|
-| 1 | | To do | | |
+| 1 | KD-94, approver on a project and a task | In review | | Two people in the browser, offline, an older app version and the look on screens are still to check |
 | 2 | | To do | | |
 | 3 | | To do | | |
 | 4 | | To do | | |
@@ -342,3 +344,6 @@ Approved by the owner on 2026-12-27. Also in features/decisions-log.md.
 - 2026-12-26 · KD-94 added: a named approver on the account, project or task replaces "the creator or the Owner approves". The
   photo is its own part. New questions replace the first five.
 - 2026-12-27 · Approved by the owner with all five defaults.
+- 2026-12-27 · Slice 1 built. The rule checks fit in the 1,000 expressions, so creating stays checked by the
+  rules too. An approver of one task is chosen right after creating it, not while creating. A task's
+  own choice does not go along to another project.

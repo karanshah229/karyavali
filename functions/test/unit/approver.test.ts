@@ -104,13 +104,11 @@ describe('the backstop: a Done Status under another type', () => {
   ])('not %s', (_name, before, after, project) => {
     expect(refused(before, after, project)).toBeNull();
   });
-  it('a new one that says Done, also from a template', () => {
+  it('a new one from a template too, but not an import or a Linked task', () => {
     const back = { columnId: todo, statusCategory: 'open' };
-    expect(refused(null, task(inDone))).toEqual(back);
-    expect(refused(null, task({ ...inDone, origin: 'template' }))).toEqual(back);
-    expect(refused(null, task({ ...inDone, lastModifiedBy: 'ravi' }))).toBeNull();
-    expect(refused(null, task({ ...inDone, origin: 'import' }))).toBeNull();
-    expect(refused(null, task({ ...inDone, kind: 'mirror' }))).toBeNull();
+    expect(refused(null, lie({ origin: 'template' }))).toEqual(back);
+    expect(refused(null, lie({ origin: 'import' }))).toBeNull();
+    expect(refused(null, lie({ kind: 'mirror' }))).toBeNull();
   });
   it('a deleted Status whose tasks become done', () => {
     const statuses = {
