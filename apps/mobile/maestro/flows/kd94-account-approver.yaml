@@ -2,13 +2,15 @@
 # "Approver" names You; a project that says nothing itself then shows "You" from your account, and a
 # task of it "You · from the project"; "No approver" in the project wins; back to "Same as my
 # account". Ends with No approver on the account, as other flows expect.
+# Test user 3: user 1 owns hundreds of projects of earlier runs, and choosing an approver changes them
+# all, which keeps the app busy for longer than the steps wait.
 appId: com.karyavali.app
 name: KD-94 - Approver on the account
 tags:
   - m2a
   - members
 ---
-- runFlow: ../subflows/as-user-1.yaml
+- runFlow: ../subflows/as-user-3.yaml
 - runFlow: ../subflows/open-profile.yaml
 - scrollUntilVisible:
     element:
