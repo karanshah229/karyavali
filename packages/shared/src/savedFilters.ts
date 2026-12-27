@@ -52,6 +52,8 @@ export interface SavedFilterQuery {
   creatorIds?: string[];
   mine?: boolean;
   blockedOnly?: boolean;
+  /** KD-91: waiting for approval (project), for my approval (My Tasks). */
+  waitingForApproval?: boolean;
   /** J3 quick chips. Project only. */
   quick?: QuickFilter[];
   /** In any of these projects. My Tasks only. */
@@ -82,6 +84,7 @@ export const SAVED_FILTER_QUERY_KEYS = [
   'creatorIds',
   'mine',
   'blockedOnly',
+  'waitingForApproval',
   'quick',
   'projectIds',
   'groupBy',
@@ -106,7 +109,7 @@ const PROJECTS_LIST_ONLY: readonly (keyof SavedFilterQuery)[] = ['projectKinds']
 const DROPPED: Record<SavedFilterScope, readonly (keyof SavedFilterQuery)[]> = {
   project: [...MY_TASKS_ONLY, ...PROJECTS_LIST_ONLY],
   my_tasks: [...PROJECT_ONLY, ...PROJECTS_LIST_ONLY],
-  projects: [...PROJECT_ONLY, ...MY_TASKS_ONLY],
+  projects: [...PROJECT_ONLY, ...MY_TASKS_ONLY, 'waitingForApproval'],
 };
 
 export interface SavedFilter<TS = unknown> {
@@ -175,7 +178,12 @@ const ID_LISTS: readonly (keyof SavedFilterQuery)[] = [
   'creatorIds',
   'projectIds',
 ];
-const BOOLS: readonly (keyof SavedFilterQuery)[] = ['mine', 'blockedOnly', 'showCompleted'];
+const BOOLS: readonly (keyof SavedFilterQuery)[] = [
+  'mine',
+  'blockedOnly',
+  'waitingForApproval',
+  'showCompleted',
+];
 
 /** One value in its stored form, or undefined to leave it out (default or invalid). */
 function cleanValue(k: keyof SavedFilterQuery, v: unknown): unknown {

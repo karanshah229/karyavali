@@ -38,6 +38,7 @@ import {
   liveFieldDefs,
   projectPermissions,
   showsPresence,
+  waitingApprover,
 } from '@karyavali/shared';
 
 import { Callout } from '@/components/callout';
@@ -528,7 +529,7 @@ export function TaskDetail({
   // KD-39: "Nudge" for anyone who can change an open task's Status (members or not) with other
   // assignees left to finish it.
   const nudge = useNudge({
-    task: { ...task, waiting: approval.waiting },
+    task: { ...task, waitingFor: waitingApprover(task, project) },
     projectArchived: project?.archived === true,
     viewerId: pid,
     role,

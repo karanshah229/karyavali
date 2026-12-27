@@ -16,7 +16,7 @@ import { fallbackColumn, planProjectChanges, projectInfo } from '../tasks/integr
 import { moveTasksOutOfColumn, removeTagFromTasks, retypeColumnTasks } from '../tasks/service';
 import { writeProjectAuditEvents } from '../audit/service';
 import { syncOwnerApprover } from '../approval/account';
-import { APPROVER_FIELDS, settleApprover } from '../approval/service';
+import { APPROVER_FIELDS, settleApprover, settleWaitingFor } from '../approval/service';
 import { syncMemberIds } from '../projects/service';
 import { cardSourceChanged } from '../collab/plan';
 import { refreshProjectCard } from '../collab/service';
@@ -117,6 +117,12 @@ export const onProjectWrite = onDocumentWritten(
         : { cannotApprove: (after.cannotApprove ?? null) as string[] | null };
       const was: Doc = { ...before, ...listed };
       const changed = APPROVER_FIELDS.filter((f) => !valuesEqual(was[f] ?? null, after[f] ?? null));
+      if (!changed.length) {
+        // KD-91: only the first note, but `waitingFor` was written without it.
+        if (!before.cannotApprove && after.cannotApprove)
+          await settleWaitingFor(firestore, projectId);
+        return;
+      }
       // Behind the project's own choice the account's makes no difference.
       if (changed.every((f) => f === 'ownerApprover' && before.approver)) return;
       const fromAccount =
@@ -124,7 +130,8 @@ export const onProjectWrite = onDocumentWritten(
         !changed.includes('ownerId') &&
         !changed.includes('approver');
       const chosen = !valuesEqual(before.approver ?? null, after.approver ?? null);
-      if (chosen) await syncMemberIds(firestore, projectId);
+      // Named, here or on the account: note who can't approve, before anyone is asked.
+      if (chosen || changed.includes('ownerApprover')) await syncMemberIds(firestore, projectId);
       const project = (await firestore.collection(COL.projects).doc(projectId).get()).data();
       if (!project) return;
       await settleApprover(firestore, {

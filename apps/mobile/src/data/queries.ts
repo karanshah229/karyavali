@@ -240,6 +240,19 @@ export function useMyOpenTasks(): ListState<TaskDoc> {
   );
 }
 
+/**
+ * KD-91 (TASK_QUERIES.waitingForMe): tasks that wait for my approval, one query for all projects.
+ * The Function that keeps `waitingFor` is a moment behind: check each with `waitingApprover`.
+ */
+export function useTasksWaitingForMe(enabled: boolean): ListState<TaskDoc> {
+  const pid = usePid();
+  return useLiveQuery(
+    enabled && pid ? `waiting-for:${pid}` : null,
+    () => buildTaskQuery('waitingForMe', { param: pid }),
+    collectionGroupMapper,
+  );
+}
+
 /** My Tasks, done (TASK_QUERIES.myTasksDone), most recently updated first, up to `max`. */
 export function useMyDoneTasks(max = 50): ListState<TaskDoc> {
   const pid = usePid();

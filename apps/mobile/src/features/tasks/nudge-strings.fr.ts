@@ -6,6 +6,7 @@ import type { NudgeStrings } from './nudge-strings';
 export const fr: Translation<NudgeStrings> = {
   menu: 'Relancer',
   menuFor: 'Rappeler à {names} de la terminer',
+  menuApprove: "Rappeler à {names} de l'approuver",
   menuWhatsApp: 'Sur WhatsApp : {names} pas encore sur Karyavali',
   wait: "Relancé aujourd'hui. Vous pourrez relancer demain.",
   sent: 'Relance envoyée à {names}',

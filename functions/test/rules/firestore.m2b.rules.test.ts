@@ -403,6 +403,7 @@ describe('devices, prefs, saved filters', () => {
           creatorIds: ['alice'],
           mine: true,
           blockedOnly: true,
+          waitingForApproval: true,
           quick: ['overdue', 'dueSoon', 'high'],
         },
         existing: [],

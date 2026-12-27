@@ -8,6 +8,7 @@ import {
   leavesTypeAlone,
   refusedFinish,
   reopenedComplete,
+  waitingForOf,
 } from '../../src/approval/plan';
 import { diffTask } from '../../src/audit/diff';
 import { cardFields, cardSourceChanged, planCompletionResolution } from '../../src/collab/plan';
@@ -301,5 +302,27 @@ describe('History', () => {
     ]);
     const carried = { serverWrite: { kind: 'bulk', id: 'c', reason: 'approver_carried' } };
     expect(drafts(task(), task({ approver: 'ravi', ...carried }))).toEqual([]);
+  });
+});
+
+describe('whose approval a stored task waits for (KD-91)', () => {
+  const waiting = task(parts('asha'));
+  it.each<[string, Doc, typeof approval, string | null]>([
+    ['the approver', waiting, approval, 'ravi'],
+    [
+      'the Owner while the approver can not',
+      waiting,
+      { ...approval, cannotApprove: ['ravi'] },
+      'owner',
+    ],
+    ['its own approver', { ...waiting, approver: 'owner' }, approval, 'owner'],
+    ['nobody without an approver', waiting, none, null],
+    ['nobody while someone works on it', task(), approval, null],
+    ['nobody when done', { ...waiting, ...inDone }, approval, null],
+    ['nobody when archived', { ...waiting, archived: true }, approval, null],
+    ['nobody when deleted', { ...waiting, deletedAt: 1 }, approval, null],
+    ['nobody for a Linked task', { ...waiting, kind: 'mirror' }, approval, null],
+  ])('%s', (_, t, project, expected) => {
+    expect(waitingForOf(t, project)).toBe(expected);
   });
 });

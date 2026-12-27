@@ -315,6 +315,8 @@ export interface PushTextInput {
   taskCount?: number | null;
   /** KD-94 completed, completed_tasks: this approved them. */
   approved?: boolean | null;
+  /** KD-91 nudged, nudged_tasks: they wait for the recipient's approval. */
+  toApprove?: boolean | null;
   /** KD-94 approver_changed: how many projects, when an account names them. */
   projectCount?: number | null;
   /** KD-94 approver_changed: who can't approve, so that the Owner does. */
@@ -399,18 +401,25 @@ export function pushText(i: PushTextInput): { title: string; body: string } | nu
     case 'nudged':
       return {
         title: f(t.nudgedTitle, { actor }),
-        body: [task, project, due].filter(Boolean).join(' · '),
+        body: [task, i.toApprove ? t.approvalAskedBody : null, project, due]
+          .filter(Boolean)
+          .join(' · '),
       };
     case 'nudged_tasks':
       // KD-49: one push per person. One task reads like a KD-39 nudge; several, "{n} tasks in {project}".
       return {
         title: f(t.nudgedTitle, { actor }),
-        body:
-          typeof i.taskCount === 'number' && i.taskCount > 1
-            ? project
-              ? pluralText(locale, i.taskCount, t.nudgedTasksBody, { project })
-              : pluralText(locale, i.taskCount, t.nudgedTasksMixedBody)
-            : [task, project, due].filter(Boolean).join(' · '),
+        body: (typeof i.taskCount === 'number' && i.taskCount > 1
+          ? [
+              project
+                ? pluralText(locale, i.taskCount, t.nudgedTasksBody, { project })
+                : pluralText(locale, i.taskCount, t.nudgedTasksMixedBody),
+              i.toApprove ? t.approvalAskedBody : null,
+            ]
+          : [task, i.toApprove ? t.approvalAskedBody : null, project, due]
+        )
+          .filter(Boolean)
+          .join(' · '),
       };
     case 'status_moved_tasks':
       return {

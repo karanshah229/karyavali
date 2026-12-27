@@ -23,6 +23,7 @@ import { DUE_FILTERS, GROUP_KEYS, SORT_KEYS, type BoardFilters, type PriorityFil
 import { FieldFilterControl } from '@/features/fields/components/field-filter-control';
 import { liveFields } from '@/features/fields/domain/field-format';
 import { FS } from '@/features/fields/strings';
+import { APS } from '@/features/tasks/approval-strings';
 import { fmt, plural } from '@/i18n';
 
 import {
@@ -48,6 +49,8 @@ type FilterSheetProps = {
   tags: Record<string, Tag>;
   /** M2 People filter: people to offer (members and assignees), with names. */
   people?: readonly { personId: string; name: string }[];
+  /** KD-91: a task here has an approver. */
+  approval?: boolean;
   /** F-5h: the signed-in person; Assignee then starts with "Me" (the former "Mine" chip). */
   me?: string | null;
   /** D12/D13: the place's saved filters, listed at the top. */
@@ -80,8 +83,8 @@ function toggle<T>(list: readonly T[], value: T): T[] {
 
 /**
  * J4 Filter (F-5h, D12/D13; KD-10.7 `OptionsSheet`): saved filters at the top (tap applies, tap
- * again clears, Move up / Move down, ⋯), then Completion (radio, as My Tasks and Search),
- * Priority, Due, Assignee, Tags and Fields. Changes apply live; the footer shows the live count
+ * again clears, Move up / Move down, ⋯), then Completion (radio, as My Tasks and Search), Approval
+ * (KD-91, where a task has an approver), Priority, Due, Assignee, Tags and Fields. Changes apply live; the footer shows the live count
  * and closes. Sort and grouping are in `SortSheet`.
  */
 export function FilterSheet({
@@ -93,6 +96,7 @@ export function FilterSheet({
   count,
   tags,
   people = [],
+  approval = false,
   me = null,
   saved,
   onSaveFilter,
@@ -147,6 +151,26 @@ export function FilterSheet({
         value={completionChoice(filters.categories)}
         onChange={(c) => set({ categories: completionCategories(c) })}
       />
+
+      {approval || filters.waitingForApproval ? (
+        <ChoiceGroup
+          title={BS.filters.approvalTitle}
+          choices={[
+            {
+              key: 'all',
+              label: BS.filters.completion.all,
+              testID: TestIds.filters.approval('all'),
+            },
+            {
+              key: 'waiting',
+              label: APS.waiting,
+              testID: TestIds.filters.approval('waiting'),
+            },
+          ]}
+          value={filters.waitingForApproval ? 'waiting' : 'all'}
+          onChange={(key) => set({ waitingForApproval: key === 'waiting' || undefined })}
+        />
+      ) : null}
 
       <ChipGroup title={BS.filters.priority}>
         {([...[...PRIORITIES].reverse(), 'none'] as PriorityFilter[]).map((p) => (

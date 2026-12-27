@@ -3,7 +3,12 @@ import { CircleAlert, ListChecks, PartyPopper, SearchX, UserRound } from 'lucide
 import * as React from 'react';
 import { AccessibilityInfo, SectionList, View } from 'react-native';
 
-import { isWaitingForApproval, mayFinish, SAVED_FILTER_LIMIT } from '@karyavali/shared';
+import {
+  isWaitingForApproval,
+  mayFinish,
+  SAVED_FILTER_LIMIT,
+  waitingApprover,
+} from '@karyavali/shared';
 
 import { EmptyState } from '@/components/empty-state';
 import { GroupHeader } from '@/components/group-header';
@@ -18,6 +23,7 @@ import {
   projectCardAsProject,
   useAllProjects,
   useMyTasks,
+  useTasksWaitingForMe,
   usePinLookup,
   useProjectCards,
 } from '@/data';
@@ -99,8 +105,17 @@ const NO_COLLAPSED: ReadonlySet<string> = new Set();
 export function MyTasksScreen() {
   const router = useRouter();
   const pid = useAuthStore((s) => s.pid);
-  const { data: tasks, loading } = useMyTasks();
-  const { data: memberProjects } = useAllProjects();
+  const options = useMyTasksView(pid);
+  // KD-91: what waits for my approval is not assigned to me. Listened to only while it is shown.
+  const approving = options.show === 'to_approve';
+  const mine = useMyTasks();
+  const waitingForMe = useTasksWaitingForMe(approving);
+  const { data: memberProjects, loading: projectsLoading } = useAllProjects();
+  const tasks = approving ? waitingForMe.data : mine.data;
+  // Not "nothing waits" before the server has said so, or while a task's project is unknown.
+  const loading = approving
+    ? waitingForMe.loading || !!waitingForMe.unconfirmed || projectsLoading
+    : mine.loading;
   const { data: cards } = useProjectCards();
   // M2: tasks assigned to me in other people's projects come with their project cards (E13).
   const memberProjectIds = React.useMemo(
@@ -121,7 +136,6 @@ export function MyTasksScreen() {
   const completion = useTaskCompletion();
   const [waitingExpanded, setWaitingExpanded] = React.useState(false);
   const { tasks: pinned } = usePinLookup();
-  const options = useMyTasksView(pid);
   const setOptions = (patch: Partial<MyTasksOptions>) => {
     if (pid) useMyTasksOptions.getState().set(pid, patch);
   };
@@ -159,8 +173,14 @@ export function MyTasksScreen() {
     [projects],
   );
   const visibleTasks = React.useMemo(
-    () => tasks.filter((t) => !archivedProjects.has(t.projectId)),
-    [tasks, archivedProjects],
+    () =>
+      tasks.filter((t) => {
+        if (archivedProjects.has(t.projectId)) return false;
+        if (!approving || lingering.has(t.id)) return true;
+        const project = projectsById.get(t.projectId);
+        return !!project && waitingApprover(t, project) === pid;
+      }),
+    [tasks, archivedProjects, approving, lingering, projectsById, pid],
   );
   const searching = search.trim().length > 0;
   // F-4c: search by title and task id ("ME-12").
@@ -268,6 +288,8 @@ export function MyTasksScreen() {
     completion,
   });
   const { selection } = bulk;
+  // KD-91: someone who gave every task away can still have some to approve: the filter stays.
+  const mayApprove = memberProjects.some((p) => !p.archived && p.memberIds.length > 1);
   const openMenu = React.useEffectEvent(bulk.openMenu);
   const empty = loading ? null : myTasksEmptyState(visibleTasks, items, options, searching);
   // Open tasks on screen, collapsed sections included (Filter sheet footer).
@@ -381,7 +403,7 @@ export function MyTasksScreen() {
             className="mx-gutter mb-stack"
             filter={filtered ? { shown: shownTasks.length, total: visibleTasks.length } : null}
           />
-        ) : empty === 'firstRun' || loading ? null : (
+        ) : (empty === 'firstRun' && !mayApprove) || loading ? null : (
           <SearchFilterBar
             className="mx-gutter mb-stack"
             search={search}
@@ -419,7 +441,10 @@ export function MyTasksScreen() {
               onPress: () => router.push(newTaskHref()),
             }}
           />
-        ) : empty === 'allDone' || empty === 'noneCreated' || empty === 'noneFromOthers' ? (
+        ) : empty === 'allDone' ||
+          empty === 'noneCreated' ||
+          empty === 'noneFromOthers' ||
+          empty === 'noneToApprove' ? (
           <View className="flex-1">
             <EmptyState
               icon={PartyPopper}
@@ -525,9 +550,10 @@ type RenderArgs = {
   first?: boolean;
 };
 
-function emptyText(state: 'allDone' | 'noneCreated' | 'noneFromOthers') {
+function emptyText(state: 'allDone' | 'noneCreated' | 'noneFromOthers' | 'noneToApprove') {
   if (state === 'noneCreated') return { title: M.options.created, body: M.noneCreated };
   if (state === 'noneFromOthers') return { title: M.options.notCreated, body: M.noneFromOthers };
+  if (state === 'noneToApprove') return { title: M.options.toApprove, body: M.noneToApprove };
   return { title: M.allDoneTitle, body: M.allDoneBody };
 }
 

@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as React from 'react';
 
-import type { PlannedNudgeTask, Role } from '@karyavali/shared';
+import type { Completion, PlannedNudgeTask, Role } from '@karyavali/shared';
 
 import { TestIds } from '@/constants/test-ids';
 
@@ -68,12 +68,15 @@ const PEOPLE: Record<string, { name: string; dormant: boolean; phoneE164: string
 };
 const person = (id: string) => PEOPLE[id] ?? { name: 'Someone', dormant: false, phoneE164: null };
 
-const task = (id: string, over: Partial<PlannedNudgeTask> = {}) => ({
+const task = (
+  id: string,
+  over: Partial<Omit<PlannedNudgeTask, 'completion'> & { completion: Completion<unknown> }> = {},
+) => ({
   id,
   title: `Task ${id}`,
   kind: 'task',
   assigneeIds: ['a', 'p'],
-  completion: { doneBy: {} },
+  completion: { mode: 'any' as const, doneBy: {} },
   statusCategory: 'open',
   archived: false,
   deletedAt: null,
@@ -88,6 +91,7 @@ async function setup(
     role?: Role | null;
     archived?: boolean;
     personal?: boolean;
+    approver?: string;
     send?: () => Promise<ProjectNudgeOutcome>;
     online?: boolean;
   } = {},
@@ -107,6 +111,9 @@ async function setup(
         name: 'Home',
         archived: over.archived ?? false,
         personal: over.personal ?? false,
+        approver: over.approver ?? null,
+        ownerId: 'me',
+        memberIds: ['me', 'a', 'p'],
       },
       role: over.role === undefined ? 'owner' : over.role,
       viewerId: 'me',
@@ -141,6 +148,15 @@ describe('KD-49 Nudge everyone in the J3 ⋯ menu', () => {
     });
     const member = await setup({ role: 'member' });
     expect(member.api.current?.action?.disabled).toBe(false);
+  });
+
+  it('asks the approver about what waits for them (KD-91)', async () => {
+    const done = { completion: { mode: 'any' as const, doneBy: { a: 1 } }, assigneeIds: ['a'] };
+    const { api } = await setup({ approver: 'p', tasks: [task('t1', done), task('t2', done)] });
+    expect(api.current?.action?.detail).toBe('Remind 1 person about their open tasks');
+    // Without an approver nobody is left to nudge about them.
+    const none = await setup({ tasks: [task('t1', done)] });
+    expect(none.api.current?.action?.disabled).toBe(true);
   });
 
   it('is not offered to Viewers, task-only people, archived or Personal projects', async () => {

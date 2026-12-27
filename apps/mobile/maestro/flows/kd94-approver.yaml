@@ -92,4 +92,31 @@ tags:
     timeout: 15000
 - takeScreenshot: kd94-03-done
 - back
+
+# KD-91: the filter of a project with an approver. The task is done, so nothing waits.
+- extendedWaitUntil:
+    visible:
+      id: 'project.filter-button'
+    timeout: 15000
+- tapOn:
+    id: 'project.filter-button'
+- scrollUntilVisible:
+    element:
+      id: 'filters.approval-waiting'
+    direction: DOWN
+- tapOn:
+    id: 'filters.approval-waiting'
+- extendedWaitUntil:
+    visible:
+      id: 'filters.approval-waiting'
+      checked: true
+    timeout: 10000
+- takeScreenshot: kd94-04-filter
+- tapOn:
+    id: 'filters.reset'
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'filters.sheet'
+    timeout: 10000
 - runFlow: ../subflows/m1/archive-project.yaml

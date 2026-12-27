@@ -42,7 +42,7 @@ import {
   type ProjectNudgeState,
   type Role,
 } from '@karyavali/shared';
-import { approvalOf, waitsForApproval } from '../approval/plan';
+import { approvalOf, waitingForOf } from '../approval/plan';
 import type { DocData } from '../audit/diff';
 import { writeTaskList } from './bulk';
 import { canSeeTask, type NotifyEvent } from './plan';
@@ -104,7 +104,7 @@ function toNudgeTask(snap: DocumentSnapshot, project: DocData): LoadedTask {
     archived: t.archived === true,
     deletedAt: t.deletedAt ?? null,
     movedTo: t.movedTo ?? null,
-    waiting: waitsForApproval(t, approvalOf(project)),
+    waitingFor: waitingForOf(t, approvalOf(project)),
   };
 }
 
@@ -156,8 +156,10 @@ async function planNudge(
   callerId: string,
   groups: readonly NudgeGroup[],
 ): Promise<NudgePlan> {
-  // Who is on Karyavali (people docs of every assignee who could be nudged).
-  const candidates = new Set(groups.flatMap((g) => g.tasks.flatMap((t) => t.assigneeIds)));
+  // Who is on Karyavali (people docs of every assignee or approver who could be nudged).
+  const candidates = new Set(
+    groups.flatMap((g) => g.tasks.flatMap((t) => (t.waitingFor ? [t.waitingFor] : t.assigneeIds))),
+  );
   candidates.delete(callerId);
   const people = await getAll(
     db,
@@ -218,6 +220,9 @@ async function claimTasks(
   return claimed;
 }
 
+/** KD-91: the project filtered to a person's tasks does not show what waits for their approval. */
+const anyToApprove = (list: readonly Planned[]) => list.some(({ task }) => !!task.waitingFor);
+
 /** The one row for one person's tasks, of one project or several. */
 function nudgeRow(
   callerId: string,
@@ -235,6 +240,7 @@ function nudgeRow(
     taskCount: list.length,
     ...(oneProject ? { taskOnly: !strings(group.project.memberIds).includes(recipientId) } : {}),
     ...(taskList && !single ? { taskList } : {}),
+    ...(list.every(({ task }) => !!task.waitingFor) ? { toApprove: true } : {}),
   };
   return {
     type: 'nudged_tasks',
@@ -262,25 +268,25 @@ async function sendPlan(
   const eventKey = opts.eventKey(tasks.map(({ task }) => task.id));
 
   // The list first, so the row never opens an empty one.
-  if (opts.taskList)
-    for (const [recipientId, list] of byPerson)
-      if (list.length > 1)
-        await writeTaskList(
-          db,
+  const listed = (list: readonly Planned[]) => opts.taskList || anyToApprove(list);
+  for (const [recipientId, list] of byPerson)
+    if (list.length > 1 && listed(list))
+      await writeTaskList(
+        db,
+        recipientId,
+        safeId(eventKey),
+        list.map(({ task, group }) => ({
+          type: 'nudged_tasks',
           recipientId,
-          safeId(eventKey),
-          list.map(({ task, group }) => ({
-            type: 'nudged_tasks',
-            recipientId,
-            actorId: ctx.callerId,
-            projectId: group.projectId,
-            taskId: task.id,
-            meta: taskMeta(task.data, group.project),
-          })),
-        );
+          actorId: ctx.callerId,
+          projectId: group.projectId,
+          taskId: task.id,
+          meta: taskMeta(task.data, group.project),
+        })),
+      );
   await deliver(
     db,
-    [...byPerson].map(([id, list]) => nudgeRow(ctx.callerId, id, list, opts.taskList)),
+    [...byPerson].map(([id, list]) => nudgeRow(ctx.callerId, id, list, listed(list))),
     { eventKey, nowMs: ctx.nowMs, ...(ctx.sender ? { sender: ctx.sender } : {}) },
   );
   return { nudgedIds: [...byPerson.keys()], taskCount: tasks.length };

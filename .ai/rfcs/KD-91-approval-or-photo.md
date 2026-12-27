@@ -217,6 +217,7 @@ Assignees outside the project can't read it, so `projectCards` carries the two p
 
 **"Waiting" is not stored.** `completion.doneBy` already says who has finished. A task is waiting when its completion mode is
 satisfied, it has an approver and its Status isn't done. So no second state can disagree, and no new kind of Status is needed.
+Slice 4 adds `waitingFor` on the task, only to find what waits for one person with one query; readers check the task itself.
 Reminders, blocked tasks, repeats, rules and counts all look at "done", so they are right without a change; the exceptions are
 listed under Functions.
 
@@ -334,9 +335,9 @@ Approved by the owner on 2026-12-27. Also in features/decisions-log.md.
 | # | Subtask | Status | Released in | Notes |
 |---|---|---|---|---|
 | 1 | KD-94, approver on a project and a task | Merged ([#109](https://github.com/karanshah229/karyavali/pull/109)) | | |
-| 2 | KD-94, approver for everything you own | In review ([#113](https://github.com/karanshah229/karyavali/pull/113)) | | The three levels together in the browser and the look on screens are still to check |
-| 3 | KD-91, needs a photo | In review | | An upload that is offline or interrupted, the camera and the look on screens are still to check on a phone |
-| 4 | | To do | | |
+| 2 | KD-94, approver for everything you own | Merged ([#113](https://github.com/karanshah229/karyavali/pull/113)) | | The three levels together in the browser and the look on screens are still to check |
+| 3 | KD-91, needs a photo | Merged ([#114](https://github.com/karanshah229/karyavali/pull/114)) | | An upload that is offline or interrupted, the camera and the look on screens are still to check on a phone |
+| 4 | KD-91, less to remember | In review | | The look on screens, a screen reader and two people in the browser are still to check |
 
 ## Changelog
 
@@ -352,3 +353,6 @@ Approved by the owner on 2026-12-27. Also in features/decisions-log.md.
 - 2026-12-27 · Slice 3 built. The server marks a part done once the photo is there, so the approver, reminders and
   History needed no second state. A creator who is assigned can't go without a photo either. Only who may go without one
   moves the task to another project.
+- 2026-12-27 · Slice 4 built. To find what one person can approve without a query per project, the server notes on a waiting task
+  who it waits for (`waitingFor`). It is only for finding: `completion.doneBy` still decides. My Tasks gets "Waiting for my
+  approval" besides the filter in a project, because an approver of many projects would have to open each one.

@@ -179,3 +179,20 @@ describe('nameError', () => {
     expect(() => nameError(new Error('boom'), 'x')).toThrow('boom');
   });
 });
+
+describe('KD-91 waiting for approval', () => {
+  it('is saved for a project and for My Tasks, and named', () => {
+    const board = { ...DEFAULT_FILTERS, waitingForApproval: true };
+    expect(boardToQuery(board)).toEqual({ waitingForApproval: true });
+    expect(queryToBoard({ waitingForApproval: true })).toEqual(board);
+    expect(boardSummary(board, { me: 'me', tagName: () => null, personName: () => '' })).toBe(
+      'Waiting for approval',
+    );
+    const mine = { ...DEFAULT_MY_TASKS, show: 'to_approve' as const };
+    expect(myTasksToQuery(mine, 'me')).toEqual({ waitingForApproval: true });
+    expect(queryToMyTasks({ waitingForApproval: true })).toEqual(mine);
+    expect(myTasksSummary(mine, { toApprove: 'Waiting for my approval' })).toBe(
+      'Waiting for my approval',
+    );
+  });
+});

@@ -101,6 +101,7 @@ const en = {
     yourDay: 'Your day',
     dueToday: '{n} due today',
     overdue: '{n} overdue',
+    toApprove: '{n} to approve',
     updatesYesterday: '{n} updates yesterday',
     // M4 (16.3 "M4 Inbox and push sentences"; shared INBOX_SENTENCES)
     assigned_by_rule: 'Automation "{rule}" assigned you {task}',
@@ -117,6 +118,9 @@ const en = {
     nudged_tasks: '{actor} nudged you about {n} tasks in {project}',
     nudged_tasks_mixed: '{actor} nudged you about {n} tasks',
     nudged_tasks_one: '{actor} nudged you about {task} in {project}',
+    // KD-91
+    nudged_approve: '{actor} nudged you to approve {task}',
+    nudged_approve_tasks: '{actor} nudged you to approve {n} tasks',
     // KD-48: a bulk change, one row per person (n is 2 or more)
     status_moved_tasks: '{actor} moved {n} tasks to {status}',
     status_moved_tasks_mixed: '{actor} changed the Status of {n} tasks',

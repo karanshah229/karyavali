@@ -262,6 +262,7 @@ export async function moveTaskSteps(
     delete rest.approver;
     delete rest.approverBy;
     delete rest.sentBack;
+    delete rest.waitingFor;
     delete rest.inheritedIds;
     // KD-91: a photo still on its way is not coming to the new project.
     const { doneBy, photos } = completionOf(data);

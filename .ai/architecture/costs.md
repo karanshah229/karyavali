@@ -181,6 +181,7 @@ Notes:
 
 - The collection-group field overrides on `tasks.source.taskId` / `source.projectId` add index entries only to Linked task docs (other tasks don't have the field), so their storage cost is tiny.
 - Risk: a project with thousands of tasks makes each member change re-write that many RTDB access lists in one Function run (batched 500 paths per update). Still cheap, but it is the largest single burst M3 adds; watch the run time if a project grows past ~10k tasks.
+- What waits for approval (KD-91): the daily summary runs 1 more query per person (≥ 1 read, plus 1 per waiting task and 1 per project of those), and a task with an approver gets 1 more write when it starts and 1 when it stops waiting. No listener per project.
 - Moving a task copies its History, so a moved task's storage is written twice (old copy deleted afterwards); deletes are $0.012 per 100k.
 
 ### Bulk changes (KD-57)

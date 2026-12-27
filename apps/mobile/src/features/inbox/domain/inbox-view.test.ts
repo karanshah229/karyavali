@@ -305,6 +305,9 @@ describe('M3 sentences (16.3)', () => {
       'Your day: 3 due today, 2 overdue',
     );
     expect(dailyCounts({ updates: 5 })).toBe('5 updates yesterday');
+    expect(dailyCounts({ overdue: 1, approvals: 2, updates: 5 })).toBe(
+      '1 overdue, 2 to approve, 5 updates yesterday',
+    );
     const segs = eventSegments('daily_summary', null, { dueToday: 1 }, ctx);
     expect(segs[0]).toEqual({ text: 'Your day', bold: true });
   });
@@ -374,6 +377,32 @@ describe('KD-49 nudge about several tasks', () => {
       plainText(eventSegments('nudged_tasks', 'k', { taskCount: 3, taskList: true, ...meta }, ctx));
     expect(text({ projectName: null })).toBe('Karan nudged you about 3 tasks');
     expect(text({ projectName: 'Home' })).toBe('Karan nudged you about 3 tasks in Home');
+  });
+});
+
+describe('KD-91 for approvers', () => {
+  const says = (type: 'nudged' | 'nudged_tasks', meta: Record<string, unknown>) =>
+    plainText(eventSegments(type, 'k', { taskTitle: 'Paint', toApprove: true, ...meta }, ctx));
+  it('a nudge says that it is about approving', () => {
+    expect(says('nudged', {})).toBe('Karan nudged you to approve Paint');
+    expect(says('nudged_tasks', { taskCount: 1 })).toBe('Karan nudged you to approve Paint');
+    expect(says('nudged_tasks', { taskCount: 3, projectName: 'Home' })).toBe(
+      'Karan nudged you to approve 3 tasks',
+    );
+  });
+  it('the summary opens My Tasks, on what waits for you when that is all there is', () => {
+    const opens = (meta: Record<string, unknown>) =>
+      targetOf({
+        id: 'd',
+        type: 'daily_summary',
+        projectId: null,
+        taskId: null,
+        commentId: null,
+        meta,
+      });
+    expect(opens({ dueToday: 1, approvals: 2 })).toEqual({ kind: 'my-tasks' });
+    expect(opens({ approvals: 2, updates: 1 })).toEqual({ kind: 'my-tasks', toApprove: true });
+    expect(opens({ updates: 1 })).toEqual({ kind: 'none' });
   });
 });
 

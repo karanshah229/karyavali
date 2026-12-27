@@ -157,6 +157,7 @@ export const de: Translation<BoardStrings> = {
     },
     completionTitle: 'Erledigung',
     completion: { all: 'Alle', not_done: 'Nicht erledigt', done: 'Erledigt' },
+    approvalTitle: 'Freigabe',
     priority: 'Priorität',
     due: 'Fällig',
     dueOptions: {

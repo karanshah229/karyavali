@@ -306,3 +306,18 @@ it('a task that waits for someone else to approve is under Waiting on others (KD
   expect(lines.indexOf('- waits')).toBeGreaterThan(lines.indexOf('w 1 open'));
   expect(lines.indexOf('- mine')).toBeLessThan(lines.indexOf('w 1 open'));
 });
+
+it('finished by all and mine to approve is not "waiting on others" (KD-91)', () => {
+  const all = makeTask({
+    id: 'all',
+    assigneeIds: ['me', 'amit'],
+    completion: { mode: 'all', doneBy: { me: ts(1), amit: ts(1) } },
+  });
+  expect(isWaitingOnOthers(all, 'me')).toBe(false);
+  const options = { ...DEFAULT_OPTIONS, show: 'to_approve' } as const;
+  expect(summary(buildMyTasks({ ...base, tasks: [all], options }))).toEqual([
+    '# No due date 1',
+    '- all',
+  ]);
+  expect(myTasksEmptyState([], [], options)).toBe('noneToApprove');
+});

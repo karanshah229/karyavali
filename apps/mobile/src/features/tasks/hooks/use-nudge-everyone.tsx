@@ -5,9 +5,12 @@ import {
   canNudgeProject,
   nudgeTasksPlan,
   projectNudgeBlocker,
+  waitingApprover,
   type PlannedNudgeTask,
+  type ProjectForApprover,
   type ProjectNudgeRequest,
   type Role,
+  type TaskForApprover,
 } from '@karyavali/shared';
 
 import { type SheetAction } from '@/components/ui/action-sheet';
@@ -31,10 +34,17 @@ import { NES } from '../nudge-everyone-strings';
 
 export const NUDGE_EVERYONE_KEY = 'nudge-everyone';
 
-type Task = PlannedNudgeTask & { title?: string | null };
+type Task = PlannedNudgeTask & TaskForApprover & { title?: string | null };
 
 type Args = {
-  project: { id: string; name: string; archived: boolean; personal?: boolean | null } | null;
+  project:
+    | (ProjectForApprover & {
+        id: string;
+        name: string;
+        archived: boolean;
+        personal?: boolean | null;
+      })
+    | null;
   /** The viewer's live project role (null: not a member). */
   role: Role | null;
   viewerId: string | null;
@@ -74,14 +84,15 @@ export function useNudgeEveryone(args: Args): {
     () =>
       shown && viewerId
         ? nudgeTasksPlan({
-            tasks: args.tasks,
+            // KD-91: what is finished goes to who approves it.
+            tasks: args.tasks.map((t) => ({ ...t, waitingFor: waitingApprover(t, project) })),
             callerId: viewerId,
             role: args.role,
             isOnApp: (id) => !person(id).dormant,
             nudgedTodayTaskIds: nudgedToday,
           })
         : null,
-    [shown, viewerId, args.tasks, args.role, person, nudgedToday],
+    [shown, viewerId, project, args.tasks, args.role, person, nudgedToday],
   );
   if (!shown || !plan) return { action: null, element: confirmElement };
 

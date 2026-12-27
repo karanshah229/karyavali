@@ -5,8 +5,10 @@
  * something wins, and `'none'` ("No approver") is something: it switches off what is above it.
  * Everyone else finishes their part as before, and the task then waits for the approver.
  *
- * Waiting is not stored: a task waits when it is complete by its completion mode, has an approver
+ * Whether a task waits is always worked out: it is complete by its completion mode, has an approver
  * and is not in a Done status. firestore.rules (`mayFinish`) and onTaskWrite enforce the same.
+ * `Task.waitingFor` only makes those tasks findable in one query, for the person who approves them:
+ * a Function keeps it, a little later, so whoever reads it checks with `waitingApprover`.
  */
 import { isTaskComplete } from './completion';
 import { serverTimeOr, stampPatch, type Patch, type ServerTimeMarker } from './contracts';
@@ -101,6 +103,14 @@ export function isWaitingForApproval(
   return (
     approverOf(task, project) !== null && isTaskComplete(task.completion, task.assigneeIds ?? [])
   );
+}
+
+/** Whose approval the task waits for; null when it waits for nobody. */
+export function waitingApprover(
+  task: TaskForApprover,
+  project: ProjectForApprover | null | undefined,
+): PersonId | null {
+  return isWaitingForApproval(task, project) ? decidingApprover(task, project) : null;
 }
 
 /**

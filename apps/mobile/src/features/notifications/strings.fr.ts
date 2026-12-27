@@ -52,7 +52,7 @@ export const fr: Translation<NotificationStrings> = {
     subtitle: 'Chaque matin : ce qui est à faire, en retard et ce qui a changé hier',
     time: 'Heure',
     timeLabel: 'Heure du résumé du jour, {time}',
-    footnote: 'Pas envoyé les jours sans échéance ni nouveauté.',
+    footnote: 'Pas envoyé les jours sans échéance, sans rien à approuver et sans nouveauté.',
     channel: 'Résumé du jour',
   },
   footer: 'Tout reste visible dans votre boîte de réception.',

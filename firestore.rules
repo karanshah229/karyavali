@@ -272,7 +272,7 @@ service cloud.firestore {
           return q is map
             && q.keys().hasOnly(['sort', 'group', 'statusTypes', 'priorities', 'due', 'tagIds',
                 'assigneeIds', 'creatorIds', 'mine', 'blockedOnly', 'quick', 'projectIds',
-                'groupBy', 'showCompleted', 'fields', 'projectKinds'])
+                'groupBy', 'showCompleted', 'fields', 'projectKinds', 'waitingForApproval'])
             && (q.get('fields', null) == null || (q.fields is map && q.fields.size() <= 10))
             && optionalStringOfSize(q, 'sort', 40)
             && optionalStringOfSize(q, 'group', 40)
@@ -288,6 +288,7 @@ service cloud.firestore {
             && optionalList(q, 'projectIds', 50)
             && optionalBool(q, 'mine')
             && optionalBool(q, 'blockedOnly')
+            && optionalBool(q, 'waitingForApproval')
             && optionalBool(q, 'showCompleted')
             && (q.get('groupBy', null) == null || q.groupBy == 'project');
         }
@@ -642,7 +643,7 @@ service cloud.firestore {
       // ---------- tasks ----------
       match /tasks/{taskId} {
         // Fields an editor may change. Server-only: number, deletedWith,
-        // serverNote, blocker/time/mirror denormalisations.
+        // serverNote, waitingFor (KD-91), blocker/time/mirror denormalisations.
         function editableTaskKeys() {
           return ['title', 'description', 'columnId', 'statusCategory', 'order', 'priority',
             'tagIds', 'assigneeIds', 'responsibleIds', 'completion', 'startAt',
@@ -1391,9 +1392,11 @@ service cloud.firestore {
     }
 
     // My Tasks across projects: collection-group query on responsibleIds
-    // (or assigneeIds). Never inheritedIds: those tasks are not mine (KD-77).
+    // (or assigneeIds). Never inheritedIds: those tasks are not mine (KD-77). KD-91: also what
+    // waits for my approval (waitingFor, server-only).
     match /{path=**}/tasks/{taskId} {
-      allow read: if hasPid() && (pid() in resource.data.responsibleIds || pid() in resource.data.assigneeIds);
+      allow read: if hasPid() && (pid() in resource.data.responsibleIds
+        || pid() in resource.data.assigneeIds || resource.data.waitingFor == pid());
     }
   }
 }

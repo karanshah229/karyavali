@@ -9,6 +9,7 @@ import {
   mayFinishWithoutPhoto,
   needsPhoto,
   sortColumns,
+  waitingApprover,
   writeOriginOf,
   type ProjectForApprover,
   type TaskForApprover,
@@ -61,6 +62,15 @@ export function completionOf(task: Doc) {
     doneBy: c?.doneBy ?? {},
     photos: c?.photos ?? {},
   };
+}
+
+/**
+ * KD-91 `Task.waitingFor`: whose approval a stored task waits for. A deleted or archived task (also
+ * one that was moved away: it is deleted here) waits for nobody.
+ */
+export function waitingForOf(task: Doc, project: ProjectForApprover): string | null {
+  if (task.kind === 'mirror' || task.archived === true || task.deletedAt != null) return null;
+  return waitingApprover(taskForApprover(task), project);
 }
 
 export const waitsForApproval = (task: Doc, project: ProjectForApprover): boolean =>

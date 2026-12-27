@@ -1,6 +1,7 @@
 import { defaultColumns, keyBetween } from '@karyavali/shared';
 
 import { BS } from '@/features/board/strings';
+import { makeTask, ts } from '@/features/tasks/__fixtures__/tasks';
 import { useLocaleStore } from '@/i18n/locale';
 
 import {
@@ -231,5 +232,21 @@ describe('list view group titles in the app language (D16)', () => {
     expect(groupForList([a], 'priority', f(), NOW, {}).map((s) => s.title)).toEqual(['Hoch']);
     expect(groupForList([a], 'none', f(), NOW, {})[0]?.title).toBe('Aufgaben');
     expect(groupForList([a], 'due', f(), NOW, {})[0]?.title).toBe(BS.filters.dueOptions.none);
+  });
+});
+
+describe('KD-91 waiting for approval', () => {
+  const project = { ownerId: 'o', memberIds: ['o', 'r'], approver: 'r' };
+  const finished = { completion: { mode: 'any' as const, doneBy: { me: ts(1) } } };
+  it('shows only tasks that wait for someone, and counts as one filter', () => {
+    const waiting = f({ waitingForApproval: true });
+    const pass = (t: ReturnType<typeof makeTask>, p: typeof project | null = project) =>
+      matchesFilters(t, waiting, NOW, '', '', undefined, p);
+    expect(pass(makeTask(finished))).toBe(true);
+    expect(pass(makeTask({}))).toBe(false);
+    expect(pass(makeTask({ ...finished, statusCategory: 'done' }))).toBe(false);
+    expect(pass(makeTask({ ...finished, approver: 'none' }))).toBe(false);
+    expect(pass(makeTask(finished), null)).toBe(false);
+    expect(countActiveFilters(waiting)).toBe(1);
   });
 });
