@@ -646,8 +646,8 @@ service cloud.firestore {
             'dueDate', 'startDate',
             // KD-48: the last bulk change that wrote the task.
             'bulkId',
-            // KD-94: who approves this task, and the last time it was sent back.
-            'approver', 'sentBack'];
+            // KD-94: who approves this task, who chose that, and the last time it was sent back.
+            'approver', 'approverBy', 'sentBack'];
         }
         // Fields a client may write when it creates a task, and never change after.
         function createOnlyKeys() {
@@ -716,13 +716,15 @@ service cloud.firestore {
             && get(path).data.state == 'active';
         }
         // The project's Owner; or the task's creator while nobody above names an approver and they
-        // are not assigned to it. The caller has checked that they are an Owner or Member.
+        // are not assigned to it, and not over the Owner's choice. The caller has checked that they are an Owner or Member.
         function mayChooseApprover(task) {
           let project = get(projectPath(projectId)).data;
           let a = data().get('approver', null);
           return (a == null || a == 'none' || (a is string && a in project.memberIds))
+            && data().get('approverBy', null) == pid()
             && (project.ownerId == pid()
               || (task.creatorId == pid()
+                && (task.get('approver', null) == null || task.get('approverBy', null) == pid())
                 && projectApprover(project) == 'none'
                 && !(pid() in task.assigneeIds)
                 && !(pid() in task.get('inheritedIds', []))));
@@ -866,7 +868,7 @@ service cloud.firestore {
           // Straight into Done: only where the person may finish it. A Linked task only follows.
           && (data().statusCategory != 'done' || data().kind == 'mirror' || mayFinish(data()))
           // Chosen right after creating: with the checks for it the fullest task is over the limit.
-          && !data().keys().hasAny(['approver', 'sentBack'])
+          && !data().keys().hasAny(['approver', 'approverBy', 'sentBack'])
           && (data().get('origin', null) == null
             || (data().origin == 'template' && optionalStringOfSize(data(), 'templateName', 40)))
           && ((data().kind == 'task'
@@ -1003,7 +1005,7 @@ service cloud.firestore {
             && changedKeys().hasOnly(editableTaskKeys())
             && (data().statusCategory != 'done' || resource.data.statusCategory == 'done'
               || mayFinish(resource.data))
-            && (!changedKeys().hasAny(['approver']) || mayChooseApprover(resource.data))
+            && (!changedKeys().hasAny(['approver', 'approverBy']) || mayChooseApprover(resource.data))
             && (!changedKeys().hasAny(['sentBack']) || (validSentBack() && mayFinish(resource.data)))
             && validTask()
             && (!isDeleted() || data().deletedAt == request.time)

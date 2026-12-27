@@ -126,12 +126,15 @@ export function planTaskNotifications(
   // KD-94: put back where it was; the move into Done told nobody either.
   if (noteSet(before, after, 'approval_needed')) return [];
   // KD-36: a person deleting their account is taken off their tasks silently.
-  if (accountDeletionWrite(before, after)) return [];
+  // KD-94: it may wait for its approver because of that.
+  if (accountDeletionWrite(before, after)) return approvalEvents(before, after, ctx);
   // KD-94: many tasks done at once because the project has no approver any more.
   if (stampReason(before, after) === APPROVER_REMOVED) return [];
   // M3: a task arriving through Move to project, or made by a repeat, notifies no one
-  // (12A.7; "the next one is created" is silent, including its assignees).
-  if (!before && (isSet(after.movedFrom) || after.serverOrigin === 'recurrence')) return [];
+  // (12A.7; "the next one is created" is silent, including its assignees). KD-94: but a finished
+  // one may wait for an approver there.
+  if (!before && isSet(after.movedFrom)) return approvalEvents(before, after, ctx);
+  if (!before && after.serverOrigin === 'recurrence') return [];
   // KD-63: copies made by a server job: it sends one row for all of them.
   if (!before && after.serverOrigin === 'copy_job') return [];
   // M4: imported tasks (one Inbox row per assignee, from the import job) and template

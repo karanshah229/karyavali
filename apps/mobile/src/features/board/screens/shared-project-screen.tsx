@@ -105,11 +105,13 @@ export function SharedProjectScreen({ shared }: { shared: SharedProject }) {
     );
 
   const complete = (task: TaskDoc) => {
-    if (task.statusCategory !== 'done')
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     completion.toggle(project, task, {
       onlyOwnCompletion: true,
       resolveBlocker: blockerResolver(tasks, () => project),
+      onDone: (moved) => {
+        if (moved && task.statusCategory !== 'done')
+          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      },
     });
   };
 

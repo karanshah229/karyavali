@@ -298,22 +298,28 @@ export function MyTasksScreen() {
       const project = projectsById.get(task.projectId);
       if (!project) return;
       const completing = task.statusCategory !== 'done';
-      completion.toggle(project, task, { onlyOwnCompletion: taskOnlyProjects.has(project.id) });
-      AccessibilityInfo.announceForAccessibility(
-        completing ? M.completedAnnouncement : M.reopenedAnnouncement,
-      );
-      if (completing) {
-        setLingering((s) => new Set(s).add(task.id));
+      const linger = () => {
+        setLingering((ids) => new Set(ids).add(task.id));
         setTimeout(
           () =>
-            setLingering((s) => {
-              const next = new Set(s);
+            setLingering((ids) => {
+              const next = new Set(ids);
               next.delete(task.id);
               return next;
             }),
           LINGER_MS,
         );
-      }
+      };
+      completion.toggle(project, task, {
+        onlyOwnCompletion: taskOnlyProjects.has(project.id),
+        onDone: (moved) => {
+          if (!moved) return;
+          AccessibilityInfo.announceForAccessibility(
+            completing ? M.completedAnnouncement : M.reopenedAnnouncement,
+          );
+          if (completing) linger();
+        },
+      });
     },
     [projectsById, completion, taskOnlyProjects],
   );

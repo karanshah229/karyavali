@@ -5,6 +5,7 @@ import {
   approvalOf,
   APPROVER_REMOVED,
   handover,
+  leavesTypeAlone,
   refusedFinish,
   reopenedComplete,
 } from '../../src/approval/plan';
@@ -77,7 +78,7 @@ describe('the gate', () => {
 describe('the backstop: a Done Status under another type', () => {
   const lie = (over: Doc = {}) => task({ columnId: done, order: 'z', ...over });
   const refused = (before: Doc | null, after: Doc, project = approval) =>
-    refusedFinish(before, after, columns, project);
+    refusedFinish(before, after, { columns, deletedColumns: {} }, project);
   it('goes back to where it was', () => {
     const was = task({ columnId: doing, statusCategory: 'in_progress' });
     expect(refused(was, lie())).toEqual({
@@ -102,6 +103,31 @@ describe('the backstop: a Done Status under another type', () => {
     ['when it was done already', task(inDone), lie(), approval],
   ])('not %s', (_name, before, after, project) => {
     expect(refused(before, after, project)).toBeNull();
+  });
+  it('a new one that says Done, also from a template', () => {
+    const back = { columnId: todo, statusCategory: 'open' };
+    expect(refused(null, task(inDone))).toEqual(back);
+    expect(refused(null, task({ ...inDone, origin: 'template' }))).toEqual(back);
+    expect(refused(null, task({ ...inDone, lastModifiedBy: 'ravi' }))).toBeNull();
+    expect(refused(null, task({ ...inDone, origin: 'import' }))).toBeNull();
+    expect(refused(null, task({ ...inDone, kind: 'mirror' }))).toBeNull();
+  });
+  it('a deleted Status whose tasks become done', () => {
+    const statuses = {
+      columns,
+      deletedColumns: { gone: { name: 'Old', category: 'open', movedTo: done } },
+    };
+    expect(refusedFinish(task(), task({ columnId: 'gone' }), statuses, approval)).toMatchObject({
+      columnId: todo,
+      statusCategory: 'open',
+    });
+  });
+  it('another change to the task does not make it done meanwhile', () => {
+    expect(leavesTypeAlone(lie(), lie({ title: 'New' }), lie(), approval)).toBe(true);
+    // A late event of a change before the move.
+    expect(leavesTypeAlone(task(), task({ title: 'New' }), lie(), approval)).toBe(true);
+    expect(leavesTypeAlone(task(), lie(), lie(), approval)).toBe(false);
+    expect(leavesTypeAlone(lie(), lie({ title: 'New' }), lie(), none)).toBe(false);
   });
   it('looks at the approver before the write', () => {
     expect(refused(task(), lie({ approver: 'none' }))).not.toBeNull();
@@ -200,6 +226,29 @@ describe('Inbox and push', () => {
       recipientId: 'ravi',
       meta: { taskCount: 2 },
     });
+  });
+  it('several that wait because of another change are one row about approving', () => {
+    const changed = planTaskNotifications(waiting, { ...waiting, approver: 'owner' }, ctx());
+    expect(changed).toMatchObject([{ recipientId: 'owner', type: 'approver_changed' }]);
+    const row = groupedEvent([...changed, ...changed]);
+    expect(row).toMatchObject({ type: 'approver_changed', meta: { taskCount: 2, taskList: true } });
+    const ask = planTaskNotifications(task(), waiting, ctx());
+    expect(groupedEvent([...ask, ...changed]).type).toBe('approval_asked_tasks');
+  });
+  it('asks for a task that was moved in, or waits because someone deleted their account', () => {
+    expect(told(null, { ...waiting, movedFrom: { projectId: 'q' } })).toEqual([
+      ['ravi', 'approval_asked'],
+    ]);
+    const both = task({
+      assigneeIds: ['asha', 'bob'],
+      completion: { mode: 'all', doneBy: { asha: 1 } },
+    });
+    const left = {
+      ...both,
+      assigneeIds: ['asha'],
+      serverWrite: { kind: 'system', id: 'x', reason: 'account_deleted' },
+    };
+    expect(told(both, left)).toEqual([['ravi', 'approver_changed']]);
   });
   it.each(['en', 'hi', 'fr', 'de'] as const)('has a push text for each, in %s', (locale) => {
     const base = { actorName: 'Asha', projectName: 'Home', locale };

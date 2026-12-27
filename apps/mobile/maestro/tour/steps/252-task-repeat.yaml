@@ -13,6 +13,17 @@ appId: com.karyavali.app
           notVisible:
             id: 'task.add-details-menu'
           timeout: 10000
+# …or the Approver menu of step 2511.
+- runFlow:
+    when:
+      visible:
+        id: 'approval.sheet'
+    commands:
+      - back
+      - extendedWaitUntil:
+          notVisible:
+            id: 'approval.sheet'
+          timeout: 10000
 - scrollUntilVisible:
     element:
       id: 'task.repeat-row'

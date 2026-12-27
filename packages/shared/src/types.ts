@@ -392,6 +392,8 @@ export interface Task<TS = TimestampLike> {
   completion: Completion<TS>;
   /** KD-94: a personId, `'none'`, or null / missing for "Same as the project" (approver.ts). */
   approver?: PersonId | null;
+  /** KD-94: who chose it: the task's creator may only change their own choice. */
+  approverBy?: PersonId | null;
   /** KD-94: shown until the task is finished again; a Function clears it when it is done. */
   sentBack?: SentBack<TS> | null;
   creatorId: PersonId;

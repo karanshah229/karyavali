@@ -34,7 +34,8 @@ it('a card dropped on Done goes back, and the approver is asked (KD-94)', async 
   const { result } = await renderHook(() => useTaskCompletion());
   const write = jest.fn();
   const onCancel = jest.fn();
-  await act(async () => result.current.moveTo(project, task, 'done', { write, onCancel }));
+  const onDone = jest.fn();
+  await act(async () => result.current.moveTo(project, task, 'done', { write, onCancel, onDone }));
   await settle();
   expect(write).not.toHaveBeenCalled();
   expect(onCancel).toHaveBeenCalledTimes(1);
@@ -45,6 +46,8 @@ it('a card dropped on Done goes back, and the approver is asked (KD-94)', async 
     undefined,
     undefined,
   );
+  // Written, but the task is where it was: nothing to announce.
+  expect(onDone).toHaveBeenCalledWith(false);
   expect(toast).toHaveBeenCalledWith('Rajesh has been asked to approve.');
 });
 

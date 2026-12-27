@@ -126,11 +126,35 @@ describe('choosing the approver of one task', () => {
     ['a creator assigned above it', 'ravi', t({ inheritedIds: ['ravi'] }), none, false],
     ['a creator outside the project', 'gone', t({ creatorId: 'gone' }), none, false],
     ['someone else', 'asha', t({ assigneeIds: [] }), none, false],
+    [
+      'its creator, their own choice',
+      'ravi',
+      t({ approver: 'asha', approverBy: 'ravi' }),
+      none,
+      true,
+    ],
+    [
+      'its creator over the Owner',
+      'ravi',
+      t({ approver: 'asha', approverBy: 'owner' }),
+      none,
+      false,
+    ],
+    [
+      'the Owner over its creator',
+      'owner',
+      t({ approver: 'asha', approverBy: 'ravi' }),
+      none,
+      true,
+    ],
   ])('%s: %#', (_name, person, on, p, may) => {
     expect(mayChooseApprover(on, p, person)).toBe(may);
   });
   it('writes a person, none, or the level above', () => {
-    expect(setTaskApprover('owner', 'ravi', 1)).toMatchObject({ approver: 'ravi' });
+    expect(setTaskApprover('owner', 'ravi', 1)).toMatchObject({
+      approver: 'ravi',
+      approverBy: 'owner',
+    });
     expect(setTaskApprover('owner', null, 1)).toMatchObject({ approver: null });
     expect(updateProjectSettings('owner', { approver: NO_APPROVER }, 1)).toMatchObject({
       approver: 'none',

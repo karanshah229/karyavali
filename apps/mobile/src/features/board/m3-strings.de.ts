@@ -124,6 +124,9 @@ export const de: Translation<BoardM3Strings> = {
     cancel: 'Abbrechen',
     moving: 'Wird nach {project} verschoben…',
     failed: 'Diese Aufgabe konnte nicht verschoben werden.',
+    /** KD-94: it, or an open subtask, has an approver who is someone else. */
+    needsApprover:
+      'Nur wer diese Aufgabe und ihre Unteraufgaben freigibt oder der Inhaber des Projekts kann sie verschieben.',
     retry: 'Erneut versuchen',
     movedAnnouncement: 'Nach {project} verschoben. Neue ID {id}.',
     movedTo: 'Nach {project} verschoben',

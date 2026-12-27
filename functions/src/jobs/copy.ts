@@ -93,9 +93,15 @@ export const copyWork: JobWork = {
     const approvers = new Map(
       [{ id: taskId, data: task }, ...below.map((d) => ({ id: d.id, data: d.data() }))]
         .filter((o) => toProjectId === projectId && typeof o.data.approver === 'string')
-        .map((o) => [copyId(item, o.id), String(o.data.approver)]),
+        .map((o) => [
+          copyId(item, o.id),
+          {
+            approver: o.data.approver as string,
+            approverBy: (o.data.approverBy ?? null) as unknown,
+          },
+        ]),
     );
-    const ownApprover = (id: string) => (approvers.has(id) ? { approver: approvers.get(id) } : {});
+    const ownApprover = (id: string) => approvers.get(id) ?? {};
     const project = db.doc(paths.project(toProjectId));
     const numbers = new Map<string, number>();
     for (let i = 0; i < copies.length; i += CHUNK) {

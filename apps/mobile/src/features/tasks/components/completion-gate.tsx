@@ -28,6 +28,7 @@ import {
   circleIntent,
   completionGate,
   moveToDoneIntent,
+  movesTask,
   needsConfirm,
   type CircleIntent,
   type CompletionGate,
@@ -155,8 +156,11 @@ type CompletionOpts = {
   /** Tasks in the status the task lands in (order key). */
   targetTasks?: readonly Pick<TaskDoc, 'order'>[];
   resolveBlocker?: (taskId: string) => BlockerInfo | null;
-  /** The write was made (not on Cancel). */
-  onDone?: () => void;
+  /**
+   * The write was made (not on Cancel). `moved`: it completed or reopened the task; false when only
+   * my part changed, also when that asks the approver (KD-94).
+   */
+  onDone?: (moved: boolean) => void;
 };
 
 type ApproverNotice = { template: string; approverId: string };
@@ -210,9 +214,9 @@ export function useTaskCompletion() {
             opts.onlyOwnCompletion,
             opts.targetTasks,
           );
-          if (intent.kind === 'ask') {
-            if (intent.completes) notify({ template: APS.asked, approverId: intent.approverId });
-          } else opts.onDone?.();
+          if (intent.kind === 'ask' && intent.completes)
+            notify({ template: APS.asked, approverId: intent.approverId });
+          opts.onDone?.(movesTask(intent));
         },
       });
     },

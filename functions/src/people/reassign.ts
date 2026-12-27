@@ -169,6 +169,7 @@ export async function reassignPerson(
         tx.get(p.ref),
       ]);
       const approver = project.get('approver') as unknown;
+      const withoutOld = (ids: unknown) => strings(ids).filter((id) => id !== fromPersonId);
       if (!old.exists || old.get('addedBy') !== callerId || old.get('role') === 'owner')
         return false;
       if (!existing.exists)
@@ -185,6 +186,14 @@ export async function reassignPerson(
       if (approver === fromPersonId)
         tx.update(p.ref, {
           approver: to.personId,
+          // At once: the approver changes once, not again when the lists follow the members.
+          memberIds: [...new Set([...withoutOld(project.get('memberIds')), to.personId])].sort(),
+          cannotApprove: [
+            ...new Set([
+              ...withoutOld(project.get('cannotApprove')),
+              ...(existing.exists || to.state === 'active' ? [] : [to.personId]),
+            ]),
+          ].sort(),
           lastModifiedBy: callerId,
           updatedAt: FieldValue.serverTimestamp(),
         });

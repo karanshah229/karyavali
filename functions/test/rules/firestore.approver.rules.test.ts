@@ -19,7 +19,7 @@ import {
   writeBatch,
   type Firestore,
 } from 'firebase/firestore';
-import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { defaultColumns } from '@karyavali/shared';
 
 let env: RulesTestEnvironment;
@@ -110,6 +110,7 @@ beforeEach(async () => {
 const stamp = (pid: string) => ({ lastModifiedBy: pid, updatedAt: ts });
 const change = (pid: string, o: Record<string, unknown>, id = 'T') =>
   updateDoc(doc(as(pid), `projects/P/tasks/${id}`), { ...stamp(pid), ...o });
+const choose = (pid: string, approver: unknown) => change(pid, { approver, approverBy: pid });
 const finish = (pid: string, more: Record<string, unknown> = {}) =>
   change(pid, {
     columnId: 'done',
@@ -198,8 +199,8 @@ describe('who finishes a task', () => {
   it('nobody takes the approver off and finishes in one save', async () => {
     await home({}, { approver: 'ravi' });
     for (const pid of ['olga', 'bob']) {
-      await assertFails(finish(pid, { approver: 'none' }));
-      await assertFails(finish(pid, { approver: pid }));
+      await assertFails(finish(pid, { approver: 'none', approverBy: pid }));
+      await assertFails(finish(pid, { approver: pid, approverBy: pid }));
     }
   });
 });
@@ -240,28 +241,43 @@ describe('creating a task', () => {
 describe('choosing the approver', () => {
   it('on a task: the Owner, and its creator while nobody above names one', async () => {
     await home();
-    for (const pid of ['asha', 'ravi', 'dave']) await assertFails(change(pid, { approver: pid }));
+    for (const pid of ['asha', 'ravi', 'dave']) await assertFails(choose(pid, pid));
     for (const approver of ['ravi', 'pend', 'none', null, 'bob'])
-      await assertSucceeds(change('bob', { approver }));
-    await assertFails(change('bob', { approver: 'stranger' }));
-    await assertFails(change('bob', { approver: 7 }));
-    await assertSucceeds(change('olga', { approver: 'olga' }));
+      await assertSucceeds(choose('bob', approver));
+    await assertFails(choose('bob', 'stranger'));
+    await assertFails(choose('bob', 7));
+    await assertSucceeds(choose('olga', 'olga'));
+  });
+
+  it('on a task: what the Owner chose, its creator does not change', async () => {
+    await home();
+    await assertSucceeds(choose('bob', 'ravi'));
+    await assertSucceeds(choose('olga', 'ravi'));
+    await assertFails(choose('bob', 'none'));
+    await assertFails(change('bob', { approverBy: 'bob' }));
+    await assertSucceeds(choose('olga', null));
+    await assertSucceeds(choose('bob', 'none'));
+  });
+
+  it('on a task: says who chose it', async () => {
+    await home();
+    await assertFails(change('olga', { approver: 'ravi' }));
+    await assertFails(change('olga', { approver: 'ravi', approverBy: 'bob' }));
   });
 
   it('on a task: only the Owner once the project or the account names one', async () => {
     for (const p of [{ approver: 'ravi' }, { ownerApprover: 'ravi' }]) {
       await home(p);
-      for (const pid of ['bob', 'ravi', 'asha', 'dave'])
-        await assertFails(change(pid, { approver: 'none' }));
-      await assertSucceeds(change('olga', { approver: 'none' }));
+      for (const pid of ['bob', 'ravi', 'asha', 'dave']) await assertFails(choose(pid, 'none'));
+      await assertSucceeds(choose('olga', 'none'));
     }
   });
 
   it('not a creator who is assigned to it, or to a task above it', async () => {
-    await home({}, { assigneeIds: ['bob'], approver: 'ravi' });
-    await assertFails(change('bob', { approver: 'none' }));
-    await home({}, { inheritedIds: ['bob'], approver: 'ravi' });
-    await assertFails(change('bob', { approver: 'none' }));
+    await home({}, { assigneeIds: ['bob'], approver: 'ravi', approverBy: 'bob' });
+    await assertFails(choose('bob', 'none'));
+    await home({}, { inheritedIds: ['bob'], approver: 'ravi', approverBy: 'bob' });
+    await assertFails(choose('bob', 'none'));
   });
 
   it('on a project: only the Owner, one of its people; and it outlives them', async () => {
@@ -393,7 +409,7 @@ describe('limits: 1,000 expressions and 100 tasks in one save', () => {
       }),
     );
     await fullHome({});
-    await assertSucceeds(all('bob', { approver: 'ravi' }));
+    await assertSucceeds(all('bob', { approver: 'ravi', approverBy: 'bob' }));
   }, 90_000);
 
   it('creates the fullest task, also in Done, and a copy of it', async () => {
@@ -407,11 +423,21 @@ describe('limits: 1,000 expressions and 100 tasks in one save', () => {
     };
     const inDone = { columnId: 'done', statusCategory: 'done' };
     await fullHome({ ownerApprover: 'none' });
-    await assertSucceeds(create('bob', 'n1', inDone));
-    await assertSucceeds(create('bob', 'n3', { copyOf: { projectId: 'P', taskId: 'big' } }));
-    await assertSucceeds(create('bob', 'n4', { origin: 'template', templateName: 'Trip' }));
-    await assertSucceeds(
-      create('big0', 'n5', { ...inDone, recurrence: null, fields: {}, assigneeIds: people }),
-    );
+    const kinds: [string, string, Record<string, unknown>][] = [
+      ['plain', 'bob', {}],
+      ['in Done', 'bob', inDone],
+      ['in Done, by the Owner', 'olga', inDone],
+      ['a copy', 'bob', { copyOf: { projectId: 'P', taskId: 'big' } }],
+      ['from a template', 'bob', { origin: 'template', templateName: 'Trip' }],
+      [
+        'in Done, by an assignee of 50',
+        'big0',
+        { ...inDone, recurrence: null, fields: {}, assigneeIds: people },
+      ],
+    ];
+    const refused: string[] = [];
+    for (const [i, [kind, pid, o]] of kinds.entries())
+      await create(pid, `n${i}`, o).catch(() => refused.push(kind));
+    expect(refused).toEqual([]);
   }, 60_000);
 });

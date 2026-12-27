@@ -33,7 +33,7 @@ import { writeAuditEvents } from '../audit/service';
 import { db } from '../lib/admin';
 import { retried, Steps } from '../lib/events';
 import { valuesEqual } from '../lib/equality';
-import { assignTaskNumber } from '../projects/service';
+import { assignTaskNumber, syncMemberIds } from '../projects/service';
 import { planTaskFixes, projectInfo, type ParentInfo, type ProjectInfo } from '../tasks/integrity';
 import { cascadeDelete, cascadeRestore, updateChildren } from '../tasks/service';
 import {
@@ -52,7 +52,7 @@ import {
   syncTaskAccess,
 } from '../collab/service';
 import { dropOrphansOf, settleRelationsOf } from '../collab/deleted-relations';
-import { approvalOf, refusedFinish, reopenedComplete } from '../approval/plan';
+import { approvalOf, leavesTypeAlone, refusedFinish, reopenedComplete } from '../approval/plan';
 import { requirePid } from './people';
 import { handleMirrorWrite, liveMirrorAdders, refreshMirrorsOf } from '../mirrors/service';
 import { accessChanged, refreshTaskAccess, writeTaskAccess } from '../presence/service';
@@ -116,7 +116,16 @@ async function handleTaskWrite(event: TaskEvent): Promise<void> {
       ? projectRef.collection(COL.tasks).doc(parentId).get()
       : Promise.resolve(null),
   ]);
-  const projectData = projectSnap.data() ?? null;
+  let projectData = projectSnap.data() ?? null;
+  // KD-94: the first approver named here: note who can't approve, before anyone is asked.
+  if (
+    projectData &&
+    !projectData.cannotApprove &&
+    typeof after?.approver === 'string' &&
+    after.approver !== before?.approver &&
+    (await syncMemberIds(firestore, projectId))
+  )
+    projectData = (await projectRef.get()).data() ?? projectData;
   const memberIds = Array.isArray(projectData?.memberIds)
     ? (projectData.memberIds as string[])
     : [];
@@ -209,7 +218,9 @@ async function handleTaskWrite(event: TaskEvent): Promise<void> {
   if (ruleStamp) drafts = withAutomationMeta(drafts, ruleStamp);
   if (plan?.cycle) drafts = drafts.filter((d) => d.field !== 'parentId');
   // KD-94: moved into Done by someone who can't: put back below, so it never happened.
-  const refused = refusedFinish(before, after, project?.columns ?? [], approvalOf(projectData));
+  const refused = project ? refusedFinish(before, after, project, approvalOf(projectData)) : null;
+  // A new one is there all the same, only not done.
+  const seen = refused && !before ? { ...after, ...refused } : after;
   if (refused) drafts = drafts.filter((d) => d.type !== 'status_moved');
   const updatedAt = after?.updatedAt as unknown;
   const sourceMs = updatedAt instanceof Timestamp ? updatedAt.toMillis() : null;
@@ -240,7 +251,7 @@ async function handleTaskWrite(event: TaskEvent): Promise<void> {
   }
   // M2b: Inbox and push (assigned, unassigned, status moved, completed).
   await steps.run('notifications', async () => {
-    if (refused) return;
+    if (refused && before) return;
     const linkedAdderIds =
       before &&
       !valuesEqual(before.columnId, after.columnId) &&
@@ -256,7 +267,7 @@ async function handleTaskWrite(event: TaskEvent): Promise<void> {
       projectId,
       taskId,
       before,
-      after,
+      after: seen ?? after,
       project: projectData,
       // A rule's change notifies as the person's would; that person counts as the actor (E76).
       actorId: ruleStamp ? (ruleStamp.causeActorId ?? null) : actor.actorId,
@@ -352,13 +363,13 @@ async function handleTaskWrite(event: TaskEvent): Promise<void> {
 
   // M4: automation rules, last (a person's change to one task only; E73).
   await steps.run('rules', async () => {
-    if (refused) return;
+    if (refused && before) return;
     await runRulesForWrite(firestore, {
       eventId: event.id,
       projectId,
       taskId,
       before,
-      after,
+      after: seen ?? after,
       project: projectData,
     });
   });
@@ -447,6 +458,8 @@ function ownFields(info: FixInfo, task: Doc, parent: ParentInfo | null): Doc {
         reason: 'approval_needed',
       } satisfies ServerWriteStamp,
     };
+  if (own.statusCategory === 'done' && leavesTypeAlone(before, after, task, approval))
+    delete own.statusCategory;
   if (task.statusCategory === 'done' && isSet(task.sentBack)) own.sentBack = null;
   if (
     reopenedComplete(before, task, approval) &&

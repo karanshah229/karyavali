@@ -102,16 +102,20 @@ export function isWaitingForApproval(
 /**
  * May this Owner or Member choose the approver of this one task? The project's Owner always; the
  * task's creator while neither the project nor the account names one, and not when they are assigned
- * to it (they could take their own check away).
+ * to it (they could take their own check away). What the Owner chose, only the Owner changes.
  */
 export function mayChooseApprover(
-  task: Pick<Task<unknown>, 'creatorId' | 'assigneeIds' | 'inheritedIds'>,
+  task: Pick<
+    Task<unknown>,
+    'creatorId' | 'assigneeIds' | 'inheritedIds' | 'approver' | 'approverBy'
+  >,
   project: ProjectForApprover,
   personId: PersonId,
 ): boolean {
   if (project.ownerId === personId) return true;
   return (
     task.creatorId === personId &&
+    (said(task.approver) === null || task.approverBy === personId) &&
     (project.memberIds ?? []).includes(personId) &&
     approverOf(null, project) === null &&
     !task.assigneeIds.includes(personId) &&
@@ -145,7 +149,10 @@ export function setTaskApprover<TS = ServerTimeMarker>(
   approver: PersonId | null,
   now?: TS,
 ): Patch<TS> {
-  return stampPatch(actorId, serverTimeOr(now), { approver: checkApprover(approver) });
+  return stampPatch(actorId, serverTimeOr(now), {
+    approver: checkApprover(approver),
+    approverBy: actorId,
+  });
 }
 
 /** The same for a project (null: "Same as my account"). */

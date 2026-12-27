@@ -9,11 +9,11 @@ import {
   mayFinish,
   sortColumns,
   writeOriginOf,
-  type Column,
   type ProjectForApprover,
   type TaskForApprover,
 } from '@karyavali/shared';
 import { valuesEqual } from '../lib/equality';
+import { landingColumn, type ProjectInfo } from '../tasks/integrity';
 
 type Doc = Record<string, unknown>;
 
@@ -58,21 +58,26 @@ export const waitsForApproval = (task: Doc, project: ProjectForApprover): boolea
 
 /**
  * Someone who is not the approver put the task in a Status that counts as done, under another type
- * (rules see only the type the app says). Where it goes back to, or null when there is nothing wrong.
+ * (rules see only the type the app says), or in a deleted one whose tasks go to such a Status; or
+ * created it there. Where it goes back to, or null when there is nothing wrong.
  *
  * Only for a person's own move: tasks of a Status that the Owner deletes or retypes go along.
  */
 export function refusedFinish(
   before: Doc | null,
   after: Doc | null,
-  columns: readonly Column[],
+  statuses: ProjectInfo,
   project: ProjectForApprover,
 ): Doc | null {
-  if (!after || writeOriginOf(before, after) !== 'person') return null;
+  if (!after || after.kind === 'mirror') return null;
+  const origin = writeOriginOf(before, after);
+  // The first tasks of a template are written by the app, so by a person.
+  if (origin !== 'person' && !(!before && origin === 'template')) return null;
   if (before && valuesEqual(before.columnId, after.columnId)) return null;
-  const categoryOf = (d: Doc) =>
-    columns.find((c) => c.id === d.columnId)?.category ?? d.statusCategory;
-  if (categoryOf(after) !== 'done' || after.statusCategory === 'done') return null;
+  const categoryOf = (d: Doc) => landingColumn(d, statuses)?.category ?? d.statusCategory;
+  if (categoryOf(after) !== 'done') return null;
+  // The rules checked that this person may finish it. They can't for a new task (1,000 expressions).
+  if (before && after.statusCategory === 'done') return null;
   if (before && categoryOf(before) === 'done') return null;
   const by = text(after.lastModifiedBy);
   // As it was before the write, like the rules.
@@ -83,8 +88,23 @@ export function refusedFinish(
       statusCategory: categoryOf(before),
       order: before.order,
     };
-  const open = sortColumns(columns).find((c) => c.category === 'open');
+  const open = sortColumns(statuses.columns).find((c) => c.category === 'open');
   return open ? { columnId: open.id, statusCategory: open.category } : null;
+}
+
+/**
+ * The task sits in a Status that counts as done under another type, has an approver, and this write
+ * did not put it there: the write that did decides (`refusedFinish`), so its type stays as it is.
+ */
+export function leavesTypeAlone(
+  before: Doc | null,
+  after: Doc,
+  task: Doc,
+  project: ProjectForApprover,
+): boolean {
+  const movedHere =
+    valuesEqual(after.columnId, task.columnId) && !valuesEqual(before?.columnId, task.columnId);
+  return !movedHere && decidingApprover(taskForApprover(task), project) !== null;
 }
 
 /** An approver's task left Done and would be waiting again at once: everyone starts over. */

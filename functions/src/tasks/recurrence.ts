@@ -127,7 +127,9 @@ export async function spawnNextRepeat(
     },
     creatorId: src.creatorId,
     // KD-94: the next one is approved by the same person.
-    ...(typeof src.approver === 'string' ? { approver: src.approver } : {}),
+    ...(typeof src.approver === 'string'
+      ? { approver: src.approver, approverBy: src.approverBy ?? null }
+      : {}),
     checklist: uncheck(src.checklist),
     ...(src.fields && typeof src.fields === 'object' ? { fields: src.fields } : {}),
     archived: false,

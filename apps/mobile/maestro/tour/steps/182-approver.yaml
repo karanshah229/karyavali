@@ -1,0 +1,26 @@
+# Tour step (KD-94): the Approver menu in J5 Project settings › People. The next step closes it.
+appId: com.karyavali.app
+---
+# Step 181 leaves the Default assignee menu open: close it.
+- runFlow:
+    when:
+      visible:
+        id: 'project-settings.default-assignee-sheet'
+    commands:
+      - back
+      - extendedWaitUntil:
+          notVisible:
+            id: 'project-settings.default-assignee-sheet'
+          timeout: 10000
+# At 200% font the row is below the fold.
+- scrollUntilVisible:
+    element:
+      id: 'project-settings.approver'
+    direction: DOWN
+- tapOn:
+    id: 'project-settings.approver'
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.approver-sheet'
+    timeout: 15000
+- waitForAnimationToEnd

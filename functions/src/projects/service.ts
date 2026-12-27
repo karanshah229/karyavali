@@ -1,5 +1,5 @@
 /** Firestore operations on projects: Personal project, memberIds sync, short numbers. */
-import { FieldValue, type Firestore } from 'firebase-admin/firestore';
+import { FieldValue, type DocumentData, type Firestore } from 'firebase-admin/firestore';
 import {
   COL,
   DEFAULT_ASSIGNEE_CREATOR,
@@ -61,11 +61,20 @@ export async function ensurePersonalProject(
  * Recompute projects/{p}.memberIds from the members subcollection. A Default assignee who is
  * no longer one of the people is cleared in the same write (KD-41: new tasks start with no one).
  * An approver is not (KD-94): `cannotApprove` says who of the people can't approve (Viewers, not on
- * Karyavali yet), and the Owner does it for them.
+ * Karyavali yet), and the Owner does it for them. Missing: everyone can, or nobody was noted yet.
+ *
+ * `couldApprove`: someone whose role or state this follows, and who could until now. A first list
+ * that has them is written after one without them, so that it reads as the change it is.
  */
-export async function syncMemberIds(db: Firestore, projectId: string): Promise<string[] | null> {
+export async function syncMemberIds(
+  db: Firestore,
+  projectId: string,
+  couldApprove: string | null = null,
+): Promise<string[] | null> {
   const projectRef = db.collection(COL.projects).doc(projectId);
-  return db.runTransaction(async (tx) => {
+  let again = false;
+  const synced = await db.runTransaction(async (tx) => {
+    again = false;
     const [projectSnap, membersSnap] = await Promise.all([
       tx.get(projectRef),
       tx.get(projectRef.collection(COL.members)),
@@ -78,15 +87,13 @@ export async function syncMemberIds(db: Firestore, projectId: string): Promise<s
       current.length === ids.length &&
       [...(current as string[])].sort().every((v, i) => v === ids[i]);
     const cannotApprove = membersSnap.docs
-      .filter(
-        (d) => d.get('state') !== 'active' || !['owner', 'member'].includes(String(d.get('role'))),
-      )
+      .filter((d) => !approves(d.data()))
       .map((d) => d.id)
       .sort();
     const listed = projectSnap.get('cannotApprove') as string[] | undefined;
-    const sameList = listed
-      ? valuesEqual(listed, cannotApprove)
-      : cannotApprove.length === 0 && projectSnap.get('approver') == null;
+    again = !listed && !!couldApprove && cannotApprove.includes(couldApprove);
+    const list = again ? cannotApprove.filter((id) => id !== couldApprove) : cannotApprove;
+    const sameList = !again && valuesEqual(listed ?? [], list);
     if (same && sameList) return null;
     const assignee = projectSnap.get('defaultAssignee') as unknown;
     const left =
@@ -95,12 +102,17 @@ export async function syncMemberIds(db: Firestore, projectId: string): Promise<s
       !ids.includes(assignee);
     tx.update(projectRef, {
       ...(same ? {} : { memberIds: ids }),
-      ...(sameList ? {} : { cannotApprove }),
+      ...(sameList ? {} : { cannotApprove: list }),
       ...(left ? { defaultAssignee: null } : {}),
     });
     return ids;
   });
+  return again ? syncMemberIds(db, projectId) : synced;
 }
+
+/** Can this member approve tasks (KD-94)? As in firestore.rules. */
+export const approves = (member: DocumentData): boolean =>
+  member.state === 'active' && ['owner', 'member'].includes(String(member.role));
 
 interface Waiting {
   taskId: string;

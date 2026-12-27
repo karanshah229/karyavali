@@ -260,6 +260,7 @@ export async function moveTaskSteps(
     delete rest.bulkId;
     // KD-94: the other project's approver counts there.
     delete rest.approver;
+    delete rest.approverBy;
     delete rest.sentBack;
     delete rest.inheritedIds;
     const inheritedIds = inheritedIn(d);

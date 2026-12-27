@@ -513,7 +513,7 @@ export function TaskDetail({
   // KD-39: "Nudge" for anyone who can change an open task's Status (members or not) with other
   // assignees left to finish it.
   const nudge = useNudge({
-    task,
+    task: { ...task, waiting: approval.waiting },
     projectArchived: project?.archived === true,
     viewerId: pid,
     role,
@@ -1043,6 +1043,7 @@ export function TaskDetail({
               rights={rights}
               directory={directory}
               viewerId={pid}
+              hasApprover={approval.hasApprover}
               onOpenPicker={openPicker}
               onSetMode={(mode) =>
                 draft

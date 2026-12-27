@@ -155,6 +155,7 @@ export function useTaskApprover(input: Input) {
 
   return {
     waiting,
+    hasApprover: deciding !== null,
     notice,
     /** The Approver row, once any level says something. */
     row: row ? (

@@ -48,7 +48,7 @@ export function SendBackSheet({ open, onClose, onSend }: Props) {
           placeholderTextColor={colors.mutedForeground}
           accessibilityLabel={APS.sheet.title}
           textAlignVertical="top"
-          className="min-h-24 rounded-lg border border-input bg-background px-3 py-3 text-foreground ios:text-body-ios android:text-body-android"
+          className="min-h-24 rounded-control border border-input bg-background px-3 py-3 text-foreground ios:text-body-ios android:text-body-android"
         />
       </View>
       <SheetFooter>

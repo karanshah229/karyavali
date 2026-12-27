@@ -76,6 +76,12 @@ export function circleIntent(
   return { kind: 'part-done', completes: assignees.every((id) => id === pid || done.has(id)) };
 }
 
+/** Does this write complete or reopen the task, or only change my part? */
+export function movesTask(intent: CircleIntent): boolean {
+  if (intent.kind === 'part-done') return intent.completes;
+  return !['part-undone', 'ask', 'approver-only'].includes(intent.kind);
+}
+
 export type CompletionGate = {
   /** Assignees (not the actor) whose part is not done: "Complete for everyone?" line. */
   notDoneIds: string[];

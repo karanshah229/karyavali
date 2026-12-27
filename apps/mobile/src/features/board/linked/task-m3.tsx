@@ -52,7 +52,8 @@ type Input = {
 type MoveState =
   | { kind: 'idle' }
   | { kind: 'moving'; target: ProjectDoc }
-  | { kind: 'failed'; target: ProjectDoc };
+  /** `approver`: this task or an open subtask has an approver, so I can't take it (KD-94). */
+  | { kind: 'failed'; target: ProjectDoc; approver: boolean };
 
 /**
  * The M3 part of T3 for an ordinary task (ux-spec 12A.3, 12A.7, 12A.8, 12A.18): the ⋯ menu
@@ -129,7 +130,7 @@ export function useTaskM3(input: Input) {
       toProjectId: target.id,
     });
     if (!out.ok) {
-      setMove({ kind: 'failed', target });
+      setMove({ kind: 'failed', target, approver: out.code === 'needs_approver' });
       return;
     }
     setMove({ kind: 'idle' });
@@ -158,15 +159,19 @@ export function useTaskM3(input: Input) {
         icon={CircleAlert}
         className="mt-2"
         role="alert"
-        actions={[
-          {
-            label: LS.move.retry,
-            onPress: () => void runMove(move.target),
-            testID: TestIds.taskM3.moveRetry,
-          },
-        ]}
+        actions={
+          move.approver
+            ? []
+            : [
+                {
+                  label: LS.move.retry,
+                  onPress: () => void runMove(move.target),
+                  testID: TestIds.taskM3.moveRetry,
+                },
+              ]
+        }
       >
-        {LS.move.failed}
+        {move.approver ? LS.move.needsApprover : LS.move.failed}
       </Callout>
     ) : null;
 

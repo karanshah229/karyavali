@@ -152,6 +152,9 @@ function common<T>(values: readonly (T | null | undefined)[]): T | null {
   return first != null && values.every((v) => v === first) ? first : null;
 }
 
+/** KD-94: something waits for this person's approval. */
+const APPROVAL: InboxType[] = ['approval_asked', 'approver_changed'];
+
 /** The "many tasks" type for these events, and whether they are of two kinds. */
 function groupedType(list: readonly NotifyEvent[]): { type: InboxType; mixed?: true } {
   const all = (...types: InboxType[]) => list.every((e) => types.includes(e.type));
@@ -160,7 +163,8 @@ function groupedType(list: readonly NotifyEvent[]): { type: InboxType; mixed?: t
   if (all('unassigned_self')) return { type: 'unassigned_self_tasks' };
   if (all('unassigned', 'unassigned_self')) return { type: 'unassigned_tasks', mixed: true };
   if (all('moved_project')) return { type: 'moved_tasks' };
-  if (all('approval_asked')) return { type: 'approval_asked_tasks' };
+  if (all('approver_changed')) return { type: 'approver_changed' };
+  if (all(...APPROVAL)) return { type: 'approval_asked_tasks' };
   return { type: all('completed') ? 'completed_tasks' : 'status_moved_tasks' };
 }
 
@@ -176,6 +180,7 @@ export function groupedEvent(list: readonly NotifyEvent[]): NotifyEvent {
     // One of them by name: "They can now see {task}" when a person not on Karyavali yet joins.
     ...(type === 'assigned_tasks' ? { taskTitle: first.meta.taskTitle ?? null } : {}),
     ...(mixed ? { mixed } : {}),
+    ...(type === 'approver_changed' ? { taskList: true } : {}),
     ...(list.every((e) => e.meta.approved) ? { approved: true } : {}),
     ...(type === 'moved_tasks'
       ? { toProjectName: common(list.map((e) => e.meta.toProjectName)) }
@@ -198,10 +203,10 @@ export async function deliverGrouped(
   opts: { eventKey: string; nowMs: number; sender?: PushSender },
 ): Promise<void> {
   // KD-94: what someone has to approve is a row of its own, not one of "changed 8 tasks".
-  const asks = events.filter((e) => e.type === 'approval_asked');
+  const asks = events.filter((e) => APPROVAL.includes(e.type));
   if (asks.length > 0 && asks.length < events.length) {
     await deliverGrouped(db, asks, { ...opts, eventKey: `${opts.eventKey}_approval` });
-    events = events.filter((e) => e.type !== 'approval_asked');
+    events = events.filter((e) => !APPROVAL.includes(e.type));
   }
   const byPerson = new Map<string, NotifyEvent[]>();
   for (const e of events) byPerson.set(e.recipientId, [...(byPerson.get(e.recipientId) ?? []), e]);

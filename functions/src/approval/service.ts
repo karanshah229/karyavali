@@ -56,14 +56,19 @@ export async function settleApprover(
   const { eventId, projectId, project, actorId } = input;
   const was = approvalOf(input.before);
   const now = approvalOf(project);
-  const open = await db
-    .collection(`${paths.project(projectId)}/${COL.tasks}`)
-    .where('statusCategory', 'in', ['open', 'in_progress'])
-    .get();
+  const tasks = db.collection(`${paths.project(projectId)}/${COL.tasks}`);
+  // Without an approver for the whole project, only tasks that name one themselves can wait.
+  const everywhere = approverOf(null, was) ?? approverOf(null, now);
+  const open = await (
+    everywhere
+      ? tasks.where('statusCategory', 'in', ['open', 'in_progress'])
+      : tasks.where('approver', '>', '')
+  ).get();
   const waiting = new Map<string, DocumentSnapshot[]>();
   const finished: DocumentSnapshot[] = [];
   for (const d of open.docs) {
     if (d.get('deletedAt') != null || d.get('archived') === true) continue;
+    if (d.get('statusCategory') === 'done') continue;
     const next = handover(d.data(), was, now);
     if (next === 'complete') finished.push(d);
     else if (next) waiting.set(next.to, [...(waiting.get(next.to) ?? []), d]);
