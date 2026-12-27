@@ -6,6 +6,7 @@ import {
   fieldSortValue,
   firstColumnOf,
   isValidOrderKey,
+  isWaitingForApproval,
   keyBetween,
   liveFieldDef,
   matchesFieldFilter,
@@ -14,6 +15,7 @@ import {
   type FieldDef,
   type FieldFilterCriterion,
   type Priority,
+  type ProjectForApprover,
   type StatusCategory,
 } from '@karyavali/shared';
 
@@ -74,6 +76,8 @@ export type BoardFilters = {
    * these people. Empty = everyone. "Mine" is `[myPid]`.
    */
   assigneeIds: string[];
+  /** KD-91: only tasks that wait for approval, whoever approves them. */
+  waitingForApproval?: boolean;
   /** M4 (12B.6): custom field filters, fieldId → criterion (shared `matchesFieldFilter`). */
   fields?: Record<string, FieldFilterCriterion>;
 };
@@ -115,6 +119,7 @@ export function countActiveFilters(f: BoardFilters): number {
   n += f.tagIds.length;
   n += f.quick.length;
   if ((f.assigneeIds ?? []).length > 0) n += 1;
+  if (f.waitingForApproval) n += 1;
   n += Object.keys(f.fields ?? {}).length;
   return n;
 }
@@ -155,7 +160,10 @@ function normalise(text: string): string {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
-/** True when the task passes the filters, the quick chips and the in-project search text. */
+/**
+ * True when the task passes the filters, the quick chips and the in-project search text. `project`
+ * says who approves (KD-91).
+ */
 export function matchesFilters(
   task: TaskDoc,
   f: BoardFilters,
@@ -163,8 +171,10 @@ export function matchesFilters(
   search = '',
   projectKey = '',
   fieldDefs?: FieldDefs,
+  project?: ProjectForApprover | null,
 ): boolean {
   if (!f.categories.includes(task.statusCategory)) return false;
+  if (f.waitingForApproval && !isWaitingForApproval(task, project)) return false;
   const fieldFilters = Object.entries(f.fields ?? {});
   if (fieldFilters.length) {
     const today = todayKeysOf(nowMs);
@@ -305,6 +315,7 @@ export function groupByColumn(
   search = '',
   projectKey = '',
   fieldDefs?: FieldDefs,
+  project?: ProjectForApprover | null,
 ): BoardColumn[] {
   const known = new Set(columns.map((c) => c.id));
   const buckets = new Map<string, TaskDoc[]>(columns.map((c) => [c.id, []]));
@@ -315,7 +326,7 @@ export function groupByColumn(
       : (firstColumnOf(columns, task.statusCategory)?.id ?? columns[0]?.id);
     if (!columnId) continue;
     totals.set(columnId, (totals.get(columnId) ?? 0) + 1);
-    if (matchesFilters(task, f, nowMs, search, projectKey, fieldDefs))
+    if (matchesFilters(task, f, nowMs, search, projectKey, fieldDefs, project))
       buckets.get(columnId)?.push(task);
   }
   return columns.map((column) => ({

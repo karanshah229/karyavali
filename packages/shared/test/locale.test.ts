@@ -20,9 +20,11 @@ const content: DigestContent = {
   dateKey: '2026-12-05',
   dueToday: 3,
   overdue: 1,
+  approvals: 0,
   updates: 5,
   overdueTitles: ['Pay rent'],
   todayTitles: ['Call electrician', 'Buy router', 'Fix tap'],
+  approvalTitles: [],
   empty: false,
 };
 
@@ -99,7 +101,24 @@ describe('daily summary text per language', () => {
       title: '1 Änderung gestern',
       body: 'Öffne den Eingang, um alles zu sehen.',
     });
-    expect(digestCounts({ dueToday: 0, overdue: 0, updates: 2 }, 'fr')).toBe('2 mises à jour hier');
+    expect(digestCounts({ dueToday: 0, overdue: 0, approvals: 0, updates: 2 }, 'fr')).toBe(
+      '2 mises à jour hier',
+    );
+  });
+
+  it('names what waits for approval, after the own tasks (KD-91)', () => {
+    const c = { ...content, approvals: 2, approvalTitles: ['Paint', 'Clean'] };
+    expect(digestCounts(c)).toBe('3 due today, 1 overdue, 2 to approve, 5 updates yesterday');
+    expect(digestExcerpt(c)?.split('\n')).toEqual([
+      'Overdue: Pay rent',
+      'Today: Call electrician, Buy router and 1 more',
+      'To approve: Paint and Clean',
+    ]);
+    const only = { ...c, dueToday: 0, overdue: 0, todayTitles: [], overdueTitles: [] };
+    expect(digestPushText(only)).toEqual({ title: '2 to approve', body: 'Paint and Clean' });
+    expect(digestPushText(only, 'de').title).toBe('2 freizugeben');
+    expect(digestExcerpt(only, 'fr')).toBe('À approuver : Paint et Clean');
+    expect(digestCounts(only, 'hi')).toBe('2 मंज़ूरी के लिए, कल के 5 अपडेट');
   });
 
   it('every language has every text with the same placeholders', () => {

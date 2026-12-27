@@ -1,3 +1,5 @@
+import { isTaskComplete } from '@karyavali/shared';
+
 import { taskDueMs } from '@/data/dates';
 import { millis } from '@/data/mappers';
 import type { TaskDoc } from '@/data/types';
@@ -14,8 +16,11 @@ import { formatMonthYear } from '@/i18n/format';
 
 import { myTasksStrings as M } from '../strings';
 
-/** `not_created` (KD-76): tasks other people created and assigned to me. */
-export type ShowFilter = 'mine' | 'created' | 'not_created';
+/**
+ * `not_created` (KD-76): tasks other people created and assigned to me. `to_approve` (KD-91): tasks
+ * that wait for my approval, whoever they are assigned to; the caller passes those as `tasks`.
+ */
+export type ShowFilter = 'mine' | 'created' | 'not_created' | 'to_approve';
 export type GroupBy = 'due' | 'project';
 export type SortBy = 'due' | 'priority';
 
@@ -104,11 +109,13 @@ export function matchesMyTasksSearch(
 
 /**
  * M2 "Waiting on others" (12.4.2, 12.15): an open Everyone completes task with 2+ assignees where
- * my part is done.
+ * my part is done and someone else's is not.
  */
 export function isWaitingOnOthers(t: TaskDoc, pid: string | null): boolean {
   if (!pid || t.statusCategory === 'done' || t.completion?.mode !== 'all') return false;
   const assignees = new Set(t.assigneeIds ?? []);
+  // Finished by all: it waits for its approver (`waitsForApprover`), who may be me.
+  if (isTaskComplete(t.completion, [...assignees])) return false;
   return assignees.size >= 2 && assignees.has(pid) && pid in (t.completion.doneBy ?? {});
 }
 
@@ -163,7 +170,7 @@ function pushSection(
 }
 
 function showMatches(show: ShowFilter, createdByMe: boolean): boolean {
-  return show === 'mine' || createdByMe === (show === 'created');
+  return show === 'mine' || show === 'to_approve' || createdByMe === (show === 'created');
 }
 
 /**
@@ -313,17 +320,26 @@ export function myTasksEmptyState(
   items: readonly MyTasksItem[],
   options: MyTasksOptions,
   searching = false,
-): 'firstRun' | 'allDone' | 'noneCreated' | 'noneFromOthers' | 'noMatch' | 'noneFiltered' | null {
+):
+  | 'firstRun'
+  | 'allDone'
+  | 'noneCreated'
+  | 'noneFromOthers'
+  | 'noneToApprove'
+  | 'noMatch'
+  | 'noneFiltered'
+  | null {
   if (items.some((i) => i.type === 'waiting')) return null;
   // A collapsed section (F-4a) still counts as content.
   if (items.some((i) => i.type === 'header')) return null;
   if (items.some((i) => i.type === 'task' && i.section !== 'completed')) return null;
-  if (tasks.length === 0) return 'firstRun';
+  if (tasks.length === 0) return options.show === 'to_approve' ? 'noneToApprove' : 'firstRun';
   // KD-90: also while searching, as either can be what hides the tasks.
   if (countPicks(options) > 0) return 'noneFiltered';
   if (searching) return 'noMatch';
   if (options.show === 'created') return 'noneCreated';
   if (options.show === 'not_created') return 'noneFromOthers';
+  if (options.show === 'to_approve') return 'noneToApprove';
   return 'allDone';
 }
 

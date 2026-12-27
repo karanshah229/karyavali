@@ -32,7 +32,7 @@ type FilterProps = {
 
 /**
  * My Tasks Filter sheet (F-4b, D12/D13; ux-spec T1; KD-10.7 `OptionsSheet`): saved filters at the
- * top, then Show (Mine / Created by me), Project and People (KD-90) and Completion. Completion is the same radio group as the
+ * top, then Show (Mine / Created by me / Not created by me / Waiting for my approval), Project and People (KD-90) and Completion. Completion is the same radio group as the
  * project and Search filters (audit P17): "Not done" (default: open tasks, today's completed
  * folded away) or "All" (every completed task too, the former "Show completed" switch). Changes
  * apply live; footer Reset · Save filter · Show.
@@ -81,6 +81,11 @@ export function MyTasksFilterSheet({
             key: 'not_created',
             label: M.options.notCreated,
             testID: TestIds.myTasksList.show('not_created'),
+          },
+          {
+            key: 'to_approve',
+            label: M.options.toApprove,
+            testID: TestIds.myTasksList.show('to_approve'),
           },
         ]}
         value={options.show}

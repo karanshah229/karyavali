@@ -13,7 +13,8 @@
  *
  * What it counts (in the person's zone): open tasks due today or overdue that
  * are theirs (assigned, or unassigned and created by them; task-only tasks
- * included; Linked tasks never), and yesterday's Inbox rows still unread.
+ * included; Linked tasks never), tasks that wait for their approval, whatever the due date (KD-91),
+ * and yesterday's Inbox rows still unread.
  */
 import { serverTimeOr, type ServerTimeMarker } from './contracts';
 import {
@@ -117,9 +118,12 @@ export interface DigestContent {
   dateKey: string;
   dueToday: number;
   overdue: number;
+  /** Tasks that wait for this person's approval. */
+  approvals: number;
   updates: number;
   overdueTitles: string[];
   todayTitles: string[];
+  approvalTitles: string[];
   empty: boolean;
 }
 
@@ -135,6 +139,8 @@ function dayOf(t: DigestTask, timeZone: string): Ymd | null {
  */
 export function planDigest(input: {
   tasks: readonly DigestTask[];
+  /** Titles of the tasks that wait for their approval, in the order to name them. */
+  approvals?: readonly string[];
   unreadYesterday: number;
   nowMs: number;
   timeZone: string;
@@ -152,14 +158,17 @@ export function planDigest(input: {
   overdue.sort((a, b) => a.dueAtMs - b.dueAtMs);
   dueToday.sort((a, b) => Number(b.dueHasTime) - Number(a.dueHasTime) || a.dueAtMs - b.dueAtMs);
   const updates = Math.max(0, Math.floor(input.unreadYesterday));
+  const approvals = input.approvals ?? [];
   return {
     dateKey: ymdKey(today),
     dueToday: dueToday.length,
     overdue: overdue.length,
+    approvals: approvals.length,
     updates,
     overdueTitles: overdue.map((t) => t.title).slice(0, 10),
     todayTitles: dueToday.map((t) => t.title).slice(0, 10),
-    empty: dueToday.length === 0 && overdue.length === 0 && updates === 0,
+    approvalTitles: approvals.slice(0, 10),
+    empty: dueToday.length + overdue.length + approvals.length + updates === 0,
   };
 }
 
@@ -169,11 +178,13 @@ export const DIGEST_TEXT: Record<
   {
     dueToday: PluralForms;
     overdue: PluralForms;
+    approvals: PluralForms;
     updates: PluralForms;
     and: string;
     andMore: PluralForms;
     overdueLine: string;
     todayLine: string;
+    approveLine: string;
     catchUp: string;
     sentence: string;
   }
@@ -181,44 +192,52 @@ export const DIGEST_TEXT: Record<
   en: {
     dueToday: { other: '{n} due today' },
     overdue: { other: '{n} overdue' },
+    approvals: { other: '{n} to approve' },
     updates: { one: '{n} update yesterday', other: '{n} updates yesterday' },
     and: '{list} and {last}',
     andMore: { other: '{list} and {n} more' },
     overdueLine: 'Overdue: {names}',
     todayLine: 'Today: {names}',
+    approveLine: 'To approve: {names}',
     catchUp: 'Open your Inbox to catch up.',
     sentence: 'Your day: {counts}',
   },
   hi: {
     dueToday: { one: 'आज का {n} काम', other: 'आज के {n} काम' },
     overdue: { other: '{n} बकाया' },
+    approvals: { other: '{n} मंज़ूरी के लिए' },
     updates: { one: 'कल का {n} अपडेट', other: 'कल के {n} अपडेट' },
     and: '{list} और {last}',
     andMore: { other: '{list} और {n} अन्य' },
     overdueLine: 'बकाया: {names}',
     todayLine: 'आज: {names}',
+    approveLine: 'मंज़ूरी के लिए: {names}',
     catchUp: 'सब देखने के लिए इनबॉक्स खोलें।',
     sentence: 'आपका दिन: {counts}',
   },
   fr: {
     dueToday: { other: "{n} pour aujourd'hui" },
     overdue: { other: '{n} en retard' },
+    approvals: { other: '{n} à approuver' },
     updates: { one: '{n} mise à jour hier', other: '{n} mises à jour hier' },
     and: '{list} et {last}',
     andMore: { one: '{list} et {n} autre', other: '{list} et {n} autres' },
     overdueLine: 'En retard : {names}',
     todayLine: "Aujourd'hui : {names}",
+    approveLine: 'À approuver : {names}',
     catchUp: 'Ouvrez la boîte de réception pour tout voir.',
     sentence: 'Votre journée : {counts}',
   },
   de: {
     dueToday: { other: '{n} heute fällig' },
     overdue: { other: '{n} überfällig' },
+    approvals: { other: '{n} freizugeben' },
     updates: { one: '{n} Änderung gestern', other: '{n} Änderungen gestern' },
     and: '{list} und {last}',
     andMore: { other: '{list} und {n} weitere' },
     overdueLine: 'Überfällig: {names}',
     todayLine: 'Heute: {names}',
+    approveLine: 'Freizugeben: {names}',
     catchUp: 'Öffne den Eingang, um alles zu sehen.',
     sentence: 'Dein Tag: {counts}',
   },
@@ -236,20 +255,24 @@ function names(titles: readonly string[], total: number, locale: Locale, shown =
   return pluralText(locale, rest, t.andMore, { list: head.join(', ') });
 }
 
-/** "3 due today, 2 overdue, 5 updates yesterday" (parts at zero left out). */
+/** "3 due today, 2 overdue, 1 to approve, 5 updates yesterday" (parts at zero left out). */
 export function digestCounts(
-  c: Pick<DigestContent, 'dueToday' | 'overdue' | 'updates'>,
+  c: Pick<DigestContent, 'dueToday' | 'overdue' | 'approvals' | 'updates'>,
   locale: Locale = DEFAULT_LOCALE,
 ): string {
   const t = DIGEST_TEXT[locale];
   const parts: string[] = [];
   if (c.dueToday) parts.push(pluralText(locale, c.dueToday, t.dueToday));
   if (c.overdue) parts.push(pluralText(locale, c.overdue, t.overdue));
+  if (c.approvals) parts.push(pluralText(locale, c.approvals, t.approvals));
   if (c.updates) parts.push(pluralText(locale, c.updates, t.updates));
   return parts.join(', ');
 }
 
-/** Inbox excerpt, up to 2 lines: "Overdue: Pay rent" / "Today: Buy router, Call electrician and 1 more". */
+/**
+ * Inbox excerpt, up to 3 lines: "Overdue: Pay rent" / "Today: Buy router, Call electrician and 1
+ * more" / "To approve: Paint the wall".
+ */
 export function digestExcerpt(c: DigestContent, locale: Locale = DEFAULT_LOCALE): string | null {
   const t = DIGEST_TEXT[locale];
   const lines: string[] = [];
@@ -257,6 +280,10 @@ export function digestExcerpt(c: DigestContent, locale: Locale = DEFAULT_LOCALE)
     lines.push(fillTemplate(t.overdueLine, { names: names(c.overdueTitles, c.overdue, locale) }));
   if (c.dueToday)
     lines.push(fillTemplate(t.todayLine, { names: names(c.todayTitles, c.dueToday, locale) }));
+  if (c.approvals)
+    lines.push(
+      fillTemplate(t.approveLine, { names: names(c.approvalTitles, c.approvals, locale) }),
+    );
   return lines.length ? lines.join('\n') : null;
 }
 
@@ -265,14 +292,14 @@ export function digestPushText(
   c: DigestContent,
   locale: Locale = DEFAULT_LOCALE,
 ): { title: string; body: string } {
-  const due = c.dueToday + c.overdue;
-  if (due === 0)
+  const total = c.dueToday + c.overdue + c.approvals;
+  if (total === 0)
     return {
       title: pluralText(locale, c.updates, DIGEST_TEXT[locale].updates),
       body: DIGEST_TEXT[locale].catchUp,
     };
-  const title = digestCounts({ dueToday: c.dueToday, overdue: c.overdue, updates: 0 }, locale);
-  return { title, body: names([...c.todayTitles, ...c.overdueTitles], due, locale) };
+  const titles = [...c.todayTitles, ...c.overdueTitles, ...c.approvalTitles];
+  return { title: digestCounts({ ...c, updates: 0 }, locale), body: names(titles, total, locale) };
 }
 
 /** Inbox sentence: "Your day: 3 due today, 2 overdue, 5 updates yesterday". */

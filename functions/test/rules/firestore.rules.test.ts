@@ -22,7 +22,7 @@ import {
   writeBatch,
   type Firestore,
 } from 'firebase/firestore';
-import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   addChecklistItem,
   buildNewProject,
@@ -385,6 +385,34 @@ describe('tasks', () => {
       ),
     );
     await assertFails(getDocs(collectionGroup(as('carol'), 'tasks')));
+  });
+
+  it('KD-91: one query finds what waits for my approval, and only for me', async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore() as unknown as Firestore;
+      await updateDoc(doc(db, 'projects/P/tasks/T1'), { waitingFor: 'bob' });
+    });
+    const waitingFor = (reader: string, pid: string) =>
+      getDocs(query(collectionGroup(as(reader), 'tasks'), where('waitingFor', '==', pid)));
+    expect((await assertSucceeds(waitingFor('bob', 'bob'))).size).toBe(1);
+    expect((await assertSucceeds(waitingFor('mallory', 'mallory'))).size).toBe(0);
+    await assertFails(waitingFor('mallory', 'bob'));
+    // Nobody writes it: the Function keeps it.
+    for (const waiting of ['alice', null])
+      await assertFails(
+        updateDoc(doc(as('alice'), 'projects/P/tasks/T1'), {
+          waitingFor: waiting,
+          lastModifiedBy: 'alice',
+          updatedAt: serverTimestamp(),
+        }),
+      );
+    await assertSucceeds(
+      updateDoc(doc(as('alice'), 'projects/P/tasks/T1'), {
+        title: 'Still editable',
+        lastModifiedBy: 'alice',
+        updatedAt: serverTimestamp(),
+      }),
+    );
   });
 
   it('owner and member create; viewer and outsiders cannot', async () => {

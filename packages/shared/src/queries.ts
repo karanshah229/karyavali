@@ -150,6 +150,12 @@ export const TASK_QUERIES = {
     ],
     orderBy: [['updatedAt', 'desc']],
   },
+  /** KD-91 "Waiting for my approval" and the daily summary: param = my pid. Of every project. */
+  waitingForMe: {
+    scope: 'collectionGroup',
+    where: [['waitingFor', '==', PARAM]],
+    orderBy: [],
+  },
 } as const satisfies Record<string, QueryShape>;
 
 export type TaskQueryName = keyof typeof TASK_QUERIES;

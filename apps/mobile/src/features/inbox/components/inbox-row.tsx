@@ -188,7 +188,11 @@ export const InboxRow = React.memo(function InboxRow({
             ))}
           </Text>
           {excerpt ? (
-            <Text variant="footnote" className="text-muted-foreground" numberOfLines={2}>
+            <Text
+              variant="footnote"
+              className="text-muted-foreground"
+              numberOfLines={digest ? 3 : 2}
+            >
               {excerpt}
             </Text>
           ) : null}

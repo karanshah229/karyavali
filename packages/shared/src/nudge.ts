@@ -69,16 +69,19 @@ export type NudgeTask = {
   archived?: boolean | null;
   deletedAt?: unknown;
   movedTo?: unknown;
-  /** KD-94: it waits for its approver (`isWaitingForApproval`), so nobody has work left on it. */
-  waiting?: boolean;
+  /**
+   * KD-91: it waits for this person's approval (`waitingApprover`). Nobody has work left on it, so
+   * a nudge goes to them.
+   */
+  waitingFor?: PersonId | null;
 };
 
 /**
  * Who a nudge is for: the task's assignees except the caller and anyone who has already marked
- * their part done (Everyone completes). Dormant people are filtered by the caller.
+ * their part done (Everyone completes); the approver of a task that waits for them. Dormant people are filtered by the caller.
  */
 export function nudgeTargets(task: NudgeTask, callerId: PersonId): PersonId[] {
-  if (task.waiting) return [];
+  if (task.waitingFor) return task.waitingFor === callerId ? [] : [task.waitingFor];
   const done = task.completion?.doneBy ?? {};
   return [...new Set(task.assigneeIds)].filter((id) => id && id !== callerId && !(id in done));
 }

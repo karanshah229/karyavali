@@ -288,7 +288,7 @@ Function-maintained projection `{name, key, color, avatar, columns, tags, delete
 ### Approver (KD-94)
 
 - **Who:** `approverOf(task, project)` in `packages/shared/src/approver.ts`: task, then project, then `ownerApprover`; the nearest that says something wins, `'none'` included. `decidingApprover` gives the project's Owner while the named person can't approve (not a member, a Viewer, pending).
-- **Waiting is not stored.** A task waits when its completion is complete by its mode, it has an approver and it is not in a Done status (`isWaitingForApproval`). Everyone else finishes by writing their own `doneBy`; `planCompletionResolution` doesn't move the task to Done then.
+- **Waiting is not a state of its own.** A task waits when its completion is complete by its mode, it has an approver and it is not in a Done status (`isWaitingForApproval`). Everyone else finishes by writing their own `doneBy`; `planCompletionResolution` doesn't move the task to Done then.
 - **Rules:** entering a done `statusCategory` is for `mayFinish` on the task and project as they were before the write; `sentBack` too. Creating a task straight in Done is checked the same way. The approver can't be chosen while creating: with those checks too, the fullest task would be over the limit of 1,000 expressions.
 - **`onTaskWrite`** puts a task back that someone who isn't the approver got into a Done status under another type, or into a deleted one whose tasks go to such a status (no History, no notifications), clears `sentBack` when the task is done, and clears all parts when a task with an approver leaves Done.
 - **A changed approver** (chosen, or the person joined, left or got another role) is settled by `approval/service.ts` `settleApprover`: waiting tasks go to whoever approves now, in one Inbox row, or become done when nobody does. `cannotApprove` is kept by `syncMemberIds`; missing means nobody is noted yet.
@@ -296,7 +296,16 @@ Function-maintained projection `{name, key, color, avatar, columns, tags, delete
 - **Copies and repeats** keep the task's own choice. Exception: subtasks copied along by a single Make a copy follow the project, because the app doesn't say what each was copied from (copying in bulk keeps theirs). In another project it is dropped: that project's approver counts.
 - **Moving to another project** is refused (`moveTask`, bulk) except for the approver and the project's Owner. Rule actions that would finish a task are skipped with `needs_approval`.
 - **History:** task `approver_changed`, `sent_back`, `completed_by` with `meta.waitingFor`, `status_moved` with `meta.approved`. Project `approver_changed`.
-- **Inbox:** `approval_asked`, `approval_asked_tasks`, `approver_changed` (Assignments switch), `sent_back` (Status switch); `completed` and `completed_tasks` with `meta.approved`. Reminders, the daily summary and Nudge leave waiting tasks out.
+- **Inbox:** `approval_asked`, `approval_asked_tasks`, `approver_changed` (Assignments switch), `sent_back` (Status switch); `completed` and `completed_tasks` with `meta.approved`. Reminders leave waiting tasks out; the daily summary and Nudge turn to the approver (below).
+
+### Finding what waits (KD-91)
+
+- **`tasks.waitingFor`** (server-only person id; absent when the task waits for nobody, is archived or deleted) is there only to find tasks: one collection-group query `waitingFor == me` instead of one per project. `completion.doneBy` stays the truth, and every reader checks the task again with `waitingApprover(task, project)`, so a value that is late shows nothing wrong.
+- **Kept by** `onTaskWrite` (with the other derived fields) and `settleApprover` when who approves changes, or when a project first notes who can't approve. Not in History, no notifications. Tasks that waited before: `functions/scripts/waiting-backfill.mjs`, once after the release of the Functions.
+- **Rules:** clients can't write it; the group read of tasks also accepts `waitingFor == me`.
+- **Used by** the daily summary (`meta.approvals`, at most 500 read) and one listener in My Tasks, only while "Waiting for my approval" is chosen. The filter in a project works on the tasks already there and doesn't need the field.
+- **Nudge:** `nudgeTargets` gives the approver of a waiting task. `nudged` and `nudged_tasks` have `meta.toApprove` when all tasks in the row wait for the reader; a list with any of them has `taskList: true`.
+- **Saved filters:** `query.waitingForApproval` (project and My Tasks).
 
 ### Needs a photo (KD-91)
 
@@ -516,6 +525,7 @@ RTDB key `presenceKey(projectId, taskId)` = `{projectId}__{taskId}` (project-sco
 | `tasks` field override `source.taskId`, `source.projectId` (+ collection-group ascending) | Linked tasks of an original / of a project |
 | `pins` field override `taskId` (+ collection-group ascending) | pins move with a moved task |
 | `tasks` (group): `responsibleIds` CONTAINS, `archived`, `deletedAt`, `statusCategory`, `dueAt` | daily summary |
+| `tasks` field override `waitingFor` (+ collection-group ascending) | what waits for one approver (KD-91) |
 | `inbox`: `readAt`, `createdAt` | daily summary "updates yesterday" |
 | `timeLogs`: `workDate` desc, `createdAt` desc | T20 entries (`M3_SUB_QUERIES.timeLogs`) |
 

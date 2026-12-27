@@ -147,6 +147,7 @@ export const hi: Translation<BoardStrings> = {
     },
     completionTitle: 'पूरा होना',
     completion: { all: 'सभी', not_done: 'पूरे नहीं', done: 'पूरे' },
+    approvalTitle: 'मंज़ूरी',
     priority: 'प्राथमिकता',
     due: 'अंतिम तिथि',
     dueOptions: {

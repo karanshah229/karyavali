@@ -13,6 +13,7 @@ import {
   mayMoveOut,
   moveTask,
   NO_APPROVER,
+  nudgeBlocker,
   nudgeTargets,
   planBulk,
   planBulkMove,
@@ -23,6 +24,7 @@ import {
   setAccountApprover,
   setTaskApprover,
   updateProjectSettings,
+  waitingApprover,
   type BulkItem,
   type Completion,
   type Role,
@@ -111,9 +113,19 @@ describe('waiting', () => {
     };
     expect(isWaitingForApproval(task(both), project)).toBe(false);
   });
-  it('has nobody left to nudge', () => {
-    const t = { ...finished({ assigneeIds: ['asha', 'ravi'] }), waiting: true };
-    expect(nudgeTargets(t, 'owner')).toEqual([]);
+  it('waits for the person who decides: the Owner while the named one cannot', () => {
+    expect(waitingApprover(finished(), project)).toBe('ravi');
+    expect(waitingApprover(finished(), { ...project, cannotApprove: ['ravi'] })).toBe('owner');
+    expect(waitingApprover(task(), project)).toBeNull();
+    expect(waitingApprover(finished({ statusCategory: 'done' }), project)).toBeNull();
+  });
+  it('a nudge goes to the approver, not to the assignees (KD-91)', () => {
+    const t = { ...finished({ assigneeIds: ['asha', 'dev'] }), waitingFor: 'ravi' };
+    expect(nudgeTargets(t, 'owner')).toEqual(['ravi']);
+    expect(nudgeTargets(t, 'asha')).toEqual(['ravi']);
+    expect(nudgeTargets(t, 'ravi')).toEqual([]);
+    expect(nudgeBlocker(t, 'asha', null)).toBeNull();
+    expect(nudgeBlocker(t, 'ravi', 'member')).toBe('no_assignees');
   });
 });
 
@@ -276,16 +288,15 @@ describe('several tasks at once', () => {
     expect(planBulkMove([item({}, 'owner')], { pid: 'owner' }).change).toHaveLength(1);
     expect(mayMoveOut(task(), project, 'ravi')).toBe(true);
   });
-  it('nudges nobody about a task that waits', () => {
-    const plan = planBulkNudge(
-      [item({ assigneeIds: ['asha', 'x'], completion: { mode: 'any', doneBy: { asha: 1 } } })],
-      {
-        pid: 'owner',
-        isOnApp: () => true,
-        nudgedToday: new Set(),
-      },
-    );
-    expect(plan.skipped).toMatchObject([{ reason: 'nobody_to_nudge' }]);
+  it('nudges the approver about a task that waits, and skips it for them (KD-91)', () => {
+    const waits = item({
+      assigneeIds: ['asha', 'x'],
+      completion: { mode: 'any', doneBy: { asha: 1 } },
+    });
+    const plan = (pid: string) =>
+      planBulkNudge([waits], { pid, isOnApp: () => true, nudgedToday: new Set() });
+    expect([...plan('owner').recipients.keys()]).toEqual(['ravi']);
+    expect(plan('ravi').skipped).toMatchObject([{ reason: 'nobody_to_nudge' }]);
   });
 });
 

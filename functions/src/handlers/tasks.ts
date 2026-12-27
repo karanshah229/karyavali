@@ -58,6 +58,7 @@ import {
   leavesTypeAlone,
   refusedFinish,
   reopenedComplete,
+  waitingForOf,
 } from '../approval/plan';
 import { photoFixes } from '../photos/plan';
 import { requirePid } from './people';
@@ -450,6 +451,17 @@ interface FixInfo {
 
 /** The task's derived fields that are missing or wrong. */
 function ownFields(info: FixInfo, task: Doc, parent: ParentInfo | null): Doc {
+  const own = fixesOf(info, task, parent);
+  // KD-91: whose approval it waits for. What is put right here first can change that, and that
+  // write comes back as an event of its own.
+  if (Object.keys(own).some((k) => k === 'statusCategory' || k.startsWith('completion.')))
+    return own;
+  const want = waitingForOf(task, info.ctx.approval ?? {});
+  if (want === (task.waitingFor ?? null)) return own;
+  return { ...own, waitingFor: want ?? FieldValue.delete() };
+}
+
+function fixesOf(info: FixInfo, task: Doc, parent: ParentInfo | null): Doc {
   const { taskId, before, after, project, refused } = info;
   const approval = info.ctx.approval ?? {};
   const now = FieldValue.serverTimestamp();

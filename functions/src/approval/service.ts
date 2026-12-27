@@ -1,6 +1,12 @@
 /** KD-94 Approver: Firestore work when the approver of a whole project changes. */
 import { logger } from 'firebase-functions';
-import { FieldValue, type DocumentSnapshot, type Firestore } from 'firebase-admin/firestore';
+import {
+  FieldValue,
+  type CollectionReference,
+  type DocumentSnapshot,
+  type Firestore,
+  type Query,
+} from 'firebase-admin/firestore';
 import {
   approverOf,
   COL,
@@ -9,6 +15,7 @@ import {
   paths,
   sortColumns,
   type InboxMeta,
+  type ProjectForApprover,
 } from '@karyavali/shared';
 import type { NotifyEvent } from '../notify/plan';
 import { writeTaskList } from '../notify/bulk';
@@ -23,6 +30,7 @@ import {
   completionOf,
   handover,
   taskForApprover,
+  waitingForOf,
 } from './plan';
 
 type Doc = Record<string, unknown>;
@@ -39,8 +47,8 @@ export const APPROVER_FIELDS = [
 /**
  * Who approves changed for a project: another person was chosen, or the one named joined, left or
  * got another role. Waiting tasks go to whoever approves now, in one Inbox row; without an approver
- * they become done (the app asked first). Safe to repeat: rows are named after the event, and a
- * task that is done, or whose choice says otherwise, is left alone.
+ * they become done (the app asked first), and `waitingFor` follows. Safe to repeat: rows are named
+ * after the event, and a task that is done, or whose choice says otherwise, is left alone.
  */
 export async function settleApprover(
   db: Firestore,
@@ -62,13 +70,8 @@ export async function settleApprover(
   const now = approvalOf(input.after);
   const current = approvalOf(project);
   const tasks = db.collection(`${paths.project(projectId)}/${COL.tasks}`);
-  // Without an approver for the whole project, only tasks that name one themselves can wait.
   const everywhere = approverOf(null, was) ?? approverOf(null, now);
-  const open = await (
-    everywhere
-      ? tasks.where('statusCategory', 'in', ['open', 'in_progress'])
-      : tasks.where('approver', '>', '')
-  ).get();
+  const open = await mayWait(tasks, !!everywhere).get();
   const waiting = new Map<string, DocumentSnapshot[]>();
   const finished: DocumentSnapshot[] = [];
   for (const d of open.docs) {
@@ -80,7 +83,14 @@ export async function settleApprover(
     if (next === 'complete') finished.push(d);
     else if (next) waiting.set(next.to, [...(waiting.get(next.to) ?? []), d]);
   }
-  await complete(db, { projectId, project, actorId, eventId }, finished);
+  const completed = await complete(db, { projectId, project, actorId, eventId }, finished);
+  // What was completed just now is settled by its own write.
+  const done = new Set(completed ? finished.map((d) => d.id) : []);
+  await storeWaitingFor(
+    db,
+    open.docs.filter((d) => !done.has(d.id)),
+    current,
+  );
 
   const decides = decidingApprover(null, now);
   if (
@@ -122,13 +132,49 @@ export async function settleApprover(
     logger.info('approver changed', { projectId, done: finished.length, told: events.length });
 }
 
+/**
+ * Keeps `Task.waitingFor` right on these tasks. onTaskWrite does it when a task changes; this is for
+ * when who approves changes instead. A task that changes meanwhile is put right by its own event.
+ */
+export async function storeWaitingFor(
+  db: Firestore,
+  tasks: readonly DocumentSnapshot[],
+  project: ProjectForApprover,
+): Promise<number> {
+  const wrong = tasks.flatMap((d) => {
+    const want = waitingForOf(d.data() ?? {}, project);
+    return want === (d.get('waitingFor') ?? null) ? [] : [{ ref: d.ref, want }];
+  });
+  for (let i = 0; i < wrong.length; i += 400) {
+    const batch = db.batch();
+    for (const { ref, want } of wrong.slice(i, i + 400))
+      batch.update(ref, { waitingFor: want ?? FieldValue.delete() });
+    await batch.commit();
+  }
+  return wrong.length;
+}
+
+/** Tasks that can wait: without an approver for the whole project only those that name one. */
+export const mayWait = (tasks: CollectionReference, everywhere: boolean): Query =>
+  everywhere
+    ? tasks.where('statusCategory', 'in', ['open', 'in_progress'])
+    : tasks.where('approver', '>', '');
+
+/** `storeWaitingFor` for a whole project, as it is now. */
+export async function settleWaitingFor(db: Firestore, projectId: string): Promise<void> {
+  const ref = db.doc(paths.project(projectId));
+  const approval = approvalOf((await ref.get()).data());
+  const { docs } = await mayWait(ref.collection(COL.tasks), !!approverOf(null, approval)).get();
+  await storeWaitingFor(db, docs, approval);
+}
+
 async function complete(
   db: Firestore,
   info: { projectId: string; project: Doc; actorId: string | null; eventId: string },
   tasks: readonly DocumentSnapshot[],
-): Promise<void> {
+): Promise<boolean> {
   const done = sortColumns(projectInfo(info.project).columns).find((c) => c.category === 'done');
-  if (!done) return;
+  if (!done) return false;
   const serverWrite = bulkStamp(APPROVER_REMOVED, info.eventId);
   for (const d of tasks)
     await db.runTransaction(async (tx) => {
@@ -147,6 +193,7 @@ async function complete(
         ...(info.actorId ? { lastModifiedBy: info.actorId } : {}),
       });
     });
+  return true;
 }
 
 /** Someone else takes a person's place as approver of single tasks (new number, deleted account). */

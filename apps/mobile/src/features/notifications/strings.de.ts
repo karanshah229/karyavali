@@ -53,7 +53,8 @@ export const de: Translation<NotificationStrings> = {
     subtitle: 'Jeden Morgen: was fällig ist, was überfällig ist und was sich gestern geändert hat',
     time: 'Uhrzeit',
     timeLabel: 'Uhrzeit der Tagesübersicht, {time}',
-    footnote: 'Entfällt an Tagen ohne Fälliges und ohne Änderungen.',
+    footnote:
+      'Entfällt an Tagen, an denen nichts fällig oder freizugeben ist und sich nichts geändert hat.',
     channel: 'Tagesübersicht',
   },
   footer: 'Alles erscheint weiterhin in deinem Eingang.',

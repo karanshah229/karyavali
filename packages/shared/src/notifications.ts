@@ -219,6 +219,8 @@ export interface InboxMeta {
   taskList?: boolean | null;
   /** KD-94 completed, completed_tasks: they waited for approval, and this approved them. */
   approved?: boolean | null;
+  /** KD-91 nudged, nudged_tasks: they wait for your approval (all of them). */
+  toApprove?: boolean | null;
   /** KD-94 approver_changed: named on an account, for this many projects (`projectName` is one). */
   projectCount?: number | null;
   /** number_changed (app-written): the person and numbers, own contact only. */
@@ -239,6 +241,8 @@ export interface InboxMeta {
   dueToday?: number | null;
   overdue?: number | null;
   updates?: number | null;
+  /** KD-91: tasks that wait for your approval. */
+  approvals?: number | null;
   overdueTitles?: string[] | null;
   todayTitles?: string[] | null;
   dateKey?: string | null;
@@ -474,6 +478,9 @@ export const INBOX_SENTENCES = {
   // KD-61 (tasks of several projects)
   nudged_tasks_mixed: '{actor} nudged you about {n} tasks',
   nudged_tasks_one: '{actor} nudged you about {task} in {project}',
+  // KD-91 (meta.toApprove: they wait for your approval)
+  nudged_approve: '{actor} nudged you to approve {task}',
+  nudged_approve_tasks: '{actor} nudged you to approve {n} tasks',
   // KD-48 (one row per person, however many tasks)
   status_moved_tasks: '{actor} moved {n} tasks to {status}',
   status_moved_tasks_mixed: '{actor} changed the Status of {n} tasks',

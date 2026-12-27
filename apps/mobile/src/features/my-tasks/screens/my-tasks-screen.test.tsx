@@ -79,6 +79,7 @@ jest.mock('@/components/ui/action-sheet', () => ({
 }));
 jest.mock('@/data', () => ({
   useMyTasks: jest.fn(),
+  useTasksWaitingForMe: jest.fn(() => ({ data: [], loading: false, error: null })),
   useAllProjects: jest.fn(),
   useProjectCards: jest.fn(() => ({ data: [], loading: false, error: null })),
   projectCardAsProject: jest.fn(),
@@ -114,6 +115,70 @@ beforeEach(() => {
   useMyTasksOptions.setState({ ...DEFAULT_OPTIONS, collapsed: {}, picks: {} });
   mockSaved.all = [];
   mockSaved.place = [];
+});
+
+describe('Waiting for my approval (KD-91)', () => {
+  const finished = {
+    assigneeIds: ['amit'],
+    completion: { mode: 'any' as const, doneBy: { amit: ts(1) } },
+  };
+  const ask = (tasks: ReturnType<typeof makeTask>[], approver = 'me') => {
+    setup([makeTask({ id: 'mine', title: 'Mine' })]);
+    m.useAllProjects.mockReturnValue({
+      data: [{ ...project, approver, memberIds: ['me', 'amit'] }],
+      loading: false,
+      error: null,
+    });
+    m.useTasksWaitingForMe.mockReturnValue({ data: tasks, loading: false, error: null });
+  };
+
+  it('is listened to only when it is chosen, and shows what I can approve', async () => {
+    ask([
+      makeTask({ id: 'w', title: 'Paint', ...finished }),
+      // The Function has not caught up: approved, and sent back.
+      makeTask({ id: 'x', title: 'Approved', ...finished, statusCategory: 'done' }),
+      makeTask({ id: 'y', title: 'Sent back', assigneeIds: ['amit'] }),
+    ]);
+    const view = await render(<MyTasksScreen />);
+    expect(m.useTasksWaitingForMe).toHaveBeenLastCalledWith(false);
+    expect(screen.getByText('Mine')).toBeOnTheScreen();
+    await act(async () => useMyTasksOptions.getState().set('me', { show: 'to_approve' }));
+    await view.rerender(<MyTasksScreen />);
+    expect(m.useTasksWaitingForMe).toHaveBeenLastCalledWith(true);
+    expect(screen.getByText('Paint')).toBeOnTheScreen();
+    for (const gone of ['Mine', 'Approved', 'Sent back'])
+      expect(screen.queryByText(gone)).toBeNull();
+  });
+
+  it('does not say that nothing waits before the answer is known', async () => {
+    ask([]);
+    m.useTasksWaitingForMe.mockReturnValue({
+      data: [],
+      loading: false,
+      error: null,
+      unconfirmed: true,
+    });
+    useMyTasksOptions.setState({ show: 'to_approve' });
+    await render(<MyTasksScreen />);
+    expect(screen.queryByText('Nothing is waiting for your approval.')).toBeNull();
+  });
+
+  it('can be reached without tasks of my own, in a project with other people', async () => {
+    ask([]);
+    m.useMyTasks.mockReturnValue({ data: [], loading: false, error: null });
+    await render(<MyTasksScreen />);
+    expect(screen.getByTestId(TestIds.myTasks.emptyTitle)).toBeOnTheScreen();
+    expect(screen.getByTestId(searchFilterBarTestIDs('my-tasks').filter)).toBeOnTheScreen();
+  });
+
+  it('says so when nothing waits, and keeps the filter in reach', async () => {
+    ask([]);
+    useMyTasksOptions.setState({ show: 'to_approve' });
+    await render(<MyTasksScreen />);
+    expect(screen.getByText('Nothing is waiting for your approval.')).toBeOnTheScreen();
+    expect(screen.queryByTestId(TestIds.myTasks.emptyTitle)).toBeNull();
+    expect(screen.getByTestId(searchFilterBarTestIDs('my-tasks').filter)).toBeOnTheScreen();
+  });
 });
 
 describe('MyTasksScreen (T1)', () => {

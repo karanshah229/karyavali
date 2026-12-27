@@ -396,6 +396,11 @@ export interface Task<TS = TimestampLike> {
   approver?: PersonId | null;
   /** KD-94: who chose it: the task's creator may only change their own choice. */
   approverBy?: PersonId | null;
+  /**
+   * Server-written (KD-91): whose approval it waits for; absent when it waits for nobody, is
+   * archived or deleted. Only to find those tasks: `waitingApprover` (approver.ts) decides.
+   */
+  waitingFor?: PersonId;
   /** KD-94: shown until the task is finished again; a Function clears it when it is done. */
   sentBack?: SentBack<TS> | null;
   /** KD-91: finishing takes a new photo (photos.ts). */

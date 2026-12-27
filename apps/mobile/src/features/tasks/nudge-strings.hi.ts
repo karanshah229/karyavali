@@ -6,6 +6,7 @@ import type { NudgeStrings } from './nudge-strings';
 export const hi: Translation<NudgeStrings> = {
   menu: 'याद दिलाएँ',
   menuFor: '{names} को इसे पूरा करने की याद दिलाएँ',
+  menuApprove: '{names} को मंज़ूरी देने की याद दिलाएँ',
   menuWhatsApp: 'WhatsApp पर: {names} अभी Karyavali पर नहीं',
   wait: 'आज याद दिला दिया। कल फिर याद दिला सकते हैं।',
   sent: '{names} को याद दिलाया',

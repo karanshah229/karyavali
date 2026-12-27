@@ -48,7 +48,8 @@ type NudgeArgs = {
 /**
  * KD-39 Nudge (ux-spec 12.4.12): the T3 ⋯ item for anyone who can change the task's Status (12.1:
  * Owners, Members and the people assigned to it or above it) while the task is open and has
- * assignees other than the viewer left to finish it. People on Karyavali get an Inbox row and a push from the `nudgeTask` callable (once
+ * assignees other than the viewer left to finish it, or an approver other than the viewer whom it
+ * waits for (KD-91). People on Karyavali get an Inbox row and a push from the `nudgeTask` callable (once
  * per task per day for each person who nudges: the item is dimmed until tomorrow); people not on
  * Karyavali yet get the WhatsApp message instead.
  */
@@ -83,7 +84,7 @@ export function useNudge(args: NudgeArgs): {
             ? NUS.wait
             : onApp.length === 0
               ? fmt(NUS.menuWhatsApp, { names: names(notOnApp) })
-              : fmt(NUS.menuFor, { names: names(targets) }),
+              : fmt(task.waitingFor ? NUS.menuApprove : NUS.menuFor, { names: names(targets) }),
         },
       ]
     : [];

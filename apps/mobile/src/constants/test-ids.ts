@@ -667,6 +667,7 @@ export const TestIds = {
     directionTo: (dir: 'asc' | 'desc') => `filters.direction-${dir}`,
     group: (key: string) => `filters.group-${slug(key)}`,
     category: (key: string) => `filters.category-${slug(key)}`,
+    approval: (key: 'all' | 'waiting') => `filters.approval-${key}`,
     priority: (key: string) => `filters.priority-${slug(key)}`,
     due: (key: string) => `filters.due-${slug(key)}`,
     tag: (tagId: string) => `filters.tag-${slug(tagId)}`,

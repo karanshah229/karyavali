@@ -13,6 +13,7 @@
 import {
   decidingApprover,
   isWaitingForApproval,
+  waitingApprover,
   mayFinish,
   type ProjectForApprover,
 } from './approver';
@@ -717,7 +718,7 @@ export function planBulkNudge<I extends BulkItem>(
 
 const asNudged = ({ task, project }: BulkItem) => ({
   ...task,
-  waiting: isWaitingForApproval(task, project),
+  waitingFor: waitingApprover(task, project),
 });
 
 function nudgeSkipReason(

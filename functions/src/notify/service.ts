@@ -365,6 +365,7 @@ async function deliverOne(
     ruleName: m.ruleName ?? null,
     taskCount: m.taskCount ?? null,
     approved: m.approved ?? null,
+    toApprove: m.toApprove ?? null,
     projectCount: m.projectCount ?? null,
     personName: (e.type === 'approver_changed' && m.personId && names.get(m.personId)) || null,
     locale: r.locale,

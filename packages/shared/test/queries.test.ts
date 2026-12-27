@@ -40,3 +40,13 @@ describe('TASK_QUERIES', () => {
       expect(['collection', 'collectionGroup']).toContain(q.scope);
   });
 });
+
+describe('KD-91 what waits for my approval', () => {
+  it('is one query for every project', () => {
+    expect(TASK_QUERIES.waitingForMe).toEqual({
+      scope: 'collectionGroup',
+      where: [['waitingFor', '==', PARAM]],
+      orderBy: [],
+    });
+  });
+});

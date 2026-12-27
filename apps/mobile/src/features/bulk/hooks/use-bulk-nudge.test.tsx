@@ -5,7 +5,7 @@ import { Text } from 'react-native';
 
 import { TestIds } from '@/constants/test-ids';
 import type { TaskDoc } from '@/data/types';
-import { makeProject, makeTask } from '@/features/tasks/__fixtures__/tasks';
+import { makeProject, makeTask, ts } from '@/features/tasks/__fixtures__/tasks';
 import { sendNudge, sendTasksNudge } from '@/features/tasks/data/nudge';
 import { useAuthStore } from '@/stores/auth';
 
@@ -34,6 +34,7 @@ jest.mock(
   '@/components/ui/alert-dialog',
   () => require('@/features/tasks/__fixtures__/stubs').alertDialogStub,
 );
+const mockUsePeople = jest.fn();
 jest.mock('@/features/members/hooks/use-person-directory', () => {
   const directory = {
     get: (id: string) => ({
@@ -43,7 +44,12 @@ jest.mock('@/features/members/hooks/use-person-directory', () => {
       phoneE164: null,
     }),
   };
-  return { usePersonDirectory: () => directory };
+  return {
+    usePersonDirectory: (ids: string[]) => {
+      mockUsePeople(ids);
+      return directory;
+    },
+  };
 });
 jest.mock('@/features/tasks/components/nudge-whatsapp-sheet', () => {
   const { Text: T } = require('react-native');
@@ -115,6 +121,25 @@ describe('useBulkNudge (KD-61)', () => {
     expect(single).toHaveBeenCalledWith(ref(only));
     expect(several).not.toHaveBeenCalled();
     expect(mockToast).toHaveBeenLastCalledWith('Nudged Name bob', expect.anything());
+  });
+
+  it('nudges the approver about a task that waits for them (KD-91)', async () => {
+    const waits = item('a', ['bob'], {
+      approver: 'kim',
+      completion: { mode: 'any', doneBy: { bob: ts(1) } },
+    });
+    const only = {
+      ...waits,
+      project: { ...home, ownerId: 'me', memberIds: ['me', 'bob', 'kim'] },
+    };
+    single.mockResolvedValue({
+      ok: true,
+      result: { ok: true, nudgedIds: ['kim'], notOnAppIds: [] },
+    });
+    await render(<Harness items={[only]} />);
+    await press('nudge');
+    expect(single).toHaveBeenCalledWith(ref(only));
+    expect(mockUsePeople).toHaveBeenLastCalledWith(['bob', 'kim']);
   });
 
   it('says what is skipped first, and leaves tasks nudged today out', async () => {
