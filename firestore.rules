@@ -27,6 +27,9 @@ service cloud.firestore {
     function taskPath(projectId, taskId) {
       return /databases/$(database)/documents/projects/$(projectId)/tasks/$(taskId);
     }
+    function attachmentPath(projectId, taskId, attachmentId) {
+      return /databases/$(database)/documents/projects/$(projectId)/tasks/$(taskId)/attachments/$(attachmentId);
+    }
     function isProjectMember(projectId) {
       return hasPid() && pid() in get(projectPath(projectId)).data.memberIds;
     }
@@ -651,7 +654,9 @@ service cloud.firestore {
             // KD-48: the last bulk change that wrote the task.
             'bulkId',
             // KD-94: who approves this task, who chose that, and the last time it was sent back.
-            'approver', 'approverBy', 'sentBack'];
+            'approver', 'approverBy', 'sentBack',
+            // KD-91: finishing takes a photo.
+            'needsPhoto'];
         }
         // Fields a client may write when it creates a task, and never change after.
         function createOnlyKeys() {
@@ -732,6 +737,60 @@ service cloud.firestore {
                 && projectApprover(project) == 'none'
                 && !(pid() in task.assigneeIds)
                 && !(pid() in task.get('inheritedIds', []))));
+        }
+        // ---------- Needs a photo (KD-91; packages/shared photos.ts) ----------
+        // The Owner, or the creator while they are not the one who does the work. The caller has
+        // checked that they are an Owner or Member.
+        function givesTheWork(task) {
+          return get(projectPath(projectId)).data.ownerId == pid()
+            || (task.creatorId == pid()
+              && !(pid() in task.assigneeIds)
+              && !(pid() in task.get('inheritedIds', [])));
+        }
+        // A creator who is assigned can turn it on, not off.
+        function maySwitchNeedsPhoto(task) {
+          return data().needsPhoto is bool
+            && (givesTheWork(task) || (data().needsPhoto && task.creatorId == pid()));
+        }
+        // For an Owner or Member: into Done, or someone's part marked done, without a photo. While
+        // a photo is needed that is for the approver, or without one for who gives the work. `old`
+        // is the task as it was, so nobody turns it off and finishes in one save. Everyone else
+        // adds a photo, and the server marks their part done once it has arrived.
+        function mayFinishSo(old) {
+          return old.get('needsPhoto', false) != true
+            ? (!entersDone(old) || mayFinish(old))
+            : (!(entersDone(old) || addsPart(old)) || mayWaive(old));
+        }
+        // Whoever approves may pass over the photo; a task that waits for approval has them all.
+        function mayWaive(old) {
+          let own = old.get('approver', null);
+          let named = own != null ? own : projectApprover(get(projectPath(projectId)).data);
+          return named == 'none' ? givesTheWork(old) : mayFinish(old);
+        }
+        function entersDone(old) {
+          return data().statusCategory == 'done' && old.statusCategory != 'done';
+        }
+        function addsPart(old) {
+          return data().completion.doneBy.diff(old.completion.doneBy).addedKeys().size() > 0;
+        }
+        // The photo someone finishes with is their own new picture, added in the same save. Taking
+        // photos off (reopening, sending back) is free.
+        function photosOk(old) {
+          let now = data().completion.get('photos', {});
+          let was = old.completion.get('photos', {});
+          return now == was || onlyMyNewPhoto(now, now.diff(was));
+        }
+        function onlyMyNewPhoto(now, change) {
+          let set = change.addedKeys().union(change.changedKeys());
+          return set.size() == 0
+            || (set.hasOnly([pid()])
+              && !exists(attachmentPath(projectId, taskId, now[pid()]))
+              && isMyPicture(getAfter(attachmentPath(projectId, taskId, now[pid()])).data));
+        }
+        function isMyPicture(attachment) {
+          return attachment.uploaderId == pid()
+            && attachment.mime.matches('^image/.*')
+            && attachment.get('deletedAt', null) == null;
         }
         function validSentBack() {
           let s = data().get('sentBack', null);
@@ -862,25 +921,34 @@ service cloud.firestore {
             && parent.get('movedTo', null) == null
             && data().get('ancestorIds', []) == parent.get('ancestorIds', []).concat([p]);
         }
+        function validNewTask(d) {
+          let keys = d.keys();
+          let done = d.statusCategory == 'done';
+          return keys.hasOnly(editableTaskKeys().concat(createOnlyKeys()))
+            && validTask()
+            && d.creatorId == pid()
+            && d.get('deletedAt', null) == null
+            // Straight into Done: only where the person may finish it. A Linked task only follows.
+            && (!done || d.kind == 'mirror' || mayFinish(d))
+            // Finished means with a photo, so a new task that needs one is not done yet.
+            && (!('needsPhoto' in keys) || (d.needsPhoto == true && !done))
+            // Only ever added with the picture itself (photosOk).
+            && !('photos' in d.completion)
+            // Chosen right after creating: with the checks for it the fullest task is over the limit.
+            && !keys.hasAny(['approver', 'approverBy', 'sentBack'])
+            && (d.get('origin', null) == null
+              || (d.origin == 'template' && optionalStringOfSize(d, 'templateName', 40)))
+            && ((d.kind == 'task'
+                && !keys.hasAny(['source', 'linkState', 'snapshot'])
+                && validParent()
+                && inheritedOk()
+                && copyOk())
+              || mirrorCreate());
+        }
         allow create: if (canEdit(projectId) || assigneeCreates())
           && projectActive()
           && stampedByMe()
-          && data().keys().hasOnly(editableTaskKeys().concat(createOnlyKeys()))
-          && validTask()
-          && data().creatorId == pid()
-          && data().get('deletedAt', null) == null
-          // Straight into Done: only where the person may finish it. A Linked task only follows.
-          && (data().statusCategory != 'done' || data().kind == 'mirror' || mayFinish(data()))
-          // Chosen right after creating: with the checks for it the fullest task is over the limit.
-          && !data().keys().hasAny(['approver', 'approverBy', 'sentBack'])
-          && (data().get('origin', null) == null
-            || (data().origin == 'template' && optionalStringOfSize(data(), 'templateName', 40)))
-          && ((data().kind == 'task'
-              && !data().keys().hasAny(['source', 'linkState', 'snapshot'])
-              && validParent()
-              && inheritedOk()
-              && copyOk())
-            || mirrorCreate());
+          && validNewTask(data());
 
         // ---------- Linked tasks (M3, E42–E45) ----------
         // Created by an Owner or Member of this (holder) project, with the deterministic id
@@ -983,14 +1051,19 @@ service cloud.firestore {
               || d.archived == false
               || changed.hasOnly(['deletedAt', 'lastModifiedBy', 'updatedAt', 'bulkId']))
             && (!changed.hasAny(['assigneeIds', 'responsibleIds']) || peopleFollow(d))
-            && (d.statusCategory != 'done' || old.statusCategory == 'done' || mayFinish(old))
+            && (d.statusCategory != 'done' || old.statusCategory == 'done'
+              || (old.get('needsPhoto', false) != true && mayFinish(old)))
             // Without a due date the server stops the repeat, which is not theirs to change.
             && (old.get('recurrence', null) == null || d.get('dueAt', null) != null
               || old.get('dueAt', null) == null)
             // They complete for themselves only, by the mode the task has.
             && (!changed.hasAny(['completion'])
               || (d.completion.mode == old.completion.mode
-                && d.completion.doneBy.diff(old.completion.doneBy).affectedKeys().hasOnly([pid()])))
+                && d.completion.doneBy.diff(old.completion.doneBy).affectedKeys().hasOnly([pid()])
+                && (old.get('needsPhoto', false) != true || !addsPart(old))
+                && d.completion.get('photos', {}).diff(old.completion.get('photos', {}))
+                  .affectedKeys().hasOnly([pid()])
+                && photosOk(old)))
             && validTaskButRepeat();
         }
 
@@ -1000,22 +1073,28 @@ service cloud.firestore {
         function editorUpdate() {
           // The role first: an assignee who can't edit goes on to assigneeEdit() with most of
           // the 1,000 expressions left.
-          return canEdit(projectId)
-            && !isMirrorDoc()
+          return canEdit(projectId) && editorChange(changedKeys(), data(), resource.data);
+        }
+        function editorChange(changed, d, old) {
+          return !isMirrorDoc()
             && !isTombstone()
             && projectActive()
             && stampedByMe()
             && !wasDeleted()
-            && changedKeys().hasOnly(editableTaskKeys())
-            && (data().statusCategory != 'done' || resource.data.statusCategory == 'done'
-              || mayFinish(resource.data))
-            && (!changedKeys().hasAny(['approver', 'approverBy']) || mayChooseApprover(resource.data))
-            && (!changedKeys().hasAny(['sentBack']) || (validSentBack() && mayFinish(resource.data)))
-            && validTask()
-            && (!isDeleted() || data().deletedAt == request.time)
-            && (resource.data.get('archived', false) == false
-              || data().archived == false
-              || changedKeys().hasOnly(['deletedAt', 'lastModifiedBy', 'updatedAt', 'bulkId']))
+            && changed.hasOnly(editableTaskKeys())
+            && mayFinishSo(old)
+            && (!('completion' in changed) || photosOk(old))
+            && (!('needsPhoto' in changed) || maySwitchNeedsPhoto(old))
+            && (!changed.hasAny(['approver', 'approverBy']) || mayChooseApprover(old))
+            && (!('sentBack' in changed) || (validSentBack() && mayFinish(old)))
+            && validTaskButRepeat()
+            // The longest check of all: only for a repeat that changes.
+            && (!('recurrence' in changed) || d.get('recurrence', null) == null
+              || validRecurrence(d.recurrence))
+            && (!isDeleted() || d.deletedAt == request.time)
+            && (old.get('archived', false) == false
+              || d.archived == false
+              || changed.hasOnly(['deletedAt', 'lastModifiedBy', 'updatedAt', 'bulkId']))
             && (!parentChanged() || validParent());
         }
         // Restore from Deleted tasks: Owners and Members (J10, KD-48), nothing else changes.
@@ -1190,7 +1269,8 @@ service cloud.firestore {
 
         // ---------- attachments (M2b) ----------
         // Owners and Members attach on a live task; assignees (any role, or task-only) only
-        // from the comment composer (commentId set; ux-spec 12.4.5, E15). The doc comes first,
+        // from the comment composer (commentId set; ux-spec 12.4.5, E15), or with the photo that
+        // finishes their part, written in the same save (KD-91). The doc comes first,
         // then the upload: storage.rules require it. Delete = soft delete by the uploader or the
         // Owner; onAttachmentWrite removes the files, clears the cover and writes History.
         match /attachments/{attachmentId} {
@@ -1204,7 +1284,7 @@ service cloud.firestore {
           function validAttachment() {
             return data().keys().hasOnly(['uploaderId', 'name', 'mime', 'size', 'storagePath',
                 'thumbPath', 'width', 'height', 'commentId', 'createdAt', 'deletedAt', 'updatedAt',
-                'lastModifiedBy'])
+                'lastModifiedBy', 'uploadedAt'])
               && data().uploaderId is string
               && isStringOfSize(data().name, 1, 200)
               && isStringOfSize(data().mime, 3, 255)
@@ -1226,7 +1306,11 @@ service cloud.firestore {
               && projectActive()
               && (canEdit(projectId)
                 || (isPersonOf(task)
-                  && data().get('commentId', null) is string));
+                  && (data().get('commentId', null) is string || isMyPhotoToFinish())));
+          }
+          function isMyPhotoToFinish() {
+            return getAfter(taskPath(projectId, taskId)).data.completion.get('photos', {})
+              .get(pid(), null) == attachmentId;
           }
           function live() {
             return resource.data.get('deletedAt', null) == null;
@@ -1238,12 +1322,18 @@ service cloud.firestore {
             && validAttachment()
             && data().uploaderId == pid()
             && data().createdAt == request.time
+            && !('uploadedAt' in data())
             && data().get('deletedAt', null) == null;
           allow update: if hasPid() && stampedByMe() && live() && canReadParentTask() && (
             // Delete: the uploader or the Owner.
             ((resource.data.uploaderId == pid() || hasRole(projectId, ['owner']))
               && changedKeys().hasOnly(['deletedAt', 'updatedAt', 'lastModifiedBy'])
               && data().deletedAt == request.time)
+            // KD-91: the uploader's app says that the photo is there; onAttachmentWrite checks it.
+            || (resource.data.uploaderId == pid()
+              && changedKeys().hasOnly(['uploadedAt', 'updatedAt', 'lastModifiedBy'])
+              && !('uploadedAt' in resource.data)
+              && data().uploadedAt == request.time)
             // The uploader fills in the image size or thumbnail after upload.
             || (resource.data.uploaderId == pid()
               && changedKeys().hasOnly(['width', 'height', 'thumbPath', 'updatedAt', 'lastModifiedBy'])

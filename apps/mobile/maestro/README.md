@@ -136,6 +136,7 @@ User 1's "Ravi Contact" (user 2) and "Not Joined Contact" (user 5) come from `pe
 | `kd41-default-assignee.yaml` | m2a, members | KD-41: J5 "Default assignee" menu (None checked, Whoever creates the task, You), a new task starts with "Assignees: You" and History "You assigned yourself", a subtask added to it starts with "Assignees: You" too; back to None, the next draft has no one |
 | `kd94-approver.yaml` | m2a, members | KD-94: J5 "Approver" menu (Same as my account checked, then You), the task's row "You · from the project", No approver on the task and back, the approver finishes in one tap. Asking, Approve and Send back need two people (integration tests, and by hand in two browsers) |
 | `kd94-account-approver.yaml` | m2a, members | KD-94: P1 "Approver" set to You; a new project's menu has "Same as my account" checked and shows "From your account"; No approver there wins; a task says "You · from the project"; the account goes back to No approver |
+| `kd91-photo.yaml` | m2b, attachments | KD-91: Add details → Needs a photo, the circle opens "Add a photo to finish", closing it writes nothing, the Owner's "Complete without a photo". The camera, the gallery, an upload that is slow, offline or interrupted, and a second person are for the Pixel by hand (the server part: `functions/test/integration/photo.test.ts`) |
 
 | Hybrid | Tags | Covers |
 |---|---|---|

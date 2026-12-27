@@ -6,7 +6,8 @@ import {
   decidingApprover,
   isTaskComplete,
   isWaitingForApproval,
-  mayFinish,
+  mayFinishWithoutPhoto,
+  needsPhoto,
   sortColumns,
   writeOriginOf,
   type ProjectForApprover,
@@ -45,19 +46,29 @@ export function taskForApprover(task: Doc): TaskForApprover {
     statusCategory: text(task.statusCategory),
     completion: completionOf(task),
     assigneeIds: strings(task.assigneeIds),
+    inheritedIds: strings(task.inheritedIds),
+    creatorId: text(task.creatorId),
+    needsPhoto: task.needsPhoto === true,
   };
 }
 
 export function completionOf(task: Doc) {
-  const c = task.completion as { mode?: unknown; doneBy?: Record<string, unknown> } | undefined;
-  return { mode: c?.mode === 'all' ? ('all' as const) : ('any' as const), doneBy: c?.doneBy ?? {} };
+  const c = task.completion as
+    | { mode?: unknown; doneBy?: Record<string, unknown>; photos?: Record<string, string> }
+    | undefined;
+  return {
+    mode: c?.mode === 'all' ? ('all' as const) : ('any' as const),
+    doneBy: c?.doneBy ?? {},
+    photos: c?.photos ?? {},
+  };
 }
 
 export const waitsForApproval = (task: Doc, project: ProjectForApprover): boolean =>
   isWaitingForApproval(taskForApprover(task), project);
 
 /**
- * Someone who is not the approver put the task in a Status that counts as done, under another type
+ * Someone who may not finish it like this (it has an approver, or needs a photo: KD-91) put the
+ * task in a Status that counts as done, under another type
  * (rules see only the type the app says), or in a deleted one whose tasks go to such a Status.
  * Where it goes back to, or null when there is nothing wrong.
  *
@@ -81,7 +92,7 @@ export function refusedFinish(
   if (before && categoryOf(before) === 'done') return null;
   const by = text(after.lastModifiedBy);
   // As it was before the write, like the rules.
-  if (!by || mayFinish(taskForApprover(before ?? after), project, by)) return null;
+  if (!by || mayFinishWithoutPhoto(taskForApprover(before ?? after), project, by)) return null;
   if (before)
     return {
       columnId: before.columnId,
@@ -93,7 +104,7 @@ export function refusedFinish(
 }
 
 /**
- * The task sits in a Status that counts as done under another type, has an approver, and this write
+ * The task sits in a Status that counts as done under another type, has an approver or needs a photo, and this write
  * did not put it there: the write that did decides (`refusedFinish`), so its type stays as it is.
  */
 export function leavesTypeAlone(
@@ -104,7 +115,8 @@ export function leavesTypeAlone(
 ): boolean {
   const movedHere =
     valuesEqual(after.columnId, task.columnId) && !valuesEqual(before?.columnId, task.columnId);
-  return !movedHere && decidingApprover(taskForApprover(task), project) !== null;
+  const t = taskForApprover(task);
+  return !movedHere && (needsPhoto(t) || decidingApprover(t, project) !== null);
 }
 
 /** An approver's task left Done and would be waiting again at once: everyone starts over. */

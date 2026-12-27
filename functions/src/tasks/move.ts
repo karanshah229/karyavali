@@ -47,9 +47,10 @@ import {
   type MoveErrorCode,
   type MoveTaskResult,
   type Tag,
+  decidingApprover,
 } from '@karyavali/shared';
 import { storage } from '../lib/admin';
-import { approvalOf, taskForApprover } from '../approval/plan';
+import { approvalOf, completionOf, taskForApprover } from '../approval/plan';
 import { recomputeBlockers } from '../collab/service';
 import type { NotifyEvent } from '../notify/plan';
 import { deliver } from '../notify/service';
@@ -177,15 +178,14 @@ export async function moveTaskSteps(
   const subs = await fromTasks.where('ancestorIds', 'array-contains', taskId).get();
   const docs: DocumentSnapshot[] = [rootSnap, ...subs.docs].filter((d) => !isSet(d.get('movedTo')));
   const approval = approvalOf(fromData);
-  if (
-    docs.some(
-      (d) =>
-        d.get('statusCategory') !== 'done' &&
-        d.get('kind') !== 'mirror' &&
-        !mayMoveOut(taskForApprover(d.data() ?? {}), approval, callerId),
-    )
-  )
+  const kept = docs
+    .filter((d) => d.get('statusCategory') !== 'done' && d.get('kind') !== 'mirror')
+    .map((d) => taskForApprover(d.data() ?? {}))
+    .filter((t) => !mayMoveOut(t, approval, callerId));
+  if (kept.some((t) => decidingApprover(t, approval)))
     throw new MoveError('needs_approver', 'Only its approver or the project Owner can move this');
+  if (kept.length)
+    throw new MoveError('needs_photo', 'Only its creator or the project Owner can move this');
   const movedIds = new Set(docs.map((d) => d.id));
   const fromKey = typeof fromData.key === 'string' ? fromData.key : '';
   const toKey = typeof toData.key === 'string' ? toData.key : '';
@@ -263,6 +263,11 @@ export async function moveTaskSteps(
     delete rest.approverBy;
     delete rest.sentBack;
     delete rest.inheritedIds;
+    // KD-91: a photo still on its way is not coming to the new project.
+    const { doneBy, photos } = completionOf(data);
+    const arrived = Object.entries(photos).filter(([id]) => id in doneBy);
+    if (arrived.length < Object.keys(photos).length)
+      rest.completion = { ...(data.completion as object), photos: Object.fromEntries(arrived) };
     const inheritedIds = inheritedIn(d);
     await b.room(1);
     b.set(toTasks.doc(d.id), {

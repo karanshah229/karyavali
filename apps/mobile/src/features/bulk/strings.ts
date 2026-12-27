@@ -130,6 +130,12 @@ const en = {
       '{n} are skipped: only their approver or the Owner can move them to another project.',
     needs_approverOne:
       '1 is skipped: only its approver or the Owner can move it to another project.',
+    needs_photo: '{n} are skipped: they need a photo. Finish them one by one.',
+    needs_photoOne: '1 is skipped: it needs a photo. Finish it on its own.',
+    photo_owner:
+      '{n} are skipped: they need a photo, so only their creator or the Owner can move them to another project.',
+    photo_ownerOne:
+      '1 is skipped: it needs a photo, so only its creator or the Owner can move it to another project.',
   },
   stopsRepeat: '{n} of them repeat. Without a due date they stop repeating.',
   stopsRepeatOne: '1 of them repeats. Without a due date it stops repeating.',
@@ -179,6 +185,7 @@ const en = {
       project_archived: 'its project is archived',
       target_archived: 'the other project is archived',
       needs_approver: 'only its approver or the Owner can move it',
+      needs_photo: 'it needs a photo, so only its creator or the Owner can move it',
       moved: 'it was already moved',
       no_access: "you can't open it",
       already_here: 'that project shows it already',

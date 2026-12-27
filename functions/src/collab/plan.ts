@@ -108,7 +108,9 @@ export function planCompletionResolution(
     !before ||
     !valuesEqual(before.completion, after.completion) ||
     !valuesEqual(before.assigneeIds, after.assigneeIds) ||
-    !valuesEqual(before.approver ?? null, after.approver ?? null);
+    !valuesEqual(before.approver ?? null, after.approver ?? null) ||
+    // KD-91: the photo arrived while it was archived or deleted.
+    (after.needsPhoto === true && (before.archived === true || isSet(before.deletedAt)));
   if (!changed) return null;
   if (approverOf(taskForApprover(after), project) && !finishedByApprover(before, after, project))
     return null;

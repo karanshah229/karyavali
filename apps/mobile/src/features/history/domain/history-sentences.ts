@@ -499,6 +499,8 @@ function fieldBodies(e: HistoryEvent, ctx: SentenceContext): Body[] {
       return checklistBodies(e);
     case 'archived':
       return [{ parts: fill(e.new === true ? H.sentences.archived : H.sentences.unarchived, {}) }];
+    case 'needsPhoto':
+      return [{ parts: fill(e.new === true ? H.sentences.photoOn : H.sentences.photoOff, {}) }];
     case 'completion.mode':
       return [{ parts: fill(e.new === 'all' ? H.sentences.modeAll : H.sentences.modeAny, {}) }];
     default:
@@ -591,6 +593,7 @@ function bodies(e: HistoryEvent, ctx: SentenceContext): Body[] {
             }),
           },
         ];
+      if (e.meta?.noPhoto === true) return [{ parts: fill(H.sentences.withoutPhoto, {}) }];
       if (e.meta?.approved === true) return [{ parts: fill(H.sentences.approved, {}) }];
       if (e.meta?.reason === 'completed_by_all')
         return [{ parts: fill(H.sentences.completed, {}) }];

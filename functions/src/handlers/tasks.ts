@@ -52,7 +52,14 @@ import {
   syncTaskAccess,
 } from '../collab/service';
 import { dropOrphansOf, settleRelationsOf } from '../collab/deleted-relations';
-import { approvalOf, leavesTypeAlone, refusedFinish, reopenedComplete } from '../approval/plan';
+import {
+  approvalOf,
+  completionOf,
+  leavesTypeAlone,
+  refusedFinish,
+  reopenedComplete,
+} from '../approval/plan';
+import { photoFixes } from '../photos/plan';
 import { requirePid } from './people';
 import { handleMirrorWrite, liveMirrorAdders, refreshMirrorsOf } from '../mirrors/service';
 import { accessChanged, refreshTaskAccess, writeTaskAccess } from '../presence/service';
@@ -466,7 +473,14 @@ function ownFields(info: FixInfo, task: Doc, parent: ParentInfo | null): Doc {
     valuesEqual(task.completion, after.completion) &&
     valuesEqual(task.columnId, after.columnId)
   )
-    return { ...own, 'completion.doneBy': {} };
+    return {
+      ...own,
+      'completion.doneBy': {},
+      ...(Object.keys(completionOf(task).photos).length ? { 'completion.photos': {} } : {}),
+    };
+  const photos = photoFixes(before, task);
+  for (const id of photos.drop) own[`completion.photos.${id}`] = FieldValue.delete();
+  for (const id of photos.finish) own[`completion.doneBy.${id}`] = now;
   // Completion resolution (E22), unless the column is being redirected anyway.
   const move =
     !own.columnId && project

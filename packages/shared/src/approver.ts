@@ -28,8 +28,12 @@ export interface TaskForApprover {
   approver?: PersonId | null | undefined;
   kind?: string | null | undefined;
   statusCategory?: string | null | undefined;
-  completion?: Pick<Completion<unknown>, 'mode' | 'doneBy'> | null | undefined;
+  completion?: Pick<Completion<unknown>, 'mode' | 'doneBy' | 'photos'> | null | undefined;
   assigneeIds?: readonly PersonId[] | null | undefined;
+  /** For photos.ts. */
+  needsPhoto?: boolean | null | undefined;
+  creatorId?: PersonId | null | undefined;
+  inheritedIds?: readonly PersonId[] | null | undefined;
 }
 
 export type ApproverLevel = 'task' | 'project' | 'account';
@@ -123,18 +127,6 @@ export function mayChooseApprover(
   );
 }
 
-/**
- * May this person take the task out of its project? Not a task that has an approver, except its
- * approver and the project's Owner: anyone else could finish it in a project of their own.
- */
-export function mayMoveOut(
-  task: TaskForApprover,
-  project: ProjectForApprover | null | undefined,
-  personId: PersonId,
-): boolean {
-  return project?.ownerId === personId || mayFinish(task, project, personId);
-}
-
 function checkApprover(value: unknown): PersonId | null {
   if (value === null) return null;
   // A document id: 1–128 characters, no slash (rules then check it is one of the people).
@@ -187,6 +179,8 @@ export function sendBackTask<TS = ServerTimeMarker>(
   actorId: PersonId,
   reason?: string | null,
   now?: TS,
+  /** KD-91: the task has photos to finish, which are cleared too. */
+  hadPhotos = false,
 ): Patch<TS> {
   const t = serverTimeOr(now);
   const text = reason?.trim() || null;
@@ -194,6 +188,7 @@ export function sendBackTask<TS = ServerTimeMarker>(
     throw new ContractError('too_long', 'sentBack.reason');
   return stampPatch(actorId, t, {
     'completion.doneBy': {},
+    ...(hadPhotos ? { 'completion.photos': {} } : {}),
     sentBack: { by: actorId, at: t, reason: text },
   });
 }

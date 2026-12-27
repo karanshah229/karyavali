@@ -3,8 +3,8 @@ import {
   collection,
   doc,
   serverTimestamp,
-  setDoc,
   updateDoc,
+  writeBatch,
   type DocumentData,
 } from '@react-native-firebase/firestore';
 import { getDownloadURL, putFile, ref as storageRef } from '@react-native-firebase/storage';
@@ -110,7 +110,12 @@ const docAcks = new Map<string, Promise<unknown>>();
 export function addAttachment(
   task: Pick<TaskDoc, 'projectId' | 'id'>,
   file: PreparedFile,
-  opts: { commentId?: string | null; attachmentId?: string } = {},
+  opts: {
+    commentId?: string | null;
+    attachmentId?: string;
+    /** KD-91: this photo finishes my part of the task, once it has arrived. */
+    finishes?: boolean;
+  } = {},
 ): string {
   const pid = requirePid();
   const id = opts.attachmentId ?? newAttachmentId(task.projectId, task.id);
@@ -129,17 +134,26 @@ export function addAttachment(
     },
     serverTimestamp(),
   );
-  const write = setDoc(
-    doc(db(), paths.attachment(task.projectId, task.id, id)),
-    data as DocumentData,
-  );
+  const batch = writeBatch(db());
+  batch.set(doc(db(), paths.attachment(task.projectId, task.id, id)), data as DocumentData);
+  if (opts.finishes)
+    batch.update(
+      doc(db(), paths.task(task.projectId, task.id)),
+      C.finishWithPhoto<unknown>(pid, id, serverTimestamp()) as DocumentData,
+    );
+  const write = batch.commit();
   docAcks.set(id, write);
-  commit(write, { label: 'Attach file', projectId: task.projectId, taskId: task.id });
+  commit(write, {
+    label: opts.finishes ? 'Complete task' : 'Attach file',
+    projectId: task.projectId,
+    taskId: task.id,
+  });
   useAttachmentOutbox.getState().add({
     id,
     projectId: task.projectId,
     taskId: task.id,
     commentId: opts.commentId ?? null,
+    ...(opts.finishes ? { finishes: true } : {}),
     name: file.name,
     mime: data.mime,
     size: file.size,
@@ -284,6 +298,18 @@ async function upload(entry: OutboxEntry): Promise<void> {
       pid,
       (progress) => useAttachmentOutbox.getState().patch(entry.id, { progress }),
     );
+    // Before it leaves the outbox: after a restart in between, the upload is found and this is said.
+    if (entry.finishes)
+      commit(
+        updateDoc(
+          doc(db(), paths.attachment(entry.projectId, entry.taskId, entry.id)),
+          C.photoUploaded<unknown>(pid, serverTimestamp()) as DocumentData,
+        ).catch((error: unknown) => {
+          // Said already, by another tab or before a restart. Nothing of the person's is lost.
+          if (codeOf(error) !== 'permission-denied') throw error;
+        }),
+        { label: 'Complete task', projectId: entry.projectId, taskId: entry.taskId },
+      );
     running.delete(entry.id);
     docAcks.delete(entry.id);
     useAttachmentOutbox.getState().remove(entry.id);

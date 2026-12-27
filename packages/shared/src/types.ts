@@ -256,6 +256,8 @@ export interface Completion<TS = TimestampLike> {
   mode: CompletionMode;
   /** personId -> when they marked it done. */
   doneBy: Record<PersonId, TS>;
+  /** KD-91: personId -> the attachment they finished with. Without `doneBy` it is on its way. */
+  photos?: Record<PersonId, string>;
 }
 
 export interface ChecklistItem {
@@ -396,6 +398,8 @@ export interface Task<TS = TimestampLike> {
   approverBy?: PersonId | null;
   /** KD-94: shown until the task is finished again; a Function clears it when it is done. */
   sentBack?: SentBack<TS> | null;
+  /** KD-91: finishing takes a new photo (photos.ts). */
+  needsPhoto?: boolean;
   creatorId: PersonId;
   startAt?: TS | null;
   /** false = date-only start (time part ignored). */

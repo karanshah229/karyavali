@@ -1,0 +1,95 @@
+# KD-91 Needs a photo on one device (ux-spec 12.4.15): the Owner turns it on from Add details; the
+# circle then opens "Add a photo to finish" instead of finishing. Closing the sheet writes nothing.
+# The Owner may also go without. The camera, the gallery, a slow or interrupted upload and the
+# second person are not driven here: see the README.
+appId: com.karyavali.app
+name: KD-91 - Needs a photo
+tags:
+  - m2b
+  - attachments
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Photo ${RUN}'
+      # Every single-letter prefix + RUNKEY is taken by another flow in the same run.
+      KEY: '${"QP" + RUNKEY.substring(0, 3)}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Clean the sink ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Clean the sink ${RUN}'
+
+# T3: Add details > Needs a photo.
+- scrollUntilVisible:
+    element:
+      id: 'task.add-details'
+    direction: DOWN
+- tapOn:
+    id: 'task.add-details'
+- extendedWaitUntil:
+    visible:
+      id: 'task.add-details-menu'
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: 'task.add-details-photo'
+    direction: DOWN
+- tapOn:
+    id: 'task.add-details-photo'
+- extendedWaitUntil:
+    visible:
+      id: 'photo.row'
+      checked: true
+    timeout: 15000
+- takeScreenshot: kd91-01-row
+
+# The circle asks for the photo; closing the sheet leaves the task open.
+- scrollUntilVisible:
+    element:
+      id: 'task.circle'
+    direction: UP
+- tapOn:
+    id: 'task.circle'
+- extendedWaitUntil:
+    visible:
+      id: 'photo.sheet'
+    timeout: 10000
+- assertVisible:
+    id: 'photo.take'
+- assertVisible:
+    id: 'photo.choose'
+- takeScreenshot: kd91-02-sheet
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'photo.sheet'
+    timeout: 10000
+- assertVisible:
+    id: 'task.status-pill'
+    text: '.*To do.*'
+
+# The Owner may go without.
+- tapOn:
+    id: 'task.circle'
+- extendedWaitUntil:
+    visible:
+      id: 'photo.without'
+    timeout: 10000
+- tapOn:
+    id: 'photo.without'
+- extendedWaitUntil:
+    visible:
+      id: 'task.status-pill'
+      text: '.*Done.*'
+    timeout: 15000
+- takeScreenshot: kd91-03-done
+- back
+- runFlow: ../subflows/m1/archive-project.yaml

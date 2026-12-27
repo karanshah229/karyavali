@@ -56,6 +56,8 @@ export const MOVE_ERROR_CODES = [
   'moved',
   /** KD-94: it has an approver, and this is neither that person nor the Owner. */
   'needs_approver',
+  /** KD-91: it needs a photo, and this is neither its creator nor the Owner. */
+  'needs_photo',
 ] as const;
 export type MoveErrorCode = (typeof MOVE_ERROR_CODES)[number];
 

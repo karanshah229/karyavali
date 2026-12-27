@@ -130,6 +130,12 @@ export const fr: Translation<BulkStrings> = {
       '{n} sont ignorées : seuls la personne qui les approuve ou le propriétaire peuvent les déplacer vers un autre projet.',
     needs_approverOne:
       "{n} est ignorée : seuls la personne qui l'approuve ou le propriétaire peuvent la déplacer vers un autre projet.",
+    needs_photo: '{n} sont ignorées : elles nécessitent une photo. Terminez-les une par une.',
+    needs_photoOne: '1 est ignorée : elle nécessite une photo. Terminez-la séparément.',
+    photo_owner:
+      '{n} sont ignorées : elles nécessitent une photo, donc seuls la personne qui les a créées ou le propriétaire peuvent les déplacer vers un autre projet.',
+    photo_ownerOne:
+      "1 est ignorée : elle nécessite une photo, donc seuls la personne qui l'a créée ou le propriétaire peuvent la déplacer vers un autre projet.",
   },
   stopsRepeat: '{n} se répètent. Sans échéance, elles ne se répètent plus.',
   stopsRepeatOne: '{n} se répète. Sans échéance, elle ne se répète plus.',
@@ -180,6 +186,8 @@ export const fr: Translation<BulkStrings> = {
       project_archived: 'son projet est archivé',
       target_archived: 'l’autre projet est archivé',
       needs_approver: "seuls la personne qui l'approuve ou le propriétaire peuvent la déplacer",
+      needs_photo:
+        "elle nécessite une photo, donc seuls la personne qui l'a créée ou le propriétaire peuvent la déplacer",
       moved: 'elle a déjà été déplacée',
       no_access: 'vous ne pouvez pas l’ouvrir',
       already_here: 'ce projet l’affiche déjà',

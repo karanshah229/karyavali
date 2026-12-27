@@ -2,7 +2,7 @@ import { Plus } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
-import { isWaitingForApproval, LIMITS } from '@karyavali/shared';
+import { LIMITS } from '@karyavali/shared';
 
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 import { DETAIL_GROUP, LEADING_COLUMN, RowHairline } from './property-row';
 import { CompletionCircle, PendingChip, SectionHeader, WaitingMeta } from './task-bits';
 import { TaskRowFrame } from './task-row';
-import { APS } from '../approval-strings';
+import { waitingWords } from '../domain/approver';
 import { taskShortId } from '../domain/task-view';
 import { taskStrings as T } from '../strings';
 
@@ -82,7 +82,7 @@ export function SubtasksSection({
       <View className={DETAIL_GROUP}>
         {subtasks.map((sub, i) => {
           const id = taskShortId(sub, project);
-          const waiting = isWaitingForApproval(sub, project);
+          const waiting = waitingWords(sub, project);
           return (
             <View key={sub.id}>
               <TaskRowFrame
@@ -93,7 +93,7 @@ export function SubtasksSection({
                     title: sub.title,
                     id: id ?? T.detail.pendingLabel,
                   }),
-                  waiting ? APS.waiting : null,
+                  waiting,
                 ]
                   .filter(Boolean)
                   .join('. ')}
@@ -127,7 +127,7 @@ export function SubtasksSection({
                 ) : (
                   <PendingChip />
                 )}
-                {waiting ? <WaitingMeta /> : null}
+                {waiting ? <WaitingMeta words={waiting} /> : null}
               </TaskRowFrame>
               {i < subtasks.length - 1 || moreRows ? <RowHairline inset={LEADING_COLUMN} /> : null}
             </View>

@@ -11,6 +11,7 @@ import {
 } from './attachments';
 
 const mockSetDoc = jest.fn((..._args: unknown[]) => Promise.resolve());
+const mockBatchUpdate = jest.fn();
 const mockUpdateDoc = jest.fn((..._args: unknown[]) => Promise.resolve());
 jest.mock('@react-native-firebase/firestore', () => ({
   collection: jest.fn((_db: unknown, path: string) => ({ path })),
@@ -19,8 +20,16 @@ jest.mock('@react-native-firebase/firestore', () => ({
     path: path ?? `${(parent as { path: string }).path}/gen1`,
   })),
   serverTimestamp: jest.fn(() => 'SERVER_TS'),
-  setDoc: (...args: unknown[]) => mockSetDoc(...args),
   updateDoc: (...args: unknown[]) => mockUpdateDoc(...args),
+  // One batch is one write: `set` is what setDoc was, `update` what goes with it.
+  writeBatch: jest.fn(() => {
+    let ack: Promise<unknown> = Promise.resolve();
+    return {
+      set: (...args: unknown[]) => (ack = mockSetDoc(...args)),
+      update: (...args: unknown[]) => mockBatchUpdate(...args),
+      commit: () => ack,
+    };
+  }),
   onSnapshot: jest.fn(() => () => undefined),
 }));
 
@@ -173,6 +182,50 @@ describe('addAttachment and the outbox', () => {
     await flush();
     expect(mockPutFile).not.toHaveBeenCalled();
     expect(useAttachmentOutbox.getState().entries.a3).toBeUndefined();
+  });
+});
+
+describe('the photo that finishes a task (KD-91)', () => {
+  it('writes my part with the photo, and says when it has arrived', async () => {
+    mockPutFile.mockImplementation(() => task());
+    addAttachment(t, photo, { attachmentId: 'a1', finishes: true });
+    expect(mockSetDoc).toHaveBeenCalledTimes(1);
+    const [ref, patch] = mockBatchUpdate.mock.calls[0] as [{ path: string }, object];
+    expect(ref.path).toBe('projects/p1/tasks/t1');
+    expect(patch).toMatchObject({ 'completion.photos.me': 'a1' });
+    await flush();
+    await flush();
+    const [upRef, up] = mockUpdateDoc.mock.calls[0] as [{ path: string }, object];
+    expect(upRef.path).toBe('projects/p1/tasks/t1/attachments/a1');
+    expect(up).toMatchObject({ uploadedAt: 'SERVER_TS' });
+  });
+
+  it('says nothing while the upload waits or failed; trying again finishes it', async () => {
+    __setOnline(false);
+    addAttachment(t, photo, { attachmentId: 'a1', finishes: true });
+    await flush();
+    expect(useAttachmentOutbox.getState().entries.a1).toMatchObject({ finishes: true });
+    mockPutFile.mockImplementation(() => task('storage/quota-exceeded'));
+    __setOnline(true);
+    retryUpload('a1');
+    await flush();
+    await flush();
+    expect(useAttachmentOutbox.getState().entries.a1?.state).toBe('failed');
+    expect(mockUpdateDoc).not.toHaveBeenCalled();
+    mockPutFile.mockImplementation(() => task());
+    retryUpload('a1');
+    await flush();
+    await flush();
+    expect(mockUpdateDoc).toHaveBeenCalledTimes(1);
+  });
+
+  it('an ordinary attachment finishes nothing', async () => {
+    mockPutFile.mockImplementation(() => task());
+    addAttachment(t, photo, { attachmentId: 'a1' });
+    await flush();
+    await flush();
+    expect(mockBatchUpdate).not.toHaveBeenCalled();
+    expect(mockUpdateDoc).not.toHaveBeenCalled();
   });
 });
 

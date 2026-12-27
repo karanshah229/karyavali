@@ -24,6 +24,7 @@ import {
   type TaskForApprover,
 } from './approver';
 import { defaultCompletionMode, isTaskComplete } from './completion';
+import { lacksPhoto, mayFinishWithoutPhoto } from './photos';
 import { keyBetween } from './ordering';
 import { isYmdKey } from './dates';
 import type { Locale } from './locale';
@@ -616,8 +617,10 @@ export function moveTask<TS = ServerTimeMarker>(input: MoveTaskInput<TS>, now?: 
     statusCategory: column.category,
     order: input.order,
   };
+  const photos = input.task.completion.photos ?? {};
   const wasDone = input.task.statusCategory === 'done';
   const isDone = column.category === 'done';
+  if (!wasDone && isDone) checkPhoto(input);
   if (!wasDone && isDone && !mayFinish(input.task, input.project, input.actorId))
     return stamp(input.actorId, t, { [`completion.doneBy.${input.actorId}`]: t });
   if (!wasDone && isDone && !isWaitingForApproval(input.task, input.project))
@@ -627,9 +630,32 @@ export function moveTask<TS = ServerTimeMarker>(input: MoveTaskInput<TS>, now?: 
       const doneBy = { ...input.task.completion.doneBy };
       delete doneBy[input.actorId];
       f['completion.doneBy'] = doneBy;
-    } else f['completion.doneBy'] = {};
+      if (input.actorId in photos) f['completion.photos'] = without(photos, input.actorId);
+    } else {
+      f['completion.doneBy'] = {};
+      if (Object.keys(photos).length > 0) f['completion.photos'] = {};
+    }
   }
   return stamp(input.actorId, t, f);
+}
+
+/** KD-91: they finish with a photo (`finishWithPhoto`); only who decides may go without. */
+function checkPhoto(input: Pick<CompleteTaskInput<unknown>, 'task' | 'project' | 'actorId'>): void {
+  if (
+    lacksPhoto(input.task, input.project) &&
+    !mayFinishWithoutPhoto(input.task, input.project, input.actorId)
+  )
+    throw new ContractError('not_allowed', 'photos');
+}
+
+/** KD-91: the photos to finish without this person's. */
+export function without(
+  photos: Readonly<Record<PersonId, string>>,
+  personId: PersonId,
+): Record<PersonId, string> {
+  const rest = { ...photos };
+  delete rest[personId];
+  return rest;
 }
 
 /** Reorder within the same Status (no History entry). */
@@ -661,6 +687,7 @@ export function completeTask<TS = ServerTimeMarker>(
   now?: TS,
 ): Patch<TS> {
   const t = nowOr(now);
+  checkPhoto(input);
   const waiting = isWaitingForApproval(input.task, input.project);
   const doneBy = { ...input.task.completion.doneBy, [input.actorId]: t };
   const complete = isTaskComplete(

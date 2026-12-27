@@ -131,7 +131,7 @@ Mirror rules (decided): holder can only move it between their own columns and co
 | Path | Fields | Milestone |
 |---|---|---|
 | `comments/{id}` | authorId, body, parentCommentId (threads), mentionIds, reactions `{emoji: personId[]}`, createdAt, editedAt, deletedAt | M2 |
-| `attachments/{id}` | uploaderId, storagePath, name, mime, size, createdAt | M2 |
+| `attachments/{id}` | uploaderId, storagePath, name, mime, size, createdAt, uploadedAt? (KD-91) | M2 |
 | `timeLogs/{id}` | personId, minutes, note, loggedAt | M3 |
 | `links/{id}` | type (`blocks`, `blocked_by`, `relates_to`, `clones`, `cloned_by`), otherProjectId, otherTaskId | M2 |
 | `audit/{eventId}` | see below | M0 |
@@ -297,6 +297,16 @@ Function-maintained projection `{name, key, color, avatar, columns, tags, delete
 - **Moving to another project** is refused (`moveTask`, bulk) except for the approver and the project's Owner. Rule actions that would finish a task are skipped with `needs_approval`.
 - **History:** task `approver_changed`, `sent_back`, `completed_by` with `meta.waitingFor`, `status_moved` with `meta.approved`. Project `approver_changed`.
 - **Inbox:** `approval_asked`, `approval_asked_tasks`, `approver_changed` (Assignments switch), `sent_back` (Status switch); `completed` and `completed_tasks` with `meta.approved`. Reminders, the daily summary and Nudge leave waiting tasks out.
+
+### Needs a photo (KD-91)
+
+- **Fields:** task `needsPhoto` (bool; also written on copies and repeats, never on a task created in Done) and `completion.photos` `{personId: attachmentId}`; attachment `uploadedAt`.
+- **`doneBy` stays the truth.** Someone finishes by writing the attachment and their `completion.photos` entry in one batch, which works offline. After the upload their phone sets `uploadedAt`; `onAttachmentWrite` checks that the file is in Storage and adds their `doneBy` as their change. From there everything is as without a photo: Done, or the approver is asked. **Waiting for the photo** is an entry in `photos` without one in `doneBy`; it is not stored.
+- **Who may go without** (`mayFinishWithoutPhoto` in `packages/shared/src/photos.ts`): the deciding approver; without one the project's Owner, and the creator while they are an Owner or Member and not assigned (here or above). The same Owner and creator have the switch; a creator who is assigned can only turn it on.
+- **Rules:** for everyone else `doneBy` can't grow and Done can't be entered while `needsPhoto` is on, judged on the task before the write. A `photos` entry is the writer's own, and names an image of this task that they add in the same save.
+- **Server** (`functions/src/photos`): a deleted photo opens that part again, unless the task is done. A part taken back, or a reopened task, drops its photo: the next time takes a new one. Turning the switch off finishes whoever was waiting for an upload. A photo that arrives on a task that is done changes nothing.
+- **Skipped:** completing or moving to Done in bulk (`needs_photo`) and rule actions (`needs_photo`). **Moving to another project** is for who may go without a photo, and the Owner.
+- **History:** `field_changed` with field `needsPhoto`; `status_moved` with `meta.noPhoto` when a photo was missing.
 
 ### Subtask counts (E14)
 
@@ -631,7 +641,7 @@ Kept: tasks, comments, reactions, attachments, time logs and History they wrote 
 | `audit` | as parent task | **none** (Functions only) |
 | `inbox`, `devices`, `prefs`, `savedFilters`, `pins`, `groups` | owner | owner |
 
-**The limit of 1,000 expressions.** The emulator counts them per written document, also in a save of 100 (KD-48 batches). Every call, operator, literal and `.` counts, and a refusal for this reason looks like any other. So the task rules read a field once (`let`), check the role before anything else for editors, and check the changed fields before the whole task for assignees. Room left on the fullest task (50 people, both days, a weekly repeat that ends after some times), measured 2026-12-25: a Member's change about 170 to 200, an assignee's status or completion about 150 to 170, creating a task about 90, a copy about 60, one from a template about 45. Measure again when adding to them; `firestore.inherited.rules.test.ts` ("limits") fails when a write goes over. With the approver (KD-94) all of these still fit, also 100 at once and creating straight in Done (`firestore.approver.rules.test.ts`, "limits"); a copy below another task would not, and the app never makes one.
+**The limit of 1,000 expressions.** The emulator counts them per written document, also in a save of 100 (KD-48 batches). Every call, operator, literal and `.` counts, and a refusal for this reason looks like any other. So the task rules read a field once (`let`), check the role before anything else for editors, and check the changed fields before the whole task for assignees. Room left on the fullest task (50 people, both days, a weekly repeat that ends after some times), measured 2026-12-25: a Member's change about 170 to 200, an assignee's status or completion about 150 to 170, creating a task about 90, a copy about 60, one from a template about 45. Measure again when adding to them; `firestore.inherited.rules.test.ts` ("limits") fails when a write goes over. Owners and Members: the repeat, the longest check, is only looked at when it changes (KD-91). With the approver (KD-94) and the photo (KD-91, `firestore.photo.rules.test.ts`) all of these still fit, also 100 at once and creating straight in Done (`firestore.approver.rules.test.ts`, "limits"); a copy below another task would not, and the app never makes one.
 
 ## Cloud Functions
 

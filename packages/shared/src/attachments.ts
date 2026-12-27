@@ -18,7 +18,7 @@
  *
  * Who may attach (firestore.rules): Owners and Members on a live task;
  * assignees (any role or task-only) only with `commentId` set (the composer
- * paperclip). onAttachmentWrite writes History ("attached {file}", "removed
+ * paperclip), or with the photo that finishes their part (KD-91, photos.ts). onAttachmentWrite writes History ("attached {file}", "removed
  * the attachment {file}"); attachments outside a comment are never notified.
  */
 import { serverTimeOr, stampPatch, type Patch, type ServerTimeMarker } from './contracts';
@@ -93,6 +93,8 @@ export interface Attachment<TS = unknown> {
   height: number | null;
   /** Set when attached from the comment composer (E17). */
   commentId: string | null;
+  /** KD-91: set by the uploader's app after the upload of a photo that finishes a task. */
+  uploadedAt?: TS;
   createdAt: TS;
   deletedAt: TS | null;
   updatedAt: TS;

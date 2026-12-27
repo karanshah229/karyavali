@@ -2,7 +2,7 @@
 # date. The next step closes it.
 appId: com.karyavali.app
 ---
-# Closes the Add details menu step 251 left open.
+# Closes the Add details menu step 2512 left open.
 - runFlow:
     when:
       visible:

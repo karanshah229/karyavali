@@ -915,6 +915,21 @@ export const TestIds = {
     removeCancel: 'approval.remove-cancel',
   },
 
+  // KD-91 Needs a photo.
+  photo: {
+    row: 'photo.row',
+    switch: 'photo.switch',
+    addDetails: 'task.add-details-photo',
+    sheet: 'photo.sheet',
+    take: 'photo.take',
+    choose: 'photo.choose',
+    without: 'photo.without',
+    callout: 'photo.callout',
+    tryAgain: 'photo.try-again',
+    newPhoto: 'photo.new-photo',
+    thumb: (attachmentId: string) => `photo.thumb-${slug(attachmentId)}`,
+  },
+
   // ---------------------------------------------------------------------------------------------
   // M2b · share and saved filters (T11 Share on WhatsApp 12.6; saved filters 12.14).
   // ---------------------------------------------------------------------------------------------

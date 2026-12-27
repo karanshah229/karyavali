@@ -20,20 +20,25 @@ export function useAttachmentPicker() {
   const [busy, setBusy] = React.useState(false);
   useInProgress(busy);
 
-  const pick = React.useCallback(async (source: PickSource, max?: number) => {
+  const pickWithErrors = React.useCallback(async (source: PickSource, max?: number) => {
     setErrors([]);
     setBusy(true);
     try {
       const outcome = await pickAttachments(source, max);
       if (outcome.cameraDenied) setCameraOff(true);
-      setErrors(rejectionLines(outcome.rejected));
-      return outcome.files;
+      const lines = rejectionLines(outcome.rejected);
+      setErrors(lines);
+      return { files: outcome.files, errors: lines };
     } catch {
-      return [] as PreparedFile[];
+      return { files: [] as PreparedFile[], errors: [] };
     } finally {
       setBusy(false);
     }
   }, []);
+  const pick = React.useCallback(
+    async (source: PickSource, max?: number) => (await pickWithErrors(source, max)).files,
+    [pickWithErrors],
+  );
 
   const element = (
     <ConfirmDialog
@@ -49,6 +54,8 @@ export function useAttachmentPicker() {
 
   return {
     pick,
+    /** With the lines about files that were refused, for a place that does not show `errors`. */
+    pickWithErrors,
     errors,
     busy,
     setErrors,

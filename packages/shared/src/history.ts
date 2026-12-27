@@ -47,6 +47,7 @@
  * | field_option_deleted (M4)| custom:{fieldId} | option id / null          | fieldName, fieldType, oldLabel (option)   |
  * | task_imported (M4)       | null         | null / null                   | fileName, importRef, importId             |
  * | approver_changed (KD-94) | approver     | old / new personId, 'none' or null | null                                 |
+ * | field_changed (KD-91)    | needsPhoto   | true / false                  | null                                      |
  * | sent_back (KD-94)        | sentBack     | null / reason or null         | null                                      |
  * | created_from_template (M4)| null        | null / null                   | templateName                              |
  *
@@ -198,6 +199,8 @@ export interface HistoryMeta {
     forced?: true;
     /** KD-94: the approver took a waiting task into Done. */
     approved?: true;
+    /** KD-91: it needed a photo, and was finished without one. */
+    noPhoto?: true;
     doneCount?: number;
     total?: number;
   };

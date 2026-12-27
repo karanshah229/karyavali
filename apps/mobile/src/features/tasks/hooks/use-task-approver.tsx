@@ -44,6 +44,8 @@ type Input = {
   /** A new task that is not written yet: it has no approver of its own. */
   draft: boolean;
   onApprove(): void;
+  /** KD-91: the photos it was finished with, beside Approve. */
+  photos: React.ReactElement | null;
 };
 
 /**
@@ -51,7 +53,7 @@ type Input = {
  * the Approver row with its menu, and what "Add details" offers. The screen only places them.
  */
 export function useTaskApprover(input: Input) {
-  const { task, project, viewerId, canEdit, canFinish, draft, onApprove } = input;
+  const { task, project, viewerId, canEdit, canFinish, draft, onApprove, photos } = input;
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [sendingBack, setSendingBack] = React.useState(false);
   const { confirm, element: confirmElement } = useConfirm();
@@ -132,7 +134,12 @@ export function useTaskApprover(input: Input) {
         },
       ]}
     >
-      {others.length > 0 ? fmt(APS.askYou, { names: joinNames(others) }) : APS.askYouPlain}
+      <>
+        <Text variant="subhead" className="text-muted-foreground">
+          {others.length > 0 ? fmt(APS.askYou, { names: joinNames(others) }) : APS.askYouPlain}
+        </Text>
+        {photos}
+      </>
     </Callout>
   ) : waiting && deciding ? (
     <Callout testID={TestIds.approval.callout} className="mt-2" icon={Clock} title={APS.waiting}>

@@ -133,6 +133,12 @@ export const de: Translation<BulkStrings> = {
       '{n} werden übersprungen: Nur wer sie freigibt oder der Inhaber kann sie in ein anderes Projekt verschieben.',
     needs_approverOne:
       '1 wird übersprungen: Nur wer sie freigibt oder der Inhaber kann sie in ein anderes Projekt verschieben.',
+    needs_photo: '{n} werden übersprungen: Sie brauchen ein Foto. Erledige sie einzeln.',
+    needs_photoOne: '1 wird übersprungen: Sie braucht ein Foto. Erledige sie einzeln.',
+    photo_owner:
+      '{n} werden übersprungen: Sie brauchen ein Foto. Nur wer sie erstellt hat oder der Inhaber kann sie in ein anderes Projekt verschieben.',
+    photo_ownerOne:
+      '1 wird übersprungen: Sie braucht ein Foto. Nur wer sie erstellt hat oder der Inhaber kann sie in ein anderes Projekt verschieben.',
   },
   stopsRepeat: '{n} davon wiederholen sich. Ohne Fälligkeit endet die Wiederholung.',
   stopsRepeatOne: '1 davon wiederholt sich. Ohne Fälligkeit endet die Wiederholung.',
@@ -183,6 +189,8 @@ export const de: Translation<BulkStrings> = {
       project_archived: 'ihr Projekt ist archiviert',
       target_archived: 'das andere Projekt ist archiviert',
       needs_approver: 'nur wer sie freigibt oder der Inhaber kann sie verschieben',
+      needs_photo:
+        'sie braucht ein Foto, und nur wer sie erstellt hat oder der Inhaber kann sie verschieben',
       moved: 'sie wurde schon verschoben',
       no_access: 'du kannst sie nicht öffnen',
       already_here: 'das Projekt zeigt sie schon',

@@ -748,3 +748,20 @@ describe('approval (KD-94)', () => {
     expect(text).not.toMatch(/[{}]/);
   });
 });
+
+describe('Needs a photo (KD-91)', () => {
+  it.each([
+    [
+      { type: 'field_changed', field: 'needsPhoto', old: false, new: true },
+      'turned on Needs a photo',
+    ],
+    [
+      { type: 'field_changed', field: 'needsPhoto', old: true, new: false },
+      'turned off Needs a photo',
+    ],
+    [{ type: 'status_moved', meta: { noPhoto: true } }, 'completed this without a photo'],
+  ])('%j', (event, part) => {
+    const [text] = texts(ev(event as Partial<HistoryEvent>));
+    expect(text).toContain(part);
+  });
+});

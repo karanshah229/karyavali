@@ -11,7 +11,6 @@ import { cn } from '@/lib/utils';
 
 import { ProgressRing } from './collab-bits';
 import { STATUS_META } from './meta';
-import { APS } from '../approval-strings';
 import { taskStrings as T } from '../strings';
 
 /**
@@ -39,8 +38,8 @@ export function CompletionCircle({
   testID?: string;
   /** M2 Everyone completes: a progress ring instead of the circle (12.4.2). */
   ring?: { arcs: readonly { done: boolean }[]; label: string; testID?: string } | null;
-  /** KD-94: finished, waiting for its approver. The words are beside it, never the clock alone. */
-  waiting?: boolean;
+  /** KD-94, KD-91: finished, and what it waits for. The words are beside it, never the clock alone. */
+  waiting?: string | null;
   scaleWithText?: boolean;
 }) {
   const { fontScale } = useWindowDimensions();
@@ -57,7 +56,7 @@ export function CompletionCircle({
       accessibilityState={{ checked: done, disabled: !!disabled }}
       accessibilityLabel={[
         fmt(done ? T.detail.reopenLabel : T.detail.completeLabel, { title }),
-        waiting ? APS.waiting : ring?.label,
+        waiting ?? ring?.label,
       ]
         .filter(Boolean)
         .join(', ')}
@@ -75,13 +74,13 @@ export function CompletionCircle({
   );
 }
 
-/** KD-94, in the meta line of a card or row: the clock with its words. */
-export function WaitingMeta({ testID }: { testID?: string }) {
+/** KD-94, in the meta line of a card or row: the clock with its words (`waitingWords`). */
+export function WaitingMeta({ words, testID }: { words: string; testID?: string }) {
   return (
     <View testID={testID} className="flex-row items-center gap-1">
       <Icon as={Clock} size="sm" scaleWithText className="text-primary" />
       <Text variant="footnote" className="shrink text-primary">
-        {APS.waiting}
+        {words}
       </Text>
     </View>
   );

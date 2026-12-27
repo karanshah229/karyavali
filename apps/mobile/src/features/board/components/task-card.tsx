@@ -108,7 +108,9 @@ export function TaskMeta({ info }: { info: CardInfo }) {
           +{info.moreTags}
         </Text>
       ) : null}
-      {info.waiting ? <WaitingMeta testID={TestIds.approval.card(info.id)} /> : null}
+      {info.waiting ? (
+        <WaitingMeta words={info.waiting} testID={TestIds.approval.card(info.id)} />
+      ) : null}
       {info.blocked ? (
         <BlockedBadge compact testID={TestIds.collabMeta.blockedBadge(info.id)} />
       ) : null}
