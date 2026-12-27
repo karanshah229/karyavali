@@ -274,7 +274,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // KD-67: raise by 1 in a release that carries a critical fix (what counts as critical:
     // .ai/process/play-store.md, Release track). Phones on a lower number get the "Update ready"
     // sheet. Never lower it.
-    criticalUpdate: 1,
+    criticalUpdate: 2,
     firebaseWeb: firebaseWebConfig(),
   },
 });
