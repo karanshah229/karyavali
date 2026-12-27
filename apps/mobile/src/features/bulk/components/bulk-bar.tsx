@@ -10,6 +10,7 @@ import {
   Flag,
   FolderInput,
   Layers,
+  MessageCircle,
   Pin,
   PinOff,
   RotateCcw,
@@ -28,6 +29,7 @@ import { TestIds } from '@/constants/test-ids';
 import type { TaskDoc } from '@/data';
 import { LS } from '@/features/board/m3-strings';
 import { IES } from '@/features/import-export/strings';
+import { shareStrings } from '@/features/tasks/share-strings';
 
 import { SelectionBar, type BarAction } from './selection-bar';
 import { useBulkActions, type SingleTaskActions } from '../hooks/use-bulk-actions';
@@ -121,6 +123,16 @@ export function BulkBar({
       icon: BellRing,
       testID: TestIds.bulk.nudge,
       onPress: bulk.nudge,
+    },
+    {
+      key: 'share',
+      shown: bulk.allowed.share,
+      firstInMore: true,
+      later: true,
+      label: shareStrings.title,
+      icon: MessageCircle,
+      testID: TestIds.bulk.share,
+      onPress: bulk.share,
     },
     {
       key: 'unassign',

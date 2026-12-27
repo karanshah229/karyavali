@@ -1,6 +1,6 @@
 # KD-91 and KD-94 · An approver for tasks, and a photo to finish
 
-**Tasks:** KD-91, KD-94 · **Status:** In review · **Started:** 2026-12-26 · **PR:** [#94](https://github.com/karanshah229/karyavali/pull/94) · **Approved:** (date)
+**Tasks:** KD-91, KD-94 · **Status:** Approved · **Started:** 2026-12-26 · **PR:** [#94](https://github.com/karanshah229/karyavali/pull/94) · **Approved:** 2026-12-27
 
 You choose an **approver**: for every project you own, for one project, or for one task. The people doing the work say they
 are finished, and only the approver can move the task to Done. Separately, a task can ask for a **new photo** to finish it.
@@ -291,13 +291,15 @@ emulator. If they don't fit, the checks on creating move to the server; the chec
 | Finish and approve only through the server | Would not work offline |
 | Send back as a comment | Two notifications for one action, and the reason gets lost in the thread |
 
-## 7. Open questions
+## 7. Questions, answered
 
-1. Must the approver be an Owner or Member of the project, with the Owner approving wherever they are not? **[yes]**
-2. When the project or your account names an approver, may only the project's Owner change or remove it on a single task? **[yes]**
-3. When a project has an approver, do its subtasks need approval too? **[yes]**
-4. When a repeating task needs approval, should the next one appear only once this one is approved? **[yes]**
-5. Is the photo still wanted after the approver, from the camera or the gallery? **[yes, both, slice 3]**
+The owner on KD-94, 2026-12-27: "1. Yes 2. Yes 3. Yes 4. Yes 5. Yes".
+
+1. Must the approver be an Owner or Member of the project, with the Owner approving wherever they are not? **Yes.**
+2. When the project or your account names an approver, may only the project's Owner change or remove it on a single task? **Yes.**
+3. When a project has an approver, do its subtasks need approval too? **Yes.**
+4. When a repeating task needs approval, should the next one appear only once this one is approved? **Yes.**
+5. Is the photo still wanted after the approver, from the camera or the gallery? **Yes: both, as slice 3.**
 
 ## 8. Slices
 
@@ -314,7 +316,16 @@ colour alone.
 
 ## 9. Decisions
 
-Filled in on approval; each line is also added to features/decisions-log.md.
+Approved by the owner on 2026-12-27. Also in features/decisions-log.md.
+
+1. A named approver can be set on the account, a project or a task. The nearest level that says something wins, and "No
+   approver" is a choice of its own.
+2. Only the approver moves a task into a Status that counts as done, the project's Owner included.
+3. The approver is an Owner or Member of the project. Wherever the named person can't approve, the project's Owner does.
+4. When the project or account names an approver, only the project's Owner changes or removes it on a single task.
+5. Subtasks follow the project's or account's approver like any task.
+6. The next task of a repeat appears once this one is approved.
+7. The photo is a separate part, from the camera or the gallery, built as slice 3.
 
 ## 10. Progress
 
@@ -330,3 +341,4 @@ Filled in on approval; each line is also added to features/decisions-log.md.
 - 2026-12-26 · Draft opened and sent for review.
 - 2026-12-26 · KD-94 added: a named approver on the account, project or task replaces "the creator or the Owner approves". The
   photo is its own part. New questions replace the first five.
+- 2026-12-27 · Approved by the owner with all five defaults.

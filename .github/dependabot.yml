@@ -22,6 +22,11 @@ updates:
       - dependency-name: 'react'
       - dependency-name: 'react-dom'
       - dependency-name: '@react-native/*'
+      # Not supported by typescript-eslint yet, and Node types follow the Node version we run.
+      - dependency-name: 'typescript'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       mobile-dev:
         dependency-type: development
@@ -32,6 +37,12 @@ updates:
     directory: /functions
     schedule:
       interval: weekly
+    ignore:
+      # Not supported by typescript-eslint yet, and Node types follow the Node version we run.
+      - dependency-name: 'typescript'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       functions-dev:
         dependency-type: development
@@ -42,6 +53,12 @@ updates:
     directory: /packages/shared
     schedule:
       interval: weekly
+    ignore:
+      # Not supported by typescript-eslint yet, and Node types follow the Node version we run.
+      - dependency-name: 'typescript'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       shared-dev:
         dependency-type: development

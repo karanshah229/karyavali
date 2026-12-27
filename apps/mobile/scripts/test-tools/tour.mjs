@@ -51,6 +51,8 @@ export const SCREEN_IDS = {
   'select-copy': 'bulk.copy-sheet',
   // KD-64: a file of several tasks.
   'select-export': 'export.sheet',
+  // KD-89: one WhatsApp message for several tasks.
+  'select-share': 'share.sheet',
   list: 'list-view.view',
   filters: 'filters.sheet',
   'new-task-draft': 'new-task.screen',
@@ -101,9 +103,12 @@ export const SCREEN_IDS = {
   'new-task-project': 'project-picker.sheet',
   'new-task-archived': 'new-task.archived-notice',
   'my-tasks-filters': 'my-tasks.filter-sheet',
+  // KD-90: the Project choices, open.
+  'my-tasks-filter-project': 'my-tasks.filter-sheet',
   'my-tasks-sort': 'sort.sheet',
   'projects-filters': 'filters.sheet',
   'search-filters': 'filters.sheet',
+  'search-filter-project': 'filters.sheet',
   // KD-67
   'update-ready': 'update-ready.sheet',
 };

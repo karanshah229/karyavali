@@ -1,0 +1,104 @@
+# KD-89: as user 1, a new project "Send many ${RUN}" with three tasks: First and Second for Ravi
+# Contact (user 2), Second also for Not Joined Contact (user 5), Third for nobody. Ticks all three
+# and opens More → Share on WhatsApp. Ends on that sheet.
+appId: com.karyavali.app
+---
+- runFlow: ../as-user-1.yaml
+- runFlow:
+    file: ../m1/create-project.yaml
+    env:
+      NAME: 'Send many ${RUN}'
+      KEY: '${"SM" + RUNKEY.substring(0, 3)}'
+- runFlow:
+    file: ../m1/add-tasks.yaml
+    env:
+      TITLE_A: 'First ${RUN}'
+      TITLE_B: 'Second ${RUN}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../m1/quick-add.yaml
+    env:
+      TITLE: 'Third ${RUN}'
+- runFlow: ../m1/close-quick-add.yaml
+
+- runFlow:
+    file: ../m1/card-select.yaml
+    env:
+      TITLE: 'First ${RUN}'
+- tapOn: 'Second ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '2 selected'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.assign'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- runFlow:
+    file: ../m2a/pick-person.yaml
+    env:
+      NAME: 'Ravi Contact'
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible: 'Changed 2 tasks'
+    timeout: 10000
+
+# One task's picker: Ravi stays ticked.
+- runFlow: ../m1/message-gone.yaml
+- runFlow:
+    file: ../m1/open-task.yaml
+    env:
+      TITLE: 'Second ${RUN}'
+- tapOn:
+    id: 'task.assignees-row'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- runFlow:
+    file: ../m2a/pick-person.yaml
+    env:
+      NAME: 'Not Joined Contact'
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible:
+      id: 'task.assignees-row'
+      text: 'Assignees: .*Not Joined Contact.*'
+    timeout: 20000
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+
+- runFlow:
+    file: ../m1/card-select.yaml
+    env:
+      TITLE: 'First ${RUN}'
+- tapOn: 'Second ${RUN}.*'
+- tapOn: 'Third ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '3 selected'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.more'
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: 'bulk.share'
+    direction: DOWN
+- tapOn:
+    id: 'bulk.share'
+- extendedWaitUntil:
+    visible:
+      id: 'share.sheet'
+    timeout: 15000
+- waitForAnimationToEnd

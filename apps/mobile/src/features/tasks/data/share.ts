@@ -26,8 +26,8 @@ export async function recordShare(record: ShareRecord): Promise<void> {
 
 type PendingShares = {
   pending: ShareRecord[];
-  add(record: ShareRecord): void;
-  remove(record: ShareRecord): void;
+  add(...records: ShareRecord[]): void;
+  remove(...records: ShareRecord[]): void;
   reset(): void;
 };
 
@@ -36,8 +36,10 @@ export const usePendingShares = create<PendingShares>()(
   persist(
     (set) => ({
       pending: [],
-      add: (record) => set((s) => ({ pending: [...s.pending, record].slice(-50) })),
-      remove: (record) => set((s) => ({ pending: s.pending.filter((r) => r !== record) })),
+      // No limit: one share of many tasks (KD-89) must not push out what still waits.
+      add: (...records) => set((s) => ({ pending: [...s.pending, ...records] })),
+      remove: (...records) =>
+        set((s) => ({ pending: s.pending.filter((r) => !records.includes(r)) })),
       reset: () => set({ pending: [] }),
     }),
     { name: 'karyavali.pending-shares', storage: persistStorage },
@@ -50,18 +52,63 @@ export function logShare(record: ShareRecord, send: typeof recordShare = recordS
   send(record).catch(() => usePendingShares.getState().add(record));
 }
 
-/** Sends queued share records (call when the app comes online). */
-export async function flushPendingShares(send: typeof recordShare = recordShare): Promise<void> {
+/**
+ * Records a share of several tasks (KD-89), one record per task. They are queued before they are
+ * sent, so closing the app half way loses none.
+ */
+export function logShares(
+  records: readonly ShareRecord[],
+  send: typeof recordShare = recordShare,
+): void {
+  const some = records.filter((r) => r.personIds.length > 0);
+  if (some.length === 0) return;
+  usePendingShares.getState().add(...some);
+  void flushPendingShares(send);
+}
+
+/** How many records are sent at the same time. */
+const FLUSH_AT_ONCE = 10;
+let flushing: Promise<void> | null = null;
+let flushAgain = false;
+
+/**
+ * Sends queued share records (after a share of several tasks, and when the app comes online). One
+ * run at a time, so no record is sent twice; a call meanwhile adds another run at the end.
+ */
+export function flushPendingShares(send: typeof recordShare = recordShare): Promise<void> {
+  if (flushing) {
+    flushAgain = true;
+    return flushing;
+  }
+  flushing = (async () => {
+    do {
+      flushAgain = false;
+      await flushOnce(send);
+    } while (flushAgain);
+  })().finally(() => {
+    flushing = null;
+  });
+  return flushing;
+}
+
+async function flushOnce(send: typeof recordShare): Promise<void> {
   const { pending, remove } = usePendingShares.getState();
-  for (const record of pending) {
-    try {
-      await send(record);
-      remove(record);
-    } catch (error) {
-      // Refused for good (no access any more, bad input): drop it; network errors stay queued.
-      const code = String((error as { code?: unknown }).code ?? '');
-      if (/permission-denied|not-found|invalid-argument/.test(code)) remove(record);
-    }
+  for (let i = 0; i < pending.length; i += FLUSH_AT_ONCE) {
+    const group = pending.slice(i, i + FLUSH_AT_ONCE);
+    const settled = await Promise.all(
+      group.map((record) =>
+        send(record).then(
+          () => true,
+          // Refused for good (no access any more, bad input): drop it; network errors stay queued.
+          (error: unknown) =>
+            /permission-denied|not-found|invalid-argument/.test(
+              String((error as { code?: unknown }).code ?? ''),
+            ),
+        ),
+      ),
+    );
+    const finished = group.filter((_, n) => settled[n]);
+    if (finished.length > 0) remove(...finished);
   }
 }
 

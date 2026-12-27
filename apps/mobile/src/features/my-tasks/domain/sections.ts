@@ -2,6 +2,13 @@ import { taskDueMs } from '@/data/dates';
 import { millis } from '@/data/mappers';
 import type { TaskDoc } from '@/data/types';
 import { addDays, dayDiff, dueState, formatDate, startOfDay } from '@/features/tasks/domain/dates';
+import {
+  countPicks,
+  involvedPeople,
+  matchesPicks,
+  NO_PICKS,
+  type Picks,
+} from '@/features/tasks/domain/project-people';
 import { priorityRank } from '@/features/tasks/domain/task-view';
 import { formatMonthYear } from '@/i18n/format';
 
@@ -12,7 +19,8 @@ export type ShowFilter = 'mine' | 'created' | 'not_created';
 export type GroupBy = 'due' | 'project';
 export type SortBy = 'due' | 'priority';
 
-export type MyTasksOptions = {
+/** With the picked projects and people (KD-90); no picks = all. */
+export type MyTasksOptions = Picks & {
   show: ShowFilter;
   group: GroupBy;
   sort: SortBy;
@@ -24,6 +32,7 @@ export const DEFAULT_OPTIONS: MyTasksOptions = {
   group: 'due',
   sort: 'due',
   showCompleted: false,
+  ...NO_PICKS,
 };
 
 export type SectionTone = 'default' | 'overdue';
@@ -165,7 +174,10 @@ export function buildMyTasks(input: Input): MyTasksItem[] {
   const lingering = input.lingering ?? new Set<string>();
   const archivedProjects = input.archivedProjects ?? new Set<string>();
   const shown = input.tasks.filter(
-    (t) => !archivedProjects.has(t.projectId) && showMatches(options.show, t.creatorId === pid),
+    (t) =>
+      !archivedProjects.has(t.projectId) &&
+      showMatches(options.show, t.creatorId === pid) &&
+      matchesPicks(t, options, involvedPeople),
   );
   const isOpen = (t: TaskDoc) => t.statusCategory !== 'done' || lingering.has(t.id);
   const waiting = shown
@@ -294,12 +306,14 @@ export function myTasksEmptyState(
   items: readonly MyTasksItem[],
   options: MyTasksOptions,
   searching = false,
-): 'firstRun' | 'allDone' | 'noneCreated' | 'noneFromOthers' | 'noMatch' | null {
+): 'firstRun' | 'allDone' | 'noneCreated' | 'noneFromOthers' | 'noMatch' | 'noneFiltered' | null {
   if (items.some((i) => i.type === 'waiting')) return null;
   // A collapsed section (F-4a) still counts as content.
   if (items.some((i) => i.type === 'header')) return null;
   if (items.some((i) => i.type === 'task' && i.section !== 'completed')) return null;
   if (tasks.length === 0) return 'firstRun';
+  // KD-90: also while searching, as either can be what hides the tasks.
+  if (countPicks(options) > 0) return 'noneFiltered';
   if (searching) return 'noMatch';
   if (options.show === 'created') return 'noneCreated';
   if (options.show === 'not_created') return 'noneFromOthers';

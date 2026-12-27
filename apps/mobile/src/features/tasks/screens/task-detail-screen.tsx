@@ -100,7 +100,6 @@ import {
 } from '@/features/members/components/people-picker';
 import { resolvePeople } from '@/features/members/data/invites';
 import { requestPriming } from '@/features/notifications/priming';
-import { checklistText } from '@/features/share-templates/domain/templates';
 import { useDocumentTitle } from '@/hooks/use-document-title';
 import { useRouter } from '@/hooks/use-router';
 import { fmt, plural } from '@/i18n';
@@ -151,9 +150,10 @@ import { dueState, formatDate, formatDateSpoken } from '../domain/dates';
 import { defaultActivityTab } from '../domain/mention-people';
 import { existingRelation, type RelationGroupKey } from '../domain/relation-view';
 import { repeatSummary } from '../domain/repeat';
+import { dueTextOf, shareInfoOf, shareRecipientsOf } from '../domain/share-info';
 import { columnOf, dueMs, startMs, taskShortId } from '../domain/task-view';
 import { formatDuration, spokenDuration } from '../domain/time-spent';
-import { taskDeepLink, type ShareRecipient } from '../domain/whatsapp-message';
+import { taskDeepLink } from '../domain/whatsapp-message';
 import { useNow } from '../hooks/use-now';
 import { useNudge } from '../hooks/use-nudge';
 import { useOutsideTapReporter } from '../hooks/use-outside-tap';
@@ -448,7 +448,7 @@ export function TaskDetail({
   const due = dueMs(task);
   const start = startMs(task);
   const dueKind = dueState(due, nowMs, task.dueHasTime === true, done);
-  const dueText = due == null ? null : formatDate(due, nowMs, task.dueHasTime === true);
+  const dueText = dueTextOf(task, nowMs);
   const dueSpoken =
     due == null ? T.detail.rows.add : formatDateSpoken(due, nowMs, task.dueHasTime === true);
   const tags = (task.tagIds ?? []).map((id) => project?.tags[id]).filter((t) => !!t);
@@ -689,23 +689,11 @@ export function TaskDetail({
     : null;
 
   // T11 Share on WhatsApp (12.6): everyone who can open the task may share it.
-  const shareRecipients: ShareRecipient[] = task.assigneeIds
-    .filter((id) => id !== pid)
-    .map((id) => {
-      const p = directory.person(id);
-      return { personId: id, name: p.name, phoneE164: p.phoneE164, dormant: p.dormant };
-    });
-  const shareInfo = {
-    title: task.title,
-    shortId,
-    projectName: project?.name ?? null,
-    dueText,
-    priorityLabel: task.priority ? priorityLabel(task.priority) : null,
-    statusName: column?.name ?? null,
-    description: task.description ?? null,
-    blockedBy: [],
-    checklistText: checklistText(task.checklist),
-  };
+  const shareRecipients = shareRecipientsOf(
+    task.assigneeIds.filter((id) => id !== pid),
+    directory.person,
+  );
+  const shareInfo = shareInfoOf(task, project, nowMs);
   // Read when the sheet opens (blocker titles are collected by the Relations section).
   const shareBlockedBy = () =>
     (task.openBlockerIds ?? [])

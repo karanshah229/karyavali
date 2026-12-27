@@ -654,9 +654,9 @@ Every target is 48 dp. **Filter sheet:** "Saved filters" first (12.14), then the
 
 testIDs: `{place}.search-input`, `{place}.search-clear`, `{place}.filter-button`, `{place}.sort-button` (place: `project`, `my-tasks`, `projects`, `search`; Search keeps `search.input` / `search.clear` for its box); `sort.sheet`, `sort.done`; `saved-filter.item-{filterId}`, `saved-filter.up-{filterId}`, `saved-filter.down-{filterId}`, `saved-filter.more-{filterId}`.
 
-### 9.9a Selecting tasks and the selection bar (KD-48, KD-57 to KD-64)
+### 9.9a Selecting tasks and the selection bar (KD-48, KD-57 to KD-64, KD-89)
 
-Select many tasks, then change them at once. Design and all 16 actions: `../rfcs/KD-48-bulk-actions.md`. Built so far: Change Status, Complete / Reopen, Assign, Unassign, Unassign me, Nudge, Due date, Priority, Tags, Pin / Unpin, Move to project, Make a copy, Show in another project, Export, Archive / Unarchive, Delete, Restore. Used by J3 (List, Board, Swimlanes, Table), T1 My Tasks, X1 Search, and J9 and J10 (Restore only). Calendar (J15) has no selecting.
+Select many tasks, then change them at once. Design and all 16 actions: `../rfcs/KD-48-bulk-actions.md`. Built so far: Change Status, Complete / Reopen, Assign, Unassign, Unassign me, Nudge, Share on WhatsApp, Due date, Priority, Tags, Pin / Unpin, Move to project, Make a copy, Show in another project, Export, Archive / Unarchive, Delete, Restore. Used by J3 (List, Board, Swimlanes, Table), T1 My Tasks, X1 Search, and J9 and J10 (Restore only). Calendar (J15) has no selecting.
 
 | Starts with | Where | Ticked at the start |
 |---|---|---|
@@ -665,7 +665,7 @@ Select many tasks, then change them at once. Design and all 16 actions: `../rfcs
 | "Select" in the right-click menu, after "Open" | Mouse, keyboard menu key | That task |
 | Screen reader action "Select" on the row or card | Everywhere | That task |
 
-It stops with "×" (label "Stop selecting"), with Back (the browser's Back on web), and when an action has started (Nudge: when it is sent). Closing a sheet or an alert keeps the selection.
+It stops with "×" (label "Stop selecting"), with Back (the browser's Back on web), and when an action has started (Nudge: when it is sent; Share on WhatsApp: when something was shared and the sheet is closed). Closing a sheet or an alert keeps the selection.
 
 **Bar (`BulkBar`).** Takes the place of the 9.9 bar at the same height, 48: `--primary-tint` fill, `--primary` edge, radius 12. "×" · "{n} selected" with "Filtered · {n}" under it while a filter or search is on · actions · More. In List and Table it stays fixed at the top instead of scrolling with the header.
 
@@ -678,7 +678,7 @@ It stops with "×" (label "Stop selecting"), with Back (the browser's Back on we
 
 Places go to Complete, Change Status, Assign, Nudge, Archive, in this order. When one of them is not possible the next takes its place, then the others in the order of More.
 
-**More** (sheet): "Select all {n} shown" (narrow bars), then the actions that have no place in the bar, in the order Nudge, Assign, Unassign, Unassign me, Due date, Priority, Tags, Pin, Move to project, Make a copy, Show in another project, Export, Archive, Delete (last and red). With exactly one task ticked also the rest of that task's menu: Open or Open original, Move up, Move down, Archive, Remove from {project}, Delete. With tasks of several projects a footnote says why Change Status, Tags and Move to project are missing: "To change the Status or tags, or to move tasks, select tasks from one project only."
+**More** (sheet): "Select all {n} shown" (narrow bars), then the actions that have no place in the bar, in the order Nudge, Share on WhatsApp, Assign, Unassign, Unassign me, Due date, Priority, Tags, Pin, Move to project, Make a copy, Show in another project, Export, Archive, Delete (last and red). With exactly one task ticked also the rest of that task's menu: Open or Open original, Move up, Move down, Archive, Remove from {project}, Delete. With tasks of several projects a footnote says why Change Status, Tags and Move to project are missing: "To change the Status or tags, or to move tasks, select tasks from one project only."
 
 **While selecting**
 - Anywhere on a row, card or Table row ticks or unticks it. Nothing opens, no Table cell picker, no swipe, no drag.
@@ -712,6 +712,20 @@ With skipped tasks the title is "Archive 4 of 6 tasks?" and each reason has a li
 | Offline, or it fails | "Connect to the internet to nudge." / "Couldn't nudge. Try again."; the tasks stay ticked |
 
 Each person gets one Inbox row and one push for all their tasks (16.3). One nudge per task per day for each person who nudges: a second selection the same day is sent for the tasks not nudged yet. "Nudge everyone" has its own limit and stays possible. testIDs `bulk.nudge`, `bulk.nudge-whatsapp`.
+
+**Share on WhatsApp (KD-89).** For everyone who can see the tasks, over any number of projects; works offline. One ticked task: T11 (12.6) as from its own page, templates included. Two or more: one sheet in which each person gets one message with only their tasks. Texts of the messages: `../features/whatsapp-share.md`.
+
+| Region | Label / content | Behaviour |
+|---|---|---|
+| Header | "Share on WhatsApp", under it "{n} tasks" | — |
+| Preview | The first message of the first ticked person; nobody ticked: the one for any chat | As in T11: 8 lines, then "Show full message" |
+| "SEND TO" | The assignees of the ticked tasks except you, all ticked, each with "{n} tasks" and, when the list is split, "{n} messages" | No number: dimmed, "2 tasks · No phone number". Not on Karyavali yet: "Gets the install link" |
+| "Send without choosing a person" | "{n} tasks" | The whole list, without a greeting, in WhatsApp's chat picker |
+| "Copy message" | — | Copies the whole list as one text, never split |
+| Lines under it, when they apply | "Too long for one WhatsApp message: sent as numbered messages." · "Very long titles are shortened." · "2 tasks have nobody else assigned. Only “Send without choosing a person” includes them." · "1 is skipped: it is a Linked task and follows its original." | testID `share.note` |
+| Button | "Send to {n} people" / "Send to Amit" / disabled "Choose someone"; no other assignee on any task: "Choose a chat on WhatsApp"; WhatsApp not installed: "Share" (the whole list) | Starts the sequence |
+
+The sequence is that of 12.6. With a split list each message is a step: "Next: Amit, message 2 of 3" (any chat: "Next: message 2 of 3"), and "1 of 4 sent" counts messages. History gets one "shared this on WhatsApp with {names}" per task, with the people whose message with that task was opened; offline it follows later. Closing the sheet without sharing keeps the selection. Not there when only Linked tasks are ticked. No templates for several tasks: they are written for one. testIDs `bulk.share`, `share.note`, and those of T11.
 
 **Move to project (KD-62).** For Owners and Members, with tasks of one project; needs a connection. T15 in Move mode ("{n} tasks", "These tasks are here now"), then an alert. The server moves them one by one, so there is no limit and closing the app stops nothing. One ticked task moves as in 12A.7.
 
@@ -1053,7 +1067,16 @@ Purpose: what needs me, across all projects. "Mine" = tasks assigned to me, plus
 | List | Section "Completed" (collapsed) | Group header "COMPLETED TODAY · n" with a chevron ("COMPLETED · n" when open) | Expands in place |
 | Floating | "+" | "New task" | → T2 New task with the Personal project |
 
-**Filter sheet** (F-4b, replaces the View options menu; scaffold 9.9): "Saved filters" (12.14) · Show: "Mine" ✓ / "Created by me" · Completion: "All" / "Not done" ✓ (KD-10.7: the same radio group as J4 and Search; "All" is the former "Show completed" switch: every completed task, unfolded; "Not done" keeps today's completed folded under the list). Footer "Reset" · "Save filter" · "Show {n} tasks". The filter icon is on when Show or Completion differs from the default, or a saved filter is on. **Sort sheet:** Sort by: "Due date" ✓ / "Priority" · Group by: "By due date" ✓ / "By project"; "Done" in the header. The sort icon is on when either differs from the default ("Sort, Priority · By project").
+**Filter sheet** (F-4b, replaces the View options menu; scaffold 9.9): "Saved filters" (12.14) · Show: "Mine" ✓ / "Created by me" / "Not created by me" · Project and People (KD-90, below) · Completion: "All" / "Not done" ✓ (KD-10.7: the same radio group as J4 and Search; "All" is the former "Show completed" switch: every completed task, unfolded; "Not done" keeps today's completed folded under the list). Footer "Reset" · "Save filter" · "Show {n} tasks". The filter icon is on when Show or Completion differs from the default, a project or person is picked, or a saved filter is on. **Sort sheet:** Sort by: "Due date" ✓ / "Priority" · Group by: "By due date" ✓ / "By project"; "Done" in the header. The sort icon is on when either differs from the default ("Sort, Priority · By project").
+
+**Project and People in the filter (KD-90, My Tasks and Search).** Each is one row, "Project" / "Any", that opens its choices under it, like the Project row of T16, so 50 projects don't fill the sheet. Closed again at every visit. Value: "Any", the one name, or "{n} selected". Choices are checkboxes with the project icon or avatar, A to Z; more than 8 get a search box ("Search projects", "Search people"; "No matches"). Up to 50 picks per section, what a saved filter holds.
+- **Offered:** projects and people of the tasks that Show and Completion let through, plus everything picked. A section with nothing to choose between is not shown.
+- **Several picks** in one section: any of them. Sections combine with "and". Each section counts 1 on the filter icon.
+- **People in My Tasks:** all tasks here are mine, so a person is someone who created the task or is assigned to it too. Line under the row: "Tasks they created or are also assigned to." I am not in the list. **In Search** the row is "Assignee", as in J4, with "Me" first.
+- **A picked project that is archived** stays picked, with "Archived" under its name (My Tasks never shows its tasks); one that was deleted or left reads "A project you can't see", last. The filter never gets wider by itself.
+- **Nothing left:** "No matching tasks" / "Try a different word or clear filters." / "Clear filters" (My Tasks: also clears the search, keeps sort and grouping). Search keeps its title "No results for …".
+- Picks in My Tasks are remembered per signed-in person on the device and kept in saved filters. Search forgets them with the screen.
+- testIDs: `filters.projects`, `filters.projects-search`, `filters.project-{projectId}`, `filters.people`, `filters.people-search`, `filters.person-{personId}`, `my-tasks.none-filtered`, `my-tasks.clear-filters`, `search.clear-filters`.
 
 **Collapsible sections (F-4a):** the "Overdue" and "No due date" headers are buttons with a chevron (down = open, right = closed), `expanded` state, hint "Hides the tasks" / "Shows the tasks". Closed shows the header with its count ("OVERDUE · 3"), no rows. Remembered per person on this phone (not synced). Collapsed sections still count as content (no empty state). While the search box has text, every section with matches shows open; the stored state is unchanged, and clearing the search closes them again.
 
@@ -1339,7 +1362,7 @@ KD-8 (2026-12-18): pasting an image or file (with no text next to it) adds it to
 |---|---|---|---|
 | Header | Large title + avatar | "Search" | Collapses when the field is focused |
 | Field | Search / filter / sort bar (9.9, F-6) | Placeholder "Tasks, projects, IDs" · Filter icon · Sort icon | Tapping the Search tab again focuses the box |
-| Filter sheet | "Show": "All" · "Not done" (default) · "Done" · "Archived" (radio group, the Completion control plus Archived) | Footer "Reset" · "Done" | Replaces the former scope chips (`search.scope-*`). No saved filters on Search |
+| Filter sheet | "Show": "All" · "Not done" (default) · "Done" · "Archived" (radio group, the Completion control plus Archived) · "Project" · "Assignee" (KD-90, see T1) | Footer "Reset" · "Done" | Replaces the former scope chips (`search.scope-*`). With a project picked, PROJECTS lists only picked ones; with a person picked it is empty. "Go to {ID}" ignores the filter. No saved filters on Search |
 | Sort sheet | "Sort by": "Best match" (default) · "Recently updated" · "Due date" (no date last) | "Done" in the header | Orders TASKS; PROJECTS keep their order. testIDs `search-sort.{relevance|updated|due}` |
 | Before typing | "RECENT" list (max 8) with "Clear", in one rounded group | Recent queries and opened tasks | — |
 | Results | Group header "PROJECTS · n" (max 3 rows, then "Show all" as the group's last row) | Project rows in a rounded group, muted folder icon | → J3 |
@@ -1827,7 +1850,7 @@ testIDs: `people-picker.sheet`, `people-picker.cancel`, `people-picker.done`, `p
 
 ### 12.6 T11 Share on WhatsApp (sheet)  M2b
 
-Purpose and flow: F5 and `features/whatsapp-share.md`. Entry: T3 nav bar "Share"; T3 invite banner (preselects dormant people).
+Purpose and flow: F5 and `features/whatsapp-share.md`. Entry: T3 nav bar "Share"; T3 invite banner (preselects dormant people); "Share on WhatsApp" with one task ticked (9.9a, which also has the sheet for several tasks).
 
 Container: medium sheet, expands to large.
 
@@ -3673,7 +3696,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | T1 | Empty first run | Add your first task / Tasks you create or that are assigned to you show up here. / Add your first task |
 | T1 | All done | All done / Nothing left on your plate. Enjoy it. |
 | T1 | Sections | Pinned · Overdue · Today · Upcoming · No due date · Completed today · {n} |
-| T1 | Filter and Sort | Show · Mine · Created by me · Completion · All · Not done · Sort by · Due date · Priority · Group by · By due date · By project |
+| T1 | Filter and Sort | Show · Mine · Created by me · Project · People · Tasks they created or are also assigned to. · Any · {n} selected · Search projects · Search people · No matches · Archived · A project you can't see · Completion · All · Not done · Sort by · Due date · Priority · Group by · By due date · By project |
 | J1 | Hint (once) | Make a project for home, work or a trip. Tap +. |
 | J1 | Empty | No projects / Projects hold your tasks. Start one for home, work or a trip. / New project |
 | J1 | Row subtitle | {n} open · updated {time} |

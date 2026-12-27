@@ -131,12 +131,15 @@ export const DEFAULT_MY_TASKS: MyTasksOptions = {
   group: 'due',
   sort: 'due',
   showCompleted: false,
+  projectIds: [],
+  personIds: [],
 };
 
 /**
  * My Tasks view → stored query. "Created by me" is `creatorIds: [me]`. "Not created by me" (KD-76)
  * is `mine: true`, a key the rules already allow and My Tasks did not use: app versions that don't
- * know it show all of my tasks.
+ * know it show all of my tasks. The picked people (KD-90) are `assigneeIds`: who created the task or
+ * is assigned too. App versions before KD-90 leave the picked projects and people out.
  */
 export function myTasksToQuery(o: MyTasksOptions, me: string): StoredQuery {
   return compact<StoredQuery>({
@@ -145,6 +148,8 @@ export function myTasksToQuery(o: MyTasksOptions, me: string): StoredQuery {
     mine: o.show === 'not_created' || undefined,
     groupBy: o.group === 'project' ? 'project' : undefined,
     showCompleted: o.showCompleted || undefined,
+    projectIds: [...o.projectIds],
+    assigneeIds: [...o.personIds],
   });
 }
 
@@ -154,6 +159,8 @@ export function queryToMyTasks(q: StoredQuery): MyTasksOptions {
     group: q.groupBy === 'project' ? 'project' : 'due',
     sort: q.sort === 'priority' ? 'priority' : 'due',
     showCompleted: q.showCompleted === true,
+    projectIds: [...(q.projectIds ?? [])],
+    personIds: [...(q.assigneeIds ?? [])],
   };
 }
 
@@ -228,10 +235,18 @@ export function boardSummary(
   return clip(parts) || BS.savedFilters.defaultName;
 }
 
-export function myTasksSummary(o: MyTasksOptions, labels: Record<string, string>): string {
+export function myTasksSummary(
+  o: MyTasksOptions,
+  labels: Record<string, string>,
+  names?: { project(id: string): string | null; person(id: string): string },
+): string {
   const parts: string[] = [];
   if (o.show === 'created') parts.push(labels.created ?? '');
   if (o.show === 'not_created') parts.push(labels.notCreated ?? '');
+  if (names) {
+    parts.push(o.projectIds.flatMap((id) => names.project(id) ?? []).join(', '));
+    parts.push(o.personIds.map((id) => names.person(id)).join(', '));
+  }
   if (o.group === 'project') parts.push(labels.byProject ?? '');
   if (o.sort === 'priority') parts.push(`${BS.savedFilters.sortedBy} ${labels.priority ?? ''}`);
   if (o.showCompleted) parts.push(labels.showCompleted ?? '');

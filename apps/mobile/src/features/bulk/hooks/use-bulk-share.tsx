@@ -1,0 +1,174 @@
+import * as React from 'react';
+
+import { fetchTask, useRelations } from '@/data';
+import {
+  usePersonDirectory,
+  type PersonDirectory,
+} from '@/features/members/hooks/use-person-directory';
+import { ShareListSheet } from '@/features/tasks/components/share-list-sheet';
+import { ShareSheet, type ShareSheetHandle } from '@/features/tasks/components/share-sheet';
+import { dueTextOf, shareInfoOf, shareRecipientsOf } from '@/features/tasks/domain/share-info';
+import { taskDeepLink } from '@/features/tasks/domain/whatsapp-message';
+import { plural } from '@/i18n';
+import { useAuthStore } from '@/stores/auth';
+
+import { BKS } from '../strings';
+
+import type { BulkTask } from '../data/bulk-write';
+
+/** Longest wait for the titles of the tasks that block a single shared task. */
+export const BLOCKERS_MS = 1500;
+
+/**
+ * Share the ticked tasks on WhatsApp (KD-89), of any projects, for everyone who can see them. One
+ * ticked task opens T11 as its own page does; two or more give each person one message with their
+ * tasks. Linked tasks have no Share, here as on their page. The tasks stay ticked until something
+ * was shared and the sheet is closed.
+ */
+export function useBulkShare({ items, stop }: { items: readonly BulkTask[]; stop(): void }) {
+  const pid = useAuthStore((s) => s.pid) ?? '';
+  const directory = usePersonDirectory(
+    React.useMemo(() => [...new Set(items.flatMap((i) => i.task.assigneeIds))], [items]),
+  );
+  // As they were when the sheet opened: a change by someone else must not alter a list being sent.
+  const [asked, setAsked] = React.useState<readonly BulkTask[] | null>(null);
+  const onClose = (shared: boolean) => {
+    setAsked(null);
+    if (shared) stop();
+  };
+  const [only] = asked ?? [];
+  return {
+    allowed: items.some((i) => i.task.kind !== 'mirror'),
+    open: () => setAsked(items),
+    element: !asked ? null : asked.length === 1 && only ? (
+      <ShareOne item={only} pid={pid} directory={directory} onClose={onClose} />
+    ) : (
+      <ShareMany items={asked} pid={pid} directory={directory} onClose={onClose} />
+    ),
+  };
+}
+
+type ShareProps = {
+  pid: string;
+  directory: PersonDirectory;
+  onClose(shared: boolean): void;
+};
+
+function ShareMany({
+  items,
+  pid,
+  directory,
+  onClose,
+}: ShareProps & { items: readonly BulkTask[] }) {
+  const [now] = React.useState(() => Date.now());
+  const linked = items.filter((i) => i.task.kind === 'mirror').length;
+  const tasks = React.useMemo(
+    () =>
+      items
+        .filter(({ task }) => task.kind !== 'mirror')
+        .map(({ task }) => ({
+          projectId: task.projectId,
+          taskId: task.id,
+          title: task.title,
+          dueText: dueTextOf(task, now),
+          link: taskDeepLink(task.projectId, task.id),
+          assigneeIds: task.assigneeIds,
+        })),
+    [items, now],
+  );
+  const recipientOf = React.useCallback(
+    (personId: string) => ({ personId, ...pickPerson(directory, personId) }),
+    [directory],
+  );
+  return (
+    <ShareListSheet
+      tasks={tasks}
+      viewerId={pid}
+      recipientOf={recipientOf}
+      notes={
+        linked > 0
+          ? [plural(linked, { one: BKS.skip.linked_taskOne, other: BKS.skip.linked_task })]
+          : []
+      }
+      onClose={onClose}
+    />
+  );
+}
+
+function pickPerson(directory: PersonDirectory, personId: string) {
+  const { name, phoneE164, dormant } = directory.get(personId);
+  return { name, phoneE164, dormant };
+}
+
+/** T11 for one ticked task, with what its own page would put in it. */
+function ShareOne({
+  item: { task, project },
+  pid,
+  directory,
+  onClose,
+}: ShareProps & { item: BulkTask }) {
+  const sheet = React.useRef<ShareSheetHandle>(null);
+  const [now] = React.useState(() => Date.now());
+  const blockedBy = useBlockerTitles(task);
+  const ready = blockedBy !== null;
+  React.useEffect(() => {
+    if (ready) sheet.current?.present();
+  }, [ready]);
+  const info = React.useMemo(
+    () => ({ ...shareInfoOf(task, project, now), blockedBy: blockedBy ?? [] }),
+    [task, project, now, blockedBy],
+  );
+  return (
+    <ShareSheet
+      ref={sheet}
+      projectId={task.projectId}
+      taskId={task.id}
+      info={info}
+      recipients={shareRecipientsOf(
+        task.assigneeIds.filter((id) => id !== pid),
+        directory.get,
+      )}
+      assigneeNames={task.assigneeIds.map((id) => ({
+        personId: id,
+        name: directory.get(id).name,
+      }))}
+      deepLink={taskDeepLink(task.projectId, task.id)}
+      statusId={task.columnId}
+      onClose={onClose}
+    />
+  );
+}
+
+/** Titles of the open tasks that block this one, as far as I can see them; null while reading. */
+function useBlockerTitles(task: BulkTask['task']): readonly string[] | null {
+  const ids = task.openBlockerIds ?? [];
+  const relations = useRelations(task.projectId, ids.length > 0 ? task.id : null);
+  const [titles, setTitles] = React.useState<readonly string[] | null>(ids.length > 0 ? null : []);
+  const waiting = titles === null;
+  React.useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => setTitles((t) => t ?? []), BLOCKERS_MS);
+    return () => clearTimeout(timer);
+  }, [waiting]);
+  const read = React.useEffectEvent(async () => {
+    const found = await Promise.all(
+      ids.map((id) => {
+        const relation = relations.data.find((r) => r.otherTaskId === id && !r.deletedAt);
+        return relation ? fetchTask(relation.otherProjectId, id).catch(() => null) : null;
+      }),
+    );
+    return found.flatMap((t) => (t && !t.deletedAt ? [t.title] : []));
+  });
+  const { loading } = relations;
+  React.useEffect(() => {
+    if (!waiting || loading) return;
+    let active = true;
+    void read().then((found) => {
+      if (active) setTitles((t) => t ?? found);
+    });
+    return () => {
+      active = false;
+    };
+  }, [waiting, loading]);
+  return titles;
+}

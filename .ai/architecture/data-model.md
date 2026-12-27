@@ -398,7 +398,7 @@ M2b (reach) backend as built. Contracts live in `packages/shared/src/{notificati
 
 ### Saved filters (E33)
 
-`savedFilters/{id}` `{name (1–60), scope: project|my_tasks|projects, projectId (project scope only), query (≤ 20 keys), order? (int 0–1000, the user's order in the place; absent on filters saved before D12/D13, which sort first by createdAt), createdAt, updatedAt}`. `projects` is the Projects list's saved views (F-5k). Rules validate shape and owner; 10 per place and unique names are enforced by `buildSavedFilter` / `renameSavedFilter` (`canSaveFilter`, `savedFilterNameTaken`).
+`savedFilters/{id}` `{name (1–60), scope: project|my_tasks|projects, projectId (project scope only), query (≤ 20 keys), order? (int 0–1000, the user's order in the place; absent on filters saved before D12/D13, which sort first by createdAt), createdAt, updatedAt}`. `projects` is the Projects list's saved views (F-5k). My Tasks (KD-90): `projectIds` = in any of these projects; `assigneeIds` = created by, or assigned to, any of these people; app versions before KD-90 ignore both. Rules validate shape and owner; 10 per place and unique names are enforced by `buildSavedFilter` / `renameSavedFilter` (`canSaveFilter`, `savedFilterNameTaken`).
 
 ### Number change (`reassignPerson`, L7)
 

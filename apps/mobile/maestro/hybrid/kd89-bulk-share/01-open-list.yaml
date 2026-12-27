@@ -1,0 +1,9 @@
+# The sheet for three ticked tasks. The hybrid taps "Send to 2 people" with adb.
+appId: com.karyavali.app
+---
+- runFlow: ../../subflows/kd89/open-list.yaml
+- extendedWaitUntil:
+    visible:
+      id: 'share.send'
+      enabled: true
+    timeout: 10000
