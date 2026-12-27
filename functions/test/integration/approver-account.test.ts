@@ -155,8 +155,10 @@ describe('naming someone on the account', () => {
   it('is copied to every project the person owns, and told once', async () => {
     await setAccount(owner, ravi.pid);
     await Promise.all([HOME, SHOP, CLUB, `personal_${owner.pid}`].map((p) => copied(p, ravi.pid)));
-    // In one write, so that the Owner's phone reads its list of projects again only once.
-    const written = await db.getAll(...[HOME, SHOP, CLUB].map((p) => db.doc(`projects/${p}`)));
+    // In one write, cards too, so that the Owner's phone reads its whole lists again only once.
+    const written = await db.getAll(
+      ...[HOME, SHOP, CLUB].flatMap((p) => [db.doc(`projects/${p}`), db.doc(`projectCards/${p}`)]),
+    );
     expect(new Set(written.map((d) => d.updateTime?.toMillis())).size).toBe(1);
     const rows = await toldTimes(ravi, 1);
     expect(rows).toMatchObject([{ projectId: HOME, taskId: null, actorIds: [] }]);

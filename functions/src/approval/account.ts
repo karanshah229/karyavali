@@ -67,11 +67,12 @@ export async function syncOwnerApprover(
 
 /**
  * Projects written together. Every phone and browser of the Owner reads its whole list of projects
- * again after each write: 658 projects written one by one kept a phone busy for 100 seconds.
+ * again after each write, and of their cards: 658 projects written one by one kept a phone busy for
+ * 100 seconds.
  */
 const AT_ONCE = 100;
 
-/** `syncOwnerApprover` for many projects of one person, in one write. */
+/** `syncOwnerApprover` for many projects of one person and their cards, in one write. */
 async function syncOwnedProjects(
   db: Firestore,
   ownerId: string,
@@ -81,16 +82,24 @@ async function syncOwnedProjects(
   await db.runTransaction(async (tx) => {
     const { ownerApprover } = await ownerApproverField(db, tx, ownerId);
     const named = typeof ownerApprover === 'string' ? ownerApprover : null;
-    for (const snap of await tx.getAll(...projects.map((p) => p.ref))) {
+    const [current, cards] = await Promise.all([
+      tx.getAll(...projects.map((p) => p.ref)),
+      tx.getAll(...projects.map((p) => db.doc(paths.projectCard(p.id)))),
+    ]);
+    current.forEach((snap, i) => {
       const project = snap.data();
       // Handed over since: the transfer took the new Owner's setting.
-      if (!project || projectGoing(project) || project.ownerId !== ownerId) continue;
-      if ((project.ownerApprover ?? null) === named) continue;
+      if (!project || projectGoing(project) || project.ownerId !== ownerId) return;
+      if ((project.ownerApprover ?? null) === named) return;
       tx.update(snap.ref, {
         ownerApprover,
         lastModifiedBy: byOwner ? ownerId : FieldValue.delete(),
       });
-    }
+      // The Owner reads the cards as well; `refreshProjectCard` then finds them up to date.
+      const card = cards[i];
+      if (card?.exists)
+        tx.update(card.ref, { ownerApprover: named, updatedAt: FieldValue.serverTimestamp() });
+    });
   });
 }
 
