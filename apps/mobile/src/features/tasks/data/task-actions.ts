@@ -173,7 +173,13 @@ export function applyCircleIntent(
   targetTasks: readonly Pick<TaskDoc, 'order'>[] = [],
 ) {
   switch (intent.kind) {
+    case 'approver-only':
+      return;
+    case 'ask':
+      data.markPartDone(project, task, targetTasks);
+      return;
     case 'reopen':
+    case 'approve':
     case 'complete':
       toggleTaskComplete(project, task, onlyOwnCompletion, targetTasks);
       return;
@@ -212,6 +218,32 @@ export function setCompletionMode(project: ProjectDoc, task: TaskDoc, mode: Comp
   if (mode === task.completion.mode) return;
   data.setCompletionMode(project, task, mode);
   record(task, field('completion.mode', task.completion.mode, mode));
+}
+
+/** KD-94: a personId, `NO_APPROVER`, or null for "Same as the project". */
+export function setApprover(task: TaskDoc, approver: string | null) {
+  const before = task.approver ?? null;
+  if (approver === before) return;
+  data.setTaskApprover(task, approver);
+  record(task, {
+    type: 'approver_changed',
+    field: 'approver',
+    old: before,
+    new: approver,
+    meta: null,
+  });
+}
+
+/** KD-94 "Send back": open again, with what still needs doing. */
+export function sendBack(task: TaskDoc, reason: string) {
+  data.sendBackTask(task, reason);
+  record(task, {
+    type: 'sent_back',
+    field: 'sentBack',
+    old: null,
+    new: reason.trim() || null,
+    meta: null,
+  });
 }
 
 /** T10 Done: replace the assignees; History records each change. */

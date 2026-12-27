@@ -33,6 +33,9 @@ export function askLines(plan: BulkPlan<BulkTask>): string[] {
       ? [count(plan.same.length, BKS.sameOne, BKS.same)]
       : []),
     ...(plan.blocked.length > 0 ? [count(plan.blocked.length, BKS.blockedOne, BKS.blocked)] : []),
+    ...(plan.forApproval.length > 0
+      ? [count(plan.forApproval.length, BKS.forApprovalOne, BKS.forApproval)]
+      : []),
     ...(plan.forEveryone.length > 0
       ? [count(plan.forEveryone.length, BKS.forEveryoneOne, BKS.forEveryone)]
       : []),

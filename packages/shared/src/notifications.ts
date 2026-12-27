@@ -67,6 +67,13 @@ export const INBOX_TYPES = [
   'moved_tasks',
   // KD-62: to the person who started it, when a server job (bulkJobs.ts) is done.
   'bulk_job_done',
+  // KD-94: to the approver: someone finished a task that waits for them (`_tasks`: a bulk change).
+  'approval_asked',
+  'approval_asked_tasks',
+  // KD-94: you are the approver now, of a project or of a task that waits.
+  'approver_changed',
+  // KD-94: to those who had finished it.
+  'sent_back',
 ] as const;
 export type InboxType = (typeof INBOX_TYPES)[number];
 
@@ -119,6 +126,10 @@ export const INBOX_PUSH_CATEGORY: Readonly<Record<InboxType, PushCategory | null
   // As for one task moved; the result is in the app and the Inbox.
   moved_tasks: null,
   bulk_job_done: null,
+  approval_asked: 'assignments',
+  approval_asked_tasks: 'assignments',
+  approver_changed: 'assignments',
+  sent_back: 'status',
 };
 
 /** Rows about many tasks whose tap opens the list of those tasks. */
@@ -129,6 +140,7 @@ export const TASK_LIST_INBOX_TYPES: readonly InboxType[] = [
   'unassigned_tasks',
   'unassigned_self_tasks',
   'moved_tasks',
+  'approval_asked_tasks',
 ];
 
 /** Unread rows of these types about the same task on the same day merge into one row (12.3). */
@@ -150,6 +162,9 @@ export const MENTION_INBOX_TYPES: readonly InboxType[] = ['mentioned', 'replied'
 export const NOTIFY_STRENGTH: Readonly<Partial<Record<InboxType, number>>> = {
   mentioned: 50,
   replied: 40,
+  approval_asked: 38,
+  sent_back: 36,
+  approver_changed: 34,
   assigned: 30,
   commented: 20,
   completed: 10,
@@ -181,7 +196,10 @@ export interface InboxMeta {
   /** due_reminder: the due instant (ms) the reminder was sent for. */
   dueAtMs?: number | null;
   dueHasTime?: boolean | null;
-  /** person_joined / number_changed: the person the item is about. */
+  /**
+   * person_joined / number_changed: the person the item is about. approver_changed: the approver
+   * who can't approve, so that you, the Owner, do.
+   */
   personId?: PersonId | null;
   /**
    * person_joined: how many of the actor's tasks / projects they can now see. KD-49 nudged_tasks:
@@ -198,6 +216,8 @@ export interface InboxMeta {
   taskOnly?: boolean | null;
   /** KD-61 nudged_tasks about selected tasks: they are listed under the row (tap opens the list). */
   taskList?: boolean | null;
+  /** KD-94 completed, completed_tasks: they waited for approval, and this approved them. */
+  approved?: boolean | null;
   projectCount?: number | null;
   /** number_changed (app-written): the person and numbers, own contact only. */
   oldPhoneE164?: string | null;
@@ -460,6 +480,17 @@ export const INBOX_SENTENCES = {
   unassigned_tasks: '{actor} unassigned you from {n} tasks',
   unassigned_tasks_mixed: '{actor} changed the assignees of {n} tasks',
   unassigned_self_tasks: '{actor} unassigned themselves from {n} tasks',
+  // KD-94. approver_changed counts the tasks that wait (`_tasks`), names the task when it is about
+  // one (`_task`), and names who can't approve when the Owner takes over (`_owner`).
+  approval_asked: '{actor} finished {task}. Approve?',
+  approval_asked_tasks: '{actor} finished {n} tasks. Approve?',
+  approved: '{actor} approved {task}',
+  approved_tasks: '{actor} approved {n} tasks',
+  sent_back: '{actor} sent back {task}',
+  approver_changed: 'You now approve tasks in {project}',
+  approver_changed_tasks: '{n} tasks in {project} are waiting for your approval',
+  approver_changed_task: '{task} is waiting for your approval',
+  approver_changed_owner: "{name} can't approve in {project}. You do.",
 } as const;
 export type InboxSentenceKey = keyof typeof INBOX_SENTENCES;
 

@@ -1,0 +1,27 @@
+# Tour step (KD-94): the Approver menu of "Water the plants", from Add details. The next step
+# closes it; nothing is chosen.
+appId: com.karyavali.app
+---
+# Step 251 leaves the Add details menu open.
+- runFlow:
+    when:
+      notVisible:
+        id: 'task.add-details-menu'
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: 'task.add-details'
+          direction: DOWN
+      - tapOn:
+          id: 'task.add-details'
+- scrollUntilVisible:
+    element:
+      id: 'task.add-details-approver'
+    direction: DOWN
+- tapOn:
+    id: 'task.add-details-approver'
+- extendedWaitUntil:
+    visible:
+      id: 'approval.sheet'
+    timeout: 15000
+- waitForAnimationToEnd

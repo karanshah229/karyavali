@@ -481,3 +481,34 @@ describe('KD-62 moving many tasks', () => {
     });
   });
 });
+
+describe('approval (KD-94)', () => {
+  const say = (type: InboxType, meta: InboxMeta) => plainText(eventSegments(type, 'k', meta, ctx));
+  const base = { taskTitle: 'Buy router', projectName: 'Home setup' };
+  it.each<[InboxType, InboxMeta, string[]]>([
+    ['approval_asked', base, ['Karan', 'Buy router']],
+    ['approval_asked_tasks', { taskCount: 3 }, ['Karan', '3']],
+    ['sent_back', base, ['Karan', 'Buy router']],
+    ['completed', { ...base, approved: true }, ['Karan', 'approved', 'Buy router']],
+    ['completed_tasks', { taskCount: 4, approved: true }, ['approved', '4']],
+    ['approver_changed', base, ['Buy router']],
+    ['approver_changed', { projectName: 'Home setup' }, ['Home setup']],
+    ['approver_changed', { projectName: 'Home setup', taskCount: 2 }, ['Home setup', '2']],
+    ['approver_changed', { projectName: 'Home setup', personId: 'r' }, ['Rajesh', 'Home setup']],
+    [
+      'approver_changed',
+      { projectName: 'Home setup', personId: 'r', taskCount: 2 },
+      ['Rajesh', 'Home setup', '2'],
+    ],
+  ])('%s %j', (type, meta, parts) => {
+    const text = say(type, meta);
+    for (const part of parts) expect(text).toContain(part);
+    expect(text).not.toMatch(/[{}]/);
+  });
+
+  it('a list of tasks opens the list, one task opens the task', () => {
+    const lists = item({ type: 'approval_asked_tasks', taskId: null });
+    expect(targetOf(lists)).toEqual({ kind: 'task-list', itemId: 'i1' });
+    expect(targetOf(item({ type: 'approval_asked' }))).toMatchObject({ kind: 'task' });
+  });
+});

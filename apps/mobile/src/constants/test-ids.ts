@@ -881,6 +881,31 @@ export const TestIds = {
     settingsAssigneeSheet: 'project-settings.default-assignee-sheet',
     /** 'none', 'creator' or a personId. */
     settingsAssigneeOption: (key: string) => `project-settings.default-assignee-${slug(key)}`,
+    // KD-94
+    settingsApprover: 'project-settings.approver',
+    settingsApproverSheet: 'project-settings.approver-sheet',
+    /** 'none' or a personId. */
+    settingsApproverOption: (key: string) => `project-settings.approver-${slug(key)}`,
+  },
+
+  /** KD-94: an approver, waiting for approval, approve and send back. */
+  approval: {
+    /** The clock and words on a card. */
+    card: (taskId: string) => `approval.waiting-${slug(taskId)}`,
+    callout: 'approval.callout',
+    approve: 'approval.approve',
+    sendBack: 'approval.send-back',
+    sentBack: 'approval.sent-back',
+    row: 'approval.row',
+    addDetails: 'task.add-details-approver',
+    sheet: 'approval.sheet',
+    /** 'inherit', 'none' or a personId. */
+    option: (key: string) => `approval.option-${slug(key)}`,
+    reasonSheet: 'approval.reason-sheet',
+    reason: 'approval.reason',
+    reasonConfirm: 'approval.reason-confirm',
+    removeConfirm: 'approval.remove-confirm',
+    removeCancel: 'approval.remove-cancel',
   },
 
   // ---------------------------------------------------------------------------------------------

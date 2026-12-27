@@ -224,6 +224,8 @@ const SCREENS = {
   'project-settings': sub('/settings'),
   // KD-41 J5a: the Default assignee menu.
   'project-default-assignee': then(sub('/settings'), /^Default assignee/),
+  // KD-94: the Approver menu.
+  'project-approver': then(sub('/settings'), /^Approver/),
   statuses: sub('/statuses'),
   tags: sub('/tags'),
   fields: sub('/fields'),

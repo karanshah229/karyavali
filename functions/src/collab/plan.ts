@@ -2,13 +2,17 @@
  * Pure M2a decisions for the triggers (no Firebase imports, unit-tested).
  */
 import {
+  approverOf,
   completionResolution,
   liveFieldDefMap,
+  mayFinish,
   type Column,
   type Completion,
   type FieldDef,
+  type ProjectForApprover,
   type StatusCategory,
 } from '@karyavali/shared';
+import { completionOf, taskForApprover } from '../approval/plan';
 import { valuesEqual } from '../lib/equality';
 import type { DocData } from '../audit/diff';
 
@@ -42,6 +46,10 @@ export function cardFields(project: DocData, taskAccessIds: readonly string[]): 
     personal: project.personal === true,
     ownerId: typeof project.ownerId === 'string' ? project.ownerId : null,
     memberIds,
+    // KD-94: people who see only a task see who approves it.
+    approver: project.approver ?? null,
+    ownerApprover: project.ownerApprover ?? null,
+    cannotApprove: strings(project.cannotApprove),
     taskAccessIds: [...access].sort(),
     accessIds: [...new Set([...memberIds, ...access])].sort(),
   };
@@ -66,6 +74,9 @@ export const CARD_SOURCE_FIELDS = [
   'personal',
   'ownerId',
   'memberIds',
+  'approver',
+  'ownerApprover',
+  'cannotApprove',
 ] as const;
 
 export function cardSourceChanged(before: DocData | null, after: DocData | null): boolean {
@@ -81,19 +92,26 @@ const liveOf = (d: DocData | null): boolean => !!d && !isSet(d.deletedAt);
  * Done status: move it to the first Done status (ux-spec E22). Only when this
  * write changed the completion, the assignees or the mode and did NOT move the
  * status (a status move is explicit, e.g. a task-only person reopening).
+ *
+ * KD-94: a task with an approver waits for them instead, unless the part that completed it is the
+ * approver's own. Taking the approver off a waiting task completes it.
  */
 export function planCompletionResolution(
   before: DocData | null,
   after: DocData,
   columns: readonly Column[],
+  project: ProjectForApprover = {},
 ): { columnId: string; statusCategory: StatusCategory } | null {
   if (after.kind === 'mirror' || isSet(after.deletedAt) || after.archived === true) return null;
   if (before && !valuesEqual(before.columnId, after.columnId)) return null;
   const changed =
     !before ||
     !valuesEqual(before.completion, after.completion) ||
-    !valuesEqual(before.assigneeIds, after.assigneeIds);
+    !valuesEqual(before.assigneeIds, after.assigneeIds) ||
+    !valuesEqual(before.approver ?? null, after.approver ?? null);
   if (!changed) return null;
+  if (approverOf(taskForApprover(after), project) && !finishedByApprover(before, after, project))
+    return null;
   const completion = after.completion as Partial<Completion<unknown>> | undefined;
   const target = completionResolution(
     {
@@ -107,6 +125,22 @@ export function planCompletionResolution(
     columns,
   );
   return target ? { columnId: target.columnId, statusCategory: 'done' } : null;
+}
+
+/** The approver marked their own part done in this write: nobody is left to ask. */
+function finishedByApprover(
+  before: DocData | null,
+  after: DocData,
+  project: ProjectForApprover,
+): boolean {
+  const by = after.lastModifiedBy;
+  const parts = (d: DocData | null) => Object.keys(d ? completionOf(d).doneBy : {});
+  return (
+    typeof by === 'string' &&
+    parts(after).includes(by) &&
+    !parts(before).includes(by) &&
+    mayFinish(taskForApprover(after), project, by)
+  );
 }
 
 /** Blocked tasks must be recomputed: done-ness or liveness of this task changed. */

@@ -79,6 +79,10 @@ export function projectCardAsProject(
     key: card.key ?? '',
     nextNumber: 0,
     ownerId: card.ownerId ?? '',
+    // KD-94: who approves the task they see.
+    approver: card.approver ?? null,
+    ownerApprover: card.ownerApprover ?? null,
+    cannotApprove: card.cannotApprove ?? [],
     memberIds: card.memberIds ?? [],
     columns: sortColumns(card.columns ?? []),
     tags: card.tags ?? {},

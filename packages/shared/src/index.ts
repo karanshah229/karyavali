@@ -6,6 +6,7 @@ export * from './paths';
 export * from './task';
 export * from './validation';
 export * from './contracts';
+export * from './approver';
 export * from './queries';
 export * from './history';
 export * from './members';

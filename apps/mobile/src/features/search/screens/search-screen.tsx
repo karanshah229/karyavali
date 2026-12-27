@@ -3,6 +3,8 @@ import { ArrowRight, Clock, FileText, Folder, Search, SearchX } from 'lucide-rea
 import * as React from 'react';
 import { AccessibilityInfo, Pressable, TextInput, View } from 'react-native';
 
+import { isWaitingForApproval } from '@karyavali/shared';
+
 import { Callout } from '@/components/callout';
 import { EmptyState } from '@/components/empty-state';
 import { GroupHeader } from '@/components/group-header';
@@ -383,6 +385,7 @@ export function SearchScreen() {
               statusName={columnOf(project, item.task.columnId)?.name ?? null}
               tags={tags}
               pinned={pinned.has(`${item.task.projectId}/${item.task.id}`)}
+              waiting={isWaitingForApproval(item.task, project)}
               renderTitle={renderTitle}
               nowMs={nowMs}
               onOpen={openTask}

@@ -31,6 +31,8 @@ type Props = {
   rights: TaskRights;
   directory: PeopleDirectory;
   viewerId: string | null;
+  /** KD-94: finishing asks the approver, so nothing completes the task by itself. */
+  hasApprover?: boolean;
   /** Inside the Properties group: the inset hairline under the row, none when last (O2). */
   last?: boolean;
   onOpenPicker(): void;
@@ -50,6 +52,7 @@ export function AssigneesSection({
   rights,
   directory,
   viewerId,
+  hasApprover,
   last,
   onOpenPicker,
   onSetMode,
@@ -250,7 +253,10 @@ export function AssigneesSection({
             key: 'any',
             label: CS.assignees.any,
             detail:
-              task.completion.mode === 'all' && anyDone && task.statusCategory !== 'done'
+              task.completion.mode === 'all' &&
+              anyDone &&
+              task.statusCategory !== 'done' &&
+              !hasApprover
                 ? CS.assignees.completesNow
                 : CS.assignees.anyHelp,
             checked: task.completion.mode === 'any',

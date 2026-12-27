@@ -8,6 +8,7 @@ import {
   AUDITED_TASK_FIELDS,
   completionProgress,
   computeResponsibleIds,
+  decidingApprover,
   fieldValueLabel,
   inverseRelation,
   isRelationType,
@@ -19,9 +20,11 @@ import {
   type AuditEventType,
   type Completion,
   type FieldDef,
+  type ProjectForApprover,
   type ProjectAuditEventType,
   type RelationType,
 } from '@karyavali/shared';
+import { APPROVER_CARRIED, taskForApprover, waitsForApproval } from '../approval/plan';
 import { toStorable, valuesEqual } from '../lib/equality';
 
 /** An audit event before `at` and the actor are stamped on it. */
@@ -127,6 +130,17 @@ export interface DiffContext {
   deletedTags?: Record<string, { name: string }>;
   /** M4: field definitions (deleted ones too) for custom field History names and labels. */
   fieldDefs?: Record<string, FieldDef<unknown>>;
+  /** KD-94: who approves tasks of this project. */
+  approval?: ProjectForApprover;
+}
+
+/** KD-94: the approver sent the task back in this write. */
+export function sentBackNow(
+  b: DocData,
+  a: DocData,
+): { by?: string; reason?: string | null } | null {
+  const now = a.sentBack as { by?: string; reason?: string | null } | null | undefined;
+  return now && !valuesEqual(b.sentBack ?? null, now) ? now : null;
 }
 
 /** Server writes whose custom-field changes are not History (the writer records its own). */
@@ -305,6 +319,14 @@ export function diffTask(
   const a = after as DocData;
   const out: AuditDraft[] = [];
 
+  const waits = (d: DocData) => waitsForApproval(d, ctx.approval ?? {});
+  const sentBack = sentBackNow(b, a);
+  if (sentBack) out.push(draft('sent_back', 'sentBack', null, sentBack.reason ?? null));
+  if (
+    !valuesEqual(b.approver ?? null, a.approver ?? null) &&
+    serverStampSetNow(b, a)?.reason !== APPROVER_CARRIED
+  )
+    out.push(draft('approver_changed', 'approver', b.approver ?? null, a.approver ?? null));
   if (!isSet(b.deletedAt) && isSet(a.deletedAt)) {
     const meta = typeof a.deletedWith === 'string' ? { cascadeFrom: a.deletedWith } : null;
     out.push(draft('task_deleted', 'deletedAt', null, a.deletedAt, meta));
@@ -319,7 +341,8 @@ export function diffTask(
   if (b.archived === true && a.archived !== true)
     out.push(draft('task_unarchived', 'archived', true, false));
 
-  if (!valuesEqual(b.columnId, a.columnId)) {
+  // KD-94: put back by the server, as the move into Done before it (refusedFinish) is not here.
+  if (!valuesEqual(b.columnId, a.columnId) && !noteSet(b, a, 'approval_needed')) {
     const oldCol = columnInfo(ctx, b.columnId);
     const newCol = columnInfo(ctx, a.columnId);
     const meta: Record<string, unknown> = {
@@ -330,6 +353,7 @@ export function diffTask(
     };
     if (oldCol.deleted) meta.reason = 'status_deleted';
     if (noteSet(b, a, 'completed_by_all')) meta.reason = 'completed_by_all';
+    else if (waits(b) && meta.newCategory === 'done') meta.approved = true;
     // "Completed this for everyone": moved into Done before every part was marked.
     if (meta.newCategory === 'done' && meta.oldCategory !== 'done') {
       const completion = a.completion as Partial<Completion<unknown>> | undefined;
@@ -393,10 +417,14 @@ export function diffTask(
       done: progress.done,
       total: progress.total,
     };
+    const approver =
+      !waits(b) && waits(a) ? decidingApprover(taskForApprover(a), ctx.approval) : null;
+    const waitingFor = approver ? { waitingFor: approver } : {};
     for (const id of afterDone)
       if (!beforeDone.includes(id))
-        out.push(draft('completed_by', 'completion.doneBy', null, id, meta));
-    for (const id of beforeDone)
+        out.push(draft('completed_by', 'completion.doneBy', null, id, { ...meta, ...waitingFor }));
+    // Sending it back cleared them, and has its own entry.
+    for (const id of sentBack ? [] : beforeDone)
       if (!afterDone.includes(id))
         out.push(draft('completion_undone', 'completion.doneBy', id, null, meta));
   }

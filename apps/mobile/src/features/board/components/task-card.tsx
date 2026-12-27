@@ -19,6 +19,7 @@ import { TestIds } from '@/constants/test-ids';
 import { SelectTick } from '@/features/bulk/components/select-tick';
 import { AttachmentThumb } from '@/features/tasks/components/attachments/attachment-thumb';
 import { BlockedBadge, Facepile, ProgressRing } from '@/features/tasks/components/collab-bits';
+import { WaitingMeta } from '@/features/tasks/components/task-bits';
 import { cn } from '@/lib/utils';
 
 import { BS } from '../strings';
@@ -107,6 +108,7 @@ export function TaskMeta({ info }: { info: CardInfo }) {
           +{info.moreTags}
         </Text>
       ) : null}
+      {info.waiting ? <WaitingMeta testID={TestIds.approval.card(info.id)} /> : null}
       {info.blocked ? (
         <BlockedBadge compact testID={TestIds.collabMeta.blockedBadge(info.id)} />
       ) : null}

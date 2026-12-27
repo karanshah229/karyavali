@@ -15,6 +15,8 @@ import { retried, Steps, untilSettled } from '../lib/events';
 import { fallbackColumn, planProjectChanges, projectInfo } from '../tasks/integrity';
 import { moveTasksOutOfColumn, removeTagFromTasks, retypeColumnTasks } from '../tasks/service';
 import { writeProjectAuditEvents } from '../audit/service';
+import { APPROVER_FIELDS, settleApprover } from '../approval/service';
+import { syncMemberIds } from '../projects/service';
 import { cardSourceChanged } from '../collab/plan';
 import { refreshProjectCard } from '../collab/service';
 import { valuesEqual } from '../lib/equality';
@@ -103,6 +105,30 @@ export const onProjectWrite = onDocumentWritten(
           },
         ]);
       await writeDefaultAssigneeEvent(event.id, projectId, before, after);
+      await writeApproverEvent(event.id, projectId, before, after);
+    });
+    await steps.run('approver', async () => {
+      // The first note of who can't approve is no change: `syncMemberIds` writes one that is after it.
+      const listed = before.cannotApprove
+        ? {}
+        : { cannotApprove: (after.cannotApprove ?? null) as string[] | null };
+      const was: Doc = { ...before, ...listed };
+      if (APPROVER_FIELDS.every((f) => valuesEqual(was[f] ?? null, after[f] ?? null))) return;
+      const chosen = !valuesEqual(before.approver ?? null, after.approver ?? null);
+      if (chosen) await syncMemberIds(firestore, projectId);
+      const project = (await firestore.collection(COL.projects).doc(projectId).get()).data();
+      if (!project) return;
+      await settleApprover(firestore, {
+        eventId: event.id,
+        projectId,
+        before: was,
+        after: {
+          ...after,
+          cannotApprove: (after.cannotApprove ?? project.cannotApprove) as unknown,
+        },
+        project,
+        actorId: chosen ? byOf(after).actorId : null,
+      });
     });
     const change = { eventId: event.id, projectId, before, after, now };
     await handleFieldDefs(steps, change);
@@ -231,6 +257,24 @@ async function writeDefaultAssigneeEvent(
     return;
   await writeProjectAuditEvents(db(), projectId, `${eventId}_assignee`, byOf(after), [
     { type: 'default_assignee_changed', field: 'defaultAssignee', old, new: next, meta: null },
+  ]);
+}
+
+/**
+ * KD-94: the Owner chose another approver → project History. Not when the Owner took the place of
+ * someone who deleted their account (their "left" entry says so).
+ */
+async function writeApproverEvent(
+  eventId: string,
+  projectId: string,
+  before: Doc,
+  after: Doc,
+): Promise<void> {
+  const old = (before.approver as string | null | undefined) ?? null;
+  const next = (after.approver as string | null | undefined) ?? null;
+  if (old === next || valuesEqual(before.updatedAt, after.updatedAt)) return;
+  await writeProjectAuditEvents(db(), projectId, `${eventId}_approver`, byOf(after), [
+    { type: 'approver_changed', field: 'approver', old, new: next, meta: null },
   ]);
 }
 

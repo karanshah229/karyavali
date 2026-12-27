@@ -141,6 +141,9 @@ const en = {
     cancel: 'Cancel',
     moving: 'Moving to {project}…',
     failed: "Couldn't move this task.",
+    /** KD-94: it, or an open subtask, has an approver who is someone else. */
+    needsApprover:
+      "Only the approver of this task and its subtasks, or the project's Owner, can move it.",
     retry: 'Try again',
     movedAnnouncement: 'Moved to {project}. New ID {id}.',
     movedTo: 'Moved to {project}',

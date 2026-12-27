@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import {
   Archive,
   ArchiveRestore,
+  BadgeCheck,
   CircleCheckBig,
   FileUp,
   FolderX,
@@ -22,8 +23,10 @@ import { View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import {
+  canApproveIn,
   isRuleActive,
   liveDefaultAssignee,
+  NO_APPROVER,
   liveFieldDefs,
   LIMITS,
   validateProjectDescription,
@@ -34,10 +37,11 @@ import { EmptyState } from '@/components/empty-state';
 import { FormField } from '@/components/form-field';
 import { ListRow, ListSection } from '@/components/list-row';
 import { ActionSheet, ControlledSheet, type SheetAction } from '@/components/ui/action-sheet';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ConfirmDialog, useConfirm } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { SheetHeader } from '@/components/ui/sheet-header';
+import { runAfterSheetsClose } from '@/components/ui/sheet-queue';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import {
@@ -46,6 +50,7 @@ import {
   millis,
   unarchiveProject,
   updateProject,
+  useBoardTasks,
   useMembers,
   useProject,
   useProjectRole,
@@ -61,11 +66,13 @@ import { MS } from '@/features/members/strings';
 import { useRules } from '@/features/rules/data/rules';
 import { fieldsHref, rulesHref } from '@/features/rules/navigation';
 import { ProjectShareTemplates } from '@/features/share-templates/components/project-share-templates';
+import { APS } from '@/features/tasks/approval-strings';
+import { approverPeople, finishedBy, type ApproverChoice } from '@/features/tasks/domain/approver';
 import { SaveTemplateSheet } from '@/features/templates';
 import { useAutosaveText } from '@/hooks/use-autosave-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useRouter } from '@/hooks/use-router';
-import { fmt, formatDayMonth } from '@/i18n';
+import { fmt, formatDayMonth, plural } from '@/i18n';
 import { useSubmitKeys } from '@/lib/submit-keys';
 import { useAuthStore } from '@/stores/auth';
 
@@ -120,6 +127,10 @@ export function ProjectSettingsScreen() {
   const descriptionKeys = useSubmitKeys({ enter: 'newline' });
   const [completionOpen, setCompletionOpen] = React.useState(false);
   const [assigneeOpen, setAssigneeOpen] = React.useState(false);
+  // KD-94: the tasks that wait now are counted while the menu is open.
+  const [approverOpen, setApproverOpen] = React.useState(false);
+  const approverTasks = useBoardTasks(approverOpen ? projectId : null);
+  const { confirm, element: confirmElement } = useConfirm();
   const shared = !!project && !project.personal;
   const members = useMembers(shared ? projectId : null);
   // KD-41: names for the Default assignee row and its menu.
@@ -213,6 +224,47 @@ export function ProjectSettingsScreen() {
     onPress: () =>
       choice.value !== currentAssignee &&
       updateProject(project.id, { defaultAssignee: choice.value }),
+  });
+  // KD-94 Approver (Owner, shared projects): counts at once for all open tasks.
+  const currentApprover = project.approver ?? NO_APPROVER;
+  const approverIsYou = currentApprover === pid;
+  const approverValue =
+    currentApprover === NO_APPROVER
+      ? APS.none
+      : approverIsYou
+        ? APS.you
+        : directory.nameOf(currentApprover);
+  const approverNote =
+    currentApprover !== NO_APPROVER && !canApproveIn(project, currentApprover)
+      ? fmt(APS.cantYou, { name: approverValue })
+      : null;
+  const chooseApprover = (value: string) => {
+    const apply = () => updateProject(project.id, { approver: value });
+    const n = finishedBy(approverTasks.data, project, (task) => ({
+      task,
+      project: { ...project, approver: value },
+    }));
+    if (n === 0) return apply();
+    runAfterSheetsClose(() =>
+      confirm({
+        title: APS.remove.title,
+        description: plural(n, { one: APS.remove.one, other: APS.remove.other }),
+        confirmLabel: APS.remove.confirm,
+        cancelLabel: APS.remove.cancel,
+        destructive: false,
+        confirmTestID: TestIds.approval.removeConfirm,
+        cancelTestID: TestIds.approval.removeCancel,
+        onConfirm: apply,
+      }),
+    );
+  };
+  const approverAction = (choice: ApproverChoice): SheetAction => ({
+    key: choice.key,
+    label: choice.label,
+    ...(choice.detail ? { detail: choice.detail } : {}),
+    checked: choice.value === currentApprover,
+    testID: TestIds.memberEntry.settingsApproverOption(choice.key),
+    onPress: () => choice.value && choice.value !== currentApprover && chooseApprover(choice.value),
   });
 
   return (
@@ -328,6 +380,16 @@ export function ProjectSettingsScreen() {
                 title={MS.settings.defaultAssignee}
                 value={assigneeValue}
                 onPress={() => setAssigneeOpen(true)}
+              />
+            ) : null}
+            {isOwner ? (
+              <ListRow
+                testID={TestIds.memberEntry.settingsApprover}
+                icon={BadgeCheck}
+                title={APS.row}
+                subtitle={approverNote ?? undefined}
+                value={approverValue}
+                onPress={() => setApproverOpen(true)}
               />
             ) : null}
           </ListSection>
@@ -546,6 +608,27 @@ export function ProjectSettingsScreen() {
           { title: MS.settings.people, actions: assigneeChoices.people.map(assigneeAction) },
         ]}
       />
+      <ActionSheet
+        open={approverOpen}
+        onClose={() => setApproverOpen(false)}
+        title={APS.row}
+        message={APS.projectHelp}
+        testID={TestIds.memberEntry.settingsApproverSheet}
+        sections={[
+          {
+            actions: [{ key: 'none', value: NO_APPROVER, label: APS.none, detail: null }].map(
+              approverAction,
+            ),
+          },
+          {
+            title: APS.people,
+            actions: approverPeople(buildMemberRows(members.data, pid, directory.nameOf)).map(
+              approverAction,
+            ),
+          },
+        ]}
+      />
+      {confirmElement}
     </View>
   );
 }
