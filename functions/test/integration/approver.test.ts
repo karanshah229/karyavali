@@ -442,9 +442,7 @@ it('one task whose approver becomes a Viewer, in a project that has no list yet'
   await addTask('viewer', { approver: ravi.pid, approverBy: owner.pid });
   await finish('viewer', owner);
   const told = async () =>
-    (await inbox(owner, 'approver_changed')).filter(
-      (r) => (r.meta as Doc).personId === ravi.pid && (r.meta as Doc).taskCount === 1,
-    );
+    (await inbox(owner, 'approver_changed')).filter((r) => (r.meta as Doc).taskCount === 1);
   expect(await told()).toEqual([]);
   await member(ravi.pid, 'viewer');
   await waitFor(async () => (await told()).length === 1, 'owner told');

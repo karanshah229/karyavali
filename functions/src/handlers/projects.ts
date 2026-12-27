@@ -116,18 +116,19 @@ export const onProjectWrite = onDocumentWritten(
       if (APPROVER_FIELDS.every((f) => valuesEqual(was[f] ?? null, after[f] ?? null))) return;
       const chosen = !valuesEqual(before.approver ?? null, after.approver ?? null);
       if (chosen) await syncMemberIds(firestore, projectId);
-      await withCurrent(projectId, APPROVER_FIELDS, (project) =>
-        settleApprover(firestore, {
-          eventId: event.id,
-          projectId,
-          before: was,
-          project,
-          // Of the project as it is now: a choice made since is settled here too.
-          actorId: valuesEqual(before.approver ?? null, project.approver ?? null)
-            ? null
-            : byOf(project).actorId,
-        }),
-      );
+      const project = (await firestore.collection(COL.projects).doc(projectId).get()).data();
+      if (!project) return;
+      await settleApprover(firestore, {
+        eventId: event.id,
+        projectId,
+        before: was,
+        after: {
+          ...after,
+          cannotApprove: (after.cannotApprove ?? project.cannotApprove) as unknown,
+        },
+        project,
+        actorId: chosen ? byOf(after).actorId : null,
+      });
     });
     const change = { eventId: event.id, projectId, before, after, now };
     await handleFieldDefs(steps, change);

@@ -48,6 +48,8 @@ export async function settleApprover(
     eventId: string;
     projectId: string;
     before: Doc;
+    after: Doc;
+    /** As it is now. What changed again since is left to that change's own event. */
     project: Doc;
     /** Who chose it; null when it follows from someone joining, leaving or a new role. */
     actorId: string | null;
@@ -55,7 +57,8 @@ export async function settleApprover(
 ): Promise<void> {
   const { eventId, projectId, project, actorId } = input;
   const was = approvalOf(input.before);
-  const now = approvalOf(project);
+  const now = approvalOf(input.after);
+  const current = approvalOf(project);
   const tasks = db.collection(`${paths.project(projectId)}/${COL.tasks}`);
   // Without an approver for the whole project, only tasks that name one themselves can wait.
   const everywhere = approverOf(null, was) ?? approverOf(null, now);
@@ -69,6 +72,8 @@ export async function settleApprover(
   for (const d of open.docs) {
     if (d.get('deletedAt') != null || d.get('archived') === true) continue;
     if (d.get('statusCategory') === 'done') continue;
+    const t = taskForApprover(d.data());
+    if (decidingApprover(t, now) !== decidingApprover(t, current)) continue;
     const next = handover(d.data(), was, now);
     if (next === 'complete') finished.push(d);
     else if (next) waiting.set(next.to, [...(waiting.get(next.to) ?? []), d]);
@@ -76,7 +81,12 @@ export async function settleApprover(
   await complete(db, { projectId, project, actorId, eventId }, finished);
 
   const decides = decidingApprover(null, now);
-  if (decides && decides !== decidingApprover(null, was) && !waiting.has(decides))
+  if (
+    decides &&
+    decides !== decidingApprover(null, was) &&
+    decides === decidingApprover(null, current) &&
+    !waiting.has(decides)
+  )
     waiting.set(decides, []);
   const eventKey = `${eventId}_approver`;
   const named = approverOf(null, now)?.personId ?? null;
