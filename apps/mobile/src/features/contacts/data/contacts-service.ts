@@ -13,13 +13,15 @@ import { trackWrite } from '@/stores/pending-writes';
 
 import { subscribePhoneNames, syncPhoneNames } from './phone-names';
 import {
-  buildEntries,
   matchInBatches,
   normaliseContactNumber,
+  sameContacts,
+  sameMatches,
   type DeviceContact,
   type ManualContactEntry,
   type MatchInfo,
 } from '../domain/people';
+import { sharedEntries } from '../domain/shared-rows';
 import { useContactsStore, type ContactsPermission } from '../stores/contacts';
 
 function toPermission(response: Contacts.ContactsPermissionResponse): ContactsPermission {
@@ -82,7 +84,7 @@ async function readDeviceContacts(): Promise<DeviceContact[]> {
 export function currentEntries() {
   const { device, manual } = useContactsStore.getState();
   const own = useAuthStore.getState().user?.phoneNumber ?? null;
-  return buildEntries(device, manual, defaultCountry().callingCode, own);
+  return sharedEntries(device, manual, defaultCountry().callingCode, own);
 }
 
 let matching: Promise<void> | null = null;
@@ -103,11 +105,13 @@ export function matchAll(): Promise<void> {
       matchContacts,
       MATCH_BATCH_MAX,
     );
-    const next: Record<string, MatchInfo> = { ...useContactsStore.getState().matches };
+    const before = useContactsStore.getState().matches;
+    const next: Record<string, MatchInfo> = { ...before };
     for (const phone of checked) delete next[phone];
     Object.assign(next, matches);
     useContactsStore.getState().set({
-      matches: next,
+      // The same answers keep the same object, so no list is worked out or drawn again (KD-97).
+      matches: sameMatches(before, next) ? before : next,
       lastCheckedAt: error ? useContactsStore.getState().lastCheckedAt : Date.now(),
       matchStatus: error ? 'failed' : 'idle',
     });
@@ -132,7 +136,10 @@ export async function refreshContacts(): Promise<void> {
   if (permission.status === 'granted') {
     try {
       const device = await readDeviceContacts();
-      useContactsStore.getState().set({ device, deviceLoaded: true });
+      const before = useContactsStore.getState().device;
+      useContactsStore
+        .getState()
+        .set({ device: sameContacts(before, device) ? before : device, deviceLoaded: true });
     } catch {
       useContactsStore.getState().set({ deviceLoaded: true });
     }

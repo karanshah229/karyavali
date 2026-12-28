@@ -10,7 +10,7 @@ import {
   isChecklistColumn,
   liveFieldDefs,
   mapImportPriority,
-  matchPersonByName,
+  personMatcher,
   newFieldCount,
   readCsvRows,
   rowsFromKaryavaliJson,
@@ -435,17 +435,18 @@ export function defaultPersonChoices(
   jsonIds: readonly string[] = [],
 ): Record<string, PersonChoice> {
   const out: Record<string, PersonChoice> = {};
+  const match = personMatcher(candidates);
   for (const v of values) {
     if (json) {
       const id = jsonIds.find((x) => x.toLowerCase() === v.key) ?? v.key;
-      const byName = matchPersonByName(v.name, candidates);
+      const byName = match(v.name);
       out[v.key] =
         byName && 'personId' in byName && byName.personId !== id
           ? { personId: byName.personId, reason: 'name' }
           : { personId: id, reason: 'account' };
       continue;
     }
-    const m = matchPersonByName(v.name, candidates);
+    const m = match(v.name);
     if (m && 'personId' in m) out[v.key] = { personId: m.personId, reason: 'name' };
     else if (m && 'ambiguous' in m)
       out[v.key] = { personId: null, reason: null, ambiguous: m.ambiguous };

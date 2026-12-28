@@ -3,9 +3,9 @@
  * Puts generated contacts on a development phone, and takes exactly those off again (KD-97, large
  * contact lists). For the development phone only: the names and numbers belong to nobody.
  *
- *   node scripts/test-contacts.mjs add 2000 [--serial <id>]
- *   node scripts/test-contacts.mjs status   [--serial <id>]
- *   node scripts/test-contacts.mjs remove   [--serial <id>]
+ *   npm run test-contacts -- add 2000 [--serial <id>]
+ *   npm run test-contacts -- status   [--serial <id>]
+ *   npm run test-contacts -- remove   [--serial <id>]
  *
  * Every test contact is in an account of its own (ACCOUNT below), which no app or person uses.
  * Adding only writes to that account, removing only deletes from it, and both check that the number
@@ -142,7 +142,7 @@ async function main() {
     !['add', 'remove', 'status'].includes(cmd) ||
     (cmd === 'add' && !(Number.isInteger(count) && count > 0 && count <= MAX))
   ) {
-    console.error(`Usage: node scripts/test-contacts.mjs add <1-${MAX}> | remove | status [--serial <id>]`); // prettier-ignore
+    console.error(`Usage: npm run test-contacts -- add <1-${MAX}> | remove | status [--serial <id>]`); // prettier-ignore
     process.exit(1);
   }
   const devices = listDevices();

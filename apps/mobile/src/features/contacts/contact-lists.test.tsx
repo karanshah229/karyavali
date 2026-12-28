@@ -1,12 +1,13 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must use require. */
 /**
- * KD-97: what the contact flows cost with 500, 1,000 and 2,000 contacts. Not part of `npm test`:
+ * KD-97: the contact flows stay quick with a large address book. The tests count the work (numbers
+ * normalised, names compared, names stripped of accents, person rows drawn, saves of the match
+ * cache) and fail when a letter, a tick or a refresh goes through the whole address book again.
  *
  *   npm run perf:contacts
  *
- * Prints a table per flow: milliseconds on this computer (the middle of a few runs; a phone is
- * many times slower), and counts that are the same on every machine: numbers normalised, names
- * compared, names stripped of accents, person rows drawn, saves of the match cache.
+ * runs the same with 500, 1,000 and 2,000 contacts and prints a table, with milliseconds on this
+ * computer (the middle of a few runs; a phone is many times slower).
  */
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
 import * as React from 'react';
@@ -21,7 +22,7 @@ import { mentionCandidates } from '@/features/tasks/domain/mention-people';
 import { useAuthStore } from '@/stores/auth';
 import { addressBook } from '@/test/address-book';
 import { contactWork, countContactWork, resetContactWork } from '@/test/contact-work';
-import { useListWindow } from '@/test/list-window';
+import { useListWindow, WINDOW } from '@/test/list-window';
 
 import { refreshContacts } from './data/contacts-service';
 import { usePeopleRows } from './hooks/use-people';
@@ -109,9 +110,10 @@ jest.mock('@/features/tasks/data/share', () => ({ useWhatsAppInstalled: () => fa
 
 countContactWork();
 
-const SIZES = [500, 1000, 2000];
-type Line = Record<string, string | number>;
-const table: Line[] = [];
+const PERF = process.env.npm_lifecycle_event === 'perf:contacts';
+const SIZES = PERF ? [500, 1000, 2000] : [100, 400];
+type Counts = Record<'normalise' | 'compares' | 'folds' | 'rows' | 'saves' | 'server', number>;
+const table: (Counts & { flow: string; contacts: number; ms: number })[] = [];
 
 async function settle() {
   await act(async () => {
@@ -119,23 +121,29 @@ async function settle() {
   });
 }
 
-/** Runs a step a few times; keeps the middle time and the highest counts. */
-async function measure(flow: string, contacts: number, runs: number, step: (i: number) => unknown) {
+/** Runs a step a few times; returns the highest counts and notes the middle time. */
+async function measure(
+  flow: string,
+  contacts: number,
+  runs: number,
+  step: (i: number) => unknown,
+): Promise<Counts> {
   const times: number[] = [];
-  const line: Line = {};
+  const most: Counts = { normalise: 0, compares: 0, folds: 0, rows: 0, saves: 0, server: 0 };
   for (let i = 0; i < runs; i += 1) {
     resetContactWork();
     Object.assign(mockCalls, { normalise: 0, rows: 0, saves: 0, server: 0 });
     const from = performance.now();
     await step(i);
     times.push(performance.now() - from);
-    const { compares, folds } = contactWork();
-    for (const [k, count] of Object.entries({ ...mockCalls, compares, folds }))
-      line[k] = Math.max(count, Number(line[k] ?? 0));
+    const now: Counts = { ...mockCalls, ...contactWork() };
+    for (const key of Object.keys(most) as (keyof Counts)[])
+      most[key] = Math.max(most[key], now[key]);
   }
   times.sort((a, b) => a - b);
   const ms = Number(times[Math.floor(times.length / 2)]?.toFixed(1));
-  table.push({ flow, contacts, ms, ...line });
+  table.push({ flow, contacts, ms, ...most });
+  return most;
 }
 
 /** A task list: 20 rows that each show the people of a task. */
@@ -145,89 +153,125 @@ function TaskFaces() {
 }
 
 afterAll(() => {
-  const cols = ['flow', 'contacts', 'ms', 'normalise', 'compares', 'folds', 'rows', 'saves', 'server']; // prettier-ignore
+  if (!PERF) return;
+  const cols = ['flow', 'contacts', 'ms', 'normalise', 'compares', 'folds', 'rows', 'saves', 'server'] as const; // prettier-ignore
   const lines = [cols, cols.map(() => '---'), ...table.map((l) => cols.map((c) => l[c]))];
   process.stdout.write(`\n${lines.map((l) => `| ${l.join(' | ')} |`).join('\n')}\n`);
 });
 
 describe.each(SIZES)('%i contacts', (n) => {
-  const letters = ['a', 'as', 'ash', 'asha', 'asha ', 'asha p', ''];
+  const letters = ['as', 'ash', 'asha', 'asha ', 'asha p', ''];
+  const type = (testID: string, text = '') =>
+    fireEvent.changeText(screen.getByTestId(testID), text);
 
-  beforeEach(async () => {
+  beforeEach(() => {
     mockBook = addressBook(n);
     useListWindow.setState({ start: 0 });
     useAuthStore.setState({ pid: 'me', profile: { displayName: 'Me', avatarUrl: null } as never });
     useContactsStore.getState().reset();
   });
 
-  it('app start, with a list of 20 tasks on screen', async () => {
-    await render(<>{Array.from({ length: 20 }, (_, i) => <TaskFaces key={i} />)}</>); // prettier-ignore
-    await measure('App start, 20 task rows', n, 1, async () => {
+  it('app start reads each number once, whatever is on screen; a refresh reads none again', async () => {
+    const tasks = Array.from({ length: 20 }, (_, i) => <TaskFaces key={i} />);
+    await render(<>{tasks}</>);
+    const refresh = async () => {
       await act(async () => refreshContacts());
       await settle();
-    });
-    await measure('Contacts read again, unchanged', n, 3, async () => {
-      await act(async () => refreshContacts());
-      await settle();
-    });
+    };
+    const start = await measure('App start, 20 task rows', n, 1, refresh);
+    expect(start.normalise).toBeLessThanOrEqual(mockBook.flatMap((c) => c.phones).length);
+    expect(start.saves).toBeLessThanOrEqual(2);
+
+    const again = await measure('Contacts read again, unchanged', n, 3, refresh);
+    expect(again).toMatchObject({ normalise: 0, compares: 0, folds: 0 });
+    expect(again.saves).toBeLessThanOrEqual(1);
   });
 
-  it('Settings > People', async () => {
+  it('Settings > People: a letter compares no names and draws only new rows', async () => {
     await refreshContacts();
     let view: Awaited<ReturnType<typeof render>> | null = null;
-    await measure('People: open', n, 3, async () => {
+    const open = async () => {
       await view?.unmount();
       view = await render(<PeopleScreen />);
       await settle();
-    });
-    await measure('People: type or clear', n, letters.length, (i) =>
-      fireEvent.changeText(screen.getByTestId(TestIds.people.searchInput), letters[i] ?? ''),
+    };
+    await measure('People: open, first time', n, 1, open);
+    const opened = await measure('People: open again', n, 3, open);
+    expect(opened).toMatchObject({ normalise: 0, compares: 0 });
+    expect(opened.rows).toBeLessThanOrEqual(WINDOW);
+
+    const search = TestIds.people.searchInput;
+    await measure('People: first letter', n, 1, () => type(search, 'a'));
+    const letter = await measure('People: next letters', n, letters.length, (i) =>
+      type(search, letters[i]),
     );
-    await fireEvent.changeText(screen.getByTestId(TestIds.people.searchInput), '');
-    await measure('People: scroll by 8 rows', n, 5, (i) =>
+    expect(letter).toMatchObject({ normalise: 0, compares: 0 });
+    // The typed text itself.
+    expect(letter.folds).toBeLessThanOrEqual(1);
+    expect(letter.rows).toBeLessThanOrEqual(WINDOW);
+
+    const scroll = await measure('People: scroll by 8 rows', n, 5, (i) =>
       act(async () => useListWindow.setState({ start: 8 * (i + 1) })),
     );
+    expect(scroll).toMatchObject({ compares: 0, folds: 0 });
+    expect(scroll.rows).toBeLessThanOrEqual(8);
   });
 
-  it('people picker', async () => {
+  it('people picker: a tick draws one row, a letter compares no names', async () => {
     await refreshContacts();
     const ref = React.createRef<PeoplePickerHandle>();
     await render(<PeoplePicker ref={ref} onDone={jest.fn()} />);
-    const options = { mode: 'add', projectId: 'p', projectName: 'Shed', personal: false, isOwner: true } as const; // prettier-ignore
-    await measure('Picker: open', n, 3, async () => {
+    const options = {
+      mode: 'add',
+      projectId: 'p',
+      projectName: 'Shed',
+      personal: false,
+      isOwner: true,
+    } as const;
+    const open = async () => {
       await act(async () => ref.current?.present(options));
       await settle();
+    };
+    await measure('Picker: open, first time', n, 1, open);
+    const opened = await measure('Picker: open again', n, 3, open);
+    expect(opened).toMatchObject({ normalise: 0, compares: 0 });
+    expect(opened.rows).toBeLessThanOrEqual(WINDOW);
+
+    const ticks = 5;
+    const tick = await measure('Picker: tick a person', n, ticks, (i) => {
+      const box = screen.getAllByRole('checkbox')[i];
+      return box && fireEvent.press(box);
     });
-    const boxes = () => screen.getAllByRole('checkbox');
-    await measure('Picker: tick a person', n, 5, (i) =>
-      fireEvent.press(boxes()[i] as NonNullable<ReturnType<typeof boxes>[number]>),
+    expect(tick).toMatchObject({ normalise: 0, compares: 0, folds: 0 });
+    // The ticked row, and the faces of those ticked so far above the list.
+    expect(tick.rows).toBeLessThanOrEqual(1 + ticks);
+
+    const search = TestIds.peoplePicker.search;
+    await measure('Picker: first letter', n, 1, () => type(search, 'a'));
+    const letter = await measure('Picker: next letters', n, letters.length, (i) =>
+      type(search, letters[i]),
     );
-    await measure('Picker: type or clear', n, letters.length, (i) =>
-      fireEvent.changeText(screen.getByTestId(TestIds.peoplePicker.search), letters[i] ?? ''),
-    );
+    expect(letter).toMatchObject({ normalise: 0, compares: 0 });
+    // The typed text (people and groups search on their own) and "You".
+    expect(letter.folds).toBeLessThanOrEqual(4);
+    expect(letter.rows).toBeLessThanOrEqual(WINDOW + ticks);
   });
 
-  it('@ in a comment, and import', async () => {
+  it('@ in a comment and the names of an import read each contact once', async () => {
     await refreshContacts();
     const rows = (await renderHook(() => usePeopleRows())).result.current;
     const contacts = rows.flatMap((r) =>
       r.match
-        ? [{ personId: r.match.personId, name: r.displayName, avatarUrl: null, onApp: r.onKaryavali }] // prettier-ignore
+        ? [
+            {
+              personId: r.match.personId,
+              name: r.displayName,
+              avatarUrl: null,
+              onApp: r.onKaryavali,
+            },
+          ]
         : [],
     );
-    const names = Array.from({ length: 40 }, (_, i) => ({
-      key: `n${i}`,
-      name: contacts[i]?.name ?? '',
-      count: 1,
-    }));
-    await measure('Import: match 40 names', n, 3, () => {
-      const people = personCandidates(
-        contacts.map((c) => c.personId),
-        rows,
-        (id) => [id],
-      );
-      defaultPersonChoices(names, people, false);
-    });
     const input = {
       viewerId: 'me',
       taskOnly: false,
@@ -238,8 +282,25 @@ describe.each(SIZES)('%i contacts', (n) => {
       contacts,
       person: (id: string) => ({ name: id, avatarUrl: null, dormant: false }),
     };
-    await measure('Mention: type or clear', n, letters.length, (i) =>
+    await measure('Mention: first letter', n, 1, () => mentionCandidates(input, 'a'));
+    const letter = await measure('Mention: next letters', n, letters.length, (i) =>
       mentionCandidates(input, letters[i] ?? ''),
     );
+    expect(letter.folds).toBeLessThanOrEqual(1);
+
+    const names = Array.from({ length: 40 }, (_, i) => ({
+      key: `n${i}`,
+      name: contacts[i]?.name ?? '',
+      count: 1,
+    }));
+    const matched = await measure('Import: match 40 names', n, 3, () => {
+      const ids = contacts.map((c) => c.personId);
+      defaultPersonChoices(
+        names,
+        personCandidates(ids, rows, (id) => [id]),
+        false,
+      );
+    });
+    expect(matched.folds).toBeLessThanOrEqual(names.length + 2 * contacts.length);
   });
 });

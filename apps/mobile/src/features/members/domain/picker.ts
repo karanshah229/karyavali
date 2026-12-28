@@ -87,6 +87,20 @@ function fold(value: string): string {
   return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
+const contactRows = new WeakMap<PersonRow, PickerRow>();
+
+/** A contact as a row: the same object each time, so a list draws it only when it changed (KD-97). */
+function contactRow(row: PersonRow, notOnApp: string): PickerRow {
+  const subtitle = row.onKaryavali
+    ? row.numberLabel
+    : [row.numberLabel, notOnApp].filter(Boolean).join(' · ');
+  const known = contactRows.get(row);
+  if (known && known.subtitle === subtitle) return known;
+  const made = { ...fromContact(row), subtitle, selectable: true };
+  contactRows.set(row, made);
+  return made;
+}
+
 type SectionInput = {
   mode: PickerMode;
   personal: boolean;
@@ -155,18 +169,12 @@ export function buildPickerSections(input: SectionInput): PickerSection[] {
   const seen = new Set<string>();
   const on: PickerRow[] = [];
   const notOn: PickerRow[] = [];
-  for (const row of sortByName(filterRows([...contacts], query))) {
-    const picked = fromContact(row);
+  for (const row of filterRows(sortByName(contacts), query)) {
+    const picked = contactRow(row, labels.notOnApp);
     if (picked.personId && memberIds.has(picked.personId)) continue;
     if (seen.has(picked.key)) continue;
     seen.add(picked.key);
-    if (row.onKaryavali) on.push({ ...picked, subtitle: row.numberLabel, selectable: true });
-    else
-      notOn.push({
-        ...picked,
-        subtitle: [row.numberLabel, labels.notOnApp].filter(Boolean).join(' · '),
-        selectable: true,
-      });
+    (row.onKaryavali ? on : notOn).push(picked);
   }
   if (on.length > 0) sections.push({ key: 'on-app', rows: on });
   if (notOn.length > 0) sections.push({ key: 'not-on-app', rows: notOn });

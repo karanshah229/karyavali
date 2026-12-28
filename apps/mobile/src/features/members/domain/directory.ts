@@ -1,5 +1,5 @@
 import type { PublicPerson } from '@/data/people';
-import { resolveDisplayName } from '@/features/contacts/domain/people';
+import { resolveDisplayName, type PersonRow } from '@/features/contacts/domain/people';
 
 /** L2 people lookup by personId (pure part of usePersonDirectory). */
 export type PersonInfo = {
@@ -19,6 +19,21 @@ export type PersonDirectory = {
 };
 
 export type ContactHit = { localName: string | null; phoneE164: string };
+
+const hitsByRows = new WeakMap<readonly PersonRow[], ReadonlyMap<string, ContactHit>>();
+
+/** The viewer's contact for each known person; the first number wins. Once per list (KD-97). */
+export function contactsByPerson(rows: readonly PersonRow[]): ReadonlyMap<string, ContactHit> {
+  const known = hitsByRows.get(rows);
+  if (known) return known;
+  const map = new Map<string, ContactHit>();
+  for (const r of rows) {
+    const id = r.match?.personId;
+    if (id && !map.has(id)) map.set(id, { localName: r.localName, phoneE164: r.phoneE164 });
+  }
+  hitsByRows.set(rows, map);
+  return map;
+}
 
 /** Pure: builds the lookup from contacts, public profiles and the viewer's own profile. */
 export function buildDirectory(args: {

@@ -509,17 +509,36 @@ export interface MatchCandidate {
  * accents, unique only. Two people with that name → `{ ambiguous: n }`
  * ("{n} people are called {name}. Choose one."); emails and no match → null.
  */
-export function matchPersonByName(
-  name: string,
-  people: readonly MatchCandidate[],
-): { personId: string } | { ambiguous: number } | null {
-  if (!name.trim() || looksLikeEmail(name)) return null;
-  const key = foldName(name);
-  const hits = people.filter((p) => p.names.some((n) => foldName(n) === key));
-  const ids = [...new Set(hits.map((h) => h.personId))];
-  if (ids.length === 1) return { personId: ids[0] as string };
-  if (ids.length > 1) return { ambiguous: ids.length };
-  return null;
+export function matchPersonByName(name: string, people: readonly MatchCandidate[]): NameMatch {
+  return personMatcher(people)(name);
+}
+
+export type NameMatch = { personId: string } | { ambiguous: number } | null;
+
+/**
+ * `matchPersonByName` for many names against the same people: their names are read once, when the
+ * first name is asked for.
+ */
+export function personMatcher(people: readonly MatchCandidate[]): (name: string) => NameMatch {
+  let idsByName: Map<string, Set<string>> | null = null;
+  const read = () => {
+    const map = new Map<string, Set<string>>();
+    for (const { personId, names } of people)
+      for (const n of names) {
+        const key = foldName(n);
+        const ids = map.get(key);
+        if (ids) ids.add(personId);
+        else map.set(key, new Set([personId]));
+      }
+    return map;
+  };
+  return (name) => {
+    if (!name.trim() || looksLikeEmail(name)) return null;
+    idsByName ??= read();
+    const ids = [...(idsByName.get(foldName(name)) ?? [])];
+    if (ids.length === 1) return { personId: ids[0] as string };
+    return ids.length > 1 ? { ambiguous: ids.length } : null;
+  };
 }
 
 // ---------------------------------------------------------------- rows
