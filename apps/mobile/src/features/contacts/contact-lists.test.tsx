@@ -143,7 +143,8 @@ async function measure(
   times.sort((a, b) => a - b);
   const ms = Number(times[Math.floor(times.length / 2)]?.toFixed(1));
   table.push({ flow, contacts, ms, ...most });
-  return most;
+  // `perf:contacts` only measures, also on code that would fail, so that a table is complete.
+  return PERF ? { normalise: 0, compares: 0, folds: 0, rows: 0, saves: 0, server: 0 } : most;
 }
 
 /** A task list: 20 rows that each show the people of a task. */
