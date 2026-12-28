@@ -337,7 +337,7 @@ Approved by the owner on 2026-12-27. Also in features/decisions-log.md.
 | 1 | KD-94, approver on a project and a task | Released ([#109](https://github.com/karanshah229/karyavali/pull/109)) | 2026-12-27, d9d9123 | |
 | 2 | KD-94, approver for everything you own | Released ([#113](https://github.com/karanshah229/karyavali/pull/113)) | 2026-12-27, ffb4ba3 | |
 | 3 | KD-91, needs a photo | Released ([#114](https://github.com/karanshah229/karyavali/pull/114)) | 2026-12-27, ffb4ba3 | |
-| 4 | KD-91, less to remember | In review ([#116](https://github.com/karanshah229/karyavali/pull/116)) | | |
+| 4 | KD-91, less to remember | Released ([#116](https://github.com/karanshah229/karyavali/pull/116)) | 2026-12-28, 1869661 | |
 
 ## Changelog
 
