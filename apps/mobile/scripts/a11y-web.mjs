@@ -153,6 +153,11 @@ const SCREENS = {
   'my-tasks-table': myTasksView('Table'),
   'my-tasks-table-sort': then(myTasksView('Table'), /^Sort/),
   'my-tasks-table-columns': then(myTasksView('Table'), 'Columns'),
+  // KD-68: the Calendar, with the tasks without a date open under the day.
+  'my-tasks-calendar': async (page) => {
+    await myTasksView('Calendar')(page);
+    await page.getByTestId('calendar.no-date').filter({ visible: true }).click();
+  },
   projects: route('/projects'),
   'projects-filter': then(route('/projects'), /^Filter/),
   'projects-sort': then(route('/projects'), /^Sort/),

@@ -1,5 +1,4 @@
-# Tour step (KD-68): My Tasks as a Table with a Project column. The view is remembered on the phone:
-# step 50 puts List back.
+# Tour step (KD-68): My Tasks as a Table with a Project column.
 appId: com.karyavali.app
 ---
 - runFlow:

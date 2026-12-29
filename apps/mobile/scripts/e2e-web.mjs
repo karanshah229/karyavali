@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, first-time setup, a project, tasks, mouse
- * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign, KD-60: Due date, Priority, Tags, Pin, KD-61: Nudge, KD-62: the question of Move to project, KD-63: the sheets of Make a copy and Show in another project, KD-64: the sheet of Export; `KV_OLD_FUNCTIONS=1` answers `nudgeTasks` itself, for a project without it; `KV_OLD_RULES=1` leaves out saving many at once and a subtask of an assigned task (KD-77), for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, Repeat (KD-86), My Tasks as a Board and as a Table (KD-68), notes
+ * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign, KD-60: Due date, Priority, Tags, Pin, KD-61: Nudge, KD-62: the question of Move to project, KD-63: the sheets of Make a copy and Show in another project, KD-64: the sheet of Export; `KV_OLD_FUNCTIONS=1` answers `nudgeTasks` itself, for a project without it; `KV_OLD_RULES=1` leaves out saving many at once and a subtask of an assigned task (KD-77), for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, Repeat (KD-86), My Tasks as a Board, a Table and a Calendar (KD-68), notes
  * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, photo viewer (KD-55), PDF in the viewer (KD-33), search, reload, history (Back), archive
  * and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
@@ -1667,7 +1667,8 @@ try {
     await id('my-tasks.more').click();
     await dialog().getByText('Board', { exact: true }).waitFor();
     await dialog().getByText('Table', { exact: true }).waitFor();
-    assert.equal(await dialog().getByText('Calendar', { exact: true }).count(), 0);
+    await dialog().getByText('Calendar', { exact: true }).waitFor();
+    assert.equal(await dialog().getByText('Swimlanes', { exact: true }).count(), 0);
     await shot('my-tasks-view-menu');
     await dialog().getByText('Board', { exact: true }).click();
     await dialog().waitFor({ state: 'detached' });
@@ -1799,6 +1800,100 @@ try {
     await dialog().waitFor({ state: 'detached' });
     await header('due').click();
     await sorted('due', 'ascending');
+    await resetMyTasks();
+  });
+  await step('My Tasks as a Calendar: drag to a day, "Add task" on a day (KD-68)', async () => {
+    const zeta = (kind) =>
+      page
+        .locator(`[data-testid^="calendar.${kind}-"]`)
+        .filter({ has: page.getByText('Zeta', { exact: true }) })
+        .filter(visible);
+    const row = zeta('row');
+    const dayKey = (d) =>
+      [d.getFullYear(), d.getMonth() + 1, d.getDate()]
+        .map((n) => String(n).padStart(2, '0'))
+        .join('-');
+    const now = new Date();
+    const today = dayKey(now);
+    // In the middle of this month, and not today.
+    const other = dayKey(
+      new Date(now.getFullYear(), now.getMonth(), now.getDate() === 15 ? 16 : 15),
+    );
+    const day = (key) => id(`calendar.day-${key}`);
+    const changeDue = async (from, preset) => {
+      await from.click({ button: 'right' });
+      await id('task-menu.change-due').waitFor();
+      assert.equal(await id('task-menu.select').count(), 0, 'no selecting in the Calendar');
+      await shot('my-tasks-calendar-menu');
+      await id('task-menu.change-due').click();
+      await id(`date-picker.${preset}`).click();
+      await page.getByRole('dialog').waitFor({ state: 'detached' });
+    };
+    await showOnlyThisProject();
+    // Due today, whatever the steps before did with it.
+    await id('my-tasks.list').getByText('Zeta', { exact: true }).filter(visible).click();
+    await id('task.screen').waitFor();
+    await id('task.due-row').click();
+    await id('date-picker.today').click();
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await id('task.due-row').getByText('Today').waitFor();
+    await page.goBack();
+    await chooseMyTasksView('Calendar');
+    await id('my-tasks.calendar').waitFor();
+    await row.waitFor();
+    assert.match(await row.getAttribute('aria-label'), new RegExp(`^Zeta\\. .*${project}$`));
+    assert.equal(await id('my-tasks.sort-button').count(), 0, 'the Calendar has no sort');
+    // KD-99: the subtask is seen in its parent.
+    if (!process.env.KV_OLD_RULES)
+      assert.equal(await page.getByText('Zeta part', { exact: true }).filter(visible).count(), 0);
+    await shot('my-tasks-calendar');
+    // Alone on its day, so it is in reach of the mouse without scrolling.
+    await id('my-tasks.search-input').fill('Zeta');
+    const from = await row.boundingBox();
+    const to = await day(other).boundingBox();
+    await page.mouse.move(from.x + 100, from.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 30 });
+    await page.waitForTimeout(300);
+    await shot('my-tasks-calendar-dragging');
+    await page.mouse.up();
+    await row.waitFor({ state: 'detached' });
+    await day(other).click();
+    await row.waitFor();
+    // Without dragging: "Change due date" in its menu.
+    await changeDue(row, 'today');
+    await row.waitFor({ state: 'detached' });
+    await id('calendar.today').click();
+    await row.waitFor();
+    // "Add task" on an empty day: New task in Personal with that day. Leaving it empty writes nothing.
+    const far = new Date(now.getFullYear(), now.getMonth() + 2, 10);
+    await id('calendar.next').click();
+    await id('calendar.next').click();
+    await day(dayKey(far)).click();
+    await id('calendar.nothing-due').waitFor();
+    await id('calendar.add-task').click();
+    await id('new-task.screen').waitFor();
+    await id('new-task.screen').getByText('Personal').first().waitFor();
+    await id('task.due-row')
+      .getByText(`10 ${far.toLocaleString('en-US', { month: 'short' })}`)
+      .waitFor();
+    await page.goBack();
+    // A search that finds nothing keeps the month.
+    await id('my-tasks.search-input').fill('nothing like this');
+    await id('my-tasks.no-match').waitFor();
+    await day(dayKey(far)).waitFor();
+    await id('my-tasks.search-input').fill('');
+    // The view stays after a reload, and opens on today; a click opens the task.
+    await page.reload();
+    await row.waitFor();
+    await row.click();
+    await id('task.screen').waitFor();
+    await page.goBack();
+    await page.setViewportSize(VIEWPORTS.narrow);
+    await day(today).waitFor();
+    await shot('my-tasks-calendar-narrow');
+    await page.setViewportSize(VIEWPORTS.wide);
+    // Leave My Tasks as it was.
     await resetMyTasks();
   });
   await step('narrow window: bottom bar and sheet', async () => {
