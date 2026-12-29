@@ -794,10 +794,22 @@ try {
       .waitFor();
     await page.waitForTimeout(300);
     await shot('share-many');
+    // KD-98: a template for this share only.
+    const template = (name) => dialog().getByRole('button', { name: `Template, ${name}` });
+    await template('Simple list').click();
+    await id('share.template-builtin-detailed').click();
+    await template('Detailed').waitFor();
+    await id('share.preview')
+      .getByText(/Status: /)
+      .waitFor();
+    await page.waitForTimeout(300);
+    await shot('share-many-template');
     await id('share.cancel').click();
     await dialog().waitFor({ state: 'detached' });
     await selected(3);
     await act('share');
+    await template('Simple list').click();
+    await id('share.template-builtin-detailed').click();
     await id('share.send').getByText('Send to Ravi Contact').click();
     await page.waitForTimeout(1500);
     assert.equal(links.length, 1, `${links.length} chats opened`);
@@ -805,6 +817,8 @@ try {
     assert.match(message, /Alpha/);
     assert.match(message, /Beta/);
     assert.doesNotMatch(message, /Gamma/, 'Ravi got a task that is not theirs');
+    assert.equal(message.match(/Hi Ravi Contact,/g)?.length, 1, 'one greeting');
+    assert.equal(message.match(/Status: /g)?.length, 2, 'the template for each task');
     for (const p of context.pages()) if (p !== page) await p.close();
     await context.unroute(/wa\.me|whatsapp\.com/);
     await page.goto(projectUrl);

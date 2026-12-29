@@ -54,6 +54,12 @@ const en = {
     messagesOne: '1 message',
     split: 'Too long for one WhatsApp message: sent as numbered messages.',
     shortened: 'Very long titles are shortened.',
+    continued: 'A very long task goes on in the next message.',
+    /** The choice before any template is picked (KD-98). */
+    simple: 'Simple list',
+    simpleHint: 'Title, due date and link',
+    nameRepeats:
+      'This template has the name and the task in one sentence, so the name comes with every task.',
     nobody:
       '{n} tasks have nobody else assigned. Only “Send without choosing a person” includes them.',
     nobodyOne:

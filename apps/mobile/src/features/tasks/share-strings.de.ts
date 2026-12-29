@@ -48,6 +48,11 @@ export const de: Translation<ShareStrings> = {
     messagesOne: '1 Nachricht',
     split: 'Zu lang für eine WhatsApp-Nachricht: wird in nummerierten Nachrichten gesendet.',
     shortened: 'Sehr lange Titel werden gekürzt.',
+    continued: 'Eine sehr lange Aufgabe geht in der nächsten Nachricht weiter.',
+    simple: 'Einfache Liste',
+    simpleHint: 'Titel, Fälligkeit und Link',
+    nameRepeats:
+      'In dieser Vorlage stehen Name und Aufgabe in einem Satz. Deshalb steht der Name bei jeder Aufgabe.',
     nobody: '{n} Aufgaben sind sonst niemandem zugewiesen. Nur „Ohne Person senden“ enthält sie.',
     nobodyOne: '1 Aufgabe ist sonst niemandem zugewiesen. Nur „Ohne Person senden“ enthält sie.',
     nextPart: 'Weiter: {name}, Nachricht {part} von {parts}',

@@ -14,6 +14,33 @@ tags:
     id: 'share.send'
     text: 'Send to 2 people'
 - takeScreenshot: kd89-01-sheet
+
+# KD-98: a template for this share. It starts with the simple list.
+- scrollUntilVisible:
+    element:
+      id: 'share.template-row'
+      text: 'Template, Simple list'
+    direction: DOWN
+- tapOn:
+    id: 'share.template-row'
+- scrollUntilVisible:
+    element:
+      id: 'share.template-builtin-detailed'
+    direction: DOWN
+- tapOn:
+    id: 'share.template-builtin-detailed'
+- scrollUntilVisible:
+    element:
+      id: 'share.template-row'
+      text: 'Template, Detailed'
+    direction: UP
+- takeScreenshot: kd98-01-template
+- tapOn:
+    id: 'share.template-row'
+- extendedWaitUntil:
+    notVisible:
+      id: 'share.template-builtin-detailed'
+    timeout: 10000
 - scrollUntilVisible:
     element:
       id: 'share.row-.*'
