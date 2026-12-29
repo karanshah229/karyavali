@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, first-time setup, a project, tasks, mouse
- * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign, KD-60: Due date, Priority, Tags, Pin, KD-61: Nudge, KD-62: the question of Move to project, KD-63: the sheets of Make a copy and Show in another project, KD-64: the sheet of Export; `KV_OLD_FUNCTIONS=1` answers `nudgeTasks` itself, for a project without it; `KV_OLD_RULES=1` leaves out saving many at once and a subtask of an assigned task (KD-77), for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, Repeat (KD-86), notes
+ * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign, KD-60: Due date, Priority, Tags, Pin, KD-61: Nudge, KD-62: the question of Move to project, KD-63: the sheets of Make a copy and Show in another project, KD-64: the sheet of Export; `KV_OLD_FUNCTIONS=1` answers `nudgeTasks` itself, for a project without it; `KV_OLD_RULES=1` leaves out saving many at once and a subtask of an assigned task (KD-77), for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, Repeat (KD-86), My Tasks as a Board (KD-68), notes
  * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, photo viewer (KD-55), PDF in the viewer (KD-33), search, reload, history (Back), archive
  * and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
@@ -295,7 +295,7 @@ try {
   });
   await step('Default assignee: a new task starts with whoever creates it (KD-41)', async () => {
     const setDefault = async (option, shown) => {
-      await page.getByRole('button', { name: 'More', exact: true }).click();
+      await page.getByRole('button', { name: 'More', exact: true }).filter(visible).click();
       await id('project.menu-settings').click();
       await id('project-settings.default-assignee').click();
       await id(`project-settings.default-assignee-${option}`).click();
@@ -342,7 +342,7 @@ try {
   await step(
     'Nudge everyone: in the project menu, dimmed with nobody to nudge (KD-49)',
     async () => {
-      await page.getByRole('button', { name: 'More', exact: true }).click();
+      await page.getByRole('button', { name: 'More', exact: true }).filter(visible).click();
       const item = id('project.menu-nudge-everyone');
       await item.waitFor();
       // Every task here is assigned to You only: nobody else to remind.
@@ -364,7 +364,7 @@ try {
     await id('project.screen').waitFor();
   });
   await step('switch to the board', async () => {
-    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).filter(visible).click();
     await dialog().getByText('Board', { exact: true }).click();
     await card('Alpha').waitFor();
     await dialog().waitFor({ state: 'detached' });
@@ -400,7 +400,7 @@ try {
       n,
     );
   const showView = async (name) => {
-    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).filter(visible).click();
     await dialog().getByText(name, { exact: true }).click();
     await dialog().waitFor({ state: 'detached' });
   };
@@ -1624,6 +1624,89 @@ try {
     // Test user 1 has many projects on karyavali-dev; the newest is found last.
     await page.getByText(project).filter(visible).first().waitFor({ timeout: 60_000 });
     await shot('search');
+  });
+  // "Zeta" is assigned to me and has the subtask "Zeta part", which is too.
+  await step('My Tasks as a Board: a column per project (KD-68)', async () => {
+    const mine = page.locator('[data-testid^="my-tasks.column-"]').filter({
+      has: page.getByRole('heading', { name: new RegExp(`^${project}`) }),
+    });
+    const zeta = mine
+      .locator('[data-testid^="my-tasks.card-"]')
+      .filter({ has: page.getByText('Zeta', { exact: true }) });
+    const choose = async (name) => {
+      await id('my-tasks.more').click();
+      await dialog().getByText(name, { exact: true }).click();
+      await dialog().waitFor({ state: 'detached' });
+    };
+    // One project, so its column is on screen however many this test user has.
+    const onlyThisProject = async () => {
+      await id('my-tasks.filter-button').click();
+      await id('filters.projects').click();
+      const search = id('filters.projects-search');
+      const option = page
+        .locator('[data-testid^="filters.project-"]')
+        .filter({ hasText: project })
+        .filter(visible);
+      await option.or(search).first().waitFor();
+      if (await search.count()) await search.fill(project);
+      await option.click();
+      await id('filters.show').click();
+      await dialog().waitFor({ state: 'detached' });
+    };
+    await page.goto(server.url);
+    await page.getByRole('navigation').getByRole('link', { name: 'My Tasks', exact: true }).click();
+    await id('my-tasks.list').waitFor();
+    await id('my-tasks.more').click();
+    await dialog().getByText('Board', { exact: true }).waitFor();
+    assert.equal(await dialog().getByText('Table', { exact: true }).count(), 0);
+    await shot('my-tasks-view-menu');
+    await dialog().getByText('Board', { exact: true }).click();
+    await dialog().waitFor({ state: 'detached' });
+    await id('my-tasks.board').waitFor();
+    await shot('my-tasks-board');
+    await onlyThisProject();
+    await zeta.waitFor();
+    assert.match(await zeta.getAttribute('aria-label'), new RegExp(`^Zeta\\. .*${project}$`));
+    // KD-99: the subtask is seen in its parent, as in List; searching finds it.
+    if (!process.env.KV_OLD_RULES) {
+      const part = mine.getByText('Zeta part', { exact: true });
+      assert.equal(await part.count(), 0, 'the subtask has a card of its own');
+      await id('my-tasks.search-input').fill('Zeta part');
+      await part.waitFor();
+      await id('my-tasks.search-input').fill('');
+      await part.waitFor({ state: 'detached' });
+    }
+    // The view stays after a reload; the keyboard opens a card, right-click its menu.
+    await page.reload();
+    await zeta.waitFor();
+    await zeta.focus();
+    await page.keyboard.press('Enter');
+    await id('task.screen').waitFor();
+    await page.goBack();
+    await zeta.click({ button: 'right' });
+    await id('task-menu.select').click();
+    await selected(1);
+    assert.equal(await zeta.getAttribute('aria-pressed'), 'true');
+    await shot('my-tasks-board-select');
+    await bulk('stop').click();
+    // "Add task" opens New task in this project; leaving it empty writes nothing.
+    await mine.getByRole('button', { name: `Add task to ${project}` }).click();
+    await id('new-task.screen').waitFor();
+    await id('new-task.screen').getByText(project).first().waitFor();
+    await page.goBack();
+    await zeta.waitFor();
+    await page.setViewportSize(VIEWPORTS.narrow);
+    await page.locator('[data-testid^="my-tasks.strip-"]', { hasText: project }).waitFor();
+    await zeta.waitFor();
+    await shot('my-tasks-board-narrow');
+    await page.setViewportSize(VIEWPORTS.wide);
+    // Leave My Tasks as it was.
+    await id('my-tasks.filter-button').click();
+    await id('filters.reset').click();
+    await id('filters.show').click();
+    await dialog().waitFor({ state: 'detached' });
+    await choose('List');
+    await id('my-tasks.list').waitFor();
   });
   await step('narrow window: bottom bar and sheet', async () => {
     await page.setViewportSize(VIEWPORTS.narrow);

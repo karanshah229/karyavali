@@ -1070,6 +1070,7 @@ Purpose: what needs me, across all projects. "Mine" = tasks assigned to me, plus
 |---|---|---|---|
 | Header | Title, left | "My Tasks" | — |
 | Header trailing | Today's date, right | "Sat, 12 Dec" (device locale; label is the long date) | — (F-4c) |
+| Header trailing | "More" (⋯), after the date | Menu "My Tasks" with the group "View": "Board" · "List" ✓ | Switches the view (KD-68, below). Off while selecting |
 | Header | Offline line | Only when offline | — |
 | Bar | Search · filter · sort (9.9), full width | Placeholder "Search my tasks"; label "Search in My Tasks" | Search filters by title and task id ("ME-12"). Filter → Filter sheet; Sort → Sort sheet (below) (F-4b/F-4c). Hidden in the first-run state, unless I am in a project with other people, where something can wait for my approval (KD-91) |
 | List | Section "Pinned" | Rows (9.2) | Only when pins exist |
@@ -1081,6 +1082,18 @@ Purpose: what needs me, across all projects. "Mine" = tasks assigned to me, plus
 | Floating | "+" | "New task" | → T2 New task with the Personal project |
 
 **Filter sheet** (F-4b, replaces the View options menu; scaffold 9.9): "Saved filters" (12.14) · Show: "Mine" ✓ / "Created by me" / "Not created by me" / "Waiting for my approval" (KD-91, below) · Project and People (KD-90, below) · Completion: "All" / "Not done" ✓ (KD-10.7: the same radio group as J4 and Search; "All" is the former "Show completed" switch: every completed task, unfolded; "Not done" keeps today's completed folded under the list). Footer "Reset" · "Save filter" · "Show {n} tasks". The filter icon is on when Show or Completion differs from the default, a project or person is picked, or a saved filter is on. **Sort sheet:** Sort by: "Due date" ✓ / "Priority" · Group by: "By due date" ✓ / "By project"; "Done" in the header. The sort icon is on when either differs from the default ("Sort, Priority · By project").
+
+**Views (KD-68, `rfcs/KD-68-my-tasks-views.md`).** The ⋯ menu lists only the views that are ready: Board and List; Table and Calendar follow. List is the default. The choice is remembered per signed-in person on this device; "Reset" and saved filters don't change it, and a view this version doesn't know opens as List. Every view shows the tasks of the List, with the same search and filters. Switching ends selecting.
+
+**Board (KD-68).** One column per project with a task to show, and nothing is dragged.
+- **Columns:** Personal first, then A to Z; archived projects stay out. Header: project icon and "{project} · {n}". Phone: one column per screen with a strip of project names and counts on top (label "Projects"); at large text a column takes the full width. Wide: columns side by side, the strip only when they don't all fit. The project in view stays in view when columns come and go.
+- **Cards:** as in a project (9.1), with the Status icon and name first in the meta row. Read out as "{card}. {project}". Tap opens, hold selects, right-click opens the card menu.
+- **Order:** pinned, then by the chosen sort, then waiting on others; with Completion "All", completed tasks last. The Sort sheet has no "Group by", and the Sort icon doesn't count it.
+- **"Add task"** under a column opens New task in that project. Not for a Viewer.
+- **Projects where I only have single tasks:** a person icon ("Shared tasks") in the header and no "Add task".
+- **Selecting:** "Select all" in a header takes that column.
+- **Empty and loading:** the same empty states as List. While the project names load: skeleton. A project whose name isn't known: "Unknown project", last.
+- testIDs: `my-tasks.more`, `my-tasks.menu`, `project.view-{board|list}`, `my-tasks.board`, `my-tasks.board-columns`, `my-tasks.strip-{projectId}`, `my-tasks.column-{projectId}`, `my-tasks.column-shared-{projectId}`, `my-tasks.card-{taskId}`, `my-tasks.add-task-{projectId}`.
 
 **Waiting for my approval (KD-91).** Every finished task that I can approve, in all my projects, also the ones that aren't "mine". Only while this is chosen the app listens for them, with one query for all projects. Grouping, sorting, search, Project, People and saved filters work as for the others. Nothing there: "Nothing is waiting for your approval.", with the filter still in reach. testID `my-tasks.show-to-approve`.
 
@@ -2549,6 +2562,8 @@ testIDs: `task.menu-copy`, `copy.sheet`, `copy.cancel`, `copy.create`, `copy.tit
 | Chips and filters | The chips row and J4 filters apply to every view. J4 adapts: Table hides Group by; Calendar hides Sort by and Group by; Swimlanes replaces Group by with "Lanes" |
 | Floating "+" | Board and Swimlanes: status of the column in view. List and Table: first Not started status. Calendar: due date = the selected day |
 | Facepile | In the nav bar, before ⋯ (12.15; the sub-header row is gone, F-5f) |
+
+My Tasks has the same group in its own ⋯ menu, with the views that are ready there (KD-68, T1).
 
 Accessibility: menu items are radio items with checked state.
 

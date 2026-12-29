@@ -11,14 +11,21 @@ type BaseOptions = Omit<MyTasksOptions, keyof Picks>;
 
 const { projectIds: _projects, personIds: _people, ...DEFAULT_BASE } = DEFAULT_OPTIONS;
 
+/** KD-68: the views My Tasks has, in the order of the menu. Table and Calendar are not ready yet. */
+export const MY_TASKS_VIEWS = ['board', 'list'] as const;
+export type MyTasksView = (typeof MY_TASKS_VIEWS)[number];
+
 /** My Tasks view options, per device (ux-spec E11: not synced). */
 type State = BaseOptions & {
   /** F-4a: collapsed sections ('overdue', 'no-date') per signed-in person, on this phone. */
   collapsed: Record<string, readonly string[]>;
   /** KD-90: picked projects and people, per signed-in person (another account has others). */
   picks: Record<string, Picks>;
+  /** KD-68: the chosen view, per signed-in person; a newer version can have stored others. */
+  views: Record<string, string>;
+  setView(pid: string, view: MyTasksView): void;
   set(pid: string, patch: Partial<MyTasksOptions>): void;
-  /** Back to the default filters and sort; collapsed sections stay. */
+  /** Back to the default filters and sort; collapsed sections and the view stay. */
   reset(pid: string): void;
   toggleSection(pid: string, key: string): void;
 };
@@ -29,6 +36,8 @@ export const useMyTasksOptions = create<State>()(
       ...DEFAULT_BASE,
       collapsed: {},
       picks: {},
+      views: {},
+      setView: (pid, view) => set((s) => ({ views: { ...s.views, [pid]: view } })),
       set: (pid, { projectIds, personIds, ...base }) =>
         set((s) => {
           const mine = s.picks[pid] ?? NO_PICKS;
@@ -49,17 +58,24 @@ export const useMyTasksOptions = create<State>()(
     {
       name: 'karyavali.my-tasks-options',
       storage: persistStorage,
-      partialize: ({ show, group, sort, showCompleted, collapsed, picks }) => ({
+      partialize: ({ show, group, sort, showCompleted, collapsed, picks, views }) => ({
         show,
         group,
         sort,
         showCompleted,
         collapsed,
         picks,
+        views,
       }),
     },
   ),
 );
+
+/** The view one signed-in person chose; List without a choice, or with one this version lacks. */
+export function useMyTasksViewChoice(pid: string | null): MyTasksView {
+  const stored = useMyTasksOptions((s) => s.views[pid ?? '']);
+  return MY_TASKS_VIEWS.find((v) => v === stored) ?? 'list';
+}
 
 /** The options as one signed-in person has them. */
 export function useMyTasksView(pid: string | null): MyTasksOptions {

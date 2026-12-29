@@ -3,6 +3,7 @@ import { makeTask as makeAnyTask, ts } from '@/features/tasks/__fixtures__/tasks
 
 import {
   buildMyTasks,
+  buildProjectColumns,
   DEFAULT_OPTIONS,
   isWaitingOnOthers,
   matchesMyTasksSearch,
@@ -376,4 +377,94 @@ it('finished by all and mine to approve is not "waiting on others" (KD-91)', () 
     '- all',
   ]);
   expect(myTasksEmptyState([], [], options)).toBe('noneToApprove');
+});
+
+describe('buildProjectColumns (KD-68)', () => {
+  const input = {
+    ...base,
+    projectNames: {
+      personal_me: 'Personal',
+      zoo: 'Zoo',
+      art: 'art class',
+      personal_ravi: 'Personal',
+    },
+  };
+  const board = (extra: Partial<Parameters<typeof buildProjectColumns>[0]>) =>
+    buildProjectColumns({ ...input, tasks: [], ...extra }).map(
+      (c) => `${c.projectId}: ${c.tasks.map((t) => t.id).join(' ')}`,
+    );
+  const inProject = (projectId: string, patch: Partial<TaskDoc> = {}) =>
+    makeTask({ id: `t-${projectId}`, projectId, ...patch });
+
+  it('has a column per project with a task: my Personal first, then A to Z', () => {
+    const tasks = ['zoo', 'unknown', 'personal_ravi', 'art', 'personal_me'].map((id) =>
+      inProject(id),
+    );
+    expect(board({ tasks }).map((c) => c.split(':')[0])).toEqual([
+      'personal_me',
+      'art',
+      'personal_ravi',
+      'zoo',
+      'unknown',
+    ]);
+  });
+
+  it('leaves out archived projects, and projects whose tasks the filter hides', () => {
+    const tasks = [inProject('art'), inProject('zoo'), inProject('personal_me')];
+    expect(
+      board({
+        tasks,
+        archivedProjects: new Set(['zoo']),
+        options: { ...DEFAULT_OPTIONS, projectIds: ['art', 'zoo'] },
+      }),
+    ).toEqual(['art: t-art']);
+  });
+
+  it('orders a column: pinned, by the sort, waiting on others, completed with "All"', () => {
+    const at = (id: string, patch: Partial<TaskDoc> = {}) => inProject('art', { id, ...patch });
+    const tasks = [
+      at('done-old', { statusCategory: 'done', updatedAt: day(1) }),
+      at('done-new', { statusCategory: 'done', updatedAt: day(28) }),
+      at('waits', {
+        dueAt: day(1),
+        assigneeIds: ['me', 'amit'],
+        completion: { mode: 'all', doneBy: { me: day(2) } },
+      }),
+      at('later', { dueAt: day(30), priority: 'urgent' }),
+      at('soon', { dueAt: day(29) }),
+      at('none'),
+      at('pinned'),
+    ];
+    const pinned = new Set(['art/pinned']);
+    expect(board({ tasks, pinned })).toEqual(['art: pinned soon later none waits']);
+    expect(
+      board({
+        tasks,
+        pinned,
+        options: { ...DEFAULT_OPTIONS, sort: 'priority', showCompleted: true },
+      }),
+    ).toEqual(['art: pinned later soon none waits done-new done-old']);
+  });
+
+  it('shows the tasks of the List: mine only, subtasks inside their parent (KD-99)', () => {
+    const tasks = [
+      inProject('art', { id: 'parent' }),
+      inProject('art', { id: 'child', parentId: 'parent', ancestorIds: ['parent'] }),
+      inProject('zoo', { id: 'lone', parentId: 'elsewhere', ancestorIds: ['elsewhere'] }),
+      inProject('zoo', { id: 'unassigned', assigneeIds: [] }),
+      inProject('personal_me', { id: 'own', assigneeIds: [] }),
+    ];
+    const inList = (extra: object) =>
+      buildMyTasks({ ...input, tasks, ...extra })
+        .flatMap((i) => (i.type === 'task' ? [i.task.id] : []))
+        .sort();
+    const inBoard = (extra: object) =>
+      buildProjectColumns({ ...input, tasks, ...extra })
+        .flatMap((c) => c.tasks.map((t) => t.id))
+        .sort();
+    expect(inBoard({})).toEqual(['lone', 'own', 'parent']);
+    expect(inBoard({})).toEqual(inList({}));
+    expect(inBoard({ searching: true })).toEqual(inList({ searching: true }));
+    expect(inBoard({ searching: true })).toContain('child');
+  });
 });

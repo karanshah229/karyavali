@@ -1,11 +1,11 @@
 # Tour step (wave 2, F-5k): Projects list filter sheet (Shared / Only me, task filters, saved).
 appId: com.karyavali.app
 ---
-- back
-- extendedWaitUntil:
-    notVisible:
-      id: 'sort.sheet'
-    timeout: 10000
+# Step 492 leaves My Tasks on Board (KD-68).
+- runFlow:
+    file: ../../subflows/kd68/my-tasks-view.yaml
+    env:
+      VIEW: 'list'
 - tapOn: 'Projects'
 - extendedWaitUntil:
     visible:

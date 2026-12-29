@@ -50,15 +50,17 @@ const VIEW_TEST_ID: Record<ProjectView, string> = {
 
 /**
  * J3 view choice (ux-spec 12A.9, F-5f): a "View" group at the top of the project ⋯ menu listing
- * all five views as radio rows, the current one checked. No row of its own on the screen.
+ * all five views as radio rows, the current one checked. No row of its own on the screen. My Tasks
+ * lists only the `views` it has (KD-68).
  */
-export function viewMenuSection(
-  value: ProjectView,
-  onChange: (view: ProjectView) => void,
+export function viewMenuSection<V extends ProjectView = ProjectView>(
+  value: V,
+  onChange: (view: V) => void,
+  views: readonly V[] = PROJECT_VIEWS as readonly V[],
 ): SheetActionSection {
   return {
     title: LS.views.label,
-    actions: PROJECT_VIEWS.map((view) => ({
+    actions: views.map((view) => ({
       key: `view-${view}`,
       label: VIEW_LABEL[view],
       icon: VIEW_ICON[view],

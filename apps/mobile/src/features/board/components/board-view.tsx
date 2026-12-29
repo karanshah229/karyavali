@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
-import { Ellipsis, Plus } from 'lucide-react-native';
+import { Ellipsis } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, useWindowDimensions, View, type AccessibilityActionEvent } from 'react-native';
+import { Pressable, View, type AccessibilityActionEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   measure,
@@ -19,7 +19,6 @@ import type { Column } from '@karyavali/shared';
 import { GroupHeader } from '@/components/group-header';
 import { PersonAvatar } from '@/components/person-avatar';
 import { Button } from '@/components/ui/button';
-import { FAB_CLEARANCE } from '@/components/ui/fab';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -27,16 +26,24 @@ import type { BoardColumn, TaskDoc } from '@/data';
 import { BKS, selectionKey, tickedProps, useSelecting, useTicked } from '@/features/bulk/rows';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useGrowingCount } from '@/hooks/use-growing-count';
-import { useLayout } from '@/hooks/use-layout';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useReduceMotion } from '@/hooks/use-reduce-motion';
-import { fmt, formatNumber, plural } from '@/i18n';
+import { fmt, plural } from '@/i18n';
 import { useInProgress } from '@/lib/in-progress';
 import { cardInputProps, isTouchInput, startDrag } from '@/lib/pointer-input';
 import { cn } from '@/lib/utils';
 
 import { LS } from '../m3-strings';
 import { BS } from '../strings';
+import {
+  BOARD_GAP as GAP,
+  BOARD_GUTTER as GUTTER,
+  COLUMN_CONTENT,
+  ColumnAddTask,
+  ColumnHeader,
+  SelectAllIn,
+  useBoardLayout,
+} from './board-parts';
 import { PriorityIcon } from './meta-icons';
 import { StatusStrip } from './status-strip';
 import { TaskCardBody } from './task-card';
@@ -95,10 +102,6 @@ type BoardViewProps = {
   swimlanes?: SwimlaneProps;
 };
 
-const GUTTER = 16;
-const GAP = 8;
-const PEEK = 32;
-const WIDE_COLUMN = 320;
 const EDGE = 24;
 const V_EDGE = 48;
 const MOVE_SLOP = 8;
@@ -107,13 +110,6 @@ const MOVE_SLOP = 8;
 function logDrag(message: string) {
   console.log(`[karyavali] drag ${message}`);
 }
-/** The end of a column scrolls clear of the floating "+" (it sits over the columns' bottom). */
-const COLUMN_CONTENT = {
-  gap: 8,
-  paddingHorizontal: 8,
-  paddingBottom: FAB_CLEARANCE,
-  paddingTop: 4,
-};
 
 type CardLayout = { y: number; h: number };
 type ColumnLayout = { top: number; height: number };
@@ -144,15 +140,9 @@ export function BoardView({
   swimlanes,
 }: BoardViewProps) {
   const canEditStatuses = canEdit && (canEditStatusesProp ?? true);
-  const { fontScale } = useWindowDimensions();
-  const { contentWidth: width, wide } = useLayout();
-  const largeText = fontScale >= 1.3;
+  const { width, wide, largeText, colW, interval } = useBoardLayout();
   const reduceMotion = useReduceMotion();
   const { colors } = useColorScheme();
-  // At accessibility text sizes: full width, no peek.
-  // Wide web window: several statuses side by side at a fixed width.
-  const colW = wide ? WIDE_COLUMN : largeText ? width - GUTTER * 2 : width - GUTTER - PEEK;
-  const interval = colW + GAP;
   // F-5j: no trailing "Add status" page; each status's ⋯ menu has "Add status after".
   const pages = groups.length;
 
@@ -705,14 +695,7 @@ const BoardColumnView = React.memo(function BoardColumnView({
           {LS.linked.followsOriginal}
         </Text>
       ) : null}
-      <View className="min-h-12 flex-row items-center gap-2 pl-3 pr-1">
-        {/* "Name · n" like every group header (audit F15); the column keeps the larger title. */}
-        <Text variant="headline" role="heading" className="flex-1" numberOfLines={2}>
-          {column.name}
-          <Text variant="headline" className="text-muted-foreground">
-            {` · ${formatNumber(tasks.length)}`}
-          </Text>
-        </Text>
+      <ColumnHeader title={column.name} count={tasks.length}>
         {selecting ? (
           tasks.length > 0 ? (
             <SelectAllIn
@@ -732,7 +715,7 @@ const BoardColumnView = React.memo(function BoardColumnView({
             <Icon as={Ellipsis} size="md" className="text-muted-foreground" />
           </Pressable>
         ) : null}
-      </View>
+      </ColumnHeader>
       <View
         className="flex-1"
         onLayout={(e) => {
@@ -855,44 +838,18 @@ const BoardColumnView = React.memo(function BoardColumnView({
             })
           )}
           {canEdit ? (
-            <Pressable
+            <ColumnAddTask
               testID={TestIds.board.addTask(columnId)}
-              onPress={() => onAddTask(columnId)}
+              column={column.name}
               disabled={selecting}
-              role="button"
-              accessibilityLabel={fmt(BS.addTaskLabel, { status: column.name })}
-              accessibilityState={{ disabled: selecting }}
-              className={cn(
-                'min-h-12 flex-row items-center gap-2 rounded-control px-2 active:bg-accent',
-                selecting && 'opacity-40',
-              )}
-            >
-              <Icon as={Plus} size="md" scaleWithText className="text-primary" />
-              <Text className="flex-1 text-primary">{BS.addTask.replace('+ ', '')}</Text>
-            </Pressable>
+              onPress={() => onAddTask(columnId)}
+            />
           ) : null}
         </Animated.ScrollView>
       </View>
     </View>
   );
 });
-
-/** "Select all" of one Status, in the place of its ⋯ while selecting (KD-48). */
-function SelectAllIn({ id, group, onPress }: { id: string; group: string; onPress(): void }) {
-  return (
-    <Pressable
-      testID={TestIds.bulk.selectAllIn(id)}
-      onPress={onPress}
-      role="button"
-      accessibilityLabel={fmt(BKS.selectAllIn, { group })}
-      className="min-h-12 min-w-12 justify-center rounded-control px-2 active:bg-accent"
-    >
-      <Text variant="subhead" className="font-semibold text-primary">
-        {BKS.selectAll}
-      </Text>
-    </Pressable>
-  );
-}
 
 type DraggableCardProps = {
   task: TaskDoc;

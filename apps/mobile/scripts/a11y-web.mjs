@@ -46,7 +46,7 @@ const openTask = async (page) => {
   await page.getByTestId('task.screen').waitFor();
 };
 const setView = async (page, name) => {
-  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).filter({ visible: true }).click();
   await page.getByRole('dialog').getByText(name, { exact: true }).click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
 };
@@ -69,6 +69,14 @@ const myTasks = async (page) => {
   await page.goto(page.kv.url);
   await page.getByRole('link', { name: 'My Tasks' }).filter({ visible: true }).first().click(); // The tab from before is gone, with its own Filter and Sort.
   await page.getByTestId('my-tasks.filter-button').filter({ visible: true }).waitFor();
+};
+
+/** KD-68: My Tasks in the view with this name; the browser remembers it for the next screens. */
+const myTasksView = (name) => async (page) => {
+  await myTasks(page);
+  await page.getByTestId('my-tasks.more').filter({ visible: true }).click();
+  await page.getByRole('dialog').getByText(name, { exact: true }).click();
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
 };
 
 /** KD-90: a Filter sheet with its Project choices open. */
@@ -126,10 +134,21 @@ const selectingIn = (list) => async (page) => {
 };
 
 const SCREENS = {
-  'my-tasks': myTasks,
+  'my-tasks': myTasksView('List'),
   'my-tasks-filter': then(myTasks, /^Filter/),
   'my-tasks-filter-project': projectChoices(myTasks),
   'my-tasks-sort': then(myTasks, /^Sort/),
+  // KD-68: the View menu, the Board, and selecting on it.
+  'my-tasks-view-menu': then(myTasks, 'More'),
+  'my-tasks-board': myTasksView('Board'),
+  'my-tasks-board-select': async (page) => {
+    await myTasksView('Board')(page);
+    const cards = page.locator('[data-testid^="my-tasks.card-"]').filter({ visible: true });
+    await cards.first().click({ button: 'right' });
+    await page.getByTestId('task-menu.select').click();
+    await page.getByRole('dialog').first().waitFor({ state: 'detached' });
+    await page.getByTestId('bulk.count').filter({ visible: true }).waitFor();
+  },
   projects: route('/projects'),
   'projects-filter': then(route('/projects'), /^Filter/),
   'projects-sort': then(route('/projects'), /^Sort/),

@@ -108,6 +108,9 @@ export const SCREEN_IDS = {
   // KD-90: the Project choices, open.
   'my-tasks-filter-project': 'my-tasks.filter-sheet',
   'my-tasks-sort': 'sort.sheet',
+  // KD-68: ⋯ "View" and the Board with a column per project.
+  'my-tasks-view-menu': 'my-tasks.menu',
+  'my-tasks-board': 'my-tasks.board',
   'projects-filters': 'filters.sheet',
   'search-filters': 'filters.sheet',
   'search-filter-project': 'filters.sheet',

@@ -46,6 +46,8 @@ const en = {
     priority: 'Priority',
     hideCompleted: 'Hide completed',
   },
+  /** KD-68: a column whose project this device doesn't know (yet). */
+  board: { unknownProject: 'Unknown project' },
   row: {
     overdue: 'overdue',
     due: 'Due {date}',

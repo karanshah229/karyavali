@@ -74,7 +74,7 @@ We go category by category. Order below = review order.
 | D11 | Drag-and-drop reorder / move | IN | **IN** |
 | D12 | Card layout customisation | OUT | **OUT** |
 | D13 | "My tasks" cross-project view | IN | **IN** |
-| D14 | Cross-project combined board | LATER | **OUT** |
+| D14 | Cross-project combined board | LATER | **IN for My Tasks only** (KD-68, 2026-12-29: my own tasks, a column per project); **OUT** everywhere else |
 
 ## E. Workflow
 | ID | Jira feature | Lean | Decision |

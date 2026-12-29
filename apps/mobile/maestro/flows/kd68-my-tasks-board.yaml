@@ -1,0 +1,145 @@
+# KD-68: My Tasks > ⋯ > View > Board, on one device: a column per project with Personal first, the
+# Status on the cards, "Add task" in the project of its column, selecting by holding, and the view
+# is still there after a restart. User 1 has one task in "Board <RUN>" and one in Personal.
+appId: com.karyavali.app
+name: KD-68 - My Tasks as a Board
+tags:
+  - m2a
+  - task
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Board ${RUN}'
+      KEY: 'B${RUNKEY}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Shared ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Shared ${RUN}'
+- tapOn:
+    id: 'task.assignees-row'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- tapOn:
+    id: 'people-picker.row-.*'
+    text: 'You.*'
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible:
+      id: 'task.assignees-row'
+      text: 'Assignees: You'
+    timeout: 20000
+- back
+
+- tapOn: 'My Tasks'
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.filter-button'
+    timeout: 15000
+- runFlow: ../subflows/kd90/reset-filter.yaml
+- tapOn:
+    id: 'my-tasks.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Own ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+
+# The menu lists only the views that are ready.
+- tapOn:
+    id: 'my-tasks.more'
+- extendedWaitUntil:
+    visible:
+      id: 'project.view-board'
+    timeout: 10000
+- waitForAnimationToEnd
+- assertNotVisible:
+    id: 'views.table|project.view-table|project.view-calendar|project.view-swimlanes'
+- takeScreenshot: kd68-01-menu
+- tapOn:
+    id: 'project.view-board'
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.board'
+    timeout: 15000
+
+# Only this run's tasks: Personal, then the project.
+- tapOn: 'Search my tasks'
+- inputText: '${RUN}'
+- hideKeyboard
+- extendedWaitUntil:
+    visible: 'Own ${RUN}..*To do.*'
+    timeout: 60000
+- takeScreenshot: kd68-02-personal
+- swipe:
+    from:
+      id: 'my-tasks.board-columns'
+    direction: LEFT
+- extendedWaitUntil:
+    visible: 'Shared ${RUN}..*To do.*'
+    timeout: 15000
+- assertVisible:
+    id: 'my-tasks.strip-.*'
+    text: 'Board ${RUN}, 1 task'
+    selected: true
+- takeScreenshot: kd68-03-project
+
+# Holding a card selects it; the other column stays as it is.
+- longPressOn: 'Shared ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '1 selected'
+    timeout: 10000
+- takeScreenshot: kd68-04-select
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'bulk.bar'
+    timeout: 10000
+
+# "Add task" under the column opens New task in that project.
+- tapOn: 'Add task to Board ${RUN}'
+- extendedWaitUntil:
+    visible:
+      id: 'new-task.screen'
+    timeout: 15000
+- assertVisible: '.*Board ${RUN}.*'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+
+# The view is remembered; the search is not.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.screen|projects.screen|search.screen|inbox.screen|profile.screen'
+    timeout: 60000
+- tapOn: 'My Tasks'
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.board'
+    timeout: 30000
+# Other flows start from List.
+- runFlow:
+    file: ../subflows/kd68/my-tasks-view.yaml
+    env:
+      VIEW: 'list'
+
+- runFlow: ../subflows/m1/open-projects.yaml
+- tapOn: 'Board ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- runFlow: ../subflows/m1/archive-project.yaml
