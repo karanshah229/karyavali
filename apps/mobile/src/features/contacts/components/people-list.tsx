@@ -19,6 +19,7 @@ type ListItem =
   | { type: 'person'; key: string; row: PersonRow };
 
 export type PeopleListProps = {
+  /** Sorted by name (`sortByName`). */
   rows: PersonRow[];
   /** Matching in progress: "On Karyavali" shows skeleton rows (ux-spec P3 Loading). */
   checking?: boolean;
@@ -31,11 +32,11 @@ export type PeopleListProps = {
   empty?: React.ReactElement | null;
   refreshing?: boolean;
   onRefresh?: () => void;
-  /** Trailing control per row (P3 "Invite" on Not-on-Karyavali rows). */
+  /** Trailing control per row (P3 "Invite" on Not-on-Karyavali rows); a stable function. */
   renderTrailing?: (row: PersonRow) => React.ReactNode;
 };
 
-/** Builds the flat list: section header, rows (or skeletons while checking), next section. */
+/** Builds the flat list from sorted rows: section header, rows (or skeletons while checking), next section. */
 export function buildPeopleItems(rows: PersonRow[], checking: boolean): ListItem[] {
   const { on, notOn } = groupRows(rows);
   const items: ListItem[] = [];
@@ -84,13 +85,18 @@ export function PeopleList({
   renderTrailing,
 }: PeopleListProps) {
   const items = React.useMemo(() => buildPeopleItems(rows, checking), [rows, checking]);
+  // The same object while nothing changed: a new one draws every row on screen again.
+  const marks = React.useMemo(
+    () => ({ selectedKeys, highlightedKey }),
+    [selectedKeys, highlightedKey],
+  );
   return (
     <FlashList
       testID={TestIds.people.list}
       data={items}
       keyExtractor={(item) => item.key}
       getItemType={(item) => item.type}
-      extraData={{ selectedKeys, highlightedKey }}
+      extraData={marks}
       keyboardShouldPersistTaps="handled"
       ListHeaderComponent={header}
       ListFooterComponent={footer}
@@ -150,7 +156,7 @@ export function PeopleList({
                   onPress={onPressRow}
                   selected={selectedKeys ? selectedKeys.has(item.row.phoneE164) : undefined}
                   highlighted={highlightedKey === item.row.phoneE164}
-                  trailing={renderTrailing?.(item.row)}
+                  renderTrailing={renderTrailing}
                 />
               </ListGroupItem>
             );

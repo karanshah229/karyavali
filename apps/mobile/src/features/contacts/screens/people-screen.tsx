@@ -33,7 +33,7 @@ import {
   requestPermission,
   setWebNames,
 } from '../data/contacts-service';
-import { filterRows } from '../domain/people';
+import { filterRows, sortByName, type PersonRow } from '../domain/people';
 import { usePeopleRows } from '../hooks/use-people';
 import { useContactsStore } from '../stores/contacts';
 
@@ -75,7 +75,8 @@ export function PeopleScreen() {
   const granted = permission.status === 'granted';
   const checking = matchStatus === 'checking';
   const showChecking = checking && online;
-  const visible = filterRows(rows, query);
+  // Sorted before the search, so a letter only looks through the names (KD-97).
+  const visible = React.useMemo(() => filterRows(sortByName(rows), query), [rows, query]);
   const noneOnApp =
     rows.length > 0 && !checking && matchStatus === 'idle' && !rows.some((r) => r.onKaryavali);
 
@@ -212,18 +213,7 @@ export function PeopleScreen() {
         empty={empty}
         refreshing={granted ? refreshing : undefined}
         onRefresh={granted ? () => void refresh() : undefined}
-        renderTrailing={(row) =>
-          row.onKaryavali ? null : (
-            <Button
-              variant="link"
-              testID={TestIds.peopleInvite(row.match?.personId ?? row.phoneE164)}
-              accessibilityLabel={fmt(MS.invite.inviteLabel, { name: row.displayName })}
-              onPress={() => void shareInvite({ kind: 'general' })}
-            >
-              <Text>{MS.invite.inviteButton}</Text>
-            </Button>
-          )
-        }
+        renderTrailing={inviteButton}
       />
       {addInContent ? null : (
         <Fab
@@ -233,6 +223,21 @@ export function PeopleScreen() {
         />
       )}
     </View>
+  );
+}
+
+/** "Invite" on people who are not on Karyavali yet. */
+function inviteButton(row: PersonRow): React.ReactNode {
+  if (row.onKaryavali) return null;
+  return (
+    <Button
+      variant="link"
+      testID={TestIds.peopleInvite(row.match?.personId ?? row.phoneE164)}
+      accessibilityLabel={fmt(MS.invite.inviteLabel, { name: row.displayName })}
+      onPress={() => void shareInvite({ kind: 'general' })}
+    >
+      <Text>{MS.invite.inviteButton}</Text>
+    </Button>
   );
 }
 

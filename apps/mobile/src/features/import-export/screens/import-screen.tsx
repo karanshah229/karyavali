@@ -95,6 +95,7 @@ import {
   type WizardChoices,
   type WizardStep,
 } from '../domain/import-wizard';
+import { personCandidates } from '../domain/person-candidates';
 import { IES } from '../strings';
 
 const S = section(() => IES.p13);
@@ -225,14 +226,10 @@ export function ImportScreen() {
   const publicPeople = usePublicPeople(candidateIds);
   const candidates: MatchCandidate[] = React.useMemo(
     () =>
-      candidateIds.map((id) => ({
-        personId: id,
-        names: [
-          directory.get(id).name,
-          publicPeople[id]?.displayName ?? '',
-          ...contactRows.filter((r) => r.match?.personId === id).map((r) => r.localName ?? ''),
-        ].filter(Boolean),
-      })),
+      personCandidates(candidateIds, contactRows, (id) => [
+        directory.get(id).name,
+        publicPeople[id]?.displayName ?? '',
+      ]),
     [candidateIds, directory, publicPeople, contactRows],
   );
   const peopleVals = React.useMemo(() => personValues(rows, !!json), [rows, json]);
