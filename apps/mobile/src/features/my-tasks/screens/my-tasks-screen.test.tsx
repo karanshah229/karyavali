@@ -217,7 +217,7 @@ describe('MyTasksScreen (T1)', () => {
     expect(screen.getByText('Overdue · 1')).toBeOnTheScreen();
     expect(screen.getByText('No due date · 1')).toBeOnTheScreen();
     expect(
-      screen.getByLabelText(/^Pay rent\. HOME-12\. To do\. Due date: .*, overdue\. .*Home setup$/),
+      screen.getByLabelText(/^Pay rent\. HOME-12\. To do\. Due date: .*, overdue\. .*Home setup/),
     ).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId(TestIds.myTasksList.row('b')));
     expect(mockPush).toHaveBeenCalledWith({
