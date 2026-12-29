@@ -476,14 +476,18 @@ export function CalendarView({
       onShown={lookup?.onShown}
     />
   );
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
+    updateShrunk({ offsetY: e.nativeEvent.contentOffset.y });
   const scroller = {
     refreshControl,
     testID: TestIds.calendar.agenda,
     className: 'mt-2 flex-1 border-t border-border',
     contentContainerStyle: { paddingBottom: FAB_CLEARANCE },
     scrollEventThrottle: 32,
-    onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) =>
-      updateShrunk({ offsetY: e.nativeEvent.contentOffset.y }),
+    onScroll,
+    // Android can drop the last `onScroll`: the month then stayed folded at the top.
+    onScrollEndDrag: onScroll,
+    onMomentumScrollEnd: onScroll,
     onContentSizeChange: (_: number, h: number) => updateShrunk({ contentH: h }),
     onLayout: (e: LayoutChangeEvent) => updateShrunk({ viewportH: e.nativeEvent.layout.height }),
     scrollEnabled: !drag,
@@ -558,6 +562,8 @@ export function CalendarView({
           onLayout={(e) => {
             const rows = shownWeeks.length;
             if (rows > 0) scrollM.current.rowH = e.nativeEvent.layout.height / rows;
+            // Lifting a task unfolds the month: the drop must find the days where they are now.
+            measure();
           }}
           accessibilityActions={[
             { name: 'next', label: LS.calendar.nextMonth },

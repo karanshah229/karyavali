@@ -246,6 +246,29 @@ it('dragging a row to a day changes the due date and keeps the time', async () =
   );
 });
 
+it('drops on the day where it is after the month unfolded', async () => {
+  show([makeTask({ id: 'day', projectId: 'work' })]);
+  await render(<MyTasksScreen />);
+  const at = { absoluteX: week.indexOf(otherDay) * 100 + 50, absoluteY: 350, translationY: -90 };
+  const pan = () => gestures(T.row('day')).pan;
+  await act(async () => pan()?.onStart?.({ ...at, translationX: 0 }));
+  // Lifting made the month taller: the point is now on it.
+  native.measureInWindow.mockImplementation((done: (...box: number[]) => void) =>
+    done(0, 0, 700, 400),
+  );
+  await fireEvent(screen.getByTestId(T.day(otherDay)), 'layout', {
+    nativeEvent: { layout: { x: 0, y: 0, width: 700, height: 400 } },
+  });
+  await act(async () => pan()?.onEnd?.({ ...at, translationX: 80 }, true));
+  expect(setDate).toHaveBeenLastCalledWith(
+    expect.objectContaining({ id: 'day' }),
+    'due',
+    noon(otherDay),
+    false,
+    noon(today),
+  );
+});
+
 it('moves the Linked task and the task of the project that was lifted, not one with the same id', async () => {
   show([
     makeTask({ id: 'same', projectId: 'work' }),
