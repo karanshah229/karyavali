@@ -1,7 +1,7 @@
 # Tour step (wave 2, F-5k): Projects list filter sheet (Shared / Only me, task filters, saved).
 appId: com.karyavali.app
 ---
-# Step 492 leaves My Tasks on Board (KD-68).
+# Step 493 leaves My Tasks on Table (KD-68).
 - runFlow:
     file: ../../subflows/kd68/my-tasks-view.yaml
     env:

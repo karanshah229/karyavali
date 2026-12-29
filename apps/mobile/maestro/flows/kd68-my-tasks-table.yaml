@@ -1,0 +1,214 @@
+# KD-68: My Tasks > ⋯ > View > Table, on one device: rows with their project, sorting by a header and
+# the same in the Sort sheet, a column switched on, selecting by holding, and all of it still there
+# after a restart. User 1 has one task in "Table <RUN>" and one in Personal.
+appId: com.karyavali.app
+name: KD-68 - My Tasks as a Table
+tags:
+  - m2a
+  - task
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Table ${RUN}'
+      KEY: 'T${RUNKEY}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Shared ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Shared ${RUN}'
+- tapOn:
+    id: 'task.assignees-row'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- tapOn:
+    id: 'people-picker.row-.*'
+    text: 'You.*'
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible:
+      id: 'task.assignees-row'
+      text: 'Assignees: You'
+    timeout: 20000
+- back
+
+- tapOn: 'My Tasks'
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.filter-button'
+    timeout: 15000
+- runFlow: ../subflows/kd90/reset-filter.yaml
+- tapOn:
+    id: 'my-tasks.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Own ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+
+- runFlow:
+    file: ../subflows/kd68/my-tasks-view.yaml
+    env:
+      VIEW: 'table'
+
+# Only this run's tasks. A row is read out with every column.
+- tapOn: 'Search my tasks'
+- inputText: '${RUN}'
+- hideKeyboard
+- extendedWaitUntil:
+    visible: 'Own ${RUN}. Project Personal. Status To do.*'
+    timeout: 60000
+- assertVisible: 'Shared ${RUN}. Project Table ${RUN}. Status To do.*'
+- assertVisible:
+    id: 'table.count'
+    text: '2 tasks'
+- takeScreenshot: kd68-11-table
+
+# The Project header sorts: up, then down. The Sort sheet shows the same.
+- tapOn:
+    id: 'table.header-project'
+- extendedWaitUntil:
+    visible:
+      id: 'table.header-project'
+      text: '.*Sorted ascending.*'
+    timeout: 10000
+- assertVisible:
+    text: 'Own ${RUN}. Project.*'
+    above: 'Shared ${RUN}. Project.*'
+- tapOn:
+    id: 'table.header-project'
+- extendedWaitUntil:
+    visible:
+      id: 'table.header-project'
+      text: '.*Sorted descending.*'
+    timeout: 10000
+- assertVisible:
+    text: 'Shared ${RUN}. Project.*'
+    above: 'Own ${RUN}. Project.*'
+- tapOn:
+    id: 'my-tasks.sort-button'
+- extendedWaitUntil:
+    visible:
+      id: 'filters.sort-project'
+    timeout: 10000
+- waitForAnimationToEnd
+- assertVisible:
+    id: 'filters.sort-project'
+    checked: true
+- takeScreenshot: kd68-12-sort
+- tapOn:
+    id: 'sort.done'
+- extendedWaitUntil:
+    notVisible:
+      id: 'sort.sheet'
+    timeout: 10000
+
+# Columns: ID on.
+- tapOn:
+    id: 'table.columns-button'
+- extendedWaitUntil:
+    visible:
+      id: 'table-columns.sheet'
+    timeout: 10000
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: 'table-columns.toggle-id'
+    direction: DOWN
+- tapOn:
+    id: 'table-columns.toggle-id'
+- tapOn:
+    id: 'table-columns.done'
+- extendedWaitUntil:
+    visible: 'Shared ${RUN}. Project Table ${RUN}. .*ID T.*'
+    timeout: 10000
+
+# Holding a row selects it; then a tap ticks the other one.
+- longPressOn: 'Shared ${RUN}. Project.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '1 selected'
+    timeout: 10000
+- tapOn: 'Own ${RUN}. Project.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '2 selected'
+    timeout: 10000
+- takeScreenshot: kd68-13-select
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'bulk.bar'
+    timeout: 10000
+
+# View, sort and columns are remembered; the search is not.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.screen|projects.screen|search.screen|inbox.screen|profile.screen'
+    timeout: 60000
+- tapOn: 'My Tasks'
+- extendedWaitUntil:
+    visible:
+      id: 'table.header-project'
+      text: '.*Sorted descending.*'
+    timeout: 30000
+
+# Back to how it starts: the columns, the due date sort, List.
+- tapOn:
+    id: 'table.columns-button'
+- extendedWaitUntil:
+    visible:
+      id: 'table-columns.reset'
+    timeout: 10000
+- waitForAnimationToEnd
+- tapOn:
+    id: 'table-columns.reset'
+- tapOn:
+    id: 'table-columns.done'
+- extendedWaitUntil:
+    notVisible:
+      id: 'table-columns.sheet'
+    timeout: 10000
+- tapOn:
+    id: 'my-tasks.sort-button'
+- extendedWaitUntil:
+    visible:
+      id: 'filters.sort-dueat'
+    timeout: 10000
+- waitForAnimationToEnd
+- tapOn:
+    id: 'filters.sort-dueat'
+- tapOn:
+    id: 'filters.direction-asc'
+- tapOn:
+    id: 'sort.done'
+- extendedWaitUntil:
+    notVisible:
+      id: 'sort.sheet'
+    timeout: 10000
+- runFlow:
+    file: ../subflows/kd68/my-tasks-view.yaml
+    env:
+      VIEW: 'list'
+
+- runFlow: ../subflows/m1/open-projects.yaml
+- tapOn: 'Table ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- runFlow: ../subflows/m1/archive-project.yaml

@@ -65,7 +65,7 @@ tags:
     timeout: 10000
 - waitForAnimationToEnd
 - assertNotVisible:
-    id: 'views.table|project.view-table|project.view-calendar|project.view-swimlanes'
+    id: 'project.view-calendar|project.view-swimlanes'
 - takeScreenshot: kd68-01-menu
 - tapOn:
     id: 'project.view-board'

@@ -149,6 +149,10 @@ const SCREENS = {
     await page.getByRole('dialog').first().waitFor({ state: 'detached' });
     await page.getByTestId('bulk.count').filter({ visible: true }).waitFor();
   },
+  // KD-68: the Table, its Sort sheet and its columns.
+  'my-tasks-table': myTasksView('Table'),
+  'my-tasks-table-sort': then(myTasksView('Table'), /^Sort/),
+  'my-tasks-table-columns': then(myTasksView('Table'), 'Columns'),
   projects: route('/projects'),
   'projects-filter': then(route('/projects'), /^Filter/),
   'projects-sort': then(route('/projects'), /^Sort/),

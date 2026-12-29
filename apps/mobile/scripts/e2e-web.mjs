@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, first-time setup, a project, tasks, mouse
- * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign, KD-60: Due date, Priority, Tags, Pin, KD-61: Nudge, KD-62: the question of Move to project, KD-63: the sheets of Make a copy and Show in another project, KD-64: the sheet of Export; `KV_OLD_FUNCTIONS=1` answers `nudgeTasks` itself, for a project without it; `KV_OLD_RULES=1` leaves out saving many at once and a subtask of an assigned task (KD-77), for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, Repeat (KD-86), My Tasks as a Board (KD-68), notes
+ * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign, KD-60: Due date, Priority, Tags, Pin, KD-61: Nudge, KD-62: the question of Move to project, KD-63: the sheets of Make a copy and Show in another project, KD-64: the sheet of Export; `KV_OLD_FUNCTIONS=1` answers `nudgeTasks` itself, for a project without it; `KV_OLD_RULES=1` leaves out saving many at once and a subtask of an assigned task (KD-77), for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, Repeat (KD-86), My Tasks as a Board and as a Table (KD-68), notes
  * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, photo viewer (KD-55), PDF in the viewer (KD-33), search, reload, history (Back), archive
  * and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
@@ -1625,6 +1625,34 @@ try {
     await page.getByText(project).filter(visible).first().waitFor({ timeout: 60_000 });
     await shot('search');
   });
+  const chooseMyTasksView = async (name) => {
+    await id('my-tasks.more').click();
+    await dialog().getByText(name, { exact: true }).click();
+    await dialog().waitFor({ state: 'detached' });
+  };
+  // My Tasks with one project, so its tasks are on screen however many this test user has.
+  const showOnlyThisProject = async () => {
+    await id('my-tasks.filter-button').click();
+    await id('filters.projects').click();
+    const search = id('filters.projects-search');
+    const option = page
+      .locator('[data-testid^="filters.project-"]')
+      .filter({ hasText: project })
+      .filter(visible);
+    await option.or(search).first().waitFor();
+    if (await search.count()) await search.fill(project);
+    await option.click();
+    await id('filters.show').click();
+    await dialog().waitFor({ state: 'detached' });
+  };
+  const resetMyTasks = async () => {
+    await id('my-tasks.filter-button').click();
+    await id('filters.reset').click();
+    await id('filters.show').click();
+    await dialog().waitFor({ state: 'detached' });
+    await chooseMyTasksView('List');
+    await id('my-tasks.list').waitFor();
+  };
   // "Zeta" is assigned to me and has the subtask "Zeta part", which is too.
   await step('My Tasks as a Board: a column per project (KD-68)', async () => {
     const mine = page.locator('[data-testid^="my-tasks.column-"]').filter({
@@ -1633,38 +1661,19 @@ try {
     const zeta = mine
       .locator('[data-testid^="my-tasks.card-"]')
       .filter({ has: page.getByText('Zeta', { exact: true }) });
-    const choose = async (name) => {
-      await id('my-tasks.more').click();
-      await dialog().getByText(name, { exact: true }).click();
-      await dialog().waitFor({ state: 'detached' });
-    };
-    // One project, so its column is on screen however many this test user has.
-    const onlyThisProject = async () => {
-      await id('my-tasks.filter-button').click();
-      await id('filters.projects').click();
-      const search = id('filters.projects-search');
-      const option = page
-        .locator('[data-testid^="filters.project-"]')
-        .filter({ hasText: project })
-        .filter(visible);
-      await option.or(search).first().waitFor();
-      if (await search.count()) await search.fill(project);
-      await option.click();
-      await id('filters.show').click();
-      await dialog().waitFor({ state: 'detached' });
-    };
     await page.goto(server.url);
     await page.getByRole('navigation').getByRole('link', { name: 'My Tasks', exact: true }).click();
     await id('my-tasks.list').waitFor();
     await id('my-tasks.more').click();
     await dialog().getByText('Board', { exact: true }).waitFor();
-    assert.equal(await dialog().getByText('Table', { exact: true }).count(), 0);
+    await dialog().getByText('Table', { exact: true }).waitFor();
+    assert.equal(await dialog().getByText('Calendar', { exact: true }).count(), 0);
     await shot('my-tasks-view-menu');
     await dialog().getByText('Board', { exact: true }).click();
     await dialog().waitFor({ state: 'detached' });
     await id('my-tasks.board').waitFor();
     await shot('my-tasks-board');
-    await onlyThisProject();
+    await showOnlyThisProject();
     await zeta.waitFor();
     assert.match(await zeta.getAttribute('aria-label'), new RegExp(`^Zeta\\. .*${project}$`));
     // KD-99: the subtask is seen in its parent, as in List; searching finds it.
@@ -1701,12 +1710,96 @@ try {
     await shot('my-tasks-board-narrow');
     await page.setViewportSize(VIEWPORTS.wide);
     // Leave My Tasks as it was.
-    await id('my-tasks.filter-button').click();
-    await id('filters.reset').click();
-    await id('filters.show').click();
+    await resetMyTasks();
+  });
+  await step('My Tasks as a Table: a Project column, its own sort (KD-68)', async () => {
+    const row = page
+      .locator('[data-testid^="table.row-"]')
+      .filter({ has: page.getByText('Zeta', { exact: true }) })
+      .filter(visible);
+    const header = (key) => id(`table.header-${key}`);
+    const sorted = (key, words) =>
+      header(key)
+        .and(page.locator(`[aria-label$="Sorted ${words}."]`))
+        .waitFor();
+    await chooseMyTasksView('Table');
+    await id('my-tasks.table').waitFor();
+    await shot('my-tasks-table');
+    await showOnlyThisProject();
+    await row.waitFor();
+    const taskId = (await row.getAttribute('data-testid')).replace('table.row-', '');
+    const cell = (key) => id(`table.cell-${taskId}-${key}`);
+    const title = row.getByText('Zeta', { exact: true });
+    await cell('project').getByText(project, { exact: true }).waitFor();
+    await row.locator(`[aria-label^="Zeta. Project ${project}. Status "]`).waitFor();
+    // KD-99: the subtask is seen in its parent.
+    if (!process.env.KV_OLD_RULES)
+      assert.equal(await page.getByText('Zeta part', { exact: true }).filter(visible).count(), 0);
+    // A header sorts, and the Sort sheet shows the same.
+    await sorted('due', 'ascending');
+    await header('project').click();
+    await sorted('project', 'ascending');
+    await header('project').click();
+    await sorted('project', 'descending');
+    await id('my-tasks.sort-button').click();
+    await dialog().getByRole('radio', { name: 'Project', exact: true, checked: true }).waitFor();
+    await dialog().getByRole('radio', { name: 'Descending', checked: true }).waitFor();
+    await shot('my-tasks-table-sort');
+    await id('sort.done').click();
     await dialog().waitFor({ state: 'detached' });
-    await choose('List');
-    await id('my-tasks.list').waitFor();
+    // The Statuses of this project are offered; the priority changes in its cell, and back.
+    const status = (await cell('status').innerText()).trim();
+    await cell('status').click();
+    await id('task.status-menu').getByText(status, { exact: true }).waitFor();
+    await page.keyboard.press('Escape');
+    await dialog().waitFor({ state: 'detached' });
+    const before = (await cell('priority').innerText()).trim();
+    const other = before === 'Urgent' ? 'Low' : 'Urgent';
+    const setPriority = async (level, shown) => {
+      await cell('priority').click();
+      await id(`task.priority-option-${level}`).click();
+      await cell('priority').getByText(shown, { exact: true }).waitFor();
+      await dialog().waitFor({ state: 'detached' });
+    };
+    await setPriority(other.toLowerCase(), other);
+    await setPriority(before === '\u2014' ? 'none' : before.toLowerCase(), before);
+    // Columns: the built-in ones, no custom fields.
+    await id('table.columns-button').click();
+    await id('table-columns.toggle-id').click();
+    assert.equal(await page.locator('[data-testid^="table-columns.toggle-field-"]').count(), 0);
+    await id('table-columns.done').click();
+    await dialog().waitFor({ state: 'detached' });
+    await header('id').waitFor();
+    // View, sort and columns stay after a reload; the title opens the task.
+    await page.reload();
+    await row.waitFor();
+    await sorted('project', 'descending');
+    await header('id').waitFor();
+    await title.click();
+    await id('task.screen').waitFor();
+    await page.goBack();
+    await title.click({ button: 'right' });
+    await id('task-menu.select').click();
+    await selected(1);
+    // While selecting, a cell ticks its row and opens nothing.
+    await cell('priority').click();
+    await selected(0);
+    await cell('project').click();
+    await selected(1);
+    await shot('my-tasks-table-select');
+    await bulk('stop').click();
+    await page.setViewportSize(VIEWPORTS.narrow);
+    await row.waitFor();
+    await shot('my-tasks-table-narrow');
+    await page.setViewportSize(VIEWPORTS.wide);
+    // Leave My Tasks as it was.
+    await id('table.columns-button').click();
+    await id('table-columns.reset').click();
+    await id('table-columns.done').click();
+    await dialog().waitFor({ state: 'detached' });
+    await header('due').click();
+    await sorted('due', 'ascending');
+    await resetMyTasks();
   });
   await step('narrow window: bottom bar and sheet', async () => {
     await page.setViewportSize(VIEWPORTS.narrow);
