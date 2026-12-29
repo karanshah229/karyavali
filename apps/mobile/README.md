@@ -24,6 +24,8 @@ An independent npm project: run every command from `apps/mobile/`.
 | `npm run build:eas:prod`             | EAS Build: prod app bundle (AAB) for Play                            |
 | `npm run update:dev` / `update:prod` | Over-the-air update (see [Over-the-air updates](#over-the-air-updates)) |
 | `npm run countries`                  | Regenerates `src/lib/countries.data.ts` from libphonenumber-js       |
+| `npm run perf:contacts`              | What the contact lists cost with 500, 1,000 and 2,000 contacts       |
+| `npm run test-contacts -- add 2000`  | Puts generated contacts on the development phone; `remove` takes exactly those off again |
 
 ## Environments and Firebase config
 

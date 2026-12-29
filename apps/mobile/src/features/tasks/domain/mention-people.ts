@@ -31,17 +31,38 @@ export type MentionInput = {
 
 export const MENTION_ROWS = 5;
 
+// A contact stays the same object while the address book does, so with 2,000 contacts a typed
+// letter only compares names; it doesn't strip their accents again (KD-97).
+const contactCandidates = new WeakMap<MentionInput['contacts'][number], MentionCandidate>();
+const foldedNames = new WeakMap<MentionCandidate, string>();
+
+function contactCandidate(contact: MentionInput['contacts'][number]): MentionCandidate {
+  let candidate = contactCandidates.get(contact);
+  if (!candidate) {
+    const { personId, name, avatarUrl, onApp } = contact;
+    const subtitle = onApp ? 'onApp' : 'notOnApp';
+    candidate = { personId, name, avatarUrl, dormant: !onApp, subtitle };
+    contactCandidates.set(contact, candidate);
+  }
+  return candidate;
+}
+
+function foldedName(candidate: MentionCandidate): string {
+  let name = foldedNames.get(candidate);
+  if (name === undefined) {
+    name = foldText(candidate.name);
+    foldedNames.set(candidate, name);
+  }
+  return name;
+}
+
 export function mentionCandidates(input: MentionInput, query: string): MentionCandidate[] {
   const out: MentionCandidate[] = [];
   const seen = new Set<string>(input.viewerId ? [input.viewerId] : []);
-  const push = (
-    personId: string,
-    subtitle: MentionCandidate['subtitle'],
-    known?: { name: string; avatarUrl: string | null; dormant: boolean },
-  ) => {
+  const push = (personId: string, subtitle: MentionCandidate['subtitle']) => {
     if (!personId || seen.has(personId)) return;
     seen.add(personId);
-    const p = known ?? input.person(personId);
+    const p = input.person(personId);
     out.push({ personId, name: p.name, avatarUrl: p.avatarUrl, dormant: p.dormant, subtitle });
   };
   if (input.taskOnly) {
@@ -51,18 +72,18 @@ export function mentionCandidates(input: MentionInput, query: string): MentionCa
     for (const id of input.assigneeIds) push(id, 'assignee');
     for (const id of input.memberIds) push(id, 'member');
   }
-  for (const c of input.contacts.filter((c) => c.onApp))
-    push(c.personId, 'onApp', { name: c.name, avatarUrl: c.avatarUrl, dormant: false });
-  for (const c of input.contacts.filter((c) => !c.onApp))
-    push(c.personId, 'notOnApp', { name: c.name, avatarUrl: c.avatarUrl, dormant: true });
+  for (const onApp of [true, false])
+    for (const contact of input.contacts) {
+      if (contact.onApp !== onApp || !contact.personId || seen.has(contact.personId)) continue;
+      seen.add(contact.personId);
+      out.push(contactCandidate(contact));
+    }
   const q = foldText(query.trim());
   if (!q) return out;
-  return out.filter(
-    (c) =>
-      foldText(c.name)
-        .split(/\s+/)
-        .some((w) => w.startsWith(q)) || foldText(c.name).startsWith(q),
-  );
+  return out.filter((c) => {
+    const name = foldedName(c);
+    return name.startsWith(q) || name.split(/\s+/).some((w) => w.startsWith(q));
+  });
 }
 
 export type MentionWarning =

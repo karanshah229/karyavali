@@ -117,6 +117,8 @@
     "test": "jest",
     "test:coverage": "jest --coverage",
     "coverage": "jest --coverage",
+    "test-contacts": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/test-contacts.mjs",
+    "perf:contacts": "jest src/features/contacts/contact-lists.test.tsx --runInBand",
     "theme:css": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/generate-theme-css.mts",
     "doctor": "npx --yes expo-doctor@1",
     "check": "npm run typecheck && npm run lint && npm run i18n:check && npm test",
