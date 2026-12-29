@@ -17,7 +17,7 @@ export const fr: Translation<MyTasksStrings> = {
   completedToday: "Terminées aujourd'hui",
   waiting: 'En attente des autres',
   firstRunTitle: 'Ajoutez votre première tâche',
-  firstRunBody: 'Les tâches que vous créez ou qui vous sont attribuées apparaissent ici.',
+  firstRunBody: 'Les tâches qui vous sont attribuées et vos tâches personnelles apparaissent ici.',
   firstRunButton: 'Ajouter une première tâche',
   allDoneTitle: 'Tout est fait',
   allDoneBody: 'Plus rien à faire. Profitez-en.',

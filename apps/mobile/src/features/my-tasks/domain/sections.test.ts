@@ -1,4 +1,5 @@
-import { makeTask, ts } from '@/features/tasks/__fixtures__/tasks';
+import type { TaskDoc } from '@/data/types';
+import { makeTask as makeAnyTask, ts } from '@/features/tasks/__fixtures__/tasks';
 
 import {
   buildMyTasks,
@@ -9,6 +10,9 @@ import {
   toSections,
   type MyTasksItem,
 } from './sections';
+
+/** Assigned to me, as My Tasks shows no others outside my Personal project (KD-99). */
+const makeTask = (patch: Partial<TaskDoc> = {}) => makeAnyTask({ assigneeIds: ['me'], ...patch });
 
 const NOW = new Date(2026, 10, 29, 15, 0).getTime(); // Sun 29 Nov 2026
 const day = (d: number, m = 10, h = 12) => ts(new Date(2026, m, d, h).getTime());
@@ -142,6 +146,58 @@ describe('buildMyTasks', () => {
     ]);
     const none = buildMyTasks({ ...base, tasks: [mine], options });
     expect(myTasksEmptyState([mine], none, options)).toBe('noneFromOthers');
+  });
+});
+
+describe('only tasks assigned to me, subtasks inside their parent (KD-99)', () => {
+  const show = (tasks: TaskDoc[], patch: Partial<Parameters<typeof buildMyTasks>[0]> = {}) =>
+    summary(buildMyTasks({ ...base, tasks, ...patch })).filter((l) => l.startsWith('- '));
+  const parent = makeTask({ id: 'parent' });
+  const child = makeTask({ id: 'child', parentId: 'parent', ancestorIds: ['parent'] });
+
+  it('leaves out what I created for nobody, except in my Personal project', () => {
+    const tasks = [
+      makeTask({ id: 'assigned', creatorId: 'amit' }),
+      makeTask({ id: 'nobody', assigneeIds: [] }),
+      makeTask({ id: 'personal', projectId: 'personal_me', assigneeIds: [] }),
+      makeTask({ id: 'given-away', projectId: 'personal_me', assigneeIds: ['amit'] }),
+    ];
+    expect(show(tasks)).toEqual(['- assigned', '- personal']);
+    const created = { options: { ...DEFAULT_OPTIONS, show: 'created' as const } };
+    expect(show(tasks, created)).toContain('- nobody');
+  });
+
+  it('shows a subtask only when no task above it is in the list', () => {
+    expect(show([child, parent])).toEqual(['- parent']);
+    expect(show([child])).toEqual(['- child']);
+    // Nobody is assigned to the parent: it is not in the list, so the subtask is.
+    expect(show([child, makeTask({ id: 'parent', assigneeIds: [] })])).toEqual(['- child']);
+    // The same id in another project is another task.
+    expect(show([child, makeTask({ id: 'parent', projectId: 'work' })])).toHaveLength(2);
+    // Two levels down, with the level between not mine.
+    const deep = makeTask({ id: 'deep', parentId: 'mid', ancestorIds: ['parent', 'mid'] });
+    expect(show([deep, parent])).toEqual(['- parent']);
+  });
+
+  it('follows the parent before the server has added the tasks above it', () => {
+    expect(show([{ ...child, ancestorIds: [] }, parent])).toEqual(['- parent']);
+  });
+
+  it('keeps an open subtask of a finished task, not a finished one of an open task', () => {
+    const today = { mode: 'any' as const, doneBy: { me: day(29, 10, 10) } };
+    const done = { statusCategory: 'done' as const, completion: today };
+    const open = { completedExpanded: true };
+    expect(show([child, { ...parent, ...done }], open)).toEqual(['- child', '- parent']);
+    expect(show([{ ...child, ...done }, parent], open)).toEqual(['- parent']);
+  });
+
+  it('finds a subtask by searching, also when its parent matches', () => {
+    expect(show([child, parent], { searching: true })).toEqual(['- child', '- parent']);
+  });
+
+  it('shows every task that waits for my approval', () => {
+    const options = { ...DEFAULT_OPTIONS, show: 'to_approve' as const };
+    expect(show([child, parent], { options })).toEqual(['- child', '- parent']);
   });
 });
 

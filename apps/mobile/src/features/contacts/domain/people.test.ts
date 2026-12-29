@@ -6,6 +6,7 @@ import {
   matchInBatches,
   prettyLabel,
   resolveDisplayName,
+  sortByName,
   toRows,
   type DeviceContact,
   type MatchInfo,
@@ -129,7 +130,7 @@ describe('rows and sections', () => {
   });
 
   it('groups and sorts', () => {
-    const { on, notOn } = groupRows(rows);
+    const { on, notOn } = groupRows(sortByName(rows));
     expect(on.map((r) => r.displayName)).toEqual(['Amit']);
     expect(notOn.map((r) => r.displayName)).toEqual(['+91 90000-XXXXX', 'Dad']);
   });
@@ -183,6 +184,22 @@ describe('matchInBatches', () => {
     expect(result.checked).toEqual(['a', 'c']);
     expect(Object.keys(result.matches)).toEqual(['a', 'c']);
     expect(result.error).toBe(failure);
+  });
+
+  it('sends a few batches at a time and keeps the order (KD-97)', async () => {
+    let open = 0;
+    let most = 0;
+    const call = async (batch: string[]) => {
+      open += 1;
+      most = Math.max(most, open);
+      await new Promise((r) => setTimeout(r, batch[0] === 'a' ? 5 : 1));
+      open -= 1;
+      return [];
+    };
+    const phones = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+    const { checked } = await matchInBatches(phones, call, 1);
+    expect(most).toBe(3);
+    expect(checked).toEqual(phones);
   });
 
   it('chunks', () => {

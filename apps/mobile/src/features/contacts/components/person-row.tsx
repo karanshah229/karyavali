@@ -25,8 +25,8 @@ type PersonRowViewProps = {
   /** Picker mode (M2): shows a check when selected. */
   selected?: boolean;
   highlighted?: boolean;
-  /** Extra control at the end (P3 "Invite", M2a). */
-  trailing?: React.ReactNode;
+  /** Extra control at the end (P3 "Invite", M2a). Keep it the same function between renders. */
+  renderTrailing?: (row: PersonRow) => React.ReactNode;
 };
 
 /** Person row (ux-spec §9.4). Neutral dormant marker: dashed ring + "Not on Karyavali yet". */
@@ -35,7 +35,7 @@ export const PersonRowView = React.memo(function PersonRowView({
   onPress,
   selected,
   highlighted,
-  trailing,
+  renderTrailing,
 }: PersonRowViewProps) {
   const subtitle = [row.numberLabel, row.onKaryavali ? null : S.common.notOnKaryavali]
     .filter((part) => !!part)
@@ -53,7 +53,7 @@ export const PersonRowView = React.memo(function PersonRowView({
       selectionRole="checkbox"
       accessibilityLabel={personLabel(row)}
       // The trailing button ("Invite") stays its own screen-reader element next to the person.
-      trailing={trailing}
+      trailing={renderTrailing?.(row)}
       className={cn(highlighted && 'bg-primary-tint')}
     />
   );
