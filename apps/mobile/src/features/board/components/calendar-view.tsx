@@ -11,6 +11,7 @@ import * as React from 'react';
 import {
   AccessibilityInfo,
   FlatList,
+  Platform,
   Pressable,
   ScrollView,
   useWindowDimensions,
@@ -168,7 +169,7 @@ export function CalendarView({
   const refreshControl = usePullToRefresh();
   const agendaRef = React.useRef<React.ComponentRef<typeof ScrollView>>(null);
   const listRef = React.useRef<FlatList<AgendaItem>>(null);
-  const scrollM = React.useRef({ offsetY: 0, contentH: 0, viewportH: 0, rowH: 0 });
+  const scrollM = React.useRef({ offsetY: 0, contentH: 0, viewportH: 0, rowH: 0, dragging: false });
   const hiddenRows = largeText ? 0 : weeks.length - 1;
   const updateShrunk = (patch: Partial<typeof scrollM.current>) => {
     const m = Object.assign(scrollM.current, patch);
@@ -478,6 +479,8 @@ export function CalendarView({
   );
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
     updateShrunk({ offsetY: e.nativeEvent.contentOffset.y });
+  const onRest = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
+    updateShrunk({ offsetY: e.nativeEvent.contentOffset.y, dragging: false });
   const scroller = {
     refreshControl,
     testID: TestIds.calendar.agenda,
@@ -485,9 +488,13 @@ export function CalendarView({
     contentContainerStyle: { paddingBottom: FAB_CLEARANCE },
     scrollEventThrottle: 32,
     onScroll,
+    // Folds and unfolds once the finger is off (see `nextCalendarShrunk`). Browsers have no drag.
+    onScrollBeginDrag: () => {
+      if (Platform.OS !== 'web') scrollM.current.dragging = true;
+    },
+    onScrollEndDrag: onRest,
     // Android can drop the last `onScroll`: the month then stayed folded at the top.
-    onScrollEndDrag: onScroll,
-    onMomentumScrollEnd: onScroll,
+    onMomentumScrollEnd: onRest,
     onContentSizeChange: (_: number, h: number) => updateShrunk({ contentH: h }),
     onLayout: (e: LayoutChangeEvent) => updateShrunk({ viewportH: e.nativeEvent.layout.height }),
     scrollEnabled: !drag,

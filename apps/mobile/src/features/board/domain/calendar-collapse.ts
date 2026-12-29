@@ -7,6 +7,9 @@
  * the top without a scroll event and the month never came back. So we only collapse when the
  * agenda stays scrollable at this offset, and we expand at the top (with a small hysteresis gap)
  * or whenever the agenda cannot scroll at all.
+ *
+ * Never while a finger drags the agenda: the scroll view moves with the grid, so Android would take
+ * that as the finger moving, and a quick flick threw the agenda back to the top.
  */
 export const COLLAPSE_AT = 24;
 export const EXPAND_AT = 4;
@@ -20,9 +23,12 @@ export type AgendaScroll = {
   viewportH: number;
   /** Height the grid loses when it collapses to one week (0 when nothing would hide). */
   hiddenH: number;
+  /** A finger is dragging the agenda. */
+  dragging?: boolean;
 };
 
 export function nextCalendarShrunk(shrunk: boolean, s: AgendaScroll): boolean {
+  if (s.dragging) return shrunk;
   if (shrunk) return s.offsetY > EXPAND_AT && s.contentH > s.viewportH;
   if (s.offsetY <= COLLAPSE_AT || s.hiddenH <= 0) return false;
   return s.contentH - (s.viewportH + s.hiddenH) >= s.offsetY;

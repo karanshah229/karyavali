@@ -46,4 +46,12 @@ describe('nextCalendarShrunk (J15, F-5g)', () => {
   it('never collapses when nothing would hide (one-week grid)', () => {
     expect(nextCalendarShrunk(false, { ...long, hiddenH: 0, offsetY: 300 })).toBe(false);
   });
+
+  it('waits until the finger is off the agenda', () => {
+    const down = { offsetY: 300, contentH: 5000, viewportH: 600, hiddenH: 400 };
+    expect(nextCalendarShrunk(false, { ...down, dragging: true })).toBe(false);
+    expect(nextCalendarShrunk(false, { ...down, dragging: false })).toBe(true);
+    expect(nextCalendarShrunk(true, { ...down, offsetY: 0, dragging: true })).toBe(true);
+    expect(nextCalendarShrunk(true, { ...down, offsetY: 0, dragging: false })).toBe(false);
+  });
 });
