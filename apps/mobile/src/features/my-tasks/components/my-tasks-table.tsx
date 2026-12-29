@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useWindowDimensions, View } from 'react-native';
+import { Platform, useWindowDimensions, View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -31,6 +31,7 @@ import { plural } from '@/i18n';
 import {
   MY_TABLE_COLUMNS,
   nextTableSort,
+  rowsAhead,
   rowWindow,
   topRow,
   type MyTableSort,
@@ -86,13 +87,9 @@ export function MyTasksTable({
   const [columnsOpen, setColumnsOpen] = React.useState(false);
 
   const count = tasks.length;
-  const [top, setTop] = React.useState(0);
-  const { start, end } = rowWindow({
-    top,
-    viewport: viewport ?? windowHeight,
-    rowHeight: rowH,
-    count,
-  });
+  const visibleH = viewport ?? windowHeight;
+  const { top, ahead, onScrollTo } = useRowsNearScreen(visibleH, rowH);
+  const { start, end } = rowWindow({ top, ahead, viewport: visibleH, rowHeight: rowH, count });
   // First only what fills the screen, so the Table opens quickly.
   const last = viewport === null ? Math.min(end, Math.ceil(windowHeight / rowH)) : end;
   const drawn = tasks.slice(start, last);
@@ -161,6 +158,11 @@ export function MyTasksTable({
     onHold,
     onEdit,
   });
+  // On a phone a row that leaves the screen is used again for one that comes: much faster than a new
+  // one, which left the screen empty after a hard flick. In a browser the keyboard focus would jump
+  // to the other task.
+  const rowKey = (t: TaskDoc, i: number) =>
+    Platform.OS === 'web' ? selectionKey(t) : String((start + i) % (end - start));
   const before = <View style={{ height: start * rowH }} />;
   const after = <View style={{ height: (count - start - drawn.length) * rowH }} />;
 
@@ -175,13 +177,12 @@ export function MyTasksTable({
         }}
         onColumns={() => setColumnsOpen(true)}
         onLayout={(e) => setViewport(e.nativeEvent.layout.height)}
-        // Draws again only when other rows come near the screen.
-        onScroll={(e) => setTop(topRow(e.nativeEvent.contentOffset.y, rowH))}
+        onScroll={(e) => onScrollTo(e.nativeEvent.contentOffset.y)}
         frozen={
           <>
             {before}
-            {drawn.map((t) => (
-              <TaskCell key={selectionKey(t)} {...row(t)} onComplete={onComplete} />
+            {drawn.map((t, i) => (
+              <TaskCell key={rowKey(t, i)} {...row(t)} onComplete={onComplete} />
             ))}
             {after}
           </>
@@ -189,9 +190,9 @@ export function MyTasksTable({
         cells={
           <>
             {before}
-            {drawn.map((t) => (
+            {drawn.map((t, i) => (
               <Cells
-                key={selectionKey(t)}
+                key={rowKey(t, i)}
                 {...row(t)}
                 project={projectsById.get(t.projectId) ?? null}
               />
@@ -221,6 +222,29 @@ export function MyTasksTable({
       />
     </View>
   );
+}
+
+const CALM_MS = 90;
+
+/** Where the list is and how far ahead to draw. Changes only when other rows come near the screen. */
+function useRowsNearScreen(viewport: number, rowH: number) {
+  const [near, setNear] = React.useState({ top: 0, ahead: 0 });
+  const last = React.useRef({ y: 0, at: 0 });
+  const calm = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  React.useEffect(() => () => clearTimeout(calm.current), []);
+
+  const put = (top: number, ahead: number) =>
+    setNear((n) => (n.top === top && n.ahead === ahead ? n : { top, ahead }));
+  const onScrollTo = (y: number) => {
+    const at = performance.now();
+    const speed = (y - last.current.y) / Math.max(8, at - last.current.at);
+    last.current = { y, at };
+    clearTimeout(calm.current);
+    // Stopped, also when a finger stops it: the rows around the screen again.
+    calm.current = setTimeout(() => put(topRow(y, rowH), 0), CALM_MS);
+    put(topRow(y, rowH), rowsAhead(speed, viewport, rowH));
+  };
+  return { ...near, onScrollTo };
 }
 
 type RowProps = Omit<TableRowHandlers, 'onComplete'> & {

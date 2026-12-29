@@ -85,17 +85,31 @@ const STEP = 8;
 export const topRow = (offset: number, rowHeight: number) =>
   Math.floor(Math.max(0, offset) / rowHeight / STEP) * STEP;
 
+/** Drawing new rows takes the phone about this long (ms), so it starts that much earlier. */
+const DRAW_MS = 180;
+
+/** How many rows ahead to draw at this speed (px per ms, negative is up): at most one screen. */
+export function rowsAhead(speed: number, viewport: number, rowHeight: number): number {
+  const screen = Math.max(1, Math.ceil(viewport / rowHeight));
+  const rows = Math.round((speed * DRAW_MS) / rowHeight / STEP) * STEP;
+  return Math.max(-screen, Math.min(screen, rows)) || 0;
+}
+
 /**
  * The rows to draw, from `start` up to `end`: the ones on screen, half a screen above and a whole
- * one below. Near the end it is always the last rows, also when the list just got shorter.
+ * one below, all moved by `ahead` while the list flies. Near the end it is always the last rows,
+ * also when the list just got shorter.
  */
-export function rowWindow(p: { top: number; viewport: number; rowHeight: number; count: number }): {
-  start: number;
-  end: number;
-} {
+export function rowWindow(p: {
+  top: number;
+  ahead?: number;
+  viewport: number;
+  rowHeight: number;
+  count: number;
+}): { start: number; end: number } {
   const screen = Math.max(1, Math.ceil(p.viewport / p.rowHeight));
   const above = Math.ceil(screen / 2);
   const size = above + STEP + screen * 2;
-  const start = Math.max(0, Math.min(p.top - above, p.count - size));
+  const start = Math.max(0, Math.min(p.top - above + (p.ahead ?? 0), p.count - size));
   return { start, end: Math.min(p.count, start + size) };
 }

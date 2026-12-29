@@ -6,6 +6,7 @@ import {
   myTableColumns,
   myTableSort,
   nextTableSort,
+  rowsAhead,
   rowWindow,
   sortTable,
   topRow,
@@ -95,5 +96,18 @@ describe('rows to draw', () => {
     expect(rowWindow({ top, viewport, rowHeight, count: 60 }).end).toBe(60);
     expect(rowWindow({ top, viewport, rowHeight, count: 5 })).toEqual({ start: 0, end: 5 });
     expect(topRow(-80, rowHeight)).toBe(0);
+  });
+
+  it('draws ahead in the direction it flies, at most one screen', () => {
+    const screen = Math.ceil(viewport / rowHeight);
+    expect(rowsAhead(0, viewport, rowHeight)).toBe(0);
+    expect(rowsAhead(0.2, viewport, rowHeight)).toBe(0);
+    expect(rowsAhead(100, viewport, rowHeight)).toBe(screen);
+    expect(rowsAhead(-100, viewport, rowHeight)).toBe(-screen);
+    const at = { top: 200, viewport, rowHeight, count: 500 };
+    const still = rowWindow(at);
+    expect(rowWindow({ ...at, ahead: 8 })).toEqual({ start: still.start + 8, end: still.end + 8 });
+    expect(rowWindow({ ...at, top: 496, ahead: 8 }).end).toBe(500);
+    expect(rowWindow({ ...at, top: 0, ahead: -8 }).start).toBe(0);
   });
 });
