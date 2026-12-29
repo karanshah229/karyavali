@@ -1,8 +1,12 @@
 import { BUILT_IN_TEMPLATE_TEXT } from './builtInText';
 import type { Locale } from './locale';
+import { personalProjectId } from './paths';
 import type { Column, PersonId } from './types';
 
-/** responsibleIds = assigneeIds if not empty, else [creatorId] (My Tasks "Mine"). */
+/**
+ * responsibleIds = assigneeIds if not empty, else [creatorId]: what My Tasks loads. "Mine" is less
+ * than that, see `isMyTask`.
+ */
 export function computeResponsibleIds(
   assigneeIds: readonly PersonId[] | null | undefined,
   creatorId: PersonId | null | undefined,
@@ -10,6 +14,20 @@ export function computeResponsibleIds(
   const assignees = [...new Set((assigneeIds ?? []).filter((id) => typeof id === 'string' && id))];
   if (assignees.length > 0) return assignees;
   return creatorId ? [creatorId] : [];
+}
+
+/**
+ * My Tasks "Mine" (KD-99): assigned to me, or in my own Personal project, where nobody has to be
+ * assigned. A task I created elsewhere without an assignee is not mine.
+ */
+export function isMyTask(
+  task: { projectId: string; assigneeIds?: readonly PersonId[] | null },
+  personId: PersonId | null,
+): boolean {
+  if (!personId) return false;
+  const assignees = task.assigneeIds ?? [];
+  if (assignees.includes(personId)) return true;
+  return assignees.length === 0 && task.projectId === personalProjectId(personId);
 }
 
 /**

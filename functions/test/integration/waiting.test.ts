@@ -191,6 +191,20 @@ describe('the daily summary of an approver', () => {
   });
 });
 
+it('the daily summary leaves out what I created for nobody, except in Personal (KD-99)', async () => {
+  const alone = await signUp(nextPhone());
+  const due = {
+    ...{ assigneeIds: [], responsibleIds: [alone.pid], creatorId: alone.pid },
+    ...{ dueAt: Timestamp.fromMillis(Date.now() - 2 * 86_400_000) },
+  };
+  await addTask('nobody', due);
+  expect(await sendDigestTo(db, alone.pid, Date.now(), sender)).toBeNull();
+  await addTask('own1', due, `personal_${alone.pid}`);
+  await sendDigestTo(db, alone.pid, Date.now(), sender);
+  const [row] = await rows(alone, 'daily_summary');
+  expect(row?.meta).toMatchObject({ overdue: 1, overdueTitles: ['Task own1'] });
+});
+
 describe('a nudge about a task that waits', () => {
   it('goes to the approver, from the person who finished it', async () => {
     const input = { projectId: P, taskId: 't2', sender };

@@ -6,12 +6,16 @@ import { AccessibilityInfo } from 'react-native';
 import { searchFilterBarTestIDs } from '@/components/search-filter-bar';
 import { TestIds } from '@/constants/test-ids';
 import * as data from '@/data';
-import { makeProject, makeTask, ts } from '@/features/tasks/__fixtures__/tasks';
+import { makeProject, makeTask as makeAnyTask, ts } from '@/features/tasks/__fixtures__/tasks';
 import { useAuthStore } from '@/stores/auth';
 
 import { MyTasksScreen } from './my-tasks-screen';
 import { DEFAULT_OPTIONS } from '../domain/sections';
 import { useMyTasksOptions } from '../stores/my-tasks-options';
+
+/** Assigned to me, as My Tasks shows no others outside my Personal project (KD-99). */
+const makeTask = (patch: Parameters<typeof makeAnyTask>[0] = {}) =>
+  makeAnyTask({ assigneeIds: ['me'], ...patch });
 
 const mockPush = jest.fn();
 // Menu follow-ups normally wait for the sheet's close animation; run them at once in tests.
@@ -213,7 +217,7 @@ describe('MyTasksScreen (T1)', () => {
     expect(screen.getByText('Overdue · 1')).toBeOnTheScreen();
     expect(screen.getByText('No due date · 1')).toBeOnTheScreen();
     expect(
-      screen.getByLabelText(/^Pay rent\. HOME-12\. To do\. Due date: .*, overdue\. Home setup$/),
+      screen.getByLabelText(/^Pay rent\. HOME-12\. To do\. Due date: .*, overdue\. .*Home setup$/),
     ).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId(TestIds.myTasksList.row('b')));
     expect(mockPush).toHaveBeenCalledWith({

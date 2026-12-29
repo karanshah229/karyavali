@@ -17,7 +17,7 @@ export const hi: Translation<MyTasksStrings> = {
   completedToday: 'आज पूरे हुए',
   waiting: 'दूसरों के इंतज़ार में',
   firstRunTitle: 'अपना पहला काम जोड़ें',
-  firstRunBody: 'आपके बनाए या आपको सौंपे गए काम यहाँ दिखेंगे।',
+  firstRunBody: 'आपको सौंपे गए काम और आपके निजी काम यहाँ दिखेंगे।',
   firstRunButton: 'अपना पहला काम जोड़ें',
   allDoneTitle: 'सब हो गया',
   allDoneBody: 'अभी करने को कुछ नहीं बचा। आराम करें।',

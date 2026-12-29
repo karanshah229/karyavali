@@ -19,7 +19,7 @@ const en = {
   completedToday: 'Completed today',
   waiting: 'Waiting on others',
   firstRunTitle: 'Add your first task',
-  firstRunBody: 'Tasks you create or that are assigned to you show up here.',
+  firstRunBody: 'Tasks assigned to you and your own personal tasks show up here.',
   firstRunButton: 'Add your first task',
   allDoneTitle: 'All done',
   allDoneBody: 'Nothing left on your plate. Enjoy it.',

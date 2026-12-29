@@ -1,12 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import {
   computeResponsibleIds,
+  isMyTask,
   defaultColumns,
   isValidOrderKey,
   personalProjectId,
   PERSONAL_PROJECT_KEY,
   USER_OWNED_SUBCOLLECTIONS,
 } from '../src/index';
+
+describe('isMyTask (KD-99)', () => {
+  it('is assigned to me, or in my Personal project with nobody assigned', () => {
+    expect(isMyTask({ projectId: 'p', assigneeIds: ['a', 'me'] }, 'me')).toBe(true);
+    expect(isMyTask({ projectId: 'p', assigneeIds: [] }, 'me')).toBe(false);
+    expect(isMyTask({ projectId: 'personal_me' }, 'me')).toBe(true);
+    expect(isMyTask({ projectId: 'personal_me', assigneeIds: ['a'] }, 'me')).toBe(false);
+    expect(isMyTask({ projectId: 'personal_a', assigneeIds: [] }, 'me')).toBe(false);
+    expect(isMyTask({ projectId: 'personal_me' }, null)).toBe(false);
+  });
+});
 
 describe('computeResponsibleIds', () => {
   it('uses assignees when there are any (deduplicated)', () => {

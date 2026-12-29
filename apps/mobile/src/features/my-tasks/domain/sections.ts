@@ -1,4 +1,4 @@
-import { isTaskComplete } from '@karyavali/shared';
+import { isMyTask, isTaskComplete } from '@karyavali/shared';
 
 import { taskDueMs } from '@/data/dates';
 import { millis } from '@/data/mappers';
@@ -17,7 +17,8 @@ import { formatMonthYear } from '@/i18n/format';
 import { myTasksStrings as M } from '../strings';
 
 /**
- * `not_created` (KD-76): tasks other people created and assigned to me. `to_approve` (KD-91): tasks
+ * `mine` (KD-99): assigned to me, or in my Personal project. `created`: also the tasks I created
+ * that nobody is assigned to. `not_created` (KD-76): tasks other people created and assigned to me. `to_approve` (KD-91): tasks
  * that wait for my approval, whoever they are assigned to; the caller passes those as `tasks`.
  */
 export type ShowFilter = 'mine' | 'created' | 'not_created' | 'to_approve';
@@ -80,6 +81,8 @@ type Input = {
   taskOnlyProjects?: ReadonlySet<string>;
   /** F-4a: collapsed sections ('overdue', 'no-date'): header with count, no rows. */
   collapsed?: ReadonlySet<string>;
+  /** Searching: a subtask that matches is its own row, also when its parent matches too. */
+  searching?: boolean;
 };
 
 /** Sections the user can fold (F-4a). */
@@ -169,8 +172,25 @@ function pushSection(
     out.push({ type: 'task', key: `t:${key}:${task.projectId}/${task.id}`, task, section: key });
 }
 
-function showMatches(show: ShowFilter, createdByMe: boolean): boolean {
-  return show === 'mine' || show === 'to_approve' || createdByMe === (show === 'created');
+function showMatches(show: ShowFilter, task: TaskDoc, pid: string | null): boolean {
+  if (show === 'to_approve') return true;
+  if (show === 'mine') return isMyTask(task, pid);
+  return (task.creatorId === pid) === (show === 'created');
+}
+
+/**
+ * KD-99: a subtask is no row of its own while a task above it is in the list; it is seen in that
+ * task. An open subtask stays when only a finished task is above it.
+ */
+function withoutNested(tasks: readonly TaskDoc[], isOpen: (t: TaskDoc) => boolean): TaskDoc[] {
+  const shown = new Map(tasks.map((t) => [pinKey(t), t]));
+  return tasks.filter((t) => {
+    const above = [...(t.ancestorIds ?? []), ...(t.parentId ? [t.parentId] : [])];
+    return !above.some((id) => {
+      const parent = shown.get(`${t.projectId}/${id}`);
+      return !!parent && (isOpen(parent) || !isOpen(t));
+    });
+  });
 }
 
 /**
@@ -182,13 +202,16 @@ export function buildMyTasks(input: Input): MyTasksItem[] {
   const { pid, nowMs, options, pinned } = input;
   const lingering = input.lingering ?? new Set<string>();
   const archivedProjects = input.archivedProjects ?? new Set<string>();
-  const shown = input.tasks.filter(
+  const isOpen = (t: TaskDoc) => t.statusCategory !== 'done' || lingering.has(t.id);
+  const matching = input.tasks.filter(
     (t) =>
       !archivedProjects.has(t.projectId) &&
-      showMatches(options.show, t.creatorId === pid) &&
+      showMatches(options.show, t, pid) &&
       matchesPicks(t, options, involvedPeople),
   );
-  const isOpen = (t: TaskDoc) => t.statusCategory !== 'done' || lingering.has(t.id);
+  // What waits for my approval is a job per task, so a subtask stays visible there.
+  const nest = !input.searching && options.show !== 'to_approve';
+  const shown = nest ? withoutNested(matching, isOpen) : matching;
   const waiting = shown
     .filter(
       (t) =>
