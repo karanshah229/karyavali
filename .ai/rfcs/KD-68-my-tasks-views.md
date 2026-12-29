@@ -167,7 +167,7 @@ for My Tasks only".
 
 | # | Subtask | Status | Released in | Notes |
 |---|---|---|---|---|
-| 1 | "View" menu and Board | Built, not released | | Smooth scrolling with 500 tasks is still to be measured on the Pixel |
+| 1 | "View" menu and Board | Released 2026-12-29 | [126](https://github.com/karanshah229/karyavali/pull/126) | 50 projects with 500 tasks scroll smoothly on the Pixel (about 1% of frames dropped) |
 | 2 | Table | To do | | |
 | 3 | Calendar | To do | | |
 
