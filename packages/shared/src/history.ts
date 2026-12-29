@@ -46,6 +46,9 @@
  * | field_deleted (M4)       | custom:{fieldId} | old value / null          | fieldName, fieldType, oldLabel            |
  * | field_option_deleted (M4)| custom:{fieldId} | option id / null          | fieldName, fieldType, oldLabel (option)   |
  * | task_imported (M4)       | null         | null / null                   | fileName, importRef, importId             |
+ * | approver_changed (KD-94) | approver     | old / new personId, 'none' or null | null                                 |
+ * | field_changed (KD-91)    | needsPhoto   | true / false                  | null                                      |
+ * | sent_back (KD-94)        | sentBack     | null / reason or null         | null                                      |
  * | created_from_template (M4)| null        | null / null                   | templateName                              |
  *
  * M4 automation: entries written by a rule have `actorKind: 'automation'`,
@@ -57,6 +60,10 @@
  * costs.md): `old`/`new` hold the first AUDIT_TEXT_LIMIT characters and
  * `meta.truncated` lists which (`['old']`, `['new']` or both), with
  * `meta.oldHash` / `meta.newHash` = SHA-256 (hex) of the full text.
+ *
+ * KD-94: `completed_by.meta.waitingFor` is the approver when that part made the task wait for them,
+ * and `status_moved.meta.approved` is true when the move into Done approved a waiting task. Older
+ * apps ignore both and show the sentence without them.
  *
  * `status_moved.meta.reason` is `status_deleted` (its Status was deleted) or
  * `completed_by_all` (M2: the Function moved it to Done because its
@@ -79,6 +86,7 @@
  * | owner_transferred     | ownerId | old owner id / new owner id   | the old owner                 |
  * | default_completion_changed | defaultCompletionMode | old / new mode | the owner                |
  * | default_assignee_changed | defaultAssignee | old / new ('creator', personId or null) | the owner (KD-41) |
+ * | approver_changed | approver | old / new (personId, 'none' or null) | the owner (KD-94); `meta.account`: on their account |
  *
  * Column and tag names are resolved at write time from the project (including
  * deleted Statuses and tags), so a later rename does not rewrite History.
@@ -189,6 +197,10 @@ export interface HistoryMeta {
     reason?: 'status_deleted' | 'completed_by_all';
     openBlockerIds?: TaskId[];
     forced?: true;
+    /** KD-94: the approver took a waiting task into Done. */
+    approved?: true;
+    /** KD-91: it needed a photo, and was finished without one. */
+    noPhoto?: true;
     doneCount?: number;
     total?: number;
   };
@@ -204,7 +216,14 @@ export interface HistoryMeta {
   task_deleted: { cascadeFrom?: TaskId } | null;
   task_restored: { cascadeFrom?: TaskId } | null;
   date_changed: { oldHasTime: boolean; newHasTime: boolean };
-  completed_by: { taskComplete: boolean; mode: CompletionMode; done: number; total: number };
+  completed_by: {
+    taskComplete: boolean;
+    mode: CompletionMode;
+    done: number;
+    total: number;
+    /** KD-94: who it now waits for. */
+    waitingFor?: PersonId;
+  };
   completion_undone: { taskComplete: boolean; mode: CompletionMode; done: number; total: number };
   link_added: RelationHistoryMeta;
   link_removed: RelationHistoryMeta;
@@ -374,6 +393,8 @@ export interface ProjectHistoryMeta {
   owner_transferred: { fromPersonId: PersonId; toPersonId: PersonId };
   default_completion_changed: null;
   default_assignee_changed: null;
+  /** `account`: it follows from the Owner's account; missing: chosen in the project. */
+  approver_changed: { account: true } | null;
 }
 
 /**
@@ -422,6 +443,14 @@ export const M2_HISTORY_SENTENCES = {
   default_assignee_changed_person: '{actor} set the default assignee to {name}',
   default_assignee_changed_creator: '{actor} set the default assignee to whoever creates the task',
   default_assignee_changed_none: '{actor} removed the default assignee',
+  // KD-94 (task and project History; `finished_waiting` is completed_by with waitingFor)
+  finished_waiting: '{actor} finished this. Waiting for {name} to approve',
+  approved: '{actor} approved this',
+  sent_back: '{actor} sent this back',
+  sent_back_reason: '{actor} sent this back: {reason}',
+  approver_changed_person: '{actor} set the approver to {name}',
+  approver_changed_none: '{actor} set No approver',
+  approver_changed_inherit: '{actor} removed the approver set here',
   // M2b
   attachment_added: '{actor} attached {file}',
   attachment_removed: '{actor} removed the attachment {file}',

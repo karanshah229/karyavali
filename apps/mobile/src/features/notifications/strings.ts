@@ -55,7 +55,7 @@ const en = {
     subtitle: "Each morning: what's due, what's overdue and what changed yesterday",
     time: 'Time',
     timeLabel: 'Daily summary time, {time}',
-    footnote: 'Skipped on days with nothing due and no updates.',
+    footnote: 'Skipped on days with nothing due, nothing to approve and no updates.',
     channel: 'Daily summary',
   },
   footer: 'Everything still shows up in your Inbox.',

@@ -1,18 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
-import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
-import { ChevronDown, ChevronUp, Copy, MessageCircle, Pencil, Send } from 'lucide-react-native';
+import { Copy, MessageCircle, Send } from 'lucide-react-native';
 import * as React from 'react';
-import {
-  AccessibilityInfo,
-  AppState,
-  Linking,
-  Pressable,
-  ScrollView,
-  Share,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AccessibilityInfo, Linking, ScrollView, Share, View } from 'react-native';
 
 import {
   resolveShareTemplate,
@@ -38,23 +27,18 @@ import {
   setPreviewTask,
   templateOptions,
 } from '@/features/share-templates/domain/templates';
-import { shareTemplatesHref } from '@/features/share-templates/navigation';
 import { STS } from '@/features/share-templates/strings';
 import { fmt } from '@/i18n';
 
+import { SequenceView, SharePreview, useShareSequence } from './share-parts';
+import { ShareTemplateRow } from './share-template-row';
 import { logShare, useWhatsAppInstalled } from '../data/share';
 import {
   genericMessage,
   joinNames,
   messageFor,
-  sequenceCurrent,
-  sequenceProgress,
-  sequenceReducer,
-  startSequence,
   whatsAppUrl,
   type ShareRecipient,
-  type ShareSequence,
-  type ShareSequenceAction,
   type ShareTaskInfo,
 } from '../domain/whatsapp-message';
 import { shareStrings as SS } from '../share-strings';
@@ -79,12 +63,11 @@ type Props = {
   resolveBlockedBy?: () => string[];
   /** The task's status (column) id, for the per-status WhatsApp template (F-4d ix). */
   statusId?: string | null;
+  /** After the sheet has closed; `shared` = WhatsApp or the share sheet was opened from it. */
+  onClose?(shared: boolean): void;
 };
 
-/** How long "Shared with …" stays before the sheet closes (12.6). */
-export const DONE_CLOSE_MS = 1200;
 const COPIED_MS = 2000;
-const PREVIEW_LINES = 8;
 
 /**
  * T11 Share on WhatsApp (ux-spec 12.6, F5): preview, SEND TO with checkboxes, then one WhatsApp
@@ -142,8 +125,8 @@ function ShareBody({
   close,
   registerClose,
   statusId = null,
+  onClose,
 }: BodyProps) {
-  const insets = useSafeAreaInsets();
   const installed = useWhatsAppInstalled();
   const [blockedBy] = React.useState(() => resolveBlockedBy?.() ?? baseInfo.blockedBy);
   const info = React.useMemo(() => ({ ...baseInfo, blockedBy }), [baseInfo, blockedBy]);
@@ -151,14 +134,7 @@ function ShareBody({
   const [ticked, setTicked] = React.useState<string[]>(() =>
     reachable.map((r) => r.personId).filter((id) => !only || only.includes(id)),
   );
-  const [expanded, setExpanded] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
-  const [seq, setSeq] = React.useState<ShareSequence>(() => startSequence([]));
-  const dispatch = (action: ShareSequenceAction) => setSeq((s) => sequenceReducer(s, action));
-  const [running, setRunning] = React.useState(false);
-  const [screenReader, setScreenReader] = React.useState(false);
-  const logged = React.useRef(false);
-  const left = React.useRef(false);
 
   const byId = React.useMemo(() => new Map(recipients.map((r) => [r.personId, r])), [recipients]);
 
@@ -171,7 +147,6 @@ function ShareBody({
     options.some((o) => o.id === id),
   );
   const [chosen, setChosen] = React.useState<string | null>(null);
-  const [picking, setPicking] = React.useState(false);
   const template = optionById(options, chosen ?? resolved.templateId);
   const taskTarget: ShareTemplateTarget = { scope: 'task', projectId, taskId };
   const taskUse = shareTemplateUseAt(uses, taskTarget);
@@ -193,74 +168,29 @@ function ShareBody({
     });
   }, [info, first, assigneeNames, deepLink]);
 
-  React.useEffect(() => {
-    void AccessibilityInfo.isScreenReaderEnabled?.()
-      ?.then((on) => setScreenReader(!!on))
-      .catch(() => undefined);
-  }, []);
-
-  // History: once, for the people WhatsApp was opened for (also when the sheet is closed early).
-  const record = React.useEffectEvent(() => {
-    if (logged.current || seq.opened.length === 0) return;
-    logged.current = true;
-    logShare({ projectId, taskId, personIds: [...seq.opened] });
+  const sequence = useShareSequence({
+    urlOf: (personId) => {
+      const r = byId.get(personId);
+      return r
+        ? whatsAppUrl(messageFor(info, r, assigneeNames, deepLink, template.body), r.phoneE164)
+        : null;
+    },
+    // History: only the people WhatsApp was opened for.
+    record: (opened) => logShare({ projectId, taskId, personIds: [...opened] }),
+    close,
+    registerClose,
+    onClose,
   });
-  React.useEffect(() => registerClose(() => record()), [registerClose]);
-
-  // Back from WhatsApp: the app becomes active again after going to the background.
-  const onAppState = React.useEffectEvent((state: string) => {
-    if (state !== 'active') {
-      if (running && seq.phase === 'away') left.current = true;
-      return;
-    }
-    if (left.current && seq.phase === 'away') {
-      left.current = false;
-      dispatch({ type: 'returned' });
-    }
-  });
-  React.useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => onAppState(s));
-    return () => sub.remove();
-  }, []);
-
-  const openFor = (personId: string | null) => {
-    const r = personId ? byId.get(personId) : null;
-    if (!r) return;
-    left.current = false;
-    Linking.openURL(
-      whatsAppUrl(messageFor(info, r, assigneeNames, deepLink, template.body), r.phoneE164),
-    ).catch(() => dispatch({ type: 'failed' }));
-  };
-
-  const done = running && seq.phase === 'done';
-  React.useEffect(() => {
-    if (!done) return;
-    record();
-    if (seq.opened.length === 0) {
-      close();
-      return;
-    }
-    void Haptics.notificationAsync?.(Haptics.NotificationFeedbackType?.Success);
-    if (screenReader) return;
-    const timer = setTimeout(close, DONE_CLOSE_MS);
-    return () => clearTimeout(timer);
-  }, [done, screenReader, seq.opened.length, close]);
-
-  const start = () => {
-    const queue = ticked.filter((id) => byId.has(id));
-    if (queue.length === 0) return;
-    const s = startSequence(queue);
-    setSeq(s);
-    setRunning(true);
-    openFor(sequenceCurrent(s));
-  };
+  const start = () => sequence.start(ticked.filter((id) => byId.has(id)));
 
   const shareSystem = () => {
     void Share.share({ message: generic }).catch(() => undefined);
+    sequence.sent();
     close();
   };
   const openPicker = () => {
     void Linking.openURL(whatsAppUrl(generic)).catch(() => undefined);
+    sequence.sent();
     close();
   };
   const copy = () => {
@@ -276,18 +206,12 @@ function ShareBody({
 
   const nameOf = (id: string) => byId.get(id)?.name ?? '';
   // ---------- sequence screens ----------
-  if (running) {
+  if (sequence.running) {
     return (
       <SequenceView
-        seq={seq}
-        nameOf={nameOf}
-        screenReader={screenReader}
-        bottom={insets.bottom}
-        onOpen={(s) => {
-          dispatch({ type: 'opened' });
-          openFor(sequenceCurrent(s));
-        }}
-        onSkip={() => dispatch({ type: 'skip' })}
+        sequence={sequence}
+        nextLabel={(id) => fmt(SS.next, { name: nameOf(id) })}
+        doneLabel={(opened) => fmt(SS.sharedWith, { names: joinNames(opened.map(nameOf)) })}
         onDone={close}
       />
     );
@@ -322,66 +246,20 @@ function ShareBody({
         closeTestID={TestIds.share.cancel}
       />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="gap-4 px-4 pb-2">
-        <View testID={TestIds.share.preview} className="gap-1 rounded-group bg-card p-4">
-          <WhatsAppText text={preview} lines={expanded ? undefined : PREVIEW_LINES} />
-          {!expanded && preview.split('\n').length > PREVIEW_LINES ? (
-            <Pressable
-              testID={TestIds.share.previewExpand}
-              onPress={() => setExpanded(true)}
-              className="min-h-12 justify-center"
-              accessibilityRole="button"
-            >
-              <Text className="text-primary">{SS.showFull}</Text>
-            </Pressable>
-          ) : null}
-        </View>
+        <SharePreview text={preview} />
 
-        <ListSection>
+        <ShareTemplateRow
+          choices={options.map((o) => ({ ...o, subtitle: o.builtin ? STS.builtIn : null }))}
+          selected={template}
+          onPick={setChosen}
+          close={close}
+        >
           <ListRow
-            testID={TestIds.shareTemplates.shareRow}
-            title={STS.template}
-            value={template.name}
-            onPress={() => setPicking((p) => !p)}
-            expanded={picking}
-            accessibilityLabel={`${STS.template}, ${template.name}`}
-            trailing={
-              <Icon
-                as={picking ? ChevronUp : ChevronDown}
-                size="md"
-                className="text-muted-foreground"
-              />
-            }
+            testID={TestIds.shareTemplates.shareUseForTask}
+            title={STS.useForTask}
+            switch={{ checked: usedForTask, onCheckedChange: () => toggleUseForTask() }}
           />
-          {picking ? (
-            <>
-              {options.map((o) => (
-                <ListRow
-                  key={o.id}
-                  testID={TestIds.shareTemplates.shareOption(o.id)}
-                  title={o.name}
-                  subtitle={o.builtin ? STS.builtIn : null}
-                  selected={o.id === template.id}
-                  onPress={() => setChosen(o.id)}
-                />
-              ))}
-              <ListRow
-                testID={TestIds.shareTemplates.shareUseForTask}
-                title={STS.useForTask}
-                switch={{ checked: usedForTask, onCheckedChange: () => toggleUseForTask() }}
-              />
-              <ListRow
-                testID={TestIds.shareTemplates.shareManage}
-                icon={Pencil}
-                primary
-                title={STS.manage}
-                onPress={() => {
-                  close();
-                  router.push(shareTemplatesHref());
-                }}
-              />
-            </>
-          ) : null}
-        </ListSection>
+        </ShareTemplateRow>
 
         {hasOthers && installed !== false ? (
           <ListSection header={SS.sendTo}>
@@ -437,86 +315,5 @@ function ShareBody({
         </Button>
       </SheetFooter>
     </View>
-  );
-}
-
-function SequenceView({
-  seq,
-  nameOf,
-  screenReader,
-  bottom,
-  onOpen,
-  onSkip,
-  onDone,
-}: {
-  seq: ShareSequence;
-  nameOf(id: string): string;
-  screenReader: boolean;
-  bottom: number;
-  onOpen(seq: ShareSequence): void;
-  onSkip(): void;
-  onDone(): void;
-}) {
-  if (seq.phase === 'done') {
-    return (
-      <View
-        testID={TestIds.share.done}
-        className="items-center gap-4 px-4 pt-4"
-        style={{ paddingBottom: bottom + 16 }}
-        accessibilityLiveRegion="polite"
-      >
-        <Text variant="headline" className="text-center">
-          {fmt(SS.sharedWith, { names: joinNames(seq.opened.map(nameOf)) })}
-        </Text>
-        {screenReader ? (
-          <Button onPress={onDone} className="self-stretch">
-            <Text>{SS.done}</Text>
-          </Button>
-        ) : null}
-      </View>
-    );
-  }
-  const current = sequenceCurrent(seq);
-  return (
-    <View
-      testID={TestIds.share.sheet}
-      className="gap-3 px-4 pt-4"
-      style={{ paddingBottom: bottom + 16 }}
-    >
-      <Text testID={TestIds.share.progress} variant="footnote" className="text-muted-foreground">
-        {sequenceProgress(seq)}
-      </Text>
-      {seq.phase === 'next' && current ? (
-        <>
-          <Text testID={TestIds.share.next} variant="headline" accessibilityLiveRegion="polite">
-            {fmt(SS.next, { name: nameOf(current) })}
-          </Text>
-          <Button testID={TestIds.share.nextOpen} onPress={() => onOpen(seq)}>
-            <Text>{SS.openWhatsApp}</Text>
-          </Button>
-          <Button variant="ghost" testID={TestIds.share.nextSkip} onPress={onSkip}>
-            <Text className="text-primary">{SS.skip}</Text>
-          </Button>
-        </>
-      ) : null}
-    </View>
-  );
-}
-
-/** WhatsApp markup shown as text: `*bold*` segments in bold. */
-export function WhatsAppText({ text, lines }: { text: string; lines?: number }) {
-  const parts = text.split(/(\*[^*\n]+\*)/g);
-  return (
-    <Text variant="subhead" numberOfLines={lines}>
-      {parts.map((p, i) =>
-        /^\*[^*\n]+\*$/.test(p) ? (
-          <Text key={i} variant="subhead" className="font-semibold">
-            {p.slice(1, -1)}
-          </Text>
-        ) : (
-          p
-        ),
-      )}
-    </Text>
   );
 }

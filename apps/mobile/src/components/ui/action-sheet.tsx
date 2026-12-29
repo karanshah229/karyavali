@@ -20,7 +20,10 @@ export type SheetAction = {
   disabled?: boolean;
   /** Muted line under the label (e.g. why it is disabled). */
   detail?: string;
-  /** Radio-style menus (status picker): current option. */
+  /**
+   * Radio-style menus (status picker): a value to pick, true for the current one. It is applied at
+   * once, while the sheet closes: a question it may ask waits for `runAfterSheetsClose` itself.
+   */
   checked?: boolean;
   onPress(): void;
   testID?: string;
@@ -157,8 +160,10 @@ export function ActionSheet({
                   }}
                   onPress={() => {
                     onClose();
-                    // Runs once the sheet has finished closing, so a dialog or sheet it opens is shown.
-                    runAfterSheetsClose(action.onPress);
+                    // A value shows at once (KD-92). Anything else runs when the sheet has finished
+                    // closing, so a dialog or sheet it opens is shown.
+                    if (action.checked !== undefined) action.onPress();
+                    else runAfterSheetsClose(action.onPress);
                   }}
                   android_ripple={{ borderless: false }}
                   className={cn(

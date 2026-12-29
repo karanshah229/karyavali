@@ -74,7 +74,7 @@ We go category by category. Order below = review order.
 | D11 | Drag-and-drop reorder / move | IN | **IN** |
 | D12 | Card layout customisation | OUT | **OUT** |
 | D13 | "My tasks" cross-project view | IN | **IN** |
-| D14 | Cross-project combined board | LATER | **OUT** |
+| D14 | Cross-project combined board | LATER | **IN for My Tasks only** (KD-68, 2026-12-29: my own tasks, a column per project); **OUT** everywhere else |
 
 ## E. Workflow
 | ID | Jira feature | Lean | Decision |
@@ -101,6 +101,9 @@ We go category by category. Order below = review order.
 | F10 | Internal vs public comments | OUT | **OUT** |
 | F11 | Share task via link | LATER | **IN, redefined**: Share via WhatsApp (prefilled summary), not a guest link. See features/whatsapp-share.md |
 | F12 | Per-assignee completion state | IN | **IN** (via per-task completion mode) |
+| F13 | Approver: only a named person moves a task to Done (Jira: approvals, workflow conditions) | OUT | **IN** (KD-94, owner 2026-12-27: on the account, a project or a task; [RFC](../rfcs/KD-91-approval-or-photo.md)) |
+| F14 | Needs a photo to finish a task (no Jira term) | | **IN** (KD-91, owner 2026-12-27: from the camera or the gallery; slice 3 of the same RFC) |
+| F15 | Finding and being reminded of what waits for approval: filter, daily summary, Nudge (Jira: approval queues) | | **IN** (KD-91, owner 2026-12-27: slice 4 of the same RFC) |
 
 ## G. People & access
 | ID | Jira feature | Lean | Decision |

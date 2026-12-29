@@ -118,6 +118,11 @@ export const hi: Translation<BoardM3Strings> = {
     cancel: 'रद्द करें',
     moving: '{project} में ले जा रहे हैं…',
     failed: 'यह काम नहीं ले जा सके।',
+    /** KD-94: it, or an open subtask, has an approver who is someone else. */
+    needsApprover: 'इस काम और इसके उप-कामों को सिर्फ़ मंज़ूरी देने वाला या प्रोजेक्ट का मालिक ले जा सकता है।',
+    /** KD-91 */
+    needsPhoto:
+      'इस काम या किसी उप-काम के लिए फ़ोटो ज़रूरी है। इसे सिर्फ़ बनाने वाला या प्रोजेक्ट का मालिक ले जा सकता है।',
     retry: 'फिर से कोशिश करें',
     movedAnnouncement: '{project} में ले जाया गया। नई ID {id}।',
     movedTo: '{project} में ले जाया गया',

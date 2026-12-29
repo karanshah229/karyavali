@@ -55,6 +55,14 @@ describe('createSubtask (KD-77)', () => {
     expect(written()[0]).not.toHaveProperty('inheritedIds');
   });
 
+  it('keeps only my own name without a connection, so I see and may change what I added', async () => {
+    network({ isConnected: false, isInternetReachable: false });
+    createSubtask(makeProject(), makeTask({ id: 'p1', assigneeIds: ['raj', 'me'] }), 'Book');
+    createSubtask(makeProject(), { ...parent, inheritedIds: ['amit', 'me'] }, 'Pack');
+    await flush();
+    expect(written().map((t) => t.inheritedIds)).toEqual([['me'], ['me']]);
+  });
+
   it('leaves the list out when nobody is, and then does not try again', async () => {
     mockSet.mockImplementation(() => refused('permission-denied'));
     createSubtask(makeProject(), makeTask({ id: 'p1' }), 'Book');

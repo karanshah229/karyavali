@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BUILTIN_SHARE_TEMPLATES,
+  builtinShareTemplates,
   buildShareTemplate,
   buildShareTemplateUse,
   ContractError,
@@ -15,6 +16,8 @@ import {
   SHARE_TEMPLATE_LIMITS,
   shareTemplateUseAt,
   shareTemplateUseId,
+  shareVariablesIn,
+  splitShareTemplate,
   unknownShareVariables,
   USER_OWNED_SUBCOLLECTIONS,
   type ShareTemplateUse,
@@ -92,6 +95,58 @@ describe('renderShareTemplate', () => {
 
   it('treats whitespace-only values as empty', () => {
     expect(renderShareTemplate('Due: {due}\nX', { due: '   ' })).toBe('X');
+  });
+});
+
+describe('splitShareTemplate (KD-98)', () => {
+  it.each(['en', 'hi', 'fr', 'de'] as const)(
+    'takes the greeting out of the built-ins (%s)',
+    (l) => {
+      for (const { id, body } of builtinShareTemplates(l)) {
+        const parts = splitShareTemplate(body);
+        expect(parts.nameInTask).toBe(false);
+        expect(shareVariablesIn(parts.task)).not.toContain('name');
+        expect(parts.task).toMatch(/\{title\}[^]*\{link\}$/);
+        expect(parts.outro).toBe('');
+        expect(parts.intro.trim()).toBe(id === 'builtin_short' ? '' : body.split('\n')[0]);
+      }
+    },
+  );
+
+  it.each([
+    ['opening words', 'Hi {name},\n\nToday please:\n\n{title}', 'Hi {name},\n\nToday please:\n'],
+    ['no blank line', 'Hi {name},\n*{title}*\n{link}', 'Hi {name},'],
+    ['a greeting without a name', 'Good morning!\r\n\r\n{title}', 'Good morning!\n'],
+    ['the name below it', 'Hello\n{name}\n{title}', 'Hello\n{name}'],
+  ])('says it once: %s', (_what, body, intro) => {
+    const parts = splitShareTemplate(body);
+    expect(parts.intro).toBe(intro);
+    expect(parts.nameInTask).toBe(false);
+  });
+
+  it('keeps a label with its task, and says a closing line once', () => {
+    expect(splitShareTemplate('Hi {name},\nTo do:\n{title}\nSoon!\n\nThanks, {name}')).toEqual({
+      intro: 'Hi {name},',
+      task: 'To do:\n{title}\nSoon!',
+      outro: '\nThanks, {name}',
+      nameInTask: false,
+    });
+  });
+
+  it('leaves a sentence with the name and a task whole', () => {
+    expect(splitShareTemplate('Hello\n\n{name}, please do {title}\n{link}')).toEqual({
+      intro: 'Hello\n',
+      task: '{name}, please do {title}\n{link}',
+      outro: '',
+      nameInTask: true,
+    });
+    expect(splitShareTemplate('{title}\n\nFor {name}\n\n{link}').nameInTask).toBe(true);
+  });
+
+  it('has no task part without a field of a task', () => {
+    const none = { task: '', outro: '', nameInTask: false };
+    expect(splitShareTemplate('Hi {name}')).toEqual({ ...none, intro: 'Hi {name}' });
+    expect(splitShareTemplate('{{title}} {foo}')).toEqual({ ...none, intro: '{{title}} {foo}' });
   });
 });
 

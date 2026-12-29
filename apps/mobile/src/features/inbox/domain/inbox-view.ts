@@ -40,8 +40,8 @@ export type InboxTarget =
   /** M4: a paused rule → J21 (Owner); a stopped import → P13 with "Try again". */
   | { kind: 'rule'; projectId: string; ruleId: string }
   | { kind: 'import'; importId: string }
-  /** M3 daily summary with something due or overdue: My Tasks (12A.15). */
-  | { kind: 'my-tasks' }
+  /** M3 daily summary with something to do: My Tasks (12A.15); KD-91: only to approve → those. */
+  | { kind: 'my-tasks'; toApprove?: true }
   | {
       kind: 'number';
       itemId: string;
@@ -126,8 +126,9 @@ export function eventSegments(
     case 'mentioned':
     case 'replied':
     case 'commented':
-    case 'completed':
       return segmentsOf(S[type], { actor, task });
+    case 'completed':
+      return segmentsOf(meta.approved ? S.approved : S.completed, { actor, task });
     case 'status_moved':
       return segmentsOf(S.status_moved, { actor, task, status: meta.statusName || '' });
     case 'added_to_project':
@@ -210,8 +211,14 @@ export function eventSegments(
           S.pausedFallback,
       });
     case 'nudged':
-      return segmentsOf(S.nudged, { actor, task });
+      return segmentsOf(meta.toApprove ? S.nudged_approve : S.nudged, { actor, task });
     case 'nudged_tasks':
+      if (meta.toApprove)
+        return segmentsOf((meta.taskCount ?? 1) > 1 ? S.nudged_approve_tasks : S.nudged_approve, {
+          actor,
+          task,
+          n: formatNumber(meta.taskCount ?? 0),
+        });
       // KD-49: one row per person, however many tasks.
       return (meta.taskCount ?? 1) > 1
         ? segmentsOf(meta.taskList && !meta.projectName ? S.nudged_tasks_mixed : S.nudged_tasks, {
@@ -227,7 +234,36 @@ export function eventSegments(
         ? segmentsOf(S.status_moved_tasks, { actor, n, status: meta.statusName })
         : segmentsOf(S.status_moved_tasks_mixed, { actor, n });
     }
+    // KD-94
+    case 'approval_asked':
+    case 'sent_back':
+      return segmentsOf(S[type], { actor, task });
+    case 'approval_asked_tasks':
+      return segmentsOf(S.approval_asked_tasks, { actor, n: formatNumber(meta.taskCount ?? 0) });
+    case 'approver_changed': {
+      if (meta.taskTitle) return segmentsOf(S.approver_changed_task, { task });
+      const more = (meta.projectCount ?? 1) - 1;
+      if (more > 0)
+        return segmentsOf(S.approver_changed_projects, { project, n: formatNumber(more) });
+      const vars = {
+        project,
+        name: meta.personId ? ctx.nameOf(meta.personId) : '',
+        n: formatNumber(meta.taskCount ?? 0),
+      };
+      const template = meta.personId
+        ? meta.taskCount
+          ? S.approver_changed_owner_tasks
+          : S.approver_changed_owner
+        : meta.taskCount
+          ? S.approver_changed_tasks
+          : S.approver_changed;
+      return segmentsOf(template, vars);
+    }
     case 'completed_tasks':
+      return segmentsOf(meta.approved ? S.approved_tasks : S.completed_tasks, {
+        actor,
+        n: formatNumber(meta.taskCount ?? 0),
+      });
     case 'assigned_tasks':
     case 'unassigned_self_tasks':
       return segmentsOf(S[type], { actor, n: formatNumber(meta.taskCount ?? 0) });
@@ -258,12 +294,13 @@ export function eventSegments(
   }
 }
 
-/** "3 due today, 2 overdue, 5 updates yesterday"; parts at zero are left out (12A.15). */
+/** "3 due today, 2 overdue, 1 to approve, 5 updates yesterday"; parts at zero are left out (12A.15). */
 export function dailyCounts(meta: InboxMeta): string {
   const S = IS.sentences;
   const parts: string[] = [];
   if (meta.dueToday) parts.push(fmt(S.dueToday, { n: meta.dueToday }));
   if (meta.overdue) parts.push(fmt(S.overdue, { n: meta.overdue }));
+  if (meta.approvals) parts.push(fmt(S.toApprove, { n: meta.approvals }));
   if (meta.updates) parts.push(fmt(S.updatesYesterday, { n: meta.updates }));
   return parts.join(', ');
 }
@@ -348,9 +385,11 @@ export function systemIcon(
 export function targetOf(
   item: Pick<InboxDoc, 'id' | 'type' | 'projectId' | 'taskId' | 'commentId' | 'meta'>,
 ): InboxTarget {
-  // M3 daily summary: My Tasks when anything is due or overdue, else stay in the Inbox.
-  if (item.type === 'daily_summary')
-    return item.meta?.dueToday || item.meta?.overdue ? { kind: 'my-tasks' } : { kind: 'none' };
+  // M3 daily summary: My Tasks when there is anything to do or approve, else stay in the Inbox.
+  if (item.type === 'daily_summary') {
+    if (item.meta?.dueToday || item.meta?.overdue) return { kind: 'my-tasks' };
+    return item.meta?.approvals ? { kind: 'my-tasks', toApprove: true } : { kind: 'none' };
+  }
   if (item.type === 'number_changed') {
     if (!item.meta.personId) return { kind: 'none' };
     return {

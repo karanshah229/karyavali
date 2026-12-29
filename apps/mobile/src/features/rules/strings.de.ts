@@ -172,6 +172,8 @@ export const de: Translation<RulesStrings> = {
     archive: 'Aufgabe archiviert',
     blocked: '{ID} ist blockiert',
     assignees_full: '{ID} hat schon 10 Zuständige',
+    needs_approval: '{ID} braucht eine Freigabe',
+    needs_photo: '{ID} braucht ein Foto',
     archived: '{ID} war archiviert',
     task_gone: '{ID} wurde gelöscht',
     no_change: 'Nichts zu ändern',

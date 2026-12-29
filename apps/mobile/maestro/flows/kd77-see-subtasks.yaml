@@ -1,5 +1,5 @@
 # KD-77 and KD-79 (ux-spec 12.4.9, 12.4.9a) on one device, two accounts: user 1 assigns a task with a subtask to Ravi
-# Contact (user 2), who is not in the project. User 2 sees the subtask, opens it read-only and goes
+# Contact (user 2), who is not in the project. User 2 sees the subtask, opens it (editing it is kd77-edit-subtasks) and goes
 # back up; the project is in their Projects list and opens with those two tasks. After user 1
 # unassigns them the task and the project are gone. Needs the KD-77 rules, index and
 # functions on karyavali-dev, and "Ravi Contact" in the contacts of user 1.
@@ -66,8 +66,6 @@ tags:
     direction: DOWN
     timeout: 30000
 - assertNotVisible: ".*you can't see.*"
-- assertNotVisible:
-    id: 'task.add-subtask'
 - takeScreenshot: kd77-01-subtasks
 - tapOn: 'Train ${RUN}.*'
 - extendedWaitUntil:
@@ -75,18 +73,9 @@ tags:
       id: 'task.parent-link'
       text: '.*Trip ${RUN}.*'
     timeout: 20000
-- assertNotVisible:
+- assertVisible:
     id: 'task.add-details'
-- takeScreenshot: kd77-02-read-only
-- scrollUntilVisible:
-    element:
-      id: 'task.activity-comments'
-    direction: DOWN
-- tapOn:
-    id: 'task.activity-comments'
-- extendedWaitUntil:
-    visible: 'You can view this task.'
-    timeout: 10000
+- takeScreenshot: kd77-02-subtask
 
 # KD-79: the project, with those two tasks only.
 - back

@@ -3,20 +3,23 @@ import { Pressable, ScrollView, View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
-import type { BoardColumn } from '@/data';
 import { plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import { BS } from '../strings';
 
 type StatusStripProps = {
-  groups: readonly BoardColumn[];
+  /** The columns: Statuses, or projects in My Tasks (KD-68). */
+  groups: readonly { column: { id: string; name: string }; tasks: readonly unknown[] }[];
   current: number;
   onSelect(index: number): void;
   /** Index of the column under the finger while dragging (highlighted), or -1. */
   dragTarget?: number;
   /** M3: while a Linked task is lifted, the statuses it can go to (others dim); null = none. */
   dimmedIds?: ReadonlySet<string> | null;
+  /** What the columns are, for screen readers. */
+  label?: string;
+  itemTestID?(columnId: string): string;
 };
 
 /**
@@ -34,6 +37,8 @@ export function StatusStrip({
   onSelect,
   dragTarget = -1,
   dimmedIds = null,
+  label = BS.status.statusesLabel,
+  itemTestID = TestIds.board.stripItem,
 }: StatusStripProps) {
   const scrollRef = React.useRef<React.ComponentRef<typeof ScrollView>>(null);
   const offsets = React.useRef<number[]>([]);
@@ -50,7 +55,7 @@ export function StatusStrip({
       horizontal
       showsHorizontalScrollIndicator={false}
       role="tablist"
-      accessibilityLabel={BS.status.statusesLabel}
+      accessibilityLabel={label}
       contentContainerClassName="gap-1 px-2"
       className="grow-0 border-b border-border"
     >
@@ -60,7 +65,7 @@ export function StatusStrip({
         return (
           <Pressable
             key={g.column.id}
-            testID={TestIds.board.stripItem(g.column.id)}
+            testID={itemTestID(g.column.id)}
             onLayout={(e) => {
               offsets.current[i] = e.nativeEvent.layout.x;
             }}

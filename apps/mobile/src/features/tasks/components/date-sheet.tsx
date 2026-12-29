@@ -37,6 +37,8 @@ export type DateSheetOpen = {
   otherMs?: number | null;
   /** The task repeats: a note says that removing the due date stops the repeat (12A.14). */
   repeats?: boolean;
+  /** KD-77: it repeats and the person can't stop that, so the date is changed but not removed. */
+  keepDate?: boolean;
   /** M4 field variant (12B.5): header = the field name, date only (no time). */
   field?: { title: string };
   /**
@@ -157,11 +159,13 @@ export function DateSheet({ ref, onApply, now = Date.now }: DateSheetProps) {
               label={T.date.nextWeek}
               onPress={() => choosePreset('nextWeek')}
             />
-            <QuickOption
-              testID={TestIds.datePicker.noDate}
-              label={T.date.noDate}
-              onPress={() => apply(null, false)}
-            />
+            {draft.keepDate ? null : (
+              <QuickOption
+                testID={TestIds.datePicker.noDate}
+                label={T.date.noDate}
+                onPress={() => apply(null, false)}
+              />
+            )}
           </View>
 
           {Platform.OS === 'ios' ? (
@@ -245,7 +249,7 @@ export function DateSheet({ ref, onApply, now = Date.now }: DateSheetProps) {
               variant="footnote"
               className="text-muted-foreground"
             >
-              {M.repeat.stopsNote}
+              {draft.keepDate ? M.repeat.keepDateNote : M.repeat.stopsNote}
             </Text>
           ) : null}
 

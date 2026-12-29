@@ -113,6 +113,14 @@ export const de: Translation<BulkStrings> = {
     too_many_peopleOne: '1 wird übersprungen: Sie hätte mehr als 10 Personen.',
     no_due_date: '{n} werden übersprungen: Sie haben keine Fälligkeit.',
     no_due_dateOne: '1 wird übersprungen: Sie hat keine Fälligkeit.',
+    repeats:
+      '{n} werden übersprungen: Sie wiederholen sich, und nur Inhaber und Mitglieder können ihre Fälligkeit entfernen.',
+    repeatsOne:
+      '1 wird übersprungen: Sie wiederholt sich, und nur Inhaber und Mitglieder können ihre Fälligkeit entfernen.',
+    members_only:
+      '{n} werden übersprungen: Nur Inhaber und Mitglieder ihres Projekts können sie verschieben.',
+    members_onlyOne:
+      '1 wird übersprungen: Nur Inhaber und Mitglieder ihres Projekts können sie verschieben.',
     too_many_tags: '{n} werden übersprungen: Sie hätten mehr als 50 Tags.',
     too_many_tagsOne: '1 wird übersprungen: Sie hätte mehr als 50 Tags.',
     done: '{n} werden übersprungen: Sie sind erledigt.',
@@ -121,6 +129,16 @@ export const de: Translation<BulkStrings> = {
     nobody_to_nudgeOne: '1 wird übersprungen: Niemand sonst muss sie erledigen.',
     nudged_today: '{n} werden übersprungen: Du hast heute schon daran erinnert.',
     nudged_todayOne: '1 wird übersprungen: Du hast heute schon daran erinnert.',
+    needs_approver:
+      '{n} werden übersprungen: Nur wer sie freigibt oder der Inhaber kann sie in ein anderes Projekt verschieben.',
+    needs_approverOne:
+      '1 wird übersprungen: Nur wer sie freigibt oder der Inhaber kann sie in ein anderes Projekt verschieben.',
+    needs_photo: '{n} werden übersprungen: Sie brauchen ein Foto. Erledige sie einzeln.',
+    needs_photoOne: '1 wird übersprungen: Sie braucht ein Foto. Erledige sie einzeln.',
+    photo_owner:
+      '{n} werden übersprungen: Sie brauchen ein Foto. Nur wer sie erstellt hat oder der Inhaber kann sie in ein anderes Projekt verschieben.',
+    photo_ownerOne:
+      '1 wird übersprungen: Sie braucht ein Foto. Nur wer sie erstellt hat oder der Inhaber kann sie in ein anderes Projekt verschieben.',
   },
   stopsRepeat: '{n} davon wiederholen sich. Ohne Fälligkeit endet die Wiederholung.',
   stopsRepeatOne: '1 davon wiederholt sich. Ohne Fälligkeit endet die Wiederholung.',
@@ -136,6 +154,8 @@ export const de: Translation<BulkStrings> = {
     'Bei {n} haben andere ihren Teil noch nicht erledigt. Sie werden damit für alle erledigt.',
   forEveryoneOne:
     'Bei 1 haben andere ihren Teil noch nicht erledigt. Sie wird damit für alle erledigt.',
+  forApproval: '{n} sind danach noch nicht erledigt: Es wird um Freigabe gebeten.',
+  forApprovalOne: '1 ist danach noch nicht erledigt: Es wird um Freigabe gebeten.',
   result: {
     saving: '{done} von {n} Aufgaben gespeichert',
     changed: '{n} Aufgaben geändert',
@@ -168,6 +188,9 @@ export const de: Translation<BulkStrings> = {
       linked_task: 'sie ist eine verknüpfte Aufgabe',
       project_archived: 'ihr Projekt ist archiviert',
       target_archived: 'das andere Projekt ist archiviert',
+      needs_approver: 'nur wer sie freigibt oder der Inhaber kann sie verschieben',
+      needs_photo:
+        'sie braucht ein Foto, und nur wer sie erstellt hat oder der Inhaber kann sie verschieben',
       moved: 'sie wurde schon verschoben',
       no_access: 'du kannst sie nicht öffnen',
       already_here: 'das Projekt zeigt sie schon',

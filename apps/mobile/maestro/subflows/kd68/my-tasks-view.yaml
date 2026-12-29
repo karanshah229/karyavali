@@ -1,0 +1,21 @@
+# On My Tasks: switches to VIEW (board, list) from the "View" group of the ⋯ menu (KD-68).
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'my-tasks.more'
+- extendedWaitUntil:
+    visible:
+      id: 'project.view-${VIEW}'
+    timeout: 10000
+- waitForAnimationToEnd
+- tapOn:
+    id: 'project.view-${VIEW}'
+- extendedWaitUntil:
+    notVisible:
+      id: 'my-tasks.menu'
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.${VIEW}'
+    timeout: 15000
+- waitForAnimationToEnd

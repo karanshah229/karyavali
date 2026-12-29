@@ -8,6 +8,7 @@ import {
   type ChecklistItem,
   type Column,
   type Tag,
+  NO_APPROVER,
 } from '@karyavali/shared';
 
 import { localNoonOfDay } from '@/data/dates';
@@ -498,6 +499,8 @@ function fieldBodies(e: HistoryEvent, ctx: SentenceContext): Body[] {
       return checklistBodies(e);
     case 'archived':
       return [{ parts: fill(e.new === true ? H.sentences.archived : H.sentences.unarchived, {}) }];
+    case 'needsPhoto':
+      return [{ parts: fill(e.new === true ? H.sentences.photoOn : H.sentences.photoOff, {}) }];
     case 'completion.mode':
       return [{ parts: fill(e.new === 'all' ? H.sentences.modeAll : H.sentences.modeAny, {}) }];
     default:
@@ -590,6 +593,8 @@ function bodies(e: HistoryEvent, ctx: SentenceContext): Body[] {
             }),
           },
         ];
+      if (e.meta?.noPhoto === true) return [{ parts: fill(H.sentences.withoutPhoto, {}) }];
+      if (e.meta?.approved === true) return [{ parts: fill(H.sentences.approved, {}) }];
       if (e.meta?.reason === 'completed_by_all')
         return [{ parts: fill(H.sentences.completed, {}) }];
       const blockers = asStrings(e.meta?.openBlockerIds);
@@ -675,6 +680,15 @@ function bodies(e: HistoryEvent, ctx: SentenceContext): Body[] {
     }
     case 'completed_by':
     case 'completion_undone': {
+      const waitingFor = metaString(e, 'waitingFor');
+      if (e.type === 'completed_by' && waitingFor)
+        return [
+          {
+            parts: fill(H.sentences.finishedWaiting, { name: personName(waitingFor, ctx) }, [
+              'name',
+            ]),
+          },
+        ];
       // Anyone completes: the status move says it all (M1). Everyone completes: parts.
       if (e.meta?.mode !== 'all') return [];
       const vars = {
@@ -683,6 +697,22 @@ function bodies(e: HistoryEvent, ctx: SentenceContext): Body[] {
       };
       const template = e.type === 'completed_by' ? H.sentences.partDone : H.sentences.partUndone;
       return [{ parts: fill(template, vars) }];
+    }
+    case 'sent_back': {
+      const reason = asString(e.new);
+      return [
+        {
+          parts: reason
+            ? fill(H.sentences.sentBackReason, { reason })
+            : fill(H.sentences.sentBack, {}),
+        },
+      ];
+    }
+    case 'approver_changed': {
+      const to = asString(e.new);
+      if (!to) return [{ parts: fill(H.sentences.approverInherit, {}) }];
+      if (to === NO_APPROVER) return [{ parts: fill(H.sentences.approverNone, {}) }];
+      return [{ parts: fill(H.sentences.approverPerson, { name: personName(to, ctx) }, ['name']) }];
     }
     case 'link_added':
     case 'link_removed': {
@@ -881,6 +911,8 @@ const PEOPLE_EVENTS = new Set([
   'person_joined',
   'completed_by',
   'completion_undone',
+  'approver_changed',
+  'sent_back',
 ]);
 
 export function matchesFilter(e: HistoryEvent, filter: HistoryFilter): boolean {

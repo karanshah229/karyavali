@@ -1,0 +1,41 @@
+# Back from WhatsApp for the first person: the second is next. Skipped, so History has only the first.
+appId: com.karyavali.app
+---
+- extendedWaitUntil:
+    visible:
+      id: 'share.next'
+      text: 'Next: (Ravi Contact|Not Joined Contact)'
+    timeout: 15000
+- assertVisible:
+    id: 'share.progress'
+    text: '1 of 2 sent'
+- takeScreenshot: kd89-04-next
+- tapOn:
+    id: 'share.next-skip'
+- extendedWaitUntil:
+    notVisible:
+      id: 'bulk.bar'
+    timeout: 15000
+- runFlow: ../../subflows/m1/message-gone.yaml
+# "First" and "Second" both went to Ravi; "Second" is on both lists, so it has a record either way.
+- runFlow:
+    file: ../../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Second ${RUN}'
+- scrollUntilVisible:
+    element:
+      id: 'task.activity-history'
+    direction: DOWN
+- tapOn:
+    id: 'task.activity-history'
+- scrollUntilVisible:
+    element:
+      text: '.*WhatsApp.*'
+    direction: DOWN
+- takeScreenshot: kd89-05-history
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- runFlow: ../../subflows/m1/archive-project.yaml

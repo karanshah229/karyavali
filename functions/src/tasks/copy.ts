@@ -9,7 +9,9 @@ import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { COL, relationDocId, type TaskSource } from '@karyavali/shared';
 import type { DocData } from '../audit/diff';
 import { writeAuditEvents } from '../audit/service';
+import { APPROVER_CARRIED } from '../approval/plan';
 import { taskNaming } from '../collab/service';
+import { bulkStamp } from './service';
 
 /** gRPC status of a `create` on a document that exists. */
 const ALREADY_EXISTS = 6;
@@ -42,6 +44,19 @@ export async function linkCopy(
   };
   // `create`: when the event comes again, a relation that was removed since stays removed.
   const batch = db.batch();
+  // KD-94: it keeps the original's own choice of approver. The app can't write that, as only some
+  // people may choose. Another project has its own people and its own approver. Subtasks of the copy
+  // don't say what they were copied from, so they follow the project.
+  if (original.projectId === input.copy.projectId && input.copyData.approver == null) {
+    const { approver, approverBy } =
+      (await tasks(original.projectId).doc(original.taskId).get()).data() ?? {};
+    if (typeof approver === 'string')
+      batch.update(tasks(input.copy.projectId).doc(input.copy.taskId), {
+        approver,
+        approverBy: (approverBy ?? null) as unknown,
+        serverWrite: bulkStamp(APPROVER_CARRIED, input.eventId),
+      });
+  }
   batch.create(
     tasks(input.copy.projectId)
       .doc(input.copy.taskId)

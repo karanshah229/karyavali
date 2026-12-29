@@ -11,12 +11,14 @@ const mock: {
   cards: object[];
   projects: ProjectDoc[];
   tasks: TaskDoc[];
+  myTasks: TaskDoc[];
   loaded: boolean;
   asked: string[][];
-} = { cards: [], projects: [], tasks: [], loaded: true, asked: [] };
+} = { cards: [], projects: [], tasks: [], myTasks: [], loaded: true, asked: [] };
 jest.mock('./members', () => ({ useProjectCards: () => ({ data: mock.cards }) }));
 jest.mock('./queries', () => ({
   useAllProjects: () => ({ data: mock.projects }),
+  useMyTasks: () => ({ data: mock.myTasks }),
   buildTaskQuery: jest.fn(),
 }));
 jest.mock('./corpus', () => ({
@@ -42,7 +44,14 @@ const one = async (id: string) => (await renderHook(() => useSharedProject(id)))
 describe('projects with tasks shared with me (KD-79)', () => {
   beforeEach(() => {
     useAuthStore.setState({ pid: 'me' });
-    Object.assign(mock, { cards: [], projects: [], tasks: [], loaded: true, asked: [] });
+    Object.assign(mock, {
+      cards: [],
+      projects: [],
+      tasks: [],
+      myTasks: [],
+      loaded: true,
+      asked: [],
+    });
   });
 
   it('has the projects with a task of mine, and each task once', async () => {
@@ -52,6 +61,17 @@ describe('projects with tasks shared with me (KD-79)', () => {
     const { projects, tasks } = await list();
     expect(projects.map((p) => p.id)).toEqual(['kitchen']);
     expect(tasks.map((t) => t.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('lists a project from My Tasks until its own tasks have answered (KD-93)', async () => {
+    mock.cards = [card('kitchen'), card('garden')];
+    mock.myTasks = [mine('a', 'kitchen')];
+    mock.loaded = false;
+    // "garden" only names me as somebody who made a task there.
+    expect((await list()).projects.map((p) => p.id)).toEqual(['kitchen']);
+    // Its own tasks have the last word.
+    mock.loaded = true;
+    expect((await list()).projects).toEqual([]);
   });
 
   it('drops a project with its last task of mine, before the server has run', async () => {

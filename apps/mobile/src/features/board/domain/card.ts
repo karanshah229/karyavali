@@ -1,7 +1,14 @@
-import { isBlocked, shortTaskId, type Column, type Tag } from '@karyavali/shared';
+import {
+  isBlocked,
+  shortTaskId,
+  type Column,
+  type ProjectForApprover,
+  type Tag,
+} from '@karyavali/shared';
 
 import { formatDueDate, isDueToday, isOverdue, taskDueMs } from '@/data/dates';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
+import { waitingWords } from '@/features/tasks/domain/approver';
 import { m3Strings as M3 } from '@/features/tasks/m3-strings';
 import { fmt } from '@/i18n';
 
@@ -38,6 +45,8 @@ export type CardInfo = {
   category: TaskDoc['statusCategory'];
   /** M2: Blocked badge (open blockers, not in a Done status). */
   blocked: boolean;
+  /** KD-94: finished, and what it waits for (`waitingWords`). */
+  waiting?: string | null;
   /** M2: assignees, for the facepile. */
   assignees: CardPerson[];
   /** M2: Everyone completes with 2+ assignees: ring "1/3". */
@@ -53,6 +62,8 @@ export type CardInfo = {
 };
 
 export type CardContext = {
+  /** KD-94: whose approval its tasks need. */
+  approval?: ProjectForApprover;
   projectKey: string;
   columns: readonly Column[];
   tags: Record<string, Tag>;
@@ -114,6 +125,7 @@ export function cardInfo(task: TaskDoc, ctx: CardContext): CardInfo {
         ? { done: kids.filter((k) => k.statusCategory === 'done').length, total: kids.length }
         : null;
   const blocked = isBlocked(task);
+  const waiting = waitingWords(task, ctx.approval);
   const assigneeIds = [...new Set(task.assigneeIds ?? [])];
   const assignees: CardPerson[] = ctx.person
     ? assigneeIds.map((id) => ({ personId: id, ...ctx.person!(id) }))
@@ -142,6 +154,7 @@ export function cardInfo(task: TaskDoc, ctx: CardContext): CardInfo {
       : null,
     due?.repeats ?? null,
     task.priority ? fmt(BS.card.priority, { priority: BS.priority[task.priority] }) : null,
+    waiting,
     blocked ? BS.card.blocked : null,
     subtasks ? fmt(BS.card.subtasks, { n: subtasks.done, m: subtasks.total }) : null,
     checklist ? fmt(BS.card.checklist, { n: checklist.done, m: checklist.total }) : null,
@@ -171,6 +184,7 @@ export function cardInfo(task: TaskDoc, ctx: CardContext): CardInfo {
     statusName,
     category: task.statusCategory,
     blocked,
+    waiting,
     assignees,
     progress,
     label: parts.filter(Boolean).join('. '),
@@ -222,11 +236,11 @@ function linkedCardInfo(task: TaskDoc, ctx: CardContext, statusName: string): Ca
 }
 
 /**
- * Status and completion on a card or row (12.1, F3 variant): editors, or the task's assignees
- * (an assigned Viewer included). Never in an archived project.
+ * Changing a task from a card or row (12.1, F3 variant): editors, or the people assigned to it or
+ * to a task above it (a Viewer included, KD-77). Never in an archived project.
  */
 export function canWorkOn(
-  task: Pick<TaskDoc, 'assigneeIds'> & Partial<Pick<TaskDoc, 'kind'>>,
+  task: Pick<TaskDoc, 'assigneeIds'> & Partial<Pick<TaskDoc, 'kind' | 'inheritedIds'>>,
   project: Pick<ProjectDoc, 'archived'> | null,
   canEdit: boolean,
   viewerId: string | null,
@@ -234,7 +248,12 @@ export function canWorkOn(
   if (canEdit) return true;
   // Linked tasks can't be assigned: only Owner and Members place them (12A.1).
   if (task.kind === 'mirror') return false;
-  return !!project && !project.archived && !!viewerId && task.assigneeIds.includes(viewerId);
+  return (
+    !!project &&
+    !project.archived &&
+    !!viewerId &&
+    (task.assigneeIds.includes(viewerId) || (task.inheritedIds ?? []).includes(viewerId))
+  );
 }
 
 /**

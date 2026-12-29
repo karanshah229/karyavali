@@ -167,6 +167,8 @@ export const hi: Translation<RulesStrings> = {
     archive: 'काम आर्काइव किया',
     blocked: '{ID} रुका हुआ है',
     assignees_full: '{ID} पर पहले से 10 लोग हैं',
+    needs_approval: '{ID} को मंज़ूरी चाहिए',
+    needs_photo: '{ID} के लिए फ़ोटो ज़रूरी है',
     archived: '{ID} आर्काइव हो चुका था',
     task_gone: '{ID} मिटा दिया गया था',
     no_change: 'बदलने को कुछ नहीं',

@@ -39,6 +39,10 @@ tags:
 - tapOn:
     id: 'bulk.more'
 - waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: 'bulk.copy'
+    direction: DOWN
 - tapOn:
     id: 'bulk.copy'
 - extendedWaitUntil:
@@ -78,6 +82,10 @@ tags:
 - tapOn:
     id: 'bulk.more'
 - waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: 'bulk.show-in'
+    direction: DOWN
 - tapOn:
     id: 'bulk.show-in'
 - extendedWaitUntil:

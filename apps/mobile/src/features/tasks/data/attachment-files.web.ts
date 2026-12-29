@@ -113,6 +113,7 @@ export async function prepareFiles(picked: readonly PickedFile[]): Promise<PickO
 export async function pickAttachments(
   source: PickSource,
   max = MAX_PHOTOS_PER_PICK,
+  onPicked?: () => void,
 ): Promise<PickOutcome> {
   if (max <= 0) return EMPTY;
   if (source === 'file') {
@@ -122,6 +123,7 @@ export async function pickAttachments(
       base64: false,
     });
     if (result.canceled) return EMPTY;
+    onPicked?.();
     return prepareFiles(
       result.assets.slice(0, max).map((a) => ({
         // The picked File itself, so large files are not copied into a data: URL.
@@ -136,6 +138,7 @@ export async function pickAttachments(
     const shot = await takePhoto();
     if (shot.kind === 'denied') return { ...EMPTY, cameraDenied: true };
     if (shot.kind !== 'photo') return EMPTY;
+    onPicked?.();
     return prepareFiles([{ ...shot.photo, name: null, mime: 'image/jpeg', size: null }]);
   }
   const result = await ImagePicker.launchImageLibraryAsync({
@@ -145,6 +148,7 @@ export async function pickAttachments(
     selectionLimit: Math.min(max, MAX_PHOTOS_PER_PICK),
   });
   if (result.canceled) return EMPTY;
+  onPicked?.();
   return prepareFiles(
     result.assets.slice(0, max).map((a) => ({
       uri: a.uri,

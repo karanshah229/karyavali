@@ -62,6 +62,7 @@ function Row({ canEdit = true }: { canEdit?: boolean }) {
     <>
       <Pressable role="button" testID="row" disabled={!m3.canMove} onPress={m3.startMove} />
       {m3.elements}
+      {m3.banner}
     </>
   );
 }
@@ -126,6 +127,17 @@ describe('Project row of a written task (KD-2)', () => {
     expect(dismiss).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId(TestIds.moveConfirm.move)).toBeOnTheScreen();
     dismiss.mockRestore();
+  });
+
+  it('says who can move it when an open subtask has an approver (KD-94)', async () => {
+    m.moveTaskToProject.mockResolvedValue({ ok: false, code: 'needs_approver' });
+    projects([personal, club]);
+    await render(<Row />);
+    await fireEvent.press(screen.getByTestId('row'));
+    await fireEvent.press(screen.getByTestId(TestIds.projectPicker.row('club')));
+    await fireEvent.press(screen.getByTestId(TestIds.moveConfirm.move));
+    expect(screen.getByTestId(TestIds.taskM3.moveError)).toHaveTextContent(/Only the approver/);
+    expect(screen.queryByTestId(TestIds.taskM3.moveRetry)).toBeNull();
   });
 
   it('stays read-only for people who cannot move the task', async () => {

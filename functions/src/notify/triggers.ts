@@ -12,6 +12,7 @@ import {
 } from 'firebase-admin/firestore';
 import { COL, shortTaskId, type InboxMeta, type Role } from '@karyavali/shared';
 import type { DocData } from '../audit/diff';
+import { approvalOf } from '../approval/plan';
 import { planCommentNotifications } from '../collab/plan';
 import {
   commentExcerpt,
@@ -122,6 +123,7 @@ export async function notifyTaskWrite(
     memberIds: strings(project.memberIds),
     commenterIds,
     linkedAdderIds: input.linkedAdderIds ?? [],
+    approval: approvalOf(project),
     columnOf: columnLookup(project),
     meta: taskMeta(after, project),
   });

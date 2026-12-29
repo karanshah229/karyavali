@@ -10,6 +10,13 @@
  *   `BULK_BATCH`. onTaskWrite stores each task's notifications as a part of that record; when all
  *   expected parts are in, each person gets one Inbox row and at most one push.
  */
+import {
+  decidingApprover,
+  isWaitingForApproval,
+  waitingApprover,
+  mayFinish,
+  type ProjectForApprover,
+} from './approver';
 import { setAssignees, uncompleteTask, unassignMe } from './assignment';
 import { RULE_LIMITS } from './automation';
 import {
@@ -27,8 +34,10 @@ import type { Patch } from './contracts';
 import { addDays, dateOnlyInstantMs, dueDateOf, parseHm, parseYmd, ymdKey } from './dates';
 import { withoutTheirSubtasks } from './bulkJobs';
 import { taskAccess, taskPermissions } from './members';
+import { isTaskComplete } from './completion';
 import { mirrorPlacementAllowed, placeMirror } from './mirrors';
 import { nudgeBlocker, nudgeTargets } from './nudge';
+import { lacksPhoto, mayMoveOut } from './photos';
 import { isBlocked } from './relations';
 import type {
   Column,
@@ -136,6 +145,7 @@ type TaskForBulk<TS = unknown> = Pick<
   | 'completion'
   | 'assigneeIds'
   | 'responsibleIds'
+  | 'inheritedIds'
   | 'creatorId'
   | 'archived'
   | 'deletedAt'
@@ -151,6 +161,8 @@ type TaskForBulk<TS = unknown> = Pick<
   | 'priority'
   | 'tagIds'
   | 'recurrence'
+  | 'approver'
+  | 'needsPhoto'
 >;
 
 export interface BulkItem<TS = unknown> {
@@ -158,7 +170,7 @@ export interface BulkItem<TS = unknown> {
   /** The viewer's role in the task's project (null: not a member). */
   role: Role | null;
   /** null: this phone doesn't know the project (yet). */
-  project: { columns: Column[]; archived?: boolean } | null;
+  project: ({ columns: Column[]; archived?: boolean } & ProjectForApprover) | null;
 }
 
 export type BulkSkipReason =
@@ -174,6 +186,16 @@ export type BulkSkipReason =
   | 'no_due_date'
   /** Tags: more than `LIMITS.maxTagsPerTask` would be on it. */
   | 'too_many_tags'
+  /** Removing the due date would stop the repeat, which is for Owners and Members (KD-77). */
+  | 'repeats'
+  /** Move to another project: an assignee edits the task, but it stays in its project (KD-77). */
+  | 'members_only'
+  /** Move to another project: only its approver or the project's Owner (KD-94). */
+  | 'needs_approver'
+  /** Complete, or a Status that counts as done: it needs a photo, which is added one by one (KD-91). */
+  | 'needs_photo'
+  /** Move to another project: it needs a photo, so only its creator or the Owner (KD-91). */
+  | 'photo_owner'
   /** Nudge (KD-61): it is done, no one else is left to finish it, or you nudged about it today. */
   | 'done'
   | 'nobody_to_nudge'
@@ -188,6 +210,11 @@ export const BULK_SKIP_REASONS: readonly BulkSkipReason[] = [
   'too_many_people',
   'no_due_date',
   'too_many_tags',
+  'repeats',
+  'members_only',
+  'needs_approver',
+  'needs_photo',
+  'photo_owner',
   'done',
   'nobody_to_nudge',
   'nudged_today',
@@ -207,6 +234,8 @@ export interface BulkPlan<I> {
   blocked: I[];
   /** …and ones others still have to do their part of ("Complete for everyone?"). */
   forEveryone: I[];
+  /** KD-94: tasks this sends to their approver instead of completing them. */
+  forApproval: I[];
   /** Due date removed from a repeating task: it stops repeating, as for one task (12A.14). */
   stopsRepeat: I[];
 }
@@ -378,6 +407,20 @@ export function countSubtasksOf(
   }).length;
 }
 
+const isDoneColumn = (item: BulkItem, columnId: string | null) =>
+  item.project?.columns.find((c) => c.id === columnId)?.category === 'done';
+
+/** KD-94: moving it to `columnId` asks its approver, who is someone else. */
+const asksApprover = (item: BulkItem, columnId: string, pid: PersonId) =>
+  item.task.kind !== 'mirror' &&
+  item.task.statusCategory !== 'done' &&
+  isDoneColumn(item, columnId) &&
+  !mayFinish(item.task, item.project, pid);
+
+/** KD-94: everyone has finished their part and `pid` is the one who approves it. */
+const approvesNow = (item: BulkItem, pid: PersonId) =>
+  isWaitingForApproval(item.task, item.project) && mayFinish(item.task, item.project, pid);
+
 function skipReason(
   item: BulkItem,
   action: BulkAction,
@@ -391,13 +434,9 @@ function skipReason(
   const access = taskPermissions(taskAccess(role, task, pid));
   const mirror = task.kind === 'mirror';
   // A Linked task has no people of its own: only Owners and Members place it.
-  if (mirror ? !access.edit : !access.changeStatus) return 'view_only';
-  // As for one task: only someone who can edit; a deleted task of an archived project comes back.
-  if (action === 'restore') return access.edit ? null : 'view_only';
-  // Taking yourself off is for every assignee; the rest is the Owner's and Members' to change.
-  const editorsOnly =
-    isLifecycle(action) || isField(action) || action === 'assign' || action === 'unassign';
-  if (editorsOnly && !access.edit) return 'view_only';
+  if (mirror ? !access.full : !access.changeStatus) return 'view_only';
+  // As for one task: Owners and Members; a deleted task of an archived project comes back.
+  if (action === 'restore') return access.full ? null : 'view_only';
   if (project.archived) return 'project_archived';
   // Archived tasks are read-only, but can be deleted. Linked tasks: their place here, not the original.
   if (isLifecycle(action)) return null;
@@ -411,6 +450,8 @@ function skipReason(
   if (action === 'assign' && new Set([...task.assigneeIds, ...personIds]).size > BULK_MAX_ASSIGNEES)
     return 'too_many_people';
   if (action === 'due' && fields.due && !dueAfter(task, fields.due)) return 'no_due_date';
+  if (action === 'due' && fields.due?.kind === 'clear' && task.recurrence && !access.full)
+    return 'repeats';
   if (
     action === 'tags' &&
     fields.tags?.add.length &&
@@ -418,10 +459,16 @@ function skipReason(
   )
     return 'too_many_tags';
   if (
-    action === 'complete' &&
+    (action === 'complete' || (action === 'status' && isDoneColumn(item, columnId))) &&
+    lacksPhoto(task, project)
+  )
+    return 'needs_photo';
+  if (
+    (action === 'complete' || (columnId !== null && asksApprover(item, columnId, pid))) &&
     task.statusCategory !== 'done' &&
     needsEveryone(task) &&
-    !task.assigneeIds.includes(pid)
+    !task.assigneeIds.includes(pid) &&
+    !approvesNow(item, pid)
   )
     return 'not_your_part';
   return null;
@@ -449,6 +496,7 @@ export function planBulk<I extends BulkItem>(
     skipped: [],
     blocked: [],
     forEveryone: [],
+    forApproval: [],
     stopsRepeat: [],
   };
   const columnId = opts.columnId ?? null;
@@ -479,14 +527,36 @@ export function planBulk<I extends BulkItem>(
     const isDone = task.statusCategory === 'done';
     const everyone = needsEveryone(task);
     const done = doneSet(task);
-    const mine = everyone && done.has(opts.pid);
-    if (action === 'complete' ? isDone || mine : action === 'reopen' && !isDone) {
+    const approves = !isDone && approvesNow(item, opts.pid);
+    const asks =
+      !isDone &&
+      task.kind !== 'mirror' &&
+      !mayFinish(task, project, opts.pid) &&
+      (action === 'complete' || (action === 'status' && isDoneColumn(item, columnId)));
+    // My part is done, or (KD-94) it waits for its approver already.
+    const mine =
+      (everyone && done.has(opts.pid)) ||
+      (asks && (done.has(opts.pid) || isWaitingForApproval(task, project)));
+    const nothingToDo =
+      action === 'complete' ? isDone || (mine && !approves) : action === 'reopen' && !isDone;
+    if (nothingToDo || (asks && mine)) {
       plan.same.push(item);
       continue;
     }
     plan.change.push(item);
     if (isDone || task.kind === 'mirror') continue;
     const others = uniqueAssignees(task).filter((id) => id !== opts.pid && !done.has(id));
+    if (asks) {
+      if (
+        isTaskComplete(
+          { ...task.completion, doneBy: { ...task.completion.doneBy, [opts.pid]: 0 } },
+          task.assigneeIds,
+        )
+      )
+        plan.forApproval.push(item);
+      if (isBlocked(task)) plan.blocked.push(item);
+      continue;
+    }
     const toDone =
       action === 'complete'
         ? !everyone || others.length === 0
@@ -504,15 +574,31 @@ export function planBulk<I extends BulkItem>(
 }
 
 /**
- * Move to another project (KD-62): for whoever may edit the task, and not for archived or Linked
- * tasks. A subtask goes with its parent (`withParent`). The server does it (bulkJobs.ts) and checks
- * each task again.
+ * Move to another project (KD-62): for Owners and Members of its project, and not for archived or
+ * Linked tasks. A subtask goes with its parent (`withParent`). The server does it (bulkJobs.ts) and
+ * checks each task again.
  */
 export function planBulkMove<I extends BulkItem>(
   items: readonly I[],
   opts: { pid: PersonId },
 ): BulkPlan<I> {
-  const plan = planBulk('priority', items, opts);
+  // Only Owners and Members: an assignee may edit the task, not take it out of the project (KD-77).
+  const may = (i: I) => taskPermissions(taskAccess(i.role, i.task, opts.pid));
+  // KD-94: someone else could finish it in a project of their own.
+  const mayTake = (i: I) => mayMoveOut(i.task, i.project, opts.pid);
+  const plan = planBulk(
+    'priority',
+    items.filter((i) => may(i).full && mayTake(i)),
+    opts,
+  );
+  for (const item of items)
+    if (!may(item).full)
+      plan.skipped.push({ item, reason: may(item).edit ? 'members_only' : 'view_only' });
+    else if (!mayTake(item))
+      plan.skipped.push({
+        item,
+        reason: decidingApprover(item.task, item.project) ? 'needs_approver' : 'photo_owner',
+      });
   const { below } = withoutTheirSubtasks(plan.change.map((i) => i.task));
   const goAlong = new Set(below.map((t) => t.id));
   return {
@@ -608,6 +694,7 @@ export function planBulkNudge<I extends BulkItem>(
     skipped: [],
     blocked: [],
     forEveryone: [],
+    forApproval: [],
     stopsRepeat: [],
     recipients: new Map(),
     notOnApp: new Map(),
@@ -619,7 +706,7 @@ export function planBulkNudge<I extends BulkItem>(
       continue;
     }
     plan.change.push(item);
-    for (const id of nudgeTargets(item.task, opts.pid)) {
+    for (const id of nudgeTargets(asNudged(item), opts.pid)) {
       const map = opts.isOnApp(id) ? plan.recipients : plan.notOnApp;
       const list = map.get(id);
       if (list) list.push(item);
@@ -629,13 +716,19 @@ export function planBulkNudge<I extends BulkItem>(
   return plan;
 }
 
+const asNudged = ({ task, project }: BulkItem) => ({
+  ...task,
+  waitingFor: waitingApprover(task, project),
+});
+
 function nudgeSkipReason(
-  { task, role, project }: BulkItem,
+  item: BulkItem,
   pid: PersonId,
   nudgedToday: ReadonlySet<TaskId>,
 ): BulkSkipReason | null {
+  const { task, role, project } = item;
   if (project?.archived) return 'project_archived';
-  switch (nudgeBlocker(task, pid, role)) {
+  switch (nudgeBlocker(asNudged(item), pid, role)) {
     case 'linked_task':
       return 'linked_task';
     case 'not_open':
@@ -712,9 +805,11 @@ export function bulkTargetColumn(
   if (isLifecycle(action) || isAboutPeople(action) || isField(action)) return null;
   const columns = sortColumns(item.project?.columns ?? []);
   const first = (category: Column['category']) => columns.find((c) => c.category === category);
-  if (action === 'status') return columnId ?? null;
+  if (action === 'status') return columnId && !asksApprover(item, columnId, pid) ? columnId : null;
   const done = doneSet(item.task);
   if (action === 'complete') {
+    if (approvesNow(item, pid)) return first('done')?.id ?? null;
+    if (!mayFinish(item.task, item.project, pid)) return null;
     const waits =
       needsEveryone(item.task) &&
       uniqueAssignees(item.task).some((id) => id !== pid && !done.has(id));

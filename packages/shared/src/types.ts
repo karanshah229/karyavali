@@ -114,6 +114,16 @@ export interface Project<TS = TimestampLike> {
    */
   defaultAssignee?: DefaultAssignee | null;
   /**
+   * KD-94 Approver (approver.ts): a personId, `'none'` (no approver here, whatever the Owner's
+   * account says), or null / missing for "Same as my account". Owner-written. It stays when that
+   * person leaves: the Owner approves then.
+   */
+  approver?: PersonId | null;
+  /** Server-written: the Owner's account setting, where members can read it. */
+  ownerApprover?: PersonId | null;
+  /** Server-written: people in `memberIds` who can't approve (Viewers, not on Karyavali yet). */
+  cannotApprove?: PersonId[];
+  /**
    * M4 custom fields (ux-spec E63, fields.ts): fieldId -> definition. Owner-written;
    * deleted ones keep their entry with `deletedAt` so ids are never reused and
    * History can still name them.
@@ -246,6 +256,8 @@ export interface Completion<TS = TimestampLike> {
   mode: CompletionMode;
   /** personId -> when they marked it done. */
   doneBy: Record<PersonId, TS>;
+  /** KD-91: personId -> the attachment they finished with. Without `doneBy` it is on its way. */
+  photos?: Record<PersonId, string>;
 }
 
 export interface ChecklistItem {
@@ -352,6 +364,13 @@ export interface Recurrence extends RecurrenceRule {
   previousShortId: string | null;
 }
 
+/** KD-94: the last time the approver sent a task back. */
+export interface SentBack<TS = TimestampLike> {
+  by: PersonId;
+  at: TS;
+  reason: string | null;
+}
+
 /** projects/{projectId}/tasks/{taskId} */
 export interface Task<TS = TimestampLike> {
   kind: TaskKind;
@@ -373,6 +392,19 @@ export interface Task<TS = TimestampLike> {
    */
   responsibleIds?: PersonId[];
   completion: Completion<TS>;
+  /** KD-94: a personId, `'none'`, or null / missing for "Same as the project" (approver.ts). */
+  approver?: PersonId | null;
+  /** KD-94: who chose it: the task's creator may only change their own choice. */
+  approverBy?: PersonId | null;
+  /**
+   * Server-written (KD-91): whose approval it waits for; absent when it waits for nobody, is
+   * archived or deleted. Only to find those tasks: `waitingApprover` (approver.ts) decides.
+   */
+  waitingFor?: PersonId;
+  /** KD-94: shown until the task is finished again; a Function clears it when it is done. */
+  sentBack?: SentBack<TS> | null;
+  /** KD-91: finishing takes a new photo (photos.ts). */
+  needsPhoto?: boolean;
   creatorId: PersonId;
   startAt?: TS | null;
   /** false = date-only start (time part ignored). */
@@ -433,6 +465,8 @@ export interface Task<TS = TimestampLike> {
       | 'completed_by_all'
       | 'member_removed'
       | 'number_changed'
+      // KD-94: someone who is not the approver put it in a Done Status; it was put back.
+      | 'approval_needed'
       // M3 Linked tasks: moved to follow the original; refused or duplicate on sync;
       // now shows the original's next repeat.
       | 'mirror_synced'
@@ -634,6 +668,9 @@ export const AUDIT_EVENT_TYPES = [
   // M4: a field or option deleted (values cleared), imported, starter task of a template.
   'field_deleted',
   'field_option_deleted',
+  // KD-94
+  'approver_changed',
+  'sent_back',
   'task_imported',
   'created_from_template',
 ] as const;
@@ -658,6 +695,10 @@ export interface ProjectCard<TS = TimestampLike> {
   personal: boolean;
   ownerId: PersonId;
   memberIds: PersonId[];
+  /** KD-94: as on the project. */
+  approver?: PersonId | null;
+  ownerApprover?: PersonId | null;
+  cannotApprove?: PersonId[];
   /** Non-members who are assignees or responsible on a live task. */
   taskAccessIds: PersonId[];
   /** memberIds + taskAccessIds (rules read this). */
@@ -684,6 +725,8 @@ export const PROJECT_AUDIT_EVENT_TYPES = [
   'default_completion_changed',
   // KD-41
   'default_assignee_changed',
+  // KD-94
+  'approver_changed',
   // M4 (16.3 "Project history"; the Owner's "Fields and rules" filter in J13).
   'field_added',
   'field_renamed',

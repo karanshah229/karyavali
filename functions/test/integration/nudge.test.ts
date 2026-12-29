@@ -84,7 +84,10 @@ beforeAll(async () => {
   );
   dan = (await alice.call<{ personId: string }>('ensureDormantPerson', { phone: nextPhone() }))
     .personId;
-  await db.doc(`projects/${P}`).set({
+  // In one save, as the app does it: onMemberWrite makes memberIds from the members it finds, so one
+  // by one the last of them is off the project for a moment.
+  const home = db.batch();
+  home.set(db.doc(`projects/${P}`), {
     name: 'Home',
     key: 'HOME',
     nextNumber: 1,
@@ -106,13 +109,14 @@ beforeAll(async () => {
     [vic.pid, 'viewer'],
     [val.pid, 'viewer'],
   ] as const)
-    await db.doc(`projects/${P}/members/${pid}`).set({
+    home.set(db.doc(`projects/${P}/members/${pid}`), {
       role,
       state: 'active',
       addedBy: alice.pid,
       addedAt: FieldValue.serverTimestamp(),
       via: 'invite',
     });
+  await home.commit();
   for (const [pid, token] of [
     [bob.pid, 'tok-nudge-bob'],
     [carol.pid, 'tok-nudge-carol'],
@@ -236,6 +240,32 @@ describe('nudgeTask', () => {
     expect(
       (await db.doc(`people/${carol.pid}/nudges/t1`).get()).get('recipientIds') as string[],
     ).toEqual(fromCarol.nudgedIds);
+  });
+
+  it('lets someone assigned to a task above it nudge, alone and in a selection (KD-77)', async () => {
+    await addTask('above', { title: 'House', assigneeIds: [sam.pid] });
+    for (const id of ['below1', 'below2'])
+      await addTask(id, {
+        title: id,
+        parentId: 'above',
+        ancestorIds: ['above'],
+        inheritedIds: [sam.pid],
+        assigneeIds: [bob.pid],
+      });
+    const one = await sam.call<NudgeResult>('nudgeTask', { projectId: P, taskId: 'below1' });
+    expect(one.nudgedIds).toEqual([bob.pid]);
+    const many = await sam.call<{ ok: boolean }>('nudgeTasks', {
+      tasks: [
+        { projectId: P, taskId: 'below1' },
+        { projectId: P, taskId: 'below2' },
+        { projectId: P, taskId: 't1' },
+      ],
+    });
+    expect(many.ok).toBe(true);
+    expect((await db.doc(`people/${sam.pid}/nudges/below2`).get()).exists).toBe(true);
+    // t1 is not theirs: nothing is sent, and they learn nothing about it.
+    expect((await db.doc(`people/${sam.pid}/nudges/t1`).get()).exists).toBe(false);
+    await expectStatus(sam.call('nudgeTask', { projectId: P, taskId: 't1' }), 'NOT_FOUND');
   });
 
   it('skips people who did their part and refuses tasks with no one to nudge', async () => {

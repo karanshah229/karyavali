@@ -1,0 +1,22 @@
+# Tour step (KD-91): My Tasks on "Waiting for my approval", with nothing to approve. Step 49 puts
+# "Show" back on "Mine", which is remembered on the phone.
+appId: com.karyavali.app
+---
+- scrollUntilVisible:
+    element:
+      id: 'my-tasks.show-to-approve'
+    direction: UP
+- tapOn:
+    id: 'my-tasks.show-to-approve'
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.show-to-approve'
+      checked: true
+    timeout: 10000
+- tapOn:
+    id: 'filters.show'
+- extendedWaitUntil:
+    notVisible:
+      id: 'my-tasks.filter-sheet'
+    timeout: 10000
+- waitForAnimationToEnd

@@ -249,7 +249,7 @@ describe('KD-79: a project I only have tasks in', () => {
     ])
       expect(screen.queryByTestId(id)).toBeNull();
     expect(screen.getByTestId(TestIds.listView.circle('Plan trip'))).toBeEnabled();
-    expect(screen.getByTestId(TestIds.listView.circle('Book train'))).toBeDisabled();
+    expect(screen.getByTestId(TestIds.listView.circle('Book train'))).toBeEnabled();
   });
 
   it('says so when the last task is taken away, and opens in full once I am a member', async () => {

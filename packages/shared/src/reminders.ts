@@ -135,7 +135,8 @@ export function reminderDue(input: {
 /**
  * Who is reminded about a task: assignees whose part is not done, or the
  * creator when it has no assignees. Nobody when the task is done, deleted or
- * archived.
+ * archived, or waits for its approver (KD-94, `isWaitingForApproval`: checked by the caller, who
+ * has the project).
  */
 export function reminderRecipients(task: {
   assigneeIds?: readonly PersonId[] | null;

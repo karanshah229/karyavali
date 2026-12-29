@@ -64,6 +64,14 @@ appId: com.karyavali.app
       notVisible:
         id: 'onboarding-welcome.continue'
     commands:
+      # After a pressKey of an earlier flow Android opens the app with the first text box chosen and
+      # the keyboard up, over the tabs (never after a touch).
+      - runFlow:
+          when:
+            visible:
+              id: 'com.google.android.inputmethod.latin:id/keyboard_holder'
+          commands:
+            - hideKeyboard
       - tapOn: 'My Tasks'
       - runFlow: open-profile.yaml
       - runFlow:

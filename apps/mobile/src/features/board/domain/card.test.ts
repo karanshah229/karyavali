@@ -95,6 +95,8 @@ describe('card rights (12.1, F3 Viewer variants)', () => {
     expect(canWorkOn(theirs, open, false, 'me')).toBe(false);
     expect(canWorkOn(mine, archived, false, 'me')).toBe(false);
     expect(canWorkOn(theirs, open, true, 'me')).toBe(true);
+    // KD-77: assigned to a task above it.
+    expect(canWorkOn({ ...theirs, inheritedIds: ['me'] }, open, false, 'me')).toBe(true);
   });
 
   it('shows the archived note only for archived projects and the Viewer note otherwise', () => {
@@ -114,4 +116,13 @@ describe('projectFootnote (J3 Viewer)', () => {
     expect(projectFootnote({ archived: true }, 'viewer')).toBeNull();
     expect(projectFootnote(null, 'viewer')).toBeNull();
   });
+});
+
+it('a card that waits for its approver says so in words (KD-94)', () => {
+  const approval = { ownerId: 'amit', memberIds: ['amit', 'raj'], approver: 'raj' };
+  const task = base({ completion: { mode: 'any', doneBy: { amit: stamp(1) } } } as never);
+  const info = cardInfo(task, ctx({ approval }));
+  expect(info.waiting).toBe('Waiting for approval');
+  expect(info.label).toContain('Waiting for approval');
+  expect(cardInfo(task, ctx()).waiting).toBeNull();
 });

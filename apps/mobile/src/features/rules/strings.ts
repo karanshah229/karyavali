@@ -175,6 +175,8 @@ const en = {
     archive: 'archived the task',
     blocked: '{ID} is blocked',
     assignees_full: '{ID} already has 10 assignees',
+    needs_approval: '{ID} needs approval',
+    needs_photo: '{ID} needs a photo',
     archived: '{ID} was archived',
     task_gone: '{ID} was deleted',
     no_change: 'Nothing to change',

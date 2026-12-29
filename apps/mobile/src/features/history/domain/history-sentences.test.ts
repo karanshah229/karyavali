@@ -731,3 +731,37 @@ describe('M3 sentences (16.3)', () => {
     expect(matchesFilter(ev({ type: 'moved_project' }), 'fields')).toBe(false);
   });
 });
+
+describe('approval (KD-94)', () => {
+  it.each([
+    [{ type: 'completed_by', meta: { waitingFor: 'amit' } }, 'You finished this. Waiting for Amit'],
+    [{ type: 'status_moved', meta: { approved: true } }, 'You approved this'],
+    [{ type: 'sent_back' }, 'You sent this back'],
+    [{ type: 'sent_back', new: 'The sink is full.' }, 'The sink is full.'],
+    [{ type: 'approver_changed', new: 'amit' }, 'Amit'],
+    [{ type: 'approver_changed', new: 'none' }, 'approver'],
+    [{ type: 'approver_changed', new: null }, 'removed the approver'],
+  ])('%j', (event, part) => {
+    const [text] = texts(ev(event as Partial<HistoryEvent>));
+    expect(text).toMatch(/^You /);
+    expect(text).toContain(part);
+    expect(text).not.toMatch(/[{}]/);
+  });
+});
+
+describe('Needs a photo (KD-91)', () => {
+  it.each([
+    [
+      { type: 'field_changed', field: 'needsPhoto', old: false, new: true },
+      'turned on Needs a photo',
+    ],
+    [
+      { type: 'field_changed', field: 'needsPhoto', old: true, new: false },
+      'turned off Needs a photo',
+    ],
+    [{ type: 'status_moved', meta: { noPhoto: true } }, 'completed this without a photo'],
+  ])('%j', (event, part) => {
+    const [text] = texts(ev(event as Partial<HistoryEvent>));
+    expect(text).toContain(part);
+  });
+});

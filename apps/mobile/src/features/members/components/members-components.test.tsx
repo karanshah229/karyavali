@@ -21,11 +21,13 @@ jest.mock('@/data/groups', () => ({
   useGroups: () => ({ data: [], loading: false, error: null }),
 }));
 jest.mock('@/data/members', () => ({
-  useMembers: () => ({
-    data: [
-      { personId: 'me', role: 'owner', state: 'active' },
-      { personId: 'amit', role: 'viewer', state: 'active' },
-    ],
+  useMembers: (projectId: string | null) => ({
+    data: !projectId
+      ? []
+      : [
+          { personId: 'me', role: 'owner', state: 'active' },
+          { personId: 'amit', role: 'viewer', state: 'active' },
+        ],
     loading: false,
     error: null,
   }),
@@ -45,6 +47,13 @@ jest.mock('@/data/people', () => ({
       displayName: null,
       avatarUrl: null,
       phoneMasked: 'r',
+    },
+    zed: {
+      personId: 'zed',
+      state: 'active',
+      displayName: null,
+      avatarUrl: null,
+      phoneMasked: '+91 •••• 12',
     },
   }),
 }));
@@ -127,6 +136,32 @@ describe('PeoplePicker (T10)', () => {
     expect(result.added.map((p: { key: string }) => p.key)).toEqual(['raj']);
     expect(result.removed.map((p: { key: string }) => p.key)).toEqual(['amit']);
     expect(result.alsoAddToProject).toBe(false);
+  });
+
+  it('KD-77: from outside the project, its people come from the card, by name only', async () => {
+    const onDone = jest.fn();
+    const ref = React.createRef<PeoplePickerHandle>();
+    await render(<PeoplePicker ref={ref} onDone={onDone} />);
+    await act(async () =>
+      ref.current?.present({
+        ...options,
+        isOwner: false,
+        mode: 'assign',
+        initialIds: ['me'],
+        // zed has no name yet: only part of a number is known, so they are not listed.
+        cardMemberIds: ['amit', 'zed'],
+      }),
+    );
+    expect(screen.getByTestId(TestIds.peoplePicker.section('project'))).toBeTruthy();
+    const row = within(screen.getByTestId(TestIds.peoplePicker.row('amit')));
+    expect(row.getByText('Amit')).toBeTruthy();
+    // amit is a Viewer, which is not for people outside to know.
+    expect(row.queryByText('Viewer')).toBeNull();
+    expect(screen.queryByTestId(TestIds.peoplePicker.row('zed'))).toBeNull();
+    await fireEvent.press(screen.getByTestId(TestIds.peoplePicker.row('amit')));
+    expect(screen.queryByTestId(TestIds.peoplePicker.alsoAddToggle)).toBeNull();
+    await fireEvent.press(screen.getByTestId(TestIds.peoplePicker.done));
+    expect(onDone.mock.calls[0][0].added.map((p: { key: string }) => p.key)).toEqual(['amit']);
   });
 
   it('Add to project: Add is disabled until someone is chosen, then returns the role', async () => {

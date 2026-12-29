@@ -106,6 +106,14 @@ describe('KD-39 Nudge in the T3 ⋯ menu', () => {
     });
   });
 
+  it('goes to the approver of a task that waits for them (KD-91)', async () => {
+    const task = { completion: { doneBy: { a: 1 } }, waitingFor: 'p' };
+    const { api } = await setup({ task, viewerId: 'a', role: null });
+    expect(api.current?.options[0]?.description).toBe('Remind Priya to approve it');
+    const own = await setup({ task, viewerId: 'p' });
+    expect(own.api.current?.options).toEqual([]);
+  });
+
   it('is offered to a Member who did not create the task, never reminding themself', async () => {
     // 'p' is an assignee and a Member; 'me' created the task.
     const { api } = await setup({ viewerId: 'p', role: 'member' });

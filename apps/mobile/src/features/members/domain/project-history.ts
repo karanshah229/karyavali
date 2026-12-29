@@ -2,7 +2,7 @@
  * Project History sentences (ux-spec §16.3 "Member history", J12/J13), from
  * projects/{p}/audit events (shared `ProjectHistoryMeta`). Pure; names bold.
  */
-import type { FieldType } from '@karyavali/shared';
+import { NO_APPROVER, type FieldType } from '@karyavali/shared';
 
 import type { SentencePart } from '@/features/history/domain/history-sentences';
 import { viewerVerbTemplate } from '@/features/history/domain/viewer-verbs';
@@ -57,6 +57,7 @@ const PEOPLE_TYPES = new Set([
   'owner_transferred',
   'default_completion_changed',
   'default_assignee_changed',
+  'approver_changed',
 ]);
 
 /** People events (M2) vs field, rule, import and template events (16.3 M4). */
@@ -140,6 +141,19 @@ export function projectHistorySentence(e: ProjectEventLike, ctx: Ctx): ProjectSe
         template = H.defaultAssigneePerson;
         vars.name = person(e.new, ctx);
       } else template = H.defaultAssigneeNone;
+      break;
+    // KD-94
+    case 'approver_changed':
+      if (e.meta?.account) {
+        // It follows from the Owner's account, so nobody is named as the one who did it here.
+        template = e.new ? H.approverAccount : H.approverAccountNone;
+        vars.name = person(e.new, ctx);
+      } else if (typeof e.new !== 'string' || !e.new) template = H.approverInherit;
+      else if (e.new === NO_APPROVER) template = H.approverNone;
+      else {
+        template = H.approverPerson;
+        vars.name = person(e.new, ctx);
+      }
       break;
     // M4 (16.3 "Project history").
     case 'field_added': {

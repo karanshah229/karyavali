@@ -62,6 +62,7 @@ export const de: Translation<MembersStrings> = {
   transfer: {
     title: 'Neuen Inhaber wählen',
     confirmTitle: '{name} zum Inhaber machen?',
+    confirmApprover: 'Über die Freigabe entscheidet dann das Konto von {name}.',
     confirmBody: '{name} verwaltet dann Mitglieder und Einstellungen. Du wirst Mitglied.',
     confirm: 'Zum Inhaber machen',
     offline: 'Verbinde dich mit dem Internet, um die Inhaberschaft zu übertragen.',
@@ -87,6 +88,11 @@ export const de: Translation<MembersStrings> = {
     defaultAssigneeCreator:
       '{actor} hat „Wer die Aufgabe erstellt“ als standardmäßig zuständig gesetzt',
     defaultAssigneeNone: '{actor} hat die Standard-Zuständigkeit entfernt',
+    approverPerson: '{actor} hat die Freigabe {name} übertragen',
+    approverNone: '{actor} hat „Keine Freigabe“ gewählt',
+    approverInherit: '{actor} hat die Freigabe wie im Konto des Inhabers eingestellt',
+    approverAccount: 'Die Freigabe hat jetzt {name}, laut Konto des Inhabers',
+    approverAccountNone: 'Im Konto des Inhabers ist keine Freigabe mehr eingestellt',
     you: 'Du',
     someone: 'Jemand',
     fieldAdded: '{actor} hat das Feld {field} hinzugefügt ({type})',

@@ -20,6 +20,7 @@
     "digest:backfill": "node scripts/digest-backfill.mjs",
     "rules:resume": "node scripts/rules-resume.mjs",
     "inherited:backfill": "node scripts/inherited-backfill.mjs",
+    "waiting:backfill": "node scripts/waiting-backfill.mjs",
     "emulators": "npm run build && node scripts/firebase.mjs emulators:start --project demo-karyavali --config ../firebase.test.json",
     "deploy:dev": "node scripts/firebase.mjs deploy --project dev --only firestore,database,storage,functions",
     "deploy:dev:dry-run": "node scripts/firebase.mjs deploy --project dev --only firestore,database,storage,functions --dry-run",
@@ -27,8 +28,8 @@
     "format": "prettier --write . --config ../.prettierrc --ignore-path .prettierignore"
   },
   "dependencies": {
-    "firebase-admin": "^14.5.1",
-    "firebase-functions": "^7.4.0"
+    "firebase-admin": "^14.7.0",
+    "firebase-functions": "^7.4.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -36,13 +37,13 @@
     "@types/node": "^22.20.7",
     "@vitest/coverage-v8": "^5.1.2",
     "esbuild": "^0.28.2",
-    "eslint": "^10.16.0",
+    "eslint": "^10.17.0",
     "firebase": "^13.4.0",
     "firebase-tools": "^15.37.0",
-    "globals": "^17.14.0",
-    "prettier": "^3.10.1",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
     "typescript": "~5.9.3",
-    "typescript-eslint": "^8.74.0",
+    "typescript-eslint": "^8.77.0",
     "vitest": "^5.1.2"
   }
 }

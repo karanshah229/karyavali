@@ -13,6 +13,8 @@ const en = {
   menu: 'Nudge',
   /** Second line of the ⋯ item. */
   menuFor: 'Remind {names} to finish it',
+  /** …when the task waits for their approval. */
+  menuApprove: 'Remind {names} to approve it',
   /** Second line when every assignee left to nudge is not on Karyavali yet. */
   menuWhatsApp: 'On WhatsApp: {names} not on Karyavali yet',
   /** The item is dimmed after a nudge, until the next day. */

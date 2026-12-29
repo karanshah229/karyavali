@@ -1,0 +1,15 @@
+# Tour step (KD-68): My Tasks as a Board, a column per project. The view is remembered on the phone:
+# step 50 puts List back.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'project.view-board'
+- extendedWaitUntil:
+    notVisible:
+      id: 'my-tasks.menu'
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.board'
+    timeout: 15000
+- waitForAnimationToEnd

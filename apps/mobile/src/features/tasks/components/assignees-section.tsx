@@ -2,7 +2,7 @@ import { Check, ChevronDown, Circle, Clock, UsersRound } from 'lucide-react-nati
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 
-import { completionSummary, type CompletionMode } from '@karyavali/shared';
+import { completionSummary, waitsForPhotoOf, type CompletionMode } from '@karyavali/shared';
 
 import { PersonAvatar } from '@/components/person-avatar';
 import { ActionSheet } from '@/components/ui/action-sheet';
@@ -20,6 +20,7 @@ import { RowHairline } from './property-row';
 import { CS } from '../collab-strings';
 import { assigneeNames, spokenList } from '../domain/collab-text';
 import { everyoneMode } from '../domain/completion-flow';
+import { PHS } from '../photo-strings';
 
 import type { TaskRights } from '../domain/access';
 import type { PeopleDirectory } from '../hooks/use-people-directory';
@@ -31,6 +32,8 @@ type Props = {
   rights: TaskRights;
   directory: PeopleDirectory;
   viewerId: string | null;
+  /** KD-94: finishing asks the approver, so nothing completes the task by itself. */
+  hasApprover?: boolean;
   /** Inside the Properties group: the inset hairline under the row, none when last (O2). */
   last?: boolean;
   onOpenPicker(): void;
@@ -43,13 +46,14 @@ type Props = {
 
 /**
  * T3 "Assignees" row, the completion mode line and the per-person list (ux-spec 12.4.2). Always
- * shown. Owner and Members open T10 and the mode menu; others see plain values (12.1).
+ * shown. Whoever may edit the task opens T10; the mode menu is for Owner and Members (12.1).
  */
 export function AssigneesSection({
   task,
   rights,
   directory,
   viewerId,
+  hasApprover,
   last,
   onOpenPicker,
   onSetMode,
@@ -63,6 +67,7 @@ export function AssigneesSection({
   const summary = completionSummary(task);
   const everyone = everyoneMode(task);
   const manage = rights.manageAssignees;
+  const setsMode = rights.full;
   const anyDone = Object.keys(task.completion.doneBy ?? {}).length > 0;
 
   const modeText = everyone
@@ -164,16 +169,16 @@ export function AssigneesSection({
       {people.length >= 2 ? (
         <Pressable
           testID={TestIds.taskCollab.completionMode}
-          onPress={manage ? () => setModeMenu(true) : undefined}
-          disabled={!manage}
+          onPress={setsMode ? () => setModeMenu(true) : undefined}
+          disabled={!setsMode}
           className="min-h-12 flex-row items-center gap-1.5 pb-2 pl-12 pr-4"
-          accessibilityRole={manage ? 'button' : 'text'}
+          accessibilityRole={setsMode ? 'button' : 'text'}
           accessibilityLabel={modeText}
         >
-          <Text variant="subhead" className={manage ? 'text-primary' : 'text-muted-foreground'}>
+          <Text variant="subhead" className={setsMode ? 'text-primary' : 'text-muted-foreground'}>
             {modeText}
           </Text>
-          {manage ? (
+          {setsMode ? (
             <Icon as={ChevronDown} size="sm" scaleWithText className="text-primary" />
           ) : null}
         </Pressable>
@@ -182,6 +187,9 @@ export function AssigneesSection({
       {shownParts.map((part) => {
         const p = directory.person(part.personId);
         const mine = part.personId === viewerId;
+        // KD-91: finished, and the photo is on its way.
+        const waiting = waitsForPhotoOf(task, part.personId);
+        const state = waiting ? PHS.waiting : part.done ? CS.assignees.done : CS.assignees.notDone;
         return (
           <View
             key={part.personId}
@@ -190,29 +198,38 @@ export function AssigneesSection({
             accessible={!mine || !rights.changeStatus}
             accessibilityLabel={fmt(CS.assignees.partLabel, {
               name: p.label,
-              state: part.done ? CS.assignees.done : CS.assignees.notDone,
+              state,
             })}
           >
             <PersonAvatar name={p.name} uri={p.avatarUrl} dormant={p.dormant} size="sm" />
-            <Text className="flex-1" numberOfLines={1}>
-              {p.label}
-            </Text>
+            <View className="flex-1">
+              <Text numberOfLines={1}>{p.label}</Text>
+              {waiting ? (
+                <Text variant="footnote" className="text-primary">
+                  {PHS.waiting}
+                </Text>
+              ) : null}
+            </View>
             {mine && rights.changeStatus ? (
               <Pressable
                 testID={
-                  part.done ? TestIds.taskCollab.partMarkNotDone : TestIds.taskCollab.partMarkDone
+                  part.done || waiting
+                    ? TestIds.taskCollab.partMarkNotDone
+                    : TestIds.taskCollab.partMarkDone
                 }
-                onPress={() => onMarkPart(!part.done)}
+                onPress={() => onMarkPart(!part.done && !waiting)}
                 hitSlop={8}
                 className="min-h-12 justify-center px-2"
                 accessibilityRole="button"
-                accessibilityLabel={part.done ? CS.assignees.markNotDone : CS.assignees.markDone}
+                accessibilityLabel={
+                  part.done || waiting ? CS.assignees.markNotDone : CS.assignees.markDone
+                }
               >
                 <Text className="font-medium text-primary">
-                  {part.done ? CS.assignees.markNotDone : CS.assignees.markDone}
+                  {part.done || waiting ? CS.assignees.markNotDone : CS.assignees.markDone}
                 </Text>
               </Pressable>
-            ) : (
+            ) : waiting ? null : (
               <View className="flex-row items-center gap-1">
                 <Icon
                   as={part.done ? Check : Circle}
@@ -249,7 +266,10 @@ export function AssigneesSection({
             key: 'any',
             label: CS.assignees.any,
             detail:
-              task.completion.mode === 'all' && anyDone && task.statusCategory !== 'done'
+              task.completion.mode === 'all' &&
+              anyDone &&
+              task.statusCategory !== 'done' &&
+              !hasApprover
                 ? CS.assignees.completesNow
                 : CS.assignees.anyHelp,
             checked: task.completion.mode === 'any',

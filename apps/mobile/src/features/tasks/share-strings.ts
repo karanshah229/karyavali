@@ -46,6 +46,33 @@ const en = {
     openInApp: 'Open in Karyavali: {appLink}',
     install: 'Get Karyavali and sign in with this number to see it: {appLink}',
   },
+  /** Several tasks in one message (KD-89). */
+  list: {
+    tasks: '{n} tasks',
+    tasksOne: '1 task',
+    messages: '{n} messages',
+    messagesOne: '1 message',
+    split: 'Too long for one WhatsApp message: sent as numbered messages.',
+    shortened: 'Very long titles are shortened.',
+    continued: 'A very long task goes on in the next message.',
+    /** The choice before any template is picked (KD-98). */
+    simple: 'Simple list',
+    simpleHint: 'Title, due date and link',
+    nameRepeats:
+      'This template has the name and the task in one sentence, so the name comes with every task.',
+    nobody:
+      '{n} tasks have nobody else assigned. Only “Send without choosing a person” includes them.',
+    nobodyOne:
+      '1 task has nobody else assigned. Only “Send without choosing a person” includes it.',
+    nextPart: 'Next: {name}, message {part} of {parts}',
+    nextChat: 'Next: message {part} of {parts}',
+    /** In the message; ":" or " (1/2):" follows. */
+    forYou: '{n} tasks for you in Karyavali',
+    forYouOne: '1 task for you in Karyavali',
+    anyone: '{n} tasks in Karyavali',
+    anyoneOne: '1 task in Karyavali',
+    install: 'Get Karyavali and sign in with this number to see them: {appLink}',
+  },
 } as const;
 
 export type ShareStrings = typeof en;

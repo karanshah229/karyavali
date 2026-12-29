@@ -22,22 +22,19 @@ import {
   type PlanProject,
   type ServerWriteStamp,
 } from '@karyavali/shared';
+import { ownerApproverField, replaceDeletedApprover } from '../approval/account';
+import { replaceTaskApprover } from '../approval/service';
 import { recomputeBlockers } from '../collab/service';
 import { recountMirrors, refreshMirrorsOfProject } from '../mirrors/service';
 import { notifyProjectEvent } from '../notify/triggers';
+import { PROJECT_DELETING_FIELD, projectGoing } from './going';
+
+export { PROJECT_DELETING_FIELD, projectGoing };
 
 const BATCH = 400;
 
 /** serverWrite.reason on tasks unassigned by a deletion: no rules, no notifications. */
 export const ACCOUNT_DELETED_REASON = 'account_deleted';
-
-/** Set on a project just before it is deleted: triggers skip History for its hard deletes. */
-export const PROJECT_DELETING_FIELD = 'deletingAt';
-
-/** A project that is gone or being deleted by an account deletion. */
-export function projectGoing(project: Record<string, unknown> | null | undefined): boolean {
-  return !project || (project[PROJECT_DELETING_FIELD] ?? null) !== null;
-}
 
 /** projectGoing for a project id (one read; used only for hard deletes). */
 export async function projectGoingById(db: Firestore, projectId: string): Promise<boolean> {
@@ -153,6 +150,10 @@ async function leave(
   toPersonId: string | null,
 ): Promise<boolean> {
   const projectRef = db.collection(COL.projects).doc(projectId);
+  // KD-94: the Owner takes their place as approver. The tasks first: a second try finds the rest.
+  const owner = toPersonId ?? ((await projectRef.get()).get('ownerId') as unknown);
+  if (typeof owner === 'string' && owner !== pid)
+    await replaceTaskApprover(db, projectId, pid, owner);
   const left = await db.runTransaction(async (tx) => {
     const [project, me, target] = await Promise.all([
       tx.get(projectRef),
@@ -161,20 +162,29 @@ async function leave(
     ]);
     if (!project.exists || !me.exists) return false;
     const owns = project.get('ownerId') === pid || me.get('role') === 'owner';
+    // KD-94: "Same as my account" now means the new Owner's.
+    const approver = owns && toPersonId ? await ownerApproverField(db, tx, toPersonId) : {};
     if (owns) {
       if (!target?.exists || target.get('state') !== 'active' || !toPersonId)
         throw new Error(`no one to take over ${projectId}`);
       const now = FieldValue.serverTimestamp();
-      tx.update(projectRef, { ownerId: toPersonId, lastModifiedBy: pid, updatedAt: now });
+      tx.update(projectRef, {
+        ownerId: toPersonId,
+        ...approver,
+        lastModifiedBy: pid,
+        updatedAt: now,
+      });
       tx.update(target.ref, { role: 'owner', lastModifiedBy: pid, updatedAt: now });
-      const owner = projectAudit(db, projectId, `account_owner_${pid}`, pid, 'owner_transferred', {
+      const handed = projectAudit(db, projectId, `account_owner_${pid}`, pid, 'owner_transferred', {
         field: 'ownerId',
         old: pid,
         new: toPersonId,
         meta: { fromPersonId: pid, toPersonId, reason: ACCOUNT_DELETED_REASON },
       });
-      tx.set(owner.ref, owner.data);
+      tx.set(handed.ref, handed.data);
     }
+    if (project.get('approver') === pid)
+      tx.update(projectRef, { approver: owns ? toPersonId : (project.get('ownerId') as string) });
     tx.delete(me.ref);
     const gone = projectAudit(db, projectId, `account_left_${pid}`, pid, 'member_left', {
       field: 'members',
@@ -232,6 +242,8 @@ async function unassign(db: Firestore, pid: string, refs: DocumentReference[]): 
       };
       const doneBy = (s.get('completion.doneBy') ?? {}) as Record<string, unknown>;
       if (pid in doneBy) update[`completion.doneBy.${pid}`] = FieldValue.delete();
+      const photos = (s.get('completion.photos') ?? {}) as Record<string, unknown>;
+      if (pid in photos) update[`completion.photos.${pid}`] = FieldValue.delete();
       batch.update(s.ref, update);
       writes++;
     }
@@ -384,6 +396,10 @@ export async function deleteAccount(
     }
   };
 
+  // First: who takes over a project may have named this person on their account.
+  await step('approver settings', async () => {
+    await replaceDeletedApprover(db, pid);
+  });
   for (const p of plan.handOver)
     await step(`hand over ${p.projectId}`, async () => {
       if (await leave(db, pid, p.projectId, p.toPersonId)) deleted.handedOver++;

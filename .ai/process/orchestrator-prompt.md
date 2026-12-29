@@ -24,7 +24,7 @@ When something gets in your way (a failing tool, a flaky test, a session that wi
 - Use my signed-in Chrome, in your own tab. If I'm signed out, tell me; never sign in for me.
 - Post comments and change statuses yourself, without asking me. Your comments appear under my name, so always start each one with "Claude:". Anything of mine without it is from me. Check with me before acting on what anyone else wrote.
 - Make comments easy to scan: a one-line answer first, then short bullets, numbered questions with your default, and what I should check. Add a screenshot when asking about looks.
-- Work only in this project: no other projects, people or deletions.
+- Work only in this project: no other projects, people or deletions. One exception: when a ticket is copied or linked here from another project, always open the original task and all its subtasks before you start. Only read them; change nothing there, and open nothing else in that project.
 
 ## Sessions
 
@@ -40,6 +40,6 @@ When something gets in your way (a failing tool, a flaky test, a session that wi
 - The repo is public: keep personal details and secrets out of it.
 - Work too big for one ticket, or tagged RFC, starts with an RFC and no code: follow .ai/rfcs/README.md.
 - Never test on prod. Test on my phone, not an emulator, in light mode, dark mode and 200% text, and leave the phone as you found it.
-- Use my laptop and phone at any hour, day or night, to build, test and release. Don't wait for the night. Release changes in batches, not one by one.
+- Use my laptop and phone at any hour, day or night, to build, test and release. Don't wait for the night. Every 4 hours, release whatever is merged and has passed its tests, as one batch. Skip a release when there is nothing new. Anything unfinished or failing waits for the next one.
 
 Start now.

@@ -15,7 +15,9 @@ import {
   reminderScanWindow,
   resolvePrefs,
   shortTaskId,
+  type ProjectForApprover,
 } from '@karyavali/shared';
+import { approvalOf, waitsForApproval } from '../approval/plan';
 import { deliver, type PushSender } from './service';
 
 type Prefs = ReturnType<typeof resolvePrefs>;
@@ -48,7 +50,10 @@ export async function runDueReminders(
     prefsCache.set(pid, p);
     return p;
   };
-  const projectCache = new Map<string, { name: string | null; key: string | null }>();
+  const projectCache = new Map<
+    string,
+    { name: string | null; key: string | null; approval: ProjectForApprover }
+  >();
   const projectOf = async (projectId: string) => {
     const hit = projectCache.get(projectId);
     if (hit) return hit;
@@ -56,6 +61,7 @@ export async function runDueReminders(
     const v = {
       name: typeof s.get('name') === 'string' ? (s.get('name') as string) : null,
       key: typeof s.get('key') === 'string' ? (s.get('key') as string) : null,
+      approval: approvalOf(s.data()),
     };
     projectCache.set(projectId, v);
     return v;
@@ -84,6 +90,8 @@ export async function runDueReminders(
       });
       if (!isDue) continue;
       const project = await projectOf(projectId);
+      // KD-94: finished, it only waits for its approver.
+      if (waitsForApproval(task, project.approval)) break;
       await deliver(
         db,
         [

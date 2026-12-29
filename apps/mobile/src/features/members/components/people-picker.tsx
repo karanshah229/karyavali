@@ -1,4 +1,4 @@
-import { FlashList } from '@shopify/flash-list';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { Check, Minus, Phone, UserPlus, UsersRound, X } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, TextInput, View } from 'react-native';
@@ -20,6 +20,7 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useGroups } from '@/data/groups';
 import { useMembers } from '@/data/members';
+import { usePublicPeople } from '@/data/people';
 import { PhoneField } from '@/features/auth/components/phone-field';
 import {
   addFromContactPicker,
@@ -57,6 +58,7 @@ import {
   showAlsoAdd,
   toggleSelection,
   MAX_ASSIGNEES,
+  peopleFromCard,
   type PickedPerson,
   type PickerMode,
   type PickerRow,
@@ -82,6 +84,11 @@ export type PeoplePickerOptions = {
   personal: boolean;
   /** Owner: "Also add to project" (Assign) is offered. */
   isOwner: boolean;
+  /**
+   * KD-77, Assign mode, set when the viewer is not in the project: they can't read its member list,
+   * so its people are the ids on the project card, by name only (no role, no number).
+   */
+  cardMemberIds?: readonly string[];
   /** Assign mode: the task's current assignees (personIds). */
   initialIds?: readonly string[];
   /**
@@ -179,7 +186,9 @@ function PickerBody({
   onClose(): void;
   onDone(result: PeoplePickerResult): void;
 }) {
-  const { mode, projectId, projectName, personal, isOwner } = options;
+  const { mode, projectId, projectName, isOwner, cardMemberIds } = options;
+  // Someone from outside may hand the task back to the owner of a personal project.
+  const personal = options.personal && !cardMemberIds;
   const keyboardOpen = useSheetKeyboardOpen();
   const { colors } = useColorScheme();
   const online = useIsOnline();
@@ -187,14 +196,19 @@ function PickerBody({
   const contacts = usePeopleRows();
   const permission = useContactsStore((s) => s.permission);
   const matchStatus = useContactsStore((s) => s.matchStatus);
-  const members = useMembers(personal ? null : projectId);
+  const members = useMembers(personal || cardMemberIds ? null : projectId);
   const groupMode = mode === 'group';
   // M3: "Groups" section in Assign and Add to project modes (hidden in Group mode).
   const groups = useGroups(!groupMode).data;
 
   const memberIds = React.useMemo(
-    () => new Set(members.data.map((m) => m.personId).concat(pid ? [pid] : [])),
-    [members.data, pid],
+    () =>
+      new Set(
+        (cardMemberIds ?? members.data.map((m) => m.personId)).concat(
+          !cardMemberIds && pid ? pid : [],
+        ),
+      ),
+    [members.data, cardMemberIds, pid],
   );
   const lookupIds = React.useMemo(
     () => [
@@ -206,22 +220,23 @@ function PickerBody({
   );
   const directory = usePersonDirectory(lookupIds);
 
-  const projectPeople: ProjectPerson[] = React.useMemo(
-    () =>
-      members.data
-        .filter((m) => m.personId !== pid)
-        .map((m) => {
-          const info = directory.get(m.personId);
-          return {
-            personId: m.personId,
-            name: info.name,
-            avatarUrl: info.avatarUrl,
-            role: m.role,
-            pending: m.state === 'pending',
-          };
-        }),
-    [members.data, pid, directory],
-  );
+  const profiles = usePublicPeople(cardMemberIds ?? NO_CARD);
+  const projectPeople: ProjectPerson[] = React.useMemo(() => {
+    if (cardMemberIds)
+      return peopleFromCard(cardMemberIds, pid, directory, (id) => profiles[id]?.displayName);
+    return members.data
+      .filter((m) => m.personId !== pid)
+      .map((m) => {
+        const info = directory.get(m.personId);
+        return {
+          personId: m.personId,
+          name: info.name,
+          avatarUrl: info.avatarUrl,
+          role: m.role,
+          pending: m.state === 'pending',
+        };
+      });
+  }, [members.data, cardMemberIds, profiles, pid, directory]);
 
   const initial = React.useMemo<PickedPerson[]>(
     () =>
@@ -244,7 +259,13 @@ function PickerBody({
   );
 
   const [selected, setSelected] = React.useState<PickedPerson[]>(initial);
-  const [query, setQuery] = React.useState('');
+  const [query, setQueryText] = React.useState('');
+  const listRef = React.useRef<FlashListRef<Item>>(null);
+  /** Another search starts at the top, where the best match is. */
+  const setQuery = (text: string) => {
+    setQueryText(text);
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  };
   const [limitHit, setLimitHit] = React.useState(false);
   const [alsoAdd, setAlsoAdd] = React.useState(false);
   const [role, setRole] = React.useState<'member' | 'viewer'>('member');
@@ -253,23 +274,21 @@ function PickerBody({
   const [groupLimit, setGroupLimit] = React.useState<string | null>(null);
   const [groupsExpanded, setGroupsExpanded] = React.useState(false);
 
-  const you = pid
-    ? {
-        personId: pid,
-        name: directory.get(pid).name,
-        avatarUrl: directory.get(pid).avatarUrl,
-      }
-    : null;
-  const sections = buildPickerSections({
-    mode,
-    personal,
-    you,
-    projectPeople,
-    contacts,
-    query,
-    labels: { you: P.you, viewer: MS.members.viewer, notOnApp: P.notOnApp },
-    excludeIds: options.group?.memberPersonIds,
-  });
+  // Kept while people are ticked: with a large address book these are thousands of rows (KD-97).
+  const excludeIds = options.group?.memberPersonIds;
+  const sections = React.useMemo(() => {
+    const me = pid ? directory.get(pid) : null;
+    return buildPickerSections({
+      mode,
+      personal,
+      you: me && { personId: me.personId, name: me.name, avatarUrl: me.avatarUrl },
+      projectPeople,
+      contacts,
+      query,
+      labels: { you: P.you, viewer: MS.members.viewer, notOnApp: P.notOnApp },
+      excludeIds,
+    });
+  }, [mode, personal, pid, directory, projectPeople, contacts, query, excludeIds]);
   const addNumber = addNumberCandidate(query, defaultCountry().callingCode, sections, contacts);
   const checking = matchStatus === 'checking' && online;
   const selectedKeys = new Set(selected.map((p) => p.key));
@@ -284,50 +303,53 @@ function PickerBody({
 
   // Add to project leaves out people who are already members; Assign can pick anyone.
   const groupExclude = mode === 'add' ? memberIds : NO_IDS;
-  const shownGroups = groupMode
-    ? { rows: [], more: 0 }
-    : visibleGroups(groups, query, groupsExpanded);
-  const groupItems: Item[] =
-    shownGroups.rows.length > 0
-      ? [
-          { type: 'groups-section', key: 's-groups' },
-          ...shownGroups.rows.map<Item>((g) => ({ type: 'group', key: `g-${g.id}`, group: g })),
-          ...(shownGroups.more > 0
-            ? [{ type: 'groups-more' as const, key: 'groups-more', n: shownGroups.more }]
-            : []),
-        ]
-      : [];
-  // First in Add to project mode and in search results; after "In this project" in Assign mode.
-  const groupsFirst = mode === 'add' || query.trim().length > 0;
-  const groupsAfter: PickerSectionKey | null = groupsFirst
-    ? null
-    : sections.some((sec) => sec.key === 'project')
-      ? 'project'
-      : sections.some((sec) => sec.key === 'you')
-        ? 'you'
-        : null;
+  const items = React.useMemo<Item[]>(() => {
+    const shownGroups = groupMode
+      ? { rows: [], more: 0 }
+      : visibleGroups(groups, query, groupsExpanded);
+    const groupItems: Item[] =
+      shownGroups.rows.length > 0
+        ? [
+            { type: 'groups-section', key: 's-groups' },
+            ...shownGroups.rows.map<Item>((g) => ({ type: 'group', key: `g-${g.id}`, group: g })),
+            ...(shownGroups.more > 0
+              ? [{ type: 'groups-more' as const, key: 'groups-more', n: shownGroups.more }]
+              : []),
+          ]
+        : [];
+    // First in Add to project mode and in search results; after "In this project" in Assign mode.
+    const groupsFirst = mode === 'add' || query.trim().length > 0;
+    const groupsAfter: PickerSectionKey | null = groupsFirst
+      ? null
+      : sections.some((sec) => sec.key === 'project')
+        ? 'project'
+        : sections.some((sec) => sec.key === 'you')
+          ? 'you'
+          : null;
 
-  const items: Item[] = groupsFirst || !groupsAfter ? [...groupItems] : [];
-  for (const section of sections) {
-    items.push({
-      type: 'section',
-      key: `s-${section.key}`,
-      section: section.key,
-      title: SECTION_TITLE[section.key],
-    });
-    for (const row of section.rows) items.push({ type: 'row', key: `r-${row.key}`, row });
-    if (section.key === groupsAfter) items.push(...groupItems);
-    if (section.key === 'on-app' && checking && section.rows.length === 0) {
-      for (let i = 0; i < 3; i += 1) items.push({ type: 'skeleton', key: `sk-${i}` });
+    const list: Item[] = groupsFirst || !groupsAfter ? [...groupItems] : [];
+    for (const section of sections) {
+      list.push({
+        type: 'section',
+        key: `s-${section.key}`,
+        section: section.key,
+        title: SECTION_TITLE[section.key],
+      });
+      for (const row of section.rows) list.push({ type: 'row', key: `r-${row.key}`, row });
+      if (section.key === groupsAfter) list.push(...groupItems);
+      if (section.key === 'on-app' && checking && section.rows.length === 0) {
+        for (let i = 0; i < 3; i += 1) list.push({ type: 'skeleton', key: `sk-${i}` });
+      }
     }
-  }
-  if (checking && !sections.some((s) => s.key === 'on-app') && !query) {
-    items.push({ type: 'section', key: 's-on-app', section: 'on-app', title: P.onApp });
-    for (let i = 0; i < 3; i += 1) items.push({ type: 'skeleton', key: `sk-${i}` });
-  }
-  if (addNumber) items.push({ type: 'add-number', key: 'add-number', e164: addNumber });
-  items.push({ type: 'add-by-number', key: 'add-by-number' });
-  if (canPickContacts()) items.push({ type: 'pick-contacts', key: 'pick-contacts' });
+    if (checking && !sections.some((s) => s.key === 'on-app') && !query) {
+      list.push({ type: 'section', key: 's-on-app', section: 'on-app', title: P.onApp });
+      for (let i = 0; i < 3; i += 1) list.push({ type: 'skeleton', key: `sk-${i}` });
+    }
+    if (addNumber) list.push({ type: 'add-number', key: 'add-number', e164: addNumber });
+    list.push({ type: 'add-by-number', key: 'add-by-number' });
+    if (canPickContacts()) list.push({ type: 'pick-contacts', key: 'pick-contacts' });
+    return list;
+  }, [groupMode, groups, query, groupsExpanded, mode, sections, checking, addNumber]);
 
   const toggle = (person: PickedPerson) => {
     const next = toggleSelection(selected, person, mode);
@@ -339,6 +361,13 @@ function PickerBody({
     setGroupLimit(null);
     setSelected(next);
   };
+
+  // One function for all rows, so a tick draws only the row that changed.
+  const latestToggle = React.useRef(toggle);
+  React.useEffect(() => {
+    latestToggle.current = toggle;
+  });
+  const onRow = React.useCallback((person: PickedPerson) => latestToggle.current(person), []);
 
   const personOf = (id: string): PickedPerson => {
     const info = directory.get(id);
@@ -564,7 +593,10 @@ function PickerBody({
           role choice and "Done" stay above the keyboard (KD-17). */}
       <View style={{ flexShrink: 1, minHeight: keyboardOpen ? 96 : 200 }}>
         <FlashList
+          ref={listRef}
           data={items}
+          // Otherwise a row that is in both results stays put, with the better ones above it.
+          maintainVisibleContentPosition={{ disabled: true }}
           ListHeaderComponent={
             keyboardOpen && hasNotices ? <View className="gap-2 px-4 pb-2">{notices}</View> : null
           }
@@ -597,7 +629,7 @@ function PickerBody({
                   <PickerRowView
                     row={item.row}
                     selected={selectedKeys.has(item.row.key)}
-                    onPress={() => toggle(item.row)}
+                    onPress={onRow}
                   />
                 );
               case 'add-number':
@@ -735,19 +767,19 @@ function rowLabel(row: PickerRow, selected: boolean): string {
     .join(', ');
 }
 
-function PickerRowView({
+const PickerRowView = React.memo(function PickerRowView({
   row,
   selected,
   onPress,
 }: {
   row: PickerRow;
   selected: boolean;
-  onPress(): void;
+  onPress(row: PickerRow): void;
 }) {
   return (
     <Pressable
       testID={TestIds.peoplePicker.row(row.key)}
-      onPress={onPress}
+      onPress={() => onPress(row)}
       role="checkbox"
       accessibilityState={{ checked: selected }}
       accessibilityLabel={rowLabel(row, selected)}
@@ -768,9 +800,10 @@ function PickerRowView({
       </View>
     </Pressable>
   );
-}
+});
 
 const NO_IDS: ReadonlySet<string> = new Set();
+const NO_CARD: readonly string[] = [];
 
 /** T10 group row: overlapped avatars · name · "{n} people" · check (none, some "–", all). */
 function GroupRowView({

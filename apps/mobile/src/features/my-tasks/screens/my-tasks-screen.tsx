@@ -1,15 +1,29 @@
 import { Stack } from 'expo-router';
-import { CircleAlert, ListChecks, PartyPopper, SearchX, UserRound } from 'lucide-react-native';
+import {
+  CircleAlert,
+  Ellipsis,
+  ListChecks,
+  PartyPopper,
+  SearchX,
+  UserRound,
+} from 'lucide-react-native';
 import * as React from 'react';
 import { AccessibilityInfo, SectionList, View } from 'react-native';
 
-import { SAVED_FILTER_LIMIT } from '@karyavali/shared';
+import {
+  isWaitingForApproval,
+  mayFinish,
+  SAVED_FILTER_LIMIT,
+  waitingApprover,
+} from '@karyavali/shared';
 
 import { EmptyState } from '@/components/empty-state';
 import { GroupHeader } from '@/components/group-header';
+import { HeaderIconButton } from '@/components/navigation/header-buttons';
 import { formatToday, TabSubtitle } from '@/components/navigation/tab-subtitle';
 import { GroupItem, groupPosition, type GroupPosition } from '@/components/row-group';
 import { SearchFilterBar, searchFilterBarTestIDs, SFB } from '@/components/search-filter-bar';
+import { ActionSheet } from '@/components/ui/action-sheet';
 import { FAB_CLEARANCE } from '@/components/ui/fab';
 import { runAfterSheetsClose } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
@@ -18,18 +32,21 @@ import {
   projectCardAsProject,
   useAllProjects,
   useMyTasks,
+  useTasksWaitingForMe,
   usePinLookup,
   useProjectCards,
 } from '@/data';
 import { moveSavedFilterDoc, useSavedFilters } from '@/data/saved-filters';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
 import { useSavedFilterManager } from '@/features/board/components/saved-filter-dialogs';
+import { viewMenuSection } from '@/features/board/components/view-switcher';
 import {
   myTasksSummary,
   myTasksToQuery,
   queryToMyTasks,
   sameQuery,
 } from '@/features/board/domain/saved-filter-query';
+import { BS } from '@/features/board/strings';
 import {
   BKS,
   BulkBar,
@@ -44,6 +61,13 @@ import { useTaskCompletion } from '@/features/tasks/components/completion-gate';
 import { NewTaskFab } from '@/features/tasks/components/new-task-fab';
 import { TASK_ROW_TEXT_INSET, TaskRow } from '@/features/tasks/components/task-row';
 import { TaskRowsSkeleton } from '@/features/tasks/components/task-row-skeleton';
+import { waitingWords } from '@/features/tasks/domain/approver';
+import {
+  countPicks,
+  involvedPeople,
+  NO_PICKS,
+  pickChoices,
+} from '@/features/tasks/domain/project-people';
 import { columnOf, taskShortId } from '@/features/tasks/domain/task-view';
 import { useNow } from '@/features/tasks/hooks/use-now';
 import {
@@ -54,21 +78,31 @@ import { taskHref } from '@/features/tasks/navigation';
 import { newTaskHref } from '@/features/tasks/new-task';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useRouter } from '@/hooks/use-router';
+import { useStableCallback } from '@/hooks/use-stable-callback';
 import { fmt, formatDate, plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
+import { MyTasksBoard } from '../components/my-tasks-board';
 import { MyTasksFilterSheet, MyTasksSortSheet } from '../components/my-tasks-sheets';
 import {
   buildMyTasks,
+  buildProjectColumns,
   DEFAULT_OPTIONS,
   matchesMyTasksSearch,
   myTasksEmptyState,
   toSections,
   type MyTasksItem,
+  type MyTasksOptions,
   type MyTasksSection,
+  type ProjectColumn,
 } from '../domain/sections';
-import { useMyTasksOptions } from '../stores/my-tasks-options';
+import {
+  MY_TASKS_VIEWS,
+  useMyTasksOptions,
+  useMyTasksView,
+  useMyTasksViewChoice,
+} from '../stores/my-tasks-options';
 import { myTasksStrings as M } from '../strings';
 
 /** A completed row stays in place this long so a mistaken tap can be undone (ux-spec 9.2). */
@@ -80,19 +114,32 @@ export function formatTodayShort(date: Date): string {
 }
 
 const NO_SECTIONS: readonly string[] = [];
+const NO_COLUMNS: readonly ProjectColumn[] = [];
 const NO_COLLAPSED: ReadonlySet<string> = new Set();
 
 /**
  * T1 My Tasks: what needs me across projects ("Mine" = assigned to me, or unassigned and created by
  * me). Live data, no pull to refresh. Sections Pinned · Overdue · Today · Upcoming · No due date ·
- * Completed today.
+ * Completed today. Or, from ⋯ "View", a Board with one column per project (KD-68): the same tasks
+ * from the same two listeners.
  */
 export function MyTasksScreen() {
   const router = useRouter();
   const pid = useAuthStore((s) => s.pid);
-  const { data: tasks, loading } = useMyTasks();
-  const { data: memberProjects } = useAllProjects();
-  const { data: cards } = useProjectCards();
+  const options = useMyTasksView(pid);
+  const view = useMyTasksViewChoice(pid);
+  const board = view === 'board';
+  // KD-91: what waits for my approval is not assigned to me. Listened to only while it is shown.
+  const approving = options.show === 'to_approve';
+  const mine = useMyTasks();
+  const waitingForMe = useTasksWaitingForMe(approving);
+  const { data: memberProjects, loading: projectsLoading } = useAllProjects();
+  const tasks = approving ? waitingForMe.data : mine.data;
+  // Not "nothing waits" before the server has said so, or while a task's project is unknown.
+  const loading = approving
+    ? waitingForMe.loading || !!waitingForMe.unconfirmed || projectsLoading
+    : mine.loading;
+  const { data: cards, loading: cardsLoading } = useProjectCards();
   // M2: tasks assigned to me in other people's projects come with their project cards (E13).
   const memberProjectIds = React.useMemo(
     () => new Set(memberProjects.map((p) => p.id)),
@@ -110,32 +157,29 @@ export function MyTasksScreen() {
     [projects, memberProjectIds],
   );
   const completion = useTaskCompletion();
-  const directory = usePeopleDirectory([...new Set(tasks.flatMap((t) => t.assigneeIds))]);
   const [waitingExpanded, setWaitingExpanded] = React.useState(false);
   const { tasks: pinned } = usePinLookup();
-  const options = useMyTasksOptions();
-  const collapsedKeys = options.collapsed[pid ?? ''] ?? NO_SECTIONS;
+  const setOptions = (patch: Partial<MyTasksOptions>) => {
+    if (pid) useMyTasksOptions.getState().set(pid, patch);
+  };
+  const resetOptions = () => {
+    if (pid) useMyTasksOptions.getState().reset(pid);
+  };
+  // Assignees on rows; creators and picked people in the filter (KD-90).
+  const directory = usePeopleDirectory([
+    ...new Set([...tasks.flatMap(involvedPeople), ...options.personIds].filter(Boolean)),
+  ]);
+  const collapsedKeys = useMyTasksOptions((s) => s.collapsed[pid ?? '']) ?? NO_SECTIONS;
   const collapsed = React.useMemo(() => new Set(collapsedKeys), [collapsedKeys]);
   // F-4b/F-4c: search · filter · sort bar (ux-spec 9.9).
   const [search, setSearch] = React.useState('');
   const [filterOpen, setFilterOpen] = React.useState(false);
   const [sortOpen, setSortOpen] = React.useState(false);
+  const [menuOpen, setMenuOpen] = React.useState(false);
   // Saved filters of My Tasks (12.14, D12/D13): at the top of the Filter sheet.
   const me = pid;
   const saved = useSavedFilters('my_tasks');
-  const currentQuery = React.useMemo(
-    () =>
-      myTasksToQuery(
-        {
-          show: options.show,
-          group: options.group,
-          sort: options.sort,
-          showCompleted: options.showCompleted,
-        },
-        me ?? '',
-      ),
-    [options.show, options.group, options.sort, options.showCompleted, me],
-  );
+  const currentQuery = React.useMemo(() => myTasksToQuery(options, me ?? ''), [options, me]);
   const savedManager = useSavedFilterManager({
     scope: 'my_tasks',
     projectId: null,
@@ -153,8 +197,14 @@ export function MyTasksScreen() {
     [projects],
   );
   const visibleTasks = React.useMemo(
-    () => tasks.filter((t) => !archivedProjects.has(t.projectId)),
-    [tasks, archivedProjects],
+    () =>
+      tasks.filter((t) => {
+        if (archivedProjects.has(t.projectId)) return false;
+        if (!approving || lingering.has(t.id)) return true;
+        const project = projectsById.get(t.projectId);
+        return !!project && waitingApprover(t, project) === pid;
+      }),
+    [tasks, archivedProjects, approving, lingering, projectsById, pid],
   );
   const searching = search.trim().length > 0;
   // F-4c: search by title and task id ("ME-12").
@@ -172,6 +222,13 @@ export function MyTasksScreen() {
     [projects],
   );
   const nowMs = useNow();
+  const waitsForApprover = React.useCallback(
+    (t: TaskDoc) => {
+      const project = projectsById.get(t.projectId);
+      return isWaitingForApproval(t, project) && !mayFinish(t, project, pid ?? '');
+    },
+    [projectsById, pid],
+  );
   const items = React.useMemo(
     () =>
       buildMyTasks({
@@ -182,6 +239,8 @@ export function MyTasksScreen() {
         nowMs,
         options,
         lingering,
+        waitsForApprover,
+        searching,
         completedExpanded,
         waitingExpanded,
         taskOnlyProjects,
@@ -192,6 +251,7 @@ export function MyTasksScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       searchedTasks,
+      waitsForApprover,
       pid,
       projectNames,
       pinned,
@@ -204,10 +264,44 @@ export function MyTasksScreen() {
       searching,
     ],
   );
+  const columns = React.useMemo(
+    () =>
+      board
+        ? buildProjectColumns({
+            tasks: searchedTasks,
+            pid,
+            projectNames,
+            pinned,
+            nowMs,
+            options,
+            lingering,
+            waitsForApprover,
+            searching,
+          })
+        : NO_COLUMNS,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      board,
+      searchedTasks,
+      pid,
+      projectNames,
+      pinned,
+      options,
+      lingering,
+      waitsForApprover,
+      searching,
+    ],
+  );
+  const boardTasks = React.useMemo(() => columns.flatMap((c) => c.tasks), [columns]);
+  // Columns need their projects: not a moment without names while those are still being read.
+  const boardLoading =
+    board &&
+    columns.some((c) => !projectsById.has(c.projectId)) &&
+    (projectsLoading || cardsLoading);
   // KD-48 selecting: folded sections count as shown, like the number in the Filter sheet.
   const isTaskItem = (i: MyTasksItem) => (i.type === 'task' ? [i.task] : []);
   const rowTasks = React.useMemo(() => items.flatMap(isTaskItem), [items]);
-  const shownTasks = React.useMemo(
+  const listTasks = React.useMemo(
     () =>
       buildMyTasks({
         tasks: searchedTasks,
@@ -216,21 +310,57 @@ export function MyTasksScreen() {
         pinned,
         nowMs,
         options,
+        waitsForApprover,
+        searching,
         completedExpanded,
         waitingExpanded: true,
       }).flatMap(isTaskItem),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [searchedTasks, pid, projectNames, pinned, options, completedExpanded],
+    [
+      searchedTasks,
+      searching,
+      waitsForApprover,
+      pid,
+      projectNames,
+      pinned,
+      options,
+      completedExpanded,
+    ],
+  );
+  const shownTasks = board ? boardTasks : listTasks;
+  // KD-90: the filter offers the projects and people of what Show and Completion let through.
+  const choices = React.useMemo(
+    () =>
+      pickChoices(
+        buildMyTasks({
+          tasks: visibleTasks,
+          pid,
+          projectNames,
+          pinned,
+          nowMs,
+          options: { ...options, ...NO_PICKS },
+          waitsForApprover,
+          completedExpanded: true,
+          waitingExpanded: true,
+          searching: true,
+        }).flatMap(isTaskItem),
+        options,
+        involvedPeople,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [visibleTasks, waitsForApprover, pid, projectNames, pinned, options],
   );
   const bulk = useCrossProjectSelection({
     shown: shownTasks,
-    rows: rowTasks,
+    rows: board ? boardTasks : rowTasks,
     tasks: visibleTasks,
     projectsById,
     taskOnly: taskOnlyProjects,
     completion,
   });
   const { selection } = bulk;
+  // KD-91: someone who gave every task away can still have some to approve: the filter stays.
+  const mayApprove = memberProjects.some((p) => !p.archived && p.memberIds.length > 1);
   const openMenu = React.useEffectEvent(bulk.openMenu);
   const empty = loading ? null : myTasksEmptyState(visibleTasks, items, options, searching);
   // Open tasks on screen, collapsed sections included (Filter sheet footer).
@@ -238,11 +368,13 @@ export function MyTasksScreen() {
     (n, i) => (i.type === 'header' || i.type === 'waiting' ? n + i.count : n),
     0,
   );
-  const filterCount = (options.show !== 'mine' ? 1 : 0) + (options.showCompleted ? 1 : 0);
+  const pickCount = countPicks(options);
+  const filterCount =
+    (options.show !== 'mine' ? 1 : 0) + (options.showCompleted ? 1 : 0) + pickCount;
   const sortParts = (
     [
       options.sort !== DEFAULT_OPTIONS.sort ? M.options.priority : null,
-      options.group !== DEFAULT_OPTIONS.group ? M.options.byProject : null,
+      !board && options.group !== DEFAULT_OPTIONS.group ? M.options.byProject : null,
     ] as (string | null)[]
   ).filter((x): x is string => !!x);
   const canSaveFilter =
@@ -260,24 +392,37 @@ export function MyTasksScreen() {
       const project = projectsById.get(task.projectId);
       if (!project) return;
       const completing = task.statusCategory !== 'done';
-      completion.toggle(project, task, { onlyOwnCompletion: taskOnlyProjects.has(project.id) });
-      AccessibilityInfo.announceForAccessibility(
-        completing ? M.completedAnnouncement : M.reopenedAnnouncement,
-      );
-      if (completing) {
-        setLingering((s) => new Set(s).add(task.id));
+      const linger = () => {
+        setLingering((ids) => new Set(ids).add(task.id));
         setTimeout(
           () =>
-            setLingering((s) => {
-              const next = new Set(s);
+            setLingering((ids) => {
+              const next = new Set(ids);
               next.delete(task.id);
               return next;
             }),
           LINGER_MS,
         );
-      }
+      };
+      completion.toggle(project, task, {
+        onlyOwnCompletion: taskOnlyProjects.has(project.id),
+        onDone: (moved) => {
+          if (!moved) return;
+          AccessibilityInfo.announceForAccessibility(
+            completing ? M.completedAnnouncement : M.reopenedAnnouncement,
+          );
+          if (completing) linger();
+        },
+      });
     },
     [projectsById, completion, taskOnlyProjects],
+  );
+
+  // Stable, so opening a sheet does not draw every card again.
+  const openCardMenu = useStableCallback(bulk.openMenu);
+  const toggleCard = useStableCallback(toggle);
+  const addTaskIn = useStableCallback((projectId: string) =>
+    router.push(newTaskHref({ projectId })),
   );
 
   const renderItem = React.useCallback(
@@ -306,7 +451,7 @@ export function MyTasksScreen() {
     [projectsById, pinned, lingering, open, toggle, directory, pid],
   );
 
-  const filtered = searching || options.show !== 'mine';
+  const filtered = searching || options.show !== 'mine' || pickCount > 0;
   return (
     <SelectionContext.Provider value={selection}>
       <View testID={TestIds.myTasks.screen} className="flex-1 bg-background">
@@ -314,16 +459,26 @@ export function MyTasksScreen() {
         <Stack.Screen
           options={{
             headerRight: () => (
-              <Text
-                testID={TestIds.myTasksList.date}
-                variant="subhead"
-                numberOfLines={1}
-                maxFontSizeMultiplier={1.5}
-                accessibilityLabel={formatToday(new Date(nowMs))}
-                className="px-2 text-muted-foreground"
-              >
-                {formatTodayShort(new Date(nowMs))}
-              </Text>
+              <View className="shrink flex-row items-center">
+                <Text
+                  testID={TestIds.myTasksList.date}
+                  variant="subhead"
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.5}
+                  accessibilityLabel={formatToday(new Date(nowMs))}
+                  className="shrink px-2 text-muted-foreground"
+                >
+                  {formatTodayShort(new Date(nowMs))}
+                </Text>
+                {/* KD-68: the views. Off while selecting, as in a project. */}
+                <HeaderIconButton
+                  icon={Ellipsis}
+                  testID={TestIds.myTasksList.moreButton}
+                  onPress={() => setMenuOpen(true)}
+                  disabled={selection.active}
+                  label={BS.more}
+                />
+              </View>
             ),
           }}
         />
@@ -336,7 +491,7 @@ export function MyTasksScreen() {
             className="mx-gutter mb-stack"
             filter={filtered ? { shown: shownTasks.length, total: visibleTasks.length } : null}
           />
-        ) : empty === 'firstRun' || loading ? null : (
+        ) : (empty === 'firstRun' && !mayApprove) || loading ? null : (
           <SearchFilterBar
             className="mx-gutter mb-stack"
             search={search}
@@ -358,10 +513,24 @@ export function MyTasksScreen() {
         )}
         {/* M2b: one-time card for a dormant person's first sign-in (12.13). */}
         <WelcomeCard />
-        {loading ? (
+        {loading || boardLoading ? (
           <View testID={TestIds.myTasksList.skeleton}>
             <TaskRowsSkeleton count={4} />
           </View>
+        ) : columns.length > 0 ? (
+          // Also with only completed tasks (Completion "All"): the Board has no folded sections.
+          <MyTasksBoard
+            columns={columns}
+            projectsById={projectsById}
+            taskOnly={taskOnlyProjects}
+            pinned={pinned}
+            directory={directory}
+            nowMs={nowMs}
+            onOpen={open}
+            onToggle={toggleCard}
+            onMenu={openCardMenu}
+            onAddTask={addTaskIn}
+          />
         ) : empty === 'firstRun' ? (
           <EmptyState
             icon={ListChecks}
@@ -374,7 +543,10 @@ export function MyTasksScreen() {
               onPress: () => router.push(newTaskHref()),
             }}
           />
-        ) : empty === 'allDone' || empty === 'noneCreated' || empty === 'noneFromOthers' ? (
+        ) : empty === 'allDone' ||
+          empty === 'noneCreated' ||
+          empty === 'noneFromOthers' ||
+          empty === 'noneToApprove' ? (
           <View className="flex-1">
             <EmptyState
               icon={PartyPopper}
@@ -382,7 +554,29 @@ export function MyTasksScreen() {
               body={emptyText(empty).body}
               testID={TestIds.myTasksList.emptyAllDone}
             />
-            {items.length > 0 ? <List items={items} renderItem={renderItem} /> : null}
+            {items.length > 0 && !board ? <List items={items} renderItem={renderItem} /> : null}
+          </View>
+        ) : empty === 'noneFiltered' ? (
+          <View className="flex-1">
+            <EmptyState
+              icon={SearchX}
+              title={BS.noResults.title}
+              body={BS.noResults.body}
+              testID={TestIds.myTasksList.noneFiltered}
+              action={{
+                label: BS.noResults.action,
+                testID: TestIds.myTasksList.clearFilters,
+                onPress: () => {
+                  setSearch('');
+                  setOptions({
+                    ...NO_PICKS,
+                    show: DEFAULT_OPTIONS.show,
+                    showCompleted: DEFAULT_OPTIONS.showCompleted,
+                  });
+                },
+              }}
+            />
+            {items.length > 0 && !board ? <List items={items} renderItem={renderItem} /> : null}
           </View>
         ) : empty === 'noMatch' ? (
           <View className="flex-1">
@@ -393,7 +587,7 @@ export function MyTasksScreen() {
               testID={TestIds.myTasksList.noMatch}
               action={{ label: SFB.clearSearch, onPress: () => setSearch('') }}
             />
-            {items.length > 0 ? <List items={items} renderItem={renderItem} /> : null}
+            {items.length > 0 && !board ? <List items={items} renderItem={renderItem} /> : null}
           </View>
         ) : (
           <List items={items} renderItem={renderItem} />
@@ -403,18 +597,19 @@ export function MyTasksScreen() {
           open={filterOpen}
           onClose={() => setFilterOpen(false)}
           options={options}
-          onChange={options.set}
-          onReset={options.reset}
+          onChange={setOptions}
+          onReset={resetOptions}
+          picks={{ choices, projectsById, directory, me }}
           count={openCount}
           saved={{
             items: saved.place,
             activeId: activeSaved?.id ?? null,
             onApply: (id) => {
               const f = saved.place.find((x) => x.id === id);
-              if (f) options.set(queryToMyTasks(f.query));
+              if (f) setOptions(queryToMyTasks(f.query));
             },
             // F-5e: tapping the selected one clears it (back to the default view).
-            onClear: () => options.reset(),
+            onClear: resetOptions,
             onMove: (id, direction) => moveSavedFilterDoc(saved.place, { id }, direction),
             onOptions: (id) => {
               const f = saved.place.find((x) => x.id === id);
@@ -426,14 +621,35 @@ export function MyTasksScreen() {
           canSaveFilter={canSaveFilter}
           onSaveFilter={() => {
             setFilterOpen(false);
-            runAfterSheetsClose(() => savedManager.openSave(myTasksSummary(options, M.options)));
+            const name = myTasksSummary(options, M.options, {
+              project: (id) => projectsById.get(id)?.name ?? null,
+              person: (id) => directory.person(id).name,
+            });
+            runAfterSheetsClose(() => savedManager.openSave(name));
           }}
         />
         <MyTasksSortSheet
           open={sortOpen}
           onClose={() => setSortOpen(false)}
           options={options}
-          onChange={options.set}
+          onChange={setOptions}
+          grouping={!board}
+        />
+        <ActionSheet
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          title={M.title}
+          testID={TestIds.myTasksList.menu}
+          sections={[
+            viewMenuSection(
+              view,
+              (v) => {
+                selection.stop();
+                if (pid) useMyTasksOptions.getState().setView(pid, v);
+              },
+              MY_TASKS_VIEWS,
+            ),
+          ]}
         />
         {savedManager.element}
         {selection.active ? null : <NewTaskFab testID={TestIds.myTasksList.fab} />}
@@ -453,9 +669,10 @@ type RenderArgs = {
   first?: boolean;
 };
 
-function emptyText(state: 'allDone' | 'noneCreated' | 'noneFromOthers') {
+function emptyText(state: 'allDone' | 'noneCreated' | 'noneFromOthers' | 'noneToApprove') {
   if (state === 'noneCreated') return { title: M.options.created, body: M.noneCreated };
   if (state === 'noneFromOthers') return { title: M.options.notCreated, body: M.noneFromOthers };
+  if (state === 'noneToApprove') return { title: M.options.toApprove, body: M.noneToApprove };
   return { title: M.allDoneTitle, body: M.allDoneBody };
 }
 
@@ -628,6 +845,7 @@ function Item({
         statusName={columnOf(project, task.columnId)?.name ?? null}
         tags={tags}
         pinned={pinned.has(`${task.projectId}/${task.id}`)}
+        waiting={waitingWords(task, project)}
         checked={lingering.has(task.id) ? true : undefined}
         nowMs={nowMs}
         onOpen={onOpen}

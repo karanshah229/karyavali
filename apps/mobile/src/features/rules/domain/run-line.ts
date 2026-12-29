@@ -63,6 +63,10 @@ export function skipText(reason: RuleSkipReason | null, shortId: string | null):
   switch (reason) {
     case 'blocked':
       return fmt(RS.runs.blocked, { ID });
+    case 'needs_approval':
+      return fmt(RS.runs.needs_approval, { ID });
+    case 'needs_photo':
+      return fmt(RS.runs.needs_photo, { ID });
     case 'assignees_full':
       return fmt(RS.runs.assignees_full, { ID });
     case 'task_gone':

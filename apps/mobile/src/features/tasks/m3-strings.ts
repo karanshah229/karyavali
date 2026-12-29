@@ -67,6 +67,7 @@ const en = {
       'Due date keeps a fixed schedule. Completion date starts the next one from the day you finish it.',
     setsToday: 'Sets the due date to today.',
     stopsNote: 'Removing the date stops the repeat.',
+    keepDateNote: 'Only Owners and Members can remove the date, because that stops the repeat.',
     back: 'Back',
     done: 'Done',
     customTitle: 'Custom repeat',

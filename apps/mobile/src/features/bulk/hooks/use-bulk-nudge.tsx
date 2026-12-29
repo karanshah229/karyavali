@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-import { planBulkNudge } from '@karyavali/shared';
+import { planBulkNudge, waitingApprover } from '@karyavali/shared';
 
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { runAfterSheetsClose } from '@/components/ui/sheet';
@@ -67,7 +67,18 @@ export function useBulkNudge({ items, stop }: Options) {
   const pid = useAuthStore((s) => s.pid) ?? '';
   const nudgedToday = useNudgedTaskIds(pid || null, useNow());
   const directory = usePersonDirectory(
-    React.useMemo(() => [...new Set(items.flatMap((i) => i.task.assigneeIds))], [items]),
+    React.useMemo(
+      () => [
+        ...new Set(
+          items.flatMap(({ task, project }) => [
+            ...task.assigneeIds,
+            // KD-91: whoever has to approve it is nudged instead.
+            ...[waitingApprover(task, project)].filter((id) => id !== null),
+          ]),
+        ),
+      ],
+      [items],
+    ),
   );
   const { confirm, element } = useConfirm();
   const [whatsApp, setWhatsApp] = React.useState<NudgeWhatsAppPerson[]>();

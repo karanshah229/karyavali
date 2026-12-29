@@ -24,6 +24,7 @@ import {
   type DueFilter,
 } from '@/data/board';
 import type { MyTasksOptions } from '@/features/my-tasks/domain/sections';
+import { APS } from '@/features/tasks/approval-strings';
 import { fmt } from '@/i18n';
 
 import { BS } from '../strings';
@@ -73,6 +74,7 @@ export function boardToQuery(f: BoardFilters): StoredQuery {
     due: due ? [due] : undefined,
     tagIds: [...f.tagIds],
     assigneeIds: [...(f.assigneeIds ?? [])],
+    waitingForApproval: f.waitingForApproval || undefined,
     // Due "Due soon" has no stored Due value: it is stored as the former quick chip (F-5h).
     quick:
       f.due === 'soon' && !f.quick.includes('dueSoon') ? [...f.quick, 'dueSoon'] : [...f.quick],
@@ -115,6 +117,7 @@ function rawQueryToBoard(q: StoredQuery): BoardFilters {
     tagIds: [...(q.tagIds ?? [])],
     quick: (q.quick ?? []).filter((c) => (QUICK_CHIPS as readonly string[]).includes(c)),
     assigneeIds: [...(q.assigneeIds ?? [])],
+    ...(q.waitingForApproval ? { waitingForApproval: true } : {}),
     ...(q.fields && Object.keys(q.fields).length ? { fields: { ...q.fields } } : {}),
   };
 }
@@ -131,29 +134,44 @@ export const DEFAULT_MY_TASKS: MyTasksOptions = {
   group: 'due',
   sort: 'due',
   showCompleted: false,
+  projectIds: [],
+  personIds: [],
 };
 
 /**
  * My Tasks view → stored query. "Created by me" is `creatorIds: [me]`. "Not created by me" (KD-76)
  * is `mine: true`, a key the rules already allow and My Tasks did not use: app versions that don't
- * know it show all of my tasks.
+ * know it show all of my tasks. The picked people (KD-90) are `assigneeIds`: who created the task or
+ * is assigned too. App versions before KD-90 leave the picked projects and people out, and those
+ * before KD-91 slice 4 show my tasks for "Waiting for my approval".
  */
 export function myTasksToQuery(o: MyTasksOptions, me: string): StoredQuery {
   return compact<StoredQuery>({
     sort: o.sort === DEFAULT_MY_TASKS.sort ? undefined : o.sort,
     creatorIds: o.show === 'created' ? [me] : undefined,
     mine: o.show === 'not_created' || undefined,
+    waitingForApproval: o.show === 'to_approve' || undefined,
     groupBy: o.group === 'project' ? 'project' : undefined,
     showCompleted: o.showCompleted || undefined,
+    projectIds: [...o.projectIds],
+    assigneeIds: [...o.personIds],
   });
+}
+
+function showOf(q: StoredQuery): MyTasksOptions['show'] {
+  if (q.waitingForApproval) return 'to_approve';
+  if (q.creatorIds?.length) return 'created';
+  return q.mine ? 'not_created' : 'mine';
 }
 
 export function queryToMyTasks(q: StoredQuery): MyTasksOptions {
   return {
-    show: q.creatorIds?.length ? 'created' : q.mine ? 'not_created' : 'mine',
+    show: showOf(q),
     group: q.groupBy === 'project' ? 'project' : 'due',
     sort: q.sort === 'priority' ? 'priority' : 'due',
     showCompleted: q.showCompleted === true,
+    projectIds: [...(q.projectIds ?? [])],
+    personIds: [...(q.assigneeIds ?? [])],
   };
 }
 
@@ -212,6 +230,7 @@ export function boardSummary(
     const name = ctx.tagName(id);
     if (name) parts.push(name);
   }
+  if (f.waitingForApproval) parts.push(APS.waiting);
   const completion = doneFilterLabel(f.categories);
   if (completion) parts.push(completion);
   const sortField = fieldIdOf(f.sort);
@@ -228,10 +247,19 @@ export function boardSummary(
   return clip(parts) || BS.savedFilters.defaultName;
 }
 
-export function myTasksSummary(o: MyTasksOptions, labels: Record<string, string>): string {
+export function myTasksSummary(
+  o: MyTasksOptions,
+  labels: Record<string, string>,
+  names?: { project(id: string): string | null; person(id: string): string },
+): string {
   const parts: string[] = [];
   if (o.show === 'created') parts.push(labels.created ?? '');
   if (o.show === 'not_created') parts.push(labels.notCreated ?? '');
+  if (o.show === 'to_approve') parts.push(labels.toApprove ?? '');
+  if (names) {
+    parts.push(o.projectIds.flatMap((id) => names.project(id) ?? []).join(', '));
+    parts.push(o.personIds.map((id) => names.person(id)).join(', '));
+  }
   if (o.group === 'project') parts.push(labels.byProject ?? '');
   if (o.sort === 'priority') parts.push(`${BS.savedFilters.sortedBy} ${labels.priority ?? ''}`);
   if (o.showCompleted) parts.push(labels.showCompleted ?? '');

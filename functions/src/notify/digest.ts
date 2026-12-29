@@ -6,8 +6,8 @@
  *   `people/{pid}.digestNextAt` = the next local summary time, or removed when
  *   the summary is off (on unless turned off, KD-42).
  * - `runDigest` (sendDigest, every 15 minutes): for each person whose time has
- *   come, count their open tasks due today or overdue and yesterday's unread
- *   Inbox rows; skip empty days; write the `daily_summary` row once per day
+ *   come, count their open tasks due today or overdue, the tasks that wait for
+ *   their approval (KD-91) and yesterday's unread Inbox rows; skip empty days; write the `daily_summary` row once per day
  *   (`digest_{date}`) and a quiet push; move `digestNextAt` to the next day.
  */
 /* eslint-disable @typescript-eslint/no-deprecated -- FCM registration tokens, as in ./service.ts. */
@@ -28,6 +28,8 @@ import {
   digestItemId,
   digestNextAt,
   digestPushText,
+  isMyTask,
+  isTaskComplete,
   planDigest,
   resolveDigest,
   resolveLocale,
@@ -37,6 +39,7 @@ import {
   type DigestTask,
   type PushData,
 } from '@karyavali/shared';
+import { approvalOf, completionOf, waitingForOf, waitsForApproval } from '../approval/plan';
 import { countUnread, pushToPerson, type PushSender } from './service';
 
 /** The next summary (ms) for this person and their stored prefs; null when off or not active. */
@@ -135,18 +138,41 @@ async function contentFor(
   timeZone: string,
   nowMs: number,
 ): Promise<DigestContent> {
-  const tasks = await db
+  const mine = db
     .collectionGroup(COL.tasks)
     .where('responsibleIds', 'array-contains', pid)
     .where('archived', '==', false)
     .where('deletedAt', '==', null)
     .where('statusCategory', 'in', ['open', 'in_progress'])
     .where('dueAt', '<=', Timestamp.fromMillis(digestDueCutoffMs(nowMs, timeZone)))
-    .limit(500)
-    .get();
+    .limit(500);
+  // KD-91: one query for all projects, however many they approve in.
+  const [tasks, asked] = await Promise.all([
+    mine.get(),
+    db.collectionGroup(COL.tasks).where('waitingFor', '==', pid).limit(500).get(),
+  ]);
   const list: DigestTask[] = [];
+  // KD-94: a finished task that waits for its approver is nothing left to do. Only projects of
+  // tasks with someone's part done, or that wait for this person, are read.
+  const finished = tasks.docs.filter((d) =>
+    isTaskComplete(completionOf(d.data()), (d.get('assigneeIds') ?? []) as string[]),
+  );
+  const projectOf = (d: DocumentSnapshot) => d.ref.parent.parent?.id ?? '';
+  const projectIds = [...new Set([...finished, ...asked.docs].map(projectOf))].filter(Boolean);
+  const projects = new Map(
+    projectIds.length
+      ? (await db.getAll(...projectIds.map((id) => db.collection(COL.projects).doc(id)))).map(
+          (p) => [p.id, p.data()] as const,
+        )
+      : [],
+  );
   for (const d of tasks.docs) {
     if (d.get('kind') === 'mirror') continue;
+    // KD-99: like My Tasks, not what I created elsewhere without assigning anyone. A subtask that is
+    // due counts here, although My Tasks shows it inside its parent.
+    const assigneeIds = (d.get('assigneeIds') ?? []) as string[];
+    if (!isMyTask({ projectId: projectOf(d), assigneeIds }, pid)) continue;
+    if (waitsForApproval(d.data(), approvalOf(projects.get(projectOf(d))))) continue;
     const due = d.get('dueAt') as unknown;
     if (!(due instanceof Timestamp)) continue;
     list.push({
@@ -156,6 +182,22 @@ async function contentFor(
       dueDate: (d.get('dueDate') as string | null | undefined) ?? null,
     });
   }
+  // Like My Tasks: nothing of an archived project. Due first; what has no due date last.
+  const dueMs = (d: DocumentSnapshot) => {
+    const due = d.get('dueAt') as unknown;
+    return due instanceof Timestamp ? due.toMillis() : Number.MAX_SAFE_INTEGER;
+  };
+  const approvals = asked.docs
+    .filter((d) => {
+      const project = projects.get(projectOf(d));
+      return (
+        !!project &&
+        project.archived !== true &&
+        waitingForOf(d.data(), approvalOf(project)) === pid
+      );
+    })
+    .sort((a, b) => dueMs(a) - dueMs(b))
+    .map((d) => (typeof d.get('title') === 'string' ? (d.get('title') as string) : ''));
   const { fromMs, toMs } = yesterdayRange(nowMs, timeZone);
   const unread = await db
     .collection(COL.people)
@@ -167,7 +209,7 @@ async function contentFor(
     .select('type')
     .get();
   const updates = unread.docs.filter((d) => d.get('type') !== 'daily_summary').length;
-  return planDigest({ tasks: list, unreadYesterday: updates, nowMs, timeZone });
+  return planDigest({ tasks: list, approvals, unreadYesterday: updates, nowMs, timeZone });
 }
 
 /** One person's summary. Returns the Inbox row id, or null when skipped. */
@@ -194,6 +236,7 @@ export async function sendDigestTo(
   const meta = {
     dueToday: content.dueToday,
     overdue: content.overdue,
+    ...(content.approvals ? { approvals: content.approvals } : {}),
     updates: content.updates,
     overdueTitles: content.overdueTitles,
     todayTitles: content.todayTitles,

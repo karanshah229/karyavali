@@ -125,20 +125,22 @@ describe('members', () => {
     expect(taskAccess(null, t, 'x')).toBe('none');
     // KD-77: assigned to a task above it; the higher right wins.
     const under = { ...t, inheritedIds: ['up', 'c'] };
-    expect(taskAccess(null, under, 'up')).toBe('read');
+    expect(taskAccess(null, under, 'up')).toBe('task_only');
+    expect(taskAccess('viewer', under, 'up')).toBe('task_only');
     expect(taskAccess(null, under, 'c')).toBe('task_only');
     expect(taskAccess('member', under, 'up')).toBe('full');
     expect(taskAccess(null, under, 'x')).toBe('none');
     expect(taskPermissions('task_only')).toEqual({
-      edit: false,
+      edit: true,
+      full: false,
       changeStatus: true,
       completeOwn: true,
       tickChecklist: true,
       comment: true,
       onlyOwnCompletion: true,
-      unassignSelf: true,
     });
-    expect(taskPermissions('read').comment).toBe(false);
+    expect(taskPermissions('full')).toMatchObject({ edit: true, full: true });
+    expect(taskPermissions('read')).toMatchObject({ edit: false, full: false, comment: false });
   });
 
   it('sortMembers: owner, members, viewers, pending last', () => {

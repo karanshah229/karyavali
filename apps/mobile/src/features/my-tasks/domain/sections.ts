@@ -1,18 +1,32 @@
+import { isMyTask, isTaskComplete, personalProjectId } from '@karyavali/shared';
+
 import { taskDueMs } from '@/data/dates';
 import { millis } from '@/data/mappers';
 import type { TaskDoc } from '@/data/types';
 import { addDays, dayDiff, dueState, formatDate, startOfDay } from '@/features/tasks/domain/dates';
+import {
+  countPicks,
+  involvedPeople,
+  matchesPicks,
+  NO_PICKS,
+  type Picks,
+} from '@/features/tasks/domain/project-people';
 import { priorityRank } from '@/features/tasks/domain/task-view';
 import { formatMonthYear } from '@/i18n/format';
 
 import { myTasksStrings as M } from '../strings';
 
-/** `not_created` (KD-76): tasks other people created and assigned to me. */
-export type ShowFilter = 'mine' | 'created' | 'not_created';
+/**
+ * `mine` (KD-99): assigned to me, or in my Personal project. `created`: also the tasks I created
+ * that nobody is assigned to. `not_created` (KD-76): tasks other people created and assigned to me. `to_approve` (KD-91): tasks
+ * that wait for my approval, whoever they are assigned to; the caller passes those as `tasks`.
+ */
+export type ShowFilter = 'mine' | 'created' | 'not_created' | 'to_approve';
 export type GroupBy = 'due' | 'project';
 export type SortBy = 'due' | 'priority';
 
-export type MyTasksOptions = {
+/** With the picked projects and people (KD-90); no picks = all. */
+export type MyTasksOptions = Picks & {
   show: ShowFilter;
   group: GroupBy;
   sort: SortBy;
@@ -24,6 +38,7 @@ export const DEFAULT_OPTIONS: MyTasksOptions = {
   group: 'due',
   sort: 'due',
   showCompleted: false,
+  ...NO_PICKS,
 };
 
 export type SectionTone = 'default' | 'overdue';
@@ -57,6 +72,8 @@ type Input = {
   lingering?: ReadonlySet<string>;
   /** Projects that are archived: their tasks never show in My Tasks (owner decision). */
   archivedProjects?: ReadonlySet<string>;
+  /** KD-94: finished, and someone else has to approve it. */
+  waitsForApprover?: (task: TaskDoc) => boolean;
   completedExpanded?: boolean;
   /** M2 "Waiting on others" section open. */
   waitingExpanded?: boolean;
@@ -64,6 +81,8 @@ type Input = {
   taskOnlyProjects?: ReadonlySet<string>;
   /** F-4a: collapsed sections ('overdue', 'no-date'): header with count, no rows. */
   collapsed?: ReadonlySet<string>;
+  /** Searching: a subtask that matches is its own row, also when its parent matches too. */
+  searching?: boolean;
 };
 
 /** Sections the user can fold (F-4a). */
@@ -93,11 +112,13 @@ export function matchesMyTasksSearch(
 
 /**
  * M2 "Waiting on others" (12.4.2, 12.15): an open Everyone completes task with 2+ assignees where
- * my part is done.
+ * my part is done and someone else's is not.
  */
 export function isWaitingOnOthers(t: TaskDoc, pid: string | null): boolean {
   if (!pid || t.statusCategory === 'done' || t.completion?.mode !== 'all') return false;
   const assignees = new Set(t.assigneeIds ?? []);
+  // Finished by all: it waits for its approver (`waitsForApprover`), who may be me.
+  if (isTaskComplete(t.completion, [...assignees])) return false;
   return assignees.size >= 2 && assignees.has(pid) && pid in (t.completion.doneBy ?? {});
 }
 
@@ -151,8 +172,92 @@ function pushSection(
     out.push({ type: 'task', key: `t:${key}:${task.projectId}/${task.id}`, task, section: key });
 }
 
-function showMatches(show: ShowFilter, createdByMe: boolean): boolean {
-  return show === 'mine' || createdByMe === (show === 'created');
+function showMatches(show: ShowFilter, task: TaskDoc, pid: string | null): boolean {
+  if (show === 'to_approve') return true;
+  if (show === 'mine') return isMyTask(task, pid);
+  return (task.creatorId === pid) === (show === 'created');
+}
+
+/**
+ * KD-99: a subtask is no row of its own while a task above it is in the list; it is seen in that
+ * task. An open subtask stays when only a finished task is above it.
+ */
+function withoutNested(tasks: readonly TaskDoc[], isOpen: (t: TaskDoc) => boolean): TaskDoc[] {
+  const shown = new Map(tasks.map((t) => [pinKey(t), t]));
+  return tasks.filter((t) => {
+    const above = [...(t.ancestorIds ?? []), ...(t.parentId ? [t.parentId] : [])];
+    return !above.some((id) => {
+      const parent = shown.get(`${t.projectId}/${id}`);
+      return !!parent && (isOpen(parent) || !isOpen(t));
+    });
+  });
+}
+
+/** The tasks My Tasks shows, by what they need, each part in its order. The same for every view. */
+function pickMyTasks(input: Input) {
+  const { pid, options, pinned } = input;
+  const lingering = input.lingering ?? new Set<string>();
+  const archivedProjects = input.archivedProjects ?? new Set<string>();
+  const isOpen = (t: TaskDoc) => t.statusCategory !== 'done' || lingering.has(t.id);
+  const matching = input.tasks.filter(
+    (t) =>
+      !archivedProjects.has(t.projectId) &&
+      showMatches(options.show, t, pid) &&
+      matchesPicks(t, options, involvedPeople),
+  );
+  // What waits for my approval is a job per task, so a subtask stays visible there.
+  const nest = !input.searching && options.show !== 'to_approve';
+  const shown = nest ? withoutNested(matching, isOpen) : matching;
+  const waiting = shown
+    .filter(
+      (t) =>
+        isOpen(t) &&
+        !lingering.has(t.id) &&
+        (isWaitingOnOthers(t, pid) || input.waitsForApprover?.(t) === true),
+    )
+    .sort(compare(options.sort));
+  const waitingIds = new Set(waiting.map((t) => t.id));
+  const open = shown.filter((t) => isOpen(t) && !waitingIds.has(t.id)).sort(compare(options.sort));
+  const done = shown
+    .filter((t) => !isOpen(t))
+    .sort((a, b) => (completedAt(b, pid) ?? 0) - (completedAt(a, pid) ?? 0));
+  return {
+    pinnedTasks: open.filter((t) => pinned.has(pinKey(t))),
+    rest: open.filter((t) => !pinned.has(pinKey(t))),
+    waiting,
+    done,
+  };
+}
+
+/** KD-68: a column of the My Tasks Board. Never empty. */
+export type ProjectColumn = { projectId: string; tasks: TaskDoc[] };
+
+/**
+ * The My Tasks Board (KD-68): one column per project with a task to show, my Personal project
+ * first, then A to Z. In a column: pinned, the rest in the chosen order, waiting on others, and
+ * with Completion "All" the completed ones.
+ */
+export function buildProjectColumns(input: Input): ProjectColumn[] {
+  const { pinnedTasks, rest, waiting, done } = pickMyTasks(input);
+  const byProject = new Map<string, TaskDoc[]>();
+  const all = [...pinnedTasks, ...rest, ...waiting, ...(input.options.showCompleted ? done : [])];
+  for (const t of all) {
+    const column = byProject.get(t.projectId);
+    if (column) column.push(t);
+    else byProject.set(t.projectId, [t]);
+  }
+  const personal = input.pid ? personalProjectId(input.pid) : null;
+  const name = (id: string) => input.projectNames[id] ?? '';
+  // Personal, then projects with a name, then ones this phone doesn't know (yet).
+  const rank = (id: string) => (id === personal ? 0 : name(id) ? 1 : 2);
+  return [...byProject]
+    .map(([projectId, tasks]) => ({ projectId, tasks }))
+    .sort(
+      ({ projectId: a }, { projectId: b }) =>
+        rank(a) - rank(b) ||
+        name(a).localeCompare(name(b), undefined, { sensitivity: 'base' }) ||
+        (a < b ? -1 : 1),
+    );
 }
 
 /**
@@ -161,25 +266,10 @@ function showMatches(show: ShowFilter, createdByMe: boolean): boolean {
  * per project when grouped by project.
  */
 export function buildMyTasks(input: Input): MyTasksItem[] {
-  const { pid, nowMs, options, pinned } = input;
-  const lingering = input.lingering ?? new Set<string>();
-  const archivedProjects = input.archivedProjects ?? new Set<string>();
-  const shown = input.tasks.filter(
-    (t) => !archivedProjects.has(t.projectId) && showMatches(options.show, t.creatorId === pid),
-  );
-  const isOpen = (t: TaskDoc) => t.statusCategory !== 'done' || lingering.has(t.id);
-  const waiting = shown
-    .filter((t) => isOpen(t) && !lingering.has(t.id) && isWaitingOnOthers(t, pid))
-    .sort(compare(options.sort));
-  const waitingIds = new Set(waiting.map((t) => t.id));
-  const open = shown.filter((t) => isOpen(t) && !waitingIds.has(t.id)).sort(compare(options.sort));
-  const done = shown
-    .filter((t) => !isOpen(t))
-    .sort((a, b) => (completedAt(b, pid) ?? 0) - (completedAt(a, pid) ?? 0));
+  const { pid, nowMs, options } = input;
+  const { pinnedTasks, rest, waiting, done } = pickMyTasks(input);
 
   const out: MyTasksItem[] = [];
-  const pinnedTasks = open.filter((t) => pinned.has(pinKey(t)));
-  const rest = open.filter((t) => !pinned.has(pinKey(t)));
   pushSection(out, 'pinned', M.sections.pinned, pinnedTasks);
 
   if (options.group === 'project') {
@@ -294,15 +384,26 @@ export function myTasksEmptyState(
   items: readonly MyTasksItem[],
   options: MyTasksOptions,
   searching = false,
-): 'firstRun' | 'allDone' | 'noneCreated' | 'noneFromOthers' | 'noMatch' | null {
+):
+  | 'firstRun'
+  | 'allDone'
+  | 'noneCreated'
+  | 'noneFromOthers'
+  | 'noneToApprove'
+  | 'noMatch'
+  | 'noneFiltered'
+  | null {
   if (items.some((i) => i.type === 'waiting')) return null;
   // A collapsed section (F-4a) still counts as content.
   if (items.some((i) => i.type === 'header')) return null;
   if (items.some((i) => i.type === 'task' && i.section !== 'completed')) return null;
-  if (tasks.length === 0) return 'firstRun';
+  if (tasks.length === 0) return options.show === 'to_approve' ? 'noneToApprove' : 'firstRun';
+  // KD-90: also while searching, as either can be what hides the tasks.
+  if (countPicks(options) > 0) return 'noneFiltered';
   if (searching) return 'noMatch';
   if (options.show === 'created') return 'noneCreated';
   if (options.show === 'not_created') return 'noneFromOthers';
+  if (options.show === 'to_approve') return 'noneToApprove';
   return 'allDone';
 }
 

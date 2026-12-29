@@ -3,6 +3,8 @@ import { CircleAlert, Copy, FolderInput, Layers } from 'lucide-react-native';
 import * as React from 'react';
 import { AccessibilityInfo, ActivityIndicator, Keyboard } from 'react-native';
 
+import { mayMoveOut } from '@karyavali/shared';
+
 import { Callout } from '@/components/callout';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { TestIds } from '@/constants/test-ids';
@@ -15,6 +17,7 @@ import {
 } from '@/data';
 import { useRouter } from '@/hooks/use-router';
 import { fmt } from '@/i18n';
+import { useAuthStore } from '@/stores/auth';
 
 import { CopySheet } from '../components/copy-sheet';
 import { ProjectPickerSheet } from '../components/project-picker-sheet';
@@ -49,7 +52,8 @@ type Input = {
 type MoveState =
   | { kind: 'idle' }
   | { kind: 'moving'; target: ProjectDoc }
-  | { kind: 'failed'; target: ProjectDoc };
+  /** `why`: this task or an open subtask is not mine to take (KD-94, KD-91). */
+  | { kind: 'failed'; target: ProjectDoc; why: string | null };
 
 /**
  * The M3 part of T3 for an ordinary task (ux-spec 12A.3, 12A.7, 12A.8, 12A.18): the ⋯ menu
@@ -79,7 +83,9 @@ export function useTaskM3(input: Input) {
     : 0;
 
   // Also with nowhere to go: T15 then says so (12A.3 empty state). A dead row said nothing (KD-2).
-  const canMove = live && canEdit;
+  // KD-94, KD-91: a task stays with whoever decides when it is done.
+  const pid = useAuthStore((s) => s.pid);
+  const canMove = live && canEdit && mayMoveOut(task, project, pid ?? '');
   const options: MenuOption[] = [];
   if (canMove)
     options.push({
@@ -124,7 +130,13 @@ export function useTaskM3(input: Input) {
       toProjectId: target.id,
     });
     if (!out.ok) {
-      setMove({ kind: 'failed', target });
+      const why =
+        out.code === 'needs_approver'
+          ? LS.move.needsApprover
+          : out.code === 'needs_photo'
+            ? LS.move.needsPhoto
+            : null;
+      setMove({ kind: 'failed', target, why });
       return;
     }
     setMove({ kind: 'idle' });
@@ -153,15 +165,19 @@ export function useTaskM3(input: Input) {
         icon={CircleAlert}
         className="mt-2"
         role="alert"
-        actions={[
-          {
-            label: LS.move.retry,
-            onPress: () => void runMove(move.target),
-            testID: TestIds.taskM3.moveRetry,
-          },
-        ]}
+        actions={
+          move.why
+            ? []
+            : [
+                {
+                  label: LS.move.retry,
+                  onPress: () => void runMove(move.target),
+                  testID: TestIds.taskM3.moveRetry,
+                },
+              ]
+        }
       >
-        {LS.move.failed}
+        {move.why ?? LS.move.failed}
       </Callout>
     ) : null;
 

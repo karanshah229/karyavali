@@ -46,7 +46,7 @@ const openTask = async (page) => {
   await page.getByTestId('task.screen').waitFor();
 };
 const setView = async (page, name) => {
-  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).filter({ visible: true }).click();
   await page.getByRole('dialog').getByText(name, { exact: true }).click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
 };
@@ -59,14 +59,31 @@ const sub = (pathname) => (page) => page.goto(`${page.kv.project}${pathname}`);
 /** Opens a sheet on top of another screen. */
 const then = (open, name) => async (page) => {
   await open(page);
-  await page.getByRole('button', { name }).first().click();
+  // Visible: a tab that was open before keeps its own Filter in the page.
+  await page.getByRole('button', { name }).filter({ visible: true }).first().click();
   await page.getByRole('dialog').first().waitFor();
 };
 
 /** "/" opens the tab used last, so My Tasks is chosen in the tab bar. */
 const myTasks = async (page) => {
   await page.goto(page.kv.url);
-  await page.getByRole('link', { name: 'My Tasks' }).filter({ visible: true }).first().click();
+  await page.getByRole('link', { name: 'My Tasks' }).filter({ visible: true }).first().click(); // The tab from before is gone, with its own Filter and Sort.
+  await page.getByTestId('my-tasks.filter-button').filter({ visible: true }).waitFor();
+};
+
+/** KD-68: My Tasks in the view with this name; the browser remembers it for the next screens. */
+const myTasksView = (name) => async (page) => {
+  await myTasks(page);
+  await page.getByTestId('my-tasks.more').filter({ visible: true }).click();
+  await page.getByRole('dialog').getByText(name, { exact: true }).click();
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+};
+
+/** KD-90: a Filter sheet with its Project choices open. */
+const projectChoices = (open) => async (page) => {
+  await then(open, /^Filter/)(page);
+  await page.getByTestId('filters.projects').filter({ visible: true }).click();
+  await page.locator('[data-testid^="filters.project-"]').first().waitFor();
 };
 
 /** O6 as a new account sees it; kept last in the list and answered after the round. */
@@ -117,9 +134,21 @@ const selectingIn = (list) => async (page) => {
 };
 
 const SCREENS = {
-  'my-tasks': myTasks,
-  'my-tasks-filter': then(myTasks, 'Filter'),
+  'my-tasks': myTasksView('List'),
+  'my-tasks-filter': then(myTasks, /^Filter/),
+  'my-tasks-filter-project': projectChoices(myTasks),
   'my-tasks-sort': then(myTasks, /^Sort/),
+  // KD-68: the View menu, the Board, and selecting on it.
+  'my-tasks-view-menu': then(myTasks, 'More'),
+  'my-tasks-board': myTasksView('Board'),
+  'my-tasks-board-select': async (page) => {
+    await myTasksView('Board')(page);
+    const cards = page.locator('[data-testid^="my-tasks.card-"]').filter({ visible: true });
+    await cards.first().click({ button: 'right' });
+    await page.getByTestId('task-menu.select').click();
+    await page.getByRole('dialog').first().waitFor({ state: 'detached' });
+    await page.getByTestId('bulk.count').filter({ visible: true }).waitFor();
+  },
   projects: route('/projects'),
   'projects-filter': then(route('/projects'), /^Filter/),
   'projects-sort': then(route('/projects'), /^Sort/),
@@ -127,9 +156,12 @@ const SCREENS = {
   'archived-projects': route('/archived-projects'),
   search: route('/search'),
   'search-filter': then(route('/search'), /^Filter/),
+  'search-filter-project': projectChoices(route('/search')),
   'search-sort': then(route('/search'), /^Sort/),
   inbox: route('/inbox'),
   settings: route('/profile'),
+  // KD-94: who approves in everything you own.
+  'account-approver': then(route('/profile'), /^Approver/),
   'edit-profile': route('/profile/edit'),
   appearance: route('/profile/appearance'),
   language: route('/profile/language'),
@@ -202,12 +234,25 @@ const SCREENS = {
     await selectingThen(page, 'bulk.export');
     await page.getByTestId('export.sheet').waitFor();
   },
+  // KD-89: one WhatsApp message for the ticked tasks.
+  'select-share': async (page) => {
+    await selectingThen(page, 'bulk.share');
+    await page.getByTestId('share.sheet').waitFor();
+  },
+  // KD-98: its templates (with a single task on the board, that task's own sheet).
+  'select-share-template': async (page) => {
+    await selectingThen(page, 'bulk.share');
+    await page.getByTestId('share.template-row').click();
+    await page.getByTestId('share.template-builtin-detailed').click();
+  },
   'project-menu': then(view('List'), 'More'),
   'project-filter': then(view('List'), 'Filter'),
   'project-sort': then(view('List'), /^Sort/),
   'project-settings': sub('/settings'),
   // KD-41 J5a: the Default assignee menu.
   'project-default-assignee': then(sub('/settings'), /^Default assignee/),
+  // KD-94: the Approver menu.
+  'project-approver': then(sub('/settings'), /^Approver/),
   statuses: sub('/statuses'),
   tags: sub('/tags'),
   fields: sub('/fields'),
@@ -238,6 +283,18 @@ const SCREENS = {
     await page.getByTestId('editor.heading').filter({ visible: true }).click();
     await page.getByTestId('editor.heading-levels').filter({ visible: true }).waitFor();
   },
+  // KD-91: "Add a photo to finish". The task keeps "Needs a photo" for the next round.
+  'task-photo': async (page) => {
+    await openTask(page);
+    const visible = (id) => page.getByTestId(id).filter({ visible: true });
+    if ((await visible('photo.row').count()) === 0) {
+      await visible('task.add-details').click();
+      await visible('task.add-details-photo').click();
+      await visible('photo.row').waitFor();
+    }
+    await visible('task.circle').click();
+    await visible('photo.sheet').waitFor();
+  },
   // Last: these put the account back into first-time setup until the round ends.
   'setup-language': setup('language'),
   'setup-notifications': setup('notifications'),
@@ -253,6 +310,8 @@ const failures = [];
 let checked = 0;
 
 async function check(page, screen, theme, size) {
+  // A page just loaded is empty until the session is known, which can take longer than the wait below.
+  await page.waitForFunction(() => document.body.innerText.trim() !== '');
   // Let data, fonts and the open animation settle.
   await page.waitForTimeout(1500);
   await page.screenshot({ path: path.join(out, `${screen}-${theme}-${size}.png`) });
@@ -306,7 +365,11 @@ try {
 
   const page = await signIn(context, server.url, 4);
   await page.getByRole('link', { name: 'Projects' }).click();
-  await page.getByRole('button', { name: /^Tour board/ }).click();
+  // The newest: every full run of the tour's data steps leaves one.
+  await page
+    .getByRole('button', { name: /^Tour board/ })
+    .first()
+    .click();
   await page.waitForURL(/\/project\//);
   page.kv = {
     url: server.url,

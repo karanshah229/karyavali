@@ -176,6 +176,51 @@ export function renderShareTemplate(body: string, values: ShareTemplateValues): 
   }
 }
 
+/** The fields a text uses, each once. */
+export function shareVariablesIn(text: string): ShareTemplateVariable[] {
+  const found = new Set<ShareTemplateVariable>();
+  for (const m of text.matchAll(TOKEN)) if (m[1] && isVariable(m[1])) found.add(m[1]);
+  return [...found];
+}
+
+export type ShareTemplateParts = {
+  /** Said once, before the tasks: the greeting and any opening words. May be empty. */
+  intro: string;
+  /** Written for each task. Empty when the body has no field of a task. */
+  task: string;
+  /** Said once, after the tasks. May be empty. */
+  outro: string;
+  /** `{name}` could not be taken out of the task's part, so it comes with each task. */
+  nameInTask: boolean;
+};
+
+/**
+ * Splits a body for a message about several tasks (KD-98), so that "Hi {name}," is said once. It
+ * looks at the fields, not at the words, so it works in any language:
+ * - The task's part runs from the first to the last line with a field of a task (any but `{name}`).
+ * - A line directly above or below, without a blank line between, belongs to the task too ("To
+ *   do:" over "{title}"), unless a line with `{name}` comes first: "Hi {name}," never does.
+ * - What is left at the top and at the end is said once.
+ * - `{name}` within the task's part stays there: a sentence can't be cut safely.
+ */
+export function splitShareTemplate(body: string): ShareTemplateParts {
+  const lines = body.replace(/\r\n?/g, '\n').split('\n');
+  const fields = lines.map(shareVariablesIn);
+  const ofTask = fields.map((f) => f.some((v) => v !== 'name'));
+  let start = ofTask.indexOf(true);
+  let end = ofTask.lastIndexOf(true);
+  if (start < 0) return { intro: body, task: '', outro: '', nameInTask: false };
+  const joins = (i: number) => !!lines[i]?.trim() && !fields[i]?.includes('name');
+  while (joins(start - 1)) start--;
+  while (joins(end + 1)) end++;
+  return {
+    intro: lines.slice(0, start).join('\n'),
+    task: lines.slice(start, end + 1).join('\n'),
+    outro: lines.slice(end + 1).join('\n'),
+    nameInTask: fields.slice(start, end + 1).some((f) => f.includes('name')),
+  };
+}
+
 /** Variable names in a body that the app does not know (shown as a hint in the editor). */
 export function unknownShareVariables(body: string): string[] {
   const unknown = new Set<string>();

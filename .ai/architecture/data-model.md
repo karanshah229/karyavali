@@ -63,6 +63,9 @@ Clients get another person's `displayName`, `avatarUrl`, `state` through a **pub
 | tags | map `tagId → {name, color}` | |
 | defaultCompletionMode | `any` \| `all` | default `any` |
 | defaultAssignee | string? | KD-41 Default assignee of new tasks: `creator` (whoever creates the task), a personId in `memberIds` (pending people too), or null / missing = none. Owner-written; rules check the person is in `memberIds` when it changes. `syncMemberIds` sets it to null in the same write when that person leaves or is removed. Changes go to the project History as `default_assignee_changed`. The T2 draft and T3 "Add subtask" apply it (owner 2026-12-24; copies, repeats, imports and templates don't) |
+| approver | string? | KD-94: the one person who takes tasks of this project into Done. A personId in `memberIds` (pending people too), `'none'` = no approver, or null / missing = as the Owner's account says. Owner-written. Not cleared when that person leaves: the Owner approves then. Changes go to the project History as `approver_changed` |
+| ownerApprover | string? | KD-94, server-written copy of the Owner's account setting. Missing = no approver; never null, which the rules would read as someone |
+| cannotApprove | personId[]? | KD-94, server-written: people in `memberIds` who can't approve now (Viewers, pending). For the app; the rules read the member document |
 | fieldDefs | map | custom fields (M4) |
 | archived | bool | A5 |
 | createdAt, updatedAt, lastModifiedBy | | |
@@ -94,11 +97,14 @@ Automation: `{trigger, conditions, actions, enabled}`.
 | tagIds | string[] | |
 | assigneeIds | personId[] | |
 | completion | `{mode: any\|all, doneBy: {personId: timestamp}}` | `any`: first completion finishes it; `all`: done when every assignee is in `doneBy` |
+| approver | string? | KD-94: the approver of this one task: a personId, `'none'`, or null / missing = same as the project. Written by the project's Owner, or by the creator while nobody above names one and they aren't assigned. Never on create: chosen right after |
+| approverBy | string? | KD-94: who chose `approver`. The creator may change only their own choice, not the Owner's |
+| sentBack | `{by, at, reason}?` | KD-94: the last time the approver sent it back (reason up to 500 characters). The server clears it when the task is done |
 | creatorId | personId | |
 | startAt, dueAt | timestamp? | |
 | parentId | taskId? | null = top level |
 | ancestorIds | taskId[] | for subtree queries; model allows any depth, UI shows 3 levels |
-| inheritedIds | personId[]? | KD-77: everyone assigned to a task above it (parent's `assigneeIds` + `inheritedIds`, sorted); absent = nobody. Gives reading only |
+| inheritedIds | personId[]? | KD-77: everyone assigned to a task above it (parent's `assigneeIds` + `inheritedIds`, sorted); absent = nobody. Gives the same rights as being assigned, except those listed under "Subtasks of an assigned task" |
 | checklist | `[{id, text, done}]` | embedded, no assignee |
 | fields | map `fieldId → value` | custom fields (M4) |
 | blockedByIds, openBlockerCount | | denormalised by Function from links; drives the Blocked badge |
@@ -125,7 +131,7 @@ Mirror rules (decided): holder can only move it between their own columns and co
 | Path | Fields | Milestone |
 |---|---|---|
 | `comments/{id}` | authorId, body, parentCommentId (threads), mentionIds, reactions `{emoji: personId[]}`, createdAt, editedAt, deletedAt | M2 |
-| `attachments/{id}` | uploaderId, storagePath, name, mime, size, createdAt | M2 |
+| `attachments/{id}` | uploaderId, storagePath, name, mime, size, createdAt, uploadedAt? (KD-91) | M2 |
 | `timeLogs/{id}` | personId, minutes, note, loggedAt | M3 |
 | `links/{id}` | type (`blocks`, `blocked_by`, `relates_to`, `clones`, `cloned_by`), otherProjectId, otherTaskId | M2 |
 | `audit/{eventId}` | see below | M0 |
@@ -148,7 +154,7 @@ Server time only (decided): offline edits appear at sync time.
 |---|---|---|
 | `devices/{deviceId}` | FCM token, platform | M2 |
 | `inbox/{id}` | type, taskRef, actorId, createdAt, readAt | M2 |
-| `prefs/main` | notification toggles, digest time | M2 |
+| `prefs/main` | notification toggles, digest time, `approver` (KD-94) | M2 |
 | `savedFilters/{id}` | name, query object | M2 |
 | `pins/{id}` | pinned project or task | M1 |
 | `phoneContacts/{deviceId}` | names of contacts on Karyavali, saved by each phone for the web app | K3 |
@@ -186,17 +192,27 @@ Assigning someone not in `memberIds` does **not** make them a member. They get t
 
 No new data. The Projects list adds the cards (`projectCards`) of open projects you are not in, each while a live task there is assigned to you. Per such project two listeners, `TASK_QUERIES.projectAssignedToMe` and `projectBelowMine` (`inheritedIds`), shared by the list and the project's screen (`corpus.ts`); each has a composite index (`assigneeIds` or `inheritedIds` CONTAINS, `archived`, `deletedAt`). The rules did not change: the project, its members and its History stay closed. The card alone does not decide, because it also names the creator of an unassigned task and follows an "Unassign me" only once the Function has run.
 
-### Subtasks of an assigned task  (KD-77, slice 1)
+### Subtasks of an assigned task  (KD-77)
 
-Someone assigned to a task may read all its subtasks, at every level, with their comments, attachments, relations, time entries and History. Each subtask carries `inheritedIds`; rules cannot look up a chain of parents, and a query can only be allowed by a field.
+Someone assigned to a task may read and edit it and all its subtasks, at every level, with their comments, attachments, relations, time entries and History. Each subtask carries `inheritedIds`; rules cannot look up a chain of parents, and a query can only be allowed by a field.
 
 | Who writes it | When |
 |---|---|
-| App (`buildNewTask`, `buildTaskCopy`) | On create while connected, from the parent it has, so the subtask shows at once. Offline it leaves the list to `onTaskWrite`: an old list would be refused, and so would every change queued behind the subtask. Rules (`inheritedOk`): only people assigned above it now, or project members; no list at all is fine (app 0.7.0). If refused, the app saves the subtask once more without the list. Never changed by the app after that |
+| App (`buildNewTask`, `buildTaskCopy`) | On create while connected, from the parent it has, so the subtask shows at once. Offline it leaves the list to `onTaskWrite`, but for the person's own name: an old list would be refused, and so would every change queued behind the subtask; without their own name someone outside the project would not see what they added, nor be allowed the changes they queue on it. Rules (`inheritedOk`): only people assigned above it now, or project members; no list at all is fine (app 0.7.0). If refused, the app saves the subtask once more without the list. Never changed by the app after that |
 | `onTaskWrite` | Works it out from the parent on every write of the subtask, and writes it to the direct children (also archived and deleted) when the people of a task or its place change; each child's own run passes it on |
 | `moveTask`, repeats, import | With the tasks they write. A moved task leaves the people above it behind; tombstones keep the list, so an open subtask follows the move |
 
-It gives `read` (`taskAccess`), nothing else: no change, comment, time entry, Linked task or relation (`isOnTaskDoc` in the rules leaves it out), and it is left out of `responsibleIds`, `projectCards.accessIds`, presence access lists, the collection-group rule, exports of a project and notifications (Export of selected tasks takes them, KD-64). The one exception: a mention on the subtask reaches them. Existing subtasks: `functions/scripts/inherited-backfill.mjs` (`npm run inherited:backfill`, dry run unless `--write`), after the functions are deployed.
+**What an assignee may change** (rules `assigneeEdit`, `assigneeCreates`; shared `taskPermissions().edit`; `full` = Owners and Members). An assignee is anyone in `assigneeIds` or `inheritedIds`, a Viewer or someone outside the project too.
+
+| Allowed | Refused |
+|---|---|
+| Title, notes, dates, priority, tags, checklist, status, order | `projectId`, `parentId`, `inheritedIds`, `recurrence`, `fields`, `cover`, relations |
+| `assigneeIds`, with `responsibleIds` following it | `completion.mode`, someone else's part in `completion.doneBy` |
+| Archive, unarchive, soft delete | Restore; any other change of an archived task |
+| A plain subtask below such a task | A task at the top, a Linked task, a subtask elsewhere |
+| A new due date for a repeating task | Removing the due date of a repeating task |
+
+The names in the People picker need no new access: `memberIds` is on the project card, and names are in `peoplePublic`. The member list and roles stay closed. `inheritedIds` alone gives no time entry, Linked task or relation (`isOnTaskDoc` in the rules leaves it out), and it is left out of `responsibleIds`, `projectCards.accessIds`, presence access lists, the collection-group rule, exports of a project and notifications (Export of selected tasks takes them, KD-64). The one exception: a mention on the subtask reaches them. Existing subtasks: `functions/scripts/inherited-backfill.mjs` (`npm run inherited:backfill`, dry run unless `--write`), after the functions are deployed.
 
 ## Additions from the UX spec (2026-11-29)
 
@@ -255,11 +271,11 @@ M2a (shared work) as built and deployed to `karyavali-dev`. Write contracts live
 
 ### Project History (`projects/{p}/audit/{eventId}`, E26)
 
-Same envelope as task History. Types: `member_added`, `member_role_changed`, `member_joined`, `member_removed` (`meta.unassignedCount`), `member_left`, `owner_transferred`, `default_completion_changed`, `default_assignee_changed` (KD-41; old / new = `creator`, a personId or null; not written when the server clears it because that person left). Readable by members; server-written only.
+Same envelope as task History. Types: `member_added`, `member_role_changed`, `member_joined`, `member_removed` (`meta.unassignedCount`), `member_left`, `owner_transferred`, `default_completion_changed`, `approver_changed` (KD-94; old / new = a personId, `'none'` or null; `meta.account` when it follows from the Owner's account), `default_assignee_changed` (KD-41; old / new = `creator`, a personId or null; not written when the server clears it because that person left). Readable by members; server-written only.
 
 ### Project cards (`projectCards/{projectId}`, E13)
 
-Function-maintained projection `{name, key, color, avatar, columns, tags, deletedColumns, archived, personal, ownerId, memberIds, taskAccessIds, accessIds, updatedAt}`. `taskAccessIds` = non-members who are responsible or assigned on a live task; `accessIds` = members + taskAccessIds. Readable when `pid in accessIds`; never client-writable. Kept by `onProjectWrite` (card fields), `onTaskWrite` (people whose assignment changed) and `onMemberWrite`. The project document itself stays members-only. Cards are created on the next write of a project (no backfill was needed: no task-only access existed before M2).
+Function-maintained projection `{name, key, color, avatar, columns, tags, deletedColumns, archived, personal, ownerId, memberIds, approver, ownerApprover, cannotApprove, taskAccessIds, accessIds, updatedAt}`. `taskAccessIds` = non-members who are responsible or assigned on a live task; `accessIds` = members + taskAccessIds. Readable when `pid in accessIds`; never client-writable. Kept by `onProjectWrite` (card fields), `onTaskWrite` (people whose assignment changed) and `onMemberWrite`. The project document itself stays members-only. Cards are created on the next write of a project (no backfill was needed: no task-only access existed before M2).
 
 ### Assignees and completion
 
@@ -268,6 +284,38 @@ Function-maintained projection `{name, key, color, avatar, columns, tags, delete
 - `onTaskWrite` completion resolution: when a write changes completion, assignees or mode (and not the status), and the completion is now complete but the task is not in a Done status, the Function moves it to the first Done status with `serverNote {code: 'completed_by_all'}`. History: `status_moved` with `meta.reason: completed_by_all`, actor = the person whose write completed it. It never moves a task out of Done.
 - A move into Done in "Everyone completes" before every part is marked records `meta.forced: true, doneCount, total` on `status_moved`. `completed_by` / `completion_undone` meta now carry `mode, done, total`.
 - `serverNote.code` is now `parent_cycle | completed_by_all | member_removed`.
+
+### Approver (KD-94)
+
+- **Who:** `approverOf(task, project)` in `packages/shared/src/approver.ts`: task, then project, then `ownerApprover`; the nearest that says something wins, `'none'` included. `decidingApprover` gives the project's Owner while the named person can't approve (not a member, a Viewer, pending).
+- **Waiting is not a state of its own.** A task waits when its completion is complete by its mode, it has an approver and it is not in a Done status (`isWaitingForApproval`). Everyone else finishes by writing their own `doneBy`; `planCompletionResolution` doesn't move the task to Done then.
+- **Rules:** entering a done `statusCategory` is for `mayFinish` on the task and project as they were before the write; `sentBack` too. Creating a task straight in Done is checked the same way. The approver can't be chosen while creating: with those checks too, the fullest task would be over the limit of 1,000 expressions.
+- **`onTaskWrite`** puts a task back that someone who isn't the approver got into a Done status under another type, or into a deleted one whose tasks go to such a status (no History, no notifications), clears `sentBack` when the task is done, and clears all parts when a task with an approver leaves Done.
+- **A changed approver** (chosen, or the person joined, left or got another role) is settled by `approval/service.ts` `settleApprover`: waiting tasks go to whoever approves now, in one Inbox row, or become done when nobody does. `cannotApprove` is kept by `syncMemberIds`; missing means nobody is noted yet.
+- **The account setting** is `people/{pid}/prefs/main.approver` (`setAccountApprover`; null = nobody), private to that person. `approval/account.ts` copies it to `ownerApprover` of every project they own, 100 projects and their cards per write (each write makes the Owner's phone read its whole lists again), reading the setting in the same transaction, so the last event to run leaves the right value: `onPrefsWrite` when it changes, `onProjectWrite` for a new project however it was made, and `transferOwnership` and account deletion with the new Owner's setting in the same write. History gets `approver_changed` with `meta.account`, unless the project has its own choice. The person named gets one `approver_changed` row for all projects (`meta.projectCount`), besides those of projects where tasks wait. A change of number (`reassignPerson`) and a deleted account are carried through; the latter needs the collection group index on `prefs.approver`. Those server changes leave `prefs.updatedAt` as it is when the person did not make them, so that they are told.
+- **Copies and repeats** keep the task's own choice. Exception: subtasks copied along by a single Make a copy follow the project, because the app doesn't say what each was copied from (copying in bulk keeps theirs). In another project it is dropped: that project's approver counts.
+- **Moving to another project** is refused (`moveTask`, bulk) except for the approver and the project's Owner. Rule actions that would finish a task are skipped with `needs_approval`.
+- **History:** task `approver_changed`, `sent_back`, `completed_by` with `meta.waitingFor`, `status_moved` with `meta.approved`. Project `approver_changed`.
+- **Inbox:** `approval_asked`, `approval_asked_tasks`, `approver_changed` (Assignments switch), `sent_back` (Status switch); `completed` and `completed_tasks` with `meta.approved`. Reminders leave waiting tasks out; the daily summary and Nudge turn to the approver (below).
+
+### Finding what waits (KD-91)
+
+- **`tasks.waitingFor`** (server-only person id; absent when the task waits for nobody, is archived or deleted) is there only to find tasks: one collection-group query `waitingFor == me` instead of one per project. `completion.doneBy` stays the truth, and every reader checks the task again with `waitingApprover(task, project)`, so a value that is late shows nothing wrong.
+- **Kept by** `onTaskWrite` (with the other derived fields) and `settleApprover` when who approves changes, or when a project first notes who can't approve. Not in History, no notifications. Tasks that waited before: `functions/scripts/waiting-backfill.mjs`, once after the release of the Functions.
+- **Rules:** clients can't write it; the group read of tasks also accepts `waitingFor == me`.
+- **Used by** the daily summary (`meta.approvals`, at most 500 read) and one listener in My Tasks, only while "Waiting for my approval" is chosen. The filter in a project works on the tasks already there and doesn't need the field.
+- **Nudge:** `nudgeTargets` gives the approver of a waiting task. `nudged` and `nudged_tasks` have `meta.toApprove` when all tasks in the row wait for the reader; a list with any of them has `taskList: true`.
+- **Saved filters:** `query.waitingForApproval` (project and My Tasks).
+
+### Needs a photo (KD-91)
+
+- **Fields:** task `needsPhoto` (bool; also written on copies and repeats, never on a task created in Done) and `completion.photos` `{personId: attachmentId}`; attachment `uploadedAt`.
+- **`doneBy` stays the truth.** Someone finishes by writing the attachment and their `completion.photos` entry in one batch, which works offline. After the upload their phone sets `uploadedAt`; `onAttachmentWrite` checks that the file is in Storage and adds their `doneBy` as their change. From there everything is as without a photo: Done, or the approver is asked. **Waiting for the photo** is an entry in `photos` without one in `doneBy`; it is not stored.
+- **Who may go without** (`mayFinishWithoutPhoto` in `packages/shared/src/photos.ts`): the deciding approver; without one the project's Owner, and the creator while they are an Owner or Member and not assigned (here or above). The same Owner and creator have the switch; a creator who is assigned can only turn it on.
+- **Rules:** for everyone else `doneBy` can't grow and Done can't be entered while `needsPhoto` is on, judged on the task before the write. A `photos` entry is the writer's own, and names an image of this task that they add in the same save.
+- **Server** (`functions/src/photos`): a deleted photo opens that part again, unless the task is done. A part taken back, or a reopened task, drops its photo: the next time takes a new one. Turning the switch off finishes whoever was waiting for an upload. A photo that arrives on a task that is done changes nothing.
+- **Skipped:** completing or moving to Done in bulk (`needs_photo`) and rule actions (`needs_photo`). **Moving to another project** is for who may go without a photo, and the Owner.
+- **History:** `field_changed` with field `needsPhoto`; `status_moved` with `meta.noPhoto` when a photo was missing.
 
 ### Subtask counts (E14)
 
@@ -388,7 +436,7 @@ M2b (reach) backend as built. Contracts live in `packages/shared/src/{notificati
 
 ### Saved filters (E33)
 
-`savedFilters/{id}` `{name (1–60), scope: project|my_tasks|projects, projectId (project scope only), query (≤ 20 keys), order? (int 0–1000, the user's order in the place; absent on filters saved before D12/D13, which sort first by createdAt), createdAt, updatedAt}`. `projects` is the Projects list's saved views (F-5k). Rules validate shape and owner; 10 per place and unique names are enforced by `buildSavedFilter` / `renameSavedFilter` (`canSaveFilter`, `savedFilterNameTaken`).
+`savedFilters/{id}` `{name (1–60), scope: project|my_tasks|projects, projectId (project scope only), query (≤ 20 keys), order? (int 0–1000, the user's order in the place; absent on filters saved before D12/D13, which sort first by createdAt), createdAt, updatedAt}`. `projects` is the Projects list's saved views (F-5k). My Tasks (KD-90): `projectIds` = in any of these projects; `assigneeIds` = created by, or assigned to, any of these people; app versions before KD-90 ignore both. Rules validate shape and owner; 10 per place and unique names are enforced by `buildSavedFilter` / `renameSavedFilter` (`canSaveFilter`, `savedFilterNameTaken`).
 
 ### Number change (`reassignPerson`, L7)
 
@@ -477,6 +525,7 @@ RTDB key `presenceKey(projectId, taskId)` = `{projectId}__{taskId}` (project-sco
 | `tasks` field override `source.taskId`, `source.projectId` (+ collection-group ascending) | Linked tasks of an original / of a project |
 | `pins` field override `taskId` (+ collection-group ascending) | pins move with a moved task |
 | `tasks` (group): `responsibleIds` CONTAINS, `archived`, `deletedAt`, `statusCategory`, `dueAt` | daily summary |
+| `tasks` field override `waitingFor` (+ collection-group ascending) | what waits for one approver (KD-91) |
 | `inbox`: `readAt`, `createdAt` | daily summary "updates yesterday" |
 | `timeLogs`: `workDate` desc, `createdAt` desc | T20 entries (`M3_SUB_QUERIES.timeLogs`) |
 
@@ -602,7 +651,7 @@ Kept: tasks, comments, reactions, attachments, time logs and History they wrote 
 | `audit` | as parent task | **none** (Functions only) |
 | `inbox`, `devices`, `prefs`, `savedFilters`, `pins`, `groups` | owner | owner |
 
-**The limit of 1,000 expressions.** The emulator counts them per written document, also in a save of 100 (KD-48 batches). Every call, operator, literal and `.` counts, and a refusal for this reason looks like any other. So the task rules read a field once (`let`), check the role before anything else for editors, and check the changed fields before the whole task for assignees. Room left on the fullest task (50 people, both days, a weekly repeat that ends after some times), measured 2026-12-25: a Member's change about 170 to 200, an assignee's status or completion about 150 to 170, creating a task about 90, a copy about 60, one from a template about 45. Measure again when adding to them; `firestore.inherited.rules.test.ts` ("limits") fails when a write goes over.
+**The limit of 1,000 expressions.** The emulator counts them per written document, also in a save of 100 (KD-48 batches). Every call, operator, literal and `.` counts, and a refusal for this reason looks like any other. So the task rules read a field once (`let`), check the role before anything else for editors, and check the changed fields before the whole task for assignees. Room left on the fullest task (50 people, both days, a weekly repeat that ends after some times), measured 2026-12-25: a Member's change about 170 to 200, an assignee's status or completion about 150 to 170, creating a task about 90, a copy about 60, one from a template about 45. Measure again when adding to them; `firestore.inherited.rules.test.ts` ("limits") fails when a write goes over. Owners and Members: the repeat, the longest check, is only looked at when it changes (KD-91). With the approver (KD-94) and the photo (KD-91, `firestore.photo.rules.test.ts`) all of these still fit, also 100 at once and creating straight in Done (`firestore.approver.rules.test.ts`, "limits"); a copy below another task would not, and the app never makes one.
 
 ## Cloud Functions
 

@@ -110,6 +110,14 @@ export const fr: Translation<BulkStrings> = {
     too_many_peopleOne: '{n} est ignorée : elle aurait plus de 10 personnes.',
     no_due_date: '{n} sont ignorées : elles n’ont pas d’échéance.',
     no_due_dateOne: '{n} est ignorée : elle n’a pas d’échéance.',
+    repeats:
+      '{n} sont ignorées : elles se répètent, et seuls les propriétaires et les membres peuvent retirer leur échéance.',
+    repeatsOne:
+      '{n} est ignorée : elle se répète, et seuls les propriétaires et les membres peuvent retirer son échéance.',
+    members_only:
+      '{n} sont ignorées : seuls les propriétaires et les membres de leur projet peuvent les déplacer.',
+    members_onlyOne:
+      '{n} est ignorée : seuls les propriétaires et les membres de son projet peuvent la déplacer.',
     too_many_tags: '{n} sont ignorées : elles auraient plus de 50 tags.',
     too_many_tagsOne: '{n} est ignorée : elle aurait plus de 50 tags.',
     done: '{n} sont ignorées : elles sont terminées.',
@@ -118,6 +126,16 @@ export const fr: Translation<BulkStrings> = {
     nobody_to_nudgeOne: '{n} est ignorée : personne d’autre ne doit la terminer.',
     nudged_today: '{n} sont ignorées : vous avez déjà relancé aujourd’hui.',
     nudged_todayOne: '{n} est ignorée : vous avez déjà relancé aujourd’hui.',
+    needs_approver:
+      '{n} sont ignorées : seuls la personne qui les approuve ou le propriétaire peuvent les déplacer vers un autre projet.',
+    needs_approverOne:
+      "{n} est ignorée : seuls la personne qui l'approuve ou le propriétaire peuvent la déplacer vers un autre projet.",
+    needs_photo: '{n} sont ignorées : elles nécessitent une photo. Terminez-les une par une.',
+    needs_photoOne: '1 est ignorée : elle nécessite une photo. Terminez-la séparément.',
+    photo_owner:
+      '{n} sont ignorées : elles nécessitent une photo, donc seuls la personne qui les a créées ou le propriétaire peuvent les déplacer vers un autre projet.',
+    photo_ownerOne:
+      "1 est ignorée : elle nécessite une photo, donc seuls la personne qui l'a créée ou le propriétaire peuvent la déplacer vers un autre projet.",
   },
   stopsRepeat: '{n} se répètent. Sans échéance, elles ne se répètent plus.',
   stopsRepeatOne: '{n} se répète. Sans échéance, elle ne se répète plus.',
@@ -133,6 +151,8 @@ export const fr: Translation<BulkStrings> = {
     'Pour {n}, d’autres n’ont pas encore fait leur part. Elles seront terminées pour tout le monde.',
   forEveryoneOne:
     'Pour {n}, d’autres n’ont pas encore fait leur part. Elle sera terminée pour tout le monde.',
+  forApproval: '{n} ne seront pas encore terminées : une approbation est demandée.',
+  forApprovalOne: '{n} ne sera pas encore terminée : une approbation est demandée.',
   result: {
     saving: 'Enregistrement : {done} tâches sur {n}',
     changed: '{n} tâches modifiées',
@@ -165,6 +185,9 @@ export const fr: Translation<BulkStrings> = {
       linked_task: 'c’est une tâche liée',
       project_archived: 'son projet est archivé',
       target_archived: 'l’autre projet est archivé',
+      needs_approver: "seuls la personne qui l'approuve ou le propriétaire peuvent la déplacer",
+      needs_photo:
+        "elle nécessite une photo, donc seuls la personne qui l'a créée ou le propriétaire peuvent la déplacer",
       moved: 'elle a déjà été déplacée',
       no_access: 'vous ne pouvez pas l’ouvrir',
       already_here: 'ce projet l’affiche déjà',

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, first-time setup, a project, tasks, mouse
- * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign, KD-60: Due date, Priority, Tags, Pin, KD-61: Nudge, KD-62: the question of Move to project, KD-63: the sheets of Make a copy and Show in another project, KD-64: the sheet of Export; `KV_OLD_FUNCTIONS=1` answers `nudgeTasks` itself, for a project without it; `KV_OLD_RULES=1` leaves out saving many at once and a subtask of an assigned task (KD-77), for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, Repeat (KD-86), notes
+ * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign, KD-60: Due date, Priority, Tags, Pin, KD-61: Nudge, KD-62: the question of Move to project, KD-63: the sheets of Make a copy and Show in another project, KD-64: the sheet of Export; `KV_OLD_FUNCTIONS=1` answers `nudgeTasks` itself, for a project without it; `KV_OLD_RULES=1` leaves out saving many at once and a subtask of an assigned task (KD-77), for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, Repeat (KD-86), My Tasks as a Board (KD-68), notes
  * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, photo viewer (KD-55), PDF in the viewer (KD-33), search, reload, history (Back), archive
  * and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
@@ -295,7 +295,7 @@ try {
   });
   await step('Default assignee: a new task starts with whoever creates it (KD-41)', async () => {
     const setDefault = async (option, shown) => {
-      await page.getByRole('button', { name: 'More', exact: true }).click();
+      await page.getByRole('button', { name: 'More', exact: true }).filter(visible).click();
       await id('project.menu-settings').click();
       await id('project-settings.default-assignee').click();
       await id(`project-settings.default-assignee-${option}`).click();
@@ -342,7 +342,7 @@ try {
   await step(
     'Nudge everyone: in the project menu, dimmed with nobody to nudge (KD-49)',
     async () => {
-      await page.getByRole('button', { name: 'More', exact: true }).click();
+      await page.getByRole('button', { name: 'More', exact: true }).filter(visible).click();
       const item = id('project.menu-nudge-everyone');
       await item.waitFor();
       // Every task here is assigned to You only: nobody else to remind.
@@ -364,7 +364,7 @@ try {
     await id('project.screen').waitFor();
   });
   await step('switch to the board', async () => {
-    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).filter(visible).click();
     await dialog().getByText('Board', { exact: true }).click();
     await card('Alpha').waitFor();
     await dialog().waitFor({ state: 'detached' });
@@ -400,7 +400,7 @@ try {
       n,
     );
   const showView = async (name) => {
-    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).filter(visible).click();
     await dialog().getByText(name, { exact: true }).click();
     await dialog().waitFor({ state: 'detached' });
   };
@@ -768,6 +768,67 @@ try {
       }
       assert.equal(await page.getByText("couldn't be changed").count(), 0);
     });
+  // ---------- KD-89: Share on WhatsApp ----------
+  await step('ticked tasks go in one WhatsApp message per person (KD-89)', async () => {
+    const ravi = () => dialog().getByRole('checkbox', { name: /^Ravi Contact/ });
+    // Never opens WhatsApp: only the links count.
+    const links = [];
+    await context.route(/wa\.me|whatsapp\.com/, (route) => {
+      links.push(new URL(route.request().url()));
+      return route.fulfill({ contentType: 'text/html', body: 'stopped by the test' });
+    });
+    await tick(['Alpha', 'Beta']);
+    await act('assign');
+    await id('people-picker.sheet').waitFor();
+    await ravi().click();
+    await id('people-picker.done').click();
+    await text('Changed 2 tasks').waitFor();
+    await tick(three);
+    await act('share');
+    await id('share.sheet').waitFor();
+    await dialog()
+      .getByText(/^1 task has nobody else assigned/)
+      .waitFor();
+    await dialog()
+      .getByRole('checkbox', { name: /^Ravi Contact.*2 tasks/ })
+      .waitFor();
+    await page.waitForTimeout(300);
+    await shot('share-many');
+    // KD-98: a template for this share only.
+    const template = (name) => dialog().getByRole('button', { name: `Template, ${name}` });
+    await template('Simple list').click();
+    await id('share.template-builtin-detailed').click();
+    await template('Detailed').waitFor();
+    await id('share.preview')
+      .getByText(/Status: /)
+      .waitFor();
+    await page.waitForTimeout(300);
+    await shot('share-many-template');
+    await id('share.cancel').click();
+    await dialog().waitFor({ state: 'detached' });
+    await selected(3);
+    await act('share');
+    await template('Simple list').click();
+    await id('share.template-builtin-detailed').click();
+    await id('share.send').getByText('Send to Ravi Contact').click();
+    await page.waitForTimeout(1500);
+    assert.equal(links.length, 1, `${links.length} chats opened`);
+    const message = links[0].searchParams.get('text');
+    assert.match(message, /Alpha/);
+    assert.match(message, /Beta/);
+    assert.doesNotMatch(message, /Gamma/, 'Ravi got a task that is not theirs');
+    assert.equal(message.match(/Hi Ravi Contact,/g)?.length, 1, 'one greeting');
+    assert.equal(message.match(/Status: /g)?.length, 2, 'the template for each task');
+    for (const p of context.pages()) if (p !== page) await p.close();
+    await context.unroute(/wa\.me|whatsapp\.com/);
+    await page.goto(projectUrl);
+    // As they were.
+    await tick(['Alpha', 'Beta']);
+    await act('unassign');
+    await ravi().click();
+    await id('bulk.unassign-done').click();
+    await text('Changed 2 tasks').waitFor();
+  });
   // ---------- KD-61: Nudge ----------
   await step('nudge one task, then several: the one from today is left out (KD-61)', async () => {
     const ravi = () => dialog().getByRole('checkbox', { name: /^Ravi Contact/ });
@@ -1564,6 +1625,89 @@ try {
     await page.getByText(project).filter(visible).first().waitFor({ timeout: 60_000 });
     await shot('search');
   });
+  // "Zeta" is assigned to me and has the subtask "Zeta part", which is too.
+  await step('My Tasks as a Board: a column per project (KD-68)', async () => {
+    const mine = page.locator('[data-testid^="my-tasks.column-"]').filter({
+      has: page.getByRole('heading', { name: new RegExp(`^${project}`) }),
+    });
+    const zeta = mine
+      .locator('[data-testid^="my-tasks.card-"]')
+      .filter({ has: page.getByText('Zeta', { exact: true }) });
+    const choose = async (name) => {
+      await id('my-tasks.more').click();
+      await dialog().getByText(name, { exact: true }).click();
+      await dialog().waitFor({ state: 'detached' });
+    };
+    // One project, so its column is on screen however many this test user has.
+    const onlyThisProject = async () => {
+      await id('my-tasks.filter-button').click();
+      await id('filters.projects').click();
+      const search = id('filters.projects-search');
+      const option = page
+        .locator('[data-testid^="filters.project-"]')
+        .filter({ hasText: project })
+        .filter(visible);
+      await option.or(search).first().waitFor();
+      if (await search.count()) await search.fill(project);
+      await option.click();
+      await id('filters.show').click();
+      await dialog().waitFor({ state: 'detached' });
+    };
+    await page.goto(server.url);
+    await page.getByRole('navigation').getByRole('link', { name: 'My Tasks', exact: true }).click();
+    await id('my-tasks.list').waitFor();
+    await id('my-tasks.more').click();
+    await dialog().getByText('Board', { exact: true }).waitFor();
+    assert.equal(await dialog().getByText('Table', { exact: true }).count(), 0);
+    await shot('my-tasks-view-menu');
+    await dialog().getByText('Board', { exact: true }).click();
+    await dialog().waitFor({ state: 'detached' });
+    await id('my-tasks.board').waitFor();
+    await shot('my-tasks-board');
+    await onlyThisProject();
+    await zeta.waitFor();
+    assert.match(await zeta.getAttribute('aria-label'), new RegExp(`^Zeta\\. .*${project}$`));
+    // KD-99: the subtask is seen in its parent, as in List; searching finds it.
+    if (!process.env.KV_OLD_RULES) {
+      const part = mine.getByText('Zeta part', { exact: true });
+      assert.equal(await part.count(), 0, 'the subtask has a card of its own');
+      await id('my-tasks.search-input').fill('Zeta part');
+      await part.waitFor();
+      await id('my-tasks.search-input').fill('');
+      await part.waitFor({ state: 'detached' });
+    }
+    // The view stays after a reload; the keyboard opens a card, right-click its menu.
+    await page.reload();
+    await zeta.waitFor();
+    await zeta.focus();
+    await page.keyboard.press('Enter');
+    await id('task.screen').waitFor();
+    await page.goBack();
+    await zeta.click({ button: 'right' });
+    await id('task-menu.select').click();
+    await selected(1);
+    assert.equal(await zeta.getAttribute('aria-pressed'), 'true');
+    await shot('my-tasks-board-select');
+    await bulk('stop').click();
+    // "Add task" opens New task in this project; leaving it empty writes nothing.
+    await mine.getByRole('button', { name: `Add task to ${project}` }).click();
+    await id('new-task.screen').waitFor();
+    await id('new-task.screen').getByText(project).first().waitFor();
+    await page.goBack();
+    await zeta.waitFor();
+    await page.setViewportSize(VIEWPORTS.narrow);
+    await page.locator('[data-testid^="my-tasks.strip-"]', { hasText: project }).waitFor();
+    await zeta.waitFor();
+    await shot('my-tasks-board-narrow');
+    await page.setViewportSize(VIEWPORTS.wide);
+    // Leave My Tasks as it was.
+    await id('my-tasks.filter-button').click();
+    await id('filters.reset').click();
+    await id('filters.show').click();
+    await dialog().waitFor({ state: 'detached' });
+    await choose('List');
+    await id('my-tasks.list').waitFor();
+  });
   await step('narrow window: bottom bar and sheet', async () => {
     await page.setViewportSize(VIEWPORTS.narrow);
     await page.waitForTimeout(500);
@@ -1622,6 +1766,41 @@ try {
       await page
         .getByRole('button', { name: new RegExp(`^${project}`) })
         .waitFor({ state: 'detached' });
+    }).catch(() => (failed = true));
+  if (page && !failed)
+    await step('a slow start keeps the person signed in (KD-95)', async () => {
+      // Firebase gives up on the browser's storage after two tries of 2.5 seconds; here it takes 7, once.
+      const slow = await page.context().newPage();
+      await slow.addInitScript(() => {
+        if (sessionStorage.getItem('test.slow')) return;
+        sessionStorage.setItem('test.slow', '1');
+        let until = 0;
+        const success = Object.getOwnPropertyDescriptor(IDBRequest.prototype, 'onsuccess');
+        const add = EventTarget.prototype.addEventListener;
+        const late = (fn) => {
+          until ||= Date.now() + 7000;
+          return function (event) {
+            setTimeout(() => fn.call(this, event), Math.max(0, until - Date.now()));
+          };
+        };
+        IDBOpenDBRequest.prototype.addEventListener = function (type, fn, options) {
+          return add.call(this, type, type === 'success' ? late(fn) : fn, options);
+        };
+        Object.defineProperty(IDBOpenDBRequest.prototype, 'onsuccess', {
+          configurable: true,
+          get: success.get,
+          set(fn) {
+            success.set.call(this, fn && late(fn));
+          },
+        });
+      });
+      let welcome = false;
+      slow.on('framenavigated', (f) => (welcome ||= f.url().endsWith('/welcome')));
+      await slow.goto(`${server.url}/projects`);
+      await slow.getByTestId('projects.new-project').filter({ visible: true }).first().waitFor();
+      assert.equal(welcome, false, 'the Welcome page came first');
+      assert.equal(await slow.evaluate(() => performance.navigation.type), 1, 'loaded again');
+      await slow.close();
     }).catch(() => (failed = true));
   if (page && !failed)
     await step('sign out clears the data in this browser', async () => {

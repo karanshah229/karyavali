@@ -377,6 +377,18 @@ describe('pushText', () => {
         pushText({ ...common, projectName: null, type: 'nudged_tasks', taskCount: 2, locale })
           ?.body,
       ).toBe(body);
+    // KD-91: they wait for the recipient's approval.
+    const approve = { ...common, toApprove: true };
+    expect(pushText({ ...approve, type: 'nudged' })).toEqual({
+      title: 'Karan nudged you',
+      body: 'Buy router · Waiting for your approval · Home',
+    });
+    expect(pushText({ ...approve, type: 'nudged_tasks', taskCount: 3 })?.body).toBe(
+      '3 tasks in Home · Waiting for your approval',
+    );
+    expect(pushText({ ...approve, type: 'nudged_tasks', taskCount: 1 })?.body).toBe(
+      'Buy router · Waiting for your approval · Home',
+    );
     expect(pushText({ ...common, type: 'unassigned' })).toBeNull();
     expect(pushText({ ...common, type: 'role_changed' })).toBeNull();
   });

@@ -11,7 +11,10 @@
  * are returned so the app can offer the WhatsApp message instead. Two people may each nudge the
  * same task on the same day (the limit is per person who nudges).
  *
- * Recipients (decision #7 read for a nudge): only assignees. The creator, commenters and the
+ * KD-91: when the task waits for approval, nobody has work left on it, so its approver is nudged
+ * instead ("{actor} nudged you to approve {task}"), with the same rules and the same limit.
+ *
+ * Recipients (decision #7 read for a nudge): only assignees, or the approver. The creator, commenters and the
  * people who added a Linked task of this task are not told (a nudge is a direct reminder, not a
  * change of the task), and Linked tasks can't be nudged (they have no assignees).
  */
@@ -31,6 +34,7 @@ import {
   type NudgeTask,
   type Role,
 } from '@karyavali/shared';
+import { approvalOf, waitingForOf } from '../approval/plan';
 import type { DocData } from '../audit/diff';
 import { canSeeTask, type NotifyEvent } from './plan';
 import { deliver, type PushSender } from './service';
@@ -92,16 +96,19 @@ export async function nudgeTask(db: Firestore, input: NudgeInput): Promise<Nudge
     kind: typeof task.kind === 'string' ? task.kind : null,
     assigneeIds: strings(task.assigneeIds),
     responsibleIds: strings(task.responsibleIds),
+    inheritedIds: strings(task.inheritedIds),
     completion: task.completion as NudgeTask['completion'],
     statusCategory: typeof task.statusCategory === 'string' ? task.statusCategory : null,
     archived: task.archived === true,
     deletedAt: task.deletedAt ?? null,
     movedTo: task.movedTo ?? null,
+    waitingFor: waitingForOf(task, approvalOf(project.data())),
   };
   // Someone who can't see the task (removed from the project, unassigned) learns nothing about it.
-  if (!canSeeTask(callerId, task, memberIds)) fail('not_found');
+  if (!canSeeTask(callerId, task, memberIds) && !strings(task.inheritedIds).includes(callerId))
+    fail('not_found');
   // The change-Status right, as firestore.rules decide it: hasRole(projectId, ['owner',
-  // 'member']) from the members doc, or the caller in the task's assigneeIds (isTaskPerson;
+  // 'member']) from the members doc, or the caller in the task's assigneeIds or inheritedIds (isTaskPerson;
   // task-only assignees have no members doc). `nudgeBlocker` combines the two via taskAccess.
   const role = member.exists ? roleOf(member.get('role')) : null;
   const blocker = nudgeBlocker(nudgeable, callerId, role);
@@ -138,7 +145,10 @@ export async function nudgeTask(db: Firestore, input: NudgeInput): Promise<Nudge
     } satisfies NudgeState<FieldValue>);
   });
 
-  const meta = taskMeta(task, project.data() ?? null);
+  const meta = {
+    ...taskMeta(task, project.data() ?? null),
+    ...(nudgeable.waitingFor ? { toApprove: true } : {}),
+  };
   const events: NotifyEvent[] = nudgedIds.map((id) => ({
     type: 'nudged',
     recipientId: id,

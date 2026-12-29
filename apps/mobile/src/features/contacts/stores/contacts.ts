@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-import { persistStorage } from '@/lib/persist';
+import { persistStorage, savesChangesOnly } from '@/lib/persist';
 
 import type { DeviceContact, ManualContactEntry, MatchInfo } from '../domain/people';
 
@@ -58,7 +58,8 @@ export const useContactsStore = create<ContactsState>()(
     }),
     {
       name: 'karyavali.contacts',
-      storage: persistStorage,
+      // Most changes here are not saved ones (`matchStatus`, `device`); the cache can be large.
+      storage: savesChangesOnly(persistStorage),
       partialize: (s) => ({
         matches: s.matches,
         lastCheckedAt: s.lastCheckedAt,

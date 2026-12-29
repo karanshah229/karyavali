@@ -16,8 +16,9 @@
  * offline, or an assignee who had not completed was removed). It never moves
  * a task out of Done: an explicit move into a Done status counts as done.
  */
+import type { ProjectForApprover, TaskForApprover } from './approver';
 import { completionProgress, isTaskComplete } from './completion';
-import { moveTask, reopenTask, stampPatch, serverTimeOr, type Patch } from './contracts';
+import { moveTask, reopenTask, serverTimeOr, stampPatch, without, type Patch } from './contracts';
 import type { ServerTimeMarker } from './contracts';
 import { computeResponsibleIds } from './task';
 import {
@@ -149,8 +150,9 @@ export function setCompletionMode<TS = ServerTimeMarker>(
   return stampPatch(actorId, serverTimeOr(now), { 'completion.mode': mode });
 }
 
-type ProjectForTask = Pick<Project<unknown>, 'columns'>;
-type TaskForCompletion<TS> = Pick<Task<TS>, 'statusCategory' | 'completion' | 'assigneeIds'>;
+type ProjectForTask = Pick<Project<unknown>, 'columns'> & ProjectForApprover;
+type TaskForCompletion<TS> = Pick<Task<TS>, 'statusCategory' | 'completion' | 'assigneeIds'> &
+  TaskForApprover;
 
 export interface UncompleteInput<TS> {
   project: ProjectForTask;
@@ -213,7 +215,11 @@ export function uncompleteTask<TS = ServerTimeMarker>(
   }
   const doneBy = { ...input.task.completion.doneBy };
   delete doneBy[input.actorId];
-  return stampPatch(input.actorId, serverTimeOr(now), { 'completion.doneBy': doneBy });
+  const photos = input.task.completion.photos ?? {};
+  return stampPatch(input.actorId, serverTimeOr(now), {
+    'completion.doneBy': doneBy,
+    ...(input.actorId in photos ? { 'completion.photos': without(photos, input.actorId) } : {}),
+  });
 }
 
 /** One person's completion state on a task. */

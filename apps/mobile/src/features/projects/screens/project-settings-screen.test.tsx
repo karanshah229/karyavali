@@ -95,6 +95,9 @@ let mockRole: 'owner' | 'member' = 'owner';
 let mockMembers: { personId: string; role: string; state: string }[] = [];
 let mockPersonal = false;
 let mockDefaultAssignee: string | null = null;
+let mockApprover: string | null = null;
+let mockOwnerApprover: string | null = null;
+let mockTasks: unknown[] = [];
 const mockUpdate = jest.fn();
 const mockLeave = jest.fn();
 const mockArchive = jest.fn();
@@ -116,12 +119,15 @@ jest.mock('@/data', () => ({
       fieldDefs: {},
       defaultCompletionMode: 'any',
       defaultAssignee: mockDefaultAssignee,
+      approver: mockApprover,
+      ownerApprover: mockOwnerApprover,
       createdAt: null,
     },
     loading: false,
   }),
   useProjectRole: () => ({ role: mockRole, permissions: {}, loading: false }),
   useMembers: () => ({ data: mockMembers, loading: false, error: null }),
+  useBoardTasks: () => ({ data: mockTasks, loading: false, error: null }),
   millis: () => null,
   updateProject: (...args: unknown[]) => mockUpdate(...args),
   leaveProject: (...args: unknown[]) => mockLeave(...args),
@@ -138,6 +144,9 @@ beforeEach(() => {
   mockRole = 'owner';
   mockPersonal = false;
   mockDefaultAssignee = null;
+  mockApprover = null;
+  mockOwnerApprover = null;
+  mockTasks = [];
   mockMembers = [me, amit];
   useAuthStore.setState({ pid: 'me' } as never);
 });
@@ -199,6 +208,61 @@ describe('ProjectSettingsScreen (J5)', () => {
     ).toEqual({ checked: true });
     await fireEvent.press(screen.getByTestId(TestIds.memberEntry.settingsAssigneeOption('amit')));
     expect(mockUpdate).toHaveBeenCalledWith('p1', { defaultAssignee: 'amit' });
+  });
+
+  it('Approver: the Owner names one of the people (KD-94)', async () => {
+    await render(<ProjectSettingsScreen />);
+    const row = screen.getByTestId(TestIds.memberEntry.settingsApprover);
+    expect(row).toHaveTextContent(/Approver.*No approver/);
+    await fireEvent.press(row);
+    await fireEvent.press(screen.getByTestId(TestIds.memberEntry.settingsApproverOption('amit')));
+    expect(mockUpdate).toHaveBeenCalledWith('p1', { approver: 'amit' });
+  });
+
+  it('No approver asks first when tasks wait for approval (KD-94)', async () => {
+    mockApprover = 'amit';
+    mockTasks = [
+      {
+        statusCategory: 'open',
+        assigneeIds: ['me'],
+        completion: { mode: 'any', doneBy: { me: 1 } },
+      },
+    ];
+    await render(<ProjectSettingsScreen />);
+    await fireEvent.press(screen.getByTestId(TestIds.memberEntry.settingsApprover));
+    await fireEvent.press(screen.getByTestId(TestIds.memberEntry.settingsApproverOption('none')));
+    await act(() => jest.advanceTimersByTime(2000));
+    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(screen.getByText(/1 task is waiting for approval/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId(TestIds.approval.removeConfirm));
+    expect(mockUpdate).toHaveBeenCalledWith('p1', { approver: 'none' });
+  });
+
+  it('Same as my account: the row says who that is, and No approver wins over it (KD-94)', async () => {
+    mockOwnerApprover = 'amit';
+    const view = await render(<ProjectSettingsScreen />);
+    const row = () => screen.getByTestId(TestIds.memberEntry.settingsApprover);
+    expect(row()).toHaveTextContent(/Amit/);
+    expect(row()).toHaveTextContent(/From your account/);
+    await fireEvent.press(row());
+    const option = (key: string) =>
+      screen.getByTestId(TestIds.memberEntry.settingsApproverOption(key));
+    expect(option('inherit')).toBeChecked();
+    await fireEvent.press(option('none'));
+    expect(mockUpdate).toHaveBeenCalledWith('p1', { approver: 'none' });
+    mockApprover = 'none';
+    await view.rerender(<ProjectSettingsScreen />);
+    expect(row()).toHaveTextContent(/No approver/);
+    expect(row()).not.toHaveTextContent(/From your account/);
+    await fireEvent.press(row());
+    await fireEvent.press(option('inherit'));
+    expect(mockUpdate).toHaveBeenCalledWith('p1', { approver: null });
+  });
+
+  it('Approver is for the Owner only', async () => {
+    mockRole = 'member';
+    await render(<ProjectSettingsScreen />);
+    expect(screen.queryByTestId(TestIds.memberEntry.settingsApprover)).toBeNull();
   });
 
   it('Default assignee shows the choice; someone who left reads as None (KD-41)', async () => {

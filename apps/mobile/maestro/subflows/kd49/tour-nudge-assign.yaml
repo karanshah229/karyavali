@@ -1,0 +1,48 @@
+# Assigns the open task (T3) to PHONE, added by number as PERSON. Part of tour-nudge-seed.yaml.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'task.assignees-row'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+# Contacts are off on the tour user: add the person by number. That is the last row of the list;
+# a search brings it into view (a swipe can close the sheet, see m2a/pick-person).
+- waitForAnimationToEnd
+- tapOn:
+    id: 'people-picker.search'
+- inputText: ${PERSON}
+# The keyboard covers the row.
+- hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.add-by-number'
+    timeout: 15000
+- tapOn:
+    id: 'people-picker.add-by-number'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.number-input'
+    timeout: 10000
+- tapOn:
+    id: 'people-picker.number-input'
+- inputText: ${PHONE}
+# Someone already in People (from an earlier run) has a name: the field is not there.
+- runFlow:
+    when:
+      visible:
+        id: 'people-picker.name-input'
+    commands:
+      - tapOn:
+          id: 'people-picker.name-input'
+      - inputText: ${PERSON}
+- tapOn:
+    id: 'people-picker.number-add'
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible:
+      id: 'task.assignees-row'
+      text: 'Assignees: .*${PERSON}.*'
+    timeout: 30000

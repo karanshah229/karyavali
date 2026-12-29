@@ -1,0 +1,122 @@
+# KD-94 Approver on one device (ux-spec J5b, 12.4.14): Project settings › People › "Approver" starts
+# at Same as my account (No approver there); the Owner names themselves. A task then has the row "You · from the project";
+# finishing it is one tap, because the approver has nobody to ask. "No approver" on the task wins
+# over the project. Asking, approving and sending back need two people: see the README.
+appId: com.karyavali.app
+name: KD-94 - Approver
+tags:
+  - m2a
+  - members
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Approver ${RUN}'
+      # Every single-letter prefix + RUNKEY is taken by another flow in the same run.
+      KEY: '${"QA" + RUNKEY.substring(0, 3)}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Clean the kitchen ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+
+# J5b: Same as my account at first; pick You.
+- runFlow:
+    file: ../subflows/m1/project-settings-row.yaml
+    env:
+      ROW: 'project-settings.approver'
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.approver-sheet'
+    timeout: 10000
+- assertVisible:
+    id: 'project-settings.approver-inherit'
+    checked: true
+- takeScreenshot: kd94-01-project-menu
+- tapOn: 'You'
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.approver'
+      text: '.*You.*'
+    timeout: 15000
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+
+# T3: the row says where the approver is named; the task can say No approver.
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Clean the kitchen ${RUN}'
+- extendedWaitUntil:
+    visible:
+      id: 'approval.row'
+      text: 'Approver: You . from the project'
+    timeout: 15000
+- tapOn:
+    id: 'approval.row'
+- extendedWaitUntil:
+    visible:
+      id: 'approval.sheet'
+    timeout: 10000
+- takeScreenshot: kd94-02-task-menu
+- tapOn:
+    id: 'approval.option-none'
+- extendedWaitUntil:
+    visible:
+      id: 'approval.row'
+      text: 'Approver: No approver'
+    timeout: 15000
+- tapOn:
+    id: 'approval.row'
+- tapOn:
+    id: 'approval.option-inherit'
+- extendedWaitUntil:
+    visible:
+      id: 'approval.row'
+      text: 'Approver: You . from the project'
+    timeout: 15000
+
+# The approver finishes it in one tap.
+- tapOn:
+    id: 'task.circle'
+- extendedWaitUntil:
+    visible:
+      id: 'task.status-pill'
+      text: '.*Done.*'
+    timeout: 15000
+- takeScreenshot: kd94-03-done
+- back
+
+# KD-91: the filter of a project with an approver. The task is done, so nothing waits.
+- extendedWaitUntil:
+    visible:
+      id: 'project.filter-button'
+    timeout: 15000
+- tapOn:
+    id: 'project.filter-button'
+- scrollUntilVisible:
+    element:
+      id: 'filters.approval-waiting'
+    direction: DOWN
+- tapOn:
+    id: 'filters.approval-waiting'
+- extendedWaitUntil:
+    visible:
+      id: 'filters.approval-waiting'
+      checked: true
+    timeout: 10000
+- takeScreenshot: kd94-04-filter
+- tapOn:
+    id: 'filters.reset'
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'filters.sheet'
+    timeout: 10000
+- runFlow: ../subflows/m1/archive-project.yaml

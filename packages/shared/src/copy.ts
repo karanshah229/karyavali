@@ -58,6 +58,7 @@ type CopyableTask<TS> = Pick<Task<TS>, 'title'> &
       | 'parentId'
       | 'order'
       | 'fields'
+      | 'needsPhoto'
     >
   >;
 
@@ -183,6 +184,7 @@ export function buildTaskCopy<TS = ServerTimeMarker>(
       parentId: parent ? parent.id : null,
       ancestorIds: parent ? [...parent.ancestorIds, parent.id] : [],
       ...inheritedField(parent),
+      ...(src.needsPhoto ? { needsPhoto: true } : {}),
       checklist: input.includeChecklist ? uncheck(src.checklist) : [],
       ...(Object.keys(mapped.fields).length ? { fields: mapped.fields } : {}),
       recurrence: parent ? null : copyRecurrence(src.recurrence, id),

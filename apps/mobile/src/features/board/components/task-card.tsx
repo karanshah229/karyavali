@@ -19,19 +19,21 @@ import { TestIds } from '@/constants/test-ids';
 import { SelectTick } from '@/features/bulk/components/select-tick';
 import { AttachmentThumb } from '@/features/tasks/components/attachments/attachment-thumb';
 import { BlockedBadge, Facepile, ProgressRing } from '@/features/tasks/components/collab-bits';
+import { WaitingMeta } from '@/features/tasks/components/task-bits';
 import { cn } from '@/lib/utils';
 
 import { BS } from '../strings';
-import { PendingChip, PriorityIcon, TagPill } from './meta-icons';
+import { PendingChip, PriorityIcon, StatusIcon, TagPill } from './meta-icons';
 
 import type { CardInfo } from '../domain/card';
 
 /**
  * Meta row shared by cards and rows (ux-spec §9.1): pin · ID or Pending · priority · due ·
  * subtasks · checklist · tags (max 2, then +n) · Not saved. Wraps instead of truncating.
- * Hidden from screen readers: the parent element carries the composed label.
+ * Hidden from screen readers: the parent element carries the composed label. `showStatus`: the
+ * Status first, where the column is not the Status (My Tasks, KD-68).
  */
-export function TaskMeta({ info }: { info: CardInfo }) {
+export function TaskMeta({ info, showStatus }: { info: CardInfo; showStatus?: boolean }) {
   if (info.linked) return <LinkedMeta info={info} />;
   return (
     <View
@@ -41,6 +43,14 @@ export function TaskMeta({ info }: { info: CardInfo }) {
     >
       {info.pinned ? (
         <Icon as={Pin} size="sm" scaleWithText className="text-muted-foreground" />
+      ) : null}
+      {showStatus ? (
+        <View className="max-w-full flex-row items-center gap-1">
+          <StatusIcon category={info.category} />
+          <Text variant="footnote" className="shrink text-muted-foreground">
+            {info.statusName}
+          </Text>
+        </View>
       ) : null}
       {info.shortId ? (
         <Text variant="footnote" className="text-muted-foreground">
@@ -106,6 +116,9 @@ export function TaskMeta({ info }: { info: CardInfo }) {
         <Text variant="footnote" className="text-muted-foreground">
           +{info.moreTags}
         </Text>
+      ) : null}
+      {info.waiting ? (
+        <WaitingMeta words={info.waiting} testID={TestIds.approval.card(info.id)} />
       ) : null}
       {info.blocked ? (
         <BlockedBadge compact testID={TestIds.collabMeta.blockedBadge(info.id)} />
@@ -203,6 +216,8 @@ type TaskCardBodyProps = {
   lifted?: boolean;
   /** KD-48, while selecting: ticked or not, at the top right. Null: not selecting. */
   ticked?: boolean | null;
+  /** The Status name in the meta row. */
+  showStatus?: boolean;
   className?: string;
 };
 
@@ -215,6 +230,7 @@ export function TaskCardBody({
   largeText,
   lifted,
   ticked = null,
+  showStatus,
   className,
 }: TaskCardBodyProps) {
   return (
@@ -247,7 +263,7 @@ export function TaskCardBody({
           <SelectTick ticked={ticked} testID={TestIds.bulk.tick(info.id)} />
         )}
       </View>
-      <TaskMeta info={info} />
+      <TaskMeta info={info} showStatus={showStatus} />
     </View>
   );
 }

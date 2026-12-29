@@ -10,6 +10,7 @@ import {
   Flag,
   FolderInput,
   Layers,
+  MessageCircle,
   Pin,
   PinOff,
   RotateCcw,
@@ -23,10 +24,12 @@ import * as React from 'react';
 import { View } from 'react-native';
 
 import { ActionSheet, type SheetAction } from '@/components/ui/action-sheet';
+import { runAfterSheetsClose } from '@/components/ui/sheet-queue';
 import { TestIds } from '@/constants/test-ids';
 import type { TaskDoc } from '@/data';
 import { LS } from '@/features/board/m3-strings';
 import { IES } from '@/features/import-export/strings';
+import { shareStrings } from '@/features/tasks/share-strings';
 
 import { SelectionBar, type BarAction } from './selection-bar';
 import { useBulkActions, type SingleTaskActions } from '../hooks/use-bulk-actions';
@@ -120,6 +123,16 @@ export function BulkBar({
       icon: BellRing,
       testID: TestIds.bulk.nudge,
       onPress: bulk.nudge,
+    },
+    {
+      key: 'share',
+      shown: bulk.allowed.share,
+      firstInMore: true,
+      later: true,
+      label: shareStrings.title,
+      icon: MessageCircle,
+      testID: TestIds.bulk.share,
+      onPress: bulk.share,
     },
     {
       key: 'unassign',
@@ -267,7 +280,8 @@ export function BulkBar({
           label: c.name,
           checked: c.id === bulk.current,
           testID: TestIds.taskMenu.status(c.id),
-          onPress: () => bulk.changeStatus(c.id),
+          // It may ask first: the question shows once this sheet is gone.
+          onPress: () => runAfterSheetsClose(() => bulk.changeStatus(c.id)),
         }))}
       />
       {bulk.element}

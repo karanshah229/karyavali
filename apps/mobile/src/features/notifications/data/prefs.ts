@@ -4,6 +4,7 @@ import {
   dismissCard,
   paths,
   resolvePrefs,
+  setAccountApprover,
   setDigest,
   setPushPref,
   setReminderLead,
@@ -61,6 +62,11 @@ export function saveReminderLead(lead: ReminderLead): void {
 /** P7 "Daily summary" switch and time (prefs.digest, merged; 12A.15). */
 export function saveDigest(changes: { enabled?: boolean; time?: string }): void {
   write(setDigest(changes, serverTimestamp()), 'Notifications');
+}
+
+/** KD-94: who approves in every project you own that names nobody itself. */
+export function saveAccountApprover(approver: string | null): void {
+  write(setAccountApprover(approver, serverTimestamp()), 'Approver');
 }
 
 export function saveDismissedCard(card: DismissableCard): void {

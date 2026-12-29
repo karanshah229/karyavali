@@ -220,11 +220,15 @@ describe('Archive, Delete and Restore', () => {
     expect(task.get('archived')).toBe(false);
   });
 
-  it('is refused from a Viewer and from an assignee outside the project', async () => {
-    for (const pid of ['vic', 'carol']) {
-      await assertFails(group(pid, 'viewer', 'archive'));
-      await assertFails(group(pid, 'viewer', 'delete'));
-    }
+  it('takes all but Restore from an assignee outside the project (KD-77)', async () => {
+    for (const action of ['archive', 'unarchive', 'delete'] as const)
+      await assertSucceeds(group('carol', null, action));
+    await assertFails(group('carol', null, 'restore'));
+  });
+
+  it('is refused from a Viewer', async () => {
+    await assertFails(group('vic', 'viewer', 'archive'));
+    await assertFails(group('vic', 'viewer', 'delete'));
     await seed({ archived: true });
     await assertFails(group('vic', 'viewer', 'unarchive'));
     await seed({ archived: false, ...deleted });
@@ -262,9 +266,19 @@ describe('Assign, Unassign and Unassign me (KD-59)', () => {
     expect(await people()).toEqual([all.slice(1), all.slice(1)]);
   });
 
-  it('lets an assignee outside the project leave, but not change other people', async () => {
-    await assertFails(group('carol', null, 'assign', undefined, ['dan']));
-    await assertFails(group('carol', null, 'unassign', undefined, ['bob']));
+  it('lets an assignee outside the project change people, and leave (KD-77)', async () => {
+    await assertSucceeds(group('carol', null, 'assign', undefined, ['dan']));
+    await assertSucceeds(group('carol', null, 'unassign', undefined, ['bob']));
+    expect(await people()).toEqual([
+      ['carol', 'dan'],
+      ['carol', 'dan'],
+    ]);
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore() as unknown as Firestore;
+      const batch = writeBatch(db);
+      for (const id of ids) batch.set(doc(db, `projects/P/tasks/${id}`), heavy(id));
+      await batch.commit();
+    });
     await assertSucceeds(group('carol', null, 'unassign_me'));
     expect(await people()).toEqual([['bob'], ['bob']]);
   });
@@ -301,13 +315,16 @@ describe('Due date, Priority, Tags and Pin (KD-60)', () => {
     expect([t.get('dueAt'), t.get('dueDate'), t.get('recurrence')]).toEqual([null, null, null]);
   });
 
-  it('is refused from a Viewer and from an assignee outside the project', async () => {
-    for (const [pid, role] of [
-      ['vic', 'viewer'],
-      ['carol', null],
-    ] as const)
-      for (const [action, fields] of changes)
-        await assertFails(group(pid, role, action, undefined, undefined, fields));
+  it('takes them from an assignee outside the project, but not what stops a repeat', async () => {
+    for (const [action, fields] of changes) {
+      const check = 'due' in fields && fields.due.kind === 'clear' ? assertFails : assertSucceeds;
+      await check(group('carol', null, action, undefined, undefined, fields));
+    }
+  });
+
+  it('is refused from a Viewer', async () => {
+    for (const [action, fields] of changes)
+      await assertFails(group('vic', 'viewer', action, undefined, undefined, fields));
   });
 
   it('a Viewer pins and unpins 100 tasks for themselves', async () => {

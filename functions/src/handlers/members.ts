@@ -6,9 +6,10 @@ import { COL, type MemberCallableErrorCode, type ProjectAuditEventType } from '@
 import { diffMember } from '../audit/diff';
 import { writeAuditEvents, writeProjectAuditEvents } from '../audit/service';
 import { projectGoing } from '../account/service';
+import { ownerApproverField } from '../approval/account';
 import { db } from '../lib/admin';
 import { retried, Steps } from '../lib/events';
-import { syncMemberIds } from '../projects/service';
+import { approves, syncMemberIds } from '../projects/service';
 import { syncTaskAccess, unassignEverywhere } from '../collab/service';
 import { notifyMemberWrite, notifyProjectEvent } from '../notify/triggers';
 import { requirePid } from './people';
@@ -34,7 +35,9 @@ export const onMemberWrite = onDocumentWritten(
     const projectRef = firestore.collection(COL.projects).doc(projectId);
     const memberRef = projectRef.collection(COL.members).doc(personId);
     const steps = new Steps({ projectId, personId, eventId: event.id });
-    await steps.run('memberIds', () => syncMemberIds(firestore, projectId));
+    await steps.run('memberIds', () =>
+      syncMemberIds(firestore, projectId, before && approves(before) ? personId : null),
+    );
 
     // As they are now: a late event must not bring back or tell someone who has left since.
     const [project, member] = await firestore.getAll(projectRef, memberRef);
@@ -251,8 +254,15 @@ export const transferOwnership = onCall(async (request) => {
       fail('not_owner', 'Only the owner can transfer ownership');
     if (!target.exists) fail('not_member', 'This person is not a member');
     if (target.get('state') !== 'active') fail('target_pending', 'They are not on Karyavali yet');
+    // KD-94: "Same as my account" now means the new Owner's.
+    const approver = await ownerApproverField(firestore, tx, toPersonId);
     const now = FieldValue.serverTimestamp();
-    tx.update(projectRef, { ownerId: toPersonId, lastModifiedBy: pid, updatedAt: now });
+    tx.update(projectRef, {
+      ownerId: toPersonId,
+      ...approver,
+      lastModifiedBy: pid,
+      updatedAt: now,
+    });
     tx.update(me.ref, { role: 'member', lastModifiedBy: pid, updatedAt: now });
     tx.update(target.ref, { role: 'owner', lastModifiedBy: pid, updatedAt: now });
     projectAudit(

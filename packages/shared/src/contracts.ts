@@ -16,7 +16,15 @@
  *   correctly so the UI is right while offline.
  */
 import { computeResponsibleIds, defaultColumns, inheritedField } from './task';
+import {
+  isWaitingForApproval,
+  mayFinish,
+  projectApproverField,
+  type ProjectForApprover,
+  type TaskForApprover,
+} from './approver';
 import { defaultCompletionMode, isTaskComplete } from './completion';
+import { lacksPhoto, mayFinishWithoutPhoto } from './photos';
 import { keyBetween } from './ordering';
 import { isYmdKey } from './dates';
 import type { Locale } from './locale';
@@ -170,6 +178,8 @@ export interface ProjectSettingsChanges {
    * KD-41: `'creator'`, a personId (rules check it is in `memberIds`) or null for none.
    */
   defaultAssignee?: DefaultAssignee | null;
+  /** KD-94: a personId, `NO_APPROVER`, or null for "Same as my account". */
+  approver?: PersonId | null;
   /** Other projects' keys, checked when `key` changes. */
   keysInUse?: readonly string[];
 }
@@ -204,6 +214,7 @@ export function updateProjectSettings<TS = ServerTimeMarker>(
       throw new ContractError('required', 'defaultAssignee');
     fields.defaultAssignee = value;
   }
+  if (changes.approver !== undefined) Object.assign(fields, projectApproverField(changes.approver));
   return stamp(actorId, nowOr(now), fields);
 }
 
@@ -396,7 +407,8 @@ export function deleteTag<TS = ServerTimeMarker>(
 // ---------------------------------------------------------------- tasks
 
 type ProjectForTask = Pick<Project<unknown>, 'columns'> &
-  Partial<Pick<Project<unknown>, 'defaultCompletionMode'>>;
+  Partial<Pick<Project<unknown>, 'defaultCompletionMode'>> &
+  ProjectForApprover;
 
 export interface NewTaskInput<TS> {
   project: ProjectForTask;
@@ -468,7 +480,13 @@ export function buildNewTask<TS = ServerTimeMarker>(input: NewTaskInput<TS>, now
   ensure(validateTaskDescription(input.description), 'description');
   if (!input.creatorId) throw new ContractError('required', 'creatorId');
   if (typeof input.order !== 'string' || !input.order) throw new ContractError('required', 'order');
-  const column = columnOrThrow(input.project, input.columnId);
+  let column = columnOrThrow(input.project, input.columnId);
+  // KD-94: only the approver adds a task straight into Done.
+  if (column.category === 'done' && !mayFinish(null, input.project, input.creatorId)) {
+    const open = sortColumns(input.project.columns).find((c) => c.category === 'open');
+    if (!open) throw new ContractError('no_open_status', 'columns');
+    column = open;
+  }
   const assigneeIds = uniqueIds(input.assigneeIds, LIMITS.maxAssignees, 'assigneeIds');
   const checklist = (input.checklist ?? []).map((item) => {
     ensure(validateChecklistText(item.text), 'checklist');
@@ -563,7 +581,8 @@ export function editTask<TS = ServerTimeMarker>(
   return stamp(actorId, nowOr(now), f);
 }
 
-type TaskForMove<TS> = Pick<Task<TS>, 'statusCategory' | 'completion' | 'assigneeIds'>;
+type TaskForMove<TS> = Pick<Task<TS>, 'statusCategory' | 'completion' | 'assigneeIds'> &
+  TaskForApprover;
 
 export interface MoveTaskInput<TS> {
   project: ProjectForTask;
@@ -584,6 +603,10 @@ export interface MoveTaskInput<TS> {
  * same Status. Writes columnId, statusCategory, order, and keeps completion in
  * step: entering a Done status marks the actor done; leaving Done clears
  * completion (or only the actor's entry with `onlyOwnCompletion`).
+ *
+ * KD-94: for someone who is not its approver, moving a task into Done only marks their part done:
+ * it stays where it is and waits. When the approver moves a waiting task, that is the approval, so
+ * no part of theirs is added.
  */
 export function moveTask<TS = ServerTimeMarker>(input: MoveTaskInput<TS>, now?: TS): Patch<TS> {
   const t = nowOr(now);
@@ -594,17 +617,45 @@ export function moveTask<TS = ServerTimeMarker>(input: MoveTaskInput<TS>, now?: 
     statusCategory: column.category,
     order: input.order,
   };
+  const photos = input.task.completion.photos ?? {};
   const wasDone = input.task.statusCategory === 'done';
   const isDone = column.category === 'done';
-  if (!wasDone && isDone) f[`completion.doneBy.${input.actorId}`] = t;
+  if (!wasDone && isDone) checkPhoto(input);
+  if (!wasDone && isDone && !mayFinish(input.task, input.project, input.actorId))
+    return stamp(input.actorId, t, { [`completion.doneBy.${input.actorId}`]: t });
+  if (!wasDone && isDone && !isWaitingForApproval(input.task, input.project))
+    f[`completion.doneBy.${input.actorId}`] = t;
   if (wasDone && !isDone) {
     if (input.onlyOwnCompletion) {
       const doneBy = { ...input.task.completion.doneBy };
       delete doneBy[input.actorId];
       f['completion.doneBy'] = doneBy;
-    } else f['completion.doneBy'] = {};
+      if (input.actorId in photos) f['completion.photos'] = without(photos, input.actorId);
+    } else {
+      f['completion.doneBy'] = {};
+      if (Object.keys(photos).length > 0) f['completion.photos'] = {};
+    }
   }
   return stamp(input.actorId, t, f);
+}
+
+/** KD-91: they finish with a photo (`finishWithPhoto`); only who decides may go without. */
+function checkPhoto(input: Pick<CompleteTaskInput<unknown>, 'task' | 'project' | 'actorId'>): void {
+  if (
+    lacksPhoto(input.task, input.project) &&
+    !mayFinishWithoutPhoto(input.task, input.project, input.actorId)
+  )
+    throw new ContractError('not_allowed', 'photos');
+}
+
+/** KD-91: the photos to finish without this person's. */
+export function without(
+  photos: Readonly<Record<PersonId, string>>,
+  personId: PersonId,
+): Record<PersonId, string> {
+  const rest = { ...photos };
+  delete rest[personId];
+  return rest;
 }
 
 /** Reorder within the same Status (no History entry). */
@@ -628,25 +679,33 @@ export interface CompleteTaskInput<TS> {
 /**
  * Completion circle. Marks the actor done; when that completes the task
  * (mode any, or everyone done in mode all) it also moves to the first Done
- * status. Otherwise only the actor's completion is recorded.
+ * status. Otherwise only the actor's completion is recorded, also when the
+ * task has another approver (KD-94), as in `moveTask`.
  */
 export function completeTask<TS = ServerTimeMarker>(
   input: CompleteTaskInput<TS>,
   now?: TS,
 ): Patch<TS> {
   const t = nowOr(now);
+  checkPhoto(input);
+  const waiting = isWaitingForApproval(input.task, input.project);
   const doneBy = { ...input.task.completion.doneBy, [input.actorId]: t };
   const complete = isTaskComplete(
     { mode: input.task.completion.mode, doneBy },
     input.task.assigneeIds,
   );
   const done = sortColumns(input.project.columns).find((c) => c.category === 'done');
-  if (complete && done && input.task.statusCategory !== 'done') {
+  if (
+    complete &&
+    done &&
+    input.task.statusCategory !== 'done' &&
+    mayFinish(input.task, input.project, input.actorId)
+  ) {
     return stamp(input.actorId, t, {
       columnId: done.id,
       statusCategory: 'done',
       order: input.order,
-      [`completion.doneBy.${input.actorId}`]: t,
+      ...(waiting ? {} : { [`completion.doneBy.${input.actorId}`]: t }),
     });
   }
   return stamp(input.actorId, t, { [`completion.doneBy.${input.actorId}`]: t });

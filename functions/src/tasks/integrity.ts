@@ -105,6 +105,19 @@ export interface TaskFixPlan {
   ancestorIds: string[];
 }
 
+/** The Status a task is in, or goes to when its own is deleted or unknown. */
+export function landingColumn(task: DocData, project: ProjectInfo): Column | null {
+  const columnId = typeof task.columnId === 'string' ? task.columnId : null;
+  const column = project.columns.find((c) => c.id === columnId);
+  if (column) return column;
+  const gone = columnId ? project.deletedColumns[columnId] : undefined;
+  return fallbackColumn(
+    project.columns,
+    gone?.movedTo ?? (columnId ? project.columnMoves?.[columnId] : undefined),
+    gone?.category ?? (task.statusCategory as string | undefined),
+  );
+}
+
 /**
  * Fields the task should have but does not:
  * - column: a task in a deleted/unknown Status moves to its fallback;
@@ -129,18 +142,8 @@ export function planTaskFixes(
   let cycle = false;
 
   if (project && project.columns.length > 0 && after.kind !== 'mirror') {
-    const columnId = typeof after.columnId === 'string' ? after.columnId : null;
-    let column = project.columns.find((c) => c.id === columnId);
-    if (!column) {
-      const gone = columnId ? project.deletedColumns[columnId] : undefined;
-      column =
-        fallbackColumn(
-          project.columns,
-          gone?.movedTo ?? (columnId ? project.columnMoves?.[columnId] : undefined),
-          gone?.category ?? (after.statusCategory as string | undefined),
-        ) ?? undefined;
-      if (column) update.columnId = column.id;
-    }
+    const column = landingColumn(after, project);
+    if (column && column.id !== after.columnId) update.columnId = column.id;
     if (column && after.statusCategory !== column.category) update.statusCategory = column.category;
   }
 

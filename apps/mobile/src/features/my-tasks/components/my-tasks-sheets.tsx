@@ -4,6 +4,7 @@ import { ChoiceGroup, OptionsFooter, OptionsSheet } from '@/components/options-s
 import { SavedFilterList, type SavedFilterListProps } from '@/components/search-filter-bar';
 import { TestIds } from '@/constants/test-ids';
 import { BS } from '@/features/board/strings';
+import { ProjectPeopleFilter } from '@/features/tasks/components/project-people-filter';
 import { plural } from '@/i18n';
 
 import { myTasksStrings as M } from '../strings';
@@ -22,11 +23,16 @@ type FilterProps = {
   saved: SavedFilterListProps;
   onSaveFilter(): void;
   canSaveFilter: boolean;
+  /** KD-90: the Project and People sections. */
+  picks: Pick<
+    React.ComponentProps<typeof ProjectPeopleFilter>,
+    'choices' | 'projectsById' | 'directory' | 'me'
+  >;
 };
 
 /**
  * My Tasks Filter sheet (F-4b, D12/D13; ux-spec T1; KD-10.7 `OptionsSheet`): saved filters at the
- * top, then Show (Mine / Created by me) and Completion. Completion is the same radio group as the
+ * top, then Show (Mine / Created by me / Not created by me / Waiting for my approval), Project and People (KD-90) and Completion. Completion is the same radio group as the
  * project and Search filters (audit P17): "Not done" (default: open tasks, today's completed
  * folded away) or "All" (every completed task too, the former "Show completed" switch). Changes
  * apply live; footer Reset · Save filter · Show.
@@ -41,6 +47,7 @@ export function MyTasksFilterSheet({
   saved,
   onSaveFilter,
   canSaveFilter,
+  picks,
 }: FilterProps) {
   const showLabel =
     count === 0
@@ -75,9 +82,21 @@ export function MyTasksFilterSheet({
             label: M.options.notCreated,
             testID: TestIds.myTasksList.show('not_created'),
           },
+          {
+            key: 'to_approve',
+            label: M.options.toApprove,
+            testID: TestIds.myTasksList.show('to_approve'),
+          },
         ]}
         value={options.show}
         onChange={(show) => onChange({ show })}
+      />
+      <ProjectPeopleFilter
+        {...picks}
+        open={open}
+        picks={options}
+        onChange={onChange}
+        people="involved"
       />
       <ChoiceGroup
         title={BS.filters.completionTitle}
@@ -106,13 +125,15 @@ type SortProps = {
   onClose(): void;
   options: MyTasksOptions;
   onChange(patch: Partial<MyTasksOptions>): void;
+  /** "Group by": only List has groups (KD-68). */
+  grouping: boolean;
 };
 
 /**
  * My Tasks Sort sheet (F-4b; KD-10.7 `OptionsSheet`): "Sort by" (Due date / Priority) and "Group
  * by" (By due date / By project), radio groups as in every Sort sheet. "Done" in the header.
  */
-export function MyTasksSortSheet({ open, onClose, options, onChange }: SortProps) {
+export function MyTasksSortSheet({ open, onClose, options, onChange, grouping }: SortProps) {
   return (
     <OptionsSheet
       open={open}
@@ -134,19 +155,21 @@ export function MyTasksSortSheet({ open, onClose, options, onChange }: SortProps
         value={options.sort}
         onChange={(sort) => onChange({ sort })}
       />
-      <ChoiceGroup
-        title={BS.filters.groupBy}
-        choices={[
-          { key: 'due', label: M.options.byDue, testID: TestIds.myTasksList.groupBy('due') },
-          {
-            key: 'project',
-            label: M.options.byProject,
-            testID: TestIds.myTasksList.groupBy('project'),
-          },
-        ]}
-        value={options.group}
-        onChange={(group) => onChange({ group })}
-      />
+      {grouping ? (
+        <ChoiceGroup
+          title={BS.filters.groupBy}
+          choices={[
+            { key: 'due', label: M.options.byDue, testID: TestIds.myTasksList.groupBy('due') },
+            {
+              key: 'project',
+              label: M.options.byProject,
+              testID: TestIds.myTasksList.groupBy('project'),
+            },
+          ]}
+          value={options.group}
+          onChange={(group) => onChange({ group })}
+        />
+      ) : null}
     </OptionsSheet>
   );
 }

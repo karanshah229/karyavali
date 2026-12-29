@@ -101,6 +101,7 @@ const en = {
     yourDay: 'Your day',
     dueToday: '{n} due today',
     overdue: '{n} overdue',
+    toApprove: '{n} to approve',
     updatesYesterday: '{n} updates yesterday',
     // M4 (16.3 "M4 Inbox and push sentences"; shared INBOX_SENTENCES)
     assigned_by_rule: 'Automation "{rule}" assigned you {task}',
@@ -117,6 +118,9 @@ const en = {
     nudged_tasks: '{actor} nudged you about {n} tasks in {project}',
     nudged_tasks_mixed: '{actor} nudged you about {n} tasks',
     nudged_tasks_one: '{actor} nudged you about {task} in {project}',
+    // KD-91
+    nudged_approve: '{actor} nudged you to approve {task}',
+    nudged_approve_tasks: '{actor} nudged you to approve {n} tasks',
     // KD-48: a bulk change, one row per person (n is 2 or more)
     status_moved_tasks: '{actor} moved {n} tasks to {status}',
     status_moved_tasks_mixed: '{actor} changed the Status of {n} tasks',
@@ -125,6 +129,18 @@ const en = {
     unassigned_tasks: '{actor} unassigned you from {n} tasks',
     unassigned_tasks_mixed: '{actor} changed the assignees of {n} tasks',
     unassigned_self_tasks: '{actor} unassigned themselves from {n} tasks',
+    // KD-94
+    approval_asked: '{actor} finished {task}. Approve?',
+    approval_asked_tasks: '{actor} finished {n} tasks. They wait for your approval',
+    approved: '{actor} approved {task}',
+    approved_tasks: '{actor} approved {n} tasks',
+    sent_back: '{actor} sent back {task}',
+    approver_changed: 'You now approve tasks in {project}',
+    approver_changed_projects: 'You now approve tasks in {project} and {n} more',
+    approver_changed_tasks: 'You now approve tasks in {project}. Waiting for you: {n}',
+    approver_changed_task: '{task} is waiting for your approval',
+    approver_changed_owner: "{name} can't approve in {project}. You do",
+    approver_changed_owner_tasks: "{name} can't approve in {project}. You do. Waiting for you: {n}",
     aRule: 'a rule',
     pausedFallback: 'something it uses changed',
   },

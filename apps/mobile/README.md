@@ -17,13 +17,15 @@ An independent npm project: run every command from `apps/mobile/`.
 | `npm run doctor`                     | expo-doctor                                                          |
 | `npm run theme:css`                  | Regenerates `global.css` from `src/theme/tokens.ts`                  |
 | `npm run check`                      | typecheck + lint + test                                              |
-| `npm run build:android:release`      | prebuild + release APK (arm64-v8a, x86_64), debug-keystore, dev      |
+| `npm run build:android:release`      | release APK (arm64-v8a, x86_64), debug-keystore, dev                 |
 | `npm run build:android:prod`         | Local prod APK, upload key (see [Prod builds](#prod-builds-karyavali-prod)) |
 | `npm run build:eas:dev`              | EAS Build: dev APK (see [EAS builds](#eas-builds))                   |
 | `npm run build:eas:prod-apk`         | EAS Build: prod APK to sideload                                      |
 | `npm run build:eas:prod`             | EAS Build: prod app bundle (AAB) for Play                            |
 | `npm run update:dev` / `update:prod` | Over-the-air update (see [Over-the-air updates](#over-the-air-updates)) |
 | `npm run countries`                  | Regenerates `src/lib/countries.data.ts` from libphonenumber-js       |
+| `npm run perf:contacts`              | What the contact lists cost with 500, 1,000 and 2,000 contacts       |
+| `npm run test-contacts -- add 2000`  | Puts generated contacts on the development phone; `remove` takes exactly those off again |
 
 ## Environments and Firebase config
 
@@ -78,6 +80,63 @@ mkdir -p android/.jtmp && export JAVA_TOOL_OPTIONS="-Djdk.net.unixdomain.tmpdir=
 Use `assembleRelease` for a standalone APK (signed with the debug keystore, so it only works
 against dev).
 
+## Build caches
+
+The local release builds (`build:android:release`, `build:android:prod`, `build:android:prod:aab`)
+reuse results of earlier builds, also from other worktrees. Everything sits in
+`~/.karyavali/build-cache`; no global Gradle, Java or PATH setting changes, and other projects'
+builds are not affected (`scripts/build-cache.mjs`, `scripts/build-cache.init.gradle`).
+
+| Cache | Folder | Reuses | Size limit |
+|---|---|---|---|
+| Gradle build cache | `gradle/` | compiled Kotlin and Java, resources, code shrinking | 5 GB, oldest results go first; unused ones after 7 days |
+| ccache (optional) | `ccache/` | compiled C++ | 5 GB, set in ccache |
+
+Prod bundle on the owner's laptop, December 2026: repeat 27.5 → 13.5 minutes, new worktree 41 → 23,
+empty caches 50 → 49. The caches took about 600 MB.
+
+- **Clear them:** delete `~/.karyavali/build-cache` while no build runs. The next build is slower and
+  fills it again. Don't delete `~/.karyavali` itself: it holds the upload key.
+- **Turn them off** for one build: `KARYAVALI_BUILD_CACHE=off` (or `gradle` / `ccache` to keep only
+  that one).
+- **Always made new, never stored:** the JavaScript bundle, the app settings and the update resources
+  (`scripts/always-fresh.init.gradle`).
+- **Without ccache** the build works the same, only the C++ part takes longer.
+- **ccache leaves out** `react-native-reanimated` and `react-native-worklets`: CMake writes the
+  worktree's path into their precompiled headers, so they never match from another worktree, and a
+  miss costs more than compiling without ccache.
+- C++ results are tied to the Gradle home folder (`GRADLE_USER_HOME`), because the compiler reads
+  headers from it. After moving that folder the first build fills ccache again.
+
+**The clean step** (`prebuild --clean`) deletes and remakes `android/`:
+
+| Build | Clean step |
+|---|---|
+| Prod (APK and bundle) | Always. `--no-prebuild` is refused. |
+| Dev | Skipped when nothing it depends on has changed since `android/` was made. `--clean` runs it in any case. |
+
+A dev build compares `app.config.ts`, `plugins/`, `assets/`, `modules/`, the dev Firebase files,
+`package.json` and the lock file, npm's list of installed packages, the Node version, the environment
+variables the config reads, the build scripts, and the generated files in `android/`
+(`scripts/android-prebuild.mjs`). If one differs, is missing or can't be read, or `android/` was made
+for prod, the clean step runs; the log says why. It doesn't notice files changed by hand inside
+`node_modules`: use `--clean` after that.
+
+Dev APK on the same laptop, 28 December 2026: with the clean step 10 minutes, without it 2.5.
+
+**The finished file is checked** (`scripts/check-android-app.mjs`): the build fails when the Firebase
+project, web address, update channel or name belong to the other environment. By hand:
+`node scripts/check-android-app.mjs <file.apk or file.aab> dev` (or `prod`).
+
+**Install ccache** (Windows): download `ccache-<version>-windows-x86_64.zip` and its `.minisig` from
+the [official releases](https://github.com/ccache/ccache/releases), check the signature with the
+public key on [ccache.dev](https://ccache.dev/download.html), and put `ccache.exe` in
+`~/.karyavali/tools/ccache/` (or point `KARYAVALI_CCACHE` at it). Keep it off the PATH: React Native
+uses any ccache it finds there, without these settings. Measured with 4.14.4.
+
+**Time a build:** `node scripts/time-android-build.mjs --label <name> --out <folder>` saves the time of
+each part and what else the laptop was doing; the options are at the top of the script.
+
 ## Prod builds (karyavali-prod)
 
 `npm run build:android:prod` runs `prebuild --clean` with `APP_ENV=prod` and signs the APK with the
@@ -96,8 +155,8 @@ It needs, outside the repository:
 
 `plugins/with-release-signing.js` reads those variables in `app/build.gradle`; without them release
 builds fall back to the debug keystore. Dev and prod share the id `com.karyavali.app` but not the
-signing key, so a phone switches between them only after an uninstall. Run `npm run
-build:android:release` afterwards to put a dev `android/` back before Maestro runs.
+signing key, so a phone switches between them only after an uninstall. The next dev build notices that
+`android/` was made for prod and remakes it.
 
 Deploy backend changes to prod only after the gates pass: `firebase deploy --project karyavali-prod`
 from the repository root (alias `prod` in `.firebaserc`).

@@ -61,6 +61,7 @@ export const fr: Translation<MembersStrings> = {
   transfer: {
     title: 'Choisir le nouveau propriétaire',
     confirmTitle: 'Faire de {name} le propriétaire ?',
+    confirmApprover: "L'approbation dépendra alors du compte de {name}.",
     confirmBody: '{name} gérera les membres et les réglages. Vous deviendrez membre.',
     confirm: 'Nommer propriétaire',
     offline: 'Connectez-vous à Internet pour transférer la propriété.',
@@ -86,6 +87,11 @@ export const fr: Translation<MembersStrings> = {
     defaultAssigneeCreator:
       '{actor} a mis le responsable par défaut sur « La personne qui crée la tâche »',
     defaultAssigneeNone: '{actor} a retiré le responsable par défaut',
+    approverPerson: "{actor} a confié l'approbation à {name}",
+    approverNone: '{actor} a choisi « Sans approbation »',
+    approverInherit: "{actor} a réglé l'approbation comme dans le compte du propriétaire",
+    approverAccount: "L'approbation revient maintenant à {name}, selon le compte du propriétaire",
+    approverAccountNone: "Le compte du propriétaire ne prévoit plus d'approbation",
     you: 'Vous',
     someone: "Quelqu'un",
     fieldAdded: '{actor} a ajouté le champ {field} ({type})',

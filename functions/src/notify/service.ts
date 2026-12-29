@@ -306,7 +306,10 @@ export async function deliver(
   const sender = opts.sender ?? defaultSender(db);
   const names = await publicNames(
     db,
-    events.map((e) => e.actorId ?? ''),
+    events.flatMap((e) => [
+      e.actorId ?? '',
+      e.type === 'approver_changed' ? (e.meta.personId ?? '') : '',
+    ]),
   );
   const out: Delivered[] = [];
   for (const e of events) {
@@ -361,6 +364,10 @@ async function deliverOne(
       typeof m.dueAtMs === 'number' ? formatTime(m.dueAtMs, r.prefs.timeZone, r.locale) : null,
     ruleName: m.ruleName ?? null,
     taskCount: m.taskCount ?? null,
+    approved: m.approved ?? null,
+    toApprove: m.toApprove ?? null,
+    projectCount: m.projectCount ?? null,
+    personName: (e.type === 'approver_changed' && m.personId && names.get(m.personId)) || null,
     locale: r.locale,
   });
   if (!text) return { recipientId: e.recipientId, inboxId, pushed: 0 };

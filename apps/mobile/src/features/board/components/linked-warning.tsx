@@ -11,6 +11,9 @@ import { fmt } from '@/i18n';
 import { LS } from '../m3-strings';
 
 type Words = { title: string; body: string };
+/** How long an answer waits for the account's settings (offline they may not come). */
+const PREFS_LIMIT_MS = 2000;
+
 type Pending = { project: Pick<ProjectDoc, 'name'>; run(): void; words: Words };
 
 /**
@@ -23,11 +26,24 @@ type Pending = { project: Pick<ProjectDoc, 'name'>; run(): void; words: Words };
  *   {warning.element}
  */
 export function useLinkedWarning(portalHost?: string) {
-  const { prefs } = usePrefs();
+  const { prefs, loading } = usePrefs();
   // Seen on this phone in this session, before the prefs write comes back.
   const [seenHere, setSeenHere] = React.useState(false);
   const [pending, setPending] = React.useState<Pending | null>(null);
+  // Asked before the settings arrived, e.g. right after a reload: "not seen" is not known yet.
+  const [waiting, setWaiting] = React.useState<Pending | null>(null);
   const seen = seenHere || prefs.seen?.linkedTaskWarning === true;
+
+  React.useEffect(() => {
+    if (!waiting) return;
+    const decide = () => {
+      setWaiting(null);
+      if (seen) waiting.run();
+      else setPending(waiting);
+    };
+    const timer = setTimeout(decide, loading && !seen ? PREFS_LIMIT_MS : 0);
+    return () => clearTimeout(timer);
+  }, [waiting, loading, seen]);
 
   const confirm = React.useCallback(
     (
@@ -41,10 +57,11 @@ export function useLinkedWarning(portalHost?: string) {
         holderPersonal: project.personal,
         holderMemberCount: project.memberIds.length,
       });
-      if (needed) setPending({ project, run, words });
-      else run();
+      if (!needed) run();
+      else if (loading) setWaiting({ project, run, words });
+      else setPending({ project, run, words });
     },
-    [seen],
+    [seen, loading],
   );
 
   const element = (

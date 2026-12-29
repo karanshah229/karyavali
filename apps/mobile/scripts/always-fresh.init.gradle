@@ -1,0 +1,13 @@
+// Used by build-android-release.mjs (KD-69). The JavaScript bundle and the app settings are made new
+// in every build and never stored in the build cache. Without this a build that keeps android/ could
+// pack an old bundle: React Native's bundle task only watches .js/.ts files inside apps/mobile, not
+// packages/shared, styles, images or JSON.
+def alwaysFresh = ~/create.*(JsAndAssets|ExpoConfig|ExpoFingerprint|UpdatesResources)/
+gradle.allprojects { project ->
+    project.tasks.configureEach { task ->
+        if (task.name ==~ alwaysFresh) {
+            task.outputs.upToDateWhen { false }
+            task.outputs.doNotCacheIf('bundle and app settings are always made new') { true }
+        }
+    }
+}

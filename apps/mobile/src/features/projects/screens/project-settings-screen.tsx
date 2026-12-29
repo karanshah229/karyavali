@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import {
   Archive,
   ArchiveRestore,
+  BadgeCheck,
   CircleCheckBig,
   FileUp,
   FolderX,
@@ -22,6 +23,8 @@ import { View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import {
+  approverOf,
+  canApproveIn,
   isRuleActive,
   liveDefaultAssignee,
   liveFieldDefs,
@@ -34,10 +37,11 @@ import { EmptyState } from '@/components/empty-state';
 import { FormField } from '@/components/form-field';
 import { ListRow, ListSection } from '@/components/list-row';
 import { ActionSheet, ControlledSheet, type SheetAction } from '@/components/ui/action-sheet';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ConfirmDialog, useConfirm } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { SheetHeader } from '@/components/ui/sheet-header';
+import { runAfterSheetsClose } from '@/components/ui/sheet-queue';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import {
@@ -46,6 +50,7 @@ import {
   millis,
   unarchiveProject,
   updateProject,
+  useBoardTasks,
   useMembers,
   useProject,
   useProjectRole,
@@ -61,11 +66,18 @@ import { MS } from '@/features/members/strings';
 import { useRules } from '@/features/rules/data/rules';
 import { fieldsHref, rulesHref } from '@/features/rules/navigation';
 import { ProjectShareTemplates } from '@/features/share-templates/components/project-share-templates';
+import { APS } from '@/features/tasks/approval-strings';
+import {
+  approverPeople,
+  finishedBy,
+  projectApproverChoices,
+  type ApproverChoice,
+} from '@/features/tasks/domain/approver';
 import { SaveTemplateSheet } from '@/features/templates';
 import { useAutosaveText } from '@/hooks/use-autosave-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useRouter } from '@/hooks/use-router';
-import { fmt, formatDayMonth } from '@/i18n';
+import { fmt, formatDayMonth, plural } from '@/i18n';
 import { useSubmitKeys } from '@/lib/submit-keys';
 import { useAuthStore } from '@/stores/auth';
 
@@ -120,10 +132,18 @@ export function ProjectSettingsScreen() {
   const descriptionKeys = useSubmitKeys({ enter: 'newline' });
   const [completionOpen, setCompletionOpen] = React.useState(false);
   const [assigneeOpen, setAssigneeOpen] = React.useState(false);
+  // KD-94: the tasks that wait now are counted while the menu is open.
+  const [approverOpen, setApproverOpen] = React.useState(false);
+  const approverTasks = useBoardTasks(approverOpen ? projectId : null);
+  const { confirm, element: confirmElement } = useConfirm();
   const shared = !!project && !project.personal;
   const members = useMembers(shared ? projectId : null);
-  // KD-41: names for the Default assignee row and its menu.
-  const directory = usePersonDirectory(shared ? (project?.memberIds ?? []) : []);
+  // KD-41: names for the Default assignee row and its menu. KD-94: the account's approver may be
+  // someone who isn't in this project.
+  const accountApprover = project?.ownerApprover;
+  const directory = usePersonDirectory(
+    shared ? [...(project?.memberIds ?? []), ...(accountApprover ? [accountApprover] : [])] : [],
+  );
   // M4 (12B.18): Advanced (Fields, Rules) and Data (Export, Save as template).
   const { role } = useProjectRole(project);
   const readsRules = role === 'owner' || role === 'member';
@@ -213,6 +233,47 @@ export function ProjectSettingsScreen() {
     onPress: () =>
       choice.value !== currentAssignee &&
       updateProject(project.id, { defaultAssignee: choice.value }),
+  });
+  // KD-94 Approver (Owner, shared projects): counts at once for all open tasks.
+  const currentApprover = project.approver ?? null;
+  const approver = approverOf(null, project);
+  const approverName = (id: string) => (id === pid ? APS.you : directory.nameOf(id));
+  const approverValue = approver ? approverName(approver.personId) : APS.none;
+  const approverNote = [
+    approver?.level === 'account' ? APS.fromAccount : null,
+    approver && !canApproveIn(project, approver.personId)
+      ? fmt(APS.cantYou, { name: approverValue })
+      : null,
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const chooseApprover = (value: string | null) => {
+    const apply = () => updateProject(project.id, { approver: value });
+    const n = finishedBy(approverTasks.data, project, (task) => ({
+      task,
+      project: { ...project, approver: value },
+    }));
+    if (n === 0) return apply();
+    runAfterSheetsClose(() =>
+      confirm({
+        title: APS.remove.title,
+        description: plural(n, { one: APS.remove.one, other: APS.remove.other }),
+        confirmLabel: APS.remove.confirm,
+        cancelLabel: APS.remove.cancel,
+        destructive: false,
+        confirmTestID: TestIds.approval.removeConfirm,
+        cancelTestID: TestIds.approval.removeCancel,
+        onConfirm: apply,
+      }),
+    );
+  };
+  const approverAction = (choice: ApproverChoice): SheetAction => ({
+    key: choice.key,
+    label: choice.label,
+    ...(choice.detail ? { detail: choice.detail } : {}),
+    checked: choice.value === currentApprover,
+    testID: TestIds.memberEntry.settingsApproverOption(choice.key),
+    onPress: () => choice.value !== currentApprover && chooseApprover(choice.value),
   });
 
   return (
@@ -328,6 +389,16 @@ export function ProjectSettingsScreen() {
                 title={MS.settings.defaultAssignee}
                 value={assigneeValue}
                 onPress={() => setAssigneeOpen(true)}
+              />
+            ) : null}
+            {isOwner ? (
+              <ListRow
+                testID={TestIds.memberEntry.settingsApprover}
+                icon={BadgeCheck}
+                title={APS.row}
+                subtitle={approverNote || undefined}
+                value={approverValue}
+                onPress={() => setApproverOpen(true)}
               />
             ) : null}
           </ListSection>
@@ -546,6 +617,25 @@ export function ProjectSettingsScreen() {
           { title: MS.settings.people, actions: assigneeChoices.people.map(assigneeAction) },
         ]}
       />
+      <ActionSheet
+        open={approverOpen}
+        onClose={() => setApproverOpen(false)}
+        title={APS.row}
+        message={APS.projectHelp}
+        testID={TestIds.memberEntry.settingsApproverSheet}
+        sections={[
+          {
+            actions: projectApproverChoices(project, approverName).map(approverAction),
+          },
+          {
+            title: APS.people,
+            actions: approverPeople(buildMemberRows(members.data, pid, directory.nameOf)).map(
+              approverAction,
+            ),
+          },
+        ]}
+      />
+      {confirmElement}
     </View>
   );
 }

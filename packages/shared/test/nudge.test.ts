@@ -65,6 +65,9 @@ describe('KD-39 nudge', () => {
     expect(canNudge(task(), 'm', 'owner')).toBe(true);
     expect(canNudge(task(), 'a', null)).toBe(true);
     expect(canNudge(task({ responsibleIds: ['r'] }), 'r', null)).toBe(false);
+    // KD-77: assigned to a task above it.
+    expect(canNudge(task({ inheritedIds: ['up'] }), 'up', null)).toBe(true);
+    expect(nudgeTargets(task({ inheritedIds: ['up'] }), 'up')).toEqual(['a', 'b']);
   });
 
   it('counts one nudge per day in the time zone it was sent in', () => {

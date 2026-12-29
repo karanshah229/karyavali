@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Two people on the web app against the local emulators, for access that no single test user shows:
- * someone assigned to a task, outside the project, sees all its subtasks and can't change them (KD-77),
+ * someone assigned to a task, outside the project, edits it and all its subtasks, also offline (KD-77),
  * and has the project in Projects, with only those tasks (KD-79). Then moving 250 tasks to another
  * project, a job of the server (KD-62): progress, the app closed meanwhile, a task that can't move;
  * and copies and Linked tasks of several tasks (KD-63), and a file of several tasks (KD-64);
@@ -249,39 +249,100 @@ try {
     await until(async () => (await peopleAbove('seats')).includes(ravi.pid), 'Ravi above seats');
   });
 
-  await step('Ravi sees every subtask and can complete only their own', async () => {
+  await step('Ravi sees every subtask and can complete them', async () => {
     await ravi.page.getByRole('link', { name: 'My Tasks' }).click();
     await shown(ravi, 'Plan trip').first().click();
     await ravi.id('task.subtask-train').waitFor();
     await ravi.id('task.subtask-bags').waitFor();
     assert.match(await ravi.id('task.subtasks-header').innerText(), /0 of 2/i);
     assert.equal(await ravi.page.getByText(/you can't see/).count(), 0);
-    assert.ok(await ravi.id('task.subtask-circle-train').isDisabled(), "Asha's circle works");
-    assert.ok(await ravi.id('task.subtask-circle-bags').isEnabled(), "Ravi's circle is off");
+    for (const id of ['train', 'bags'])
+      assert.ok(
+        await ravi.id(`task.subtask-circle-${id}`).isEnabled(),
+        `the circle of ${id} is off`,
+      );
     await look(ravi.page, 'task-with-subtasks');
   });
 
-  await step('a subtask of someone else opens read-only, with the way back up', async () => {
+  await step('a subtask of someone else opens to edit, with the way back up', async () => {
     await ravi.id('task.subtask-train').click();
     await ravi
       .id('task.parent-link')
       .getByText(/Plan trip/)
       .waitFor();
     await ravi.id('task.subtask-seats').waitFor();
-    for (const gone of ['task.add-details', 'task.add-subtask', 'composer.input'])
+    for (const there of ['task.add-details', 'task.add-subtask']) await ravi.id(there).waitFor();
+    // Repeat stays with Owners and Members.
+    for (const gone of ['task.repeat-row'])
       assert.equal(
         await ravi.page.getByTestId(gone).filter({ visible: true }).count(),
         0,
         `${gone} is offered`,
       );
-    await look(ravi.page, 'subtask-read-only');
+    await look(ravi.page, 'subtask-to-edit');
     await ravi.id('task.activity-comments').click();
-    await ravi.page.getByText('You can view this task.').filter({ visible: true }).waitFor();
+    await ravi.id('composer.field').waitFor();
     await ravi.id('task.subtask-seats').click();
     await ravi
       .id('task.parent-link')
       .getByText(/Book train/)
       .waitFor();
+  });
+
+  const saved = (id, check, what) => until(async () => check(await tasks.doc(id).get()), what);
+  await step('Ravi changes the priority and who is assigned, picking by name', async () => {
+    await ravi.id('task.priority-row').click();
+    await ravi.id('task.priority-option-high').click();
+    await saved('seats', (d) => d.get('priority') === 'high', 'the priority of seats');
+    await ravi.id('task.assignees-row').click();
+    const ashas = ravi.id(`people-picker.row-${asha.pid.toLowerCase()}`);
+    await ashas.getByText('Asha').waitFor();
+    // Neither their role nor their number.
+    assert.doesNotMatch(await ashas.innerText(), /owner|\+91|\d{2}/i);
+    await look(ravi.page, 'picker-from-outside');
+    await ashas.click();
+    await ravi.id('people-picker.done').click();
+    await saved('seats', (d) => d.get('assigneeIds').includes(asha.pid), 'Asha on seats');
+    assert.deepEqual((await tasks.doc('seats').get()).get('assigneeIds'), [asha.pid]);
+  });
+
+  await step('Ravi adds a subtask and one below it without a connection', async () => {
+    await open(ravi, 'trip');
+    await ravi.id('task.subtask-bags').waitFor();
+    await ravi.context.setOffline(true);
+    const add = async (title) => {
+      await ravi.id('task.add-subtask').click();
+      await ravi.id('task.add-subtask-input').fill(title);
+      await ravi.id('task.add-subtask-input').press('Enter');
+      await ravi.id('task.add-subtask-input').press('Escape');
+      await shown(ravi, title).first().waitFor();
+    };
+    await add('Buy tickets');
+    await shown(ravi, 'Buy tickets').first().click();
+    await ravi
+      .id('task.parent-link')
+      .getByText(/Plan trip/)
+      .waitFor();
+    await ravi.id('task.add-details').click();
+    await ravi.page.getByText('Subtask', { exact: true }).filter({ visible: true }).last().click();
+    await ravi.id('task.add-subtask-input').fill('Print tickets');
+    await ravi.id('task.add-subtask-input').press('Enter');
+    await shown(ravi, 'Print tickets').first().waitFor();
+    const made = async (title) => (await tasks.where('title', '==', title).get()).docs[0];
+    assert.equal(await made('Buy tickets'), undefined, 'it was not offline');
+    await ravi.context.setOffline(false);
+    const tickets = await until(() => made('Buy tickets'), 'tickets saved', 60_000);
+    await until(() => made('Print tickets'), 'the one below saved', 60_000);
+    assert.deepEqual(tickets.get('inheritedIds'), [ravi.pid]);
+
+    // Deleting takes what is below along.
+    await open(ravi, tickets.id);
+    await ravi.id('task.more').click();
+    await look(ravi.page, 'menu-of-an-assignee');
+    await ravi.id('task.menu-delete').click();
+    await ravi.id('task.delete-confirm').click();
+    await saved(tickets.id, (d) => !!d.get('deletedAt'), 'tickets deleted');
+    await until(async () => !!(await made('Print tickets')).get('deletedAt'), 'and below it');
   });
 
   await step('a subtask Asha adds in the app is there at once', async () => {
@@ -333,8 +394,8 @@ try {
         `${gone} is offered`,
       );
     await look(ravi.page, 'shared-project');
-    // Their own subtask is completed and reopened from here; Asha's can't be.
-    assert.ok(await ravi.id('list-view.circle-train').isDisabled(), "Asha's circle works");
+    // Subtasks are completed and reopened from here.
+    assert.ok(await ravi.id('list-view.circle-train').isEnabled(), "Asha's circle is off");
     await ravi.id('list-view.circle-bags').click();
     await until(
       async () => (await tasks.doc('bags').get()).get('statusCategory') === 'done',

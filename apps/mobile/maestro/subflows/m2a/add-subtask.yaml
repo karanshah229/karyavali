@@ -32,8 +32,9 @@ appId: com.karyavali.app
       id: 'task.add-subtask-input'
     timeout: 10000
 - inputText: ${TITLE}
+# Enter also closes the keyboard; hideKeyboard would then be a Back that leaves the task.
 - pressKey: Enter
-- hideKeyboard
+- waitForAnimationToEnd
 - extendedWaitUntil:
     visible: '${TITLE}.*'
     timeout: 15000

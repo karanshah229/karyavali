@@ -22,7 +22,7 @@ import {
   writeBatch,
   type Firestore,
 } from 'firebase/firestore';
-import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   addChecklistItem,
   buildNewProject,
@@ -387,6 +387,34 @@ describe('tasks', () => {
     await assertFails(getDocs(collectionGroup(as('carol'), 'tasks')));
   });
 
+  it('KD-91: one query finds what waits for my approval, and only for me', async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore() as unknown as Firestore;
+      await updateDoc(doc(db, 'projects/P/tasks/T1'), { waitingFor: 'bob' });
+    });
+    const waitingFor = (reader: string, pid: string) =>
+      getDocs(query(collectionGroup(as(reader), 'tasks'), where('waitingFor', '==', pid)));
+    expect((await assertSucceeds(waitingFor('bob', 'bob'))).size).toBe(1);
+    expect((await assertSucceeds(waitingFor('mallory', 'mallory'))).size).toBe(0);
+    await assertFails(waitingFor('mallory', 'bob'));
+    // Nobody writes it: the Function keeps it.
+    for (const waiting of ['alice', null])
+      await assertFails(
+        updateDoc(doc(as('alice'), 'projects/P/tasks/T1'), {
+          waitingFor: waiting,
+          lastModifiedBy: 'alice',
+          updatedAt: serverTimestamp(),
+        }),
+      );
+    await assertSucceeds(
+      updateDoc(doc(as('alice'), 'projects/P/tasks/T1'), {
+        title: 'Still editable',
+        lastModifiedBy: 'alice',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
   it('owner and member create; viewer and outsiders cannot', async () => {
     await assertSucceeds(setDoc(doc(as('bob'), 'projects/P/tasks/N1'), task()));
     await assertSucceeds(
@@ -457,9 +485,6 @@ describe('tasks', () => {
     await assertFails(updateDoc(t(as('bob')), { kind: 'mirror', lastModifiedBy: 'bob' }));
     await assertFails(updateDoc(t(as('vera')), { title: 'x', lastModifiedBy: 'vera' }));
     await assertFails(updateDoc(t(as('mallory')), { title: 'x', lastModifiedBy: 'mallory' }));
-    await assertFails(
-      updateDoc(doc(as('carol'), 'projects/Q/tasks/T2'), { title: 'x', lastModifiedBy: 'carol' }),
-    );
   });
 
   it('assignees outside the project get task-only updates', async () => {
@@ -484,8 +509,9 @@ describe('tasks', () => {
         lastModifiedBy: 'carol',
       }),
     );
-    // Not allowed: other fields, other people's completion, mode, reassigning, deleting, spoofing.
-    await assertFails(updateDoc(t2(as('carol')), { title: 'Mine now', lastModifiedBy: 'carol' }));
+    // KD-77: also the title; every other field: firestore.inherited.rules.test.ts.
+    await assertSucceeds(updateDoc(t2(as('carol')), { title: 'New', lastModifiedBy: 'carol' }));
+    // Not allowed: people without responsibleIds, other people's completion, mode, spoofing.
     await assertFails(
       updateDoc(t2(as('carol')), { assigneeIds: ['carol'], lastModifiedBy: 'carol' }),
     );
@@ -501,9 +527,8 @@ describe('tasks', () => {
     await assertFails(
       updateDoc(t2(as('carol')), { 'completion.mode': 'any', lastModifiedBy: 'carol' }),
     );
-    await assertFails(updateDoc(t2(as('carol')), { checklist: [], lastModifiedBy: 'carol' }));
     await assertFails(
-      updateDoc(t2(as('carol')), { deletedAt: serverTimestamp(), lastModifiedBy: 'carol' }),
+      updateDoc(t2(as('carol')), { deletedAt: new Date(0), lastModifiedBy: 'carol' }),
     );
     await assertFails(
       updateDoc(t2(as('carol')), {

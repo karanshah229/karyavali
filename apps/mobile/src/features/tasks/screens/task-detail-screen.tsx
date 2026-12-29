@@ -4,6 +4,7 @@ import {
   Calendar,
   CalendarClock,
   CalendarX,
+  Camera,
   CircleAlert,
   Columns3,
   Copy,
@@ -24,6 +25,7 @@ import {
   Tag as TagIcon,
   Trash2,
   UserMinus,
+  BadgeCheck,
 } from 'lucide-react-native';
 import * as React from 'react';
 import { AccessibilityInfo, Pressable, View } from 'react-native';
@@ -36,6 +38,7 @@ import {
   liveFieldDefs,
   projectPermissions,
   showsPresence,
+  waitingApprover,
 } from '@karyavali/shared';
 
 import { Callout } from '@/components/callout';
@@ -55,6 +58,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog, useConfirm } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
+import { runAfterSheetsClose } from '@/components/ui/sheet-queue';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -100,13 +104,13 @@ import {
 } from '@/features/members/components/people-picker';
 import { resolvePeople } from '@/features/members/data/invites';
 import { requestPriming } from '@/features/notifications/priming';
-import { checklistText } from '@/features/share-templates/domain/templates';
 import { useDocumentTitle } from '@/hooks/use-document-title';
 import { useRouter } from '@/hooks/use-router';
 import { fmt, plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
+import { APS } from '../approval-strings';
 import { AS } from '../attachment-strings';
 import { CS } from '../collab-strings';
 import { ActivitySection, type ActivityTab } from '../components/activity-section';
@@ -145,22 +149,27 @@ import { assignPicked } from '../data/assign-picked';
 import { copyText } from '../data/clipboard';
 import * as actions from '../data/task-actions';
 import { taskRights, type TaskRights } from '../domain/access';
+import { waitingWords } from '../domain/approver';
 import { type BlockerInfo } from '../domain/collab-text';
 import { everyoneMode, ringArcs } from '../domain/completion-flow';
 import { dueState, formatDate, formatDateSpoken } from '../domain/dates';
 import { defaultActivityTab } from '../domain/mention-people';
 import { existingRelation, type RelationGroupKey } from '../domain/relation-view';
 import { repeatSummary } from '../domain/repeat';
+import { dueTextOf, shareInfoOf, shareRecipientsOf } from '../domain/share-info';
 import { columnOf, dueMs, startMs, taskShortId } from '../domain/task-view';
 import { formatDuration, spokenDuration } from '../domain/time-spent';
-import { taskDeepLink, type ShareRecipient } from '../domain/whatsapp-message';
+import { taskDeepLink } from '../domain/whatsapp-message';
 import { useNow } from '../hooks/use-now';
 import { useNudge } from '../hooks/use-nudge';
 import { useOutsideTapReporter } from '../hooks/use-outside-tap';
 import { usePasteAttachments } from '../hooks/use-paste-attachments';
 import { usePeopleDirectory } from '../hooks/use-people-directory';
+import { useTaskApprover } from '../hooks/use-task-approver';
+import { useTaskPhoto } from '../hooks/use-task-photo';
 import { m3Strings as M3 } from '../m3-strings';
 import { taskHref } from '../navigation';
+import { PHS } from '../photo-strings';
 import { shareStrings as SS } from '../share-strings';
 import { draftKey, useDraft } from '../stores/comment-drafts';
 import { useRecentTasks } from '../stores/recent-tasks';
@@ -172,8 +181,8 @@ import type { TaskDraftFields } from '../domain/task-draft';
  * T3 Task detail (push, tab bar hidden). Everything autosaves (§14.5): each change is one write
  * and one History entry. Offline edits are instant; the short ID shows "Pending" until synced.
  *
- * M2a: rights come from live listeners (role, assignees; E41): Owner and Members edit, assigned
- * people (task-only or Viewers) work on the task, unassigned Viewers read (12.1). Assignees and
+ * M2a: rights come from live listeners (role, assignees; E41): Owner, Members and the people
+ * assigned to it or above it edit (KD-77), unassigned Viewers read (12.1). Assignees and
  * completion mode, relations with the Blocked badge, "Comments · History" with a composer.
  */
 export function TaskDetailScreen({
@@ -401,7 +410,7 @@ export function TaskDetail({
     onShowComment: () => setTabChoice('comments'),
   });
   // KD-8: images pasted into the notes become attachments (Owners and Members, as the grid).
-  const pasteAttachments = usePasteAttachments(rights.edit ? task : null);
+  const pasteAttachments = usePasteAttachments(rights.full ? task : null);
   const [tabChoice, setTabChoice] = React.useState<ActivityTab | null>(null);
   const [highlight, setHighlight] = React.useState<{
     group?: RelationGroupKey;
@@ -448,7 +457,7 @@ export function TaskDetail({
   const due = dueMs(task);
   const start = startMs(task);
   const dueKind = dueState(due, nowMs, task.dueHasTime === true, done);
-  const dueText = due == null ? null : formatDate(due, nowMs, task.dueHasTime === true);
+  const dueText = dueTextOf(task, nowMs);
   const dueSpoken =
     due == null ? T.detail.rows.add : formatDateSpoken(due, nowMs, task.dueHasTime === true);
   const tags = (task.tagIds ?? []).map((id) => project?.tags[id]).filter((t) => !!t);
@@ -487,7 +496,7 @@ export function TaskDetail({
         me: pid,
       }),
   });
-  const repeatEditable = rights.edit && !linked;
+  const repeatEditable = rights.full && !linked;
   // KD-86: its own row under Due date. A new task's draft has none; a done task shows "Next one".
   const showRepeatRow = !draft && !done && (repeatEditable || !!recurrence);
   const repeatText = recurrence ? repeatSummary(recurrence) : M3.repeat.never;
@@ -495,10 +504,32 @@ export function TaskDetail({
   const goTask = (target: Pick<TaskDoc, 'projectId' | 'id'>) =>
     router.push(taskHref(target.projectId, target.id) as never);
   const resolveBlocker = (id: string) => blockers.current.get(id) ?? null;
+  const toggleDone = () =>
+    project && completion.toggle(project, task, { onlyOwnCompletion: onlyOwn, resolveBlocker });
+  const canEditNow = rights.full && !task.archived && !m3.moving;
+  const photo = useTaskPhoto({
+    task,
+    project,
+    viewerId: pid,
+    canEdit: canEditNow,
+    draft: !!draft,
+    attachments,
+    onNewPhoto: () => project && completion.newPhoto(project, task),
+  });
+  const approval = useTaskApprover({
+    task,
+    project,
+    viewerId: pid,
+    canEdit: canEditNow,
+    canFinish: rights.changeStatus && !task.archived && !m3.moving,
+    draft: !!draft,
+    onApprove: toggleDone,
+    photos: photo.strip,
+  });
   // KD-39: "Nudge" for anyone who can change an open task's Status (members or not) with other
   // assignees left to finish it.
   const nudge = useNudge({
-    task,
+    task: { ...task, waitingFor: waitingApprover(task, project) },
     projectArchived: project?.archived === true,
     viewerId: pid,
     role,
@@ -528,7 +559,7 @@ export function TaskDetail({
           },
         ]
       : []),
-    ...(task.archived || rights.access !== 'full'
+    ...(task.archived || !rights.remove
       ? []
       : [
           {
@@ -538,7 +569,7 @@ export function TaskDetail({
             testID: TestIds.task.menuArchive,
           },
         ]),
-    ...(rights.access === 'full'
+    ...(rights.remove
       ? [
           {
             key: 'delete',
@@ -574,7 +605,7 @@ export function TaskDetail({
   // KD-4: Tags is in Add details; the row shows once the task has tags, like Start date.
   const hasTags = tags.length > 0;
   const addOptions = [
-    ...(!hasTags && project
+    ...(!hasTags && project && (rights.full || Object.keys(project.tags).length > 0)
       ? [
           {
             key: 'tags',
@@ -583,6 +614,19 @@ export function TaskDetail({
             testID: TestIds.task.addDetailsTags,
           },
         ]
+      : []),
+    ...(approval.canAdd
+      ? [
+          {
+            key: 'approver',
+            label: APS.row,
+            icon: BadgeCheck,
+            testID: TestIds.approval.addDetails,
+          },
+        ]
+      : []),
+    ...(photo.canAdd
+      ? [{ key: 'photo', label: PHS.row, icon: Camera, testID: TestIds.photo.addDetails }]
       : []),
     ...(subtasks.length === 0 && depthOk
       ? [{ key: 'subtask', label: T.detail.addDetailsMenu.subtask, icon: ListTree }]
@@ -596,7 +640,7 @@ export function TaskDetail({
     ...(rights.editRelations
       ? [{ key: 'relation', label: CS.relations.addDetailsItem, icon: GitBranch }]
       : []),
-    ...(rights.edit && attachments.attachments.length === 0 && !attachAdding
+    ...(rights.full && attachments.attachments.length === 0 && !attachAdding
       ? [{ key: 'attachment', label: AS.section.addDetailsItem, icon: Paperclip }]
       : []),
     ...(mayLogTime && !showTimeRow
@@ -610,7 +654,6 @@ export function TaskDetail({
         ]
       : []),
   ];
-  // Assigned Viewers and task-only people can log time though they don't edit (12A.1).
   // A new task's draft holds only Tags of these; the rest are offered once it is written.
   const detailsOptions = (
     readOnly ? addOptions.filter((o) => o.key === 'time') : addOptions
@@ -623,6 +666,7 @@ export function TaskDetail({
       hasTime: kind === 'due' ? task.dueHasTime === true : task.startHasTime === true,
       otherMs: kind === 'start' ? due : start,
       repeats: !!recurrence,
+      keepDate: !!recurrence && !rights.full,
     });
 
   const copyChanges = () =>
@@ -641,6 +685,7 @@ export function TaskDetail({
       personal: project.personal,
       isOwner,
       initialIds: task.assigneeIds,
+      cardMemberIds: role === null ? project.memberIds : undefined,
     });
 
   const pendingAssignees = opsForTask(memberOps, task.id);
@@ -660,6 +705,9 @@ export function TaskDetail({
     // F6 (M2b): the first time you assign someone else, offer notifications for their replies.
     const other = result.added.find((p) => p.personId !== pid);
     if (other) requestPriming('assign', other.name);
+    // As after "Unassign me": the task is no longer theirs to see.
+    if (taskOnly && !rights.inherited && result.removed.some((p) => p.personId === pid))
+      router.back();
   };
 
   const showBlockedBy = () => {
@@ -685,23 +733,11 @@ export function TaskDetail({
     : null;
 
   // T11 Share on WhatsApp (12.6): everyone who can open the task may share it.
-  const shareRecipients: ShareRecipient[] = task.assigneeIds
-    .filter((id) => id !== pid)
-    .map((id) => {
-      const p = directory.person(id);
-      return { personId: id, name: p.name, phoneE164: p.phoneE164, dormant: p.dormant };
-    });
-  const shareInfo = {
-    title: task.title,
-    shortId,
-    projectName: project?.name ?? null,
-    dueText,
-    priorityLabel: task.priority ? priorityLabel(task.priority) : null,
-    statusName: column?.name ?? null,
-    description: task.description ?? null,
-    blockedBy: [],
-    checklistText: checklistText(task.checklist),
-  };
+  const shareRecipients = shareRecipientsOf(
+    task.assigneeIds.filter((id) => id !== pid),
+    directory.person,
+  );
+  const shareInfo = shareInfoOf(task, project, nowMs);
   // Read when the sheet opens (blocker titles are collected by the Relations section).
   const shareBlockedBy = () =>
     (task.openBlockerIds ?? [])
@@ -932,7 +968,7 @@ export function TaskDetail({
               className="mt-2"
               icon={Archive}
               actions={
-                rights.access === 'full'
+                rights.remove
                   ? [
                       {
                         label: T.detail.unarchive,
@@ -963,6 +999,9 @@ export function TaskDetail({
             />
           )}
 
+          {approval.notice}
+          {photo.notice}
+
           {/* Title row: circle (ring in Everyone completes) + title */}
           <View className="mt-1 flex-row items-start gap-1">
             <View className="-ml-3">
@@ -973,13 +1012,8 @@ export function TaskDetail({
                 disabled={!rights.changeStatus || !project || !!draft}
                 size={28}
                 ring={ring}
-                onPress={() =>
-                  project &&
-                  completion.toggle(project, task, {
-                    onlyOwnCompletion: onlyOwn,
-                    resolveBlocker,
-                  })
-                }
+                waiting={draft ? null : waitingWords(task, project)}
+                onPress={toggleDone}
               />
             </View>
             <TitleEditor
@@ -1029,6 +1063,7 @@ export function TaskDetail({
               rights={rights}
               directory={directory}
               viewerId={pid}
+              hasApprover={approval.hasApprover}
               onOpenPicker={openPicker}
               onSetMode={(mode) =>
                 draft
@@ -1046,6 +1081,8 @@ export function TaskDetail({
                 })
               }
             />
+            {approval.row}
+            {photo.row}
             <PropertyRow
               testID={TestIds.task.dueRow}
               icon={dueKind === 'overdue' ? CalendarX : Calendar}
@@ -1221,7 +1258,11 @@ export function TaskDetail({
               }
               addRequest={addRequest.subtask}
               onOpen={goTask}
-              onToggle={(sub) => completion.toggle(project, sub, { onlyOwnCompletion: taskOnly })}
+              onToggle={(sub) =>
+                completion.toggle(project, sub, {
+                  onlyOwnCompletion: taskRights({ role, task: sub, pid }).onlyOwnCompletion,
+                })
+              }
               onAdd={(title) => actions.createSubtask(project, task, title, subtasks)}
             />
           ) : null}
@@ -1261,7 +1302,7 @@ export function TaskDetail({
             <AttachmentsSection
               task={task}
               controller={attachments}
-              canAdd={rights.edit}
+              canAdd={rights.full}
               adding={attachAdding}
               onAddingChange={setAttachAdding}
             />
@@ -1277,7 +1318,7 @@ export function TaskDetail({
               ref={editor}
               value={task.description ?? ''}
               readOnly={readOnly}
-              onPasteFiles={draft || readOnly ? undefined : pasteAttachments}
+              onPasteFiles={draft || readOnly || !rights.full ? undefined : pasteAttachments}
               onSave={(text) =>
                 draft ? draft.set({ description: text }) : actions.setDescription(task, text)
               }
@@ -1371,7 +1412,7 @@ export function TaskDetail({
           <TagSheet
             ref={tagSheet}
             tags={project.tags}
-            canCreate={rights.access === 'full'}
+            canCreate={rights.full}
             onCreate={(name, color) => createTag(project, { name, color })}
             onApply={(ids) =>
               draft ? draft.set({ tagIds: [...ids] }) : actions.setTags(task, project, ids)
@@ -1405,6 +1446,8 @@ export function TaskDetail({
             if (key === 'tags') tagSheet.current?.present(task.tagIds ?? []);
             else if (key === 'start') openDate('start');
             else if (key === 'time') openTime();
+            else if (key === 'approver') runAfterSheetsClose(approval.openMenu);
+            else if (key === 'photo') photo.turnOn();
             else if (key === 'relation') relationSheet.current?.present();
             else if (key === 'attachment') setAttachAdding(true);
             else if (key === 'subtask' || key === 'checklist')
@@ -1442,6 +1485,7 @@ export function TaskDetail({
           />
         ) : null}
         {completion.element}
+        {approval.elements}
         <ShareSheet
           ref={shareSheet}
           projectId={task.projectId}

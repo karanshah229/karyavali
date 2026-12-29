@@ -366,3 +366,31 @@ describe('person directory (L2)', () => {
     expect(dir.nameOf('unknown')).toBe('…');
   });
 });
+
+it('project History says who approves (KD-94)', () => {
+  const ctx = { viewerId: 'me', nameOf: (id: string) => names[id] ?? null };
+  const text = (value: string | null) =>
+    projectHistorySentence(
+      { id: 'e', type: 'approver_changed', actorId: 'amit', old: null, new: value, meta: null },
+      ctx,
+    )?.text;
+  expect(text('priya')).toContain('Priya');
+  for (const value of ['priya', 'none', null]) {
+    expect(text(value)).toMatch(/^Amit /);
+    expect(text(value)).not.toMatch(/[{}]/);
+  }
+  const account = (value: unknown) =>
+    projectHistorySentence(
+      {
+        id: 'e',
+        type: 'approver_changed',
+        actorId: 'amit',
+        old: null,
+        new: value,
+        meta: { account: true },
+      },
+      ctx,
+    )?.text;
+  expect(account('priya')).toBe("The approver is now Priya, from the Owner's account");
+  expect(account(null)).toBe("The Owner's account no longer names an approver");
+});

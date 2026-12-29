@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import * as React from 'react';
 import { StyleSheet, Text } from 'react-native';
 
@@ -34,6 +34,31 @@ describe('ActionSheet', () => {
     expect(StyleSheet.flatten(screen.getByTestId('m').props.style)).toMatchObject({
       flexShrink: 1,
     });
+  });
+});
+
+describe('ActionSheet choices (KD-92)', () => {
+  it('applies a value at once and runs an action once the sheet is gone', async () => {
+    jest.useFakeTimers();
+    const pick = jest.fn();
+    const open = jest.fn();
+    await render(
+      <ActionSheet
+        open
+        onClose={jest.fn()}
+        actions={[
+          { key: 'list', label: 'List', checked: false, onPress: pick },
+          { key: 'settings', label: 'Settings', onPress: open },
+        ]}
+      />,
+    );
+    await fireEvent.press(screen.getByText('List'));
+    expect(pick).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByText('Settings'));
+    expect(open).not.toHaveBeenCalled();
+    await act(async () => jest.advanceTimersByTime(2000));
+    expect(open).toHaveBeenCalledTimes(1);
+    jest.useRealTimers();
   });
 });
 

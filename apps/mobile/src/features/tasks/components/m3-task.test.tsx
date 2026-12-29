@@ -288,6 +288,27 @@ describe('Due date sheet of a repeating task (T5)', () => {
     await present('due', false);
     expect(screen.queryByTestId(TestIds.repeat.stopsNote)).toBeNull();
   });
+
+  it('KD-77: an assignee changes the date but can not remove it, and reads why', async () => {
+    const ref = React.createRef<DateSheetHandle>();
+    const onApply = jest.fn();
+    await render(<DateSheet ref={ref} onApply={onApply} now={() => NOW} />);
+    await act(async () =>
+      ref.current?.present({
+        kind: 'due',
+        valueMs: NOW,
+        hasTime: false,
+        repeats: true,
+        keepDate: true,
+      }),
+    );
+    expect(screen.queryByTestId(TestIds.datePicker.noDate)).toBeNull();
+    expect(screen.getByTestId(TestIds.repeat.stopsNote)).toHaveTextContent(
+      'Only Owners and Members can remove the date, because that stops the repeat.',
+    );
+    await fireEvent.press(screen.getByTestId(TestIds.datePicker.tomorrow));
+    expect(onApply).toHaveBeenCalledWith('due', expect.any(Number), false);
+  });
 });
 
 describe('T3 presence pill', () => {

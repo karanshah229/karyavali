@@ -156,6 +156,7 @@ const en = {
     /** D5: was "Status type"; Not done = Not started + In progress. */
     completionTitle: 'Completion',
     completion: { all: 'All', not_done: 'Not done', done: 'Done' },
+    approvalTitle: 'Approval',
     priority: 'Priority',
     due: 'Due',
     dueOptions: {

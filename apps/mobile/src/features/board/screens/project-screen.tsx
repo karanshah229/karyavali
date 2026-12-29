@@ -22,7 +22,7 @@ import {
 import * as React from 'react';
 import { AccessibilityInfo, Pressable, useWindowDimensions, View } from 'react-native';
 
-import { firstColumnOf, SAVED_FILTER_LIMIT, type Column } from '@karyavali/shared';
+import { approverOf, firstColumnOf, SAVED_FILTER_LIMIT, type Column } from '@karyavali/shared';
 
 import { EmptyState } from '@/components/empty-state';
 import { HeaderIconButton } from '@/components/navigation/header-buttons';
@@ -91,6 +91,7 @@ import { useNudgeEveryone } from '@/features/tasks/hooks/use-nudge-everyone';
 import { newTaskHref } from '@/features/tasks/new-task';
 import { useDocumentTitle } from '@/hooks/use-document-title';
 import { useRouter } from '@/hooks/use-router';
+import { useStableCallback } from '@/hooks/use-stable-callback';
 import { S, fmt, plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
@@ -208,6 +209,8 @@ function MemberProjectScreen() {
 
   const allTasks = tasksState.data;
   const topLevel = React.useMemo(() => allTasks.filter((t) => !t.parentId), [allTasks]);
+  // KD-91: a subtask waits like any task, so that filter lists them too.
+  const filterable = filters.waitingForApproval ? allTasks : topLevel;
   // M2: everyone on the project (members and assignees) for facepiles, Mine and the People filter.
   const peopleIds = React.useMemo(
     () => [...new Set([...memberIds, ...allTasks.flatMap((t) => t.assigneeIds)])],
@@ -236,19 +239,35 @@ function MemberProjectScreen() {
   const fieldPickers = useFieldPickers(project);
 
   const groups = React.useMemo(
-    () => groupByColumn(columns, topLevel, filters, now, search, project?.key ?? '', fieldDefs),
-    [columns, topLevel, filters, now, search, project?.key, fieldDefs],
+    () =>
+      groupByColumn(
+        columns,
+        filterable,
+        filters,
+        now,
+        search,
+        project?.key ?? '',
+        fieldDefs,
+        project,
+      ),
+    [columns, filterable, filters, now, search, project, fieldDefs],
   );
 
   const failed = React.useMemo(
     () => new Set(failedIds.map((e) => e.taskId).filter((id): id is string => !!id)),
     [failedIds],
   );
+  // KD-91: "Waiting for approval" is offered where something can wait.
+  const hasApprover = React.useMemo(
+    () => allTasks.some((t) => approverOf(t, project) !== null),
+    [allTasks, project],
+  );
   const infos = React.useMemo(() => {
     const map = new Map<string, CardInfo>();
     if (!project) return map;
     const ctx = {
       projectKey: project.key,
+      approval: project,
       columns,
       tags: project.tags,
       children: childrenByParent(allTasks),
@@ -292,9 +311,10 @@ function MemberProjectScreen() {
   });
   const matchCount = React.useMemo(
     () =>
-      topLevel.filter((t) => matchesFilters(t, filters, now, search, project?.key ?? '', fieldDefs))
-        .length,
-    [topLevel, filters, now, search, project?.key, fieldDefs],
+      filterable.filter((t) =>
+        matchesFilters(t, filters, now, search, project?.key ?? '', fieldDefs, project),
+      ).length,
+    [filterable, filters, now, search, project, fieldDefs],
   );
 
   // Announce result counts when filters change (§17 live regions).
@@ -316,8 +336,8 @@ function MemberProjectScreen() {
         tasks: g.tasks,
       }));
     }
-    const visibleTasks = topLevel.filter((t) =>
-      matchesFilters(t, filters, now, search, project.key, fieldDefs),
+    const visibleTasks = filterable.filter((t) =>
+      matchesFilters(t, filters, now, search, project.key, fieldDefs, project),
     );
     return groupForList(visibleTasks, filters.group, filters, now, project.tags, fieldDefs).map(
       (s) => ({
@@ -326,7 +346,7 @@ function MemberProjectScreen() {
         tasks: s.tasks,
       }),
     );
-  }, [project, filters, groups, topLevel, now, search, fieldDefs]);
+  }, [project, filters, groups, filterable, now, search, fieldDefs]);
 
   // Done-type sections start collapsed when they hold more than 5 tasks (unless toggled).
   const collapsed = React.useMemo(() => {
@@ -343,14 +363,14 @@ function MemberProjectScreen() {
   const tableTasks = React.useMemo(
     () =>
       sortTasks(
-        topLevel.filter((t) =>
-          matchesFilters(t, filters, now, search, project?.key ?? '', fieldDefs),
+        filterable.filter((t) =>
+          matchesFilters(t, filters, now, search, project?.key ?? '', fieldDefs, project),
         ),
         filters.sort,
         filters.direction,
         fieldDefs,
       ),
-    [topLevel, filters, now, search, project?.key, fieldDefs],
+    [filterable, filters, now, search, project, fieldDefs],
   );
   // Every task the filter shows, folded groups included, in the order of the view…
   const shownKeys = React.useMemo(
@@ -405,15 +425,13 @@ function MemberProjectScreen() {
   });
 
   // While selecting, whatever would open, complete or show the menu of a task only ticks it.
-  const onAction = React.useCallback(
-    (task: TaskDoc, action: CardAction) => {
-      if (!selection.active) actions.handle(task, action);
-      else if (action.kind === 'open') selection.toggle(selectionKey(task), action.range);
-      else if (action.kind === 'complete') selection.toggle(selectionKey(task));
-      else selection.start(selectionKey(task));
-    },
-    [actions, selection],
-  );
+  // Stable, so opening a menu does not redraw every row and card (KD-92).
+  const onAction = useStableCallback((task: TaskDoc, action: CardAction) => {
+    if (!selection.active) actions.handle(task, action);
+    else if (action.kind === 'open') selection.toggle(selectionKey(task), action.range);
+    else if (action.kind === 'complete') selection.toggle(selectionKey(task));
+    else selection.start(selectionKey(task));
+  });
 
   const onDrop = React.useCallback(
     (task: TaskDoc, columnId: string, index: number) => {
@@ -476,9 +494,9 @@ function MemberProjectScreen() {
   const calendarTasks = React.useMemo(
     () =>
       allTasks.filter((t) =>
-        matchesFilters(t, filters, now, search, project?.key ?? '', fieldDefs),
+        matchesFilters(t, filters, now, search, project?.key ?? '', fieldDefs, project),
       ),
-    [allTasks, filters, now, search, project?.key, fieldDefs],
+    [allTasks, filters, now, search, project, fieldDefs],
   );
   const storedLanes = prefs.lanesBy ?? null;
   // A lanes field deleted since (or no longer Select) falls back to the default.
@@ -768,7 +786,7 @@ function MemberProjectScreen() {
         move: (t, columnId, onDone) => actions.handle(t, { kind: 'move', columnId }, onDone),
       }}
       menuFor={(t) => actions.menuFor(t, selection.stop)}
-      filter={filtered ? { shown: shownKeys.length, total: topLevel.length } : null}
+      filter={filtered ? { shown: shownKeys.length, total: filterable.length } : null}
     />
   );
   // List and Table scroll their header away: there the bar leaves it and stays at the top.
@@ -1016,6 +1034,7 @@ function MemberProjectScreen() {
           tags={project.tags}
           fieldDefs={fieldDefs}
           people={peopleIds.map((id) => ({ personId: id, name: directory.get(id).name }))}
+          approval={hasApprover}
           me={pid}
           saved={{
             items: saved.place,

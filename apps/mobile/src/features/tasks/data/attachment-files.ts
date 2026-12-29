@@ -161,10 +161,14 @@ export async function prepareFiles(picked: readonly PickedFile[]): Promise<PickO
   return { files, rejected };
 }
 
-/** Opens a picker and prepares what was chosen. `max` caps the count (composer strip room). */
+/**
+ * Opens a picker and prepares what was chosen. `max` caps the count (composer strip room).
+ * `onPicked` runs in between: something was chosen, and preparing it can take seconds.
+ */
 export async function pickAttachments(
   source: PickSource,
   max = MAX_PHOTOS_PER_PICK,
+  onPicked?: () => void,
 ): Promise<PickOutcome> {
   if (max <= 0) return EMPTY;
   if (source === 'file') {
@@ -174,6 +178,7 @@ export async function pickAttachments(
       type: '*/*',
     });
     if (result.canceled) return EMPTY;
+    onPicked?.();
     return prepareFiles(
       result.assets.slice(0, max).map((a) => ({
         uri: a.uri,
@@ -202,6 +207,7 @@ export async function pickAttachments(
           orderedSelection: true,
         });
   if (result.canceled) return EMPTY;
+  onPicked?.();
   return prepareFiles(
     result.assets.slice(0, max).map((a) => ({
       uri: a.uri,

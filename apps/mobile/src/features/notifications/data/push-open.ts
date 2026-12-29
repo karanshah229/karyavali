@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { paths } from '@karyavali/shared';
 
 import { setRead } from '@/features/inbox/data/inbox';
-import { targetOf, type InboxDoc } from '@/features/inbox/domain/inbox-view';
+import { targetOf, type InboxDoc, type InboxTarget } from '@/features/inbox/domain/inbox-view';
 import { INBOX_PATH, openInboxTarget } from '@/features/inbox/navigation';
 import { db } from '@/lib/firebase';
 import { useAuthStore } from '@/stores/auth';
@@ -20,7 +20,7 @@ export function openFromPush(message: PushMessage | null): void {
   const parsed = pushTarget(message?.data as Record<string, unknown> | undefined);
   if (!parsed) return;
   if (parsed.inboxId) setRead(parsed.inboxId, true);
-  // M3 daily summary: My Tasks when anything is due or overdue (the row knows; 12A.15).
+  // M3 daily summary: My Tasks when there is anything to do or approve (the row knows; 12A.15).
   if (message?.data?.type === 'daily_summary' && parsed.inboxId) {
     void openDigest(parsed.inboxId);
     return;
@@ -38,16 +38,15 @@ export function openFromPush(message: PushMessage | null): void {
 
 async function openDigest(inboxId: string): Promise<void> {
   const pid = useAuthStore.getState().pid;
-  let meta: { dueToday?: number | null; overdue?: number | null } = {};
+  let target: InboxTarget = { kind: 'none' };
   try {
-    if (pid)
-      meta = ((await getDoc(doc(db(), paths.inboxItem(pid, inboxId)))).data()?.meta ??
-        {}) as typeof meta;
+    const data = pid ? (await getDoc(doc(db(), paths.inboxItem(pid, inboxId)))).data() : undefined;
+    if (data) target = targetOf({ ...(data as InboxDoc), id: inboxId });
   } catch {
     // Offline and not cached: fall back to the Inbox.
   }
-  if (meta.dueToday || meta.overdue) {
-    openInboxTarget(router as never, { kind: 'my-tasks' });
+  if (target.kind === 'my-tasks') {
+    openInboxTarget(router as never, target);
     return;
   }
   useUiStore.getState().setLastTab('inbox');

@@ -31,7 +31,8 @@ Non-goals (not built under this RFC):
   shortcuts (K5 is OUT).
 - A checkbox on hover on web. The owner dropped it.
 - Selecting in Calendar, where a long-press already drags the date.
-- Bulk changes to Relations, subtasks, custom fields or who completes a task; one WhatsApp message for many tasks.
+- Bulk changes to Relations, subtasks, custom fields or who completes a task; one WhatsApp message for many
+  tasks (built later after all, KD-89: see the Changelog).
 
 Inventory rows touched: J8 Bulk edit (OUT → IN) and J1 Automation rules (stays IN, no pause for running often). Who can
 restore deleted tasks has no inventory row; it is in the decisions log and changes the Deleted tasks screen (J10 in the
@@ -458,3 +459,6 @@ Settled by the owner and logged in [features/decisions-log.md](../features/decis
 - 2026-12-25 · Slice 9 built (KD-64). Filled in: tasks of several projects as for "Export everything" (a zip of CSVs, or one JSON);
   no subtasks that are not ticked, no rules, Linked tasks left out; one task that can't be seen refuses the whole file, so a file
   never misses a task without saying so; the tasks stay ticked until a file was made.
+- 2026-12-26 · Non-goal dropped (KD-89): one WhatsApp message for many tasks is built, as "Share on WhatsApp" in More, for any number
+  of projects and everyone who can see the tasks. Each person gets one message with their tasks. App only: no change to rules,
+  indexes or Functions. See the ux-spec (9.9a) and [features/whatsapp-share.md](../features/whatsapp-share.md).

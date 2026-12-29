@@ -48,6 +48,9 @@ jest.mock('@/features/bulk/data/bulk-jobs', () => ({}));
 jest.mock('@/features/bulk/hooks/use-bulk-move', () => ({
   useBulkMove: () => ({ allowed: false, pick: jest.fn(), element: null }),
 }));
+jest.mock('@/features/bulk/hooks/use-bulk-share', () => ({
+  useBulkShare: () => ({ allowed: false, open: jest.fn(), element: null }),
+}));
 jest.mock('@/features/bulk/hooks/use-bulk-export', () => ({
   useBulkExport: () => ({ allowed: false, open: jest.fn(), element: null }),
 }));
@@ -209,5 +212,24 @@ describe('SearchScreen (X1)', () => {
     await type('shop');
     expect(screen.queryByTestId(TestIds.searchTab.projectRow('shop'))).toBeNull();
     expect(screen.getByTestId(TestIds.searchTab.taskRow('c'))).toBeOnTheScreen();
+  });
+
+  it('filters by project and assignee, and clears both (KD-90)', async () => {
+    const F = TestIds.filters;
+    await render(<SearchScreen />);
+    await type('p');
+    const button = () => screen.getByTestId(TestIds.searchFilterBar.filter('search'));
+    await fireEvent.press(button());
+    await fireEvent.press(screen.getByTestId(F.people.row));
+    await fireEvent.press(screen.getByTestId(F.people.option('amit')));
+    expect(screen.getByTestId(TestIds.searchTab.taskRow('c'))).toBeOnTheScreen();
+    expect(button()).toHaveProp('accessibilityLabel', 'Filter, 1 on');
+    await fireEvent.press(screen.getByTestId(F.projects.row));
+    await fireEvent.press(screen.getByTestId(F.projects.option('home')));
+    expect(screen.queryByTestId(TestIds.searchTab.taskRow('c'))).toBeNull();
+    expect(button()).toHaveProp('accessibilityLabel', 'Filter, 2 on');
+    await fireEvent.press(screen.getByTestId(TestIds.searchTab.clearFilters));
+    expect(screen.getByTestId(TestIds.searchTab.taskRow('c'))).toBeOnTheScreen();
+    expect(button()).toHaveProp('accessibilityLabel', 'Filter');
   });
 });

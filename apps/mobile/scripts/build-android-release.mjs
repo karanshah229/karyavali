@@ -3,16 +3,22 @@
 // processes only.
 //
 //   npm run build:android:release              dev: karyavali-dev, debug-keystore signed
-//   npm run build:android:release -- --no-prebuild   reuse the existing android/ folder (dev only)
+//   npm run build:android:release -- --clean   dev, and remake android/ in any case
 //   npm run build:android:prod                 prod: karyavali-prod, signed with the upload key
 //   npm run build:android:prod -- --phone      phones only (arm64, compressed libraries): under 30 MB
 //   npm run build:android:prod:aab             prod App Bundle for Google Play (armeabi-v7a,
 //                                              arm64-v8a, x86_64), signed with the upload key
 //
 // Prod reads the upload key from a properties file outside the repository
-// (KARYAVALI_SIGNING_PROPERTIES, default ~/.karyavali/release-signing.properties) and runs
-// prebuild --clean, so android/ never mixes dev and prod Firebase files. --no-prebuild is accepted
-// only when android/ was already generated for prod.
+// (KARYAVALI_SIGNING_PROPERTIES, default ~/.karyavali/release-signing.properties) and always runs
+// prebuild --clean, so android/ never mixes dev and prod Firebase files; --no-prebuild is refused.
+// Dev keeps android/ when nothing the clean step depends on has changed (android-prebuild.mjs).
+//
+// The finished file is opened and checked (check-android-app.mjs): the build fails when it points to
+// the wrong Firebase project or web address.
+//
+// Results of earlier local builds are reused through build-cache.mjs (Gradle build cache, ccache).
+// KARYAVALI_BUILD_CACHE=off builds without them.
 //
 // Output: android/app/build/outputs/apk/release/app-release.apk (prod also copies it to
 // build/karyavali-prod-<version>.apk, or -phone.apk). --aab: android/app/build/outputs/bundle/
@@ -23,7 +29,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+import { decidePrebuild, forgetPrebuild, savePrebuild } from './android-prebuild.mjs';
+import { buildCache } from './build-cache.mjs';
+import { checkAndroidApp } from './check-android-app.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, '..');
 const androidDir = path.join(root, 'android');
 const isWindows = process.platform === 'win32';
 const args = new Set(process.argv.slice(2));
@@ -66,14 +77,8 @@ if (process.env.APP_ENV && process.env.APP_ENV !== env.APP_ENV) {
   process.exit(1);
 }
 if (isProd && args.has('--no-prebuild')) {
-  const services = path.join(androidDir, 'app', 'google-services.json');
-  const projectId = existsSync(services)
-    ? JSON.parse(readFileSync(services, 'utf8')).project_info?.project_id
-    : undefined;
-  if (projectId !== 'karyavali-prod') {
-    log(`android/ was generated for ${projectId ?? 'nothing'}; drop --no-prebuild for prod.`);
-    process.exit(1);
-  }
+  log('--no-prebuild is not allowed for prod: a prod build always remakes android/.');
+  process.exit(1);
 }
 
 // Upload key (prod only): KEY=value lines, never printed.
@@ -151,15 +156,19 @@ if (isWindows) {
   }
 }
 
-if (!args.has('--no-prebuild')) {
+if (args.has('--no-prebuild'))
+  log('--no-prebuild is no longer needed: android/ is kept when nothing changed.');
+const prebuild = decidePrebuild({ root, env, forceClean: args.has('--clean') });
+if (prebuild.keep) {
+  log(`Keeping android/: ${prebuild.reason}.`);
+} else {
+  log(`Remaking android/ (prebuild --clean): ${prebuild.reason}.`);
+  forgetPrebuild(root);
   run('npx', ['expo', 'prebuild', '--platform', 'android', '--clean', '--no-install'], {
     cwd: root,
     env,
   });
-}
-if (!existsSync(androidDir)) {
-  log('android/ is missing; run without --no-prebuild.');
-  process.exit(1);
+  savePrebuild({ root, inputs: prebuild.inputs, log });
 }
 
 // local.properties: SDK path and (Windows) Visual Studio CMake.
@@ -181,7 +190,11 @@ const gradleProps = readFileSync(path.join(androidDir, 'gradle.properties'), 'ut
 if (!gradleProps.includes('MaxMetaspaceSize=1024m'))
   log('gradle.properties lacks the jvmargs; passing them explicitly.');
 
+const cache = buildCache({ repoRoot: path.resolve(root, '..', '..'), env, log });
+Object.assign(env, cache.env);
+
 // Absolute path: cmd may not search the current directory (NoDefaultCurrentDirectoryInExePath).
+const freshScript = path.join(here, 'always-fresh.init.gradle');
 const gradlew = isWindows ? `"${path.join(androidDir, 'gradlew.bat')}"` : './gradlew';
 run(
   gradlew,
@@ -191,6 +204,11 @@ run(
     '--no-daemon',
     `-PreactNativeArchitectures=${ARCHS}`,
     ...(isPhone ? ['-Pexpo.useLegacyPackaging=true'] : []),
+    ...['--init-script', freshScript, ...cache.gradleArgs].map((arg) =>
+      isWindows ? `"${arg}"` : arg,
+    ),
+    // Extra arguments for this build only, separated by spaces (time-android-build.mjs).
+    ...(process.env.KARYAVALI_GRADLE_ARGS?.split(' ').filter(Boolean) ?? []),
     isWindows ? `"-Dorg.gradle.jvmargs=${jvmArgs}"` : `-Dorg.gradle.jvmargs=${jvmArgs}`,
   ],
   {
@@ -198,6 +216,7 @@ run(
     env,
   },
 );
+cache.report();
 
 const output = isBundle
   ? path.join(androidDir, 'app', 'build', 'outputs', 'bundle', 'release', 'app-release.aab')
@@ -206,6 +225,13 @@ if (!existsSync(output)) {
   log(`Build finished but ${output} is missing.`);
   process.exit(1);
 }
+const problems = checkAndroidApp(output, env.APP_ENV);
+if (problems.length) {
+  log(`WRONG APP, do not use ${output}. It should be a ${env.APP_ENV} app, but:`);
+  for (const problem of problems) log(`  - ${problem}`);
+  process.exit(1);
+}
+log(`Checked: Firebase project, web address, update channel and name are ${env.APP_ENV}.`);
 if (isProd) {
   const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
   const outDir = path.join(root, 'build');

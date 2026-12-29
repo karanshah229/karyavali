@@ -1,0 +1,118 @@
+# KD-89 (ux-spec 9.9a) on one device: three ticked tasks, one sheet. Ravi Contact gets two of them,
+# Not Joined Contact one. Nothing is sent: WhatsApp is opened by the hybrid kd89-bulk-share. Needs
+# WhatsApp on the device: without it the sheet has no list of people. No server change needed.
+appId: com.karyavali.app
+name: KD-89 - Share several on WhatsApp
+tags:
+  - m2b
+  - share
+---
+- runFlow: ../subflows/kd89/open-list.yaml
+- assertVisible:
+    id: 'share.preview'
+- assertVisible:
+    id: 'share.send'
+    text: 'Send to 2 people'
+- takeScreenshot: kd89-01-sheet
+
+# KD-98: a template for this share. It starts with the simple list.
+- scrollUntilVisible:
+    element:
+      id: 'share.template-row'
+      text: 'Template, Simple list'
+    direction: DOWN
+- tapOn:
+    id: 'share.template-row'
+- scrollUntilVisible:
+    element:
+      id: 'share.template-builtin-detailed'
+    direction: DOWN
+- tapOn:
+    id: 'share.template-builtin-detailed'
+- scrollUntilVisible:
+    element:
+      id: 'share.template-row'
+      text: 'Template, Detailed'
+    direction: UP
+- takeScreenshot: kd98-01-template
+- tapOn:
+    id: 'share.template-row'
+- extendedWaitUntil:
+    notVisible:
+      id: 'share.template-builtin-detailed'
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: 'share.row-.*'
+      text: '.*Ravi Contact.*2 tasks.*'
+    direction: DOWN
+- scrollUntilVisible:
+    element:
+      id: 'share.row-.*'
+      text: '.*Not Joined Contact.*1 task.*Not on Karyavali yet.*'
+    direction: DOWN
+- scrollUntilVisible:
+    element:
+      id: 'share.note'
+      text: '1 task has nobody else assigned.*'
+    direction: DOWN
+- takeScreenshot: kd89-02-people
+- tapOn:
+    id: 'share.row-.*'
+    text: '.*Not Joined Contact.*'
+- extendedWaitUntil:
+    visible:
+      id: 'share.send'
+      text: 'Send to Ravi Contact'
+    timeout: 10000
+
+# Closing without sending keeps the selection.
+- tapOn:
+    id: 'share.cancel'
+- extendedWaitUntil:
+    notVisible:
+      id: 'share.sheet'
+    timeout: 10000
+- assertVisible:
+    id: 'bulk.count'
+    text: '3 selected'
+
+# One ticked task: the sheet of its own page, with its templates.
+- tapOn: 'First ${RUN}.*'
+- tapOn: 'Third ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '1 selected'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.more'
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: 'bulk.share'
+    direction: DOWN
+- tapOn:
+    id: 'bulk.share'
+- extendedWaitUntil:
+    visible:
+      id: 'share.sheet'
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      text: '.*Template.*'
+    direction: DOWN
+- takeScreenshot: kd89-03-one
+- tapOn:
+    id: 'share.cancel'
+- extendedWaitUntil:
+    notVisible:
+      id: 'share.sheet'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.stop'
+- extendedWaitUntil:
+    notVisible:
+      id: 'bulk.bar'
+    timeout: 10000
+- runFlow: ../subflows/m1/archive-project.yaml

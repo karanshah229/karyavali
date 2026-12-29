@@ -71,7 +71,6 @@ export const TestIds = {
     takePhoto: 'photo-menu.take-photo',
     choosePhoto: 'photo-menu.choose-photo',
     removePhoto: 'photo-menu.remove-photo',
-    cancel: 'photo-menu.cancel',
   },
   /** Session bootstrap (after sign-in, before the shell) */
   session: {
@@ -119,6 +118,13 @@ export const TestIds = {
     peopleRow: 'profile.people-row',
     appearanceRow: 'profile.appearance-row',
     aboutRow: 'profile.about-row',
+    /** KD-94: who approves in everything you own. */
+    approverRow: 'profile.approver-row',
+    approverSheet: 'profile.approver-sheet',
+    approverNote: 'profile.approver-note',
+    approverCallout: 'profile.approver-callout',
+    /** 'none' or a personId. */
+    approverOption: (key: string) => `profile.approver-${slug(key)}`,
     signOut: 'profile.sign-out',
     signOutConfirm: 'profile.sign-out-confirm',
     signOutCancel: 'profile.sign-out-cancel',
@@ -237,10 +243,25 @@ export const TestIds = {
     sortBy: (key: string) => `my-tasks.sort-${slug(key)}`,
     groupBy: (key: string) => `my-tasks.group-${slug(key)}`,
     noMatch: 'my-tasks.no-match',
+    /** KD-90: nothing in the picked projects or people. */
+    noneFiltered: 'my-tasks.none-filtered',
+    clearFilters: 'my-tasks.clear-filters',
     /** Section header by key: overdue, today, upcoming, no-date, pinned, completed, project-<id>. */
     section: (key: string) => `my-tasks.section-${slug(key)}`,
     /** Row by task id. */
     row: (taskId: string) => `my-tasks.row-${slug(taskId)}`,
+    /** KD-68: ⋯ in the header, its menu, and the Board with one column per project. */
+    moreButton: 'my-tasks.more',
+    menu: 'my-tasks.menu',
+    board: 'my-tasks.board',
+    /** What scrolls sideways. */
+    boardColumns: 'my-tasks.board-columns',
+    column: (projectId: string) => `my-tasks.column-${slug(projectId)}`,
+    /** The person icon of a project where I only have single tasks. */
+    columnShared: (projectId: string) => `my-tasks.column-shared-${slug(projectId)}`,
+    stripItem: (projectId: string) => `my-tasks.strip-${slug(projectId)}`,
+    addTask: (projectId: string) => `my-tasks.add-task-${slug(projectId)}`,
+    card: (taskId: string) => `my-tasks.card-${slug(taskId)}`,
   },
   /** Task row (9.2) used by My Tasks and Search. */
   taskRow: {
@@ -383,6 +404,7 @@ export const TestIds = {
     taskRow: (taskId: string) => `search.task-${slug(taskId)}`,
     goToId: 'search.go-to-id',
     noResults: 'search.no-results',
+    clearFilters: 'search.clear-filters',
   },
 
   // ---------------------------------------------------------------------------------------------
@@ -616,6 +638,7 @@ export const TestIds = {
     assign: 'bulk.assign',
     nudge: 'bulk.nudge',
     nudgeWhatsApp: 'bulk.nudge-whatsapp',
+    share: 'bulk.share',
     move: 'bulk.move',
     copy: 'bulk.copy',
     showIn: 'bulk.show-in',
@@ -656,11 +679,23 @@ export const TestIds = {
     directionTo: (dir: 'asc' | 'desc') => `filters.direction-${dir}`,
     group: (key: string) => `filters.group-${slug(key)}`,
     category: (key: string) => `filters.category-${slug(key)}`,
+    approval: (key: 'all' | 'waiting') => `filters.approval-${key}`,
     priority: (key: string) => `filters.priority-${slug(key)}`,
     due: (key: string) => `filters.due-${slug(key)}`,
     tag: (tagId: string) => `filters.tag-${slug(tagId)}`,
     /** M2 People filter chip by personId. */
     assignee: (personId: string) => `filters.assignee-${slug(personId)}`,
+    /** KD-90: Project and People in the My Tasks and Search filters (a row that opens its choices). */
+    projects: {
+      row: 'filters.projects',
+      search: 'filters.projects-search',
+      option: (projectId: string) => `filters.project-${slug(projectId)}`,
+    },
+    people: {
+      row: 'filters.people',
+      search: 'filters.people-search',
+      option: (personId: string) => `filters.person-${slug(personId)}`,
+    },
     reset: 'filters.reset',
     show: 'filters.show',
   },
@@ -866,6 +901,46 @@ export const TestIds = {
     settingsAssigneeSheet: 'project-settings.default-assignee-sheet',
     /** 'none', 'creator' or a personId. */
     settingsAssigneeOption: (key: string) => `project-settings.default-assignee-${slug(key)}`,
+    // KD-94
+    settingsApprover: 'project-settings.approver',
+    settingsApproverSheet: 'project-settings.approver-sheet',
+    /** 'inherit', 'none' or a personId. */
+    settingsApproverOption: (key: string) => `project-settings.approver-${slug(key)}`,
+  },
+
+  /** KD-94: an approver, waiting for approval, approve and send back. */
+  approval: {
+    /** The clock and words on a card. */
+    card: (taskId: string) => `approval.waiting-${slug(taskId)}`,
+    callout: 'approval.callout',
+    approve: 'approval.approve',
+    sendBack: 'approval.send-back',
+    sentBack: 'approval.sent-back',
+    row: 'approval.row',
+    addDetails: 'task.add-details-approver',
+    sheet: 'approval.sheet',
+    /** 'inherit', 'none' or a personId. */
+    option: (key: string) => `approval.option-${slug(key)}`,
+    reasonSheet: 'approval.reason-sheet',
+    reason: 'approval.reason',
+    reasonConfirm: 'approval.reason-confirm',
+    removeConfirm: 'approval.remove-confirm',
+    removeCancel: 'approval.remove-cancel',
+  },
+
+  // KD-91 Needs a photo.
+  photo: {
+    row: 'photo.row',
+    switch: 'photo.switch',
+    addDetails: 'task.add-details-photo',
+    sheet: 'photo.sheet',
+    take: 'photo.take',
+    choose: 'photo.choose',
+    without: 'photo.without',
+    callout: 'photo.callout',
+    tryAgain: 'photo.try-again',
+    newPhoto: 'photo.new-photo',
+    thumb: (attachmentId: string) => `photo.thumb-${slug(attachmentId)}`,
   },
 
   // ---------------------------------------------------------------------------------------------
@@ -882,6 +957,8 @@ export const TestIds = {
     previewExpand: 'share.preview-expand',
     row: (personId: string) => `share.row-${slug(personId)}`,
     withoutPerson: 'share.without-person',
+    /** Several tasks (KD-89): split lists, tasks without another assignee, Linked tasks. */
+    note: 'share.note',
     copy: 'share.copy',
     copied: 'share.copied',
     send: 'share.send',
@@ -1576,5 +1653,7 @@ export const TestIds = {
     shareOption: (templateId: string) => `share.template-${slug(templateId)}`,
     shareUseForTask: 'share.template-use-for-task',
     shareManage: 'share.template-manage',
+    /** Several tasks (KD-98): the name comes with every task. */
+    shareNote: 'share.template-note',
   },
 } as const;

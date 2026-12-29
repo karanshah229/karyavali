@@ -1,6 +1,25 @@
 # Tour step (wave 2, F-4b): My Tasks sort sheet.
 appId: com.karyavali.app
 ---
+# Step 482 leaves "Show" on "Waiting for my approval".
+- runFlow:
+    when:
+      notVisible:
+        id: 'my-tasks.filter-sheet'
+    commands:
+      - tapOn:
+          id: 'my-tasks.filter-button'
+      - extendedWaitUntil:
+          visible:
+            id: 'my-tasks.filter-sheet'
+          timeout: 10000
+      - scrollUntilVisible:
+          element:
+            id: 'my-tasks.show-mine'
+          direction: UP
+      - tapOn:
+          id: 'my-tasks.show-mine'
+      - waitForAnimationToEnd
 - back
 - extendedWaitUntil:
     notVisible:

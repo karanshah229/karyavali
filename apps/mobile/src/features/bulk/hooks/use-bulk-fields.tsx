@@ -1,6 +1,12 @@
 import * as React from 'react';
 
-import { planBulk, type BulkAction, type BulkFields, type Priority } from '@karyavali/shared';
+import {
+  planBulk,
+  type BulkAction,
+  type BulkFields,
+  type Priority,
+  type Role,
+} from '@karyavali/shared';
 
 import { runAfterSheetsClose } from '@/components/ui/sheet';
 import { createTag, taskDueMs, usePinLookup } from '@/data';
@@ -37,6 +43,7 @@ const hhmm = (ms: number) => {
   return [d.getHours(), d.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':');
 };
 const NO_TAGS = {};
+const isEditor = (role: Role | null | undefined) => role === 'owner' || role === 'member';
 const keyOf = ({ task }: BulkTask) => `${task.projectId}/${task.id}`;
 
 /**
@@ -86,6 +93,7 @@ export function useBulkFields({ run, stop }: Options) {
           valueMs: taskDueMs(task),
           hasTime: task.dueHasTime === true,
           repeats: !!task.recurrence,
+          keepDate: !!task.recurrence && !isEditor(list[0]?.role),
         });
         return;
       }
@@ -193,7 +201,7 @@ export function useBulkFields({ run, stop }: Options) {
         <TagSheet
           ref={tagSheet}
           tags={project?.tags ?? NO_TAGS}
-          canCreate={project !== null}
+          canCreate={project !== null && isEditor(first?.role)}
           onCreate={(name, color) => (project ? createTag(project, { name, color }) : '')}
           onApply={(ids) => {
             if (one) saveOne(() => taskActions.setTags(one.task, project, ids));

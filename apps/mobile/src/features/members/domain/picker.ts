@@ -12,6 +12,8 @@ import {
 
 import { filterRows, sortByName, type PersonRow } from '@/features/contacts/domain/people';
 
+import type { PersonDirectory } from './directory';
+
 /** M3 adds 'group': T10 Group mode (make a group, or add people to one; 12A.17). */
 export type PickerMode = 'assign' | 'add' | 'group';
 
@@ -35,9 +37,28 @@ export type ProjectPerson = {
   personId: string;
   name: string;
   avatarUrl: string | null;
-  role: Role;
+  /** null: not known to the viewer (`peopleFromCard`). */
+  role: Role | null;
   pending: boolean;
 };
+
+/**
+ * KD-77: the people of a project the viewer is not in, from its card. Someone without a name is
+ * left out (only part of their number is known), unless they are in the viewer's own contacts.
+ */
+export function peopleFromCard(
+  memberIds: readonly string[],
+  viewerId: string | null,
+  directory: Pick<PersonDirectory, 'get'>,
+  profileName: (id: string) => string | null | undefined,
+): ProjectPerson[] {
+  return memberIds.flatMap((personId) => {
+    if (personId === viewerId) return [];
+    const { name, avatarUrl, dormant, phoneE164 } = directory.get(personId);
+    if (!phoneE164 && !profileName(personId)?.trim()) return [];
+    return [{ personId, name, avatarUrl, role: null, pending: dormant }];
+  });
+}
 
 export type PickerRow = PickedPerson & { subtitle: string | null; selectable: boolean };
 
@@ -64,6 +85,20 @@ export function fromContact(row: PersonRow): PickedPerson {
 
 function fold(value: string): string {
   return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
+const contactRows = new WeakMap<PersonRow, PickerRow>();
+
+/** A contact as a row: the same object each time, so a list draws it only when it changed (KD-97). */
+function contactRow(row: PersonRow, notOnApp: string): PickerRow {
+  const subtitle = row.onKaryavali
+    ? row.numberLabel
+    : [row.numberLabel, notOnApp].filter(Boolean).join(' · ');
+  const known = contactRows.get(row);
+  if (known && known.subtitle === subtitle) return known;
+  const made = { ...fromContact(row), subtitle, selectable: true };
+  contactRows.set(row, made);
+  return made;
 }
 
 type SectionInput = {
@@ -134,18 +169,12 @@ export function buildPickerSections(input: SectionInput): PickerSection[] {
   const seen = new Set<string>();
   const on: PickerRow[] = [];
   const notOn: PickerRow[] = [];
-  for (const row of sortByName(filterRows([...contacts], query))) {
-    const picked = fromContact(row);
+  for (const row of filterRows(sortByName(contacts), query)) {
+    const picked = contactRow(row, labels.notOnApp);
     if (picked.personId && memberIds.has(picked.personId)) continue;
     if (seen.has(picked.key)) continue;
     seen.add(picked.key);
-    if (row.onKaryavali) on.push({ ...picked, subtitle: row.numberLabel, selectable: true });
-    else
-      notOn.push({
-        ...picked,
-        subtitle: [row.numberLabel, labels.notOnApp].filter(Boolean).join(' · '),
-        selectable: true,
-      });
+    (row.onKaryavali ? on : notOn).push(picked);
   }
   if (on.length > 0) sections.push({ key: 'on-app', rows: on });
   if (notOn.length > 0) sections.push({ key: 'not-on-app', rows: notOn });

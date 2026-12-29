@@ -149,13 +149,13 @@ const OWNER: ProjectPermissions = {
 /**
  * Access to one task:
  * - `full`: owner or member.
- * - `task_only`: an assignee who is not an editor (not a member, or a
- *   Viewer; rights follow the assignment, ux-spec 12.1/E15): change status,
- *   their own completion, tick the checklist, comment and react,
- *   "Unassign me". Nothing else.
- * - `read`: a Viewer who is not assigned, a non-member who is only the
- *   responsible creator of an unassigned task, or someone assigned to a task
- *   above this one (`inheritedIds`, KD-77).
+ * - `task_only`: assigned to the task or to a task above it (`inheritedIds`),
+ *   and not an editor of the project (not a member, or a Viewer; rights follow
+ *   the assignment, ux-spec 12.1/E15). They edit the task and its subtasks,
+ *   also who is assigned, archive and delete (KD-77), but complete only for
+ *   themselves. What needs `full`: see `TaskPermissions.full`.
+ * - `read`: a Viewer who is not assigned, or a non-member who is only the
+ *   responsible creator of an unassigned task.
  * - `none`.
  */
 export type TaskAccess = 'full' | 'task_only' | 'read' | 'none';
@@ -170,40 +170,44 @@ export function taskAccess(
   personId: PersonId,
 ): TaskAccess {
   if (role === 'owner' || role === 'member') return 'full';
-  if ((task.assigneeIds ?? []).includes(personId)) return 'task_only';
-  if (
-    role === 'viewer' ||
-    (task.responsibleIds ?? []).includes(personId) ||
-    (task.inheritedIds ?? []).includes(personId)
-  )
-    return 'read';
+  if ((task.assigneeIds ?? []).includes(personId) || (task.inheritedIds ?? []).includes(personId))
+    return 'task_only';
+  if (role === 'viewer' || (task.responsibleIds ?? []).includes(personId)) return 'read';
   return 'none';
 }
 
 /** What `task_only` (and `full`) people may do on a task. */
 export interface TaskPermissions {
+  /**
+   * Title, notes, dates, priority, tags, checklist items, subtasks, who is assigned, archive and
+   * delete (firestore.rules `assigneeEdit`, `assigneeCreates`).
+   */
   edit: boolean;
+  /**
+   * Owners and Members only: move to another project, relations, repeat (and removing the due
+   * date of a repeating task, which stops it), custom fields, cover and attachments of the task,
+   * completion mode, restore.
+   */
+  full: boolean;
   changeStatus: boolean;
   completeOwn: boolean;
   tickChecklist: boolean;
   comment: boolean;
   /** Pass `onlyOwnCompletion: true` to moveTask / reopenTask / uncompleteTask. */
   onlyOwnCompletion: boolean;
-  /** Show "Unassign me" (use `unassignMe`). */
-  unassignSelf: boolean;
 }
 
 export function taskPermissions(access: TaskAccess): TaskPermissions {
   const full = access === 'full';
   const onTask = full || access === 'task_only';
   return {
-    edit: full,
+    edit: onTask,
+    full,
     changeStatus: onTask,
     completeOwn: onTask,
     tickChecklist: onTask,
     comment: onTask,
     onlyOwnCompletion: access === 'task_only',
-    unassignSelf: access === 'task_only',
   };
 }
 
