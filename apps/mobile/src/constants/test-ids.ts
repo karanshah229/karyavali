@@ -262,6 +262,8 @@ export const TestIds = {
     stripItem: (projectId: string) => `my-tasks.strip-${slug(projectId)}`,
     addTask: (projectId: string) => `my-tasks.add-task-${slug(projectId)}`,
     card: (taskId: string) => `my-tasks.card-${slug(taskId)}`,
+    /** KD-68: the Table; its parts have the `table.*` ids of a project's Table. */
+    table: 'my-tasks.table',
   },
   /** Task row (9.2) used by My Tasks and Search. */
   taskRow: {
@@ -1331,6 +1333,8 @@ export const TestIds = {
   /** M3 J14 Table and J17 Columns (12A.10) */
   table: {
     view: 'table.view',
+    /** What scrolls up and down. */
+    scroll: 'table.scroll',
     columnsButton: 'table.columns-button',
     header: (key: string) => `table.header-${slug(key)}`,
     row: (taskId: string) => `table.row-${slug(taskId)}`,

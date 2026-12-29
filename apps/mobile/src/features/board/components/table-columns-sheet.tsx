@@ -31,10 +31,13 @@ export function TableColumnsSheet({
   onReset,
   onClose,
   fieldDefs,
+  builtIns = TABLE_COLUMNS,
 }: {
   open: boolean;
   /** M4: field columns, off by default, after the built-ins in J18 order (12B.6). */
   fieldDefs?: Record<string, FieldDef<unknown>> | null;
+  /** KD-68: My Tasks has a Project column too. */
+  builtIns?: readonly TableColumn[];
   columns: readonly TableColumn[];
   onChange(columns: TableColumn[]): void;
   onReset(): void;
@@ -55,14 +58,14 @@ export function TableColumnsSheet({
         <ListSection className="mx-4">
           {/* "Task" is always shown: a plain row, not a switch. */}
           <ListRow title={LS.table.task} className="opacity-60" />
-          {[...TABLE_COLUMNS, ...fieldColumns(fieldDefs)].map((c: TableColumn) => (
+          {[...builtIns, ...fieldColumns(fieldDefs)].map((c) => (
             <ListRow
               key={c}
               testID={TestIds.table.columnsToggle(c)}
               title={columnTitle(c, fieldDefs)}
               switch={{
                 checked: columns.includes(c),
-                onCheckedChange: (v) => onChange(toggleColumn(columns, c, v, fieldDefs)),
+                onCheckedChange: (v) => onChange(toggleColumn(columns, c, v, fieldDefs, builtIns)),
               }}
             />
           ))}

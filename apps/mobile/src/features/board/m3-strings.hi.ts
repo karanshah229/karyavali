@@ -162,6 +162,7 @@ export const hi: Translation<BoardM3Strings> = {
   },
   table: {
     task: 'काम',
+    project: 'प्रोजेक्ट',
     columns: 'कॉलम',
     status: 'स्टेटस',
     due: 'अंतिम तिथि',
@@ -183,6 +184,7 @@ export const hi: Translation<BoardM3Strings> = {
     sortBy: '{column} से क्रम लगाएँ।',
     sortedAsc: 'बढ़ते क्रम में।',
     sortedDesc: 'घटते क्रम में।',
+    projectPart: 'प्रोजेक्ट {value}',
     statusPart: 'स्टेटस {value}',
     duePart: 'अंतिम तिथि {value}',
     overdue: 'बकाया',

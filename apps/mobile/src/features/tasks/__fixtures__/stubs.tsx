@@ -1,6 +1,6 @@
 /* Plain stand-ins for native/animated modules in component tests (used from jest.mock factories). */
 import * as React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 type P = { children?: React.ReactNode; open?: boolean; onPress?: () => void; testID?: string };
 
@@ -39,6 +39,15 @@ export const dateTimePickerStub = {
   __esModule: true,
   default: ({ testID }: { testID?: string }) => <View testID={testID} />,
   DateTimePickerAndroid: { open: jest.fn() },
+};
+
+/** react-native-reanimated, as far as the Table uses it: nothing moves. */
+export const reanimatedStub = {
+  __esModule: true,
+  default: { View, ScrollView },
+  useSharedValue: <T,>(v: T) => ({ get: () => v, set: () => undefined, value: v }),
+  useAnimatedStyle: () => ({}),
+  useAnimatedScrollHandler: () => () => undefined,
 };
 
 /** @shopify/flash-list as a plain FlatList (renders rows without layout). */

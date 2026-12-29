@@ -17,7 +17,7 @@ const UNDER_BAR = [
   'features/board/components/board-view.tsx',
   'features/board/components/list-view.tsx',
   'features/board/components/calendar-view.tsx',
-  'features/board/components/table-view.tsx',
+  'features/board/components/table-parts.tsx',
   'features/board/components/status-strip.tsx',
 ];
 

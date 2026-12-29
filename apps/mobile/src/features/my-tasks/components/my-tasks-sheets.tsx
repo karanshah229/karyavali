@@ -3,10 +3,12 @@ import * as React from 'react';
 import { ChoiceGroup, OptionsFooter, OptionsSheet } from '@/components/options-sheet';
 import { SavedFilterList, type SavedFilterListProps } from '@/components/search-filter-bar';
 import { TestIds } from '@/constants/test-ids';
+import { LS } from '@/features/board/m3-strings';
 import { BS } from '@/features/board/strings';
 import { ProjectPeopleFilter } from '@/features/tasks/components/project-people-filter';
 import { plural } from '@/i18n';
 
+import { TABLE_SORTS, type MyTableSort } from '../domain/table';
 import { myTasksStrings as M } from '../strings';
 
 import type { MyTasksOptions } from '../domain/sections';
@@ -127,13 +129,20 @@ type SortProps = {
   onChange(patch: Partial<MyTasksOptions>): void;
   /** "Group by": only List has groups (KD-68). */
   grouping: boolean;
+  /** KD-68: in the Table, its own sort in place of the List's. */
+  table?: { sort: MyTableSort; onChange(sort: MyTableSort): void } | null;
 };
+
+/** The Table's sorts as the Sort sheet and the Sort button name them. */
+export const tableSortName = (sort: MyTableSort['sort']): string =>
+  sort === 'project' ? LS.table.project : BS.filters.sort[sort];
 
 /**
  * My Tasks Sort sheet (F-4b; KD-10.7 `OptionsSheet`): "Sort by" (Due date / Priority) and "Group
- * by" (By due date / By project), radio groups as in every Sort sheet. "Done" in the header.
+ * by" (By due date / By project), radio groups as in every Sort sheet. For the Table: what its
+ * headers sort by, and "Order", as in a project. "Done" in the header.
  */
-export function MyTasksSortSheet({ open, onClose, options, onChange, grouping }: SortProps) {
+export function MyTasksSortSheet({ open, onClose, options, onChange, grouping, table }: SortProps) {
   return (
     <OptionsSheet
       open={open}
@@ -142,19 +151,52 @@ export function MyTasksSortSheet({ open, onClose, options, onChange, grouping }:
       testID={TestIds.searchFilterBar.sortSheet}
       done={{ label: BS.filters.done, onPress: onClose, testID: TestIds.searchFilterBar.sortDone }}
     >
-      <ChoiceGroup
-        title={BS.filters.sortBy}
-        choices={[
-          { key: 'due', label: M.options.due, testID: TestIds.myTasksList.sortBy('due') },
-          {
-            key: 'priority',
-            label: M.options.priority,
-            testID: TestIds.myTasksList.sortBy('priority'),
-          },
-        ]}
-        value={options.sort}
-        onChange={(sort) => onChange({ sort })}
-      />
+      {table ? (
+        <>
+          <ChoiceGroup
+            title={BS.filters.sortBy}
+            choices={TABLE_SORTS.map((key) => ({
+              key,
+              label: tableSortName(key),
+              testID: TestIds.filters.sort(key),
+            }))}
+            value={table.sort.sort}
+            onChange={(sort) => table.onChange({ ...table.sort, sort })}
+          />
+          <ChoiceGroup
+            testID={TestIds.filters.direction}
+            title={BS.filters.direction}
+            choices={[
+              {
+                key: 'asc',
+                label: BS.filters.ascending,
+                testID: TestIds.filters.directionTo('asc'),
+              },
+              {
+                key: 'desc',
+                label: BS.filters.descending,
+                testID: TestIds.filters.directionTo('desc'),
+              },
+            ]}
+            value={table.sort.direction}
+            onChange={(direction) => table.onChange({ ...table.sort, direction })}
+          />
+        </>
+      ) : (
+        <ChoiceGroup
+          title={BS.filters.sortBy}
+          choices={[
+            { key: 'due', label: M.options.due, testID: TestIds.myTasksList.sortBy('due') },
+            {
+              key: 'priority',
+              label: M.options.priority,
+              testID: TestIds.myTasksList.sortBy('priority'),
+            },
+          ]}
+          value={options.sort}
+          onChange={(sort) => onChange({ sort })}
+        />
+      )}
       {grouping ? (
         <ChoiceGroup
           title={BS.filters.groupBy}
