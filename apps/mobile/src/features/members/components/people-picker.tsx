@@ -1,4 +1,4 @@
-import { FlashList } from '@shopify/flash-list';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { Check, Minus, Phone, UserPlus, UsersRound, X } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, TextInput, View } from 'react-native';
@@ -259,7 +259,13 @@ function PickerBody({
   );
 
   const [selected, setSelected] = React.useState<PickedPerson[]>(initial);
-  const [query, setQuery] = React.useState('');
+  const [query, setQueryText] = React.useState('');
+  const listRef = React.useRef<FlashListRef<Item>>(null);
+  /** Another search starts at the top, where the best match is. */
+  const setQuery = (text: string) => {
+    setQueryText(text);
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  };
   const [limitHit, setLimitHit] = React.useState(false);
   const [alsoAdd, setAlsoAdd] = React.useState(false);
   const [role, setRole] = React.useState<'member' | 'viewer'>('member');
@@ -587,7 +593,10 @@ function PickerBody({
           role choice and "Done" stay above the keyboard (KD-17). */}
       <View style={{ flexShrink: 1, minHeight: keyboardOpen ? 96 : 200 }}>
         <FlashList
+          ref={listRef}
           data={items}
+          // Otherwise a row that is in both results stays put, with the better ones above it.
+          maintainVisibleContentPosition={{ disabled: true }}
           ListHeaderComponent={
             keyboardOpen && hasNotices ? <View className="gap-2 px-4 pb-2">{notices}</View> : null
           }
