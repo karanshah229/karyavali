@@ -40,6 +40,14 @@ jest.mock(
   'react-native-reanimated',
   () => require('@/features/tasks/__fixtures__/stubs').reanimatedStub,
 );
+jest.mock(
+  'react-native-gesture-handler',
+  () => require('@/features/tasks/__fixtures__/stubs').gestureHandlerStub,
+);
+jest.mock(
+  'react-native-worklets',
+  () => require('@/features/tasks/__fixtures__/stubs').workletsStub,
+);
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
   Stack: { Screen: require('@/features/tasks/__fixtures__/stubs').StackScreenStub },
@@ -597,6 +605,7 @@ describe('Board (KD-68)', () => {
       TestIds.project.viewBoard,
       TestIds.project.viewList,
       TestIds.views.table,
+      TestIds.views.calendar,
     ]);
     await fireEvent.press(screen.getByTestId(TestIds.project.viewBoard));
     expect(screen.getByTestId(T.board)).toBeOnTheScreen();
@@ -611,7 +620,7 @@ describe('Board (KD-68)', () => {
 
   it('opens as List when a newer version stored a view this one lacks', async () => {
     show(tasks);
-    useMyTasksOptions.setState({ views: { me: 'calendar' } });
+    useMyTasksOptions.setState({ views: { me: 'timeline' } });
     await render(<MyTasksScreen />);
     expect(screen.getByTestId(T.list)).toBeOnTheScreen();
   });

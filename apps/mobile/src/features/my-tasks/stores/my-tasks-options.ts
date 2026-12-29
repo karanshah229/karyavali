@@ -12,8 +12,8 @@ type BaseOptions = Omit<MyTasksOptions, keyof Picks>;
 
 const { projectIds: _projects, personIds: _people, ...DEFAULT_BASE } = DEFAULT_OPTIONS;
 
-/** KD-68: the views My Tasks has, in the order of the menu. Calendar is not ready yet. */
-export const MY_TASKS_VIEWS = ['board', 'list', 'table'] as const;
+/** KD-68: the views My Tasks has, in the order of a project's menu. No Swimlanes. */
+export const MY_TASKS_VIEWS = ['board', 'list', 'table', 'calendar'] as const;
 export type MyTasksView = (typeof MY_TASKS_VIEWS)[number];
 
 /** KD-68: sort and columns of the Table; a newer version can have stored others. */

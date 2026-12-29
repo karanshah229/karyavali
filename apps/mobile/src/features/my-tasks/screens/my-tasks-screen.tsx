@@ -36,6 +36,7 @@ import {
   usePinLookup,
   useProjectCards,
 } from '@/data';
+import { localNoonOfDay } from '@/data/dates';
 import { moveSavedFilterDoc, useSavedFilters } from '@/data/saved-filters';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
 import { useSavedFilterManager } from '@/features/board/components/saved-filter-dialogs';
@@ -84,6 +85,7 @@ import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
 import { MyTasksBoard } from '../components/my-tasks-board';
+import { MyTasksCalendar, useChangeDue } from '../components/my-tasks-calendar';
 import { MyTasksFilterSheet, MyTasksSortSheet, tableSortName } from '../components/my-tasks-sheets';
 import { MyTasksTable } from '../components/my-tasks-table';
 import {
@@ -125,8 +127,8 @@ const NO_COLLAPSED: ReadonlySet<string> = new Set();
 /**
  * T1 My Tasks: what needs me across projects ("Mine" = assigned to me, or unassigned and created by
  * me). Live data, no pull to refresh. Sections Pinned · Overdue · Today · Upcoming · No due date ·
- * Completed today. Or, from ⋯ "View", a Board with one column per project or a Table (KD-68): the
- * same tasks from the same two listeners.
+ * Completed today. Or, from ⋯ "View", a Board with one column per project, a Table or a Calendar
+ * (KD-68): the same tasks from the same two listeners.
  */
 export function MyTasksScreen() {
   const router = useRouter();
@@ -135,6 +137,7 @@ export function MyTasksScreen() {
   const view = useMyTasksViewChoice(pid);
   const board = view === 'board';
   const table = view === 'table';
+  const calendar = view === 'calendar';
   const tablePrefs = useMyTasksTable(pid);
   const setTableSort = (sort: MyTableSort) => {
     if (pid) useMyTasksOptions.getState().setTable(pid, { sort });
@@ -186,6 +189,8 @@ export function MyTasksScreen() {
   const [filterOpen, setFilterOpen] = React.useState(false);
   const [sortOpen, setSortOpen] = React.useState(false);
   const [menuOpen, setMenuOpen] = React.useState(false);
+  // Calendar: "+" uses the selected day, as in a project.
+  const [calendarDay, setCalendarDay] = React.useState<string | null>(null);
   // Saved filters of My Tasks (12.14, D12/D13): at the top of the Filter sheet.
   const me = pid;
   const saved = useSavedFilters('my_tasks');
@@ -303,28 +308,26 @@ export function MyTasksScreen() {
     ],
   );
   const boardTasks = React.useMemo(() => columns.flatMap((c) => c.tasks), [columns]);
-  const tableTasks = React.useMemo(
+  // Table and Calendar: the tasks of the List in one row, each view with its own order.
+  const flat = table || calendar;
+  const flatTasks = React.useMemo(
     () =>
-      table
-        ? sortTable(
-            flatMyTasks({
-              tasks: searchedTasks,
-              pid,
-              projectNames,
-              pinned,
-              nowMs,
-              options,
-              lingering,
-              waitsForApprover,
-              searching,
-            }),
-            tablePrefs.sort,
+      flat
+        ? flatMyTasks({
+            tasks: searchedTasks,
+            pid,
             projectNames,
-          )
+            pinned,
+            nowMs,
+            options,
+            lingering,
+            waitsForApprover,
+            searching,
+          })
         : NO_TASKS,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
-      table,
+      flat,
       searchedTasks,
       pid,
       projectNames,
@@ -333,13 +336,16 @@ export function MyTasksScreen() {
       lingering,
       waitsForApprover,
       searching,
-      tablePrefs.sort,
     ],
   );
-  // Board and Table name the projects: not a moment without names while those are still being read.
+  const tableTasks = React.useMemo(
+    () => (table ? sortTable(flatTasks, tablePrefs.sort, projectNames) : NO_TASKS),
+    [table, flatTasks, tablePrefs.sort, projectNames],
+  );
+  // The other views name the projects: not a moment without names while those are still being read.
   const namesLoading =
     (projectsLoading || cardsLoading) &&
-    [...boardTasks, ...tableTasks].some((t) => !projectsById.has(t.projectId));
+    [...boardTasks, ...flatTasks].some((t) => !projectsById.has(t.projectId));
   // KD-48 selecting: folded sections count as shown, like the number in the Filter sheet.
   const isTaskItem = (i: MyTasksItem) => (i.type === 'task' ? [i.task] : []);
   const rowTasks = React.useMemo(() => items.flatMap(isTaskItem), [items]);
@@ -369,7 +375,7 @@ export function MyTasksScreen() {
       completedExpanded,
     ],
   );
-  const shownTasks = board ? boardTasks : table ? tableTasks : listTasks;
+  const shownTasks = board ? boardTasks : table ? tableTasks : calendar ? flatTasks : listTasks;
   // KD-90: the filter offers the projects and people of what Show and Completion let through.
   const choices = React.useMemo(
     () =>
@@ -392,6 +398,7 @@ export function MyTasksScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [visibleTasks, waitsForApprover, pid, projectNames, pinned, options],
   );
+  const changeDue = useChangeDue();
   const bulk = useCrossProjectSelection({
     shown: shownTasks,
     rows: view === 'list' ? rowTasks : shownTasks,
@@ -399,6 +406,7 @@ export function MyTasksScreen() {
     projectsById,
     taskOnly: taskOnlyProjects,
     completion,
+    onChangeDue: calendar ? changeDue.open : undefined,
   });
   const { selection } = bulk;
   // KD-91: someone who gave every task away can still have some to approve: the filter stays.
@@ -509,6 +517,45 @@ export function MyTasksScreen() {
     [projectsById, pinned, lingering, open, toggle, directory, pid],
   );
 
+  const nothing =
+    empty === 'allDone' ||
+    empty === 'noneCreated' ||
+    empty === 'noneFromOthers' ||
+    empty === 'noneToApprove' ? (
+      <EmptyState
+        icon={PartyPopper}
+        title={emptyText(empty).title}
+        body={emptyText(empty).body}
+        testID={TestIds.myTasksList.emptyAllDone}
+      />
+    ) : empty === 'noneFiltered' ? (
+      <EmptyState
+        icon={SearchX}
+        title={BS.noResults.title}
+        body={BS.noResults.body}
+        testID={TestIds.myTasksList.noneFiltered}
+        action={{
+          label: BS.noResults.action,
+          testID: TestIds.myTasksList.clearFilters,
+          onPress: () => {
+            setSearch('');
+            setOptions({
+              ...NO_PICKS,
+              show: DEFAULT_OPTIONS.show,
+              showCompleted: DEFAULT_OPTIONS.showCompleted,
+            });
+          },
+        }}
+      />
+    ) : empty === 'noMatch' ? (
+      <EmptyState
+        icon={SearchX}
+        title={M.noMatchTitle}
+        body={M.noMatchBody}
+        testID={TestIds.myTasksList.noMatch}
+        action={{ label: SFB.clearSearch, onPress: () => setSearch('') }}
+      />
+    ) : null;
   const filtered = searching || options.show !== 'mine' || pickCount > 0;
   return (
     <SelectionContext.Provider value={selection}>
@@ -560,10 +607,11 @@ export function MyTasksScreen() {
             onFilterPress={() => setFilterOpen(true)}
             filterCount={filterCount}
             activeSavedFilter={activeSaved?.name ?? null}
-            onSortPress={() => setSortOpen(true)}
+            // Calendar has no sort and no selecting, as in a project.
+            onSortPress={calendar ? undefined : () => setSortOpen(true)}
             activeSort={activeSort || null}
             trailing={
-              shownTasks.length > 0 ? (
+              shownTasks.length > 0 && !calendar ? (
                 <SelectButton place="my-tasks" onPress={() => selection.start()} />
               ) : null
             }
@@ -609,6 +657,22 @@ export function MyTasksScreen() {
             onHold={holdRow}
             onComplete={toggleCard}
           />
+        ) : calendar && empty !== 'firstRun' ? (
+          <MyTasksCalendar
+            tasks={flatTasks}
+            projectsById={projectsById}
+            taskOnly={taskOnlyProjects}
+            pinned={pinned}
+            directory={directory}
+            pid={pid}
+            nowMs={nowMs}
+            // The month stays where it is when a search or filter leaves nothing.
+            noResults={flatTasks.length > 0 ? null : nothing}
+            onOpen={open}
+            onMenu={openCardMenu}
+            onAddTask={(day) => router.push(newTaskHref(dueOn(day)))}
+            onSelectDay={setCalendarDay}
+          />
         ) : empty === 'firstRun' ? (
           <EmptyState
             icon={ListChecks}
@@ -621,54 +685,9 @@ export function MyTasksScreen() {
               onPress: () => router.push(newTaskHref()),
             }}
           />
-        ) : empty === 'allDone' ||
-          empty === 'noneCreated' ||
-          empty === 'noneFromOthers' ||
-          empty === 'noneToApprove' ? (
+        ) : nothing ? (
           <View className="flex-1">
-            <EmptyState
-              icon={PartyPopper}
-              title={emptyText(empty).title}
-              body={emptyText(empty).body}
-              testID={TestIds.myTasksList.emptyAllDone}
-            />
-            {items.length > 0 && view === 'list' ? (
-              <List items={items} renderItem={renderItem} />
-            ) : null}
-          </View>
-        ) : empty === 'noneFiltered' ? (
-          <View className="flex-1">
-            <EmptyState
-              icon={SearchX}
-              title={BS.noResults.title}
-              body={BS.noResults.body}
-              testID={TestIds.myTasksList.noneFiltered}
-              action={{
-                label: BS.noResults.action,
-                testID: TestIds.myTasksList.clearFilters,
-                onPress: () => {
-                  setSearch('');
-                  setOptions({
-                    ...NO_PICKS,
-                    show: DEFAULT_OPTIONS.show,
-                    showCompleted: DEFAULT_OPTIONS.showCompleted,
-                  });
-                },
-              }}
-            />
-            {items.length > 0 && view === 'list' ? (
-              <List items={items} renderItem={renderItem} />
-            ) : null}
-          </View>
-        ) : empty === 'noMatch' ? (
-          <View className="flex-1">
-            <EmptyState
-              icon={SearchX}
-              title={M.noMatchTitle}
-              body={M.noMatchBody}
-              testID={TestIds.myTasksList.noMatch}
-              action={{ label: SFB.clearSearch, onPress: () => setSearch('') }}
-            />
+            {nothing}
             {items.length > 0 && view === 'list' ? (
               <List items={items} renderItem={renderItem} />
             ) : null}
@@ -737,13 +756,22 @@ export function MyTasksScreen() {
           ]}
         />
         {savedManager.element}
-        {selection.active ? null : <NewTaskFab testID={TestIds.myTasksList.fab} />}
+        {selection.active ? null : (
+          <NewTaskFab
+            testID={TestIds.myTasksList.fab}
+            context={calendar && calendarDay ? dueOn(calendarDay) : undefined}
+          />
+        )}
+        {calendar ? changeDue.element : null}
         {bulk.element}
         {completion.element}
       </View>
     </SelectionContext.Provider>
   );
 }
+
+/** New task on a day of the Calendar, in Personal like every "+" here. */
+const dueOn = (day: string) => ({ dueMs: localNoonOfDay(day) ?? undefined });
 
 /** Where an item sits: its rounded-group position (task rows) and whether it is the first header. */
 type RenderArgs = {

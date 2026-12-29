@@ -15,7 +15,6 @@ import {
   type TableRowHandlers,
 } from '@/features/board/components/table-parts';
 import { useTaskPickers } from '@/features/board/components/use-task-pickers';
-import { canWorkOn } from '@/features/board/domain/card';
 import { tableRowLabel, type CellContext, type TableColumn } from '@/features/board/domain/table';
 import { LS } from '@/features/board/m3-strings';
 import { BS } from '@/features/board/strings';
@@ -37,6 +36,7 @@ import {
   type MyTableSort,
 } from '../domain/table';
 import { myTasksStrings as M } from '../strings';
+import { useWorkRights } from './use-work-rights';
 
 type MyTasksTableProps = Omit<TableRowHandlers, 'onEdit'> & {
   /** In the order of the rows. */
@@ -98,22 +98,8 @@ export function MyTasksTable({
   const drawn = tasks.slice(start, last);
 
   // ---------- rights ----------
-  // Assigned to me, or in a project of mine: no role is needed. The others ask while on screen.
-  const [editors, setEditors] = React.useState<ReadonlyMap<string, boolean>>(new Map());
-  const onRole = React.useCallback(
-    (projectId: string, canEdit: boolean) =>
-      setEditors((m) => (m.get(projectId) === canEdit ? m : new Map(m).set(projectId, canEdit))),
-    [],
-  );
-  const workWithoutRole = (t: TaskDoc) => {
-    const project = projectsById.get(t.projectId) ?? null;
-    const mine = !!project && !project.archived && !!pid && project.ownerId === pid;
-    return canWorkOn(t, project, mine, pid);
-  };
-  const canWork = (t: TaskDoc) => workWithoutRole(t) || editors.get(t.projectId) === true;
-  const askRole = new Set(
-    drawn.filter((t) => !taskOnly.has(t.projectId) && !workWithoutRole(t)).map((t) => t.projectId),
-  );
+  // The rows that need my role ask for it while on screen.
+  const { canWork, needsRole, roleReaders } = useWorkRights({ projectsById, taskOnly, pid });
 
   // ---------- cells ----------
   const projectIds = [...new Set(tasks.map((t) => t.projectId))].sort().join('|');
@@ -223,9 +209,7 @@ export function MyTasksTable({
           </Text>
         }
       />
-      {[...askRole].map((id) => (
-        <RoleReader key={id} project={projectsById.get(id) ?? null} onRole={onRole} />
-      ))}
+      {roleReaders(drawn.filter(needsRole).map((t) => t.projectId))}
       {pickers.element}
       <TableColumnsSheet
         open={columnsOpen}
@@ -237,23 +221,6 @@ export function MyTasksTable({
       />
     </View>
   );
-}
-
-/** Reads my role in one project while one of its rows needs it: once, however many rows. */
-function RoleReader({
-  project,
-  onRole,
-}: {
-  project: ProjectDoc | null;
-  onRole(projectId: string, canEdit: boolean): void;
-}) {
-  const { permissions, loading } = useProjectRole(project);
-  const canEdit = !!project && !project.archived && permissions.editTasks;
-  const id = project?.id;
-  React.useEffect(() => {
-    if (id && !loading) onRole(id, canEdit);
-  }, [id, loading, canEdit, onRole]);
-  return null;
 }
 
 type RowProps = Omit<TableRowHandlers, 'onComplete'> & {

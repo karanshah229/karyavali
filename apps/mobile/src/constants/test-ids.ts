@@ -264,6 +264,7 @@ export const TestIds = {
     card: (taskId: string) => `my-tasks.card-${slug(taskId)}`,
     /** KD-68: the Table; its parts have the `table.*` ids of a project's Table. */
     table: 'my-tasks.table',
+    calendar: 'my-tasks.calendar',
   },
   /** Task row (9.2) used by My Tasks and Search. */
   taskRow: {

@@ -27,6 +27,11 @@ type Options = {
   /** Projects seen only through their tasks: no role there. */
   taskOnly: ReadonlySet<string>;
   completion: ReturnType<typeof useTaskCompletion>;
+  /**
+   * The Calendar of My Tasks (KD-68): its menu has "Change due date" and, as there is no selecting
+   * there, no "Select". `canEdit`: as an Owner or Member, not only because it is assigned to me.
+   */
+  onChangeDue?(task: TaskDoc, canEdit: boolean): void;
 };
 
 /**
@@ -40,6 +45,7 @@ export function useCrossProjectSelection({
   projectsById,
   taskOnly,
   completion,
+  onChangeDue,
 }: Options) {
   const pid = useAuthStore((s) => s.pid);
   const shownKeys = React.useMemo(() => shown.map(selectionKey), [shown]);
@@ -47,16 +53,30 @@ export function useCrossProjectSelection({
   const selection = useSelection(shownKeys, rowKeys);
   const { pins, tasks: pinned } = usePinLookup();
 
-  // Roles are read once a menu or selecting needs them.
-  const [asked, setAsked] = React.useState(false);
+  // Roles are read once they are needed: selecting needs all of them, a menu only its own.
+  const [asked, setAsked] = React.useState<ReadonlySet<string>>(new Set());
   const memberProjects = React.useMemo(
     () => [...projectsById.values()].filter((p) => !taskOnly.has(p.id)),
     [projectsById, taskOnly],
   );
-  const roles = useMyRoles(memberProjects, asked || selection.active);
+  const roles = useMyRoles(
+    React.useMemo(
+      () =>
+        selection.active
+          ? memberProjects
+          : memberProjects.filter((project) => asked.has(project.id)),
+      [memberProjects, selection.active, asked],
+    ),
+    true,
+  );
   // Until a role is known: Member, like most. A wrong guess is refused and said so.
   const roleOf = (projectId: string) =>
     taskOnly.has(projectId) ? null : (roles.get(projectId) ?? 'member');
+
+  const mayEdit = (t: TaskDoc) => {
+    const role = roleOf(t.projectId);
+    return (role === 'owner' || role === 'member') && !projectsById.get(t.projectId)?.archived;
+  };
 
   const byKey = React.useMemo(() => new Map(tasks.map((t) => [selectionKey(t), t])), [tasks]);
   const itemOf = React.useCallback(
@@ -81,21 +101,19 @@ export function useCrossProjectSelection({
     visible: NO_VISIBLE,
     pins,
     pinned,
-    canEdit: (t) => {
-      const role = roleOf(t.projectId);
-      return (role === 'owner' || role === 'member') && !projectsById.get(t.projectId)?.archived;
-    },
+    canEdit: mayEdit,
     manual: false,
     viewerId: pid,
     completion,
     resolveBlocker,
     myProjectIds: memberIds,
-    onSelect: (t) => selection.start(selectionKey(t)),
+    onSelect: onChangeDue ? undefined : (t) => selection.start(selectionKey(t)),
+    onChangeDue: onChangeDue && ((t) => onChangeDue(t, mayEdit(t))),
   });
 
   const { handle } = actions;
   const openMenu = (task: TaskDoc) => {
-    setAsked(true);
+    setAsked((ids) => (ids.has(task.projectId) ? ids : new Set(ids).add(task.projectId)));
     handle(task, { kind: 'menu' });
   };
 
