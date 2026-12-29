@@ -216,6 +216,7 @@ export function MyTasksScreen() {
         options,
         lingering,
         waitsForApprover,
+        searching,
         completedExpanded,
         waitingExpanded,
         taskOnlyProjects,
@@ -252,11 +253,21 @@ export function MyTasksScreen() {
         nowMs,
         options,
         waitsForApprover,
+        searching,
         completedExpanded,
         waitingExpanded: true,
       }).flatMap(isTaskItem),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [searchedTasks, waitsForApprover, pid, projectNames, pinned, options, completedExpanded],
+    [
+      searchedTasks,
+      searching,
+      waitsForApprover,
+      pid,
+      projectNames,
+      pinned,
+      options,
+      completedExpanded,
+    ],
   );
   // KD-90: the filter offers the projects and people of what Show and Completion let through.
   const choices = React.useMemo(
@@ -272,6 +283,7 @@ export function MyTasksScreen() {
           waitsForApprover,
           completedExpanded: true,
           waitingExpanded: true,
+          searching: true,
         }).flatMap(isTaskItem),
         options,
         involvedPeople,

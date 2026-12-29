@@ -17,7 +17,8 @@ export const de: Translation<MyTasksStrings> = {
   completedToday: 'Heute erledigt',
   waiting: 'Wartet auf andere',
   firstRunTitle: 'Erste Aufgabe hinzufügen',
-  firstRunBody: 'Aufgaben, die du erstellst oder die dir zugewiesen sind, erscheinen hier.',
+  firstRunBody:
+    'Aufgaben, die dir zugewiesen sind, und deine persönlichen Aufgaben erscheinen hier.',
   firstRunButton: 'Erste Aufgabe hinzufügen',
   allDoneTitle: 'Alles erledigt',
   allDoneBody: 'Nichts mehr zu tun. Genieß es.',

@@ -77,6 +77,24 @@ tags:
     visible:
       id: 'my-tasks.list'
     timeout: 20000
+# KD-99: nobody is assigned to these tasks, so they are only under "Created by me".
+- tapOn: 'Filter.*'
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.filter-sheet'
+    timeout: 10000
+- tapOn:
+    id: 'my-tasks.show-created'
+- runFlow:
+    when:
+      visible:
+        id: 'my-tasks.filter-sheet'
+    commands:
+      - tapOn: 'Show .*task.*'
+- extendedWaitUntil:
+    notVisible:
+      id: 'my-tasks.filter-sheet'
+    timeout: 10000
 # F-4c/F-4a: search for this run's tasks. That keeps the list short (earlier runs leave many tasks
 # for user 1) and opens Overdue / No due date even if they were left collapsed on this phone
 # (Maestro cannot select on the expanded state). Then check each task sits under its section header
@@ -136,6 +154,30 @@ tags:
 - tapOn:
     id: 'my-tasks.search-clear'
 
+# Back to "Mine": the tasks nobody is assigned to are gone.
+- tapOn: 'Filter.*'
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.filter-sheet'
+    timeout: 10000
+- tapOn: 'Reset'
+- runFlow:
+    when:
+      visible:
+        id: 'my-tasks.filter-sheet'
+    commands:
+      - tapOn: 'Show .*task.*'
+- extendedWaitUntil:
+    notVisible:
+      id: 'my-tasks.filter-sheet'
+    timeout: 10000
+- tapOn:
+    id: 'my-tasks.search-input'
+- inputText: 'task ${RUN}'
+- hideKeyboard
+- assertNotVisible: 'Today task ${RUN}.*'
+- tapOn:
+    id: 'my-tasks.search-clear'
 # New task from My Tasks "+": the Personal project, named on the Project row (D7/D8, KD-2).
 - tapOn:
     id: 'my-tasks.fab'

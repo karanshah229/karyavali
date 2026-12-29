@@ -28,6 +28,7 @@ import {
   digestItemId,
   digestNextAt,
   digestPushText,
+  isMyTask,
   isTaskComplete,
   planDigest,
   resolveDigest,
@@ -167,6 +168,10 @@ async function contentFor(
   );
   for (const d of tasks.docs) {
     if (d.get('kind') === 'mirror') continue;
+    // KD-99: like My Tasks, not what I created elsewhere without assigning anyone. A subtask that is
+    // due counts here, although My Tasks shows it inside its parent.
+    const assigneeIds = (d.get('assigneeIds') ?? []) as string[];
+    if (!isMyTask({ projectId: projectOf(d), assigneeIds }, pid)) continue;
     if (waitsForApproval(d.data(), approvalOf(projects.get(projectOf(d))))) continue;
     const due = d.get('dueAt') as unknown;
     if (!(due instanceof Timestamp)) continue;

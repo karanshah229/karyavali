@@ -45,7 +45,7 @@ The proposal is a good base: a small tab set, My Tasks as home, progressive disc
 | 4 | Onboarding is **4 screens**: Welcome → Phone → Code → Profile (name and photo on one screen). No separate welcome-after-signup screen. | WhatsApp pattern; each screen removed is a drop-off removed. The empty state of My Tasks does the teaching. |
 | 5 | **Task detail is a push** (full screen), not a sheet. Sheets are used for quick add, pickers and confirmations. | Detail is deep (subtasks to 3 levels, relations, comments). Drilling down inside a sheet stacks sheets or fights the swipe-to-dismiss gesture. Mail, Notes and Messages push. |
 | 6 | Task detail **always shows Status, Due date and Priority** rows (Assignees from M2). Secondary items (Tags since KD-4, Start date, Subtasks, Checklist, Relations, Attachments, Time spent) hide until added. | Hiding all empty rows makes the screen change shape between tasks, so people can't learn where things are. |
-| 7 | **"My Tasks" in M1 includes unassigned tasks you created.** | In a solo M1 app nothing is assigned, so the proposal's default tab would be empty while the user has tasks. Needs one denormalised field (section 18). |
+| 7 | **"My Tasks" in M1 includes unassigned tasks you created.** (Since KD-99 only in your Personal project.) | In a solo M1 app nothing is assigned, so the proposal's default tab would be empty while the user has tasks. Needs one denormalised field (section 18). |
 | 8 | Board: one column per screen with a peek, plus a **status strip** at the top to jump between statuses, and a non-drag **"Move to"** action everywhere. | Paging alone gets lost past 4 statuses. WCAG 2.2 (2.5.7) requires a non-drag alternative. |
 | 9 | **Long-press on a card lifts it; letting go without moving selects it (KD-57; it opened the context menu before).** One gesture, two outcomes, as on iOS home screen and Files. | The proposal gave long-press to both drag and quick actions without saying how they coexist. |
 | 10 | Create is a **floating "+" button on both platforms** (bottom-right, above the tab bar), contextual per tab. | Keeps the old app's identity, sits under the thumb, and avoids stacking an iOS toolbar on top of a tab bar. |
@@ -1061,7 +1061,9 @@ Rows: "Version 1.0 (42)", then, only while the app runs an over-the-air update i
 
 ### T1 My Tasks
 
-Purpose: what needs me, across all projects. "Mine" = tasks assigned to me, plus unassigned tasks I created (change 7).
+Purpose: what needs me, across all projects. "Mine" = tasks assigned to me, plus the tasks in my own Personal project that nobody is assigned to (KD-99, replaces change 7). Unassigned tasks I created in other projects are under Show: "Created by me".
+
+**Subtasks (KD-99).** A subtask is no row of its own while a task above it is in the list, also when the subtask has its own due date: it is seen in that task. It has its own row when no task above it is in the list, when only a finished one is, while searching, and under "Waiting for my approval".
 
 | Region | Control | Label / content | Behaviour |
 |---|---|---|---|
@@ -1100,7 +1102,7 @@ Section headers: the group header (9.2), uppercase `caption` with letter-spacing
 
 | State | Shows |
 |---|---|
-| First run (no tasks anywhere) | Empty: "Add your first task" / "Tasks you create or that are assigned to you show up here." / button "Add your first task" |
+| First run (no tasks anywhere) | Empty: "Add your first task" / "Tasks assigned to you and your own personal tasks show up here." / button "Add your first task" |
 | Nothing open, some done | Empty: "All done" / "Nothing left on your plate. Enjoy it." No button (the "+" is there) |
 | Filter "Created by me" empty | "You haven't created any open tasks." |
 | Loading first time | Skeleton rows |
@@ -2771,7 +2773,7 @@ The switch controls the summary entirely: when off, no Inbox row and no push are
 
 On by default (KD-42): a new account is scheduled at sign-up for 8:00 in its time zone; people who had the app before KD-42 and never touched the switch get their first summary on the morning after the release (one-time backfill, `functions/scripts/digest-backfill.mjs`). Anyone who turned it off stays off. It stays quiet and skipped on empty days; Settings › Notifications turns it off or moves it.
 
-**What it holds** (computed at your time, in your time zone): open tasks due today and overdue among your tasks (assigned to you, or unassigned and created by you; task-only tasks included; Linked tasks excluded), the finished tasks that wait for **your** approval (KD-91; due or not, in projects that aren't archived; never what someone else approves), and the number of Inbox rows from yesterday that are still unread (rows you already read are not "updates" to catch up on).
+**What it holds** (computed at your time, in your time zone): open tasks due today and overdue among your tasks (assigned to you, or unassigned in your Personal project, KD-99; a due subtask counts on its own; task-only tasks included; Linked tasks excluded), the finished tasks that wait for **your** approval (KD-91; due or not, in projects that aren't archived; never what someone else approves), and the number of Inbox rows from yesterday that are still unread (rows you already read are not "updates" to catch up on).
 
 **Inbox row.** System row with a sun icon tile. Sentence: "**Your day**: 3 due today, 2 overdue" (+ ", 1 to approve" and ", 5 updates yesterday"; parts at zero are left out). Excerpt, up to 3 lines: "Overdue: Pay rent" / "Today: Buy router, Call electrician and 1 more" / "To approve: Paint the wall". Each may wrap once, so a long one never pushes out the next. Meta line: "Daily summary · 8:00". Never merges with other rows.
 
@@ -3758,7 +3760,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | O6 | Notifications | Know when you're needed / text in O6 / Turn on notifications · Not now |
 | Shell | Offline / syncing | Offline · Changes are saved on this phone / Syncing… |
 | Shell | Tab labels | My Tasks · Projects · Inbox · Search |
-| T1 | Empty first run | Add your first task / Tasks you create or that are assigned to you show up here. / Add your first task |
+| T1 | Empty first run | Add your first task / Tasks assigned to you and your own personal tasks show up here. / Add your first task |
 | T1 | All done | All done / Nothing left on your plate. Enjoy it. |
 | T1 | Sections | Pinned · Overdue · Today · Upcoming · No due date · Completed today · {n} |
 | T1 | Filter and Sort | Show · Mine · Created by me · Project · People · Tasks they created or are also assigned to. · Any · {n} selected · Search projects · Search people · No matches · Archived · A project you can't see · Completion · All · Not done · Sort by · Due date · Priority · Group by · By due date · By project |
