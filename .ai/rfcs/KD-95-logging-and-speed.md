@@ -3,7 +3,7 @@
 **Task:** KD-95 · **Status:** In review · **Started:** 2026-12-27 · **PR:** [#106](https://github.com/karanshah229/karyavali/pull/106) · **Approved:** (date)
 
 Testers say that changing a task is slow and that things take long to load. Today we can't look that up: the phone and the
-browser report nothing. This plan measures the flows people use, first with what we already have, then with Sentry.
+browser report nothing. This plan measures the flows people use with an existing tool, **Sentry**, next to Google's server logs.
 
 ## 1. Problem
 
@@ -34,18 +34,12 @@ traces like we would on New Relic or PostHog? Are we logging the correct amount 
 | `moveTask` | 2 | 2.8 s | too few calls |
 
 The pattern fits a server that starts from zero after a quiet time, which takes 2 to 3 seconds. With few testers most calls may
-be such a first call. That is a guess until slice 1 measures it on the live app.
+be such a first call. That is a guess until slice 2 measures it on the live app.
 
-**The web app on the test project,** 2026-12-27, opening one task, in an account with 18 projects:
-
-| | Fast computer | Slowed down 6 times |
-|---|---|---|
-| The task shows after | 1.4 to 1.6 s | 4.1 to 5.4 s |
-| A comment sent right away shows after | under 0.2 s | 0.3 to 1.3 s |
-| A comment sent later shows after | under 0.1 s | 0.1 to 0.4 s |
-
-A second open tab makes no difference. On the slow setting the time is spread over drawing, reading the stored data and starting
-the app, with no single cause. So slow devices may explain what testers see, but only measurements from their devices can tell.
+**The web app on the test project,** 2026-12-27, in an account with 18 projects: a task opens in 1.4 to 1.6 s on a fast computer and
+4.1 to 5.4 s on one slowed down 6 times; a comment shows in under 0.2 s and in 0.1 to 1.3 s. The time is spread over drawing,
+reading stored data and starting the app, with no single cause. So slow devices may explain what testers see, but only
+measurements from their devices can tell.
 
 A change you make yourself shows at once, before the server answers. So "slow task updates" can mean three things: the app is
 slow to draw, the other person sees it late, or something the server adds (numbers, counts, notifications) comes late. The
@@ -64,6 +58,7 @@ Non-goals:
 
 - Counting what people do, funnels, or advertising ids.
 - Recording screens (session replay).
+- A measuring system of our own.
 - Sending titles, notes, comments, names, phone numbers, file names or search words anywhere.
 - The speed fixes themselves. They follow from the numbers.
 
@@ -103,61 +98,105 @@ get measuring code of their own.
 
 ## 4. Design
 
-- **App:** a small module `lib/measure` with `start(flow)`, `end()` and `report(error)`. Everything goes through it, so the tool
-  behind it can change. It allows only the fields in section 3; free text can't be passed.
-- **Slice 1, no new company:** measurements are collected and sent at most once a minute, and when the app goes to the
-  background, to a new function `recordMeasurements`. It checks them against the list of flows and writes one log line each.
-  Offline ones are kept, 200 at most. Google keeps these logs for 30 days, like today's server logs.
-- **Server:** each function logs its time, the time of its main steps, and whether it was a first start.
-- **Alerts:** an email when a function's errors go over a limit.
-- **Slice 2, Sentry:** the same module also sends errors and measurements to Sentry, in its EU region. This brings crashes with
-  the exact line of code, grouping, alerts and the steps before an error. It has part of its code in the Android app, so it comes
-  with the next app build. Native updates are waiting for that build anyway.
-- **Ids:** a random id for each installation, not the person's id or number. It is in Settings › About, so a tester can read it
-  out and we can find their reports.
-- **Data and rules:** no new Firestore data.
+**Our own code is only:**
 
-**Privacy.** Our privacy policy says: "It has no ads, analytics or trackers." Error and speed reports are neither, but
-people must be able to read about them. The policy, `PRIVACY.md` and the Play Store's data safety form change **before** the
-first measurement is sent from the live app, and Settings gets a switch **Send error and speed reports**.
+- **App:** one module, `lib/measure`, with `start(flow)`, `end(result)` and `report(error)`. It holds the list of allowed fields
+  and starts Sentry only if the switch is on. No other file may import Sentry.
+- **Server:** one wrapper around our functions, which also times the main steps and marks a first start. Sentry's ready-made one
+  [covers only](https://github.com/getsentry/sentry-javascript/blob/11.29.0/packages/server-utils/src/orchestrion/config/firebase.ts)
+  `firebase-functions` 6; we have 7.
+- **The link:** the app [adds Sentry's trace ids](https://docs.sentry.io/platforms/javascript/guides/node/tracing/distributed-tracing/custom-instrumentation/)
+  to a server call in `callables.ts`. An ordinary change is saved straight to the database, so the function that runs after it is
+  timed on its own. Linking that too would need a new field on the task, and we add no Firestore data.
+- **Settings:** the switch **Send error and speed reports**, and in About a random id for each installation (not the person's id
+  or number), so a tester can read it out.
+
+Google's server logs stay, with one email alert for what Sentry can't see, like a function that runs out of memory.
+
+| Part | Over the air or by deploy, no new app build | With the next app build |
+|---|---|---|
+| Server, web app | Everything. The browser keeps [30 offline reports](https://docs.sentry.io/platforms/javascript/best-practices/offline-caching/) | |
+| Android app | JavaScript errors and timings. Offline reports are lost | Native crashes; 30 offline reports are kept |
+
+Sentry's documentation is silent on running in a build without its native part. [Its code](https://github.com/getsentry/sentry-react-native/blob/8.41.0/packages/core/src/js/sdk.tsx)
+then sends from JavaScript. Slice 1 tries this first.
+
+**Nothing private is sent.** We don't filter out what is bad; we send only what is on the list:
+
+1. [Automatic collecting](https://docs.sentry.io/platforms/react-native/integrations/default/) is off: console lines, touches, web
+   addresses, page names, requests, screenshots, recordings. Only the catching of errors is added back.
+2. Just before sending, each report is **built again** from the fields in section 3, the kind and code of the error, the lines of
+   our code and the flows before it. The error's text is left out: it can quote what somebody typed.
+3. On the server `dataCollection` is set to nothing. By default, version 11
+   [collects people's identity and request contents](https://docs.sentry.io/platforms/javascript/guides/node/configuration/options/).
+4. A test puts secret words in every title, note, comment, name, number, file name and search, runs all flows, and fails if one
+   of them is about to be sent.
+5. Native crashes [don't pass](https://docs.sentry.io/platforms/react-native/configuration/filtering/) our filter in JavaScript, so
+   they stay off until the Android part has its own (slice 3).
+6. Sentry sees the device's internet address (IP), as every server does, and is
+   [set not to store it](https://docs.sentry.io/security-legal-pii/scrubbing/server-side-scrubbing/) or the place.
+
+**Privacy text.** Our policy says "It has no ads, analytics or trackers." `privacy.html`, `PRIVACY.md` and the
+[Play data safety form](https://support.google.com/googleplay/android-developer/answer/10787469) (crash logs, diagnostics, device ids)
+change **before** the first live report. They name Sentry, the EU, what is sent, the 30 days and the switch. The owner sees the text first.
 
 ## 5. Options considered
 
-| Option | Errors and crashes | Speed from tap to server | Free each month | Verdict |
-|---|---|---|---|---|
-| **Sentry** | Yes, also native crashes | Yes, made for it | 5,000 errors, 5 million steps, 1 user, kept 30 days | **Recommended** for slice 2. EU storage can be chosen |
-| PostHog | Yes | Not found in its React Native guide | 100,000 errors, 1 million events | Strong at what people do in the app, which we promise not to track |
-| Firebase Performance and Crashlytics | Yes | Own timings, not linked to the server's work | Not checked | No new company, but needs an app build too and links less |
-| New Relic | Yes | Yes | Not checked | Made for bigger teams |
-| Only our own logs (slice 1) | Only what we report ourselves | Yes | Small | Good to begin with. No grouping, no code lines, no native crashes |
+| Option | Errors: Android, browser | Own timings | Tap to server | Starts without an app build | Free each month · logins · kept | EU storage |
+|---|---|---|---|---|---|---|
+| **Sentry**, recommended | Both | Yes | Yes | Yes, except native crashes | [5,000 errors, 5 million timed steps · 1 · 30 days](https://sentry.io/pricing/) | [Yes, also when free](https://sentry.io/changelog/data-storage-location-in-germany-is-generally-available/) |
+| Firebase [Crashlytics](https://rnfirebase.io/crashlytics/usage), [Performance](https://rnfirebase.io/perf/usage) | Both; browser is a [preview](https://firebase.google.com/docs/crashlytics/web/get-started) | Yes; browser is [beta](https://firebase.google.com/docs/perf-mon/get-started-web) | Not described | Not on Android | Limits not stated · our project's · [90 and 60 days](https://firebase.google.com/support/privacy) | No choice described |
+| Google logs and [traces](https://docs.cloud.google.com/run/docs/trace) | Neither | Server only | If we add tracing | Yes | [50 GiB, 2.5 million steps](https://cloud.google.com/stackdriver/pricing) · our project's · 30 days | Not checked |
+| [PostHog](https://posthog.com/docs/libraries/react-native) | Android; React Native in a browser not described | [Second library needed](https://posthog.com/docs/distributed-tracing/installation) | Same, [beta](https://posthog.com/blog/traces-beta) | Not stated | [100,000 errors, 1 million events · no limit · 1 year](https://posthog.com/pricing) | Yes; not stated for free |
 
-Sources, read on 2026-12-27: [Sentry pricing](https://sentry.io/pricing/),
-[Sentry storage](https://docs.sentry.io/organization/data-storage-location/),
-[Sentry options](https://docs.sentry.io/platforms/react-native/configuration/options/),
-[PostHog pricing](https://posthog.com/pricing), [PostHog React Native](https://posthog.com/docs/libraries/react-native).
+Ruled out: [Datadog](https://www.datadoghq.com/pricing/) (free only for basic numbers of 5 servers, kept 1 day) and
+[Expo Observe](https://docs.expo.dev/eas/observe/introduction/) (needs an app build, the web is not listed). New Relic was not checked.
 
-Not confirmed: Sentry's Expo guide says nothing about browsers. Slice 2 starts by trying it in the web build; if it doesn't
-work there, the web app uses Sentry's browser package behind the same module.
+**Firebase is not enough:** it doesn't describe following a tap into the server, its browser parts are unfinished, and Android would
+wait for a new build. **PostHog** is more generous, but timings need a second library, and its core is counting what people do, which
+we promise not to do. It is the second choice; only `lib/measure` and the server's wrapper would change.
+
+**Our versions:** Sentry's React Native package 8.41 [names fixes](https://github.com/getsentry/sentry-react-native/blob/main/CHANGELOG.md)
+for React Native 0.88 and Expo Router 58, and [Expo's guide](https://docs.expo.dev/guides/using-sentry/) lists the web. Its
+[server package](https://docs.sentry.io/platforms/javascript/guides/firebase/) supports Node 22.
+
+All sources read on 2026-12-29. Not found in them: how the web build's code lines (source maps) are uploaded, and what happens when
+the free amount is used up, except that more is [not accepted](https://docs.sentry.io/pricing/quotas/).
 
 ## 6. Open questions
 
-1. Measure with our own logs first, and add Sentry with the next app build? **[yes]**
-2. Reports on by default, with a switch in Settings to turn them off? **[yes]**
-3. May I change the privacy policy and the Play Store's data safety text for this? You see the text on the ticket first. **[yes]**
-4. May I read the live server's logs, times and errors only, to look for the slow calls now? **[yes]**
-5. For Sentry you create the free account yourself, in the EU region, when slice 2 starts. Is that all right? **[yes]**
+1. Sentry's free plan has one login and [no access for programs](https://sentry.io/pricing/). So new errors reach you by email, and
+   for the slow list you send me a copy of Sentry's page. Is that all right? **[yes]** If not: PostHog, and slice 1 gets bigger.
 
 ## 7. Slices
 
 | # | Slice | Done when (and how it is checked) | Needs | Size |
 |---|---|---|---|---|
-| 1 | **Measure.** `lib/measure`, the flows in section 3, `recordMeasurements`, times in the server's logs, log levels, the switch, the privacy text | Unit tests that free text can't get through; every flow gives one line on the test project, from the Pixel and a browser, online and offline; the measuring itself adds no visible delay with 1,000 tasks | Questions 1 to 3 | M |
-| 2 | **Sentry.** Errors, crashes, traces, alerts by email | A test crash and a refused change arrive with the right line of code, from Android and web; a check of what is sent finds no names, numbers or titles | 1, question 5, a new app build | M |
-| 3 | **The slow list.** After a week of live numbers: the slowest flows with their causes, one ticket each | The list is on KD-95 | 1 | S |
+| 1 | **Measure on the test project.** `lib/measure`, the server's wrapper, all flows, the switch, log levels, the Google alert. The live app sends nothing | First, a report arrives from today's Android build after an over-the-air update. Then: every flow arrives from the Pixel and a browser; a server call is one trace; an error shows its line of code; the secret-words test passes; the switch stops everything; no visible delay with 1,000 tasks | The account | M |
+| 2 | **The live app.** Privacy text and Play form, then server, web, and Android over the air | The text was seen by the owner and is published; live reports arrive with allowed fields only | 1 | S |
+| 3 | **Native crashes and offline,** with the Android filter | A test crash arrives from the Pixel without private text; an offline report arrives later | 2, the next app build | S |
+| 4 | **The slow list.** After a week of live numbers: the slowest flows with their causes, one ticket each | The list is on KD-95 | 2 | S |
+
+**What the owner does by hand.** Before slice 1:
+
+1. Create a free Sentry account and choose the **European Union** as storage location; it
+   [can't be changed later](https://docs.sentry.io/organization/data-storage-location/). Developer plan, no card.
+2. Add two projects, `app` (React Native) and `server` (Node), and put their DSNs on the ticket. A DSN is the address reports go to
+   and is public.
+3. Turn on "Prevent Storing of IP Addresses" in the security settings.
+4. Create a token for uploading source maps and save it where slice 1 says. It is secret: never on the ticket.
+
+Before slice 2: read the privacy text, and send the changed data safety form in the Play Console.
 
 ## 8. Decisions
 
-Filled in on approval; each line is also added to features/decisions-log.md.
+Each line is also added to features/decisions-log.md when the plan is approved.
+
+- 2026-12-29 · The owner: "Default answers are ok", "Plan looks ok". (1) Measure now, more with the next app build. (2) Reports on by
+  default, with a switch. (3) The privacy and data safety texts may change; the owner sees them first. (4) The live server's logs
+  may be read, times and errors only. (5) The owner creates the free Sentry account, in the EU.
+- 2026-12-29 · The owner prefers existing tools and accepts a free account elsewhere if Firebase isn't enough. So our own
+  `recordMeasurements` is dropped, and Sentry comes in slice 1.
 
 ## 9. Progress
 
@@ -166,7 +205,9 @@ Filled in on approval; each line is also added to features/decisions-log.md.
 | 1 | | To do | | |
 | 2 | | To do | | |
 | 3 | | To do | | |
+| 4 | | To do | | |
 
 ## Changelog
 
 - 2026-12-27 · Draft opened and sent for review.
+- 2026-12-29 · The owner's answers recorded. Existing tools compared again; Sentry replaces our own measuring in slice 1.
