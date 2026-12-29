@@ -105,7 +105,7 @@ await check('W7 Back closes a menu, then leaves the page', async () => {
   await page.getByRole('button', { name: new RegExp(`^${project}`) }).click();
   await id('project.screen').waitFor();
   for (let n = 0; n < 2; n += 1) {
-    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).filter({ visible: true }).click();
     await dialogs().waitFor();
     if (n === 0) await page.goBack();
     else await page.keyboard.press('Escape');
@@ -118,7 +118,7 @@ await check('W7 Back closes a menu, then leaves the page', async () => {
 
 await check('W9 week starts on Sunday in India', async () => {
   await goto(projectPath, 'project.screen');
-  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).filter({ visible: true }).click();
   await dialogs().getByText('Calendar', { exact: true }).click();
   const first = page
     .getByText(/^(Sun|Mon)$/)

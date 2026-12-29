@@ -1,0 +1,15 @@
+# Tour step (KD-68): the "View" choices of My Tasks. Closes the sort sheet of step 49.
+appId: com.karyavali.app
+---
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'sort.sheet'
+    timeout: 10000
+- tapOn:
+    id: 'my-tasks.more'
+- extendedWaitUntil:
+    visible:
+      id: 'project.view-board'
+    timeout: 10000
+- waitForAnimationToEnd
