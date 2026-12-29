@@ -25,7 +25,7 @@ Legend: **Has** · **Partly** · **Missing** · **OUT** (deliberately excluded; 
 | 7 | Checklist | **Has** (square boxes, "2 of 5" on the card) | B19 |
 | 8 | Card preview: picture, checklist or notes shown on the card ("Show on card") | **Partly**: cover image only; checklist shows as a count | B20, ux 9.1; card layout D12 OUT |
 | 9 | Bucket colours (2026) | **Missing**: Statuses have no colour since D5 | D5 (owner feedback 2026-12-12) |
-| 10 | Grid view: hide, reorder, sort columns | **Has**: Table view with Columns sheet | D3, ux 12A.10 |
+| 10 | Grid view: hide, reorder, sort columns | **Has**: Table view with Columns sheet, in a project and in My Tasks (KD-68) | D3, ux 12A.10 |
 | 11 | Grid conditional colouring (premium, 2026) | **Missing**; low value for small projects | — |
 | 12 | Schedule view: month/week, drag to reschedule, unscheduled list | **Partly**: Calendar view (month, drag, "No due date" list); no week view on normal text sizes, start dates not drawn | D4, A60 |
 | 13 | Charts view: by progress, priority, bucket, member; tap to filter | **OUT**: dashboards and reports are excluded; nothing similar | J4, J5 |
