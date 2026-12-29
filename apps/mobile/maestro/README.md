@@ -167,7 +167,7 @@ Same pattern as M1/M2a. First run on b5212f5 (2026-12-05); results and open app 
 | `kd62-bulk-move.yaml` | m3, board | KD-62: three tasks ticked together, More → Move to project → "Move 3 tasks to …?" → "Moved 3 tasks to …"; the Inbox row with the result opens the other project, where they are. Needs `startBulkJob`, `onBulkJobRun` and the `bulkJobs` rules on karyavali-dev |
 | `kd63-bulk-copy-show.yaml` | m3, board | KD-63: two tasks ticked together, More → Make a copy → Project: the target → "Copy 2 tasks" → "Copied 2 tasks to …"; then More → Show in another project → the target → "Added 2 tasks to …" (the privacy alert does not show: nobody else is in it); the target has two tasks and two Linked tasks. Needs the KD-63 version of `startBulkJob`, `onBulkJobRun` and `onTaskWrite` on karyavali-dev |
 | `kd64-bulk-export.yaml` | m4, board | KD-64: two of three tasks ticked together, More → Export → "2 tasks" → CSV → the file card with its name; closing it stops selecting. Uses one of the test user's 10 exports a day. Needs the KD-64 version of `exportData` on karyavali-dev |
-| `kd89-bulk-share.yaml` | m2b, share | KD-89: three tasks ticked together, two for Ravi Contact, one of them also for Not Joined Contact, one for nobody: More → Share on WhatsApp → "Send to 2 people", "2 tasks", "1 task · Not on Karyavali yet", "1 task has nobody else assigned"; Cancel keeps the selection; one ticked task opens T11 with its templates. Nothing is sent. Needs WhatsApp on the device |
+| `kd89-bulk-share.yaml` | m2b, share | KD-89: three tasks ticked together, two for Ravi Contact, one of them also for Not Joined Contact, one for nobody: More → Share on WhatsApp → "Send to 2 people", "2 tasks", "1 task · Not on Karyavali yet", "1 task has nobody else assigned"; the Template row starts with "Simple list" and takes Detailed (KD-98); Cancel keeps the selection; one ticked task opens T11 with its templates. Nothing is sent. Needs WhatsApp on the device |
 | `kd65-copy-subtasks.yaml` | m3, task | KD-65: four tasks added in a row keep their order (KD-84); a subtask on the first; ⋯ → Make a copy with Subtasks on → the copy stays, with its subtask and the relation to the original |
 | `kd76-not-created-by-me.yaml` | m2a, task, two-user | KD-76: user 1 gives user 2 a task; user 2 adds one of their own and filters My Tasks by "Not created by me": only user 1's task shows. Resets the filter before and after |
 | `kd90-filter-project-people.yaml` | m2a, task | KD-90: a task shared with Ravi in a new project and one in Personal; My Tasks filtered by project, then by person, and Search by assignee, show only the shared one. Resets the filters |
@@ -285,7 +285,8 @@ never sends a nudge, so the item is never dimmed. Step 46 closes the list. Step 
 also lists "Nudge everyone" (dimmed on Tour board: nobody else is assigned there).
 
 Step 453 (KD-89, `453-select-share`) stays in "Tour WhatsApp": it closes that list, adds "Order new tiles" once and shows
-Share on WhatsApp for the two tasks. Nothing is sent. Step 46 closes the sheet and the selection.
+Share on WhatsApp for the two tasks. Step 454 (KD-98, `454-select-share-template`) opens its templates and picks Detailed
+for this share. Nothing is sent. Step 46 closes the sheet and the selection.
 
 KD-60: `155-select-due` closes that picker and shows the Due date sheet for the two tasks (step 156 closes
 it). Nothing is saved. "Move by days" is only there when a task has a date, so the tour has no picture of it.

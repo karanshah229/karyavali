@@ -220,6 +220,12 @@ const SCREENS = {
     await selectingThen(page, 'bulk.share');
     await page.getByTestId('share.sheet').waitFor();
   },
+  // KD-98: its templates (with a single task on the board, that task's own sheet).
+  'select-share-template': async (page) => {
+    await selectingThen(page, 'bulk.share');
+    await page.getByTestId('share.template-row').click();
+    await page.getByTestId('share.template-builtin-detailed').click();
+  },
   'project-menu': then(view('List'), 'More'),
   'project-filter': then(view('List'), 'Filter'),
   'project-sort': then(view('List'), /^Sort/),

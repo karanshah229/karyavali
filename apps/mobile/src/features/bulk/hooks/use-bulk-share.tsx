@@ -1,5 +1,7 @@
 import * as React from 'react';
 
+import { shareVariablesIn } from '@karyavali/shared';
+
 import { fetchTask, useRelations } from '@/data';
 import {
   usePersonDirectory,
@@ -7,7 +9,7 @@ import {
 } from '@/features/members/hooks/use-person-directory';
 import { ShareListSheet } from '@/features/tasks/components/share-list-sheet';
 import { ShareSheet, type ShareSheetHandle } from '@/features/tasks/components/share-sheet';
-import { dueTextOf, shareInfoOf, shareRecipientsOf } from '@/features/tasks/domain/share-info';
+import { shareInfoOf, shareRecipientsOf } from '@/features/tasks/domain/share-info';
 import { taskDeepLink } from '@/features/tasks/domain/whatsapp-message';
 import { plural } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
@@ -16,7 +18,7 @@ import { BKS } from '../strings';
 
 import type { BulkTask } from '../data/bulk-write';
 
-/** Longest wait for the titles of the tasks that block a single shared task. */
+/** Longest wait for the titles of the tasks that block a shared task. */
 export const BLOCKERS_MS = 1500;
 
 /**
@@ -61,38 +63,79 @@ function ShareMany({
   onClose,
 }: ShareProps & { items: readonly BulkTask[] }) {
   const [now] = React.useState(() => Date.now());
+  // What blocks the tasks is read only once a template says it (KD-98).
+  const [readBlockers, setReadBlockers] = React.useState(false);
+  const [blockers, setBlockers] = React.useState<Record<string, readonly string[]>>({});
+  const blocked = readBlockers
+    ? items.filter(({ task }) => task.kind !== 'mirror' && !!task.openBlockerIds?.length)
+    : [];
   const linked = items.filter((i) => i.task.kind === 'mirror').length;
   const tasks = React.useMemo(
     () =>
       items
         .filter(({ task }) => task.kind !== 'mirror')
-        .map(({ task }) => ({
+        .map(({ task, project }) => ({
+          ...shareInfoOf(task, project, now),
+          blockedBy: blockers[keyOf(task)] ?? [],
           projectId: task.projectId,
           taskId: task.id,
-          title: task.title,
-          dueText: dueTextOf(task, now),
           link: taskDeepLink(task.projectId, task.id),
           assigneeIds: task.assigneeIds,
+          assigneeNames: task.assigneeIds.map((id) => ({
+            personId: id,
+            name: directory.get(id).name,
+          })),
         })),
-    [items, now],
+    [items, now, blockers, directory],
   );
   const recipientOf = React.useCallback(
     (personId: string) => ({ personId, ...pickPerson(directory, personId) }),
     [directory],
   );
   return (
-    <ShareListSheet
-      tasks={tasks}
-      viewerId={pid}
-      recipientOf={recipientOf}
-      notes={
-        linked > 0
-          ? [plural(linked, { one: BKS.skip.linked_taskOne, other: BKS.skip.linked_task })]
-          : []
-      }
-      onClose={onClose}
-    />
+    <>
+      {blocked.map(({ task }) => (
+        <BlockerTitles
+          key={keyOf(task)}
+          task={task}
+          onRead={(titles) => setBlockers((b) => ({ ...b, [keyOf(task)]: titles }))}
+        />
+      ))}
+      <ShareListSheet
+        tasks={tasks}
+        viewerId={pid}
+        recipientOf={recipientOf}
+        notes={
+          linked > 0
+            ? [plural(linked, { one: BKS.skip.linked_taskOne, other: BKS.skip.linked_task })]
+            : []
+        }
+        onTemplate={(body) => {
+          if (body !== null && shareVariablesIn(body).includes('blockedBy')) setReadBlockers(true);
+        }}
+        waiting={blocked.some(({ task }) => !blockers[keyOf(task)])}
+        onClose={onClose}
+      />
+    </>
   );
+}
+
+const keyOf = (task: BulkTask['task']) => `${task.projectId}/${task.id}`;
+
+/** Reads what blocks one of several tasks; shows nothing. */
+function BlockerTitles({
+  task,
+  onRead,
+}: {
+  task: BulkTask['task'];
+  onRead(titles: readonly string[]): void;
+}) {
+  const titles = useBlockerTitles(task);
+  const read = React.useEffectEvent(onRead);
+  React.useEffect(() => {
+    if (titles) read(titles);
+  }, [titles]);
+  return null;
 }
 
 function pickPerson(directory: PersonDirectory, personId: string) {

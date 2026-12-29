@@ -1641,5 +1641,7 @@ export const TestIds = {
     shareOption: (templateId: string) => `share.template-${slug(templateId)}`,
     shareUseForTask: 'share.template-use-for-task',
     shareManage: 'share.template-manage',
+    /** Several tasks (KD-98): the name comes with every task. */
+    shareNote: 'share.template-note',
   },
 } as const;

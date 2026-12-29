@@ -1,0 +1,17 @@
+# Tour step (KD-98): the sheet of step 453 with its templates open and Detailed chosen for this
+# share. Nothing is sent or saved; step 46 closes the sheet.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'share.template-row'
+- extendedWaitUntil:
+    visible:
+      id: 'share.template-list'
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: 'share.template-builtin-detailed'
+    direction: DOWN
+- tapOn:
+    id: 'share.template-builtin-detailed'
+- waitForAnimationToEnd

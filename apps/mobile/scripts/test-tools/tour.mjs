@@ -53,6 +53,8 @@ export const SCREEN_IDS = {
   'select-export': 'export.sheet',
   // KD-89: one WhatsApp message for several tasks.
   'select-share': 'share.sheet',
+  // KD-98: its templates.
+  'select-share-template': 'share.sheet',
   list: 'list-view.view',
   filters: 'filters.sheet',
   'new-task-draft': 'new-task.screen',

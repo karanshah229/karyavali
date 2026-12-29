@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must use require. */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import * as React from 'react';
 import { AppState, Linking, Share, Text } from 'react-native';
 
@@ -19,9 +20,11 @@ jest.mock('@/features/tasks/data/share', () => ({
   useWhatsAppInstalled: jest.fn(() => true),
 }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+let mockTemplates: { id: string; name: string; body: string }[];
+let mockUses: Record<string, unknown>[];
 jest.mock('@/data/share-templates', () => ({
-  useShareTemplates: () => ({ data: [], loading: false }),
-  useShareTemplateUses: () => ({ data: [], loading: false }),
+  useShareTemplates: () => ({ data: mockTemplates, loading: false }),
+  useShareTemplateUses: () => ({ data: mockUses, loading: false }),
   setShareTemplateUse: jest.fn(),
 }));
 let mockRelations: { data: unknown[]; loading: boolean };
@@ -111,6 +114,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   (useWhatsAppInstalled as jest.Mock).mockReturnValue(true);
   mockRelations = { data: [], loading: false };
+  mockTemplates = [];
+  mockUses = [];
   openURL.mockResolvedValue(undefined);
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
     appState = handler as (s: string) => void;
@@ -238,6 +243,94 @@ describe('several tasks', () => {
     expect(share).toHaveBeenCalledWith({
       message: expect.stringMatching(/^4 tasks in Karyavali:/),
     });
+  });
+});
+
+describe('templates for several tasks (KD-98)', () => {
+  const TT = TestIds.shareTemplates;
+  const items = [item('a', ['amit', 'me']), item('b', ['amit', 'rajesh'], { projectId: 'shop' })];
+  const pick = async (id: string) => {
+    await press(TT.shareRow);
+    await press(TT.shareOption(id));
+  };
+
+  it('starts with the simple list, whatever single tasks use', async () => {
+    mockTemplates = [{ id: 'mine', name: 'Team', body: 'Team: {title}' }];
+    mockUses = [
+      { scope: 'global', projectId: null, statusId: null, taskId: null, templateId: 'mine' },
+      { scope: 'project', projectId: 'shop', statusId: null, taskId: null, templateId: 'mine' },
+    ];
+    await openWith(items);
+    expect(screen.getByLabelText('Template, Simple list')).toBeOnTheScreen();
+    await press(TT.shareRow);
+    expect(screen.getByTestId(TT.shareOption('list'))).toBeChecked();
+    expect(screen.getByTestId(TT.shareOption('mine'))).not.toBeChecked();
+    expect(screen.queryByTestId(TT.shareUseForTask)).toBeNull();
+    await press(T.send);
+    expect(lastChat().text).toMatch(/1\. \*Task a\*\nhttps:/);
+  });
+
+  it('writes each task with the picked template and greets once', async () => {
+    await openWith(items);
+    await pick('builtin_detailed');
+    expect(screen.getByLabelText('Template, Detailed')).toBeOnTheScreen();
+    await press(T.send);
+    const { text } = lastChat();
+    expect(text.match(/Hi Amit,/g)).toHaveLength(1);
+    expect(text).toMatch(/Task a[^]*Project: Home setup[^]*Task b[^]*Project: Shop/);
+    expect(text).toContain('Also assigned: Karan');
+  });
+
+  it('goes back to the simple list, and starts with it the next time', async () => {
+    await openWith(items);
+    await pick('builtin_short');
+    expect(screen.getByTestId(T.preview)).toHaveTextContent(/HOME-12/);
+    await press(TT.shareOption('list'));
+    expect(screen.getByTestId(T.preview)).not.toHaveTextContent(/HOME-12/);
+    await press(TT.shareOption('builtin_short'));
+    await press(T.cancel);
+    await press('share');
+    expect(screen.getByLabelText('Template, Simple list')).toBeOnTheScreen();
+  });
+
+  it('says when the name comes with every task', async () => {
+    mockTemplates = [{ id: 'mine', name: 'Team', body: '{name}, please do {title}' }];
+    await openWith(items);
+    expect(screen.queryByTestId(TT.shareNote)).toBeNull();
+    await pick('mine');
+    expect(screen.getByTestId(TT.shareNote)).toHaveTextContent(/the name comes with every task/);
+    await press(T.withoutPerson);
+    expect(lastChat().text).toMatch(/^2 tasks in Karyavali:/);
+  });
+
+  it('reads what blocks the tasks only for a template that says it, and waits for it', async () => {
+    jest.useFakeTimers();
+    mockRelations = { data: [], loading: true };
+    mockFetchTask.mockResolvedValue({ title: 'Configure network', deletedAt: null });
+    const tree = [item('a', ['amit'], { openBlockerIds: ['x'] }), item('b', ['amit'])];
+    await openWith(tree);
+    expect(screen.getByTestId(T.send)).toBeEnabled();
+    await pick('builtin_short');
+    expect(screen.getByTestId(T.send)).toBeEnabled();
+    await press(TT.shareOption('builtin_detailed'));
+    expect(screen.getByTestId(T.send)).toBeDisabled();
+    mockRelations = {
+      data: [{ otherProjectId: 'shop', otherTaskId: 'x', deletedAt: null }],
+      loading: false,
+    };
+    await screen.rerender(<Harness items={tree} />);
+    await act(async () => undefined);
+    expect(screen.getByTestId(T.send)).toBeEnabled();
+    await press(T.send);
+    expect(lastChat().text.match(/Blocked by: Configure network/g)).toHaveLength(1);
+  });
+
+  it('opens the templates from the sheet and keeps the tasks ticked', async () => {
+    await openWith(items);
+    await press(TT.shareRow);
+    await press(TT.shareManage);
+    expect(router.push).toHaveBeenCalledWith('/profile/share-templates');
+    expect(stop).not.toHaveBeenCalled();
   });
 });
 

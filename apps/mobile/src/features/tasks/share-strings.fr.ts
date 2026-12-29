@@ -48,6 +48,11 @@ export const fr: Translation<ShareStrings> = {
     messagesOne: '{n} message',
     split: 'Trop long pour un seul message WhatsApp : envoyé en messages numérotés.',
     shortened: 'Les titres très longs sont raccourcis.',
+    continued: 'Une tâche très longue continue dans le message suivant.',
+    simple: 'Liste simple',
+    simpleHint: 'Titre, échéance et lien',
+    nameRepeats:
+      'Dans ce modèle, le nom et la tâche sont dans la même phrase : le nom revient donc à chaque tâche.',
     nobody:
       '{n} tâches ne sont attribuées à personne d’autre. Seul « Envoyer sans choisir de personne » les inclut.',
     nobodyOne:

@@ -1,6 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
-import { router } from 'expo-router';
-import { ChevronDown, ChevronUp, Copy, MessageCircle, Pencil, Send } from 'lucide-react-native';
+import { Copy, MessageCircle, Send } from 'lucide-react-native';
 import * as React from 'react';
 import { AccessibilityInfo, Linking, ScrollView, Share, View } from 'react-native';
 
@@ -28,11 +27,11 @@ import {
   setPreviewTask,
   templateOptions,
 } from '@/features/share-templates/domain/templates';
-import { shareTemplatesHref } from '@/features/share-templates/navigation';
 import { STS } from '@/features/share-templates/strings';
 import { fmt } from '@/i18n';
 
 import { SequenceView, SharePreview, useShareSequence } from './share-parts';
+import { ShareTemplateRow } from './share-template-row';
 import { logShare, useWhatsAppInstalled } from '../data/share';
 import {
   genericMessage,
@@ -148,7 +147,6 @@ function ShareBody({
     options.some((o) => o.id === id),
   );
   const [chosen, setChosen] = React.useState<string | null>(null);
-  const [picking, setPicking] = React.useState(false);
   const template = optionById(options, chosen ?? resolved.templateId);
   const taskTarget: ShareTemplateTarget = { scope: 'task', projectId, taskId };
   const taskUse = shareTemplateUseAt(uses, taskTarget);
@@ -250,52 +248,18 @@ function ShareBody({
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="gap-4 px-4 pb-2">
         <SharePreview text={preview} />
 
-        <ListSection>
+        <ShareTemplateRow
+          choices={options.map((o) => ({ ...o, subtitle: o.builtin ? STS.builtIn : null }))}
+          selected={template}
+          onPick={setChosen}
+          close={close}
+        >
           <ListRow
-            testID={TestIds.shareTemplates.shareRow}
-            title={STS.template}
-            value={template.name}
-            onPress={() => setPicking((p) => !p)}
-            expanded={picking}
-            accessibilityLabel={`${STS.template}, ${template.name}`}
-            trailing={
-              <Icon
-                as={picking ? ChevronUp : ChevronDown}
-                size="md"
-                className="text-muted-foreground"
-              />
-            }
+            testID={TestIds.shareTemplates.shareUseForTask}
+            title={STS.useForTask}
+            switch={{ checked: usedForTask, onCheckedChange: () => toggleUseForTask() }}
           />
-          {picking ? (
-            <>
-              {options.map((o) => (
-                <ListRow
-                  key={o.id}
-                  testID={TestIds.shareTemplates.shareOption(o.id)}
-                  title={o.name}
-                  subtitle={o.builtin ? STS.builtIn : null}
-                  selected={o.id === template.id}
-                  onPress={() => setChosen(o.id)}
-                />
-              ))}
-              <ListRow
-                testID={TestIds.shareTemplates.shareUseForTask}
-                title={STS.useForTask}
-                switch={{ checked: usedForTask, onCheckedChange: () => toggleUseForTask() }}
-              />
-              <ListRow
-                testID={TestIds.shareTemplates.shareManage}
-                icon={Pencil}
-                primary
-                title={STS.manage}
-                onPress={() => {
-                  close();
-                  router.push(shareTemplatesHref());
-                }}
-              />
-            </>
-          ) : null}
-        </ListSection>
+        </ShareTemplateRow>
 
         {hasOthers && installed !== false ? (
           <ListSection header={SS.sendTo}>
