@@ -169,7 +169,7 @@ for My Tasks only".
 |---|---|---|---|---|
 | 1 | "View" menu and Board | Built, not released | | Smooth scrolling with 500 tasks is still to be measured on the Pixel |
 | 2 | Table | Built, not released | | Smooth scrolling with 500 rows is still to be measured on the Pixel |
-| 3 | Calendar | To do | | |
+| 3 | Calendar | Built, not released | | Smooth scrolling with 500 tasks is still to be measured on the Pixel |
 
 ## Changelog
 
@@ -180,3 +180,6 @@ for My Tasks only".
   KD-99: a subtask has no card while a task above it is shown.
 - 2026-12-29 · Slice 2 built. The Table is a component of its own that shares its parts with the project Table
   (`table-parts.tsx`). My role in a project is read only when a row on screen needs it: a task assigned to me needs none.
+- 2026-12-29 · Slice 3 built. The Calendar is the project's `CalendarView`, which now also takes the project, the rights
+  and the card texts per task, and then draws only the rows near the screen. It shows the tasks of the List, so a subtask
+  is not on its own due day while a task above it is shown (KD-99); in a project's Calendar it is.
