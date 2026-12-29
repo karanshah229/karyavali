@@ -1,4 +1,4 @@
-import { isMyTask, isTaskComplete } from '@karyavali/shared';
+import { isMyTask, isTaskComplete, personalProjectId } from '@karyavali/shared';
 
 import { taskDueMs } from '@/data/dates';
 import { millis } from '@/data/mappers';
@@ -193,13 +193,9 @@ function withoutNested(tasks: readonly TaskDoc[], isOpen: (t: TaskDoc) => boolea
   });
 }
 
-/**
- * T1 My Tasks list as flat items for a virtualised list: Pinned · Overdue · Today · Upcoming (with
- * day sub-labels for 14 days, then months) · No due date · "Completed today (n)". Or one section
- * per project when grouped by project.
- */
-export function buildMyTasks(input: Input): MyTasksItem[] {
-  const { pid, nowMs, options, pinned } = input;
+/** The tasks My Tasks shows, by what they need, each part in its order. The same for every view. */
+function pickMyTasks(input: Input) {
+  const { pid, options, pinned } = input;
   const lingering = input.lingering ?? new Set<string>();
   const archivedProjects = input.archivedProjects ?? new Set<string>();
   const isOpen = (t: TaskDoc) => t.statusCategory !== 'done' || lingering.has(t.id);
@@ -225,10 +221,55 @@ export function buildMyTasks(input: Input): MyTasksItem[] {
   const done = shown
     .filter((t) => !isOpen(t))
     .sort((a, b) => (completedAt(b, pid) ?? 0) - (completedAt(a, pid) ?? 0));
+  return {
+    pinnedTasks: open.filter((t) => pinned.has(pinKey(t))),
+    rest: open.filter((t) => !pinned.has(pinKey(t))),
+    waiting,
+    done,
+  };
+}
+
+/** KD-68: a column of the My Tasks Board. Never empty. */
+export type ProjectColumn = { projectId: string; tasks: TaskDoc[] };
+
+/**
+ * The My Tasks Board (KD-68): one column per project with a task to show, my Personal project
+ * first, then A to Z. In a column: pinned, the rest in the chosen order, waiting on others, and
+ * with Completion "All" the completed ones.
+ */
+export function buildProjectColumns(input: Input): ProjectColumn[] {
+  const { pinnedTasks, rest, waiting, done } = pickMyTasks(input);
+  const byProject = new Map<string, TaskDoc[]>();
+  const all = [...pinnedTasks, ...rest, ...waiting, ...(input.options.showCompleted ? done : [])];
+  for (const t of all) {
+    const column = byProject.get(t.projectId);
+    if (column) column.push(t);
+    else byProject.set(t.projectId, [t]);
+  }
+  const personal = input.pid ? personalProjectId(input.pid) : null;
+  const name = (id: string) => input.projectNames[id] ?? '';
+  // Personal, then projects with a name, then ones this phone doesn't know (yet).
+  const rank = (id: string) => (id === personal ? 0 : name(id) ? 1 : 2);
+  return [...byProject]
+    .map(([projectId, tasks]) => ({ projectId, tasks }))
+    .sort(
+      ({ projectId: a }, { projectId: b }) =>
+        rank(a) - rank(b) ||
+        name(a).localeCompare(name(b), undefined, { sensitivity: 'base' }) ||
+        (a < b ? -1 : 1),
+    );
+}
+
+/**
+ * T1 My Tasks list as flat items for a virtualised list: Pinned · Overdue · Today · Upcoming (with
+ * day sub-labels for 14 days, then months) · No due date · "Completed today (n)". Or one section
+ * per project when grouped by project.
+ */
+export function buildMyTasks(input: Input): MyTasksItem[] {
+  const { pid, nowMs, options } = input;
+  const { pinnedTasks, rest, waiting, done } = pickMyTasks(input);
 
   const out: MyTasksItem[] = [];
-  const pinnedTasks = open.filter((t) => pinned.has(pinKey(t)));
-  const rest = open.filter((t) => !pinned.has(pinKey(t)));
   pushSection(out, 'pinned', M.sections.pinned, pinnedTasks);
 
   if (options.group === 'project') {

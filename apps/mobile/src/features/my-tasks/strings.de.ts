@@ -44,6 +44,7 @@ export const de: Translation<MyTasksStrings> = {
     priority: 'Priorität',
     hideCompleted: 'Erledigte ausblenden',
   },
+  board: { unknownProject: 'Unbekanntes Projekt' },
   row: {
     overdue: 'überfällig',
     due: 'Fällig {date}',

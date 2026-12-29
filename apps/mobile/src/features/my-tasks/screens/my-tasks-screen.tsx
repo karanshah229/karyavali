@@ -1,5 +1,12 @@
 import { Stack } from 'expo-router';
-import { CircleAlert, ListChecks, PartyPopper, SearchX, UserRound } from 'lucide-react-native';
+import {
+  CircleAlert,
+  Ellipsis,
+  ListChecks,
+  PartyPopper,
+  SearchX,
+  UserRound,
+} from 'lucide-react-native';
 import * as React from 'react';
 import { AccessibilityInfo, SectionList, View } from 'react-native';
 
@@ -12,9 +19,11 @@ import {
 
 import { EmptyState } from '@/components/empty-state';
 import { GroupHeader } from '@/components/group-header';
+import { HeaderIconButton } from '@/components/navigation/header-buttons';
 import { formatToday, TabSubtitle } from '@/components/navigation/tab-subtitle';
 import { GroupItem, groupPosition, type GroupPosition } from '@/components/row-group';
 import { SearchFilterBar, searchFilterBarTestIDs, SFB } from '@/components/search-filter-bar';
+import { ActionSheet } from '@/components/ui/action-sheet';
 import { FAB_CLEARANCE } from '@/components/ui/fab';
 import { runAfterSheetsClose } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
@@ -30,6 +39,7 @@ import {
 import { moveSavedFilterDoc, useSavedFilters } from '@/data/saved-filters';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
 import { useSavedFilterManager } from '@/features/board/components/saved-filter-dialogs';
+import { viewMenuSection } from '@/features/board/components/view-switcher';
 import {
   myTasksSummary,
   myTasksToQuery,
@@ -68,13 +78,16 @@ import { taskHref } from '@/features/tasks/navigation';
 import { newTaskHref } from '@/features/tasks/new-task';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useRouter } from '@/hooks/use-router';
+import { useStableCallback } from '@/hooks/use-stable-callback';
 import { fmt, formatDate, plural } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
+import { MyTasksBoard } from '../components/my-tasks-board';
 import { MyTasksFilterSheet, MyTasksSortSheet } from '../components/my-tasks-sheets';
 import {
   buildMyTasks,
+  buildProjectColumns,
   DEFAULT_OPTIONS,
   matchesMyTasksSearch,
   myTasksEmptyState,
@@ -82,8 +95,14 @@ import {
   type MyTasksItem,
   type MyTasksOptions,
   type MyTasksSection,
+  type ProjectColumn,
 } from '../domain/sections';
-import { useMyTasksOptions, useMyTasksView } from '../stores/my-tasks-options';
+import {
+  MY_TASKS_VIEWS,
+  useMyTasksOptions,
+  useMyTasksView,
+  useMyTasksViewChoice,
+} from '../stores/my-tasks-options';
 import { myTasksStrings as M } from '../strings';
 
 /** A completed row stays in place this long so a mistaken tap can be undone (ux-spec 9.2). */
@@ -95,17 +114,21 @@ export function formatTodayShort(date: Date): string {
 }
 
 const NO_SECTIONS: readonly string[] = [];
+const NO_COLUMNS: readonly ProjectColumn[] = [];
 const NO_COLLAPSED: ReadonlySet<string> = new Set();
 
 /**
  * T1 My Tasks: what needs me across projects ("Mine" = assigned to me, or unassigned and created by
  * me). Live data, no pull to refresh. Sections Pinned · Overdue · Today · Upcoming · No due date ·
- * Completed today.
+ * Completed today. Or, from ⋯ "View", a Board with one column per project (KD-68): the same tasks
+ * from the same two listeners.
  */
 export function MyTasksScreen() {
   const router = useRouter();
   const pid = useAuthStore((s) => s.pid);
   const options = useMyTasksView(pid);
+  const view = useMyTasksViewChoice(pid);
+  const board = view === 'board';
   // KD-91: what waits for my approval is not assigned to me. Listened to only while it is shown.
   const approving = options.show === 'to_approve';
   const mine = useMyTasks();
@@ -116,7 +139,7 @@ export function MyTasksScreen() {
   const loading = approving
     ? waitingForMe.loading || !!waitingForMe.unconfirmed || projectsLoading
     : mine.loading;
-  const { data: cards } = useProjectCards();
+  const { data: cards, loading: cardsLoading } = useProjectCards();
   // M2: tasks assigned to me in other people's projects come with their project cards (E13).
   const memberProjectIds = React.useMemo(
     () => new Set(memberProjects.map((p) => p.id)),
@@ -152,6 +175,7 @@ export function MyTasksScreen() {
   const [search, setSearch] = React.useState('');
   const [filterOpen, setFilterOpen] = React.useState(false);
   const [sortOpen, setSortOpen] = React.useState(false);
+  const [menuOpen, setMenuOpen] = React.useState(false);
   // Saved filters of My Tasks (12.14, D12/D13): at the top of the Filter sheet.
   const me = pid;
   const saved = useSavedFilters('my_tasks');
@@ -240,10 +264,44 @@ export function MyTasksScreen() {
       searching,
     ],
   );
+  const columns = React.useMemo(
+    () =>
+      board
+        ? buildProjectColumns({
+            tasks: searchedTasks,
+            pid,
+            projectNames,
+            pinned,
+            nowMs,
+            options,
+            lingering,
+            waitsForApprover,
+            searching,
+          })
+        : NO_COLUMNS,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      board,
+      searchedTasks,
+      pid,
+      projectNames,
+      pinned,
+      options,
+      lingering,
+      waitsForApprover,
+      searching,
+    ],
+  );
+  const boardTasks = React.useMemo(() => columns.flatMap((c) => c.tasks), [columns]);
+  // Columns need their projects: not a moment without names while those are still being read.
+  const boardLoading =
+    board &&
+    columns.some((c) => !projectsById.has(c.projectId)) &&
+    (projectsLoading || cardsLoading);
   // KD-48 selecting: folded sections count as shown, like the number in the Filter sheet.
   const isTaskItem = (i: MyTasksItem) => (i.type === 'task' ? [i.task] : []);
   const rowTasks = React.useMemo(() => items.flatMap(isTaskItem), [items]);
-  const shownTasks = React.useMemo(
+  const listTasks = React.useMemo(
     () =>
       buildMyTasks({
         tasks: searchedTasks,
@@ -269,6 +327,7 @@ export function MyTasksScreen() {
       completedExpanded,
     ],
   );
+  const shownTasks = board ? boardTasks : listTasks;
   // KD-90: the filter offers the projects and people of what Show and Completion let through.
   const choices = React.useMemo(
     () =>
@@ -293,7 +352,7 @@ export function MyTasksScreen() {
   );
   const bulk = useCrossProjectSelection({
     shown: shownTasks,
-    rows: rowTasks,
+    rows: board ? boardTasks : rowTasks,
     tasks: visibleTasks,
     projectsById,
     taskOnly: taskOnlyProjects,
@@ -315,7 +374,7 @@ export function MyTasksScreen() {
   const sortParts = (
     [
       options.sort !== DEFAULT_OPTIONS.sort ? M.options.priority : null,
-      options.group !== DEFAULT_OPTIONS.group ? M.options.byProject : null,
+      !board && options.group !== DEFAULT_OPTIONS.group ? M.options.byProject : null,
     ] as (string | null)[]
   ).filter((x): x is string => !!x);
   const canSaveFilter =
@@ -359,6 +418,13 @@ export function MyTasksScreen() {
     [projectsById, completion, taskOnlyProjects],
   );
 
+  // Stable, so opening a sheet does not draw every card again.
+  const openCardMenu = useStableCallback(bulk.openMenu);
+  const toggleCard = useStableCallback(toggle);
+  const addTaskIn = useStableCallback((projectId: string) =>
+    router.push(newTaskHref({ projectId })),
+  );
+
   const renderItem = React.useCallback(
     ({ item, group, position, first }: RenderArgs) => (
       <Item
@@ -393,16 +459,26 @@ export function MyTasksScreen() {
         <Stack.Screen
           options={{
             headerRight: () => (
-              <Text
-                testID={TestIds.myTasksList.date}
-                variant="subhead"
-                numberOfLines={1}
-                maxFontSizeMultiplier={1.5}
-                accessibilityLabel={formatToday(new Date(nowMs))}
-                className="px-2 text-muted-foreground"
-              >
-                {formatTodayShort(new Date(nowMs))}
-              </Text>
+              <View className="shrink flex-row items-center">
+                <Text
+                  testID={TestIds.myTasksList.date}
+                  variant="subhead"
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.5}
+                  accessibilityLabel={formatToday(new Date(nowMs))}
+                  className="shrink px-2 text-muted-foreground"
+                >
+                  {formatTodayShort(new Date(nowMs))}
+                </Text>
+                {/* KD-68: the views. Off while selecting, as in a project. */}
+                <HeaderIconButton
+                  icon={Ellipsis}
+                  testID={TestIds.myTasksList.moreButton}
+                  onPress={() => setMenuOpen(true)}
+                  disabled={selection.active}
+                  label={BS.more}
+                />
+              </View>
             ),
           }}
         />
@@ -437,10 +513,24 @@ export function MyTasksScreen() {
         )}
         {/* M2b: one-time card for a dormant person's first sign-in (12.13). */}
         <WelcomeCard />
-        {loading ? (
+        {loading || boardLoading ? (
           <View testID={TestIds.myTasksList.skeleton}>
             <TaskRowsSkeleton count={4} />
           </View>
+        ) : columns.length > 0 ? (
+          // Also with only completed tasks (Completion "All"): the Board has no folded sections.
+          <MyTasksBoard
+            columns={columns}
+            projectsById={projectsById}
+            taskOnly={taskOnlyProjects}
+            pinned={pinned}
+            directory={directory}
+            nowMs={nowMs}
+            onOpen={open}
+            onToggle={toggleCard}
+            onMenu={openCardMenu}
+            onAddTask={addTaskIn}
+          />
         ) : empty === 'firstRun' ? (
           <EmptyState
             icon={ListChecks}
@@ -464,7 +554,7 @@ export function MyTasksScreen() {
               body={emptyText(empty).body}
               testID={TestIds.myTasksList.emptyAllDone}
             />
-            {items.length > 0 ? <List items={items} renderItem={renderItem} /> : null}
+            {items.length > 0 && !board ? <List items={items} renderItem={renderItem} /> : null}
           </View>
         ) : empty === 'noneFiltered' ? (
           <View className="flex-1">
@@ -486,7 +576,7 @@ export function MyTasksScreen() {
                 },
               }}
             />
-            {items.length > 0 ? <List items={items} renderItem={renderItem} /> : null}
+            {items.length > 0 && !board ? <List items={items} renderItem={renderItem} /> : null}
           </View>
         ) : empty === 'noMatch' ? (
           <View className="flex-1">
@@ -497,7 +587,7 @@ export function MyTasksScreen() {
               testID={TestIds.myTasksList.noMatch}
               action={{ label: SFB.clearSearch, onPress: () => setSearch('') }}
             />
-            {items.length > 0 ? <List items={items} renderItem={renderItem} /> : null}
+            {items.length > 0 && !board ? <List items={items} renderItem={renderItem} /> : null}
           </View>
         ) : (
           <List items={items} renderItem={renderItem} />
@@ -543,6 +633,23 @@ export function MyTasksScreen() {
           onClose={() => setSortOpen(false)}
           options={options}
           onChange={setOptions}
+          grouping={!board}
+        />
+        <ActionSheet
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          title={M.title}
+          testID={TestIds.myTasksList.menu}
+          sections={[
+            viewMenuSection(
+              view,
+              (v) => {
+                selection.stop();
+                if (pid) useMyTasksOptions.getState().setView(pid, v);
+              },
+              MY_TASKS_VIEWS,
+            ),
+          ]}
         />
         {savedManager.element}
         {selection.active ? null : <NewTaskFab testID={TestIds.myTasksList.fab} />}

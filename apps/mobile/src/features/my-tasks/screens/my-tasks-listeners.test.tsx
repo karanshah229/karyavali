@@ -1,0 +1,129 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must use require. */
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import * as React from 'react';
+
+import { TestIds } from '@/constants/test-ids';
+import { useAuthStore } from '@/stores/auth';
+
+import { MyTasksScreen } from './my-tasks-screen';
+import { useMyTasksOptions } from '../stores/my-tasks-options';
+
+/**
+ * KD-68: the Board draws from what List already listens to. With the real data layer on a Firestore
+ * that writes down every listener; a listener per project made one change wait seconds (KD-59).
+ */
+
+type MockTarget = { path: string; parts: string[] };
+type MockNext = (snapshot: unknown) => void;
+/** Every listener ever started, by path ("group:tasks" for a query over all projects). */
+const mockStarted: string[] = [];
+const mockProjects = Array.from({ length: 30 }, (_, i) => `p${i}`);
+
+jest.mock('@react-native-firebase/firestore', () => {
+  const docs = ({ path, parts }: MockTarget) => {
+    if (path === 'group:tasks' && !parts.includes('limit'))
+      return mockProjects.map((p) => ({
+        id: `t-${p}`,
+        path: `projects/${p}/tasks/t-${p}`,
+        data: { title: `Task ${p}`, assigneeIds: ['me'], statusCategory: 'open', columnId: 'todo' },
+      }));
+    if (path === 'projects')
+      return mockProjects.map((p) => ({
+        id: p,
+        path: `projects/${p}`,
+        data: { name: `Project ${p}`, key: 'P', ownerId: 'amit', memberIds: ['me', 'amit'] },
+      }));
+    return [];
+  };
+  const metadata = { hasPendingWrites: false, fromCache: false };
+  return {
+    ...Object.fromEntries(
+      ['setDoc', 'updateDoc', 'deleteDoc', 'addDoc', 'getDoc', 'getDocs', 'writeBatch'].map((k) => [
+        k,
+        jest.fn(),
+      ]),
+    ),
+    serverTimestamp: () => 0,
+    collection: (_db: unknown, path: string): MockTarget => ({ path, parts: [] }),
+    collectionGroup: (_db: unknown, id: string): MockTarget => ({ path: `group:${id}`, parts: [] }),
+    doc: (_db: unknown, path: string): MockTarget => ({ path, parts: [] }),
+    query: (q: MockTarget, ...parts: string[]): MockTarget => ({
+      path: q.path,
+      parts: [...q.parts, ...parts],
+    }),
+    where: () => 'where',
+    orderBy: () => 'orderBy',
+    limit: () => 'limit',
+    onSnapshot: (target: MockTarget, ...args: unknown[]) => {
+      mockStarted.push(target.path);
+      const next = args.find((a) => typeof a === 'function') as MockNext;
+      const isDoc = target.path.split('/').length % 2 === 0;
+      next(
+        isDoc
+          ? { id: 'me', exists: () => true, data: () => ({ role: 'member' }), metadata }
+          : {
+              metadata,
+              docs: docs(target).map((d) => ({
+                id: d.id,
+                ref: { path: d.path },
+                data: () => d.data,
+                metadata,
+              })),
+            },
+      );
+      return () => undefined;
+    },
+  };
+});
+jest.mock('@/lib/firebase', () => ({ db: () => ({}) }));
+jest.mock('@react-native-firebase/storage', () => ({}));
+jest.mock('@react-native-firebase/functions', () => ({}));
+jest.mock('@react-native-firebase/database', () => ({}));
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: jest.fn() }),
+  Stack: { Screen: require('@/features/tasks/__fixtures__/stubs').StackScreenStub },
+}));
+jest.mock('@/components/ui/action-sheet', () => ({
+  ControlledSheet: () => null,
+  ActionSheet: require('@/features/tasks/__fixtures__/stubs').ActionSheetStub,
+}));
+jest.mock(
+  '@/components/ui/alert-dialog',
+  () => require('@/features/tasks/__fixtures__/stubs').alertDialogStub,
+);
+jest.mock('@/features/inbox/components/welcome-card', () => ({ WelcomeCard: () => null }));
+jest.mock('@/features/tasks/components/new-task-fab', () => ({ NewTaskFab: () => null }));
+jest.mock('@/features/bulk', () => ({
+  ...jest.requireActual('@/features/bulk/rows'),
+  SelectionContext: jest.requireActual('@/features/bulk/selection').SelectionContext,
+  BulkBar: () => null,
+  SelectButton: () => null,
+}));
+
+it('switching between List and Board starts no task listener', async () => {
+  useAuthStore.setState({ pid: 'me' });
+  await render(<MyTasksScreen />);
+  expect(screen.getByTestId(TestIds.myTasksList.list)).toBeOnTheScreen();
+  // The two of My Tasks: open, and the 50 latest completed ones.
+  const taskListeners = () => mockStarted.filter((path) => /(^group:|\/)tasks\b/.test(path));
+  expect(taskListeners()).toEqual(['group:tasks', 'group:tasks']);
+  const before = mockStarted.length;
+
+  const choose = async (view: string) => {
+    await fireEvent.press(screen.getByTestId(TestIds.myTasksList.moreButton));
+    await fireEvent.press(screen.getByTestId(view));
+  };
+  await choose(TestIds.project.viewBoard);
+  expect(screen.getByTestId(TestIds.myTasksList.board)).toBeOnTheScreen();
+  expect(screen.getByText('Project p0 · 1')).toBeOnTheScreen();
+  await choose(TestIds.project.viewList);
+  await choose(TestIds.project.viewBoard);
+
+  expect(taskListeners()).toHaveLength(2);
+  // Only my role, and only for the columns that are drawn.
+  const roles = new Set(mockStarted.slice(before));
+  expect(roles.size).toBeGreaterThan(0);
+  expect(roles.size).toBeLessThanOrEqual(4);
+  for (const path of roles) expect(path).toMatch(/^projects\/p\d+\/members\/me$/);
+  await act(async () => useMyTasksOptions.setState({ views: {} }));
+});

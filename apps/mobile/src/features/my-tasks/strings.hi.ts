@@ -43,6 +43,7 @@ export const hi: Translation<MyTasksStrings> = {
     priority: 'प्राथमिकता',
     hideCompleted: 'पूरे हुए छिपाएँ',
   },
+  board: { unknownProject: 'अनजान प्रोजेक्ट' },
   row: {
     overdue: 'बकाया',
     due: 'अंतिम तिथि {date}',

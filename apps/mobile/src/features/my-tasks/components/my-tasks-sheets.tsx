@@ -125,13 +125,15 @@ type SortProps = {
   onClose(): void;
   options: MyTasksOptions;
   onChange(patch: Partial<MyTasksOptions>): void;
+  /** "Group by": only List has groups (KD-68). */
+  grouping: boolean;
 };
 
 /**
  * My Tasks Sort sheet (F-4b; KD-10.7 `OptionsSheet`): "Sort by" (Due date / Priority) and "Group
  * by" (By due date / By project), radio groups as in every Sort sheet. "Done" in the header.
  */
-export function MyTasksSortSheet({ open, onClose, options, onChange }: SortProps) {
+export function MyTasksSortSheet({ open, onClose, options, onChange, grouping }: SortProps) {
   return (
     <OptionsSheet
       open={open}
@@ -153,19 +155,21 @@ export function MyTasksSortSheet({ open, onClose, options, onChange }: SortProps
         value={options.sort}
         onChange={(sort) => onChange({ sort })}
       />
-      <ChoiceGroup
-        title={BS.filters.groupBy}
-        choices={[
-          { key: 'due', label: M.options.byDue, testID: TestIds.myTasksList.groupBy('due') },
-          {
-            key: 'project',
-            label: M.options.byProject,
-            testID: TestIds.myTasksList.groupBy('project'),
-          },
-        ]}
-        value={options.group}
-        onChange={(group) => onChange({ group })}
-      />
+      {grouping ? (
+        <ChoiceGroup
+          title={BS.filters.groupBy}
+          choices={[
+            { key: 'due', label: M.options.byDue, testID: TestIds.myTasksList.groupBy('due') },
+            {
+              key: 'project',
+              label: M.options.byProject,
+              testID: TestIds.myTasksList.groupBy('project'),
+            },
+          ]}
+          value={options.group}
+          onChange={(group) => onChange({ group })}
+        />
+      ) : null}
     </OptionsSheet>
   );
 }

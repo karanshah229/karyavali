@@ -250,6 +250,18 @@ export const TestIds = {
     section: (key: string) => `my-tasks.section-${slug(key)}`,
     /** Row by task id. */
     row: (taskId: string) => `my-tasks.row-${slug(taskId)}`,
+    /** KD-68: ⋯ in the header, its menu, and the Board with one column per project. */
+    moreButton: 'my-tasks.more',
+    menu: 'my-tasks.menu',
+    board: 'my-tasks.board',
+    /** What scrolls sideways. */
+    boardColumns: 'my-tasks.board-columns',
+    column: (projectId: string) => `my-tasks.column-${slug(projectId)}`,
+    /** The person icon of a project where I only have single tasks. */
+    columnShared: (projectId: string) => `my-tasks.column-shared-${slug(projectId)}`,
+    stripItem: (projectId: string) => `my-tasks.strip-${slug(projectId)}`,
+    addTask: (projectId: string) => `my-tasks.add-task-${slug(projectId)}`,
+    card: (taskId: string) => `my-tasks.card-${slug(taskId)}`,
   },
   /** Task row (9.2) used by My Tasks and Search. */
   taskRow: {
