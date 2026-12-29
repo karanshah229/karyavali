@@ -1880,7 +1880,7 @@ try {
     await page.goBack();
     // A search that finds nothing keeps the month.
     await id('my-tasks.search-input').fill('nothing like this');
-    await id('my-tasks.no-match').waitFor();
+    await id('my-tasks.none-filtered').waitFor();
     await day(dayKey(far)).waitFor();
     await id('my-tasks.search-input').fill('');
     // The view stays after a reload, and opens on today; a click opens the task.
