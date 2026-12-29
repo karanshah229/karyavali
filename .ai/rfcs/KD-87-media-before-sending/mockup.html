@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>KD-87 Add photos: mockup</title>
+    <title>KD-87 Photos, videos and voice notes: mockup</title>
     <style>
       .light {
         --fg: #0b1220;
@@ -12,6 +12,8 @@
         --mfg: #5b6472;
         --border: #dce1e8;
         --tint: #e6f0fb;
+        --muted: #eef0f3;
+        --red: #c62828;
       }
       .dark {
         --fg: #f2f4f7;
@@ -21,6 +23,8 @@
         --mfg: #a0a7b4;
         --border: #2e2f35;
         --tint: #0f2740;
+        --muted: #2a2b30;
+        --red: #ff7b72;
       }
       * {
         box-sizing: border-box;
@@ -59,32 +63,41 @@
       }
       .phone {
         width: 430px;
-        height: 780px;
+        height: 800px;
         border-radius: 20px;
       }
       .web {
-        width: 1220px;
+        width: 884px;
         height: 640px;
         border-radius: 16px;
+      }
+      svg.i {
+        width: 24px;
+        height: 24px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
       }
       .hd {
         display: flex;
         align-items: center;
-        gap: 6px;
-        min-height: 64px;
-        padding: 0 12px;
+        gap: 4px;
+        min-height: 56px;
+        padding: 0 8px;
       }
       .hd b {
         flex: 1;
-        font-size: 20px;
-        font-weight: 500;
+        font-size: 18px;
+        font-weight: 600;
       }
       .ib {
         min-width: 48px;
         height: 48px;
         display: grid;
         place-items: center;
-        font-size: 24px;
       }
       .off {
         opacity: 0.35;
@@ -95,10 +108,17 @@
         border-radius: 12px;
         min-height: 48px;
         padding: 0 20px;
-        display: grid;
-        place-items: center;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        justify-content: center;
         font-weight: 600;
         white-space: nowrap;
+      }
+      .btn.ghost {
+        background: none;
+        color: var(--primary);
+        border: 1px solid var(--border);
       }
       .stage {
         flex: 1;
@@ -106,12 +126,18 @@
         background: #000;
         display: grid;
         place-items: center;
+        position: relative;
       }
       .tools {
         display: flex;
-        padding: 8px 6px;
-        border-top: 1px solid var(--border);
+        padding: 4px 6px 8px;
+        border-bottom: 1px solid var(--border);
         overflow: hidden;
+      }
+      .tools.low {
+        border-bottom: 0;
+        border-top: 1px solid var(--border);
+        padding: 8px 6px;
       }
       .t {
         flex: 1;
@@ -119,48 +145,51 @@
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 2px;
-        padding: 6px 4px;
+        gap: 4px;
+        padding: 8px 4px;
         border-radius: 12px;
         font-size: 13px;
         line-height: 18px;
-        color: var(--mfg);
-      }
-      .t i {
-        font-style: normal;
-        font-size: 24px;
-        line-height: 28px;
-        height: 28px;
+        color: var(--fg);
+        white-space: nowrap;
       }
       .t.on {
         background: var(--tint);
         color: var(--primary);
         font-weight: 600;
       }
-      .strip {
+      .foot {
         display: flex;
         gap: 8px;
-        padding: 10px 12px;
+        padding: 12px;
         align-items: center;
       }
-      .strip svg {
+      .foot .th {
         width: 56px;
         height: 56px;
         border-radius: 8px;
+        flex: none;
       }
-      .strip .sel {
+      .foot .sel {
         outline: 3px solid var(--primary);
         outline-offset: 1px;
       }
-      .strip span {
+      .foot .sp {
         flex: 1;
-        text-align: right;
-        color: var(--primary);
+      }
+      .plus {
+        width: 56px;
+        height: 56px;
+        border-radius: 8px;
+        border: 1px dashed var(--mfg);
+        display: grid;
+        place-items: center;
+        color: var(--mfg);
       }
       .dots {
         display: flex;
-        gap: 14px;
-        padding: 12px 16px;
+        gap: 12px;
+        padding: 12px 12px 0;
         align-items: center;
         justify-content: center;
       }
@@ -174,44 +203,411 @@
         outline: 3px solid var(--primary);
         outline-offset: 2px;
       }
-      .body {
+      .dots s {
+        width: 1px;
+        height: 28px;
+        background: var(--border);
+      }
+      .dots em {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+      }
+      .dots em.sel {
+        background: var(--tint);
+      }
+      .dots em:before {
+        content: '';
+        width: 22px;
+        border-radius: 9px;
+        background: var(--fg);
+        height: var(--h);
+      }
+      .trim {
+        padding: 12px 16px 4px;
+      }
+      .film {
         display: flex;
+        height: 52px;
+        border-radius: 8px;
+        overflow: hidden;
+        position: relative;
+        background: #000;
+      }
+      .film svg {
         flex: 1;
-        min-height: 0;
+        height: 52px;
       }
-      .side {
-        width: 112px;
-        padding: 8px;
+      .film .cut {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        background: rgba(0, 0, 0, 0.65);
+      }
+      .film .win {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        border: 3px solid var(--primary);
+        border-left-width: 14px;
+        border-right-width: 14px;
+        border-radius: 8px;
+      }
+      .times {
         display: flex;
-        flex-direction: column;
-        gap: 4px;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 14px;
+        color: var(--mfg);
+        padding-top: 6px;
       }
-      .side .t {
+      .nud {
+        display: flex;
+        gap: 8px;
+        padding: 4px 16px 0;
+      }
+      .nud span {
+        flex: 1;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        min-height: 48px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 6px;
+        font-size: 14px;
+      }
+      .play {
+        position: absolute;
+        width: 72px;
+        height: 72px;
+        border-radius: 50%;
+        background: rgba(0, 0, 0, 0.6);
+        border: 2px solid rgba(255, 255, 255, 0.5);
+        display: grid;
+        place-items: center;
+        color: #fff;
+      }
+      .tag {
+        position: absolute;
+        left: 12px;
+        bottom: 12px;
+        background: rgba(0, 0, 0, 0.7);
+        color: #fff;
+        border-radius: 8px;
+        padding: 4px 10px;
+        font-size: 14px;
+      }
+      .sec {
+        padding: 0 16px;
+      }
+      .sec h3 {
+        font-size: 13px;
+        letter-spacing: 0.04em;
+        color: var(--mfg);
+        margin: 14px 0 8px;
+        font-weight: 600;
+      }
+      .h1 {
+        font-size: 22px;
+        line-height: 28px;
+        font-weight: 600;
+        padding: 4px 16px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .tile {
+        aspect-ratio: 1;
+        border-radius: 10px;
+        overflow: hidden;
+        position: relative;
+        background: #000;
+      }
+      .tile > svg.p {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .tile .d {
+        position: absolute;
+        right: 6px;
+        bottom: 6px;
+        background: rgba(0, 0, 0, 0.7);
+        color: #fff;
+        border-radius: 6px;
+        padding: 0 6px;
+        font-size: 12px;
+        line-height: 20px;
+        display: flex;
+        gap: 4px;
+        align-items: center;
+      }
+      .tile .d svg.i {
+        width: 12px;
+        height: 12px;
+      }
+      .add {
+        border: 1px dashed var(--mfg);
+        background: none;
+        display: grid;
+        place-items: center;
+        color: var(--mfg);
+      }
+      .voice {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        background: var(--muted);
+        border-radius: 12px;
+        padding: 10px 12px;
+        margin-top: 8px;
+      }
+      .voice .pb {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: var(--primary);
+        color: var(--on);
+        display: grid;
+        place-items: center;
         flex: none;
       }
-      .big {
-        font-size: 32px;
-        line-height: 42px;
+      .voice .m {
+        flex: 1;
       }
-      .big .hd b {
-        font-size: 34px;
+      .bar {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--border);
+        position: relative;
+        margin: 4px 0 6px;
+      }
+      .dark .bar {
+        background: #4a4c55;
+      }
+      .bar i {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        border-radius: 3px;
+        background: var(--primary);
+      }
+      .bar i:after {
+        content: '';
+        position: absolute;
+        right: -8px;
+        top: -5px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: var(--primary);
+      }
+      .sm {
+        font-size: 14px;
+        line-height: 20px;
+        color: var(--mfg);
+      }
+      .dim {
+        flex: 1;
+        background: rgba(0, 0, 0, 0.45);
+        color: var(--fg);
+        position: relative;
+        overflow: hidden;
+      }
+      .under {
+        background: var(--card);
+        height: 100%;
+        padding-top: 4px;
+      }
+      .dim:after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.5);
+      }
+      .sheet {
+        background: var(--card);
+        border-radius: 20px 20px 0 0;
+        margin-top: -20px;
+        position: relative;
+        padding: 20px 16px 20px;
+      }
+      .sheet h2 {
+        margin: 0 0 4px;
+        font-size: 20px;
+      }
+      .levels {
+        display: flex;
+        gap: 4px;
+        align-items: center;
+        justify-content: center;
+        height: 72px;
+        margin: 10px 0;
+      }
+      .levels i {
+        width: 5px;
+        border-radius: 3px;
+        background: var(--primary);
+      }
+      .clock {
+        font-size: 40px;
+        line-height: 48px;
+        text-align: center;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .rec {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        justify-content: center;
+        color: var(--red);
+        font-weight: 600;
+      }
+      .rec:before {
+        content: '';
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--red);
+      }
+      .acts {
+        display: flex;
+        gap: 8px;
+        margin-top: 16px;
+      }
+      .acts .btn {
+        flex: 1;
+        padding: 0 8px;
       }
       .big .t {
         font-size: 26px;
         line-height: 34px;
-        min-width: 130px;
+        min-width: 138px;
         flex: none;
       }
-      .big .btn {
-        padding: 8px 20px;
+      .big .hd b {
+        font-size: 30px;
       }
-      .big .strip {
-        display: none;
+      .big .btn {
+        font-size: 32px;
+        min-height: 64px;
+        padding: 8px 24px;
       }
     </style>
   </head>
   <body>
     <svg width="0" height="0" style="position: absolute">
+      <symbol id="x" viewBox="0 0 24 24">
+        <path d="M18 6 6 18" />
+        <path d="m6 6 12 12" />
+      </symbol>
+      <symbol id="crop" viewBox="0 0 24 24">
+        <path d="M6 2v14a2 2 0 0 0 2 2h14" />
+        <path d="M18 22V8a2 2 0 0 0-2-2H2" />
+      </symbol>
+      <symbol id="pencil" viewBox="0 0 24 24">
+        <path
+          d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"
+        />
+        <path d="m15 5 4 4" />
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 24 24">
+        <path d="M13 5H19V11" />
+        <path d="M19 5L5 19" />
+      </symbol>
+      <symbol id="square" viewBox="0 0 24 24">
+        <rect width="18" height="18" x="3" y="3" rx="2" />
+      </symbol>
+      <symbol id="type" viewBox="0 0 24 24">
+        <path d="M12 4v16" />
+        <path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2" />
+        <path d="M9 20h6" />
+      </symbol>
+      <symbol id="eyeoff" viewBox="0 0 24 24">
+        <path
+          d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"
+        />
+        <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
+        <path
+          d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"
+        />
+        <path d="m2 2 20 20" />
+      </symbol>
+      <symbol id="scissors" viewBox="0 0 24 24">
+        <circle cx="6" cy="6" r="3" />
+        <path d="M8.12 8.12 12 12" />
+        <path d="M20 4 8.12 15.88" />
+        <circle cx="6" cy="18" r="3" />
+        <path d="M14.8 14.8 20 20" />
+      </symbol>
+      <symbol id="volumex" viewBox="0 0 24 24">
+        <path
+          d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z"
+        />
+        <path d="m16.5 14.5 5-5" />
+        <path d="m16.5 9.5 5 5" />
+      </symbol>
+      <symbol id="image" viewBox="0 0 24 24">
+        <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
+        <circle cx="9" cy="9" r="2" />
+        <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+      </symbol>
+      <symbol id="undo" viewBox="0 0 24 24">
+        <path d="M9 14 4 9l5-5" />
+        <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" />
+      </symbol>
+      <symbol id="redo" viewBox="0 0 24 24">
+        <path d="m15 14 5-5-5-5" />
+        <path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13" />
+      </symbol>
+      <symbol id="trash" viewBox="0 0 24 24">
+        <path d="M10 11v6" />
+        <path d="M14 11v6" />
+        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+        <path d="M3 6h18" />
+        <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+      </symbol>
+      <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+      <symbol id="plus" viewBox="0 0 24 24">
+        <path d="M5 12h14" />
+        <path d="M12 5v14" />
+      </symbol>
+      <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
+      <symbol id="rotate" viewBox="0 0 24 24">
+        <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+        <path d="M21 3v5h-5" />
+      </symbol>
+      <symbol id="play" viewBox="0 0 24 24">
+        <path
+          d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"
+        />
+      </symbol>
+      <symbol id="pause" viewBox="0 0 24 24">
+        <rect x="14" y="3" width="5" height="18" rx="1" />
+        <rect x="5" y="3" width="5" height="18" rx="1" />
+      </symbol>
+      <symbol id="stop" viewBox="0 0 24 24">
+        <rect width="18" height="18" x="3" y="3" rx="2" />
+      </symbol>
+      <symbol id="mic" viewBox="0 0 24 24">
+        <path d="M12 19v3" />
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+        <rect x="9" y="2" width="6" height="13" rx="3" />
+      </symbol>
+      <symbol id="back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+      <symbol id="dots" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="1" />
+        <circle cx="19" cy="12" r="1" />
+        <circle cx="5" cy="12" r="1" />
+      </symbol>
+
       <symbol id="photo" viewBox="0 0 400 300">
         <rect width="400" height="300" fill="#b98d5c" />
         <path d="M0 40H400M0 110H400M0 190H400M0 260H400" stroke="#a87c4c" stroke-width="3" />
@@ -250,74 +646,160 @@
           Torn here
         </text>
       </symbol>
+      <symbol id="pen" viewBox="0 0 400 300">
+        <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path
+            d="M282 40c-28 10-30 66 2 80 34 12 66-8 62-44-4-32-34-48-72-32"
+            stroke="#fff"
+            stroke-width="10"
+          />
+          <path
+            d="M282 40c-28 10-30 66 2 80 34 12 66-8 62-44-4-32-34-48-72-32"
+            stroke="#e0281a"
+            stroke-width="6"
+          />
+        </g>
+      </symbol>
+      <symbol id="tap" viewBox="0 0 400 300">
+        <rect width="400" height="300" fill="#9fb8c4" />
+        <path
+          d="M0 60H400M0 130H400M0 200H400M80 0V230M180 0V230M280 0V230M370 0V230"
+          stroke="#b7ccd6"
+          stroke-width="3"
+        />
+        <rect y="230" width="400" height="70" fill="#e9eef1" />
+        <ellipse cx="236" cy="262" rx="120" ry="20" fill="#c5d0d6" />
+        <path d="M120 60h26v36h70q34 0 34 36v14h-28v-10q0-12-12-12H146v30h-26z" fill="#6b7880" />
+        <rect x="108" y="44" width="50" height="18" rx="8" fill="#55616a" />
+        <path d="M236 160q-10 16 0 22 10-6 0-22zM236 200q-10 16 0 22 10-6 0-22z" fill="#2f7fb8" />
+      </symbol>
     </svg>
     <div class="row" id="r1"></div>
     <div class="row" id="r2"></div>
+    <div class="row" id="r3"></div>
     <script>
-      const tools = [
-        ['⛶', 'Crop'],
-        ['✎', 'Draw'],
-        ['↗', 'Arrow'],
-        ['▢', 'Box'],
-        ['T', 'Text'],
-        ['■', 'Hide'],
+      const ic = (n) => `<svg class="i"><use href="#${n}"/></svg>`;
+      const T = [
+        ['crop', 'Crop'],
+        ['pencil', 'Draw'],
+        ['arrow', 'Arrow'],
+        ['square', 'Box'],
+        ['type', 'Text'],
+        ['eyeoff', 'Hide'],
       ];
-      const bar = (on) =>
-        tools
-          .map(([i, n]) => `<div class="t ${n === on ? 'on' : ''}"><i>${i}</i>${n}</div>`)
-          .join('');
-      const pic = (w, marks, extra = '') =>
-        `<svg width="${w}" height="${w * 0.75}" viewBox="0 0 400 300"><use width="400" height="300" href="#photo"/>${marks ? '<use width="400" height="300" href="#marks"/>' : ''}${extra}</svg>`;
-      const crop = `<path d="M0 0H400V300H0zM60 38V252H345V38z" fill="#000" fill-opacity=".55" fill-rule="evenodd"/>
-        <path d="M60 38H345V252H60zM155 38V252M250 38V252M60 109H345M60 181H345" fill="none" stroke="#fff" stroke-width="1.5"/>
-        <path d="M60 62V38H84M321 38H345V62M345 228V252H321M84 252H60V228" fill="none" stroke="#fff" stroke-width="6"/>`;
-      const head = (n, undo) =>
-        `<div class="hd"><span class="ib">✕</span><b>${n}</b><span class="ib ${undo ? '' : 'off'}">↶</span><span class="ib off">↷</span><span class="btn">Add 3</span></div>`;
-      const thumbs = (
-        m,
-      ) => `<div class="strip"><svg class="sel" viewBox="50 0 300 300"><use width="400" height="300" href="#photo"/>${m ? '<use width="400" height="300" href="#marks"/>' : ''}</svg>
-        <svg viewBox="80 100 150 150"><use width="400" height="300" href="#photo"/></svg><svg viewBox="230 30 120 120"><use width="400" height="300" href="#photo"/></svg><span>Remove</span></div>`;
-      const dots = `<div class="dots">${['#e0281a', '#f5c451', '#0062c4', '#fff', '#000'].map((c, i) => `<u class="${i ? '' : 'sel'}" style="background:${c}"></u>`).join('')}</div>`;
+      const V = [
+        ['scissors', 'Trim'],
+        ['volumex', 'Mute'],
+        ['image', 'Cover'],
+      ];
+      const bar = (l, on) =>
+        l.map(([i, n]) => `<div class="t ${n === on ? 'on' : ''}">${ic(i)}${n}</div>`).join('');
+      const pic = (w, id = 'photo', over = '', extra = '') =>
+        `<svg width="${w}" height="${w * 0.75}" viewBox="0 0 400 300"><use width="400" height="300" href="#${id}"/>${over ? `<use width="400" height="300" href="#${over}"/>` : ''}${extra}</svg>`;
+      const th = (vb, sel, id = 'photo', over = '') =>
+        `<svg class="th ${sel ? 'sel' : ''}" viewBox="${vb}"><use width="400" height="300" href="#${id}"/>${over ? `<use width="400" height="300" href="#${over}"/>` : ''}</svg>`;
+      const head = (n, undo = 0, close = 'x') =>
+        `<div class="hd"><span class="ib">${ic(close)}</span><b>${n}</b><span class="ib ${undo ? '' : 'off'}">${ic('undo')}</span><span class="ib off">${ic('redo')}</span><span class="ib">${ic('trash')}</span></div>`;
+      const done = (n) =>
+        `<div class="hd"><span class="ib">${ic('x')}</span><b>${n}</b><span class="ib">${ic('undo')}</span><span class="btn">${ic('check')}Done</span></div>`;
+      const foot = (over) =>
+        `<div class="foot">${th('50 0 300 300', 1, 'photo', over)}${th('80 100 150 150')}${th('90 20 220 220', 0, 'tap')}<span class="plus">${ic('plus')}</span><span class="sp"></span><span class="btn">Add 3</span></div>`;
+      const crop = `<path d="M0 0H400V300H0zM60 38V252H345V38z" fill="#000" fill-opacity=".55" fill-rule="evenodd"/><path d="M60 38H345V252H60zM155 38V252M250 38V252M60 109H345M60 181H345" fill="none" stroke="#fff" stroke-width="1.5"/><path d="M60 62V38H84M321 38H345V62M345 228V252H321M84 252H60V228" fill="none" stroke="#fff" stroke-width="6"/>`;
+      const cols = `<div class="dots">${['#e0281a', '#f5c451', '#0062c4', '#fff', '#000'].map((c, i) => `<u class="${i ? '' : 'sel'}" style="background:${c}"></u>`).join('')}<s></s>${[3, 7, 12].map((h, i) => `<em class="${i == 1 ? 'sel' : ''}" style="--h:${h}px"></em>`).join('')}</div>`;
+      const film = (n) =>
+        `<div class="film">${Array(n).fill('<svg viewBox="90 20 260 220" preserveAspectRatio="xMidYMid slice"><use width="400" height="300" href="#tap"/></svg>').join('')}<div class="cut" style="left:0;width:12%"></div><div class="cut" style="right:0;width:30%"></div><div class="win" style="left:12%;right:30%"></div></div>`;
+      const nud = (a, b) =>
+        `<span>${ic('minus')}<i style="font-style:normal">${a} ${b}</i>${ic('plus')}</span>`;
+      const trim = (n) =>
+        `<div class="trim">${film(n)}<div class="times"><span>0:09 to 0:54</span><b>45 s · about 12 MB</b></div></div><div class="nud">${nud('Start', '0:09')}${nud('End', '0:54')}</div>`;
+      const lv = (n) =>
+        `<div class="levels">${Array.from({ length: n }, (_, i) => `<i style="height:${Math.round(8 + 56 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.45)))}px"></i>`).join('')}</div>`;
+      const voice = (who, pct, time, p) =>
+        `<div class="voice"><span class="pb">${ic(p)}</span><div class="m">${who}<div class="bar"><i style="width:${pct}%"></i></div><div class="sm">${time}</div></div></div>`;
+      const tiles = `<div class="grid"><div class="tile"><svg class="p" viewBox="50 0 300 300"><use width="400" height="300" href="#photo"/><use width="400" height="300" href="#marks"/></svg></div><div class="tile"><svg class="p" viewBox="80 0 300 300"><use width="400" height="300" href="#tap"/></svg><span class="d">${ic('play')}0:45</span></div><div class="tile add">${ic('plus')}</div></div>`;
+      const task = (v) =>
+        `<div class="hd"><span class="ib">${ic('back')}</span><b></b><span class="ib">${ic('dots')}</span></div><div class="h1">Kitchen tap drips</div><div class="sec sm">To do · Due tomorrow</div><div class="sec"><h3>ATTACHMENTS · ${v ? 3 : 2}</h3>${tiles}${v}</div>`;
       const phone = (cap, theme, inner, big = '') =>
         `<figure><figcaption>${cap}</figcaption><div class="app phone ${theme} ${big}">${inner}</div></figure>`;
       r1.innerHTML =
         phone(
-          '1. Phone: photos chosen, not added yet',
+          '1. Photo: the preview comes first, tools on top',
           'light',
-          head('1 of 3', 0) +
-            `<div class="stage">${pic(430)}</div>` +
-            thumbs() +
-            `<div class="tools">${bar()}</div>`,
+          head('1 of 3') +
+            `<div class="tools">${bar(T)}</div><div class="stage">${pic(430)}</div>` +
+            foot(),
         ) +
         phone(
           '2. Crop and rotate',
           'light',
-          head('Crop', 1) +
-            `<div class="stage">${pic(430, 0, crop)}</div><div class="tools">${[
-              ['⟳', 'Rotate'],
-              ['⛶', 'Free'],
-              ['▭', 'Original'],
-              ['▢', 'Square'],
-              ['✓', 'Done'],
-            ]
-              .map(([i, n]) => `<div class="t ${n === 'Free' ? 'on' : ''}"><i>${i}</i>${n}</div>`)
-              .join('')}</div>`,
+          done('Crop') +
+            `<div class="stage">${pic(430, 'photo', '', crop)}</div><div class="tools low">${bar(
+              [
+                ['rotate', 'Rotate'],
+                ['crop', 'Free'],
+                ['image', 'Original'],
+                ['square', 'Square'],
+              ],
+              'Free',
+            )}</div>`,
         ) +
         phone(
-          '3. Arrow, text and a hidden address (dark)',
+          '3. Draw (dark)',
           'dark',
           head('1 of 3', 1) +
-            `<div class="stage">${pic(430, 1)}</div>` +
-            dots +
-            `<div class="tools">${bar('Arrow')}</div>`,
+            `<div class="tools">${bar(T, 'Draw')}</div><div class="stage">${pic(430, 'photo', 'pen')}</div>` +
+            cols +
+            foot('pen'),
         ) +
         phone(
-          '4. 200% text: tools scroll sideways',
+          '4. Video: trim, mute, cover',
           'light',
-          `<div class="hd"><span class="ib">✕</span><b></b><span class="ib">↶</span><span class="ib off">↷</span><span class="btn">Add 3</span></div><div class="stage">${pic(430, 1)}</div><div class="tools">${bar('Arrow')}</div>`,
+          head('3 of 3', 1) +
+            `<div class="tools">${bar(V, 'Trim')}</div><div class="stage">${pic(430, 'tap')}<span class="play">${ic('play')}</span></div>` +
+            trim(7) +
+            `<div class="foot">${th('50 0 300 300')}${th('80 100 150 150')}${th('90 20 220 220', 1, 'tap')}<span class="sp"></span><span class="btn">Add 3</span></div>`,
+        );
+      r2.innerHTML =
+        phone(
+          '5. Voice note: recording',
+          'light',
+          `<div class="dim"><div class="under">${task('')}</div></div><div class="sheet"><div class="rec">Recording</div><div class="clock">0:18</div>${lv(38)}<div class="sm" style="text-align:center">Up to 5 minutes</div><div class="acts"><span class="btn ghost">${ic('trash')}Delete</span><span class="btn ghost">${ic('pause')}Pause</span><span class="btn">${ic('stop')}Stop</span></div></div>`,
+        ) +
+        phone(
+          '6. Voice note: listen, then add (dark)',
+          'dark',
+          `<div class="dim"><div class="under">${task('')}</div></div><div class="sheet"><h2>Voice note</h2><div class="sm">Only you can hear it until you add it.</div>${voice('', 40, '0:09 of 0:23', 'pause')}<div class="acts"><span class="btn ghost">${ic('trash')}Delete</span><span class="btn ghost">${ic('mic')}Record again</span><span class="btn">Add</span></div></div>`,
+        ) +
+        phone(
+          '7. In the task: a video and a voice note',
+          'light',
+          task(voice('Voice note from Asha', 55, '0:13 of 0:23', 'pause')) +
+            `<div class="sec"><h3>COMMENTS · 1</h3><div><b>Ravi Sample</b> <span class="sm">10:42</span></div>${voice('Voice note', 0, '0:41', 'play')}</div>`,
+        ) +
+        phone(
+          '8. 200% text: tools scroll sideways, Add stays',
+          'light',
+          `<div class="hd"><span class="ib">${ic('x')}</span><b>1 of 3</b><span class="ib">${ic('undo')}</span><span class="ib off">${ic('redo')}</span><span class="ib">${ic('trash')}</span></div><div class="tools">${bar(T, 'Arrow')}</div><div class="stage">${pic(430, 'photo', 'marks')}</div><div class="foot">${th('50 0 300 300', 1, 'photo', 'marks')}${th('80 100 150 150')}<span class="sp"></span><span class="btn">Add 3</span></div>`,
           'big',
         );
-      r2.innerHTML = `<figure><figcaption>5. Web: a large dialog, tools on the left</figcaption><div class="app web light">${head('Add photos · 1 of 3', 1)}<div class="body"><div class="side">${bar('Hide')}</div><div class="stage">${pic(660, 1)}</div></div>${thumbs(1)}</div></figure>`;
+      const web = (cap, theme, inner) =>
+        `<figure><figcaption>${cap}</figcaption><div class="app web ${theme}">${inner}</div></figure>`;
+      r3.innerHTML =
+        web(
+          '9. Web, wide window: the same screen as a large dialog',
+          'light',
+          head('Add to task · 1 of 3', 1) +
+            `<div class="tools">${bar(T, 'Arrow')}</div><div class="stage">${pic(500, 'photo', 'marks')}</div>` +
+            foot('marks'),
+        ) +
+        web(
+          '10. Web, wide window: video (dark)',
+          'dark',
+          head('Add to task · 3 of 3', 1) +
+            `<div class="tools">${bar(V, 'Trim')}</div><div class="stage">${pic(370, 'tap')}<span class="play">${ic('play')}</span></div>` +
+            trim(14) +
+            `<div class="foot">${th('50 0 300 300')}${th('80 100 150 150')}${th('90 20 220 220', 1, 'tap')}<span class="plus">${ic('plus')}</span><span class="sp"></span><span class="btn">Add 3</span></div>`,
+        );
     </script>
   </body>
 </html>

@@ -1,197 +1,315 @@
-# KD-87 · Get photos ready before adding them
+# KD-87 · Photos, videos and voice notes: look and edit before adding
 
-**Task:** KD-87 · **Status:** In review · **Started:** 2026-12-26 · **PR:** [#78](https://github.com/karanshah229/karyavali/pull/78) · **Approved:** (date)
+**Task:** KD-87 · **Status:** In review (reworked 2026-12-29) · **Started:** 2026-12-26 · **PR:** [#78](https://github.com/karanshah229/karyavali/pull/78) · **Approved:** (date)
 
-After you take or choose photos, a new screen lets you crop, rotate, draw, write, point and hide things before they are
-added. It works on phone and web, and needs no new Android build. Voice notes can follow in 2027. Video stays out.
+Choosing a photo or video opens it full screen first, with the tools in a bar at the top and one "Add" button. Voice
+notes are recorded, listened to and then added. Photos can go out over the air; voice notes and videos on the phone need
+one new Android build.
 
 ## 1. Problem
 
 Today a photo is added to a task the moment you choose it. You can't cut away the edges, point at the broken part or cover
-a phone number, unless you edit the photo in another app first. A wrong photo has to be deleted afterwards.
+a phone number. Videos are refused, and there is no way to say something instead of typing it.
 
-The owner on KD-87: "Better Attachments features- learn from WhatsApp, messaging apps, social media apps, snapchat, etc /
-Example - whatsapp lets you draw on the image and annotate and crop and rotate and do stuff before sending image and other
-features for respective media types".
+The owner on KD-87, 2026-12-29: "Let's include voice video and images all 3 also for images instead let's show some sort of
+a toolbar on top like WhatsApp does where you get click on crop and bunch of these things and then it open z editor app
+right at first is the preview of the image and the toolbox on the top you can then click on send to send it on WhatsApp now
+let's think how we can in corporate this sort of a flow in our app not exactly the same but something like this"
+
+**How this was read:**
+
+- Photos, videos and voice notes are all in.
+- Choosing a photo opens the preview first. The tools are at the top, each opens its editor, and one button adds it.
+- "Send it on WhatsApp" describes how WhatsApp works. Nothing is sent from Karyavali to WhatsApp; here the button adds the
+  photo to the task or comment.
 
 ## 2. Goals and non-goals
 
 Goals:
 
-- See the photos before they are added, and leave out the wrong ones.
-- Crop, rotate, draw, add an arrow, a box or text, and hide private details, on phone and web.
-- Every step can be undone until the photo is added, and works without a connection.
-- Nobody has to edit: choosing a photo and adding it stays one extra tap.
+- See a photo or video, or hear a voice note, before anyone else does, and leave out the wrong one.
+- Photo: crop, rotate, draw, arrow, box, text, hide private details. Video: trim, mute, choose the cover picture.
+- Play videos and voice notes inside the task, on phone and web.
+- Nobody has to edit: choosing and adding stays one extra tap.
 
 Non-goals:
 
-- Chat fun: stickers, emoji, filters, music, photos that disappear.
+- Sending to WhatsApp, stickers, emoji, filters, music, disappearing photos.
+- Drawing or writing on a video, joining videos, a written version of a voice note.
 - Changing an attachment in place after it is added.
-- Video. It is ruled out ("no video in v1", decisions log 2026-12-05) and this RFC doesn't change that (question 4).
+- A video or voice note as the photo that finishes a task (KD-91): that stays a photo.
 
-Inventory rows touched: B18 (Attachments) grows. Voice notes are not in the inventory, so they need a new row and the owner's
-yes (question 3).
-
-**Decision this changes:** KD-8 (2026-12-18) adds a picture pasted into the notes to Attachments straight away. In slice 3
-it opens the new screen first. Other pasted files are still added directly.
+Inventory row B18 (Attachments) now includes video and voice notes. **Decisions this changes:** "no video in v1"
+(2026-12-05, B18/B20), and KD-8 (2026-12-18): a picture pasted into the notes opens the preview first (slice 2).
 
 ## 3. What the user sees
 
-![Mockups: phone and web, light, dark and 200% text](KD-87-media-before-sending/mockup.png)
+![Mockups: photo, crop, draw, video, voice note, 200% text and web, light and dark](KD-87-media-before-sending/mockup.png)
 
-### What we take from other apps
+```mermaid
+flowchart LR
+  A[Add, or the paperclip on a comment] --> B[Take or choose photos and videos]
+  A --> C[Record voice note]
+  A --> D[Choose file]
+  B --> E[Full-screen preview, tools on top]
+  E --> F[A tool, then back to the preview]
+  F --> E
+  C --> G[Record, stop, listen]
+  E --> H[Add]
+  G --> H
+  D --> I[Task or comment]
+  H --> I
+  I --> J[Uploads, also later when offline]
+```
 
-| Type | Feature | Seen in | Karyavali | Why |
-|---|---|---|---|---|
-| Photo | Look first, leave out a wrong one | WhatsApp, Slack | **Now** | Saves deleting it later |
-| Photo | Crop, rotate | WhatsApp, Signal | **Now** | Receipts, labels and whiteboards are often crooked or too wide |
-| Photo | Draw, text | WhatsApp, Telegram, Signal, Snapchat | **Now** | "This screw, not that one" |
-| Photo | Arrow, box | Telegram | **Now** | The clearest way to point at something |
-| Photo | Hide private details | WhatsApp, Telegram, Signal (as blur) | **Now, as a solid block** | Blurred text can sometimes be worked out again; a block can't |
-| Photo | Several at once | WhatsApp, Telegram, Slack | **Now** | We already take 10 on a task and 4 on a comment |
-| Photo | Draw on a photo that is already added | | **Now, last slice** | Point at something in a photo from someone else; it is saved as a new photo |
-| Photo | Caption | WhatsApp | **Later** | On a comment, the comment is the caption. On a task it needs a new stored field |
-| Photo | Quality choice (HD) | WhatsApp | **No** | Our size (2048 px on the long side) keeps a page of text readable |
-| Photo | Find faces and blur them | Signal | **No** | Hiding by hand is enough for tasks |
-| Photo | Stickers, emoji, filters | WhatsApp, Telegram, Snapchat | **No** | Chat fun, no use in a task |
-| Voice | Record, pause, listen, then add | WhatsApp, Slack | **Later** (question 3) | Handy on the move, but needs a new Android build |
-| Voice | Written version of it | Slack | **No** | Needs a paid service that hears the recording |
-| Video | Trim, mute, make smaller | WhatsApp, Snapchat | **No** (question 4) | Ruled out in v1; 10 MB is only about 40 seconds |
-| Documents | Look before adding | WhatsApp | **No** | The name and size are enough; a wrong file can be removed |
-| Web | Paste and drag files in | Slack | **Now** | A screenshot with an arrow is the quickest bug report |
+### Photo
 
-### On the phone
-
-1. Tap "Add" in Attachments, or the paperclip on a comment, and choose "Take photo", "Choose photos" or "Choose file", as
-   today.
-2. The new screen "Add photos" shows the first photo large, the others in a strip below, and the tools: **Crop, Draw, Arrow,
-   Box, Text, Hide**.
-3. Use a tool, or none. Undo and Redo are at the top. "Remove" takes a photo out of this batch.
-4. Tap **"Add"** (or "Add 3"). On a task the photos join Attachments and upload as today. On a comment they go into the
-   strip above the text, and leave with "Send".
-
-Close or Back leaves without adding. It asks "Discard changes?" only if a photo was edited. After a removed photo, "Undo"
-brings it back.
+1. The first photo fills the screen. At the top: Close, "1 of 3", Undo, Redo, Remove, and below them the tools.
+2. **Crop** opens its own editor with "Done". Draw, Arrow, Box, Text and Hide work on the preview.
+3. Several photos: a strip at the bottom, with "+" for more. Swipe, or tap one, to go to it. Each keeps its own edits.
+4. **"Add 3"** adds them all. On a comment they go to the strip above the text and leave with "Send".
 
 | Tool | How it works |
 |---|---|
-| Crop | Drag the corners; "Rotate" turns by 90°; shapes "Free", "Original" and "Square" |
+| Crop | Drag the corners; "Rotate" turns by 90°; shapes "Free", "Original", "Square" |
 | Draw | Finger or mouse; five colours, three widths |
-| Arrow, Box | Drag from start to end; afterwards move, resize or delete it |
-| Text | Type, then move it; up to 200 characters; same five colours |
-| Hide | Drag a solid block over the part |
+| Arrow, Box | Drag from start to end; then move, resize or delete it |
+| Text | Up to 200 characters; same colours |
+| Hide | A solid block. Not blur: blurred text can sometimes be read again |
 
-Marks have a thin contrasting edge, so they can be seen on light and dark photos.
+Close asks "Discard changes?" only after an edit. GIFs are shown but can't be edited, or they would stop moving. When a
+task needs a photo to finish (KD-91), that photo opens the same preview, and "Add" finishes the task as today.
+
+### Video
+
+1. Choose a video or take one with the phone's camera app. It can be in one batch with photos.
+2. The same screen, with **Trim, Mute, Cover** at the top. Play and pause are on the video.
+3. **Trim:** drag the ends of the film strip, or use − and + for one second. The length and approximate size are shown. A
+   video over the limit opens with the first 2 minutes marked.
+4. **Mute** removes the sound from the file. **Cover** picks the picture shown on the tile.
+5. "Add": the phone makes the video smaller first ("Preparing video… 40%", with Cancel), then it uploads.
+
+**Limit (question 1):** 2 minutes, made smaller to 720p, about 16 MB a minute. In the task a tile shows the cover picture,
+a play sign and the length. A tap plays it in the viewer.
+
+### Voice note
+
+1. "Record voice note" in the Add menu, and a microphone button on a comment. The first time, Android asks for the
+   microphone.
+2. Recording starts, with the time and a moving level. **Pause, Stop, Delete.** Nothing has to be held down.
+3. After Stop: listen, then **Delete, Record again** or **Add**. Nobody else can hear it before "Add".
+4. In the task it is a row with play, a position bar and the length. Only one plays at a time.
+
+**Limit (question 1):** 5 minutes, about 0.5 MB a minute. A call, or leaving the app, pauses the recording and keeps it.
 
 ### On the web
 
-The same screen, as a large dialog with the tools on the left, and full screen in a narrow window. New ways in (slice 3):
+The same screens, as a large dialog, or full screen in a narrow window. Slice 2 adds pasting a screenshot and dragging files
+in. Photos and playing work in every current browser; the differences are in recording and video:
 
-- **Paste** a screenshot into the notes, a comment, or anywhere on the open task.
-- **Drag** files from the computer onto the task or the comment box. A frame shows where they will go.
+| | Chrome, Edge (also Android) | Safari (Mac, iPhone) | Firefox on a computer | Firefox on Android |
+|---|---|---|---|---|
+| Record voice | Yes | Yes | Yes, in another format | Yes, in another format |
+| Preview, cover | Yes | Yes | Yes | Yes |
+| Make a video smaller, trim it | Yes | Yes from 26; before, only videos without sound or with "Mute" | Yes from 130 | **No**: only a video already within the limit, as it is, without its location |
+| Take a video | From a file or the phone's camera | Same | From a file | Same as Chrome |
 
-Photos open the new screen. Documents are added directly, as today.
-
-### Light, dark, large text and access
-
-- **Light and dark:** bars and buttons follow the theme. The area behind the photo is black in both, as in the viewer (T14).
-- **200% text:** the tools become rows that scroll sideways, with their names. The photo gets smaller, but "Add" and
-  "Undo" always stay in view. Text on the photo keeps its size in relation to the photo.
-- **TalkBack:** everything except free drawing works without dragging. Arrow, Box, Text and Hide start in the middle, and
-  buttons move, resize and delete them. Crop has buttons for each side. Each mark has a name, such as "Arrow, 1 of 3".
-  Undo says what was undone.
-- **Keyboard:** Tab reaches every tool and mark. Arrow keys move a mark, Shift + arrows resize it, Delete removes it.
-  Ctrl+Z undoes, Ctrl+Shift+Z redoes. Escape leaves the tool, then the screen.
-- **Undo:** each step, per photo; "Reset" goes back to the photo as chosen, and can itself be undone. After "Add" the marks are
-  part of the photo.
+Where a tool can't work it is not shown, and one line says why: "This browser can't trim videos. Use the app or Chrome."
+Some phones record in H.265, which not every browser can open. We always save H.264, and a browser that can't read the
+chosen video says so.
 
 ### What stays the same
 
-- Limits: 10 MB per file, 10 photos at once, 4 files per comment, and who may add or delete.
-- The upload queue, waiting offline, thumbnails, cover, History, and the viewer with its PDFs.
-- Documents. GIFs are shown on the new screen but can't be edited, because editing would stop the movement.
-- Profile photos and Linked tasks.
+10 photos at once, 4 files on a comment, 10 MB for photos, voice notes and documents, who may add or delete, waiting
+offline, History, documents, profile photos and Linked tasks.
 
 ## 4. Design
 
-**Data, security rules, Functions:** no change for slices 1 to 4, no migration. The edited photo is an ordinary attachment.
+### What works today and what needs a new Android build
 
-**App:** a new `features/media-edit` opens between choosing and preparing. `pickAttachments` in `attachment-files.ts` is split
-into "choose" and "prepare" (`prepareFiles` stays as it is). Edits are kept as a list of steps with places relative to the
-photo, which gives undo and redo. Crop and rotate use the photo as chosen, before it is made smaller, so a crop stays sharp.
-The screen counts as work in progress, so "Update ready" (KD-67) won't interrupt it.
+Checked on 2026-12-29 against Expo 58.1 and React Native 0.88.1.
 
-### Libraries
+| For | Phone | Web | New Android build? |
+|---|---|---|---|
+| Crop, rotate | `expo-image-manipulator` 58.0.16, in the app | Same | **No** |
+| Showing marks | `react-native-svg` 15.16.0 and `react-native-gesture-handler`, in the app | Same | **No** |
+| Saving marks into the photo | `react-native-svg` export (`toDataURL`), then the manipulator. **Needs a trial** | Browser canvas | **No**, if the trial passes; else `react-native-view-shot` 6.4.1 or Skia 2.14.0: **Yes** |
+| Choosing or taking a video | `expo-image-picker` 58.0.10, in the app | Same | **No** |
+| Playing video, cover picture | `expo-video` 58.0.14 | Plays; its cover pictures don't work on the web, so canvas | **Yes** |
+| Trim, mute, make smaller | Own small module on Google's Media3 Transformer 1.9.1 | `mediabunny` 1.66.8 (MPL-2.0; about 200 KB compressed at most, loaded only when needed) | **Yes** |
+| Recording and playing voice | `expo-audio` 58.0.12 (MIT) | Same, using the browser's recorder | **Yes** (library and microphone permission) |
 
-| For | Phone | Web | Licence | New Android build? |
+`expo-audio` and `expo-video` are Expo's own versions for SDK 58 and both already use Media3 1.9.1.
+
+**Why an own module for video.** Media3 copies the location of the original into the new file unless told not to (seen in
+its source). None of the ready libraries fits:
+
+| Library | Trim | Smaller | Location | Why not |
 |---|---|---|---|---|
-| Crop, rotate | `expo-image-manipulator` 58.0.16, already in the app | The same | MIT | **No** |
-| Showing and drawing marks | `react-native-svg` 15.16.0 and `react-native-gesture-handler`, both already in the app | The same | MIT | **No** |
-| Saving marks into the photo | `react-native-svg` can export a picture (`toDataURL`); then the manipulator makes the JPEG | The browser's canvas | MIT | **No** |
-| Fallback for saving marks | `@shopify/react-native-skia` 2.14.0, or `react-native-view-shot` 6.4.1 | Not needed | MIT | **Yes** |
-| Voice notes (later) | `expo-audio` for SDK 58 | The same | to check | **Yes** (new library and microphone permission) |
-| Video (not planned) | `expo-video`, `react-native-video-trim` 8.4.1, `react-native-compressor` 2.0.6 | No trimming found | MIT for the last two | **Yes** |
+| `react-native-compressor` 2.0.6 | No | Yes | Kept unless switched off | No trimming, so a second library is needed |
+| `react-native-media-toolkit` 2.4.6 | Yes | Yes | Nothing found that removes it | Built on the older Media3 1.5.1, first published April 2026, few users |
+| `react-native-video-trim` 8.4.1 | Yes | Yes | Not checked | Brings its own FFmpeg (about 30 MB, according to the toolkit's README) and its own screen |
 
-Slices 1 to 4 add no library, so the download hardly grows. On the web, Skia would add about 2.9 MB, which is why the
-browser's own canvas is used there.
+The app already has one own module (`karyavali-notify`). None of the three was found to work on the web. An iPhone app
+would need the same module written for iOS; there is no iPhone release today.
 
-**The one risk: saving marks on Android.** In its code, `react-native-svg` draws the photo into the export only if the photo is
-still in memory. If it isn't, the photo is silently missing. It also passes the picture as one long text, which could be slow
-for a large photo. Neither has been tried yet. Slice 2 therefore starts with a trial on the Pixel, and the app checks that the
-photo is in the result before adding it. If the trial fails, marks on the phone wait for a new build. Crop, rotate and the
-web are not affected.
+**The build.** All native parts go into **one** build, 0.8.0, in slice 4, also those for video. Slices 5 to 7 are then
+JavaScript only. Two things to know:
 
-**Builds.** The free EAS Android builds are used up until 1 January 2027. Slices 1 to 4 can go out over the air to
-everyone on 0.7.0. The local build that made Play build 19 stays the way out if something is urgent.
+- Over-the-air updates reach only the same version. After 0.8.0, people on 0.7.0 get nothing new until they install it, or
+  we publish twice for a while.
+- The free Expo plan's Android builds are used up until 1 January 2027 (15 a month). The local build also works.
 
-### Original, privacy and cost
+**Three settings that would break recording,** all to change in slice 4:
 
-- **Only the edited photo is uploaded.** If the original were kept, a hidden phone number would still be there. Photos you chose
-  stay in your gallery. A photo from "Take photo" exists only as added, as today.
-- **Location is removed from photos.** Every photo is saved again before upload, which drops location and camera
-  details. That is already so and doesn't change. GIFs and documents are uploaded as they are, so a PDF or Word file
-  can still contain its author's name.
-- **Cost: no real change.** An edited photo is about as large as an unedited one. Assuming 0.7 MB each, Firebase's free 5 GB
-  hold roughly 7,000 photos. After that a GB costs about 2 to 3 US cents a month.
-- **For comparison:** a one-minute voice note is about 0.5 MB and a one-minute phone video, made smaller, about 15 MB (both
-  estimated from usual bit rates).
+- `expo-image-picker` has `microphonePermission: false`, which blocks the microphone for the whole app.
+- `firebase.json` sends `microphone=()`, which blocks it in every browser. It must be `microphone=(self)`.
+- `expo-audio` adds a background playback service by default. Off (`enableBackgroundPlayback: false`), so Play asks for no
+  extra declaration.
+
+### Data, rules, Functions
+
+- **Attachment:** new optional `durationMs`; `thumbPath`, `width` and `height` also for video. No migration.
+- **Rules:** Firestore and Storage rules refuse `video/*` today. They will take `video/mp4` up to 40 MB; everything else
+  stays at 10 MB. Voice notes already fit the Storage rules; `durationMs` must be added to the allowed fields.
+- **Functions:** none new. No video work on the server.
+- **Older apps** show a video or voice note as a file that opens in the phone's own player.
+
+### App
+
+A new `features/media-edit` opens between choosing and preparing; `pickAttachments` is split into those two steps. Edits are
+a list of steps with positions relative to the photo, so undo is simple and a crop uses the full photo. The screen counts as
+work in progress, so "Update ready" (KD-67) doesn't interrupt it.
+
+**The risk in slice 3.** `react-native-svg` leaves the photo out of the export, without an error, if it is no longer in
+memory. The slice starts with a trial on the Pixel, and the app checks the result before adding it.
+
+### Sizes, formats and slow networks
+
+| | Saved as | Size | Limit |
+|---|---|---|---|
+| Photo | JPEG or PNG, 2048 px | about 0.7 MB (assumed) | 10 MB |
+| Video | MP4, H.264 720p at 2 Mbit/s, AAC sound at 128 kbit/s | 16 MB a minute | 2 minutes, 40 MB |
+| Voice note | AAC (`.m4a`), one channel, 64 kbit/s | 0.5 MB a minute | 5 minutes |
+
+H.264 and AAC play on every Android version and in all current browsers. Chrome from 126 and Safari can record voice as MP4.
+Firefox records Opus; it plays on Android, but reports about Safari disagree, so it is put into an MP4 and tried in Safari.
+The file is written so that it plays while it loads. The grid loads only cover pictures, the video itself after a tap.
+
+| Upload speed | Video of 45 s (12 MB) | Video of 2 minutes (32 MB) |
+|---|---|---|
+| 1 Mbit/s | 1 min 36 s | 4 min 16 s |
+| 5 Mbit/s | 19 s | 51 s |
+| 10 Mbit/s | 10 s | 26 s |
+
+**In the background:** today's queue keeps files on the phone, waits offline and tries again. An upload goes on while Android
+leaves the app running, but starts from zero if the app is closed. That is fine for photos and voice notes, and annoying for
+a long video. Firebase's Android library can continue such an upload for a week, but the package we use doesn't offer it.
+Slice 8 adds it, with a notification. On the web an upload runs while the tab is open and starts again when the app is next
+opened.
+
+### Cost
+
+Prices: the first 5 GB stored and 100 GB downloaded a month are free (our storage is in us-central1). After that $0.020 per
+GB a month stored and $0.12 per GB downloaded.
+
+Assumed per person each month: 10 photos, 3 videos of 45 seconds and 10 voice notes of 30 seconds, each opened 4 times. That
+is 45 MB added and 181 MB downloaded; **videos are about 80% of it**.
+
+| Active people | Added a month | Stored after a year | Downloaded a month | Cost a month after a year |
+|---|---|---|---|---|
+| 10 | 0.5 GB | 5 GB | 2 GB | about $0.01 |
+| 100 | 4.5 GB | 54 GB | 18 GB | about $1 |
+| 1,000 | 45 GB | 544 GB | 181 GB | about $21 |
+| 10,000 | 453 GB | 5.4 TB | 1.8 TB | about $317 |
+
+Stored files grow every month, as nothing is deleted automatically. Google counts the free amount per billing account, so
+another project on the same account may use part of it.
+
+### Privacy
+
+- **Microphone:** asked only at the first "Record voice note". Android's own question can't carry our text, so one line
+  comes before it: "Karyavali uses the microphone only while you record a voice note." Refused: "Microphone is off" with
+  "Open settings", like the camera. Taking a video uses the phone's camera app and needs no microphone permission.
+- **Location:** photos are saved again, which drops it, as today. Videos lose it in our module, and on the web in
+  `mediabunny`. A test reads the finished file. A video that can't be processed is not uploaded.
+- **Only the edited version is uploaded** (question 3). Cut-off parts, removed sound and hidden details are not in the file.
+  Android's fast trimming can leave cut parts inside the file, so it stays off.
+- **Copies:** working copies are deleted after the upload, or on Close. Photos and videos you chose stay in your gallery.
+- **Privacy page and Play form** change with slice 4: "Voice or sound recordings" and "Videos" are collected, optional. The
+  Play notes now say that no audio is collected.
+
+### Accessibility
+
+- **TalkBack:** every tool, mark and handle has a name, such as "Arrow, 1 of 3" or "Start, 9 seconds". Recording says when it
+  starts, pauses and stops. Playing never starts by itself.
+- **Without dragging:** marks start in the middle and have buttons to move, resize and delete; Crop has buttons for each
+  side; Trim has − and +. Only free drawing needs a finger or mouse; Arrow and Box do the same job.
+- **Keyboard:** Tab reaches everything, arrows move, Shift + arrows resize, Delete removes, Ctrl+Z undoes, Space plays.
+- **200% text:** the tools scroll sideways with their names. "Add" always stays in view.
+- **Light and dark:** bars follow the theme; behind the photo it is black in both. Marks have a contrasting edge. Recording
+  is shown by a word and the time, not only by red.
+- **No captions:** a voice note can't be read. The comment text can say what is in it.
 
 ## 5. Options considered
 
 | Option | Why not |
 |---|---|
-| Android's built-in crop screen from the photo picker | One photo at a time, no drawing, and not on the web |
-| Skia for everything | New Android build, and 2.9 MB more on the web |
-| Blur instead of a block | Blurred or pixelated text can sometimes be read again |
-| Keep the original next to the edited photo | Undoes "Hide" and doubles the storage |
-| Add at once, edit afterwards | Others could see the unedited photo first |
-| An "Edit" button on each photo instead of a new screen | One tap less, but wrong photos are still added and few people would find it |
+| Tools at the bottom (first draft) | The owner wants them on top. "Add" stays at the bottom, near the thumb |
+| Upload videos as recorded | Much larger, and location stays in |
+| Make videos smaller on the server | Costs money per video, and the unedited video would leave the phone |
+| Hold to record, as in WhatsApp | Hard with TalkBack and shaky hands; easy to send by mistake |
+| Skia for everything | Needs the new build even for photos, and about 2.9 MB more on the web |
+| Keep the original next to the edit | Undoes "Hide" and doubles the storage |
 
 ## 6. Open questions
 
-1. Show the new screen every time photos are chosen, with "Add" one tap away? **[yes]**
-2. Upload only the edited photo and not keep the original? **[yes]**
-3. Plan voice notes as a ticket of their own, after 1 January 2027? **[yes, after the photo slices]**
-4. Leave video out, as decided on 5 December? **[yes]**
+1. Limits: video up to 2 minutes at 720p, voice note up to 5 minutes? **[yes]**
+2. Photos first over the air, then one new Android version (0.8.0) that everyone installs once for voice and video?
+   **[yes]**
+3. Upload only the edited version and not keep the original? **[yes]**
+
+Settled on 2026-12-29: video and voice notes are in; the preview always comes first; the tools are on top.
 
 ## 7. Slices
 
-Slices 1 to 4 are JavaScript only and can go out over the air, slice 2 on the phone only if its trial passes.
+Each can be released alone, in this order. S is small, M medium, L large, compared with each other.
 
-| # | Slice | Done when (and how it is checked) | Needs | Size |
-|---|---|---|---|---|
-| 1 | "Add photos" screen with crop and rotate | Task and comment, phone and web; several photos; remove, undo, redo, reset; offline; a comment with only photos can be sent; the uploaded file has no location data (test with a real photo) | none | M |
-| 2 | Draw, Arrow, Box, Text, Hide | Trial on the Pixel first; marks are in the uploaded file, the thumbnail and the cover; nothing of a hidden part is in the file (test); ten large photos don't crash the app | 1 | L |
-| 3 | Paste and drag on the web | Task and comment; photos open the screen, documents are added directly; limits and errors as today | 1 | S |
-| 4 | "Draw on photo" in the viewer | Saves a new photo; the old one stays; only for people who may add attachments | 2 | S |
-| later | Voice notes | Own RFC: record, pause, listen, add; microphone permission; Play data form | question 3, new build | L |
+| # | Slice | Done when | Goes out | Needs | Size |
+|---|---|---|---|---|---|
+| 1 | Photo preview with the toolbar, crop and rotate | Task, comment and KD-91 photo; several photos; remove, undo, redo | Over the air, web | none | M |
+| 2 | Paste and drag on the web | Photos open the preview, documents are added directly | Web | 1 | S |
+| 3 | Draw, Arrow, Box, Text, Hide | Trial on the Pixel first; marks are in the file, thumbnail and cover | Web; over the air if the trial passes, else with slice 4 | 1 | L |
+| 4 | Voice notes, and version 0.8.0 with all native parts | Record, pause, listen, delete, add, play; permission refused; privacy page and Play form | **New Android build**, rules, web | question 2 | L |
+| 5 | Video on the phone, playing on phone and web | Preview, trim, mute, cover, smaller, play; limits | Over the air to 0.8.0, rules, web | 1, 4 | L |
+| 6 | Choosing and editing a video on the web | The table of browsers in section 3 | Web | 5 | M |
+| 7 | "Draw on photo" in the viewer | Saves a new photo; the old one stays | Over the air, web | 3 | S |
+| 8 | Large uploads continue after the app was closed | Notification with progress; continues where it stopped | **New Android build** | 5 | M |
 
-Every slice is also checked in light, dark and at 200% text, with TalkBack and by keyboard, on the Pixel and in narrow and
-wide browser windows, with texts in all four languages, and gets tour pictures.
+Slice 8 only if uploads of videos turn out to fail often. The own video module is written and tried in slice 4, because it
+must be in that build; its screens come in slice 5.
+
+**Tests per slice:**
+
+| # | Automatic | By hand |
+|---|---|---|
+| 1 | Steps, undo and crop sums; no location in the file; upload from the preview in `e2e:web` | Ten large photos on the Pixel; offline |
+| 2 | Paste and drop in `e2e:web`; limits | Screenshot from Windows and Mac |
+| 3 | Pixels under "Hide" are the block's colour; marks are in the thumbnail | Pixel trial; TalkBack buttons |
+| 4 | Recorder states; rules (`durationMs`, 10 MB); web recording with Chrome's fake microphone | Call during recording; Firefox and Safari; Bluetooth headset |
+| 5 | Rules (video 40 MB, others 10 MB); finished file: length, H.264, no sound after Mute, **no location** | H.265 and HDR videos; closing the app; slow network; a cheap phone |
+| 6 | Convert and trim in Chrome, Firefox and Playwright's WebKit | Real Safari and iPhone; Firefox on Android |
+| 7 | The old photo is unchanged; who may add | |
+| 8 | Continue after a stop, and after a week | Close the app in the middle |
+
+Every slice is also checked in light, dark and at 200% text, with TalkBack and keyboard, in four languages, and gets tour
+steps. The ux-spec, glossary ("Voice note"), data model and `play-store.md` change with the slice that needs it.
 
 ## 8. Decisions
 
 Filled in on approval; each line is also added to features/decisions-log.md.
+
+- 2026-12-29, the owner on KD-87: video and voice notes are in; the photo opens in a preview with the tools on top.
 
 ## 9. Progress
 
@@ -201,24 +319,53 @@ Filled in on approval; each line is also added to features/decisions-log.md.
 | 2 | | To do | | |
 | 3 | | To do | | |
 | 4 | | To do | | |
+| 5 | | To do | | |
+| 6 | | To do | | |
+| 7 | | To do | | |
+| 8 | | To do | | |
+
+## 10. Not verified yet
+
+- Saving marks with `react-native-svg` on Android (trial in slice 3).
+- That `expo-audio`, `expo-video` and the video module build together with this app on React Native 0.88. The versions fit on
+  paper; nothing was built.
+- How long a phone takes to make a video smaller, how much larger the app gets, and real file sizes. The sizes above are
+  calculated from the bit rates.
+- That `mediabunny` removes the location from every phone's video, and sound in Firefox (it may need an extra encoder).
+- Opus from Firefox in Safari: bug reports disagree and Apple's page could not be read.
+- Whether Play wants a form for the microphone. Google's page on permissions doesn't mention it.
+- WhatsApp's current screen: its help page could not be read; the owner's description was followed.
 
 ## Sources
 
-Read on 2026-12-26. WhatsApp's help pages were seen only as search extracts, and trimming in WhatsApp and Snapchat's tools
-come from other sites, not from their own current help pages.
+Read on 2026-12-29:
 
-- WhatsApp: [edit photos and videos](https://faq.whatsapp.com/812276063311533/),
-  [on web and desktop](https://faq.whatsapp.com/2609871315819906/),
-  [voice messages](https://blog.whatsapp.com/making-voice-messages-better)
-- Telegram: [drawing tools, shapes and blur](https://telegram.org/blog/hidden-media-zero-storage-profile-pics)
-- Signal: [blur tools](https://signal.org/blog/blur-tools/)
-- Slack: [add files](https://slack.com/help/articles/201330736),
-  [audio and video clips](https://slack.com/help/articles/4406235165587-Record-audio-and-video-clips-in-Slack)
-- Libraries: [image manipulator](https://docs.expo.dev/versions/latest/sdk/imagemanipulator/),
-  [audio](https://docs.expo.dev/versions/latest/sdk/audio/), [video](https://docs.expo.dev/versions/latest/sdk/video/),
-  [Skia on the web](https://wcandillon.github.io/react-native-skia/v2/docs/getting-started/web/)
-- Prices: [Firebase](https://firebase.google.com/pricing), [Cloud Storage](https://cloud.google.com/storage/pricing)
+- Expo SDK 58: [audio](https://docs.expo.dev/versions/v58.0.0/sdk/audio/),
+  [video](https://docs.expo.dev/versions/v58.0.0/sdk/video/),
+  [image picker](https://docs.expo.dev/versions/v58.0.0/sdk/imagepicker/),
+  [file system](https://docs.expo.dev/versions/v58.0.0/sdk/filesystem/), [Expo prices](https://expo.dev/pricing); versions
+  and licences from npm, settings from the packages' source
+- Android: [Media3 Transformer](https://developer.android.com/media/media3/transformer/transformations) (also the warning
+  about cut parts), [its source: location](https://github.com/androidx/media/blob/release/libraries/transformer/src/main/java/androidx/media3/transformer/FrameworkMuxer.java),
+  [formats and bit rates](https://developer.android.com/media/platform/supported-formats),
+  [long uploads](https://developer.android.com/develop/background-work/background-tasks/uidt)
+- Libraries: [compressor](https://github.com/numandev1/react-native-compressor),
+  [media toolkit](https://github.com/thangdevalone/react-native-media-toolkit),
+  [video trim](https://github.com/maitrungduc1410/react-native-video-trim),
+  [mediabunny](https://mediabunny.dev/guide/converting-media-files)
+- Browsers: MDN's [compatibility data](https://github.com/mdn/browser-compat-data) 8.1.14 (17 December 2026),
+  [Chrome 126](https://developer.chrome.com/release-notes/126),
+  [Safari's recorder](https://webkit.org/blog/11353/mediarecorder-api/), [H.265](https://caniuse.com/hevc),
+  [microphone header](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy/microphone)
+- Firebase and Google: [prices](https://firebase.google.com/pricing), [storage prices](https://cloud.google.com/storage/pricing),
+  [continuing uploads](https://firebase.google.com/docs/storage/android/upload-files),
+  [Play data types](https://support.google.com/googleplay/android-developer/answer/10787469)
+
+Read on 2026-12-26, for the first draft: [Telegram's drawing tools](https://telegram.org/blog/hidden-media-zero-storage-profile-pics),
+[Signal's blur](https://signal.org/blog/blur-tools/), [Skia on the web](https://wcandillon.github.io/react-native-skia/v2/docs/getting-started/web/).
 
 ## Changelog
 
 - 2026-12-26 · Draft opened and sent for review.
+- 2026-12-29 · Reworked after the owner's answer: video and voice notes in, tools on top of a full-screen preview, new
+  slices, costs and mockups.
