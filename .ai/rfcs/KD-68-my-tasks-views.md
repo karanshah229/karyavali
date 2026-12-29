@@ -1,6 +1,6 @@
 # KD-68 · More views in My Tasks
 
-**Task:** KD-68 · **Status:** In review · **Started:** 2026-12-25 · **PR:** [#60](https://github.com/karanshah229/karyavali/pull/60) · **Approved:** (date)
+**Task:** KD-68 · **Status:** In progress · **Started:** 2026-12-25 · **PR:** [#60](https://github.com/karanshah229/karyavali/pull/60) · **Approved:** 2026-12-29
 
 My Tasks gets Board, Table and Calendar next to List. Board has one column per project. Swimlanes is left out.
 
@@ -156,17 +156,25 @@ languages, and gets tour pictures.
 
 ## 8. Decisions
 
-Filled in on approval; each line is also added to features/decisions-log.md, and inventory row D14 gets "IN for My Tasks
-only".
+Approved by the owner on 2026-12-29 with all three defaults. Also in features/decisions-log.md; inventory row D14 is "IN
+for My Tasks only".
+
+1. No Swimlanes in My Tasks.
+2. The Board has a column only for a project with a task of mine: Personal first, then A to Z.
+3. Nothing is dragged on this Board.
 
 ## 9. Progress
 
 | # | Subtask | Status | Released in | Notes |
 |---|---|---|---|---|
-| 1 | | To do | | |
-| 2 | | To do | | |
-| 3 | | To do | | |
+| 1 | "View" menu and Board | Built, not released | | Smooth scrolling with 500 tasks is still to be measured on the Pixel |
+| 2 | Table | To do | | |
+| 3 | Calendar | To do | | |
 
 ## Changelog
 
 - 2026-12-25 · Draft opened and sent for review.
+- 2026-12-29 · Approved by the owner with all three defaults.
+- 2026-12-29 · Slice 1 built. The Board has a component of its own that shares its parts with the project Board
+  (`board-parts.tsx`, the strip, the cards), because `BoardView` is built around Statuses and dragging. The Board follows
+  KD-99: a subtask has no card while a task above it is shown.

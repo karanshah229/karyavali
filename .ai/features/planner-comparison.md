@@ -42,7 +42,7 @@ Legend: **Has** · **Partly** · **Missing** · **OUT** (deliberately excluded; 
 | 24 | Repeating tasks | **Has** | E6 |
 | 25 | Templates (custom plan templates 2026) | **Has**: project templates, built-in and saved | A6 |
 | 26 | My Tasks (all your tasks across plans) | **Has**: My Tasks | D13 |
-| 27 | My Tasks / My Day as a Board (default since 2025) | **Missing**: My Tasks is a list | D14 OUT (cross-project board) |
+| 27 | My Tasks / My Day as a Board (default since 2025) | **Have it** since KD-68 (2026-12-29): a column per project; List stays the default | D14 IN for My Tasks only |
 | 28 | My Day: tasks you pick for today; due-today tasks appear by themselves; clears every night | **Partly**: My Tasks "Today" section (due today only) and Pinned; no "pick for today" | K8; L8 OUT (private organising) |
 | 29 | Flagged emails become tasks | **Missing** analogue: no way to turn a message from another app into a task | — |
 | 30 | Keyword filter across title, notes, checklist, fields, attachment names (Dec 2026) | **Partly**: search covers title, notes, tags, ID, project name | ux X1 |
@@ -129,7 +129,7 @@ Ranked by value for a small personal or family-and-friends tracker, then by size
 **12. My Tasks as a Board.** A Board option in My Tasks with columns Overdue, Today, Tomorrow, This week, Later, No date; dragging changes the due date. (Planner made this the default in 2025.)
 - Size: **M**.
 - Screens: T1 My Tasks.
-- Clash: **D14 OUT** (cross-project combined board). Rank last for that reason.
+- Clash: **D14 OUT** (cross-project combined board). Rank last for that reason. *Settled 2026-12-29: D14 is IN for My Tasks only, see KD-68.*
 
 ### Looked at, not recommended
 
