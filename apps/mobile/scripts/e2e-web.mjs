@@ -1927,6 +1927,8 @@ try {
       await id('task.title-input').fill('Theta');
       await id('task.title-input').press('Enter');
       await id('task.breadcrumb-project').getByText(project).waitFor();
+      // A page load straight after Enter would come before the browser has stored the task.
+      await page.waitForTimeout(1800);
       await page.goto(projectUrl);
       await id('project.screen').waitFor();
       await text('Theta').waitFor();
