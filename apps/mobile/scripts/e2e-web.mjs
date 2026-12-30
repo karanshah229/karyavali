@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, first-time setup, a project, tasks, mouse
- * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign, KD-60: Due date, Priority, Tags, Pin, KD-61: Nudge, KD-62: the question of Move to project, KD-63: the sheets of Make a copy and Show in another project, KD-64: the sheet of Export; `KV_OLD_FUNCTIONS=1` answers `nudgeTasks` itself, for a project without it; `KV_OLD_RULES=1` leaves out saving many at once and a subtask of an assigned task (KD-77), for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, Repeat (KD-86), My Tasks as a Board, a Table and a Calendar (KD-68), notes
+ * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign, KD-60: Due date, Priority, Tags, Pin, KD-61: Nudge, KD-62: the question of Move to project, KD-63: the sheets of Make a copy and Show in another project, KD-64: the sheet of Export; `KV_OLD_FUNCTIONS=1` answers `nudgeTasks` itself, for a project without it; `KV_OLD_RULES=1` leaves out saving many at once and a subtask of an assigned task (KD-77), for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, Repeat (KD-86), My Tasks as a Board, a Table and a Calendar (KD-68), Default project (KD-101; `KV_OLD_PREFS_RULES=1` leaves it out, for a project without its rules), notes
  * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, photo viewer (KD-55), PDF in the viewer (KD-33), search, reload, history (Back), archive
  * and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
@@ -1896,6 +1896,45 @@ try {
     // Leave My Tasks as it was.
     await resetMyTasks();
   });
+  if (!process.env.KV_OLD_PREFS_RULES)
+    await step('Default project: a new task from My Tasks starts there (KD-101)', async () => {
+      const row = id('profile.default-project-row');
+      const pick = async (name) => {
+        await page.goto(`${server.url}/profile`);
+        await row.click();
+        await id('profile.default-project-sheet').getByRole('radio', { name, exact: true }).click();
+        await dialog().waitFor({ state: 'detached' });
+        await row.getByText(name, { exact: true }).waitFor();
+        // Saved with the account, not only on this screen.
+        await page.waitForTimeout(1500);
+        await page.reload();
+        await row.getByText(name, { exact: true }).waitFor();
+      };
+      const newFromMyTasks = async () => {
+        await page.getByRole('link', { name: 'My Tasks' }).filter(visible).first().click();
+        await id('my-tasks.fab').click();
+        await id('task.title-input').waitFor();
+      };
+      const startsIn = (name) =>
+        id('task.project-row')
+          .and(page.locator(`[aria-label="Project: ${name}"]`))
+          .waitFor();
+      await pick(project);
+      await shot('default-project');
+      await newFromMyTasks();
+      await startsIn(project);
+      await shot('default-project-new-task');
+      await id('task.title-input').fill('Theta');
+      await id('task.title-input').press('Enter');
+      await id('task.breadcrumb-project').getByText(project).waitFor();
+      await page.goto(projectUrl);
+      await id('project.screen').waitFor();
+      await text('Theta').waitFor();
+      await pick('Personal');
+      await newFromMyTasks();
+      await startsIn('Personal');
+      await page.goBack();
+    });
   await step('narrow window: bottom bar and sheet', async () => {
     await page.setViewportSize(VIEWPORTS.narrow);
     await page.waitForTimeout(500);
