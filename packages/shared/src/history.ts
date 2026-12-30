@@ -304,7 +304,8 @@ export interface HistoryMeta {
         nextTaskId: TaskId;
         /** The next task's short ID ("HOME-13"; its number is reserved when it's made). */
         nextShortId: string | null;
-        dueAtMs: number;
+        /** Null (and dueDate too) when the next one has no due date (KD-86). */
+        dueAtMs: number | null;
         dueHasTime: boolean;
         dueDate: string | null;
       }

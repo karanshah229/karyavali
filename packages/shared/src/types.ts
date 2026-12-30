@@ -350,6 +350,11 @@ export interface Recurrence extends RecurrenceRule {
     weekday: Weekday | null;
     /** Wall-clock `HH:mm` of a timed due date, else null. */
     time: string | null;
+    /**
+     * KD-86, `YYYY-MM-DD`: the schedule day this task stands for, while it has no due date. The next
+     * one is counted from it. Kept by onTaskWrite.
+     */
+    on?: string | null;
   };
   /** Same for every task of the series (the first task's id). */
   seriesId: string;
@@ -437,6 +442,21 @@ export interface Task<TS = TimestampLike> {
   coverAttachmentId?: string | null;
   /** M3 repeat (E53); null = does not repeat. */
   recurrence?: Recurrence | null;
+  /**
+   * Server-written (KD-86), on a finished repeating task without a due date: when its next one is
+   * made (the start of that day in the repeat's zone), and when it was finished. Null when nothing
+   * is waiting.
+   */
+  nextRepeatAt?: TS | null;
+  nextRepeatFrom?: TS | null;
+  /** Server-written (KD-86): the due date taken off by functions/src/tasks/repeat-dates.ts, for its undo. */
+  dueBeforeRepeat?: {
+    dueAt: TS;
+    dueHasTime: boolean;
+    dueDate: string | null;
+    /** `recurrence.anchor.on` before. */
+    on: string | null;
+  } | null;
   /**
    * Floating calendar day `YYYY-MM-DD` of a date-only due date (E60). Kept by
    * onTaskWrite from `dueAt` (its UTC date) when `dueHasTime` is false; null
