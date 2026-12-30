@@ -1,5 +1,4 @@
-# Tour step (KD-68): My Tasks as a Board, a column per project. The view is remembered on the phone:
-# step 50 puts List back.
+# Tour step (KD-68): My Tasks as a Board, a column per project.
 appId: com.karyavali.app
 ---
 - tapOn:

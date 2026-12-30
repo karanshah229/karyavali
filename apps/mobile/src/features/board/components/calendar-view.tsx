@@ -10,11 +10,16 @@ import {
 import * as React from 'react';
 import {
   AccessibilityInfo,
+  FlatList,
+  Platform,
   Pressable,
   ScrollView,
   useWindowDimensions,
   View,
   type AccessibilityActionEvent,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
@@ -29,6 +34,8 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { localDayKey } from '@/data/dates';
 import type { TaskDoc } from '@/data/types';
+import { selectionKey } from '@/features/bulk/rows';
+import { ProjectIcon } from '@/features/projects/components/project-icon';
 import { TASK_ROW_TEXT_INSET } from '@/features/tasks/components/task-row';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { fmt, formatNumber } from '@/i18n';
@@ -64,10 +71,32 @@ import type { CardInfo } from '../domain/card';
 /** Month grid date number: grows with the font size up to 150 % (two digits fit a 1/7 column). */
 export const DAY_NUMBER_MAX_FONT_SCALE = 1.5;
 
+type RowProject = { name: string; color?: string | null; avatar?: string | null };
+
+/**
+ * My Tasks (KD-68): tasks of several projects, and maybe hundreds of them. Each row shows its
+ * project and has its own rights, and only the rows near the screen are drawn. What is given for a
+ * task stays the same object until it changes, so other rows are not drawn again.
+ */
+export type CalendarTaskLookup = {
+  infoOf(task: TaskDoc): CardInfo;
+  projectOf(task: TaskDoc): RowProject;
+  /** Whether its row can be lifted and dropped on a day. */
+  canMove(task: TaskDoc): boolean;
+  /** Its row is drawn: the moment to find out what `canMove` needs. */
+  onShown(task: TaskDoc): void;
+};
+
+const NO_INFOS: ReadonlyMap<string, CardInfo> = new Map();
+
 type Props = {
   /** Top-level and subtasks that pass the filters (12A.11 "Which tasks"). */
   tasks: readonly TaskDoc[];
-  infos: ReadonlyMap<string, CardInfo>;
+  /** Of one project's tasks, by task id. */
+  infos?: ReadonlyMap<string, CardInfo>;
+  /** Instead of `infos`, for tasks of several projects. */
+  lookup?: CalendarTaskLookup;
+  /** "Add task", and without `lookup` also dragging. */
   canEdit: boolean;
   /** Filters hide everything (J3 "No matching tasks"). */
   noResults: React.ReactNode | null;
@@ -82,6 +111,17 @@ type Props = {
   onSelectDay?(dayKey: string): void;
 };
 
+type Row = { task: TaskDoc; testID: string; position: GroupPosition };
+/** What scrolls under the day's header; without a row it is the "No due date" header. */
+type AgendaItem = { key: string; row: Row | null };
+
+const rowsOf = (tasks: readonly TaskDoc[], testID: (taskId: string) => string): Row[] =>
+  tasks.map((task, i) => ({
+    task,
+    testID: testID(task.id),
+    position: groupPositionAt(i, tasks.length),
+  }));
+
 const EDGE = 28;
 const MOVE_SLOP = 8;
 
@@ -92,7 +132,8 @@ const MOVE_SLOP = 8;
  */
 export function CalendarView({
   tasks,
-  infos,
+  infos = NO_INFOS,
+  lookup,
   canEdit,
   noResults,
   header,
@@ -110,7 +151,8 @@ export function CalendarView({
   const [ym, setYm] = React.useState(() => ymOf(todayKey));
   const [shrunk, setShrunk] = React.useState(false);
   const [noDateOpen, setNoDateOpen] = React.useState(false);
-  const [drag, setDrag] = React.useState<{ id: string; title: string } | null>(null);
+  // `key`: a Linked task has the same id in every project, so the project is part of it.
+  const [drag, setDrag] = React.useState<{ key: string; title: string } | null>(null);
   const [hoverKey, setHoverKey] = React.useState<string | null>(null);
 
   const { byDay, undated } = React.useMemo(() => bucketByDay(tasks), [tasks]);
@@ -121,12 +163,13 @@ export function CalendarView({
   );
   const shownWeeks =
     shrunk && !drag && !largeText ? weeks.filter((w) => w.some((d) => d.key === selected)) : weeks;
-  const agenda = agendaOrder(byDay.get(selected) ?? []);
+  const agenda = React.useMemo(() => agendaOrder(byDay.get(selected) ?? []), [byDay, selected]);
 
   // Collapse to the selected week on scroll down; full month again at the top (F-5g / D6).
   const refreshControl = usePullToRefresh();
   const agendaRef = React.useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const scrollM = React.useRef({ offsetY: 0, contentH: 0, viewportH: 0, rowH: 0 });
+  const listRef = React.useRef<FlatList<AgendaItem>>(null);
+  const scrollM = React.useRef({ offsetY: 0, contentH: 0, viewportH: 0, rowH: 0, dragging: false });
   const hiddenRows = largeText ? 0 : weeks.length - 1;
   const updateShrunk = (patch: Partial<typeof scrollM.current>) => {
     const m = Object.assign(scrollM.current, patch);
@@ -134,6 +177,7 @@ export function CalendarView({
   };
   const expand = () => {
     agendaRef.current?.scrollTo({ y: 0, animated: true });
+    listRef.current?.scrollToOffset({ offset: 0, animated: true });
     scrollM.current.offsetY = 0;
     setShrunk(false);
   };
@@ -202,9 +246,9 @@ export function CalendarView({
   };
 
   const lift = React.useCallback(
-    (id: string, title: string) => {
+    (key: string, title: string) => {
       measure();
-      setDrag({ id, title });
+      setDrag({ key, title });
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     },
     [measure],
@@ -235,30 +279,32 @@ export function CalendarView({
     cb.current = { onAction, onReschedule };
   }, [tasks, onAction, onReschedule]);
 
-  const drop = (id: string, px: number, py: number) => {
+  const taskOf = (key: string) => tasksRef.current.find((t) => selectionKey(t) === key);
+
+  const drop = (key: string, px: number, py: number) => {
     clearEdge();
     setDrag(null);
     setHoverKey(null);
-    const key = dayAt(px, py);
-    const task = tasksRef.current.find((t) => t.id === id);
-    if (!key || !task) return;
+    const day = dayAt(px, py);
+    const task = taskOf(key);
+    if (!day || !task) return;
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    cb.current.onReschedule(task, key);
+    cb.current.onReschedule(task, day);
     AccessibilityInfo.announceForAccessibility(
-      fmt(LS.calendar.rescheduled, { date: agendaTitle(key) }),
+      fmt(LS.calendar.rescheduled, { date: agendaTitle(day) }),
     );
   };
 
-  const openMenu = (id: string) => {
+  const openMenu = (key: string) => {
     clearEdge();
     setDrag(null);
     setHoverKey(null);
-    const task = tasksRef.current.find((t) => t.id === id);
+    const task = taskOf(key);
     if (task) cb.current.onAction(task, { kind: 'menu' });
   };
 
-  const openTask = (id: string) => {
-    const task = tasksRef.current.find((t) => t.id === id);
+  const openTask = (key: string) => {
+    const task = taskOf(key);
     if (task) cb.current.onAction(task, { kind: 'open' });
   };
 
@@ -352,6 +398,108 @@ export function CalendarView({
     );
   };
 
+  // ---------- agenda ----------
+  const dayHeader = (
+    <GroupHeader
+      testID={TestIds.calendar.agendaTitle}
+      title={agendaTitle(selected)}
+      count={agenda.length}
+      first
+    />
+  );
+  const emptyDay = !anyDue ? (
+    // The view as a whole has nothing on it: the full empty state, with the Calendar
+    // view's own icon (audit F22).
+    <EmptyState
+      testID={TestIds.calendar.empty}
+      icon={CalendarDays}
+      title={LS.calendar.emptyTitle}
+      body={LS.calendar.emptyBody}
+    />
+  ) : agenda.length === 0 ? (
+    // An empty day is one muted row in the day's group, "Add task" as its last row
+    // (audit P14).
+    <RowGroup>
+      <GroupItem position={canEdit ? 'first' : 'only'} inset={0} inGroup>
+        <EmptyRow testID={TestIds.calendar.nothingDue} text={LS.calendar.nothingDue} />
+      </GroupItem>
+      {canEdit ? (
+        <GroupItem position="last" inset={TASK_ROW_TEXT_INSET} inGroup>
+          <Pressable
+            testID={TestIds.calendar.addTask}
+            onPress={() => onAddTask(selected)}
+            role="button"
+            accessibilityLabel={LS.calendar.addTask.replace('+ ', '')}
+            className="min-h-12 flex-row items-center pl-1 pr-gutter active:bg-accent"
+            android_ripple={{ borderless: false }}
+          >
+            {/* In the 48 leading column of the agenda rows, like "Add task" in List view. */}
+            <View className="size-12 items-center justify-center">
+              <Icon as={Plus} size="md" scaleWithText className="text-primary" />
+            </View>
+            <Text className="flex-1 text-primary">{LS.calendar.addTask.replace('+ ', '')}</Text>
+          </Pressable>
+        </GroupItem>
+      ) : null}
+    </RowGroup>
+  ) : null;
+  const noDateHeader = (
+    // The string carries its own " · {n}" (word order differs by language).
+    <GroupHeader
+      testID={TestIds.calendar.noDate}
+      title={fmt(LS.calendar.noDate, { n: formatNumber(undated.length) })}
+      expanded={noDateOpen}
+      onToggle={() => setNoDateOpen((v) => !v)}
+    />
+  );
+  const agendaRows = rowsOf(agenda, TestIds.calendar.row);
+  const undatedRows = noDateOpen ? rowsOf(undated, TestIds.calendar.noDateRow) : [];
+  const items: AgendaItem[] = [
+    ...agendaRows.map((r) => ({ key: `${r.testID}:${r.task.projectId}`, row: r })),
+    { key: 'no-date', row: null },
+    ...undatedRows.map((r) => ({ key: `${r.testID}:${r.task.projectId}`, row: r })),
+  ];
+  const row = ({ task, testID, position }: Row, inGroup: boolean) => (
+    <AgendaRow
+      key={selectionKey(task)}
+      testID={testID}
+      position={position}
+      inGroup={inGroup}
+      task={task}
+      info={lookup ? lookup.infoOf(task) : infos.get(task.id)}
+      project={lookup?.projectOf(task)}
+      draggable={
+        (lookup ? lookup.canMove(task) : canEdit) && task.kind !== 'mirror' && !task.archived
+      }
+      dimmed={drag?.key === selectionKey(task)}
+      api={dragApi}
+      onAction={onAction}
+      onShown={lookup?.onShown}
+    />
+  );
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
+    updateShrunk({ offsetY: e.nativeEvent.contentOffset.y });
+  const onRest = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
+    updateShrunk({ offsetY: e.nativeEvent.contentOffset.y, dragging: false });
+  const scroller = {
+    refreshControl,
+    testID: TestIds.calendar.agenda,
+    className: 'mt-2 flex-1 border-t border-border',
+    contentContainerStyle: { paddingBottom: FAB_CLEARANCE },
+    scrollEventThrottle: 32,
+    onScroll,
+    // Folds and unfolds once the finger is off (see `nextCalendarShrunk`). Browsers have no drag.
+    onScrollBeginDrag: () => {
+      if (Platform.OS !== 'web') scrollM.current.dragging = true;
+    },
+    onScrollEndDrag: onRest,
+    // Android can drop the last `onScroll`: the month then stayed folded at the top.
+    onMomentumScrollEnd: onRest,
+    onContentSizeChange: (_: number, h: number) => updateShrunk({ contentH: h }),
+    onLayout: (e: LayoutChangeEvent) => updateShrunk({ viewportH: e.nativeEvent.layout.height }),
+    scrollEnabled: !drag,
+  };
+
   return (
     <View
       ref={rootRef}
@@ -421,6 +569,8 @@ export function CalendarView({
           onLayout={(e) => {
             const rows = shownWeeks.length;
             if (rows > 0) scrollM.current.rowH = e.nativeEvent.layout.height / rows;
+            // Lifting a task unfolds the month: the drop must find the days where they are now.
+            measure();
           }}
           accessibilityActions={[
             { name: 'next', label: LS.calendar.nextMonth },
@@ -438,108 +588,38 @@ export function CalendarView({
         </View>
       </GestureDetector>
 
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        ref={agendaRef}
-        refreshControl={refreshControl}
-        testID={TestIds.calendar.agenda}
-        className="mt-2 flex-1 border-t border-border"
-        contentContainerStyle={{ paddingBottom: FAB_CLEARANCE }}
-        scrollEventThrottle={32}
-        onScroll={(e) => updateShrunk({ offsetY: e.nativeEvent.contentOffset.y })}
-        onContentSizeChange={(_, h) => updateShrunk({ contentH: h })}
-        onLayout={(e) => updateShrunk({ viewportH: e.nativeEvent.layout.height })}
-        scrollEnabled={!drag}
-      >
-        {noResults ?? (
-          <>
-            <GroupHeader
-              testID={TestIds.calendar.agendaTitle}
-              title={agendaTitle(selected)}
-              count={agenda.length}
-              first
-            />
-            {!anyDue ? (
-              // The view as a whole has nothing on it: the full empty state, with the Calendar
-              // view's own icon (audit F22).
-              <EmptyState
-                testID={TestIds.calendar.empty}
-                icon={CalendarDays}
-                title={LS.calendar.emptyTitle}
-                body={LS.calendar.emptyBody}
-              />
-            ) : agenda.length === 0 ? (
-              // An empty day is one muted row in the day's group, "Add task" as its last row
-              // (audit P14).
-              <RowGroup>
-                <GroupItem position={canEdit ? 'first' : 'only'} inset={0} inGroup>
-                  <EmptyRow testID={TestIds.calendar.nothingDue} text={LS.calendar.nothingDue} />
-                </GroupItem>
-                {canEdit ? (
-                  <GroupItem position="last" inset={TASK_ROW_TEXT_INSET} inGroup>
-                    <Pressable
-                      testID={TestIds.calendar.addTask}
-                      onPress={() => onAddTask(selected)}
-                      role="button"
-                      accessibilityLabel={LS.calendar.addTask.replace('+ ', '')}
-                      className="min-h-12 flex-row items-center pl-1 pr-gutter active:bg-accent"
-                      android_ripple={{ borderless: false }}
-                    >
-                      {/* In the 48 leading column of the agenda rows, like "Add task" in List view. */}
-                      <View className="size-12 items-center justify-center">
-                        <Icon as={Plus} size="md" scaleWithText className="text-primary" />
-                      </View>
-                      <Text className="flex-1 text-primary">
-                        {LS.calendar.addTask.replace('+ ', '')}
-                      </Text>
-                    </Pressable>
-                  </GroupItem>
-                ) : null}
-              </RowGroup>
-            ) : (
-              <RowGroup>
-                {agenda.map((t, i) => (
-                  <AgendaRow
-                    key={t.id}
-                    testID={TestIds.calendar.row(t.id)}
-                    position={groupPositionAt(i, agenda.length)}
-                    task={t}
-                    info={infos.get(t.id)}
-                    draggable={canEdit && t.kind !== 'mirror' && !t.archived}
-                    dimmed={drag?.id === t.id}
-                    api={dragApi}
-                    onAction={onAction}
-                  />
-                ))}
-              </RowGroup>
-            )}
-            {/* The string carries its own " · {n}" (word order differs by language). */}
-            <GroupHeader
-              testID={TestIds.calendar.noDate}
-              title={fmt(LS.calendar.noDate, { n: formatNumber(undated.length) })}
-              expanded={noDateOpen}
-              onToggle={() => setNoDateOpen((v) => !v)}
-            />
-            {noDateOpen && undated.length > 0 ? (
-              <RowGroup>
-                {undated.map((t, i) => (
-                  <AgendaRow
-                    key={t.id}
-                    testID={TestIds.calendar.noDateRow(t.id)}
-                    position={groupPositionAt(i, undated.length)}
-                    task={t}
-                    info={infos.get(t.id)}
-                    draggable={canEdit && t.kind !== 'mirror' && !t.archived}
-                    dimmed={drag?.id === t.id}
-                    api={dragApi}
-                    onAction={onAction}
-                  />
-                ))}
-              </RowGroup>
-            ) : null}
-          </>
-        )}
-      </ScrollView>
+      {lookup ? (
+        <FlatList
+          ref={listRef}
+          {...scroller}
+          keyboardShouldPersistTaps="handled"
+          data={noResults ? [] : items}
+          keyExtractor={(item) => item.key}
+          ListHeaderComponent={
+            <>
+              {noResults ?? dayHeader}
+              {noResults ? null : emptyDay}
+            </>
+          }
+          renderItem={({ item }) => (item.row ? row(item.row, false) : noDateHeader)}
+          initialNumToRender={10}
+          maxToRenderPerBatch={10}
+          windowSize={5}
+        />
+      ) : (
+        <ScrollView ref={agendaRef} {...scroller} keyboardShouldPersistTaps="handled">
+          {noResults ?? (
+            <>
+              {dayHeader}
+              {emptyDay ?? <RowGroup>{agendaRows.map((r) => row(r, true))}</RowGroup>}
+              {noDateHeader}
+              {undatedRows.length > 0 ? (
+                <RowGroup>{undatedRows.map((r) => row(r, true))}</RowGroup>
+              ) : null}
+            </>
+          )}
+        </ScrollView>
+      )}
 
       {drag ? (
         <Animated.View
@@ -573,11 +653,11 @@ type DragApi = {
   ghostX: ReturnType<typeof useSharedValue<number>>;
   ghostY: ReturnType<typeof useSharedValue<number>>;
   rootBox: React.RefObject<{ x: number; y: number }>;
-  lift(id: string, title: string): void;
+  lift(key: string, title: string): void;
   hover(px: number, py: number): void;
-  drop(id: string, px: number, py: number): void;
-  openMenu(id: string): void;
-  openTask(id: string): void;
+  drop(key: string, px: number, py: number): void;
+  openMenu(key: string): void;
+  openTask(key: string): void;
   cancel(): void;
 };
 
@@ -586,27 +666,36 @@ type DragApi = {
  * (`TaskRowFrame`): the 48 leading column holds the status at 24, growing with the text like the
  * completion circle (KD-13), so the title starts at `TASK_ROW_TEXT_INSET` at every text size.
  */
-function AgendaRow({
+const AgendaRow = React.memo(function AgendaRow({
   testID,
   position,
+  inGroup,
   task,
   info,
+  project,
   draggable,
   dimmed,
   api,
   onAction,
+  onShown,
 }: {
   testID: string;
   /** Place in its inset rounded group (the day's tasks, or the undated ones). */
   position: GroupPosition;
+  /** The group is drawn around the rows (not when only some rows are drawn). */
+  inGroup: boolean;
   task: TaskDoc;
   info: CardInfo | undefined;
+  /** My Tasks: first in the meta row. */
+  project: RowProject | undefined;
   draggable: boolean;
   dimmed: boolean;
   api: DragApi;
   onAction(task: TaskDoc, action: CardAction): void;
+  onShown: ((task: TaskDoc) => void) | undefined;
 }) {
-  const id = task.id;
+  React.useEffect(() => onShown?.(task), [onShown, task]);
+  const id = selectionKey(task);
   const title = task.title;
   const time = agendaTime(task);
   const done = task.statusCategory === 'done';
@@ -658,13 +747,13 @@ function AgendaRow({
   ];
 
   return (
-    <GroupItem position={position} inset={TASK_ROW_TEXT_INSET} inGroup>
+    <GroupItem position={position} inset={TASK_ROW_TEXT_INSET} inGroup={inGroup}>
       <GestureDetector gesture={gesture}>
         <View
           testID={testID}
           accessible
           role="button"
-          accessibilityLabel={info?.label ?? title}
+          accessibilityLabel={[info?.label ?? title, project?.name].filter(Boolean).join('. ')}
           accessibilityHint={BS.card.hint}
           accessibilityActions={actions}
           onAccessibilityAction={(e) => {
@@ -701,10 +790,23 @@ function AgendaRow({
                 <Icon as={Repeat} size="sm" className="text-muted-foreground" />
               ) : null}
             </View>
-            {info ? <TaskMeta info={info} /> : null}
+            {info ? (
+              <TaskMeta info={info} leading={project ? <ProjectName {...project} /> : null} />
+            ) : null}
           </View>
         </View>
       </GestureDetector>
     </GroupItem>
+  );
+});
+
+function ProjectName({ name, color, avatar }: RowProject) {
+  return (
+    <View className="max-w-full flex-row items-center gap-1">
+      <ProjectIcon name={name} color={color} avatar={avatar} size={16} />
+      <Text variant="footnote" className="shrink text-muted-foreground">
+        {name}
+      </Text>
+    </View>
   );
 }

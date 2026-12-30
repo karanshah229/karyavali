@@ -168,8 +168,8 @@ for My Tasks only".
 | # | Subtask | Status | Released in | Notes |
 |---|---|---|---|---|
 | 1 | "View" menu and Board | Released 2026-12-29 | [126](https://github.com/karanshah229/karyavali/pull/126) | 50 projects with 500 tasks scroll smoothly on the Pixel (about 1% of frames dropped) |
-| 2 | Table | To do | | |
-| 3 | Calendar | To do | | |
+| 2 | Table | Built, not released | [127](https://github.com/karanshah229/karyavali/pull/127) | 500 rows scroll smoothly on the Pixel (1.5% of frames dropped); after very hard flicks rows can be missing for a moment |
+| 3 | Calendar | Built, not released | [127](https://github.com/karanshah229/karyavali/pull/127) | 500 tasks on one day scroll smoothly on the Pixel (0.3% of frames dropped) |
 
 ## Changelog
 
@@ -178,3 +178,8 @@ for My Tasks only".
 - 2026-12-29 · Slice 1 built. The Board has a component of its own that shares its parts with the project Board
   (`board-parts.tsx`, the strip, the cards), because `BoardView` is built around Statuses and dragging. The Board follows
   KD-99: a subtask has no card while a task above it is shown.
+- 2026-12-29 · Slice 2 built. The Table is a component of its own that shares its parts with the project Table
+  (`table-parts.tsx`). My role in a project is read only when a row on screen needs it: a task assigned to me needs none.
+- 2026-12-29 · Slice 3 built. The Calendar is the project's `CalendarView`, which now also takes the project, the rights
+  and the card texts per task, and then draws only the rows near the screen. It shows the tasks of the List, so a subtask
+  is not on its own due day while a task above it is shown (KD-99); in a project's Calendar it is.

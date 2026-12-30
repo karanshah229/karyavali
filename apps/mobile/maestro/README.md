@@ -137,7 +137,9 @@ User 1's "Ravi Contact" (user 2) and "Not Joined Contact" (user 5) come from `pe
 | `kd94-approver.yaml` | m2a, members | KD-94: J5 "Approver" menu (Same as my account checked, then You), the task's row "You · from the project", No approver on the task and back, the approver finishes in one tap. Asking, Approve and Send back need two people (integration tests, and by hand in two browsers) |
 | `kd94-account-approver.yaml` | m2a, members | KD-94: P1 "Approver" set to You; a new project's menu has "Same as my account" checked and shows "From your account"; No approver there wins; a task says "You · from the project"; the account goes back to No approver |
 | `kd91-photo.yaml` | m2b, attachments | KD-91: Add details → Needs a photo, the circle opens "Add a photo to finish", closing it writes nothing, the Owner's "Complete without a photo". The camera, the gallery, an upload that is slow, offline or interrupted, and a second person are for the Pixel by hand (the server part: `functions/test/integration/photo.test.ts`) |
-| `kd68-my-tasks-board.yaml` | m2a, task | KD-68: My Tasks ⋯ → View has Board and List only; Board has Personal, then the project; the Status on the cards; hold selects; "Add task" opens New task in the project of the column; the view is still Board after a restart. Ends on List |
+| `kd68-my-tasks-board.yaml` | m2a, task | KD-68: My Tasks ⋯ → View has Board, List, Table and Calendar, no Swimlanes; Board has Personal, then the project; the Status on the cards; hold selects; "Add task" opens New task in the project of the column; the view is still Board after a restart. Ends on List |
+| `kd68-my-tasks-table.yaml` | m2a, task | KD-68: My Tasks as a Table: each row read out with its project and Status; the Project header sorts up and down and the Sort sheet shows the same; ID switched on in Columns; hold selects and a tap ticks; view, sort and columns are still there after a restart. Ends on List with the columns and sort of the start. Changing a value in its cell is in `e2e:web` and by hand: screen readers and Maestro read a row as one element |
+| `kd68-my-tasks-calendar.yaml` | m2a, task | KD-68: My Tasks as a Calendar: today's task read out with its project; no Sort button; holding a row opens its menu with "Change due date" and no "Select"; "Add task" on an empty day opens New task with that day; the view is still there after a restart. Ends on List. Dragging a row to a day is in `e2e:web` and by hand: Maestro can't hold and move in one touch |
 
 | Hybrid | Tags | Covers |
 |---|---|---|
@@ -300,7 +302,7 @@ is copied. Show in another project is a menu item, the project picker the tour a
 KD-64: `157-select-export` closes that sheet and shows Export for the two tasks (step 16 closes it). No file is made.
 
 KD-68: `491-my-tasks-view-menu` closes the sort sheet and opens the View choices of My Tasks; `492-my-tasks-board`
-picks Board. The phone remembers the view, so step 50 puts List back.
+picks Board, `493-my-tasks-table` Table and `494-my-tasks-calendar` Calendar. The phone remembers the view, so step 50 puts List back.
 
 KD-90: `481-my-tasks-filter-project` and `511-search-filter-project` open the Project row of the filter sheet that
 steps 48 and 51 leave open (user 4 has tasks in more than one project); steps 49 and 52 close it.

@@ -1,0 +1,143 @@
+# KD-68: My Tasks > ⋯ > View > Calendar, on one device: today's task with its project, no sort and no
+# selecting, "Change due date" in the menu of a held row, "Add task" on the chosen day, and the view
+# is still there after a restart. User 1 has one task due today in "Calendar <RUN>". Its name has C
+# before RUN, so the search leaves out tasks of other flows of the same run.
+# Dragging a row to a day needs a hold and a move in one touch, which Maestro can't do: by hand.
+appId: com.karyavali.app
+name: KD-68 - My Tasks as a Calendar
+tags:
+  - m2a
+  - task
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Calendar ${RUN}'
+      KEY: 'C${RUNKEY}'
+- tapOn:
+    id: 'project.fab'
+- tapOn:
+    id: 'task.due-row'
+- tapOn:
+    id: 'date-picker.today'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Shared C${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Shared C${RUN}'
+- tapOn:
+    id: 'task.assignees-row'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- tapOn:
+    id: 'people-picker.row-.*'
+    text: 'You.*'
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible:
+      id: 'task.assignees-row'
+      text: 'Assignees: You'
+    timeout: 20000
+- back
+
+- tapOn: 'My Tasks'
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.filter-button'
+    timeout: 15000
+- runFlow: ../subflows/kd90/reset-filter.yaml
+- runFlow:
+    file: ../subflows/kd68/my-tasks-view.yaml
+    env:
+      VIEW: 'calendar'
+
+# Only this run's task. Its row is read out with the project.
+- tapOn: 'Search my tasks'
+- inputText: 'C${RUN}'
+- hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: 'calendar.row-.*'
+      text: 'Shared C${RUN}..*Calendar ${RUN}'
+    timeout: 60000
+- assertVisible:
+    id: 'calendar.no-date'
+    text: '.*No due date · 0.*'
+- assertNotVisible:
+    id: 'my-tasks.sort-button'
+- takeScreenshot: kd68-21-calendar
+
+# Holding a row and letting go: its menu, with "Change due date" and without "Select".
+- longPressOn:
+    id: 'calendar.row-.*'
+    text: 'Shared C${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'task-menu.change-due'
+    timeout: 10000
+- waitForAnimationToEnd
+- assertNotVisible:
+    id: 'task-menu.select'
+- takeScreenshot: kd68-22-menu
+- tapOn:
+    id: 'task-menu.change-due'
+- extendedWaitUntil:
+    visible:
+      id: 'date-picker.tomorrow'
+    timeout: 10000
+- waitForAnimationToEnd
+- tapOn:
+    id: 'date-picker.tomorrow'
+- extendedWaitUntil:
+    visible:
+      id: 'calendar.nothing-due'
+    timeout: 15000
+
+# "Add task" on the chosen day: New task in Personal with that day.
+- tapOn:
+    id: 'calendar.add-task'
+- extendedWaitUntil:
+    visible:
+      id: 'new-task.screen'
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: 'task.due-row'
+      text: '.*Today.*'
+    timeout: 10000
+- takeScreenshot: kd68-23-add-task
+- runFlow: ../subflows/m1/close-quick-add.yaml
+
+# The view is remembered; the search is not.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.screen|projects.screen|search.screen|inbox.screen|profile.screen'
+    timeout: 60000
+- tapOn: 'My Tasks'
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.calendar'
+    timeout: 30000
+# Other flows start from List.
+- runFlow:
+    file: ../subflows/kd68/my-tasks-view.yaml
+    env:
+      VIEW: 'list'
+
+- runFlow: ../subflows/m1/open-projects.yaml
+- tapOn: 'Calendar ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- runFlow: ../subflows/m1/archive-project.yaml

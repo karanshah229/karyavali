@@ -50,7 +50,7 @@ export function formatNumber(n: number, options?: Intl.NumberFormatOptions): str
 export function formatDate(date: Date | number, options: Intl.DateTimeFormatOptions): string {
   const d = typeof date === 'number' ? new Date(date) : date;
   try {
-    return new Intl.DateTimeFormat(intlLocale(), options).format(d);
+    return cached(intlLocale(), options).format(d);
   } catch {
     return d.toDateString();
   }

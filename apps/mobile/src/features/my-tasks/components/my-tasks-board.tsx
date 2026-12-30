@@ -10,7 +10,7 @@ import {
 
 import { Icon } from '@/components/ui/icon';
 import { TestIds } from '@/constants/test-ids';
-import { useProjectRole, useWriteErrors } from '@/data';
+import { useProjectRole } from '@/data';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
 import {
   BOARD_GAP,
@@ -35,6 +35,7 @@ import { S } from '@/i18n';
 import { holdInputProps, withShift } from '@/lib/pointer-input';
 
 import { myTasksStrings as M } from '../strings';
+import { cardContext, useCardExtras, type CardExtras } from './card-context';
 
 import type { ProjectColumn } from '../domain/sections';
 
@@ -42,16 +43,6 @@ import type { ProjectColumn } from '../domain/sections';
 const SLIDE_MAX = 3;
 /** How long the strip keeps showing the column that was tapped, while the board slides to it. */
 const SLIDE_MS = 1000;
-/** Subtask numbers come from the task itself: only my own subtasks are known here. */
-const NO_CHILDREN: CardContext['children'] = new Map();
-
-/** What a card needs that is not in its task or project. The same object until something changes. */
-type CardExtras = {
-  pinned: ReadonlySet<string>;
-  failed: ReadonlySet<string>;
-  directory: PeopleDirectory;
-  nowMs: number;
-};
 
 type CardHandlers = {
   onOpen(task: TaskDoc): void;
@@ -92,16 +83,7 @@ export function MyTasksBoard({
   const { width, wide, largeText, colW, interval } = useBoardLayout();
   const reduceMotion = useReduceMotion();
   const [height, setHeight] = React.useState(0);
-  const errors = useWriteErrors((s) => s.errors);
-  const extras = React.useMemo<CardExtras>(
-    () => ({
-      pinned,
-      directory,
-      nowMs,
-      failed: new Set(errors.flatMap((e) => (e.taskId ? [e.taskId] : []))),
-    }),
-    [pinned, directory, nowMs, errors],
-  );
+  const extras = useCardExtras({ pinned, directory, nowMs });
 
   const list = React.useRef<FlatList<ProjectColumn>>(null);
   const offset = React.useRef(0);
@@ -257,23 +239,7 @@ const ProjectColumnView = React.memo(function ProjectColumnView({
 }: ProjectColumnViewProps) {
   const refreshControl = usePullToRefresh();
   const { selecting, selection } = useSelecting();
-  const ctx = React.useMemo<CardContext>(
-    () => ({
-      projectKey: project?.key ?? '',
-      approval: project ?? undefined,
-      columns: project?.columns ?? [],
-      tags: project?.tags ?? {},
-      children: NO_CHILDREN,
-      pinned: extras.pinned,
-      failed: extras.failed,
-      nowMs: extras.nowMs,
-      person: (id) => {
-        const p = extras.directory.person(id);
-        return { name: p.name, avatarUrl: p.avatarUrl, dormant: p.dormant };
-      },
-    }),
-    [project, extras],
-  );
+  const ctx = React.useMemo(() => cardContext(project, extras), [project, extras]);
   return (
     <View
       testID={TestIds.myTasksList.column(projectId)}

@@ -40,7 +40,7 @@ const ALLOW: Allow[] = [
     why: 'the FAB icon is 28 (design-tokens §5)',
   },
   {
-    file: 'features/board/components/table-view.tsx',
+    file: 'features/board/components/table-parts.tsx',
     rule: 'separator',
     match: 'border-b border-border',
     why: 'Table grid lines: a full-bleed canvas, not a group (O1)',

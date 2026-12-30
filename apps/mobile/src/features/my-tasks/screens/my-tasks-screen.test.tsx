@@ -36,6 +36,18 @@ jest.mock('@/components/ui/sheet-queue', () => ({
   ...jest.requireActual('@/components/ui/sheet-queue'),
   runAfterSheetsClose: (fn: () => void) => fn(),
 }));
+jest.mock(
+  'react-native-reanimated',
+  () => require('@/features/tasks/__fixtures__/stubs').reanimatedStub,
+);
+jest.mock(
+  'react-native-gesture-handler',
+  () => require('@/features/tasks/__fixtures__/stubs').gestureHandlerStub,
+);
+jest.mock(
+  'react-native-worklets',
+  () => require('@/features/tasks/__fixtures__/stubs').workletsStub,
+);
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
   Stack: { Screen: require('@/features/tasks/__fixtures__/stubs').StackScreenStub },
@@ -124,7 +136,13 @@ function setup(tasks: ReturnType<typeof makeTask>[], loading = false) {
 beforeEach(() => {
   jest.clearAllMocks();
   useAuthStore.setState({ pid: 'me' });
-  useMyTasksOptions.setState({ ...DEFAULT_OPTIONS, collapsed: {}, picks: {}, views: {} });
+  useMyTasksOptions.setState({
+    ...DEFAULT_OPTIONS,
+    collapsed: {},
+    picks: {},
+    views: {},
+    tables: {},
+  });
   m.useProjectCards.mockReturnValue({ data: [], loading: false, error: null });
   m.useProjectRole.mockReturnValue(roleOf('member'));
   mockSaved.all = [];
@@ -586,6 +604,8 @@ describe('Board (KD-68)', () => {
     expect(ids(/^(project|views)\.(view|table|calendar|swimlanes)/)).toEqual([
       TestIds.project.viewBoard,
       TestIds.project.viewList,
+      TestIds.views.table,
+      TestIds.views.calendar,
     ]);
     await fireEvent.press(screen.getByTestId(TestIds.project.viewBoard));
     expect(screen.getByTestId(T.board)).toBeOnTheScreen();
@@ -600,7 +620,7 @@ describe('Board (KD-68)', () => {
 
   it('opens as List when a newer version stored a view this one lacks', async () => {
     show(tasks);
-    useMyTasksOptions.setState({ views: { me: 'calendar' } });
+    useMyTasksOptions.setState({ views: { me: 'timeline' } });
     await render(<MyTasksScreen />);
     expect(screen.getByTestId(T.list)).toBeOnTheScreen();
   });
@@ -748,5 +768,195 @@ describe('Board (KD-68)', () => {
     // A role is asked for only where a column is drawn.
     const asked = new Set(m.useProjectRole.mock.calls.map(([p]) => p?.id));
     expect(asked.size).toBeLessThanOrEqual(4);
+  });
+});
+
+describe('Table (KD-68)', () => {
+  const T = TestIds.table;
+  const personal = makeProject({ id: 'personal_me', name: 'Personal', key: 'ME', personal: true });
+  const work = makeProject({
+    id: 'work',
+    name: 'Work',
+    key: 'WORK',
+    ownerId: 'amit',
+    columns: [
+      { id: 'todo', name: 'Open', category: 'open', order: 'a0' },
+      { id: 'quote', name: 'Waiting for quote', category: 'in_progress', order: 'a1' },
+      { id: 'done', name: 'Paid', category: 'done', order: 'a2' },
+    ],
+    tags: { t1: { name: 'Client', color: 'blue' } },
+  } as Parameters<typeof makeProject>[0]);
+  const show = (tasks: ReturnType<typeof makeTask>[], projects = [work, project, personal]) => {
+    m.useMyTasks.mockReturnValue({ data: tasks, loading: false, error: null });
+    m.useAllProjects.mockReturnValue({ data: projects, loading: false, error: null });
+  };
+  const tasks = [
+    makeTask({ id: 'w1', projectId: 'work', title: 'Send report', columnId: 'quote' }),
+    makeTask({ id: 'h1', title: 'Paint wall', dueAt: ts(new Date(2030, 0, 2).getTime()) }),
+    makeTask({ id: 'p1', projectId: 'personal_me', title: 'Renew passport', assigneeIds: [] }),
+  ];
+  const hidden = { includeHiddenElements: true };
+  const cell = (id: string, column: string) => screen.getByTestId(T.cell(id, column), hidden);
+  const rows = () =>
+    testIdsInOrder(screen.toJSON())
+      .filter((id) => id.startsWith('table.row-'))
+      .map((id) => id.slice('table.row-'.length));
+  const onTable = (prefs = {}) =>
+    useMyTasksOptions.setState({ views: { me: 'table' }, tables: { me: prefs } });
+
+  it('has a Project column, and each row the Statuses and tags of its own project', async () => {
+    show(tasks.map((t) => ({ ...t, tagIds: ['t1'] })));
+    onTable({ columns: ['project', 'status', 'tags'] });
+    await render(<MyTasksScreen />);
+    expect(screen.getByTestId(TestIds.myTasksList.table)).toBeOnTheScreen();
+    expect(cell('w1', 'project')).toHaveTextContent(/Work$/);
+    expect(cell('w1', 'status')).toHaveTextContent('Waiting for quote');
+    expect(cell('w1', 'tags')).toHaveTextContent('Client');
+    expect(cell('h1', 'tags')).toHaveTextContent('Errands');
+    expect(
+      screen.getByLabelText('Paint wall. Project Home setup. Status To do. Tags Errands.'),
+    ).toBeOnTheScreen();
+    await fireEvent.press(cell('w1', 'status'));
+    for (const name of ['Open', 'Paid']) expect(screen.getByText(name)).toBeOnTheScreen();
+    expect(screen.queryByText('Doing')).toBeNull();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('sorts by a header; the Sort sheet shows the same, saved filters and Reset leave it', async () => {
+    show(tasks);
+    onTable();
+    await render(<MyTasksScreen />);
+    // The due date to begin with; no date goes last.
+    expect(rows()[0]).toBe('h1');
+    expect(screen.getByLabelText('Sort')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByLabelText('Sort by Project.'));
+    expect(rows()).toEqual(['h1', 'p1', 'w1']);
+    await fireEvent.press(screen.getByLabelText('Sort by Project. Sorted ascending.'));
+    expect(rows()).toEqual(['w1', 'p1', 'h1']);
+    await fireEvent.press(screen.getByTestId(searchFilterBarTestIDs('my-tasks').sort));
+    expect(screen.getByTestId(TestIds.filters.sort('project'))).toBeChecked();
+    expect(screen.getByTestId(TestIds.filters.directionTo('desc'))).toBeChecked();
+    expect(screen.queryByTestId(TestIds.myTasksList.groupBy('due'))).toBeNull();
+    await fireEvent.press(screen.getByTestId(TestIds.filters.sort('title')));
+    expect(rows()).toEqual(['w1', 'p1', 'h1']);
+    const stored = { sort: 'title', direction: 'desc' };
+    expect(useMyTasksOptions.getState().tables.me?.sort).toEqual(stored);
+    // The List keeps its own.
+    expect(useMyTasksOptions.getState().sort).toBe('due');
+    await act(async () => useMyTasksOptions.getState().reset('me'));
+    expect(useMyTasksOptions.getState().tables.me?.sort).toEqual(stored);
+  });
+
+  it('opens the task from a cell I may not edit', async () => {
+    // Created by me in a project where I am a Viewer now, assigned to someone else.
+    show([
+      makeTask({ id: 'v', projectId: 'work', assigneeIds: ['amit'], priority: 'high' }),
+      makeTask({ id: 'mine', projectId: 'work', creatorId: 'me' }),
+    ]);
+    useMyTasksOptions.setState({ show: 'created' });
+    m.useProjectRole.mockReturnValue(roleOf('viewer'));
+    onTable();
+    const view = await render(<MyTasksScreen />);
+    await fireEvent.press(cell('v', 'priority'));
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush.mock.calls[0][0].params).toEqual({ projectId: 'work', taskId: 'v' });
+    expect(screen.getByTestId(T.circle('v'))).toBeDisabled();
+    expect(screen.queryByText('Urgent')).toBeNull();
+    // Assigned to me: also a Viewer changes it.
+    await fireEvent.press(cell('mine', 'priority'));
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Urgent')).toBeOnTheScreen();
+    await view.unmount();
+    m.useProjectRole.mockReturnValue(roleOf('member'));
+    await render(<MyTasksScreen />);
+    await fireEvent.press(cell('v', 'priority'));
+    expect(screen.getByText('Urgent')).toBeOnTheScreen();
+    expect(mockPush).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the task from its Project cell: a task is not moved here', async () => {
+    show(tasks);
+    onTable();
+    await render(<MyTasksScreen />);
+    await fireEvent.press(cell('h1', 'project'));
+    expect(mockPush).toHaveBeenCalledTimes(1);
+  });
+
+  it('selects by holding; then a tap anywhere on a row ticks it', async () => {
+    show(tasks);
+    onTable();
+    await render(<MyTasksScreen />);
+    await fireEvent(cell('w1', 'status'), 'longPress');
+    expect(screen.getByTestId(TestIds.bulk.count)).toHaveTextContent('1 selected');
+    await fireEvent.press(cell('p1', 'priority'));
+    expect(screen.getByTestId(TestIds.bulk.count)).toHaveTextContent('2 selected');
+    expect(screen.queryByText('Urgent')).toBeNull();
+    await fireEvent.press(cell('w1', 'due'));
+    expect(screen.getByTestId(TestIds.bulk.count)).toHaveTextContent('1 selected');
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('shows the tasks of the List: no subtask under its parent (KD-99), completed with "All"', async () => {
+    show([
+      ...tasks,
+      makeTask({ id: 'sub', title: 'Buy paint', parentId: 'h1', ancestorIds: ['h1'] }),
+      makeTask({ id: 'old', title: 'Old one', statusCategory: 'done', columnId: 'done' }),
+    ]);
+    onTable();
+    await render(<MyTasksScreen />);
+    expect(rows().sort()).toEqual(['h1', 'p1', 'w1']);
+    expect(screen.getByTestId(T.count)).toHaveTextContent('3 tasks');
+    await act(async () => useMyTasksOptions.getState().set('me', { showCompleted: true }));
+    expect(rows()).toContain('old');
+    const input = screen.getByTestId(searchFilterBarTestIDs('my-tasks').input);
+    await fireEvent.changeText(input, 'buy paint');
+    expect(rows()).toEqual(['sub']);
+    await fireEvent.changeText(input, 'nothing like this');
+    expect(screen.getByTestId(TestIds.myTasksList.noMatch)).toBeOnTheScreen();
+    expect(screen.queryByTestId(T.view)).toBeNull();
+  });
+
+  it('draws only the rows near the screen (500 tasks)', async () => {
+    const projects = Array.from({ length: 50 }, (_, i) =>
+      makeProject({ id: `p${i}`, name: `Project ${i}`, ownerId: 'amit' }),
+    );
+    show(
+      Array.from({ length: 500 }, (_, i) =>
+        makeTask({ id: `n${i}`, projectId: `p${i % 50}`, dueAt: ts(1e12 + i * 1000) }),
+      ),
+      projects,
+    );
+    onTable();
+    await render(<MyTasksScreen />);
+    expect(rows().length).toBeLessThanOrEqual(40);
+    const scroll = screen.getByTestId(T.scroll);
+    const height = 600;
+    await fireEvent(scroll, 'layout', { nativeEvent: { layout: { height, width: 400 } } });
+    // Font scale 2 in tests: rows of 73.
+    await fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { x: 0, y: 250 * 73 } } });
+    expect(rows()).toContain('n250');
+    expect(rows()).toContain('n258');
+    expect(rows()).not.toContain('n0');
+    expect(rows().length).toBeLessThanOrEqual(40);
+    expect(screen.getByTestId(T.count)).toHaveTextContent('500 tasks');
+    // Every task is assigned to me: no role was asked for.
+    expect(m.useProjectRole.mock.calls.every(([p]) => !p)).toBe(true);
+  });
+
+  it('asks for my role only in projects with a row on screen that needs it', async () => {
+    const projects = Array.from({ length: 200 }, (_, i) =>
+      makeProject({ id: `p${i}`, name: `Project ${i}`, ownerId: 'amit' }),
+    );
+    show(
+      projects.map((p, i) => makeTask({ id: `n${i}`, projectId: p.id, assigneeIds: ['amit'] })),
+      projects,
+    );
+    useMyTasksOptions.setState({ show: 'created' });
+    onTable();
+    await render(<MyTasksScreen />);
+    const asked = new Set(m.useProjectRole.mock.calls.flatMap(([p]) => (p ? [p.id] : [])));
+    expect(asked.size).toBeGreaterThan(0);
+    expect(asked.size).toBeLessThanOrEqual(rows().length);
+    expect(rows().length).toBeLessThan(50);
   });
 });

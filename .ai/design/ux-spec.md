@@ -1070,7 +1070,7 @@ Purpose: what needs me, across all projects. "Mine" = tasks assigned to me, plus
 |---|---|---|---|
 | Header | Title, left | "My Tasks" | — |
 | Header trailing | Today's date, right | "Sat, 12 Dec" (device locale; label is the long date) | — (F-4c) |
-| Header trailing | "More" (⋯), after the date | Menu "My Tasks" with the group "View": "Board" · "List" ✓ | Switches the view (KD-68, below). Off while selecting |
+| Header trailing | "More" (⋯), after the date | Menu "My Tasks" with the group "View": "Board" · "List" ✓ · "Table" · "Calendar" | Switches the view (KD-68, below). Off while selecting |
 | Header | Offline line | Only when offline | — |
 | Bar | Search · filter · sort (9.9), full width | Placeholder "Search my tasks"; label "Search in My Tasks" | Search filters by title and task id ("ME-12"). Filter → Filter sheet; Sort → Sort sheet (below) (F-4b/F-4c). Hidden in the first-run state, unless I am in a project with other people, where something can wait for my approval (KD-91) |
 | List | Section "Pinned" | Rows (9.2) | Only when pins exist |
@@ -1083,7 +1083,7 @@ Purpose: what needs me, across all projects. "Mine" = tasks assigned to me, plus
 
 **Filter sheet** (F-4b, replaces the View options menu; scaffold 9.9): "Saved filters" (12.14) · Show: "Mine" ✓ / "Created by me" / "Not created by me" / "Waiting for my approval" (KD-91, below) · Project and People (KD-90, below) · Completion: "All" / "Not done" ✓ (KD-10.7: the same radio group as J4 and Search; "All" is the former "Show completed" switch: every completed task, unfolded; "Not done" keeps today's completed folded under the list). Footer "Reset" · "Save filter" · "Show {n} tasks". The filter icon is on when Show or Completion differs from the default, a project or person is picked, or a saved filter is on. **Sort sheet:** Sort by: "Due date" ✓ / "Priority" · Group by: "By due date" ✓ / "By project"; "Done" in the header. The sort icon is on when either differs from the default ("Sort, Priority · By project").
 
-**Views (KD-68, `rfcs/KD-68-my-tasks-views.md`).** The ⋯ menu lists only the views that are ready: Board and List; Table and Calendar follow. List is the default. The choice is remembered per signed-in person on this device; "Reset" and saved filters don't change it, and a view this version doesn't know opens as List. Every view shows the tasks of the List, with the same search and filters. Switching ends selecting.
+**Views (KD-68, `rfcs/KD-68-my-tasks-views.md`).** The ⋯ menu lists Board, List, Table and Calendar; there is no Swimlanes. List is the default. The choice is remembered per signed-in person on this device; "Reset" and saved filters don't change it, and a view this version doesn't know opens as List. Every view shows the tasks of the List, with the same search and filters. Switching ends selecting.
 
 **Board (KD-68).** One column per project with a task to show, and nothing is dragged.
 - **Columns:** Personal first, then A to Z; archived projects stay out. Header: project icon and "{project} · {n}". Phone: one column per screen with a strip of project names and counts on top (label "Projects"); at large text a column takes the full width. Wide: columns side by side, the strip only when they don't all fit. The project in view stays in view when columns come and go.
@@ -1093,7 +1093,29 @@ Purpose: what needs me, across all projects. "Mine" = tasks assigned to me, plus
 - **Projects where I only have single tasks:** a person icon ("Shared tasks") in the header and no "Add task".
 - **Selecting:** "Select all" in a header takes that column.
 - **Empty and loading:** the same empty states as List. While the project names load: skeleton. A project whose name isn't known: "Unknown project", last.
-- testIDs: `my-tasks.more`, `my-tasks.menu`, `project.view-{board|list}`, `my-tasks.board`, `my-tasks.board-columns`, `my-tasks.strip-{projectId}`, `my-tasks.column-{projectId}`, `my-tasks.column-shared-{projectId}`, `my-tasks.card-{taskId}`, `my-tasks.add-task-{projectId}`.
+- testIDs: `my-tasks.more`, `my-tasks.menu`, `project.view-{board|list|table|calendar}`, `my-tasks.board`, `my-tasks.board-columns`, `my-tasks.strip-{projectId}`, `my-tasks.column-{projectId}`, `my-tasks.column-shared-{projectId}`, `my-tasks.card-{taskId}`, `my-tasks.add-task-{projectId}`.
+
+**Table (KD-68).** The Table of a project (12A.10) for the tasks of the List, in one flat list.
+- **Columns at the start:** Task · "Project" (icon and name) · Status · Due date · Priority. Columns sheet: Project and all built-in columns, in that fixed order; no custom fields. "Reset" goes back to the start.
+- **Cells:** Statuses, tags and people come from the task's own project. Tap Status, Due date, Priority, Assignees or Tags to change it where I may work on the task: assigned to it or to a task above it, or Owner or Member of its project. Every other cell, also Project, opens the task.
+- **Sorting:** Task, Project, Due date, Priority, Created and Updated. A header sorts ascending, then descending, then ascending again: there is no Manual order across projects. All rows take part, also pinned, waiting and completed ones. No due date goes last both ways; equal rows keep the List's order. Start: Due date, ascending. The Sort sheet has the same six and "Order"; the Sort icon is on when it differs from the start.
+- **Remembered** per signed-in person on this device: sort and columns. Not in a saved filter, not changed by the filter's "Reset", and apart from the List's own sort.
+- **Completion "All"** adds completed tasks. A task completed here stays 1.5 s, as in List.
+- **Footer:** "{n} tasks". No "+ Add task": the "+" is there.
+- **Selecting** as in a project's Table: hold a row or cell; then a tap anywhere on a row ticks it.
+- **Drawing:** only the rows near the screen. Header, empty and loading states as on the Board.
+- Read out: "Buy router. Project Home. Status Doing. Due Friday, overdue. Priority High."
+- testIDs: `my-tasks.table`, `table.scroll`, column key `project`, `filters.sort-{key}`, `filters.direction-{asc|desc}`; the rest as in 12A.10.
+
+**Calendar (KD-68).** The Calendar of a project (12A.11) for the tasks of the List.
+- **Rows:** as in a project, with the project (icon and name) first in the meta row. Read out as "{row}. {project}". A project whose name isn't known: "Unknown project".
+- **Which tasks:** the ones of the List. A subtask is not on its own due day while a task above it is shown, also when that task is due on another day or has no date; a project's Calendar does list it. Searching finds it. Completed tasks only with Completion "All", then the 50 latest.
+- **Moving to another day:** drag a row where I may work on the task: assigned to it or to a task above it, or Owner or Member of its project. Other rows and Linked tasks can't be lifted. Without dragging: hold and let go, or right-click, then "Change due date". A repeating task that I may change only as its assignee can be moved, but its date can't be removed (KD-77).
+- **"Add task"** on an empty day, and "+", open New task in Personal with the chosen day.
+- **No sort and no selecting:** no Sort button, no Select button, and the row menu has no "Select".
+- **Nothing to show:** the month stays, and the empty state of the List comes under it. Only the first-run state takes the whole screen.
+- **Drawing:** only the rows near the screen.
+- testIDs: `my-tasks.calendar`; the rest as in 12A.11.
 
 **Waiting for my approval (KD-91).** Every finished task that I can approve, in all my projects, also the ones that aren't "mine". Only while this is chosen the app listens for them, with one query for all projects. Grouping, sorting, search, Project, People and saved filters work as for the others. Nothing there: "Nothing is waiting for your approval.", with the filter still in reach. testID `my-tasks.show-to-approve`.
 
@@ -2563,7 +2585,7 @@ testIDs: `task.menu-copy`, `copy.sheet`, `copy.cancel`, `copy.create`, `copy.tit
 | Floating "+" | Board and Swimlanes: status of the column in view. List and Table: first Not started status. Calendar: due date = the selected day |
 | Facepile | In the nav bar, before ⋯ (12.15; the sub-header row is gone, F-5f) |
 
-My Tasks has the same group in its own ⋯ menu, with the views that are ready there (KD-68, T1).
+My Tasks has the same group in its own ⋯ menu, without Swimlanes (KD-68, T1).
 
 Accessibility: menu items are radio items with checked state.
 
@@ -3902,7 +3924,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | T19 (M3) | Move | Move to {project}? / It goes to {status} with a new ID. · Its {n} subtasks move with it. · It will no longer be a subtask of {ID}. · Tags {project} doesn't have are removed: {tags}. · {name} isn't in {project} and will keep access to this task only. · {n} assignees aren't in {project} and will keep access to this task only. · Its Linked tasks in other projects keep following it. / Move · Cancel · Moving to {project}… · Couldn't move this task. · Try again · Now {ID} |
 | T16 (M3) | Make a copy | Make a copy · Copy · Title · Project · Include · Subtasks ({n}) · Checklist ({n}) · Items start unchecked. · Assignees · People not in {project} get access to this task only. · Notes, priority, tags, dates and repeat are copied. Comments, History, attachments and time spent are not. The copy and the original show each other under Relations. · Tags not in {project} are left out: {tags}. · Clones · Cloned by |
 | J3 (M3) | Views | View · Board · List · Table · Calendar · Swimlanes · Add a task from another project |
-| J14 / J17 (M3) | Table | Task · Columns · Status · Due date · Priority · Assignees · Tags · Start date · Time spent · Subtasks · Created · Updated · ID · {n} tasks · + Add task · Reset · Done |
+| J14 / J17 (M3) | Table | Task · Columns · Project (My Tasks) · Status · Due date · Priority · Assignees · Tags · Start date · Time spent · Subtasks · Created · Updated · ID · {n} tasks · + Add task · Reset · Done |
 | J15 (M3) | Calendar | Today · Previous month · Next month · Previous week · Next week · Nothing due. · + Add task · No due date · {n} · No due dates yet / Tasks with a due date show up on the calendar. · Change due date |
 | J16 / J4 (M3) | Swimlanes | Lanes · Assignee · Priority · Tag · Unassigned · No priority · No tag · Linked tasks · Collapse all lanes · Expand all lanes |
 | T20 (M3) | Time spent | Time spent · Done · 15m · 30m · 1h · 2h · Hours · Minutes · Date · Today · Yesterday · Pick a date… · Note (optional) · What did you work on? · Log time · Total · Entries · Edit · Delete · Editing entry · Save · Log up to 24 hours at a time. · Delete this time entry? / {duration} on {date} will be removed. History keeps a record. / Delete · Cancel · Couldn't save this entry. · Try again · Waiting to sync |

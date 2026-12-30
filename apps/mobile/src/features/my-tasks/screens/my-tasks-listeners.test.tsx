@@ -9,7 +9,7 @@ import { MyTasksScreen } from './my-tasks-screen';
 import { useMyTasksOptions } from '../stores/my-tasks-options';
 
 /**
- * KD-68: the Board draws from what List already listens to. With the real data layer on a Firestore
+ * KD-68: Board, Table and Calendar draw from what List already listens to. With the real data layer on a Firestore
  * that writes down every listener; a listener per project made one change wait seconds (KD-59).
  */
 
@@ -79,6 +79,10 @@ jest.mock('@/lib/firebase', () => ({ db: () => ({}) }));
 jest.mock('@react-native-firebase/storage', () => ({}));
 jest.mock('@react-native-firebase/functions', () => ({}));
 jest.mock('@react-native-firebase/database', () => ({}));
+jest.mock(
+  'react-native-reanimated',
+  () => require('@/features/tasks/__fixtures__/stubs').reanimatedStub,
+);
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn() }),
   Stack: { Screen: require('@/features/tasks/__fixtures__/stubs').StackScreenStub },
@@ -91,6 +95,20 @@ jest.mock(
   '@/components/ui/alert-dialog',
   () => require('@/features/tasks/__fixtures__/stubs').alertDialogStub,
 );
+jest.mock('expo-localization', () => ({
+  ...jest.requireActual('expo-localization'),
+  getCalendars: () => [{ firstWeekday: 2 }],
+}));
+jest.mock(
+  'react-native-gesture-handler',
+  () => require('@/features/tasks/__fixtures__/stubs').gestureHandlerStub,
+);
+jest.mock(
+  'react-native-worklets',
+  () => require('@/features/tasks/__fixtures__/stubs').workletsStub,
+);
+jest.mock('@/features/members/components/people-picker', () => ({ PeoplePicker: () => null }));
+jest.mock('@/features/members/data/invites', () => ({}));
 jest.mock('@/features/inbox/components/welcome-card', () => ({ WelcomeCard: () => null }));
 jest.mock('@/features/tasks/components/new-task-fab', () => ({ NewTaskFab: () => null }));
 jest.mock('@/features/bulk', () => ({
@@ -100,7 +118,7 @@ jest.mock('@/features/bulk', () => ({
   SelectButton: () => null,
 }));
 
-it('switching between List and Board starts no task listener', async () => {
+it('switching between List, Board, Table and Calendar starts no task listener', async () => {
   useAuthStore.setState({ pid: 'me' });
   await render(<MyTasksScreen />);
   expect(screen.getByTestId(TestIds.myTasksList.list)).toBeOnTheScreen();
@@ -125,5 +143,29 @@ it('switching between List and Board starts no task listener', async () => {
   expect(roles.size).toBeGreaterThan(0);
   expect(roles.size).toBeLessThanOrEqual(4);
   for (const path of roles) expect(path).toMatch(/^projects\/p\d+\/members\/me$/);
+
+  // The Table: tasks assigned to me need no role; editing one reads the role in its project.
+  const beforeTable = mockStarted.length;
+  await choose(TestIds.views.table);
+  expect(screen.getByTestId(TestIds.table.row('t-p0'))).toBeOnTheScreen();
+  expect(mockStarted.slice(beforeTable)).toEqual([]);
+  await fireEvent.press(
+    screen.getByTestId(TestIds.table.cell('t-p3', 'priority'), { includeHiddenElements: true }),
+  );
+  expect(mockStarted.slice(beforeTable)).toEqual(['projects/p3/members/me']);
+
+  // The Calendar: the same, and the menu of a row reads the role in its project only.
+  await choose(TestIds.project.viewList);
+  const beforeCalendar = mockStarted.length;
+  await choose(TestIds.views.calendar);
+  expect(screen.getByTestId(TestIds.myTasksList.calendar)).toBeOnTheScreen();
+  await fireEvent.press(screen.getByTestId(TestIds.calendar.noDate));
+  const row = screen.getByTestId(TestIds.calendar.noDateRow('t-p5'));
+  expect(mockStarted.slice(beforeCalendar)).toEqual([]);
+  await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'menu' } });
+  expect(screen.getByTestId(TestIds.calendar.changeDue)).toBeOnTheScreen();
+  expect(mockStarted.slice(beforeCalendar)).toEqual(['projects/p5/members/me']);
+  await choose(TestIds.project.viewList);
+  expect(taskListeners()).toHaveLength(2);
   await act(async () => useMyTasksOptions.setState({ views: {} }));
 });
