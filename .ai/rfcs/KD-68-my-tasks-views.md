@@ -168,8 +168,8 @@ for My Tasks only".
 | # | Subtask | Status | Released in | Notes |
 |---|---|---|---|---|
 | 1 | "View" menu and Board | Released 2026-12-29 | [126](https://github.com/karanshah229/karyavali/pull/126) | 50 projects with 500 tasks scroll smoothly on the Pixel (about 1% of frames dropped) |
-| 2 | Table | Built, not released | | Smooth scrolling with 500 rows is still to be measured on the Pixel |
-| 3 | Calendar | Built, not released | | Smooth scrolling with 500 tasks is still to be measured on the Pixel |
+| 2 | Table | Built, not released | [127](https://github.com/karanshah229/karyavali/pull/127) | 500 rows scroll smoothly on the Pixel (1.5% of frames dropped); after very hard flicks rows can be missing for a moment |
+| 3 | Calendar | Built, not released | [127](https://github.com/karanshah229/karyavali/pull/127) | 500 tasks on one day scroll smoothly on the Pixel (0.3% of frames dropped) |
 
 ## Changelog
 
