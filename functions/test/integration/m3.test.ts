@@ -439,8 +439,11 @@ describe('time spent', () => {
       'total after edits',
     );
     expect(t.timeByPerson).toEqual({ [carol.pid]: 60 });
-    const types = (await audit(`projects/${P}/tasks/${T}`)).map((e) => e.type);
-    expect(types).toEqual(expect.arrayContaining(['time_logged', 'time_edited', 'time_deleted']));
+    // Any time log event brings the total up to date, so it can be right before all History is in.
+    await waitFor(async () => {
+      const types = (await audit(`projects/${P}/tasks/${T}`)).map((e) => e.type);
+      return ['time_logged', 'time_edited', 'time_deleted'].every((x) => types.includes(x));
+    }, 'time History');
   });
 });
 
