@@ -1,6 +1,7 @@
 # KD-68: My Tasks > ⋯ > View > Table, on one device: rows with their project, sorting by a header and
 # the same in the Sort sheet, a column switched on, selecting by holding, and all of it still there
-# after a restart. User 1 has one task in "Table <RUN>" and one in Personal.
+# after a restart. User 1 has one task in "Table <RUN>" and one in Personal. Task names have T before
+# RUN, so the search leaves out tasks of other flows of the same run.
 appId: com.karyavali.app
 name: KD-68 - My Tasks as a Table
 tags:
@@ -18,12 +19,12 @@ tags:
 - runFlow:
     file: ../subflows/m1/quick-add.yaml
     env:
-      TITLE: 'Shared ${RUN}'
+      TITLE: 'Shared T${RUN}'
 - runFlow: ../subflows/m1/close-quick-add.yaml
 - runFlow:
     file: ../subflows/m1/open-task.yaml
     env:
-      TITLE: 'Shared ${RUN}'
+      TITLE: 'Shared T${RUN}'
 - tapOn:
     id: 'task.assignees-row'
 - extendedWaitUntil:
@@ -53,7 +54,7 @@ tags:
 - runFlow:
     file: ../subflows/m1/quick-add.yaml
     env:
-      TITLE: 'Own ${RUN}'
+      TITLE: 'Own T${RUN}'
 - runFlow: ../subflows/m1/close-quick-add.yaml
 
 - runFlow:
@@ -63,12 +64,12 @@ tags:
 
 # Only this run's tasks. A row is read out with every column.
 - tapOn: 'Search my tasks'
-- inputText: '${RUN}'
+- inputText: 'T${RUN}'
 - hideKeyboard
 - extendedWaitUntil:
-    visible: 'Own ${RUN}. Project Personal. Status To do.*'
+    visible: 'Own T${RUN}. Project Personal. Status To do.*'
     timeout: 60000
-- assertVisible: 'Shared ${RUN}. Project Table ${RUN}. Status To do.*'
+- assertVisible: 'Shared T${RUN}. Project Table ${RUN}. Status To do.*'
 - assertVisible:
     id: 'table.count'
     text: '2 tasks'
@@ -83,8 +84,8 @@ tags:
       text: '.*Sorted ascending.*'
     timeout: 10000
 - assertVisible:
-    text: 'Own ${RUN}. Project.*'
-    above: 'Shared ${RUN}. Project.*'
+    text: 'Own T${RUN}. Project.*'
+    above: 'Shared T${RUN}. Project.*'
 - tapOn:
     id: 'table.header-project'
 - extendedWaitUntil:
@@ -93,8 +94,8 @@ tags:
       text: '.*Sorted descending.*'
     timeout: 10000
 - assertVisible:
-    text: 'Shared ${RUN}. Project.*'
-    above: 'Own ${RUN}. Project.*'
+    text: 'Shared T${RUN}. Project.*'
+    above: 'Own T${RUN}. Project.*'
 - tapOn:
     id: 'my-tasks.sort-button'
 - extendedWaitUntil:
@@ -130,17 +131,17 @@ tags:
 - tapOn:
     id: 'table-columns.done'
 - extendedWaitUntil:
-    visible: 'Shared ${RUN}. Project Table ${RUN}. .*ID T.*'
+    visible: 'Shared T${RUN}. Project Table ${RUN}. .*ID T.*'
     timeout: 10000
 
 # Holding a row selects it; then a tap ticks the other one.
-- longPressOn: 'Shared ${RUN}. Project.*'
+- longPressOn: 'Shared T${RUN}. Project.*'
 - extendedWaitUntil:
     visible:
       id: 'bulk.count'
       text: '1 selected'
     timeout: 10000
-- tapOn: 'Own ${RUN}. Project.*'
+- tapOn: 'Own T${RUN}. Project.*'
 - extendedWaitUntil:
     visible:
       id: 'bulk.count'

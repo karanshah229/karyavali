@@ -1,6 +1,7 @@
 # KD-68: My Tasks > ⋯ > View > Calendar, on one device: today's task with its project, no sort and no
 # selecting, "Change due date" in the menu of a held row, "Add task" on the chosen day, and the view
-# is still there after a restart. User 1 has one task due today in "Calendar <RUN>".
+# is still there after a restart. User 1 has one task due today in "Calendar <RUN>". Its name has C
+# before RUN, so the search leaves out tasks of other flows of the same run.
 # Dragging a row to a day needs a hold and a move in one touch, which Maestro can't do: by hand.
 appId: com.karyavali.app
 name: KD-68 - My Tasks as a Calendar
@@ -23,12 +24,12 @@ tags:
 - runFlow:
     file: ../subflows/m1/quick-add.yaml
     env:
-      TITLE: 'Shared ${RUN}'
+      TITLE: 'Shared C${RUN}'
 - runFlow: ../subflows/m1/close-quick-add.yaml
 - runFlow:
     file: ../subflows/m1/open-task.yaml
     env:
-      TITLE: 'Shared ${RUN}'
+      TITLE: 'Shared C${RUN}'
 - tapOn:
     id: 'task.assignees-row'
 - extendedWaitUntil:
@@ -60,12 +61,12 @@ tags:
 
 # Only this run's task. Its row is read out with the project.
 - tapOn: 'Search my tasks'
-- inputText: '${RUN}'
+- inputText: 'C${RUN}'
 - hideKeyboard
 - extendedWaitUntil:
     visible:
       id: 'calendar.row-.*'
-      text: 'Shared ${RUN}..*Calendar ${RUN}'
+      text: 'Shared C${RUN}..*Calendar ${RUN}'
     timeout: 60000
 - assertVisible:
     id: 'calendar.no-date'
@@ -77,7 +78,7 @@ tags:
 # Holding a row and letting go: its menu, with "Change due date" and without "Select".
 - longPressOn:
     id: 'calendar.row-.*'
-    text: 'Shared ${RUN}.*'
+    text: 'Shared C${RUN}.*'
 - extendedWaitUntil:
     visible:
       id: 'task-menu.change-due'
