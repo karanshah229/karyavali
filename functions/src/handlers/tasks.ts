@@ -15,6 +15,7 @@ import {
   MIRROR_SOURCE_FIELDS,
   writeOriginOf,
   type FieldDef,
+  type Recurrence,
   type ServerWriteStamp,
   SHARE_MAX_PEOPLE,
   type HistoryMeta,
@@ -64,7 +65,13 @@ import { photoFixes } from '../photos/plan';
 import { requirePid } from './people';
 import { handleMirrorWrite, liveMirrorAdders, refreshMirrorsOf } from '../mirrors/service';
 import { accessChanged, refreshTaskAccess, writeTaskAccess } from '../presence/service';
-import { shouldSpawnRepeat, spawnNextRepeat } from '../tasks/recurrence';
+import {
+  endRepeat,
+  repeatsHaveNoDueDate,
+  shouldSpawnRepeat,
+  spawnNextRepeat,
+} from '../tasks/recurrence';
+import { endsHere, planRepeatFixes, repeatOf } from '../tasks/repeat-plan';
 import { linkCopy } from '../tasks/copy';
 import { runRulesForWrite } from '../automation/service';
 import type { Actor, AuditDraft } from '../audit/diff';
@@ -293,6 +300,17 @@ async function handleTaskWrite(event: TaskEvent): Promise<void> {
     await fixTask(taskRef, after, parent, version, (t, p) => ownFields(info, t, p));
     await fixTask(taskRef, after, parent, version, (t) => badFieldValues(info, t));
   });
+  // KD-86: a repeating task has no due date, and a finished one waits for the day of its next.
+  const atMs = Date.parse(event.time);
+  let atOnce = false;
+  await steps.run('repeat day', async () => {
+    const noDueDate =
+      isSet(after.dueAt) && !!repeatOf(after) && (await repeatsHaveNoDueDate(firestore));
+    atOnce = !noDueDate;
+    await fixTask(taskRef, after, parent, event.data?.after.updateTime, (t) =>
+      repeatFixes(event.id, before, t, { atMs, noDueDate }),
+    );
+  });
   // M2 derived state on other docs, once this task's own fields (responsibleIds) are written.
   await steps.run('collaboration', () => settleCollaboration(projectId, taskId, before, after));
 
@@ -346,7 +364,7 @@ async function handleTaskWrite(event: TaskEvent): Promise<void> {
   });
   // A repeating task was completed: create the next one once.
   await steps.run('repeat', async () => {
-    if (shouldSpawnRepeat(before, after))
+    if (atOnce && shouldSpawnRepeat(before, after))
       await spawnNextRepeat(firestore, {
         projectId,
         taskId,
@@ -354,6 +372,13 @@ async function handleTaskWrite(event: TaskEvent): Promise<void> {
         after,
         project: projectData,
         actorId: actor.actorId,
+      });
+    else if (endsHere(after, atMs))
+      await endRepeat(firestore, {
+        eventId: event.id,
+        projectId,
+        taskId,
+        recurrence: after.recurrence as Recurrence,
       });
   });
   // Its Linked tasks elsewhere: refresh, stop or resume.
@@ -507,6 +532,25 @@ function fixesOf(info: FixInfo, task: Doc, parent: ParentInfo | null): Doc {
       reason: 'rule_follow_up',
     } satisfies ServerWriteStamp;
   return own;
+}
+
+/** KD-86: see `planRepeatFixes`. Taking a due date off is not a person's change: it starts no rules. */
+function repeatFixes(
+  eventId: string,
+  before: Doc | null,
+  task: Doc,
+  opts: { atMs: number; noDueDate: boolean },
+): Doc {
+  const own = planRepeatFixes(before, task, opts);
+  if (!('dueAt' in own)) return own;
+  return {
+    ...own,
+    serverWrite: {
+      kind: 'system',
+      id: `repeat_no_due_${eventId}`.slice(0, 300),
+      reason: 'repeat_no_due',
+    } satisfies ServerWriteStamp,
+  };
 }
 
 /** M4 backstop (E64): values of deleted fields, or of the wrong shape, are dropped. */

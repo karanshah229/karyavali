@@ -297,8 +297,8 @@ describe('time entry History', () => {
   });
 });
 
-describe('integrity: floating days and repeat stop', () => {
-  it('derives dueDate/startDate and stops the repeat without a due date', () => {
+describe('integrity: floating days', () => {
+  it('derives dueDate/startDate, and a repeat needs no due date (KD-86)', () => {
     const t = (o: Record<string, unknown>) => ({
       kind: 'task',
       columnId: 'todo',
@@ -342,7 +342,7 @@ describe('integrity: floating days and repeat stop', () => {
         null,
         NOW,
       ).update,
-    ).toEqual({ recurrence: null });
+    ).toBeNull();
     // A client's own day is kept when consistent with the instant (UTC+13 local noon).
     expect(
       floatingDay(Timestamp.fromMillis(Date.parse('2026-12-04T23:00:00Z')), false, '2026-12-05'),

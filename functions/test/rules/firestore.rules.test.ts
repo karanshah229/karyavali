@@ -387,6 +387,36 @@ describe('tasks', () => {
     await assertFails(getDocs(collectionGroup(as('carol'), 'tasks')));
   });
 
+  it('KD-86: only the server says when a next task is made, and that dates are off', async () => {
+    const task = doc(as('alice'), 'projects/P/tasks/T1');
+    const stamp = { lastModifiedBy: 'alice', updatedAt: serverTimestamp() };
+    for (const f of ['nextRepeatAt', 'nextRepeatFrom', 'dueBeforeRepeat'])
+      await assertFails(updateDoc(task, { [f]: serverTimestamp(), ...stamp }));
+    const repeat = (on: string) => ({
+      freq: 'daily',
+      interval: 1,
+      byWeekday: [],
+      monthMode: 'day',
+      ends: { type: 'never', on: null, count: null },
+      basis: 'due',
+      tz: 'Asia/Kolkata',
+      anchor: { day: 7, month: 12, week: 1, weekday: 'mon', time: null, on },
+      seriesId: 'T1',
+      index: 0,
+      nextTaskId: null,
+      lastOne: false,
+      previousTaskId: null,
+      previousShortId: null,
+    });
+    // A repeat without a due date, with the day it counts from.
+    await assertSucceeds(
+      updateDoc(task, { dueAt: null, recurrence: repeat('2026-12-07'), ...stamp }),
+    );
+    const settings = doc(as('alice'), '_settings/repeats');
+    await assertFails(getDoc(settings));
+    await assertFails(setDoc(settings, { noDueDate: false }));
+  });
+
   it('KD-91: one query finds what waits for my approval, and only for me', async () => {
     await env.withSecurityRulesDisabled(async (c) => {
       const db = c.firestore() as unknown as Firestore;
