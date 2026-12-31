@@ -1043,6 +1043,8 @@ export const TestIds = {
     delete: 'task.attachment-delete',
     deleteConfirm: 'task.attachment-delete-confirm',
     error: 'task.attachment-error',
+    /** KD-87: chosen files are being made ready. */
+    preparing: 'task.attachments-preparing',
     cover: 'task.cover',
     /** D15: removing a failed upload asks first. */
     removeConfirm: 'task.attachment-remove-confirm',
@@ -1053,8 +1055,37 @@ export const TestIds = {
     camera: 'composer.attach-camera',
     photos: 'composer.attach-photos',
     file: 'composer.attach-file',
+    preparing: 'composer.attach-preparing',
     item: (index: number) => `composer.attachment-${index}`,
     remove: (index: number) => `composer.attachment-remove-${index}`,
+  },
+  /** T24 Photo preview before adding, and its crop editor (KD-87) */
+  mediaPreview: {
+    screen: 'media-preview.screen',
+    close: 'media-preview.close',
+    counter: 'media-preview.counter',
+    undo: 'media-preview.undo',
+    redo: 'media-preview.redo',
+    remove: 'media-preview.remove',
+    crop: 'media-preview.crop',
+    photo: 'media-preview.photo',
+    item: (index: number) => `media-preview.item-${index}`,
+    more: 'media-preview.more',
+    add: 'media-preview.add',
+    discard: 'media-preview.discard',
+    removeConfirm: 'media-preview.remove-confirm',
+  },
+  cropEditor: {
+    screen: 'crop-editor.screen',
+    close: 'crop-editor.close',
+    undo: 'crop-editor.undo',
+    done: 'crop-editor.done',
+    frame: 'crop-editor.frame',
+    rotate: 'crop-editor.rotate',
+    shape: (shape: string) => `crop-editor.${shape}`,
+    more: (side: string) => `crop-editor.more-${side}`,
+    less: (side: string) => `crop-editor.less-${side}`,
+    side: (side: string) => `crop-editor.side-${side}`,
   },
   /** T14 Attachment viewer */
   viewer: {

@@ -4,13 +4,12 @@ import { AS } from '../attachment-strings';
 import {
   finalCheck,
   gridSlice,
-  imagePlan,
   middleTruncate,
   mimeOf,
+  nameFor,
   nameOf,
   precheck,
   rejectionLines,
-  resizedSize,
   stripRoom,
   tileSize,
   tileState,
@@ -24,6 +23,10 @@ describe('picked files', () => {
     expect(mimeOf({ uri: 'file:///clip.mov', name: null, mime: null })).toBe('video/quicktime');
     expect(mimeOf({ uri: 'file:///a', name: null, mime: null, kind: 'image' })).toBe('image/jpeg');
     expect(mimeOf({ uri: 'file:///a', name: 'noext', mime: '' })).toBe('application/octet-stream');
+    // "Choose file" gives this for files it doesn't know: the name knows better (KD-87).
+    expect(mimeOf({ uri: 'file:///a', name: 'x.JPG', mime: 'application/octet-stream' })).toBe(
+      'image/jpeg',
+    );
   });
 
   it('names files without paths and gives photos a default name', () => {
@@ -86,35 +89,13 @@ describe('picked files', () => {
   });
 });
 
-describe('imagePlan', () => {
-  it('resizes the long edge to 2048 and re-encodes HEIC as JPEG', () => {
-    const plan = imagePlan({ name: 'IMG_1.HEIC', width: 4032, height: 3024, mime: 'image/heic' });
-    expect(plan.resize).toEqual({ width: 2048 });
-    expect(plan.format).toBe('jpeg');
-    expect(plan.mime).toBe('image/jpeg');
-    expect(plan.name).toBe('IMG_1.jpg');
-    expect(plan.thumbResize).toEqual({ width: 512 });
-  });
-
-  it('resizes portrait photos by height and leaves small ones', () => {
-    expect(
-      imagePlan({ name: 'a.jpg', width: 3000, height: 4000, mime: 'image/jpeg' }).resize,
-    ).toEqual({ height: 2048 });
-    expect(
-      imagePlan({ name: 'a.jpg', width: 800, height: 600, mime: 'image/jpeg' }).resize,
-    ).toBeNull();
-  });
-
-  it('keeps PNG as PNG (still re-encoded, so metadata is dropped)', () => {
-    const plan = imagePlan({ name: 'shot.png', width: 100, height: 100, mime: 'image/png' });
-    expect(plan.format).toBe('png');
-    expect(plan.name).toBe('shot.png');
-  });
-
-  it('computes the size after resizing', () => {
-    expect(resizedSize(4000, 3000, { width: 2048 })).toEqual({ width: 2048, height: 1536 });
-    expect(resizedSize(3000, 4000, { height: 2048 })).toEqual({ width: 1536, height: 2048 });
-    expect(resizedSize(100, 50, null)).toEqual({ width: 100, height: 50 });
+describe('nameFor', () => {
+  it('names a picture after what it was saved as', () => {
+    expect(nameFor('IMG_1.HEIC', 'image/jpeg')).toBe('IMG_1.jpg');
+    expect(nameFor('Screenshot 1.png', 'image/jpeg')).toBe('Screenshot 1.jpg');
+    expect(nameFor('logo.png', 'image/png')).toBe('logo.png');
+    expect(nameFor('a.JPEG', 'image/jpeg')).toBe('a.JPEG');
+    expect(nameFor('.webp', 'image/png')).toBe('photo.png');
   });
 });
 

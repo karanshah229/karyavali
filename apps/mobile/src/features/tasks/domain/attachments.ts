@@ -4,9 +4,7 @@
  */
 import {
   ATTACHMENT_MAX_BYTES,
-  IMAGE_MAX_EDGE,
   MAX_COMMENT_ATTACHMENTS,
-  THUMB_MAX_EDGE,
   attachmentRejection,
   isImageMime,
   isVideoMime,
@@ -62,15 +60,18 @@ function extOf(name: string | null | undefined): string {
   return m?.[1]?.toLowerCase() ?? '';
 }
 
+/** Says nothing: pickers give it for files they don't know. */
+const GENERIC_MIME = 'application/octet-stream';
+
 /** Best-known MIME type: the picker's, else from the extension, else a generic binary type. */
 export function mimeOf(file: Pick<PickedFile, 'mime' | 'name' | 'uri' | 'kind'>): string {
   const given = file.mime?.toLowerCase().trim();
-  if (given && given.includes('/')) return given;
+  if (given && given.includes('/') && given !== GENERIC_MIME) return given;
   const ext = extOf(file.name) || extOf(file.uri.split('?')[0]);
   if (EXT_MIME[ext]) return EXT_MIME[ext];
   if (file.kind === 'video') return 'video/mp4';
   if (file.kind === 'image') return 'image/jpeg';
-  return 'application/octet-stream';
+  return GENERIC_MIME;
 }
 
 /** A display name with no path separators; images get a default "photo.jpg"-style name. */
@@ -106,56 +107,11 @@ export function finalCheck(file: { name: string; mime: string; size: number }): 
   return { name: file.name, reason: 'invalid' };
 }
 
-// ---------- image compression plan ----------
-
-export type ImagePlan = {
-  /** Resize so the long edge is IMAGE_MAX_EDGE (null: already small enough, or size unknown). */
-  resize: { width: number } | { height: number } | null;
-  /** Re-encode format. Every image is re-encoded, which drops EXIF/GPS metadata. */
-  format: 'jpeg' | 'png';
-  /** Output MIME and the name with the matching extension (HEIC → photo.jpg). */
-  mime: string;
-  name: string;
-  thumbResize: { width: number } | { height: number };
-};
-
-/** Re-encode plan (12.4.5): long edge 2048, JPEG 0.8, HEIC converted; PNG stays PNG. */
-export function imagePlan(input: {
-  name: string;
-  width?: number | null;
-  height?: number | null;
-  mime: string;
-}): ImagePlan {
-  const w = input.width ?? 0;
-  const h = input.height ?? 0;
-  const landscape = w >= h;
-  const long = Math.max(w, h);
-  const resize =
-    long > IMAGE_MAX_EDGE
-      ? landscape
-        ? { width: IMAGE_MAX_EDGE }
-        : { height: IMAGE_MAX_EDGE }
-      : null;
-  const png = input.mime === 'image/png';
-  const base = input.name.replace(/\.[a-z0-9]+$/i, '') || 'photo';
-  return {
-    resize,
-    format: png ? 'png' : 'jpeg',
-    mime: png ? 'image/png' : 'image/jpeg',
-    name: `${base}.${png ? 'png' : 'jpg'}`,
-    thumbResize: landscape ? { width: THUMB_MAX_EDGE } : { height: THUMB_MAX_EDGE },
-  };
-}
-
-/** Pixel size after a resize, keeping the aspect ratio. */
-export function resizedSize(
-  w: number,
-  h: number,
-  resize: ImagePlan['resize'],
-): { width: number; height: number } {
-  if (!resize || !w || !h) return { width: w, height: h };
-  if ('width' in resize) return { width: resize.width, height: Math.round((h * resize.width) / w) };
-  return { width: Math.round((w * resize.height) / h), height: resize.height };
+/** "IMG_1.HEIC" saved as a JPEG is "IMG_1.jpg". */
+export function nameFor(name: string, mime: 'image/jpeg' | 'image/png' | 'image/gif'): string {
+  if (EXT_MIME[extOf(name)] === mime) return name;
+  const base = name.replace(/\.[a-z0-9]+$/i, '') || 'photo';
+  return `${base}.${mime === 'image/jpeg' ? 'jpg' : mime.slice('image/'.length)}`;
 }
 
 /** One line per refused file (shown under the grid / above the composer). */
