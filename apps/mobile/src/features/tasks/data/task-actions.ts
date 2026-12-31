@@ -12,6 +12,7 @@ import {
 } from '@karyavali/shared';
 
 import * as data from '@/data';
+import { taskDueMs } from '@/data/dates';
 import type { Pin, ProjectDoc, TaskDoc } from '@/data/types';
 import {
   taskKey,
@@ -70,12 +71,7 @@ export function setDate(
   const oldHasTime = kind === 'due' ? task.dueHasTime === true : task.startHasTime === true;
   if (valueMs === oldMs && hasTime === oldHasTime) return;
   if (kind === 'due')
-    data.updateTask(task.projectId, task.id, {
-      dueAt: valueMs,
-      dueHasTime: hasTime,
-      // "No date" on a repeating task also stops the repeat (12A.14).
-      ...(valueMs == null && task.recurrence ? { repeating: true } : {}),
-    });
+    data.updateTask(task.projectId, task.id, { dueAt: valueMs, dueHasTime: hasTime });
   else data.updateTask(task.projectId, task.id, { startAt: valueMs, startHasTime: hasTime });
   record(
     task,
@@ -86,9 +82,16 @@ export function setDate(
   );
 }
 
-/** T21/T22: set, change or stop (null) the repeat. The server writes History. */
-export function setRepeat(task: Pick<TaskDoc, 'projectId' | 'id'>, recurrence: Recurrence | null) {
+/**
+ * T21/T22: set, change or stop (null) the repeat. Setting it takes the due date off in the same write
+ * (KD-86); stopping it leaves the due date alone. The server writes History of the repeat.
+ */
+export function setRepeat(task: TaskDoc, recurrence: Recurrence | null) {
   data.setTaskRepeat(task.projectId, task.id, recurrence);
+  const due = taskDueMs(task);
+  if (!recurrence || due == null) return;
+  const meta = { oldHasTime: task.dueHasTime === true, newHasTime: false };
+  record(task, field('dueAt', due, null, meta));
 }
 
 export function setTags(task: TaskDoc, project: ProjectDoc | null, tagIds: string[]) {

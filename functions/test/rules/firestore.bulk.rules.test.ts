@@ -312,7 +312,9 @@ describe('Due date, Priority, Tags and Pin (KD-60)', () => {
     const t = await getDoc(doc(as('bob'), 'projects/P/tasks/t99'));
     expect(t.get('priority')).toBe('low');
     expect(t.get('tagIds')).toEqual(['g2', 'g3']);
-    expect([t.get('dueAt'), t.get('dueDate'), t.get('recurrence')]).toEqual([null, null, null]);
+    expect([t.get('dueAt'), t.get('dueDate')]).toEqual([null, null]);
+    // KD-86: the date and the repeat no longer go together.
+    expect(t.get('recurrence')).not.toBeNull();
   });
 
   it('takes them from an assignee outside the project, but not what stops a repeat', async () => {

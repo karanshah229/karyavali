@@ -65,8 +65,6 @@ export const fr: Translation<BulkStrings> = {
     due: 'Modifier l’échéance de {n} tâches sur {m} ?',
     priority: 'Modifier la priorité de {n} tâches sur {m} ?',
     tags: 'Modifier les tags de {n} tâches sur {m} ?',
-    dueAll: 'Retirer l’échéance de {n} tâches ?',
-    dueAllOne: 'Retirer l’échéance de {n} tâche ?',
     statusConfirm: 'Modifier',
     cancel: 'Annuler',
   },
@@ -110,10 +108,8 @@ export const fr: Translation<BulkStrings> = {
     too_many_peopleOne: '{n} est ignorée : elle aurait plus de 10 personnes.',
     no_due_date: '{n} sont ignorées : elles n’ont pas d’échéance.',
     no_due_dateOne: '{n} est ignorée : elle n’a pas d’échéance.',
-    repeats:
-      '{n} sont ignorées : elles se répètent, et seuls les propriétaires et les membres peuvent retirer leur échéance.',
-    repeatsOne:
-      '{n} est ignorée : elle se répète, et seuls les propriétaires et les membres peuvent retirer son échéance.',
+    repeats: "{n} sont ignorées : les tâches qui se répètent n'ont pas d'échéance.",
+    repeatsOne: "{n} est ignorée : les tâches qui se répètent n'ont pas d'échéance.",
     members_only:
       '{n} sont ignorées : seuls les propriétaires et les membres de leur projet peuvent les déplacer.',
     members_onlyOne:
@@ -137,8 +133,6 @@ export const fr: Translation<BulkStrings> = {
     photo_ownerOne:
       "1 est ignorée : elle nécessite une photo, donc seuls la personne qui l'a créée ou le propriétaire peuvent la déplacer vers un autre projet.",
   },
-  stopsRepeat: '{n} se répètent. Sans échéance, elles ne se répètent plus.',
-  stopsRepeatOne: '{n} se répète. Sans échéance, elle ne se répète plus.',
   keepTime: 'Les tâches qui ont une heure la gardent.',
   moveDays: 'Décaler de plusieurs jours',
   moveDaysNote: 'Chaque tâche garde son heure.',

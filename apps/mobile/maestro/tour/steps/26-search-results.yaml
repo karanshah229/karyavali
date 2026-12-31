@@ -12,6 +12,27 @@ appId: com.karyavali.app
           notVisible:
             id: 'repeat.screen'
           timeout: 10000
+# Puts "Water the plants" back as step 253 found it.
+- runFlow:
+    when:
+      visible:
+        id: 'task.next-repeat'
+    commands:
+      - tapOn:
+          id: 'task.repeat-row'
+      - tapOn:
+          id: 'repeat.option-never'
+      - extendedWaitUntil:
+          notVisible:
+            id: 'task.next-repeat'
+          timeout: 20000
+      - tapOn:
+          id: 'task.circle'
+      - extendedWaitUntil:
+          visible:
+            id: 'task.repeat-row'
+            text: 'Repeat, Never'
+          timeout: 20000
 - back
 - back
 - tapOn: 'Search'

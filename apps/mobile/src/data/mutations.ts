@@ -351,8 +351,6 @@ export type TaskPatch = {
   startAt?: number | null;
   startHasTime?: boolean;
   completionMode?: CompletionMode;
-  /** M3: the task repeats, so removing its due date also stops the repeat (12A.14). */
-  repeating?: boolean;
 };
 
 /**

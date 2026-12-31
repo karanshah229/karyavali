@@ -7,13 +7,17 @@ import {
   buildRecurrence,
   dateOnlyInstantMs,
   dueParts,
+  parseYmd,
   ordinal,
   presetRule,
   recurrenceSummary,
   RECURRENCE_LIMITS,
+  stillRepeats,
   weekdayOf,
   weekOfMonth,
   WEEKDAYS,
+  ymdKey,
+  zonedYmd,
   type DueInfo,
   type Recurrence,
   type RecurrenceRule,
@@ -21,7 +25,7 @@ import {
   type Weekday,
 } from '@karyavali/shared';
 
-import { localDayKey } from '@/data/dates';
+import { localDayKey, localNoonOfDay } from '@/data/dates';
 import { millis } from '@/data/mappers';
 import type { TaskDoc } from '@/data/types';
 import { fmt, getLocale, plural } from '@/i18n';
@@ -29,6 +33,16 @@ import { deviceFirstWeekday } from '@/lib/device-calendar';
 import { deviceClock } from '@/lib/device-clock';
 
 import { m3Strings as M } from '../m3-strings';
+import { dayDiff, formatDateSpoken } from './dates';
+
+/**
+ * The task's repeat, or null when it doesn't repeat. A task whose next one exists, or that was the
+ * last one, keeps its `recurrence` but doesn't repeat any more, also when it is reopened. KD-86: what
+ * repeats has no due date.
+ */
+export function repeatOf(task: Pick<TaskDoc, 'kind' | 'recurrence'>): Recurrence | null {
+  return task.kind !== 'mirror' && stillRepeats(task.recurrence) ? (task.recurrence ?? null) : null;
+}
 
 /** The zone a new repeat is counted in: this phone's (A68). */
 export function repeatTimeZone(): string {
@@ -42,11 +56,19 @@ export function dueInfoFromLocal(valueMs: number, hasTime: boolean): DueInfo {
   return { dueAtMs: dateOnlyInstantMs(day), dueHasTime: false, dueDate: day };
 }
 
-/** The stored due date of a task as DueInfo, or null. */
-export function dueInfoOf(task: Pick<TaskDoc, 'dueAt' | 'dueHasTime' | 'dueDate'>): DueInfo | null {
-  const ms = millis(task.dueAt ?? null);
-  if (ms == null) return null;
-  return { dueAtMs: ms, dueHasTime: task.dueHasTime === true, dueDate: task.dueDate ?? null };
+/**
+ * The day a repeat counts from and its choices are named after ("Every week on Friday"): the due
+ * date that goes away, else the day the repeat stands for, else today.
+ */
+export function repeatFrom(
+  due: { ms: number; hasTime: boolean } | null,
+  current: Recurrence | null,
+  nowMs: number,
+): DueInfo {
+  if (due) return dueInfoFromLocal(due.ms, due.hasTime);
+  const on = parseYmd(current?.anchor.on);
+  if (on) return { dueAtMs: dateOnlyInstantMs(on), dueHasTime: false, dueDate: ymdKey(on) };
+  return dueInfoFromLocal(nowMs, false);
 }
 
 type FixedPreset = Exclude<RepeatPreset, 'never' | 'custom'>;
@@ -73,7 +95,7 @@ export function repeatSummary(r: Parameters<typeof recurrenceSummary>[0]): strin
 
 const lowerFirst = (s: string) => (s ? s[0]?.toLowerCase() + s.slice(1) : s);
 
-/** "Repeats every week on Friday" (T3 line under Due date, T22 summary). */
+/** "Repeats every week on Friday" (T22 summary; spoken where a task has no due date). */
 export function repeatsLine(r: Parameters<typeof recurrenceSummary>[0]): string {
   return fmt(M.repeat.repeatsLine, { rule: lowerFirst(repeatSummary(r)) });
 }
@@ -84,24 +106,56 @@ export function repeatIconLabel(r: Pick<Recurrence, 'freq'>): string {
 }
 
 /**
- * A repeat to store, keeping the series bookkeeping of the current one (changing a repeat stays in
- * the same series; a new one starts with this task).
+ * "Next one appears tomorrow", on a finished repeating task until the next one is there. Null while
+ * the server has not planned it.
+ */
+export function nextAppears(
+  task: Pick<TaskDoc, 'kind' | 'recurrence' | 'nextRepeatAt'>,
+  nowMs: number,
+): string | null {
+  const rec = repeatOf(task);
+  const at = millis(task.nextRepeatAt ?? null);
+  if (!rec || at == null) return null;
+  // The day in the repeat's zone, wherever this phone is.
+  const day = localNoonOfDay(ymdKey(zonedYmd(at, rec.tz))) ?? at;
+  const days = dayDiff(nowMs, day);
+  if (days <= 0) return M.repeat.nextToday;
+  if (days === 1) return M.repeat.nextTomorrow;
+  return fmt(M.repeat.nextOn, { date: formatDateSpoken(day, nowMs) });
+}
+
+/**
+ * A repeat to store, for a task without a due date (KD-86). Changing a repeat stays in its series. A
+ * new one gets a series of its own: the task may have had a repeat before, and the tasks of a series
+ * have fixed ids, so its next one could be there already.
  */
 export function recurrenceFor(input: {
   rule: RecurrenceRule;
   due: DueInfo;
   taskId: string;
   current: Recurrence | null | undefined;
+  nowMs: number;
 }): Recurrence {
   const cur = input.current ?? null;
   return buildRecurrence({
     rule: input.rule,
     due: input.due,
-    seriesId: cur?.seriesId ?? input.taskId,
+    seriesId: cur?.seriesId ?? `${input.taskId}_${input.nowMs.toString(36)}`,
     index: cur?.index ?? 0,
     previousTaskId: cur?.previousTaskId ?? null,
     previousShortId: cur?.previousShortId ?? null,
+    withoutDue: true,
   });
+}
+
+/** The same schedule with another "Count from", or only without the due date: its days stay as set. */
+export function sameSchedule(
+  current: Recurrence,
+  due: DueInfo,
+  basis: Recurrence['basis'] = current.basis,
+): Recurrence {
+  const on = ymdKey(dueParts(due, current.tz).date);
+  return { ...current, basis, anchor: { ...current.anchor, on } };
 }
 
 // ---------------------------------------------------------------- T22 draft

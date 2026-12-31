@@ -9,6 +9,7 @@ import {
   parseYmd,
   recurrenceRuleOf,
   repeatDayStart,
+  setRepeat,
   stillRepeats,
   ymdKey,
   type Recurrence,
@@ -170,4 +171,19 @@ it('says whether finishing brings a next one', () => {
   expect(stillRepeats({ ...r, nextTaskId: 'T_r1' })).toBe(false);
   expect(stillRepeats({ ...r, lastOne: true })).toBe(false);
   expect(stillRepeats(null)).toBe(false);
+});
+
+describe('setting a repeat', () => {
+  it('takes the due date off in the same write; the schedule keeps its day', () => {
+    const friday = repeat('2027-01-01', { freq: 'weekly', byWeekday: ['fri'] });
+    expect(setRepeat('a', friday, 0)).toEqual({
+      recurrence: friday,
+      dueAt: null,
+      dueHasTime: false,
+      dueDate: null,
+      updatedAt: 0,
+      lastModifiedBy: 'a',
+    });
+    expect(friday.anchor).toMatchObject({ on: '2027-01-01', weekday: 'fri' });
+  });
 });

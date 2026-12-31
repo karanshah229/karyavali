@@ -122,8 +122,7 @@ export function useChangeDue() {
       kind: 'due',
       valueMs: taskDueMs(task),
       hasTime: task.dueHasTime === true,
-      repeats: !!task.recurrence,
-      // KD-77: only an Owner or Member may stop the repeat, which removing the date does.
+      // KD-77: a task that repeated before; removing its date is for Owners and Members.
       keepDate: !!task.recurrence && !canEdit,
     });
   };

@@ -184,6 +184,7 @@ jest.mock('@/data', () => ({
   },
   createTag: jest.fn(() => 'newTag'),
   updateTask: jest.fn(),
+  setTaskRepeat: jest.fn(),
   setStatus: jest.fn(),
   toggleComplete: jest.fn(),
   createSubtask: jest.fn(() => 'sub1'),
@@ -1079,7 +1080,7 @@ describe('TaskDetailScreen M3 (mobile-m3-task)', () => {
     ends: { type: 'never' as const, on: null, count: null },
     basis: 'due' as const,
     tz: 'Asia/Kolkata',
-    anchor: { day: 4, month: 12, week: 1, weekday: 'fri' as const, time: null },
+    anchor: { day: 4, month: 12, week: 1, weekday: 'fri' as const, time: null, on: '2026-12-04' },
     seriesId: 't1',
     index: 0,
     nextTaskId: null,
@@ -1088,7 +1089,7 @@ describe('TaskDetailScreen M3 (mobile-m3-task)', () => {
     previousShortId: null,
   };
 
-  const friday = { dueAt: ts(Date.UTC(2026, 11, 4, 12)), dueDate: '2026-12-04' };
+  const friday = { dueAt: ts(new Date(2026, 11, 4, 12).getTime()), dueDate: '2026-12-04' };
 
   it('shows Time spent once logged', async () => {
     setup({ timeLoggedMinutes: 90 });
@@ -1098,16 +1099,80 @@ describe('TaskDetailScreen M3 (mobile-m3-task)', () => {
   });
 
   it('shows Repeat in a row of its own; it opens the choices (KD-86)', async () => {
-    setup({ recurrence: rec, ...friday });
+    setup({ recurrence: rec });
     await render(<Screen />);
     expect(screen.getByTestId(TestIds.repeat.taskRow)).toHaveTextContent(
       /^Repeat\s*Every week on Friday$/,
     );
     expect(screen.getByLabelText('Repeat, Every week on Friday')).toBeEnabled();
-    expect(screen.getByTestId(TestIds.task.dueRow)).not.toHaveTextContent(/week|Repeat/);
+    // A repeating task has no due date.
+    expect(screen.queryByTestId(TestIds.task.dueRow)).toBeNull();
     await fireEvent.press(screen.getByTestId(TestIds.repeat.taskRow));
     expect(screen.getByTestId(TestIds.repeat.option('weekly'))).toBeChecked();
     expect(screen.queryByTestId(TestIds.datePicker.sheet)).toBeNull();
+  });
+
+  it('a repeat and the due date going are one write (KD-86)', async () => {
+    setup({ ...friday, fromCache: true });
+    await render(<Screen />);
+    await fireEvent.press(screen.getByTestId(TestIds.repeat.taskRow));
+    await fireEvent.press(screen.getByTestId(TestIds.repeat.option('weekly')));
+    expect(m.setTaskRepeat).toHaveBeenCalledTimes(1);
+    expect(m.setTaskRepeat).toHaveBeenCalledWith(
+      'home',
+      't1',
+      expect.objectContaining({
+        byWeekday: ['fri'],
+        anchor: expect.objectContaining({ on: '2026-12-04' }),
+      }),
+    );
+    expect(m.updateTask).not.toHaveBeenCalled();
+    // Until it syncs, History has the due date that went.
+    expect(useLocalChanges.getState().byTask[taskKey('home', 't1')]).toEqual([
+      expect.objectContaining({ type: 'field_changed', field: 'dueAt', new: null }),
+    ]);
+  });
+
+  it('a date from before KD-86 stays readable, and is not changed', async () => {
+    setup({ recurrence: rec, ...friday });
+    await render(<Screen />);
+    expect(screen.getByTestId(TestIds.task.dueRow)).toBeDisabled();
+    expect(screen.getByTestId(TestIds.repeat.taskRow)).toBeEnabled();
+  });
+
+  it('a task whose next one is there can repeat again, and has its due date back', async () => {
+    setup({ recurrence: { ...rec, nextTaskId: 't1_r1' } });
+    await render(<Screen />);
+    expect(screen.getByLabelText('Repeat, Never')).toBeEnabled();
+    expect(screen.getByTestId(TestIds.task.dueRow)).toBeEnabled();
+  });
+
+  it('a done task says when the next one appears; its repeat can be stopped', async () => {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1);
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    setup({
+      statusCategory: 'done',
+      recurrence: { ...rec, tz },
+      nextRepeatAt: ts(tomorrow.getTime()),
+    } as never);
+    await render(<Screen />);
+    expect(screen.getByTestId(TestIds.repeat.nextWaiting)).toHaveTextContent(
+      'Next one appears tomorrow',
+    );
+    expect(screen.queryByTestId(TestIds.task.dueRow)).toBeNull();
+    await fireEvent.press(screen.getByTestId(TestIds.repeat.taskRow));
+    await fireEvent.press(screen.getByTestId(TestIds.repeat.option('never')));
+    expect(m.setTaskRepeat).toHaveBeenCalledWith('home', 't1', null);
+  });
+
+  it('finished offline: the next one is planned later', async () => {
+    setup({ statusCategory: 'done', recurrence: rec, pending: true });
+    await render(<Screen />);
+    expect(screen.getByTestId(TestIds.repeat.nextWaiting)).toHaveTextContent(
+      "Next one is planned when you're online.",
+    );
   });
 
   it('a task that does not repeat says "Never"; Add details has no Repeat', async () => {
@@ -1127,12 +1192,12 @@ describe('TaskDetailScreen M3 (mobile-m3-task)', () => {
     expect(screen.getByTestId(TestIds.timeSpent.addDetails)).toBeOnTheScreen();
     await view.unmount();
 
-    setup({ assigneeIds: ['me'], recurrence: rec, ...friday }, { role: 'viewer' });
+    setup({ assigneeIds: ['me'], recurrence: rec }, { role: 'viewer' });
     await render(<Screen />);
     expect(screen.getByLabelText('Repeat, Every week on Friday')).toBeDisabled();
   });
 
-  it('a done task has no Repeat row', async () => {
+  it('a done task that was the last one has no Repeat row', async () => {
     setup({ statusCategory: 'done', recurrence: { ...rec, lastOne: true }, ...friday });
     await render(<Screen />);
     expect(screen.getByTestId(TestIds.task.dueRow)).toBeOnTheScreen();

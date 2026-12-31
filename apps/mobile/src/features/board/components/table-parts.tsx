@@ -1,5 +1,12 @@
 import * as Haptics from 'expo-haptics';
-import { ArrowDown, ArrowUp, CalendarX, Layers, SlidersHorizontal } from 'lucide-react-native';
+import {
+  ArrowDown,
+  ArrowUp,
+  CalendarX,
+  Layers,
+  Repeat,
+  SlidersHorizontal,
+} from 'lucide-react-native';
 import * as React from 'react';
 import {
   Pressable,
@@ -23,6 +30,7 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import type { TaskDoc } from '@/data';
 import { BKS, selectionKey, SelectTick, tickedProps, useTicked } from '@/features/bulk/rows';
+import { repeatOf } from '@/features/tasks/domain/repeat';
 import { useLayout } from '@/hooks/use-layout';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { holdInputProps, withShift } from '@/lib/pointer-input';
@@ -312,9 +320,13 @@ export function RowCells({
             {c === 'due' && cell.tone === 'destructive' ? (
               <Icon as={CalendarX} size="sm" className="text-destructive" />
             ) : null}
+            {cell.repeats ? (
+              <Icon as={Repeat} size="sm" className="shrink-0 text-muted-foreground" />
+            ) : null}
             <Text
               variant="footnote"
-              numberOfLines={largeText ? 2 : 1}
+              // "Every week on Monday" needs two.
+              numberOfLines={largeText || cell.repeats ? 2 : 1}
               className={cn(
                 'shrink',
                 cell.tone === 'destructive' && 'text-destructive',
@@ -353,7 +365,7 @@ export function FrozenCell({
   const linked = task.kind === 'mirror';
   const done = task.statusCategory === 'done';
   const live = !task.archived;
-  // Row actions (12A.10); Linked tasks: no Complete, no due date (12A.6).
+  // Row actions (12A.10); Linked tasks: no Complete, no due date (12A.6); repeating: no due date.
   const actions =
     ticked !== null
       ? [{ name: 'activate', label: BKS.select }]
@@ -371,7 +383,7 @@ export function FrozenCell({
           ...(canChange && live ? [{ name: 'status', label: LS.table.actions.status }] : []),
           ...(canChange && live && !linked
             ? [
-                { name: 'due', label: LS.table.actions.due },
+                ...(repeatOf(task) ? [] : [{ name: 'due', label: LS.table.actions.due }]),
                 { name: 'priority', label: LS.table.actions.priority },
                 { name: 'assignees', label: LS.table.actions.assignees },
               ]

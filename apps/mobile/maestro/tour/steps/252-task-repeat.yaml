@@ -1,5 +1,5 @@
-# Tour step (KD-86): the Repeat sheet of "Water the plants", opened from the Repeat row under Due
-# date. The next step closes it.
+# Tour step (KD-86): the Repeat sheet of "Water the plants", opened from the Repeat row. The next
+# step chooses there.
 appId: com.karyavali.app
 ---
 # Closes the Add details menu step 2512 left open.

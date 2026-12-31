@@ -297,7 +297,10 @@ export interface HistoryMeta {
   recurrence_changed: { summary: string };
   /** reason `due_cleared`: the due date was removed (12A.14). */
   recurrence_stopped: { reason?: 'due_cleared' } | null;
-  /** On the completed task: "Next one created: {ID}, due {date}" or "This was the last one" (last). */
+  /**
+   * On the completed task: "Next one created: {ID}", with ", due {date}" if it has one (KD-86), or
+   * "This was the last one" (last).
+   */
   recurrence_spawned:
     | {
         last?: false;
@@ -484,7 +487,7 @@ export type M2HistorySentenceKey = keyof typeof M2_HISTORY_SENTENCES;
  * | link_removed clones     | both            | link_removed_clones / _cloned_by      |
  * | time_*                  | task            | time_logged(_date) / time_edited / time_deleted |
  * | recurrence_*            | task            | recurrence_set / _changed / _stopped  |
- * | recurrence_spawned      | completed task  | recurrence_spawned / _last            |
+ * | recurrence_spawned      | completed task  | recurrence_spawned / _no_due / _last  |
  * | created_from_recurrence | new task        | created_from_recurrence               |
  */
 export const M3_HISTORY_SENTENCES = {
@@ -514,6 +517,7 @@ export const M3_HISTORY_SENTENCES = {
   recurrence_changed: '{actor} changed the repeat to {rule}',
   recurrence_stopped: '{actor} stopped the repeat',
   recurrence_spawned: 'Next one created: {id}, due {date}',
+  recurrence_spawned_no_due: 'Next one created: {id}',
   recurrence_spawned_last: 'This was the last one',
   created_from_recurrence: 'Created as the next one after {id}',
 } as const;

@@ -721,6 +721,11 @@ describe('M3 sentences (16.3)', () => {
     expect(text({ type: 'recurrence_set', meta: { summary: 'every day' } })).toBe(
       'You set this to repeat every day',
     );
+    const spawned = (meta: object) =>
+      text({ type: 'recurrence_spawned', actorId: null, meta: { nextTaskId: 'n', ...meta } });
+    expect(spawned({ dueDate: '2026-12-08' })).toMatch(/^Next one created: .*, due .*8/);
+    // KD-86: a repeating task has no due date.
+    expect(spawned({ dueDate: null, dueAtMs: null })).toMatch(/^Next one created: (?!.*due)/);
     expect(text({ type: 'recurrence_spawned', actorId: null, meta: { last: true } })).toBe(
       'This was the last one',
     );

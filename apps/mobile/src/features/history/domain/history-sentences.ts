@@ -354,18 +354,17 @@ function m3Bodies(e: HistoryEvent, ctx: SentenceContext): Body[] | null {
       return [{ parts: m3(e.type, { rule: repeatRule(e) }) }];
     case 'recurrence_stopped':
       return [{ parts: m3('recurrence_stopped', {}) }];
-    case 'recurrence_spawned':
+    case 'recurrence_spawned': {
       if (e.meta?.last === true)
         return [{ parts: m3('recurrence_spawned_last', {}), noActor: true }];
-      return [
-        {
-          parts: m3('recurrence_spawned', {
-            id: ctx.taskLabel?.(metaString(e, 'nextTaskId') ?? '') ?? '',
-            date: shortDate(metaString(e, 'dueDate'), metaNumber(e, 'dueAtMs'), ctx.nowMs),
-          }),
-          noActor: true,
-        },
-      ];
+      const id = ctx.taskLabel?.(metaString(e, 'nextTaskId') ?? '') ?? '';
+      const date = shortDate(metaString(e, 'dueDate'), metaNumber(e, 'dueAtMs'), ctx.nowMs);
+      // KD-86: a repeating task has no due date.
+      const parts = date
+        ? m3('recurrence_spawned', { id, date })
+        : m3('recurrence_spawned_no_due', { id });
+      return [{ parts, noActor: true }];
+    }
     case 'created_from_recurrence':
       return [
         {

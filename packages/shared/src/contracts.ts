@@ -541,11 +541,6 @@ export interface TaskEdits<TS> {
   startHasTime?: boolean;
   startDate?: string | null;
   completionMode?: CompletionMode;
-  /**
-   * M3: the task repeats. Removing its due date (`dueAt: null`) then also
-   * stops the repeat (`recurrence: null`; 12A.14).
-   */
-  repeating?: boolean;
 }
 
 /** Field edits from task detail / pickers (T3, T5–T7, T9). Only the given fields are written. */
@@ -570,7 +565,6 @@ export function editTask<TS = ServerTimeMarker>(
     f.dueAt = edits.dueAt;
     f.dueHasTime = edits.dueAt !== null && edits.dueHasTime === true;
     f.dueDate = floatingInput(edits.dueAt, edits.dueHasTime, edits.dueDate);
-    if (edits.dueAt === null && edits.repeating) f.recurrence = null;
   } else if (edits.dueHasTime !== undefined) f.dueHasTime = edits.dueHasTime;
   if (edits.startAt !== undefined) {
     f.startAt = edits.startAt;

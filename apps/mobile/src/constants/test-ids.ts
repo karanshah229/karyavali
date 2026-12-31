@@ -1173,12 +1173,12 @@ export const TestIds = {
   },
   /** M3: T21 Repeat and T22 Custom repeat (12A.14), the T3 Repeat row (KD-86) and "Next one" line. */
   repeat: {
-    stopsNote: 'date-picker.repeat-stops-note',
+    keepDateNote: 'date-picker.keep-date-note',
     screen: 'repeat.screen',
     option: (key: 'never' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly' | 'custom') =>
       `repeat.option-${key}`,
     basis: (key: 'due' | 'completion') => `repeat.basis-${key}`,
-    setsTodayNote: 'repeat.sets-today-note',
+    removesDueNote: 'repeat.removes-due-note',
     done: 'repeat.done',
     customScreen: 'repeat-custom.screen',
     customSummary: 'repeat-custom.summary',
@@ -1195,6 +1195,7 @@ export const TestIds = {
     customBack: 'repeat-custom.back',
     taskRow: 'task.repeat-row',
     nextOccurrence: 'task.next-occurrence',
+    nextWaiting: 'task.next-repeat',
     cardIcon: 'card.repeat-icon',
   },
   /** M3: presence pill in the T3 nav bar (12A.16). */

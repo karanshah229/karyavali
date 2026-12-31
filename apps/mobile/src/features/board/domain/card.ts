@@ -9,7 +9,12 @@ import {
 import { formatDueDate, isDueToday, isOverdue, taskDueMs } from '@/data/dates';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
 import { waitingWords } from '@/features/tasks/domain/approver';
-import { m3Strings as M3 } from '@/features/tasks/m3-strings';
+import {
+  repeatIconLabel,
+  repeatOf,
+  repeatsLine,
+  repeatSummary,
+} from '@/features/tasks/domain/repeat';
 import { fmt } from '@/i18n';
 
 import { BS } from '../strings';
@@ -37,6 +42,8 @@ export type CardInfo = {
   priority: TaskDoc['priority'];
   /** `repeats`: M3 spoken label of the repeat icon ("Repeats weekly"), null when it doesn't repeat. */
   due: { label: string; overdue: boolean; today: boolean; repeats?: string | null } | null;
+  /** KD-86: "Every day", with the repeat icon, where a repeating task has no due date. */
+  repeat?: string | null;
   subtasks: { done: number; total: number } | null;
   checklist: { done: number; total: number } | null;
   tags: CardTag[];
@@ -102,6 +109,7 @@ export function cardInfo(task: TaskDoc, ctx: CardContext): CardInfo {
   if (task.kind === 'mirror') return linkedCardInfo(task, ctx, statusName);
   const shortId = shortTaskId(ctx.projectKey, task.number);
   const dueMs = taskDueMs(task);
+  const repeating = task.statusCategory === 'done' ? null : repeatOf(task);
   const due =
     dueMs == null
       ? null
@@ -109,10 +117,7 @@ export function cardInfo(task: TaskDoc, ctx: CardContext): CardInfo {
           label: formatDueDate(dueMs, ctx.nowMs),
           overdue: task.statusCategory !== 'done' && isOverdue(dueMs, task.dueHasTime, ctx.nowMs),
           today: isDueToday(dueMs, ctx.nowMs),
-          repeats:
-            task.recurrence && task.statusCategory !== 'done'
-              ? fmt(M3.repeat.spokenIcon, { freq: M3.repeat.freqWords[task.recurrence.freq] ?? '' })
-              : null,
+          repeats: repeating ? repeatIconLabel(repeating) : null,
         };
   // M2: the server keeps subtaskCount / subtaskDoneCount on the parent; fall back to children.
   const kids = ctx.children.get(task.id) ?? [];
@@ -152,7 +157,7 @@ export function cardInfo(task: TaskDoc, ctx: CardContext): CardInfo {
     due
       ? `${fmt(BS.card.due, { date: due.label })}${due.overdue ? `, ${BS.card.overdue}` : ''}`
       : null,
-    due?.repeats ?? null,
+    due ? due.repeats : repeating ? repeatsLine(repeating) : null,
     task.priority ? fmt(BS.card.priority, { priority: BS.priority[task.priority] }) : null,
     waiting,
     blocked ? BS.card.blocked : null,
@@ -177,6 +182,7 @@ export function cardInfo(task: TaskDoc, ctx: CardContext): CardInfo {
     pinned,
     priority: task.priority ?? null,
     due,
+    repeat: !due && repeating ? repeatSummary(repeating) : null,
     subtasks,
     checklist,
     tags: allTags.slice(0, MAX_TAGS),

@@ -286,6 +286,7 @@ const SCREENS = {
   },
   'task-add-details': then(openTask, 'Add details'),
   'task-due': then(openTask, /^Due/),
+  'task-repeat': then(openTask, /^Repeat/),
   'task-move': then(openTask, /^Project:/),
   // T9 notes editor with the Heading row (H1–H4) open (KD-11).
   'task-notes': async (page) => {

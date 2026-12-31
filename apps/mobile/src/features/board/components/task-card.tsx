@@ -98,9 +98,22 @@ export function TaskMeta({
           </Text>
           {info.due.repeats ? (
             <View testID={TestIds.repeat.cardIcon} accessibilityLabel={info.due.repeats}>
-              <Icon as={Repeat} size="sm" scaleWithText className="text-muted-foreground" />
+              <Icon
+                as={Repeat}
+                size="sm"
+                scaleWithText
+                className="shrink-0 text-muted-foreground"
+              />
             </View>
           ) : null}
+        </View>
+      ) : null}
+      {info.repeat ? (
+        <View testID={TestIds.repeat.cardIcon} className="max-w-full flex-row items-center gap-1">
+          <Icon as={Repeat} size="sm" scaleWithText className="shrink-0 text-muted-foreground" />
+          <Text variant="footnote" className="shrink text-muted-foreground">
+            {info.repeat}
+          </Text>
         </View>
       ) : null}
       {info.subtasks ? (

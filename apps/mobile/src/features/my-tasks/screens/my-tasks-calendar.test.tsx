@@ -330,7 +330,8 @@ it('lifts only a row I may change, and asks for my role only where that decides'
 });
 
 it('changes the date without dragging: "Change due date" in the menu of the row', async () => {
-  const recurrence = { freq: 'weekly' } as never;
+  // It repeated: its next one is there.
+  const recurrence = { freq: 'weekly', seriesId: 'r', nextTaskId: 'r_r1' } as never;
   show([makeTask({ id: 'r', projectId: 'work', recurrence })]);
   useMyRoles.mockReturnValue(new Map([['work', 'viewer']]));
   await render(<MyTasksScreen />);
@@ -338,12 +339,11 @@ it('changes the date without dragging: "Change due date" in the menu of the row'
   expect(row.props.accessibilityActions).toContainEqual({ name: 'due', label: 'Change due date' });
   await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'due' } });
   await fireEvent.press(screen.getByTestId(T.changeDue));
-  // Assigned to me as a Viewer: I may move the date but not stop the repeat (KD-77).
+  // Assigned to me as a Viewer: I may move the date, not take it off (KD-77).
   expect(mockPresent).toHaveBeenCalledWith({
     kind: 'due',
     valueMs: noon(today),
     hasTime: false,
-    repeats: true,
     keepDate: true,
   });
   await act(async () => mockDueSheet.apply?.('due', noon(otherDay), false));
@@ -354,6 +354,16 @@ it('changes the date without dragging: "Change due date" in the menu of the row'
     false,
     noon(today),
   );
+});
+
+it('a repeating task keeps its place: no dragging, no "Change due date" (KD-86)', async () => {
+  const recurrence = { freq: 'weekly', byWeekday: ['fri'], seriesId: 'r' } as never;
+  show([makeTask({ id: 'r', projectId: 'home', recurrence })]);
+  await render(<MyTasksScreen />);
+  expect(gestures(T.row('r')).pan?.enabled).toBe(false);
+  await hold(T.row('r'));
+  expect(screen.getByTestId(TestIds.taskMenu.open)).toBeOnTheScreen();
+  expect(screen.queryByTestId(T.changeDue)).toBeNull();
 });
 
 it('"Add task" and "+" use the chosen day', async () => {

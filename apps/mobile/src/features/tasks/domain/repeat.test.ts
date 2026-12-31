@@ -1,4 +1,4 @@
-import { buildRecurrence, presetRule, type DueInfo } from '@karyavali/shared';
+import { buildRecurrence, presetRule, type DueInfo, type Recurrence } from '@karyavali/shared';
 
 import {
   clampInterval,
@@ -6,14 +6,18 @@ import {
   draftSummary,
   dueInfoFromLocal,
   monthOptionLabels,
+  nextAppears,
   presetLabel,
   recurrenceFor,
+  repeatFrom,
   repeatIconLabel,
+  repeatOf,
   repeatsLine,
   ruleFromDraft,
   toggleWeekday,
   weekdayOrder,
 } from './repeat';
+import { makeTask, ts } from '../__fixtures__/tasks';
 
 const TZ = 'Asia/Kolkata';
 const day = (key: string): DueInfo => {
@@ -57,8 +61,15 @@ describe('T21 labels from the due date', () => {
       due,
       taskId: 'task9',
       current: null,
+      nowMs: NOW,
     });
-    expect(first).toMatchObject({ seriesId: 'task9', index: 0, previousTaskId: null });
+    // A series of its own: `task9_r1` may be there from a repeat this task had before.
+    expect(first).toMatchObject({
+      seriesId: `task9_${NOW.toString(36)}`,
+      index: 0,
+      previousTaskId: null,
+      anchor: { on: '2026-12-05' },
+    });
     const changed = recurrenceFor({
       rule: presetRule('weekly', due, TZ),
       due,
@@ -70,6 +81,7 @@ describe('T21 labels from the due date', () => {
         previousTaskId: 'task9_r2',
         previousShortId: 'HOME-4',
       },
+      nowMs: NOW,
     });
     expect(changed).toMatchObject({
       freq: 'weekly',
@@ -78,6 +90,52 @@ describe('T21 labels from the due date', () => {
       previousTaskId: 'task9_r2',
       previousShortId: 'HOME-4',
     });
+  });
+});
+
+describe('a repeating task without a due date (KD-86)', () => {
+  const weekly = (over: Partial<Recurrence> = {}): Recurrence => ({
+    ...buildRecurrence({
+      rule: presetRule('weekly', day('2026-12-04'), TZ),
+      due: day('2026-12-04'),
+      seriesId: 't1',
+      withoutDue: true,
+    }),
+    ...over,
+  });
+
+  it('repeats only while a next one is to come', () => {
+    const rec = weekly();
+    expect(repeatOf(makeTask({ recurrence: rec }))).toBe(rec);
+    expect(repeatOf(makeTask({ recurrence: null }))).toBeNull();
+    expect(repeatOf(makeTask({ recurrence: weekly({ nextTaskId: 't1_r1' }) }))).toBeNull();
+    expect(repeatOf(makeTask({ recurrence: weekly({ lastOne: true }) }))).toBeNull();
+    expect(repeatOf(makeTask({ recurrence: rec, kind: 'mirror' }))).toBeNull();
+  });
+
+  it('counts from the due date, else from its own day, else from today', () => {
+    const now = new Date(2026, 11, 5, 9).getTime();
+    const due = { ms: new Date(2026, 11, 9, 12).getTime(), hasTime: false };
+    expect(repeatFrom(due, weekly(), now)).toEqual(day('2026-12-09'));
+    expect(repeatFrom(null, weekly(), now)).toEqual(day('2026-12-04'));
+    expect(repeatFrom(null, null, now)).toEqual(day('2026-12-05'));
+    // Written before the day was stored.
+    const old = weekly();
+    delete (old.anchor as { on?: string }).on;
+    expect(repeatFrom(null, old, now)).toEqual(day('2026-12-05'));
+  });
+
+  it('says when the next one appears', () => {
+    const now = new Date(2026, 11, 5, 9).getTime();
+    const at = (y: number, m: number, d: number) => ts(Date.UTC(y, m, d) - 5.5 * 3_600_000);
+    const says = (nextRepeatAt: unknown, rec = weekly()) =>
+      nextAppears(makeTask({ recurrence: rec, nextRepeatAt } as never), now);
+    expect(says(at(2026, 11, 5))).toBe('Next one appears today');
+    expect(says(at(2026, 11, 4))).toBe('Next one appears today');
+    expect(says(at(2026, 11, 6))).toBe('Next one appears tomorrow');
+    expect(says(at(2026, 11, 11))).toBe('Next one appears on Friday');
+    expect(says(null)).toBeNull();
+    expect(says(at(2026, 11, 6), weekly({ nextTaskId: 't1_r1' }))).toBeNull();
   });
 });
 

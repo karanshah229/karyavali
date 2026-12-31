@@ -23,7 +23,7 @@ import { CompletionCircle, PendingChip, WaitingMeta } from './task-bits';
 import { CS } from '../collab-strings';
 import { spokenList } from '../domain/collab-text';
 import { dueState, formatDate, formatDateSpoken } from '../domain/dates';
-import { m3Strings as M3 } from '../m3-strings';
+import { repeatIconLabel, repeatOf, repeatsLine, repeatSummary } from '../domain/repeat';
 import { taskStrings as T } from '../strings';
 
 import type { PersonView } from '../hooks/use-people-directory';
@@ -210,11 +210,10 @@ export const TaskRow = React.memo(function TaskRow({
   const checklistDone = checklist.filter((i) => i.done).length;
   const shownTags = tags.slice(0, 2);
   const moreTags = tags.length - shownTags.length;
-  // M3 (12A.14): repeat icon right after the due date; screen readers hear "Repeats weekly".
-  const repeats =
-    task.recurrence && !done
-      ? fmt(M3.repeat.spokenIcon, { freq: M3.repeat.freqWords[task.recurrence.freq] ?? '' })
-      : null;
+  // M3 (12A.14): the repeat icon with "Every day" where there is no due date (KD-86). Right after a
+  // due date from before that, the icon alone; screen readers hear "Repeats weekly".
+  const repeating = done ? null : repeatOf(task);
+  const repeats = repeating ? repeatIconLabel(repeating) : null;
 
   const label = [
     task.title,
@@ -223,7 +222,7 @@ export const TaskRow = React.memo(function TaskRow({
     due != null
       ? `${fmt(T.date.dueLabel, { value: formatDateSpoken(due, nowMs, hasTime) })}${state === 'overdue' ? `, ${T.detail.overdue.toLowerCase()}` : ''}`
       : null,
-    due != null ? repeats : null,
+    due != null ? repeats : repeating ? repeatsLine(repeating) : null,
     task.priority ? fmt(T.row.priority, { p: PRIORITY_META[task.priority].label }) : null,
     waiting,
     blocked ? CS.blocked.badge : null,
@@ -323,9 +322,17 @@ export const TaskRow = React.memo(function TaskRow({
             </Text>
             {repeats ? (
               <View testID={TestIds.repeat.cardIcon} accessibilityLabel={repeats}>
-                <Icon as={Repeat} size="sm" className="text-muted-foreground" />
+                <Icon as={Repeat} size="sm" className="shrink-0 text-muted-foreground" />
               </View>
             ) : null}
+          </View>
+        ) : null}
+        {due == null && repeating ? (
+          <View testID={TestIds.repeat.cardIcon} className="max-w-full flex-row items-center gap-1">
+            <Icon as={Repeat} size="sm" className="shrink-0 text-muted-foreground" />
+            <Text variant="footnote" className="shrink text-muted-foreground">
+              {repeatSummary(repeating)}
+            </Text>
           </View>
         ) : null}
         {checklist.length ? (

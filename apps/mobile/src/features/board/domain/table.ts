@@ -17,6 +17,7 @@ import { formatDueDate, isOverdue, taskDueHasTime, taskDueMs, taskStartMs } from
 import { millis } from '@/data/mappers';
 import type { TaskDoc } from '@/data/types';
 import { fieldDisplay } from '@/features/fields/domain/field-format';
+import { repeatOf, repeatsLine, repeatSummary } from '@/features/tasks/domain/repeat';
 import { formatDuration, spokenDuration } from '@/features/tasks/domain/time-spent';
 import { fmt, formatDate } from '@/i18n';
 
@@ -224,6 +225,8 @@ export type CellContext = {
 export type Cell = {
   text: string;
   tone?: 'destructive' | 'muted';
+  /** The repeat icon before the text (Due). */
+  repeats?: boolean;
   /** Spoken value for the row label (null = leave the column out). */
   spoken: string | null;
 };
@@ -263,7 +266,11 @@ export function tableCell(task: TaskDoc, column: TableColumn, ctx: CellContext):
     }
     case 'due': {
       const ms = taskDueMs(task);
-      if (ms == null) return EMPTY;
+      const repeating = task.statusCategory === 'done' ? null : repeatOf(task);
+      if (ms == null)
+        return repeating
+          ? { text: repeatSummary(repeating), spoken: repeatsLine(repeating), repeats: true }
+          : EMPTY;
       const label = formatDueDate(ms, ctx.nowMs);
       const overdue =
         task.statusCategory !== 'done' && isOverdue(ms, taskDueHasTime(task), ctx.nowMs);
@@ -271,6 +278,7 @@ export function tableCell(task: TaskDoc, column: TableColumn, ctx: CellContext):
         text: label,
         tone: overdue ? 'destructive' : undefined,
         spoken: overdue ? `${label}, ${LS.table.overdue}` : label,
+        repeats: !!repeating,
       };
     }
     case 'priority': {
@@ -391,11 +399,12 @@ export function tableRowLabel(
 
 /** Which cells open a picker (editors) rather than T3. Linked tasks: Status only. */
 export function editableCell(
-  task: Pick<TaskDoc, 'kind'>,
+  task: Pick<TaskDoc, 'kind' | 'recurrence'>,
   column: TableColumn,
 ): 'status' | 'due' | 'priority' | 'assignees' | 'tags' | null {
   if (linked(task)) return column === 'status' ? 'status' : null;
   if (fieldOfColumn(column)) return null;
+  if (column === 'due' && repeatOf(task)) return null;
   return column === 'status' ||
     column === 'due' ||
     column === 'priority' ||
