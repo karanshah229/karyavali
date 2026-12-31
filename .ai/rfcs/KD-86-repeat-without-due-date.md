@@ -1,6 +1,6 @@
 # KD-86 · Repeating tasks have no due date
 
-**Task:** KD-86 · **Status:** In progress · **Started:** 2026-12-26 · **PR:** [#77](https://github.com/karanshah229/karyavali/pull/77) (first draft) · **Approved:** 2026-12-30
+**Task:** KD-86 · **Status:** Released · **Started:** 2026-12-26 · **PR:** [#77](https://github.com/karanshah229/karyavali/pull/77) (first draft) · **Approved:** 2026-12-30
 
 **A task that repeats has no due date.** Choosing a repeat never sets one, and takes off the one there is. When you finish
 the task, the next one appears on its next day, not at once. It is never overdue. The dates of the tasks that repeat today
@@ -255,8 +255,8 @@ Calls made while building slice 3:
 | # | Subtask | Status | Released in | Notes |
 |---|---|---|---|---|
 | 1 | Repeat row | Released 2026-12-26 | commit fd3e0150 | |
-| 2 | Server | Released 2026-12-31 | commit 2575b45a | The job has not run on prod: it waits for slice 3 |
-| 3 | App | Built, not released | | No functions to deploy beyond slice 2: their bundle is the same with and without this slice. Then the job |
+| 2 | Server | Released 2026-12-31 | commit 2575b45a | |
+| 3 | App | Released 2026-12-31 | commit 08d707fd | No functions to deploy: their bundle is the same with and without this slice. The job ran on prod after it: 4 dates removed, kept for the undo |
 
 ## Changelog
 
@@ -266,3 +266,4 @@ Calls made while building slice 3:
 - 2026-12-30 · Slice 2 built. New against the draft: `nextRepeatFrom`, `dueBeforeRepeat`, the switch `_settings/repeats`,
   and the one-off job with its undo.
 - 2026-12-31 · Slice 3 built. Differences from section 7 are in section 8.
+- 2026-12-31 · Released, and the dates of the current repeating tasks removed.
