@@ -1,6 +1,6 @@
 # KD-87 · Photos, videos and voice notes: look and edit before adding
 
-**Task:** KD-87 · **Status:** In review (reworked 2026-12-29) · **Started:** 2026-12-26 · **PR:** [#78](https://github.com/karanshah229/karyavali/pull/78) · **Approved:** (date)
+**Task:** KD-87 · **Status:** Approved, slice 1 being built · **Started:** 2026-12-26 · **PR:** [#78](https://github.com/karanshah229/karyavali/pull/78) · **Approved:** 2026-12-31
 
 Choosing a photo or video opens it full screen first, with the tools in a bar at the top and one "Add" button. Voice
 notes are recorded, listened to and then added. Photos can go out over the air; voice notes and videos on the phone need
@@ -89,7 +89,7 @@ task needs a photo to finish (KD-91), that photo opens the same preview, and "Ad
 4. **Mute** removes the sound from the file. **Cover** picks the picture shown on the tile.
 5. "Add": the phone makes the video smaller first ("Preparing video… 40%", with Cancel), then it uploads.
 
-**Limit (question 1):** 2 minutes, made smaller to 720p, about 16 MB a minute. In the task a tile shows the cover picture,
+**Limit (question 1):** 2 minutes, made smaller to 720p, about 12 MB a minute. In the task a tile shows the cover picture,
 a play sign and the length. A tap plays it in the viewer.
 
 ### Voice note
@@ -100,7 +100,7 @@ a play sign and the length. A tap plays it in the viewer.
 3. After Stop: listen, then **Delete, Record again** or **Add**. Nobody else can hear it before "Add".
 4. In the task it is a row with play, a position bar and the length. Only one plays at a time.
 
-**Limit (question 1):** 5 minutes, about 0.5 MB a minute. A call, or leaving the app, pauses the recording and keeps it.
+**Limit (question 1):** 5 minutes, about 0.25 MB a minute. A call, or leaving the app, pauses the recording and keeps it.
 
 ### On the web
 
@@ -170,7 +170,7 @@ JavaScript only. Two things to know:
 ### Data, rules, Functions
 
 - **Attachment:** new optional `durationMs`; `thumbPath`, `width` and `height` also for video. No migration.
-- **Rules:** Firestore and Storage rules refuse `video/*` today. They will take `video/mp4` up to 40 MB; everything else
+- **Rules:** Firestore and Storage rules refuse `video/*` today. They will take `video/mp4` up to 30 MB; everything else
   stays at 10 MB. Voice notes already fit the Storage rules; `durationMs` must be added to the allowed fields.
 - **Functions:** none new. No video work on the server.
 - **Older apps** show a video or voice note as a file that opens in the phone's own player.
@@ -184,23 +184,99 @@ work in progress, so "Update ready" (KD-67) doesn't interrupt it.
 **The risk in slice 3.** `react-native-svg` leaves the photo out of the export, without an error, if it is no longer in
 memory. The slice starts with a trial on the Pixel, and the app checks the result before adding it.
 
+### Making everything smaller before the upload
+
+The owner, on approving: "Only ensure that we add compression to all types of media uploads so that our storage bill can be
+controlled. Use the same compression tricks and techniques whatsapp and other social media apps use".
+
+All of it happens on the phone or in the browser, before the upload, so it also saves mobile data. Files already on the
+server are not touched.
+
+**What is known about other apps.** "Source" means their published code or a page we read; the rest is marked.
+
+| App | Photo | Video | Voice | How we know |
+|---|---|---|---|---|
+| WhatsApp, standard | Longest side 1600 px, always saved again, camera and location data removed | 480p (HD: 720p) | Opus, one channel | Photo: a study of 2016. Video: press. Voice: Meta's page for business messages. **Its JPEG quality and bit rates are not published; every number for them is a guess** |
+| Signal, standard | 1600 px, JPEG 70, at most 1 MB, else the next smaller size (1024, 768, 512) | 480p at 1 Mbit/s; in some countries 720p at 1.5 to 2 | AAC 32 kbit/s, one channel | Source |
+| Telegram | 1280 px, JPEG 80, small thumbnail of 90 px | not checked | not checked | Source |
+
+**What the app did before, and the new targets:**
+
+| Media | Until now | New | Slice |
+|---|---|---|---|
+| Photo on a task or comment, photo that finishes a task | 2048 px, JPEG 80 | **1600 px, JPEG 75; above 400 KB again at 65, then 55** | 1 |
+| Screenshot or other PNG, also pasted | 2048 px, stays PNG | The smaller of JPEG as above and the original PNG | 1 |
+| Picture with transparent parts | 2048 px, PNG | Stays PNG, 1600 px; above 400 KB made smaller in steps, not under 1024 px | 1 |
+| Picture through "Choose file" | As a photo, but one that the phone gives no type for was uploaded **as it is, with its location** | As a photo, also without a type | 1 |
+| Small JPEG (fits, and at most 256 KB) | Saved again, so a little worse each time | **The same picture; only camera data and location are taken out** | 1 |
+| GIF | As it is, up to 10 MB | As it is, or it would stop moving; hidden data taken out | 1 |
+| Thumbnail (grid, card cover) | 512 px, JPEG 70 | 512 px, JPEG 60 | 1 |
+| Cover on a task | The photo itself | The same, so smaller with it | 1 |
+| Profile photo | 512 px, JPEG 80 | 400 px, JPEG 70 | 1 |
+| Project picture | There is none, only an icon and a colour | | |
+| Video | Refused | H.264, 720p at 1.5 Mbit/s, AAC 64 kbit/s, one channel; never more than the original has | 5, 6 |
+| Voice note | None | AAC 32 kbit/s, one channel | 4 |
+| Documents such as PDF | As they are | As they are: not media | |
+
+**Rules for every picture:**
+
+- Whichever is smaller is uploaded: the new file, or the original without its hidden data. An edited photo is always new, so
+  nothing that was cut off is in the file.
+- **Very wide or tall pictures** keep at least 720 px on the short side, up to 4096 px on the long one. A long screenshot of
+  1080 x 8000 would otherwise be 216 px wide and unreadable. Their limit in KB grows with the picture.
+- **Large photos** are read at the size that is needed, one after the other, and freed again, so ten photos of 50 megapixels
+  don't fill the memory.
+- If it can't be done, the photo is not uploaded: "{name} couldn't be prepared.", as before.
+
+**Why JPEG and not WebP.** WebP was about half the size again. But Safari can't write it, and it isn't known if WhatsApp takes
+one shared from the phone. JPEG opens everywhere. Later, WebP in our storage with a JPEG made for sharing could halve photos
+once more.
+
+**Measured on 2026-12-31** in Chrome, as the web app does it (the screenshots "before", thumbnails, 1280 px and WebP with the
+same encoders outside the browser). Android uses the same kind of JPEG encoder; not measured on the
+phone. KB per file:
+
+| Sample | Original | Before | New | Saved |
+|---|---|---|---|---|
+| Paper bill A4, 10 pt, 12 MP | 7,736 | 277 | 135 | 51% |
+| Paper bill A4, 8 pt, 12 MP | 7,719 | 268 | 128 | 52% |
+| Till receipt, 12 MP | 9,372 | 313 | 149 | 52% |
+| Six photos, 9 MP (average) | 4,009 | 189 | 92 | 51% |
+| Grass-like detail everywhere (worst case) | 5,349 | 1,073 | 453 (at JPEG 55) | 58% |
+| Five screenshots (average) | 208 | 251 | 92 | 63% |
+| Thumbnails (average) | | 16 | 14 | 15% |
+
+The bills are drawn and then blurred, tilted and given camera noise; the photos are the wallpapers that come with Windows,
+with noise added. Real phone photos can have more detail, so the tables below count with 250 KB per photo, about twice what was
+measured.
+
+**Is text still readable?** Share of words that the text recognition of Windows read correctly:
+
+| | Before | 1600 px, 75 (new) | 1600 px, 55 | 1280 px, 80 (Telegram) | 1600 px, WebP 75 |
+|---|---|---|---|---|---|
+| A4, 10 pt | 98% | 98% | 98% | 88% | 100% |
+| A4, 8 pt | 97% | 96% | 93% | **48%** | 94% |
+| Receipt | 99% | 100% | 99% | 100% | 99% |
+
+So the size in pixels matters for text, the quality hardly does: 1600 px stays, and only the quality goes down.
+
 ### Sizes, formats and slow networks
 
 | | Saved as | Size | Limit |
 |---|---|---|---|
-| Photo | JPEG or PNG, 2048 px | about 0.7 MB (assumed) | 10 MB |
-| Video | MP4, H.264 720p at 2 Mbit/s, AAC sound at 128 kbit/s | 16 MB a minute | 2 minutes, 40 MB |
-| Voice note | AAC (`.m4a`), one channel, 64 kbit/s | 0.5 MB a minute | 5 minutes |
+| Photo | JPEG (PNG if transparent or smaller), 1600 px | about 0.25 MB | 10 MB |
+| Video | MP4, H.264 720p at 1.5 Mbit/s, AAC sound at 64 kbit/s, one channel | 12 MB a minute | 2 minutes, 30 MB |
+| Voice note | AAC (`.m4a`), one channel, 32 kbit/s | 0.25 MB a minute | 5 minutes |
 
 H.264 and AAC play on every Android version and in all current browsers. Chrome from 126 and Safari can record voice as MP4.
 Firefox records Opus; it plays on Android, but reports about Safari disagree, so it is put into an MP4 and tried in Safari.
 The file is written so that it plays while it loads. The grid loads only cover pictures, the video itself after a tap.
 
-| Upload speed | Video of 45 s (12 MB) | Video of 2 minutes (32 MB) |
-|---|---|---|
-| 1 Mbit/s | 1 min 36 s | 4 min 16 s |
-| 5 Mbit/s | 19 s | 51 s |
-| 10 Mbit/s | 10 s | 26 s |
+| Upload speed | Photo (0.25 MB) | Video of 45 s (9 MB) | Video of 2 minutes (23 MB) |
+|---|---|---|---|
+| 1 Mbit/s | 2 s | 1 min 10 s | 3 min 8 s |
+| 5 Mbit/s | under 1 s | 14 s | 38 s |
+| 10 Mbit/s | under 1 s | 7 s | 19 s |
 
 **In the background:** today's queue keeps files on the phone, waits offline and tries again. An upload goes on while Android
 leaves the app running, but starts from zero if the app is closed. That is fine for photos and voice notes, and annoying for
@@ -214,14 +290,14 @@ Prices: the first 5 GB stored and 100 GB downloaded a month are free (our storag
 GB a month stored and $0.12 per GB downloaded.
 
 Assumed per person each month: 10 photos, 3 videos of 45 seconds and 10 voice notes of 30 seconds, each opened 4 times. That
-is 45 MB added and 181 MB downloaded; **videos are about 80% of it**.
+is 30 MB added and 120 MB downloaded, a third less than in the first plan (45 and 181 MB); **videos are almost 90% of it**.
 
 | Active people | Added a month | Stored after a year | Downloaded a month | Cost a month after a year |
 |---|---|---|---|---|
-| 10 | 0.5 GB | 5 GB | 2 GB | about $0.01 |
-| 100 | 4.5 GB | 54 GB | 18 GB | about $1 |
-| 1,000 | 45 GB | 544 GB | 181 GB | about $21 |
-| 10,000 | 453 GB | 5.4 TB | 1.8 TB | about $317 |
+| 10 | 0.3 GB | 4 GB | 1 GB | $0 |
+| 100 | 3 GB | 36 GB | 12 GB | about $0.60 (was $1) |
+| 1,000 | 30 GB | 360 GB | 120 GB | about $10 (was $21) |
+| 10,000 | 300 GB | 3.6 TB | 1.2 TB | about $204 (was $317) |
 
 Stored files grow every month, as nothing is deleted automatically. Google counts the free amount per billing account, so
 another project on the same account may use part of it.
@@ -264,6 +340,8 @@ another project on the same account may use part of it.
 
 ## 6. Open questions
 
+None. All three were answered with "yes" by the approval of 2026-12-31:
+
 1. Limits: video up to 2 minutes at 720p, voice note up to 5 minutes? **[yes]**
 2. Photos first over the air, then one new Android version (0.8.0) that everyone installs once for voice and video?
    **[yes]**
@@ -293,11 +371,11 @@ must be in that build; its screens come in slice 5.
 
 | # | Automatic | By hand |
 |---|---|---|
-| 1 | Steps, undo and crop sums; no location in the file; upload from the preview in `e2e:web` | Ten large photos on the Pixel; offline |
+| 1 | Steps, undo and crop sums; no location in the file; compression rules; upload from the preview in `e2e:web` | Ten large photos on the Pixel; offline |
 | 2 | Paste and drop in `e2e:web`; limits | Screenshot from Windows and Mac |
 | 3 | Pixels under "Hide" are the block's colour; marks are in the thumbnail | Pixel trial; TalkBack buttons |
 | 4 | Recorder states; rules (`durationMs`, 10 MB); web recording with Chrome's fake microphone | Call during recording; Firefox and Safari; Bluetooth headset |
-| 5 | Rules (video 40 MB, others 10 MB); finished file: length, H.264, no sound after Mute, **no location** | H.265 and HDR videos; closing the app; slow network; a cheap phone |
+| 5 | Rules (video 30 MB, others 10 MB); finished file: length, H.264, no sound after Mute, **no location** | H.265 and HDR videos; closing the app; slow network; a cheap phone |
 | 6 | Convert and trim in Chrome, Firefox and Playwright's WebKit | Real Safari and iPhone; Firefox on Android |
 | 7 | The old photo is unchanged; who may add | |
 | 8 | Continue after a stop, and after a week | Close the app in the middle |
@@ -310,12 +388,17 @@ steps. The ux-spec, glossary ("Voice note"), data model and `play-store.md` chan
 Filled in on approval; each line is also added to features/decisions-log.md.
 
 - 2026-12-29, the owner on KD-87: video and voice notes are in; the photo opens in a preview with the tools on top.
+- 2026-12-31, approved: "RFC looks good. Only ensure that we add compression to all types of media uploads so that our storage
+  bill can be controlled. Use the same compression tricks and techniques whatsapp and other social media apps use".
+- With it: videos up to 2 minutes at 720p and voice notes up to 5 minutes; photos first over the air, then one new Android
+  version (0.8.0) for voice and video; only the edited version is uploaded.
+- Every kind of media is made smaller on the device before the upload, with the targets in section 4.
 
 ## 9. Progress
 
 | # | Subtask | Status | Released in | Notes |
 |---|---|---|---|---|
-| 1 | | To do | | |
+| 1 | Photo preview, crop and rotate; smaller photos everywhere | In progress | | |
 | 2 | | To do | | |
 | 3 | | To do | | |
 | 4 | | To do | | |
@@ -335,6 +418,8 @@ Filled in on approval; each line is also added to features/decisions-log.md.
 - Opus from Firefox in Safari: bug reports disagree and Apple's page could not be read.
 - Whether Play wants a form for the microphone. Google's page on permissions doesn't mention it.
 - WhatsApp's current screen: its help page could not be read; the owner's description was followed.
+- WhatsApp's own quality settings: not published. 1600 px comes from a study of 2016 and fits what the press writes today.
+- File sizes on a real phone, and the bit rates for video and voice: no phone recording was made smaller yet.
 
 ## Sources
 
@@ -361,6 +446,19 @@ Read on 2026-12-29:
   [continuing uploads](https://firebase.google.com/docs/storage/android/upload-files),
   [Play data types](https://support.google.com/googleplay/android-developer/answer/10787469)
 
+Read on 2026-12-31, for the compression:
+
+- WhatsApp: [study of what networks do to photos](https://arxiv.org/html/1610.06347v1) (1600 px, always saved again, data
+  removed), [480p and 720p](https://www.techradar.com/nz/phones/this-whatsapp-setting-will-upgrade-your-photos-and-videos-heres-how-to-use-it)
+  (search result only; the page didn't open), [voice messages](https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/audio-messages),
+  [picture formats for businesses](https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/image-messages)
+- Signal's source: [photos](https://github.com/signalapp/Signal-Android/blob/main/app/src/main/java/org/thoughtcrime/securesms/mms/PushMediaConstraints.java),
+  [video](https://github.com/signalapp/Signal-Android/blob/main/lib/video/src/main/java/org/thoughtcrime/securesms/video/videoconverter/utils/VideoConstants.kt),
+  [voice](https://github.com/signalapp/Signal-Android/blob/main/app/src/main/java/org/thoughtcrime/securesms/audio/AudioCodec.java)
+- Telegram's source: [size](https://github.com/DrKLO/Telegram/blob/master/TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java),
+  [quality](https://github.com/DrKLO/Telegram/blob/master/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java)
+- [Browsers that can write WebP](https://caniuse.com/mdn-api_htmlcanvaselement_toblob_type_parameter_webp)
+
 Read on 2026-12-26, for the first draft: [Telegram's drawing tools](https://telegram.org/blog/hidden-media-zero-storage-profile-pics),
 [Signal's blur](https://signal.org/blog/blur-tools/), [Skia on the web](https://wcandillon.github.io/react-native-skia/v2/docs/getting-started/web/).
 
@@ -369,3 +467,4 @@ Read on 2026-12-26, for the first draft: [Telegram's drawing tools](https://tele
 - 2026-12-26 · Draft opened and sent for review.
 - 2026-12-29 · Reworked after the owner's answer: video and voice notes in, tools on top of a full-screen preview, new
   slices, costs and mockups.
+- 2026-12-31 · Approved. Section on compression added; sizes, upload times and costs calculated again.
