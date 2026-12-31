@@ -322,14 +322,14 @@ export const TaskRow = React.memo(function TaskRow({
             </Text>
             {repeats ? (
               <View testID={TestIds.repeat.cardIcon} accessibilityLabel={repeats}>
-                <Icon as={Repeat} size="sm" className="text-muted-foreground" />
+                <Icon as={Repeat} size="sm" className="shrink-0 text-muted-foreground" />
               </View>
             ) : null}
           </View>
         ) : null}
         {due == null && repeating ? (
           <View testID={TestIds.repeat.cardIcon} className="max-w-full flex-row items-center gap-1">
-            <Icon as={Repeat} size="sm" className="text-muted-foreground" />
+            <Icon as={Repeat} size="sm" className="shrink-0 text-muted-foreground" />
             <Text variant="footnote" className="shrink text-muted-foreground">
               {repeatSummary(repeating)}
             </Text>

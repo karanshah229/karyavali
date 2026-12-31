@@ -320,7 +320,9 @@ export function RowCells({
             {c === 'due' && cell.tone === 'destructive' ? (
               <Icon as={CalendarX} size="sm" className="text-destructive" />
             ) : null}
-            {cell.repeats ? <Icon as={Repeat} size="sm" className="text-muted-foreground" /> : null}
+            {cell.repeats ? (
+              <Icon as={Repeat} size="sm" className="shrink-0 text-muted-foreground" />
+            ) : null}
             <Text
               variant="footnote"
               // "Every week on Monday" needs two.
