@@ -251,6 +251,10 @@ project settings, statuses, add-status sheet, tags, archived tasks, deleted task
 task detail, search results, My Tasks with tasks. The List view is switched back to Board inside
 the tour, because the view is remembered per project.
 
+Step 253 (KD-86, `253-task-next-repeat`) sets "Water the plants" to repeat every day and completes it: "Next one appears
+tomorrow". Step 26 stops the repeat and opens the task again. When the tour ends between them, do that by hand, or step 14
+doesn't find the task in To do.
+
 M2a steps 28–31 use the project "Tour shared" (key TOURS) with "Plan the trip" assigned to You and
 one comment: J12 Members, T10 People picker (contacts off, so the priming card), T3 scrolled to
 Assignees and Comments, (301, KD-38) a reply open in the pinned composer, T12 Add relation. The data is created once per dev account by

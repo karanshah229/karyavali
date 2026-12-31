@@ -97,16 +97,13 @@ describe('floating dates (E60)', () => {
     expect(dueDateOf({ dueAt: ts('2026-12-05T20:00:00Z'), dueHasTime: true })).toBeNull();
     expect(dueDateOf({ dueAt: null, dueDate: '2026-01-02' })).toBe('2026-01-02');
   });
-  it('editTask writes dueDate and stops the repeat with the due date', () => {
+  it('editTask writes dueDate, and leaves the repeat alone when the due date goes (KD-86)', () => {
     expect(
       editTask('a', { dueAt: 1, dueHasTime: false, dueDate: '2026-12-05' }, NOW),
     ).toMatchObject({ dueDate: '2026-12-05', dueHasTime: false });
-    expect(editTask('a', { dueAt: null, repeating: true }, NOW)).toMatchObject({
-      dueAt: null,
-      dueDate: null,
-      recurrence: null,
-    });
-    expect('recurrence' in editTask('a', { dueAt: null }, NOW)).toBe(false);
+    const none = editTask('a', { dueAt: null }, NOW);
+    expect(none).toMatchObject({ dueAt: null, dueDate: null, dueHasTime: false });
+    expect(none).not.toHaveProperty('recurrence');
     expect(() => editTask('a', { dueAt: 1, dueDate: '2026-02-30' }, NOW)).toThrow(ContractError);
   });
 });

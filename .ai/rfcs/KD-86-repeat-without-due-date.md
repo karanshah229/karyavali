@@ -238,13 +238,25 @@ Calls made while building slice 2:
 4. The job leaves finished tasks alone and writes no History.
 5. Subtasks keep due dates of their own; start dates stay and move with the schedule.
 
+Calls made while building slice 3:
+
+1. A repeating task that still has a date (before the job, or from an older app) shows it in a read-only Due date row, so
+   nothing is hidden or lost. Choosing a repeat again takes it off.
+2. `keepDate` stays in the date sheet for one case that the rules refuse: an assignee who is no Member, on a task whose next
+   one exists. The text no longer speaks of the repeat.
+3. A new repeat gets a series ID of its own. With the task's ID, a task that repeated before would find its old next one and
+   never make a new one.
+4. Changing "Count from", or tapping the option that is set, keeps the days ("the 31st" stays the 31st in February).
+5. No undo message after choosing a repeat: the app has no such pattern.
+6. The functions are not deployed again: section 7 expected it for `bulk.ts`, but the server uses only its constants.
+
 ## 9. Progress
 
 | # | Subtask | Status | Released in | Notes |
 |---|---|---|---|---|
 | 1 | Repeat row | Released 2026-12-26 | commit fd3e0150 | |
 | 2 | Server | Built, not released | | The job is written and tested on the emulator, and has not run anywhere else |
-| 3 | App | To do | | Then the job |
+| 3 | App | Built, not released | | No functions to deploy beyond slice 2: their bundle is the same with and without this slice. Then the job |
 
 ## Changelog
 
@@ -253,3 +265,4 @@ Calls made while building slice 2:
   Rewritten for that; "with a due date" is only what older apps and not yet converted tasks do.
 - 2026-12-30 · Slice 2 built. New against the draft: `nextRepeatFrom`, `dueBeforeRepeat`, the switch `_settings/repeats`,
   and the one-off job with its undo.
+- 2026-12-31 · Slice 3 built. Differences from section 7 are in section 8.

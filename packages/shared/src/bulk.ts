@@ -38,6 +38,7 @@ import { isTaskComplete } from './completion';
 import { mirrorPlacementAllowed, placeMirror } from './mirrors';
 import { nudgeBlocker, nudgeTargets } from './nudge';
 import { lacksPhoto, mayMoveOut } from './photos';
+import { stillRepeats } from './recurrence';
 import { isBlocked } from './relations';
 import type {
   Column,
@@ -186,7 +187,7 @@ export type BulkSkipReason =
   | 'no_due_date'
   /** Tags: more than `LIMITS.maxTagsPerTask` would be on it. */
   | 'too_many_tags'
-  /** Removing the due date would stop the repeat, which is for Owners and Members (KD-77). */
+  /** Due date: a repeating task has none (KD-86). */
   | 'repeats'
   /** Move to another project: an assignee edits the task, but it stays in its project (KD-77). */
   | 'members_only'
@@ -236,8 +237,6 @@ export interface BulkPlan<I> {
   forEveryone: I[];
   /** KD-94: tasks this sends to their approver instead of completing them. */
   forApproval: I[];
-  /** Due date removed from a repeating task: it stops repeating, as for one task (12A.14). */
-  stopsRepeat: I[];
 }
 
 /** What Due date does. Times are in the phone's time zone, as in the date sheet. */
@@ -449,9 +448,12 @@ function skipReason(
   }
   if (action === 'assign' && new Set([...task.assigneeIds, ...personIds]).size > BULK_MAX_ASSIGNEES)
     return 'too_many_people';
-  if (action === 'due' && fields.due && !dueAfter(task, fields.due)) return 'no_due_date';
-  if (action === 'due' && fields.due?.kind === 'clear' && task.recurrence && !access.full)
-    return 'repeats';
+  if (action === 'due') {
+    if (stillRepeats(task.recurrence)) return 'repeats';
+    // Its next one exists. The rules leave removing the date to Owners and Members all the same.
+    if (fields.due?.kind === 'clear' && task.recurrence && !access.full) return 'repeats';
+    if (fields.due && !dueAfter(task, fields.due)) return 'no_due_date';
+  }
   if (
     action === 'tags' &&
     fields.tags?.add.length &&
@@ -497,7 +499,6 @@ export function planBulk<I extends BulkItem>(
     blocked: [],
     forEveryone: [],
     forApproval: [],
-    stopsRepeat: [],
   };
   const columnId = opts.columnId ?? null;
   const personIds = opts.personIds ?? [];
@@ -520,8 +521,6 @@ export function planBulk<I extends BulkItem>(
     }
     if (isLifecycle(action) || isAboutPeople(action) || isField(action)) {
       plan.change.push(item);
-      if (action === 'due' && fields.due?.kind === 'clear' && task.recurrence)
-        plan.stopsRepeat.push(item);
       continue;
     }
     const isDone = task.statusCategory === 'done';
@@ -695,7 +694,6 @@ export function planBulkNudge<I extends BulkItem>(
     blocked: [],
     forEveryone: [],
     forApproval: [],
-    stopsRepeat: [],
     recipients: new Map(),
     notOnApp: new Map(),
   };
@@ -873,7 +871,6 @@ function fieldPatch<TS>(
         dueAt: next.atMs === null ? null : toTime(next.atMs),
         dueHasTime: next.hasTime,
         dueDate: next.day,
-        repeating: !!task.recurrence,
       },
       now,
     );

@@ -1080,12 +1080,13 @@ try {
     await row.and(page.getByRole('button', { name: 'Repeat, Never' })).waitFor();
     await row.click();
     await id('repeat.screen').waitFor();
-    assert.equal(await id('repeat.sets-today-note').count(), 0, 'the task has a due date');
+    await id('repeat.removes-due-note').waitFor();
     await shot('repeat');
     await id('repeat.option-weekly').click();
     await page.getByRole('dialog').waitFor({ state: 'detached' });
     await row.getByText('Every week on Monday').waitFor();
-    assert.match(await id('task.due-row').innerText(), /^Due date\n[^\n]*15 Mar 2027$/);
+    // A repeating task has no due date; its day stays in the schedule.
+    await id('task.due-row').waitFor({ state: 'detached' });
     await shot('repeat-row');
     // Escape changes nothing and gives the row the focus back; Enter opens the sheet again.
     await row.focus();
@@ -1101,7 +1102,13 @@ try {
     await page.keyboard.press('Enter');
     await page.getByRole('dialog').waitFor({ state: 'detached' });
     await row.getByText('Never').waitFor();
-    await id('task.due-row').getByText('15 Mar').waitFor();
+    // Room for a due date again: it did not come back by itself.
+    await id('task.due-row').getByText('Add').waitFor();
+    // Saved, not only shown.
+    await page.waitForTimeout(2500);
+    await page.reload();
+    await row.getByText('Never').waitFor();
+    await id('task.due-row').getByText('Add').waitFor();
   });
   await step('write notes', async () => {
     await id('task.description').click();
@@ -1894,6 +1901,71 @@ try {
     await shot('my-tasks-calendar-narrow');
     await page.setViewportSize(VIEWPORTS.wide);
     // Leave My Tasks as it was.
+    await resetMyTasks();
+  });
+  await step('a repeating task: no due date, and the next one on its day (KD-86)', async () => {
+    const zeta = (kind) =>
+      page
+        .locator(`[data-testid^="${kind}-"]`)
+        .filter({ has: page.getByText('Zeta', { exact: true }) })
+        .filter(visible);
+    const themes = async (name) => {
+      for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme });
+        await page.waitForTimeout(300);
+        await shot(`${name}-${colorScheme}`);
+      }
+      await page.emulateMedia({ colorScheme: null });
+    };
+    const chooseRepeat = async (option) => {
+      await id('task.repeat-row').click();
+      await id(`repeat.option-${option}`).click();
+      await dialog().waitFor({ state: 'detached' });
+    };
+    const list = id('my-tasks.list');
+    const title = list.getByText('Zeta', { exact: true }).filter(visible);
+    await showOnlyThisProject();
+    await title.click();
+    await id('task.screen').waitFor();
+    // The Calendar step left it due today.
+    await id('task.due-row').getByText('Today').waitFor();
+    await chooseRepeat('daily');
+    await id('task.repeat-row').getByText('Every day').waitFor();
+    await id('task.due-row').waitFor({ state: 'detached' });
+    await themes('repeating-task');
+    await page.goBack();
+    // My Tasks: under "No due date", with how often it repeats.
+    await id('my-tasks.section-no-date').waitFor();
+    await list.getByText('Every day', { exact: true }).filter(visible).waitFor();
+    await themes('my-tasks-repeating');
+    await chooseMyTasksView('Table');
+    await zeta('table.row').getByText('Every day', { exact: true }).waitFor();
+    await shot('my-tasks-table-repeating');
+    await chooseMyTasksView('Calendar');
+    await id('calendar.no-date').click();
+    await zeta('calendar.no-date-row').click({ button: 'right' });
+    await id('task-menu.open').waitFor();
+    assert.equal(await id('task-menu.change-due').count(), 0, 'it has no due date to change');
+    await page.keyboard.press('Escape');
+    await dialog().waitFor({ state: 'detached' });
+    await chooseMyTasksView('List');
+    // Finished: it says when the next one appears, and there is none before that.
+    await title.click();
+    await id('task.screen').waitFor();
+    await id('task.circle').click();
+    await id('task.next-repeat')
+      .getByText('Next one appears tomorrow')
+      .waitFor({ timeout: 60_000 });
+    await id('task.repeat-row').getByText('Every day').waitFor();
+    assert.equal(await id('task.next-occurrence').count(), 0, 'the next one is there at once');
+    await themes('repeating-task-done');
+    // Stopped there, nothing is to come.
+    await chooseRepeat('never');
+    await id('task.next-repeat').waitFor({ state: 'detached' });
+    await id('task.repeat-row').waitFor({ state: 'detached' });
+    await id('task.circle').click();
+    await id('task.repeat-row').getByText('Never').waitFor();
+    await page.goBack();
     await resetMyTasks();
   });
   await step('narrow window: bottom bar and sheet', async () => {

@@ -9,8 +9,7 @@
  * `nextRepeatAt`), not at once. Until the dates of the current repeating tasks
  * are removed (functions/src/tasks/repeat-dates.ts) those that still have one
  * go on as before, which is the rest of this comment. Apps up to 0.7.0 set the
- * due date to today with a repeat, and stop the repeat with "No date"
- * (`editTask` with `dueAt: null, repeating: true`).
+ * due date to today with a repeat, and stop the repeat with "No date".
  *
  * When a repeating task with a due date enters a Done status, onTaskWrite creates the next
  * task once (`recurrenceNextTaskId`, so retries and re-completion never make
@@ -221,13 +220,21 @@ export function buildRecurrence(input: {
   };
 }
 
-/** Set or change the repeat (T21/T22 "Done"). */
+/**
+ * Set or change the repeat (T21/T22 "Done"). KD-86: a repeating task has no due date, so the same
+ * write takes it off; build `recurrence` with `withoutDue`, which keeps its day.
+ */
 export function setRepeat<TS = ServerTimeMarker>(
   actorId: PersonId,
   recurrence: Recurrence,
   now?: TS,
 ): Patch<TS> {
-  return stampPatch(actorId, serverTimeOr(now), { recurrence });
+  return stampPatch(actorId, serverTimeOr(now), {
+    recurrence,
+    dueAt: null,
+    dueHasTime: false,
+    dueDate: null,
+  });
 }
 
 /** T21 "Never". */

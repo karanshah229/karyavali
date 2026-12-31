@@ -1,0 +1,22 @@
+# Tour step (KD-86): "Water the plants" repeats every day and is done: no Due date row, "Next one
+# appears tomorrow". Step 26 opens it again and stops the repeat.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'repeat.option-daily'
+- extendedWaitUntil:
+    visible:
+      id: 'task.repeat-row'
+      text: 'Repeat, Every day'
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: 'task.circle'
+    direction: UP
+- tapOn:
+    id: 'task.circle'
+- extendedWaitUntil:
+    visible:
+      id: 'task.next-repeat'
+    timeout: 60000
+- waitForAnimationToEnd

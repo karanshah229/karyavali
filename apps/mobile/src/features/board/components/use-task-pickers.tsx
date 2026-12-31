@@ -68,7 +68,6 @@ export function useTaskPickers({
           kind: 'due',
           valueMs: taskDueMs(t),
           hasTime: t.dueHasTime === true,
-          repeats: !!t.recurrence,
           keepDate: !!t.recurrence && !canEdit,
         });
       } else if (kind === 'assignees')

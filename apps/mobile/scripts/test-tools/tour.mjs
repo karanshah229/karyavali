@@ -72,6 +72,8 @@ export const SCREEN_IDS = {
   'task-add-details': 'task.add-details-menu',
   // KD-86: the choices of the Repeat row.
   'task-repeat': 'repeat.screen',
+  // KD-86: done, and when the next one appears.
+  'task-next-repeat': 'task.next-repeat',
   'search-results': 'search.tasks-section',
   'my-tasks-list': 'my-tasks.list',
   // KD-77: a subtask seen through the task above it.

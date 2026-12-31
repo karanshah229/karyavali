@@ -1,6 +1,6 @@
 # T20 Time spent (ux-spec 12A.13) and T21 Repeat (12A.14): log 30 minutes from Add details → the
-# T3 row and the sheet total show it; the Repeat row → "Every day"; completing the task
-# creates the next one ("Next one: …" line, and a new open card on the board), History records it.
+# T3 row and the sheet total show it; the Repeat row → "Every day" takes the due date off (KD-86);
+# completing the task says "Next one appears tomorrow", and "Never" there stops the repeat.
 appId: com.karyavali.app
 name: M3 - Time spent and repeat
 tags:
@@ -65,11 +65,22 @@ tags:
     id: 'task.time-row'
     text: '.*30.*'
 
-# Repeat every day, from its own row (KD-86). It sets the due date to today when there is none.
+# Due today.
 - scrollUntilVisible:
     element:
-      id: 'task.repeat-row'
+      id: 'task.due-row'
     direction: UP
+- tapOn:
+    id: 'task.due-row'
+- tapOn:
+    id: 'date-picker.today'
+- extendedWaitUntil:
+    visible:
+      id: 'task.due-row'
+      text: '.*Today.*'
+    timeout: 15000
+
+# Repeat every day, from its own row (KD-86): the due date goes, and its row with it.
 - assertVisible:
     id: 'task.repeat-row'
     text: 'Repeat, Never'
@@ -79,8 +90,14 @@ tags:
     visible:
       id: 'repeat.screen'
     timeout: 10000
-- assertVisible:
-    id: 'repeat.sets-today-note'
+- scrollUntilVisible:
+    element:
+      id: 'repeat.removes-due-note'
+    direction: DOWN
+- scrollUntilVisible:
+    element:
+      id: 'repeat.option-daily'
+    direction: UP
 - tapOn:
     id: 'repeat.option-daily'
 - extendedWaitUntil:
@@ -92,12 +109,26 @@ tags:
       id: 'task.repeat-row'
       text: 'Repeat, Every day'
     timeout: 20000
-- assertVisible:
-    id: 'task.due-row'
-    text: '.*Today.*'
+- extendedWaitUntil:
+    notVisible:
+      id: 'task.due-row'
+    timeout: 10000
 - takeScreenshot: m3-repeat-01-row
 
-# Complete → next one created.
+# On the board, the card says how often.
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'board.card-.*'
+      text: 'Water plants ${RUN}.*Repeats every day.*'
+    timeout: 15000
+- takeScreenshot: m3-repeat-02-card
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Water plants ${RUN}'
+
+# Complete → the next one appears tomorrow, not now.
 - scrollUntilVisible:
     element:
       id: 'task.circle'
@@ -110,19 +141,30 @@ tags:
       text: '.*Done.*'
     timeout: 15000
 - extendedWaitUntil:
-    visible:
-      id: 'task.next-occurrence'
+    visible: 'Next one appears tomorrow'
     timeout: 60000
-- assertVisible:
+- assertNotVisible:
     id: 'task.next-occurrence'
-    text: 'Next one: .*'
-- takeScreenshot: m3-repeat-02-next
+- takeScreenshot: m3-repeat-03-next
+
+# Its repeat can be stopped here.
+- tapOn:
+    id: 'task.repeat-row'
+- extendedWaitUntil:
+    visible:
+      id: 'repeat.option-never'
+    timeout: 10000
+- tapOn:
+    id: 'repeat.option-never'
+- extendedWaitUntil:
+    notVisible:
+      id: 'task.next-repeat'
+    timeout: 20000
+- assertNotVisible:
+    id: 'task.repeat-row'
 - back
 - extendedWaitUntil:
     visible:
       id: 'board.column-todo'
     timeout: 15000
-- assertVisible:
-    id: 'board.card-.*'
-    text: 'Water plants ${RUN}.*To do.*'
 - runFlow: ../subflows/m1/archive-project.yaml

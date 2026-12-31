@@ -103,6 +103,14 @@ export function TaskMeta({
           ) : null}
         </View>
       ) : null}
+      {info.repeat ? (
+        <View testID={TestIds.repeat.cardIcon} className="max-w-full flex-row items-center gap-1">
+          <Icon as={Repeat} size="sm" scaleWithText className="text-muted-foreground" />
+          <Text variant="footnote" className="shrink text-muted-foreground">
+            {info.repeat}
+          </Text>
+        </View>
+      ) : null}
       {info.subtasks ? (
         <View className="flex-row items-center gap-1">
           <Icon as={ListTree} size="sm" scaleWithText className="text-muted-foreground" />

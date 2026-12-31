@@ -329,6 +329,21 @@ describe('J14 Table (12A.10)', () => {
     expect(tableCell(makeTask({ timeLoggedMinutes: 1620 }), 'time', ctx).text).toBe('1d 3h');
   });
 
+  it('a repeating task: how often in the Due cell, which is not edited (KD-86)', () => {
+    const recurrence = { freq: 'daily', interval: 1, seriesId: 't1', ends: { type: 'never' } };
+    const task = makeTask({ recurrence } as never);
+    expect(tableCell(task, 'due', ctx)).toEqual({
+      text: 'Every day',
+      spoken: 'Repeats every day',
+      repeats: true,
+    });
+    expect(editableCell(task, 'due')).toBeNull();
+    expect(editableCell(task, 'priority')).toBe('priority');
+    const spent = makeTask({ recurrence: { ...recurrence, nextTaskId: 't1_r1' } } as never);
+    expect(tableCell(spent, 'due', ctx).text).toBe('—');
+    expect(editableCell(spent, 'due')).toBe('due');
+  });
+
   it('Linked tasks: only status editable, unshared cells empty', () => {
     const l = linked();
     expect(editableCell(l, 'status')).toBe('status');

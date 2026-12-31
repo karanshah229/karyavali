@@ -92,7 +92,6 @@ export function useBulkFields({ run, stop }: Options) {
           kind: 'due',
           valueMs: taskDueMs(task),
           hasTime: task.dueHasTime === true,
-          repeats: !!task.recurrence,
           keepDate: !!task.recurrence && !isEditor(list[0]?.role),
         });
         return;

@@ -1,12 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import {
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  CircleAlert,
-  Plus,
-  Repeat,
-} from 'lucide-react-native';
+import { CalendarDays, ChevronLeft, ChevronRight, CircleAlert, Plus } from 'lucide-react-native';
 import * as React from 'react';
 import {
   AccessibilityInfo,
@@ -37,6 +30,7 @@ import type { TaskDoc } from '@/data/types';
 import { selectionKey } from '@/features/bulk/rows';
 import { ProjectIcon } from '@/features/projects/components/project-icon';
 import { TASK_ROW_TEXT_INSET } from '@/features/tasks/components/task-row';
+import { repeatOf } from '@/features/tasks/domain/repeat';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { fmt, formatNumber } from '@/i18n';
 import { deviceFirstWeekday } from '@/lib/device-calendar';
@@ -103,7 +97,7 @@ type Props = {
   header?: React.ReactNode;
   nowMs: number;
   onAction(task: TaskDoc, action: CardAction): void;
-  /** Drop on a day (a set time is kept). Never called for Linked tasks or Viewers. */
+  /** Drop on a day (a set time is kept). Never called for Linked or repeating tasks or Viewers. */
   onReschedule(task: TaskDoc, dayKey: string): void;
   /** "+ Add task" on an empty day (T2 with that due date). */
   onAddTask(dayKey: string): void;
@@ -469,7 +463,11 @@ export function CalendarView({
       info={lookup ? lookup.infoOf(task) : infos.get(task.id)}
       project={lookup?.projectOf(task)}
       draggable={
-        (lookup ? lookup.canMove(task) : canEdit) && task.kind !== 'mirror' && !task.archived
+        (lookup ? lookup.canMove(task) : canEdit) &&
+        task.kind !== 'mirror' &&
+        !task.archived &&
+        // KD-86: it has no due date.
+        !repeatOf(task)
       }
       dimmed={drag?.key === selectionKey(task)}
       api={dragApi}
@@ -724,7 +722,7 @@ const AgendaRow = React.memo(function AgendaRow({
         else scheduleOnRN(api.cancel);
       });
     startDrag(pan, 300);
-    // Viewers and Linked tasks: long-press opens the menu (no drag).
+    // Viewers, Linked and repeating tasks: long-press opens the menu (no drag).
     const press = Gesture.LongPress()
       .enabled(!draggable)
       .minDuration(300)
@@ -786,9 +784,6 @@ const AgendaRow = React.memo(function AgendaRow({
               <Text className={cn('flex-1', done && 'text-muted-foreground')} numberOfLines={2}>
                 {title}
               </Text>
-              {task.recurrence ? (
-                <Icon as={Repeat} size="sm" className="text-muted-foreground" />
-              ) : null}
             </View>
             {info ? (
               <TaskMeta info={info} leading={project ? <ProjectName {...project} /> : null} />
