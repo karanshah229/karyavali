@@ -8,7 +8,7 @@
  *   npm run e2e -- --apk android/app/build/outputs/apk/release/app-release.apk   install first
  *   npm run e2e -- --include-tags people            one tag group (tags: maestro/README.md)
  *   npm run e2e -- maestro/flows/onboarding-new-user.yaml   one flow
- *   npm run e2e -- --dark | --large-font            run under system dark mode / 200% font
+ *   npm run e2e -- --dark | --large-font            system dark mode (else light) / 200% font
  *
  * Other "--" options go to `maestro test` unchanged. Test numbers/codes: KV_* env vars
  * (scripts/test-tools/maestro.mjs). Artifacts (JUnit, screenshots, Maestro debug output, logcat)
@@ -131,7 +131,8 @@ const exitCode = await withTarget(
     const state = createDeviceState(serial);
     let logcat = null;
     try {
-      if (dark) state.setNight(true);
+      // Always set: a scheduled switch to light waits until the phone is idle, so it can still be dark.
+      state.setNight(dark);
       if (largeFont) state.setFontScale('2.0');
       const since = adb.shell('date', "+'%m-%d %H:%M:%S.000'").replace(/'/g, '');
       logcat = spawn(
