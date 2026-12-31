@@ -1914,7 +1914,7 @@ Purpose: choose people. One component with two modes. @mentions do not use this 
 | Assign | T3 Assignees row (also in the T2 draft) | Sets the task's assignees (adds and removes) |
 | Add to project | J12 "Add"; J12 task-only row → "Add as Member" (skips the sheet) | Adds members with a role |
 
-Container: large sheet (iOS detent large, Android full-height modal bottom sheet). Own navigation stack for P4. It is always at its full height, and the list takes everything between the search field and the bottom bar, also above the keyboard, so several people are visible while searching (KD-102).
+Container: large sheet (iOS detent large, Android full-height modal bottom sheet). Own navigation stack for P4. It is always at its full height, and the list takes everything between the search field and the bottom bar, also above the keyboard, so several people are visible while searching (KD-102). Add to project: while typing, the role choice and "Add" are hidden until someone is chosen.
 
 | Region | Control | Label / content | Behaviour |
 |---|---|---|---|

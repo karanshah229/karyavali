@@ -555,6 +555,10 @@ function PickerBody({
     checking ||
     (!!query.trim() && sections.length === 0);
 
+  // Adding to a project: until someone is chosen there is no role to set and nothing to add, so
+  // while typing the list gets that room too (KD-102).
+  const hideBottomBar = keyboardOpen && mode === 'add' && selected.length === 0;
+
   return (
     <View testID={TestIds.peoplePicker.sheet} style={{ flex: 1 }}>
       {/* KD-10.6: title left and × in the header; the commit ("Add", "Done") is the footer. */}
@@ -727,7 +731,7 @@ function PickerBody({
           />
         </View>
       ) : null}
-      {mode === 'add' ? (
+      {mode === 'add' && !hideBottomBar ? (
         <View className="gap-2 border-t border-border px-4 py-3">
           <SegmentedControl
             accessibilityLabel={P.role}
@@ -746,18 +750,20 @@ function PickerBody({
           )}
         </View>
       ) : null}
-      <SheetFooter>
-        <Button
-          testID={
-            groupMode && !options.group ? TestIds.groups.pickerCreate : TestIds.peoplePicker.done
-          }
-          onPress={done}
-          disabled={doneDisabled}
-          accessibilityLabel={doneLabel}
-        >
-          <Text>{doneLabel}</Text>
-        </Button>
-      </SheetFooter>
+      {hideBottomBar ? null : (
+        <SheetFooter>
+          <Button
+            testID={
+              groupMode && !options.group ? TestIds.groups.pickerCreate : TestIds.peoplePicker.done
+            }
+            onPress={done}
+            disabled={doneDisabled}
+            accessibilityLabel={doneLabel}
+          >
+            <Text>{doneLabel}</Text>
+          </Button>
+        </SheetFooter>
+      )}
     </View>
   );
 }

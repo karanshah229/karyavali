@@ -141,7 +141,7 @@ User 1's "Ravi Contact" (user 2) and "Not Joined Contact" (user 5) come from `pe
 | `kd68-my-tasks-table.yaml` | m2a, task | KD-68: My Tasks as a Table: each row read out with its project and Status; the Project header sorts up and down and the Sort sheet shows the same; ID switched on in Columns; hold selects and a tap ticks; view, sort and columns are still there after a restart. Ends on List with the columns and sort of the start. Changing a value in its cell is in `e2e:web` and by hand: screen readers and Maestro read a row as one element |
 | `kd68-my-tasks-calendar.yaml` | m2a, task | KD-68: My Tasks as a Calendar: today's task read out with its project; no Sort button; holding a row opens its menu with "Change due date" and no "Select"; "Add task" on an empty day opens New task with that day; the view is still there after a restart. Ends on List. Dragging a row to a day is in `e2e:web` and by hand: Maestro can't hold and move in one touch |
 | `kd101-default-project.yaml` | m2a, task | KD-101: Settings "Default project" is Personal; a new project picked there is where "+" in My Tasks starts, also after a restart and for the next draft; the task is in that project; archiving the project brings Personal back. Ends on Personal |
-| `kd102-people-while-searching.yaml` | m2a, members | KD-102: in "Add people", with the keyboard up, both test contacts and "Add" are visible at once. Nobody is added |
+| `kd102-people-while-searching.yaml` | m2a, members | KD-102: in "Add people", with the keyboard up, both test contacts are visible at once; the role and "Add" come above the keyboard once someone is chosen. Nobody is added |
 
 | Hybrid | Tags | Covers |
 |---|---|---|

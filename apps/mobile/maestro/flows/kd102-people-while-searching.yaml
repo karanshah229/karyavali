@@ -41,6 +41,18 @@ tags:
 - assertVisible:
     id: 'people-picker.row-.*'
     text: 'Not Joined Contact.*'
-# "Add" stays above the keyboard (KD-17).
+# Nobody chosen: no role and no "Add" yet, so the list has their room.
+- assertNotVisible:
+    id: 'people-picker.done'
+- tapOn:
+    id: 'people-picker.row-.*'
+    text: 'Ravi Contact.*'
+- waitForAnimationToEnd
+- takeScreenshot: kd102-03-chosen
+# Chosen: the role and "Add" are there, above the keyboard (KD-17).
+- assertVisible:
+    id: 'people-picker.role-viewer'
 - assertVisible:
     id: 'people-picker.done'
+- assertVisible:
+    id: 'people-picker.selected-.*'
