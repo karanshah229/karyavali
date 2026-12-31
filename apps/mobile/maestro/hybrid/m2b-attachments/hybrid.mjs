@@ -3,7 +3,7 @@
  * app's window, so it is only driven on the emulator, where the pushed test photo is the only one.
  *   1. T3 → Add details → Attachment → "Choose photos" (adb tap on our menu item).
  *   2. Photo picker: tap the test photo, then the picker's "Add"/"Done" button when it shows one.
- *   3. Back in T3: upload, tile, "Set as cover", T14 viewer, Delete.
+ *   3. The preview (KD-87): Add. Back in T3: upload, tile, "Set as cover", T14 viewer, Delete.
  * The camera path is not driven (it needs the shutter and an OK in the camera app).
  */
 import { join } from 'node:path';

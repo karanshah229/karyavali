@@ -1,0 +1,19 @@
+# From an open Add menu (tap "Choose photos" or "Choose photo" first): takes the newest photo in the
+# system photo picker, which is the one the flow put there with `addMedia`, and comes back to the
+# preview (KD-87). The picker is Android's own window; Maestro reads its photos by their description.
+appId: com.karyavali.app
+---
+- extendedWaitUntil:
+    visible: '^(Photo|Image|Picture)\b.*'
+    timeout: 20000
+- tapOn:
+    text: '^(Photo|Image|Picture)\b.*'
+    index: 0
+# Where several may be chosen, the picker has its own button.
+- tapOn:
+    text: '^(Add|Done|Select)( ?\(?1\)?)?$'
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: 'media-preview.screen'
+    timeout: 20000
