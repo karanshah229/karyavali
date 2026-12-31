@@ -77,6 +77,9 @@ export const fr: Translation<Strings> = {
     contactsLimited: 'Contacts : limités',
     appearance: 'Apparence',
     about: 'À propos de Karyavali',
+    defaultProject: 'Projet par défaut',
+    defaultProjectHelp:
+      "Une nouvelle tâche commence ici, sauf si vous l'ajoutez dans un projet. Vous pouvez changer le projet dans la tâche.",
     signOut: 'Se déconnecter',
     signOutTitle: 'Se déconnecter ?',
     signOutBody:

@@ -78,6 +78,9 @@ export const de: Translation<Strings> = {
     contactsLimited: 'Kontakte: Eingeschränkt',
     appearance: 'Darstellung',
     about: 'Über Karyavali',
+    defaultProject: 'Standardprojekt',
+    defaultProjectHelp:
+      'Eine neue Aufgabe beginnt hier, außer du fügst sie in einem Projekt hinzu. In der Aufgabe kannst du das Projekt ändern.',
     signOut: 'Abmelden',
     signOutTitle: 'Abmelden?',
     signOutBody:

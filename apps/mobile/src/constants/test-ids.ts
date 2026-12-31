@@ -125,6 +125,10 @@ export const TestIds = {
     approverCallout: 'profile.approver-callout',
     /** 'none' or a personId. */
     approverOption: (key: string) => `profile.approver-${slug(key)}`,
+    /** KD-101: where a new task outside a project starts. */
+    defaultProjectRow: 'profile.default-project-row',
+    defaultProjectSheet: 'profile.default-project-sheet',
+    defaultProjectOption: (projectId: string) => `profile.default-project-${slug(projectId)}`,
     signOut: 'profile.sign-out',
     signOutConfirm: 'profile.sign-out-confirm',
     signOutCancel: 'profile.sign-out-cancel',

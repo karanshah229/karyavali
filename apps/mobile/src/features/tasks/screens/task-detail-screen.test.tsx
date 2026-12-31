@@ -14,6 +14,7 @@ import { useAuthStore } from '@/stores/auth';
 import { NewTaskScreen } from './new-task-screen';
 import { TaskDetailScreen } from './task-detail-screen';
 import { makeProject, makeTask, ts } from '../__fixtures__/tasks';
+import { useDefaultProjectStore } from '../stores/default-project';
 
 const mockPush = jest.fn();
 let mockRoles: Record<string, string> = {};
@@ -1224,11 +1225,105 @@ describe('New task (D7/D8, F-4d i–ii): T3 as a draft', () => {
     return project;
   }
 
+  const setDefault = (id: string | null, loading = false) =>
+    useDefaultProjectStore.setState({ value: { id, loading } });
   beforeEach(() => {
     jest.useFakeTimers();
     mockRoles = {};
+    setDefault(null);
   });
   afterEach(() => jest.useRealTimers());
+
+  describe('Default project (KD-101)', () => {
+    const typeAndLeaveTitle = async (title: string) => {
+      const input = screen.getByTestId(TestIds.task.titleInput);
+      await fireEvent.changeText(input, title);
+      await fireEvent(input, 'blur');
+    };
+    const row = () => screen.getByTestId(TestIds.task.projectRow);
+
+    it('starts there with the chosen day, also after "+"', async () => {
+      setupDraft();
+      setDefault('home');
+      const due = new Date(2026, 11, 20, 12).getTime();
+      await render(<NewTaskScreen context={{ dueMs: due }} />);
+      expect(row()).toHaveTextContent(/Home setup$/);
+      await typeAndLeaveTitle('Fix shelf');
+      expect(m.createTask).toHaveBeenCalledWith(
+        expect.objectContaining({ project: home, columnId: 'todo', dueAt: due }),
+      );
+      await fireEvent.press(screen.getByTestId(TestIds.newTask.addAnother));
+      expect(row()).toHaveTextContent(/Home setup$/);
+    });
+
+    it('a task made inside a project stays there, also in Personal', async () => {
+      setupDraft();
+      setDefault('home');
+      await render(<NewTaskScreen context={{ projectId: 'personal_me' }} />);
+      expect(row()).toHaveTextContent(/Personal$/);
+      await typeAndLeaveTitle('Mine');
+      expect(m.createTask).toHaveBeenCalledWith(expect.objectContaining({ project: personal }));
+    });
+
+    it('another project can be picked for this task', async () => {
+      setupDraft();
+      setDefault('home');
+      await render(<NewTaskScreen context={{}} />);
+      await fireEvent.press(row());
+      await fireEvent.press(screen.getByTestId(TestIds.newTask.projectOption('personal_me')));
+      await typeAndLeaveTitle('Mine');
+      expect(m.createTask).toHaveBeenCalledWith(expect.objectContaining({ project: personal }));
+    });
+
+    it('takes no title before the setting is known, then opens in the right project', async () => {
+      setupDraft();
+      setDefault(null, true);
+      await render(<NewTaskScreen context={{}} />);
+      expect(screen.getByTestId(TestIds.task.skeleton)).toBeOnTheScreen();
+      expect(screen.queryByTestId(TestIds.task.titleInput)).toBeNull();
+      await act(async () => setDefault('home'));
+      expect(row()).toHaveTextContent(/Home setup$/);
+    });
+
+    it('inside a project the setting is not waited for', async () => {
+      setupDraft();
+      setDefault(null, true);
+      await render(<NewTaskScreen context={{ projectId: 'home' }} />);
+      expect(row()).toHaveTextContent(/Home setup$/);
+    });
+
+    it('a setting changed meanwhile does not move the open draft', async () => {
+      setupDraft();
+      await render(<NewTaskScreen context={{}} />);
+      await act(async () => setDefault('home'));
+      expect(row()).toHaveTextContent(/Personal$/);
+      await typeAndLeaveTitle('Stay');
+      expect(m.createTask).toHaveBeenCalledWith(expect.objectContaining({ project: personal }));
+    });
+
+    it('goes on in Personal when the right to add tasks is lost before the title', async () => {
+      setupDraft();
+      setDefault('home');
+      await render(<NewTaskScreen context={{}} />);
+      mockRoles = { home: 'viewer' };
+      await act(async () => setDefault(null));
+      expect(row()).toHaveTextContent(/Personal$/);
+      await typeAndLeaveTitle('Buy milk');
+      expect(m.createTask).toHaveBeenCalledTimes(1);
+      expect(m.createTask).toHaveBeenCalledWith(expect.objectContaining({ project: personal }));
+    });
+
+    it('a Member can type at once, before the role has loaded on this screen', async () => {
+      setupDraft();
+      setDefault('club');
+      m.useProjectAccess.mockReturnValue({ project: null, role: null, loading: true });
+      m.useAllProjects.mockReturnValue({ data: [club], loading: false, error: null });
+      await render(<NewTaskScreen context={{}} />);
+      expect(row()).toHaveTextContent(/Book club$/);
+      await typeAndLeaveTitle('Read');
+      expect(m.createTask).toHaveBeenCalledWith(expect.objectContaining({ project: club }));
+    });
+  });
 
   it('opens with the title focused, "Personal" and no task id, and writes nothing', async () => {
     setupDraft();

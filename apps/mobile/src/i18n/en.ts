@@ -145,6 +145,9 @@ export const en = {
     contactsLimited: 'Contacts: Limited',
     appearance: 'Appearance',
     about: 'About Karyavali',
+    defaultProject: 'Default project',
+    defaultProjectHelp:
+      'A new task starts here, unless you add it inside a project. You can change the project on the task.',
     signOut: 'Sign out',
     signOutTitle: 'Sign out?',
     signOutBody: 'Your tasks will be removed from this phone. They stay safe in your account.',

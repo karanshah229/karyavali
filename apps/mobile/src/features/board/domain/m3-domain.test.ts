@@ -252,6 +252,11 @@ describe('T15 / T19 / T16 flows', () => {
     expect(
       defaultCopyTarget('home', [other, makeProject({ id: 'personal_me', personal: true })]),
     ).toBe('personal_me');
+    // KD-101: the Default project, unless tasks can't be added there.
+    const personal = makeProject({ id: 'personal_me', personal: true });
+    expect(defaultCopyTarget('home', [personal, other], other.id)).toBe(other.id);
+    expect(defaultCopyTarget('home', [project, other], other.id)).toBe('home');
+    expect(defaultCopyTarget('home', [personal], other.id)).toBe('personal_me');
     expect(copyTagsNote([makeTask({ tagIds: ['t1'] })], project.tags, other)).toBeNull();
     expect(
       copyTagsNote([makeTask({ tagIds: ['t1'] })], project.tags, { name: 'W', tags: {} }),

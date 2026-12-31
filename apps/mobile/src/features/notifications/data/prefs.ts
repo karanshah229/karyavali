@@ -5,6 +5,7 @@ import {
   paths,
   resolvePrefs,
   setAccountApprover,
+  setDefaultProject,
   setDigest,
   setPushPref,
   setReminderLead,
@@ -67,6 +68,11 @@ export function saveDigest(changes: { enabled?: boolean; time?: string }): void 
 /** KD-94: who approves in every project you own that names nobody itself. */
 export function saveAccountApprover(approver: string | null): void {
   write(setAccountApprover(approver, serverTimestamp()), 'Approver');
+}
+
+/** KD-101: where a new task outside a project starts; null: Personal. */
+export function saveDefaultProject(projectId: string | null): void {
+  write(setDefaultProject(projectId, serverTimestamp()), 'Default project');
 }
 
 export function saveDismissedCard(card: DismissableCard): void {

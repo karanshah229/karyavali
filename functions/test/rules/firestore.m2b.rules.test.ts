@@ -40,6 +40,7 @@ import {
   setCover,
   setInboxRead,
   setAccountApprover,
+  setDefaultProject,
   setPushPref,
   softDeleteAttachment,
 } from '@karyavali/shared';
@@ -305,6 +306,18 @@ describe('devices, prefs, saved filters', () => {
     await assertFails(updateDoc(ref, { approver: 'a/b' }));
     await assertFails(updateDoc(ref, { approver: 7 }));
     await assertFails(updateDoc(doc(as('bob'), 'people/alice/prefs/main'), { approver: 'bob' }));
+    // KD-101: the Default project, next to every other setting; an app that doesn't know it can
+    // still save its own.
+    await assertSucceeds(setDoc(ref, setDefaultProject('garden', ts), { merge: true }));
+    await assertSucceeds(updateDoc(ref, { reminderLead: '1d', updatedAt: ts }));
+    await assertSucceeds(setDoc(ref, setDefaultProject(null, ts), { merge: true }));
+    await assertFails(updateDoc(ref, { defaultProject: '' }));
+    await assertFails(updateDoc(ref, { defaultProject: 'a/b' }));
+    await assertFails(updateDoc(ref, { defaultProject: 'x'.repeat(201) }));
+    await assertFails(updateDoc(ref, { defaultProject: 7 }));
+    await assertFails(
+      updateDoc(doc(as('bob'), 'people/alice/prefs/main'), { defaultProject: 'garden' }),
+    );
     await assertFails(setDoc(doc(as('alice'), 'people/alice/prefs/other'), p));
     await assertFails(setDoc(doc(as('bob'), 'people/alice/prefs/main'), p));
     await assertFails(getDoc(doc(as('bob'), 'people/alice/prefs/main')));

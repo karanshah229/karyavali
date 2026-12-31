@@ -130,12 +130,17 @@ export function moveLines(input: {
 
 // ---------- T16 make a copy ----------
 
-/** Default target: the task's project when you can add tasks there, else your Default project. */
+/**
+ * Default target: the task's project when you can add tasks there, else your Default project
+ * (`defaultId`, KD-101; null: Personal).
+ */
 export function defaultCopyTarget(
   taskProjectId: string,
   editable: readonly Pick<ProjectDoc, 'id' | 'personal'>[],
+  defaultId: string | null = null,
 ): string | null {
   if (editable.some((p) => p.id === taskProjectId)) return taskProjectId;
+  if (defaultId && editable.some((p) => p.id === defaultId)) return defaultId;
   return editable.find((p) => p.personal)?.id ?? editable[0]?.id ?? null;
 }
 

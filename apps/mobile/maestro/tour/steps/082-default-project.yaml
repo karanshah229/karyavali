@@ -1,0 +1,26 @@
+# Tour step (KD-101): the Default project menu in P1 Settings › General. The next step closes it.
+appId: com.karyavali.app
+---
+# Step 081 leaves the Approver menu open: close it.
+- runFlow:
+    when:
+      visible:
+        id: 'profile.approver-sheet'
+    commands:
+      - back
+      - extendedWaitUntil:
+          notVisible:
+            id: 'profile.approver-sheet'
+          timeout: 10000
+# At 200% font the row is below the fold.
+- scrollUntilVisible:
+    element:
+      id: 'profile.default-project-row'
+    direction: DOWN
+- tapOn:
+    id: 'profile.default-project-row'
+- extendedWaitUntil:
+    visible:
+      id: 'profile.default-project-sheet'
+    timeout: 15000
+- waitForAnimationToEnd

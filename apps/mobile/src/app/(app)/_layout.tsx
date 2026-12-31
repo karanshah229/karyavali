@@ -11,6 +11,7 @@ import { SetupScreen, useSetup } from '@/features/onboarding';
 import { useLaunch } from '@/features/session/launch';
 import { useSignedInEffects } from '@/features/session/use-signed-in-effects';
 import { useTabMemory } from '@/features/session/use-tab-memory';
+import { DefaultProjectHost } from '@/features/tasks/components/default-project-host';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export const unstable_settings = { initialRouteName: '(tabs)' };
@@ -63,6 +64,8 @@ function ShellScreens() {
       <BulkJobsHost />
       {/* KD-67: a critical over-the-air update is downloaded. */}
       <UpdateReadyHost />
+      {/* KD-101: knows the Default project before New task opens. */}
+      <DefaultProjectHost />
     </>
   );
 }

@@ -154,7 +154,7 @@ Server time only (decided): offline edits appear at sync time.
 |---|---|---|
 | `devices/{deviceId}` | FCM token, platform | M2 |
 | `inbox/{id}` | type, taskRef, actorId, createdAt, readAt | M2 |
-| `prefs/main` | notification toggles, digest time, `approver` (KD-94) | M2 |
+| `prefs/main` | notification toggles, digest time, `approver` (KD-94), `defaultProject` (KD-101: project id, null = Personal; the app checks on each use that tasks can be added there) | M2 |
 | `savedFilters/{id}` | name, query object | M2 |
 | `pins/{id}` | pinned project or task | M1 |
 | `phoneContacts/{deviceId}` | names of contacts on Karyavali, saved by each phone for the web app | K3 |

@@ -140,6 +140,7 @@ User 1's "Ravi Contact" (user 2) and "Not Joined Contact" (user 5) come from `pe
 | `kd68-my-tasks-board.yaml` | m2a, task | KD-68: My Tasks ⋯ → View has Board, List, Table and Calendar, no Swimlanes; Board has Personal, then the project; the Status on the cards; hold selects; "Add task" opens New task in the project of the column; the view is still Board after a restart. Ends on List |
 | `kd68-my-tasks-table.yaml` | m2a, task | KD-68: My Tasks as a Table: each row read out with its project and Status; the Project header sorts up and down and the Sort sheet shows the same; ID switched on in Columns; hold selects and a tap ticks; view, sort and columns are still there after a restart. Ends on List with the columns and sort of the start. Changing a value in its cell is in `e2e:web` and by hand: screen readers and Maestro read a row as one element |
 | `kd68-my-tasks-calendar.yaml` | m2a, task | KD-68: My Tasks as a Calendar: today's task read out with its project; no Sort button; holding a row opens its menu with "Change due date" and no "Select"; "Add task" on an empty day opens New task with that day; the view is still there after a restart. Ends on List. Dragging a row to a day is in `e2e:web` and by hand: Maestro can't hold and move in one touch |
+| `kd101-default-project.yaml` | m2a, task | KD-101: Settings "Default project" is Personal; a new project picked there is where "+" in My Tasks starts, also after a restart and for the next draft; the task is in that project; archiving the project brings Personal back. Ends on Personal |
 
 | Hybrid | Tags | Covers |
 |---|---|---|
@@ -304,6 +305,9 @@ KD-63: `156-select-copy` closes that sheet and shows Make a copy for the two tas
 is copied. Show in another project is a menu item, the project picker the tour already shows, and alerts.
 
 KD-64: `157-select-export` closes that sheet and shows Export for the two tasks (step 16 closes it). No file is made.
+
+KD-101: `082-default-project` closes the Approver menu of step 081 and opens Default project in Settings; step 09 closes it.
+Nothing is picked.
 
 KD-68: `491-my-tasks-view-menu` closes the sort sheet and opens the View choices of My Tasks; `492-my-tasks-board`
 picks Board, `493-my-tasks-table` Table and `494-my-tasks-calendar` Calendar. The phone remembers the view, so step 50 puts List back.
