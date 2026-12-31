@@ -1,0 +1,152 @@
+# KD-98 on one device: the open subtasks in the WhatsApp message of a task (ux-spec 12.6.1), and
+# Settings › General › "Show times as" (P1c): History shows date and time, a long press the time
+# passed, also after a restart. Nothing is sent. Ends on Time passed, as other flows expect.
+# Needs the KD-98 Firestore rules on karyavali-dev: older ones refuse the setting.
+appId: com.karyavali.app
+name: KD-98 - Times and subtasks
+tags:
+  - m2b
+  - share
+---
+- runFlow: ../subflows/as-user-3.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Shelf ${RUN}'
+      KEY: '${"QT" + RUNKEY.substring(0, 3)}'
+- runFlow:
+    file: ../subflows/m1/add-tasks.yaml
+    env:
+      TITLE_A: 'Build ${RUN}'
+      TITLE_B: 'Other ${RUN}'
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Build ${RUN}'
+- runFlow:
+    file: ../subflows/m2a/add-subtask.yaml
+    env:
+      TITLE: 'Saw boards'
+- runFlow:
+    file: ../subflows/m2a/add-subtask.yaml
+    env:
+      TITLE: 'Paint it'
+- tapOn:
+    id: 'task.share'
+- extendedWaitUntil:
+    visible:
+      id: 'share.sheet'
+    timeout: 15000
+- extendedWaitUntil:
+    visible: '.*Subtasks: Saw boards, Paint it.*'
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: kd98-share-subtasks
+- tapOn:
+    id: 'share.cancel'
+- extendedWaitUntil:
+    notVisible:
+      id: 'share.sheet'
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+
+- runFlow: ../subflows/open-profile.yaml
+- scrollUntilVisible:
+    element:
+      id: 'profile.time-style-row'
+    direction: DOWN
+- tapOn:
+    id: 'profile.time-style-row'
+- extendedWaitUntil:
+    visible:
+      id: 'profile.time-style-sheet'
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: kd98-date-menu
+- tapOn:
+    id: 'profile.time-style-date'
+- extendedWaitUntil:
+    visible:
+      id: 'profile.time-style-row'
+      text: '.*Date and time.*'
+    timeout: 15000
+
+# Also right after the app starts.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.screen|projects.screen|search.screen|inbox.screen|profile.screen'
+    timeout: 60000
+- runFlow: ../subflows/m1/open-projects.yaml
+- extendedWaitUntil:
+    visible: 'Shelf ${RUN}.*updated [0-9]+ .*[0-9]+:[0-9][0-9].*'
+    timeout: 20000
+- takeScreenshot: kd98-projects
+- tapOn: 'Shelf ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Build ${RUN}'
+- scrollUntilVisible:
+    element:
+      id: 'task.activity-history'
+    direction: DOWN
+- tapOn:
+    id: 'task.activity-history'
+- scrollUntilVisible:
+    element:
+      id: 'history.entry-.*'
+    direction: DOWN
+- waitForAnimationToEnd
+# An entry is one element for Maestro, with its full label: the two pictures show the time itself.
+- takeScreenshot: kd98-history-date
+- longPressOn:
+    id: 'history.entry-.*'
+    index: 0
+- waitForAnimationToEnd
+- takeScreenshot: kd98-history-held
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+
+- runFlow: ../subflows/open-profile.yaml
+- scrollUntilVisible:
+    element:
+      id: 'profile.time-style-row'
+    direction: DOWN
+- tapOn:
+    id: 'profile.time-style-row'
+- extendedWaitUntil:
+    visible:
+      id: 'profile.time-style-sheet'
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: kd98-ago-menu
+- tapOn:
+    id: 'profile.time-style-ago'
+- extendedWaitUntil:
+    visible:
+      id: 'profile.time-style-row'
+      text: '.*Time passed.*'
+    timeout: 15000
+- runFlow: ../subflows/m1/open-projects.yaml
+- extendedWaitUntil:
+    visible: 'Shelf ${RUN}.*updated (just now|.* ago).*'
+    timeout: 20000
+- tapOn: 'Shelf ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- runFlow: ../subflows/m1/archive-project.yaml

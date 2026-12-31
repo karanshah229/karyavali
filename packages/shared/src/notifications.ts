@@ -555,6 +555,8 @@ export interface Prefs<TS = unknown> {
   approver?: PersonId | null;
   /** KD-101: where a new task outside a project starts (`setDefaultProject`); null: Personal. */
   defaultProject?: string | null;
+  /** KD-98: how past moments are shown (`setTimeStyle`); missing or unknown: 'ago'. */
+  timeStyle?: TimeStyle;
   updatedAt: TS;
 }
 
@@ -593,6 +595,7 @@ export function resolvePrefs(stored: Partial<Prefs> | null | undefined): {
   seen?: Partial<Record<SeenNotice, boolean>>;
   approver?: PersonId | null;
   defaultProject?: string | null;
+  timeStyle?: TimeStyle;
 } {
   const push = defaultPushPrefs();
   for (const c of PUSH_CATEGORIES) if (stored?.push?.[c] === false) push[c] = false;
@@ -616,6 +619,7 @@ export function resolvePrefs(stored: Partial<Prefs> | null | undefined): {
     seen: stored?.seen && typeof stored.seen === 'object' ? { ...stored.seen } : {},
     approver: accountApproverOf(stored),
     defaultProject: isProjectId(stored?.defaultProject) ? stored.defaultProject : null,
+    timeStyle: isTimeStyle(stored?.timeStyle) ? stored.timeStyle : 'ago',
   };
 }
 
@@ -633,6 +637,21 @@ export function setDefaultProject<TS = ServerTimeMarker>(
   if (projectId !== null && !isProjectId(projectId))
     throw new ContractError('invalid', 'defaultProject');
   return { defaultProject: projectId, updatedAt: serverTimeOr(now) };
+}
+
+/** KD-98 "Show times as": "9 h ago", or "31 Dec 08:20". The first one is the default. */
+export const TIME_STYLES = ['ago', 'date'] as const;
+export type TimeStyle = (typeof TIME_STYLES)[number];
+
+const isTimeStyle = (v: unknown): v is TimeStyle => (TIME_STYLES as readonly unknown[]).includes(v);
+
+/** KD-98: people/{pid}/prefs/main, merged. */
+export function setTimeStyle<TS = ServerTimeMarker>(
+  timeStyle: TimeStyle,
+  now?: TS,
+): { timeStyle: TimeStyle; updatedAt: TS } {
+  if (!isTimeStyle(timeStyle)) throw new ContractError('invalid', 'timeStyle');
+  return { timeStyle, updatedAt: serverTimeOr(now) };
 }
 
 export function isValidTimeZone(tz: unknown): tz is string {

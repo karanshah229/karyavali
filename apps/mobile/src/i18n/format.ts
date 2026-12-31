@@ -152,6 +152,11 @@ export function formatRelativeDate(ms: number, nowMs: number): string {
   return formatDayMonth(ms, nowMs);
 }
 
+/** "31 Dec 08:20", with the year when it is not this year (KD-98). */
+export function formatDateTime(ms: number, nowMs: number): string {
+  return `${formatDayMonth(ms, nowMs, { weekday: false })} ${formatTime(ms)}`;
+}
+
 /**
  * Short time ago: "just now", "5 min ago", "2 h ago", "yesterday", "3 days ago", else "5 Dec"
  * (with the year when not this year). `start` = the form that begins a line ("Just now",

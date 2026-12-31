@@ -1,16 +1,16 @@
 # Tour step: P2 Edit profile.
 appId: com.karyavali.app
 ---
-# Step 082 leaves the Default project menu open: close it.
+# Step 083 leaves the Show times as menu open: close it.
 - runFlow:
     when:
       visible:
-        id: 'profile.default-project-sheet'
+        id: 'profile.time-style-sheet'
     commands:
       - back
       - extendedWaitUntil:
           notVisible:
-            id: 'profile.default-project-sheet'
+            id: 'profile.time-style-sheet'
           timeout: 10000
 - scrollUntilVisible:
     element:

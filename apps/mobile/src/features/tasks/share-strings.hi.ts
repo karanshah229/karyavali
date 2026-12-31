@@ -30,6 +30,8 @@ export const hi: Translation<ShareStrings> = {
   rowLabel: '{name}, {state}',
   selected: 'चुना गया',
   notSelected: 'नहीं चुना गया',
+  /** KD-98: the template has the subtasks. */
+  subtasksMissing: 'कुछ उप-काम लोड नहीं हो सके, इसलिए वे संदेश में नहीं हैं।',
   message: {
     greeting: 'नमस्ते {name},',
     project: 'प्रोजेक्ट: {name}',

@@ -53,8 +53,7 @@ import { Facepile, membersHref } from '@/features/members';
 import { MS } from '@/features/members/strings';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useRouter } from '@/hooks/use-router';
-import { fmt, S } from '@/i18n';
-import { relativeTime } from '@/lib/time';
+import { fmt, S, useTimeAgo } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
@@ -525,7 +524,8 @@ const ProjectRow = React.memo(function ProjectRow({
   onLongPress,
 }: ProjectRowProps) {
   const updated = millis(project.updatedAt);
-  const time = updated ? relativeTime(updated, now) : '';
+  const timeAgo = useTimeAgo();
+  const time = updated ? timeAgo(updated, now) : '';
   const withCount = (n: number) =>
     shared
       ? fmt(PS.list.subtitleShared, { n })

@@ -53,6 +53,7 @@ import { signOutBlocker } from '../domain/sign-out';
 import { useAccountApprover } from '../hooks/use-account-approver';
 import { useDefaultProjectSetting } from '../hooks/use-default-project-setting';
 import { useOwnAvatar } from '../hooks/use-own-avatar';
+import { useTimeStyleSetting } from '../hooks/use-time-style-setting';
 import { useLocalProfile } from '../stores/local-profile';
 
 type SignOutDialog =
@@ -71,6 +72,7 @@ export function ProfileScreen() {
   const locale = useLocale();
   const approver = useAccountApprover();
   const defaultProject = useDefaultProjectSetting();
+  const timeStyle = useTimeStyleSetting();
   const [dialog, setDialog] = React.useState<SignOutDialog>(null);
 
   useFocusEffect(
@@ -177,6 +179,8 @@ export function ProfileScreen() {
           {approver.row}
           {/* KD-101 */}
           {defaultProject.row}
+          {/* KD-98 */}
+          {timeStyle.row}
           <ListRow
             testID={TestIds.notifications.profileRow}
             icon={Bell}
@@ -240,6 +244,7 @@ export function ProfileScreen() {
       </ScrollView>
       {approver.elements}
       {defaultProject.elements}
+      {timeStyle.elements}
 
       <AlertDialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
         <AlertDialogContent>

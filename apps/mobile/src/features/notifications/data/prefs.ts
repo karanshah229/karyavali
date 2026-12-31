@@ -9,11 +9,13 @@ import {
   setDigest,
   setPushPref,
   setReminderLead,
+  setTimeStyle,
   setTimeZone,
   type DismissableCard,
   type Prefs,
   type PushCategory,
   type ReminderLead,
+  type TimeStyle,
   type TimestampLike,
 } from '@karyavali/shared';
 
@@ -73,6 +75,11 @@ export function saveAccountApprover(approver: string | null): void {
 /** KD-101: where a new task outside a project starts; null: Personal. */
 export function saveDefaultProject(projectId: string | null): void {
   write(setDefaultProject(projectId, serverTimestamp()), 'Default project');
+}
+
+/** KD-98: how past moments are shown. */
+export function saveTimeStyle(style: TimeStyle): void {
+  write(setTimeStyle(style, serverTimestamp()), 'Show times as');
 }
 
 export function saveDismissedCard(card: DismissableCard): void {

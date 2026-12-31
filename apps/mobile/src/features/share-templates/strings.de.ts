@@ -56,6 +56,7 @@ export const de: Translation<ShareTemplatesStrings> = {
     priority: 'Priorität',
     assignees: 'Weitere Zuständige',
     checklist: 'Checklisten-Fortschritt',
+    subtasks: 'Offene Unteraufgaben',
     blockedBy: 'Blockiert durch',
     notes: 'Notizen',
     link: 'Link',
@@ -70,6 +71,9 @@ export const de: Translation<ShareTemplatesStrings> = {
   useForTask: 'Für diese Aufgabe verwenden',
   manage: 'Vorlagen bearbeiten',
   checklistDone: '{n} von {m} erledigt',
+  /** A long list of subtasks, cut (KD-98). */
+  moreSubtasks: '{list} und {n} weitere',
+  moreSubtasksOne: '{list} und {n} weitere',
   sample: {
     title: 'Router kaufen',
     id: 'HOME-12',
@@ -79,6 +83,7 @@ export const de: Translation<ShareTemplatesStrings> = {
     name: 'Rajesh',
     assignees: 'Amit',
     checklist: '2 von 5 erledigt',
+    subtasks: 'Preise vergleichen, Nach der Garantie fragen',
     notes: 'Den Dualband-Router nehmen, unter 60 €',
   },
 };

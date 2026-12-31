@@ -10,7 +10,7 @@ import type { ProjectDoc } from '@/data/types';
 import { useRules } from '@/features/rules/data/rules';
 import { editRuleHref } from '@/features/rules/navigation';
 import { useRouter } from '@/hooks/use-router';
-import { fmt } from '@/i18n';
+import { fmt, useTimeStyle } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
@@ -21,7 +21,8 @@ import type { SentenceAction } from '../domain/history-sentences';
 
 /**
  * History entries (ux-spec T3/T8): avatar · sentence with the actor (and statuses) in bold ·
- * relative time. Long-press shows the absolute time; entries with before/after (notes) expand on
+ * relative time. Long-press shows the absolute time (the other way round for who chose Date and
+ * time in Settings, KD-98); entries with before/after (notes) expand on
  * tap. Consecutive entries by one person within 2 minutes share one avatar. Pending local changes
  * sit in a muted "Waiting to sync" group with no time.
  */
@@ -87,13 +88,21 @@ function HistoryEntry({
   onAction?: (action: SentenceAction) => void;
   rule?: RuleTarget;
 }) {
-  const [showAbsolute, setShowAbsolute] = React.useState(false);
+  // Long-press: the way of showing the time that isn't chosen in Settings.
+  const [showOther, setShowOther] = React.useState(false);
+  const asDate = useTimeStyle() === 'date';
   const [expanded, setExpanded] = React.useState(false);
   const viewerId = useAuthStore((s) => s.pid);
   const ownName = useAuthStore((s) => s.profile?.displayName ?? null);
   const actor = row.parts[0]?.text ?? '';
   const avatarName = row.actorId && row.actorId === viewerId ? ownName : actor;
-  const time = showAbsolute ? row.absolute : row.relative;
+  const time = asDate
+    ? showOther
+      ? row.relative
+      : row.dateTime
+    : showOther
+      ? row.absolute
+      : row.relative;
   const action = row.action && onAction ? row.action : null;
   const openRule = rule && 'open' in rule ? rule.open : null;
   const baseLabel = row.pending
@@ -120,7 +129,7 @@ function HistoryEntry({
             ? () => onAction?.(action)
             : (openRule ?? undefined)
       }
-      onLongPress={row.pending ? undefined : () => setShowAbsolute((v) => !v)}
+      onLongPress={row.pending ? undefined : () => setShowOther((v) => !v)}
       className="min-h-12 flex-row gap-3 px-4 py-2 active:bg-accent"
       accessibilityRole={row.detail || action || openRule ? 'button' : 'text'}
       accessibilityState={row.detail ? { expanded } : undefined}

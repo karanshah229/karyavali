@@ -77,6 +77,11 @@ export const fr: Translation<Strings> = {
     contactsLimited: 'Contacts : limités',
     appearance: 'Apparence',
     about: 'À propos de Karyavali',
+    /** KD-98 */
+    timeStyle: 'Afficher les heures',
+    timeStyleHelp:
+      "Pour les moments passés, comme dans l'historique, les commentaires et Réception. S'applique sur tous vos appareils.",
+    timeStyles: { ago: 'Temps écoulé', date: 'Date et heure' },
     defaultProject: 'Projet par défaut',
     defaultProjectHelp:
       "Une nouvelle tâche commence ici, sauf si vous l'ajoutez dans un projet. Vous pouvez changer le projet dans la tâche.",

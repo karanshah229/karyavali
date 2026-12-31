@@ -35,6 +35,8 @@ const en = {
   rowLabel: '{name}, {state}',
   selected: 'selected',
   notSelected: 'not selected',
+  /** KD-98: the template has the subtasks. */
+  subtasksMissing: "Some subtasks couldn't be loaded, so they are not in the message.",
   message: {
     greeting: 'Hi {name},',
     project: 'Project: {name}',

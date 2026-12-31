@@ -129,6 +129,10 @@ export const TestIds = {
     defaultProjectRow: 'profile.default-project-row',
     defaultProjectSheet: 'profile.default-project-sheet',
     defaultProjectOption: (projectId: string) => `profile.default-project-${slug(projectId)}`,
+    /** KD-98: "9 h ago" or "31 Dec 08:20". */
+    timeStyleRow: 'profile.time-style-row',
+    timeStyleSheet: 'profile.time-style-sheet',
+    timeStyleOption: (style: string) => `profile.time-style-${slug(style)}`,
     signOut: 'profile.sign-out',
     signOutConfirm: 'profile.sign-out-confirm',
     signOutCancel: 'profile.sign-out-cancel',

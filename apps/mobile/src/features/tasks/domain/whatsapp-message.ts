@@ -10,6 +10,7 @@ import {
 } from '@karyavali/shared';
 
 import { LINKS } from '@/constants/links';
+import { SUBTASKS_SHOWN, subtasksText } from '@/features/share-templates/domain/templates';
 import { fmt, getLocale } from '@/i18n';
 import { WEB_ORIGIN } from '@/lib/env';
 
@@ -39,6 +40,10 @@ export type ShareTaskInfo = {
   blockedBy: readonly string[];
   /** "2 of 5 done", or null without a checklist (template variable {checklist}). */
   checklistText?: string | null;
+  /** Titles of the open subtasks, in their order (template variable {subtasks}, KD-98). */
+  subtasks?: readonly string[];
+  /** At most this many of them are named; the rest is "and 3 more". */
+  subtasksShown?: number;
 };
 
 export type ShareRecipient = {
@@ -103,6 +108,7 @@ export function shareValues(task: ShareTaskInfo, opts: MessageOpts): ShareTempla
     priority: task.priorityLabel,
     assignees: opts.alsoAssigned.join(', '),
     checklist: task.checklistText ?? null,
+    subtasks: subtasksText(task.subtasks, task.subtasksShown),
     blockedBy: task.blockedBy.join(', '),
     notes: descriptionExcerpt(task.description),
     link: opts.lastLine,
@@ -167,6 +173,24 @@ export function genericMessage(
 export function whatsAppUrl(text: string, phoneE164?: string | null): string {
   const digits = (phoneE164 ?? '').replace(/\D/g, '');
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+}
+
+/**
+ * Names fewer subtasks when the longest link of a message would be too long, but always one: the
+ * rest is counted ("and 3 more").
+ */
+export function withSubtasksThatFit(
+  task: ShareTaskInfo,
+  longestLink: (task: ShareTaskInfo) => number,
+  max: number,
+): ShareTaskInfo {
+  let fitted = task;
+  let shown = Math.min(task.subtasks?.length ?? 0, SUBTASKS_SHOWN);
+  while (shown > 1 && longestLink(fitted) > max) {
+    shown--;
+    fitted = { ...task, subtasksShown: shown };
+  }
+  return fitted;
 }
 
 // ---------- sequence: one WhatsApp chat per person, "Next: {name}" in between ----------

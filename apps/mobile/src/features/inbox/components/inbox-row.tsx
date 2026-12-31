@@ -11,6 +11,7 @@ import { IconTile } from '@/components/ui/icon-tile';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import type { PersonDirectory } from '@/features/members/hooks/use-person-directory';
+import { useTimeAgo } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import { digestMetaLine } from '../domain/digest-line';
@@ -71,6 +72,7 @@ export const InboxRow = React.memo(function InboxRow({
   onOpenProject,
 }: InboxRowProps) {
   const swipe = React.useRef<SwipeableMethods>(null);
+  const timeAgo = useTimeAgo();
   const unread = isUnread(item);
   const ctx: SentenceContext = { nameOf: directory.nameOf, formatTime };
   const segments = rowSegments(item, ctx);
@@ -79,7 +81,7 @@ export const InboxRow = React.memo(function InboxRow({
   const digest = item.type === 'daily_summary';
   const projectName = digest ? null : (project?.name ?? item.meta.projectName ?? null);
   // M3 daily summary meta line: "Daily summary · 8:00" (12A.15).
-  const timeText = digest ? digestMetaLine(item.meta.digestTime) : relativeTime(ms, nowMs);
+  const timeText = digest ? digestMetaLine(item.meta.digestTime) : timeAgo(ms, nowMs, relativeTime);
   const actors = rowActors(item);
   const tile = systemIcon(item);
   const label = rowLabel({
@@ -87,7 +89,7 @@ export const InboxRow = React.memo(function InboxRow({
     sentence: plainText(segments),
     excerpt,
     projectName,
-    spoken: spokenTime(ms, nowMs),
+    spoken: timeAgo(ms, nowMs, spokenTime),
   });
 
   const a11yActions = canOpenProject

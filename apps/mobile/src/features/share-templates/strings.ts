@@ -63,6 +63,7 @@ const en = {
     priority: 'Priority',
     assignees: 'Other assignees',
     checklist: 'Checklist progress',
+    subtasks: 'Open subtasks',
     blockedBy: 'Blocked by',
     notes: 'Notes',
     link: 'Link',
@@ -79,6 +80,9 @@ const en = {
   useForTask: 'Use for this task',
   manage: 'Edit templates',
   checklistDone: '{n} of {m} done',
+  /** A long list of subtasks, cut (KD-98). */
+  moreSubtasks: '{list} and {n} more',
+  moreSubtasksOne: '{list} and {n} more',
   sample: {
     title: 'Buy router',
     id: 'HOME-12',
@@ -88,6 +92,7 @@ const en = {
     name: 'Rajesh',
     assignees: 'Amit',
     checklist: '2 of 5 done',
+    subtasks: 'Compare prices, Ask about the warranty',
     notes: 'Get the dual-band one, under 5k',
   },
 } as const;
