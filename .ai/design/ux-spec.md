@@ -975,7 +975,7 @@ iOS: large sheet with its own nav stack, "Done" at top right. Android: push with
 | General | "Appearance" | "System" / "Light" / "Dark" → P5 | M0 |
 | General | "Language" | Current language in its own script → P14 (D16) | Wave 3 |
 | General | "Approver" (KD-94) | "No approver" (the default) / "You" / a name → menu (P1a). Once someone is named, under the group: "Only the approver can mark tasks done in the projects you own. A project or a task can have its own." and, where that person can't approve, a callout (P1a) | KD-94 |
-| General | "Default project" | Project name → picker; used by New task outside a project (D7/D8 today: the Personal project) | M1 |
+| General | "Default project" (KD-101) | The project new tasks go to now → menu (P1b). Personal until one is chosen | KD-101 |
 | General | "Notifications" | → P7 | M2 |
 | Data | "Import and export" | → P11 (12B.12) | M4 |
 | About | "About Karyavali" | → P6 | M0 |
@@ -990,6 +990,10 @@ iOS: large sheet with its own nav stack, "Done" at top right. Android: push with
 A pick saves at once, offline too. Removing it asks first when tasks are waiting, as in J5b, with the number for all projects together; while that isn't known: "Tasks that are waiting for approval will be marked done." The callout under the group lists where that person can't approve: "Ravi isn't in Garden and Shop. You approve there until you add them." / "Ravi can't approve in Club yet. You do." (a Viewer there, or not on Karyavali yet). Up to five names, then "2 more". Not listed: archived projects, projects with their own choice, and Personal, where you always approve. Nobody gets to see a project because of this setting.
 
 The person named gets one Inbox row and push for all projects: "You now approve tasks in Home and 3 more". A project where tasks are waiting already has its own row, with those tasks.
+
+**P1b Default project (menu, KD-101).** Where a new task starts when it isn't made inside a project: "+", "Add first task" and the Calendar's "Add task" in My Tasks, and Make a copy (T16) where tasks can't be added in the task's own project. `ActionSheet`, radio rows, titled "Default project" with the line "A new task starts here, unless you add it inside a project. You can change the project on the task." The projects are those of New task's Project menu: unarchived, where you are Owner or Member; Personal first. A pick saves at once, offline too, with the account.
+
+Tasks go to Personal while the chosen project is archived, deleted or left, or you are only a Viewer there; the row then says "Personal". Once tasks can be added there again, it is the default again, unless another project (or Personal) was picked meanwhile. New task opens with its project settled: until the setting is known it shows the loading page (10 seconds at most, 1.5 offline), and a change of the setting doesn't move a task that is being written.
 
 Sign out: alert "Sign out?" / "Your tasks will be removed from this phone. They stay safe in your account." / "Sign out" (destructive) · "Cancel". Blocked when offline ("Connect to the internet to sign out.") or when changes are pending (F8).
 

@@ -6,6 +6,7 @@ import { TestIds } from '@/constants/test-ids';
 import * as data from '@/data';
 import type { ListState, ProjectDoc, TaskDoc } from '@/data/types';
 import { makeProject, makeTask } from '@/features/tasks/__fixtures__/tasks';
+import { useDefaultProjectStore } from '@/features/tasks/stores/default-project';
 
 import { CopySheet } from './copy-sheet';
 import { COPY_WAIT_MS } from '../hooks/use-copy-subtasks';
@@ -276,5 +277,37 @@ describe('the Assignees switch (KD-65)', () => {
   it('is not there when nobody is assigned', async () => {
     await show([], []);
     expect(screen.queryByTestId(T.includeAssignees)).toBeNull();
+  });
+});
+
+describe('where the copy goes (KD-101)', () => {
+  const personal = makeProject({ id: 'personal_me', name: 'Personal', personal: true });
+  const garden = makeProject({ id: 'garden', name: 'Garden' });
+  const target = () => screen.getByTestId(T.project);
+  beforeEach(() => {
+    mockTasks = { ...stored(task), answered: true };
+    mockProjects = [personal, project, garden];
+  });
+  afterEach(() => {
+    mockProjects = [];
+  });
+  const setDefault = (id: string | null, loading = false) =>
+    act(async () => useDefaultProjectStore.setState({ value: { id, loading } }));
+
+  it("stays in the task's project when tasks can be added there", async () => {
+    await setDefault('garden');
+    await render(sheet());
+    expect(target()).toHaveTextContent(/Home$/);
+  });
+
+  it('else goes to the Default project, or Personal, and nowhere before that is known', async () => {
+    await setDefault(null, true);
+    await render(sheet({ canEditHere: false }));
+    expect(screen.getByTestId(T.create)).toBeDisabled();
+    await setDefault('garden');
+    expect(target()).toHaveTextContent(/Garden$/);
+    expect(screen.getByTestId(T.create)).toBeEnabled();
+    await setDefault(null);
+    expect(target()).toHaveTextContent(/Personal$/);
   });
 });

@@ -51,6 +51,7 @@ import { usePendingWrites } from '@/stores/pending-writes';
 import { DAS } from '../delete-strings';
 import { signOutBlocker } from '../domain/sign-out';
 import { useAccountApprover } from '../hooks/use-account-approver';
+import { useDefaultProjectSetting } from '../hooks/use-default-project-setting';
 import { useOwnAvatar } from '../hooks/use-own-avatar';
 import { useLocalProfile } from '../stores/local-profile';
 
@@ -69,6 +70,7 @@ export function ProfileScreen() {
   const pushPermission = useNotifyLocal((s) => s.permission);
   const locale = useLocale();
   const approver = useAccountApprover();
+  const defaultProject = useDefaultProjectSetting();
   const [dialog, setDialog] = React.useState<SignOutDialog>(null);
 
   useFocusEffect(
@@ -173,6 +175,8 @@ export function ProfileScreen() {
           />
           {/* KD-94: for every project you own. */}
           {approver.row}
+          {/* KD-101 */}
+          {defaultProject.row}
           <ListRow
             testID={TestIds.notifications.profileRow}
             icon={Bell}
@@ -235,6 +239,7 @@ export function ProfileScreen() {
         </ListSection>
       </ScrollView>
       {approver.elements}
+      {defaultProject.elements}
 
       <AlertDialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
         <AlertDialogContent>

@@ -23,13 +23,8 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
 import { useSubmitKeys } from '@/lib/submit-keys';
 
-import { CopyTarget } from './copy-target';
-import {
-  copyAssigneesHint,
-  copyFieldsNote,
-  copyTagsNote,
-  defaultCopyTarget,
-} from '../domain/m3-flows';
+import { CopyTarget, useCopyTargetId } from './copy-target';
+import { copyAssigneesHint, copyFieldsNote, copyTagsNote } from '../domain/m3-flows';
 import { useCopySubtasks } from '../hooks/use-copy-subtasks';
 import { LS } from '../m3-strings';
 
@@ -88,11 +83,8 @@ export function CopySheet({
         ? LS.copy.someSubtasksMissing
         : null;
 
-  const fallback = defaultCopyTarget(
-    canEditHere ? task.projectId : '',
-    projects.filter((p) => p.personal),
-  );
-  const chosen = targetId ?? (canEditHere ? task.projectId : fallback);
+  const start = useCopyTargetId(canEditHere ? task.projectId : null, projects);
+  const chosen = targetId ?? start;
   const target =
     projects.find((p) => p.id === chosen) ?? (chosen === task.projectId ? taskProject : null);
   const targetTasks = useBoardTasks(open && target ? target.id : null).data;

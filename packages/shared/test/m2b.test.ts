@@ -43,6 +43,7 @@ import {
   savedFilterNameTaken,
   setCover,
   setInboxRead,
+  setDefaultProject,
   setPushPref,
   SHARE_MAX_PEOPLE,
   softDeleteAttachment,
@@ -154,6 +155,16 @@ describe('inbox', () => {
 });
 
 describe('prefs and devices', () => {
+  it('Default project (KD-101): a project id, or null for Personal', () => {
+    expect(setDefaultProject('garden', 1)).toEqual({ defaultProject: 'garden', updatedAt: 1 });
+    expect(setDefaultProject(null, 1).defaultProject).toBeNull();
+    for (const bad of ['', 'a/b', 'x'.repeat(201)])
+      expect(() => setDefaultProject(bad)).toThrow(ContractError);
+    expect(resolvePrefs({ defaultProject: 'garden' }).defaultProject).toBe('garden');
+    for (const stored of [null, {}, { defaultProject: null }, { defaultProject: 7 as never }])
+      expect(resolvePrefs(stored).defaultProject).toBeNull();
+  });
+
   it('fills defaults', () => {
     const p = resolvePrefs(null);
     expect(p.push).toEqual({

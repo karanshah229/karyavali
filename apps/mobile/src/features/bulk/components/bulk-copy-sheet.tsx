@@ -10,8 +10,8 @@ import { SheetFooter, SheetHeader } from '@/components/ui/sheet-header';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useProjects, type ProjectDoc, type TaskDoc } from '@/data';
-import { CopyTarget } from '@/features/board/components/copy-target';
-import { defaultCopyTarget, lacksSubtasks } from '@/features/board/domain/m3-flows';
+import { CopyTarget, useCopyTargetId } from '@/features/board/components/copy-target';
+import { lacksSubtasks } from '@/features/board/domain/m3-flows';
 import { LS } from '@/features/board/m3-strings';
 import { useIsOnline } from '@/hooks/use-network';
 import { fmt, plural } from '@/i18n';
@@ -89,14 +89,11 @@ export function BulkCopySheet({ open, items, pid, tasksIn, onClose, onCopy }: Pr
   const first = plan.change[0];
   const sameProject = plan.change.every((i) => i.task.projectId === first?.task.projectId);
   const canAdd = first?.role === 'owner' || first?.role === 'member';
-  const chosen =
-    targetId ??
-    (first && sameProject && canAdd
-      ? first.task.projectId
-      : defaultCopyTarget(
-          '',
-          projects.filter((p) => p.personal),
-        ));
+  const start = useCopyTargetId(
+    first && sameProject && canAdd ? first.task.projectId : null,
+    projects,
+  );
+  const chosen = targetId ?? start;
   const target = projects.find((p) => p.id === chosen) ?? null;
   const outsiders =
     target !== null &&

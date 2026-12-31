@@ -18,16 +18,15 @@ import {
   useAllProjects,
   useBoardTasks,
   useProjectAccess,
-  useProjectRole,
   useProjects,
   useTask,
 } from '@/data';
-import type { ProjectDoc, TaskDoc } from '@/data/types';
+import type { TaskDoc } from '@/data/types';
 import { BS } from '@/features/board/strings';
 import type { PeoplePickerResult } from '@/features/members/components/people-picker';
 import { resolvePeople } from '@/features/members/data/invites';
 import { requestPriming } from '@/features/notifications/priming';
-import { fmt, S } from '@/i18n';
+import { fmt } from '@/i18n';
 import { useInProgress } from '@/lib/in-progress';
 import { useAuthStore } from '@/stores/auth';
 
@@ -37,8 +36,6 @@ import * as actions from '../data/task-actions';
 import {
   canAddTasks,
   draftColumn,
-  draftProjectChoices,
-  draftProjectsNote,
   draftCreateInput,
   draftDefaultAssignee,
   draftTask,
@@ -46,6 +43,8 @@ import {
   withProject,
   type TaskDraftFields,
 } from '../domain/task-draft';
+import { useProjectChoices } from '../hooks/use-project-choices';
+import { useDefaultProject } from '../stores/default-project';
 import { taskStrings as T } from '../strings';
 
 import type { NewTaskContext } from '../new-task';
@@ -59,6 +58,8 @@ type Created = { projectId: string; taskId: string; task: TaskDoc };
  * as an ordinary T3 (autosave; another project is a Move). Leaving with no title writes nothing.
  * While the Project menu is open the write waits, so the menu stays up and its choice is the
  * project the task is created in (KD-2).
+ * Opened outside a project it starts in the Default project (KD-101). That is settled once: until it
+ * is known there is nothing to type in, and a later change of the setting leaves this draft alone.
  * Nothing can be written in an archived project (Personal too, A2): a notice says so and offers
  * Unarchive, which writes the waiting title; leaving without it says the title was not saved.
  * "+" in the header (after creation) starts the next new task in the same context.
@@ -78,20 +79,26 @@ function NewTaskDraft({
   const pid = useAuthStore((s) => s.pid);
   const [fields, setFields] = React.useState<TaskDraftFields>(() => initialDraft(context));
   const [nowMs] = React.useState(() => Date.now());
-  const projectId = fields.projectId ?? (pid ? personalProjectId(pid) : null);
+  const personalId = pid ? personalProjectId(pid) : null;
+  const defaultProject = useDefaultProject();
+  const defaultId = defaultProject.loading ? null : (defaultProject.id ?? personalId);
+  const [startId, setStartId] = React.useState(defaultId);
+  const projectId = fields.projectId ?? startId;
   const access = useProjectAccess(projectId);
   const projectList = useProjects();
-  const projects = projectList.data;
   // The list often has the project first: a project just picked, or Personal made just after
   // sign-up, when the project's own listener has been refused and is waiting or gave up (KD-2).
   // All projects: an archived one is only missing from the list, not still being made.
   const listed = useAllProjects().data.find((p) => p.id === projectId) ?? null;
   const project = access.project ?? listed;
-  const role = access.project
+  const ownRole = access.project
     ? access.role
     : listed
       ? (roleOf(pid, listed, null) ?? 'viewer')
       : null;
+  // Tasks can be added in the Default project: no read-only page while its role loads here.
+  const role =
+    project && project.id === defaultProject.id && ownRole !== 'owner' ? 'member' : ownRole;
   const column = project ? draftColumn(project, fields.columnId) : undefined;
   const boardTasks = useBoardTasks(project?.id ?? null).data;
 
@@ -103,19 +110,25 @@ function NewTaskDraft({
   // Read by `create`, which can run from the title's unmount flush (leaving the screen).
   // Viewers can't add tasks: nothing is written in a project where you are one (12.1).
   const canAdd = canAddTasks(project, role);
+  // The Default project has become known; or it can't take tasks any more (archived, left, Viewer
+  // now) before this one is written, so the draft goes on in Personal, with statuses and tags anew.
+  const lost = startId !== personalId && !access.loading && !canAdd;
+  if (
+    !fields.projectId &&
+    !created &&
+    defaultId &&
+    defaultId !== startId &&
+    (startId === null || lost)
+  ) {
+    setStartId(defaultId);
+    if (startId !== null) setFields((f) => ({ ...f, columnId: null, tagIds: [] }));
+  }
   const [menu, setMenu] = React.useState<'closed' | 'open' | 'closing'>('closed');
   const held = menu !== 'closed';
   const latest = React.useRef({ fields, project, column, boardTasks, pid, canAdd, held });
   React.useLayoutEffect(() => {
     latest.current = { fields, project, column, boardTasks, pid, canAdd, held };
   });
-  // Projects where you can add tasks (the same role check that hides "+" for Viewers); no entry
-  // while a role is loading.
-  const [editable, setEditable] = React.useState<Record<string, boolean>>({});
-  const reportEditable = React.useCallback(
-    (id: string, ok: boolean) => setEditable((e) => (e[id] === ok ? e : { ...e, [id]: ok })),
-    [],
-  );
   const createdRef = React.useRef<Created | null>(null);
   const waitingTitle = React.useRef<string | null>(null);
   /** The waiting title on screen (the editor shows the task's title once it loses focus). */
@@ -209,7 +222,7 @@ function NewTaskDraft({
     // A choice is applied once the sheet has closed; writing waits for it.
     runAfterSheetsClose(() => setMenu((m) => (m === 'closing' ? 'closed' : m)));
   }, []);
-  const note = draftProjectsNote(projectList, editable, projectId ?? '');
+  const choices = useProjectChoices(projectId ?? '', !created);
   const archivedText = project?.archived
     ? fmt(T.newTask.archivedNotice, { project: project.name })
     : null;
@@ -233,18 +246,8 @@ function NewTaskDraft({
       const other = result.added.find((p) => p.personId !== pid);
       if (other) requestPriming('assign', other.name);
     },
-    projects: draftProjectChoices(projects, editable, projectId ?? ''),
-    projectsNote:
-      [
-        archivedText,
-        note === 'loading'
-          ? S.projects.loading
-          : note === 'none'
-            ? T.newTask.noOtherProjects
-            : null,
-      ]
-        .filter(Boolean)
-        .join(' ') || null,
+    projects: choices.projects,
+    projectsNote: [archivedText, choices.note].filter(Boolean).join(' ') || null,
     projectMenuOpen: menu === 'open',
     setProjectMenuOpen,
     archived:
@@ -257,10 +260,11 @@ function NewTaskDraft({
   };
 
   if (!pid) return null;
+  if (!projectId) return <DetailSkeleton />;
   if (!project) {
     // Personal is made by the server just after sign-up: say so once the list has come without it.
-    const personal = projectId === personalProjectId(pid);
-    const loading = access.loading && (!personal || projects.length > 0);
+    const personal = projectId === personalId;
+    const loading = access.loading && (!personal || projectList.data.length > 0);
     if (projectList.loading || loading) return <DetailSkeleton />;
     return <NoProjectYet personal={personal} />;
   }
@@ -277,9 +281,7 @@ function NewTaskDraft({
         draft={created ? null : controller}
         onAddAnother={onAddAnother}
       />
-      {created
-        ? null
-        : projects.map((p) => <EditableProbe key={p.id} project={p} onChange={reportEditable} />)}
+      {choices.probes}
     </>
   );
 }
@@ -296,20 +298,4 @@ function NoProjectYet({ personal }: { personal: boolean }) {
       />
     </View>
   );
-}
-
-/** Reports whether you can add tasks in `project` (useProjectRole: Owner or Member). */
-function EditableProbe({
-  project,
-  onChange,
-}: {
-  project: ProjectDoc;
-  onChange(projectId: string, editable: boolean): void;
-}) {
-  const { permissions, loading } = useProjectRole(project);
-  const ok = !project.archived && permissions.editTasks;
-  React.useEffect(() => {
-    if (!loading) onChange(project.id, ok);
-  }, [project.id, loading, ok, onChange]);
-  return null;
 }

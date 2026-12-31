@@ -171,6 +171,8 @@ const SCREENS = {
   settings: route('/profile'),
   // KD-94: who approves in everything you own.
   'account-approver': then(route('/profile'), /^Approver/),
+  // KD-101: where new tasks start.
+  'default-project': then(route('/profile'), /^Default project/),
   'edit-profile': route('/profile/edit'),
   appearance: route('/profile/appearance'),
   language: route('/profile/language'),

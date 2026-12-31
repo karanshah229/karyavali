@@ -1,7 +1,7 @@
 import type { Href } from 'expo-router';
 
 /**
- * Where "New task" was opened from (D7/D8, F-4d i): anywhere (My Tasks: the Personal project),
+ * Where "New task" was opened from (D7/D8, F-4d i): anywhere (My Tasks: the Default project, KD-101),
  * or a project with an optional status (column "+ Add task", Board "+")
  * and due date (Calendar day "+").
  */
