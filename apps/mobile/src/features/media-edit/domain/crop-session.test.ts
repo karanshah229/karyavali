@@ -8,7 +8,9 @@ it('changes nothing until something is done', () => {
   expect(sameEdit(croppedEdit(run(NO_EDIT)), NO_EDIT)).toBe(true);
   expect(
     sameEdit(
-      croppedEdit(run(NO_EDIT, { type: 'grab', part: 'inside' }, { type: 'drop' })),
+      croppedEdit(
+        run(NO_EDIT, { type: 'grab', part: 'inside', at: { x: 0.5, y: 0.5 } }, { type: 'drop' }),
+      ),
       NO_EDIT,
     ),
   ).toBe(true);
@@ -17,9 +19,9 @@ it('changes nothing until something is done', () => {
 it('follows a drag and makes one step of it', () => {
   const s = run(
     NO_EDIT,
-    { type: 'grab', part: 'topLeft' },
-    { type: 'drag', dx: 0.1, dy: 0.1 },
-    { type: 'drag', dx: 0.25, dy: 0.5 },
+    { type: 'grab', part: 'topLeft', at: { x: 0.5, y: 0.5 } },
+    { type: 'drag', at: { x: 0.6, y: 0.6 } },
+    { type: 'drag', at: { x: 0.75, y: 1 } },
   );
   expect(currentLook(s).rect).toMatchObject({ x: 0.25, y: 0.5, w: 0.75, h: 0.5 });
   expect(s.looks).toHaveLength(1);

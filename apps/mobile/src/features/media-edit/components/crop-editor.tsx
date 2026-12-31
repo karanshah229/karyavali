@@ -84,17 +84,17 @@ export function CropEditor(props: Props) {
     h: rect.h * height,
   };
 
+  const at = (e: { x: number; y: number }) => ({ x: e.x / width, y: e.y / height });
   const drag = Gesture.Pan()
     .runOnJS(true)
     .minDistance(2)
     .maxPointers(1)
     .onBegin((e) => {
       const part = grabAt(e, frame, REACH);
-      if (part && width > 0) dispatch({ type: 'grab', part });
+      if (part && width > 0) dispatch({ type: 'grab', part, at: at(e) });
     })
-    .onUpdate((e) =>
-      dispatch({ type: 'drag', dx: e.translationX / width, dy: e.translationY / height }),
-    )
+    // Not `translationX`: that starts counting only once the drag is recognised.
+    .onUpdate((e) => dispatch({ type: 'drag', at: at(e) }))
     .onFinalize(() => dispatch({ type: 'drop' }));
 
   const sideways = look.turns % 2 === 1;

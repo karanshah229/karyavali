@@ -165,7 +165,8 @@ export function MediaPreview<P extends MediaPhoto>({
     <Modal
       visible
       transparent={wide}
-      animationType={reduceMotion || wide ? 'none' : 'fade'}
+      // On the web the window is a dialog, and Esc closes it, only once an animation has ended.
+      animationType={reduceMotion || wide || Platform.OS === 'web' ? 'none' : 'fade'}
       presentationStyle={wide ? 'overFullScreen' : 'fullScreen'}
       onRequestClose={close}
       statusBarTranslucent
@@ -306,6 +307,7 @@ export function MediaPreview<P extends MediaPhoto>({
                           accessibilityIgnoresInvertColors
                           source={pictures.edited(entry)?.uri ?? pictures.thumb(entry)?.uri ?? null}
                           contentFit="cover"
+                          alt=""
                           style={{ width: '100%', height: '100%' }}
                           accessible={false}
                         />

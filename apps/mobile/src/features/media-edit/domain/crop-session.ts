@@ -18,17 +18,19 @@ import { sameRect, type Edit, type Rect, type Turns } from './edits';
 
 /** What the crop editor shows: the frame on the photo as it is turned now, and the shape it keeps. */
 export type Look = { rect: Rect; turns: Turns; shape: Shape };
+/** In parts of the photo. */
+type Point = { x: number; y: number };
 export type CropSession = {
   /** Width by height of the upright, unturned photo. */
   aspect: number;
   /** Every look so far; the last one counts. Undo goes back one. */
   looks: readonly [Look, ...Look[]];
-  drag: { part: Corner | 'inside'; rect: Rect } | null;
+  /** `from`: where it was taken hold of. */
+  drag: { part: Corner | 'inside'; from: Point; rect: Rect } | null;
 };
 export type CropAction =
-  | { type: 'grab'; part: Corner | 'inside' }
-  /** How far since the grab, in parts of the photo. */
-  | { type: 'drag'; dx: number; dy: number }
+  | { type: 'grab'; part: Corner | 'inside'; at: Point }
+  | { type: 'drag'; at: Point }
   | { type: 'drop' }
   | { type: 'shape'; shape: Shape }
   | { type: 'turn' }
@@ -65,16 +67,17 @@ export function cropReducer(s: CropSession, action: CropAction): CropSession {
   };
   switch (action.type) {
     case 'grab':
-      return { ...s, drag: { part: action.part, rect: look.rect } };
+      return { ...s, drag: { part: action.part, from: action.at, rect: look.rect } };
     case 'drag': {
       if (!s.drag) return s;
-      const { part } = s.drag;
-      const { dx, dy } = action;
+      const { part, from } = s.drag;
+      const dx = action.at.x - from.x;
+      const dy = action.at.y - from.y;
       const rect =
         part === 'inside'
           ? moveRect(look.rect, dx, dy)
           : dragCorner(look.rect, part, dx, dy, ratio);
-      return { ...s, drag: { part, rect } };
+      return { ...s, drag: { part, from, rect } };
     }
     case 'drop':
       return s.drag ? to({ rect: s.drag.rect }) : s;

@@ -29,14 +29,20 @@ jest.mock('../../data/attachment-files', () => ({
   chooseFiles: jest.fn(),
   prepareFiles: jest.fn(),
 }));
-// The preview has its own tests: here it only has "Add" and "Close".
+// The preview has its own tests: here it only has "Add" (the first photos), "+" and "Close".
 jest.mock('@/features/media-edit', () => {
   const { Text } = jest.requireActual('react-native');
   return {
     discardCopy: jest.fn(),
-    MediaPreview: (p: { photos: object[]; onAdd(photos: object[]): void; onClose(): void }) => (
+    MediaPreview: (p: {
+      photos: object[];
+      onAdd(photos: object[]): void;
+      onMore(room: number): Promise<object[]>;
+      onClose(): void;
+    }) => (
       <>
         <Text testID="preview-add" onPress={() => p.onAdd(p.photos)} />
+        <Text testID="preview-more" onPress={() => void p.onMore(9)} />
         <Text testID="preview-close" onPress={p.onClose} />
       </>
     ),
@@ -315,5 +321,22 @@ describe('AttachmentsSection (12.4.5)', () => {
     expect(addAttachment).not.toHaveBeenCalled();
     expect(discardCopy).toHaveBeenCalledWith(FILE.uri);
     expect(harness.onAddingChange).toHaveBeenCalledWith(false);
+  });
+
+  it('deletes the copies of photos that were left out', async () => {
+    picks([FILE]);
+    await renderAdding([]);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId(TestIds.attachments.addPhotos));
+    });
+    jest.mocked(discardCopy).mockClear();
+    jest.mocked(chooseFiles).mockResolvedValue({ picked: [{ ...FILE, uri: 'left-out' }] });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('preview-more'));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('preview-add'));
+    });
+    expect(jest.mocked(discardCopy).mock.calls).toEqual([['left-out']]);
   });
 });
