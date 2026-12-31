@@ -1,0 +1,46 @@
+# KD-102: while searching in "Add people" several contacts are visible above the keyboard, not one.
+# The two rows below are the test contacts of user 1. Nobody is added.
+appId: com.karyavali.app
+name: KD-102 - Several people visible while searching
+tags:
+  - m2a
+  - members
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'People ${RUN}'
+      KEY: 'P${RUNKEY}'
+- runFlow:
+    file: ../subflows/m1/project-settings-row.yaml
+    env:
+      ROW: 'project-settings.members-row'
+- extendedWaitUntil:
+    visible:
+      id: 'members.screen'
+    timeout: 15000
+- tapOn:
+    id: 'members.add|members.only-you-hint'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: kd102-01-sheet
+- tapOn:
+    id: 'people-picker.search'
+- waitForAnimationToEnd
+# A common letter: both contacts match, and the keyboard stays up.
+- inputText: 'n'
+- waitForAnimationToEnd
+- takeScreenshot: kd102-02-searching
+- assertVisible:
+    id: 'people-picker.row-.*'
+    text: 'Ravi Contact.*'
+- assertVisible:
+    id: 'people-picker.row-.*'
+    text: 'Not Joined Contact.*'
+# "Add" stays above the keyboard (KD-17).
+- assertVisible:
+    id: 'people-picker.done'

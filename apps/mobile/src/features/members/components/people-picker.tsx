@@ -161,7 +161,9 @@ export function PeoplePicker({ ref, onDone }: Props) {
   }));
 
   return (
-    <Sheet ref={sheet} accessibilityLabel={P.title} maxHeight={0.95}>
+    // The list has no height of its own, so the sheet takes the whole height and the list gets what
+    // the rest leaves over (KD-102: with the keyboard up only one person was visible).
+    <Sheet ref={sheet} accessibilityLabel={P.title} maxHeight={0.95} fill>
       {options ? (
         <PickerBody
           key={session}
@@ -554,7 +556,7 @@ function PickerBody({
     (!!query.trim() && sections.length === 0);
 
   return (
-    <View testID={TestIds.peoplePicker.sheet} style={{ flexShrink: 1 }}>
+    <View testID={TestIds.peoplePicker.sheet} style={{ flex: 1 }}>
       {/* KD-10.6: title left and × in the header; the commit ("Add", "Done") is the footer. */}
       <SheetHeader
         title={title}
@@ -589,9 +591,12 @@ function PickerBody({
         {keyboardOpen ? null : notices}
       </View>
 
-      {/* With the keyboard up the list keeps a smaller minimum (about two rows, scrolling), so the
-          role choice and "Done" stay above the keyboard (KD-17). */}
-      <View style={{ flexShrink: 1, minHeight: keyboardOpen ? 96 : 200 }}>
+      {/* Everything between the search field and the role choice. "Done" stays above the keyboard
+          (KD-17), because the list is what shrinks. */}
+      <View
+        testID={TestIds.peoplePicker.list}
+        style={{ flex: 1, minHeight: keyboardOpen ? 96 : 200 }}
+      >
         <FlashList
           ref={listRef}
           data={items}
