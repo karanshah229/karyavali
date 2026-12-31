@@ -1,0 +1,7 @@
+# Tour step (KD-68): My Tasks as a Table with a Project column.
+appId: com.karyavali.app
+---
+- runFlow:
+    file: ../../subflows/kd68/my-tasks-view.yaml
+    env:
+      VIEW: 'table'

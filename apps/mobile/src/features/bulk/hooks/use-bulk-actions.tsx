@@ -68,7 +68,7 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
   const allowed = React.useMemo(() => {
     const movable = planBulk('status', items, { pid }).change;
     const oneProject = new Set(items.map((i) => i.task.projectId)).size <= 1;
-    const editable = planBulk('due', items, { pid }).change.length > 0;
+    const editable = planBulk('priority', items, { pid }).change.length > 0;
     return {
       status: oneProject && movable.length > 0,
       /** Hidden only because the tasks are from several projects: More says so. */
@@ -81,7 +81,8 @@ export function useBulkActions({ selection, itemOf, tasksIn, single }: Options) 
       // One ticked task: Assign shows its people, ticked, to add or take off.
       unassign: items.length > 1 && planBulk('unassign', items, { pid }).change.length > 0,
       unassignMe: planBulk('unassign_me', items, { pid }).change.length > 0,
-      due: editable,
+      // Not for repeating tasks (KD-86).
+      due: planBulk('due', items, { pid }).change.length > 0,
       priority: editable,
       tags: oneProject && editable,
       // One ticked task has these from its own menu.

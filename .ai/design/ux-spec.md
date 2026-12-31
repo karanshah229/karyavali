@@ -803,7 +803,7 @@ A task that would have more than 10 people is skipped, with a line in the alert.
 | Tags (one project) | T7: a tag on all is ticked; on some it has a dash and "On 2 of 3 tasks". Tapping that one goes dash → on all → off all → dash | Only tapped tags change |
 | Pin; Unpin when all are pinned | Nothing | Your own pins; "Pinned 3 tasks" / "Unpinned 3 tasks". New pins go last |
 
-They ask only when some tasks are skipped ("Change the due date of 4 of 6 tasks?"), or when "No date" would stop tasks repeating: "Remove the due date of 6 tasks?" · "2 of them repeat. Without a due date they stop repeating." A task that would have more than 50 tags is skipped. For someone who is only assigned (KD-77), "No date" skips repeating tasks: "2 are skipped: they repeat, and only Owners and Members can remove their due date." Move to project skips tasks they may edit but not move: "2 are skipped: only Owners and Members of their project can move them."
+They ask only when some tasks are skipped ("Change the due date of 4 of 6 tasks?"). Repeating tasks have no due date (KD-86): "2 are skipped: repeating tasks have no due date.", and "Due date" isn't offered when all of them repeat. A task that would have more than 50 tags is skipped. For someone who is only assigned (KD-77), "No date" also skips a task that repeated before, whose next one is there: the rules let only Owners and Members remove its date. Move to project skips tasks they may edit but not move: "2 are skipped: only Owners and Members of their project can move them."
 
 **J9 and J10.** Selecting starts the same ways ("Select" sits above the list on the right; the right-click menu is Open (J9), Select, Restore). The tick takes the place of the row's Restore button and the bar has Restore. Not for Viewers, nor in J9 of an archived project.
 
@@ -975,7 +975,7 @@ iOS: large sheet with its own nav stack, "Done" at top right. Android: push with
 | General | "Appearance" | "System" / "Light" / "Dark" → P5 | M0 |
 | General | "Language" | Current language in its own script → P14 (D16) | Wave 3 |
 | General | "Approver" (KD-94) | "No approver" (the default) / "You" / a name → menu (P1a). Once someone is named, under the group: "Only the approver can mark tasks done in the projects you own. A project or a task can have its own." and, where that person can't approve, a callout (P1a) | KD-94 |
-| General | "Default project" | Project name → picker; used by New task outside a project (D7/D8 today: the Personal project) | M1 |
+| General | "Default project" (KD-101) | The project new tasks go to now → menu (P1b). Personal until one is chosen | KD-101 |
 | General | "Notifications" | → P7 | M2 |
 | Data | "Import and export" | → P11 (12B.12) | M4 |
 | About | "About Karyavali" | → P6 | M0 |
@@ -990,6 +990,10 @@ iOS: large sheet with its own nav stack, "Done" at top right. Android: push with
 A pick saves at once, offline too. Removing it asks first when tasks are waiting, as in J5b, with the number for all projects together; while that isn't known: "Tasks that are waiting for approval will be marked done." The callout under the group lists where that person can't approve: "Ravi isn't in Garden and Shop. You approve there until you add them." / "Ravi can't approve in Club yet. You do." (a Viewer there, or not on Karyavali yet). Up to five names, then "2 more". Not listed: archived projects, projects with their own choice, and Personal, where you always approve. Nobody gets to see a project because of this setting.
 
 The person named gets one Inbox row and push for all projects: "You now approve tasks in Home and 3 more". A project where tasks are waiting already has its own row, with those tasks.
+
+**P1b Default project (menu, KD-101).** Where a new task starts when it isn't made inside a project: "+", "Add first task" and the Calendar's "Add task" in My Tasks, and Make a copy (T16) where tasks can't be added in the task's own project. `ActionSheet`, radio rows, titled "Default project" with the line "A new task starts here, unless you add it inside a project. You can change the project on the task." The projects are those of New task's Project menu: unarchived, where you are Owner or Member; Personal first. A pick saves at once, offline too, with the account.
+
+Tasks go to Personal while the chosen project is archived, deleted or left, or you are only a Viewer there; the row then says "Personal". Once tasks can be added there again, it is the default again, unless another project (or Personal) was picked meanwhile. New task opens with its project settled: until the setting is known it shows the loading page (10 seconds at most, 1.5 offline), and a change of the setting doesn't move a task that is being written.
 
 Sign out: alert "Sign out?" / "Your tasks will be removed from this phone. They stay safe in your account." / "Sign out" (destructive) · "Cancel". Blocked when offline ("Connect to the internet to sign out.") or when changes are pending (F8).
 
@@ -1070,7 +1074,7 @@ Purpose: what needs me, across all projects. "Mine" = tasks assigned to me, plus
 |---|---|---|---|
 | Header | Title, left | "My Tasks" | — |
 | Header trailing | Today's date, right | "Sat, 12 Dec" (device locale; label is the long date) | — (F-4c) |
-| Header trailing | "More" (⋯), after the date | Menu "My Tasks" with the group "View": "Board" · "List" ✓ | Switches the view (KD-68, below). Off while selecting |
+| Header trailing | "More" (⋯), after the date | Menu "My Tasks" with the group "View": "Board" · "List" ✓ · "Table" · "Calendar" | Switches the view (KD-68, below). Off while selecting |
 | Header | Offline line | Only when offline | — |
 | Bar | Search · filter · sort (9.9), full width | Placeholder "Search my tasks"; label "Search in My Tasks" | Search filters by title and task id ("ME-12"). Filter → Filter sheet; Sort → Sort sheet (below) (F-4b/F-4c). Hidden in the first-run state, unless I am in a project with other people, where something can wait for my approval (KD-91) |
 | List | Section "Pinned" | Rows (9.2) | Only when pins exist |
@@ -1083,7 +1087,7 @@ Purpose: what needs me, across all projects. "Mine" = tasks assigned to me, plus
 
 **Filter sheet** (F-4b, replaces the View options menu; scaffold 9.9): "Saved filters" (12.14) · Show: "Mine" ✓ / "Created by me" / "Not created by me" / "Waiting for my approval" (KD-91, below) · Project and People (KD-90, below) · Completion: "All" / "Not done" ✓ (KD-10.7: the same radio group as J4 and Search; "All" is the former "Show completed" switch: every completed task, unfolded; "Not done" keeps today's completed folded under the list). Footer "Reset" · "Save filter" · "Show {n} tasks". The filter icon is on when Show or Completion differs from the default, a project or person is picked, or a saved filter is on. **Sort sheet:** Sort by: "Due date" ✓ / "Priority" · Group by: "By due date" ✓ / "By project"; "Done" in the header. The sort icon is on when either differs from the default ("Sort, Priority · By project").
 
-**Views (KD-68, `rfcs/KD-68-my-tasks-views.md`).** The ⋯ menu lists only the views that are ready: Board and List; Table and Calendar follow. List is the default. The choice is remembered per signed-in person on this device; "Reset" and saved filters don't change it, and a view this version doesn't know opens as List. Every view shows the tasks of the List, with the same search and filters. Switching ends selecting.
+**Views (KD-68, `rfcs/KD-68-my-tasks-views.md`).** The ⋯ menu lists Board, List, Table and Calendar; there is no Swimlanes. List is the default. The choice is remembered per signed-in person on this device; "Reset" and saved filters don't change it, and a view this version doesn't know opens as List. Every view shows the tasks of the List, with the same search and filters. Switching ends selecting.
 
 **Board (KD-68).** One column per project with a task to show, and nothing is dragged.
 - **Columns:** Personal first, then A to Z; archived projects stay out. Header: project icon and "{project} · {n}". Phone: one column per screen with a strip of project names and counts on top (label "Projects"); at large text a column takes the full width. Wide: columns side by side, the strip only when they don't all fit. The project in view stays in view when columns come and go.
@@ -1093,7 +1097,29 @@ Purpose: what needs me, across all projects. "Mine" = tasks assigned to me, plus
 - **Projects where I only have single tasks:** a person icon ("Shared tasks") in the header and no "Add task".
 - **Selecting:** "Select all" in a header takes that column.
 - **Empty and loading:** the same empty states as List. While the project names load: skeleton. A project whose name isn't known: "Unknown project", last.
-- testIDs: `my-tasks.more`, `my-tasks.menu`, `project.view-{board|list}`, `my-tasks.board`, `my-tasks.board-columns`, `my-tasks.strip-{projectId}`, `my-tasks.column-{projectId}`, `my-tasks.column-shared-{projectId}`, `my-tasks.card-{taskId}`, `my-tasks.add-task-{projectId}`.
+- testIDs: `my-tasks.more`, `my-tasks.menu`, `project.view-{board|list|table|calendar}`, `my-tasks.board`, `my-tasks.board-columns`, `my-tasks.strip-{projectId}`, `my-tasks.column-{projectId}`, `my-tasks.column-shared-{projectId}`, `my-tasks.card-{taskId}`, `my-tasks.add-task-{projectId}`.
+
+**Table (KD-68).** The Table of a project (12A.10) for the tasks of the List, in one flat list.
+- **Columns at the start:** Task · "Project" (icon and name) · Status · Due date · Priority. Columns sheet: Project and all built-in columns, in that fixed order; no custom fields. "Reset" goes back to the start.
+- **Cells:** Statuses, tags and people come from the task's own project. Tap Status, Due date, Priority, Assignees or Tags to change it where I may work on the task: assigned to it or to a task above it, or Owner or Member of its project. Every other cell, also Project, opens the task.
+- **Sorting:** Task, Project, Due date, Priority, Created and Updated. A header sorts ascending, then descending, then ascending again: there is no Manual order across projects. All rows take part, also pinned, waiting and completed ones. No due date goes last both ways; equal rows keep the List's order. Start: Due date, ascending. The Sort sheet has the same six and "Order"; the Sort icon is on when it differs from the start.
+- **Remembered** per signed-in person on this device: sort and columns. Not in a saved filter, not changed by the filter's "Reset", and apart from the List's own sort.
+- **Completion "All"** adds completed tasks. A task completed here stays 1.5 s, as in List.
+- **Footer:** "{n} tasks". No "+ Add task": the "+" is there.
+- **Selecting** as in a project's Table: hold a row or cell; then a tap anywhere on a row ticks it.
+- **Drawing:** only the rows near the screen. Header, empty and loading states as on the Board.
+- Read out: "Buy router. Project Home. Status Doing. Due Friday, overdue. Priority High."
+- testIDs: `my-tasks.table`, `table.scroll`, column key `project`, `filters.sort-{key}`, `filters.direction-{asc|desc}`; the rest as in 12A.10.
+
+**Calendar (KD-68).** The Calendar of a project (12A.11) for the tasks of the List.
+- **Rows:** as in a project, with the project (icon and name) first in the meta row. Read out as "{row}. {project}". A project whose name isn't known: "Unknown project".
+- **Which tasks:** the ones of the List. A subtask is not on its own due day while a task above it is shown, also when that task is due on another day or has no date; a project's Calendar does list it. Searching finds it. Completed tasks only with Completion "All", then the 50 latest.
+- **Moving to another day:** drag a row where I may work on the task: assigned to it or to a task above it, or Owner or Member of its project. Other rows and Linked tasks can't be lifted. Without dragging: hold and let go, or right-click, then "Change due date". A repeating task has no due date: it is under "No due date", can't be lifted and has no "Change due date" (KD-86).
+- **"Add task"** on an empty day, and "+", open New task in Personal with the chosen day.
+- **No sort and no selecting:** no Sort button, no Select button, and the row menu has no "Select".
+- **Nothing to show:** the month stays, and the empty state of the List comes under it. Only the first-run state takes the whole screen.
+- **Drawing:** only the rows near the screen.
+- testIDs: `my-tasks.calendar`; the rest as in 12A.11.
 
 **Waiting for my approval (KD-91).** Every finished task that I can approve, in all my projects, also the ones that aren't "mine". Only while this is chosen the app listens for them, with one query for all projects. Grouping, sorting, search, Project, People and saved filters work as for the others. Nothing there: "Nothing is waiting for your approval.", with the filter still in reach. testID `my-tasks.show-to-approve`.
 
@@ -1322,8 +1348,8 @@ Push; tab bar hidden. Scrollable content, nav bar on top.
 | Properties (inset grouped; order per F-4d iii/xiii) | "Status" row (first) | Columns icon · "Doing" + Blocked badge (M2) (D5: no type icon or colour) | → T4 |
 | Properties | "Project" row | Folder icon · project name; the Personal project reads "Personal", its name, as everywhere else (KD-2, owner 2026-12-18; was "No project" under D7) | → the existing "Move to project" flow (T15 move → T19 confirm, online only). Opens with only one project too: T15 shows where the task is and says there is no other (KD-2). Read-only when moving isn't allowed (Viewers, task-only people, archived) |
 | Properties (M2) | "Assignees" row | Facepile + names ("Amit, Rajesh") or "Add" | → T10. With 2+ assignees: second line "Anyone can complete" / "Everyone completes · 1 of 2 done" |
-| Properties | "Due date" row | Calendar icon · value or "Add" (muted) | → T5. Overdue value in `--destructive` + "Overdue" text |
-| Properties (M3) | "Repeat" row (KD-86: a row of its own, right under Due date) | Repeat icon · "Every week on Friday", or "Never" (muted) | → T21. People who can't edit see it only when the task repeats, and it doesn't open. None on a new task's draft; a done task shows the "Next one" line instead |
+| Properties | "Due date" row | Calendar icon · value or "Add" (muted) | → T5. Overdue value in `--destructive` + "Overdue" text. Not there while the task repeats (KD-86); a date from before that is shown, read-only, until it is taken off |
+| Properties (M3) | "Repeat" row (KD-86: a row of its own, right under Due date, or in its place) | Repeat icon · "Every week on Friday", or "Never" (muted) | → T21. People who can't edit see it only when the task repeats, and it doesn't open. None on a new task's draft. A done task has it only while its next one is to come, with the line "Next one appears tomorrow" under the properties; "Never" stops it there |
 | Properties | "Priority" row | Priority icon · "High" or "None" | → T6 menu |
 | Properties (if set) | "Tags" row (KD-4: only when the task has tags; added from "Add details") | Chips | → T7 |
 | Properties (if set) | Custom fields (M4), "Start date", "Time spent" (M3) | Value | → T5 / field editor / time sheet |
@@ -1433,7 +1459,7 @@ Three project roles (glossary) plus **task-only access**: a person assigned to a
 |---|---|---|---|---|
 | See the project and all its tasks | Yes | Yes | Yes | No. Only the tasks assigned to them, with their subtasks |
 | Change status; mark own part done | Yes | Yes | Only on tasks assigned to them | Yes |
-| Edit title, notes, dates, priority, tags (KD-77) | Yes | Yes | Only on tasks assigned to them | Yes. The due date of a repeating task can be changed, not removed |
+| Edit title, notes, dates, priority, tags (KD-77) | Yes | Yes | Only on tasks assigned to them | Yes. The due date of a task that repeated before can be changed, not removed |
 | Tick, add, edit, delete checklist items (KD-77) | Yes | Yes | Only on tasks assigned to them | Yes |
 | Add or remove assignees (KD-77) | Yes | Yes | Only on tasks assigned to them | Yes |
 | Change completion mode, set a repeat, custom fields, move to another project | Yes | Yes | No | No |
@@ -1754,7 +1780,7 @@ What they see differs from a Member's T3 as follows. Everything else matches the
 |---|---|
 | Breadcrumb | As for members: opens the project (12.4.9a, KD-79). Plain text when the project or the task is archived |
 | Status pill | Works; lists the project's statuses |
-| Title, notes, Due date, Priority, Tags | Editable (KD-77). Tags: choose, not create. A repeating task's due date can't be removed: T5 has no "No date" and says "Only Owners and Members can remove the date, because that stops the repeat." Repeat is read-only |
+| Title, notes, Due date, Priority, Tags | Editable (KD-77). Tags: choose, not create. A repeating task has no Due date row (KD-86). On one that repeated before, T5 has no "No date" and says "Only Owners and Members can remove this date." Repeat is read-only |
 | Assignees | Editable (KD-77), see 12.5 "From outside the project". The completion mode is a read-only line; their own line in Everyone mode has "Mark done". Taking yourself off closes the task, as "Unassign me" does |
 | Subtasks | All of them, at every level, also those assigned to nobody or to someone else (KD-77). All can be completed, opened and edited, and "Add subtask" works, also offline. See below |
 | Checklist | As for members (KD-77) |
@@ -2563,7 +2589,7 @@ testIDs: `task.menu-copy`, `copy.sheet`, `copy.cancel`, `copy.create`, `copy.tit
 | Floating "+" | Board and Swimlanes: status of the column in view. List and Table: first Not started status. Calendar: due date = the selected day |
 | Facepile | In the nav bar, before ⋯ (12.15; the sub-header row is gone, F-5f) |
 
-My Tasks has the same group in its own ⋯ menu, with the views that are ready there (KD-68, T1).
+My Tasks has the same group in its own ⋯ menu, without Swimlanes (KD-68, T1).
 
 Accessibility: menu items are radio items with checked state.
 
@@ -2579,7 +2605,7 @@ Purpose: scan many tasks field by field, compare dates and owners, and fix value
 | Frozen column | Completion circle (24 pt visual, 44 pt target) + title, 1 line (2 at large text). Width 45% of the screen, min 160 pt | Tap title → T3 |
 | Columns, default | "Status" · "Due date" · "Priority" · "Assignees" (only in projects with 2+ people) | Scroll horizontally together, header included |
 | Columns, optional (J17) | "Tags", "Start date", "Time spent", "Subtasks" ("1/3"), "Created", "Updated", "ID" | — |
-| Cells | Status: type icon + name. Due: date (overdue in `--destructive` + icon), repeat icon when repeating. Priority: icon + word. Assignees: facepile max 2 + "+n". Tags: first tag + "+n". Time spent: "2h 30m". Created/Updated: "3 Dec". Empty cell: "—" | — |
+| Cells | Status: type icon + name. Due: date (overdue in `--destructive` + icon); a repeating task has the repeat icon and "Every day" there, and tapping it opens the task (KD-86). Priority: icon + word. Assignees: facepile max 2 + "+n". Tags: first tag + "+n". Time spent: "2h 30m". Created/Updated: "3 Dec". Empty cell: "—" | — |
 | Rows | Top-level tasks, 48 pt min height, hairline separators | Same set as Board (subtasks excluded) |
 | Footer | "{n} tasks" muted; "+ Add task" (Owner and Members) | "+ Add task" → T2 New task with the first Not started status |
 
@@ -2623,7 +2649,7 @@ Purpose: see tasks by due date, spot busy and overdue days, and reschedule.
 
 **Reschedule by drag.** Long-press an agenda row (or an undated row) to lift it; drop it on a day in the grid to set the due date (a set time is kept). Holding near the grid's left or right edge for 400 ms pages the month. Medium haptic on drop; History records the date change as usual. Releasing without moving opens the row menu, which adds "Change due date" (→ T5): the non-drag path.
 
-Which tasks: top-level and subtasks with a due date that pass the filters, shown on their due date only (start dates are not drawn; A60). Done tasks follow the J4 status-type filter and show muted with a check. A repeating task shows only its current occurrence, with the repeat icon. Linked tasks use the shared due date and can't be rescheduled here: no drag, and their row menu has no "Change due date" (only the original's project changes it).
+Which tasks: top-level and subtasks with a due date that pass the filters, shown on their due date only (start dates are not drawn; A60). Done tasks follow the J4 status-type filter and show muted with a check. A repeating task has no due date: it is under "No due date", with the repeat icon and "Every day", can't be lifted and has no "Change due date" (KD-86). Linked tasks use the shared due date and can't be rescheduled here: no drag, and their row menu has no "Change due date" (only the original's project changes it).
 
 Time zones: a date-only due date is a calendar day and sits on that day in every time zone. A timed due date is drawn on the day of its local time on this phone, so it can sit on a different day for someone in another zone.
 
@@ -2721,9 +2747,11 @@ testIDs: `task.time-row`, `time.sheet`, `time.done`, `time.days-input`, `time.ho
 
 ### 12A.14 Recurring tasks: T21 Repeat, T22 Custom repeat
 
-Entry (KD-86, 2026-12-26): the "Repeat" row of T3, right under Due date, opens T21 as a sheet of its own. Before, Repeat was a row in the Due date sheet and an item of "Add details"; both are gone. Choosing an option applies it and closes the sheet; "Count from" applies and stays; "Done" closes. "Custom" replaces the content with T22, with a back arrow (section 7 rule); its "Done" applies and closes.
+**A repeating task has no due date** (KD-86, owner 2026-12-30). Choosing a repeat takes the due date off in the same change, and the Due date row is hidden while the task repeats. Such a task is under "No due date" everywhere, is never overdue, and has no reminder. Its schedule keeps its days: due on a Friday and then "Every week" means Fridays. "Repeats" means that finishing the task brings a next one; a task whose next one is there, or that was the last one, doesn't repeat any more, also when it is reopened.
 
-**T21 Repeat** (single choice, labels built from the due date):
+Entry (KD-86, 2026-12-26): the "Repeat" row of T3, right under Due date or in its place, opens T21 as a sheet of its own. Before, Repeat was a row in the Due date sheet and an item of "Add details"; both are gone. Choosing an option applies it and closes the sheet; "Count from" applies and stays; "Done" closes. "Custom" replaces the content with T22, with a back arrow (section 7 rule); its "Done" applies and closes.
+
+**T21 Repeat** (single choice, labels built from the due date, else from the day the repeat stands for, else from today):
 
 | Option | Example label |
 |---|---|
@@ -2735,7 +2763,7 @@ Entry (KD-86, 2026-12-26): the "Repeat" row of T3, right under Due date, opens T
 | Yearly | "Every year on 5 December" |
 | Custom | "Custom" → T22 (shows the custom summary when one is set) |
 
-Section "COUNT FROM" (when not Never): "Due date" ✓ / "Completion date", footnote "Due date keeps a fixed schedule. Completion date starts the next one from the day you finish it." No due date yet: footnote under the list "Sets the due date to today." and choosing an option does so.
+Section "COUNT FROM" (when not Never): "Fixed schedule" ✓ / "Completion date", footnote "Fixed schedule keeps the same days. Completion date starts the next one from the day you finish it." Changing it, or tapping the option that is set, leaves the days as they are. When the task has a due date: footnote under the list "Choosing a repeat removes the due date.".
 
 **T22 Custom repeat**
 
@@ -2748,30 +2776,30 @@ Section "COUNT FROM" (when not Never): "Due date" ✓ / "Completion date", footn
 | Ends | "Never" ✓ · "On a date" (date row) · "After a number of times" (stepper "{n} times"; this task counts as the first) |
 | Nav | Back · "Done" |
 
-**On T3, cards and rows.** The Due date row shows only the date. The Repeat row under it reads "Every week on Friday" or "Never" (screen reader "Repeat, Every week on Friday"). Cards and rows show a repeat icon right after the due date (no text; screen reader "Repeats weekly").
+**On T3, cards and rows.** The Repeat row reads "Every week on Friday" or "Never" (screen reader "Repeat, Every week on Friday"). Cards, rows and the Table's Due cell show the repeat icon with "Every week on Friday" where others have the due date (screen reader "Repeats every week on Friday"). A repeating task that still has a due date, from before KD-86 or from an older app, keeps it until it is taken off: the row shows it read-only, and cards show the icon alone after the date (screen reader "Repeats weekly").
 
 **Completing a repeating task** (any path: circle, status, drag, last part in Everyone completes):
 1. It completes as usual.
-2. The next task is created in the same project's first Not started status with the title, notes, priority, tags, assignees, completion mode, checklist (unchecked) and repeat. Not copied: subtasks, relations, comments, attachments, time spent (A63).
-3. Due date: Due-date basis = the next date in the schedule after the old due date that is today or later (missed dates are skipped, nothing piles up). Completion basis = counted from the completion day. A start date moves by the same amount.
-4. The completed task loses its repeat icon; under its Due date row a line reads "Next one: {ID} · Mon 8 Dec" (button → pushes it). Before sync: "Next one is created when you're online."
+2. The next task appears on its next day, not at once: the first day of the schedule after both the day it stands for and the day it was finished (Completion basis: counted from the completion day). It is created that day within 15 minutes after midnight, in the time zone of the repeat, in the same project's first Not started status with the title, notes, priority, tags, assignees, completion mode, checklist (unchecked) and repeat. Not copied: subtasks, relations, comments, attachments, time spent (A63).
+3. It has no due date. Missed days are skipped, nothing piles up. A start date moves with the schedule.
+4. The completed task loses its repeat icon in lists. Its page keeps the Repeat row, where "Never" stops the repeat, and a line reads "Next one appears tomorrow" ("today", "on Friday", "on Mon 8 Feb"). Before sync: "Next one is planned when you're online." Once it is there: "Next one: {ID}" (button → pushes it), and the Repeat row goes.
 5. The new card appears with the new-card highlight. It is a separate task with its own ID and History. Up-to-date Linked tasks follow it.
 
 Edge rules:
-- Reopening a completed task does not delete the next one, and completing it again does not create another.
+- Reopening a completed task before the next one appears cancels it; completing it again plans it anew. Once it is there, reopening does not delete it, and completing again does not create another. Setting a repeat on such a task starts a new series.
 - When the end is reached, nothing is created and History says "This was the last one."
 - Changing or stopping the repeat on an open task affects what happens when it completes; tasks already created stay.
 - Delete alert on a repeating task adds: "It won't repeat anymore."
 - Assignees are not notified that the next one exists (no "assigned you" either); due reminders work as usual.
 - Month end: a day the month doesn't have uses that month's last day ("Every month on the 31st" → 30 Apr, 28 Feb), and the next month returns to the 31st. "Every year on 29 February" uses 28 February in other years (A68).
 - Time zones and clock changes: dates are counted in the time zone saved with the repeat (the phone that set it). A timed task keeps its clock time, so 9:00 stays 9:00 across daylight saving changes (A68).
-- An assignee who is not an Owner or Member has no "No date" there; the footnote says why (12.4.9).
-- "No date" in T5 on a repeating task also stops the repeat; while a repeat is set, T5 shows the footnote "Removing the date stops the repeat." History records "stopped the repeat".
+- On a task that repeated before, an assignee who is not an Owner or Member has no "No date" in T5; the footnote says why (12.4.9).
+- History says "Next one created: {ID}", without "due".
 - Completion basis keeps the task's time of day, if it has one.
 
 Accessibility: T21 options are radio items; the T22 stepper is adjustable ("Every 2 weeks, adjustable"); weekday chips are checkboxes with full day names.
 
-testIDs: `task.repeat-row`, `date-picker.repeat-stops-note`, `repeat.screen`, `repeat.done`, `repeat.option-{never|daily|weekdays|weekly|monthly|yearly|custom}`, `repeat.basis-{due|completion}`, `repeat.sets-today-note`, `repeat-custom.screen`, `repeat-custom.summary`, `repeat-custom.interval`, `repeat-custom.unit`, `repeat-custom.unit-{day|week|month|year}`, `repeat-custom.weekday-{mon|tue|wed|thu|fri|sat|sun}`, `repeat-custom.month-{day|weekday}`, `repeat-custom.end-{never|date|count}`, `repeat-custom.end-date`, `repeat-custom.end-count`, `repeat-custom.done`, `task.next-occurrence`.
+testIDs: `task.repeat-row`, `date-picker.keep-date-note`, `repeat.screen`, `repeat.done`, `repeat.option-{never|daily|weekdays|weekly|monthly|yearly|custom}`, `repeat.basis-{due|completion}`, `repeat.removes-due-note`, `repeat-custom.screen`, `repeat-custom.summary`, `repeat-custom.interval`, `repeat-custom.unit`, `repeat-custom.unit-{day|week|month|year}`, `repeat-custom.weekday-{mon|tue|wed|thu|fri|sat|sun}`, `repeat-custom.month-{day|weekday}`, `repeat-custom.end-{never|date|count}`, `repeat-custom.end-date`, `repeat-custom.end-count`, `repeat-custom.done`, `task.next-repeat`, `task.next-occurrence`.
 
 ### 12A.15 Daily summary (I7)
 
@@ -2876,13 +2904,13 @@ testIDs: `people.groups-row`, `groups.screen`, `groups.new`, `groups.row-{groupI
 
 | Screen | Change |
 |---|---|
-| 9.1 Card / 9.2 Row | Linked task variant (12A.6). Repeat icon after the due date (12A.14) |
+| 9.1 Card / 9.2 Row | Linked task variant (12A.6). Repeat icon and "Every day" in place of the due date (12A.14) |
 | T1 My Tasks | Repeat icons. Linked tasks never appear. A daily summary tap lands here (12A.15) |
 | J3 Project screen | Views in the ⋯ menu "View" group (12A.9, F-5f). ⋯ adds "Add a task from another project" (Owner and Members; not on archived projects) |
 | J4 Filter and sort | "Lanes" section in Swimlanes; Group by hidden in Table and Calendar; Sort by hidden in Calendar |
 | J9 / J10 | Linked tasks listed with the layers tile; restoring a Linked task checks access again |
 | T3 Task detail | ⋯ order: "Pin", "Copy task ID", "Move to project", "Make a copy", "Show in another project", "Unassign me" (when assigned), "Archive", "Delete". The three M3 items form their own menu section (iOS inline UIMenu section; Android divider) so the menu stays scannable. "Add details" adds "Time spent". Properties: "Time spent" row after Start date; "Repeat" row under Due date (KD-86). Relations: "Clones", "Cloned by" groups. (Footer removed in F-4d viii.) Presence pill in the nav bar |
-| T5 Date picker | Due date of a repeating task: footnote "Removing the date stops the repeat." (12A.14) |
+| T5 Date picker | Not for repeating tasks: they have no due date (12A.14) |
 | T8 Full history | New events (16.3) appear under "All"; time entries and repeat changes also under "Field changes"; Linked-task, move and copy events under "All" only |
 | T10 People picker | "Groups" section and Group mode (12A.17) |
 | P3 People | "Groups" row (12A.17) |
@@ -3902,12 +3930,12 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | T19 (M3) | Move | Move to {project}? / It goes to {status} with a new ID. · Its {n} subtasks move with it. · It will no longer be a subtask of {ID}. · Tags {project} doesn't have are removed: {tags}. · {name} isn't in {project} and will keep access to this task only. · {n} assignees aren't in {project} and will keep access to this task only. · Its Linked tasks in other projects keep following it. / Move · Cancel · Moving to {project}… · Couldn't move this task. · Try again · Now {ID} |
 | T16 (M3) | Make a copy | Make a copy · Copy · Title · Project · Include · Subtasks ({n}) · Checklist ({n}) · Items start unchecked. · Assignees · People not in {project} get access to this task only. · Notes, priority, tags, dates and repeat are copied. Comments, History, attachments and time spent are not. The copy and the original show each other under Relations. · Tags not in {project} are left out: {tags}. · Clones · Cloned by |
 | J3 (M3) | Views | View · Board · List · Table · Calendar · Swimlanes · Add a task from another project |
-| J14 / J17 (M3) | Table | Task · Columns · Status · Due date · Priority · Assignees · Tags · Start date · Time spent · Subtasks · Created · Updated · ID · {n} tasks · + Add task · Reset · Done |
+| J14 / J17 (M3) | Table | Task · Columns · Project (My Tasks) · Status · Due date · Priority · Assignees · Tags · Start date · Time spent · Subtasks · Created · Updated · ID · {n} tasks · + Add task · Reset · Done |
 | J15 (M3) | Calendar | Today · Previous month · Next month · Previous week · Next week · Nothing due. · + Add task · No due date · {n} · No due dates yet / Tasks with a due date show up on the calendar. · Change due date |
 | J16 / J4 (M3) | Swimlanes | Lanes · Assignee · Priority · Tag · Unassigned · No priority · No tag · Linked tasks · Collapse all lanes · Expand all lanes |
 | T20 (M3) | Time spent | Time spent · Done · 15m · 30m · 1h · 2h · Hours · Minutes · Date · Today · Yesterday · Pick a date… · Note (optional) · What did you work on? · Log time · Total · Entries · Edit · Delete · Editing entry · Save · Log up to 24 hours at a time. · Delete this time entry? / {duration} on {date} will be removed. History keeps a record. / Delete · Cancel · Couldn't save this entry. · Try again · Waiting to sync |
-| T21 / T22 (M3) | Repeat | Repeat · Never · Every day · Every weekday · Monday to Friday · Every week on {weekday} · Every month on the {ordinal} · Every year on {date} · Custom… · Count from · Due date · Completion date · Due date keeps a fixed schedule. Completion date starts the next one from the day you finish it. · Sets the due date to today. · Repeats every {n} {unit} on {days} · Every · days · weeks · months · years · On day {n} · On the {ordinal} {weekday} · Ends · Never · On a date · After a number of times · {n} times · Done |
-| T3 (M3) | Repeat row and lines | Repeat · Never · {rule} · Next one: {ID} · {date} · Next one is created when you're online. · It won't repeat anymore. · Removing the date stops the repeat. · Only Owners and Members can remove the date, because that stops the repeat. (KD-77) |
+| T21 / T22 (M3) | Repeat | Repeat · Never · Every day · Every weekday · Monday to Friday · Every week on {weekday} · Every month on the {ordinal} · Every year on {date} · Custom… · Count from · Fixed schedule · Completion date · Fixed schedule keeps the same days. Completion date starts the next one from the day you finish it. · Choosing a repeat removes the due date. · Repeats every {n} {unit} on {days} · Every · days · weeks · months · years · On day {n} · On the {ordinal} {weekday} · Ends · Never · On a date · After a number of times · {n} times · Done |
+| T3 (M3) | Repeat row and lines | Repeat · Never · {rule} · Next one appears today · Next one appears tomorrow · Next one appears on {date} · Next one is planned when you're online. · Next one: {ID} · It won't repeat anymore. · Only Owners and Members can remove this date. (KD-77) |
 | P7 (M3) | Daily summary | Daily summary / Each morning: what's due, what's overdue and what changed yesterday · Time · Skipped on days with nothing due, nothing to approve and no updates. |
 | Inbox / push (M3) | Daily summary | Your day: {n} due today, {n} overdue, {n} updates yesterday · Overdue: {titles} · Today: {titles} and {n} more · Daily summary · {time} · {n} updates yesterday · Open your Inbox to catch up. · Notification settings |
 | T3 (M3) | Presence | {name} is here · {a} and {b} are here · {n} people are here · Here now |
@@ -4286,7 +4314,7 @@ Things this spec needs that are not yet explicit in `architecture/data-model.md`
 | E50 | Move to project (12A.7, A54, A55) | Callable `moveTask({projectId, taskId, toProjectId})`, online, transactional per task: create the task under the target (same `taskId` keeps client references simple), copy subcollections (`comments`, `attachments`, `timeLogs`, `links`, `audit`), map `columnId` by category and `tagIds` by tag name (case-insensitive; drop the rest), assign a new `number`, keep `previousShortIds[]` for Search "Go to {old ID}", subtree moves with it (a moved subtask alone gets `parentId: null`). Leave a tombstone on the old path `{movedTo {projectId, taskId}, deletedAt}` so old Inbox rows, relation rows and links resolve. Update inverse relation docs' `otherProjectId`, re-point mirrors' `source`, recompute task-only access for assignees not in the target. Storage objects live under `attachments/{p}/{t}/…`: copy them (or let Storage rules resolve through the tombstone). Audit `moved_project` meta `{fromProjectId, toProjectId, fromShortId, toShortId, droppedTagNames}`. Inbox type `moved_project` (Inbox only) to assignees + creator. Queued offline writes that land on the tombstone path after the move are refused by rules; the client re-targets them through `movedTo` when the person can read the new task, else marks them "Not saved" (12A.7). Open T3 screens follow `movedTo` via their listener |
 | E51 | Make a copy (12A.8, A56, A57) | New task carries `copyOf {projectId, taskId}`; `onTaskWrite` on create writes the `clones` (copy) / `cloned_by` (original) relation pair server-side (client relation rules keep refusing those types) and History `copied_from` / `copy_made` instead of two `link_added` entries. Subtasks are created by the client in the same batch without `copyOf`. Tag mapping by name happens on the client. Works offline |
 | E52 | Time spent (12A.13, A62) | `timeLogs/{id}`: `{personId, minutes (1–10080), note (≤ 200), workDate 'YYYY-MM-DD' (local), createdAt, updatedAt, deletedAt, lastModifiedBy}` replacing `loggedAt`. Create: Owner/Member or `pid in assigneeIds`, `personId == pid`, task live and unarchived. Edit/soft-delete: own entries. Function maintains `timeLoggedMinutes` and, for the per-person lines without reading every log, `timeByPerson {pid: minutes}`. Audit `time_logged`, `time_edited`, `time_deleted`. Never notified |
-| E53 | Recurrence (12A.14, A63) | Replace `recurrence {rule, nextAt}` with `{freq: daily|weekly|monthly|yearly, interval, byWeekday[], monthMode: day|weekday, ends {type: never|on|after, on?, count?}, basis: due|completion, tz, seriesId, index, nextTaskId?}` ("Every weekday" = weekly, interval 1, Mon–Fri). The next task is created in `onTaskWrite` when the task enters the done category and `nextTaskId` is null; deterministic id (e.g. `{taskId}_r{index+1}`) makes retries and re-completion idempotent. The scheduled "recurrence" job in the Functions table is not needed. The next task copies title, description, priority, tags, assignees, completion mode, checklist (unchecked), recurrence; fresh `remindedFor`; live mirrors re-point to it. Audit `recurrence_set/changed/stopped`, `recurrence_spawned` (meta `nextTaskId`, `last: true` at the end), `created_from_recurrence`. The assignment notifier must skip tasks created from a recurrence (no "assigned you"). Date math in `tz`: month-end clamps to the last day and returns to the rule's day next time; timed tasks keep wall-clock time across DST; `ends.count` includes the first task (`index` 0). Clearing `dueAt` on a repeating task clears `recurrence` (`recurrence_stopped`) |
+| E53 | Recurrence (12A.14, A63) | Replace `recurrence {rule, nextAt}` with `{freq: daily|weekly|monthly|yearly, interval, byWeekday[], monthMode: day|weekday, ends {type: never|on|after, on?, count?}, basis: due|completion, tz, seriesId, index, nextTaskId?}` ("Every weekday" = weekly, interval 1, Mon–Fri). The next task is created in `onTaskWrite` when the task enters the done category and `nextTaskId` is null; deterministic id (e.g. `{taskId}_r{index+1}`) makes retries and re-completion idempotent. The scheduled "recurrence" job in the Functions table is not needed. The next task copies title, description, priority, tags, assignees, completion mode, checklist (unchecked), recurrence; fresh `remindedFor`; live mirrors re-point to it. Audit `recurrence_set/changed/stopped`, `recurrence_spawned` (meta `nextTaskId`, `last: true` at the end), `created_from_recurrence`. The assignment notifier must skip tasks created from a recurrence (no "assigned you"). Date math in `tz`: month-end clamps to the last day and returns to the rule's day next time; timed tasks keep wall-clock time across DST; `ends.count` includes the first task (`index` 0). Clearing `dueAt` on a repeating task clears `recurrence` (`recurrence_stopped`). **Replaced by KD-86:** no due date, and the next one is made on its day (architecture/data-model.md, Repeats) |
 | E54 | Daily summary (12A.15, A64) | `prefs/main.digest {enabled (default true since KD-42: unset is on, only an explicit false is off), time 'HH:mm' (default '08:00')}`; `people/{pid}.digestNextAt` (UTC) recomputed by a Function when prefs or `timeZone` change, at sign-up (active people only) and after each run; people from before KD-42 with unset prefs got it from a one-time backfill. `sendDigest` every 15 min: people with `digestNextAt <= now` (index), counts from collection-group `tasks` on `responsibleIds CONTAINS pid, archived == false, deletedAt == null, statusCategory in [open, in_progress], dueAt <= end of local today` (new composite index) and yesterday's Inbox rows with `readAt == null`. Skip empty days. Inbox type `daily_summary` (not mergeable, `groupKey digest_{date}`, meta `{dueToday, overdue, updates, titles[]}`), push category `digest` (new Android channel, iOS passive). The switch gates generation, unlike the other push switches. Uses the second of the 3 free Scheduler jobs |
 | E55 | Presence (12A.16, A65) | RTDB `/presence/{taskId}/{personId}/{connectionId}: {at: serverTimestamp}` with `onDisconnect().remove()`; the client removes it on leaving T3 or backgrounding and calls `goOffline()` when no shared T3 is open. **RTDB rules cannot read Firestore membership**, so, as DECIDED 2026-12-05 (decisions-log E55), a Function mirrors each task's access list into RTDB `taskAccess/{taskId}/{pid}: true`, and presence rules require the reader and the writer to be on it (write only under your own `auth.token.pid`; never read the root). The list = project members (Owner, Member, Viewer) + current `assigneeIds` (task-only access); for a mirror it is the holder project's members only, never the source's people. The Function must update it on member add/remove/role writes (fan-out to every task of the project), assignee changes, moves (old list removed, new written), deletes (removed) and restores. The client hides the pill when its own entry is missing. Cost is not in `architecture/costs.md` yet: RTDB bills about $5 per GB stored and $1 per GB downloaded; presence payloads are ~100 B per change, so it stays near $0, with a 200k simultaneous-connection limit per database on Blaze |
 | E56 | Groups (12A.17, A66) | `groups/{id}`: `{name (1–40), memberPersonIds (≤ 50), createdAt, updatedAt}`, owner-only (already in the rules summary). Dormant contacts need `ensureDormantPerson` (offline queue as E7). `reassignPerson` with `all_mine` should also swap the person id in the caller's groups |
@@ -4396,7 +4424,7 @@ Calls I made without asking, per the brief. Each is easy to reverse.
 | A60 | Calendar plots due dates only (no start-date spans, no projected repeats); dropping on a day keeps any set time; the grid collapses to a week while scrolling the agenda. |
 | A61 | Swimlanes lanes by Assignee, Priority or Tag; a task with several assignees or tags shows in each lane; drag changes status only, never the lane. |
 | A62 | Time spent uses hours and minutes fields (no text parsing), at most 24 hours per entry, today or past dates; no timer; no roll-up from subtasks; only authors edit or delete entries; assignees can log. |
-| A63 | A repeating task creates the next one when it is completed. Due-date basis skips missed dates to today or later; subtasks, relations, comments, attachments and time are not carried over; changing a repeat affects only what happens at the next completion. |
+| A63 | A repeating task has no due date, and once completed its next one appears on its next day (KD-86; was: at once). Missed days are skipped; subtasks, relations, comments, attachments and time are not carried over; changing a repeat affects only what happens at the next completion. |
 | A64 | Daily summary is on by default (KD-42, 2026-12-24; was off by default): on for everyone who never set the switch, an explicit off is kept; at 8:00 local time when on, skipped on empty days, quiet as a push, and lands on My Tasks. Its switch turns the Inbox row off too, unlike the push-only switches (A34). |
 | A65 | Presence shows only on tasks other people can see; there is no setting to hide yourself; no typing indicators and no field locks. |
 | A66 | Groups are private, up to 50 people each; adding a group adds the individuals at that moment; groups can't be @mentioned and are never members or assignees themselves. |

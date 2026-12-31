@@ -13,9 +13,9 @@ import { useAuthStore } from '@/stores/auth';
 import { commit } from './write';
 
 /**
- * Repeat writes (M3, ux-spec 12A.14): T21/T22 set or change the repeat, "Never" stops it. The
- * Function creates the next task when the task is completed and writes History; removing the due
- * date stops the repeat through `updateTask({ dueAt: null, repeating: true })`.
+ * Repeat writes (M3, ux-spec 12A.14): T21/T22 set or change the repeat, "Never" stops it. Setting
+ * one takes the due date off in the same write (KD-86). The Function creates the next task on its day
+ * once this one is completed, and writes History.
  */
 export function setTaskRepeat(
   projectId: string,

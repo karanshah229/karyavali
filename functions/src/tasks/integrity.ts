@@ -188,8 +188,6 @@ export function planTaskFixes(
       const want = floatingDay(after[at], after[hasTime], after[key]);
       if ((after[key] ?? null) !== want) update[key] = want;
     }
-    // M3 (12A.14): removing the due date stops the repeat.
-    if (isSet(after.recurrence) && !isSet(after.dueAt)) update.recurrence = null;
   }
 
   if (!('deletedAt' in after)) update.deletedAt = null;

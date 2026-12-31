@@ -31,16 +31,26 @@ import type { CardInfo } from '../domain/card';
  * Meta row shared by cards and rows (ux-spec §9.1): pin · ID or Pending · priority · due ·
  * subtasks · checklist · tags (max 2, then +n) · Not saved. Wraps instead of truncating.
  * Hidden from screen readers: the parent element carries the composed label. `showStatus`: the
- * Status first, where the column is not the Status (My Tasks, KD-68).
+ * Status first, where the column is not the Status (My Tasks, KD-68). `leading`: before the rest,
+ * the project in the Calendar of My Tasks.
  */
-export function TaskMeta({ info, showStatus }: { info: CardInfo; showStatus?: boolean }) {
-  if (info.linked) return <LinkedMeta info={info} />;
+export function TaskMeta({
+  info,
+  showStatus,
+  leading,
+}: {
+  info: CardInfo;
+  showStatus?: boolean;
+  leading?: React.ReactNode;
+}) {
+  if (info.linked) return <LinkedMeta info={info} leading={leading} />;
   return (
     <View
       className="flex-row flex-wrap items-center gap-x-2 gap-y-1"
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
     >
+      {leading}
       {info.pinned ? (
         <Icon as={Pin} size="sm" scaleWithText className="text-muted-foreground" />
       ) : null}
@@ -88,9 +98,22 @@ export function TaskMeta({ info, showStatus }: { info: CardInfo; showStatus?: bo
           </Text>
           {info.due.repeats ? (
             <View testID={TestIds.repeat.cardIcon} accessibilityLabel={info.due.repeats}>
-              <Icon as={Repeat} size="sm" scaleWithText className="text-muted-foreground" />
+              <Icon
+                as={Repeat}
+                size="sm"
+                scaleWithText
+                className="shrink-0 text-muted-foreground"
+              />
             </View>
           ) : null}
+        </View>
+      ) : null}
+      {info.repeat ? (
+        <View testID={TestIds.repeat.cardIcon} className="max-w-full flex-row items-center gap-1">
+          <Icon as={Repeat} size="sm" scaleWithText className="shrink-0 text-muted-foreground" />
+          <Text variant="footnote" className="shrink text-muted-foreground">
+            {info.repeat}
+          </Text>
         </View>
       ) : null}
       {info.subtasks ? (
@@ -163,7 +186,7 @@ export function TaskMeta({ info, showStatus }: { info: CardInfo; showStatus?: bo
 }
 
 /** Linked task meta row (12A.6): layers icon + "{project} · {status}" · due date. */
-function LinkedMeta({ info }: { info: CardInfo }) {
+function LinkedMeta({ info, leading }: { info: CardInfo; leading?: React.ReactNode }) {
   const linked = info.linked!;
   return (
     <View
@@ -171,6 +194,7 @@ function LinkedMeta({ info }: { info: CardInfo }) {
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
     >
+      {leading}
       {info.pinned ? (
         <Icon as={Pin} size="sm" scaleWithText className="text-muted-foreground" />
       ) : null}

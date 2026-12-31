@@ -1,4 +1,4 @@
-# On My Tasks: switches to VIEW (board, list) from the "View" group of the ⋯ menu (KD-68).
+# On My Tasks: switches to VIEW (board, list, table, calendar) from the "View" group of the ⋯ menu (KD-68).
 appId: com.karyavali.app
 ---
 - tapOn:

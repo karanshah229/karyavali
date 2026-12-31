@@ -182,22 +182,24 @@ describe('Repeat sheet (T21/T22)', () => {
   };
 
   async function open(dueMs: number | null, current: ReturnType<typeof buildRecurrence> | null) {
-    const onSetDue = jest.fn();
     const onRepeat = jest.fn();
     const ref = React.createRef<RepeatSheetHandle>();
-    await render(<RepeatSheet ref={ref} onSetDue={onSetDue} onRepeat={onRepeat} now={() => NOW} />);
+    await render(<RepeatSheet ref={ref} onRepeat={onRepeat} now={() => NOW} />);
     const present = (rec: typeof current) =>
       act(async () =>
         ref.current?.present({ taskId: 't1', current: rec, dueMs, dueHasTime: false }),
       );
     await present(current);
-    return { onSetDue, onRepeat, present };
+    return { onRepeat, present };
   }
 
   it('opens on the choices; one sets a weekly repeat from the due date and closes', async () => {
-    const { onSetDue, onRepeat } = await open(noon(2026, 11, 4), null); // Friday
+    const { onRepeat } = await open(noon(2026, 11, 4), null); // Friday
     expect(screen.getByTestId(TestIds.repeat.option('never'))).toBeChecked();
-    expect(screen.queryByTestId(TestIds.repeat.setsTodayNote)).toBeNull();
+    // KD-86: the date goes, its day stays.
+    expect(screen.getByTestId(TestIds.repeat.removesDueNote)).toHaveTextContent(
+      'Choosing a repeat removes the due date.',
+    );
     expect(screen.getByTestId(TestIds.repeat.option('weekly'))).toHaveTextContent(
       'Every week on Friday',
     );
@@ -205,33 +207,71 @@ describe('Repeat sheet (T21/T22)', () => {
       'Every month on the 4th',
     );
     await fireEvent.press(screen.getByTestId(TestIds.repeat.option('weekly')));
-    expect(onSetDue).not.toHaveBeenCalled();
+    expect(onRepeat).toHaveBeenCalledTimes(1);
     expect(onRepeat).toHaveBeenCalledWith(
-      expect.objectContaining({ freq: 'weekly', byWeekday: ['fri'], seriesId: 't1', basis: 'due' }),
+      expect.objectContaining({
+        freq: 'weekly',
+        byWeekday: ['fri'],
+        seriesId: `t1_${NOW.toString(36)}`,
+        basis: 'due',
+        anchor: expect.objectContaining({ on: '2026-12-04' }),
+      }),
     );
     expect(screen.queryByTestId(TestIds.repeat.screen)).toBeNull();
   });
 
-  it('with no due date, says it sets today, and does so before the repeat', async () => {
-    const { onSetDue, onRepeat } = await open(null, null);
-    expect(screen.getByTestId(TestIds.repeat.setsTodayNote)).toHaveTextContent(
-      'Sets the due date to today.',
+  it('with no due date, counts from today and sets none (KD-86)', async () => {
+    const { onRepeat } = await open(null, null);
+    expect(screen.queryByTestId(TestIds.repeat.removesDueNote)).toBeNull();
+    await fireEvent.press(screen.getByTestId(TestIds.repeat.option('weekly')));
+    expect(onRepeat).toHaveBeenCalledTimes(1);
+    expect(onRepeat).toHaveBeenCalledWith(
+      expect.objectContaining({
+        byWeekday: ['sat'],
+        anchor: expect.objectContaining({ on: '2026-12-05', time: null }),
+      }),
     );
-    await fireEvent.press(screen.getByTestId(TestIds.repeat.option('daily')));
-    expect(onSetDue).toHaveBeenCalledWith(noon(2026, 11, 5));
-    expect(onRepeat).toHaveBeenCalledWith(expect.objectContaining({ freq: 'daily' }));
-    expect(onSetDue.mock.invocationCallOrder[0]).toBeLessThan(
-      onRepeat.mock.invocationCallOrder[0] as number,
+  });
+
+  it('a repeat without a due date keeps its days: checked, renamed by nothing, basis alone', async () => {
+    const due = { dueAtMs: Date.UTC(2027, 0, 31, 12), dueHasTime: false, dueDate: '2027-01-31' };
+    const rule = presetRule('monthly', due, 'Asia/Kolkata');
+    const built = buildRecurrence({ rule, due, seriesId: 't1', withoutDue: true });
+    // In February it stands for the 28th, and is still "the 31st".
+    const current = { ...built, index: 1, anchor: { ...built.anchor, on: '2027-02-28' } };
+    const { onRepeat, present } = await open(null, current);
+    expect(screen.getByTestId(TestIds.repeat.option('monthly'))).toBeChecked();
+    expect(screen.getByTestId(TestIds.repeat.option('monthly'))).toHaveTextContent(
+      'Every month on the 31st',
+    );
+    // Chosen already: nothing to write.
+    await fireEvent.press(screen.getByTestId(TestIds.repeat.option('monthly')));
+    expect(onRepeat).not.toHaveBeenCalled();
+    await present(current);
+    await fireEvent.press(screen.getByTestId(TestIds.repeat.basis('completion')));
+    expect(onRepeat).toHaveBeenLastCalledWith({ ...current, basis: 'completion' });
+  });
+
+  it('the checked choice takes off a due date from before KD-86, once', async () => {
+    const { onRepeat } = await open(noon(2026, 11, 11), weekly());
+    expect(screen.getByTestId(TestIds.repeat.removesDueNote)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId(TestIds.repeat.option('weekly')));
+    expect(onRepeat).toHaveBeenCalledTimes(1);
+    expect(onRepeat).toHaveBeenCalledWith(
+      expect.objectContaining({
+        seriesId: 't1',
+        byWeekday: ['fri'],
+        anchor: expect.objectContaining({ on: '2026-12-11' }),
+      }),
     );
   });
 
   it('"Never" on a task that does not repeat, and "Done", write nothing', async () => {
-    const { onSetDue, onRepeat, present } = await open(null, null);
+    const { onRepeat, present } = await open(null, null);
     await fireEvent.press(screen.getByTestId(TestIds.repeat.option('never')));
     await present(null);
     await fireEvent.press(screen.getByTestId(TestIds.repeat.done));
     expect(screen.queryByTestId(TestIds.repeat.screen)).toBeNull();
-    expect(onSetDue).not.toHaveBeenCalled();
     expect(onRepeat).not.toHaveBeenCalled();
   });
 
@@ -242,6 +282,8 @@ describe('Repeat sheet (T21/T22)', () => {
     expect(onRepeat).toHaveBeenLastCalledWith(expect.objectContaining({ basis: 'completion' }));
     // The sheet stays open and shows the choice.
     expect(screen.getByTestId(TestIds.repeat.basis('completion'))).toBeChecked();
+    // That write took the due date off.
+    expect(screen.queryByTestId(TestIds.repeat.removesDueNote)).toBeNull();
 
     await fireEvent.press(screen.getByTestId(TestIds.repeat.option('custom')));
     expect(screen.getByTestId(TestIds.repeat.customSummary)).toHaveTextContent(
@@ -273,22 +315,7 @@ describe('Repeat sheet (T21/T22)', () => {
   });
 });
 
-describe('Due date sheet of a repeating task (T5)', () => {
-  it('says that removing the due date stops the repeat, on the due date only', async () => {
-    const ref = React.createRef<DateSheetHandle>();
-    await render(<DateSheet ref={ref} onApply={jest.fn()} now={() => NOW} />);
-    const present = (kind: 'due' | 'start', repeats: boolean) =>
-      act(async () => ref.current?.present({ kind, valueMs: null, hasTime: false, repeats }));
-    await present('due', true);
-    expect(screen.getByTestId(TestIds.repeat.stopsNote)).toHaveTextContent(
-      'Removing the date stops the repeat.',
-    );
-    await present('start', true);
-    expect(screen.queryByTestId(TestIds.repeat.stopsNote)).toBeNull();
-    await present('due', false);
-    expect(screen.queryByTestId(TestIds.repeat.stopsNote)).toBeNull();
-  });
-
+describe('Due date sheet of a task that repeated (T5)', () => {
   it('KD-77: an assignee changes the date but can not remove it, and reads why', async () => {
     const ref = React.createRef<DateSheetHandle>();
     const onApply = jest.fn();
@@ -298,13 +325,12 @@ describe('Due date sheet of a repeating task (T5)', () => {
         kind: 'due',
         valueMs: NOW,
         hasTime: false,
-        repeats: true,
         keepDate: true,
       }),
     );
     expect(screen.queryByTestId(TestIds.datePicker.noDate)).toBeNull();
-    expect(screen.getByTestId(TestIds.repeat.stopsNote)).toHaveTextContent(
-      'Only Owners and Members can remove the date, because that stops the repeat.',
+    expect(screen.getByTestId(TestIds.repeat.keepDateNote)).toHaveTextContent(
+      'Only Owners and Members can remove this date.',
     );
     await fireEvent.press(screen.getByTestId(TestIds.datePicker.tomorrow));
     expect(onApply).toHaveBeenCalledWith('due', expect.any(Number), false);

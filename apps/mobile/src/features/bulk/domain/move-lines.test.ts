@@ -28,7 +28,6 @@ const plan = (tasks: TaskDoc[], skipped = 0): BulkPlan<BulkTask> => ({
   blocked: [],
   forEveryone: [],
   forApproval: [],
-  stopsRepeat: [],
 });
 const lines = (tasks: TaskDoc[], below: TaskDoc[] = [], skipped = 0) =>
   bulkMoveLines({

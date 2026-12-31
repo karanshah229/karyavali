@@ -125,6 +125,10 @@ export const TestIds = {
     approverCallout: 'profile.approver-callout',
     /** 'none' or a personId. */
     approverOption: (key: string) => `profile.approver-${slug(key)}`,
+    /** KD-101: where a new task outside a project starts. */
+    defaultProjectRow: 'profile.default-project-row',
+    defaultProjectSheet: 'profile.default-project-sheet',
+    defaultProjectOption: (projectId: string) => `profile.default-project-${slug(projectId)}`,
     signOut: 'profile.sign-out',
     signOutConfirm: 'profile.sign-out-confirm',
     signOutCancel: 'profile.sign-out-cancel',
@@ -262,6 +266,9 @@ export const TestIds = {
     stripItem: (projectId: string) => `my-tasks.strip-${slug(projectId)}`,
     addTask: (projectId: string) => `my-tasks.add-task-${slug(projectId)}`,
     card: (taskId: string) => `my-tasks.card-${slug(taskId)}`,
+    /** KD-68: the Table; its parts have the `table.*` ids of a project's Table. */
+    table: 'my-tasks.table',
+    calendar: 'my-tasks.calendar',
   },
   /** Task row (9.2) used by My Tasks and Search. */
   taskRow: {
@@ -1166,12 +1173,12 @@ export const TestIds = {
   },
   /** M3: T21 Repeat and T22 Custom repeat (12A.14), the T3 Repeat row (KD-86) and "Next one" line. */
   repeat: {
-    stopsNote: 'date-picker.repeat-stops-note',
+    keepDateNote: 'date-picker.keep-date-note',
     screen: 'repeat.screen',
     option: (key: 'never' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly' | 'custom') =>
       `repeat.option-${key}`,
     basis: (key: 'due' | 'completion') => `repeat.basis-${key}`,
-    setsTodayNote: 'repeat.sets-today-note',
+    removesDueNote: 'repeat.removes-due-note',
     done: 'repeat.done',
     customScreen: 'repeat-custom.screen',
     customSummary: 'repeat-custom.summary',
@@ -1188,6 +1195,7 @@ export const TestIds = {
     customBack: 'repeat-custom.back',
     taskRow: 'task.repeat-row',
     nextOccurrence: 'task.next-occurrence',
+    nextWaiting: 'task.next-repeat',
     cardIcon: 'card.repeat-icon',
   },
   /** M3: presence pill in the T3 nav bar (12A.16). */
@@ -1331,6 +1339,8 @@ export const TestIds = {
   /** M3 J14 Table and J17 Columns (12A.10) */
   table: {
     view: 'table.view',
+    /** What scrolls up and down. */
+    scroll: 'table.scroll',
     columnsButton: 'table.columns-button',
     header: (key: string) => `table.header-${slug(key)}`,
     row: (taskId: string) => `table.row-${slug(taskId)}`,

@@ -35,9 +35,10 @@ export type DateSheetOpen = {
   hasTime: boolean;
   /** The other date (due date when editing the start date), for the "after" warning. */
   otherMs?: number | null;
-  /** The task repeats: a note says that removing the due date stops the repeat (12A.14). */
-  repeats?: boolean;
-  /** KD-77: it repeats and the person can't stop that, so the date is changed but not removed. */
+  /**
+   * KD-77: the date is changed but not removed. For an assignee who is no Member, on a task that
+   * repeated before (its next one exists): the rules refuse it.
+   */
   keepDate?: boolean;
   /** M4 field variant (12B.5): header = the field name, date only (no time). */
   field?: { title: string };
@@ -243,13 +244,13 @@ export function DateSheet({ ref, onApply, now = Date.now }: DateSheetProps) {
             </Text>
           ) : null}
 
-          {draft.kind === 'due' && draft.repeats ? (
+          {draft.kind === 'due' && draft.keepDate ? (
             <Text
-              testID={TestIds.repeat.stopsNote}
+              testID={TestIds.repeat.keepDateNote}
               variant="footnote"
               className="text-muted-foreground"
             >
-              {draft.keepDate ? M.repeat.keepDateNote : M.repeat.stopsNote}
+              {M.repeat.keepDateNote}
             </Text>
           ) : null}
 

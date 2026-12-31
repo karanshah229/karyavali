@@ -154,7 +154,7 @@ Server time only (decided): offline edits appear at sync time.
 |---|---|---|
 | `devices/{deviceId}` | FCM token, platform | M2 |
 | `inbox/{id}` | type, taskRef, actorId, createdAt, readAt | M2 |
-| `prefs/main` | notification toggles, digest time, `approver` (KD-94) | M2 |
+| `prefs/main` | notification toggles, digest time, `approver` (KD-94), `defaultProject` (KD-101: project id, null = Personal; the app checks on each use that tasks can be added there) | M2 |
 | `savedFilters/{id}` | name, query object | M2 |
 | `pins/{id}` | pinned project or task | M1 |
 | `phoneContacts/{deviceId}` | names of contacts on Karyavali, saved by each phone for the web app | K3 |
@@ -210,7 +210,7 @@ Someone assigned to a task may read and edit it and all its subtasks, at every l
 | `assigneeIds`, with `responsibleIds` following it | `completion.mode`, someone else's part in `completion.doneBy` |
 | Archive, unarchive, soft delete | Restore; any other change of an archived task |
 | A plain subtask below such a task | A task at the top, a Linked task, a subtask elsewhere |
-| A new due date for a repeating task | Removing the due date of a repeating task |
+| A new due date for a task with `recurrence` (since KD-86 the app offers it only when its next one is there) | Removing that due date |
 
 The names in the People picker need no new access: `memberIds` is on the project card, and names are in `peoplePublic`. The member list and roles stay closed. `inheritedIds` alone gives no time entry, Linked task or relation (`isOnTaskDoc` in the rules leaves it out), and it is left out of `responsibleIds`, `projectCards.accessIds`, presence access lists, the collection-group rule, exports of a project and notifications (Export of selected tasks takes them, KD-64). The one exception: a mention on the subtask reaches them. Existing subtasks: `functions/scripts/inherited-backfill.mjs` (`npm run inherited:backfill`, dry run unless `--write`), after the functions are deployed.
 
@@ -490,10 +490,12 @@ M3 (Connect and see) backend as built. Contracts live in `packages/shared/src/{m
 
 ### Repeats (E53, A63, A68; decisions-log M3 validation 3)
 
-- `recurrence` = `Recurrence` (types.ts): rule `{freq daily|weekly|monthly|yearly, interval 1–99, byWeekday ['mon'..'sun'], monthMode day|weekday, ends {type never|on|after, on, count}, basis due|completion, tz}`, anchors from the due date `{day, month, week (1–4 or -1 last), weekday, time 'HH:mm'|null}`, series `{seriesId, index, nextTaskId, lastOne, previousTaskId, previousShortId}`. Build with `presetRule` / `buildRecurrence`; write with `setRepeat` / `stopRepeat`; label with `recurrenceSummary`. Rules validate the shape (editors only).
+- `recurrence` = `Recurrence` (types.ts): rule `{freq daily|weekly|monthly|yearly, interval 1–99, byWeekday ['mon'..'sun'], monthMode day|weekday, ends {type never|on|after, on, count}, basis due|completion, tz}`, anchors from the due date `{day, month, week (1–4 or -1 last), weekday, time 'HH:mm'|null}`, series `{seriesId, index, nextTaskId, lastOne, previousTaskId, previousShortId}`. Build with `presetRule` / `buildRecurrence({withoutDue: true})`; write with `setRepeat` (takes the due date off in the same write, KD-86) / `stopRepeat`; a new series is `{taskId}_{time, base 36}`, since `{taskId}_r1` may be there from a repeat before; label with `recurrenceSummary`. Rules validate the shape (editors only).
 - On entering Done (`shouldSpawnRepeat`): `planNextRepeat` → the next task `{seriesId}_r{index+1}` in a transaction (idempotent; `recurrence.nextTaskId` set on the completed one, so reopen + complete again creates nothing), first Not started status, same title/notes/priority/tags/assignees/completion mode, checklist unchecked, next dates (start moves by the same days), `serverOrigin: 'recurrence'`, plus copies of the **open** subtasks (any depth, unchecked, ids `{nextId}_s{hash}`). End of series → `recurrence.lastOne = true`, History `recurrence_spawned {last: true}`. History: `recurrence_spawned {nextTaskId, dueAtMs, dueHasTime, dueDate}` (system) on the old task, `created_from_recurrence {previousTaskId, previousShortId}` on the new. No "assigned" row for repeat-created tasks or their subtasks.
 - Date math in `tz`: month-end clamps and returns to the anchor; 29 Feb → 28 Feb; timed tasks keep wall-clock time across DST; due basis skips missed dates to today or later; completion basis counts from the completion day; "After n" counts the first task.
-- Removing the due date clears `recurrence` (`onTaskWrite`; `editTask({dueAt: null, repeating: true})` does it on the client too) → History `recurrence_stopped {reason: 'due_cleared'}`. Rule edits: `recurrence_set` / `recurrence_changed {summary}` / `recurrence_stopped`; server bookkeeping is not History.
+- **Without a due date (KD-86, rfcs/KD-86-repeat-without-due-date.md).** A repeating task has no due date. `recurrence.anchor.on` is the schedule day it stands for (kept by `onTaskWrite`, no History). Finished, it gets `nextRepeatAt` (start of the next one's day in `tz`: the first schedule day after both `anchor.on` and the day it was finished) and `nextRepeatFrom` (when it was finished); reopening, deleting or stopping clears both, changing the repeat works them out again (`planRepeatFixes`). `sendDigest` (every 15 minutes) runs `makeDueRepeats`: the same IDs and code as above, only while the task is unchanged since it was read, `nextRepeatAt` cleared last. In an archived project it moves on to the next schedule day. All of it server-only.
+- **Repeating tasks that still have a due date** work as above until `functions/scripts/repeat-dates.mjs` has removed the dates (kept in `dueBeforeRepeat`, `--undo` puts them back). It sets `_settings/repeats.noDueDate` (no client access); from then on `onTaskWrite` takes off a due date that an app up to 0.7.0 sets with a repeat. After that, functions from before KD-86 must not come back: they clear the repeat of a task without a due date.
+- Removing the due date no longer clears `recurrence` on the server. Apps up to 0.7.0 do it themselves (`editTask({dueAt: null, repeating: true})`) → History `recurrence_stopped {reason: 'due_cleared'}`. Rule edits: `recurrence_set` / `recurrence_changed {summary}` / `recurrence_stopped`; server bookkeeping is not History.
 
 ### Floating date-only days (E60)
 
@@ -635,7 +637,7 @@ Kept: tasks, comments, reactions, attachments, time logs and History they wrote 
 - Who and what is allowed: `planBulk()` in `packages/shared/src/bulk.ts`, used by the bar and by the check after a refusal. The app writes groups of 100 per project.
 - Actions: `status`, `complete`, `reopen`, `archive`, `unarchive`, `delete`, `restore`, `assign`, `unassign`, `unassign_me`, `due`, `priority`, `tags`. Archive to Restore, `due`, `priority` and `tags` notify nobody, but their parts are still counted. A task whose ancestor is in the same delete or restore is not written: `onTaskWrite` marks it `deletedWith` and brings it back with the ancestor.
 - `assign` and `unassign` write `assigneeIds` and `responsibleIds` with `arrayUnion` / `arrayRemove`, so an assignee added meanwhile (or while this phone was offline) stays. `responsibleIds` is written whole only when the creator stops or starts being responsible; `onTaskWrite` repairs it if that was out of date. `unassign_me` writes the same patch as for one task. At most 10 people per task, as in the People picker (the security rules accept 50): a task that would have more is skipped.
-- `due` writes `dueAt`, `dueHasTime` and `dueDate` (and `recurrence: null` when the date of a repeating task is removed). New dates are worked out per task on the phone, in its time zone: a new day without a time, and moving by days, keep the time a task has. `tags` uses `arrayUnion` or `arrayRemove`; a change that adds and removes at once writes the whole list, because Firestore can't do both to one field in one write.
+- `due` writes `dueAt`, `dueHasTime` and `dueDate` (repeating tasks are skipped, KD-86). New dates are worked out per task on the phone, in its time zone: a new day without a time, and moving by days, keep the time a task has. `tags` uses `arrayUnion` or `arrayRemove`; a change that adds and removes at once writes the whole list, because Firestore can't do both to one field in one write.
 - Pin and Unpin for several tasks are plain writes to `people/{pid}/pins`, 100 per batch, with no bulk change record.
 
 ## Security rules (summary)
@@ -679,7 +681,7 @@ Kept: tasks, comments, reactions, attachments, time logs and History they wrote 
 | The task's own derived fields | Written only on the version the event is about; if the task changed since, worked out again from the task as it is now |
 | Delete and restore of subtasks, presence access, Relations, Linked tasks | Follow the documents as they are now, never the event's older copy |
 | Totals (subtasks, open blockers, unread, people on the project card, time spent) | Counted again after writing, until nothing changes |
-| Next repeat | One per series and index; a second run writes what is missing (History, Linked tasks) |
+| Next repeat | One per series and index; a second run writes what is missing (History, Linked tasks). Without a due date (KD-86) the 15-minute job makes it; the latest time the task was finished counts, whatever order the events come in |
 | Rules | One run record per event, rule and task, kept for a day |
 | Comments | A comment deleted since is sent to no one; the text and the mentions are those it has now |
 | People of a project | Someone who left since is not told, not made active and not let in again; a rule naming someone who is back stays on |

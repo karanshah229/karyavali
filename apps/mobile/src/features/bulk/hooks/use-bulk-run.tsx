@@ -39,9 +39,6 @@ export function askLines(plan: BulkPlan<BulkTask>): string[] {
     ...(plan.forEveryone.length > 0
       ? [count(plan.forEveryone.length, BKS.forEveryoneOne, BKS.forEveryone)]
       : []),
-    ...(plan.stopsRepeat.length > 0
-      ? [count(plan.stopsRepeat.length, BKS.stopsRepeatOne, BKS.stopsRepeat)]
-      : []),
   ];
 }
 
@@ -91,8 +88,6 @@ function askTitle(action: BulkAction, change: number, total: number, skips: bool
   if (action === 'archive') return count(change, A.archiveAllOne, A.archiveAll);
   if (action === 'delete') return count(change, A.deleteAllOne, A.deleteAll);
   if (action === 'unassign_me') return count(change, A.unassignMeAllOne, A.unassignMeAll);
-  // Asked without skipped tasks only when repeating ones lose their date.
-  if (action === 'due') return count(change, A.dueAllOne, A.dueAll);
   return action === 'status'
     ? count(change, A.statusAllOne, A.statusAll)
     : count(change, A.completeAllOne, A.completeAll);

@@ -193,6 +193,7 @@ const en = {
   // ---------- J14 / J17 Table (12A.10) ----------
   table: {
     task: 'Task',
+    project: 'Project',
     columns: 'Columns',
     status: 'Status',
     due: 'Due date',
@@ -214,6 +215,7 @@ const en = {
     sortBy: 'Sort by {column}.',
     sortedAsc: 'Sorted ascending.',
     sortedDesc: 'Sorted descending.',
+    projectPart: 'Project {value}',
     statusPart: 'Status {value}',
     duePart: 'Due {value}',
     overdue: 'overdue',

@@ -14,6 +14,8 @@ appId: com.karyavali.app
     element:
       id: 'project-settings.archive'
     direction: DOWN
+    # The page is long at 200% text.
+    timeout: 60000
 - tapOn:
     id: 'project-settings.archive'
 - extendedWaitUntil:

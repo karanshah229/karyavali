@@ -21,6 +21,7 @@ import {
   USER_OWNED_SUBCOLLECTIONS,
   type BulkAction,
   type BulkItem,
+  type Recurrence,
 } from '../src';
 
 const project = { columns: defaultColumns() };
@@ -439,10 +440,40 @@ describe('Due date, Priority and Tags (KD-60)', () => {
     }
   });
 
-  it('an assignee moves the due date of a repeating task, but does not stop the repeat', () => {
-    const repeats = { ...dated('2026-12-28'), recurrence: { freq: 'daily' } as never };
-    const ok = item(repeats);
-    const mine = item({ ...repeats, role: null, assigneeIds: ['me'] });
+  it('a repeating task has no due date, so it is skipped, for everyone (KD-86)', () => {
+    const recurrence = { freq: 'daily', seriesId: 's' } as Recurrence;
+    const repeats = item({ recurrence });
+    // Its date has not been taken off yet.
+    const dates = item({ ...dated('2026-12-28'), recurrence });
+    const plain = item(dated('2026-12-28'));
+    const skipped = [repeats, dates].map((i) => ({ item: i, reason: 'repeats' }));
+    for (const due of [
+      undefined,
+      { kind: 'day', day: '2027-01-05' },
+      { kind: 'move', days: 1 },
+    ] as const) {
+      const fields = due ? { due } : {};
+      const plan = planBulk('due', [repeats, dates, plain], { ...me, fields });
+      expect(plan.change).toEqual([plain]);
+      expect(plan.skipped).toEqual(skipped);
+    }
+    // "No date" is what a repeating task has already.
+    const none = planBulk('due', [repeats, dates, plain], {
+      ...me,
+      fields: { due: { kind: 'clear' } },
+    });
+    expect([none.change, none.same]).toEqual([[plain], [repeats]]);
+    expect(none.skipped).toEqual(skipped.slice(1));
+    expect(planBulk('priority', [repeats], me).change).toEqual([repeats]);
+  });
+
+  it('a task whose next one exists is changed; only Owners and Members remove its date', () => {
+    const spent = {
+      ...dated('2026-12-28'),
+      recurrence: { freq: 'daily', seriesId: 's', nextTaskId: 's_r1' } as never,
+    };
+    const ok = item(spent);
+    const mine = item({ ...spent, role: null, assigneeIds: ['me'] });
     const plan = planBulk('due', [ok, mine], { ...me, fields: { due: { kind: 'clear' } } });
     expect(plan.change).toEqual([ok]);
     expect(plan.skipped).toEqual([{ item: mine, reason: 'repeats' }]);
@@ -485,27 +516,14 @@ describe('Due date, Priority and Tags (KD-60)', () => {
     expect(plan.skipped).toEqual([{ item: none, reason: 'no_due_date' }]);
   });
 
-  it('says which repeating tasks stop when the date is removed, and stops them', () => {
-    const recurrence = { freq: 'weekly' } as unknown as NonNullable<BulkItem['task']['recurrence']>;
-    const weekly = item({ ...dated('2026-12-30'), recurrence });
+  it('removes the date and nothing else', () => {
     const once = item(dated('2026-12-30'));
     const fields = { due: { kind: 'clear' } } as const;
-    const plan = planBulk('due', [weekly, once, item()], { ...me, fields });
-    expect(plan.change).toEqual([weekly, once]);
-    expect(plan.same).toHaveLength(1);
-    expect(plan.stopsRepeat).toEqual([weekly]);
-    expect(bulkPatch('due', weekly, { ...write, fields }, 0)).toMatchObject({
-      dueAt: null,
-      dueDate: null,
-      dueHasTime: false,
-      recurrence: null,
-      bulkId: 'b',
-    });
-    expect(bulkPatch('due', once, { ...write, fields }, 0)).not.toHaveProperty('recurrence');
-    const later = { due: { kind: 'move', days: 1 } } as const;
-    expect(bulkPatch('due', weekly, { ...write, fields: later }, 0)).not.toHaveProperty(
-      'recurrence',
-    );
+    const plan = planBulk('due', [once, item()], { ...me, fields });
+    expect([plan.change, plan.same.length]).toEqual([[once], 1]);
+    const patch = bulkPatch('due', once, { ...write, fields }, 0);
+    expect(patch).toMatchObject({ dueAt: null, dueDate: null, dueHasTime: false, bulkId: 'b' });
+    expect(patch).not.toHaveProperty('recurrence');
   });
 
   it('leaves tasks that already have the value alone', () => {

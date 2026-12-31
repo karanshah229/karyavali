@@ -145,6 +145,7 @@ export const de: Translation<HistoryStrings> = {
     recurrence_changed: '{actor} hat die Wiederholung geändert: {rule}',
     recurrence_stopped: '{actor} hat die Wiederholung beendet',
     recurrence_spawned: 'Nächste erstellt: {id}, fällig {date}',
+    recurrence_spawned_no_due: 'Nächste erstellt: {id}',
     recurrence_spawned_last: 'Das war die letzte',
     created_from_recurrence: 'Erstellt als nächste nach {id}',
   },

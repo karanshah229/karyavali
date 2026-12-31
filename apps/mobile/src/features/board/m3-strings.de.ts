@@ -170,6 +170,7 @@ export const de: Translation<BoardM3Strings> = {
   },
   table: {
     task: 'Aufgabe',
+    project: 'Projekt',
     columns: 'Spalten',
     status: 'Status',
     due: 'Fälligkeit',
@@ -191,6 +192,7 @@ export const de: Translation<BoardM3Strings> = {
     sortBy: 'Nach {column} sortieren.',
     sortedAsc: 'Aufsteigend sortiert.',
     sortedDesc: 'Absteigend sortiert.',
+    projectPart: 'Projekt {value}',
     statusPart: 'Status {value}',
     duePart: 'Fällig {value}',
     overdue: 'überfällig',

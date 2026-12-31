@@ -72,6 +72,8 @@ export const SCREEN_IDS = {
   'task-add-details': 'task.add-details-menu',
   // KD-86: the choices of the Repeat row.
   'task-repeat': 'repeat.screen',
+  // KD-86: done, and when the next one appears.
+  'task-next-repeat': 'task.next-repeat',
   'search-results': 'search.tasks-section',
   'my-tasks-list': 'my-tasks.list',
   // KD-77: a subtask seen through the task above it.
@@ -108,9 +110,11 @@ export const SCREEN_IDS = {
   // KD-90: the Project choices, open.
   'my-tasks-filter-project': 'my-tasks.filter-sheet',
   'my-tasks-sort': 'sort.sheet',
-  // KD-68: ⋯ "View" and the Board with a column per project.
+  // KD-68: ⋯ "View", the Board with a column per project, the Table and the Calendar.
   'my-tasks-view-menu': 'my-tasks.menu',
   'my-tasks-board': 'my-tasks.board',
+  'my-tasks-table': 'my-tasks.table',
+  'my-tasks-calendar': 'my-tasks.calendar',
   'projects-filters': 'filters.sheet',
   'search-filters': 'filters.sheet',
   'search-filter-project': 'filters.sheet',

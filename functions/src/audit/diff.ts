@@ -147,6 +147,12 @@ export function sentBackNow(
 /** Server writes whose custom-field changes are not History (the writer records its own). */
 const SILENT_FIELD_REASONS = ['field_deleted', 'option_deleted', 'field_backstop'];
 
+/**
+ * KD-86: taking the due dates off repeating tasks, and its undo, are one decision for all of them, not
+ * something a person did to each task.
+ */
+const SILENT_DUE_REASONS = ['repeat_dates_removed', 'repeat_dates_restored'];
+
 function serverStampSetNow(b: DocData | null, a: DocData): Record<string, unknown> | null {
   const sa = a.serverWrite as Record<string, unknown> | null | undefined;
   if (!sa || typeof sa.id !== 'string') return null;
@@ -455,6 +461,7 @@ export function diffTask(
     if (field === 'fields') continue; // customFieldDrafts
     if (field === 'parentId' && parentReverted) continue;
     if (field === 'recurrence') continue; // recurrenceDrafts
+    if (field === 'dueAt' && SILENT_DUE_REASONS.includes(String(stamp?.reason))) continue;
     const dateFlag = DATE_FIELDS.find(([f]) => f === field)?.[1];
     const oldValue = get(b, field);
     const newValue = get(a, field);

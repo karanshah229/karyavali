@@ -1,6 +1,6 @@
 /* Plain stand-ins for native/animated modules in component tests (used from jest.mock factories). */
 import * as React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 type P = { children?: React.ReactNode; open?: boolean; onPress?: () => void; testID?: string };
 
@@ -39,6 +39,60 @@ export const dateTimePickerStub = {
   __esModule: true,
   default: ({ testID }: { testID?: string }) => <View testID={testID} />,
   DateTimePickerAndroid: { open: jest.fn() },
+};
+
+/** react-native-reanimated, as far as the Table and the Calendar use it: nothing moves. */
+export const reanimatedStub = {
+  __esModule: true,
+  default: { View, ScrollView },
+  useSharedValue: <T,>(v: T) => ({ get: () => v, set: () => undefined, value: v }),
+  useAnimatedStyle: () => ({}),
+  useAnimatedScrollHandler: () => () => undefined,
+};
+
+/** react-native-worklets: runs at once. */
+export const workletsStub = {
+  scheduleOnRN: (fn: (...a: unknown[]) => void, ...args: unknown[]) => fn(...args),
+};
+
+/** A gesture as `gestureHandlerStub` records it: what its chain was given. */
+export type RecordedGesture = {
+  kind: 'pan' | 'tap' | 'hold';
+  enabled?: boolean;
+  onStart?(e: object): void;
+  onEnd?(e: object, success: boolean): void;
+};
+
+function recordGesture(kind: RecordedGesture['kind']) {
+  const recorded: Record<string, unknown> = { kind };
+  const chain: object = new Proxy(recorded, {
+    get: (_, key) =>
+      key === 'recorded'
+        ? recorded
+        : (value: unknown) => {
+            recorded[String(key)] = value;
+            return chain;
+          },
+  });
+  return chain;
+}
+
+/**
+ * react-native-gesture-handler. The gestures of a detector are the `gestures` of a view "gestures"
+ * around its child, so a test can lift, hold and tap.
+ */
+export const gestureHandlerStub = {
+  Gesture: {
+    Pan: () => recordGesture('pan'),
+    Tap: () => recordGesture('tap'),
+    LongPress: () => recordGesture('hold'),
+    Race: (...all: { recorded: RecordedGesture }[]) => all.map((g) => g.recorded),
+  },
+  GestureDetector: ({ children, gesture }: P & { gesture: unknown }) => (
+    <View testID="gestures" {...{ gestures: Array.isArray(gesture) ? gesture : [] }}>
+      {children}
+    </View>
+  ),
 };
 
 /** @shopify/flash-list as a plain FlatList (renders rows without layout). */

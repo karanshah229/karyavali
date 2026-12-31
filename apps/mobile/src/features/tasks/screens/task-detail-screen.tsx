@@ -155,7 +155,7 @@ import { everyoneMode, ringArcs } from '../domain/completion-flow';
 import { dueState, formatDate, formatDateSpoken } from '../domain/dates';
 import { defaultActivityTab } from '../domain/mention-people';
 import { existingRelation, type RelationGroupKey } from '../domain/relation-view';
-import { repeatSummary } from '../domain/repeat';
+import { nextAppears, repeatOf, repeatSummary } from '../domain/repeat';
 import { dueTextOf, shareInfoOf, shareRecipientsOf } from '../domain/share-info';
 import { columnOf, dueMs, startMs, taskShortId } from '../domain/task-view';
 import { formatDuration, spokenDuration } from '../domain/time-spent';
@@ -465,6 +465,7 @@ export function TaskDetail({
   // ---- M3 (mobile-m3-task): time spent, repeat, presence (12A.13, 12A.14, 12A.16) ----
   const linked = task.kind === 'mirror';
   const recurrence = linked ? null : (task.recurrence ?? null);
+  const repeat = repeatOf(task);
   const timeLogged = task.timeLoggedMinutes ?? 0;
   const mayLogTime = canLogTime({
     role: rights.role,
@@ -497,9 +498,11 @@ export function TaskDetail({
       }),
   });
   const repeatEditable = rights.full && !linked;
-  // KD-86: its own row under Due date. A new task's draft has none; a done task shows "Next one".
-  const showRepeatRow = !draft && !done && (repeatEditable || !!recurrence);
-  const repeatText = recurrence ? repeatSummary(recurrence) : M3.repeat.never;
+  // KD-86: its own row. A new task's draft has none, a done task only while its next one is to come.
+  const showRepeatRow = !draft && (!!repeat || (repeatEditable && !done));
+  const repeatText = repeat ? repeatSummary(repeat) : M3.repeat.never;
+  // A repeating task has no due date. One from before that is shown until it is taken off, not changed.
+  const showDueRow = !repeat || due != null;
 
   const goTask = (target: Pick<TaskDoc, 'projectId' | 'id'>) =>
     router.push(taskHref(target.projectId, target.id) as never);
@@ -665,7 +668,6 @@ export function TaskDetail({
       valueMs: kind === 'due' ? due : start,
       hasTime: kind === 'due' ? task.dueHasTime === true : task.startHasTime === true,
       otherMs: kind === 'start' ? due : start,
-      repeats: !!recurrence,
       keepDate: !!recurrence && !rights.full,
     });
 
@@ -1083,51 +1085,53 @@ export function TaskDetail({
             />
             {approval.row}
             {photo.row}
-            <PropertyRow
-              testID={TestIds.task.dueRow}
-              icon={dueKind === 'overdue' ? CalendarX : Calendar}
-              iconClassName={
-                dueKind === 'overdue'
-                  ? 'text-destructive'
-                  : dueKind === 'today'
-                    ? 'text-primary'
-                    : undefined
-              }
-              label={T.detail.rows.due}
-              readOnly={readOnly}
-              onPress={() => openDate('due')}
-              accessibilityLabel={fmt(T.date.dueLabel, {
-                value:
+            {showDueRow ? (
+              <PropertyRow
+                testID={TestIds.task.dueRow}
+                icon={dueKind === 'overdue' ? CalendarX : Calendar}
+                iconClassName={
                   dueKind === 'overdue'
-                    ? fmt(T.date.overdueLabel, { value: dueSpoken })
-                    : dueSpoken,
-              })}
-            >
-              {dueText ? (
-                <>
-                  <Text
-                    className={
-                      dueKind === 'overdue'
-                        ? 'text-destructive'
-                        : dueKind === 'today'
-                          ? 'text-primary'
-                          : undefined
-                    }
-                  >
-                    {dueText}
-                  </Text>
-                  {dueKind === 'overdue' ? (
-                    <Text variant="footnote" className="text-destructive">
-                      {T.detail.overdue}
+                    ? 'text-destructive'
+                    : dueKind === 'today'
+                      ? 'text-primary'
+                      : undefined
+                }
+                label={T.detail.rows.due}
+                readOnly={readOnly || !!repeat}
+                onPress={() => openDate('due')}
+                accessibilityLabel={fmt(T.date.dueLabel, {
+                  value:
+                    dueKind === 'overdue'
+                      ? fmt(T.date.overdueLabel, { value: dueSpoken })
+                      : dueSpoken,
+                })}
+              >
+                {dueText ? (
+                  <>
+                    <Text
+                      className={
+                        dueKind === 'overdue'
+                          ? 'text-destructive'
+                          : dueKind === 'today'
+                            ? 'text-primary'
+                            : undefined
+                      }
+                    >
+                      {dueText}
                     </Text>
-                  ) : null}
-                </>
-              ) : (
-                <Text className="text-muted-foreground">
-                  {readOnly ? T.detail.rows.none : T.detail.rows.add}
-                </Text>
-              )}
-            </PropertyRow>
+                    {dueKind === 'overdue' ? (
+                      <Text variant="footnote" className="text-destructive">
+                        {T.detail.overdue}
+                      </Text>
+                    ) : null}
+                  </>
+                ) : (
+                  <Text className="text-muted-foreground">
+                    {readOnly ? T.detail.rows.none : T.detail.rows.add}
+                  </Text>
+                )}
+              </PropertyRow>
+            ) : null}
             {showRepeatRow ? (
               <PropertyRow
                 testID={TestIds.repeat.taskRow}
@@ -1137,14 +1141,14 @@ export function TaskDetail({
                 onPress={() =>
                   repeatSheet.current?.present({
                     taskId: task.id,
-                    current: recurrence,
+                    current: repeat,
                     dueMs: due,
                     dueHasTime: task.dueHasTime === true,
                   })
                 }
                 accessibilityLabel={`${M3.repeat.row}, ${repeatText}`}
               >
-                <Text className={recurrence ? 'shrink text-right' : 'text-muted-foreground'}>
+                <Text className={repeat ? 'shrink text-right' : 'text-muted-foreground'}>
                   {repeatText}
                 </Text>
               </PropertyRow>
@@ -1153,7 +1157,10 @@ export function TaskDetail({
               <NextOccurrenceLine
                 projectId={task.projectId}
                 nextTaskId={recurrence.nextTaskId}
-                waiting={task.pending || task.fromCache}
+                appears={
+                  nextAppears(task, nowMs) ??
+                  (task.pending || task.fromCache ? M3.repeat.nextOffline : null)
+                }
                 projectKey={project?.key ?? null}
                 nowMs={nowMs}
                 onOpen={(id) => goTask({ projectId: task.projectId, id })}
@@ -1371,11 +1378,7 @@ export function TaskDetail({
           }
         />
         {repeatEditable && !draft ? (
-          <RepeatSheet
-            ref={repeatSheet}
-            onSetDue={(valueMs) => actions.setDate(task, 'due', valueMs, false, due)}
-            onRepeat={(next) => actions.setRepeat(task, next)}
-          />
+          <RepeatSheet ref={repeatSheet} onRepeat={(next) => actions.setRepeat(task, next)} />
         ) : null}
         {!linked ? (
           <TimeSpentSheet
@@ -1529,7 +1532,7 @@ export function TaskDetail({
                         other: T.detail.deleteSubtasks,
                       })
                     : null,
-                  recurrence ? M3.repeat.wontRepeat : null,
+                  repeat ? M3.repeat.wontRepeat : null,
                   m3.deleteNote,
                 ]
                   .filter(Boolean)
@@ -1563,32 +1566,36 @@ export function TaskDetail({
 }
 
 /**
- * Completed repeating task (12A.14 step 4): "Next one: HOME-13 · Mon 8 Dec" (opens it), or
- * "Next one is created when you're online." until the completion has synced.
+ * Completed repeating task (12A.14 step 4): "Next one appears tomorrow", and once it is there
+ * "Next one: HOME-13" (opens it), with its due date if it has one (from before KD-86).
  */
 function NextOccurrenceLine({
   projectId,
   nextTaskId,
-  waiting,
+  appears,
   projectKey,
   nowMs,
   onOpen,
 }: {
   projectId: string;
   nextTaskId: string | null;
-  waiting: boolean;
+  /** What is known about its day. */
+  appears: string | null;
   projectKey: string | null;
   nowMs: number;
   onOpen(taskId: string): void;
 }) {
   const next = useTask(projectId, nextTaskId).data;
   if (!nextTaskId) {
-    if (!waiting) return null;
+    if (!appears) return null;
     return (
-      <View className="min-h-12 flex-row items-center gap-3 bg-card px-gutter py-2">
+      <View
+        testID={TestIds.repeat.nextWaiting}
+        className="min-h-12 flex-row items-center gap-3 bg-card px-gutter py-2"
+      >
         <Icon as={Repeat} size="md" scaleWithText className="text-muted-foreground" />
         <Text variant="subhead" className="flex-1 text-muted-foreground">
-          {M3.repeat.nextOffline}
+          {appears}
         </Text>
         <RowHairline />
       </View>
@@ -1603,7 +1610,7 @@ function NextOccurrenceLine({
       onPress={() => onOpen(nextTaskId)}
       className="min-h-12 flex-row items-center gap-3 bg-card px-gutter py-2 active:bg-accent"
       accessibilityRole="link"
-      accessibilityLabel={fmt(M3.repeat.nextOneLabel, { id, date })}
+      accessibilityLabel={fmt(M3.repeat.nextOneLabel, { id, date }).replace(/, $/, '')}
     >
       <Icon as={Repeat} size="md" scaleWithText className="text-primary" />
       <Text variant="subhead" className="flex-1 text-primary">

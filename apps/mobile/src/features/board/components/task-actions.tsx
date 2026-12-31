@@ -44,6 +44,7 @@ import {
 import { BKS } from '@/features/bulk/strings';
 import type { useTaskCompletion } from '@/features/tasks/components/completion-gate';
 import type { BlockerInfo } from '@/features/tasks/domain/collab-text';
+import { repeatOf } from '@/features/tasks/domain/repeat';
 import { useRouter } from '@/hooks/use-router';
 import { fmt } from '@/i18n';
 
@@ -375,7 +376,7 @@ export function useTaskActions({
             onPress: doneAfter(() => handle(t, { kind: 'down' })),
           });
       }
-      if (onChangeDue && canWork(t))
+      if (onChangeDue && canWork(t) && !repeatOf(t))
         menuActions.push({
           key: 'change-due',
           label: LS.calendar.changeDue,

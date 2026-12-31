@@ -66,6 +66,20 @@ describe('cardInfo', () => {
     );
   });
 
+  it('a repeating task says how often instead of a due date (KD-86)', () => {
+    const recurrence = { freq: 'daily', interval: 1, seriesId: 't1', ends: { type: 'never' } };
+    const info = (over: object) => cardInfo(base({ recurrence, ...over } as never), ctx());
+    expect(info({})).toMatchObject({ due: null, repeat: 'Every day' });
+    expect(info({}).label).toContain('Repeats every day');
+    // A date from before: the date with the icon, said once.
+    const dated = info({ dueAt: stamp(NOW + 3 * DAY) });
+    expect(dated).toMatchObject({ repeat: null, due: { repeats: 'Repeats daily' } });
+    expect(dated.label.match(/Repeats/g)).toHaveLength(1);
+    // Nothing on a task that is done or whose next one is there.
+    expect(info({ statusCategory: 'done' }).repeat).toBeNull();
+    expect(info({ recurrence: { ...recurrence, nextTaskId: 't1_r1' } }).repeat).toBeNull();
+  });
+
   it('shows Pending, pin, sync failure and caps tags at two', () => {
     const task = base({ tagIds: ['a', 'b', 'c'] });
     const info = cardInfo(task, ctx({ pinned: new Set(['home/t1']), failed: new Set(['t1']) }));

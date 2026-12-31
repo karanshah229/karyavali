@@ -229,19 +229,25 @@ function pickMyTasks(input: Input) {
   };
 }
 
+/**
+ * KD-68: every task the Board and the Table show, in the List's order: pinned, the rest in the
+ * chosen order, waiting on others, and with Completion "All" the completed ones.
+ */
+export function flatMyTasks(input: Input): TaskDoc[] {
+  const { pinnedTasks, rest, waiting, done } = pickMyTasks(input);
+  return [...pinnedTasks, ...rest, ...waiting, ...(input.options.showCompleted ? done : [])];
+}
+
 /** KD-68: a column of the My Tasks Board. Never empty. */
 export type ProjectColumn = { projectId: string; tasks: TaskDoc[] };
 
 /**
  * The My Tasks Board (KD-68): one column per project with a task to show, my Personal project
- * first, then A to Z. In a column: pinned, the rest in the chosen order, waiting on others, and
- * with Completion "All" the completed ones.
+ * first, then A to Z, each in the order of `flatMyTasks`.
  */
 export function buildProjectColumns(input: Input): ProjectColumn[] {
-  const { pinnedTasks, rest, waiting, done } = pickMyTasks(input);
   const byProject = new Map<string, TaskDoc[]>();
-  const all = [...pinnedTasks, ...rest, ...waiting, ...(input.options.showCompleted ? done : [])];
-  for (const t of all) {
+  for (const t of flatMyTasks(input)) {
     const column = byProject.get(t.projectId);
     if (column) column.push(t);
     else byProject.set(t.projectId, [t]);

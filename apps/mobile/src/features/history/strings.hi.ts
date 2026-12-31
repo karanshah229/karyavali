@@ -144,6 +144,7 @@ export const hi: Translation<HistoryStrings> = {
     recurrence_changed: '{actor} ने दोहराना बदलकर {rule} किया',
     recurrence_stopped: '{actor} ने दोहराना बंद किया',
     recurrence_spawned: 'अगला बना: {id}, अंतिम तिथि {date}',
+    recurrence_spawned_no_due: 'अगला बना: {id}',
     recurrence_spawned_last: 'यह आख़िरी था',
     created_from_recurrence: '{id} के बाद अगले के रूप में बना',
   },

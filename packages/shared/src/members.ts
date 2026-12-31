@@ -185,7 +185,7 @@ export interface TaskPermissions {
   edit: boolean;
   /**
    * Owners and Members only: move to another project, relations, repeat (and removing the due
-   * date of a repeating task, which stops it), custom fields, cover and attachments of the task,
+   * date of a task that has one), custom fields, cover and attachments of the task,
    * completion mode, restore.
    */
   full: boolean;

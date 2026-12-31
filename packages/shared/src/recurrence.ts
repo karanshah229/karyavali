@@ -2,13 +2,16 @@
  * Repeating tasks (M3: E6; ux-spec 12A.14 T21/T22, E53, A63, A68).
  *
  * The app sets a repeat with `setRepeat(actorId, buildRecurrence({...}))`
- * (rules validate the shape) and stops it with `stopRepeat`. A due date is
- * needed: choosing a repeat with no due date sets it to today first. Removing
- * the due date stops the repeat (`editTask` with `dueAt: null` also clears
- * `recurrence`; onTaskWrite enforces it and History records "stopped the
- * repeat").
+ * (rules validate the shape) and stops it with `stopRepeat`.
  *
- * When a repeating task enters a Done status, onTaskWrite creates the next
+ * KD-86: a repeating task has no due date. `anchor.on` is the schedule day it
+ * stands for, and its next one is made on its own day (`nextRepeatDay`,
+ * `nextRepeatAt`), not at once. Until the dates of the current repeating tasks
+ * are removed (functions/src/tasks/repeat-dates.ts) those that still have one
+ * go on as before, which is the rest of this comment. Apps up to 0.7.0 set the
+ * due date to today with a repeat, and stop the repeat with "No date".
+ *
+ * When a repeating task with a due date enters a Done status, onTaskWrite creates the next
  * task once (`recurrenceNextTaskId`, so retries and re-completion never make
  * a second one) with `planNextRepeat`'s dates, copying title, notes, priority,
  * tags, assignees, completion mode, checklist (unchecked), the repeat, and the
@@ -42,6 +45,7 @@ import {
   weekOfMonth,
   weekStart,
   ymdKey,
+  zonedDayStart,
   zonedHm,
   zonedInstant,
   zonedYmd,
@@ -169,7 +173,8 @@ function validateRule(rule: RecurrenceRule): void {
 
 /**
  * A repeat to store on a task, with anchors taken from its due date.
- * `seriesId` is the task's own id for a new repeat.
+ * `seriesId` is the task's own id for a new repeat. KD-86, without a due date: `due` is the day the
+ * schedule counts from (the due date being taken off, else today) and `withoutDue` stores that day.
  */
 export function buildRecurrence(input: {
   rule: RecurrenceRule;
@@ -178,6 +183,7 @@ export function buildRecurrence(input: {
   index?: number;
   previousTaskId?: TaskId | null;
   previousShortId?: string | null;
+  withoutDue?: boolean;
 }): Recurrence {
   validateRule(input.rule);
   if (!input.seriesId) throw new ContractError('required', 'recurrence.seriesId');
@@ -203,6 +209,7 @@ export function buildRecurrence(input: {
       week: weekOfMonth(date),
       weekday: weekdayOf(date),
       time,
+      ...(input.withoutDue ? { on: ymdKey(date) } : {}),
     },
     seriesId: input.seriesId,
     index: input.index ?? 0,
@@ -213,13 +220,21 @@ export function buildRecurrence(input: {
   };
 }
 
-/** Set or change the repeat (T21/T22 "Done"). */
+/**
+ * Set or change the repeat (T21/T22 "Done"). KD-86: a repeating task has no due date, so the same
+ * write takes it off; build `recurrence` with `withoutDue`, which keeps its day.
+ */
 export function setRepeat<TS = ServerTimeMarker>(
   actorId: PersonId,
   recurrence: Recurrence,
   now?: TS,
 ): Patch<TS> {
-  return stampPatch(actorId, serverTimeOr(now), { recurrence });
+  return stampPatch(actorId, serverTimeOr(now), {
+    recurrence,
+    dueAt: null,
+    dueHasTime: false,
+    dueDate: null,
+  });
 }
 
 /** T21 "Never". */
@@ -230,12 +245,25 @@ export function stopRepeat<TS = ServerTimeMarker>(actorId: PersonId, now?: TS): 
 /** Fields that define the schedule (bookkeeping such as nextTaskId is excluded). */
 const RULE_KEYS = ['freq', 'interval', 'byWeekday', 'monthMode', 'ends', 'basis', 'tz', 'anchor'];
 
-/** The schedule part of a stored repeat, for comparing two versions. */
+/**
+ * The schedule part of a stored repeat, for comparing two versions. Without `anchor.on`, which moves
+ * by itself: nobody changed the repeat.
+ */
 export function recurrenceRuleOf(r: unknown): Record<string, unknown> | null {
   if (!r || typeof r !== 'object') return null;
   const out: Record<string, unknown> = {};
   for (const k of RULE_KEYS) out[k] = (r as Record<string, unknown>)[k] ?? null;
+  if (out.anchor && typeof out.anchor === 'object') {
+    const anchor = { ...(out.anchor as Record<string, unknown>) };
+    delete anchor.on;
+    out.anchor = anchor;
+  }
   return out;
+}
+
+/** Will finishing this task make a next one? Not when that was made already, or it was the last. */
+export function stillRepeats(r: Partial<Recurrence> | null | undefined): boolean {
+  return !!r && typeof r === 'object' && !!r.seriesId && !r.nextTaskId && r.lastOne !== true;
 }
 
 // ---------------------------------------------------------------- schedule
@@ -331,7 +359,7 @@ export function nextOccurrence(
   rec: Recurrence,
   input: { due: DueInfo; completedAtMs: number; nowMs: number },
 ): Ymd | null {
-  if (rec.ends.type === 'after' && rec.index + 1 >= (rec.ends.count ?? 1)) return null;
+  if (endsByCount(rec)) return null;
   const tz = rec.tz;
   let next: Ymd | null = null;
   if (rec.basis === 'completion') {
@@ -346,12 +374,52 @@ export function nextOccurrence(
       }
     }
   }
-  if (!next) return null;
-  if (rec.ends.type === 'on') {
-    const end = parseYmd(rec.ends.on);
-    if (end && compareYmd(next, end) > 0) return null;
-  }
-  return next;
+  return next && !endsBefore(rec, next) ? next : null;
+}
+
+const endsByCount = (rec: Recurrence): boolean =>
+  rec.ends.type === 'after' && rec.index + 1 >= (rec.ends.count ?? 1);
+
+function endsBefore(rec: Recurrence, day: Ymd): boolean {
+  const end = rec.ends.type === 'on' ? parseYmd(rec.ends.on) : null;
+  return !!end && compareYmd(day, end) > 0;
+}
+
+/**
+ * KD-86: the day the next one of a repeat without a due date appears, or null when the series ends
+ * here. Fixed schedule: the first schedule day after both the day this task stands for (`anchor.on`)
+ * and the day it was finished, so finishing early or late never brings the same day back.
+ * "Completion date": counted from the day it was finished.
+ */
+export function nextRepeatDay(rec: Recurrence, finishedAtMs: number): Ymd | null {
+  if (endsByCount(rec)) return null;
+  const finished = zonedYmd(finishedAtMs, rec.tz);
+  let next: Ymd | null = null;
+  if (rec.basis === 'completion') next = fromCompletion(rec, finished);
+  else
+    for (const d of occurrencesAfter(rec, parseYmd(rec.anchor.on) ?? finished))
+      if (compareYmd(d, finished) > 0) {
+        next = d;
+        break;
+      }
+  return next && !endsBefore(rec, next) ? next : null;
+}
+
+/** When a repeat day starts in the repeat's zone. Where clocks skip midnight, the first hour there is. */
+export function repeatDayStart(day: Ymd, tz: string): number {
+  let ms = zonedDayStart(day, tz);
+  while (compareYmd(zonedYmd(ms, tz), day) < 0) ms += 15 * 60_000;
+  return ms;
+}
+
+/** KD-86: the start date of a next one without a due date: it moves by as many days as the schedule. */
+export function nextRepeatStart(
+  rec: Recurrence,
+  task: Pick<RepeatTaskDates, 'startAtMs' | 'startHasTime' | 'startDate'>,
+  day: Ymd,
+): MovedStart {
+  const from = parseYmd(rec.anchor.on);
+  return movedStart(task, from ? daysBetween(from, day) : 0, rec.tz);
 }
 
 export interface RepeatTaskDates {
@@ -401,33 +469,41 @@ export function planNextRepeat(
     dueDate = ymdKey(date);
     dueAtMs = dateOnlyInstantMs(date);
   }
-  let startAtMs: number | null = null;
-  let startDate: string | null = null;
-  const startHasTime = task.startHasTime === true;
-  if (typeof task.startAtMs === 'number') {
-    if (startHasTime) {
-      const d = addDays(zonedYmd(task.startAtMs, tz), shift);
-      startAtMs = zonedInstant(d, zonedHm(task.startAtMs, tz), tz);
-    } else {
-      const key = startDateOf({
-        startAt: task.startAtMs,
-        startHasTime: false,
-        startDate: task.startDate ?? null,
-      });
-      const d = addDays(parseYmd(key) as Ymd, shift);
-      startDate = ymdKey(d);
-      startAtMs = dateOnlyInstantMs(d);
-    }
-  }
   return {
     last: false,
     dueAtMs,
     dueHasTime: task.dueHasTime,
     dueDate,
-    startAtMs,
-    startHasTime: startAtMs !== null && startHasTime,
-    startDate,
+    ...movedStart(task, shift, tz),
   };
+}
+
+export interface MovedStart {
+  startAtMs: number | null;
+  startHasTime: boolean;
+  startDate: string | null;
+}
+
+/** A start date moved by a number of days; a timed one keeps its wall-clock time. */
+function movedStart(
+  task: Pick<RepeatTaskDates, 'startAtMs' | 'startHasTime' | 'startDate'>,
+  shift: number,
+  tz: string,
+): MovedStart {
+  if (typeof task.startAtMs !== 'number')
+    return { startAtMs: null, startHasTime: false, startDate: null };
+  if (task.startHasTime === true) {
+    const d = addDays(zonedYmd(task.startAtMs, tz), shift);
+    const startAtMs = zonedInstant(d, zonedHm(task.startAtMs, tz), tz);
+    return { startAtMs, startHasTime: true, startDate: null };
+  }
+  const key = startDateOf({
+    startAt: task.startAtMs,
+    startHasTime: false,
+    startDate: task.startDate ?? null,
+  });
+  const d = addDays(parseYmd(key) as Ymd, shift);
+  return { startAtMs: dateOnlyInstantMs(d), startHasTime: false, startDate: ymdKey(d) };
 }
 
 /** Deterministic id of the next task in a series (idempotent creation). */
@@ -435,16 +511,20 @@ export function recurrenceNextTaskId(rec: Pick<Recurrence, 'seriesId' | 'index'>
   return `${rec.seriesId}_r${rec.index + 1}`;
 }
 
-/** The repeat stored on the next task. */
+/** The repeat stored on the next task. `on` (KD-86): its schedule day, when it has no due date. */
 export function followingRecurrence(
   rec: Recurrence,
   previousTaskId: TaskId,
   previousShortId: string | null,
+  on: string | null = null,
 ): Recurrence {
+  const anchor = { ...rec.anchor };
+  delete anchor.on;
+  if (on) anchor.on = on;
   return {
     ...rec,
     ends: { ...rec.ends },
-    anchor: { ...rec.anchor },
+    anchor,
     byWeekday: [...rec.byWeekday],
     index: rec.index + 1,
     nextTaskId: null,

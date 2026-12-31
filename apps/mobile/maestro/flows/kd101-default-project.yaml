@@ -1,0 +1,114 @@
+# KD-101 Default project, on one device (ux-spec P1): Settings › General › "Default project" names a
+# new project; "+" in My Tasks then starts there, also after a restart; a task made inside another
+# project stays there (other flows); archiving the project brings Personal back. Ends on Personal,
+# as other flows expect.
+# Test user 3: user 1 owns hundreds of projects of earlier runs, a long menu to scroll.
+appId: com.karyavali.app
+name: KD-101 - Default project
+tags:
+  - m2a
+  - task
+---
+- runFlow: ../subflows/as-user-3.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Start ${RUN}'
+      KEY: '${"QD" + RUNKEY.substring(0, 3)}'
+
+- runFlow: ../subflows/open-profile.yaml
+- scrollUntilVisible:
+    element:
+      id: 'profile.default-project-row'
+    direction: DOWN
+- assertVisible:
+    id: 'profile.default-project-row'
+    text: '.*Personal.*'
+- tapOn:
+    id: 'profile.default-project-row'
+- extendedWaitUntil:
+    visible:
+      id: 'profile.default-project-sheet'
+    timeout: 10000
+- assertVisible:
+    id: 'profile.default-project-personal.*'
+    checked: true
+- waitForAnimationToEnd
+- takeScreenshot: kd101-01-menu
+- scrollUntilVisible:
+    element:
+      text: 'Start ${RUN}'
+    direction: DOWN
+- tapOn: 'Start ${RUN}'
+- extendedWaitUntil:
+    visible:
+      id: 'profile.default-project-row'
+      text: '.*Start ${RUN}.*'
+    timeout: 15000
+- takeScreenshot: kd101-02-chosen
+
+# "+" in My Tasks starts there, also right after the app starts.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.screen|projects.screen|search.screen|inbox.screen|profile.screen'
+    timeout: 60000
+- tapOn: 'My Tasks'
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.fab'
+    timeout: 15000
+- tapOn:
+    id: 'my-tasks.fab'
+- extendedWaitUntil:
+    visible:
+      id: 'task.project-row'
+      text: 'Project: Start ${RUN}'
+    timeout: 15000
+- takeScreenshot: kd101-03-new-task
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Order seeds ${RUN}'
+# The next draft starts there too.
+- assertVisible:
+    id: 'task.project-row'
+    text: 'Project: Start ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+
+- runFlow: ../subflows/m1/open-projects.yaml
+- tapOn: 'Start ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- extendedWaitUntil:
+    visible: 'Order seeds ${RUN}.*'
+    timeout: 20000
+
+# Archived, it can't take tasks: Personal again.
+- runFlow: ../subflows/m1/archive-project.yaml
+- runFlow: ../subflows/open-profile.yaml
+- scrollUntilVisible:
+    element:
+      id: 'profile.default-project-row'
+    direction: DOWN
+- extendedWaitUntil:
+    visible:
+      id: 'profile.default-project-row'
+      text: '.*Personal.*'
+    timeout: 15000
+# Forget the archived one, so nothing is left chosen.
+- tapOn:
+    id: 'profile.default-project-row'
+- extendedWaitUntil:
+    visible:
+      id: 'profile.default-project-sheet'
+    timeout: 10000
+- tapOn:
+    id: 'profile.default-project-personal.*'
+- extendedWaitUntil:
+    notVisible:
+      id: 'profile.default-project-sheet'
+    timeout: 10000

@@ -491,22 +491,24 @@ describe('BulkBar (KD-48)', () => {
       expect(selection.store.getState().active).toBe(false);
     });
 
-    it('asks before removing the date of repeating tasks', async () => {
-      const recurrence = { freq: 'weekly' } as never;
-      const items = [
-        mine('a', dueOn('2026-12-28', { recurrence })),
-        mine('b', dueOn('2026-12-29')),
-      ];
-      await render(setup(items).element);
+    it('leaves repeating tasks out of a due date, and says why (KD-86)', async () => {
+      const recurrence = { freq: 'weekly', seriesId: 'a' } as never;
+      await render(setup([mine('a', { recurrence }), mine('b')]).element);
       await press(T.due);
-      await act(async () => mockApplyDate('due', null, false));
+      await act(async () => mockApplyDate('due', noon(2027, 0, 2), false));
       expect(started).not.toHaveBeenCalled();
-      expect(screen.getByText('Remove the due date of 2 tasks?')).toBeOnTheScreen();
-      expect(
-        screen.getByText('1 of them repeats. Without a due date it stops repeating.'),
-      ).toBeOnTheScreen();
+      expect(screen.getByText('1 is skipped: repeating tasks have no due date.')).toBeOnTheScreen();
       await fireEvent.press(screen.getByTestId(T.confirm));
-      expect(requested()[0]).toMatchObject({ action: 'due', fields: { due: { kind: 'clear' } } });
+      expect(requested()[0]).toMatchObject({ action: 'due', ids: ['b'], skipped: 1 });
+    });
+
+    it('only repeating tasks: no Due date, Priority and Tags as before (KD-86)', async () => {
+      const recurrence = { freq: 'weekly', seriesId: 'a' } as never;
+      await render(setup([mine('a', { recurrence }), mine('b', { recurrence })]).element);
+      await fireEvent.press(screen.getByTestId(T.more));
+      expect(screen.queryByTestId(T.due)).toBeNull();
+      expect(screen.getByTestId(T.priority)).toBeOnTheScreen();
+      expect(screen.getByTestId(T.tags)).toBeOnTheScreen();
     });
 
     it('moves by days, earlier or later; tasks without a date are skipped, after asking', async () => {

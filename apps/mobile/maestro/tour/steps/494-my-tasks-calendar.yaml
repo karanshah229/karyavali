@@ -1,0 +1,8 @@
+# Tour step (KD-68): My Tasks as a Calendar, the project on each row (day cells, month title and agenda are masked:
+# they follow today). The view is remembered on the phone: step 50 puts List back.
+appId: com.karyavali.app
+---
+- runFlow:
+    file: ../../subflows/kd68/my-tasks-view.yaml
+    env:
+      VIEW: 'calendar'

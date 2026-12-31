@@ -149,6 +149,15 @@ const SCREENS = {
     await page.getByRole('dialog').first().waitFor({ state: 'detached' });
     await page.getByTestId('bulk.count').filter({ visible: true }).waitFor();
   },
+  // KD-68: the Table, its Sort sheet and its columns.
+  'my-tasks-table': myTasksView('Table'),
+  'my-tasks-table-sort': then(myTasksView('Table'), /^Sort/),
+  'my-tasks-table-columns': then(myTasksView('Table'), 'Columns'),
+  // KD-68: the Calendar, with the tasks without a date open under the day.
+  'my-tasks-calendar': async (page) => {
+    await myTasksView('Calendar')(page);
+    await page.getByTestId('calendar.no-date').filter({ visible: true }).click();
+  },
   projects: route('/projects'),
   'projects-filter': then(route('/projects'), /^Filter/),
   'projects-sort': then(route('/projects'), /^Sort/),
@@ -162,6 +171,8 @@ const SCREENS = {
   settings: route('/profile'),
   // KD-94: who approves in everything you own.
   'account-approver': then(route('/profile'), /^Approver/),
+  // KD-101: where new tasks start.
+  'default-project': then(route('/profile'), /^Default project/),
   'edit-profile': route('/profile/edit'),
   appearance: route('/profile/appearance'),
   language: route('/profile/language'),
@@ -275,6 +286,7 @@ const SCREENS = {
   },
   'task-add-details': then(openTask, 'Add details'),
   'task-due': then(openTask, /^Due/),
+  'task-repeat': then(openTask, /^Repeat/),
   'task-move': then(openTask, /^Project:/),
   // T9 notes editor with the Heading row (H1–H4) open (KD-11).
   'task-notes': async (page) => {

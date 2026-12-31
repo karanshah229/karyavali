@@ -242,6 +242,22 @@ function compareOrder(a: TaskDoc, b: TaskDoc): number {
   return a.order < b.order ? -1 : 1;
 }
 
+/** What a date or priority sort compares; null (no due date) goes last. */
+export function sortValue(t: TaskDoc, sort: SortKey): number | null {
+  switch (sort) {
+    case 'dueAt':
+      return taskDueMs(t);
+    case 'priority':
+      return PRIORITY_RANK[t.priority ?? 'none'];
+    case 'createdAt':
+      return millis(t.createdAt) ?? Number.MAX_SAFE_INTEGER;
+    case 'updatedAt':
+      return millis(t.updatedAt) ?? Number.MAX_SAFE_INTEGER;
+    default:
+      return null;
+  }
+}
+
 /** Sorts a column / section. Missing values (no due date) always go last. */
 export function sortTasks(
   tasks: readonly TaskDoc[],
@@ -275,20 +291,7 @@ export function sortTasks(
         a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }) * dir ||
         compareOrder(a, b),
     );
-  const value = (t: TaskDoc): number | null => {
-    switch (sort) {
-      case 'dueAt':
-        return taskDueMs(t);
-      case 'priority':
-        return PRIORITY_RANK[t.priority ?? 'none'];
-      case 'createdAt':
-        return millis(t.createdAt) ?? Number.MAX_SAFE_INTEGER;
-      case 'updatedAt':
-        return millis(t.updatedAt) ?? Number.MAX_SAFE_INTEGER;
-      default:
-        return null;
-    }
-  };
+  const value = (t: TaskDoc) => sortValue(t, sort);
   return list.sort((a, b) => {
     const va = value(a);
     const vb = value(b);

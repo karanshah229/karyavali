@@ -17,6 +17,7 @@ import { formatDueDate, isOverdue, taskDueHasTime, taskDueMs, taskStartMs } from
 import { millis } from '@/data/mappers';
 import type { TaskDoc } from '@/data/types';
 import { fieldDisplay } from '@/features/fields/domain/field-format';
+import { repeatOf, repeatsLine, repeatSummary } from '@/features/tasks/domain/repeat';
 import { formatDuration, spokenDuration } from '@/features/tasks/domain/time-spent';
 import { fmt, formatDate } from '@/i18n';
 
@@ -40,7 +41,9 @@ export const TABLE_COLUMNS = [
 export type BuiltInColumn = (typeof TABLE_COLUMNS)[number];
 /** M4: a custom field column, key `field-{fieldId}` (12B.6), off by default, after the built-ins. */
 export type FieldColumn = `field-${string}`;
-export type TableColumn = BuiltInColumn | FieldColumn;
+/** KD-68: `project` is a column of My Tasks only. */
+export type TableColumn = BuiltInColumn | 'project' | FieldColumn;
+type FixedColumn = Exclude<TableColumn, FieldColumn>;
 
 type FieldDefs = Record<string, FieldDef<unknown>> | null | undefined;
 
@@ -58,10 +61,13 @@ export function fieldColumns(fieldDefs: FieldDefs): FieldColumn[] {
 export function columnTitle(c: TableColumn, fieldDefs?: FieldDefs): string {
   const f = fieldOfColumn(c);
   if (f) return liveFieldDef(fieldDefs, f)?.name ?? '';
-  return COLUMN_TITLES[c as BuiltInColumn];
+  return COLUMN_TITLES[c as FixedColumn];
 }
 
-export const COLUMN_TITLES: Record<BuiltInColumn, string> = {
+export const COLUMN_TITLES: Record<FixedColumn, string> = {
+  get project() {
+    return LS.table.project;
+  },
   get status() {
     return LS.table.status;
   },
@@ -117,27 +123,32 @@ export function visibleColumns(
   ];
 }
 
-/** J17 switch: show or hide one column; keeps the fixed order. */
+/** J17 switch: show or hide one column; keeps the fixed order (`builtIns`: My Tasks has its own). */
 export function toggleColumn(
   current: readonly TableColumn[],
   column: TableColumn,
   on: boolean,
   fieldDefs?: FieldDefs,
+  builtIns: readonly TableColumn[] = TABLE_COLUMNS,
 ): TableColumn[] {
   const set = new Set<string>(current);
   if (on) set.add(column);
   else set.delete(column);
   return [
-    ...TABLE_COLUMNS.filter((c) => set.has(c)),
+    ...builtIns.filter((c) => set.has(c)),
     ...fieldColumns(fieldDefs).filter((c) => set.has(c)),
   ];
 }
 
 // ---------- header sort ----------
 
+/** What a Table is sorted by: a J4 sort, or in My Tasks also by project (KD-68). */
+export type TableSort = { sort: SortKey | 'project'; direction: 'asc' | 'desc' };
+
 /** Which J4 sort a header stands for ("Task" = title). Other columns don't sort. */
-export const HEADER_SORT: Partial<Record<BuiltInColumn | 'task', SortKey>> = {
+export const HEADER_SORT: Partial<Record<FixedColumn | 'task', TableSort['sort']>> = {
   task: 'title',
+  project: 'project',
   due: 'dueAt',
   priority: 'priority',
   created: 'createdAt',
@@ -146,13 +157,16 @@ export const HEADER_SORT: Partial<Record<BuiltInColumn | 'task', SortKey>> = {
 
 /** Header tap: ascending, then descending, then back to Manual. */
 /** The J4 sort a header stands for: built-ins, and Number, Date and Select field columns. */
-export function headerSortKey(header: TableColumn | 'task', fieldDefs?: FieldDefs): SortKey | null {
+export function headerSortKey(
+  header: TableColumn | 'task',
+  fieldDefs?: FieldDefs,
+): TableSort['sort'] | null {
   const f = fieldOfColumn(header);
   if (f) {
     const def = liveFieldDef(fieldDefs, f);
     return def && SORTABLE_FIELD_TYPES.includes(def.type) ? `field:${f}` : null;
   }
-  return HEADER_SORT[header as BuiltInColumn | 'task'] ?? null;
+  return HEADER_SORT[header as FixedColumn | 'task'] ?? null;
 }
 
 export function nextHeaderSort(
@@ -161,7 +175,7 @@ export function nextHeaderSort(
   fieldDefs?: FieldDefs,
 ): Pick<BoardFilters, 'sort' | 'direction'> | null {
   const key = headerSortKey(header, fieldDefs);
-  if (!key) return null;
+  if (!key || key === 'project') return null;
   if (filters.sort !== key) return { sort: key, direction: 'asc' };
   if (filters.direction === 'asc') return { sort: key, direction: 'desc' };
   return { sort: 'manual', direction: 'asc' };
@@ -169,7 +183,7 @@ export function nextHeaderSort(
 
 /** "asc" / "desc" when this header is the current sort, else null. */
 export function headerSortState(
-  filters: Pick<BoardFilters, 'sort' | 'direction'>,
+  filters: TableSort,
   header: TableColumn | 'task',
   fieldDefs?: FieldDefs,
 ): 'asc' | 'desc' | null {
@@ -179,7 +193,7 @@ export function headerSortState(
 
 /** Header label for screen readers: "Sort by Due date. Sorted ascending." */
 export function headerLabel(
-  filters: Pick<BoardFilters, 'sort' | 'direction'>,
+  filters: TableSort,
   header: TableColumn | 'task',
   fieldDefs?: FieldDefs,
 ): string {
@@ -198,6 +212,8 @@ export function headerLabel(
 
 export type CellContext = {
   projectKey: string;
+  /** KD-68: for the Project column. */
+  projectName?: string;
   statusName(columnId: string, category: TaskDoc['statusCategory']): string;
   tags: Record<string, Tag>;
   personName(id: string): string;
@@ -209,6 +225,8 @@ export type CellContext = {
 export type Cell = {
   text: string;
   tone?: 'destructive' | 'muted';
+  /** The repeat icon before the text (Due). */
+  repeats?: boolean;
   /** Spoken value for the row label (null = leave the column out). */
   spoken: string | null;
 };
@@ -239,14 +257,20 @@ export function tableCell(task: TaskDoc, column: TableColumn, ctx: CellContext):
     const first = text.split(/\r?\n/)[0] ?? text;
     return { text: first, spoken: `${def.name} ${text}` };
   }
-  switch (column as BuiltInColumn) {
+  switch (column as FixedColumn) {
+    case 'project':
+      return ctx.projectName ? { text: ctx.projectName, spoken: ctx.projectName } : EMPTY;
     case 'status': {
       const name = ctx.statusName(task.columnId, task.statusCategory);
       return { text: name, spoken: name };
     }
     case 'due': {
       const ms = taskDueMs(task);
-      if (ms == null) return EMPTY;
+      const repeating = task.statusCategory === 'done' ? null : repeatOf(task);
+      if (ms == null)
+        return repeating
+          ? { text: repeatSummary(repeating), spoken: repeatsLine(repeating), repeats: true }
+          : EMPTY;
       const label = formatDueDate(ms, ctx.nowMs);
       const overdue =
         task.statusCategory !== 'done' && isOverdue(ms, taskDueHasTime(task), ctx.nowMs);
@@ -254,6 +278,7 @@ export function tableCell(task: TaskDoc, column: TableColumn, ctx: CellContext):
         text: label,
         tone: overdue ? 'destructive' : undefined,
         spoken: overdue ? `${label}, ${LS.table.overdue}` : label,
+        repeats: !!repeating,
       };
     }
     case 'priority': {
@@ -313,7 +338,10 @@ export function tableCell(task: TaskDoc, column: TableColumn, ctx: CellContext):
   }
 }
 
-const SPOKEN_PART: Record<BuiltInColumn, string> = {
+const SPOKEN_PART: Record<FixedColumn, string> = {
+  get project() {
+    return LS.table.projectPart;
+  },
   get status() {
     return LS.table.statusPart;
   },
@@ -363,7 +391,7 @@ export function tableRowLabel(
     const cell = tableCell(task, c, ctx);
     if (!cell.spoken) continue;
     parts.push(
-      fieldOfColumn(c) ? cell.spoken : fmt(SPOKEN_PART[c as BuiltInColumn], { value: cell.spoken }),
+      fieldOfColumn(c) ? cell.spoken : fmt(SPOKEN_PART[c as FixedColumn], { value: cell.spoken }),
     );
   }
   return parts.map((p) => (/[.!?]$/.test(p) ? p : `${p}.`)).join(' ');
@@ -371,11 +399,12 @@ export function tableRowLabel(
 
 /** Which cells open a picker (editors) rather than T3. Linked tasks: Status only. */
 export function editableCell(
-  task: Pick<TaskDoc, 'kind'>,
+  task: Pick<TaskDoc, 'kind' | 'recurrence'>,
   column: TableColumn,
 ): 'status' | 'due' | 'priority' | 'assignees' | 'tags' | null {
   if (linked(task)) return column === 'status' ? 'status' : null;
   if (fieldOfColumn(column)) return null;
+  if (column === 'due' && repeatOf(task)) return null;
   return column === 'status' ||
     column === 'due' ||
     column === 'priority' ||

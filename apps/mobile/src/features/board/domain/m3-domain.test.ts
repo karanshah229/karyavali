@@ -252,6 +252,11 @@ describe('T15 / T19 / T16 flows', () => {
     expect(
       defaultCopyTarget('home', [other, makeProject({ id: 'personal_me', personal: true })]),
     ).toBe('personal_me');
+    // KD-101: the Default project, unless tasks can't be added there.
+    const personal = makeProject({ id: 'personal_me', personal: true });
+    expect(defaultCopyTarget('home', [personal, other], other.id)).toBe(other.id);
+    expect(defaultCopyTarget('home', [project, other], other.id)).toBe('home');
+    expect(defaultCopyTarget('home', [personal], other.id)).toBe('personal_me');
     expect(copyTagsNote([makeTask({ tagIds: ['t1'] })], project.tags, other)).toBeNull();
     expect(
       copyTagsNote([makeTask({ tagIds: ['t1'] })], project.tags, { name: 'W', tags: {} }),
@@ -327,6 +332,21 @@ describe('J14 Table (12A.10)', () => {
     );
     expect(tableCell(makeTask({ timeLoggedMinutes: 45 }), 'time', ctx).text).toBe('45m');
     expect(tableCell(makeTask({ timeLoggedMinutes: 1620 }), 'time', ctx).text).toBe('1d 3h');
+  });
+
+  it('a repeating task: how often in the Due cell, which is not edited (KD-86)', () => {
+    const recurrence = { freq: 'daily', interval: 1, seriesId: 't1', ends: { type: 'never' } };
+    const task = makeTask({ recurrence } as never);
+    expect(tableCell(task, 'due', ctx)).toEqual({
+      text: 'Every day',
+      spoken: 'Repeats every day',
+      repeats: true,
+    });
+    expect(editableCell(task, 'due')).toBeNull();
+    expect(editableCell(task, 'priority')).toBe('priority');
+    const spent = makeTask({ recurrence: { ...recurrence, nextTaskId: 't1_r1' } } as never);
+    expect(tableCell(spent, 'due', ctx).text).toBe('—');
+    expect(editableCell(spent, 'due')).toBe('due');
   });
 
   it('Linked tasks: only status editable, unshared cells empty', () => {

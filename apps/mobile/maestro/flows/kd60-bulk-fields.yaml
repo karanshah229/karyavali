@@ -1,5 +1,5 @@
 # KD-60 (ux-spec 9.9a) on one device: two tasks at once: due tomorrow, moved by 7 days, Priority High,
-# a new tag, then no date (nothing repeats, so no question) and Pin / Unpin. Needs the KD-60 rules on
+# a new tag, then no date (nothing is skipped, so no question) and Pin / Unpin. Needs the KD-60 rules on
 # karyavali-dev.
 appId: com.karyavali.app
 name: KD-60 - Due date, Priority, Tags and Pin of several

@@ -553,6 +553,8 @@ export interface Prefs<TS = unknown> {
   seen?: Partial<Record<SeenNotice, boolean>>;
   /** KD-94: who approves in the projects this person owns (`setAccountApprover`); null: nobody. */
   approver?: PersonId | null;
+  /** KD-101: where a new task outside a project starts (`setDefaultProject`); null: Personal. */
+  defaultProject?: string | null;
   updatedAt: TS;
 }
 
@@ -590,6 +592,7 @@ export function resolvePrefs(stored: Partial<Prefs> | null | undefined): {
   digest?: { enabled: boolean; time: string };
   seen?: Partial<Record<SeenNotice, boolean>>;
   approver?: PersonId | null;
+  defaultProject?: string | null;
 } {
   const push = defaultPushPrefs();
   for (const c of PUSH_CATEGORIES) if (stored?.push?.[c] === false) push[c] = false;
@@ -612,7 +615,24 @@ export function resolvePrefs(stored: Partial<Prefs> | null | undefined): {
     },
     seen: stored?.seen && typeof stored.seen === 'object' ? { ...stored.seen } : {},
     approver: accountApproverOf(stored),
+    defaultProject: isProjectId(stored?.defaultProject) ? stored.defaultProject : null,
   };
+}
+
+const isProjectId = (v: unknown): v is string =>
+  typeof v === 'string' && v.length > 0 && v.length <= 200 && !v.includes('/');
+
+/**
+ * KD-101 "Default project": people/{pid}/prefs/main, merged. null is the Personal project, whose id
+ * is not stored. The app checks on each use that the person can still add tasks there.
+ */
+export function setDefaultProject<TS = ServerTimeMarker>(
+  projectId: string | null,
+  now?: TS,
+): { defaultProject: string | null; updatedAt: TS } {
+  if (projectId !== null && !isProjectId(projectId))
+    throw new ContractError('invalid', 'defaultProject');
+  return { defaultProject: projectId, updatedAt: serverTimeOr(now) };
 }
 
 export function isValidTimeZone(tz: unknown): tz is string {

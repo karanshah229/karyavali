@@ -224,11 +224,15 @@ service cloud.firestore {
         }
         function validPrefs() {
           return data().keys().hasOnly(['push', 'reminderLead', 'timeZone', 'dismissedCards', 'digest',
-              'seen', 'approver', 'updatedAt'])
+              'seen', 'approver', 'defaultProject', 'updatedAt'])
             // KD-94: who approves in the projects this person owns. Naming someone gives them
             // nothing: they approve only where they are an Owner or Member.
             && (data().get('approver', null) == null
               || (isStringOfSize(data().approver, 1, 128) && !data().approver.matches('.*/.*')))
+            // KD-101: where this person's new tasks start. It gives no right to add tasks there.
+            && (data().get('defaultProject', null) == null
+              || (isStringOfSize(data().defaultProject, 1, 200)
+                && !data().defaultProject.matches('.*/.*')))
             && (!('digest' in data()) || validDigest(data().digest))
             && (!('seen' in data()) || validSeen(data().seen))
             && (!('push' in data()) || validPush(data().push))

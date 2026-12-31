@@ -71,6 +71,9 @@ export const hi: Translation<Strings> = {
     contactsLimited: 'संपर्क: सीमित',
     appearance: 'रूप-रंग',
     about: 'Karyavali के बारे में',
+    defaultProject: 'डिफ़ॉल्ट प्रोजेक्ट',
+    defaultProjectHelp:
+      'नया काम यहीं से शुरू होता है, जब तक आप उसे किसी प्रोजेक्ट के अंदर न जोड़ें। काम में प्रोजेक्ट बदला जा सकता है।',
     signOut: 'साइन आउट',
     signOutTitle: 'साइन आउट करें?',
     signOutBody: 'आपके काम इस फ़ोन से हट जाएँगे। वे आपके खाते में सुरक्षित रहेंगे।',

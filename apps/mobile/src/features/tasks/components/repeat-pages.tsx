@@ -47,8 +47,8 @@ import { m3Strings as M } from '../m3-strings';
 export type RepeatChoice = 'never' | (typeof FIXED_PRESETS)[number];
 
 /**
- * T21 Repeat: single choice with labels built from the due date, "Count from" when a
- * repeat is set, and the "Sets the due date to today." note when there is no due date yet.
+ * T21 Repeat: single choice with labels built from the day it counts from, "Count from" when a
+ * repeat is set, and a note that the due date goes when there is one (KD-86).
  */
 export function RepeatPage({
   due,
@@ -60,7 +60,7 @@ export function RepeatPage({
   onBasis,
   onCustom,
 }: {
-  /** The due date the labels use (today when the task has none). */
+  /** The day the labels use (`repeatFrom`). */
   due: DueInfo;
   hasDue: boolean;
   tz: string;
@@ -70,12 +70,13 @@ export function RepeatPage({
   onBasis(basis: RecurrenceRule['basis']): void;
   onCustom(): void;
 }) {
-  const checked = presetOf(current, hasDue ? due : null);
+  const checked = presetOf(current, due);
   const options: { key: RepeatChoice; label: string; subtitle?: string }[] = [
     { key: 'never', label: M.repeat.never },
     ...FIXED_PRESETS.map((p) => ({
       key: p,
-      label: presetLabel(p, due, tz),
+      // The one that is set as it is set: "the 31st", also in a month that ends on the 30th.
+      label: current && p === checked ? repeatSummary(current) : presetLabel(p, due, tz),
       subtitle: p === 'weekdays' ? M.repeat.weekdaysSubtitle : undefined,
     })),
   ];
@@ -109,13 +110,13 @@ export function RepeatPage({
             />
           </ListSection>
         </View>
-        {!hasDue ? (
+        {hasDue ? (
           <Text
-            testID={TestIds.repeat.setsTodayNote}
+            testID={TestIds.repeat.removesDueNote}
             variant="footnote"
             className="px-1 text-muted-foreground"
           >
-            {M.repeat.setsToday}
+            {M.repeat.removesDue}
           </Text>
         ) : null}
         {current ? (
