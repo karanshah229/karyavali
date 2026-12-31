@@ -142,6 +142,7 @@ User 1's "Ravi Contact" (user 2) and "Not Joined Contact" (user 5) come from `pe
 | `kd68-my-tasks-calendar.yaml` | m2a, task | KD-68: My Tasks as a Calendar: today's task read out with its project; no Sort button; holding a row opens its menu with "Change due date" and no "Select"; "Add task" on an empty day opens New task with that day; the view is still there after a restart. Ends on List. Dragging a row to a day is in `e2e:web` and by hand: Maestro can't hold and move in one touch |
 | `kd101-default-project.yaml` | m2a, task | KD-101: Settings "Default project" is Personal; a new project picked there is where "+" in My Tasks starts, also after a restart and for the next draft; the task is in that project; archiving the project brings Personal back. Ends on Personal |
 | `kd98-time-and-subtasks.yaml` | m2b, share | KD-98: the message of a task has its open subtasks; Settings "Show times as" → Date and time: Projects and History show it, also after a restart, a long press on a History entry shows the time passed (by the pictures). Ends on Time passed. Nothing is sent. Needs the KD-98 rules |
+| `kd102-people-while-searching.yaml` | m2a, members | KD-102: in "Add people", with the keyboard up, both test contacts are visible at once; the role and "Add" come above the keyboard once someone is chosen. Nobody is added |
 
 | Hybrid | Tags | Covers |
 |---|---|---|

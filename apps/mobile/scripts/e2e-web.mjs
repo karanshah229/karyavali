@@ -615,6 +615,13 @@ try {
     assert.equal(await dialog().getByRole('checkbox', { checked: true }).count(), 0);
     assert.ok(await id('people-picker.done').isDisabled(), 'Add works with nobody picked');
     await page.waitForTimeout(300);
+    // KD-102: the list takes the room in the sheet; it used to stay at its smallest height.
+    const sheetBox = await id('people-picker.sheet').boundingBox();
+    const listBox = await id('people-picker.list').boundingBox();
+    assert.ok(
+      listBox.height > sheetBox.height / 2,
+      `the people list is ${listBox.height} px of ${sheetBox.height} px`,
+    );
     await shot('assign-many');
     await id('people-picker.cancel').click();
     await selected(2);
