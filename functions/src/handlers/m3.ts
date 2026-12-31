@@ -11,6 +11,7 @@ import { MoveError, moveTaskToProject } from '../tasks/move';
 import { retried, Steps } from '../lib/events';
 import { diffTimeLog, syncTimeTotals } from '../time/service';
 import { runDigest, syncDigestNextAt } from '../notify/digest';
+import { makeDueRepeats } from '../tasks/recurrence';
 import { onAccountApprover } from '../approval/account';
 import { copiedByMove } from './tasks';
 import { projectGoingById } from '../account/service';
@@ -111,11 +112,28 @@ export const onPrefsWrite = onDocumentWritten(
   }),
 );
 
-/** Daily summary, every 15 minutes for people whose local summary time has come (UTC). */
+/**
+ * Every 15 minutes (UTC): the daily summary of people whose local summary time has come, and
+ * (KD-86) the next task of repeats whose day has come. One doesn't stop the other.
+ */
 export const sendDigest = onSchedule(
-  { schedule: 'every 15 minutes', region: REGION, timeZone: 'UTC', retryCount: 0 },
+  {
+    schedule: 'every 15 minutes',
+    region: REGION,
+    timeZone: 'UTC',
+    retryCount: 0,
+    timeoutSeconds: 300,
+  },
   async () => {
-    const r = await runDigest(db(), Date.now());
-    if (r.due) logger.info('daily summaries', r);
+    const steps = new Steps({ job: 'sendDigest' });
+    await steps.run('daily summaries', async () => {
+      const r = await runDigest(db(), Date.now());
+      if (r.due) logger.info('daily summaries', r);
+    });
+    await steps.run('repeats', async () => {
+      const r = await makeDueRepeats(db(), Date.now());
+      if (r.due) logger.info('repeats', r);
+    });
+    steps.finish();
   },
 );

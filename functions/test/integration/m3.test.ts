@@ -4,7 +4,7 @@
  * stop/resume on access and delete, refused and duplicate, remove, project
  * rename, privacy of the original's History, presence access lists), Move to
  * project, Make a copy, time entries, repeats (next task, open subtasks,
- * idempotent, stop on due cleared, Linked task follows), the daily summary,
+ * idempotent, going on without a due date, Linked task follows), the daily summary,
  * floating date-only days, and groups on a number change.
  */
 process.env.FIREBASE_DATABASE_EMULATOR_HOST ??= '127.0.0.1:29000';
@@ -27,6 +27,7 @@ import {
   type MoveTaskResult,
 } from '@karyavali/shared';
 import { runDigest } from '../../src/notify/digest';
+import { makeDueRepeats } from '../../src/tasks/recurrence';
 import type { PushSender } from '../../src/notify/service';
 import {
   cleanup,
@@ -438,8 +439,11 @@ describe('time spent', () => {
       'total after edits',
     );
     expect(t.timeByPerson).toEqual({ [carol.pid]: 60 });
-    const types = (await audit(`projects/${P}/tasks/${T}`)).map((e) => e.type);
-    expect(types).toEqual(expect.arrayContaining(['time_logged', 'time_edited', 'time_deleted']));
+    // Any time log event brings the total up to date, so it can be right before all History is in.
+    await waitFor(async () => {
+      const types = (await audit(`projects/${P}/tasks/${T}`)).map((e) => e.type);
+      return ['time_logged', 'time_edited', 'time_deleted'].every((x) => types.includes(x));
+    }, 'time History');
   });
 });
 
@@ -657,19 +661,37 @@ describe('repeats', () => {
     expect((await db.doc(`projects/${P2}/tasks/${R}_r2`).get()).exists).toBe(false);
   });
 
-  it('removing the due date stops the repeat', async () => {
-    await edit(`projects/${P2}/tasks/${R}_r1`, alice.pid, { dueAt: null, dueHasTime: false });
-    await waitDoc(
-      `projects/${P2}/tasks/${R}_r1`,
-      (d) => d.recurrence == null && d.dueDate == null,
-      'stopped',
+  it('without its due date it goes on repeating, and the next one comes on its day (KD-86)', async () => {
+    const id = `${R}_r1`;
+    const day = String((await get(`projects/${P2}/tasks/${id}`))?.dueDate);
+    await edit(`projects/${P2}/tasks/${id}`, alice.pid, { dueAt: null, dueHasTime: false });
+    const kept = await waitDoc(
+      `projects/${P2}/tasks/${id}`,
+      (d) => d.dueDate == null && !!(d.recurrence as { anchor?: Doc } | null)?.anchor?.on,
+      'schedule day',
     );
-    const e = await waitAudit(
-      `projects/${P2}/tasks/${R}_r1`,
-      (x) => x.type === 'recurrence_stopped',
-      'stopped audit',
+    expect(kept.recurrence).toMatchObject({ seriesId: R, anchor: { on: day } });
+    await edit(`projects/${P2}/tasks/${id}`, alice.pid, {
+      columnId: 'done',
+      statusCategory: 'done',
+    });
+    const waiting = await waitDoc(
+      `projects/${P2}/tasks/${id}`,
+      (d) => d.nextRepeatAt != null,
+      'waiting for its day',
     );
-    expect(e).toMatchObject({ actorId: alice.pid, meta: { reason: 'due_cleared' } });
+    expect((await db.doc(`projects/${P2}/tasks/${R}_r2`).get()).exists).toBe(false);
+    const at = (waiting.nextRepeatAt as Timestamp).toMillis();
+    expect(await makeDueRepeats(db, at)).toMatchObject({ made: 1 });
+    const next = await waitDoc(
+      `projects/${P2}/tasks/${R}_r2`,
+      (d) => typeof d.number === 'number',
+      'next task',
+    );
+    expect(next).toMatchObject({ dueAt: null, title: 'Water plants', assigneeIds: [carol.pid] });
+    const types = (await audit(`projects/${P2}/tasks/${id}`)).map((e) => e.type);
+    expect(types).not.toContain('recurrence_stopped');
+    expect(types).not.toContain('recurrence_changed');
   });
 });
 
