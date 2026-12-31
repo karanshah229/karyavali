@@ -255,7 +255,7 @@ Calls made while building slice 3:
 | # | Subtask | Status | Released in | Notes |
 |---|---|---|---|---|
 | 1 | Repeat row | Released 2026-12-26 | commit fd3e0150 | |
-| 2 | Server | Built, not released | | The job is written and tested on the emulator, and has not run anywhere else |
+| 2 | Server | Released 2026-12-31 | commit 2575b45a | The job has not run on prod: it waits for slice 3 |
 | 3 | App | Built, not released | | No functions to deploy beyond slice 2: their bundle is the same with and without this slice. Then the job |
 
 ## Changelog
