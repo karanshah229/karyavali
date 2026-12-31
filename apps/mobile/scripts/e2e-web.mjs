@@ -1929,17 +1929,25 @@ try {
     await id('task.screen').waitFor();
     // The Calendar step left it due today.
     await id('task.due-row').getByText('Today').waitFor();
-    await chooseRepeat('daily');
-    await id('task.repeat-row').getByText('Every day').waitFor();
+    await chooseRepeat('weekly');
+    await id('task.repeat-row')
+      .getByText(/^Every week on /)
+      .waitFor();
     await id('task.due-row').waitFor({ state: 'detached' });
     await themes('repeating-task');
     await page.goBack();
     // My Tasks: under "No due date", with how often it repeats.
     await id('my-tasks.section-no-date').waitFor();
-    await list.getByText('Every day', { exact: true }).filter(visible).waitFor();
+    await list
+      .getByText(/^Every week on /)
+      .filter(visible)
+      .waitFor();
     await themes('my-tasks-repeating');
     await chooseMyTasksView('Table');
-    await zeta('table.row').getByText('Every day', { exact: true }).waitFor();
+    const taskId = (await zeta('table.row').getAttribute('data-testid')).replace('table.row-', '');
+    await id(`table.cell-${taskId}-due`)
+      .getByText(/^Every week on /)
+      .waitFor();
     await shot('my-tasks-table-repeating');
     await chooseMyTasksView('Calendar');
     await id('calendar.no-date').click();
@@ -1952,6 +1960,8 @@ try {
     // Finished: it says when the next one appears, and there is none before that.
     await title.click();
     await id('task.screen').waitFor();
+    await chooseRepeat('daily');
+    await id('task.repeat-row').getByText('Every day').waitFor();
     await id('task.circle').click();
     await id('task.next-repeat')
       .getByText('Next one appears tomorrow')

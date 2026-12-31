@@ -323,7 +323,8 @@ export function RowCells({
             {cell.repeats ? <Icon as={Repeat} size="sm" className="text-muted-foreground" /> : null}
             <Text
               variant="footnote"
-              numberOfLines={largeText ? 2 : 1}
+              // "Every week on Monday" needs two.
+              numberOfLines={largeText || cell.repeats ? 2 : 1}
               className={cn(
                 'shrink',
                 cell.tone === 'destructive' && 'text-destructive',
