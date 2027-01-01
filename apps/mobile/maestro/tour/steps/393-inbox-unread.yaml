@@ -1,0 +1,16 @@
+# Tour step (KD-104): the Unread filter of the Inbox, with "For you" open to its last row.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'inbox.filter-unread'
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: 'inbox.show-more'
+    direction: DOWN
+    timeout: 15000
+    optional: true
+- tapOn:
+    id: 'inbox.show-more'
+    optional: true
+- waitForAnimationToEnd

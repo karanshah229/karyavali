@@ -11,7 +11,7 @@ import { resetTabToRoot } from '@/components/navigation/tab-root';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
-import { useUnreadCount } from '@/features/inbox';
+import { useForYouCount } from '@/features/inbox';
 import { requestSearchFocus } from '@/features/search';
 import { railWidth, RAIL_LABELS_AT, WIDE_AT } from '@/hooks/use-layout.web';
 import { fmt, S } from '@/i18n';
@@ -28,8 +28,8 @@ export default function TabsLayout() {
   const { width } = useWindowDimensions();
   const wide = width >= WIDE_AT;
   const beside = width >= RAIL_LABELS_AT;
-  const unread = useUnreadCount();
-  const badge = inboxBadgeLabel(unread);
+  const forYou = useForYouCount();
+  const badge = inboxBadgeLabel(forYou);
   const navigation = useNavigation();
   const { key } = useRoute();
   // This shell's tab navigator: the state of this (tabs) route in the app stack, which can hold a
@@ -98,7 +98,7 @@ export default function TabsLayout() {
             icon={Inbox}
             label={S.shell.tabs.inbox}
             badge={badge}
-            accessibilityLabel={badge ? fmt(S.shell.inboxUnreadLabel, { n: unread }) : undefined}
+            accessibilityLabel={badge ? fmt(S.shell.inboxForYouLabel, { n: forYou }) : undefined}
             onRepeat={toRoot('inbox')}
           />
         </TabTrigger>

@@ -7,7 +7,7 @@ export const de: Translation<InboxStrings> = {
   title: 'Eingang',
   more: 'Mehr',
   markAllRead: 'Alle als gelesen markieren',
-  filter: { all: 'Alle', mentions: 'Erwähnungen', label: 'Zeigen' },
+  filter: { all: 'Alle', unread: 'Ungelesen', mentions: 'Erwähnungen', label: 'Zeigen' },
   notificationsOff: 'Mitteilungen sind aus',
   turnOn: 'Einschalten',
   dismissLabel: '30 Tage ausblenden',
@@ -26,6 +26,19 @@ export const de: Translation<InboxStrings> = {
   emptyMentions: {
     title: 'Noch keine Erwähnungen',
     body: 'Wenn dich jemand @erwähnt oder dir antwortet, erscheint es hier.',
+  },
+  forYou: {
+    title: 'Für dich',
+    showMore: '{n} weitere zeigen',
+    moreApprovalsOne: '1 weitere wartet auf deine Freigabe',
+    moreApprovals: '{n} weitere warten auf deine Freigabe',
+    approvalsOne: '1 Aufgabe wartet auf deine Freigabe',
+    approvals: '{n} Aufgaben warten auf deine Freigabe',
+  },
+  caughtUp: {
+    title: 'Du bist auf dem neuesten Stand',
+    body: 'Gelesene Neuigkeiten findest du unter „Alle“.',
+    action: 'Alle zeigen',
   },
   menu: {
     title: 'Neuigkeit',

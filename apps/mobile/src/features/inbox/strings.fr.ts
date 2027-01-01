@@ -7,7 +7,7 @@ export const fr: Translation<InboxStrings> = {
   title: 'Réception',
   more: 'Plus',
   markAllRead: 'Tout marquer comme lu',
-  filter: { all: 'Tout', mentions: 'Mentions', label: 'Afficher' },
+  filter: { all: 'Tout', unread: 'Non lus', mentions: 'Mentions', label: 'Afficher' },
   notificationsOff: 'Les notifications sont coupées',
   turnOn: 'Activer',
   dismissLabel: 'Masquer 30 jours',
@@ -26,6 +26,19 @@ export const fr: Translation<InboxStrings> = {
   emptyMentions: {
     title: 'Aucune mention',
     body: "Quand quelqu'un vous @mentionne ou vous répond, cela apparaît ici.",
+  },
+  forYou: {
+    title: 'Pour vous',
+    showMore: 'Afficher {n} de plus',
+    moreApprovalsOne: '1 autre tâche attend votre approbation',
+    moreApprovals: '{n} autres tâches attendent votre approbation',
+    approvalsOne: '1 tâche attend votre approbation',
+    approvals: '{n} tâches attendent votre approbation',
+  },
+  caughtUp: {
+    title: 'Vous êtes à jour',
+    body: 'Les nouveautés déjà lues sont sous « Tout ».',
+    action: 'Tout afficher',
   },
   menu: {
     title: 'Nouvelle',

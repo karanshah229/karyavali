@@ -1492,16 +1492,16 @@ UI rules:
 |---|---|
 | Tabs | "My Tasks" · "Projects" · "Inbox" · "Search". Inbox is inserted third (section 5). |
 | Icon | iOS SF Symbol `tray` / `tray.fill` when selected. Android Material Symbol `inbox` (outlined / filled). |
-| Badge | Number of unread Inbox rows (12.3 grouping), "99+" above 99. No badge at 0. iOS native tab badge; Android Material 3 navigation bar badge. |
-| App icon badge | iOS: same count, sent in each push payload and set locally when the Inbox is read. Android: the launcher shows the system notification dot; no count is set by the app. |
+| Badge | Number of unread rows in "For you" (12.3; KD-104): what waits for me, not news. "99+" above 99. No badge at 0, or until the Inbox has loaded. iOS native tab badge; Android Material 3 navigation bar badge. |
+| App icon badge | iOS: set by the app to the same number while it runs. A push carries the number counted by the server, which still has all unread items, so the icon can show more until RFC KD-104, slice 6. Android: the launcher shows the system notification dot; no count is set by the app. |
 | Before M2b ships | M2a has no Inbox tab (the M1 three tabs stay). The tab appears with push in M2b, so it is never empty for a whole release (verdict change 1). |
 | Floating "+" | Hidden on Inbox (nothing to create there). |
 
-Accessibility: tab label "Inbox, 3 unread" (iOS adds the badge value to the label natively; on Android set `tabBarAccessibilityLabel`).
+Accessibility: tab label "Inbox, 3 for you" (iOS adds the badge value to the label natively; on Android set `tabBarAccessibilityLabel`).
 
 ### 12.3 I1 Inbox  M2b
 
-Purpose: what changed for me, newest first. It records everything sent as a push, plus quieter events that are never pushed. Push toggles (P7) change push only; the Inbox always records.
+Purpose: what waits for me, then what changed for me, newest first. It records everything sent as a push, plus quieter events that are never pushed. Push toggles (P7) change push only; the Inbox always records.
 
 Entry points: Inbox tab; tapping a push (opens the Inbox tab with the target pushed on top, F6); the dormant welcome card (12.13).
 
@@ -1510,9 +1510,10 @@ Entry points: Inbox tab; tapping a push (opens the Inbox tab with the target pus
 | Header | Large title | "Inbox" | — |
 | Header | Subtitle line | Empty, or the offline line | 9.7 |
 | Header trailing | ⋯ menu | Label "More" | Always there (KD-104): "Mark all as read" (dimmed when nothing is unread) and "Notification settings" (P7) |
-| Filter | Segmented control | "All" · "Mentions" | Mentions = mentions of you and replies to your comments. Remembered per device. Stays above the list, like the bar of My Tasks; at most 420 wide |
+| Filter | Segmented control | "All" · "Unread" · "Mentions" | Unread (KD-104) = every unread row, however old, without loading more. Mentions = mentions of you and replies to your comments. Choosing a filter starts its list at the top, without rows read before. At large text it wraps. Remembered per device. Stays above the list, like the bar of My Tasks; at most 420 wide |
 | Beside the filter | Button, from 600 wide | "Mark all as read" | As in ⋯; dimmed when nothing is unread, absent when there are no rows |
 | Card (conditional) | Notifications-off row | "Notifications are off" · "Turn on" · close "×", in one line (at large text the button goes under the text) | Shown when the system permission is off or was never asked. "Turn on" runs the priming flow (F6). "×" hides it for 30 days |
+| List | "For you · 5" (KD-104) | What waits for me, newest first, from any day | Above the days, in every filter; absent when empty. Only this header has a count: its rows. 5 rows, then "Show 12 more", which opens the rest in place. See "For you" below |
 | List | Day sections | "Today", "Yesterday", then "Mon 1 Dec" (year when not this year) | The sticky headers of T1, without a count; the rows of a day are one rounded group with inset hairlines |
 | List | Rows | See row anatomy | Paginated, 50 at a time, the next page loads on scroll |
 | List end | Footnote | "That's everything." | Only after the last page |
@@ -1525,15 +1526,30 @@ Entry points: Inbox tab; tapping a push (opens the Inbox tab with the target pus
 | Title | The task's name, `body` 16, at most 2 lines (1 in a wide window); semibold while unread. A row that is not about one task has its 16.3 sentence here ("**Amit** assigned you 4 tasks"): it is never cut, only names in it longer than 60 characters, with "…". The screen-reader label always has the whole name |
 | What happened (KD-104) | 16.3, without the task's name: "Asha mentioned you", `subhead`; muted when read. The newest two things, each on its own line, then "and 2 more". The same thing by the same person again counts: "Asha nudged you · 3 times". Wide window: all on one line, with " · " between; only "and 2 more" is never cut |
 | Trailing | Relative time ("2m", "3h", "Yesterday", "Mon", "3 Dec"), then the unread dot, 8 pt, `--primary`. Its place stays empty when read |
-| Older daily summaries | Every summary but the newest is one grey line: a small sun, the sentence, the time. It keeps its dot while it is unread |
+| Older daily summaries | Every summary but the newest is one grey line: a small sun, the sentence, the time. It never counts as unread: no dot, not in Unread, no "Mark as read" and no swipe |
 | Excerpt (comments, mentions, replies) | The newest comment's first 2 lines in quotes, under the line it belongs to (wide window: after it, on the same line), `footnote`, muted. Never under something else that happened after it. Mentions show as "@Name". Plain text: markdown syntax stripped (KD-29) |
 | Meta line | Project name, one line. Wide window (from 768): project and time are columns of their own. Large text (from 130%): "2m · Home setup", and only the dot stays at the end |
 
-**Grouping (KD-104).** Everything about one task is one row per day section, at the place of the newest thing, in both filters. Rows about several tasks or a project never merge.
+**Grouping (KD-104).** Everything about one task is one row per day section, at the place of the newest thing, in every filter. Rows about several tasks or a project never merge.
 - The row is unread while anything in it is. Opening it, "Mark as read" and the swipe mark all of it as read; "Mark as unread" marks its newest thing.
 - It opens what its newest thing opens, at the newest comment in the row if there is one.
 - The server already merges unread comments, status changes, completions and unassignments about a task on the same day into one item and keeps only the newest event of it, so such an item shows that event and counts the others in "and {n} more". Several people's comments read "Amit and 2 others commented".
-- The number on the tab still counts items, not rows (until RFC KD-104, slice 3).
+
+**For you (KD-104).** News stays in its day; what somebody waits for, or what stopped working, is on top.
+
+| Row | In "For you" |
+|---|---|
+| Approval asked, nudge, mention, reply, assigned (also by an import), sent back, "You now approve…", rule paused, import stopped, number changed | While it is unread |
+| The newest request to approve a task (approval asked, nudge to approve, "Waiting for your approval") | Also when read, until the task no longer waits for me. Under "All" only |
+| Due reminder | While it is unread, on the day it arrives |
+| Everything else, and a kind this version does not know | Never: news |
+
+- Unread news about the same task joins the row. Newer news never hides why the row is here: if the newest two things do not say it, it takes the second line. What was read before stays in its day.
+- A row that is read keeps its place until you come back to the Inbox, also from a task. Then it is in its day. The same in Unread.
+- "Mark all as read" marks every unread row, in any filter, and empties "For you" at once, except for what waits for my approval.
+- "Mark as unread" on such a row in a day brings it back to "For you".
+- Tasks that wait for my approval and have no row here: the last line, "3 more wait for your approval", opens My Tasks with "Waiting for my approval". It says "3 tasks wait for your approval" when there is no other row, or when a row about several tasks may mean the same ones. A read request counts as having no row when it is not among the newest 50, so that loading more never moves rows.
+- It comes from all unread rows (the newest ones loaded, and up to 500 others), not from how far the list is scrolled.
 
 **Interactions**
 
@@ -1552,15 +1568,16 @@ There is no delete. Rows stay; old ones page in on scroll (retention is forever,
 | Loading first time | 5 skeleton rows in a group, under the filter; after 10 s "Still loading…". Also while nothing is stored here and the server has not answered |
 | Could not load (KD-104) | No rows, and the server never said that there are none: "Can't load your Inbox yet" / "Check your internet connection. It opens by itself once it loads." / "Try again". With saved rows: those rows, without "That's everything." |
 | Empty (All) | Only when the server said so. Empty state, tray icon: "Nothing here yet" / "Assignments, mentions and comments on your tasks show up here." No button |
+| Empty (Unread, KD-104) | "You're all caught up" / "Updates you have read are under All." / "Show all". Only when the server said so |
 | Empty (Mentions) | "No mentions yet" / "When someone @mentions you or replies to you, it shows up here." |
 | Offline | List from cache; subtitle offline line; "Mark as read" works, also on the row at once, and syncs later |
 | Target gone | Task deleted → 9.6 deleted state. Access lost → "This task isn't available" / "It was removed or you no longer have access." / "Go to Inbox" |
 
 Platform: rows sit in inset rounded groups on both platforms (O1, §15); highlight on press on iOS, ripple on Android. Swipe actions: iOS native swipe; Android the same component with a tinted background and icon.
 
-Accessibility: each row is one element. Label: "Unread. Buy router. Karan assigned you. Home setup. 2 minutes ago." Actions: "Mark as read" / "Mark as unread", "Open project". Day headers are headings. Filter is a segmented control with selected state. When new items arrive while the Inbox is on screen, nothing is announced (the badge is enough); the list does not jump: a pill "New updates" appears at the top if the user has scrolled, tap scrolls up.
+Accessibility: each row is one element. Label: "Unread. Buy router. Karan assigned you. Home setup. 2 minutes ago." Actions: "Mark as read" / "Mark as unread", "Open project". "For you" ("For you · 5") and day headers are headings. Filter is a segmented control with selected state. When new items arrive while the Inbox is on screen, nothing is announced (the badge is enough); the list does not jump: a pill "New updates" appears at the top if the user has scrolled, tap scrolls up.
 
-testIDs: `inbox.screen`, `inbox.more`, `inbox.mark-all-read`, `inbox.mark-all-read-button`, `inbox.settings`, `inbox.cant-load`, `inbox.retry`, `inbox.filter-{all|mentions}`, `inbox.notifications-off`, `inbox.notifications-turn-on`, `inbox.notifications-dismiss`, `inbox.section-{dayKey}`, `inbox.row-{groupKey}`, `inbox.row-unread-{groupKey}` (the dot), `inbox.new-updates`, `inbox.skeleton`, `inbox.empty-title`, `inbox.end`.
+testIDs: `inbox.screen`, `inbox.more`, `inbox.mark-all-read`, `inbox.mark-all-read-button`, `inbox.settings`, `inbox.cant-load`, `inbox.retry`, `inbox.filter-{all|unread|mentions}`, `inbox.notifications-off`, `inbox.notifications-turn-on`, `inbox.notifications-dismiss`, `inbox.section-{for-you|dayKey}`, `inbox.show-more`, `inbox.more-approvals`, `inbox.show-all`, `inbox.row-{groupKey}`, `inbox.row-unread-{groupKey}` (the dot), `inbox.new-updates`, `inbox.skeleton`, `inbox.empty-title`, `inbox.end`.
 
 ### 12.4 T3 Task detail: M2 changes
 
@@ -2352,7 +2369,7 @@ testIDs: `search.task-only-chip-{taskId}`; J3 `project.facepile`, `filters.assig
 | Dedup | One push per person per event. When one event qualifies several ways, the strongest wins: mention > reply > assignment > comment > status. A move into a Done status sends "Completed", never also "Status moved" |
 | Collapse (overload guard) | Status and Completed pushes for the same task replace each other on the device instead of stacking: iOS `apns-collapse-id` = `status-{taskId}`, Android notification tag = `status-{taskId}`. Dragging a card To do → Doing → Done leaves one notification showing the latest move. Inbox grouping (12.3) does the same in the list. Recipients are unchanged (decision #7) |
 | Never pushed | Reactions; relations; attachments added outside a comment; role changes; removal; unassignment; someone leaving; part done in Everyone mode. These either go to the Inbox only or nowhere (16.3) |
-| Badge | iOS app badge = unread Inbox rows, sent in the payload |
+| Badge | iOS app badge = all unread Inbox items, counted by the server and sent in the payload. In the app it is then the number on the tab (12.2) |
 
 ### 12.17 P18 Update ready (sheet)  KD-67
 
@@ -4258,7 +4275,7 @@ Target: **WCAG 2.2 AA** on both platforms, plus Apple and Android platform guide
 | Time limits | None, except OTP validity set by the service; the countdown is announced at start, not every second. |
 | Haptics | Never the only feedback; every haptic pairs with a visual change. |
 | Language | English, Hindi (Devanagari), French, German (D16), switched without a restart. Push and daily summary use the recipient's language. Tab labels must fit five tabs at 200 % text; pick short words. |
-| Unread (M2) | Inbox unread = dot + semibold title + "Unread." at the start of the label. Tab badge count is part of the tab label |
+| Unread (M2) | Inbox unread = dot + semibold title + "Unread." at the start of the label. The number on the tab is part of its label ("Inbox, 3 for you") |
 | Progress ring (M2) | Never arcs alone: the "1 of 3 done" text sits next to it in T3 and in the meta row; the label says "Mark your part done. 1 of 3 done." with checkbox role and state. For someone who is not an assignee: "Complete for everyone. 1 of 3 done." (button role) |
 | Layout at 200% (M2) | Inbox sentences wrap with no line limit (a task's name as the title: 2 lines); facepiles show max 2 + "+n"; the per-person list stacks "Mark done" under the name; reaction chips wrap; the attachment grid drops to 2 columns; the composer grows to 3 lines before scrolling so the comment above stays visible; J12 roles move under the name; T12's type control becomes a radio list; banners stack their two buttons |
 | Mentions (M2) | When the suggestion list opens, announce the count ("3 people"); each row is a button with name and subtitle; the list is reachable by swiping right from the field |

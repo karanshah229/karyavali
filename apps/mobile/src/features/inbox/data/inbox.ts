@@ -33,8 +33,11 @@ import { ts } from '@/data/mutations';
 import { useLiveDoc, useLiveQuery } from '@/data/subscribe';
 import type { ListState } from '@/data/types';
 import { commit } from '@/data/write';
+import { useNow } from '@/features/tasks/hooks/use-now';
 import { db } from '@/lib/firebase';
 import { useAuthStore } from '@/stores/auth';
+
+import { forYouCount, UNREAD_LIMIT } from '../domain/for-you';
 
 import type { InboxDoc, InboxFilter } from '../domain/inbox-view';
 
@@ -88,14 +91,13 @@ const mapRow = (d: QueryDocumentSnapshot<DocumentData>, meta: { pending: boolean
   );
 
 /**
- * One filter of the Inbox, newest first, `pages` × 50 rows (12.3: the next page loads on
- * scroll). Keeps showing the previous rows while a bigger page attaches (no flash).
+ * All or the mentions, newest first, `pages` × 50 rows (12.3: the next page loads on scroll). Keeps showing the previous rows while a bigger page attaches (no flash).
  *
  * `loading` also while nothing is stored here and the server has not answered (KD-66). After that,
  * no rows without `answered` means "could not load", not "nothing there" (KD-104).
  */
 export function useInbox(
-  filter: InboxFilter,
+  filter: Exclude<InboxFilter, 'unread'>,
   pages: number,
 ): ListState<InboxDoc> & { hasMore: boolean } {
   const pid = usePid();
@@ -129,12 +131,12 @@ export function useInbox(
   };
 }
 
-/** Every unread row (tab badge, "Mark all as read"); includes local, unsynced changes. */
+/** Every unread row ("For you", tab badge, "Mark all as read"); includes local, unsynced changes. */
 export function useUnreadInbox(): ListState<InboxDoc> {
   const pid = usePid();
   return useLiveQuery(
     pid ? `inbox-unread:${pid}` : null,
-    () => query(inboxCol(pid as string), where('readAt', '==', null), limit(500)),
+    () => query(inboxCol(pid as string), where('readAt', '==', null), limit(UNREAD_LIMIT)),
     mapRow,
   );
 }
@@ -169,14 +171,13 @@ export function useOwnPerson(): OwnPerson | null {
 }
 
 /**
- * Unread count for the badge: the live unread rows (right away, offline too), else the server
- * counter while the listener is loading.
+ * The number on the Inbox tab: unread rows of "For you" (KD-104). Nothing while the listener is
+ * loading: the server's own counter also counts news, so it would show a higher number first.
  */
-export function useUnreadCount(): number {
-  const unread = useUnreadInbox();
-  const person = useOwnPerson();
-  if (!unread.loading) return unread.data.length;
-  return person?.inboxUnread ?? 0;
+export function useForYouCount(): number {
+  const unread = useUnreadInbox().data;
+  const nowMs = useNow();
+  return React.useMemo(() => forYouCount(unread, nowMs), [unread, nowMs]);
 }
 
 /** Rows created before I signed up (welcome card, E31), newest first. */

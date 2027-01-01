@@ -1,6 +1,8 @@
-# KD-104 Inbox (ux-spec 12.3): day groups, the ⋯ menu, marking a row as read, four things about one
-# task in one row (opened, swiped), older summaries, Mentions.
+# KD-104 Inbox (ux-spec 12.3): "For you" and its "Show more", day groups, the ⋯ menu, marking a row
+# as read (it keeps its place until the next visit), four things about one task in one row (opened,
+# swiped), older summaries, Unread, Mentions.
 # Needs the sample rows of scripts/test-tools/inbox.mjs for user 4; without them it checks the page only.
+# Fill them again before every run: the tap on sample-03 reads four rows and the swipe brings back one.
 appId: com.karyavali.app
 name: KD-104 - Inbox
 tags:
@@ -22,6 +24,16 @@ tags:
     optional: true
 - waitForAnimationToEnd
 - takeScreenshot: kd104-01-inbox
+- runFlow:
+    when:
+      visible:
+        id: 'inbox.row-sample-00'
+    commands:
+      # What waits for me is on top, and the tab says how much.
+      - assertVisible:
+          id: 'inbox.section-for-you'
+          text: 'For you · \d+'
+      - assertVisible: 'Inbox, \d+ for you.*'
 - tapOn:
     id: 'inbox.more'
 - extendedWaitUntil:
@@ -96,6 +108,42 @@ tags:
           direction: DOWN
           timeout: 60000
       - takeScreenshot: kd104-05-end
+      # Coming back: what was read has left "For you" for its day, still one row for the task.
+      - tapOn: 'My Tasks.*'
+      - extendedWaitUntil:
+          visible:
+            id: 'my-tasks.screen'
+          timeout: 10000
+      - tapOn: 'Inbox.*'
+      - extendedWaitUntil:
+          visible:
+            id: 'inbox.screen'
+          timeout: 10000
+      # Unread: the newest thing that waits for me is there; "Show more" opens the rest.
+      - tapOn:
+          id: 'inbox.filter-unread'
+      - extendedWaitUntil:
+          visible:
+            id: 'inbox.row-sample-00'
+          timeout: 10000
+      - assertVisible:
+          id: 'inbox.section-for-you'
+      - waitForAnimationToEnd
+      - takeScreenshot: kd104-08-unread
+      - scrollUntilVisible:
+          element:
+            id: 'inbox.show-more'
+          direction: DOWN
+          timeout: 20000
+          centerElement: true
+      - tapOn:
+          id: 'inbox.show-more'
+      - scrollUntilVisible:
+          element:
+            id: 'inbox.row-sample-21'
+          direction: DOWN
+          timeout: 20000
+      - takeScreenshot: kd104-09-for-you-open
 - tapOn:
     id: 'inbox.filter-mentions'
 - waitForAnimationToEnd

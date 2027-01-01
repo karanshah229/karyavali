@@ -8,7 +8,7 @@ import { useTabIcons } from '@/components/navigation/tab-icons';
 import { tabLabelFontSize } from '@/components/navigation/tab-label';
 import { resetTabToRoot } from '@/components/navigation/tab-root';
 import { TestIds } from '@/constants/test-ids';
-import { useUnreadCount } from '@/features/inbox';
+import { useForYouCount } from '@/features/inbox';
 import { requestSearchFocus } from '@/features/search';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt, S } from '@/i18n';
@@ -35,9 +35,9 @@ export const unstable_settings = { initialRouteName: '(my-tasks)' };
 export default function TabsLayout() {
   const { colors } = useColorScheme();
   const icon = useTabIcons();
-  const unread = useUnreadCount();
-  const badge = inboxBadgeLabel(unread);
-  React.useEffect(() => setAppBadge(unread), [unread]);
+  const forYou = useForYouCount();
+  const badge = inboxBadgeLabel(forYou);
+  React.useEffect(() => setAppBadge(forYou), [forYou]);
   const ripple = withAlpha(colors.primary, 0.2);
   // Android labels scale with the font size only up to 130 %, so five labels fit at 200 %.
   const { fontScale } = useWindowDimensions();
@@ -100,7 +100,7 @@ export default function TabsLayout() {
         // iOS adds the badge value to the label natively; Android needs it spelled out (12.2).
         accessibilityLabel={
           Platform.OS === 'android' && badge
-            ? fmt(S.shell.inboxUnreadLabel, { n: unread })
+            ? fmt(S.shell.inboxForYouLabel, { n: forYou })
             : undefined
         }
       >

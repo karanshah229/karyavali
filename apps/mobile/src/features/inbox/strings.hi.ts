@@ -7,7 +7,7 @@ export const hi: Translation<InboxStrings> = {
   title: 'इनबॉक्स',
   more: 'और',
   markAllRead: 'सब पढ़ा हुआ करें',
-  filter: { all: 'सभी', mentions: 'ज़िक्र', label: 'दिखाएँ' },
+  filter: { all: 'सभी', unread: 'बिना पढ़े', mentions: 'ज़िक्र', label: 'दिखाएँ' },
   notificationsOff: 'सूचनाएँ बंद हैं',
   turnOn: 'चालू करें',
   dismissLabel: '30 दिन के लिए छिपाएँ',
@@ -26,6 +26,19 @@ export const hi: Translation<InboxStrings> = {
   emptyMentions: {
     title: 'अभी कोई ज़िक्र नहीं',
     body: 'जब कोई आपको @mention करे या जवाब दे, वह यहाँ दिखेगा।',
+  },
+  forYou: {
+    title: 'आपके लिए',
+    showMore: '{n} और दिखाएँ',
+    moreApprovalsOne: '1 और काम को आपकी मंज़ूरी का इंतज़ार है',
+    moreApprovals: '{n} और कामों को आपकी मंज़ूरी का इंतज़ार है',
+    approvalsOne: '1 काम को आपकी मंज़ूरी का इंतज़ार है',
+    approvals: '{n} कामों को आपकी मंज़ूरी का इंतज़ार है',
+  },
+  caughtUp: {
+    title: 'आपने सब देख लिया',
+    body: 'पढ़े हुए अपडेट "सभी" में हैं।',
+    action: 'सभी दिखाएँ',
   },
   menu: {
     title: 'अपडेट',

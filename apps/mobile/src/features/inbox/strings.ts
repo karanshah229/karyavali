@@ -13,7 +13,7 @@ const en = {
   title: 'Inbox',
   more: 'More',
   markAllRead: 'Mark all as read',
-  filter: { all: 'All', mentions: 'Mentions', label: 'Show' },
+  filter: { all: 'All', unread: 'Unread', mentions: 'Mentions', label: 'Show' },
   notificationsOff: 'Notifications are off',
   turnOn: 'Turn on',
   dismissLabel: 'Hide for 30 days',
@@ -32,6 +32,20 @@ const en = {
   emptyMentions: {
     title: 'No mentions yet',
     body: 'When someone @mentions you or replies to you, it shows up here.',
+  },
+  /** KD-104: what waits for me. `approvals…`: tasks without a row of their own in the section. */
+  forYou: {
+    title: 'For you',
+    showMore: 'Show {n} more',
+    moreApprovalsOne: '1 more waits for your approval',
+    moreApprovals: '{n} more wait for your approval',
+    approvalsOne: '1 task waits for your approval',
+    approvals: '{n} tasks wait for your approval',
+  },
+  caughtUp: {
+    title: "You're all caught up",
+    body: 'Updates you have read are under All.',
+    action: 'Show all',
   },
   menu: {
     title: 'Update',
