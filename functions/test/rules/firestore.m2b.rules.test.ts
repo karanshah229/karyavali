@@ -548,6 +548,34 @@ describe('attachments', () => {
     );
   });
 
+  it('voice notes carry their length, at most 5 minutes (KD-87)', async () => {
+    const path = (id: string) => `projects/P/tasks/T1/attachments/${id}`;
+    const voice = (id: string, o: object = {}, by = 'bob') => ({
+      ...attachment(id, by, {
+        name: 'Voice note.m4a',
+        mime: 'audio/mp4',
+        durationMs: 23_000,
+        ...(by === 'carol' ? { commentId: 'c9' } : {}),
+      }),
+      ...o,
+    });
+    const write = (id: string, data: object, by = 'bob') => setDoc(doc(as(by), path(id)), data);
+    await assertSucceeds(write('v1', voice('v1')));
+    await assertSucceeds(write('v2', voice('v2', {}, 'carol'), 'carol'));
+    await assertSucceeds(write('v3', voice('v3', { durationMs: 300_000 })));
+    for (const durationMs of [0, -1, 300_001, 1.5, '23', null])
+      await assertFails(write('v4', voice('v4', { durationMs })));
+    await assertFails(write('v5', { ...attachment('v5', 'bob'), durationMs: 23_000 }));
+    // The length is part of what was sent: nobody changes it later.
+    await assertFails(
+      updateDoc(doc(as('bob'), path('v1')), {
+        durationMs: 1000,
+        lastModifiedBy: 'bob',
+        updatedAt: ts,
+      }),
+    );
+  });
+
   it('cover: editors set it on the task, assignees cannot', async () => {
     const cover = setCover({ id: 'a1', mime: 'image/jpeg', deletedAt: null }, 'bob', ts);
     await assertSucceeds(updateDoc(doc(as('bob'), 'projects/P/tasks/T1'), cover));
