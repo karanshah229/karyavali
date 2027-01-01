@@ -12,9 +12,17 @@
  * (delete-account flow, KD-36).
  */
 import { execFile, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 import { adbBin, isWindows, javaHome, maestroBin, mobileRoot, toolEnv } from './adb.mjs';
 
@@ -121,6 +129,15 @@ function maestroCommand() {
 // second (load flicker).
 const OWN = /com\.karyavali\.app/;
 const PERMISSION = /com\.(google\.)?android\.permissioncontroller/;
+/** The system photo picker: only for runs with a flow that chooses a photo itself (KD-87). */
+const PHOTO_PICKER = /com\.(google\.)?android\.(providers\.media\.)?photopicker/;
+const choosesPhoto = (target) => {
+  const file = resolve(mobileRoot, target);
+  return (
+    statSync(file, { throwIfNoEntry: false })?.isFile() === true &&
+    readFileSync(file, 'utf8').includes('subflows/media/choose-photo.yaml')
+  );
+};
 // IME windows can hold focus for a moment while the keyboard opens; never a target for our taps.
 const TRANSIENT = /nexuslauncher|launcher3|InputMethod|^$|null/i;
 function focusedWindow(device) {
@@ -143,7 +160,7 @@ function focusedWindow(device) {
     );
   });
 }
-function startGuard(device, child, outDir, onViolation) {
+function startGuard(device, child, outDir, photos, onViolation) {
   let transientSince = null;
   let strikes = 0;
   let stopped = false;
@@ -169,7 +186,7 @@ function startGuard(device, child, outDir, onViolation) {
       timer = setTimeout(tick, 1500);
       return;
     }
-    if (OWN.test(win) || PERMISSION.test(win)) {
+    if (OWN.test(win) || PERMISSION.test(win) || (photos && PHOTO_PICKER.test(win))) {
       transientSince = null;
       strikes = 0;
     } else if (TRANSIENT.test(win)) {
@@ -248,7 +265,7 @@ export function runMaestro({
     let foreign = null;
     const stopGuard =
       guard && device
-        ? startGuard(device, child, outDir, (win) => {
+        ? startGuard(device, child, outDir, targets.some(choosesPhoto), (win) => {
             foreign = win;
             const msg = `
 [guard] STOPPED: focused window is "${win}", not com.karyavali.app. The run was stopped; check foreign-window.png for anything a tap may have reached.
