@@ -6,6 +6,7 @@ import { AccessibilityInfo, Linking, ScrollView, Share, View } from 'react-nativ
 import {
   resolveShareTemplate,
   shareTemplateUseAt,
+  shareVariablesIn,
   type ShareTemplateTarget,
 } from '@karyavali/shared';
 
@@ -30,7 +31,7 @@ import {
 import { STS } from '@/features/share-templates/strings';
 import { fmt } from '@/i18n';
 
-import { SequenceView, SharePreview, useShareSequence } from './share-parts';
+import { SequenceView, LINK_MAX, SharePreview, useShareSequence } from './share-parts';
 import { ShareTemplateRow } from './share-template-row';
 import { logShare, useWhatsAppInstalled } from '../data/share';
 import {
@@ -38,10 +39,13 @@ import {
   joinNames,
   messageFor,
   whatsAppUrl,
+  withSubtasksThatFit,
   type ShareRecipient,
   type ShareTaskInfo,
 } from '../domain/whatsapp-message';
 import { shareStrings as SS } from '../share-strings';
+
+import type { ShareSubtasks } from '../hooks/use-share-subtasks';
 
 export type ShareSheetHandle = {
   /** Opens T11. `only` ticks just these people (invite banner); default: everyone with a number. */
@@ -61,6 +65,8 @@ type Props = {
   deepLink: string;
   /** Open blockers' titles, read when the sheet opens (overrides `info.blockedBy`). */
   resolveBlockedBy?: () => string[];
+  /** For templates with the subtasks (KD-98). Followed while the sheet is open. */
+  subtasks: ShareSubtasks;
   /** The task's status (column) id, for the per-status WhatsApp template (F-4d ix). */
   statusId?: string | null;
   /** After the sheet has closed; `shared` = WhatsApp or the share sheet was opened from it. */
@@ -118,6 +124,7 @@ function ShareBody({
   taskId,
   info: baseInfo,
   resolveBlockedBy,
+  subtasks,
   recipients,
   assigneeNames,
   deepLink,
@@ -129,7 +136,6 @@ function ShareBody({
 }: BodyProps) {
   const installed = useWhatsAppInstalled();
   const [blockedBy] = React.useState(() => resolveBlockedBy?.() ?? baseInfo.blockedBy);
-  const info = React.useMemo(() => ({ ...baseInfo, blockedBy }), [baseInfo, blockedBy]);
   const reachable = React.useMemo(() => recipients.filter((r) => !!r.phoneE164), [recipients]);
   const [ticked, setTicked] = React.useState<string[]>(() =>
     reachable.map((r) => r.personId).filter((id) => !only || only.includes(id)),
@@ -147,11 +153,27 @@ function ShareBody({
     options.some((o) => o.id === id),
   );
   const [chosen, setChosen] = React.useState<string | null>(null);
-  const template = optionById(options, chosen ?? resolved.templateId);
+  const templateId = chosen ?? resolved.templateId;
+  const template = React.useMemo(() => optionById(options, templateId), [options, templateId]);
   const taskTarget: ShareTemplateTarget = { scope: 'task', projectId, taskId };
   const taskUse = shareTemplateUseAt(uses, taskTarget);
   const usedForTask = taskUse?.templateId === template.id;
   const toggleUseForTask = () => setShareTemplateUse(taskTarget, usedForTask ? null : template.id);
+
+  const body = template.body;
+  const info = React.useMemo(() => {
+    const all = { ...baseInfo, blockedBy, subtasks: subtasks.titles };
+    const longest = (i: ShareTaskInfo) =>
+      Math.max(
+        whatsAppUrl(genericMessage(i, assigneeNames, deepLink, body)).length,
+        ...reachable.map(
+          (r) => whatsAppUrl(messageFor(i, r, assigneeNames, deepLink, body), r.phoneE164).length,
+        ),
+      );
+    return withSubtasksThatFit(all, longest, LINK_MAX);
+  }, [baseInfo, blockedBy, subtasks.titles, reachable, assigneeNames, deepLink, body]);
+  const saysSubtasks = shareVariablesIn(body).includes('subtasks');
+  const waiting = saysSubtasks && subtasks.waiting;
 
   const generic = genericMessage(info, assigneeNames, deepLink, template.body);
   const first = ticked.map((id) => byId.get(id)).find((r) => !!r);
@@ -230,7 +252,7 @@ function ShareBody({
           : ticked.length === 1
             ? fmt(SS.sendOne, { name: nameOf(ticked[0] ?? '') })
             : fmt(SS.sendMany, { n: ticked.length });
-  const primaryDisabled = installed === null || (mode === 'send' && ticked.length === 0);
+  const primaryDisabled = waiting || installed === null || (mode === 'send' && ticked.length === 0);
   const onPrimary = () => {
     if (mode === 'system') shareSystem();
     else if (mode === 'picker') openPicker();
@@ -282,13 +304,17 @@ function ShareBody({
           </ListSection>
         ) : null}
 
-        <ListSection>
+        <ListSection
+          footer={saysSubtasks && subtasks.incomplete ? SS.subtasksMissing : null}
+          footerTestID={TestIds.share.note}
+        >
           {hasOthers && installed !== false ? (
             <ListRow
               testID={TestIds.share.withoutPerson}
               icon={MessageCircle}
               primary
               title={SS.withoutPerson}
+              disabled={waiting}
               onPress={openPicker}
             />
           ) : null}
@@ -297,6 +323,7 @@ function ShareBody({
             icon={Copy}
             primary
             title={SS.copy}
+            disabled={waiting}
             onPress={copy}
             trailing={
               copied ? (

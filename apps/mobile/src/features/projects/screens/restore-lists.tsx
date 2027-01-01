@@ -52,9 +52,8 @@ import {
   type BulkTask,
 } from '@/features/bulk';
 import { useRouter } from '@/hooks/use-router';
-import { fmt } from '@/i18n';
+import { fmt, useTimeAgo } from '@/i18n';
 import { holdInputProps, withShift } from '@/lib/pointer-input';
-import { relativeTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 
@@ -415,6 +414,7 @@ export function DeletedTasksScreen() {
   const { data: project } = useProject(projectId);
   const { role, permissions, loading: roleLoading } = useProjectRole(project);
   const { data: tasks, loading } = useDeletedTasks(projectId);
+  const timeAgo = useTimeAgo();
   const [now] = React.useState(() => Date.now());
   // Subtasks deleted with a parent come back with it: list only what was deleted directly.
   // M3: a moved task's old path (tombstone, `movedTo`) is not a deleted task (data model).
@@ -438,7 +438,7 @@ export function DeletedTasksScreen() {
           canRestore={permissions.restoreTasks}
           subtitle={(t) => {
             const deleted = millis(t.deletedAt);
-            return [taskSubtitle(t, project, now), deleted ? relativeTime(deleted, now) : null]
+            return [taskSubtitle(t, project, now), deleted ? timeAgo(deleted, now) : null]
               .filter(Boolean)
               .join(' · ');
           }}

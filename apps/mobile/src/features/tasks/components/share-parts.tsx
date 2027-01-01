@@ -1,12 +1,13 @@
 import * as Haptics from 'expo-haptics';
 import * as React from 'react';
-import { AccessibilityInfo, AppState, Linking, Pressable, View } from 'react-native';
+import { AccessibilityInfo, AppState, Linking, Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 
+import { SHARE_URL_MAX } from '../domain/share-list';
 import {
   sequenceCurrent,
   sequenceProgress,
@@ -22,6 +23,8 @@ import { shareStrings as SS } from '../share-strings';
 /** How long "Shared with …" stays before the sheet closes (12.6). */
 export const DONE_CLOSE_MS = 1200;
 const PREVIEW_LINES = 8;
+/** The longest link here (see `SHARE_URL_MAX`). */
+export const LINK_MAX = Platform.OS === 'web' ? SHARE_URL_MAX.web : SHARE_URL_MAX.phone;
 
 export type ShareSequenceControl = {
   running: boolean;

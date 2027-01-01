@@ -41,6 +41,7 @@ import {
   setInboxRead,
   setAccountApprover,
   setDefaultProject,
+  setTimeStyle,
   setPushPref,
   softDeleteAttachment,
 } from '@karyavali/shared';
@@ -318,6 +319,13 @@ describe('devices, prefs, saved filters', () => {
     await assertFails(
       updateDoc(doc(as('bob'), 'people/alice/prefs/main'), { defaultProject: 'garden' }),
     );
+    // KD-98: how times are shown; also here an app that doesn't know it can still save its own.
+    await assertSucceeds(setDoc(ref, setTimeStyle('date', ts), { merge: true }));
+    await assertSucceeds(updateDoc(ref, { reminderLead: '1h', updatedAt: ts }));
+    await assertSucceeds(setDoc(ref, setTimeStyle('ago', ts), { merge: true }));
+    for (const timeStyle of ['', 'clock', 7, null])
+      await assertFails(updateDoc(ref, { timeStyle }));
+    await assertFails(updateDoc(doc(as('bob'), 'people/alice/prefs/main'), { timeStyle: 'date' }));
     await assertFails(setDoc(doc(as('alice'), 'people/alice/prefs/other'), p));
     await assertFails(setDoc(doc(as('bob'), 'people/alice/prefs/main'), p));
     await assertFails(getDoc(doc(as('bob'), 'people/alice/prefs/main')));

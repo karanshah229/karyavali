@@ -1,0 +1,26 @@
+# Tour step (KD-98): the Show times as menu in P1 Settings › General. The next step closes it.
+appId: com.karyavali.app
+---
+# Step 082 leaves the Default project menu open: close it.
+- runFlow:
+    when:
+      visible:
+        id: 'profile.default-project-sheet'
+    commands:
+      - back
+      - extendedWaitUntil:
+          notVisible:
+            id: 'profile.default-project-sheet'
+          timeout: 10000
+# At 200% font the row is below the fold.
+- scrollUntilVisible:
+    element:
+      id: 'profile.time-style-row'
+    direction: DOWN
+- tapOn:
+    id: 'profile.time-style-row'
+- extendedWaitUntil:
+    visible:
+      id: 'profile.time-style-sheet'
+    timeout: 15000
+- waitForAnimationToEnd

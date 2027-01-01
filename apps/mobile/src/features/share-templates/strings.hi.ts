@@ -54,6 +54,7 @@ export const hi: Translation<ShareTemplatesStrings> = {
     priority: 'प्राथमिकता',
     assignees: 'बाकी सौंपे गए लोग',
     checklist: 'चेकलिस्ट की प्रगति',
+    subtasks: 'खुले उप-काम',
     blockedBy: 'इनकी वजह से रुका',
     notes: 'नोट्स',
     link: 'लिंक',
@@ -68,6 +69,9 @@ export const hi: Translation<ShareTemplatesStrings> = {
   useForTask: 'इस काम के लिए इस्तेमाल करें',
   manage: 'टेम्पलेट बदलें',
   checklistDone: '{m} में से {n} पूरे',
+  /** A long list of subtasks, cut (KD-98). */
+  moreSubtasks: '{list} और {n} अन्य',
+  moreSubtasksOne: '{list} और {n} अन्य',
   sample: {
     title: 'राउटर खरीदें',
     id: 'HOME-12',
@@ -77,6 +81,7 @@ export const hi: Translation<ShareTemplatesStrings> = {
     name: 'राजेश',
     assignees: 'अमित',
     checklist: '5 में से 2 पूरे',
+    subtasks: 'दाम की तुलना करें, वारंटी के बारे में पूछें',
     notes: 'डुअल-बैंड वाला लें, 5 हज़ार से कम',
   },
 };

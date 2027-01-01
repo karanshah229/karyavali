@@ -71,6 +71,10 @@ export const hi: Translation<Strings> = {
     contactsLimited: 'संपर्क: सीमित',
     appearance: 'रूप-रंग',
     about: 'Karyavali के बारे में',
+    /** KD-98 */
+    timeStyle: 'समय कैसे दिखे',
+    timeStyleHelp: 'बीते समय के लिए, जैसे इतिहास, टिप्पणियाँ और इनबॉक्स में। आपके सभी डिवाइस पर लागू।',
+    timeStyles: { ago: 'कितना समय बीता', date: 'तारीख और समय' },
     defaultProject: 'डिफ़ॉल्ट प्रोजेक्ट',
     defaultProjectHelp:
       'नया काम यहीं से शुरू होता है, जब तक आप उसे किसी प्रोजेक्ट के अंदर न जोड़ें। काम में प्रोजेक्ट बदला जा सकता है।',

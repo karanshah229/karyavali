@@ -165,6 +165,7 @@ import { useNudge } from '../hooks/use-nudge';
 import { useOutsideTapReporter } from '../hooks/use-outside-tap';
 import { usePasteAttachments } from '../hooks/use-paste-attachments';
 import { usePeopleDirectory } from '../hooks/use-people-directory';
+import { useShareSubtasks } from '../hooks/use-share-subtasks';
 import { useTaskApprover } from '../hooks/use-task-approver';
 import { useTaskPhoto } from '../hooks/use-task-photo';
 import { m3Strings as M3 } from '../m3-strings';
@@ -740,6 +741,7 @@ export function TaskDetail({
     directory.person,
   );
   const shareInfo = shareInfoOf(task, project, nowMs);
+  const shareSubtasks = useShareSubtasks(task, taskOnly);
   // Read when the sheet opens (blocker titles are collected by the Relations section).
   const shareBlockedBy = () =>
     (task.openBlockerIds ?? [])
@@ -1501,6 +1503,7 @@ export function TaskDetail({
           }))}
           deepLink={taskDeepLink(task.projectId, task.id)}
           resolveBlockedBy={shareBlockedBy}
+          subtasks={shareSubtasks}
           statusId={task.columnId}
         />
 

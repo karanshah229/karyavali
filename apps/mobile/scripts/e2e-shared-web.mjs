@@ -5,7 +5,8 @@
  * and has the project in Projects, with only those tasks (KD-79). Then moving 250 tasks to another
  * project, a job of the server (KD-62): progress, the app closed meanwhile, a task that can't move;
  * and copies and Linked tasks of several tasks (KD-63), and a file of several tasks (KD-64);
- * and a relation to a task that is deleted and restored, for both of them (KD-85).
+ * and a relation to a task that is deleted and restored, for both of them (KD-85);
+ * and how times are shown, and the subtasks in a WhatsApp message of someone outside the project (KD-98).
  * The dev build runs with its Firebase addresses pointed at the emulators; every request to
  * a real Firebase project is refused. Rules and Functions are the ones in this checkout.
  *
@@ -416,8 +417,10 @@ try {
   await step('My Tasks, Search and the Inbox stay as they were', async () => {
     await ravi.page.goto(`${server.url}/projects`);
     await ravi.page.getByRole('link', { name: 'My Tasks' }).click();
-    await shown(ravi, 'Pack bags').first().waitFor();
-    assert.equal(await shown(ravi, 'Book train').count(), 0, 'in My Tasks');
+    await shown(ravi, 'Plan trip').first().waitFor();
+    // KD-99: a subtask is seen in its task, also one of Ravi's own.
+    for (const title of ['Pack bags', 'Book train'])
+      assert.equal(await shown(ravi, title).count(), 0, `${title} in My Tasks`);
     await ravi.page.goto(`${server.url}/search`);
     const field = ravi.page.getByRole('searchbox').or(ravi.page.getByRole('textbox')).first();
     await field.fill('Pack');
@@ -799,6 +802,84 @@ try {
     await hers.getByText('Buy secret screws').waitFor();
     await his.getByText("A task you can't see").waitFor();
     for (const who of [asha, ravi]) await who.id('task.blocked-badge').waitFor();
+  });
+
+  // ---------- KD-98 ----------
+  await step(
+    'a message has the open subtasks for someone outside the project (KD-98)',
+    async () => {
+      const part = { parentId: 'shelf', ancestorIds: ['shelf'] };
+      await write('shelf', { title: 'Build shelf', order: 'c0', assigneeIds: [ravi.pid] });
+      await write('saw', { title: 'Saw boards', ...part });
+      const done = columns.find((c) => c.category === 'done');
+      await write('sand', {
+        title: 'Sand boards',
+        ...{ ...part, order: 'a1', columnId: done.id, statusCategory: 'done' },
+      });
+      await write('paint', { title: 'Paint it', order: 'a2', ...part });
+      await write('dry', {
+        title: 'Let it dry',
+        parentId: 'paint',
+        ancestorIds: ['shelf', 'paint'],
+      });
+      await until(async () => (await peopleAbove('paint')).includes(ravi.pid), 'Ravi above paint');
+      await until(async () => (await tasks.doc('shelf').get()).get('subtaskCount') === 3, 'count');
+      for (const who of [asha, ravi]) {
+        await who.page.goto(`${server.url}/project/books/task/shelf`);
+        await who.id('task.share').click();
+        await who.id('share.preview').getByText('Subtasks: Saw boards, Paint it').waitFor();
+        assert.doesNotMatch(await who.id('share.preview').innerText(), /Sand|dry/);
+      }
+      await ravi.page.screenshot({ path: path.join(out, 'share-subtasks.png') });
+    },
+  );
+
+  await step('Show times as: at once, with the account, and only for Asha (KD-98)', async () => {
+    const prefs = async () => (await db.doc(`people/${asha.pid}/prefs/main`).get()).data() ?? {};
+    const DATE = /\d+ \w+ \d+:\d\d/;
+    const AGO = /just now|\d+ min ago/;
+    const row = asha.id('profile.time-style-row');
+    const openHistory = async (who) => {
+      await who.page.goto(`${server.url}/project/books/task/shelf`);
+      await who.id('task.activity-history').click();
+    };
+    const entry = (who) =>
+      who.page
+        .getByTestId(/^history\.entry-/)
+        .filter({ visible: true })
+        .first();
+    const says = (who, pattern) => entry(who).getByText(pattern).first().waitFor();
+    await openHistory(asha);
+    await says(asha, AGO);
+    assert.equal((await prefs()).timeStyle, undefined, 'written without a choice');
+
+    await asha.page.goto(`${server.url}/profile`);
+    await row.getByText('Time passed').waitFor();
+    await row.click();
+    await asha.id('profile.time-style-sheet').getByText('9 h ago').waitFor();
+    await look(asha.page, 'time-style-menu');
+    await asha.id('profile.time-style-date').click();
+    await row.getByText('Date and time').waitFor();
+    await until(async () => (await prefs()).timeStyle === 'date', 'saved with the account');
+    // At once in the page that stays open, no new page load.
+    await asha.page.getByRole('link', { name: 'Projects' }).click();
+    await asha.page
+      .getByRole('button', { name: /^Books.*updated \d+ \w+ \d+:\d\d/ })
+      .first()
+      .waitFor();
+    // Another device: nothing of its own to go by.
+    await asha.page.evaluate(() => localStorage.removeItem('karyavali.time-style'));
+    await openHistory(asha);
+    await says(asha, DATE);
+    await entry(asha).click({ button: 'left', delay: 700 });
+    await says(asha, AGO);
+    await look(asha.page, 'history-date-time');
+    await openHistory(ravi);
+    await says(ravi, AGO);
+    await asha.page.goto(`${server.url}/profile`);
+    await row.click();
+    await asha.id('profile.time-style-ago').click();
+    await until(async () => (await prefs()).timeStyle === 'ago', 'changed back');
   });
 
   assert.deepEqual(errors, [], 'errors on the page');

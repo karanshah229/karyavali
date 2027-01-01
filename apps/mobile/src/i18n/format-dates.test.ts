@@ -1,7 +1,13 @@
 import { formatDueDate } from '@/data/dates';
 import { relativeTime } from '@/lib/time';
 
-import { formatDayMonth, formatMonthYear, formatRelativeDate, formatTimeAgo } from './format';
+import {
+  formatDateTime,
+  formatDayMonth,
+  formatMonthYear,
+  formatRelativeDate,
+  formatTimeAgo,
+} from './format';
 import { useLocaleStore } from './index';
 
 const setLocale = (l: 'en' | 'hi' | 'fr' | 'de') => useLocaleStore.setState({ locale: l });
@@ -32,6 +38,15 @@ describe('date helpers in every language (16.1, D16)', () => {
     expect(formatRelativeDate(NOW + DAY, NOW)).toBe(tomorrow);
     expect(relativeTime(NOW - 5 * 60_000, NOW)).toBe(min);
     expect(relativeTime(NOW - 3 * DAY, NOW)).toBe(days);
+  });
+
+  it('writes date and time, with the year only when it is another one (KD-98)', () => {
+    expect(formatDateTime(NOW - 9 * 3_600_000, NOW)).toMatch(/^30 Nov 0?3:00/);
+    expect(formatDateTime(new Date(2025, 11, 31, 8, 20).getTime(), NOW)).toMatch(
+      /^31 Dec 2025 0?8:20/,
+    );
+    setLocale('de');
+    expect(formatDateTime(NOW, NOW)).toMatch(/^30\. Nov\.? 12:00$/);
   });
 
   it('writes month and weekday names in the language', () => {

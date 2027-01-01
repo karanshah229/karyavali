@@ -11,6 +11,8 @@ import { ShareListSheet } from '@/features/tasks/components/share-list-sheet';
 import { ShareSheet, type ShareSheetHandle } from '@/features/tasks/components/share-sheet';
 import { shareInfoOf, shareRecipientsOf } from '@/features/tasks/domain/share-info';
 import { taskDeepLink } from '@/features/tasks/domain/whatsapp-message';
+import { useShareSubtasks, type ShareSubtasks } from '@/features/tasks/hooks/use-share-subtasks';
+import { shareStrings as SS } from '@/features/tasks/share-strings';
 import { plural } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
@@ -63,12 +65,15 @@ function ShareMany({
   onClose,
 }: ShareProps & { items: readonly BulkTask[] }) {
   const [now] = React.useState(() => Date.now());
-  // What blocks the tasks is read only once a template says it (KD-98).
+  // What blocks the tasks, and their subtasks, are read only once a template says it (KD-98).
   const [readBlockers, setReadBlockers] = React.useState(false);
   const [blockers, setBlockers] = React.useState<Record<string, readonly string[]>>({});
   const blocked = readBlockers
     ? items.filter(({ task }) => task.kind !== 'mirror' && !!task.openBlockerIds?.length)
     : [];
+  const [saysSubtasks, setSaysSubtasks] = React.useState(false);
+  const [subtasks, setSubtasks] = React.useState<Record<string, ShareSubtasks>>({});
+  const withSubtasks = saysSubtasks ? items.filter(({ task }) => task.kind !== 'mirror') : [];
   const linked = items.filter((i) => i.task.kind === 'mirror').length;
   const tasks = React.useMemo(
     () =>
@@ -77,6 +82,7 @@ function ShareMany({
         .map(({ task, project }) => ({
           ...shareInfoOf(task, project, now),
           blockedBy: blockers[keyOf(task)] ?? [],
+          subtasks: subtasks[keyOf(task)]?.titles ?? [],
           projectId: task.projectId,
           taskId: task.id,
           link: taskDeepLink(task.projectId, task.id),
@@ -86,7 +92,7 @@ function ShareMany({
             name: directory.get(id).name,
           })),
         })),
-    [items, now, blockers, directory],
+    [items, now, blockers, subtasks, directory],
   );
   const recipientOf = React.useCallback(
     (personId: string) => ({ personId, ...pickPerson(directory, personId) }),
@@ -101,23 +107,47 @@ function ShareMany({
           onRead={(titles) => setBlockers((b) => ({ ...b, [keyOf(task)]: titles }))}
         />
       ))}
+      {withSubtasks.map((item) => (
+        <OpenSubtasks
+          key={keyOf(item.task)}
+          item={item}
+          onRead={(read) => setSubtasks((s) => ({ ...s, [keyOf(item.task)]: read }))}
+        />
+      ))}
       <ShareListSheet
         tasks={tasks}
         viewerId={pid}
         recipientOf={recipientOf}
-        notes={
-          linked > 0
+        notes={[
+          ...(linked > 0
             ? [plural(linked, { one: BKS.skip.linked_taskOne, other: BKS.skip.linked_task })]
-            : []
-        }
+            : []),
+          ...(withSubtasks.some(({ task }) => subtasks[keyOf(task)]?.incomplete)
+            ? [SS.subtasksMissing]
+            : []),
+        ]}
         onTemplate={(body) => {
-          if (body !== null && shareVariablesIn(body).includes('blockedBy')) setReadBlockers(true);
+          const says = body === null ? [] : shareVariablesIn(body);
+          if (says.includes('blockedBy')) setReadBlockers(true);
+          setSaysSubtasks(says.includes('subtasks'));
         }}
-        waiting={blocked.some(({ task }) => !blockers[keyOf(task)])}
+        waiting={
+          blocked.some(({ task }) => !blockers[keyOf(task)]) ||
+          withSubtasks.some(({ task }) => subtasks[keyOf(task)]?.waiting !== false)
+        }
         onClose={onClose}
       />
     </>
   );
+}
+
+/** Follows the open subtasks of one of several tasks; shows nothing. */
+function OpenSubtasks({ item, onRead }: { item: BulkTask; onRead(read: ShareSubtasks): void }) {
+  // No role: I am not in the project, only on the task.
+  const subtasks = useShareSubtasks(item.task, item.role === null);
+  const read = React.useEffectEvent(onRead);
+  React.useEffect(() => read(subtasks), [subtasks]);
+  return null;
 }
 
 const keyOf = (task: BulkTask['task']) => `${task.projectId}/${task.id}`;
@@ -145,7 +175,7 @@ function pickPerson(directory: PersonDirectory, personId: string) {
 
 /** T11 for one ticked task, with what its own page would put in it. */
 function ShareOne({
-  item: { task, project },
+  item: { task, project, role },
   pid,
   directory,
   onClose,
@@ -153,6 +183,7 @@ function ShareOne({
   const sheet = React.useRef<ShareSheetHandle>(null);
   const [now] = React.useState(() => Date.now());
   const blockedBy = useBlockerTitles(task);
+  const subtasks = useShareSubtasks(task, role === null);
   const ready = blockedBy !== null;
   React.useEffect(() => {
     if (ready) sheet.current?.present();
@@ -167,6 +198,7 @@ function ShareOne({
       projectId={task.projectId}
       taskId={task.id}
       info={info}
+      subtasks={subtasks}
       recipients={shareRecipientsOf(
         task.assigneeIds.filter((id) => id !== pid),
         directory.get,
