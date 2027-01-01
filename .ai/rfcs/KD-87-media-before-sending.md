@@ -202,6 +202,7 @@ All of it is in `data/print-marks.ts`: `printMarks(picture, edit, seeThrough)` g
 |---|---|
 | Recorder on phones | `expo-audio`, one AAC `.m4a` per recording. Background recording and playback are off, so there is no foreground service |
 | Recorder on the web | The browser's own, with `mediabunny` afterwards: it puts the sound into an ordinary MP4 with its index first, so that it plays while it loads and the length is known. Without it the browser's file is used |
+| Size on the web | The app asks for 32 kbit/s, but Chrome on Windows wrote 96 (measured 2027-01-01, one channel, 6 seconds): about 0.7 MB a minute instead of 0.25, 3.6 MB for 5 minutes. Other systems and phones are not measured |
 | A call, another app, a dark screen | The recording pauses and stays. Closing the app completely while it is paused loses it: an MP4 without its end can't be played |
 | Code for 0.8.0 on 0.7.0 | The app asks whether the native part is there, so the same JavaScript also starts on 0.7.0, without the recorder |
 | Own video module | `modules/karyavali-video`, Media3 1.9.1, Android only: `getInfo`, `prepare` (trim, mute, 720p, 1.5 Mbit/s, sound 64 kbit/s, one channel), `cancel`, progress. It writes no location and no other data of the original, and always encodes again when trimming. No screen uses it yet |
