@@ -1,5 +1,6 @@
 import * as React from 'react';
 
+import { useInProgress } from './in-progress';
 import { installHistoryLayers } from './web/history-layers';
 
 /** Browser Back closes this layer (or asks, with `guard`) instead of leaving the page. */
@@ -8,6 +9,7 @@ export function useBackLayer(
   onBack: () => void,
   { guard = false }: { guard?: boolean } = {},
 ): void {
+  useInProgress(active);
   const latest = React.useRef(onBack);
   React.useEffect(() => {
     latest.current = onBack;
