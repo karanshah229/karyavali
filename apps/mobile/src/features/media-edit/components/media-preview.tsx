@@ -307,7 +307,8 @@ export function MediaPreview<P extends MediaPhoto>({
                           accessibilityIgnoresInvertColors
                           source={pictures.edited(entry)?.uri ?? pictures.thumb(entry)?.uri ?? null}
                           contentFit="cover"
-                          alt=""
+                          // The button has the name; the web needs an empty one here, and `alt` is lost.
+                          accessibilityLabel=""
                           style={{ width: '100%', height: '100%' }}
                           accessible={false}
                         />
