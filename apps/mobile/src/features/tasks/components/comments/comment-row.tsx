@@ -16,14 +16,17 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import type { CommentDoc } from '@/data/collab-mappers';
+import { spokenTime, VS } from '@/features/voice';
 import { fmt, plural, useTimeAgo } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import { useComposerDock, type ViewNode } from './composer-dock';
 import { AS } from '../../attachment-strings';
 import { CS } from '../../collab-strings';
+import { playsInPlace } from '../../domain/voice-notes';
 import { AttachmentThumb } from '../attachments/attachment-thumb';
 import { useCommentAttachments, useTaskAttachments } from '../attachments/attachments-context';
+import { VoiceNoteRow } from '../attachments/voice-note-row';
 import { MarkdownView } from '../markdown-view';
 
 import type { PeopleDirectory } from '../../hooks/use-people-directory';
@@ -172,11 +175,18 @@ export function CommentRow({
     : timeAgo(comment.createdAtMs as number, nowMs);
   const reactions = reactionSummary(comment, viewerId);
   const nameOf = mentionName(directory);
-  const text = spokenText(comment.body, nameOf);
+  // Without words the files are the comment.
+  const text =
+    spokenText(comment.body, nameOf) ||
+    files
+      .map((a) =>
+        playsInPlace(a) ? fmt(VS.withLength, { length: spokenTime(a.durationMs ?? 0) }) : a.name,
+      )
+      .join(', ');
   const actions = [
     ...(canInteract ? [{ name: 'reply', label: CS.comments.reply }] : []),
     ...(canInteract ? [{ name: 'react', label: CS.comments.react }] : []),
-    { name: 'copy', label: CS.comments.copy },
+    ...(comment.body ? [{ name: 'copy', label: CS.comments.copy }] : []),
     ...(mine ? [{ name: 'edit', label: CS.comments.edit }] : []),
     ...(mine ? [{ name: 'delete', label: CS.comments.delete }] : []),
   ];
@@ -246,7 +256,7 @@ export function CommentRow({
               </Text>
             ) : null}
           </View>
-          <CommentBody body={comment.body} nameOf={nameOf} />
+          {comment.body ? <CommentBody body={comment.body} nameOf={nameOf} /> : null}
         </Pressable>
         {files.length ? <CommentAttachments files={files} /> : null}
         {reactions.length ? (
@@ -302,8 +312,31 @@ export function CommentRow({
   );
 }
 
-/** Up to 4 thumbnails, 72 pt, in one row (12.4.8); images open T14, files the system preview. */
+/**
+ * Up to 4 thumbnails, 72 pt, in one row (12.4.8); images open T14, files the system preview. Voice
+ * notes play right here, each on its own line (KD-87).
+ */
 function CommentAttachments({ files }: { files: ReturnType<typeof useCommentAttachments> }) {
+  const voices = files.filter(playsInPlace);
+  const others = files.filter((a) => !playsInPlace(a));
+  const { outbox } = useTaskAttachments();
+  return (
+    <>
+      {others.length > 0 ? <CommentThumbs files={others} /> : null}
+      {voices.map((a) => (
+        <VoiceNoteRow
+          key={a.id}
+          inComment
+          attachment={a}
+          title={VS.title}
+          localUri={outbox[a.id]?.fileUri ?? null}
+        />
+      ))}
+    </>
+  );
+}
+
+function CommentThumbs({ files }: { files: ReturnType<typeof useCommentAttachments> }) {
   const { outbox, openViewer, openFile } = useTaskAttachments();
   return (
     <View className="flex-row gap-2 pt-1">

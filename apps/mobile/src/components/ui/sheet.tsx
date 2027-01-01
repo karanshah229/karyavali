@@ -73,6 +73,11 @@ type SheetProps = {
    * sheet (e.g. M3 T18 over T15) shows on top of it instead of behind the modal.
    */
   portalHost?: string;
+  /**
+   * Something in the sheet would be lost: the scrim, Back and Escape call this instead of closing,
+   * and browsers ask before the tab closes. `dismiss()` still closes.
+   */
+  guard?: () => void;
   // Accepted and ignored (former @gorhom props), so existing call sites keep compiling.
   enableDynamicSizing?: boolean;
   keyboardBehavior?: string;
@@ -148,6 +153,7 @@ function Sheet({
   fill = false,
   testID,
   portalHost,
+  guard,
 }: SheetProps) {
   const { colorScheme, colors } = useColorScheme();
   const { height: windowHeight } = useWindowDimensions();
@@ -172,7 +178,8 @@ function Sheet({
   }, []);
 
   // Browser Back closes the sheet, as Android's Back does.
-  useBackLayer(visible, close);
+  const leave = guard ?? close;
+  useBackLayer(visible, leave, { guard: guard !== undefined });
 
   // Android has no onDismiss: the slide-out starts once the hidden state is committed, so the
   // close ends a fixed time after that (not after the tap; see sheet-queue.ts).
@@ -213,7 +220,7 @@ function Sheet({
       {...(Platform.OS === 'web' ? { 'aria-label': accessibilityLabel } : null)}
       statusBarTranslucent
       navigationBarTranslucent
-      onRequestClose={close}
+      onRequestClose={leave}
       onDismiss={() => endClose.current?.()}
     >
       <View
@@ -227,7 +234,7 @@ function Sheet({
       >
         <Pressable
           style={[StyleSheet.absoluteFill, { backgroundColor: overlay[colorScheme] }]}
-          onPress={close}
+          onPress={leave}
           // Distinct from a sheet's own "Close" (×) control (ux-spec 12.5): two controls with one
           // label confuse TalkBack users. Same wording as Material's modal bottom sheet scrim.
           accessibilityLabel={SCRIM_LABEL}

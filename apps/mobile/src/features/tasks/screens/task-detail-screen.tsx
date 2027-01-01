@@ -1323,6 +1323,8 @@ export function TaskDetail({
             <AttachmentsSection
               task={task}
               controller={attachments}
+              directory={directory}
+              viewerId={pid}
               picker={attachmentPicker}
               canAdd={rights.full}
               adding={attachAdding}

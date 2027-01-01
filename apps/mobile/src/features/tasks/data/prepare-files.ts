@@ -49,7 +49,10 @@ async function prepareDocument(file: PreparePart, mime: string, name: string, ke
   const rejection = finalCheck({ name, mime, size });
   if (rejection) return rejection;
   const uri = await keep(file.uri, name);
-  return { name, mime, size, uri, thumbUri: null, width: null, height: null };
+  return {
+    ...{ name, mime, size, uri, thumbUri: null, width: null, height: null },
+    ...(file.durationMs ? { durationMs: file.durationMs } : {}),
+  };
 }
 
 /**
