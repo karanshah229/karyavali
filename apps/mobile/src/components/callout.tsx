@@ -1,7 +1,8 @@
 import { X, type LucideIcon } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, View, type ViewProps } from 'react-native';
+import { Pressable, useWindowDimensions, View, type ViewProps } from 'react-native';
 
+import { STACK_AT } from '@/components/list-row';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { PressableLabel, Text } from '@/components/ui/text';
@@ -50,6 +51,11 @@ export type CalloutProps = Omit<ViewProps, 'children'> & {
   children?: React.ReactNode;
   /** Under the text, left-aligned, wrapping. */
   actions?: readonly CalloutAction[];
+  /**
+   * One compact line: the actions beside a short text, not under it (Inbox "Notifications are off").
+   * At large text they go back under it, or the text would break mid-word.
+   */
+  compact?: boolean;
   /** Adds the trailing 48 dp X. Its label is required (it has no visible text). */
   onDismiss?: () => void;
   dismissLabel?: string;
@@ -72,6 +78,7 @@ export function Callout({
   titleTestID,
   children,
   actions,
+  compact,
   onDismiss,
   dismissLabel,
   dismissTestID,
@@ -80,6 +87,25 @@ export function Callout({
   ...rest
 }: CalloutProps) {
   const toneClass = TONE[tone];
+  const inline = useWindowDimensions().fontScale < STACK_AT && !!compact;
+  const buttons = actions?.map((a, i) =>
+    a.primary ? (
+      <Button key={a.label} testID={a.testID} onPress={a.onPress}>
+        <Text>{a.label}</Text>
+      </Button>
+    ) : (
+      // Text button: the label lines up with the text above when it comes first.
+      <Button
+        key={a.label}
+        variant="ghost"
+        testID={a.testID}
+        onPress={a.onPress}
+        className={cn('px-2', i === 0 && !inline && '-ml-2')}
+      >
+        <Text className="text-primary">{a.label}</Text>
+      </Button>
+    ),
+  );
   const body =
     typeof children === 'string' ? (
       <Text variant="subhead" className={title ? 'text-muted-foreground' : undefined}>
@@ -107,7 +133,7 @@ export function Callout({
           </Text>
         ) : null}
         {body}
-        {actions && actions.length > 0 ? (
+        {actions && actions.length > 0 && !inline ? (
           <View
             className={cn(
               'flex-row flex-wrap items-center gap-2',
@@ -116,33 +142,20 @@ export function Callout({
               actions.some((a) => a.primary) ? 'mt-2' : '-mb-3 mt-1',
             )}
           >
-            {actions.map((a, i) =>
-              a.primary ? (
-                <Button key={a.label} testID={a.testID} onPress={a.onPress}>
-                  <Text>{a.label}</Text>
-                </Button>
-              ) : (
-                // Text button: the label lines up with the text above when it comes first.
-                <Button
-                  key={a.label}
-                  variant="ghost"
-                  testID={a.testID}
-                  onPress={a.onPress}
-                  className={cn('px-2', i === 0 && '-ml-2')}
-                >
-                  <Text className="text-primary">{a.label}</Text>
-                </Button>
-              ),
-            )}
+            {buttons}
           </View>
         ) : null}
       </View>
+      {inline ? buttons : null}
       {onDismiss ? (
         <Pressable
           testID={dismissTestID}
           onPress={onDismiss}
           // The 48 dp target reaches into the padding so the X sits 16 from the corner.
-          className="-mr-3 -mt-3 h-12 w-12 items-center justify-center rounded-full active:bg-accent"
+          className={cn(
+            'h-12 w-12 items-center justify-center rounded-full active:bg-accent',
+            inline ? '-ml-3' : '-mr-3 -mt-3',
+          )}
           accessibilityRole="button"
           accessibilityLabel={dismissLabel}
         >
@@ -151,7 +164,12 @@ export function Callout({
       ) : null}
     </>
   );
-  const boxClass = cn('flex-row items-start gap-3 rounded-group p-4', toneClass.box, className);
+  const boxClass = cn(
+    'flex-row gap-3 rounded-group',
+    inline ? 'items-center pl-4 pr-1' : 'items-start p-4',
+    toneClass.box,
+    className,
+  );
   if (onPress)
     return (
       <Pressable

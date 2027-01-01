@@ -2,7 +2,7 @@
 /**
  * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, first-time setup, a project, tasks, mouse
  * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign, KD-60: Due date, Priority, Tags, Pin, KD-61: Nudge, KD-62: the question of Move to project, KD-63: the sheets of Make a copy and Show in another project, KD-64: the sheet of Export; `KV_OLD_FUNCTIONS=1` answers `nudgeTasks` itself, for a project without it; `KV_OLD_RULES=1` leaves out saving many at once and a subtask of an assigned task (KD-77), for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, Repeat (KD-86), My Tasks as a Board, a Table and a Calendar (KD-68), Default project (KD-101; `KV_OLD_PREFS_RULES=1` leaves it out, for a project without its rules), Show times as (KD-98; `KV_OLD_TIME_RULES=1` leaves it out, for a project without its rules), open subtasks in a WhatsApp message (KD-98), notes
- * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, photo viewer (KD-55), PDF in the viewer (KD-33), search, reload, history (Back), archive
+ * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, photo viewer (KD-55), PDF in the viewer (KD-33), the Inbox of test user 2 (KD-104), search, reload, history (Back), archive
  * and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
  *
@@ -20,6 +20,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 
 import { samplePdf } from './test-tools/pdf.mjs';
 import {
+  failInbox,
   holdTaskLists,
   launch,
   mobileRoot,
@@ -2214,7 +2215,7 @@ try {
       await id('task.title-input').press('Enter');
       await id('task.breadcrumb-project').getByText(project).waitFor();
       // A page load straight after Enter would come before the browser has stored the task.
-      await page.waitForTimeout(1800);
+      await page.waitForTimeout(6000);
       await page.goto(projectUrl);
       await id('project.screen').waitFor();
       await text('Theta').waitFor();
@@ -2333,6 +2334,120 @@ try {
       await page.goto(`${server.url}/projects`);
       await updated(AGO);
     });
+  await step('the Inbox of someone else: groups, menus, read, offline (KD-104)', async () => {
+    const theirs = await browser.newContext({ viewport: VIEWPORTS.wide, locale: 'en-GB' });
+    theirs.setDefaultTimeout(20_000);
+    const ravi = await signIn(theirs, server.url, 2);
+    ravi.on('pageerror', (e) => errors.push(e.message));
+    const see = (testId) => ravi.getByTestId(testId).filter(visible);
+    const snap = (name) => ravi.screenshot({ path: path.join(out, `${name}.png`) });
+    try {
+      // What this run did to Ravi: assigned, nudged, unassigned.
+      await ravi.goto(`${server.url}/inbox`);
+      await see('inbox.screen').getByText(project).first().waitFor();
+      await ravi.getByRole('heading', { name: 'Today' }).filter(visible).first().waitFor();
+      await ravi.waitForTimeout(500);
+      await snap('inbox-wide');
+      const rows = see(/^inbox\.row-(?!unread|menu)/);
+      const first = rows.filter({ hasText: project }).first();
+      // The same gutter and group as My Tasks; the filter does not stretch.
+      const filter = await see('inbox.filter-all').locator('..').boundingBox();
+      assert.ok(filter.width <= 420, `the filter is ${filter.width} px wide`);
+      const row = await first.boundingBox();
+      assert.ok(Math.abs(row.x - filter.x) <= 1, `row at ${row.x}, filter at ${filter.x}`);
+      // The project has its own column.
+      const column = await first.getByText(project, { exact: true }).last().boundingBox();
+      assert.ok(column.x > row.x + row.width / 2, `project at ${column.x}`);
+
+      const unread = async () => (await first.getAttribute('aria-label')).startsWith('Unread');
+      const was = await unread();
+      await first.click({ button: 'right' });
+      await see('inbox.menu-read').click();
+      await ravi.getByRole('dialog').waitFor({ state: 'detached' });
+      await ravi.waitForTimeout(500);
+      assert.equal(await unread(), !was, 'the row menu changes read and unread');
+
+      await see('inbox.more').click();
+      await see('inbox.mark-all-read').waitFor();
+      await ravi.waitForTimeout(300);
+      await snap('inbox-menu');
+      await see('inbox.settings').click();
+      await see('notifications.screen').waitFor();
+      await ravi.goto(`${server.url}/inbox`);
+      await first.waitFor();
+
+      await see('inbox.filter-mentions').click();
+      await first.waitFor({ state: 'detached' });
+      await see('inbox.filter-all').click();
+      await first.waitFor();
+
+      await theirs.setOffline(true);
+      await ravi.getByText('Offline · Changes are saved on this phone').filter(visible).waitFor();
+      assert.ok(await first.isVisible(), 'the saved rows stay');
+      // Hundreds of rows when test user 2 has never read any: the browser needs seconds to store that.
+      const dots = see(/^inbox\.row-unread-/);
+      assert.ok((await dots.count()) > 0, 'something is unread');
+      await see('inbox.mark-all-read-button').click();
+      await dots.first().waitFor({ state: 'detached', timeout: 60_000 });
+      assert.ok(await see('inbox.mark-all-read-button').isDisabled(), 'nothing left to mark');
+      await snap('inbox-offline');
+      await theirs.setOffline(false);
+      await ravi
+        .getByText(/^Offline/)
+        .filter(visible)
+        .waitFor({ state: 'detached' });
+      // Another browser has it from the server.
+      const other = await browser.newContext({ viewport: VIEWPORTS.wide, locale: 'en-GB' });
+      try {
+        await ravi.waitForTimeout(5000);
+        const elsewhere = await signIn(other, server.url, 2);
+        await elsewhere.goto(`${server.url}/inbox`);
+        await elsewhere.getByText(project).filter(visible).first().waitFor({ timeout: 20_000 });
+        assert.equal(
+          await elsewhere.getByTestId(/^inbox\.row-unread-/).count(),
+          0,
+          'saved as read',
+        );
+      } finally {
+        await other.close();
+      }
+
+      await ravi.setViewportSize(VIEWPORTS.narrow);
+      await ravi.waitForTimeout(500);
+      assert.equal(await see('inbox.mark-all-read-button').count(), 0);
+      await snap('inbox-narrow');
+    } catch (error) {
+      await snap('FAILED-inbox');
+      throw error;
+    } finally {
+      await theirs.close();
+    }
+  });
+  await step('an Inbox that cannot load says so; Try again brings it (KD-104)', async () => {
+    const other = await browser.newContext({ viewport: VIEWPORTS.narrow, locale: 'en-GB' });
+    other.setDefaultTimeout(20_000);
+    const fail = await failInbox(other);
+    const ravi = await signIn(other, server.url, 2);
+    const see = (testId) => ravi.getByTestId(testId).filter(visible);
+    try {
+      await ravi.goto(`${server.url}/inbox`);
+      await see('inbox.skeleton').waitFor();
+      await see('inbox.cant-load').waitFor({ timeout: 45_000 });
+      await ravi.screenshot({ path: path.join(out, 'inbox-failed.png') });
+      for (const words of [/caught up/, /Nothing here yet/, /That's everything/])
+        assert.equal(await ravi.getByText(words).count(), 0, `${words} after a failed load`);
+      await fail.release();
+      await see('inbox.retry').click();
+      await see(/^inbox\.row-(?!unread|menu)/)
+        .first()
+        .waitFor();
+    } catch (error) {
+      await ravi.screenshot({ path: path.join(out, 'FAILED-inbox-failed.png') });
+      throw error;
+    } finally {
+      await other.close();
+    }
+  });
   await step('narrow window: bottom bar and sheet', async () => {
     await page.setViewportSize(VIEWPORTS.narrow);
     await page.waitForTimeout(500);

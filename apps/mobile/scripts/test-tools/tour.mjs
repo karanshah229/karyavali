@@ -10,6 +10,7 @@ import { createWriteStream, mkdirSync, readdirSync, writeFileSync } from 'node:f
 import { join } from 'node:path';
 
 import { adbBin, maestroDir } from './adb.mjs';
+import { fillInbox } from './inbox.mjs';
 import { runMaestro } from './maestro.mjs';
 
 export const STEPS_DIR = join(maestroDir, 'tour', 'steps');
@@ -93,7 +94,10 @@ export const SCREEN_IDS = {
   fields: 'fields.screen',
   rules: 'rules.screen',
   'edit-rule': 'edit-rule.screen',
+  // KD-104: with sample rows (test-tools/inbox.mjs); its menu; older rows.
   inbox: 'inbox.screen',
+  'inbox-menu': 'inbox.settings',
+  'inbox-older': 'inbox.screen',
   notifications: 'notifications.screen',
   'import-export': 'import-export.screen',
   groups: 'groups.screen',
@@ -161,15 +165,19 @@ export async function runTour({ adb, device, outDir, label = '', onScreen, only 
     { stdio: ['ignore', 'pipe', 'ignore'] },
   );
   logcat.stdout.pipe(createWriteStream(join(outDir, 'logcat.txt')));
+  const inbox = { clear: null };
   try {
-    return await tourSteps({ adb, device, outDir, label, onScreen, only });
+    return await tourSteps({ adb, device, outDir, label, onScreen, only, inbox });
   } finally {
+    await inbox
+      .clear?.()
+      .catch((e) => console.warn(`[tour] sample Inbox not cleared: ${e.message}`));
     await new Promise((r) => setTimeout(r, 1000));
     logcat.kill();
   }
 }
 
-async function tourSteps({ adb, device, outDir, label, onScreen, only }) {
+async function tourSteps({ adb, device, outDir, label, onScreen, only, inbox }) {
   const results = [];
   // KV_TOUR_STEPS=a,b runs only those steps (each must start from any screen, e.g. a new step).
   const steps = listSteps(
@@ -183,6 +191,12 @@ async function tourSteps({ adb, device, outDir, label, onScreen, only }) {
       results.push({ name: step.name, status: 'not run' });
       continue;
     }
+    // Without credentials the tour goes on with the rows that are there.
+    if (/^inbox/.test(step.name) && !inbox.clear)
+      inbox.clear = await fillInbox(4).catch((e) => {
+        console.warn(`[tour] Inbox not filled: ${e.message}`);
+        return null;
+      });
     process.stdout.write(`[tour${label ? ` ${label}` : ''}] ${step.name} … `);
     const r = await runMaestro({
       device,

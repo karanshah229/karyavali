@@ -1509,10 +1509,11 @@ Entry points: Inbox tab; tapping a push (opens the Inbox tab with the target pus
 |---|---|---|---|
 | Header | Large title | "Inbox" | — |
 | Header | Subtitle line | Empty, or the offline line | 9.7 |
-| Header trailing | ⋯ menu | Label "More" | "Mark all as read". Hidden when nothing is unread |
-| Filter | Segmented control | "All" · "Mentions" | Mentions = mentions of you and replies to your comments. Remembered per device |
-| Card (conditional) | Notifications-off row | "Notifications are off. You'll only see updates here." · "Turn on" · close "×" | Shown when the system permission is off or was never asked. "Turn on" runs the priming flow (F6). "×" hides it for 30 days |
-| List | Day sections | "Today", "Yesterday", then "Mon 1 Dec" (year when not this year) | Sticky uppercase headers as in T1 |
+| Header trailing | ⋯ menu | Label "More" | Always there (KD-104): "Mark all as read" (dimmed when nothing is unread) and "Notification settings" (P7) |
+| Filter | Segmented control | "All" · "Mentions" | Mentions = mentions of you and replies to your comments. Remembered per device. Stays above the list, like the bar of My Tasks; at most 420 wide |
+| Beside the filter | Button, from 600 wide | "Mark all as read" | As in ⋯; dimmed when nothing is unread, absent when there are no rows |
+| Card (conditional) | Notifications-off row | "Notifications are off" · "Turn on" · close "×", in one line (at large text the button goes under the text) | Shown when the system permission is off or was never asked. "Turn on" runs the priming flow (F6). "×" hides it for 30 days |
+| List | Day sections | "Today", "Yesterday", then "Mon 1 Dec" (year when not this year) | The sticky headers of T1, without a count; the rows of a day are one rounded group with inset hairlines |
 | List | Rows | See row anatomy | Paginated, 50 at a time, the next page loads on scroll |
 | List end | Footnote | "That's everything." | Only after the last page |
 
@@ -1520,11 +1521,12 @@ Entry points: Inbox tab; tapping a push (opens the Inbox tab with the target pus
 
 | Region | Content |
 |---|---|
-| Leading gutter (16 pt) | Unread dot, 8 pt, `--primary`. Absent when read |
-| Avatar | Actor, 40 pt. Grouped rows with 2+ actors: two 28 pt avatars overlapped. System events (reminder, number change): a 40 pt tinted icon tile (bell, phone) |
-| Sentence | 16.3 Inbox sentences, `subhead` 15/20. Names and task titles are bold. Unread rows: the whole sentence in `--foreground` semibold. Read rows: regular weight, non-bold words in `--muted-foreground` |
-| Excerpt (comments, mentions, replies) | The comment's first 2 lines in quotes, `footnote`, muted. Mentions show as "@Name". Plain text: markdown syntax stripped (KD-29) |
-| Meta line | Project colour dot + project name · relative time ("2m", "3h", "Yesterday", "Mon", "3 Dec") |
+| Picture | The latest actor, 40 pt, with a 16 pt icon of what they did in the corner (RFC KD-104, 3.4). When no person did it (a rule, an import, a reminder, a summary, a kind this version does not know): a 40 pt tinted icon tile |
+| Sentence | 16.3 Inbox sentences, `body` 16. Unread rows: names and task titles semibold, the rest regular. Read rows: all regular, the words around the names in `--muted-foreground`. A name longer than 60 characters is cut with "…" in the sentence, never in the screen-reader label |
+| Trailing | Relative time ("2m", "3h", "Yesterday", "Mon", "3 Dec"), then the unread dot, 8 pt, `--primary`. Its place stays empty when read |
+| Older daily summaries | Every summary but the newest is one grey line: a small sun, the sentence, the time. It keeps its dot while it is unread |
+| Excerpt (comments, mentions, replies) | The comment's first 2 lines in quotes (1 line in a wide window), `footnote`, muted. Mentions show as "@Name". Plain text: markdown syntax stripped (KD-29) |
+| Meta line | Project name, one line. Wide window (from 768): project and time are columns of their own. Large text (from 130%): "2m · Home setup", and only the dot stays at the end |
 
 **Grouping.** Unread items about the same task on the same day merge into one row:
 - Same type: "**Amit** and 2 others commented on **Buy router**". Excerpt = the latest comment.
@@ -1538,16 +1540,17 @@ Entry points: Inbox tab; tapping a push (opens the Inbox tab with the target pus
 |---|---|
 | Tap row | Marks the row read and pushes the target inside the Inbox stack: task items → T3 (comment items open the Comments segment, scroll to that comment and highlight it with `--primary` 8% for 1 s); "added to project" → J3; number change → P8; removed from project → T3/J3 unavailable state (9.6) |
 | Leading swipe | "Read" / "Unread" (toggles) |
-| Long-press | Menu: "Mark as read" / "Mark as unread", "Open project" (only if you are a member) |
-| Pull to refresh | Not used (data is live) |
+| Long-press; on the web also right-click or the menu key | Menu: "Mark as read" / "Mark as unread", "Open project" (only if you are a member) |
+| Pull to refresh | As in T1 (KD-74) |
 | Tap Inbox tab while on it | Scroll to top, then pop to root |
 
 There is no delete. Rows stay; old ones page in on scroll (retention is forever, decisions-log open 4).
 
 | State | Shows |
 |---|---|
-| Loading first time | 5 skeleton rows; after 10 s "Still loading…" |
-| Empty (All) | Empty state, tray icon: "You're all caught up" / "Assignments, mentions and comments on your tasks show up here." No button |
+| Loading first time | 5 skeleton rows in a group, under the filter; after 10 s "Still loading…". Also while nothing is stored here and the server has not answered |
+| Could not load (KD-104) | No rows, and the server never said that there are none: "Can't load your Inbox yet" / "Check your internet connection. It opens by itself once it loads." / "Try again". With saved rows: those rows, without "That's everything." |
+| Empty (All) | Only when the server said so. Empty state, tray icon: "Nothing here yet" / "Assignments, mentions and comments on your tasks show up here." No button |
 | Empty (Mentions) | "No mentions yet" / "When someone @mentions you or replies to you, it shows up here." |
 | Offline | List from cache; subtitle offline line; "Mark as read" works and syncs later |
 | Target gone | Task deleted → 9.6 deleted state. Access lost → "This task isn't available" / "It was removed or you no longer have access." / "Go to Inbox" |
@@ -1556,7 +1559,7 @@ Platform: rows sit in inset rounded groups on both platforms (O1, §15); highlig
 
 Accessibility: each row is one element. Label: "Unread. Karan assigned you Buy router. Home setup. 2 minutes ago." Actions: "Mark as read" / "Mark as unread", "Open project". Day headers are headings. Filter is a segmented control with selected state. When new items arrive while the Inbox is on screen, nothing is announced (the badge is enough); the list does not jump: a pill "New updates" appears at the top if the user has scrolled, tap scrolls up.
 
-testIDs: `inbox.screen`, `inbox.more`, `inbox.mark-all-read`, `inbox.filter-{all|mentions}`, `inbox.notifications-off`, `inbox.notifications-turn-on`, `inbox.notifications-dismiss`, `inbox.section-{dayKey}`, `inbox.row-{groupKey}`, `inbox.row-unread-{groupKey}` (the dot), `inbox.new-updates`, `inbox.skeleton`, `inbox.empty-title`, `inbox.end`.
+testIDs: `inbox.screen`, `inbox.more`, `inbox.mark-all-read`, `inbox.mark-all-read-button`, `inbox.settings`, `inbox.cant-load`, `inbox.retry`, `inbox.filter-{all|mentions}`, `inbox.notifications-off`, `inbox.notifications-turn-on`, `inbox.notifications-dismiss`, `inbox.section-{dayKey}`, `inbox.row-{groupKey}`, `inbox.row-unread-{groupKey}` (the dot), `inbox.new-updates`, `inbox.skeleton`, `inbox.empty-title`, `inbox.end`.
 
 ### 12.4 T3 Task detail: M2 changes
 

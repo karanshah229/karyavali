@@ -8,7 +8,7 @@ export const de: Translation<InboxStrings> = {
   more: 'Mehr',
   markAllRead: 'Alle als gelesen markieren',
   filter: { all: 'Alle', mentions: 'Erwähnungen', label: 'Zeigen' },
-  notificationsOff: 'Mitteilungen sind aus. Neuigkeiten siehst du nur hier.',
+  notificationsOff: 'Mitteilungen sind aus',
   turnOn: 'Einschalten',
   dismissLabel: '30 Tage ausblenden',
   newUpdates: 'Neuigkeiten',
@@ -16,8 +16,12 @@ export const de: Translation<InboxStrings> = {
   loading: 'Eingang wird geladen',
   stillLoading: 'Lädt noch…',
   emptyAll: {
-    title: 'Alles erledigt',
+    title: 'Hier ist noch nichts',
     body: 'Zuweisungen, Erwähnungen und Kommentare zu deinen Aufgaben erscheinen hier.',
+  },
+  cantLoad: {
+    title: 'Dein Eingang lässt sich noch nicht laden',
+    body: 'Prüfe deine Internetverbindung. Er öffnet sich von selbst, sobald er geladen ist.',
   },
   emptyMentions: {
     title: 'Noch keine Erwähnungen',

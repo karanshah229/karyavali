@@ -8,7 +8,7 @@ export const hi: Translation<InboxStrings> = {
   more: 'और',
   markAllRead: 'सब पढ़ा हुआ करें',
   filter: { all: 'सभी', mentions: 'ज़िक्र', label: 'दिखाएँ' },
-  notificationsOff: 'सूचनाएँ बंद हैं। अपडेट सिर्फ़ यहाँ दिखेंगे।',
+  notificationsOff: 'सूचनाएँ बंद हैं',
   turnOn: 'चालू करें',
   dismissLabel: '30 दिन के लिए छिपाएँ',
   newUpdates: 'नए अपडेट',
@@ -16,8 +16,12 @@ export const hi: Translation<InboxStrings> = {
   loading: 'इनबॉक्स लोड हो रहा है',
   stillLoading: 'अभी लोड हो रहा है…',
   emptyAll: {
-    title: 'सब देख लिया',
+    title: 'अभी यहाँ कुछ नहीं',
     body: 'आपके कामों पर सौंपना, ज़िक्र और टिप्पणियाँ यहाँ दिखेंगी।',
+  },
+  cantLoad: {
+    title: 'आपका इनबॉक्स अभी लोड नहीं हो पा रहा',
+    body: 'अपना इंटरनेट कनेक्शन जाँचें। लोड होते ही यह अपने-आप खुल जाएगा।',
   },
   emptyMentions: {
     title: 'अभी कोई ज़िक्र नहीं',

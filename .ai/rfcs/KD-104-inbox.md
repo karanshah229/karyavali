@@ -1,6 +1,6 @@
 # KD-104 · A new Inbox
 
-**Task:** KD-104 · **Status:** Approved · **Started:** 2027-01-01 · **PR:** #140 · **Approved:** 2027-01-01
+**Task:** KD-104 · **Status:** In progress · **Started:** 2027-01-01 · **PR:** #140 · **Approved:** 2027-01-01
 
 Status values: Draft, In review, Approved, In progress, Done, Dropped.
 
@@ -250,7 +250,7 @@ Approved by the owner on 2027-01-01 with the defaults of section 6.
 
 | Slice | Task | Status | Released |
 |---|---|---|---|
-| 1 | | Not started | |
+| 1 | | Built, PR pending | |
 | 2 | | Not started | |
 | 3 | | Not started | |
 | 4 | | Not started | |
@@ -261,3 +261,4 @@ Approved by the owner on 2027-01-01 with the defaults of section 6.
 
 - 2027-01-01 · Draft opened.
 - 2027-01-01 · Approved with the defaults.
+- 2027-01-01 · Slice 1 built; the calls made are in the decisions log.

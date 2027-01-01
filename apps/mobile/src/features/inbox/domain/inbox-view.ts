@@ -86,6 +86,26 @@ export function segmentsOf(template: string, vars: Record<string, string | numbe
   return out.filter((s) => s.text.length > 0);
 }
 
+/** Longest name inside a visible sentence (KD-104); screen readers get the whole name. */
+export const NAME_LIMIT = 60;
+
+/** A long name cut between words where it can, with "…". */
+export function clipName(name: string): string {
+  const chars = Array.from(name);
+  if (chars.length <= NAME_LIMIT) return name;
+  const cut = chars.slice(0, NAME_LIMIT - 1).join('');
+  const space = cut.lastIndexOf(' ');
+  return `${(space > cut.length * 0.7 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+/**
+ * The sentence with its names cut to `NAME_LIMIT`, so a 500-character title neither fills the
+ * screen nor pushes out what happened ("… to Done").
+ */
+export function clipNames(segments: readonly Segment[]): Segment[] {
+  return segments.map((s) => (s.bold ? { ...s, text: clipName(s.text) } : s));
+}
+
 export const plainText = (segments: readonly Segment[]) => segments.map((s) => s.text).join('');
 
 export type NameOf = (personId: string) => string;
@@ -113,7 +133,7 @@ export function eventSegments(
   const S = IS.sentences;
   // M4: assignments, moves and completions made by a rule name the rule, not a person.
   if (meta.ruleName && !actorId) {
-    const rule = meta.ruleName;
+    const rule = clipName(meta.ruleName);
     if (type === 'assigned') return segmentsOf(S.assigned_by_rule, { rule, task });
     if (type === 'completed') return segmentsOf(S.completed_by_rule, { rule, task });
     if (type === 'status_moved')
@@ -197,7 +217,7 @@ export function eventSegments(
       return segmentsOf(S.daily_summary, { name: S.yourDay, counts: dailyCounts(meta) });
     case 'rule_paused':
       return segmentsOf(S.rule_paused, {
-        rule: meta.ruleName || S.aRule,
+        rule: meta.ruleName ? clipName(meta.ruleName) : S.aRule,
         project,
         // The label is only the removed thing's name: build the reason from code + label.
         reason:
@@ -348,9 +368,8 @@ export function rowExcerpt(item: InboxDoc, ctx: SentenceContext): string | null 
   const excerpt = item.excerpt ? commentExcerptText(item.excerpt) : null;
   if (item.count > 1 && types.length > 1 && item.last) {
     if (item.last.type === 'commented' && excerpt) return `“${excerpt}”`;
-    return plainText(
-      eventSegments(item.last.type, item.last.actorId, { ...item.meta, ...item.last.meta }, ctx),
-    );
+    const meta = { ...item.meta, ...item.last.meta };
+    return plainText(clipNames(eventSegments(item.last.type, item.last.actorId, meta, ctx)));
   }
   return excerpt ? `“${excerpt}”` : null;
 }
@@ -363,21 +382,100 @@ function commentExcerptText(excerpt: string): string {
   return stripMarkdown(excerpt).replace(/\s+/g, ' ').trim();
 }
 
-/** Actors to show: two overlapped avatars for grouped rows with 2+ people, else one. */
-export function rowActors(item: InboxDoc): string[] {
-  if (item.type === 'person_joined' && item.meta.personId) return [item.meta.personId];
-  return item.actorIds.slice(0, item.actorIds.length > 1 ? 2 : 1);
+/** What kind of thing happened (KD-104, RFC 3.4): a small icon on the avatar, or the tile. */
+export type KindIcon =
+  | 'approval'
+  | 'bell'
+  | 'mention'
+  | 'reply'
+  | 'assigned'
+  | 'person'
+  | 'undo'
+  | 'rule'
+  | 'file'
+  | 'phone'
+  | 'comment'
+  | 'move'
+  | 'check'
+  | 'folder'
+  | 'linked'
+  | 'sun';
+
+const KIND_ICONS: Readonly<Record<InboxType, KindIcon>> = {
+  approval_asked: 'approval',
+  approval_asked_tasks: 'approval',
+  approver_changed: 'approval',
+  nudged: 'bell',
+  nudged_tasks: 'bell',
+  mentioned: 'mention',
+  replied: 'reply',
+  assigned: 'assigned',
+  assigned_tasks: 'assigned',
+  import_assigned: 'assigned',
+  sent_back: 'undo',
+  rule_paused: 'rule',
+  import_stopped: 'file',
+  import_done: 'file',
+  number_changed: 'phone',
+  due_reminder: 'bell',
+  commented: 'comment',
+  status_moved: 'move',
+  status_moved_tasks: 'move',
+  completed: 'check',
+  completed_tasks: 'check',
+  bulk_job_done: 'check',
+  unassigned: 'person',
+  unassigned_tasks: 'person',
+  unassigned_self: 'person',
+  unassigned_self_tasks: 'person',
+  moved_project: 'folder',
+  moved_tasks: 'folder',
+  mirror_frozen: 'linked',
+  added_to_project: 'person',
+  role_changed: 'person',
+  removed_from_project: 'person',
+  member_left: 'person',
+  owner_transferred: 'person',
+  person_joined: 'person',
+  daily_summary: 'sun',
+};
+
+/** Rows from the app itself: an icon tile, also where the row names a person. */
+const APP_TYPES: readonly InboxType[] = [
+  'daily_summary',
+  'due_reminder',
+  'number_changed',
+  'rule_paused',
+  'import_done',
+  'import_stopped',
+  'bulk_job_done',
+];
+
+/**
+ * The picture of a row: the latest person with the icon of what they did, or an icon tile
+ * (`actorId` null) when no person did it (a rule, an import, the app, a kind newer than this build).
+ */
+export function rowPicture(item: Pick<InboxDoc, 'type' | 'actorIds' | 'meta' | 'last'>): {
+  actorId: string | null;
+  icon: KindIcon;
+} {
+  const type = item.last?.type ?? item.type;
+  const icon = KIND_ICONS[type] as KindIcon | undefined;
+  if (!icon) return { actorId: null, icon: 'bell' };
+  if (APP_TYPES.includes(type)) return { actorId: null, icon };
+  const actorId =
+    (type === 'person_joined' ? item.meta.personId : null) ??
+    item.last?.actorId ??
+    item.actorIds[0] ??
+    null;
+  if (!actorId && item.meta.ruleName) return { actorId, icon: 'rule' };
+  return { actorId, icon };
 }
 
-/** System rows show an icon tile instead of an avatar. */
-export function systemIcon(
-  item: Pick<InboxDoc, 'type'> & { meta?: Pick<InboxDoc['meta'], 'jobAction'> },
-): 'bell' | 'phone' | 'sun' | 'move' | 'copy' | 'link' | null {
-  if (item.type === 'bulk_job_done') return item.meta?.jobAction ?? 'move';
-  if (item.type === 'daily_summary') return 'sun';
-  if (item.type === 'due_reminder') return 'bell';
-  if (item.type === 'number_changed') return 'phone';
-  return null;
+/** Daily summaries older than the newest one: one grey line each (KD-104). `items`: newest first. */
+export function olderSummaryIds(items: readonly Pick<InboxDoc, 'id' | 'type'>[]): Set<string> {
+  const ids = items.filter((i) => i.type === 'daily_summary').map((i) => i.id);
+  return new Set(ids.slice(1));
 }
 
 // ---------- targets ----------

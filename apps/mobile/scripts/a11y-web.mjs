@@ -3,7 +3,8 @@
  * Accessibility check of the web app: axe-core (WCAG 2.2 A and AA) on every main screen and open
  * sheet, in light and dark, wide and narrow (also --sizes tablet,zoomed). No page may
  * scroll sideways. karyavali-dev only, test user 4 (the screen tour's
- * account, with the "Tour board" fixture).
+ * account, with the "Tour board" fixture). The Inbox screens get sample rows, which are deleted
+ * again (test-tools/inbox.mjs: needs Application Default Credentials and `npm ci` in functions).
  *
  *   npm run build:web && npm run a11y:web
  *   npm run a11y:web -- --url https://karyavali-dev.web.app     a deployed site
@@ -17,7 +18,9 @@ import path from 'node:path';
 
 import { AxeBuilder } from '@axe-core/playwright';
 
+import { fillInbox, FIRST_SAMPLE_ROW } from './test-tools/inbox.mjs';
 import {
+  failInbox,
   launch,
   mobileRoot,
   passSetup,
@@ -148,6 +151,14 @@ const previewPhoto = (more) => async (page) => {
   await more?.(page);
 };
 
+/** KD-104: the Inbox with the sample rows. */
+const filledInbox = async (page) => {
+  await route('/inbox')(page);
+  // The browser remembers the filter of the screen before.
+  await page.getByTestId('inbox.filter-all').filter({ visible: true }).click();
+  await page.getByTestId(FIRST_SAMPLE_ROW).filter({ visible: true }).waitFor();
+};
+
 const SCREENS = {
   'my-tasks': myTasksView('List'),
   'my-tasks-filter': then(myTasks, /^Filter/),
@@ -182,7 +193,23 @@ const SCREENS = {
   'search-filter': then(route('/search'), /^Filter/),
   'search-filter-project': projectChoices(route('/search')),
   'search-sort': then(route('/search'), /^Sort/),
-  inbox: route('/inbox'),
+  // KD-104: filled; further down (older summaries, a long name); its menu; the other filter.
+  inbox: filledInbox,
+  'inbox-older': async (page) => {
+    await filledInbox(page);
+    await page
+      .getByTestId('inbox.row-sample-10')
+      .filter({ visible: true })
+      .scrollIntoViewIfNeeded();
+    await page.mouse.move(page.viewportSize().width / 2, page.viewportSize().height / 2);
+    await page.mouse.wheel(0, 250);
+  },
+  'inbox-menu': then(filledInbox, 'More'),
+  'inbox-mentions': async (page) => {
+    await filledInbox(page);
+    await page.getByTestId('inbox.filter-mentions').filter({ visible: true }).click();
+    await page.getByTestId('inbox.row-sample-01').filter({ visible: true }).waitFor();
+  },
   settings: route('/profile'),
   // KD-94: who approves in everything you own.
   'account-approver': then(route('/profile'), /^Approver/),
@@ -335,6 +362,21 @@ const SCREENS = {
   'setup-notifications': setup('notifications'),
 };
 
+/** KD-104: the Inbox of someone whose first load fails, in a browser that has nothing saved. */
+const FAILING = {
+  'inbox-loading': async (page) => {
+    await route('/inbox')(page);
+    await page.getByTestId('inbox.skeleton').filter({ visible: true }).waitFor();
+  },
+  'inbox-failed': async (page) => {
+    await route('/inbox')(page);
+    await page
+      .getByTestId('inbox.cant-load')
+      .filter({ visible: true })
+      .waitFor({ timeout: 45_000 });
+  },
+};
+
 const server = opt('url') ? { url: opt('url'), close() {} } : await serveDist();
 const out = path.join(mobileRoot, 'web-artifacts', 'a11y');
 rmSync(out, { recursive: true, force: true });
@@ -343,6 +385,7 @@ const browser = await launch();
 const findings = [];
 const failures = [];
 let checked = 0;
+let clearInbox;
 
 async function check(page, screen, theme, size) {
   // A page just loaded is empty until the session is known, which can take longer than the wait below.
@@ -398,6 +441,34 @@ try {
     }
   await guest.close();
 
+  const wants = (screen) => !only || only.includes(screen);
+  if (Object.keys(SCREENS).some((s) => /^inbox/.test(s) && wants(s)))
+    clearInbox = await fillInbox(4);
+  const visit = async (page, screen, open, theme, size) => {
+    try {
+      await open(page);
+      await check(page, screen, theme, size);
+    } catch (error) {
+      failures.push(`${screen} (${theme}, ${size}): ${error.message.split('\n')[0]}`);
+      await page.screenshot({ path: path.join(out, `FAILED-${screen}-${theme}-${size}.png`) });
+    }
+  };
+  if (Object.keys(FAILING).some(wants)) {
+    const other = await browser.newContext({ viewport: VIEWPORTS.wide, locale: 'en-GB' });
+    other.setDefaultTimeout(20_000);
+    await failInbox(other);
+    const failing = await signIn(other, server.url, 4);
+    failing.kv = { url: server.url };
+    for (const theme of themes)
+      for (const size of sizes) {
+        await failing.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+        await failing.setViewportSize(VIEWPORTS[size]);
+        for (const [screen, open] of Object.entries(FAILING))
+          if (wants(screen)) await visit(failing, screen, open, theme, size);
+      }
+    await other.close();
+  }
+
   const page = await signIn(context, server.url, 4);
   await page.getByRole('link', { name: 'Projects' }).click();
   // The newest: every full run of the tour's data steps leaves one.
@@ -417,18 +488,12 @@ try {
       await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
       await page.setViewportSize(VIEWPORTS[size]);
       for (const [screen, open] of Object.entries(SCREENS)) {
-        if (only && !only.includes(screen)) continue;
-        try {
-          await open(page);
-          await check(page, screen, theme, size);
-        } catch (error) {
-          failures.push(`${screen} (${theme}, ${size}): ${error.message.split('\n')[0]}`);
-          await page.screenshot({ path: path.join(out, `FAILED-${screen}-${theme}-${size}.png`) });
-        }
+        if (wants(screen)) await visit(page, screen, open, theme, size);
       }
       if (await page.getByTestId('setup.screen').isVisible()) await passSetup(page);
     }
 } finally {
+  await clearInbox?.();
   await browser.close();
   server.close();
 }

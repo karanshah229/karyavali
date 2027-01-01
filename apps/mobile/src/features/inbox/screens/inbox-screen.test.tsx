@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must use require. */
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import * as React from 'react';
 
 import type { InboxType } from '@karyavali/shared';
@@ -15,6 +15,20 @@ import { useInboxUi } from '../stores/inbox-ui';
 import type { InboxDoc } from '../domain/inbox-view';
 
 const mockPush = jest.fn();
+const mockRefresh = jest.fn();
+let mockOnline = true;
+// Usual text size (jest's own default is 200%).
+let mockWidth = 390;
+const mockFontScale = 1;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: mockWidth, height: 800, scale: 2, fontScale: mockFontScale }),
+}));
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  default: { View: require('react-native').View },
+  useAnimatedStyle: () => ({}),
+}));
 jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
   const { View } = require('react-native');
   return {
@@ -29,6 +43,12 @@ jest.mock('@/components/ui/sheet-queue', () => ({
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
   Stack: { Screen: require('@/features/tasks/__fixtures__/stubs').StackScreenStub },
+}));
+jest.mock('@/data/refresh', () => ({ refreshFromServer: (pid: string) => mockRefresh(pid) }));
+jest.mock('@/components/ui/toast', () => ({ toast: jest.fn() }));
+jest.mock('@/hooks/use-network', () => ({
+  useIsOnline: () => mockOnline,
+  isOnlineNow: async () => mockOnline,
 }));
 jest.mock('@/data/queries', () => ({
   useAllProjects: () => ({
@@ -90,8 +110,17 @@ function row(id: string, type: InboxType, read = false): InboxDoc {
   };
 }
 
-async function setup(rows: InboxDoc[]) {
-  m.useInbox.mockReturnValue({ data: rows, loading: false, error: null, hasMore: false });
+type State = ReturnType<typeof inboxData.useInbox>;
+
+async function setup(rows: InboxDoc[], state: Partial<State> = {}) {
+  m.useInbox.mockReturnValue({
+    data: rows,
+    loading: false,
+    error: null,
+    answered: true,
+    hasMore: false,
+    ...state,
+  });
   const unread = rows.filter((r) => r.readAt == null);
   m.useUnreadInbox.mockReturnValue({ data: unread, loading: false, error: null });
   return render(<InboxScreen />);
@@ -99,6 +128,9 @@ async function setup(rows: InboxDoc[]) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockOnline = true;
+  mockWidth = 390;
+  mockRefresh.mockResolvedValue(undefined);
   useAuthStore.setState({ pid: 'me' });
   useInboxUi.setState({ filter: 'all' });
   useNotifyLocal.setState({ permission: 'granted', primingShown: { inbox: true }, priming: null });
@@ -133,13 +165,115 @@ describe('InboxScreen (I1)', () => {
     expect(m.markAllRead).toHaveBeenCalledWith(['a', 'b']);
   });
 
-  it('hides ⋯ when nothing is unread and shows the empty states', async () => {
+  it('always has ⋯: nothing to mark when all is read, and the notification settings', async () => {
+    await setup([row('a', 'assigned', true)]);
+    await fireEvent.press(screen.getByTestId(TestIds.inbox.more));
+    const readAll = screen.getByTestId(TestIds.inbox.markAllRead);
+    expect(readAll.props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(readAll);
+    expect(m.markAllRead).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId(TestIds.inbox.settings));
+    expect(mockPush).toHaveBeenCalledWith('/profile/notifications');
+  });
+
+  it('from 600 wide "Mark all as read" is also a button, when there are rows', async () => {
+    const button = () => screen.queryByTestId(TestIds.inbox.markAllReadButton);
+    await setup([row('a', 'assigned')]);
+    expect(button()).toBeNull();
+    mockWidth = 700;
+    await setup([row('a', 'assigned')]);
+    await fireEvent.press(button()!);
+    expect(m.markAllRead).toHaveBeenCalledWith(['a']);
     await setup([]);
-    expect(screen.queryByTestId(TestIds.inbox.more)).toBeNull();
-    expect(screen.getByText("You're all caught up")).toBeTruthy();
-    useInboxUi.setState({ filter: 'mentions' });
+    expect(button()).toBeNull();
+  });
+
+  it('asks the chosen filter, and says when it has nothing', async () => {
     await setup([]);
+    expect(m.useInbox).toHaveBeenLastCalledWith('all', 1);
+    expect(screen.getByText('Nothing here yet')).toBeTruthy();
+    expect(screen.getByTestId(TestIds.inbox.more)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId(TestIds.inbox.filter('mentions')));
+    expect(m.useInbox).toHaveBeenLastCalledWith('mentions', 1);
     expect(screen.getByText('No mentions yet')).toBeTruthy();
+    expect(screen.queryByTestId(TestIds.inbox.end)).toBeNull();
+  });
+
+  /** Nothing that says there is no news. */
+  const notEmpty = () => {
+    for (const text of ["You're all caught up", 'Nothing here yet', 'No mentions yet'])
+      expect(screen.queryByText(text)).toBeNull();
+    expect(screen.queryByTestId(TestIds.inbox.end)).toBeNull();
+  };
+
+  it('shows placeholders while loading, with the filter and ⋯ in place', async () => {
+    jest.useFakeTimers();
+    await setup([], { loading: true, answered: false });
+    expect(screen.getByTestId(TestIds.inbox.skeleton)).toBeTruthy();
+    expect(screen.getByTestId(TestIds.inbox.filter('all'))).toBeTruthy();
+    expect(screen.getByTestId(TestIds.inbox.more)).toBeTruthy();
+    notEmpty();
+    expect(screen.queryByText('Still loading…')).toBeNull();
+    await act(async () => jest.advanceTimersByTime(10_000));
+    expect(screen.getByText('Still loading…')).toBeTruthy();
+    jest.useRealTimers();
+  });
+
+  it.each(['all', 'mentions'] as const)(
+    'a failed load (%s) says so, never that there is nothing; Try again asks the server',
+    async (filter) => {
+      jest.useFakeTimers();
+      useInboxUi.setState({ filter });
+      await setup([], { error: 'permission-denied', answered: false });
+      expect(screen.getByText("Can't load your Inbox yet")).toBeTruthy();
+      notEmpty();
+      await fireEvent.press(screen.getByTestId(TestIds.inbox.retry));
+      expect(mockRefresh).toHaveBeenCalledWith('me');
+      expect(screen.getByTestId(TestIds.inbox.skeleton)).toBeTruthy();
+      await act(async () => jest.advanceTimersByTimeAsync(1000));
+      // Still nothing: the message is back.
+      expect(screen.getByTestId(TestIds.inbox.cantLoad)).toBeTruthy();
+      jest.useRealTimers();
+    },
+  );
+
+  it('a failed load with saved rows shows those rows', async () => {
+    await setup([row('a', 'assigned')], { error: 'unavailable', answered: false });
+    expect(screen.getByTestId(TestIds.inbox.row('g-a'))).toBeTruthy();
+    expect(screen.queryByTestId(TestIds.inbox.cantLoad)).toBeNull();
+    // There may be more than what is saved here.
+    notEmpty();
+  });
+
+  it('offline: the offline line and the saved rows, which can be marked as read', async () => {
+    mockOnline = false;
+    await setup([row('a', 'assigned')], { answered: false });
+    expect(screen.getByText('Offline · Changes are saved on this phone')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId(TestIds.inbox.row('g-a')));
+    expect(m.setRead).toHaveBeenCalledWith('a', true);
+  });
+
+  it('groups each day, and folds older daily summaries into one line', async () => {
+    const summary = (id: string, daysAgo: number): InboxDoc => ({
+      ...row(id, 'daily_summary'),
+      projectId: null,
+      taskId: null,
+      actorIds: [],
+      excerpt: `Overdue: Rent ${id}`,
+      meta: { overdue: 1, digestTime: '08:00' },
+      createdAt: at(Date.now() - 60_000 - daysAgo * 86_400_000),
+    });
+    await setup([summary('new', 0), summary('old', 1), summary('older', 2)]);
+    expect(screen.getByText('Overdue: Rent new')).toBeTruthy();
+    for (const id of ['old', 'older']) {
+      expect(screen.queryByText(`Overdue: Rent ${id}`)).toBeNull();
+      const line = within(screen.getByTestId(TestIds.inbox.row(`g-${id}`)));
+      expect(line.getByText('Your day: 1 overdue').props.numberOfLines).toBe(1);
+      // Still unread, as in the number on the tab.
+      expect(line.getByTestId(TestIds.inbox.rowUnread(`g-${id}`))).toBeTruthy();
+    }
+    for (const title of ['Today', 'Yesterday'])
+      expect(screen.getByLabelText(title).props.role).toBe('heading');
   });
 
   it('shows the notifications-off row when permission is off', async () => {

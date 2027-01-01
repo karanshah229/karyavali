@@ -1,21 +1,24 @@
-import type { InboxMeta, InboxType } from '@karyavali/shared';
+import { INBOX_TYPES, type InboxMeta, type InboxType } from '@karyavali/shared';
 
 import {
+  clipName,
+  clipNames,
   dailyCounts,
   dayKey,
   eventSegments,
   daySections,
   dayTitle,
   matchesFilter,
+  NAME_LIMIT,
+  olderSummaryIds,
   plainText,
   relativeTime,
-  rowActors,
   rowExcerpt,
   rowLabel,
+  rowPicture,
   rowSegments,
   segmentsOf,
   spokenTime,
-  systemIcon,
   targetOf,
   unreadIds,
   type InboxDoc,
@@ -145,12 +148,72 @@ describe('sentences (16.3)', () => {
     expect(rowExcerpt(item({ type: 'mentioned', excerpt: '2 * 3 * 4' }), ctx)).toBe('“2 * 3 * 4”');
   });
 
-  it('picks actors and system tiles', () => {
-    expect(rowActors(item({ type: 'commented', actorIds: ['a', 'p', 'r'] }))).toEqual(['a', 'p']);
-    expect(rowActors(item({ type: 'assigned' }))).toEqual(['k']);
-    expect(systemIcon(item({ type: 'due_reminder' }))).toBe('bell');
-    expect(systemIcon(item({ type: 'number_changed' }))).toBe('phone');
-    expect(systemIcon(item({ type: 'assigned' }))).toBeNull();
+  it('pictures the latest person with what they did, or a tile when no person did it', () => {
+    const many = item({
+      type: 'commented',
+      actorIds: ['a', 'p', 'r'],
+      last: { type: 'commented', actorId: 'a', meta: {} },
+    });
+    expect(rowPicture(many)).toEqual({ actorId: 'a', icon: 'comment' });
+    expect(rowPicture(item({ type: 'assigned' }))).toEqual({ actorId: 'k', icon: 'assigned' });
+    const byRule = item({
+      type: 'assigned',
+      actorIds: [],
+      meta: { taskTitle: 'Buy milk', ruleName: 'Weekly shop' },
+      last: { type: 'assigned', actorId: null, meta: {} },
+    });
+    expect(rowPicture(byRule)).toEqual({ actorId: null, icon: 'rule' });
+    // The app's own rows, also where they know a person.
+    for (const [type, icon] of [
+      ['due_reminder', 'bell'],
+      ['number_changed', 'phone'],
+      ['daily_summary', 'sun'],
+      ['import_done', 'file'],
+      ['import_stopped', 'file'],
+      ['rule_paused', 'rule'],
+      ['bulk_job_done', 'check'],
+    ] as const)
+      expect(rowPicture(item({ type, meta: { personId: 'r' } }))).toEqual({ actorId: null, icon });
+    expect(rowPicture(item({ type: 'person_joined', meta: { personId: 'r' } }))).toEqual({
+      actorId: 'r',
+      icon: 'person',
+    });
+  });
+
+  it('has a picture for every kind, and a bell for one this version does not know', () => {
+    for (const type of INBOX_TYPES) expect(rowPicture(item({ type })).icon).toBeTruthy();
+    expect(rowPicture(item({ type: 'from_the_future' as InboxType }))).toEqual({
+      actorId: null,
+      icon: 'bell',
+    });
+  });
+
+  it('cuts long names, never what happened', () => {
+    const long = 'x'.repeat(500);
+    expect(clipName(long)).toHaveLength(NAME_LIMIT);
+    expect(clipName('Buy router')).toBe('Buy router');
+    expect(clipName(`${'word '.repeat(30)}`)).toMatch(/ word…$/);
+    const moved = item({
+      type: 'status_moved',
+      meta: { taskTitle: long },
+      last: { type: 'status_moved', actorId: 'a', meta: { statusName: 'Done' } },
+    });
+    const text = plainText(clipNames(rowSegments(moved, ctx)));
+    expect(text).toMatch(/^Amit moved x+… to Done$/);
+    expect(text.length).toBeLessThan(90);
+    const mixed = { ...moved, count: 2, types: ['commented', 'status_moved'] as InboxType[] };
+    expect(rowExcerpt(mixed, ctx)).toBe(text);
+  });
+
+  it('keeps only the newest daily summary full', () => {
+    const rows = [
+      item({ id: 'd3', type: 'daily_summary' }),
+      item({ id: 'a', type: 'assigned' }),
+      item({ id: 'd2', type: 'daily_summary' }),
+      item({ id: 'd1', type: 'daily_summary' }),
+    ];
+    expect([...olderSummaryIds(rows)]).toEqual(['d2', 'd1']);
+    expect(olderSummaryIds(rows.slice(0, 2)).size).toBe(0);
   });
 });
 
@@ -318,7 +381,6 @@ describe('KD-39 nudge', () => {
     const segs = eventSegments('nudged', 'k', { taskTitle: 'Buy router' }, ctx);
     expect(plainText(segs)).toBe('Karan nudged you: Buy router');
     expect(segs.filter((s) => s.bold).map((s) => s.text)).toEqual(['Karan', 'Buy router']);
-    expect(systemIcon({ type: 'nudged' })).toBeNull();
     expect(
       targetOf({
         id: 'i1',
@@ -353,7 +415,6 @@ describe('KD-49 nudge about several tasks', () => {
       ctx,
     );
     expect(plainText(one)).toBe('Karan nudged you about Buy router in Home');
-    expect(systemIcon({ type: 'nudged_tasks' })).toBeNull();
   });
 
   it('opens your tasks in the project, My Tasks when you are only assigned, or the one task', () => {
