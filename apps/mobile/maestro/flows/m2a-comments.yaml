@@ -32,10 +32,12 @@ tags:
     direction: DOWN
 - tapOn:
     id: 'task.activity-comments'
-- extendedWaitUntil:
-    visible:
+# With large text the line is below the edge of the screen.
+- scrollUntilVisible:
+    element:
       id: 'comments.empty'
-    timeout: 10000
+    direction: DOWN
+    timeout: 20000
 - assertVisible: 'No comments yet.'
 - runFlow:
     file: ../subflows/m2a/send-comment.yaml
