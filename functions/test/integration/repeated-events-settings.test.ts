@@ -6,7 +6,7 @@ import './no-triggers';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDatabase } from 'firebase-admin/database';
 import { defaultColumns, presenceKey, presencePaths } from '@karyavali/shared';
-import { onTimeLogWrite } from '../../src/handlers/m3';
+import { onPrefsWrite, onTimeLogWrite } from '../../src/handlers/m3';
 import { onMemberWrite } from '../../src/handlers/members';
 import { onProjectWrite } from '../../src/handlers/projects';
 import { onCommentWrite } from '../../src/handlers/tasks';
@@ -496,5 +496,50 @@ describe('time entries', () => {
     await gone();
     await deliverLog(e);
     expect(await types(`projects/${P}/tasks/t`)).toEqual([]);
+  });
+});
+
+describe('the approver of an account who deletes theirs (KD-94)', () => {
+  const PREFS = `people/${ANN}/prefs/main`;
+  const told = async () =>
+    (await inbox(ANN)).filter((d) => d.get('type') === 'approver_changed').length;
+  const leaves = () => settings({ memberIds: [ANN], lastModifiedBy: null });
+  const deliverPrefs = (e: Event) => run(onPrefsWrite, e, { personId: ANN, docId: 'main' });
+
+  beforeEach(async () => {
+    await db.doc(PREFS).set({ approver: BOB, updatedAt: ts() });
+    await project().update({ ownerApprover: BOB, cannotApprove: [] });
+  });
+  afterEach(async () => {
+    await db.doc(PREFS).delete();
+    await gone();
+  });
+  /** As `replaceDeletedApprover` does it: not signed by the person. */
+  const replaced = async (): Promise<Event> => {
+    const ref = db.doc(PREFS);
+    const before = await ref.get();
+    await ref.update({ approver: ANN });
+    return { id: `prefs-${P}`, path: PREFS, before, after: await ref.get() };
+  };
+
+  it('the Owner is told once when the project hears first that the person left', async () => {
+    const account = await replaced();
+    await deliverSettings(await leaves());
+    expect(await told()).toBe(0);
+    await deliverPrefs(account);
+    expect(await told()).toBe(1);
+  });
+
+  it('and once when the account was copied first', async () => {
+    const account = await replaced();
+    const left = await leaves();
+    await deliverPrefs(account);
+    await deliverSettings(left);
+    expect(await told()).toBe(1);
+  });
+
+  it('someone who only leaves the project: the Owner is still told', async () => {
+    await deliverSettings(await leaves());
+    expect(await told()).toBe(1);
   });
 });
