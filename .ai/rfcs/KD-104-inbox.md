@@ -251,8 +251,8 @@ Approved by the owner on 2027-01-01 with the defaults of section 6.
 | Slice | Task | Status | Released |
 |---|---|---|---|
 | 1 | | Done (PR 143) | 2027-01-01 |
-| 2 | | Merged (PR 147) | Not yet |
-| 3 | | Built, PR pending | |
+| 2 | | Done (PR 147) | 2027-01-01 |
+| 3 | | Built (PR 148) | Not yet |
 | 4 | | Not started | |
 | 5 | | Not started | |
 | 6 | | Not started | |

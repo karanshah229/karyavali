@@ -2,6 +2,7 @@
 # as read (it keeps its place until the next visit), four things about one task in one row (opened,
 # swiped), older summaries, Unread, Mentions.
 # Needs the sample rows of scripts/test-tools/inbox.mjs for user 4; without them it checks the page only.
+# Fill them again before every run: the tap on sample-03 reads four rows and the swipe brings back one.
 appId: com.karyavali.app
 name: KD-104 - Inbox
 tags:
