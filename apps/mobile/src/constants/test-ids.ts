@@ -862,6 +862,7 @@ export const TestIds = {
   /** T10 People picker. `personKey` = personId when known, else the E.164 number. */
   peoplePicker: {
     sheet: 'people-picker.sheet',
+    list: 'people-picker.list',
     cancel: 'people-picker.cancel',
     done: 'people-picker.done',
     search: 'people-picker.search',
