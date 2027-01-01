@@ -1,0 +1,39 @@
+# Tour step (KD-87 slice 4): the voice recorder (T25) on "Water the plants", paused, so that the
+# screen stands still for the picture. Starts with a fresh launch as the tour user, with the
+# microphone allowed. Nothing is added: step 252 throws it away.
+appId: com.karyavali.app
+---
+- runFlow: ../../subflows/as-user-4.yaml
+- launchApp:
+    permissions:
+      microphone: allow
+- runFlow: ../../subflows/m1/open-projects.yaml
+- tapOn: 'Tour board.*'
+- extendedWaitUntil:
+    visible: 'Water the plants.*'
+    timeout: 20000
+- tapOn: 'Water the plants.*'
+- extendedWaitUntil:
+    visible:
+      id: 'task.screen'
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: 'task.activity-comments'
+    direction: DOWN
+- tapOn:
+    id: 'task.activity-comments'
+- tapOn:
+    id: 'composer.record'
+- extendedWaitUntil:
+    visible:
+      id: 'voice.pause'
+    timeout: 20000
+- tapOn:
+    id: 'voice.pause'
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible:
+      id: 'voice.resume'
+    timeout: 10000
+- waitForAnimationToEnd

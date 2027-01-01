@@ -1,0 +1,222 @@
+# KD-87 slice 4, voice notes (ux-spec T25): record, pause, leave the app in the middle (nothing is
+# lost and it does not go on by itself), listen, add; then one as a whole comment; then a refused
+# microphone. Needs app version 0.8.0. The room is really recorded, for a few seconds.
+appId: com.karyavali.app
+name: KD-87 - Voice notes
+tags:
+  - m2b
+  - attachments
+---
+- runFlow: ../subflows/as-user-1.yaml
+# The app is started again with the microphone allowed: Android's own question comes at the end.
+- launchApp:
+    permissions:
+      microphone: allow
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Voice ${RUN}'
+      # Every single-letter prefix + RUNKEY is taken by another flow in the same run.
+      KEY: '${"QV" + RUNKEY.substring(0, 3)}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Call the plumber ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Call the plumber ${RUN}'
+
+# Add details > Attachment > Record voice note. Allowed already, so it records at once.
+- scrollUntilVisible:
+    element:
+      id: 'task.add-details'
+    direction: DOWN
+- tapOn:
+    id: 'task.add-details'
+- scrollUntilVisible:
+    element:
+      text: 'Attachment'
+    direction: DOWN
+- tapOn: 'Attachment'
+- scrollUntilVisible:
+    element:
+      id: 'task.attachment-add-voice'
+    direction: DOWN
+- tapOn:
+    id: 'task.attachment-add-voice'
+- extendedWaitUntil:
+    visible:
+      id: 'voice.title'
+      text: 'Recording'
+    timeout: 20000
+- takeScreenshot: kd87-voice-01-recording
+# The bars move all the time: don't wait for the screen to stand still.
+- tapOn:
+    id: 'voice.pause'
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible:
+      id: 'voice.title'
+      text: 'Paused'
+    timeout: 10000
+- takeScreenshot: kd87-voice-02-paused
+- tapOn:
+    id: 'voice.resume'
+    waitToSettleTimeoutMs: 500
+
+# Home, and back: paused by itself, with a line that says so.
+- pressKey: Home
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: 'Paused because you left the app or had a call. Nothing is lost.'
+    timeout: 20000
+- takeScreenshot: kd87-voice-03-interrupted
+
+# Back asks; "Keep" keeps it.
+- back
+- extendedWaitUntil:
+    visible: 'Delete this recording?'
+    timeout: 10000
+- takeScreenshot: kd87-voice-04-discard
+- tapOn: 'Keep'
+- tapOn:
+    id: 'voice.stop'
+- extendedWaitUntil:
+    visible: 'Only you can hear it until you add it.'
+    timeout: 20000
+- tapOn:
+    id: 'voice.play-voice-draft'
+- extendedWaitUntil:
+    visible: '^0:0[1-9] of 0:.*'
+    timeout: 10000
+- takeScreenshot: kd87-voice-05-listen
+- tapOn:
+    id: 'voice.add'
+- extendedWaitUntil:
+    visible:
+      id: 'task.attachments-header'
+      text: 'Attachments · 1'
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: 'voice.row-.*'
+    direction: DOWN
+- assertVisible: 'Your voice note'
+# Uploaded, then played from the server's copy.
+- extendedWaitUntil:
+    notVisible: '(Waiting to upload|Uploading, .*)'
+    timeout: 60000
+- tapOn:
+    id: 'voice.play-.*'
+- extendedWaitUntil:
+    visible: '^Pause, Your voice note.*'
+    timeout: 15000
+- takeScreenshot: kd87-voice-06-in-task
+
+# A comment that is only a voice note.
+- scrollUntilVisible:
+    element:
+      id: 'task.activity-comments'
+    direction: DOWN
+- tapOn:
+    id: 'task.activity-comments'
+- extendedWaitUntil:
+    visible:
+      id: 'composer.record'
+    timeout: 10000
+- tapOn:
+    id: 'composer.record'
+- extendedWaitUntil:
+    visible:
+      id: 'voice.title'
+      text: 'Recording'
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: 'voice.clock'
+      text: '(0:0[2-9]|0:[1-5][0-9])'
+    timeout: 15000
+- tapOn:
+    id: 'voice.stop'
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    id: 'voice.add'
+- extendedWaitUntil:
+    visible:
+      id: 'composer.attachment-0'
+    timeout: 20000
+- takeScreenshot: kd87-voice-07-composer
+- tapOn:
+    id: 'composer.send'
+- scrollUntilVisible:
+    element:
+      id: 'voice.comment-.*'
+    direction: DOWN
+- takeScreenshot: kd87-voice-08-comment
+- back
+- runFlow: ../subflows/m1/archive-project.yaml
+
+# Refused. Taking a permission away ends the app, so this is a new start.
+- launchApp:
+    permissions:
+      microphone: deny
+- extendedWaitUntil:
+    visible:
+      id: 'my-tasks.screen|projects.screen'
+    timeout: 60000
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Voice off ${RUN}'
+      KEY: '${"QX" + RUNKEY.substring(0, 3)}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Order the paint ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Order the paint ${RUN}'
+- scrollUntilVisible:
+    element:
+      id: 'task.activity-comments'
+    direction: DOWN
+- tapOn:
+    id: 'task.activity-comments'
+- tapOn:
+    id: 'composer.record'
+- extendedWaitUntil:
+    visible:
+      id: 'voice.sheet'
+    timeout: 10000
+# Android may still let the app ask: our line first, then its question.
+- runFlow:
+    when:
+      visible:
+        id: 'voice.allow'
+    commands:
+      - assertVisible: 'Karyavali uses the microphone only while you record a voice note.'
+      - takeScreenshot: kd87-voice-09-ask
+      - tapOn:
+          id: 'voice.allow'
+      - tapOn:
+          text: 'Don.t allow'
+          optional: true
+- extendedWaitUntil:
+    visible: 'Microphone is off'
+    timeout: 15000
+- assertVisible:
+    id: 'voice.settings'
+- takeScreenshot: kd87-voice-10-refused
+- tapOn:
+    id: 'voice.close'
+- back
+- runFlow: ../subflows/m1/archive-project.yaml

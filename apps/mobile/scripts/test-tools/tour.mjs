@@ -124,6 +124,9 @@ export const SCREEN_IDS = {
   'search-filter-project': 'filters.sheet',
   // KD-67
   'update-ready': 'update-ready.sheet',
+  // KD-87: voice notes.
+  'voice-recorder': 'voice.sheet',
+  'voice-ready': 'voice.add',
 };
 
 export function listSteps(only) {
