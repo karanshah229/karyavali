@@ -81,8 +81,8 @@ const NEW_VISIT: Visit = { unread: null, seen: new Map(), cleared: new Set() };
 /** The last lines of the "For you" group. */
 type Extra = { id: 'show-more' | 'more-approvals'; label: string };
 type Item = InboxEntry | Extra;
-/** In line with the text of the rows above (`INBOX_ROW_TEXT_INSET`). */
-const EXTRA_ROW = 'pl-[68px]';
+/** In the place of a row's avatar: their text is in line with the text of the rows. */
+const NO_AVATAR = <View className="w-10" />;
 const isExtra = (item: Item): item is Extra => 'label' in item;
 
 /** No rows yet, or "no rows" that the server has not confirmed. */
@@ -455,7 +455,7 @@ export function InboxScreen() {
                         ? setAllForYou(true)
                         : openInboxTarget(router as never, { kind: 'my-tasks', toApprove: true })
                     }
-                    className={EXTRA_ROW}
+                    avatar={NO_AVATAR}
                   />
                 ) : (
                   <InboxRow

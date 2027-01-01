@@ -209,11 +209,14 @@ const SCREENS = {
   inbox: filledInbox,
   'inbox-older': async (page) => {
     await filledInbox(page);
-    await page
-      .getByTestId('inbox.row-sample-10')
-      .filter({ visible: true })
-      .scrollIntoViewIfNeeded();
     await page.mouse.move(page.viewportSize().width / 2, page.viewportSize().height / 2);
+    // Further down, rows are only made when they are near.
+    const older = page.getByTestId('inbox.row-sample-10').filter({ visible: true });
+    for (let i = 0; i < 30 && !(await older.count()); i += 1) {
+      await page.mouse.wheel(0, 300);
+      await page.waitForTimeout(150);
+    }
+    await older.scrollIntoViewIfNeeded();
     await page.mouse.wheel(0, 250);
   },
   'inbox-menu': then(filledInbox, 'More'),
