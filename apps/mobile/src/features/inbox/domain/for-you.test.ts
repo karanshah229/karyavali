@@ -1,7 +1,6 @@
 import { INBOX_PAGE_SIZE, INBOX_TYPES, type InboxType } from '@karyavali/shared';
 
 import { activeDocs, forYouCount, inboxLists, isForYou, UNREAD_LIMIT } from './for-you';
-
 import { plainText, rowText, type InboxDoc, type InboxFilter } from './inbox-view';
 
 const at = (ms: number) => ({ toMillis: () => ms });
