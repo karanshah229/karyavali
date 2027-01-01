@@ -38,7 +38,7 @@ Goals:
 - The option to stop after slice 1 or 2 with everything still working.
 
 Non-goals (not built under this RFC):
-- Any change to Firestore data, security rules or Cloud Functions.
+- Any change to Firestore data, security rules or Cloud Functions, except the one setting that says which web app an account gets.
 - New features. The new web app does what today's does, with a new layout and look. Ideas for new features get their own tasks.
 - A redesign of the phone app; see "What it means for the phone" in section 4.
 - General keyboard shortcuts (K5), an API or MCP: all stay OUT.
@@ -55,7 +55,7 @@ Inventory rows touched: K3 (web app: "same Expo code base" would change). A new 
 | **Stop or go** | | **The owner compares the new screens with today's and decides** |
 | 3. Move the core | Nothing changes | Nothing changes |
 | 4 to 6. Design and build the other screens | New features may arrive more slowly | The owner approves mockups for each group of screens. The live app stays; the test address fills up |
-| 7. Switch | Nothing changes | A week of trying it with real data on a preview address, then `karyavali.web.app` serves the new app. It looks new; the address, links and sign-in are the same |
+| 7. Switch | Nothing changes | A testing account, then the owner, use it for a week with real data, then `karyavali.web.app` serves the new app. It looks new; the address, links and sign-in are the same |
 | 8. Clean up | Nothing changes | Nothing changes |
 | 9. Desktop | Nothing changes | A Windows app that opens the web app in its own window |
 
@@ -176,12 +176,52 @@ flowchart TB
 | Last week before the switch | Fixes only |
 | After the switch | A ticket is done when both UIs are done. The phone and web parts can be separate slices |
 
+**Why not one of the simpler ways** (the owner asked on 1 January):
+
+| Way | What it means | Why not |
+|---|---|---|
+| Every new feature in both UIs from now on, then move the old ones | Each ticket costs about 60% more at once | The new UI has no screens to put them in yet, and it may still be a "stop" |
+| Move each feature on its own until the new app catches up | Two lists to keep in step | This is what slices 4 to 6 do, but by screen: several features share a screen |
+| Stop everything else until it is done | About 3 to 4 months without new features or fixes for daily users | Too long. Fixes can't wait |
+
+So: **today's app goes on as now, and the new web app catches up screen by screen.** The logic of a new feature is written
+once, in the core. Its web screen is built twice only when the new app already has that screen.
+
+### Parity check
+
+Nobody switches until the new web app does everything today's does. "Everything" is a list, not a feeling:
+
+1. **The list.** Made in slice 2a from the ux-spec, the browser tests and the code: every screen, action, state and setting
+   of today's web app, one line each. Every ticket that changes the web adds or changes its line.
+2. **The same tests on both.** `e2e:web`, `gaps:web`, `pair:web` and `a11y:web` run against both apps with the same test
+   data. A line is ticked only when a test or a named check by hand passes in the new app.
+3. **Same data, both ways.** What one app writes, the other shows and edits: tasks, comments, files, offline changes. So
+   anyone can go back at any time.
+4. **The switch needs zero open lines.** A line may be dropped only when the owner says so on the ticket.
+
+### Trying it with a testing account (A/B)
+
+Both web apps are live at the same address, and a list of accounts decides who gets the new one. Everyone else notices
+nothing.
+
+- **Who:** first the test people on `karyavali-dev`, then one testing account on the live app, then the owner, then
+  everyone. Each step is one change of the list, and goes back the same way.
+- **How:** both builds are in one hosting deploy. A few lines at the start of the page choose which one to load, from a mark
+  this browser keeps; the account's setting sets it after sign-in. The address stays the same, so sign-in, links and unsent
+  changes stay too. "Use the old version" in Settings goes back at once.
+- **What is compared:** time to the first list, errors, and the owner's own notes, old and new side by side. Time and
+  errors need the reports of KD-95.
+- **Needs:** one setting per account that only the server can change, so one rule and one function. That is a small
+  exception to the non-goal "no change to rules or functions".
+- **Not proven yet:** one service worker serving two builds, offline too. Slice 2b tries it on `karyavali-dev` first.
+
 ### Replacing the live web app without a break
 
 1. The new app gets its own test address on `karyavali-dev`. That address must be added to the allowed sign-in domains
    and to the download rule in `storage-cors/dev.json`.
-2. When every gate passes, the owner uses it for a week with real data on a preview address in `karyavali-prod`. The live
-   address still serves the old app. This only happens with a release that passed the gates.
+2. When every gate passes and the parity list has no open lines, the testing account and then the owner use it for a week
+   with real data, at the live address. Everyone else still gets the old app. This only happens with a release that passed
+   the gates.
 3. `karyavali-dev.web.app` switches first, then `karyavali.web.app`.
 4. The old build stays ready for one release. Going back is one hosting deploy.
 
@@ -297,6 +337,8 @@ option B is the answer, because it can deliver much of the design on today's bas
 5. Should the two trial screens get a new design made for the web? **Default: yes.** The owner then compares a web design,
    not a copy of the phone's. "No" saves about a week before the decision, and the pilot then shows only the technical
    difference. The default leaves the phone's design as it is.
+6. Which account tries the new web app first on the live app? **Default: a separate testing account** that the owner
+   creates, then the owner's own.
 
 ## 7. Slices
 
@@ -312,7 +354,7 @@ Sizes: S is up to a week, M is one to two weeks, L is two to five weeks, design 
 | 4 | Web base, designed then built: shell, navigation, first-time setup, Back, service worker, notifications | Mockups approved first; opens and reloads offline; matching `gaps:web` steps and `pair:web` push pass on the test address | 3 | M |
 | 5 | Daily screens, designed then built: Projects, all project Views, new task, Search, Inbox, attachment viewer | Mockups approved first; matching `e2e:web` steps, updated for the new design, and the accessibility gate pass; feature list ticked per screen | 4 | L |
 | 6 | Remaining screens, designed then built: members, groups, rules, fields, templates, import and export, History, profile, settings | As slice 5; nothing is left on the feature list | 4 | L |
-| 7 | Switch the live web app | All four browser gates pass; a week on the preview address; sign-in, queued edits and uploads survive the switch and the way back; dev, then prod | 5, 6 | M |
+| 7 | Switch the live web app | All four browser gates pass; no open line on the parity list; a week with the testing account and the owner; sign-in, queued edits and uploads survive the switch and the way back; dev, then prod | 5, 6, KD-95 for the numbers | M |
 | 8 | Remove React Native Web from `apps/mobile` | Web-only files and settings gone; phone gates pass; one release after slice 7 | 7 | S |
 | 9 | Desktop app for Windows | Installs, signs in with a real number, reopens offline, shows a notification while running | 7 | S |
 
@@ -347,3 +389,5 @@ Filled in on approval; each line is also added to features/decisions-log.md.
 - 2026-12-25 · Added the new UI design, which the first version left out: it quoted only half of the brief and listed a
   redesign as a non-goal. Slice 2 is split into design (2a) and pilot (2b), slices 4 to 6 design before they build, question
   5 is new, and the estimate goes from 2 to 3 months to 3 to 4 months. The phone keeps its design.
+- 2027-01-01 · After the owner's questions: why other tickets go on as now, a parity list that must be empty before the
+  switch, and both web apps live side by side for chosen accounts. Question 6 is new.
