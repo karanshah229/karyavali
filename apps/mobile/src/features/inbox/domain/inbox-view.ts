@@ -1,7 +1,7 @@
 /**
- * Pure Inbox logic (ux-spec 12.3, 16.3): sentences with bold parts, day sections, relative and
- * spoken times, tap targets and the screen-reader label. One Inbox doc is one row (the server
- * merges unread items about the same task on the same day, shared notifications.ts).
+ * Pure Inbox logic (ux-spec 12.3, 16.3): what each kind says, day sections with one row per task,
+ * relative and spoken times, tap targets and the screen-reader label. The server already merges some
+ * unread items about one task into one doc (shared notifications.ts); the app merges the rest.
  */
 import {
   MENTION_INBOX_TYPES,
@@ -24,6 +24,12 @@ export type InboxDoc = InboxItem<TimestampLike> & {
   /** Local change not acknowledged yet (mark read offline). */
   pending: boolean;
 };
+
+/**
+ * A row of the list (KD-104): everything about one task in one day section. It reads as its newest
+ * doc, so times, pictures and targets work as for a single one; `parts` are all its docs, newest first.
+ */
+export type InboxEntry = InboxDoc & { parts: readonly InboxDoc[] };
 
 export type InboxFilter = 'all' | 'mentions';
 
@@ -68,7 +74,7 @@ export function matchesFilter(item: Pick<InboxDoc, 'type'>, filter: InboxFilter)
 
 // ---------- sentences ----------
 
-const BOLD_KEYS = new Set(['actor', 'name', 'task', 'project', 'status', 'updates']);
+const BOLD_KEYS = new Set(['actor', 'name', 'task', 'project', 'status']);
 
 /** Splits a template into plain and bold parts, filling placeholders. */
 export function segmentsOf(template: string, vars: Record<string, string | number>): Segment[] {
@@ -116,11 +122,43 @@ export type SentenceContext = {
   formatTime(ms: number): string;
 };
 
+/** "a task" as the title of a row. */
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 function roleWord(role: InboxMeta['role']): string {
   return role ? IS.roles[role] : IS.roles.member;
 }
 
-/** Sentence for one event (type + meta + actor), as in 16.3. */
+/** Kinds that are always about one task. */
+const TASK_TYPES: readonly InboxType[] = [
+  'assigned',
+  'unassigned',
+  'unassigned_self',
+  'mentioned',
+  'replied',
+  'commented',
+  'status_moved',
+  'completed',
+  'due_reminder',
+  'mirror_frozen',
+  'moved_project',
+  'nudged',
+  'approval_asked',
+  'sent_back',
+];
+
+/** About one task: its name is the title of the row (KD-104). */
+export function isAboutOneTask(type: InboxType, meta: InboxMeta): boolean {
+  if (TASK_TYPES.includes(type)) return true;
+  if (type === 'nudged_tasks') return (meta.taskCount ?? 1) <= 1;
+  if (type === 'person_joined' || type === 'approver_changed') return !!meta.taskTitle;
+  return !(type in KIND_ICONS) && !!meta.taskTitle;
+}
+
+/**
+ * What happened (type + meta + actor), as in 16.3. Kinds about one task do not name it: the row does.
+ * Empty for a kind newer than this build that is about a task.
+ */
 export function eventSegments(
   type: InboxType,
   actorId: string | null,
@@ -128,16 +166,15 @@ export function eventSegments(
   ctx: SentenceContext,
 ): Segment[] {
   const actor = actorId ? ctx.nameOf(actorId) : IS.someone;
-  const task = meta.taskTitle || IS.aTask;
   const project = meta.projectName || IS.aProject;
   const S = IS.sentences;
   // M4: assignments, moves and completions made by a rule name the rule, not a person.
   if (meta.ruleName && !actorId) {
     const rule = clipName(meta.ruleName);
-    if (type === 'assigned') return segmentsOf(S.assigned_by_rule, { rule, task });
-    if (type === 'completed') return segmentsOf(S.completed_by_rule, { rule, task });
+    if (type === 'assigned') return segmentsOf(S.assigned_by_rule, { rule });
+    if (type === 'completed') return segmentsOf(S.completed_by_rule, { rule });
     if (type === 'status_moved')
-      return segmentsOf(S.status_moved_by_rule, { rule, task, status: meta.statusName || '' });
+      return segmentsOf(S.status_moved_by_rule, { rule, status: meta.statusName || '' });
   }
   switch (type) {
     case 'assigned':
@@ -146,11 +183,13 @@ export function eventSegments(
     case 'mentioned':
     case 'replied':
     case 'commented':
-      return segmentsOf(S[type], { actor, task });
+    case 'approval_asked':
+    case 'sent_back':
+      return segmentsOf(S[type], { actor });
     case 'completed':
-      return segmentsOf(meta.approved ? S.approved : S.completed, { actor, task });
+      return segmentsOf(meta.approved ? S.approved : S.completed, { actor });
     case 'status_moved':
-      return segmentsOf(S.status_moved, { actor, task, status: meta.statusName || '' });
+      return segmentsOf(S.status_moved, { actor, status: meta.statusName || '' });
     case 'added_to_project':
     case 'removed_from_project':
     case 'member_left':
@@ -161,14 +200,14 @@ export function eventSegments(
     case 'person_joined': {
       const name = meta.personId ? ctx.nameOf(meta.personId) : actor;
       return meta.taskTitle
-        ? segmentsOf(S.person_joined_task, { name, task })
+        ? segmentsOf(S.person_joined_task, { name })
         : segmentsOf(S.person_joined_project, { name, project });
     }
     case 'due_reminder': {
       if (meta.reminderKind === 'due_at_time' && meta.dueAtMs != null)
-        return segmentsOf(S.due_at_time, { task, time: ctx.formatTime(meta.dueAtMs) });
-      if (meta.reminderKind === 'due_tomorrow') return segmentsOf(S.due_tomorrow, { task });
-      return segmentsOf(S.due_today, { task });
+        return segmentsOf(S.due_at_time, { time: ctx.formatTime(meta.dueAtMs) });
+      if (meta.reminderKind === 'due_tomorrow') return segmentsOf(S.due_tomorrow, {});
+      return segmentsOf(S.due_today, {});
     }
     case 'number_changed': {
       const name =
@@ -178,14 +217,10 @@ export function eventSegments(
     case 'mirror_frozen':
       return segmentsOf(
         meta.frozenReason === 'no_access' ? S.mirror_frozen_no_access : S.mirror_frozen_deleted,
-        { task, project },
+        {},
       );
     case 'moved_project':
-      return segmentsOf(S.moved_project, {
-        actor,
-        task,
-        project: meta.toProjectName || IS.aProject,
-      });
+      return segmentsOf(S.moved_project, { actor, project: meta.toProjectName || IS.aProject });
     case 'moved_tasks':
       return segmentsOf(S.moved_tasks, {
         actor,
@@ -231,22 +266,16 @@ export function eventSegments(
           S.pausedFallback,
       });
     case 'nudged':
-      return segmentsOf(meta.toApprove ? S.nudged_approve : S.nudged, { actor, task });
-    case 'nudged_tasks':
-      if (meta.toApprove)
-        return segmentsOf((meta.taskCount ?? 1) > 1 ? S.nudged_approve_tasks : S.nudged_approve, {
-          actor,
-          task,
-          n: formatNumber(meta.taskCount ?? 0),
-        });
+      return segmentsOf(meta.toApprove ? S.nudged_approve : S.nudged, { actor });
+    case 'nudged_tasks': {
       // KD-49: one row per person, however many tasks.
-      return (meta.taskCount ?? 1) > 1
-        ? segmentsOf(meta.taskList && !meta.projectName ? S.nudged_tasks_mixed : S.nudged_tasks, {
-            actor,
-            project,
-            n: formatNumber(meta.taskCount ?? 0),
-          })
-        : segmentsOf(S.nudged_tasks_one, { actor, task, project });
+      if (isAboutOneTask(type, meta)) return eventSegments('nudged', actorId, meta, ctx);
+      const n = formatNumber(meta.taskCount ?? 0);
+      if (meta.toApprove) return segmentsOf(S.nudged_approve_tasks, { actor, n });
+      return meta.taskList && !meta.projectName
+        ? segmentsOf(S.nudged_tasks_mixed, { actor, n })
+        : segmentsOf(S.nudged_tasks, { actor, project, n });
+    }
     case 'status_moved_tasks': {
       // KD-48: one row per person; no Status name when the tasks went to different ones.
       const n = formatNumber(meta.taskCount ?? 0);
@@ -255,13 +284,10 @@ export function eventSegments(
         : segmentsOf(S.status_moved_tasks_mixed, { actor, n });
     }
     // KD-94
-    case 'approval_asked':
-    case 'sent_back':
-      return segmentsOf(S[type], { actor, task });
     case 'approval_asked_tasks':
       return segmentsOf(S.approval_asked_tasks, { actor, n: formatNumber(meta.taskCount ?? 0) });
     case 'approver_changed': {
-      if (meta.taskTitle) return segmentsOf(S.approver_changed_task, { task });
+      if (meta.taskTitle) return segmentsOf(S.approver_changed_task, {});
       const more = (meta.projectCount ?? 1) - 1;
       if (more > 0)
         return segmentsOf(S.approver_changed_projects, { project, n: formatNumber(more) });
@@ -309,8 +335,8 @@ export function eventSegments(
         m: meta.total ?? 0,
       });
     default:
-      // Types newer than this build: the task or project name until the app has their sentence.
-      return segmentsOf(meta.taskTitle ? '{task}' : '{project}', { task, project });
+      // Types newer than this build: the name of the task (the title) or of the project.
+      return meta.taskTitle ? [] : segmentsOf('{project}', { project: capitalized(project) });
   }
 }
 
@@ -325,54 +351,117 @@ export function dailyCounts(meta: InboxMeta): string {
   return parts.join(', ');
 }
 
-/**
- * Row sentence (12.3 grouping): one event as is; same-type comment rows "Amit and 2 others
- * commented on…"; mixed rows "3 updates on…". Other same-type merges read as the latest event.
- */
-export function rowSegments(item: InboxDoc, ctx: SentenceContext): Segment[] {
-  const latestActor = item.last?.actorId ?? item.actorIds[0] ?? null;
-  const meta = { ...item.meta, ...(item.last?.meta ?? {}) };
-  const types = item.types?.length ? item.types : [item.type];
-  if (item.count > 1 && types.length > 1) {
-    return segmentsOf(IS.sentences.mixed, {
-      updates: fmt(IS.sentences.updates, { n: item.count }),
-      task: meta.taskTitle || IS.aTask,
-    });
-  }
-  if (item.count > 1 && item.type === 'commented' && item.actorIds.length > 1) {
-    const actor = ctx.nameOf(item.actorIds[0] as string);
-    const task = meta.taskTitle || IS.aTask;
-    if (item.actorIds.length === 2)
-      return segmentsOf(IS.sentences.commented_two, {
-        actor,
-        name: ctx.nameOf(item.actorIds[1] as string),
-        task,
-      });
-    return segmentsOf(IS.sentences.commented_many, {
-      actor,
-      n: item.actorIds.length - 1,
-      task,
-    });
-  }
-  return eventSegments(item.last?.type ?? item.type, latestActor, meta, ctx);
+const typesOf = (item: InboxDoc) => (item.types?.length ? item.types : [item.type]);
+
+/** The newest event of a doc. */
+function latest(item: InboxDoc): { type: InboxType; actorId: string | null; meta: InboxMeta } {
+  return {
+    type: item.last?.type ?? item.type,
+    actorId: item.last?.actorId ?? item.actorIds[0] ?? null,
+    meta: { ...item.meta, ...(item.last?.meta ?? {}) },
+  };
 }
 
-/**
- * Excerpt line: the comment's first lines in quotes for comment rows; for mixed rows the latest
- * item's sentence (12.3). Null when there is nothing to show.
- */
-export function rowExcerpt(item: InboxDoc, ctx: SentenceContext): string | null {
-  // M3 daily summary: "Overdue: Pay rent" / "Today: Buy router and 1 more" (no quotes).
-  if (item.type === 'daily_summary') return item.excerpt || null;
-  const types = item.types?.length ? item.types : [item.type];
-  const excerpt = item.excerpt ? commentExcerptText(item.excerpt) : null;
-  if (item.count > 1 && types.length > 1 && item.last) {
-    if (item.last.type === 'commented' && excerpt) return `“${excerpt}”`;
-    const meta = { ...item.meta, ...item.last.meta };
-    return plainText(clipNames(eventSegments(item.last.type, item.last.actorId, meta, ctx)));
+/** What happened last in a doc; comments of several people as one: "Amit and 2 others commented". */
+function docSegments(item: InboxDoc, ctx: SentenceContext): Segment[] {
+  const { type, actorId, meta } = latest(item);
+  const people = item.actorIds;
+  if (type === 'commented' && typesOf(item).length === 1 && people.length > 1) {
+    const actor = ctx.nameOf(people[0] as string);
+    return people.length === 2
+      ? segmentsOf(IS.sentences.commented_two, { actor, name: ctx.nameOf(people[1] as string) })
+      : segmentsOf(IS.sentences.commented_many, { actor, n: people.length - 1 });
   }
-  return excerpt ? `“${excerpt}”` : null;
+  return eventSegments(type, actorId, meta, ctx);
 }
+
+/** The comment's first lines in quotes. Not under something else that happened after it. */
+function docExcerpt(item: InboxDoc): string | null {
+  if (!item.excerpt) return null;
+  // M3 daily summary: "Overdue: Pay rent" / "Today: Buy router and 1 more" (no quotes).
+  if (item.type === 'daily_summary') return item.excerpt;
+  if (typesOf(item).length > 1 && latest(item).type !== 'commented') return null;
+  const text = commentExcerptText(item.excerpt);
+  return text ? `“${text}”` : null;
+}
+
+/** One thing that happened, and the comment that came with it. */
+export type Happening = { segments: Segment[]; excerpt: string | null };
+
+export type RowText = {
+  /** The task's name, or for other rows the sentence. */
+  title: Segment[];
+  /** The title is a task's name, which may be cut. */
+  task: boolean;
+  /** About one task: the newest `SHOWN` things that happened. */
+  lines: Happening[];
+  /** How many more there are. */
+  more: number;
+  /** Under a title that is a sentence (the daily summary). */
+  excerpt: string | null;
+};
+
+/** How many things about one task a row shows before "and 2 more". */
+const SHOWN = 2;
+
+/**
+ * What a row says (RFC KD-104 3.3): the task is the title and the lines say what happened; the same
+ * thing by the same person again counts ("nudged you · 3 times"). Only the newest comment is quoted.
+ * A row that is not about one task has its sentence as the title.
+ */
+export function rowText(row: InboxEntry, ctx: SentenceContext): RowText {
+  const newest = latest(row);
+  if (!isAboutOneTask(newest.type, newest.meta))
+    return {
+      title: docSegments(row, ctx),
+      task: false,
+      lines: [],
+      more: 0,
+      excerpt: docExcerpt(row),
+    };
+  const found = new Map<string, Happening & { times: number; events: number }>();
+  let more = 0;
+  for (const item of row.parts) {
+    const segments = docSegments(item, ctx);
+    if (segments.length === 0) continue;
+    const { type, actorId } = latest(item);
+    const mixed = typesOf(item).length > 1;
+    // The server keeps only the newest event of a mixed doc.
+    if (mixed) more += item.count - 1;
+    const events = mixed ? 1 : item.count;
+    const several = !mixed && type === 'commented' && item.actorIds.length > 1;
+    const times = !mixed && type === 'commented' && !several ? events : 1;
+    const key = several ? item.id : `${type}|${actorId}|${plainText(segments)}`;
+    const same = found.get(key);
+    if (same) {
+      same.times += times;
+      same.events += events;
+    } else found.set(key, { segments, excerpt: docExcerpt(item), times, events });
+  }
+  const all = [...found.values()];
+  const shown = all.slice(0, SHOWN);
+  const quoted = shown.findIndex((h) => h.excerpt);
+  return {
+    title: [{ text: newest.meta.taskTitle || capitalized(IS.aTask), bold: true }],
+    task: true,
+    lines: shown.map(({ segments, excerpt, times }, i) => ({
+      segments:
+        times > 1
+          ? [
+              ...segments,
+              { text: ` · ${fmt(IS.row.times, { n: formatNumber(times) })}`, bold: false },
+            ]
+          : segments,
+      excerpt: i === quoted ? excerpt : null,
+    })),
+    more: all.slice(SHOWN).reduce((sum, h) => sum + h.events, more),
+    excerpt: null,
+  };
+}
+
+/** "and 2 more", or null. */
+export const moreText = (more: number) =>
+  more > 0 ? fmt(IS.row.more, { n: formatNumber(more) }) : null;
 
 /**
  * KD-29: the server strips markdown from new excerpts; rows written before that may still carry
@@ -605,19 +694,53 @@ export function daySections<T extends Pick<InboxDoc, 'createdAt'>>(
 }
 
 /**
- * Screen-reader label (12.3): "Unread. Karan assigned you Buy router. Home setup. 2 minutes ago."
+ * Docs (newest first) as rows: one per task, at the place of its newest doc (KD-104). Unread while
+ * any of it is. It opens at the newest comment, as docs merged by the server do.
+ */
+export function mergeByTask(items: readonly InboxDoc[]): InboxEntry[] {
+  const byTask = new Map<string, InboxDoc[]>();
+  for (const item of items) {
+    const { type, meta } = latest(item);
+    const key = item.taskId && isAboutOneTask(type, meta) ? `task:${item.taskId}` : item.id;
+    const parts = byTask.get(key);
+    if (parts) parts.push(item);
+    else byTask.set(key, [item]);
+  }
+  return [...byTask.values()].map((parts) => {
+    const newest = parts[0] as InboxDoc;
+    return {
+      ...newest,
+      readAt: parts.some(isUnread) ? null : newest.readAt,
+      commentId:
+        parts.find((p) => p.commentId && p.projectId === newest.projectId)?.commentId ?? null,
+      parts,
+    };
+  });
+}
+
+/** The list: day sections with one row per task in each. */
+export function inboxSections(
+  items: readonly InboxDoc[],
+  nowMs: number,
+): InboxSection<InboxEntry>[] {
+  return daySections(items, nowMs).map((s) => ({ ...s, data: mergeByTask(s.data) }));
+}
+
+/**
+ * Screen-reader label (12.3): "Unread. Buy router. Karan assigned you. Home setup. 2 minutes ago."
  */
 export function rowLabel(args: {
   unread: boolean;
-  sentence: string;
-  excerpt: string | null;
+  text: RowText;
   projectName: string | null;
   spoken: string;
 }): string {
   return [
     args.unread ? IS.unread : null,
-    args.sentence,
-    args.excerpt,
+    plainText(args.text.title),
+    args.text.excerpt,
+    ...args.text.lines.flatMap((l) => [plainText(l.segments), l.excerpt]),
+    moreText(args.text.more),
     args.projectName,
     args.spoken.charAt(0).toUpperCase() + args.spoken.slice(1),
   ]

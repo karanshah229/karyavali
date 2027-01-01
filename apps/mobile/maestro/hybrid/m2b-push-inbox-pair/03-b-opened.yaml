@@ -15,7 +15,7 @@ appId: com.karyavali.app
     timeout: 15000
 - assertVisible:
     id: 'inbox.row-.*'
-    text: '.*assigned you.*Ping ${RUN}.*'
+    text: '.*Ping ${RUN}\..*assigned you.*'
 - assertNotVisible:
     id: 'inbox.row-.*'
     text: 'Unread\..*Ping ${RUN}.*'

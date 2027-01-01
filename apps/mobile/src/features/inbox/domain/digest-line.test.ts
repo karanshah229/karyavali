@@ -1,5 +1,5 @@
 import { clockLabel, digestMetaLine } from './digest-line';
-import { rowExcerpt, rowPicture, targetOf, type InboxDoc } from './inbox-view';
+import { rowText, rowPicture, targetOf, type InboxDoc } from './inbox-view';
 
 describe('daily summary Inbox row (12A.15)', () => {
   it('formats the time in 12 or 24 hours', () => {
@@ -19,6 +19,7 @@ describe('daily summary Inbox row (12A.15)', () => {
       projectId: null,
       taskId: null,
       commentId: null,
+      actorIds: [],
       excerpt: 'Overdue: Pay rent\nToday: Buy router',
       meta,
     }) as unknown as InboxDoc;
@@ -31,8 +32,8 @@ describe('daily summary Inbox row (12A.15)', () => {
 
   it('shows a sun tile and the plain excerpt', () => {
     expect(rowPicture(row({}))).toEqual({ actorId: null, icon: 'sun' });
-    expect(rowExcerpt(row({}), { nameOf: () => '', formatTime: () => '' })).toBe(
-      'Overdue: Pay rent\nToday: Buy router',
-    );
+    expect(
+      rowText({ ...row({}), parts: [] }, { nameOf: () => '', formatTime: () => '' }).excerpt,
+    ).toBe('Overdue: Pay rent\nToday: Buy router');
   });
 });

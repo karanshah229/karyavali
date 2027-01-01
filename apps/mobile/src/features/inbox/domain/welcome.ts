@@ -5,7 +5,13 @@
 import { fmt } from '@/i18n';
 
 import { IS } from '../strings';
-import { eventSegments, type InboxDoc, type SentenceContext, type Segment } from './inbox-view';
+import {
+  eventSegments,
+  segmentsOf,
+  type InboxDoc,
+  type SentenceContext,
+  type Segment,
+} from './inbox-view';
 
 const WELCOME_TYPES = new Set(['added_to_project', 'assigned', 'assigned_tasks', 'mentioned']);
 export const WELCOME_MAX_LINES = 3;
@@ -16,6 +22,18 @@ export type WelcomeModel = {
   /** "and {n} more in your Inbox", or null. */
   more: string | null;
 };
+
+/** One line of the card. Unlike a row of the Inbox, it has no title: it names the task. */
+function lineOf(item: InboxDoc, ctx: SentenceContext): Segment[] {
+  const actorId = item.actorIds[0] ?? null;
+  const { ruleName, taskTitle } = item.meta;
+  const vars = { actor: actorId ? ctx.nameOf(actorId) : IS.someone, task: taskTitle || IS.aTask };
+  if (item.type === 'mentioned') return segmentsOf(IS.welcome.mentioned, vars);
+  if (item.type !== 'assigned') return eventSegments(item.type, actorId, item.meta, ctx);
+  return ruleName && !actorId
+    ? segmentsOf(IS.welcome.assigned_by_rule, { ...vars, rule: ruleName })
+    : segmentsOf(IS.welcome.assigned, vars);
+}
 
 /** Null when there is nothing from before sign-up worth a card. */
 export function welcomeModel(
@@ -29,9 +47,7 @@ export function welcomeModel(
     actors.length === 1
       ? fmt(IS.welcome.one, { name: ctx.nameOf(actors[0] as string) })
       : fmt(IS.welcome.many, { n: Math.max(actors.length, 2) });
-  const lines = items
-    .slice(0, WELCOME_MAX_LINES)
-    .map((i) => eventSegments(i.type, i.actorIds[0] ?? null, i.meta, ctx));
+  const lines = items.slice(0, WELCOME_MAX_LINES).map((i) => lineOf(i, ctx));
   const rest = itemsBeforeClaim.length - lines.length;
   return { title, lines, more: rest > 0 ? fmt(IS.welcome.more, { n: rest }) : null };
 }

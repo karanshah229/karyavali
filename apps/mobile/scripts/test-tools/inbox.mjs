@@ -1,6 +1,6 @@
 /**
- * A filled Inbox for pictures and accessibility checks (KD-104): one row of most kinds, a long task
- * name, daily summaries of four days. karyavali-dev test users only. Written as the Functions write
+ * A filled Inbox for pictures and checks (KD-104): one row of most kinds, a long task name, four
+ * things about one task, daily summaries of four days. karyavali-dev test users only. Written as the Functions write
  * them, with Application Default Credentials and firebase-admin from functions/node_modules (as
  * pair-web.mjs); the rows lead nowhere. `clear()` takes them away again.
  */
@@ -14,6 +14,9 @@ const PREFIX = 'sample-';
 /** testID of the newest one. */
 export const FIRST_SAMPLE_ROW = `inbox.row-${PREFIX}00`;
 
+/** testID of the row that holds four: a nudge, a mention, the nudge before it, being assigned. */
+export const MERGED_SAMPLE_ROW = `inbox.row-${PREFIX}03`;
+
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const LONG = `Ask the building manager when the lift can be reserved ${'for the big furniture '.repeat(20)}`;
@@ -26,6 +29,10 @@ function samples([asha, ravi, meera]) {
     excerpt,
     meta: { dueToday: 2, overdue, updates, digestTime: '08:00' },
   });
+  const badges = {
+    taskId: 'sample-badges',
+    meta: { projectName: 'School trip', taskTitle: 'Order the name badges' },
+  };
   return [
     [2, 'approval_asked', ravi, task('Clean the van')],
     [
@@ -49,12 +56,7 @@ function samples([asha, ravi, meera]) {
         actorIds: [meera, asha],
       },
     ],
-    [
-      45,
-      'nudged',
-      meera,
-      { meta: { projectName: 'School trip', taskTitle: 'Order the name badges' } },
-    ],
+    [45, 'nudged', meera, badges],
     [50, 'assigned_tasks', asha, { meta: { projectName: 'Book club', taskCount: 4 } }],
     [
       55,
@@ -120,6 +122,10 @@ function samples([asha, ravi, meera]) {
       true,
     ],
     [(3 * DAY) / MINUTE + 1, 'daily_summary', null, summary(2, 0, 'Overdue: Two things'), true],
+    // At the end, so that the ids above stay: the rest of "Order the name badges".
+    [46, 'mentioned', ravi, { ...badges, excerpt: '@Tour do they need the surnames as well?' }],
+    [47, 'nudged', meera, badges],
+    [48, 'assigned', meera, badges],
   ];
 }
 

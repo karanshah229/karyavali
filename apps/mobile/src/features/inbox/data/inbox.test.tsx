@@ -74,3 +74,15 @@ describe('useInbox (KD-104): empty only when the server said so', () => {
     expect(result.current).toMatchObject({ data: [], loading: true });
   });
 });
+
+it('a row marked as read offline is read at once, before the server set the time (KD-104)', async () => {
+  const { result } = await through(LOADING);
+  expect(result.current.loading).toBe(true);
+  const map = live.mock.calls.at(-1)[2];
+  const estimate = { toMillis: () => 5 };
+  const data = (options?: { serverTimestamps?: string }) => ({
+    type: 'nudged',
+    readAt: options?.serverTimestamps === 'estimate' ? estimate : null,
+  });
+  expect(map({ id: 'a', data }, { pending: true }).readAt).toBe(estimate);
+});

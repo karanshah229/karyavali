@@ -19,7 +19,7 @@ appId: com.karyavali.app
     text: '.*over to you ${RUN}.*'
 - assertNotVisible:
     id: 'inbox.row-.*'
-    text: '.*assigned you.*Ping ${RUN}.*'
+    text: '.*Ping ${RUN}\..*assigned you.*'
 - tapOn:
     id: 'inbox.filter-all'
 - tapOn:
