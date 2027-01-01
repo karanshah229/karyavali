@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { Stack, useFocusEffect } from 'expo-router';
 import {
   AtSign,
   Bell,
@@ -7,13 +7,17 @@ import {
   CloudOff,
   Ellipsis,
   Inbox as InboxIcon,
+  MailOpen,
 } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, SectionList, useWindowDimensions, View } from 'react-native';
 
+import { waitingApprover } from '@karyavali/shared';
+
 import { Callout } from '@/components/callout';
 import { EmptyState } from '@/components/empty-state';
 import { GroupHeader } from '@/components/group-header';
+import { ListRow } from '@/components/list-row';
 import { HeaderIconButton } from '@/components/navigation/header-buttons';
 import { TabSubtitle } from '@/components/navigation/tab-subtitle';
 import { GroupItem, groupPositionAt } from '@/components/row-group';
@@ -23,7 +27,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
 import { TestIds } from '@/constants/test-ids';
-import { useAllProjects } from '@/data/queries';
+import { useAllProjects, useTasksWaitingForMe } from '@/data/queries';
 import { refreshFromServer } from '@/data/refresh';
 import { SELECT_BUTTON_AT } from '@/features/bulk/components/select-button';
 import { usePersonDirectory } from '@/features/members/hooks/use-person-directory';
@@ -35,21 +39,22 @@ import { OptionMenu, type MenuHandle } from '@/features/tasks/components/option-
 import { useNow } from '@/features/tasks/hooks/use-now';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useRouter } from '@/hooks/use-router';
-import { S } from '@/i18n';
+import { fmt, formatNumber, plural, S } from '@/i18n';
 import { openSystemSettings } from '@/lib/system-settings';
 import { useAuthStore } from '@/stores/auth';
 
 import { INBOX_ROW_TEXT_INSET, InboxRow } from '../components/inbox-row';
 import { InboxSkeleton } from '../components/inbox-skeleton';
 import { markRead, setRead, useInbox, useUnreadInbox } from '../data/inbox';
+import { FOR_YOU_SHOWN, inboxLists } from '../domain/for-you';
 import {
-  inboxSections,
   isUnread,
-  olderSummaryIds,
   targetOf,
   unreadIds,
+  type InboxDoc,
   type InboxEntry,
   type InboxFilter,
+  type InboxSection,
 } from '../domain/inbox-view';
 import { openInboxTarget } from '../navigation';
 import { useInboxUi } from '../stores/inbox-ui';
@@ -60,8 +65,32 @@ const RETRY_SETTLE_MS = 1000;
 /** Empty states sit in the middle of the list, which can still be pulled to refresh. */
 const GROW = { flexGrow: 1 } as const;
 
+/** One time at the Inbox: from coming here until coming back. */
+type Visit = {
+  /** The unread docs that `seen` has taken in. */
+  unread: readonly InboxDoc[] | null;
+  /** All that was unread since I came: once read, it keeps its place until I come back. */
+  seen: ReadonlyMap<string, InboxDoc>;
+  /** "Mark all as read": these leave at once. */
+  cleared: ReadonlySet<string>;
+};
+/** Key of the "For you" section; the others have their day. */
+const FOR_YOU = 'for-you';
+const NEW_VISIT: Visit = { unread: null, seen: new Map(), cleared: new Set() };
+
+/** The last lines of the "For you" group. */
+type Extra = { id: 'show-more' | 'more-approvals'; label: string };
+type Item = InboxEntry | Extra;
+/** In line with the text of the rows above (`INBOX_ROW_TEXT_INSET`). */
+const EXTRA_ROW = 'pl-[68px]';
+const isExtra = (item: Item): item is Extra => 'label' in item;
+
+/** No rows yet, or "no rows" that the server has not confirmed. */
+const settling = (list: { loading: boolean; unconfirmed?: boolean }) =>
+  list.loading || !!list.unconfirmed;
+
 /**
- * I1 Inbox (ux-spec 12.3): what changed for me, newest first, in day sections, 50 rows a page.
+ * I1 Inbox (ux-spec 12.3): what waits for me ("For you"), then news in day sections, 50 rows a page.
  * Live from Firestore; marking read works offline and syncs later. Same groups, headers and states
  * as My Tasks (KD-104).
  */
@@ -72,37 +101,112 @@ export function InboxScreen() {
   const wideBar = useWindowDimensions().width >= SELECT_BUTTON_AT;
   const filter = useInboxUi((s) => s.filter);
   const [pages, setPages] = React.useState(1);
-  const inbox = useInbox(filter, pages);
+  const inbox = useInbox(filter === 'mentions' ? 'mentions' : 'all', pages);
   const unread = useUnreadInbox();
-  const projects = useAllProjects().data;
+  const waitingForMe = useTasksWaitingForMe(filter === 'all');
+  const { data: projects, loading: projectsLoading } = useAllProjects();
   const permission = useNotifyLocal((s) => s.permission);
   const { prefs } = usePrefs();
   const moreMenu = React.useRef<MenuHandle>(null);
   const rowMenu = React.useRef<MenuHandle>(null);
-  const list = React.useRef<SectionList<InboxEntry>>(null);
+  const list = React.useRef<SectionList<Item, InboxSection<Item>>>(null);
   const [menuItem, setMenuItem] = React.useState<InboxEntry | null>(null);
   const [offRowHidden, setOffRowHidden] = React.useState(false);
   const [retrying, setRetrying] = React.useState(false);
   const [newUpdates, setNewUpdates] = React.useState(false);
+  const [allForYou, setAllForYou] = React.useState(false);
+  const [visit, setVisit] = React.useState(NEW_VISIT);
+  if (visit.unread !== unread.data)
+    setVisit({
+      ...visit,
+      unread: unread.data,
+      seen: new Map([
+        ...visit.seen,
+        ...unread.data.filter((d) => !visit.cleared.has(d.id)).map((d) => [d.id, d] as const),
+      ]),
+    });
+  // Coming back, also from a task: what I have read moves to its day.
+  useFocusEffect(React.useCallback(() => setVisit(NEW_VISIT), []));
   const scrolledDown = React.useRef(false);
   const refreshControl = usePullToRefresh();
   const firstId = React.useRef<string | null>(null);
   const { uses24h } = deviceClock();
 
+  const projectById = React.useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
+  // As in My Tasks: the stored `waitingFor` is a moment behind, and archived projects do not count.
+  const waiting = React.useMemo(
+    () =>
+      new Set(
+        waitingForMe.data
+          .filter((t) => {
+            const project = projectById.get(t.projectId);
+            return !!project && !project.archived && waitingApprover(t, project) === pid;
+          })
+          .map((t) => t.id),
+      ),
+    [waitingForMe.data, projectById, pid],
+  );
+  const lists = React.useMemo(
+    () =>
+      inboxLists({
+        filter,
+        loaded: inbox.data,
+        unread: unread.data,
+        seen: visit.seen.values(),
+        waiting,
+        nowMs,
+      }),
+    [filter, inbox.data, unread.data, visit.seen, waiting, nowMs],
+  );
+  const { forYou, moreApprovals, approvalList, days, oldSummaries, hasUnread } = lists;
+  // For "Unread", how far the list of everything is loaded does not matter.
+  const answered = filter === 'unread' ? !settling(unread) && !!unread.answered : inbox.answered;
+  const loading =
+    filter === 'unread'
+      ? settling(unread)
+      : inbox.loading ||
+        // Else a row would show in its day first and then move up.
+        (inbox.data.length > 0 && settling(unread)) ||
+        (filter === 'all' && (settling(waitingForMe) || projectsLoading));
+
+  const sections = React.useMemo((): InboxSection<Item>[] => {
+    const extras: Extra[] = [];
+    const rows = allForYou ? forYou : forYou.slice(0, FOR_YOU_SHOWN);
+    if (rows.length < forYou.length)
+      extras.push({
+        id: 'show-more',
+        label: fmt(IS.forYou.showMore, { n: formatNumber(forYou.length - rows.length) }),
+      });
+    if (moreApprovals > 0)
+      extras.push({
+        id: 'more-approvals',
+        // "More" only when none of them can be meant by a row above.
+        label:
+          forYou.length > 0 && !approvalList
+            ? plural(moreApprovals, {
+                one: IS.forYou.moreApprovalsOne,
+                other: IS.forYou.moreApprovals,
+              })
+            : plural(moreApprovals, { one: IS.forYou.approvalsOne, other: IS.forYou.approvals }),
+      });
+    // Saved tasks without any Inbox: "could not load" says more.
+    if (rows.length + extras.length === 0 || (rows.length + days.length === 0 && !answered))
+      return days;
+    return [{ key: FOR_YOU, title: IS.forYou.title, data: [...rows, ...extras] }, ...days];
+  }, [forYou, allForYou, moreApprovals, approvalList, days, answered]);
+  const empty = sections.length === 0;
+
   const actorIds = React.useMemo(
     () => [
       ...new Set(
-        inbox.data.flatMap((i) => [...i.actorIds, ...(i.meta.personId ? [i.meta.personId] : [])]),
+        [...forYou, ...days.flatMap((d) => d.data)]
+          .flatMap((row) => row.parts)
+          .flatMap((i) => [...i.actorIds, ...(i.meta.personId ? [i.meta.personId] : [])]),
       ),
     ],
-    [inbox.data],
+    [forYou, days],
   );
   const directory = usePersonDirectory(actorIds);
-  const projectById = React.useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
-  const sections = React.useMemo(() => inboxSections(inbox.data, nowMs), [inbox.data, nowMs]);
-  const oldSummaries = React.useMemo(() => olderSummaryIds(inbox.data), [inbox.data]);
-  const hasUnread = !unread.loading && unread.data.length > 0;
-  const empty = inbox.data.length === 0;
 
   // F6: the first time an item reaches the Inbox, offer notifications (once).
   React.useEffect(() => {
@@ -156,11 +260,20 @@ export function InboxScreen() {
 
   const setFilter = (next: InboxFilter) => {
     setPages(1);
+    // Another list: it starts at the top, without what was read in this one.
+    setVisit(NEW_VISIT);
+    setNewUpdates(false);
+    scrolledDown.current = false;
     useInboxUi.getState().setFilter(next);
   };
 
   const openSettings = () => router.push('/profile/notifications' as never);
-  const readAll = () => markRead(unreadIds(unread.data));
+  // At once, also what was read before: I am done with all of it. Approvals stay (RFC 3.6).
+  const readAll = () => {
+    const ids = unreadIds(unread.data);
+    setVisit({ ...NEW_VISIT, cleared: new Set(ids) });
+    markRead(ids);
+  };
 
   const retry = async () => {
     if (!pid) return;
@@ -183,6 +296,7 @@ export function InboxScreen() {
           onChange={setFilter}
           options={[
             { value: 'all', label: IS.filter.all, testID: TestIds.inbox.filter('all') },
+            { value: 'unread', label: IS.filter.unread, testID: TestIds.inbox.filter('unread') },
             {
               value: 'mentions',
               label: IS.filter.mentions,
@@ -230,7 +344,7 @@ export function InboxScreen() {
       {IS.notificationsOff}
     </Callout>
   ) : null;
-  const nothing = !inbox.answered ? (
+  const nothing = !answered ? (
     // No rows, and the server never said that there are none.
     <EmptyState
       icon={CloudOff}
@@ -241,6 +355,18 @@ export function InboxScreen() {
         label: S.common.tryAgain,
         testID: TestIds.inbox.retry,
         onPress: () => void retry(),
+      }}
+    />
+  ) : filter === 'unread' ? (
+    <EmptyState
+      icon={MailOpen}
+      title={IS.caughtUp.title}
+      body={IS.caughtUp.body}
+      titleTestID={TestIds.inbox.emptyTitle}
+      action={{
+        label: IS.caughtUp.action,
+        testID: TestIds.inbox.showAll,
+        onPress: () => setFilter('all'),
       }}
     />
   ) : filter === 'mentions' ? (
@@ -277,11 +403,12 @@ export function InboxScreen() {
       />
       <TabSubtitle />
       {bar}
-      {inbox.loading || (retrying && empty) ? (
+      {loading || (retrying && empty) ? (
         <InboxSkeleton />
       ) : (
         <View className="flex-1">
           <SectionList
+            key={filter}
             refreshControl={refreshControl}
             ref={list}
             sections={sections}
@@ -292,7 +419,7 @@ export function InboxScreen() {
             ListHeaderComponent={offCard ?? undefined}
             ListEmptyComponent={nothing}
             ListFooterComponent={
-              !empty && inbox.answered && !inbox.hasMore ? (
+              !empty && answered && (filter === 'unread' || !inbox.hasMore) ? (
                 <Text
                   testID={TestIds.inbox.end}
                   variant="footnote"
@@ -306,6 +433,7 @@ export function InboxScreen() {
               <GroupHeader
                 testID={TestIds.inbox.section(section.key)}
                 title={section.title}
+                count={section.key === FOR_YOU ? forYou.length || moreApprovals : undefined}
                 first={section.key === sections[0]?.key}
               />
             )}
@@ -314,24 +442,39 @@ export function InboxScreen() {
                 position={groupPositionAt(index, section.data.length)}
                 inset={INBOX_ROW_TEXT_INSET}
               >
-                <InboxRow
-                  item={item}
-                  nowMs={nowMs}
-                  directory={directory}
-                  formatTime={formatTime}
-                  projectName={projectById.get(item.projectId ?? '')?.name ?? null}
-                  canOpenProject={canOpenProject(item)}
-                  compact={oldSummaries.has(item.id)}
-                  onPress={onPress}
-                  onToggleRead={onToggleRead}
-                  onMenu={onMenu}
-                  onOpenProject={onOpenProject}
-                />
+                {isExtra(item) ? (
+                  <ListRow
+                    testID={TestIds.inbox[item.id === 'show-more' ? 'showMore' : 'moreApprovals']}
+                    title={item.label}
+                    primary
+                    navigates={item.id === 'more-approvals'}
+                    onPress={() =>
+                      item.id === 'show-more'
+                        ? setAllForYou(true)
+                        : openInboxTarget(router as never, { kind: 'my-tasks', toApprove: true })
+                    }
+                    className={EXTRA_ROW}
+                  />
+                ) : (
+                  <InboxRow
+                    item={item}
+                    nowMs={nowMs}
+                    directory={directory}
+                    formatTime={formatTime}
+                    projectName={projectById.get(item.projectId ?? '')?.name ?? null}
+                    canOpenProject={canOpenProject(item)}
+                    compact={oldSummaries.has(item.id)}
+                    onPress={onPress}
+                    onToggleRead={onToggleRead}
+                    onMenu={onMenu}
+                    onOpenProject={onOpenProject}
+                  />
+                )}
               </GroupItem>
             )}
             onEndReachedThreshold={0.5}
             onEndReached={() => {
-              if (inbox.hasMore) setPages((p) => p + 1);
+              if (inbox.hasMore && filter !== 'unread') setPages((p) => p + 1);
             }}
             onScroll={(e) => {
               scrolledDown.current = e.nativeEvent.contentOffset.y > 120;
@@ -394,11 +537,16 @@ export function InboxScreen() {
         sections={[
           {
             options: [
-              {
-                key: 'read',
-                label: menuUnread ? IS.menu.markRead : IS.menu.markUnread,
-                testID: TestIds.inbox.menuRead,
-              },
+              // An older daily summary never counts as unread.
+              ...(menuItem && oldSummaries.has(menuItem.id)
+                ? []
+                : [
+                    {
+                      key: 'read',
+                      label: menuUnread ? IS.menu.markRead : IS.menu.markUnread,
+                      testID: TestIds.inbox.menuRead,
+                    },
+                  ]),
               ...(menuItem?.type === 'daily_summary'
                 ? [
                     {

@@ -31,7 +31,7 @@ export type InboxDoc = InboxItem<TimestampLike> & {
  */
 export type InboxEntry = InboxDoc & { parts: readonly InboxDoc[] };
 
-export type InboxFilter = 'all' | 'mentions';
+export type InboxFilter = 'all' | 'unread' | 'mentions';
 
 export type Segment = { text: string; bold: boolean };
 
@@ -68,8 +68,9 @@ export function itemMs(item: Pick<InboxDoc, 'createdAt'>, nowMs: number): number
 
 export const isUnread = (item: Pick<InboxDoc, 'readAt'>) => item.readAt == null;
 
+/** Of rows that are unread or were until now: does the filter show it? */
 export function matchesFilter(item: Pick<InboxDoc, 'type'>, filter: InboxFilter): boolean {
-  return filter === 'all' || MENTION_INBOX_TYPES.includes(item.type);
+  return filter !== 'mentions' || MENTION_INBOX_TYPES.includes(item.type);
 }
 
 // ---------- sentences ----------
@@ -351,10 +352,14 @@ export function dailyCounts(meta: InboxMeta): string {
   return parts.join(', ');
 }
 
-const typesOf = (item: InboxDoc) => (item.types?.length ? item.types : [item.type]);
+export const typesOf = (item: InboxDoc) => (item.types?.length ? item.types : [item.type]);
 
 /** The newest event of a doc. */
-function latest(item: InboxDoc): { type: InboxType; actorId: string | null; meta: InboxMeta } {
+export function latest(item: InboxDoc): {
+  type: InboxType;
+  actorId: string | null;
+  meta: InboxMeta;
+} {
   return {
     type: item.last?.type ?? item.type,
     actorId: item.last?.actorId ?? item.actorIds[0] ?? null,
