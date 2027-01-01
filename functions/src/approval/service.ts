@@ -8,6 +8,7 @@ import {
   type Query,
 } from 'firebase-admin/firestore';
 import {
+  accountApproverOf,
   approverOf,
   COL,
   decidingApprover,
@@ -98,7 +99,8 @@ export async function settleApprover(
     decides &&
     decides !== decidingApprover(null, was) &&
     decides === decidingApprover(null, current) &&
-    !waiting.has(decides)
+    !waiting.has(decides) &&
+    !(await accountChanged(db, now))
   )
     waiting.set(decides, []);
   const eventKey = `${eventId}_approver`;
@@ -130,6 +132,16 @@ export async function settleApprover(
   if (events.length) throwIfUndelivered(await deliver(db, events, { eventKey }));
   if (finished.length || events.length)
     logger.info('approver changed', { projectId, done: finished.length, told: events.length });
+}
+
+/**
+ * Does the Owner's account name someone else by now than this project did? Then that change tells,
+ * once for all projects. Someone who deletes their account leaves the projects while it is copied.
+ */
+async function accountChanged(db: Firestore, project: ProjectForApprover): Promise<boolean> {
+  if (!project.ownerId || approverOf(null, project)?.level !== 'account') return false;
+  const prefs = await db.doc(paths.prefs(project.ownerId)).get();
+  return accountApproverOf(prefs.data()) !== project.ownerApprover;
 }
 
 /**
