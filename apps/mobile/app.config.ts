@@ -42,6 +42,9 @@ const EAS_PROJECT_ID = process.env.EAS_PROJECT_ID || EAS_PROJECT_ID_DEFAULT;
  */
 const UPDATE_CHANNEL = APP_ENV === 'prod' ? 'prod' : 'dev';
 
+/** iOS shows this with its question; Android's own question can't carry a text. */
+const MICROPHONE_TEXT = 'Karyavali uses the microphone only while you record a voice note.';
+
 /** Env vars that may hold the path of a Firebase config file (EAS "file" variables, CI). */
 const FILE_ENV_VARS = {
   'google-services.json': 'GOOGLE_SERVICES_JSON',
@@ -104,7 +107,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   slug: 'karyavali',
   scheme: 'karyavali',
   // Also the EAS Update runtime version (appVersion policy below): bump it on any native change.
-  version: '0.7.0',
+  version: '0.8.0',
   orientation: 'portrait',
   icon: './assets/images/icon.png',
   userInterfaceStyle: 'automatic',
@@ -119,7 +122,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     // Local builds only (keep above the last EAS build so a local APK installs over it). EAS builds
     // take the versionCode from EAS (eas.json appVersionSource remote).
-    versionCode: 18,
+    versionCode: 20,
     package: APP_ID,
     googleServicesFile: firebaseFile('google-services.json'),
     // Card-stack logo; sources in assets/brand/*.svg (render each to a 1024 px PNG).
@@ -182,9 +185,22 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         photosPermission: false,
         cameraPermission:
           'Karyavali uses the camera only when you take a profile photo or a photo to attach to a task.',
-        microphonePermission: false,
+        // `false` would take RECORD_AUDIO away from the whole app, also from voice notes (KD-87).
+        microphonePermission: MICROPHONE_TEXT,
       },
     ],
+    [
+      // KD-87 voice notes. Nothing records or plays while the app is in the background, so none of
+      // the services Play asks a declaration for.
+      'expo-audio',
+      {
+        microphonePermission: MICROPHONE_TEXT,
+        enableBackgroundRecording: false,
+        enableBackgroundPlayback: false,
+      },
+    ],
+    // KD-87: plays videos (its screens come with slice 5), also only in the app.
+    ['expo-video', { supportsBackgroundPlayback: false, supportsPictureInPicture: false }],
     'expo-web-browser',
     [
       // T14 "Save to Photos" / "Save to device" (M2b). iOS asks for add-only access when saving;
