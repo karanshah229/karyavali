@@ -164,6 +164,16 @@ describe('attachment reads', () => {
     await assertFails(env.unauthenticatedContext().storage().ref(ready).getMetadata());
   });
 
+  it('KD-103: being in the project with own tasks only opens no file of another task', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'projects/P/taskPeople/erin'), { personId: 'erin', state: 'in' });
+      await setDoc(doc(db, 'projectCards/P'), { accessIds: ['erin'], taskPeopleIds: ['erin'] });
+    });
+    await assertFails(storageAs('erin').ref(ready).getMetadata());
+    await assertFails(put('erin', FILE, 1000, 'image/jpeg'));
+  });
+
   it('a deleted attachment is not readable', async () => {
     await assertFails(
       storageAs('bob')

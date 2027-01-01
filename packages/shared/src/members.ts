@@ -8,8 +8,11 @@
  *   (or a contact match), then writes `buildMember(...)` with `setDoc`.
  *   Rules check the role, `via`, and that `state` matches the person:
  *   pending for people not on Karyavali yet, active otherwise.
- * - "Also add to project" when assigning (owner only, ux-spec A28): the same,
+ * - "Add as a Member" when assigning (owner only, ux-spec A28): the same,
  *   with `via: 'assignment'`, role `member` and `viaTaskId`.
+ * - Someone assigned a task who is not a member is in the project with "Own tasks only" (KD-103):
+ *   no member doc and not in `memberIds`, but in the project card's `taskPeopleIds`. Functions add
+ *   them; the same callables let them leave or be removed.
  * - The Personal project never has other members (A21): rules refuse.
  * - Role change (owner, Member <-> Viewer): `changeMemberRole` with `updateDoc`.
  * - Leave, remove, transfer ownership: callables (`MEMBER_CALLABLES`), so
@@ -82,7 +85,7 @@ export interface ProjectPermissions {
   createTags: boolean;
   /** Invite, change roles, remove members, transfer ownership. */
   manageMembers: boolean;
-  /** Add a non-member as Member while assigning ("Also add to project", owner only). */
+  /** Add a non-member as Member while assigning ("Add as a Member", owner only). */
   addByAssignment: boolean;
   /** Restore deleted tasks (Owners and Members, KD-48). */
   restoreTasks: boolean;
@@ -229,9 +232,9 @@ export function sortMembers<T extends { personId: PersonId; role: Role; state: s
 
 /** Callable function names (region asia-south1). */
 export const MEMBER_CALLABLES = {
-  /** Any member except the owner leaves. */
+  /** Any member except the owner leaves; also someone with own tasks only (KD-103). */
   leaveProject: 'leaveProject',
-  /** The owner removes a member or viewer. */
+  /** The owner removes a member, a viewer or someone with own tasks only (KD-103). */
   removeMember: 'removeMember',
   /** The owner makes an active member the owner; the old owner becomes a Member. */
   transferOwnership: 'transferOwnership',
@@ -268,7 +271,7 @@ export interface MemberCallableResult {
  * app's messages:
  * - `owner_cannot_leave`: transfer ownership first.
  * - `not_owner`: only the owner may do this.
- * - `not_member`: the person is not a member of this project.
+ * - `not_member`: the person is not in this project.
  * - `target_pending`: ownership needs someone who is on Karyavali.
  * - `personal_project`: the Personal project cannot change owner.
  */

@@ -16,6 +16,7 @@ import {
   planCommentNotifications,
   planCompletionResolution,
   sameCard,
+  newlyAssigned,
   taskAccessPeople,
 } from '../../src/collab/plan';
 
@@ -259,15 +260,32 @@ describe('M2 trigger plans', () => {
 
   it('project cards: fields, access ids, change detection', () => {
     const p = { name: 'Home', key: 'HOME', columns, tags: {}, memberIds: ['o', 'm'], ownerId: 'o' };
-    const card = cardFields(p, ['x', 'm']);
+    const card = cardFields(p, ['x', 'm'], ['y', 'x', 'm']);
     expect(card).toMatchObject({
       taskAccessIds: ['x'],
-      accessIds: ['m', 'o', 'x'],
+      // KD-103: in the project with own tasks only, `y` without a task; a member is not one of them.
+      taskPeopleIds: ['x', 'y'],
+      memberIds: ['o', 'm'],
+      accessIds: ['m', 'o', 'x', 'y'],
       personal: false,
     });
     expect(sameCard({ ...card, updatedAt: 1 }, card)).toBe(true);
     expect(cardSourceChanged(p, { ...p, name: 'New' })).toBe(true);
     expect(cardSourceChanged(p, { ...p, nextNumber: 3 })).toBe(false);
+  });
+
+  it('KD-103: who a write assigns', () => {
+    const t = (assigneeIds: string[], o = {}) => ({ assigneeIds, deletedAt: null, ...o });
+    expect(newlyAssigned(null, t(['a', 'b', 'a']))).toEqual(['a', 'b']);
+    expect(newlyAssigned(t(['a']), t(['a', 'b']))).toEqual(['b']);
+    expect(newlyAssigned(t(['a']), t([]))).toEqual([]);
+    expect(newlyAssigned(t(['a']), null)).toEqual([]);
+    // Restored: nobody assigned them again.
+    expect(newlyAssigned(t(['a'], { deletedAt: 1 }), t(['a']))).toEqual([]);
+    expect(newlyAssigned(null, t(['a'], { deletedAt: 1 }))).toEqual([]);
+    // A Linked task, and what stays behind of a task that moved.
+    expect(newlyAssigned(null, t(['a'], { kind: 'mirror' }))).toEqual([]);
+    expect(newlyAssigned(null, t(['a'], { movedTo: { projectId: 'q' } }))).toEqual([]);
   });
 
   it('comment notification plan: never the author; strongest reason once', () => {

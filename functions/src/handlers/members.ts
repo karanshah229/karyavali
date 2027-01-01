@@ -2,7 +2,12 @@ import { logger } from 'firebase-functions';
 import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
-import { COL, type MemberCallableErrorCode, type ProjectAuditEventType } from '@karyavali/shared';
+import {
+  COL,
+  paths,
+  type MemberCallableErrorCode,
+  type ProjectAuditEventType,
+} from '@karyavali/shared';
 import { diffMember } from '../audit/diff';
 import { writeAuditEvents, writeProjectAuditEvents } from '../audit/service';
 import { projectGoing } from '../account/service';
@@ -11,6 +16,7 @@ import { db } from '../lib/admin';
 import { retried, Steps } from '../lib/events';
 import { approves, syncMemberIds } from '../projects/service';
 import { syncTaskAccess, unassignEverywhere } from '../collab/service';
+import { assignedHere, prepareTakeOut } from '../collab/task-people';
 import { notifyMemberWrite, notifyProjectEvent } from '../notify/triggers';
 import { requirePid } from './people';
 import { publicNames } from '../notify/service';
@@ -20,7 +26,7 @@ import { pauseRulesFor } from '../automation/service';
  * Member doc writes:
  * 1. projects/{p}.memberIds = ids in members/ (rules and queries use it);
  * 2. a pending member whose person is already on Karyavali becomes active;
- * 3. project History (added, role changed, joined); "Also add to project"
+ * 3. project History (added, role changed, joined); "Add as a Member"
  *    also writes `added_to_project` on the task being assigned;
  * 4. the person's task-only access on the project card;
  * 5. (M2b) Inbox / push: "added you to {project}", "made you a {role}".
@@ -159,7 +165,7 @@ function projectAudit(
   });
 }
 
-/** Any member except the owner leaves the project. */
+/** Anyone in the project except the owner leaves it, also with own tasks only (KD-103). Their tasks stay theirs. */
 export const leaveProject = onCall(async (request) => {
   const pid = requirePid(request);
   const projectId = idArg(args(request.data).projectId, 'projectId');
@@ -168,9 +174,11 @@ export const leaveProject = onCall(async (request) => {
   const at = Date.now();
   await firestore.runTransaction(async (tx) => {
     const m = await tx.get(memberRef);
-    if (!m.exists) fail('not_member', 'You are not a member of this project');
+    const out = await prepareTakeOut(tx, firestore, projectId, pid);
+    if (!m.exists && !out.wasIn) fail('not_member', 'You are not in this project');
     if (m.get('role') === 'owner') fail('owner_cannot_leave', 'Transfer ownership first');
-    tx.delete(memberRef);
+    if (m.exists) tx.delete(memberRef);
+    out.write(pid);
     projectAudit(tx, projectId, `leave_${at}_${pid}`, pid, 'member_left', 'members', pid, null, {
       personId: pid,
       role: m.get('role') ?? null,
@@ -190,7 +198,10 @@ export const leaveProject = onCall(async (request) => {
   return { ok: true };
 });
 
-/** The owner removes a member or viewer; `unassign: true` also unassigns them from every task. */
+/**
+ * The owner removes a member, a viewer or someone with own tasks only (KD-103); `unassign: true` also
+ * unassigns them from every task. Without it they keep those tasks, outside the project.
+ */
 export const removeMember = onCall(async (request) => {
   const pid = requirePid(request);
   const a = args(request.data);
@@ -201,15 +212,22 @@ export const removeMember = onCall(async (request) => {
   const members = firestore.collection(COL.projects).doc(projectId).collection(COL.members);
   const [me, target] = await Promise.all([members.doc(pid).get(), members.doc(personId).get()]);
   if (me.get('role') !== 'owner') fail('not_owner', 'Only the owner can remove people');
-  if (!target.exists) fail('not_member', 'This person is not a member');
+  if (!target.exists) {
+    const person = await firestore.doc(paths.taskPerson(projectId, personId)).get();
+    if (person.get('state') !== 'in' && !(await assignedHere(firestore, projectId, personId)))
+      fail('not_member', 'This person is not in the project');
+  }
   if (target.get('role') === 'owner') fail('not_owner', 'The owner cannot be removed');
   const unassignedCount = unassign
     ? await unassignEverywhere(firestore, projectId, personId, pid)
     : 0;
-  await firestore.runTransaction(async (tx) => {
+  const removed = await firestore.runTransaction(async (tx) => {
     const t = await tx.get(members.doc(personId));
-    if (!t.exists) return;
-    tx.delete(t.ref);
+    const out = await prepareTakeOut(tx, firestore, projectId, personId);
+    // Out already, by another tap or an earlier removal that left them their tasks.
+    if (!t.exists && !out.wasIn && !unassignedCount) return false;
+    if (t.exists) tx.delete(t.ref);
+    out.write(pid);
     projectAudit(
       tx,
       projectId,
@@ -221,7 +239,9 @@ export const removeMember = onCall(async (request) => {
       null,
       { personId, role: t.get('role') ?? null, unassignedCount },
     );
+    return t.exists || out.wasIn;
   });
+  if (!removed) return { ok: true, unassignedCount };
   await notifyProjectEvent(firestore, {
     eventKey: `remove_${projectId}_${personId}_${Date.now()}`,
     type: 'removed_from_project',

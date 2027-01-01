@@ -186,11 +186,21 @@ Server time only (decided): offline edits appear at sync time.
 
 ## Assignment gives task-only access  (M2, revised 2026-11-29)
 
-Assigning someone not in `memberIds` does **not** make them a member. They get task-only access through `assigneeIds`/`responsibleIds`: read the task, change status and their own completion, tick the checklist, comment. An explicit "Also add to project" adds them as `member` (`via: assignment`, pending for dormant people). Audited either way.
+Assigning someone not in `memberIds` does **not** make them a member; they are in the project with own tasks only (KD-103, below). They get task-only access through `assigneeIds`/`responsibleIds`: read the task, change status and their own completion, tick the checklist, comment. An explicit "Add as a Member" adds them as `member` (`via: assignment`, pending for dormant people). Audited either way.
+
+### In the project with own tasks only  (KD-103)
+
+`projects/{projectId}/taskPeople/{personId}` = `{ personId, state: 'in' | 'out', at, by, taskId, via: 'assignment' | 'number_change' | 'backfill' }`. Functions only: no rule names it, so it is closed to every client. `projectCards/{projectId}.taskPeopleIds` is the list of those `in` who are not in `memberIds`, written in the same transaction; `accessIds` includes it. These people have no member document and are **never in `memberIds`**: whatever asks for membership refuses them.
+
+- **In:** `onTaskWrite`, for who is newly in `assigneeIds` (any app, rule, import, copy, move). Not in the Personal project, not for Linked tasks, a restore, members, or deleted accounts. History `task_person_added`; no notification of its own.
+- **Out:** `removeMember` and `leaveProject`, also for full members. An assignment counts only when its commit time is after the removal's (`updateTime` of the `out` document), so late and repeated events bring nobody back. The next task of a repeat (`serverOrigin: 'recurrence'`) doesn't bring back who is out.
+- **Account deletion** deletes the documents; a **number change** moves them in the projects the caller owns. Both find them with the collection-group index on `personId`.
+- **Existing tasks:** `npm run task-people:backfill` in functions (dry run unless `--write`; `--undo`).
+- Places that read membership, and what these people get in each: [RFC](../rfcs/KD-103-assignees-stay.md).
 
 ### Projects you only have tasks in  (KD-79)
 
-No new data. The Projects list adds the cards (`projectCards`) of open projects you are not in, each while a live task there is assigned to you. Per such project two listeners, `TASK_QUERIES.projectAssignedToMe` and `projectBelowMine` (`inheritedIds`), shared by the list and the project's screen (`corpus.ts`); each has a composite index (`assigneeIds` or `inheritedIds` CONTAINS, `archived`, `deletedAt`). The rules did not change: the project, its members and its History stay closed. The card alone does not decide, because it also names the creator of an unassigned task and follows an "Unassign me" only once the Function has run.
+The Projects list adds the cards (`projectCards`) of open projects you are not a member of: those whose `taskPeopleIds` has you (KD-103), or, for a Personal project and a card from before KD-103, while a live task there is assigned to you. Per such project two listeners, `TASK_QUERIES.projectAssignedToMe` and `projectBelowMine` (`inheritedIds`), shared by the list and the project's screen (`corpus.ts`); each has a composite index (`assigneeIds` or `inheritedIds` CONTAINS, `archived`, `deletedAt`). The rules did not change: the project, its members and its History stay closed. `accessIds` does not decide, because it also names the creator of an unassigned task and someone removed who still has one.
 
 ### Subtasks of an assigned task  (KD-77)
 
@@ -252,7 +262,7 @@ M2a (shared work) as built and deployed to `karyavali-dev`. Write contracts live
 
 | Who | Can |
 |---|---|
-| Owner | Everything: settings, Statuses, tags, restore, add people (invite or "Also add to project"), change roles Member ↔ Viewer, remove, transfer ownership. Cannot leave until ownership is transferred. |
+| Owner | Everything: settings, Statuses, tags, restore, add people (invite or "Add as a Member"), change roles Member ↔ Viewer, remove, transfer ownership. Cannot leave until ownership is transferred. |
 | Member | Create and edit tasks, assign, relations, comments and reactions, **add new tags** (not rename or delete them, E40), leave. |
 | Viewer | Read the project and all tasks. Leave. |
 | Assignee (any role, or not a member) | On tasks where `pid in assigneeIds`: change status, their own `completion.doneBy` entry, tick checklist items (`done` only), comment and react, "Unassign me" (remove only their own id; `responsibleIds` falls back to `[creatorId]`). Nothing else. Rights follow the assignment, not the role (E15, E16). |
@@ -262,7 +272,7 @@ M2a (shared work) as built and deployed to `karyavali-dev`. Write contracts live
 
 ### Members
 
-- `members/{personId}` gains `viaTaskId?` ("Also add to project" names the task), `lastModifiedBy`, `updatedAt` (role changes).
+- `members/{personId}` gains `viaTaskId?` ("Add as a Member" names the task), `lastModifiedBy`, `updatedAt` (role changes).
 - Create (owner only): rules require `addedBy == pid`, `addedAt == request.time`, an existing `peoplePublic/{personId}`, and `state == 'pending'` exactly when that person is dormant. Use `buildMember()`.
 - Role change (owner): `changeMemberRole()`; only `member` ↔ `viewer`, never the owner's own doc, never to `owner`.
 - No client deletes. Callables (asia-south1): `leaveProject({projectId})`, `removeMember({projectId, personId, unassign?})` (with `unassign: true` it removes the person from every live task, credited to the owner, History `assignee_removed` with `meta.reason: member_removed`), `transferOwnership({projectId, toPersonId})` (transaction: `ownerId`, both roles; refuses pending people and the Personal project). Errors are `failed-precondition` with `details.code` in `MemberCallableErrorCode`.

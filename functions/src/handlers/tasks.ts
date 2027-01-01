@@ -41,6 +41,7 @@ import {
   blockerStateChanged,
   parentsToRecount,
   planCompletionResolution,
+  newlyAssigned,
   taskAccessPeople,
 } from '../collab/plan';
 import { attachmentNames } from '../attachments/service';
@@ -52,6 +53,7 @@ import {
   saveDeletedCommentText,
   syncTaskAccess,
 } from '../collab/service';
+import { addTaskPeople } from '../collab/task-people';
 import { dropOrphansOf, settleRelationsOf } from '../collab/deleted-relations';
 import {
   approvalOf,
@@ -103,7 +105,8 @@ const isSet = (v: unknown): boolean => v !== undefined && v !== null;
  * 5. M2: completion resolution (complete but not Done -> first Done status),
  *    relations go off with a deleted task and come back with it (KD-85),
  *    blocked tasks recomputed when this task's done/deleted state changes,
- *    parents' subtask counts, task-only access on the project card.
+ *    parents' subtask counts, task-only access on the project card; people newly assigned are in
+ *    the project with own tasks only (KD-103).
  * The Function's own derived-field writes are not audited, so this settles.
  *
  * KD-48: an event that fails comes again, up to an hour later (lib/events). So History, Inbox
@@ -310,6 +313,20 @@ async function handleTaskWrite(event: TaskEvent): Promise<void> {
     await fixTask(taskRef, after, parent, event.data?.after.updateTime, (t) =>
       repeatFixes(event.id, before, t, { atMs, noDueDate }),
     );
+  });
+  // KD-103: whoever is assigned is in the project from now on. Before the task-only access below, so
+  // that the card never names someone with a task as not being in it.
+  await steps.run('project people', async () => {
+    const added = await addTaskPeople(firestore, {
+      eventId: event.id,
+      projectId,
+      taskId,
+      personIds: newlyAssigned(before, after),
+      assignedAt: event.data?.after.updateTime,
+      by: ruleStamp ? (ruleStamp.causeActorId ?? null) : actor.actorId,
+      repeated: !before && after.serverOrigin === 'recurrence',
+    });
+    if (added.length) logger.debug('project people', { projectId, added });
   });
   // M2 derived state on other docs, once this task's own fields (responsibleIds) are written.
   await steps.run('collaboration', () => settleCollaboration(projectId, taskId, before, after));
