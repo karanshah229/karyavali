@@ -45,6 +45,7 @@ import {
   setInboxRead,
   setDefaultProject,
   setPushPref,
+  setTimeStyle,
   SHARE_MAX_PEOPLE,
   softDeleteAttachment,
   sortAttachments,
@@ -163,6 +164,14 @@ describe('prefs and devices', () => {
     expect(resolvePrefs({ defaultProject: 'garden' }).defaultProject).toBe('garden');
     for (const stored of [null, {}, { defaultProject: null }, { defaultProject: 7 as never }])
       expect(resolvePrefs(stored).defaultProject).toBeNull();
+  });
+
+  it('Show times as (KD-98): "ago" unless a known style is stored', () => {
+    expect(setTimeStyle('date', 1)).toEqual({ timeStyle: 'date', updatedAt: 1 });
+    expect(() => setTimeStyle('clock' as never)).toThrow(ContractError);
+    expect(resolvePrefs({ timeStyle: 'date' }).timeStyle).toBe('date');
+    for (const stored of [null, {}, { timeStyle: 'clock' as never }, { timeStyle: null as never }])
+      expect(resolvePrefs(stored).timeStyle).toBe('ago');
   });
 
   it('fills defaults', () => {

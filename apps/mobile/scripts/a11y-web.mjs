@@ -173,6 +173,8 @@ const SCREENS = {
   'account-approver': then(route('/profile'), /^Approver/),
   // KD-101: where new tasks start.
   'default-project': then(route('/profile'), /^Default project/),
+  // KD-98: "9 h ago" or "31 Dec 08:20".
+  'time-style': then(route('/profile'), /^Show times as/),
   'edit-profile': route('/profile/edit'),
   appearance: route('/profile/appearance'),
   language: route('/profile/language'),

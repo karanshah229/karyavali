@@ -56,6 +56,7 @@ export const fr: Translation<ShareTemplatesStrings> = {
     priority: 'Priorité',
     assignees: 'Autres responsables',
     checklist: 'Avancement de la checklist',
+    subtasks: 'Sous-tâches ouvertes',
     blockedBy: 'Bloquée par',
     notes: 'Notes',
     link: 'Lien',
@@ -70,6 +71,9 @@ export const fr: Translation<ShareTemplatesStrings> = {
   useForTask: 'Utiliser pour cette tâche',
   manage: 'Modifier les modèles',
   checklistDone: '{n} sur {m} faits',
+  /** A long list of subtasks, cut (KD-98). */
+  moreSubtasks: '{list} et {n} autres',
+  moreSubtasksOne: '{list} et {n} autre',
   sample: {
     title: 'Acheter un routeur',
     id: 'HOME-12',
@@ -79,6 +83,7 @@ export const fr: Translation<ShareTemplatesStrings> = {
     name: 'Rajesh',
     assignees: 'Amit',
     checklist: '2 sur 5 faits',
+    subtasks: 'Comparer les prix, Demander la garantie',
     notes: 'Prendre le bi-bande, moins de 60 €',
   },
 };

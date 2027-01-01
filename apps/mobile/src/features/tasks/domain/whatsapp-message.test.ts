@@ -10,6 +10,7 @@ import {
   startSequence,
   taskDeepLink,
   whatsAppUrl,
+  withSubtasksThatFit,
   type ShareTaskInfo,
 } from './whatsapp-message';
 
@@ -150,5 +151,41 @@ describe('share sequence', () => {
     const failed = sequenceReducer(startSequence(['amit']), { type: 'failed' });
     expect(failed.phase).toBe('next');
     expect(sequenceCurrent(failed)).toBe('amit');
+  });
+});
+
+describe('open subtasks (KD-98)', () => {
+  const lineOf = (t: ShareTaskInfo) =>
+    genericMessage(t, [], link)
+      .split('\n')
+      .find((l) => l.startsWith('Subtasks: ')) ?? null;
+  const many = Array.from({ length: 13 }, (_, i) => `Part ${i + 1}`);
+
+  it('names them on one line, and has no line without them', () => {
+    expect(lineOf({ ...task, subtasks: ['Compare\nprices', 'Order {title}'] })).toBe(
+      'Subtasks: Compare prices, Order {title}',
+    );
+    expect(lineOf({ ...task, subtasks: [] })).toBeNull();
+    expect(lineOf(task)).toBeNull();
+  });
+
+  it('counts what a long list leaves out', () => {
+    expect(lineOf({ ...task, subtasks: many })).toBe(
+      `Subtasks: ${many.slice(0, 10).join(', ')} and 3 more`,
+    );
+    const long = ['a', 'b', 'c'].map((c) => c.repeat(200));
+    expect(lineOf({ ...task, subtasks: long })).toBe(`Subtasks: ${long[0]} and 2 more`);
+  });
+
+  it('names fewer when the link would be too long, but always one', () => {
+    const hindi = { ...task, subtasks: many.map(() => 'दुकान से सामान लाना है') };
+    const size = (t: ShareTaskInfo) => whatsAppUrl(genericMessage(t, people, link)).length;
+    expect(size(hindi)).toBeGreaterThan(1900);
+    const fitted = withSubtasksThatFit(hindi, size, 1900);
+    expect(size(fitted)).toBeLessThanOrEqual(1900);
+    expect(lineOf(fitted)).toMatch(/ and \d+ more$/);
+    expect(withSubtasksThatFit(hindi, size, 10).subtasksShown).toBe(1);
+    const short = { ...task, subtasks: ['Order it'] };
+    expect(withSubtasksThatFit(short, size, 1900)).toBe(short);
   });
 });

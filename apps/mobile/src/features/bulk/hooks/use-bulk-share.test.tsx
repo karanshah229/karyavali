@@ -29,9 +29,12 @@ jest.mock('@/data/share-templates', () => ({
 }));
 let mockRelations: { data: unknown[]; loading: boolean };
 const mockFetchTask = jest.fn();
+const mockSubtasks = jest.fn();
 jest.mock('@/data', () => ({
   useRelations: () => mockRelations,
   fetchTask: (...args: unknown[]) => mockFetchTask(...args),
+  useSubtasks: (_: string, id: string | null) => mockSubtasks(id),
+  useSubtasksSharedWithMe: () => ({ data: [], loading: true, error: null }),
 }));
 jest.mock('../data/bulk-write', () => ({}));
 jest.mock('@/features/members/hooks/use-person-directory', () => {
@@ -116,6 +119,7 @@ beforeEach(() => {
   mockRelations = { data: [], loading: false };
   mockTemplates = [];
   mockUses = [];
+  mockSubtasks.mockReturnValue({ data: [], loading: false, error: null, answered: true });
   openURL.mockResolvedValue(undefined);
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
     appState = handler as (s: string) => void;
@@ -323,6 +327,35 @@ describe('templates for several tasks (KD-98)', () => {
     expect(screen.getByTestId(T.send)).toBeEnabled();
     await press(T.send);
     expect(lastChat().text.match(/Blocked by: Configure network/g)).toHaveLength(1);
+  });
+
+  it('reads the subtasks only for a template that says them, and waits for them', async () => {
+    const read = { data: [makeTask({ id: 's', title: 'Order it' })], loading: false, error: null };
+    mockSubtasks.mockReturnValue({ data: [], loading: true, error: null });
+    await openWith(items);
+    await pick('builtin_short');
+    expect(mockSubtasks).not.toHaveBeenCalled();
+    await press(TT.shareOption('builtin_detailed'));
+    expect(screen.getByTestId(T.send)).toBeDisabled();
+    // The simple list doesn't say them.
+    await press(TT.shareOption('list'));
+    expect(screen.getByTestId(T.send)).toBeEnabled();
+    const none = { ...read, data: [] };
+    mockSubtasks.mockImplementation((id) => (id === 'a' ? read : none));
+    await press(TT.shareOption('builtin_detailed'));
+    expect(screen.getByTestId(T.send)).toBeEnabled();
+    await press(T.send);
+    expect(lastChat().text.match(/Subtasks: /g)).toHaveLength(1);
+    expect(lastChat().text).toMatch(/Task a[^]*Subtasks: Order it[^]*Task b/);
+  });
+
+  it('says when some subtasks are not here', async () => {
+    mockSubtasks.mockReturnValue({ data: [], loading: false, error: 'permission-denied' });
+    await openWith([item('a', ['amit'], { subtaskCount: 2 }), item('b', ['amit'])]);
+    expect(screen.queryByText(/Some subtasks couldn't be loaded/)).toBeNull();
+    await pick('builtin_detailed');
+    expect(screen.getByTestId(T.note)).toHaveTextContent(/Some subtasks couldn't be loaded/);
+    expect(screen.getByTestId(T.send)).toBeEnabled();
   });
 
   it('opens the templates from the sheet and keeps the tasks ticked', async () => {

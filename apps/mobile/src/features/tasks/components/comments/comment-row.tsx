@@ -16,8 +16,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import type { CommentDoc } from '@/data/collab-mappers';
-import { fmt, plural } from '@/i18n';
-import { relativeTime } from '@/lib/time';
+import { fmt, plural, useTimeAgo } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import { useComposerDock, type ViewNode } from './composer-dock';
@@ -146,6 +145,7 @@ export function CommentRow({
 }: Props) {
   const author = directory.person(comment.authorId);
   const mine = comment.authorId === viewerId;
+  const timeAgo = useTimeAgo();
   const files = useCommentAttachments(comment.attachmentIds);
   // KD-38: a reply or edit started here keeps this row in view when the keyboard opens.
   const dock = useComposerDock();
@@ -169,7 +169,7 @@ export function CommentRow({
     ? online
       ? CS.comments.sending
       : CS.comments.waiting
-    : relativeTime(comment.createdAtMs as number, nowMs);
+    : timeAgo(comment.createdAtMs as number, nowMs);
   const reactions = reactionSummary(comment, viewerId);
   const nameOf = mentionName(directory);
   const text = spokenText(comment.body, nameOf);

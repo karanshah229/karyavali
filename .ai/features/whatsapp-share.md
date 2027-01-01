@@ -44,6 +44,27 @@ Rules:
 - Install/app link is always included; for registered members it deep-links to the task.
 - Under the 1,000-character guideline; never includes comments or attachments.
 
+## Open subtasks (KD-98)
+
+"Detailed" and "Reminder" have a line for them under the checklist, and own templates can use the field "Open subtasks" (`{subtasks}`):
+
+```
+Checklist: 2 of 5 done
+Subtasks: Compare prices, Order it
+```
+
+| Case | What the message has |
+|---|---|
+| Done, archived or deleted subtask | Not named |
+| Subtask of a subtask | Not named, as on the task's page: without the one above it, its title says little |
+| No open subtask | No line |
+| Long list | The first 10, fewer when they take more than about 300 characters, then "and 3 more" |
+| Link too long (one task) | Fewer names, so that the link stays within the limits below; at least one, the rest is counted |
+| Subtasks the sender can't see | Not named and not mentioned |
+| Not all stored on this device | Sending waits for the server, at most 5 seconds and not when offline. If some are still missing, the sheet says so |
+
+Templates people made themselves are not changed. An app from before KD-98 doesn't know the field: in an own template that has it, that app shows the hint "Not a field, sent as written" and sends the text `{subtasks}` as it is.
+
 ## Several tasks in one message (KD-89)
 
 Select tasks, then More › "Share on WhatsApp" (ux-spec 9.9a). Each person gets one message with only the selected tasks assigned to them, in the app language of the sender. The sheet starts with this text, called "Simple list"; a template can be picked instead (below).
@@ -110,6 +131,7 @@ Open in Karyavali: https://<link to the task>
 | No field of a task in the template, or all of them empty for a task | That task is written as in the simple list, so none is missing |
 | Person not on Karyavali yet | No task links; the install line once at the end, when the template has the link field |
 | "Blocked by" in the template | Read when such a template is picked; sending waits for it, at most 1.5 seconds, then goes without |
+| "Open subtasks" in the template | As for one task, for each of them; read when such a template is picked |
 | One task too long all by itself | Nothing is cut away: its text goes on in the next message, broken at a line or a space, and the sheet says so. On the web this is common for "Detailed" in Hindi with notes |
 | The template's own words fill more than half a message | They are sent in pieces like the tasks, below the line with the number of tasks |
 

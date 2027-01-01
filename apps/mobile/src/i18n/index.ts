@@ -33,6 +33,7 @@ export {
   dateLocale,
   fmt,
   formatDate,
+  formatDateTime,
   formatDayMonth,
   formatMonthYear,
   formatNumber,
@@ -44,3 +45,5 @@ export {
   plural,
   relativeDayName,
 } from './format';
+
+export { useTimeAgo, useTimeStyle, useTimeStyleStore, type TimeAgo } from './time-style';

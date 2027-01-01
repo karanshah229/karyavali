@@ -145,6 +145,11 @@ export const en = {
     contactsLimited: 'Contacts: Limited',
     appearance: 'Appearance',
     about: 'About Karyavali',
+    /** KD-98 */
+    timeStyle: 'Show times as',
+    timeStyleHelp:
+      'For past times, as in History, comments and Inbox. Applies on all your devices.',
+    timeStyles: { ago: 'Time passed', date: 'Date and time' },
     defaultProject: 'Default project',
     defaultProjectHelp:
       'A new task starts here, unless you add it inside a project. You can change the project on the task.',

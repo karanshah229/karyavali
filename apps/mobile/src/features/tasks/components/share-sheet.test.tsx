@@ -54,7 +54,8 @@ beforeEach(() => {
   jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
 });
 
-async function open(only?: string[], list = recipients) {
+const known = { titles: [] as string[], waiting: false, incomplete: false };
+async function open(only?: string[], list = recipients, subtasks = known) {
   const ref = React.createRef<ShareSheetHandle>();
   await render(
     <ShareSheet
@@ -66,6 +67,7 @@ async function open(only?: string[], list = recipients) {
       assigneeNames={names}
       deepLink="karyavali://project/p1/task/t1"
       statusId="doing"
+      subtasks={subtasks}
     />,
   );
   await act(async () => ref.current?.present(only ? { only } : undefined));
@@ -104,6 +106,28 @@ describe('ShareSheet (T11)', () => {
   it('preselects only the people from the invite banner', async () => {
     await open(['rajesh']);
     expect(screen.getByTestId(TestIds.share.send)).toHaveTextContent('Send to Rajesh');
+  });
+
+  it('has the open subtasks, waits for them, and says when some are missing (KD-98)', async () => {
+    await open(undefined, recipients, { ...known, titles: ['Compare prices'] });
+    expect(screen.getByTestId(TestIds.share.preview)).toHaveTextContent(/Subtasks: Compare prices/);
+    expect(screen.queryByTestId(TestIds.share.note)).toBeNull();
+    await screen.unmount();
+    await open(undefined, recipients, { ...known, waiting: true });
+    expect(screen.getByTestId(TestIds.share.send)).toBeDisabled();
+    await screen.unmount();
+    await open(undefined, recipients, { ...known, incomplete: true });
+    expect(screen.getByTestId(TestIds.share.send)).toBeEnabled();
+    expect(screen.getByTestId(TestIds.share.note)).toHaveTextContent(/couldn't be loaded/);
+    await screen.unmount();
+    // Nothing to wait for or to say in a template without them.
+    mockTemplates.data = [{ id: 'mine', name: 'Team', body: '{title}' }];
+    mockUses.data = [
+      { scope: 'global', projectId: null, statusId: null, taskId: null, templateId: 'mine' },
+    ];
+    await open(undefined, recipients, { titles: ['A'], waiting: true, incomplete: true });
+    expect(screen.getByTestId(TestIds.share.send)).toBeEnabled();
+    expect(screen.queryByTestId(TestIds.share.note)).toBeNull();
   });
 
   it('offers a chat picker when there is nobody else', async () => {

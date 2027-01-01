@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, first-time setup, a project, tasks, mouse
- * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign, KD-60: Due date, Priority, Tags, Pin, KD-61: Nudge, KD-62: the question of Move to project, KD-63: the sheets of Make a copy and Show in another project, KD-64: the sheet of Export; `KV_OLD_FUNCTIONS=1` answers `nudgeTasks` itself, for a project without it; `KV_OLD_RULES=1` leaves out saving many at once and a subtask of an assigned task (KD-77), for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, Repeat (KD-86), My Tasks as a Board, a Table and a Calendar (KD-68), Default project (KD-101; `KV_OLD_PREFS_RULES=1` leaves it out, for a project without its rules), notes
+ * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign, KD-60: Due date, Priority, Tags, Pin, KD-61: Nudge, KD-62: the question of Move to project, KD-63: the sheets of Make a copy and Show in another project, KD-64: the sheet of Export; `KV_OLD_FUNCTIONS=1` answers `nudgeTasks` itself, for a project without it; `KV_OLD_RULES=1` leaves out saving many at once and a subtask of an assigned task (KD-77), for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, Repeat (KD-86), My Tasks as a Board, a Table and a Calendar (KD-68), Default project (KD-101; `KV_OLD_PREFS_RULES=1` leaves it out, for a project without its rules), Show times as (KD-98; `KV_OLD_TIME_RULES=1` leaves it out, for a project without its rules), open subtasks in a WhatsApp message (KD-98), notes
  * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, photo viewer (KD-55), PDF in the viewer (KD-33), search, reload, history (Back), archive
  * and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
@@ -2025,6 +2025,116 @@ try {
       await newFromMyTasks();
       await startsIn('Personal');
       await page.goBack();
+    });
+  await step('a WhatsApp message names the open subtasks, also offline (KD-98)', async () => {
+    const links = [];
+    await context.route(/wa\.me|whatsapp\.com/, (route) => {
+      links.push(new URL(route.request().url()));
+      return route.fulfill({ contentType: 'text/html', body: 'stopped by the test' });
+    });
+    const line = 'Subtasks: Iota one, Iota three';
+    await page.goto(projectUrl);
+    await id('project.screen').waitFor();
+    await newTask('Iota');
+    await newTask('Kappa');
+    await text('Iota').click();
+    await id('task.screen').waitFor();
+    await id('task.add-details').click();
+    await id('task.add-details-menu').getByText('Subtask', { exact: true }).click();
+    for (const title of ['Iota one', 'Iota two', 'Iota three']) {
+      await id('task.add-subtask-input').fill(title);
+      await id('task.add-subtask-input').press('Enter');
+      await text(title).waitFor();
+    }
+    await id(/^task\.subtask-circle-/)
+      .nth(1)
+      .click();
+    await id('task.subtasks-header')
+      .getByText(/1 of 3/i)
+      .waitFor();
+    // The page is loaded again below: let the browser store and send them first.
+    await page.waitForTimeout(2500);
+    // One task, from its own page: nobody is assigned, so WhatsApp asks for the chat.
+    await id('task.share').click();
+    await id('share.preview').getByText(line).waitFor();
+    await shot('share-subtasks');
+    await id('share.send').click();
+    await page.waitForTimeout(1500);
+    assert.equal(links.length, 1, `${links.length} chats opened`);
+    assert.ok(links[0].searchParams.get('text').split('\n').includes(line), String(links[0]));
+    for (const p of context.pages()) if (p !== page) await p.close();
+    await context.unroute(/wa\.me|whatsapp\.com/);
+    // Several tasks, from the list, where their subtasks have not been opened.
+    await page.goto(projectUrl);
+    await showView('List');
+    await tick(['Iota', 'Kappa']);
+    await context.setOffline(true);
+    try {
+      await act('share');
+      await dialog().getByRole('button', { name: 'Template, Simple list' }).click();
+      await id('share.template-builtin-detailed').click();
+      await id('share.preview').getByText(line).waitFor();
+      const said = await id('share.preview').innerText();
+      assert.equal(said.match(/Subtasks: /g)?.length, 1, 'a line for a task without subtasks');
+      assert.equal(
+        await id('share.note')
+          .getByText(/couldn't be loaded/)
+          .count(),
+        0,
+      );
+      await page.waitForTimeout(300);
+      await shot('share-subtasks-many');
+    } finally {
+      await context.setOffline(false);
+    }
+    await id('share.cancel').click();
+    await dialog().waitFor({ state: 'detached' });
+    // The template editor offers the field.
+    await page.goto(`${server.url}/profile/share-templates/new`);
+    await id('share-template.body-input').fill('Parts: ');
+    await page.getByRole('button', { name: 'Insert Open subtasks' }).click();
+    assert.equal(await id('share-template.body-input').inputValue(), 'Parts: {subtasks}');
+    await id('share-template.preview')
+      .getByText(/^Parts: \S/)
+      .waitFor();
+    await page.goto(projectUrl);
+    await id('project.screen').waitFor();
+    await showView('Board');
+  });
+  if (!process.env.KV_OLD_TIME_RULES)
+    await step('Show times as: time passed or date and time (KD-98)', async () => {
+      const row = id('profile.time-style-row');
+      const pick = async (style, name) => {
+        await page.goto(`${server.url}/profile`);
+        await row.click();
+        await id(`profile.time-style-${style}`).click();
+        await dialog().waitFor({ state: 'detached' });
+        await row.getByText(name, { exact: true }).waitFor();
+        await page.waitForTimeout(1500);
+      };
+      const updated = (time) =>
+        page
+          .getByRole('button', { name: new RegExp(`^${project}.*updated ${time}`) })
+          .filter(visible)
+          .first()
+          .waitFor();
+      const AGO = '(just now|\\d+ min ago)';
+      const DATE = '\\d+ \\w+ \\d+:\\d\\d';
+      await page.goto(`${server.url}/projects`);
+      await updated(AGO);
+      await pick('date', 'Date and time');
+      await shot('time-style');
+      // At once, without loading the page again.
+      await page.getByRole('link', { name: 'Projects' }).filter(visible).first().click();
+      await updated(DATE);
+      // From the account, not from this browser's own copy.
+      await page.evaluate(() => localStorage.removeItem('karyavali.time-style'));
+      await page.reload();
+      await updated(DATE);
+      await shot('time-style-projects');
+      await pick('ago', 'Time passed');
+      await page.goto(`${server.url}/projects`);
+      await updated(AGO);
     });
   await step('narrow window: bottom bar and sheet', async () => {
     await page.setViewportSize(VIEWPORTS.narrow);

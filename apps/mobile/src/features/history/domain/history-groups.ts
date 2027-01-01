@@ -1,6 +1,6 @@
 import { dayDiff, formatDayMonth, formatTime } from '@/features/tasks/domain/dates';
 import { DS } from '@/i18n/date-strings';
-import { formatDayMonth as dayMonthIn, relativeDayName } from '@/i18n/format';
+import { formatDateTime, formatDayMonth as dayMonthIn, relativeDayName } from '@/i18n/format';
 import { relativeTime } from '@/lib/time';
 
 import { historyStrings as H } from '../strings';
@@ -15,7 +15,9 @@ export type HistoryRow = HistorySentence & {
   showAvatar: boolean;
   /** "5 min ago"; null for pending entries (server time will be used, decision #11). */
   relative: string | null;
-  /** "Fri 5 Dec 14:05", shown on long-press. */
+  /** "5 Dec 14:05": in place of `relative` for who chose Date and time (KD-98). */
+  dateTime: string | null;
+  /** "Fri 5 Dec 14:05", shown on long-press and read by screen readers. */
   absolute: string | null;
   pending: boolean;
 };
@@ -50,6 +52,7 @@ function toRows(
       ...s,
       showAvatar: !sameActor,
       relative: pending || s.atMs == null ? null : relativeTime(s.atMs, nowMs),
+      dateTime: pending || s.atMs == null ? null : formatDateTime(s.atMs, nowMs),
       absolute:
         pending || s.atMs == null ? null : `${formatDayMonth(s.atMs, nowMs)} ${formatTime(s.atMs)}`,
       pending,

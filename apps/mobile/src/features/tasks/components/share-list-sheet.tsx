@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { Copy, MessageCircle, Send } from 'lucide-react-native';
 import * as React from 'react';
-import { AccessibilityInfo, Linking, Platform, ScrollView, Share, View } from 'react-native';
+import { AccessibilityInfo, Linking, ScrollView, Share, View } from 'react-native';
 
 import { splitShareTemplate } from '@karyavali/shared';
 
@@ -18,11 +18,10 @@ import { templateOptions } from '@/features/share-templates/domain/templates';
 import { STS } from '@/features/share-templates/strings';
 import { fmt, formatNumber, plural } from '@/i18n';
 
-import { SequenceView, SharePreview, useShareSequence } from './share-parts';
+import { SequenceView, LINK_MAX, SharePreview, useShareSequence } from './share-parts';
 import { ShareTemplateRow } from './share-template-row';
 import { logShares, useWhatsAppInstalled } from '../data/share';
 import {
-  SHARE_URL_MAX,
   shareListFor,
   shareListText,
   shareRecords,
@@ -51,7 +50,6 @@ type Props = {
 /** The choice the sheet starts with; not a template, so it can't be edited or copied. */
 const SIMPLE_LIST = 'list';
 const COPIED_MS = 2000;
-const URL_MAX = Platform.OS === 'web' ? SHARE_URL_MAX.web : SHARE_URL_MAX.phone;
 
 /**
  * Share on WhatsApp for several tasks (KD-89, ux-spec 9.9a): as T11, but each person gets one
@@ -114,12 +112,12 @@ function ShareListBody({
         return {
           recipient,
           tasks: theirs,
-          list: shareListFor(theirs, recipient, URL_MAX, { body }),
+          list: shareListFor(theirs, recipient, LINK_MAX, { body }),
         };
       }),
     [tasks, viewerId, recipientOf, body],
   );
-  const anyone = React.useMemo(() => shareListFor(tasks, null, URL_MAX, { body }), [tasks, body]);
+  const anyone = React.useMemo(() => shareListFor(tasks, null, LINK_MAX, { body }), [tasks, body]);
   const current = React.useMemo(
     () =>
       new Map(

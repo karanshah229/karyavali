@@ -154,7 +154,7 @@ Server time only (decided): offline edits appear at sync time.
 |---|---|---|
 | `devices/{deviceId}` | FCM token, platform | M2 |
 | `inbox/{id}` | type, taskRef, actorId, createdAt, readAt | M2 |
-| `prefs/main` | notification toggles, digest time, `approver` (KD-94), `defaultProject` (KD-101: project id, null = Personal; the app checks on each use that tasks can be added there) | M2 |
+| `prefs/main` | notification toggles, digest time, `approver` (KD-94), `defaultProject` (KD-101: project id, null = Personal; the app checks on each use that tasks can be added there), `timeStyle` (KD-98: `ago` or `date`; missing or unknown = `ago`) | M2 |
 | `savedFilters/{id}` | name, query object | M2 |
 | `pins/{id}` | pinned project or task | M1 |
 | `phoneContacts/{deviceId}` | names of contacts on Karyavali, saved by each phone for the web app | K3 |
@@ -593,7 +593,7 @@ Personal; never shared with project members. Contracts in `packages/shared/src/s
 
 - Built-ins (`builtin_detailed`, `builtin_short`, `builtin_reminder`) exist only in code; the rules refuse `builtin_*` ids. The first is used when nothing is set.
 - Which template a share uses: task > status > project > global > Detailed (`resolveShareTemplate`). A use whose template was deleted is skipped; deleting a template also deletes its uses (one batch).
-- Body variables: `{name}` (recipient), `{title}`, `{id}`, `{status}`, `{project}`, `{due}`, `{priority}`, `{assignees}` (others), `{checklist}` ("2 of 5 done"), `{blockedBy}`, `{notes}` (120-character excerpt), `{link}` (open/install line). `renderShareTemplate`: a line, or a " · " part, whose variables are all empty is left out; unknown `{names}` stay as written; `{{` `}}` give literal braces; values are inserted once (not re-expanded).
+- Body variables: `{name}` (recipient), `{title}`, `{id}`, `{status}`, `{project}`, `{due}`, `{priority}`, `{assignees}` (others), `{checklist}` ("2 of 5 done"), `{subtasks}` (titles of the open direct subtasks, KD-98; an app from before it sends the name as written), `{blockedBy}`, `{notes}` (120-character excerpt), `{link}` (open/install line). `renderShareTemplate`: a line, or a " · " part, whose variables are all empty is left out; unknown `{names}` stay as written; `{{` `}}` give literal braces; values are inserted once (not re-expanded).
 
 ## Delete account (KD-36, 2026-12-22)
 

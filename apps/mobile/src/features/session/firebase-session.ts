@@ -16,6 +16,7 @@ import { useLocalProfile } from '@/features/profile/stores/local-profile';
 import { useRecentSearches } from '@/features/search/stores/recent-searches';
 import { usePendingShares } from '@/features/tasks/data/share';
 import { useLocaleStore } from '@/i18n/locale';
+import { useTimeStyleStore } from '@/i18n/time-style';
 import { auth, clearLocalFirestore, db } from '@/lib/firebase';
 import { useUiStore } from '@/stores/ui';
 
@@ -98,5 +99,7 @@ export async function signOutAndClear(): Promise<void> {
   useNotifyLocal.getState().reset();
   useNumberChange.getState().reset();
   usePendingShares.getState().reset();
+  // KD-98: "Show times as" is personal.
+  useTimeStyleStore.getState().reset();
   resetAttachmentOutbox();
 }

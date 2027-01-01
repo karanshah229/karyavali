@@ -55,7 +55,7 @@ import { usePersonDirectory } from '@/features/members/hooks/use-person-director
 import { useNow } from '@/features/tasks/hooks/use-now';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useRouter } from '@/hooks/use-router';
-import { fmt, formatTimeAgo, plural } from '@/i18n';
+import { fmt, formatTimeAgo, plural, useTimeAgo } from '@/i18n';
 import { useBackHandler } from '@/lib/back-layer';
 import { useInProgress } from '@/lib/in-progress';
 import { useSubmitKeys } from '@/lib/submit-keys';
@@ -1291,11 +1291,12 @@ function RunRow({
   onOpen(): void;
 }) {
   const nowMs = useNow();
+  const timeAgo = useTimeAgo();
   const line = runLine(run, {
     personName,
     fieldName: (id) => liveFieldDef(project.fieldDefs, id)?.name ?? null,
   });
-  const when = run.atMs ? formatTimeAgo(run.atMs, nowMs, true) : '';
+  const when = run.atMs ? timeAgo(run.atMs, nowMs, (ms, now) => formatTimeAgo(ms, now, true)) : '';
   return (
     <ListRow
       testID={TestIds.editRule.run(run.id)}

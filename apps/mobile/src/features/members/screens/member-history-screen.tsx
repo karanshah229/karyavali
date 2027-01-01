@@ -11,7 +11,7 @@ import { TestIds } from '@/constants/test-ids';
 import { millis, useProject, useProjectHistory, useProjectRole } from '@/data';
 import { dayTitle } from '@/features/history/domain/history-groups';
 import { OptionMenu, type MenuHandle } from '@/features/tasks/components/option-menu';
-import { relativeTime } from '@/lib/time';
+import { useTimeAgo } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
 import { projectHistoryRows } from '../components/project-history-list';
@@ -54,6 +54,7 @@ export function MemberHistoryScreen() {
   );
   const directory = usePersonDirectory(ids);
   const [now] = React.useState(() => Date.now());
+  const timeAgo = useTimeAgo();
 
   const groups = React.useMemo(() => {
     const out: { title: string; rows: Row[] }[] = [];
@@ -63,13 +64,13 @@ export function MemberHistoryScreen() {
       if (!s) continue;
       const at = millis(e.at);
       const title = at ? dayTitle(at, now) : '';
-      const row = { ...s, time: at ? relativeTime(at, now) : null };
+      const row = { ...s, time: at ? timeAgo(at, now) : null };
       const last = out[out.length - 1];
       if (last && last.title === title) last.rows.push(row);
       else out.push({ title, rows: [row] });
     }
     return out;
-  }, [history.data, pid, directory, now, filter]);
+  }, [history.data, pid, directory, now, filter, timeAgo]);
 
   return (
     <View testID={TestIds.memberHistory.screen} className="flex-1 bg-background">

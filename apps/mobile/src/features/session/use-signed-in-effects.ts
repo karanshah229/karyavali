@@ -13,6 +13,7 @@ import { flushPendingLocale } from '@/features/onboarding/data/locale';
 import { flushPendingName } from '@/features/profile/data/save-profile';
 import { flushPendingShares } from '@/features/tasks/data/share';
 import { useIsOnline } from '@/hooks/use-network';
+import { useTimeStyleStore } from '@/i18n';
 import { useAuthStore } from '@/stores/auth';
 
 /**
@@ -23,7 +24,8 @@ import { useAuthStore } from '@/stores/auth';
  * - send a name (and a language, D16) saved offline once the connection is back;
  * - M2b: push (token, taps, foreground), the prefs time zone, attachment uploads, queued
  *   WhatsApp share records and "Move my tasks" (P8) once online, number-change detection after
- *   each contacts refresh (F9).
+ *   each contacts refresh (F9);
+ * - KD-98: "Show times as" from the prefs.
  */
 export function useSignedInEffects() {
   const pid = useAuthStore((s) => s.pid);
@@ -53,6 +55,12 @@ export function useSignedInEffects() {
   React.useEffect(() => {
     if (pid && !prefsLoading) syncTimeZone(prefs);
   }, [pid, prefsLoading, prefs]);
+
+  // KD-98. Not while nothing is known (offline on a cleared device): the copy here stays.
+  const { stored, timeStyle = 'ago' } = prefs;
+  React.useEffect(() => {
+    if (pid && stored) useTimeStyleStore.getState().follow(pid, timeStyle);
+  }, [pid, stored, timeStyle]);
 
   React.useEffect(() => {
     if (!online) return;

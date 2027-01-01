@@ -30,6 +30,8 @@ export const de: Translation<ShareStrings> = {
   rowLabel: '{name}, {state}',
   selected: 'ausgewählt',
   notSelected: 'nicht ausgewählt',
+  /** KD-98: the template has the subtasks. */
+  subtasksMissing: 'Einige Unteraufgaben konnten nicht geladen werden und fehlen in der Nachricht.',
   message: {
     greeting: 'Hallo {name},',
     project: 'Projekt: {name}',

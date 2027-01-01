@@ -9,7 +9,7 @@ import {
 } from '@karyavali/shared';
 
 import type { ShareTaskInfo } from '@/features/tasks/domain/whatsapp-message';
-import { fmt, formatDayMonth, getLocale } from '@/i18n';
+import { fmt, formatDayMonth, getLocale, plural } from '@/i18n';
 import { WEB_ORIGIN } from '@/lib/env';
 
 import { STS } from '../strings';
@@ -46,6 +46,32 @@ export function checklistText(items: readonly Pick<ChecklistItem, 'done'>[] | un
   return fmt(STS.checklistDone, { n: items.filter((i) => i.done).length, m: items.length });
 }
 
+/** Most subtasks a message names, and about how many characters they may take together. */
+export const SUBTASKS_SHOWN = 10;
+const SUBTASKS_LENGTH = 300;
+
+/**
+ * "Compare prices, Ask about the warranty", or null without open subtasks ({subtasks}, KD-98). One
+ * line, like every other field. A long list ends in "… and 3 more", so nothing is left out
+ * unsaid; `most` lowers the limit for a message that has to fit a link.
+ */
+export function subtasksText(titles: readonly string[] | undefined, most = SUBTASKS_SHOWN) {
+  const all = (titles ?? []).map((t) => t.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  if (!all.length) return null;
+  let shown = 0;
+  let length = 0;
+  for (const title of all.slice(0, most)) {
+    length += title.length;
+    if (shown > 0 && length > SUBTASKS_LENGTH) break;
+    shown++;
+  }
+  const list = all.slice(0, shown).join(', ');
+  const more = all.length - shown;
+  return more > 0
+    ? plural(more, { one: STS.moreSubtasksOne, other: STS.moreSubtasks }, { list })
+    : list;
+}
+
 /** What the editor previews: the last task shared in this session, or an example task. */
 export type PreviewTask = {
   info: ShareTaskInfo;
@@ -70,6 +96,7 @@ export function samplePreview(): PreviewTask {
       description: STS.sample.notes,
       blockedBy: [],
       checklistText: STS.sample.checklist,
+      subtasks: [STS.sample.subtasks],
     },
     greetingName: STS.sample.name,
     alsoAssigned: [STS.sample.assignees],

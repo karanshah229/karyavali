@@ -33,6 +33,7 @@ const full = {
   priority: 'High',
   assignees: 'Amit and Karan',
   checklist: '2 of 5 done',
+  subtasks: 'Compare prices, Order it',
   blockedBy: null,
   notes: 'Get the dual-band one',
   link: 'Open in Karyavali: karyavali://project/p/task/t',
@@ -50,6 +51,7 @@ describe('renderShareTemplate', () => {
         'Due: Fri 5 Dec  ·  Priority: High',
         'Status: In progress',
         'Checklist: 2 of 5 done',
+        'Subtasks: Compare prices, Order it',
         'Also assigned: Amit and Karan',
         '',
         '"Get the dual-band one"',
@@ -57,6 +59,21 @@ describe('renderShareTemplate', () => {
         'Open in Karyavali: karyavali://project/p/task/t',
       ].join('\n'),
     );
+  });
+
+  it('has the subtasks in every language where the checklist is, and only there (KD-98)', () => {
+    for (const locale of ['en', 'hi', 'fr', 'de'] as const) {
+      for (const { id, body } of builtinShareTemplates(locale)) {
+        const has = id !== 'builtin_short';
+        expect(body.includes('{subtasks}')).toBe(has);
+        const text = (subtasks: string | null) =>
+          renderShareTemplate(body, { title: 'A', link: 'L', subtasks });
+        expect(text('Order it').split('\n').length).toBe(
+          text(null).split('\n').length + (has ? 1 : 0),
+        );
+      }
+    }
+    expect(unknownShareVariables('{subtasks}')).toEqual([]);
   });
 
   it('drops lines whose variables are all empty and empty brackets', () => {
