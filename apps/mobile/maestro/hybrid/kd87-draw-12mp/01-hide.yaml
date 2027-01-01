@@ -65,6 +65,10 @@ appId: com.karyavali.app
     timeout: 60000
 - assertNotVisible: ".*couldn't be prepared.*"
 - takeScreenshot: kd87-12mp-2-in-task
+# It opens once it is uploaded.
+- extendedWaitUntil:
+    notVisible: '.*(Uploading|Waiting).*'
+    timeout: 90000
 - tapOn: 'Photo .*'
 - extendedWaitUntil:
     visible:

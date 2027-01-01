@@ -124,7 +124,8 @@ tags:
 - assertVisible: 'Block, 5 of 5'
 - takeScreenshot: kd87-draw-07-hide
 
-# Marks stay on the photo when it is cropped and turned, and Undo takes that back.
+# Marks stay on the photo when it is cropped and turned, and Undo takes that back. (Left: the other
+# sides are beyond the edge of the screen on a phone.)
 - tapOn:
     id: 'media-preview.crop'
 - extendedWaitUntil:
@@ -132,7 +133,7 @@ tags:
       id: 'crop-editor.screen'
     timeout: 10000
 - tapOn:
-    id: 'crop-editor.more-bottom'
+    id: 'crop-editor.more-left'
 - tapOn:
     id: 'crop-editor.rotate'
 - takeScreenshot: kd87-draw-07-crop
@@ -168,6 +169,10 @@ tags:
     timeout: 60000
 - assertNotVisible: ".*couldn't be prepared.*"
 - takeScreenshot: kd87-draw-08-in-task
+# It opens once it is uploaded.
+- extendedWaitUntil:
+    notVisible: '.*(Uploading|Waiting).*'
+    timeout: 90000
 - tapOn: 'Photo .*'
 - extendedWaitUntil:
     visible:

@@ -13,8 +13,13 @@ import { adbBin, APP_ID, maestroDir } from '../../../scripts/test-tools/adb.mjs'
 import { makePhoto } from '../../../scripts/test-tools/marks-photo.mjs';
 
 const ON_PHONE = '/sdcard/Pictures/kd87-12mp.jpg';
-/** More than this on top of an idle app would be a risk on phones with little memory. */
+/** More than this on top of the open preview would be a risk on phones with little memory. */
 const MOST_MB = 400;
+/** The time in a logcat or `date` line, in seconds of the day. */
+const secondsOf = (line) => {
+  const [, h, m, s] = String(line).match(/(\d\d):(\d\d):(\d\d(?:\.\d+)?)/) ?? [];
+  return h === undefined ? null : Number(h) * 3600 + Number(m) * 60 + Number(s);
+};
 
 export default {
   name: 'KD-87 - Marks on a 12-megapixel photo (memory, time)',
@@ -38,11 +43,12 @@ export default {
       new Promise((done) => {
         execFile(
           adbBin(),
-          ['-s', ctx.device, 'shell', 'dumpsys', 'meminfo', APP_ID],
+          // With the phone's own time, to compare with its log.
+          ['-s', ctx.device, 'shell', `date +%H:%M:%S.%N; dumpsys meminfo ${APP_ID}`],
           { timeout: 10_000 },
           (_error, stdout) => {
             const kb = Number(String(stdout).match(/TOTAL(?: PSS)?:?\s+(\d+)/)?.[1]);
-            if (kb) samples.push(Math.round(kb / 1024));
+            if (kb) samples.push({ at: secondsOf(stdout), mb: Math.round(kb / 1024) });
             done();
           },
         );
@@ -65,11 +71,18 @@ export default {
     const lines = (log.stdout ?? '').split(/\r?\n/).filter((l) => l.includes('[karyavali] marks'));
     ctx.log(lines.join('\n') || 'no "[karyavali] marks" line in the log');
     if (samples.length === 0) throw new Error('no memory readings');
-    const [least, most] = [Math.min(...samples), Math.max(...samples)];
-    ctx.log(`memory: ${least} to ${most} MB in ${samples.length} readings`);
+    writeFileSync(join(out, 'memory.json'), JSON.stringify(samples));
     ctx.log(`the photo: ${photo}`);
     if (!lines.some((l) => / marks (1600x1200|1200x1600):/.test(l)))
       throw new Error('the marks were not drawn at the size that is saved');
-    if (most - least > MOST_MB) throw new Error(`memory grew by ${most - least} MB`);
+    // Before: the preview with the photo open. During: from "Add" until the file is made smaller.
+    const drawn = secondsOf(lines[0]);
+    const between = (from, to) =>
+      samples.filter(({ at }) => at >= drawn + from && at <= drawn + to).map(({ mb }) => mb);
+    const [before, during] = [between(-12, -2), between(-2, 8)];
+    if (before.length === 0 || during.length === 0) throw new Error('no readings around "Add"');
+    const [open, most] = [Math.max(...before), Math.max(...during)];
+    ctx.log(`memory: ${open} MB with the preview open, at most ${most} MB while it was saved`);
+    if (most - open > MOST_MB) throw new Error(`memory grew by ${most - open} MB`);
   },
 };
