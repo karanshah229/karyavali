@@ -1,4 +1,5 @@
-# KD-104 Inbox (ux-spec 12.3): day groups, the ⋯ menu, marking a row as read, older summaries, Mentions.
+# KD-104 Inbox (ux-spec 12.3): day groups, the ⋯ menu, marking a row as read, four things about one
+# task in one row (opened, swiped), older summaries, Mentions.
 # Needs the sample rows of scripts/test-tools/inbox.mjs for user 4; without them it checks the page only.
 appId: com.karyavali.app
 name: KD-104 - Inbox
@@ -52,6 +53,36 @@ tags:
       - assertVisible: 'Mark as unread'
       - tapOn: 'Mark as unread'
       - waitForAnimationToEnd
+      # Four things about one task are one row. A sample row leads nowhere: a tap only reads it.
+      - scrollUntilVisible:
+          element:
+            id: 'inbox.row-sample-03'
+          direction: DOWN
+          timeout: 30000
+          centerElement: true
+      - assertVisible:
+          id: 'inbox.row-sample-03'
+          text: 'Unread\. Order the name badges\..*nudged you · 2 times\..*mentioned you\..*and 1 more\..*'
+      - takeScreenshot: kd104-07-merged
+      - tapOn:
+          id: 'inbox.row-sample-03'
+      - extendedWaitUntil:
+          notVisible:
+            id: 'inbox.row-unread-sample-03'
+          timeout: 10000
+      # A swipe to the right changes it back. It starts on the row, away from the screen's edge
+      # (Android's back gesture).
+      - swipe:
+          from:
+            id: 'inbox.row-sample-03'
+          direction: RIGHT
+          duration: 600
+      - extendedWaitUntil:
+          visible:
+            id: 'inbox.row-unread-sample-03'
+          timeout: 10000
+      - assertVisible:
+          id: 'inbox.screen'
       - scrollUntilVisible:
           element:
             id: 'inbox.row-sample-13|inbox.end'

@@ -45,12 +45,12 @@ import {
   itemMs,
   plainText,
   relativeTime,
-  rowExcerpt,
+  moreText,
   rowLabel,
   rowPicture,
-  rowSegments,
+  rowText,
   spokenTime,
-  type InboxDoc,
+  type InboxEntry,
   type KindIcon,
   type SentenceContext,
 } from '../domain/inbox-view';
@@ -79,7 +79,7 @@ const KINDS: Record<KindIcon, LucideIcon> = {
 export const INBOX_ROW_TEXT_INSET = 68;
 
 type InboxRowProps = {
-  item: InboxDoc;
+  item: InboxEntry;
   nowMs: number;
   directory: PersonDirectory;
   formatTime(ms: number): string;
@@ -88,16 +88,17 @@ type InboxRowProps = {
   canOpenProject: boolean;
   /** A daily summary that is not the newest: one grey line (KD-104). */
   compact?: boolean;
-  onPress(item: InboxDoc): void;
-  onToggleRead(item: InboxDoc): void;
-  onMenu(item: InboxDoc): void;
-  onOpenProject(item: InboxDoc): void;
+  onPress(item: InboxEntry): void;
+  onToggleRead(item: InboxEntry): void;
+  onMenu(item: InboxEntry): void;
+  onOpenProject(item: InboxEntry): void;
 };
 
 /**
  * I1 row (ux-spec 12.3), in a `GroupItem`: the person with a small icon for what happened, or an
- * icon tile; the 16.3 sentence, the excerpt and the project; time and unread dot at the end. Wide
- * windows give project and time a column of their own; at large text the time joins the project.
+ * icon tile; the task's name, what happened to it (16.3) with the comment, and the project; time and
+ * unread dot at the end. Wide windows put what happened on one line and give project and time a
+ * column of their own; at large text the time joins the project.
  * Leading swipe toggles Read / Unread; holding or a right-click opens the row menu. One
  * accessibility element with actions.
  */
@@ -120,8 +121,8 @@ export const InboxRow = React.memo(function InboxRow({
   const columns = useLayout().wide && !large;
   const unread = isUnread(item);
   const ctx: SentenceContext = { nameOf: directory.nameOf, formatTime };
-  const segments = rowSegments(item, ctx);
-  const excerpt = compact ? null : rowExcerpt(item, ctx);
+  const text = rowText(item, ctx);
+  const more = moreText(text.more);
   const ms = itemMs(item, nowMs);
   const digest = item.type === 'daily_summary';
   const projectName = digest ? null : (liveName ?? item.meta.projectName ?? null);
@@ -131,11 +132,11 @@ export const InboxRow = React.memo(function InboxRow({
   const below = large ? [time, place].filter(Boolean).join(' · ') : columns ? null : place;
   const label = rowLabel({
     unread,
-    sentence: plainText(segments),
-    excerpt,
+    text: compact ? { ...text, excerpt: null } : text,
     projectName,
     spoken: timeAgo(ms, nowMs, spokenTime),
   });
+  const detail = unread ? undefined : 'text-muted-foreground';
   const openMenu = () => onMenu(item);
   const a11yActions = [
     { name: 'toggleRead', label: unread ? IS.menu.markRead : IS.menu.markUnread },
@@ -183,36 +184,71 @@ export const InboxRow = React.memo(function InboxRow({
         <View className="flex-1 gap-0.5">
           {compact ? (
             <Text variant="muted" numberOfLines={large ? undefined : 1}>
-              {plainText(segments)}
+              {plainText(text.title)}
             </Text>
           ) : (
-            <Text>
-              {clipNames(segments).map((s, i) => (
-                <Text
-                  key={i}
-                  className={cn(
-                    unread && s.bold && 'font-semibold',
-                    !unread && !s.bold && 'text-muted-foreground',
-                  )}
-                >
-                  {s.text}
-                </Text>
-              ))}
+            <Text
+              className={cn(unread && 'font-semibold')}
+              // A sentence is never cut, only the names in it.
+              numberOfLines={text.task ? (columns ? 1 : 2) : undefined}
+            >
+              {plainText(text.task ? text.title : clipNames(text.title))}
             </Text>
           )}
-          {/* The daily summary has a line for each kind: a long one never pushes the next out. */}
-          {(digest ? (excerpt ?? '').split('\n') : [excerpt]).map((line) =>
-            line ? (
-              <Text
-                key={line}
-                variant="footnote"
-                className="text-muted-foreground"
-                numberOfLines={columns ? 1 : 2}
-              >
-                {line}
+          {columns && text.lines.length > 0 ? (
+            <View className="flex-row gap-1">
+              <Text variant="subhead" className={cn('shrink', detail)} numberOfLines={1}>
+                {text.lines.map((line, n) => (
+                  <React.Fragment key={n}>
+                    {n > 0 ? ' · ' : ''}
+                    {plainText(clipNames(line.segments))}
+                    {line.excerpt ? (
+                      <Text variant="subhead" className="text-muted-foreground">
+                        {`  ${line.excerpt}`}
+                      </Text>
+                    ) : null}
+                  </React.Fragment>
+                ))}
               </Text>
-            ) : null,
+              {/* Beside the line, so that a long comment does not push it out. */}
+              {more ? (
+                <Text variant="subhead" className="text-muted-foreground">
+                  {more}
+                </Text>
+              ) : null}
+            </View>
+          ) : (
+            text.lines.map((line, n) => (
+              <React.Fragment key={n}>
+                <Text variant="subhead" className={detail}>
+                  {plainText(clipNames(line.segments))}
+                </Text>
+                {line.excerpt ? (
+                  <Text variant="footnote" className="text-muted-foreground" numberOfLines={2}>
+                    {line.excerpt}
+                  </Text>
+                ) : null}
+              </React.Fragment>
+            ))
           )}
+          {more && !columns ? (
+            <Text variant="footnote" className="text-muted-foreground">
+              {more}
+            </Text>
+          ) : null}
+          {/* The daily summary has a line for each kind: a long one never pushes the next out. */}
+          {compact
+            ? null
+            : text.excerpt?.split('\n').map((line) => (
+                <Text
+                  key={line}
+                  variant="footnote"
+                  className="text-muted-foreground"
+                  numberOfLines={columns ? 1 : 2}
+                >
+                  {line}
+                </Text>
+              ))}
           {below ? (
             <Text
               variant="footnote"
@@ -234,7 +270,7 @@ export const InboxRow = React.memo(function InboxRow({
           className={cn(
             'min-h-6 flex-row items-center justify-end gap-2',
             columns && 'w-32',
-            // Beside the first line of the sentence.
+            // Beside the first line of the title.
             !columns && !compact && 'self-start',
           )}
         >
@@ -284,7 +320,7 @@ function SwipeAction({
 }
 
 /** The person and, in the corner, what they did; or a tile when no person did it. */
-function Picture({ item, directory }: { item: InboxDoc; directory: PersonDirectory }) {
+function Picture({ item, directory }: { item: InboxEntry; directory: PersonDirectory }) {
   const { actorId, icon } = rowPicture(item);
   if (!actorId) return <IconTile size="md" icon={KINDS[icon]} />;
   const person = directory.get(actorId);

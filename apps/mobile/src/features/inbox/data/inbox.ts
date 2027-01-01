@@ -10,6 +10,7 @@ import {
   where,
   writeBatch,
   type DocumentData,
+  type QueryDocumentSnapshot,
 } from '@react-native-firebase/firestore';
 import * as React from 'react';
 
@@ -75,8 +76,16 @@ export function toInboxDoc(
   };
 }
 
-const mapRow = (d: { id: string; data(): DocumentData }, meta: { pending: boolean }) =>
-  toInboxDoc(d.id, d.data() as Partial<InboxItem<TimestampLike>>, meta.pending);
+/**
+ * With an estimate for `readAt` until the server has set it: without one it reads as null, so a row
+ * marked as read offline would keep its dot (KD-104).
+ */
+const mapRow = (d: QueryDocumentSnapshot<DocumentData>, meta: { pending: boolean }) =>
+  toInboxDoc(
+    d.id,
+    d.data({ serverTimestamps: 'estimate' }) as Partial<InboxItem<TimestampLike>>,
+    meta.pending,
+  );
 
 /**
  * One filter of the Inbox, newest first, `pages` × 50 rows (12.3: the next page loads on
@@ -199,8 +208,8 @@ export function setRead(itemId: string, read: boolean): void {
   );
 }
 
-/** "Mark all as read": one batch per 400 rows. */
-export function markAllRead(itemIds: readonly string[]): void {
+/** Marks several as read (one row can hold several; "Mark all as read"): one batch per 400. */
+export function markRead(itemIds: readonly string[]): void {
   const pid = useAuthStore.getState().pid;
   if (!pid || itemIds.length === 0) return;
   for (let i = 0; i < itemIds.length; i += 400) {
@@ -210,7 +219,7 @@ export function markAllRead(itemIds: readonly string[]): void {
         doc(db(), paths.inboxItem(pid, id)),
         setInboxRead(true, serverTimestamp()) as DocumentData,
       );
-    commit(batch.commit(), { label: 'Mark all as read' });
+    commit(batch.commit(), { label: 'Mark as read' });
   }
 }
 

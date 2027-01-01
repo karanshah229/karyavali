@@ -82,12 +82,13 @@ jest.mock('../data/inbox', () => ({
   useInbox: jest.fn(),
   useUnreadInbox: jest.fn(),
   setRead: jest.fn(),
-  markAllRead: jest.fn(),
+  markRead: jest.fn(),
 }));
 
 const m = inboxData as jest.Mocked<typeof inboxData>;
 const at = (ms: number) => ({ toMillis: () => ms });
 
+/** About a task of its own, so that it is a row of its own. */
 function row(id: string, type: InboxType, read = false): InboxDoc {
   return {
     id,
@@ -96,7 +97,7 @@ function row(id: string, type: InboxType, read = false): InboxDoc {
     count: 1,
     mergeable: false,
     projectId: 'p1',
-    taskId: 't1',
+    taskId: `t-${id}`,
     commentId: null,
     actorIds: ['k'],
     excerpt: null,
@@ -145,24 +146,59 @@ describe('InboxScreen (I1)', () => {
     expect(screen.getByText('Today')).toBeTruthy();
     expect(screen.getByTestId(TestIds.inbox.end)).toBeTruthy();
     expect(
-      screen.getByLabelText('Unread. Karan assigned you Buy router. Home setup. 1 minute ago.'),
+      screen.getByLabelText('Unread. Buy router. Karan assigned you. Home setup. 1 minute ago.'),
     ).toBeTruthy();
   });
 
   it('marks read and opens the task on tap', async () => {
     await setup([row('a', 'assigned')]);
     await fireEvent.press(screen.getByTestId(TestIds.inbox.row('g-a')));
-    expect(m.setRead).toHaveBeenCalledWith('a', true);
+    expect(m.markRead).toHaveBeenCalledWith(['a']);
     expect(mockPush).toHaveBeenCalledWith(
-      expect.objectContaining({ params: { projectId: 'p1', taskId: 't1' } }),
+      expect.objectContaining({ params: { projectId: 'p1', taskId: 't-a' } }),
     );
+  });
+
+  const about = (id: string, type: InboxType, read = false) => ({
+    ...row(id, type, read),
+    taskId: 't1',
+  });
+
+  it('one row per task: opening it marks all of it as read (KD-104)', async () => {
+    await setup([
+      about('a', 'nudged'),
+      row('b', 'assigned'),
+      about('c', 'mentioned'),
+      about('d', 'assigned', true),
+    ]);
+    expect(screen.getAllByText('Buy router')).toHaveLength(2);
+    expect(screen.queryByTestId(TestIds.inbox.row('g-c'))).toBeNull();
+    await fireEvent.press(screen.getByTestId(TestIds.inbox.row('g-a')));
+    expect(m.markRead).toHaveBeenCalledWith(['a', 'c']);
+    expect(mockPush).toHaveBeenCalledTimes(1);
+  });
+
+  it('the row action marks all of it as read, and its newest as unread', async () => {
+    const toggle = async () =>
+      fireEvent(screen.getByTestId(TestIds.inbox.row('g-a')), 'accessibilityAction', {
+        nativeEvent: { actionName: 'toggleRead' },
+      });
+    await setup([about('a', 'nudged', true), about('c', 'mentioned')]);
+    expect(screen.getByTestId(TestIds.inbox.rowUnread('g-a'))).toBeTruthy();
+    await toggle();
+    expect(m.markRead).toHaveBeenCalledWith(['c']);
+    await screen.unmount();
+    await setup([about('a', 'nudged', true), about('c', 'mentioned', true)]);
+    await toggle();
+    expect(m.setRead).toHaveBeenCalledWith('a', false);
+    expect(m.markRead).toHaveBeenCalledTimes(1);
   });
 
   it('marks everything read from the ⋯ menu', async () => {
     await setup([row('a', 'assigned'), row('b', 'mentioned')]);
     await fireEvent.press(screen.getByTestId(TestIds.inbox.more));
     await fireEvent.press(screen.getByTestId(TestIds.inbox.markAllRead));
-    expect(m.markAllRead).toHaveBeenCalledWith(['a', 'b']);
+    expect(m.markRead).toHaveBeenCalledWith(['a', 'b']);
   });
 
   it('always has ⋯: nothing to mark when all is read, and the notification settings', async () => {
@@ -171,7 +207,7 @@ describe('InboxScreen (I1)', () => {
     const readAll = screen.getByTestId(TestIds.inbox.markAllRead);
     expect(readAll.props.accessibilityState).toMatchObject({ disabled: true });
     await fireEvent.press(readAll);
-    expect(m.markAllRead).not.toHaveBeenCalled();
+    expect(m.markRead).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId(TestIds.inbox.settings));
     expect(mockPush).toHaveBeenCalledWith('/profile/notifications');
   });
@@ -183,7 +219,7 @@ describe('InboxScreen (I1)', () => {
     mockWidth = 700;
     await setup([row('a', 'assigned')]);
     await fireEvent.press(button()!);
-    expect(m.markAllRead).toHaveBeenCalledWith(['a']);
+    expect(m.markRead).toHaveBeenCalledWith(['a']);
     await setup([]);
     expect(button()).toBeNull();
   });
@@ -250,7 +286,7 @@ describe('InboxScreen (I1)', () => {
     await setup([row('a', 'assigned')], { answered: false });
     expect(screen.getByText('Offline · Changes are saved on this phone')).toBeTruthy();
     await fireEvent.press(screen.getByTestId(TestIds.inbox.row('g-a')));
-    expect(m.setRead).toHaveBeenCalledWith('a', true);
+    expect(m.markRead).toHaveBeenCalledWith(['a']);
   });
 
   it('groups each day, and folds older daily summaries into one line', async () => {

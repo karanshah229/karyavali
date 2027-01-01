@@ -19,6 +19,7 @@ import path from 'node:path';
 import { AxeBuilder } from '@axe-core/playwright';
 
 import { dragFiles, paste as pasteInto } from './test-tools/drag.mjs';
+import { fillInbox, MERGED_SAMPLE_ROW } from './test-tools/inbox.mjs';
 import { samplePdf } from './test-tools/pdf.mjs';
 import {
   failInbox,
@@ -2794,10 +2795,10 @@ try {
       const readAll = see('inbox.mark-all-read-button');
       await readAll.click();
       await readAll.and(ravi.locator('[aria-disabled="true"], :disabled')).waitFor();
+      // At once, without waiting for the connection.
+      await dots.first().waitFor({ state: 'detached' });
       await snap('inbox-offline');
-      // Offline the dots of the rows stay until the connection is back (also before KD-104).
       await theirs.setOffline(false);
-      await dots.first().waitFor({ state: 'detached', timeout: 60_000 });
       // Another browser has it from the server.
       const other = await browser.newContext({ viewport: VIEWPORTS.wide, locale: 'en-GB' });
       try {
@@ -2823,6 +2824,41 @@ try {
       throw error;
     } finally {
       await theirs.close();
+    }
+  });
+  await step('one row per task in the Inbox; opening it reads all of it (KD-104)', async () => {
+    const other = await browser.newContext({ viewport: VIEWPORTS.narrow, locale: 'en-GB' });
+    other.setDefaultTimeout(20_000);
+    const clear = await fillInbox(2);
+    try {
+      const ravi = await signIn(other, server.url, 2);
+      const see = (testId) => ravi.getByTestId(testId).filter(visible);
+      const open = async () => {
+        await ravi.goto(`${server.url}/inbox`);
+        await see('inbox.filter-all').click();
+        await see(MERGED_SAMPLE_ROW).waitFor();
+      };
+      const label = () => see(MERGED_SAMPLE_ROW).getAttribute('aria-label');
+      await open();
+      await ravi.screenshot({ path: path.join(out, 'inbox-merged.png') });
+      assert.match(
+        await label(),
+        /^Unread\. Order the name badges\. .+ nudged you · 2 times\. .+ mentioned you\. “.+” and 1 more\. School trip\./,
+      );
+      assert.equal(await see('inbox.screen').getByText('Order the name badges').count(), 1);
+      // A sample row leads nowhere: it is only marked as read.
+      await see(MERGED_SAMPLE_ROW).click();
+      await ravi.waitForTimeout(3000);
+      await open();
+      assert.match(await label(), /^Order the name badges/, 'all of it is saved as read');
+      await see('inbox.filter-mentions').click();
+      const mention = see('inbox.screen').getByLabel(/^(Unread\. )?Order the name badges/);
+      await mention.waitFor();
+      assert.match(await mention.getAttribute('aria-label'), /^Order/, 'the mention in it as well');
+      await see('inbox.filter-all').click();
+    } finally {
+      await clear();
+      await other.close();
     }
   });
   await step('an Inbox that cannot load says so; Try again brings it (KD-104)', async () => {

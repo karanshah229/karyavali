@@ -41,14 +41,14 @@ import { useAuthStore } from '@/stores/auth';
 
 import { INBOX_ROW_TEXT_INSET, InboxRow } from '../components/inbox-row';
 import { InboxSkeleton } from '../components/inbox-skeleton';
-import { markAllRead, setRead, useInbox, useUnreadInbox } from '../data/inbox';
+import { markRead, setRead, useInbox, useUnreadInbox } from '../data/inbox';
 import {
-  daySections,
+  inboxSections,
   isUnread,
   olderSummaryIds,
   targetOf,
   unreadIds,
-  type InboxDoc,
+  type InboxEntry,
   type InboxFilter,
 } from '../domain/inbox-view';
 import { openInboxTarget } from '../navigation';
@@ -79,8 +79,8 @@ export function InboxScreen() {
   const { prefs } = usePrefs();
   const moreMenu = React.useRef<MenuHandle>(null);
   const rowMenu = React.useRef<MenuHandle>(null);
-  const list = React.useRef<SectionList<InboxDoc>>(null);
-  const [menuItem, setMenuItem] = React.useState<InboxDoc | null>(null);
+  const list = React.useRef<SectionList<InboxEntry>>(null);
+  const [menuItem, setMenuItem] = React.useState<InboxEntry | null>(null);
   const [offRowHidden, setOffRowHidden] = React.useState(false);
   const [retrying, setRetrying] = React.useState(false);
   const [newUpdates, setNewUpdates] = React.useState(false);
@@ -99,7 +99,7 @@ export function InboxScreen() {
   );
   const directory = usePersonDirectory(actorIds);
   const projectById = React.useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
-  const sections = React.useMemo(() => daySections(inbox.data, nowMs), [inbox.data, nowMs]);
+  const sections = React.useMemo(() => inboxSections(inbox.data, nowMs), [inbox.data, nowMs]);
   const oldSummaries = React.useMemo(() => olderSummaryIds(inbox.data), [inbox.data]);
   const hasUnread = !unread.loading && unread.data.length > 0;
   const empty = inbox.data.length === 0;
@@ -120,7 +120,7 @@ export function InboxScreen() {
   const formatTime = React.useCallback((ms: number) => formatClock(ms, uses24h), [uses24h]);
 
   const canOpenProject = React.useCallback(
-    (item: InboxDoc) => {
+    (item: InboxEntry) => {
       const p = item.projectId ? projectById.get(item.projectId) : undefined;
       return !!p && !!pid && p.memberIds.includes(pid);
     },
@@ -128,20 +128,24 @@ export function InboxScreen() {
   );
 
   const onPress = React.useCallback(
-    (item: InboxDoc) => {
-      if (isUnread(item)) setRead(item.id, true);
+    (item: InboxEntry) => {
+      markRead(unreadIds(item.parts));
       openInboxTarget(router as never, targetOf(item));
     },
     [router],
   );
-  const onToggleRead = React.useCallback((item: InboxDoc) => setRead(item.id, isUnread(item)), []);
+  // Read: all of the row. Unread again: its newest, which is enough for the dot.
+  const onToggleRead = React.useCallback((item: InboxEntry) => {
+    if (isUnread(item)) markRead(unreadIds(item.parts));
+    else setRead(item.id, false);
+  }, []);
   const onOpenProject = React.useCallback(
-    (item: InboxDoc) =>
+    (item: InboxEntry) =>
       item.projectId &&
       openInboxTarget(router as never, { kind: 'project', projectId: item.projectId }),
     [router],
   );
-  const onMenu = React.useCallback((item: InboxDoc) => {
+  const onMenu = React.useCallback((item: InboxEntry) => {
     setMenuItem(item);
     rowMenu.current?.present();
   }, []);
@@ -156,7 +160,7 @@ export function InboxScreen() {
   };
 
   const openSettings = () => router.push('/profile/notifications' as never);
-  const readAll = () => markAllRead(unreadIds(unread.data));
+  const readAll = () => markRead(unreadIds(unread.data));
 
   const retry = async () => {
     if (!pid) return;
