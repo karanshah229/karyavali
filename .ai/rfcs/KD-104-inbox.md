@@ -250,8 +250,8 @@ Approved by the owner on 2027-01-01 with the defaults of section 6.
 
 | Slice | Task | Status | Released |
 |---|---|---|---|
-| 1 | | Built, PR pending | |
-| 2 | | Not started | |
+| 1 | KD-104 | Done (PR 143) | 2027-01-01 |
+| 2 | KD-104 | Built, PR pending | |
 | 3 | | Not started | |
 | 4 | | Not started | |
 | 5 | | Not started | |
@@ -262,3 +262,5 @@ Approved by the owner on 2027-01-01 with the defaults of section 6.
 - 2027-01-01 · Draft opened.
 - 2027-01-01 · Approved with the defaults.
 - 2027-01-01 · Slice 1 built; the calls made are in the decisions log.
+- 2027-01-01 · Slice 1 released (PR 143).
+- 2027-01-01 · Slice 2 built; the calls made are in the decisions log.

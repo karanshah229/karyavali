@@ -1522,23 +1522,24 @@ Entry points: Inbox tab; tapping a push (opens the Inbox tab with the target pus
 | Region | Content |
 |---|---|
 | Picture | The latest actor, 40 pt, with a 16 pt icon of what they did in the corner (RFC KD-104, 3.4). When no person did it (a rule, an import, a reminder, a summary, a kind this version does not know): a 40 pt tinted icon tile |
-| Sentence | 16.3 Inbox sentences, `body` 16. Unread rows: names and task titles semibold, the rest regular. Read rows: all regular, the words around the names in `--muted-foreground`. A name longer than 60 characters is cut with "…" in the sentence, never in the screen-reader label |
+| Title | The task's name, `body` 16, at most 2 lines (1 in a wide window); semibold while unread. A row that is not about one task has its 16.3 sentence here ("**Amit** assigned you 4 tasks"): it is never cut, only names in it longer than 60 characters, with "…". The screen-reader label always has the whole name |
+| What happened (KD-104) | 16.3, without the task's name: "Asha mentioned you", `subhead`; muted when read. The newest two things, each on its own line, then "and 2 more". The same thing by the same person again counts: "Asha nudged you · 3 times". Wide window: all on one line, with " · " between |
 | Trailing | Relative time ("2m", "3h", "Yesterday", "Mon", "3 Dec"), then the unread dot, 8 pt, `--primary`. Its place stays empty when read |
 | Older daily summaries | Every summary but the newest is one grey line: a small sun, the sentence, the time. It keeps its dot while it is unread |
-| Excerpt (comments, mentions, replies) | The comment's first 2 lines in quotes (1 line in a wide window), `footnote`, muted. Mentions show as "@Name". Plain text: markdown syntax stripped (KD-29) |
+| Excerpt (comments, mentions, replies) | The newest comment's first 2 lines in quotes, under the line it belongs to (wide window: after it, on the same line), `footnote`, muted. Never under something else that happened after it. Mentions show as "@Name". Plain text: markdown syntax stripped (KD-29) |
 | Meta line | Project name, one line. Wide window (from 768): project and time are columns of their own. Large text (from 130%): "2m · Home setup", and only the dot stays at the end |
 
-**Grouping.** Unread items about the same task on the same day merge into one row:
-- Same type: "**Amit** and 2 others commented on **Buy router**". Excerpt = the latest comment.
-- Mixed types: "**3 updates** on **Buy router**". Excerpt = the latest item's sentence ("Amit moved it to Done").
-- Mentions and assignments never merge with other types (they stay individually visible).
-- Once read, a group stays as it was; new items start a new group.
+**Grouping (KD-104).** Everything about one task is one row per day section, at the place of the newest thing, in both filters. Rows about several tasks or a project never merge.
+- The row is unread while anything in it is. Opening it, "Mark as read" and the swipe mark all of it as read; "Mark as unread" marks its newest thing.
+- It opens what its newest thing opens, at the newest comment in the row if there is one.
+- The server already merges unread comments, status changes, completions and unassignments about a task on the same day into one item and keeps only the newest event of it, so such an item shows that event and counts the others in "and {n} more". Several people's comments read "Amit and 2 others commented".
+- The number on the tab still counts items, not rows (until RFC KD-104, slice 3).
 
 **Interactions**
 
 | Gesture | Result |
 |---|---|
-| Tap row | Marks the row read and pushes the target inside the Inbox stack: task items → T3 (comment items open the Comments segment, scroll to that comment and highlight it with `--primary` 8% for 1 s); "added to project" → J3; number change → P8; removed from project → T3/J3 unavailable state (9.6) |
+| Tap row | Marks everything in the row read and pushes the target inside the Inbox stack: task items → T3 (comment items open the Comments segment, scroll to that comment and highlight it with `--primary` 8% for 1 s); "added to project" → J3; number change → P8; removed from project → T3/J3 unavailable state (9.6) |
 | Leading swipe | "Read" / "Unread" (toggles) |
 | Long-press; on the web also right-click or the menu key | Menu: "Mark as read" / "Mark as unread", "Open project" (only if you are a member) |
 | Pull to refresh | As in T1 (KD-74) |
@@ -1552,12 +1553,12 @@ There is no delete. Rows stay; old ones page in on scroll (retention is forever,
 | Could not load (KD-104) | No rows, and the server never said that there are none: "Can't load your Inbox yet" / "Check your internet connection. It opens by itself once it loads." / "Try again". With saved rows: those rows, without "That's everything." |
 | Empty (All) | Only when the server said so. Empty state, tray icon: "Nothing here yet" / "Assignments, mentions and comments on your tasks show up here." No button |
 | Empty (Mentions) | "No mentions yet" / "When someone @mentions you or replies to you, it shows up here." |
-| Offline | List from cache; subtitle offline line; "Mark as read" works and syncs later |
+| Offline | List from cache; subtitle offline line; "Mark as read" works, also on the row at once, and syncs later |
 | Target gone | Task deleted → 9.6 deleted state. Access lost → "This task isn't available" / "It was removed or you no longer have access." / "Go to Inbox" |
 
 Platform: rows sit in inset rounded groups on both platforms (O1, §15); highlight on press on iOS, ripple on Android. Swipe actions: iOS native swipe; Android the same component with a tinted background and icon.
 
-Accessibility: each row is one element. Label: "Unread. Karan assigned you Buy router. Home setup. 2 minutes ago." Actions: "Mark as read" / "Mark as unread", "Open project". Day headers are headings. Filter is a segmented control with selected state. When new items arrive while the Inbox is on screen, nothing is announced (the badge is enough); the list does not jump: a pill "New updates" appears at the top if the user has scrolled, tap scrolls up.
+Accessibility: each row is one element. Label: "Unread. Buy router. Karan assigned you. Home setup. 2 minutes ago." Actions: "Mark as read" / "Mark as unread", "Open project". Day headers are headings. Filter is a segmented control with selected state. When new items arrive while the Inbox is on screen, nothing is announced (the badge is enough); the list does not jump: a pill "New updates" appears at the top if the user has scrolled, tap scrolls up.
 
 testIDs: `inbox.screen`, `inbox.more`, `inbox.mark-all-read`, `inbox.mark-all-read-button`, `inbox.settings`, `inbox.cant-load`, `inbox.retry`, `inbox.filter-{all|mentions}`, `inbox.notifications-off`, `inbox.notifications-turn-on`, `inbox.notifications-dismiss`, `inbox.section-{dayKey}`, `inbox.row-{groupKey}`, `inbox.row-unread-{groupKey}` (the dot), `inbox.new-updates`, `inbox.skeleton`, `inbox.empty-title`, `inbox.end`.
 
@@ -1846,12 +1847,12 @@ Purpose: anyone who can change a task's Status, members of the project or not, r
 |---|---|
 | Where | T3 ⋯ menu, first item of the last group: "Nudge" (bell-ring icon), before "Unassign me", "Archive", "Delete". Not on cards, rows or the Linked task screen |
 | Who sees it | Anyone who can change the task's Status (12.1 "Change status; mark own part done"): the project's Owner and Members, whether or not they created it, and every assignee whatever their role, members of the project or not (an assigned Viewer, a person with task-only access), also when they are assigned to a task above it (KD-77). Unassigned Viewers don't see it. Shown while the task is open (its Status doesn't count as done), not archived, in an unarchived project, and at least one assignee other than the viewer has not done their part (Everyone completes: people who marked their part done are left out). Not in a new task's draft, never on a Linked task (it has no assignees) |
-| A task that waits for approval (KD-91) | The nudge goes to the person who approves, not to the assignees: "Remind {name} to approve it". That person doesn't see the item: they have "Approve". The Inbox row reads "**{actor}** nudged you to approve **{task}**", the push says "Waiting for your approval" after the task. The limit is the same one per task per day: who nudged the assignee in the morning can't nudge the approver that day |
+| A task that waits for approval (KD-91) | The nudge goes to the person who approves, not to the assignees: "Remind {name} to approve it". That person doesn't see the item: they have "Approve". The Inbox row reads "**{task}** · {actor} nudged you to approve this", the push says "Waiting for your approval" after the task. The limit is the same one per task per day: who nudged the assignee in the morning can't nudge the approver that day |
 | Second line | "Remind {names} to finish it" (names joined as in Share: "Amit and Priya", "Amit, Priya and Dev"). When every assignee left is not on Karyavali yet: "On WhatsApp: {names} not on Karyavali yet" |
 | After a nudge | The item stays, dimmed and not choosable, with the second line "Nudged today. You can nudge again tomorrow." until the next day of the person who nudged (their time zone when they nudged). Each person keeps their own limit: someone else who can change the task's Status may still nudge it that day |
 | Tap | Needs a connection ("Connect to the internet to nudge." otherwise). The server sends it (callable `nudgeTask`) and the app shows the toast "Nudged {names}". Assignees not on Karyavali yet can't get it in the app: when some are, an alert follows instead of the toast: "Nudged {names}" / "Not on Karyavali yet: {names}. Send them a reminder on WhatsApp?" / "Send on WhatsApp" · "Not now"; "Send on WhatsApp" opens T11 for just them (12.6, the existing message with the install link). When none is on Karyavali, the tap opens T11 for them directly and nothing is sent |
 | Limit | One nudge per task per day for each person who nudges (two people may each nudge the same task the same day; each assignee then gets one row from each), checked by the server (the dimmed item is only a hint). A second try the same day (another phone, the web) shows the toast "You already nudged today. You can nudge again tomorrow." Other failures: "Couldn't nudge. Try again." |
-| What they get | Each assignee on Karyavali, other than the person who nudges, who can see the task and has not done their part (the creator too, when they are such an assignee): an Inbox row "**{actor}** nudged you: **{task}**" (avatar of the person who nudged; tap opens the task) and a push "{actor} nudged you" / "{task} · {project} · Due {date}" on the Reminders channel, sent only while their "Due date reminders" switch is on (16.3). Not mergeable with other rows. Nothing to the person who nudges, nor to the creator, commenters or people who added a Linked task of it unless they are assignees left to finish it (a nudge is a direct reminder, not a change of the task) |
+| What they get | Each assignee on Karyavali, other than the person who nudges, who can see the task and has not done their part (the creator too, when they are such an assignee): an Inbox row "**{task}** · {actor} nudged you" (avatar of the person who nudged; tap opens the task) and a push "{actor} nudged you" / "{task} · {project} · Due {date}" on the Reminders channel, sent only while their "Due date reminders" switch is on (16.3). Not mergeable with other rows. Nothing to the person who nudges, nor to the creator, commenters or people who added a Linked task of it unless they are assignees left to finish it (a nudge is a direct reminder, not a change of the task) |
 | History | Not recorded: a nudge changes nothing on the task (our call, KD-39) |
 | Accessibility | The item's label reads both lines ("Nudge, Remind Amit and Priya to finish it"); dimmed, it is announced as disabled with "Nudged today. You can nudge again tomorrow." The Inbox row's label follows 12.3 ("Unread. Karan nudged you: Buy router. Home. 2 minutes ago.") |
 | testIDs | `task.menu-nudge`, `task.nudge-whatsapp` (the alert's "Send on WhatsApp") |
@@ -1870,7 +1871,7 @@ Purpose: an Owner or Member reminds everyone with open work in a project at once
 | Confirm | Alert "Nudge {n} people about {m} open tasks?" ("Nudge 1 person about 1 open task?"), body "Each person gets one reminder in their Inbox for all their tasks.", plus "{k} people not on Karyavali yet can get it on WhatsApp after." when there are some; "Cancel" · "Nudge" (not destructive). Counts are what the app sees; the server checks again |
 | Tap Nudge | Needs a connection ("Connect to the internet to nudge."). The server (callable `nudgeProject`) sends it; toast "Nudged {n} people". When some people are not on Karyavali yet, an alert instead: "Nudged {n} people" / "Not on Karyavali yet: {names}. Send them a reminder on WhatsApp?" / "Send on WhatsApp" · "Not now". When nobody left is on Karyavali, the item opens the WhatsApp list directly and nothing is sent. Same day again (another phone, the web): toast "You already nudged everyone today. You can nudge again tomorrow."; other failures "Couldn't nudge. Try again." |
 | WhatsApp list | Sheet "Remind on WhatsApp": one row per person not on Karyavali yet (avatar, name, "{n} open tasks"; "No phone number" and disabled without a number). Tapping a row opens WhatsApp to them with "Hi {name}, a reminder about your open tasks in *{project}*:" and one "• {title}" line per task (at most 10, then "…and {n} more"), then the install link; the row then shows a check and "Sent" and the sheet stays open for the next one. "Done" closes it. No History line |
-| What they get | ONE Inbox row and ONE push per person, not one per task (16.3): "**{actor}** nudged you about {n} tasks in **{project}**" / push "{actor} nudged you" · "{n} tasks in {project}". With one task: "**{actor}** nudged you about **{task}** in **{project}**", push like 12.4.12, and the row opens that task. Several tasks: tap opens J3 with the People filter set to them ("Filtered", as J12 "Show their tasks"), or My Tasks for people only assigned to tasks there. Push on the Reminders channel and the "Due date reminders" switch. Not mergeable |
+| What they get | ONE Inbox row and ONE push per person, not one per task (16.3): "**{actor}** nudged you about {n} tasks in **{project}**" / push "{actor} nudged you" · "{n} tasks in {project}". With one task: "**{task}** · {actor} nudged you", push like 12.4.12, and the row opens that task. Several tasks: tap opens J3 with the People filter set to them ("Filtered", as J12 "Show their tasks"), or My Tasks for people only assigned to tasks there. Push on the Reminders channel and the "Due date reminders" switch. Not mergeable |
 | Tasks that wait for approval (KD-91) | Count for the person who approves them. When all the tasks in someone's reminder wait for their approval it reads "**{actor}** nudged you to approve {n} tasks". A reminder with any of them opens the list of exactly those tasks |
 | Limit | Once per project per day for each person who nudges, checked by the server (`people/{pid}/projectNudges/{projectId}`). Every task it covered counts as nudged today for that person (T3's Nudge dims "Nudged today"), so nobody gets the same task twice from one person in a day |
 | History | Not recorded (as 12.4.12) |
@@ -2593,7 +2594,7 @@ What moves with it: comments, History (plus a new entry), attachments, time spen
 
 Others who have the task open when it moves: if they can see it in its new project (member there, or assigned), T3 updates in place (breadcrumb and ID crossfade, announcement "Moved to Home setup"). If they can't, T3 shows the 9.6 screen-level state "This task was moved" / "{name} moved it to a project you can't see." / "Go back". A Linked task of it keeps working (12A.2). Edits someone made offline before the move are applied to the moved task when they sync, if that person can still see it; otherwise the edit shows the 9.1 "Not saved" state.
 
-Who is told: the task's assignees and creator, except you, get an Inbox row (no push): "**Karan** moved **Buy router** to **Home setup**" (16.3).
+Who is told: the task's assignees and creator, except you, get an Inbox row (no push): "**Buy router** · Karan moved this to Home setup" (16.3).
 
 Needs a connection (it rewrites the task across projects in one step; A54). Offline: T15 shows the inline line (12A.3).
 
@@ -4094,26 +4095,28 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 
 **Inbox and push sentences.** Recipients follow decision #7. The "#7 set" is the task's assignees, its creator, people @mentioned in the comment, and people who have commented on the task. From M3, the person who added each up-to-date Linked task joins the set for status moves and completion of the original (A49; M3 table below). Rules for every row: the actor never gets their own event; people who can't see the task get nothing; dormant people get the Inbox item only (no device); one push per person per event, the strongest reason wins (mention > reply > assignment > comment > status).
 
+**Inbox (KD-104):** where the Inbox sentence starts with "**{task}** ·", the task's name is the title of the row and the rest is the line under it. These sentences say "this", like History.
+
 | Event | Recipients | Push title | Push body | Inbox sentence | P7 switch |
 |---|---|---|---|---|---|
-| Assigned | The person assigned | {actor} assigned you a task | {task} · {project} · Due {date} | **{actor}** assigned you **{task}** | Assignments |
-| Unassigned | The person removed | — | — | **{actor}** unassigned you from **{task}** | Inbox only |
-| Assignee unassigned themselves | The task's creator | — | — | **{name}** unassigned themselves from **{task}** | Inbox only |
-| Mentioned | Each person @mentioned who can see the task | {actor} mentioned you | {task}: "{excerpt}" | **{actor}** mentioned you on **{task}** + excerpt | Mentions and replies |
-| Reply | Author of the comment replied to | {actor} replied to you | {task}: "{excerpt}" | **{actor}** replied to your comment on **{task}** + excerpt | Mentions and replies |
-| Comment | #7 set | {actor} commented on {task} | "{excerpt}" | **{actor}** commented on **{task}** + excerpt | Comments |
-| Status moved | #7 set | {actor} moved {task} to {status} | {project} | **{actor}** moved **{task}** to **{status}** | Status changes |
-| Completed (Done type) | #7 set | {actor} completed {task} | {project} | **{actor}** completed **{task}** | Status changes |
+| Assigned | The person assigned | {actor} assigned you a task | {task} · {project} · Due {date} | **{task}** · {actor} assigned you | Assignments |
+| Unassigned | The person removed | — | — | **{task}** · {actor} unassigned you | Inbox only |
+| Assignee unassigned themselves | The task's creator | — | — | **{task}** · {name} unassigned themselves | Inbox only |
+| Mentioned | Each person @mentioned who can see the task | {actor} mentioned you | {task}: "{excerpt}" | **{task}** · {actor} mentioned you + excerpt | Mentions and replies |
+| Reply | Author of the comment replied to | {actor} replied to you | {task}: "{excerpt}" | **{task}** · {actor} replied to you + excerpt | Mentions and replies |
+| Comment | #7 set | {actor} commented on {task} | "{excerpt}" | **{task}** · {actor} commented + excerpt | Comments |
+| Status moved | #7 set | {actor} moved {task} to {status} | {project} | **{task}** · {actor} moved this to {status} | Status changes |
+| Completed (Done type) | #7 set | {actor} completed {task} | {project} | **{task}** · {actor} completed this | Status changes |
 | Added to project | The person added | {actor} added you to {project} | You're a {role}. {n} open tasks. | **{actor}** added you to **{project}** | Assignments |
 | Role changed | The person | — | — | **{actor}** made you a {role} in **{project}** | Inbox only |
 | Removed from project | The person | — | — | **{actor}** removed you from **{project}** | Inbox only |
 | Member left | The Owner | — | — | **{name}** left **{project}** | Inbox only |
 | Ownership transferred | The new owner | {actor} made you the owner of {project} | You now manage its members and settings. | **{actor}** made you the owner of **{project}** | Assignments |
-| Dormant person joined | Everyone who assigned or added them while dormant | {name} joined Karyavali | They can now see {task}. · They joined {project}. | **{name}** joined Karyavali and can now see **{task}** · …and joined **{project}** | Assignments |
-| Due reminder | Assignees (the creator when unassigned) whose part is not done, task not in a Done status | {task} is due today · {task} is due at {time} · {task} is due tomorrow | {project} | **{task}** is due today · …at {time} · …tomorrow | Due date reminders |
+| Dormant person joined | Everyone who assigned or added them while dormant | {name} joined Karyavali | They can now see {task}. · They joined {project}. | **{task}** · {name} joined Karyavali and can now see this; or **{name}** joined Karyavali and joined **{project}** | Assignments |
+| Due reminder | Assignees (the creator when unassigned) whose part is not done, task not in a Done status | {task} is due today · {task} is due at {time} · {task} is due tomorrow | {project} | **{task}** · Due today / Due at {time} / Due tomorrow | Due date reminders |
 | Number changed (local) | You (written by the app) | — | — | **{name}**'s number changed. Review | Inbox only |
-| Nudged (KD-39) | Assignees on Karyavali whose part is not done, except the person who nudges (anyone who can change the task's Status, members or not); never the rest of the #7 set | {actor} nudged you | {task} · {project} · Due {date} | **{actor}** nudged you: **{task}** | Due date reminders (Reminders channel) |
-| Nudged about several tasks (KD-49 "Nudge everyone") | Each person on Karyavali with open tasks in the project whose part is not done, except the person who nudges; ONE row and push per person, however many tasks | {actor} nudged you | {n} tasks in {project} (one task: {task} · {project} · Due {date}) | **{actor}** nudged you about {n} tasks in **{project}** (one task: **{actor}** nudged you about **{task}** in **{project}**) | Due date reminders (Reminders channel) |
+| Nudged (KD-39) | Assignees on Karyavali whose part is not done, except the person who nudges (anyone who can change the task's Status, members or not); never the rest of the #7 set | {actor} nudged you | {task} · {project} · Due {date} | **{task}** · {actor} nudged you | Due date reminders (Reminders channel) |
+| Nudged about several tasks (KD-49 "Nudge everyone") | Each person on Karyavali with open tasks in the project whose part is not done, except the person who nudges; ONE row and push per person, however many tasks | {actor} nudged you | {n} tasks in {project} (one task: {task} · {project} · Due {date}) | **{actor}** nudged you about {n} tasks in **{project}** (one task: **{task}** · {actor} nudged you) | Due date reminders (Reminders channel) |
 | Nudged about selected tasks (KD-61) | As above, for the selected tasks of any number of projects; ONE row and push per person. One task for that person: as above | {actor} nudged you | {n} tasks in {project} (several projects: {n} tasks) | **{actor}** nudged you about {n} tasks in **{project}** (several projects: **{actor}** nudged you about {n} tasks). Opens the list of those tasks (9.9a) | Due date reminders (Reminders channel) |
 | Several tasks moved or completed in one change (KD-57) | Whoever would be told about each task singly; ONE row and push per person for the whole change. One task for that person: today's row for it | {actor} · {n} tasks | The first titles | **{actor}** moved {n} tasks to **{status}** / changed the Status of {n} tasks (several Statuses) / completed {n} tasks. Opens the list of those tasks (9.9a) | Task status |
 | Several tasks moved to another project at once (KD-62) | Assignees and creators, except the person who moves; ONE row per person. One task for that person: as for a single move | — | — | **{actor}** moved {n} tasks to **{project}**. Opens the list of those tasks | Inbox only |
@@ -4155,8 +4158,8 @@ The "Copy made" sentences replace the generic "Relation added" entries for the c
 |---|---|---|---|---|---|
 | Original's status moved / completed | The person who added each up-to-date Linked task, when not the actor and not already in the #7 set | Same as M2 "Status moved" / "Completed" | {project} of the original | Same as M2; meta line shows the original's project | Status changes |
 | Comment on a Linked task | The person who added it, people who commented on it, @mentioned people who can see it (never the original's people) | As M2 Comment / Mentioned / Reply | As M2 | As M2; tap opens the Linked task on Comments | As M2 |
-| Linked task stopped updating | The person who added it | — | — | **{task}** stopped updating in **{project}**: the original was deleted · …: you can no longer see the original | Inbox only |
-| Task moved to another project | Assignees and creator, except the actor | — | — | **{actor}** moved **{task}** to **{project}** | Inbox only |
+| Linked task stopped updating | The person who added it | — | — | **{task}** · This stopped updating: the original was deleted / …: you can no longer see the original | Inbox only |
+| Task moved to another project | Assignees and creator, except the actor | — | — | **{task}** · {actor} moved this to {project} | Inbox only |
 | Daily summary | You, when the switch is on and something is due, overdue or updated | {n} due today, {n} overdue · {n} updates yesterday | {titles} and {n} more · Open your Inbox to catch up. | **Your day**: {n} due today, {n} overdue, {n} updates yesterday + titles | Daily summary (generates the row and the push) |
 
 Never notified in M3: adding or removing a Linked task (on the original's side), placement moves, copies, time entries, repeat changes, the next repeat being created (including its assignees), presence, group changes. A copy made with the "Assignees" switch on is a new assignment: each assignee except you gets the M2 "Assigned" row, as when assigning by hand. Adding a group in T10 notifies each person exactly as adding them one by one.
@@ -4194,15 +4197,15 @@ Members and Viewers keep the M2 J13 list (people events only) and never see the 
 
 | Event | Recipients | Push title | Push body | Inbox sentence | P7 switch |
 |---|---|---|---|---|---|
-| Assigned by a rule | The person assigned, unless their own change started the rule | A rule assigned you a task | {task} · {project} · Due {date} | **Automation "{rule}"** assigned you **{task}** | Assignments |
-| Status moved by a rule | #7 set, minus the person whose change started the rule | {task} moved to {status} | Rule "{rule}" · {project} | **Automation "{rule}"** moved **{task}** to **{status}** | Status changes |
-| Completed by a rule | Same | {task} was completed | Rule "{rule}" · {project} | **Automation "{rule}"** completed **{task}** | Status changes |
+| Assigned by a rule | The person assigned, unless their own change started the rule | A rule assigned you a task | {task} · {project} · Due {date} | **{task}** · Automation "{rule}" assigned you | Assignments |
+| Status moved by a rule | #7 set, minus the person whose change started the rule | {task} moved to {status} | Rule "{rule}" · {project} | **{task}** · Automation "{rule}" moved this to {status} | Status changes |
+| Completed by a rule | Same | {task} was completed | Rule "{rule}" · {project} | **{task}** · Automation "{rule}" completed this | Status changes |
 | Rule paused | The project's Owner | — | — | The rule **"{rule}"** in **{project}** paused: {reason} | Inbox only |
 | Imported tasks assigned to you | Each matched assignee except the importer, once per import | — | — | **{actor}** imported {n} tasks assigned to you into **{project}** | Inbox only |
 | Import finished | The importer | — | — | Import finished: {n} tasks in **{project}** · …, {n} rows skipped | Inbox only |
 | Import stopped | The importer | — | — | The import into **{project}** stopped. {n} of {m} tasks were added. | Inbox only |
 
-Taps: rule assignment and moves → T3; rule paused → J21 (Owner; others never get it); imported tasks assigned to you → J3 of that project when you are a member, else My Tasks; import finished → J3; import stopped → P13 at "Try again". Rows show the zap tile as the avatar for rule events and the `file-down` tile for import events. Rule rows follow 12.3 grouping (an assignment by a rule never merges, like any assignment).
+Taps: rule assignment and moves → T3; rule paused → J21 (Owner; others never get it); imported tasks assigned to you → J3 of that project when you are a member, else My Tasks; import finished → J3; import stopped → P13 at "Try again". Rows show the zap tile as the avatar for rule events and the `file-down` tile for import events. Rule rows follow 12.3 grouping (an assignment by a rule is in the row of its task, like any assignment).
 
 Never notified in M4: field definitions, field values (set by people or rules), rule edits and on/off, rule-made changes to priority, tags, dates, fields or archive, exports, templates, starter tasks, and imported tasks beyond the one Inbox row per person (no per-task "assigned you").
 
@@ -4234,9 +4237,9 @@ Target: **WCAG 2.2 AA** on both platforms, plus Apple and Android platform guide
 | Time limits | None, except OTP validity set by the service; the countdown is announced at start, not every second. |
 | Haptics | Never the only feedback; every haptic pairs with a visual change. |
 | Language | English, Hindi (Devanagari), French, German (D16), switched without a restart. Push and daily summary use the recipient's language. Tab labels must fit five tabs at 200 % text; pick short words. |
-| Unread (M2) | Inbox unread = dot + semibold sentence + "Unread." at the start of the label. Tab badge count is part of the tab label |
+| Unread (M2) | Inbox unread = dot + semibold title + "Unread." at the start of the label. Tab badge count is part of the tab label |
 | Progress ring (M2) | Never arcs alone: the "1 of 3 done" text sits next to it in T3 and in the meta row; the label says "Mark your part done. 1 of 3 done." with checkbox role and state. For someone who is not an assignee: "Complete for everyone. 1 of 3 done." (button role) |
-| Layout at 200% (M2) | Inbox sentences and meta lines wrap with no line limit; facepiles show max 2 + "+n"; the per-person list stacks "Mark done" under the name; reaction chips wrap; the attachment grid drops to 2 columns; the composer grows to 3 lines before scrolling so the comment above stays visible; J12 roles move under the name; T12's type control becomes a radio list; banners stack their two buttons |
+| Layout at 200% (M2) | Inbox sentences wrap with no line limit (a task's name as the title: 2 lines); facepiles show max 2 + "+n"; the per-person list stacks "Mark done" under the name; reaction chips wrap; the attachment grid drops to 2 columns; the composer grows to 3 lines before scrolling so the comment above stays visible; J12 roles move under the name; T12's type control becomes a radio list; banners stack their two buttons |
 | Mentions (M2) | When the suggestion list opens, announce the count ("3 people"); each row is a button with name and subtitle; the list is reachable by swiping right from the field |
 | Touch targets (M2) | Every M2 control meets 44 pt / 48 dp, including reaction chips, the "×" on composer attachment chips, the per-person "Mark done", the Assignees second line and the invite banner buttons. Every swipe action (Inbox read/unread, relation remove) is also in the long-press menu and the screen reader actions |
 | Comments (M2) | Each comment is one element with actions (12.4.8). Mention tokens read as names. Your reaction is marked by a border and bold count, and "including you" in the label |
@@ -4276,7 +4279,7 @@ Target: **WCAG 2.2 AA** on both platforms, plus Apple and Android platform guide
 | Avatar button | "Profile and settings" | — |
 | OTP field | "Verification code, 6 digits" | — |
 | Offline line | "Offline. Changes are saved on this phone." | — |
-| Inbox row (M2) | "Unread. Karan assigned you Buy router. Home setup. 2 minutes ago." | Actions: Mark as read, Open project |
+| Inbox row (M2) | "Unread. Buy router. Karan assigned you. Home setup. 2 minutes ago." | Actions: Mark as read, Open project |
 | Progress ring (M2) | "Mark your part done. 1 of 3 done." (not an assignee: "Complete for everyone. 1 of 3 done.") | Role checkbox, state unchecked (not an assignee: button) |
 | Blocked badge in T3 (M2) | "Blocked by 1 open task" | Button; scrolls to Relations |
 | Comment (M2) | "Amit, 2 hours ago. Can you check the router? Edited. Reactions: thumbs up 2, including you. 1 reply." | Actions: Reply, React, Copy text, Edit, Delete |
