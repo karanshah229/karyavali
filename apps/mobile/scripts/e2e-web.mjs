@@ -1557,15 +1557,20 @@ try {
     'marks on a photo: draw, arrow, box, text, hide, by mouse and by keys (KD-87)',
     async () => {
       await page.goBack();
-      await card('Gamma').click();
-      await id('task.attachments-header').waitFor();
+      // On a task without files: the grid of a task shows six.
+      await card('Alpha').click();
+      await id('task.screen').waitFor();
       const before = await tiles.count();
-      await choose('task.attachment-add', 'Choose photos', [jpg('marks.jpg'), jpg('turned.jpg')]);
+      await id('task.add-details').click();
+      await dialog().getByText('Attachment', { exact: true }).click();
+      await choose(null, 'Choose photos', [jpg('marks.jpg'), jpg('turned.jpg')]);
       await label('Photo 1 of 2').waitFor();
       const tool = (name) => id(`media-preview.tool-${name}`).click();
       const mark = (n) => page.getByTestId(`mark-bar.mark-${n}`);
       const marked = (n, name) =>
-        page.locator(`[data-testid="mark-bar.mark-${n}"][aria-label="${name}"]`).waitFor();
+        page
+          .locator(`[data-testid="mark-bar.mark-${n}"][aria-label=${JSON.stringify(name)}]`)
+          .waitFor();
       // Parts of the upright 3:4 photo, which has 24 px around it while a tool is on.
       const at = async (x, y) => {
         await page.waitForTimeout(150);
@@ -1728,10 +1733,11 @@ try {
         [0.05, 0.05],
       ];
       const HIDDEN = [0.55, 0.85, 0.4, 0.1];
-      // JPEG mixes up to 8 pixels at the edge of the block with what is beside it, never below it.
-      const file = await look((await stored(before)).bytes, POINTS, HIDDEN, 8);
+      // JPEG keeps colour in squares of 16 pixels, so the edge of the block shines that far into it.
+      // What was under it can't: the picture was made without it.
+      const file = await look((await stored(before)).bytes, POINTS, HIDDEN, 16);
       assert.deepEqual(file.size, [1200, 1600]);
-      const little = await look(await thumb(before), POINTS, HIDDEN, 8);
+      const little = await look(await thumb(before), POINTS, HIDDEN, 16);
       console.log(
         `     under Hide: lightest ${file.lightest} of ${file.pixels} px, thumbnail ${little.lightest} of ${little.pixels} px`,
       );
@@ -1750,11 +1756,12 @@ try {
 
       // Turned: the block is on the label, and nothing of its words is left under it.
       const MET = [0.455, 0.0667, 0.09, 0.5333];
-      const turned = await look((await stored(before + 1)).bytes, [[0.65, 0.5]], MET, 8);
+      // The arrow: five steps of 3% to the right, and as the second mark 5% of the height lower.
+      const turned = await look((await stored(before + 1)).bytes, [[0.678, 0.55]], MET, 16);
       assert.deepEqual(turned.size, [1600, 900]);
       assert.ok(turned.lightest <= 6, `turned: ${turned.lightest} under the block`);
       same(turned.colors[0], '#e0281a', 'the arrow put on the turned photo');
-      const small = await look(await thumb(before + 1), [], MET, 8);
+      const small = await look(await thumb(before + 1), [], MET, 16);
       console.log(
         `     turned: lightest ${turned.lightest} of ${turned.pixels} px, thumbnail ${small.lightest} of ${small.pixels} px`,
       );

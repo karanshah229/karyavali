@@ -404,6 +404,8 @@ export function MediaPreview<P extends MediaPhoto>({
                           accessible={false}
                         />
                         <TileMarks
+                          // Inside the border, as the picture.
+                          size={TILE - 2 * (i === index ? 3 : 1)}
                           edit={currentEdit(entry.steps)}
                           picture={
                             isReshaped(currentEdit(entry.steps))
@@ -448,22 +450,24 @@ export function MediaPreview<P extends MediaPhoto>({
 
 /** The marks on the small square in the strip, which shows the middle of the photo. */
 function TileMarks({
+  size,
   edit,
   picture,
 }: {
+  size: number;
   edit: Edit;
   picture: { width: number; height: number } | null;
 }) {
   if (!picture || marksOf(edit).length === 0) return null;
-  const factor = TILE / Math.min(picture.width, picture.height);
+  const factor = size / Math.min(picture.width, picture.height);
   const width = picture.width * factor;
   const height = picture.height * factor;
   return (
     <MarksLayer
       marks={marksOf(edit)}
       place={placeOf(edit, { width, height })}
-      left={(TILE - width) / 2}
-      top={(TILE - height) / 2}
+      left={(size - width) / 2}
+      top={(size - height) / 2}
     />
   );
 }

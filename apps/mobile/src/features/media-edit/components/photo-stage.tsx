@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import * as React from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector, PointerType } from 'react-native-gesture-handler';
 
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
@@ -110,7 +110,8 @@ export function PhotoStage({
   const tap = Gesture.Tap()
     .runOnJS(true)
     .onEnd((e, completed) => {
-      if (!completed || !place) return;
+      // On the web Enter on a mark's button is a tap too, in the wrong place: the button handles it.
+      if (!completed || !place || e.pointerType === PointerType.KEY) return;
       marking.select(markAt(marks, inPhoto(e), place, REACH / 2) ?? null);
     });
 

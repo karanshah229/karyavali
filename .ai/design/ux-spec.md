@@ -1937,7 +1937,7 @@ Close, Back or Esc: "Discard changes?" / "Nothing will be added." / "Discard" ·
 | Tool | Drag | Without dragging |
 |---|---|---|
 | Draw | Draws a line | None: Arrow and Box do the same job |
-| Arrow, Box | From start to end | "Add arrow", "Add box": in the middle of the photo |
+| Arrow, Box | From start to end | "Add arrow", "Add box": in the middle of the photo, each next one a little lower |
 | Text | Move it once it is there | The tool opens the text box ("Text on the photo", up to 200 characters, Close, Done); it lands in the middle, upright, small enough to fit |
 | Hide | A solid black block, from corner to corner | "Add block" |
 
