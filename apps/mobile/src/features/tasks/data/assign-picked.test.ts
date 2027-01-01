@@ -89,7 +89,7 @@ describe('assignPicked (T10 Done, F2 offline dormant assignee)', () => {
     expect(opsForTask(useMemberOps.getState().ops, task.id)).toEqual([]);
   });
 
-  it('adds the queued person to the project when "Also add to project" was on', async () => {
+  it('adds the queued person to the project when "Add as a Member" was on', async () => {
     const task = makeTask({ assigneeIds: [] });
     const setAssignees = jest.fn();
     const resolve = jest.fn().mockResolvedValue([{ ...rajesh, personId: 'raj', state: 'dormant' }]);

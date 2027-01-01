@@ -1,4 +1,4 @@
-# A: a project B is not in; assign its task to Ravi Contact (task-only access, "Also add to project" off).
+# A: a project B is not in; assign its task to Ravi Contact (task-only access, "Add as a Member" off).
 appId: com.karyavali.app
 ---
 - back

@@ -235,7 +235,7 @@ describe('completion and subtasks', () => {
 });
 
 describe('task-only access and project cards', () => {
-  it('a non-member assignee gets read access to the project card, and loses it', async () => {
+  it('a non-member assignee gets read access to the project card, and keeps it (KD-103)', async () => {
     await waitFor(async () => (await docData(`projectCards/${P}`))?.key === 'HOME', 'card');
     await db.doc(`projects/${P}/tasks/C`).set(newTask({ assigneeIds: [carol.pid] }));
     await waitFor(
@@ -243,7 +243,7 @@ describe('task-only access and project cards', () => {
       'carol in accessIds',
     );
     expect((await docData(`projectCards/${P}`))?.taskAccessIds).toEqual([carol.pid]);
-    // "Unassign me": her only task, so access goes.
+    // "Unassign me": her only task. She stays in the project until she leaves or is removed.
     await db.doc(`projects/${P}/tasks/C`).update({
       assigneeIds: [],
       responsibleIds: [alice.pid],
@@ -252,10 +252,13 @@ describe('task-only access and project cards', () => {
     const removed = await waitForEvent(`projects/${P}/tasks/C`, 'assignee_removed');
     expect(removed.meta).toEqual({ self: true });
     await waitFor(
-      async () =>
-        !((await docData(`projectCards/${P}`))?.accessIds as string[]).includes(carol.pid),
-      'carol removed from accessIds',
+      async () => ((await docData(`projectCards/${P}`))?.taskAccessIds as string[]).length === 0,
+      'carol has no task',
     );
+    const card = await docData(`projectCards/${P}`);
+    expect(card?.taskPeopleIds).toEqual([carol.pid]);
+    expect(card?.accessIds).toContain(carol.pid);
+    expect((await docData(`projects/${P}`))?.memberIds).not.toContain(carol.pid);
   });
 });
 
@@ -307,6 +310,9 @@ describe('members', () => {
       'FAILED_PRECONDITION',
     );
     await expectStatus(alice.call('leaveProject', { projectId: P }), 'FAILED_PRECONDITION');
+    // Own tasks only (KD-103): she can leave, once.
+    await carol.call('leaveProject', { projectId: P });
+    expect((await docData(`projectCards/${P}`))?.accessIds).not.toContain(carol.pid);
     await expectStatus(carol.call('leaveProject', { projectId: P }), 'FAILED_PRECONDITION');
 
     await alice.call('transferOwnership', { projectId: P, toPersonId: bob.pid });
@@ -350,13 +356,18 @@ describe('members', () => {
       'carol member',
     );
     await carol.call('leaveProject', { projectId: P });
-    await waitForEvent(`projects/${P}`, 'member_left');
+    await waitForEvent(
+      `projects/${P}`,
+      'member_left',
+      (e) => (e.meta as { role: string | null }).role === 'viewer',
+    );
     // She is still assigned to R: task-only access through the card.
     await waitFor(
       async () =>
         ((await docData(`projectCards/${P}`))?.taskAccessIds as string[]).includes(carol.pid),
       'carol task-only again',
     );
+    expect((await docData(`projectCards/${P}`))?.taskPeopleIds).not.toContain(carol.pid);
   });
 });
 

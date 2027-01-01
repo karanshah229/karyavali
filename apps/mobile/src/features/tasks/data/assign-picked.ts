@@ -29,7 +29,7 @@ export const assignOpKey = (taskId: string, personKey: string) => `assign:${task
  * offline: a plain Firestore write). Numbers not on the server yet need `ensureDormantPerson`, so
  * each is queued: offline it stays pending (clock badge, "Adds when you're online") and when the
  * phone is online it is created and added to the task as it is then, with its project
- * membership when "Also add to project" was on.
+ * membership when "Add as a Member" was on.
  */
 export function assignPicked(
   task: TaskDoc,

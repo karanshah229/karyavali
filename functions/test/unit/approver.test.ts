@@ -153,7 +153,7 @@ describe('another approver for the whole project', () => {
     expect(handover(t, approval, now)).toEqual(expected);
   });
   it('people who see only a task get it on the project card', () => {
-    expect(cardFields(stored, [])).toMatchObject({ approver: 'ravi', cannotApprove: [] });
+    expect(cardFields(stored, [], [])).toMatchObject({ approver: 'ravi', cannotApprove: [] });
     expect(cardSourceChanged(stored, { ...stored, cannotApprove: ['ravi'] })).toBe(true);
   });
 });

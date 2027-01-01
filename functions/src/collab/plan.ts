@@ -22,9 +22,15 @@ function strings(v: unknown): string[] {
 const isSet = (v: unknown): boolean => v !== undefined && v !== null;
 
 /** The projectCards/{id} fields for a project (ux-spec E13). */
-export function cardFields(project: DocData, taskAccessIds: readonly string[]): DocData {
+export function cardFields(
+  project: DocData,
+  taskAccessIds: readonly string[],
+  /** KD-103: people with own tasks only, from `taskPeople`. */
+  taskPeople: readonly string[],
+): DocData {
   const memberIds = strings(project.memberIds);
   const access = strings(taskAccessIds).filter((id) => !memberIds.includes(id));
+  const taskPeopleIds = taskPeople.filter((id) => !memberIds.includes(id)).sort();
   return {
     name: typeof project.name === 'string' ? project.name : '',
     key: typeof project.key === 'string' ? project.key : '',
@@ -51,7 +57,8 @@ export function cardFields(project: DocData, taskAccessIds: readonly string[]): 
     ownerApprover: project.ownerApprover ?? null,
     cannotApprove: strings(project.cannotApprove),
     taskAccessIds: [...access].sort(),
-    accessIds: [...new Set([...memberIds, ...access])].sort(),
+    taskPeopleIds,
+    accessIds: [...new Set([...memberIds, ...access, ...taskPeopleIds])].sort(),
   };
 }
 
@@ -166,6 +173,16 @@ export function parentsToRecount(before: DocData | null, after: DocData | null):
       out.add(a);
   }
   return [...out];
+}
+
+/**
+ * KD-103: people this write assigns, who were not assigned before it. Not a restore, which assigns
+ * nobody again, and not the people of a Linked task or of one that moved away.
+ */
+export function newlyAssigned(before: DocData | null, after: DocData | null): string[] {
+  if (!after || !liveOf(after) || after.kind === 'mirror' || isSet(after.movedTo)) return [];
+  const had = strings(before?.assigneeIds);
+  return [...new Set(strings(after.assigneeIds))].filter((id) => id && !had.includes(id));
 }
 
 /** People whose task-only access may have changed with this task write. */

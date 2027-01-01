@@ -186,7 +186,7 @@ export function lacksSubtasks(
 }
 
 /**
- * "People not in {project} get access to this task only." when some assignees of the tasks copied
+ * "People who aren't Members of {project} see only their own tasks there." when some assignees of the tasks copied
  * aren't members.
  */
 export function copyAssigneesHint(

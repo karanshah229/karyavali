@@ -13,6 +13,7 @@ import {
   type ReassignScope,
 } from '@karyavali/shared';
 import { replaceTaskApprover } from '../approval/service';
+import { moveTaskPerson, prepareTakeOut } from '../collab/task-people';
 import { ensureDormant } from './service';
 import { toPublicFields } from './projection';
 
@@ -179,6 +180,7 @@ export async function reassignPerson(
       const withoutOld = (ids: unknown) => strings(ids).filter((id) => id !== fromPersonId);
       if (!old.exists || old.get('addedBy') !== callerId || old.get('role') === 'owner')
         return false;
+      const out = await prepareTakeOut(tx, db, p.id, fromPersonId);
       if (!existing.exists)
         tx.set(members.doc(to.personId), {
           role: old.get('role') as unknown,
@@ -189,6 +191,7 @@ export async function reassignPerson(
           viaTaskId: null,
         });
       tx.delete(old.ref);
+      out.write(callerId);
       // KD-94: the new number approves what the old one did.
       if (own || fromAccount)
         tx.update(p.ref, {
@@ -228,6 +231,9 @@ export async function reassignPerson(
       base.movedMemberships++;
     }
   }
+
+  // KD-103: projects of the caller where the old number has own tasks only.
+  await moveTaskPerson(db, { callerId, fromPersonId, toPersonId: to.personId });
 
   // KD-94: the caller's account names the new number. After the projects above, where the approver
   // so changes together with the members.

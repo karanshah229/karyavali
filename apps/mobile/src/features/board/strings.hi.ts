@@ -18,6 +18,7 @@ export const hi: Translation<BoardStrings> = {
   cancel: 'रद्द करें',
   filtered: 'फ़िल्टर लगा है',
   emptyProject: { title: 'अभी कोई काम नहीं', body: 'शुरू करने के लिए काम जोड़ें।', action: 'काम जोड़ें' },
+  sharedEmpty: { title: 'अभी आपके लिए कोई काम नहीं', body: 'इस प्रोजेक्ट में आपको सौंपे गए काम यहाँ दिखेंगे।' },
   addFirstTask: 'अपना पहला काम जोड़ें',
   emptyColumn: 'कोई काम नहीं',
   addTask: '+ काम जोड़ें',

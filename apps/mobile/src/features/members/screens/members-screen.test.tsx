@@ -42,8 +42,20 @@ jest.mock('@/components/ui/action-sheet', () => {
 });
 jest.mock('../components/people-picker', () => ({ PeoplePicker: () => null }));
 jest.mock('../data/invites', () => ({ shareInvite: jest.fn(), resolvePeople: jest.fn() }));
+let mockLateName: string | null = null;
 jest.mock('@/data/people', () => ({
   usePublicPeople: () => ({
+    ...(mockLateName
+      ? {
+          idle: {
+            personId: 'idle',
+            state: 'active',
+            displayName: mockLateName,
+            avatarUrl: null,
+            phoneMasked: 'i',
+          },
+        }
+      : {}),
     amit: {
       personId: 'amit',
       state: 'active',
@@ -91,6 +103,7 @@ jest.mock('@/features/rules/data/rules', () => ({
 
 let mockRole: 'owner' | 'member' = 'owner';
 let mockOnlyMe = false;
+let mockCard: { taskAccessIds: string[]; taskPeopleIds?: string[] };
 const mockRemove = jest.fn();
 const mockLeave = jest.fn();
 const mockSetRole = jest.fn();
@@ -117,7 +130,7 @@ jest.mock('@/data', () => {
           },
         ].slice(0, mockOnlyMe ? 1 : 3),
       ),
-    useProjectCard: () => ({ data: { taskAccessIds: ['x'] }, loading: false }),
+    useProjectCard: () => ({ data: mockCard, loading: false }),
     useBoardTasks: () => list([{ assigneeIds: ['amit', 'x'] }, { assigneeIds: ['amit'] }]),
     useProjectHistory: () =>
       list([
@@ -151,6 +164,8 @@ jest.mock('@/data', () => {
 beforeEach(() => {
   jest.clearAllMocks();
   mockOnlyMe = false;
+  mockLateName = null;
+  mockCard = { taskAccessIds: ['x'] };
   useAuthStore.setState({ pid: 'me', profile: { displayName: 'Karan', avatarUrl: null } as never });
 });
 
@@ -186,6 +201,58 @@ describe('MembersScreen (J12)', () => {
     ).toBeTruthy();
     await fireEvent.press(screen.getByTestId(TestIds.members.removeUnassign));
     expect(mockRemove).toHaveBeenCalledWith('p1', 'amit', true);
+  });
+
+  it('KD-103: own tasks only, with or without a task; the Owner removes them', async () => {
+    mockRole = 'owner';
+    mockCard = { taskAccessIds: ['x'], taskPeopleIds: ['x', 'idle'] };
+    await render(<MembersScreen />);
+    const section = within(screen.getByTestId(TestIds.members.section('task-only')));
+    expect(section.getByText('Own tasks only · 2')).toBeTruthy();
+    expect(
+      within(screen.getByTestId(TestIds.members.row('idle'))).getByText(/No tasks right now/),
+    ).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId(TestIds.members.row('idle')));
+    expect(screen.queryByTestId(TestIds.members.menuShowTasks)).toBeNull();
+    await fireEvent.press(screen.getByTestId(TestIds.members.menuRemove));
+    expect(screen.getByText(/won't see this project anymore\./)).toBeTruthy();
+    expect(screen.queryByTestId(TestIds.members.removeUnassign)).toBeNull();
+    await fireEvent.press(screen.getByTestId(TestIds.members.removeConfirm));
+    expect(mockRemove).toHaveBeenLastCalledWith('p1', 'idle', false);
+
+    // With a task: asks whether to unassign too, as for a Member.
+    await fireEvent.press(screen.getByTestId(TestIds.members.row('x')));
+    await fireEvent.press(screen.getByTestId(TestIds.members.menuRemove));
+    await fireEvent.press(screen.getByTestId(TestIds.members.removeUnassign));
+    expect(mockRemove).toHaveBeenLastCalledWith('p1', 'x', true);
+  });
+
+  it('KD-103: a name that arrives after the tap is in the question', async () => {
+    mockRole = 'owner';
+    mockCard = { taskAccessIds: [], taskPeopleIds: ['idle'] };
+    const view = await render(<MembersScreen />);
+    await fireEvent.press(screen.getByTestId(TestIds.members.row('idle')));
+    await fireEvent.press(screen.getByTestId(TestIds.members.menuRemove));
+    expect(screen.queryByText('Remove Neha from Home setup?')).toBeNull();
+    mockLateName = 'Neha';
+    await view.rerender(<MembersScreen />);
+    expect(screen.getByText('Remove Neha from Home setup?')).toBeTruthy();
+  });
+
+  it('KD-103: removed but still assigned says so; a Member can’t remove anyone', async () => {
+    mockRole = 'member';
+    mockCard = { taskAccessIds: ['x'], taskPeopleIds: ['idle'] };
+    await render(<MembersScreen />);
+    expect(
+      within(screen.getByTestId(TestIds.members.row('x'))).getByText(
+        /No longer in the project · 1 task/,
+      ),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByTestId(TestIds.members.row('idle')));
+    expect(screen.queryByTestId(TestIds.members.menu)).toBeNull();
+    await fireEvent.press(screen.getByTestId(TestIds.members.row('x')));
+    expect(screen.queryByTestId(TestIds.members.menuRemove)).toBeNull();
   });
 
   it('Owner with others: Transfer ownership, no Leave (it lives in Project settings, F-5o)', async () => {

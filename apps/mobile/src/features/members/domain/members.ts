@@ -14,7 +14,8 @@ export type MemberRow = {
   isYou: boolean;
 };
 
-export type TaskOnlyRow = { personId: string; name: string; taskCount: number };
+/** Someone with own tasks only (KD-103). `removed`: not in the project any more, but still assigned. */
+export type TaskOnlyRow = { personId: string; name: string; taskCount: number; removed: boolean };
 
 const RANK: Record<Role, number> = { owner: 1, member: 2, viewer: 3 };
 
@@ -53,19 +54,34 @@ export function assignmentCounts(
   return counts;
 }
 
-/** People with task-only access: card `taskAccessIds` (or assignees) who are not members. */
+/**
+ * People with own tasks only: who is in the project that way (card `taskPeopleIds`, also without a
+ * task), then who was removed and still has tasks. Someone assigned a moment ago is in, before the
+ * card says so: only the card's `taskAccessIds` without `taskPeopleIds` means removed. A server from
+ * before KD-103 writes no `taskPeopleIds`: then everyone with a task, and nobody can be removed.
+ */
 export function buildTaskOnlyRows(
-  accessIds: readonly string[],
+  card: { taskAccessIds: readonly string[]; taskPeopleIds?: readonly string[] } | null,
   memberIds: readonly string[],
   counts: ReadonlyMap<string, number>,
   nameOf: (personId: string) => string,
 ): TaskOnlyRow[] {
   const members = new Set(memberIds);
-  const ids = new Set([...accessIds, ...counts.keys()]);
+  const people = card?.taskPeopleIds;
+  const ids = new Set([...(people ?? []), ...counts.keys()]);
   return [...ids]
-    .filter((id) => !members.has(id) && (counts.get(id) ?? 0) > 0)
-    .map((id) => ({ personId: id, name: nameOf(id), taskCount: counts.get(id) ?? 0 }))
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+    .filter((id) => !members.has(id) && (people?.includes(id) || (counts.get(id) ?? 0) > 0))
+    .map((id) => ({
+      personId: id,
+      name: nameOf(id),
+      taskCount: counts.get(id) ?? 0,
+      removed: !!people && !people.includes(id) && !!card?.taskAccessIds.includes(id),
+    }))
+    .sort(
+      (a, b) =>
+        Number(a.removed) - Number(b.removed) ||
+        a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
+    );
 }
 
 export type RowMenuItem =
@@ -89,8 +105,16 @@ export function memberRowMenu(viewerRole: Role | null, row: MemberRow): RowMenuI
     : ['role-member', 'role-viewer', 'remove'];
 }
 
-export function taskOnlyRowMenu(viewerRole: Role | null): RowMenuItem[] {
-  return viewerRole === 'owner' ? ['add-member', 'add-viewer', 'show-tasks'] : ['show-tasks'];
+/** `removable`: the server knows who is in with own tasks only (KD-103). */
+export function taskOnlyRowMenu(
+  viewerRole: Role | null,
+  row: Pick<TaskOnlyRow, 'taskCount' | 'removed'>,
+  removable: boolean,
+): RowMenuItem[] {
+  const show: RowMenuItem[] = row.taskCount > 0 ? ['show-tasks'] : [];
+  if (viewerRole !== 'owner') return show;
+  const remove: RowMenuItem[] = removable && !row.removed ? ['remove'] : [];
+  return ['add-member', 'add-viewer', ...show, ...remove];
 }
 
 export type LeaveOutcome = 'confirm' | 'transfer-first' | 'alone';

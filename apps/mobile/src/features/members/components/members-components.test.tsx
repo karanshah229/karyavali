@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must use require. */
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import * as React from 'react';
-import { Share } from 'react-native';
+import { Keyboard, Share } from 'react-native';
 
 import { TestIds } from '@/constants/test-ids';
 import type { PersonRow } from '@/features/contacts/domain/people';
@@ -11,6 +11,11 @@ import { useAuthStore } from '@/stores/auth';
 import { InviteBanner, useInviteBannerDismissals } from './invite-banner';
 import { PeoplePicker, type PeoplePickerHandle } from './people-picker';
 
+let mockKeyboardOpen = false;
+jest.mock('@/components/ui/sheet-keyboard', () => ({
+  ...jest.requireActual('@/components/ui/sheet-keyboard'),
+  useSheetKeyboardOpen: () => mockKeyboardOpen,
+}));
 jest.mock('@/features/tasks/data/share', () => ({ useWhatsAppInstalled: () => false }));
 jest.mock('@shopify/flash-list', () =>
   require('@/features/tasks/__fixtures__/stubs').flashListStub(),
@@ -20,7 +25,12 @@ jest.mock('@/lib/firebase/callables', () => ({ ensureDormantPerson: jest.fn() })
 jest.mock('@/data/groups', () => ({
   useGroups: () => ({ data: [], loading: false, error: null }),
 }));
+/** KD-103: in the project with own tasks only. */
+let mockOwnTasks: string[] = [];
 jest.mock('@/data/members', () => ({
+  useProjectCard: (projectId: string | null) => ({
+    data: projectId ? { taskPeopleIds: ['amit', 'me', ...mockOwnTasks] } : null,
+  }),
   useMembers: (projectId: string | null) => ({
     data: !projectId
       ? []
@@ -91,6 +101,7 @@ const mockRows: PersonRow[] = [
 jest.mock('@/features/contacts/hooks/use-people', () => ({ usePeopleRows: () => mockRows }));
 
 beforeEach(() => {
+  mockKeyboardOpen = false;
   useAuthStore.setState({ pid: 'me', profile: { displayName: 'Karan', avatarUrl: null } as never });
   useContactsStore.setState({
     permission: { status: 'granted', canAskAgain: true, limited: false },
@@ -127,7 +138,7 @@ describe('PeoplePicker (T10)', () => {
 
     await fireEvent.press(screen.getByTestId(TestIds.peoplePicker.row('raj')));
     await fireEvent.press(screen.getByTestId(TestIds.peoplePicker.row('amit')));
-    // Rajesh is not a member and the viewer owns the project: "Also add to project" shows.
+    // Rajesh is not a member and the viewer owns the project: "Add as a Member" shows.
     expect(screen.getByTestId(TestIds.peoplePicker.alsoAddToggle)).toBeTruthy();
     await fireEvent.press(screen.getByTestId(TestIds.peoplePicker.done));
 
@@ -136,6 +147,40 @@ describe('PeoplePicker (T10)', () => {
     expect(result.added.map((p: { key: string }) => p.key)).toEqual(['raj']);
     expect(result.removed.map((p: { key: string }) => p.key)).toEqual(['amit']);
     expect(result.alsoAddToProject).toBe(false);
+  });
+
+  it('KD-103: lists who is in with own tasks only, and says what each choice lets them see', async () => {
+    mockOwnTasks = ['bela'];
+    const ref = React.createRef<PeoplePickerHandle>();
+    await render(<PeoplePicker ref={ref} onDone={jest.fn()} />);
+    await act(async () =>
+      ref.current?.present({ ...options, mode: 'assign', initialIds: ['raj'] }),
+    );
+    // Once, in the project, not among the contacts.
+    const row = within(screen.getByTestId(TestIds.peoplePicker.row('bela')));
+    expect(row.getByText('Own tasks only')).toBeTruthy();
+    // raj is on the task already: nothing to choose.
+    expect(screen.queryByTestId(TestIds.peoplePicker.alsoAddToggle)).toBeNull();
+    await fireEvent.press(screen.getByTestId(TestIds.peoplePicker.row('bela')));
+    expect(screen.getByText('Add as a Member')).toBeTruthy();
+    expect(screen.getByText(/will see only their own tasks in Home setup\.$/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId(TestIds.peoplePicker.alsoAddToggle));
+    expect(screen.getByText(/will see all tasks in Home setup\.$/)).toBeTruthy();
+    mockOwnTasks = [];
+  });
+
+  it('KD-103: while typing, the explanation leaves the room to "Done"', async () => {
+    mockKeyboardOpen = true;
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    const ref = React.createRef<PeoplePickerHandle>();
+    await render(<PeoplePicker ref={ref} onDone={jest.fn()} />);
+    await act(async () => ref.current?.present({ ...options, mode: 'assign', initialIds: [] }));
+    await fireEvent.press(screen.getByTestId(TestIds.peoplePicker.row('raj')));
+    expect(screen.getByText('Add as a Member')).toBeTruthy();
+    expect(screen.queryByText(/will see only/)).toBeNull();
+    // Choosing closes the keyboard, so that what they will see is there to read.
+    await fireEvent.press(screen.getByTestId(TestIds.peoplePicker.alsoAddToggle));
+    expect(dismiss).toHaveBeenCalled();
   });
 
   it('KD-77: from outside the project, its people come from the card, by name only', async () => {

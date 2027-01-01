@@ -56,7 +56,7 @@ describe('bulkMoveLines (KD-62)', () => {
       'Their 1 subtask moves with them.',
       '1 of them will no longer be a subtask.',
       "Tags Garden doesn't have are removed: Urgent.",
-      "Name kim isn't in Garden and will keep access to these tasks only.",
+      "Name kim isn't a Member of Garden and will see only their own tasks there.",
     ]);
   });
 });
