@@ -255,6 +255,7 @@ ID prefixes: O onboarding, S shell, P profile, T tasks, J projects, X search, I 
 | P18 | Update ready (KD-67) | Restart on a critical over-the-air update | By itself, once such an update is downloaded (12.17) | Sheet (small) | after M4 |
 | T14 | Attachment viewer | Full-screen slideshow of all the task's attachments: photos full size, files as a card with "Open" (system preview) (KD-33) | Attachment tile; comment thumbnail; cover | Full-screen modal | M2 |
 | T24 | Photo preview | Photos before they are added: crop, rotate, draw, arrow, box, text, hide, leave out, add more (KD-87) | "Take photo", "Choose photos" on a task or comment; "Add a photo to finish" | Full-screen modal; large dialog on the web | M2 |
+| T25 | Voice recorder | Record, pause, listen, delete, add a voice note (KD-87) | "Record voice note" in "Attach" and "Add"; the microphone in the comment field | Sheet; dialog on the web | M2 |
 | J13 | Member history | Membership events of one project | J12 "Show all" | Push | M2 |
 | — | Saved filters | Save and reuse filters | J4 "Save filter"; My Tasks "Save current view" | Chips in J3; items in the My Tasks menu; name dialog (12.14) | M2 |
 | T15 | Project picker | Add the task to other projects as a Linked task, or pick where to move it | T3 ⋯ "Show in another project", "Move to project" | Sheet (medium, expands) | M3 |
@@ -1680,10 +1681,11 @@ Compression (KD-87, 2026-12-31): 1600 px on the long edge, JPEG 0.75, lower (0.6
 | Region | Content | Behaviour |
 |---|---|---|
 | Header | "ATTACHMENTS · {n}" | Heading |
+| Voice notes (KD-87) | Under the grid, one row each: play, whose it is, a bar with the position, "0:12 of 0:45", "⋯" | 12.4.17. They are not in the grid, the viewer or its count; the first 3, then the same "Show all ({n})" |
 | Grid | 3 columns of square tiles, 8 pt gaps, radius 10 | First 6 tiles, then "Show all ({n})" expands in place |
 | Image tile | Thumbnail, cropped to fill. Cover image: small "Cover" label bottom-left | Tap → T14 viewer |
 | File tile | File-type icon, name (2 lines, middle-truncated), size ("2.4 MB") on `--muted` | Tap → T14 viewer at its file card; "Open" there → system preview (12.9, KD-33) |
-| Add tile | Dashed outline, plus icon, "Add" | Menu: "Take photo", "Choose photos" (both → T24), "Choose file". Owner and Members only |
+| Add tile | Dashed outline, plus icon, "Add" | Menu: "Take photo", "Choose photos" (both → T24), "Record voice note" (→ T25), "Choose file". Owner and Members only |
 
 Long-press a tile: "Open", "Share", "Set as cover" / "Remove cover" (images; Owner and Members), "Delete" (uploader or Owner; red). Delete alert: "Delete {name}?" / "It will be removed for everyone." / "Delete" · "Cancel".
 
@@ -1731,8 +1733,9 @@ Opening the task does not scroll to the newest comment; details come first. Comm
 |---|---|---|---|
 | Context bar (conditional) | Text + close | "Replying to Amit" / "Editing comment" + "×" | Above the field. "×" cancels reply or edit (an edit restores the original text) |
 | Attachment strip (conditional, M2b) | Thumbnails 56 pt with "×" (44 pt / 48 dp hit area, label "Remove {name}") | — | Up to 4 per comment |
-| Leading (M2b) | Paperclip button | Label "Attach" | Menu: "Take photo", "Choose photos" (both → T24), "Choose file". Absent in M2a |
+| Leading (M2b) | Paperclip button | Label "Attach" | Menu: "Take photo", "Choose photos" (both → T24), "Record voice note" (→ T25), "Choose file". Absent in M2a |
 | Field | Multiline | Placeholder "Add a comment" | Grows to 5 lines, then scrolls. Max 4,000 characters; counter "{n} left" after 3,800. Links are detected on send. Markdown is typed by hand or pasted (no formatting bar, KD-29); pasted text keeps its line breaks |
+| Trailing, while the field is empty (KD-87) | Microphone button | Label "Record voice note" | Opens T25. What is added stands in the strip as "Voice note · 0:12". Gone as soon as there is text; the paperclip menu still has it |
 | Trailing | Send button (circle, arrow up) | Label "Send" (edit mode: check icon, label "Update comment") | Enabled when text is not empty or an attachment is added |
 
 - **Pinned (KD-38).** While Comments is selected the composer is pinned to the bottom of T3 (and of the Linked task screen), under the scrolling task and thread, so you can read a comment higher up and answer it. History and a new task's draft show none. Phones: above the bottom safe area; on the web, at the bottom of the task page (not the browser window). It comes after the thread in screen-reader order, and the thread ends above it, so nothing hides behind it at any text size.
@@ -1922,7 +1925,7 @@ Rows and cards show the clock with "Waiting for the photo", as for approval. Som
 
 #### 12.4.16 T24 Photo preview (KD-87)
 
-Reasons, sizes and later slices (voice notes, video): `../rfcs/KD-87-media-before-sending.md`.
+Reasons, sizes and later slices (video): `../rfcs/KD-87-media-before-sending.md`.
 
 "Take photo" and "Choose photos" on a task and on a comment, and the photo that finishes a task (12.4.15), open the photo large before anyone else sees it. Nothing is made smaller or uploaded before "Add". "Choose file" adds directly, as before, and so does "Paste image" on phones.
 
@@ -1977,6 +1980,32 @@ testIDs: `media-preview.tool-{draw,arrow,box,text,hide}`, `mark-bar.*`, `mark-te
 Keyboard (web): arrows page, Delete removes, Ctrl+Z and Ctrl+Y undo and redo; in the crop editor arrows move the frame and Shift+arrows resize it.
 
 testIDs: `media-preview.*`, `crop-editor.*`, `task.attachments-drop`, `composer.attach-drop`.
+
+#### 12.4.17 T25 Voice recorder, and voice notes (KD-87 slice 4)
+
+Reasons and sizes: `../rfcs/KD-87-media-before-sending.md`. On phones it needs app version 0.8.0; before that, "Record voice note" is not there and a voice note is a file that opens in the phone's player.
+
+Container: a sheet; on the web a dialog.
+
+| State | Shows | Buttons |
+|---|---|---|
+| First use | "Karyavali uses the microphone only while you record a voice note." | "Continue" → the question of Android or the browser. Once allowed, later ones record at once |
+| Refused | "Microphone is off" / "Turn on the microphone for Karyavali in Settings to record a voice note." | "Open Settings" on phones. Coming back with it allowed goes on by itself |
+| Recording | The word "Recording", the time, bars for the loudness, "Up to 5 minutes"; for the last 30 seconds "{n} seconds left" | "Delete" · "Pause" · "Stop" |
+| Paused | The word "Paused", the time stands still | "Delete" · "Go on" · "Stop" |
+| Interrupted | As Paused, with "Paused because you left the app or had a call. Nothing is lost." It never goes on by itself | as Paused |
+| Ready | The player, "Only you can hear it until you add it." After 5 minutes it stops by itself: "It reached 5 minutes, so the recording stopped." | "Delete" · "Record again" · "Add" |
+| Didn't work | One line: no microphone, in use by another app, not saved, or under half a second ("That was too short to keep.") | "Try again" |
+
+- Nothing is uploaded before "Add". On a task the voice note is then added; on a comment it goes into the strip and can be sent without text.
+- "Delete", "Record again", ×, Back, Esc and a tap beside the sheet pause first and ask: "Delete this recording?" / "It isn't added yet, so it will be gone." / "Delete" · "Keep". Closing the browser tab warns as well.
+- The screen stays on while recording and while playing: Android stops both once it goes dark.
+
+**A voice note on the task and in a comment:** play or pause, "Your voice note" or "Voice note from Asha", a bar to tap or drag, "0:12 of 0:45", and on the task "⋯" with "Share", "Save to device" and "Delete" (not "Open": it plays here). Nothing plays by itself. Starting one pauses the other; leaving the task stops it. What is not uploaded yet plays from the device. Offline and not on the device: "Connect to the internet to play this voice note."
+
+**Accessibility:** start, pause, going on and stop are read out, and the time is not, or it would talk into the recording. The bar is a slider: 5 seconds at a time with TalkBack or the arrow keys, Home and End, Space plays. Recording is shown by a word and the time, not only by red. A voice note has no captions; the comment's text can say what is in it.
+
+testIDs: `voice.*`, `task.attachment-add-voice`, `composer.record`, `composer.attach-voice`.
 
 ### 12.5 T10 People picker (sheet)  M2a
 
@@ -3983,6 +4012,8 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | T24 (KD-87) | Photo preview | Photo · {n} of {m} · Close · Undo · Redo · Remove photo · Crop · GIFs can't be edited. · This photo can't be shown. · Add more photos · Add · Add {n} · Preparing… · Done · Rotate · Free · Original · Square · Left {n}% · Cut more on the left · Cut less on the left (and top, right, bottom) · Discard changes? · Nothing will be added. · Discard · Keep editing · Remove this photo? · Your changes to it will be lost. · Remove |
 | T24 (KD-87) | Marks | Draw · Arrow · Box · Text · Hide · Red · Yellow · Blue · White · Black · Thin line · Medium line · Thick line · Add arrow · Add box · Add text · Add block · Delete drawing (arrow, box, text, block) · Move left (up, down, right) · Narrower · Wider · Less tall · Taller · Smaller · Larger · Shorter · Longer · Turn arrow · Edit text · Text on the photo · Up to 200 characters · {mark}, {n} of {m} |
 | T3, T24 (KD-87) | Paste and drag (web) | Drop to add to the task · Drop to add to the comment · Added to the comment · Up to {n} files at a time. |
+| T25 (KD-87) | Voice recorder | Record voice note · Voice note · Karyavali uses the microphone only while you record a voice note. · Continue · Microphone is off · Turn on the microphone for Karyavali in Settings to record a voice note. · Open Settings · Recording · Paused · Starting… · Preparing… · Up to 5 minutes · {n} seconds left · Paused because you left the app or had a call. Nothing is lost. · Pause · Go on · Stop · Delete · Only you can hear it until you add it. · It reached 5 minutes, so the recording stopped. · Record again · Add · Delete this recording? / It isn't added yet, so it will be gone. / Delete · Keep · No microphone was found. · The microphone can't be used now. Another app may be using it. · The recording couldn't be saved. · That was too short to keep. · Try again |
+| T3 (KD-87) | Voice note | Voice note from {name} · Your voice note · Voice note · {length} · {at} of {length} · Play · Pause · Loading · Position · Connect to the internet to play this voice note. · It hasn't been uploaded yet. · This voice note can't be played. · More about this voice note |
 | J12 (M2) | Members | Members · Add people · Owner · Member · Viewer · Pending · Own tasks only · {n} tasks · No tasks right now · No longer in the project · {n} tasks · Transfer ownership · Leave project · History · Show all · Send invite · Add as Member · Add as Viewer · Show their tasks · Remove from project · Add people to share this project. |
 | J12 (M2) | Footer | Members can add and change tasks. Viewers can only look. Anyone assigned a task can work on that task. |
 | J12 (M2) | Remove | Remove {name} from {project}? / {name} stays assigned to {n} tasks and can still see those. · {name} won't see its tasks anymore. / Remove · Remove and unassign · Cancel |

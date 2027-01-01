@@ -33,6 +33,7 @@ Status: **CONFIRMED 2026-11-29**. Terms marked ✅ were chosen by you; terms mar
 | Comments | **Comments** *(default)* | Threads, reactions, @mentions. |
 | Attachments | **Attachments** *(default)* | |
 | Photo preview (KD-87) | **Photo**, with **Crop**, **Rotate**, **Free**, **Original**, **Square**, **Draw**, **Arrow**, **Box**, **Text**, **Hide**, **Add** | The screen before a photo is added. What Hide puts on it is a **Block**; not "blur" or "redact". Not "editor", "trim" or "send" |
+| Voice note (KD-87) | **Voice note**, with **Record voice note**, **Pause**, **Go on**, **Stop**, **Record again**, **Add** | Something said instead of typed, on a task or a comment. Not "audio", "voice message" or "recording" (that is only what runs while the microphone is on) |
 
 ## Other
 
