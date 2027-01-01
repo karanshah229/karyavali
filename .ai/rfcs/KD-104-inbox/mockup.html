@@ -1,0 +1,958 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>KD-104 Inbox: mockup</title>
+    <!-- Colours, sizes and radii are the app's own tokens (.ai/design/design-tokens.md). Icons: Lucide, as in the app.
+     All people, projects and tasks are invented. Each <section> is saved as one PNG with the same name. -->
+    <style>
+      .light {
+        --bg: #f2f4f7;
+        --fg: #0b1220;
+        --card: #fff;
+        --pop: #fff;
+        --primary: #0062c4;
+        --on: #fff;
+        --muted: #eef0f3;
+        --mfg: #5b6472;
+        --red: #c4281c;
+        --onred: #fff;
+        --border: #dce1e8;
+        --tint: #e6f0fb;
+        --green: #1f7a3a;
+        --seg: #fff;
+        --skel: #eef0f3;
+        --scrim: rgba(11, 18, 32, 0.4);
+        --segsh: 0 1px 2px rgba(0, 0, 0, 0.1);
+      }
+      .dark {
+        --bg: #0a0a0c;
+        --fg: #f2f4f7;
+        --card: #1a1a1d;
+        --pop: #242428;
+        --primary: #4da3ff;
+        --on: #04121f;
+        --muted: #2a2b30;
+        --mfg: #a0a7b4;
+        --red: #ff6b5e;
+        --onred: #1a0503;
+        --border: #2e2f35;
+        --tint: #0f2740;
+        --green: #4cc774;
+        --seg: #45464e;
+        --skel: #2a2b30;
+        --scrim: rgba(0, 0, 0, 0.6);
+        --segsh: none;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #dfe3e9;
+        color: #0b1220;
+        font:
+          16px/24px Roboto,
+          'Segoe UI',
+          system-ui,
+          'Nirmala UI',
+          sans-serif;
+      }
+      section {
+        width: max-content;
+        padding: 24px;
+      }
+      .row {
+        display: flex;
+        gap: 24px;
+        margin-bottom: 24px;
+      }
+      .row:last-child {
+        margin-bottom: 0;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        font-size: 15px;
+        line-height: 20px;
+        font-weight: 600;
+        margin-bottom: 8px;
+      }
+      svg {
+        display: block;
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .app {
+        --f: 1;
+        position: relative;
+        display: flex;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--fg);
+      }
+      .phone {
+        flex-direction: column;
+        width: 412px;
+        height: 980px;
+        border-radius: 20px;
+      }
+      .short {
+        height: 640px;
+      }
+      .web {
+        width: 1280px;
+        height: 760px;
+        border-radius: 12px;
+      }
+      .big {
+        --f: 2;
+      }
+      .main {
+        flex: 1;
+        min-width: 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .scroll {
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .scroll > * {
+        flex: none;
+      }
+      .hd {
+        display: flex;
+        align-items: center;
+        min-height: 64px;
+        padding: 0 8px 0 16px;
+        flex: none;
+      }
+      .hd b {
+        flex: 1;
+        font-size: calc(22px * min(var(--f), 1.6));
+        line-height: 1.3;
+        font-weight: 500;
+      }
+      .web .hd b {
+        font-size: 17px;
+        font-weight: 600;
+      }
+      .ib {
+        width: 48px;
+        height: 48px;
+        display: grid;
+        place-items: center;
+        color: var(--primary);
+        flex: none;
+      }
+      .m {
+        color: var(--mfg);
+      }
+      .p {
+        color: var(--primary);
+      }
+      .g {
+        color: var(--green);
+      }
+      /* text styles */
+      .body {
+        font-size: calc(16px * var(--f));
+        line-height: calc(24px * var(--f));
+      }
+      .sub {
+        font-size: calc(14px * var(--f));
+        line-height: calc(20px * var(--f));
+      }
+      .foot {
+        font-size: calc(13px * var(--f));
+        line-height: calc(18px * var(--f));
+      }
+      .b {
+        font-weight: 600;
+      }
+      .clamp1,
+      .clamp2,
+      .clamp3 {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+      }
+      .clamp1 {
+        -webkit-line-clamp: 1;
+      }
+      .clamp2 {
+        -webkit-line-clamp: 2;
+      }
+      .clamp3 {
+        -webkit-line-clamp: 3;
+      }
+      /* toolbar */
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 16px 8px;
+        flex: none;
+      }
+      .seg {
+        flex: 1;
+        display: flex;
+        flex-wrap: wrap;
+        background: var(--muted);
+        border-radius: 12px;
+        padding: 4px;
+      }
+      .web .new .seg,
+      .seg.fix {
+        flex: 0 0 420px;
+      }
+      .seg span {
+        flex: 1;
+        min-height: 48px;
+        display: grid;
+        place-items: center;
+        border-radius: 12px;
+        padding: 0 12px;
+        color: var(--mfg);
+        font-size: calc(14px * var(--f));
+        line-height: calc(20px * var(--f));
+      }
+      .big .seg span {
+        flex: 1 0 auto;
+      }
+      .seg .on {
+        background: var(--seg);
+        color: var(--fg);
+        font-weight: 600;
+        box-shadow: var(--segsh);
+      }
+      .sp {
+        flex: 1;
+      }
+      .bb {
+        height: 48px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 13px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--card);
+        font-size: 14px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      /* headers and groups */
+      .gh {
+        min-height: 48px;
+        padding: 16px 32px 0;
+        display: flex;
+        align-items: center;
+        font-size: calc(12px * var(--f));
+        line-height: calc(16px * var(--f));
+        letter-spacing: 0.6px;
+        font-weight: 600;
+        text-transform: uppercase;
+        color: var(--mfg);
+      }
+      .gh.first {
+        padding-top: 0;
+      }
+      .gr {
+        margin: 0 16px;
+        border-radius: 16px;
+        background: var(--card);
+        overflow: hidden;
+      }
+      .r {
+        position: relative;
+        display: flex;
+        gap: 12px;
+        padding: 12px 16px;
+      }
+      .r + .r::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 68px;
+        right: 0;
+        border-top: 1px solid var(--border);
+      }
+      .av {
+        position: relative;
+        width: 40px;
+        height: 40px;
+        flex: none;
+      }
+      .face {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: var(--tint);
+        color: var(--primary);
+        display: grid;
+        place-items: center;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .tile {
+        border-radius: 12px;
+      }
+      .kind {
+        position: absolute;
+        right: -9px;
+        bottom: -9px;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: var(--card);
+        display: grid;
+        place-items: center;
+        color: var(--mfg);
+      }
+      .tx {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .top {
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+      }
+      .top > .t {
+        flex: 1;
+        min-width: 0;
+      }
+      .when {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--mfg);
+        font-size: calc(13px * var(--f));
+        line-height: 24px;
+        white-space: nowrap;
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--primary);
+        flex: none;
+      }
+      .nodot {
+        width: 8px;
+        flex: none;
+      }
+      .act {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding-top: 8px;
+      }
+      .btn {
+        min-height: 48px;
+        padding: calc(6px * var(--f)) 18px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: calc(14px * var(--f));
+        line-height: calc(20px * var(--f));
+        font-weight: 600;
+        background: var(--primary);
+        color: var(--on);
+        white-space: nowrap;
+      }
+      .btn.q {
+        background: none;
+        color: var(--primary);
+        border: 1px solid var(--border);
+      }
+      .big .when {
+        line-height: 48px;
+      }
+      .big .btn {
+        flex: 1 0 100%;
+      }
+      .fold {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 48px;
+        padding: 0 16px 0 68px;
+        color: var(--primary);
+        font-weight: 600;
+        position: relative;
+      }
+      .fold::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 68px;
+        right: 0;
+        border-top: 1px solid var(--border);
+      }
+      .end {
+        text-align: center;
+        color: var(--mfg);
+        padding: 24px 16px;
+      }
+      /* wide rows: project and time get their own columns */
+      .w .r {
+        align-items: center;
+      }
+      .w .proj {
+        width: 150px;
+        flex: none;
+      }
+      .w .when {
+        width: 84px;
+        justify-content: flex-end;
+        flex: none;
+      }
+      .w .act {
+        padding: 0;
+        flex-wrap: nowrap;
+      }
+      /* today */
+      .old .gh {
+        padding: 8px 16px;
+        min-height: 0;
+        letter-spacing: 0.6px;
+      }
+      .old .r {
+        padding: 12px 16px 12px 0;
+        gap: 0;
+      }
+      .old .r::before {
+        display: none;
+      }
+      .old .gut {
+        width: 16px;
+        padding-top: 16px;
+        display: grid;
+        justify-items: center;
+        align-content: start;
+        flex: none;
+      }
+      .old .av {
+        margin-right: 12px;
+      }
+      .old .pd {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--mfg);
+      }
+      .old .pd i {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+      }
+      /* navigation */
+      .tabs {
+        display: flex;
+        height: 72px;
+        flex: none;
+        background: var(--card);
+        border-top: 1px solid var(--border);
+      }
+      .tabs > div {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--mfg);
+      }
+      .tabs .i {
+        position: relative;
+        padding: 3px 18px;
+        border-radius: 99px;
+      }
+      .tabs .on,
+      .rail .on {
+        color: var(--primary);
+        font-weight: 600;
+      }
+      .tabs .on .i,
+      .rail .on {
+        background: var(--tint);
+      }
+      .badge {
+        min-width: 20px;
+        padding: 0 6px;
+        border-radius: 99px;
+        background: var(--red);
+        color: var(--onred);
+        font-size: 12px;
+        line-height: 18px;
+        font-weight: 600;
+        text-align: center;
+      }
+      .tabs .badge {
+        position: absolute;
+        right: 2px;
+        top: -3px;
+      }
+      .rail {
+        width: 224px;
+        flex: none;
+        padding: 12px;
+        background: var(--card);
+        border-right: 1px solid var(--border);
+      }
+      .rail > div {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        height: 48px;
+        margin-bottom: 4px;
+        padding: 0 12px;
+        border-radius: 12px;
+        color: var(--mfg);
+        font-weight: 500;
+      }
+      .rail .n {
+        flex: 1;
+      }
+      /* states */
+      .empty {
+        flex: 1 !important;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: 32px;
+        text-align: center;
+      }
+      .empty .big-tile {
+        width: 56px;
+        height: 56px;
+        border-radius: 12px;
+        background: var(--tint);
+        color: var(--primary);
+        display: grid;
+        place-items: center;
+        margin-bottom: 4px;
+      }
+      .empty h3 {
+        margin: 0;
+        font-size: 22px;
+        line-height: 28px;
+        font-weight: 500;
+      }
+      .sk {
+        background: var(--skel);
+        border-radius: 12px;
+      }
+      .off {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 0 16px 8px;
+        color: var(--mfg);
+        flex: none;
+      }
+      .scrim {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: flex-end;
+        background: var(--scrim);
+      }
+      .sheet {
+        width: 100%;
+        padding: 12px 0 28px;
+        border-radius: 16px 16px 0 0;
+        background: var(--pop);
+      }
+      .sheet h4 {
+        margin: 0;
+        padding: 8px 16px;
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .sheet div {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        min-height: 52px;
+        padding: 0 16px;
+      }
+      /* task pane (the alternative) */
+      .pane {
+        width: 520px;
+        flex: none;
+        border-left: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+      }
+      .pane .gr {
+        padding: 0;
+      }
+      .prop {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 48px;
+        padding: 0 16px;
+        position: relative;
+      }
+      .prop + .prop::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 48px;
+        right: 0;
+        border-top: 1px solid var(--border);
+      }
+      .sel {
+        background: var(--tint);
+      }
+    </style>
+  </head>
+  <body>
+    <script>
+      const I = {
+        dots: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+        inbox:
+          '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+        tasks:
+          '<path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/>',
+        folder:
+          '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+        search: '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
+        gear: '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
+        at: '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>',
+        bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
+        belloff:
+          '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742"/><path d="m2 2 20 20"/><path d="M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05"/>',
+        x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+        check: '<path d="M20 6 9 17l-5-5"/>',
+        zap: '<path d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z"/>',
+        sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+        comment:
+          '<path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/>',
+        arrow: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+        clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+        userplus:
+          '<path d="M2 21a8 8 0 0 1 13.292-6"/><circle cx="10" cy="8" r="5"/><path d="M19 16v6"/><path d="M22 19h-6"/>',
+        cloudoff:
+          '<path d="M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057"/><path d="M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78"/><path d="m2 2 20 20"/>',
+        cloudalert:
+          '<path d="M12 12v4"/><path d="M12 20h.01"/><path d="M8.128 16.949A7 7 0 1 1 15.71 8h1.79a1 1 0 0 1 0 9h-1.642"/>',
+        down: '<path d="m6 9 6 6 6-6"/>',
+        mailopen:
+          '<path d="M21.2 8.4c.5.38.8.97.8 1.6v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V10a2 2 0 0 1 .8-1.6l8-6a2 2 0 0 1 2.4 0l8 6Z"/><path d="m22 10-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 10"/>',
+        back: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+        cal: '<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/>',
+        filter: '<path d="M2 5h20"/><path d="M6 12h12"/><path d="M9 19h6"/>',
+        half: '<circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12v12z"/>',
+        allread: '<path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/>',
+        circle: '<circle cx="12" cy="12" r="10"/>',
+        undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>',
+        dright: '<path d="m9 18 6-6-6-6"/>',
+      };
+      const ic = (n, s = 24, c = '') =>
+        `<svg class="${c}" width="${s}" height="${s}" viewBox="0 0 24 24">${I[n]}</svg>`;
+      const P = {
+        home: ['Home move', '#0062c4'],
+        trip: ['School trip', '#a63f00'],
+        club: ['Book club', '#1d6b35'],
+        me: ['Personal', '#6b3fb8'],
+      };
+      const SEG = ['All', 'Unread', 'Mentions'];
+      /* One list of events for "today" and "new". old: how the present row words it (**bold**). */
+      const KIND = {
+        ask: 'clock',
+        at: 'at',
+        nudge: 'bell',
+        assign: 'userplus',
+        move: 'arrow',
+        comment: 'comment',
+        done: 'check',
+      };
+      const E = {
+        ask: {
+          who: 'Ravi Menon',
+          kind: 'ask',
+          title: 'Clean the van',
+          line: 'Ravi Menon finished this. Approve?',
+          p: 'home',
+          when: '2m',
+          u: 1,
+          ask: 1,
+          old: '**Ravi Menon** finished **Clean the van**. Approve?',
+        },
+        at: {
+          who: 'Asha Nair',
+          kind: 'at',
+          title: 'Book the moving van',
+          line: 'Asha Nair mentioned you',
+          q: '“@Kiran can you ask if they bring boxes? We have only four left.”',
+          p: 'home',
+          when: '12m',
+          u: 1,
+          old: '**Asha Nair** mentioned you on **Book the moving van**',
+        },
+        move: {
+          who: 'Meera Das',
+          kind: 'move',
+          title: 'Pack the kitchen',
+          line: 'Meera Das moved it to Packing',
+          more: ['Amit Roy and Ravi Menon commented', '“Plates are done, glasses tomorrow.”'],
+          p: 'home',
+          when: '20m',
+          u: 1,
+          old: '**3 updates** on **Pack the kitchen**',
+          oldq: 'Meera Das moved Pack the kitchen to Packing',
+          two: 'Amit Roy',
+        },
+        nudge: {
+          who: 'Meera Das',
+          kind: 'nudge',
+          title: 'Order the name badges',
+          line: 'Meera Das nudged you',
+          p: 'trip',
+          when: '1h',
+          u: 1,
+          old: '**Meera Das** nudged you: **Order the name badges**',
+        },
+        four: {
+          who: 'Amit Roy',
+          kind: 'assign',
+          full: 'Amit Roy assigned you 4 tasks',
+          p: 'club',
+          when: '1h',
+          u: 1,
+          old: '**Amit Roy** assigned you 4 tasks',
+        },
+        rule: {
+          tile: 'zap',
+          title: 'Buy milk and bread',
+          line: 'Automation “Weekly shop” assigned you',
+          p: 'me',
+          when: '2h',
+          u: 1,
+          old: '**Automation "Weekly shop"** assigned you **Buy milk and bread**',
+          someone: 1,
+        },
+        day: {
+          tile: 'sun',
+          full: 'Your day: 2 due today, 1 overdue',
+          q: 'Overdue: Renew the passport',
+          meta: 'Daily summary · 08:00',
+          when: '2h',
+          u: 1,
+          old: '**Your day**: 2 due today, 1 overdue, 5 updates yesterday',
+          oldq: 'Overdue: Renew the passport',
+        },
+        lib: {
+          who: 'Asha Nair',
+          kind: 'done',
+          title: 'Return the library books',
+          line: 'Asha Nair completed it',
+          p: 'club',
+          when: 'Yesterday',
+          old: '**Asha Nair** completed **Return the library books**',
+        },
+        van: {
+          who: 'Asha Nair',
+          kind: 'comment',
+          title: 'Book the moving van',
+          line: 'Asha Nair and 2 others commented',
+          q: '“The big one is free on Saturday.”',
+          p: 'home',
+          when: 'Yesterday',
+          old: '**Asha Nair** and 2 others commented on **Book the moving van**',
+        },
+        day2: {
+          tile: 'sun',
+          full: 'Your day: 1 due today',
+          slim: 1,
+          when: 'Yesterday',
+          oldu: 1,
+          old: '**Your day**: 1 due today, 3 updates yesterday',
+          oldq: 'Today: Renew the passport',
+          meta: 'Daily summary · 08:00',
+        },
+        add: {
+          who: 'Meera Das',
+          kind: 'assign',
+          full: 'Meera Das added you to School trip',
+          when: 'Wed',
+          old: '**Meera Das** added you to **School trip**',
+          p: 'trip',
+          noproj: 1,
+        },
+      };
+      const ini = (n) =>
+        n
+          .split(' ')
+          .map((w) => w[0])
+          .join('');
+      const face = (e) =>
+        e.tile
+          ? `<div class="av"><div class="face tile">${ic(e.tile, 20)}</div></div>`
+          : `<div class="av"><div class="face">${ini(e.who)}</div>${e.kind ? `<div class="kind ${e.kind === 'done' ? 'g' : ''}">${ic(KIND[e.kind], 16)}</div>` : ''}</div>`;
+      const dot = (e) => (e.u ? '<span class="dot"></span>' : '<span class="nodot"></span>');
+      const meta = (e) => e.meta || (e.noproj || !e.p ? '' : P[e.p][0]);
+      const buttons = (w = {}) =>
+        `<div class="act"><div class="btn">${w.ok || 'Approve'}</div><div class="btn q">${w.back || 'Send back'}</div></div>`;
+      /* the new row */
+      const row = (e, o = {}) => {
+        const big = o.big;
+        const title = e.title || e.full;
+        const lines = `${e.title ? `<div class="sub ${e.u ? '' : 'm'}">${e.line}</div>` : ''}${e.q && !e.slim ? `<div class="sub m clamp2">${e.q}</div>` : ''}${(e.more || []).map((x) => `<div class="sub ${x[0] === '“' ? 'm' : ''}">${x}</div>`).join('')}`;
+        const act = e.ask ? buttons(o.w) : '';
+        if (o.wide)
+          return `<div class="r ${o.sel ? 'sel' : ''}">${face(e)}<div class="tx"><div class="body clamp1 ${e.u ? 'b' : ''}">${title}</div>${e.title || e.q ? `<div class="sub clamp1 m">${e.title ? `<span style="color:${e.u ? 'var(--fg)' : 'inherit'}">${e.line}</span>` : ''}${e.q && !e.slim ? `${e.title ? '&ensp;' : ''}${e.q}` : ''}${e.more ? `<span style="color:var(--fg)"> · ${e.more[0]}</span>&ensp;${e.more[1]}` : ''}</div>` : ''}</div>${act}<div class="proj foot m clamp1">${e.noproj || !e.p ? '' : P[e.p][0]}</div><div class="when">${e.when}${dot(e)}</div></div>`;
+        return `<div class="r ${o.sel ? 'sel' : ''}">${face(e)}<div class="tx"><div class="top"><div class="t body clamp${big ? 3 : 2} ${e.u ? 'b' : ''}">${title}</div><div class="when">${big ? '' : e.when}${dot(e)}</div></div>${lines}${meta(e) || big ? `<div class="foot m clamp${big ? 2 : 1}">${[big ? e.when : '', meta(e)].filter(Boolean).join(' · ')}</div>` : ''}${act}</div></div>`;
+      };
+      const group = (title, list, o = {}) =>
+        `<div class="gh ${o.first ? 'first' : ''}">${title}</div><div class="gr ${o.wide ? 'w' : ''}">${list.map((e) => row(e, { ...o, sel: o.pick === e })).join('')}${o.tail || ''}</div>`;
+      const fold = (t) => `<div class="fold sub">${t}${ic('down', 20)}</div>`;
+      const TABS = [
+        ['tasks', 'My Tasks'],
+        ['folder', 'Projects'],
+        ['search', 'Search'],
+        ['inbox', 'Inbox'],
+        ['gear', 'Settings'],
+      ];
+      const nav = (kind, n) =>
+        `<div class="${kind}">${TABS.map(([i, t], x) => {
+          const b = x === 3 && n ? `<span class="badge">${n}</span>` : '';
+          return kind === 'tabs'
+            ? `<div class="${x === 3 ? 'on' : ''}"><span class="i">${ic(i)}${b}</span>${t}</div>`
+            : `<div class="${x === 3 ? 'on' : ''}">${ic(i)}<span class="n">${t}</span>${b}</div>`;
+        }).join('')}</div>`;
+      const hd = (t = 'Inbox', dots = 1) =>
+        `<div class="hd"><b>${t}</b>${dots ? `<div class="ib">${ic('dots')}</div>` : ''}</div>`;
+      const seg = (names, on, cls = '') =>
+        `<div class="seg ${cls}">${names.map((n, i) => `<span class="${i === on ? 'on' : ''}">${n}</span>`).join('')}</div>`;
+      const phone = (
+        cap,
+        mode,
+        body,
+        { n, cls = '', dots, title, pre = '', over = '', s = SEG, on = 0 } = {},
+      ) =>
+        `<figure><figcaption>${cap}</figcaption><div class="app phone ${mode} ${cls}">${hd(title, dots)}${pre}${s ? `<div class="bar">${seg(s, on)}</div>` : ''}<div class="scroll">${body}</div>${nav('tabs', n)}${over}</div></figure>`;
+      /* today's screen, drawn from its code */
+      const boldify = (t, u) =>
+        t.replace(/\*\*(.+?)\*\*/g, '<span class="b" style="color:var(--fg)">$1</span>');
+      const oldRow = (e) => {
+        const u = e.u || e.oldu;
+        const av = e.someone
+          ? `<div class="av"><div class="face">S</div></div>`
+          : e.two
+            ? `<div class="av"><div class="face" style="width:32px;height:32px;position:absolute;font-size:13px">${ini(e.who)}</div><div class="face" style="width:32px;height:32px;position:absolute;right:-6px;bottom:-6px;font-size:13px;border:2px solid var(--bg)">${ini(e.two)}</div></div>`
+            : face({ ...e, kind: 0 });
+        const q = e.oldq || e.q;
+        return `<div class="r"><div class="gut">${u ? '<span class="dot"></span>' : ''}</div>${av}<div class="tx"><div class="sub ${u ? 'b' : 'm'}">${boldify(e.old)}</div>${q ? `<div class="foot m clamp2">${q}</div>` : ''}<div class="foot pd">${e.meta || `${e.p ? `<i style="background:${P[e.p][1]}"></i>${P[e.p][0]} · ` : ''}${e.when}`}</div></div></div>`;
+      };
+      const oldList = () =>
+        `<div class="old"><div class="gh">Today</div>${[E.ask, E.at, E.move, E.nudge, E.four, E.rule, E.day].map(oldRow).join('')}<div class="gh">Yesterday</div>${[E.lib, E.van, E.day2].map(oldRow).join('')}<div class="gh">Wed 30 Dec 2026</div>${oldRow(E.add)}</div>`;
+      const FOR = [E.ask, E.at, E.nudge, E.four, E.rule];
+      const newList = (o = {}) =>
+        group('For you · 5', FOR, { ...o, first: 1 }) +
+        group('Today', [E.move, E.day], o) +
+        group('Yesterday', [E.lib, E.van, E.day2], o) +
+        group('Wed 30 Dec 2026', [E.add], o);
+      const web = (cap, mode, body, { n, pane = '', tool = '', cls = 'new' } = {}) =>
+        `<figure><figcaption>${cap}</figcaption><div class="app web ${mode}">${nav('rail', n)}<div class="main ${cls}">${hd()}${tool}<div class="scroll">${body}</div></div>${pane}</div></figure>`;
+      const newTool = (b = 1) =>
+        `<div class="bar">${seg(SEG, 0, 'fix')}<div class="sp"></div>${b ? `<div class="bb">${ic('allread', 20)}Mark all as read</div>` : ''}</div>`;
+      const oldTool = `<div class="bar">${seg(['All', 'Mentions'], 0)}</div>`;
+
+      /* long texts and other languages */
+      const LONG = {
+        who: 'Lakshmi Venkataraman',
+        kind: 'at',
+        title:
+          'Ask the building manager when the lift can be reserved for the whole morning and who keeps the key',
+        line: 'Lakshmi Venkataraman mentioned you',
+        q: '“@Kiran the manager only answers before nine, so please call tomorrow and write down the name.”',
+        p: 'home',
+        when: '5m',
+        u: 1,
+      };
+      const DE = [
+        {
+          ...E.ask,
+          title: 'Umzugswagen reinigen',
+          line: 'Ravi Menon ist fertig. Freigeben?',
+          when: '2 Min.',
+        },
+        {
+          ...E.nudge,
+          title: 'Namensschilder für den Schulausflug bestellen',
+          line: 'Meera Das hat dich erinnert',
+          when: '1 Std.',
+        },
+        { ...E.four, full: 'Amit Roy hat dir 4 Aufgaben zugewiesen', when: '1 Std.' },
+      ];
+      const HI = [
+        { ...E.ask, title: 'वैन साफ़ करें', line: 'Ravi Menon ने पूरा किया। मंज़ूरी दें?', when: '2 मि॰' },
+        {
+          ...E.at,
+          title: 'सामान ले जाने के लिए वैन बुक करें',
+          line: 'Asha Nair ने आपका ज़िक्र किया',
+          q: '“क्या वे डिब्बे भी लाएँगे?”',
+          when: '12 मि॰',
+        },
+      ];
+      const sec = (id, html) => `<section id="${id}">${html}</section>`;
+      const empty = (i, h, t, b = '') =>
+        `<div class="empty"><div class="big-tile">${ic(i, 28)}</div><h3>${h}</h3><div class="sub m">${t}</div>${b}</div>`;
+      const skel = () =>
+        `<div class="gh first"><div class="sk" style="width:72px;height:12px"></div></div><div class="gr">${[80, 60, 90, 66, 75].map((w) => `<div class="r"><div class="av"><div class="sk" style="width:40px;height:40px;border-radius:50%"></div></div><div class="tx" style="gap:8px;padding:4px 0"><div class="sk" style="height:14px;width:${w}%"></div><div class="sk" style="height:12px;width:45%"></div><div class="sk" style="height:12px;width:30%"></div></div></div>`).join('')}</div>`;
+      const pane = `<div class="pane">${`<div class="hd"><div class="ib">${ic('x')}</div><b class="m" style="font-weight:500;font-size:14px">HOME-12 · Home move</b><div class="ib">${ic('dots')}</div></div>`}<div class="scroll"><div style="padding:0 16px 12px;font-size:22px;line-height:28px;font-weight:600">Book the moving van</div><div class="gr"><div class="prop">${ic('half', 20, 'p')}<span style="flex:1">Status</span><span class="m">Waiting for quote</span></div><div class="prop">${ic('cal', 20, 'm')}<span style="flex:1">Due date</span><span class="m">Sat 9 Jan</span></div><div class="prop">${ic('userplus', 20, 'm')}<span style="flex:1">Assignees</span><span class="m">You, Asha</span></div></div><div class="gh">Comments · 2</div><div class="gr"><div class="r sel">${face({ who: 'Asha Nair' })}<div class="tx"><div class="sub b">Asha Nair <span class="m" style="font-weight:400">· 12m</span></div><div class="sub">@Kiran can you ask if they bring boxes? We have only four left.</div></div></div><div class="r">${face({ who: 'Asha Nair' })}<div class="tx"><div class="sub b">Asha Nair <span class="m" style="font-weight:400">· Yesterday</span></div><div class="sub">The big one is free on Saturday.</div></div></div></div></div></div>`;
+
+      document.body.innerHTML =
+        sec(
+          'phone',
+          `<div class="row">${phone('Before', 'light', oldList(), { n: 8, s: ['All', 'Mentions'], title: 'Inbox' })}${phone('New', 'light', newList(), { n: 5 })}${phone('Before, dark', 'dark', oldList(), { n: 8, s: ['All', 'Mentions'] })}${phone('New, dark', 'dark', newList(), { n: 5 })}</div>`,
+        ) +
+        sec(
+          'wide',
+          `<div class="row">${web('Before', 'light', oldList(), { n: 8, tool: oldTool, cls: '' })}</div><div class="row">${web('New', 'light', newList({ wide: 1 }), { n: 5, tool: newTool() })}</div>`,
+        ) +
+        sec(
+          'wide-dark',
+          `<div class="row">${web('New, dark', 'dark', newList({ wide: 1 }), { n: 5, tool: newTool() })}</div>`,
+        ) +
+        sec(
+          'large-text',
+          `<div class="row">${phone('200% text', 'light', group('For you · 5', [E.ask, E.at], { big: 1, first: 1 }), { n: 5, cls: 'big' })}${phone('200% text, dark', 'dark', group('For you · 5', [E.nudge, E.four], { big: 1, first: 1 }) + group('Today', [E.move], { big: 1 }), { n: 5, cls: 'big' })}${phone('Long names and texts', 'light', group('For you · 17', [LONG, E.nudge, E.four, E.rule, { ...E.ask, when: '3h' }], { first: 1, tail: fold('Show 12 more') }) + group('Today', [{ ...E.move, title: 'x'.repeat(190) }], {}), { n: 17 })}${phone('German, and two rows in Hindi', 'light', group('Für dich · 5', DE, { first: 1, w: { ok: 'Freigeben', back: 'Zurückgeben' } }) + group('आपके लिए · 2', HI, { w: { ok: 'मंज़ूरी दें', back: 'वापस भेजें' } }), { n: 5, title: 'Eingang', s: ['Alle', 'Ungelesen', 'Erwähnungen'] })}</div>`,
+        ) +
+        sec(
+          'states',
+          `<div class="row">${phone('Nothing yet', 'light', empty('inbox', 'Nothing here yet', 'Assignments, mentions and comments on your tasks show up here.'), { cls: 'short' })}${phone('Nothing yet, dark', 'dark', empty('inbox', 'Nothing here yet', 'Assignments, mentions and comments on your tasks show up here.'), { cls: 'short' })}${phone('"Unread", all read', 'light', empty('mailopen', "You're all caught up", 'Updates you have read are under All.', '<div class="btn" style="margin-top:12px">Show all</div>'), { cls: 'short', on: 1 })}${phone('The ⋯ menu', 'light', newList(), { cls: 'short', n: 5, over: `<div class="scrim"><div class="sheet"><h4>Inbox</h4><div>${ic('allread', 20, 'm')}Mark all as read</div><div>${ic('bell', 20, 'm')}Notification settings</div></div></div>` })}</div><div class="row">${phone('Loading', 'light', skel(), { cls: 'short' })}${phone("Couldn't load", 'light', empty('cloudalert', "Can't load your Inbox yet", 'Check your internet connection. It opens by itself once it loads.', '<div class="btn" style="margin-top:12px">Try again</div>'), { cls: 'short' })}${phone('Offline', 'light', group('For you · 2', [E.nudge, E.four], { first: 1 }) + group('Yesterday', [E.lib, E.van]), { cls: 'short', n: 2, pre: `<div class="off sub">${ic('cloudoff', 16)}Offline · Changes are saved on this phone</div>` })}${phone('Nothing for you, only updates', 'dark', group('Today', [E.move, E.day], { first: 1 }) + group('Yesterday', [E.lib, E.van]), { cls: 'short' })}</div>`,
+        ) +
+        sec(
+          'wide-with-task',
+          `<div class="row">${web('Alternative, not proposed now: the task beside the list', 'light', group('For you · 5', FOR, { first: 1, pick: E.at }) + group('Today', [E.move, E.day]), { n: 5, tool: newTool(0), pane })}</div>`,
+        );
+    </script>
+  </body>
+</html>
