@@ -19,7 +19,7 @@ import path from 'node:path';
 import { AxeBuilder } from '@axe-core/playwright';
 
 import { dragFiles } from './test-tools/drag.mjs';
-import { fillInbox, FIRST_SAMPLE_ROW } from './test-tools/inbox.mjs';
+import { fillInbox, FIRST_SAMPLE_ROW, SIXTH_SAMPLE_ROW } from './test-tools/inbox.mjs';
 import {
   failInbox,
   launch,
@@ -217,6 +217,17 @@ const SCREENS = {
     await page.mouse.wheel(0, 250);
   },
   'inbox-menu': then(filledInbox, 'More'),
+  // All of "For you", down to the first day.
+  'inbox-for-you': async (page) => {
+    await filledInbox(page);
+    await page.getByTestId('inbox.show-more').filter({ visible: true }).click();
+    await page.getByTestId(SIXTH_SAMPLE_ROW).filter({ visible: true }).scrollIntoViewIfNeeded();
+  },
+  'inbox-unread': async (page) => {
+    await filledInbox(page);
+    await page.getByTestId('inbox.filter-unread').filter({ visible: true }).click();
+    await page.getByTestId(FIRST_SAMPLE_ROW).filter({ visible: true }).waitFor();
+  },
   'inbox-mentions': async (page) => {
     await filledInbox(page);
     await page.getByTestId('inbox.filter-mentions').filter({ visible: true }).click();

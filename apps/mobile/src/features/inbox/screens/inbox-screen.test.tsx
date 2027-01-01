@@ -215,7 +215,11 @@ describe('InboxScreen (I1)', () => {
       fireEvent(screen.getByTestId(TestIds.inbox.row('g-a')), 'accessibilityAction', {
         nativeEvent: { actionName: 'toggleRead' },
       });
-    await setup([about('a', 'commented'), about('c', 'mentioned')]);
+    // Waiting for me or not, the newest names the row.
+    await setup([
+      about('a', 'commented'),
+      { ...about('c', 'mentioned'), createdAt: at(START - 120_000) },
+    ]);
     expect(screen.getByTestId(TestIds.inbox.rowUnread('g-a'))).toBeTruthy();
     await toggle();
     expect(m.markRead).toHaveBeenCalledWith(['a', 'c']);

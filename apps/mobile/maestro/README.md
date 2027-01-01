@@ -279,7 +279,7 @@ put back to Board in step 36), J18 Fields, J20 Rules, J21 New rule, I1 Inbox, P7
 Import and export, P9 Groups, J22 Templates. Attachments, the photo preview (KD-87), the viewer and push need data or another
 app and are covered by the hybrids, not the tour.
 
-Steps 39, 391 and 392 (KD-104) show a filled Inbox: before step 39 the tour writes sample rows into
+Steps 39 and 391 to 393 (KD-104) show a filled Inbox: before step 39 the tour writes sample rows into
 the Inbox of user 4 (`scripts/test-tools/inbox.mjs`) and deletes them at the end. That needs
 Application Default Credentials for karyavali-dev and `npm ci` in `functions/`; without them the tour
 says so and shows the rows that are there.

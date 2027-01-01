@@ -7,6 +7,7 @@
  * and copies and Linked tasks of several tasks (KD-63), and a file of several tasks (KD-64);
  * and being in a project with own tasks only until removed (KD-103);
  * and a relation to a task that is deleted and restored, for both of them (KD-85);
+ * and what waits for approval in the Inbox until it is decided (KD-104);
  * and how times are shown, and the subtasks in a WhatsApp message of someone outside the project (KD-98).
  * The dev build runs with its Firebase addresses pointed at the emulators; every request to
  * a real Firebase project is refused. Rules and Functions are the ones in this checkout.
@@ -928,6 +929,89 @@ try {
       await ravi.page.screenshot({ path: path.join(out, 'share-subtasks.png') });
     },
   );
+
+  await step('approvals stay in "For you" until they are decided (KD-104)', async () => {
+    await seedProject('attic', 'Attic', 'ATT');
+    await db.doc(`projects/attic/members/${ravi.pid}`).set({
+      ...{ role: 'member', state: 'active', via: 'invite' },
+      ...{ addedBy: asha.pid, addedAt: FieldValue.serverTimestamp() },
+    });
+    await db
+      .doc('projects/attic')
+      .update({ memberIds: [asha.pid, ravi.pid], approver: asha.pid, ownerId: asha.pid });
+    const attic = db.collection('projects/attic/tasks');
+    const before = tasks;
+    tasks = attic;
+    const ids = ['sweep', 'boxes'];
+    for (const [id, title] of [
+      ['sweep', 'Sweep the attic'],
+      ['boxes', 'Sort the boxes'],
+    ])
+      await write(id, { title, assigneeIds: [ravi.pid] });
+    for (const id of ids)
+      await tasks.doc(id).update({
+        completion: { mode: 'any', doneBy: { [ravi.pid]: FieldValue.serverTimestamp() } },
+        lastModifiedBy: ravi.pid,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    const inbox = db.collection(`people/${asha.pid}/inbox`);
+    const asked = async (id) =>
+      (await inbox.where('taskId', '==', id).get()).docs.find(
+        (d) => d.get('type') === 'approval_asked',
+      );
+    for (const id of ids) {
+      await until(() => asked(id), `Asha is asked about ${id}`);
+      await until(
+        async () => (await attic.doc(id).get()).get('waitingFor') === asha.pid,
+        `${id} waits for Asha`,
+      );
+    }
+    const title = (n) =>
+      asha.page
+        .getByRole('heading', { name: n ? `For you · ${n}` : /^For you/, exact: !!n })
+        .filter({ visible: true });
+    const row = (text) =>
+      asha.page
+        .getByTestId(/^inbox\.row-(?!unread|menu)/)
+        .filter({ visible: true })
+        .filter({ hasText: text })
+        .filter({ hasText: 'Ravi finished this. Approve?' });
+    await asha.page.goto(`${server.url}/inbox`);
+    await row('Sweep the attic').waitFor();
+    await asha.id('inbox.mark-all-read-button').click();
+    await title(2).waitFor();
+    await asha.page.waitForTimeout(3000);
+    await asha.page.reload();
+    await title(2).waitFor();
+    for (const text of ['Sweep the attic', 'Sort the boxes']) {
+      await row(text).waitFor();
+      assert.doesNotMatch(await row(text).getAttribute('aria-label'), /^Unread/);
+    }
+    // A task without a row is not lost: it is in My Tasks.
+    await (await asked('boxes')).ref.delete();
+    await title(1).waitFor();
+    await say('1 more waits for your approval').waitFor();
+    await look(asha.page, 'inbox-approvals');
+    await say('1 more waits for your approval').click();
+    await asha.id('my-tasks.screen').waitFor();
+    for (const text of ['Sweep the attic', 'Sort the boxes'])
+      await shown(asha, text).first().waitFor();
+    // Decided: the row goes to its day.
+    const done = (await db.doc('projects/attic').get())
+      .get('columns')
+      .find((c) => c.category === 'done');
+    for (const id of ids)
+      await tasks.doc(id).update({
+        columnId: done.id,
+        statusCategory: 'done',
+        lastModifiedBy: asha.pid,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    await asha.page.goto(`${server.url}/inbox`);
+    await row('Sweep the attic').waitFor();
+    await title(0).waitFor({ state: 'detached' });
+    tasks = before;
+  });
 
   await step('Show times as: at once, with the account, and only for Asha (KD-98)', async () => {
     const prefs = async () => (await db.doc(`people/${asha.pid}/prefs/main`).get()).data() ?? {};

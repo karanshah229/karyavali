@@ -14,6 +14,9 @@ const PREFIX = 'sample-';
 /** testID of the newest one. */
 export const FIRST_SAMPLE_ROW = `inbox.row-${PREFIX}00`;
 
+/** testID of the sixth row of "For you" when nothing else is unread. */
+export const SIXTH_SAMPLE_ROW = `inbox.row-${PREFIX}21`;
+
 /** testID of the row that holds four: a nudge, a mention, the nudge before it, being assigned. */
 export const MERGED_SAMPLE_ROW = `inbox.row-${PREFIX}03`;
 
@@ -126,6 +129,8 @@ function samples([asha, ravi, meera]) {
     [46, 'mentioned', ravi, { ...badges, excerpt: '@Tour do they need the surnames as well?' }],
     [47, 'nudged', meera, badges],
     [48, 'assigned', meera, badges],
+    // The sixth in "For you": it is behind "Show 1 more".
+    [57, 'import_stopped', null, { meta: { projectName: 'Book club', written: 40, total: 52 } }],
   ];
 }
 

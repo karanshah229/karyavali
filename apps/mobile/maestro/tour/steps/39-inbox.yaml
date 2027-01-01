@@ -26,4 +26,7 @@ appId: com.karyavali.app
     visible:
       id: 'inbox.screen'
     timeout: 20000
+# The app remembers the filter of last time.
+- tapOn:
+    id: 'inbox.filter-all'
 - waitForAnimationToEnd
