@@ -2016,6 +2016,7 @@ Container: a sheet; on the web a dialog.
 
 - Nothing is uploaded before "Add". On a task the voice note is then added; on a comment it goes into the strip and can be sent without text.
 - "Delete", "Record again", ×, Back, Esc and a tap beside the sheet pause first and ask: "Delete this recording?" / "It isn't added yet, so it will be gone." / "Delete" · "Keep". Closing the browser tab warns as well.
+- A press in the first 600 ms of a step does nothing, so that a double tap on "Stop" is not also "Add".
 - The screen stays on while recording and while playing: Android stops both once it goes dark.
 
 **A voice note on the task and in a comment:** play or pause, "Your voice note" or "Voice note from Asha", a bar to tap or drag, "0:12 of 0:45", and on the task "⋯" with "Share", "Save to device" and "Delete" (not "Open": it plays here). Nothing plays by itself. Starting one pauses the other; leaving the task stops it. What is not uploaded yet plays from the device. Offline and not on the device: "Connect to the internet to play this voice note."
