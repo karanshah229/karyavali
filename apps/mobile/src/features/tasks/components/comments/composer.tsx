@@ -12,6 +12,8 @@ import {
 import * as React from 'react';
 import { AccessibilityInfo, FlatList, Pressable, TextInput, View } from 'react-native';
 
+import { isImageMime } from '@karyavali/shared';
+
 import { PersonAvatar } from '@/components/person-avatar';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -57,6 +59,7 @@ import {
   useDraft,
 } from '../../stores/comment-drafts';
 import { AttachmentThumb } from '../attachments/attachment-thumb';
+import { fileIcon } from '../attachments/attachment-tile';
 import { FileTarget } from '../attachments/file-target';
 import { useAttachmentPicker } from '../attachments/use-attachment-picker';
 import { OptionMenu, type MenuHandle } from '../option-menu';
@@ -418,10 +421,19 @@ export function Composer({
       ) : null}
 
       {files.length > 0 ? (
-        <View className="flex-row gap-2 px-3 pt-2">
+        <View className="flex-row flex-wrap gap-2 px-3 pt-2">
           {files.map((file, i) => (
             <View key={file.uri} testID={TestIds.composerAttach.item(i)}>
-              <AttachmentThumb path={null} localUri={file.thumbUri ?? file.uri} size={56} />
+              {file.thumbUri || isImageMime(file.mime) ? (
+                <AttachmentThumb path={null} localUri={file.thumbUri ?? file.uri} size={56} />
+              ) : (
+                <View className="min-h-14 max-w-40 flex-row items-center gap-2 rounded-control bg-muted py-1 pl-3 pr-5">
+                  <Icon as={fileIcon(file.mime)} size="md" className="text-muted-foreground" />
+                  <Text variant="footnote" numberOfLines={2} className="shrink">
+                    {file.name}
+                  </Text>
+                </View>
+              )}
               <Pressable
                 testID={TestIds.composerAttach.remove(i)}
                 onPress={() => changeFiles((cur) => cur.filter((_, j) => j !== i), -1)}

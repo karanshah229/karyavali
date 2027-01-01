@@ -1655,6 +1655,7 @@ try {
       await drag.over(field);
       await drag.drop();
       await id('composer.attachment-2').waitFor();
+      await id('composer.attachment-0').getByText('plan.pdf').waitFor();
       await id('media-preview.add').getByText('Add', { exact: true }).click();
       await id('composer.attachment-3').waitFor();
       await text('Up to 4 files per comment.').waitFor();
