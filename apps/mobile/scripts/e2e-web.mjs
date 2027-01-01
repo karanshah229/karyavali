@@ -1340,13 +1340,16 @@ try {
   });
   await step('photos open in the preview first: crop, undo, remove, then add (KD-87)', async () => {
     const tiles = page.locator('[data-testid^="task.attachment-"]:not([data-testid$="-add"])');
-    const count = await tiles.count();
+    // On a task of its own: the grid shows six files, and the next step counts them.
+    await page.goBack();
+    await card('Gamma').click();
+    await id('task.screen').waitFor();
     const photo = readFileSync(path.join(mobileRoot, 'maestro/fixtures/located-photo.jpg'));
     assert.ok(photo.includes('Exif') && photo.includes('Greenwich'), 'the fixture has a place');
     const jpg = (name) => ({ name, mimeType: 'image/jpeg', buffer: photo });
     const choose = async (button, label, files) => {
       const chooser = page.waitForEvent('filechooser');
-      await id(button).click();
+      if (button) await id(button).click();
       if (label) await text(label).click();
       await (await chooser).setFiles(files);
     };
@@ -1362,17 +1365,28 @@ try {
         n,
         { timeout: 90_000 },
       );
-    const label = (value) => id('media-preview.photo').and(page.getByLabel(value, { exact: true }));
+    // On the web the label is on the <img> inside; the small picture before it has it too.
+    const label = (value) => id('media-preview.photo').getByAltText(value, { exact: true }).last();
     const gone = () => page.getByTestId('media-preview.screen').waitFor({ state: 'detached' });
 
     // Closed without an edit: no question, nothing added.
-    await choose('task.attachment-add', 'Choose photos', [jpg('one.jpg')]);
+    const first = async () => {
+      await id('task.add-details').click();
+      await dialog().getByText('Attachment', { exact: true }).click();
+    };
+    await first();
+    await choose(null, 'Choose photos', [jpg('one.jpg')]);
     await id('media-preview.screen').waitFor();
     await page.keyboard.press('Escape');
     await gone();
-    assert.equal(await tiles.count(), count);
+    assert.equal(await tiles.count(), 0);
 
-    await choose('task.attachment-add', 'Choose photos', [jpg('one.jpg'), jpg('two.jpg')]);
+    if (await id('task.attachment-add').count())
+      await choose('task.attachment-add', 'Choose photos', [jpg('one.jpg'), jpg('two.jpg')]);
+    else {
+      await first();
+      await choose(null, 'Choose photos', [jpg('one.jpg'), jpg('two.jpg')]);
+    }
     await label('Photo 1 of 2').waitFor();
     await choose('media-preview.more', null, [jpg('three.jpg')]);
     await label('Photo 3 of 3').waitFor();
@@ -1391,7 +1405,7 @@ try {
     await id('crop-editor.side-left').getByText('Left 25%').waitFor();
     for (const colorScheme of ['dark', 'light']) {
       await page.emulateMedia({ colorScheme });
-      for (const size of ['narrow', 'wide']) {
+      for (const size of ['zoomed', 'narrow', 'wide']) {
         await page.setViewportSize(VIEWPORTS[size]);
         await page.waitForTimeout(400);
         await shot(`crop-${size}-${colorScheme}`);
@@ -1423,7 +1437,7 @@ try {
     await label('Photo 2 of 2, edited').waitFor();
     for (const colorScheme of ['dark', 'light']) {
       await page.emulateMedia({ colorScheme });
-      for (const size of ['narrow', 'wide']) {
+      for (const size of ['zoomed', 'narrow', 'wide']) {
         await page.setViewportSize(VIEWPORTS[size]);
         await page.waitForTimeout(400);
         await shot(`preview-${size}-${colorScheme}`);
@@ -1439,25 +1453,23 @@ try {
     }
     await id('media-preview.add').click();
     await gone();
-    await uploaded(count + 2);
+    await uploaded(2);
 
     // What was uploaded: no hidden data, upright, and really cropped and turned.
+    // The file on the server, not this browser's own copy of it.
     const stored = async (n) => {
       await tiles.nth(n).click();
       await id('viewer.photo').waitFor();
       const file = await page.waitForFunction(() => {
         const img = [...document.querySelectorAll('[data-testid="viewer.screen"] img')]
-          .filter((e) => e.complete && e.naturalWidth > 512)
+          .filter((e) => e.complete && e.naturalWidth > 512 && e.src.startsWith('http'))
           .at(-1);
         return img && { src: img.src, width: img.naturalWidth, height: img.naturalHeight };
       });
       const { src, width, height } = await file.jsonValue();
-      const bytes = Buffer.from(
-        await page.evaluate(async (url) => {
-          const data = new Uint8Array(await (await fetch(url)).arrayBuffer());
-          return Array.from(data);
-        }, src),
-      );
+      const answer = await context.request.get(src);
+      assert.ok(answer.ok(), `the file on the server: HTTP ${answer.status()}`);
+      const bytes = await answer.body();
       const corners = await page.evaluate(async (list) => {
         const bitmap = await createImageBitmap(new Blob([new Uint8Array(list)]));
         const c = Object.assign(document.createElement('canvas'), {
@@ -1470,7 +1482,8 @@ try {
         const [r, b] = [c.width - 20, c.height - 20];
         return [at(20, 20), at(r, 20), at(20, b), at(r, b)];
       }, Array.from(bytes));
-      await id('viewer.close').click();
+      // The bar with Close has faded by now.
+      await page.keyboard.press('Escape');
       await page.getByTestId('viewer.screen').waitFor({ state: 'detached' });
       return { bytes, width, height, corners };
     };
@@ -1487,10 +1500,10 @@ try {
         );
         return near ? NAMES[near] : c.join(',');
       });
-    const plain = await stored(count);
+    const plain = await stored(0);
     assert.deepEqual([plain.width, plain.height], [1200, 1600]);
     assert.deepEqual(names(plain.corners), ['red', 'green', 'blue', 'yellow'], 'upright');
-    const edited = await stored(count + 1);
+    const edited = await stored(1);
     // 25% off the left of 1800 x 2400, then a quarter turn: 2400 x 1350, made 1600 long.
     assert.deepEqual([edited.width, edited.height], [1600, 900]);
     assert.deepEqual(names(edited.corners), ['blue', 'red', 'yellow', 'green'], 'turned');
@@ -1502,8 +1515,8 @@ try {
     await choose('task.attachment-add', 'Choose file', [
       { name: 'download', mimeType: 'application/octet-stream', buffer: photo },
     ]);
-    await uploaded(count + 3);
-    const unknown = await stored(count + 2);
+    await uploaded(3);
+    const unknown = await stored(2);
     assert.deepEqual([unknown.width, unknown.height], [1200, 1600]);
     assert.ok(!unknown.bytes.includes('Exif'), 'the place was uploaded');
 
@@ -1514,6 +1527,11 @@ try {
     await id('composer.attachment-0').waitFor();
     await id('composer.attachment-remove-0').click();
     await page.getByTestId('composer.attachment-0').waitFor({ state: 'detached' });
+
+    // Back where the other steps are.
+    await page.goBack();
+    await card('Beta renamed').click();
+    await id('task.attachments-header').waitFor();
   });
   await step('a PDF opens in the viewer and leaves it the keyboard (KD-33)', async () => {
     const tiles = page.locator('[data-testid^="task.attachment-"]:not([data-testid$="-add"])');
