@@ -141,9 +141,9 @@ it('shows two things about a task on lines of their own, and how many more (KD-1
 it('wide windows say it on one line', async () => {
   mockWidth = 1280;
   await show(THREE, 'Home');
-  const line = screen.getByText(
-    'Karan nudged you · 2 times · Karan mentioned you  “Which one?” · and 2 more',
-  );
+  const line = screen.getByText('Karan nudged you · 2 times · Karan mentioned you  “Which one?”');
   expect(line.props.numberOfLines).toBe(1);
+  // Never cut with the line.
+  expect(screen.getByText('and 2 more')).toBeTruthy();
   expect(screen.getByText('Fix the gate').props.numberOfLines).toBe(1);
 });

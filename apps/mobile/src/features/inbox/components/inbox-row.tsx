@@ -196,20 +196,27 @@ export const InboxRow = React.memo(function InboxRow({
             </Text>
           )}
           {columns && text.lines.length > 0 ? (
-            <Text variant="subhead" className={detail} numberOfLines={1}>
-              {text.lines.map((line, n) => (
-                <React.Fragment key={n}>
-                  {n > 0 ? ' · ' : ''}
-                  {plainText(clipNames(line.segments))}
-                  {line.excerpt ? (
-                    <Text variant="subhead" className="text-muted-foreground">
-                      {`  ${line.excerpt}`}
-                    </Text>
-                  ) : null}
-                </React.Fragment>
-              ))}
-              {more ? ` · ${more}` : ''}
-            </Text>
+            <View className="flex-row gap-1">
+              <Text variant="subhead" className={cn('shrink', detail)} numberOfLines={1}>
+                {text.lines.map((line, n) => (
+                  <React.Fragment key={n}>
+                    {n > 0 ? ' · ' : ''}
+                    {plainText(clipNames(line.segments))}
+                    {line.excerpt ? (
+                      <Text variant="subhead" className="text-muted-foreground">
+                        {`  ${line.excerpt}`}
+                      </Text>
+                    ) : null}
+                  </React.Fragment>
+                ))}
+              </Text>
+              {/* Beside the line, so that a long comment does not push it out. */}
+              {more ? (
+                <Text variant="subhead" className="text-muted-foreground">
+                  {more}
+                </Text>
+              ) : null}
+            </View>
           ) : (
             text.lines.map((line, n) => (
               <React.Fragment key={n}>

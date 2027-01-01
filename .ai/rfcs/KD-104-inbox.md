@@ -250,8 +250,8 @@ Approved by the owner on 2027-01-01 with the defaults of section 6.
 
 | Slice | Task | Status | Released |
 |---|---|---|---|
-| 1 | KD-104 | Done (PR 143) | 2027-01-01 |
-| 2 | KD-104 | Built, PR pending | |
+| 1 | | Done (PR 143) | 2027-01-01 |
+| 2 | | Built, PR pending | |
 | 3 | | Not started | |
 | 4 | | Not started | |
 | 5 | | Not started | |
