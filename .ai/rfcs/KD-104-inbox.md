@@ -1,6 +1,6 @@
 # KD-104 · A new Inbox
 
-**Task:** KD-104 · **Status:** In review · **Started:** 2027-01-01 · **PR:** #140 · **Approved:** (date)
+**Task:** KD-104 · **Status:** Approved · **Started:** 2027-01-01 · **PR:** #140 · **Approved:** 2027-01-01
 
 Status values: Draft, In review, Approved, In progress, Done, Dropped.
 
@@ -197,7 +197,7 @@ your approval stay in "For you". Nothing is deleted.
 | The task beside the list ([picture](KD-104-inbox/wide-with-task.png)) | Good for going through many rows, but large: the task is a full page today, and no page has two panes. See question 2 |
 | Merge on the server | Needs new data and a migration. Merging in the app also works for old rows |
 
-## 6. Open questions
+## 6. Open questions (answered 2027-01-01: "Ok", so the defaults)
 
 Defaults in **[brackets]** are what gets built without another answer.
 
@@ -233,7 +233,7 @@ reviewed it.
 
 ## 8. Decisions
 
-Proposed here, final on approval. Then each line is also added to features/decisions-log.md.
+Approved by the owner on 2027-01-01 with the defaults of section 6.
 
 - Order: "For you", then news by day. No second tab.
 - The task name is the title. The sentence says only what happened.
@@ -260,3 +260,4 @@ Proposed here, final on approval. Then each line is also added to features/decis
 ## Changelog
 
 - 2027-01-01 · Draft opened.
+- 2027-01-01 · Approved with the defaults.
