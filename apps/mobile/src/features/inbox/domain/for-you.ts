@@ -171,7 +171,10 @@ export function inboxLists({
     oldSummaries.has(row.id) && isUnread(row) ? { ...row, readAt: READ } : row;
   const news = items.filter((doc) => !forYou.has(doc.id));
   return {
-    forYou: mergeByTask(newestFirst(forYou.values())),
+    forYou: mergeByTask(newestFirst(forYou.values())).map((row) => ({
+      ...row,
+      reason: row.parts.find((p) => isForYou(p, nowMs))?.id,
+    })),
     moreApprovals: [...waiting].filter((task) => !asked.has(task)).length,
     approvalList,
     days: inboxSections(news, nowMs).map((s) => ({ ...s, data: s.data.map(quiet) })),

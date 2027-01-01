@@ -29,7 +29,11 @@ export type InboxDoc = InboxItem<TimestampLike> & {
  * A row of the list (KD-104): everything about one task in one day section. It reads as its newest
  * doc, so times, pictures and targets work as for a single one; `parts` are all its docs, newest first.
  */
-export type InboxEntry = InboxDoc & { parts: readonly InboxDoc[] };
+export type InboxEntry = InboxDoc & {
+  parts: readonly InboxDoc[];
+  /** In "For you": the id of the newest doc that waits for me. The row always says that one. */
+  reason?: string;
+};
 
 export type InboxFilter = 'all' | 'unread' | 'mentions';
 
@@ -424,7 +428,7 @@ export function rowText(row: InboxEntry, ctx: SentenceContext): RowText {
       more: 0,
       excerpt: docExcerpt(row),
     };
-  const found = new Map<string, Happening & { times: number; events: number }>();
+  const found = new Map<string, Happening & { times: number; events: number; reason: boolean }>();
   let more = 0;
   for (const item of row.parts) {
     const segments = docSegments(item, ctx);
@@ -438,13 +442,19 @@ export function rowText(row: InboxEntry, ctx: SentenceContext): RowText {
     const times = !mixed && type === 'commented' && !several ? events : 1;
     const key = several ? item.id : `${type}|${actorId}|${plainText(segments)}`;
     const same = found.get(key);
+    const reason = item.id === row.reason;
     if (same) {
+      same.reason ||= reason;
       same.times += times;
       same.events += events;
-    } else found.set(key, { segments, excerpt: docExcerpt(item), times, events });
+    } else found.set(key, { segments, excerpt: docExcerpt(item), times, events, reason });
   }
   const all = [...found.values()];
   const shown = all.slice(0, SHOWN);
+  // Newer news never hides why the row is in "For you": it takes the last line.
+  const why = all.findIndex((h) => h.reason);
+  if (why >= SHOWN) shown.splice(SHOWN - 1, 1, ...all.splice(why, 1));
+  const rest = all.filter((h) => !shown.includes(h));
   const quoted = shown.findIndex((h) => h.excerpt);
   return {
     title: [{ text: newest.meta.taskTitle || capitalized(IS.aTask), bold: true }],
@@ -459,7 +469,7 @@ export function rowText(row: InboxEntry, ctx: SentenceContext): RowText {
           : segments,
       excerpt: i === quoted ? excerpt : null,
     })),
-    more: all.slice(SHOWN).reduce((sum, h) => sum + h.events, more),
+    more: rest.reduce((sum, h) => sum + h.events, more),
     excerpt: null,
   };
 }

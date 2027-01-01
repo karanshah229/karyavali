@@ -1544,7 +1544,7 @@ Entry points: Inbox tab; tapping a push (opens the Inbox tab with the target pus
 | Due reminder | While it is unread, on the day it arrives |
 | Everything else, and a kind this version does not know | Never: news |
 
-- Unread news about the same task joins the row. What was read before stays in its day.
+- Unread news about the same task joins the row. Newer news never hides why the row is here: if the newest two things do not say it, it takes the second line. What was read before stays in its day.
 - A row that is read keeps its place until you come back to the Inbox, also from a task. Then it is in its day. The same in Unread.
 - "Mark all as read" marks every unread row, in any filter, and empties "For you" at once, except for what waits for my approval.
 - "Mark as unread" on such a row in a day brings it back to "For you".

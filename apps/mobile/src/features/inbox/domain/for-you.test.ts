@@ -2,7 +2,7 @@ import { INBOX_PAGE_SIZE, INBOX_TYPES, type InboxType } from '@karyavali/shared'
 
 import { activeDocs, forYouCount, inboxLists, isForYou, UNREAD_LIMIT } from './for-you';
 
-import type { InboxDoc, InboxFilter } from './inbox-view';
+import { plainText, rowText, type InboxDoc, type InboxFilter } from './inbox-view';
 
 const at = (ms: number) => ({ toMillis: () => ms });
 const NOW = new Date(2026, 11, 5, 15, 0).getTime();
@@ -125,6 +125,29 @@ describe('one row per task, also across the sections (3.3)', () => {
     expect(top).toEqual(['comment+nudge+yesterday']);
     expect(news).toEqual(['moved', 'other']);
     expect(forYou[0]?.readAt).toBeNull();
+  });
+
+  it('the row says why it is here, also under newer news', () => {
+    const says = (...docs: InboxDoc[]) => {
+      const text = rowText(split(docs).forYou[0]!, { nameOf: () => 'Karan', formatTime: () => '' });
+      return [...text.lines.map((l) => plainText(l.segments)), text.more];
+    };
+    const moved = doc('moved', 'status_moved', 1, {
+      ...about,
+      last: { type: 'status_moved', actorId: 'k', meta: { statusName: 'Doing' } },
+    });
+    const comment = doc('comment', 'commented', 2, about);
+    const back = doc('back', 'sent_back', 3, about);
+    expect(says(moved, comment, back)).toEqual([
+      'Karan moved this to Doing',
+      'Karan sent this back',
+      1,
+    ]);
+    expect(says(moved, back, comment)).toEqual([
+      'Karan moved this to Doing',
+      'Karan sent this back',
+      1,
+    ]);
   });
 
   it('news alone stays in its day', () => {
