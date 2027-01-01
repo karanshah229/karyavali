@@ -46,7 +46,7 @@ import { useAuthStore } from '@/stores/auth';
 import { INBOX_ROW_TEXT_INSET, InboxRow } from '../components/inbox-row';
 import { InboxSkeleton } from '../components/inbox-skeleton';
 import { markRead, setRead, useInbox, useUnreadInbox } from '../data/inbox';
-import { FOR_YOU_SHOWN, inboxLists } from '../domain/for-you';
+import { FOR_YOU_SHOWN, inboxLists, UNREAD_LIMIT } from '../domain/for-you';
 import {
   isUnread,
   targetOf,
@@ -161,6 +161,7 @@ export function InboxScreen() {
   const { forYou, moreApprovals, approvalList, days, oldSummaries, hasUnread } = lists;
   // For "Unread", how far the list of everything is loaded does not matter.
   const answered = filter === 'unread' ? !settling(unread) && !!unread.answered : inbox.answered;
+  const hasMore = filter === 'unread' ? unread.data.length >= UNREAD_LIMIT : inbox.hasMore;
   const loading =
     filter === 'unread'
       ? settling(unread)
@@ -270,7 +271,8 @@ export function InboxScreen() {
   const openSettings = () => router.push('/profile/notifications' as never);
   // At once, also what was read before: I am done with all of it. Approvals stay (RFC 3.6).
   const readAll = () => {
-    const ids = unreadIds(unread.data);
+    // The loaded ones as well: the listener of the unread rows has a limit.
+    const ids = [...new Set(unreadIds([...unread.data, ...inbox.data]))];
     setVisit({ ...NEW_VISIT, cleared: new Set(ids) });
     markRead(ids);
   };
@@ -419,7 +421,7 @@ export function InboxScreen() {
             ListHeaderComponent={offCard ?? undefined}
             ListEmptyComponent={nothing}
             ListFooterComponent={
-              !empty && answered && (filter === 'unread' || !inbox.hasMore) ? (
+              !empty && answered && !hasMore ? (
                 <Text
                   testID={TestIds.inbox.end}
                   variant="footnote"
@@ -474,7 +476,7 @@ export function InboxScreen() {
             )}
             onEndReachedThreshold={0.5}
             onEndReached={() => {
-              if (inbox.hasMore && filter !== 'unread') setPages((p) => p + 1);
+              if (hasMore && filter !== 'unread') setPages((p) => p + 1);
             }}
             onScroll={(e) => {
               scrolledDown.current = e.nativeEvent.contentOffset.y > 120;
