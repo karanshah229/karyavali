@@ -1,0 +1,71 @@
+# KD-104 Inbox (ux-spec 12.3): day groups, the ⋯ menu, marking a row as read, older summaries, Mentions.
+# Needs the sample rows of scripts/test-tools/inbox.mjs for user 4; without them it checks the page only.
+appId: com.karyavali.app
+name: KD-104 - Inbox
+tags:
+  - m2b
+---
+- runFlow: ../subflows/as-user-4.yaml
+- tapOn: 'Inbox.*'
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.screen'
+    timeout: 20000
+# The app remembers the filter of last time.
+- tapOn:
+    id: 'inbox.filter-all'
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.row-sample-00'
+    timeout: 20000
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: kd104-01-inbox
+- tapOn:
+    id: 'inbox.more'
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.settings'
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: kd104-02-menu
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'inbox.settings'
+    timeout: 10000
+- runFlow:
+    when:
+      visible:
+        id: 'inbox.row-sample-00'
+    commands:
+      # Long press: read and unread.
+      - longPressOn:
+          id: 'inbox.row-sample-00'
+      - assertVisible: 'Mark as read'
+      - waitForAnimationToEnd
+      - takeScreenshot: kd104-03-row-menu
+      - tapOn: 'Mark as read'
+      - waitForAnimationToEnd
+      - longPressOn:
+          id: 'inbox.row-sample-00'
+      - assertVisible: 'Mark as unread'
+      - tapOn: 'Mark as unread'
+      - waitForAnimationToEnd
+      - scrollUntilVisible:
+          element:
+            id: 'inbox.row-sample-13|inbox.end'
+          direction: DOWN
+          timeout: 40000
+      - waitForAnimationToEnd
+      - takeScreenshot: kd104-04-older
+      - scrollUntilVisible:
+          element:
+            id: 'inbox.end'
+          direction: DOWN
+          timeout: 60000
+      - takeScreenshot: kd104-05-end
+- tapOn:
+    id: 'inbox.filter-mentions'
+- waitForAnimationToEnd
+- takeScreenshot: kd104-06-mentions

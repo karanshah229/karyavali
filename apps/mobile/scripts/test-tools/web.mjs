@@ -127,16 +127,42 @@ export async function signIn(context, url, user = 1, { prompts = false, setup = 
   return page;
 }
 
+/** Every message the page sends on Firestore's listen channel goes through `swap`. */
+async function swapListens(context, swap) {
+  const pattern = /Listen\/channel/;
+  await context.route(pattern, (route) => {
+    const body = route.request().method() === 'POST' ? route.request().postData() : null;
+    if (!body) return route.continue();
+    const form = new URLSearchParams(body);
+    for (const [key, value] of [...form])
+      if (key.endsWith('___data__')) form.set(key, JSON.stringify(swap(JSON.parse(value))));
+    return route.continue({ postData: form.toString() });
+  });
+  return { release: () => context.unroute(pattern) };
+}
+
+/**
+ * The Inbox cannot be loaded in this context (KD-104): its queries ask for an Inbox that is nobody's,
+ * which the rules refuse. Call it before `signIn`; after `release()` a new try works.
+ */
+export function failInbox(context) {
+  return swapListens(context, (m) => {
+    const target = m.addTarget;
+    if (target?.query?.structuredQuery?.from?.[0]?.collectionId !== 'inbox') return m;
+    const parent = target.query.parent.replace(/people\/[^/]+$/, 'people/none');
+    return { ...m, addTarget: { ...target, query: { ...target.query, parent } } };
+  });
+}
+
 /**
  * Firestore never answers the lists of tasks (My Tasks, a project's tasks) in this context, as on a
  * very slow connection; everything else loads. Each of those queries is swapped for a document that
  * does not exist, under another target id. Call it before `signIn`. `release()` ends it for pages
  * loaded afterwards.
  */
-export async function holdTaskLists(context) {
+export function holdTaskLists(context) {
   const OTHER = 1_000_000;
   const held = new Set();
-  const pattern = /Listen\/channel/;
   const isTaskList = (target) => {
     const q = target?.query?.structuredQuery;
     return q?.from?.[0]?.collectionId === 'tasks' && JSON.stringify(q).includes('"archived"');
@@ -150,13 +176,5 @@ export async function holdTaskLists(context) {
     }
     return held.has(m.removeTarget) ? { ...m, removeTarget: m.removeTarget + OTHER } : m;
   };
-  await context.route(pattern, (route) => {
-    const body = route.request().method() === 'POST' ? route.request().postData() : null;
-    if (!body) return route.continue();
-    const form = new URLSearchParams(body);
-    for (const [key, value] of [...form])
-      if (key.endsWith('___data__')) form.set(key, JSON.stringify(swap(JSON.parse(value))));
-    return route.continue({ postData: form.toString() });
-  });
-  return { release: () => context.unroute(pattern) };
+  return swapListens(context, swap);
 }

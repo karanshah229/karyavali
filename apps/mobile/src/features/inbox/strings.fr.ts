@@ -8,7 +8,7 @@ export const fr: Translation<InboxStrings> = {
   more: 'Plus',
   markAllRead: 'Tout marquer comme lu',
   filter: { all: 'Tout', mentions: 'Mentions', label: 'Afficher' },
-  notificationsOff: 'Les notifications sont coupées. Les nouvelles arrivent seulement ici.',
+  notificationsOff: 'Les notifications sont coupées',
   turnOn: 'Activer',
   dismissLabel: 'Masquer 30 jours',
   newUpdates: 'Nouveautés',
@@ -16,8 +16,12 @@ export const fr: Translation<InboxStrings> = {
   loading: 'Chargement de la réception',
   stillLoading: 'Chargement…',
   emptyAll: {
-    title: 'Vous êtes à jour',
+    title: 'Rien ici pour l’instant',
     body: 'Assignations, mentions et commentaires sur vos tâches apparaissent ici.',
+  },
+  cantLoad: {
+    title: 'Impossible de charger votre réception pour l’instant',
+    body: 'Vérifiez votre connexion internet. Elle s’ouvrira toute seule une fois chargée.',
   },
   emptyMentions: {
     title: 'Aucune mention',
