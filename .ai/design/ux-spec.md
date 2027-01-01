@@ -1990,7 +1990,7 @@ Container: a sheet; on the web a dialog.
 | State | Shows | Buttons |
 |---|---|---|
 | First use | "Karyavali uses the microphone only while you record a voice note." | "Continue" → the question of Android or the browser. Once allowed, later ones record at once |
-| Refused | "Microphone is off" / "Turn on the microphone for Karyavali in Settings to record a voice note." | "Open Settings" on phones. Coming back with it allowed goes on by itself |
+| Refused | "Microphone is off" / "Turn on the microphone for Karyavali in Settings to record a voice note." | "Open Settings"; in a browser it says how to allow it there ("Blocked in this browser"). Back with it allowed: "Continue" starts it, never by itself |
 | Recording | The word "Recording", the time, bars for the loudness, "Up to 5 minutes"; for the last 30 seconds "{n} seconds left" | "Delete" · "Pause" · "Stop" |
 | Paused | The word "Paused", the time stands still | "Delete" · "Go on" · "Stop" |
 | Interrupted | As Paused, with "Paused because you left the app or had a call. Nothing is lost." It never goes on by itself | as Paused |

@@ -19,6 +19,16 @@ const seconds = (clock) => {
   return minutes * 60 + rest;
 };
 
+/**
+ * As on first use. The fake microphone is allowed from the start, and a context that was given other
+ * permissions refuses it, so the browser is made to say that it would ask.
+ */
+export async function firstUse(page) {
+  await page.evaluate(() => {
+    navigator.permissions.query = async () => ({ state: 'prompt' });
+  });
+}
+
 /** The recorder is open: lets it use the microphone if it asks, and waits until it records. */
 export async function startRecording(page, { onAsk } = {}) {
   const id = shown(page);

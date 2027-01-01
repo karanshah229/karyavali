@@ -20,7 +20,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 
 import { dragFiles } from './test-tools/drag.mjs';
 import { fillInbox, FIRST_SAMPLE_ROW } from './test-tools/inbox.mjs';
-import { FAKE_MICROPHONE, recordFor, startRecording } from './test-tools/voice.mjs';
+import { FAKE_MICROPHONE, firstUse, recordFor, startRecording } from './test-tools/voice.mjs';
 import {
   failInbox,
   launch,
@@ -155,7 +155,7 @@ const previewPhoto = (more) => async (page) => {
 
 /** KD-87: the voice recorder, from the comment field, with Chrome's fake microphone. */
 const voiceRecorder =
-  (more, { refused } = {}) =>
+  (more, { refused, first } = {}) =>
   async (page) => {
     await openTask(page);
     const visible = (id) => page.getByTestId(id).filter({ visible: true });
@@ -164,6 +164,7 @@ const voiceRecorder =
       await page.evaluate(() => {
         navigator.permissions.query = async () => ({ state: 'denied' });
       });
+    if (first) await firstUse(page);
     await visible('composer.record').click();
     await page.getByTestId('voice.sheet').waitFor();
     await more(page);
@@ -415,9 +416,7 @@ const SCREENS = {
     await page.getByTestId('mark-bar.edit-text').waitFor();
   }),
   // KD-87 slice 4: recording a voice note; on the task it is deleted again.
-  'voice-ask': voiceRecorder(async (page) => {
-    await page.getByTestId('voice.allow').or(page.getByTestId('voice.clock')).first().waitFor();
-  }),
+  'voice-ask': voiceRecorder((page) => page.getByTestId('voice.allow').waitFor(), { first: true }),
   'voice-refused': voiceRecorder(
     (page) =>
       page.getByTestId('voice.settings').or(page.getByText('Microphone is off')).first().waitFor(),
@@ -452,6 +451,7 @@ const SCREENS = {
     await recordTwoSeconds(page);
     await page.getByTestId('voice.add').click();
     await rows.first().waitFor();
+    await rows.first().evaluate((row) => row.scrollIntoView({ block: 'center' }));
     page.kv.after = async () => {
       await rows.first().locator('[data-testid^="voice.more-"]').click();
       await visible('task.attachment-delete').click();

@@ -23,6 +23,7 @@ import { fillInbox, MERGED_SAMPLE_ROW } from './test-tools/inbox.mjs';
 import { samplePdf } from './test-tools/pdf.mjs';
 import {
   FAKE_MICROPHONE,
+  firstUse,
   inspectVoice,
   leaveAndComeBack,
   recorded,
@@ -1993,17 +1994,23 @@ try {
         await newTask('Voice');
         await card('Voice').click();
         await id('task.screen').waitFor();
+        let explained = false;
+        // The clipboard given further up refuses everything that is not in the list.
+        await context.grantPermissions(['clipboard-read', 'clipboard-write', 'microphone']);
+        await firstUse(page);
         await id('task.add-details').click();
         await dialog().getByText('Attachment', { exact: true }).click();
         await id('task.attachment-add-voice').click();
         await startRecording(page, {
           onAsk: async () => {
+            explained = true;
             await text(
               'Karyavali uses the microphone only while you record a voice note.',
             ).waitFor();
             await shot('voice-ask');
           },
         });
+        assert.ok(explained, 'the first use says what the microphone is for');
         await id('voice.title').getByText('Recording').waitFor();
         await recordFor(page, 2);
         await inAllSizes('voice-recording');
