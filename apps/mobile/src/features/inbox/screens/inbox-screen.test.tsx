@@ -4,9 +4,11 @@ import * as React from 'react';
 
 import type { InboxType } from '@karyavali/shared';
 
+import { toast } from '@/components/ui/toast';
 import { TestIds } from '@/constants/test-ids';
 import { useMyTasksOptions } from '@/features/my-tasks/stores/my-tasks-options';
 import { useNotifyLocal } from '@/features/notifications/stores/notify-local';
+import * as taskActions from '@/features/tasks/data/task-actions';
 import { useAuthStore } from '@/stores/auth';
 
 import { InboxScreen } from './inbox-screen';
@@ -22,6 +24,7 @@ let mockFocus = () => {};
 const mockNone: object[] = [];
 /** Tasks that wait for my approval. */
 let mockWaiting: object[] = [];
+let mockProject: object = {};
 const mockRefresh = jest.fn();
 let mockOnline = true;
 // Usual text size (jest's own default is 200%).
@@ -64,7 +67,7 @@ jest.mock('@/hooks/use-network', () => ({
 }));
 jest.mock('@/data/queries', () => ({
   useAllProjects: () => ({
-    data: [{ id: 'p1', name: 'Home setup', color: 'brand', memberIds: ['me'] }],
+    data: [mockProject],
     loading: false,
     error: null,
   }),
@@ -94,6 +97,17 @@ jest.mock('@/features/members/hooks/use-person-directory', () => ({
     }),
     nameOf: (id: string) => (id === 'k' ? 'Karan' : id),
   }),
+}));
+jest.mock(
+  '@/components/ui/alert-dialog',
+  () => require('@/features/tasks/__fixtures__/stubs').alertDialogStub,
+);
+jest.mock('@/features/tasks/data/task-actions', () => ({
+  applyCircleIntent: jest.fn(),
+  sendBack: jest.fn(),
+}));
+jest.mock('@/features/tasks/components/attachments/use-attachment-picker', () => ({
+  useAttachmentPicker: () => ({ element: null }),
 }));
 jest.mock('../data/inbox', () => ({
   useInbox: jest.fn(),
@@ -161,6 +175,7 @@ beforeEach(() => {
   mockOnline = true;
   mockWidth = 390;
   mockWaiting = mockNone;
+  mockProject = { id: 'p1', name: 'Home setup', color: 'brand', memberIds: ['me'] };
   mockRefresh.mockResolvedValue(undefined);
   useAuthStore.setState({ pid: 'me' });
   useInboxUi.setState({ filter: 'all' });
@@ -347,6 +362,152 @@ describe('InboxScreen (I1)', () => {
       await fireEvent.press(screen.getByText('Show 2 more'));
       expect(top('n6')).toBeTruthy();
       expect(screen.queryByTestId(TestIds.inbox.showMore)).toBeNull();
+    });
+  });
+
+  describe('Approve and Send back (KD-104 slice 4)', () => {
+    /** Finished by Karan, and I approve it. */
+    const waits = (id: string, over = {}) => ({
+      id,
+      projectId: 'p1',
+      title: 'Buy router',
+      statusCategory: 'open',
+      assigneeIds: ['k'],
+      completion: { mode: 'any', doneBy: { k: at(1) } },
+      approver: 'me',
+      ...over,
+    });
+    const approve = (id: string) => screen.queryByTestId(TestIds.inbox.approve(`g-${id}`));
+    const sendBack = (id: string) => screen.queryByTestId(TestIds.inbox.sendBack(`g-${id}`));
+    const title = () => screen.queryByText(/^For you/)?.props.children ?? null;
+    let now = START;
+    beforeEach(() => {
+      now += 60_000;
+      jest.spyOn(Date, 'now').mockImplementation(() => now);
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    it('approve: written as on the task page; the row is read and leaves, nothing opens', async () => {
+      mockWaiting = [waits('t-a'), waits('t-b')];
+      await setup([row('a', 'approval_asked'), row('b', 'approval_asked'), row('c', 'nudged')]);
+      expect(approve('c')).toBeNull();
+      await fireEvent.press(approve('a')!);
+      expect(taskActions.applyCircleIntent).toHaveBeenCalledTimes(1);
+      expect(taskActions.applyCircleIntent).toHaveBeenCalledWith(
+        mockProject,
+        mockWaiting[0],
+        { kind: 'approve' },
+        undefined,
+        undefined,
+      );
+      expect(m.markRead).toHaveBeenCalledWith(['a']);
+      expect(mockPush).not.toHaveBeenCalled();
+      // A double tap: the next row is under the finger now.
+      await fireEvent.press(approve('b')!);
+      expect(taskActions.applyCircleIntent).toHaveBeenCalledTimes(1);
+      mockWaiting = [mockWaiting[1]!];
+      answer([row('a', 'approval_asked', true), row('b', 'approval_asked'), row('c', 'nudged')]);
+      await screen.rerender(<InboxScreen />);
+      expect(title()).toBe('For you · 2');
+      expect(approve('a')).toBeNull();
+      expect(screen.getByTestId(TestIds.inbox.row('g-a'))).toBeTruthy();
+      now += 1000;
+      await fireEvent.press(approve('b')!);
+      expect(taskActions.applyCircleIntent).toHaveBeenCalledTimes(2);
+    });
+
+    it('send back: asks what still needs doing, then writes it', async () => {
+      mockWaiting = [waits('t-a')];
+      await setup([row('a', 'approval_asked')]);
+      await fireEvent.press(sendBack('a')!);
+      expect(m.markRead).not.toHaveBeenCalled();
+      await fireEvent.changeText(screen.getByTestId(TestIds.approval.reason), 'Wipe the shelf');
+      await fireEvent.press(screen.getByTestId(TestIds.approval.reasonConfirm));
+      expect(taskActions.sendBack).toHaveBeenCalledWith(mockWaiting[0], 'Wipe the shelf');
+      expect(m.markRead).toHaveBeenCalledWith(['a']);
+      expect(mockPush).not.toHaveBeenCalled();
+    });
+
+    it('decided by somebody else while the reason is typed: says so, writes nothing', async () => {
+      mockWaiting = [waits('t-a')];
+      await setup([row('a', 'approval_asked')]);
+      await fireEvent.press(sendBack('a')!);
+      mockWaiting = [waits('t-a', { statusCategory: 'done' })];
+      await screen.rerender(<InboxScreen />);
+      // Still unread, so still there; but there is nothing to decide.
+      expect(title()).toBe('For you · 1');
+      expect(approve('a')).toBeNull();
+      await fireEvent.press(screen.getByTestId(TestIds.approval.reasonConfirm));
+      expect(taskActions.sendBack).not.toHaveBeenCalled();
+      expect(m.markRead).not.toHaveBeenCalled();
+      expect(toast).toHaveBeenCalledWith('This is no longer waiting for your approval.');
+    });
+
+    it('a blocked task asks first, as on the task page; Cancel changes nothing', async () => {
+      mockWaiting = [waits('t-a', { openBlockerCount: 1, openBlockerIds: ['x'] })];
+      await setup([row('a', 'approval_asked')]);
+      await fireEvent.press(approve('a')!);
+      expect(taskActions.applyCircleIntent).not.toHaveBeenCalled();
+      await fireEvent.press(screen.getByTestId(TestIds.completeBlocked.cancel));
+      expect(m.markRead).not.toHaveBeenCalled();
+      now += 1000;
+      await fireEvent.press(approve('a')!);
+      await fireEvent.press(screen.getByTestId(TestIds.completeBlocked.confirm));
+      expect(taskActions.applyCircleIntent).toHaveBeenCalledTimes(1);
+      expect(m.markRead).toHaveBeenCalledWith(['a']);
+    });
+
+    it('needs a photo: no buttons until it has arrived, then no question about it', async () => {
+      const photo = {
+        needsPhoto: true,
+        completion: { mode: 'any', doneBy: {}, photos: { k: 'x' } },
+      };
+      mockWaiting = [waits('t-a', photo)];
+      await setup([row('a', 'approval_asked')]);
+      expect(approve('a')).toBeNull();
+      mockWaiting = [
+        waits('t-a', { ...photo, completion: { ...photo.completion, doneBy: { k: at(1) } } }),
+      ];
+      await screen.rerender(<InboxScreen />);
+      await fireEvent.press(approve('a')!);
+      expect(taskActions.applyCircleIntent).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId(TestIds.photo.sheet)).toBeNull();
+    });
+
+    it('a merged row has them once, and deciding reads all of it', async () => {
+      mockWaiting = [waits('t1')];
+      const news = { ...about('a', 'commented'), createdAt: at(START) };
+      await setup([news, about('b', 'mentioned'), about('c', 'approval_asked')]);
+      expect(screen.getAllByText('Approve')).toHaveLength(1);
+      await fireEvent.press(approve('a')!);
+      expect(m.markRead).toHaveBeenCalledWith(['a', 'b', 'c']);
+    });
+
+    it('not for somebody else’s decision, an archived task, several tasks or other kinds', async () => {
+      mockWaiting = [
+        waits('t-a', { approver: 'k' }),
+        waits('t-b', { archived: true }),
+        waits('t-c'),
+        waits('t-d'),
+      ];
+      const several = row('d', 'approval_asked_tasks');
+      await setup([
+        row('a', 'approval_asked'),
+        row('b', 'approval_asked'),
+        row('c', 'mentioned'),
+        { ...several, taskId: null, meta: { taskCount: 2 } },
+      ]);
+      expect(title()).toBe('For you · 4');
+      expect(screen.queryByText('Approve')).toBeNull();
+    });
+
+    it('also under Unread; never under Mentions', async () => {
+      mockWaiting = [waits('t-a')];
+      useInboxUi.setState({ filter: 'unread' });
+      await setup([row('a', 'approval_asked'), row('b', 'mentioned')]);
+      expect(approve('a')).toBeTruthy();
+      await fireEvent.press(screen.getByTestId(TestIds.inbox.filter('mentions')));
+      expect(screen.queryByText('Approve')).toBeNull();
     });
   });
 

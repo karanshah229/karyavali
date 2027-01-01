@@ -35,6 +35,7 @@ export const hi: Translation<InboxStrings> = {
     approvalsOne: '1 काम को आपकी मंज़ूरी का इंतज़ार है',
     approvals: '{n} कामों को आपकी मंज़ूरी का इंतज़ार है',
   },
+  notWaiting: 'इसे अब आपकी मंज़ूरी का इंतज़ार नहीं है।',
   caughtUp: {
     title: 'आपने सब देख लिया',
     body: 'पढ़े हुए अपडेट "सभी" में हैं।',

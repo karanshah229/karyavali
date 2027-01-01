@@ -35,6 +35,7 @@ export const de: Translation<InboxStrings> = {
     approvalsOne: '1 Aufgabe wartet auf deine Freigabe',
     approvals: '{n} Aufgaben warten auf deine Freigabe',
   },
+  notWaiting: 'Das wartet nicht mehr auf deine Freigabe.',
   caughtUp: {
     title: 'Du bist auf dem neuesten Stand',
     body: 'Gelesene Neuigkeiten findest du unter „Alle“.',

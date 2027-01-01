@@ -35,6 +35,7 @@ export const fr: Translation<InboxStrings> = {
     approvalsOne: '1 tâche attend votre approbation',
     approvals: '{n} tâches attendent votre approbation',
   },
+  notWaiting: "Cette tâche n'attend plus votre approbation.",
   caughtUp: {
     title: 'Vous êtes à jour',
     body: 'Les nouveautés déjà lues sont sous « Tout ».',
