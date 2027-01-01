@@ -243,7 +243,7 @@ tags:
     timeout: 60000
 - assertNotVisible:
     id: 'inbox.row-.*'
-    text: '.*nudged you: (Fix the gate|Paint the door) ${RUN}.*'
+    text: '.*(Fix the gate|Paint the door) ${RUN}\..*nudged you.*'
 - takeScreenshot: kd49-nudge-everyone-05-inbox
 - tapOn:
     id: 'inbox.row-.*'

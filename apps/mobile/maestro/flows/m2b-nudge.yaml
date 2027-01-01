@@ -170,12 +170,12 @@ tags:
 - extendedWaitUntil:
     visible:
       id: 'inbox.row-.*'
-      text: '.*nudged you: Fix the gate ${RUN}.*'
+      text: '.*Fix the gate ${RUN}\..*nudged you.*'
     timeout: 60000
 - takeScreenshot: m2b-nudge-04-inbox
 - tapOn:
     id: 'inbox.row-.*'
-    text: '.*nudged you: Fix the gate ${RUN}.*'
+    text: '.*Fix the gate ${RUN}\..*nudged you.*'
 - extendedWaitUntil:
     visible:
       id: 'task.screen'
@@ -233,7 +233,7 @@ tags:
 - extendedWaitUntil:
     visible:
       id: 'inbox.row-.*'
-      text: '.*nudged you: Fix the gate ${RUN}.*'
+      text: '.*Fix the gate ${RUN}\..*nudged you.*'
     timeout: 60000
 - takeScreenshot: m2b-nudge-06-inbox-user-1
 

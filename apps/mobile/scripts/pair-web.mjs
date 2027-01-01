@@ -176,7 +176,7 @@ await check('A nudges B; B gets the Inbox row and a notification (KD-39)', async
   await b.bringToFront();
   await b.goto(`${server.url}/inbox`);
   await id(b, 'inbox.screen')
-    .getByText(/nudged you: Pair task/)
+    .getByLabel(/Pair task\..*nudged you/)
     .first()
     .waitFor();
   assert.ok(shown.length > 0, 'nudge notification shown');
