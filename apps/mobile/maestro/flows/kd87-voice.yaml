@@ -91,8 +91,9 @@ tags:
     timeout: 20000
 - tapOn:
     id: 'voice.play-voice-draft'
+# The times under the bar are hidden from screen readers, and so from Maestro: the button tells.
 - extendedWaitUntil:
-    visible: '^0:0[1-9] of 0:.*'
+    visible: '^Pause, Voice note.*'
     timeout: 10000
 - takeScreenshot: kd87-voice-05-listen
 - tapOn:
@@ -144,6 +145,11 @@ tags:
 - tapOn:
     id: 'voice.stop'
     waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: 'Only you can hear it until you add it.'
+    timeout: 20000
+# A press in the first 600 ms of a step counts as a double tap and does nothing.
+- waitForAnimationToEnd
 - tapOn:
     id: 'voice.add'
 - extendedWaitUntil:
