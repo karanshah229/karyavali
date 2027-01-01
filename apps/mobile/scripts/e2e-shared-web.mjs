@@ -7,7 +7,8 @@
  * and copies and Linked tasks of several tasks (KD-63), and a file of several tasks (KD-64);
  * and being in a project with own tasks only until removed (KD-103);
  * and a relation to a task that is deleted and restored, for both of them (KD-85);
- * and what waits for approval in the Inbox until it is decided (KD-104);
+ * and what waits for approval in the Inbox until it is decided, and deciding it there: approve, send
+ * back, a photo, offline, somebody else faster (KD-104);
  * and how times are shown, and the subtasks in a WhatsApp message of someone outside the project (KD-98).
  * The dev build runs with its Firebase addresses pointed at the emulators; every request to
  * a real Firebase project is refused. Rules and Functions are the ones in this checkout.
@@ -1012,6 +1013,178 @@ try {
     await asha.page.goto(`${server.url}/inbox`);
     await row('Sweep the attic').waitFor();
     await title(0).waitFor({ state: 'detached' });
+    tasks = before;
+  });
+
+  await step('approve and send back in the Inbox row, between two people (KD-104)', async () => {
+    const before = tasks;
+    tasks = db.collection('projects/attic/tasks');
+    const read = async (id) => (await tasks.doc(id).get()).data();
+    const waits = (id) =>
+      until(async () => (await read(id)).waitingFor === asha.pid, `${id} waits for Asha`);
+    /** A task that Ravi has finished. */
+    const ask = async (id, title) => {
+      await write(id, { title, assigneeIds: [ravi.pid] });
+      await tasks.doc(id).update({
+        completion: { mode: 'any', doneBy: { [ravi.pid]: FieldValue.serverTimestamp() } },
+        lastModifiedBy: ravi.pid,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      await waits(id);
+    };
+    const button = (words, title) =>
+      asha.page
+        .getByRole('button', { name: `${words}: ${title}`, exact: true })
+        .filter({ visible: true });
+    const row = (who, title, said) =>
+      who.page
+        .getByTestId(/^inbox\.row-(?!unread|menu)/)
+        .filter({ visible: true })
+        .filter({ hasText: title })
+        .filter({ hasText: said });
+    const gone = (title) => button('Approve', title).waitFor({ state: 'detached' });
+    const stays = () => assert.equal(new URL(asha.page.url()).pathname, '/inbox', 'it opened');
+    const LONG = `Ask the building manager when the lift is free ${'for the big boxes '.repeat(8)}`;
+
+    await ask('ladder', 'Fix the ladder');
+    await ask('lamp', 'Change the lamp');
+    await ask('lift', LONG.trim());
+    await ask('roof', 'Look at the roof');
+    // With a comment about it: one row, with the buttons once.
+    await ravi.page.goto(`${server.url}/project/attic/task/lamp`);
+    await ravi.id('task.activity-comments').click();
+    await ravi.id('composer.field').fill('The new one is brighter');
+    await ravi.id('composer.send').click();
+    await asha.page.goto(`${server.url}/inbox`);
+    await row(asha, 'Change the lamp', 'The new one is brighter').waitFor();
+    assert.equal(await button('Approve', 'Change the lamp').count(), 1);
+    await button('Approve', 'Fix the ladder').waitFor();
+
+    await look(asha.page, 'inbox-decide');
+    for (const size of ['wide', 'tablet', 'narrow', 'zoomed']) {
+      await asha.page.setViewportSize(VIEWPORTS[size]);
+      await asha.page.waitForTimeout(700);
+      await asha.page.screenshot({ path: path.join(out, `inbox-decide-${size}.png`) });
+      for (const words of ['Approve', 'Send back']) {
+        const box = await button(words, 'Change the lamp').boundingBox();
+        assert.ok(box.height >= 44, `${words} is ${box.height} px high (${size})`);
+        assert.ok(box.x >= 0 && box.x + box.width <= VIEWPORTS[size].width, `${words} (${size})`);
+      }
+    }
+    // The longest words, in the narrowest window.
+    for (const locale of ['de', 'fr', 'hi', null]) {
+      await asha.page.evaluate((to) => {
+        const state = { locale: to, chosen: true, unsynced: false };
+        if (to) localStorage.setItem('karyavali.locale', JSON.stringify({ state, version: 0 }));
+        else localStorage.removeItem('karyavali.locale');
+      }, locale);
+      await asha.page.reload();
+      await asha.id(/^inbox\.approve-/).waitFor();
+      if (!locale) break;
+      await asha.page.waitForTimeout(700);
+      await asha.page.screenshot({ path: path.join(out, `inbox-decide-${locale}.png`) });
+      const wider = await asha.page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      assert.ok(wider <= 1, `${locale} is ${wider} px wider than the window`);
+    }
+    await asha.page.setViewportSize(VIEWPORTS.wide);
+
+    // Approve, with the keyboard: from the row, Tab is on its button. Nothing opens.
+    await asha.page.waitForTimeout(700);
+    await row(asha, 'Fix the ladder', 'Approve?').focus();
+    await asha.page.keyboard.press('Tab');
+    assert.equal(
+      await asha.page.evaluate(() => document.activeElement?.getAttribute('aria-label')),
+      'Approve: Fix the ladder',
+    );
+    await asha.page.keyboard.press('Enter');
+    await gone('Fix the ladder');
+    stays();
+    await until(async () => (await read('ladder')).statusCategory === 'done', 'ladder done');
+    assert.equal((await read('ladder')).lastModifiedBy, asha.pid);
+    const items = db.collection(`people/${asha.pid}/inbox`);
+    await until(
+      async () =>
+        (await items.where('taskId', '==', 'ladder').get()).docs.every((d) => d.get('readAt')),
+      'the row is read',
+    );
+    await ravi.page.goto(`${server.url}/inbox`);
+    await row(ravi, 'Fix the ladder', 'Asha approved this').waitFor();
+
+    // Send back, with a reason.
+    await button('Send back', 'Change the lamp').click();
+    await asha.id('approval.reason').fill('It still flickers');
+    await asha.page.screenshot({ path: path.join(out, 'inbox-send-back.png') });
+    await asha.id('approval.reason-confirm').click();
+    await gone('Change the lamp');
+    stays();
+    await until(
+      async () => (await read('lamp')).sentBack?.reason === 'It still flickers',
+      'lamp sent back',
+    );
+    assert.deepEqual((await read('lamp')).completion.doneBy, {});
+    await row(ravi, 'Change the lamp', 'Asha sent this back').click();
+    await ravi.id('approval.sent-back').getByText('It still flickers').waitFor();
+
+    // Without a connection: it leaves at once and is sent later.
+    await asha.context.setOffline(true);
+    await button('Approve', LONG.trim()).click();
+    await gone(LONG.trim());
+    await asha.page.waitForTimeout(2000);
+    assert.notEqual((await read('lift')).statusCategory, 'done', 'it was not offline');
+    await asha.page.screenshot({ path: path.join(out, 'inbox-decide-offline.png') });
+    await asha.context.setOffline(false);
+    await until(async () => (await read('lift')).statusCategory === 'done', 'lift done', 60_000);
+
+    // Somebody else decides while the reason is typed.
+    const columns = (await db.doc('projects/attic').get()).get('columns');
+    const byRavi = (id) =>
+      tasks.doc(id).update({
+        approver: ravi.pid,
+        columnId: columns.find((c) => c.category === 'done').id,
+        statusCategory: 'done',
+        lastModifiedBy: ravi.pid,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    await button('Send back', 'Look at the roof').click();
+    await asha.id('approval.reason').fill('Too late');
+    await byRavi('roof');
+    await button('Approve', 'Look at the roof').waitFor({ state: 'detached' });
+    await asha.id('approval.reason-confirm').click();
+    await say('This is no longer waiting for your approval.').waitFor();
+    await asha.page.screenshot({ path: path.join(out, 'inbox-decided-already.png') });
+    // The same while Asha is offline: the server refuses it, and the task stays done.
+    await ask('door', 'Oil the door');
+    await button('Send back', 'Oil the door').waitFor();
+    await asha.context.setOffline(true);
+    await button('Send back', 'Oil the door').click();
+    await asha.id('approval.reason-confirm').click();
+    await gone('Oil the door');
+    await byRavi('door');
+    await asha.context.setOffline(false);
+    await asha.page.waitForTimeout(8000);
+    for (const id of ['roof', 'door']) {
+      const task = await read(id);
+      assert.equal(task.statusCategory, 'done', `${id} was opened again`);
+      assert.equal(task.sentBack ?? null, null, `${id} was sent back`);
+    }
+    assert.equal(await button('Approve', 'Oil the door').count(), 0);
+
+    // It needs a photo: nothing to decide until Ravi has added one.
+    await write('wall', { title: 'Paint the wall', assigneeIds: [ravi.pid], needsPhoto: true });
+    await ravi.page.goto(`${server.url}/project/attic/task/wall`);
+    await ravi.id('task.circle').click();
+    const chooser = ravi.page.waitForEvent('filechooser');
+    await ravi.id('photo.choose').click();
+    await (await chooser).setFiles(path.join(mobileRoot, 'maestro/fixtures/located-photo.jpg'));
+    assert.equal(await button('Approve', 'Paint the wall').count(), 0);
+    await ravi.id('media-preview.add').click();
+    await waits('wall');
+    await button('Approve', 'Paint the wall').click();
+    await until(async () => (await read('wall')).statusCategory === 'done', 'wall done');
+    assert.equal(await asha.page.getByTestId('photo.sheet').filter({ visible: true }).count(), 0);
+    stays();
     tasks = before;
   });
 
