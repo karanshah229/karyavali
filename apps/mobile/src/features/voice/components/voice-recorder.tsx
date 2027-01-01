@@ -24,7 +24,15 @@ import { VS } from '../strings';
 const IDS = TestIds.voice;
 const PORTAL = 'voice-recorder';
 
+/**
+ * The buttons of the next step stand where those of the last one were: a double tap on "Stop" must
+ * not also be "Add".
+ */
+const DOUBLE_TAP_MS = 600;
+
 type ActionProps = {
+  /** What the recorder is doing: the button waits a moment after it has changed. */
+  step: string;
   testID: string;
   label: string;
   onPress(): void;
@@ -33,9 +41,16 @@ type ActionProps = {
 };
 
 /** One of up to three buttons next to each other; at large text they go under each other. */
-function Action({ testID, label, onPress, variant = 'outline', destructive }: ActionProps) {
+function Action({ step, testID, label, onPress, variant = 'outline', destructive }: ActionProps) {
+  const since = React.useRef(0);
+  React.useLayoutEffect(() => {
+    since.current = Date.now();
+  }, [step]);
+  const press = () => {
+    if (Date.now() - since.current >= DOUBLE_TAP_MS) onPress();
+  };
   return (
-    <Button testID={testID} variant={variant} onPress={onPress} className="grow">
+    <Button testID={testID} variant={variant} onPress={press} className="grow">
       <Text className={destructive ? 'text-destructive' : undefined}>{label}</Text>
     </Button>
   );
@@ -163,6 +178,7 @@ export function VoiceRecorder({ onDone }: { onDone(recording: Recording | null):
                 </Text>
                 <View className="flex-row flex-wrap gap-2">
                   <Action
+                    step={phase}
                     testID={IDS.delete}
                     label={VS.recording.delete}
                     destructive
@@ -170,18 +186,21 @@ export function VoiceRecorder({ onDone }: { onDone(recording: Recording | null):
                   />
                   {state.phase === 'recording' ? (
                     <Action
+                      step={phase}
                       testID={IDS.pause}
                       label={VS.recording.pause}
                       onPress={recorder.pause}
                     />
                   ) : (
                     <Action
+                      step={phase}
                       testID={IDS.resume}
                       label={VS.recording.resume}
                       onPress={recorder.resume}
                     />
                   )}
                   <Action
+                    step={phase}
                     testID={IDS.stop}
                     label={VS.recording.stop}
                     variant="default"
@@ -203,17 +222,20 @@ export function VoiceRecorder({ onDone }: { onDone(recording: Recording | null):
                 />
                 <View className="flex-row flex-wrap gap-2">
                   <Action
+                    step={phase}
                     testID={IDS.delete}
                     label={VS.recording.delete}
                     destructive
                     onPress={askToClose}
                   />
                   <Action
+                    step={phase}
                     testID={IDS.again}
                     label={VS.ready.again}
                     onPress={() => askFirst(recorder.again)}
                   />
                   <Action
+                    step={phase}
                     testID={IDS.add}
                     label={VS.ready.add}
                     variant="default"

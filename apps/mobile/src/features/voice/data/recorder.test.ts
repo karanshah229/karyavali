@@ -15,6 +15,7 @@ const mockRecorder = {
 };
 const mockNew = jest.fn((..._args: unknown[]) => mockRecorder);
 const mockPermission = jest.fn();
+const mockMode = jest.fn(async (_mode: unknown) => undefined);
 jest.mock('expo-audio', () => ({
   AudioModule: {
     AudioRecorder: function AudioRecorder(options: unknown) {
@@ -22,6 +23,7 @@ jest.mock('expo-audio', () => ({
     },
   },
   getRecordingPermissionsAsync: () => mockPermission(),
+  setAudioModeAsync: (mode: unknown) => mockMode(mode),
 }));
 const mockDelete = jest.fn();
 let mockSize = 9000;
@@ -56,6 +58,16 @@ describe('recording on the phone (KD-87)', () => {
       }),
     );
     expect(mockDelete).toHaveBeenCalled();
+  });
+
+  it('allows recording first: playing a voice note turned it off, and iPhones refuse then', async () => {
+    await startRecorder(events);
+    expect(mockMode).toHaveBeenCalledWith(
+      expect.objectContaining({ allowsRecording: true, playsInSilentMode: true }),
+    );
+    expect(mockMode.mock.invocationCallOrder[0]).toBeLessThan(
+      mockNew.mock.invocationCallOrder[0] ?? 0,
+    );
   });
 
   it('pauses itself when the app is left, so that it does not go on by itself', async () => {

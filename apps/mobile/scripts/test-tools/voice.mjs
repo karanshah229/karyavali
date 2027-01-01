@@ -41,6 +41,14 @@ export async function startRecording(page, { onAsk } = {}) {
   await id('voice.clock').waitFor();
 }
 
+/** One of the recorder's buttons. A press in the first 600 ms of a step counts as a double tap. */
+export async function pressVoice(page, button) {
+  const found = shown(page)(`voice.${button}`);
+  await found.waitFor();
+  await page.waitForTimeout(700);
+  await found.click();
+}
+
 /** Waits until at least this much is recorded. */
 export async function recordFor(page, atLeast) {
   await page.waitForFunction((wanted) => {

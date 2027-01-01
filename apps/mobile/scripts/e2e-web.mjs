@@ -26,6 +26,7 @@ import {
   firstUse,
   inspectVoice,
   leaveAndComeBack,
+  pressVoice,
   recorded,
   recordFor,
   startRecording,
@@ -2016,19 +2017,19 @@ try {
         await inAllSizes('voice-recording');
 
         // Paused: the time stands still.
-        await id('voice.pause').click();
+        await pressVoice(page, 'pause');
         await id('voice.title').getByText('Paused').waitFor();
         const stood = await recorded(page);
         await page.waitForTimeout(1500);
         assert.equal(await recorded(page), stood);
-        await id('voice.resume').click();
+        await pressVoice(page, 'resume');
         await recordFor(page, stood + 1);
 
         // The page is left: paused by itself, kept, and it does not go on by itself.
         await leaveAndComeBack(page);
         await text('Paused because you left the app or had a call. Nothing is lost.').waitFor();
         await shot('voice-interrupted');
-        await id('voice.resume').click();
+        await pressVoice(page, 'resume');
 
         // Escape and Back ask first; "Keep" keeps it, paused.
         await page.keyboard.press('Escape');
@@ -2039,12 +2040,12 @@ try {
         await page.getByRole('button', { name: 'Keep', exact: true }).click();
         await id('voice.title').getByText('Paused').waitFor();
         const length = await recorded(page);
-        await id('voice.stop').click();
+        await pressVoice(page, 'stop');
         await text('Only you can hear it until you add it.').waitFor();
         assert.equal(await rows.count(), 0, 'nothing is added before "Add"');
         await play(id('voice.sheet'));
         await inAllSizes('voice-ready');
-        await id('voice.add').click();
+        await pressVoice(page, 'add');
         await page.getByTestId('voice.sheet').waitFor({ state: 'detached' });
         await rows.first().getByText('Your voice note').waitFor();
         await sent();
@@ -2090,8 +2091,8 @@ try {
       await id('composer.record').click();
       await startRecording(page);
       await recordFor(page, 3);
-      await id('voice.stop').click();
-      await id('voice.add').click();
+      await pressVoice(page, 'stop');
+      await pressVoice(page, 'add');
       await id('composer.attachment-0')
         .getByText(/^Voice note · 0:0\d$/)
         .waitFor();
@@ -2116,8 +2117,8 @@ try {
           await id('task.attachment-add-voice').click();
           await startRecording(page);
           await recordFor(page, 2);
-          await id('voice.stop').click();
-          await id('voice.add').click();
+          await pressVoice(page, 'stop');
+          await pressVoice(page, 'add');
           await rows.nth(2).getByText('Waiting to upload').waitFor();
           await play(rows.nth(2));
           await inAllSizes('voice-in-task');

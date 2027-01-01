@@ -20,7 +20,13 @@ import { AxeBuilder } from '@axe-core/playwright';
 
 import { dragFiles } from './test-tools/drag.mjs';
 import { fillInbox, FIRST_SAMPLE_ROW, SIXTH_SAMPLE_ROW } from './test-tools/inbox.mjs';
-import { FAKE_MICROPHONE, firstUse, recordFor, startRecording } from './test-tools/voice.mjs';
+import {
+  FAKE_MICROPHONE,
+  firstUse,
+  pressVoice,
+  recordFor,
+  startRecording,
+} from './test-tools/voice.mjs';
 import {
   failInbox,
   launch,
@@ -172,7 +178,7 @@ const voiceRecorder =
 const recordTwoSeconds = async (page) => {
   await startRecording(page);
   await recordFor(page, 2);
-  await page.getByTestId('voice.stop').click();
+  await pressVoice(page, 'stop');
   await page.getByTestId('voice.add').waitFor();
 };
 
@@ -443,13 +449,13 @@ const SCREENS = {
   'voice-delete': voiceRecorder(async (page) => {
     await startRecording(page);
     await recordFor(page, 1);
-    await page.getByTestId('voice.delete').click();
+    await pressVoice(page, 'delete');
     await page.getByTestId('voice.discard').waitFor();
   }),
   'voice-ready': voiceRecorder(recordTwoSeconds),
   'voice-composer': voiceRecorder(async (page) => {
     await recordTwoSeconds(page);
-    await page.getByTestId('voice.add').click();
+    await pressVoice(page, 'add');
     await page.getByTestId('composer.attachment-0').filter({ visible: true }).waitFor();
   }),
   'voice-task': async (page) => {
@@ -463,7 +469,7 @@ const SCREENS = {
     }
     await visible('task.attachment-add-voice').click();
     await recordTwoSeconds(page);
-    await page.getByTestId('voice.add').click();
+    await pressVoice(page, 'add');
     await rows.first().waitFor();
     await rows.first().evaluate((row) => row.scrollIntoView({ block: 'center' }));
     page.kv.after = async () => {

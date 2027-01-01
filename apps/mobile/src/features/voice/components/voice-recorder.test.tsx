@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { TestIds } from '@/constants/test-ids';
 import { discardCopy } from '@/features/media-edit';
+import { isInProgress } from '@/lib/in-progress';
 
 import { VoiceRecorder } from './voice-recorder';
 import * as device from '../data/recorder';
@@ -57,7 +58,12 @@ beforeEach(() => {
 });
 afterEach(() => jest.useRealTimers());
 
-const press = (id: string) => act(async () => void fireEvent.press(screen.getByTestId(id)));
+const tap = (id: string) => act(async () => void fireEvent.press(screen.getByTestId(id)));
+/** As a person does: after seeing what the last tap did. */
+const press = async (id: string) => {
+  await act(async () => void jest.advanceTimersByTime(600));
+  await tap(id);
+};
 async function open() {
   await render(<VoiceRecorder onDone={onDone} />);
   await act(async () => undefined);
@@ -102,6 +108,31 @@ describe('VoiceRecorder (KD-87)', () => {
     await press(IDS.add);
     expect(onDone).toHaveBeenCalledWith(recording);
     expect(discardCopy).not.toHaveBeenCalled();
+  });
+
+  it('a double tap on Stop does not add it', async () => {
+    await open();
+    await record(4000);
+    await press(IDS.stop);
+    await tap(IDS.add);
+    expect(onDone).not.toHaveBeenCalled();
+    await press(IDS.add);
+    expect(onDone).toHaveBeenCalledWith(recording);
+  });
+
+  it('counts as in progress while it records, saves and is heard', async () => {
+    let saved: (made: typeof recording) => void = () => undefined;
+    live.stop.mockImplementationOnce(() => new Promise((resolve) => (saved = resolve)));
+    await open();
+    await record(4000);
+    expect(isInProgress()).toBe(true);
+    await press(IDS.stop);
+    expect(screen.getByText('Preparing…')).toBeTruthy();
+    expect(isInProgress()).toBe(true);
+    await act(async () => saved(recording));
+    expect(isInProgress()).toBe(true);
+    await press(IDS.add);
+    expect(isInProgress()).toBe(false);
   });
 
   it('keeps what was recorded when a call comes', async () => {

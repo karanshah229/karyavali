@@ -51,7 +51,16 @@ function removeLeftovers(): void {
 }
 
 export async function startRecorder(events: RecorderEvents): Promise<LiveRecorder> {
-  const { AudioModule } = audio();
+  const { AudioModule, setAudioModeAsync } = audio();
+  // iPhones refuse to record without `allowsRecording`, and playing turns it off (sound.ts). Android
+  // doesn't look at it.
+  await setAudioModeAsync({
+    allowsRecording: true,
+    playsInSilentMode: true,
+    interruptionMode: 'doNotMix',
+    shouldPlayInBackground: false,
+    shouldRouteThroughEarpiece: false,
+  });
   removeLeftovers();
   // The native class takes the phone's options at the top level (expo-audio's own hook does the
   // same with createRecordingOptions, which it does not export).
