@@ -3,13 +3,15 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as React from 'react';
 
 import { TestIds } from '@/constants/test-ids';
-import { addAttachment, type AttachmentDoc } from '@/data/attachments';
+import { addAttachment, type AttachmentDoc, type PreparedFile } from '@/data/attachments';
+import { discardCopy } from '@/features/media-edit';
 
 import { AttachmentsSection } from './attachments-section';
 import { makeTask } from '../../__fixtures__/tasks';
-import { pickAttachments } from '../../data/attachment-files';
+import { chooseFiles, prepareFiles } from '../../data/attachment-files';
 
 import type { AttachmentsController } from './use-attachments-controller';
+import type { Rejection } from '../../domain/attachments';
 
 jest.mock('@/components/ui/sheet-queue', () => ({
   ...jest.requireActual('@/components/ui/sheet-queue'),
@@ -23,7 +25,38 @@ jest.mock('@/data/attachments', () => ({ addAttachment: jest.fn(() => 'new') }))
 jest.mock('@/data/attachment-urls', () => ({
   useStorageUrl: () => ({ url: null, missing: false }),
 }));
-jest.mock('../../data/attachment-files', () => ({ pickAttachments: jest.fn() }));
+jest.mock('../../data/attachment-files', () => ({
+  chooseFiles: jest.fn(),
+  prepareFiles: jest.fn(),
+}));
+// The preview has its own tests: here it only has "Add" (the first photos), "+" and "Close".
+jest.mock('@/features/media-edit', () => {
+  const { Text } = jest.requireActual('react-native');
+  return {
+    discardCopy: jest.fn(),
+    MediaPreview: (p: {
+      photos: object[];
+      onAdd(photos: object[]): void;
+      onMore(room: number): Promise<object[]>;
+      onClose(): void;
+    }) => (
+      <>
+        <Text testID="preview-add" onPress={() => p.onAdd(p.photos)} />
+        <Text testID="preview-more" onPress={() => void p.onMore(9)} />
+        <Text testID="preview-close" onPress={p.onClose} />
+      </>
+    ),
+  };
+});
+
+/** Chosen in the picker, then made ready one after the other. */
+function picks(files: PreparedFile[], rejected: Rejection[] = []) {
+  jest.mocked(chooseFiles).mockResolvedValue({ picked: files });
+  jest.mocked(prepareFiles).mockImplementation(async (_picked, onFile) => {
+    files.forEach((file) => onFile?.(file));
+    return { files, rejected };
+  });
+}
 
 function att(id: string, mime = 'image/jpeg', name = `${id}.jpg`): AttachmentDoc {
   return {
@@ -151,7 +184,7 @@ describe('AttachmentsSection (12.4.5)', () => {
   });
 
   it('backs out when the picker returns no file (F-4d vi)', async () => {
-    jest.mocked(pickAttachments).mockResolvedValue({ files: [], rejected: [] });
+    picks([]);
     const harness = await renderAdding([]);
     await act(async () => {
       fireEvent.press(screen.getByTestId(TestIds.attachments.addFile));
@@ -162,7 +195,7 @@ describe('AttachmentsSection (12.4.5)', () => {
   });
 
   it('keeps showing after a pick until the file is listed, then stops adding', async () => {
-    jest.mocked(pickAttachments).mockResolvedValue({ files: [FILE], rejected: [] });
+    picks([FILE]);
     const harness = await renderAdding([]);
     await act(async () => {
       fireEvent.press(screen.getByTestId(TestIds.attachments.addFile));
@@ -248,13 +281,13 @@ describe('AttachmentsSection (12.4.5)', () => {
       width: 1,
       height: 1,
     };
-    jest.mocked(pickAttachments).mockResolvedValue({
-      files: [file],
-      rejected: [
+    picks(
+      [file],
+      [
         { name: 'clip.mp4', reason: 'video' },
         { name: 'big.pdf', reason: 'too_big' },
       ],
-    });
+    );
     await render(
       <AttachmentsSection task={task} controller={controller([att('a1')])} canAdd {...idle} />,
     );
@@ -263,10 +296,47 @@ describe('AttachmentsSection (12.4.5)', () => {
     await act(async () => {
       fireEvent.press(screen.getByTestId(TestIds.attachments.addPhotos));
     });
-    expect(pickAttachments).toHaveBeenCalledWith('photos', undefined, undefined);
+    expect(chooseFiles).toHaveBeenCalledWith('photos', undefined);
+    // Nothing is added before "Add" in the preview (KD-87).
+    expect(prepareFiles).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('preview-add'));
+    });
     expect(addAttachment).toHaveBeenCalledWith(task, file);
     expect(screen.getByTestId(TestIds.attachments.error)).toHaveTextContent(
       "Videos can't be attached.big.pdf is over 10 MB.",
     );
+  });
+
+  it('adds nothing when the preview is closed', async () => {
+    picks([FILE]);
+    const harness = await renderAdding([]);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId(TestIds.attachments.addPhotos));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('preview-close'));
+    });
+    expect(prepareFiles).not.toHaveBeenCalled();
+    expect(addAttachment).not.toHaveBeenCalled();
+    expect(discardCopy).toHaveBeenCalledWith(FILE.uri);
+    expect(harness.onAddingChange).toHaveBeenCalledWith(false);
+  });
+
+  it('deletes the copies of photos that were left out', async () => {
+    picks([FILE]);
+    await renderAdding([]);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId(TestIds.attachments.addPhotos));
+    });
+    jest.mocked(discardCopy).mockClear();
+    jest.mocked(chooseFiles).mockResolvedValue({ picked: [{ ...FILE, uri: 'left-out' }] });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('preview-more'));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('preview-add'));
+    });
+    expect(jest.mocked(discardCopy).mock.calls).toEqual([['left-out']]);
   });
 });

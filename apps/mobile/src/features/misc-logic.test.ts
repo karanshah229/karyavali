@@ -17,7 +17,7 @@ jest.mock('@react-native-firebase/firestore', () => ({}));
 jest.mock('@react-native-firebase/storage', () => ({}));
 jest.mock('@react-native-firebase/auth', () => ({}));
 jest.mock('expo-contacts/legacy', () => ({}));
-jest.mock('expo-image-manipulator', () => ({}));
+jest.mock('@/features/media-edit', () => ({}));
 jest.mock('expo-image-picker', () => ({}));
 
 const row = (name: string, on: boolean): PersonRow => ({

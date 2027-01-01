@@ -2,6 +2,13 @@
 # shows the cover; tap → T14 viewer (counter "1 of 1"), close; long-press → Delete → confirm.
 appId: com.karyavali.app
 ---
+# KD-87: the photo opens in the preview first.
+- extendedWaitUntil:
+    visible:
+      id: 'media-preview.add'
+    timeout: 20000
+- tapOn:
+    id: 'media-preview.add'
 - extendedWaitUntil:
     visible:
       id: 'task.attachment-(?!add|menu|delete|set-cover|error).*'

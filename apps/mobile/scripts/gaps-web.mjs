@@ -153,6 +153,7 @@ await check('W13 photo viewer: wheel, keys, fading bar', async () => {
   const chooser = page.waitForEvent('filechooser');
   await text('Choose photos').click();
   await (await chooser).setFiles([asset('splash-icon.png'), asset('icon.png')]);
+  await id('media-preview.add').click();
   const tiles = page.locator('[data-testid^="task.attachment-"]:not([data-testid$="-add"])');
   await tiles.nth(1).waitFor();
   await page.waitForTimeout(5000);
@@ -230,6 +231,7 @@ await check('W12 webcam photo', async () => {
   assert.ok(width >= 320, `camera picture is ${width} px wide`);
   await page.screenshot({ path: path.join(out, 'webcam.png') });
   await shoot.click();
+  await id('media-preview.add').click();
   await tiles.nth(count).waitFor();
 });
 
@@ -347,6 +349,7 @@ await check('W5 an upload continues after the tab was closed', async () => {
   const chooser = page.waitForEvent('filechooser');
   await text('Choose photos').click();
   await (await chooser).setFiles(asset('adaptive-icon.png'));
+  await id('media-preview.add').click();
   await tiles.nth(count).waitFor();
   await page.waitForTimeout(2000);
   await page.close();

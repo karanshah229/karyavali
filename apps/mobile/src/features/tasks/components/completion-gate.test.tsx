@@ -18,10 +18,25 @@ jest.mock('../data/task-actions', () => ({
   changeStatus: jest.fn(),
   finishWithPhoto: jest.fn(),
 }));
-const mockPick = jest.fn();
+const mockChoose = jest.fn();
+const mockPrepare = jest.fn();
 jest.mock('../data/attachment-files', () => ({
-  pickAttachments: (...args: unknown[]) => mockPick(...args),
+  chooseFiles: (...args: unknown[]) => mockChoose(...args),
+  prepareFiles: (...args: unknown[]) => mockPrepare(...args),
 }));
+// The preview has its own tests: here it only has "Add" and "Close".
+jest.mock('@/features/media-edit', () => {
+  const { Text } = jest.requireActual('react-native');
+  return {
+    discardCopy: jest.fn(),
+    MediaPreview: (p: { photos: object[]; onAdd(photos: object[]): void; onClose(): void }) => (
+      <>
+        <Text testID="preview-add" onPress={() => p.onAdd(p.photos)} />
+        <Text testID="preview-close" onPress={p.onClose} />
+      </>
+    ),
+  };
+});
 jest.mock('@/components/ui/sheet-queue', () => ({
   ...jest.requireActual('@/components/ui/sheet-queue'),
   runAfterSheetsClose: (fn: () => void) => fn(),
@@ -108,17 +123,25 @@ describe('a task that needs a photo (KD-91)', () => {
     await settle();
   };
 
+  /** "Add" in the preview (KD-87). */
+  const addIt = async () => {
+    await settle();
+    await fireEvent.press(screen.getByTestId('preview-add'));
+    await settle();
+  };
+
   /** The camera returns at once; `finish` ends the preparing. */
   const slowPhoto = () => {
     let finish: (outcome: unknown) => void = () => undefined;
     let fail: (error: Error) => void = () => undefined;
-    mockPick.mockImplementation((_source, _max, onPicked: () => void) => {
-      onPicked();
-      return new Promise((resolve, reject) => {
-        finish = resolve;
-        fail = reject;
-      });
-    });
+    mockChoose.mockResolvedValue({ picked: [file] });
+    mockPrepare.mockImplementation(
+      () =>
+        new Promise((resolve, reject) => {
+          finish = resolve;
+          fail = reject;
+        }),
+    );
     return {
       finish: (outcome: unknown) => act(async () => finish(outcome)),
       fail: () => act(async () => fail(new Error('out of memory'))),
@@ -132,7 +155,11 @@ describe('a task that needs a photo (KD-91)', () => {
     expect(screen.queryByTestId(TestIds.photo.without)).toBeNull();
     await fireEvent.press(screen.getByTestId(TestIds.photo.take));
     await settle();
-    expect(mockPick).toHaveBeenCalledWith('camera', 1, expect.any(Function));
+    expect(mockChoose).toHaveBeenCalledWith('camera', 1);
+    // Still in the preview: nothing to say or write yet.
+    expect(toast).not.toHaveBeenCalled();
+    expect(mockPrepare).not.toHaveBeenCalled();
+    await addIt();
     expect(toast).toHaveBeenLastCalledWith('Preparing your photo…', { id, duration: Infinity });
     expect(actions.finishWithPhoto).not.toHaveBeenCalled();
     await photo.finish({ files: [file], rejected: [] });
@@ -150,7 +177,7 @@ describe('a task that needs a photo (KD-91)', () => {
     const photo = slowPhoto();
     await open();
     await fireEvent.press(screen.getByTestId(TestIds.photo.take));
-    await settle();
+    await addIt();
     expect(screen.queryByTestId(TestIds.photo.sheet)).toBeNull();
     await fireEvent.press(screen.getByTestId('circle'));
     await settle();
@@ -171,26 +198,21 @@ describe('a task that needs a photo (KD-91)', () => {
     expect(toast).toHaveBeenLastCalledWith('Preparing your photo…', { id, duration: Infinity });
     expect(onCancel).toHaveBeenCalled();
     expect(write).not.toHaveBeenCalled();
-    expect(mockPick).toHaveBeenCalledTimes(1);
+    expect(mockChoose).toHaveBeenCalledTimes(1);
 
     await photo.finish({ files: [file], rejected: [] });
     expect(actions.finishWithPhoto).toHaveBeenCalledTimes(1);
   });
 
-  it('writes one photo when two were chosen for the same task', async () => {
+  it('opens the camera once, and writes one photo, when tapped twice', async () => {
     const photo = slowPhoto();
     await open();
     const take = screen.getByTestId(TestIds.photo.take);
     await fireEvent.press(take);
-    const finishFirst = photo.finish;
-    mockPick.mockImplementation(async (_source, _max, onPicked: () => void) => {
-      onPicked();
-      return { files: [{ name: 'second.jpg' }], rejected: [] };
-    });
     await fireEvent.press(take);
-    await settle();
-    expect(actions.finishWithPhoto).not.toHaveBeenCalled();
-    await finishFirst({ files: [file], rejected: [] });
+    await addIt();
+    await photo.finish({ files: [file], rejected: [] });
+    expect(mockChoose).toHaveBeenCalledTimes(1);
     expect(actions.finishWithPhoto).toHaveBeenCalledTimes(1);
     expect(actions.finishWithPhoto).toHaveBeenCalledWith(photoTask, file);
   });
@@ -201,7 +223,7 @@ describe('a task that needs a photo (KD-91)', () => {
       const photo = slowPhoto();
       await open();
       await fireEvent.press(screen.getByTestId(TestIds.photo.take));
-      await settle();
+      await addIt();
       if (how === 'throws') await photo.fail();
       else if (how === 'is reported')
         await photo.finish({ files: [], rejected: [{ name: 'p.jpg', reason: 'failed' }] });
@@ -222,8 +244,20 @@ describe('a task that needs a photo (KD-91)', () => {
     },
   );
 
+  it('writes nothing when the preview is closed', async () => {
+    slowPhoto();
+    await open();
+    await fireEvent.press(screen.getByTestId(TestIds.photo.choose));
+    await settle();
+    await fireEvent.press(screen.getByTestId('preview-close'));
+    await settle();
+    expect(mockPrepare).not.toHaveBeenCalled();
+    expect(actions.finishWithPhoto).not.toHaveBeenCalled();
+    expect(toast).not.toHaveBeenCalled();
+  });
+
   it('writes nothing when no photo was chosen', async () => {
-    mockPick.mockResolvedValue({ files: [], rejected: [] });
+    mockChoose.mockResolvedValue({ picked: [] });
     await open();
     await fireEvent.press(screen.getByTestId(TestIds.photo.choose));
     await settle();

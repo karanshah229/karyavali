@@ -153,7 +153,8 @@ export function Composer({
       )
     : [];
   const left = COMMENT_MAX - draft.text.length;
-  const canSend = draft.text.trim().length > 0;
+  // Files still being made ready would stay behind (KD-87).
+  const canSend = draft.text.trim().length > 0 && !picker.preparing;
   const editing = context?.kind === 'edit';
   // Attaching needs a live task; never in edit mode (12.4.7).
   // M3: no attachments on Linked tasks (rules).
@@ -225,8 +226,10 @@ export function Composer({
       picker.setErrors([AS.errors.tooMany]);
       return;
     }
-    const picked = await picker.pick(source, room);
-    setFiles((current) => [...current, ...picked].slice(0, current.length + room));
+    await picker.pick(source, {
+      max: room,
+      onFile: (file) => setFiles((current) => [...current, file]),
+    });
   };
 
   const cancelContext = () => {
@@ -410,6 +413,16 @@ export function Composer({
             </View>
           ))}
         </View>
+      ) : null}
+      {picker.preparing ? (
+        <Text
+          testID={TestIds.composerAttach.preparing}
+          variant="footnote"
+          className="px-4 pt-2 text-muted-foreground"
+          accessibilityLiveRegion="polite"
+        >
+          {AS.preparing}
+        </Text>
       ) : null}
       {picker.errors.length > 0 ? (
         <View className="px-4 pt-2" accessibilityLiveRegion="polite">

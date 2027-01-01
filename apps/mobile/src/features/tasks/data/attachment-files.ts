@@ -1,47 +1,37 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File, Paths } from 'expo-file-system';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform, Share } from 'react-native';
 
-import { IMAGE_JPEG_QUALITY, MAX_PHOTOS_PER_PICK, isImageMime } from '@karyavali/shared';
+import { MAX_PHOTOS_PER_PICK } from '@karyavali/shared';
 
 import type { PreparedFile } from '@/data/attachments';
+import { discardCopy } from '@/features/media-edit';
 
-import {
-  finalCheck,
-  imagePlan,
-  mimeOf,
-  nameOf,
-  precheck,
-  resizedSize,
-  type PickedFile,
-  type Rejection,
-} from '../domain/attachments';
+import { prepareWith, type PreparePart, type PrepareOutcome } from './prepare-files';
+
+import type { PickedFile } from '../domain/attachments';
 
 /**
- * Picking and preparing attachments on the phone (ux-spec 12.4.5):
+ * Choosing and preparing attachments on the phone (ux-spec 12.4.5), two steps since KD-87, with the
+ * preview between them for photos:
  * - "Choose photos": the system photo picker (no library permission), up to 10 at once.
  * - "Take photo": camera permission asked only now; denied → the caller shows "Camera is off".
  * - "Choose file": the document picker (any type; videos are refused).
  *
- * Every image (except GIF) is decoded and re-encoded with expo-image-manipulator: long edge
- * 2048 px, JPEG 0.8 (PNG stays PNG), HEIC converted. Re-encoding writes a fresh file from pixels
- * only, so EXIF (GPS location, camera, time) is not carried over. A 512 px JPEG thumbnail is
- * made the same way. Prepared files are copied to the app's document folder so a queued upload
+ * Prepared files (prepare-files.ts) are copied to the app's document folder so a queued upload
  * survives restarts and cache clean-up.
  */
 
 export type PickSource = 'camera' | 'photos' | 'file';
 
-export type PickOutcome = {
-  files: PreparedFile[];
-  rejected: Rejection[];
+export type ChooseOutcome = {
+  picked: PickedFile[];
   /** Camera permission refused ("Camera is off" alert). */
   cameraDenied?: boolean;
 };
 
-const EMPTY: PickOutcome = { files: [], rejected: [] };
+const NOTHING: ChooseOutcome = { picked: [] };
 
 function outboxDir(): Directory {
   const dir = new Directory(Paths.document, 'attachment-outbox');
@@ -55,138 +45,43 @@ function uniqueName(name: string): string {
   return `${Date.now()}-${seq}-${name.replace(/[^A-Za-z0-9._-]/g, '_')}`;
 }
 
-/** Copies a file into the outbox folder; returns the new URI. */
+/** Moves a working copy into the outbox folder; returns the new URI. */
 function keep(uri: string, name: string): string {
   const target = new File(outboxDir(), uniqueName(name));
   new File(uri).copySync(target);
+  discardCopy(uri);
   return target.uri;
 }
 
-async function prepareImage(file: PickedFile, mime: string, name: string): Promise<PreparedFile> {
-  const plan = imagePlan({ name, width: file.width, height: file.height, mime });
-  const main = ImageManipulator.manipulate(file.uri);
-  if (plan.resize) main.resize(plan.resize);
-  const image = await main.renderAsync();
-  const saved = await image.saveAsync({
-    format: plan.format === 'png' ? SaveFormat.PNG : SaveFormat.JPEG,
-    compress: IMAGE_JPEG_QUALITY,
-  });
-  const thumbCtx = ImageManipulator.manipulate(saved.uri);
-  thumbCtx.resize(plan.thumbResize);
-  const thumbImage = await thumbCtx.renderAsync();
-  const thumb = await thumbImage.saveAsync({ format: SaveFormat.JPEG, compress: 0.7 });
-  const size = new File(saved.uri).size;
-  const dims =
-    saved.width && saved.height
-      ? { width: saved.width, height: saved.height }
-      : resizedSize(file.width ?? 0, file.height ?? 0, plan.resize);
-  return {
-    name: plan.name,
-    mime: plan.mime,
-    size,
-    uri: keep(saved.uri, plan.name),
-    thumbUri: keep(thumb.uri, `thumb-${plan.name.replace(/\.[a-z]+$/i, '')}.jpg`),
-    width: dims.width || null,
-    height: dims.height || null,
-  };
+/** Makes chosen files ready one after the other; `onFile` gets each as soon as it is. */
+export function prepareFiles(
+  picked: readonly PreparePart[],
+  onFile?: (file: PreparedFile) => void,
+): Promise<PrepareOutcome> {
+  return prepareWith(async (uri, name) => keep(uri, name), picked, onFile);
 }
 
-/** GIFs keep their animation: uploaded as picked, the thumbnail is a still JPEG. */
-async function prepareGif(file: PickedFile, name: string): Promise<PreparedFile> {
-  const thumbCtx = ImageManipulator.manipulate(file.uri);
-  const w = file.width ?? 0;
-  const h = file.height ?? 0;
-  thumbCtx.resize(w >= h ? { width: 512 } : { height: 512 });
-  const thumb = await (
-    await thumbCtx.renderAsync()
-  ).saveAsync({
-    format: SaveFormat.JPEG,
-    compress: 0.7,
-  });
-  return {
-    name,
-    mime: 'image/gif',
-    size: file.size ?? new File(file.uri).size,
-    uri: keep(file.uri, name),
-    thumbUri: keep(thumb.uri, 'thumb.jpg'),
-    width: w || null,
-    height: h || null,
-  };
-}
-
-/** Compress / copy picked files; refuses videos and files over 10 MB (after compression). */
-export async function prepareFiles(picked: readonly PickedFile[]): Promise<PickOutcome> {
-  const files: PreparedFile[] = [];
-  const rejected: Rejection[] = [];
-  for (const [i, file] of picked.entries()) {
-    const early = precheck(file, i);
-    if (early) {
-      rejected.push(early);
-      continue;
-    }
-    const mime = mimeOf(file);
-    const name = nameOf(file, mime, i);
-    try {
-      let prepared: PreparedFile;
-      if (mime === 'image/gif') prepared = await prepareGif(file, name);
-      else if (isImageMime(mime)) prepared = await prepareImage(file, mime, name);
-      else {
-        const size = file.size ?? new File(file.uri).size;
-        prepared = {
-          name,
-          mime,
-          size,
-          uri: '',
-          thumbUri: null,
-          width: null,
-          height: null,
-        };
-        const tooBig = finalCheck(prepared);
-        if (tooBig) {
-          rejected.push(tooBig);
-          continue;
-        }
-        prepared.uri = keep(file.uri, name);
-      }
-      const late = finalCheck(prepared);
-      if (late) {
-        rejected.push(late);
-        continue;
-      }
-      files.push(prepared);
-    } catch {
-      rejected.push({ name, reason: 'failed' });
-    }
-  }
-  return { files, rejected };
-}
-
-/**
- * Opens a picker and prepares what was chosen. `max` caps the count (composer strip room).
- * `onPicked` runs in between: something was chosen, and preparing it can take seconds.
- */
-export async function pickAttachments(
+/** Opens a picker or the camera. `max` caps the count (composer strip room). */
+export async function chooseFiles(
   source: PickSource,
   max = MAX_PHOTOS_PER_PICK,
-  onPicked?: () => void,
-): Promise<PickOutcome> {
-  if (max <= 0) return EMPTY;
+): Promise<ChooseOutcome> {
+  if (max <= 0) return NOTHING;
   if (source === 'file') {
     const result = await DocumentPicker.getDocumentAsync({
       multiple: max > 1,
       copyToCacheDirectory: true,
       type: '*/*',
     });
-    if (result.canceled) return EMPTY;
-    onPicked?.();
-    return prepareFiles(
-      result.assets.slice(0, max).map((a) => ({
+    if (result.canceled) return NOTHING;
+    return {
+      picked: result.assets.slice(0, max).map((a) => ({
         uri: a.uri,
         name: a.name,
         mime: a.mimeType ?? null,
         size: a.size ?? null,
       })),
-    );
+    };
   }
   const options: ImagePicker.ImagePickerOptions = {
     mediaTypes: ['images'],
@@ -195,7 +90,7 @@ export async function pickAttachments(
   };
   if (source === 'camera') {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) return { ...EMPTY, cameraDenied: true };
+    if (!permission.granted) return { ...NOTHING, cameraDenied: true };
   }
   const result =
     source === 'camera'
@@ -206,10 +101,9 @@ export async function pickAttachments(
           selectionLimit: Math.min(max, MAX_PHOTOS_PER_PICK),
           orderedSelection: true,
         });
-  if (result.canceled) return EMPTY;
-  onPicked?.();
-  return prepareFiles(
-    result.assets.slice(0, max).map((a) => ({
+  if (result.canceled) return NOTHING;
+  return {
+    picked: result.assets.slice(0, max).map((a) => ({
       uri: a.uri,
       name: a.fileName ?? null,
       mime: a.mimeType ?? null,
@@ -218,7 +112,7 @@ export async function pickAttachments(
       height: a.height,
       kind: a.type ?? null,
     })),
-  );
+  };
 }
 
 // ---------- open, share, save ----------

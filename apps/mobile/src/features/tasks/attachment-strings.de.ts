@@ -47,6 +47,7 @@ export const de: Translation<AttachmentStrings> = {
     failed: '{name} konnte nicht vorbereitet werden.',
     tooMany: 'Bis zu 4 Dateien pro Kommentar.',
   },
+  preparing: 'Wird vorbereitet…',
   deleteDialog: {
     title: '{name} löschen?',
     body: 'Es wird für alle entfernt.',

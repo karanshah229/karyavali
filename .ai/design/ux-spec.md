@@ -254,6 +254,7 @@ ID prefixes: O onboarding, S shell, P profile, T tasks, J projects, X search, I 
 | P8 | Number changed | Choose what happens to old-number tasks | Contacts refresh detects change; Inbox item | Sheet (medium, not swipe-dismissable) | M2 |
 | P18 | Update ready (KD-67) | Restart on a critical over-the-air update | By itself, once such an update is downloaded (12.17) | Sheet (small) | after M4 |
 | T14 | Attachment viewer | Full-screen slideshow of all the task's attachments: photos full size, files as a card with "Open" (system preview) (KD-33) | Attachment tile; comment thumbnail; cover | Full-screen modal | M2 |
+| T24 | Photo preview | Photos before they are added: crop, rotate, leave out, add more (KD-87) | "Take photo", "Choose photos" on a task or comment; "Add a photo to finish" | Full-screen modal; large dialog on the web | M2 |
 | J13 | Member history | Membership events of one project | J12 "Show all" | Push | M2 |
 | — | Saved filters | Save and reuse filters | J4 "Save filter"; My Tasks "Save current view" | Chips in J3; items in the My Tasks menu; name dialog (12.14) | M2 |
 | T15 | Project picker | Add the task to other projects as a Linked task, or pick where to move it | T3 ⋯ "Show in another project", "Move to project" | Sheet (medium, expands) | M3 |
@@ -1666,7 +1667,9 @@ testIDs: `task.blocked-badge`, `task.relations-header`, `task.relation-{relation
 
 #### 12.4.5 Attachments and cover  M2b
 
-Limits (decisions-log 2026-12-05): 10 MB per file, images compressed on the phone (long edge 2048 px, JPEG quality 0.8, HEIC converted), **location and other metadata removed from photos before upload**, no video.
+Limits (decisions-log 2026-12-05): 10 MB per file, images compressed on the device before the upload, **location and other metadata removed**, no video yet (KD-87).
+
+Compression (KD-87, 2026-12-31): 1600 px on the long edge, JPEG 0.75, lower (0.65, 0.55) above 400 KB; very long pictures keep 720 px on the short edge, up to 4096 px. Screenshots become JPEG when that is smaller; see-through pictures stay PNG; a small JPEG that fits is not saved again; GIFs keep moving. The same for every way a picture comes in: camera, gallery, "Choose file", paste. Thumbnails 512 px, JPEG 0.6; profile photos 400 px, JPEG 0.7. Files from before stay as they are.
 
 **Attachments section** (shown once any attachment exists, or after "Add details" → "Attachment"):
 
@@ -1676,7 +1679,7 @@ Limits (decisions-log 2026-12-05): 10 MB per file, images compressed on the phon
 | Grid | 3 columns of square tiles, 8 pt gaps, radius 10 | First 6 tiles, then "Show all ({n})" expands in place |
 | Image tile | Thumbnail, cropped to fill. Cover image: small "Cover" label bottom-left | Tap → T14 viewer |
 | File tile | File-type icon, name (2 lines, middle-truncated), size ("2.4 MB") on `--muted` | Tap → T14 viewer at its file card; "Open" there → system preview (12.9, KD-33) |
-| Add tile | Dashed outline, plus icon, "Add" | Menu: "Take photo", "Choose photos", "Choose file". Owner and Members only |
+| Add tile | Dashed outline, plus icon, "Add" | Menu: "Take photo", "Choose photos" (both → T24), "Choose file". Owner and Members only |
 
 Long-press a tile: "Open", "Share", "Set as cover" / "Remove cover" (images; Owner and Members), "Delete" (uploader or Owner; red). Delete alert: "Delete {name}?" / "It will be removed for everyone." / "Delete" · "Cancel".
 
@@ -1724,7 +1727,7 @@ Opening the task does not scroll to the newest comment; details come first. Comm
 |---|---|---|---|
 | Context bar (conditional) | Text + close | "Replying to Amit" / "Editing comment" + "×" | Above the field. "×" cancels reply or edit (an edit restores the original text) |
 | Attachment strip (conditional, M2b) | Thumbnails 56 pt with "×" (44 pt / 48 dp hit area, label "Remove {name}") | — | Up to 4 per comment |
-| Leading (M2b) | Paperclip button | Label "Attach" | Menu: "Take photo", "Choose photos", "Choose file". Absent in M2a |
+| Leading (M2b) | Paperclip button | Label "Attach" | Menu: "Take photo", "Choose photos" (both → T24), "Choose file". Absent in M2a |
 | Field | Multiline | Placeholder "Add a comment" | Grows to 5 lines, then scrolls. Max 4,000 characters; counter "{n} left" after 3,800. Links are detected on send. Markdown is typed by hand or pasted (no formatting bar, KD-29); pasted text keeps its line breaks |
 | Trailing | Send button (circle, arrow up) | Label "Send" (edit mode: check icon, label "Update comment") | Enabled when text is not empty or an attachment is added |
 
@@ -1900,13 +1903,38 @@ Rules and reasons: `../rfcs/KD-91-approval-or-photo.md`, section 4.
 | **Add details › Needs a photo** | For the project's Owner and the creator, while it is off. One tap turns it on. Not in a new task's draft |
 | **Needs a photo row**, after Approver, while it is on | A switch with "Whoever finishes this adds a new photo"; read-only "Yes" for everyone else, and for a creator who is assigned to the task |
 | **Add a photo to finish** (menu, from the circle, "Mark done", a Done Status or a drag) | "The task is done once your photo has arrived." (with an approver: "The approver is asked once your photo has arrived."); "Take photo", "Choose photo"; "Complete without a photo" for who may go without and could take one. Closing it changes nothing; a dragged card goes back |
-| **Preparing** (toast, from the moment the camera or gallery returns) | "Preparing your photo…", replaced by "Sending your photo. The task is done once it has arrived." or "Your photo couldn't be prepared, so the task isn't finished. Try again." Until then the circle, "Mark done" and a Done Status only say it again |
+| **Photo preview** (T24, 12.4.16) | The photo, with Crop and "Add"; no strip. Closing it changes nothing |
+| **Preparing** (toast, from "Add") | "Preparing your photo…", replaced by "Sending your photo. The task is done once it has arrived." or "Your photo couldn't be prepared, so the task isn't finished. Try again." Until then the circle, "Mark done" and a Done Status only say it again |
 | **No photo yet** (alert) | "Complete anyway?" "Complete" · "Cancel": for who may go without and doesn't do the work, or completes for everyone |
 | **Waiting for the photo** (callout) | "Your photo is being sent. It is saved on this phone until then."; failed: "Your photo didn't upload." with "Try again"; not on this phone: "Your photo hasn't arrived yet. If the phone you took it on no longer has it, add a new one." with "Add a new photo"; for others "Asha finished this. The photo is on its way." |
 | **Beside Approve** | The photos, 72 dp, in the "Waiting for approval" callout; tap opens the viewer |
 | **"Everyone completes"** | One photo each. "Waiting for the photo" stands under the name; "Mark not done" takes it back |
 
 Rows and cards show the clock with "Waiting for the photo", as for approval. Someone who isn't assigned, in "Everyone completes": "Everyone assigned finishes this with their own photo."
+
+#### 12.4.16 T24 Photo preview (KD-87)
+
+Reasons, sizes and later slices (drawing, voice notes, video): `../rfcs/KD-87-media-before-sending.md`.
+
+"Take photo" and "Choose photos" on a task and on a comment, and the photo that finishes a task (12.4.15), open the photo large before anyone else sees it. Nothing is made smaller or uploaded before "Add". "Choose file" and pasted pictures are added directly, as before.
+
+Container: full screen; on the web a large dialog, full screen in a narrow window. The bars follow the theme; behind the photo it is black in both.
+
+| Region | Content | Behaviour |
+|---|---|---|
+| Top bar | "Close" (×) · "{n} of {m}" (one photo: "Photo") · "Undo" · "Redo" · "Remove photo" | Undo and Redo are for the photo on screen and dimmed when there is nothing to do. Remove asks only for an edited photo: "Remove this photo?" / "Your changes to it will be lost." / "Remove" · "Keep editing"; removing the last one closes |
+| Tools | "Crop" (icon with its name) | Scrolls sideways when it doesn't fit. A GIF: dimmed, with "GIFs can't be edited." |
+| Photo | Fits the space, with its edits | Swipe left or right pages. "This photo can't be shown." when it can't be read |
+| Strip | 56 dp thumbnails, the one on screen with a `--primary` edge; "+" ("Add more photos") while there is room (10 on a task, 4 on a comment) | Tap shows that photo. "+" opens "Choose photos". No strip where one photo is wanted |
+| "Add" / "Add {n}" | Primary button, always in view | Closes at once. "Preparing…" shows under the grid or above the comment field while the photos are made smaller, and each appears as soon as it is ready. A comment can be sent when all are |
+
+Close, Back or Esc: "Discard changes?" / "Nothing will be added." / "Discard" · "Keep editing", only after an edit; else it just closes.
+
+**Crop editor** (the same window): "Close" · "Crop" · "Undo" · "Done". Drag a corner, or inside the frame to move it. Below: "Rotate" (a quarter turn to the right), "Free", "Original", "Square"; and for each side "Left {n}%" with − and + ("Cut less on the left", "Cut more on the left") in steps of 5%, so nothing needs dragging. A side changed alone makes the shape Free. "Done" is one step for Undo; Close leaves the photo as it was. At least 10% of each side stays.
+
+Keyboard (web): arrows page, Delete removes, Ctrl+Z and Ctrl+Y undo and redo; in the crop editor arrows move the frame and Shift+arrows resize it.
+
+testIDs: `media-preview.*`, `crop-editor.*`.
 
 ### 12.5 T10 People picker (sheet)  M2a
 
@@ -3908,6 +3936,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | T12 (M2) | Add relation | Add relation · Blocked by · Blocks · Relates to · This task can't be done until the one you pick is done. · The task you pick can't be done until this one is done. · Connected, with no order. · Search tasks or IDs · Recent · In this project · This task · Already related · {ID} already waits for this task · No tasks match "{q}" |
 | T13 (M2) | Alert | Complete while blocked? / {task} is blocked by {blocker} ({ID}, {status}). · {task} is blocked by {n} open tasks: {list}. · {task} is blocked by a task you can't see. / Complete anyway · Cancel |
 | T14 (M2) | Viewer | {n} of {m} · Share… · Save to Photos · Save to device · Set as cover · Remove cover · Delete · In a comment · No app on this phone can open this file. · Connect to the internet to open this file. · Photos access is off / Turn on Photos access for Karyavali in Settings to save. / Open Settings · Cancel |
+| T24 (KD-87) | Photo preview | Photo · {n} of {m} · Close · Undo · Redo · Remove photo · Crop · GIFs can't be edited. · This photo can't be shown. · Add more photos · Add · Add {n} · Preparing… · Done · Rotate · Free · Original · Square · Left {n}% · Cut more on the left · Cut less on the left (and top, right, bottom) · Discard changes? · Nothing will be added. · Discard · Keep editing · Remove this photo? · Your changes to it will be lost. · Remove |
 | J12 (M2) | Members | Members · Add people · Owner · Member · Viewer · Pending · Assigned to tasks only · {n} tasks · Transfer ownership · Leave project · History · Show all · Send invite · Add as Member · Add as Viewer · Show their tasks · Remove from project · Add people to share this project. |
 | J12 (M2) | Footer | Members can add and change tasks. Viewers can only look. Anyone assigned a task can work on that task. |
 | J12 (M2) | Remove | Remove {name} from {project}? / {name} stays assigned to {n} tasks and can still see those. · {name} won't see its tasks anymore. / Remove · Remove and unassign · Cancel |

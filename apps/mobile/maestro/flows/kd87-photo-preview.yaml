@@ -1,0 +1,169 @@
+# KD-87 Photo preview before adding (ux-spec T24): a photo from the gallery opens large; crop by
+# buttons, rotate, undo, redo; Close asks after an edit and adds nothing; Add puts it on the task.
+# Then the same preview from a comment. The photo comes from `addMedia` (fixtures/located-photo.jpg:
+# stored sideways, with a made-up place in it) and is the newest in the picker.
+appId: com.karyavali.app
+name: KD-87 - Photo preview, crop and rotate
+tags:
+  - m2b
+  - attachments
+---
+- addMedia:
+    - '../fixtures/located-photo.jpg'
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Preview ${RUN}'
+      # Every single-letter prefix + RUNKEY is taken by another flow in the same run.
+      KEY: '${"QM" + RUNKEY.substring(0, 3)}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Send the parcel ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Send the parcel ${RUN}'
+
+# Add details > Attachment > Choose photos.
+- scrollUntilVisible:
+    element:
+      id: 'task.add-details'
+    direction: DOWN
+- tapOn:
+    id: 'task.add-details'
+- scrollUntilVisible:
+    element:
+      text: 'Attachment'
+    direction: DOWN
+- tapOn: 'Attachment'
+- extendedWaitUntil:
+    visible:
+      id: 'task.attachment-add-photos'
+    timeout: 10000
+- tapOn:
+    id: 'task.attachment-add-photos'
+- runFlow: ../subflows/media/choose-photo.yaml
+- assertVisible:
+    id: 'media-preview.photo'
+- assertVisible:
+    id: 'media-preview.more'
+- extendedWaitUntil:
+    visible:
+      id: 'media-preview.crop'
+      enabled: true
+    timeout: 15000
+- takeScreenshot: kd87-01-preview
+
+# Crop without dragging, then turn.
+- tapOn:
+    id: 'media-preview.crop'
+- extendedWaitUntil:
+    visible:
+      id: 'crop-editor.screen'
+    timeout: 10000
+- tapOn:
+    id: 'crop-editor.more-left'
+- tapOn:
+    id: 'crop-editor.more-left'
+- assertVisible:
+    id: 'crop-editor.side-left'
+    text: 'Left 10%'
+- tapOn:
+    id: 'crop-editor.rotate'
+- takeScreenshot: kd87-02-crop
+- tapOn:
+    id: 'crop-editor.square'
+- takeScreenshot: kd87-03-square
+- tapOn:
+    id: 'crop-editor.done'
+- extendedWaitUntil:
+    visible:
+      id: 'media-preview.screen'
+    timeout: 10000
+- assertVisible: 'Photo 1 of 1, edited'
+- tapOn:
+    id: 'media-preview.undo'
+- assertVisible: 'Photo 1 of 1'
+- tapOn:
+    id: 'media-preview.redo'
+- extendedWaitUntil:
+    visible: 'Photo 1 of 1, edited'
+    timeout: 10000
+- takeScreenshot: kd87-04-edited
+
+# Back asks first; "Keep editing" stays, "Discard" adds nothing.
+- back
+- extendedWaitUntil:
+    visible: 'Discard changes?'
+    timeout: 10000
+- takeScreenshot: kd87-05-discard
+- tapOn: 'Keep editing'
+- assertVisible:
+    id: 'media-preview.add'
+
+- tapOn:
+    id: 'media-preview.add'
+- extendedWaitUntil:
+    notVisible:
+      id: 'media-preview.screen'
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: 'task.attachments-header'
+      text: 'Attachments · 1'
+    timeout: 30000
+- takeScreenshot: kd87-06-added
+
+# A comment opens the same preview; closed without an edit it asks nothing and adds nothing.
+- scrollUntilVisible:
+    element:
+      id: 'task.activity-comments'
+    direction: DOWN
+- tapOn:
+    id: 'task.activity-comments'
+- extendedWaitUntil:
+    visible:
+      id: 'composer.attach'
+    timeout: 10000
+- tapOn:
+    id: 'composer.attach'
+- extendedWaitUntil:
+    visible:
+      id: 'composer.attach-photos'
+    timeout: 10000
+- tapOn:
+    id: 'composer.attach-photos'
+- runFlow: ../subflows/media/choose-photo.yaml
+- tapOn:
+    id: 'media-preview.close'
+- extendedWaitUntil:
+    notVisible:
+      id: 'media-preview.screen'
+    timeout: 10000
+- assertNotVisible:
+    id: 'composer.attachment-0'
+- tapOn:
+    id: 'composer.attach'
+- extendedWaitUntil:
+    visible:
+      id: 'composer.attach-photos'
+    timeout: 10000
+- tapOn:
+    id: 'composer.attach-photos'
+- runFlow: ../subflows/media/choose-photo.yaml
+- tapOn:
+    id: 'media-preview.add'
+- extendedWaitUntil:
+    visible:
+      id: 'composer.attachment-0'
+    timeout: 30000
+- takeScreenshot: kd87-07-comment
+- tapOn:
+    id: 'composer.attachment-remove-0'
+- back
+- runFlow: ../subflows/m1/archive-project.yaml

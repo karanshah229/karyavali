@@ -52,6 +52,7 @@ const en = {
     failed: "{name} couldn't be prepared.",
     tooMany: 'Up to 4 files per comment.',
   },
+  preparing: 'Preparing…',
   deleteDialog: {
     title: 'Delete {name}?',
     body: 'It will be removed for everyone.',

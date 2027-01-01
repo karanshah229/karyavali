@@ -81,8 +81,8 @@ export function AttachmentsSection({ task, controller, canAdd, adding, onAddingC
   );
 
   const add = async (source: PickSource) => {
-    const files = await picker.pick(source);
-    for (const file of files) addAttachment(task, file);
+    // One after the other: the first ones show while the rest are made ready.
+    const files = await picker.pick(source, { onFile: (file) => void addAttachment(task, file) });
     // Nothing picked: back out. Otherwise the list effect ends adding once the file shows.
     if (files.length === 0) onAddingChange(false);
   };
@@ -148,6 +148,16 @@ export function AttachmentsSection({ task, controller, canAdd, adding, onAddingC
       {anyWaiting(states) ? (
         <Text variant="footnote" className="pt-2 text-muted-foreground">
           {AS.tile.waiting}
+        </Text>
+      ) : null}
+      {picker.preparing ? (
+        <Text
+          testID={TestIds.attachments.preparing}
+          variant="footnote"
+          className="pt-2 text-muted-foreground"
+          accessibilityLiveRegion="polite"
+        >
+          {AS.preparing}
         </Text>
       ) : null}
       {picker.errors.length > 0 ? (

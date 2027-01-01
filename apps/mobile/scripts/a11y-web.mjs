@@ -133,6 +133,21 @@ const selectingIn = (list) => async (page) => {
   await page.getByTestId('bulk.restore').filter({ visible: true }).waitFor();
 };
 
+/** KD-87: two photos chosen for a comment, in the preview. */
+const previewPhoto = (more) => async (page) => {
+  await openTask(page);
+  const visible = (id) => page.getByTestId(id).filter({ visible: true });
+  await visible('task.activity-comments').click();
+  await visible('composer.attach').click();
+  const chooser = page.waitForEvent('filechooser');
+  await visible('composer.attach-photos').click();
+  const photo = path.join(mobileRoot, 'maestro/fixtures/located-photo.jpg');
+  await (await chooser).setFiles([photo, path.join(mobileRoot, 'assets/images/icon.png')]);
+  await page.getByTestId('media-preview.photo').waitFor();
+  await page.locator('[data-testid="media-preview.crop"]:not([aria-disabled="true"])').waitFor();
+  await more?.(page);
+};
+
 const SCREENS = {
   'my-tasks': myTasksView('List'),
   'my-tasks-filter': then(myTasks, /^Filter/),
@@ -309,6 +324,12 @@ const SCREENS = {
     await visible('task.circle').click();
     await visible('photo.sheet').waitFor();
   },
+  // KD-87: a photo in the preview before it is added, and its crop editor. Nothing is added.
+  'photo-preview': previewPhoto(),
+  'photo-crop': previewPhoto(async (page) => {
+    await page.getByTestId('media-preview.crop').click();
+    await page.getByTestId('crop-editor.screen').waitFor();
+  }),
   // Last: these put the account back into first-time setup until the round ends.
   'setup-language': setup('language'),
   'setup-notifications': setup('notifications'),

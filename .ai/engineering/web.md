@@ -64,6 +64,8 @@ only the dev test numbers skip that check.
   `rows` for a fixed height.
 - Browser downloads need the bucket's CORS rule: `storage-cors/<env>.json`, applied with
   `gcloud storage buckets update gs://karyavali-<env>.firebasestorage.app --cors-file=… --project …`.
+  On `karyavali-dev` it allows localhost only on the ports 8098 and 8099: with another `KV_WEB_PORT` the
+  PDF step of `e2e:web` fails.
 - Back: `src/lib/web/history-layers.ts` gives every open menu, sheet and unsaved form its own history
   entry. Use `useBackLayer` / `useBackHandler` from `src/lib/back-layer.ts`, never `BackHandler` directly.
 - PDFs in the attachment viewer (KD-33, `pdf-slide.web.tsx`): Chrome and Edge refuse a PDF in a sandboxed frame, so

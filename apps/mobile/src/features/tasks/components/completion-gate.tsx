@@ -224,7 +224,7 @@ type PhotoRequest = {
 
 const photoToastId = (task: TaskDoc) => `photo-${task.projectId}-${task.id}`;
 
-/** KD-91 "Add a photo to finish": the sheet, the camera or the gallery, then the write. */
+/** KD-91 "Add a photo to finish": the sheet, the camera or the gallery, the preview, the write. */
 function usePhotoToFinish(): { ask(request: PhotoRequest): void; element: React.ReactElement } {
   const [open, setOpen] = React.useState(false);
   const [request, setRequest] = React.useState<PhotoRequest | null>(null);
@@ -247,10 +247,14 @@ function usePhotoToFinish(): { ask(request: PhotoRequest): void; element: React.
     const say = (text: string) => toast(text, { id, duration: 4000 });
     let begun = false;
     let second = false;
-    const { files, errors, failed } = await picker.pickWithErrors(source, 1, () => {
-      begun = beginPhoto(task);
-      second = !begun;
-      if (begun) toast(PHS.preparing, { id, duration: Infinity });
+    const { files, errors, failed } = await picker.pickWithErrors(source, {
+      max: 1,
+      // After "Add" in the preview (KD-87).
+      onPicked: () => {
+        begun = beginPhoto(task);
+        second = !begun;
+        if (begun) toast(PHS.preparing, { id, duration: Infinity });
+      },
     });
     if (second) return;
     try {

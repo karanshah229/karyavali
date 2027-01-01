@@ -47,6 +47,7 @@ export const hi: Translation<AttachmentStrings> = {
     failed: '{name} तैयार नहीं हो सकी।',
     tooMany: 'हर टिप्पणी में 4 फ़ाइलें तक।',
   },
+  preparing: 'तैयार हो रहा है…',
   deleteDialog: {
     title: '{name} हटाएँ?',
     body: 'यह सबके लिए हट जाएगी।',

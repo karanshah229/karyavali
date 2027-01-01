@@ -4,8 +4,8 @@
  * 10 MB per file, images compressed on the phone, no video).
  *
  * Order of writes (the Storage rules require the doc first):
- * 1. Compress the image on the phone (long edge 2048, JPEG 0.8, metadata
- *    stripped) and make a 512 px JPEG thumbnail.
+ * 1. Compress the image on the phone (long edge 1600, JPEG 0.75 or less, metadata
+ *    stripped: KD-87, apps/mobile features/media-edit) and make a 512 px JPEG thumbnail.
  * 2. Create `projects/{p}/tasks/{t}/attachments/{id}` with `buildAttachment`
  *    (works offline; the tile shows "Waiting to upload").
  * 3. Upload the file to `attachmentStoragePath(...)` and the thumbnail to
@@ -30,9 +30,9 @@ export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
 /** Thumbnails are 512 px JPEGs made on the phone; capped at 1 MB. */
 export const THUMB_MAX_BYTES = 1024 * 1024;
 export const THUMB_MAX_EDGE = 512;
-/** Images are compressed to this long edge before upload. */
-export const IMAGE_MAX_EDGE = 2048;
-export const IMAGE_JPEG_QUALITY = 0.8;
+/** Images are compressed to this long edge before upload (KD-87; files from before keep 2048). */
+export const IMAGE_MAX_EDGE = 1600;
+export const IMAGE_JPEG_QUALITY = 0.75;
 export const ATTACHMENT_NAME_MAX = 200;
 /** Files per comment (E17). */
 export const MAX_COMMENT_ATTACHMENTS = 4;

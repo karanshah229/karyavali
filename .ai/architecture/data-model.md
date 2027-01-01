@@ -427,7 +427,7 @@ M2b (reach) backend as built. Contracts live in `packages/shared/src/{notificati
 
 ### Attachments and cover (E17, E30)
 
-- `tasks/{t}/attachments/{id}` `{uploaderId, name, mime, size, storagePath, thumbPath, width, height, commentId, createdAt, deletedAt, updatedAt, lastModifiedBy}` (`buildAttachment`). Storage: `attachments/{p}/{t}/{id}/file` and `/thumb` (512 px JPEG made on the phone; **no server thumbnailing**, it would need a native image library in Functions).
+- `tasks/{t}/attachments/{id}` `{uploaderId, name, mime, size, storagePath, thumbPath, width, height, commentId, createdAt, deletedAt, updatedAt, lastModifiedBy}` (`buildAttachment`). Storage: `attachments/{p}/{t}/{id}/file` and `/thumb` (512 px JPEG made on the device; the picture itself 1600 px since KD-87, 2048 px before; **no server thumbnailing**, it would need a native image library in Functions).
 - Write order: doc first (offline), then upload. Firestore rules: Owners and Members attach on a live, unarchived task; assignees (any role or task-only) only with `commentId`; 10 MB, no `video/*`, paths fixed. Soft delete by the uploader or the Owner; the uploader may fill in `width/height/thumbPath`.
 - Storage rules (cross-service): upload only while the doc is live and names the caller, content type equals the doc's `mime` (thumb: `image/jpeg` ≤ 1 MB), ≤ 10 MB, no video, no overwrite, no client delete; read mirrors task access (members, assignees, responsible, people assigned above it) while the doc is live.
 - `onAttachmentWrite`: History `attachment_added` / `attachment_removed` (`meta {attachmentId, name, mime, size, commentId}`); on soft delete removes both objects and clears `coverAttachmentId` if it pointed there (credited to the deleter: "removed the cover").

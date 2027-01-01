@@ -139,7 +139,7 @@ jest.mock('@/data/attachments', () => ({
 }));
 jest.mock('../components/attachments/attachment-viewer', () => ({ AttachmentViewer: () => null }));
 jest.mock('../data/attachment-files', () => ({
-  pickAttachments: jest.fn(async () => ({ files: [], rejected: [] })),
+  chooseFiles: jest.fn(async () => ({ picked: [] })),
   openFile: jest.fn(),
   shareFile: jest.fn(),
   saveImage: jest.fn(),
