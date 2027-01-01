@@ -2,7 +2,7 @@
 /**
  * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, first-time setup, a project, tasks, mouse
  * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign, KD-60: Due date, Priority, Tags, Pin, KD-61: Nudge, KD-62: the question of Move to project, KD-63: the sheets of Make a copy and Show in another project, KD-64: the sheet of Export; `KV_OLD_FUNCTIONS=1` answers `nudgeTasks` itself, for a project without it; `KV_OLD_RULES=1` leaves out saving many at once and a subtask of an assigned task (KD-77), for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, Repeat (KD-86), My Tasks as a Board, a Table and a Calendar (KD-68), Default project (KD-101; `KV_OLD_PREFS_RULES=1` leaves it out, for a project without its rules), Show times as (KD-98; `KV_OLD_TIME_RULES=1` leaves it out, for a project without its rules), open subtasks in a WhatsApp message (KD-98), notes
- * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, photo viewer (KD-55), PDF in the viewer (KD-33), the Inbox of test user 2 (KD-104), search, reload, history (Back), archive
+ * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, photo preview and marks (KD-87), photo viewer (KD-55), PDF in the viewer (KD-33), the Inbox of test user 2 (KD-104), search, reload, history (Back), archive
  * and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
  *
@@ -1359,37 +1359,69 @@ try {
       await page.setViewportSize(VIEWPORTS.wide);
     }
   });
+  // KD-87: what the steps about photos share.
+  const tiles = page.locator('[data-testid^="task.attachment-"]:not([data-testid$="-add"])');
+  const photo = readFileSync(path.join(mobileRoot, 'maestro/fixtures/located-photo.jpg'));
+  const jpg = (name) => ({ name, mimeType: 'image/jpeg', buffer: photo });
+  const choose = async (button, label, files) => {
+    const chooser = page.waitForEvent('filechooser');
+    if (button) await id(button).click();
+    if (label) await text(label).click();
+    await (await chooser).setFiles(files);
+  };
+  const uploaded = (n) =>
+    page.waitForFunction(
+      (expected) => {
+        const all = document.querySelectorAll(
+          '[data-testid^="task.attachment-"]:not([data-testid$="-add"])',
+        );
+        const outbox = JSON.parse(localStorage.getItem('karyavali.attachment-outbox') ?? '{}');
+        return all.length === expected && !Object.keys(outbox.state?.entries ?? {}).length;
+      },
+      n,
+      { timeout: 90_000 },
+    );
+  // On the web the label is on the <img> inside; the small picture before it has it too.
+  const label = (value) => id('media-preview.photo').getByAltText(value, { exact: true }).last();
+  const gone = () => page.getByTestId('media-preview.screen').waitFor({ state: 'detached' });
+
+  // The file on the server, not this browser's own copy of it.
+  const stored = async (n) => {
+    await tiles.nth(n).click();
+    await id('viewer.photo').waitFor();
+    const file = await page.waitForFunction(() => {
+      const img = [...document.querySelectorAll('[data-testid="viewer.screen"] img')]
+        .filter((e) => e.complete && e.naturalWidth > 512 && e.src.startsWith('http'))
+        .at(-1);
+      return img && { src: img.src, width: img.naturalWidth, height: img.naturalHeight };
+    });
+    const { src, width, height } = await file.jsonValue();
+    const answer = await context.request.get(src);
+    assert.ok(answer.ok(), `the file on the server: HTTP ${answer.status()}`);
+    const bytes = await answer.body();
+    const corners = await page.evaluate(async (list) => {
+      const bitmap = await createImageBitmap(new Blob([new Uint8Array(list)]));
+      const c = Object.assign(document.createElement('canvas'), {
+        width: bitmap.width,
+        height: bitmap.height,
+      });
+      const g = c.getContext('2d');
+      g.drawImage(bitmap, 0, 0);
+      const at = (x, y) => [...g.getImageData(x, y, 1, 1).data.slice(0, 3)];
+      const [r, b] = [c.width - 20, c.height - 20];
+      return [at(20, 20), at(r, 20), at(20, b), at(r, b)];
+    }, Array.from(bytes));
+    // The bar with Close has faded by now.
+    await page.keyboard.press('Escape');
+    await page.getByTestId('viewer.screen').waitFor({ state: 'detached' });
+    return { bytes, width, height, corners };
+  };
   await step('photos open in the preview first: crop, undo, remove, then add (KD-87)', async () => {
-    const tiles = page.locator('[data-testid^="task.attachment-"]:not([data-testid$="-add"])');
     // On a task of its own: the grid shows six files, and the next step counts them.
     await page.goBack();
     await card('Gamma').click();
     await id('task.screen').waitFor();
-    const photo = readFileSync(path.join(mobileRoot, 'maestro/fixtures/located-photo.jpg'));
     assert.ok(photo.includes('Exif') && photo.includes('Greenwich'), 'the fixture has a place');
-    const jpg = (name) => ({ name, mimeType: 'image/jpeg', buffer: photo });
-    const choose = async (button, label, files) => {
-      const chooser = page.waitForEvent('filechooser');
-      if (button) await id(button).click();
-      if (label) await text(label).click();
-      await (await chooser).setFiles(files);
-    };
-    const uploaded = (n) =>
-      page.waitForFunction(
-        (expected) => {
-          const all = document.querySelectorAll(
-            '[data-testid^="task.attachment-"]:not([data-testid$="-add"])',
-          );
-          const outbox = JSON.parse(localStorage.getItem('karyavali.attachment-outbox') ?? '{}');
-          return all.length === expected && !Object.keys(outbox.state?.entries ?? {}).length;
-        },
-        n,
-        { timeout: 90_000 },
-      );
-    // On the web the label is on the <img> inside; the small picture before it has it too.
-    const label = (value) => id('media-preview.photo').getByAltText(value, { exact: true }).last();
-    const gone = () => page.getByTestId('media-preview.screen').waitFor({ state: 'detached' });
-
     // Closed without an edit: no question, nothing added.
     const first = async () => {
       await id('task.add-details').click();
@@ -1477,37 +1509,6 @@ try {
     await uploaded(2);
 
     // What was uploaded: no hidden data, upright, and really cropped and turned.
-    // The file on the server, not this browser's own copy of it.
-    const stored = async (n) => {
-      await tiles.nth(n).click();
-      await id('viewer.photo').waitFor();
-      const file = await page.waitForFunction(() => {
-        const img = [...document.querySelectorAll('[data-testid="viewer.screen"] img')]
-          .filter((e) => e.complete && e.naturalWidth > 512 && e.src.startsWith('http'))
-          .at(-1);
-        return img && { src: img.src, width: img.naturalWidth, height: img.naturalHeight };
-      });
-      const { src, width, height } = await file.jsonValue();
-      const answer = await context.request.get(src);
-      assert.ok(answer.ok(), `the file on the server: HTTP ${answer.status()}`);
-      const bytes = await answer.body();
-      const corners = await page.evaluate(async (list) => {
-        const bitmap = await createImageBitmap(new Blob([new Uint8Array(list)]));
-        const c = Object.assign(document.createElement('canvas'), {
-          width: bitmap.width,
-          height: bitmap.height,
-        });
-        const g = c.getContext('2d');
-        g.drawImage(bitmap, 0, 0);
-        const at = (x, y) => [...g.getImageData(x, y, 1, 1).data.slice(0, 3)];
-        const [r, b] = [c.width - 20, c.height - 20];
-        return [at(20, 20), at(r, 20), at(20, b), at(r, b)];
-      }, Array.from(bytes));
-      // The bar with Close has faded by now.
-      await page.keyboard.press('Escape');
-      await page.getByTestId('viewer.screen').waitFor({ state: 'detached' });
-      return { bytes, width, height, corners };
-    };
     const NAMES = {
       '200,40,30': 'red',
       '30,140,60': 'green',
@@ -1554,6 +1555,229 @@ try {
     await card('Beta renamed').click();
     await id('task.attachments-header').waitFor();
   });
+  await step(
+    'marks on a photo: draw, arrow, box, text, hide, by mouse and by keys (KD-87)',
+    async () => {
+      await page.goBack();
+      // On a task without files: the grid of a task shows six.
+      await card('Alpha').click();
+      await id('task.screen').waitFor();
+      const before = await tiles.count();
+      await id('task.add-details').click();
+      await dialog().getByText('Attachment', { exact: true }).click();
+      await choose(null, 'Choose photos', [jpg('marks.jpg'), jpg('turned.jpg')]);
+      await label('Photo 1 of 2').waitFor();
+      const tool = (name) => id(`media-preview.tool-${name}`).click();
+      const mark = (n) => page.getByTestId(`mark-bar.mark-${n}`);
+      const marked = (n, name) =>
+        page
+          .locator(`[data-testid="mark-bar.mark-${n}"][aria-label=${JSON.stringify(name)}]`)
+          .waitFor();
+      // Parts of the upright 3:4 photo, which has 24 px around it while a tool is on.
+      const at = async (x, y) => {
+        await page.waitForTimeout(150);
+        const box = await id('media-preview.stage').boundingBox();
+        const width = Math.min(box.width - 48, (box.height - 48) * 0.75);
+        const height = width / 0.75;
+        return [
+          box.x + (box.width - width) / 2 + x * width,
+          box.y + (box.height - height) / 2 + y * height,
+        ];
+      };
+      const drag = async (from, to) => {
+        const [a, b] = [await at(...from), await at(...to)];
+        await page.mouse.move(...a);
+        await page.mouse.down();
+        await page.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, { steps: 6 });
+        await page.mouse.move(...b, { steps: 6 });
+        await page.mouse.up();
+      };
+      const shots = async (name) => {
+        for (const colorScheme of ['dark', 'light']) {
+          await page.emulateMedia({ colorScheme });
+          for (const size of ['zoomed', 'narrow', 'wide']) {
+            await page.setViewportSize(VIEWPORTS[size]);
+            await page.waitForTimeout(400);
+            await shot(`${name}-${size}-${colorScheme}`);
+          }
+        }
+      };
+
+      // The photo is grey-blue, with red and green in the top corners, blue and yellow in the bottom
+      // ones (each a third by a quarter) and a white label with words in the middle.
+      await tool('draw');
+      await id('mark-bar.ink-blue').click();
+      await drag([0.1, 0.15], [0.4, 0.15]);
+      await marked(0, 'Drawing, 1 of 1');
+      await shots('marks-draw');
+      await tool('arrow');
+      await id('mark-bar.ink-white').click();
+      await drag([0.6, 0.4], [0.9, 0.1]);
+      await marked(1, 'Arrow, 2 of 2');
+      await shots('marks-arrow');
+      await tool('box');
+      await id('mark-bar.ink-black').click();
+      await drag([0.1, 0.6], [0.4, 0.9]);
+      await marked(2, 'Box, 3 of 3');
+      await shots('marks-box');
+      await tool('text');
+      await id('mark-text.input').fill('Torn here');
+      await shots('marks-text-editor');
+      await id('mark-text.done').click();
+      await marked(3, 'Text "Torn here", 4 of 4');
+      await id('mark-bar.ink-red').click();
+      await drag([0.5, 0.5], [0.75, 0.7]);
+      await tool('hide');
+      await drag([0.55, 0.85], [0.95, 0.95]);
+      await marked(4, 'Block, 5 of 5');
+      await shots('marks-hide');
+      await shot('marks-all');
+      // One press of Undo for each, and back.
+      for (let k = 0; k < 2; k += 1) await page.keyboard.press('Control+z');
+      await page.getByTestId('mark-bar.mark-4').waitFor({ state: 'detached' });
+      for (let k = 0; k < 2; k += 1) await page.keyboard.press('Control+y');
+      await marked(4, 'Block, 5 of 5');
+      // A tap chooses a mark; Esc leaves it, then the tool, and doesn't ask yet.
+      await page.mouse.click(...(await at(0.25, 0.15)));
+      await id('mark-bar.delete').waitFor();
+      for (let k = 0; k < 2; k += 1) await page.keyboard.press('Escape');
+      await page.getByTestId('mark-bar.delete').waitFor({ state: 'detached' });
+      assert.equal(await text('Discard changes?').count(), 0);
+
+      // The second photo with the keyboard only: a block over the words, then crop a quarter off
+      // the left and turn, then an arrow on the turned photo.
+      const press = async (testId, key = 'Enter') => {
+        await id(testId).focus();
+        await page.keyboard.press(key);
+      };
+      await press('media-preview.item-1');
+      await label('Photo 2 of 2').waitFor();
+      await press('media-preview.tool-hide');
+      await press('mark-bar.add');
+      await marked(0, 'Block, 1 of 1');
+      await id('media-preview.crop').click();
+      for (let k = 0; k < 5; k += 1) await id('crop-editor.more-left').click();
+      await id('crop-editor.rotate').click();
+      await shot('marks-crop');
+      await id('crop-editor.done').click();
+      await label('Photo 2 of 2, edited').waitFor();
+      await press('media-preview.tool-arrow');
+      await press('mark-bar.add');
+      await marked(1, 'Arrow, 2 of 2');
+      for (let k = 0; k < 5; k += 1) await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('Control+z');
+      await page.keyboard.press('Control+y');
+      await shot('marks-turned');
+      // Choose the block with Enter, change it, and take that back again.
+      await mark(0).focus();
+      await page.keyboard.press('Enter');
+      await id('mark-bar.size-wider').waitFor();
+      await page.keyboard.press('Shift+ArrowRight');
+      await page.keyboard.press('Delete');
+      await page.getByTestId('mark-bar.mark-1').waitFor({ state: 'detached' });
+      for (let k = 0; k < 2; k += 1) await page.keyboard.press('Control+z');
+      await marked(0, 'Block, 1 of 2');
+      await id('media-preview.add').click();
+      await gone();
+      await uploaded(before + 2);
+
+      /** Of a file: the colour at points (parts of it), and the lightest value inside a rectangle. */
+      const look = (bytes, points, [x, y, w, h], inset) =>
+        page.evaluate(
+          async ([list, spots, rect, edge]) => {
+            const bitmap = await createImageBitmap(new Blob([new Uint8Array(list)]));
+            const { width, height } = bitmap;
+            const c = Object.assign(document.createElement('canvas'), { width, height });
+            const g = c.getContext('2d');
+            g.drawImage(bitmap, 0, 0);
+            const left = Math.ceil(rect[0] * width) + edge;
+            const top = Math.ceil(rect[1] * height) + edge;
+            const right = Math.floor((rect[0] + rect[2]) * width) - edge;
+            const bottom = Math.floor((rect[1] + rect[3]) * height) - edge;
+            const { data } = g.getImageData(left, top, right - left, bottom - top);
+            let lightest = 0;
+            for (let k = 0; k < data.length; k += 1)
+              if (k % 4 !== 3) lightest = Math.max(lightest, data[k]);
+            return {
+              size: [width, height],
+              pixels: data.length / 4,
+              lightest,
+              colors: spots.map(([px, py]) => [
+                ...g.getImageData(Math.round(px * width), Math.round(py * height), 1, 1).data,
+              ]),
+            };
+          },
+          [Array.from(bytes), points, [x, y, w, h], inset],
+        );
+      const same = (color, hex, what) => {
+        const wanted = [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
+        assert.ok(
+          wanted.every((v, k) => Math.abs(v - color[k]) < 30),
+          `${what}: ${color.slice(0, 3)}, not ${wanted}`,
+        );
+      };
+      // The thumbnails on the server: after a reload the page has no copies of its own.
+      await page.reload();
+      await id('task.attachments-header').waitFor();
+      const thumb = async (n) => {
+        const src = await tiles
+          .nth(n)
+          .locator('img[src^="http"]')
+          .first()
+          .getAttribute('src', { timeout: 60_000 });
+        return (await context.request.get(src)).body();
+      };
+      const POINTS = [
+        [0.25, 0.15],
+        [0.75, 0.25],
+        [0.1, 0.75],
+        [0.25, 0.85],
+        [0.05, 0.05],
+      ];
+      const HIDDEN = [0.55, 0.85, 0.4, 0.1];
+      // JPEG keeps colour in squares of 16 pixels, so the edge of the block shines that far into it.
+      // What was under it can't: the picture was made without it.
+      const file = await look((await stored(before)).bytes, POINTS, HIDDEN, 16);
+      assert.deepEqual(file.size, [1200, 1600]);
+      const little = await look(await thumb(before), POINTS, HIDDEN, 16);
+      console.log(
+        `     under Hide: lightest ${file.lightest} of ${file.pixels} px, thumbnail ${little.lightest} of ${little.pixels} px`,
+      );
+      for (const [name, got] of Object.entries({ file, little })) {
+        same(got.colors[0], '#0062c4', `${name}: the drawn line`);
+        same(got.colors[1], '#ffffff', `${name}: the arrow`);
+        // One or two pixels wide in the thumbnail, mixed with its edge.
+        if (name === 'file') same(got.colors[2], '#000000', `${name}: the box`);
+        same(got.colors[3], '#145ac8', `${name}: inside the box`);
+        same(got.colors[4], '#c8281e', `${name}: beside the marks`);
+        assert.ok(got.lightest <= 6, `${name}: ${got.lightest} under the block`);
+      }
+      // The words: the edge of the letters is white, and nothing else there is.
+      const letters = await look((await stored(before)).bytes, [], [0.6, 0.65, 0.3, 0.1], 0);
+      assert.ok(letters.lightest > 240, 'the edge of the letters is white');
+
+      // Turned: the block is on the label, and nothing of its words is left under it.
+      const MET = [0.455, 0.0667, 0.09, 0.5333];
+      // The arrow: five steps of 3% to the right, and as the second mark 5% of the height lower.
+      const turned = await look((await stored(before + 1)).bytes, [[0.678, 0.55]], MET, 16);
+      assert.deepEqual(turned.size, [1600, 900]);
+      assert.ok(turned.lightest <= 6, `turned: ${turned.lightest} under the block`);
+      same(turned.colors[0], '#e0281a', 'the arrow put on the turned photo');
+      const small = await look(await thumb(before + 1), [], MET, 16);
+      console.log(
+        `     turned: lightest ${turned.lightest} of ${turned.pixels} px, thumbnail ${small.lightest} of ${small.pixels} px`,
+      );
+      assert.ok(small.lightest <= 6, `turned thumbnail: ${small.lightest} under the block`);
+      await shot('marks-in-task');
+      writeFileSync(path.join(out, 'marks-file.jpg'), (await stored(before)).bytes);
+      writeFileSync(path.join(out, 'marks-file-turned.jpg'), (await stored(before + 1)).bytes);
+      writeFileSync(path.join(out, 'marks-thumb.jpg'), await thumb(before));
+
+      await page.goBack();
+      await card('Beta renamed').click();
+      await id('task.attachments-header').waitFor();
+    },
+  );
   await step('files pasted and dragged in: photos open the preview (KD-87)', async () => {
     const TILES =
       '[data-testid^="task.attachment-"]:not([data-testid$="-add"], [data-testid$="-error"])';

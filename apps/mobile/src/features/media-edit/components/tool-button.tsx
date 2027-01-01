@@ -14,6 +14,7 @@ export function ToolButton({
   onPress,
   disabled = false,
   selected,
+  compact = false,
   testID,
 }: {
   icon: LucideIcon;
@@ -21,6 +22,7 @@ export function ToolButton({
   onPress(): void;
   disabled?: boolean;
   selected?: boolean;
+  compact?: boolean;
   testID: string;
 }) {
   const tone = selected ? 'text-primary' : 'text-foreground';
@@ -30,7 +32,9 @@ export function ToolButton({
       onPress={onPress}
       disabled={disabled}
       className={cn(
-        'min-h-14 min-w-20 items-center justify-center gap-1 rounded-control px-3 py-1 active:bg-accent',
+        'min-h-14 items-center justify-center gap-1 rounded-control py-1 active:bg-accent',
+        // All six tools of the preview fit next to each other on a phone.
+        compact ? 'min-w-[54px] grow px-1.5' : 'min-w-20 px-3',
         selected && 'bg-primary-tint',
         disabled && 'opacity-40',
       )}
@@ -47,13 +51,21 @@ export function ToolButton({
 }
 
 /** A row of tools that scrolls sideways when it doesn't fit (200% text, small phones). */
-export function ToolRow({ label, children }: { label?: string; children: React.ReactNode }) {
+export function ToolRow({
+  label,
+  gap = 8,
+  children,
+}: {
+  label?: string;
+  gap?: number;
+  children: React.ReactNode;
+}) {
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
       style={{ flexGrow: 0 }}
-      contentContainerStyle={{ flexGrow: 1, alignItems: 'center', gap: 8, paddingHorizontal: 8 }}
+      contentContainerStyle={{ flexGrow: 1, alignItems: 'center', gap, paddingHorizontal: 8 }}
       accessibilityLabel={label}
     >
       {children}

@@ -1,6 +1,6 @@
 # KD-87 · Photos, videos and voice notes: look and edit before adding
 
-**Task:** KD-87 · **Status:** Approved, slices 1 and 2 built · **Started:** 2026-12-26 · **PR:** [#78](https://github.com/karanshah229/karyavali/pull/78) · **Approved:** 2026-12-31
+**Task:** KD-87 · **Status:** Approved, slices 1 to 3 built (3 waits for its trial on the phone) · **Started:** 2026-12-26 · **PR:** [#78](https://github.com/karanshah229/karyavali/pull/78) · **Approved:** 2026-12-31
 
 Choosing a photo or video opens it full screen first, with the tools in a bar at the top and one "Add" button. Voice
 notes are recorded, listened to and then added. Photos can go out over the air; voice notes and videos on the phone need
@@ -183,6 +183,18 @@ work in progress, so "Update ready" (KD-67) doesn't interrupt it.
 
 **The risk in slice 3.** `react-native-svg` leaves the photo out of the export, without an error, if it is no longer in
 memory. The slice starts with a trial on the Pixel, and the app checks the result before adding it.
+
+**As built (slice 3, 2027-01-01).** What its source (15.16.0) says about `toDataURL` on Android:
+
+| Found | What the app does |
+|---|---|
+| It gives a PNG in base64, made on the main thread. For a photo that is a few MB; for 12 megapixels it would be tens of MB | Marks are drawn on the picture in its saved size, at most about 3 megapixels |
+| The photo is left out, without an error, when it is not in memory | A missing photo leaves see-through pixels: the result is refused. A see-through photo is compared with the marks drawn alone |
+| It only draws what Android really puts on screen | A drawing of 4 dp, under all screens, in the root layout; 20 seconds at most, counted only while the app is open |
+| Android's image cache may halve pictures longer than 2048 px (from memory, not checked) | Long pictures are handed over in parts of 2000 px |
+| Text is set letter by letter, which breaks Hindi | Each line is set as a whole (`inlineSize`) |
+
+All of it is in `data/print-marks.ts`: `printMarks(picture, edit, seeThrough)` gives a new picture of the same size, or fails. If the trial shows that it stutters or takes too much memory, `react-native-view-shot` replaces that one file (it writes a JPEG file, without base64), with the Android build of slice 4. Browsers draw on a canvas (`print-marks.web.ts`).
 
 ### Making everything smaller before the upload
 
@@ -400,7 +412,7 @@ Filled in on approval; each line is also added to features/decisions-log.md.
 |---|---|---|---|---|
 | 1 | Photo preview, crop and rotate; smaller photos everywhere | Built, not released | | Browser tests pass; the phone is still to be checked |
 | 2 | Paste and drag on the web | Built, PR pending, not released | | Browser tests pass in Chrome; Safari, Firefox and a Mac are not checked |
-| 3 | | To do | | |
+| 3 | Draw, Arrow, Box, Text, Hide | Built, PR pending, not released | | Saving on a phone is not tried yet: `kd87-draw` and the hybrid `kd87-draw-12mp` on the Pixel |
 | 4 | | To do | | |
 | 5 | | To do | | |
 | 6 | | To do | | |
@@ -409,7 +421,7 @@ Filled in on approval; each line is also added to features/decisions-log.md.
 
 ## 10. Not verified yet
 
-- Saving marks with `react-native-svg` on Android (trial in slice 3).
+- Saving marks with `react-native-svg` on Android: built, the trial on the Pixel is still to come.
 - That `expo-audio`, `expo-video` and the video module build together with this app on React Native 0.88. The versions fit on
   paper; nothing was built.
 - How long a phone takes to make a video smaller, how much larger the app gets, and real file sizes. The sizes above are

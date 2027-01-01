@@ -1084,6 +1084,27 @@ export const TestIds = {
     add: 'media-preview.add',
     discard: 'media-preview.discard',
     removeConfirm: 'media-preview.remove-confirm',
+    /** Draw, Arrow, Box, Text and Hide (KD-87 slice 3). */
+    tool: (tool: string) => `media-preview.tool-${tool}`,
+    stage: 'media-preview.stage',
+  },
+  markBar: {
+    ink: (ink: string) => `mark-bar.ink-${ink}`,
+    width: (width: string) => `mark-bar.width-${width}`,
+    add: 'mark-bar.add',
+    delete: 'mark-bar.delete',
+    move: (way: string) => `mark-bar.move-${way}`,
+    size: (change: string) => `mark-bar.size-${change}`,
+    turn: 'mark-bar.turn',
+    editText: 'mark-bar.edit-text',
+    /** On the photo: a mark, by its place in the list. */
+    mark: (index: number) => `mark-bar.mark-${index}`,
+  },
+  markText: {
+    screen: 'mark-text.screen',
+    close: 'mark-text.close',
+    done: 'mark-text.done',
+    input: 'mark-text.input',
   },
   cropEditor: {
     screen: 'crop-editor.screen',

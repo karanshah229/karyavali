@@ -4,7 +4,7 @@ import { de } from './strings.de';
 import { fr } from './strings.fr';
 import { hi } from './strings.hi';
 
-/** KD-87: the photo preview before adding, and its crop editor. */
+/** KD-87: the photo preview before adding, its crop editor and its drawing tools. */
 const en = {
   title: 'Photo',
   counter: '{n} of {m}',
@@ -41,6 +41,72 @@ const en = {
     top: 'Cut less at the top',
     right: 'Cut less on the right',
     bottom: 'Cut less at the bottom',
+  },
+  toolNames: {
+    draw: 'Draw',
+    arrow: 'Arrow',
+    box: 'Box',
+    text: 'Text',
+    hide: 'Hide',
+  },
+  markNames: {
+    draw: 'Drawing',
+    arrow: 'Arrow',
+    box: 'Box',
+    text: 'Text',
+    hide: 'Block',
+  },
+  addMark: {
+    arrow: 'Add arrow',
+    box: 'Add box',
+    text: 'Add text',
+    hide: 'Add block',
+  },
+  deleteMark: {
+    draw: 'Delete drawing',
+    arrow: 'Delete arrow',
+    box: 'Delete box',
+    text: 'Delete text',
+    hide: 'Delete block',
+  },
+  inks: {
+    red: 'Red',
+    yellow: 'Yellow',
+    blue: 'Blue',
+    white: 'White',
+    black: 'Black',
+  },
+  widths: {
+    thin: 'Thin line',
+    medium: 'Medium line',
+    thick: 'Thick line',
+  },
+  move: {
+    left: 'Move left',
+    up: 'Move up',
+    down: 'Move down',
+    right: 'Move right',
+  },
+  size: {
+    narrower: 'Narrower',
+    wider: 'Wider',
+    lower: 'Less tall',
+    taller: 'Taller',
+    smaller: 'Smaller',
+    larger: 'Larger',
+    shorter: 'Shorter',
+    longer: 'Longer',
+  },
+  marks: {
+    look: 'Colour and width',
+    actions: 'Change the mark',
+    nOf: '{mark}, {n} of {m}',
+    textOf: 'Text "{text}", {n} of {m}',
+    turnArrow: 'Turn arrow',
+    editText: 'Edit text',
+    textLabel: 'Text on the photo',
+    textHint: 'Up to 200 characters',
+    textCount: '{n} of {m}',
   },
   discard: {
     title: 'Discard changes?',

@@ -12,7 +12,7 @@ export type { Change, Format, Written };
  */
 export type Raster = Size & { canvas: HTMLCanvasElement };
 
-function canvasOf({ width, height }: Size) {
+export function canvasOf({ width, height }: Size) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;

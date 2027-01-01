@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react-native';
 import * as React from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { Button } from '@/components/ui/button';
@@ -20,10 +20,13 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { fmt } from '@/i18n';
 
+import { MarksLayer } from './marks-layer';
+import { fitPhoto } from './photo-stage';
+import { REACH } from './stage-margins';
 import { BarButton, ToolButton, ToolRow } from './tool-button';
 import { cutAt, grabAt, SIDES, stepSide, turnedAspect } from '../domain/crop';
 import { cropReducer, croppedEdit, currentLook, startCrop } from '../domain/crop-session';
-import { sameRect, type Edit } from '../domain/edits';
+import { marksOf, sameRect, WHOLE, type Edit } from '../domain/edits';
 import { useMediaKeys } from '../hooks/use-media-keys';
 import { ME } from '../strings';
 
@@ -40,15 +43,6 @@ type Props = {
 };
 
 const IDS = TestIds.cropEditor;
-/** Room around the photo, so that a corner at its edge can still be taken hold of. */
-const MARGIN = 24;
-/**
- * At the sides phones need more: Android keeps the outer 30 dp (40 at most) for its "swipe to go
- * back", and a corner dragged inwards from there would close the editor.
- */
-const SIDE_MARGIN = Platform.OS === 'web' ? MARGIN : 48;
-/** Half of the 48 dp square around a corner that takes hold of it. */
-const REACH = 24;
 const SHADE = 'rgba(0,0,0,0.55)';
 const LINE = 'rgba(255,255,255,0.7)';
 const SHAPES = [
@@ -75,13 +69,7 @@ export function CropEditor(props: Props) {
   });
 
   // The photo as large as it fits, centred.
-  const width = Math.max(
-    0,
-    Math.min(stage.width - 2 * SIDE_MARGIN, (stage.height - 2 * MARGIN) * viewAspect),
-  );
-  const height = width / viewAspect;
-  const left = (stage.width - width) / 2;
-  const top = (stage.height - height) / 2;
+  const { left, top, width, height } = fitPhoto(stage, viewAspect, true);
   const frame = {
     x: left + rect.x * width,
     y: top + rect.y * height,
@@ -117,7 +105,10 @@ export function CropEditor(props: Props) {
           disabled={session.looks.length < 2}
           testID={IDS.undo}
         />
-        <Button testID={IDS.done} onPress={() => props.onDone(croppedEdit(session))}>
+        <Button
+          testID={IDS.done}
+          onPress={() => props.onDone({ ...props.edit, ...croppedEdit(session) })}
+        >
           <Icon as={Check} size="md" className="text-primary-foreground" />
           <Text>{ME.done}</Text>
         </Button>
@@ -137,6 +128,8 @@ export function CropEditor(props: Props) {
             placeholder={props.placeholder ? { uri: props.placeholder } : null}
             contentFit="fill"
             placeholderContentFit="fill"
+            // Or the browser drags the picture away instead of the frame.
+            draggable={false}
             accessible
             accessibilityLabel={ME.frame}
             style={{
@@ -147,6 +140,12 @@ export function CropEditor(props: Props) {
               height: sideways ? width : height,
               transform: [{ rotate: `${look.turns * 90}deg` }],
             }}
+          />
+          <MarksLayer
+            marks={marksOf(props.edit)}
+            place={{ crop: WHOLE, turns: look.turns, width, height }}
+            left={left}
+            top={top}
           />
           <View style={StyleSheet.absoluteFill} pointerEvents="none">
             <Shade style={{ left: 0, right: 0, top: 0, height: frame.y }} />

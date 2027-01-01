@@ -12,6 +12,7 @@ import {
   type Raster,
   type Written,
 } from './engine';
+import { printMarks } from './print-marks';
 import {
   budgetFor,
   JPEG_QUALITIES,
@@ -26,7 +27,7 @@ import {
   type Size,
 } from '../domain/compression';
 import { cropPixels } from '../domain/crop';
-import { NO_EDIT, sameEdit, type Edit } from '../domain/edits';
+import { marksOf, NO_EDIT, sameEdit, sameRect, WHOLE, type Edit } from '../domain/edits';
 import {
   inspectImage,
   sniffImage,
@@ -62,7 +63,10 @@ export async function pictureKind(uri: string): Promise<ImageKind | null> {
   return sniffImage(await readHead(uri, 16));
 }
 
-/** The upright picture with its edits, in the size it will have. Free it with `releaseRaster`. */
+/**
+ * The upright picture, cropped and turned, in the size it will have; its marks come later. Free it
+ * with `releaseRaster`.
+ */
 async function render(source: PhotoSource, edit: Edit, info: ImageInfo | null): Promise<Raster> {
   const known =
     info?.width && info.height
@@ -70,7 +74,7 @@ async function render(source: PhotoSource, edit: Edit, info: ImageInfo | null): 
       : source.width && source.height
         ? { width: source.width, height: source.height }
         : null;
-  const cropped = !sameEdit({ ...edit, turns: 0 }, NO_EDIT);
+  const cropped = !sameRect(edit.crop, WHOLE);
   const target = known ? uploadSize(known) : null;
   // A crop needs more of the original, to stay sharp.
   const edge = target && !cropped ? Math.max(target.width, target.height) : MAX_LONG_EDGE;
@@ -160,18 +164,27 @@ export async function compressPhoto(
     const { bytes, size } = original!;
     return { ...size, uri: await writeBytes(bytes, mime), mime, bytes: bytes.length };
   };
-  const picture = await render(source, edit, info);
+  let picture = await render(source, edit, info);
   try {
+    let seeThrough: boolean | null = null;
+    const looksThrough = async () =>
+      (seeThrough ??= info?.kind !== 'jpeg' && (await rasterHasAlpha(picture)));
+    if (marksOf(edit).length > 0) {
+      // Everything below, the thumbnail too, is made from the picture with its marks.
+      const marked = await printMarks(picture, edit, await looksThrough());
+      releaseRaster(picture);
+      picture = marked;
+    }
     let main: Main;
     if (original && info?.kind === 'jpeg' && original.bytes.length <= SMALL_JPEG_BYTES)
       main = await keepOriginal();
     else {
-      const seeThrough = info?.kind !== 'jpeg' && (await rasterHasAlpha(picture));
-      const made = seeThrough ? await png(picture) : await jpeg(picture);
+      const keepPng = await looksThrough();
+      const made = keepPng ? await png(picture) : await jpeg(picture);
       if (original && original.bytes.length <= made.bytes) {
         discard(made.uri);
         main = await keepOriginal();
-      } else main = { ...made, mime: seeThrough ? 'image/png' : 'image/jpeg' };
+      } else main = { ...made, mime: keepPng ? 'image/png' : 'image/jpeg' };
     }
     return { ...main, thumbUri: await thumbnail(picture) };
   } finally {
@@ -209,7 +222,7 @@ export async function previewThumb(uri: string): Promise<Written> {
   }
 }
 
-/** The photo with its edits, as it will look in the task. */
+/** The photo cropped and turned, as it will look in the task; its marks are drawn over it. */
 export async function previewEdit(source: PhotoSource, edit: Edit): Promise<Written> {
   const picture = await render(source, edit, null);
   try {

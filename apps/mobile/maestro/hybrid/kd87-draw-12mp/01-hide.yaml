@@ -1,0 +1,79 @@
+# Called by hybrid.mjs, which has put the 12-megapixel test photo in the gallery.
+appId: com.karyavali.app
+---
+- runFlow: ../../subflows/as-user-1.yaml
+- runFlow:
+    file: ../../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Large ${RUN}'
+      # Every single-letter prefix + RUNKEY is taken by another flow in the same run.
+      KEY: '${"QY" + RUNKEY.substring(0, 3)}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Send the parcel ${RUN}'
+- runFlow: ../../subflows/m1/close-quick-add.yaml
+- runFlow:
+    file: ../../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Send the parcel ${RUN}'
+
+# Add details > Attachment > Choose photos.
+- scrollUntilVisible:
+    element:
+      id: 'task.add-details'
+    direction: DOWN
+- tapOn:
+    id: 'task.add-details'
+- scrollUntilVisible:
+    element:
+      text: 'Attachment'
+    direction: DOWN
+- tapOn: 'Attachment'
+- extendedWaitUntil:
+    visible:
+      id: 'task.attachment-add-photos'
+    timeout: 10000
+- tapOn:
+    id: 'task.attachment-add-photos'
+- runFlow: ../../subflows/media/choose-photo.yaml
+- extendedWaitUntil:
+    visible:
+      id: 'media-preview.tool-hide'
+      enabled: true
+    timeout: 30000
+# The block covers the pink bar in the middle of the test photo.
+- tapOn:
+    id: 'media-preview.tool-hide'
+- tapOn:
+    id: 'mark-bar.add'
+- assertVisible: 'Block, 1 of 1'
+- takeScreenshot: kd87-12mp-1-preview
+- tapOn:
+    id: 'media-preview.add'
+- extendedWaitUntil:
+    notVisible:
+      id: 'media-preview.screen'
+    timeout: 10000
+# "{name} couldn't be prepared." shows here when the photo or its marks could not be saved.
+- extendedWaitUntil:
+    visible:
+      id: 'task.attachments-header'
+      text: 'Attachments · 1'
+    timeout: 60000
+- assertNotVisible: ".*couldn't be prepared.*"
+- takeScreenshot: kd87-12mp-2-in-task
+# It opens once it is uploaded.
+- extendedWaitUntil:
+    notVisible: '.*(Uploading|Waiting).*'
+    timeout: 90000
+- tapOn: 'Photo .*'
+- extendedWaitUntil:
+    visible:
+      id: 'viewer.photo'
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: kd87-12mp-3-opened
