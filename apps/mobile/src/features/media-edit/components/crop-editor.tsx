@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react-native';
 import * as React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { Button } from '@/components/ui/button';
@@ -42,6 +42,11 @@ type Props = {
 const IDS = TestIds.cropEditor;
 /** Room around the photo, so that a corner at its edge can still be taken hold of. */
 const MARGIN = 24;
+/**
+ * At the sides phones need more: Android keeps the outer 30 dp (40 at most) for its "swipe to go
+ * back", and a corner dragged inwards from there would close the editor.
+ */
+const SIDE_MARGIN = Platform.OS === 'web' ? MARGIN : 48;
 /** Half of the 48 dp square around a corner that takes hold of it. */
 const REACH = 24;
 const SHADE = 'rgba(0,0,0,0.55)';
@@ -72,7 +77,7 @@ export function CropEditor(props: Props) {
   // The photo as large as it fits, centred.
   const width = Math.max(
     0,
-    Math.min(stage.width - 2 * MARGIN, (stage.height - 2 * MARGIN) * viewAspect),
+    Math.min(stage.width - 2 * SIDE_MARGIN, (stage.height - 2 * MARGIN) * viewAspect),
   );
   const height = width / viewAspect;
   const left = (stage.width - width) / 2;
