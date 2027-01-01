@@ -14,7 +14,7 @@ const en = {
   more: 'More',
   markAllRead: 'Mark all as read',
   filter: { all: 'All', mentions: 'Mentions', label: 'Show' },
-  notificationsOff: "Notifications are off. You'll only see updates here.",
+  notificationsOff: 'Notifications are off',
   turnOn: 'Turn on',
   dismissLabel: 'Hide for 30 days',
   newUpdates: 'New updates',
@@ -22,8 +22,12 @@ const en = {
   loading: 'Loading Inbox',
   stillLoading: 'Still loading…',
   emptyAll: {
-    title: "You're all caught up",
+    title: 'Nothing here yet',
     body: 'Assignments, mentions and comments on your tasks show up here.',
+  },
+  cantLoad: {
+    title: "Can't load your Inbox yet",
+    body: 'Check your internet connection. It opens by itself once it loads.',
   },
   emptyMentions: {
     title: 'No mentions yet',

@@ -1,5 +1,5 @@
 import { clockLabel, digestMetaLine } from './digest-line';
-import { rowExcerpt, systemIcon, targetOf, type InboxDoc } from './inbox-view';
+import { rowExcerpt, rowPicture, targetOf, type InboxDoc } from './inbox-view';
 
 describe('daily summary Inbox row (12A.15)', () => {
   it('formats the time in 12 or 24 hours', () => {
@@ -30,7 +30,7 @@ describe('daily summary Inbox row (12A.15)', () => {
   });
 
   it('shows a sun tile and the plain excerpt', () => {
-    expect(systemIcon({ type: 'daily_summary' })).toBe('sun');
+    expect(rowPicture(row({}))).toEqual({ actorId: null, icon: 'sun' });
     expect(rowExcerpt(row({}), { nameOf: () => '', formatTime: () => '' })).toBe(
       'Overdue: Pay rent\nToday: Buy router',
     );

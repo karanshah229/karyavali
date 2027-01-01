@@ -281,6 +281,11 @@ put back to Board in step 36), J18 Fields, J20 Rules, J21 New rule, I1 Inbox, P7
 Import and export, P9 Groups, J22 Templates. Attachments, the photo preview (KD-87), the viewer and push need data or another
 app and are covered by the hybrids, not the tour.
 
+Steps 39, 391 and 392 (KD-104) show a filled Inbox: before step 39 the tour writes sample rows into
+the Inbox of user 4 (`scripts/test-tools/inbox.mjs`) and deletes them at the end. That needs
+Application Default Credentials for karyavali-dev and `npm ci` in `functions/`; without them the tour
+says so and shows the rows that are there.
+
 Steps 041–043 (KD-1; they sort between 04 and 05) are O6 First-time setup. The contacts and
 notifications slides show on every run, because the app data is cleared; the language slide, like "Your
 profile", only while user 4 is new. Step 54 is P14 Language, which has the same list of languages.

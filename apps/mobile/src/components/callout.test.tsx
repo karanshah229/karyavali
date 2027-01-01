@@ -4,6 +4,14 @@ import * as React from 'react';
 
 import { Callout } from './callout';
 
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: jest.fn(() => ({ width: 390, height: 800, scale: 1, fontScale: 1 })),
+}));
+const useWindowDimensions = (
+  jest.requireMock('react-native/Libraries/Utilities/useWindowDimensions') as { default: jest.Mock }
+).default;
+
 describe('Callout', () => {
   it('shows the text, a text action and a labelled dismiss X', async () => {
     const onTurnOn = jest.fn();
@@ -27,6 +35,25 @@ describe('Callout', () => {
     expect(x.props.accessibilityLabel).toBe('Dismiss');
     await fireEvent.press(x);
     expect(onDismiss).toHaveBeenCalled();
+  });
+
+  it('compact: the action sits beside the text, and under it at large text', async () => {
+    const card = (
+      <Callout
+        testID="c"
+        compact
+        actions={[{ label: 'Turn on', testID: 'on', onPress: jest.fn() }]}
+      >
+        Notifications are off
+      </Callout>
+    );
+    const view = await render(card);
+    expect(screen.getByTestId('c').props.className).toContain('items-center');
+    useWindowDimensions.mockReturnValue({ width: 390, height: 800, scale: 1, fontScale: 2 });
+    await view.rerender(React.cloneElement(card, { icon: BellOff }));
+    expect(screen.getByTestId('c').props.className).toContain('items-start');
+    expect(screen.getByTestId('on')).toBeTruthy();
+    useWindowDimensions.mockReturnValue({ width: 390, height: 800, scale: 1, fontScale: 1 });
   });
 
   it('a title is a heading; the body under it is muted', async () => {

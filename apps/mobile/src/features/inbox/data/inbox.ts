@@ -81,6 +81,9 @@ const mapRow = (d: { id: string; data(): DocumentData }, meta: { pending: boolea
 /**
  * One filter of the Inbox, newest first, `pages` × 50 rows (12.3: the next page loads on
  * scroll). Keeps showing the previous rows while a bigger page attaches (no flash).
+ *
+ * `loading` also while nothing is stored here and the server has not answered (KD-66). After that,
+ * no rows without `answered` means "could not load", not "nothing there" (KD-104).
  */
 export function useInbox(
   filter: InboxFilter,
@@ -103,15 +106,17 @@ export function useInbox(
   );
   // Last answered rows of this filter (state derived during render, no ref reads).
   const [kept, setKept] = React.useState<{ filter: InboxFilter; data: InboxDoc[] } | null>(null);
-  if (!state.loading && (kept?.data !== state.data || kept.filter !== filter))
+  const waiting = state.loading || !!state.unconfirmed;
+  if (!waiting && (kept?.data !== state.data || kept.filter !== filter))
     setKept({ filter, data: state.data });
   const previous = kept?.filter === filter ? kept.data : null;
-  const data = state.loading && previous ? previous : state.data;
+  const data = waiting && previous ? previous : state.data;
   return {
     data,
-    loading: state.loading && !previous,
+    loading: waiting && !previous,
     error: state.error,
-    hasMore: !state.loading && state.data.length >= size,
+    answered: !waiting && !!state.answered,
+    hasMore: !waiting && state.data.length >= size,
   };
 }
 
