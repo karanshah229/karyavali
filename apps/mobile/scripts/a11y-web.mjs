@@ -18,6 +18,7 @@ import path from 'node:path';
 
 import { AxeBuilder } from '@axe-core/playwright';
 
+import { dragFiles } from './test-tools/drag.mjs';
 import { fillInbox, FIRST_SAMPLE_ROW } from './test-tools/inbox.mjs';
 import {
   failInbox,
@@ -157,6 +158,17 @@ const filledInbox = async (page) => {
   // The browser remembers the filter of the screen before.
   await page.getByTestId('inbox.filter-all').filter({ visible: true }).click();
   await page.getByTestId(FIRST_SAMPLE_ROW).filter({ visible: true }).waitFor();
+};
+
+/** KD-87: a file dragged over the task or its comment field. It leaves again before the next screen. */
+const dragging = (testId) => async (page) => {
+  await openTask(page);
+  const visible = (id) => page.getByTestId(id).filter({ visible: true });
+  await visible('task.activity-comments').click();
+  const drag = await dragFiles(page, [path.join(mobileRoot, 'assets/images/icon.png')]);
+  await drag.over(visible(testId));
+  await visible('task.attachments-drop').waitFor();
+  page.kv.after = () => drag.cancel();
 };
 
 const SCREENS = {
@@ -357,6 +369,9 @@ const SCREENS = {
     await page.getByTestId('media-preview.crop').click();
     await page.getByTestId('crop-editor.screen').waitFor();
   }),
+  // KD-87: where a dragged file can be dropped.
+  'drop-task': dragging('task.screen'),
+  'drop-comment': dragging('composer.field'),
   // Last: these put the account back into first-time setup until the round ends.
   'setup-language': setup('language'),
   'setup-notifications': setup('notifications'),
@@ -452,6 +467,8 @@ try {
       failures.push(`${screen} (${theme}, ${size}): ${error.message.split('\n')[0]}`);
       await page.screenshot({ path: path.join(out, `FAILED-${screen}-${theme}-${size}.png`) });
     }
+    await page.kv?.after?.();
+    if (page.kv) page.kv.after = undefined;
   };
   if (Object.keys(FAILING).some(wants)) {
     const other = await browser.newContext({ viewport: VIEWPORTS.wide, locale: 'en-GB' });

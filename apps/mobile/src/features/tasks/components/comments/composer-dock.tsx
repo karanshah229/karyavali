@@ -44,6 +44,8 @@ type Props = {
   scrollRef: React.RefObject<DetailScrollRef | null>;
   /** The comment composer while the Comments tab is selected; null pins nothing. */
   composer: React.ReactNode | null;
+  /** Over the scrolling part only, not the composer (where files are dropped, KD-87). */
+  overlay?: React.ReactNode;
   /** Content padding (the bottom padding is set here). */
   contentContainerStyle: StyleProp<ViewStyle>;
   children: React.ReactNode;
@@ -74,6 +76,7 @@ function measure(node: ViewNode | null): Promise<Box | null> {
 export function DetailScrollWithComposer({
   scrollRef,
   composer,
+  overlay,
   contentContainerStyle,
   children,
 }: Props) {
@@ -218,6 +221,7 @@ export function DetailScrollWithComposer({
         >
           {children}
         </KeyboardAwareScrollView>
+        {overlay}
       </View>
       {docked ? (
         // Closed: above the bottom safe area. Open: the keyboard covers the inset, so the offset

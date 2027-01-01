@@ -10,11 +10,11 @@ import type { TaskDoc } from '@/data/types';
 import { fmt } from '@/i18n';
 
 import { AttachmentTile } from './attachment-tile';
-import { useAttachmentPicker } from './use-attachment-picker';
 import { AS } from '../../attachment-strings';
 import { anyWaiting, gridSlice, tileSize, tileState } from '../../domain/attachments';
 import { OptionMenu, type MenuHandle } from '../option-menu';
 
+import type { AttachmentPicker } from './use-attachment-picker';
 import type { AttachmentsController } from './use-attachments-controller';
 import type { PickSource } from '../../data/attachment-files';
 
@@ -23,6 +23,8 @@ const GAP = 8;
 type Props = {
   task: TaskDoc;
   controller: AttachmentsController;
+  /** The task's own: pasted and dropped files go through it too (KD-87). */
+  picker: AttachmentPicker;
   /** Owners and Members on a live task: the Add tile (12.1). */
   canAdd: boolean;
   /**
@@ -40,12 +42,18 @@ type Props = {
  * Shown while any attachment exists or while "Add details" → "Attachment" is being picked: no
  * attachments and nothing being added hides it, also after the last one is deleted (F-4d xi).
  */
-export function AttachmentsSection({ task, controller, canAdd, adding, onAddingChange }: Props) {
+export function AttachmentsSection({
+  task,
+  controller,
+  picker,
+  canAdd,
+  adding,
+  onAddingChange,
+}: Props) {
   const [width, setWidth] = React.useState(0);
   const [expanded, setExpanded] = React.useState(false);
   const [missing, setMissing] = React.useState<Record<string, boolean>>({});
   const addMenu = React.useRef<MenuHandle>(null);
-  const picker = useAttachmentPicker();
   const wasAdding = React.useRef(adding);
   const count = controller.attachments.length;
 

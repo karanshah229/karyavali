@@ -46,6 +46,12 @@ export const fr: Translation<AttachmentStrings> = {
     invalid: '{name} ne peut pas être joint.',
     failed: "{name} n'a pas pu être préparé.",
     tooMany: "Jusqu'à 4 fichiers par commentaire.",
+    tooManyAtOnce: "Jusqu'à {n} fichiers à la fois.",
+  },
+  drop: {
+    task: 'Déposer pour ajouter à la tâche',
+    comment: 'Déposer pour ajouter au commentaire',
+    commentAdded: 'Ajouté au commentaire',
   },
   preparing: 'Préparation…',
   deleteDialog: {

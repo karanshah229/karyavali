@@ -1422,7 +1422,7 @@ In place. On focus the box shows its formatting bar inside, at the top: "Bold", 
 
 KD-11 (2026-12-18): "Heading" opens a row "H1" · "H2" · "H3" · "H4" (read "Heading 1"…"Heading 4"; the current line's level is selected; choosing it again removes the heading; the row closes after a choice). Markdown read (decisions-log 2026-12-18 KD-11): headings H1–H4, bold, italic, strikethrough, inline code, code blocks, quotes, lists nested 3 levels, task items (shown, not ticked), [text](url) links, rules. Web: the box grows with the text, from about 8 lines up to 60 % of the window on wide windows (narrow windows as on phones), then scrolls; Ctrl+Enter / Cmd+Enter = Done (Enter stays a new line); Ctrl+Z / Cmd+Z undoes typing and the bar's changes.
 
-KD-8 (2026-12-18): pasting an image or file (with no text next to it) adds it to Attachments and writes nothing into the notes; a footnote under the box says "Added to Attachments", or the attachment error lines ("{name} is over 10 MB."). Pasted formatted text becomes markdown. Phones: while the clipboard holds an image the bar shows a "Paste image" button (clipboard icon) before "Done". Not in a new task before it is written. testIDs: `editor.heading-levels`, `editor.heading-level-{1..4}`, `editor.paste-image`, `editor.paste-note`.
+KD-8 (2026-12-18): pasting an image or file (with no text next to it) adds it to Attachments and writes nothing into the notes (in browsers photos open the preview first, T24, and the notes go on where they were once it closes); a footnote under the box says "Added to Attachments", or the attachment error lines ("{name} is over 10 MB."). Pasted formatted text becomes markdown. Phones: while the clipboard holds an image the bar shows a "Paste image" button (clipboard icon) before "Done". Not in a new task before it is written. testIDs: `editor.heading-levels`, `editor.heading-level-{1..4}`, `editor.paste-image`, `editor.paste-note`.
 
 ### X1 Search
 
@@ -1919,7 +1919,7 @@ Rows and cards show the clock with "Waiting for the photo", as for approval. Som
 
 Reasons, sizes and later slices (drawing, voice notes, video): `../rfcs/KD-87-media-before-sending.md`.
 
-"Take photo" and "Choose photos" on a task and on a comment, and the photo that finishes a task (12.4.15), open the photo large before anyone else sees it. Nothing is made smaller or uploaded before "Add". "Choose file" and pasted pictures are added directly, as before.
+"Take photo" and "Choose photos" on a task and on a comment, and the photo that finishes a task (12.4.15), open the photo large before anyone else sees it. Nothing is made smaller or uploaded before "Add". "Choose file" adds directly, as before, and so does "Paste image" on phones.
 
 Container: full screen; on the web a large dialog, full screen in a narrow window. The bars follow the theme; behind the photo it is black in both.
 
@@ -1935,9 +1935,23 @@ Close, Back or Esc: "Discard changes?" / "Nothing will be added." / "Discard" ·
 
 **Crop editor** (the same window): "Close" · "Crop" · "Undo" · "Done". Drag a corner, or inside the frame to move it. Below: "Rotate" (a quarter turn to the right), "Free", "Original", "Square"; and for each side "Left {n}%" with − and + ("Cut less on the left", "Cut more on the left") in steps of 5%, so nothing needs dragging. A side changed alone makes the shape Free. "Done" is one step for Undo; Close leaves the photo as it was. At least 10% of each side stays.
 
+**Paste and drag on the web (KD-87 slice 2).** Photos open this preview, documents are added at once, a mix does both (the documents stay when the preview is closed).
+
+| Where | Goes to | Who |
+|---|---|---|
+| Pasted in the comment field, dropped on the composer | The strip of the comment | Who may attach there; not while editing a comment or on a Linked task |
+| Pasted in the notes | Attachments | As the Add tile |
+| Pasted elsewhere on the task (title, or no text box has the focus), dropped anywhere else on it | Attachments; "Added to Attachments" is read out | As the Add tile |
+| Everywhere else, under an open sheet or dialog, in a new task before it is written, an archived task | Nothing; the browser doesn't open the file | |
+
+- While files are dragged over the window, both places show an edge and their words: "Drop to add to the task", "Drop to add to the comment". The one under the pointer has a solid `--primary` edge and a filled label, and its words are read out. Pictures of the page itself don't count.
+- Without a mouse: paste, or the same buttons as before. Nothing can only be dragged.
+- Text pastes as text, also when a picture of it comes with it (Word, Excel).
+- Limits as everywhere: 10 MB, no videos, 4 files per comment ("Up to 4 files per comment."). At most 10 at once on a task: "Up to 10 files at a time.". A folder: "{name} can't be attached."
+
 Keyboard (web): arrows page, Delete removes, Ctrl+Z and Ctrl+Y undo and redo; in the crop editor arrows move the frame and Shift+arrows resize it.
 
-testIDs: `media-preview.*`, `crop-editor.*`.
+testIDs: `media-preview.*`, `crop-editor.*`, `task.attachments-drop`, `composer.attach-drop`.
 
 ### 12.5 T10 People picker (sheet)  M2a
 
@@ -3940,6 +3954,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | T13 (M2) | Alert | Complete while blocked? / {task} is blocked by {blocker} ({ID}, {status}). · {task} is blocked by {n} open tasks: {list}. · {task} is blocked by a task you can't see. / Complete anyway · Cancel |
 | T14 (M2) | Viewer | {n} of {m} · Share… · Save to Photos · Save to device · Set as cover · Remove cover · Delete · In a comment · No app on this phone can open this file. · Connect to the internet to open this file. · Photos access is off / Turn on Photos access for Karyavali in Settings to save. / Open Settings · Cancel |
 | T24 (KD-87) | Photo preview | Photo · {n} of {m} · Close · Undo · Redo · Remove photo · Crop · GIFs can't be edited. · This photo can't be shown. · Add more photos · Add · Add {n} · Preparing… · Done · Rotate · Free · Original · Square · Left {n}% · Cut more on the left · Cut less on the left (and top, right, bottom) · Discard changes? · Nothing will be added. · Discard · Keep editing · Remove this photo? · Your changes to it will be lost. · Remove |
+| T3, T24 (KD-87) | Paste and drag (web) | Drop to add to the task · Drop to add to the comment · Added to the comment · Up to {n} files at a time. |
 | J12 (M2) | Members | Members · Add people · Owner · Member · Viewer · Pending · Assigned to tasks only · {n} tasks · Transfer ownership · Leave project · History · Show all · Send invite · Add as Member · Add as Viewer · Show their tasks · Remove from project · Add people to share this project. |
 | J12 (M2) | Footer | Members can add and change tasks. Viewers can only look. Anyone assigned a task can work on that task. |
 | J12 (M2) | Remove | Remove {name} from {project}? / {name} stays assigned to {n} tasks and can still see those. · {name} won't see its tasks anymore. / Remove · Remove and unassign · Cancel |

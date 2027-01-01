@@ -10,7 +10,8 @@ import { openSystemSettings } from '@/lib/system-settings';
 
 import { AS } from '../../attachment-strings';
 import { chooseFiles, prepareFiles, type PickSource } from '../../data/attachment-files';
-import { rejectionLines, type PickedFile } from '../../domain/attachments';
+import { splitPhotos } from '../../data/split-photos';
+import { rejectionLines, type PickedFile, type Rejection } from '../../domain/attachments';
 
 import type { PreparePart } from '../../data/prepare-files';
 
@@ -21,6 +22,17 @@ type PickOptions = {
   onPicked?(): void;
   /** Each file as soon as it is ready. */
   onFile?(file: PreparedFile): void;
+};
+type TakeOptions = {
+  /** Asked when it is this batch's turn. */
+  room(): number;
+  /** The line when there are more files than that. */
+  tooMany: string;
+  onFile(file: PreparedFile): void;
+  /** False: photos are added directly too. */
+  preview?: boolean;
+  /** The preview opens (true); it has closed and the focus is free again (false). */
+  onPreview?(open: boolean): void;
 };
 type Picked = { files: PreparedFile[]; errors: string[]; failed: boolean };
 const NOTHING: Picked = { files: [], errors: [], failed: false };
@@ -35,10 +47,10 @@ type Preview = {
 };
 
 /**
- * Shared by the Attachments grid, the composer paperclip and "Add a photo to finish": opens a
- * picker, shows photos in the preview first (KD-87), prepares the files, keeps the inline error
- * lines ("{name} is over 10 MB.", "Videos can't be attached.") and shows the "Camera is off" alert
- * when the camera permission was refused.
+ * Shared by the Attachments grid, the composer paperclip, "Add a photo to finish" and, in browsers,
+ * paste and drop: opens a picker or takes the files, shows photos in the preview first (KD-87),
+ * prepares the files, keeps the inline error lines ("{name} is over 10 MB.", "Videos can't be
+ * attached.") and shows the "Camera is off" alert when the camera permission was refused.
  */
 export function useAttachmentPicker() {
   const [errors, setErrors] = React.useState<string[]>([]);
@@ -48,30 +60,54 @@ export function useAttachmentPicker() {
   const [preview, setPreview] = React.useState<Preview | null>(null);
   useInProgress(busy);
 
-  const running = React.useRef(false);
+  const running = React.useRef<Promise<Picked> | null>(null);
+  const previewClosed = React.useRef<(() => void) | null>(null);
+  // After the preview has left the page: until then it takes the focus back.
+  React.useEffect(() => {
+    if (preview) return;
+    const closed = previewClosed.current;
+    previewClosed.current = null;
+    closed?.();
+  }, [preview]);
+
+  const start = React.useCallback((work: () => Promise<Picked>): Promise<Picked> => {
+    setErrors([]);
+    setBusy(true);
+    const run = work()
+      .catch(() => ({ ...NOTHING, failed: true }))
+      .finally(() => {
+        running.current = null;
+        setPreparing(false);
+        setBusy(false);
+      });
+    running.current = run;
+    return run;
+  }, []);
+
+  /** Shows the photos; resolves to the ones to add, with their edits. */
+  const review = React.useCallback(async (photos: PickedFile[], max: number) => {
+    const seen = [...photos];
+    const added = await new Promise<PreparePart[] | null>((settle) =>
+      setPreview({ photos, max, seen, settle }),
+    );
+    setPreview(null);
+    const parts = added ?? [];
+    // Left out or closed: the picker's copies go, they still have the location in them.
+    const kept = new Set(parts.map((photo) => photo.uri));
+    seen.filter(({ uri }) => !kept.has(uri)).forEach(({ uri }) => discardCopy(uri));
+    return parts;
+  }, []);
 
   const pickWithErrors = React.useCallback(
     async (source: PickSource, { max, onPicked, onFile }: PickOptions = {}): Promise<Picked> => {
       // A second tap before the first picker opened.
       if (running.current) return NOTHING;
-      running.current = true;
-      setErrors([]);
-      setBusy(true);
-      try {
+      return start(async () => {
         const chosen = await chooseFiles(source, max);
         if (chosen.cameraDenied) setCameraOff(true);
         let parts: PreparePart[] = chosen.picked;
-        if (source !== 'file' && parts.length > 0) {
-          const seen = [...chosen.picked];
-          const added = await new Promise<PreparePart[] | null>((settle) =>
-            setPreview({ photos: chosen.picked, max: max ?? MAX_PHOTOS_PER_PICK, seen, settle }),
-          );
-          setPreview(null);
-          parts = added ?? [];
-          // Left out or closed: the picker's copies go, they still have the location in them.
-          const kept = new Set(parts.map((photo) => photo.uri));
-          seen.filter(({ uri }) => !kept.has(uri)).forEach(({ uri }) => discardCopy(uri));
-        }
+        if (source !== 'file' && parts.length > 0)
+          parts = await review(chosen.picked, max ?? MAX_PHOTOS_PER_PICK);
         if (parts.length === 0) return NOTHING;
         onPicked?.();
         setPreparing(true);
@@ -80,20 +116,55 @@ export function useAttachmentPicker() {
         setErrors(lines);
         const failed = outcome.rejected.some((r) => r.reason === 'failed');
         return { files: outcome.files, errors: lines, failed };
-      } catch {
-        return { ...NOTHING, failed: true };
-      } finally {
-        running.current = false;
-        setPreparing(false);
-        setBusy(false);
-      }
+      });
     },
-    [],
+    [start, review],
   );
   const pick = React.useCallback(
     async (source: PickSource, options?: PickOptions) =>
       (await pickWithErrors(source, options)).files,
     [pickWithErrors],
+  );
+
+  /** Pasted or dropped files: documents are added at once, photos after the preview. */
+  const take = React.useCallback(
+    async (
+      received: readonly PickedFile[],
+      { room, tooMany, onFile, preview: withPreview = true, onPreview }: TakeOptions,
+    ): Promise<Picked> => {
+      // Unlike a button, a paste can't be greyed out: it waits for the files before it.
+      while (running.current) await running.current;
+      return start(async () => {
+        const max = room();
+        const taken = received.slice(0, max);
+        received.slice(max).forEach(({ uri }) => discardCopy(uri));
+        const { photos, others } = withPreview
+          ? await splitPhotos(taken)
+          : { photos: [], others: taken };
+        const files: PreparedFile[] = [];
+        const rejected: Rejection[] = [];
+        let lines: string[] = [];
+        const prepare = async (parts: readonly PreparePart[]) => {
+          if (parts.length > 0) {
+            setPreparing(true);
+            const outcome = await prepareFiles(parts, onFile);
+            setPreparing(false);
+            files.push(...outcome.files);
+            rejected.push(...outcome.rejected);
+          }
+          lines = [...(received.length > max ? [tooMany] : []), ...rejectionLines(rejected)];
+          setErrors(lines);
+        };
+        await prepare(others);
+        if (photos.length > 0) {
+          onPreview?.(true);
+          previewClosed.current = () => onPreview?.(false);
+          await prepare(await review(photos, max - others.length));
+        }
+        return { files, errors: lines, failed: rejected.some((r) => r.reason === 'failed') };
+      });
+    },
+    [start, review],
   );
 
   const element = (
@@ -130,6 +201,7 @@ export function useAttachmentPicker() {
      * `failed`: something went wrong, rather than a file being refused or nothing chosen.
      */
     pickWithErrors,
+    take,
     errors,
     busy,
     /** After "Add": the files are being made ready, on the screen behind. */
@@ -139,3 +211,5 @@ export function useAttachmentPicker() {
     element,
   };
 }
+
+export type AttachmentPicker = ReturnType<typeof useAttachmentPicker>;
