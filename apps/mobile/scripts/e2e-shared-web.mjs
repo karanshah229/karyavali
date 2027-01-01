@@ -517,6 +517,8 @@ try {
     await ravi.id('task.more').click();
     await ravi.id('task.menu-unassign-me').click();
     await ravi.id('task.unassign-confirm').click();
+    // Leaving the page before it is sent would lose it.
+    await saved('hall', (d) => !d.get('assigneeIds').includes(ravi.pid), 'Ravi off the hall');
     await ravi.page.goto(`${server.url}/project/club`);
     await ravi.id('project.shared-empty').waitFor();
     await look(ravi.page, 'shared-project-empty');
