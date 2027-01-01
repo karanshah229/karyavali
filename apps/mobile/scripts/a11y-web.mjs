@@ -17,6 +17,7 @@ import path from 'node:path';
 
 import { AxeBuilder } from '@axe-core/playwright';
 
+import { dragFiles } from './test-tools/drag.mjs';
 import {
   launch,
   mobileRoot,
@@ -146,6 +147,17 @@ const previewPhoto = (more) => async (page) => {
   await page.getByTestId('media-preview.photo').waitFor();
   await page.locator('[data-testid="media-preview.crop"]:not([aria-disabled="true"])').waitFor();
   await more?.(page);
+};
+
+/** KD-87: a file dragged over the task or its comment field. It leaves again before the next screen. */
+const dragging = (testId) => async (page) => {
+  await openTask(page);
+  const visible = (id) => page.getByTestId(id).filter({ visible: true });
+  await visible('task.activity-comments').click();
+  const drag = await dragFiles(page, [path.join(mobileRoot, 'assets/images/icon.png')]);
+  await drag.over(visible(testId));
+  await visible('task.attachments-drop').waitFor();
+  page.kv.after = () => drag.cancel();
 };
 
 const SCREENS = {
@@ -330,6 +342,9 @@ const SCREENS = {
     await page.getByTestId('media-preview.crop').click();
     await page.getByTestId('crop-editor.screen').waitFor();
   }),
+  // KD-87: where a dragged file can be dropped.
+  'drop-task': dragging('task.screen'),
+  'drop-comment': dragging('composer.field'),
   // Last: these put the account back into first-time setup until the round ends.
   'setup-language': setup('language'),
   'setup-notifications': setup('notifications'),
@@ -425,6 +440,8 @@ try {
           failures.push(`${screen} (${theme}, ${size}): ${error.message.split('\n')[0]}`);
           await page.screenshot({ path: path.join(out, `FAILED-${screen}-${theme}-${size}.png`) });
         }
+        await page.kv.after?.();
+        page.kv.after = undefined;
       }
       if (await page.getByTestId('setup.screen').isVisible()) await passSetup(page);
     }

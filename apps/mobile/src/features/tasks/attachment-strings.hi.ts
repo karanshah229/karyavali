@@ -46,6 +46,12 @@ export const hi: Translation<AttachmentStrings> = {
     invalid: '{name} अटैच नहीं की जा सकती।',
     failed: '{name} तैयार नहीं हो सकी।',
     tooMany: 'हर टिप्पणी में 4 फ़ाइलें तक।',
+    tooManyAtOnce: 'एक बार में {n} फ़ाइलें तक।',
+  },
+  drop: {
+    task: 'काम में जोड़ने के लिए यहाँ छोड़ें',
+    comment: 'टिप्पणी में जोड़ने के लिए यहाँ छोड़ें',
+    commentAdded: 'टिप्पणी में जोड़ा गया',
   },
   preparing: 'तैयार हो रहा है…',
   deleteDialog: {

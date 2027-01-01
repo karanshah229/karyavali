@@ -62,6 +62,10 @@ describe('picked files', () => {
         ?.reason,
     ).toBe('too_big');
     expect(precheck({ uri: 'u', name: 'doc.pdf', mime: 'application/pdf', size: null })).toBeNull();
+    expect(precheck({ uri: '', name: 'Trip', mime: null, size: null, kind: 'folder' })).toEqual({
+      name: 'Trip',
+      reason: 'invalid',
+    });
   });
 
   it('checks the prepared file against the 10 MB limit', () => {
