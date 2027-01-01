@@ -134,8 +134,8 @@ const en = {
     tags: "Tags {project} doesn't have are removed: {tags}.",
     /** M4 (12B.18 T19). */
     fields: "Fields {project} doesn't have are removed: {fields}.",
-    assigneeOne: "{name} isn't in {project} and will keep access to this task only.",
-    assignees: "{n} assignees aren't in {project} and will keep access to this task only.",
+    assigneeOne: "{name} isn't a Member of {project} and will see only their own tasks there.",
+    assignees: "{n} assignees aren't Members of {project} and will see only their own tasks there.",
     linked: 'Its Linked tasks in other projects keep following it.',
     confirm: 'Move',
     cancel: 'Cancel',
@@ -172,7 +172,7 @@ const en = {
     checklist: 'Checklist ({n})',
     checklistHint: 'Items start unchecked.',
     assignees: 'Assignees',
-    assigneesHint: 'People not in {project} get access to this task only.',
+    assigneesHint: "People who aren't Members of {project} see only their own tasks there.",
     footnote:
       'Notes, priority, tags, dates and repeat are copied. Comments, History, attachments and time spent are not. The copy and the original show each other under Relations.',
     tagsNote: 'Tags not in {project} are left out: {tags}.',

@@ -578,6 +578,8 @@ export const TestIds = {
     unavailable: 'project.unavailable',
     /** KD-79: the list of a project I only have tasks in. */
     sharedList: 'project.shared-list',
+    /** KD-103: such a project without a task of mine. */
+    sharedEmpty: 'project.shared-empty',
     goToProjects: 'project.go-to-projects',
     stalled: 'project.stalled',
     fab: 'project.fab',

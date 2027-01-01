@@ -202,9 +202,9 @@ export const fr: Translation<BulkStrings> = {
     subtasksOne: 'Leur {n} sous-tâche les suit.',
     topLevel: '{n} d’entre elles ne seront plus des sous-tâches.',
     topLevelOne: '{n} d’entre elles ne sera plus une sous-tâche.',
-    person: '{name} n’est pas dans {project} et gardera l’accès à ces tâches uniquement.',
+    person: '{name} n’est pas membre de {project} et n’y verra que ses propres tâches.',
     people:
-      '{n} responsables ne sont pas dans {project} et garderont l’accès à ces tâches uniquement.',
+      '{n} responsables ne sont pas membres de {project} et n’y verront que leurs propres tâches.',
     linked: 'Leurs tâches liées dans d’autres projets continuent de les suivre.',
     confirm: 'Déplacer',
     working: 'Déplacement vers {project} : {done} tâches sur {n}',
@@ -220,7 +220,8 @@ export const fr: Translation<BulkStrings> = {
     checklists: 'Checklists',
     footnote:
       'Les notes, la priorité, les tags, les dates et la répétition sont copiés. Pas les commentaires, l’historique, les pièces jointes ni le temps passé. Chaque copie et son original s’affichent mutuellement dans Relations.',
-    assigneesHint: 'Les personnes hors de {project} n’ont accès qu’à ces tâches.',
+    assigneesHint:
+      'Les personnes qui ne sont pas membres de {project} n’y voient que leurs propres tâches.',
     offline: 'Connectez-vous à Internet pour copier des tâches.',
     working: 'Copie vers {project} : {done} tâches sur {n}',
     done: '{n} tâches copiées vers {project}',

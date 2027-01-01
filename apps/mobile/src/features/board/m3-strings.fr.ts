@@ -115,9 +115,9 @@ export const fr: Translation<BoardM3Strings> = {
     topLevel: 'Elle ne sera plus une sous-tâche de {id}.',
     tags: 'Les tags absents de {project} sont retirés : {tags}.',
     fields: 'Les champs absents de {project} sont retirés : {fields}.',
-    assigneeOne: '{name} n’est pas dans {project} et gardera l’accès à cette tâche uniquement.',
+    assigneeOne: '{name} n’est pas membre de {project} et n’y verra que ses propres tâches.',
     assignees:
-      '{n} responsables ne sont pas dans {project} et garderont l’accès à cette tâche uniquement.',
+      '{n} responsables ne sont pas membres de {project} et n’y verront que leurs propres tâches.',
     linked: 'Ses tâches liées dans d’autres projets continuent de la suivre.',
     confirm: 'Déplacer',
     cancel: 'Annuler',
@@ -153,7 +153,8 @@ export const fr: Translation<BoardM3Strings> = {
     checklist: 'Checklist ({n})',
     checklistHint: 'Les éléments repartent non cochés.',
     assignees: 'Responsables',
-    assigneesHint: 'Les personnes hors de {project} n’ont accès qu’à cette tâche.',
+    assigneesHint:
+      'Les personnes qui ne sont pas membres de {project} n’y voient que leurs propres tâches.',
     footnote:
       'Les notes, la priorité, les tags, les dates et la répétition sont copiés. Pas les commentaires, l’historique, les pièces jointes ni le temps passé. La copie et l’original apparaissent l’un et l’autre dans Relations.',
     tagsNote: 'Les tags absents de {project} sont ignorés : {tags}.',

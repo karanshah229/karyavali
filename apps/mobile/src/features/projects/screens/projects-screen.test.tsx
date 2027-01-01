@@ -9,7 +9,9 @@ import { ProjectsScreen } from './projects-screen';
 
 const mockSaved: { id: string; name: string; query: object; scope: string; projectId: null }[] = [];
 const mockMove = jest.fn();
-let mockShared: { projects: object[]; tasks: object[] } = { projects: [], tasks: [] };
+type Shared = { projects: object[]; tasks: object[]; leavable: Set<string> };
+const NONE: Shared = { projects: [], tasks: [], leavable: new Set() };
+let mockShared = NONE;
 const mockMenu = jest.fn();
 /** Projects whose open tasks are not known yet. */
 const mockUnknown = new Set<string>();
@@ -91,6 +93,7 @@ describe('a project I only have tasks in (KD-79)', () => {
   const task = (patch: object) => makeTask({ projectId: 'kitchen', ...patch });
   beforeEach(() => {
     mockShared = {
+      leavable: new Set(),
       projects: [kitchen],
       tasks: [
         task({ id: 'a', assigneeIds: ['me'] }),
@@ -100,7 +103,7 @@ describe('a project I only have tasks in (KD-79)', () => {
     };
   });
   afterEach(() => {
-    mockShared = { projects: [], tasks: [] };
+    mockShared = NONE;
   });
 
   it('is in the list with "Shared tasks" and the open tasks I can see, without its people', async () => {
@@ -120,19 +123,28 @@ describe('a project I only have tasks in (KD-79)', () => {
     await fireEvent(screen.getByTestId(TestIds.projects.row('cafe')), 'longPress');
     expect(mockMenu).toHaveBeenLastCalledWith(expect.arrayContaining(['settings', 'members']));
   });
+
+  it('KD-103: in it with own tasks only, without a task: 0 open, and it can be left', async () => {
+    mockShared = { projects: [kitchen], tasks: [], leavable: new Set(['kitchen']) };
+    await render(<ProjectsScreen />);
+    const row = screen.getByTestId(TestIds.projects.row('kitchen'));
+    expect(row).toHaveProp('accessibilityLabel', 'Kitchen, Shared tasks · 0 open');
+    await fireEvent(row, 'longPress');
+    expect(mockMenu).toHaveBeenLastCalledWith(['pin', 'leave']);
+  });
 });
 
 describe('the number of open tasks', () => {
   afterEach(() => {
     mockUnknown.clear();
-    mockShared = { projects: [], tasks: [] };
+    mockShared = NONE;
   });
   const label = (id: string) =>
     screen.getByTestId(TestIds.projects.row(id)).props.accessibilityLabel as string;
 
   it('is left out until the open tasks are known, never shown as 0', async () => {
     mockUnknown.add('cafe').add('kitchen');
-    mockShared = { projects: [makeProject({ id: 'kitchen', name: 'Kitchen' })], tasks: [] };
+    mockShared = { ...NONE, projects: [makeProject({ id: 'kitchen', name: 'Kitchen' })] };
     const view = await render(<ProjectsScreen />);
     expect(label('cafe')).toMatch(/^Café plans, updated /);
     expect(label('kitchen')).toBe('Kitchen, Shared tasks');
@@ -145,7 +157,7 @@ describe('the number of open tasks', () => {
 
   it('is 0 at once for a project that never had a task', async () => {
     mockUnknown.add('new');
-    mockShared = { projects: [], tasks: [] };
+    mockShared = NONE;
     mockExtra.push(makeProject({ id: 'new', name: 'New', nextNumber: 1 }));
     await render(<ProjectsScreen />);
     mockExtra.length = 0;

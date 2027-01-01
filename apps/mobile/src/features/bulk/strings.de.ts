@@ -205,8 +205,9 @@ export const de: Translation<BulkStrings> = {
     subtasksOne: 'Ihre 1 Unteraufgabe zieht mit um.',
     topLevel: '{n} davon sind dann keine Unteraufgaben mehr.',
     topLevelOne: '1 davon ist dann keine Unteraufgabe mehr.',
-    person: '{name} ist nicht in {project} und behält nur Zugriff auf diese Aufgaben.',
-    people: '{n} Zuständige sind nicht in {project} und behalten nur Zugriff auf diese Aufgaben.',
+    person: '{name} ist kein Mitglied von {project} und sieht dort nur die eigenen Aufgaben.',
+    people:
+      '{n} Zuständige sind keine Mitglieder von {project} und sehen dort nur die eigenen Aufgaben.',
     linked: 'Ihre verknüpften Aufgaben in anderen Projekten folgen ihnen weiter.',
     confirm: 'Verschieben',
     working: '{done} von {n} Aufgaben nach {project} verschoben',
@@ -222,8 +223,7 @@ export const de: Translation<BulkStrings> = {
     checklists: 'Checklisten',
     footnote:
       'Notizen, Priorität, Tags, Termine und Wiederholung werden kopiert. Kommentare, Verlauf, Anhänge und erfasste Zeit nicht. Jede Kopie und ihr Original zeigen einander unter Beziehungen.',
-    assigneesHint:
-      'Personen, die nicht in {project} sind, bekommen nur Zugriff auf diese Aufgaben.',
+    assigneesHint: 'Wer kein Mitglied von {project} ist, sieht dort nur die eigenen Aufgaben.',
     offline: 'Verbinde dich mit dem Internet, um Aufgaben zu kopieren.',
     working: '{done} von {n} Aufgaben nach {project} kopiert',
     done: '{n} Aufgaben nach {project} kopiert',

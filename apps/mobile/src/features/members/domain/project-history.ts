@@ -54,6 +54,7 @@ const PEOPLE_TYPES = new Set([
   'member_role_changed',
   'member_removed',
   'member_left',
+  'task_person_added',
   'owner_transferred',
   'default_completion_changed',
   'default_assignee_changed',
@@ -127,6 +128,15 @@ export function projectHistorySentence(e: ProjectEventLike, ctx: Ctx): ProjectSe
       template = H.left;
       vars.name = person(e.meta?.personId ?? e.actorId, ctx);
       break;
+    // KD-103
+    case 'task_person_added': {
+      const id = metaPerson(e);
+      // Took the task themselves, or the number changed: nobody to name as the one who assigned.
+      const assigned = !!e.actorId && e.actorId !== id && !!e.meta?.taskId;
+      template = assigned ? H.taskPerson : H.taskPersonNeutral;
+      vars.name = person(id, ctx);
+      break;
+    }
     case 'owner_transferred':
       template = H.owner;
       vars.name = person(e.meta?.toPersonId ?? e.new, ctx);

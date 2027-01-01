@@ -246,7 +246,7 @@ describe('the Checklist switch (KD-65)', () => {
 
 describe('the Assignees switch (KD-65)', () => {
   const home = makeProject({ id: 'p', name: 'Home', memberIds: ['me', 'amit'] });
-  const inHome = 'People not in Home get access to this task only.';
+  const inHome = "People who aren't Members of Home see only their own tasks there.";
   const show = async (own: string[], below: string[]) => {
     const main = { ...task, assigneeIds: own };
     mockOnline = true;

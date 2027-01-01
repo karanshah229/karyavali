@@ -24,6 +24,11 @@ const en = {
   cancel: 'Cancel',
   filtered: 'Filtered',
   emptyProject: { title: 'No tasks yet', body: 'Add a task to get started.', action: 'Add task' },
+  // KD-103: a project I am in with own tasks only.
+  sharedEmpty: {
+    title: 'No tasks for you right now',
+    body: 'Tasks assigned to you in this project show up here.',
+  },
   addFirstTask: 'Add your first task',
   emptyColumn: 'No tasks',
   addTask: '+ Add task',

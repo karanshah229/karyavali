@@ -22,6 +22,10 @@ export const fr: Translation<BoardStrings> = {
     body: 'Ajoutez une tâche pour commencer.',
     action: 'Ajouter une tâche',
   },
+  sharedEmpty: {
+    title: 'Aucune tâche pour vous en ce moment',
+    body: 'Les tâches de ce projet qui vous sont confiées s’affichent ici.',
+  },
   addFirstTask: 'Ajoutez votre première tâche',
   emptyColumn: 'Aucune tâche',
   addTask: '+ Ajouter',

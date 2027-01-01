@@ -233,7 +233,7 @@ describe('T15 / T19 / T16 flows', () => {
       'Its 2 subtasks move with it.',
       'It will no longer be a subtask of HOME-3.',
       "Tags Work doesn't have are removed: Urgent.",
-      "Priya isn't in Work and will keep access to this task only.",
+      "Priya isn't a Member of Work and will see only their own tasks there.",
       'Its Linked tasks in other projects keep following it.',
     ]);
     const plain = moveLines({
@@ -261,7 +261,9 @@ describe('T15 / T19 / T16 flows', () => {
     expect(
       copyTagsNote([makeTask({ tagIds: ['t1'] })], project.tags, { name: 'W', tags: {} }),
     ).toBe('Tags not in W are left out: Errands.');
-    expect(copyAssigneesHint([makeTask({ assigneeIds: ['zed'] })], other)).toMatch(/not in Work/);
+    expect(copyAssigneesHint([makeTask({ assigneeIds: ['zed'] })], other)).toMatch(
+      /Members of Work see only their own tasks/,
+    );
   });
 });
 

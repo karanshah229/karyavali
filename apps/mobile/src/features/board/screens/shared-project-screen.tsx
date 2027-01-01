@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { Stack } from 'expo-router';
-import { FolderX } from 'lucide-react-native';
+import { FolderX, ListTodo } from 'lucide-react-native';
 import * as React from 'react';
 import { SectionList, useWindowDimensions, View } from 'react-native';
 
@@ -35,8 +35,8 @@ import { useBoardPrefs, useProjectPrefs } from '../stores/board-prefs';
 import { BS } from '../strings';
 
 /**
- * J3 for someone who is not in the project but has tasks there (KD-79, ux-spec 12.4.9a): a list by
- * Status of the tasks assigned to them and the subtasks below. No other view, no menu, people,
+ * J3 for someone in the project with own tasks only (KD-79, KD-103, ux-spec 12.4.9a): a list by
+ * Status of the tasks assigned to them and the subtasks below, or that there are none right now. No other view, no menu, people,
  * settings, History or "Add task": those are for members, and most of a board would be missing.
  */
 export function SharedProjectScreen({ shared }: { shared: SharedProject }) {
@@ -148,6 +148,13 @@ export function SharedProjectScreen({ shared }: { shared: SharedProject }) {
       />
       {loading ? (
         <TaskRowsSkeleton count={4} />
+      ) : tasks.length === 0 ? (
+        <EmptyState
+          testID={TestIds.project.sharedEmpty}
+          icon={ListTodo}
+          title={BS.sharedEmpty.title}
+          body={BS.sharedEmpty.body}
+        />
       ) : (
         <SectionList
           testID={TestIds.project.sharedList}

@@ -107,7 +107,7 @@ export function ProjectsScreen() {
   // Live tasks of open projects only (counts, due / mine filters): no archived listeners.
   const ownTasks = useOpenProjectsTasks();
   const tasksKnown = useOpenTasksKnown();
-  // KD-79: projects I am not a member of, but have tasks in, with only those tasks.
+  // KD-79, KD-103: projects I am in with own tasks only, with just those tasks.
   const shared = useSharedProjects();
   const sharedIds = React.useMemo(
     () => new Set(shared.projects.map((p) => p.id)),
@@ -186,7 +186,7 @@ export function ProjectsScreen() {
 
   const waiting = all.loading || (all.data.length === 0 && elapsed < PERSONAL_WAIT_MS);
 
-  // Settings, members, leaving and archiving are for its members (KD-79).
+  // Settings, members and archiving are for its members (KD-79).
   const menuShared = !!menuFor && sharedIds.has(menuFor.id);
   const menuActions: SheetAction[] = menuFor
     ? [
@@ -221,7 +221,11 @@ export function ProjectsScreen() {
               },
             ]
           : []),
-        ...(!menuFor.personal && !menuShared && menuFor.ownerId !== pid
+        ...((
+          menuShared
+            ? shared.leavable.has(menuFor.id)
+            : !menuFor.personal && menuFor.ownerId !== pid
+        )
           ? [
               {
                 key: 'leave',
@@ -483,7 +487,7 @@ export function ProjectsScreen() {
         open={leaveFor !== null}
         onClose={() => setLeaveFor(null)}
         title={fmt(MS.leave.title, { project: leaveFor?.name ?? '' })}
-        description={MS.leave.body}
+        description={leaveFor && sharedIds.has(leaveFor.id) ? MS.leave.bodyOwnTasks : MS.leave.body}
         confirmLabel={MS.leave.confirm}
         destructive
         confirmTestID={TestIds.members.leaveConfirm}
@@ -503,7 +507,7 @@ type ProjectRowProps = {
   first: boolean;
   last: boolean;
   pinned: boolean;
-  /** I only have tasks in it (KD-79): person icon, no people, "Pin" as its only menu item. */
+  /** I am in it with own tasks only (KD-79): person icon, no people, a menu with Pin and Leave. */
   shared: boolean;
   /** Null: not known yet, so the row shows no number. */
   openCount: number | null;

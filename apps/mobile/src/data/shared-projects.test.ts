@@ -78,8 +78,39 @@ describe('projects with tasks shared with me (KD-79)', () => {
     // The card still names me and the subtask still lists me: onTaskWrite follows.
     mock.cards = [card('kitchen')];
     mock.tasks = [below('c', 'kitchen')];
-    expect(await list()).toEqual({ projects: [], tasks: [] });
+    expect(await list()).toMatchObject({ projects: [], tasks: [] });
     expect((await one('kitchen')).project).toBeNull();
+  });
+
+  it('KD-103: lists a project I am in, also without a task, until I am out of it', async () => {
+    mock.cards = [
+      card('empty', { taskAccessIds: [], taskPeopleIds: ['me'] }),
+      // Removed, but still assigned: not in the list, and it opens with that task.
+      card('removed', { taskPeopleIds: ['ravi'] }),
+      // Made a task there, never assigned one.
+      card('creator', { taskPeopleIds: [] }),
+    ];
+    mock.tasks = [mine('a', 'removed')];
+    const { projects, tasks, leavable } = await list();
+    expect(projects.map((p) => p.id)).toEqual(['empty']);
+    expect(tasks).toEqual([]);
+    expect([...leavable]).toEqual(['empty']);
+    expect(await one('empty')).toMatchObject({ project: { id: 'empty' }, tasks: [] });
+    expect(await one('removed')).toMatchObject({
+      project: { id: 'removed' },
+      tasks: [{ id: 'a' }],
+    });
+    expect((await one('creator')).project).toBeNull();
+  });
+
+  it('KD-103: a Personal project goes by its tasks, and can’t be left', async () => {
+    mock.cards = [card('personal_asha', { personal: true, taskPeopleIds: [] })];
+    mock.tasks = [mine('a', 'personal_asha')];
+    const { projects, leavable } = await list();
+    expect(projects).toHaveLength(1);
+    expect(leavable.size).toBe(0);
+    mock.tasks = [];
+    expect((await list()).projects).toEqual([]);
   });
 
   it('leaves out archived projects and the ones I am in, and asks nothing about them', async () => {

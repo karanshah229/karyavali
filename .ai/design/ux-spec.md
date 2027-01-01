@@ -355,10 +355,10 @@ Variants:
 2. **T10 People picker** opens. If contacts access was never asked, a priming card sits at the top of the list with the P3 wording: "See who's on Karyavali" / "Assign tasks to people you know. Their names are saved to your account, for you only." / "Allow contacts". Project members and "Add by phone number" are listed below it, so the picker works either way.
 3. Type "Raj". Results: "Plumber Rajesh" with a dashed avatar ring and the subtitle "Not on Karyavali yet". If the contact has two numbers, two rows: "Plumber Rajesh (Mobile)", "Plumber Rajesh (Work)".
 4. Tap the row. A check appears and a chip "Rajesh" joins the selected strip at the top.
-5. Rajesh is not a member, so he gets task-only access: he will see only this task (decision #5 revised, owner ruling C1). If you are the Owner, a switch "Also add to project" appears above the Done button, off by default (12.5).
+5. Rajesh is not a member, so he is in the project with own tasks only: he will see this task and its subtasks (decision #5 revised, owner ruling C1; KD-103). If you are the Owner, a switch "Add as a Member" appears above the Done button, off by default (12.5).
 6. Tap "Done". The Assignees row shows Rajesh with the dashed ring.
 7. An inline banner appears under the Assignees row: "Rajesh isn't on Karyavali yet. Send them the task on WhatsApp so they know." Buttons: "Send on WhatsApp" and "Not now". "Send on WhatsApp" runs F5 with only Rajesh ticked; the message includes the install link. In M2a, before T11 exists, the button reads "Send invite" and opens the system share sheet with the task invite text (12.13). "Not now" hides the banner for this person on this task.
-8. History records "You assigned Rajesh". If "Also add to project" was on, it also records "You added Rajesh to the project (joins when they sign up)".
+8. History records "You assigned Rajesh". If "Add as a Member" was on, it also records "You added Rajesh to the project (joins when they sign up)".
 9. When Rajesh signs up, the dashed ring becomes a normal avatar everywhere and History records "Rajesh joined Karyavali". From M2b, you (the person who assigned him) also get a push and an Inbox item: "Rajesh joined Karyavali and can now see Buy router." (16.3 recipients).
 
 Variants:
@@ -735,7 +735,7 @@ The sequence is that of 12.6. With a split list each message is a step: "Next: A
 |---|---|
 | Title | "Move 6 tasks to Garden?" · with skipped ones "Move 4 of 6 tasks to Garden?" |
 | Always | "They get new IDs. Status: To do → To do, Doing → In progress." (each Status the tasks have now, and the first of the same type there) |
-| When they apply | "Their 4 subtasks move with them." · "2 of them will no longer be subtasks." · tags and fields as in 12A.7 · "{name} isn't in Garden and will keep access to these tasks only." / "{n} assignees aren't in Garden and will keep access to these tasks only." · "Their Linked tasks in other projects keep following them." · a line per skip reason |
+| When they apply | "Their 4 subtasks move with them." · "2 of them will no longer be subtasks." · tags and fields as in 12A.7 · "{name} isn't a Member of Garden and will see only their own tasks there." / "{n} assignees aren't in Garden and will keep access to these tasks only." · "Their Linked tasks in other projects keep following them." · a line per skip reason |
 | Last | "You can close the app meanwhile." |
 | Buttons | "Move" · "Cancel" (keeps the selection) |
 
@@ -753,7 +753,7 @@ A task that can't be moved stays where it was, complete. Rights are checked for 
 | Part | Content |
 |---|---|
 | Project | The project all of them are in, when you are Owner or Member there; else your Default project |
-| INCLUDE | "Subtasks ({n})", on · "Checklists", on · "Assignees", off, with "People not in {project} get access to these tasks only." Each only when a task has some; while "Subtasks" is on, theirs count too, and "Checklists" and "Assignees" are also there when some subtasks are not on this device |
+| INCLUDE | "Subtasks ({n})", on · "Checklists", on · "Assignees", off, with "People who aren't Members of {project} see only their own tasks there." Each only when a task has some; while "Subtasks" is on, theirs count too, and "Checklists" and "Assignees" are also there when some subtasks are not on this device |
 | Note | A line per skip reason (archived, Linked task, project archived) · "Tags not in {project} are left out: {tags}." · the same for fields |
 | Footnote | "Notes, priority, tags, dates and repeat are copied. Comments, History, attachments and time spent are not. Each copy and its original show each other under Relations. You can close the app meanwhile." |
 | Button | "Copy {n} tasks" |
@@ -787,7 +787,7 @@ There is no "Include archived tasks" switch. Each file counts as one of the 10 e
 
 | Action | Shows | Then |
 |---|---|---|
-| Assign, two or more tasks | T10 with nobody ticked and the line "They are added to 6 tasks. People already assigned stay." The button is "Add". No "Also add to project". Tasks of several projects: no "In this project" section | Saved at once; an alert only when some are skipped |
+| Assign, two or more tasks | T10 with nobody ticked and the line "They are added to 6 tasks. People already assigned stay." The button is "Add". No "Add as a Member". Tasks of several projects: no "In this project" section | Saved at once; an alert only when some are skipped |
 | Assign, one task | T10 with its assignees ticked, as from T3 | As from T3 |
 | Unassign, two or more tasks | Sheet "Unassign people": each person on the tasks with "On 4 of 6 tasks", most tasks first; tick them, then "Unassign" | Taken off the tasks they are on |
 | Unassign me | Alert "Unassign yourself from 6 tasks?" with one of: "You will no longer see 2 of them." · "You will no longer see them." · "You can still see them." | "Unassign" |
@@ -1457,7 +1457,7 @@ testIDs follow `apps/mobile/src/constants/test-ids.ts`: `<screen>.<element>`, ke
 
 ### 12.1 Who can do what (roles and task-only access)  M2a
 
-Three project roles (glossary) plus **task-only access**: a person assigned to a task who is not a project member (decision #5 revised). Being assigned gives the "Assignee" rights on that task and all its subtasks, whatever the person's role, so a Viewer assigned to a task can edit it (KD-77). "Assigned to them" below means: this task, or a task above it.
+Three project roles (glossary) plus **task-only access**: a person assigned to a task who is not a project member (decision #5 revised). Since KD-103 they are in the project with **own tasks only** until the Owner removes them or they leave, also without a task: the project stays in their list (12.4.9a) and they are in Members (12.10). It is not a role and gives no right to anything but their tasks. Being assigned gives the "Assignee" rights on that task and all its subtasks, whatever the person's role, so a Viewer assigned to a task can edit it (KD-77). "Assigned to them" below means: this task, or a task above it.
 
 | Action | Owner | Member | Viewer | Assignee only (not a member) |
 |---|---|---|---|---|
@@ -1805,13 +1805,17 @@ Where task-only tasks appear: My Tasks, Search, Inbox, and their project in the 
 
 testIDs: `task.menu-unassign-me`, `task.unassign-confirm`.
 
-#### 12.4.9a A project you only have tasks in  (KD-79)
+#### 12.4.9a A project with own tasks only  (KD-79, KD-103)
 
-Someone who is not a member, but has at least one live task assigned to them in a project, has it in **J1 Projects** with the others: person icon and "Shared tasks · {n} open" as the subtitle, no facepile. {n} counts the open tasks they can see, subtasks included. Same order, search and filters as other projects ("Shared" under Members); another person's Personal project is not lifted to the top. Long-press menu: "Pin" / "Unpin" only. Archived projects are left out. It leaves the list with the last task ("Unassign me", unassigned, archived or deleted).
+Whoever is assigned a task in a project without being a member has it in **J1 Projects** with the others, **until the Owner removes them or they leave**, also when no task is left: person icon and "Shared tasks · {n} open" as the subtitle, no facepile. {n} counts the open tasks they can see, subtasks included; it can be 0. Same order, search and filters as other projects ("Shared" under Members); another person's Personal project is not lifted to the top. Long-press menu: "Pin" / "Unpin" and "Leave project". Archived projects are left out. Another person's Personal project has no other people: it is listed only while a task there is assigned, and can't be left.
 
-**Opened:** one list, sections by Status (only those with tasks; a Done one with more than 5 starts folded). Rows are the tasks assigned to them and every subtask below, a task right before its subtasks; a subtask reads "Subtask of {ID} {title}". The circle works on all of them (KD-77). No other views, search bar, selecting, "+", ⋯, facepile, Members, History or settings, and the title is not a button. When the last task is taken away while it is open: "This project isn't available" / "Go to Projects". Added to the project meanwhile, it changes to the full screen. No line says why they see it (KD-80).
+**Opened:** one list, sections by Status (only those with tasks; a Done one with more than 5 starts folded). Rows are the tasks assigned to them and every subtask below, a task right before its subtasks; a subtask reads "Subtask of {ID} {title}". The circle works on all of them (KD-77). No other views, search bar, selecting, "+", ⋯, facepile, Members, History or settings, and the title is not a button. Without a task: "No tasks for you right now" / "Tasks assigned to you in this project show up here." Added to the project as a Member meanwhile, it changes to the full screen. No line says why they see it (KD-80).
 
-testIDs: `projects.shared-{projectId}`, `project.shared-list`; rows and circles as in the List view.
+**Leave project:** "Leave {project}?" / "It leaves your Projects until you're assigned a task there again. Tasks assigned to you stay in My Tasks." / "Leave" (red) · "Cancel". The Owner is told, as for Members.
+
+**Removed, or left, while a task is still assigned:** the task stays in My Tasks and the project leaves the list until they are assigned again. The project name on such a task still opens the list of their tasks. Without any task: "This project isn't available" / "Go to Projects".
+
+testIDs: `projects.shared-{projectId}`, `project.shared-list`, `project.shared-empty`, `projects.menu-leave`; rows and circles as in the List view.
 
 #### 12.4.10 New T3 states
 
@@ -1943,7 +1947,7 @@ Purpose: choose people. One component with two modes. @mentions do not use this 
 | Mode | Entry points | Result |
 |---|---|---|
 | Assign | T3 Assignees row (also in the T2 draft) | Sets the task's assignees (adds and removes) |
-| Add to project | J12 "Add"; J12 task-only row → "Add as Member" (skips the sheet) | Adds members with a role |
+| Add to project | J12 "Add"; J12 own-tasks row → "Make a Member" (skips the sheet) | Adds members with a role |
 
 Container: large sheet (iOS detent large, Android full-height modal bottom sheet). Own navigation stack for P4. It is always at its full height, and the list takes everything between the search field and the bottom bar, also above the keyboard, so several people are visible while searching (KD-102). Add to project: while typing, the role choice and "Add" are hidden until someone is chosen.
 
@@ -1956,21 +1960,21 @@ Container: large sheet (iOS detent large, Android full-height modal bottom sheet
 | Selected strip | Chips: avatar 24 + first name + "×" | — | Horizontal scroll. Tap "×" deselects. Hidden when empty |
 | Priming card | Same strings and the same `Callout` as P3 (§15) | "See who's on Karyavali" … "Allow contacts" | When contacts access was never asked. Denied and Limited states as P3 |
 | Section "You" | Your row | "You" | Assign mode only |
-| Section "In this project" | Members, then pending members (dashed) | Subtitle: role for Viewers ("Viewer"), "Not on Karyavali yet" for pending | Assign mode only. Personal project: section absent (except from outside, below) |
+| Section "In this project" | Members and people with own tasks only, then those not on Karyavali yet (dashed) | Subtitle: role for Viewers ("Viewer"), "Own tasks only" (KD-103), "Not on Karyavali yet" for pending | Assign mode only. Personal project: section absent (except from outside, below) |
 | Section "On Karyavali" | Contacts on Karyavali not in the project | Subtitle: number label when the contact has several numbers | — |
 | Section "Not on Karyavali yet" | Dormant-capable contacts | Subtitle "Not on Karyavali yet" | One row per number |
 | Footer row | "Add by phone number" | Person-plus icon | → P4 inside the sheet; the new person returns selected |
-| Bottom bar (Assign, conditional) | Toggle row | "Also add to project" / subtitle "{name} will see all tasks in {project}." (2+ people: "{n} people will see all tasks in {project}."; off: nothing else shown) | Only for the Owner, only when a chosen person is not a member, never in Personal. Off by default (owner ruling C1) |
+| Bottom bar (Assign, conditional) | Toggle row | "Add as a Member" / subtitle off: "{name} will see only their own tasks in {project}."; on: "{name} will see all tasks in {project}." (2+ people: "{n} people will see …") | Only for the Owner, only when someone who is not a member is being added to the task (not for people on it already), never in Personal. Off by default (owner ruling C1). Off or on, they are in the project from then on (KD-103) |
 | Bottom bar (Add to project) | Segmented | "Member" · "Viewer" | Role for everyone chosen; default Member. One line under it: "Both see every task in {project}. Members can add and change tasks. Viewers can only look." (the first sentence is the privacy disclosure, as in the Assign toggle) |
 
 Rows: 9.4 person row + trailing check circle (multi-select; filled `--primary` with a check when chosen). Contacts with no number: dimmed, "No phone number", not selectable. iOS: A–Z index scrubber when there are more than 30 contacts. Android: sticky letter headers instead.
 
 Limits: up to 10 assignees per task (A22). Choosing an 11th shows "Up to 10 people can be assigned." under the strip.
 
-**From outside the project (KD-77).** An assignee who is not in the project sees its people by name and photo only: no role and no number. Someone who has no name yet is left out, unless they are in the viewer's own contacts. In somebody's Personal project the section shows its owner. "Also add to project" is not offered. Whoever is assigned gets that task and its subtasks, nothing else.
+**From outside the project (KD-77).** An assignee who is not in the project sees its people by name and photo only: no role and no number. Someone who has no name yet is left out, unless they are in the viewer's own contacts. In somebody's Personal project the section shows its owner. "Add as a Member" is not offered, and who else has own tasks only is not shown. Whoever is assigned gets that task and its subtasks, nothing else, and is in the project from then on (KD-103).
 
 Behaviour on Done (Assign):
-- Added people are assigned. Not-yet-members get task-only access unless "Also add to project" is on.
+- Added people are assigned. Not-yet-members are in the project with own tasks only, unless "Add as a Member" is on.
 - Removed people are unassigned (History records both).
 - Dormant contacts are created through `ensureDormantPerson`; offline, F2's offline variant applies.
 - From M2b: the first time the user assigns someone else, the notification priming card follows (F6).
@@ -2123,10 +2127,10 @@ Purpose: who is in this project, and their roles. Entry: J3 facepile; J5 "Member
 | Floating | "+" (9.8, KD-30) | "Add people" | → T10 Add to project. Owner only |
 | Section "MEMBERS · {n}" | Rows | You first, then Owner, Members, Viewers, Pending; A–Z within each | — |
 | Row | Avatar · name · subtitle · trailing role | Subtitle: pending "Not on Karyavali yet". Trailing: "Owner", "Member", "Viewer", or "Pending" | Tap → row menu (below). No chevron on either platform: rows open a menu, not a screen (a chevron promises navigation). At accessibility text sizes the role moves under the name |
-| Section "ASSIGNED TO TASKS ONLY · {n}" | Rows | Subtitle "{n} tasks" | Shown when task-only assignees exist. Tap → menu |
+| Section "OWN TASKS ONLY · {n}" (KD-103) | Rows | Subtitle "{n} tasks", or "No tasks right now"; before it "Not on Karyavali yet" when they aren't. Someone removed who still has tasks comes last: "Removed from the project · {n} tasks" | Everyone in the project with own tasks only, seen by Owner, Members and Viewers. Shown when there is someone. Tap → menu |
 | Section | "Transfer ownership" | — | Owner only, when another active member exists |
 | Section "HISTORY" | Last 5 member events (16.3), then "Show all" | — | → J13 Member history (T8 layout, day groups, no filters) |
-| Footer | Text | "Members can add and change tasks. Viewers can only look. Anyone assigned a task can work on that task." | — |
+| Footer | Text | "Members can add and change tasks. Viewers can only look. People with own tasks only see just the tasks assigned to them and the subtasks." | — |
 
 **Row menus**
 
@@ -2134,8 +2138,8 @@ Purpose: who is in this project, and their roles. Entry: J3 facepile; J5 "Member
 |---|---|---|
 | Owner | Member or Viewer | "Member" ✓ / "Viewer" (role, takes effect at once) · "Remove from project" (red) |
 | Owner | Pending | Same, plus "Send invite" (system share sheet, 12.13) |
-| Owner | Task-only row | "Add as Member", "Add as Viewer", "Show their tasks" |
-| Anyone else | Task-only row | "Show their tasks" |
+| Owner | Own-tasks row | "Make a Member", "Make a Viewer", "Show their tasks" (with tasks) · "Remove from project" (red; not for someone removed already) |
+| Anyone else | Own-tasks row | "Show their tasks"; no menu without tasks |
 | Anyone else | Other members | No menu |
 | Anyone | Own row | No menu ("Leave project" is in J5 › Danger, F-5o) |
 
@@ -2145,7 +2149,7 @@ Purpose: who is in this project, and their roles. Entry: J3 facepile; J5 "Member
 
 | Action | Alert |
 |---|---|
-| Remove | "Remove Amit from Home setup?" / "Amit stays assigned to 3 tasks and can still see those." (no assignments: "Amit won't see its tasks anymore.") / "Remove" (red) · "Remove and unassign" (red; only when they have assignments) · "Cancel" |
+| Remove | "Remove Amit from Home setup?" / "Amit stays assigned to 3 tasks and can still see those." (no assignments: "Amit won't see its tasks anymore."; with own tasks only: "Amit won't see this project anymore.") / "Remove" (red) · "Remove and unassign" (red; only when they have assignments) · "Cancel" |
 | Leave (Member, Viewer) | "Leave Home setup?" / "You'll stop seeing its tasks, except ones assigned to you." / "Leave" (red) · "Cancel". Then J3 and J12 pop to Projects |
 | Leave (Owner, others exist) | "Choose a new owner first" / "Home setup needs an owner. Transfer ownership, then leave." / "Transfer ownership" · "Cancel" |
 | Leave (Owner, alone) | "You're the last member" / "Add another member to Home setup before you leave." / "Add member" (opens J12 with Add people) · "Cancel". Archive project stays a separate J5 Danger row (F-7b) |
@@ -2562,7 +2566,7 @@ Flow: T3 ⋯ → "Move to project" → T15 Move mode → tap a project → **T19
 | Subtasks | "Its {n} subtasks move with it." |
 | Subtask moved alone | "It will no longer be a subtask of {ID}." (it becomes a top-level task there; A55) |
 | Tags | "Tags {project} doesn't have are removed: {tags}." (tags are matched by name, ignoring case) |
-| Assignees not in the target | "{name} isn't in {project} and will keep access to this task only." / "{n} assignees aren't in {project} and will keep access to this task only." |
+| Assignees not in the target | "{name} isn't a Member of {project} and will see only their own tasks there." / "{n} assignees aren't Members of {project} and will see only their own tasks there." |
 | Linked tasks | "Its Linked tasks in other projects keep following it." |
 | Buttons | "Move" (preferred) · "Cancel" |
 
@@ -2592,7 +2596,7 @@ Container: medium sheet; keyboard down until the title is tapped.
 | Section "INCLUDE" | Switch | "Subtasks ({n})", on | Only when the task has subtasks |
 | | Row while loading | "Loading subtasks…" with a spinner, in place of the Subtasks switch | Until the server has answered; not once offline with the stored tasks at hand, not when loading fails, 10 seconds at most |
 | | Switch | "Checklist ({n})" / "Items start unchecked.", on | Only when it, or a subtask while "Subtasks" is on, has items; {n} counts them all |
-| | Switch | "Assignees", off | Only when it, or a subtask while "Subtasks" is on, has assignees. Subtitle when some aren't in the chosen project: "People not in {project} get access to this task only." |
+| | Switch | "Assignees", off | Only when it, or a subtask while "Subtasks" is on, has assignees. Subtitle when some aren't in the chosen project: "People who aren't Members of {project} see only their own tasks there." |
 | Note | Text | "Some subtasks may not have loaded. Those are left out of the copy." | After loading ended without an answer, when the counts say some are missing or nothing could be read. Someone with access to this task only: "Subtasks are left out: you only have access to this task." |
 | Footnote | Text | "Notes, priority, tags, dates and repeat are copied. Comments, History, attachments and time spent are not. The copy and the original show each other under Relations." | Adds "Tags not in {project} are left out: {tags}." and "Fields {project} doesn't have are left out: {fields}." when they apply; the tags and fields of the subtasks count while "Subtasks" is on. Custom field values are copied, to another project by name and type (E68) |
 
@@ -2925,7 +2929,7 @@ Purpose: named sets of people you add often ("Family", "Flatmates"). Groups are 
 | Tap | Selects everyone in the group who isn't selected (chips appear). If all are already selected, deselects them |
 | Search | Group names match; results show a "Groups" section first |
 | Assign limit | If selecting would pass 10 assignees, nothing is added and the limit line reads "{group} has {n} people. Up to 10 people can be assigned." |
-| Also add to project | Works as before for the people added |
+| Add as a Member | Works as before for the people added |
 
 Groups are not offered in the @mention list (A66). Dormant contacts can be in groups (dashed ring); offline, a new dormant person is queued as in F2.
 
@@ -3844,7 +3848,9 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | J1 | Hint (once) | Make a project for home, work or a trip. Tap +. |
 | J1 | Empty | No projects / Projects hold your tasks. Start one for home, work or a trip. / New project |
 | J1 | Row subtitle | {n} open · updated {time} |
-| J1 | Row subtitle, a project you only have tasks in (KD-79) | Shared tasks · {n} open |
+| J1 | Row subtitle, a project with own tasks only (KD-79, KD-103) | Shared tasks · {n} open |
+| J3 | A project with own tasks only, without a task (KD-103) | No tasks for you right now / Tasks assigned to you in this project show up here. |
+| J13 | Assigned, so in the project (KD-103) | {actor} assigned {name} a task, so they're in the project now · without someone to name: {name} is in the project now, with own tasks only |
 | J1 | Archived row | Archived projects |
 | J2 | Title / buttons | New project / Cancel · Create |
 | J2 | Fields | Name · Key · Used in task IDs, like HOME-12. · Description (optional) · Icon and colour |
@@ -3930,14 +3936,14 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | J3 / J5 / T7 (M2) | Members and Viewers | Only the owner can change project settings. |
 | T3 (M2) | Comment | Reply · Copy text · Edit · Delete · Edited · Show {n} earlier replies · This comment was deleted. · Reactions · Delete this comment? / It will be removed from Comments for everyone. History keeps a copy of the text. / Delete · Cancel |
 | T3 (M2) | Lost access | This task isn't available / It was removed or you no longer have access. / Go back |
-| T10 (M2) | Picker | People · Done · Add · Search names or numbers · You · In this project · On Karyavali · Not on Karyavali yet · Add by phone number · Add {number} · No one matches "{q}" · Also add to project · {name} will see all tasks in {project}. · {n} people will see all tasks in {project}. · Member · Viewer · Both see every task in {project}. Members can add and change tasks. Viewers can only look. · Priming card: P3 "Not asked" strings · Up to 10 people can be assigned. · Discard changes? / Discard · Keep editing |
+| T10 (M2) | Picker | People · Done · Add · Search names or numbers · You · In this project · On Karyavali · Not on Karyavali yet · Add by phone number · Add {number} · No one matches "{q}" · Add as a Member · {name} will see all tasks in {project}. · {n} people will see all tasks in {project}. · Member · Viewer · Both see every task in {project}. Members can add and change tasks. Viewers can only look. · Priming card: P3 "Not asked" strings · Up to 10 people can be assigned. · Discard changes? / Discard · Keep editing |
 | T11 (M2) | Share | Share on WhatsApp · Send to · Send without choosing a person · Copy message · Copied · Send to {n} people · Send to {name} · Choose someone · Choose a chat on WhatsApp · Share… · Show full message · Not on Karyavali yet · Gets the install link · Next: {name} · Open WhatsApp · Skip · {n} of {m} sent · Shared with {names} |
 | T11 (M2) | Last message line | Open in Karyavali: {appLink} · Get Karyavali and sign in with this number to see it: {appLink} |
 | T12 (M2) | Add relation | Add relation · Blocked by · Blocks · Relates to · This task can't be done until the one you pick is done. · The task you pick can't be done until this one is done. · Connected, with no order. · Search tasks or IDs · Recent · In this project · This task · Already related · {ID} already waits for this task · No tasks match "{q}" |
 | T13 (M2) | Alert | Complete while blocked? / {task} is blocked by {blocker} ({ID}, {status}). · {task} is blocked by {n} open tasks: {list}. · {task} is blocked by a task you can't see. / Complete anyway · Cancel |
 | T14 (M2) | Viewer | {n} of {m} · Share… · Save to Photos · Save to device · Set as cover · Remove cover · Delete · In a comment · No app on this phone can open this file. · Connect to the internet to open this file. · Photos access is off / Turn on Photos access for Karyavali in Settings to save. / Open Settings · Cancel |
 | T24 (KD-87) | Photo preview | Photo · {n} of {m} · Close · Undo · Redo · Remove photo · Crop · GIFs can't be edited. · This photo can't be shown. · Add more photos · Add · Add {n} · Preparing… · Done · Rotate · Free · Original · Square · Left {n}% · Cut more on the left · Cut less on the left (and top, right, bottom) · Discard changes? · Nothing will be added. · Discard · Keep editing · Remove this photo? · Your changes to it will be lost. · Remove |
-| J12 (M2) | Members | Members · Add people · Owner · Member · Viewer · Pending · Assigned to tasks only · {n} tasks · Transfer ownership · Leave project · History · Show all · Send invite · Add as Member · Add as Viewer · Show their tasks · Remove from project · Add people to share this project. |
+| J12 (M2) | Members | Members · Add people · Owner · Member · Viewer · Pending · Own tasks only · {n} tasks · No tasks right now · Removed from the project · {n} tasks · Transfer ownership · Leave project · History · Show all · Send invite · Add as Member · Add as Viewer · Show their tasks · Remove from project · Add people to share this project. |
 | J12 (M2) | Footer | Members can add and change tasks. Viewers can only look. Anyone assigned a task can work on that task. |
 | J12 (M2) | Remove | Remove {name} from {project}? / {name} stays assigned to {n} tasks and can still see those. · {name} won't see its tasks anymore. / Remove · Remove and unassign · Cancel |
 | J12 (M2) | Leave | Leave {project}? / You'll stop seeing its tasks, except ones assigned to you. / Leave · Cancel · Choose a new owner first / {project} needs an owner. Transfer ownership, then leave. / Transfer ownership · Cancel · You're the last member / Add another member to {project} before you leave. / Add member · Cancel |
@@ -3961,8 +3967,8 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | T3 (M3) | Moved while open, no access | This task was moved / {name} moved it to a project you can't see. / Go back · Moved to {project} |
 | Linked task (M3) | Stopped, refused, removed | This stopped updating on {date} because the original was deleted. · …because you can no longer see the original. · …because {name} can no longer see the original. · Couldn't add this Linked task. You can't see the original anymore. · Dismiss · This Linked task was removed / {name} removed it from {project} on {date}. |
 | Linked task (M3) | Remove / original delete | Remove from {project}? / The original stays in {original project}. Comments here are removed too. / Remove · Cancel · It's also shown in {n} other projects. It will stop updating there. |
-| T19 (M3) | Move | Move to {project}? / It goes to {status} with a new ID. · Its {n} subtasks move with it. · It will no longer be a subtask of {ID}. · Tags {project} doesn't have are removed: {tags}. · {name} isn't in {project} and will keep access to this task only. · {n} assignees aren't in {project} and will keep access to this task only. · Its Linked tasks in other projects keep following it. / Move · Cancel · Moving to {project}… · Couldn't move this task. · Try again · Now {ID} |
-| T16 (M3) | Make a copy | Make a copy · Copy · Title · Project · Include · Subtasks ({n}) · Checklist ({n}) · Items start unchecked. · Assignees · People not in {project} get access to this task only. · Notes, priority, tags, dates and repeat are copied. Comments, History, attachments and time spent are not. The copy and the original show each other under Relations. · Tags not in {project} are left out: {tags}. · Clones · Cloned by |
+| T19 (M3) | Move | Move to {project}? / It goes to {status} with a new ID. · Its {n} subtasks move with it. · It will no longer be a subtask of {ID}. · Tags {project} doesn't have are removed: {tags}. · {name} isn't a Member of {project} and will see only their own tasks there. · {n} assignees aren't Members of {project} and will see only their own tasks there. · Its Linked tasks in other projects keep following it. / Move · Cancel · Moving to {project}… · Couldn't move this task. · Try again · Now {ID} |
+| T16 (M3) | Make a copy | Make a copy · Copy · Title · Project · Include · Subtasks ({n}) · Checklist ({n}) · Items start unchecked. · Assignees · People who aren't Members of {project} see only their own tasks there. · Notes, priority, tags, dates and repeat are copied. Comments, History, attachments and time spent are not. The copy and the original show each other under Relations. · Tags not in {project} are left out: {tags}. · Clones · Cloned by |
 | J3 (M3) | Views | View · Board · List · Table · Calendar · Swimlanes · Add a task from another project |
 | J14 / J17 (M3) | Table | Task · Columns · Project (My Tasks) · Status · Due date · Priority · Assignees · Tags · Start date · Time spent · Subtasks · Created · Updated · ID · {n} tasks · + Add task · Reset · Done |
 | J15 (M3) | Calendar | Today · Previous month · Next month · Previous week · Next week · Nothing due. · + Add task · No due date · {n} · No due dates yet / Tasks with a due date show up on the calendar. · Change due date |
@@ -4298,7 +4304,7 @@ Things this spec needs that are not yet explicit in `architecture/data-model.md`
 
 | # | Need | Suggestion |
 |---|---|---|
-| E13 | A task-only assignee can't read `projects/{id}`, but T3 needs the project's name, key, colour, statuses and tags (status pill, tags row, breadcrumb, My Tasks grouping, Search chip) | A Function-maintained projection, e.g. `projectCards/{projectId}` `{name, key, color, avatar, columns, tags, accessIds}`, where `accessIds` = members + current task-only assignees. Rule: readable when `pid in accessIds` |
+| E13 | A task-only assignee can't read `projects/{id}`, but T3 needs the project's name, key, colour, statuses and tags (status pill, tags row, breadcrumb, My Tasks grouping, Search chip) | A Function-maintained projection, e.g. `projectCards/{projectId}` `{name, key, color, avatar, columns, tags, accessIds}`, where `accessIds` = members + current task-only assignees + people with own tasks only (`taskPeopleIds`, KD-103). Rule: readable when `pid in accessIds` |
 | E14 | Task-only view lists every subtask (KD-77; it used to show only their own and "2 subtasks you can't see") | `inheritedIds` on each subtask: everyone assigned to a task above it. Their subtask query must add `inheritedIds array-contains pid` so rules allow it |
 | E15 | Assignee rights follow the assignment, not the role (12.1): Viewers and non-members who are assigned can change status, their own `doneBy` entry, checklist `done` flags, and comment, react and attach in comments | Rules: on a task where `pid in assigneeIds`, allow those fields only. Comments and storage rules: create allowed for members (not viewers) and for assignees of that task |
 | E16 | "Unassign me" | Rule allowing an assignee to remove only their own id from `assigneeIds` (and `responsibleIds`). History `assignee_removed` with `meta.self: true`; Inbox item to the creator |
@@ -4311,7 +4317,7 @@ Things this spec needs that are not yet explicit in `architecture/data-model.md`
 | E23 | Inbox shape and badge | `inbox/{id}`: `type`, `projectId`, `taskId?`, `commentId?`, `actorIds`, `excerpt?`, `groupKey` (taskId + local day), `createdAt`, `readAt`. Written for dormant people too (no push). Add `people/{pid}.inboxUnread` (or a summary doc) kept by the Function for the tab and iOS app badge in the push payload |
 | E24 | Push preferences and reminders | `prefs/main`: `push {assignments, mentions, comments, status, reminders}`, `reminderLead` (`at_time` \| `1h` \| `1d`), `timeZone` (IANA, from the device) for 9:00 local reminders of date-only tasks, and dismissed one-time cards |
 | E25 | Reminders per person | `remindedAt` on the task can't track several assignees with different lead times. Use `remindedFor {pid: timestamp}` or `reminders/{taskId_pid}` docs, reset when `dueAt` changes |
-| E26 | Member events need a project-level History (J12, J13) | `projects/{id}/audit/{eventId}` written by `onMemberWrite` (types `member_added`, `member_role_changed`, `member_removed`, `member_left`, `owner_transferred`, `member_joined`, `default_completion_changed`). Adding via "Also add to project" also writes a task-level entry |
+| E26 | Member events need a project-level History (J12, J13) | `projects/{id}/audit/{eventId}` written by `onMemberWrite` (types `member_added`, `member_role_changed`, `member_removed`, `member_left`, `owner_transferred`, `member_joined`, `default_completion_changed`). Adding via "Add as a Member" also writes a task-level entry |
 | E27 | Only the Owner adds people, changes roles and removes (A28) | Matches the current rules summary. "Remove and unassign" needs a Function (or callable) to unassign across tasks, credited to the Owner with `meta.reason: member_removed` |
 | E28 | Transfer ownership is atomic and online-only | Callable `transferOwnership(projectId, toPersonId)`: swaps roles and `projects.ownerId` in one transaction; refuses pending people |
 | E29 | Personal project has no other members (A21) | Rule: `members` writes on `personal_<pid>` allow only the owner's own doc. Assignments stay allowed (task-only) |
@@ -4430,7 +4436,7 @@ Calls I made without asking, per the brief. Each is easy to reverse.
 | A32 | Saved filters are personal and belong to one place (a project or My Tasks), up to 10 per place. |
 | A33 | Pushes have no actions (no inline reply) in v1. |
 | A34 | P7 switches affect push only; the Inbox always records. One global reminder lead time; date-only tasks are reminded at 9:00 local time. |
-| A35 | Removing a member keeps their assignments (and so task-only access) unless the Owner picks "Remove and unassign". |
+| A35 | Removing a member, or someone with own tasks only (KD-103), keeps their assignments (and so access to those tasks) unless the Owner picks "Remove and unassign". |
 | A36 | Task-only assignees tick but don't add or delete checklist items, attach files only through comments, can Share, and can "Unassign me". |
 | A37 | A Viewer who is assigned a task gets assignee rights on that task only. |
 | A38 | Inbox grouping merges unread items per task per day; mentions and assignments never merge. Rows are never deleted. |
@@ -4510,7 +4516,7 @@ These are the decisions in `features/decisions-log.md` that I believe hurt the e
 
 | # | Decision | Problem | Proposed alternative |
 |---|---|---|---|
-| C1 | **#5 Assigning someone not yet a member auto-adds them as Member** | Assigning one task to "Plumber Rajesh" or "Dad" gives them every task in the project, including private ones. People will learn this only after it has happened. This is the most likely trust-breaking moment in the app. | Default to **task-only access**: an assignee who is not a member sees only that task (the security rules already allow read when `pid in assigneeIds`). Offer "Also add to project" as a toggle in the picker. If #5 stays, keep the disclosure line this spec adds in F2 step 5. |
+| C1 | **#5 Assigning someone not yet a member auto-adds them as Member** | Assigning one task to "Plumber Rajesh" or "Dad" gives them every task in the project, including private ones. People will learn this only after it has happened. This is the most likely trust-breaking moment in the app. | Default to **task-only access**: an assignee who is not a member sees only that task (the security rules already allow read when `pid in assigneeIds`). Offer "Add as a Member" as a toggle in the picker. If #5 stays, keep the disclosure line this spec adds in F2 step 5. |
 | C2 | **#13 / K9 No undo for card moves** | On a phone, accidental drops, mistaken completion taps and wrong swipes are frequent. Reading History to find and manually reverse a move is a lot of work for a one-second mistake, and it makes people afraid of the board. | A 5-second **"Undo" snackbar/toast** after move, complete, archive and delete (not after field edits). Implemented as a compensating write, recorded in History as "undid", so the audit trail stays complete. Android Snackbar is the native pattern; iOS gets a small bottom toast. |
 | C3 | **I3 OUT (no mute) with #7 automatic recipients** | Anyone who commented once gets every later comment and status push on that task, forever, with no way to stop it short of turning off all notifications. People will turn off push entirely, which also kills assignment alerts. | A single **"Mute this task"** item in the task ⋯ menu (and on the push's long-press action). Not a follow system, not notification schemes: one switch per task. |
 | C4 | **#11 Audit entries use server time only** | A task completed on a flight at 7:00 shows "completed at 11:40" in History. Teammates will read it as fact. | Keep server time as the authoritative order, but store the client time as a hint and show "Done offline around 7:00, saved 11:40" when the gap exceeds 10 minutes. |
@@ -4521,7 +4527,7 @@ These are the decisions in `features/decisions-log.md` that I believe hurt the e
 
 | Challenge | Ruling |
 |---|---|
-| C1 task-only access for assignees | **Accepted**: assignees get task-only access; 'Also add to project' is an explicit option. Remove the picker warning line. |
+| C1 task-only access for assignees | **Accepted**: assignees get task-only access; 'Add as a Member' is an explicit option. Remove the picker warning line. |
 | C2 Undo toast | Rejected: no undo. |
 | C3 Mute this task | Rejected. |
 | C4 phone-time hint | Rejected: server time only. |

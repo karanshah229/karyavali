@@ -155,7 +155,7 @@ describe('Make a copy of many (KD-63)', () => {
     await fireEvent.press(screen.getByTestId(T.copy.project));
     await fireEvent.press(screen.getByTestId(T.copy.projectOption('garden')));
     expect(
-      screen.getByText('People not in Garden get access to these tasks only.'),
+      screen.getByText("People who aren't Members of Garden see only their own tasks there."),
     ).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId(T.copy.create));
     expect(request()).toEqual({
@@ -190,7 +190,7 @@ describe('Make a copy of many (KD-63)', () => {
       }),
     ];
     await open('copy', [item('a', { subtaskCount: 1 }), item('b')]);
-    expect(screen.getByTestId(T.copy.includeAssignees)).toHaveTextContent(/get access/);
+    expect(screen.getByTestId(T.copy.includeAssignees)).toHaveTextContent(/only their own tasks/);
     await fireEvent.press(screen.getByTestId(T.copy.includeChecklist));
     await fireEvent.press(screen.getByTestId(T.copy.includeSubtasks));
     expect(screen.queryByTestId(T.copy.includeChecklist)).toBeNull();
@@ -205,7 +205,7 @@ describe('Make a copy of many (KD-63)', () => {
   it('offers the choices when subtasks are not on this phone, not without subtasks', async () => {
     await open('copy', [item('a', { subtaskCount: 1 }), item('b')]);
     expect(screen.getByTestId(T.copy.includeChecklist)).toBeOnTheScreen();
-    expect(screen.getByTestId(T.copy.includeAssignees)).toHaveTextContent(/get access/);
+    expect(screen.getByTestId(T.copy.includeAssignees)).toHaveTextContent(/only their own tasks/);
     await fireEvent.press(screen.getByTestId(T.copy.includeSubtasks));
     expect(screen.queryByTestId(T.copy.includeChecklist)).toBeNull();
     expect(screen.queryByTestId(T.copy.includeAssignees)).toBeNull();

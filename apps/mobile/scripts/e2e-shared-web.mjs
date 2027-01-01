@@ -5,6 +5,7 @@
  * and has the project in Projects, with only those tasks (KD-79). Then moving 250 tasks to another
  * project, a job of the server (KD-62): progress, the app closed meanwhile, a task that can't move;
  * and copies and Linked tasks of several tasks (KD-63), and a file of several tasks (KD-64);
+ * and being in a project with own tasks only until removed (KD-103);
  * and a relation to a task that is deleted and restored, for both of them (KD-85);
  * and how times are shown, and the subtasks in a WhatsApp message of someone outside the project (KD-98).
  * The dev build runs with its Firebase addresses pointed at the emulators; every request to
@@ -478,8 +479,7 @@ try {
     assert.deepEqual(personal.get('memberIds'), [asha.pid], 'Ravi became a member');
   });
 
-  // ---------- KD-62: Move to another project, as a server job ----------
-  const MANY = 250;
+  // ---------- KD-103: in the project until removed ----------
   const seedProject = async (projectId, name, key) => {
     const at = FieldValue.serverTimestamp();
     const by = { createdAt: at, updatedAt: at, lastModifiedBy: asha.pid };
@@ -491,11 +491,104 @@ try {
       .doc(`projects/${projectId}/members/${asha.pid}`)
       .set({ role: 'owner', state: 'active', addedBy: asha.pid, addedAt: at, via: 'invite' });
   };
+  const say = (pattern) => asha.page.getByText(pattern).filter({ visible: true }).first();
+  const club = db.doc('projects/club');
+  const inClub = async () =>
+    ((await db.doc('projectCards/club').get()).get('taskPeopleIds') ?? []).includes(ravi.pid);
+  const openMembers = async () => {
+    await asha.page.goto(`${server.url}/project/club/members`);
+    await asha.id(`members.row-${ravi.pid.toLowerCase()}`).waitFor();
+  };
+  const ravisRow = () => asha.id(`members.row-${ravi.pid.toLowerCase()}`);
+
+  await step('assigned in a shared project: in it, also without a task left (KD-103)', async () => {
+    await seedProject('club', 'Club', 'CLB');
+    tasks = club.collection('tasks');
+    await write('hall', { title: 'Book the hall', assigneeIds: [ravi.pid] });
+    await write('budget', { title: 'Secret budget', order: 'a1' });
+    await until(inClub, 'Ravi in the club');
+    await projects();
+    await sharedRow().getByText('Shared tasks · 1 open').waitFor();
+    await sharedRow().click();
+    await ravi.id('list-view.row-hall').waitFor();
+    assert.equal(await shown(ravi, 'Secret budget').count(), 0, 'a task of Asha is shown');
+    await ravi.id('list-view.row-hall').click();
+    await ravi.id('task.more').click();
+    await ravi.id('task.menu-unassign-me').click();
+    await ravi.id('task.unassign-confirm').click();
+    await ravi.page.goto(`${server.url}/project/club`);
+    await ravi.id('project.shared-empty').waitFor();
+    await look(ravi.page, 'shared-project-empty');
+    await projects();
+    await sharedRow().getByText('Shared tasks · 0 open').waitFor();
+    await look(ravi.page, 'projects-with-empty-shared');
+    assert.deepEqual((await club.get()).get('memberIds'), [asha.pid], 'Ravi became a member');
+  });
+
+  await step('the Owner sees them under "Own tasks only", and in the People picker', async () => {
+    await openMembers();
+    await ravisRow()
+      .getByText(/No tasks right now/)
+      .waitFor();
+    await say(/assigned Ravi a task, so they're in the project now/).waitFor();
+    await look(asha.page, 'members-own-tasks');
+    await asha.page.goto(`${server.url}/project/club/task/budget`);
+    await asha.id('task.assignees-row').click();
+    const row = asha.id(`people-picker.row-${ravi.pid.toLowerCase()}`);
+    await row.getByText('Own tasks only').waitFor();
+    await row.click();
+    await say('Ravi will see only their own tasks in Club.').waitFor();
+    await look(asha.page, 'picker-own-tasks');
+    await asha.id('people-picker.done').click();
+    await until(
+      async () => (await tasks.doc('budget').get()).get('assigneeIds').includes(ravi.pid),
+      'Ravi on the budget',
+    );
+    await projects();
+    await sharedRow().getByText('Shared tasks · 1 open').waitFor();
+  });
+
+  await step('removed without "unassign": out of the list, the task stays', async () => {
+    await openMembers();
+    await ravisRow().click();
+    await asha.id('members.menu-remove').waitFor();
+    await look(asha.page, 'members-own-tasks-menu');
+    await asha.id('members.menu-remove').click();
+    await asha.id('members.remove-unassign').waitFor();
+    await look(asha.page, 'members-own-tasks-remove');
+    await asha.id('members.remove-confirm').click();
+    await until(async () => !(await inClub()), 'Ravi out of the club');
+    await sharedRow().waitFor({ state: 'detached' });
+    await ravisRow()
+      .getByText(/Removed from the project · 1 task/)
+      .waitFor();
+    await ravi.page.goto(`${server.url}/project/club/task/budget`);
+    await ravi.id('task.title').getByText('Secret budget').waitFor();
+  });
+
+  await step('assigned again, back in; then Ravi leaves', async () => {
+    await write('keys', { title: 'Bring the keys', order: 'a2', assigneeIds: [ravi.pid] });
+    await until(inClub, 'Ravi back in the club');
+    await projects();
+    await sharedRow().getByText('Shared tasks · 2 open').waitFor();
+    await sharedRow().click({ button: 'left', delay: 700 });
+    await ravi.id('projects.menu-leave').waitFor();
+    await look(ravi.page, 'projects-menu-leave');
+    await ravi.id('projects.menu-leave').click();
+    await ravi.id('members.leave-confirm').waitFor();
+    await look(ravi.page, 'leave-own-tasks');
+    await ravi.id('members.leave-confirm').click();
+    await until(async () => !(await inClub()), 'Ravi left the club');
+    await sharedRow().waitFor({ state: 'detached' });
+    assert.deepEqual((await tasks.doc('keys').get()).get('assigneeIds'), [ravi.pid]);
+  });
+
+  // ---------- KD-62: Move to another project, as a server job ----------
+  const MANY = 250;
   const live = async (projectId) =>
     (await db.collection(`projects/${projectId}/tasks`).get()).docs.filter(
       (d) => !d.get('movedTo') && !d.get('deletedAt'),
     );
-  const say = (pattern) => asha.page.getByText(pattern).filter({ visible: true }).first();
   const openOffice = async () => {
     await asha.page.goto(`${server.url}/project/office`);
     await asha.id('project.screen').waitFor();
@@ -644,7 +737,9 @@ try {
     await asha.id('copy.project').click();
     await asha.id('copy.project-option-shed').click();
     await asha.id('copy.include-assignees').click();
-    await asha.page.getByText('People not in Shed get access to these tasks only.').waitFor();
+    await asha.page
+      .getByText("People who aren't Members of Shed see only their own tasks there.")
+      .waitFor();
     await look(asha.page, 'copy-sheet');
     await asha.id('copy.create').getByText('Copy 10 tasks').click();
     await asha.id('bulk.bar').waitFor({ state: 'detached' });

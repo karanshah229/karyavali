@@ -107,7 +107,7 @@ export function sendBackTask(
 }
 
 export type AssignOptions = {
-  /** "Also add to project" (owner only): these people become Members in the same batch. */
+  /** "Add as a Member" (owner only): these people become Members in the same batch. */
   addToProject?: readonly { personId: string; state: C.PersonState }[];
 };
 

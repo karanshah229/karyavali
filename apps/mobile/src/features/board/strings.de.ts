@@ -22,6 +22,10 @@ export const de: Translation<BoardStrings> = {
     body: 'Füge eine Aufgabe hinzu, um loszulegen.',
     action: 'Aufgabe hinzufügen',
   },
+  sharedEmpty: {
+    title: 'Gerade keine Aufgaben für dich',
+    body: 'Aufgaben in diesem Projekt, die dir zugewiesen sind, erscheinen hier.',
+  },
   addFirstTask: 'Füge deine erste Aufgabe hinzu',
   emptyColumn: 'Keine Aufgaben',
   addTask: '+ Aufgabe',
