@@ -38,7 +38,7 @@ We go category by category. Order below = review order.
 | B15 | Fix versions / affects versions | OUT | **OUT** |
 | B16 | Environment field | OUT | **OUT** |
 | B17 | Custom fields | LATER | **IN** (heavy; candidate to phase late in v1) |
-| B18 | Attachments (files, images) | IN (images/files) | **IN**, with video and voice notes since 2026-12-29 (KD-87; planned, not built) |
+| B18 | Attachments (files, images) | IN (images/files) | **IN**, with video and voice notes since 2026-12-29 (KD-87; built so far: photo preview with crop and rotate, and smaller pictures; voice and video planned) |
 | B19 | Checklists (not native Jira, popular add-on) | IN | **IN** |
 | B20 | Cover image on card | LATER | **IN** |
 

@@ -1,6 +1,6 @@
 # KD-87 · Photos, videos and voice notes: look and edit before adding
 
-**Task:** KD-87 · **Status:** Approved, slice 1 being built · **Started:** 2026-12-26 · **PR:** [#78](https://github.com/karanshah229/karyavali/pull/78) · **Approved:** 2026-12-31
+**Task:** KD-87 · **Status:** Approved, slice 1 built · **Started:** 2026-12-26 · **PR:** [#78](https://github.com/karanshah229/karyavali/pull/78) · **Approved:** 2026-12-31
 
 Choosing a photo or video opens it full screen first, with the tools in a bar at the top and one "Add" button. Voice
 notes are recorded, listened to and then added. Photos can go out over the air; voice notes and videos on the phone need
@@ -398,7 +398,7 @@ Filled in on approval; each line is also added to features/decisions-log.md.
 
 | # | Subtask | Status | Released in | Notes |
 |---|---|---|---|---|
-| 1 | Photo preview, crop and rotate; smaller photos everywhere | In progress | | |
+| 1 | Photo preview, crop and rotate; smaller photos everywhere | Built, not released | | Browser tests pass; the phone is still to be checked |
 | 2 | | To do | | |
 | 3 | | To do | | |
 | 4 | | To do | | |

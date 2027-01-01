@@ -31,6 +31,7 @@ Status: **CONFIRMED 2026-11-29**. Terms marked ✅ were chosen by you; terms mar
 | Work log | **Time spent** *(default)* | Log time only; no estimates. |
 | Comments | **Comments** *(default)* | Threads, reactions, @mentions. |
 | Attachments | **Attachments** *(default)* | |
+| Photo preview (KD-87) | **Photo**, with **Crop**, **Rotate**, **Free**, **Original**, **Square**, **Add** | The screen before a photo is added. Not "editor", "trim" or "send" |
 
 ## Other
 
