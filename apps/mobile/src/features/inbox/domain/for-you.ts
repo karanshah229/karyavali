@@ -81,7 +81,7 @@ const newestFirst = (items: Iterable<InboxDoc>): InboxDoc[] =>
  */
 export function activeDocs(
   unread: readonly InboxDoc[],
-  seen: Iterable<InboxDoc>,
+  seen: readonly InboxDoc[],
   loaded: readonly InboxDoc[],
 ): InboxDoc[] {
   const byId = new Map<string, InboxDoc>();
@@ -130,7 +130,7 @@ export function inboxLists({
   filter: InboxFilter;
   loaded: readonly InboxDoc[];
   unread: readonly InboxDoc[];
-  seen?: Iterable<InboxDoc>;
+  seen?: readonly InboxDoc[];
   waiting?: ReadonlySet<string>;
   nowMs: number;
 }): InboxLists {

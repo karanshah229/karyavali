@@ -152,7 +152,7 @@ export function InboxScreen() {
         filter,
         loaded: inbox.data,
         unread: unread.data,
-        seen: visit.seen.values(),
+        seen: [...visit.seen.values()],
         waiting,
         nowMs,
       }),
