@@ -1,7 +1,7 @@
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { Check, Minus, Phone, UserPlus, UsersRound, X } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, TextInput, View } from 'react-native';
 
 import { Callout } from '@/components/callout';
 import { EmptyRow } from '@/components/empty-state';
@@ -752,12 +752,17 @@ function PickerBody({
         <View className="flex-row items-center gap-3 border-t border-border px-4 py-3">
           <View className="flex-1 gap-0.5">
             <Text>{P.alsoAdd}</Text>
-            <Text variant="muted">{sees(alsoAdd)}</Text>
+            {/* Steps aside while typing: at 200% text it pushed "Done" under the keyboard. */}
+            {keyboardOpen ? null : <Text variant="muted">{sees(alsoAdd)}</Text>}
           </View>
           <Switch
             testID={TestIds.peoplePicker.alsoAddToggle}
             checked={alsoAdd}
-            onCheckedChange={setAlsoAdd}
+            onCheckedChange={(on) => {
+              // So what they will see can be read.
+              Keyboard.dismiss();
+              setAlsoAdd(on);
+            }}
             accessibilityLabel={P.alsoAdd}
             accessibilityHint={sees(true)}
           />

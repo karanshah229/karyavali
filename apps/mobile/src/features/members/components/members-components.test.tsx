@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must use require. */
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import * as React from 'react';
+import { Keyboard } from 'react-native';
 import { Share } from 'react-native';
 
 import { TestIds } from '@/constants/test-ids';
@@ -11,6 +12,11 @@ import { useAuthStore } from '@/stores/auth';
 import { InviteBanner, useInviteBannerDismissals } from './invite-banner';
 import { PeoplePicker, type PeoplePickerHandle } from './people-picker';
 
+let mockKeyboardOpen = false;
+jest.mock('@/components/ui/sheet-keyboard', () => ({
+  ...jest.requireActual('@/components/ui/sheet-keyboard'),
+  useSheetKeyboardOpen: () => mockKeyboardOpen,
+}));
 jest.mock('@/features/tasks/data/share', () => ({ useWhatsAppInstalled: () => false }));
 jest.mock('@shopify/flash-list', () =>
   require('@/features/tasks/__fixtures__/stubs').flashListStub(),
@@ -96,6 +102,7 @@ const mockRows: PersonRow[] = [
 jest.mock('@/features/contacts/hooks/use-people', () => ({ usePeopleRows: () => mockRows }));
 
 beforeEach(() => {
+  mockKeyboardOpen = false;
   useAuthStore.setState({ pid: 'me', profile: { displayName: 'Karan', avatarUrl: null } as never });
   useContactsStore.setState({
     permission: { status: 'granted', canAskAgain: true, limited: false },
@@ -161,6 +168,20 @@ describe('PeoplePicker (T10)', () => {
     await fireEvent.press(screen.getByTestId(TestIds.peoplePicker.alsoAddToggle));
     expect(screen.getByText(/will see all tasks in Home setup\.$/)).toBeTruthy();
     mockOwnTasks = [];
+  });
+
+  it('KD-103: while typing, the explanation leaves the room to "Done"', async () => {
+    mockKeyboardOpen = true;
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    const ref = React.createRef<PeoplePickerHandle>();
+    await render(<PeoplePicker ref={ref} onDone={jest.fn()} />);
+    await act(async () => ref.current?.present({ ...options, mode: 'assign', initialIds: [] }));
+    await fireEvent.press(screen.getByTestId(TestIds.peoplePicker.row('raj')));
+    expect(screen.getByText('Add as a Member')).toBeTruthy();
+    expect(screen.queryByText(/will see only/)).toBeNull();
+    // Choosing closes the keyboard, so that what they will see is there to read.
+    await fireEvent.press(screen.getByTestId(TestIds.peoplePicker.alsoAddToggle));
+    expect(dismiss).toHaveBeenCalled();
   });
 
   it('KD-77: from outside the project, its people come from the card, by name only', async () => {
