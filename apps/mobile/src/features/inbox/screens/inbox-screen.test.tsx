@@ -5,6 +5,7 @@ import * as React from 'react';
 import type { InboxType } from '@karyavali/shared';
 
 import { TestIds } from '@/constants/test-ids';
+import { useMyTasksOptions } from '@/features/my-tasks/stores/my-tasks-options';
 import { useNotifyLocal } from '@/features/notifications/stores/notify-local';
 import { useAuthStore } from '@/stores/auth';
 
@@ -15,6 +16,12 @@ import { useInboxUi } from '../stores/inbox-ui';
 import type { InboxDoc } from '../domain/inbox-view';
 
 const mockPush = jest.fn();
+const mockNavigate = jest.fn();
+/** Coming back to the Inbox. */
+let mockFocus = () => {};
+const mockNone: object[] = [];
+/** Tasks that wait for my approval. */
+let mockWaiting: object[] = [];
 const mockRefresh = jest.fn();
 let mockOnline = true;
 // Usual text size (jest's own default is 200%).
@@ -42,6 +49,11 @@ jest.mock('@/components/ui/sheet-queue', () => ({
 }));
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
+  router: { navigate: (...args: unknown[]) => mockNavigate(...args) },
+  useFocusEffect: (effect: () => void) => {
+    mockFocus = effect;
+    require('react').useEffect(effect, [effect]);
+  },
   Stack: { Screen: require('@/features/tasks/__fixtures__/stubs').StackScreenStub },
 }));
 jest.mock('@/data/refresh', () => ({ refreshFromServer: (pid: string) => mockRefresh(pid) }));
@@ -53,6 +65,11 @@ jest.mock('@/hooks/use-network', () => ({
 jest.mock('@/data/queries', () => ({
   useAllProjects: () => ({
     data: [{ id: 'p1', name: 'Home setup', color: 'brand', memberIds: ['me'] }],
+    loading: false,
+    error: null,
+  }),
+  useTasksWaitingForMe: (enabled: boolean) => ({
+    data: enabled ? mockWaiting : mockNone,
     loading: false,
     error: null,
   }),
@@ -87,6 +104,8 @@ jest.mock('../data/inbox', () => ({
 
 const m = inboxData as jest.Mocked<typeof inboxData>;
 const at = (ms: number) => ({ toMillis: () => ms });
+/** One time for all rows, so that they keep the order they are given in. */
+const START = Date.now();
 
 /** About a task of its own, so that it is a row of its own. */
 function row(id: string, type: InboxType, read = false): InboxDoc {
@@ -104,8 +123,8 @@ function row(id: string, type: InboxType, read = false): InboxDoc {
     groupKey: `g-${id}`,
     meta: { taskTitle: 'Buy router', projectName: 'Home setup' },
     last: { type, actorId: 'k', meta: {} },
-    createdAt: at(Date.now() - 60_000),
-    firstAt: at(Date.now() - 60_000),
+    createdAt: at(START - 60_000),
+    firstAt: at(START - 60_000),
     readAt: read ? at(Date.now()) : null,
     pending: false,
   };
@@ -113,7 +132,8 @@ function row(id: string, type: InboxType, read = false): InboxDoc {
 
 type State = ReturnType<typeof inboxData.useInbox>;
 
-async function setup(rows: InboxDoc[], state: Partial<State> = {}) {
+/** What the two listeners have. `unread` can hold more than the loaded rows. */
+function answer(rows: InboxDoc[], state: Partial<State> = {}, older: InboxDoc[] = []) {
   m.useInbox.mockReturnValue({
     data: rows,
     loading: false,
@@ -122,8 +142,17 @@ async function setup(rows: InboxDoc[], state: Partial<State> = {}) {
     hasMore: false,
     ...state,
   });
-  const unread = rows.filter((r) => r.readAt == null);
-  m.useUnreadInbox.mockReturnValue({ data: unread, loading: false, error: null });
+  const unread = [...rows, ...older].filter((r) => r.readAt == null);
+  m.useUnreadInbox.mockReturnValue({
+    data: unread,
+    loading: state.loading ?? false,
+    error: null,
+    answered: state.answered ?? true,
+  });
+}
+
+async function setup(...args: Parameters<typeof answer>) {
+  answer(...args);
   return render(<InboxScreen />);
 }
 
@@ -131,6 +160,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockOnline = true;
   mockWidth = 390;
+  mockWaiting = mockNone;
   mockRefresh.mockResolvedValue(undefined);
   useAuthStore.setState({ pid: 'me' });
   useInboxUi.setState({ filter: 'all' });
@@ -138,12 +168,13 @@ beforeEach(() => {
 });
 
 describe('InboxScreen (I1)', () => {
-  it('shows rows with the sentence, unread dot and day section', async () => {
+  it('shows rows with the sentence and unread dot, in "For you" and by day', async () => {
     await setup([row('a', 'assigned'), row('b', 'commented', true)]);
     expect(screen.getByTestId(TestIds.inbox.row('g-a'))).toBeTruthy();
     expect(screen.getByTestId(TestIds.inbox.rowUnread('g-a'))).toBeTruthy();
     expect(screen.queryByTestId(TestIds.inbox.rowUnread('g-b'))).toBeNull();
-    expect(screen.getByText('Today')).toBeTruthy();
+    expect(screen.getByLabelText('For you · 1').props.role).toBe('heading');
+    expect(screen.getByLabelText('Today').props.role).toBe('heading');
     expect(screen.getByTestId(TestIds.inbox.end)).toBeTruthy();
     expect(
       screen.getByLabelText('Unread. Buy router. Karan assigned you. Home setup. 1 minute ago.'),
@@ -171,7 +202,8 @@ describe('InboxScreen (I1)', () => {
       about('c', 'mentioned'),
       about('d', 'assigned', true),
     ]);
-    expect(screen.getAllByText('Buy router')).toHaveLength(2);
+    // What was read before is not part of the row in "For you": it has its own in its day.
+    expect(screen.getAllByText('Buy router')).toHaveLength(3);
     expect(screen.queryByTestId(TestIds.inbox.row('g-c'))).toBeNull();
     await fireEvent.press(screen.getByTestId(TestIds.inbox.row('g-a')));
     expect(m.markRead).toHaveBeenCalledWith(['a', 'c']);
@@ -183,10 +215,14 @@ describe('InboxScreen (I1)', () => {
       fireEvent(screen.getByTestId(TestIds.inbox.row('g-a')), 'accessibilityAction', {
         nativeEvent: { actionName: 'toggleRead' },
       });
-    await setup([about('a', 'nudged', true), about('c', 'mentioned')]);
+    // Waiting for me or not, the newest names the row.
+    await setup([
+      about('a', 'commented'),
+      { ...about('c', 'mentioned'), createdAt: at(START - 120_000) },
+    ]);
     expect(screen.getByTestId(TestIds.inbox.rowUnread('g-a'))).toBeTruthy();
     await toggle();
-    expect(m.markRead).toHaveBeenCalledWith(['c']);
+    expect(m.markRead).toHaveBeenCalledWith(['a', 'c']);
     await screen.unmount();
     await setup([about('a', 'nudged', true), about('c', 'mentioned', true)]);
     await toggle();
@@ -235,6 +271,107 @@ describe('InboxScreen (I1)', () => {
     expect(screen.queryByTestId(TestIds.inbox.end)).toBeNull();
   });
 
+  describe('"For you" (KD-104)', () => {
+    const title = () => screen.queryByText(/^For you/)?.props.children ?? null;
+    const top = (id: string) =>
+      within(screen.getByTestId(TestIds.inbox.screen)).queryByTestId(TestIds.inbox.row(`g-${id}`));
+
+    it('a row that was read keeps its place until I come back to the Inbox', async () => {
+      await setup([row('a', 'nudged')]);
+      expect(title()).toBe('For you · 1');
+      answer([row('a', 'nudged', true)]);
+      await screen.rerender(<InboxScreen />);
+      expect(title()).toBe('For you · 1');
+      expect(screen.queryByTestId(TestIds.inbox.rowUnread('g-a'))).toBeNull();
+      await act(async () => mockFocus());
+      expect(title()).toBeNull();
+      expect(screen.getByText('Today')).toBeTruthy();
+      expect(top('a')).toBeTruthy();
+    });
+
+    it('"Mark all as read" empties it at once, except for what waits for my approval', async () => {
+      mockWaiting = [
+        {
+          id: 't-b',
+          projectId: 'p1',
+          statusCategory: 'open',
+          assigneeIds: ['k'],
+          completion: { mode: 'any', doneBy: { k: at(1) } },
+          approver: 'me',
+        },
+      ];
+      await setup([row('a', 'nudged'), row('b', 'approval_asked')]);
+      expect(title()).toBe('For you · 2');
+      await fireEvent.press(screen.getByTestId(TestIds.inbox.more));
+      await fireEvent.press(screen.getByTestId(TestIds.inbox.markAllRead));
+      expect(m.markRead).toHaveBeenCalledWith(['a', 'b']);
+      answer([row('a', 'nudged', true), row('b', 'approval_asked', true)]);
+      await screen.rerender(<InboxScreen />);
+      expect(title()).toBe('For you · 1');
+      await act(async () => mockFocus());
+      expect(title()).toBe('For you · 1');
+      expect(screen.queryByTestId(TestIds.inbox.moreApprovals)).toBeNull();
+      // Decided: it is news now.
+      mockWaiting = mockNone;
+      await screen.rerender(<InboxScreen />);
+      expect(title()).toBeNull();
+    });
+
+    it('tasks without a row lead to My Tasks, also when there is no row at all', async () => {
+      const waits = (id: string) => ({
+        id,
+        projectId: 'p1',
+        statusCategory: 'open',
+        assigneeIds: ['k'],
+        completion: { mode: 'any', doneBy: { k: at(1) } },
+        approver: 'me',
+      });
+      mockWaiting = [waits('t-x'), waits('t-y')];
+      await setup([]);
+      expect(title()).toBe('For you · 2');
+      expect(screen.getByText('2 tasks wait for your approval')).toBeTruthy();
+      expect(screen.queryByText('Nothing here yet')).toBeNull();
+      await setup([row('x', 'approval_asked')]);
+      await fireEvent.press(screen.getByText('1 more waits for your approval'));
+      expect(mockNavigate).toHaveBeenCalled();
+      expect(useMyTasksOptions.getState().show).toBe('to_approve');
+    });
+
+    it('shows five rows, then the rest on request; nothing waits for the next page', async () => {
+      const comments = Array.from({ length: 50 }, (_, i) => row(`c${i}`, 'commented'));
+      const older = Array.from({ length: 7 }, (_, i) => row(`n${i}`, 'nudged'));
+      await setup(comments, { hasMore: true }, older);
+      expect(title()).toBe('For you · 7');
+      expect(top('n4')).toBeTruthy();
+      expect(top('n5')).toBeNull();
+      await fireEvent.press(screen.getByText('Show 2 more'));
+      expect(top('n6')).toBeTruthy();
+      expect(screen.queryByTestId(TestIds.inbox.showMore)).toBeNull();
+    });
+  });
+
+  describe('Unread (KD-104)', () => {
+    beforeEach(() => useInboxUi.setState({ filter: 'unread' }));
+
+    it('only what is unread, also what is not loaded under All', async () => {
+      await setup([row('a', 'commented'), row('b', 'commented', true)], { hasMore: true }, [
+        row('c', 'commented'),
+      ]);
+      expect(screen.getByTestId(TestIds.inbox.row('g-a'))).toBeTruthy();
+      expect(screen.queryByTestId(TestIds.inbox.row('g-b'))).toBeNull();
+      expect(screen.getByTestId(TestIds.inbox.row('g-c'))).toBeTruthy();
+      expect(screen.getByTestId(TestIds.inbox.end)).toBeTruthy();
+    });
+
+    it('all read: says so, and "Show all" goes to All', async () => {
+      await setup([row('b', 'commented', true)]);
+      expect(screen.getByText("You're all caught up")).toBeTruthy();
+      await fireEvent.press(screen.getByTestId(TestIds.inbox.showAll));
+      expect(useInboxUi.getState().filter).toBe('all');
+      expect(screen.getByTestId(TestIds.inbox.row('g-b'))).toBeTruthy();
+    });
+  });
+
   /** Nothing that says there is no news. */
   const notEmpty = () => {
     for (const text of ["You're all caught up", 'Nothing here yet', 'No mentions yet'])
@@ -255,7 +392,7 @@ describe('InboxScreen (I1)', () => {
     jest.useRealTimers();
   });
 
-  it.each(['all', 'mentions'] as const)(
+  it.each(['all', 'unread', 'mentions'] as const)(
     'a failed load (%s) says so, never that there is nothing; Try again asks the server',
     async (filter) => {
       jest.useFakeTimers();
@@ -305,8 +442,10 @@ describe('InboxScreen (I1)', () => {
       expect(screen.queryByText(`Overdue: Rent ${id}`)).toBeNull();
       const line = within(screen.getByTestId(TestIds.inbox.row(`g-${id}`)));
       expect(line.getByText('Your day: 1 overdue').props.numberOfLines).toBe(1);
-      // Still unread, as in the number on the tab.
-      expect(line.getByTestId(TestIds.inbox.rowUnread(`g-${id}`))).toBeTruthy();
+      // Unread in the database, but it never counts as unread, and there is no control for it.
+      expect(line.queryByTestId(TestIds.inbox.rowUnread(`g-${id}`))).toBeNull();
+      const { accessibilityActions } = screen.getByTestId(TestIds.inbox.row(`g-${id}`)).props;
+      expect(accessibilityActions.map((a: { name: string }) => a.name)).not.toContain('toggleRead');
     }
     for (const title of ['Today', 'Yesterday'])
       expect(screen.getByLabelText(title).props.role).toBe('heading');

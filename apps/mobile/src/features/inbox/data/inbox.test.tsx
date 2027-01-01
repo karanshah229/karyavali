@@ -3,7 +3,7 @@ import { renderHook } from '@testing-library/react-native';
 import * as subscribe from '@/data/subscribe';
 import { useAuthStore } from '@/stores/auth';
 
-import { useInbox } from './inbox';
+import { useForYouCount, useInbox } from './inbox';
 
 import type { InboxDoc, InboxFilter } from '../domain/inbox-view';
 
@@ -30,7 +30,7 @@ beforeEach(() => useAuthStore.setState({ pid: 'me' }));
 async function through(...states: object[]) {
   live.mockReturnValue(states[0]);
   const { result, rerender } = await renderHook(
-    (p: { filter: InboxFilter; pages: number }) => useInbox(p.filter, p.pages),
+    (p: { filter: Exclude<InboxFilter, 'unread'>; pages: number }) => useInbox(p.filter, p.pages),
     { initialProps: { filter: 'all', pages: 1 } },
   );
   for (const s of states.slice(1)) {
@@ -85,4 +85,27 @@ it('a row marked as read offline is read at once, before the server set the time
     readAt: options?.serverTimestamps === 'estimate' ? estimate : null,
   });
   expect(map({ id: 'a', data }, { pending: true }).readAt).toBe(estimate);
+});
+
+it('the number on the tab: what waits for me, and nothing until the rows are here (KD-104)', async () => {
+  const doc = (id: string, type: string) => ({
+    id,
+    type,
+    types: [type],
+    taskId: id,
+    actorIds: [],
+    meta: {},
+    createdAt: { toMillis: () => 5 },
+    readAt: null,
+  });
+  live.mockReturnValue(LOADING);
+  const { result, rerender } = await renderHook(() => useForYouCount());
+  expect(result.current).toBe(0);
+  live.mockReturnValue({
+    data: [doc('a', 'assigned'), doc('b', 'commented'), doc('c', 'mentioned')],
+    loading: false,
+    error: null,
+  });
+  await rerender({});
+  expect(result.current).toBe(2);
 });

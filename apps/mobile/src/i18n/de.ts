@@ -56,7 +56,7 @@ export const de: Translation<Strings> = {
       inbox: 'Eingang',
       settings: 'Einstellungen',
     },
-    inboxUnreadLabel: 'Eingang, {n} ungelesen',
+    inboxForYouLabel: 'Eingang, {n} für dich',
   },
   myTasks: { emptyTitle: 'Noch nichts hier', emptyBody: 'Deine Aufgaben erscheinen hier.' },
   projects: {

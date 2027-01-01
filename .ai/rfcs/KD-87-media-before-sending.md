@@ -434,8 +434,8 @@ Filled in on approval; each line is also added to features/decisions-log.md.
 ## 10. Not verified yet
 
 - Saving marks with `react-native-svg` on Android: built, the trial on the Pixel is still to come.
-- That `expo-audio`, `expo-video` and the video module build together with this app on React Native 0.88. The versions fit on
-  paper; nothing was built.
+- Anything of slice 4 on a phone. It builds together on React Native 0.88 (dev build of 2027-01-02, 69 MB with two kinds of
+  processor), but recording, playing, a real call and the video module have not run on one.
 - How long a phone takes to make a video smaller, how much larger the app gets, and real file sizes. The sizes above are
   calculated from the bit rates.
 - That `mediabunny` removes the location from every phone's video, and sound in Firefox (it may need an extra encoder).

@@ -94,10 +94,11 @@ export const SCREEN_IDS = {
   fields: 'fields.screen',
   rules: 'rules.screen',
   'edit-rule': 'edit-rule.screen',
-  // KD-104: with sample rows (test-tools/inbox.mjs); its menu; older rows.
+  // KD-104: with sample rows (test-tools/inbox.mjs); its menu; older rows; Unread.
   inbox: 'inbox.screen',
   'inbox-menu': 'inbox.settings',
   'inbox-older': 'inbox.screen',
+  'inbox-unread': 'inbox.screen',
   notifications: 'notifications.screen',
   'import-export': 'import-export.screen',
   groups: 'groups.screen',

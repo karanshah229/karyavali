@@ -126,7 +126,7 @@ export const en = {
       settings: 'Settings',
     },
     /** Android tab label with the badge (12.2): "Inbox, 3 unread". */
-    inboxUnreadLabel: 'Inbox, {n} unread',
+    inboxForYouLabel: 'Inbox, {n} for you',
   },
   myTasks: { emptyTitle: 'Nothing here yet', emptyBody: 'Your tasks will show up here.' },
   projects: {

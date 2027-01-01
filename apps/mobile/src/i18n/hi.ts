@@ -52,7 +52,7 @@ export const hi: Translation<Strings> = {
       inbox: 'इनबॉक्स',
       settings: 'सेटिंग्स',
     },
-    inboxUnreadLabel: 'इनबॉक्स, {n} अपठित',
+    inboxForYouLabel: 'इनबॉक्स, {n} आपके लिए',
   },
   myTasks: { emptyTitle: 'अभी यहाँ कुछ नहीं', emptyBody: 'आपके काम यहाँ दिखेंगे।' },
   projects: {

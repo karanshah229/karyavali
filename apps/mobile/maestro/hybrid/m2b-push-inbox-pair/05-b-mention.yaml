@@ -1,5 +1,5 @@
 # B (app in front, on Inbox): the mention arrives live as an unread row with the badge
-# ("Inbox, n unread"); Mentions filter lists it; ⋯ → Mark all as read clears dot and badge;
+# ("Inbox, n for you"); Mentions filter lists it; ⋯ → Mark all as read clears dot and badge;
 # tapping the row opens T3 (B stays there for the presence check).
 appId: com.karyavali.app
 ---
@@ -10,7 +10,7 @@ appId: com.karyavali.app
     timeout: 60000
 - assertVisible:
     id: 'inbox.row-unread-.*'
-- assertVisible: 'Inbox, \d+ unread.*'
+- assertVisible: 'Inbox, \d+ for you.*'
 - takeScreenshot: pair-b-05-mention-unread
 - tapOn:
     id: 'inbox.filter-mentions'
@@ -30,7 +30,7 @@ appId: com.karyavali.app
     notVisible:
       id: 'inbox.row-unread-.*'
     timeout: 20000
-- assertNotVisible: 'Inbox, \d+ unread.*'
+- assertNotVisible: 'Inbox, \d+ for you.*'
 - takeScreenshot: pair-b-05-all-read
 - tapOn:
     id: 'inbox.row-.*'

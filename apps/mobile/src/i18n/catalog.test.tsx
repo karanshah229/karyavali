@@ -57,7 +57,7 @@ describe('app catalogues', () => {
     expect(NS.digest.title).toBe('Résumé du jour');
     setLocale('de');
     expect(S.profile.title).toBe('Einstellungen');
-    expect(fmt(S.shell.inboxUnreadLabel, { n: 3 })).toBe('Eingang, 3 ungelesen');
+    expect(fmt(S.shell.inboxForYouLabel, { n: 3 })).toBe('Eingang, 3 für dich');
     expect(S.phone.title).toBe('Deine Telefonnummer');
   });
 

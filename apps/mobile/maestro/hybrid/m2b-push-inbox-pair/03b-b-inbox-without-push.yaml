@@ -16,7 +16,7 @@ appId: com.karyavali.app
       id: 'inbox.row-.*'
       text: '.*Ping ${RUN}\..*assigned you.*'
     timeout: 60000
-- assertVisible: 'Inbox, \d+ unread.*'
+- assertVisible: 'Inbox, \d+ for you.*'
 - takeScreenshot: pair-b-03b-inbox-unread
 - tapOn:
     id: 'inbox.row-.*'

@@ -86,7 +86,7 @@ type InboxRowProps = {
   /** The project's name now (projects I see); else the name stored in the row is shown. */
   projectName: string | null;
   canOpenProject: boolean;
-  /** A daily summary that is not the newest: one grey line (KD-104). */
+  /** A daily summary that is not the newest: one grey line that is never unread (KD-104). */
   compact?: boolean;
   onPress(item: InboxEntry): void;
   onToggleRead(item: InboxEntry): void;
@@ -139,19 +139,20 @@ export const InboxRow = React.memo(function InboxRow({
   const detail = unread ? undefined : 'text-muted-foreground';
   const openMenu = () => onMenu(item);
   const a11yActions = [
-    { name: 'toggleRead', label: unread ? IS.menu.markRead : IS.menu.markUnread },
+    ...(compact
+      ? []
+      : [{ name: 'toggleRead', label: unread ? IS.menu.markRead : IS.menu.markUnread }]),
     ...(canOpenProject ? [{ name: 'openProject', label: IS.menu.openProject }] : []),
   ];
 
   return (
     <ReanimatedSwipeable
       ref={swipe}
+      enabled={!compact}
       friction={2}
       leftThreshold={64}
       overshootLeft={false}
-      renderLeftActions={(progress) => (
-        <SwipeAction progress={progress} unread={unread} compact={compact} />
-      )}
+      renderLeftActions={(progress) => <SwipeAction progress={progress} unread={unread} />}
       onSwipeableOpen={() => {
         onToggleRead(item);
         swipe.current?.close();
@@ -295,25 +296,15 @@ export const InboxRow = React.memo(function InboxRow({
 });
 
 /** Seen only while the row moves: at rest its blue would show at the round corners of the group. */
-function SwipeAction({
-  progress,
-  unread,
-  compact,
-}: {
-  progress: SharedValue<number>;
-  unread: boolean;
-  compact: boolean;
-}) {
+function SwipeAction({ progress, unread }: { progress: SharedValue<number>; unread: boolean }) {
   const style = useAnimatedStyle(() => ({ opacity: progress.get() > 0 ? 1 : 0 }));
   return (
     <Animated.View style={style}>
       <View className="w-24 flex-1 items-center justify-center gap-1 bg-primary">
         <Icon as={unread ? MailOpen : Mail} size="lg" className="text-primary-foreground" />
-        {compact ? null : (
-          <Text variant="footnote" className="text-primary-foreground">
-            {unread ? IS.swipe.read : IS.swipe.unread}
-          </Text>
-        )}
+        <Text variant="footnote" className="text-primary-foreground">
+          {unread ? IS.swipe.read : IS.swipe.unread}
+        </Text>
       </View>
     </Animated.View>
   );

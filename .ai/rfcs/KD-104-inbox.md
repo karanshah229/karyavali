@@ -251,8 +251,8 @@ Approved by the owner on 2027-01-01 with the defaults of section 6.
 | Slice | Task | Status | Released |
 |---|---|---|---|
 | 1 | | Done (PR 143) | 2027-01-01 |
-| 2 | | Built, PR pending | |
-| 3 | | Not started | |
+| 2 | | Done (PR 147) | 2027-01-01 |
+| 3 | | Built (PR 148) | Not yet |
 | 4 | | Not started | |
 | 5 | | Not started | |
 | 6 | | Not started | |
@@ -264,3 +264,5 @@ Approved by the owner on 2027-01-01 with the defaults of section 6.
 - 2027-01-01 · Slice 1 built; the calls made are in the decisions log.
 - 2027-01-01 · Slice 1 released (PR 143).
 - 2027-01-01 · Slice 2 built; the calls made are in the decisions log.
+- 2027-01-01 · Slice 2 merged (PR 147), not released yet.
+- 2027-01-01 · Slice 3 built; the calls made are in the decisions log.

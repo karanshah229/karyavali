@@ -19,7 +19,7 @@ import path from 'node:path';
 import { AxeBuilder } from '@axe-core/playwright';
 
 import { dragFiles, paste as pasteInto } from './test-tools/drag.mjs';
-import { fillInbox, MERGED_SAMPLE_ROW } from './test-tools/inbox.mjs';
+import { fillInbox, MERGED_SAMPLE_ROW, SIXTH_SAMPLE_ROW } from './test-tools/inbox.mjs';
 import { samplePdf } from './test-tools/pdf.mjs';
 import {
   FAKE_MICROPHONE,
@@ -2962,7 +2962,10 @@ try {
       // What this run did to Ravi: assigned, nudged, unassigned.
       await ravi.goto(`${server.url}/inbox`);
       await see('inbox.screen').getByText(project).first().waitFor();
-      await ravi.getByRole('heading', { name: 'Today' }).filter(visible).first().waitFor();
+      await ravi
+        .getByRole('heading', { name: /^For you · \d/ })
+        .filter(visible)
+        .waitFor();
       await ravi.waitForTimeout(500);
       await snap('inbox-wide');
       const rows = see(/^inbox\.row-(?!unread|menu)/);
@@ -2977,12 +2980,15 @@ try {
       assert.ok(column.x > row.x + row.width / 2, `project at ${column.x}`);
 
       const unread = async () => (await first.getAttribute('aria-label')).startsWith('Unread');
-      const was = await unread();
-      await first.click({ button: 'right' });
-      await see('inbox.menu-read').click();
-      await ravi.getByRole('dialog').waitFor({ state: 'detached' });
-      await ravi.waitForTimeout(500);
-      assert.equal(await unread(), !was, 'the row menu changes read and unread');
+      assert.ok(await unread(), 'what this run did to Ravi is unread');
+      // Twice: the row stays where it is, and is unread again for what follows.
+      for (const now of [false, true]) {
+        await first.click({ button: 'right' });
+        await see('inbox.menu-read').click();
+        await ravi.getByRole('dialog').waitFor({ state: 'detached' });
+        await ravi.waitForTimeout(500);
+        assert.equal(await unread(), now, 'the row menu changes read and unread');
+      }
 
       await see('inbox.more').click();
       await see('inbox.mark-all-read').waitFor();
@@ -3037,7 +3043,7 @@ try {
       await theirs.close();
     }
   });
-  await step('one row per task in the Inbox; opening it reads all of it (KD-104)', async () => {
+  await step('"For you", one row per task, Unread and the number on the tab (KD-104)', async () => {
     const other = await browser.newContext({ viewport: VIEWPORTS.narrow, locale: 'en-GB' });
     other.setDefaultTimeout(20_000);
     const clear = await fillInbox(2);
@@ -3057,16 +3063,51 @@ try {
         /^Unread\. Order the name badges\. .+ nudged you · 2 times\. .+ mentioned you\. “.+” and 1 more\. School trip\./,
       );
       assert.equal(await see('inbox.screen').getByText('Order the name badges').count(), 1);
-      // A sample row leads nowhere: it is only marked as read.
+      // What waits for him is on top, five rows first; the tab counts the same.
+      const forYou = (n) =>
+        ravi
+          .getByRole('heading', { name: `For you · ${n}`, exact: true })
+          .filter(visible)
+          .waitFor();
+      const onTab = (n) =>
+        ravi.getByLabel(`Inbox, ${n} for you`, { exact: true }).filter(visible).first().waitFor();
+      await forYou(6);
+      await onTab(6);
+      assert.equal(await see(SIXTH_SAMPLE_ROW).count(), 0);
+      await ravi.getByText('Show 1 more', { exact: true }).filter(visible).click();
+      await see(SIXTH_SAMPLE_ROW).waitFor();
+      // A sample row leads nowhere: it is only marked as read, and stays until the next visit.
       await see(MERGED_SAMPLE_ROW).click();
+      await onTab(5);
+      await forYou(6);
       await ravi.waitForTimeout(3000);
       await open();
+      await forYou(5);
       assert.match(await label(), /^Order the name badges/, 'all of it is saved as read');
       await see('inbox.filter-mentions').click();
       const mention = see('inbox.screen').getByLabel(/^(Unread\. )?Order the name badges/);
       await mention.waitFor();
       assert.match(await mention.getAttribute('aria-label'), /^Order/, 'the mention in it as well');
-      await see('inbox.filter-all').click();
+      // Unread: without what he has read; then nothing is left.
+      await see('inbox.filter-unread').click();
+      await see(SIXTH_SAMPLE_ROW).or(see('inbox.show-more')).first().waitFor();
+      assert.equal(await see('inbox.screen').getByText('Order the name badges').count(), 0);
+      await ravi.screenshot({ path: path.join(out, 'inbox-unread.png') });
+      await see('inbox.more').click();
+      await see('inbox.mark-all-read').click();
+      await ravi.getByText("You're all caught up").filter(visible).waitFor();
+      assert.equal(await ravi.getByLabel(/^Inbox, \d+ for you/).count(), 0, 'no number on the tab');
+      await ravi.waitForTimeout(500);
+      await ravi.screenshot({ path: path.join(out, 'inbox-caught-up.png') });
+      await see('inbox.show-all').click();
+      await ravi.getByRole('heading', { name: 'Today' }).filter(visible).first().waitFor();
+      assert.equal(await ravi.getByText(/^For you/).count(), 0);
+    } catch (error) {
+      await other
+        .pages()[0]
+        ?.screenshot({ path: path.join(out, 'FAILED-inbox-merged.png') })
+        .catch(() => {});
+      throw error;
     } finally {
       await clear();
       await other.close();
