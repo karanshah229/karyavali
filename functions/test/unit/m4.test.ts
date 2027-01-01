@@ -210,6 +210,7 @@ describe('notifications (E76, E77)', () => {
     const card = cardFields(
       { name: 'P', fieldDefs: { a: def({ name: 'A' }), b: def({ name: 'B', deletedAt: 1 }) } },
       [],
+      [],
     );
     expect(Object.keys(card.fieldDefs as object)).toEqual(['a']);
   });

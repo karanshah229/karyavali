@@ -103,7 +103,8 @@ jest.mock('@/data/members', () => {
     loading: false,
     error: null,
   };
-  return { useMembers: () => members };
+  const card = { data: { taskPeopleIds: [] }, loading: false };
+  return { useMembers: () => members, useProjectCard: () => card };
 });
 jest.mock('@/data/mutations', () => ({ newId: () => 'phone' }));
 jest.mock('@/features/tasks/data/share', () => ({ useWhatsAppInstalled: () => false }));

@@ -17,6 +17,7 @@ import type { AuditEntry } from '../audit/service';
 import { valuesEqual } from '../lib/equality';
 import { untilSettled } from '../lib/events';
 import { cardFields, sameCard } from './plan';
+import { readTaskPeople } from './task-people';
 
 const BATCH = 400;
 
@@ -30,21 +31,25 @@ function strings(v: unknown): string[] {
 // ---------------------------------------------------------------- project cards
 
 /**
- * Rewrite projectCards/{projectId} from the project (keeping taskAccessIds),
+ * Rewrite projectCards/{projectId} from the project and its `taskPeople` (keeping taskAccessIds),
  * or delete it when the project is gone. Returns true if it changed.
  */
 export async function refreshProjectCard(db: Firestore, projectId: string): Promise<boolean> {
   const projectRef = db.collection(COL.projects).doc(projectId);
   const cardRef = db.collection(COL.projectCards).doc(projectId);
   return db.runTransaction(async (tx) => {
-    const [project, card] = await Promise.all([tx.get(projectRef), tx.get(cardRef)]);
+    const [project, card, people] = await Promise.all([
+      tx.get(projectRef),
+      tx.get(cardRef),
+      readTaskPeople(tx, projectRef),
+    ]);
     if (!project.exists) {
       if (card.exists) tx.delete(cardRef);
       return card.exists;
     }
     const memberIds = strings(project.get('memberIds'));
     const taskAccess = strings(card.get('taskAccessIds')).filter((id) => !memberIds.includes(id));
-    const next = cardFields(project.data() as DocumentData, taskAccess);
+    const next = cardFields(project.data() as DocumentData, taskAccess, people);
     if (card.exists && sameCard(card.data() as DocumentData, next)) return false;
     tx.set(cardRef, { ...next, updatedAt: FieldValue.serverTimestamp() });
     return true;
@@ -101,9 +106,11 @@ async function syncTaskAccessOnce(
     return { added: [], removed: [] };
 
   return db.runTransaction(async (tx) => {
-    const [p, card] = await Promise.all([
-      tx.get(db.collection(COL.projects).doc(projectId)),
+    const projectRef = db.collection(COL.projects).doc(projectId);
+    const [p, card, people] = await Promise.all([
+      tx.get(projectRef),
       tx.get(cardRef),
+      readTaskPeople(tx, projectRef),
     ]);
     if (!p.exists) return { added: [], removed: [] };
     const members = strings(p.get('memberIds'));
@@ -120,7 +127,7 @@ async function syncTaskAccessOnce(
         removed.push(id);
       }
     }
-    const next = cardFields(p.data() as DocumentData, [...set].sort());
+    const next = cardFields(p.data() as DocumentData, [...set].sort(), people);
     if (card.exists && sameCard(card.data() as DocumentData, next)) return { added, removed };
     tx.set(cardRef, { ...next, updatedAt: FieldValue.serverTimestamp() });
     return { added, removed };

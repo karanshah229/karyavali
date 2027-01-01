@@ -25,6 +25,7 @@ import {
 import { ownerApproverField, replaceDeletedApprover } from '../approval/account';
 import { replaceTaskApprover } from '../approval/service';
 import { recomputeBlockers } from '../collab/service';
+import { eraseTaskPerson } from '../collab/task-people';
 import { recountMirrors, refreshMirrorsOfProject } from '../mirrors/service';
 import { notifyProjectEvent } from '../notify/triggers';
 import { PROJECT_DELETING_FIELD, projectGoing } from './going';
@@ -411,6 +412,10 @@ export async function deleteAccount(
   await step('unassign', async () => {
     deleted.unassigned = await unassign(db, pid, assigned);
   });
+  // KD-103: projects they are in with own tasks only.
+  await step('projects with own tasks only', async () => {
+    await eraseTaskPerson(db, pid);
+  });
   await step('groups', async () => {
     deleted.groups = await leaveGroups(db, pid);
   });
@@ -424,6 +429,8 @@ export async function deleteAccount(
   if (failed.length === 0)
     await step('person', async () => {
       deleted.phoneKeys = await deletePerson(deps, pid, caller.phone);
+      // An assignment event on its way may have taken them in again meanwhile; from now on none can.
+      await eraseTaskPerson(db, pid);
     });
   if (failed.length > 0) throw new AccountDeletionError(failed);
 

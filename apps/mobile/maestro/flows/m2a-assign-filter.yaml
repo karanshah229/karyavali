@@ -1,5 +1,5 @@
 # Assignment on one device (ux-spec 12.4.2, 12.5, 12.15): T10 in Assign mode, a non-member gets
-# task-only access ("Also add to project" off by default, Owner only), the Assignee "Me" filter appears once
+# task-only access ("Add as a Member" off by default, Owner only), the Assignee "Me" filter appears once
 # two people are involved and filters to my tasks, J4 "People" filter by the other person, the
 # card shows the assignee, and J5 "People" → "Default completion" → Everyone completes.
 appId: com.karyavali.app
@@ -57,7 +57,7 @@ tags:
     timeout: 20000
 - back
 
-# Assign "Ravi task" to Ravi Contact (not a member): the "Also add to project" toggle shows, off.
+# Assign "Ravi task" to Ravi Contact (not a member): the "Add as a Member" toggle shows, off.
 - runFlow:
     file: ../subflows/m1/open-task.yaml
     env:

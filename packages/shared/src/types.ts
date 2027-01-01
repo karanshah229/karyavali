@@ -245,11 +245,29 @@ export interface Member<TS = TimestampLike> {
   addedBy: PersonId;
   addedAt: TS;
   via: MemberVia;
-  /** "Also add to project": the task being assigned (gets an `added_to_project` History entry). */
+  /** "Add as a Member": the task being assigned (gets an `added_to_project` History entry). */
   viaTaskId?: string | null;
   /** Set on role changes (M2); the History actor for onMemberWrite. */
   lastModifiedBy?: PersonId;
   updatedAt?: TS;
+}
+
+/**
+ * projects/{projectId}/taskPeople/{personId} (KD-103): someone who was assigned a task and is not a
+ * member. Written and read by Functions only. It gives no right to read the project or its tasks:
+ * rules and queries never look here, and these people are never in `memberIds`. `out` stays, so that
+ * an assignment event from before the removal can't bring them back.
+ */
+export interface TaskPerson<TS = TimestampLike> {
+  personId: PersonId;
+  state: 'in' | 'out';
+  at: TS;
+  /** Who assigned or removed them (themselves when they left); null when nobody is known. */
+  by: PersonId | null;
+  /** The task they were assigned (`in`). */
+  taskId: TaskId | null;
+  /** `backfill`: had a task when KD-103 went live. The undo of the backfill takes these out. */
+  via: 'assignment' | 'number_change' | 'backfill';
 }
 
 export interface Completion<TS = TimestampLike> {
@@ -658,7 +676,7 @@ export const AUDIT_EVENT_TYPES = [
   'attachment_removed',
   'moved_project',
   'shared_whatsapp',
-  // M2: "{actor} added {name} to the project" (Also add to project) and "{name} joined Karyavali".
+  // M2: "{actor} added {name} to the project" (Add as a Member) and "{name} joined Karyavali".
   'added_to_project',
   'person_joined',
   // M2b: "{actor} moved this from {name}'s old number to the new one" (reassignPerson).
@@ -721,7 +739,12 @@ export interface ProjectCard<TS = TimestampLike> {
   cannotApprove?: PersonId[];
   /** Non-members who are assignees or responsible on a live task. */
   taskAccessIds: PersonId[];
-  /** memberIds + taskAccessIds (rules read this). */
+  /**
+   * KD-103: non-members who are in the project with "Own tasks only", also without a task, until
+   * they are removed or leave. Missing on cards written before KD-103.
+   */
+  taskPeopleIds?: PersonId[];
+  /** memberIds + taskAccessIds + taskPeopleIds (rules read this). */
   accessIds: PersonId[];
   updatedAt: TS;
 }
@@ -741,6 +764,8 @@ export const PROJECT_AUDIT_EVENT_TYPES = [
   'member_joined',
   'member_removed',
   'member_left',
+  // KD-103: assigned a task, so in the project with "Own tasks only".
+  'task_person_added',
   'owner_transferred',
   'default_completion_changed',
   // KD-41

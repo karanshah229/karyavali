@@ -21,6 +21,7 @@ import {
   selectionChanged,
   showAlsoAdd,
   toggleSelection,
+  withNames,
   type PickedPerson,
 } from './picker';
 import {
@@ -67,8 +68,17 @@ describe('J12 member rows', () => {
     expect(memberRowMenu('owner', rajesh!)).toContain('send-invite');
     expect(memberRowMenu('owner', owner!)).toEqual([]);
     expect(memberRowMenu('owner', { ...me!, role: 'owner' })).toEqual([]);
-    expect(taskOnlyRowMenu('owner')).toEqual(['add-member', 'add-viewer', 'show-tasks']);
-    expect(taskOnlyRowMenu('viewer')).toEqual(['show-tasks']);
+    const own = { taskCount: 2, removed: false };
+    const change = ['add-member', 'add-viewer'];
+    expect(taskOnlyRowMenu('owner', own, true)).toEqual([...change, 'show-tasks', 'remove']);
+    expect(taskOnlyRowMenu('owner', { ...own, taskCount: 0 }, true)).toEqual([...change, 'remove']);
+    // Out already; or a server from before KD-103, which can't remove them.
+    expect(taskOnlyRowMenu('owner', { ...own, removed: true }, true)).not.toContain('remove');
+    expect(taskOnlyRowMenu('owner', own, false)).not.toContain('remove');
+    for (const role of ['member', 'viewer', null] as const) {
+      expect(taskOnlyRowMenu(role, own, true)).toEqual(['show-tasks']);
+      expect(taskOnlyRowMenu(role, { ...own, taskCount: 0 }, true)).toEqual([]);
+    }
   });
 
   it('picks the Leave alert', () => {
@@ -95,8 +105,26 @@ describe('J12 member rows', () => {
     ]);
     expect(counts.get('x')).toBe(2);
     expect(counts.get('y')).toBeUndefined();
-    const rows = buildTaskOnlyRows(['x', 'amit', 'gone'], ['amit'], counts, nameOf);
-    expect(rows).toEqual([{ personId: 'x', name: 'x', taskCount: 2 }]);
+    // A card from before KD-103.
+    const rows = buildTaskOnlyRows({ taskAccessIds: ['x', 'gone'] }, ['amit'], counts, nameOf);
+    expect(rows).toEqual([{ personId: 'x', name: 'x', taskCount: 2, removed: false }]);
+  });
+
+  it('lists who is in with own tasks only, also without a task, then who was removed (KD-103)', () => {
+    const counts = new Map([
+      ['out', 1],
+      ['in', 2],
+      ['amit', 1],
+      ['new', 1],
+    ]);
+    const card = { taskAccessIds: ['in', 'out', 'creator'], taskPeopleIds: ['in', 'idle', 'amit'] };
+    expect(buildTaskOnlyRows(card, ['amit'], counts, nameOf)).toEqual([
+      { personId: 'idle', name: 'idle', taskCount: 0, removed: false },
+      { personId: 'in', name: 'in', taskCount: 2, removed: false },
+      // Assigned a moment ago: the card does not know them yet.
+      { personId: 'new', name: 'new', taskCount: 1, removed: false },
+      { personId: 'out', name: 'out', taskCount: 1, removed: true },
+    ]);
   });
 
   it('caps the facepile at 3', () => {
@@ -154,6 +182,17 @@ describe('project History sentences', () => {
     ).toBe('Amit removed Zoe and unassigned them from 3 tasks');
     expect(text(ev('member_left', { actorId: 'priya', meta: { personId: 'priya' } }))).toBe(
       'Priya left the project',
+    );
+    // KD-103
+    const own = { personId: 'priya', taskId: 't1' };
+    expect(text(ev('task_person_added', { new: 'priya', meta: own }))).toBe(
+      "Amit assigned Priya a task, so they're in the project now",
+    );
+    expect(text(ev('task_person_added', { actorId: 'priya', new: 'priya', meta: own }))).toBe(
+      'Priya is in the project now, with own tasks only',
+    );
+    expect(text(ev('task_person_added', { new: 'priya', meta: { ...own, taskId: null } }))).toBe(
+      'Priya is in the project now, with own tasks only',
     );
     expect(text(ev('member_joined', { meta: { personId: 'rajesh' } }))).toBe(
       'Rajesh joined Karyavali and the project',
@@ -247,7 +286,12 @@ describe('T10 picker logic', () => {
     }),
     contact({ phoneE164: '+919000000003', displayName: 'Plumber Rajesh' }),
   ];
-  const labels = { you: 'You', viewer: 'Viewer', notOnApp: 'Not on Karyavali yet' };
+  const labels = {
+    you: 'You',
+    viewer: 'Viewer',
+    ownTasksOnly: 'Own tasks only',
+    notOnApp: 'Not on Karyavali yet',
+  };
   const base = {
     personal: false,
     you: { personId: 'me', name: 'Karan', avatarUrl: null },
@@ -312,7 +356,26 @@ describe('T10 picker logic', () => {
     expect(nonMembers([p('a'), { ...p('n'), personId: null }], new Set(['a']))).toHaveLength(1);
   });
 
-  it('shows "Also add to project" only for the Owner, outside Personal', () => {
+  it('KD-103: someone ticked before their name was here gets it; You and contacts keep theirs', () => {
+    const person = (key: string, name: string): PickedPerson => ({
+      key,
+      personId: key,
+      phoneE164: null,
+      name,
+      avatarUrl: null,
+      dormant: false,
+      state: 'active',
+    });
+    const directory = {
+      get: () => ({ name: 'Ravi', avatarUrl: 'pic' }),
+    } as unknown as Parameters<typeof withNames>[2];
+    const people = [person('ravi', 'Someone'), person('me', 'You'), person('c', 'Bela (shop)')];
+    const shown = withNames(people, new Set(['ravi', 'me']), directory, 'me');
+    expect(shown.map((x) => x.name)).toEqual(['Ravi', 'You', 'Bela (shop)']);
+    expect(shown[0]).toMatchObject({ key: 'ravi', avatarName: 'Ravi', avatarUrl: 'pic' });
+  });
+
+  it('shows "Add as a Member" only for the Owner, outside Personal', () => {
     const args = { mode: 'assign' as const, isOwner: true, personal: false, nonMemberCount: 1 };
     expect(showAlsoAdd(args)).toBe(true);
     expect(showAlsoAdd({ ...args, isOwner: false })).toBe(false);

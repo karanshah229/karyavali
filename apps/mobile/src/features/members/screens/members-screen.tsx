@@ -91,8 +91,8 @@ const ROLE_LABEL = section(() => ({ owner: M.owner, member: M.member, viewer: M.
 type MenuTarget = { kind: 'member'; row: MemberRow } | { kind: 'task-only'; row: TaskOnlyRow };
 
 /**
- * J12 Members (ux-spec 12.10): who is in this project and their roles, people with task-only
- * access, transfer ownership, and the last member changes. Not on the Personal project. The
+ * J12 Members (ux-spec 12.10): who is in this project and their roles, people with own tasks
+ * only (KD-103), transfer ownership, and the last member changes. Not on the Personal project. The
  * Owner adds people with the floating "+" (KD-30), or the hint row while they are the only one.
  * Leave project lives in Project settings › Danger (F-5o); its "last member" alert opens this
  * screen with `?add=1`, which opens Add people once.
@@ -113,15 +113,15 @@ export function MembersScreen() {
   const writeErrors = useWriteErrors((s) => s.errors);
   const picker = React.useRef<PeoplePickerHandle>(null);
 
-  const [menu, setMenu] = React.useState<MenuTarget | null>(null);
-  const [removeFor, setRemoveFor] = React.useState<MemberRow | null>(null);
+  const [menuFor, setMenu] = React.useState<MenuTarget | null>(null);
+  const [removing, setRemoveFor] = React.useState<MenuTarget | null>(null);
   const addOpened = React.useRef(false);
 
   const counts = React.useMemo(() => assignmentCounts(tasks.data), [tasks.data]);
   const memberIds = React.useMemo(() => members.data.map((m) => m.personId), [members.data]);
   const taskOnlyIds = React.useMemo(
-    () => [...(card.data?.taskAccessIds ?? []), ...counts.keys()],
-    [card.data?.taskAccessIds, counts],
+    () => [...(card.data?.taskPeopleIds ?? []), ...counts.keys()],
+    [card.data?.taskPeopleIds, counts],
   );
   const historyActors = React.useMemo(
     () =>
@@ -136,7 +136,17 @@ export function MembersScreen() {
   const nameOf = (id: string) => (id === pid ? M.you : directory.nameOf(id));
 
   const rows = buildMemberRows(members.data, pid, nameOf);
-  const taskOnly = buildTaskOnlyRows(card.data?.taskAccessIds ?? [], memberIds, counts, nameOf);
+  const taskOnly = buildTaskOnlyRows(card.data ?? null, memberIds, counts, nameOf);
+  const removable = !!card.data?.taskPeopleIds;
+  /** The row as it is now: a name may arrive after the tap, and "Remove Someone?" names nobody. */
+  const asNow = (target: MenuTarget | null): MenuTarget | null => {
+    const same = (row: { personId: string }) => row.personId === target?.row.personId;
+    if (target?.kind === 'member') return { ...target, row: rows.find(same) ?? target.row };
+    if (target) return { ...target, row: taskOnly.find(same) ?? target.row };
+    return null;
+  };
+  const menu = asNow(menuFor);
+  const removeFor = asNow(removing);
   const rowOps = opsByPerson(ops, projectId);
   const sentences = projectHistorySentences(history.data, {
     viewerId: pid,
@@ -147,7 +157,7 @@ export function MembersScreen() {
   // M4 (12B.18 J12): the Owner sees how many rules name the person (they pause on removal).
   const rules = useRules(isOwner && removeFor ? projectId : null).data;
   const ruleCount = removeFor
-    ? rules.filter((r) => ruleReferences(r).personIds.includes(removeFor.personId)).length
+    ? rules.filter((r) => ruleReferences(r).personIds.includes(removeFor.row.personId)).length
     : 0;
 
   // "Add member" from the last-member Leave alert (F-7b): open Add people once, for the Owner.
@@ -229,7 +239,7 @@ export function MembersScreen() {
         break;
       }
       case 'remove':
-        if (target.kind === 'member') setRemoveFor(target.row);
+        setRemoveFor(target);
         break;
       case 'send-invite':
         void shareInvite({ kind: 'project', project: project.name });
@@ -258,7 +268,7 @@ export function MembersScreen() {
   const menuItems: RowMenuItem[] = menu
     ? menu.kind === 'member'
       ? memberRowMenu(role, menu.row)
-      : taskOnlyRowMenu(role)
+      : taskOnlyRowMenu(role, menu.row, removable)
     : [];
   const menuActions: SheetAction[] = menu
     ? menuItems.map((item) => menuAction(item, menu, () => runMenu(item, menu)))
@@ -357,7 +367,13 @@ export function MembersScreen() {
           >
             {taskOnly.map((row) => {
               const info = directory.get(row.personId);
-              const tasksText = plural(row.taskCount, { one: M.tasksOne, other: M.tasks });
+              const items = taskOnlyRowMenu(role, row, removable);
+              const tasksText = row.removed
+                ? plural(row.taskCount, { one: M.removedTasksOne, other: M.removedTasks })
+                : row.taskCount > 0
+                  ? plural(row.taskCount, { one: M.tasksOne, other: M.tasks })
+                  : M.noTasks;
+              const text = info.dormant ? `${M.notOnKaryavali} · ${tasksText}` : tasksText;
               const error = rowError(row.personId);
               return (
                 <View key={row.personId}>
@@ -367,15 +383,17 @@ export function MembersScreen() {
                     avatarName={info.name}
                     avatarUrl={info.avatarUrl}
                     dormant={info.dormant}
-                    subtitle={tasksText}
+                    subtitle={text}
                     role={null}
                     pendingTestID={
                       rowOps.get(row.personId)?.status === 'pending'
                         ? TestIds.members.pending(row.personId)
                         : null
                     }
-                    label={`${row.name}, ${tasksText}`}
-                    onPress={() => setMenu({ kind: 'task-only', row })}
+                    label={`${row.name}, ${M.ownTasksOnly}, ${text}`}
+                    onPress={
+                      items.length > 0 ? () => setMenu({ kind: 'task-only', row }) : undefined
+                    }
                   />
                   {error ? <ErrorRow personId={row.personId} onRetry={error.retry} /> : null}
                 </View>
@@ -424,12 +442,14 @@ export function MembersScreen() {
         actions={menuActions}
       />
       <RemoveDialog
-        row={removeFor}
+        target={removeFor}
         projectName={project?.name ?? ''}
-        taskCount={removeFor ? (counts.get(removeFor.personId) ?? 0) : 0}
+        taskCount={removeFor ? (counts.get(removeFor.row.personId) ?? 0) : 0}
         ruleCount={ruleCount}
         onClose={() => setRemoveFor(null)}
-        onRemove={(unassign) => removeFor && removeMember(projectId, removeFor.personId, unassign)}
+        onRemove={(unassign) =>
+          removeFor && removeMember(projectId, removeFor.row.personId, unassign)
+        }
       />
     </View>
   );
@@ -557,24 +577,24 @@ function ErrorRow({ personId, onRetry }: { personId: string; onRetry(): void }) 
 
 /** "Remove {name} from {project}?" with Remove · Remove and unassign · Cancel (12.10). */
 function RemoveDialog({
-  row,
+  target,
   projectName,
   taskCount,
   ruleCount = 0,
   onClose,
   onRemove,
 }: {
-  row: MemberRow | null;
+  target: MenuTarget | null;
   projectName: string;
   taskCount: number;
   ruleCount?: number;
   onClose(): void;
   onRemove(unassign: boolean): void;
 }) {
-  const name = row?.name ?? '';
+  const name = target?.row.name ?? '';
   const body =
     taskCount === 0
-      ? fmt(MS.remove.bodyNone, { name })
+      ? fmt(target?.kind === 'task-only' ? MS.remove.bodyNoTasks : MS.remove.bodyNone, { name })
       : plural(
           taskCount,
           { one: MS.remove.bodyAssignedOne, other: MS.remove.bodyAssigned },
@@ -589,7 +609,7 @@ function RemoveDialog({
     onRemove(unassign);
   };
   return (
-    <AlertDialog open={row !== null} onOpenChange={(open) => !open && onClose()}>
+    <AlertDialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>

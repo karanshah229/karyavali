@@ -1,6 +1,6 @@
 /**
  * T10 People picker logic (ux-spec 12.5): sections, search, the "Add {number}" row, selection
- * limit and the "Also add to project" rule. Pure; unit-tested.
+ * limit and the "Add as a Member" rule. Pure; unit-tested.
  */
 import {
   GROUP_LIMITS,
@@ -37,8 +37,8 @@ export type ProjectPerson = {
   personId: string;
   name: string;
   avatarUrl: string | null;
-  /** null: not known to the viewer (`peopleFromCard`). */
-  role: Role | null;
+  /** null: not known to the viewer (`peopleFromCard`). `own`: own tasks only (KD-103). */
+  role: Role | 'own' | null;
   pending: boolean;
 };
 
@@ -105,11 +105,11 @@ type SectionInput = {
   mode: PickerMode;
   personal: boolean;
   you: { personId: string; name: string; avatarUrl: string | null } | null;
-  /** Other members of the project (not the viewer). */
+  /** Other people of the project (not the viewer): members, and who is in with own tasks only. */
   projectPeople: readonly ProjectPerson[];
   contacts: readonly PersonRow[];
   query: string;
-  labels: { you: string; viewer: string; notOnApp: string };
+  labels: { you: string; viewer: string; ownTasksOnly: string; notOnApp: string };
   /** Group mode: people already in the group (left out of the lists). */
   excludeIds?: readonly string[];
 };
@@ -159,7 +159,14 @@ export function buildPickerSections(input: SectionInput): PickerSection[] {
         avatarUrl: p.avatarUrl,
         dormant: p.pending,
         state: p.pending ? 'dormant' : 'active',
-        subtitle: p.pending ? labels.notOnApp : p.role === 'viewer' ? labels.viewer : null,
+        subtitle:
+          [
+            p.role === 'viewer' && !p.pending ? labels.viewer : null,
+            p.role === 'own' ? labels.ownTasksOnly : null,
+            p.pending ? labels.notOnApp : null,
+          ]
+            .filter(Boolean)
+            .join(' · ') || null,
         selectable: true,
       }));
     if (rows.length > 0) sections.push({ key: 'project', rows });
@@ -197,6 +204,23 @@ export function addNumberCandidate(
   return e164;
 }
 
+/**
+ * The chosen people with the names and pictures `directory` has now, for the `known` ids it keeps
+ * up to date. The viewer stays "You"; people from contacts keep the name they were chosen by.
+ */
+export function withNames(
+  people: readonly PickedPerson[],
+  known: ReadonlySet<string>,
+  directory: Pick<PersonDirectory, 'get'>,
+  viewerId: string | null,
+): PickedPerson[] {
+  return people.map((p) => {
+    if (!p.personId || p.personId === viewerId || !known.has(p.personId)) return p;
+    const { name, avatarUrl } = directory.get(p.personId);
+    return { ...p, name, avatarName: name, avatarUrl };
+  });
+}
+
 /** Toggles a person; returns null when the limit would be exceeded (Assign mode). */
 export function toggleSelection(
   selected: readonly PickedPerson[],
@@ -220,7 +244,7 @@ export function selectionChanged(
   return selected.some((p) => !keys.has(p.key));
 }
 
-/** People chosen in Assign mode who are not members (for "Also add to project"). */
+/** People chosen in Assign mode who are not members, for "Add as a Member" (own tasks only too). */
 export function nonMembers(
   selected: readonly PickedPerson[],
   memberIds: ReadonlySet<string>,
@@ -228,7 +252,7 @@ export function nonMembers(
   return selected.filter((p) => !p.personId || !memberIds.has(p.personId));
 }
 
-/** "Also add to project" shows for the Owner only, never in Personal, when a non-member is chosen. */
+/** "Add as a Member" shows for the Owner only, never in Personal, when a non-member is chosen. */
 export function showAlsoAdd(args: {
   mode: PickerMode;
   isOwner: boolean;

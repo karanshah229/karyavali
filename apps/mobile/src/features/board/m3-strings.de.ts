@@ -117,8 +117,9 @@ export const de: Translation<BoardM3Strings> = {
     topLevel: 'Sie ist dann keine Unteraufgabe von {id} mehr.',
     tags: 'Tags, die {project} nicht hat, werden entfernt: {tags}.',
     fields: 'Felder, die {project} nicht hat, werden entfernt: {fields}.',
-    assigneeOne: '{name} ist nicht in {project} und behält nur Zugriff auf diese Aufgabe.',
-    assignees: '{n} Zuständige sind nicht in {project} und behalten nur Zugriff auf diese Aufgabe.',
+    assigneeOne: '{name} ist kein Mitglied von {project} und sieht dort nur die eigenen Aufgaben.',
+    assignees:
+      '{n} Zuständige sind keine Mitglieder von {project} und sehen dort nur die eigenen Aufgaben.',
     linked: 'Ihre verknüpften Aufgaben in anderen Projekten folgen ihr weiter.',
     confirm: 'Verschieben',
     cancel: 'Abbrechen',
@@ -154,7 +155,7 @@ export const de: Translation<BoardM3Strings> = {
     checklist: 'Checkliste ({n})',
     checklistHint: 'Punkte starten unabgehakt.',
     assignees: 'Zuständige',
-    assigneesHint: 'Personen, die nicht in {project} sind, bekommen nur Zugriff auf diese Aufgabe.',
+    assigneesHint: 'Wer kein Mitglied von {project} ist, sieht dort nur die eigenen Aufgaben.',
     footnote:
       'Notizen, Priorität, Tags, Daten und Wiederholung werden kopiert. Kommentare, Verlauf, Anhänge und erfasste Zeit nicht. Kopie und Original zeigen sich gegenseitig unter Beziehungen.',
     tagsNote: 'Tags, die nicht in {project} sind, entfallen: {tags}.',

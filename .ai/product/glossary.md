@@ -17,6 +17,7 @@ Status: **CONFIRMED 2026-11-29**. Terms marked ✅ were chosen by you; terms mar
 | User | **People** ✅ | Picker title. Includes contacts and project members. |
 | Dormant user | **Not on Karyavali yet** ✅ | Neutral label; never shown as an error. |
 | Project roles | **Owner / Member / Viewer** ✅ | |
+| (no Jira term; KD-103) | **Own tasks only** | Someone in the project who sees just the tasks assigned to them and their subtasks. Not a role: they got in by being assigned, and stay until removed. In their own list the project reads "Shared tasks". |
 
 ## Task fields
 

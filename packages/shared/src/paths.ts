@@ -7,6 +7,8 @@ export const COL = {
   /** Function-maintained project projections for task-only access (M2). */
   projectCards: 'projectCards',
   members: 'members',
+  /** KD-103: people in a project with own tasks only (server only; clients read the project card). */
+  taskPeople: 'taskPeople',
   tasks: 'tasks',
   comments: 'comments',
   /** Relations (glossary): blocked by, blocks, relates to, clones, cloned by. */
@@ -79,6 +81,8 @@ export const paths = {
   projectCard: (projectId: string) => `${COL.projectCards}/${projectId}`,
   member: (projectId: string, personId: string) =>
     `${COL.projects}/${projectId}/${COL.members}/${personId}`,
+  taskPerson: (projectId: string, personId: string) =>
+    `${COL.projects}/${projectId}/${COL.taskPeople}/${personId}`,
   task: (projectId: string, taskId: string) =>
     `${COL.projects}/${projectId}/${COL.tasks}/${taskId}`,
   comment: (projectId: string, taskId: string, commentId: string) =>

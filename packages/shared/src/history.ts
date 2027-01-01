@@ -83,6 +83,7 @@
  * | member_joined         | state   | 'pending' / 'active'          | the person (actorKind system) |
  * | member_removed        | members | personId / null               | the owner (meta.unassignedCount) |
  * | member_left           | members | personId / null               | the person                    |
+ * | task_person_added     | members | null / personId               | who assigned them (KD-103)    |
  * | owner_transferred     | ownerId | old owner id / new owner id   | the old owner                 |
  * | default_completion_changed | defaultCompletionMode | old / new mode | the owner                |
  * | default_assignee_changed | defaultAssignee | old / new ('creator', personId or null) | the owner (KD-41) |
@@ -393,7 +394,9 @@ export interface ProjectHistoryMeta {
   member_role_changed: { personId: PersonId };
   member_joined: { personId: PersonId };
   member_removed: { personId: PersonId; role: Role | null; unassignedCount: number };
+  /** `role` null: they had own tasks only (KD-103). */
   member_left: { personId: PersonId; role: Role | null };
+  task_person_added: { personId: PersonId; taskId: TaskId | null };
   owner_transferred: { fromPersonId: PersonId; toPersonId: PersonId };
   default_completion_changed: null;
   default_assignee_changed: null;

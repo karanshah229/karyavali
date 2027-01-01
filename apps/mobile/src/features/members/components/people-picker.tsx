@@ -1,7 +1,7 @@
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { Check, Minus, Phone, UserPlus, UsersRound, X } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, TextInput, View } from 'react-native';
 
 import { Callout } from '@/components/callout';
 import { EmptyRow } from '@/components/empty-state';
@@ -19,7 +19,7 @@ import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { useGroups } from '@/data/groups';
-import { useMembers } from '@/data/members';
+import { useMembers, useProjectCard } from '@/data/members';
 import { usePublicPeople } from '@/data/people';
 import { PhoneField } from '@/features/auth/components/phone-field';
 import {
@@ -59,6 +59,7 @@ import {
   toggleSelection,
   MAX_ASSIGNEES,
   peopleFromCard,
+  withNames,
   type PickedPerson,
   type PickerMode,
   type PickerRow,
@@ -82,7 +83,7 @@ export type PeoplePickerOptions = {
   projectId: string;
   projectName: string;
   personal: boolean;
-  /** Owner: "Also add to project" (Assign) is offered. */
+  /** Owner: "Add as a Member" (Assign) is offered. */
   isOwner: boolean;
   /**
    * KD-77, Assign mode, set when the viewer is not in the project: they can't read its member list,
@@ -109,7 +110,7 @@ export type PeoplePickerResult =
       selected: PickedPerson[];
       added: PickedPerson[];
       removed: PickedPerson[];
-      /** Owner switched "Also add to project" on: add `added` non-members as Members. */
+      /** Owner switched "Add as a Member" on: add `added` non-members as Members. */
       alsoAddToProject: boolean;
     }
   | { mode: 'add'; selected: PickedPerson[]; role: 'member' | 'viewer' }
@@ -199,6 +200,10 @@ function PickerBody({
   const permission = useContactsStore((s) => s.permission);
   const matchStatus = useContactsStore((s) => s.matchStatus);
   const members = useMembers(personal || cardMemberIds ? null : projectId);
+  // KD-103: who is in the project with own tasks only. Shown to its members, in Assign mode.
+  const card = useProjectCard(
+    personal || cardMemberIds || mode !== 'assign' ? null : projectId || null,
+  ).data;
   const groupMode = mode === 'group';
   // M3: "Groups" section in Assign and Add to project modes (hidden in Group mode).
   const groups = useGroups(!groupMode).data;
@@ -212,13 +217,18 @@ function PickerBody({
       ),
     [members.data, cardMemberIds, pid],
   );
+  const ownTaskIds = React.useMemo(
+    () => (card?.taskPeopleIds ?? []).filter((id) => id !== pid && !memberIds.has(id)),
+    [card?.taskPeopleIds, memberIds, pid],
+  );
   const lookupIds = React.useMemo(
     () => [
       ...memberIds,
+      ...ownTaskIds,
       ...(options.initialIds ?? []),
       ...groups.flatMap((g) => g.memberPersonIds),
     ],
-    [memberIds, options.initialIds, groups],
+    [memberIds, ownTaskIds, options.initialIds, groups],
   );
   const directory = usePersonDirectory(lookupIds);
 
@@ -228,7 +238,7 @@ function PickerBody({
       return peopleFromCard(cardMemberIds, pid, directory, (id) => profiles[id]?.displayName);
     return members.data
       .filter((m) => m.personId !== pid)
-      .map((m) => {
+      .map<ProjectPerson>((m) => {
         const info = directory.get(m.personId);
         return {
           personId: m.personId,
@@ -237,8 +247,14 @@ function PickerBody({
           role: m.role,
           pending: m.state === 'pending',
         };
-      });
-  }, [members.data, cardMemberIds, profiles, pid, directory]);
+      })
+      .concat(
+        ownTaskIds.map((personId) => {
+          const { name, avatarUrl, dormant } = directory.get(personId);
+          return { personId, name, avatarUrl, role: 'own', pending: dormant };
+        }),
+      );
+  }, [members.data, ownTaskIds, cardMemberIds, profiles, pid, directory]);
 
   const initial = React.useMemo<PickedPerson[]>(
     () =>
@@ -255,12 +271,17 @@ function PickerBody({
           state: info.dormant ? 'dormant' : 'active',
         };
       }),
-    // Only the ids decide the starting selection; names refresh in the chips below.
+    // Only the ids decide the starting selection; `selected` refreshes the names.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [options.initialIds, pid],
   );
 
-  const [selected, setSelected] = React.useState<PickedPerson[]>(initial);
+  const [picked, setSelected] = React.useState<PickedPerson[]>(initial);
+  /** With the names of now: someone may be ticked before their name is here. */
+  const selected = React.useMemo(
+    () => withNames(picked, new Set(lookupIds), directory, pid),
+    [picked, lookupIds, directory, pid],
+  );
   const [query, setQueryText] = React.useState('');
   const listRef = React.useRef<FlashListRef<Item>>(null);
   /** Another search starts at the top, where the best match is. */
@@ -287,7 +308,12 @@ function PickerBody({
       projectPeople,
       contacts,
       query,
-      labels: { you: P.you, viewer: MS.members.viewer, notOnApp: P.notOnApp },
+      labels: {
+        you: P.you,
+        viewer: MS.members.viewer,
+        ownTasksOnly: MS.members.ownTasksOnly,
+        notOnApp: P.notOnApp,
+      },
       excludeIds,
     });
   }, [mode, personal, pid, directory, projectPeople, contacts, query, excludeIds]);
@@ -295,13 +321,29 @@ function PickerBody({
   const checking = matchStatus === 'checking' && online;
   const selectedKeys = new Set(selected.map((p) => p.key));
   const changed = selectionChanged(initial, selected);
-  const outsiders = nonMembers(selected, memberIds);
+  // Only who is added now: "Add as a Member" does nothing for people on the task already.
+  const outsiders = nonMembers(
+    selected.filter((p) => !initial.some((i) => i.key === p.key)),
+    memberIds,
+  );
   const alsoAddVisible = showAlsoAdd({
     mode,
     isOwner,
     personal,
     nonMemberCount: outsiders.length,
   });
+
+  /** What the people chosen from outside will see: every task as a Member, else only their own. */
+  const sees = (asMember: boolean) =>
+    outsiders.length === 1
+      ? fmt(asMember ? P.alsoAddOne : P.ownOnlyOne, {
+          name: outsiders[0]?.name ?? '',
+          project: projectName,
+        })
+      : fmt(asMember ? P.alsoAddMany : P.ownOnlyMany, {
+          n: outsiders.length,
+          project: projectName,
+        });
 
   // Add to project leaves out people who are already members; Assign can pick anyone.
   const groupExclude = mode === 'add' ? memberIds : NO_IDS;
@@ -710,24 +752,19 @@ function PickerBody({
         <View className="flex-row items-center gap-3 border-t border-border px-4 py-3">
           <View className="flex-1 gap-0.5">
             <Text>{P.alsoAdd}</Text>
-            {alsoAdd ? (
-              <Text variant="muted">
-                {outsiders.length === 1
-                  ? fmt(P.alsoAddOne, { name: outsiders[0]?.name ?? '', project: projectName })
-                  : fmt(P.alsoAddMany, { n: outsiders.length, project: projectName })}
-              </Text>
-            ) : null}
+            {/* Steps aside while typing: at 200% text it pushed "Done" under the keyboard. */}
+            {keyboardOpen ? null : <Text variant="muted">{sees(alsoAdd)}</Text>}
           </View>
           <Switch
             testID={TestIds.peoplePicker.alsoAddToggle}
             checked={alsoAdd}
-            onCheckedChange={setAlsoAdd}
+            onCheckedChange={(on) => {
+              // So what they will see can be read.
+              Keyboard.dismiss();
+              setAlsoAdd(on);
+            }}
             accessibilityLabel={P.alsoAdd}
-            accessibilityHint={
-              outsiders.length === 1
-                ? fmt(P.alsoAddOne, { name: outsiders[0]?.name ?? '', project: projectName })
-                : fmt(P.alsoAddMany, { n: outsiders.length, project: projectName })
-            }
+            accessibilityHint={sees(true)}
           />
         </View>
       ) : null}
