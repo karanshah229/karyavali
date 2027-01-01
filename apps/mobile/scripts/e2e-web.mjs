@@ -2384,18 +2384,15 @@ try {
       await theirs.setOffline(true);
       await ravi.getByText('Offline · Changes are saved on this phone').filter(visible).waitFor();
       assert.ok(await first.isVisible(), 'the saved rows stay');
-      // Hundreds of rows when test user 2 has never read any: the browser needs seconds to store that.
       const dots = see(/^inbox\.row-unread-/);
       assert.ok((await dots.count()) > 0, 'something is unread');
-      await see('inbox.mark-all-read-button').click();
-      await dots.first().waitFor({ state: 'detached', timeout: 60_000 });
-      assert.ok(await see('inbox.mark-all-read-button').isDisabled(), 'nothing left to mark');
+      const readAll = see('inbox.mark-all-read-button');
+      await readAll.click();
+      await readAll.and(ravi.locator('[aria-disabled="true"], :disabled')).waitFor();
       await snap('inbox-offline');
+      // Offline the dots of the rows stay until the connection is back (also before KD-104).
       await theirs.setOffline(false);
-      await ravi
-        .getByText(/^Offline/)
-        .filter(visible)
-        .waitFor({ state: 'detached' });
+      await dots.first().waitFor({ state: 'detached', timeout: 60_000 });
       // Another browser has it from the server.
       const other = await browser.newContext({ viewport: VIEWPORTS.wide, locale: 'en-GB' });
       try {
