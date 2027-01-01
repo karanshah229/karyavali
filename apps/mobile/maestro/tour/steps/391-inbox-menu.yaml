@@ -1,0 +1,10 @@
+# Tour step (KD-104): the ⋯ menu of the Inbox. Nothing is chosen; the next step closes it.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'inbox.more'
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.settings'
+    timeout: 10000
+- waitForAnimationToEnd

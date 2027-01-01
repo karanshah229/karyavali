@@ -1,0 +1,13 @@
+# Tour step (KD-104): further down the filled Inbox: older daily summaries are one line each.
+appId: com.karyavali.app
+---
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'inbox.settings'
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: 'inbox.row-sample-13|inbox.end'
+    direction: DOWN
+- waitForAnimationToEnd
