@@ -60,7 +60,7 @@ import { ConfirmDialog, useConfirm } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { runAfterSheetsClose } from '@/components/ui/sheet-queue';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Text } from '@/components/ui/text';
+import { Text, withRoom } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import {
   addMembers,
@@ -885,7 +885,7 @@ export function TaskDetail({
               {taskOnly && (project?.archived || task.archived) ? (
                 <View className="min-h-12 justify-center">
                   <Text variant="subhead" className="text-muted-foreground">
-                    {project?.name ?? ''}
+                    {withRoom(project?.name ?? '')}
                   </Text>
                 </View>
               ) : (
@@ -902,7 +902,7 @@ export function TaskDetail({
                   accessibilityLabel={fmt(T.detail.projectLabel, { name: project?.name ?? '' })}
                 >
                   <Text variant="subhead" className="text-primary">
-                    {project?.name ?? ''}
+                    {withRoom(project?.name ?? '')}
                   </Text>
                 </Pressable>
               )}
@@ -925,7 +925,7 @@ export function TaskDetail({
                     className="text-muted-foreground"
                     style={{ fontVariant: ['tabular-nums'] }}
                   >
-                    {shortId}
+                    {withRoom(shortId)}
                   </Text>
                 </Pressable>
               ) : (
