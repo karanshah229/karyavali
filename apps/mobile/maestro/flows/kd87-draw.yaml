@@ -1,0 +1,190 @@
+# KD-87 slice 3 (ux-spec T24): draws on a photo, adds an arrow, a box, a text and a block by buttons,
+# adds it to the task and opens the result there. Compare kd87-draw-07-hide (the preview) with
+# kd87-draw-09-opened (the saved file): the same marks in the same places, and the photo behind them.
+# Then the same photo cropped and turned with its marks. The photo is fixtures/located-photo.jpg,
+# stored sideways.
+appId: com.karyavali.app
+name: KD-87 - Draw, arrow, box, text and hide on a photo
+tags:
+  - m2b
+  - attachments
+---
+- addMedia:
+    - '../fixtures/located-photo.jpg'
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Marks ${RUN}'
+      # Every single-letter prefix + RUNKEY is taken by another flow in the same run.
+      KEY: '${"QW" + RUNKEY.substring(0, 3)}'
+- tapOn:
+    id: 'project.fab'
+- runFlow:
+    file: ../subflows/m1/quick-add.yaml
+    env:
+      TITLE: 'Send the parcel ${RUN}'
+- runFlow: ../subflows/m1/close-quick-add.yaml
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Send the parcel ${RUN}'
+
+# Add details > Attachment > Choose photos.
+- scrollUntilVisible:
+    element:
+      id: 'task.add-details'
+    direction: DOWN
+- tapOn:
+    id: 'task.add-details'
+- scrollUntilVisible:
+    element:
+      text: 'Attachment'
+    direction: DOWN
+- tapOn: 'Attachment'
+- extendedWaitUntil:
+    visible:
+      id: 'task.attachment-add-photos'
+    timeout: 10000
+- tapOn:
+    id: 'task.attachment-add-photos'
+- runFlow: ../subflows/media/choose-photo.yaml
+- extendedWaitUntil:
+    visible:
+      id: 'media-preview.tool-draw'
+      enabled: true
+    timeout: 15000
+- takeScreenshot: kd87-draw-01-tools
+
+# Draw: the only tool that needs a finger. Two lines, well away from the sides (Android's back swipe).
+- tapOn:
+    id: 'media-preview.tool-draw'
+- tapOn:
+    id: 'mark-bar.ink-blue'
+- swipe:
+    start: '30%, 34%'
+    end: '70%, 34%'
+    duration: 600
+- assertVisible: 'Drawing, 1 of 1'
+- swipe:
+    start: '30%, 38%'
+    end: '70%, 42%'
+    duration: 600
+- assertVisible: 'Drawing, 2 of 2'
+- takeScreenshot: kd87-draw-02-draw
+- tapOn:
+    id: 'media-preview.undo'
+- assertNotVisible: 'Drawing, 2 of 2'
+
+# Arrow, Box and Hide by buttons, then text.
+- tapOn:
+    id: 'media-preview.tool-arrow'
+- tapOn:
+    id: 'mark-bar.ink-white'
+- tapOn:
+    id: 'mark-bar.add'
+- assertVisible: 'Arrow, 2 of 2'
+- repeat:
+    times: 4
+    commands:
+      - tapOn:
+          id: 'mark-bar.move-up'
+- takeScreenshot: kd87-draw-03-arrow
+- tapOn:
+    id: 'media-preview.tool-box'
+- tapOn:
+    id: 'mark-bar.ink-yellow'
+- tapOn:
+    id: 'mark-bar.add'
+- assertVisible: 'Box, 3 of 3'
+- takeScreenshot: kd87-draw-04-box
+- tapOn:
+    id: 'media-preview.tool-text'
+- extendedWaitUntil:
+    visible:
+      id: 'mark-text.input'
+    timeout: 10000
+- inputText: 'Torn here'
+- takeScreenshot: kd87-draw-05-text-editor
+- tapOn:
+    id: 'mark-text.done'
+- extendedWaitUntil:
+    visible: 'Text "Torn here", 4 of 4'
+    timeout: 10000
+- repeat:
+    times: 5
+    commands:
+      - tapOn:
+          id: 'mark-bar.move-down'
+- takeScreenshot: kd87-draw-06-text
+- tapOn:
+    id: 'media-preview.tool-hide'
+- tapOn:
+    id: 'mark-bar.add'
+- assertVisible: 'Block, 5 of 5'
+- takeScreenshot: kd87-draw-07-hide
+
+# Marks stay on the photo when it is cropped and turned, and Undo takes that back. (Left: the other
+# sides are beyond the edge of the screen on a phone.)
+- tapOn:
+    id: 'media-preview.crop'
+- extendedWaitUntil:
+    visible:
+      id: 'crop-editor.screen'
+    timeout: 10000
+- tapOn:
+    id: 'crop-editor.more-left'
+- tapOn:
+    id: 'crop-editor.rotate'
+- takeScreenshot: kd87-draw-07-crop
+- tapOn:
+    id: 'crop-editor.done'
+- extendedWaitUntil:
+    notVisible:
+      id: 'crop-editor.screen'
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: 'media-preview.photo'
+    timeout: 15000
+- takeScreenshot: kd87-draw-07-turned
+- tapOn:
+    id: 'media-preview.undo'
+- extendedWaitUntil:
+    visible:
+      id: 'media-preview.photo'
+    timeout: 15000
+
+- tapOn:
+    id: 'media-preview.add'
+- extendedWaitUntil:
+    notVisible:
+      id: 'media-preview.screen'
+    timeout: 10000
+# "{name} couldn't be prepared." shows here when the photo or its marks could not be saved.
+- extendedWaitUntil:
+    visible:
+      id: 'task.attachments-header'
+      text: 'Attachments · 1'
+    timeout: 60000
+- assertNotVisible: ".*couldn't be prepared.*"
+- takeScreenshot: kd87-draw-08-in-task
+# It opens once it is uploaded.
+- extendedWaitUntil:
+    notVisible: '.*(Uploading|Waiting).*'
+    timeout: 90000
+- tapOn: 'Photo .*'
+- extendedWaitUntil:
+    visible:
+      id: 'viewer.photo'
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: kd87-draw-09-opened
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'viewer.screen'
+    timeout: 10000
+- back
+- runFlow: ../subflows/m1/archive-project.yaml

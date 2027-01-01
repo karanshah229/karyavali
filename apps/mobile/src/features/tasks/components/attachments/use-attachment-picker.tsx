@@ -188,7 +188,12 @@ export function useAttachmentPicker() {
             return picked;
           }}
           onAdd={preview.settle}
-          onClose={() => preview.settle(null)}
+          onClose={() => {
+            // Once, in a test, the preview was gone by itself (KD-87): without this line in the log it
+            // was taken off the page, not closed.
+            console.info('[karyavali] photo preview closed without adding');
+            preview.settle(null);
+          }}
         />
       ) : null}
     </>
