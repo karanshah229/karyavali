@@ -1,11 +1,13 @@
 import * as React from 'react';
 
+import { hasText, readFiles } from '@/lib/web/file-drops';
+
+import { toPickedFiles } from '../data/received-files';
 import { htmlToMarkdown } from '../domain/html-to-markdown';
 import { diffText, type Selection } from '../domain/markdown';
-import { fitPaste, pasteKind, pastedFileName, roomFor } from '../domain/notes-paste';
+import { fitPaste, pasteKind, roomFor } from '../domain/notes-paste';
 
 import type { InputRef, NotesInput, NotesInputOptions } from './notes-input';
-import type { PickedFile } from '../domain/attachments';
 
 export type { NotesInput, NotesInputOptions };
 
@@ -24,39 +26,6 @@ const WIDE_MIN = 216;
 const WIDE_MAX_SHARE = 0.6;
 /** Narrow windows: as on phones (min-h-24, then up to `maxHeight`). */
 const NARROW_MIN = 96;
-
-async function toPicked(file: File, index: number, at: Date): Promise<PickedFile> {
-  let width: number | null = null;
-  let height: number | null = null;
-  if (file.type.startsWith('image/')) {
-    try {
-      const bitmap = await createImageBitmap(file);
-      width = bitmap.width;
-      height = bitmap.height;
-      bitmap.close();
-    } catch {
-      // Size unknown: the image is still re-encoded, only not shrunk first.
-    }
-  }
-  return {
-    uri: URL.createObjectURL(file),
-    name: pastedFileName(file.name, file.type, at, index),
-    mime: file.type || null,
-    size: file.size,
-    width,
-    height,
-  };
-}
-
-function clipboardFiles(data: DataTransfer): File[] {
-  const files: File[] = [];
-  for (const item of Array.from(data.items ?? [])) {
-    if (item.kind !== 'file') continue;
-    const file = item.getAsFile();
-    if (file) files.push(file);
-  }
-  return files.length > 0 ? files : Array.from(data.files ?? []);
-}
 
 export function useNotesInput({
   input,
@@ -77,16 +46,16 @@ export function useNotesInput({
     const onPaste = (event: ClipboardEvent) => {
       const data = event.clipboardData;
       if (!data) return;
-      const files = latest.current.onPasteFiles ? clipboardFiles(data) : [];
-      const plain = data.getData('text/plain');
+      const received = latest.current.onPasteFiles ? readFiles(data) : { files: [], folders: [] };
+      const { files } = received;
+      const plain = hasText(data, files) ? data.getData('text/plain') : '';
       const html = files.length > 0 && !plain.trim() ? '' : data.getData('text/html');
       const markdown = html ? htmlToMarkdown(html) : null;
       const kind = pasteKind({ files: files.length, plain, markdown });
       if (kind === 'default') return;
       event.preventDefault();
       if (kind === 'files') {
-        const at = new Date();
-        void Promise.all(files.map((f, i) => toPicked(f, i, at))).then((picked) =>
+        void toPickedFiles({ ...received, by: 'paste' }).then((picked) =>
           latest.current.onPasteFiles?.(picked),
         );
         return;

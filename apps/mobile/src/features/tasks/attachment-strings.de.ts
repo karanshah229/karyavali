@@ -46,6 +46,12 @@ export const de: Translation<AttachmentStrings> = {
     invalid: '{name} kann nicht angehängt werden.',
     failed: '{name} konnte nicht vorbereitet werden.',
     tooMany: 'Bis zu 4 Dateien pro Kommentar.',
+    tooManyAtOnce: 'Bis zu {n} Dateien auf einmal.',
+  },
+  drop: {
+    task: 'Zur Aufgabe hinzufügen',
+    comment: 'Zum Kommentar hinzufügen',
+    commentAdded: 'Zum Kommentar hinzugefügt',
   },
   preparing: 'Wird vorbereitet…',
   deleteDialog: {

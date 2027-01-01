@@ -25,7 +25,7 @@ export type PickedFile = {
   size: number | null;
   width?: number | null;
   height?: number | null;
-  /** expo-image-picker asset type ('image' | 'video' | ...). */
+  /** expo-image-picker asset type ('image' | 'video' | ...); 'folder' for a dropped folder. */
   kind?: string | null;
 };
 
@@ -90,6 +90,7 @@ export function nameOf(file: Pick<PickedFile, 'name' | 'uri'>, mime: string, ind
 export function precheck(file: PickedFile, index = 0): Rejection | null {
   const mime = mimeOf(file);
   const name = nameOf(file, mime, index);
+  if (file.kind === 'folder') return { name: file.name ?? name, reason: 'invalid' };
   if (file.kind === 'video' || isVideoMime(mime)) return { name, reason: 'video' };
   if (isImageMime(mime) && mime !== 'image/gif') return null;
   const why = attachmentRejection({ name, mime, size: file.size ?? 1 });

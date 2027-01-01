@@ -1052,6 +1052,8 @@ export const TestIds = {
     error: 'task.attachment-error',
     /** KD-87: chosen files are being made ready. */
     preparing: 'task.attachments-preparing',
+    /** KD-87: where dragged files are dropped (browsers). */
+    drop: 'task.attachments-drop',
     cover: 'task.cover',
     /** D15: removing a failed upload asks first. */
     removeConfirm: 'task.attachment-remove-confirm',
@@ -1063,6 +1065,7 @@ export const TestIds = {
     photos: 'composer.attach-photos',
     file: 'composer.attach-file',
     preparing: 'composer.attach-preparing',
+    drop: 'composer.attach-drop',
     item: (index: number) => `composer.attachment-${index}`,
     remove: (index: number) => `composer.attachment-remove-${index}`,
   },

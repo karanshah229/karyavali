@@ -13,11 +13,12 @@
  */
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
-import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { AxeBuilder } from '@axe-core/playwright';
 
+import { dragFiles, paste as pasteInto } from './test-tools/drag.mjs';
 import { samplePdf } from './test-tools/pdf.mjs';
 import {
   holdTaskLists,
@@ -1242,6 +1243,17 @@ try {
     const before = await box.inputValue();
     const png = readFileSync(path.join(mobileRoot, 'assets/images/icon.png')).toString('base64');
     await paste({ png });
+    // KD-87: the photo preview first; closed, the notes go on where they were.
+    await id('media-preview.screen').waitFor();
+    await shot('notes-paste-preview');
+    await page.keyboard.press('Escape');
+    await page.getByTestId('media-preview.screen').waitFor({ state: 'detached' });
+    const typing = () => box.evaluate((el) => document.activeElement === el);
+    for (let k = 0; k < 20 && !(await typing()); k += 1) await page.waitForTimeout(50);
+    assert.ok(await typing(), 'the notes lost the focus');
+    assert.equal(await id('editor.paste-note').count(), 0);
+    await paste({ png });
+    await id('media-preview.add').click();
     await id('editor.paste-note').getByText('Added to Attachments').waitFor();
     assert.equal(await box.inputValue(), before);
     await shot('notes-paste');
@@ -1536,6 +1548,175 @@ try {
     await page.getByTestId('composer.attachment-0').waitFor({ state: 'detached' });
 
     // Back where the other steps are.
+    await page.goBack();
+    await card('Beta renamed').click();
+    await id('task.attachments-header').waitFor();
+  });
+  await step('files pasted and dragged in: photos open the preview (KD-87)', async () => {
+    const TILES =
+      '[data-testid^="task.attachment-"]:not([data-testid$="-add"], [data-testid$="-error"])';
+    const tiles = page.locator(TILES);
+    const photo = path.join(mobileRoot, 'maestro/fixtures/located-photo.jpg');
+    const doc = path.join(out, 'plan.pdf');
+    const clip = path.join(out, 'clip.mp4');
+    writeFileSync(doc, samplePdf());
+    writeFileSync(clip, 'not really a video');
+    const jpg = {
+      name: 'image.jpg',
+      type: 'image/jpeg',
+      base64: readFileSync(photo).toString('base64'),
+    };
+    const preview = page.getByTestId('media-preview.screen');
+    const gone = () => preview.waitFor({ state: 'detached' });
+    const count = (n) =>
+      page.waitForFunction(
+        ([selector, expected]) => document.querySelectorAll(selector).length === expected,
+        [TILES, n],
+      );
+    await page.goBack();
+    await card('Gamma').click();
+    await id('task.attachments-header').waitFor();
+    const before = await tiles.count();
+
+    // Pasted with the focus nowhere, and in the title: the preview; Escape adds nothing.
+    const body = page.locator('body');
+    const title = async () => {
+      await id('task.title').click();
+      return id('task.title-input');
+    };
+    for (const open of [() => body, title]) {
+      const place = await open();
+      assert.ok(await pasteInto(place, { files: [jpg] }), 'the picture was not taken');
+      await preview.waitFor();
+      await page.keyboard.press('Escape');
+      await gone();
+    }
+    assert.equal(await tiles.count(), before);
+    // Text, also with a picture of it, is the browser's own paste.
+    await id('task.activity-comments').click();
+    for (const open of [() => body, () => id('composer.field'), title]) {
+      const place = await open();
+      assert.equal(await pasteInto(place, { text: 'Milk' }), false);
+      assert.equal(await pasteInto(place, { text: 'A\tB', files: [jpg] }), false);
+    }
+    assert.equal(await preview.count(), 0);
+
+    if (!process.env.KV_BROWSER) {
+      const url = page.url();
+      const task = id('task.attachments-drop');
+      const comment = id('composer.attach-drop');
+      const field = id('composer.field');
+      const notes = id('task.description');
+      // Let go beside the task: the browser would open the file instead of the app.
+      let drag = await dragFiles(page, [photo]);
+      await drag.over(id('task.more'));
+      await task.getByText('Drop to add to the task').waitFor();
+      await comment.getByText('Drop to add to the comment').waitFor();
+      await drag.drop();
+      await page.waitForTimeout(500);
+      assert.equal(page.url(), url);
+      await task.waitFor({ state: 'detached' });
+      assert.equal(await preview.count(), 0);
+
+      // What it looks like, over the task and over the comment.
+      drag = await dragFiles(page, [photo]);
+      for (const colorScheme of ['dark', 'light']) {
+        await page.emulateMedia({ colorScheme });
+        for (const size of ['zoomed', 'narrow', 'wide']) {
+          await page.setViewportSize(VIEWPORTS[size]);
+          for (const [name, place] of [
+            ['task', id('task.screen')],
+            ['comment', field],
+          ]) {
+            await drag.over(place);
+            await page.waitForTimeout(400);
+            await shot(`drop-${name}-${size}-${colorScheme}`);
+          }
+        }
+      }
+      await drag.cancel();
+      await task.waitFor({ state: 'detached' });
+
+      // A photo, a document and a video: the document is there before "Add", the video is refused.
+      await notes.scrollIntoViewIfNeeded();
+      drag = await dragFiles(page, [photo, doc, clip]);
+      await drag.over(id('task.screen'));
+      await drag.drop();
+      await preview.waitFor();
+      await count(before + 1);
+      await id('media-preview.add').getByText('Add', { exact: true }).click();
+      await gone();
+      await count(before + 2);
+      await id('task.attachment-error').getByText("Videos can't be attached.").waitFor();
+      await shot('drop-added');
+
+      // On the comment: at most four, with the line for it.
+      drag = await dragFiles(page, [doc, doc, doc, photo, photo]);
+      await drag.over(field);
+      await drag.drop();
+      await id('composer.attachment-2').waitFor();
+      await id('composer.attachment-0').getByText('plan.pdf').waitFor();
+      await id('media-preview.add').getByText('Add', { exact: true }).click();
+      await id('composer.attachment-3').waitFor();
+      await text('Up to 4 files per comment.').waitFor();
+      await shot('drop-comment');
+      for (let k = 3; k >= 0; k -= 1) await id(`composer.attachment-remove-${k}`).click();
+      await page.getByTestId('composer.attachment-0').waitFor({ state: 'detached' });
+      assert.equal(await tiles.count(), before + 2);
+
+      // An archived task takes nothing.
+      await id('task.more').click();
+      await id('task.menu-archive').click();
+      await page.getByTestId('task-menu.archive-confirm').click();
+      await id('project.screen').waitFor();
+      await page.goto(url);
+      await id('task.archived-banner').waitFor();
+      drag = await dragFiles(page, [doc]);
+      await drag.over(id('task.screen'));
+      await page.waitForTimeout(300);
+      assert.equal(await task.count(), 0, 'an archived task offers to take files');
+      await drag.drop();
+      await pasteInto(body, { files: [jpg] });
+      await page.waitForTimeout(500);
+      assert.equal(await preview.count(), 0);
+      await id('task.unarchive').click();
+      await id('task.archived-banner').waitFor({ state: 'detached' });
+      assert.equal(await tiles.count(), before + 2);
+    }
+
+    // Pasted into a comment: the strip, and on with typing.
+    await id('task.activity-comments').click();
+    await id('composer.field').click();
+    assert.ok(await pasteInto(id('composer.field'), { files: [jpg] }));
+    await id('media-preview.add').click();
+    await id('composer.attachment-0').waitFor();
+    await page.keyboard.type('See photo');
+    assert.equal(await id('composer.field').inputValue(), 'See photo');
+    await id('composer.field').fill('');
+    await id('composer.attachment-remove-0').click();
+
+    // The dropped photo on the server has no place in it.
+    if (!process.env.KV_BROWSER) {
+      await page.waitForFunction(() => {
+        const outbox = JSON.parse(localStorage.getItem('karyavali.attachment-outbox') ?? '{}');
+        return !Object.keys(outbox.state?.entries ?? {}).length;
+      });
+      await tiles.last().click();
+      const src = await page.waitForFunction(
+        () =>
+          [...document.querySelectorAll('[data-testid="viewer.screen"] img')].find(
+            (e) => e.complete && e.naturalWidth > 512 && e.src.startsWith('http'),
+          )?.src,
+      );
+      const answer = await context.request.get(await src.jsonValue());
+      assert.ok(answer.ok(), `the file on the server: HTTP ${answer.status()}`);
+      const bytes = await answer.body();
+      for (const word of ['Exif', 'Greenwich'])
+        assert.ok(!bytes.includes(word), `${word} was uploaded`);
+      await page.keyboard.press('Escape');
+      await page.getByTestId('viewer.screen').waitFor({ state: 'detached' });
+    }
+
     await page.goBack();
     await card('Beta renamed').click();
     await id('task.attachments-header').waitFor();

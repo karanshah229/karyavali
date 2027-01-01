@@ -119,6 +119,8 @@ import { AssigneesSection } from '../components/assignees-section';
 import { TaskAttachmentsContext } from '../components/attachments/attachments-context';
 import { AttachmentsSection } from '../components/attachments/attachments-section';
 import { CoverHero } from '../components/attachments/cover-hero';
+import { FileTarget } from '../components/attachments/file-target';
+import { useAttachmentPicker } from '../components/attachments/use-attachment-picker';
 import { useAttachmentsController } from '../components/attachments/use-attachments-controller';
 import { ChecklistSection } from '../components/checklist-section';
 import { BlockedBadge } from '../components/collab-bits';
@@ -163,8 +165,8 @@ import { taskDeepLink } from '../domain/whatsapp-message';
 import { useNow } from '../hooks/use-now';
 import { useNudge } from '../hooks/use-nudge';
 import { useOutsideTapReporter } from '../hooks/use-outside-tap';
-import { usePasteAttachments } from '../hooks/use-paste-attachments';
 import { usePeopleDirectory } from '../hooks/use-people-directory';
+import { useReceivedFiles } from '../hooks/use-received-files';
 import { useShareSubtasks } from '../hooks/use-share-subtasks';
 import { useTaskApprover } from '../hooks/use-task-approver';
 import { useTaskPhoto } from '../hooks/use-task-photo';
@@ -410,8 +412,9 @@ export function TaskDetail({
     directory,
     onShowComment: () => setTabChoice('comments'),
   });
-  // KD-8: images pasted into the notes become attachments (Owners and Members, as the grid).
-  const pasteAttachments = usePasteAttachments(rights.full ? task : null);
+  // Pasted and dropped files become attachments too (KD-8, KD-87): Owners and Members, as the grid.
+  const attachmentPicker = useAttachmentPicker();
+  const received = useReceivedFiles(task, attachmentPicker);
   const [tabChoice, setTabChoice] = React.useState<ActivityTab | null>(null);
   const [highlight, setHighlight] = React.useState<{
     group?: RelationGroupKey;
@@ -852,6 +855,15 @@ export function TaskDetail({
           scrollRef={scroll}
           contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8 }}
           composer={draft || tab !== 'comments' ? null : composer}
+          overlay={
+            <FileTarget
+              testID={TestIds.attachments.drop}
+              label={AS.drop.task}
+              enabled={!draft && !readOnly && rights.full}
+              page
+              onFiles={(files) => void received.onPage(files)}
+            />
+          }
         >
           {/* Cover hero (12.4.5): above the breadcrumb, scrolls away with the content. */}
           {coverAttachment ? (
@@ -1311,6 +1323,7 @@ export function TaskDetail({
             <AttachmentsSection
               task={task}
               controller={attachments}
+              picker={attachmentPicker}
               canAdd={rights.full}
               adding={attachAdding}
               onAddingChange={setAttachAdding}
@@ -1327,7 +1340,7 @@ export function TaskDetail({
               ref={editor}
               value={task.description ?? ''}
               readOnly={readOnly}
-              onPasteFiles={draft || readOnly || !rights.full ? undefined : pasteAttachments}
+              onPasteFiles={draft || readOnly || !rights.full ? undefined : received.inNotes}
               onSave={(text) =>
                 draft ? draft.set({ description: text }) : actions.setDescription(task, text)
               }
