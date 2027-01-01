@@ -1,6 +1,6 @@
 # KD-104 · A new Inbox
 
-**Task:** KD-104 · **Status:** Draft · **Started:** 2027-01-01 · **PR:** (link) · **Approved:** (date)
+**Task:** KD-104 · **Status:** In review · **Started:** 2027-01-01 · **PR:** #140 · **Approved:** (date)
 
 Status values: Draft, In review, Approved, In progress, Done, Dropped.
 
