@@ -54,7 +54,7 @@ export const hi: Translation<InboxStrings> = {
   someone: 'कोई',
   aTask: 'एक काम',
   aProject: 'एक प्रोजेक्ट',
-  row: { times: '{n} बार', more: 'और {n}' },
+  row: { times: '{n} बार', more: '{n} और' },
   sentences: {
     assigned: '{actor} ने आपको यह काम सौंपा',
     unassigned: '{actor} ने आपको इस काम से हटाया',
