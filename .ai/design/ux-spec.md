@@ -254,7 +254,7 @@ ID prefixes: O onboarding, S shell, P profile, T tasks, J projects, X search, I 
 | P8 | Number changed | Choose what happens to old-number tasks | Contacts refresh detects change; Inbox item | Sheet (medium, not swipe-dismissable) | M2 |
 | P18 | Update ready (KD-67) | Restart on a critical over-the-air update | By itself, once such an update is downloaded (12.17) | Sheet (small) | after M4 |
 | T14 | Attachment viewer | Full-screen slideshow of all the task's attachments: photos full size, files as a card with "Open" (system preview) (KD-33) | Attachment tile; comment thumbnail; cover | Full-screen modal | M2 |
-| T24 | Photo preview | Photos before they are added: crop, rotate, leave out, add more (KD-87) | "Take photo", "Choose photos" on a task or comment; "Add a photo to finish" | Full-screen modal; large dialog on the web | M2 |
+| T24 | Photo preview | Photos before they are added: crop, rotate, draw, arrow, box, text, hide, leave out, add more (KD-87) | "Take photo", "Choose photos" on a task or comment; "Add a photo to finish" | Full-screen modal; large dialog on the web | M2 |
 | J13 | Member history | Membership events of one project | J12 "Show all" | Push | M2 |
 | — | Saved filters | Save and reuse filters | J4 "Save filter"; My Tasks "Save current view" | Chips in J3; items in the My Tasks menu; name dialog (12.14) | M2 |
 | T15 | Project picker | Add the task to other projects as a Linked task, or pick where to move it | T3 ⋯ "Show in another project", "Move to project" | Sheet (medium, expands) | M3 |
@@ -1914,7 +1914,7 @@ Rows and cards show the clock with "Waiting for the photo", as for approval. Som
 
 #### 12.4.16 T24 Photo preview (KD-87)
 
-Reasons, sizes and later slices (drawing, voice notes, video): `../rfcs/KD-87-media-before-sending.md`.
+Reasons, sizes and later slices (voice notes, video): `../rfcs/KD-87-media-before-sending.md`.
 
 "Take photo" and "Choose photos" on a task and on a comment, and the photo that finishes a task (12.4.15), open the photo large before anyone else sees it. Nothing is made smaller or uploaded before "Add". "Choose file" adds directly, as before, and so does "Paste image" on phones.
 
@@ -1923,14 +1923,34 @@ Container: full screen; on the web a large dialog, full screen in a narrow windo
 | Region | Content | Behaviour |
 |---|---|---|
 | Top bar | "Close" (×) · "{n} of {m}" (one photo: "Photo") · "Undo" · "Redo" · "Remove photo" | Undo and Redo are for the photo on screen and dimmed when there is nothing to do. Remove asks only for an edited photo: "Remove this photo?" / "Your changes to it will be lost." / "Remove" · "Keep editing"; removing the last one closes |
-| Tools | "Crop" (icon with its name) | Scrolls sideways when it doesn't fit. A GIF: dimmed, with "GIFs can't be edited." |
-| Photo | Fits the space, with its edits | Swipe left or right pages. "This photo can't be shown." when it can't be read |
+| Tools | "Crop" · "Draw" · "Arrow" · "Box" · "Text" · "Hide" (icons with their names) | The one in use is tinted; a second tap leaves it. Scrolls sideways when it doesn't fit. A GIF: dimmed, with "GIFs can't be edited." |
+| Photo | Fits the space, with its edits. While a tool is on it has room around it (48 dp at the sides on phones, where Android's back swipe starts) | Swipe left or right pages, unless a tool is on. "This photo can't be shown." when it can't be read |
 | Strip | 56 dp thumbnails, the one on screen with a `--primary` edge; "+" ("Add more photos") while there is room (10 on a task, 4 on a comment) | Tap shows that photo. "+" opens "Choose photos". No strip where one photo is wanted |
 | "Add" / "Add {n}" | Primary button, always in view | Closes at once. "Preparing…" shows under the grid or above the comment field while the photos are made smaller, and each appears as soon as it is ready. A comment can be sent when all are |
 
 Close, Back or Esc: "Discard changes?" / "Nothing will be added." / "Discard" · "Keep editing", only after an edit; else it just closes.
 
 **Crop editor** (the same window): "Close" · "Crop" · "Undo" · "Done". Drag a corner, or inside the frame to move it. Below: "Rotate" (a quarter turn to the right), "Free", "Original", "Square"; and for each side "Left {n}%" with − and + ("Cut less on the left", "Cut more on the left") in steps of 5%, so nothing needs dragging. A side changed alone makes the shape Free. "Done" is one step for Undo; Close leaves the photo as it was. At least 10% of each side stays.
+
+**Marks (KD-87 slice 3).** Everything but free drawing works by dragging, by buttons and by keys.
+
+| Tool | Drag | Without dragging |
+|---|---|---|
+| Draw | Draws a line | None: Arrow and Box do the same job |
+| Arrow, Box | From start to end | "Add arrow", "Add box": in the middle of the photo |
+| Text | Move it once it is there | The tool opens the text box ("Text on the photo", up to 200 characters, Close, Done); it lands in the middle, upright, small enough to fit |
+| Hide | A solid black block, from corner to corner | "Add block" |
+
+- **Bar under the photo** while a tool is on or a mark is chosen: five colours (Red, Yellow, Blue, White, Black) and three widths (Thin, Medium, Thick line), then "Add …" or the actions. Text has no widths, Hide neither. The colour and width stay for the next mark. Both rows scroll sideways.
+- **A chosen mark** has a dashed frame and round handles. Tap a mark to choose it, tap beside it to leave it. Actions: Delete · Edit text · Move left, up, down, right · Narrower, Wider, Less tall, Taller (box, block), Shorter, Longer, Turn arrow (an eighth), Smaller, Larger (text). Its middle stays on the photo.
+- **Keys:** Tab reaches every mark, Enter chooses it, arrows move, Shift + arrows resize (an arrow: its tip), Delete removes it, Ctrl/Cmd+Z and Ctrl+Y. Without a chosen mark the arrows page. Delete leaves out the photo only when no tool is on.
+- **Back or Esc:** the text box, then the chosen mark, then the tool, then the preview. The × closes at once (and asks after an edit).
+- **Screen readers:** "Arrow, 1 of 3", "Text "Torn here", 2 of 3", "Block, 3 of 3", as buttons on the photo.
+- Each change is one step for Undo. Marks lie on the photo: crop and rotate take them along, and a crop that is undone brings back what was cut off.
+- Each mark has a thin edge of the opposite lightness, so it shows on any photo.
+- **The file:** marks are drawn into the picture in its final size, before it is saved, so they are in the file, the thumbnail and the cover. Under a block nothing of the photo is left. If that fails: "{name} couldn't be prepared.", and nothing is uploaded.
+
+testIDs: `media-preview.tool-{draw,arrow,box,text,hide}`, `mark-bar.*`, `mark-text.*`.
 
 **Paste and drag on the web (KD-87 slice 2).** Photos open this preview, documents are added at once, a mix does both (the documents stay when the preview is closed).
 
@@ -3951,6 +3971,7 @@ Engineering note: React Native Reusables components are cross-platform by defaul
 | T13 (M2) | Alert | Complete while blocked? / {task} is blocked by {blocker} ({ID}, {status}). · {task} is blocked by {n} open tasks: {list}. · {task} is blocked by a task you can't see. / Complete anyway · Cancel |
 | T14 (M2) | Viewer | {n} of {m} · Share… · Save to Photos · Save to device · Set as cover · Remove cover · Delete · In a comment · No app on this phone can open this file. · Connect to the internet to open this file. · Photos access is off / Turn on Photos access for Karyavali in Settings to save. / Open Settings · Cancel |
 | T24 (KD-87) | Photo preview | Photo · {n} of {m} · Close · Undo · Redo · Remove photo · Crop · GIFs can't be edited. · This photo can't be shown. · Add more photos · Add · Add {n} · Preparing… · Done · Rotate · Free · Original · Square · Left {n}% · Cut more on the left · Cut less on the left (and top, right, bottom) · Discard changes? · Nothing will be added. · Discard · Keep editing · Remove this photo? · Your changes to it will be lost. · Remove |
+| T24 (KD-87) | Marks | Draw · Arrow · Box · Text · Hide · Red · Yellow · Blue · White · Black · Thin line · Medium line · Thick line · Add arrow · Add box · Add text · Add block · Delete drawing (arrow, box, text, block) · Move left (up, down, right) · Narrower · Wider · Less tall · Taller · Smaller · Larger · Shorter · Longer · Turn arrow · Edit text · Text on the photo · Up to 200 characters · {mark}, {n} of {m} |
 | T3, T24 (KD-87) | Paste and drag (web) | Drop to add to the task · Drop to add to the comment · Added to the comment · Up to {n} files at a time. |
 | J12 (M2) | Members | Members · Add people · Owner · Member · Viewer · Pending · Assigned to tasks only · {n} tasks · Transfer ownership · Leave project · History · Show all · Send invite · Add as Member · Add as Viewer · Show their tasks · Remove from project · Add people to share this project. |
 | J12 (M2) | Footer | Members can add and change tasks. Viewers can only look. Anyone assigned a task can work on that task. |

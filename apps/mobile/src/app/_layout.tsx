@@ -13,6 +13,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { loadTabIcons } from '@/components/navigation/tab-icons';
 import { SheetProvider } from '@/components/ui/sheet';
 import { Toaster } from '@/components/ui/toast';
+import { MarkPrinter } from '@/features/media-edit';
 import { setBackgroundHandler } from '@/features/notifications/data/push';
 import { captureEntryLink, dropEntryLink } from '@/features/session/entry-link';
 import { firebaseSessionDeps, signOutAndClear } from '@/features/session/firebase-session';
@@ -50,6 +51,7 @@ export default function RootLayout() {
           <ThemeProvider value={NAV_THEME[colorScheme]}>
             <SheetProvider>
               <StatusBar style={isDark ? 'light' : 'dark'} />
+              <MarkPrinter />
               <RootNavigator key={locale} />
               <Toaster />
               <PortalHost />

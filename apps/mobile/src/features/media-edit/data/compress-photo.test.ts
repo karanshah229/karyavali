@@ -3,8 +3,19 @@ import * as path from 'node:path';
 
 import { compressPhoto, pictureKind, previewThumb, stripGifFile } from './compress-photo';
 import * as engine from './engine';
+import { printMarks } from './print-marks';
 
 import type { Format, Raster } from './engine';
+
+const mockMarked = new Set<object>();
+jest.mock('./print-marks', () => ({
+  printMarks: jest.fn(async ({ width, height }) => {
+    const r = { width, height };
+    mockLive.add(r);
+    mockMarked.add(r);
+    return r;
+  }),
+}));
 
 /** Pictures by name: what the file holds, and how large each saved version turns out. */
 const mockFiles = new Map<string, Uint8Array>();
@@ -174,6 +185,40 @@ it('reads more of a photo that is cropped, and never uploads its original', asyn
   });
   expect(made).toMatchObject({ width: 400, height: 500 });
   expect(engine.readAll).not.toHaveBeenCalled();
+});
+
+const marks = [{ id: 1, kind: 'hide' as const, rect: { x: 0, y: 0, w: 0.5, h: 0.5 } }];
+
+it('makes the file and the thumbnail from the picture with its marks', async () => {
+  // So small that without marks the original would be kept.
+  put(jpegFile(1000, 800), 1000, 800);
+  const edit = { crop: { x: 0, y: 0, w: 1, h: 1 }, turns: 0 as const, marks };
+  const made = await compressPhoto({ uri: 'in' }, edit);
+  expect(engine.readAll).not.toHaveBeenCalled();
+  expect(made.uri).toMatch(/^made-/);
+  expect(printMarks).toHaveBeenCalledWith({ width: 1000, height: 800 }, edit, false);
+  const [[main], [small]] = jest.mocked(engine.changeRaster).mock.calls.length
+    ? [
+        jest.mocked(engine.writeRaster).mock.calls[0]!,
+        jest.mocked(engine.changeRaster).mock.calls[0]!,
+      ]
+    : [[null], [null]];
+  expect(mockMarked.has(main as object)).toBe(true);
+  expect(mockMarked.has(small as object)).toBe(true);
+});
+
+it('draws marks on the small picture, never on the original', async () => {
+  put(jpegFile(4032, 3024), 4032, 3024);
+  await compressPhoto({ uri: 'in' }, { crop: { x: 0, y: 0, w: 1, h: 1 }, turns: 1, marks });
+  expect(jest.mocked(printMarks).mock.calls[0]![0]).toMatchObject({ width: 1200, height: 1600 });
+});
+
+it('saves nothing when the marks can not be drawn', async () => {
+  put(jpegFile(4032, 3024), 4032, 3024);
+  jest.mocked(printMarks).mockRejectedValueOnce(new Error('the photo is missing'));
+  const edit = { crop: { x: 0, y: 0, w: 1, h: 1 }, turns: 0 as const, marks };
+  await expect(compressPhoto({ uri: 'in' }, edit)).rejects.toThrow('missing');
+  expect(engine.writeRaster).not.toHaveBeenCalled();
 });
 
 it('frees the picture when it can not be saved', async () => {

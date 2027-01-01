@@ -342,6 +342,28 @@ const SCREENS = {
     await page.getByTestId('media-preview.crop').click();
     await page.getByTestId('crop-editor.screen').waitFor();
   }),
+  // KD-87 slice 3: the drawing tools, with a mark of the kind chosen.
+  'photo-draw': previewPhoto((page) => page.getByTestId('media-preview.tool-draw').click()),
+  'photo-arrow': previewPhoto(async (page) => {
+    await page.getByTestId('media-preview.tool-arrow').click();
+    await page.getByTestId('mark-bar.add').click();
+    await page.getByTestId('mark-bar.turn').waitFor();
+  }),
+  'photo-hide': previewPhoto(async (page) => {
+    await page.getByTestId('media-preview.tool-hide').click();
+    await page.getByTestId('mark-bar.add').click();
+    await page.getByTestId('mark-bar.size-wider').waitFor();
+  }),
+  'photo-text': previewPhoto(async (page) => {
+    await page.getByTestId('media-preview.tool-text').click();
+    await page.getByTestId('mark-text.input').fill('Torn here');
+  }),
+  'photo-text-added': previewPhoto(async (page) => {
+    await page.getByTestId('media-preview.tool-text').click();
+    await page.getByTestId('mark-text.input').fill('Torn here');
+    await page.getByTestId('mark-text.done').click();
+    await page.getByTestId('mark-bar.edit-text').waitFor();
+  }),
   // KD-87: where a dragged file can be dropped.
   'drop-task': dragging('task.screen'),
   'drop-comment': dragging('composer.field'),

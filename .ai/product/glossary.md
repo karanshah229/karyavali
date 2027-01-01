@@ -31,7 +31,7 @@ Status: **CONFIRMED 2026-11-29**. Terms marked ✅ were chosen by you; terms mar
 | Work log | **Time spent** *(default)* | Log time only; no estimates. |
 | Comments | **Comments** *(default)* | Threads, reactions, @mentions. |
 | Attachments | **Attachments** *(default)* | |
-| Photo preview (KD-87) | **Photo**, with **Crop**, **Rotate**, **Free**, **Original**, **Square**, **Add** | The screen before a photo is added. Not "editor", "trim" or "send" |
+| Photo preview (KD-87) | **Photo**, with **Crop**, **Rotate**, **Free**, **Original**, **Square**, **Draw**, **Arrow**, **Box**, **Text**, **Hide**, **Add** | The screen before a photo is added. What Hide puts on it is a **Block**; not "blur" or "redact". Not "editor", "trim" or "send" |
 
 ## Other
 

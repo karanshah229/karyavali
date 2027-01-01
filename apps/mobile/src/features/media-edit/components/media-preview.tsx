@@ -1,9 +1,20 @@
 import { PortalHost } from '@rn-primitives/portal';
 import { Image } from 'expo-image';
-import { Crop, Plus, Redo2, Trash2, Undo2, X } from 'lucide-react-native';
+import {
+  Crop,
+  EyeOff,
+  MoveUpRight,
+  Pencil,
+  Plus,
+  Redo2,
+  Square,
+  Trash2,
+  Type,
+  Undo2,
+  X,
+} from 'lucide-react-native';
 import * as React from 'react';
 import {
-  ActivityIndicator,
   Modal,
   Platform,
   Pressable,
@@ -13,7 +24,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
@@ -29,8 +40,21 @@ import { useBackLayer } from '@/lib/back-layer';
 import { overlay } from '@/theme/tokens';
 
 import { CropEditor } from './crop-editor';
+import { MarkBar } from './mark-bar';
+import { MarkTextEditor } from './mark-text-editor';
+import { MarksLayer } from './marks-layer';
+import { fitPhoto, PhotoStage } from './photo-stage';
 import { BarButton, ToolButton, ToolRow } from './tool-button';
-import { canRedo, canUndo, currentEdit, isEdited, type Edit } from '../domain/edits';
+import {
+  canRedo,
+  canUndo,
+  currentEdit,
+  isEdited,
+  isReshaped,
+  marksOf,
+  type Edit,
+} from '../domain/edits';
+import { placeOf } from '../domain/place';
 import {
   hasEdits,
   sessionReducer,
@@ -39,6 +63,7 @@ import {
   type Session,
   type SessionAction,
 } from '../domain/session';
+import { useMarking } from '../hooks/use-marking';
 import { useMediaKeys } from '../hooks/use-media-keys';
 import { usePreviewPictures } from '../hooks/use-preview-pictures';
 import { ME } from '../strings';
@@ -47,6 +72,13 @@ import { ME } from '../strings';
 const PORTAL_HOST = 'media-preview';
 const IDS = TestIds.mediaPreview;
 const TILE = 56;
+const TOOLS = [
+  { tool: 'draw', icon: Pencil },
+  { tool: 'arrow', icon: MoveUpRight },
+  { tool: 'box', icon: Square },
+  { tool: 'text', icon: Type },
+  { tool: 'hide', icon: EyeOff },
+] as const;
 
 export type EditedPhoto<P extends MediaPhoto = MediaPhoto> = P & { edit?: Edit };
 
@@ -67,8 +99,9 @@ const isGif = ({ mime, name }: MediaPhoto) =>
 
 /**
  * T24 Photo preview (KD-87): what was chosen or taken, large, before anyone else sees it. The tools
- * are on top, the photos in a strip below with "+", and one button adds them all. Nothing is made
- * smaller or uploaded here: that starts after "Add".
+ * are on top, the photos in a strip below with "+", and one button adds them all. Marks are only
+ * drawn over the photo here; they become part of the file, which is made smaller and uploaded, after
+ * "Add".
  */
 export function MediaPreview<P extends MediaPhoto>({
   photos,
@@ -101,6 +134,18 @@ export function MediaPreview<P extends MediaPhoto>({
   const failed = pictures.failed(item);
   const edited = isEdited(item.steps);
   const gif = isGif(item.photo);
+  const edit = currentEdit(item.steps);
+  const reshaped = isReshaped(edit);
+  const base = reshaped ? pictures.edited(item) : thumb;
+  const aspect = base ? base.width / base.height : null;
+  const [stage, setStage] = React.useState({ width: 0, height: 0 });
+  const fit = aspect && stage.width > 0 ? fitPhoto(stage, aspect, true) : null;
+  const marking = useMarking({
+    itemId: item.id,
+    edit,
+    place: fit && fit.width > 0 ? placeOf(edit, fit) : null,
+    onEdit: (next) => dispatch({ type: 'edit', edit: next }),
+  });
 
   const ask = (request: Parameters<typeof confirm>[0]) => {
     setAsking(true);
@@ -128,6 +173,10 @@ export function MediaPreview<P extends MediaPhoto>({
         confirmTestID: IDS.discard,
         onConfirm: onClose,
       });
+  };
+  /** Esc and Back leave the chosen mark and the tool first; the × closes at once. */
+  const back = () => {
+    if (asking || cropping || !marking.stepBack()) close();
   };
   const drop = () => (count === 1 ? onClose() : dispatch({ type: 'remove' }));
   const remove = () => {
@@ -159,7 +208,7 @@ export function MediaPreview<P extends MediaPhoto>({
       ),
     );
 
-  useBackLayer(true, close, { guard: hasEdits(session) });
+  useBackLayer(true, back, { guard: hasEdits(session) });
 
   return (
     <Modal
@@ -168,7 +217,7 @@ export function MediaPreview<P extends MediaPhoto>({
       // On the web the window is a dialog, and Esc closes it, only once an animation has ended.
       animationType={reduceMotion || wide || Platform.OS === 'web' ? 'none' : 'fade'}
       presentationStyle={wide ? 'overFullScreen' : 'fullScreen'}
-      onRequestClose={close}
+      onRequestClose={back}
       statusBarTranslucent
       navigationBarTranslucent
       {...(Platform.OS === 'web' ? { 'aria-label': ME.title } : null)}
@@ -201,14 +250,25 @@ export function MediaPreview<P extends MediaPhoto>({
               uri={item.photo.uri}
               placeholder={thumb.uri}
               aspect={thumb.width / thumb.height}
-              edit={currentEdit(item.steps)}
+              edit={edit}
               top={edge.top}
               bottom={edge.bottom}
               onClose={() => setCropping(false)}
-              onDone={(edit) => {
-                dispatch({ type: 'edit', edit });
+              onDone={(next) => {
+                dispatch({ type: 'edit', edit: next });
                 setCropping(false);
               }}
+            />
+          ) : marking.writing ? (
+            <MarkTextEditor
+              text={
+                marking.writing === 'edit' && marking.selected?.kind === 'text'
+                  ? marking.selected.text
+                  : ''
+              }
+              top={edge.top}
+              onClose={marking.cancelText}
+              onDone={marking.write}
             />
           ) : (
             <View testID={IDS.screen} className="flex-1">
@@ -244,14 +304,30 @@ export function MediaPreview<P extends MediaPhoto>({
                 <BarButton icon={Trash2} label={ME.remove} onPress={remove} testID={IDS.remove} />
               </View>
               <View className="py-1">
-                <ToolRow label={ME.tools}>
+                <ToolRow label={ME.tools} gap={2}>
                   <ToolButton
                     icon={Crop}
                     label={ME.crop}
-                    onPress={() => setCropping(true)}
+                    onPress={() => {
+                      marking.leave();
+                      setCropping(true);
+                    }}
                     disabled={gif || !thumb}
+                    compact
                     testID={IDS.crop}
                   />
+                  {TOOLS.map(({ tool, icon }) => (
+                    <ToolButton
+                      key={tool}
+                      icon={icon}
+                      label={ME.toolNames[tool]}
+                      onPress={() => marking.chooseTool(tool)}
+                      disabled={gif || !aspect}
+                      selected={marking.tool === tool}
+                      compact
+                      testID={IDS.tool(tool)}
+                    />
+                  ))}
                   {gif ? (
                     <Text variant="footnote" className="text-muted-foreground">
                       {ME.gif}
@@ -261,19 +337,34 @@ export function MediaPreview<P extends MediaPhoto>({
               </View>
 
               <PhotoStage
-                uri={edited ? (pictures.edited(item)?.uri ?? null) : item.photo.uri}
-                placeholder={edited ? null : (thumb?.uri ?? null)}
+                // Nothing half done is carried over to another photo.
+                key={item.id}
+                uri={reshaped ? (base?.uri ?? null) : item.photo.uri}
+                placeholder={reshaped ? null : (thumb?.uri ?? null)}
                 label={fmt(edited ? ME.photoEdited : ME.photo, { n: index + 1, m: count })}
                 failed={failed}
+                edit={edit}
+                aspect={aspect}
+                stage={stage}
+                onStage={setStage}
+                marking={marking}
                 onPage={(by) => dispatch({ type: 'go', index: index + by })}
               />
               <PreviewKeys
-                onPage={(by) => dispatch({ type: 'go', index: index + by })}
-                onDelete={remove}
+                onArrow={(dx, dy, shift) => {
+                  if (marking.selected) (shift ? marking.resizeByKey : marking.move)(dx, dy);
+                  else if (dx !== 0) dispatch({ type: 'go', index: index + dx });
+                }}
+                onDelete={() => {
+                  if (marking.selected) marking.remove();
+                  // With a tool in hand it is meant for a mark, not for the whole photo.
+                  else if (!marking.tool) remove();
+                }}
                 onUndo={() => dispatch({ type: 'undo' })}
                 onRedo={() => dispatch({ type: 'redo' })}
               />
 
+              <MarkBar marking={marking} />
               <View
                 className="flex-row items-center gap-3 px-3 pt-3"
                 style={{ paddingBottom: edge.bottom + 12 }}
@@ -312,6 +403,14 @@ export function MediaPreview<P extends MediaPhoto>({
                           style={{ width: '100%', height: '100%' }}
                           accessible={false}
                         />
+                        <TileMarks
+                          edit={currentEdit(entry.steps)}
+                          picture={
+                            isReshaped(currentEdit(entry.steps))
+                              ? pictures.edited(entry)
+                              : pictures.thumb(entry)
+                          }
+                        />
                       </Pressable>
                     ))}
                     {count < max ? (
@@ -347,70 +446,40 @@ export function MediaPreview<P extends MediaPhoto>({
   );
 }
 
-/** Keys of the preview only: the crop editor has its own. */
-function PreviewKeys(props: {
-  onPage(by: number): void;
+/** The marks on the small square in the strip, which shows the middle of the photo. */
+function TileMarks({
+  edit,
+  picture,
+}: {
+  edit: Edit;
+  picture: { width: number; height: number } | null;
+}) {
+  if (!picture || marksOf(edit).length === 0) return null;
+  const factor = TILE / Math.min(picture.width, picture.height);
+  const width = picture.width * factor;
+  const height = picture.height * factor;
+  return (
+    <MarksLayer
+      marks={marksOf(edit)}
+      place={placeOf(edit, { width, height })}
+      left={(TILE - width) / 2}
+      top={(TILE - height) / 2}
+    />
+  );
+}
+
+/** Keys of the preview only: the crop editor and the text box have their own. */
+function PreviewKeys({
+  onArrow,
+  onDelete,
+  onUndo,
+  onRedo,
+}: {
+  onArrow(dx: number, dy: number, shift: boolean): void;
   onDelete(): void;
   onUndo(): void;
   onRedo(): void;
 }) {
-  useMediaKeys({
-    onArrow: (dx) => dx !== 0 && props.onPage(dx),
-    onDelete: props.onDelete,
-    onUndo: props.onUndo,
-    onRedo: props.onRedo,
-  });
+  useMediaKeys({ onArrow, onDelete, onUndo, onRedo });
   return null;
-}
-
-const SWIPE = 60;
-
-function PhotoStage({
-  uri,
-  placeholder,
-  label,
-  failed,
-  onPage,
-}: {
-  /** Null while the edited photo is being made. */
-  uri: string | null;
-  placeholder: string | null;
-  label: string;
-  failed: boolean;
-  onPage(by: number): void;
-}) {
-  const swipe = Gesture.Pan()
-    .runOnJS(true)
-    .activeOffsetX([-20, 20])
-    .onEnd((e) => {
-      if (Math.abs(e.translationX) > SWIPE) onPage(e.translationX < 0 ? 1 : -1);
-    });
-  return (
-    <GestureDetector gesture={swipe}>
-      <View
-        className="flex-1 items-center justify-center"
-        style={{ backgroundColor: '#000' }}
-        collapsable={false}
-      >
-        {failed ? (
-          <Text className="px-6 text-center text-white">{ME.unreadable}</Text>
-        ) : uri ? (
-          <Image
-            accessibilityIgnoresInvertColors
-            key={uri}
-            testID={IDS.photo}
-            source={{ uri }}
-            placeholder={placeholder ? { uri: placeholder } : null}
-            contentFit="contain"
-            placeholderContentFit="contain"
-            style={{ width: '100%', height: '100%' }}
-            accessible
-            accessibilityLabel={label}
-          />
-        ) : (
-          <ActivityIndicator color="#fff" accessibilityLabel={ME.loading} />
-        )}
-      </View>
-    </GestureDetector>
-  );
 }
