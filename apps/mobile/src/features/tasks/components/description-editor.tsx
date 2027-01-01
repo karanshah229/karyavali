@@ -38,7 +38,7 @@ import { useFocusRegion } from '../hooks/use-outside-tap';
 import { taskStrings as T } from '../strings';
 
 import type { PickedFile } from '../domain/attachments';
-import type { PasteOutcome } from '../hooks/use-paste-attachments';
+import type { PasteFiles, PasteOutcome } from '../hooks/use-received-files';
 
 const MAX = LIMITS.taskDescription;
 const COUNTER_FROM = 9000;
@@ -59,7 +59,7 @@ type Props = {
    * Attachments; resolves to how many were added and the error lines ("{name} is over 10 MB.").
    * Absent where attachments can't be added (a new task that isn't written yet, read-only).
    */
-  onPasteFiles?(files: PickedFile[]): Promise<PasteOutcome>;
+  onPasteFiles?: PasteFiles;
 };
 
 /**
@@ -93,6 +93,9 @@ export function DescriptionEditor({
   });
   const [pasted, setPasted] = React.useState<PasteOutcome | null>(null);
   const autosave = useAutosave(value, onSave);
+  /** The photo preview has the focus; the notes go on where they were once it closes (KD-87). */
+  const previewing = React.useRef(false);
+  const [covered, setCovered] = React.useState(false);
 
   const setEditingState = (next: boolean) => {
     setEditing(next);
@@ -112,7 +115,11 @@ export function DescriptionEditor({
       onPasteFiles
         ? (files: PickedFile[]) => {
             setPasted(null);
-            void onPasteFiles(files)
+            void onPasteFiles(files, (open) => {
+              previewing.current = open;
+              setCovered(open);
+              if (!open) input.current?.focus();
+            })
               .then(setPasted)
               .catch(() => setPasted({ added: 0, errors: [] }));
           }
@@ -144,7 +151,8 @@ export function DescriptionEditor({
   React.useImperativeHandle(ref, () => ({ format: formatWith, done }));
 
   // F-4d ix(b): a tap anywhere outside the box (or closing the keyboard) ends editing.
-  useFocusRegion(editing, box, done);
+  // Not while the photo preview is over it: a press there, such as "Add", is no tap beside the box.
+  useFocusRegion(editing && !covered, box, done);
 
   if (!editing) {
     const empty = !value.trim();
@@ -203,7 +211,7 @@ export function DescriptionEditor({
           onChangeText={change}
           onBlur={() => {
             autosave.flush();
-            setEditingState(false);
+            if (!previewing.current) setEditingState(false);
           }}
           maxLength={MAX}
           placeholder={T.detail.notesPlaceholder}

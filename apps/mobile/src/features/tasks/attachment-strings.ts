@@ -51,6 +51,12 @@ const en = {
     invalid: "{name} can't be attached.",
     failed: "{name} couldn't be prepared.",
     tooMany: 'Up to 4 files per comment.',
+    tooManyAtOnce: 'Up to {n} files at a time.',
+  },
+  drop: {
+    task: 'Drop to add to the task',
+    comment: 'Drop to add to the comment',
+    commentAdded: 'Added to the comment',
   },
   preparing: 'Preparing…',
   deleteDialog: {

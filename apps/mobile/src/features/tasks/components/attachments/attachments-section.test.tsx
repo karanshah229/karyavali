@@ -6,12 +6,13 @@ import { TestIds } from '@/constants/test-ids';
 import { addAttachment, type AttachmentDoc, type PreparedFile } from '@/data/attachments';
 import { discardCopy } from '@/features/media-edit';
 
-import { AttachmentsSection } from './attachments-section';
+import { AttachmentsSection as Section } from './attachments-section';
+import { useAttachmentPicker, type AttachmentPicker } from './use-attachment-picker';
 import { makeTask } from '../../__fixtures__/tasks';
 import { chooseFiles, prepareFiles } from '../../data/attachment-files';
 
 import type { AttachmentsController } from './use-attachments-controller';
-import type { Rejection } from '../../domain/attachments';
+import type { PickedFile, Rejection } from '../../domain/attachments';
 
 jest.mock('@/components/ui/sheet-queue', () => ({
   ...jest.requireActual('@/components/ui/sheet-queue'),
@@ -34,13 +35,17 @@ jest.mock('@/features/media-edit', () => {
   const { Text } = jest.requireActual('react-native');
   return {
     discardCopy: jest.fn(),
+    // No type and no ending: known by its first bytes.
+    pictureKind: jest.fn(async (uri: string) => (uri === 'bytes-say-photo' ? 'jpeg' : null)),
     MediaPreview: (p: {
-      photos: object[];
+      photos: { uri: string }[];
+      max: number;
       onAdd(photos: object[]): void;
       onMore(room: number): Promise<object[]>;
       onClose(): void;
     }) => (
       <>
+        <Text testID="preview-photos">{`${p.photos.map((f) => f.uri).join()} of ${p.max}`}</Text>
         <Text testID="preview-add" onPress={() => p.onAdd(p.photos)} />
         <Text testID="preview-more" onPress={() => void p.onMore(9)} />
         <Text testID="preview-close" onPress={p.onClose} />
@@ -107,6 +112,16 @@ async function layout() {
   });
 }
 
+let picker: AttachmentPicker;
+/** The task screen owns the picker. */
+function AttachmentsSection(props: Omit<React.ComponentProps<typeof Section>, 'picker'>) {
+  const own = useAttachmentPicker();
+  React.useEffect(() => {
+    picker = own;
+  });
+  return <Section {...props} picker={own} />;
+}
+
 const task = makeTask({ id: 't1', projectId: 'home' });
 const idle = { adding: false, onAddingChange: () => {} };
 const FILE = {
@@ -127,8 +142,10 @@ async function renderAdding(initial: AttachmentDoc[]) {
   function Host() {
     const [adding, setAdding] = React.useState(false);
     const [list, set] = React.useState(initial);
-    setList = set;
-    start = () => setAdding(true);
+    React.useEffect(() => {
+      setList = set;
+      start = () => setAdding(true);
+    }, []);
     const change = React.useCallback((next: boolean) => {
       onAddingChange(next);
       setAdding(next);
@@ -338,5 +355,98 @@ describe('AttachmentsSection (12.4.5)', () => {
       fireEvent.press(screen.getByTestId('preview-add'));
     });
     expect(jest.mocked(discardCopy).mock.calls).toEqual([['left-out']]);
+  });
+});
+
+describe('pasted and dropped files (KD-87)', () => {
+  const file = (uri: string, mime: string | null, name = uri): PickedFile => ({
+    uri,
+    name,
+    mime,
+    size: 10,
+  });
+  const photo = (uri: string) => file(uri, 'image/png', `${uri}.png`);
+  const pdf = (uri: string) => file(uri, 'application/pdf', `${uri}.pdf`);
+  /** What was made ready, in order. */
+  const prepared = () =>
+    jest.mocked(prepareFiles).mock.calls.map(([files]) => files.map(({ uri }) => uri).join());
+  const add = jest.fn();
+
+  async function take(files: PickedFile[], more: { max?: number; preview?: boolean } = {}) {
+    const done = picker.take(files, {
+      room: () => more.max ?? 10,
+      tooMany: 'Too many.',
+      onFile: add,
+      preview: more.preview,
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    return done;
+  }
+
+  beforeEach(async () => {
+    jest.mocked(prepareFiles).mockImplementation(async (files, onFile) => {
+      const made = files.map((f) => ({ ...FILE, uri: f.uri }));
+      made.forEach((f) => onFile?.(f));
+      return { files: made, rejected: [] };
+    });
+    await render(
+      <AttachmentsSection task={task} controller={controller([att('a1')])} canAdd {...idle} />,
+    );
+  });
+
+  it('adds documents at once and photos after the preview', async () => {
+    void take([photo('a'), pdf('b'), file('bytes-say-photo', null), photo('c')]);
+    await screen.findByText('a,bytes-say-photo,c of 9');
+    expect(prepared()).toEqual(['b']);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('preview-add'));
+    });
+    expect(prepared()).toEqual(['b', 'a,bytes-say-photo,c']);
+    expect(add).toHaveBeenCalledTimes(4);
+  });
+
+  it('keeps the documents when the preview is closed', async () => {
+    void take([photo('a'), pdf('b')]);
+    await screen.findByTestId('preview-close');
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('preview-close'));
+    });
+    expect(prepared()).toEqual(['b']);
+    expect(jest.mocked(discardCopy).mock.calls).toEqual([['a']]);
+  });
+
+  it('takes as many as there is room for, and says so', async () => {
+    await act(async () => void (await take([pdf('a'), pdf('b'), pdf('c')], { max: 2 })));
+    expect(prepared()).toEqual(['a,b']);
+    expect(discardCopy).toHaveBeenCalledWith('c');
+    expect(screen.getByTestId(TestIds.attachments.error)).toHaveTextContent('Too many.');
+    jest.mocked(prepareFiles).mockClear();
+    await act(async () => void (await take([photo('d')], { max: 0 })));
+    expect(prepared()).toEqual([]);
+    expect(screen.queryByTestId('preview-add')).toBeNull();
+  });
+
+  it('opens no preview for videos, which are refused', async () => {
+    await act(async () => void (await take([file('v', 'video/mp4', 'v.mp4')])));
+    expect(prepared()).toEqual(['v']);
+  });
+
+  it('adds photos directly where there is no preview (phones)', async () => {
+    await act(async () => void (await take([photo('a')], { preview: false })));
+    expect(prepared()).toEqual(['a']);
+  });
+
+  it('lets a second paste wait for the first', async () => {
+    void take([photo('a')]);
+    await screen.findByText('a of 10');
+    void take([photo('b')]);
+    expect(screen.getByText('a of 10')).toBeOnTheScreen();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('preview-add'));
+    });
+    await screen.findByText('b of 10');
+    expect(prepared()).toEqual(['a']);
   });
 });

@@ -1,5 +1,6 @@
 import { AccessibilityInfo } from 'react-native';
 
+import { installFileDrops } from './file-drops';
 import { installHistoryLayers } from './history-layers';
 
 const TEXT_BOX =
@@ -115,4 +116,5 @@ export function installBehaviour(): void {
   ignoreClicksAfterDrags();
   escapeClosesOneLayer();
   fixAccessibilityInfo();
+  installFileDrops();
 }
