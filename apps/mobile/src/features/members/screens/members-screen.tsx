@@ -113,8 +113,8 @@ export function MembersScreen() {
   const writeErrors = useWriteErrors((s) => s.errors);
   const picker = React.useRef<PeoplePickerHandle>(null);
 
-  const [menu, setMenu] = React.useState<MenuTarget | null>(null);
-  const [removeFor, setRemoveFor] = React.useState<MenuTarget | null>(null);
+  const [menuFor, setMenu] = React.useState<MenuTarget | null>(null);
+  const [removing, setRemoveFor] = React.useState<MenuTarget | null>(null);
   const addOpened = React.useRef(false);
 
   const counts = React.useMemo(() => assignmentCounts(tasks.data), [tasks.data]);
@@ -138,6 +138,15 @@ export function MembersScreen() {
   const rows = buildMemberRows(members.data, pid, nameOf);
   const taskOnly = buildTaskOnlyRows(card.data ?? null, memberIds, counts, nameOf);
   const removable = !!card.data?.taskPeopleIds;
+  /** The row as it is now: a name may arrive after the tap, and "Remove Someone?" names nobody. */
+  const asNow = (target: MenuTarget | null): MenuTarget | null => {
+    const same = (row: { personId: string }) => row.personId === target?.row.personId;
+    if (target?.kind === 'member') return { ...target, row: rows.find(same) ?? target.row };
+    if (target) return { ...target, row: taskOnly.find(same) ?? target.row };
+    return null;
+  };
+  const menu = asNow(menuFor);
+  const removeFor = asNow(removing);
   const rowOps = opsByPerson(ops, projectId);
   const sentences = projectHistorySentences(history.data, {
     viewerId: pid,

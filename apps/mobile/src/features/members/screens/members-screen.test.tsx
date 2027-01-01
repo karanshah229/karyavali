@@ -42,8 +42,20 @@ jest.mock('@/components/ui/action-sheet', () => {
 });
 jest.mock('../components/people-picker', () => ({ PeoplePicker: () => null }));
 jest.mock('../data/invites', () => ({ shareInvite: jest.fn(), resolvePeople: jest.fn() }));
+let mockLateName: string | null = null;
 jest.mock('@/data/people', () => ({
   usePublicPeople: () => ({
+    ...(mockLateName
+      ? {
+          idle: {
+            personId: 'idle',
+            state: 'active',
+            displayName: mockLateName,
+            avatarUrl: null,
+            phoneMasked: 'i',
+          },
+        }
+      : {}),
     amit: {
       personId: 'amit',
       state: 'active',
@@ -152,6 +164,7 @@ jest.mock('@/data', () => {
 beforeEach(() => {
   jest.clearAllMocks();
   mockOnlyMe = false;
+  mockLateName = null;
   mockCard = { taskAccessIds: ['x'] };
   useAuthStore.setState({ pid: 'me', profile: { displayName: 'Karan', avatarUrl: null } as never });
 });
@@ -213,6 +226,18 @@ describe('MembersScreen (J12)', () => {
     await fireEvent.press(screen.getByTestId(TestIds.members.menuRemove));
     await fireEvent.press(screen.getByTestId(TestIds.members.removeUnassign));
     expect(mockRemove).toHaveBeenLastCalledWith('p1', 'x', true);
+  });
+
+  it('KD-103: a name that arrives after the tap is in the question', async () => {
+    mockRole = 'owner';
+    mockCard = { taskAccessIds: [], taskPeopleIds: ['idle'] };
+    const view = await render(<MembersScreen />);
+    await fireEvent.press(screen.getByTestId(TestIds.members.row('idle')));
+    await fireEvent.press(screen.getByTestId(TestIds.members.menuRemove));
+    expect(screen.queryByText('Remove Neha from Home setup?')).toBeNull();
+    mockLateName = 'Neha';
+    await view.rerender(<MembersScreen />);
+    expect(screen.getByText('Remove Neha from Home setup?')).toBeTruthy();
   });
 
   it('KD-103: removed but still assigned says so; a Member can’t remove anyone', async () => {
