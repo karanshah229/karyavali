@@ -136,7 +136,7 @@ No change. `taskPeople` has no rule, so it is closed to every client. New tests 
 ### Removed, or left, while still assigned
 
 Without "Remove and unassign" they keep their tasks in My Tasks, and the project leaves their list until they are assigned
-again. Members shows them as "Removed · {n} tasks", because they can still open those. The project name on such a task still opens
+again. Members shows them as "No longer in the project · {n} tasks", because they can still open those. The project name on such a task still opens
 those tasks only.
 
 ### Older app versions

@@ -59,6 +59,7 @@ import {
   toggleSelection,
   MAX_ASSIGNEES,
   peopleFromCard,
+  withNames,
   type PickedPerson,
   type PickerMode,
   type PickerRow,
@@ -270,12 +271,17 @@ function PickerBody({
           state: info.dormant ? 'dormant' : 'active',
         };
       }),
-    // Only the ids decide the starting selection; names refresh in the chips below.
+    // Only the ids decide the starting selection; `selected` refreshes the names.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [options.initialIds, pid],
   );
 
-  const [selected, setSelected] = React.useState<PickedPerson[]>(initial);
+  const [picked, setSelected] = React.useState<PickedPerson[]>(initial);
+  /** With the names of now: someone may be ticked before their name is here. */
+  const selected = React.useMemo(
+    () => withNames(picked, new Set(lookupIds), directory, pid),
+    [picked, lookupIds, directory, pid],
+  );
   const [query, setQueryText] = React.useState('');
   const listRef = React.useRef<FlashListRef<Item>>(null);
   /** Another search starts at the top, where the best match is. */

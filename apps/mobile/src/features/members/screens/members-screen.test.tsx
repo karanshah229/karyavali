@@ -221,7 +221,7 @@ describe('MembersScreen (J12)', () => {
     await render(<MembersScreen />);
     expect(
       within(screen.getByTestId(TestIds.members.row('x'))).getByText(
-        /Removed from the project · 1 task/,
+        /No longer in the project · 1 task/,
       ),
     ).toBeTruthy();
     await fireEvent.press(screen.getByTestId(TestIds.members.row('idle')));

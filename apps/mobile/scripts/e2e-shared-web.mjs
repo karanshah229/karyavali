@@ -560,7 +560,7 @@ try {
     await until(async () => !(await inClub()), 'Ravi out of the club');
     await sharedRow().waitFor({ state: 'detached' });
     await ravisRow()
-      .getByText(/Removed from the project · 1 task/)
+      .getByText(/No longer in the project · 1 task/)
       .waitFor();
     await ravi.page.goto(`${server.url}/project/club/task/budget`);
     await ravi.id('task.title').getByText('Secret budget').waitFor();

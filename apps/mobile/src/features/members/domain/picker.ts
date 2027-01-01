@@ -204,6 +204,23 @@ export function addNumberCandidate(
   return e164;
 }
 
+/**
+ * The chosen people with the names and pictures `directory` has now, for the `known` ids it keeps
+ * up to date. The viewer stays "You"; people from contacts keep the name they were chosen by.
+ */
+export function withNames(
+  people: readonly PickedPerson[],
+  known: ReadonlySet<string>,
+  directory: Pick<PersonDirectory, 'get'>,
+  viewerId: string | null,
+): PickedPerson[] {
+  return people.map((p) => {
+    if (!p.personId || p.personId === viewerId || !known.has(p.personId)) return p;
+    const { name, avatarUrl } = directory.get(p.personId);
+    return { ...p, name, avatarName: name, avatarUrl };
+  });
+}
+
 /** Toggles a person; returns null when the limit would be exceeded (Assign mode). */
 export function toggleSelection(
   selected: readonly PickedPerson[],

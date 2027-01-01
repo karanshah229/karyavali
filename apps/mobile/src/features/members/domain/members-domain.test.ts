@@ -21,6 +21,7 @@ import {
   selectionChanged,
   showAlsoAdd,
   toggleSelection,
+  withNames,
   type PickedPerson,
 } from './picker';
 import {
@@ -353,6 +354,25 @@ describe('T10 picker logic', () => {
     expect(selectionChanged([p('a')], [p('a')])).toBe(false);
     expect(selectionChanged([p('a')], [p('b')])).toBe(true);
     expect(nonMembers([p('a'), { ...p('n'), personId: null }], new Set(['a']))).toHaveLength(1);
+  });
+
+  it('KD-103: someone ticked before their name was here gets it; You and contacts keep theirs', () => {
+    const person = (key: string, name: string): PickedPerson => ({
+      key,
+      personId: key,
+      phoneE164: null,
+      name,
+      avatarUrl: null,
+      dormant: false,
+      state: 'active',
+    });
+    const directory = {
+      get: () => ({ name: 'Ravi', avatarUrl: 'pic' }),
+    } as unknown as Parameters<typeof withNames>[2];
+    const people = [person('ravi', 'Someone'), person('me', 'You'), person('c', 'Bela (shop)')];
+    const shown = withNames(people, new Set(['ravi', 'me']), directory, 'me');
+    expect(shown.map((x) => x.name)).toEqual(['Ravi', 'You', 'Bela (shop)']);
+    expect(shown[0]).toMatchObject({ key: 'ravi', avatarName: 'Ravi', avatarUrl: 'pic' });
   });
 
   it('shows "Add as a Member" only for the Owner, outside Personal', () => {
