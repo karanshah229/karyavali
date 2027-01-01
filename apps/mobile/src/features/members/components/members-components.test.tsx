@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must use require. */
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import * as React from 'react';
-import { Keyboard } from 'react-native';
-import { Share } from 'react-native';
+import { Keyboard, Share } from 'react-native';
 
 import { TestIds } from '@/constants/test-ids';
 import type { PersonRow } from '@/features/contacts/domain/people';
