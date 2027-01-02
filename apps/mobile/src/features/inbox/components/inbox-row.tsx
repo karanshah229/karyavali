@@ -28,11 +28,13 @@ import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reani
 
 import { STACK_AT } from '@/components/list-row';
 import { PersonAvatar } from '@/components/person-avatar';
+import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { IconTile } from '@/components/ui/icon-tile';
 import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import type { PersonDirectory } from '@/features/members/hooks/use-person-directory';
+import { APS } from '@/features/tasks/approval-strings';
 import { useLayout } from '@/hooks/use-layout';
 import { useTimeAgo } from '@/i18n';
 import { holdInputProps } from '@/lib/pointer-input';
@@ -78,6 +80,15 @@ const KINDS: Record<KindIcon, LucideIcon> = {
 /** Where the text starts, from the group's left edge: 16 + the 40 avatar + 12. */
 export const INBOX_ROW_TEXT_INSET = 68;
 
+/**
+ * From this width of the page the buttons of an approval are in the line of the row; below it they
+ * would leave no room for the text, and go under it.
+ */
+const BUTTONS_INLINE_AT = 960;
+const UNDER_TEXT = { paddingLeft: INBOX_ROW_TEXT_INSET };
+/** Gutter, time (w-32), gap, project (w-44), gap. */
+const BEFORE_COLUMNS = { right: 16 + 128 + 12 + 176 + 12 };
+
 type InboxRowProps = {
   item: InboxEntry;
   nowMs: number;
@@ -88,10 +99,16 @@ type InboxRowProps = {
   canOpenProject: boolean;
   /** A daily summary that is not the newest: one grey line that is never unread (KD-104). */
   compact?: boolean;
+  /** Its one task waits for my approval now: "Approve" and "Send back" (KD-104). */
+  decidable?: boolean;
+  /** It does not wait for my approval any more, as far as the app knows: no "Approve?". */
+  decided?: boolean;
   onPress(item: InboxEntry): void;
   onToggleRead(item: InboxEntry): void;
   onMenu(item: InboxEntry): void;
   onOpenProject(item: InboxEntry): void;
+  onApprove(item: InboxEntry): void;
+  onSendBack(item: InboxEntry): void;
 };
 
 /**
@@ -99,6 +116,8 @@ type InboxRowProps = {
  * icon tile; the task's name, what happened to it (16.3) with the comment, and the project; time and
  * unread dot at the end. Wide windows put what happened on one line and give project and time a
  * column of their own; at large text the time joins the project.
+ * An approval has its buttons under the text, or before the columns; they are beside the row's own
+ * button, not in it, so that a press never opens the task.
  * Leading swipe toggles Read / Unread; holding or a right-click opens the row menu. One
  * accessibility element with actions.
  */
@@ -110,17 +129,24 @@ export const InboxRow = React.memo(function InboxRow({
   projectName: liveName,
   canOpenProject,
   compact = false,
+  decidable = false,
+  decided = false,
   onPress,
   onToggleRead,
   onMenu,
   onOpenProject,
+  onApprove,
+  onSendBack,
 }: InboxRowProps) {
   const swipe = React.useRef<SwipeableMethods>(null);
   const timeAgo = useTimeAgo();
   const large = useWindowDimensions().fontScale >= STACK_AT;
-  const columns = useLayout().wide && !large;
+  const layout = useLayout();
+  const columns = layout.wide && !large;
+  const inline = decidable && columns && layout.contentWidth >= BUTTONS_INLINE_AT;
+  const [buttonsWidth, setButtonsWidth] = React.useState(0);
   const unread = isUnread(item);
-  const ctx: SentenceContext = { nameOf: directory.nameOf, formatTime };
+  const ctx: SentenceContext = { nameOf: directory.nameOf, formatTime, decided };
   const text = rowText(item, ctx);
   const more = moreText(text.more);
   const ms = itemMs(item, nowMs);
@@ -143,7 +169,35 @@ export const InboxRow = React.memo(function InboxRow({
       ? []
       : [{ name: 'toggleRead', label: unread ? IS.menu.markRead : IS.menu.markUnread }]),
     ...(canOpenProject ? [{ name: 'openProject', label: IS.menu.openProject }] : []),
+    ...(decidable
+      ? [
+          { name: 'approve', label: APS.approve },
+          { name: 'sendBack', label: APS.sendBack },
+        ]
+      : []),
   ];
+  // Several rows can have them: the name of the button says which task.
+  const named = (words: string) => `${words}: ${plainText(text.title)}`;
+  const buttons = decidable ? (
+    <>
+      <Button
+        testID={TestIds.inbox.approve(item.groupKey)}
+        accessibilityLabel={named(APS.approve)}
+        onPress={() => onApprove(item)}
+      >
+        <Text>{APS.approve}</Text>
+      </Button>
+      <Button
+        variant="outline"
+        testID={TestIds.inbox.sendBack(item.groupKey)}
+        accessibilityLabel={named(APS.sendBack)}
+        onPress={() => onSendBack(item)}
+        className="border-border"
+      >
+        <Text className="text-primary">{APS.sendBack}</Text>
+      </Button>
+    </>
+  ) : null;
 
   return (
     <ReanimatedSwipeable
@@ -173,6 +227,8 @@ export const InboxRow = React.memo(function InboxRow({
         onAccessibilityAction={(e) => {
           if (e.nativeEvent.actionName === 'toggleRead') onToggleRead(item);
           else if (e.nativeEvent.actionName === 'openProject') onOpenProject(item);
+          else if (e.nativeEvent.actionName === 'approve') onApprove(item);
+          else if (e.nativeEvent.actionName === 'sendBack') onSendBack(item);
         }}
       >
         {compact ? (
@@ -260,6 +316,8 @@ export const InboxRow = React.memo(function InboxRow({
             </Text>
           ) : null}
         </View>
+        {/* The place of the buttons, which lie over it. */}
+        {inline ? <View className="h-12" style={{ width: buttonsWidth }} /> : null}
         {columns ? (
           <View className="w-44">
             <Text variant="footnote" className="text-muted-foreground" numberOfLines={1}>
@@ -291,6 +349,23 @@ export const InboxRow = React.memo(function InboxRow({
           </View>
         </View>
       </Pressable>
+      {inline ? (
+        <View
+          className="absolute bottom-0 top-0 flex-row items-center gap-2"
+          style={BEFORE_COLUMNS}
+          pointerEvents="box-none"
+          onLayout={(e) => setButtonsWidth(Math.ceil(e.nativeEvent.layout.width))}
+        >
+          {buttons}
+        </View>
+      ) : buttons ? (
+        <View
+          className={cn('gap-2 bg-card pb-3 pr-gutter', !large && 'flex-row flex-wrap')}
+          style={UNDER_TEXT}
+        >
+          {buttons}
+        </View>
+      ) : null}
     </ReanimatedSwipeable>
   );
 });

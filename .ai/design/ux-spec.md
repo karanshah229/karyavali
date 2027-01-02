@@ -1528,6 +1528,7 @@ Entry points: Inbox tab; tapping a push (opens the Inbox tab with the target pus
 | Trailing | Relative time ("2m", "3h", "Yesterday", "Mon", "3 Dec"), then the unread dot, 8 pt, `--primary`. Its place stays empty when read |
 | Older daily summaries | Every summary but the newest is one grey line: a small sun, the sentence, the time. It never counts as unread: no dot, not in Unread, no "Mark as read" and no swipe |
 | Excerpt (comments, mentions, replies) | The newest comment's first 2 lines in quotes, under the line it belongs to (wide window: after it, on the same line), `footnote`, muted. Never under something else that happened after it. Mentions show as "@Name". Plain text: markdown syntax stripped (KD-29) |
+| Buttons (KD-104) | "Approve" (filled) and "Send back" (outline), 48 high, only on a row that can be decided: see "Approve and Send back". Under the text, in line with it, and they wrap; from 130% text one under the other at full width. Where the page is 960 wide or more: in the line of the row, before the project |
 | Meta line | Project name, one line. Wide window (from 768): project and time are columns of their own. Large text (from 130%): "2m · Home setup", and only the dot stays at the end |
 
 **Grouping (KD-104).** Everything about one task is one row per day section, at the place of the newest thing, in every filter. Rows about several tasks or a project never merge.
@@ -1550,6 +1551,15 @@ Entry points: Inbox tab; tapping a push (opens the Inbox tab with the target pus
 - "Mark as unread" on such a row in a day brings it back to "For you".
 - Tasks that wait for my approval and have no row here: the last line, "3 more wait for your approval", opens My Tasks with "Waiting for my approval". It says "3 tasks wait for your approval" when there is no other row, or when a row about several tasks may mean the same ones. A read request counts as having no row when it is not among the newest 50, so that loading more never moves rows.
 - It comes from all unread rows (the newest ones loaded, and up to 500 others), not from how far the list is scrolled.
+
+**Approve and Send back (KD-104).** A row in "For you" has them while it holds a request to approve **one** task (approval asked, nudge to approve, "Waiting for your approval") and that task waits for **my** approval now. Under All and Unread. Never in a day, on a row about several tasks, or once the task is decided, also when the row is unread or the decision was somebody else's.
+- They do what the same buttons do in T3: Approve asks first when the task is Blocked (12.8); Send back opens "What still needs doing?" with an optional reason. A task that needs a photo waits for approval only once the photo has arrived, so until then there are no buttons and afterwards no question.
+- Then everything in the row is read and it leaves "For you" at once, for its day. Cancel changes nothing. As in T3 there is no message and no undo; a screen reader hears "Completed" or "You sent this back".
+- Offline it works the same and is sent later.
+- Decided by somebody else while the sheet was open: "This is no longer waiting for your approval.", and nothing is written. If that is only known once the device is online, the server refuses the late answer.
+- A press never opens the task or changes read and unread otherwise. A second press within 0.6 s does nothing: the next row has moved under the finger.
+- On the web the keyboard focus goes on to "Approve" of the next row in "For you", else of the one before; to the row itself when it has no buttons; without rows to the first heading. A key that is still held does not press it.
+- Decided, as far as the app knows: "Ravi finished this", without "Approve?", also for a screen reader. As long as the server has not said what waits for me (first start without a connection), the question stays.
 
 **Interactions**
 
@@ -1575,9 +1585,9 @@ There is no delete. Rows stay; old ones page in on scroll (retention is forever,
 
 Platform: rows sit in inset rounded groups on both platforms (O1, §15); highlight on press on iOS, ripple on Android. Swipe actions: iOS native swipe; Android the same component with a tinted background and icon.
 
-Accessibility: each row is one element. Label: "Unread. Buy router. Karan assigned you. Home setup. 2 minutes ago." Actions: "Mark as read" / "Mark as unread", "Open project". "For you" ("For you · 5") and day headers are headings. Filter is a segmented control with selected state. When new items arrive while the Inbox is on screen, nothing is announced (the badge is enough); the list does not jump: a pill "New updates" appears at the top if the user has scrolled, tap scrolls up.
+Accessibility: each row is one element. Label: "Unread. Buy router. Karan assigned you. Home setup. 2 minutes ago." Actions: "Mark as read" / "Mark as unread", "Open project", and "Approve" and "Send back" when the row has those buttons. The buttons are beside the row, not in it, reached with Tab after it, and named with the task: "Approve: Clean the van". "For you" ("For you · 5") and day headers are headings. Filter is a segmented control with selected state. When new items arrive while the Inbox is on screen, nothing is announced (the badge is enough); the list does not jump: a pill "New updates" appears at the top if the user has scrolled, tap scrolls up.
 
-testIDs: `inbox.screen`, `inbox.more`, `inbox.mark-all-read`, `inbox.mark-all-read-button`, `inbox.settings`, `inbox.cant-load`, `inbox.retry`, `inbox.filter-{all|unread|mentions}`, `inbox.notifications-off`, `inbox.notifications-turn-on`, `inbox.notifications-dismiss`, `inbox.section-{for-you|dayKey}`, `inbox.show-more`, `inbox.more-approvals`, `inbox.show-all`, `inbox.row-{groupKey}`, `inbox.row-unread-{groupKey}` (the dot), `inbox.new-updates`, `inbox.skeleton`, `inbox.empty-title`, `inbox.end`.
+testIDs: `inbox.screen`, `inbox.more`, `inbox.mark-all-read`, `inbox.mark-all-read-button`, `inbox.settings`, `inbox.cant-load`, `inbox.retry`, `inbox.filter-{all|unread|mentions}`, `inbox.notifications-off`, `inbox.notifications-turn-on`, `inbox.notifications-dismiss`, `inbox.section-{for-you|dayKey}`, `inbox.show-more`, `inbox.more-approvals`, `inbox.show-all`, `inbox.row-{groupKey}`, `inbox.row-unread-{groupKey}` (the dot), `inbox.approve-{groupKey}`, `inbox.send-back-{groupKey}`, `inbox.new-updates`, `inbox.skeleton`, `inbox.empty-title`, `inbox.end`.
 
 ### 12.4 T3 Task detail: M2 changes
 

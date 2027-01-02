@@ -1,0 +1,257 @@
+# KD-104 slice 4 (ux-spec 12.3) on one device: "Approve" and "Send back" in the Inbox row. User 1 adds
+# Ravi Contact (user 2) as a Member, approves the tasks of the project and gives Ravi two. Ravi finishes
+# both; user 1 approves one and sends the other back from the Inbox, without opening them. Makes its own
+# project and tasks: no sample rows needed (test-tools/inbox.mjs: those lead nowhere and never get buttons).
+appId: com.karyavali.app
+name: KD-104 - Approve in the Inbox
+tags:
+  - m2b
+  - members
+  - two-user
+---
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow:
+    file: ../subflows/m1/create-project.yaml
+    env:
+      NAME: 'Approve here ${RUN}'
+      KEY: '${"AH" + RUNKEY.substring(0, 3)}'
+
+# J12: add Ravi Contact as a Member.
+- runFlow:
+    file: ../subflows/m1/project-settings-row.yaml
+    env:
+      ROW: 'project-settings.members-row'
+- extendedWaitUntil:
+    visible:
+      id: 'members.screen'
+    timeout: 15000
+- tapOn:
+    id: 'members.add|members.only-you-hint'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- runFlow:
+    file: ../subflows/m2a/pick-person.yaml
+    env:
+      NAME: 'Ravi Contact'
+- assertVisible:
+    id: 'people-picker.role-member'
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible:
+      id: 'members.row-.*'
+      text: 'Ravi Contact, Member'
+    timeout: 30000
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.screen'
+    timeout: 15000
+
+# J5b: user 1 approves.
+- scrollUntilVisible:
+    element:
+      id: 'project-settings.approver'
+    direction: DOWN
+- tapOn:
+    id: 'project-settings.approver'
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.approver-sheet'
+    timeout: 10000
+- tapOn: 'You'
+- extendedWaitUntil:
+    visible:
+      id: 'project-settings.approver'
+      text: '.*You.*'
+    timeout: 15000
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+
+- runFlow:
+    file: ../subflows/m1/add-tasks.yaml
+    env:
+      TITLE_A: 'Sweep ${RUN}'
+      TITLE_B: 'Dust ${RUN}'
+
+# Both to Ravi.
+- runFlow:
+    file: ../subflows/m1/card-select.yaml
+    env:
+      TITLE: 'Sweep ${RUN}'
+- tapOn: 'Dust ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'bulk.count'
+      text: '2 selected'
+    timeout: 10000
+- tapOn:
+    id: 'bulk.assign'
+- extendedWaitUntil:
+    visible:
+      id: 'people-picker.sheet'
+    timeout: 15000
+- runFlow:
+    file: ../subflows/m2a/pick-person.yaml
+    env:
+      NAME: 'Ravi Contact'
+- tapOn:
+    id: 'people-picker.done'
+- extendedWaitUntil:
+    visible: 'Changed 2 tasks'
+    timeout: 10000
+
+# User 2 finishes both: user 1 is asked about each.
+- runFlow: ../subflows/as-user-2.yaml
+- runFlow: ../subflows/m1/open-projects.yaml
+- extendedWaitUntil:
+    visible: 'Approve here ${RUN}.*'
+    timeout: 60000
+- tapOn: 'Approve here ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 20000
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Sweep ${RUN}'
+- tapOn:
+    id: 'task.circle'
+- extendedWaitUntil:
+    visible:
+      id: 'approval.callout'
+    timeout: 20000
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+- runFlow:
+    file: ../subflows/m1/open-task.yaml
+    env:
+      TITLE: 'Dust ${RUN}'
+- tapOn:
+    id: 'task.circle'
+- extendedWaitUntil:
+    visible:
+      id: 'approval.callout'
+    timeout: 20000
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 15000
+
+# User 1: both rows have the buttons, below the text.
+- runFlow: ../subflows/as-user-1.yaml
+- tapOn: 'Inbox.*'
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.screen'
+    timeout: 20000
+- tapOn:
+    id: 'inbox.filter-all'
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.approve-.*'
+      text: 'Approve: Sweep ${RUN}'
+    timeout: 60000
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.send-back-.*'
+      text: 'Send back: Dust ${RUN}'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: kd104-10-buttons
+
+# Approve: the row goes to its day, without the buttons. The task does not open.
+- tapOn:
+    id: 'inbox.approve-.*'
+    text: 'Approve: Sweep ${RUN}'
+- extendedWaitUntil:
+    notVisible:
+      id: 'inbox.approve-.*'
+      text: 'Approve: Sweep ${RUN}'
+    timeout: 10000
+- assertVisible:
+    id: 'inbox.screen'
+- assertNotVisible:
+    id: 'task.screen'
+- waitForAnimationToEnd
+- takeScreenshot: kd104-11-approved
+
+# Send back: Ravi reads why.
+- tapOn:
+    id: 'inbox.send-back-.*'
+    text: 'Send back: Dust ${RUN}'
+- extendedWaitUntil:
+    visible:
+      id: 'approval.reason'
+    timeout: 10000
+- waitForAnimationToEnd
+- tapOn:
+    id: 'approval.reason'
+- inputText: 'The shelf too'
+- takeScreenshot: kd104-12-reason
+- tapOn:
+    id: 'approval.reason-confirm'
+- extendedWaitUntil:
+    notVisible:
+      id: 'inbox.send-back-.*'
+      text: 'Send back: Dust ${RUN}'
+    timeout: 15000
+- assertVisible:
+    id: 'inbox.screen'
+# In its day it says what happened, and does not ask any more (the project's name starts with Approve too).
+- scrollUntilVisible:
+    element:
+      id: 'inbox.row-.*'
+      text: '.*Sweep ${RUN}\..*finished this\. (?!Approve\?).*'
+    direction: DOWN
+    timeout: 30000
+
+# User 2 has both answers.
+- runFlow: ../subflows/as-user-2.yaml
+- tapOn: 'Inbox.*'
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.row-.*'
+      text: '.*Dust ${RUN}\..*sent this back.*'
+    timeout: 60000
+- scrollUntilVisible:
+    element:
+      id: 'inbox.row-.*'
+      text: '.*Sweep ${RUN}\..*approved this.*'
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: kd104-13-answers
+- scrollUntilVisible:
+    element:
+      id: 'inbox.row-.*'
+      text: '.*Dust ${RUN}\..*sent this back.*'
+    direction: UP
+    timeout: 30000
+- tapOn:
+    id: 'inbox.row-.*'
+    text: '.*Dust ${RUN}\..*sent this back.*'
+- extendedWaitUntil:
+    visible:
+      id: 'approval.sent-back'
+    timeout: 30000
+- assertVisible: '.*The shelf too.*'
+- back
+
+- runFlow: ../subflows/as-user-1.yaml
+- runFlow: ../subflows/m1/open-projects.yaml
+- tapOn: 'Approve here ${RUN}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'project.screen'
+    timeout: 20000
+- runFlow: ../subflows/m1/archive-project.yaml

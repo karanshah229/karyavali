@@ -125,6 +125,8 @@ export type SentenceContext = {
   nameOf: NameOf;
   /** Formats a due time for reminders ("9:00 AM" / "09:00", device 12/24 h). */
   formatTime(ms: number): string;
+  /** The row's task does not wait for my approval any more: it says so, and does not ask (KD-104). */
+  decided?: boolean;
 };
 
 /** "a task" as the title of a row. */
@@ -381,6 +383,10 @@ function docSegments(item: InboxDoc, ctx: SentenceContext): Segment[] {
       ? segmentsOf(IS.sentences.commented_two, { actor, name: ctx.nameOf(people[1] as string) })
       : segmentsOf(IS.sentences.commented_many, { actor, n: people.length - 1 });
   }
+  if (type === 'approval_asked' && ctx.decided)
+    return segmentsOf(IS.sentences.approval_asked_over, {
+      actor: actorId ? ctx.nameOf(actorId) : IS.someone,
+    });
   return eventSegments(type, actorId, meta, ctx);
 }
 
