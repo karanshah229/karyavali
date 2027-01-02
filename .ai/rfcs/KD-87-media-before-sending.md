@@ -1,6 +1,6 @@
 # KD-87 · Photos, videos and voice notes: look and edit before adding
 
-**Task:** KD-87 · **Status:** Approved, slices 1 to 3 built (3 waits for its trial on the phone) · **Started:** 2026-12-26 · **PR:** [#78](https://github.com/karanshah229/karyavali/pull/78) · **Approved:** 2026-12-31
+**Task:** KD-87 · **Status:** Approved, slices 1 to 4 built · **Started:** 2026-12-26 · **PR:** [#78](https://github.com/karanshah229/karyavali/pull/78) · **Approved:** 2026-12-31
 
 Choosing a photo or video opens it full screen first, with the tools in a bar at the top and one "Add" button. Voice
 notes are recorded, listened to and then added. Photos can go out over the air; voice notes and videos on the phone need
@@ -195,6 +195,19 @@ memory. The slice starts with a trial on the Pixel, and the app checks the resul
 | Text is set letter by letter, which breaks Hindi | Each line is set as a whole (`inlineSize`) |
 
 All of it is in `data/print-marks.ts`: `printMarks(picture, edit, seeThrough)` gives a new picture of the same size, or fails. If the trial shows that it stutters or takes too much memory, `react-native-view-shot` replaces that one file (it writes a JPEG file, without base64), with the Android build of slice 4. Browsers draw on a canvas (`print-marks.web.ts`).
+
+**As built (slice 4, 2027-01-01).**
+
+| Part | How |
+|---|---|
+| Recorder on phones | `expo-audio`, one AAC `.m4a` per recording. Background recording and playback are off, so there is no foreground service |
+| Recorder on the web | The browser's own, with `mediabunny` afterwards: it puts the sound into an ordinary MP4 with its index first, so that it plays while it loads and the length is known. Without it the browser's file is used |
+| Size on the web | The app asks for 32 kbit/s, but Chrome on Windows wrote 96 (measured 2027-01-01, one channel, 6 seconds): about 0.7 MB a minute instead of 0.25, 3.6 MB for 5 minutes. Other systems and phones are not measured |
+| A call, another app, a dark screen | The recording pauses and stays. Closing the app completely while it is paused loses it: an MP4 without its end can't be played |
+| The language changed on another device | It rebuilds every screen, so it waits until nothing is in progress. Before, it threw a recording away (seen on the Pixel, 2027-01-02) |
+| Code for 0.8.0 on 0.7.0 | The app asks whether the native part is there, so the same JavaScript also starts on 0.7.0, without the recorder |
+| Own video module | `modules/karyavali-video`, Media3 1.9.1, Android only: `getInfo`, `prepare` (trim, mute, 720p, 1.5 Mbit/s, sound 64 kbit/s, one channel), `cancel`, progress. It writes no location and no other data of the original, and always encodes again when trimming. No screen uses it yet |
+| Also added | `expo-keep-awake`, Expo's own library, which was already in the app through Expo |
 
 ### Making everything smaller before the upload
 
@@ -413,7 +426,7 @@ Filled in on approval; each line is also added to features/decisions-log.md.
 | 1 | Photo preview, crop and rotate; smaller photos everywhere | Built, not released | | Browser tests pass; the phone is still to be checked |
 | 2 | Paste and drag on the web | Built, PR pending, not released | | Browser tests pass in Chrome; Safari, Firefox and a Mac are not checked |
 | 3 | Draw, Arrow, Box, Text, Hide | Built, PR pending, not released | | Saving on a phone is not tried yet: `kd87-draw` and the hybrid `kd87-draw-12mp` on the Pixel |
-| 4 | | To do | | |
+| 4 | Voice notes; version 0.8.0 with all native parts | Built, not released | | Browser tests, the dev build and `kd87-voice` on the Pixel (light, dark, 200%) pass. The video module has unit tests for its sums only |
 | 5 | | To do | | |
 | 6 | | To do | | |
 | 7 | | To do | | |
@@ -422,8 +435,8 @@ Filled in on approval; each line is also added to features/decisions-log.md.
 ## 10. Not verified yet
 
 - Saving marks with `react-native-svg` on Android: built, the trial on the Pixel is still to come.
-- That `expo-audio`, `expo-video` and the video module build together with this app on React Native 0.88. The versions fit on
-  paper; nothing was built.
+- Parts of slice 4 on a phone. It builds together on React Native 0.88 (dev build of 2027-01-02, 69 MB with two kinds of
+  processor), and recording and playing work on the Pixel; a real call, Bluetooth and the video module have not been tried.
 - How long a phone takes to make a video smaller, how much larger the app gets, and real file sizes. The sizes above are
   calculated from the bit rates.
 - That `mediabunny` removes the location from every phone's video, and sound in Firefox (it may need an extra encoder).
@@ -480,3 +493,4 @@ Read on 2026-12-26, for the first draft: [Telegram's drawing tools](https://tele
 - 2026-12-29 · Reworked after the owner's answer: video and voice notes in, tools on top of a full-screen preview, new
   slices, costs and mockups.
 - 2026-12-31 · Approved. Section on compression added; sizes, upload times and costs calculated again.
+- 2027-01-01 · Slice 4 built: voice notes on phone and web, version 0.8.0 with the native parts for voice and video.

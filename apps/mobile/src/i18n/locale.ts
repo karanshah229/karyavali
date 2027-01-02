@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import { whenNothingInProgress } from '@/lib/in-progress';
 import { persistStorage } from '@/lib/persist';
 
 /** App languages (D16): English (default), Hindi, French, German. */
@@ -45,9 +46,16 @@ type LocaleState = {
   choose(locale: AppLocale): void;
   /** The server has this choice. */
   markSynced(locale: AppLocale): void;
-  /** people/{pid}.locale from another phone: used only when nothing was picked here. */
+  /**
+   * people/{pid}.locale from another phone: used only when nothing was picked here. A new language
+   * rebuilds every screen, so it waits while something is in progress: it once threw away a voice
+   * note that was being recorded (KD-87). The newest one wins.
+   */
   adopt(tag: string | null | undefined): void;
 };
+
+/** Takes back a language that is still waiting. */
+let cancelWaiting = () => {};
 
 /**
  * The app language, stored on the phone (key `karyavali.locale`) and mirrored to people.locale for
@@ -59,14 +67,21 @@ export const useLocaleStore = create<LocaleState>()(
       locale: DEFAULT_LOCALE,
       chosen: false,
       unsynced: false,
-      choose: (locale) => set({ locale, chosen: true, unsynced: true }),
+      choose: (locale) => {
+        cancelWaiting();
+        set({ locale, chosen: true, unsynced: true });
+      },
       markSynced: (locale) => {
         if (get().locale === locale) set({ unsynced: false });
       },
       adopt: (tag) => {
         const locale = localeFromTag(tag);
-        if (!locale || get().chosen || get().locale === locale) return;
-        set({ locale });
+        if (!locale || get().chosen) return;
+        cancelWaiting();
+        if (get().locale === locale) return;
+        cancelWaiting = whenNothingInProgress(() => {
+          if (!get().chosen) set({ locale });
+        });
       },
     }),
     {

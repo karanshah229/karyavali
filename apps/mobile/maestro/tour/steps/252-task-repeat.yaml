@@ -24,6 +24,20 @@ appId: com.karyavali.app
           notVisible:
             id: 'approval.sheet'
           timeout: 10000
+# …or the voice recorder of step 2514, and deletes what it recorded.
+- runFlow:
+    when:
+      visible:
+        id: 'voice.sheet'
+    commands:
+      - tapOn:
+          id: 'voice.delete'
+      - tapOn:
+          id: 'voice.discard'
+      - extendedWaitUntil:
+          notVisible:
+            id: 'voice.sheet'
+          timeout: 10000
 - scrollUntilVisible:
     element:
       id: 'task.repeat-row'

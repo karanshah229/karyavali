@@ -4,6 +4,8 @@ import * as React from 'react';
 
 import { CommentBody, spokenBody, spokenText } from './comment-row';
 
+// Loads Reanimated through its dialog; the voice notes of a comment are not tested here.
+jest.mock('@/features/voice', () => ({ voiceSupported: () => true }));
 jest.mock('expo-linking', () => ({ openURL: jest.fn(() => Promise.resolve(true)) }));
 
 const NAMES: Record<string, string> = { amit: 'Amit', _raj_: 'Raj' };

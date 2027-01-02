@@ -1,7 +1,7 @@
 /**
  * Attachments and cover (B18, B20; ux-spec 12.4.5, 12.9; data-model E17, E30;
  * decisions-log 2026-12-05: Firebase Storage, rules mirror task access,
- * 10 MB per file, images compressed on the phone, no video).
+ * 10 MB per file, images compressed on the phone, no video; KD-87: voice notes).
  *
  * Order of writes (the Storage rules require the doc first):
  * 1. Compress the image on the phone (long edge 1600, JPEG 0.75 or less, metadata
@@ -39,6 +39,8 @@ export const MAX_COMMENT_ATTACHMENTS = 4;
 /** "Choose photos" picks up to this many at once. */
 export const MAX_PHOTOS_PER_PICK = 10;
 export const THUMB_MIME = 'image/jpeg';
+/** KD-87: a voice note is at most 5 minutes (firestore.rules has the same number). */
+export const VOICE_MAX_MS = 5 * 60 * 1000;
 
 const MIME = /^[a-z0-9][a-z0-9!#$&^_.+-]{0,126}\/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}$/;
 
@@ -49,6 +51,18 @@ export function isVideoMime(mime: string): boolean {
 
 export function isImageMime(mime: string): boolean {
   return mime.toLowerCase().startsWith('image/');
+}
+
+export function isAudioMime(mime: string): boolean {
+  return mime.toLowerCase().startsWith('audio/');
+}
+
+/**
+ * Recorded in the app (KD-87), so it plays in place. A sound file that was chosen as a file has no
+ * length saved with it and stays a file.
+ */
+export function isVoiceNote(a: { mime: string; durationMs?: number | null }): boolean {
+  return isAudioMime(a.mime) && typeof a.durationMs === 'number' && a.durationMs > 0;
 }
 
 export type AttachmentRejection = 'too_big' | 'video' | 'invalid_type' | 'invalid_name' | 'empty';
@@ -91,6 +105,8 @@ export interface Attachment<TS = unknown> {
   thumbPath: string | null;
   width: number | null;
   height: number | null;
+  /** KD-87: voice notes only, their length. Absent on everything else. */
+  durationMs?: number;
   /** Set when attached from the comment composer (E17). */
   commentId: string | null;
   /** KD-91: set by the uploader's app after the upload of a photo that finishes a task. */
@@ -112,6 +128,8 @@ export interface NewAttachmentInput {
   /** Images: pixel size after compression (a thumbnail is uploaded too). */
   width?: number | null;
   height?: number | null;
+  /** Voice notes: length of the recording. */
+  durationMs?: number | null;
   commentId?: string | null;
 }
 
@@ -128,6 +146,10 @@ export function buildAttachment<TS = ServerTimeMarker>(
   const image = isImageMime(mime);
   const dim = (v: number | null | undefined) =>
     image && typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : null;
+  const length =
+    isAudioMime(mime) && typeof input.durationMs === 'number' && input.durationMs > 0
+      ? Math.min(VOICE_MAX_MS, Math.max(1, Math.round(input.durationMs)))
+      : null;
   const t = serverTimeOr(now);
   return {
     uploaderId: input.uploaderId,
@@ -140,6 +162,7 @@ export function buildAttachment<TS = ServerTimeMarker>(
       : null,
     width: dim(input.width),
     height: dim(input.height),
+    ...(length ? { durationMs: length } : {}),
     commentId: input.commentId ?? null,
     createdAt: t,
     deletedAt: null,

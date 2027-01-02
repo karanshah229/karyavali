@@ -27,6 +27,8 @@ export type PickedFile = {
   height?: number | null;
   /** expo-image-picker asset type ('image' | 'video' | ...); 'folder' for a dropped folder. */
   kind?: string | null;
+  /** A voice note recorded in the app: its length (KD-87). */
+  durationMs?: number;
 };
 
 export type Rejection = { name: string; reason: 'too_big' | 'video' | 'invalid' | 'failed' };
@@ -49,6 +51,7 @@ const EXT_MIME: Record<string, string> = {
   ppt: 'application/vnd.ms-powerpoint',
   pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   zip: 'application/zip',
+  m4a: 'audio/mp4',
   mp4: 'video/mp4',
   mov: 'video/quicktime',
   m4v: 'video/x-m4v',
@@ -136,14 +139,17 @@ export function stripRoom(current: number): number {
 
 export const GRID_COLUMNS = 3;
 export const GRID_FIRST = 6;
+/** Voice notes are rows under the grid (KD-87). */
+export const VOICE_FIRST = 3;
 
-/** Visible tiles: the first 6 until "Show all ({n})" expands in place. */
+/** Visible tiles or rows: the first ones until "Show all ({n})" expands in place. */
 export function gridSlice<T>(
   items: readonly T[],
   expanded: boolean,
+  first = GRID_FIRST,
 ): { visible: T[]; hiddenCount: number } {
-  if (expanded || items.length <= GRID_FIRST) return { visible: [...items], hiddenCount: 0 };
-  return { visible: items.slice(0, GRID_FIRST), hiddenCount: items.length - GRID_FIRST };
+  if (expanded || items.length <= first) return { visible: [...items], hiddenCount: 0 };
+  return { visible: items.slice(0, first), hiddenCount: items.length - first };
 }
 
 /** Tile edge for a 3-column grid with 8 pt gaps inside `width`. */

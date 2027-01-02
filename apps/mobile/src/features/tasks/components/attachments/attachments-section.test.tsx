@@ -13,6 +13,7 @@ import { chooseFiles, prepareFiles } from '../../data/attachment-files';
 
 import type { AttachmentsController } from './use-attachments-controller';
 import type { PickedFile, Rejection } from '../../domain/attachments';
+import type { PeopleDirectory } from '../../hooks/use-people-directory';
 
 jest.mock('@/components/ui/sheet-queue', () => ({
   ...jest.requireActual('@/components/ui/sheet-queue'),
@@ -112,14 +113,46 @@ async function layout() {
   });
 }
 
+const directory = {
+  person: (id: string) => ({ label: id === 'asha' ? 'Asha' : 'Someone' }),
+} as unknown as PeopleDirectory;
+
+let mockVoice = true;
+jest.mock('@/features/voice', () => {
+  const { Text } = jest.requireActual('react-native');
+  return {
+    VS: jest.requireActual('@/features/voice/strings').VS,
+    voiceSupported: () => mockVoice,
+    voiceFileName: () => 'Voice note.m4a',
+    VoiceRecorder: (p: { onDone(recording: object | null): void }) => (
+      <>
+        <Text
+          testID="voice-add"
+          onPress={() => p.onDone({ uri: 'v', mime: 'audio/mp4', durationMs: 23_000 })}
+        />
+        <Text testID="voice-close" onPress={() => p.onDone(null)} />
+      </>
+    ),
+    VoicePlayer: (p: { title: string; note: string | null; trailing: React.ReactNode }) => (
+      <>
+        <Text>{p.title}</Text>
+        <Text>{p.note}</Text>
+        {p.trailing}
+      </>
+    ),
+  };
+});
+
 let picker: AttachmentPicker;
 /** The task screen owns the picker. */
-function AttachmentsSection(props: Omit<React.ComponentProps<typeof Section>, 'picker'>) {
+function AttachmentsSection(
+  props: Omit<React.ComponentProps<typeof Section>, 'picker' | 'directory' | 'viewerId'>,
+) {
   const own = useAttachmentPicker();
   React.useEffect(() => {
     picker = own;
   });
-  return <Section {...props} picker={own} />;
+  return <Section {...props} picker={own} directory={directory} viewerId="me" />;
 }
 
 const task = makeTask({ id: 't1', projectId: 'home' });
@@ -170,7 +203,10 @@ async function renderAdding(initial: AttachmentDoc[]) {
   };
 }
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockVoice = true;
+});
 
 describe('AttachmentsSection (12.4.5)', () => {
   it('is absent without attachments until "Add details" asks for it', async () => {
@@ -448,5 +484,73 @@ describe('pasted and dropped files (KD-87)', () => {
     });
     await screen.findByText('b of 10');
     expect(prepared()).toEqual(['a']);
+  });
+});
+
+describe('voice notes (KD-87)', () => {
+  const voice = (id: string, uploaderId = 'asha') => ({
+    ...att(id, 'audio/mp4', 'Voice note.m4a'),
+    uploaderId,
+    durationMs: 23_000,
+  });
+  const show = async (list: AttachmentDoc[], extra?: Partial<AttachmentsController>) => {
+    const own = controller(list, extra);
+    await render(<AttachmentsSection task={task} controller={own} canAdd {...idle} />);
+    await layout();
+    return own;
+  };
+
+  it('are rows with a name and a menu, not tiles', async () => {
+    const own = await show([att('a1'), voice('v1'), voice('v2', 'me')]);
+    expect(screen.getByText('Voice note from Asha')).toBeTruthy();
+    expect(screen.getByText('Your voice note')).toBeTruthy();
+    expect(screen.queryByTestId(TestIds.attachments.tile('v1'))).toBeNull();
+    expect(screen.getByTestId(TestIds.attachments.header)).toHaveTextContent('Attachments · 3');
+    fireEvent.press(screen.getByTestId(TestIds.voice.more('v1')));
+    expect(own.longPress).toHaveBeenCalledWith(own.attachments[1]);
+  });
+
+  it('say how the upload is going', async () => {
+    const entry = { id: 'v1', state: 'waiting', progress: 0, fileUri: 'v' };
+    await show([voice('v1', 'me')], { outbox: { v1: entry } as never, online: false });
+    expect(screen.getAllByText('Waiting to upload').length).toBeGreaterThan(0);
+  });
+
+  it('shows three, and the rest with "Show all"', async () => {
+    await show(['v1', 'v2', 'v3', 'v4'].map((id) => voice(id)));
+    expect(screen.queryByTestId(TestIds.voice.row('v4'))).toBeNull();
+    await act(async () => void fireEvent.press(screen.getByTestId(TestIds.attachments.showAll)));
+    expect(screen.getByTestId(TestIds.voice.row('v4'))).toBeTruthy();
+  });
+
+  it('stay files in an app that cannot play them', async () => {
+    mockVoice = false;
+    await show([voice('v1')]);
+    expect(screen.getByTestId(TestIds.attachments.tile('v1'))).toBeTruthy();
+    expect(screen.queryByTestId(TestIds.attachments.addVoice)).toBeNull();
+  });
+
+  it('are recorded from the Add menu and added with their length', async () => {
+    jest.mocked(prepareFiles).mockImplementation(async (picked, onFile) => {
+      const files = picked.map((p) => ({ ...FILE, ...p }) as PreparedFile);
+      files.forEach((file) => onFile?.(file));
+      return { files, rejected: [] };
+    });
+    await renderAdding([]);
+    await act(async () => void fireEvent.press(screen.getByTestId(TestIds.attachments.addVoice)));
+    await act(async () => void fireEvent.press(screen.getByTestId('voice-add')));
+    expect(addAttachment).toHaveBeenCalledWith(
+      task,
+      expect.objectContaining({ uri: 'v', mime: 'audio/mp4', durationMs: 23_000 }),
+    );
+    expect(chooseFiles).not.toHaveBeenCalled();
+  });
+
+  it('nothing is added when the recorder is closed', async () => {
+    const { onAddingChange } = await renderAdding([]);
+    await act(async () => void fireEvent.press(screen.getByTestId(TestIds.attachments.addVoice)));
+    await act(async () => void fireEvent.press(screen.getByTestId('voice-close')));
+    expect(addAttachment).not.toHaveBeenCalled();
+    expect(onAddingChange).toHaveBeenLastCalledWith(false);
   });
 });

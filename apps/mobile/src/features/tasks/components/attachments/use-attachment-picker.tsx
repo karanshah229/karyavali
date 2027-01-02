@@ -5,6 +5,7 @@ import { MAX_PHOTOS_PER_PICK } from '@karyavali/shared';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import type { PreparedFile } from '@/data/attachments';
 import { discardCopy, MediaPreview } from '@/features/media-edit';
+import { voiceFileName, VoiceRecorder, type Recording } from '@/features/voice';
 import { useInProgress } from '@/lib/in-progress';
 import { openSystemSettings } from '@/lib/system-settings';
 
@@ -14,6 +15,9 @@ import { splitPhotos } from '../../data/split-photos';
 import { rejectionLines, type PickedFile, type Rejection } from '../../domain/attachments';
 
 import type { PreparePart } from '../../data/prepare-files';
+
+/** What an Add menu offers: the pickers, and recording a voice note (KD-87). */
+export type AddSource = PickSource | 'voice';
 
 type PickOptions = {
   /** At most this many (composer strip room). */
@@ -45,6 +49,7 @@ type Preview = {
   /** Null: closed without adding. */
   settle(photos: PreparePart[] | null): void;
 };
+type VoiceSheet = { settle(recording: Recording | null): void };
 
 /**
  * Shared by the Attachments grid, the composer paperclip, "Add a photo to finish" and, in browsers,
@@ -58,6 +63,7 @@ export function useAttachmentPicker() {
   const [busy, setBusy] = React.useState(false);
   const [preparing, setPreparing] = React.useState(false);
   const [preview, setPreview] = React.useState<Preview | null>(null);
+  const [voice, setVoice] = React.useState<VoiceSheet | null>(null);
   useInProgress(busy);
 
   const running = React.useRef<Promise<Picked> | null>(null);
@@ -98,16 +104,29 @@ export function useAttachmentPicker() {
     return parts;
   }, []);
 
+  /** Opens the recorder; resolves to the voice note, or to nothing. */
+  const record = React.useCallback(async (): Promise<PreparePart[]> => {
+    const made = await new Promise<Recording | null>((settle) => setVoice({ settle }));
+    setVoice(null);
+    if (!made) return [];
+    const { uri, mime, durationMs } = made;
+    return [{ uri, mime, durationMs, name: voiceFileName(new Date(), mime), size: null }];
+  }, []);
+
   const pickWithErrors = React.useCallback(
-    async (source: PickSource, { max, onPicked, onFile }: PickOptions = {}): Promise<Picked> => {
+    async (source: AddSource, { max, onPicked, onFile }: PickOptions = {}): Promise<Picked> => {
       // A second tap before the first picker opened.
       if (running.current) return NOTHING;
       return start(async () => {
-        const chosen = await chooseFiles(source, max);
-        if (chosen.cameraDenied) setCameraOff(true);
-        let parts: PreparePart[] = chosen.picked;
-        if (source !== 'file' && parts.length > 0)
-          parts = await review(chosen.picked, max ?? MAX_PHOTOS_PER_PICK);
+        let parts: PreparePart[];
+        if (source === 'voice') parts = await record();
+        else {
+          const chosen = await chooseFiles(source, max);
+          if (chosen.cameraDenied) setCameraOff(true);
+          parts = chosen.picked;
+          if (source !== 'file' && parts.length > 0)
+            parts = await review(chosen.picked, max ?? MAX_PHOTOS_PER_PICK);
+        }
         if (parts.length === 0) return NOTHING;
         onPicked?.();
         setPreparing(true);
@@ -118,10 +137,10 @@ export function useAttachmentPicker() {
         return { files: outcome.files, errors: lines, failed };
       });
     },
-    [start, review],
+    [start, review, record],
   );
   const pick = React.useCallback(
-    async (source: PickSource, options?: PickOptions) =>
+    async (source: AddSource, options?: PickOptions) =>
       (await pickWithErrors(source, options)).files,
     [pickWithErrors],
   );
@@ -196,6 +215,7 @@ export function useAttachmentPicker() {
           }}
         />
       ) : null}
+      {voice ? <VoiceRecorder onDone={voice.settle} /> : null}
     </>
   );
 

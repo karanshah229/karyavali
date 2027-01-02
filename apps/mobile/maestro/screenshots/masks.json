@@ -9,7 +9,9 @@
     "calendar\\.month-title",
     "calendar\\.day-.*",
     "calendar\\.agenda-title",
-    "calendar\\.agenda"
+    "calendar\\.agenda",
+    "voice\\.clock",
+    "voice\\.(time|position)-.*"
   ],
   "texts": [
     "(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), [A-Z][a-z]+ \\d{1,2}",

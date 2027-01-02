@@ -6,6 +6,7 @@ import {
   CircleAlert,
   FileUp,
   Images,
+  Mic,
   Paperclip,
   X,
 } from 'lucide-react-native';
@@ -22,6 +23,7 @@ import { TestIds } from '@/constants/test-ids';
 import { addComment, COMMENT_WRITE_LABEL, editComment, useWriteErrors } from '@/data';
 import { addAttachment, newAttachmentId, type PreparedFile } from '@/data/attachments';
 import type { ProjectDoc, TaskDoc } from '@/data/types';
+import { lengthClock, spokenTime, voiceSupported, VS } from '@/features/voice';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fmt } from '@/i18n';
 import { useInProgress } from '@/lib/in-progress';
@@ -61,10 +63,9 @@ import {
 import { AttachmentThumb } from '../attachments/attachment-thumb';
 import { fileIcon } from '../attachments/attachment-tile';
 import { FileTarget } from '../attachments/file-target';
-import { useAttachmentPicker } from '../attachments/use-attachment-picker';
+import { useAttachmentPicker, type AddSource } from '../attachments/use-attachment-picker';
 import { OptionMenu, type MenuHandle } from '../option-menu';
 
-import type { PickSource } from '../../data/attachment-files';
 import type { TaskRights } from '../../domain/access';
 import type { PickedFile } from '../../domain/attachments';
 import type { PeopleDirectory } from '../../hooks/use-people-directory';
@@ -89,7 +90,8 @@ const ROW_HEIGHT = 56;
  * (KD-38, `DetailScrollWithComposer`). Draft kept per task on the phone; @mentions with an inline suggestion list; reply and edit context; offline sends
  * queue ("Waiting to send"); a refused send returns the text with "Couldn't send…".
  * M2b: paperclip ("Take photo" · "Choose photos" · "Choose file") and a strip of up to 4 files;
- * they upload after the comment text is saved (one storage object, also in the grid).
+ * "Record voice note" is there too, and as a microphone button (KD-87).
+ * They upload after the comment text is saved (one storage object, also in the grid).
  */
 export function Composer({
   task,
@@ -165,12 +167,15 @@ export function Composer({
       )
     : [];
   const left = COMMENT_MAX - draft.text.length;
-  // Files still being made ready would stay behind (KD-87).
-  const canSend = draft.text.trim().length > 0 && !picker.preparing;
   const editing = context?.kind === 'edit';
+  const hasText = draft.text.trim().length > 0;
+  // A photo or a voice note can be the whole comment (12.4.7). Files still being made ready would
+  // stay behind (KD-87).
+  const canSend = (hasText || (files.length > 0 && !editing)) && !picker.preparing;
   // Attaching needs a live task; never in edit mode (12.4.7).
   // M3: no attachments on Linked tasks (rules).
   const canAttach = !task.archived && !editing && task.kind !== 'mirror';
+  const canRecord = canAttach && voiceSupported();
 
   const update = (next: ComposerState) => {
     setDraft(key, next);
@@ -232,7 +237,7 @@ export function Composer({
     void Haptics.impactAsync?.(Haptics.ImpactFeedbackStyle?.Light);
   };
 
-  const attach = async (source: PickSource) => {
+  const attach = async (source: AddSource) => {
     const room = stripRoom(files.length);
     if (room === 0) {
       picker.setErrors([AS.errors.tooMany]);
@@ -426,6 +431,17 @@ export function Composer({
             <View key={file.uri} testID={TestIds.composerAttach.item(i)}>
               {file.thumbUri || isImageMime(file.mime) ? (
                 <AttachmentThumb path={null} localUri={file.thumbUri ?? file.uri} size={56} />
+              ) : file.durationMs ? (
+                <View
+                  className="min-h-14 flex-row items-center gap-2 rounded-control bg-muted py-1 pl-3 pr-5"
+                  accessible
+                  accessibilityLabel={fmt(VS.withLength, { length: spokenTime(file.durationMs) })}
+                >
+                  <Icon as={Mic} size="md" className="text-muted-foreground" />
+                  <Text variant="footnote">
+                    {fmt(VS.chip, { length: lengthClock(file.durationMs) })}
+                  </Text>
+                </View>
               ) : (
                 <View className="min-h-14 max-w-40 flex-row items-center gap-2 rounded-control bg-muted py-1 pl-3 pr-5">
                   <Icon as={fileIcon(file.mime)} size="md" className="text-muted-foreground" />
@@ -479,6 +495,19 @@ export function Composer({
             accessibilityLabel={AS.composer.attach}
           >
             <Icon as={Paperclip} size="lg" className="text-muted-foreground" />
+          </Pressable>
+        ) : null}
+        {/* While typing the text needs the room; the paperclip's menu has it too. */}
+        {canRecord && !hasText ? (
+          <Pressable
+            testID={TestIds.composerAttach.record}
+            onPress={() => void attach('voice')}
+            disabled={picker.busy}
+            className="-ml-2 h-12 w-12 items-center justify-center rounded-full"
+            accessibilityRole="button"
+            accessibilityLabel={VS.record}
+          >
+            <Icon as={Mic} size="lg" className="text-muted-foreground" />
           </Pressable>
         ) : null}
         <TextInput
@@ -551,10 +580,20 @@ export function Composer({
                   icon: FileUp,
                   testID: TestIds.composerAttach.file,
                 },
+                ...(canRecord
+                  ? [
+                      {
+                        key: 'voice',
+                        label: VS.record,
+                        icon: Mic,
+                        testID: TestIds.composerAttach.voice,
+                      },
+                    ]
+                  : []),
               ],
             },
           ]}
-          onSelect={(k) => void attach(k as PickSource)}
+          onSelect={(k) => void attach(k as AddSource)}
         />
       ) : null}
       {picker.element}
