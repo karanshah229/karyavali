@@ -370,7 +370,7 @@ describe('attachments', () => {
         name: 'Voice note.m4a',
         mime,
         size: 9000,
-        durationMs,
+        ...(durationMs === undefined ? {} : { durationMs }),
       });
     expect(voice('audio/mp4', 23_400.6)).toMatchObject({ durationMs: 23_401, thumbPath: null });
     expect(voice('audio/mp4', VOICE_MAX_MS + 40).durationMs).toBe(VOICE_MAX_MS);
