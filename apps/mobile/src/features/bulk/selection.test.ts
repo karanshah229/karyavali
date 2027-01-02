@@ -77,4 +77,40 @@ describe('selection (KD-48)', () => {
     s.setShown([...keys]);
     expect(seen).not.toHaveBeenCalled();
   });
+
+  describe('while only this device has answered (KD-58)', () => {
+    const stored = (...has: string[]) => new Set(has);
+
+    it('a tick comes back with its task, also when the server answers with it', () => {
+      const s = setup();
+      s.select(['p/a', 'p/b']);
+      s.setShown(['p/b'], undefined, stored('p/b'));
+      expect(ticked(s)).toEqual(['p/b']);
+      s.setShown(keys);
+      expect(ticked(s).sort()).toEqual(['p/a', 'p/b']);
+    });
+
+    it('forgets it when the server says it is gone, and when selecting stops', () => {
+      const s = setup();
+      s.select(['p/a', 'p/b']);
+      s.setShown(['p/b'], undefined, stored('p/b'));
+      s.setShown(['p/b']);
+      s.setShown(keys);
+      expect(ticked(s)).toEqual(['p/b']);
+
+      s.setShown([], undefined, stored());
+      s.stop();
+      s.setShown(keys);
+      expect(s.store.getState()).toMatchObject({ active: false });
+      expect(ticked(s)).toEqual([]);
+    });
+
+    it('a task the filter hides stays unticked', () => {
+      const s = setup();
+      s.select(['p/a', 'p/b']);
+      s.setShown(['p/b'], undefined, stored(...keys));
+      s.setShown(keys, undefined, stored(...keys));
+      expect(ticked(s)).toEqual(['p/b']);
+    });
+  });
 });

@@ -23,6 +23,8 @@ type Options = {
   rows: readonly TaskDoc[];
   /** Every task this phone has of these projects. */
   tasks: readonly TaskDoc[];
+  /** `tasks` comes from this phone only (`ListState.fromCache`). */
+  fromCache: boolean;
   projectsById: ReadonlyMap<string, ProjectDoc>;
   /** Projects seen only through their tasks: no role there. */
   taskOnly: ReadonlySet<string>;
@@ -42,6 +44,7 @@ export function useCrossProjectSelection({
   shown,
   rows,
   tasks,
+  fromCache,
   projectsById,
   taskOnly,
   completion,
@@ -50,7 +53,8 @@ export function useCrossProjectSelection({
   const pid = useAuthStore((s) => s.pid);
   const shownKeys = React.useMemo(() => shown.map(selectionKey), [shown]);
   const rowKeys = React.useMemo(() => rows.map(selectionKey), [rows]);
-  const selection = useSelection(shownKeys, rowKeys);
+  const byKey = React.useMemo(() => new Map(tasks.map((t) => [selectionKey(t), t])), [tasks]);
+  const selection = useSelection(shownKeys, rowKeys, fromCache ? byKey : null);
   const { pins, tasks: pinned } = usePinLookup();
 
   // Roles are read once they are needed: selecting needs all of them, a menu only its own.
@@ -78,7 +82,6 @@ export function useCrossProjectSelection({
     return (role === 'owner' || role === 'member') && !projectsById.get(t.projectId)?.archived;
   };
 
-  const byKey = React.useMemo(() => new Map(tasks.map((t) => [selectionKey(t), t])), [tasks]);
   const itemOf = React.useCallback(
     (key: string): BulkTask | null => {
       const task = byKey.get(key);

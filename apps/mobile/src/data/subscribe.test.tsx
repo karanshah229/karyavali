@@ -283,18 +283,26 @@ describe('an empty list the server has not confirmed (KD-66)', () => {
     const { result } = await list('e5');
     await act(async () => listeners[0]?.next({ docs: [task], metadata: meta }));
     await act(async () => listeners[0]?.next(nothingStored));
-    expect(result.current).toEqual({ loading: false, data: [], error: null, answered: true });
+    expect(result.current).toEqual({
+      loading: false,
+      data: [],
+      error: null,
+      answered: true,
+      fromCache: true,
+    });
   });
 
   it('says when a list is all there is, not only what is stored here (KD-65)', async () => {
     const { result } = await list('e6');
     const stored = { docs: [task], metadata: { ...meta, fromCache: true } };
     await act(async () => listeners[0]?.next(stored));
-    expect(result.current).toEqual({ loading: false, data: ['t1'], error: null });
+    expect(result.current).toEqual({ loading: false, data: ['t1'], error: null, fromCache: true });
     await act(async () => listeners[0]?.next({ docs: [task], metadata: meta }));
     expect(result.current.answered).toBe(true);
+    expect(result.current.fromCache).toBeUndefined();
     // Going offline later takes nothing away.
     await act(async () => listeners[0]?.next(stored));
     expect(result.current.answered).toBe(true);
+    expect(result.current.fromCache).toBe(true);
   });
 });
