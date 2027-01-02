@@ -132,6 +132,7 @@ export const fr: Translation<InboxStrings> = {
     unassigned_tasks_mixed: '{actor} a changé les personnes assignées de {n} tâches',
     unassigned_self_tasks: "{actor} s'est retiré·e de {n} tâches",
     approval_asked: '{actor} a fini ceci. Approuver ?',
+    approval_asked_over: '{actor} a fini ceci',
     approval_asked_tasks: '{actor} a fini {n} tâches. Elles attendent votre approbation',
     approved: '{actor} a approuvé ceci',
     approved_tasks: '{actor} a approuvé {n} tâches',

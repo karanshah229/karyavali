@@ -493,6 +493,15 @@ describe('days and times', () => {
       'Unread. Buy router. Karan assigned you. Home setup. 2 minutes ago.',
     );
     const asked = item({ type: 'approval_asked', id: 'q' });
+    // Decided: it does not ask any more.
+    expect(
+      rowLabel({
+        unread: false,
+        text: rowText(mergeByTask([asked])[0]!, { ...ctx, decided: true }),
+        projectName: null,
+        spoken: 'just now',
+      }),
+    ).toBe('Buy router. Karan finished this. Just now.');
     const mention = item({ type: 'mentioned', id: 'm', excerpt: 'This one?' });
     expect(label(asked, mention, assigned)).toBe(
       'Unread. Buy router. Karan finished this. Approve? Karan mentioned you. “This one?” and 1 more. Home setup. 2 minutes ago.',

@@ -1558,6 +1558,8 @@ Entry points: Inbox tab; tapping a push (opens the Inbox tab with the target pus
 - Offline it works the same and is sent later.
 - Decided by somebody else while the sheet was open: "This is no longer waiting for your approval.", and nothing is written. If that is only known once the device is online, the server refuses the late answer.
 - A press never opens the task or changes read and unread otherwise. A second press within 0.6 s does nothing: the next row has moved under the finger.
+- On the web the keyboard focus goes on to "Approve" of the next row in "For you", else of the one before; to the row itself when it has no buttons; without rows to the first heading. A key that is still held does not press it.
+- Decided, as far as the app knows: "Ravi finished this", without "Approve?", also for a screen reader. As long as the server has not said what waits for me (first start without a connection), the question stays.
 
 **Interactions**
 

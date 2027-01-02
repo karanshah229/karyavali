@@ -132,6 +132,7 @@ export const hi: Translation<InboxStrings> = {
     unassigned_tasks_mixed: '{actor} ने {n} कामों पर लोग बदले',
     unassigned_self_tasks: '{actor} ने ख़ुद को {n} कामों से हटाया',
     approval_asked: '{actor} ने इसे पूरा किया। मंज़ूरी दें?',
+    approval_asked_over: '{actor} ने इसे पूरा किया',
     approval_asked_tasks: '{actor} ने {n} काम पूरे किए। इन्हें आपकी मंज़ूरी का इंतज़ार है',
     approved: '{actor} ने इसे मंज़ूरी दी',
     approved_tasks: '{actor} ने {n} कामों को मंज़ूरी दी',

@@ -56,6 +56,7 @@ import {
   type InboxFilter,
   type InboxSection,
 } from '../domain/inbox-view';
+import { focusRow } from '../focus-row';
 import { useDecide } from '../hooks/use-decide';
 import { openInboxTarget } from '../navigation';
 import { useInboxUi } from '../stores/inbox-ui';
@@ -151,6 +152,18 @@ export function InboxScreen() {
       ),
     [waitingForMe.data, projectById, pid],
   );
+  // Only what the app knows anyway: the list is complete once the server has answered, and a task in
+  // it that does not wait has been decided here.
+  const listed = React.useMemo(
+    () => new Set(waitingForMe.data.map((t) => t.id)),
+    [waitingForMe.data],
+  );
+  const isDecided = (item: InboxEntry) =>
+    approvals &&
+    !projectsLoading &&
+    !!item.taskId &&
+    !waiting.has(item.taskId) &&
+    (!!waitingForMe.answered || listed.has(item.taskId));
   const lists = React.useMemo(
     () =>
       inboxLists({
@@ -263,8 +276,16 @@ export function InboxScreen() {
       cleared: new Set([...v.cleared, ...ids]),
     }));
     markRead(unreadIds(item.parts));
+    const keys = forYou.map((row) => row.groupKey);
+    const at = keys.indexOf(item.groupKey);
+    focusRow(item.groupKey, [...keys.slice(at + 1), ...keys.slice(0, at).reverse()]);
   };
-  const decide = useDecide({ waiting, projects: projectById, onDecided });
+  const decide = useDecide({
+    waiting,
+    projects: projectById,
+    onDecided,
+    onTooLate: (item) => focusRow(item.groupKey, [item.groupKey]),
+  });
   const onMenu = React.useCallback((item: InboxEntry) => {
     setMenuItem(item);
     rowMenu.current?.present();
@@ -481,6 +502,7 @@ export function InboxScreen() {
                     projectName={projectById.get(item.projectId ?? '')?.name ?? null}
                     canOpenProject={canOpenProject(item)}
                     compact={oldSummaries.has(item.id)}
+                    decided={isDecided(item)}
                     decidable={section.key === FOR_YOU && canDecide(item, waiting)}
                     onPress={onPress}
                     onToggleRead={onToggleRead}

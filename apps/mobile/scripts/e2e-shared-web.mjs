@@ -973,12 +973,12 @@ try {
       asha.page
         .getByRole('heading', { name: n ? `For you · ${n}` : /^For you/, exact: !!n })
         .filter({ visible: true });
-    const row = (text) =>
+    const row = (text, says = 'Ravi finished this. Approve?') =>
       asha.page
         .getByTestId(/^inbox\.row-(?!unread|menu)/)
         .filter({ visible: true })
         .filter({ hasText: text })
-        .filter({ hasText: 'Ravi finished this. Approve?' });
+        .filter({ hasText: says });
     await asha.page.goto(`${server.url}/inbox`);
     await row('Sweep the attic').waitFor();
     await asha.id('inbox.mark-all-read-button').click();
@@ -1010,8 +1010,11 @@ try {
         lastModifiedBy: asha.pid,
         updatedAt: FieldValue.serverTimestamp(),
       });
+    // It does not ask any more, for screen readers too.
     await asha.page.goto(`${server.url}/inbox`);
-    await row('Sweep the attic').waitFor();
+    const over = row('Sweep the attic', /Ravi finished this(?!\. Approve)/);
+    await over.waitFor();
+    assert.doesNotMatch(await over.getAttribute('aria-label'), /Approve/);
     await title(0).waitFor({ state: 'detached' });
     tasks = before;
   });
@@ -1042,6 +1045,23 @@ try {
         .filter({ visible: true })
         .filter({ hasText: title })
         .filter({ hasText: said });
+    const labels = () =>
+      asha.page
+        .getByTestId(/^inbox\.approve-/)
+        .filter({ visible: true })
+        .evaluateAll((all) => all.map((e) => e.getAttribute('aria-label')));
+    /** Decides with `act`: the focus is on the next row's "Approve", or the one before the last. */
+    const movesOn = async (title, act) => {
+      const all = await labels();
+      const at = all.indexOf(`Approve: ${title}`);
+      assert.ok(at >= 0 && all.length > 1, `${title} is not among ${all}`);
+      await act();
+      const active = () =>
+        asha.page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+      await until(async () => (await active()) === (all[at + 1] ?? all[at - 1]), 'focus moves on');
+      await asha.page.waitForTimeout(700);
+      assert.equal(await active(), all[at + 1] ?? all[at - 1], 'the focus did not stay');
+    };
     const gone = (title) => button('Approve', title).waitFor({ state: 'detached' });
     const stays = () => assert.equal(new URL(asha.page.url()).pathname, '/inbox', 'it opened');
     const LONG = `Ask the building manager when the lift is free ${'for the big boxes '.repeat(8)}`;
@@ -1098,9 +1118,19 @@ try {
       await asha.page.evaluate(() => document.activeElement?.getAttribute('aria-label')),
       'Approve: Fix the ladder',
     );
-    await asha.page.keyboard.press('Enter');
+    // A key that stays down does not approve the next one as well.
+    const left = (await labels()).length - 1;
+    await movesOn('Fix the ladder', async () => {
+      for (let n = 0; n < 40; n++) {
+        await asha.page.keyboard.down('Enter');
+        await asha.page.waitForTimeout(40);
+      }
+      await asha.page.keyboard.up('Enter');
+    });
     await gone('Fix the ladder');
+    assert.equal((await labels()).length, left, 'the held key decided another one');
     stays();
+    await row(asha, 'Fix the ladder', /Ravi finished this(?!\. Approve)/).waitFor();
     await until(async () => (await read('ladder')).statusCategory === 'done', 'ladder done');
     assert.equal((await read('ladder')).lastModifiedBy, asha.pid);
     const items = db.collection(`people/${asha.pid}/inbox`);
@@ -1116,7 +1146,7 @@ try {
     await button('Send back', 'Change the lamp').click();
     await asha.id('approval.reason').fill('It still flickers');
     await asha.page.screenshot({ path: path.join(out, 'inbox-send-back.png') });
-    await asha.id('approval.reason-confirm').click();
+    await movesOn('Change the lamp', () => asha.id('approval.reason-confirm').click());
     await gone('Change the lamp');
     stays();
     await until(
@@ -1181,7 +1211,20 @@ try {
     assert.equal(await button('Approve', 'Paint the wall').count(), 0);
     await ravi.id('media-preview.add').click();
     await waits('wall');
-    await button('Approve', 'Paint the wall').click();
+    await button('Approve', 'Paint the wall').waitFor();
+    // The only one left: then the focus is on the heading above the rows.
+    await asha.id('inbox.mark-all-read-button').click();
+    await asha.page.waitForTimeout(700);
+    assert.deepEqual(await labels(), ['Approve: Paint the wall']);
+    await button('Approve', 'Paint the wall').focus();
+    await asha.page.keyboard.press('Enter');
+    await until(
+      () =>
+        asha.page.evaluate(() =>
+          /^inbox\.section-(?!for-you)/.test(document.activeElement?.dataset.testid ?? ''),
+        ),
+      'focus on the heading',
+    );
     await until(async () => (await read('wall')).statusCategory === 'done', 'wall done');
     assert.equal(await asha.page.getByTestId('photo.sheet').filter({ visible: true }).count(), 0);
     stays();

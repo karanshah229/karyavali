@@ -25,6 +25,8 @@ const mockNone: object[] = [];
 /** Tasks that wait for my approval. */
 let mockWaiting: object[] = [];
 let mockProject: object = {};
+/** The server has said which tasks wait for me. */
+let mockAnswered = true;
 const mockRefresh = jest.fn();
 let mockOnline = true;
 // Usual text size (jest's own default is 200%).
@@ -73,6 +75,7 @@ jest.mock('@/data/queries', () => ({
   }),
   useTasksWaitingForMe: (enabled: boolean) => ({
     data: enabled ? mockWaiting : mockNone,
+    answered: mockAnswered,
     loading: false,
     error: null,
   }),
@@ -175,6 +178,7 @@ beforeEach(() => {
   mockOnline = true;
   mockWidth = 390;
   mockWaiting = mockNone;
+  mockAnswered = true;
   mockProject = { id: 'p1', name: 'Home setup', color: 'brand', memberIds: ['me'] };
   mockRefresh.mockResolvedValue(undefined);
   useAuthStore.setState({ pid: 'me' });
@@ -441,6 +445,40 @@ describe('InboxScreen (I1)', () => {
       expect(taskActions.sendBack).not.toHaveBeenCalled();
       expect(m.markRead).not.toHaveBeenCalled();
       expect(toast).toHaveBeenCalledWith('This is no longer waiting for your approval.');
+    });
+
+    it('read before the app knew that it waits: it comes back with its buttons', async () => {
+      await setup([row('a', 'approval_asked')]);
+      await fireEvent.press(screen.getByTestId(TestIds.inbox.more));
+      await fireEvent.press(screen.getByTestId(TestIds.inbox.markAllRead));
+      answer([row('a', 'approval_asked', true)]);
+      await screen.rerender(<InboxScreen />);
+      expect(title()).toBeNull();
+      mockWaiting = [waits('t-a')];
+      await screen.rerender(<InboxScreen />);
+      expect(title()).toBe('For you · 1');
+      expect(approve('a')).toBeTruthy();
+      expect(screen.getByText('Karan finished this. Approve?')).toBeTruthy();
+    });
+
+    it('a decided request does not ask any more, once the app knows', async () => {
+      const ASKS = 'Karan finished this. Approve?';
+      mockWaiting = [waits('t-a')];
+      await setup([row('a', 'approval_asked')]);
+      expect(screen.getByText(ASKS)).toBeTruthy();
+      mockWaiting = mockNone;
+      await screen.rerender(<InboxScreen />);
+      expect(screen.queryByText(ASKS)).toBeNull();
+      expect(screen.getByText('Karan finished this')).toBeTruthy();
+      expect(screen.getByLabelText(/Karan finished this\. Home setup/)).toBeTruthy();
+      // Without an answer of the server the task may still wait.
+      mockAnswered = false;
+      await screen.rerender(<InboxScreen />);
+      expect(screen.getByText(ASKS)).toBeTruthy();
+      // Decided on this device, before any answer.
+      mockWaiting = [waits('t-a', { statusCategory: 'done' })];
+      await screen.rerender(<InboxScreen />);
+      expect(screen.queryByText(ASKS)).toBeNull();
     });
 
     it('a blocked task asks first, as on the task page; Cancel changes nothing', async () => {

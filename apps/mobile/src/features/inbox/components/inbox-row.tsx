@@ -101,6 +101,8 @@ type InboxRowProps = {
   compact?: boolean;
   /** Its one task waits for my approval now: "Approve" and "Send back" (KD-104). */
   decidable?: boolean;
+  /** It does not wait for my approval any more, as far as the app knows: no "Approve?". */
+  decided?: boolean;
   onPress(item: InboxEntry): void;
   onToggleRead(item: InboxEntry): void;
   onMenu(item: InboxEntry): void;
@@ -128,6 +130,7 @@ export const InboxRow = React.memo(function InboxRow({
   canOpenProject,
   compact = false,
   decidable = false,
+  decided = false,
   onPress,
   onToggleRead,
   onMenu,
@@ -143,7 +146,7 @@ export const InboxRow = React.memo(function InboxRow({
   const inline = decidable && columns && layout.contentWidth >= BUTTONS_INLINE_AT;
   const [buttonsWidth, setButtonsWidth] = React.useState(0);
   const unread = isUnread(item);
-  const ctx: SentenceContext = { nameOf: directory.nameOf, formatTime };
+  const ctx: SentenceContext = { nameOf: directory.nameOf, formatTime, decided };
   const text = rowText(item, ctx);
   const more = moreText(text.more);
   const ms = itemMs(item, nowMs);

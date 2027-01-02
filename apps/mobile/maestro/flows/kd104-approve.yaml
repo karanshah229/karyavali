@@ -208,6 +208,13 @@ tags:
     timeout: 15000
 - assertVisible:
     id: 'inbox.screen'
+# In its day it says what happened, and does not ask any more.
+- scrollUntilVisible:
+    element:
+      id: 'inbox.row-.*'
+      text: '.*Sweep ${RUN}\..*finished this\. (?!Approve).*'
+    direction: DOWN
+    timeout: 30000
 
 # User 2 has both answers.
 - runFlow: ../subflows/as-user-2.yaml

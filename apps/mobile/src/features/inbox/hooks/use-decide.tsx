@@ -23,6 +23,8 @@ type Input = {
   projects: ReadonlyMap<string, ProjectDoc>;
   /** The decision was written (not on Cancel). */
   onDecided(row: InboxEntry): void;
+  /** Somebody else has decided it; the row stays, without its buttons. */
+  onTooLate(row: InboxEntry): void;
 };
 
 /**
@@ -30,14 +32,17 @@ type Input = {
  * of the task page. The task is looked up when it is tapped and again when the reason is sent:
  * somebody else can have decided meanwhile, and approving a done task would open it again.
  */
-export function useDecide({ waiting, projects, onDecided }: Input) {
+export function useDecide({ waiting, projects, onDecided, onTooLate }: Input) {
   const completion = useTaskCompletion();
   const [returning, setReturning] = React.useState<InboxEntry | null>(null);
   const lastTap = React.useRef(0);
 
   const taskOf = (row: InboxEntry): TaskDoc | null => {
     const task = waiting.get(row.taskId ?? '') ?? null;
-    if (!task) toast(IS.notWaiting);
+    if (!task) {
+      toast(IS.notWaiting);
+      onTooLate(row);
+    }
     return task;
   };
   const isDoubleTap = () => {
@@ -71,6 +76,7 @@ export function useDecide({ waiting, projects, onDecided }: Input) {
         onSend={(reason) => {
           const task = returning && taskOf(returning);
           if (!task) return;
+          lastTap.current = Date.now();
           actions.sendBack(task, reason);
           AccessibilityInfo.announceForAccessibility(APS.sentBackYou);
           onDecided(returning);
