@@ -52,8 +52,17 @@ export function withoutDue(task: DocData, rec: Recurrence): DocData {
   };
 }
 
-/** The schedule day of a repeat without a due date (`anchor.on`), as it should be after this write. */
-function scheduleDay(before: DocData | null, rec: Recurrence, atMs: number): string {
+/**
+ * The schedule day of a repeat without a due date (`anchor.on`), as it should be after this write.
+ * Null: not known from this write. The event of another one sets it, and may come after this one: of
+ * the write that set the repeat, or that took the due date off. Today in its place would look like a
+ * day that somebody has set.
+ */
+function scheduleDay(
+  before: DocData | null,
+  rec: Recurrence,
+  opts: { atMs: number; dated: boolean },
+): string | null {
   const old = before?.recurrence as Partial<Recurrence> | null | undefined;
   const sameSeries = !!old && old.seriesId === rec.seriesId;
   const was = sameSeries ? (old.anchor?.on ?? null) : null;
@@ -63,10 +72,11 @@ function scheduleDay(before: DocData | null, rec: Recurrence, atMs: number): str
     const due = dueDayOf(before, rec.tz);
     if (due) return due;
   }
-  if (parseYmd(now)) return now as string;
+  if (parseYmd(now)) return now;
   // Apps that don't know the field write the repeat without it.
-  if (parseYmd(was)) return was as string;
-  return ymdKey(zonedYmd(atMs, rec.tz));
+  if (parseYmd(was)) return was;
+  // The day the repeat was set.
+  return sameSeries || opts.dated ? null : ymdKey(zonedYmd(opts.atMs, rec.tz));
 }
 
 /**
@@ -77,12 +87,13 @@ function scheduleDay(before: DocData | null, rec: Recurrence, atMs: number): str
  * - `recurrence.anchor.on`;
  * - `nextRepeatAt` and `nextRepeatFrom` while a finished one waits for its next.
  *
- * `atMs` is the time of the write. `before` is from that write, `task` is as it is now.
+ * `atMs` is the time of the write, `dated` whether it left a due date on the task. `before` is from
+ * that write, `task` is as it is now.
  */
 export function planRepeatFixes(
   before: DocData | null,
   task: DocData,
-  opts: { atMs: number; noDueDate: boolean },
+  opts: { atMs: number; noDueDate: boolean; dated: boolean },
 ): DocData {
   const nothingWaits: DocData = {};
   for (const f of ['nextRepeatAt', 'nextRepeatFrom']) if (isSet(task[f])) nothingWaits[f] = null;
@@ -90,29 +101,33 @@ export function planRepeatFixes(
   // The job that made the next one clears them when it has done the rest (makeDueRepeats).
   if ((task.recurrence as Partial<Recurrence> | null | undefined)?.nextTaskId) return {};
   const rec = repeatOf(task);
-  if (!rec || isSet(task.deletedAt)) return nothingWaits;
+  if (!rec) return nothingWaits;
+  const deleted = isSet(task.deletedAt);
 
   const done = task.statusCategory === 'done';
   const finishes = !!before && before.statusCategory !== 'done';
   const ruleChanged =
     !!before && !valuesEqual(recurrenceRuleOf(before.recurrence), recurrenceRuleOf(rec));
   const own: DocData = {};
-  let on: string;
+  let on: string | null;
   if (isSet(task.dueAt)) {
+    if (deleted) return nothingWaits;
     const changedNow =
       !!before && (finishes || ruleChanged || !valuesEqual(before.dueAt, task.dueAt));
     if (!opts.noDueDate || (done && !changedNow)) return done ? {} : nothingWaits;
     Object.assign(own, withoutDue(task, rec));
     on = own['recurrence.anchor.on'] as string;
   } else {
-    on = scheduleDay(before, rec, opts.atMs);
-    if (on !== rec.anchor.on) own['recurrence.anchor.on'] = on;
+    on = scheduleDay(before, rec, opts);
+    if (on !== (rec.anchor.on ?? null)) own['recurrence.anchor.on'] = on;
   }
-  if (!done) return { ...own, ...nothingWaits };
+  if (!done || deleted) return { ...own, ...nothingWaits };
 
   const from = ms(task.nextRepeatFrom);
   const finishedNow = finishes && opts.atMs > (from ?? 0);
-  if (isSet(task.nextRepeatAt) && !finishedNow && !ruleChanged && !isSet(task.dueAt)) return own;
+  // Finished before its day was known (`scheduleDay`): worked out again now that it is.
+  const dayChanged = 'recurrence.anchor.on' in own;
+  if (isSet(task.nextRepeatAt) && !finishedNow && !ruleChanged && !dayChanged) return own;
   const fromMs = finishedNow || from === null ? opts.atMs : from;
   const day = nextRepeatDay({ ...rec, anchor: { ...rec.anchor, on } }, fromMs);
   // The last one: `endRepeat` says so.

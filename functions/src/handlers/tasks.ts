@@ -311,7 +311,7 @@ async function handleTaskWrite(event: TaskEvent): Promise<void> {
       isSet(after.dueAt) && !!repeatOf(after) && (await repeatsHaveNoDueDate(firestore));
     atOnce = !noDueDate;
     await fixTask(taskRef, after, parent, event.data?.after.updateTime, (t) =>
-      repeatFixes(event.id, before, t, { atMs, noDueDate }),
+      repeatFixes(event.id, before, t, { atMs, noDueDate, dated: isSet(after.dueAt) }),
     );
   });
   // KD-103: whoever is assigned is in the project from now on. Before the task-only access below, so
@@ -556,7 +556,7 @@ function repeatFixes(
   eventId: string,
   before: Doc | null,
   task: Doc,
-  opts: { atMs: number; noDueDate: boolean },
+  opts: { atMs: number; noDueDate: boolean; dated: boolean },
 ): Doc {
   const own = planRepeatFixes(before, task, opts);
   if (!('dueAt' in own)) return own;
