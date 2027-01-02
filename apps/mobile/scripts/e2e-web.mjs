@@ -853,7 +853,9 @@ try {
   await step('nudge one task, then several: the one from today is left out (KD-61)', async () => {
     const ravi = () => dialog().getByRole('checkbox', { name: /^Ravi Contact/ });
     await tick(three);
-    assert.equal(await bulk('nudge').count(), 0, 'Nudge with nobody assigned');
+    // No Nudge with nobody assigned. Waits: soon after a page load the browser can show the version
+    // from before the last change until the server answers (KD-58).
+    await bulk('nudge').waitFor({ state: 'detached' });
     await bulk('stop').click();
     await tick(three);
     await act('assign');
