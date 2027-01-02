@@ -208,11 +208,11 @@ tags:
     timeout: 15000
 - assertVisible:
     id: 'inbox.screen'
-# In its day it says what happened, and does not ask any more.
+# In its day it says what happened, and does not ask any more (the project's name starts with Approve too).
 - scrollUntilVisible:
     element:
       id: 'inbox.row-.*'
-      text: '.*Sweep ${RUN}\..*finished this\. (?!Approve).*'
+      text: '.*Sweep ${RUN}\..*finished this\. (?!Approve\?).*'
     direction: DOWN
     timeout: 30000
 
