@@ -251,6 +251,7 @@ export function SearchScreen() {
     shown: found,
     rows: found,
     tasks: corpus.tasks,
+    fromCache: !!corpus.fromCache,
     projectsById,
     taskOnly: corpus.taskOnlyProjectIds,
     completion,

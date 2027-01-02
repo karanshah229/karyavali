@@ -62,6 +62,12 @@ export type ListState<T> = {
    * stored on this device, which can be a part of the list.
    */
   answered?: boolean;
+  /**
+   * This answer comes from what is stored on this device only. A task can be missing from it for a
+   * moment: right after a page load a browser can show its stored version from before the last
+   * change, until the server answers (KD-58).
+   */
+  fromCache?: boolean;
 };
 
 /** Result shape of every single-document hook. */
