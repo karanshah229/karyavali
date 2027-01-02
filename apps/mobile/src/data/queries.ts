@@ -277,6 +277,7 @@ export function useMyTasks(): ListState<TaskDoc> {
       data: [...open.data, ...done.data],
       loading: waiting(open) || (open.data.length === 0 && waiting(done)),
       error: open.error ?? done.error,
+      ...(open.fromCache || done.fromCache ? { fromCache: true } : {}),
     };
   }, [open, done]);
 }

@@ -28,6 +28,7 @@ import {
   type CommentDoc,
   type RelationDoc,
 } from './collab-mappers';
+import { corpusFromCache } from './corpus';
 import { projectIdFromTaskPath, toTaskDoc } from './mappers';
 import { roleOf, useMyMembership, useProjectCard, useProjectCards } from './members';
 import { buildTaskQuery, useProject, useSearchCorpus } from './queries';
@@ -196,6 +197,8 @@ export type VisibleCorpus = {
   /** Projects I see only through task assignments (person icon on chips, never in PROJECTS). */
   taskOnlyProjectIds: ReadonlySet<string>;
   loading: boolean;
+  /** See `ListState.fromCache`. */
+  fromCache?: boolean;
 };
 
 /**
@@ -221,6 +224,7 @@ export function useVisibleCorpus(): VisibleCorpus {
         ),
       ),
       loading: corpus.loading,
+      fromCache: corpusFromCache() || !!assigned.fromCache,
     };
-  }, [corpus, assigned.data, cards.data]);
+  }, [corpus, assigned.data, assigned.fromCache, cards.data]);
 }

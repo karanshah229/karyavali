@@ -25,6 +25,8 @@ export const selectionKey = (task: { projectId: string; id: string }) =>
 
 const NONE: ReadonlySet<string> = new Set();
 
+type StoredTasks = { has(key: string): boolean };
+
 export type Selection = {
   store: StoreApi<SelectionState>;
   /** Start selecting, with `key` ticked. While selecting, holding a task just ticks it. */
@@ -42,8 +44,12 @@ export type Selection = {
    * What the screen shows now. `shown`: every task the filter matches, in order; a ticked task
    * that is no longer in it leaves the selection. `rows`: the ones with a row on screen (not in a
    * folded group), for Shift-click.
+   *
+   * `stored`: the tasks the list has while only this device has answered (`ListState.fromCache`),
+   * null once the server has. A ticked task missing from `stored` may only be away for a moment
+   * (KD-58): it leaves the selection, and is ticked again if it is back by the server's answer.
    */
-  setShown(shown: readonly string[], rows?: readonly string[]): void;
+  setShown(shown: readonly string[], rows?: readonly string[], stored?: StoredTasks | null): void;
 };
 
 export function createSelection(): Selection {
@@ -56,6 +62,8 @@ export function createSelection(): Selection {
   let shown: readonly string[] = [];
   let shownSet: ReadonlySet<string> = NONE;
   let rows: readonly string[] = [];
+  /** Ticked tasks that may come back (`stored`). */
+  const away = new Set<string>();
 
   const add = (keys: readonly string[]) =>
     store.setState((s) => ({
@@ -87,34 +95,47 @@ export function createSelection(): Selection {
     add,
     selectAll: () => add(shown),
     select: (keys) => {
+      away.clear();
       store.setState({ ids: NONE, anchor: null });
       add(keys);
     },
-    stop: () => store.setState({ active: false, ids: NONE, anchor: null }),
-    setShown: (nextShown, nextRows = nextShown) => {
+    stop: () => {
+      away.clear();
+      store.setState({ active: false, ids: NONE, anchor: null });
+    },
+    setShown: (nextShown, nextRows = nextShown, stored = null) => {
       shown = nextShown;
       shownSet = new Set(nextShown);
       rows = nextRows;
       const { ids, anchor, shownCount } = store.getState();
       const kept = [...ids].filter((k) => shownSet.has(k));
-      if (kept.length === ids.size && shownCount === shownSet.size) return;
+      const back = [...away].filter((k) => shownSet.has(k));
+      for (const k of ids) if (!shownSet.has(k)) away.add(k);
+      // Back, or there but filtered out; and after the server's answer the others are really gone.
+      for (const k of away) if (!stored || stored.has(k)) away.delete(k);
+      const same = kept.length === ids.size && back.length === 0;
+      if (same && shownCount === shownSet.size) return;
       store.setState({
         shownCount: shownSet.size,
-        ...(kept.length === ids.size ? {} : { ids: new Set(kept) }),
+        ...(same ? {} : { ids: new Set([...kept, ...back]) }),
         ...(anchor && !shownSet.has(anchor) ? { anchor: null } : {}),
       });
     },
   };
 }
 
-/** The screen's selection. Back stops selecting. Give it to rows with `SelectionContext`. */
+/**
+ * The screen's selection (arguments: see `setShown`). Back stops selecting. Give it to rows with
+ * `SelectionContext`.
+ */
 export function useSelection(
   shown: readonly string[],
   rows: readonly string[] = shown,
+  stored: StoredTasks | null = null,
 ): Selection & { active: boolean } {
   const [selection] = React.useState(createSelection);
   const active = useStore(selection.store, (s) => s.active);
-  React.useEffect(() => selection.setShown(shown, rows), [selection, shown, rows]);
+  React.useEffect(() => selection.setShown(shown, rows, stored), [selection, shown, rows, stored]);
   useBackHandler(active, selection.stop, { guard: false });
   return React.useMemo(() => ({ ...selection, active }), [selection, active]);
 }

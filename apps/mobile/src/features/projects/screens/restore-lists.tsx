@@ -195,6 +195,11 @@ type TaskListProps = {
   from: 'archived' | 'deleted';
   project: ProjectDoc | null;
   tasks: readonly TaskDoc[];
+  loading: boolean;
+  /** See `ListState.fromCache`. */
+  fromCache: boolean;
+  /** Instead of the list when there are no tasks. */
+  empty: React.ReactNode;
   /** May this person restore here? Others see the list only: nothing to select for. */
   canRestore: boolean;
   role: Role | null;
@@ -213,6 +218,9 @@ function RestoreTaskList({
   from,
   project,
   tasks,
+  loading,
+  fromCache,
+  empty,
   canRestore,
   role,
   subtitle,
@@ -228,8 +236,8 @@ function RestoreTaskList({
     () => (canRestore ? tasks.map(selectionKey) : []),
     [tasks, canRestore],
   );
-  const selection = useSelection(keys);
   const byKey = React.useMemo(() => new Map(tasks.map((t) => [selectionKey(t), t])), [tasks]);
+  const selection = useSelection(keys, keys, fromCache ? byKey : null);
   const itemOf = React.useCallback(
     (key: string): BulkTask | null => {
       const task = byKey.get(key);
@@ -238,11 +246,14 @@ function RestoreTaskList({
     [byKey, project, role],
   );
   const { active, stop } = selection;
-  // The last task left (restored here or by someone else): nothing to select any more.
-  const over = active && keys.length === 0;
+  // The last task left (restored here or by someone else): nothing to select any more. While only
+  // this device has answered, it may come back.
+  const over = active && keys.length === 0 && !(canRestore && fromCache);
   React.useEffect(() => {
     if (over) stop();
   }, [over, stop]);
+  // Shown from in here, so that the selection outlives a list that is empty for a moment.
+  const isEmpty = !loading && tasks.length === 0 && !active;
 
   return (
     <SelectionContext.Provider value={selection}>
@@ -254,33 +265,37 @@ function RestoreTaskList({
           from={from}
           onRestoreOne={onRestore}
         />
-      ) : canRestore && wide ? (
+      ) : canRestore && wide && !isEmpty ? (
         <View className="mx-gutter mt-2 flex-row justify-end">
           <SelectButton place={`${from}-tasks`} onPress={() => selection.start()} />
         </View>
       ) : null}
-      <FlatList
-        data={tasks}
-        keyExtractor={(t) => t.id}
-        contentContainerClassName="py-4"
-        ListHeaderComponent={note ? <>{note}</> : undefined}
-        renderItem={({ item, index }) => (
-          <RestoreTaskRow
-            testID={ids.row(item.id)}
-            actionTestID={ids.restore(item.id)}
-            task={item}
-            subtitle={subtitle(item)}
-            index={index}
-            count={tasks.length}
-            onOpen={onOpen}
-            onMenu={setMenuTask}
-            actionLabel={words.restore}
-            actionA11y={fmt(words.restoreLabel, { title: item.title })}
-            actionIcon={from === 'archived' ? ArchiveRestore : RotateCcw}
-            onRestore={canRestore ? onRestore : undefined}
-          />
-        )}
-      />
+      {isEmpty ? (
+        empty
+      ) : (
+        <FlatList
+          data={tasks}
+          keyExtractor={(t) => t.id}
+          contentContainerClassName="py-4"
+          ListHeaderComponent={note ? <>{note}</> : undefined}
+          renderItem={({ item, index }) => (
+            <RestoreTaskRow
+              testID={ids.row(item.id)}
+              actionTestID={ids.restore(item.id)}
+              task={item}
+              subtitle={subtitle(item)}
+              index={index}
+              count={tasks.length}
+              onOpen={onOpen}
+              onMenu={setMenuTask}
+              actionLabel={words.restore}
+              actionA11y={fmt(words.restoreLabel, { title: item.title })}
+              actionIcon={from === 'archived' ? ArchiveRestore : RotateCcw}
+              onRestore={canRestore ? onRestore : undefined}
+            />
+          )}
+        />
+      )}
       <ActionSheet
         open={menuTask !== null}
         onClose={() => setMenuTask(null)}
@@ -380,30 +395,31 @@ export function ArchivedTasksScreen() {
   const router = useRouter();
   const { data: project } = useProject(projectId);
   const { role, permissions } = useProjectRole(project);
-  const { data: tasks, loading } = useArchivedTasks(projectId);
+  const { data: tasks, loading, fromCache } = useArchivedTasks(projectId);
   const [now] = React.useState(() => Date.now());
   return (
     <View testID={TestIds.archivedTasks.screen} className="flex-1 bg-background">
       <Stack.Screen options={{ title: PS.archivedTasks.title }} />
-      {!loading && tasks.length === 0 ? (
-        <EmptyState
-          icon={Archive}
-          title={PS.archivedTasks.emptyTitle}
-          body={PS.archivedTasks.emptyBody}
-          titleTestID={TestIds.archivedTasks.emptyTitle}
-        />
-      ) : (
-        <RestoreTaskList
-          from="archived"
-          project={project}
-          role={role}
-          tasks={tasks}
-          canRestore={!!project && !project.archived && permissions.editTasks}
-          subtitle={(t) => taskSubtitle(t, project, now)}
-          onOpen={(t) => router.push(taskHref(projectId, t.id))}
-          onRestore={(t) => unarchiveTask(projectId, t.id)}
-        />
-      )}
+      <RestoreTaskList
+        from="archived"
+        project={project}
+        role={role}
+        tasks={tasks}
+        loading={loading}
+        fromCache={!!fromCache}
+        empty={
+          <EmptyState
+            icon={Archive}
+            title={PS.archivedTasks.emptyTitle}
+            body={PS.archivedTasks.emptyBody}
+            titleTestID={TestIds.archivedTasks.emptyTitle}
+          />
+        }
+        canRestore={!!project && !project.archived && permissions.editTasks}
+        subtitle={(t) => taskSubtitle(t, project, now)}
+        onOpen={(t) => router.push(taskHref(projectId, t.id))}
+        onRestore={(t) => unarchiveTask(projectId, t.id)}
+      />
     </View>
   );
 }
@@ -413,7 +429,7 @@ export function DeletedTasksScreen() {
   const { projectId = '' } = useLocalSearchParams<{ projectId: string }>();
   const { data: project } = useProject(projectId);
   const { role, permissions, loading: roleLoading } = useProjectRole(project);
-  const { data: tasks, loading } = useDeletedTasks(projectId);
+  const { data: tasks, loading, fromCache } = useDeletedTasks(projectId);
   const timeAgo = useTimeAgo();
   const [now] = React.useState(() => Date.now());
   // Subtasks deleted with a parent come back with it: list only what was deleted directly.
@@ -422,40 +438,41 @@ export function DeletedTasksScreen() {
   return (
     <View testID={TestIds.deletedTasks.screen} className="flex-1 bg-background">
       <Stack.Screen options={{ title: PS.deletedTasks.title }} />
-      {!loading && direct.length === 0 ? (
-        <EmptyState
-          icon={Trash2}
-          title={PS.deletedTasks.emptyTitle}
-          body={PS.deletedTasks.emptyBody}
-          titleTestID={TestIds.deletedTasks.emptyTitle}
-        />
-      ) : (
-        <RestoreTaskList
-          from="deleted"
-          project={project}
-          role={role}
-          tasks={direct}
-          canRestore={permissions.restoreTasks}
-          subtitle={(t) => {
-            const deleted = millis(t.deletedAt);
-            return [taskSubtitle(t, project, now), deleted ? timeAgo(deleted, now) : null]
-              .filter(Boolean)
-              .join(' · ');
-          }}
-          onRestore={(t) => restoreTask(projectId, t.id)}
-          note={
-            project && !roleLoading && !permissions.restoreTasks ? (
-              <Text
-                testID={TestIds.deletedTasks.nonOwner}
-                variant="footnote"
-                className="mx-8 mb-3 text-muted-foreground"
-              >
-                {PS.deletedTasks.nonOwner}
-              </Text>
-            ) : null
-          }
-        />
-      )}
+      <RestoreTaskList
+        from="deleted"
+        project={project}
+        role={role}
+        tasks={direct}
+        loading={loading}
+        fromCache={!!fromCache}
+        empty={
+          <EmptyState
+            icon={Trash2}
+            title={PS.deletedTasks.emptyTitle}
+            body={PS.deletedTasks.emptyBody}
+            titleTestID={TestIds.deletedTasks.emptyTitle}
+          />
+        }
+        canRestore={permissions.restoreTasks}
+        subtitle={(t) => {
+          const deleted = millis(t.deletedAt);
+          return [taskSubtitle(t, project, now), deleted ? timeAgo(deleted, now) : null]
+            .filter(Boolean)
+            .join(' · ');
+        }}
+        onRestore={(t) => restoreTask(projectId, t.id)}
+        note={
+          project && !roleLoading && !permissions.restoreTasks ? (
+            <Text
+              testID={TestIds.deletedTasks.nonOwner}
+              variant="footnote"
+              className="mx-8 mb-3 text-muted-foreground"
+            >
+              {PS.deletedTasks.nonOwner}
+            </Text>
+          ) : null
+        }
+      />
     </View>
   );
 }

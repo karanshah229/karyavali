@@ -39,6 +39,8 @@ type Entry = {
    * here can be a part of them, for example only those in My Tasks.
    */
   known: boolean;
+  /** The last answer came from what is stored here only (see `ListState.fromCache`). */
+  fromCache: boolean;
   /** Runs while waiting for the server. */
   knownTimer: ReturnType<typeof setTimeout> | undefined;
 };
@@ -91,6 +93,7 @@ function attach(key: string, makeQuery: QueryFactory) {
     tasks: [],
     loaded: false,
     known: false,
+    fromCache: false,
     knownTimer: undefined,
   };
   entries.set(key, entry);
@@ -115,7 +118,8 @@ function attach(key: string, makeQuery: QueryFactory) {
       );
       // An empty answer from this phone alone is not "no tasks" yet (KD-66).
       entry.loaded ||= !isUnconfirmedEmpty(snap);
-      if (snap.metadata?.fromCache) waitForServer(entry);
+      entry.fromCache = snap.metadata?.fromCache === true;
+      if (entry.fromCache) waitForServer(entry);
       else {
         entry.known = true;
         stopWaiting(entry);
@@ -200,6 +204,11 @@ const OPEN_SCOPES: readonly CorpusScope[] = ['board', 'assigned', 'below'];
 function openTasksKnown(projectId: string): boolean {
   const open = OPEN_SCOPES.flatMap((s) => entries.get(entryKey(s, projectId)) ?? []);
   return open.length > 0 && open.every((e) => e.known);
+}
+
+/** Can open tasks be missing for a moment? Archived ones don't tell when the server has answered. */
+export function corpusFromCache(): boolean {
+  return [...entries].some(([key, e]) => e.fromCache && !key.startsWith('archived|'));
 }
 
 /** Number of active listeners (tests / diagnostics). */
