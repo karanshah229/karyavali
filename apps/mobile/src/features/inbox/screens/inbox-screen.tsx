@@ -46,7 +46,7 @@ import { useAuthStore } from '@/stores/auth';
 import { INBOX_ROW_TEXT_INSET, InboxRow } from '../components/inbox-row';
 import { InboxSkeleton } from '../components/inbox-skeleton';
 import { markRead, setRead, useInbox, useUnreadInbox } from '../data/inbox';
-import { FOR_YOU_SHOWN, inboxLists, UNREAD_LIMIT } from '../domain/for-you';
+import { canDecide, FOR_YOU_SHOWN, inboxLists, UNREAD_LIMIT } from '../domain/for-you';
 import {
   isUnread,
   targetOf,
@@ -56,6 +56,8 @@ import {
   type InboxFilter,
   type InboxSection,
 } from '../domain/inbox-view';
+import { focusRow } from '../focus-row';
+import { useDecide } from '../hooks/use-decide';
 import { openInboxTarget } from '../navigation';
 import { useInboxUi } from '../stores/inbox-ui';
 import { IS } from '../strings';
@@ -71,7 +73,7 @@ type Visit = {
   unread: readonly InboxDoc[] | null;
   /** All that was unread since I came: once read, it keeps its place until I come back. */
   seen: ReadonlyMap<string, InboxDoc>;
-  /** "Mark all as read": these leave at once. */
+  /** "Mark all as read", or approved or sent back here: these leave at once. */
   cleared: ReadonlySet<string>;
 };
 /** Key of the "For you" section; the others have their day. */
@@ -103,7 +105,9 @@ export function InboxScreen() {
   const [pages, setPages] = React.useState(1);
   const inbox = useInbox(filter === 'mentions' ? 'mentions' : 'all', pages);
   const unread = useUnreadInbox();
-  const waitingForMe = useTasksWaitingForMe(filter === 'all');
+  // A mention is never a request to approve.
+  const approvals = filter !== 'mentions';
+  const waitingForMe = useTasksWaitingForMe(approvals);
   const { data: projects, loading: projectsLoading } = useAllProjects();
   const permission = useNotifyLocal((s) => s.permission);
   const { prefs } = usePrefs();
@@ -136,16 +140,30 @@ export function InboxScreen() {
   // As in My Tasks: the stored `waitingFor` is a moment behind, and archived projects do not count.
   const waiting = React.useMemo(
     () =>
-      new Set(
+      new Map(
         waitingForMe.data
           .filter((t) => {
             const project = projectById.get(t.projectId);
-            return !!project && !project.archived && waitingApprover(t, project) === pid;
+            return (
+              !!project && !project.archived && !t.archived && waitingApprover(t, project) === pid
+            );
           })
-          .map((t) => t.id),
+          .map((t) => [t.id, t] as const),
       ),
     [waitingForMe.data, projectById, pid],
   );
+  // Only what the app knows anyway: the list is complete once the server has answered, and a task in
+  // it that does not wait has been decided here.
+  const listed = React.useMemo(
+    () => new Set(waitingForMe.data.map((t) => t.id)),
+    [waitingForMe.data],
+  );
+  const isDecided = (item: InboxEntry) =>
+    approvals &&
+    !projectsLoading &&
+    !!item.taskId &&
+    !waiting.has(item.taskId) &&
+    (!!waitingForMe.answered || listed.has(item.taskId));
   const lists = React.useMemo(
     () =>
       inboxLists({
@@ -153,7 +171,7 @@ export function InboxScreen() {
         loaded: inbox.data,
         unread: unread.data,
         seen: [...visit.seen.values()],
-        waiting,
+        waiting: new Set(waiting.keys()),
         nowMs,
       }),
     [filter, inbox.data, unread.data, visit.seen, waiting, nowMs],
@@ -163,12 +181,11 @@ export function InboxScreen() {
   const answered = filter === 'unread' ? !settling(unread) && !!unread.answered : inbox.answered;
   const hasMore = filter === 'unread' ? unread.data.length >= UNREAD_LIMIT : inbox.hasMore;
   const loading =
-    filter === 'unread'
+    // Else a row would show in its day first and then move up, or get its buttons later.
+    (approvals && (settling(waitingForMe) || projectsLoading)) ||
+    (filter === 'unread'
       ? settling(unread)
-      : inbox.loading ||
-        // Else a row would show in its day first and then move up.
-        (inbox.data.length > 0 && settling(unread)) ||
-        (filter === 'all' && (settling(waitingForMe) || projectsLoading));
+      : inbox.loading || (inbox.data.length > 0 && settling(unread)));
 
   const sections = React.useMemo((): InboxSection<Item>[] => {
     const extras: Extra[] = [];
@@ -250,6 +267,25 @@ export function InboxScreen() {
       openInboxTarget(router as never, { kind: 'project', projectId: item.projectId }),
     [router],
   );
+  // Approved or sent back: it leaves "For you" at once, all of it read, as if it was opened.
+  const onDecided = (item: InboxEntry) => {
+    const ids = item.parts.map((doc) => doc.id);
+    setVisit((v) => ({
+      ...v,
+      seen: new Map([...v.seen].filter(([id]) => !ids.includes(id))),
+      cleared: new Set([...v.cleared, ...ids]),
+    }));
+    markRead(unreadIds(item.parts));
+    const keys = forYou.map((row) => row.groupKey);
+    const at = keys.indexOf(item.groupKey);
+    focusRow(item.groupKey, [...keys.slice(at + 1), ...keys.slice(0, at).reverse()]);
+  };
+  const decide = useDecide({
+    waiting,
+    projects: projectById,
+    onDecided,
+    onTooLate: (item) => focusRow(item.groupKey, [item.groupKey]),
+  });
   const onMenu = React.useCallback((item: InboxEntry) => {
     setMenuItem(item);
     rowMenu.current?.present();
@@ -466,10 +502,14 @@ export function InboxScreen() {
                     projectName={projectById.get(item.projectId ?? '')?.name ?? null}
                     canOpenProject={canOpenProject(item)}
                     compact={oldSummaries.has(item.id)}
+                    decided={isDecided(item)}
+                    decidable={section.key === FOR_YOU && canDecide(item, waiting)}
                     onPress={onPress}
                     onToggleRead={onToggleRead}
                     onMenu={onMenu}
                     onOpenProject={onOpenProject}
+                    onApprove={decide.approve}
+                    onSendBack={decide.sendBack}
                   />
                 )}
               </GroupItem>
@@ -577,6 +617,7 @@ export function InboxScreen() {
           else if (key === 'settings') openSettings();
         }}
       />
+      {decide.element}
     </View>
   );
 }

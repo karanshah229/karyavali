@@ -1192,6 +1192,9 @@ export const TestIds = {
     showAll: 'inbox.show-all',
     row: (groupKey: string) => `inbox.row-${slug(groupKey)}`,
     rowUnread: (groupKey: string) => `inbox.row-unread-${slug(groupKey)}`,
+    /** "Approve" and "Send back" of a row (KD-104). */
+    approve: (groupKey: string) => `inbox.approve-${slug(groupKey)}`,
+    sendBack: (groupKey: string) => `inbox.send-back-${slug(groupKey)}`,
     newUpdates: 'inbox.new-updates',
     skeleton: 'inbox.skeleton',
     cantLoad: 'inbox.cant-load',
