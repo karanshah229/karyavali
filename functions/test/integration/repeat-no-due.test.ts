@@ -395,6 +395,8 @@ describe('events in the wrong order', () => {
   });
 
   it('a repeat set together with a due date that is then taken off: both come late', async () => {
+    // Only then does the event of a repeat with a due date touch the task.
+    await db.doc(REPEAT_SETTINGS).set({ noDueDate: true });
     const made = await change(
       `projects/${P}/tasks/t`,
       taskDoc({ ...dueOn(3), recurrence: everyTwo() }),
